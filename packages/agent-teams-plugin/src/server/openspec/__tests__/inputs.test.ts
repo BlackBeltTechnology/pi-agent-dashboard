@@ -7,7 +7,7 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { isChangeName, MAX_INPUT_BYTES, readBoundedFile, readChangeDependencies, readChangeTasks, readGroupsFile, resolveChangeDir } from "../inputs.js";
 import { tmp } from "./env.js";
 
@@ -94,18 +94,24 @@ describe("regular files only, at most 1 MiB", () => {
     const d = change(r, "x");
     fs.closeSync(fs.openSync(path.join(d, "tasks.md"), "w"));
     fs.truncateSync(path.join(d, "tasks.md"), 100 * 1024 * 1024);
-    const t0 = Date.now();
-    expect(readChangeTasks(r, "x")).toEqual({ ok: false, code: "too_large" });
-    expect(Date.now() - t0).toBeLessThan(500);
+    const opens = vi.spyOn(fs, "openSync");
+    const reads = vi.spyOn(fs, "readSync");
+    try {
+      expect(readChangeTasks(r, "x")).toEqual({ ok: false, code: "too_large" });
+      // refused from lstat's size: the file is never opened nor read
+      expect(opens.mock.calls.filter((c) => String(c[0]).endsWith("tasks.md"))).toEqual([]);
+      expect(reads).not.toHaveBeenCalled();
+    } finally {
+      opens.mockRestore();
+      reads.mockRestore();
+    }
   });
 
   it("a FIFO is refused immediately (never blocks on a writer)", () => {
     const r = repo();
     const d = change(r, "x");
     execFileSync("mkfifo", [path.join(d, "tasks.md")]);
-    const t0 = Date.now();
     expect(readChangeTasks(r, "x")).toEqual({ ok: false, code: "not_regular" });
-    expect(Date.now() - t0).toBeLessThan(500);
   });
 
   it("a symlinked tasks.md / groups.json is not followed", () => {
@@ -151,9 +157,7 @@ describe("dependencies.yaml", () => {
     const levels = ["a: &a [x, x, x, x, x, x, x, x, x]"];
     for (let i = 0; i < 9; i++) levels.push(`${String.fromCharCode(98 + i)}: &${String.fromCharCode(98 + i)} [${Array(9).fill(`*${String.fromCharCode(97 + i)}`).join(", ")}]`);
     write(r, `${levels.join("\n")}\n`);
-    const t0 = Date.now();
     expect(await readChangeDependencies(r, "x")).toMatchObject({ kind: "invalid" });
-    expect(Date.now() - t0).toBeLessThan(1000);
   });
 
   it("a symlink, a FIFO and a 100 MB file are `invalid` (that change is skipped, the read never blocks)", async () => {

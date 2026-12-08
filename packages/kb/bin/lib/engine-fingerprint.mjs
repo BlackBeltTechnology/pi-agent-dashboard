@@ -67,7 +67,7 @@ export function computeSrcHash(pkgRoot) {
  *  frontmatter extraction, gitignore filter). `sqlite-store.ts` is deliberately absent: it also
  *  holds search code, so its row-affecting part (DDL) is governed by SCHEMA_VERSION + the DDL
  *  golden test instead. Package-relative posix paths. */
-export const ROW_PRODUCING_FILES = Object.freeze(["src/adoc-chunker.ts", "src/chunker.ts", "src/frontmatter.ts", "src/gitignore.ts", "src/indexer.ts"]);
+export const ROW_PRODUCING_FILES = Object.freeze(["src/adoc-chunker.ts", "src/chunker.ts", "src/frontmatter.ts", "src/gitignore.ts", "src/indexer.ts", "src/kb-block.ts", "src/kb-emit.ts", "src/ontology.ts"]);
 
 /** Digest of ROW_PRODUCING_FILES (fixed sorted order ⇒ path/mtime/creation-order independent).
  *  A file absent from `pkgRoot` hashes as empty (stub sandboxes); the real package's files are

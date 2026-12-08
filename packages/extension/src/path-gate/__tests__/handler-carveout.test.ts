@@ -7,67 +7,8 @@
 import os from "node:os";
 import nodePath from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { createPathGateHandler, type GatePrompter, type PathGateDeps } from "../handler.js";
-import type { ResolveEnv } from "../resolve.js";
 import { RootsProvider } from "../roots.js";
-import { Suppression } from "../suppression.js";
-
-const DIRS = ["/", "/w", "/w/repo", "/w/other", "/h", "/h/.pi", "/h/.pi/agent", "/srv", "/srv/pi-agent"];
-const env: ResolveEnv = {
-  path: nodePath.posix,
-  platform: "linux",
-  homeDir: "/h",
-  realpathSync: (p) => {
-    if (DIRS.includes(p)) return p;
-    throw new Error("ENOENT");
-  },
-  exists: () => false,
-  isDirectory: () => false,
-};
-const AGENT = "/h/.pi/agent";
-const OWN = `${AGENT}/sessions/--w-repo--`;
-
-function make(over: Partial<PathGateDeps> = {}, answers: Array<string | undefined> = ["Allow once"], hasUI = true) {
-  const t = 0;
-  const selects: Array<{ options: string[]; metadata: Record<string, unknown> }> = [];
-  const logs: string[] = [];
-  const isUngrantable = vi.fn((s: string) => s === "/h" || s.startsWith("/h/.pi"));
-  const requestGrant = vi.fn(async () => ({ ok: true }));
-  const prompter: GatePrompter = {
-    select: async (a) => (selects.push(a), answers.shift()),
-    confirm: async () => true,
-    cancel: () => {},
-  };
-  const deps: PathGateDeps = {
-    getConfig: () => ({ enabled: true, timeoutSeconds: 120 }),
-    getRoots: async (grants) => ({
-      workspace: ["/w/repo"],
-      readOnly: [AGENT],
-      readWrite: [OWN],
-      grants,
-      askRead: { agentDirs: [AGENT, "/srv/pi-agent"], ownSessionDirs: [OWN] },
-    }),
-    getGrants: () => [],
-    getSensitiveDirs: () => ["/h/.ssh", "/h/.pi"],
-    isUngrantable,
-    prompter,
-    grantStoreMatch: () => true,
-    requestGrant,
-    log: (l) => logs.push(l),
-    sessionId: () => "S1",
-    env,
-    now: () => t,
-    setTimer: (fn, ms) => ({ at: t + ms, fn }),
-    clearTimer: () => {},
-    newId: () => "p1",
-    suppression: new Suppression(() => t),
-    ...over,
-  };
-  const handler = createPathGateHandler(deps);
-  const ctx = { hasUI, cwd: "/w/repo" };
-  const call = (tool: string, path: string) => handler({ toolName: tool, toolCallId: "tc", input: { path } }, ctx as never);
-  return { call, selects, logs, isUngrantable, requestGrant, deps };
-}
+import { AGENT, make } from "./helpers/handler-harness.js";
 
 describe("T.22: verdict memory", () => {
   it("after Deny: settings.json silent, mcp.json blocked as recently-denied", async () => {
@@ -190,19 +131,10 @@ describe("RootsProvider carve-out set", () => {
 });
 
 describe("T.93 in-root reads with the carve-out evaluated first", () => {
-  it("p95 < 1 ms over 1000 reads (workspace and read-only roots; best of several batches)", async () => {
+  // The timed p95 copy lives in handler-carveout.budget.test.ts.
+  it("a workspace read and a read-only-root read are allowed", async () => {
     const h = make();
-    const batch = async (): Promise<number> => {
-      const samples: number[] = [];
-      for (let i = 0; i < 1000; i++) {
-        const path = i % 2 === 0 ? "/w/repo/src/a.ts" : `${AGENT}/skills/x/SKILL.md`;
-        const s = performance.now();
-        expect(await h.call("read", path)).toBeUndefined();
-        samples.push(performance.now() - s);
-      }
-      samples.sort((a, b) => a - b);
-      return samples[Math.floor(samples.length * 0.95)];
-    };
-    expect(Math.min(await batch(), await batch(), await batch(), await batch(), await batch())).toBeLessThan(1);
+    expect(await h.call("read", "/w/repo/src/a.ts")).toBeUndefined();
+    expect(await h.call("read", `${AGENT}/skills/x/SKILL.md`)).toBeUndefined();
   });
 });

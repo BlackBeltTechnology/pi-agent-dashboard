@@ -1,73 +1,35 @@
 /**
  * Performance rows of the in-process command channel (test-plan S96, S102) at the L1 level: no loss under load and the queue bounds.
- * Latency numbers are REPORT-ONLY until a baseline is committed (decision A12): `BASELINE_P99_MS` stays `undefined` until a recorded run
- * fills it, after which the gate is "≤ 1.5× the baseline". The guards below are generous sanity bounds, not SLOs.
+ * The S96 latency numbers (report-only baseline, p99 sanity guard) live in `inproc-performance.budget.test.ts` (nightly budget lane).
  * Real driver ↔ real lead host over the contract double, fake clock; no pi, no sockets.
- * See change: add-agent-teams-in-process.
+ * See change: add-agent-teams-in-process, migrate-budget-assertions (X-teams-02).
  */
 import { describe, expect, it } from "vitest";
-import { createInProcPair, type InProcPair } from "../../__tests__/harness/inproc-pair.js";
+import type { InProcPair } from "../../__tests__/harness/inproc-pair.js";
 import { MAX_MAIL_LINES } from "../../shared/constants.js";
-import { INPROC_QUEUE_MAX_BYTES, INPROC_QUEUE_MAX_ENTRIES, type SteerCommand } from "../../shared/inproc-protocol.js";
+import { INPROC_QUEUE_MAX_BYTES, INPROC_QUEUE_MAX_ENTRIES } from "../../shared/inproc-protocol.js";
 import { SUBAGENTS_CHANNEL } from "../../shared/subagents-contract.js";
-import type { Mail } from "../../shared/types.js";
-
-/** Committed p99 baseline in ms (absolute numbers are committed after the first recorded run). */
-const BASELINE_P99_MS: number | undefined = undefined;
-const RATCHET = 1.5;
-
-const percentile = (sorted: number[], p: number): number => sorted[Math.min(sorted.length - 1, Math.floor((p / 100) * sorted.length))] ?? 0;
-
-async function world(members: string[], opts: Parameters<typeof createInProcPair>[0] = {}): Promise<InProcPair> {
-  // A flood of 8 KB mails must measure the command channel, not the mail log's own compaction (its default cap is 2 MiB).
-  const pair = createInProcPair({ host: { double: { maxConcurrent: 8 } }, store: { maxMailLogBytes: () => 256 * 1024 * 1024 }, ...opts });
-  await pair.start();
-  for (const m of members) {
-    pair.reserve(m);
-    await pair.spawn(m);
-    pair.store.patchMember(pair.team.id, m, { status: "busy" });
-  }
-  return pair;
-}
-const mailTo = (pair: InProcPair, to: string, text: string): Mail => pair.store.appendMail(pair.team.id, { from: "lead", to, kind: "message", text, wake: true }) as Mail;
-const steers = (pair: InProcPair): SteerCommand[] => pair.cmds().filter((c) => c.cmd === "steer") as SteerCommand[];
-/** Turn the promise queue until `done()` (a long chain of acks needs many turns). */
-async function until(pair: InProcPair, done: () => boolean, max = 20_000): Promise<void> {
-  for (let i = 0; i < max && !done(); i++) {
-    await pair.settle();
-    if (i % 25 === 24) await macrotask(); // the mail log persists to disk: let its real I/O drain instead of piling up behind microtasks
-  }
-}
-const macrotask = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+import { macrotask, mailTo, steers, until, world } from "./helpers/inproc-perf-world.js";
 
 describe("S96 command/ack round trip", () => {
-  it("4 busy members, 200 steer commands per minute for 5 minutes: no ack loss; p95/p99 recorded as a report-only baseline", async () => {
+  it("4 busy members, 200 steer commands per minute for 5 minutes: no ack loss", async () => {
     const names = ["a", "b", "c", "d"];
     const pair = await world(names);
     const total = 200 * 5;
-    const latencies: number[] = [];
     const ids: number[] = [];
     for (let i = 0; i < total; i++) {
       pair.clock.advance(300); // 200 per minute
       const to = names[i % names.length] as string;
       const mail = mailTo(pair, to, `steer ${i}`);
       ids.push(mail.id);
-      const t0 = performance.now();
       pair.driver.deliver({ teamId: pair.team.id, member: to }, [mail], { wake: true });
       await until(pair, () => pair.store.pendingMail(pair.team.id, to).every((m) => m.id !== mail.id), 200);
-      latencies.push(performance.now() - t0);
     }
-    const sorted = [...latencies].sort((x, y) => x - y);
-    const p95 = percentile(sorted, 95);
-    const p99 = percentile(sorted, 99);
-    console.info(`[inproc-perf] steer round trip over ${total} commands: p95=${p95.toFixed(2)}ms p99=${p99.toFixed(2)}ms (report-only until BASELINE_P99_MS is committed)`);
     // no loss: every command was acknowledged, every mail handed over, nothing timed out or is still queued
     expect(steers(pair)).toHaveLength(total);
     expect(pair.store.mailLog(pair.team.id).filter((m) => ids.includes(m.id) && m.ackedAt === undefined)).toHaveLength(0);
     expect(pair.counters.get("inproc_delivery_timeout")).toBe(0);
     expect(pair.driver.queueSize()).toBe(0);
-    expect(p99).toBeLessThan(250); // sanity guard, not an SLO
-    if (BASELINE_P99_MS !== undefined) expect(p99).toBeLessThanOrEqual(BASELINE_P99_MS * RATCHET);
   });
 });
 

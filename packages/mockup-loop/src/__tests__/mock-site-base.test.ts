@@ -12,7 +12,22 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import frontendMockupLoop from "../extension.js";
 import { joinUrl, validateBase } from "../mock-site/base.mjs";
 import { children, RESERVATION_WAIT_MS, resetMockSites } from "../mock-site-serve.js";
+import { driveFakeClock, makeFakeLauncherProject } from "./mock-site-fake-launcher";
 import { makeServableFixture } from "./mock-site-fixture";
+
+// Records every launcher spawn with the (possibly faked) clock, passing through to the real `spawn`, so a case under a
+// fake clock can measure probe → launch in fake time (the emitter's own wait, not node boot time).
+const spawned = vi.hoisted(() => ({ at: [] as number[] }));
+vi.mock("node:child_process", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:child_process")>();
+  return {
+    ...actual,
+    spawn: (...args: Parameters<typeof actual.spawn>) => {
+      spawned.at.push(Date.now());
+      return actual.spawn(...args);
+    },
+  };
+});
 
 // Loading the fixture's options file through Vite costs ~25 s on a loaded dev machine: every test pays it once.
 vi.setConfig({ testTimeout: 240_000 });
@@ -44,6 +59,8 @@ const get = (port: number, p: string) =>
   });
 const roots: string[] = [];
 afterEach(async () => {
+  vi.useRealTimers();
+  spawned.at.length = 0;
   for (const c of children.values()) c.kill("SIGKILL");
   resetMockSites();
   delete process.env.FAKE_MODE;
@@ -165,10 +182,21 @@ describe("the reservation probe (E105, E183, E185, X51-X54, X57)", () => {
     expect(r.details.local).toBe(`http://localhost:${port}`);
     expect(argvs(log)[0]).not.toContain("--base");
     await fakePi().tool.execute("t", { stop: true, port });
+    // A listener that never sets `pending` ⇒ no wait: under a fake clock the launch begins well before the 2 s wait would
+    // have expired (probe → launch measured emit → `spawn`, in fake time).
+    const fx = makeFakeLauncherProject();
+    roots.push(fx.root);
     const { tool, emitted } = fakePi(() => {});
     const p2 = await freePort();
-    await tool.execute("t", { dir: root, port: p2 });
-    expect(emitToLaunch(log, emitted[0].at as number)).toBeLessThan(RESERVATION_WAIT_MS - 500); // no `pending` ⇒ no wait
+    spawned.at.length = 0;
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    let settled = false;
+    const launched = tool.execute("t", { dir: fx.root, port: p2 }).finally(() => { settled = true; });
+    await driveFakeClock(() => settled, undefined, { stepMs: 50, realMs: 25 });
+    await launched;
+    vi.useRealTimers();
+    expect(spawned.at).toHaveLength(1);
+    expect(spawned.at[0] - (emitted[0].at as number)).toBeLessThan(RESERVATION_WAIT_MS - 500);
     expect(emitted).toHaveLength(1);
     expect(emitted[0].port).toBe(p2);
     expect(emitted[0].signal.aborted).toBe(false);
@@ -217,7 +245,6 @@ describe("the reservation probe (E105, E183, E185, X51-X54, X57)", () => {
     const r = await tool.execute("t", { dir: root, port });
     const waited = emitToLaunch(log, emitted[0].at as number);
     expect(waited).toBeGreaterThanOrEqual(RESERVATION_WAIT_MS - 100);
-    expect(waited).toBeLessThan(RESERVATION_WAIT_MS + 1500);
     expect(emitted[0].signal.aborted).toBe(true);
     expect(r.details.local).toBe(`http://localhost:${port}`);
     expect(r.content[0].text).toContain("base reservation unavailable");

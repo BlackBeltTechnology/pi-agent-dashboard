@@ -35,6 +35,7 @@ import { isAllowedCwd, mountKbRoutes } from "../kb-routes.js";
 import { type ReindexCoreInput, runReindexCore } from "../reindex-core.js";
 import { createReindexRunner } from "../reindex-runner.js";
 import { type FakeReindexWorker, fakeFactory } from "./helpers/fake-reindex-worker.js";
+import { buildApp, cleanup, git, makeFolder, makeRepoWithWorktree, pollStats, q, setSources } from "./helpers/kb-routes-harness.js";
 
 // Passthrough spy on `resolverFor`: a test can park `resolveSpecs` on a deferred (S51, throttle-kb-reindex).
 const resolveGate = vi.hoisted(() => ({ block: null as Promise<void> | null, afterIndexSource: null as ((root: string) => void) | null }));
@@ -60,7 +61,6 @@ vi.mock("@blackbelt-technology/pi-dashboard-kb", async (orig) => {
   };
 });
 
-const cleanup: string[] = [];
 afterEach(() => {
   for (const r of cleanup.splice(0)) rmSync(r, { recursive: true, force: true });
 });
@@ -80,65 +80,6 @@ afterAll(() => {
   restoreEnv("GIT_CONFIG_GLOBAL", savedGitEnv.global);
   restoreEnv("GIT_CONFIG_SYSTEM", savedGitEnv.system);
 });
-
-/** A temp folder with a docs/ tree + a knowledge_base.json pointing at it. */
-function makeFolder(opts: { withConfig?: boolean; extraConfig?: Record<string, unknown> } = {}): string {
-  const root = mkdtempSync(join(tmpdir(), "kb-plugin-"));
-  cleanup.push(root);
-  mkdirSync(join(root, "docs"), { recursive: true });
-  writeFileSync(join(root, "docs", "a.md"), "# Alpha\n\nSome alpha content about widgets.\n");
-  writeFileSync(join(root, "docs", "b.md"), "# Beta\n\nSome beta content about gadgets.\n");
-  if (opts.withConfig !== false) {
-    mkdirSync(join(root, ".pi", "dashboard"), { recursive: true });
-    writeFileSync(
-      join(root, ".pi", "dashboard", "knowledge_base.json"),
-      JSON.stringify({ sources: [{ kind: "filesystem", ref: "docs" }], ...opts.extraConfig }, null, 2),
-    );
-  }
-  return root;
-}
-
-function git(cwd: string, args: string[]): void {
-  execFileSync("git", ["-c", "user.email=t@t.com", "-c", "user.name=T", ...args], {
-    cwd,
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-}
-
-/** A real git repo (canonicalized main path) plus one linked worktree. */
-function makeRepoWithWorktree(): { main: string; worktree: string } {
-  const main = realpathSync(mkdtempSync(join(tmpdir(), "kb-main-")));
-  cleanup.push(main);
-  git(main, ["-c", "init.defaultBranch=main", "init"]);
-  git(main, ["commit", "--allow-empty", "-m", "init"]);
-  const worktree = join(realpathSync(tmpdir()), `kb-wt-${process.pid}-${Math.random().toString(36).slice(2)}`);
-  cleanup.push(worktree);
-  git(main, ["worktree", "add", "-b", "wt", worktree]);
-  return { main, worktree };
-}
-
-function buildApp(knownCwds: string[]): { app: FastifyInstance; registry: KbJobRegistry } {
-  const app = Fastify();
-  const registry = new KbJobRegistry();
-  mountKbRoutes(app, { knownCwds: () => knownCwds, registry });
-  return { app, registry };
-}
-
-/** Poll GET /stats until `pred` holds (reindex is now non-blocking / 202). */
-async function pollStats(
-  app: FastifyInstance,
-  cwd: string,
-  pred: (b: { indexing: boolean; chunks: number; jobStatus: string; lastError?: string }) => boolean,
-  tries = 60,
-): Promise<{ indexing: boolean; chunks: number; jobStatus: string; lastError?: string }> {
-  for (let i = 0; i < tries; i++) {
-    const s = await app.inject({ method: "GET", url: `/api/kb/stats?cwd=${encodeURIComponent(cwd)}` });
-    const body = s.json();
-    if (pred(body)) return body;
-    await new Promise((r) => setTimeout(r, 25));
-  }
-  throw new Error("stats never settled");
-}
 
 describe("GET /api/kb/stats", () => {
   it("reports empty (indexed:false) for an un-indexed folder", async () => {
@@ -408,11 +349,8 @@ describe("GET /api/kb/stats", () => {
     const realGit = execFileSync("which", ["git"], { encoding: "utf8" }).trim();
     const restore = useGitPath(makeGitShim(`sleep 0.3\nexec "${realGit}" "$@"`));
     try {
-      const started = Date.now();
-      const allowed = isAllowedCwd(worktree, () => [main]);
-      const elapsed = Date.now() - started;
-      expect(allowed).toBe(false);
-      expect(elapsed).toBeLessThan(2_500);
+      // The `elapsed < 2_500` ceiling lives in `kb-routes.budget.test.ts` (nightly budget lane).
+      expect(isAllowedCwd(worktree, () => [main])).toBe(false);
     } finally {
       restore();
     }
@@ -724,13 +662,6 @@ import {
 import { applyConfigPatchAndTrust, preflightWrite, reindexAll, writeProjectConfig } from "../kb-routes.js";
 
 const REMOTE = "https://github.com/example/never";
-const q = (cwd: string) => encodeURIComponent(cwd);
-
-function setSources(cwd: string, sources: Array<Record<string, unknown>>): void {
-  mkdirSync(join(cwd, ".pi", "dashboard"), { recursive: true });
-  writeFileSync(join(cwd, ".pi", "dashboard", "knowledge_base.json"), JSON.stringify({ sources }, null, 2));
-}
-
 const dbPathOf = (cwd: string) => loadConfig(cwd).dbAbsPath;
 
 async function settle(app: FastifyInstance, cwd: string) {
@@ -909,10 +840,9 @@ describe("GET /api/kb/search (kb-plugin-search)", () => {
     writer.exec("BEGIN IMMEDIATE");
     writer.exec("INSERT INTO files(root,path,mtime_ms,sha256) VALUES('docs','uncommitted.md',1,'x')");
     try {
-      const t0 = Date.now();
+      // No wall-clock bound: a 5 s busy_timeout stall would end in SQLITE_BUSY (non-200) or different hits.
       const during = await getJson(app, `/api/kb/search?cwd=${q(cwd)}&q=alpha`);
       expect(during.status).toBe(200);
-      expect(Date.now() - t0).toBeLessThan(2000);
       expect(during.body.hits.map((h: { chunkId: string }) => h.chunkId)).toEqual(before.body.hits.map((h: { chunkId: string }) => h.chunkId));
     } finally {
       writer.exec("ROLLBACK");
@@ -1174,16 +1104,9 @@ describe("reindexAll over all source kinds (kb-plugin-index-jobs)", () => {
     try {
       const { app } = buildApp([cwd]);
       await app.inject({ method: "POST", url: `/api/kb/reindex?cwd=${q(cwd)}` });
-      let ticks = 0;
-      const timer = setInterval(() => ticks++, 10);
-      const t0 = Date.now();
+      // The `took < 200` and `ticks >= 15` loop-lag bounds live in `kb-routes.budget.test.ts` (nightly budget lane).
       const s = await app.inject({ method: "GET", url: `/api/kb/stats?cwd=${q(cwd)}` });
-      const took = Date.now() - t0;
-      await new Promise((r) => setTimeout(r, 400));
-      clearInterval(timer);
       expect(s.statusCode).toBe(200);
-      expect(took).toBeLessThan(200);
-      expect(ticks).toBeGreaterThanOrEqual(15); // a blocked loop would register ~0 ticks
       expect(s.json().indexing).toBe(true);
       await pollStats(app, cwd, (b) => b.indexing === false, 400);
       await app.close();

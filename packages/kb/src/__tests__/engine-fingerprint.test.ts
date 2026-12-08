@@ -265,10 +265,10 @@ describe("rowsHash — row-producing sources only (D1)", () => {
     }
   });
 
-  it("S2 row partition: an edit to each of indexer/chunker/adoc-chunker/frontmatter/gitignore changes rowsHash", () => {
+  it("S2 row partition: an edit to each of indexer/chunker/adoc-chunker/frontmatter/gitignore/kb-block/kb-emit/ontology changes rowsHash", () => {
     const pkg = copySrcPkg("rows-s2");
     const base = computeRowsHash(pkg);
-    for (const f of ["indexer.ts", "chunker.ts", "adoc-chunker.ts", "frontmatter.ts", "gitignore.ts"]) {
+    for (const f of ["indexer.ts", "chunker.ts", "adoc-chunker.ts", "frontmatter.ts", "gitignore.ts", "kb-block.ts", "kb-emit.ts", "ontology.ts"]) {
       append(pkg, f);
       expect(computeRowsHash(pkg), f).not.toBe(base);
       restore(pkg, f);
@@ -276,8 +276,8 @@ describe("rowsHash — row-producing sources only (D1)", () => {
     expect(computeRowsHash(pkg)).toBe(base);
   });
 
-  it("S2b the allowlist is exactly those five files, and they all exist in the real package", () => {
-    expect([...ROW_PRODUCING_FILES].sort()).toEqual(["src/adoc-chunker.ts", "src/chunker.ts", "src/frontmatter.ts", "src/gitignore.ts", "src/indexer.ts"]);
+  it("S2b the allowlist is exactly those eight files, and they all exist in the real package", () => {
+    expect([...ROW_PRODUCING_FILES].sort()).toEqual(["src/adoc-chunker.ts", "src/chunker.ts", "src/frontmatter.ts", "src/gitignore.ts", "src/indexer.ts", "src/kb-block.ts", "src/kb-emit.ts", "src/ontology.ts"]);
     for (const rel of ROW_PRODUCING_FILES) expect(existsSync(join(PKG, rel)), rel).toBe(true);
   });
 

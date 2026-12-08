@@ -4,7 +4,7 @@
  * lock/quarantine fault paths (cross-file dedup, EACCES, contention).
  * Runs under the fresh tmp $HOME per test file. Every store is built with a
  * test codec (fixed 32-byte key): no test touches a real keychain.
- * See change: expose-plugin-credential-and-oauth-seams (test-plan E1–E11, P1, X1–X4).
+ * See change: expose-plugin-credential-and-oauth-seams (test-plan E1–E11, P1, X1–X4; the P1 2 s bound is timed in `plugin-credential-store.budget.test.ts`).
  * See change: encrypt-credentials-at-rest (test-plan E26, E29–E34, X10, P4, ensure-before-lock).
  */
 
@@ -29,21 +29,16 @@ import {
   PluginCredentialError,
 } from "../auth/plugin-credential-store.js";
 import { createKeyringSandbox, KEY_1, KEY_2, stubKeychain } from "./helpers/credential-key-kit.js";
+import { createPluginCredentialStore, DIR, FILE, recordOfBytes } from "./helpers/plugin-credential-store-kit.js";
 
 const _require = createRequire(import.meta.url);
 const lockfile = _require("proper-lockfile") as typeof import("proper-lockfile");
 
-const DIR = path.join(os.homedir(), ".pi", "agent");
-const FILE = path.join(DIR, "plugin-credentials.json");
 const AUTH = path.join(DIR, "auth.json");
 const sha = (p: string) => createHash("sha256").update(fs.readFileSync(p)).digest("hex");
 const MARKER = "tok-Z4mW8qN2xV6c";
-const keyedCodec = (key: Buffer) => createEnvelopeCodec("plugin-credentials", () => ({ ok: true, key }));
 const noKeyCodec = (reason: CredentialKeyFailureReason = "keychain_unavailable") =>
   createEnvelopeCodec("plugin-credentials", () => ({ ok: false, reason }));
-/** The pre-change call shape, over a test codec, so the existing suite keeps its text. */
-const createPluginCredentialStore = (pluginId: string, filePath: string = FILE) =>
-  createStoreWithOptions(pluginId, { codec: keyedCodec(KEY_1), path: filePath });
 const decodeFile = (key: Buffer = KEY_1) => {
   const out = decodeEnvelope(fs.readFileSync(FILE), key, "plugin-credentials");
   if (out.kind !== "document") throw new Error(`file is not a readable envelope: ${out.kind}`);
@@ -51,12 +46,6 @@ const decodeFile = (key: Buffer = KEY_1) => {
 };
 const backups = (base: string) => fs.readdirSync(DIR).filter((f) => f.startsWith(`${base}.corrupt-`));
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
-
-/** A record whose JSON serialization is exactly `bytes` long. */
-function recordOfBytes(bytes: number): Record<string, unknown> {
-  const overhead = JSON.stringify({ p: "" }).length;
-  return { p: "x".repeat(bytes - overhead) };
-}
 
 beforeEach(() => {
   fs.mkdirSync(DIR, { recursive: true });
@@ -205,16 +194,14 @@ describe("plugin credential store — writes (E10, E11, P1)", () => {
     expect(await s.list()).toEqual([]);
   });
 
-  it("P1: 20 concurrent updates all land within the lock budget", async () => {
+  it("P1: 20 concurrent updates all land (the < 2 s lock budget is timed in plugin-credential-store.budget.test.ts)", async () => {
     const s = createPluginCredentialStore("p", FILE);
-    const started = Date.now();
     await Promise.all(
       Array.from({ length: 20 }, () =>
         s.update("counter", (prev) => ({ n: ((prev?.n as number | undefined) ?? 0) + 1 })),
       ),
     );
     expect(await s.get("counter")).toEqual({ n: 20 });
-    expect(Date.now() - started).toBeLessThan(2_000);
   }, 10_000);
 });
 
@@ -260,11 +247,12 @@ describe("plugin credential store — fault injection (X1–X4)", () => {
       const s = createPluginCredentialStore("p", FILE);
       await s.set("k", { v: 1 });
       fs.chmodSync(DIR, 0o500);
-      const started = Date.now();
+      // "Unretried" is the attempt count: one `lockfile.lock` call, not a retry window ending in EACCES.
+      const lockSpy = vi.spyOn(lockfile, "lock");
       const err = await s.set("k", { v: 2 }).then(() => null, (e: { code?: string }) => e);
       fs.chmodSync(DIR, 0o700);
       expect(err?.code).toBe("EACCES");
-      expect(Date.now() - started).toBeLessThan(100);
+      expect(lockSpy).toHaveBeenCalledTimes(1);
     },
   );
 
@@ -283,8 +271,7 @@ describe("plugin credential store — fault injection (X1–X4)", () => {
     try {
       await expect(s.set("k", { v: 3 })).rejects.toMatchObject({ code: "ELOCKED" });
       const elapsed = Date.now() - started;
-      expect(elapsed).toBeGreaterThan(1_500);
-      expect(elapsed).toBeLessThan(3_000);
+      expect(elapsed).toBeGreaterThan(1_500); // lower bound only: it waited out its own ~2 s window
     } finally {
       await r2();
     }
@@ -461,9 +448,8 @@ describe("plugin credential store — readiness before the lock (D4)", () => {
     const s = createStoreWithOptions("p", { codec: noKeyCodec("keychain_timeout"), path: FILE });
     const release = await lockfile2.lock(FILE, { stale: 10_000, realpath: false });
     try {
-      const started = Date.now();
+      // Waiting on the held lock would end in ELOCKED after ~2 s, not `store_locked` / `keychain_timeout`.
       await expect(s.set("k", { v: 1 })).rejects.toMatchObject({ code: "store_locked", reason: "keychain_timeout" });
-      expect(Date.now() - started).toBeLessThan(500); // never waited on the held lock
     } finally {
       await release();
     }
@@ -511,23 +497,4 @@ describe("plugin credential store — readiness before the lock (D4)", () => {
       sandbox.cleanup();
     }
   }, 15_000);
-});
-
-describe("plugin credential store — decrypt-on-read cost (P4)", () => {
-  it("P4: p95 of decode+parse per get on a 2 MiB envelope is under 50 ms", async () => {
-    const s = createPluginCredentialStore("big");
-    const bulk: Record<string, Record<string, unknown>> = {};
-    for (let i = 0; i < 31; i++) bulk[`b${i}`] = recordOfBytes(MAX_RECORD_BYTES);
-    const used = Buffer.byteLength(JSON.stringify(bulk));
-    bulk.fill = recordOfBytes(2 * 1024 * 1024 - 1024 - used - 10);
-    fs.writeFileSync(FILE, encodeEnvelope({ big: bulk }, KEY_1, "plugin-credentials"), { mode: 0o600 });
-    const times: number[] = [];
-    for (let i = 0; i < 200; i++) {
-      const t0 = performance.now();
-      await s.get("b0");
-      times.push(performance.now() - t0);
-    }
-    times.sort((a, b) => a - b);
-    expect(times[Math.floor(times.length * 0.95)]).toBeLessThan(50);
-  }, 30_000);
 });

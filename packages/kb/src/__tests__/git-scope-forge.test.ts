@@ -172,10 +172,8 @@ describe("forge: Gitea over HTTPS (fetch seam)", () => {
     const dir = fx.repo({ remote: "https://codeberg.org/o/r.git" });
     const hung = ((_url: string, init?: { signal?: AbortSignal }) => new Promise((_res, rej) => init?.signal?.addEventListener("abort", () => rej(init.signal?.reason), { once: true }))) as unknown as typeof globalThis.fetch;
     const scope = scopeFor(fx, { fetch: hung, requestTimeoutMs: 150 });
-    const t0 = Date.now();
     const r = await search(scope, dir, "initial");
-    await scope.idle();
-    expect(Date.now() - t0).toBeLessThan(1500);
+    await scope.idle(); // never settles if the request timeout is broken: the package testTimeout fails the case
     const again = await search(scope, dir, "initial");
     expect(again.text).toContain("forge unavailable: request timed out");
     expect(again.text).toContain("initial commit");

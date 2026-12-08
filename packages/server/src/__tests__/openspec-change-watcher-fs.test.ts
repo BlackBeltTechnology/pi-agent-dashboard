@@ -41,7 +41,8 @@ function waitFor(predicate: () => boolean, timeoutMs: number): Promise<void> {
 }
 
 describe.skipIf(skipFsWatch)("OpenSpecChangeWatcher (real fs.watch)", () => {
-  it("fires onChange within 1s when tasks.md is written", async () => {
+  // The "within 1 s" bound lives in `openspec-change-watcher-fs.budget.test.ts`; here the wait is under the package testTimeout.
+  it("fires onChange when tasks.md is written", async () => {
     const cwd = mkTmpDir();
     const changesDir = path.join(cwd, "openspec", "changes", "demo");
     fs.mkdirSync(changesDir, { recursive: true });
@@ -61,7 +62,7 @@ describe.skipIf(skipFsWatch)("OpenSpecChangeWatcher (real fs.watch)", () => {
     fs.writeFileSync(tasksPath, "## Tasks\n- [x] one\n");
 
     try {
-      await waitFor(() => calls.length >= 1, 1000);
+      await waitFor(() => calls.length >= 1, 25_000);
     } finally {
       watcher.detachAll();
       fs.rmSync(cwd, { recursive: true, force: true });

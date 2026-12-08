@@ -1,0 +1,9 @@
+{
+  "name": "skos",
+  "types": ["skos:Concept"],
+  "predicates": {
+    "skos:broader": { "source": "llm", "domain": ["skos:Concept"], "range": ["skos:Concept"] },
+    "skos:narrower": { "source": "llm", "domain": ["skos:Concept"], "range": ["skos:Concept"] },
+    "skos:related": { "source": "llm", "domain": ["skos:Concept"], "range": ["skos:Concept"] }
+  }
+}

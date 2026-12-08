@@ -137,10 +137,11 @@ describe("guardedFetch", () => {
   it("X1 times out when headers never arrive", async () => {
     const s = await serve(() => {});
     const t0 = Date.now();
-    await expect(guardedFetch(s.url(), { ...testFetchOpts, timeoutMs: 200 })).rejects.toThrow(/timed out/);
+    // The message is built only by guardedFetch's own abort timer, so it tells that timeout from an outer one
+    // (a hang past the package testTimeout fails the case instead).
+    await expect(guardedFetch(s.url(), { ...testFetchOpts, timeoutMs: 200 })).rejects.toThrow(/timed out after 200 ms fetching/);
     const dt = Date.now() - t0;
     expect(dt).toBeGreaterThanOrEqual(150);
-    expect(dt).toBeLessThan(1000);
   });
 
   it("X2 never reads a 3xx body (endless) and raises no unhandled error", async () => {

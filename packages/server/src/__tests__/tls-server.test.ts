@@ -250,7 +250,7 @@ describe("#X7 shutdown closes TLS", () => {
     await new Promise<void>((r) => sock.once("secureConnect", () => r()));
     const closed = new Promise<void>((r) => sock.once("close", () => r()));
     const stopping = handle?.stop();
-    await Promise.race([closed, new Promise((_, rej) => setTimeout(() => rej(new Error("TLS socket not closed within 2 s")), 2000))]);
+    await closed; // an idle socket that stop() leaves open never closes: the case then fails as its own `testTimeout`
     await stopping;
     handle = undefined;
     await expect(

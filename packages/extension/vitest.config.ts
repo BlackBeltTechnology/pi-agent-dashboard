@@ -1,12 +1,13 @@
 import path from "node:path";
-import { defineConfig } from "vitest/config";
-import { PARALLEL_MAX_WORKERS } from "../../vitest.workers";
+import { configDefaults, defineConfig } from "vitest/config";
+import { BUDGET_TEST_EXCLUDE, PARALLEL_MAX_WORKERS } from "../../vitest.workers";
 
 export default defineConfig({
   test: {
     include: ["src/**/__tests__/**/*.test.ts"],
     environment: "node",
     pool: "forks",
+    exclude: [...configDefaults.exclude, ...BUDGET_TEST_EXCLUDE],
     maxWorkers: PARALLEL_MAX_WORKERS,
     // Session/agent command tests boot heavy async paths that blew the 5s
     // default under fork contention. Contention headroom, not a hang budget.

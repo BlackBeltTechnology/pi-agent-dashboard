@@ -79,6 +79,25 @@ function timingInequalities(v: { C: number; select: number; longest: number; rep
   };
 }
 
+/**
+ * Pure (migrate-budget-assertions D10, L-31): what the `budget` job lacks of the binaries a spawning or
+ * browser budget file needs (git and node are on the runner; chromium, the built client, the blender runtime).
+ */
+function budgetBinaryGaps(w: Workflow): string[] {
+  const steps = w.jobs.budget?.steps ?? [];
+  const runsOf = steps.map((s) => s.run ?? "").join("\n");
+  const gaps: string[] = [];
+  if (!/playwright install chromium/.test(runsOf)) gaps.push("chromium");
+  if (!/test -f packages\/client\/dist\/index\.html/.test(runsOf)) gaps.push("client dist");
+  const cache = steps.find((s) => s.uses?.startsWith("actions/cache@"));
+  if (!/blender-wasm-/.test(String(cache?.with?.key ?? ""))) gaps.push("blender cache");
+  const budgetStep = steps.find((s) => /pnpm run test:budget "\$\{FILES\[@\]\}"/.test(s.run ?? ""));
+  if (!budgetStep) gaps.push("test:budget");
+  if (!/verify-executed\.mjs selection\.json budget\b/.test(runsOf)) gaps.push("verify strict");
+  if (steps.some((s) => s["continue-on-error"] !== undefined)) gaps.push("continue-on-error");
+  return gaps;
+}
+
 /** "m h * * *" → minute of the UTC day. */
 function cronMinuteOfDay(cron: string): number {
   const [m, h, ...rest] = cron.trim().split(/\s+/);
@@ -226,6 +245,27 @@ describe("nightly-tests.yml: job `budget` (E101, tasks 5.1/5.2)", () => {
 
   it("runs only the budget lane: no unit / real-process / ci-scenarios command", () => {
     expect(runs("budget")).not.toMatch(/test:parallel|test:real-process|test:ci-scenarios/);
+  });
+
+  it("L-31: installs the binaries the spawning / browser budget files need, and swallows no red", () => {
+    expect(budgetBinaryGaps(wf)).toEqual([]);
+  });
+
+  it("L-31 falsifier: dropping the chromium step, the dist check, the blender cache or adding continue-on-error is caught", () => {
+    const without = (pred: (s: Step) => boolean): Workflow => {
+      const clone = structuredClone(wf);
+      clone.jobs.budget.steps = (clone.jobs.budget.steps ?? []).filter((s) => !pred(s));
+      return clone;
+    };
+    expect(budgetBinaryGaps(without((s) => /playwright install chromium/.test(s.run ?? "")))).toContain("chromium");
+    expect(budgetBinaryGaps(without((s) => /packages\/client\/dist\/index\.html/.test(s.run ?? "")))).toContain("client dist");
+    expect(budgetBinaryGaps(without((s) => !!s.uses?.startsWith("actions/cache@")))).toContain("blender cache");
+    expect(budgetBinaryGaps(without((s) => /test:budget/.test(s.run ?? "")))).toContain("test:budget");
+    const swallowed = structuredClone(wf);
+    (swallowed.jobs.budget.steps ?? []).forEach((s) => {
+      if (/test:budget/.test(s.run ?? "")) s["continue-on-error"] = true;
+    });
+    expect(budgetBinaryGaps(swallowed)).toContain("continue-on-error");
   });
 
   it("no job sets job-level continue-on-error (a swallowed red would hide the lane)", () => {
@@ -393,12 +433,60 @@ describe("nightly timing inequalities (E105/E106, design.md D7 \"Timing\")", () 
     expect(timingInequalities({ ...today, longest: 51 }).deadline).toBe(false);
   });
 
+  it("L-32: the boundary at 50 minutes: equality passes, 51 with D unchanged fails the deadline, 49 passes", () => {
+    expect(timingInequalities({ ...today, longest: 49 }).deadline).toBe(true);
+    expect(timingInequalities({ ...today, longest: 50 }).deadline).toBe(true);
+    expect(today.D).toBe(today.C + today.select + 50); // equality: D = 180 + 15 + 50 = 245
+    expect(timingInequalities({ ...today, longest: 51 }).deadline).toBe(false);
+    expect(timingInequalities({ ...today, longest: 50 }).watchdog).toBe(true);
+  });
+
+  it("L-32: the checked-in budget job is sized from the D11 measurement (45 minutes) and the test jobs are unchanged", () => {
+    // D11 measurement, run 46872249771: budget job 20.2 min → ceil(2 × 20.2 / 5) × 5 = 45.
+    expect(wf.jobs.budget["timeout-minutes"], "sized from the D11 measurement (migrate-budget-assertions)").toBe(45);
+    // The test:budget script runs under a throwaway HOME; the browsers path must not depend on it,
+    // else chromium-gated budget files self-skip and fail the strict verify step.
+    expect(wf.jobs.budget.env?.PLAYWRIGHT_BROWSERS_PATH, "absolute browsers path, independent of HOME").toMatch(/^\//);
+    expect(Object.keys(wf.jobs).filter((n) => !["select", "report"].includes(n)).sort()).toEqual(["budget", "ci-scenarios", "real-process", "unit"]);
+  });
+
   it("E106: a 60-minute budget job needs D and W to move together (owner decision C2)", () => {
     const sixty = { ...today, longest: 60 };
     expect(timingInequalities(sixty).A).toBe(85);
     expect(timingInequalities(sixty).deadline).toBe(false); // (a) 245 < 255
     expect(timingInequalities({ ...sixty, W: 475 }).deadline).toBe(false); // (b) only W moved
     expect(timingInequalities({ ...sixty, D: 255, W: 475 })).toEqual({ A: 85, deadline: true, watchdog: true }); // (c)
+  });
+
+  // L-33: derived minimums above 50 minutes: A = 25 + L, D = 195 + L, W = D + 10 + 5 + A + 120 = 355 + 2L.
+  it.each([
+    { L: 55, D: 250, W: 467 }, // W has slack: 465 <= 467
+    { L: 56, D: 251, W: 467 }, // W equality: 355 + 112 = 467
+    { L: 57, D: 252, W: 469 }, // W must move too
+    { L: 60, D: 255, W: 475 }, // E106
+  ])("L-33: longest $L needs D >= $D and W >= $W; moving only one fails the other inequality", ({ L, D, W }) => {
+    const at = { ...today, longest: L };
+    expect(D).toBe(195 + L);
+    expect(Math.max(W, 355 + 2 * L)).toBe(W);
+    expect(timingInequalities({ ...at, D, W })).toEqual({ A: 25 + L, deadline: true, watchdog: true }); // both moved
+    expect(timingInequalities({ ...at, D: D - 1, W }).deadline).toBe(false); // D at its derived minimum, not below
+    expect(timingInequalities({ ...at, D: today.D, W }).deadline).toBe(false); // only W moved
+    expect(timingInequalities({ ...at, D, W: today.W }).watchdog).toBe(L <= 56); // only D moved: W 467 still holds up to 56
+    expect(timingInequalities({ ...at, D, W: 355 + 2 * L - 1 }).watchdog).toBe(false); // W one below the derived minimum
+    expect(timingInequalities({ ...at, D, W: 355 + 2 * L }).watchdog).toBe(true);
+  });
+
+  it("L-34: D, the watchdog cron and the budget timeout move together (conditional: the pair is unchanged while the budget job is <= 50 minutes)", () => {
+    const L = Math.max(...Object.entries(wf.jobs).filter(([n]) => !["select", "report"].includes(n)).map(([, j]) => j["timeout-minutes"] as number));
+    const wdDoc = parseYaml(fs.readFileSync(WATCHDOG_FILE, "utf8")) as Workflow;
+    const W = cronMinuteOfDay((wdDoc.on.schedule as { cron: string }[])[0].cron);
+    if (L <= 50) {
+      // not applicable: the step-4 file set stays at today's values
+      expect({ D: DEFER_DEADLINE_UTC_MINUTE, W }).toEqual({ D: 245, W: 467 });
+    } else {
+      expect(DEFER_DEADLINE_UTC_MINUTE, `D for longest ${L}`).toBeGreaterThanOrEqual(195 + L);
+      expect(W, `W for longest ${L}`).toBeGreaterThanOrEqual(355 + 2 * L);
+    }
   });
 
   it("the checked-in files satisfy both inequalities", () => {

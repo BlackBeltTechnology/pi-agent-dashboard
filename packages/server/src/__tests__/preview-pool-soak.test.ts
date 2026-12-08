@@ -1,20 +1,17 @@
 /**
  * Tier-3 pool under load (D5): a leak soak over a full 100-port pool, a concurrent-mint burst through the mint route,
  * and the cost of scanning past 99 foreign-held ports.
- * See change: serve-live-previews-on-capability-origin (D5; test-plan #P7, #P8, #P9).
+ * The RP1 admit-cost-vs-registry median bound lives in `preview-pool-soak.budget.test.ts`.
+ * See change: serve-live-previews-on-capability-origin (D5; test-plan #P7, #P8, #P9); migrate-budget-assertions.
  */
 import { execFileSync } from "node:child_process";
-import crypto from "node:crypto";
-import fs from "node:fs";
 import http from "node:http";
 import net from "node:net";
-import os from "node:os";
-import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { type CapabilityPrincipal, LiveCapabilityStore } from "../live-server/live-capability.js";
+import { LiveCapabilityStore } from "../live-server/live-capability.js";
 import type { LiveServerManager } from "../live-server/live-server-manager.js";
 import { createPreviewPool, POOL_PRINCIPAL_CAP } from "../live-server/preview-pool.js";
-import { PairedDeviceRegistry } from "../pairing/paired-devices.js";
+import { createRp1Rig } from "./helpers/preview-pool-rp1-rig.js";
 import { createHarness, createMintRoute, fdCount, freeRange, type Harness, hop, openUpgrade, refused, request, session, sessionKeyOf } from "./preview-pool-harness.js";
 import { createPrincipalMintRoute } from "./preview-principal-route-harness.js";
 
@@ -203,7 +200,9 @@ async function measureMints(range: { from: number; to: number }, label: string, 
   await h.close();
   await release();
   lat.sort((a, b) => a - b);
-  return { attempts, p95: lat[Math.ceil(0.95 * lat.length) - 1], p50: lat[Math.floor(lat.length / 2)] };
+  // Latency is trend-only (Q48): logged here, never returned to the case that asserts.
+  console.info(`[P9] ${label}: p50/p95 ms ${lat[Math.floor(lat.length / 2)].toFixed(2)}/${lat[Math.ceil(0.95 * lat.length) - 1].toFixed(2)}`);
+  return { attempts };
 }
 
 describe("T.P9 — pool scan cost past foreign-held ports", () => {
@@ -217,68 +216,22 @@ describe("T.P9 — pool scan cost past foreign-held ports", () => {
     expect(Math.max(...empty.attempts)).toBe(1);
     expect(Math.max(...crowded.attempts)).toBeLessThanOrEqual(100);
     expect(Math.min(...crowded.attempts)).toBe(100); // exactly one attempt per port: 99 refused + the free one
-    // Latency is trend-only (Q48): recorded, never compared against a threshold.
-    console.info(`[P9] ${MINTS} mints per pool; attempts empty=${empty.attempts[0]} crowded=${crowded.attempts[0]}; p50/p95 ms empty=${empty.p50.toFixed(2)}/${empty.p95.toFixed(2)} crowded=${crowded.p50.toFixed(2)}/${crowded.p95.toFixed(2)}`);
+    console.info(`[P9] ${MINTS} mints per pool; attempts empty=${empty.attempts[0]} crowded=${crowded.attempts[0]}`);
   }, 120_000);
 });
 
 // ---- R3' (enable-remote-preview-origins-by-default, D9) ----
 
 describe("per-request principal re-check cost (test-plan #RP1)", () => {
-  /** A registry file with `n` paired devices (written directly: `add` persists the whole file each time). Returns the registry and the id of the LAST row. */
-  function registryWith(n: number): { reg: PairedDeviceRegistry; lastId: string } {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pi-rp1-"));
-    cleanups.push(() => fs.rmSync(dir, { recursive: true, force: true }));
-    const rows = Array.from({ length: n }, (_, i) => ({
-      id: `dev-${i}`,
-      label: `device ${i}`,
-      tokenHash: crypto.createHash("sha256").update(`token-${i}`).digest("hex"),
-      createdAt: new Date(1_700_000_000_000 + i).toISOString(),
-      lastSeen: null,
-      source: "pairing",
-      tier: "control",
-    }));
-    fs.writeFileSync(path.join(dir, "paired-devices.json"), JSON.stringify(rows));
-    return { reg: new PairedDeviceRegistry(path.join(dir, "paired-devices.json")), lastId: `dev-${n - 1}` };
-  }
-  const median = (xs: number[]): number => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
+  const { run } = createRp1Rig(cleanups);
 
-  async function run(devices: number) {
-    const { reg, lastId } = registryWith(devices);
-    const activeIds = vi.spyOn(reg, "activeIds");
-    let livenessCalls = 0;
-    const live = (p: CapabilityPrincipal): boolean => (livenessCalls++, p.kind === "device" ? reg.isActive(p.deviceId) : true);
-    const h = await createHarness({ n: 3, store: { isPrincipalLive: live }, pool: { principalLive: live } });
-    cleanups.push(() => h.close());
-    const d: CapabilityPrincipal = { kind: "device", tier: "control", deviceId: lastId, peerIp: "127.0.0.1" };
-    const m = await h.mint(d);
-    if (!m.ok) throw new Error("mint");
-    const first = await request(m.port, `/?k=${m.k}`);
-    const cookie = ([] as string[]).concat(first.headers["set-cookie"] ?? [])[0].split(";")[0];
-    for (let i = 0; i < 30; i++) await request(m.port, "/warm", { cookie }); // warm the lazily built pool app and the upstream hop
-    activeIds.mockClear();
-    const times: number[] = [];
-    for (let i = 0; i < 1000; i++) {
-      const t0 = performance.now();
-      const r = await request(m.port, `/r${i % 7}`, { cookie });
-      times.push(performance.now() - t0);
-      if (r.status !== 200) throw new Error(`request ${i}: ${r.status}`);
-    }
-    const requestPathActiveIds = activeIds.mock.calls.length;
-    livenessCalls = 0;
-    for (let i = 0; i < 3; i++) (h.store as unknown as { sweep(n: number): void }).sweep(Date.now());
-    return { requestPathActiveIds, sweepCalls: livenessCalls, median: median(times) };
-  }
-
-  it("RP1: 1000 pool requests of a device never build `activeIds()`; a sweep asks `isPrincipalLive` at most once per tier-3 entry; admit cost does not grow with the registry", async () => {
+  it("RP1: 1000 pool requests of a device never build `activeIds()`; a sweep asks `isPrincipalLive` at most once per tier-3 entry (the admit-cost-vs-registry bound lives in preview-pool-soak.budget.test.ts)", async () => {
     const one = await run(1);
     const many = await run(1000);
     expect(many.requestPathActiveIds).toBe(0);
     expect(one.requestPathActiveIds).toBe(0);
     expect(many.sweepCalls).toBeLessThanOrEqual(3); // 3 sweeps × 1 tier-3 entry
     expect(one.sweepCalls).toBeLessThanOrEqual(3);
-    console.info(`[RP1] median request: 1 device ${one.median.toFixed(3)}ms, 1000 devices ${many.median.toFixed(3)}ms`);
-    expect(many.median).toBeLessThanOrEqual(2 * one.median + 0.25); // ≤ 2× (the +0.25 ms absorbs scheduler noise on a sub-millisecond loopback hop)
   }, 120_000);
 });
 

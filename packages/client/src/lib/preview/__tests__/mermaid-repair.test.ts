@@ -180,29 +180,5 @@ describe("repairMermaid — purity / idempotence (E13)", () => {
   });
 });
 
-function medianMs(fn: () => void): number {
-  fn(); // warm-up
-  const times: number[] = [];
-  for (let i = 0; i < 5; i++) {
-    const t0 = performance.now();
-    fn();
-    times.push(performance.now() - t0);
-  }
-  times.sort((a, b) => a - b);
-  return times[2];
-}
-
-describe("repairMermaid — bounded in time", () => {
-  it("near-limit 50 000-char flowchart repairs in < 100 ms (P1)", () => {
-    let src = "flowchart TD\n";
-    while (src.length < 50_000) src += "A[x (y)] -->|z| B\n";
-    src = src.slice(0, 50_000);
-    expect(medianMs(() => repairMermaid(src))).toBeLessThan(100);
-  });
-
-  it("pathological 50 000-char line repairs in < 100 ms (P2)", () => {
-    const unit = '[(|"';
-    const src = `graph TD\n${unit.repeat(12_500)}`;
-    expect(medianMs(() => repairMermaid(src))).toBeLessThan(100);
-  });
-});
+// P1/P2 (50 000-char inputs repair in < 100 ms) live in mermaid-repair.budget.test.ts (nightly lane).
+// See change: migrate-budget-assertions.

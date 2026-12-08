@@ -37,6 +37,7 @@ const info = { kind: "mockup" as const, port: 5299, path: "/abc/", title: "Mocku
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
   for (const c of children.values()) c.kill("SIGKILL");
   children.clear();
   for (const r of roots.splice(0)) fs.rmSync(r, { recursive: true, force: true });
@@ -49,21 +50,19 @@ describe("T.RE9 — announceServed (the emitter rules)", () => {
     expect(SERVED_EVENT).toBe("mockup:served");
   });
 
-  it("no events object, or no listener: unanswered without waiting (< 50 ms), signal not aborted", async () => {
-    const t0 = Date.now();
+  it("no events object, or no listener: unanswered without waiting, signal not aborted", async () => {
+    vi.useFakeTimers(); // nothing advances the clock: a wait on `SERVED_WAIT_MS` would never settle and fail the case on the package testTimeout
     expect(await announceServed(undefined, info)).toBe(false);
     const b = bus([]);
     expect(await announceServed(b.events, info)).toBe(false);
-    expect(Date.now() - t0).toBeLessThan(50);
     expect(b.emitted).toHaveLength(1);
     expect(b.emitted[0]).toMatchObject({ kind: "mockup", port: 5299, path: "/abc/", title: "Mockup" });
     expect(b.emitted[0].signal.aborted).toBe(false);
   });
 
   it("a throwing emit is unanswered without waiting", async () => {
-    const t0 = Date.now();
+    vi.useFakeTimers(); // never advanced: a wait would hang here
     expect(await announceServed({ emit: () => { throw new Error("boom"); } }, info)).toBe(false);
-    expect(Date.now() - t0).toBeLessThan(50);
   });
 
   it("one listener answering {shown:'canvas'} → answered; a `null` answer → unanswered, signal untouched", async () => {
@@ -147,10 +146,11 @@ describe("T.RE9 — serve_mockup announces and branches its text", () => {
   });
 
   it("no host answers: no wait; localhost is machine-local, LAN is address-dependent, a remote viewer needs the host's preview facility; no host named", async () => {
-    const t0 = Date.now();
+    const timers = vi.spyOn(globalThis, "setTimeout");
     const b = bus([]);
     const { text, d, stop } = await start(b, { lan: true });
-    expect(Date.now() - t0).toBeLessThan(1500);
+    expect(timers.mock.calls.filter(([, ms]) => ms === SERVED_WAIT_MS)).toHaveLength(0); // no listener: the announce wait is never armed
+    timers.mockRestore();
     expect(b.emitted).toHaveLength(1);
     expect(text).toContain(`local: ${d.local}`);
     expect(text).toMatch(/`localhost` is local to this machine/);

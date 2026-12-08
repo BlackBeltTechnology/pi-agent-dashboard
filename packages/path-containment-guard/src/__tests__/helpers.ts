@@ -2,6 +2,7 @@ import * as fs from "node:fs";
 import os from "node:os";
 import nodePath from "node:path";
 import type { ResolveEnv } from "@blackbelt-technology/pi-dashboard-shared/tool-path-resolve.js";
+import { parseGuardConfig } from "../config.js";
 
 export const ROOTS_VAR = "PI_EXT_PATH_CONTAINMENT_GUARD_ALLOWED_ROOTS";
 export const DENIED_VAR = "PI_EXT_PATH_CONTAINMENT_GUARD_DENIED_TOOLS";
@@ -23,6 +24,9 @@ export const envOf = (roots: unknown, denied?: unknown): Record<string, string> 
   if (denied !== undefined) e[DENIED_VAR] = typeof denied === "string" ? denied : JSON.stringify(denied);
   return e;
 };
+
+export const cfgOf = (roots: string[], denied?: string[], resolveEnv?: ResolveEnv) =>
+  parseGuardConfig(envOf(roots, denied), resolveEnv ? { resolveEnv } : {});
 
 export interface TmpTree {
   /** realpath of the temp dir (macOS /var → /private/var). */

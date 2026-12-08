@@ -3,51 +3,13 @@
  * E4, E13, E15-E17, E19, F1, F2, X2, X3, X4, X5, P2.
  * See change: fix-worktree-server-autostart-leak.
  */
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { describe, it, expect, vi } from "vitest";
+import { existsSync, writeFileSync } from "node:fs";
 import { autoStartLockPath, type LockProbes } from "../autostart-lock.js";
-import { autoStartServer, type AutoStartDeps, type DiscoveredServer } from "../server-auto-start.js";
+import { autoStartServer, type DiscoveredServer } from "../server-auto-start.js";
+import { BUDGET, cfg, dir, HOST_CLI, makeDeps, setupLockDir, WORKTREE_CLI } from "./helpers/auto-start-deps.js";
 
-const WORKTREE_CLI = "/repo/.worktrees/os-x/packages/server/src/cli.ts";
-const HOST_CLI = "/opt/pi-dashboard/packages/server/src/cli.ts";
-const BUDGET = 30_000;
-
-let dir: string;
-beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "autostart-flow-"));
-  process.env["PI_DASHBOARD_NO_MDNS"] = "1";
-});
-afterEach(() => {
-  rmSync(dir, { recursive: true, force: true });
-  delete process.env["PI_DASHBOARD_NO_MDNS"];
-});
-
-function makeDeps(over: Partial<AutoStartDeps> = {}): AutoStartDeps {
-  return {
-    discoverDashboard: vi.fn().mockResolvedValue([]),
-    isDashboardRunning: vi.fn().mockResolvedValue({ running: false }),
-    launchServer: vi.fn().mockResolvedValue({ success: true, message: "ok", childPid: 4242 }),
-    notify: vi.fn(),
-    resolveCliPath: () => HOST_CLI,
-    lockDir: dir,
-    log: vi.fn(),
-    readinessBudgetMs: BUDGET,
-    lossPollIntervalMs: 5,
-    resolveServerNode: async () => ({
-      resolved: true,
-      nodeBinary: "/fake/node26/bin/node",
-      version: "v26.0.0",
-      step: "path",
-      range: ">=26.0.0 <27",
-      trail: [],
-    }),
-    ...over,
-  };
-}
-
-const cfg = { piPort: 9999, port: 8000, autoStart: true };
+setupLockDir();
 
 describe("worktree refusal", () => {
   it("E13: refuses, returns {} without throwing, never invokes launchServer", async () => {
@@ -170,27 +132,35 @@ describe("single-flight lock", () => {
   });
 
   it("X4: the loser POLLS — it must not burn the whole budget when the holder is quick", async () => {
-    const holder = makeDeps({
-      launchServer: vi.fn().mockImplementation(
-        () => new Promise(r => setTimeout(() => r({ success: true, message: "ok" }), 20)),
-      ),
-    });
-    // Real timers, real (short) poll interval, and a REAL budget-sized clock:
-    // a blind `sleep(budget)` would make this take BUDGET ms.
-    const loser = makeDeps({
-      lossPollIntervalMs: 5,
-      isDashboardRunning: vi.fn().mockResolvedValue({ running: false }),
-    });
+    // Fake clock: the holder's 20 ms spawn and the loser's poll interval advance only with the test, and the
+    // loser must have settled (without launching) after BUDGET / 10 of fake time — a blind `sleep(budget)` would
+    // still be pending. No wall-clock reading.
+    vi.useFakeTimers();
+    try {
+      const holder = makeDeps({
+        launchServer: vi.fn().mockImplementation(
+          () => new Promise(r => setTimeout(() => r({ success: true, message: "ok" }), 20)),
+        ),
+      });
+      const loser = makeDeps({
+        lossPollIntervalMs: 5,
+        isDashboardRunning: vi.fn().mockResolvedValue({ running: false }),
+      });
 
-    const holderRun = autoStartServer(cfg, holder);
-    const t0 = Date.now();
-    await autoStartServer(cfg, loser);
-    const elapsed = Date.now() - t0;
-    await holderRun;
+      const holderRun = autoStartServer(cfg, holder);
+      let loserSettled = false;
+      const loserRun = autoStartServer(cfg, loser).then(() => {
+        loserSettled = true;
+      });
+      await vi.advanceTimersByTimeAsync(BUDGET / 10);
 
-    // Bounded by the holder finishing (~20ms), not by the 30s budget.
-    expect(elapsed).toBeLessThan(BUDGET / 10);
-    expect(loser.launchServer).not.toHaveBeenCalled();
+      expect(loserSettled).toBe(true);
+      expect(loser.launchServer).not.toHaveBeenCalled();
+      await holderRun;
+      await loserRun;
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("X5: the loser reports unavailable when the holder's spawn fails", async () => {
@@ -345,34 +315,15 @@ describe("readiness budget derives from the configured readiness timeout", () =>
 });
 
 describe("P2: lock acquisition is not a startup tax", () => {
-  it("100 sequential calls with a reachable dashboard never touch the lock", async () => {
+  // The timed relative-latency copy lives in server-auto-start-guarded.budget.test.ts.
+  it("a call with a reachable dashboard never touches the lock", async () => {
     const deps = makeDeps({
       isDashboardRunning: vi.fn().mockResolvedValue({ running: true }),
     });
 
-    const samples: number[] = [];
-    for (let i = 0; i < 100; i++) {
-      const t0 = performance.now();
-      await autoStartServer(cfg, deps);
-      samples.push(performance.now() - t0);
-    }
+    await autoStartServer(cfg, deps);
 
-    // The structural half of the requirement, and the one that actually
-    // guarantees the latency: the reachable path short-circuits BEFORE the
-    // lock, so no lockfile is ever created.
+    // The reachable path short-circuits BEFORE the lock, so no lockfile is ever created.
     expect(existsSync(autoStartLockPath(cfg.port, dir))).toBe(false);
-
-    // The timing half, expressed RELATIVE to this machine. An absolute 5ms p95
-    // is a property of the runner, not of the code, and a loaded CI box fails
-    // it while the code is correct. Compare against the cost of the awaits the
-    // call cannot avoid.
-    const baseline: number[] = [];
-    for (let i = 0; i < 100; i++) {
-      const t0 = performance.now();
-      await deps.isDashboardRunning(cfg.port);
-      baseline.push(performance.now() - t0);
-    }
-    const p95 = (xs: number[]) => xs.slice().sort((a, b) => a - b)[94]!;
-    expect(p95(samples)).toBeLessThan(Math.max(5, p95(baseline) * 20));
   });
 });

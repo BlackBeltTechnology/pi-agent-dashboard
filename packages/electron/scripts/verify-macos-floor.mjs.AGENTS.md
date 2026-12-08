@@ -1,0 +1,3 @@
+# scripts/verify-macos-floor.mjs — index
+
+CLI wrapper, two phases. (1) Canary: resolves electron dir via `packages/shared/bin/pi-dashboard-resolve-tool.cjs`, `otool -l <dir>/dist/Electron.app/Contents/MacOS/Electron` → `checkCanary`; any non-ok (blind, non-numeric, mismatch, missing sample, otool failure) → `::error::` exit 1. (2) `otool -l <mach-o>` → `checkMinosFloor` → `producedBinaryVerdict`: `mismatch` → `::error::` exit 1; `not-extractable`/`non-numeric`/otool failure → `::warning::` exit 0. Phase-2 tolerance safe only behind phase 1. Needs the prebuilt installed (darwin `node install.js` step in `_electron-build.yml`). See change: upgrade-electron-runtime, fix-ci-pipeline-followups.

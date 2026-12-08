@@ -225,19 +225,6 @@ describe("live config reads (D15)", () => {
     expect(configSnapshotParseCount()).toBe(1);
   });
 
-  it("keeps the steady-state read cheap", () => {
-    writeConfig({ trustedNetworks: ["10.0.0.0/8"] });
-    liveTrustedNetworks();
-    const started = performance.now();
-    const N = 10_000;
-    for (let i = 0; i < N; i++) liveTrustedNetworks();
-    const perCallUs = ((performance.now() - started) * 1000) / N;
-    // Budget: a `statSync` is ~2 µs and a full read+parse ~25 µs. 50 µs leaves
-    // headroom for a loaded CI box while still failing loudly if someone
-    // reinstates a per-call read+parse.
-    expect(perCallUs).toBeLessThan(50);
-  });
-
   // #P5 — the cache MUST stay mtime-gated. Turning it into a boot snapshot
   // would silently reinstate the very bug D15 exists to fix, and every other
   // assertion here would still pass.

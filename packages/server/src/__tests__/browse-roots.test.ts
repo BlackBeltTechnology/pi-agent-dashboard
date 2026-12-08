@@ -186,22 +186,3 @@ describe("T.119 a failing grant source contributes nothing, $HOME stays a root a
     expect(await isWithinBrowseRoots(home, roots)).toBe(true);
   });
 });
-
-describe("T.96 shared-root recompute with 50 pinned folders", () => {
-  it("p95 < 5 ms per request over 1000 requests (best of 3 batches)", async () => {
-    const dirs = await Promise.all(Array.from({ length: 50 }, (_, i) => mk("pins", `p${i}`)));
-    const s = src({ pinned: () => dirs });
-    await resolveBrowseRoots(s, env);
-    const batch = async (): Promise<number> => {
-      const t: number[] = [];
-      for (let i = 0; i < 1000; i++) {
-        const a = performance.now();
-        await resolveBrowseRoots(s, env);
-        t.push(performance.now() - a);
-      }
-      t.sort((x, y) => x - y);
-      return t[Math.floor(t.length * 0.95)];
-    };
-    expect(Math.min(await batch(), await batch(), await batch())).toBeLessThan(5);
-  }, 60_000);
-});

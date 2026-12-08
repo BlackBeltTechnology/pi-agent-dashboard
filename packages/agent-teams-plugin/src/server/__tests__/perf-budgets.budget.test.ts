@@ -1,0 +1,181 @@
+/**
+ * Budget lane (`*.budget.test.*`: excluded from blocking runs by `BUDGET_TEST_EXCLUDE`, collected when the
+ * nightly `budget` job sets RUN_BUDGET_TESTS=1; no env gate of its own).
+ *
+ * Performance gates on the injected clock, the fake host and a real Fastify `inject` (test-plan S125 store-op
+ * tail latency, S128 heap soak, S124 delivery latency, S126 snapshot time). The functional and byte / count
+ * outcomes of S124, S126 and S128 stay covered by the blocking `perf-budgets.test.ts`.
+ *
+ * Split from `perf-budgets.test.ts`. See change: migrate-budget-assertions (B-teams-08, B-teams-09, B-teams-10, B-teams-11).
+ */
+import fs from "node:fs";
+import path from "node:path";
+import v8 from "node:v8";
+import vm from "node:vm";
+import { afterEach, describe, expect, it } from "vitest";
+import { createTeamsEnv, linkBridge } from "../../__tests__/harness/index.js";
+import { ENV_MEMBER, ENV_POLICY, ENV_TEAM_ID } from "../../shared/policy.js";
+import type { Team } from "../../shared/types.js";
+import { nodePersistFs, type PersistFs } from "../persistence.js";
+import { API_PREFIX } from "../routes.js";
+import { closeRestApps, restApp } from "./helpers/rest-app.js";
+
+/** `node:fs`-backed persistence that counts the writes it performs. */
+function countingFs() {
+  const counts = { team: 0, append: 0, other: 0 };
+  const io: PersistFs = {
+    ...nodePersistFs,
+    writeFile: (file, data) => {
+      if (file.endsWith(".tmp")) counts.team++;
+      else counts.other++;
+      return nodePersistFs.writeFile(file, data);
+    },
+    appendFile: (file, data) => {
+      counts.append++;
+      return nodePersistFs.appendFile(file, data);
+    },
+  };
+  return { io, counts };
+}
+
+const p = (sorted: number[], q: number): number => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * q))] as number;
+
+afterEach(closeRestApps);
+
+describe("mutation cost (S125)", () => {
+  it("3 teams × 50 open tasks × 5 members, a 5000-op claim/complete storm: p99 < 5 ms per store op", async () => {
+    const e = createTeamsEnv({ config: { mailRatePerMin: 1_000_000, maxTasks: 200 } });
+    const leads = [e.lead, e.fake.addSession("S-lead2", { cwd: "/w2" }), e.fake.addSession("S-lead3", { cwd: "/w3" })];
+    const teams: Team[] = [];
+    for (const [i, lead] of leads.entries()) {
+      const res = await e.fake.call(lead, "TeamCreate", { name: `team-${i}` });
+      expect(res.ok).toBe(true);
+      const team = e.rt.store.get(res.data.teamId) as Team;
+      teams.push(team);
+      for (let m = 0; m < 5; m++) e.addMember(team, `m${i}-${m}`, "busy");
+      for (let t = 0; t < 50; t++) e.rt.store.addTask(team.id, { title: `t${t}`, description: "d".repeat(300), createdBy: "lead", blockedBy: t > 0 && t % 5 === 0 ? [String(t)] : [] });
+    }
+    const times: number[] = [];
+    const timed = async (who: string, op: string, args: object) => {
+      const t0 = performance.now();
+      const res = await e.call(who, op, args);
+      times.push(performance.now() - t0);
+      return res;
+    };
+    let ops = 0;
+    for (let round = 0; ops < 5200; round++) {
+      for (const [i, team] of teams.entries()) {
+        const who = `m${i}-${round % 5}`;
+        const open = team.tasks.find((t) => t.status === "pending" && t.owner === undefined && !e.rt.store.isBlocked(team, t));
+        if (!open) continue;
+        await timed(who, "TaskUpdate", { id: open.id, status: "in_progress" });
+        await timed(who, "TaskUpdate", { id: open.id, status: "completed", result: "ok" });
+        await timed(who, "TaskCreate", { title: "replacement", description: "d" });
+        ops += 3;
+      }
+    }
+    const warm = times.slice(200).sort((a, b) => a - b);
+    expect(warm.length).toBeGreaterThan(4500);
+    expect(p(warm, 0.99)).toBeLessThan(5);
+  });
+});
+
+describe("persistence soak (S128)", () => {
+  it("100k mails + task churn: mail log stays ≤ its cap, the team file stays small, team-file writes are coalesced, memory is flat after warm-up", async () => {
+    v8.setFlagsFromString("--expose_gc");
+    const gc = vm.runInNewContext("gc") as () => void;
+    const { io, counts } = countingFs();
+    const e = createTeamsEnv({ runtime: { fs: io } });
+    const team = await e.createTeam();
+    e.addMember(team, "alice", "busy");
+    const cap = 2 * 1024 * 1024;
+    const body = "x".repeat(180);
+    let acked = 0;
+    const heapAt: number[] = []; // post-GC heap: V8 keeps freed pages in RSS, so RSS alone cannot tell a leak from a high-water mark
+    const startClock = e.clock.now();
+    for (let i = 1; i <= 100_000; i++) {
+      const mail = e.rt.store.appendMail(team.id, { from: "lead", to: "alice", kind: "message", text: `${i} ${body}`, wake: false });
+      if (mail) {
+        e.rt.store.ackMail(team.id, [mail.id]);
+        acked++;
+      }
+      if (i % 50 === 0) {
+        const t = e.rt.store.addTask(team.id, { title: `churn ${i}`, description: "d", createdBy: "lead" });
+        if (t) e.rt.store.patchTask(team.id, t.id, { status: "completed" });
+      }
+      if (i % 25 === 0) e.clock.advance(100); // simulated time: 4 mails per 10 ms of wall-time-equivalent
+      if (i % 500 === 0 && team.tasks.length > 200) team.tasks.splice(0, team.tasks.length - 50); // a long-lived team keeps a bounded list
+      if (i % 2000 === 0) await e.rt.persistence.idle(); // a real server yields between requests: the write queue drains
+      if (i === 20_000 || i === 100_000) {
+        gc();
+        heapAt.push(process.memoryUsage().heapUsed);
+      }
+    }
+    await e.rt.persistence.idle();
+    expect(acked).toBe(100_000);
+    expect(e.rt.store.mailLog(team.id).length).toBeLessThanOrEqual(1000);
+    const dir = path.join(e.fake.dataDir, "teams");
+    const log = fs.statSync(path.join(dir, `${team.id}.mail.jsonl`)).size;
+    expect(log).toBeLessThanOrEqual(cap + 4096);
+    e.rt.persistence.flushSync();
+    expect(fs.statSync(path.join(dir, `${team.id}.json`)).size).toBeLessThan(256 * 1024);
+    const simulated = e.clock.now() - startClock;
+    expect(counts.team).toBeLessThanOrEqual(Math.ceil(simulated / 100) + 2); // ≤ 1 team-file write per 100 ms
+    expect(counts.team).toBeLessThan(100_000 / 10);
+    const [warm, end] = heapAt as [number, number];
+    expect(end).toBeLessThan(warm * 1.1 + 2 * 1024 * 1024); // < 10 % growth after warm-up (plus 2 MiB of allocator noise)
+  }, 120_000);
+});
+
+describe("delivery latency (S124)", () => {
+  it("500 sequential mails to an idle recipient: server emit → bridge custom message p95 < 100 ms", async () => {
+    const env = createTeamsEnv();
+    const team = await env.createTeam();
+    await env.call("lead", "TeammateSpawn", { name: "alice", prompt: "go" });
+    env.fake.addSession("S-alice");
+    env.fake.resolveSession("S-alice", { "agent-teams": { teamId: team.id, member: "alice", role: "member" } });
+    const scope = env.fake.base.spawns[0]?.scope as { extensionConfig: Record<string, Record<string, string>> } | undefined;
+    const ext = scope?.extensionConfig["agent-teams"] as Record<string, string>;
+    const alice = linkBridge(env, "alice", { env: { [ENV_TEAM_ID]: ext.teamId as string, [ENV_MEMBER]: "alice", [ENV_POLICY]: ext.policy as string } });
+    await alice.pi.fire("session_start", {});
+    await env.settle();
+    await env.idle("alice", { settleId: 1, finalText: "ready" });
+    alice.pi.sent.length = 0;
+    const samples: number[] = [];
+    for (let i = 0; i < 500; i++) {
+      const t0 = performance.now();
+      env.rt.ops.sendServerMail(team, "alice", { kind: "notice", text: `mail ${i}`, wake: false });
+      samples.push(performance.now() - t0);
+      expect(alice.pi.sent).toHaveLength(i + 1); // handed to pi within the emit itself
+      for (let k = 0; k < 6; k++) await Promise.resolve(); // let the ack round trip finish
+    }
+    samples.sort((a, b) => a - b);
+    expect(samples[Math.floor(samples.length * 0.95)]).toBeLessThan(100);
+    expect(env.mailsTo(team, "alice").filter((m) => m.kind === "notice" && m.ackedAt === undefined)).toEqual([]);
+  });
+});
+
+describe("snapshot size/time (S126)", () => {
+  it("50 tasks + 120 mails of 5000 chars: mail ≤ 100 entries of ≤ 2000 chars (truncated), p95 < 100 ms, JSON < 400 KB", async () => {
+    const e = createTeamsEnv();
+    const team = await e.createTeam();
+    e.addMember(team, "alice", "idle");
+    for (let i = 0; i < 50; i++) e.rt.store.addTask(team.id, { title: `task ${i}`, description: "d".repeat(500), createdBy: "lead" });
+    for (let i = 0; i < 120; i++) e.rt.store.appendMail(team.id, { from: "lead", to: "alice", kind: "message", text: "m".repeat(5000) });
+    const app = await restApp(e);
+    const url = `${API_PREFIX}/teams/${team.id}`;
+    await app.inject({ method: "GET", url }); // warm-up (counts toward the 16-request burst)
+    const samples: number[] = [];
+    let size = 0;
+    for (let i = 0; i < 14; i++) {
+      const t0 = performance.now();
+      const res = await app.inject({ method: "GET", url });
+      samples.push(performance.now() - t0);
+      expect(res.statusCode).toBe(200);
+      size = res.body.length;
+    }
+    samples.sort((a, b) => a - b);
+    expect(p(samples, 0.95)).toBeLessThan(100);
+    expect(size).toBeLessThan(400 * 1024);
+  });
+});

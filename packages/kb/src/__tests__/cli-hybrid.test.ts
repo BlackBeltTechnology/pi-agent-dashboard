@@ -2,24 +2,15 @@
 // test-plan #E17 (no omni → untouched lexical CLI), #E20 (--hybrid with DEFAULTS, config unchanged),
 // #X1 (CLI exit 0 + stderr reason), #X2 (timeout bound on the real CLI), #X6 (corrupt .vec.db).
 // cli.ts runs main() on import, so it is spawned (async: the fake sidecar lives in this process).
-import { spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync, statSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, rmSync, writeFileSync, existsSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DEFAULTS } from "../config.js";
-import { embedUnits } from "../embed.js";
 import { sidecarConfigHash } from "../embedder.js";
 import { searchOptsFromConfig } from "../search-opts.js";
 import { SqliteFtsStore } from "../sqlite-store.js";
-import { SqliteVectorStore } from "../vector-store.js";
-import { FakeEmbedder, FIXTURE_QUERIES, startFakeSidecar, writeCorpus, type FakeSidecar } from "./helpers/omni-fixtures.js";
-
-const REPO = fileURLToPath(new URL("../../../../", import.meta.url));
-const PKG = join(REPO, "packages", "kb");
-const TSX = join(REPO, "node_modules", "tsx", "dist", "cli.mjs");
-const MODEL = DEFAULTS.omni.model;
+import { FIXTURE_QUERIES, startFakeSidecar, type FakeSidecar } from "./helpers/omni-fixtures.js";
+import { MODEL, runCli, seedVectorPlane, setupCliProject, writeCfgFile } from "./helpers/cli-hybrid-fixture.js";
 
 let proj: string;
 let home: string;
@@ -28,48 +19,18 @@ let dbPath: string;
 let cfgPath: string;
 let sc: FakeSidecar | undefined;
 
-function cli(args: string[], env: Record<string, string> = {}): Promise<{ status: number; stdout: string; stderr: string; ms: number }> {
-  return new Promise((resolve) => {
-    const t0 = performance.now();
-    const p = spawn(process.execPath, [TSX, "src/cli.ts", ...args, "--cwd", proj], {
-      cwd: PKG,
-      env: { ...process.env, NODE_OPTIONS: "--experimental-sqlite", HOME: home, OMNI_EMBED_STATE_DIR: stateDir, ...env },
-    });
-    let stdout = "", stderr = "";
-    p.stdout.on("data", (d) => (stdout += d));
-    p.stderr.on("data", (d) => (stderr += d));
-    p.on("close", (code) => resolve({ status: code ?? -1, stdout, stderr, ms: performance.now() - t0 }));
-  });
-}
-const writeCfg = (omni?: object) => writeFileSync(cfgPath, JSON.stringify({ sources: [{ kind: "filesystem", ref: "docs" }], dbPath: ".pi/dashboard/kb/index.db", ...(omni ? { omni } : {}) }));
+const cli = (args: string[], env: Record<string, string> = {}) => runCli({ proj, home, stateDir, dbPath, cfgPath }, args, env);
+const writeCfg = (omni?: object) => writeCfgFile(cfgPath, omni);
+const seedPlane = () => seedVectorPlane(dbPath);
 
 beforeAll(async () => {
-  proj = mkdtempSync(join(tmpdir(), "kb-cli-hybrid-"));
-  home = mkdtempSync(join(tmpdir(), "kb-cli-home-"));
-  stateDir = join(home, "run");
-  mkdirSync(join(proj, ".pi", "dashboard"), { recursive: true });
-  writeCorpus(join(proj, "docs"), 8);
-  cfgPath = join(proj, ".pi", "dashboard", "knowledge_base.json");
-  dbPath = join(proj, ".pi", "dashboard", "kb", "index.db");
-  writeCfg();
-  const r = await cli(["index"]);
-  if (r.status !== 0) throw new Error(`index failed: ${r.stderr}`);
+  ({ proj, home, stateDir, dbPath, cfgPath } = await setupCliProject());
 }, 60_000);
 afterAll(async () => {
   await sc?.close();
   rmSync(proj, { recursive: true, force: true });
   rmSync(home, { recursive: true, force: true });
 });
-
-/** Seed the vector plane in-process for the default model (what `kb embed` would have built). */
-async function seedPlane(): Promise<void> {
-  const fts = new SqliteFtsStore(dbPath);
-  fts.init();
-  const vs = new SqliteVectorStore(`${dbPath}.vec.db`);
-  await embedUnits(fts, vs, new FakeEmbedder(MODEL, 32), { unit: "chunk" });
-  vs.close();
-  fts.close();
-}
 
 describe("kb search without omni (E17)", () => {
   it("a config with no omni block: --json output equals the lexical store's, no vector file is created, nothing is spawned", async () => {
@@ -133,7 +94,7 @@ describe("kb search --hybrid", () => {
     expect(r.status).toBe(0);
     expect(r.stderr).toContain("dense: fallback:timeout");
     expect(r.stdout).toBe(lexical.stdout);
-    expect(r.ms - lexical.ms).toBeLessThan(400 + 500 + 1500); // + process-start jitter between the two spawns
+    // The bound (timeout + 500 ms + spawn jitter) lives in cli-hybrid.budget.test.ts.
     await sc.close();
     sc = undefined;
   }, 60_000);

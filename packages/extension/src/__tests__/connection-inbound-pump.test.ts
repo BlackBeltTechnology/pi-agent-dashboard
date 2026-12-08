@@ -9,67 +9,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ConnectionManager, type ConnectionManagerOptions } from "../connection.js";
-
-class MockWebSocket {
-  public url: string;
-  static instances: MockWebSocket[] = [];
-  readyState = 0;
-  onopen: (() => void) | null = null;
-  onclose: (() => void) | null = null;
-  onmessage: ((ev: { data: string }) => void) | null = null;
-  onerror: ((ev: unknown) => void) | null = null;
-  sentMessages: string[] = [];
-
-  constructor(url: string) {
-    this.url = url;
-    MockWebSocket.instances.push(this);
-  }
-  send(data: string) {
-    this.sentMessages.push(data);
-  }
-  close() {
-    this.readyState = 3;
-    this.onclose?.();
-  }
-  simulateOpen() {
-    this.readyState = 1;
-    this.onopen?.();
-  }
-  simulateClose() {
-    this.readyState = 3;
-    this.onclose?.();
-  }
-  simulateMessage(msg: unknown) {
-    this.onmessage?.({ data: JSON.stringify(msg) });
-  }
-}
-
-/** Drain pending microtasks so the async pump can make progress. */
-async function flush(times = 10): Promise<void> {
-  for (let i = 0; i < times; i++) await Promise.resolve();
-}
-
-function deferred() {
-  let resolve!: () => void;
-  const promise = new Promise<void>((r) => {
-    resolve = r;
-  });
-  return { promise, resolve };
-}
-
-/** ConnectionManager wired to the mock socket, already open. */
-function connect(opts: Partial<ConnectionManagerOptions> = {}) {
-  const cm = new ConnectionManager({
-    url: "ws://localhost:9999",
-    WebSocketImpl: MockWebSocket as any,
-    watchdogTimeout: 0,
-    ...opts,
-  });
-  cm.connect();
-  const ws = MockWebSocket.instances[MockWebSocket.instances.length - 1];
-  ws.simulateOpen();
-  return { cm, ws };
-}
+import { connect, deferred, flush, MockWebSocket } from "./helpers/connection-pump-harness.js";
 
 describe("inbound message pump — serialization", () => {
   beforeEach(() => {
@@ -635,29 +575,5 @@ describe("ConnectionManager — numeric option validation", () => {
 
   it("accepts the defaults when options are omitted", () => {
     expect(() => build({})).not.toThrow();
-  });
-});
-
-describe("inbound message pump — hot-path overhead", () => {
-  beforeEach(() => {
-    MockWebSocket.instances = [];
-  });
-
-  // P1 — shape guard against an accidental O(n^2) queue, NOT a latency SLA.
-  it("drains a 1000-message burst well within the budget", async () => {
-    const { cm, ws } = connect({
-      maxInboundQueue: 2000,
-      onMessage: () => {
-        /* no-op */
-      },
-    });
-
-    const started = Date.now();
-    for (let i = 0; i < 1000; i++) ws.simulateMessage({ type: "send_prompt", id: i });
-    await flush(2000);
-    const elapsed = Date.now() - started;
-
-    expect(elapsed).toBeLessThan(500);
-    cm.disconnect();
   });
 });

@@ -112,19 +112,17 @@ describe("file validator pool", () => {
     writeModule("hang.mjs", "export function validate(){ while(true){} }");
     writeModule("ok.mjs", "export function validate(){ return {ok:true}; }");
     pool = createFileValidatorPool({ timeoutMs: 400 });
-    let maxGap = 0;
-    let last = Date.now();
+    // Overlap proof instead of a gap bound: the interval must fire while the worker hangs (a blocked main thread yields 0 ticks).
+    let ticks = 0;
     const tick = setInterval(() => {
-      const now = Date.now();
-      maxGap = Math.max(maxGap, now - last);
-      last = now;
+      ticks++;
     }, 20);
     const t0 = Date.now();
     const out = await pool.run({ moduleUrl: url("hang.mjs"), bytes: bytes(), ext: ".docx" });
     clearInterval(tick);
     expect(out).toEqual({ kind: "timeout" });
     expect(Date.now() - t0).toBeGreaterThanOrEqual(380);
-    expect(maxGap).toBeLessThan(200);
+    expect(ticks).toBeGreaterThanOrEqual(1);
     expect((await pool.run({ moduleUrl: url("ok.mjs"), bytes: bytes(), ext: ".docx" })).kind).toBe("ok");
   });
 

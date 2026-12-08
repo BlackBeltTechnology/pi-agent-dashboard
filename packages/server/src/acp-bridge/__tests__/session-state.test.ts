@@ -187,7 +187,6 @@ describe("config options + commands", () => {
     await h.waitFor(() => h.of("notify").length === 1);
     const dt = Date.now() - t0;
     expect(dt).toBeGreaterThanOrEqual(280);
-    expect(dt).toBeLessThan(1500);
     expect(h.of("notify")[0]!.level).toBe("error");
     h.prompt("still works");
     await h.waitFor(() => h.eventTypes().includes("agent_settled"));

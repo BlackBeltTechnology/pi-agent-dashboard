@@ -29,6 +29,6 @@ Files in this directory. One row per source file. ACP session driver: transport-
 | `__tests__/host-parity.test.ts` | Test #E49: host A (real gateway) vs host B (WS) browser-visible sequences equal, v1 + v2. See change: add-acp-session-driver. |
 | `__tests__/lifecycle-failures.test.ts` | Tests #X1–#X4 + shutdown/register_rejected. See change: add-acp-session-driver. |
 | `__tests__/local-host-shutdown.test.ts` | Test #X9: stop kills agent, session persisted ended with driver acp. See change: add-acp-session-driver. |
-| `__tests__/perf.test.ts` | Tests #P1 (p95 <5ms/update), #P2 (64MiB replay <10s). See change: add-acp-session-driver. |
+| `__tests__/perf.budget.test.ts` | Budget lane: #P1 (p95 <5ms/update), #P2 (64MiB replay <10s). See change: add-acp-session-driver, migrate-budget-assertions. |
 | `__tests__/server-requests.test.ts` | Test #E26. See change: add-acp-session-driver. |
 | `__tests__/session-state.test.ts` | Tests #E29–#E38: echo, queue, steer, rejected, abort, permissions, config, commands. See change: add-acp-session-driver. |

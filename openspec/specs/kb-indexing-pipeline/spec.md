@@ -71,16 +71,23 @@ Tier-1 graph nodes and edges for headings, wikilinks, Markdown links, and
 frontmatter tags. For each changed file it SHALL additionally emit a synthetic
 searchable meta chunk when configured searchable frontmatter is present, and write
 structured property rows for configured facet keys. The frontmatter graph emit
-SHALL remain limited to `tags → has_tag`; this requirement does NOT widen the
-`edges.rel` or graph node-type unions.
+SHALL be `tags → has_tag` plus the rows the `kb-semantic-annotation` capability
+derives from a valid top-level `kb:` block: typed edges with a CURIE `rel`,
+path-less `entity` nodes keyed by CURIE, inert `kb:cites` rows, and deterministic
+lesson edges. The `edges.rel` union SHALL therefore accept CURIE predicates and
+`kb:cites`, and the `entity` node type SHALL be populated.
 
 A heading node SHALL be identified by its file and heading path together
 (`<file path>#<heading path>`), so headings with the same text in different files
 are distinct nodes. Re-chunking a changed file SHALL replace only what that file
-owns: its chunks, its heading nodes, its property rows, and the edges whose source
-is its file node or one of its heading nodes (outbound edges). The file's own
+owns: its chunks, its heading nodes, its property rows, the edges whose source
+is its file node or one of its heading nodes for the built-in relations
+(outbound edges), and its `graph_decls` rows (its declarations of kb-plane
+edges, whatever their source endpoint; a kb-plane edge SHALL be removed when
+its last declaring row is gone and never by the name-keyed outbound delete). The file's own
 `file` node SHALL persist across the re-chunk, so edges owned by other files that
-point at it (inbound edges) SHALL survive unchanged.
+point at it (inbound edges) SHALL survive unchanged. Path-less nodes that no edge
+references SHALL be removed after each pass.
 
 #### Scenario: Structural chunking with heading hierarchy
 - **WHEN** a changed file is chunked
@@ -104,6 +111,18 @@ point at it (inbound edges) SHALL survive unchanged.
   facetable
 - **AND** any top-level `kb:` block is excluded from all of the above
 
+#### Scenario: `kb:` block feeds only the graph
+- **GIVEN** config `frontmatter.facetKeys` includes `area`, and `y.md` has `area: transport`, `title: Y` and a valid `kb:` block with an approved, valid relation `<self>` `kb:dependsOn` `[[z]]`
+- **WHEN** `y.md` is indexed
+- **THEN** a `kb:dependsOn` edge and a `kb:cites` row are written from the file node
+- **AND** `y.md`'s property rows are exactly `area=transport` and the generated `docType`
+- **AND** no meta chunk text contains `kb:dependsOn` or `relations`
+
+#### Scenario: Re-chunk keeps another declarer's kb-plane edge
+- **GIVEN** `a.md` and `b.md` both declare `kb:Component/x` `kb:dependsOn` `[[c]]`
+- **WHEN** only `a.md` is edited to drop that relation and is re-chunked
+- **THEN** the edge remains with exactly one `graph_decls` row, for `b.md`
+
 #### Scenario: Same heading text in two files yields two nodes
 - **GIVEN** `a.md` and `b.md` both contain a top-level heading `Why`
 - **WHEN** both are indexed
@@ -124,6 +143,11 @@ point at it (inbound edges) SHALL survive unchanged.
 - **GIVEN** an indexed `a.md` linking to `b.md`
 - **WHEN** `a.md` is edited to link to `c.md` instead and is re-chunked
 - **THEN** `a.md` has a `references` edge to `c.md` and none to `b.md`
+
+#### Scenario: Entity-to-entity declarations are owned per file
+- **GIVEN** `a.md` and `b.md` both declare the approved relation `skos:Concept/reconnection` `skos:broader` `skos:Concept/transport`
+- **WHEN** `a.md` is re-chunked without that relation
+- **THEN** the `skos:broader` edge remains, owned by `b.md`'s `graph_decls` row
 
 ### Requirement: Batched transactional upsert with cooperative yielding
 The indexer SHALL apply changes inside database transactions committed in batches, yielding to the event loop between batches so a concurrent reader observes live progress. The directory walk that precedes those batches, and the gitignore pattern pre-scan that precedes the walk, SHALL likewise yield to the event loop after a fixed number of directory entries (and also once a fixed short wall-clock interval has elapsed since the last yield, so a slow filesystem with few entries per directory cannot starve the loop), so that no part of an indexing pass occupies the runtime continuously for the duration of the traversal, however many directories the tree contains. Listing a single directory remains one blocking call; the bound is per entries processed, not within one directory listing. The synchronous and yielding gitignore loaders SHALL share one per-directory descend rule so their collected patterns cannot diverge. The yield threshold SHALL be a single named constant shared by both traversals, so the behaviour is testable against one number. Yielding SHALL NOT change which files are selected or which gitignore patterns are collected.
@@ -161,12 +185,13 @@ The indexer SHALL apply changes inside database transactions committed in batche
 
 ### Requirement: Orphan removal for deleted files
 The indexer SHALL remove stored files whose paths were not seen during the walk,
-deleting their chunks, heading nodes, outbound edges, property rows, synthetic
+deleting their chunks, heading nodes, outbound edges, `graph_decls` rows (an
+entity-to-entity edge goes with its last declaring row), property rows, synthetic
 meta chunk, and file state. The deleted file's `file` node SHALL be demoted to an
 unindexed placeholder (no owning path) rather than removed, so edges owned by
 other files that still point at it are kept, exactly as for a link to a file that
 was never indexed. At the end of each walk, every node without an owning path
-(file placeholders and tag nodes) that no edge references SHALL be removed. A file that disappears between enumeration and being
+(file placeholders, tag nodes and entity nodes) that no edge references SHALL be removed. A file that disappears between enumeration and being
 read SHALL be treated as deleted rather than failing the pass.
 
 #### Scenario: Deleted file pruned
@@ -200,6 +225,11 @@ read SHALL be treated as deleted rather than failing the pass.
 - **WHEN** a changed file is re-indexed
 - **THEN** its prior property rows and synthetic meta chunk are removed before the
   new ones are written, so no duplicate property rows accumulate
+
+#### Scenario: Entity cited only by a deleted file is swept
+- **GIVEN** `a.md` is the only file whose `kb:` block cites `skos:Concept/reconnection`
+- **WHEN** `a.md` is deleted and the walk completes
+- **THEN** no `skos:Concept/reconnection` node and no `graph_decls` row of `a.md` remains
 
 ### Requirement: Atomic first index with orphan temp sweep
 The indexing orchestration SHALL guarantee that the target database path exists only after a fully successful first index, by building into a process-scoped temp path and installing it on success, and SHALL clean up stale temp husks left by interrupted runs. Every writer that finds the docs database absent — the `kb index` CLI, the CLI's other commands, the kb-extension's cold-start populate and reindex, and the dashboard reindex job — SHALL create it only through this first-index path, never by opening the target path in place. While another process's first index is live, the CLI's other commands SHALL print `(index is still being built — no results available yet; retry shortly)` and exit with status 75. Each install SHALL write one log line to standard error: `[kb] install=<link|rename|backup> retries=<n> ms=<n>` on success, `[kb] install-failed=<busy-timeout|backup-error:<errcode>> retries=<n> ms=<n>` on failure. Installing SHALL never overwrite an existing target path through the filesystem: the temp database SHALL be placed at the target path with an atomic create-if-absent operation, and when the target path already exists its contents SHALL be copied into the target through the SQLite online backup API, so connections other processes hold on the target observe the new contents and no stale write-ahead log is applied to them. When the atomic create-if-absent operation is unsupported by the filesystem, the target SHALL be re-checked and the temp file renamed onto it only if it is still absent (otherwise the backup install applies). A `<dbPath>.tmp-<pid>` file SHALL denote a live first index (the live-build marker) exactly when its PID names a live process and the newest modification time of the temp file or its write-ahead log lies between 0 and 120 seconds in the past; a live build SHALL refresh that modification time at least every 30 seconds, including within a batch. A run SHALL never remove a file it did not create: when a writer that does not honour the marker created the target during the build and the run then fails — the build throws, or the backup install cannot complete within its retry bound or fails otherwise — the run SHALL exit non-zero and leave the target as that writer's database.
@@ -431,7 +461,7 @@ When a snapshot was used, the worktree has no `dox-staleness.json`, and the main
 - **AND** an existing worktree file, an absent or corrupt main file, a main file with an unsupported version, or an unwritable target leaves the worktree file unchanged and the run succeeds
 
 ### Requirement: Engine fingerprint covers only row-producing sources
-The kb engine fingerprint recorded per source and compared by the staleness gate and the worktree seed gate SHALL be `rowsHash` of `engine-fingerprint.json`: a digest of the row-producing source files (chunkers, indexer, frontmatter extraction, gitignore filter). Other files under `packages/kb/src/` SHALL NOT affect it. `srcHash`, `tsconfigHash` and `distHash` SHALL remain for the build-freshness gate.
+The kb engine fingerprint recorded per source and compared by the staleness gate and the worktree seed gate SHALL be `rowsHash` of `engine-fingerprint.json`: a digest of the row-producing source files (chunkers, indexer, frontmatter extraction including the `kb:` sub-parser, ontology loading, kb-plane emission, gitignore filter). Other files under `packages/kb/src/` SHALL NOT affect it. Ontology data (project and vendored terms) SHALL reach the gate through the ontology snapshot hash, not through `rowsHash`. `srcHash`, `tsconfigHash` and `distHash` SHALL remain for the build-freshness gate.
 
 #### Scenario: Non-row edit does not force a reindex
 - **GIVEN** a docs database whose source `docs` records the running engine fingerprint
@@ -453,6 +483,10 @@ The kb engine fingerprint recorded per source and compared by the staleness gate
 #### Scenario: Missing rowsHash disables engine gating
 - **WHEN** `engine-fingerprint.json` lacks `rowsHash`
 - **THEN** the running engine is `null` and no engine record is kept or required
+
+#### Scenario: kb-plane modules are row-producing
+- **WHEN** `src/kb-block.ts`, `src/ontology.ts` or `src/kb-emit.ts` is edited and the fingerprint regenerated
+- **THEN** `rowsHash` changes and the next pass forces every source once
 
 ### Requirement: Batch commits are time-bounded
 The indexer SHALL commit the open batch and yield to the event loop when either the batch file-count threshold is reached or a fixed wall-clock budget (`INDEX_BATCH_MAX_MS`, 50 ms) has elapsed since the last yield, whichever comes first. The budget SHALL NOT change which files are indexed or the resulting rows.
@@ -481,3 +515,101 @@ The indexer SHALL commit the open batch and yield to the event loop when either 
 #### Scenario: Options omitted
 - **WHEN** neither option is supplied
 - **THEN** rows and batching are identical to a pass without them
+
+### Requirement: Selected files are re-indexed through the shared per-file routine
+The indexer SHALL expose a selected-file re-index that runs the walk's
+per-file routine, bypassing the unchanged-file skip only for the selected
+files. It SHALL apply the walk's source, trust, gitignore and filters,
+reconcile the chunk-row record first, batch in `BEGIN IMMEDIATE`, sweep
+placeholders at the end, honour the walk's abort signal and progress callback,
+and SHALL NOT enumerate the source or prune any unselected path.
+
+#### Scenario: Unchanged target is re-chunked, bystander untouched
+- **GIVEN** an indexed source holding unchanged `a.md` and `c.md`
+- **WHEN** a selected-file re-index of `a.md` runs
+- **THEN** `a.md` is re-chunked (new chunk rowids)
+- **AND** `c.md`'s chunk rowids, properties, `files` row and graph rows are unchanged
+
+#### Scenario: Ignored target is removed as the walk would
+- **GIVEN** an indexed `a.md` that a newly added `.gitignore` rule now excludes
+- **WHEN** a selected-file re-index of `a.md` runs
+- **THEN** `a.md`'s rows are removed and its file node demoted, exactly as the next walk would do
+
+#### Scenario: Selected re-index aborts and reports progress
+- **GIVEN** a selected-file re-index of 4 files in batches of 1, with a progress callback and an abort signal
+- **WHEN** the signal fires after the second committed file
+- **THEN** the run SHALL throw the index-abort error, files 3 and 4 SHALL be unchanged, files 1 and 2 SHALL be fully re-chunked
+- **AND** the callback SHALL have received `done` 1 and 2 with `total` 4
+
+#### Scenario: Untrusted or unresolved root is not read
+- **WHEN** a selected-file re-index targets a root that is no longer configured or whose remote source is untrusted
+- **THEN** no file of that root is read and that root's `gate:<root>` record is deleted so its next pass is forced
+
+### Requirement: Every docs writer indexes against a frozen ontology snapshot
+Config resolution SHALL load the effective ontology (project file merged with
+vendored imports) once per writer pass and pass it to every docs writer (CLI
+index, auto-index, background reindex, dashboard job, seed). The snapshot hash
+SHALL be part of the per-source options hash, so an ontology change outside
+`kb ontology` forces each source once and makes a seed with another hash
+unseedable.
+
+#### Scenario: Out-of-band ontology edit forces a heal
+- **GIVEN** an indexed tree whose `a.md` holds an approved relation with predicate `schema:isPartOf` (vocabulary-blocked)
+- **WHEN** `ontology.json` is edited by hand to add `schema:isPartOf` and a normal pass runs
+- **THEN** every source is forced once, the `schema:isPartOf` edge exists, and the graph equals a first index under the edited ontology
+
+#### Scenario: Writers agree
+- **WHEN** the same tree and ontology are indexed by `kb index`, by a first index through the atomic install path, and by the kb-extension background reindex
+- **THEN** the three databases hold equal graphs and equal `gate:<root>` records
+
+#### Scenario: Seed with another ontology is not seedable
+- **WHEN** a main-worktree database stamped under ontology hash H0 is offered as a seed to a worktree whose ontology hash is H1
+- **THEN** `sourceIsSeedable` returns false for its sources
+
+### Requirement: Ontology promotion is checkpointed and recoverable
+`kb ontology promote` SHALL open only an existing store, record a durable
+checkpoint of the promoted term, both ontology hashes and the `(root, path)`
+targets in the same transaction that writes the ontology file, re-index the
+targets, and only then restamp gates, clear the checkpoint, dequeue the term
+and report success. Any docs writer SHALL resume a pending checkpoint that
+matches its snapshot before its own pass.
+
+#### Scenario: Interrupted promotion resumes
+- **GIVEN** a promote of `schema:isPartOf` killed after its checkpoint committed and before its targets were re-indexed
+- **WHEN** the next `kb index` runs
+- **THEN** it re-indexes exactly the checkpoint's targets first, clears the checkpoint, removes the term from the review queue, and the graph equals a first index under the new ontology
+
+#### Scenario: Concurrent pass with the old snapshot aborts
+- **GIVEN** a pass that loaded the ontology before a promote committed its checkpoint
+- **WHEN** that pass begins its next batch
+- **THEN** it aborts with `kb index: ontology promotion in progress; retry` before writing any row with the old snapshot
+
+#### Scenario: Two promotes serialize
+- **WHEN** `kb ontology promote schema:isPartOf` and `kb ontology promote kb:extends` run concurrently over one database
+- **THEN** both terms end in the ontology, both checkpoints are cleared, and the graph equals a first index under the final ontology
+
+#### Scenario: Promote on a store behind the engine
+- **GIVEN** a database whose `SCHEMA_VERSION` is older than the running engine
+- **WHEN** `kb ontology promote schema:isPartOf` runs
+- **THEN** it updates the ontology and queue, re-indexes nothing, prints `promoted schema:isPartOf: index rebuild pending; re-indexed 0 file(s)`, and does not create or rebuild the database
+
+### Requirement: The graph declaration schema upgrades in place
+Adding `graph_decls` SHALL bump `SCHEMA_VERSION`. Opening an existing database
+SHALL only add the table; the first completed gated pass SHALL force each
+source once and the next pass SHALL change nothing. An interrupted first pass
+SHALL leave its source unstamped. Downgrade SHALL be: drain readers and
+writers, delete the database and its sidecars, reindex with the old engine.
+
+#### Scenario: First gated pass over an existing store
+- **GIVEN** a populated database at the previous `SCHEMA_VERSION`
+- **WHEN** the new engine opens it and runs one pass, then a second pass
+- **THEN** opening alone re-chunks nothing; the first pass forces every source and the graph equals a first index; the second pass reports 0 changed files
+
+#### Scenario: Interrupted upgrade pass
+- **GIVEN** a populated database at the previous `SCHEMA_VERSION`
+- **WHEN** the first gated pass is aborted after its first committed batch, and a pass runs again
+- **THEN** the source was not stamped by the aborted pass, and the second pass forces it and ends equal to a first index
+
+#### Scenario: Clean downgrade keeps user files
+- **WHEN** the downgrade procedure deletes `index.db` with its `-wal`, `-shm` and `.tmp-*` sidecars
+- **THEN** no database file remains, and `ontology.json`, `review-queue.jsonl` and every markdown file are byte-identical

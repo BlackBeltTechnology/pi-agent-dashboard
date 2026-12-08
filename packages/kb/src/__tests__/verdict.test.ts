@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withEventLoopLag } from "./helpers/event-loop-lag.js";
+import { absentHit, buildRenameRepo, git, hit } from "./helpers/verdict-fixture.js";
 import { ackTargets } from "../dox-triage.js";
 import { readStaleness } from "../staleness.js";
 import type { KbHit } from "../types.js";
@@ -16,7 +17,6 @@ import type { EnrichCtx, VerdictFs } from "../verdict.js";
 import { enrichHits, RENAME_SCAN_TIMEOUT_MS } from "../verdict.js";
 
 const sha = (s: string | Buffer) => createHash("sha256").update(s).digest("hex");
-const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" });
 
 /** Counting/spying fake fs — records every content read + cap, serves bytes from a map. */
 function fakeFs(files: Record<string, Buffer | string>, opts: { failReads?: string[] } = {}): VerdictFs & { reads: string[]; caps: number[] } {
@@ -39,19 +39,6 @@ function fakeFs(files: Record<string, Buffer | string>, opts: { failReads?: stri
       const buf = Buffer.isBuffer(v) ? v : Buffer.from(v ?? "");
       return buf.subarray(0, cap);
     },
-  };
-}
-
-function hit(partial: Partial<KbHit> & { body?: string }): KbHit {
-  return {
-    root: ".",
-    path: "AGENTS.md",
-    headingPath: "DOX — src",
-    chunkId: "t:1",
-    docType: "agents",
-    score: 1,
-    snippet: "",
-    ...partial,
   };
 }
 
@@ -546,7 +533,6 @@ describe("verdict: async bounded rename scan (bound-kb-search-freshness)", () =>
   afterAll(() => {
     for (const d of dirs) rmSync(d, { recursive: true, force: true });
   });
-  const row = (f: string) => `| File | Purpose |\n|------|---------|\n| \`${f}\` | X. |\n`;
   const RENAME = "R100\0old.ts\0new.ts\0";
 
   /** A `git` stub (a node script) first on PATH. `body` runs inside the stub. */
@@ -563,7 +549,6 @@ describe("verdict: async bounded rename scan (bound-kb-search-freshness)", () =>
       process.env.PATH = prev;
     }
   }
-  const absentHit = (f: string) => hit({ body: row(f) });
 
   it("E29: a sync string runner and an async promise runner produce identical verdicts", async () => {
     const cwd = mk("verdict-e29-");
@@ -587,20 +572,12 @@ describe("verdict: async bounded rename scan (bound-kb-search-freshness)", () =>
     expect(calls).toBe(1);
   });
 
-  it("P5: ~500 staged renames — default async runner finishes under the timeout, lag bounded, MOVED", async () => {
+  it("P5: ~500 staged renames — default async runner finishes, MOVED", async () => {
+    // The elapsed (< RENAME_SCAN_TIMEOUT_MS) and event-loop lag (<= 250 ms) bounds live in verdict.budget.test.ts.
     const repo = mk("verdict-p5-");
-    git(repo, "init", "-q");
-    git(repo, "config", "user.email", "t@t.t");
-    git(repo, "config", "user.name", "t");
-    for (let i = 0; i < 500; i++) writeFileSync(join(repo, `f${i}.ts`), `export const v${i} = ${i}; // padding so rename similarity is stable\n`);
-    git(repo, "add", "-A");
-    git(repo, "commit", "-qm", "v1");
-    mkdirSync(join(repo, "moved"));
-    for (let i = 0; i < 500; i++) git(repo, "mv", `f${i}.ts`, `moved/f${i}.ts`);
-    const { result, maxDelayMs, elapsedMs } = await withEventLoopLag(() => enrichHits([absentHit("f7.ts")], { cwd: repo }));
+    buildRenameRepo(repo);
+    const result = await enrichHits([absentHit("f7.ts")], { cwd: repo });
     expect(result[0].verdict!.label).toBe("MOVED");
-    expect(elapsedMs).toBeLessThan(RENAME_SCAN_TIMEOUT_MS);
-    expect(maxDelayMs).toBeLessThanOrEqual(250);
   }, 30_000);
 
   it("X5: a scan exceeding RENAME_SCAN_TIMEOUT_MS degrades to GONE within the bound", async () => {

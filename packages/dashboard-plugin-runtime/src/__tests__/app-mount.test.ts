@@ -15,9 +15,9 @@ import compress from "@fastify/compress";
 import Fastify, { type FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppMountRegistry, type MountAppEnv, mountApp, type ServeAppOptions } from "../server/app-mount.js";
-import { clearDiscoveryCache, discoverPlugins } from "../server/loader.js";
-import { registerPluginAssetsRoute } from "../server/plugin-assets-route.js";
-import { createRuntimeClientRegistry, type RuntimeClientRegistry } from "../server/runtime-client-registry.js";
+import { clearDiscoveryCache } from "../server/loader.js";
+import type { RuntimeClientRegistry } from "../server/runtime-client-registry.js";
+import { bootAssets, mkPlugin as mkPluginAt } from "./helpers/plugin-assets-harness.js";
 
 let tmp: string;
 let pkgRoot: string;
@@ -407,62 +407,18 @@ describe("serveApp mount — cross-origin frame (3.3c)", () => {
 
 // ── Runtime client assets: `GET /plugin-assets/:id/:sha/*` (decouple-plugins-from-core 6.10) ─────────────
 
-describe("plugin assets route (#E83, #X8, #X9, #P4)", () => {
+describe("plugin assets route (#E83, #X8, #X9)", () => {
   let repo: string;
   let fastify: FastifyInstance;
   const trust: Array<{ id: string; clientSha256: string }> = [];
 
-  function mkPlugin(id: string, files: Record<string, string | Buffer> = {}): void {
-    const dir = path.join(repo, "packages", id);
-    fs.mkdirSync(path.join(dir, "dist", "client"), { recursive: true });
-    fs.writeFileSync(
-      path.join(dir, "package.json"),
-      JSON.stringify({
-        name: id,
-        version: "1.0.0",
-        "pi-dashboard-plugin": {
-          id,
-          displayName: id,
-          claims: [],
-          client: "./src/c.tsx",
-          clientBundle: "./dist/client/client.js",
-          clientStyles: "./dist/client/s.css",
-          hostApi: "^2.0.0",
-        },
-      }),
-    );
-    fs.writeFileSync(path.join(dir, "secret.json"), "{}");
-    const all: Record<string, string | Buffer> = {
-      "client.js": "export default 1;\n",
-      "a.mjs": "export const a = 1;\n",
-      "s.css": "body{}\n",
-      "f.woff2": Buffer.from([0, 1, 2]),
-      "i.png": Buffer.from([137, 80]),
-      "client.js.gz": "GZIPPED-CLIENT",
-      "client.js.map": "{}",
-      "package.json": "{}",
-      ...files,
-    };
-    for (const [name, body] of Object.entries(all)) fs.writeFileSync(path.join(dir, "dist", "client", name), body);
-  }
+  const mkPlugin = (id: string, files: Record<string, string | Buffer> = {}): void => mkPluginAt(repo, id, files);
 
   async function boot(withRegistry = true): Promise<{ reg: RuntimeClientRegistry; sha: (id: string) => string }> {
-    const reg = createRuntimeClientRegistry({
-      discover: () => discoverPlugins(repo),
-      declaredIds: () => ["flows"],
-      isEnabled: () => true,
-      readTrust: () => trust,
-      getStoredStatus: (id) => ({ id, displayName: id, enabled: true, loaded: true, claims: 0 }),
-    });
-    for (const id of ["ext", "other"]) {
-      const sha = reg.currentContentHash(id);
-      if (sha) trust.push({ id, clientSha256: sha });
-    }
-    fastify = Fastify({ logger: false });
-    registerPluginAssetsRoute(fastify, { getRegistry: () => (withRegistry ? reg : undefined) });
-    await fastify.ready();
+    const r = await bootAssets(repo, trust, withRegistry);
+    fastify = r.fastify;
     app = fastify;
-    return { reg, sha: (id) => reg.currentContentHash(id) as string };
+    return { reg: r.reg, sha: r.sha };
   }
 
   beforeEach(() => {
@@ -579,28 +535,6 @@ describe("plugin assets route (#E83, #X8, #X9, #P4)", () => {
     await boot(false);
     const res = await fastify.inject({ method: "GET", url: `/plugin-assets/ext/${"a".repeat(64)}/client.js` });
     expect(res.statusCode).toBe(404);
-  });
-
-  it("P4: p95 ≤ 10 ms over 200 warm requests across 10 plugins × 50 files", async () => {
-    for (let i = 0; i < 10; i++) {
-      const files: Record<string, string> = {};
-      for (let f = 0; f < 50; f++) files[`chunk-${f}.js`] = `export const n = ${f};\n`;
-      mkPlugin(`perf${i}`, files);
-    }
-    const { reg } = await boot();
-    const target = reg.currentContentHash("perf3") as string;
-    trust.push({ id: "perf3", clientSha256: target });
-    const url = `/plugin-assets/perf3/${target}/chunk-7.js`;
-    await fastify.inject({ method: "GET", url }); // warm the stat cache
-    const times: number[] = [];
-    for (let i = 0; i < 200; i++) {
-      const t0 = performance.now();
-      const res = await fastify.inject({ method: "GET", url });
-      times.push(performance.now() - t0);
-      expect(res.statusCode).toBe(200);
-    }
-    times.sort((a, b) => a - b);
-    expect(times[Math.floor(times.length * 0.95)]).toBeLessThanOrEqual(10);
   });
 });
 

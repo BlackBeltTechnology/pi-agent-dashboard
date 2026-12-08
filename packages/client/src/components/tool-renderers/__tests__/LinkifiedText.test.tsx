@@ -1,8 +1,11 @@
-import { render } from "@testing-library/react";
+import { cleanup, render } from "@testing-library/react";
 import React from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import * as tokenizer from "../../../lib/chat/linkify-tool-output.js";
+import { LinkResolutionStore } from "../../../lib/chat/link-resolution-store.js";
+import { LinkResolutionProvider } from "../../chat/LinkResolutionProvider.js";
 import { LinkifiedText } from "../LinkifiedText.js";
+import { makeToolContext } from "../make-tool-context.js";
 import type { ToolContext } from "../types.js";
 
 const ctx: ToolContext = { cwd: "/r" };
@@ -48,5 +51,39 @@ describe("LinkifiedText", () => {
   it("renders nothing for empty text", () => {
     const { container } = render(<LinkifiedText text="" context={ctx} />);
     expect(container.textContent).toBe("");
+  });
+});
+
+/**
+ * Full-scale render of 5 000 file links with and without a `LinkResolutionProvider` (icon slot per link).
+ * Count only, no timing: the overhead ratio lives in `LinkifiedText.budget.test.tsx` (nightly lane).
+ * See change: migrate-budget-assertions (B-client-02, test-plan #P4).
+ */
+describe("LinkifiedText — 5 000 file links", () => {
+  class NeverVisibleIO {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+    takeRecords() {
+      return [];
+    }
+  }
+  const TOKENS = 5000;
+  const text = Array.from({ length: TOKENS }, (_, i) => `packages/client/src/mod${i % 50}/file${i}.ts:${i + 1}: error here`).join("\n");
+  const context = makeToolContext({ cwd: "/repo", sessionId: "S" });
+
+  beforeAll(() => {
+    vi.stubGlobal("IntersectionObserver", NeverVisibleIO);
+  });
+  afterAll(() => {
+    vi.unstubAllGlobals();
+  });
+  afterEach(cleanup);
+
+  it.each([false, true])("renders 5 000 file buttons (with LinkResolutionProvider: %s)", { timeout: 60_000 }, (withProvider) => {
+    const ui = <LinkifiedText text={text} context={context} />;
+    const r = render(withProvider ? <LinkResolutionProvider store={new LinkResolutionStore()} sessionId="S">{ui}</LinkResolutionProvider> : ui);
+    expect(r.container.querySelectorAll("button")).toHaveLength(TOKENS);
+    r.unmount();
   });
 });

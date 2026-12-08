@@ -238,7 +238,7 @@ describe("pi 1.5 order against the real installed pi (#X2 #P2)", () => {
     expect(svc.decide(proj)).toEqual({ trusted: false, source: { kind: "recorded", path: proj } });
   });
 
-  it("#X2/#P2 trust lock held: a no-resources folder is undecided, each decide ≤ 250 ms", async () => {
+  it("#X2/#P2 trust lock held: a no-resources folder is undecided", async () => {
     const agent = path.join(tmp, "agent");
     const proj = path.join(tmp, "plain");
     fs.mkdirSync(agent);
@@ -247,19 +247,16 @@ describe("pi 1.5 order against the real installed pi (#X2 #P2)", () => {
     // proper-lockfile's lock is a directory at `<trust.json>.lock` (fresh mtime = held).
     fs.mkdirSync(path.join(agent, "trust.json.lock"));
     const svc = await loadHostProjectTrustService(agent);
-    let max = 0;
     for (let i = 0; i < 20; i++) {
-      const t0 = performance.now();
       let out: unknown = "unset";
       expect(() => {
         out = svc.decide(proj);
       }).not.toThrow();
-      max = Math.max(max, performance.now() - t0);
       expect(out).toBeUndefined();
     }
     expect(svc.isProjectTrusted(proj)).toBe(false);
     expect(svc.projectTrustSource(proj)).toBeUndefined();
-    expect(max).toBeLessThanOrEqual(250);
+    // The "each decide <= 250 ms" bound (spec `pi-trust-mirror`) lives in `host-project-trust.budget.test.ts`.
   }, 20_000);
 });
 

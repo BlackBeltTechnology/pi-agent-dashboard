@@ -32,10 +32,10 @@ describe("matcher driver (task 2.1, 2.2)", () => {
   it("a catastrophically-backtracking pattern completes (timeout) rather than hanging", async () => {
     const matcher = new CustomEventGroupMatcher({ timeoutMs: 80 });
     try {
-      const start = Date.now();
-      // Classic exponential backtracking; a naive regex.test would hang.
-      await expect(matcher.match("(a+)+$", "a".repeat(40) + "b")).rejects.toThrow();
-      expect(Date.now() - start).toBeLessThan(5_000);
+      // Classic exponential backtracking; a naive regex.test would hang. The matcher's own timeout
+      // message (built only by its abort timer) tells its deadline from the outer test timeout.
+      await expect(matcher.match("(a+)+$", "a".repeat(40) + "b")).rejects.toThrow(/exceeded 80ms; worker terminated/);
+      expect(matcher.terminateCount()).toBe(1);
     } finally {
       await matcher.dispose();
     }
@@ -170,9 +170,7 @@ describe("resolver (task 3.1, 3.2, 3.3)", () => {
     try {
       const pathological = [group("p1", "(a+)+$"), group("p2", "(a|aa)+$"), group("p3", "(.*a){20}$")];
       const resolver = new CustomEventGroupResolver(pathological, matcher);
-      const start = Date.now();
       await resolver.resolve("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab");
-      expect(Date.now() - start).toBeLessThan(10_000);
       // At most one kill per configured group per process.
       expect(matcher.terminateCount()).toBeLessThanOrEqual(pathological.length);
       // Everything quarantined → later types resolve straight to other.

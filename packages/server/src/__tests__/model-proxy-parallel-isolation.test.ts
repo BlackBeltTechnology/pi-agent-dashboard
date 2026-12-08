@@ -414,7 +414,7 @@ describe("model proxy — parallel conversation isolation", () => {
 
       const [failed, ...ok] = await Promise.all(
         [failing, ...healthy].map(async (c) => {
-          const res = await postStreaming(h, format, c, AbortSignal.timeout(3000));
+          const res = await postStreaming(h, format, c); // a hang hits the package testTimeout
           return { status: res.status, raw: await res.text() };
         }),
       );

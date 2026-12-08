@@ -139,7 +139,7 @@ function matches(pat: Pattern, rel: string, dirMode: boolean): boolean {
  *  exposes the ONE per-directory descend rule (`step`). Only the driver that
  *  calls `step` differs between the loaders, so they cannot drift.
  *  See change: bound-kb-search-freshness. */
-function createLoader(walkRoot: string, opts: GitignoreMatcherOptions): { step: (dir: string) => string[]; matcher: GitignoreMatcher } {
+function createLoader(walkRoot: string, opts: GitignoreMatcherOptions): { step: (dir: string) => string[]; visit: (dir: string) => boolean; matcher: GitignoreMatcher } {
   const boundary = opts.cwd;
   const sets: { baseAbs: string; patterns: Pattern[] }[] = [];
 
@@ -178,12 +178,17 @@ function createLoader(walkRoot: string, opts: GitignoreMatcherOptions): { step: 
   //    shallow before deep). Pruned dirs are skipped — the walk never visits
   //    them, so their patterns could never apply. `step` handles ONE directory
   //    and returns the child directories to descend, in sorted order.
-  const step = (dir: string): string[] => {
+  // `visit` loads ONE directory's own `.gitignore` (no listing); false = pruned, never descended.
+  const visit = (dir: string): boolean => {
     const rel = relative(walkRoot, dir).split(sep).join("/");
-    if (rel && opts.prune?.(rel)) return [];
+    if (rel && opts.prune?.(rel)) return false;
     if (existsSync(join(dir, ".gitignore"))) {
       parseFile(join(dir, ".gitignore"));
     }
+    return true;
+  };
+  const step = (dir: string): string[] => {
+    if (!visit(dir)) return [];
     let entries: import("node:fs").Dirent[];
     try {
       entries = readdirSync(dir, { withFileTypes: true });
@@ -236,6 +241,7 @@ function createLoader(walkRoot: string, opts: GitignoreMatcherOptions): { step: 
   };
   return {
     step,
+    visit,
     matcher: {
       isIgnored: (rel) => verdictAbs(join(walkRoot, rel), false),
       isIgnoredDir: (rel) => dirIgnored(join(walkRoot, rel)),
@@ -249,6 +255,36 @@ export function loadGitignoreMatcher(walkRoot: string, opts: GitignoreMatcherOpt
     for (const child of step(dir)) scan(child);
   };
   scan(walkRoot);
+  return matcher;
+}
+
+/** Matcher for a KNOWN set of walk-root-relative file paths, without enumerating the walk root: only the
+ *  `.gitignore` files on each target's ancestor chain are read (shallow → deep, the same order the pre-order
+ *  descent would load them, so verdicts equal `loadGitignoreMatcher`'s for those paths). A dir the walk would not
+ *  enter (pruned, or excluded — its own `.gitignore` is never read) contributes nothing. Absolute or `..` paths
+ *  contribute no directory. See change: add-kb-semantic-annotation-plane (selected re-index, design §10 D2). */
+export function loadGitignoreMatcherForTargets(walkRoot: string, rels: readonly string[], opts: GitignoreMatcherOptions = {}): GitignoreMatcher {
+  const { visit, matcher } = createLoader(walkRoot, opts);
+  const chain = new Map<string, number>([["", 0]]); // rel dir → depth
+  for (const rel of rels) {
+    const parts = rel.split(/[\\/]/);
+    if (!rel || rel.startsWith("/") || parts.includes("..") || parts.includes("")) continue;
+    for (let i = 1; i < parts.length; i++) chain.set(parts.slice(0, i).join("/"), i);
+  }
+  const ordered = [...chain].sort((a, b) => a[1] - b[1] || a[0].localeCompare(b[0]));
+  const skipped = new Set<string>();
+  for (const [rel] of ordered) {
+    const parent = rel.includes("/") ? rel.slice(0, rel.lastIndexOf("/")) : rel === "" ? null : "";
+    if (parent !== null && skipped.has(parent)) {
+      skipped.add(rel);
+      continue;
+    }
+    if (rel !== "" && matcher.isIgnoredDir(rel)) {
+      skipped.add(rel);
+      continue;
+    }
+    if (!visit(rel === "" ? walkRoot : join(walkRoot, rel))) skipped.add(rel);
+  }
   return matcher;
 }
 
