@@ -189,6 +189,21 @@ export function verifyPage(html, label) {
   return errors;
 }
 
+/**
+ * Why a same-origin path fails, or null when it resolves (or is outside BASE).
+ * Decode first, then contain: `/docs/%2e%2e/x` must not resolve outside dist/.
+ */
+function localRefProblem(rawPath, distDir) {
+  let path;
+  try { path = decodeURIComponent(rawPath.split(/[?#]/)[0]); } catch { return "is undecodable"; }
+  if (!path.startsWith(`${BASE}/`) && path !== BASE) return null; // other parts of the site (apex, /app/)
+  const root = resolve(distDir);
+  const abs = resolve(root, `.${path.slice(BASE.length) || "/"}`);
+  if (abs !== root && !abs.startsWith(root + sep)) return "escapes dist/";
+  const ok = existsSync(abs) && statSync(abs).isFile() ? true : existsSync(join(abs, "index.html"));
+  return ok ? null : "does not resolve in dist/";
+}
+
 /** Same-origin references under BASE must resolve to a file in dist. */
 export function checkLocalRefs(html, label, distDir) {
   const errors = [];
@@ -201,17 +216,8 @@ export function checkLocalRefs(html, label, distDir) {
   for (const ref of refs) {
     const c = classify(ref);
     if (c.kind !== "local") continue;
-    let path;
-    try { path = decodeURIComponent(c.path.split(/[?#]/)[0]); } catch { errors.push(`${label}: undecodable reference ${ref}`); continue; }
-    if (!path.startsWith(`${BASE}/`) && path !== BASE) continue; // other parts of the site (apex, /app/)
-    // Decode first, then contain: `/docs/%2e%2e/x` must not resolve outside dist/.
-    const abs = resolve(distDir, `.${path.slice(BASE.length) || "/"}`);
-    if (abs !== resolve(distDir) && !abs.startsWith(resolve(distDir) + sep)) {
-      errors.push(`${label}: local reference ${ref} escapes dist/`);
-      continue;
-    }
-    const ok = existsSync(abs) && statSync(abs).isFile() ? true : existsSync(join(abs, "index.html"));
-    if (!ok) errors.push(`${label}: local reference ${ref} does not resolve in dist/`);
+    const problem = localRefProblem(c.path, distDir);
+    if (problem) errors.push(`${label}: local reference ${ref} ${problem}`);
   }
   return errors;
 }

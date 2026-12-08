@@ -24,8 +24,14 @@ import { dirtyMarkdown, gotoDashboard, pinDirectory } from "../../../tests/e2e/h
 import { checkShots } from "../scripts/check-shots.mjs";
 import { FIXTURE_GIT, flattenRegistry, type Loc, type ThemeId, type ViewportId } from "../src/docs-registry.js";
 import {
-  compareInventory, 
-  type Driver, describeInventory, promoteStaged, runTarget, type ShotManifest, sortManifest,type TargetResult,
+  compareInventory,
+  type Driver,
+  describeInventory,
+  promoteStaged,
+  runTarget,
+  type ShotManifest,
+  sortManifest,
+  type TargetResult,
 } from "./lib.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));

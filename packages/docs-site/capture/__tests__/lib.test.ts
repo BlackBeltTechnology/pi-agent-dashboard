@@ -4,8 +4,15 @@ import { join, resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import type { ShotTarget } from "../../src/docs-registry.js";
 import {
-  compareInventory, 
-  type Driver, launcherInvocation, orchestrate, promoteStaged, resolveRoute, runTarget, type ShotManifest,seedMtimes,
+  compareInventory,
+  type Driver,
+  launcherInvocation,
+  orchestrate,
+  promoteStaged,
+  resolveRoute,
+  runTarget,
+  type ShotManifest,
+  seedMtimes,
 } from "../lib.js";
 
 function fakeDriver(over: Partial<Driver> = {}): Driver & { shots: string[] } {
