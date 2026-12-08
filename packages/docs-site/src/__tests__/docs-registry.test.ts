@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -59,6 +59,9 @@ describe("validateRegistry", () => {
       "getting-started", "sessions", "chat", "tools", "flows-subagents", "git", "openspec-packages", "mobile-sharing-settings",
     ]);
     expect(new Set(REGISTRY.map((f) => f.category)).size).toBe(8);
+    // Registry ↔ committed screenshots: one source of truth, no drift.
+    const manifest = JSON.parse(readFileSync(join(PKG, "src", "shots-manifest.json"), "utf8")) as { images: Record<string, unknown> };
+    expect(flattenRegistry().targets.map((t) => t.file).sort()).toEqual(Object.keys(manifest.images).sort());
   });
 
   it("E7 a new feature yields its page and 8 capture variants", () => {

@@ -23,7 +23,7 @@
  */
 
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { cspHash } from "../../../site/csp.mjs";
 
@@ -201,10 +201,15 @@ export function checkLocalRefs(html, label, distDir) {
   for (const ref of refs) {
     const c = classify(ref);
     if (c.kind !== "local") continue;
-    const path = c.path.split(/[?#]/)[0];
+    let path;
+    try { path = decodeURIComponent(c.path.split(/[?#]/)[0]); } catch { errors.push(`${label}: undecodable reference ${ref}`); continue; }
     if (!path.startsWith(`${BASE}/`) && path !== BASE) continue; // other parts of the site (apex, /app/)
-    const rel = decodeURIComponent(path.slice(BASE.length)).replace(/^\/+/, "");
-    const abs = join(distDir, rel);
+    // Decode first, then contain: `/docs/%2e%2e/x` must not resolve outside dist/.
+    const abs = resolve(distDir, `.${path.slice(BASE.length) || "/"}`);
+    if (abs !== resolve(distDir) && !abs.startsWith(resolve(distDir) + sep)) {
+      errors.push(`${label}: local reference ${ref} escapes dist/`);
+      continue;
+    }
     const ok = existsSync(abs) && statSync(abs).isFile() ? true : existsSync(join(abs, "index.html"));
     if (!ok) errors.push(`${label}: local reference ${ref} does not resolve in dist/`);
   }

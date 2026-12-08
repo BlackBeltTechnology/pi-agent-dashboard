@@ -1,6 +1,7 @@
 /**
  * Built docs output (seam: built docs output). Builds the real package once and
- * two deliberately broken copies; slow tier (scripts/test-selection/slow-tier.json).
+ * two deliberately broken copies. Default lane, NOT slow tier: ~6 s alone, under
+ * the 10 s slow-tier admission bar (docs/ci.md "Slow tier").
  */
 
 import { spawnSync } from "node:child_process";

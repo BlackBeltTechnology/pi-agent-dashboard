@@ -36,11 +36,12 @@ if (!PORT) throw new Error("seed: --port <dashboardPort> is required");
 const FIX = "/fixtures/sample-git";
 const STORE = "/home/pi/.pi/agent/sessions";
 const SESSION_DIR = `${STORE}/--fixtures-sample-git--`;
-const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 const DAY = 24 * 60 * 60 * 1000;
 
 const manifest = JSON.parse(readFileSync(join(HERE, "fixtures", "manifest.json"), "utf8"));
-const anchor = Math.floor(Date.now() / 60_000) * 60_000;
+// One tested source for the anchor + per-session mtimes (lib.ts, E20).
+const { seedMtimes } = await import(join(HERE, "lib.ts"));
+const { anchor, mtimes } = seedMtimes(Object.fromEntries(manifest.sessions.map((s) => [s.id, s.ageMs])), new Date());
 
 const C = execFileSync("docker", ["ps", "--filter", `publish=${PORT}`, "--format", "{{.Names}}"], { encoding: "utf8" })
   .trim().split("\n")[0];
@@ -66,8 +67,7 @@ let n = 0;
 const sid = () => (++n).toString(16).padStart(8, "0");
 
 function render(s) {
-  if (!(s.ageMs >= 0 && s.ageMs < MAX_AGE_MS)) throw new Error(`fixture ${s.id}: ageMs must be in [0, 30 days)`);
-  const end = anchor - s.ageMs;
+  const end = mtimes[s.id];
   const steps = 2 + s.turns.length * 2;
   let t = end - steps * 4000;
   const iso = () => new Date((t += 4000)).toISOString();

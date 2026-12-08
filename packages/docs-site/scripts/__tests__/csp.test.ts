@@ -55,4 +55,17 @@ describe("docs local references (E15)", () => {
     const errs = checkLocalRefs(html, "index.html", dist);
     expect(errs).toEqual(["index.html: local reference /docs/missing.png does not resolve in dist/"]);
   });
+
+  it("decodes before the containment check: an encoded traversal never 'resolves' outside dist/", () => {
+    const root = mkdtempSync(join(tmpdir(), "docs-root-"));
+    const dist = join(root, "dist");
+    mkdirSync(dist, { recursive: true });
+    writeFileSync(join(root, "secret.txt"), "outside");
+    const html = page("", '<img src="/docs/%2e%2e/secret.txt" alt=""><img src="/docs/..%2fsecret.txt" alt="">');
+    const errs = checkLocalRefs(html, "index.html", dist);
+    expect(errs).toEqual([
+      "index.html: local reference /docs/%2e%2e/secret.txt escapes dist/",
+      "index.html: local reference /docs/..%2fsecret.txt escapes dist/",
+    ]);
+  });
 });

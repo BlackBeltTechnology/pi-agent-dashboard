@@ -83,7 +83,7 @@
   "overrides": [
     {
       "includes": [
-        "**/*.astro"
+        "packages/docs-site/**/*.astro"
       ],
       "linter": {
         "rules": {
