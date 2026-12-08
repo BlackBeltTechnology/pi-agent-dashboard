@@ -2,8 +2,9 @@
 // kb CLI (Phase 1): index | search | neighbors | backlinks | get | config
 // Run (dev): NODE_OPTIONS=--experimental-sqlite tsx src/cli.ts <cmd> ...
 // Shipped bin builds to dist/cli.js (build step deferred).
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
+import { ANNOTATE_DISABLED, type AnnotateCandidate, type AnnotateEnv, type ModelPort, okfLint, runAnnotate, runOkf, runReview } from "./annotator.js";
 import { indexOptionsFromConfig, loadConfig, type ResolvedConfig, type ResolvedSource } from "./config.js";
 import { agentsChain, doxInit, doxLint, listEmptyPurposeRows } from "./dox.js";
 import { ackTargets, applyDecisions, buildWorkItems } from "./dox-triage.js";
@@ -12,12 +13,15 @@ import { embedderFromConfig, mediaRootsFromConfig } from "./embedder.js";
 import { evaluate, loadGolden } from "./eval.js";
 import { buildFetchRoots, renderFetch, resolveFetch } from "./fetch-resolve.js";
 import { beginForcedSource, sourceGateIsStale, stampPass, stampSource } from "./index-gate.js";
-import { BUILDING_LINE, isFirstIndexLive, runIndexAtomic } from "./index-run.js";
+import { BUILDING_LINE, isFirstIndexLive, removeKbIndex, runIndexAtomic } from "./index-run.js";
 import { formatDenseStatus, hybridSearch } from "./hybrid.js";
 import { indexSource } from "./indexer.js";
 import { kbInit } from "./init.js";
 import { embedMedia, MediaRootError } from "./media.js";
 import { omniSearch, renderOmniHits } from "./omni-search.js";
+import { CURIE_RE } from "./ontology.js";
+import { renderReview, renderShow, reviewRows } from "./ontology-cli.js";
+import { promoteTerm, rejectTerm, resumePendingPromotion } from "./ontology-promote.js";
 import { renderHits } from "./render.js";
 import { searchOptsFromConfig } from "./search-opts.js";
 import { seedOptionsFromConfig } from "./seed.js";
@@ -33,6 +37,8 @@ interface Flags {
   _: string[];
   [k: string]: string | boolean | string[];
 }
+/** Flags that never take a value, so a following positional (`kb annotate --okf docs/a.md`) stays a positional. */
+const BOOLEAN_FLAGS = new Set(["okf", "force"]);
 function parse(argv: string[]): Flags {
   const f: Flags = { _: [] };
   for (let i = 0; i < argv.length; i++) {
@@ -40,7 +46,7 @@ function parse(argv: string[]): Flags {
     if (a.startsWith("--")) {
       const key = a.slice(2);
       const next = argv[i + 1];
-      if (next === undefined || next.startsWith("--")) f[key] = true;
+      if (next === undefined || next.startsWith("--") || BOOLEAN_FLAGS.has(key)) f[key] = true;
       else {
         // collect repeatable --source
         if (key === "source") (f.source = ([] as string[]).concat((f.source as string[]) ?? [], next));
@@ -66,6 +72,16 @@ function enumFlag(v: unknown, allowed: string[], name: string): string | undefin
   return v as string;
 }
 
+const BUILTIN_RELS = ["child_of", "links_to", "references", "has_tag"];
+/** `--rel` accepts a built-in relation or a CURIE predicate (`kb:dependsOn`, `skos:broader`); anything else exits 2. */
+function relFlag(v: unknown): string | undefined {
+  if (v === undefined || v === true) return undefined;
+  const s = String(v);
+  if (BUILTIN_RELS.includes(s) || CURIE_RE.test(s)) return s;
+  console.error(`--rel must be a built-in relation (${BUILTIN_RELS.join("|")}) or a CURIE like kb:dependsOn (got ${s})`);
+  process.exit(2);
+}
+
 function cfgFrom(flags: Flags): ResolvedConfig {
   const cwd = (flags.cwd as string) ?? process.cwd();
   const cfg = loadConfig(cwd, { configPath: flags.config as string | undefined });
@@ -89,9 +105,10 @@ async function runIndex(cfg: ResolvedConfig, store: SqliteFtsStore, sources: RRe
   // frontmatter-config change (else the DB stays stale until an explicit `index`).
   // A source is stamped only after it was walked; skipped/failed ones stay due.
   let scanned = 0, changed = 0, deleted = 0, chunks = 0;
+  await resumePendingPromotion(store, { sources: sources.map((x) => ({ root: x.id, dir: x.dir, kind: x.kind })), indexOpts: indexOptionsFromConfig(cfg), gate: cfg });
   for (const s of sources) {
     const eff = force || sourceGateIsStale(store, cfg, s.id);
-    const st = await indexSource(store, { root: s.id, dir: s.dir }, indexOptionsFromConfig(cfg, { force: eff, onFirstBatch: eff ? beginForcedSource(store, s.id) : undefined }));
+    const st = await indexSource(store, { root: s.id, dir: s.dir, kind: s.kind }, indexOptionsFromConfig(cfg, { force: eff, onFirstBatch: eff ? beginForcedSource(store, s.id) : undefined }));
     if (!st.missing) stampSource(store, cfg, s.id);
     scanned += st.scanned; changed += st.changed; deleted += st.deleted; chunks += st.chunks;
   }
@@ -113,7 +130,7 @@ async function openStoreForQuery(cfg: ResolvedConfig, sources: RResolvedSource[]
     if (!flags["no-reindex"] && sources.some((s) => existsSync(s.dir))) {
       await runIndexAtomic({
         dbPath: cfg.dbAbsPath,
-        sources: sources.map((x) => ({ id: x.id, dir: x.dir })),
+        sources: sources.map((x) => ({ id: x.id, dir: x.dir, kind: x.kind })),
         indexOpts: indexOptionsFromConfig(cfg),
         gate: cfg,
         seed: seedOptionsFromConfig(cfg, { noSeed: !!flags["no-seed"], explicitSources: !!(flags.source as string[] | undefined)?.length, customDb: !!flags.db }),
@@ -142,6 +159,76 @@ async function sourcesForRun(cfg: ResolvedConfig, flags: Flags): Promise<RResolv
   });
 }
 
+/** Candidate-file port: the `kb-annotate` SKILL writes `{ "<request path>": { "contentHash": <request's>, "answer": <model JSON> } }`.
+ *  The envelope is validated here (a bad file → exit 2 before any write); each answer's shape is re-checked per
+ *  file by `runAnnotate`; an answer whose `contentHash` is not the current body's is refused, never staged. */
+function filePort(file: string, cwd: string): ModelPort | string {
+  let map: unknown;
+  try {
+    map = JSON.parse(readFileSync(resolve(cwd, file), "utf8"));
+  } catch (e) {
+    return `cannot read JSON (${(e as Error).message})`;
+  }
+  if (typeof map !== "object" || map === null || Array.isArray(map)) return 'expected an object { "<path>": { "contentHash", "answer" } }';
+  const entries = map as Record<string, unknown>;
+  for (const [path, v] of Object.entries(entries)) {
+    const ok = typeof v === "object" && v !== null && !Array.isArray(v) && typeof (v as { contentHash?: unknown }).contentHash === "string" && "answer" in v;
+    if (!ok) return `${path}: expected { "contentHash": "<request contentHash>", "answer": <model JSON> }`;
+  }
+  const byPath = entries as Record<string, { contentHash: string; answer: unknown }>;
+  return async (reqs) =>
+    reqs.map((r) => {
+      const e = Object.hasOwn(byPath, r.path) ? byPath[r.path] : undefined;
+      if (!e) return null;
+      if (e.contentHash !== r.contentHash) return { skip: "the candidate answers an older body (contentHash mismatch); re-dump the requests" };
+      return e.answer as AnnotateCandidate;
+    });
+}
+
+/** annotate / ontology / okf — none of these open the docs store for search. Returns the exit code. */
+async function runKbPlane(cmd: string, flags: Flags, cfg: ResolvedConfig, sources: RResolvedSource[], annotatePort?: ModelPort): Promise<number> {
+  const srcs = sources.map((s) => ({ id: s.id, dir: s.dir, kind: s.kind }));
+  const args = flags._.slice(1);
+  const env: AnnotateEnv = { cfg, sources: srcs };
+  if (cmd === "annotate") {
+    const first = args[0];
+    if (first === "approve" || first === "reject") return (await runReview(env, first, args.slice(1), { term: typeof flags.term === "string" ? flags.term : undefined })).code;
+    if (flags.okf) return (await runOkf(env, args)).code;
+    env.port = annotatePort;
+    const dump = typeof flags["dump-requests"] === "string" ? resolve(cfg.cwd, flags["dump-requests"]) : undefined;
+    return (
+      await runAnnotate(env, args, {
+        force: !!flags.force,
+        dumpRequests: dump ? (reqs) => writeFileSync(dump, `${JSON.stringify(reqs, null, 2)}\n`) : undefined,
+      })
+    ).code;
+  }
+  if (cmd === "okf") {
+    if (args[0] !== "lint") { console.error("usage: kb okf lint [paths...]"); return 2; }
+    return (await okfLint(env, args.slice(1))).code;
+  }
+  // ontology
+  const sub = args[0];
+  if (sub === "review") {
+    const rows = reviewRows(cfg);
+    console.log(flags.json ? JSON.stringify(rows, null, 2) : renderReview(rows).join("\n"));
+    return 0;
+  }
+  if (sub === "show") {
+    console.log(renderShow(cfg).join("\n"));
+    return 0;
+  }
+  if (sub === "promote" || sub === "reject") {
+    const curie = args[1];
+    if (!curie || !CURIE_RE.test(curie)) { console.error(`kb ontology ${sub}: needs a CURIE like schema:isPartOf`); return 2; }
+    const roots = srcs.map((s) => ({ root: s.id, dir: s.dir, kind: s.kind }));
+    console.log(sub === "promote" ? await promoteTerm(cfg, curie, roots) : await rejectTerm(cfg, curie, roots));
+    return 0;
+  }
+  console.error("usage: kb ontology review|show|promote <curie>|reject <curie>");
+  return 2;
+}
+
 const HELP = `kb — markdown knowledge base
 Usage:
   kb init    [--global] [--source <ref>]... [--dry-run] [--force] [--cwd <dir>]
@@ -163,8 +250,16 @@ Usage:
              (must be under omni.mediaRoots; only modalities validated for the model; unchanged files skipped)
   kb omni-search "<query>" [--modality text|image|pdf-page|audio|video] [--set <name>] [--limit N] [--json]
              rank markdown chunks + media of the configured model together (needs omni.enabled)
-  kb neighbors "<node>" [--depth N] [--rel child_of|links_to|references|has_tag]
-  kb backlinks "<node>"
+  kb neighbors "<node>" [--depth N] [--rel child_of|links_to|references|has_tag|<curie>]
+  kb backlinks "<node>" [--rel <built-in rel|curie>]   (kb:cites hidden unless --rel kb:cites)
+  kb annotate [paths...] [--force] [--candidates <f.json>] [--dump-requests <f.json>]
+                                    opt-in enrichment: stages model-proposed kb: items (never approves)
+  kb annotate approve|reject <paths...> | --term <curie>   human review of proposed items
+  kb annotate --okf [paths...]      write an absent top-level \`type\` from an approved primary entity
+  kb ontology review|show           open-world vocabulary queue / effective ontology
+  kb ontology promote|reject <curie>  curate vocabulary (promote = targeted re-index of citing files)
+  kb okf lint [paths...]            OKF v0.1 conformance (frontmatter + non-empty type)
+  kb db remove                      downgrade helper: delete the index db + -wal/-shm/.tmp-* sidecars (stop all pi sessions first)
   kb get <path> [--section "<heading_path>"]
   kb agents <path>                  nearest AGENTS.md chain (root→nearest); --fallback-manifest
   kb dox init [--dry-run]           scaffold a DOX AGENTS.md tree (path rows only)
@@ -208,6 +303,13 @@ function main() {
     return;
   }
 
+  if (cmd === "db") {
+    if (flags._[1] !== "remove") { console.error("usage: kb db remove [--db <path>]"); process.exit(2); }
+    const cfg = cfgFrom(flags);
+    const gone = removeKbIndex(cfg.dbAbsPath);
+    console.log(gone.length ? `removed ${gone.length} file(s):\n${gone.join("\n")}` : "nothing to remove");
+    return;
+  }
   if (cmd === "agents") {
     const cwd = (flags.cwd as string) ?? process.cwd();
     const { chain, manifest } = agentsChain(cwd, flags._[1] ?? cwd, { claudeMd: true, fallbackManifest: flags["no-fallback-manifest"] ? false : true });
@@ -331,6 +433,29 @@ async function runCmd(cmd: string, flags: Flags): Promise<void> {
     console.error('kb omni-search: omni is disabled — set "omni": { "enabled": true } in .pi/dashboard/knowledge_base.json, then run `kb embed`');
     process.exit(1);
   }
+  // Annotator write paths (generate / --candidates / --dump-requests / --okf) are decided BEFORE any source is
+  // resolved (remote fetch, cache write): disabled → clean no-op; no model (generate without --candidates or
+  // --dump-requests) → exit 2; a bad candidate file → exit 2. approve|reject are human edits, not gated here.
+  let annotatePort: ModelPort | undefined;
+  if (cmd === "annotate" && flags._[1] !== "approve" && flags._[1] !== "reject") {
+    if (!cfg.annotation.enabled) {
+      console.log(ANNOTATE_DISABLED);
+      return;
+    }
+    if (!flags.okf) {
+      if (typeof flags.candidates === "string") {
+        const port = filePort(flags.candidates, cfg.cwd);
+        if (typeof port === "string") {
+          console.error(`kb annotate: --candidates ${flags.candidates}: ${port}`);
+          process.exit(2);
+        }
+        annotatePort = port;
+      } else if (typeof flags["dump-requests"] !== "string") {
+        console.error("kb annotate: no model configured");
+        process.exit(2);
+      }
+    }
+  }
   const sources = await sourcesForRun(cfg, flags);
   if (!sources.length && isIndex) { console.error("no sources resolved"); process.exit(2); }
 
@@ -342,7 +467,7 @@ async function runCmd(cmd: string, flags: Flags): Promise<void> {
     const t = performance.now();
     const s = await runIndexAtomic({
       dbPath: cfg.dbAbsPath,
-      sources: sources.map((x) => ({ id: x.id, dir: x.dir })),
+      sources: sources.map((x) => ({ id: x.id, dir: x.dir, kind: x.kind })),
       indexOpts: indexOptionsFromConfig(cfg, { force: !!flags.force }),
       gate: cfg,
       explicit,
@@ -356,6 +481,11 @@ async function runCmd(cmd: string, flags: Flags): Promise<void> {
   // Media ingestion writes only the vector plane: it never needs (or builds) the lexical store.
   if (cmd === "embed" && flags.media !== undefined) {
     await runEmbedMedia(cfg, flags);
+    return;
+  }
+  if (cmd === "annotate" || cmd === "ontology" || cmd === "okf") {
+    const code = await runKbPlane(cmd, flags, cfg, sources, annotatePort);
+    if (code) process.exit(code);
     return;
   }
 
@@ -450,11 +580,11 @@ async function runCmd(cmd: string, flags: Flags): Promise<void> {
       }
     } else if (cmd === "neighbors") {
       const depth = posInt(flags.depth, "--depth") ?? 2;
-      const rel = enumFlag(flags.rel, ["child_of", "links_to", "references", "has_tag"], "--rel");
-      const n = store.neighbors(flags._[1], depth, rel as any);
+      const rel = relFlag(flags.rel);
+      const n = store.neighbors(flags._[1], depth, rel);
       console.log(flags.json ? JSON.stringify(n, null, 2) : n.map((x) => `${x.type}\t${x.name}`).join("\n"));
     } else if (cmd === "backlinks") {
-      const n = store.backlinks(flags._[1]);
+      const n = store.backlinks(flags._[1], relFlag(flags.rel));
       console.log(flags.json ? JSON.stringify(n, null, 2) : n.map((x) => `${x.type}\t${x.name}`).join("\n"));
     } else if (cmd === "get") {
       // Every indexed root via the shared resolver (same rules as the kb_get

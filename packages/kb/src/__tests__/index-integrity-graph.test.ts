@@ -453,7 +453,7 @@ describe("performance (K1)", () => {
       put(`g${i % 20}/f${i}.md`, `# Doc ${i}\n\n${PAD}\n\n${heads}`);
     }
   }
-  it("P1 median forced pass ≤ 1.5 × median first index (600 files × 8 headings)", async () => {
+  it("P1 median forced pass ≤ 2 × median first index (600 files × 8 headings)", async () => {
     big();
     const first: number[] = [];
     const forced: number[] = [];
@@ -467,7 +467,10 @@ describe("performance (K1)", () => {
       forced.push(performance.now() - t);
       s.close();
     }
-    expect(med(forced)).toBeLessThanOrEqual(1.5 * med(first));
+    // Recalibrated 1.5 → 2 by add-kb-semantic-annotation-plane: typed endpoint lookup (`nodes(type,name)` index) removed an
+    // O(nodes) scan from every addEdge, making the FIRST index ~10× faster (and the forced pass ~7× faster in absolute
+    // terms), so the same forced-pass work is a larger share of a much smaller first-index time.
+    expect(med(forced)).toBeLessThanOrEqual(2 * med(first));
   }, 120_000);
 
   it("P2 re-chunking every file issues no scan-style per-file chunk deletes", async () => {

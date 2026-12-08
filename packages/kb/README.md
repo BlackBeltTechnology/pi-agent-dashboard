@@ -154,3 +154,32 @@ edits `src` without rebuilding AND ignores CI.
 ## License
 
 MIT — part of [pi-agent-dashboard](https://github.com/BlackBeltTechnology/pi-agent-dashboard).
+
+## Semantic annotation plane (opt-in)
+
+Typed entities and relations live in a machine-managed `kb:` frontmatter block (git-tracked, reviewable).
+Two planes, one seam:
+
+- **Enrichment (LLM, write-time, opt-in):** `kb annotate` stages `status: proposed` items through an injected model
+  port (the `kb-annotate` skill supplies `@fast` subagents; `--dump-requests` / `--candidates` is the file handoff).
+  It never approves. Off by default (`annotation.enabled: false`, `annotation.paths: []`); only filesystem-source files
+  inside the project tree matching `annotation.paths` — and never lessons — are sent to a model.
+- **Indexing (zero-LLM, unchanged invariant):** `kb index` revalidates every item per pass — vocabulary, tier,
+  domain/range, authorization — and emits typed edges only for approved, eligible items. A proposed item is inert; an
+  approved item with unknown vocabulary waits for `kb ontology promote <curie>` (a targeted, checkpointed re-index of the
+  citing files). Every item also writes an inert `kb:cites` row, hidden from traversal unless `--rel kb:cites`.
+
+Review: `kb annotate approve|reject <paths…>` or `--term <curie>`; vocabulary: `kb ontology review|show|promote|reject`;
+OKF: `kb annotate --okf` (absent top-level `type` only) and `kb okf lint` (OKF v0.1).
+
+### Upgrade and downgrade (SCHEMA_VERSION 4 → 5)
+
+- **Upgrade.** `graph_decls` is created in place on open (`CREATE TABLE IF NOT EXISTS`); nothing is rebuilt on open. The
+  first gated pass of any writer sees `gate:<root>` stale (schema, row-producing engine hash, ontology hash), forces each
+  source once and stamps it only after its walk completed; an interrupted pass leaves the gate unstamped, so the next pass
+  forces again. The second pass changes nothing. Stop background writers (`pi-dashboard` restart / `npm run reload`)
+  before upgrading so an old-engine writer does not interleave. Old-engine readers on the new database are harmless.
+- **Downgrade (rollback).** An old engine cannot delete kb-plane edges it does not know. Stop the dashboard and every pi
+  session (drain readers and writers; Windows refuses to unlink an open database), run `kb db remove` (deletes
+  `index.db` and its `-wal`, `-shm` and `.tmp-*` sidecars), then index with the old engine. `ontology.json`,
+  `review-queue.jsonl` and all frontmatter are repo files and are untouched.

@@ -16,12 +16,14 @@
 
 import { existsSync } from "node:fs";
 import {
+  type AtomicIndexSource,
   beginForcedSource,
   indexOptionsFromConfig,
   indexOptionsHash,
   indexSource,
   KbIndexAborted,
   loadConfig,
+  resumePendingPromotion,
   runIndexAtomic,
   SqliteFtsStore,
   seedOptionsFromConfig,
@@ -93,7 +95,7 @@ async function firstIndex(cfg: ReturnType<typeof loadConfig>, sources: ReindexCo
   try {
     r = await runIndexAtomic({
       dbPath: cfg.dbAbsPath,
-      sources: sources.map((x) => ({ id: x.id, dir: x.dir })),
+      sources: sources.map((x) => ({ id: x.id, dir: x.dir, kind: x.kind as AtomicIndexSource["kind"] })),
       indexOpts: indexOptionsFromConfig(cfg, { signal, onProgress: hooks.onProgress }),
       gate: cfg,
       seed: seedOptionsFromConfig(cfg),
@@ -123,12 +125,13 @@ async function indexInPlace(cfg: ReturnType<typeof loadConfig>, sources: Reindex
   store.init();
   try {
     let changed = 0;
+    await resumePendingPromotion(store, { sources: sources.map((x) => ({ root: x.id, dir: x.dir, kind: x.kind as AtomicIndexSource["kind"] })), indexOpts: indexOptionsFromConfig(cfg, { signal, onProgress: hooks.onProgress }), gate: cfg });
     for (const x of sources) {
       try {
         const force = sourceGateIsStale(store, cfg, x.id);
         const stats = await indexSource(
           store,
-          { root: x.id, dir: x.dir },
+          { root: x.id, dir: x.dir, kind: x.kind as AtomicIndexSource["kind"] },
           indexOptionsFromConfig(cfg, { force, onFirstBatch: force ? beginForcedSource(store, x.id) : undefined, signal, onProgress: hooks.onProgress }),
         );
         if (signal?.aborted) throw new KbIndexAborted(); // a cancel that landed as the walk returned: never record ok / stamp

@@ -1,0 +1,5 @@
+{
+  "name": "schema-core",
+  "types": ["schema:SoftwareSourceCode", "schema:Person"],
+  "predicates": {}
+}

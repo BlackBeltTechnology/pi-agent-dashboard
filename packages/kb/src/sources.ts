@@ -42,6 +42,8 @@ export interface ResolvedSource {
   dir: string; // absolute local directory to index
   priority: number;
   identity: string; // dedup identity
+  /** Source kind; only `filesystem` sources may mint Tier-1a / lesson edges. Set by `resolveAll`. */
+  kind?: KbSourceKind;
   revision?: string;
 }
 
@@ -475,7 +477,7 @@ export async function resolveAll(specs: SourceConfig[], ctx: ResolveCtx): Promis
   const out: ResolvedSource[] = [];
   for (const spec of specs) {
     const kind = (spec.kind ?? classifyRef(spec.ref)) as KbSourceKind;
-    out.push(await resolverFor(kind).resolve(spec, ctx));
+    out.push({ ...(await resolverFor(kind).resolve(spec, ctx)), kind });
   }
   return out;
 }
