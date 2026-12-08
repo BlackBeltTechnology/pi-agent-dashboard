@@ -1,0 +1,74 @@
+{
+  "comment": "Pinned golden renderings of the Ovis-Omni-Embedding-3B chat_template.jinja (vendored in tests/fixtures). Regenerate ONLY deliberately; see AGENTS.md.",
+  "cases": [
+    {
+      "id": "text-query",
+      "kind": "query",
+      "instruction": "Retrieve relevant documentation.",
+      "items": [
+        {
+          "text": "How do I restart the dashboard server?"
+        }
+      ],
+      "rendered": "<|im_start|>system\nYou are a helpful assistant.<|im_end|>\n<|im_start|>user\nRetrieve relevant documentation.\nHow do I restart the dashboard server?<|im_end|>\n"
+    },
+    {
+      "id": "text-document",
+      "kind": "document",
+      "instruction": null,
+      "items": [
+        {
+          "text": "Restart with `npm run reload` after extension changes."
+        }
+      ],
+      "rendered": "<|im_start|>system\nYou are a helpful assistant.<|im_end|>\n<|im_start|>user\nRestart with `npm run reload` after extension changes.<|im_end|>\n"
+    },
+    {
+      "id": "image-document",
+      "kind": "document",
+      "instruction": null,
+      "items": [
+        {
+          "modality": "image"
+        }
+      ],
+      "rendered": "<|im_start|>system\nYou are a helpful assistant.<|im_end|>\n<|im_start|>user\n<|vision_bos|><|IMAGE|><|vision_eos|><|im_end|>\n"
+    },
+    {
+      "id": "audio-document",
+      "kind": "document",
+      "instruction": null,
+      "items": [
+        {
+          "modality": "audio"
+        }
+      ],
+      "rendered": "<|im_start|>system\nYou are a helpful assistant.<|im_end|>\n<|im_start|>user\n<|audio_bos|><|AUDIO|><|audio_eos|><|im_end|>\n"
+    },
+    {
+      "id": "video-document",
+      "kind": "document",
+      "instruction": null,
+      "items": [
+        {
+          "modality": "video"
+        }
+      ],
+      "rendered": "<|im_start|>system\nYou are a helpful assistant.<|im_end|>\n<|im_start|>user\n<|vision_bos|><|VIDEO|><|vision_eos|><|im_end|>\n"
+    },
+    {
+      "id": "mixed-query",
+      "kind": "query",
+      "instruction": "Find the matching screenshot.",
+      "items": [
+        {
+          "text": "settings page"
+        },
+        {
+          "modality": "image"
+        }
+      ],
+      "rendered": "<|im_start|>system\nYou are a helpful assistant.<|im_end|>\n<|im_start|>user\nFind the matching screenshot.\nsettings page<|vision_bos|><|IMAGE|><|vision_eos|><|im_end|>\n"
+    }
+  ]
+}

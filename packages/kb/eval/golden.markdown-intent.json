@@ -335,15 +335,15 @@
     },
     {
       "q": "subagent agentId session popout not found",
-      "expect": "packages/subagents-plugin/src/client/AGENTS.md"
+      "expect": "packages/client-utils/src/minimal-chat/AGENTS.md"
     },
     {
       "q": "subagent inheritContext pi-dashboard-subagents timeline inspector stream child",
-      "expect": "packages/subagents-plugin/src/client/AGENTS.md"
+      "expect": "packages/server/src/pairing/browser-gateway.ts.AGENTS.md"
     },
     {
       "q": "SubagentCard subagent messages popout",
-      "expect": "packages/subagents-plugin/src/client/AGENTS.md"
+      "expect": "packages/client-utils/src/minimal-chat/AGENTS.md"
     },
     {
       "q": "pairing AGENTS dox server routes pairing",
@@ -443,11 +443,11 @@
     },
     {
       "q": "AgentToolRenderer SubagentDetailView SubagentDetailPage",
-      "expect": "subagents-plugin/src/client/AGENTS.md"
+      "expect": "client-utils/src/AGENTS.md"
     },
     {
       "q": "subagent entries reducer partialResult",
-      "expect": "subagents-plugin/src/client/AGENTS.md"
+      "expect": "client/src/lib/chat/event-reducer.ts.AGENTS.md"
     },
     {
       "q": "ITLINE domain átadás semmi.se transfer",

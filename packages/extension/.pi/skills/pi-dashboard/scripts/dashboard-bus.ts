@@ -4,7 +4,7 @@
  * so slash commands and LLM-authored `.ts` scripts drive the dashboard over the
  * SAME bus the web client uses, instead of curling the REST facade.
  *
- * Tier 2 (this file): the session/flow COMMAND verbs that have a real
+ * Tier 2 (this file): the session COMMAND verbs (plugin actions via the generic `plugin` verb) that have a real
  * `BrowserToServerMessage` twin ride the WS. Read-only + no-WS-twin operations
  * stay on `dashboard-api.sh` (REST) — see SKILL.md.
  *
@@ -20,8 +20,6 @@
  *   npx tsx ./scripts/dashboard-bus.ts rename <id-prefix> <name...>
  *   npx tsx ./scripts/dashboard-bus.ts archive|unarchive <id-prefix>
  *   npx tsx ./scripts/dashboard-bus.ts resume <id-prefix> [--fork]
- *   npx tsx ./scripts/dashboard-bus.ts flow <id-prefix> <abort|dismiss_summary>
- *     (sent as the flows plugin's `plugin_action`; REST twin: POST /api/plugins/flows/control)
  *   npx tsx ./scripts/dashboard-bus.ts proposal-attach <id-prefix> <change>
  *   npx tsx ./scripts/dashboard-bus.ts proposal-detach <id-prefix>
  *   npx tsx ./scripts/dashboard-bus.ts plugin <pluginId> <action> [payloadJson] [--session <id-prefix>]
@@ -159,19 +157,6 @@ async function main(): Promise<void> {
         const id = resolveId(pos[0] ?? die("resume needs <id-prefix>"));
         const newId = await client.resume({ sessionId: id, mode: has(rest, "fork") ? "fork" : "continue" });
         console.log(`resumed ${id.slice(0, 8)} → ${newId}`);
-        break;
-      }
-      case "flow": {
-        const id = resolveId(pos[0] ?? die("flow needs <id-prefix> <action>"));
-        const action = pos[1] as "abort" | "dismiss_summary";
-        if (!["abort", "dismiss_summary"].includes(action)) {
-          die("flow action must be abort|dismiss_summary");
-        }
-        // Flow commands belong to the flows plugin (plugin_action → plugin
-        // server → fixed pi events). See change: update-flows-plugin.
-        const pluginAction = { abort: "flow.abort", dismiss_summary: "flow.dismiss-summary" }[action];
-        client.plugin("flows", pluginAction, undefined, { sessionId: id });
-        console.log(`flow ${action} on ${id.slice(0, 8)}`);
         break;
       }
       case "proposal-attach": {

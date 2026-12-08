@@ -24,6 +24,7 @@ export interface SearchOptsOverrides {
   expandGraph?: boolean; // --expand-graph
   rerank?: boolean; // --rerank
   queryExpansion?: SearchOpts["queryExpansion"]; // --expand-query (off→synonym at the call site)
+  hybrid?: boolean; // --hybrid (forces omni.enabled for this call; every other omni field from config)
 }
 
 export function searchOptsFromConfig(
@@ -48,5 +49,13 @@ export function searchOptsFromConfig(
     expandGraph: o.expandGraph ?? cfg.expand.graph,
     rerank: o.rerank ?? cfg.rerank.enabled,
     rootPriority: Object.fromEntries(sources.map((s) => [s.id, s.priority])),
+    omni: {
+      enabled: o.hybrid ?? cfg.omni.enabled,
+      model: cfg.omni.model,
+      unit: cfg.omni.unit,
+      candidateK: cfg.omni.candidateK,
+      queryTimeoutMs: cfg.omni.queryTimeoutMs,
+      fusion: { ...cfg.omni.fusion },
+    },
   };
 }

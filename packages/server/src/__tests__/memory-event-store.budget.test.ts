@@ -10,9 +10,9 @@
 import type { DashboardEvent } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { describe, expect, it, vi } from "vitest";
 import { createMemoryEventStore as createStoreRaw } from "../persistence/memory-event-store.js";
-import { createSubagentsPolicyRegistry } from "./setup/subagents-reducer-slice.js";
+import { createFixturePolicyRegistry } from "./setup/fixture-plugin-slice.js";
 
-const subagentsRegistry = createSubagentsPolicyRegistry();
+const subagentsRegistry = createFixturePolicyRegistry();
 const createMemoryEventStore = (...a: Parameters<typeof createStoreRaw>) =>
   createStoreRaw(a[0], a[1], a[2], a[3], a[4], a[5], a[6], (e) => subagentsRegistry.resolveStorePolicy(e));
 

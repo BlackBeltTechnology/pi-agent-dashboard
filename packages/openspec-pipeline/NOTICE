@@ -1,0 +1,6 @@
+@blackbelt-technology/pi-dashboard-openspec-pipeline
+
+MIT-licensed. The pipeline skills, scripts and review rubric wiring originate in
+the pi-agent-dashboard repository (BlackBeltTechnology/pi-agent-dashboard).
+`src/vendored/*` are generated copies of pi-agent-dashboard shared helpers
+(MIT) produced by `scripts/sync-vendored.mjs`; do not edit them by hand.

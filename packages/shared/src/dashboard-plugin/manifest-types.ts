@@ -227,6 +227,21 @@ export interface PluginClaim {
    */
   resultPending?: string;
   /**
+   * `tool-renderer` claims only: exported sync fn name `(args) => string` giving the
+   * collapsed-row summary (and tool-group line) of the claimed tool. A throw falls back
+   * to the generic summary (one warning). MUST be synchronous.
+   * See change: externalize-flows-and-subagents (D3).
+   */
+  summary?: string;
+  /** `tool-renderer` claims only: MDI path data for the claimed tool's collapsed-row icon. */
+  icon?: string;
+  /**
+   * `tool-renderer` claims only: the `toolCalls` display-preference category
+   * that hides/shows the claimed tool: a core key (`read` | `bash` | `edit` |
+   * `generic`) or a category this plugin declares in `toolCallCategories`.
+   */
+  displayCategory?: string;
+  /**
    * `tool-renderer` claims only: exported sync predicate name
    * `(toolDetails, session) => boolean`. True = a COMPLETE row opens expanded
    * (mount seed, and on each running→complete transition until the user toggles).
@@ -326,6 +341,71 @@ export interface FolderProject {
   source: "declared" | "detected" | "none";
   /** Present (true) when an entry/pattern budget or the deadline cut detection short. */
   truncated?: true;
+}
+
+/**
+ * One custom event group a plugin manifest MAY declare (`eventGroups`).
+ * See change: externalize-flows-and-subagents (D4).
+ */
+export interface PluginEventGroup {
+  /** Stable kebab-case group id (identity for persistence and merge). */
+  id: string;
+  label: string;
+  /** Regular expression tested against a custom entry's `customType`; ≤ 256 chars. */
+  pattern: string;
+  /** Visibility when no explicit preference exists. */
+  default: boolean;
+}
+
+/** One route tier a plugin manifest MAY declare (`routeTiers`); `path` is under `/api/plugins/<own id>/`. */
+export interface PluginRouteTier {
+  /** Uppercase HTTP method. */
+  method: string;
+  /** Fastify path PATTERN under `/api/plugins/<own id>/`. */
+  path: string;
+  tier: "observe" | "control" | "operate";
+}
+
+/** One MCP denylist entry a plugin manifest MAY declare (`mcpDenylist`); `pattern` is under `/api/plugins/<own id>/`. */
+export interface PluginMcpDenylistEntry {
+  pattern: string;
+  /** Non-empty justification. */
+  reason: string;
+}
+
+/**
+ * One MCP tool a plugin manifest MAY declare (`mcpTools`): a permissive-JSON-body REST tool
+ * bound to the plugin's own `/api/plugins/<id>/` prefix. The tier comes from the plugin's
+ * `routeTiers` (undeclared → `operate`). See change: externalize-flows-and-subagents (task 7.11b).
+ */
+export interface PluginMcpTool {
+  /** Tool name (`[a-z][a-z0-9_]{2,63}`); must not collide with a core tool. */
+  name: string;
+  /** Non-empty description. */
+  description: string;
+  /** Uppercase HTTP method. */
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  /** Fastify path under `/api/plugins/<own id>/`. */
+  path: string;
+  annotations: { readOnlyHint: boolean; destructiveHint: boolean };
+}
+
+/** One session-card section a plugin manifest MAY declare (`cardSections`). */
+export interface PluginCardSection {
+  /** Section id (`[a-z0-9-]{1,64}`, not a core section id). */
+  id: string;
+  label: string;
+  /** Session-card slot whose claims of this plugin the section gates. */
+  slot: string;
+}
+
+/** One `toolCalls` display category a plugin manifest MAY declare (`toolCallCategories`). */
+export interface PluginToolCallCategory {
+  /** `[a-z][a-z0-9-]{0,31}`; never a core category. */
+  id: string;
+  label: string;
+  /** Visibility when no `toolCalls.<id>` preference is stored. */
+  default: boolean;
 }
 
 /**
@@ -438,6 +518,45 @@ export interface PluginManifest {
    * See change: update-flows-plugin (D3).
    */
   replayEntryTypes?: string[];
+  /**
+   * Custom event groups this plugin contributes (same fields as a shipped group).
+   * Merged into `custom-event-groups.json` only in a server process where this
+   * plugin's server entry loaded; patterns are capped at 256 chars and must
+   * compile, else the group is skipped. Restart-to-apply. Malformed values
+   * contribute nothing. See change: externalize-flows-and-subagents (D4).
+   */
+  eventGroups?: PluginEventGroup[];
+  /**
+   * Tiers of this plugin's own `/api/plugins/<id>/` routes. Rows outside that
+   * prefix are rejected with a warning. Joins the route-tier lookup before the
+   * plugin's routes mount; undeclared plugin routes stay fail-closed.
+   * See change: externalize-flows-and-subagents (D10, C1).
+   */
+  routeTiers?: PluginRouteTier[];
+  /**
+   * MCP denylist entries for this plugin's own `/api/plugins/<id>/` prefix
+   * (non-empty reason required). See change: externalize-flows-and-subagents (C8).
+   */
+  mcpDenylist?: PluginMcpDenylistEntry[];
+  /**
+   * MCP tools bound to this plugin's own `/api/plugins/<id>/` routes; read from the
+   * workspace manifest by the MCP generator. Foreign prefixes are dropped.
+   * See change: externalize-flows-and-subagents (task 7.11b).
+   */
+  mcpTools?: PluginMcpTool[];
+  /**
+   * Session-card sections this plugin owns: the shell toggles, lists and
+   * focus-hides each id and gates the plugin's claims in `slot` by it.
+   * See change: externalize-flows-and-subagents (C2).
+   */
+  cardSections?: PluginCardSection[];
+  /**
+   * `toolCalls` display categories this plugin owns (View menu / Settings
+   * toggle, resolved through `default` when unset). A tool-renderer claim's
+   * `displayCategory` must be core or declared here.
+   * See change: externalize-flows-and-subagents (C3).
+   */
+  toolCallCategories?: PluginToolCallCategory[];
   /**
    * Host API range this plugin was built against: `^MAJOR.MINOR[.PATCH]` or an
    * exact `MAJOR.MINOR.PATCH`. Evaluated at discovery against

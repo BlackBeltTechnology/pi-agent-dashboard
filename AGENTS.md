@@ -9,6 +9,7 @@ repo-specific pointers the canonical doctrine leaves out:
 
 - build / run / install / setup / release / "how do I X" → `grep -i <kw> docs/faq.md README.md docs/` — then quote.
 - reproduce the kb retrieval-quality numbers → `tsx packages/kb/eval/run-fixtures.ts`.
+- code structure — "who calls X" / "what does X call" / blast radius / where a symbol is *defined or used* → `codegraph_explore` (code plane; pass identifiers). Docs — "where is X *documented*" / how does Y work → `kb_search` (docs plane). This split **overrides** two doctrine rows for those queries: "find where a fn/type/const lives" (`kb_search --doc-type agents` stays right only for the *documented* location/purpose of a file) and "chase imports / callers across files" (`kb_neighbors` has no code refs; use `codegraph_explore`, not `rg`, for callers). When `codegraph_explore` reports CodeGraph absent or the index building → fall back to `rg`/read.
 
 ## Code Instructions (per-turn doctrine)
 
@@ -104,7 +105,7 @@ Context inheritance: this repo ships `pi-dashboard-subagents` (default `inheritC
 
 ## OpenSpec Conventions
 
-In a worktree, resolve OpenSpec skills from the main repo root, not the checkout. **Create** change artifacts at `openspec/changes/<name>/` (never under `active/`/`archive/`); prefer `openspec change new <name>`. Creation-time only — `ship-change` MOVES a completed change into `openspec/changes/archive/<date>-<name>/`, which `scripts/check-conventions.mjs` skips as immutable history; a review asking to move an archived change back is a false positive. In `proposal.md`, add a `## Discipline Skills` section naming the `eng-disciplines` skills its tasks trigger (per the checkpoint tables above); when none apply, say so under the heading rather than omitting it. **Gating** on any `proposal.md` a change touches (`ship-it` step 4.4 via `scripts/check-conventions.mjs`); untouched proposals are not backfilled. Use `ask_user` (batch for multi-question) for any needed input.
+In a worktree, resolve OpenSpec skills from the main repo root, not the checkout. **Create** change artifacts at `openspec/changes/<name>/` (never under `active/`/`archive/`); prefer `openspec change new <name>`. Creation-time only — `ship-change` MOVES a completed change into `openspec/changes/archive/<date>-<name>/`, which `scripts/check-conventions.mjs` skips as immutable history; a review asking to move an archived change back is a false positive. In `proposal.md`, add a `## Discipline Skills` section naming the `eng-disciplines` skills its tasks trigger (per the checkpoint tables above); when none apply, say so under the heading rather than omitting it. **Gating** on any `proposal.md` a change touches (`ship-it` step 4.4 via `scripts/check-conventions.mjs`); untouched proposals are not backfilled. Use `ask_user` (batch for multi-question) for any needed input. The `plan-proposal`/`ship-it`/`ship-change` skills live in `packages/openspec-pipeline` (config `.pi/openspec-pipeline.json`, CLI `openspec-pipeline`): [docs/openspec-pipeline.md](docs/openspec-pipeline.md).
 
 ## Diagram Style
 

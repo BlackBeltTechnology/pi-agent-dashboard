@@ -112,6 +112,26 @@ export interface StorePropertyRow {
   valueRaw: string;
 }
 
+/** A precomputed dense-retrieval candidate handed to `store.search` via
+ *  `SearchOpts.dense`. `rank` is 1-based within the dense list. Plain data so it
+ *  structured-clones into the query worker. See change: add-omni-embedding-retrieval. */
+export interface DenseCandidate {
+  root: string;
+  chunkId: string;
+  rank: number;
+}
+
+/** The `omni` slice of the config that a search needs (see `searchOptsFromConfig`).
+ *  `fusion` is read by the store's RRF; the rest by `hybridSearch`. */
+export interface OmniSearchOpts {
+  enabled: boolean;
+  model: string;
+  unit: "chunk" | "file" | "row" | "fused";
+  candidateK: number;
+  queryTimeoutMs: number;
+  fusion: { k: number; denseWeight: number };
+}
+
 export interface SearchOpts {
   limit?: number;
   root?: string;
@@ -151,6 +171,14 @@ export interface SearchOpts {
    *  SQL WHERE so the page fills from SQL, not by post-filtering a LIMITed pool.
    *  Git scope only (`kind` filter). See change: add-kb-git-forge-scope (G1). */
   pathPrefix?: string[];
+  /** Precomputed dense candidates (rank-ordered). When present and non-empty the
+   *  store hydrates them (dropping stale ids), RRF-fuses them with the BM25 pool
+   *  and runs its unchanged page steps. Absent/empty → the lexical path, byte-identical.
+   *  The store never computes embeddings. See change: add-omni-embedding-retrieval (D5). */
+  dense?: DenseCandidate[];
+  /** Hybrid settings (config `omni`). Ignored by `store.search` apart from
+   *  `omni.fusion`, and only when `dense` is passed — so `kb_search` stays lexical. */
+  omni?: OmniSearchOpts;
 }
 
 /** Minimal raw-connection surface handed to `KbStore.immediate` callbacks. Lets

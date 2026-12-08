@@ -1760,5 +1760,7 @@ export function runCli({ argv = [], env = process.env, out = (l) => console.log(
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename)) {
-  process.exit(runCli({ argv: process.argv.slice(2) }));
+  // `process.exitCode`, not `process.exit()`: stdout is an async pipe on Linux, so exiting at once cut the `--list` output at the 64 KiB
+  // pipe buffer and silently dropped the tail (the test that reads it then failed once the list grew past that size).
+  process.exitCode = runCli({ argv: process.argv.slice(2) });
 }

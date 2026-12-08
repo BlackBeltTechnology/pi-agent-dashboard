@@ -7,6 +7,7 @@
  * add-focus-mode-and-card-block-toggles (design D3).
  */
 import {
+  useDeclaredCardSections,
   useSlotHasAnyClaims,
   useSlotPluginIds,
 } from "@blackbelt-technology/dashboard-plugin-runtime/host";
@@ -20,7 +21,7 @@ export interface CardSectionMeta {
   id: string;
   group: CardSectionGroup;
   /** Slot whose claims mean "a plugin contributes this section". */
-  slot?: "worktree-card-section" | "session-card-badge" | "session-card-flows" | "session-card-memory";
+  slot?: "worktree-card-section" | "session-card-badge" | "session-card-memory";
   /** Global-only (never offered per folder), e.g. the `fx-*` effects. */
   globalOnly?: boolean;
   label: () => string;
@@ -64,13 +65,6 @@ const CARD_SECTION_META: readonly CardSectionMeta[] = [
     slot: "session-card-badge",
     label: () => i18nT("session.subcardStatus", undefined, "STATUS"),
     description: () => i18nT("cardSections.descStatus", undefined, "Goal and automation badges."),
-  },
-  {
-    id: "flows",
-    group: "plugin",
-    slot: "session-card-flows",
-    label: () => i18nT("session.subcardFlows", undefined, "FLOWS"),
-    description: () => i18nT("cardSections.descFlows", undefined, "Flow launcher and active flow."),
   },
   {
     id: "memory",
@@ -180,26 +174,34 @@ function pluginRows(
 /**
  * Metadata rows to offer as settings: built-in sections, lines, directory
  * blocks and effects always; plugin sections only when an installed plugin
- * claims their slot; per-plugin badge / action-bar / pill rows generated from
+ * claims their slot; sections declared in a loaded plugin's manifest; per-plugin badge / action-bar / pill rows generated from
  * the claims. Fixed hook order.
  */
 export function useOfferedCardSections(): readonly CardSectionMeta[] {
   const present: Record<NonNullable<CardSectionMeta["slot"]>, boolean> = {
     "worktree-card-section": useSlotHasAnyClaims("worktree-card-section"),
     "session-card-badge": useSlotHasAnyClaims("session-card-badge"),
-    "session-card-flows": useSlotHasAnyClaims("session-card-flows"),
     "session-card-memory": useSlotHasAnyClaims("session-card-memory"),
   };
   const badgeIds = useSlotPluginIds("session-card-badge");
   const actionIds = useSlotPluginIds("session-card-action-bar");
   const pillIds = useSlotPluginIds("sidebar-folder-section");
   const names = usePluginNames();
+  const declared = useDeclaredCardSections();
   const fixed = CARD_SECTION_META.filter((m) => !m.slot || present[m.slot]);
+  // Sections a loaded plugin declares in its manifest `cardSections`: one switch each, labelled by the plugin.
+  const declaredRows: CardSectionMeta[] = declared.map((d) => ({
+    id: d.id,
+    group: "plugin",
+    label: () => d.label,
+    description: () =>
+      i18nT("cardSections.descPluginSection", { section: d.label, plugin: names?.[d.pluginId] ?? d.pluginId }, "{section} subcard contributed by {plugin}."),
+  }));
   const plugin = [
     ...pluginRows("badge", badgeIds, names, "plugin"),
     ...pluginRows("actionbar", actionIds, names, "plugin"),
   ];
   const pills = pluginRows("pill", pillIds, names, "directory");
   // Group order is stable: fixed rows first, generated rows appended per group.
-  return [...fixed, ...plugin, ...pills];
+  return [...fixed, ...declaredRows, ...plugin, ...pills];
 }

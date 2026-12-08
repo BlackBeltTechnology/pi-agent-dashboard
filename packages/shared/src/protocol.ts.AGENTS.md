@@ -13,3 +13,9 @@ Extension↔Server WebSocket protocol. `ExtensionToServerMessage` + `ServerToExt
 See change: add-spawn-model-choice. `SpawnNewSessionMessage` gains `model?` / `thinkingLevel?` (bridge inheritance).
 
 `QueueUpdateToServerMessage.steering: (SteerEntryView|string)[]` (BREAKING wire; legacy strings one release). `RemoveSteeringEntryToExtensionMessage`, `ClearSteeringEntriesToExtensionMessage` in `ServerToExtensionMessage`. See change: bridge-owned-cancellable-steer.
+
+- `ArchitectPromptResponseExtensionMessage` removed. See change: externalize-flows-and-subagents (D8).
+
+- `SessionRegisterMessage.capabilities?: SessionCapabilities` (`{btw?:1}`); `BtwCommandFields`, `BtwCommandToExtensionMessage` (ServerToExtension), `BtwStateMessage` / `BtwDeltaMessage` (ExtensionToServer; reused server→browser). See change: add-btw-side-thread.
+
+`CanvasServerDeclareMessage` (`canvas_server_declare`, bridge → server, in `ExtensionToServerMessage`) and `CanvasServerDeclareResultMessage` (`canvas_server_declare_result {requestId, ok}`, server → bridge, in `ServerToExtensionMessage`): serve-tool announcement of a loopback server for the confirm chip. See change: enable-remote-preview-origins-by-default.

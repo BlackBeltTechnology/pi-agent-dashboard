@@ -4,6 +4,7 @@
 import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { type ParsedBtwCommand, parseBtwCommand } from "@blackbelt-technology/pi-dashboard-shared/btw.js";
 import { resolveDashboardPorts } from "@blackbelt-technology/pi-dashboard-shared/config.js";
 import { imageBlockData, imageBlockMime } from "@blackbelt-technology/pi-dashboard-shared/image-block.js";
 import { diffOr } from "@blackbelt-technology/pi-dashboard-shared/platform/git.js";
@@ -17,6 +18,7 @@ import { getDefaultRegistry } from "@blackbelt-technology/pi-dashboard-shared/to
 import type { FileEntry, ImageContent, MissingToolError, PiSessionInfo } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { filterHiddenCommands } from "./bridge-context.js";
+import { detachBtwOp } from "./btw-controller.js";
 import { draftCommitMessage } from "./commit-draft.js";
 import { createInboundLimits, type InboundLimits } from "./inbound-limits.js";
 import { errText, reportRefresh } from "./model-refresh.js";
@@ -435,6 +437,47 @@ export function parseSendPrompt(text: string): ParsedPrompt {
 
 const BASH_TIMEOUT = 30_000;
 
+/**
+ * Routing step 8b body. Refusals (team-confined, image attached, unknown
+ * subcommand, bare `/btw` from a non-browser caller) answer with
+ * `command_feedback` and make no model request; everything else goes to the
+ * side-thread controller. See change: add-btw-side-thread (design D2).
+ */
+async function routeBtwPrompt(
+  cmd: ParsedBtwCommand,
+  msg: { images?: unknown },
+  sessionId: string,
+  options: { eventSink?: (m: ExtensionToServerMessage) => void; btw?: { handlePrompt(cmd: ParsedBtwCommand): void | Promise<void> } } | undefined,
+): Promise<void> {
+  const feedback = (status: "completed" | "error", message: string): void => {
+    options?.eventSink?.({
+      type: "event_forward",
+      sessionId,
+      event: { eventType: "command_feedback", timestamp: Date.now(), data: { command: "/btw", status, message } },
+    });
+  };
+  // Not a turn: settle the optimistic bubble (no message_start follows).
+  options?.eventSink?.({ type: "prompt_received", sessionId, fresh: false });
+  if (isTeamConfinedSession() || !options?.btw) {
+    feedback("error", "side thread unavailable");
+    return;
+  }
+  if (Array.isArray(msg.images) && msg.images.length > 0) {
+    feedback("error", "the side thread is text-only: images are not supported");
+    return;
+  }
+  if (cmd.kind === "unknown") {
+    feedback("error", "unknown side-thread command");
+    return;
+  }
+  if (cmd.kind === "open") {
+    feedback("completed", "the side thread opens in the dashboard — use /btw <question> there");
+    return;
+  }
+  // Detached: never hold the serialized inbound pump for a whole model call.
+  detachBtwOp(Promise.resolve(options.btw.handlePrompt(cmd)));
+}
+
 export interface CommandHandler {
   handle(msg: ServerToExtensionMessage): ExtensionToServerMessage | undefined | Promise<ExtensionToServerMessage | undefined>;
 }
@@ -596,6 +639,13 @@ export function createCommandHandler(
      * retry. See change: replace-dashboard-retry-command-with-protocol-message.
      */
     disarmRetryChain?: () => void;
+    /**
+     * Side-thread controller hook for routing step 8b: a `/btw…` send_prompt
+     * (`ask` / `new` / `clear` / hand-off) is handed over verbatim and never
+     * reaches the LLM, the steer buffer or the follow-up queue. Absent → the
+     * command is refused as unavailable. See change: add-btw-side-thread.
+     */
+    btw?: { handlePrompt(cmd: ParsedBtwCommand): void | Promise<void> };
   },
 ): CommandHandler {
   const getSessionId = typeof sessionIdOrGetter === "function" ? sessionIdOrGetter : () => sessionIdOrGetter;
@@ -691,6 +741,15 @@ export function createCommandHandler(
                 data: { command: "skill", status: "error", message: "skill not available" },
               },
             });
+            return undefined;
+          }
+          // Routing step 8b — `/btw` or `/btw:<sub>` on the RAW text (single- or
+          // multi-line), before parseSendPrompt's multi-line passthrough, extension
+          // dispatch and steer/follow-up buffering. Never reaches the LLM.
+          // See change: add-btw-side-thread (design D2).
+          const btwCmd = teamSkill.kind === "not-skill" ? parseBtwCommand(msg.text) : null;
+          if (btwCmd) {
+            await routeBtwPrompt(btwCmd, msg, sessionId, options);
             return undefined;
           }
           // A granted team /skill: is forced through the passthrough delivery

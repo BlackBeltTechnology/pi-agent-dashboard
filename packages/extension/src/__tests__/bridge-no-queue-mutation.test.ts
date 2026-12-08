@@ -37,7 +37,7 @@ function sourceFiles(dir: string): string[] {
 
 // Names that stay PERMANENTLY DELETED (pi-mutation semantics, never
 // re-introduced). edit/remove/promote_followup_entry are NOT here — they are
-// reused with bridge-buffer-only semantics (bridge-followup-mutation.test.ts).
+// reused with bridge-buffer-only semantics (see bridge-followup-multi-entry.test.ts).
 const QUEUE_MUTATION_TYPES = ["clear_steering_queue", "clear_followup_slot", "edit_followup_slot"] as const;
 
 function makeRig() {

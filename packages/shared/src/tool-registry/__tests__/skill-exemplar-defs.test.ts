@@ -42,12 +42,12 @@ function freshRegistry(deps: StrategyDeps = bareDeps()): ToolRegistry {
 }
 
 describe("agent-browser definition (browser skill exemplar)", () => {
-  it("registers as a binary probing PATH; missing → install hint names the pi extension", () => {
+  it("registers as a binary probing PATH; missing → install hint is the global npm install", () => {
     const res = freshRegistry().resolve("agent-browser");
     expect(res.ok).toBe(false);
     expect(res.tried.map((t) => t.strategy)).toContain("where");
     const row = freshRegistry().list().find((t) => t.name === "agent-browser");
-    expect(row?.installHints?.linux?.manual).toBe("pi install npm:pi-agent-browser");
+    expect(row?.installHints?.linux?.manual).toBe("npm install -g agent-browser && agent-browser install");
   });
 
   it("resolves via PATH when the CLI is installed", () => {

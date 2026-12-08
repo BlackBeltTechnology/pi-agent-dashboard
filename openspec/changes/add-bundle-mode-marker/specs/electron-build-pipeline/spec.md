@@ -2,30 +2,48 @@
 
 ## ADDED Requirements
 
-### Requirement: Bundle-mode stamp written by every `bundle-server.mjs` run
-At the end of every run, `packages/electron/scripts/bundle-server.mjs` SHALL write a file `resources/server/.bundle-mode.json` recording the install mode of the produced bundle. The file SHALL be a JSON object with exactly these fields:
+### Requirement: Bundle install mode recorded in the runtime manifest
 
-| Field | Type | Meaning |
-|---|---|---|
-| `mode` | `"full"` \| `"source-only"` | `full` when `npm install --omit=dev` ran; `source-only` when `--source-only` was passed. |
-| `bundledAt` | ISO-8601 string | UTC timestamp captured at the start of the bundle run. |
-| `npmInstallSucceeded` | boolean | `true` only when `mode === "full"` AND the install step (`npm install` or `npm ci`) exited with status 0. Always `false` for `mode === "source-only"`. |
-| `bundleScriptCommit` | string \| null | Output of `git rev-parse HEAD` from the repo root, best-effort; `null` if git is unavailable or the script runs outside a checkout. |
+Every successful `bundle-server.mjs` run SHALL record in `resources/server/runtime-manifest.json` how the bundle's dependencies were installed (`installMode`: `"release-lock"`, `"floating"` or `"source-only"`) and when it was bundled (`bundledAt`). A build that installs dependencies after a source-only step SHALL verify the installed tree, then restamp `installMode` before packaging. The fields are diagnostic hints, never a trust boundary.
 
-The stamp SHALL be written under both code paths — source-only short-circuit and full-install completion — so no produced bundle is ever stampless.
+#### Scenario: Source-only bundle is marked
 
-#### Scenario: Source-only build stamps the bundle
-- **WHEN** `node packages/electron/scripts/bundle-server.mjs --source-only` completes successfully
-- **THEN** `resources/server/.bundle-mode.json` SHALL exist with `mode === "source-only"` and `npmInstallSucceeded === false`
+- **WHEN** `node packages/electron/scripts/bundle-server.mjs --source-only` completes
+- **THEN** `resources/server/runtime-manifest.json` SHALL parse via `parseRuntimeManifest` with `origin: "bundled"`, `installMode: "source-only"`, no `lockVersion`, and a `bundledAt` ISO-8601 timestamp (`new Date().toISOString()`, captured once at run start)
 
-#### Scenario: Full build stamps the bundle
-- **WHEN** `bundle-server.mjs` runs without `--source-only` and `npm install --omit=dev` exits 0
-- **THEN** `resources/server/.bundle-mode.json` SHALL exist with `mode === "full"` and `npmInstallSucceeded === true`
+#### Scenario: Full bundle is marked with its install path
 
-#### Scenario: Stamp is not a security boundary
-- **WHEN** any consumer reads the stamp
-- **THEN** the stamp SHALL be treated as a non-authenticated hint; consumers SHALL NOT use it for trust decisions, only for diagnostic / user-experience purposes
+- **WHEN** `bundle-server.mjs` runs without `--source-only` AND exits successfully
+- **THEN** the manifest SHALL record `installMode: "floating"` for a range-based `npm install`, or `installMode: "release-lock"` plus `lockVersion` for a `--release-lock=<X>` `npm ci` install
+- **AND** it SHALL record a `bundledAt` ISO-8601 timestamp
 
-#### Scenario: Stamp survives forge packaging
-- **WHEN** `electron-forge package` copies `resources/server/` into the installer
-- **THEN** `.bundle-mode.json` SHALL be present in the unpacked installer's `resources/server/` directory and SHALL be readable at runtime via `path.join(process.resourcesPath, "server", ".bundle-mode.json")`
+#### Scenario: Failed bundle runs carry no stamp obligation
+
+- **WHEN** `bundle-server.mjs` exits non-zero (e.g. a misused release-lock input)
+- **THEN** the run SHALL NOT be required to write or update `runtime-manifest.json`
+- **AND** a misused release-lock input SHALL still exit before installing or stamping anything
+
+#### Scenario: Docker cross-build restamps after its in-container install
+
+- **WHEN** `packages/electron/scripts/docker-make.sh` runs `bundle-server.mjs --source-only`, installs dependencies in the container and finalizes the layout
+- **AND** the finalized tree contains the canonical server entry `node_modules/@blackbelt-technology/pi-dashboard-server/src/cli.ts` and a readable installed pi version (`node_modules/@earendil-works/pi-coding-agent/package.json`)
+- **THEN** it SHALL rewrite the manifest to `installMode: "floating"`, setting `piVersion` from the installed pi and keeping `bundledAt`
+- **AND** the restamp SHALL fail the build when the manifest is missing, invalid, or not `installMode: "source-only"`
+
+#### Scenario: Docker restamp refuses an incomplete tree
+
+- **WHEN** the in-container install left the tree without the canonical server entry or without a readable installed pi version (the install step's own exit status stays ignored)
+- **THEN** the restamp SHALL exit non-zero, failing the `set -e` Docker build
+- **AND** it SHALL NOT rewrite the manifest
+
+#### Scenario: Manifest schema accepts the new values only in valid combinations
+
+- **WHEN** `parseRuntimeManifest` reads a manifest
+- **THEN** it SHALL accept `installMode: "source-only"` and any non-empty string `bundledAt` (producers write ISO-8601; the reader deliberately does not parse the date)
+- **AND** it SHALL reject a non-string or empty `bundledAt`, an unknown `installMode`, and `lockVersion` with any `installMode` other than `"release-lock"`
+
+#### Scenario: Marker is not a security boundary
+
+- **WHEN** the Electron app or server reads `installMode` or `bundledAt` at runtime
+- **THEN** it SHALL use them only for diagnostics and user-facing messages, never for trust or update decisions
+- **AND** build-time gates (`assert-release-lock-bundle.mjs`) SHALL keep their existing `installMode`/`lockVersion` checks

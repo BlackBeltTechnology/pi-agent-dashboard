@@ -2,11 +2,11 @@
 
 ### Requirement: Scaffold tickets
 
-`tix init --prefix <P> [--bucket <B>]` SHALL create `tickets/` in the repository root from the package templates: `config.yaml` (with `prefix` and attachment `bucket` set), `AGENTS.md` (from the guide template), `.frontmatter.yaml` (from the binding template), and `.schema/` holding byte-identical copies of the package's schemas. It SHALL refuse to run inside a submodule. It SHALL never overwrite an existing file under `tickets/` or the workflow file, and SHALL report every file it skipped.
+`tix init --prefix <P>` SHALL create `tickets/` in the repository root from the package templates: `config.yaml` (with `prefix` set and no attachment configuration), `AGENTS.md` (from the guide template), `.frontmatter.yaml` (from the binding template), and `.schema/` holding byte-identical copies of the package's schemas. It SHALL refuse to run inside a submodule. It SHALL never overwrite an existing file under `tickets/` or the workflow file, and SHALL report every file it skipped.
 
 #### Scenario: Fresh repository
-- **WHEN** `tix init --prefix T --bucket acme-tickets` runs in a repository without `tickets/`
-- **THEN** `tickets/config.yaml` SHALL carry `prefix: T` and bucket `acme-tickets`, `tickets/.schema/` SHALL equal the package `schemas/` byte for byte, and `tix validate` SHALL pass on the result
+- **WHEN** `tix init --prefix T` runs in a repository without `tickets/`
+- **THEN** `tickets/config.yaml` SHALL carry `prefix: T` and no `attachments` key, `tickets/.schema/` SHALL equal the package `schemas/` byte for byte, and `tix validate` SHALL pass on the result
 
 #### Scenario: Re-run keeps local edits
 - **WHEN** `tix init` runs again after `config.yaml` was edited
@@ -35,6 +35,82 @@ On every run, `tix init` and `tix migrate` SHALL re-derive `frontmatter.searchab
 #### Scenario: Idempotent ignore entries
 - **WHEN** `tix init` runs twice
 - **THEN** `.gitignore` SHALL contain each of the two lines exactly once
+
+### Requirement: Git LFS tracking for attachments
+
+`tix init` SHALL ensure the repository root `.gitattributes` contains `tickets/** text eol=lf` followed by `tickets/*/attachments/** filter=lfs diff=lfs merge=lfs -text` and the root `.lfsconfig` contains `[lfs] fetchexclude = tickets/**`, adding each only when absent and preserving existing content, so clone, checkout and CI get attachment pointer files only. It SHALL NOT require `git-lfs` to be installed.
+
+#### Scenario: Idempotent LFS entries
+- **WHEN** `tix init` runs twice in a repository whose `.gitattributes` already holds other lines
+- **THEN** `.gitattributes` SHALL keep those lines and contain the tracking line exactly once, and `.lfsconfig` SHALL contain `fetchexclude = tickets/**` exactly once under `[lfs]`
+
+#### Scenario: eol line placed before an existing LFS line
+- **WHEN** `.gitattributes` already holds the attachment LFS line but no `tickets/** text eol=lf` line, and `tix init` runs
+- **THEN** the eol line SHALL be inserted directly before the LFS line, and each SHALL appear exactly once
+
+#### Scenario: Init without git-lfs
+- **WHEN** `tix init --prefix T` runs on a machine without `git-lfs`
+- **THEN** it SHALL succeed and write both LFS entries
+
+#### Scenario: Clone gets pointers only
+- **WHEN** a repository set up by `tix init` with a committed attachment is cloned with `git-lfs` installed
+- **THEN** the attachment path SHALL hold an LFS pointer file, not the content, until `tix fetch` pulls it
+
+### Requirement: Separate LFS server
+
+`tix init --lfs-url <url>` SHALL additionally ensure the root `.lfsconfig` `[lfs]` section contains `url = <url>` next to `fetchexclude`, merging into an existing `.lfsconfig` without dropping its other content, so git-lfs sends every LFS object of the repository to that server while the git repository stays where it is. Without `--lfs-url`, `tix init` SHALL write no `url` key and SHALL leave an existing `url` untouched.
+
+#### Scenario: Init with a separate LFS server
+- **WHEN** `tix init --prefix T --lfs-url https://lfs.example.com/o/r.git/info/lfs` runs in a repository without `.lfsconfig`
+- **THEN** the `[lfs]` section of `.lfsconfig` SHALL contain `fetchexclude = tickets/**` and `url = https://lfs.example.com/o/r.git/info/lfs`, each exactly once
+
+#### Scenario: Init without --lfs-url
+- **WHEN** `tix init --prefix T` runs in a repository without `.lfsconfig`
+- **THEN** `.lfsconfig` SHALL hold only the `[lfs]` section with `fetchexclude = tickets/**` and no `url` key
+
+#### Scenario: Existing .lfsconfig merged
+- **WHEN** the root `.lfsconfig` already holds other keys and `tix init --lfs-url <url>` runs
+- **THEN** those keys SHALL be kept unchanged and `[lfs]` SHALL gain `url = <url>` and `fetchexclude = tickets/**`, each exactly once
+
+#### Scenario: Comment character in the URL
+- **WHEN** `tix init --lfs-url 'https://lfs.example.com/x#frag'` runs
+- **THEN** it SHALL fail with `usage` and leave `.lfsconfig` unchanged
+
+### Requirement: Existing LFS configuration preserved
+
+An existing `fetchexclude` whose comma list lacks the literal `tickets/**` SHALL be extended to `<old>,tickets/**`, never duplicated; an existing `fetchinclude` SHALL be left alone. When `.gitattributes` tracks LFS paths outside `tickets/`, `tix init --lfs-url` SHALL warn that they move to that server.
+
+#### Scenario: Existing fetchexclude extended
+- **WHEN** `.lfsconfig` holds `fetchexclude = big/**` and `tix init` runs
+- **THEN** `[lfs]` SHALL hold exactly one `fetchexclude` key with the value `big/**,tickets/**`
+
+#### Scenario: Re-run keeps the LFS server
+- **WHEN** `.lfsconfig` holds `url = https://lfs.example.com/r.git/info/lfs` and `tix init` runs without `--lfs-url`
+- **THEN** `.lfsconfig` SHALL be byte-identical afterwards
+
+#### Scenario: Other LFS content warned about
+- **WHEN** `.gitattributes` tracks `*.psd filter=lfs` and `tix init --lfs-url <url>` runs
+- **THEN** it SHALL succeed and warn that already-pushed `*.psd` objects become unfetchable unless copied to `<url>`
+
+### Requirement: LFS URL is checked before it is written
+
+`tix init --lfs-url` SHALL accept only an absolute `https` URL, or `http` for a loopback host, without whitespace, control characters or `#;"\`, so the value cannot alter the committed `.lfsconfig`, else fail with `usage`. When `.lfsconfig` already holds a different `url`, `tix init` SHALL fail with `conflict` naming both URLs and write nothing; the same `url` again SHALL be a no-op.
+
+#### Scenario: Unsafe URL rejected
+- **WHEN** `tix init --lfs-url $'https://lfs.example.com/x\n[core]'` runs
+- **THEN** it SHALL fail with `usage` (exit 2), name the invalid value and leave `.lfsconfig` unchanged
+
+#### Scenario: Plain http to a remote host
+- **WHEN** `tix init --lfs-url http://lfs.example.com/r.git/info/lfs` runs
+- **THEN** it SHALL fail with `usage` and leave `.lfsconfig` unchanged, while `http://127.0.0.1:8080/r.git/info/lfs` SHALL be accepted
+
+#### Scenario: Conflicting existing URL
+- **WHEN** `.lfsconfig` holds `url = https://a.example.com/r.git/info/lfs` and `tix init --lfs-url https://b.example.com/r.git/info/lfs` runs
+- **THEN** it SHALL fail with `conflict` naming both URLs and leave every file unchanged
+
+#### Scenario: Same URL again
+- **WHEN** `tix init --lfs-url <url>` runs and `.lfsconfig` already holds `url = <url>`
+- **THEN** `.lfsconfig` SHALL be byte-identical afterwards
 
 ### Requirement: Generated CI workflow
 

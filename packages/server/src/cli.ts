@@ -47,7 +47,6 @@ import { fileURLToPath } from "node:url";
 import { ensureConfig, loadConfig, SERVER_STARTUP_DEADLINE_MS } from "@blackbelt-technology/pi-dashboard-shared/config.js";
 import { getDashboardConfigDir } from "@blackbelt-technology/pi-dashboard-shared/dashboard-paths.js";
 import { isLauncherOrigin } from "@blackbelt-technology/pi-dashboard-shared/launcher-origin.js";
-import { isSafeLocalPath } from "@blackbelt-technology/pi-dashboard-shared/safe-local-path.js";
 import { httpProofHeaders, localDialHost } from "@blackbelt-technology/pi-dashboard-shared/local-credential-proof.js";
 import {
   findPortHolders as platformFindPortHolders,
@@ -55,6 +54,7 @@ import {
   killProcess as platformKillProcess,
   parseNetstatListeners as platformParseNetstatListeners,
 } from "@blackbelt-technology/pi-dashboard-shared/platform/process.js";
+import { isSafeLocalPath } from "@blackbelt-technology/pi-dashboard-shared/safe-local-path.js";
 import {
   EarlyExitError,
   launchDashboardServer,

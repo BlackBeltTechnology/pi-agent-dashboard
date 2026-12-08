@@ -10,7 +10,7 @@ import { useSessionPluginState } from "@blackbelt-technology/dashboard-plugin-ru
 import type { SubagentState } from "../subagent-types.js";
 
 /** Plugin id this slot is stored under in `SessionState.pluginState`. */
-export const SUBAGENTS_PLUGIN_ID = "subagents";
+const SUBAGENTS_PLUGIN_ID = "subagents";
 
 /** The part of the shell's session state this plugin reads and writes. */
 export interface PluginStateSlice {

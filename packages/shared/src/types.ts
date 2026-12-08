@@ -194,6 +194,12 @@ export interface DashboardSession {
    * attempt budget. See change: fix-auto-naming-reasoning-model (design D7).
    */
   autoNamerState?: AutoNamerPersistedState;
+  /**
+   * Capabilities copied from `session_register.capabilities`. `btw: 1` → the
+   * side-thread lane is offered. Runtime only (not persisted).
+   * See change: add-btw-side-thread (design D2).
+   */
+  capabilities?: { btw?: 1 };
   source: SessionSource;
   /** Agent driver. Absent ≡ pi. Set from `session_register.driver`; persisted. See change: add-acp-session-driver (D12). */
   driver?: SessionDriver;
@@ -1608,95 +1614,6 @@ export interface CommandFeedbackData {
   command: string;
   status: "started" | "completed" | "error";
   message?: string;
-}
-
-// ── Flow card display entries (shared with the architect state) ──────
-// Flow-run types (FlowState, FlowAgentState, …) live in the flows plugin.
-// See change: update-flows-plugin (D5).
-
-/** A recent tool call displayed on an agent card */
-export interface FlowRecentTool {
-  toolName: string;
-  inputPreview: string;
-}
-
-/** Detail history entry for agent detail view */
-export type FlowDetailEntry =
-  | { kind: "tool"; toolName: string; input: unknown; output?: unknown; isError: boolean }
-  | { kind: "text"; text: string }
-  | { kind: "thinking"; text: string }
-  | { kind: "error"; text: string };
-
-// ── Architect Dashboard Types ───────────────────────────────────────
-
-/** Phase of the architect lifecycle */
-export type ArchitectPhase = "context" | "designing" | "preview" | "complete" | "cancelled";
-
-/** Agent entry tracked during architect design */
-export interface ArchitectAgentEntry {
-  name: string;
-  type: "built-in" | "local" | "custom";
-  status: "pending" | "creating" | "done" | "error";
-  statusText?: string;
-  /** Raw markdown source from agent_write (only for custom agents) */
-  source?: string;
-}
-
-/** Step in the designed flow DAG */
-export interface ArchitectDagStep {
-  id: string;
-  agentName?: string;
-  blockedBy: string[];
-  /** Step type — matches flow engine step types */
-  stepType?: "agent" | "fork" | "conditional" | "agent-decision" | "agent-loop-decision";
-  /** For loop steps: the step ID to loop back to */
-  loopTarget?: string;
-  /** For loop steps: the step ID to continue to after exiting the loop */
-  exitTarget?: string;
-}
-
-/** Parsed flow metadata from architect preview */
-export interface ArchitectParsedFlow {
-  name: string;
-  description: string;
-  maxConcurrent: number;
-  steps: ArchitectDagStep[];
-}
-
-/** Architect state tracked client-side by the architect reducer */
-export interface ArchitectPrompt {
-  id: string;
-  type: "select" | "input" | "confirm";
-  question: string;
-  options?: string[];
-  defaultValue?: string;
-}
-
-export interface ArchitectState {
-  phase: ArchitectPhase;
-  architectMode: "new" | "edit";
-  flowName: string;
-  /** Resolved model ID (e.g., "anthropic/claude-opus-4-6") */
-  resolvedModel?: string;
-  /** Model alias (e.g., "@planning") */
-  modelAlias?: string;
-  agents: ArchitectAgentEntry[];
-  dagSteps: ArchitectDagStep[];
-  parsedFlows: ArchitectParsedFlow[];
-  lastToolCall: { toolName: string; inputPreview: string } | null;
-  /** Rolling window of recent tool calls for card display */
-  recentTools: FlowRecentTool[];
-  /** Full detail history (tool calls, text, thinking) for detail view */
-  detailHistory: FlowDetailEntry[];
-  iteration: number;
-  catalogSummary?: string;
-  error?: string;
-  /** Pending architect prompt (Save/Replan/Cancel etc.) rendered in widget bar */
-  pendingPrompt: ArchitectPrompt | null;
-  /** Raw flow YAML content for the YAML viewer */
-  flowYamlContent?: string;
-  /** Whether the last flow_write succeeded (file written to disk) */
-  flowWriteStatus?: "written" | "validation-error";
 }
 
 /** REST API response envelope */

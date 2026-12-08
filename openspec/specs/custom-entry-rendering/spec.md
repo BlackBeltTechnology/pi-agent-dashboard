@@ -6,7 +6,7 @@ TBD - created by archiving change render-inline-reasoning-and-custom-entries. Up
 ## Requirements
 
 ### Requirement: Custom entries SHALL reach the chat as first-class rows
-The system SHALL forward custom content whose type is not a plugin-declared replay entry type (`replayEntryTypes`, e.g. the flows plugin's `flow-event`) from both pi extension surfaces to the chat: `pi.sendMessage` custom messages (persisted as `custom_message` entries, arriving as `message_end` events with `message.role === "custom"`) and `pi.appendEntry` entries (persisted as `custom` entries, forwarded live by the bridge as `custom_entry` events). Both surfaces SHALL reduce into a common `role: "custom"` chat row instead of being dropped.
+The system SHALL forward custom content whose type is neither a plugin-declared replay entry type (`replayEntryTypes`, e.g. the flows plugin's `flow-event`) nor the dashboard's side-thread entry type (`dashboard.btw`) from both pi extension surfaces to the chat: `pi.sendMessage` custom messages (persisted as `custom_message` entries, arriving as `message_end` events with `message.role === "custom"`) and `pi.appendEntry` entries (persisted as `custom` entries, forwarded live by the bridge as `custom_entry` events). Both surfaces SHALL reduce into a common `role: "custom"` chat row instead of being dropped.
 
 #### Scenario: sendMessage custom message renders as a row
 - **WHEN** a `message_end` event arrives whose `message.role` is `"custom"` and `message.display` is `true`
@@ -25,6 +25,11 @@ The system SHALL forward custom content whose type is not a plugin-declared repl
 #### Scenario: custom rows are not turn boundaries
 - **WHEN** a `role: "custom"` row exists in the messages array
 - **THEN** it SHALL NOT be classified as a hard turn boundary by the reducer's turn-scoped scans
+
+#### Scenario: side-thread entry never renders as a chat row
+- **WHEN** the bridge appends a `dashboard.btw` custom entry (live) or state replay encounters one
+- **THEN** no `custom_entry` event SHALL be forwarded for it and no chat row SHALL be created
+- **AND** it SHALL be folded into the session's side-thread state instead
 
 ### Requirement: display false custom messages SHALL stay invisible
 Custom messages sent with `display: false` (LLM-context-only by contract) SHALL NOT render as chat rows, on both the live and replay paths.
@@ -186,11 +191,15 @@ Custom entry types a plugin declares via `replayEntryTypes` (see `plugin-entry-r
 - **THEN** the flow card SHALL still render
 
 ### Requirement: Custom entries survive replay
-State replay (`replayEntriesAsEvents`) SHALL synthesize the same events for persisted custom content that the live path emits: `custom_message` entries whose `display` is not exactly `false` (the same exact-comparison rule as the live path, so an omitted flag replays visible) replay as `message_end` events with `role: "custom"`, and `custom` entries whose type is not a plugin-declared replay entry type (`replayEntryTypes`) replay as `custom_entry` events — so a reloaded session shows the same custom rows as the live view.
+State replay (`replayEntriesAsEvents`) SHALL synthesize the same events for persisted custom content that the live path emits: `custom_message` entries whose `display` is not exactly `false` (the same exact-comparison rule as the live path, so an omitted flag replays visible) replay as `message_end` events with `role: "custom"`, and `custom` entries whose type is neither a plugin-declared replay entry type (`replayEntryTypes`) nor the dashboard's side-thread type (`dashboard.btw`) replay as `custom_entry` events; `dashboard.btw` entries replay as one side-thread state snapshot instead — so a reloaded session shows the same custom rows as the live view.
 
 #### Scenario: reload reproduces custom rows
 - **WHEN** a session containing custom messages and custom entries is cold-loaded or re-replayed
 - **THEN** the rebuilt chat SHALL contain the same `role: "custom"` rows in their persisted order
+
+#### Scenario: side-thread entries replay as thread state
+- **WHEN** a cold-loaded session contains `dashboard.btw` seed and turn entries
+- **THEN** replay SHALL emit one side-thread state snapshot rebuilding the thread and SHALL NOT emit `custom_entry` events for them
 
 ### Requirement: Custom event group toggles SHALL appear in both display surfaces
 Both display-preference surfaces — the global settings panel and the per-session chat view menu — SHALL render one
@@ -295,3 +304,17 @@ The generic custom-entry fallback card's left edge SHALL align with the left edg
 #### Scenario: Bounded key list passes the probes
 - **WHEN** an object body with more than 50 keys renders
 - **THEN** the "N more keys" line uses `--text-secondary` and the card passes the probes in every default theme
+
+### Requirement: The custom-entry payload route is owner-gated
+
+`GET /api/sessions/:sessionId/entry/:entryId` SHALL apply the same per-session owner gate as `/api/session-change/:sessionId/:toolCallId`. A caller who may not access the session SHALL get the same `404 session not found` response as for an unknown session, and no transcript SHALL be read.
+
+#### Scenario: Other owner is refused
+- **GIVEN** session S owned by principal A and access enforcement on
+- **WHEN** principal B requests `/api/sessions/S/entry/e1`
+- **THEN** the response SHALL be `404` with `session not found`
+- **AND** the session file SHALL NOT be read
+
+#### Scenario: Owner reads the entry
+- **WHEN** principal A requests `/api/sessions/S/entry/e1` for an existing entry
+- **THEN** the response SHALL carry its `customType` and `payload`

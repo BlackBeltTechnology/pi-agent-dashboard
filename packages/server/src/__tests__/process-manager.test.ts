@@ -45,7 +45,9 @@ const mockExecSync = vi.mocked(execSync);
 // owned by platform/spawn-mechanism.ts `selectMechanism`.
 
 // context-mode bridge-internal vars are true-unset in the pane (add-context-mode-settings-plugin D6).
-const UNSET_PREFIX = "env -u CONTEXT_MODE_BRIDGE_DEPTH -u CONTEXT_MODE_BRIDGE_IDLE_MS ";
+const UNSET_PREFIX =
+  "env -u CONTEXT_MODE_BRIDGE_DEPTH -u CONTEXT_MODE_BRIDGE_IDLE_MS " +
+  "-u PI_DASHBOARD_ELECTRON_INSTANCE -u PI_DASHBOARD_RUNTIME_ID -u PI_DASHBOARD_RUNTIME_ORIGIN -u PI_DASHBOARD_EXTENSION_DIR ";
 
 describe("Process Manager", () => {
   beforeEach(() => {

@@ -1,0 +1,58 @@
+{
+  "name": "@blackbelt-technology/pi-dashboard-omni-embed",
+  "version": "0.12.1",
+  "description": "Local omni-modal embedding sidecar for the pi dashboard knowledge base: a uv-managed Python service (loopback, bearer token, allowlisted file inputs) serving Ovis-Omni-Embedding-3B vectors, plus the `pi-omni-embed` bin shim (serve, pull, validate, doctor, eval build-srt).",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/BlackBeltTechnology/pi-agent-dashboard",
+    "directory": "packages/omni-embed"
+  },
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "bin": {
+    "pi-omni-embed": "./bin/pi-omni-embed.mjs"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "keywords": [
+    "embedding",
+    "multimodal",
+    "ovis",
+    "qwen2.5-omni",
+    "sidecar",
+    "uv",
+    "pi"
+  ],
+  "pi": {
+    "tools": [
+      {
+        "id": "uv",
+        "probe": "resolve",
+        "optional": true
+      },
+      {
+        "id": "ffmpeg",
+        "probe": "resolve",
+        "optional": true
+      }
+    ]
+  },
+  "files": [
+    "bin/",
+    "lib/",
+    "pyproject.toml",
+    "uv.lock",
+    "requirements-*.txt",
+    "README.md",
+    "!**/AGENTS.md",
+    "!**/*.AGENTS.md",
+    "!**/__pycache__"
+  ],
+  "scripts": {
+    "test": "vitest run"
+  }
+}

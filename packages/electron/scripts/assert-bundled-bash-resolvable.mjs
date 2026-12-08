@@ -24,7 +24,18 @@
  *      finds nothing) twice:
  *        bashSource "bundled" → pi's shell MUST equal the bundle's usr\bin\bash.exe
  *        bashSource "host"    → pi's shell MUST equal the stub's bash.exe
- *      and in both the shipped `resolvePiShell` replica MUST agree with pi.
+ *      and in both the shipped `resolvePiShell` replica MUST agree with pi. The
+ *      replica runs pi's git-on-PATH step through the shipped `probeGitShellPath`
+ *      (`git var GIT_SHELL_PATH`); the bundled git reports its own root, which has
+ *      no `bin\bash.exe`, so that step yields nothing in both runs. The runner's
+ *      host Git stays on the inherited PATH: if git ever reported a PATH-derived
+ *      `sh.exe`, the host run would leave the stub and go red.
+ *   3b. A third run, "git-on-path": no bundled-git helper, `ProgramFiles*` still
+ *      masked, PATH = `<GitRoot>\cmd` ; stub ; inherited PATH minus host-Git /
+ *      `sh` / `bash` dirs (System32 kept) ; `<GitRoot>\usr\bin`. `<GitRoot>` is
+ *      derived from the runner Git's `cmd\git.exe` hit and its `GIT_SHELL_PATH`.
+ *      Only pi's git-on-PATH step reaches `<GitRoot>\bin\bash.exe` there; pi and
+ *      the replica MUST both pick it. No usable runner Git FAILS the leg.
  *   4. Exec checks only when the target arch equals the runner arch (the
  *      win32-arm64 leg builds on an x64 runner and cannot execute arm64 binaries):
  *        bundled run → `echo "$BASH_VERSION"; set -o` through pi's returned shell:
@@ -37,7 +48,8 @@
  *      bundle copy with usr/bin/bash.exe deleted to prove the gate goes red).
  *
  * Node-native, no shell (no `shell: bash` on Windows runners).
- * See change: fix-windows-bundled-bash-exe (design D4).
+ * See change: fix-windows-bundled-bash-exe (design D4), sync-pi-shell-git-on-path
+ * (design D4: probe wiring, git-on-path run).
  */
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
@@ -73,6 +85,7 @@ export function bundleLayout(resourcesDir) {
       windowsPath: path.join(platformDir, "ensure-windows-path.ts"),
       bundledGit: path.join(platformDir, "ensure-bundled-git.ts"),
       resolvePiShell: path.join(platformDir, "resolve-pi-shell.ts"),
+      gitShellPathProbe: path.join(platformDir, "git-shell-path-probe.ts"),
     },
   };
 }
@@ -98,13 +111,75 @@ async function loadShared(layout) {
     ensureWindowsSystemPath: (await jiti.import(layout.helpers.windowsPath)).ensureWindowsSystemPath,
     ensureBundledGitOnPath: (await jiti.import(layout.helpers.bundledGit)).ensureBundledGitOnPath,
     resolvePiShell: (await jiti.import(layout.helpers.resolvePiShell)).resolvePiShell,
+    probeGitShellPath: (await jiti.import(layout.helpers.gitShellPathProbe)).probeGitShellPath,
   };
+}
+
+/** pi's `GIT_FOR_WINDOWS_SHELL_SUFFIX` (`usr\bin\sh.exe`). */
+const GIT_SHELL_SUFFIX = path.win32.join("usr", "bin", "sh.exe");
+
+/**
+ * The runner's own Git for Windows root, for the git-on-path run. Pure (I/O injected).
+ * Probes the first `where git.exe` hit in a `cmd` dir (only the `cmd` launcher's
+ * output was measured), derives `<root>` exactly as pi does (trailing `\` kept) and
+ * requires `<root>cmd\git.exe` to be that hit and `<root>bin\bash.exe` to exist.
+ * Any failure calls `fail` (exits the gate) — never a silent skip.
+ */
+export function locateRunnerGit({ whereHits, probe, exists, fail: failWith }) {
+  const w = path.win32;
+  const hit = whereHits.find((h) => w.basename(w.dirname(h)).toLowerCase() === "cmd");
+  if (!hit) return failWith(`[git-on-path] no Git for Windows cmd\\git.exe on the runner PATH (where git.exe: ${JSON.stringify(whereHits)})`);
+  const out = probe(hit);
+  if (out === null) return failWith(`[git-on-path] git var GIT_SHELL_PATH failed for ${hit} (non-zero exit, timeout or launch failure; Git >= 2.47 needed)`);
+  const gitShell = w.normalize(out.trim());
+  if (!gitShell.toLowerCase().endsWith(`\\${GIT_SHELL_SUFFIX}`)) {
+    return failWith(`[git-on-path] unexpected GIT_SHELL_PATH output from ${hit}: ${JSON.stringify(out)}`);
+  }
+  const root = gitShell.slice(0, -GIT_SHELL_SUFFIX.length);
+  if (normWin(w.join(root, "cmd", "git.exe")) !== normWin(hit)) {
+    return failWith(`[git-on-path] GIT_SHELL_PATH root ${root} is not the probed ${hit}'s install`);
+  }
+  const bash = w.join(root, "bin", "bash.exe");
+  if (!exists(bash)) return failWith(`[git-on-path] runner Git has no ${bash}`);
+  return root;
+}
+
+/**
+ * Env of the git-on-path run. Pure. One `PATH` key; `ProgramFiles*` masked; no
+ * bundled-git vars; PATH = `<root>cmd` ; stub ; inherited minus dirs holding
+ * `git.exe` / `sh.exe` / `bash.exe` (except `<SystemRoot>\System32`) ; `<root>usr\bin`.
+ */
+export function gitOnPathEnv({ inheritedEnv, gitRoot, stubDir, emptyDir, exists }) {
+  const w = path.win32;
+  const env = {};
+  let pathValue = "";
+  let systemRoot = "C:\\Windows";
+  for (const [k, v] of Object.entries(inheritedEnv)) {
+    const lk = k.toLowerCase();
+    if (lk === "path") pathValue = v ?? "";
+    else if (/^(programfiles(\(x86\))?|programw6432|git_exec_path|ssl_cert_file)$/.test(lk)) continue;
+    else {
+      if (lk === "systemroot" && v) systemRoot = v;
+      env[k] = v;
+    }
+  }
+  const system32 = normWin(w.join(systemRoot, "System32"));
+  const kept = pathValue
+    .split(";")
+    .map((d) => d.trim())
+    .filter((d) => d !== "")
+    .filter((d) => normWin(d) === system32 || !["git.exe", "sh.exe", "bash.exe"].some((f) => exists(w.join(d, f))));
+  env.PATH = [w.join(gitRoot, "cmd"), stubDir, ...kept, w.join(gitRoot, "usr", "bin")].join(";");
+  env.ProgramFiles = emptyDir;
+  env["ProgramFiles(x86)"] = emptyDir;
+  env.ProgramW6432 = emptyDir;
+  return env;
 }
 
 /** Child mode: resolve with the SHIPPED pi + replica, print one JSON line. */
 async function childMain(resourcesDir) {
   const layout = bundleLayout(resourcesDir);
-  const out = { pi: null, piArgs: null, error: null, replica: null, diag: null };
+  const out = { pi: null, piArgs: null, piTransport: null, piCommandEnv: null, error: null, replica: null, diag: null, gitProbe: null };
   try {
     const w = spawnSync("where", ["bash.exe"], { encoding: "utf8", timeout: 10_000, windowsHide: true });
     out.diag = {
@@ -122,12 +197,23 @@ async function childMain(resourcesDir) {
     const cfg = pi.getShellConfig();
     out.pi = cfg.shell;
     out.piArgs = cfg.args;
+    // pi >= 1.8 on Windows bash: command travels in an env var (or stdin), not argv.
+    out.piTransport = cfg.commandTransport ?? null;
+    out.piCommandEnv = pi.SHELL_COMMAND_ENV_VAR ?? "PI_BASH_COMMAND";
   } catch (err) {
     out.error = String(err?.message ?? err).split("\n")[0];
   }
   try {
-    const { resolvePiShell } = await loadShared(layout);
-    out.replica = resolvePiShell({ env: process.env })?.path ?? null;
+    const { resolvePiShell, probeGitShellPath } = await loadShared(layout);
+    out.replica =
+      resolvePiShell({
+        env: process.env,
+        gitShellPath: (gitExe) => {
+          const stdout = probeGitShellPath(gitExe, process.env);
+          out.gitProbe = { gitExe, stdout };
+          return stdout;
+        },
+      })?.path ?? null;
   } catch (err) {
     out.replicaError = String(err?.message ?? err);
   }
@@ -197,11 +283,27 @@ function checkResolution(label, got, expected) {
     fail(`[${label}] shipped resolvePiShell (${got.replica}) disagrees with pi (${got.pi}) — replica drifted`);
   }
   console.log(`  [${label}] pi shell = ${got.pi}`);
+  const probe = got.gitProbe;
+  console.log(
+    probe
+      ? `  [${label}] git.exe=${probe.gitExe} GIT_SHELL_PATH=${probe.stdout === null ? "(null: non-zero exit or launch failure)" : JSON.stringify(probe.stdout.trim())}`
+      : `  [${label}] git.exe=(none probed)`,
+  );
 }
 
 function execBundledBash(env, got) {
-  const r = spawnSync(got.pi, [...(got.piArgs ?? ["-c"]), 'echo "VERSION=$BASH_VERSION"; set -o'], {
-    env,
+  // Pass the command the way pi's getShellConfig() says it does (commandTransport):
+  // "env" → in got.piCommandEnv, "stdin" → on stdin, absent → appended to args.
+  const cmd = 'echo "VERSION=$BASH_VERSION"; set -o';
+  const args = [...(got.piArgs ?? ["-c"])];
+  let childEnv = env;
+  let input;
+  if (got.piTransport === "env") childEnv = { ...env, [got.piCommandEnv ?? "PI_BASH_COMMAND"]: cmd };
+  else if (got.piTransport === "stdin") input = cmd;
+  else args.push(cmd);
+  const r = spawnSync(got.pi, args, {
+    env: childEnv,
+    input,
     encoding: "utf8",
     timeout: 60_000,
     windowsHide: true,
@@ -280,13 +382,25 @@ async function main() {
     const hostRun = runChild(hostEnv, cwd, resourcesDir);
     checkResolution("host", hostRun, stubBash);
 
+    // ── git-on-path: only pi's `git var GIT_SHELL_PATH` step reaches <GitRoot>\bin\bash.exe ─
+    const whereGit = spawnSync("where", ["git.exe"], { encoding: "utf8", timeout: 10_000, windowsHide: true });
+    const gitRoot = locateRunnerGit({
+      whereHits: String(whereGit.stdout ?? "").trim().split(/\r?\n/).filter(Boolean),
+      probe: (gitExe) => shared.probeGitShellPath(gitExe, process.env),
+      exists: existsSync,
+      fail,
+    });
+    const gitOnPath = gitOnPathEnv({ inheritedEnv: process.env, gitRoot, stubDir, emptyDir, exists: existsSync });
+    const gitOnPathRun = runChild(gitOnPath, cwd, resourcesDir);
+    checkResolution("git-on-path", gitOnPathRun, path.win32.join(gitRoot, "bin", "bash.exe"));
+
     if (canExec) {
       execBundledBash(bundledEnv, bundledRun);
       execBundledGitHook(hostEnv, tmpRoot);
     } else {
       console.log(`  [bash-gate] exec skipped (cross-arch: target ${targetArch} on ${process.arch} runner) — resolution verified only`);
     }
-    console.log("\u2713 assert-bundled-bash-resolvable: pi resolves the bundled bash.exe in both modes");
+    console.log("\u2713 assert-bundled-bash-resolvable: pi resolves the bundled bash.exe in both modes and agrees on the git-on-PATH step");
   } finally {
     rmSync(tmpRoot, { recursive: true, force: true });
   }

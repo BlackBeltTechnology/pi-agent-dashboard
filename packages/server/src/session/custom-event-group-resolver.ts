@@ -15,8 +15,8 @@
  *     rendering path). Core names no type. See change: update-flows-plugin (D3).
  */
 import {
-  RESERVED_OTHER_GROUP_ID,
   type CustomEventGroup,
+  RESERVED_OTHER_GROUP_ID,
 } from "@blackbelt-technology/pi-dashboard-shared/custom-event-groups.js";
 import type { CustomEventGroupMatcher } from "./custom-event-group-matcher.js";
 
@@ -28,11 +28,11 @@ export interface CustomEventGroupResolverDeps {
 }
 
 export class CustomEventGroupResolver {
-  private readonly groups: CustomEventGroup[];
+  private groups: CustomEventGroup[];
   private readonly matcher: CustomEventGroupMatcher;
   private readonly warn: (message: string) => void;
   private readonly isPluginEntryType: (customType: string) => boolean;
-  private readonly memo = new Map<string, Promise<string | undefined>>();
+  private memo = new Map<string, Promise<string | undefined>>();
   private readonly quarantined = new Set<string>();
 
   constructor(
@@ -44,6 +44,17 @@ export class CustomEventGroupResolver {
     this.matcher = matcher;
     this.warn = deps.warn ?? ((m) => console.warn(`[custom-event-groups] ${m}`));
     this.isPluginEntryType = deps.isPluginEntryType ?? (() => false);
+  }
+
+  /**
+   * Swap in a new ordered group list (after plugin groups merged at boot) and
+   * drop the memo so no earlier resolution survives. Quarantine is kept: a
+   * group id that hung the matcher stays quarantined.
+   * See change: externalize-flows-and-subagents (D4).
+   */
+  reload(groups: CustomEventGroup[]): void {
+    this.groups = groups;
+    this.memo = new Map();
   }
 
   /**

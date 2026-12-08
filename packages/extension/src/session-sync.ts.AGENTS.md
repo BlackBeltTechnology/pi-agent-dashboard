@@ -20,3 +20,5 @@ Declares `certValidation: "enforced"` on `session_register` when the TLS checks 
 No `flows_list` send; `getFlowsList` param dropped from `sendStateSync` / `handleSessionChange` (flow list plugin-owned). See change: flows-dock-chip-and-panel-actions.
 
 Every `session_register` carries `pidNamespace: processPidNamespace()`. See change: scope-pids-to-namespace.
+
+`btwCapabilityField(bc)` spreads `capabilities: {btw:1}` into every `session_register` (omitted until the thread is rebuilt and when team-confined); `replaySessionEntries` passes ALL session entries as `btwEntries` so replay emits one `btw_state` snapshot and never a `custom_entry` for `dashboard.btw`. See change: add-btw-side-thread.

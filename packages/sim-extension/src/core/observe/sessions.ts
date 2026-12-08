@@ -14,7 +14,8 @@ import { readJson } from "../fsutil.js";
 
 interface OracleRun {
   command: string;
-  ok: boolean;
+  /** true/false from an explicit `isError` flag; null = the result carried none (unknown, not success). */
+  ok: boolean | null;
   at: string;
 }
 
@@ -108,7 +109,7 @@ export function extractSignals(file: SessionFileStat): SessionSignals {
     if (p.call.name === "bash") {
       const cmd = (p.call.arguments as { command?: unknown } | undefined)?.command;
       if (typeof cmd === "string")
-        oracleRuns.push({ command: cmd.slice(0, 2000), ok: !p.result.isError, at: resultAt.get(p.call.id) || p.result.timestamp || last });
+        oracleRuns.push({ command: cmd.slice(0, 2000), ok: p.result.isError === undefined ? null : !p.result.isError, at: resultAt.get(p.call.id) || p.result.timestamp || last });
     }
   }
   return {

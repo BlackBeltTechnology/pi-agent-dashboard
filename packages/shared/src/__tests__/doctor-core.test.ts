@@ -688,11 +688,15 @@ describe("bash source row (test-plan E20 / X2 / X3)", () => {
     expect(text(c)).toContain("update or reinstall the dashboard app");
   });
 
-  it("WSL launcher, host git source → same code, Git for Windows remedy", async () => {
+  // sync-pi-shell-git-on-path #E10: pi finds a Git outside Program Files only through
+  // `git var GIT_SHELL_PATH`, which needs Git 2.47+.
+  it("E10: WSL launcher, host git source → same code, Git for Windows 2.47+ remedy", async () => {
     const c = await row(readout({ source: "host", setting: "host", gitPath: "C:\\Git\\cmd\\git.exe", shellPath: WSL, shellIsWslLauncher: true }));
     expect(c.status).toBe("warning");
     expect(c.code).toBe("doctor.bash_is_wsl_launcher");
-    expect(text(c)).toContain("install Git for Windows or set windowsGitSource to bundled");
+    expect(text(c)).toContain(
+      "install Git for Windows (2.47 or newer when it lives outside Program Files) or set windowsGitSource to bundled",
+    );
   });
 
   it("WSL launcher with windowsBashSource 'host' → ok, needs a WSL distro", async () => {

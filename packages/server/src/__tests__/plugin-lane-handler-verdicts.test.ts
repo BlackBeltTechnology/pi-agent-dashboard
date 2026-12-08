@@ -52,6 +52,13 @@ const VERDICTS: Record<string, Record<string, Verdict>> = {
   },
 };
 
+// A verdict row for a package that is absent (the removal tree, or after the plugin leaves the monorepo)
+// has nothing to scan; drop it so the stale-row check only judges packages on disk.
+// See change: externalize-flows-and-subagents (D7, task 5.4).
+for (const file of Object.keys(VERDICTS)) {
+  if (!fs.existsSync(path.join(PACKAGES, file.split("/")[0] as string))) delete VERDICTS[file];
+}
+
 function* walk(dir: string): Generator<string> {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     if (e.name === "node_modules" || e.name === "__tests__" || e.name === "dist") continue;

@@ -123,6 +123,7 @@ Derived from README.md + openspec/specs/ (562 capabilities).
 - Folder HEAD polling.
 - Worktree create dialog (+Worktree). Lifecycle remove endpoint. Auto-init on spawn. Project-declared worktree-init hook. Init feedback tracking.
 - Commit action.
+- AI-suggested PR title/body (`Suggest with AI`, prefill only, `@fast` model, graceful fallback).
 - cwd containment checks.
 
 ## Flows (pi-flows)
@@ -315,7 +316,7 @@ Derived from README.md + openspec/specs/ (562 capabilities).
 - video-production CLI (Veo storyboard/render/inspect).
 - nano-banana Gemini image generation CLI.
 - mockup-loop (serve/score/validate mockups, design-system presets) + anti-slop-frontend.
-- eng-disciplines skills: security-hardening, performance-optimization, observability-instrumentation, systematic-debugging, node-inspect-debugger, review-code, doubt-driven-review, code-simplification, scenario-design, interview-me.
+- eng-disciplines skills: security-hardening, performance-optimization, observability-instrumentation, systematic-debugging, node-inspect-debugger, review-code, doubt-driven-review, code-simplification, scenario-design, interview-me, deepen-modules, domain-glossary.
 - authoring-toolkit: skill-creator, skill-to-subagent, session-to-guideline, faq-mine.
 - session-distiller (trajectory harvest, verified-signal extraction, cross-session distillation).
 - cost-estimator.

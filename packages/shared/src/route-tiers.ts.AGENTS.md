@@ -87,3 +87,4 @@ improve-canvas-html-and-url-ux: `/api/live-server/:id/capability` now `observe` 
 `GET /api/provider-auth/detect` + `GET /api/provider-auth/key-file` at `operate` (credential-write tier, same as `PUT /api/provider-auth/api-key`). See change: add-provider-env-config.
 
 - `GET`/`PUT /api/provider-overrides/:provider` rows (`operate`). See change: add-provider-advanced-settings.
+- No flows/subagents rows. Plugin registry: `registerPluginRouteTiers(id,rows)` (own prefix only, core row wins, unknown = `operate`), `unregisterPluginRouteTiers`, `clearPluginRouteTiers`, `isUnderPluginPrefix`, `pluginRoutePrefix`; `routeTier` / `hasRouteTier` consult it. See change: externalize-flows-and-subagents (phase 7).

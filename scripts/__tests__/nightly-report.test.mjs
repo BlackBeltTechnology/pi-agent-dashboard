@@ -1058,6 +1058,29 @@ describe("nightly-report jobs-only mode (D2)", () => {
     expect(r.code).toBe(1);
   });
 
+  // See change: rehearse-runtime-asset-matrix (test-plan #E46, #E47).
+  it("RRAM #E46: a failed runtime-asset leg is named under Failed jobs and legs", async () => {
+    const leg = "runtime-asset / build (windows-latest, win32, x64)";
+    const gh = fakeGitHub({ jobPages: [[job(leg, "failure"), job("runtime-asset / build (ubuntu-latest, linux, x64)", "success")]] });
+    const r = await run(JO, { env: { NEEDS_JSON: needsOf({ "runtime-asset": "failure", knip: "success" }) }, gh });
+    const create = r.calls.filter((c) => c[0] === "create");
+    expect(create).toHaveLength(1);
+    expect(create[0][3]).toMatch(/### Failed jobs and legs\n- runtime-asset \/ build \(windows-latest, win32, x64\)/);
+    expect(create[0][3]).not.toContain("ubuntu-latest, linux, x64");
+    expect(r.code).toBe(1);
+  });
+
+  it("RRAM #E47: a cancelled runtime-asset leg (unsupported runner) is not green and reddens the run", async () => {
+    const leg = "runtime-asset / build (macos-latest, darwin, arm64)";
+    const gh = fakeGitHub({ jobPages: [[job(leg, "cancelled")]] });
+    const r = await run(JO, { env: { NEEDS_JSON: needsOf({ "runtime-asset": "cancelled" }) }, gh });
+    expect(r.summary).toContain(`## ${N}: RED`);
+    const create = r.calls.filter((c) => c[0] === "create");
+    expect(create).toHaveLength(1);
+    expect(create[0][3]).toContain(leg);
+    expect(r.code).toBe(1);
+  });
+
   it("E6: recovery comments, then closes", async () => {
     const gh = fakeGitHub({ open: [{ number: 7, state: "open", labels: ["nightly"] }] });
     const r = await run(JO, { gh });

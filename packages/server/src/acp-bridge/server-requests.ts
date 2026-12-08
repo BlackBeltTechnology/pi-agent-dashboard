@@ -104,12 +104,12 @@ export function handleServerMessage(m: ServerToExtensionMessage, ctx: ServerRequ
     case "heartbeat_ack":
     case "path_grant_result":
     case "preview_path_result":
+    case "canvas_server_declare_result":
     case "path_yolo_result":
     case "dashboard_identity":
     case "credentials_updated":
     case "mcp_token_minted":
     case "plugin_reply":
-    case "architect_prompt_response":
     case "role_set":
     case "role_preset_load":
     case "role_preset_save":
@@ -132,6 +132,9 @@ export function handleServerMessage(m: ServerToExtensionMessage, ctx: ServerRequ
     // (non-goal), so both mutations are dropped. See change: bridge-owned-cancellable-steer.
     case "remove_steering_entry":
     case "clear_steering_entries":
+    // ACP sessions never report the side-thread capability; the server gate
+    // refuses before this. See change: add-btw-side-thread.
+    case "btw_command":
       return ctx.ignored(m.type);
 
     default: {

@@ -99,7 +99,7 @@ describe("ci.yml — parallel, selector-driven test jobs (E30)", () => {
   it("no job runs an unfiltered `pnpm test` or a bare `test:ci-scenarios`", () => {
     expect(CODE).not.toMatch(/run:\s*pnpm test\s*$/m);
     expect(CODE).not.toMatch(/pnpm run test:ci-scenarios\s*$/m);
-    for (const j of ["ci", "docker-plugin-load", "music-pytest"]) expect(runs(j)).not.toMatch(/pnpm (run )?test\b/);
+    for (const j of ["ci", "docker-plugin-load", "music-pytest", "omni-pytest"]) expect(runs(j)).not.toMatch(/pnpm (run )?test\b/);
   });
 
   it("shards run through test:parallel / test:real-process / test:ci-scenarios with the assigned files", () => {
@@ -260,5 +260,92 @@ describe("publish.yml release gate is the FULL suite", () => {
     const pub = parseYaml(PUB) as { jobs: Record<string, Job> };
     expect(pub.jobs["ci-checks"].steps?.map((s) => s.run ?? "").join("\n")).toMatch(/pnpm test/);
     expect(PUB).not.toMatch(/Mirrors `ci\.yml`'s `ci` job/);
+  });
+});
+
+describe("ci.yml — slow tier is opt-in per path (purge-low-signal-tests: E13, E17, E20, E25)", () => {
+  const selectRun = steps("select").find((s) => s.id === "select")?.run ?? "";
+  /** The `node scripts/select-affected-tests.mjs …` command of one branch of the select step's if/elif chain. */
+  const branch = (condition: RegExp): string => {
+    const lines = selectRun.split("\n");
+    const at = lines.findIndex((l) => condition.test(l));
+    expect(at, `select step has a branch matching ${condition}`).toBeGreaterThanOrEqual(0);
+    return lines[at + 1] ?? "";
+  };
+
+  it("E17: only the workflow_dispatch branch passes --include-slow-tier", () => {
+    expect(branch(/^\s*if \[ "\$EVENT" = "workflow_dispatch"/)).toMatch(/--full --include-slow-tier\b/);
+    expect(branch(/FULL_LABEL/)).not.toMatch(/--include-slow-tier/);
+    expect(branch(/"\$EVENT" = "pull_request"/)).not.toMatch(/--include-slow-tier/);
+    const flagLines = selectRun.split("\n").filter((l) => /--include-slow-tier/.test(l));
+    expect(flagLines).toHaveLength(1);
+  });
+
+  it("E17: no workflow other than ci.yml (dispatch) and nightly-tests.yml passes --include-slow-tier", () => {
+    const dir = path.join(REPO_ROOT, ".github", "workflows");
+    const offenders = fs
+      .readdirSync(dir)
+      .filter((f) => /\.ya?ml$/.test(f) && !["ci.yml", "nightly-tests.yml"].includes(f))
+      .filter((f) => fs.readFileSync(path.join(dir, f), "utf8").split("\n").some((l) => !/^\s*#/.test(l) && /--include-slow-tier/.test(l)));
+    expect(offenders).toEqual([]);
+  });
+
+  it("E20: the ci:full label path resolves the diff (--full with --base origin/$BASE_REF and --merge-base)", () => {
+    const cmd = branch(/FULL_LABEL/);
+    expect(cmd).toMatch(/--full\b/);
+    expect(cmd).toContain('--base "origin/$BASE_REF"');
+    expect(cmd).toMatch(/--merge-base\b/);
+  });
+
+  it("E13: the unit shard's vitest step sets the lane switch and keeps both its branches", () => {
+    const step = steps("unit").find((s) => s.name === "vitest (assigned files)") as (Step & { env?: Record<string, string> }) | undefined;
+    expect(step, "unit shard has a `vitest (assigned files)` step").toBeDefined();
+    expect(step?.env?.["RUN_SLOW_TESTS"]).toBe("1");
+    expect(step?.run).toContain('"${FILES[@]}"');
+    expect(step?.run).toContain("--shard=${{ matrix.shard }}/4");
+  });
+
+  // change: enforce-plugin-boundary-in-ci (test-plan E28, design D1/D3)
+  it("E28: the unit vitest step sets PLUGIN_BOUNDARY_STRICT only on push", () => {
+    const step = steps("unit").find((s) => s.name === "vitest (assigned files)") as (Step & { env?: Record<string, string> }) | undefined;
+    expect(step?.env?.["PLUGIN_BOUNDARY_STRICT"]).toBe("${{ github.event_name == 'push' && '1' || '' }}");
+    for (const [name, job] of Object.entries(CI.jobs)) {
+      const others = (job.steps ?? []).filter((s) => !(name === "unit" && s.name === "vitest (assigned files)"));
+      expect(JSON.stringify(others), name).not.toMatch(/PLUGIN_BOUNDARY_STRICT/);
+    }
+  });
+
+  it("E28: on pull requests only, a shard running the real-tree wrapper (or unenumerated) fetches the base and sets PLUGIN_BOUNDARY_BASE", () => {
+    const list = steps("unit");
+    const i = list.findIndex((s) => /PLUGIN_BOUNDARY_BASE/.test(s.run ?? ""));
+    expect(i, "a unit step sets PLUGIN_BOUNDARY_BASE").toBeGreaterThan(-1);
+    const step = list[i];
+    expect(step.if).toContain("github.event_name == 'pull_request'");
+    expect(step.run).toContain('[ "${{ steps.shard.outputs.enumerated }}" != "true" ]');
+    expect(step.run).toContain("scripts/__tests__/plugin-boundary-real-tree.test.mjs' assigned.txt");
+    // Pinned to the merge commit's first parent (the snapshot this tree was built from), never the moving tip.
+    expect(step.run).toContain("git cat-file -p HEAD | awk '/^parent /{print $2; exit}'");
+    expect(step.run).toContain('git fetch --no-tags --depth=1 origin "$BASE_SHA"');
+    expect(step.run).toContain('echo "PLUGIN_BOUNDARY_BASE=${BASE_SHA}" >> "$GITHUB_ENV"');
+    expect(step.run).not.toMatch(/BASE_REF/);
+    expect(i).toBeLessThan(list.findIndex((s) => s.name === "vitest (assigned files)"));
+    expect(CODE.match(/PLUGIN_BOUNDARY_BASE/g)).toHaveLength(1);
+  });
+
+  it("E13: no other ci.yml job sets the lane switch", () => {
+    for (const [name, job] of Object.entries(CI.jobs)) {
+      if (name === "unit") continue;
+      const text = JSON.stringify(job);
+      expect(text, name).not.toMatch(/RUN_SLOW_TESTS/);
+    }
+  });
+
+  it("E25: the ci job runs `node scripts/check-slow-tier-lane.mjs` after the budget lane check, blocking", () => {
+    const list = steps("ci");
+    const lane = list.findIndex((s) => s.run?.trim() === "node scripts/check-budget-lane.mjs");
+    const slow = list.findIndex((s) => s.run?.trim() === "node scripts/check-slow-tier-lane.mjs");
+    expect(lane).toBeGreaterThanOrEqual(0);
+    expect(slow).toBeGreaterThan(lane);
+    expect(list[slow]).not.toHaveProperty("continue-on-error");
   });
 });

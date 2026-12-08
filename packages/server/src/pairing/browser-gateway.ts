@@ -12,6 +12,7 @@ import type {
 import type { DashboardEvent, NotifyLogEntry } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { WebSocket, WebSocketServer } from "ws";
 import { getLastBindReachability } from "../auth/bind-reachability-service.js";
+import { type BtwRelay, createBtwRelay } from "../btw-relay.js";
 import { type DirectoryService, hasOpenSpecDir, hasOpenSpecRoot } from "../directory-service.js";
 import { ALLOW_ALL_GRANTS, type BootstrapFamily, type BootstrapGrants, DENY_ALL_GRANTS, FRAME_FAMILY } from "../identity/bootstrap-grants.js";
 import { deliverDomainEvent } from "../identity/domain-fanout.js";
@@ -114,6 +115,9 @@ export function frameClassOf(
     case "collapsed_folders_updated":
     case "group_by_prefs_updated":
     case "card_sections_updated":
+    // Latest handler-id report wins; the bus-client keeps no id list of its own.
+    // See change: externalize-flows-and-subagents (C4).
+    case "plugin_action_handlers":
     case "favorite_models_updated":
     case "display_prefs_updated":
     case "reachability_updated":
@@ -198,6 +202,24 @@ export function deferKeyOfEvent(
 }
 
 /**
+ * Plugin id that owns the defer decision for `msg` (the owner whose delivery
+ * policy produced the key), for the per-owner health counter. `undefined` when
+ * {@link deferKeyOfEvent} yields no key. See change: externalize-flows-and-subagents (D5).
+ */
+function deferOwnerOfEvent(
+  msg: ServerToBrowserMessage,
+  registry: PluginPolicyRegistry = getPluginPolicyRegistry(),
+): string | undefined {
+  if (msg.type !== "event") return undefined;
+  const { sessionId } = msg as { sessionId?: unknown };
+  const event = (msg as { event?: DashboardEvent }).event;
+  if (typeof sessionId !== "string" || !event || typeof event !== "object" || typeof event.eventType !== "string") {
+    return undefined;
+  }
+  return registry.deferOwnerOf(event, sessionId);
+}
+
+/**
  * Bounded copy of a deferred event frame for the pending map: the owner's
  * delivery policy `project`ion of the event (a throwing policy leaves the frame
  * unchanged). See change: move-subagents-to-plugin (D10).
@@ -220,13 +242,13 @@ import { hasPromptChannel, issuePromptChannel, releasePromptChannel } from "../a
 import { guardAcpBrowserMessage } from "../browser-handlers/acp-guard.js";
 import { handleAddFolderToWorkspace, handleCreateWorkspace, handleDeleteWorkspace, handleExtensionUiResponse, handleFavoriteModel, handleMoveFolderToWorkspace, handleOpenSpecBulkArchive, handleOpenSpecGet, handleOpenSpecRefresh, handlePiGatewayForward, handlePinDirectory, handleRemoveFolderFromWorkspace, handleRenameWorkspace, handleReorderPinnedDirs, handleReorderSessions, handleReorderWorkspaceFolders, handleReorderWorkspaces, handleResetFolderCardSections, handleSetCardSectionVisibility, handleSetDefaultGroupBy, handleSetFocusMode, handleSetFocusProfile, handleSetFolderCollapsed, handleSetFolderExpanded, handleSetFolderGroupBy, handleSetLaneCollapsed, handleSetWorkspaceCollapsed, handleUnfavoriteModel, handleUnpinDirectory } from "../browser-handlers/directory-handler.js";
 import type { BrowserHandlerContext } from "../browser-handlers/handler-context.js";
-import { acpGuardCtx, handleAbort, handleClearFollowupEntries, handleClearSteeringEntries, handleEditFollowupEntry, handleForceKill, handleKillProcess, handlePromoteFollowupEntry, handlePromptResyncRequest, handleRemoveFollowupEntry, handleRemoveSteeringEntry, handleResumeSession, handleRetrySession, handleSendPrompt, handleShutdown, handleSpawnSession, handleStopAfterTurn, shutdownSession as shutdownSessionImpl } from "../browser-handlers/session-action-handler.js";
+import { acpGuardCtx, handleAbort, handleBtwCommand, handleClearFollowupEntries, handleClearSteeringEntries, handleEditFollowupEntry, handleForceKill, handleKillProcess, handlePromoteFollowupEntry, handlePromptResyncRequest, handleRemoveFollowupEntry, handleRemoveSteeringEntry, handleResumeSession, handleRetrySession, handleSendPrompt, handleShutdown, handleSpawnSession, handleStopAfterTurn, shutdownSession as shutdownSessionImpl } from "../browser-handlers/session-action-handler.js";
 import { handleAcceptReplaceProposal, handleArchiveSession, handleAttachProposal, handleDetachProposal, handleDismissReplaceProposal, handleFetchContent, handleListSessions, handleRemoveTagGlobally, handleRenameSession, handleSessionsPage, handleSetSessionDisplayPrefs, handleSetSessionProcessDrawer, handleSetSessionTags, handleUnarchiveSession } from "../browser-handlers/session-meta-handler.js";
 import { clearGapState, handleHistoryBackfill, handleSubscribe, sendEventBatches } from "../browser-handlers/subscription-handler.js";
 import { handleCloseInlineTerminal, handleCreateTerminal, handleKillTerminal, handleOpenInlineTerminal, handleRenameTerminal } from "../browser-handlers/terminal-handler.js";
 import { listKnownFolderCwds } from "../lib/route-admission.js";
-import { getPluginPolicyRegistry, type PluginPolicyRegistry } from "../plugin-policy-registry.js";
 import { createPendingResumeRegistry, type PendingResumeRegistry } from "../pending/pending-resume-registry.js";
+import { getPluginPolicyRegistry, type PluginPolicyRegistry } from "../plugin-policy-registry.js";
 import { relayBrowserPromptResponse } from "../questions/question-answer.js";
 import { createQuestionBroadcaster, createQuestionVisibility, type QuestionBroadcaster } from "../questions/question-broadcast.js";
 import type { QuestionStore } from "../questions/question-store.js";
@@ -234,8 +256,8 @@ import type { ReplayState } from "../session/hydration-state.js";
 import { createViewedSessionTracker, type ViewedSessionTracker } from "../session/viewed-session-tracker.js";
 import type { SudoBrowserSeam, SudoCredentialRelay } from "../sudo-credential/relay.js";
 import type { TerminalManager } from "../terminal/terminal-manager.js";
-import { isSocketLocallyTrusted } from "./socket-locality.js";
 import { ResyncRequesterRegistry, resyncRequestIdOf } from "./resync-requester-registry.js";
+import { isSocketLocallyTrusted } from "./socket-locality.js";
 import { decideWsTier, type TieredSocket, WS_CLOSE_SESSION_REVOKED } from "./ws-tier-gate.js";
 
 /** Per-socket set of message types already logged as tier-refused (bounded by the type count). */
@@ -275,11 +297,12 @@ export interface DroppedFrameStats {
   /** Reconcile registry frames actually PUT ON THE WIRE after drain (all kinds). */
   statusReconcileSent: number;
   /**
-   * Subagent end / liveness frames DEFERRED (bounded copy, pending map) where a
-   * transcript frame would be shed. Not a drop: `total` never moves for it.
-   * See change: fix-background-subagent-ghost-rows (D6).
+   * Plugin-owned frames DEFERRED (bounded copy, pending map) where a transcript
+   * frame would be shed, keyed by owning plugin id. Not a drop: `total` never
+   * moves for it. See changes: fix-background-subagent-ghost-rows (D6),
+   * externalize-flows-and-subagents (D5).
    */
-  deferredSubagentFrames: number;
+  deferredFramesByOwner: Record<string, number>;
 }
 
 /** Owed registry kind — the frame shape the reconcile must rebuild (D2). */
@@ -335,7 +358,7 @@ export const EMPTY_DROPPED_FRAME_STATS: DroppedFrameStats = {
   stalledSocketsTerminated: 0,
   statusReconcileQueued: 0,
   statusReconcileSent: 0,
-  deferredSubagentFrames: 0,
+  deferredFramesByOwner: {},
 };
 
 export interface BrowserGateway {
@@ -356,6 +379,12 @@ export interface BrowserGateway {
    */
   shutdownSession(sessionId: string): Promise<void>;
   sendToSubscribers(sessionId: string, msg: ServerToBrowserMessage): void;
+  /**
+   * Side-thread relay (latest `btw_state` per session + delta dedupe + fan-out).
+   * Fed by event-wiring from the bridge's `btw_state` / `btw_delta`.
+   * See change: add-btw-side-thread (D8).
+   */
+  btwRelay: BtwRelay;
   /**
    * Bridge replay-exit flush: send the stored events to every subscriber.
    * Each WebSocket subscriber gets exactly one `session_state_reset`, then the
@@ -839,6 +868,9 @@ export function createBrowserGateway(
   const viewedSessionTracker = createViewedSessionTracker();
   /** requestId → the browser awaiting that prompt-resync reply. */
   const resyncRequesters = new ResyncRequesterRegistry<WebSocket>();
+  // Side-thread relay; fans out through the gateway's own subscriber path.
+  // See change: add-btw-side-thread (D8).
+  const btwRelay = createBtwRelay({ sendToSubscribers: (sid, m) => gateway.sendToSubscribers(sid, m) });
 
   // Track pending interactive UI requests per session for replay on reconnect
   const pendingUiRequests = new Map<string, Map<string, { requestId: string; method: string; params: Record<string, unknown> }>>();
@@ -1127,7 +1159,7 @@ export function createBrowserGateway(
   let coalescedState = 0;
   let stalledSocketsTerminated = 0;
   /** Subagent end / liveness frames deferred instead of shed (D6). */
-  let deferredSubagentFrames = 0;
+  const deferredFramesByOwner = new Map<string, number>();
   const STATE_FLUSH_INTERVAL_MS = 250;
   let lastStateFlushWarnAt = 0;
 
@@ -1516,11 +1548,13 @@ export function createBrowserGateway(
           ws.bufferedAmount <= CRITICAL_FRAME_CEILING &&
           (ctx.criticalBudget === undefined || ctx.criticalBudget.remaining > 0);
         if (!exempt) {
-          // A subagent end / liveness frame is never shed: defer a bounded
-          // copy as state instead (D6). See change: fix-background-subagent-ghost-rows.
+          // A plugin-owned end / liveness frame (per its delivery policy) is
+          // never shed: defer a bounded copy as state instead (D6).
+          // See changes: fix-background-subagent-ghost-rows, externalize-flows-and-subagents (D5).
           const deferKey = ctx?.critical === true ? undefined : deferKeyOfEvent(msg);
           if (deferKey !== undefined) {
-            deferredSubagentFrames++;
+            const deferOwner = deferOwnerOfEvent(msg);
+            if (deferOwner !== undefined) deferredFramesByOwner.set(deferOwner, (deferredFramesByOwner.get(deferOwner) ?? 0) + 1);
             sendState(ws, deferKey, JSON.stringify(projectDeferredEventFrame(msg)));
             return false;
           }
@@ -2098,6 +2132,10 @@ export function createBrowserGateway(
         // Archived counts come from the index, not the (non-resident) sessions.
         // See change: archive-sessions-lazy-load.
         archivedCountByCwd: sessionArchive?.countsByKey() ?? {},
+        // The pluginIds with a registered `plugin_action` handler ride the snapshot (no extra
+        // connect frame); a later registration is broadcast as `plugin_action_handlers`.
+        // See change: externalize-flows-and-subagents (C4).
+        pluginActionHandlers: [...pluginActionHandlers.keys()].sort(),
         // The client keys archive state with the server's own path-key
         // platform. See change: fix-archive-fold-key-and-filter-chips.
         ...(sessionArchive ? { pathKeyPlatform: sessionArchive.pathKeyPlatform } : {}),
@@ -2153,6 +2191,7 @@ export function createBrowserGateway(
           trackUiRequest: trackUiRequest,
           markReplaying: markReplayingWs,
           replayState,
+          btwRelay,
           clearReplaying(targetWs, sessionId, lastReplayedSeq) {
             const set = replayingSessions.get(targetWs);
             if (set) {
@@ -2274,6 +2313,11 @@ export function createBrowserGateway(
             break;
           case "send_prompt":
             await handleSendPrompt(msg, ctx);
+            break;
+          // Side-thread command: owner-gated above like `send_prompt`, then the
+          // capability gate + forward. See change: add-btw-side-thread (D2).
+          case "btw_command":
+            handleBtwCommand(msg, ctx);
             break;
           case "abort":
             handleAbort(msg, ctx);
@@ -2534,11 +2578,6 @@ export function createBrowserGateway(
             markPreviewAccept(ws, (msg as { accept?: unknown }).accept);
             break;
           }
-          case "architect_prompt_response": {
-            // Legacy: now handled by prompt_response via PromptBus.
-            // Keep case to avoid "unhandled message" warnings from old clients.
-            break;
-          }
           case "role_set": {
             ctx.piGateway.sendToSession(msg.sessionId, {
               type: "role_set",
@@ -2786,6 +2825,8 @@ export function createBrowserGateway(
         );
       }
       pluginActionHandlers.set(pluginId, handler);
+      // A handler registered after browsers connected: tell them the set changed.
+      if (wss.clients.size > 0) broadcast({ type: "plugin_action_handlers", pluginIds: [...pluginActionHandlers.keys()].sort() });
     },
 
     registerDisconnectHandler(handler) {
@@ -2853,6 +2894,8 @@ export function createBrowserGateway(
       deliverInProcess(sessionId, msg);
     },
 
+    btwRelay,
+
     sendToSubscribers(sessionId: string, msg: ServerToBrowserMessage) {
       const subscribers = getSubscribers(sessionId);
       for (const ws of subscribers) {
@@ -2910,6 +2953,8 @@ export function createBrowserGateway(
           const lastSent = await sendEventBatches(sock, sessionId, stored, sendTo, limit, mode, isStale, true);
           // Stale: stop without a catch-up (the successor flush resends everything).
           unmute(sock, isStale() ? 0 : lastSent);
+          // Side thread: the cached state follows the replayed events.
+          if (!isStale()) btwRelay.replayTo(sessionId, (m) => sendTo(sock, m));
         } catch (err) {
           console.error(`[replay] exit flush failed for ${sessionId}:`, err);
           unmute(sock, 0);
@@ -3007,7 +3052,7 @@ export function createBrowserGateway(
         stalledSocketsTerminated,
         statusReconcileQueued,
         statusReconcileSent,
-        deferredSubagentFrames,
+        deferredFramesByOwner: Object.fromEntries(deferredFramesByOwner),
       };
     },
 

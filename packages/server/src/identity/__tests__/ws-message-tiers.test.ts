@@ -17,6 +17,12 @@ describe("WS_MESSAGE_TIERS", () => {
     expect(Object.keys(WS_MESSAGE_TIERS).filter((t) => !protocol.has(t))).toEqual([]);
   });
 
+  it("E16: dead architect_prompt_response is gone from the protocol sets and the tier map (it now fails closed at operate)", () => {
+    expect(protocol.has("architect_prompt_response")).toBe(false);
+    expect(Object.hasOwn(WS_MESSAGE_TIERS, "architect_prompt_response")).toBe(false);
+    expect(wsMessageTier("architect_prompt_response")).toBe("operate");
+  });
+
   it("X9: flows_open_ack is an observe-tier, session-owned message (add-flow-open-tool)", () => {
     expect(WS_MESSAGE_TIERS.flows_open_ack).toBe("observe");
     expect(SESSION_OWNED_MESSAGES.has("flows_open_ack")).toBe(true);

@@ -43,8 +43,8 @@ import {
   CredentialTypeConflictError,
   EnvWriteError,
   getAuthStatus,
-  mergeApiKeyCredential,
   getOAuthProvidersMeta,
+  mergeApiKeyCredential,
   oauthIdSet,
   readAuthJson,
   removeCredential,
@@ -54,8 +54,6 @@ import {
 } from "../auth/provider-auth-storage.js";
 import { detectHost, type HostDetectDeps } from "../auth/provider-host-detect.js";
 import { inspectKeyFile } from "../auth/provider-key-file.js";
-import { clearKeyCheck, type KeyCheckDeps, startVertexKeyCheck } from "../auth/vertex-key-check.js";
-import type { BrowseRoots } from "../lib/browse-roots.js";
 import {
   configureRadiusMcp,
   type RadiusMcpService,
@@ -67,6 +65,8 @@ import {
   isRadiusRuntimeAvailable,
 } from "../auth/radius-override.js";
 import { scanLegacyProviderIds } from "../auth/scan-legacy-provider-ids.js";
+import { clearKeyCheck, type KeyCheckDeps, startVertexKeyCheck } from "../auth/vertex-key-check.js";
+import type { BrowseRoots } from "../lib/browse-roots.js";
 import { refreshModelRegistry } from "../model-proxy/registry-singleton.js";
 import { isCatalogueReady } from "../package/provider-catalogue-cache.js";
 import type { BrowserGateway } from "../pairing/browser-gateway.js";

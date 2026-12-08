@@ -28,8 +28,8 @@ export default defineConfig({
     // See change: migrate-budget-assertions (D3, D9).
     exclude: [...configDefaults.exclude, ...BUDGET_TEST_EXCLUDE],
     globalSetup: base.test?.globalSetup,
-    // The core reducer no longer folds `subagent_*` itself; the subagents slice is registered here.
-    setupFiles: ["./src/test-support/subagents-reducer-slice.ts"],
+    // The core reducer no longer folds `subagent_*` itself; the FIXTURE plugin slice is registered here.
+    setupFiles: ["./src/test-support/fixture-plugin-slice.ts"],
     testTimeout: base.test?.testTimeout,
   },
 });

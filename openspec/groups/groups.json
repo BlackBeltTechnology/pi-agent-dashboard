@@ -2,84 +2,83 @@
   "schemaVersion": 1,
   "groups": [
     {
-      "id": "agent-teams",
-      "name": "Agent Teams",
-      "color": "#8b5cf6",
-      "order": 0
-    },
-    {
       "id": "queue",
       "name": "Queue",
       "color": "#ef4444",
-      "order": 1
-    },
-    {
-      "id": "ui",
-      "name": "Current",
-      "color": "#22c55e",
-      "order": 2
-    },
-    {
-      "id": "harden-security",
-      "name": "Harden Security",
-      "color": "#3b82f6",
-      "order": 3
-    },
-    {
-      "id": "future",
-      "name": "Future",
-      "color": "#f97316",
-      "order": 4
-    },
-    {
-      "id": "artcraft-craft-apps",
-      "name": "ArtCraft Craft Apps",
-      "order": 5
-    },
-    {
-      "id": "project-workflows",
-      "name": "Project Workflows",
-      "color": "#14b8a6",
-      "order": 6
-    },
-    {
-      "id": "vault",
-      "name": "Vault",
-      "color": "#f97316",
-      "order": 7
-    },
-    {
-      "id": "security",
-      "name": "Security",
-      "color": "#ef4444",
-      "order": 8
-    },
-    {
-      "id": "copilot-assistant",
-      "name": "Copilot / Assistant",
-      "order": 9
-    },
-    {
-      "id": "customer-web-chat",
-      "name": "Customer Web Chat",
-      "order": 10
+      "order": 0
     },
     {
       "id": "unify-context-manager",
       "name": "Unify Context Manager",
       "color": "#06b6d4",
-      "order": 11
-    },
-    {
-      "id": "next-phase",
-      "name": "Next phase",
-      "color": "#3b82f6",
-      "order": 12
+      "order": 1
     },
     {
       "id": "electrun-execution",
       "name": "Electrun execution",
       "color": "#a855f7",
+      "order": 2
+    },
+    {
+      "id": "engineering-pipeline-pocock-adoption",
+      "name": "Engineering pipeline (Pocock adoption)",
+      "order": 3
+    },
+    {
+      "id": "separate-functions-to-plugins",
+      "name": "Separate functions to plugins",
+      "color": "#ef4444",
+      "order": 4
+    },
+    {
+      "id": "ticketing",
+      "name": "Ticketing",
+      "color": "#22c55e",
+      "order": 5
+    },
+    {
+      "id": "ui",
+      "name": "Current",
+      "color": "#22c55e",
+      "order": 6
+    },
+    {
+      "id": "future",
+      "name": "Future",
+      "color": "#f97316",
+      "order": 7
+    },
+    {
+      "id": "artcraft-craft-apps",
+      "name": "ArtCraft Craft Apps",
+      "order": 8
+    },
+    {
+      "id": "project-workflows",
+      "name": "Project Workflows",
+      "color": "#14b8a6",
+      "order": 9
+    },
+    {
+      "id": "vault",
+      "name": "Vault",
+      "color": "#f97316",
+      "order": 10
+    },
+    {
+      "id": "copilot-assistant",
+      "name": "Copilot / Assistant",
+      "order": 11
+    },
+    {
+      "id": "customer-web-chat",
+      "name": "Customer Web Chat",
+      "order": 12
+    },
+    {
+      "id": "next-phase",
+      "name": "Next phase",
+      "color": "#3b82f6",
       "order": 13
     },
     {
@@ -89,30 +88,57 @@
       "order": 14
     },
     {
-      "id": "separate-functions-to-plugins",
-      "name": "Separate functions to plugins",
-      "color": "#ef4444",
-      "order": 15
-    },
-    {
       "id": "discord-gateway",
       "name": "Discord Gateway",
       "color": "#5865f2",
+      "order": 15
+    },
+    {
+      "id": "digital-singn",
+      "name": "Digital Sign",
+      "color": "#3b82f6",
       "order": 16
+    },
+    {
+      "id": "connectors-oauth",
+      "name": "Connectors & OAuth",
+      "color": "#f59e0b",
+      "order": 17
+    },
+    {
+      "id": "session-insight",
+      "name": "Session Insight & Time-travel",
+      "color": "#8b5cf6",
+      "order": 18
+    },
+    {
+      "id": "onboarding-docs",
+      "name": "Onboarding & Docs",
+      "color": "#10b981",
+      "order": 19
+    },
+    {
+      "id": "media-video",
+      "name": "Media / Video",
+      "color": "#ec4899",
+      "order": 20
+    },
+    {
+      "id": "runtime-shell",
+      "name": "Runtime & Shell",
+      "color": "#64748b",
+      "order": 21
     }
   ],
   "assignments": {
-    "external-dashboard-plugins": "next-phase",
     "automate-windows-remote-qa": "future",
     "repair-windows-qa-suite": "future",
     "unify-pi-core-into-package-queue": "future",
     "spec-file-git-history-header": "future",
     "skip-rpc-probes-in-event-forwarder": "future",
-    "focus-driven-folder-compaction": "next-phase",
     "add-server-push-notifications": "future",
     "add-android-server-host": "future",
-    "windows-authenticode-signing": "electrun-execution",
-    "manage-node-runtime-updates": "electrun-execution",
+    "windows-authenticode-signing": "digital-singn",
     "add-extension-ui-rjsf-form": "ui-extensions",
     "new-spec-spawn": "future",
     "accordion-workspace-folders": "future",
@@ -121,37 +147,30 @@
     "server-launch-smoke-suite": "electrun-execution",
     "electron-platform-extraction": "electrun-execution",
     "pi-flows-adopt-extension-ui": "ui-extensions",
-    "fix-doctor-bundle-aware-probes": "electrun-execution",
     "add-bundle-mode-marker": "electrun-execution",
     "add-extension-ui-a11y-baseline": "ui-extensions",
     "add-extension-ui-module-lifecycle": "ui-extensions",
     "add-extension-ui-safety-bounds": "ui-extensions",
     "add-extension-ui-action-result-contract": "ui-extensions",
     "add-bundle-immutable-health-flag": "electrun-execution",
-    "retire-rpc-keeper-when-dispatchcommand-available": "electrun-execution",
-    "add-hyperframes-skills": "next-phase",
-    "add-end-user-docs": "next-phase",
-    "add-release-video-pipeline": "future",
-    "add-connector-layer": "next-phase",
-    "macos-notarization": "electrun-execution",
+    "add-hyperframes-skills": "media-video",
+    "add-end-user-docs": "onboarding-docs",
+    "add-release-video-pipeline": "media-video",
+    "add-connector-layer": "connectors-oauth",
+    "macos-notarization": "digital-singn",
     "add-kb-semantic-annotation-plane": "unify-context-manager",
     "add-lora-dataset-export-skill": "unify-context-manager",
-    "security-boundary-audit": "security",
     "harden-untrusted-content-ingestion": "ui",
     "harden-trust-and-credential-boundaries": "ui",
-    "harden-server-capability-bounds": "security",
-    "harden-electron-renderer-boundary": "security",
-    "fix-git-checkout-command-injection": "security",
-    "add-universal-network-guard": "security",
     "add-supervised-tool-approval": "ui",
-    "add-ai-pr-description": "next-phase",
-    "add-cloud-sync-connector": "next-phase",
-    "bundle-python-runtime": "next-phase",
-    "add-workspace-checkpointing": "next-phase",
-    "add-google-oauth-provider": "next-phase",
+    "add-ai-pr-description": "queue",
+    "add-cloud-sync-connector": "connectors-oauth",
+    "bundle-python-runtime": "runtime-shell",
+    "add-workspace-checkpointing": "session-insight",
+    "add-google-oauth-provider": "connectors-oauth",
     "add-chat-gateway": "next-phase",
     "distill-hermes-memory-into-skills": "next-phase",
-    "add-codegraph-code-plane": "next-phase",
+    "add-codegraph-code-plane": "unify-context-manager",
     "fix-stacked-escape-closes-layers": "ui",
     "adopt-pnpm-for-dev-ci": "ui",
     "pdf-preview-continuous-scroll": "ui",
@@ -191,7 +210,7 @@
     "fix-out-of-band-reload": "ui",
     "select-pi-runtime-install": "ui",
     "settings-default-model-without-session": "ui",
-    "share-session-archives": "next-phase",
+    "share-session-archives": "session-insight",
     "add-zrok-custom-reserved-name": "ui",
     "manage-worktrees-filter-cleanup": "ui",
     "add-default-thinking-level": "ui",
@@ -210,7 +229,7 @@
     "move-slot-actions-to-menu": "ui",
     "fix-bridge-followup-image-drop": "ui",
     "add-folder-action-banner": "ui",
-    "add-oauth-key-sync-service": "next-phase",
+    "add-oauth-key-sync-service": "connectors-oauth",
     "fix-automation-watcher-rearm-churn": "ui",
     "fix-lazy-history-backfill-ux": "ui",
     "fix-flush-dialog-scroll-and-close-collision": "ui",
@@ -219,17 +238,17 @@
     "surface-pi-runtime-on-general": "ui",
     "harden-multi-ask-panel": "ui",
     "fix-corrupt-auth-json-500": "ui",
-    "add-mid-turn-tool-oauth": "next-phase",
+    "add-mid-turn-tool-oauth": "connectors-oauth",
     "add-openspec-init-affordances": "ui",
-    "add-persistent-onboarding-card": "next-phase",
+    "add-persistent-onboarding-card": "onboarding-docs",
     "dispatch-provider-auth-event": "ui",
     "fix-kb-settings-reindex-gate": "ui",
     "add-node-runtime-family-selection": "ui",
     "fix-node-family-resolution-gaps": "ui",
     "fix-autostart-discovery-precedence": "ui",
     "investigate-bridge-cwd-asymmetric-immunity": "ui",
-    "add-prompt-snapshot-audit-trail": "next-phase",
-    "add-session-trajectory-view": "next-phase",
+    "add-prompt-snapshot-audit-trail": "session-insight",
+    "add-session-trajectory-view": "session-insight",
     "unify-pi-runtime-identity": "ui",
     "add-skill-tool-provisioning": "ui",
     "fix-deploy-site-ship-shell": "ui",
@@ -331,7 +350,7 @@
     "loopback-credential-proof": "ui",
     "test-trust-audit": "ui",
     "distinguish-tool-result-pending-vs-gone": "ui",
-    "add-native-pi-tui-view": "next-phase",
+    "add-native-pi-tui-view": "runtime-shell",
     "live-viewer-allow-downloads": "ui",
     "close-loopback-legacy-window": "customer-web-chat",
     "close-e2e-tooling-followups": "ui",
@@ -354,7 +373,7 @@
     "add-project-workflows": "project-workflows",
     "add-workflow-auto-advance": "project-workflows",
     "add-plugin-capability-routes": "customer-web-chat",
-    "add-welcome-tutorial": "next-phase",
+    "add-welcome-tutorial": "onboarding-docs",
     "fix-project-setup-completion-state": "ui",
     "fix-slot-pill-legend-and-stale-overflow": "ui",
     "add-craft-apps-core": "artcraft-craft-apps",
@@ -429,14 +448,11 @@
     "group-aware-kill-process": "ui",
     "slim-windows-install-file-count": "ui",
     "harden-http-auth-boundaries": "customer-web-chat",
-    "harden-bridge-session-claim": "harden-security",
-    "harden-agent-tool-guards": "harden-security",
     "flip-trusted-types-default-enforce": "future",
     "add-spawn-model-choice": "ui",
     "fix-codeql-baseline-coverage": "ui",
     "fix-sidebar-folder-visibility": "ui",
     "fix-spawned-session-pwd": "ui",
-    "close-local-listener-and-egress-gaps": "harden-security",
     "electron-local-link-node-compat": "ui",
     "device-key-mutual-check": "ui",
     "guard-restored-headless-identity": "ui",
@@ -471,11 +487,6 @@
     "serve-live-previews-on-capability-origin": "queue",
     "add-file-download": "queue",
     "add-google-connect": "queue",
-    "add-agent-teams-core": "agent-teams",
-    "add-agent-teams-ui": "agent-teams",
-    "add-agent-teams-templates-hooks": "agent-teams",
-    "add-agent-teams-openspec": "agent-teams",
-    "add-agent-teams-in-process": "agent-teams",
     "fix-kb-parent-link-and-section-miss": "queue",
     "fix-discovery-resurrects-archived": "queue",
     "card-sections-global-pointer": "queue",
@@ -484,52 +495,25 @@
     "chat-gateway-multi-guild": "discord-gateway",
     "chat-gateway-query-mode": "discord-gateway",
     "chat-gateway-agent-tools": "discord-gateway",
-    "chat-gateway-discord-moderation": "discord-gateway"
+    "chat-gateway-discord-moderation": "discord-gateway",
+    "add-ticket-handling-tool": "ticketing",
+    "ticket-handler-cli": "ticketing",
+    "add-ticket-common-format": "ticketing",
+    "add-ticket-boardui": "ticketing",
+    "fix-blackhole-plugin-session-fallback-default": "unify-context-manager",
+    "add-workflow-schema-planning-rules-patch": "engineering-pipeline-pocock-adoption",
+    "refine-eng-disciplines-from-pocock": "engineering-pipeline-pocock-adoption",
+    "add-deepen-modules-and-domain-glossary-skills": "engineering-pipeline-pocock-adoption",
+    "add-portable-openspec-pipeline": "engineering-pipeline-pocock-adoption",
+    "fix-electron-updater-packaging": "electrun-execution"
   },
   "changeOrder": {
-    "__ungrouped__": [
-      "implement-it",
-      "retest-plain-language-hard-battery",
-      "track-pi-anthropic-tool-removal-fix",
-      "ab-test-rlm-delegation-claim",
-      "fix-npm12-remote-tarball-install",
-      "migrate-budget-assertions",
-      "rehearse-runtime-asset-matrix",
-      "settle-server-credential-writes-on-exit",
-      "chat-gateway-agent-tools",
-      "chat-gateway-discord-moderation",
-      "chat-gateway-multi-guild",
-      "chat-gateway-query-mode"
-    ],
-    "queue": [
-      "fix-automation-run-store-eventloop-block",
-      "add-self-improvement-memory"
-    ],
-    "ui": [
-      "add-google-docs-pane",
-      "add-supervised-tool-approval",
-      "add-meeting-bot-attendee",
-      "add-plugin-connector-kit",
-      "add-drive-office-craft-handoff",
-      "bump-runtime-security-advisories"
-    ],
-    "security": [],
-    "customer-web-chat": [
-      "add-plugin-capability-routes",
-      "add-plugin-isolation-and-public-routes"
-    ],
-    "agent-teams": [
-      "add-agent-teams-core",
-      "add-agent-teams-ui",
-      "add-agent-teams-templates-hooks",
-      "add-agent-teams-openspec",
-      "add-agent-teams-in-process"
-    ],
-    "discord-gateway": [
-      "chat-gateway-multi-guild",
-      "chat-gateway-query-mode",
-      "chat-gateway-agent-tools",
-      "chat-gateway-discord-moderation"
+    "electrun-execution": [
+      "fix-electron-updater-packaging",
+      "add-bundle-immutable-health-flag",
+      "electron-platform-extraction",
+      "add-bundle-mode-marker",
+      "server-launch-smoke-suite"
     ]
   }
 }

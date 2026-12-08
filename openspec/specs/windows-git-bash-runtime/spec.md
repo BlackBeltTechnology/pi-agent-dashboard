@@ -146,9 +146,27 @@ exists under `resources/git/`, never hardcoded.
 The server SHALL expose the resolved active source via `/api/health`
 and reflect it in the Settings panel "Currently active" readout and in
 Diagnostics. The reported shell path SHALL be the shell pi-coding-agent
-would resolve for a child spawned now: `%ProgramFiles%\Git\bin\bash.exe`,
-then `%ProgramFiles(x86)%\Git\bin\bash.exe`, then the first existing
-`bash.exe` along the spawn env's PATH (after bundled-git augmentation).
+would resolve for a child spawned now with no user `shellPath` in its
+settings (a user override is not modelled), in pi ≥ 1.6.1 order:
+`%ProgramFiles%\Git\bin\bash.exe`, then
+`%ProgramFiles(x86)%\Git\bin\bash.exe`, then the Git Bash of the first
+existing `git.exe` along the spawn env's PATH — when that git, run as
+`git var GIT_SHELL_PATH` with the spawn env, exits 0 and prints a path
+ending in `\usr\bin\sh.exe` (leading separator included;
+case-insensitive, after trimming and Windows path normalization),
+`<root>\bin\bash.exe` if it exists, where `<root>` is that path minus
+`usr\bin\sh.exe` — then the first
+existing `bash.exe` along the spawn env's PATH (after bundled-git
+augmentation). A probe that exits non-zero (including a failed launch),
+times out after 5 s, or prints any other path SHALL fall through to the
+next step. The probe's output SHALL be used as printed, never derived
+from the `sh.exe` entries on PATH (measured: the bundled git prints its
+own install's `usr\bin\sh.exe` even when another `sh.exe` comes first
+on PATH). A probe timeout SHALL be logged as a warning, and the readout
+it produced SHALL be cached for at most 60 s. Not
+modelled (documented residuals): the session working directory, which
+pi's lookups search first and run in; a synchronous throw from launching
+git, which pi propagates.
 Existence SHALL be judged as pi ≥ 1.5.0 judges it (`access(F_OK)`, so a
 runnable Store alias counts). The resolved shell SHALL be classified as
 the WSL launcher as pi (since 1.4.0) classifies it: when the spawn env sets
@@ -206,7 +224,8 @@ be reported as the shell.
   `usr\bin\bash.exe`, the remedy SHALL be to update or reinstall the
   dashboard app
 - **AND** when the source is `"host"`, the remedy SHALL be to install
-  Git for Windows or set `windowsGitSource` to `"bundled"`
+  Git for Windows (2.47 or newer when it lives outside Program Files) or
+  set `windowsGitSource` to `"bundled"`
 
 #### Scenario: Host bash requested but bundled bash used
 
@@ -245,6 +264,68 @@ be reported as the shell.
   `C:\Windows\System32\bash.exe` SHALL report `shellIsWslLauncher: false`
 - **AND** with `SystemRoot` unset, `C:\Windows\System32\bash.exe` SHALL
   report `shellIsWslLauncher: true`
+
+#### Scenario: Host Git outside Program Files is found through git on PATH
+
+- **WHEN** no `Git\bin\bash.exe` exists under `%ProgramFiles%` /
+  `%ProgramFiles(x86)%` AND the first `git.exe` on the spawn PATH is
+  `D:\Tools\Git\cmd\git.exe`, whose `git var GIT_SHELL_PATH` prints
+  `D:/Tools/Git/usr/bin/sh.exe` AND `D:\Tools\Git\bin\bash.exe` exists
+  AND the PATH entry `<SystemRoot>\System32` (holding `bash.exe`) comes
+  before `D:\Tools\Git\cmd`
+- **THEN** `shellPath` SHALL be `D:\Tools\Git\bin\bash.exe`
+- **AND** `shellIsWslLauncher` SHALL be `false`
+
+#### Scenario: Failing git probe falls through to bash on PATH
+
+- **WHEN** no `Git\bin\bash.exe` exists under `%ProgramFiles%` /
+  `%ProgramFiles(x86)%` AND the first `git.exe` on the spawn PATH exits
+  non-zero (e.g. Git < 2.47) or times out for `git var GIT_SHELL_PATH`
+  AND a `bash.exe` exists on PATH
+- **THEN** `shellPath` SHALL be the first existing `bash.exe` on PATH
+
+#### Scenario: Git shell not ending in usr\bin\sh.exe is ignored
+
+- **WHEN** no `Git\bin\bash.exe` exists under `%ProgramFiles%` /
+  `%ProgramFiles(x86)%` AND `git var GIT_SHELL_PATH` exits 0 AND either
+  (a) prints a path that does not end in `\usr\bin\sh.exe` (e.g.
+  `/bin/sh` or `C:\foousr\bin\sh.exe`), or (b) prints
+  `<root>\usr\bin\sh.exe` and `<root>\bin\bash.exe` does not exist
+- **THEN** the git-on-PATH step SHALL yield no shell and `shellPath`
+  SHALL be the first existing `bash.exe` on PATH, or `null` when none
+
+#### Scenario: Bundled git yields no shell through the git-on-PATH step
+
+- **WHEN** the source is `"bundled"` AND `windowsBashSource` is
+  `"bundled"` (the bundle's `cmd\git.exe` is the first `git.exe` on the
+  spawn PATH and prints the bundle's own `usr\bin\sh.exe`) AND the
+  bundle has no `bin\bash.exe` AND no `Git\bin\bash.exe` exists under
+  `%ProgramFiles%` / `%ProgramFiles(x86)%`
+- **THEN** the git-on-PATH step SHALL yield no shell
+- **AND** `shellPath` SHALL be what the `bash.exe`-on-PATH step resolves
+
+#### Scenario: Foreign sh.exe earlier on PATH does not redirect host bash mode
+
+- **WHEN** the source is `"bundled"`, `windowsBashSource` is `"host"`,
+  no Git for Windows exists under `%ProgramFiles%` /
+  `%ProgramFiles(x86)%`, the bundle's `cmd\git.exe` is the first
+  `git.exe` on the spawn PATH and prints the bundle's own
+  `usr\bin\sh.exe`, AND a host `D:\msys64\usr\bin` holding `sh.exe`
+  precedes the bundle's `usr\bin` on the spawn PATH AND
+  `D:\msys64\bin\bash.exe` exists, `D:\msys64\bin` is not on the spawn
+  PATH, and the bundle has no `bin\bash.exe`
+- **THEN** the git-on-PATH step SHALL yield no shell
+- **AND** `shellPath` SHALL be the first existing `bash.exe` on PATH,
+  not `D:\msys64\bin\bash.exe`
+
+#### Scenario: Probe timeout is logged and re-probed after 60 s
+
+- **WHEN** the `git var GIT_SHELL_PATH` probe times out after 5 s
+- **THEN** the readout SHALL fall through to the next step and log one
+  warning naming the probed `git.exe` and the 5 s budget
+- **AND** readouts within the next 60 s SHALL return that result without
+  probing again
+- **AND** the first readout after 60 s SHALL probe again
 
 ### Requirement: windowsBashSource setting chooses bundled or host bash
 
@@ -306,7 +387,11 @@ When the active git source is `"bundled"` and `windowsBashSource` is
 `bash` tool, user `!` commands and `!cmd` config values SHALL be the
 bundled GNU bash, running in bash mode, unless Git for Windows is
 installed under `%ProgramFiles%` / `%ProgramFiles(x86)%` (pi prefers
-it). The dashboard SHALL NOT add or change `shellPath` in any pi
+it) or the user set `shellPath` in pi settings. With `windowsBashSource: "bundled"`, pi's git-on-PATH lookup
+(`git var GIT_SHELL_PATH`, pi ≥ 1.6.1) SHALL NOT redirect the shell
+away from the bundle: the bundled `cmd\git.exe` is the first `git.exe`
+on the spawn PATH and prints the bundle's own `usr\bin\sh.exe`, and
+the bundle has no `bin\bash.exe`. The dashboard SHALL NOT add or change `shellPath` in any pi
 `settings.json`.
 
 #### Scenario: pi resolves bundled bash without host Git
@@ -353,3 +438,12 @@ it). The dashboard SHALL NOT add or change `shellPath` in any pi
 
 - **WHEN** the dashboard spawns or configures pi sessions on win32
 - **THEN** no pi `settings.json` SHALL gain or change a `shellPath` key
+
+#### Scenario: pi's git-on-PATH step does not bypass the bundled bash
+
+- **WHEN** a pi ≥ 1.6.1 session is spawned on win32 with bundled git
+  source, `windowsBashSource: "bundled"` and no Git for Windows under
+  `%ProgramFiles%` / `%ProgramFiles(x86)%`, even with a host Git's
+  `usr\bin` (holding `sh.exe`) later on the inherited PATH
+- **THEN** pi SHALL resolve the bundle's `usr\bin\bash.exe`
+- **AND** the dashboard's reported `shellPath` SHALL equal pi's choice

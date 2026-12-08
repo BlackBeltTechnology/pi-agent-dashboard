@@ -4,11 +4,11 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { createAttempt } from "../core/attempt.js";
 import { clearGitCache, gitInfo, projectKeyOfCommonDir } from "../core/env.js";
-import { outcomesDirFor, readOutcome } from "../core/outcome-store.js";
-import { deriveProblems, outcomeDirLookup } from "../core/problems.js";
-import { extractSignals, listSessionFiles, sessionRoots } from "../core/observe/sessions.js";
 import { pooledCounts, recurrenceResult, windowCounts } from "../core/observe/recurrence.js";
 import { runObservation } from "../core/observe/run.js";
+import { extractSignals, listSessionFiles, sessionRoots } from "../core/observe/sessions.js";
+import { outcomesDirFor, readOutcome } from "../core/outcome-store.js";
+import { deriveProblems, outcomeDirLookup } from "../core/problems.js";
 import { readScope, writeEvent } from "../core/store.js";
 import { baseRecord, ctxFor, git, repo, tmp } from "./helpers/fixtures.js";
 import { DAY, HOUR, writeSession } from "./helpers/sessions.js";
@@ -116,6 +116,37 @@ describe("oracle outcomes (E24, E25)", () => {
     ] });
     await runObservation({ agentDir: w.agent, env: {}, now: at.getTime() + 2 * DAY });
     expect(readOutcome(w.outDir, w.attempt.id)?.predictions[0].result).toBe("fixed");
+  });
+});
+
+describe("oracle outcomes: absent isError is unknown (add-session-step-table E36, E37)", () => {
+  it("E36 oracleRuns[].ok is false / true / null for isError true / false / absent", () => {
+    const dir = tmp();
+    const t0 = new Date("2026-01-01T00:00:00Z");
+    const f = writeSession(dir, {
+      cwd: "/x",
+      start: t0,
+      end: new Date(t0.getTime() + 5 * HOUR),
+      bash: [
+        { command: "npm test", ok: false, at: new Date(t0.getTime() + HOUR) },
+        { command: "npm test", ok: true, at: new Date(t0.getTime() + 2 * HOUR) },
+        { command: "npm test", ok: null, at: new Date(t0.getTime() + 3 * HOUR) },
+      ],
+    });
+    const s = extractSignals({ path: f, size: 0, mtimeMs: 0 });
+    expect(s.oracleRuns.map((r) => r.ok)).toEqual([false, true, null]);
+  });
+
+  it("E37 a flag-less later run is pending then inconclusive, never fixed", async () => {
+    const at = new Date("2026-01-01T00:00:00Z");
+    const w = world(at, [{ kind: "oracle", value: "npm test" }]);
+    writeSession(w.sessions, { cwd: w.r, start: new Date(at.getTime() + DAY), end: new Date(at.getTime() + 3 * DAY), bash: [
+      { command: "npm test", ok: null, at: new Date(at.getTime() + 2 * DAY) },
+    ] });
+    await runObservation({ agentDir: w.agent, env: {}, now: at.getTime() + 2 * DAY });
+    expect(readOutcome(w.outDir, w.attempt.id)?.predictions[0].result).toBe("pending");
+    await runObservation({ agentDir: w.agent, env: {}, now: at.getTime() + 31 * DAY });
+    expect(readOutcome(w.outDir, w.attempt.id)?.predictions[0].result).toBe("inconclusive");
   });
 });
 

@@ -7,7 +7,7 @@ import * as fs from "node:fs";
 import * as net from "node:net";
 import { afterEach } from "vitest";
 import frontendMockupLoop from "../extension.js";
-import { children } from "../mock-site-serve.js";
+import { children, resetMockSites } from "../mock-site-serve.js";
 
 type Tool = { name: string; execute: (id: string, p: any) => Promise<{ content: { text: string }[]; details: any }> };
 export function fakePi() {
@@ -24,7 +24,7 @@ export const roots: string[] = [];
 export function useServeCleanup(): void {
   afterEach(async () => {
     for (const c of children.values()) c.kill("SIGKILL");
-    children.clear();
+    resetMockSites();
     for (const r of roots.splice(0)) fs.rmSync(r, { recursive: true, force: true });
   });
 }

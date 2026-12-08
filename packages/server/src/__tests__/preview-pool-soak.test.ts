@@ -4,13 +4,19 @@
  * See change: serve-live-previews-on-capability-origin (D5; test-plan #P7, #P8, #P9).
  */
 import { execFileSync } from "node:child_process";
+import crypto from "node:crypto";
+import fs from "node:fs";
 import http from "node:http";
 import net from "node:net";
+import os from "node:os";
+import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { LiveCapabilityStore } from "../live-server/live-capability.js";
+import { type CapabilityPrincipal, LiveCapabilityStore } from "../live-server/live-capability.js";
 import type { LiveServerManager } from "../live-server/live-server-manager.js";
 import { createPreviewPool, POOL_PRINCIPAL_CAP } from "../live-server/preview-pool.js";
+import { PairedDeviceRegistry } from "../pairing/paired-devices.js";
 import { createHarness, createMintRoute, fdCount, freeRange, type Harness, hop, openUpgrade, refused, request, session, sessionKeyOf } from "./preview-pool-harness.js";
+import { createPrincipalMintRoute } from "./preview-principal-route-harness.js";
 
 const cleanups: (() => Promise<void> | void)[] = [];
 afterEach(async () => {
@@ -214,5 +220,102 @@ describe("T.P9 — pool scan cost past foreign-held ports", () => {
     expect(Math.max(...crowded.attempts)).toBeLessThanOrEqual(100);
     expect(Math.min(...crowded.attempts)).toBe(100); // exactly one attempt per port: 99 refused + the free one
     console.info(`[P9] ${MINTS} mints per pool; attempts empty=${empty.attempts[0]} crowded=${crowded.attempts[0]}`);
+  }, 120_000);
+});
+
+// ---- R3' (enable-remote-preview-origins-by-default, D9) ----
+
+describe("per-request principal re-check cost (test-plan #RP1)", () => {
+  /** A registry file with `n` paired devices (written directly: `add` persists the whole file each time). Returns the registry and the id of the LAST row. */
+  function registryWith(n: number): { reg: PairedDeviceRegistry; lastId: string } {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pi-rp1-"));
+    cleanups.push(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const rows = Array.from({ length: n }, (_, i) => ({
+      id: `dev-${i}`,
+      label: `device ${i}`,
+      tokenHash: crypto.createHash("sha256").update(`token-${i}`).digest("hex"),
+      createdAt: new Date(1_700_000_000_000 + i).toISOString(),
+      lastSeen: null,
+      source: "pairing",
+      tier: "control",
+    }));
+    fs.writeFileSync(path.join(dir, "paired-devices.json"), JSON.stringify(rows));
+    return { reg: new PairedDeviceRegistry(path.join(dir, "paired-devices.json")), lastId: `dev-${n - 1}` };
+  }
+  const median = (xs: number[]): number => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
+
+  async function run(devices: number) {
+    const { reg, lastId } = registryWith(devices);
+    const activeIds = vi.spyOn(reg, "activeIds");
+    let livenessCalls = 0;
+    const live = (p: CapabilityPrincipal): boolean => (livenessCalls++, p.kind === "device" ? reg.isActive(p.deviceId) : true);
+    const h = await createHarness({ n: 3, store: { isPrincipalLive: live }, pool: { principalLive: live } });
+    cleanups.push(() => h.close());
+    const d: CapabilityPrincipal = { kind: "device", tier: "control", deviceId: lastId, peerIp: "127.0.0.1" };
+    const m = await h.mint(d);
+    if (!m.ok) throw new Error("mint");
+    const first = await request(m.port, `/?k=${m.k}`);
+    const cookie = ([] as string[]).concat(first.headers["set-cookie"] ?? [])[0].split(";")[0];
+    for (let i = 0; i < 30; i++) await request(m.port, "/warm", { cookie }); // warm the lazily built pool app and the upstream hop
+    activeIds.mockClear();
+    const times: number[] = [];
+    for (let i = 0; i < 1000; i++) {
+      const t0 = performance.now();
+      const r = await request(m.port, `/r${i % 7}`, { cookie });
+      times.push(performance.now() - t0);
+      if (r.status !== 200) throw new Error(`request ${i}: ${r.status}`);
+    }
+    const requestPathActiveIds = activeIds.mock.calls.length;
+    livenessCalls = 0;
+    for (let i = 0; i < 3; i++) (h.store as unknown as { sweep(n: number): void }).sweep(Date.now());
+    return { requestPathActiveIds, sweepCalls: livenessCalls, median: median(times) };
+  }
+
+  it("RP1: 1000 pool requests of a device never build `activeIds()`; a sweep asks `isPrincipalLive` at most once per tier-3 entry; admit cost does not grow with the registry", async () => {
+    const one = await run(1);
+    const many = await run(1000);
+    expect(many.requestPathActiveIds).toBe(0);
+    expect(one.requestPathActiveIds).toBe(0);
+    expect(many.sweepCalls).toBeLessThanOrEqual(3); // 3 sweeps × 1 tier-3 entry
+    expect(one.sweepCalls).toBeLessThanOrEqual(3);
+    console.info(`[RP1] median request: 1 device ${one.median.toFixed(3)}ms, 1000 devices ${many.median.toFixed(3)}ms`);
+    expect(many.median).toBeLessThanOrEqual(2 * one.median + 0.25); // ≤ 2× (the +0.25 ms absorbs scheduler noise on a sub-millisecond loopback hop)
+  }, 120_000);
+});
+
+describe("shared range exhaustion, 13 peers × 8 targets (T2 accepted, test-plan #RP2)", () => {
+  it("RP2: legacy peers fill exactly the 100 ports; attempts 101-104 degrade without a throw; expiry frees all 100 with the descriptor count back to baseline (3 cycles)", async () => {
+    let now = 10_000_000;
+    const t = await createPrincipalMintRoute({ poolSize: 100, now: () => now, sweepIntervalMs: 3_600_000 });
+    cleanups.push(t.close);
+    const sweep = () => (t.store as unknown as { sweep(n: number): void }).sweep(now);
+    let baseline = -1;
+    for (let cycle = 0; cycle < 3; cycle++) {
+      const tiers: unknown[] = [];
+      for (let peer = 0; peer < 13; peer++) {
+        for (let n = 0; n < 8; n++) {
+          const res = await t.mint({ who: "network", from: `192.168.1.${30 + peer}`, target: `vite-${9000 + peer * 8 + n}` });
+          expect(res.statusCode).toBe(200); // never a throw / 5xx
+          tiers.push(res.json().tier);
+        }
+      }
+      expect(tiers.slice(0, 100).every((x) => x === 3), `cycle ${cycle}: first 100`).toBe(true);
+      expect(tiers.slice(100).every((x) => x !== 3), `cycle ${cycle}: attempts 101-104`).toBe(true);
+      expect(tiers).toHaveLength(104);
+      expect(t.pool.heldPorts()).toHaveLength(100);
+      const skipped = t.mintLines().filter((l) => l.includes(" pool="));
+      expect(skipped).toHaveLength((cycle + 1) * 4); // one `pool=exhausted` per failed attempt (cumulative over the cycles)
+      expect(skipped.every((l) => l.endsWith(" principal=network pool=exhausted"))).toBe(true);
+      // everyone else's listeners are untouched by the failed attempts
+      for (const p of ports(t.range.from, 100)) expect(await refused(p), `port ${p} should be bound`).toBe(false);
+      // idle expiry on the fake clock
+      now += 31 * 60_000;
+      sweep();
+      expect(t.pool.heldPorts()).toEqual([]);
+      for (const p of ports(t.range.from, 100)) expect(await refused(p), `port ${p} should be closed`).toBe(true);
+      await sleep(50);
+      if (cycle === 0) baseline = fdCount(); // the first cycle also builds one-time state: measure from its end
+      else expect(fdCount(), `cycle ${cycle} descriptors`).toBe(baseline);
+    }
   }, 120_000);
 });

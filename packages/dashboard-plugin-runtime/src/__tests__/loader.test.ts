@@ -5,9 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildGraph, computeToggleImpact } from "../dependency-graph.js";
 import {
   clearDiscoveryCache,
+  clearLoadedSnapshots,
   clearStatusStore,
   deterministicSerializePlugins,
   discoverPlugins,
+  getLoadedPluginEventGroups,
   getPluginStatusStore,
   loadServerEntries,
   pluginServerAllowed,
@@ -65,6 +67,7 @@ function makeFakeContext(): ServerPluginContext {
 let tmpDir: string;
 
 beforeEach(() => {
+  clearLoadedSnapshots();
   tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "loader-test-"));
   clearDiscoveryCache();
   clearStatusStore();
@@ -555,6 +558,41 @@ describe("discovery sources (pi-package 4th source, winners, shadowing)", () => 
       expect(asked).toEqual(["ok"]);
       expect(spy().sort()).toEqual(["ok", "ws"]);
       expect(getPluginStatusStore().getStatus("ok")?.loaded).toBe(true);
+    });
+
+    // test-plan E12 (change: externalize-flows-and-subagents, D4): only loaded plugins contribute event groups.
+    describe("event groups come only from loaded plugins", () => {
+      const eventGroups = [{ id: "g", label: "G", pattern: "^g:", default: true }];
+
+      it("an untrusted pi-package (server entry refused) contributes nothing; a trusted one does", async () => {
+        writeAt(path.join(agentDir, "npm", "node_modules", "pi-bad"), "bad", { eventGroups }, "bad");
+        writeAt(path.join(agentDir, "npm", "node_modules", "pi-good"), "good", { eventGroups, priority: 7 }, "good");
+        settings(["npm:pi-bad", "npm:pi-good"]);
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        await loadServerEntries({
+          createContext: () => makeFakeContext(),
+          isEnabled: () => true,
+          repoRoot: tmpDir,
+          discovery: { piPackages: piOpts() },
+          isServerTrusted: (p) => p.manifest.id === "good",
+        });
+        expect(getLoadedPluginEventGroups()).toEqual([{ pluginId: "good", priority: 7, groups: eventGroups }]);
+        warn.mockRestore();
+      });
+
+      it("a disabled plugin and a client-only pi-package contribute nothing; a client-only workspace plugin does", async () => {
+        writeAt(path.join(wsRoot(), "packages", "off"), "off", { eventGroups }, "off");
+        writeAt(path.join(wsRoot(), "packages", "ws-client"), "ws-client", { eventGroups });
+        writeAt(path.join(agentDir, "npm", "node_modules", "pi-client"), "pi-client", { eventGroups });
+        settings(["npm:pi-client"]);
+        await loadServerEntries({
+          createContext: () => makeFakeContext(),
+          isEnabled: (id) => id !== "off",
+          repoRoot: wsRoot(),
+          discovery: { piPackages: piOpts() },
+        });
+        expect(getLoadedPluginEventGroups().map((g) => g.pluginId)).toEqual(["ws-client"]);
+      });
     });
   });
 });

@@ -40,16 +40,19 @@ export const statusColors = statusColorsExt;
 export const sourceBadgeColors = sourceBadgeColorsExt;
 
 import {
+  type DeclaredCardSection,
+  PluginCardSectionSlot,
   SessionCardActionBarSlot,
   SessionCardBadgeSlot,
-  SessionCardFlowsSlot,
   SessionCardMemorySlot,
+  useDeclaredCardSections,
   useHasWidgetBarPrompt,
   useSlotHasClaimsForSession,
   useSlotHasVisibleClaimsForSession,
   WorktreeCardSectionSlot,
 } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import { folderKeyForSession } from "@blackbelt-technology/pi-dashboard-shared/card-sections.js";
+import type { SlotId } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/slot-types.js";
 import { parseModelId } from "@blackbelt-technology/pi-dashboard-shared/model-id.js";
 import type { ClosedReason, CommandInfo, DashboardSession, GitStatus, ImageContent, OpenSpecChange, OpenSpecData, OpenSpecGroup, OpenSpecReadiness, OpenSpecReadinessReason } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { deriveChangeState } from "@blackbelt-technology/pi-dashboard-shared/types.js";
@@ -963,7 +966,6 @@ export function SessionCard({
   const showGit = useCardSectionVisible(session, "git");
   const showStatus = useCardSectionVisible(session, "status");
   const showProcess = useCardSectionVisible(session, "process");
-  const showFlows = useCardSectionVisible(session, "flows");
   const showMemory = useCardSectionVisible(session, "memory");
   const sectionFolderPath = session.gitWorktree?.mainPath || session.cwd;
   const processList = processes ?? EMPTY_PROCESSES;
@@ -1160,7 +1162,7 @@ export function SessionCard({
       readArtifact: onReadArtifact,
       navigate,
       push: () => { void import("../worktree/worktree-runners.js").then((m) => m.runWorktreePush(session.cwd)).then(toastOutcome); },
-      openPr: () => { void import("../worktree/worktree-runners.js").then((m) => m.runWorktreeOpenPr(session.cwd)).then(toastOutcome); },
+      openPr: () => setDialog("open-pr"),
       openUrl: (url) => { openExternalUrl(url); },
       openCardSections: () => navigate(buildFolderSettingsUrl(sectionFolderPath, "cards")),
     };
@@ -1710,10 +1712,10 @@ export function SessionCard({
         <ProcessSafetyChip processes={processList} onKill={onKillProcess} onNavigateToSession={onSelect} />
       )}
 
-      {/* FLOWS subcard — plugin slot only.
-          Populated by flows-plugin's SessionFlowActionsClaim via the
-          dedicated `session-card-flows` slot. See change: add-flows-subcard. */}
-      {showFlows && <FlowsSubcard session={session} />}
+      {/* Plugin-declared subcards (manifest `cardSections`, e.g. FLOWS): each is gated by its
+          section's visibility and by the declaring plugin's own claims in the declared slot.
+          See changes: add-flows-subcard, externalize-flows-and-subagents (C2). */}
+      <DeclaredSectionSubcards session={session} />
 
       {/* MEMORY subcard — plugin slot only */}
       {showMemory && <MemorySubcard session={session} />}
@@ -1773,6 +1775,7 @@ export function SessionCard({
         onAttach={onAttachProposal}
         onBulkArchive={onBulkArchive}
         onWorktreeRemoved={() => showToast?.(i18nT("worktree.worktreeRemoved", undefined, "Worktree removed."), "success")}
+        onPrResult={toastOutcome}
       />
       </Suspense>
       )}
@@ -2152,17 +2155,31 @@ function MemorySubcard({ session }: { session: DashboardSession }) {
   );
 }
 
-/**
- * FLOWS subcard — renders only when a plugin claims session-card-flows AND
- * at least one claim's `shouldRender(session)` returns true. See change:
- * add-flows-subcard.
- */
-function FlowsSubcard({ session }: { session: DashboardSession }) {
-  const hasFlows = useSlotHasClaimsForSession("session-card-flows", session);
-  if (!hasFlows) return null;
+/** One subcard per declared card section of a loaded plugin. */
+function DeclaredSectionSubcards({ session }: { session: DashboardSession }) {
+  const sections = useDeclaredCardSections();
   return (
-    <SessionSubcard title={i18nT("session.subcardFlows", undefined, "FLOWS")}>
-      <SessionCardFlowsSlot session={session} />
+    <>
+      {sections.map((section) => (
+        <DeclaredSectionSubcard key={`${section.pluginId}:${section.id}`} section={section} session={session} />
+      ))}
+    </>
+  );
+}
+
+/**
+ * A plugin-declared subcard: renders only when the section is visible for this
+ * card AND the declaring plugin has a claim in `section.slot` whose
+ * `shouldRender(session)` is true. See change: externalize-flows-and-subagents (C2).
+ */
+function DeclaredSectionSubcard({ section, session }: { section: DeclaredCardSection; session: DashboardSession }) {
+  const visible = useCardSectionVisible(session, section.id);
+  const slot = section.slot as SlotId;
+  const hasClaims = useSlotHasVisibleClaimsForSession(slot, session, (pluginId) => pluginId === section.pluginId);
+  if (!visible || !hasClaims) return null;
+  return (
+    <SessionSubcard title={i18nT(`plugin.${section.pluginId}.cardSection.${section.id}`, undefined, section.label)}>
+      <PluginCardSectionSlot slot={slot} pluginId={section.pluginId} session={session} />
     </SessionSubcard>
   );
 }

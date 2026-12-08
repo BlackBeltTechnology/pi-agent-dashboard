@@ -38,7 +38,7 @@ Can checklist update more often?
   - `packages/server/src/openspec/openspec-tasks.ts` (`parseTasksMarkdown`, `readTasks`, `toggleTask`).
   - Watcher: `packages/server/src/openspec/openspec-change-watcher.ts`.
   - Batched ticks → progress bar jumps (e.g. 3/20 → 11/20).
-- `.pi/skills/ship-it/SKILL.md` §4: "apply marks `- [ ]` → `- [x]` and never revisits a checked task". Ship-it treats checkbox as never proof of done.
+- `/.pi/skills/ship-it/SKILL.md` §4: "apply marks `- [ ]` → `- [x]` and never revisits a checked task". Ship-it treats checkbox as never proof of done.
 
 ---
 
@@ -108,7 +108,7 @@ flowchart TD
 
 - `.pi/skills/openspec-apply-change/SKILL.md`
 - `.pi/.gitignore`
-- `.pi/skills/ship-it/SKILL.md`
+- `/.pi/skills/ship-it/SKILL.md`
 - `node_modules/@fission-ai/openspec/schemas/spec-driven/schema.yaml`
 - `openspec/config.yaml`
 - `packages/server/src/openspec/workflow-schema.ts`

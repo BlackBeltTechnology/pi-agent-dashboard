@@ -41,6 +41,9 @@ Jobs:
 - `select` — runs `scripts/select-affected-tests.mjs`. Writes `selection.json`. Outputs `mode`, `has_real_process`, `ci_scenarios`. Uploads artifact `test-selection`.
 - `ci` — guards, lint, typecheck, Biome, build. No tests.
 - `unit` — vitest, 4 shards. Matrix `[1, 2, 3, 4]`. `SHARD_COUNT = 4` exported from `scripts/test-selection/decide.mjs`. Matrix length must equal `SHARD_COUNT`.
+  - `PLUGIN_BOUNDARY_BASE` — `pull_request` only. Set to the merge commit's first parent SHA (base snapshot of the checked-out tree, never the moving base tip) when shard `assigned.txt` names `plugin-boundary-real-tree.test.mjs` or selection not enumerated. Step: parent 1 read via `git cat-file -p HEAD`, `git fetch --depth=1 origin <sha>`. Wrapper reads `<ref>:scripts/plugin-boundary-allowlist.json` → `--debt-base`. Read fails → run fails (fail closed). Unset (local, push, nightly) → debt comparison skipped.
+  - `PLUGIN_BOUNDARY_STRICT` — `1` → gate `--strict`. `ci.yml`: `push` only (develop). `nightly-tests.yml`: always.
+  - Expected RED: develop push + nightly while `fix` debt rows remain (intended, D1). Rollback: drop the `PLUGIN_BOUNDARY_STRICT` env lines.
 - `real-process` — phase `packages/server/vitest.real-process.config.ts`. Own runner — never concurrent with unit shards. `maxWorkers` 2 + one CI retry from config.
 - `ci-scenarios` — packaging scenarios, `RUN_CI_SCENARIOS=1`. Gated files only, never whole `scripts` project. `npm pack` / `npm publish --dry-run` CPU spike starves 5s-timeout tests → held out. Runs `pnpm run test:ci-scenarios <files>`. Gated files in this job: `scripts/__tests__/coverage-report.test.mjs`, `shared-heavy-files.test.mjs`, `client-isolate-gate.test.mjs` (`RUN_CI_SCENARIOS=1`).
 - `docker-plugin-load` — boots image, asserts browser plugin loads (`scripts/verify-docker-plugin-load.mjs`). Required check, every PR + develop push.
@@ -92,7 +95,9 @@ Full mode selects every test. Triggers:
 - `path-literal` — test source holds string literal naming a top-level entry or `packages/<p>`. Leading `./` / `../` stripped. Template literal counts up to first `${`. Heuristic only ever adds.
 - `package-fallback` — unreached changed file under `packages/<p>/` → selects tests under `packages/<p>/` + tests whose graph enters it. `packages/<p>/package.json` change scoped same — package fallback, not full.
 - `trigger-map` — `scripts/test-selection/triggers.json`. Glob → test globs. Matches EVERY changed file — reached or not, inside or outside `packages/`. Only adds. Covers readers graph + literal layers miss: repo-wide scanners (`packages/**`, `scripts/**` → all `scripts/__tests__`), `**/*.md` → dox-byte-gate, repo-hygiene (AGENTS.md byte cap), skill-frontmatter; `biome.json`, `knip*.json`. Unreached outside-`packages/` file with a trigger hit → not unmapped.
-- `slow-tier` — `scripts/test-selection/slow-tier.json`. Currently only `scripts/__tests__/async-semantics-mutation.test.mjs`. Applied LAST, over every layer. Re-included when edited. Deselection logged.
+- `trigger-only` — `scripts/test-selection/trigger-only.json`. Skips the always-run layer for listed files. Other layers still select them. Listed file no other layer selects → `triggerOnlySkipped` in `selection.json`, row "trigger-only skips" in `select` summary. Existence + slow-tier overlap checked by `scripts/__tests__/test-selection-data.test.mjs` (`loadData()` shape-only; missing file → fail-open full run).
+  - Listed: `plugin-boundary-real-tree.test.mjs`, `check-plugin-boundary-literals.test.mjs`, `check-flows-boundary.test.mjs`, `check-subagent-boundary.test.mjs`. Selected by `packages/**` / `scripts/**` diffs (trigger map + path literals). `docs/`, `openspec/`, `.github/`-only diffs skip them.
+- `slow-tier` — `scripts/test-selection/slow-tier.json`. Entries + admission: see `## Slow tier`. Applied LAST, over every layer. Re-included when edited. Deselection logged.
 
 ### covered-elsewhere
 
@@ -123,7 +128,7 @@ Selector must never let CI run fewer tests. Every failure path → `mode: full`,
 
 Evidence of what a run skipped:
 
-- `select` job summary (`GITHUB_STEP_SUMMARY`): mode, reason, per-layer counts, unmapped list, leaf errors, open edges, slow-tier deselections, no-timing share.
+- `select` job summary (`GITHUB_STEP_SUMMARY`): mode, reason, per-layer counts, trigger-only skips, unmapped list, leaf errors, open edges, slow-tier deselections, no-timing share.
 - Artifact `test-selection`: `selection.json` — file→layer map, shard assignment, `realProcess`, `ciScenariosFiles`. 14-day retention.
 - Per-job vitest JSON reports: `vitest-report-unit-<n>`, `vitest-report-real-process`, `vitest-report-ci-scenarios`. Uploaded `if: always()` — red run keeps its report.
 
@@ -309,6 +314,49 @@ Inputs: `select` 15, `unit` 50, `real-process` 30, `ci-scenarios` 40, `budget` 1
 - `--label <label>`, `--name <text>`, `--no-close-on-rerun`: jobs-only mode only. See Nightly rehearsal reporter.
 - Usage error (missing `--reports`/`--expected`) → exit 1.
 - Env: `NEEDS_JSON`, `GITHUB_RUN_ATTEMPT`, `GITHUB_EVENT_NAME`, `GITHUB_STEP_SUMMARY`.
+
+## Slow tier (`scripts/test-selection/slow-tier.json`)
+
+Slow files stay out of the default lane. Change: purge-low-signal-tests (D2, D3, D5, D6).
+
+- Admission (D3): test file, median ≥10 s run alone, ≥1 assertion.
+- Manifest: JSON array of repo-relative posix paths. 19 entries. Source of truth: `scripts/test-selection/slow-tier.json` (not copied here).
+- Run scope:
+  - Local `npm test`: switch unset → tier excluded.
+  - PR (affected, global-input full, `ci:full`): only slow files the diff edits.
+  - Nightly, `ci.yml` `workflow_dispatch`, release gate (`publish.yml`): all slow files.
+  - `npm run test:slow`: all 19 files / 720 tests, ~10 min.
+- Entry constraints (`scripts/check-slow-tier-lane.mjs`, blocking `ci` job, after budget lane check):
+  - git-tracked
+  - not `*.budget.test.*`
+  - not listed in `packages/server/vitest.real-process-files.ts`
+  - does not read `process.env.RUN_CI_SCENARIOS`
+  - project-relative path unique across vitest projects
+  - `*.test.*` / `*.spec.*`, exists, no whitespace or glob char (`slow-tier-args.mjs`)
+- Exclusion on command line only, never in a vitest config. Selector test index keeps seeing every file.
+- `scripts/slow-tier-args.mjs`:
+  - default: prints `--exclude <project-relative path>` pairs
+  - `RUN_SLOW_TESTS=1`: prints nothing
+  - `--list`: prints manifest entries, switch ignored
+  - invalid manifest: stderr, exit 1, `vitest` never starts (fail closed)
+- `npm run test:parallel`: `SLOW_ARGS=$(node scripts/slow-tier-args.mjs) && … vitest run $SLOW_ARGS`.
+- `npm run test:slow`: `FILES=$(node scripts/slow-tier-args.mjs --list) && RUN_SLOW_TESTS=1 … vitest run $FILES`.
+- `RUN_SLOW_TESTS=1` set ONLY in:
+  - `ci.yml` unit-shard step `vitest (assigned files)`
+  - `nightly-tests.yml` step `vitest (assigned files)`
+  - `publish.yml` `ci-checks` step `pnpm test (failed files re-run once)`
+  - `npm run test:slow`
+  - `scripts/check-slow-tier-lane.mjs` children (both states)
+- Selection (`scripts/select-affected-tests.mjs`):
+
+| Mode | Slow files kept |
+|---|---|
+| `--full --include-slow-tier` (nightly; `ci.yml` `workflow_dispatch`) | all |
+| affected PR, global-input full, `ci:full` (`--full --base … --merge-base`) | only slow files the diff edits |
+| failure-forced full (unresolvable base, graph build error, bad rule file) | all (fail open) |
+
+- Audit: `slowTierDeselected` list + `counts.slowTierDeselected`.
+- Repro of slow file from shard: `RUN_SLOW_TESTS=1 pnpm run test:parallel <file>`.
 
 ## Local reproduction
 

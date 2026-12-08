@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import {
   formatTierSet,
+  PREVIEW_POOL_DEFAULT,
   type PreviewOriginsContext,
   parsePreviewOrigins,
   previewOriginsConfigChanged,
@@ -52,7 +53,8 @@ describe("parsePreviewOrigins — defaults and types", () => {
       const r = parsePreviewOrigins(raw);
       expect(r.value.enabled).toBe(true);
       expect(r.value.wildcard).toBeUndefined();
-      expect(r.value.portPool).toBeUndefined();
+      // a bad `portPool` is `false` (tier 3 off, no default fallback); every other case leaves it absent
+      expect(r.value.portPool).toBe(key.endsWith(".portPool") ? false : undefined);
       expect(r.value.ipDnsSuffix).toBeUndefined();
       expect(keysOf(r)).toContain(key);
       expect(r.issues).toHaveLength(1);
@@ -64,21 +66,21 @@ describe("parsePreviewOrigins — portPool grammar (E1-E3)", () => {
   const pool = (s: unknown) => parsePreviewOrigins({ portPool: s });
   it("E1/E2: range limits", () => {
     expect(pool("8100-8199").value.portPool).toBe("8100-8199");
-    expect(pool("8100-8200").value.portPool).toBeUndefined();
+    expect(pool("8100-8200").value.portPool).toBe(false);
     expect(pool("8100-8200").issues).toHaveLength(1);
     expect(pool("8100-8100").value.portPool).toBe("8100-8100");
     expect(pool("1024-1030").value.portPool).toBe("1024-1030");
     expect(pool("65530-65535").value.portPool).toBe("65530-65535");
     for (const bad of ["1023-1030", "80-90", "65535-65536"]) {
       const r = pool(bad);
-      expect(r.value.portPool, bad).toBeUndefined();
+      expect(r.value.portPool, bad).toBe(false);
       expect(keysOf(r), bad).toEqual(["liveServer.previewOrigins.portPool"]);
     }
   });
   it("E3: malformed strings never throw and disable tier 3", () => {
     for (const bad of ["8200-8100", "8100", "8100-", "-8100", "a-b", " 8100-8199", "08100-08199", 8100, null, []]) {
       const r = pool(bad);
-      expect(r.value.portPool, String(bad)).toBeUndefined();
+      expect(r.value.portPool, String(bad)).toBe(false);
       expect(r.issues, String(bad)).toHaveLength(1);
     }
   });
@@ -166,7 +168,9 @@ describe("resolvePreviewOrigins — overlap validation", () => {
     expect(off.tiers).toEqual([]);
     expect(off.wildcard?.suffix).toBe("preview.example.com");
     expect(off.pool).toEqual({ from: 8100, to: 8199 });
-    expect(resolvePreviewOrigins(parsed({}), ctx()).tiers).toEqual([1, 5]);
+    // no `portPool` → the built-in default range is tier 3 (see "default pool" below)
+    expect(resolvePreviewOrigins(parsed({}), ctx()).tiers).toEqual([1, 3, 5]);
+    expect(resolvePreviewOrigins(parsed({ portPool: "off" }), ctx()).tiers).toEqual([1, 5]);
   });
 
   it("E4: pool must be disjoint from dashboard/piPort/TLS/model-proxy ports", () => {
@@ -257,5 +261,101 @@ describe("previewOriginsConfigChanged / E9 live re-evaluation", () => {
     expect(previewOriginsConfigChanged(a, b)).toBe(true);
     expect(b.wildcard).toBeUndefined();
     expect(previewOriginsConfigChanged(b, a)).toBe(true);
+  });
+});
+
+describe("default pool (test-plan #RE1)", () => {
+  const parsed = (o: unknown) => parsePreviewOrigins(o).value;
+  const resolve = (o: unknown, over: Partial<PreviewOriginsContext> = {}) => resolvePreviewOrigins(parsed(o), ctx(over));
+
+  it("PREVIEW_POOL_DEFAULT is exactly the 100-port cap", () => {
+    expect(PREVIEW_POOL_DEFAULT).toBe("18600-18699");
+  });
+
+  it("absent previewOrigins / absent portPool → default range, boot line marks it (default)", () => {
+    for (const raw of [undefined, {}, { enabled: true }, { ipDnsSuffix: "sslip.io" }]) {
+      const r = resolve(raw);
+      expect(r.pool, JSON.stringify(raw)).toEqual({ from: 18600, to: 18699 });
+      expect(r.portPool).toBe("18600-18699");
+      expect(r.tiers).toContain(3);
+      expect(r.issues).toEqual([]);
+    }
+    expect(formatTierSet(resolve(undefined))).toBe("1, 3(18600-18699 default), 5");
+  });
+
+  it("an explicit range replaces the default and is not marked (default), even when equal to it", () => {
+    const r = resolve({ portPool: "8100-8199" });
+    expect(r.pool).toEqual({ from: 8100, to: 8199 });
+    expect(formatTierSet(r)).toBe("1, 3(8100-8199), 5");
+    expect(formatTierSet(resolve({ portPool: "18600-18699" }))).toBe("1, 3(18600-18699), 5");
+  });
+
+  it('"off" → portPool:false, no issue, no pool, NO fallback to the default', () => {
+    const p = parsePreviewOrigins({ portPool: "off" });
+    expect(p.value.portPool).toBe(false);
+    expect(p.issues).toEqual([]);
+    const r = resolvePreviewOrigins(p.value, ctx());
+    expect(r.pool).toBeUndefined();
+    expect(r.portPool).toBeUndefined();
+    expect(r.tiers).toEqual([1, 5]);
+    expect(formatTierSet(r)).toBe("1, 5");
+  });
+
+  it("boundaries: 100 ports valid, 101 / <1024 / reversed / garbage → false + one issue line, no fallback", () => {
+    for (const ok of ["18600-18699", "18600-18600", "1024-1100"]) {
+      expect(parsePreviewOrigins({ portPool: ok }).value.portPool, ok).toBe(ok);
+    }
+    for (const bad of ["18600-18700", "1023-1100", "8200-8100", "garbage", "", 7, true, {}, null]) {
+      const p = parsePreviewOrigins({ portPool: bad });
+      expect(p.value.portPool, String(bad)).toBe(false);
+      expect(keysOf(p), String(bad)).toEqual(["liveServer.previewOrigins.portPool"]);
+      const r = resolvePreviewOrigins(p.value, ctx());
+      expect(r.pool, String(bad)).toBeUndefined();
+      expect(r.tiers, String(bad)).toEqual([1, 5]);
+    }
+    expect(parsePreviewOrigins({}).value.portPool).toBeUndefined();
+  });
+
+  it("enabled:false → no tiers, but a valid/default range stays populated (preview-shaped)", () => {
+    const off = resolve({ enabled: false });
+    expect(off.tiers).toEqual([]);
+    expect(off.pool).toEqual({ from: 18600, to: 18699 });
+    const offOff = resolve({ enabled: false, portPool: "off" });
+    expect(offOff.pool).toBeUndefined();
+  });
+
+  it("a reserved port inside the default range disables tier 3 and names the key; 18599 / 18700 keep it", () => {
+    const cases: [Partial<PreviewOriginsContext>, string][] = [
+      [{ port: 18600 }, "port"],
+      [{ port: 18650 }, "port"],
+      [{ port: 18699 }, "port"],
+      [{ piPort: 18650 }, "piPort"],
+      [{ tlsPort: 18699 }, "tls.port"],
+      [{ modelProxyPort: 18600 }, "modelProxy.secondPort"],
+    ];
+    for (const [over, key] of cases) {
+      const r = resolve({}, over);
+      expect(r.pool, key).toBeUndefined();
+      expect(r.portPool, key).toBeUndefined();
+      expect(r.tiers, key).toEqual([1, 5]);
+      expect(keysOf(r), key).toEqual([key]);
+      expect(r.issues[0].message).toContain("tier 3 (port pool) disabled");
+    }
+    for (const over of [{ port: 18599 }, { port: 18700 }, { piPort: 18599 }, { tlsPort: 18700 }, { modelProxyPort: 18599 }]) {
+      const r = resolve({}, over);
+      expect(r.pool, JSON.stringify(over)).toEqual({ from: 18600, to: 18699 });
+      expect(r.issues).toEqual([]);
+    }
+  });
+
+  it("an explicit range is not subject to the default's collision: a port in 18600-18699 is fine under `8100-8199`", () => {
+    expect(resolve({ portPool: "8100-8199" }, { port: 18650 }).pool).toEqual({ from: 8100, to: 8199 });
+  });
+
+  it("previewOriginsConfigChanged sees default → off and default → explicit", () => {
+    const d = resolve({});
+    expect(previewOriginsConfigChanged(d, resolve({}))).toBe(false);
+    expect(previewOriginsConfigChanged(d, resolve({ portPool: "off" }))).toBe(true);
+    expect(previewOriginsConfigChanged(d, resolve({ portPool: "18600-18699" }))).toBe(true);
   });
 });

@@ -10,11 +10,11 @@
  */
 import type { DashboardEvent } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { describe, expect, it } from "vitest";
-import { createSubagentsPolicyRegistry } from "../../__tests__/setup/subagents-reducer-slice.js";
+import { createFixturePolicyRegistry } from "../../__tests__/setup/fixture-plugin-slice.js";
 import type { StoredEvent } from "../../persistence/memory-event-store.js";
 import { findBackfillOpenToolCalls, findOpenToolCalls as findOpenToolCallsRaw, type ToolIdentityResolver } from "../open-tool-calls.js";
 
-const registry = createSubagentsPolicyRegistry();
+const registry = createFixturePolicyRegistry();
 const resolveIdentity: ToolIdentityResolver = (toolName, update) =>
   registry.resolveToolStorePolicy(toolName)?.identity?.(update);
 const findOpenToolCalls = (events: StoredEvent[]) => findOpenToolCallsRaw(events, resolveIdentity);

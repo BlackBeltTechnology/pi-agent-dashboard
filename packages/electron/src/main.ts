@@ -95,7 +95,7 @@ log("Importing lib modules...");
 import fs from "node:fs";
 import { isProcessAlive } from "@blackbelt-technology/pi-dashboard-shared/platform/process.js";
 import { handleCheckForUpdates, setupAppMenu, showDoctorDialog } from "./lib/app-menu.js";
-import { downloadAndInstall, initAutoUpdater, quitAndInstall } from "./lib/app-updater.js";
+import { canInstallUpdate, downloadAndInstall, initAutoUpdater, quitAndInstall } from "./lib/app-updater.js";
 import { createAttachEvaluator } from "./lib/attach-evaluation.js";
 import { registerBundledBridgeExtension } from "./lib/bridge-register.js";
 import { startBrowserHost } from "./lib/browser-host/electron-main.js";
@@ -132,6 +132,7 @@ import {
 import { type ServerWindowsHandle, startServerWindows } from "./lib/server-windows-main.js";
 import { createTray, destroyTray, type TrayOwnership } from "./lib/tray.js";
 import { startUpdateChecker } from "./lib/update-checker.js";
+import { showUpdateFailureDialog } from "./lib/update-dialogs.js";
 import { notifyUpdatesAvailable } from "./lib/update-notifier.js";
 import { loadWindowState, saveWindowState } from "./lib/window-state.js";
 import { addDismissedVersionSkew, readDismissedVersionSkews, readModeFile } from "./lib/wizard-state.js";
@@ -673,9 +674,10 @@ function startUpdaters(): void {
         buttons: ["Download", "Later"],
         defaultId: 0,
       }).then(({ response }) => {
-        // autoDownload is disabled; consent triggers the download. The
-        // update-downloaded handler below applies it via quitAndInstall().
-        if (response === 0) downloadAndInstall();
+        // autoDownload is disabled; consent starts an update attempt for this
+        // version. The update-downloaded handler below applies it via
+        // quitAndInstall(); a failure surfaces through onDownloadError.
+        if (response === 0) downloadAndInstall(version);
       });
     },
     onUpdateDownloaded: (version) => {
@@ -686,7 +688,9 @@ function startUpdaters(): void {
         buttons: ["Restart Now", "Later"],
         defaultId: 0,
       }).then(({ response }) => {
-        if (response === 0) {
+        // The dialog can outlive its attempt (macOS staging failure, a newer
+        // Download): act only while that attempt can still install.
+        if (response === 0 && canInstallUpdate()) {
           // Let quitAndInstall's app.quit() through the quit guard + close handler.
           isQuitting = true;
           quitAndInstall();
@@ -696,6 +700,18 @@ function startUpdaters(): void {
     // Errors are logged with a severity tier inside app-updater's error
     // listener (electron-main.log); no user-facing dialog for background checks.
     onError: () => {},
+    // A consented attempt failed (download, macOS staging or quitAndInstall):
+    // tell the user once. Undo the "Restart Now" quitting state so closing the
+    // window hides to tray again. See change: add-macos-update-zip (D5).
+    onDownloadError: (info) => {
+      showUpdateFailureDialog(info, {
+        showMessageBox: (options) => dialog.showMessageBox(options),
+        openExternal: safeOpenExternal,
+        resetQuitState: () => {
+          isQuitting = false;
+        },
+      }).catch((err: unknown) => log(`update failure dialog failed: ${err instanceof Error ? err.message : String(err)}`));
+    },
   });
 }
 

@@ -153,6 +153,10 @@ export interface DiscoveredAutomation {
   valid: boolean;
   /** Human-readable validation error when `!valid`. */
   error?: string;
+  /** Card summary of the single action, computed on the server by the action's
+   *  contribution `summarize`. Absent → the board shows the action kind.
+   *  See change: externalize-flows-and-subagents (C9). */
+  actionSummary?: string;
 }
 
 /** Run status surfaced in the Triage list. `stopped` is a terminal state

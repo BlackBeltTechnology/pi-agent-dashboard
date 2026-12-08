@@ -1,0 +1,94 @@
+{
+  "name": "@blackbelt-technology/pi-dashboard-codegraph-plugin",
+  "version": "0.12.1",
+  "description": "Dashboard plugin for the CodeGraph code plane: a global Code Graph settings section (binary resolution ladder, resolved path/version, Install CodeGraph) and a per-folder section + dialog (per-worktree index freshness, init / sync / force-reindex). Talks to the CodeGraph CLI only through the codegraph-driver.",
+  "keywords": [
+    "pi-dashboard-plugin"
+  ],
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/BlackBeltTechnology/pi-agent-dashboard",
+    "directory": "packages/codegraph-plugin"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/client/index.tsx",
+      "default": "./src/client/index.tsx"
+    },
+    "./client": {
+      "types": "./src/client/index.tsx",
+      "default": "./src/client/index.tsx"
+    },
+    "./server": {
+      "types": "./src/server/index.ts",
+      "default": "./src/server/index.ts"
+    }
+  },
+  "files": [
+    "src/",
+    "README.md",
+    "!**/AGENTS.md",
+    "!**/*.AGENTS.md",
+    "!**/__tests__",
+    "!**/*.test.ts",
+    "!**/*.test.tsx"
+  ],
+  "pi-dashboard-plugin": {
+    "id": "codegraph",
+    "displayName": "Code Graph",
+    "i18nCatalog": "catalog",
+    "priority": 110,
+    "client": "./src/client/index.tsx",
+    "server": "./src/server/index.ts",
+    "claims": [
+      {
+        "slot": "sidebar-folder-section",
+        "component": "CodegraphFolderSection"
+      },
+      {
+        "slot": "worktree-card-section",
+        "component": "CodegraphFolderSection"
+      },
+      {
+        "slot": "shell-overlay-route",
+        "component": "CodegraphFolderClaim",
+        "module": "./src/client/CodegraphFolderClaim.tsx",
+        "path": "/folder/:encodedCwd/codegraph",
+        "depth": 2,
+        "parentPath": "/folder/:encodedCwd"
+      },
+      {
+        "slot": "settings-section",
+        "component": "CodegraphSettingsClaim",
+        "module": "./src/client/CodegraphSettingsClaim.tsx"
+      }
+    ]
+  },
+  "peerDependencies": {
+    "fastify": "^5.0.0",
+    "react": ">=18.0.0",
+    "react-dom": ">=18.0.0",
+    "wouter": ">=3.0.0"
+  },
+  "dependencies": {
+    "@fastify/rate-limit": "^11.2.0",
+    "@blackbelt-technology/dashboard-plugin-runtime": "^0.12.1",
+    "@blackbelt-technology/pi-dashboard-codegraph-driver": "^0.12.1",
+    "@blackbelt-technology/pi-dashboard-shared": "^0.12.1",
+    "@mdi/js": "^7.4.47",
+    "@mdi/react": "^1.6.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "fastify": "^5.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "wouter": "^3.9.0"
+  }
+}

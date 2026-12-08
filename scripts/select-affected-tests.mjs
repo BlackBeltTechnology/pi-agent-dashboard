@@ -3,7 +3,13 @@
  * Affected-test selector CLI (change: speed-up-ci-affected-tests).
  *
  *   node scripts/select-affected-tests.mjs --base <ref> [--merge-base] [--head <ref>] --out selection.json
- *   node scripts/select-affected-tests.mjs --full [--reason <text>] --out selection.json
+ *   node scripts/select-affected-tests.mjs --full [--include-slow-tier] [--reason <text>] --out selection.json
+ *   node scripts/select-affected-tests.mjs --full --base <ref> [--merge-base] [--reason <text>] --out selection.json
+ *
+ * The slow tier (scripts/test-selection/slow-tier.json) is kept in a selection only when edited by the diff,
+ * with `--include-slow-tier` (nightly, workflow_dispatch), or when a selector failure forced the full run.
+ * `--full --base …` (the `ci:full` label) resolves the diff so a PR's edited slow files still run; an
+ * unresolvable base is a selector failure (fail open). See change: purge-low-signal-tests (D4).
  *
  * Writes the selection JSON (mode, reason, per-file layer, shard assignment,
  * real-process + packaging-scenario sets, audit lists) and, when
@@ -13,6 +19,7 @@
  * the workflow to fall back to `vitest --shard` over everything.
  *
  * Test hooks: SELECT_AFFECTED_TEST_THROW=1 throws before enumeration (test-plan X2);
+ * SELECT_AFFECTED_GRAPH_THROW=1 fails the graph build only (purge-low-signal-tests X3);
  * SELECT_AFFECTED_DATA_DIR points the rule files at another directory.
  */
 import { execFileSync } from "node:child_process";
@@ -27,10 +34,11 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.join(HERE, "test-selection");
 
 function parseArgs(argv) {
-  const args = { full: false, mergeBase: false, head: "HEAD", out: "selection.json", cwd: process.cwd() };
+  const args = { full: false, includeSlowTier: false, mergeBase: false, head: "HEAD", out: "selection.json", cwd: process.cwd() };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--full") args.full = true;
+    else if (a === "--include-slow-tier") args.includeSlowTier = true;
     else if (a === "--merge-base") args.mergeBase = true;
     else if (a === "--base") args.base = argv[++i];
     else if (a === "--head") args.head = argv[++i];
@@ -72,6 +80,7 @@ export function loadData(dir = DATA_DIR) {
     triggers: strict("triggers.json", "object"),
     coveredElsewhere: strict("covered-elsewhere.json", "array"),
     slowTier: strict("slow-tier.json", "array"),
+    triggerOnly: strict("trigger-only.json", "array"),
   };
 }
 
@@ -123,6 +132,7 @@ export function unenumeratedFull(reason, root = process.cwd()) {
     leafErrors: [],
     openEdges: [],
     slowTierDeselected: [],
+    triggerOnlySkipped: [],
     unknownTimingShare: 0,
   };
 }
@@ -142,6 +152,7 @@ export function renderSummary(sel) {
     ["package fallback", c.packageFallback ?? 0],
     ["trigger map", c.triggerMap ?? 0],
     ["slow-tier deselections", c.slowTierDeselected ?? 0],
+    ["trigger-only skips", c.triggerOnlySkipped ?? 0],
   ];
   const selectedCount = Object.keys(sel.selected ?? {}).length;
   return [
@@ -171,6 +182,9 @@ export function renderSummary(sel) {
     "### Slow-tier deselections",
     list(sel.slowTierDeselected),
     "",
+    "### Trigger-only skips (always-run skipped, no other layer selected)",
+    list(sel.triggerOnlySkipped ?? []),
+    "",
   ].join("\n");
 }
 
@@ -185,13 +199,29 @@ export async function main(argv = process.argv.slice(2)) {
   }
   if (!selection) {
     try {
-      const diff = args.full ? { full: args.reason || "--full requested" } : resolveDiff({ base: args.base, head: args.head, cwd: args.cwd, mergeBase: args.mergeBase });
+      // Diff + why the run is full. `failure` is a selector failure (unresolvable base, graph or data error):
+      // such a full run keeps the slow tier (fail open). A requested full run (`--full`) does not.
+      let changed = [];
+      let base = null;
+      let failure = null;
+      let requestedFull = null;
+      if (args.full) requestedFull = args.reason || "--full requested";
+      if (!args.full || args.base) {
+        const diff = resolveDiff({ base: args.base, head: args.head, cwd: args.cwd, mergeBase: args.mergeBase });
+        if (diff.full) failure = diff.full;
+        else {
+          changed = diff.changed;
+          base = diff.base;
+        }
+      }
       if (process.env.SELECT_AFFECTED_TEST_THROW === "1") throw new Error("forced by SELECT_AFFECTED_TEST_THROW");
       const { buildTestIndex } = await import("./test-selection/graph.mjs");
+      const withGraph = !args.full && !failure;
       let index;
       let graphError = null;
       try {
-        index = await buildTestIndex({ root: args.cwd, withGraph: !diff.full });
+        if (withGraph && process.env.SELECT_AFFECTED_GRAPH_THROW === "1") throw new Error("forced by SELECT_AFFECTED_GRAPH_THROW");
+        index = await buildTestIndex({ root: args.cwd, withGraph });
       } catch (e) {
         graphError = `selector error: graph build failed: ${String(e?.message ?? e).split("\n")[0]}`;
         index = await buildTestIndex({ root: args.cwd, withGraph: false });
@@ -204,16 +234,19 @@ export async function main(argv = process.argv.slice(2)) {
       } catch (e) {
         dataError = `selector error: ${e.message}`;
       }
+      const failureReason = graphError ?? dataError ?? failure;
       selection = decide({
-        changed: diff.changed ?? [],
-        forceFull: graphError ?? dataError ?? diff.full ?? null,
+        changed,
+        forceFull: failureReason ?? requestedFull,
+        failureForced: failureReason != null,
+        includeSlowTier: args.includeSlowTier,
         index,
         data,
         timings: readJson(path.join(dataDir, "timings.json"), {}),
         budgetFiles: scanBudgetFiles(args.cwd),
       });
       selection.enumerated = true;
-      selection.base = diff.base ?? null;
+      selection.base = base;
       selection.graphMs = index.ms;
     } catch (e) {
       selection = unenumeratedFull(`selector error: ${String(e?.message ?? e).split("\n")[0]}`, args.cwd);

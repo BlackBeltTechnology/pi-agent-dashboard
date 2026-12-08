@@ -10,3 +10,9 @@ Ratcheting baseline for `check-plugin-boundary.mjs`: `{ "rows": [...] }`, one ro
 See change: decouple-plugins-from-core.
 
 Phase 3A: AgentToolRenderer prod + test rows removed (renderer moved into the plugin); one `integration-keep` test row added for the vitest setup file `packages/client/src/test-support/subagents-reducer-slice.ts` → subagents-plugin. See change: decouple-plugins-from-core (tasks 4.3, 4.4).
+
+Removed `custom-event-groups.ts` `^pi-flows-help$` row (the flows group is declared in the flows manifest `eventGroups`). See change: externalize-flows-and-subagents.
+
+externalize-flows-and-subagents (task 5.6): the 5 `integration-keep` rows targeting flows/subagents are deleted; the moved flows→automation finalize test adds one `integration-keep` row (21 rows: prod 0 / test 20 / pkg 1; the removal tree drops the flows-owned row → 20). No row targets either externalized plugin (X6, `check-plugin-boundary.test.mjs`).
+
+enforce-plugin-boundary-in-ci: edge-row `disposition` now `integration-keep` | `fix` only (gate validates; integration-keep only on test edges + devDependencies pkg edges). New `pluginLiteralRows` list `{file, literal, count, reason, disposition: keep|fix}` keyed `(file, literal)`: seeded 265 rows / 76 files / 343 occurrences, all `fix` (debt; `--strict` on develop + nightly is red until paid down). Debt only shrinks on PRs (`--debt-base`): never add a `fix` row or raise a `fix` count; a reasoned `keep` row is the reviewed escape. See change: enforce-plugin-boundary-in-ci.

@@ -7,6 +7,7 @@
  *
  * See change: render-nested-tool-calls (D1).
  */
+import { useSlotClaimsVersion, useSlotRegistryOrNull } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import { mdiAlertCircle, mdiCheck, mdiChevronDown, mdiChevronRight, mdiLoading, mdiMinusCircleOutline } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import { useState } from "react";
@@ -41,13 +42,15 @@ const STATUS_CLASS: Record<NestedCallState["status"], string> = {
 const INDENT_PX = 12;
 
 function NestedCallRow({ entry, depth, sessionId }: { entry: NestedCallState; depth: number; sessionId?: string }) {
+  useSlotClaimsVersion();
+  const registry = useSlotRegistryOrNull();
   const [open, setOpen] = useState(false);
   const [showFull, setShowFull] = useState(false);
   const full = useToolFullResult(sessionId, entry.id);
   const truncated = typeof entry.result === "string" && entry.result.startsWith(TRUNCATION_MARKER_PREFIX) && !!sessionId;
   const body = showFull && full.result != null ? full.result : entry.result;
   const hasBody = body !== undefined || entry.error !== undefined;
-  const summary = getSummary(entry.name, entry.args);
+  const summary = getSummary(entry.name, entry.args, registry);
 
   return (
     <li

@@ -2,7 +2,7 @@
 # ---------------------------------------------------------------------------
 # pi-dashboard all-in-one image.
 #
-# Stage `base`  — Debian Bookworm + Node 26 LTS, system tools, zrok.
+# Stage `base`  — Debian Bookworm + Node 26 LTS, system tools, zrok, optional CodeGraph.
 # Stage `app`   — non-root `pi` user, global pi agent, built dashboard, cleanup.
 #
 # Debian (glibc), NOT Alpine (musl): node-pty needs glibc for correct PTY
@@ -62,6 +62,27 @@ RUN set -eux; \
     zrok2 version; \
     zrok version
 
+# 1.3a CodeGraph code plane (OPT-IN; change: add-codegraph-code-plane, design D7). Lean default
+# image: with CODEGRAPH_ENABLED=0 (default) nothing is installed and the code plane is a clean
+# no-op. Build with `--build-arg CODEGRAPH_ENABLED=1` for a fat image carrying a pinned
+# `codegraph` on PATH (ladder rung 2) — no runtime network dependency, air-gap friendly.
+# `npm install -g` (arch auto, same mechanism as pi/openspec below) was chosen over a zrok-style
+# tarball: CodeGraph publishes per-arch npm packages, not single-file release assets.
+# Telemetry is DEFENCE-IN-DEPTH here (the driver's spawn env already sets CODEGRAPH_TELEMETRY=0 for
+# every install shape): the ENV is unconditional (harmless when the binary is absent) and
+# `codegraph telemetry off` persists the choice. `.codegraph/` lives in the mounted workspace
+# (no extra VOLUME) and CodeGraph self-ignores it via `.codegraph/.gitignore`.
+ARG CODEGRAPH_ENABLED=0
+ARG CODEGRAPH_VERSION=1.6.7
+ENV CODEGRAPH_TELEMETRY=0 \
+    CODEGRAPH_NO_DAEMON=1
+RUN set -eux; \
+    if [ "${CODEGRAPH_ENABLED}" = "1" ]; then \
+      npm install -g "@colbymchenry/codegraph@${CODEGRAPH_VERSION}"; \
+      codegraph telemetry off; \
+      codegraph version; \
+    fi
+
 # 1.3b GitHub CLI (pinned). Spawned/probed by the dashboard git panel.
 RUN set -eux; \
     deb_arch="$(dpkg --print-architecture)"; \
@@ -113,7 +134,7 @@ RUN if getent passwd 1000 >/dev/null; then userdel -r "$(getent passwd 1000 | cu
 # 1.4 Global pi coding agent + openspec (spawned/probed by the dashboard).
 # Install must be fatal; the version probes stay non-fatal (grouped so a
 # non-zero `--version` can't mask an `npm install -g` failure).
-RUN npm install -g @earendil-works/pi-coding-agent@1.7.0 openspec \
+RUN npm install -g @earendil-works/pi-coding-agent@1.8.0 openspec \
  && { pi --version || true; } \
  && { openspec --version || true; }
 

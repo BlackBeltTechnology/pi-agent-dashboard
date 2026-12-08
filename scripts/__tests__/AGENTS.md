@@ -4,9 +4,12 @@ Vitest tests for `scripts/*.mjs`. One row per file. Split out of `scripts/AGENTS
 
 | File | Purpose |
 |------|---------|
+| `announce-release.test.mjs` | `announce-release.mjs` (#E7, #X11–#X16): stub `gh` on PATH logs argv, in-process HTTP stub as webhook counts requests; tag validation before gh, draft/prerelease/missing refused with 0 posts, unset secret skips, one POST with `allowed_mentions {parse: []}`, Discord 500 exits non-zero without leaking the token. See change: release-pipeline-followups-0-12. |
 | `anti-slop-suite-contract.test.mjs` | Static L1 contract over `packages/anti-slop` skill suite + dashboard adapter. → see `anti-slop-suite-contract.test.mjs.AGENTS.md` |
+| `assert-blender-real-executed.test.mjs` | Child-process tests on tmp vitest reports (#E43–#E45). See change: rehearse-runtime-asset-matrix. |
 | `assert-bundled-plugins-complete.test.mjs` | Vitest unit tests for packages/electron/scripts/assert-bun… → see `assert-bundled-plugins-complete.test.mjs.AGENTS.md` |
 | `assert-bundled-server-plugin-load.test.mjs` | Tests for the bundled-server plugin-load gate: |
+| `blender-real-gate.test.mjs` | `runGate` with recording git fake + tmp `GITHUB_OUTPUT` (#E39–#E42). See change: rehearse-runtime-asset-matrix. |
 | `budget-assertions.test.mjs` | Tests for the blocking budget guard (incl. the whole-tree strict wrapper). → see `budget-assertions.test.mjs.AGENTS.md` |
 | `budget-helper-wiring.test.mjs` | L-37 static contract: each D3 helper in `TARGETS` exists; blocking file + `.budget.` sibling both import it; neither re-declares a name it exports; `budgetOnly` lists budget files with no blocking caller. Rows: the 16 D3 named targets (servers, extension, client, scripts, agent-teams, untrusted-content-guard); implements design D3 / task 15.7. See change: migrate-budget-assertions |
 | `budget-lane.test.mjs` | `check-budget-lane.mjs` wrapper + fixtures. → see `budget-lane.test.mjs.AGENTS.md` |
@@ -14,11 +17,14 @@ Vitest tests for `scripts/*.mjs`. One row per file. Split out of `scripts/AGENTS
 | `budget-server-ao.test.mjs` | Static checks on the real tree, group 3 server `a`–`o` half (A-20/A-25): REWRITE cases hold no `Date.now()`/`performance.now()` bound and keep the discriminating outcome; every MOVE/SPLIT/COPY bound leaves the blocking file and reappears unchanged in its `*.budget.test.ts` sibling; no env gate in budget files. See change: migrate-budget-assertions |
 | `budget-server-pz.test.mjs` | Static checks on the real tree, group 3 server `p`–`z` half: A-17 `PI_BENCH` gate dropped from moved benches; A-22 plugin-ws-route 1001 blocking + 1 s budget copy; A-25 REWRITE cases hold no elapsed upper bound. See change: migrate-budget-assertions |
 | `budget-server-subdirs.test.mjs` | Static A-20 check, group 4: `fit-worker-pool-fallback.test.ts` holds no `HUNG` race/clock, asserts `settled`, no budget sibling (the no-allow-list check lives in `budget-assertions.test.mjs`, E58: no other test names the guard). See change: migrate-budget-assertions |
+| `build-plugin-client.test.mjs` | Pure `rewriteManifest`/`lazyModulesOf`; flows+subagents manifests carry `hostApi ^2.7.0`, `clientBundle`, `clientStyles`, `files` has `dist/client/`, workspace modules stay `./src/client/`. See change: externalize-flows-and-subagents (6.1). |
 | `build-runtime-canary.test.mjs` | Builds canary + variants via SDK preset; artifact shape (#E95). → see `build-runtime-canary.mjs.AGENTS.md` |
 | `check-kb-dist-fresh.test.mjs` | C1 (fix-kb-eval-measurement-integrity): fault-injection vi… → see `check-kb-dist-fresh.test.mjs.AGENTS.md` |
 | `check-mockups.test.mjs` | → `__tests__/check-mockups.test.mjs.AGENTS.md` |
 | `check-pi-settings-paths.test.mjs` | Drives `absoluteSourceViolations`, `emptyFilterViolations` and `main` directly… → see `check-pi-settings-paths.test.mjs.AGENTS.md` |
-| `check-plugin-boundary.test.mjs` | `check-plugin-boundary.mjs` CLI on tmp `packages/*` trees (test-plan #E1–#E8) + r… → see `check-plugin-boundary.test.mjs.AGENTS.md` |
+| `check-flows-boundary.test.mjs` | `check-flows-boundary.mjs` on tmp trees (#X7): each planted shape fails with file:line, plugin packages/tests/generated exempt, comments pass, reasoned allowlist row passes, stale row reported, empty reason = exit 2, real tree clean. See change: externalize-flows-and-subagents. |
+| `check-plugin-boundary.test.mjs` | `check-plugin-boundary.mjs` CLI on tmp `packages/*` trees (test-plan #E1–#E8); slow tier. Real-tree blocks moved out… → see `check-plugin-boundary.test.mjs.AGENTS.md` |
+| `check-plugin-boundary-literals.test.mjs` | Gate CLI on tmp trees, concurrent async spawns (<10 s, #P2): plugin-literal forms (#E1–#E8), unique ids (#E9), counted `pluginLiteralRows` + validation (#E10–#E13), edge dispositions (#E16–#E17), `--strict` (#E14–#E15), `--debt-base` (#E18–#E19, #X2). Trigger-only. See change: enforce-plugin-boundary-in-ci. |
 | `check-subagent-boundary.test.mjs` | `check-subagent-boundary.mjs` CLI on tmp trees (#E39: `subagent_*` case, prose, SUBAGENTSTATE, allowlisted… → see `check-subagent-boundary.test.mjs.AGENTS.md` |
 | `client-sinks.test.mjs` | `check-client-sinks.mjs` tests. See change: harden-client-sinks. |
 | `discord-release-announce.test.mjs` | → see `discord-release-announce.test.mjs.AGENTS.md` |
@@ -63,8 +69,9 @@ Vitest tests for `scripts/*.mjs`. One row per file. Split out of `scripts/AGENTS
 | `helpers/client-run.mjs` | Client isolate gate runner: `REPO_ROOT`, `config`, `adopted`, `ISOLATED_BASELINE_MS`, `childEnv` (drops lane var, `CI: ""`), `runClient`. See change: migrate-budget-assertions. |
 | `helpers/coverage-report-run.mjs` | Shared constants + `runCoverage` for live `test:coverage` scenarios (blocking + budget copy). See change: migrate-budget-assertions. |
 | `helpers/fixture-dashboard-server.mjs` | Standalone fixture `/api/health` server (modes dashboard/wrong-pid/no-pid/recovery/foreign-html/hung). |
-| `helpers/spec-collateral-fixtures.mjs` | `spec`, `run`, `SCRIPT`, `createFixtureStore()` for `spec-collateral` CLI tests (blocking + budget copy). See change: migrate-budget-assertions. |
-| `merge-latest-mac.test.mjs` | Covers test-plan U6 for `merge-latest-mac.py`: the `minimu… → see `merge-latest-mac.test.mjs.AGENTS.md` |
+| `helpers/spec-collateral-fixtures.mjs` | `spec`, `run`, `SCRIPT`, `createFixtureStore()` for the `spec-collateral.mjs` wrapper CLI budget test (blocking cases moved to `packages/openspec-pipeline`). See change: migrate-budget-assertions. |
+| `make-removal-tree.test.mjs` | `make-removal-tree.mjs`: pure transforms (`dropClientDeps`, `dropBundledPlugins`, `dropAllowlistRows`, `dropPublishEntries`) + a copy-only real run (no lockfile/registry/git) yields a tree without either plugin package. See change: externalize-flows-and-subagents (task 5.7). |
+| `merge-latest-yml.test.mjs` | `merge-latest-yml.py`: macOS U6 gate + golden (E4), Windows x64-first merge (E1–E5), `--verify` (E6, X1–X9)… → see `merge-latest-yml.test.mjs.AGENTS.md` |
 | `qa-pack-fixture-plugin.test.mjs` | Tests `qa/scripts/pack-fixture-plugin.mjs`. |
 | `qa-dist-only-scripts.test.mjs` | Guards QA 47–51, #E103. → `__tests__/qa-dist-only-scripts.test.mjs.AGENTS.md` |
 | `seed-settings-compaction.test.mjs` | Unit tests for the e2e-only `compaction.keepRecentTokens`… → see `seed-settings-compaction.test.mjs.AGENTS.md` |
@@ -74,6 +81,8 @@ Vitest tests for `scripts/*.mjs`. One row per file. Split out of `scripts/AGENTS
 | `select-affected-tests-cli.test.mjs` | Selector CLI (X2–X8) → see `select-affected-tests-cli.test.mjs.AGENTS.md` |
 | `select-affected-tests-graph.test.mjs` | Real-tree graph build (X1, P1). → see `select-affected-tests-graph.test.mjs.AGENTS.md` |
 | `select-affected-tests-graph.budget.test.mjs` | Budget lane: P1 graph build < 90 s via `helpers/build-test-index.mjs`, moved whole (B-scripts-13). See change: migrate-budget-assertions. |
+| `slow-tier-args.test.mjs` | `slow-tier-args.mjs` over fixture workspaces (E1–E7, X1). → see `slow-tier-args.test.mjs.AGENTS.md` |
+| `slow-tier-lane.test.mjs` | Real-tree lane collection (E8, E9), switch-assignment scan (E11, E12), `check-slow-tier-lane.mjs` fixtures (E22–E24, E26, X4). → see `slow-tier-lane.test.mjs.AGENTS.md` |
 | `test-selection-data.test.mjs` | Selection data contract (E29). → see `test-selection-data.test.mjs.AGENTS.md` |
 | `fixed-tick-waits.test.mjs` | Guard tests + vitest wrapper for `check-fixed-tick-waits.m… → see `fixed-tick-waits.test.mjs.AGENTS.md` |
 | `fixed-tick-waits.budget.test.mjs` | Budget lane: P3 analyser over client suite < 2 s, moved whole (B-scripts-10). See change: migrate-budget-assertions. |
@@ -94,15 +103,13 @@ Vitest tests for `scripts/*.mjs`. One row per file. Split out of `scripts/AGENTS
 | `nightly-verdaccio-publish.test.mjs` | Vitest unit tests for scripts/nightly-verdaccio-publish.mj… → see `nightly-verdaccio-publish.test.mjs.AGENTS.md` |
 | `qa-smoke-guards.test.mjs` | Fault-injects the clean-prefix QA smoke (`qa/tests/35-plugin-install-load.sh`) by stubbing… → see `qa-smoke-guards.test.mjs.AGENTS.md` |
 | `prune-memory-backups.test.mjs` | Pins `planPrune` selection + `prune` IO for the hermes store trim. → see `prune-memory-backups.test.mjs.AGENTS.md` |
+| `publish-win-metadata-steps.test.mjs` | Runs the two Windows `run:` blocks extracted from `publish.yml` `github-release` under bash >= 4 + `set -euo pipefail`: no Windows artifacts → both exit 0 (#E8); x64+arm64 legs → one `latest.yml` left, verify exit 0 (#E9). bash>=4/pyyaml required under CI, skip locally. Fixture goldens: `fixtures/merge-latest-yml/mac-golden/`. See change: release-pipeline-followups-0-12. |
 | `rebuild-scripts-gate.test.mjs` | X5 fault injection: `rebuild-restart.sh` + `rebuild-and-restart.sh` run the se… → see `rebuild-scripts-gate.test.mjs.AGENTS.md` |
 | `repair-meta-source.test.mjs` | Vitest unit tests for repair-meta-source.mjs. Asserts source:"dashboard" → cleaned (o… → see `repair-meta-source.test.mjs.AGENTS.md` |
 | `review-changes-parser.test.mjs` | Vitest unit tests for parseFindings + splitFindings (.pi/s… → see `review-changes-parser.test.mjs.AGENTS.md` |
 | `settings-kit-guard.test.mjs` | Settings-kit ratchet tests: per-kind counts + negatives (#… → see `settings-kit-guard.test.mjs.AGENTS.md` |
 | `severity-literal-guard.test.mjs` | Static guard: no raw `red-<NN(N)>` Tailwind literal (2- or… → see `severity-literal-guard.test.mjs.AGENTS.md` |
-| `ship-it-manifest.test.mjs` | Vitest unit tests for ship-it `manifest.ts` (`.pi/skills/ship-it/scripts/`). → see `ship-it-manifest.test.mjs.AGENTS.md` |
-| `ship-it-no-weakening.test.mjs` | Vitest unit tests for ship-it `no-weakening.ts` assertNoWeakening. → see `ship-it-no-weakening.test.mjs.AGENTS.md` |
 | `skill-frontmatter.test.mjs` | Vitest guard over every repo `**/SKILL.md` (skips node_modules/dist/worktrees). → see `skill-frontmatter.test.mjs.AGENTS.md` |
-| `spec-collateral.test.mjs` | L1 for `spec-collateral.mjs` (E1–E26, P1–P2, X1–X5). → see `spec-collateral.test.mjs.AGENTS.md` |
 | `spec-collateral.budget.test.mjs` | Budget lane: P2 700 specs × 8 reqs CLI < 10 s, moved whole (B-scripts-14). See change: migrate-budget-assertions. |
 | `sync-served-client.test.mjs` | E15/E16/X3/X4: the `sync-served-client.mjs` outcome table… → see `sync-served-client.test.mjs.AGENTS.md` |
 | `verify-release-deps-client-build-deps.test.mjs` | Vitest tests for the E7 client build-dep rules… → see `verify-release-deps-client-build-deps.test.mjs.AGENTS.md` |
@@ -115,6 +122,7 @@ Vitest tests for `scripts/*.mjs`. One row per file. Split out of `scripts/AGENTS
 | `test-up-oversubscribe-guard.test.mjs` | Vitest tests for the co-resident harness oversubscription… → see `test-up-oversubscribe-guard.test.mjs.AGENTS.md` |
 | `test-up-port-derivation.test.mjs` | Vitest tests for parallel-worktree test-harness port/project derivation. → see `test-up-port-derivation.test.mjs.AGENTS.md` |
 | `verify-published-imports.test.mjs` | Tests for `verify-published-imports.mjs`. Fixtures built i… → see `verify-published-imports.test.mjs.AGENTS.md` |
+| `plugin-boundary-real-tree.test.mjs` | Real-tree plugin-boundary wrapper: ONE gate spawn with `gateArgsFromEnv(process.env)` (`PLUGIN_BOUNDARY_STRICT=1` → `--strict`, intended red while `fix` debt remains; `PLUGIN_BOUNDARY_BASE` → `--debt-base`, fails closed). Holds the moved #E9 row ratchet, E46 flow-literal, X6 blocks + #E20–#E22, #X1. Trigger-only, <15 s (#P1). See change: enforce-plugin-boundary-in-ci. |
 | `patch-vendor-specifiers.test.mjs` | Tests for `patch-vendor-specifiers.mjs` (E6: 4-specifier re… → see `patch-vendor-specifiers.test.mjs.AGENTS.md` |
 | `root-packaging.test.mjs` | ci-level root tarball exclusion check (E14/E15). → see `root-packaging.test.mjs.AGENTS.md` |
 | `release-lock.test.mjs` | Tests for release-lock rebase/audit/fetch/lint + post-bundle assertion (E1–E12, E18, E19, X1, X2). See change: pin-electron-bundle-dependency-tree. |

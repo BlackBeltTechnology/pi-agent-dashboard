@@ -1,7 +1,7 @@
 /**
- * Shared fixtures for the `spec-collateral.mjs` CLI tests (blocking `spec-collateral.test.mjs`,
- * budget `spec-collateral.budget.test.mjs`): the spec-text builder, the CLI runner and a temp-dir
- * fixture store (`setup`/`teardown` are for beforeAll/afterAll).
+ * Fixtures for the `spec-collateral.mjs` wrapper CLI budget test (`spec-collateral.budget.test.mjs`;
+ * the blocking cases moved to packages/openspec-pipeline/src/__tests__/spec-collateral.test.ts): the
+ * spec-text builder, the CLI runner and a temp-dir fixture store (`setup`/`teardown` are for beforeAll/afterAll).
  *
  * See change: migrate-budget-assertions (B-scripts-14).
  */

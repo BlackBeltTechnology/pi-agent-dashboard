@@ -1,0 +1,14 @@
+{
+  "name": "decl-ok",
+  "pi-dashboard-plugin": {
+    "id": "decl-ok",
+    "displayName": "decl-ok",
+    "claims": [],
+    "server": "./server.mjs",
+    "routeTiers": [
+      { "method": "GET", "path": "/api/plugins/decl-ok/read", "tier": "observe" },
+      { "method": "GET", "path": "/api/config", "tier": "observe" }
+    ],
+    "mcpDenylist": [{ "pattern": "/api/plugins/decl-ok/", "reason": "fixture" }]
+  }
+}

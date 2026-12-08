@@ -70,9 +70,9 @@ jobs:
           FULL_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'ci:full') }}
         run: |
           if [ "$EVENT" = "workflow_dispatch" ]; then
-            node scripts/select-affected-tests.mjs --full --reason "workflow_dispatch" --out selection.json
+            node scripts/select-affected-tests.mjs --full --include-slow-tier --reason "workflow_dispatch" --out selection.json
           elif [ "$FULL_LABEL" = "true" ]; then
-            node scripts/select-affected-tests.mjs --full --reason "ci:full label on the pull request" --out selection.json
+            node scripts/select-affected-tests.mjs --full --base "origin/$BASE_REF" --merge-base --reason "ci:full label on the pull request" --out selection.json
           elif [ "$EVENT" = "pull_request" ]; then
             node scripts/select-affected-tests.mjs --base "origin/$BASE_REF" --merge-base --out selection.json
           else
@@ -145,6 +145,12 @@ jobs:
       # See change: stabilize-blocking-test-lanes (D5), migrate-budget-assertions (D12).
       - name: Budget assertion guard
         run: node scripts/check-budget-assertions.mjs
+      # Slow-tier lane check (blocking). The manifest scripts/test-selection/slow-tier.json is
+      # excluded from `test:parallel` on the command line (scripts/slow-tier-args.mjs); this proves
+      # the exclusion removes exactly the manifest, and that every entry meets the admission
+      # constraints; it compares both lane states itself. See change: purge-low-signal-tests (D6).
+      - name: Slow-tier lane check
+        run: node scripts/check-slow-tier-lane.mjs
       # Client sink guard: raw navigation / HTML / script sinks in browser-side
       # source must go through the safe-navigation chokepoints or a named
       # Trusted Types policy. See change: harden-client-sinks (D4).
@@ -303,8 +309,30 @@ jobs:
       - name: Assert the built client exists (bundle-budget tests need it)
         if: steps.shard.outputs.empty != 'true'
         run: test -f packages/client/dist/index.html || { echo "::error::packages/client/dist/index.html missing — bundle-budget tests would pass vacuously"; exit 1; }
+      # Plugin-boundary debt only shrinks on pull requests: when this shard runs the real-tree wrapper (or the
+      # selection is not enumerated), the wrapper reads the base allowlist for --debt-base. The base is the
+      # checked-out merge commit's first parent (HEAD^1), the exact snapshot this tree was built from, never the
+      # moving branch tip (a base that paid down debt after the merge would read as growth). The wrapper fails
+      # closed if the read fails. See change: enforce-plugin-boundary-in-ci (D3).
+      - name: Plugin-boundary base allowlist (pull requests)
+        if: github.event_name == 'pull_request' && steps.shard.outputs.empty != 'true'
+        run: |
+          if [ "${{ steps.shard.outputs.enumerated }}" != "true" ] || grep -qxF 'scripts/__tests__/plugin-boundary-real-tree.test.mjs' assigned.txt; then
+            # The shallow checkout holds HEAD's object but not its parents: read parent 1 from it, fetch that SHA.
+            BASE_SHA=$(git cat-file -p HEAD | awk '/^parent /{print $2; exit}')
+            git fetch --no-tags --depth=1 origin "$BASE_SHA"
+            echo "PLUGIN_BOUNDARY_BASE=${BASE_SHA}" >> "$GITHUB_ENV"
+          fi
       - name: vitest (assigned files)
         if: steps.shard.outputs.empty != 'true'
+        # The shard runs the slow tier: the selector already decided which slow files are assigned
+        # (edited ones on a PR, all on dispatch), and the `--shard` fallback fails open.
+        # See change: purge-low-signal-tests (D5).
+        # PLUGIN_BOUNDARY_STRICT: a develop push runs the plugin-boundary gate --strict; red while `fix` debt
+        # remains, by design. See change: enforce-plugin-boundary-in-ci (D1).
+        env:
+          RUN_SLOW_TESTS: "1"
+          PLUGIN_BOUNDARY_STRICT: ${{ github.event_name == 'push' && '1' || '' }}
         run: |
           if [ "${{ steps.shard.outputs.enumerated }}" = "true" ]; then
             mapfile -t FILES < assigned.txt
@@ -476,6 +504,28 @@ jobs:
       - name: pytest (music-production + footage-redaction + document-converter engine)
         run: .venv/bin/python -m pytest packages/music-production/tests packages/video-production/tests/redaction packages/document-converter/engine/tests
 
+  # Quick-tier Python behaviour of the omni-embed sidecar (fake embedding backend,
+  # vendored Ovis index/template fixtures). The deep tier (torch, transformers,
+  # the 11 GB weights) is NEVER installed here; real-model checks are manual-only.
+  # See change: add-omni-embedding-retrieval (D10).
+  omni-pytest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Create the quick-tier venv
+        run: |
+          uv venv -p 3.14
+          uv pip install -r packages/omni-embed/requirements-core.txt pytest
+
+      - name: pytest (omni-embed quick tier)
+        run: .venv/bin/python -m pytest packages/omni-embed/tests
+
   # ── Blender WebAssembly real-runtime legs ──────────────────────────────────
   # Change: add-blender-wasm-mcp (test-plan X25, task 5.4). The real suites of
   # packages/blender boot the actual Blender WASM runtime, which needs Node 24
@@ -487,6 +537,7 @@ jobs:
   # and pin integrity. The job only does work when the diff can affect the
   # package (or on develop pushes / dispatch), and always reports success
   # otherwise, so `ci-result` can need it unconditionally.
+  # See change: rehearse-runtime-asset-matrix (D3b): node-native steps, no `shell: bash`.
   blender-real:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
@@ -497,9 +548,6 @@ jobs:
       NODE_OPTIONS: --max-old-space-size=6144
     permissions:
       contents: read
-    defaults:
-      run:
-        shell: bash
     strategy:
       fail-fast: false
       matrix:
@@ -514,18 +562,7 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
-        run: |
-          if [ "$EVENT" = "pull_request" ]; then
-            git fetch --no-tags origin "$BASE_REF"
-            if git diff --name-only "origin/$BASE_REF...HEAD" | grep -qE '^(packages/(blender|shared)/|\.github/workflows/ci\.yml$|vitest\.config\.ts$|pnpm-lock\.yaml$|package\.json$)'; then
-              echo "run=true" >> "$GITHUB_OUTPUT"
-            else
-              echo "run=false" >> "$GITHUB_OUTPUT"
-              echo "::notice::diff does not touch packages/blender or its inputs; real-runtime leg skipped"
-            fi
-          else
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          fi
+        run: node scripts/blender-real-gate.mjs
 
       - if: steps.gate.outputs.run == 'true'
         uses: pnpm/action-setup@v4
@@ -544,8 +581,7 @@ jobs:
         id: cache
         if: steps.gate.outputs.run == 'true'
         run: |
-          echo "dir=$(node -p "require('path').join(require('os').tmpdir(), 'pi-blender-wasm-test-cache')")" >> "$GITHUB_OUTPUT"
-          node -e "const m=/integrity:\s*\"(sha512-[^\"]+)\"/.exec(require('fs').readFileSync('packages/blender/src/pin.ts','utf8'));if(!m){console.error('pin integrity not found');process.exit(1)}console.log('key='+require('crypto').createHash('sha256').update(m[1]).digest('hex').slice(0,16))" >> "$GITHUB_OUTPUT"
+          node -e "const fs=require('fs'),path=require('path'),os=require('os'),crypto=require('crypto');const m=/integrity:\s*\x22(sha512-[^\x22]+)\x22/.exec(fs.readFileSync('packages/blender/src/pin.ts','utf8'));if(!m){console.error('pin integrity not found');process.exit(1)}fs.appendFileSync(process.env.GITHUB_OUTPUT,'dir='+path.join(os.tmpdir(),'pi-blender-wasm-test-cache')+'\n'+'key='+crypto.createHash('sha256').update(m[1]).digest('hex').slice(0,16)+'\n')"
 
       - if: steps.gate.outputs.run == 'true'
         uses: actions/cache@v4
@@ -553,36 +589,27 @@ jobs:
           path: ${{ steps.cache.outputs.dir }}
           key: blender-wasm-${{ runner.os }}-${{ steps.cache.outputs.key }}
 
+      # One command per `run:` (bash and pwsh): pwsh propagates only the last native command's exit code.
+      - name: Create the isolated HOME for the vitest run
+        if: steps.gate.outputs.run == 'true'
+        env:
+          PI_TEST_HOME: ${{ runner.temp }}/pi-test-home
+        run: node -e "require('fs').mkdirSync(process.env.PI_TEST_HOME,{recursive:true})"
+
       - name: vitest packages/blender (real runtime, BLENDER_WASM_E2E=1)
         if: steps.gate.outputs.run == 'true'
         env:
           BLENDER_WASM_E2E: "1"
-        run: |
-          export HOME="$RUNNER_TEMP/pi-test-home"
-          mkdir -p "$HOME"
-          npx vitest run --project @blackbelt-technology/pi-dashboard-blender
+          HOME: ${{ runner.temp }}/pi-test-home
+        # Direct entry, no `npx`: under pwsh the `.bin` shim resolved
+        # `<workspace-parent>\vitest\vitest.mjs` (MODULE_NOT_FOUND, PR #1245).
+        run: node node_modules/vitest/vitest.mjs run --project @blackbelt-technology/pi-dashboard-blender
 
       # `describeReal` skips (and vitest still passes) when the JSPI probe says `unavailable` — fail the leg
       # instead of reporting green without having run Blender on this OS.
       - name: Assert the real-runtime suites executed
         if: steps.gate.outputs.run == 'true'
-        run: |
-          node - <<'EOF'
-          const report = JSON.parse(require("node:fs").readFileSync("test-results/vitest.json", "utf8"));
-          const bad = [];
-          for (const file of ["real-binary.test.ts", "real-lifecycle.test.ts"]) {
-            const t = report.testResults.find((x) => x.name.replaceAll("\\", "/").endsWith(`/${file}`));
-            const results = t?.assertionResults ?? [];
-            const passed = results.filter((a) => a.status === "passed").length;
-            const notPassed = results.length - passed;
-            if (!t || passed === 0 || notPassed > 0) bad.push(`${file}: passed=${passed} notPassed=${notPassed}`);
-          }
-          if (bad.length > 0) {
-            console.error(`real-runtime suites did not all execute: ${bad.join("; ")}`);
-            process.exit(1);
-          }
-          console.log("real-runtime suites executed");
-          EOF
+        run: node scripts/assert-blender-real-executed.mjs
 
       - name: Upload vitest JSON report
         if: always() && steps.gate.outputs.run == 'true'
@@ -599,7 +626,7 @@ jobs:
   # selection EXPECTED to run was skipped. A skip counts as success only for a
   # test job the selection did not expect.
   ci-result:
-    needs: [select, ci, unit, real-process, ci-scenarios, docker-plugin-load, music-pytest, blender-real]
+    needs: [select, ci, unit, real-process, ci-scenarios, docker-plugin-load, music-pytest, omni-pytest, blender-real]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

@@ -1,4 +1,16 @@
+import { existsSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
+
+/**
+ * The two externalized plugins may be absent (the removal tree, then after
+ * relocation): their `test.projects` entries are derived from the directories
+ * that exist, so a missing package never aborts vitest with "non-existing
+ * directory". See change: externalize-flows-and-subagents (D7, task 5.5).
+ */
+const here = dirname(fileURLToPath(import.meta.url));
+const ifPresent = (project: string): string[] => (existsSync(resolve(here, project)) ? [project] : []);
 
 /**
  * Root Vitest config (Vitest 4+).
@@ -15,7 +27,13 @@ import { defineConfig } from "vitest/config";
  */
 export default defineConfig({
   test: {
-    globalSetup: ["./scripts/mutation-journal-global-setup.mjs"],
+    globalSetup: [
+      "./scripts/mutation-journal-global-setup.mjs",
+      // Builds packages/openspec-pipeline/dist when stale: its subprocess CLI tests and
+      // scripts/spec-collateral.mjs (a wrapper over dist/) need it before any project loads.
+      // See change: add-portable-openspec-pipeline.
+      "./packages/openspec-pipeline/scripts/vitest-global-setup.mjs",
+    ],
     // Coverage is enabled ONLY by `npm run test:coverage` (`vitest run --coverage`).
     // The explicit `include` is what makes vitest 4 report source files no test
     // loads (at 0%); without it the report covers loaded files only and an
@@ -51,6 +69,10 @@ export default defineConfig({
       // project. See change: fix-kb-search-retrieval-quality.
       "packages/kb",
       "packages/kb-extension",
+      // codegraph code plane (change: add-codegraph-code-plane): CLI adapter, pi extension, dashboard plugin.
+      "packages/codegraph-driver",
+      "packages/codegraph-extension",
+      "packages/codegraph-plugin",
       // Tier R retrieval eval harness (change: add-memory-eval-tier-r).
       "packages/memory-eval",
       // Pure payload-accounting helpers. The meter itself needs a live pi turn,
@@ -79,9 +101,17 @@ export default defineConfig({
       // music-production (change: add-music-production-skills): skill-text and
       // repo-wiring invariants. Its Python behaviour runs in ci.yml music-pytest.
       "packages/music-production",
+      // omni-embed (change: add-omni-embedding-retrieval): bin-shim + package-wiring
+      // invariants. Its Python sidecar behaviour runs in ci.yml omni-pytest.
+      "packages/omni-embed",
       // eng-disciplines (change: add-reverse-spec-for-rebuild): guard.mjs,
       // package wiring, skill self-containment and eval-fixture consistency.
       "packages/eng-disciplines",
+      // openspec-pipeline (change: add-portable-openspec-pipeline): compiled scripts + CLI.
+      // L1 fast project; the `npm pack` install test (and any *.l2.test.ts real-git e2e)
+      // runs in the slower L2 project, never in the fast run.
+      "packages/openspec-pipeline",
+      "packages/openspec-pipeline/vitest.l2.config.ts",
       // deck3d: deterministic markdown → 3D deck engine. Browser-driving suites
       // self-skip without chromium, so the plain job stays green.
       "packages/deck3d",
@@ -96,13 +126,13 @@ export default defineConfig({
       "packages/shell",
       "packages/dashboard-plugin-runtime",
       "packages/automation-plugin",
-      "packages/flows-plugin",
+      ...ifPresent("packages/flows-plugin"),
       "packages/roles-plugin",
       // System-1 decision adapter + its settings/supervisor plugin.
       // See change: add-system-one-registry.
       "packages/system-one",
       "packages/system-one-plugin",
-      "packages/subagents-plugin",
+      ...ifPresent("packages/subagents-plugin"),
       "packages/goal-plugin",
       // demo-plugin fixture: bridge fixture-gate contract. See change:
       // expose-plugin-credential-and-oauth-seams (D8).
@@ -168,9 +198,6 @@ export default defineConfig({
       // because the evidence-path resolver is used only by opt-in specs, so
       // normal CI could never execute it. See issue #549.
       "tests",
-      // ship-it's pure decision helpers. Added by wire-local-review-gate: they
-      // gate real ship decisions but were collected by no project before.
-      ".pi/skills/ship-it",
       // ship-batch: scheduler / outcome / lock / args + the runner through injected
       // adapters. Added by add-ship-batch-orchestrator.
       ".pi/skills/ship-batch",

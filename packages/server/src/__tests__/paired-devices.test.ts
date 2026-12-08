@@ -46,6 +46,36 @@ describe("PairedDeviceRegistry", () => {
     expect(reg.revoke(device.id)).toBe(false); // already gone
   });
 
+  it("isActive(id): true for a live row, false for unknown / absent / revoked / expired; no Set is built", () => {
+    const reg = new PairedDeviceRegistry(regPath);
+    const spy = vi.spyOn(reg, "activeIds");
+    const { device } = reg.add("dev");
+    const { device: browser } = reg.add("browser", "pairing", undefined, "browser");
+    expect(reg.isActive(device.id)).toBe(true);
+    expect(reg.isActive(browser.id)).toBe(true);
+    expect(reg.isActive("nope")).toBe(false);
+    expect(reg.isActive(undefined)).toBe(false);
+    expect(reg.isActive("")).toBe(false);
+    // agrees with activeIds() (the slow path) for every row
+    for (const d of reg.list()) expect(reg.isActive(d.id)).toBe(reg.activeIds().has(d.id));
+    spy.mockClear();
+    for (let i = 0; i < 100; i++) reg.isActive(device.id);
+    expect(spy).not.toHaveBeenCalled();
+    // a row added / revoked after the index was built is seen at once
+    const { device: later } = reg.add("later");
+    expect(reg.isActive(later.id)).toBe(true);
+    expect(reg.revoke(device.id)).toBe(true);
+    expect(reg.isActive(device.id)).toBe(false);
+    // an expired browser bearer is not active (not revoked: the row is still listed)
+    const row = (reg as unknown as { devices: { id: string; pairedAt?: number; expiresAt?: number }[] }).devices.find((r) => r.id === browser.id);
+    if (!row) throw new Error("row");
+    row.pairedAt = Date.now() - 10_000;
+    row.expiresAt = Date.now() - 1;
+    expect(reg.list().some((d) => d.id === browser.id)).toBe(true);
+    expect(reg.isActive(browser.id)).toBe(false);
+    expect(reg.isActive(later.id)).toBe(true);
+  });
+
   it("updates last-seen on successful verify", () => {
     const reg = new PairedDeviceRegistry(regPath);
     const { device, token } = reg.add("dev");

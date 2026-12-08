@@ -70,6 +70,19 @@ describe("GET /list with cwd = $HOME", () => {
   });
 });
 
+// test-plan #E35 (route half): /list carries the contribution-computed `actionSummary`.
+// See change: externalize-flows-and-subagents (C9).
+describe("GET /list action summary", () => {
+  it("attaches actionSummary from the summarizeAction hook; none when the hook returns undefined or throws", async () => {
+    const withHook = (await list(R, { summarizeAction: (kind) => `sum:${kind}` })) as Array<{ name: string; actionSummary?: string }>;
+    expect(withHook.find((x) => x.name === "build")?.actionSummary).toBe("sum:prompt");
+    const none = (await list(R, { summarizeAction: () => undefined })) as Array<{ actionSummary?: string }>;
+    expect(none.every((x) => x.actionSummary === undefined)).toBe(true);
+    const thrown = (await list(R, { summarizeAction: () => { throw new Error("x"); } })) as Array<{ actionSummary?: string }>;
+    expect(thrown.every((x) => x.actionSummary === undefined)).toBe(true);
+  });
+});
+
 // ── GET /runs on a slow scope: coalescing + no stall of other requests ───────
 // See change: fix-automation-run-store-eventloop-block (test-plan E9, X10; design D8).
 describe("GET /runs on a slow scope", () => {

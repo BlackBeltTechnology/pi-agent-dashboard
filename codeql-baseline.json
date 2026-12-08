@@ -45,9 +45,9 @@
     {
       "ruleId": "actions/cache-poisoning/poisonable-step",
       "file": ".github/workflows/_electron-build.yml",
-      "lineHash": "753b7b14003e7854:1",
+      "lineHash": "81b0199ec98111ca:1",
       "count": 1,
-      "reason": "github-dismissed (#234, won't fix): Release caller passes use_dependency_cache: false (default false); cached callers (ci-electron, nightly) produce dev/nightly artifacts attached to no release. design.md D4; pinned by workflow-token-cache-contract.test.ts."
+      "reason": "accepted-risk: new darwin step runs packages/electron/scripts/zip-roundtrip-check.sh (add-macos-update-zip). Release caller passes use_dependency_cache: false (default false); cached callers (ci-electron, nightly) produce dev/nightly artifacts attached to no release. design.md D4 (harden-ci-cache-poisoning); pinned by workflow-token-cache-contract.test.ts."
     },
     {
       "ruleId": "actions/cache-poisoning/poisonable-step",
@@ -73,16 +73,51 @@
     {
       "ruleId": "actions/cache-poisoning/poisonable-step",
       "file": ".github/workflows/_electron-build.yml",
-      "lineHash": "9f7763e13cd99310:1",
+      "lineHash": "ae9a0839d4a99afc:1",
       "count": 1,
-      "reason": "github-dismissed (#233, won't fix): Release caller passes use_dependency_cache: false (default false); cached callers (ci-electron, nightly) produce dev/nightly artifacts attached to no release. design.md D4; pinned by workflow-token-cache-contract.test.ts."
+      "reason": "github-dismissed (#231, won't fix): Release caller passes use_dependency_cache: false (default false); cached callers (ci-electron, nightly) produce dev/nightly artifacts attached to no release. design.md D4; pinned by workflow-token-cache-contract.test.ts."
     },
     {
       "ruleId": "actions/cache-poisoning/poisonable-step",
       "file": ".github/workflows/_electron-build.yml",
-      "lineHash": "ae9a0839d4a99afc:1",
+      "lineHash": "cc39d8d719b88a6e:1",
       "count": 1,
-      "reason": "github-dismissed (#231, won't fix): Release caller passes use_dependency_cache: false (default false); cached callers (ci-electron, nightly) produce dev/nightly artifacts attached to no release. design.md D4; pinned by workflow-token-cache-contract.test.ts."
+      "reason": "accepted-risk: re-key of dismissed #234 after shell: bash removal (D3c). Release caller passes use_dependency_cache: false; cached callers produce dev/nightly artifacts attached to no release. design.md D4 (harden-ci-cache-poisoning)."
+    },
+    {
+      "ruleId": "actions/cache-poisoning/poisonable-step",
+      "file": ".github/workflows/_electron-build.yml",
+      "lineHash": "cd198c49ae403fb0:1",
+      "count": 1,
+      "reason": "accepted-risk: re-key of dismissed #233 after shell: bash removal (D3c). Release caller passes use_dependency_cache: false; cached callers produce dev/nightly artifacts attached to no release. design.md D4 (harden-ci-cache-poisoning)."
+    },
+    {
+      "ruleId": "actions/cache-poisoning/poisonable-step",
+      "file": ".github/workflows/_runtime-asset.yml",
+      "lineHash": "40c83c5658f0e903:1",
+      "count": 1,
+      "reason": "accepted-risk: _runtime-asset.yml checks out inputs.ref from trusted callers only (publish.yml tag, nightly.yml github.sha); job restores no cache, read-only token. D5 class (harden-ci-cache-poisoning); GitHub #544-#547. See change: rehearse-runtime-asset-matrix."
+    },
+    {
+      "ruleId": "actions/cache-poisoning/poisonable-step",
+      "file": ".github/workflows/_runtime-asset.yml",
+      "lineHash": "5a7127739efd2703:1",
+      "count": 1,
+      "reason": "accepted-risk: _runtime-asset.yml checks out inputs.ref from trusted callers only (publish.yml tag, nightly.yml github.sha); job restores no cache, read-only token. D5 class (harden-ci-cache-poisoning); GitHub #544-#547. See change: rehearse-runtime-asset-matrix."
+    },
+    {
+      "ruleId": "actions/cache-poisoning/poisonable-step",
+      "file": ".github/workflows/_runtime-asset.yml",
+      "lineHash": "d0fad3beb0c05237:1",
+      "count": 1,
+      "reason": "accepted-risk: _runtime-asset.yml checks out inputs.ref from trusted callers only (publish.yml tag, nightly.yml github.sha); job restores no cache, read-only token. D5 class (harden-ci-cache-poisoning); GitHub #544-#547. See change: rehearse-runtime-asset-matrix."
+    },
+    {
+      "ruleId": "actions/cache-poisoning/poisonable-step",
+      "file": ".github/workflows/_runtime-asset.yml",
+      "lineHash": "d7d0a8ecad4b8ea0:1",
+      "count": 1,
+      "reason": "accepted-risk: _runtime-asset.yml checks out inputs.ref from trusted callers only (publish.yml tag, nightly.yml github.sha); job restores no cache, read-only token. D5 class (harden-ci-cache-poisoning); GitHub #544-#547. See change: rehearse-runtime-asset-matrix."
     },
     {
       "ruleId": "actions/cache-poisoning/poisonable-step",
@@ -164,6 +199,20 @@
     {
       "ruleId": "actions/cache-poisoning/poisonable-step",
       "file": ".github/workflows/publish.yml",
+      "lineHash": "388fb0c9a77a55ee:1",
+      "count": 1,
+      "reason": "accepted-risk: relocated pre-existing finding (replaces dismissed #238-#240 after the release-gate rerun-once edit). Read-only token, output attached to no release; the shipped build is a cold install. design.md D5 (harden-ci-cache-poisoning)."
+    },
+    {
+      "ruleId": "actions/cache-poisoning/poisonable-step",
+      "file": ".github/workflows/publish.yml",
+      "lineHash": "3dcbef471c5e01fd:1",
+      "count": 1,
+      "reason": "accepted-risk: relocated pre-existing finding (replaces dismissed #238-#240 after the release-gate rerun-once edit). Read-only token, output attached to no release; the shipped build is a cold install. design.md D5 (harden-ci-cache-poisoning)."
+    },
+    {
+      "ruleId": "actions/cache-poisoning/poisonable-step",
+      "file": ".github/workflows/publish.yml",
       "lineHash": "3e0037de27c57875:1",
       "count": 1,
       "reason": "github-dismissed (#241, won't fix): Read-only token, output attached to no release; the shipped build is a cold install. design.md D5 (harden-ci-cache-poisoning)."
@@ -171,23 +220,9 @@
     {
       "ruleId": "actions/cache-poisoning/poisonable-step",
       "file": ".github/workflows/publish.yml",
-      "lineHash": "51307dc305acf86b:1",
+      "lineHash": "d5d3730efd8e8ed3:1",
       "count": 1,
-      "reason": "github-dismissed (#240, won't fix): Read-only token, output attached to no release; the shipped build is a cold install. design.md D5 (harden-ci-cache-poisoning)."
-    },
-    {
-      "ruleId": "actions/cache-poisoning/poisonable-step",
-      "file": ".github/workflows/publish.yml",
-      "lineHash": "5a60420c933c9b2a:1",
-      "count": 1,
-      "reason": "github-dismissed (#239, won't fix): Read-only token, output attached to no release; the shipped build is a cold install. design.md D5 (harden-ci-cache-poisoning)."
-    },
-    {
-      "ruleId": "actions/cache-poisoning/poisonable-step",
-      "file": ".github/workflows/publish.yml",
-      "lineHash": "96d7a3ca87ba219e:1",
-      "count": 1,
-      "reason": "github-dismissed (#238, won't fix): Read-only token, output attached to no release; the shipped build is a cold install. design.md D5 (harden-ci-cache-poisoning)."
+      "reason": "accepted-risk: relocated pre-existing finding (replaces dismissed #238-#240 after the release-gate rerun-once edit). Read-only token, output attached to no release; the shipped build is a cold install. design.md D5 (harden-ci-cache-poisoning)."
     },
     {
       "ruleId": "js/path-injection",
@@ -275,10 +310,24 @@
     },
     {
       "ruleId": "js/path-injection",
+      "file": "packages/server/src/auth/provider-key-file.ts",
+      "lineHash": "cfed86f77232791b:1",
+      "count": 1,
+      "reason": "accepted-risk: pre-existing on develop via #1230 (add-provider-env-config), not introduced by rehearse-runtime-asset-matrix; out of scope here, triage separately (GitHub #536)."
+    },
+    {
+      "ruleId": "js/path-injection",
       "file": "packages/server/src/browse.ts",
       "lineHash": "2fcdef6c6a4624db:1",
       "count": 1,
       "reason": "github-dismissed (#62, won't fix): operator-authz: gate: isWithinBrowseRoots packages/server/src/routes/file-routes.ts:678; control POST /api/browse/mkdir: non-local parent confined to browse roots; name checked by validateMkdirName browse.ts:209"
+    },
+    {
+      "ruleId": "js/path-injection",
+      "file": "packages/server/src/browse.ts",
+      "lineHash": "47438d9ddf3b1661:1",
+      "count": 1,
+      "reason": "accepted-risk: pre-existing on develop via #1230 (add-provider-env-config), not introduced by rehearse-runtime-asset-matrix; out of scope here, triage separately (GitHub #536)."
     },
     {
       "ruleId": "js/path-injection",
@@ -307,6 +356,13 @@
       "lineHash": "ba853c4fee67143f:1",
       "count": 1,
       "reason": "github-dismissed (#61, won't fix): operator-authz: gate: isWithinBrowseRoots packages/server/src/routes/file-routes.ts:678; control POST /api/browse/mkdir: non-local parent confined to browse roots; name checked by validateMkdirName browse.ts:209"
+    },
+    {
+      "ruleId": "js/path-injection",
+      "file": "packages/server/src/browse.ts",
+      "lineHash": "d4345df8bb677ee5:1",
+      "count": 1,
+      "reason": "accepted-risk: pre-existing on develop via #1230 (add-provider-env-config), not introduced by rehearse-runtime-asset-matrix; out of scope here, triage separately (GitHub #536)."
     },
     {
       "ruleId": "js/path-injection",

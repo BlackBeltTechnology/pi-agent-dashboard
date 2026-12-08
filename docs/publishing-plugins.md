@@ -178,7 +178,7 @@ Package `@blackbelt-technology/dashboard-plugin-runtime`. Layers:
 
 ## `hostApi` range
 
-- Manifest `pi-dashboard-plugin.hostApi`: `^MAJOR.MINOR[.PATCH]` or exact `MAJOR.MINOR.PATCH`. Current `PLUGIN_HOST_API_VERSION = "1.1.0"` (1.1.0 added slot `composer-dock-process-group`, `ComposerDockRow`, `ProcessGroupSummary`; claim of it needs `^1.1`) (`packages/shared/src/dashboard-plugin/host-api.ts`).
+- Manifest `pi-dashboard-plugin.hostApi`: `^MAJOR.MINOR[.PATCH]` or exact `MAJOR.MINOR.PATCH`. Current `PLUGIN_HOST_API_VERSION = "2.9.0"` (2.8.0 added manifest `mcpTools`, `routeTiers`, `mcpDenylist`, `cardSections`, `toolCallCategories`, automation `summarize`; see [`plugin-seams.md`](plugin-seams.md) "Manifest declaration seams") (`packages/shared/src/dashboard-plugin/host-api.ts`).
 - ONE range covers both halves (server entry + client). Checked at discovery. Result in `PluginStatus.hostApi`.
 - `workspace` / `bundled` source: mismatch = warning only.
 - `installed` / `pi-package` source: mismatch refuses both halves. Server entry not loaded (error `host-api`). Client `delivery: "refused"`, reason `host-api`.
@@ -188,6 +188,11 @@ Package `@blackbelt-technology/dashboard-plugin-runtime`. Layers:
 ## CSS contract
 
 - Utilities-only Tailwind v4. No preflight. No `:root` theme redeclare.
+- SDK preset emits `@import "tailwindcss/utilities.css" layer(plugin-utilities);`.
+- Host `index.css` first rule: `@layer plugin-utilities, theme, base, components, utilities;`. Plugin utilities sit below host layers.
+- Plugin CSS never overrides a host element. Unlayered rules beat every layer (old template hid host sidebar). Preset emits no unlayered utilities.
+- Residual: plugin-only variant class cannot override host-defined base class on a plugin element.
+- Host API 2.9.0 (current; CSS layer contract since 2.6.0). Rebuild third-party runtime plugins with new preset.
 - Theme via host CSS custom properties (`index.css` `:root` / `[data-theme]`) and `HOST_FX_CLASSES`. Both in surface snapshot.
 - Public token names: those named in `packages/dashboard-plugin-skill/.pi/skills/dashboard-plugin-scaffold/references/host-design.md`.
 - Build-time plugins: client `@source` coverage = generated tracked `packages/client/src/generated/plugin-sources.css`.
@@ -261,7 +266,7 @@ Preset output:
 
 Build FAILS (`pi-dashboard-singleton-guard`, rollup `generateBundle`) when a chunk contains:
 - React (`react`, `react-dom`, `scheduler`) → import via bare specifiers. Host has ONE React. Two Reacts = broken hooks + contexts.
-- client-utils singleton modules (`useMobile`, `LayerPortal`, `escape-stack`, `ActionListMenuContext`) → use `useUiPrimitive` instead.
+- client-utils singleton modules (`useMobile`, `LayerPortal`, `escape-stack`, `ActionListMenuContext`) → use hooks/primitives instead: `useUiPrimitive(UI_PRIMITIVE_KEYS.useIsMobile)` for `useMobile`, `useUiPrimitive(UI_PRIMITIVE_KEYS.useActionListMenu)` for `ActionListMenuContext`, `ui:dialog` / `ui:dialog-portal` for `LayerPortal` / `escape-stack`. See [`plugin-ui-primitives.md`](plugin-ui-primitives.md).
 - Never import deep paths (`react/jsx-dev-runtime`, `react-dom/server`).
 - `unsafeBundleSpecifiers` = TEST ONLY (failure-variant fixtures).
 - Also never import a name that is not on the public surface. Runtime: link-time `SyntaxError: does not provide an export named` (contained per claim by `SlotErrorBoundary`).
@@ -291,6 +296,31 @@ Breaking for plugin authors (change `strip-only-native-ts-loader`). Dashboard se
 - Recommended: `"erasableSyntaxOnly": true` in plugin `tsconfig.json` (TypeScript `^5.8.0`).
 - Non-erasable plugin fails to load in isolation; error names the file.
 - CI gate `scripts/verify-plugin-install-load.mjs` loads plugins under the native loader.
+
+## Core / plugin boundary gate
+
+`scripts/check-plugin-boundary.mjs`. Core (`packages/*` non-plugin) SHALL NOT import or name a plugin. Runs in CI unit job + nightly.
+
+**Plugin-literal rule.** Scope: `packages/{client,server,extension,shared}/src`, non-test, non-`*.d.ts`, not `packages/client/src/generated/**`. Module specifiers excluded (edges, not literals). Hit when a string literal:
+- equals a manifest id, claim `customType`, or plugin package name;
+- starts `<id>.`, `<id>:`, `<id>-`, `<id>_`, or `plugin.<id>.`;
+- contains `/api/plugins/<id>` followed by `/`, `?`, `` ` ``, or end.
+
+Case-sensitive. Names read from manifests every run.
+
+**Unique-id rule.** Two plugin packages declaring one manifest id → fail every mode (incl. `--write-baseline`). Not allowlistable. Pick a unique id.
+
+**Edge-disposition rule.** Edge rows: `disposition` `integration-keep` | `fix` only. `integration-keep` only on `test` edges and `devDependencies` `pkg` edges; else INVALID-KEEP. Plugin in several dependency fields → most production-like field counts (`dependencies` > `peerDependencies` > `optionalDependencies` > `devDependencies`).
+
+**Literal rows.** `pluginLiteralRows` in `scripts/plugin-boundary-allowlist.json`: `{file, literal, count, reason, disposition}`, `disposition` `keep` | `fix`, keyed `(file, literal)`. Hits above `count` → NEW (fail). Hits below → STALE (fail).
+
+**Modes.**
+- default: counted ratchet. NEW / STALE fail.
+- `--strict`: also fail on matching `fix` rows. Runs on develop push + nightly.
+- `--debt-base <file>`: PRs. Fail on `fix` row absent from base allowlist, or grown `fix` count. `keep` rows not compared (new `keep` rows need reason, visible in review). Base without `pluginLiteralRows` key → literal comparison skipped (bootstrap).
+- `--write-baseline`: rewrites allowlist. New literal hits seeded `fix`. Key always written.
+
+**Plugin authors.** Pick a unique id (avoid common words: `browser`, `team`, `kb`). Core must not name your plugin.
 
 ## Verification checklist
 

@@ -28,10 +28,12 @@ See change: add-dashboard-bus-client-scripting.
 | `src/__tests__/until-convergence.test.ts` | A2 — until(s1,idle) resolves on s1 only, session-id keyed. |
 | `src/__tests__/until-timeout.test.ts` | A3 — until timeout rejects naming (sid,status). |
 | `src/__tests__/uncorrelated-request.test.ts` | A4 — request_models has no requestId; structural models_list match only. |
-| `src/__tests__/plugin-unknown-id.test.ts` | P2 — plugin("flows",…) → NoPluginHandlerError, nothing sent. |
+| `src/__tests__/plugin-unknown-id.test.ts` | P2/E31 — handler set comes from the server (`plugin_action_handlers`); id outside it → NoPluginHandlerError, nothing sent; before the report `plugin_action_error` → `onPluginError`. See change: externalize-flows-and-subagents. |
 | `src/__tests__/read-live-consistent.test.ts` | R1 — read.sessions() reflects delta, no extra fetch. |
 | `src/__tests__/read-metadata-only.test.ts` | R2 — read.session returns metadata+status, no messages/lastResponse. |
 | `package.json` | `@blackbelt-technology/pi-dashboard-bus-client`. Deps: shared, ws. Scripts: build (tsc), codegen, test (vitest). |
 | `tsconfig.json` | NodeNext, emits dist, excludes `src/__tests__`. `types: ["node"]` (TS 7 defaults `types` to `[]`), `lib: ["ES2023","DOM"]` (reaches `shared` `slot-props.ts` `HTMLElement`). See change: migrate-typecheck-to-ts7. |
 | `tsconfig.fixtures.json` | noEmit typecheck over `src/__tests__/fixtures/**` for S1. |
 | `vitest.config.ts` | node env, forks pool, include `src/**/__tests__/**/*.test.ts`, `testTimeout` 30_000 (subprocess codegen/typecheck tests blew the 5s default under fork contention). See change: contention-harden-real-process-tests. |
+
+`BusClient.plugin()` keeps no plugin-id list: the server reports its `plugin_action` handler ids (`sessions_snapshot.pluginActionHandlers`, then `plugin_action_handlers` on change); an id outside the set throws `NoPluginHandlerError`; before the report the gateway's `plugin_action_error` surfaces via `onPluginError`. See change: externalize-flows-and-subagents.

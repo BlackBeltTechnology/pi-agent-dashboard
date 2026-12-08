@@ -10,7 +10,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { sendEventBatches } from "../browser-handlers/subscription-handler.js";
 import type { StoredEvent } from "../persistence/memory-event-store.js";
 import { createPluginPolicyRegistry, resetPluginPolicyRegistry } from "../plugin-policy-registry.js";
-import { createSubagentsReplayCarry } from "./setup/subagents-reducer-slice.js";
 
 const ev = (eventType: string, data: Record<string, unknown> = {}, ts = 1): DashboardEvent => ({ eventType, timestamp: ts, data });
 const stored = (seq: number, e: DashboardEvent): StoredEvent => ({ bytes: 0, seq, event: e });
@@ -88,18 +87,6 @@ describe("plugin_event_carry", () => {
     const { carries } = await deliver(stream([], 300), 500);
     expect(handler).not.toHaveBeenCalled();
     expect(carries).toHaveLength(0);
-  });
-
-  it("E23: a trimmed gap carries the pinned identity, no error, no missing entries", async () => {
-    const r = install();
-    r.registerReplayCarry("subagents", createSubagentsReplayCarry());
-    // Gap holds only a1's pinned created + started; its entries were trimmed.
-    const events = stream([owned(900, "subagent_created", { id: "a1" }), owned(901, "subagent_started", { id: "a1" })]).filter(
-      (e) => e.seq <= 100 || e.seq === 900 || e.seq === 901 || e.seq > 2500,
-    );
-    const { carries } = await deliver(events);
-    expect(carries).toHaveLength(1);
-    expect(carries[0].events.map((e) => e.event.eventType)).toEqual(["subagent_created", "subagent_started"]);
   });
 
   it("P3: a result later than 200 ms is discarded and logged; head and tail still delivered", async () => {

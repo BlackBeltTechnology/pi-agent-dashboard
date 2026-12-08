@@ -8,6 +8,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { matchesPattern, stripThinkingLevel } from "@blackbelt-technology/pi-dashboard-shared/enabled-models-match.js";
 import { processPidNamespace } from "@blackbelt-technology/pi-dashboard-shared/pid-namespace.js";
+import type { SessionCapabilities } from "@blackbelt-technology/pi-dashboard-shared/protocol.js";
 import { replayEntriesAsEvents } from "@blackbelt-technology/pi-dashboard-shared/state-replay.js";
 import type { UsageTotals } from "@blackbelt-technology/pi-dashboard-shared/usage-totals.js";
 import type { BridgeContext } from "./bridge-context.js";
@@ -99,6 +100,16 @@ export function branchFingerprint(
 }
 
 /**
+ * `capabilities` field of `session_register`: `{btw:1}` only once the side thread
+ * was rebuilt from the session and never in a team-confined session; omitted
+ * otherwise. See change: add-btw-side-thread (D2, D3).
+ */
+export function btwCapabilityField(bc: Pick<BridgeContext, "btwCapabilities">): { capabilities?: SessionCapabilities } {
+  const capabilities = bc.btwCapabilities?.();
+  return capabilities ? { capabilities } : {};
+}
+
+/**
  * Send full state sync to the server (session_register, commands, models).
  * The flow list is plugin-owned (see change: flows-dock-chip-and-panel-actions).
  * Called on initial connect and reconnect.
@@ -176,6 +187,7 @@ export function sendStateSync(
     isGitRepo: detectIsGitRepo(process.cwd()),
     ...(spawnToken ? { spawnToken } : {}),
     ...(dashboardSpawned ? { dashboardSpawned: true } : {}),
+    ...btwCapabilityField(bc),
   });
 
   bc.hasRegisteredOnce = true;
@@ -237,9 +249,12 @@ export function replaySessionEntries(bc: BridgeContext, opts?: { liveTailOpen?: 
   try {
     const entries = bc.cachedCtx?.sessionManager?.getBranch?.();
     if (!entries || entries.length === 0) return;
+    // `btwEntries` = ALL session entries: the side thread is session-scoped, not
+    // branch-scoped (design D3). See change: add-btw-side-thread.
     const events = replayEntriesAsEvents(bc.sessionId, entries, undefined, {
       ...opts,
       replayEntryTypes: bc.replayEntryTypes?.(),
+      btwEntries: bc.cachedCtx?.sessionManager?.getEntries?.(),
     });
     for (const msg of events) {
       // Mark every replayed forward so the server never treats it as live,
@@ -320,6 +335,7 @@ export function handleSessionChange(
     // See change: gate-session-worktree-button-on-git.
     isGitRepo: detectIsGitRepo(cwd),
     ...(usageSeed ? { usageSeed } : {}),
+    ...btwCapabilityField(bc),
   });
 
   // New / fork / resume: no turn in flight, and bc.cachedCtx is still the

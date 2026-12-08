@@ -118,7 +118,7 @@ describe("POST /api/git/worktree/remove", () => {
 
   it("removes a clean worktree → success envelope", async () => {
     app = await makeApp();
-    const add = addWorktree({ cwd: repo, base: "main", newBranch: "feat/clean" });
+    const add = await addWorktree({ cwd: repo, base: "main", newBranch: "feat/clean" });
     expect(add.ok).toBe(true);
     if (!add.ok) return;
     const res = await app.inject({
@@ -131,7 +131,7 @@ describe("POST /api/git/worktree/remove", () => {
   });
 
   it("returns 409 + active_sessions when sessions are inside", async () => {
-    const add = addWorktree({ cwd: repo, base: "main", newBranch: "feat/blocked" });
+    const add = await addWorktree({ cwd: repo, base: "main", newBranch: "feat/blocked" });
     if (!add.ok) return;
     const session: DashboardSession = {
       id: "s1", cwd: add.path, source: "dashboard", status: "active", startedAt: Date.now(),
@@ -180,7 +180,7 @@ describe("POST /api/git/worktree/remove", () => {
   });
 
   it("returns 409 + dirty_worktree when modified files exist", async () => {
-    const add = addWorktree({ cwd: repo, base: "main", newBranch: "feat/dirty" });
+    const add = await addWorktree({ cwd: repo, base: "main", newBranch: "feat/dirty" });
     if (!add.ok) return;
     writeFileSync(join(add.path, "u.txt"), "stuff");
     app = await makeApp();
@@ -194,7 +194,7 @@ describe("POST /api/git/worktree/remove", () => {
   });
 
   it("broadcasts cwdMissing for every session under removed path", async () => {
-    const add = addWorktree({ cwd: repo, base: "main", newBranch: "feat/broadcast" });
+    const add = await addWorktree({ cwd: repo, base: "main", newBranch: "feat/broadcast" });
     if (!add.ok) return;
     const ended: DashboardSession = {
       id: "ended1", cwd: add.path, source: "dashboard", status: "ended", startedAt: 1,
@@ -223,7 +223,7 @@ describe("POST /api/git/worktree/merge", () => {
   });
 
   it("merges cleanly and returns mergeSha", async () => {
-    const add = addWorktree({ cwd: repo, base: "main", newBranch: "feat/clean" });
+    const add = await addWorktree({ cwd: repo, base: "main", newBranch: "feat/clean" });
     if (!add.ok) return;
     writeFileSync(join(add.path, "f.txt"), "hi");
     execSync(`git -c user.email=t@t.com -c user.name=T add . && git -c user.email=t@t.com -c user.name=T commit -m f`, { cwd: add.path, shell: "/bin/bash" } as any);
@@ -238,7 +238,7 @@ describe("POST /api/git/worktree/merge", () => {
   });
 
   it("returns 409 + dirty_main when main is dirty", async () => {
-    const add = addWorktree({ cwd: repo, base: "main", newBranch: "feat/dm" });
+    const add = await addWorktree({ cwd: repo, base: "main", newBranch: "feat/dm" });
     if (!add.ok) return;
     writeFileSync(join(repo, "scratch.txt"), "wip");
     app = await makeApp();
@@ -331,7 +331,7 @@ describe("GET /api/git/worktree/diff-stat", () => {
   });
 
   it("returns 0/0/0 envelope when branch == base", async () => {
-    const add = addWorktree({ cwd: repo, base: "main", newBranch: "feat/empty" });
+    const add = await addWorktree({ cwd: repo, base: "main", newBranch: "feat/empty" });
     if (!add.ok) return;
     app = await makeApp();
     const res = await app.inject({
@@ -367,7 +367,7 @@ describe("POST /api/git/worktree/remove — branch delete + main guard", () => {
   // CloseWorktreeDialog keys on it and auto-ticks --force to retry.
   it("reports a refused branch delete as 200 + branchDeleteCode, never branch_not_merged", async () => {
     app = await makeApp();
-    const add = addWorktree({ cwd: repo, base: "main", newBranch: "feat/unmerged-route" });
+    const add = await addWorktree({ cwd: repo, base: "main", newBranch: "feat/unmerged-route" });
     expect(add.ok).toBe(true);
     if (!add.ok) return;
     writeFileSync(join(add.path, "work.txt"), "w");
@@ -415,18 +415,20 @@ describe("POST /api/git/worktree/remove-batch", () => {
     if (app) await app.close();
   });
 
-  function addThree(): string[] {
-    return ["a", "b", "c"].map((n) => {
-      const add = addWorktree({ cwd: repo, base: "main", newBranch: `feat/${n}` });
+  async function addThree(): Promise<string[]> {
+    const paths: string[] = [];
+    for (const n of ["a", "b", "c"]) {
+      const add = await addWorktree({ cwd: repo, base: "main", newBranch: `feat/${n}` });
       if (!add.ok) throw new Error(`addWorktree failed for ${n}`);
-      return add.path;
-    });
+      paths.push(add.path);
+    }
+    return paths;
   }
 
   // test-plan #X1
   it("reports per-item results in input order and never aborts on first failure", async () => {
     app = await makeApp();
-    const [p1, p2, p3] = addThree();
+    const [p1, p2, p3] = await addThree();
     writeFileSync(join(p2, "untracked.txt"), "dirty");
 
     const res = await app.inject({
@@ -448,7 +450,7 @@ describe("POST /api/git/worktree/remove-batch", () => {
 
   // test-plan #X2
   it("blocks only the item with active sessions, carrying its own sessionIds", async () => {
-    const [p1, p2, p3] = addThree();
+    const [p1, p2, p3] = await addThree();
     const sessions = ["s1", "s2"].map((id) => ({
       id, cwd: p2, source: "dashboard", status: "active", startedAt: Date.now(),
     })) as any as DashboardSession[];
@@ -469,7 +471,7 @@ describe("POST /api/git/worktree/remove-batch", () => {
   // test-plan #X10
   it("rejects an out-of-repo / invalid item per row while the rest still process", async () => {
     app = await makeApp();
-    const [p1, , p3] = addThree();
+    const [p1, , p3] = await addThree();
     // A real directory OUTSIDE the repo, actually TARGETED by the batch — a
     // bad item that is merely `""` would leave the marker untouched under any
     // implementation, making the assertion vacuous.
@@ -506,7 +508,7 @@ describe("POST /api/git/worktree/remove-batch", () => {
 
   // test-plan #X3
   it("stamps cwdMissing + broadcasts once per session under a removed item", async () => {
-    const [p1] = addThree();
+    const [p1] = await addThree();
     const gateway = makeStubGateway();
     const sessions = ["s1", "s2"].map((id) => ({
       id, cwd: p1, source: "dashboard", status: "active", startedAt: Date.now(),
@@ -527,7 +529,7 @@ describe("POST /api/git/worktree/remove-batch", () => {
   // test-plan #E11
   it("rejects a malformed body with 400 and runs zero git commands", async () => {
     app = await makeApp();
-    const [p1] = addThree();
+    const [p1] = await addThree();
     for (const payload of [{}, { items: null }, { items: "abc" }, { items: {} }]) {
       const res = await app.inject({
         method: "POST", url: "/api/git/worktree/remove-batch", payload,
@@ -548,7 +550,7 @@ describe("POST /api/git/worktree/remove-batch", () => {
     expect(empty.statusCode).toBe(200);
     expect(empty.json().data.results).toEqual([]);
 
-    const [p1] = addThree();
+    const [p1] = await addThree();
     const one = await app.inject({
       method: "POST", url: "/api/git/worktree/remove-batch", payload: { items: [{ cwd: p1 }] },
     });
@@ -592,7 +594,7 @@ describe("POST /api/git/worktree/prune", () => {
 
   it("prunes stale registrations and reports the count", async () => {
     app = await makeApp();
-    const add = addWorktree({ cwd: repo, base: "main", newBranch: "feat/stale" });
+    const add = await addWorktree({ cwd: repo, base: "main", newBranch: "feat/stale" });
     if (!add.ok) return;
     rmSync(add.path, { recursive: true, force: true });
     const res = await app.inject({

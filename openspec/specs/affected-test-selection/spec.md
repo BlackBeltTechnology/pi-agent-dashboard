@@ -99,7 +99,7 @@ When a module in a test file's graph contains a dynamic import whose specifier i
 - **THEN** that test SHALL be selected
 
 ### Requirement: Tests without local dependencies run on every diff
-In `affected` mode, every test file whose graph contains no local module SHALL be selected, whatever the diff contains, including documentation-only and OpenSpec-only diffs. The set SHALL be computed from the graph, not hand-listed. There SHALL be no mode that runs zero unit tests.
+In `affected` mode, every test file whose graph contains no local module SHALL be selected, whatever the diff contains, including documentation-only and OpenSpec-only diffs, except files on the trigger-only list. The set SHALL be computed from the graph, not hand-listed; the trigger-only list only subtracts from it. There SHALL be no mode that runs zero unit tests.
 
 #### Scenario: Bundle budget test runs on an unrelated client change
 - **WHEN** the diff touches only `packages/quota-plugin/src/client.tsx`
@@ -107,7 +107,7 @@ In `affected` mode, every test file whose graph contains no local module SHALL b
 
 #### Scenario: OpenSpec-only diff still runs the always-run set
 - **WHEN** the diff touches only files under `openspec/changes/`
-- **THEN** the mode SHALL be `affected` and every test file with no local dependencies SHALL be selected
+- **THEN** the mode SHALL be `affected` and every test file with no local dependencies, other than trigger-only files, SHALL be selected
 
 ### Requirement: Tests that name a changed location by path literal are selected
 A location is either a top-level repository entry, such as `openspec` or `.github`, or a workspace package directory, such as `packages/server`. A literal that equals a top-level entry name counts as naming it, so a path built as `path.join(root, "openspec")` counts.
@@ -158,7 +158,7 @@ A file matching neither SHALL force `full`.
 - **THEN** those tests SHALL be selected and that file SHALL NOT force `full`
 
 ### Requirement: Slow-tier tests are a deliberate, visible deselection
-A checked-in manifest SHALL list slow-tier test files. In `affected` mode, removing slow-tier files SHALL be the last step: a slow-tier file SHALL be selected only when the file itself is in the diff. This applies even when the graph, open-edge, path-literal, package-fallback or trigger-map layer would select it. In `full` mode every slow-tier file SHALL be selected. Every slow-tier file deselected this way SHALL be listed in the audit output. A manifest entry naming a non-existent test file SHALL fail the selector's contract test.
+A checked-in manifest SHALL list slow-tier test files. In both `affected` and `full` mode, removing slow-tier files SHALL be the last step: a slow-tier file SHALL be selected only when the file itself is in the diff, when the selector runs with `--include-slow-tier`, or when the selection is a failure-forced `full` (fail open). This applies even when the always-run, graph, open-edge, path-literal, package-fallback or trigger-map layer would select it. Only the `nightly-tests.yml` select step and the `workflow_dispatch` path of the `ci.yml` select step SHALL pass `--include-slow-tier`. Every slow-tier file deselected this way SHALL be listed in the audit output. A manifest entry naming a non-existent test file SHALL fail the selector's contract test. A file SHALL enter the manifest only with a measured isolated duration of at least 10 s (median of three warm runs), at least one executed assertion, and a project-relative path that matches no test file of another vitest project, all recorded in the change that adds it.
 
 #### Scenario: Mutation harness deselected on a server change it reaches
 - **WHEN** the diff touches a server module that `scripts/__tests__/async-semantics-mutation.test.mjs` reaches or names, and the manifest lists that file
@@ -168,6 +168,19 @@ A checked-in manifest SHALL list slow-tier test files. In `affected` mode, remov
 #### Scenario: Stale manifest entry
 - **WHEN** the slow-tier manifest names a test file that does not exist
 - **THEN** the selector's contract test SHALL fail naming the entry
+
+#### Scenario: Global-input full on a PR skips the tier
+- **WHEN** a pull request's diff touches a global input (forcing `full`) and no slow-tier file
+- **THEN** the selection SHALL be `full` and SHALL contain no slow-tier file
+- **AND** the audit output SHALL list every slow-tier file under slow-tier deselections
+
+#### Scenario: Selector failure fails open
+- **WHEN** the base ref cannot be resolved and the selector falls back to `full`
+- **THEN** every slow-tier file SHALL be selected
+
+#### Scenario: The nightly selects the whole tier
+- **WHEN** `nightly-tests.yml` runs `select-affected-tests.mjs --full --include-slow-tier`
+- **THEN** every slow-tier file SHALL be assigned to a unit shard
 
 ### Requirement: Packaging scenarios run on every diff that is not OpenSpec-only
 The selector SHALL require the packaging scenarios unless every changed file lies under `openspec/`. Shipped files include root documentation that the root package publishes, so any other diff can change a packed file set.
@@ -226,20 +239,25 @@ Each unit shard, the real-process job, the packaging-scenarios job, and the nigh
 - **THEN** the budget job SHALL fail naming that file
 
 ### Requirement: Maintainers can force a full run
-A pull request carrying the label `ci:full` when a commit is pushed to it SHALL run in `full` mode. A `workflow_dispatch` run of the CI workflow SHALL always run in `full` mode.
+A pull request carrying the label `ci:full` when a commit is pushed to it SHALL run in `full` mode. A `workflow_dispatch` run of the CI workflow SHALL always run in `full` mode. The `ci:full` label path SHALL pass the pull request's base (`--base` with `--merge-base`) to the selector, which SHALL resolve the diff in `full` mode when `--base` is given, so slow-tier files the pull request edits are selected; a diff that cannot be resolved makes the selection failure-forced (fail open). A `workflow_dispatch` run SHALL pass `--include-slow-tier`.
 
 #### Scenario: Label forces full on the next push
 - **WHEN** a pull request has the `ci:full` label and receives a new commit
-- **THEN** CI SHALL run the full unit suite including the slow tier
+- **THEN** CI SHALL run the full unit suite except slow-tier files the pull request does not edit
+
+#### Scenario: Label-forced full keeps an edited slow-tier file
+- **WHEN** a `ci:full` pull request edits `scripts/__tests__/async-semantics-mutation.test.mjs`, which the manifest lists
+- **THEN** that file SHALL be selected
 
 #### Scenario: Dispatch is full
 - **WHEN** a maintainer dispatches the CI workflow on any branch
 - **THEN** the mode SHALL be `full`
+- **AND** every slow-tier file SHALL be selected
 
 ### Requirement: Every selection is auditable
 Each selector run in CI SHALL write the following to the job summary:
 - mode and reason;
-- counts per selection layer (global, graph, open edge, always-run, path literal, package fallback, trigger map, slow-tier deselections);
+- counts per selection layer (global, graph, open edge, always-run, path literal, package fallback, trigger map, slow-tier deselections, trigger-only skips);
 - the unmapped, leaf-error and open-edge files;
 - the share of selected files with no timing data.
 
@@ -249,6 +267,10 @@ It SHALL upload the full selection, including every selected file, the layer tha
 - **WHEN** CI runs in `affected` mode
 - **THEN** the job summary SHALL show the mode, reason and per-layer counts
 - **AND** an artifact containing the selection JSON SHALL be attached to the run
+
+#### Scenario: Trigger-only skips are counted
+- **WHEN** an `affected` run leaves a trigger-only file unselected that the always-run layer would have selected
+- **THEN** the summary SHALL count it under trigger-only skips and the selection JSON SHALL list it
 
 ### Requirement: Every test-bearing workspace package is collected
 Every workspace package that contains vitest test files outside `node_modules/`, `dist/` and `out/` SHALL be collected by a root vitest project, or SHALL be listed on an explicit exclusion list with a reason. A repo-lint test SHALL fail naming any package that is neither.
@@ -262,3 +284,26 @@ As of this change, the uncollected test-bearing packages are `apple-tools`, `das
 #### Scenario: quota-plugin is collected
 - **WHEN** the root vitest config is loaded
 - **THEN** `packages/quota-plugin` SHALL be among its projects
+
+### Requirement: Trigger-only tests are excluded from the always-run layer
+A checked-in trigger-only list SHALL name test files that the always-run layer SHALL NOT select. Such a file SHALL still be selected by every other layer (graph, open edge, path literal, package fallback, trigger map), by `full` mode, or when it is itself in the diff. The selector's data contract test SHALL fail on a trigger-only entry naming a non-existent test file, or one also on the slow-tier manifest.
+
+#### Scenario: Docs-only diff skips a trigger-only test
+- **WHEN** `scripts/__tests__/check-flows-boundary.test.mjs` is trigger-only and the diff touches only `docs/architecture.md`
+- **THEN** that file SHALL NOT be selected
+
+#### Scenario: Plugin source change selects a trigger-only test
+- **WHEN** the same file is trigger-only, the trigger map maps `packages/**` to it, and the diff touches `packages/goal-plugin/src/index.tsx`
+- **THEN** that file SHALL be selected with layer `trigger-map`
+
+#### Scenario: Trigger-only entry also on the slow tier
+- **WHEN** a file is listed both as trigger-only and on the slow-tier manifest
+- **THEN** the data contract test SHALL fail naming the file
+
+#### Scenario: Stale trigger-only entry
+- **WHEN** the trigger-only list names a test file that does not exist
+- **THEN** the data contract test SHALL fail naming the entry
+
+#### Scenario: Full mode still runs trigger-only tests
+- **WHEN** the selection is `full`
+- **THEN** every trigger-only file SHALL be selected

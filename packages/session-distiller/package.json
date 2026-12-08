@@ -1,6 +1,6 @@
 {
   "name": "@blackbelt-technology/pi-dashboard-session-distiller",
-  "version": "0.11.0",
+  "version": "0.12.1",
   "description": "Offline miner: distill reusable artifacts from pi session JSONL logs",
   "type": "module",
   "license": "MIT",
@@ -24,7 +24,12 @@
     "./*": "./src/*"
   },
   "bin": {
-    "distill-session-knowledge": "bin/distill.mjs"
+    "distill-session-knowledge": "bin/distill.mjs",
+    "build-lora-dataset": "bin/build-lora-dataset.mjs"
+  },
+  "dependencies": {
+    "@blackbelt-technology/pi-dashboard-shared": "^0.12.1",
+    "tsx": "^4.21.0"
   },
   "files": [
     "src/",

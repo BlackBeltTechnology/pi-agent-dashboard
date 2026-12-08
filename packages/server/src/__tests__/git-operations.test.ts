@@ -772,6 +772,15 @@ describe("ensureWorktree", () => {
     if (r.ok) expect(sh("git rev-parse HEAD", r.path)).toBe(tip);
   });
 
+  // See change: make-worktree-add-async (test-plan X11): `addWorktree` is async — every `add(...)`
+  // site in `ensureWorktree` awaits, so the result is a real `{ ok, path }`, never a Promise-shaped object.
+  it("X11: awaits the async addWorktree for a checkout-mode add", async () => {
+    const repo = mkRepo();
+    sh("git branch os/add-x", repo);
+    const r = await ensure(repo);
+    expect(r).toEqual({ ok: true, created: true, branch: "os/add-x", path: join(repo, ".worktrees", "os-add-x") });
+  });
+
   it("E4: a branch only on origin is continued from origin/<branch>", async () => {
     const repo = mkRepo();
     const remote = realpathSync(mkdtempSync(join(tmpdir(), "ensure-wt-remote-")));

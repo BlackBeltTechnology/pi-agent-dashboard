@@ -80,6 +80,13 @@ export interface ActionRegistration {
   /** Why it is unavailable (shown disabled in the picker). */
   unavailableReason?: string;
   payloadSchema?: ActionFieldSpec[];
+  /**
+   * Optional one-line card summary for an automation using this action (e.g.
+   * `flow nightly`), computed server-side from `action.payload`. Absent / throwing
+   * / non-string → the board shows the action kind.
+   * See change: externalize-flows-and-subagents (C9).
+   */
+  summarize?: (payload: Record<string, unknown>) => string | undefined;
   /** Produce the run session's seed prompt from the action payload. */
   buildPrompt?: (args: {
     payload: Record<string, unknown>;
@@ -104,6 +111,7 @@ export type ProviderEmitsLookup = (providerId: string) => readonly string[] | un
 export class ActionRegistry {
   private byId = new Map<string, ActionRegistration>();
   private countBySource = new Map<string, number>();
+  private summarizeWarned = new Set<string>();
   private warn: (msg: string) => void;
   private providerEmits: ProviderEmitsLookup;
 
@@ -156,6 +164,28 @@ export class ActionRegistry {
     this.byId.set(reg.id, reg);
     this.countBySource.set(reg.source, count + 1);
     return true;
+  }
+
+  /**
+   * The contribution's card summary for `kind`, or `undefined` (unknown kind, no
+   * `summarize`, throws, or a non-string / empty result). A throwing `summarize`
+   * logs one warning per source naming it.
+   */
+  summarize(kind: string, payload: Record<string, unknown>): string | undefined {
+    const reg = this.byId.get(kind);
+    if (!reg?.summarize) return undefined;
+    try {
+      const out = reg.summarize(payload);
+      return typeof out === "string" && out.length > 0 ? out : undefined;
+    } catch (err) {
+      if (!this.summarizeWarned.has(reg.source)) {
+        this.summarizeWarned.add(reg.source);
+        this.warn(
+          `[action-registry] summarize of "${reg.id}" threw (source "${reg.source}"): ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
+      return undefined;
+    }
   }
 
   get(id: string): ActionRegistration | undefined {

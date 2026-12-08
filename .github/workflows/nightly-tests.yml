@@ -48,7 +48,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Select the full suite
         id: select
-        run: node scripts/select-affected-tests.mjs --full --reason "nightly ${{ github.event_name }}" --out selection.json
+        run: node scripts/select-affected-tests.mjs --full --include-slow-tier --reason "nightly ${{ github.event_name }}" --out selection.json
       - name: Upload test selection
         if: always()
         uses: actions/upload-artifact@v4
@@ -95,6 +95,14 @@ jobs:
         run: test -f packages/client/dist/index.html || { echo "::error::packages/client/dist/index.html missing — bundle-budget tests would pass vacuously"; exit 1; }
       - name: vitest (assigned files)
         if: steps.shard.outputs.empty != 'true'
+        # The shard runs the slow tier: the selector already decided which slow files are assigned
+        # (all of them, nightly), and the `--shard` fallback runs everything.
+        # See change: purge-low-signal-tests (D5).
+        # PLUGIN_BOUNDARY_STRICT: the plugin-boundary gate runs --strict; red while `fix` debt remains, by
+        # design. See change: enforce-plugin-boundary-in-ci (D1).
+        env:
+          RUN_SLOW_TESTS: "1"
+          PLUGIN_BOUNDARY_STRICT: "1"
         run: |
           if [ "${{ steps.shard.outputs.enumerated }}" = "true" ]; then
             mapfile -t FILES < assigned.txt

@@ -15,6 +15,13 @@ frontmatter `license:` field was tidied to reference this package's MIT license.
   --------------  --------------------------------
   skill-creator   skill-creator (Anthropic skills)
 
+The "Writing for agents" section of `skill-creator` adapts ideas from:
+
+  mattpocock/skills (commit f72828b)
+  Copyright (c) Matt Pocock
+  Licensed under the MIT License
+  https://github.com/mattpocock/skills
+
 `session-to-guideline` is original work authored for this project.
 
 The MIT License text applies to the adapted skill content and is reproduced here:

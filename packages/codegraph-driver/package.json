@@ -1,0 +1,36 @@
+{
+  "name": "@blackbelt-technology/pi-dashboard-codegraph-driver",
+  "version": "0.12.1",
+  "description": "Pure CLI adapter for the CodeGraph code-intelligence binary: binary resolution ladder, argv-only spawn, status/explore/init/sync wrappers, per-cwd writer serialization. No pi imports; no kb dependency.",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/BlackBeltTechnology/pi-agent-dashboard",
+    "directory": "packages/codegraph-driver"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": [
+    "codegraph",
+    "code-intelligence",
+    "pi"
+  ],
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src/",
+    "!src/__tests__",
+    "README.md",
+    "!**/AGENTS.md",
+    "!**/*.AGENTS.md"
+  ],
+  "scripts": {
+    "test": "vitest run"
+  }
+}

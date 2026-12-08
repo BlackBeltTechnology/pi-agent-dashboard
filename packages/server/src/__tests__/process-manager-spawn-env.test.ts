@@ -140,6 +140,27 @@ describe("buildSpawnEnv with spawnRuntime (test-plan E13 env half, task 3.1)", (
       else process.env.PI_DASHBOARD_RESOURCES_PATH = prevR;
     }
   });
+
+  it("Electron runtime-overlay identity does not leak: a server started from a session is not the Electron runtime", () => {
+    const rt = fakeRuntimeAt(path.join(tmpHome, "user", "bin"));
+    const keys = [
+      "PI_DASHBOARD_ELECTRON_INSTANCE",
+      "PI_DASHBOARD_RUNTIME_ID",
+      "PI_DASHBOARD_RUNTIME_ORIGIN",
+      "PI_DASHBOARD_EXTENSION_DIR",
+    ] as const;
+    const base: NodeJS.ProcessEnv = {
+      PATH: "/usr/bin:/bin",
+      PI_DASHBOARD_ELECTRON_INSTANCE: "owner-token",
+      PI_DASHBOARD_RUNTIME_ID: "bundled",
+      PI_DASHBOARD_RUNTIME_ORIGIN: "bundled",
+      PI_DASHBOARD_EXTENSION_DIR: "/Applications/pi-dashboard.app/Contents/Resources/server/packages/extension",
+    };
+    const env = buildSpawnEnv(base, { spawnRuntime: rt });
+    for (const k of keys) expect(env[k]).toBeUndefined();
+    // the caller's env is not mutated
+    expect(base.PI_DASHBOARD_RUNTIME_ID).toBe("bundled");
+  });
 });
 
 // (test-plan #E10) Dashboard spawns always activate the bridge, overriding an

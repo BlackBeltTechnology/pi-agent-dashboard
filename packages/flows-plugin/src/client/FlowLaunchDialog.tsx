@@ -1,8 +1,4 @@
 import { useT, useUiPrimitive } from "@blackbelt-technology/dashboard-plugin-runtime";
-// GateSlot is a slot CONSUMER and aggregateGateState is a pure helper —
-// neither qualifies as a primitive. Direct import. See add-plugin-ui-primitive-
-// registry Decision 4.
-import { aggregateGateState, GateSlot } from "@blackbelt-technology/pi-dashboard-client-utils/extension-ui/GateSlot";
 import { UI_PRIMITIVE_KEYS } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/ui-primitives.js";
 import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { mdiPlay } from "@mdi/js";
@@ -27,6 +23,9 @@ export function FlowLaunchDialog({
 }) {
   const t = useT();
   const Dialog = useUiPrimitive(UI_PRIMITIVE_KEYS.dialog);
+  // Gate slot + aggregation via the registry. See change: externalize-flows-and-subagents (D6).
+  const GateSlot = useUiPrimitive(UI_PRIMITIVE_KEYS.gateSlot);
+  const aggregateGateState = useUiPrimitive(UI_PRIMITIVE_KEYS.aggregateGateState);
   // Phase-2 (`add-extension-ui-decorations`): aggregate any `gate` decorators
   // targeting this flowId. Most-restrictive-wins: any `available: false`
   // disables the Run button and renders the reason inline.

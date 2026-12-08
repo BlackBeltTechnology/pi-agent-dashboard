@@ -6,7 +6,7 @@
  * See change: serve-live-previews-on-capability-origin (D11; test-plan #P25); migrate-budget-assertions (B-mockup-03).
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { children, RESERVATION_WAIT_MS } from "../mock-site-serve.js";
+import { children, RESERVATION_WAIT_MS, resetMockSites } from "../mock-site-serve.js";
 import { freePort, makeFakeLauncherProject } from "./mock-site-fake-launcher";
 import { fakePi, removeRoots, roots, RUNS } from "./mock-site-reservation-harness";
 
@@ -27,7 +27,7 @@ const realSleep = (ms: number) => new Promise<void>((r) => realSetTimeout(r, ms)
 afterEach(() => {
   vi.useRealTimers();
   for (const c of children.values()) c.kill("SIGKILL");
-  children.clear();
+  resetMockSites();
   spawned.at.length = 0;
   removeRoots();
 });

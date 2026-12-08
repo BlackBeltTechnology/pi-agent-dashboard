@@ -185,4 +185,12 @@ describe("descriptor drift guard (task 8.34)", () => {
     );
     expect(missing).toEqual([]);
   });
+
+  it("DEFAULTS.sessionFallback is false (opt-in since pi-blackhole 0.5.17)", () => {
+    expect(DEFAULTS.sessionFallback).toBe(false);
+  });
+
+  it("the vendored snapshot carries sessionFallback: false", () => {
+    expect((snapshot as Record<string, unknown>).sessionFallback).toBe(false);
+  });
 });

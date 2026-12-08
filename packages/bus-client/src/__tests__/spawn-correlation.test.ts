@@ -1,6 +1,6 @@
 /**
  * A1 — exact spawn correlation.
- * Exemplar: packages/shared/src/__tests__/spawn-session-attach-proposal.test.ts
+ * Exemplar: packages/shared/src/__tests__/spawn-result-choice-warning.test.ts
  * Triple: spawn mints requestId=X, server echoes spawnRequestId=X + a decoy ·
  * spawn resolves on X only, ignores the decoy (test-plan #A1).
  */

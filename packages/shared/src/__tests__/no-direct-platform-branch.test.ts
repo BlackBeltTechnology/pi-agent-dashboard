@@ -32,6 +32,9 @@ const ALLOWLIST: readonly string[] = [
   "packages/shared/src/platform/",
   // Electron-specific platform primitives.
   "packages/electron/src/platform/",
+  // Standalone publishable package (no dependency edge on shared): Windows PATHEXT lookup and
+  // POSIX process-group kill live in its own CLI modules. See change: add-portable-openspec-pipeline.
+  "packages/openspec-pipeline/src/",
 
   // ── Seed allowlist (documented follow-ups, out of scope for this change)
 

@@ -15,7 +15,9 @@ import { describe, expect, it } from "vitest";
 
 const here = path.dirname(url.fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..", "..", "..", "..");
-const skill = fs.readFileSync(path.join(repoRoot, ".pi", "skills", "ship-it", "SKILL.md"), "utf-8");
+// The skill moved into the portable pipeline package (change: add-portable-openspec-pipeline).
+const skillDir = path.join(repoRoot, "packages", "openspec-pipeline", ".pi", "skills", "ship-it");
+const skill = fs.readFileSync(path.join(skillDir, "SKILL.md"), "utf-8");
 const flat = (s: string) => s.replace(/\s+/g, " ");
 
 /** Body of the `### <id>.` section up to the next `### ` / `## ` heading. */
@@ -30,7 +32,8 @@ const at = (re: RegExp) => skill.search(re);
 
 describe("ship-it CodeQL wiring (#E30)", () => {
   it("step 4.4 lists the static baseline-diff check", () => {
-    expect(section("4.4")).toContain("node scripts/codeql-local.mjs --check-baseline-diff origin/develop");
+    // The command now comes from `gates.codeql.script` through `exec`; the ref is `<baseRef>`.
+    expect(flat(section("4.4"))).toContain("exec gates.codeql.script -- --check-baseline-diff <baseRef>");
   });
 
   it("step 4.4b sits between 4.4 and 4.5", () => {
@@ -54,7 +57,7 @@ describe("ship-it CodeQL wiring (#E30)", () => {
       "revert / abort",
       "Accepts before fixes",
       "No model call",
-      "--check-baseline-diff origin/develop",
+      "--check-baseline-diff <baseRef>",
     ]) {
       expect(s, needle).toContain(needle);
     }
@@ -79,9 +82,8 @@ describe("ship-it CodeQL wiring (#E30)", () => {
   });
 
   // #E18: the canned sentence is gone from every file of the skill.
-  it("no file under .pi/skills/ship-it carries the canned sentence (#E18)", () => {
-    const dir = path.join(repoRoot, ".pi", "skills", "ship-it");
-    const files = fs.readdirSync(dir, { recursive: true, withFileTypes: true }).filter((d) => d.isFile());
+  it("no file under the packaged ship-it skill carries the canned sentence (#E18)", () => {
+    const files = fs.readdirSync(skillDir, { recursive: true, withFileTypes: true }).filter((d) => d.isFile());
     const hits = files
       .map((d) => path.join(d.parentPath, d.name))
       .filter((p) => fs.readFileSync(p, "utf-8").includes("can already spawn shell-capable"));
@@ -93,7 +95,7 @@ describe("ship-it CodeQL wiring (#E30)", () => {
   });
 
   it("step 4.5 runs only after 4.4b passes or skips", () => {
-    expect(flat(section("4.5"))).toMatch(/only after step 4\.4b passes or skips/);
+    expect(flat(section("4.5"))).toMatch(/only after step 4\.4b passes, skips or is\s+disabled/);
   });
 
   it("guardrails and the escape hatch cover 4.4b", () => {

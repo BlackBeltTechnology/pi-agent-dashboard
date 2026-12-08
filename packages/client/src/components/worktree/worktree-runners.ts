@@ -52,8 +52,8 @@ function openHttpUrlInNewTab(url: string): boolean {
 }
 
 /** Run Open PR (opening the created PR in a tab) and describe the outcome as a toast; `null` = no toast. */
-export async function runWorktreeOpenPr(cwd: string): Promise<WorktreeToast | null> {
-  const result = await createWorktreePR({ cwd });
+export async function runWorktreeOpenPr(cwd: string, text?: { title?: string; body?: string }): Promise<WorktreeToast | null> {
+  const result = await createWorktreePR({ cwd, ...(text?.title ? { title: text.title } : {}), ...(text?.body ? { body: text.body } : {}) });
   const url = result.ok ? result.data?.url : undefined;
   // Only an http(s) URL is ever opened: the PR URL comes from `gh` output, so a
   // `javascript:` / `data:` value must never be navigated to.

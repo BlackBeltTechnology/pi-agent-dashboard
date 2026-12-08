@@ -6,9 +6,10 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import { isCoreReservedEntryType } from "@blackbelt-technology/pi-dashboard-shared/btw.js";
 import { computeReplayEntryTypes } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/replay-entry-types.js";
 import { describe, expect, it } from "vitest";
-import { validateManifest } from "../manifest-validator.js";
+import { ManifestValidationError, validateManifest } from "../manifest-validator.js";
 
 const base = { id: "x", displayName: "X", claims: [] };
 
@@ -18,12 +19,18 @@ function setFor(manifest: unknown, enabled: boolean) {
 }
 
 describe("manifest replayEntryTypes (E9)", () => {
-  it("the real flows manifest declares flow-event and flow-run-close", () => {
-    const pkg = JSON.parse(
-      fs.readFileSync(path.resolve(import.meta.dirname, "../../../flows-plugin/package.json"), "utf8"),
-    );
+  // The fixture plugin directory is always present; the real flows manifest is asserted
+  // only while that package exists (absent in the removal tree / after relocation).
+  // See change: externalize-flows-and-subagents (D7, task 5.4).
+  const flowsManifest = path.resolve(import.meta.dirname, "../../../flows-plugin/package.json");
+  const manifests: Array<[string, string, string[]]> = [
+    ["the fixture manifest", path.resolve(import.meta.dirname, "../test-support/fixture-plugin/package.json"), ["fixture-event", "fixture-run-close"]],
+    ...(fs.existsSync(flowsManifest) ? [["the real flows manifest", flowsManifest, ["flow-event", "flow-run-close"]] as [string, string, string[]]] : []),
+  ];
+  it.each(manifests)("%s declares its replay entry types", (_label, file, expected) => {
+    const pkg = JSON.parse(fs.readFileSync(file, "utf8"));
     const m = validateManifest(pkg["pi-dashboard-plugin"]);
-    expect(m.replayEntryTypes).toEqual(["flow-event", "flow-run-close"]);
+    expect(m.replayEntryTypes).toEqual(expected);
   });
 
   it("an enabled plugin contributes its types to the replay set", () => {
@@ -51,5 +58,21 @@ describe("manifest replayEntryTypes (E9)", () => {
 
   it("absent field leaves the manifest without replayEntryTypes", () => {
     expect(validateManifest(base).replayEntryTypes).toBeUndefined();
+  });
+
+  // test-plan #E32 — add-btw-side-thread: `dashboard.*` is core-reserved.
+  it.each([["dashboard.btw"], ["dashboard.x"]])("E32: a manifest declaring %s is rejected", (type) => {
+    expect(() => validateManifest({ ...base, replayEntryTypes: [type] })).toThrow(ManifestValidationError);
+    expect(() => validateManifest({ ...base, replayEntryTypes: ["flow-event", type] })).toThrow(/core-reserved/);
+  });
+
+  it("E32: the validator's reserved prefix matches the shared definition", () => {
+    for (const t of ["dashboard.btw", "dashboard.x", "dashboard."]) expect(isCoreReservedEntryType(t)).toBe(true);
+    expect(isCoreReservedEntryType("flow-event")).toBe(false);
+    expect(() => validateManifest({ ...base, replayEntryTypes: ["dashboard.btw"] })).toThrow(/core-reserved/);
+  });
+
+  it("E32: an ordinary type is still accepted", () => {
+    expect(validateManifest({ ...base, replayEntryTypes: ["flow-event"] }).replayEntryTypes).toEqual(["flow-event"]);
   });
 });

@@ -1,9 +1,10 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { batchGenerate, generateImage } from "../nano-banana.js";
-import type { PiImageResponse, PiImageRuntime, PiModule } from "../pi-backend.js";
+import { DEFAULT_PI_MODEL, FLASH_PI_MODEL, PI_PROVIDER, type PiImageResponse, type PiImageRuntime, type PiModule } from "../pi-backend.js";
 
 const tmpDirs: string[] = [];
 afterEach(() => {
@@ -522,5 +523,32 @@ describe("batch on the pi backend", () => {
     const failed = results.filter((r) => !r.ok);
     expect(failed).toHaveLength(2);
     for (const r of failed) expect(r.error).toContain("@earendil-works/pi-coding-agent");
+  });
+});
+
+/**
+ * pi-ai 1.8.0 splits OpenRouter image models into `openrouter-images` (POST
+ * /images) and `openrouter-chat-images` and removes six ids. nano-banana never
+ * reads `api`, so the one real risk is its defaults leaving the bundled
+ * catalog. See change: update-pi-core-1-8-adopt-apis (D5, test-plan #X4).
+ */
+describe("bundled OpenRouter catalog keeps the defaults (#X4)", () => {
+  function catalogFile(): string {
+    let dir = path.dirname(fileURLToPath(import.meta.url));
+    for (;;) {
+      const f = path.join(dir, "node_modules", "@earendil-works", "pi-ai", "dist", "providers", "data", "openrouter.json");
+      if (fs.existsSync(f)) return f;
+      const parent = path.dirname(dir);
+      if (parent === dir) throw new Error("pi-ai dist/providers/data/openrouter.json not found in any node_modules");
+      dir = parent;
+    }
+  }
+
+  it("DEFAULT_PI_MODEL and FLASH_PI_MODEL are OpenRouter image models of the installed pi-ai", () => {
+    const data = JSON.parse(fs.readFileSync(catalogFile(), "utf-8")) as Record<string, Record<string, { id: string; type?: string; provider?: string }>>;
+    const images = [...Object.values(data["openrouter-images"] ?? {}), ...Object.values(data["openrouter-chat-images"] ?? {})];
+    const ids = new Set(images.filter((m) => m.type === "image" && m.provider === PI_PROVIDER).map((m) => m.id));
+    expect(ids.has(DEFAULT_PI_MODEL)).toBe(true);
+    expect(ids.has(FLASH_PI_MODEL)).toBe(true);
   });
 });

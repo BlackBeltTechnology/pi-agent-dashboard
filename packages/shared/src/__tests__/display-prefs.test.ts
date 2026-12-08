@@ -1,18 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
-  DISPLAY_PRESETS,
-  type DisplayPrefs,
-  NOTIFY_MIN_LEVELS,
-  isNotifyRowVisible,
-  mergeDisplayPrefs,
-  migrateLegacyCustomEntryFallback,
-  normalizeNotifyMinLevel,
-  toolCallPrefKey,
-} from "../display-prefs.js";
-import {
   RESERVED_OTHER_GROUP_ID,
   SHIPPED_CUSTOM_EVENT_GROUPS,
 } from "../custom-event-groups.js";
+import {
+  DISPLAY_PRESETS,
+  type DisplayPrefs,
+  isNotifyRowVisible,
+  mergeDisplayPrefs,
+  migrateLegacyCustomEntryFallback,
+  NOTIFY_MIN_LEVELS,
+  normalizeNotifyMinLevel,
+  toolCallPrefKey,
+} from "../display-prefs.js";
 
 const PRESET_NAMES = ["simple", "standard", "everything"] as const;
 
@@ -234,15 +234,18 @@ describe("mergeDisplayPrefs", () => {
 });
 
 describe("toolCallPrefKey", () => {
+  // E5: the category of a non-core tool comes from its claim. See change: externalize-flows-and-subagents.
   it.each([
-    ["read", "read"],
-    ["bash", "bash"],
-    ["edit", "edit"],
-    ["write", "edit"],
-    ["Agent", "agent"],
-    ["foo_tool", "generic"],
-  ])("maps %s → %s", (input, expected) => {
-    expect(toolCallPrefKey(input)).toBe(expected);
+    ["ask_user", "generic", null],
+    ["read", "agent", "read"],
+    ["write", undefined, "edit"],
+    ["Agent", "agent", "agent"],
+    ["Agent", undefined, "generic"],
+    ["my_tool", "bash", "bash"],
+    ["bash", undefined, "bash"],
+    ["foo_tool", undefined, "generic"],
+  ] as const)("maps (%s, claim %s) → %s", (input, claimCategory, expected) => {
+    expect(toolCallPrefKey(input, claimCategory)).toBe(expected);
   });
 
   it("returns null for ask_user (non-hidable)", () => {

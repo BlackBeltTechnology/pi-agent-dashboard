@@ -47,7 +47,9 @@ describe("readBundledPluginDirs", () => {
   it("lists package DIRECTORY names from the server package (not manifest ids)", () => {
     const dirs = readBundledPluginDirs();
     expect(dirs.has("goal-plugin")).toBe(true);
-    expect(dirs.has("flows-plugin")).toBe(true);
+    // flows-plugin is bundled only while its package exists (absent in the removal tree).
+    // See change: externalize-flows-and-subagents (task 5.4).
+    expect(dirs.has("flows-plugin")).toBe(fs.existsSync(path.resolve(__dirname, "../../../flows-plugin")));
     expect(dirs.has("goal")).toBe(false);
     expect(dirs.has("not-a-plugin")).toBe(false);
   });

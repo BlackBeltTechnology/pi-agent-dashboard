@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { isValidHostApiRange, PLUGIN_HOST_API_VERSION, satisfiesHostApi, satisfiesHostApiRange } from "../host-api.js";
 
 describe("PLUGIN_HOST_API_VERSION", () => {
-  it("is the current 2.2.0 contract", () => {
+  it("is the current 2.9.0 contract", () => {
     // 1.4.0: tool-renderer claim gains rowStatus / stop / stopLabel (change: subagent-queue-visibility).
     // 1.5.0: manifest field `replayEntryTypes` (change: update-flows-plugin).
     // 2.0.0: `useSessionSubagents` / `SubagentStateSnapshot` removed, `useSessionPluginState` and
@@ -11,7 +11,14 @@ describe("PLUGIN_HOST_API_VERSION", () => {
     //        gain optional `accent: "question"` (change: adopt-flow-parent-mailbox).
     // 2.2.0: runtime `StatusPillView` / `PILL_STATES` / `PillState` / `StatusGlyphEntry`, tool-renderer claim
     //        field `expandWhenComplete`, slot prop `startedAt` (change: add-agent-control-renderer).
-    expect(PLUGIN_HOST_API_VERSION).toBe("2.2.0");
+    // 2.3.0: tool-renderer claim fields `summary` / `icon` / `displayCategory` (change: externalize-flows-and-subagents).
+    // 2.4.0: manifest `eventGroups` (change: externalize-flows-and-subagents).
+    // 2.5.0: host-state + extension-UI slot UI primitives (change: externalize-flows-and-subagents).
+    // 2.6.0: runtime plugin CSS in `@layer plugin-utilities`, host declares it below its layers (D12).
+    // 2.7.0: manifest `routeTiers` / `mcpDenylist` / `cardSections` / `toolCallCategories`; claim `displayCategory` open (change: externalize-flows-and-subagents, D10).
+    // 2.8.0: manifest `mcpTools` (plugin-declared MCP tools on the plugin's own prefix; change: externalize-flows-and-subagents, 7.11b).
+    // 2.9.0: client entry `customEntryProjectors` (plugin owns its custom-entry body before display truncation; change: externalize-flows-and-subagents, D14).
+    expect(PLUGIN_HOST_API_VERSION).toBe("2.9.0");
   });
 });
 
@@ -65,7 +72,13 @@ describe("satisfiesHostApi", () => {
     expect(satisfiesHostApi("^2.0.0")).toBe(true);
     expect(satisfiesHostApi("^2.1.0")).toBe(true);
     expect(satisfiesHostApi("^2.2.0")).toBe(true);
-    expect(satisfiesHostApi("^2.3.0")).toBe(false);
+    expect(satisfiesHostApi("^2.3.0")).toBe(true);
+    expect(satisfiesHostApi("^2.4.0")).toBe(true);
+    expect(satisfiesHostApi("^2.6.0")).toBe(true);
+    expect(satisfiesHostApi("^2.7.0")).toBe(true);
+    expect(satisfiesHostApi("^2.8.0")).toBe(true);
+    expect(satisfiesHostApi("^2.9.0")).toBe(true);
+    expect(satisfiesHostApi("^2.10.0")).toBe(false);
     expect(satisfiesHostApi("^3.0.0")).toBe(false);
   });
 });

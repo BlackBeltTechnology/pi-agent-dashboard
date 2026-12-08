@@ -9,7 +9,7 @@ import type {
 } from "./dashboard-plugin/intent-types.js";
 import type { PluginStatus } from "./dashboard-plugin/plugin-status.js";
 import type { DisplayPrefs, PartialDisplayPrefs } from "./display-prefs.js";
-import type { AutoNameOutcome, NotifyLevel } from "./protocol.js";
+import type { AutoNameOutcome, BtwCommandFields, BtwDeltaMessage, BtwStateMessage, NotifyLevel } from "./protocol.js";
 import type { QuestionsUpdateMessage } from "./question-types.js";
 import type { ThinkingLevel } from "./role-schema.js";
 import type { GroupByMode, LaneId } from "./session-group-by.js";
@@ -692,6 +692,12 @@ export interface SessionsSnapshotMessage {
    */
   endedTotals: Record<string, number>;
   /**
+   * PluginIds with a registered `plugin_action` handler at connect time (later changes arrive as
+   * `plugin_action_handlers`). The bus-client keeps no id list of its own.
+   * See change: externalize-flows-and-subagents (C4).
+   */
+  pluginActionHandlers?: string[];
+  /**
    * Folder group key → archived-session count, from the in-memory archive
    * index. Folders with count 0 are omitted. See change:
    * archive-sessions-lazy-load.
@@ -1094,6 +1100,18 @@ export interface PluginActionErrorMessage {
 }
 
 /**
+ * Server → browser: the pluginIds that currently have a registered
+ * `plugin_action` handler, broadcast when the set changes after connect (the
+ * connect-time set rides `sessions_snapshot.pluginActionHandlers`), so a client
+ * (the bus-client) keeps no list of plugin ids of its own.
+ * See change: externalize-flows-and-subagents (C4).
+ */
+export interface PluginActionHandlersMessage {
+  type: "plugin_action_handlers";
+  pluginIds: string[];
+}
+
+/**
  * Server → browser: a `retry_session` could not be delivered (unknown or
  * disconnected session, or a bridge lacking the handler). Structured
  * negative-ack, mirroring `plugin_action_error` — never a silent drop. The
@@ -1309,7 +1327,24 @@ export interface LivePreviewAcceptBrowserMessage {
   type: "live_preview_accept";
   accept: string[];
 }
+/**
+ * Browser → server: side-thread command. Same access checks as `send_prompt`;
+ * refused for sessions without `capabilities.btw`.
+ * See change: add-btw-side-thread (design D2).
+ */
+export interface BtwCommandBrowserMessage extends BtwCommandFields {
+  type: "btw_command";
+  sessionId: string;
+}
+
+/** Server → browser: side-thread state snapshot (session-scoped fan-out). */
+export type BtwStateBrowserMessage = BtwStateMessage;
+/** Server → browser: one side-thread answer delta. */
+export type BtwDeltaBrowserMessage = BtwDeltaMessage;
+
 export type ServerToBrowserMessage =
+  | BtwStateBrowserMessage
+  | BtwDeltaBrowserMessage
   | SudoCredentialRequestBrowserMessage
   | SudoCredentialDismissBrowserMessage
   | SudoCredentialCacheBrowserMessage
@@ -1321,6 +1356,7 @@ export type ServerToBrowserMessage =
   | PluginsChangedMessage
   | EditorTabOpenMessage
   | PluginActionErrorMessage
+  | PluginActionHandlersMessage
   | RetrySessionErrorMessage
   | ArchiveSessionErrorMessage
   | PiTrustMirrorErrorMessage
@@ -2205,14 +2241,6 @@ export interface PluginConfigWriteBrowserMessage {
   config: Record<string, unknown>;
 }
 
-export interface ArchitectPromptResponseBrowserMessage {
-  type: "architect_prompt_response";
-  sessionId: string;
-  promptId: string;
-  answer?: string;
-  cancelled?: boolean;
-}
-
 export interface PromptResponseBrowserMessage {
   type: "prompt_response";
   sessionId: string;
@@ -2308,6 +2336,7 @@ export interface UiManagementBrowserMessage {
 }
 
 export type BrowserToServerMessage =
+  | BtwCommandBrowserMessage
   | LivePreviewAcceptBrowserMessage
   | SudoCredentialResponseBrowserMessage
   | SudoCredentialCancelBrowserMessage
@@ -2374,7 +2403,6 @@ export type BrowserToServerMessage =
   | RenameTerminalBrowserMessage
   | ForceKillBrowserMessage
   | PluginConfigWriteBrowserMessage
-  | ArchitectPromptResponseBrowserMessage
   | PromptResponseBrowserMessage
   | RoleSetBrowserMessage
   | RolePresetLoadBrowserMessage

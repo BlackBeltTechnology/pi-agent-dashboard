@@ -8,6 +8,10 @@ name: Nightly Verdaccio build
 #                   Verdaccio (gates no job)
 #   electron        6 legs (_electron-build.yml), each with its own loopback
 #                   Verdaccio and the real bundle `npm install` against it
+#   runtime-asset   the release's 5 runtime-asset legs (_runtime-asset.yml)
+#                   in rehearsal mode: each publishes to its own loopback
+#                   Verdaccio from a second checkout, then builds the asset
+#                   (no upload)
 #   smoke           the release gate's standalone-install smoke (_smoke.yml)
 #   knip            whole-graph dead-code ratchet
 #   install-load    every shipped plugin loads from a published install
@@ -23,7 +27,8 @@ name: Nightly Verdaccio build
 #   - NO GitHub Release (softprops/action-gh-release)
 #   - NO tag push, NO version-bump commit
 #
-# See changes: add-nightly-verdaccio-build, schedule-release-rehearsal.
+# See changes: add-nightly-verdaccio-build, schedule-release-rehearsal,
+# rehearse-runtime-asset-matrix.
 
 on:
   # 04:13 UTC, after the night's nightly-tests.yml has typically finished and
@@ -226,6 +231,21 @@ jobs:
       artifact_retention_days: 7
       use_dependency_cache:    true  # dev/nightly only; see harden-ci-cache-poisoning
 
+  # ── runtime-asset: the release's runtime-asset legs, rehearsed ─────────────
+  # Same reusable workflow the tag runs (publish.yml), in rehearsal mode: a
+  # non-empty loopback registry_url makes each leg publish tonight's version to
+  # its own Verdaccio from a `pub/` checkout, then build the asset in the
+  # pristine root against it. Never uploads. Like `electron`, it does not wait
+  # for the npm@latest canary (verify-publish).
+  # See change: rehearse-runtime-asset-matrix.
+  runtime-asset:
+    needs: [resolve]
+    uses: ./.github/workflows/_runtime-asset.yml
+    with:
+      ref: ${{ github.sha }}
+      version: ${{ needs.resolve.outputs.version }}
+      registry_url: http://localhost:4873
+
   # ── smoke: the release gate's standalone-install smoke ─────────────────────
   # Same reusable workflow the tag gate runs (publish.yml). It packs the working
   # tree at `ref` and installs it into a clean HOME; it cannot target the
@@ -242,7 +262,7 @@ jobs:
   # comes from NEEDS_JSON, the failed legs from the run's jobs API; see
   # scripts/test-selection/nightly-report.mjs (design D2).
   report:
-    needs: [resolve, verify-publish, knip, install-load, electron, smoke]
+    needs: [resolve, verify-publish, knip, install-load, electron, runtime-asset, smoke]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 10

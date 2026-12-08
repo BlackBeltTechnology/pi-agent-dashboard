@@ -72,9 +72,16 @@ function cli(args, env = cleanEnv()) {
 
 const readRepo = (rel) => readFileSync(join(REPO_ROOT, rel), 'utf8');
 const GUARD_COMMAND = 'node scripts/check-budget-assertions.mjs';
-/** The whole line holding the command in a skill file (for mutation copies). */
+/** The whole line holding the command in a wiring file (for mutation copies). */
 const GUARD_COMMAND_LINE = /^.*node scripts\/check-budget-assertions\.mjs.*\n/m;
-const SKILL_FILES = ['.pi/skills/ship-it/SKILL.md', '.pi/skills/ship-it/SKILL.agent.md'];
+/**
+ * ship-it step 4.4 runs every `gates.enforcers` entry of the pipeline config (`cli exec gates.enforcers.<i>`);
+ * the portable skill itself names no repo command. See change: add-portable-openspec-pipeline.
+ */
+const PIPELINE_CONFIG = '.pi/openspec-pipeline.json';
+const PORTABLE_SKILL = 'packages/openspec-pipeline/.pi/skills/ship-it/SKILL.md';
+const SKILL_FILES = [PIPELINE_CONFIG];
+const enforcers = () => JSON.parse(readRepo(PIPELINE_CONFIG)).gates.enforcers;
 /** True when `text` holds the guard command on a line that does not pass `--warn`. */
 const hasStrictGuardLine = (text) => text.split('\n').some((l) => l.includes(GUARD_COMMAND) && !l.includes('--warn'));
 
@@ -676,11 +683,11 @@ describe('output contract: --warn, --list, no flag', () => {
     expect(cli(['--root', clean, '--list']).status).toBe(0);
   });
 
-  it('E58: the guard is wired into ship-it (both skill files) and into no npm script or vitest config; no other test references it', () => {
+  it('E58: the guard is wired into ship-it (the pipeline config enforcers) and into no npm script or vitest config; no other test references it', () => {
     for (const rel of SKILL_FILES) {
       expect(hasStrictGuardLine(readRepo(rel)), `${rel} must carry the command (not followed by --warn)`).toBe(true);
     }
-    for (const rel of ['package.json', 'vitest.config.ts']) {
+    for (const rel of [PORTABLE_SKILL, 'package.json', 'vitest.config.ts']) {
       expect(readRepo(rel), rel).not.toContain('check-budget-assertions');
     }
     // no other test asserts anything about the guard's findings on the tree
@@ -700,18 +707,18 @@ describe('output contract: --warn, --list, no flag', () => {
   });
 
   it('F-24: the E58 pin cannot pass in the old state: a copy lacking the command, or one whose command line carries --warn, fails it', () => {
-    const skill = readRepo('.pi/skills/ship-it/SKILL.md');
+    const skill = readRepo(PIPELINE_CONFIG);
     expect(hasStrictGuardLine(skill)).toBe(true);
     expect(hasStrictGuardLine(skill.replace(GUARD_COMMAND_LINE, ''))).toBe(false);
     expect(hasStrictGuardLine(skill.replace(GUARD_COMMAND, `${GUARD_COMMAND} --warn`))).toBe(false);
   });
 
-  it('F-23: SKILL.md and SKILL.agent.md carry the command; package.json and vitest.config.ts do not name the guard', () => {
+  it('F-23: the pipeline config carries the command; package.json and vitest.config.ts do not name the guard', () => {
     for (const rel of SKILL_FILES) expect(hasStrictGuardLine(readRepo(rel)), rel).toBe(true);
     for (const rel of ['package.json', 'vitest.config.ts']) expect(readRepo(rel), rel).not.toContain('check-budget-assertions');
   });
 
-  it('F-25: no ci.yml / SKILL line that runs the guard carries --warn; --warn is used only by the X3 cases and the output-contract cases here', () => {
+  it('F-25: no ci.yml / pipeline-config line that runs the guard carries --warn; --warn is used only by the X3 cases and the output-contract cases here', () => {
     for (const rel of ['.github/workflows/ci.yml', ...SKILL_FILES]) {
       const lines = readRepo(rel).split('\n').filter((l) => l.includes('check-budget-assertions.mjs'));
       expect(lines.length, `${rel} names the guard command`).toBeGreaterThan(0);
@@ -719,25 +726,15 @@ describe('output contract: --warn, --list, no flag', () => {
     }
   });
 
-  it('F-28: the command sits in the step-4.4 enforcer block, before step 4.4b / 4.5', () => {
-    const skill = readRepo('.pi/skills/ship-it/SKILL.md');
+  it('F-28: the command is a step-4.4 enforcer (`gates.enforcers`), which the skill runs before step 4.4b / 4.5', () => {
+    expect(enforcers().filter((c) => c === GUARD_COMMAND)).toHaveLength(1);
+    const skill = readRepo(PORTABLE_SKILL);
     const h44 = skill.indexOf('### 4.4.');
-    const next = skill.indexOf('\n### ', h44 + 1);
     expect(h44).toBeGreaterThanOrEqual(0);
-    const block = skill.slice(h44, next);
-    const fence = /```bash\n([\s\S]*?)```/.exec(block);
-    expect(fence, '### 4.4. holds a fenced bash block').not.toBeNull();
-    expect(hasStrictGuardLine(fence[1])).toBe(true);
-    expect(skill.indexOf(GUARD_COMMAND)).toBeLessThan(skill.indexOf('### 4.4b.'));
-    expect(skill.indexOf(GUARD_COMMAND)).toBeLessThan(skill.indexOf('### 4.5.'));
-
-    const agent = readRepo('.pi/skills/ship-it/SKILL.agent.md');
-    const a44 = agent.indexOf('## Step 4.4 ');
-    const a44b = agent.indexOf('## Step 4.4b');
-    expect(a44).toBeGreaterThanOrEqual(0);
-    const cmdAt = agent.indexOf(GUARD_COMMAND);
-    expect(cmdAt).toBeGreaterThan(a44);
-    expect(cmdAt).toBeLessThan(a44b);
+    const block = skill.slice(h44, skill.indexOf('\n### ', h44 + 1));
+    expect(block).toContain('cli exec gates.enforcers.<i>');
+    expect(h44).toBeLessThan(skill.indexOf('### 4.4b.'));
+    expect(h44).toBeLessThan(skill.indexOf('### 4.5.'));
   });
 
   it('F-18: no tracked budget baseline / ignore / tolerance file exists and the guard reads none', () => {

@@ -7,12 +7,12 @@
 import { performance } from "node:perf_hooks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PluginForwardRegistry } from "../../../../extension/src/plugin-event-forward-registry.js";
+import { REAL3_RUNS, real3Records, runRecords, sessionEntries, T_D585 } from "../../__tests__/real3-fixture.js";
 import { FLOW_CATALOG_CHANNEL } from "../../flow-catalog-contract.js";
 import { FLOW_FILES_REQUEST_EVENT } from "../../flow-files-contract.js";
 import { deserializeFlowState, type RunSnapshotData, SNAPSHOT_BUDGET_BYTES } from "../../flow-state-serialize.js";
-import { REAL3_RUNS, real3Records, runRecords, sessionEntries, T_D585 } from "../../__tests__/real3-fixture.js";
-import { buildRunSnapshot, RUN_SNAPSHOT_CHANNEL, startRunSnapshotReporter } from "../run-snapshot-reporter.js";
 import activate from "../index.js";
+import { buildRunSnapshot, RUN_SNAPSHOT_CHANNEL, startRunSnapshotReporter } from "../run-snapshot-reporter.js";
 
 type Handler = (...args: unknown[]) => void;
 

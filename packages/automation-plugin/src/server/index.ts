@@ -37,6 +37,7 @@ import {
   type ActionRegistry,
   collectActionRegistry,
   coreActionContributions,
+  normalizeActionKind,
 } from "./action-registry.js";
 import type { Engine } from "./engine.js";
 import { collectFolderScopeBases, FOLDER_SCOPE_CONTRIBUTION_PREFIX } from "./folder-scope-contributions.js";
@@ -173,6 +174,7 @@ export async function registerPlugin(ctx: ServerPluginContext): Promise<void> {
     },
     listActions: (cwd) => descriptorsForCwdCached(cwd ?? process.cwd()),
     actionIds: () => collectRegistry!().ids(),
+    summarizeAction: (kind, payload) => collectRegistry!().summarize(normalizeActionKind(kind), payload),
     // Live registries, so /list + /definition agree with what the scheduler will
     // actually arm. See the FALLBACK_KINDS note in routes.ts.
     triggerKinds: () => engineRef?.registry.kinds() ?? new Set(["schedule"]),

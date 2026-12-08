@@ -267,6 +267,33 @@ if [ "${PI_E2E_SEED:-}" = "1" ] && [ "${PI_E2E_CANARY:-trusted}" != "off" ]; the
   }
 fi
 
+# Plugin lane (change: externalize-flows-and-subagents, task 6.2; design D9). Opt-in; unset = harness unchanged.
+# Run it from the REMOVAL TREE (scripts/make-removal-tree.mjs — no workspace copy shadows a pi-package install) with
+# PI_E2E_CANARY=off. Wrapper: scripts/e2e-plugin-lane.sh.
+#   PI_E2E_PLUGIN_LANE=runtime  stage the flows + subagents plugin tarballs (PI_E2E_PLUGIN_TARBALLS=<dir of *.tgz>) into
+#                               ${HOST_CWD}/.pi-test-plugin-lane; test-entrypoint.sh installs them as `pi-package` plugins
+#                               (UNTRUSTED: trust + pins are granted afterwards through the trust endpoints).
+#   PI_E2E_PLUGIN_LANE=absent   stage nothing (the removal tree ships neither plugin) — the absent-plugin lane.
+PLUGIN_LANE_STAGE_DIR="${HOST_CWD}/.pi-test-plugin-lane"
+rm -rf "$PLUGIN_LANE_STAGE_DIR"
+case "${PI_E2E_PLUGIN_LANE:-}" in
+  "") ;;
+  absent) mkdir -p "$PLUGIN_LANE_STAGE_DIR" && echo absent > "$PLUGIN_LANE_STAGE_DIR/lane" ;;
+  runtime)
+    if [ -z "${PI_E2E_PLUGIN_TARBALLS:-}" ] || ! ls "${PI_E2E_PLUGIN_TARBALLS}"/*.tgz >/dev/null 2>&1; then
+      echo "plugin-lane: PI_E2E_PLUGIN_LANE=runtime needs PI_E2E_PLUGIN_TARBALLS=<dir containing the plugin *.tgz>" >&2
+      exit 1
+    fi
+    mkdir -p "$PLUGIN_LANE_STAGE_DIR/tarballs"
+    cp "${PI_E2E_PLUGIN_TARBALLS}"/*.tgz "$PLUGIN_LANE_STAGE_DIR/tarballs/"
+    mkdir -p "$PLUGIN_LANE_STAGE_DIR/bin"
+    cp "${SCRIPT_DIR}/lane-npm.sh" "$PLUGIN_LANE_STAGE_DIR/bin/npm"
+    chmod +x "$PLUGIN_LANE_STAGE_DIR/bin/npm"
+    echo runtime > "$PLUGIN_LANE_STAGE_DIR/lane"
+    ;;
+  *) echo "plugin-lane: unknown PI_E2E_PLUGIN_LANE='${PI_E2E_PLUGIN_LANE}' (runtime|absent)" >&2; exit 1 ;;
+esac
+
 # Extra overlays (TEST_EXTRA_COMPOSE, whitespace-separated basenames under
 # docker/). Recorded in the state file as `extraCompose` so test-down.sh tears
 # the same stack down WITHOUT the env var (e.g. ship-it's trap). Always written,

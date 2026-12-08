@@ -45,7 +45,7 @@ export function make(over: Partial<PathGateDeps> = {}, answers: Array<string | u
       readOnly: [AGENT],
       readWrite: [OWN],
       grants,
-      askRead: { agentDirs: [AGENT, "/srv/pi-agent"], ownSessionDir: OWN },
+      askRead: { agentDirs: [AGENT, "/srv/pi-agent"], ownSessionDirs: [OWN] },
     }),
     getGrants: () => [],
     getSensitiveDirs: () => ["/h/.ssh", "/h/.pi"],

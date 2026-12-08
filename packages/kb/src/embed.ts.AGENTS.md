@@ -1,0 +1,3 @@
+# embed.ts — index
+
+`kb embed` core for markdown units. `embedUnits(store, vec, embedder, {unit, batchSize})` → `EmbedReport {added,updated,removed,unchanged,batches}`; `enumerateUnits(store, unit)` → `UnitRec[]` (`chunk`, `file` truncated 32k chars, `row` via `scanDoxRows`, `fused` = nearest ancestor `AGENTS.md` row + chunk, resolved from the INDEX not disk). Incremental on `(model, unit, content_hash)` + `chunkId` + `docType`; orphans removed first; one committed batch per embed call (default 16) so a failed run keeps finished batches (`EmbedRunError.report`) and a rerun embeds only the rest; refuses when health `validated.text !== true`. Only writer of kb-unit vectors. Reads chunks via `SqliteFtsStore.listChunks(root)`. See change: add-omni-embedding-retrieval.

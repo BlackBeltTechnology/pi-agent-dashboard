@@ -78,6 +78,11 @@ export interface BrowserHandlerContext {
    * See change: fix-large-session-resume-replay (D5, D6).
    */
   replayState?: import("../session/hydration-state.js").ReplayState;
+  /**
+   * Side-thread relay: serves the cached `btw_state` to a (re)subscribing
+   * browser. Absent ⇒ nothing is replayed. See change: add-btw-side-thread (D8).
+   */
+  btwRelay?: import("../btw-relay.js").BtwRelay;
   directoryService?: DirectoryService;
   terminalManager?: TerminalManager;
   /**

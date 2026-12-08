@@ -1,6 +1,6 @@
 {
   "name": "@blackbelt-technology/pi-untrusted-content-guard",
-  "version": "0.11.0",
+  "version": "0.12.1",
   "description": "Pi extension that detects and neutralises hidden prompt-injection payloads in untrusted tool results, spotlights them, and gates sensitive tools behind confirmation after untrusted content was read.",
   "type": "module",
   "repository": {
@@ -34,7 +34,7 @@
     "htmlparser2": "^10.1.0"
   },
   "peerDependencies": {
-    "@earendil-works/pi-coding-agent": ">=1.7.0"
+    "@earendil-works/pi-coding-agent": ">=1.8.0"
   },
   "peerDependenciesMeta": {
     "@earendil-works/pi-coding-agent": {
@@ -42,6 +42,6 @@
     }
   },
   "devDependencies": {
-    "@earendil-works/pi-coding-agent": "^1.7.0"
+    "@earendil-works/pi-coding-agent": "^1.8.0"
   }
 }

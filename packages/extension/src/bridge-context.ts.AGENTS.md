@@ -5,3 +5,5 @@ Shared mutable bridge state + pure predicates. Exports `BridgeContext`, `DASHBOA
 `lastGitPrNumber` → `lastGitPrJson` (serialized PR tuple); `prStatus?: PrStatusScheduler` (stable ref across snapshots). See change: redesign-composer-session-strip.
 
 `BridgeContext.gitTracker?: GitTracker` (stable ref across `syncBc()`). See change: optimize-polling-hot-paths.
+
+`btw` and every `btw:` command name (any registrant) are dashboard-native: filtered by `filterHiddenCommands` and rejected by `isExtensionSlashCommand` via `isBtwCommandName`. `BridgeContext.btwCapabilities?` feeds `session_register.capabilities`. See change: add-btw-side-thread.

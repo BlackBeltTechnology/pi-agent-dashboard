@@ -18,6 +18,7 @@ import {
   type UiPrimitiveRegistry,
 } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { ActionList } from "@blackbelt-technology/pi-dashboard-client-utils/ActionList";
+import { ActionListMenuContext } from "@blackbelt-technology/pi-dashboard-client-utils/ActionListMenuContext";
 import { AgentCardShell } from "@blackbelt-technology/pi-dashboard-client-utils/AgentCardShell";
 import {
   formatDuration,
@@ -26,11 +27,16 @@ import {
 import { Confirm } from "@blackbelt-technology/pi-dashboard-client-utils/Confirm";
 import { Dialog } from "@blackbelt-technology/pi-dashboard-client-utils/Dialog";
 import { DialogPortal } from "@blackbelt-technology/pi-dashboard-client-utils/DialogPortal";
+import { AgentMetricSlot } from "@blackbelt-technology/pi-dashboard-client-utils/extension-ui/AgentMetricSlot";
+import { BreadcrumbSlot } from "@blackbelt-technology/pi-dashboard-client-utils/extension-ui/BreadcrumbSlot";
+import { aggregateGateState, GateSlot } from "@blackbelt-technology/pi-dashboard-client-utils/extension-ui/GateSlot";
 import { Popover } from "@blackbelt-technology/pi-dashboard-client-utils/Popover";
 import { SearchableSelectDialog } from "@blackbelt-technology/pi-dashboard-client-utils/SearchableSelectDialog";
 import { StatusPill } from "@blackbelt-technology/pi-dashboard-client-utils/StatusPill";
+import { useMobile } from "@blackbelt-technology/pi-dashboard-client-utils/useMobile";
 import { ZoomControls } from "@blackbelt-technology/pi-dashboard-client-utils/ZoomControls";
 import type {
+  UiActionListMenuState,
   UiConfirmDialogProps,
   UiThinkingBlockProps,
   UiToolCallStepProps,
@@ -38,6 +44,7 @@ import type {
 // Adding a key in shared/ui-primitives.ts requires adding a registration here.
 import { UI_PRIMITIVE_KEYS } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/ui-primitives.js";
 import type React from "react";
+import { useContext } from "react";
 import { ThinkingBlock } from "../../components/chat/ThinkingBlock.js";
 import { ToolCallStep } from "../../components/chat/ToolCallStep.js";
 import { MarkdownContent } from "../../components/preview/MarkdownContent.js";
@@ -97,6 +104,11 @@ const ThinkingBlockPrimitive: React.FC<UiThinkingBlockProps> = (props) => (
   />
 );
 
+// `ui:use-action-list-menu` — the enclosing host menu's state; `undefined` outside a menu.
+// Reads the host's own `ActionListMenuContext` instance, so a runtime plugin sees the host menu.
+// See change: externalize-flows-and-subagents (D6).
+const useActionListMenu = (): UiActionListMenuState | undefined => useContext(ActionListMenuContext) ?? undefined;
+
 /** Build the registry with every `UI_PRIMITIVE_KEYS` entry registered. No parameters. */
 export function createHostPrimitiveRegistry(): UiPrimitiveRegistry {
   const registry = createUiPrimitiveRegistry();
@@ -126,5 +138,13 @@ export function createHostPrimitiveRegistry(): UiPrimitiveRegistry {
   // Self-providing primitives (no second UiPrimitiveProvider).
   registerUiPrimitive(registry, UI_PRIMITIVE_KEYS.chatView, ChatViewPrimitive);
   registerUiPrimitive(registry, UI_PRIMITIVE_KEYS.elapsedBadge, ElapsedBadge);
+  // Host state + extension-UI slots, from the host's own client-utils instances.
+  // See change: externalize-flows-and-subagents (D6).
+  registerUiPrimitive(registry, UI_PRIMITIVE_KEYS.useIsMobile, useMobile);
+  registerUiPrimitive(registry, UI_PRIMITIVE_KEYS.useActionListMenu, useActionListMenu);
+  registerUiPrimitive(registry, UI_PRIMITIVE_KEYS.gateSlot, GateSlot);
+  registerUiPrimitive(registry, UI_PRIMITIVE_KEYS.breadcrumbSlot, BreadcrumbSlot);
+  registerUiPrimitive(registry, UI_PRIMITIVE_KEYS.agentMetricSlot, AgentMetricSlot);
+  registerUiPrimitive(registry, UI_PRIMITIVE_KEYS.aggregateGateState, aggregateGateState);
   return registry;
 }

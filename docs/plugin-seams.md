@@ -458,7 +458,7 @@ ctx.serveApp({
 
 ## Shared contracts live in non-plugin packages
 
-Rule: contract used by host + plugin, or plugin + plugin → non-plugin package. Never plugin → plugin or core → plugin import. Gate: `npm run check:plugin-boundary` (`scripts/check-plugin-boundary.mjs`).
+Rule: contract used by host + plugin, or plugin + plugin → non-plugin package. Never plugin → plugin or core → plugin import. Gate: `npm run check:plugin-boundary` (`scripts/check-plugin-boundary.mjs`). Flows/subagents identity gate: `npm run check:flows-boundary`.
 
 | Contract | Home |
 |---|---|
@@ -506,6 +506,21 @@ Reducer (pure) default branch, per session:
 - `payloads` capped to last 50 (`OWNED_GROUP_PAYLOAD_CAP`). Oldest dropped. `count` kept.
 - `flow_*` traffic, once dropped, now bounded.
 
+### Manifest `eventGroups`
+
+Field `eventGroups?: {id, label, pattern, default}[]`. Ships custom event groups from plugin manifest.
+
+- `id`: kebab `^[a-z0-9][a-z0-9-]{0,63}$`. `other` + core ids rejected.
+- `pattern`: ≤256 chars, must compile. Bad group skipped + warn naming plugin + group. Plugin still loads.
+- ≤16 groups per plugin. `label` cut to 80 chars.
+- Merged only for plugins whose server entry ran. Untrusted pi-package → nothing merged, nothing written.
+- Impl: `mergePluginGroups` in `packages/shared/src/custom-event-groups-store.ts`; wired in `packages/server/src/server.ts`.
+- Order: `priority`, then plugin id. First declaration wins + one warn on duplicate.
+- Appended after user groups. Recorded in `seenShippedIds`. Never re-added.
+- Restart-to-apply.
+- Core ships only `memory`, `search`, `goals`.
+- Boot window: gateway listens before merge. Early events may get core / `other` group. Accepted.
+
 **Ownership = reducer input. Availability = NOT.** Availability (enabled, loaded, not refused) arrives late + changes. Reducer never reads it. Replay before `/api/health` answers must not collapse an enabled plugin forever.
 
 - Render-time store: `pluginAvailability` (`packages/client/src/lib/plugins/plugin-availability.ts`, hook `usePluginAvailability`). Fed by `usePluginEnabledSet` from `/api/health.plugins[]`, `plugins_changed`, runtime listing.
@@ -514,6 +529,29 @@ Reducer (pure) default branch, per session:
   - owner unavailable → `OwnedEventGroupCard`: one collapsed row "N `<type>` events — `<displayName>` plugin unavailable". Payloads on expand.
 - Status change re-renders. Never re-reduces.
 - Plain `rawEvent` row keeps its `showDebugTools` gate.
+
+## Manifest declaration seams (phase 7)
+
+Plugin declares. Core reads every plugin's rows the same way. Rows name own prefix only.
+
+- `routeTiers: [{method, path, tier}]`. `path` under `/api/plugins/<own id>/` only. Core row wins. Undeclared plugin route → `operate`. Registered by `loadServerEntries` before routes mount (`packages/dashboard-plugin-runtime/src/server/loader.ts`). Cleared on disable / failed activation. Impl `packages/shared/src/route-tiers.ts` `registerPluginRouteTiers`.
+- `mcpDenylist: [{pattern, reason}]`. Own prefix. Non-empty `reason` required. Impl `packages/shared/src/plugin-mcp-denylist.ts`.
+- `mcpTools: [{name, description, method, path, annotations}]`. Own prefix. `name` snake_case, unique, not a core tool name. Tier from own `routeTiers`, else `operate`. Read by `readWorkspaceDeclarations` (`packages/dashboard-plugin-runtime/src/server/workspace-declarations.ts`). MCP generator reads workspace manifests only → output independent of loaded plugins.
+- `cardSections: [{id, label, slot}]`. Shell adds id to toggleable set, settings, legend. Claims in `slot` gated by visibility. Hidden in built-in focus profile (`setDeclaredCardSectionIds`, `packages/shared/src/card-sections.ts`). Hooks: `useDeclaredCardSections`; render: `PluginCardSectionSlot`. Stored values for absent id kept.
+- `toolCallCategories: [{id, label, default}]`. Core ids refused. `toolCalls` = core keys + open keyspace. Stored value never pruned; absent key → declared `default`. Claim `displayCategory` must be core or own-declared. Hook `useDeclaredToolCallCategories`; resolver `resolveToolCallPref` (`packages/shared/src/display-prefs.ts`).
+- Automation contribution `automation.action.<source>`: optional `summarize(payload)` → string. Computed server-side per `/list`, returned as `actionSummary`. Board: `actionSummary` → `N actions` (fan-out) → kind. Throw → `undefined` + one warn per source (`packages/automation-plugin/src/server/action-registry.ts`).
+
+## Bridge seams (`packages/shared/src/dashboard-plugin/bridge-seams.ts`)
+
+- `registerAskUserArgAlias(from, to = "allowOther")`. Flows bridge registers `allowCustom`. No flows bridge → `allowCustom` ignored.
+- `DELEGATION_GUIDANCE_CHANNEL` = `dashboard:delegation-guidance`. Subagents bridge emits probe `{ guidelines: [] }` before `Agent` run. Roles bridge answers with bullet. Subagents bridge appends deduped bullets to `Agent` guidelines. Roles source names no tool.
+
+## Bus-client plugin handler set
+
+- Bus-client keeps no plugin id list. Server reports `plugin_action` handler ids in `sessions_snapshot.pluginActionHandlers`. Later registration → `plugin_action_handlers` frame.
+- `plugin(id)` outside reported set → throws `NoPluginHandlerError`.
+- Before set arrives: gateway `plugin_action_error` → `onPluginError` callback; later calls for that id throw.
+- Impl `packages/bus-client/src/client.ts`. `KNOWN_PLUGIN_HANDLERS` removed.
 
 ## Session event reducer slices + tool-row finalizers
 
@@ -534,6 +572,7 @@ Plugin client entry exports (declarative, no import side effect):
 
 - Disabled plugin: slice does not run. Its events fall to default branch as owned events → group row.
 - Enable-set change applies to LATER events. Already-reduced state never replayed.
+- Exception (D13): runtime plugin registers `sessionEventReducer` / `toolRowFinalizers` late (`runtime-plugins-registered`, detail `reducerIds`) → App drops persisted replay entry, resets, `lastSeq: 0` for every subscribed session. See [`runtime-plugin-clients.md`](runtime-plugin-clients.md) "Late reducer registration".
 
 **Reducer order.** Default branch asks `findSessionEventReducer(eventType)` first. Slice found → `slice.reduce`. Else owned group fold. Tool events ask `findToolRowFinalizer(toolName)`.
 
@@ -553,9 +592,22 @@ Plugin client entry exports (declarative, no import side effect):
 - `turn_settled` keep on late tick.
 - Reducer first asks registered finalizer. None registered, or it declines → neutral heal runs. Plugin disabled → orphan Agent row still stops spinning. Synthesized `subagent_failed` folds into group row.
 - Server `open-tool-calls.ts` unchanged.
-- `tool-summary.ts` collapsed summaries/icons for `Agent`, `get_subagent_result`, `steer_subagent` stay in core. Tool-name data. Plugin absent → readable collapsed line.
+- `tool-summary.ts` collapsed summaries/icons: core keeps generic fallback only. `Agent`, `get_subagent_result`, `steer_subagent` summaries/icons now come from plugin `tool-renderer` claim fields (see below). Plugin absent → generic summary + wrench icon, `generic` category.
+- `toolCallPrefKey(name, claimCategory?)`: no `Agent` branch. Plugin absent → `toolCalls.agent=false` no longer hides `Agent` rows.
 
 `SessionState.subagents` stays a core field. Writers: only the plugin's slice + finalizers. `useSessionSubagents` signature unchanged.
+
+### Custom entry projectors
+
+Plugin owns shape of its custom entry body → exports `customEntryProjectors: CustomEntryProjector[]` (`{ customType, project(content) }`; pure, sync). Type public; `registerCustomEntryProjector` host-only. Registry carries export; shell registers per plugin. Enabled-set filtered.
+
+- Reducer applies `project(raw)` BEFORE extract + truncate on both custom arms (`message_end` custom, `custom_entry`). Live == replay.
+- Why: truncation keeps tail; head (status/result) lost; plugin card cannot parse. Projector shrinks payload first.
+- Throw → raw content, one `console.warn` per (plugin, customType).
+- Projector-only plugin counts toward `reducerIds` (late runtime load → re-fold).
+- Example: subagents `subagents:run` → keep scalar `id,agentId,run,cwd,status`, `result` ≤ 4000 chars.
+- From `details` keep only typed scalars: `subagentType`,`description`,`modelName`,`tokens` (strings ≤ 256 chars); `turnCount`,`durationMs` (finite numbers). Drop rest (timeline). Wrong-typed values omitted. See change: add-designed-subagent-cards.
+- Added host API 2.9.0. See change: externalize-flows-and-subagents (D14).
 
 ### `tool-renderer` claim fields
 
@@ -565,6 +617,9 @@ Replace hard-coded per-tool logic in `ToolCallStep.tsx`.
 |---|---|
 | `expandWhileRunning?: boolean` | Tool row starts EXPANDED while status `running`. Card = live progress surface. Absent = false. |
 | `resultPending?: string` | Name of exported SYNC predicate `(toolDetails, session) => boolean`. `session` = `ToolContext.session`. True = result never reached this browser → shell shows neutral "recovered" badge. |
+| `summary?: string` | Name of exported SYNC `(args) => string` from entry module. Resolved like `predicate` / `resultPending`. Throw → generic summary + one warn naming plugin id + tool. Missing export → build + load fail. |
+| `icon?: string` | MDI path string. Rejected on non-`tool-renderer` claims. |
+| `displayCategory?: "read" \| "bash" \| "edit" \| "agent" \| "generic"` | Selects `toolCalls.<category>` pref key. Rejected on non-`tool-renderer` claims. |
 | `expandWhenComplete?: string` | Name of exported SYNC predicate `(toolDetails, session) => boolean`. Tool-renderer claims only. True = COMPLETE row opens expanded: on mount / burst reopen, on each running→complete transition, on real end clearing `healedBy`. Skipped once user toggles row (header click only; claim-stop expand is not a toggle). Throw / non-boolean → false + one warn (`warnClaimOnce`). Absent = unchanged. See change: add-agent-control-renderer (D3). |
 
 - Example (`packages/subagents-plugin/package.json`): claim `{toolName: "Agent", expandWhileRunning: true, resultPending: "isAgentResultNotReceived"}`. Predicate exported from client entry (own module, no lazy chunk).

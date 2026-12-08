@@ -11,3 +11,12 @@ Optional `emits`: static array of exact event names the plugin may emit into ses
 Validates `requires.piExtensionVersions` (object name→range; empty name / non-string / invalid semver range → `ManifestValidationError`) via in-house `isValidVersionRange` (`./version-range-syntax.ts`; no `semver` in Vite build). See change: move-subagents-to-plugin.
 
 `expandWhenComplete` (tool-renderer only, string export name) validated, normalised onto claim beside `resultPending`. Emitted by codegen (`vite-plugin/index.ts`). See change: add-agent-control-renderer (D3).
+
+`tool-renderer` claim fields `summary` (string export name), `icon` (string), `displayCategory` (one of read|bash|edit|agent|generic); all rejected off `tool-renderer`, carried onto normalized claim. See change: externalize-flows-and-subagents.
+
+`eventGroups` normalized leniently (`normalizeEventGroups`): non-array → none; entries without string `id`+`pattern` dropped; never throws. Pattern length/compile enforced at merge, not here. See change: externalize-flows-and-subagents.
+- Normalizes `routeTiers` / `mcpDenylist` (own `/api/plugins/<id>/` prefix, warn+skip), `cardSections` (valid non-core id, known slot), `toolCallCategories` (core ids refused); claim `displayCategory` must be core or own-declared. See change: externalize-flows-and-subagents (phase 7).
+
+`normalizeMcpTools`: manifest `mcpTools` own-prefix rows, snake_case name, known method, unique (7.11b). See change: externalize-flows-and-subagents.
+
+`replayEntryTypes` declaring a core-reserved `dashboard.*` type (e.g. `dashboard.btw`) is REJECTED with `ManifestValidationError` (checked on the raw value; other malformed values stay lenient). See change: add-btw-side-thread (D3).

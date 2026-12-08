@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { monitorEventLoopDelay } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
-import { createGatedProviderAuth, createIsPiExtensionInstalled, createPluginServiceRegistry, createPluginSessionManager, createServerPluginContext, discoverPlugins, fixtureEntryAllowed, getFileValidatorPool, getFileValidatorRegistry, getPluginStatusStore, getWsRouteRegistry, loadServerEntries, pluginServerAllowed, redactPluginConfigForClient, refreshRequirementProbesFor, registerPluginAssetsRoute, resolvePluginEnabled, type ServerLoadDeps, setDeclaredBundledPluginIds } from "@blackbelt-technology/dashboard-plugin-runtime/server";
+import { createGatedProviderAuth, createIsPiExtensionInstalled, createPluginServiceRegistry, createPluginSessionManager, createServerPluginContext, discoverPlugins, fixtureEntryAllowed, getFileValidatorPool, getFileValidatorRegistry, getLoadedPluginEventGroups, getPluginStatusStore, getWsRouteRegistry, loadServerEntries, pluginServerAllowed, redactPluginConfigForClient, refreshRequirementProbesFor, registerPluginAssetsRoute, resolvePluginEnabled, type ServerLoadDeps, setDeclaredBundledPluginIds } from "@blackbelt-technology/dashboard-plugin-runtime/server";
 import {
   createMcpClientConfigService,
   createRealConfigIO,
@@ -126,6 +126,7 @@ import {
   evaluateNetworkPass,
   isLocallyTrusted,
   isPluginScopePeerLocal,
+  isTrustedSource,
   needsLocalProof,
   noteTrustedList,
   parseGuardTarget,
@@ -139,6 +140,7 @@ import { resolveRpContext } from "./auth/passkey/rp-context.js";
 import { UserDirectory } from "./auth/passkey/user-directory.js";
 import type { OAuthLoginFlow } from "./auth/pi-oauth-types.js";
 import { createPluginCredentialStore } from "./auth/plugin-credential-store.js";
+import { createRepinEligibility, createRepinHook } from "./auth/plugin-repin.js";
 import { isServerTrusted } from "./auth/plugin-server-trust.js";
 import { bearerChannelOf, isProvenTls } from "./auth/proven-tls.js";
 import { setOAuthRegistryRuntimeSource } from "./auth/provider-auth-registry.js";
@@ -168,6 +170,7 @@ import {
   respawnForRuntimeSwap,
 } from "./browser-handlers/session-action-handler.js";
 import { runLifecycleAction } from "./browser-handlers/session-lifecycle.js";
+import { sendPromptExplainingBtwRefusal } from "./btw-gate.js";
 import { buildPluginSendPrompt } from "./build-plugin-send-prompt.js";
 import { createCommitDraftRelay } from "./commit-draft-relay.js";
 import { readRawConfig, seedWindowsSourceSettings, writeConfigPartial } from "./config-api.js";
@@ -293,9 +296,6 @@ import { createPendingPromptAcks } from "./pending/pending-prompt-acks.js";
 import { createPendingResumeIntentRegistry } from "./pending/pending-resume-intent-registry.js";
 import { createPendingWorktreeBaseRegistry } from "./pending/pending-worktree-base-registry.js";
 import { recordExitIntent, resolveExitIntent, resolveExitRecord, stampBootStart } from "./persistence/boot-state.js";
-import { createPluginEventAppender } from "./plugin-append-event.js";
-import { buildPluginOwnership, createPluginOwnership } from "./plugin-ownership.js";
-import { getPluginPolicyRegistry } from "./plugin-policy-registry.js";
 import { createMemoryEventStore, DEFAULT_MAX_EVENT_DATA_SIZE, DEFAULT_MAX_STRING_SIZE, type EventStore } from "./persistence/memory-event-store.js";
 import { createMetaPersistence } from "./persistence/meta-persistence.js";
 import { migrateCustomEntryFallbackOverrides } from "./persistence/migrate-custom-entry-fallback.js";
@@ -308,15 +308,19 @@ import { PiCoreUpdater } from "./pi/pi-core-updater.js";
 import { createPiGateway, type GatewayConn } from "./pi/pi-gateway.js";
 import { listGlobalSkills } from "./pi/pi-resource-scanner.js";
 import { createPiDefaultRemirror, setActivePiDefaultRemirror } from "./pi-default-remirror.js";
+import { createPluginEventAppender } from "./plugin-append-event.js";
 import { createPackageCompletionHandler, createPluginDiscoveryWiring, type PluginDiscoveryWiring } from "./plugin-discovery-wiring.js";
 import { getReplayEntryTypes, recordRejectedPluginAction, setReplayEntryTypesProvider } from "./plugin-entry-stats.js";
 import * as pluginEventSeam from "./plugin-event-seam.js";
 import { pluginIntentCache } from "./plugin-intent-cache.js";
 import { createHostLocalRequest, HOST_LOCAL_REQUEST_KEY } from "./plugin-local-request.js";
+import { buildPluginOwnership, createPluginOwnership } from "./plugin-ownership.js";
+import { getPluginPolicyRegistry } from "./plugin-policy-registry.js";
 import { createPluginRequestLane } from "./plugin-request-lane.js";
 import { getRuntimeClientRegistry, installRuntimeClientRegistry, logRuntimeAdmissions } from "./plugin-runtime-clients.js";
 import { configureProjectSeed, resolveAutoSeedEnabled, sweepKnownProjects } from "./project-seed.js";
 import { createPushService, type PushService } from "./push/push-service.js";
+import { completeBrief, resolveBriefModel } from "./questions/brief-runtime.js";
 import type { SessionPresence } from "./questions/question-files.js";
 import { registerQuestionRoutes } from "./questions/question-routes.js";
 import { createQuestionStack, persistedPresence } from "./questions/question-stack.js";
@@ -770,9 +774,10 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
   // quarantine over the matcher's worker thread (design D3).
 
   const preferencesStore = createPreferencesStore(undefined, {
-    customEventGroupDefaults: Object.fromEntries(
-      customEventGroupsStore.definitions().map((g) => [g.id, g.default]),
-    ),
+    // A getter: plugin groups merge after this store exists (before `listen`).
+    // See change: externalize-flows-and-subagents (D4).
+    customEventGroupDefaults: () =>
+      Object.fromEntries(customEventGroupsStore.definitions().map((g) => [g.id, g.default])),
     // One-time compat-switch seed for upgraders with an anthropic sign-in.
     // See change: seed-claude-compat-on-upgrade (design D2).
     hasAnthropicCredential,
@@ -2089,8 +2094,8 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
         path: p,
         hostGateMode: resolveHostGateMode(process.env.PI_DASHBOARD_HOST_GATE, liveHostGateMode()).mode,
       }),
-    onBridgeRegister: (sid, identity) => {
-      const outcome = extensionReloadGuard.onRegister(sid, identity);
+    onBridgeRegister: (sid, identity, sessionFile) => {
+      const outcome = extensionReloadGuard.onRegister(sid, identity, sessionFile);
       if (outcome !== "skipped") {
         console.log(`[runtime-overlay] bridge register session=${sid} extension=${identity?.dir ?? "(none)"} outcome=${outcome}`);
       }
@@ -2586,7 +2591,7 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
     if (p.identityExpiresAt !== undefined && p.identityExpiresAt <= Date.now()) return false;
     // Minted on network trust alone: only valid while network trust still authenticates.
     if (p.kind === "network") return effectiveTrustMode().mode === "legacy";
-    if (p.kind === "device") return pairedDeviceRegistry.list().some((d) => d.id === p.deviceId);
+    if (p.kind === "device") return pairedDeviceRegistry.isActive(p.deviceId);
     if (p.kind === "session" && p.session) return effectiveSessionTier(p.session, passkeyService, sessionProviderRejected) !== null;
     return true;
   };
@@ -2602,7 +2607,11 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
     },
     getPreviewConfig: () => getResolvedPreviewOrigins(),
   });
+  // Tier-3 network arm: the dashboard's own peer predicate over the LIVE admission list (`[]` under `pair`), read per request.
+  const poolNetworkTrust = (peer: string, headers: Record<string, unknown>): boolean => isTrustedSource(peer, headers, admissionList(), localTrust);
   previewPool = createPreviewPool({
+    principalLive: capabilityPrincipalLive,
+    networkTrust: poolNetworkTrust,
     range: () => {
       const r = getResolvedPreviewOrigins();
       return r.enabled ? r.pool : undefined;
@@ -2629,6 +2638,9 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
     isEnabled: () => getResolvedPreviewOrigins().enabled,
   });
   previewPaths.start();
+  // A device revoke closes its pool listeners at once (with their open sockets). Registered HERE, after the store exists: the
+  // registry swallows a listener fault, so a handler registered earlier would silently do nothing (TDZ) for a revoke.
+  pairedDeviceRegistry.onRevoked((deviceId) => liveCapabilities.revokeByDevice(deviceId));
   // An evicted preset / static target takes its tokens with it.
   liveServerManager.setEvictionListener((id) => {
     liveCapabilities.revokeByTarget(id);
@@ -3082,6 +3094,12 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
     networkGuard, sessionManager, browserGateway, worktreeInitRegistry,
     sendToSession: (id, msg) => piGateway.sendToSession(id, msg),
     commitDraftRelay,
+    // AI PR title/body suggestion via the server model runtime (@fast role).
+    // See change: add-ai-pr-description.
+    prSuggest: {
+      resolveModel: resolveBriefModel,
+      complete: (model, prompt, signal) => completeBrief(model, prompt, signal, 1200),
+    },
     // `removeBatchCap` is new in `DashboardConfig` (D8): a host whose shared
     // build predates the field (a worktree dev server resolves shared through
     // the workspace link) yields `undefined` — the route clamps to the
@@ -3496,8 +3514,25 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
   // See change: remove-pi-model-proxy-upstream-references (D1).
   let modelProxyMounted = false;
 
+  // Dashboard-initiated re-pin (design D11): the update route marks local-caller operations; the completion
+  // handler re-pins before the discovery refresh. See change: externalize-flows-and-subagents (task 6.5).
+  const repinEligibility = createRepinEligibility();
+  const repinHook = createRepinHook(repinEligibility, {
+    listPlugins: () =>
+      discoverPlugins().map((p) => ({
+        id: p.manifest.id,
+        source: p.source,
+        packageName: p.packageName,
+        hostApiRefused: Boolean(p.hostApiRefusal),
+      })),
+    currentHash: (id) => getRuntimeClientRegistry()?.currentContentHash(id),
+    clearHashCache: () => getRuntimeClientRegistry()?.clearContentHashCache(),
+    log: { info: (m) => console.log(m) },
+  });
+
   // On completion: broadcast to browsers + invalidate the recommended cache
   packageManagerWrapper.setCompleteListener(createPackageCompletionHandler<OperationResult>({
+    repin: repinHook,
     broadcastComplete: (result) => {
       browserGateway.broadcastToAll({
         type: "package_operation_complete",
@@ -3555,7 +3590,7 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
     return count;
   });
 
-  registerPackageRoutes(fastify, { packageManagerWrapper, routeAdmission: fileRouteAdmission });
+  registerPackageRoutes(fastify, { packageManagerWrapper, routeAdmission: fileRouteAdmission, repinEligibility, localTrust });
   registerPackageHealthRoutes(fastify, { packageManagerWrapper });
   registerResourceActivationRoutes(fastify, {
     networkGuard,
@@ -3687,6 +3722,8 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
     networkGuard,
     capabilities: liveCapabilities,
     pool: previewPool,
+    principalLive: capabilityPrincipalLive,
+    networkTrust: poolNetworkTrust,
     previewPaths,
     hasTier5Viewer: () => hasTier5Viewer(browserGateway.wss.clients),
     exposure: previewExposure,
@@ -4532,8 +4569,15 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
                 set.add(handler);
                 return () => set.delete(handler);
               },
+              // Side-thread gate (D2): a `/btw` prompt for a session without the
+              // capability is refused with an explanation in its chat.
+              // See change: add-btw-side-thread.
               sendToSession: (sessionId, text, opts) =>
-                piGateway.sendToSession(sessionId, buildPluginSendPrompt(sessionId, text, opts)),
+                sendPromptExplainingBtwRefusal(
+                  { sessionManager, piGateway, eventStore, broadcastEvent: (sid, seq, ev) => browserGateway.broadcastEvent(sid, seq, ev) },
+                  sessionId,
+                  buildPluginSendPrompt(sessionId, text, opts),
+                ),
               // Session-spawn hook. Gated to first-party/trusted plugins
               // (priority <= 100 by convention). Untrusted plugins get a
               // hook that always rejects. The flow (incl. the optional `worktree`
@@ -4987,6 +5031,17 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
           broadcastPluginsChanged: (plugins) => browserGateway.broadcast({ type: "plugins_changed", plugins }),
         });
         await loadServerEntries(pluginLoadDeps);
+        // Offer the manifest `eventGroups` of every plugin whose server entry
+        // loaded as shipped groups, then re-read the list for the resolver. Must
+        // run before `listen`: bridges connect (and events are stamped) only after
+        // it. A failure here leaves core's groups in force.
+        // See change: externalize-flows-and-subagents (D4).
+        try {
+          customEventGroupsStore.mergePluginGroups(getLoadedPluginEventGroups());
+          customEventGroupResolver.reload(customEventGroupsStore.list());
+        } catch (err) {
+          console.error('[custom-event-groups] plugin group merge failed; using core groups:', err);
+        }
       } catch (err) {
         console.error('[plugin-loader] Unexpected error during pre-listen load:', err);
       } finally {

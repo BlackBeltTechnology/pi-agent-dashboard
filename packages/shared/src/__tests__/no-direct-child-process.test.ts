@@ -29,6 +29,17 @@ const ALLOWLIST: readonly string[] = [
   // the dashboard shared package; `props generate` shells to python3. See
   // change: add-deck3d-presentation-package.
   "packages/deck3d/src/props/generate.ts",
+  // openspec-pipeline is a standalone publishable package with no dependency edge on the
+  // dashboard shared package (its package-wiring test pins that); its CLI subcommands shell to
+  // git / the review `pi` process. See change: add-portable-openspec-pipeline.
+  "packages/openspec-pipeline/src/config.ts",
+  "packages/openspec-pipeline/src/isolate.ts",
+  "packages/openspec-pipeline/src/openspec-deps-gate.ts",
+  "packages/openspec-pipeline/src/review-prompt.ts",
+  "packages/openspec-pipeline/src/review.ts",
+  "packages/openspec-pipeline/src/setup/detect.ts",
+  "packages/openspec-pipeline/src/stale-change-dirs.ts",
+  "packages/openspec-pipeline/src/trust.ts",
   // Same standalone-package rationale: `deck3d fx promote` shells to `npx
   // vitest` to re-run the corpus gate before admitting a promoted card.
   // See change: deck3d-cinematic-worlds.
@@ -41,6 +52,10 @@ const ALLOWLIST: readonly string[] = [
   // dependency edge on the dashboard shared package; `serve_mock_site` spawns
   // the HOST project's Vite. See change: add-live-component-mock-site.
   "packages/mockup-loop/src/mock-site-serve.ts",
+  // codegraph-driver is a standalone publishable package with no dependency edge on the dashboard
+  // shared package (it is the code-plane CLI adapter; the kb-independence guard pins its imports);
+  // it spawns the `codegraph` binary and `npm install -g`. See change: add-codegraph-code-plane.
+  "packages/codegraph-driver/src/spawn.ts",
   // The startup recovery HTTP server runs precisely when top-level
   // dependencies are missing (corrupted node_modules) — importing the
   // platform/exec wrapper there would defeat the recovery flow because

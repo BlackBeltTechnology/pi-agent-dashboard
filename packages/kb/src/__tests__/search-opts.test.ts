@@ -2,13 +2,28 @@
 // Folded from openspec/changes/fix-kb-eval-measurement-integrity/test-plan.md
 // (E1 behavioural parity, E2 decision table, E3 structural key-coverage).
 // Exemplar: packages/kb-extension/src/__tests__/kb-search-tool.test.ts.
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { evalHybridOpts, runVariantSweep } from "../../eval/dense-sweep.js";
 import { loadConfig, type ResolvedConfig } from "../config.js";
+import { embedUnits } from "../embed.js";
+import { sidecarConfigHash } from "../embedder.js";
 import { searchOptsFromConfig } from "../search-opts.js";
+import { indexSource } from "../indexer.js";
+import { SqliteFtsStore } from "../sqlite-store.js";
 import type { SearchOpts } from "../types.js";
+import { SqliteVectorStore } from "../vector-store.js";
+import { FakeEmbedder, startFakeSidecar, writeCorpus } from "./helpers/omni-fixtures.js";
+
+// Passthrough spy on the ONE hybrid routine: test-plan #E37 asserts the CLI and the eval harness both
+// call it, with deep-equal options. (Hoisted; every other test in this file never reaches hybrid.)
+const hybridSpy = vi.hoisted(() => vi.fn());
+vi.mock("../hybrid.js", async (orig) => {
+  const real = await orig<typeof import("../hybrid.js")>();
+  return { ...real, hybridSearch: (...a: Parameters<typeof real.hybridSearch>) => (hybridSpy(...a), real.hybridSearch(...a)) };
+});
 
 let dir: string;
 let cfg: ResolvedConfig;
@@ -134,4 +149,75 @@ describe("searchOptsFromConfig (E3 structural key-coverage)", () => {
     const keys = new Set(Object.keys(out));
     for (const k of CANONICAL) expect(keys.has(k), `missing ranking key: ${k}`).toBe(true);
   });
+});
+
+// change add-omni-embedding-retrieval, test-plan #E37 (task 5.8): the eval `hybrid` variant IS `kb search --hybrid`.
+describe("eval hybrid variant = CLI hybrid routine (E37)", () => {
+  it("a project config with an omni block: both call the same hybridSearch with deep-equal options", async () => {
+    const proj = mkdtempSync(join(tmpdir(), "kb-e37-proj-"));
+    const home = mkdtempSync(join(tmpdir(), "kb-e37-home-"));
+    const stateDir = join(home, "run");
+    const savedEnv = { HOME: process.env.HOME, OMNI_EMBED_STATE_DIR: process.env.OMNI_EMBED_STATE_DIR };
+    const savedArgv = process.argv;
+    const model = "fake-e37";
+    const sidecar = await startFakeSidecar({ model, dim: 32 });
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      mkdirSync(join(proj, ".pi", "dashboard"), { recursive: true });
+      writeCorpus(join(proj, "docs"), 6);
+      const dbPath = join(proj, ".pi", "dashboard", "kb", "index.db");
+      writeFileSync(
+        join(proj, ".pi", "dashboard", "knowledge_base.json"),
+        JSON.stringify({ sources: [{ kind: "filesystem", ref: "docs" }], dbPath: ".pi/dashboard/kb/index.db", omni: { model, candidateK: 17, queryTimeoutMs: 4321, fusion: { k: 33, denseWeight: 0.6 } } }),
+      );
+      process.env.HOME = home; // isolate from a real global kb config
+      process.env.OMNI_EMBED_STATE_DIR = stateDir;
+      sidecar.publish(stateDir, { configHash: sidecarConfigHash(model, []) });
+      const cfg = loadConfig(proj);
+      expect(cfg.omni).toMatchObject({ candidateK: 17, queryTimeoutMs: 4321, fusion: { k: 33, denseWeight: 0.6 } });
+
+      // index + vector plane (what `kb index` / `kb embed` would have left behind)
+      const store = new SqliteFtsStore(dbPath);
+      store.init();
+      const sources = cfg.resolvedSources;
+      for (const src of sources) await indexSource(store, { root: src.id, dir: src.dir }, { indexAgentsFiles: true, includeSourceMarkdown: false });
+      const vec = new SqliteVectorStore(`${dbPath}.vec.db`);
+      const emb = new FakeEmbedder(model, 32);
+      await embedUnits(store, vec, emb, { unit: cfg.omni.unit });
+
+      // (1) the CLI, in-process: `kb search --hybrid`
+      process.argv = ["node", "cli.ts", "search", "tunnel gateway", "--hybrid", "--no-reindex", "--cwd", proj];
+      await import("../cli.js");
+      await vi.waitFor(() => expect(errSpy.mock.calls.some((c) => String(c[0]).startsWith("dense:"))).toBe(true), { timeout: 20_000 });
+      expect(hybridSpy).toHaveBeenCalledTimes(1);
+      const cliArgs = hybridSpy.mock.calls[0];
+
+      // (2) the harness `hybrid` variant
+      hybridSpy.mockClear();
+      const out = await runVariantSweep({
+        store, vec, embedder: emb, cfg, sources, k: 10,
+        sets: [{ name: "markdown-intent", kind: "text", items: [{ q: "tunnel gateway", expect: "topic-0.md" }] }],
+      });
+      expect(out.rows.map((r) => r.variant)).toEqual(["bm25", "dense", "hybrid"]);
+      expect(hybridSpy).toHaveBeenCalledTimes(1);
+      const evalArgs = hybridSpy.mock.calls[0];
+
+      // same routine (both reached the one mocked module export), same options
+      expect(evalArgs[4]).toEqual(cliArgs[4]);
+      expect(evalArgs[4]).toEqual(evalHybridOpts(cfg, sources, 10));
+      expect((evalArgs[4] as SearchOpts).omni).toMatchObject({ enabled: true, candidateK: 17, queryTimeoutMs: 4321, fusion: { k: 33, denseWeight: 0.6 } });
+      expect(evalArgs[3]).toBe(cliArgs[3]); // same query text
+      vec.close();
+      store.close();
+    } finally {
+      process.argv = savedArgv;
+      for (const [k, v] of Object.entries(savedEnv)) v === undefined ? delete process.env[k] : (process.env[k] = v);
+      errSpy.mockRestore();
+      logSpy.mockRestore();
+      await sidecar.close();
+      rmSync(proj, { recursive: true, force: true });
+      rmSync(home, { recursive: true, force: true });
+    }
+  }, 60_000);
 });

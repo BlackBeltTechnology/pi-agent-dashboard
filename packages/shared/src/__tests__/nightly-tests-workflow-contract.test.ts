@@ -538,3 +538,33 @@ describe("no CI retry or rerun outside the nightly (E107)", () => {
     }
   });
 });
+
+describe("nightly-tests.yml — the nightly runs the whole slow tier (purge-low-signal-tests: E13, E17)", () => {
+  const nightly = parseYaml(fs.readFileSync(FILE, "utf8")) as Workflow;
+
+  it("E17: the select step passes --full --include-slow-tier", () => {
+    const run = (nightly.jobs.select.steps ?? []).map((s) => s.run ?? "").join("\n");
+    expect(run).toMatch(/select-affected-tests\.mjs --full --include-slow-tier\b/);
+  });
+
+  it("E13: the unit shard's vitest step sets the lane switch and keeps both its branches", () => {
+    const step = (nightly.jobs.unit.steps ?? []).find((s) => s.name === "vitest (assigned files)");
+    expect(step, "unit shard has a `vitest (assigned files)` step").toBeDefined();
+    expect(step?.env?.["RUN_SLOW_TESTS"]).toBe("1");
+    expect(step?.run).toContain('"${FILES[@]}"');
+    expect(step?.run).toContain("--shard=${{ matrix.shard }}/4");
+  });
+
+  // change: enforce-plugin-boundary-in-ci (test-plan E28, design D1)
+  it("E28: the unit vitest step runs the plugin-boundary gate strict", () => {
+    const step = (nightly.jobs.unit.steps ?? []).find((s) => s.name === "vitest (assigned files)");
+    expect(step?.env?.["PLUGIN_BOUNDARY_STRICT"]).toBe("1");
+  });
+
+  it("E13: no other nightly job sets the lane switch", () => {
+    for (const [name, job] of Object.entries(nightly.jobs)) {
+      if (name === "unit") continue;
+      expect(JSON.stringify(job), name).not.toMatch(/RUN_SLOW_TESTS/);
+    }
+  });
+});

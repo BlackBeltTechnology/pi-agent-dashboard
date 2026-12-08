@@ -46,7 +46,7 @@ Do **not** use it for ordinary automation — the bundled browser
 
 | Result | Do |
 |---|---|
-| `{browser: "dedicated" \| "profile", cdpUrl, instanceId, liveView}` | Run `agent-browser connect <cdpUrl>` and follow [`web.md`](web.md). Keep `cdpUrl` and `instanceId` for the whole task — there is no lookup endpoint. When `liveView` is `true`, do **not** call `browser_show_in_pane` for the first tab. |
+| `{browser: "dedicated" \| "profile", cdpUrl, instanceId, liveView}` | Run `connect <cdpUrl>` **through the `browser` tool** (not a bare Bash `agent-browser connect`) and follow [`web.md`](web.md). Keep `cdpUrl` and `instanceId` for the whole task — there is no lookup endpoint. When `liveView` is `true`, do **not** call `browser_show_in_pane` for the first tab. |
 | `{browser: "headless"}` and the task needs login state | **Stop.** Tell the user no logged-in browser is available. A headless result is a stop for a login task, never a fallback. Without login state, use the bundled `agent-browser` ([`web.md`](web.md)). |
 | `{unavailable, options}` | Ask the user with `ask_user` which `options[].target` to use, then call `browser_connect {target}` again. Connect nothing before the answer. |
 | `{unavailable, stopped: true}` | Stop and report `unavailable.reason`. |
@@ -152,7 +152,8 @@ pi-dashboard api POST /api/browser/connect \
 Success returns `{"cdpUrl":"ws://127.0.0.1:<port>/ws/browser-cdp/<guid>?ticket=<single-use>","instanceId":"inst-…"}`.
 The `?ticket=` is a one-time credential (valid 60 s, spent by the first dial): pass the **whole** `cdpUrl`
 to `agent-browser connect` unchanged, and never log or share it. A client that drops cannot re-dial the same
-URL — call `connect` again for a fresh one.
+URL — call `browser_connect` again for a fresh one (after a `403` on `connect` or whenever the
+daemon must reconnect).
 **Keep the `instanceId`** — it is how you disconnect, and the only public handle
 to this instance.
 
@@ -206,9 +207,17 @@ normal end of the task, not a bug to retry in a loop.
 
 ## Step 4 — Attach the CDP client
 
-```bash
-agent-browser connect "<cdpUrl from Step 3>"
+Through the `browser` tool (its result text names this pi session's `pi-…` browser):
+
+```text
+connect "<cdpUrl from Step 3>"
 ```
+
+For Bash or the MCP server on the same task pass `--session <the pi-… name from
+the browser tool's result text>` — without it they drive the shared `default`
+daemon, not the connected browser. With a legacy `browser` tool whose results
+name no session, use `agent-browser connect "<cdpUrl>"` and the shared-`default`
+caveats in `SKILL.md`.
 
 Then follow [`web.md`](web.md)'s workflow (`snapshot`, `click`, `type`, …). The
 relay behaves like any CDP endpoint for the allowed surface.
@@ -236,8 +245,13 @@ client detaches or disconnects, but an explicit disconnect is faster.
   - navigation fence on `Page.navigate` / `Target.createTarget`: `file:`,
     `javascript:`, `vbscript:`, `data:`, `blob:`, and — when the profile has
     `allowedDomains` set — any host-less URL or a host outside the list.
+  - the dedicated profile denies a larger set (`chrome:`-class URLs, cookie writes,
+    `Storage.clearData*`, `Target.attachToBrowserTarget`, …).
   Treat `-32000` as a hard stop: report which call was denied, do not retry it
-  in a loop, and do not try to reach the data another way.
+  in a loop, **never retry with another browser**, and do not try to reach the
+  data another way. For a page you just wrote, open it over HTTP
+  (`serve_mockup` → an `http://` URL), never `file://`: the relay denies `file:`
+  navigation, and the `browser` tool refuses a `file://` target that is missing.
 - **`Browser.setDownloadBehavior` is acknowledged and dropped (ack-and-drop).**
   Playwright `connectOverCDP` sends it during its handshake and aborts on an
   error, so the relay answers success but never forwards it: the profile's

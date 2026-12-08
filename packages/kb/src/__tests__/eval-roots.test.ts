@@ -4,12 +4,17 @@
 // (E7 spec scenario, E8 separator boundary, E9 longest prefix, E10 decision
 // table + metric exclusions, E11 no-shrink invariant on the real fixture).
 // Exemplar: packages/kb/src/__tests__/kb.test.ts (mock store pattern).
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { buildMdImageSet, evalEmbedder, scoreMdImageSet } from "../../eval/md-image-set.js";
+import { DEFAULTS } from "../config.js";
+import { sidecarConfigHash } from "../embedder.js";
 import { evaluate, type GoldenItem, type RootRef } from "../eval.js";
+import { SqliteVectorStore } from "../vector-store.js";
+import { startFakeSidecar } from "./helpers/omni-fixtures.js";
 import type { KbHit, KbStore, SearchOpts } from "../types.js";
 
 const REPO = fileURLToPath(new URL("../../../../", import.meta.url));
@@ -198,5 +203,52 @@ describe("evaluate roots (E11 no-shrink invariant on the real fixture)", () => {
     expect(m["Recall@K"]).toBe(round(oldRecall / oldN, 3));
     expect(m.MRR).toBe(round(oldMrr / oldN, 3));
     expect(m["nDCG@K"]).toBe(round(oldNdcg / oldN, 3));
+  });
+});
+
+// test-plan #E53 (change: add-omni-embedding-retrieval, design D3/D8): the md→image set is NOT click-mined and
+// must not depend on the user's omni.mediaRoots — it embeds through the eval sidecar instance (its own state dir,
+// allowlist mediaRoots ∪ {repo root}) and never touches the user's instance.
+describe("md→image eval set via the eval state dir (E53)", () => {
+  const MODEL = DEFAULTS.omni.model;
+  const ALL = { text: true, image: true, audio: true, video: true };
+
+  it("E53: omni.mediaRoots [] + repo image refs → the set is scored (n>0) through the eval instance; the user's state dir is untouched", async () => {
+    const repo = mkdtempSync(join(tmpdir(), "kb-e53-repo-"));
+    const evalDir = mkdtempSync(join(tmpdir(), "kb-e53-eval-"));
+    const userDir = mkdtempSync(join(tmpdir(), "kb-e53-user-"));
+    const vecDir = mkdtempSync(join(tmpdir(), "kb-e53-vec-"));
+    mkdirSync(join(repo, "docs"), { recursive: true });
+    writeFileSync(join(repo, "docs", "overview.png"), "x");
+    writeFileSync(join(repo, "docs", "tunnel.png"), "x");
+    writeFileSync(join(repo, "docs", "guide.md"), "# Guide\n\n![dashboard overview screenshot](overview.png)\n\n![tunnel gateway diagram](tunnel.png)\n");
+    const user = await startFakeSidecar({ model: MODEL, dim: 32, validated: ALL });
+    user.publish(userDir, { configHash: sidecarConfigHash(MODEL, []) });
+    const evalSc = await startFakeSidecar({ model: MODEL, dim: 32, validated: ALL });
+    evalSc.publish(evalDir, { configHash: sidecarConfigHash(MODEL, [repo]) }); // allowlist = mediaRoots [] ∪ {repo}
+    const snapshot = () => readdirSync(userDir).map((f) => [f, readFileSync(join(userDir, f), "utf8"), statSync(join(userDir, f)).mtimeMs]);
+    const before = snapshot();
+    const prevState = process.env.OMNI_EMBED_STATE_DIR;
+    process.env.OMNI_EMBED_STATE_DIR = userDir; // what the user's own `kb` would resolve to
+    const vec = new SqliteVectorStore(join(vecDir, "eval.vec.db"));
+    try {
+      const cfg = { cwd: repo, omni: { ...DEFAULTS.omni, mediaRoots: [] as string[] } };
+      const embedder = evalEmbedder(cfg, repo, { stateDir: evalDir });
+      const set = await buildMdImageSet({ repoRoot: repo, vec, embedder });
+      const m = await scoreMdImageSet({ vec, embedder, golden: set.golden });
+      expect(m.n).toBeGreaterThan(0);
+      expect(m.n).toBe(2);
+      expect(evalSc.embedCalls).toBeGreaterThan(0);
+      expect(user.embedCalls).toBe(0);
+      expect(user.healthCalls).toBe(0);
+      expect(snapshot()).toEqual(before);
+    } finally {
+      if (prevState === undefined) delete process.env.OMNI_EMBED_STATE_DIR;
+      else process.env.OMNI_EMBED_STATE_DIR = prevState;
+      vec.close();
+      await user.close();
+      await evalSc.close();
+      for (const d of [repo, evalDir, userDir, vecDir]) rmSync(d, { recursive: true, force: true });
+    }
   });
 });

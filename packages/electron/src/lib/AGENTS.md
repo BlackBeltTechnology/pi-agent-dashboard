@@ -45,6 +45,7 @@ Files in this directory. One row per source file.
 | `servers-menu.ts` | Servers submenu for app + tray menus: `buildServersSubmenu`, `serversMenuItem`, `setServersMenuHooks`,… → see `servers-menu.ts.AGENTS.md` |
 | `tray.ts` | System tray with platform-specific icons (template on macOS, ico/png on Win/Linux) → see `tray.ts.AGENTS.md` |
 | `update-checker.ts` | Checks outdated pi/openspec versions. Exports `OutdatedPackage`, `checkOutdated(starter)` (Standalone→global,… → see `update-checker.ts.AGENTS.md` |
+| `update-dialogs.ts` | Consented-update failure dialog. `showUpdateFailureDialog(info, {showMessageBox, openExternal, resetQuitState})`: resets quit state, shows cause + log path, buttons "Open Releases Page" / "Close"; 0 → `openExternal(RELEASES_URL)`. `RELEASES_URL` = publish repo Releases page (parity-tested vs `electron-builder.yml`). No electron import (deps injected). See change: add-macos-update-zip (D5). |
 | `update-notifier.ts` | Native OS update notifications via Electron `Notification`. → see `update-notifier.ts.AGENTS.md` |
 | `window-state.ts` | Persists BrowserWindow size/position to `~/.pi/dashboard/window-state.json`. → see `window-state.ts.AGENTS.md` |
 | `remote-connect-window.ts` | `openRemoteConnectWindow()` factory (520×780) + IPC for `remote-connect.html`. → see `remote-connect-window.ts.AGENTS.md` |

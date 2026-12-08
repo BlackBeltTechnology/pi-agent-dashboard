@@ -423,6 +423,33 @@ already written.
 `./openspec/` and `.pi/skills/openspec-explore/` present) — no prompt, no
 command, no clobber. A re-run after a failed repair lands in `repair` again.
 
+## Step 6b — Offer the OpenSpec pipeline setup (coding profile only; opt-in)
+
+Runs after the OpenSpec step (Step 6) has finished or been skipped. Offer the
+`setup-openspec-pipeline` skill (package `@blackbelt-technology/pi-dashboard-openspec-pipeline`)
+with **one** opt-in `ask_user` confirm, and only when ALL of these hold:
+
+1. the selected profile is `coding`;
+2. `./openspec/` exists (it was already there, or Step 6 just created it);
+3. `./.pi/openspec-pipeline.json` is absent;
+4. the run is interactive — never offer in gap-fill (unattended) mode.
+
+| profile | `openspec/` | `.pi/openspec-pipeline.json` | offer? |
+|---|---|---|---|
+| `coding` | present | absent | yes — one `ask_user` confirm |
+| `coding` | present | present | no |
+| `coding` | absent | any | no |
+| any other profile | any | any | no |
+
+Accepted → hand over to the `setup-openspec-pipeline` skill, which owns detection,
+the one question batch and writing the config. Declined or skipped → change nothing:
+no file under `.pi/` gains a pipeline file and the scaffold result is unchanged.
+This skill never writes `.pi/openspec-pipeline.json` itself. When the pipeline
+package is not installed (the `setup-openspec-pipeline` skill is not listed), report
+that as a note — point at installing
+`@blackbelt-technology/pi-dashboard-openspec-pipeline` — and do NOT fail the
+scaffold.
+
 ## Step 7 — Done
 
 Confirm what was written, and the outcome of any Step 4c access request. Writing `worktreeInit` flips the directory to

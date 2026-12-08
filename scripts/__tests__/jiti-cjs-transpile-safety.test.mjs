@@ -107,6 +107,8 @@ describe("scope is a derived rule", () => {
       "packages/flows-plugin/src/bridge/index.ts",
       "packages/goal-plugin/src/bridge/index.ts",
     ]) {
+      // Externalized plugins (flows/subagents) are only expected while their package exists.
+      if (!fs.existsSync(path.join(repoRoot, e))) continue;
       expect(seeds.pluginEntries).toContain(e);
     }
   });

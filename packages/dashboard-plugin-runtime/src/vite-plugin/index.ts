@@ -446,7 +446,7 @@ function jsStringLiteral(value: string): string {
 }
 
 /** Client-entry export names carried into the registry entry (design D5 item 6). */
-const REDUCER_EXPORTS = ["sessionEventReducer", "toolRowFinalizers"] as const;
+const REDUCER_EXPORTS = ["sessionEventReducer", "toolRowFinalizers", "customEntryProjectors"] as const;
 
 function reducerAlias(pluginId: string, exportName: string): string {
   return `${pluginId.replace(/[^a-zA-Z0-9_$]/g, "_")}_${exportName}`;
@@ -509,7 +509,7 @@ function generateRegistryContent(entries: PluginEntry[], repoRoot: string): stri
     const namedRefs = [
       ...new Set(
         entry.manifest.claims
-          .flatMap(c => [c.module ? undefined : c.component, c.predicate, c.shouldRender, c.resultPending, c.expandWhenComplete, c.rowStatus, c.stop, c.stopLabel, c.labelComponent])
+          .flatMap(c => [c.module ? undefined : c.component, c.predicate, c.shouldRender, c.resultPending, c.summary, c.expandWhenComplete, c.rowStatus, c.stop, c.stopLabel, c.labelComponent])
           .filter((c): c is string => Boolean(c)),
       ),
     ];
@@ -539,7 +539,7 @@ function generateRegistryContent(entries: PluginEntry[], repoRoot: string): stri
       // Only validate when we successfully read exports; an unreadable file
       // surfaces through other build errors and we don't want to compound them.
       for (const claim of entry.manifest.claims) {
-        for (const refKind of ["component", "predicate", "shouldRender", "resultPending", "expandWhenComplete", "rowStatus", "stop", "stopLabel", "labelComponent"] as const) {
+        for (const refKind of ["component", "predicate", "shouldRender", "resultPending", "summary", "expandWhenComplete", "rowStatus", "stop", "stopLabel", "labelComponent"] as const) {
           const ref = claim[refKind];
           if (!ref) continue;
           if (refKind === "component" && claim.module) continue; // validated against the module
@@ -575,6 +575,8 @@ function generateRegistryContent(entries: PluginEntry[], repoRoot: string): stri
   lines.push("  sessionEventReducer?: import(\"@blackbelt-technology/dashboard-plugin-runtime\").SessionEventReducerSlice<any>;");
   lines.push("  /** Tool-row finalizers the client entry exports as `toolRowFinalizers`. Registered by the shell via `./host`. */");
   lines.push("  toolRowFinalizers?: import(\"@blackbelt-technology/dashboard-plugin-runtime\").ToolRowFinalizer<any>[];");
+  lines.push("  /** Custom-entry body projectors the client entry exports as `customEntryProjectors`. Registered by the shell via `./host`. */");
+  lines.push("  customEntryProjectors?: import(\"@blackbelt-technology/dashboard-plugin-runtime\").CustomEntryProjector[];");
   lines.push("  /** Plugin i18n catalog (unprefixed keys). Merged under plugin.<id>.* by the shell. */");
   lines.push("  catalog?: import(\"@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/manifest-types.js\").PluginI18nCatalog;");
   lines.push("}");
@@ -598,6 +600,11 @@ function generateRegistryContent(entries: PluginEntry[], repoRoot: string): stri
       // tool-renderer row behaviour fields (design D5 item 7).
       const expandWhileRunningStr = claim.expandWhileRunning ? ", expandWhileRunning: true" : "";
       const resultPendingRef = claim.resultPending ? `, resultPending: ${claim.resultPending}` : "";
+      const summaryRef = claim.summary ? `, summary: ${claim.summary}` : "";
+      // Presentation data (design D3): icon path + display-pref category are plain manifest data.
+      const presentationDataStr =
+        (claim.icon ? `, icon: ${JSON.stringify(claim.icon)}` : "") +
+        (claim.displayCategory ? `, displayCategory: ${JSON.stringify(claim.displayCategory)}` : "");
       const expandWhenCompleteRef = claim.expandWhenComplete ? `, expandWhenComplete: ${claim.expandWhenComplete}` : "";
       // Row status / per-row stop seams. See change: subagent-queue-visibility (D2).
       const rowStopRefs =
@@ -652,7 +659,7 @@ function generateRegistryContent(entries: PluginEntry[], repoRoot: string): stri
       // Generic config escape hatch (rare — prefer first-class fields).
       const configStr = claim.config ? `, config: ${JSON.stringify(claim.config)}` : "";
       lines.push(
-        `      { pluginId: ${JSON.stringify(manifest.id)}, priority: ${manifest.priority ?? 1000}, slot: ${JSON.stringify(claim.slot)}${tabStr}${toolNameStr}${customTypeStr}${pathPrefixStr}${fileHandlerStr}${resourceTypeStr}${commandStr}${pathStr}${sessionParamStr}${depthStr}${parentPathStr}${presentationStr}${configStr}${expandWhileRunningStr}${componentRef}${predicateRef}${shouldRenderRef}${resultPendingRef}${expandWhenCompleteRef}${rowStopRefs}${labelRef} },`,
+        `      { pluginId: ${JSON.stringify(manifest.id)}, priority: ${manifest.priority ?? 1000}, slot: ${JSON.stringify(claim.slot)}${tabStr}${toolNameStr}${customTypeStr}${pathPrefixStr}${fileHandlerStr}${resourceTypeStr}${commandStr}${pathStr}${sessionParamStr}${depthStr}${parentPathStr}${presentationStr}${configStr}${expandWhileRunningStr}${componentRef}${predicateRef}${shouldRenderRef}${resultPendingRef}${summaryRef}${presentationDataStr}${expandWhenCompleteRef}${rowStopRefs}${labelRef} },`,
       );
     }
     lines.push("    ],");

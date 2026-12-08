@@ -60,3 +60,14 @@ The skill SHALL treat the test-plan output location as a parameter ("write to yo
 - **WHEN** comparing the moved skill to the original
 - **THEN** the Triple (`input · trigger · observable`), the ISTQB technique cheatsheet, the "scenario ≠ smoke" rule, and the STOP-and-ask clarification gate are preserved
 - **AND** the guardrails (never invent a missing value; never write app/test code; offer, don't auto-fold) are preserved
+
+### Requirement: Expected observables are independent of the implementation
+
+The `scenario-design` skill SHALL require every scenario's expected observable to be
+a literal value, a worked example or a value stated by the spec, and SHALL forbid an
+expected value computed the same way the code under test computes it.
+
+#### Scenario: Tautological observable rejected
+
+- **WHEN** the skill's guardrails are read
+- **THEN** they state that an expected observable recomputed by the implementation's own formula is not acceptable

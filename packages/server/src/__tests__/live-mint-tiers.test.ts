@@ -9,6 +9,7 @@ import { LiveCapabilityStore } from "../live-server/live-capability.js";
 import type { LiveServerManager } from "../live-server/live-server-manager.js";
 import { parseAccept, selectMintTier, type TierInput } from "../live-server/preview-tier.js";
 import { registerLiveServerRoutes } from "../routes/live-server-routes.js";
+import { createPrincipalMintRoute, type MintCase, type PrincipalMintOpts } from "./preview-principal-route-harness.js";
 
 const ctx: { port: number; piPort: number; allowedHosts: string[]; publicBaseUrls: string[]; corsOrigins: string[] } = { port: 8000, piPort: 9999, allowedHosts: [], publicBaseUrls: [], corsOrigins: [] };
 const resolve = (raw: object, over: Partial<typeof ctx> = {}) => resolvePreviewOrigins(parsePreviewOrigins(raw).value, { ...ctx, ...over });
@@ -222,5 +223,124 @@ describe("mint route response shape (E39, E52) + re-mint reuse", () => {
     const r = (await mint(app, { accept: ACCEPT }, { host: "dash.example.com", origin: "https://dash.example.com" })).json();
     expect(r).toMatchObject({ tier: 2, path: "/" });
     expect(r.origin).toMatch(/^https:\/\/[a-z2-7]{26}\.preview\.example\.com$/);
+  });
+});
+
+// ---- R3' (enable-remote-preview-origins-by-default D9): tier 3 by principal and Host; relayed mints (test-plan #RE3, #RE4) ----
+
+describe("tier 3 by principal, Host and bind (test-plan #RE3) and relayed mints (#RE4)", () => {
+  const cleanups: (() => Promise<void>)[] = [];
+  afterEach(async () => {
+    for (const c of cleanups.splice(0)) await c();
+  });
+  const mk = async (o: PrincipalMintOpts = {}) => {
+    const t = await createPrincipalMintRoute(o);
+    cleanups.push(t.close);
+    return t;
+  };
+  const NO_SECRETS = (lines: string[], res: { path?: string; origin?: string }) => {
+    for (const l of lines) {
+      if (res.path) for (const seg of res.path.split(/[/?=]/).filter((x) => x.length >= 12)) expect(l).not.toContain(seg);
+      expect(l).not.toMatch(/http:\/\/|\/live\/|\/preview\/|k=[A-Za-z0-9_-]{20,}/);
+    }
+  };
+
+  it("RE3: eligible principals on a servable IP Host get tier 3 with an origin in the pool range; the mint line names the principal kind", async () => {
+    for (const who of ["session", "device", "network"] as const) {
+      const t = await mk();
+      const r = (await t.mint({ who })).json();
+      expect(r.tier, who).toBe(3);
+      expect(r.origin, who).toBe(`http://192.168.1.5:${t.range.from}`);
+      expect(r.path, who).toMatch(/^\/\?k=[A-Za-z0-9_-]{43}$/);
+      expect(t.mintLines(), who).toHaveLength(1);
+      expect(t.mintLines()[0], who).toMatch(new RegExp(`^\\[live-preview\\] mint tier=3 target=vite-5173 via=192\\.168\\.1\\.5:8000 peerLocal=false reason=first-match principal=${who}$`));
+      NO_SECRETS(t.mintLines(), r);
+    }
+  });
+  it("RE3: skipped candidates fall through to tier 5 (or 4) with exactly one `pool=<reason>` and no listener", async () => {
+    const cases: [string, PrincipalMintOpts, MintCase, string, string][] = [
+      ["session without sessionKey", {}, { who: "session-nokey" }, "session", "ineligible-principal"],
+      ["device revoked", { live: (p) => p.kind !== "device" }, { who: "device" }, "device", "ineligible-principal"],
+      ["network off the list", { trust: () => false }, { who: "network" }, "network", "ineligible-principal"],
+      ["network under pair (list empty, mode not legacy)", { trust: () => false, live: (p) => p.kind !== "network" }, { who: "network" }, "network", "ineligible-principal"],
+      ["local principal on a LAN Host", {}, { who: "local" }, "local", "ineligible-principal"],
+      ["unbound IP Host", {}, { who: "session", host: "10.0.0.9:8000" }, "session", "host-not-bound"],
+      ["loopback bind", { bind: "127.0.0.1" }, { who: "session" }, "session", "host-not-bound"],
+      ["specific bind elsewhere", { bind: "192.168.1.77" }, { who: "session" }, "session", "host-not-bound"],
+    ];
+    for (const [label, opts, c, principal, reason] of cases) {
+      const t = await mk({ ...opts, ipDnsSuffix: "sslip.io" });
+      const r = (await t.mint(c)).json();
+      expect([4, 5, "legacy"], label).toContain(r.tier);
+      expect(r.tier, label).not.toBe(3);
+      expect(t.pool.heldPorts(), label).toEqual([]);
+      const lines = t.mintLines();
+      expect(lines, label).toHaveLength(1);
+      expect(lines[0], label).toMatch(new RegExp(`principal=${principal} pool=${reason}$`));
+      expect((lines[0].match(/ pool=/g) ?? []).length, label).toBe(1);
+      NO_SECRETS(lines, r);
+    }
+  });
+  it("RE3: hostname / loopback Hosts and a non-candidate mint carry `principal=` but no `pool=` (tier 3 was never a candidate)", async () => {
+    const t = await mk();
+    const byName = (await t.mint({ who: "session", host: "dash.lan:8000" })).json();
+    expect(byName.tier).not.toBe(3);
+    const loop = (await t.mint({ who: "local", host: "localhost:8000", from: "127.0.0.1" })).json();
+    expect(loop.tier).toBe(1);
+    for (const l of t.mintLines()) {
+      expect(l).toMatch(/ principal=(session|local)$/);
+      expect(l).not.toContain(" pool=");
+    }
+  });
+  it("RE3: an observe-tier device mints a STATIC target at tier 3 but is refused on a PORT target; no listener for the refusal", async () => {
+    const t = await mk();
+    const st = (await t.mint({ who: "device-observe", target: "st-1" })).json();
+    expect(st.tier).toBe(3);
+    const refused = await t.mint({ who: "device-observe" });
+    expect(refused.statusCode).toBe(403);
+    expect(t.pool.heldPorts()).toHaveLength(1);
+  });
+  it("RE3: bind `::` (wildcard) answers an interface IP; an exhausted pool falls through with `pool=exhausted`", async () => {
+    const t = await mk({ bind: "::", poolSize: 1, ipDnsSuffix: "sslip.io" });
+    expect((await t.mint({ who: "session" })).json().tier).toBe(3);
+    const second = (await t.mint({ who: "device", target: "st-1" })).json();
+    expect(second.tier).toBe(4);
+    expect(t.mintLines().at(-1)).toMatch(/ principal=device pool=exhausted$/);
+    expect(t.logs.filter((l) => l.includes("pool exhausted"))).toHaveLength(1);
+    // exactly ONE mint line per request: the skipped tier-3 candidate must not log a phantom `tier=legacy` line of its own
+    expect(t.mintLines(), "one line for the session mint, one for the fallen-through device mint").toHaveLength(2);
+    expect(t.mintLines().filter((l) => l.includes("tier=legacy"))).toHaveLength(0);
+  });
+
+  it("RE3/RE4: the recorded peer is the normalised socket address, so an IPv4-mapped form re-mints onto the same entry", async () => {
+    const t = await mk();
+    const a = (await t.mint({ who: "device", from: "::ffff:192.168.1.20" })).json();
+    const b = (await t.mint({ who: "device", from: "192.168.1.20" })).json();
+    expect(a.tier).toBe(3);
+    expect(b.origin).toBe(a.origin);
+    expect(t.store.size()).toBe(1);
+  });
+  it("RE4: a relayed device / network mint falls to tier 4/5 with `pool=relayed-mint` and opens no listener; direct mints and ALL session mints are unaffected", async () => {
+    const relayed: [string, MintCase][] = [
+      ["device + X-Forwarded-For", { who: "device", headers: { "x-forwarded-for": "203.0.113.9" } }],
+      ["device + Forwarded", { who: "device", headers: { forwarded: "for=203.0.113.9" } }],
+      ["device from loopback with a LAN Host", { who: "device", from: "127.0.0.1" }],
+      ["network + X-Forwarded-For", { who: "network", headers: { "x-forwarded-for": "203.0.113.9" } }],
+    ];
+    for (const [label, c] of relayed) {
+      const t = await mk({ ipDnsSuffix: "sslip.io" });
+      const r = (await t.mint(c)).json();
+      expect(r.tier, label).toBe(4);
+      expect(t.pool.heldPorts(), label).toEqual([]);
+      expect(t.mintLines().at(-1), label).toMatch(/ pool=relayed-mint$/);
+    }
+    const t5 = await mk(); // no ipDnsSuffix: tier 5 / legacy
+    expect((await t5.mint({ who: "device", headers: { "x-forwarded-for": "203.0.113.9" } })).json().tier).toMatch(/^(5|legacy)$/);
+    const direct = await mk();
+    expect((await direct.mint({ who: "device" })).json().tier).toBe(3);
+    const sessionRelayed = await mk();
+    expect((await sessionRelayed.mint({ who: "session", headers: { "x-forwarded-for": "203.0.113.9" } })).json().tier).toBe(3);
+    expect((await sessionRelayed.mint({ who: "session", from: "127.0.0.1", target: "st-1" })).json().tier).toBe(3);
+    for (const l of sessionRelayed.mintLines()) expect(l).not.toContain(" pool=");
   });
 });

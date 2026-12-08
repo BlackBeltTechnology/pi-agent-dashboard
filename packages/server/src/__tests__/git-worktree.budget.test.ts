@@ -30,11 +30,11 @@ describe("listWorktrees — latency", () => {
 
   // test-plan #P2 — the statSync-per-entry cost stays in the noise of the
   // `git worktree list` execSync the call already pays.
-  it("adds negligible wall-clock over the git invocation itself", () => {
+  it("adds negligible wall-clock over the git invocation itself", async () => {
     const repo = makeRepo();
     try {
       for (let i = 0; i < 50; i++) {
-        const add = addWorktree({ cwd: repo, base: "main", newBranch: `feat/p${i}` });
+        const add = await addWorktree({ cwd: repo, base: "main", newBranch: `feat/p${i}` });
         expect(add.ok).toBe(true);
       }
       const median = (xs: number[]) => xs.slice().sort((x, y) => x - y)[Math.floor(xs.length / 2)];

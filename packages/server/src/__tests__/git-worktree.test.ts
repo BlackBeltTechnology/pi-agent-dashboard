@@ -419,11 +419,11 @@ describe("listWorktrees exists field", () => {
   }
 
   // test-plan #E15
-  it("reports exists:false for a registration whose directory was deleted", () => {
+  it("reports exists:false for a registration whose directory was deleted", async () => {
     const repo = makeRepo();
     try {
-      const a = addWorktree({ cwd: repo, base: "main", newBranch: "feat/a" });
-      const b = addWorktree({ cwd: repo, base: "main", newBranch: "feat/b" });
+      const a = await addWorktree({ cwd: repo, base: "main", newBranch: "feat/a" });
+      const b = await addWorktree({ cwd: repo, base: "main", newBranch: "feat/b" });
       expect(a.ok && b.ok).toBe(true);
       if (!a.ok || !b.ok) return;
       rmSync(b.path, { recursive: true, force: true });

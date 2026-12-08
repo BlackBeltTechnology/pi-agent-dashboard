@@ -9,8 +9,10 @@ import type React from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { FlowStepCards } from "../client/FlowStepCards.js";
 import type { FlowAgentState, FlowState } from "../types.js";
+import { registerHostStatePrimitives } from "./host-state-primitives.js";
 
 const registry = createUiPrimitiveRegistry();
+registerHostStatePrimitives(registry);
 registerUiPrimitive(
   registry,
   UI_PRIMITIVE_KEYS.agentCard,

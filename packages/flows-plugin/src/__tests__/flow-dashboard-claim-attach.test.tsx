@@ -22,10 +22,10 @@ import {
 } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import { UI_PRIMITIVE_KEYS } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/ui-primitives.js";
 import type { DashboardEvent, DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
-import type { FlowCatalogEntry } from "../flow-catalog-contract.js";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type React from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { FlowCatalogEntry } from "../flow-catalog-contract.js";
 
 const mobile = vi.hoisted(() => ({ value: false }));
 vi.mock("@blackbelt-technology/pi-dashboard-client-utils/useMobile", () => ({
@@ -33,6 +33,7 @@ vi.mock("@blackbelt-technology/pi-dashboard-client-utils/useMobile", () => ({
 }));
 
 import { FlowDashboardClaim } from "../client/FlowDashboard.js";
+import { __flowOpenSeenSizeForTests, __resetFlowOpenSeenForTests, FlowOpenListener } from "../client/FlowOpenListener.js";
 import {
   __resetFlowAttachStoreForTests,
   flowAttachKey,
@@ -40,9 +41,9 @@ import {
   setAttachment,
 } from "../client/flow-attach-store.js";
 import { flowCollapseKey, setFlowCollapsed } from "../client/flow-collapse-storage.js";
-import { __flowOpenSeenSizeForTests, __resetFlowOpenSeenForTests, FlowOpenListener } from "../client/FlowOpenListener.js";
 import type { FlowAttachment } from "../client/flow-idle-state.js";
 import { useIsolatedLocalStorage } from "./flows-test-harness.js";
+import { registerHostStatePrimitives } from "./host-state-primitives.js";
 
 useIsolatedLocalStorage();
 
@@ -52,6 +53,7 @@ beforeAll(() => {
 
 // ── Primitive registry ─────────────────────────────────────────────
 const registry = createUiPrimitiveRegistry();
+registerHostStatePrimitives(registry);
 const Dialog = (({ open, title, children, testId }: { open: boolean; title?: string; children?: React.ReactNode; testId?: string }) =>
   open ? <div data-testid={testId ?? "dialog"}>{title}{children}</div> : null) as unknown as {
   Footer: React.FC<{ children?: React.ReactNode }>;

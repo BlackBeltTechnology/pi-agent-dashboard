@@ -152,6 +152,7 @@ const BUNDLED_WORKSPACE_PKGS = [
   "client-utils", // automation / flows / keycloak-resolver / subagents plugins
   "document-converter", // server
   "kb", // kb-plugin
+  "codegraph-driver", // codegraph-plugin (CLI adapter library, not a plugin)
   "mcp-server-plugin", // bundled plugin (chat-gateway no longer depends on it; see decouple-plugins-from-core 2.6)
   "session-distiller", // cost-estimator, sim-extension
   "sim-extension", // sim-plugin (./core library + observe worker)

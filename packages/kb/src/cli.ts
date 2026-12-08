@@ -7,12 +7,17 @@ import { join, relative, resolve } from "node:path";
 import { indexOptionsFromConfig, loadConfig, type ResolvedConfig, type ResolvedSource } from "./config.js";
 import { agentsChain, doxInit, doxLint, listEmptyPurposeRows } from "./dox.js";
 import { ackTargets, applyDecisions, buildWorkItems } from "./dox-triage.js";
+import { embedUnits, EmbedRunError } from "./embed.js";
+import { embedderFromConfig, mediaRootsFromConfig } from "./embedder.js";
 import { evaluate, loadGolden } from "./eval.js";
 import { buildFetchRoots, renderFetch, resolveFetch } from "./fetch-resolve.js";
 import { beginForcedSource, sourceGateIsStale, stampPass, stampSource } from "./index-gate.js";
 import { BUILDING_LINE, isFirstIndexLive, runIndexAtomic } from "./index-run.js";
+import { formatDenseStatus, hybridSearch } from "./hybrid.js";
 import { indexSource } from "./indexer.js";
 import { kbInit } from "./init.js";
+import { embedMedia, MediaRootError } from "./media.js";
+import { omniSearch, renderOmniHits } from "./omni-search.js";
 import { renderHits } from "./render.js";
 import { searchOptsFromConfig } from "./search-opts.js";
 import { seedOptionsFromConfig } from "./seed.js";
@@ -22,6 +27,7 @@ import { readStaleness } from "./staleness.js";
 import { defaultPromptTrust } from "./trust.js";
 import type { DocType, SearchOpts } from "./types.js";
 import { enrichHits } from "./verdict.js";
+import { SqliteVectorStore, vecDbPath, VectorPlaneError } from "./vector-store.js";
 
 interface Flags {
   _: string[];
@@ -145,7 +151,18 @@ Usage:
              [--expand-parent|--no-expand-parent] [--expand-graph] [--rerank]
              [--expand-query] [--json] [--no-reindex] [--source <dir>...] [--db <path>]
              [--no-source-dedup] [--no-lane-quota] [--no-coverage-rerank] [--verdicts]
-             (--limit bounds distinct SOURCES, not chunks; --verdicts = opt-in trust labels)
+             [--hybrid]
+             (--limit bounds distinct SOURCES, not chunks; --verdicts = opt-in trust labels;
+              --hybrid = BM25 + dense fusion for this call, also on when omni.enabled — falls back to
+              the lexical page and prints \`dense: fallback:<reason>\` on stderr when dense is unavailable)
+  kb embed   [--unit chunk|file|row|fused] [--db <path>] [--no-reindex]
+             build/refresh <db>.vec.db for the configured omni.model (incremental, resumable);
+             \`kb index\` never embeds
+  kb embed   --media <dir> --set <name> [--db <path>]
+             embed images, PDF pages, audio windows (SRT cue-aligned) and video clips under <dir>
+             (must be under omni.mediaRoots; only modalities validated for the model; unchanged files skipped)
+  kb omni-search "<query>" [--modality text|image|pdf-page|audio|video] [--set <name>] [--limit N] [--json]
+             rank markdown chunks + media of the configured model together (needs omni.enabled)
   kb neighbors "<node>" [--depth N] [--rel child_of|links_to|references|has_tag]
   kb backlinks "<node>"
   kb get <path> [--section "<heading_path>"]
@@ -273,12 +290,46 @@ function main() {
   void runCmd(cmd, flags).catch((e) => { console.error(String(e?.message ?? e)); process.exit(1); });
 }
 
+/** `kb embed --media <dir> --set <name>` (change: add-omni-embedding-retrieval, design D7). */
+async function runEmbedMedia(cfg: ResolvedConfig, flags: Flags): Promise<void> {
+  if (typeof flags.media !== "string" || typeof flags.set !== "string") {
+    console.error("kb embed --media needs a directory and --set <name>: kb embed --media <dir> --set <name>");
+    process.exit(2);
+  }
+  let vs: SqliteVectorStore;
+  try {
+    vs = new SqliteVectorStore(vecDbPath(cfg.dbAbsPath));
+  } catch (e) {
+    if (e instanceof VectorPlaneError) { console.error(`kb embed: ${e.message}`); process.exit(1); }
+    throw e;
+  }
+  try {
+    const rep = await embedMedia(vs, embedderFromConfig(cfg), {
+      dir: resolve(cfg.cwd, flags.media),
+      set: flags.set,
+      mediaRoots: mediaRootsFromConfig(cfg),
+      log: (l) => (l.startsWith("failed") ? console.error : console.log)(l),
+    });
+    if (rep.files.failed) process.exit(1);
+  } catch (e) {
+    if (e instanceof MediaRootError) { console.error(`kb embed --media: ${e.message}`); process.exit(1); }
+    throw e;
+  } finally {
+    vs.close();
+  }
+}
+
 async function runCmd(cmd: string, flags: Flags): Promise<void> {
   const cfg = cfgFrom(flags);
   const isIndex = cmd === "index";
   if (!cfg.allSourceSpecs.length && isIndex && !(flags.source as string[] | undefined)?.length) {
     console.error("no sources configured. add sources[] to .pi/dashboard/knowledge_base.json or pass --source <dir>");
     process.exit(2);
+  }
+  // omni-search needs the embedding service: refuse BEFORE anything is opened or spawned.
+  if (cmd === "omni-search" && !cfg.omni.enabled) {
+    console.error('kb omni-search: omni is disabled — set "omni": { "enabled": true } in .pi/dashboard/knowledge_base.json, then run `kb embed`');
+    process.exit(1);
   }
   const sources = await sourcesForRun(cfg, flags);
   if (!sources.length && isIndex) { console.error("no sources resolved"); process.exit(2); }
@@ -299,6 +350,12 @@ async function runCmd(cmd: string, flags: Flags): Promise<void> {
     });
     console.log(`indexed ${s.scanned} files (${s.changed} changed, ${s.deleted} deleted, ${s.chunks} chunks) in ${(performance.now() - t).toFixed(0)}ms`);
     console.log(JSON.stringify(s.counts));
+    return;
+  }
+
+  // Media ingestion writes only the vector plane: it never needs (or builds) the lexical store.
+  if (cmd === "embed" && flags.media !== undefined) {
+    await runEmbedMedia(cfg, flags);
     return;
   }
 
@@ -326,16 +383,71 @@ async function runCmd(cmd: string, flags: Flags): Promise<void> {
             expandGraph: flags["expand-graph"] ? true : undefined,
             rerank: flags.rerank ? true : undefined,
             queryExpansion: flags["expand-query"] && cfg.queryExpansion.mode === "off" ? "synonym" : undefined,
+            hybrid: flags.hybrid ? true : undefined,
           },
         }),
       };
-      const hits = store.search(q, so);
+      // Hybrid only when asked (--hybrid) or configured (omni.enabled); otherwise the lexical path
+      // below is exactly what it was — no embedder, no vector plane. See change: add-omni-embedding-retrieval.
+      let hits;
+      if (so.omni?.enabled) {
+        let vs: SqliteVectorStore | undefined;
+        try {
+          const r = await hybridSearch(store, embedderFromConfig(cfg), () => (vs ??= new SqliteVectorStore(vecDbPath(cfg.dbAbsPath), { create: false })), q, so);
+          hits = r.hits;
+          console.error(formatDenseStatus(r.dense));
+        } finally {
+          vs?.close();
+        }
+      } else hits = store.search(q, so);
       // Opt-in trust verdicts (arm A): post-search enrichment OUTSIDE the store
       // (design D10) — labels only, ordering untouched (D1); bodies from disk.
       // See change: add-kb-trust-verdicts-and-search-guard.
       if (flags.verdicts) await enrichHits(hits, { cwd: cfg.cwd });
       if (flags.json) console.log(JSON.stringify(hits, null, 2));
       else if (hits.length) console.log(renderHits(hits, { leading: "score", parentGlyph: "[parent: ", multiline: false }));
+    } else if (cmd === "embed") {
+      const unit = enumFlag(flags.unit, ["chunk", "file", "row", "fused"], "--unit") ?? cfg.omni.unit;
+      let vs: SqliteVectorStore;
+      try {
+        vs = new SqliteVectorStore(vecDbPath(cfg.dbAbsPath));
+      } catch (e) {
+        if (e instanceof VectorPlaneError) { console.error(`kb embed: ${e.message}`); process.exit(1); }
+        throw e;
+      }
+      const t = performance.now();
+      try {
+        const rep = await embedUnits(store, vs, embedderFromConfig(cfg), { unit: unit as typeof cfg.omni.unit });
+        console.log(`embedded ${rep.unit} units for ${rep.model}: ${rep.added} added, ${rep.updated} updated, ${rep.removed} removed, ${rep.unchanged} unchanged (${rep.batches} batches) in ${(performance.now() - t).toFixed(0)}ms`);
+      } catch (e) {
+        if (e instanceof EmbedRunError) {
+          console.log(`embed stopped: ${e.report.added} added, ${e.report.updated} updated, ${e.report.removed} removed, ${e.report.unchanged} unchanged (${e.report.batches} batches committed)`);
+          console.error(`kb embed: ${e.message}`);
+          process.exit(1);
+        }
+        throw e;
+      } finally {
+        vs.close();
+      }
+    } else if (cmd === "omni-search") {
+      const q = flags._[1];
+      if (!q) { console.error("omni-search needs a query"); process.exit(2); }
+      const modality = enumFlag(flags.modality, ["text", "image", "pdf-page", "audio", "video"], "--modality");
+      const limit = posInt(flags.limit, "--limit") ?? 10;
+      let vs: SqliteVectorStore;
+      try {
+        vs = new SqliteVectorStore(vecDbPath(cfg.dbAbsPath), { create: false });
+      } catch (e) {
+        if (e instanceof VectorPlaneError) { console.error(`kb omni-search: ${e.message}`); process.exit(1); }
+        throw e;
+      }
+      try {
+        const hits = await omniSearch(store, vs, embedderFromConfig(cfg), q, { limit, modality, set: typeof flags.set === "string" ? flags.set : undefined });
+        if (flags.json) console.log(JSON.stringify(hits, null, 2));
+        else if (hits.length) console.log(renderOmniHits(hits));
+      } finally {
+        vs.close();
+      }
     } else if (cmd === "neighbors") {
       const depth = posInt(flags.depth, "--depth") ?? 2;
       const rel = enumFlag(flags.rel, ["child_of", "links_to", "references", "has_tag"], "--rel");

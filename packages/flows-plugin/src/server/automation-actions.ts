@@ -39,6 +39,8 @@ export interface ActionContributionLike {
   available?: (cwd: string) => boolean;
   unavailableReason?: string;
   payloadSchema?: ActionFieldSpecLike[];
+  /** Card summary computed server-side by automation. See change: externalize-flows-and-subagents (C9). */
+  summarize?: (payload: Record<string, unknown>) => string | undefined;
   /**
    * Event-dispatch: emit a configured event into the run session. May also
    * declare `completion` — how a run of this action FINISHES — so the
@@ -134,6 +136,10 @@ export function flowsActionContributions(flowsForCwd: FlowsForCwd): ActionContri
       // `task` stays optional and may coexist with `inputs`.
       // See change: finalize-event-dispatched-automation-runs, wire-flow-inputs-in-automation.
       emits: ["flow:run"],
+      summarize: (payload) => {
+        const flow = typeof payload.flow === "string" ? payload.flow : typeof payload.flowName === "string" ? payload.flowName : "";
+        return flow ? `flow ${flow}` : undefined;
+      },
       buildEvent: ({ payload }) => {
         const flow = String(payload.flow ?? "").trim();
         if (!FLOW_ID_RE.test(flow)) return null;

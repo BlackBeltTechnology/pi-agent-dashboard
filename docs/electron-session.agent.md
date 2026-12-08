@@ -30,7 +30,7 @@ Electron discovers/launches Dashboard Server; BrowserWindow loads localhost:8000
 `npm run electron:build [-- --linux|--windows|--all|--skip-client]`. Low-level `npm run package|make|icons|start:dev`. Tests `test-electron-install.sh`/`test-deb-install.sh`/`test-desktop-launch.sh`/`test-server-launch.sh`. Debug `cat ~/.pi-dashboard/server.log`.
 
 ## CI Workflow
-`.github/workflows/electron-build.yml` on `v*`/dispatch. macos-14 arm64 .dmg, macos-13 x64 .dmg, ubuntu-latest .deb+.AppImage, windows-latest .exe NSIS native. No cross-compile in CI. macOS launch smoke `qa/tests/09-electron-mac-launch.sh` in `_electron-build.yml`: asserts `/api/health` 200 + `launchSource==electron`. `act` only runs Linux jobs.
+`.github/workflows/electron-build.yml` on `v*`/dispatch. macos-latest arm64 .dmg, macos-15-intel x64 .dmg, ubuntu-latest .deb+.AppImage, windows-latest .exe NSIS native. No cross-compile in CI. macOS launch smoke `qa/tests/09-electron-mac-launch.sh` in `_electron-build.yml`: asserts `/api/health` 200 + `launchSource==electron`. `act` only runs Linux jobs.
 
 ## Startup Flow (Clean OS)
 whenReady → VM detect (disable GPU) → first-run wizard (standalone install pi/openspec/tsx OR power-user verify) → API key → mode.json → ensureServer (health check → spawn tsx cli.ts, 15s deadline → error Setup/Retry/Quit) → loading page → `/api/health` → dashboard.
