@@ -80,7 +80,13 @@ export function acquireLock(file: string, deps: LockDeps): Acquired | Refused {
     if (lockDecision(holder, deps.isAlive, deps.now()) === "busy") return busy(holder.trim());
     // Stale: reclaim under a guard, removing the lock only if it still holds what we saw.
     const guard = `${file}.reclaim`;
-    if (!publish(guard, mine)) return busy(`reclaim in progress; remove ${guard} if no dispatch is running`);
+    if (!publish(guard, mine)) {
+      // A reclaimer killed mid-reclaim leaves its guard: clear it once its holder is dead.
+      const g = read(guard);
+      if (g !== null && lockDecision(g, deps.isAlive, deps.now()) === "busy") return busy("reclaim in progress");
+      if (g !== null && read(guard) === g) unlinkQuiet(guard);
+      continue;
+    }
     try {
       if (read(file) === holder) unlinkQuiet(file);
     } finally {

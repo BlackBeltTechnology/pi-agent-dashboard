@@ -84,16 +84,22 @@ exists.
 
 ### 4. Spawn the session (typed bus)
 
-Write the gate's prompt with the **Write tool** (never a shell heredoc or
-`echo`, which add or strip text) to
-`$(git rev-parse --path-format=absolute --git-common-dir)/implement-it/prompt-<change>.txt`.
-Then run:
+Get a private prompt file for this dispatch. It is unique per call and has
+mode 0600, so two orchestrators never share one:
+
+```sh
+npx tsx $D/dispatch.ts prompt-file --change <change>   # → {"ok":true,"path":"…/implement-it/prompt-<change>-<rand>.txt"}
+```
+
+Write the gate's prompt into that `path` with the **Write tool** (never a shell
+heredoc or `echo`, which add or strip text). Then run:
 
 ```sh
 npx tsx $D/dispatch.ts spawn --change <change> --cwd <path> --base <base> --prompt-file <that file> --delete-prompt-file
 ```
 
-The file is read byte for byte and deleted right after the read.
+The file is read byte for byte after the lock is taken, then deleted. A
+refused lock keeps it for a retry.
 
 This calls `bus.spawn({ cwd, gitWorktreeBase: base, attachProposal: change,
 initialPrompt })`, which gives the same `.meta.json` as the UI path. The server
@@ -106,9 +112,17 @@ registered. It also refuses when a live session already runs in the worktree.
   unconfirmed one is still within its 10-minute grace.
 - `session_live`: a session already works there. Report its `sessionIds`.
 - `spawn_failed`: the server refused the spawn. No child exists.
-- `spawn_unconfirmed`: a timeout or disconnect after the request. The child may
-  still start, so the lock stays as a pending marker. Check the dashboard
-  before retrying.
+- `spawn_unconfirmed`: a timeout, disconnect or crash after the request. The
+  child may still start. The lock already holds a `pending <ms>` marker,
+  written before the send, so a killed dispatcher also leaves it. Check the
+  dashboard for a session in the worktree before retrying.
+
+The pending marker blocks retries for 10 minutes (`PENDING_GRACE_MS`). This is
+client-side reconciliation, not a server guarantee. The server queues initial
+prompts per cwd with no request correlation. A spawn not registered after the
+grace is treated as dead, and the retry's `session_live` check catches one
+that did register. If you need a stronger guarantee, add server-side
+request-correlated prompts in a separate change.
 
 Report a failed dispatch as failed. Leave the worktree in place: re-running
 reuses it (`registered`). Print any `warnings`.

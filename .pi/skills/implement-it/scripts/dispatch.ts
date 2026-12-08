@@ -8,6 +8,7 @@
  *   npx tsx dispatch.ts health
  *   npx tsx dispatch.ts create  --change <c> --base <ref> [--existing-branch]
  *   npx tsx dispatch.ts orphan-cleanup --change <c>
+ *   npx tsx dispatch.ts prompt-file --change <c>     (prints a fresh private 0600 prompt file path)
  *   npx tsx dispatch.ts spawn   --change <c> --cwd <path> --base <ref> --prompt-file <file> [--delete-prompt-file] [--model <ref|@role>]
  *   npx tsx dispatch.ts report  --change <c> --session <id>
  *
@@ -32,7 +33,7 @@ import {
   summarizeSessionDiff,
 } from "./decide.ts";
 import { acquireLock, lockFileFor } from "./lock.ts";
-import { readPrompt } from "./prompt.ts";
+import { newPromptFile, readPrompt } from "./prompt.ts";
 
 /** A create may run 120 s server-side plus a queued holder on the repo lock (see ship-batch adapters). */
 const WORKTREE_TIMEOUT_MS = 290_000;
@@ -47,10 +48,19 @@ function flag(args: string[], name: string): string | undefined {
 
 let release: (() => void) | null = null;
 
-function out(obj: Record<string, unknown>, code: 0 | 1): never {
+/** Unwinds to `main` after `out` scheduled the (flushed) exit. */
+class Exit extends Error {}
+
+/** Print one JSON line and exit only after stdout flushed (a large line exceeds a pipe buffer). */
+function emit(obj: Record<string, unknown>, code: 0 | 1): void {
   release?.();
-  console.log(JSON.stringify(obj));
-  process.exit(code);
+  process.exitCode = code;
+  process.stdout.write(`${JSON.stringify(obj)}\n`, () => process.exit(code));
+}
+
+function out(obj: Record<string, unknown>, code: 0 | 1): never {
+  emit(obj, code);
+  throw new Exit();
 }
 
 function git(args: string[]): string {
@@ -94,6 +104,9 @@ const isAlive = (pid: number): boolean => {
   }
 };
 
+/** `<git-common-dir>/implement-it/` — locks and private prompt files. */
+const stateDir = (): string => join(git(["rev-parse", "--path-format=absolute", "--git-common-dir"]).trim(), "implement-it");
+
 const canon = (p: string): string => {
   try {
     return realpathSync(p);
@@ -110,6 +123,7 @@ async function health(): Promise<never> {
     const d = preflightDecision(await call("GET", "/api/health"), await call("GET", "/api/config"));
     return out({ ...d, ...where }, d.ok ? 0 : 1);
   } catch (e) {
+    if (e instanceof Exit) throw e;
     return out({ ok: false, code: "unreachable", message: String((e as Error)?.message ?? e), ...where }, 1);
   }
 }
@@ -138,15 +152,15 @@ async function orphanCleanup({ root, convention }: Ctx): Promise<never> {
 async function spawn({ args, change }: Ctx): Promise<never> {
   const rawCwd = flag(args, "cwd") ?? out({ ok: false, code: "usage", message: "spawn needs --cwd" }, 1);
   const promptFile = flag(args, "prompt-file") ?? out({ ok: false, code: "usage", message: "spawn needs --prompt-file" }, 1);
-  const initialPrompt = readPrompt(promptFile, { delete: args.includes("--delete-prompt-file") });
-  if (initialPrompt.trim() === "") out({ ok: false, code: "empty_prompt", message: "the prompt is empty" }, 1);
   const cwd = canon(rawCwd);
   const model = flag(args, "model");
-  const lockDir = join(git(["rev-parse", "--path-format=absolute", "--git-common-dir"]).trim(), "implement-it");
+  const lockDir = stateDir();
   mkdirSync(lockDir, { recursive: true });
   const lock = acquireLock(lockFileFor(lockDir, cwd), { pid: process.pid, now: Date.now, isAlive });
-  if (!lock.ok) return out({ ...lock }, 1);
+  if (!lock.ok) return out({ ...lock }, 1); // prompt file kept for a retry
   release = lock.release;
+  const initialPrompt = readPrompt(promptFile, { delete: args.includes("--delete-prompt-file") });
+  if (initialPrompt.trim() === "") out({ ok: false, code: "empty_prompt", message: "the prompt is empty" }, 1);
   const warnings: string[] = [];
   const client = new BusClient({ host: dialHost(), proofHeaders });
   let sent = false;
@@ -157,7 +171,14 @@ async function spawn({ args, change }: Ctx): Promise<never> {
       client.close();
       return out({ ok: false, code: "session_live", message: `live session(s) already in ${cwd}: ${live.join(", ")}`, sessionIds: live }, 1);
     }
+    // Persist "in flight" BEFORE sending: a dispatcher killed or crashed from here on
+    // leaves a pending marker (busy for the grace period), never a reclaimable PID.
+    lock.markPending();
     sent = true;
+    process.on("unhandledRejection", (e) => {
+      release = null; // the child may still register: keep the pending marker
+      emit({ ok: false, code: "spawn_unconfirmed", message: String((e as Error)?.message ?? e), warnings }, 1);
+    });
     // Resolves on `session_added`, i.e. after the server consumed this cwd's initial prompt.
     const id = await client.spawn({
       cwd,
@@ -171,17 +192,19 @@ async function spawn({ args, change }: Ctx): Promise<never> {
     client.close();
     return out({ ok: true, sessionId: id, cwd, warnings }, 0);
   } catch (e) {
+    if (e instanceof Exit) throw e;
     client.close();
     const message = String((e as Error)?.message ?? e);
     // A spawn that was sent but neither confirmed nor refused may still register:
     // keep the lock as a pending marker so a retry cannot queue a second prompt.
     const unsure = sent && !message.startsWith("session start failed"); // BusClient's spawn_result refusal
-    if (unsure) {
-      lock.markPending();
-      release = null;
-    }
+    if (unsure) release = null; // keep the pending marker written before the send
     return out({ ok: false, code: unsure ? "spawn_unconfirmed" : "spawn_failed", message, warnings }, 1);
   }
+}
+
+async function promptFile({ change }: Ctx): Promise<never> {
+  return out({ ok: true, path: newPromptFile(stateDir(), change) }, 0);
 }
 
 async function report({ args }: Ctx): Promise<never> {
@@ -191,16 +214,18 @@ async function report({ args }: Ctx): Promise<never> {
   return out({ ok: diff.ok, sessionId: id, diff }, diff.ok ? 0 : 1);
 }
 
-const VERBS: Record<string, (ctx: Ctx) => Promise<never>> = { create, "orphan-cleanup": orphanCleanup, spawn, report };
+const VERBS: Record<string, (ctx: Ctx) => Promise<never>> = { create, "orphan-cleanup": orphanCleanup, "prompt-file": promptFile, spawn, report };
 
 async function main(): Promise<void> {
   const [cmd, ...args] = process.argv.slice(2);
   if (cmd === "health") await health();
-  const verb = VERBS[cmd ?? ""] ?? out({ ok: false, code: "usage", message: "dispatch.ts health|create|orphan-cleanup|spawn|report (see header)" }, 1);
+  const verb = VERBS[cmd ?? ""] ?? out({ ok: false, code: "usage", message: "dispatch.ts health|create|orphan-cleanup|prompt-file|spawn|report (see header)" }, 1);
   const change = flag(args, "change") ?? "";
   if (!isChangeName(change)) out({ ok: false, code: "bad_change", message: `invalid change name "${change}"` }, 1);
   const root = mainRoot();
   await verb({ args, change, root, convention: conventionFor(root, change) });
 }
 
-main().catch((e) => out({ ok: false, code: "error", message: String((e as Error)?.message ?? e) }, 1));
+main().catch((e) => {
+  if (!(e instanceof Exit)) emit({ ok: false, code: "error", message: String((e as Error)?.message ?? e) }, 1);
+});

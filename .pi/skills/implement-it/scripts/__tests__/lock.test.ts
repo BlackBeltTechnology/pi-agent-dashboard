@@ -63,4 +63,10 @@ describe("acquireLock — competing callers", () => {
     expect(acquireLock(file, deps(2))).toMatchObject({ ok: false, code: "dispatch_in_progress" });
     expect(readFileSync(file, "utf8")).toBe("99");
   });
+  it("an abandoned reclaim guard (dead holder) is cleared and the stale lock reclaimed", () => {
+    writeFileSync(file, "99");
+    writeFileSync(`${file}.reclaim`, "98");
+    expect(acquireLock(file, deps(2)).ok).toBe(true);
+    expect(readFileSync(file, "utf8")).toBe("2");
+  });
 });

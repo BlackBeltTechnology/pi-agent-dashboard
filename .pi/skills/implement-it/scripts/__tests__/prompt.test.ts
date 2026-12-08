@@ -1,8 +1,8 @@
-import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { readPrompt } from "../prompt.ts";
+import { newPromptFile, readPrompt } from "../prompt.ts";
 
 const tmp = (content: string): string => {
   const f = join(mkdtempSync(join(tmpdir(), "implement-it-prompt-")), "p.txt");
@@ -22,5 +22,19 @@ describe("readPrompt — verbatim", () => {
     const f = tmp("x");
     expect(readPrompt(f, { delete: true })).toBe("x");
     expect(existsSync(f)).toBe(false);
+  });
+});
+
+describe("newPromptFile — one private file per dispatch", () => {
+  it("gives concurrent dispatches of the same change distinct, owner-only files", () => {
+    const dir = mkdtempSync(join(tmpdir(), "implement-it-pdir-"));
+    const a = newPromptFile(dir, "c");
+    const b = newPromptFile(dir, "c");
+    expect(a).not.toBe(b);
+    expect(statSync(a).mode & 0o777).toBe(0o600);
+    writeFileSync(a, "prompt A");
+    writeFileSync(b, "prompt B");
+    expect(readPrompt(a, { delete: true })).toBe("prompt A");
+    expect(readPrompt(b, { delete: true })).toBe("prompt B");
   });
 });

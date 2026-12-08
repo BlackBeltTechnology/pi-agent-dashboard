@@ -172,6 +172,27 @@ describe("summarizeSessionDiff", () => {
       ],
     });
   });
+  it("renders write/edit actions for a file without a git patch", () => {
+    const json = {
+      success: true,
+      data: {
+        files: [
+          {
+            path: "new.ts",
+            changes: [
+              { type: "write", timestamp: 1, content: "export const x = 1;" },
+              { type: "edit", timestamp: 2, edits: [{ oldText: "1", newText: "2" }] },
+            ],
+          },
+        ],
+      },
+    };
+    expect(summarizeSessionDiff(json)).toEqual({
+      ok: true,
+      truncated: false,
+      files: [{ path: "new.ts", changes: 2, diff: "[write]\nexport const x = 1;\n[edit]\n- 1\n+ 2" }],
+    });
+  });
   it("bounds each file and the total, flagging truncation", () => {
     const big = "y".repeat(50);
     const json = { success: true, data: { files: [{ path: "a", changes: [], gitDiff: big }, { path: "b", changes: [], gitDiff: big }] } };

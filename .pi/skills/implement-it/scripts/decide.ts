@@ -142,6 +142,22 @@ export type DiffSummary =
 
 const TRUNC = "\n… [truncated]";
 
+type ChangeEvent = { type?: unknown; content?: unknown; edits?: unknown };
+
+/** A file with Write/Edit events but no git patch: render the actions themselves. */
+function renderActions(changes: unknown): string {
+  if (!Array.isArray(changes)) return "";
+  const parts: string[] = [];
+  for (const c of changes as ChangeEvent[]) {
+    if (typeof c?.content === "string") parts.push(`[${String(c.type)}]`, c.content);
+    else if (Array.isArray(c?.edits)) {
+      parts.push(`[${String(c.type)}]`);
+      for (const e of c.edits as Array<{ oldText?: unknown; newText?: unknown }>) parts.push(`- ${String(e?.oldText ?? "")}`, `+ ${String(e?.newText ?? "")}`);
+    }
+  }
+  return parts.join("\n");
+}
+
 /** Session-scoped `/api/session-diff` reply with each file's diff, bounded; a failed reply is never an empty diff. */
 export function summarizeSessionDiff(json: unknown, limits = { perFile: 8_000, total: 60_000 }): DiffSummary {
   const r = (json && typeof json === "object" ? json : {}) as {
@@ -155,7 +171,7 @@ export function summarizeSessionDiff(json: unknown, limits = { perFile: 8_000, t
   let budget = limits.total;
   let truncated = false;
   const files = r.data.files.map((f) => {
-    const full = typeof f.gitDiff === "string" ? f.gitDiff : "";
+    const full = typeof f.gitDiff === "string" && f.gitDiff !== "" ? f.gitDiff : renderActions(f.changes);
     const keep = Math.max(0, Math.min(full.length, limits.perFile, budget));
     budget -= keep;
     const cut = keep < full.length;
