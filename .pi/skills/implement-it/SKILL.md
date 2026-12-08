@@ -88,7 +88,7 @@ Otherwise route on `kind`:
 | `kind` | Meaning | Action |
 |---|---|---|
 | `created` | `{path, branch}` returned | Use the returned `path` as the spawn cwd → step 4. |
-| `registered` | 409 `path_exists`; the path is not an orphan | The reply carries `reuse`, checked against `git worktree list --porcelain`. `reuse.reusable` → reuse `convention.path` and say so in the report. Otherwise STOP and report `reuse.reason`. |
+| `registered` | 409 `path_exists`; the path is not an orphan | The reply carries `reuse`, checked against `git worktree list --porcelain`. `reuse.reusable` → check that the reused checkout holds the change: `git -C <convention.path> cat-file -e HEAD:openspec/changes/<change>/proposal.md`. Present → reuse `convention.path` and say so in the report. Absent (the worktree predates the plan) → `ask_user`: update it yourself (for example merge the base into it) and re-run, or stop. Not reusable → STOP and report `reuse.reason`. |
 | `orphan` | 409 `path_exists`; an unregistered leftover dir | `ask_user` confirm: run `dispatch.ts orphan-cleanup --change <change>`, then `create` again, or stop. A refused cleanup (`too_many_files`, `looks_like_worktree`, …) → STOP and report it. Never delete by hand. |
 | `branch_exists` | 409; `os/<change>` exists with no worktree | `ask_user` confirm: re-run `create … --existing-branch` (checks the branch out, its commits kept), or stop. |
 | `fatal` | `base_not_found`, `not_a_repo`, `branch_in_use`, `git_failed`, … | Show `code` and `message`, then STOP. Do not spawn. |
@@ -126,12 +126,17 @@ then STOP:
   serializes two dispatchers. The earlier unconfirmed spawn
   **may still register** and consume a retry's prompt. Before any retry, check
   the dashboard for a session in the worktree. If one exists, it is the
-  dispatched child: report it and do not retry. An empty dashboard is
+  dispatched child: do not retry. Report it as dispatched only if its history
+  shows the prompt as its first message; otherwise it started without the
+  prompt (it registered after the prompt expired), so report that and
+  `ask_user` whether to send the prompt to it or stop. An empty dashboard is
   **necessary but not sufficient**: ask the user (`ask_user` confirm, with a
-  brief) before retrying, and start the retry no sooner than 60 s after the
-  `spawn_unconfirmed` result. Until then the earlier prompt can still be
-  queued for the worktree, and a retry child would consume it while the
-  retry's own prompt waited for a later session.
+  brief) before retrying. Start the retry no sooner than
+  `spawnRegisterTimeoutMs` (from `GET /api/config`, default 30000) + 65 s, and
+  never sooner than 60 s, after the `spawn_unconfirmed` result. Until then the
+  earlier prompt can still be queued for the worktree, or the earlier child can
+  still register (the server's 60 s recovery grace plus a 5 s margin follow
+  the registration timeout), and either one would take the retry's prompt.
   The server keeps a spawn's initial prompt for 60 s; `--spawn-timeout` is
   capped at 55000 ms below it, so a child that registers later (and so starts
   without the prompt) is reported as `spawn_unconfirmed`, never as `ok`.
