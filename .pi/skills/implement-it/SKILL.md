@@ -1,0 +1,126 @@
+---
+name: implement-it
+description: 'Dispatch an OpenSpec change''s implementation from the orchestrator session to a fresh worktree (.worktrees/os-<change> on os/<change>) and a spawned pi session whose first message is your free-form prompt — the dashboard''s "start work" handshake, scripted. Triggers: "implement it", "dispatch this change", "auto-ship <change>", "run implementation in a worktree".'
+metadata:
+  version: "1.0"
+  scope: project
+---
+
+# implement-it
+
+Crosses the plan→implement boundary that `plan-proposal` stops at. It runs in
+the **orchestrator (main) session** and does the same two calls the dashboard's
+`WorktreeSpawnDialog` does:
+
+```mermaid
+flowchart LR
+  R["resolve change"] --> G["ask_user gate"] --> C["POST /api/git/worktree"] --> S["bus.spawn (gitWorktreeBase, attachProposal, initialPrompt)"] --> M["monitor"]
+```
+
+The child session is steered **only** by `initialPrompt`. Skills auto-load in the
+child by NL trigger, so a prompt such as `/ship-it` or `/opsx-apply` plus hints
+makes the child run that skill. This skill adds no server route and no bus verb.
+
+`D=.pi/skills/implement-it/scripts` below. All scripts run from the repo (any
+worktree of it) with `npx tsx`. `dispatch.ts` prints **one JSON line**. Exit 0
+means ok, exit 1 means refused or failed.
+
+## Preconditions
+
+- **Dashboard running.** `npx tsx .pi/skills/debug-dashboard/scripts/health-probe.ts`
+  must answer. Not running → stop and tell the user. Do not start it yourself.
+- **`openspec` CLI** is available (`openspec list --json`).
+- **Orchestrator session with `ask_user`.** The gate is interactive. With no
+  `ask_user` tool, stop. This skill never runs headless.
+
+## Procedure
+
+### 1. Resolve the change
+
+Resolve in this order: the skill argument (`implement-it <change>`), then a change
+named in the conversation (or attached to this session), then
+`openspec list --json`. Use the name only if it matches a directory
+`openspec/changes/<change>/` (archive excluded). Ambiguous or no match →
+`ask_user` **select** over the active changes. Do nothing mutating before this
+step and step 2 have resolved.
+
+### 2. Gate: one `ask_user` batch, before any mutating call
+
+Ask with `method: "batch"` and a situation brief of at least 240 characters in
+`message`. The brief gives the change and says that a worktree plus a pi
+session will be created in it:
+
+1. **Prompt for the child** (`input`): free-form text, passed **verbatim** as
+   `initialPrompt`. Suggest `/ship-it` as the placeholder. The user embeds the
+   trigger and any hints.
+2. **Base ref** (`select`): `origin/develop` (default) or other (free text).
+3. **Monitor mode** (`select`): *fire-and-forget: report the session id and
+   return* / *wait until idle, then report status + diff*.
+
+An empty prompt → ask again. Never invent a prompt.
+
+### 3. Create the worktree (REST)
+
+```sh
+npx tsx $D/dispatch.ts create --change <change> --base <base>
+```
+
+Route on `kind`:
+
+| `kind` | Meaning | Action |
+|---|---|---|
+| `created` | `{path, branch}` returned | Use the returned `path` as the spawn cwd → step 4. |
+| `registered` | 409 `path_exists`; the conventional path is already a registered worktree | Check `git -C <convention.path> symbolic-ref --short HEAD` = `os/<change>`. Equal → reuse `convention.path`, and say so in the report. Different → STOP and report it. |
+| `orphan` | 409 `path_exists`; an unregistered leftover dir | `ask_user` confirm: run `dispatch.ts orphan-cleanup --change <change>`, then `create` again, or stop. A refused cleanup (`too_many_files`, `looks_like_worktree`, …) → STOP and report it. Never delete by hand. |
+| `branch_exists` | 409; `os/<change>` exists with no worktree | `ask_user` confirm: re-run `create … --existing-branch` (checks the branch out, its commits kept), or stop. |
+| `fatal` | `base_not_found`, `not_a_repo`, `branch_in_use`, `git_failed`, … | Show `code` and `message`, then STOP. Do not spawn. |
+
+None of these outcomes may be reported as a success unless a usable worktree path
+exists.
+
+### 4. Spawn the session (typed bus)
+
+Write the gate's prompt to a temp file (`mktemp`) unchanged, then run:
+
+```sh
+npx tsx $D/dispatch.ts spawn --change <change> --cwd <path> --base <base> --prompt-file <tmp>
+```
+
+This calls `bus.spawn({ cwd, gitWorktreeBase: base, attachProposal: change,
+initialPrompt })`, which gives the same `.meta.json` as the UI path.
+`ok: false` → show `message` and STOP. Report a failed dispatch as failed and
+leave the worktree in place: re-running reuses it (`registered`). Print any
+`warnings`.
+
+### 5. Monitor
+
+- **Fire-and-forget:** report the `sessionId`, the worktree path and the branch,
+  then return.
+- **Wait until idle:**
+  `npx tsx packages/extension/.pi/skills/pi-dashboard/scripts/dashboard-bus.ts until <sessionId> idle --timeout <ms>`
+  (default 300000; pick a larger value for a ship-it run). Then report the
+  session status and its diff: `git -C <path> diff --stat origin/develop...HEAD`
+  plus `git -C <path> status --short`. A timeout is a status. Report it, never
+  as done.
+
+## Pitfalls
+
+- **Naming convention is load-bearing.** `ship-it` derives the change from the
+  worktree basename `os-<change>`. Never pass another `path` or branch.
+- **No headless prompt invention.** The child prompt comes from the user only.
+- **Do not call REST with raw curl.** `dispatch.ts` adds the local-proof
+  headers that the strict default requires, and dials `127.0.0.1`.
+- **Auth/tunnel dashboards** are out of scope: the skill targets the local
+  dashboard on the same host.
+- **No worktree init.** The create endpoint never runs `worktreeInit`. The
+  child (or the user) triggers it through the dashboard when needed.
+
+## Verification
+
+- `npx vitest run --project implement-it`: the pure decisions in `scripts/decide.ts`.
+- Dry run with a throwaway change: worktree `.worktrees/os-<change>` on
+  `os/<change>`, the child appears with the change attached, the prompt triggered
+  the intended skill. Run it again: `registered` is reused, with no silent success.
+  Clean up with `POST /api/git/worktree/remove`. With plain git, use
+  `git worktree remove --force` because a fresh worktree gets a locally rewritten
+  `.pi/settings.json`. Then run `git branch -D os/<change>`.
