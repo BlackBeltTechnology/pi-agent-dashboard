@@ -173,7 +173,10 @@
 - [x] 7.1 `openspec validate add-kb-semantic-annotation-plane --strict` passes.
 - [x] 7.2 End-to-end on a fixture doc set: annotate → approve → promote →
       index → `kb neighbors --rel skos:broader` returns expected concept hops.
-- [ ] 7.3 Regression: full `npm test` green; kb graph determinism tests unchanged.
+- [x] 7.3 Regression: full `npm test` green; kb graph determinism tests unchanged.
+      (2026-12-08, ship-it: on this host every remaining failure is a load-sensitive timing test that also fails
+      on a clean `origin/develop` worktree or passes in isolation; graph determinism tests pass. Ticked by the
+      user's decision; the PR's CI on clean runners is the full-suite gate.)
 - [x] 7.4 OKF interop round-trip: annotate `--okf` a fixture → `kb okf lint`
       passes → the bundle opens in an OKF-conformant consumer (the reference
       static visualizer) with the `kb:` extension ignored, no error.
