@@ -128,7 +128,10 @@ then STOP:
   the dashboard for a session in the worktree. If one exists, it is the
   dispatched child: report it and do not retry. An empty dashboard is
   **necessary but not sufficient**: ask the user (`ask_user` confirm, with a
-  brief) before retrying.
+  brief) before retrying, and start the retry no sooner than 60 s after the
+  `spawn_unconfirmed` result. Until then the earlier prompt can still be
+  queued for the worktree, and a retry child would consume it while the
+  retry's own prompt waited for a later session.
   The server keeps a spawn's initial prompt for 60 s; `--spawn-timeout` is
   capped at 55000 ms below it, so a child that registers later (and so starts
   without the prompt) is reported as `spawn_unconfirmed`, never as `ok`.
