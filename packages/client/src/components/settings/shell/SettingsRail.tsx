@@ -1,7 +1,7 @@
 import { SettingsStatusPill } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { mdiCheckCircle, mdiChevronDown, mdiChevronRight } from "@mdi/js";
 import { Icon } from "@mdi/react";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { useI18n } from "../../../lib/i18n/i18n.js";
 import { useGetStarted } from "../../setup/useGetStarted.js";
 import type { SharedCatalogue } from "../../setup/useSetupState.js";
@@ -54,6 +54,21 @@ export function SettingsRail({ model, activeKey, dirtyPages, search, searching, 
 }) {
   const { t } = useI18n();
   const getStarted = useGetStarted(savedDefaultModel, catalogue);
+  // The Settings window is shorter than the rail: keep the current page's entry in view (e.g. an
+  // add-on page deep in Add-on settings). See change: settings-plugin-page-placement-seam.
+  const navRef = useRef<HTMLElement | null>(null);
+  // Scrolls the rail itself only (never an ancestor), so it never moves the page.
+  useEffect(() => {
+    const nav = navRef.current;
+    const item = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!nav || !item) return;
+    const n = nav.getBoundingClientRect();
+    const r = item.getBoundingClientRect();
+    const fade = 56; // keep the item clear of the bottom fade
+    const pin = nav.querySelector<HTMLElement>('[data-testid="settings-rail-search-pin"]')?.getBoundingClientRect().height ?? 0;
+    if (r.bottom > n.bottom - fade) nav.scrollTop += r.bottom - (n.bottom - fade);
+    else if (r.top < n.top + pin) nav.scrollTop -= n.top + pin - r.top;
+  }, [activeKey, addonsOpen, addonsForcedOpen]);
   const addonDirty = model.addons.items.some((i) => dirtyPages.has(i.key));
 
   const itemButton = (item: RailItem, extraClass = "") => {
@@ -106,12 +121,19 @@ export function SettingsRail({ model, activeKey, dirtyPages, search, searching, 
 
   return (
     <nav
+      ref={navRef}
       data-testid="settings-nav-rail"
       aria-label={t("common.settings", undefined, "Settings")}
       style={SCROLL_FADE_STYLE}
-      className="shrink-0 w-56 flex flex-col gap-2 overflow-y-auto border-r border-[var(--border-primary)] p-2 pb-10"
+      className="shrink-0 w-56 flex flex-col gap-2 overflow-y-auto border-r border-[var(--border-primary)] p-2 pt-0 pb-10"
     >
-      {search}
+      {/* Search stays pinned while the list scrolls (the active item may sit deep in Add-on
+          settings), so the window's first focus is always visible. See change: settings-plugin-page-placement-seam. */}
+      <div className="sticky top-0 z-10 -mx-2 bg-[var(--bg-secondary)] px-2 pt-2 pb-1" data-testid="settings-rail-search-pin">
+        {search}
+        {/* Soft edge under the pinned search so a row scrolling beneath it fades instead of being sliced. */}
+        <div aria-hidden className="pointer-events-none absolute inset-x-0 top-full h-4 bg-gradient-to-b from-[var(--bg-secondary)] to-transparent" />
+      </div>
       {!searching && getStarted && (
         <button
           type="button"

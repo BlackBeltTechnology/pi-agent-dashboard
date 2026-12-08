@@ -80,6 +80,9 @@ export function RailSearch({ query, onQueryChange, hits, onPick, phone = false }
         <input
           ref={input}
           data-testid="settings-search"
+          // The Settings window's first focus (dialog focus trap): search, not the Back arrow, so
+          // opening Settings shows no stray focus ring. See change: settings-plugin-page-placement-seam.
+          data-autofocus
           type="search"
           role="combobox"
           aria-label={label}

@@ -274,7 +274,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
                   <button
                     type="button"
                     onClick={() => c.requestBack()}
-                    className="text-[var(--text-muted)] hover:text-[var(--text-secondary)]"
+                    className="focus-ring rounded p-1 text-[var(--text-muted)] hover:text-[var(--text-secondary)]"
                     title={t("common.back", undefined, "Back")}
                     aria-label={t("common.back", undefined, "Back")}
                   >

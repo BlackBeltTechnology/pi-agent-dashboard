@@ -22,7 +22,7 @@ export function Advanced({ children, count, open: initial = false, label = "Adva
       >
         <Icon path={open ? mdiChevronDown : mdiChevronRight} size={0.6} aria-hidden className="text-[var(--text-secondary)]" />
         {label}
-        {count != null && <span className="font-normal text-[var(--text-secondary)]">{count} settings</span>}
+        {count != null && <span className="font-normal text-[var(--text-secondary)]">{count === 1 ? "1 setting" : `${count} settings`}</span>}
       </button>
       {open && (
         <div id={panelId} className="flex flex-col gap-3 border-t border-[var(--border-secondary)] p-3">

@@ -5,7 +5,7 @@
  * is `lazy()` behind its own Suspense; only these wrappers, the folder-menu
  * registration, URL helpers and the i18n catalog stay eager.
  *  - `SkillAtlasSection`  → `resource-page-section` (resourceType skill)
- *  - `SkillAtlasSettings` → `settings-section` promoted into Settings ▸ Resources
+ *  - `SkillAtlasSettings` → `settings-section` placed on Settings › Library (embed): a one-line pointer
  *  - `FolderAtlasMenu`    → `sidebar-folder-section`: registers the folder
  *    actions menu item, renders nothing
  *  - `ProjectAtlasClaim` / `GlobalAtlasClaim` → `shell-overlay-route`
@@ -15,6 +15,7 @@ import { useT } from "@blackbelt-technology/dashboard-plugin-runtime";
 import type { FolderDescriptor, SlotPlacement } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/slot-props.js";
 import type React from "react";
 import { lazy, Suspense } from "react";
+import { useLocation } from "wouter";
 
 const SkillAtlasPage = lazy(() => import("./SkillAtlasPage.js"));
 const AtlasSummary = lazy(() => import("./AtlasSummary.js").then((m) => ({ default: m.AtlasSummary })));
@@ -30,11 +31,29 @@ export function SkillAtlasSection({ scope }: { scope: "folder" | "global"; cwd?:
   );
 }
 
-export function SkillAtlasSettings(): React.ReactElement | null {
+/**
+ * Settings section, placed on Settings › Library (manifest `placement: embed`). The atlas summary
+ * card itself is the `resource-page-section` claim on the same Skills tab, so this section stays a
+ * one-line pointer to the atlas instead of a second copy of the card.
+ * See change: settings-plugin-page-placement-seam.
+ */
+export function SkillAtlasSettings(): React.ReactElement {
+  const t = useT();
+  const [, navigate] = useLocation();
   return (
-    <Suspense fallback={null}>
-      <AtlasSummary scope="global" />
-    </Suspense>
+    <div className="flex min-h-[32px] flex-wrap items-center gap-3" data-testid="skill-atlas-settings">
+      <span className="min-w-0 flex-1 text-[13px] text-[var(--text-secondary)]">
+        {t("settingsLine", undefined, "Every skill pi loads, as a relation graph.")}
+      </span>
+      <button
+        type="button"
+        data-testid="skill-atlas-settings-open"
+        onClick={() => navigate("/atlas")}
+        className="focus-ring rounded-md border border-[var(--border-secondary)] bg-[var(--bg-tertiary)] px-3 min-h-[44px] sm:min-h-[32px] text-[12px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+      >
+        {t("openAtlas", undefined, "Open atlas →")}
+      </button>
+    </div>
   );
 }
 

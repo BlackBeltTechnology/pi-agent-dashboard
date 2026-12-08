@@ -24,7 +24,7 @@ const atlasRow = (status: { enabled?: boolean; loaded?: boolean }) => ({
   displayName: "Atlas X",
   firstParty: true,
   status,
-  claims: [{ slot: "settings-section", placement: { kind: "embed", page: "library", title: "Skill Atlas" } }],
+  claims: [{ slot: "settings-section", placement: { kind: "embed" as const, page: "library", title: "Skill Atlas" } }],
 });
 const ctx = (row: ReturnType<typeof atlasRow>, libraryTab: string) => ({
   ...base,

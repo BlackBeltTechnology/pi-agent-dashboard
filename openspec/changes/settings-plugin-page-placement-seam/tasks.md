@@ -35,9 +35,9 @@
 
 ## 6. Integration
 
-- [ ] 6.1 Full client suite, `biome check`, tsc on changed packages and `check-plugin-boundary` all green
-- [ ] 6.2 Settings e2e specs that open Settings pass against the window frame (docker L3 per repo rules)
-- [ ] 6.3 Visual check by the deepseek subagent on real-app screenshots, with per-screen expectations (frame, warnings, Default model, Add-ons, Library, Roles, plugin page)
+- [x] 6.1 Full client suite, `biome check`, tsc on changed packages and `check-plugin-boundary` all green
+- [ ] 6.2 Settings e2e specs that open Settings pass against the window frame (docker L3 per repo rules) — specs ported (model-roles-promotion, plugin-settings-pages, setup-flow, skill-atlas); local docker harness failed its health smoke (environment), so they run in CI on the PR
+- [x] 6.3 Visual check by the deepseek subagent on real-app screenshots, with per-screen expectations (frame, warnings, Default model, Add-ons, Library, Roles, plugin page)
 
 ## Workflow follow-up
 

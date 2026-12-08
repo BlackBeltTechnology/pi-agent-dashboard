@@ -95,7 +95,7 @@ beforeEach(() => {
   setAutoInitWorktreePref.mockResolvedValue(true);
   plugins = [
     // `roles` is embedded on Default model & roles (placement embed): never a rail entry.
-    { ...pluginRow("roles"), claims: [{ slot: "settings-section", component: "RolesSettings", placement: { kind: "embed", page: "default-model", title: "Roles" } }] },
+    { ...pluginRow("roles"), claims: [{ slot: "settings-section", component: "RolesSettings", placement: { kind: "embed", page: "default-model", title: "Roles" } }] as never },
     pluginRow("budget", {}, { group: "models", label: "Budget" }),
     pluginRow("quota"),
     pluginRow("other", {}, undefined, { loaded: false }),
