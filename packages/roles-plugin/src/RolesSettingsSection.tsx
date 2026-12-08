@@ -568,7 +568,7 @@ export function BuiltInRolesSettings() {
         {/* The main session's model · thinking chip (host `ui:model-selector`), right-aligned in the
             row's control column; "Use default model" clears the role. See change:
             settings-plugin-page-placement-seam (approved mock 2026-12-08-settings-plugin-placement). */}
-        <div data-testid={`roles-select-${role}`} data-value={assigned ? displayLabel : ""} className="@container flex min-w-0 max-w-[26.25rem] shrink-0 justify-end">
+        <div data-testid={`roles-select-${role}`} data-value={assigned ? displayLabel : ""} className="@container flex w-[26.25rem] min-w-0 max-w-full shrink justify-end">
           <ModelSelectorPrimitive
             current={assigned ? displayLabel : undefined}
             models={models}
