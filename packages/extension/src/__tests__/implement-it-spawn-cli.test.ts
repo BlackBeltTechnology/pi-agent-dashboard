@@ -37,7 +37,7 @@ const answering: BusOptions = {
 /**
  * Vitest timeout for the two `--spawn-timeout 800` cases: well below the CLI's default spawn wait,
  * so an ignored flag fails the test without a wall-clock assertion in this blocking lane
- * (scripts/check-budget-assertions.mjs; change: migrate-budget-assertions).
+ * (change: migrate-budget-assertions).
  */
 const SPAWN_TIMEOUT_HONORED_MS = 20_000;
 const spawnMessages = () => (stub?.busMessages ?? []).filter((m) => m.type === "spawn_session");
