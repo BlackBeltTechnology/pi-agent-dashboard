@@ -77,7 +77,7 @@ Files in this directory. One row per file. Topic docs + repo-root config (root c
 | `vendored-relay-refresh.md` | Operator page for the vendored Playwright relay: per-file provenance kinds, the non-reorderable fetch →… → see `vendored-relay-refresh.md.AGENTS.md` |
 | `vitest.budget-exclude.ts` | (repo root) Budget switch leaf module: exports `BUDGET_TEST_EXCLUDE` (`[]` when `RUN_BUDGET_TESTS=1`); re-exported by `vitest.workers.ts` → see `vitest.budget-exclude.ts.AGENTS.md` |
 | `vitest.workers.ts` | (repo root) Single source of truth for the vitest parallel worker target: exports `PARALLEL_MAX_WORKERS`, `BUDGET_TEST_EXCLUDE` → see `vitest.workers.ts.AGENTS.md` |
-| `settings-ux.md` | Settings rail groups + aliases, global-only shell, Save bar draft store, settings search, Folder settings route + menu, first-run setup derived steps. UI-only. See change: redesign-settings-ux-and-onboarding |
+| `settings-ux.md` | Settings shell + setup. |
 | `provider-settings.md` | Providers env pane: detect, key-file, env PUT, masking, piReady. See change: add-provider-env-config |
 | `publishing-plugins.md` | Publish plugin package to npm. Lockstep versioning, OIDC Trusted Publisher, erasable plugin TS. → see `publishing-plugins.md.AGENTS.md` |
 | `release-process.md` | Cut release how-to. Promote CHANGELOG `[Unreleased]` → versioned, bump + tag; CI publishes npm + Electron +… Windows `latest.yml` merge + verify gate; macOS `latest-mac.yml` verify gate + DMG⇒ZIP assert; macOS update ZIP why + round-trip check; manual `announce-release.yml` re-announce. See change: `release-pipeline-followups-0-12`, `add-macos-update-zip`. → see `release-process.md.AGENTS.md` |

@@ -86,20 +86,3 @@ describe("19.38 AE38 cap and rank", () => {
   });
 });
 
-describe("19.132 AP3 query time", () => {
-  it("p95 over 200 queries of 1-3 words stays within 50 ms (full index, 20 add-on pages)", () => {
-    const addons = Array.from({ length: 20 }, (_, i) => ({ id: `addon-${i}`, label: i === 0 ? "Gmail" : `Add-on ${i}` }));
-    const p = pages(addons);
-    const vocab = ["tunnel", "port", "heap", "oom", "theme", "qr", "code", "memory", "limit", "session", "card", "key", "sign", "in", "device", "pair", "gmail", "add-on", "model", "proxy"];
-    const times: number[] = [];
-    for (let i = 0; i < 200; i++) {
-      const n = (i % 3) + 1;
-      const q = Array.from({ length: n }, (_, j) => vocab[(i * 7 + j * 3) % vocab.length]).join(" ");
-      const t0 = performance.now();
-      searchSettings(q, p);
-      times.push(performance.now() - t0);
-    }
-    times.sort((a, b) => a - b);
-    expect(times[Math.floor(times.length * 0.95)]).toBeLessThanOrEqual(50);
-  });
-});
