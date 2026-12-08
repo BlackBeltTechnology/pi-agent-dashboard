@@ -98,6 +98,7 @@ describe("launcherInvocation (X4)", () => {
     const pkg = resolve("/repo/packages/docs-site");
     const inv = launcherInvocation(pkg, {
       HOST_CWD: "/elsewhere", DASHBOARD_PORT: "18000", PI_GATEWAY_PORT: "18001", PW_E2E_PORT: "18000", PATH: "/bin",
+      PI_HARNESS_ALLOW_OVERSUBSCRIBE: "1", TEST_EXTRA_COMPOSE: "/tmp/overlay.yml",
     });
     expect(inv.cwd).toBe(resolve("/repo/packages/docs-site/capture/.harness"));
     expect(inv.env).toEqual({ PATH: "/bin", PI_E2E_SEED: "1" });

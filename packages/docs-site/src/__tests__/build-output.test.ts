@@ -53,6 +53,7 @@ beforeAll(() => {
 
 afterAll(() => {
   rmSync(SCRATCH, { recursive: true, force: true });
+  rmSync(out, { recursive: true, force: true });
 });
 
 describe("built docs output", () => {

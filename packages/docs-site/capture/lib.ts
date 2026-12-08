@@ -163,6 +163,8 @@ export function sortManifest(m: ShotManifest): ShotManifest {
 const HARNESS_OVERRIDE_VARS = [
   "DASHBOARD_PORT", "PI_GATEWAY_PORT", "HOST_CWD", "COMPOSE_PROJECT_NAME", "TEST_IMAGE_TAG",
   "PW_E2E_PORT", "PW_GATEWAY_PORT", "PW_E2E_USE_RUNNING",
+  // Would oversubscribe the daemon past test-up.sh's capacity refusal, or capture against a compose overlay.
+  "PI_HARNESS_ALLOW_OVERSUBSCRIBE", "TEST_EXTRA_COMPOSE",
 ] as const;
 
 export interface LauncherInvocation {
