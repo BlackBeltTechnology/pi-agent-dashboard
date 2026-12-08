@@ -5,7 +5,7 @@
 // the real close and fails again (never a bare `closed` for an unreleased handle) until the fault clears; a displaced handle whose close
 // failed is kept the same way. Exemplar: query-worker-close.test.ts.
 // See change: context-manager-kernel.
-import { copyFileSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -83,16 +83,24 @@ describe("B3: a close error is not an acknowledged close", () => {
     await expect(host.closeDb(A)).resolves.toBeUndefined(); // closed: nothing left to fail
   });
 
-  it("r2 B2: a displaced handle whose close failed is not forgotten — close still rejects until it closes", async () => {
+  it("r2 B2 / r3: a displaced handle whose close failed is not forgotten — only IT is faulted; close rejects until it closes", async () => {
+    host.shutdown();
+    const log = join(tmp, "close-log");
+    // only the first handle to be closed (the displaced one) fails; the replacement handle always closes for real
+    host = createQueryWorkerHost({ workerUrl: BLOCKING, useWorker: true, workerData: { closeError: "close boom", closeErrorWhileFile: fault, closeErrorInstances: [1], closeLogFile: log } });
+    const attempts = () => (existsSync(log) ? readFileSync(log, "utf8").split("\n").filter(Boolean) : []);
     const A = await makeDb();
     expect((await search(A)).kind).toBe("ok"); // handle on the first file
     const copy = join(tmp, "db", "replacement.db");
     copyFileSync(A, copy);
     renameSync(copy, A); // a new file (inode) under the same path: the cached handle is displaced
     expect((await search(A)).kind).toBe("ok"); // the displaced handle's close fails (swallowed for this request), the new file is served
-    await expect(host.closeDb(A)).rejects.toThrow(/close boom/);
+    expect(attempts()).toEqual(["1:fail"]);
+    await expect(host.closeDb(A)).rejects.toThrow(/close boom/); // the replacement closes fine: only the displaced handle can explain this
     await expect(host.closeDb(A)).rejects.toThrow(/close boom/);
     rmSync(fault);
     await expect(host.closeDb(A)).resolves.toBeUndefined();
+    expect(attempts().filter((l) => l.startsWith("2:"))).toEqual(["2:ok"]); // the replacement closed exactly once, for real
+    expect(attempts().filter((l) => l.startsWith("1:"))).toEqual(["1:fail", "1:fail", "1:fail", "1:ok"]); // the displaced handle: retried by each close until it closed
   });
 });

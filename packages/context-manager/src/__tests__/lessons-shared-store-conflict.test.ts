@@ -1,7 +1,7 @@
 // Two checkouts with DIFFERENT lesson source sets that alias ONLY the storage directory (`.pi/dashboard/context_manager`) share one
 // canonical `lessons.db` (review r2 B1, K6.1: passes are coalesced by the database's canonical path). The shared entry belongs to the
 // source set (canonical root) that created it: another source set gets an explicit `failed` outcome naming the conflict, runs no pass,
-// never reports `building` from the first checkout's roots and never `ok` over its rows. Same-source aliases still coalesce
+// (the conflict rides the spec's closed `lessons provider error: <message>` line), never reports `building` from the first checkout's roots and never `ok` over its rows. Same-source aliases still coalesce
 // (lessons-alias-identity.test.ts). See change: context-manager-kernel.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -51,7 +51,7 @@ describe("B1 (r2): one canonical lessons.db shared by two different lesson sourc
     expect(a.outcome).toBe("empty"); // A configures no lessons root; its search creates the shared entry
     const b = await searchScope("lessons", { query: "storeconflictquark" }, call(rig, owner, undefined, rootB));
     expect(b.outcome).toBe("failed");
-    expect(b.status).toBe(`kb: retrieval failed (lessons store shared by another root: ${rig.root})`);
+    expect(b.status).toBe(`kb: retrieval failed (lessons provider error: lessons store shared by another root: ${rig.root})`);
     expect(b.hits).toEqual([]);
     expect(events.count("locked")).toBe(0); // no pass of A's (empty) roots, none for B
     expect(existsSync(rig.db)).toBe(false);
@@ -70,7 +70,7 @@ describe("B1 (r2): one canonical lessons.db shared by two different lesson sourc
     expect(a.hits.map((h) => h.path)).toEqual(["a.md"]);
     const b = await searchScope("lessons", { query: "storeconflictquark" }, call(rig, owner, undefined, rootB));
     expect(b.outcome).toBe("failed");
-    expect(b.status).toContain("lessons store shared by another root");
+    expect(b.status).toBe(`kb: retrieval failed (lessons provider error: lessons store shared by another root: ${rig.root})`);
     expect(b.hits).toEqual([]);
   });
 
@@ -87,7 +87,7 @@ describe("B1 (r2): one canonical lessons.db shared by two different lesson sourc
     expect(b.hits.map((h) => h.path)).toEqual(["b.md"]);
     const a = await searchScope("lessons", { query: "storeconflictquark" }, call(rig, owner));
     expect(a.outcome).toBe("failed");
-    expect(a.status).toBe(`kb: retrieval failed (lessons store shared by another root: ${rootB})`);
+    expect(a.status).toBe(`kb: retrieval failed (lessons provider error: lessons store shared by another root: ${rootB})`);
     expect(a.hits).toEqual([]);
   });
 });

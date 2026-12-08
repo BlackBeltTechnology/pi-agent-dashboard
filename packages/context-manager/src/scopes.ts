@@ -258,7 +258,10 @@ function sharedFor(target: LessonsTarget): Shared | { conflict: string } {
   }
   return sh.source === source ? sh : { conflict: sh.root };
 }
-const sharedConflictLine = (otherRoot: string): string => `kb: retrieval failed (lessons store shared by another root: ${otherRoot})`;
+/** The conflict as the spec's closed `lessons provider error: <message>` line (a distinct status would be outside the closed set). */
+const sharedConflictLine = (otherRoot: string): string => providerError("lessons", `lessons store shared by another root: ${otherRoot}`);
+/** A pass found its store no longer belongs to the source set it was admitted for: the attempt fails, whatever rows the store holds. */
+class StoreMismatchError extends Error {}
 /**
  * A call that finds no lessons root returns `empty` without a pass, but still records the root set it saw: a root recreated before the
  * next call is then a root-set change (`ensureFresh` raises `seq`), never the signature the last pass read.
@@ -344,6 +347,9 @@ async function runAttempt(sh: Shared, signal: AbortSignal): Promise<JobEnd> {
   if (onLocked) await onLocked();
   if (signal.aborted) return { kind: "aborted" };
   const target = await lessonsTarget(sh.root);
+  // Under the lock, before any row or coverage changes: the owner's roots must still resolve to the store and source set admitted
+  // for (a symlink retargeted since admission would walk another set's lessons into this store and cover them).
+  if (target.db !== sh.db || target.source !== sh.source) throw new StoreMismatchError(`lessons store no longer matches its source set (${sh.root})`);
   sh.rootsSig = rootsSig(target);
   const { dirs, gone } = target;
   if (!dirs.length) return { kind: "done", covered: false };
@@ -526,7 +532,7 @@ function afterWait(db: string, wait: Wait, end: JobEnd | undefined): Fresh | und
     case "timeout":
       return expiry(db);
     case "failed":
-      return !existsSync(db) && end?.kind === "failed" ? { status: "failed", error: end.error } : { status: "stale" };
+      return end?.kind === "failed" && (end.error instanceof StoreMismatchError || !existsSync(db)) ? { status: "failed", error: end.error } : { status: "stale" };
     case "done":
       return end?.kind === "done" && !end.covered ? expiry(db) : undefined; // no root at the time of the pass: nothing was covered
     default: // deferred / aborted

@@ -10,9 +10,12 @@
 //     closed; review r1 B3), so a `close` op reports the failure while the worker stays live.
 //   - `workerData.closeErrorWhileFile = "<path>"` (with `closeError`): the fault is active only while that file exists; once it is removed
 //     `close()` runs the REAL close again (a handle that can close after all; review r2 B2).
+//   - `workerData.closeErrorInstances = [n, …]` (with `closeError`): only the handles whose FIRST close attempt was the n-th (1-based, in
+//     time) fail; every other handle closes for real. `workerData.closeLogFile = "<path>"`: one line `<n>:<fail|ok>` appended per close
+//     attempt, so a test can assert which handle was closed how often (review r3 non-blocking).
 // A blocked request first writes `<releaseFile>.entered`, so tests wait on the file, not on a sleep.
 import { execFileSync } from "node:child_process";
-import { existsSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, writeFileSync } from "node:fs";
 import { parentPort, workerData } from "node:worker_threads";
 
 const block = workerData?.block;
@@ -43,8 +46,14 @@ if (workerData?.closeError) {
   // the entry module and the store class are the instances the worker above loaded (same file URLs, hooks already registered)
   const { SqliteFtsStore } = await import("../../sqlite-store.ts");
   const realClose = SqliteFtsStore.prototype.close;
+  const ordinals = new WeakMap();
+  let nextOrdinal = 0;
   SqliteFtsStore.prototype.close = function close(...args) {
-    if (!workerData.closeErrorWhileFile || existsSync(workerData.closeErrorWhileFile)) throw new Error(workerData.closeError);
+    if (!ordinals.has(this)) ordinals.set(this, ++nextOrdinal);
+    const n = ordinals.get(this);
+    const faulty = (!workerData.closeErrorWhileFile || existsSync(workerData.closeErrorWhileFile)) && (!workerData.closeErrorInstances || workerData.closeErrorInstances.includes(n));
+    if (workerData.closeLogFile) appendFileSync(workerData.closeLogFile, `${n}:${faulty ? "fail" : "ok"}\n`);
+    if (faulty) throw new Error(workerData.closeError);
     return realClose.apply(this, args);
   };
 }

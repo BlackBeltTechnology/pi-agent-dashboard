@@ -746,6 +746,15 @@ against `develop` on the same date. They are the premises of the decisions.
       - Processes that share a `lessons.db` are assumed to resolve the
         same lesson roots (the same home and agent directory). Otherwise
         each pass re-derives the index for its own root set.
+      - Symlinked storage (ship-it review rounds 1–3): passes are keyed by
+        the canonical `lessons.db` path. Within one process, a second
+        checkout whose source set differs from the store's owner gets
+        `kb: retrieval failed (lessons provider error: <message>)` and
+        runs no pass; a pass re-checks under the pass lock that its store
+        still belongs to its source set and fails the attempt otherwise.
+        Retargeting a `.pi` or `context_manager/` symlink while pi runs
+        is otherwise unsupported: beyond that check the result is
+        undefined until the processes restart.
       - Change detection is kb's (mtime first, then the content hash):
         an edit that keeps the mtime is not seen.
       - A process learns of lesson writes only through its own sessions.

@@ -25,7 +25,8 @@ Sidecar of `src/AGENTS.md` row `scopes.ts`. See change: context-manager-kernel (
 - One job per db. Process-global map under `Symbol.for("pi-dashboard.context-manager.lessons-builds.v1")`.
 - `Shared{db, root, source, job?, seq, covered, rootsSig?, pending?}`.
 - `source` = canonical `<root>/.pi` + `lessons` (source-set identity). Entry belongs to the source set that created it.
-- `sharedFor` returns `{conflict: <entry root>}` for another source set on the same db (storage-only alias). Search/get/neighbors → `failed`, status `kb: retrieval failed (lessons store shared by another root: <dir>)`. No pass, no seq change; count → `unavailable`; lesson write hook ignores it. Same-source aliases coalesce. See change: context-manager-kernel (review r2 B1).
+- `sharedFor` returns `{conflict: <entry root>}` for another source set on the same db (storage-only alias). Search/get/neighbors → `failed`, status `kb: retrieval failed (lessons provider error: lessons store shared by another root: <dir>)` (the spec's closed set, r3 B2). No pass, no seq change; count → `unavailable`; lesson write hook ignores it. Same-source aliases coalesce.
+- `runAttempt` re-resolves `lessonsTarget(sh.root)` under the pass lock before any row/coverage/rootsSig change; `{db, source}` ≠ the entry's → throws `StoreMismatchError` (`lessons store no longer matches its source set (<root>)`). `afterWait` turns that job end into `failed` (provider-error line) even if `lessons.db` exists; other failures keep `stale` when the db exists. Retargeting a symlink while running is otherwise unsupported (design note "Symlinked storage"). See change: context-manager-kernel (review r2 B1, r3 B1/B2).
 - `Job{promise, controller, deadline, interested}`. `deadline` = creation + one freshness budget.
 - `startJob` registers the job before its first `await`.
 - Job aborted when last interested session leaves.
