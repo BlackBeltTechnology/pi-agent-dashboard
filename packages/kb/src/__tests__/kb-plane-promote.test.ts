@@ -603,7 +603,7 @@ describe("write boundaries (security)", () => {
     const cfg = mkProject(t);
     const qp = projectQueuePath(cfg.cwd);
     for (let i = 0; i < 30; i++) enqueueUnknown(qp, `del:t${i}`, "predicate", "docs/a.md");
-    const store = fileURLToPath(new URL("../ontology-store.ts", import.meta.url));
+    const store = fileURLToPath(new URL("../ontology-store.js", import.meta.url) /* tsx maps .js → the .ts source */);
     const script = t.abs("q.mts");
     writeFileSync(script, `import { enqueueUnknown, dequeue } from ${JSON.stringify(store)};\nconst [q, who] = process.argv.slice(2);\nfor (let i = 0; i < 30; i++) {\n  if (who === "d") dequeue(q, \`del:t\${i}\`);\n  else enqueueUnknown(q, \`p\${who}:t\${i}\`, "predicate", "docs/a.md");\n}\n`);
     const run = (who: string) =>
@@ -655,7 +655,7 @@ describe("write boundaries (security)", () => {
   });
 
   const runEnq = (t: Tree, qp: string, curie: string, env: Record<string, string> = {}) => {
-    const store = fileURLToPath(new URL("../ontology-store.ts", import.meta.url));
+    const store = fileURLToPath(new URL("../ontology-store.js", import.meta.url) /* tsx maps .js → the .ts source */);
     const script = t.abs("enq.mts");
     writeFileSync(script, `import { enqueueUnknown } from ${JSON.stringify(store)};\nenqueueUnknown(process.argv[2], process.argv[3], "predicate", "docs/a.md");\n`);
     return new Promise<number>((res) => spawn(process.execPath, ["--import", "tsx", script, qp, curie], { stdio: "ignore", env: { ...process.env, ...env } }).on("exit", (c) => res(c ?? 1)));

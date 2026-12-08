@@ -133,7 +133,7 @@ const sleepSync = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuf
 function pidAlive(pid: unknown): boolean {
   if (typeof pid !== "number" || !Number.isInteger(pid) || pid <= 0) return false;
   try {
-    process.kill(pid, 0);
+    process.kill(pid, 0); // ban:process-kill-ok kb self-contained (no shared dep); signal 0 = liveness probe
     return true;
   } catch (e) {
     return (e as NodeJS.ErrnoException).code === "EPERM";
