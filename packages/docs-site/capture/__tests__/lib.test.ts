@@ -1,29 +1,47 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import type { ShotTarget } from "../../src/docs-registry.js";
+import type { FeatureNode, ShotTarget, ThemeId } from "../../src/docs-registry.js";
+import type { FrameManifest } from "../../src/frames-manifest.js";
 import {
   compareInventory,
   type Driver,
+  ensurePluginsActive,
   launcherInvocation,
+  mergeBootManifests,
   orchestrate,
+  pluginMissingRows,
   promoteStaged,
+  type RecordRequest,
   resolveRoute,
   runTarget,
-  type ShotManifest,
   seedMtimes,
 } from "../lib.js";
+import { type Boot, expectedSessionIds } from "../plan.js";
 
-function fakeDriver(over: Partial<Driver> = {}): Driver & { shots: string[] } {
-  const shots: string[] = [];
+function fakeDriver(over: Partial<Driver> = {}, stage = mkdtempSync(join(tmpdir(), "stage-"))): Driver & { recs: RecordRequest[]; stage: string; log: string[] } {
+  const recs: RecordRequest[] = [];
+  const log: string[] = [];
   return {
-    shots,
+    recs, stage, log,
     goto: async () => {}, isVisible: async () => true, click: async () => {}, fill: async () => {},
     type: async () => {}, press: async () => {}, waitText: async () => {}, scrollIntoView: async () => {},
     settle: async () => {}, dirty: async () => {}, isDeadRoute: async () => false,
     waitVisible: async () => {},
-    screenshot: async (file) => { shots.push(file); writeFileSync(file, "png"); },
+    box: async () => ({ x: 1, y: 2, w: 3, h: 4 }),
+    recordFrame: async (req) => {
+      recs.push(req);
+      log.push(`record:${req.n}`);
+      const files = {} as Record<ThemeId, string>;
+      for (const theme of ["dark", "light"] as const) {
+        const rel = `${req.target}/${req.viewport}-${theme}-${req.n}.html`;
+        mkdirSync(join(stage, req.target), { recursive: true });
+        writeFileSync(join(stage, rel), "<html></html>");
+        files[theme] = rel;
+      }
+      return { files, width: 1440, height: 900 };
+    },
     ...over,
   };
 }
@@ -31,20 +49,28 @@ function fakeDriver(over: Partial<Driver> = {}): Driver & { shots: string[] } {
 const target: ShotTarget = { name: "t", kind: "view", route: "/", ready: { testid: "never" } };
 
 describe("runTarget (X1)", () => {
-  it("writes no image and reports MISSING with a reason when ready never resolves", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "stage-"));
+  it("writes no frame and reports MISSING with a reason when ready never resolves", async () => {
     const d = fakeDriver({ waitVisible: async () => { throw new Error("Timeout 8000ms exceeded"); } });
-    const r = await runTarget(d, target, join(dir, "desktop-dark", "t.png"), 10);
+    const r = await runTarget(d, target, "desktop", { stagingDir: d.stage, timeoutMs: 10 });
     expect(r.status).toBe("missing");
     expect(r.reason).toMatch(/ready locator never appeared/);
-    expect(d.shots).toEqual([]);
-    expect(existsSync(join(dir, "desktop-dark", "t.png"))).toBe(false);
+    expect(d.recs).toEqual([]);
+    expect(existsSync(join(d.stage, "t"))).toBe(false);
   });
 
   it("names a dead route when the shell shows its empty state", async () => {
     const d = fakeDriver({ waitVisible: async () => { throw new Error("t/o"); }, isDeadRoute: async () => true });
-    const r = await runTarget(d, target, join(mkdtempSync(join(tmpdir(), "s-")), "x.png"), 10);
+    const r = await runTarget(d, target, "desktop", { stagingDir: d.stage, timeoutMs: 10 });
     expect(r.reason).toMatch(/shell empty state/);
+  });
+
+  it("records a still as one frame pair; a cutout also carries its crop request", async () => {
+    const d = fakeDriver();
+    const view = await runTarget(d, target, "desktop", { stagingDir: d.stage });
+    expect(view.entry).toEqual({ width: 1440, height: 900, frames: [{ files: { dark: "t/desktop-dark-1.html", light: "t/desktop-light-1.html" } }] });
+    const dialog: ShotTarget = { name: "dlg", kind: "dialog", route: "/", testid: "d", ready: { testid: "x" }, openVia: [{ click: { testid: "o" } }] };
+    await runTarget(d, dialog, "desktop", { stagingDir: d.stage });
+    expect(d.recs.at(-1)).toMatchObject({ target: "dlg", n: 1, crop: { testid: "d" } });
   });
 
   it("resolves folder placeholders", () => {
@@ -53,43 +79,111 @@ describe("runTarget (X1)", () => {
   });
 });
 
-describe("promoteStaged (X2)", () => {
-  it("refuses an over-budget staged tree and leaves live outputs byte-identical", () => {
-    const root = mkdtempSync(join(tmpdir(), "promote-"));
-    const live = join(root, "public", "screenshots");
-    mkdirSync(join(live, "desktop-dark"), { recursive: true });
-    writeFileSync(join(live, "desktop-dark", "a.png"), "OLD");
-    const manifestPath = join(root, "shots-manifest.json");
-    writeFileSync(manifestPath, '{"images":{"desktop-dark/a.png":{"width":1,"height":1,"sha256":"old"}}}\n');
-    const staging = join(root, "staging");
-    mkdirSync(join(staging, "desktop-dark"), { recursive: true });
-    writeFileSync(join(staging, "desktop-dark", "a.png"), "NEW-AND-HUGE");
-    const staged: ShotManifest = { images: { "desktop-dark/a.png": { width: 1, height: 1, sha256: "new" } } };
-    const before = [readFileSync(join(live, "desktop-dark", "a.png")), readFileSync(manifestPath)];
-    const r = promoteStaged({ stagingDir: staging, stagedManifest: staged, liveDir: live, liveManifestPath: manifestPath,
-      check: () => ["desktop-dark/a.png: 12 bytes exceeds the per-image budget of 5"] });
-    expect(r.promoted).toBe(false);
-    expect(readFileSync(join(live, "desktop-dark", "a.png"))).toEqual(before[0]);
-    expect(readFileSync(manifestPath)).toEqual(before[1]);
+describe("runTarget walks (E22, E23)", () => {
+  const walkTarget = (steps: number): ShotTarget => ({
+    name: "w", kind: "view", route: "/", ready: { testid: "r" }, viewports: ["desktop", "mobile"],
+    walk: {
+      steps: Array.from({ length: steps }, (_, i) => ({ caption: `step ${i + 1}`, target: { testid: `t${i + 1}` }, do: [{ click: { testid: `t${i + 1}` } } as const] })),
+      outcome: "all done",
+    },
   });
 
-  it("promotes a passing staged tree", () => {
-    const root = mkdtempSync(join(tmpdir(), "promote-"));
-    const staging = join(root, "staging");
-    mkdirSync(staging, { recursive: true });
-    writeFileSync(join(staging, "b.png"), "B");
-    const r = promoteStaged({ stagingDir: staging, stagedManifest: { images: {} }, liveDir: join(root, "live"),
-      liveManifestPath: join(root, "m.json"), check: () => [] });
-    expect(r.promoted).toBe(true);
-    expect(readFileSync(join(root, "live", "b.png"), "utf8")).toBe("B");
+  it("E22 records frame k BEFORE step k's do, then an outcome frame; a self-removing target is no MISSING", async () => {
+    const d = fakeDriver();
+    const removed = new Set<string>();
+    d.click = async (loc) => { d.log.push(`do:${(loc as { testid: string }).testid}`); if ((loc as { testid: string }).testid === "t3") removed.add("t3"); };
+    const r = await runTarget(d, walkTarget(4), "desktop", { stagingDir: d.stage });
+    expect(r.status).toBe("ok");
+    expect(d.log).toEqual(["record:1", "do:t1", "record:2", "do:t2", "record:3", "do:t3", "record:4", "do:t4", "record:5"]);
+    expect(r.entry?.frames.map((f) => f.caption)).toEqual(["step 1", "step 2", "step 3", "step 4", "all done"]);
+    expect(r.entry?.frames[0].focus).toEqual({ x: 1, y: 2, w: 3, h: 4 });
+    expect(r.entry?.frames[4].focus).toBeUndefined();
+    expect(readdirSync(join(d.stage, "w")).filter((f) => f.endsWith("-dark-1.html") || f.includes("-dark-")).length).toBe(5);
+  });
+
+  it("the same walk target records a plain still on mobile", async () => {
+    const d = fakeDriver();
+    const r = await runTarget(d, walkTarget(2), "mobile", { stagingDir: d.stage });
+    expect(r.entry?.frames).toHaveLength(1);
+    expect(d.recs).toHaveLength(1);
+  });
+
+  it("E23 a step target that never appears leaves no frame files and reports MISSING", async () => {
+    const d = fakeDriver();
+    d.waitVisible = async (loc) => { if ((loc as { testid: string }).testid === "t2") throw new Error("Timeout"); };
+    const r = await runTarget(d, walkTarget(3), "desktop", { stagingDir: d.stage, timeoutMs: 10 });
+    expect(r.status).toBe("missing");
+    expect(r.reason).toMatch(/step 2/);
+    expect(readdirSync(join(d.stage, "w"))).toEqual([]);
   });
 });
 
-describe("compareInventory (X3)", () => {
+const emptyManifest = (): FrameManifest => ({ files: {}, targets: { a: { desktop: { width: 1, height: 1, frames: [{ files: { dark: "a/desktop-dark-1.html", light: "a/desktop-light-1.html" } }] } } } });
+
+describe("promoteStaged (E26, E27)", () => {
+  it("E26 refuses a staged tree that fails the check and leaves frames/ and manifest byte-identical", () => {
+    const root = mkdtempSync(join(tmpdir(), "promote-"));
+    const live = join(root, "frames");
+    mkdirSync(join(live, "a"), { recursive: true });
+    writeFileSync(join(live, "a", "desktop-dark-1.html"), "OLD");
+    const manifestPath = join(live, "manifest.json");
+    writeFileSync(manifestPath, '{"files":{},"targets":{}}\n');
+    const staging = join(root, "staging");
+    mkdirSync(join(staging, "a"), { recursive: true });
+    writeFileSync(join(staging, "a", "desktop-dark-1.html"), "NEW-AND-HUGE");
+    const before = [readFileSync(join(live, "a", "desktop-dark-1.html")), readFileSync(manifestPath)];
+    const r = promoteStaged({ stagingDir: staging, stagedManifest: emptyManifest(), liveDir: live, liveManifestPath: manifestPath,
+      check: () => ["a/desktop-dark-1.html: 12 bytes exceeds the per-frame budget of 5"] });
+    expect(r.promoted).toBe(false);
+    expect(readFileSync(join(live, "a", "desktop-dark-1.html"))).toEqual(before[0]);
+    expect(readFileSync(manifestPath)).toEqual(before[1]);
+  });
+
+  it("E27 garbage-collects unreferenced sheets and assets; the manifest lists exactly the kept files", () => {
+    const root = mkdtempSync(join(tmpdir(), "promote-"));
+    const staging = join(root, "staging");
+    for (const d of ["a", "css", "assets/fonts"]) mkdirSync(join(staging, d), { recursive: true });
+    writeFileSync(join(staging, "a", "desktop-dark-1.html"), '<link href="../css/keep.css"><img src="../assets/kept.png">');
+    writeFileSync(join(staging, "a", "desktop-light-1.html"), '<link href="../css/keep.css">');
+    writeFileSync(join(staging, "css", "keep.css"), "@font-face{src:url(../assets/fonts/f.woff2)} .x{background:url(../assets/via-css.png)}");
+    writeFileSync(join(staging, "css", "orphan.css"), ".y{}");
+    writeFileSync(join(staging, "assets", "kept.png"), "k");
+    writeFileSync(join(staging, "assets", "via-css.png"), "v");
+    writeFileSync(join(staging, "assets", "orphan.png"), "o");
+    writeFileSync(join(staging, "assets", "fonts", "f.woff2"), "f");
+    const live = join(root, "frames");
+    const manifestPath = join(live, "manifest.json");
+    const r = promoteStaged({ stagingDir: staging, stagedManifest: emptyManifest(), liveDir: live, liveManifestPath: manifestPath, check: () => [] });
+    expect(r.promoted).toBe(true);
+    const kept = ["a/desktop-dark-1.html", "a/desktop-light-1.html", "assets/fonts/f.woff2", "assets/kept.png", "assets/via-css.png", "css/keep.css"];
+    expect(Object.keys(JSON.parse(readFileSync(manifestPath, "utf8")).files)).toEqual(kept);
+    expect(existsSync(join(live, "css", "orphan.css"))).toBe(false);
+    expect(existsSync(join(live, "assets", "orphan.png"))).toBe(false);
+  });
+
+  it("merges the per-boot manifest pieces by target and viewport", () => {
+    const m = mergeBootManifests([
+      { a: { mobile: { width: 390, height: 844, frames: [] } } },
+      { a: { desktop: { width: 1440, height: 900, frames: [] } }, b: { desktop: { width: 1440, height: 900, frames: [] } } },
+    ]);
+    expect(Object.keys(m.targets)).toEqual(["a", "b"]);
+    expect(Object.keys(m.targets.a)).toEqual(["desktop", "mobile"]);
+  });
+});
+
+describe("compareInventory (X3, E28)", () => {
   it("aborts in both mismatch directions naming ids; equal sets pass", () => {
     expect(compareInventory(["a", "b", "c"], ["a", "b"])).toEqual({ ok: false, unexpected: ["c"], missing: [] });
     expect(compareInventory(["a", "b"], ["a", "b", "c"])).toEqual({ ok: false, unexpected: [], missing: ["c"] });
     expect(compareInventory(["b", "a"], ["a", "b"]).ok).toBe(true);
+  });
+
+  it("E28 is profile-aware: first-run with a session fails, default with the manifest ids passes", () => {
+    const ids = ["s1", "s2", "s3", "s4", "s5"];
+    expect(compareInventory(["s1"], expectedSessionIds("first-run", ids)).ok).toBe(false);
+    expect(compareInventory(["s1"], expectedSessionIds("first-run", ids)).unexpected).toEqual(["s1"]);
+    expect(compareInventory([], expectedSessionIds("first-run", ids)).ok).toBe(true);
+    expect(compareInventory(ids, expectedSessionIds("default", ids)).ok).toBe(true);
   });
 });
 
@@ -106,27 +200,89 @@ describe("launcherInvocation (X4)", () => {
     expect(inv.down[0]).toBe(resolve("/repo/docker/test-down.sh"));
     expect(inv.stateFile).toBe(join(inv.cwd, ".pi-test-harness.json"));
   });
+
+  it("applies the boot's env (plugin fakes, enable list) on top of the cleaned env", () => {
+    const inv = launcherInvocation(resolve("/repo/packages/docs-site"), { PATH: "/bin", PI_CHAT_GATEWAY_FAKE: "stale" }, { PI_CHAT_GATEWAY_FAKE: "1", PI_E2E_PLUGINS_ENABLED: "goal,automation" });
+    expect(inv.env).toEqual({ PATH: "/bin", PI_E2E_SEED: "1", PI_CHAT_GATEWAY_FAKE: "1", PI_E2E_PLUGINS_ENABLED: "goal,automation" });
+  });
 });
 
-describe("orchestrate (X5)", () => {
-  it("a capacity refusal exits non-zero with the launcher message and never seeds", () => {
+const boot = (kind: Boot["kind"], profile: Boot["profile"], name: string): Boot => ({
+  kind, profile, targets: [{ name, viewports: kind === "walk" ? ["desktop"] : ["desktop", "mobile"], mode: kind === "walk" ? "walk" : "still" }],
+});
+const plan5 = { boots: [boot("profile", "default", "s"), boot("profile", "first-run", "f"), boot("walk", "default", "w1"), boot("walk", "default", "w2"), boot("walk", "first-run", "w3")] };
+
+describe("orchestrate (X5, E25, X2)", () => {
+  it("X2 a capacity refusal on the first profile exits non-zero with the launcher message and never seeds", async () => {
     const seed = vi.fn();
     const capture = vi.fn(() => 0);
-    const r = orchestrate({
+    const down = vi.fn();
+    const r = await orchestrate({
       up: () => ({ status: 1, output: "insufficient memory: a second 4 GiB harness needs 8 GiB" }),
-      seed, capture, down: () => {},
-    });
+      seed, capture, down,
+    }, plan5);
     expect(r.status).not.toBe(0);
     expect(r.message).toContain("insufficient memory");
     expect(seed).not.toHaveBeenCalled();
     expect(capture).not.toHaveBeenCalled();
+    expect(r.booted).toBe(0);
   });
 
-  it("always tears down after a failed capture", () => {
+  it("always tears down after a failed capture, and still runs the remaining boots", async () => {
     const down = vi.fn();
-    const r = orchestrate({ up: () => ({ status: 0, output: "" }), seed: () => {}, capture: () => 3, down });
+    const r = await orchestrate({ up: () => ({ status: 0, output: "" }), seed: () => {}, capture: (b) => (b.targets[0].name === "s" ? 3 : 0), down }, plan5);
     expect(r.status).toBe(3);
+    expect(down).toHaveBeenCalledTimes(5);
+    expect(r.message).toContain("capture failed (3)");
+  });
+
+  it("E25 boots 5 fresh harnesses in plan order; a launch failure on walk 2 tears every started harness down and exits non-zero", async () => {
+    const events: string[] = [];
+    const name = (b: Boot) => `${b.kind}:${b.targets[0].name}`;
+    const r = await orchestrate({
+      up: (b) => { events.push(`up ${name(b)}`); return b.targets[0].name === "w2" ? { status: 1, output: "boom" } : { status: 0, output: "" }; },
+      seed: (b) => { events.push(`seed ${name(b)}`); },
+      capture: (b) => { events.push(`capture ${name(b)}`); return 0; },
+      down: (b) => { events.push(`down ${name(b)}`); },
+    }, plan5);
+    expect(r.status).not.toBe(0);
+    expect(events).toEqual([
+      "up profile:s", "seed profile:s", "capture profile:s", "down profile:s",
+      "up profile:f", "seed profile:f", "capture profile:f", "down profile:f",
+      "up walk:w1", "seed walk:w1", "capture walk:w1", "down walk:w1",
+      "up walk:w2", "down walk:w2",
+    ]);
+    expect(r.booted).toBe(3);
+  });
+
+  it("a seed failure still tears that harness down", async () => {
+    const down = vi.fn();
+    await expect(orchestrate({ up: () => ({ status: 0, output: "" }), seed: () => { throw new Error("seed failed"); }, capture: () => 0, down }, { boots: [plan5.boots[0]] })).rejects.toThrow("seed failed");
     expect(down).toHaveBeenCalledOnce();
+  });
+});
+
+describe("plugin activation gate (X1)", () => {
+  const registry: FeatureNode[] = [{ id: "a", title: "a", category: "chat", specs: ["s"], blurb: "b", shots: [
+    { name: "fake-page", kind: "view", route: "/", ready: { testid: "x" }, plugin: "fake-plugin" },
+    { name: "plain", kind: "view", route: "/", ready: { testid: "x" } },
+  ] }];
+
+  it("restarts the container once when a plugin is inactive after /api/restart; still inactive → targets MISSING", async () => {
+    const restartContainer = vi.fn();
+    const r = await ensurePluginsActive({ inactive: () => ["fake-plugin"], restartContainer });
+    expect(restartContainer).toHaveBeenCalledOnce();
+    expect(r).toEqual({ ok: false, inactive: ["fake-plugin"], containerRestarts: 1 });
+    expect(pluginMissingRows(registry, r.inactive)).toEqual([{ name: "fake-page", reason: expect.stringMatching(/fake-plugin.*inactive/) }]);
+  });
+
+  it("does not restart when everything is active, and succeeds when the restart fixes it", async () => {
+    const restart = vi.fn();
+    expect(await ensurePluginsActive({ inactive: () => [], restartContainer: restart })).toEqual({ ok: true, inactive: [], containerRestarts: 0 });
+    expect(restart).not.toHaveBeenCalled();
+    let calls = 0;
+    const fixed = await ensurePluginsActive({ inactive: () => (calls++ === 0 ? ["p"] : []), restartContainer: () => {} });
+    expect(fixed).toEqual({ ok: true, inactive: [], containerRestarts: 1 });
   });
 });
 

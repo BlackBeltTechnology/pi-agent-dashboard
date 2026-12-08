@@ -13,7 +13,8 @@
  *    page policy, every page-loaded resource same-origin (or a Google Fonts host
  *    for stylesheets/fonts), url()/@import in inline styles, style attributes and
  *    every built .css file likewise, unsupported resource forms rejected.
- * 4. Every same-origin reference under /docs/ resolves to a file in dist/.
+ * 4. Every same-origin reference under /docs/ resolves to a file in dist/ (frame
+ *    iframe refs resolve into dist/frames/; that directory is never parsed).
  *
  * `checkInlineHashes` from site/csp.mjs is deliberately NOT reused: it rejects
  * 'unsafe-inline', every <script src> and unhashed inline styles, all of which
@@ -224,10 +225,17 @@ export function checkLocalRefs(html, label, distDir) {
   return errors;
 }
 
-function walk(dir, ext, out = []) {
+/**
+ * Recursive file listing. `skipDir` (absolute) is not entered: dist/frames/ holds
+ * standalone recorded frames with their own CSP; they are validated on source by
+ * check-frames and must never reach a parser here (unhydrated checkouts hold LFS
+ * pointer text). See change: add-public-docs-animated-tutorials (design D1).
+ */
+function walk(dir, ext, out = [], skipDir = null) {
   for (const e of readdirSync(dir)) {
     const p = join(dir, e);
-    if (statSync(p).isDirectory()) walk(p, ext, out);
+    if (p === skipDir) continue;
+    if (statSync(p).isDirectory()) walk(p, ext, out, skipDir);
     else if (p.endsWith(ext)) out.push(p);
   }
   return out;
@@ -235,7 +243,8 @@ function walk(dir, ext, out = []) {
 
 export function processDist(distDir, allowlist) {
   const errors = [];
-  const pages = walk(distDir, ".html");
+  const framesDir = join(distDir, "frames");
+  const pages = walk(distDir, ".html", [], framesDir);
   for (const page of pages) {
     const label = relative(distDir, page);
     const { html, errors: injErr } = injectCsp(readFileSync(page, "utf8"), allowlist, label);
@@ -243,7 +252,7 @@ export function processDist(distDir, allowlist) {
     writeFileSync(page, html);
     errors.push(...verifyPage(html, label), ...checkLocalRefs(html, label, distDir));
   }
-  for (const css of walk(distDir, ".css")) errors.push(...verifyCss(readFileSync(css, "utf8"), relative(distDir, css)));
+  for (const css of walk(distDir, ".css", [], framesDir)) errors.push(...verifyCss(readFileSync(css, "utf8"), relative(distDir, css)));
   return { pages: pages.length, errors };
 }
 

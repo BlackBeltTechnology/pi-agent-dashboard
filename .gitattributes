@@ -1,3 +1,6 @@
 # Docs screenshots are regenerated wholesale (not byte-identical run to run);
 # LFS keeps that churn out of regular history. See change: add-end-user-docs.
 packages/docs-site/public/screenshots/**/*.png filter=lfs diff=lfs merge=lfs -text
+# Recorded docs frames (change: add-public-docs-animated-tutorials). The manifest stays plain text: the build reads it.
+packages/docs-site/frames/** filter=lfs diff=lfs merge=lfs -text
+packages/docs-site/frames/manifest.json -filter -diff -merge text

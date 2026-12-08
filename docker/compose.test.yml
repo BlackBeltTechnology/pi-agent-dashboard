@@ -120,6 +120,9 @@ services:
       # seed a `Fake` profile row — the docker harness has no real Chrome.
       # Default empty => no Fake instance, no relay config.
       PI_BROWSER_RELAY_FAKE: "${PI_BROWSER_RELAY_FAKE:-}"
+      # Generic opt-in plugin faucet (change: add-public-docs-animated-tutorials, D14): comma-separated
+      # plugin manifest ids test-entrypoint enables BEFORE boot. Default empty => unchanged.
+      PI_E2E_PLUGINS_ENABLED: "${PI_E2E_PLUGINS_ENABLED:-}"
       # Terminal-cap e2e faucet (change: harden-server-capability-bounds): non-empty
       # seeds `terminals.maxConcurrent` in config.json (needs PI_E2E_SEED=1). Empty =>
       # the default cap (32). Only tests/e2e/terminal-cap.spec.ts wants it.

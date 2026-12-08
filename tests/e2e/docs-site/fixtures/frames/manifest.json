@@ -1,0 +1,167 @@
+{
+  "files": {
+    "cutout-a/desktop-dark-1.html": "f7277589c5ef5ca17964c09c295bea4f77502f600176d2b944e04d11ef300ffe",
+    "cutout-a/desktop-light-1.html": "b15430523fb5963eeb074849a2a4233a2a28a69342ee953883608910d3142206",
+    "still-a/desktop-dark-1.html": "89ce47d30254f9b5d073bba906becc4017db39b9a05057cb6ca47babc4ca46fb",
+    "still-a/desktop-light-1.html": "3c976035e586711fd00915aa78d9bb24369231fc64c654b1c4360b08dfc558d2",
+    "walk-a/desktop-dark-1.html": "ae81f75bfdadafcc806e7b5ddbfcf3c535719fdc9c13d6cfaccb8b31ffce7ab2",
+    "walk-a/desktop-dark-2.html": "b297ab5d57eb4c468e14cb4818fe26ef00c63a95fe3246fe3a0fe761de173cd8",
+    "walk-a/desktop-dark-3.html": "7f66fab1e7e9519354912f8979a0c0595e39c8f711a91b1572ce19423ffcfc46",
+    "walk-a/desktop-dark-4.html": "f8204e747ce7e350d893c0f6302e0d9552328db19d8bdb323b5a5826c5f8710b",
+    "walk-a/desktop-light-1.html": "79afe1ef816c20969bf980800e69c32e47f0b026e47f006f350ed4585ee27702",
+    "walk-a/desktop-light-2.html": "06c0e6bc609951312e6ecb563e1286fcfd28be0168203a6e6f77f1c49725c3ac",
+    "walk-a/desktop-light-3.html": "201952eae7b19ef1a3c11bcb855cd57d82886103e7b9a4a7b268862cfd66be9a",
+    "walk-a/desktop-light-4.html": "dd2a913b7e4710d1658067a9c5ea31ed177afc6add524305738568e66a103fb8",
+    "walk-m/desktop-dark-1.html": "438e054895d75caddfcf57d842cb2cea647ed50a6a5e8a28d8cd5f7124d43f9d",
+    "walk-m/desktop-dark-2.html": "48734f0eafe91e1df98add76fa00d5c4ed495a0efa0d5846114a4ad666db88da",
+    "walk-m/desktop-dark-3.html": "8d6fde7ce51416fb632497a83617ebdd1c3c4080593eb27606043d6e3fd1e631",
+    "walk-m/desktop-light-1.html": "3d913442074eb4771cab5fa4c92754f45c3e2c484b72ba26d5da4078cc7655cb",
+    "walk-m/desktop-light-2.html": "9b35eaa59447d56d7db4deee7fd2b08c60abda1f22d4bd7707d008ab9f68476e",
+    "walk-m/desktop-light-3.html": "060562e207b093267935b153f61d5e277cb774fba9f7f38a677c8c2764d146ef",
+    "walk-m/mobile-dark-1.html": "24cffb05a68b91a54ea2eb2fb515e9bc52f0930ff4bf2965daf6212ec4225bdd",
+    "walk-m/mobile-light-1.html": "7d46733109f5c61dfad05ce01065b613c33519accae812e53d3d11346d56d48b"
+  },
+  "targets": {
+    "still-a": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "still-a/desktop-dark-1.html",
+              "light": "still-a/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "cutout-a": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 300,
+          "y": 150,
+          "w": 900,
+          "h": 500
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "cutout-a/desktop-dark-1.html",
+              "light": "cutout-a/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "walk-a": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "walk-a/desktop-dark-1.html",
+              "light": "walk-a/desktop-light-1.html"
+            },
+            "caption": "Open the project",
+            "focus": {
+              "x": 100,
+              "y": 100,
+              "w": 200,
+              "h": 50
+            }
+          },
+          {
+            "files": {
+              "dark": "walk-a/desktop-dark-2.html",
+              "light": "walk-a/desktop-light-2.html"
+            },
+            "caption": "Type Summarize into the prompt",
+            "focus": {
+              "x": 600,
+              "y": 400,
+              "w": 300,
+              "h": 80
+            }
+          },
+          {
+            "files": {
+              "dark": "walk-a/desktop-dark-3.html",
+              "light": "walk-a/desktop-light-3.html"
+            },
+            "caption": "Press send",
+            "focus": {
+              "x": 1000,
+              "y": 700,
+              "w": 250,
+              "h": 60
+            }
+          },
+          {
+            "files": {
+              "dark": "walk-a/desktop-dark-4.html",
+              "light": "walk-a/desktop-light-4.html"
+            },
+            "caption": "The reply appears"
+          }
+        ]
+      }
+    },
+    "walk-m": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "walk-m/desktop-dark-1.html",
+              "light": "walk-m/desktop-light-1.html"
+            },
+            "caption": "Pick a folder",
+            "focus": {
+              "x": 120,
+              "y": 120,
+              "w": 220,
+              "h": 60
+            }
+          },
+          {
+            "files": {
+              "dark": "walk-m/desktop-dark-2.html",
+              "light": "walk-m/desktop-light-2.html"
+            },
+            "caption": "Start a session",
+            "focus": {
+              "x": 700,
+              "y": 300,
+              "w": 260,
+              "h": 90
+            }
+          },
+          {
+            "files": {
+              "dark": "walk-m/desktop-dark-3.html",
+              "light": "walk-m/desktop-light-3.html"
+            },
+            "caption": "The session opens"
+          }
+        ]
+      },
+      "mobile": {
+        "width": 390,
+        "height": 844,
+        "frames": [
+          {
+            "files": {
+              "dark": "walk-m/mobile-dark-1.html",
+              "light": "walk-m/mobile-light-1.html"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

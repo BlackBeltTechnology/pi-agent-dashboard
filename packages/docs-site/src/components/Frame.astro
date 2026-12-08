@@ -1,0 +1,47 @@
+---
+// A recorded still frame (or cutout) of a capture, shown in a script-less inert
+// iframe at its recorded layout size and scaled to the column. Both theme
+// frames and, when recorded, both viewport frames are rendered; docs-theme.css
+// reveals the matching one with no JS. Sizes come ONLY from frames/manifest.json
+// (read at build time) so the build never opens a frame file.
+// See change: add-public-docs-animated-tutorials (design D1).
+import { frameCss, resolveCapture } from '../frames-layout';
+import { loadFramesManifest } from '../frames-manifest-loader';
+import { THEMES } from '../docs-registry';
+
+interface Props {
+	name: string;
+	alt: string;
+}
+const { name, alt } = Astro.props;
+const page = Astro.url.pathname;
+if (!alt) throw new Error(`Frame "${name}" on ${page}: alt text is required`);
+const views = resolveCapture(loadFramesManifest(), name, page);
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const hasMobile = views.some((v) => v.viewport === 'mobile') && views.some((v) => v.viewport === 'desktop');
+const css = views.map(frameCss).join('\n');
+---
+<figure class:list={['frame-fig', { 'frame-has-mobile': hasMobile }]}>
+	{views.map((v) => (
+		<div class={`frame-vp frame-vp-${v.viewport} not-content`}>
+			<div class={`frame-box ${v.cls}`} data-display-width={v.displayWidth}>
+				{THEMES.map((theme) => (
+					<div class={`frame-th frame-th-${theme}`}>
+						<iframe
+							class="frame-ifr"
+							src={`${base}/frames/${v.frames[0].files[theme]}`}
+							sandbox="allow-same-origin"
+							tabindex="-1"
+							title={alt}
+							loading="lazy"
+							width={v.width}
+							height={v.height}
+						></iframe>
+					</div>
+				))}
+			</div>
+		</div>
+	))}
+	<style is:inline set:html={css}></style>
+	<script is:inline type="module" src={`${base}/frame-fit.js`}></script>
+</figure>

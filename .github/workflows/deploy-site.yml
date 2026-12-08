@@ -114,6 +114,15 @@ jobs:
         working-directory: packages/docs-site
         run: node scripts/check-shots.mjs
 
+      # Reports user-facing screens/features the docs registry does not cover.
+      # Never blocks the deploy: gaps are a to-do list, not a release gate.
+      # Needs the root `tsx` (imports the TS registry). See change:
+      # add-public-docs-animated-tutorials (design D4).
+      - name: Check docs inventory
+        working-directory: packages/docs-site
+        run: pnpm run check-inventory
+        continue-on-error: true
+
       - name: Copy docs into site artifact under /docs
         working-directory: .
         run: |

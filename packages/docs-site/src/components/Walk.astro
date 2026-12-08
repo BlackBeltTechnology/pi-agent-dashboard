@@ -1,0 +1,77 @@
+---
+// An animated walk: the first frame (theme-matched, no JS), the captions as a
+// real <ol>, and a data-walk payload that public/walk-player.js turns into a
+// player (pointer, ring, caption, controls). Without JS the page shows the first
+// frame and every caption; on narrow screens a recorded mobile still replaces the
+// desktop player. Sizes come ONLY from frames/manifest.json.
+// See change: add-public-docs-animated-tutorials (design D1, D5).
+import { frameCss, resolveWalk } from '../frames-layout';
+import { loadFramesManifest } from '../frames-manifest-loader';
+import { THEMES } from '../docs-registry';
+
+interface Props {
+	name: string;
+	alt: string;
+}
+const { name, alt } = Astro.props;
+const page = Astro.url.pathname;
+if (!alt) throw new Error(`Walk "${name}" on ${page}: alt text is required`);
+const walk = resolveWalk(loadFramesManifest(), name, page);
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const url = (file: string) => `${base}/frames/${file}`;
+const { desktop, mobile, steps } = walk;
+const css = [desktop, ...(mobile ? [mobile] : [])].map(frameCss).join('\n');
+const payload = {
+	width: desktop.width,
+	height: desktop.height,
+	crop: desktop.offset,
+	displayWidth: desktop.displayWidth,
+	steps: steps.map((s) => ({ dark: url(s.dark), light: url(s.light), caption: s.caption, focus: s.focus ?? null })),
+};
+---
+<figure class:list={['frame-fig', 'walk-fig', { 'frame-has-mobile': !!mobile }]} data-walk={JSON.stringify(payload)}>
+	<div class="frame-vp frame-vp-desktop not-content">
+		<div class={`frame-box walk-stage ${desktop.cls}`} data-display-width={desktop.displayWidth}>
+			{THEMES.map((theme) => (
+				<div class={`frame-th frame-th-${theme}`}>
+					<iframe
+						class="frame-ifr"
+						src={url(steps[0][theme])}
+						sandbox="allow-same-origin"
+						tabindex="-1"
+						title={alt}
+						loading="lazy"
+						width={desktop.width}
+						height={desktop.height}
+					></iframe>
+				</div>
+			))}
+		</div>
+	</div>
+	{mobile && (
+		<div class="frame-vp frame-vp-mobile not-content">
+			<div class={`frame-box ${mobile.cls}`} data-display-width={mobile.displayWidth}>
+				{THEMES.map((theme) => (
+					<div class={`frame-th frame-th-${theme}`}>
+						<iframe
+							class="frame-ifr"
+							src={`${base}/frames/${mobile.frames[0].files[theme]}`}
+							sandbox="allow-same-origin"
+							tabindex="-1"
+							title={alt}
+							loading="lazy"
+							width={mobile.width}
+							height={mobile.height}
+						></iframe>
+					</div>
+				))}
+			</div>
+		</div>
+	)}
+	<ol class="walk-captions">
+		{steps.map((s, i) => <li class:list={{ 'walk-outcome': i === steps.length - 1 }}>{s.caption}</li>)}
+	</ol>
+	<style is:inline set:html={css}></style>
+	<script is:inline type="module" src={`${base}/frame-fit.js`}></script>
+	<script is:inline type="module" src={`${base}/walk-player.js`}></script>
+</figure>

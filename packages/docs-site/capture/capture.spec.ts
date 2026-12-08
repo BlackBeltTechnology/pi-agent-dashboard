@@ -1,51 +1,49 @@
 /**
- * Registry-driven docs screenshot capture (seam: capture run).
+ * Registry-driven docs frame recording (seam: capture run, one boot at a time).
  *
- * Runs every registry target × [dark, light] × its viewports against the
- * DEDICATED harness booted by capture/run.mjs, writes into a staging dir, and
- * promotes into public/screenshots + src/shots-manifest.json only when every
- * target was captured and the staged tree passes check-shots. A target that
- * cannot be reached writes no image and fails the run (MISSING).
+ * capture/run.mjs boots a FRESH dedicated harness per seed profile and per walk and
+ * runs this spec once per boot (CAPTURE_BOOT_FILE). The spec records the boot's
+ * targets as scrubbed, script-free HTML frames (dark + light from one state) into the
+ * shared staging tree and writes this boot's manifest piece to capture/out/boot-<n>.json.
+ * Promotion into packages/docs-site/frames happens in run.mjs after every boot passed.
+ * A target that cannot be reached writes no frame and fails the run (MISSING).
  *
  * Determinism: browser clock fixed to the seed anchor (page.clock.setFixedTime),
  * reducedMotion, animations disabled, caret hidden, scrollbars hidden.
  *
- * See change: add-end-user-docs (design.md Decision 4).
+ * See change: add-public-docs-animated-tutorials (design D2, D3); add-end-user-docs (Decision 4).
  */
 
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { type Browser, chromium, expect, type Locator, type Page, test } from "@playwright/test";
-import { dirtyMarkdown, gotoDashboard, pinDirectory } from "../../../tests/e2e/helpers/index.js";
-// @ts-expect-error — plain ESM script without type declarations
-import { checkShots } from "../scripts/check-shots.mjs";
-import { FIXTURE_GIT, flattenRegistry, type Loc, type ThemeId, type ViewportId } from "../src/docs-registry.js";
-import {
-  compareInventory,
-  type Driver,
-  describeInventory,
-  promoteStaged,
-  runTarget,
-  type ShotManifest,
-  sortManifest,
-  type TargetResult,
-} from "./lib.js";
+import { dirtyMarkdown } from "../../../tests/e2e/helpers/index.js";
+import { FIXTURE_GIT, findTarget, type Loc, type ViewportId } from "../src/docs-registry.js";
+import type { FrameManifest } from "../src/frames-manifest.js";
+import { compareInventory, type Driver, describeInventory, runTarget, type TargetResult } from "./lib.js";
+import { expectedSessionIds } from "./plan.js";
+import { recordFrames } from "./recorder.js";
+import type { ScrubContext } from "./scrub.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const PKG = join(HERE, "..");
-const STAGING = join(HERE, ".staging", "screenshots");
-const OUT = join(HERE, "out");
 const PORT = process.env.PW_E2E_PORT;
 const BASE = `http://localhost:${PORT}`;
+const STAGING = process.env.CAPTURE_STAGING ?? join(HERE, ".staging", "frames");
+const OUT = process.env.CAPTURE_OUT ?? join(HERE, "out");
 
-const VIEWPORTS: Record<ViewportId, { width: number; height: number; dsf: number; mobile: boolean }> = {
-  desktop: { width: 1440, height: 900, dsf: 2, mobile: false },
-  mobile: { width: 390, height: 844, dsf: 2, mobile: true },
+interface BootFile {
+  kind: "profile" | "walk";
+  profile: string;
+  targets: Array<{ name: string; viewports: ViewportId[]; mode: "still" | "walk" }>;
+  secretsFile?: string;
+}
+
+const VIEWPORTS: Record<ViewportId, { width: number; height: number; mobile: boolean }> = {
+  desktop: { width: 1440, height: 900, mobile: false },
+  mobile: { width: 390, height: 844, mobile: true },
 };
-const THEMES: ThemeId[] = ["dark", "light"];
 
 const HIDE_CHROME = `
   ::-webkit-scrollbar { display: none !important; }
@@ -60,13 +58,50 @@ function locate(page: Page, loc: Loc): Locator {
   return scope.getByText(loc.regex ? new RegExp(loc.text, "i") : loc.text, { exact: !loc.regex }).first();
 }
 
-function driver(page: Page): Driver {
+function containerName(): string {
+  return execFileSync("docker", ["ps", "--filter", `publish=${PORT}`, "--format", "{{.Names}}"], { encoding: "utf8" }).trim().split("\n")[0];
+}
+
+/** Session ids present in the harness transcript store (whole store, on disk). */
+function storeSessionIds(): string[] {
+  const heads = execFileSync("docker", ["exec", containerName(), "sh", "-lc",
+    "find /home/pi/.pi/agent/sessions -name '*.jsonl' -exec head -n 1 {} \\;"], { encoding: "utf8" });
+  return heads.split("\n").filter(Boolean).map((l) => JSON.parse(l).id as string);
+}
+
+/** Exact secret values of this harness (seeded auth tokens, proxy key): never committed, gate-checked. */
+function harnessSecrets(): string[] {
+  const out = new Set<string>(["pi-proxy-e2e-oauth-filter-000000000000000000000000000000"]);
+  try {
+    const raw = execFileSync("docker", ["exec", containerName(), "sh", "-lc", "cat /home/pi/.pi/agent/auth.json"], { encoding: "utf8" });
+    const walk = (v: unknown): void => {
+      if (typeof v === "string" && v.length >= 8) out.add(v);
+      else if (v && typeof v === "object") for (const x of Object.values(v)) walk(x);
+    };
+    walk(JSON.parse(raw));
+  } catch { /* no auth.json: nothing to add */ }
+  return [...out];
+}
+
+/** Ids of sessions in the live server that are not fixture sessions, in creation order. */
+async function liveSessionIds(): Promise<string[]> {
+  const body = await fetch(`${BASE}/api/sessions`).then((r) => r.json()).catch(() => ({}));
+  const list = (Array.isArray(body.data) ? body.data : []) as Array<{ id?: string }>;
+  return list.map((s) => s.id ?? "").filter(Boolean);
+}
+
+function driver(page: Page, scrub: ScrubContext, fixtureIds: string[], safeCanvases: string[]): Driver {
+  const refreshWalkSessions = async (): Promise<void> => {
+    for (const id of await liveSessionIds()) {
+      if (!fixtureIds.includes(id) && !scrub.walkSessionIds!.includes(id)) scrub.walkSessionIds!.push(id);
+    }
+  };
   return {
     goto: async (url) => {
       await page.goto(url, { waitUntil: "domcontentloaded" });
       await page.getByTestId("header-app-bar").waitFor({ state: "visible", timeout: 15_000 }).catch(() => {});
       await page.addStyleTag({ content: HIDE_CHROME }).catch(() => {});
-      // A view shot takes no action that would fire the locator handler, so
+      // A recorded view takes no action that would fire the locator handler, so
       // dismiss the first-launch display chooser explicitly.
       const chooser = page.getByTestId("first-launch-display-backdrop");
       if (await chooser.isVisible().catch(() => false)) {
@@ -95,28 +130,22 @@ function driver(page: Page): Driver {
     scrollIntoView: (loc) => locate(page, loc).scrollIntoViewIfNeeded({ timeout: 8_000 }),
     settle: (ms) => page.waitForTimeout(ms),
     dirty: (rel) => dirtyMarkdown(page, FIXTURE_GIT, rel, "docs-capture"),
-    screenshot: async (file, loc) => {
-      const opts = { path: file, animations: "disabled" as const, caret: "hide" as const };
-      if (loc) await locate(page, loc).screenshot(opts);
-      else await page.screenshot({ ...opts, fullPage: false });
+    box: async (loc) => {
+      const b = await locate(page, loc).boundingBox().catch(() => null);
+      return b ? { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) } : null;
+    },
+    recordFrame: async (req) => {
+      await refreshWalkSessions();
+      return recordFrames(page, req, {
+        stagingDir: STAGING,
+        scrub,
+        safeCanvases,
+        locate: (loc) => locate(page, loc),
+      });
     },
     isDeadRoute: () => page.getByText(/Pick a session on the left/i).first().isVisible().catch(() => false),
   };
 }
-
-/** Session ids present in the harness transcript store (whole store, on disk). */
-function storeSessionIds(): string[] {
-  const c = execFileSync("docker", ["ps", "--filter", `publish=${PORT}`, "--format", "{{.Names}}"], { encoding: "utf8" })
-    .trim().split("\n")[0];
-  const heads = execFileSync("docker", ["exec", c, "sh", "-lc",
-    "find /home/pi/.pi/agent/sessions -name '*.jsonl' -exec head -n 1 {} \\;"], { encoding: "utf8" });
-  return heads.split("\n").filter(Boolean).map((l) => JSON.parse(l).id as string);
-}
-
-const pngSize = (buf: Buffer) => ({ width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) });
-
-interface Row extends TargetResult { name: string; feature: string; theme: ThemeId; viewport: ViewportId; file: string }
-type Variant = ReturnType<typeof flattenRegistry>["targets"][number];
 
 async function armPage(page: Page, anchor: number): Promise<void> {
   await page.clock.setFixedTime(anchor);
@@ -124,86 +153,61 @@ async function armPage(page: Page, anchor: number): Promise<void> {
   await page.addLocatorHandler(backdrop, async () => { await backdrop.getByRole("button", { name: /^skip$/i }).click(); });
 }
 
-/** Capture one (theme, viewport) batch in its own context. Returns rows + the first session-card text seen. */
-async function captureBatch(browser: Browser, theme: ThemeId, viewport: ViewportId, batch: Variant[], anchor: number): Promise<{ rows: Row[]; label: string }> {
-  const vp = VIEWPORTS[viewport];
-  const context = await browser.newContext({
-    baseURL: BASE, viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: vp.dsf,
-    isMobile: vp.mobile, hasTouch: vp.mobile, colorScheme: theme, reducedMotion: "reduce",
-  });
-  const rows: Row[] = [];
-  let label = "";
-  let page = await context.newPage();
-  await armPage(page, anchor);
-  for (const v of batch) {
-    if (page.isClosed()) { page = await context.newPage(); await armPage(page, anchor); }
-    const r = await runTarget(driver(page), v.target, join(STAGING, v.file));
-    rows.push({ ...r, name: v.target.name, feature: v.feature, theme, viewport, file: v.file });
-    console.log(`  ${r.status === "ok" ? "ok     " : "MISSING"} ${theme.padEnd(5)} ${viewport.padEnd(7)} ${v.target.name}${r.reason ? ` — ${r.reason}` : ""}`);
-    if (!label && r.status === "ok" && viewport === "desktop") {
-      label = (await page.getByTestId("session-card-desktop").first().innerText().catch(() => "")).replace(/\s+/g, " ").trim();
-    }
-  }
-  await context.close();
-  return { rows, label };
-}
+interface Row extends TargetResult { name: string; viewport: ViewportId }
 
-function stagedManifest(rows: Row[]): ShotManifest {
-  const staged: ShotManifest = { images: {} };
-  for (const r of rows) {
-    const buf = readFileSync(join(STAGING, r.file));
-    staged.images[r.file] = { ...pngSize(buf), sha256: createHash("sha256").update(buf).digest("hex") };
-  }
-  return sortManifest(staged);
-}
-
-test("capture every registry target", async ({ page: seedPage }) => {
+test("record this boot's registry targets", async () => {
   test.setTimeout(40 * 60_000);
   expect(PORT, "PW_E2E_PORT").toBeTruthy();
+  const boot = JSON.parse(readFileSync(process.env.CAPTURE_BOOT_FILE!, "utf8")) as BootFile;
+  const index = process.env.CAPTURE_BOOT_INDEX ?? "1";
   const { anchor } = JSON.parse(readFileSync(join(HERE, ".harness", "anchor.json"), "utf8")) as { anchor: number };
-  const manifestIds = (JSON.parse(readFileSync(join(HERE, "fixtures", "manifest.json"), "utf8")).sessions as { id: string }[])
-    .map((s) => s.id);
+  const manifestIds = (JSON.parse(readFileSync(join(HERE, "fixtures", "manifest.json"), "utf8")).sessions as { id: string }[]).map((s) => s.id);
 
-  // Inventory gate — before any image is written.
-  const inventory = compareInventory(storeSessionIds(), manifestIds);
-  expect(inventory.ok, describeInventory(inventory)).toBe(true);
+  // Inventory gate — before any frame is written. Profile-aware: first-run expects an empty store.
+  const gate = compareInventory(storeSessionIds(), expectedSessionIds(boot.profile as never, manifestIds));
+  expect(gate.ok, describeInventory(gate)).toBe(true);
 
-  await gotoDashboard(seedPage);
-  await pinDirectory(seedPage, FIXTURE_GIT).catch(() => { /* already pinned */ });
+  const secrets = harnessSecrets();
+  mkdirSync(OUT, { recursive: true });
+  if (boot.secretsFile) writeFileSync(boot.secretsFile, `${JSON.stringify(secrets)}\n`);
+  const scrub: ScrubContext = {
+    origins: [BASE, `http://127.0.0.1:${PORT}`],
+    ports: [Number(PORT), Number(process.env.PW_GATEWAY_PORT ?? 0)].filter(Boolean),
+    homeDir: "/home/pi",
+    hostCwd: join(HERE, ".harness"),
+    sessionIds: expectedSessionIds(boot.profile as never, manifestIds),
+    walkSessionIds: [],
+    tokens: secrets,
+  };
 
-  rmSync(join(HERE, ".staging"), { recursive: true, force: true });
-  mkdirSync(STAGING, { recursive: true });
-  // CAPTURE_ONLY=name,name — dev iteration against a live harness; never promotes.
-  const only = process.env.CAPTURE_ONLY?.split(",").filter(Boolean);
-  const targets = flattenRegistry().targets.filter((t) => !only || only.includes(t.target.name));
   const rows: Row[] = [];
-  let label = "";
+  const targets: FrameManifest["targets"] = {};
   const browser: Browser = await chromium.launch({ headless: true });
   try {
-    for (const theme of THEMES) {
-      for (const viewport of Object.keys(VIEWPORTS) as ViewportId[]) {
-        const batch = targets.filter((t) => t.theme === theme && t.viewport === viewport);
-        if (batch.length === 0) continue;
-        const out = await captureBatch(browser, theme, viewport, batch, anchor);
-        rows.push(...out.rows);
-        label ||= out.label;
+    for (const bt of boot.targets) {
+      const target = findTarget(bt.name);
+      if (!target) throw new Error(`boot target ${bt.name} not in the registry`);
+      for (const viewport of bt.viewports) {
+        const vp = VIEWPORTS[viewport];
+        const context = await browser.newContext({
+          baseURL: BASE, viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1,
+          isMobile: vp.mobile, hasTouch: vp.mobile, colorScheme: "dark", reducedMotion: "reduce",
+        });
+        const page = await context.newPage();
+        await armPage(page, anchor);
+        scrub.walkSessionIds = [];
+        const r = await runTarget(driver(page, scrub, manifestIds, target.safeCanvases ?? []), target, viewport, { stagingDir: STAGING });
+        await context.close();
+        rows.push({ ...r, name: target.name, viewport });
+        if (r.entry) (targets[target.name] ??= {})[viewport] = r.entry;
+        console.log(`  ${r.status === "ok" ? "ok     " : "MISSING"} ${boot.profile.padEnd(18)} ${viewport.padEnd(7)} ${target.name}${r.reason ? ` — ${r.reason}` : ""}`);
       }
     }
   } finally {
     await browser.close();
   }
 
-  mkdirSync(OUT, { recursive: true });
-  writeFileSync(join(OUT, "coverage.json"), `${JSON.stringify({ anchor, sessionCardText: label, rows }, null, 2)}\n`);
+  writeFileSync(join(OUT, `boot-${index}.json`), `${JSON.stringify({ anchor, profile: boot.profile, targets, rows }, null, 2)}\n`);
   const missing = rows.filter((r) => r.status !== "ok");
-  expect(missing.map((m) => `${m.theme}/${m.viewport}/${m.name}: ${m.reason}`), "MISSING targets").toEqual([]);
-  if (only) { console.log(`  CAPTURE_ONLY: ${rows.length} staged in ${STAGING}, not promoted`); return; }
-
-  const result = promoteStaged({
-    stagingDir: STAGING, stagedManifest: stagedManifest(rows),
-    liveDir: join(PKG, "public", "screenshots"), liveManifestPath: join(PKG, "src", "shots-manifest.json"),
-    check: (dir, manifest) => checkShots({ dir, manifest }),
-  });
-  expect(result.errors, "shot check on the staged tree").toEqual([]);
-  console.log(`\n  ${rows.length} images promoted → public/screenshots`);
+  expect(missing.map((m) => `${m.viewport}/${m.name}: ${m.reason}`), "MISSING targets").toEqual([]);
 });

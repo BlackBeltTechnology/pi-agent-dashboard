@@ -865,6 +865,38 @@ export const SCENARIOS: Record<string, Scenario> = {
     expect: { text: PLAIN_TEXT_MARKER },
   },
 
+  // End-user docs walks (change: add-public-docs-animated-tutorials, task 6.1). Settled
+  // end markers: the reply text for the chat walk, the answer echo for the question walk.
+  "docs-chat-reply": {
+    script: [
+      fauxAssistantMessage([
+        fauxText(
+          "This is a small TypeScript project for storing and formatting chat sessions.\n\n" +
+            "- **session-store.ts** reads and writes sessions on disk\n" +
+            "- **format.ts** turns dates and durations into readable text\n" +
+            "- the tests cover both",
+        ),
+      ]),
+    ],
+    expect: { text: "small TypeScript project" },
+  },
+  "docs-ask-question": {
+    script: [
+      fauxAssistantMessage(
+        [
+          fauxToolCall("ask_user", {
+            method: "select",
+            title: "Which test runner should I set up?",
+            options: ["Vitest", "Jest", "Node's built-in runner"],
+          }),
+        ],
+        { stopReason: "toolUse" },
+      ),
+      (context: FauxContext) => fauxAssistantMessage([fauxText(`Got it, I'll set up ${lastToolResultText(context)}.`)]),
+    ],
+    expect: { text: "Got it, I'll set up" },
+  },
+
   // Agent-teams lead scripts (change: add-agent-teams-core, L2 qa/tests/60 and L3
   // tests/e2e/agent-teams-core.spec.ts). The lead creates a team and spawns one
   // teammate (`alice`, on the faux model); the spawn prompt carries a

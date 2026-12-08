@@ -4,9 +4,12 @@
  * Seam: "capture orchestration functions". See change: add-end-user-docs (Decision 4).
  */
 
-import { cpSync, existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import type { Loc, ShotTarget, Step } from "../src/docs-registry.js";
+import type { FeatureNode, Loc, ShotTarget, Step, ThemeId, ViewportId } from "../src/docs-registry.js";
+import { type Box, type FrameEntry, type FrameManifest, sortFrameManifest, type ViewportEntry } from "../src/frames-manifest.ts";
+import type { Boot, CapturePlan } from "./plan.js";
 
 // ── Route placeholders ───────────────────────────────────────────────────
 
@@ -39,10 +42,33 @@ export interface Driver {
   scrollIntoView(loc: Loc): Promise<void>;
   settle(ms: number): Promise<void>;
   dirty(relPath: string): Promise<void>;
-  /** Screenshot the element (loc) or the viewport (null) to `file`. */
-  screenshot(file: string, loc: Loc | null): Promise<void>;
+  /** Bounding box of `loc` in the page's CSS pixels, or null when it is not on screen. */
+  box(loc: Loc): Promise<Box | null>;
+  /**
+   * Record the CURRENT page state as a dark + light frame pair (one application
+   * state, theme flipped by colour-scheme emulation) and return the files it wrote
+   * (relative to `frames/`). `req.crop` marks a cutout region.
+   */
+  recordFrame(req: RecordRequest): Promise<RecordedFrame>;
   /** True when the shell rendered its empty state (dead route). */
   isDeadRoute(): Promise<boolean>;
+}
+
+export interface RecordRequest {
+  target: string;
+  viewport: ViewportId;
+  /** 1-based frame number within the target and viewport. */
+  n: number;
+  /** Cutout region of a component/dialog target. */
+  crop?: Loc;
+}
+
+export interface RecordedFrame {
+  files: Record<ThemeId, string>;
+  /** Recorded layout size (the iframe is laid out at exactly this size). */
+  width: number;
+  height: number;
+  crop?: Box;
 }
 
 const STEP_TIMEOUT = 8_000;
@@ -50,6 +76,8 @@ const STEP_TIMEOUT = 8_000;
 export interface TargetResult {
   status: "ok" | "missing";
   reason?: string;
+  /** Manifest entry for this target and viewport; present only when `ok`. */
+  entry?: ViewportEntry;
 }
 
 async function runStep(d: Driver, step: Step, timeoutMs: number): Promise<void> {
@@ -70,26 +98,65 @@ async function runStep(d: Driver, step: Step, timeoutMs: number): Promise<void> 
   throw new Error(`unknown step ${JSON.stringify(step)}`);
 }
 
-/**
- * Reach one target and screenshot it to `file`. Never writes an image for a
- * target it could not prove is on screen: a failure is MISSING with a reason.
- */
-export async function runTarget(d: Driver, target: ShotTarget, file: string, timeoutMs = STEP_TIMEOUT): Promise<TargetResult> {
+export interface RunTargetOpts {
+  /** Staging root of `frames/`; frames written by a failed run are removed from it. */
+  stagingDir: string;
+  timeoutMs?: number;
+}
+
+async function reachReady(d: Driver, target: ShotTarget, timeoutMs: number): Promise<void> {
+  await d.goto(resolveRoute(target.route));
+  for (const step of target.setup ?? []) await runStep(d, step, timeoutMs);
+  for (const step of target.openVia ?? []) await runStep(d, step, timeoutMs);
   try {
-    await d.goto(resolveRoute(target.route));
-    for (const step of target.setup ?? []) await runStep(d, step, timeoutMs);
-    for (const step of target.openVia ?? []) await runStep(d, step, timeoutMs);
-    try {
-      await d.waitVisible(target.ready, timeoutMs);
-    } catch (err) {
-      if (await d.isDeadRoute()) throw new Error(`route resolved to the shell empty state (${target.route})`);
-      throw new Error(`ready locator never appeared: ${JSON.stringify(target.ready)} (${(err as Error).message.split("\n")[0]})`);
-    }
-    if (target.kind !== "view") await d.waitVisible({ testid: target.testid! }, timeoutMs);
-    mkdirSync(dirname(file), { recursive: true });
-    await d.screenshot(file, target.kind === "view" ? null : { testid: target.testid! });
-    return { status: "ok" };
+    await d.waitVisible(target.ready, timeoutMs);
   } catch (err) {
+    if (await d.isDeadRoute()) throw new Error(`route resolved to the shell empty state (${target.route})`);
+    throw new Error(`ready locator never appeared: ${JSON.stringify(target.ready)} (${(err as Error).message.split("\n")[0]})`);
+  }
+  if (target.kind !== "view") await d.waitVisible({ testid: target.testid! }, timeoutMs);
+}
+
+/** Record-then-act (design D2): frame k is taken BEFORE step k's `do`; the outcome frame closes the walk. */
+async function recordWalk(d: Driver, target: ShotTarget, viewport: ViewportId, timeoutMs: number, written: string[]): Promise<ViewportEntry> {
+  const walk = target.walk!;
+  const frames: FrameEntry[] = [];
+  let size = { width: 0, height: 0 };
+  for (const [i, step] of walk.steps.entries()) {
+    try {
+      await d.waitVisible(step.target, timeoutMs);
+    } catch (err) {
+      throw new Error(`walk step ${i + 1} target never appeared: ${JSON.stringify(step.target)} (${(err as Error).message.split("\n")[0]})`);
+    }
+    const focus = (await d.box(step.target)) ?? undefined;
+    const rec = await d.recordFrame({ target: target.name, viewport, n: i + 1 });
+    written.push(...Object.values(rec.files));
+    size = { width: rec.width, height: rec.height };
+    frames.push({ files: rec.files, caption: step.caption, ...(focus ? { focus } : {}) });
+    for (const act of step.do) await runStep(d, act, timeoutMs);
+  }
+  const outcome = await d.recordFrame({ target: target.name, viewport, n: walk.steps.length + 1 });
+  written.push(...Object.values(outcome.files));
+  frames.push({ files: outcome.files, caption: walk.outcome });
+  return { width: outcome.width || size.width, height: outcome.height || size.height, frames };
+}
+
+/**
+ * Reach one target and record it as frames. Never writes a frame for a target it
+ * could not prove is on screen: a failure removes what it wrote and is MISSING with a reason.
+ * A walk target records the animated walk on desktop; its other viewports are plain stills.
+ */
+export async function runTarget(d: Driver, target: ShotTarget, viewport: ViewportId, opts: RunTargetOpts): Promise<TargetResult> {
+  const timeoutMs = opts.timeoutMs ?? STEP_TIMEOUT;
+  const written: string[] = [];
+  try {
+    await reachReady(d, target, timeoutMs);
+    if (target.walk && viewport === "desktop") return { status: "ok", entry: await recordWalk(d, target, viewport, timeoutMs, written) };
+    const rec = await d.recordFrame({ target: target.name, viewport, n: 1, ...(target.kind !== "view" ? { crop: { testid: target.testid! } } : {}) });
+    written.push(...Object.values(rec.files));
+    return { status: "ok", entry: { width: rec.width, height: rec.height, ...(rec.crop ? { crop: rec.crop } : {}), frames: [{ files: rec.files }] } };
+  } catch (err) {
+    for (const rel of written) rmSync(join(opts.stagingDir, rel), { force: true });
     return { status: "missing", reason: (err as Error).message.split("\n")[0].slice(0, 200) };
   }
 }
@@ -121,29 +188,70 @@ export function describeInventory(r: InventoryResult): string {
 
 // ── Staging → live promotion ─────────────────────────────────────────────
 
-export interface ShotManifest {
-  images: Record<string, { width: number; height: number; sha256: string }>;
+const REF = /(?:css|assets)\/[\w./-]*\w/g;
+
+function listFiles(root: string, rel = ""): string[] {
+  const out: string[] = [];
+  for (const entry of readdirSync(join(root, rel))) {
+    const next = rel ? `${rel}/${entry}` : entry;
+    if (statSync(join(root, next)).isDirectory()) out.push(...listFiles(root, next));
+    else out.push(next);
+  }
+  return out;
+}
+
+const sha = (buf: Buffer): string => createHash("sha256").update(buf).digest("hex");
+
+/**
+ * Remove stylesheets and assets no frame reaches (frame → sheet → asset, design D8) and
+ * return the manifest with `files` = exactly the kept files. `manifest.json` is not listed.
+ */
+export function gcStaged(stagingDir: string, manifest: FrameManifest): FrameManifest {
+  const all = listFiles(stagingDir).filter((f) => f !== "manifest.json");
+  const present = new Set(all);
+  const seen = new Set<string>();
+  const queue = all.filter((f) => f.endsWith(".html"));
+  while (queue.length) {
+    const file = queue.pop()!;
+    if (!/\.(?:html|css)$/.test(file)) continue;
+    for (const m of readFileSync(join(stagingDir, file), "utf8").matchAll(REF)) {
+      const ref = m[0];
+      if (present.has(ref) && !seen.has(ref)) {
+        seen.add(ref);
+        queue.push(ref);
+      }
+    }
+  }
+  const files: Record<string, string> = {};
+  for (const f of all) {
+    if (/^(?:css|assets)\//.test(f) && !seen.has(f)) rmSync(join(stagingDir, f), { force: true });
+    else files[f] = sha(readFileSync(join(stagingDir, f)));
+  }
+  return sortFrameManifest({ files, targets: manifest.targets });
 }
 
 export interface PromoteArgs {
   stagingDir: string;
-  stagedManifest: ShotManifest;
+  stagedManifest: FrameManifest;
+  /** `packages/docs-site/frames`. */
   liveDir: string;
+  /** `frames/manifest.json`. */
   liveManifestPath: string;
-  /** Runs the shot check against the staged tree; returns violations. */
-  check: (dir: string, manifest: ShotManifest) => string[];
+  /** Runs the frame check against the staged tree; returns violations. */
+  check: (dir: string, manifest: FrameManifest) => string[];
 }
 
 /** Promote only when the staged tree passes the check; otherwise leave live outputs untouched. */
 export function promoteStaged(a: PromoteArgs): { promoted: boolean; errors: string[] } {
-  const errors = a.check(a.stagingDir, a.stagedManifest);
+  const manifest = gcStaged(a.stagingDir, a.stagedManifest);
+  const errors = a.check(a.stagingDir, manifest);
   if (errors.length) return { promoted: false, errors };
   const old = `${a.liveDir}.old-${process.pid}`;
   if (existsSync(a.liveDir)) renameSync(a.liveDir, old);
   try {
     mkdirSync(dirname(a.liveDir), { recursive: true });
     cpSync(a.stagingDir, a.liveDir, { recursive: true });
-    writeFileSync(a.liveManifestPath, `${JSON.stringify(sortManifest(a.stagedManifest), null, 2)}\n`);
+    writeFileSync(a.liveManifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
   } catch (err) {
     rmSync(a.liveDir, { recursive: true, force: true });
     if (existsSync(old)) renameSync(old, a.liveDir);
@@ -153,8 +261,13 @@ export function promoteStaged(a: PromoteArgs): { promoted: boolean; errors: stri
   return { promoted: true, errors: [] };
 }
 
-export function sortManifest(m: ShotManifest): ShotManifest {
-  return { images: Object.fromEntries(Object.entries(m.images).sort(([a], [b]) => a.localeCompare(b))) };
+/** Merge the per-boot manifest pieces (`targets` only) into one staged manifest. */
+export function mergeBootManifests(pieces: FrameManifest["targets"][]): FrameManifest {
+  const targets: FrameManifest["targets"] = {};
+  for (const piece of pieces) {
+    for (const [name, vps] of Object.entries(piece)) targets[name] = { ...targets[name], ...vps };
+  }
+  return sortFrameManifest({ files: {}, targets });
 }
 
 // ── Harness launcher ─────────────────────────────────────────────────────
@@ -179,7 +292,7 @@ export interface LauncherInvocation {
  * docker/test-up.sh derives project, ports and state from $PWD, so a dedicated
  * instance is selected by running it from a dedicated directory.
  */
-export function launcherInvocation(pkgDir: string, env: NodeJS.ProcessEnv): LauncherInvocation {
+export function launcherInvocation(pkgDir: string, env: NodeJS.ProcessEnv, bootEnv: Record<string, string> = {}): LauncherInvocation {
   const repo = resolve(pkgDir, "..", "..");
   const cwd = resolve(pkgDir, "capture", ".harness");
   const clean: Record<string, string> = {};
@@ -187,6 +300,7 @@ export function launcherInvocation(pkgDir: string, env: NodeJS.ProcessEnv): Laun
     if (v !== undefined && !(HARNESS_OVERRIDE_VARS as readonly string[]).includes(k)) clean[k] = v;
   }
   clean.PI_E2E_SEED = "1";
+  Object.assign(clean, bootEnv);
   return {
     cwd,
     env: clean,
@@ -196,27 +310,82 @@ export function launcherInvocation(pkgDir: string, env: NodeJS.ProcessEnv): Laun
   };
 }
 
+type MaybePromise<T> = T | Promise<T>;
+
 export interface CaptureDeps {
-  up(): { status: number; output: string };
-  seed(): void;
-  capture(): number;
-  down(): void;
+  up(boot: Boot): MaybePromise<{ status: number; output: string }>;
+  seed(boot: Boot): MaybePromise<void>;
+  capture(boot: Boot): MaybePromise<number>;
+  down(boot: Boot): MaybePromise<void>;
 }
 
-/** Up → seed → capture, with teardown always. A refused launch seeds nothing. */
-export function orchestrate(deps: CaptureDeps): { status: number; message: string } {
-  const up = deps.up();
-  if (up.status !== 0) {
-    deps.down();
-    return { status: up.status || 1, message: `harness launch refused: ${up.output.trim()}` };
+export interface OrchestrateResult {
+  status: number;
+  message: string;
+  /** Boots whose harness was started (launch accepted). */
+  booted: number;
+}
+
+/**
+ * Run the plan: a FRESH harness per boot (up → seed → capture), teardown always.
+ * A refused launch stops the run before any seed; a failed capture is recorded and the
+ * remaining boots still run so the MISSING report is complete. See design D3.
+ */
+export async function orchestrate(deps: CaptureDeps, plan: CapturePlan): Promise<OrchestrateResult> {
+  let status = 0;
+  let booted = 0;
+  const failures: string[] = [];
+  for (const [i, boot] of plan.boots.entries()) {
+    const label = `${boot.kind} ${boot.profile}${boot.kind === "walk" ? ` ${boot.targets[0].name}` : ""} (#${i + 1})`;
+    const up = await deps.up(boot);
+    if (up.status !== 0) {
+      await deps.down(boot);
+      return { status: up.status || 1, message: `harness launch refused for ${label}: ${up.output.trim()}`, booted };
+    }
+    booted++;
+    try {
+      await deps.seed(boot);
+      const code = await deps.capture(boot);
+      if (code !== 0) {
+        status ||= code;
+        failures.push(`${label}: capture failed (${code})`);
+      }
+    } finally {
+      await deps.down(boot);
+    }
   }
-  try {
-    deps.seed();
-    const status = deps.capture();
-    return { status, message: status === 0 ? "capture complete" : `capture failed (${status})` };
-  } finally {
-    deps.down();
-  }
+  return { status, message: status === 0 ? "capture complete" : failures.join("; "), booted };
+}
+
+// ── Plugin activation gate (design D14) ──────────────────────────────────
+
+export interface PluginGateDeps {
+  /** Which of the expected plugins are not active right now. */
+  inactive(): MaybePromise<string[]>;
+  /** Restart the container (enablement is env-seeded, so it is re-applied on boot) and re-seed. */
+  restartContainer(): MaybePromise<void>;
+}
+
+/** Check once; restart the container once when something is inactive; report what is still inactive. */
+export async function ensurePluginsActive(deps: PluginGateDeps): Promise<{ ok: boolean; inactive: string[]; containerRestarts: number }> {
+  let inactive = await deps.inactive();
+  if (inactive.length === 0) return { ok: true, inactive, containerRestarts: 0 };
+  await deps.restartContainer();
+  inactive = await deps.inactive();
+  return { ok: inactive.length === 0, inactive, containerRestarts: 1 };
+}
+
+/** MISSING rows for every registry target owned by a plugin that never became active. */
+export function pluginMissingRows(registry: FeatureNode[], inactivePackages: string[]): Array<{ name: string; reason: string }> {
+  const rows: Array<{ name: string; reason: string }> = [];
+  const visit = (n: FeatureNode): void => {
+    for (const t of n.shots) {
+      if (t.plugin && inactivePackages.includes(t.plugin)) rows.push({ name: t.name, reason: `plugin ${t.plugin} stayed inactive after a container restart` });
+    }
+    for (const c of n.children ?? []) visit(c);
+  };
+  for (const n of registry) visit(n);
+  return rows;
 }
 
 // ── Fixture clock anchor ─────────────────────────────────────────────────

@@ -1,9 +1,9 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error — plain ESM script without type declarations
-import { checkLocalRefs, injectCsp, scriptHash, verifyCss, verifyPage } from "../csp.mjs";
+import { checkLocalRefs, injectCsp, processDist, scriptHash, verifyCss, verifyPage } from "../csp.mjs";
 
 const KNOWN = "console.log('known');";
 const allowlist = { [scriptHash(KNOWN)]: "test fixture" };
@@ -74,5 +74,36 @@ describe("docs local references (E15)", () => {
       "index.html: local reference /docs/%2e%2e/secret.txt escapes dist/",
       "index.html: local reference /docs/..%2fsecret.txt escapes dist/",
     ]);
+  });
+});
+
+describe("docs csp vs frames (E32)", () => {
+  const FRAME_NO_HEAD = '<html><body inert>no head here</body></html>';
+  const FONT_CSS = "@font-face{font-family:K;src:url(data:font/woff2;base64,AAAA)}";
+  const distWith = (iframeSrc: string): string => {
+    const dist = mkdtempSync(join(tmpdir(), "docs-dist-frames-"));
+    mkdirSync(join(dist, "frames", "css"), { recursive: true });
+    writeFileSync(join(dist, "frames", "x.html"), FRAME_NO_HEAD);
+    writeFileSync(join(dist, "frames", "css", "k.css"), FONT_CSS);
+    writeFileSync(join(dist, "index.html"), page("", `<iframe src="${iframeSrc}" sandbox="allow-same-origin" tabindex="-1" title="t"></iframe>`));
+    return dist;
+  };
+
+  it("passes with a head-less frame html and a data: font frame css, and leaves them unparsed", () => {
+    const dist = distWith("/docs/frames/x.html");
+    const { errors } = processDist(dist, allowlist);
+    expect(errors).toEqual([]);
+    expect(readFileSync(join(dist, "frames", "x.html"), "utf8")).toBe(FRAME_NO_HEAD); // no CSP meta injected
+  });
+
+  it("an iframe ref to a missing frame fails naming it", () => {
+    const { errors } = processDist(distWith("/docs/frames/y.html"), allowlist);
+    expect(errors).toEqual(["index.html: local reference /docs/frames/y.html does not resolve in dist/"]);
+  });
+
+  it("does not parse frames-directory pointer text either", () => {
+    const dist = distWith("/docs/frames/x.html");
+    writeFileSync(join(dist, "frames", "z.html"), "version https://git-lfs.github.com/spec/v1\noid sha256:00\nsize 1\n");
+    expect(processDist(dist, allowlist).errors).toEqual([]);
   });
 });
