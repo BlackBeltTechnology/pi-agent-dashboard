@@ -21,6 +21,13 @@ describe("docs CSP (E13)", () => {
     expect(errs.join("\n")).toContain(`p.html: inline script ${scriptHash(body)} not in csp-inline-allowlist.json`);
   });
 
+  it("an inline script closed by a whitespace/attribute end tag is still hashed and checked", () => {
+    for (const end of ["</script >", "</script\n>", "</SCRIPT foo>"]) {
+      const errs = run(page(`<script>alert(1)${end}`));
+      expect(errs.join("\n"), end).toContain(`not in csp-inline-allowlist.json`);
+    }
+  });
+
   it("(b) a third-party image fails naming the URL", () => {
     const errs = run(page("", '<img src="https://evil.example/x.png" alt="">'));
     expect(errs.join("\n")).toMatch(/p\.html <img>: third-party resource https:\/\/evil\.example\/x\.png/);

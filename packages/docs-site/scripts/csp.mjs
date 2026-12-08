@@ -60,7 +60,9 @@ export function policyFor(hashes) {
 /** Inline (no src) script bodies with their hashes. */
 export function inlineScripts(html) {
   const out = [];
-  for (const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
+  // End tags as browsers accept them (`</script >`, `</script foo>`) — a stricter
+  // pattern would let such a script skip the hash check.
+  for (const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi)) {
     if (/\bsrc\s*=/i.test(m[1])) continue;
     if (/type\s*=\s*["']?application\/(ld\+)?json/i.test(m[1])) continue;
     out.push({ body: m[2], hash: scriptHash(m[2]) });
@@ -171,7 +173,7 @@ function checkMedia(html, label, errors) {
 }
 
 function checkStylesAndForms(html, label, errors) {
-  for (const m of html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)) errors.push(...verifyCss(m[1], `${label} <style>`));
+  for (const m of html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style\b[^>]*>/gi)) errors.push(...verifyCss(m[1], `${label} <style>`));
   for (const m of html.matchAll(/\sstyle\s*=\s*"([^"]*)"/gi)) errors.push(...verifyCss(m[1].replace(/&quot;/g, '"'), `${label} style attr`));
   for (const bad of [/<base\b/i, /<frame\b/i, /<applet\b/i, /<meta\b[^>]*http-equiv\s*=\s*["']?refresh/i]) {
     if (bad.test(html)) errors.push(`${label}: unsupported resource form ${bad.source}`);
