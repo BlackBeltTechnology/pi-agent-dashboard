@@ -1274,7 +1274,7 @@ The client SHALL call `setEnabledSet` from the value of `/api/health.plugins[]` 
 
 ### Requirement: Plugin-contributed `settings-section` claims SHALL render ONLY under the owning plugin's row
 
-Every `settings-section` claim SHALL be rendered on the owning plugin's dedicated settings page at `/settings/plugins/<pluginId>`. No other `SettingsPanel` page SHALL render plugin-contributed `settings-section` content, with exactly one exception: the roles plugin's `settings-section`, when honoured through the existing promotions mechanism (allowlisted group `models`, first-party plugin; see settings-panel "Models nav group"), SHALL render as the Roles section of Models › Default model & roles (`/settings/default-model`), and `/settings/plugins/roles` SHALL `replace`-navigate there. No other plugin SHALL gain this exception.
+Every `settings-section` claim SHALL be rendered on the owning plugin's dedicated settings page at `/settings/plugins/<pluginId>`. No other `SettingsPanel` page SHALL render plugin-contributed `settings-section` content, with exactly one exception: a claim whose honoured placement is `embed` SHALL render as a section of its host page (see "Settings placement"), and `/settings/plugins/<pluginId>` SHALL `replace`-navigate there. Core SHALL NOT name any plugin to grant this.
 
 `SettingsPanel.tsx` SHALL NOT import or render `SettingsSectionSlot` from `dashboard-plugin-runtime`. The legacy `<SettingsSectionSlot tab="..." />` invocations previously fired from every settings page SHALL be removed. `SettingsSectionByPluginSlot` SHALL be the only consumer of `settings-section` claims.
 
@@ -1390,13 +1390,13 @@ The settings page of a plugin that is installed but disabled SHALL still resolve
 - **AND** no claimed slot id SHALL be visible
 
 #### Scenario: Roles section renders on Default model & roles
-- **GIVEN** the first-party roles plugin is enabled and claims `settings-section` with `nav: { group: "models", label: "Model roles" }`
+- **GIVEN** the first-party roles plugin is enabled and claims `settings-section` with `placement: { kind: "embed", page: "default-model", title: "Roles" }`
 - **WHEN** the user opens `/settings/default-model`
-- **THEN** the roles plugin's `settings-section` SHALL render as the Roles section of that page, through the promotions mechanism
+- **THEN** the roles plugin's `settings-section` SHALL render as the Roles section of that page, through its placement
 - **AND** opening `/settings/plugins/roles` SHALL `replace`-navigate to `/settings/default-model`
 
 #### Scenario: No other plugin renders outside its page
-- **GIVEN** first-party plugin `budget` is promoted into `models`
+- **GIVEN** first-party plugin `budget` is promoted into `models` (placement `rail`)
 - **WHEN** the user opens `/settings/default-model`
 - **THEN** no `budget` content SHALL render on that page; it SHALL render only on `/settings/plugins/budget`
 
@@ -2625,6 +2625,55 @@ For a session event without a `toolName`, the shell SHALL resolve the tool-row f
 #### Scenario: Subagent end reaches the subagents finalizer
 - **WHEN** `subagent_completed` arrives with the subagents plugin enabled
 - **THEN** the subagents plugin's finalizer `onSessionEvent` SHALL receive it, found through ownership of `subagent_*`
+
+### Requirement: Settings placement
+A `settings-section` claim MAY carry an optional `placement` naming where the host shows the plugin's settings:
+- `{ kind: "addons" }`: its own page, listed in Add-on settings. This is the default.
+- `{ kind: "rail", group, label, description?, order? }`: its own page, listed in a rail group.
+- `{ kind: "embed", page, title, order? }`: a section on a built-in page.
+
+The page `/settings/plugins/<pluginId>` SHALL exist for every kind. A `nav` hint with no `placement` SHALL be read as `rail`.
+
+#### Scenario: No placement means addons
+- **WHEN** a plugin's `settings-section` claim declares neither `placement` nor `nav`
+- **THEN** its settings page SHALL be listed in Add-on settings
+
+#### Scenario: nav is read as rail
+- **WHEN** a claim declares `nav: { group: "models", label: "Budget" }` and no `placement`
+- **THEN** the projected claim SHALL carry `placement: { kind: "rail", group: "models", label: "Budget" }`
+
+### Requirement: Invalid placement falls back to addons
+An invalid `placement` SHALL NOT fail manifest validation. The validator SHALL drop it, warn on the server log naming the plugin id, claim index and field, and load the plugin normally. A placement is invalid when it is not a plain object, its `kind` is not one of `addons`, `rail`, `embed`, a required field for its kind is missing or not a non-empty string, a label or title breaks the `nav` text rules, or `order` is not a finite number.
+
+#### Scenario: Unknown kind is dropped
+- **WHEN** a claim declares `placement: { kind: "floating" }`
+- **THEN** the plugin SHALL load, the server log SHALL warn naming the plugin and `placement.kind`
+- **AND** its settings page SHALL be listed in Add-on settings
+
+### Requirement: Rail and embed placements need a first-party plugin and an allowlisted target
+The host SHALL honour `rail` only into an allowlisted group (`models`, `resources`) and `embed` only onto an allowlisted page (`default-model`, `library`), and only for a first-party plugin (`firstParty` on `GET /api/plugins`). A placement that fails a check SHALL be treated as `addons`. On one page, embedded sections SHALL be ordered by `order` (default 1000), then plugin id.
+
+#### Scenario: Third-party embed is ignored
+- **WHEN** plugin `x` from package `acme-dashboard-x` declares `placement: { kind: "embed", page: "default-model", title: "X" }`
+- **THEN** Default model & roles SHALL NOT render an X section
+- **AND** `x` SHALL be listed in Add-on settings
+
+#### Scenario: Embed onto a non-allowlisted page is ignored
+- **WHEN** a first-party plugin declares `placement: { kind: "embed", page: "server", title: "X" }`
+- **THEN** the Server page SHALL NOT render it and the plugin SHALL be listed in Add-on settings
+
+### Requirement: Embedded sections get a host switch and search entries
+For every honoured `embed`, the host SHALL render, under the host page's Advanced section, a switch "<display name> add-on" that turns the plugin on or off, and SHALL add a settings-search entry for the section title that opens the host page. Turning the plugin off SHALL hide the section and keep the switch. Edits inside the section SHALL count toward the Save Bar and the host page's dirty dot.
+
+#### Scenario: Roles add-on switch
+- **GIVEN** the roles plugin is embedded on `default-model`
+- **WHEN** the user opens Advanced on Default model & roles
+- **THEN** a switch "Roles add-on" SHALL render
+- **AND** turning it off SHALL hide the Roles section and keep the switch
+
+#### Scenario: Search finds an embedded section
+- **WHEN** the user searches Settings for "roles"
+- **THEN** a hit "Roles" SHALL open Default model & roles
 
 ## Related Capabilities
 

@@ -167,7 +167,7 @@ The project atlas SHALL be reachable from the URL `/folder/<encoded cwd>/atlas`,
 
 The global atlas SHALL be reachable from two places:
 - the URL `/atlas`;
-- a "Skill Atlas" button on Settings › Extend › Library › Skills (global).
+- a "Skill Atlas" button on Settings › Extend › Library › Skills (global), rendered by the plugin's own `settings-section` through its declared placement `{ kind: "embed", page: "library", title: "Skill Atlas" }`; core SHALL NOT name the plugin.
 
 The settings rail SHALL list no separate Skill Atlas item.
 
@@ -187,6 +187,12 @@ Disabling the plugin SHALL remove every entry point after the restart that plugi
 - **WHEN** the skill-atlas plugin is disabled and the server restarted
 - **THEN** no Library button, Skills-page section or atlas route SHALL be present
 - **AND** Extend › Add-ons SHALL still list the add-on with its enable switch
+
+#### Scenario: Library shows the atlas through placement
+- **GIVEN** the skill-atlas manifest declares `placement: { kind: "embed", page: "library", title: "Skill Atlas" }`
+- **WHEN** the user opens Settings › Extend › Library › Skills
+- **THEN** the plugin's section SHALL render there with its "Skill Atlas" button
+- **AND** Library's Advanced section SHALL show the switch "Skill Atlas add-on"
 
 ### Requirement: Skills-page summary section
 

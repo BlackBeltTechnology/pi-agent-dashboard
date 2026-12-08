@@ -927,7 +927,7 @@ A provider write — whether the whole-map write or a single-provider write — 
 
 ### Requirement: Plugins nav group lists enabled plugins with settings
 
-The rail's **Add-on settings** group (see `plugin-settings-consistency` "Add-on settings rail group") SHALL list exactly those plugins that are **enabled in config** AND CONTRIBUTE SETTINGS AND are NOT given a built-in home, sorted A–Z by display name. "Contributes settings" SHALL mean the plugin registers at least one `settings-section` refs claim OR has a `settings-section` intent in the intent store — the predicate that governs route eligibility. Each item SHALL link to `/settings/plugins/<pluginId>` and SHALL show a status pill only for a state the row cannot otherwise show (Needs setup, error). A plugin whose settings have a built-in home (the roles plugin in Default model & roles; Skill Atlas on Extend › Library › Skills; see "Models nav group") SHALL NOT be listed.
+The rail's **Add-on settings** group (see `plugin-settings-consistency` "Add-on settings rail group") SHALL list exactly those plugins that are **enabled in config** AND CONTRIBUTE SETTINGS AND whose placement is `addons` (the default when the plugin declares none), sorted A–Z by display name. "Contributes settings" SHALL mean the plugin registers at least one `settings-section` refs claim OR has a `settings-section` intent in the intent store — the predicate that governs route eligibility. Each item SHALL link to `/settings/plugins/<pluginId>` and SHALL show a status pill only for a state the row cannot otherwise show (Needs setup, error). A plugin whose placement is `rail` or `embed` SHALL NOT be listed here.
 
 The group SHALL be **collapsed by default**, SHALL show its page count, and SHALL expose its expanded state to assistive technology. It SHALL expand automatically while a child page is active, without overwriting the persisted choice; an explicit expand or collapse SHALL persist across reloads on this browser. On a phone the group SHALL show its first five pages and a "Show all <n>" row.
 
@@ -955,11 +955,11 @@ Membership SHALL key on the plugin's `enabled` flag, NOT on `loaded`; an enabled
 - **THEN** the group SHALL render expanded
 
 #### Scenario: Enabled plugin with settings is listed
-- **WHEN** plugin `flows` is enabled, claims `settings-section`, and has no built-in home
+- **WHEN** plugin `flows` is enabled, claims `settings-section`, and declares no placement
 - **THEN** the expanded Add-on settings group SHALL contain "Flows" linking to `/settings/plugins/flows`
 
 #### Scenario: Promoted plugin is a pointer, not a child
-- **WHEN** plugin `roles` is enabled and claims `settings-section` promoted into `models`
+- **WHEN** plugin `roles` is enabled and its `settings-section` claim declares `placement: { kind: "embed", page: "default-model" }`
 - **THEN** the Add-on settings group SHALL NOT list it
 - **AND** its roles SHALL be edited in the Roles section of Models › Default model & roles
 
@@ -1818,9 +1818,9 @@ time.
 
 ### Requirement: Models nav group
 
-The rail SHALL render a **Models** group as its FIRST group, holding the built-in pages Providers, Default model & roles and Model proxy, followed by every PROMOTED plugin page that has no built-in home, ordered by the promotion's `order` (ascending, default 1000), then `nav.label`, then plugin id. The roles plugin's promotion SHALL render as the Roles section of Default model & roles, not as a separate item. A plugin promoted into `resources` SHALL open from Extend › Library (Skill Atlas: a button on the Skills tab), not as a rail item.
+The rail SHALL render a **Models** group as its FIRST group, holding the built-in pages Providers, Default model & roles and Model proxy, followed by every plugin page whose placement is `rail` into `models`, ordered by the promotion's `order` (ascending, default 1000), then `nav.label`, then plugin id. A plugin whose placement is `embed` SHALL render as a section of its host page (see dashboard-plugin-loader "Settings placement"), not as a rail item. The rail SHALL NOT name any plugin.
 
-A plugin page is PROMOTED into a group when ALL hold: the plugin declares a `settings-section` claim with a `nav` hint whose `group` names that group; the group id is on the promotion allowlist, which SHALL contain exactly `models` and `resources`; the plugin's npm package is in the `@blackbelt-technology/` scope, exposed by the server as the `GET /api/plugins` boolean `firstParty` (the client SHALL NOT re-derive it; NOT manifest `priority`); and `nav.label` does not collide, after NFKC normalisation, trimming and case-folding, with any RESERVED label — every built-in page and group label in English and every shipped locale. Among promoted hints labels SHALL be unique; the one sorting first (by `order`, then plugin id) wins. A hint failing any condition SHALL be ignored and the plugin SHALL stay an ordinary Add-on settings item. With several `nav`-bearing claims, the first that satisfies every condition SHALL be honoured.
+A plugin page is PROMOTED into a group when ALL hold: the plugin declares a `settings-section` claim whose placement is `rail` naming that group (a `nav` hint is read as `rail`); the group id is on the promotion allowlist, which SHALL contain exactly `models` and `resources`; the plugin's npm package is in the `@blackbelt-technology/` scope, exposed by the server as the `GET /api/plugins` boolean `firstParty` (the client SHALL NOT re-derive it; NOT manifest `priority`); and `nav.label` does not collide, after NFKC normalisation, trimming and case-folding, with any RESERVED label — every built-in page and group label in English and every shipped locale. Among promoted hints labels SHALL be unique; the one sorting first (by `order`, then plugin id) wins. A hint failing any condition SHALL be ignored and the plugin SHALL stay an ordinary Add-on settings item. With several `nav`-bearing claims, the first that satisfies every condition SHALL be honoured.
 
 A promoted entry SHALL use `nav.label` as its label, the generic plugin icon and the same health status as an Add-on settings item, and SHALL link to `/settings/plugins/<pluginId>` — promotion changes placement, never the URL — except that `/settings/plugins/roles` SHALL `replace`-navigate to `/settings/default-model`. On a promoted URL the promoted entry SHALL be the single active rail item. An installed but DISABLED promoted plugin SHALL stay in the Models group with an "off" marker and its page SHALL show the disabled notice with a re-enable action; its Add-ons row SHALL say it is shown in the Models group. A promoted plugin that is not installed SHALL NOT appear. The promoted entry SHALL carry its own dirty dot.
 
@@ -1879,20 +1879,25 @@ A promoted entry SHALL use `nav.label` as its label, the generic plugin icon and
 - **WHEN** the user edits a control on a promoted page without saving
 - **THEN** the promoted entry SHALL show the dirty dot and the Save Bar count SHALL include the edit
 
+#### Scenario: Roles plugin lives in Default model & roles
+- **WHEN** first-party plugin `budget` claims `settings-section` with `placement: { kind: "embed", page: "default-model", title: "Budget" }`
+- **THEN** Default model & roles SHALL render a "Budget" section holding the plugin's settings
+- **AND** the rail SHALL list no separate Budget item
+- **AND** `/settings/plugins/budget` SHALL `replace`-navigate to `/settings/default-model`
+
 #### Scenario: Trusted plugin is promoted into Resources
-- **WHEN** plugin `skill-atlas` (package `@blackbelt-technology/pi-dashboard-skill-atlas-plugin`) is enabled and claims `{ slot: "settings-section", nav: { group: "resources", label: "Skill Atlas" } }`
-- **THEN** Extend › Library's Skills tab SHALL show a "Skill Atlas" button
+- **WHEN** plugin `skill-atlas` (package `@blackbelt-technology/pi-dashboard-skill-atlas-plugin`) is enabled and declares `placement: { kind: "embed", page: "library", title: "Skill Atlas" }`
+- **THEN** Extend › Library's Skills tab SHALL show the plugin's "Skill Atlas" section
 - **AND** the rail SHALL list no separate Skill Atlas item
 
 #### Scenario: Resources label colliding with a built-in page is ignored
-- **WHEN** a first-party plugin claims `nav: { group: "resources", label: "Skills" }`
-- **THEN** Library SHALL NOT gain a second `Skills` entry
+- **WHEN** a first-party plugin declares `placement: { kind: "rail", group: "resources", label: "Skills" }`
+- **THEN** no rail entry labelled `Skills` SHALL be added for it
 - **AND** the plugin SHALL be listed in Add-on settings
 
-#### Scenario: Roles plugin lives in Default model & roles
-- **WHEN** the roles plugin is enabled and promoted into `models`, and the user opens `/settings/plugins/roles`
-- **THEN** the panel SHALL `replace`-navigate to `/settings/default-model`
-- **AND** the Models group SHALL list no separate Model roles item
+#### Scenario: Old nav hint keeps working
+- **WHEN** a first-party plugin claims `settings-section` with `nav: { group: "models", label: "Budget" }` and no `placement`
+- **THEN** the Models group SHALL contain a `Budget` entry after Model proxy
 
 ### Requirement: The panel SHALL disclose the server-heap/store-budget coupling
 
@@ -2401,16 +2406,21 @@ The Settings rail SHALL list its pages in five groups, in order of importance: *
 - **AND** System SHALL list pi, Server, Other dashboards, Developer in that order
 
 ### Requirement: Rail warnings show only a sign and a count
-
-A rail item that needs attention SHALL show a warning pill holding only the warning sign and a count (for example Add-ons `⚠ 6`). The pill SHALL NOT show the word "problem". Its accessible text SHALL say what the count means (for example "6 add-ons need attention"), so the meaning is not carried by colour or the sign alone.
+A rail item that needs attention SHALL show its warning in words on a second line under the item label, in the warning colour (for example Add-ons "6 need attention", Default model & roles "Not set", Services "1 need attention"). It SHALL NOT be an icon or a sign alone and SHALL NOT show the word "problem". Its accessible text SHALL say what the count means (for example "6 add-ons need attention"). The item label SHALL NOT be truncated by the warning.
 
 #### Scenario: Add-ons needing attention
 
 - **GIVEN** six installed add-ons need attention
 - **WHEN** the rail renders
-- **THEN** the Add-ons item SHALL show a warning pill with the sign and `6`
+- **THEN** the Add-ons item SHALL show "6 need attention" under its label, with no ⚠ icon
 - **AND** a screen reader SHALL announce "6 add-ons need attention"
 - **AND** the rail SHALL NOT show the word "problem"
+
+#### Scenario: Services needing attention
+
+- **GIVEN** one service needs attention
+- **WHEN** the rail renders
+- **THEN** the Services item SHALL show "1 need attention" under its label and no icon-only marker
 
 ### Requirement: Settings is global only
 
@@ -2688,20 +2698,19 @@ Models › Default model & roles (`default-model`) SHALL be the only page with a
 - **AND** each SHALL show a row with an "Open in Models" link to Default model & roles (Model proxy: the pill "Follows default model", with its override under Models › Model proxy › Advanced)
 
 ### Requirement: Missing Default model is flagged in one sweep
-
-While no Default model is saved, Default model & roles SHALL show a warning notice "No default model yet. New sessions cannot start." with an action that sets a recommended model, the rail item SHALL show a warning "Not set" pill, and Get started SHALL count the step as not done. Saving a Default model SHALL clear all three.
+While no Default model is saved, the Default model & roles rail item SHALL show "Not set" (see "Rail warnings show only a sign and a count") and Get started SHALL count the step as not done. The page itself SHALL NOT show a warning notice or a "Not set" pill, and SHALL NOT offer a recommended model: the user picks one from the Default model picker, which lists the models of the connected providers. Saving a Default model SHALL clear both.
 
 #### Scenario: Unset default is flagged
 
 - **GIVEN** no `defaultModel` is saved
 - **WHEN** the user opens `/settings/default-model`
-- **THEN** the notice "No default model yet. New sessions cannot start." SHALL render with a "Use claude-sonnet-5-5" action
-- **AND** the Default model & roles rail item SHALL show the "Not set" pill
+- **THEN** the Default model & roles rail item SHALL show "Not set"
+- **AND** the page SHALL show no warning notice, no "Not set" pill and no "Use <model>" action
 
 #### Scenario: One fix clears all three
 
-- **WHEN** the user activates "Use claude-sonnet-5-5" and saves
-- **THEN** the notice and the "Not set" pill SHALL disappear
+- **WHEN** the user picks a model in the Default model picker and saves
+- **THEN** the rail "Not set" SHALL disappear
 - **AND** the Get started count SHALL go up by one
 
 ### Requirement: Model pickers show model names before any session has started
@@ -2729,7 +2738,7 @@ While no Default model is saved, Default model & roles SHALL show a warning noti
 
 ### Requirement: Library page holds global resources as tabs
 
-Extend › Library (`library`) SHALL show the global skills, agents, prompt templates and pi terminal themes as the tabs Skills, Agents, Prompts and Terminal themes of one page. Skill Atlas SHALL be a button on the Skills tab, not a separate list. pi extensions SHALL be listed on Extend › Add-ons, not on Library. The Terminal themes tab SHALL say it does not change the dashboard theme. The tab SHALL be in the URL, `/settings/library/<tab>` (`skills`, `agents`, `prompts`, `themes`).
+Extend › Library (`library`) SHALL show the global skills, agents, prompt templates and pi terminal themes as the tabs Skills, Agents, Prompts and Terminal themes of one page. Plugin sections placed on Library (placement `embed` on `library`, for example Skill Atlas) SHALL render on the Skills tab, not as a separate list or rail item. pi extensions SHALL be listed on Extend › Add-ons, not on Library. The Terminal themes tab SHALL say it does not change the dashboard theme. The tab SHALL be in the URL, `/settings/library/<tab>` (`skills`, `agents`, `prompts`, `themes`).
 
 #### Scenario: One Library page with tabs
 
@@ -2870,3 +2879,33 @@ Every retired Settings page id (each id in today's `SETTINGS_PAGE_ALIASES` and `
 - **GIVEN** the last page used on this browser is Chat
 - **WHEN** the user opens `/settings/bogus`
 - **THEN** the URL SHALL be replaced with `/settings/chat` and the Chat page SHALL render
+
+### Requirement: Settings opens as a window over the dimmed dashboard
+On desktop the Settings panel SHALL render as a window centred over the dimmed dashboard: at most 1040 px wide and 760 px tall, about 88% of the viewport height on smaller screens, with rounded corners, a border and a shadow. The dashboard behind it SHALL stay visible through the scrim. The header SHALL show "Esc to close". When the rail or the page scrolls, its bottom edge SHALL fade out instead of cutting a row.
+
+#### Scenario: Wide screen keeps the window size
+- **GIVEN** a 2560 × 1440 viewport
+- **WHEN** the user opens `/settings/chat`
+- **THEN** the Settings window SHALL be at most 1040 px wide and 760 px tall, centred
+- **AND** the dashboard SHALL be visible, dimmed, around it
+
+#### Scenario: Scrolling rail fades instead of cutting
+- **GIVEN** the rail has more items than fit
+- **WHEN** the rail renders
+- **THEN** its bottom edge SHALL fade out and no row SHALL end in a hard cut
+
+### Requirement: Every Settings page fits the window
+Every built-in Settings page SHALL fit the Settings window width: no element SHALL extend past the window's right edge and no page SHALL scroll sideways. Long names and paths SHALL wrap or truncate within their row.
+
+#### Scenario: No page overflows sideways
+- **WHEN** each built-in Settings page renders in a 1040 px window
+- **THEN** no element SHALL extend past the window's right edge
+
+### Requirement: Add-ons attention is a worded tab, not a banner
+The Add-ons page SHALL show add-ons needing attention as a tab labelled "Needs attention" followed by the count (for example "Needs attention 6"). The page SHALL NOT show a warning banner for the same condition, and the tab SHALL NOT be an icon alone.
+
+#### Scenario: Six add-ons need attention
+- **GIVEN** six installed add-ons need attention
+- **WHEN** the user opens `/settings/add-ons`
+- **THEN** the tabs SHALL read Installed, Browse, "Needs attention 6"
+- **AND** no warning banner SHALL render
