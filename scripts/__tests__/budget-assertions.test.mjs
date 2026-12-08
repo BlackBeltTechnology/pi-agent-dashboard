@@ -2279,8 +2279,13 @@ describe('real tree', () => {
         timeout: 60_000,
       });
       expect(r.status, `${r.stdout}${r.stderr}`).toBe(0);
-      const main = readFileSync(join(REPO_ROOT, 'openspec', 'specs', 'parallel-test-execution', 'spec.md'), 'utf8');
-      expect(main).toContain(`### Requirement: The budget guard runs warn${'-only'} in PR CI`);
+      // The REMOVED header lives in the change's own delta; the main spec may hold either side
+      // (before or after the delta is applied), so it is not asserted here.
+      const delta = readFileSync(
+        join(REPO_ROOT, 'openspec', 'changes', 'migrate-budget-assertions', 'specs', 'parallel-test-execution', 'spec.md'),
+        'utf8',
+      );
+      expect(delta).toContain(`### Requirement: The budget guard runs warn${'-only'} in PR CI`);
     },
     90_000,
   );
