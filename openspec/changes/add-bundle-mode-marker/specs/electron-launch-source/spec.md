@@ -1,44 +1,96 @@
 # electron-launch-source — delta
 
+## MODIFIED Requirements
+
+### Requirement: Discriminated launch-source resolution
+
+The Electron app SHALL resolve a single `LaunchSource` per launch via a pure resolver `selectLaunchSource()`. The resolver SHALL classify the launch as exactly one of `attach`, `devMonorepo`, `localLink`, `overlay`, or `bundled`, with each non-`attach` kind carrying a resolved `cliPath` and `cwd`. If the chain is exhausted or pinned `bundled` fails and the bundle manifest records `installMode: "source-only"`, it SHALL throw `SourceOnlyBundleError`, a `BundledServerMissingError` subclass.
+
+#### Scenario: Server already running
+
+- **WHEN** `selectLaunchSource()` is invoked AND the health probe returns 200 within 1 second
+- **THEN** the resolver SHALL return `{ kind: "attach", url, starter }` populated from the health response
+- **AND** SHALL NOT spawn a new server
+
+#### Scenario: Default precedence with no override
+
+- **WHEN** `DASHBOARD_PREFER_SOURCE` is unset AND the health probe fails
+- **THEN** the resolver SHALL evaluate sources in order `devMonorepo > localLink > overlay > bundled`
+- **AND** SHALL return the first source whose probe succeeds
+- **AND** when no source succeeds it SHALL throw a typed `BundledServerMissingError` carrying the expected bundled server entry path, or its subclass `SourceOnlyBundleError` when the bundle is source-only
+
+#### Scenario: Pinned override succeeds
+
+- **WHEN** `DASHBOARD_PREFER_SOURCE` is set to a valid source name AND that source's probe succeeds
+- **THEN** the resolver SHALL return that source
+- **AND** SHALL NOT evaluate other sources
+
+#### Scenario: Pinned override unavailable
+
+- **WHEN** `DASHBOARD_PREFER_SOURCE` is set to a valid source name AND that source's probe fails
+- **THEN** the resolver SHALL throw a typed `PinnedSourceUnavailableError` carrying the requested source kind, except for a pinned `bundled` source-only bundle (see "Pinned bundled source on a source-only bundle")
+- **AND** SHALL NOT silently fall back to default precedence
+
+#### Scenario: Invalid override value
+
+- **WHEN** `DASHBOARD_PREFER_SOURCE` is set to a value outside the source-kind enum (including the retired names `piExtension`, `npmGlobal` and `extracted`)
+- **THEN** the resolver SHALL log a warning AND ignore the override AND proceed with default precedence
+
+#### Scenario: Source-only bundle reports its real cause
+
+- **GIVEN** `<resourcesPath>/server/runtime-manifest.json` records `installMode: "source-only"` and `bundledAt: "2026-12-07T10:00:00.000Z"`
+- **AND** the bundled server entry `server/node_modules/@blackbelt-technology/pi-dashboard-server/src/cli.ts` is absent
+- **WHEN** `DASHBOARD_PREFER_SOURCE` is unset and every chain candidate (`devMonorepo`, `localLink`, `overlay`, `bundled`) returns null
+- **THEN** the resolver SHALL throw `SourceOnlyBundleError` carrying `bundledAt` and the expected `cliPath`
+- **AND** the error SHALL also be an instance of `BundledServerMissingError`
+
+#### Scenario: Installed bundle with a missing entry stays a corruption error
+
+- **WHEN** the chain is exhausted AND the bundle manifest records `installMode` `"floating"` or `"release-lock"`
+- **THEN** the resolver SHALL throw `BundledServerMissingError` (not the subclass) with the "installation may be corrupted; reinstall" message
+
+#### Scenario: Missing or unreadable manifest keeps today's error
+
+- **WHEN** the chain is exhausted AND the bundle manifest is absent, malformed, or has no `installMode` (bundles built before this change)
+- **THEN** the resolver SHALL throw `BundledServerMissingError` exactly as before
+
+#### Scenario: Pinned bundled source on a source-only bundle
+
+- **WHEN** `DASHBOARD_PREFER_SOURCE=bundled` AND the bundled probe fails AND the bundle manifest records `installMode: "source-only"`
+- **THEN** the resolver SHALL throw `SourceOnlyBundleError`, not `PinnedSourceUnavailableError`
+- **AND** a pinned source other than `bundled` SHALL keep throwing `PinnedSourceUnavailableError` regardless of the manifest
+
+#### Scenario: Manifest is read only on the failure path
+
+- **WHEN** any source resolves (`attach`, `devMonorepo`, `localLink`, `overlay`, or a present bundled `cli.ts`)
+- **THEN** the resolver SHALL NOT read the bundle's runtime manifest
+
+#### Scenario: Failure-path manifest read is injectable
+
+- **WHEN** the default chain is exhausted, or a pinned `bundled` source fails, AND `resourcesPath` is set
+- **THEN** the resolver SHALL read `<resourcesPath>/server/runtime-manifest.json` only through the injectable `LaunchSourceProbes.readRuntimeManifest` probe, so tests stub it without touching disk
+- **AND** when `resourcesPath` is empty the probe SHALL NOT be called
+
 ## ADDED Requirements
 
-### Requirement: Differentiated error on missing bundled server
-When `selectLaunchSource()` has exhausted all probe candidates and is about to throw an error, it SHALL first attempt to read `<resourcesPath>/server/.bundle-mode.json` via the pure helper `readBundleModeStamp()`. The choice of error class SHALL be driven by the stamp:
+### Requirement: Source-only bundle launch dialog
 
-| Stamp state | Thrown error |
-|---|---|
-| Stamp present AND `mode === "source-only"` | `SourceOnlyBundleError` (new) |
-| Stamp present AND `mode === "full"` | `BundledServerMissingError` (existing) |
-| Stamp absent or malformed | `BundledServerMissingError` (existing — conservative fallback for legacy bundles) |
+The Electron main process SHALL handle `SourceOnlyBundleError` before `BundledServerMissingError` and show a dialog titled "PI Dashboard — Source-Only Build" that states the cause and offers "Open Releases Page" and "Close". The first button SHALL open the existing `RELEASES_URL` through `safeOpenExternal`. After the dialog closes the app SHALL quit.
 
-`SourceOnlyBundleError` SHALL carry `bundledAt` (the stamped ISO timestamp) and a message directing the user to either download a release or trigger a runnable CI build, including a clickable releases-page URL.
+#### Scenario: Dialog content
 
-#### Scenario: Source-only bundle reports honest cause
-- **WHEN** a user launches an Electron build whose `resources/server/.bundle-mode.json` has `mode: "source-only"` and whose `resources/server/node_modules/@blackbelt-technology/pi-dashboard-server/src/cli.ts` is absent
-- **THEN** `selectLaunchSource()` SHALL throw `SourceOnlyBundleError`, not `BundledServerMissingError`
+- **WHEN** startup fails with `SourceOnlyBundleError`
+- **THEN** the dialog SHALL be shown with `type: "error"`, title "PI Dashboard — Source-Only Build", the error message as `message`, and a `detail` naming `RELEASES_URL` and the fix (rebuild without `--source-only`, or download a release from the Releases page)
+- **AND** buttons SHALL be `["Open Releases Page", "Close"]` with `defaultId: 0` and `cancelId: 1`
+- **AND** the "Bundled Server Missing / Reinstall" dialog SHALL NOT be shown
 
-#### Scenario: Full-mode bundle that is genuinely corrupted
-- **WHEN** a user launches a build whose stamp says `mode: "full"` but `cli.ts` is somehow absent (disk corruption, AV quarantine, partial extract)
-- **THEN** `selectLaunchSource()` SHALL throw `BundledServerMissingError` with the existing "installation may be corrupted; reinstall" message
+#### Scenario: Open Releases Page
 
-#### Scenario: Pre-stamp legacy bundle
-- **WHEN** a user launches a bundle produced before this change (no `.bundle-mode.json`) and `cli.ts` is absent
-- **THEN** `selectLaunchSource()` SHALL throw `BundledServerMissingError` (no regression vs. today's behaviour)
+- **WHEN** the user picks "Open Releases Page"
+- **THEN** `RELEASES_URL` from `packages/electron/src/lib/update-dialogs.ts` SHALL be opened via `safeOpenExternal`
+- **AND** the app SHALL quit afterwards
 
-### Requirement: `SourceOnlyBundleError` user-facing dialog
-The Electron main process SHALL catch `SourceOnlyBundleError` distinctly from `BundledServerMissingError` and display a dialog whose:
-- Title is `"PI Dashboard — Source-Only Build"`.
-- Message body names the build's `bundledAt` timestamp and instructs the user to download a release or trigger a runnable CI build.
-- Buttons are `["Open Releases Page", "OK"]`; choosing the first opens the GitHub releases URL via `shell.openExternal`.
+#### Scenario: Close
 
-After the dialog dismisses, the app SHALL exit cleanly via `app.quit()`.
-
-#### Scenario: Dialog has actionable button
-- **WHEN** the source-only dialog appears AND the user clicks "Open Releases Page"
-- **THEN** the system browser SHALL navigate to the releases URL configured in `SOURCE_ONLY_RELEASES_URL`
-- **AND** the app SHALL exit immediately after the browser is opened
-
-#### Scenario: Dialog explains the difference
-- **WHEN** the source-only dialog is rendered
-- **THEN** the message text SHALL NOT include the substring "may be corrupted" (which would contradict the honest diagnosis)
-- **AND** the message SHALL include both the `bundledAt` ISO timestamp and the literal substring "source-only"
+- **WHEN** the user picks "Close" or dismisses the dialog
+- **THEN** no URL SHALL be opened AND the app SHALL quit

@@ -1,0 +1,9 @@
+# Changes that must ship before this one. Each entry: `- change: <name>` with an optional `reason: <why>`.
+blocked_by: []
+# Changes the dashboard may infer a dependency on that are NOT one (suppresses the inferred edge).
+not_blocked_by:
+  - change: macos-notarization
+    reason: Signing gates applying updates on macOS. This change only makes the updater module loadable, which every platform needs whatever the signing status.
+# Changes that are related but impose no order.
+related:
+  - change: macos-notarization

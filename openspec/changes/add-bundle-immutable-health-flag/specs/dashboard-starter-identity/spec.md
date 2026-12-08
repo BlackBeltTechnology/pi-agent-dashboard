@@ -4,75 +4,87 @@
 
 ### Requirement: `bundleImmutable` derived property on /api/health
 
-The HTTP health endpoint SHALL expose a `bundleImmutable: boolean` field alongside the existing `starter` / `launchSource`, `pid`, `version`, and `mode` fields. The contract of `bundleImmutable` is: **`true` iff the server's install root is read-only at runtime** (no in-place `npm install`, no writable target for pi-core update).
-
-The value SHALL be derived from `launchSource` via a pure helper `computeBundleImmutable(launchSource: LaunchSource): boolean` exported from `packages/shared/src/launch-source-types.ts`. For this phase, the derivation is `launchSource === "electron"`, encoding the post-R3 invariant that Electron ships an immutable bundle (see `electron-immutable-bundle.md`). Future immutable transports (Snap, Flatpak, MSIX, read-only container) SHALL extend `computeBundleImmutable` rather than introduce parallel checks at call sites.
+`GET /api/health` SHALL include `bundleImmutable: boolean`. Contract: `true` iff the running server offers no in-place per-package install/update target (pi-core packages cannot be mutated in place). The value SHALL be `computeBundleImmutable(parseLaunchSource(process.env))`. It is orthogonal to `runtime.updatable` (runtime-overlay updates) and SHALL NOT be derived from it.
 
 #### Scenario: Electron starter yields immutable bundle
 
 - **WHEN** a client requests `GET /api/health` against a server whose `DASHBOARD_STARTER === "Electron"`
 - **THEN** the response body SHALL include `bundleImmutable: true`
-- **AND** SHALL also include `launchSource: "electron"` (unchanged from existing Requirement)
+- **AND** SHALL include `launchSource: "electron"`
+- **AND** SHALL NOT include a `starter` field
+
+#### Scenario: Electron with an updatable runtime stays immutable
+
+- **WHEN** the Electron starter runs AND `runtime.updatable === true` (bundled or overlay origin)
+- **THEN** `bundleImmutable` SHALL be `true`
+- **AND** per-package pi-core update controls SHALL remain hidden
 
 #### Scenario: Bridge starter yields mutable bundle
 
 - **WHEN** a client requests `GET /api/health` against a server whose `DASHBOARD_STARTER === "Bridge"`
 - **THEN** the response body SHALL include `bundleImmutable: false`
-- **AND** SHALL also include `launchSource: "bridge"`
+- **AND** SHALL include `launchSource: "bridge"`
 
 #### Scenario: Standalone starter yields mutable bundle
 
-- **WHEN** a client requests `GET /api/health` against a server whose `DASHBOARD_STARTER === "Standalone"` (or unset, defaulting to Standalone)
+- **WHEN** a client requests `GET /api/health` against a server whose `DASHBOARD_STARTER === "Standalone"` or unset
 - **THEN** the response body SHALL include `bundleImmutable: false`
-- **AND** SHALL also include `launchSource: "standalone"`
+- **AND** SHALL include `launchSource: "standalone"`
 
 #### Scenario: Field is additive — older clients unaffected
 
 - **WHEN** a client that does not read `bundleImmutable` requests `GET /api/health`
-- **THEN** the response SHALL still include all pre-existing fields with their existing semantics
-- **AND** the older client SHALL function identically to before
+- **THEN** all pre-existing fields SHALL be present with their existing semantics
 
 ### Requirement: `computeBundleImmutable` pure helper
 
-A pure helper `computeBundleImmutable(launchSource: LaunchSource): boolean` SHALL be exported from `packages/shared/src/launch-source-types.ts`. It SHALL be deterministic, side-effect-free, and reference no I/O or process state. Its current implementation returns `launchSource === "electron"`; this body MAY change in future to accommodate additional immutable transports, but the function SHALL remain pure.
+`packages/shared/src/dashboard-starter.ts` SHALL export `computeBundleImmutable(launchSource: LaunchSource): boolean` over the flat-string `LaunchSource`. It SHALL be pure and deterministic. Its body MAY grow for new immutable transports (Snap, Flatpak, MSIX, read-only container) but SHALL stay pure. It is the single derivation point for `bundleImmutable`; server code SHALL NOT inline the equality.
 
-The helper is the single source of truth for the `bundleImmutable` value: both the server's `/api/health` handler and any test or tooling that needs to derive immutability from a known starter SHALL call this helper rather than inlining the equality check.
+#### Scenario: Helper maps every launch source
 
-#### Scenario: Helper is the sole derivation point
+- **WHEN** `computeBundleImmutable` is called with `"electron"`, `"bridge"` or `"standalone"`
+- **THEN** it SHALL return `true`, `false`, `false` respectively without throwing
 
-- **WHEN** any server-side code or test computes whether a starter implies an immutable bundle
-- **THEN** it SHALL call `computeBundleImmutable(...)` rather than write `launchSource === "electron"` inline
-- **AND** call sites with intent "is the bundle immutable" SHALL NOT branch on `launchSource` directly
+#### Scenario: Helper ignores ambient state
 
-#### Scenario: Helper covers all enum values without throwing
+- **WHEN** `computeBundleImmutable` is called with the same argument under different `DASHBOARD_STARTER` values or filesystem state
+- **THEN** it SHALL return the same result
+- **AND** SHALL NOT read environment variables, the filesystem, or process state
 
-- **WHEN** `computeBundleImmutable` is called with any of `"electron"`, `"bridge"`, `"standalone"`
-- **THEN** it SHALL return a `boolean` without throwing
-- **AND** SHALL NOT consult environment variables, the filesystem, or any external state
+#### Scenario: Health handler uses the helper
 
-### Requirement: Client gates on install-root immutability use `bundleImmutable`
+- **WHEN** the `/api/health` handler computes `bundleImmutable`
+- **THEN** it SHALL call `computeBundleImmutable(...)` rather than compare `launchSource === "electron"` inline
 
-Client UI elements that hide or expose functionality based on **install-root writability** SHALL gate on `bundleImmutable` (read via a `useBundleImmutable()` hook against `/api/health`), NOT on `launchSource === "electron"`. Client UI elements whose intent is genuinely **Electron-specific orchestration** (e.g. invoking `/api/electron/reextract`) MAY continue to gate on `launchSource === "electron"`.
+### Requirement: Client gates on per-package immutability use `bundleImmutable`
 
-Specifically:
-
-- The pi-core update badge (`packages/client/src/App.tsx`) SHALL be rendered when `bundleImmutable === false`.
-- The Core sub-group in the package manager (`packages/client/src/components/UnifiedPackagesSection.tsx`) SHALL be hidden when `bundleImmutable === true`.
+Client UI that shows or hides per-package pi-core mutation controls SHALL gate on `bundleImmutable` read via `useBundleImmutable()` (`boolean | null`), NOT on `launchSource`. Such UI SHALL render only when the value is `false`; `null` (loading, failed probe, older server) and `true` SHALL hide it. Electron-orchestration UI MAY keep gating on `launchSource`.
 
 #### Scenario: Update badge hidden on immutable bundle
 
-- **WHEN** a client connects to a server reporting `bundleImmutable: true`
-- **THEN** the pi-core update badge SHALL NOT render
-- **AND** the rendering decision SHALL NOT consult `launchSource`
+- **WHEN** the client receives `bundleImmutable: true`
+- **THEN** the pi-core update badge SHALL NOT render (neither the `App.tsx` header gate nor the `PiUpdateBadge` self-gate)
+- **AND** the decision SHALL NOT consult `launchSource`
 
 #### Scenario: Update badge visible on mutable bundle
 
-- **WHEN** a client connects to a server reporting `bundleImmutable: false`
-- **THEN** the pi-core update badge SHALL render whenever an update is available
-- **AND** the rendering decision SHALL NOT consult `launchSource`
+- **WHEN** the client receives `bundleImmutable: false` AND pi-core updates are available
+- **THEN** the pi-core update badge SHALL render
 
-#### Scenario: Initial-fetch window is conservative
+#### Scenario: Core sub-group follows bundleImmutable
 
-- **WHEN** a client has not yet received the first `/api/health` response (hook returns `undefined`)
-- **THEN** UI elements SHALL render as if `bundleImmutable === true` (badge hidden, Core group hidden) to avoid flicker on Electron
-- **AND** the correct state SHALL render once the first response resolves
+- **WHEN** the package manager (`UnifiedPackagesSection`) renders
+- **THEN** the Core sub-group SHALL be hidden when `bundleImmutable` is `true` or `null`
+- **AND** SHALL be shown when `bundleImmutable` is `false`
+
+#### Scenario: Unknown value is fail-closed
+
+- **WHEN** `useBundleImmutable()` returns `null` (first probe in flight, probe failed, or field absent on an older server)
+- **THEN** the pi-core update badge and the Core sub-group SHALL be hidden
+- **AND** the correct state SHALL render once a response carrying a boolean resolves
+
+#### Scenario: Electron-orchestration gates stay on launchSource
+
+- **WHEN** the client renders `RuntimeUpdateBadge` or the `PiRuntimeSection` "outside the immutable Electron bundle" warning
+- **THEN** those elements SHALL continue to gate on `launchSource === "electron"`
+- **AND** SHALL NOT read `bundleImmutable`

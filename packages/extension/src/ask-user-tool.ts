@@ -88,7 +88,7 @@ const SubQuestionSchema = Type.Object(
       ],
       { description: "Sub-question kind. Cannot be 'batch' (no nesting)." },
     ),
-    title: Type.String({ description: "Short title / question text for this sub-question" }),
+    title: Type.String({ description: "Short one-line title / question text for this sub-question. Put multi-line detail (lists, paragraphs) in 'message'." }),
     options: Type.Optional(
       Type.Array(Type.String(), {
         description:
@@ -242,7 +242,7 @@ export function registerAskUserTool(pi: ExtensionAPI): void {
         title: Type.Optional(
           Type.String({
             description:
-              "Short title / question text. Required for all methods except when 'questions' carry it (batch may omit and inherit from first sub-question).",
+              "Short one-line title / question text; put multi-line detail (lists, paragraphs) in 'message'. Required for all methods except when 'questions' carry it (batch may omit and inherit from first sub-question).",
           }),
         ),
         message: Type.Optional(

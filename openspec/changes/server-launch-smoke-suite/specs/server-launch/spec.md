@@ -1,108 +1,37 @@
-# server-launch (MODIFIED)
-
 ## ADDED Requirements
 
-### Requirement: Per-starter smoke coverage
+### Requirement: Starter runtime smokes assert the published launchSource
 
-Every dashboard-server starter (Bridge, Standalone CLI, Electron-V2 per LaunchSource, Electron-V1 legacy, restart-helper) SHALL have a runnable shell script under `qa/smoke/server-launch/` that:
+The QA suite SHALL include a runtime smoke for the bridge auto-spawn and the standalone CLI starters that boots a real server and fails unless `/api/health` reports the starter's static `launchSource` (`bridge`, `standalone`) and the launcher's `server.log` header names the starter and the native loader `native-ts-register.mjs`. The standalone assertions SHALL run inside the existing release-gate smoke scripts. No smoke SHALL read a `starter` health field.
 
-- spawns or triggers the starter against an isolated `HOME` (`mktemp -d`),
-- polls `GET /api/health` with a 60 s budget,
-- asserts `data.starter` matches the expected literal (`"Bridge"` / `"Standalone"` / `"Electron"`),
-- asserts `data.pid` is a positive integer,
-- tears down the server and any auxiliary processes on exit (trap on EXIT).
+#### Scenario: Bridge auto-spawn publishes bridge
 
-#### Scenario: Bridge auto-spawn smoke
+- **GIVEN** a hermetic prefix whose dashboard was booted once (bridge registered) and then stopped, and nothing answers `/api/health` on the test port
+- **WHEN** `qa/tests/76-bridge-autostart.sh` starts `pi --mode rpc` with `HOME` = the prefix, `PI_DASHBOARD_PORT` = the test port, `PI_DASHBOARD_NO_MDNS=1` and no `PI_DASHBOARD_URL`/`PI_DASHBOARD_SOCKET`
+- **THEN** within the boot timeout `/api/health` SHALL answer `ok: true` with `launchSource: "bridge"`
+- **AND** a `server.log` line written after the spawn SHALL match `Bridge launch (parent pid <n>, port <test port>, cli <path>, loader <…native-ts-register.mjs>)`
+- **AND** the script SHALL stop the bridge-started server and the pi child on exit
 
-- **WHEN** `qa/smoke/server-launch/bridge-smoke.sh` runs against a clean `HOME`
-- **THEN** the script triggers the bridge auto-spawn path (no other server running on the configured port)
-- **AND** asserts `/api/health.starter === "Bridge"`
-- **AND** asserts `data.pid` equals the value in `~/.pi/dashboard/dashboard.pid`
+#### Scenario: Bridge smoke fails closed
 
-#### Scenario: Standalone CLI cold + warm
+- **WHEN** a server still answers on the test port before pi is spawned, OR the auto-spawned server reports a `launchSource` other than `bridge`, OR no matching `Bridge launch` header follows the spawn, OR health never answers within the timeout
+- **THEN** `76-bridge-autostart.sh` SHALL exit non-zero with a `FAIL:` line naming the failed check
 
-- **WHEN** `qa/smoke/server-launch/cli-cold-smoke.sh` runs (no server on port)
-- **THEN** `pi-dashboard start` returns success
-- **AND** `/api/health.starter === "Standalone"`
-- **AND** `~/.pi/dashboard/server.log` ends with a header line matching `^\[<ISO 8601>\] Standalone launch \(parent pid \d+, port \d+, cli .+\)$`
-- **AND WHEN** `qa/smoke/server-launch/cli-warm-smoke.sh` runs immediately after
-- **THEN** the second `pi-dashboard start` short-circuits with `already running` and exits 0
-- **AND** the reported PID matches the cold-start PID
+#### Scenario: Bridge smoke without pi
 
-#### Scenario: Electron V2 per LaunchSource
+- **WHEN** `pi` is not on `PATH`
+- **THEN** `76-bridge-autostart.sh` SHALL print `SKIP:` as its first line and exit 0
 
-- **WHEN** `qa/smoke/server-launch/electron-cold-smoke.sh` runs against a Forge-built Electron app
-- **THEN** for each value of `DASHBOARD_PREFER_SOURCE` in `["devMonorepo", "piExtension", "npmGlobal", "extracted"]` the launched server reaches health-ok
-- **AND** `/api/health.starter === "Electron"` for every variant
-- **AND** the script tears down the Electron process between variants so the next variant starts from a clean state
+#### Scenario: Standalone release-gate smoke publishes standalone
 
-#### Scenario: Electron legacy V1
+- **WHEN** `scripts/test-standalone-npm-install.sh` or `.ps1` boots the packed install (any leg except `--pack-only`)
+- **THEN** the foreground boot SHALL require `launchSource: "standalone"` once `ok: true`
+- **AND** a daemon leg SHALL run `pi-dashboard start --port <port>` under the temp `HOME`, require exit 0 and `Dashboard server started (pid <n>)`, then require `/api/health` `ok: true`, `launchSource: "standalone"` and `pid: <n>`
+- **AND** the last launch header in `<temp HOME>/.pi/dashboard/server.log` SHALL match `Standalone launch (parent pid <n>, port <port>, cli <path>, loader <…native-ts-register.mjs>)`
+- **AND** the script SHALL stop the daemon via `pi-dashboard stop --port <port>`, also on failure
 
-- **WHEN** `qa/smoke/server-launch/electron-v1-smoke.sh` runs with `LAUNCH_SOURCE_V2=false`
-- **THEN** `ensureServer` → `launchServer` (the legacy V1 path) reaches health-ok
-- **AND** `/api/health.starter === "Electron"`
-- **AND** the run is gated behind a `--with-v1` flag so it is skipped by default once V1 is removed
+#### Scenario: Smoke guards cannot pass vacuously
 
-#### Scenario: Restart helper
-
-- **WHEN** `qa/smoke/server-launch/restart-smoke.sh` runs against a running server
-- **THEN** `POST /api/restart` returns 200
-- **AND** within 30 s `/api/health` returns `data.pid` different from the pre-restart PID
-- **AND** the new starter matches the prior starter (orchestrator preserves mode)
-
-### Requirement: Smoke orchestrator
-
-`qa/Makefile` SHALL expose:
-
-- `make smoke-server-launch` — runs every script under `qa/smoke/server-launch/` in sequence, fails fast on first failure, prints a single summary line.
-- `make smoke-server-launch-<starter>` — runs exactly one script for narrow re-runs (`<starter>` ∈ `bridge|cli-cold|cli-warm|electron-cold|electron-v1|restart`).
-
-#### Scenario: Sequential run on green path
-
-- **WHEN** `make smoke-server-launch` runs against a clean checkout with `npm run build` already complete
-- **THEN** every script exits 0
-- **AND** the summary line reads `OK: 6/6 server-launch smoke scripts passed`
-
-#### Scenario: Fail-fast on red
-
-- **WHEN** any single script exits non-zero
-- **THEN** the orchestrator exits with that script's status
-- **AND** subsequent scripts do not run
-- **AND** the failing script's last 50 lines of stdout/stderr are printed for diagnosis
-
-### Requirement: CI gate on release branches
-
-The GitHub Actions workflow `.github/workflows/publish.yml` SHALL include a `server-launch-smoke` matrix job that:
-
-- triggers on `release/*` branch pushes and `v*` tag pushes only (never on `develop`),
-- runs on `[ubuntu-latest, macos-latest, windows-latest]`,
-- executes only `qa/smoke/server-launch/cli-cold-smoke.sh` (the cheapest representative starter — Electron smoke is run manually via `manual-<platform>` Make targets),
-- blocks the publish job on failure.
-
-#### Scenario: Release-branch push triggers the matrix
-
-- **WHEN** a commit lands on `release/0.6.0` and CI runs
-- **THEN** `server-launch-smoke` runs three jobs (one per OS)
-- **AND** the publish job is gated by `needs: server-launch-smoke`
-- **AND** a failure on any OS aborts the release
-
-#### Scenario: Develop-branch push skips the matrix
-
-- **WHEN** a commit lands on `develop`
-- **THEN** `server-launch-smoke` is skipped
-- **AND** the existing `test` job remains the only gate
-
-### Requirement: Smoke documentation
-
-`qa/smoke/server-launch/README.md` SHALL exist and document:
-
-- one bullet per script with: purpose, expected runtime budget, the env vars it reads, and the failure mode it catches (one concrete failure example per script).
-- prerequisites (`npm run build` complete, `pi-dashboard` on PATH, etc.).
-- how to run a single script versus the full suite.
-- known flake patterns and their root causes (e.g. AV-scanner-induced cold-start delays on Windows).
-
-#### Scenario: README cross-linked from architecture doc
-
-- **WHEN** a reader visits `docs/architecture.md` at the section describing the unified server launcher
-- **THEN** the section contains a link to `qa/smoke/server-launch/README.md`
-- **AND** the link text identifies the smoke suite as the runtime-coverage layer for the launcher
+- **WHEN** `scripts/__tests__/qa-server-launch-smoke.test.mjs` runs 76 against stubbed `pi`, `pi-dashboard` and `curl`
+- **THEN** the healthy-bridge stub SHALL pass and each fail-closed fault above SHALL fail the script
+- **AND** the release-gate scripts SHALL be pinned to contain the `launchSource` and `Standalone launch … native-ts-register.mjs` assertions and the daemon stop

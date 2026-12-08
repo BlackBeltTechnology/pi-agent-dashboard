@@ -180,7 +180,7 @@ function BatchRendererBody({ params, status, result, onRespond, onCancel, sessio
       <div className="mx-4 my-1 bg-[var(--bg-hover)] rounded-lg overflow-hidden text-xs">
         <div className="px-4 py-3 border-b border-[var(--border-subtle)] flex items-center gap-2">
           <Icon path={mdiCheckCircle} size={0.55} className="text-green-400 shrink-0" />
-          <span className="text-[var(--text-primary)] font-medium"><InlineMarkdown content={title} /></span>
+          <span className="text-[var(--text-primary)] font-medium"><InlineMarkdown block content={title} /></span>
           <span className="ml-auto text-green-400">{resolvedAnswers?.length ?? 0} answers</span>
         </div>
         <div className="p-3 flex flex-col gap-2">
@@ -222,7 +222,7 @@ function BatchRendererBody({ params, status, result, onRespond, onCancel, sessio
       <div className="px-4 py-3 border-b border-[var(--border-subtle)]">
         <div className="flex items-center gap-2">
           <Icon path={mdiViewListOutline} size={0.6} className="text-blue-400 shrink-0" />
-          <span className="text-sm font-medium text-[var(--text-primary)]"><InlineMarkdown content={title} /></span>
+          <span className="text-sm font-medium text-[var(--text-primary)]"><InlineMarkdown block content={title} /></span>
           <span className="ml-auto text-[11px] text-[var(--text-tertiary)]">
             {onReview ? "Review" : `Question ${step + 1} of ${questions.length}`}
           </span>
@@ -386,7 +386,7 @@ function StepBody({
     <div>
       <div className="text-sm font-medium text-[var(--text-primary)] mb-1">{question.title}</div>
       {question.message && (
-        <div className="text-[11px] text-[var(--text-tertiary)] mb-3"><InlineMarkdown content={question.message} /></div>
+        <div className="text-[11px] text-[var(--text-tertiary)] mb-3"><InlineMarkdown block content={question.message} /></div>
       )}
       {question.method === "input" && (
         <InputComposer

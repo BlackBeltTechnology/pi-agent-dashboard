@@ -17,7 +17,7 @@ Files in this directory. One row per file. Non-source area. See change: migrate-
 | `05-git-ops.sh` | Unix git smoke. `git init` temp repo + commit, base64url-encode dir, GET `/api/git/branches?dir=<enc>`, grep `main|master`. Fallback local `git branch --list`. Cleans temp dir. |
 | `06-electron-offline-bundle.sh` | Validate offline-packages bundle inside packaged Electron app Resources. Arg `<app-resources-dir>`. → see `06-electron-offline-bundle.sh.AGENTS.md` |
 | `07-electron-bootstrap-v2.ps1` | Electron V2 LaunchSource bootstrap e2e on Windows ZIP. Extract `C:\qa-artifacts\PI-Dashboard-win32-x64.zip` →… → see `07-electron-bootstrap-v2.ps1.AGENTS.md` |
-| `08-electron-real-launch.sh` | Linux Electron AppImage launch smoke under `xvfb-run`. Polls `/api/health` within 90 s, asserts `starter ==… → see `08-electron-real-launch.sh.AGENTS.md` |
+| `08-electron-real-launch.sh` | Linux Electron AppImage launch smoke under `xvfb-run`. Polls `/api/health` within 90 s, asserts `launchSource ==… → see `08-electron-real-launch.sh.AGENTS.md` |
 | `09-electron-mac-launch.sh` | macOS in-CI Electron launch smoke. Resolves `.app` from `packages/electron/out/PI-Dashboard-darwin-*/` (forge… → see `09-electron-mac-launch.sh.AGENTS.md` |
 | `09-image-fit-extension.ps1` | Windows port of pi-image-fit install + dep-tree sanity. Verifies `@blackbelt-technology/pi-image-fit`… → see `09-image-fit-extension.ps1.AGENTS.md` |
 | `09-image-fit-extension.sh` | Bash pi-image-fit install + dep-tree sanity. `npm install @blackbelt-technology/pi-image-fit` in temp dir,… → see `09-image-fit-extension.sh.AGENTS.md` |
