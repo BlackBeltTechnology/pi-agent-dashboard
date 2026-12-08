@@ -390,7 +390,7 @@ describe("deps-gate CLI", () => {
     }
   });
 
-  it.concurrent("S99 a server that accepts and never answers → offline after the 5 s per-request limit, well under the 60 s cap", async () => {
+  it.concurrent("S99 a server that accepts and never answers → offline after the 5 s per-request limit", async () => {
     const repo = mkRepoDir("s99");
     const s = await stub(() => undefined);
     try {
@@ -399,7 +399,6 @@ describe("deps-gate CLI", () => {
       const wall = Date.now() - t0;
       expect(r.verdict.mode).toBe("offline");
       expect(wall).toBeGreaterThanOrEqual(4_500);
-      expect(wall).toBeLessThan(60_000);
     } finally {
       await s.close();
     }

@@ -152,9 +152,9 @@ function classifyGuardCommand(text: string): "strict" | "warn" | "absent" | "mix
   return warn === lines.length ? "warn" : "mixed";
 }
 
-const SKILL_DIR = path.join(REPO_ROOT, ".pi", "skills", "ship-it");
-const SKILL_TEXT = fs.readFileSync(path.join(SKILL_DIR, "SKILL.md"), "utf8");
-const SKILL_AGENT_TEXT = fs.readFileSync(path.join(SKILL_DIR, "SKILL.agent.md"), "utf8");
+// ship-it step 4.4 runs the `gates.enforcers` of the pipeline config (`cli exec gates.enforcers.<i>`); the portable
+// skill names no repo command. See change: add-portable-openspec-pipeline.
+const PIPELINE_TEXT = fs.readFileSync(path.join(REPO_ROOT, ".pi", "openspec-pipeline.json"), "utf8");
 
 describe("ci.yml — budget lane is nightly-only (E11, E108; change: stabilize-blocking-test-lanes)", () => {
   it("E11 / F-26: the `ci` job runs the Budget lane check, then the blocking Budget assertion guard, both after the Fixed-tick wait guard", () => {
@@ -180,27 +180,26 @@ describe("ci.yml — budget lane is nightly-only (E11, E108; change: stabilize-b
     expect(needsOf("ci-result")).toContain("ci");
   });
 
-  it("F-29: the flip is all-or-nothing: (ci, SKILL.md, SKILL.agent.md) is (strict, strict, strict) or (warn, absent, absent)", () => {
-    const triple = [classifyGuardCommand(CI_TEXT), classifyGuardCommand(SKILL_TEXT), classifyGuardCommand(SKILL_AGENT_TEXT)];
-    const flipped = ["strict", "strict", "strict"];
-    const unflipped = ["warn", "absent", "absent"];
-    expect([flipped, unflipped], `got ${JSON.stringify(triple)}`).toContainEqual(triple);
+  it("F-29: the flip is all-or-nothing: (ci, pipeline enforcers) is (strict, strict) or (warn, absent)", () => {
+    const pair = [classifyGuardCommand(CI_TEXT), classifyGuardCommand(PIPELINE_TEXT)];
+    const flipped = ["strict", "strict"];
+    const unflipped = ["warn", "absent"];
+    expect([flipped, unflipped], `got ${JSON.stringify(pair)}`).toContainEqual(pair);
   });
 
   it("F-31: reverting any single flip artifact leaves a mixed triple or fails the E11 predicate", () => {
     const warnCi = CI_TEXT.replace(/(node scripts\/check-budget-assertions\.mjs)\s*$/m, "$1 --warn");
     expect(classifyGuardCommand(warnCi)).toBe("warn");
-    const ok = ["strict", "strict", "strict"];
+    const ok = ["strict", "strict"];
     const revert = (i: number, text: string): string[] => ok.map((v, j) => (j === i ? classifyGuardCommand(text) : v));
     // each artifact reverted alone: the triple is neither fully flipped nor fully unflipped
     for (const triple of [
       revert(0, warnCi),
-      revert(1, SKILL_TEXT.replace(/^node scripts\/check-budget-assertions\.mjs.*\n/m, "")),
-      revert(2, SKILL_AGENT_TEXT.replace(/^.*node scripts\/check-budget-assertions\.mjs.*\n/m, "")),
-      revert(1, SKILL_TEXT.replace(/^(node scripts\/check-budget-assertions\.mjs)/m, "$1 --warn")),
+      revert(1, PIPELINE_TEXT.replace(/^.*node scripts\/check-budget-assertions\.mjs.*\n/m, "")),
+      revert(1, PIPELINE_TEXT.replace(/(node scripts\/check-budget-assertions\.mjs)/, "$1 --warn")),
     ]) {
-      expect(["strict", "strict", "strict"]).not.toEqual(triple);
-      expect(["warn", "absent", "absent"]).not.toEqual(triple);
+      expect(["strict", "strict"]).not.toEqual(triple);
+      expect(["warn", "absent"]).not.toEqual(triple);
     }
     // the E11 predicate rejects the old step (name and flag), a continue-on-error and an `if`
     const base = steps("ci");

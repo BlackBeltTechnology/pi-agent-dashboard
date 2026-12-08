@@ -1,0 +1,3 @@
+# scripts/verify-update-gate-scope.mjs — index
+
+CLI: asserts the emitted update metadata carries the macOS gate AND is correctly scoped. `latest-mac.yml` MUST equal `UPDATE_MINIMUM_SYSTEM_VERSION` (missing → fail-OPEN: below-floor clients enter a permanent failed-install retry loop); `latest-linux.yml`/`latest.yml` MUST NOT carry it (present → fail-CLOSED: no platform guard in `checkIfUpdateSupported`, so every client there loses updates). A darwin invocation with no `latest-mac.yml` FAILS rather than passing on an empty scan. Node not bash so the win32 legs need no shell (`eliminate-bash-on-windows-runners`). Final step of `_electron-build.yml`, after the Windows NSIS step writes `latest.yml`. See change: upgrade-electron-runtime.

@@ -702,6 +702,8 @@ describe('output contract: --warn, --list, no flag', () => {
       .filter((f) => f !== SELF)
       // The ci.yml contract (E11, F-26..F-33) legitimately names the guard step's command; it runs nothing.
       .filter((f) => f !== 'packages/shared/src/__tests__/ci-affected-selection-contract.test.ts')
+      // The pipeline-config golden table (S46) legitimately lists the enforcer command; it runs nothing.
+      .filter((f) => f !== 'packages/openspec-pipeline/src/__tests__/golden-this-repo.test.ts')
       .filter((f) => /check-budget-assertions|analyzeBudgetAssertions|runBudgetGuard/.test(readFileSync(join(REPO_ROOT, f), 'utf8')));
     expect(referencing).toEqual([]);
   });

@@ -127,12 +127,10 @@ export const TARGETS = [
   },
   {
     helper: 'scripts/__tests__/helpers/spec-collateral-fixtures.mjs',
-    pairs: [
-      [
-        'scripts/__tests__/spec-collateral.test.mjs',
-        'scripts/__tests__/spec-collateral.budget.test.mjs',
-      ],
-    ],
+    pairs: [],
+    // the blocking cases moved to packages/openspec-pipeline (own fixtures over the package CLI);
+    // the wrapper-CLI budget copy is the only consumer left
+    budgetOnly: ['scripts/__tests__/spec-collateral.budget.test.mjs'],
   },
   {
     helper: 'scripts/__tests__/helpers/build-test-index.mjs',

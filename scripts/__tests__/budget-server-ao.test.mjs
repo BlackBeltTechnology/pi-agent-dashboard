@@ -107,7 +107,7 @@ const MOVES = [
   ['known-servers-routes.test.ts', 'known-servers-routes.budget.test.ts', /100 \+ 80 \+ 250/, /100 \+ 80 \+ 250/],
   ['live-capability-origin.test.ts', 'live-capability-origin.budget.test.ts', /small \* 1\.2/, /small \* 1\.2/],
   ['live-preview-probe-flood.test.ts', 'live-preview-probe-flood.budget.test.ts', /idleP95 \* 20/, /idleP95 \* 20/],
-  ['live-static-proxy.test.ts', 'live-static-proxy.budget.test.ts', /peakRss/, /peakRss/],
+  ['live-static-proxy.test.ts', 'live-static-proxy.budget.test.ts', /firstByteRss/, /firstByteRss/],
   ['memory-event-store.test.ts', 'memory-event-store.budget.test.ts', /P3: the resident completeness scan/, /P3: the resident completeness scan/],
   ['openspec-change-watcher-fs.test.ts', 'openspec-change-watcher-fs.budget.test.ts', /fires onChange within 1s when tasks\.md is written/, /waitFor\(\(\) => calls\.length >= 1, 1000\)/],
   ['openspec-poll-worker-dependencies.test.ts', 'openspec-poll-worker-dependencies.budget.test.ts', /toBeLessThan\(20\)/, /toBeLessThan\(20\)/],

@@ -219,7 +219,7 @@ export default defineConfig({
       //    is not a gate. That config collects a hand-listed set of pure
       //    config/predicate tests with no ambient deps.
       //    See change: upgrade-electron-runtime.
-      //  - BUDGET files (`src/**/*.budget.test.ts`) are the nightly budget
+      //  - BUDGET files (`*.budget.test.ts` under `src`) are the nightly budget
       //    lane's door into electron. Blocking runs exclude them
       //    (`BUDGET_TEST_EXCLUDE`), so this project collects nothing there.
       //    See change: migrate-budget-assertions (O7).

@@ -14,10 +14,12 @@
  *   - the P1 build-time bound (< 90 s) lives in `select-affected-tests-graph.budget.test.mjs`
  *     (nightly lane).
  */
+import fs from "node:fs";
+import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { decide } from "../test-selection/decide.mjs";
-import { buildIndex } from "./helpers/build-test-index.mjs";
+import { buildIndex, repoRoot } from "./helpers/build-test-index.mjs";
 
 let index;
 
