@@ -48,6 +48,10 @@ interface Props {
   title?: string;
   ariaLabel?: string;
   testId?: string;
+  /** Opaque backdrop: the underlay is rendered (focus + scroll state stay pinned) but not
+   *  visible, so a full-window panel does not let the launching surface tint through its edge.
+   *  See change: redesign-settings-ux-and-onboarding. */
+  opaqueBackdrop?: boolean;
 }
 
 export function RouteBackedOverlay({
@@ -58,6 +62,7 @@ export function RouteBackedOverlay({
   title,
   ariaLabel,
   testId,
+  opaqueBackdrop,
 }: Props) {
   // Rebuild only when the frozen location actually changes. An in-overlay
   // navigation must NOT churn this, or the underlay would remount (losing its
@@ -121,6 +126,7 @@ export function RouteBackedOverlay({
         size="full"
         flush
         testId={testId}
+        backdropClassName={opaqueBackdrop ? "bg-[var(--bg-primary)]" : undefined}
       >
         <OverlayDismissGuardContext.Provider value={guardApi}>
           {children}

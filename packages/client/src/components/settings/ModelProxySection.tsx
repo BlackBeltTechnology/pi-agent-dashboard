@@ -27,7 +27,7 @@ import {
 } from "../../lib/api/model-proxy-api.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { copyText } from "../../lib/util/clipboard.js";
-import { Advanced, BTN, CONTROL, Row } from "./kit/index.js";
+import { Advanced, BTN, CONTROL, Row, Section } from "./kit/index.js";
 import { ModelSelector } from "./ModelSelector.js";
 
 // ── Types ────────────────────────────────────────────────────────────────
@@ -78,14 +78,8 @@ function PreferredModelsEditor({ value, onChange, availableModels, availableSet 
 
   return (
     <div data-testid="preferred-models-editor">
-      <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
-        {i18nT("common.preferredModels", undefined, "Preferred Models")}{" "}
-        <span className="text-[var(--text-tertiary)]">
-          {i18nT("common.orderedFallbackFirstAvailable", undefined, "(ordered fallback — first available entry; supersedes Default Model)")}
-        </span>
-      </label>
       {value.length > 0 && (
-        <div className="bg-[var(--bg-secondary)] rounded border border-[var(--border-secondary)] mb-2">
+        <div className="divide-y divide-[var(--border-secondary)]">
           {value.map((fqid, idx) => {
             const slash = fqid.indexOf("/");
             const prov = slash > 0 ? fqid.slice(0, slash + 1) : "";
@@ -176,14 +170,8 @@ function ModelAliasesEditor({ value, onChange, availableModels }: ModelAliasesEd
 
   return (
     <div data-testid="model-aliases-editor">
-      <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
-        {i18nT("models.modelAliases", undefined, "Model Aliases")}{" "}
-        <span className="text-[var(--text-tertiary)]">
-          {i18nT("common.aliasShortNameToModel", undefined, "(map a short name to a fully-qualified model)")}
-        </span>
-      </label>
       {entries.length > 0 && (
-        <div className="bg-[var(--bg-secondary)] rounded border border-[var(--border-secondary)] mb-2">
+        <div className="divide-y divide-[var(--border-secondary)]">
           {entries.map((e, idx) => (
             <div
               key={idx}
@@ -483,8 +471,8 @@ export function ModelProxySection({ config, onChange, availableModels }: Props) 
   };
 
   return (
-    <div className="space-y-4">
-      {/* Master switch (kit Row) + the two addresses. See change: redesign-settings-ux-and-onboarding (10.4). */}
+    <>
+      <Section title={i18nT("settings.proxySharing", undefined, "Sharing")} testId="model-proxy-card">
       <Row
         label={i18nT("settings.proxyShare", undefined, "Share models with other apps")}
         testId="proxy-enabled"
@@ -533,21 +521,6 @@ export function ModelProxySection({ config, onChange, availableModels }: Props) 
             </button>
           </Row>
 
-          {/* Preferred Models (change: fix-and-prefer-model-proxy-resolution) */}
-          <PreferredModelsEditor
-            value={config.preferredModels ?? []}
-            onChange={(next) => onChange({ ...config, preferredModels: next.length > 0 ? next : undefined })}
-            availableModels={models}
-            availableSet={availableSet}
-          />
-
-          {/* Model Aliases */}
-          <ModelAliasesEditor
-            value={config.modelAliases ?? {}}
-            onChange={(next) => onChange({ ...config, modelAliases: Object.keys(next).length > 0 ? next : undefined })}
-            availableModels={models}
-          />
-
           <Advanced count={2}>
             <Row label={i18nT("settings.proxyExtraPort", undefined, "Extra port")} testId="proxy-second-port" keyName="modelProxy.secondPort" help={i18nT("settings.proxyExtraPortHelp", undefined, "Extra port for apps that can't use a /v1 path.")} note={secondPortError ?? undefined} noteTone="error">
               <input
@@ -577,6 +550,9 @@ export function ModelProxySection({ config, onChange, availableModels }: Props) 
               />
             </Row>
           </Advanced>
+
+          {/* Preferred models (change: fix-and-prefer-model-proxy-resolution) */}
+          {null}
 
           {/* API Keys */}
           <div>
@@ -665,6 +641,37 @@ export function ModelProxySection({ config, onChange, availableModels }: Props) 
           </div>
         </>
       )}
-    </div>
+    </Section>
+
+    {config.enabled && (
+      <>
+        {/* Ordered fallback list: first available entry wins. See change: fix-and-prefer-model-proxy-resolution. */}
+        <Section
+          title={i18nT("common.preferredModels", undefined, "Preferred models")}
+          testId="preferred-models-section"
+          help={i18nT("common.preferredModelsHelp", undefined, "Ordered fallback: the first entry with a credential answers. Overrides the Default model.")}
+        >
+          <PreferredModelsEditor
+            value={config.preferredModels ?? []}
+            onChange={(next) => onChange({ ...config, preferredModels: next.length > 0 ? next : undefined })}
+            availableModels={models}
+            availableSet={availableSet}
+          />
+        </Section>
+
+        <Section
+          title={i18nT("models.modelAliases", undefined, "Model aliases")}
+          testId="model-aliases-section"
+          help={i18nT("common.modelAliasesHelp", undefined, "Map a short name to a fully-qualified model.")}
+        >
+          <ModelAliasesEditor
+            value={config.modelAliases ?? {}}
+            onChange={(next) => onChange({ ...config, modelAliases: Object.keys(next).length > 0 ? next : undefined })}
+            availableModels={models}
+          />
+        </Section>
+      </>
+    )}
+  </>
   );
 }

@@ -4,3 +4,5 @@ Loading/error/refresh chrome + `ResourceReloadBanner` around `ResourceCardGrid`.
 
 New optional `cwd` prop; renders `<ResourcePageSectionSlot resourceType scope cwd>` above the grid (`scope` = surface, folder|global). See change: add-skill-atlas-screen.
 Forwards trust prompt `preselected`/`dashboardSource`. See change: mirror-dashboard-trust-to-pi.
+
+Forwards `layout` (`grid` | `list`) to `ResourceCardGrid`. See change: redesign-settings-ux-and-onboarding.

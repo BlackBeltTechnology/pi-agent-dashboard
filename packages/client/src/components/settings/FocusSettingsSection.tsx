@@ -8,7 +8,7 @@
 
 import { SettingsStatusPill } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { defaultFocusValue } from "@blackbelt-technology/pi-dashboard-shared/card-sections.js";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { useOfferedCardSections } from "../../lib/session/card-section-meta.js";
 import { useFocusActions, useFocusState } from "../../lib/state/CardSectionsContext.js";
@@ -22,6 +22,8 @@ export function FocusSettingsSection() {
   const offered = useOfferedCardSections();
   const ids = offered.map((m) => m.id);
   const detailsRef = useRef<HTMLDetailsElement>(null);
+  // The per-row editor stays out of sight until the profile's ⋮ menu asks for it (mock: sessions).
+  const [customizing, setCustomizing] = useState(false);
 
   const rowValue = (id: string): RowValue => {
     const v = focus.profile ? focus.profile.sections?.[id] : defaultFocusValue(id);
@@ -56,13 +58,13 @@ export function FocusSettingsSection() {
         <OverflowMenu
           label={i18nT("focus.profile", undefined, "Focus profile")}
           actions={[
-            { label: i18nT("focus.customizeAction", undefined, "Customize profile"), onSelect: () => { if (detailsRef.current) detailsRef.current.open = true; } },
+            { label: i18nT("focus.customizeAction", undefined, "Customize profile"), onSelect: () => { setCustomizing(true); if (detailsRef.current) detailsRef.current.open = true; } },
             { label: i18nT("focus.saveCurrent", undefined, "Save current as my profile"), onSelect: () => { if (actions.canWrite) actions.saveCurrent(ids); } },
             { label: i18nT("focus.reset", undefined, "Reset to default"), onSelect: () => { if (actions.canWrite && focus.custom) actions.reset(); } },
           ]}
         />
       </Row>
-      <details ref={detailsRef} data-testid="focus-customize" className="!py-0 rounded-lg border border-[var(--border-subtle)]">
+      <details ref={detailsRef} hidden={!customizing} data-testid="focus-customize" className="!py-0 rounded-lg border border-[var(--border-subtle)]">
         <summary className="focus-ring cursor-pointer px-3 py-2 text-[12px] font-semibold text-[var(--text-secondary)]">
           {i18nT("focus.customize", undefined, "Customize profile")}
         </summary>

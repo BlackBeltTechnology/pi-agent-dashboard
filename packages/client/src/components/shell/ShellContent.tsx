@@ -73,7 +73,7 @@ export interface ShellContentRenderers {
   /** `frozen` is true when this tree is a route-backed overlay UNDERLAY, so
    *  the renderer must not consult live route matches. */
   renderSession: (sessionId: string, frozen: boolean) => ReactNode;
-  renderLanding: () => ReactNode;
+  renderLanding: (frozen?: boolean) => ReactNode;
   /** The not-found / ambiguous state of an unresolved `/session/:id` URL.
    *  See change: add-session-ui-deep-links-for-agents. */
   renderSessionNotFound?: (info: { id: string; candidates?: string[]; lookupFailed?: boolean; onRetry: () => void }) => ReactNode;
@@ -228,5 +228,5 @@ export function ShellContent({ variant, frozen = false, sessionRoute, ...render 
   if (folderHomeCwd && free) return <>{render.renderFolderHome(folderHomeCwd)}</>;
 
   const session = sessionId ? render.renderSession(sessionId, frozen) : null;
-  return <>{session ?? render.renderLanding()}</>;
+  return <>{session ?? render.renderLanding(frozen)}</>;
 }

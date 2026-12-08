@@ -13,11 +13,18 @@ export function LibraryPage() {
   // Skill Atlas is the skill-atlas add-on's screen: its button exists only while the add-on is enabled and loaded.
   const atlasOn = pluginRows.some((r) => r.id === "skill-atlas" && r.status?.enabled !== false && r.status?.loaded === true);
 
+  // Counts come from the same payload the list renders (mock `settings-library` tabs).
+  const countOf = (id: ResourcePageId): number => {
+    const d = piResources.data;
+    if (!d) return 0;
+    const key = id === "themes" ? "themes" : id;
+    return (d.local?.[key as keyof typeof d.local]?.length ?? 0) + (d.global?.[key as keyof typeof d.global]?.length ?? 0);
+  };
   const labels: Record<string, string> = {
-    skills: t("common.skills", undefined, "Skills"),
-    agents: t("common.agents", undefined, "Agents"),
-    prompts: t("session.prompts", undefined, "Prompts"),
-    themes: t("settings.terminalThemes", undefined, "Terminal themes"),
+    skills: `${t("common.skills", undefined, "Skills")} ${countOf("skills")}`,
+    agents: `${t("common.agents", undefined, "Agents")} ${countOf("agents")}`,
+    prompts: `${t("session.prompts", undefined, "Prompts")} ${countOf("prompts")}`,
+    themes: `${t("settings.terminalThemes", undefined, "Terminal themes")} ${countOf("themes")}`,
   };
   return (
     <>
@@ -27,13 +34,17 @@ export function LibraryPage() {
         active={libraryTab}
         basePath="/settings/library"
       />
-      {libraryTab === "skills" && atlasOn && (
-        <div className="mb-3 flex justify-end">
+      <div className="mb-2 flex min-h-[24px] items-center gap-1.5">
+        <h3 className="text-[13px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+          {labels[libraryTab] ?? ""}
+        </h3>
+        <span className="flex-1" />
+        {libraryTab === "skills" && atlasOn && (
           <button type="button" className={BTN} data-testid="library-skill-atlas" onClick={() => requestRailNavigate("/atlas")}>
             {t("settings.skillAtlas", undefined, "Skill Atlas")}
           </button>
-        </div>
-      )}
+        )}
+      </div>
       {libraryTab === "themes" && (
         <div className="mb-3">
           <SettingsNotice
@@ -52,6 +63,7 @@ export function LibraryPage() {
         error={piResources.error}
         refresh={piResources.refresh}
         activation={resourceActivation}
+        layout="list"
       />
     </>
   );

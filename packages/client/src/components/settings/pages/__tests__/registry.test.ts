@@ -208,7 +208,8 @@ describe("19.16 AE16 page header sentences", () => {
   it.each(SETTINGS_PAGES.map((p) => [p.id, p.description] as const))("%s: one sentence of at most 90 characters", (_id, d) => {
     expect(d.length).toBeLessThanOrEqual(90);
     expect(d.endsWith(".")).toBe(true);
-    expect((d.match(/\./g) ?? []).length).toBe(1);
+    // One sentence: dots inside a path (~/.pi/agent/settings.json) do not start a new one.
+    expect((d.match(/\.(?:\s|$)/g) ?? []).length).toBe(1);
   });
 });
 

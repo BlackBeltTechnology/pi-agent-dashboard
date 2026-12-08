@@ -11,7 +11,7 @@ Files in this directory. One row per source file. See change: redesign-settings-
 | `ItemRow.tsx` | `ItemRow` entity row (S4/S5): icon, title, ONE meta line, status pill, primary action, toggle, ⋮ menu. Group named by title. |
 | `OptionCard.tsx` | `OptionCard` radio card: title + one summary line (`aria-describedby`); details only when selected (S7). |
 | `OverflowMenu.tsx` | `OverflowMenu` ⋮ menu, trigger `More actions for <label>`, Esc/outside press close. Exports `MenuAction`. |
-| `PageHeader.tsx` | `PageHeader` title + one sentence (S9); `actionsRef` slot where `PageActions` portals the page primary action. |
+| `PageHeader.tsx` | `PageHeader` title + one sentence (S9); `descriptionHelp` renders the "?" right after that sentence (page context lives here, not in a standalone banner); `actionsRef` slot where `PageActions` portals the page primary action. |
 | `Row.tsx` | `Row` setting row (S1/S2): label + HelpTip + status left, control right, one-line `note`. Exports `NoteTone`; `FlashCtx` (search pulse) file-local; `kit/index.ts` re-exports `Row` only. See change: redesign-settings-ux-and-onboarding. |
 | `Section.tsx` | `Section` (S3): uppercase title + `?` + bordered card with dividers; region named by title. |
 | `Segmented.tsx` | `Segmented` radiogroup for 2-4 choices. |

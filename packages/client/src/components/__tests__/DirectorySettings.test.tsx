@@ -129,6 +129,19 @@ describe("DirectorySettings", () => {
     expect(screen.getByRole("button", { name: /Session cards/ }).getAttribute("aria-current")).toBe("page");
   });
 
+  // See change: redesign-settings-ux-and-onboarding (folder page header carries the mock's help tip).
+  it("AE57: the Session cards header has a help tip explaining folder overrides", () => {
+    renderAt("session-cards");
+    const help = screen.getByRole("button", { name: "About Folder card settings" });
+    fireEvent.click(help);
+    expect(screen.getByTestId("settings-help-tip").textContent).toContain("Rows left on Global follow the global page.");
+  });
+
+  it("AE57: a folder page without help copy has no header help tip", () => {
+    renderAt("library", "skills");
+    expect(screen.queryByRole("button", { name: "About Folder card settings" })).toBeNull();
+  });
+
   it("renders the Add-ons surface on the add-ons page", async () => {
     renderAt("add-ons");
     // The folder Add-ons page is a lazy chunk.

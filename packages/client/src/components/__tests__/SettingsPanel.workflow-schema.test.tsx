@@ -55,9 +55,15 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+/** The schema block lives under the page's Advanced disclosure (mock `settings-openspec`). */
+async function openAdvanced() {
+  fireEvent.click(await screen.findByRole("button", { name: /Advanced/ }));
+}
+
 describe("SettingsPanel — OpenSpec Workflow Schema section", () => {
   it("#F5 the default switch is a draft: no request until Save, then PUT /api/config", async () => {
     render(<SettingsPanel />);
+    await openAdvanced();
     const sw = await screen.findByRole("switch", { name: /default for new projects/i });
     expect(sw.getAttribute("aria-checked")).toBe("false");
     expect(screen.queryByTestId("save-btn")).toBeNull();
@@ -81,6 +87,7 @@ describe("SettingsPanel — OpenSpec Workflow Schema section", () => {
         <SettingsPanel />
       </OpenSpecMapContext.Provider>,
     );
+    await openAdvanced();
     fireEvent.click(await screen.findByTestId("workflow-schema-enable-/repo/a"));
     fireEvent.click(await screen.findByTestId("workflow-schema-confirm-action"));
     await waitFor(() => expect(schemaPosts).toBe(1));
@@ -102,7 +109,9 @@ describe("SettingsPanel — OpenSpec Workflow Schema section", () => {
       </OpenSpecMapContext.Provider>
     );
     const { rerender } = render(ui(new Map()));
+    // The `#workflow-schema` deep link opens the Advanced disclosure it lives in.
     await screen.findByRole("switch", { name: /default for new projects/i });
+    expect(screen.getByRole("button", { name: /Advanced/ }).getAttribute("aria-expanded")).toBe("true");
     expect(screen.queryByText("Opened from folder")).toBeNull();
 
     rerender(ui(hydrated));

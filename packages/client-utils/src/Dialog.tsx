@@ -44,6 +44,9 @@ interface DialogProps {
    *  false (the ✕ always renders there). See change:
    *  fix-flush-dialog-scroll-and-close-collision. */
   showClose?: boolean;
+  /** Extra classes on the backdrop layer (e.g. an opaque surface for a full-window panel
+   *  whose underlay must not show through). See change: redesign-settings-ux-and-onboarding. */
+  backdropClassName?: string;
   children: ReactNode;
 }
 
@@ -74,6 +77,7 @@ export function Dialog({
   ariaLabel,
   flush = false,
   showClose = false,
+  backdropClassName,
   children,
 }: DialogProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -109,7 +113,7 @@ export function Dialog({
     <DialogPortal>
       <div className="fixed inset-0 z-dialog flex items-center justify-center">
         <div
-          className="absolute inset-0 bg-[var(--bg-overlay)]"
+          className={`absolute inset-0 bg-[var(--bg-overlay)] ${backdropClassName ?? ""}`}
           onClick={onClose}
           data-testid={testId ? `${testId}-overlay` : undefined}
         />

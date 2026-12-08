@@ -91,11 +91,11 @@ async function mount(settings: Record<string, unknown>, over: { raw?: string; sa
       <PiSettingsPage load={load} save={save as never} migrate={vi.fn()} loadCatalogue={vi.fn().mockResolvedValue({ status: "ok", rows: [] })} JsonEditor={TextareaEditor} />
     </Shell>,
   );
-  await waitFor(() => expect(r.getByTestId("pi-settings-field-steeringMode-all")).toBeTruthy());
+  await waitFor(() => expect(r.getByTestId("pi-settings-field-steeringMode")).toBeTruthy());
   return { ...r, save, load };
 }
 type R = Awaited<ReturnType<typeof mount>>;
-const pick = (r: R, key: string, value: string) => fireEvent.click(r.getByTestId(`pi-settings-field-${key}-${value}`));
+const pick = (r: R, key: string, value: string) => fireEvent.change(r.getByTestId(`pi-settings-field-${key}`), { target: { value } });
 const tab = (r: R, id: "form" | "json") => fireEvent.click(r.getByTestId(`pi-settings-mode-${id}`));
 const editor = (r: R) => r.getByTestId("json-editor") as HTMLTextAreaElement;
 const type = (r: R, text: string) => fireEvent.change(editor(r), { target: { value: text } });
@@ -155,7 +155,7 @@ describe("19.65 AE65 the pi page saves through the Save bar", () => {
     type(r, '{ "a": 1,, }');
     tab(r, "form");
     expect(r.getByTestId("pi-settings-fix-json-first").textContent).toContain("Fix the JSON first");
-    expect(r.getByTestId("pi-settings-field-steeringMode-all").matches(":disabled")).toBe(true);
+    expect(r.getByTestId("pi-settings-field-steeringMode").matches(":disabled")).toBe(true);
     tab(r, "json");
     expect(editor(r).value).toBe('{ "a": 1,, }');
   });

@@ -3150,8 +3150,8 @@ export default function App() {
     // Embed: desktop shows the embed home in the content area; the mobile list
     // panel already shows it, so the (off-screen) detail panel renders nothing
     // rather than a second copy.
-    renderLanding: () => embed ? (isMobile ? null : <EmbedHome navigate={navigate} />) : (
-      <LandingPage navigate={navigate} />
+    renderLanding: (frozen) => embed ? (isMobile ? null : <EmbedHome navigate={navigate} />) : (
+      <LandingPage navigate={navigate} frozen={frozen} />
     ),
   };
 
@@ -3666,6 +3666,7 @@ export default function App() {
             onDismiss={dismissOverlay}
             ariaLabel="Folder settings"
             testId="folder-settings-overlay"
+            opaqueBackdrop
           >
             <DirectorySettings
               cwd={folderSettingsCwd}
@@ -3726,6 +3727,7 @@ export default function App() {
             onDismiss={dismissOverlay}
             ariaLabel="Settings"
             testId="settings-overlay"
+            opaqueBackdrop
           >
             <SettingsPanel availableModels={(() => {
           const seen = new Set<string>();

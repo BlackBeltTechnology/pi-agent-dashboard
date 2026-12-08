@@ -549,19 +549,6 @@ export function PairedDevicesSection() {
   return (
     <div className="space-y-2">
       {error && <div className="text-sm text-[var(--danger,#ef4444)]">{error}</div>}
-      {stage === "closed" && (
-        <div>
-          <button
-            type="button"
-            className="text-sm text-[var(--accent)] hover:underline"
-            onClick={() => {
-              void openCreate();
-            }}
-          >
-            {i18nT("settings.createMcpToken", undefined, "Create token for an MCP client")}
-          </button>
-        </div>
-      )}
       {stage === "label" && (
         <div className="space-y-2" data-testid="create-token-form">
           <div className="flex items-center gap-2">
@@ -699,6 +686,20 @@ export function PairedDevicesSection() {
               {unpairError?.id === d.id && <SettingsActionError id={`unpair-err-${d.id}`} testId="unpair-error">{unpairError.message}</SettingsActionError>}
             </div>
           ))}
+        </div>
+      )}
+      {stage === "closed" && (
+        <div>
+          <button
+            type="button"
+            data-testid="create-token-open"
+            className="focus-ring inline-flex min-h-[32px] items-center rounded px-1.5 text-[13px] font-semibold text-[var(--accent-primary)] hover:bg-[var(--bg-hover)]"
+            onClick={() => {
+              void openCreate();
+            }}
+          >
+            {i18nT("settings.createMcpToken", undefined, "Create token for an MCP client")}
+          </button>
         </div>
       )}
       {confirmId && (() => {

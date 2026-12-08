@@ -320,6 +320,7 @@ export function FolderActionsMenu({ cwd, items, open, onOpenChange, radioGroup }
         if (groupItems.length === 0) return null;
         return (
           <div key={group} data-testid={`folder-menu-group-${group}`}>
+            {group === "__last" && <div aria-hidden="true" className="mx-1 my-1 h-px bg-[var(--border-subtle)]" />}
             {group !== "__first" && group !== "__last" && (
               <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
                 {GROUP_LABELS[group]}
@@ -370,7 +371,7 @@ export function FolderActionsMenu({ cwd, items, open, onOpenChange, radioGroup }
                     size={0.6}
                     className={`shrink-0 ${toneIconClass(item.tone, { disabled: !!item.disabled })}`.trim()}
                   />
-                  <span className="truncate">{item.label}</span>
+                  <span className={`truncate ${item.id === FIRST_ITEM_ID ? "font-semibold text-[var(--text-primary)]" : ""}`}>{item.label}</span>
                   {item.badge && (
                     <span
                       data-testid={`folder-menu-badge-${item.id}`}
@@ -382,6 +383,7 @@ export function FolderActionsMenu({ cwd, items, open, onOpenChange, radioGroup }
                 </button>
               ),
             )}
+            {group === "__first" && <div aria-hidden="true" className="mx-1 my-1 h-px bg-[var(--border-subtle)]" />}
           </div>
         );
       })}

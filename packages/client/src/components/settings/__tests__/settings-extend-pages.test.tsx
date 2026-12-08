@@ -91,7 +91,8 @@ describe("19.32 AE32 Library page holds global resources as tabs", () => {
   it("tabs Skills, Agents, Prompts, Terminal themes; rail has no Skills/Agents/Prompts/Themes/Skill Atlas item", async () => {
     await open("/settings/library");
     const tabs = await screen.findByRole("tablist", { name: "Library" });
-    expect(within(tabs).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Skills", "Agents", "Prompts", "Terminal themes"]);
+    // The mock puts the count on each tab (`Skills 4`), so match the label prefix.
+    expect(within(tabs).getAllByRole("tab").map((t) => t.textContent?.replace(/ \d+$/, ""))).toEqual(["Skills", "Agents", "Prompts", "Terminal themes"]);
     const rail = within(screen.getByTestId("settings-nav-rail"));
     for (const name of ["Skills", "Agents", "Prompts", "Themes", "Skill Atlas"]) {
       expect(rail.queryByRole("button", { name })).toBeNull();
@@ -101,7 +102,7 @@ describe("19.32 AE32 Library page holds global resources as tabs", () => {
   it("an old /settings/agents URL selects the Agents tab and keeps it canonical", async () => {
     await open("/settings/agents");
     await waitFor(() => expect(window.location.pathname).toBe("/settings/library/agents"));
-    expect((await screen.findByRole("tab", { name: "Agents" })).getAttribute("aria-selected")).toBe("true");
+    expect((await screen.findByTestId("settings-tab-agents")).getAttribute("aria-selected")).toBe("true");
   });
 
   it("Terminal themes tab says terminal themes do not change this dashboard", async () => {

@@ -56,9 +56,11 @@ interface Props {
   activation: ResourceActivationController;
   /** Folder cwd on the folder surface (forwarded to `resource-page-section`). See change: add-skill-atlas-screen. */
   cwd?: string;
+  /** Settings › Library asks for the compact row list; every other surface keeps the grid. */
+  layout?: "grid" | "list";
 }
 
-export function ScopedResourceGrid({ page, data, isLoading, error, refresh, activation, cwd }: Props) {
+export function ScopedResourceGrid({ page, data, isLoading, error, refresh, activation, cwd, layout }: Props) {
   const [, navigate] = useLocation();
   // The scope PRESET, read off the route rather than passed down, so the two
   // entry points cannot disagree about what "folder scope" means. Inside a
@@ -84,6 +86,7 @@ export function ScopedResourceGrid({ page, data, isLoading, error, refresh, acti
       globalPill={!isFolderScoped}
       onViewFile={(filePath, title) => navigate(buildPiResourceFileUrl(filePath, title))}
       cwd={isFolderScoped ? cwd : undefined}
+      layout={layout}
     />
   );
 }

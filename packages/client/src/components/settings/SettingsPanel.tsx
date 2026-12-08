@@ -207,9 +207,14 @@ export function SettingsPanel(props: SettingsPanelProps) {
             body
           ) : (
             <div ref={c.settingsPaneRef} className="flex-1 min-h-0 overflow-y-auto">
-              <div className="p-4 space-y-6 max-w-3xl">
+              <div className="w-full max-w-[760px] px-8 py-5">
                 {pageDef && (
-                  <PageHeader title={pageTitle} description={pageDef.description} actionsRef={setActionsEl} />
+                  <PageHeader
+                    title={pageTitle}
+                    description={pageDef.description}
+                    descriptionHelp={pageDef.descriptionHelp && t(pageDef.descriptionHelp.key, undefined, pageDef.descriptionHelp.text)}
+                    actionsRef={setActionsEl}
+                  />
                 )}
                 {body}
               </div>
@@ -259,7 +264,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
               {isPhone ? (
                 <PhonePageBar group={groupLabel} title={pageTitle} onBack={() => setPhoneList(true)} />
               ) : (
-                <div data-testid="settings-header" className="flex items-center gap-3 p-4 border-b border-[var(--border-primary)] shrink-0">
+                <div data-testid="settings-header" className="flex items-center gap-3 px-4 py-3 border-b border-[var(--border-primary)] shrink-0">
                   <button
                     type="button"
                     onClick={() => c.requestBack()}

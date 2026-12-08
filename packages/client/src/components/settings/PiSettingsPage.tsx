@@ -43,6 +43,7 @@ import {
 } from "../../lib/api/pi-settings-api.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { buildScopeCatalogue, type ScopeCatalogue, sameScopeEntries } from "../../lib/model-scope.js";
+import { CONTROL, Section } from "./kit/index.js";
 import { ModelScopeEditor, type ScopeDraft } from "./ModelScopeEditor.js";
 import { type LegacyAction, type LegacyQueue, PiLegacyCredentialsWarning } from "./PiLegacyCredentialsWarning.js";
 import { type PiSettingsJsonEditorProps, PiSettingsJsonPane } from "./PiSettingsJsonPane.js";
@@ -770,29 +771,15 @@ export function PiSettingsPage({
   };
 
   /**
-   * Rows of one category. The `notices.*` rows sit together under a "Notices"
-   * sub-heading; Updates and privacy carries the attribution-headers info line
-   * where the removed telemetry row was. See change: update-pi-core-1-7-adopt-apis.
+   * Rows of one category, flat: every category is ONE card with no sub-headings
+   * (the mock has no one-off category heading); Updates and privacy carries the
+   * attribution-headers info line where the removed telemetry row was.
+   * See change: redesign-settings-ux-and-onboarding, update-pi-core-1-7-adopt-apis.
    */
   const renderCategoryRows = (categoryId: string, rows: RowModel[]): ReactNode => {
-    const isNotice = (r: RowModel) => r.kind === "typed" && r.key.startsWith(NOTICES_PREFIX);
     const out: ReactNode[] = [];
     for (let i = 0; i < rows.length; i += 1) {
       const r = rows[i];
-      if (isNotice(r)) {
-        const group: RowModel[] = [];
-        while (i < rows.length && isNotice(rows[i])) group.push(rows[i++]);
-        i -= 1;
-        out.push(
-          <div key="notices-group" role="group" aria-labelledby="pi-settings-subgroup-notices" data-testid="pi-settings-subgroup-notices">
-            <h4 id="pi-settings-subgroup-notices" className="pt-2 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
-              {i18nT("piSettings.subgroup.notices", undefined, "Notices")}
-            </h4>
-            {group.map(renderRow)}
-          </div>,
-        );
-        continue;
-      }
       out.push(renderRow(r));
       if (categoryId === "updates" && r.key === "collapseChangelog" && q === "" && !changedOnly) {
         out.push(
@@ -813,9 +800,6 @@ export function PiSettingsPage({
 
   return (
     <section data-testid="pi-settings-page" className="space-y-3">
-      <p className="text-xs text-[var(--text-tertiary)]">
-        {i18nT("piSettings.subtitle", undefined, "pi's own global settings file (~/.pi/agent/settings.json).")}
-      </p>
       <ModeTabs mode={mode} onSelect={selectMode} />
       {loaded?.parseError && (
         <Banner testId="pi-settings-parse-error" tone="warning">
@@ -843,9 +827,9 @@ export function PiSettingsPage({
               placeholder={i18nT("piSettings.filterPlaceholder", undefined, "Filter settings by name, key or description")}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="w-72 max-w-full rounded border border-[var(--border-secondary)] bg-[var(--bg-tertiary)] px-2 py-1 text-xs"
+              className={`${CONTROL} min-w-[220px] flex-1 placeholder:text-[var(--text-secondary)]`}
             />
-            <label className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
+            <label className="flex items-center gap-1.5 text-[13px] text-[var(--text-secondary)]">
               <input type="checkbox" data-testid="pi-settings-changed-only" checked={changedOnly} onChange={(e) => setChangedOnly(e.target.checked)} />
               {i18nT("piSettings.changedOnly", undefined, "Set or changed only")}
             </label>
@@ -858,7 +842,7 @@ export function PiSettingsPage({
                   type="button"
                   data-testid={`pi-settings-jump-${c.id}`}
                   onClick={() => jumpTo(c.id)}
-                  className="rounded-full border border-[var(--border-secondary)] px-2.5 py-0.5 text-[11px] text-[var(--text-secondary)]"
+                  className="focus-ring rounded-full border border-[var(--border-secondary)] px-3 py-1 text-[12px] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
                 >
                   {i18nT(`piSettings.category.${c.id}`, undefined, c.label)}
                 </button>
@@ -873,17 +857,21 @@ export function PiSettingsPage({
             </p>
           )}
           {visibleCategories.map((c) => (
-            <section key={c.id} id={`pi-settings-cat-${c.id}`} data-testid={`pi-settings-category-${c.id}`} className="rounded border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2">
-              <h3 className="flex items-baseline gap-2 text-xs font-semibold text-[var(--text-primary)]">
-                {i18nT(`piSettings.category.${c.id}`, undefined, c.label)}
-                {filtering && (
-                  <span data-testid={`pi-settings-category-count-${c.id}`} className="font-normal text-[var(--text-tertiary)]">
-                    {i18nT("piSettings.matchCount", { n: c.matching, total: c.total }, `${c.matching} of ${c.total}`)}
-                  </span>
-                )}
-              </h3>
-              {renderCategoryRows(c.id, c.rows)}
-            </section>
+            <div key={c.id} id={`pi-settings-cat-${c.id}`}>
+              <Section
+                title={i18nT(`piSettings.category.${c.id}`, undefined, c.label)}
+                testId={`pi-settings-category-${c.id}`}
+                actions={
+                  filtering ? (
+                    <span data-testid={`pi-settings-category-count-${c.id}`} className="text-[12px] text-[var(--text-secondary)]">
+                      {i18nT("piSettings.matchCount", { n: c.matching, total: c.total }, `${c.matching} of ${c.total}`)}
+                    </span>
+                  ) : undefined
+                }
+              >
+                {renderCategoryRows(c.id, c.rows)}
+              </Section>
+            </div>
           ))}
           <details data-testid="pi-settings-managed-list" className="rounded border border-[var(--border-primary)] px-3 py-2 text-xs text-[var(--text-secondary)]">
             <summary className="cursor-pointer">{i18nT("piSettings.managedTitle", undefined, "Managed by the dashboard (read-only)")}</summary>
@@ -938,14 +926,6 @@ export function PiSettingsPage({
         </Banner>
       )}
       <Feedback conflict={conflict} fieldErrors={fieldErrors} error={error} status={status} onReload={() => void reloadFromDisk()} />
-      <Banner testId="pi-settings-notes" tone="info">
-        <span data-testid="pi-settings-reload-note">
-          {i18nT("piSettings.reloadNote", undefined, "Saving reloads running sessions so changes take effect right away.")}
-        </span>{" "}
-        <span data-testid="pi-settings-scope-note">
-          {i18nT("piSettings.scopeNote", undefined, "Edits the global file only — a project .pi/settings.json may override these values at runtime.")}
-        </span>
-      </Banner>
     </section>
   );
 }

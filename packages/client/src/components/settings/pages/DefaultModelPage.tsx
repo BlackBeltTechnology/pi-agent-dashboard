@@ -133,7 +133,16 @@ export function DefaultModelPage() {
         )}
       </KitSection>
       {rolesRow && rolesOn && (
-        <KitSection title={t("settings.roles", undefined, "Roles")} testId="roles-card" flush>
+        <KitSection
+          title={t("settings.roles", undefined, "Roles")}
+          testId="roles-card"
+          help={t(
+            "settings.rolesHelp",
+            undefined,
+            "Every role uses the Default model until you pick a model for it.",
+          )}
+          flush
+        >
           <div data-testid="plugin-page-body-roles">
             <PluginSettingsPageProvider pluginId={rolesRow.id}>
               <SettingsSectionByPluginSlot pluginId={rolesRow.id} />

@@ -9,6 +9,8 @@ import { Icon } from "@mdi/react";
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { t as i18nT } from "../../../lib/i18n/i18n.js";
+import { roads } from "../../../lib/remote-access/steps.js";
+import { useRemoteAccessSnapshot } from "../../../lib/remote-access/use-remote-access-snapshot.js";
 import { AllowedHostsSection } from "../AllowedHostsSection.js";
 import { Advanced, BTN, BTN_PRIMARY, CONTROL, HelpTip, OptionCard, OverflowMenu, Row, Section } from "../kit/index.js";
 import { applyPreset, type PresetId, presetChanges, presetFromConfig, signInConfigured, TRUST_PRESETS } from "../trust-presets.js";
@@ -25,15 +27,19 @@ type Tone = "success" | "info" | "warning" | "neutral";
 interface Layer { id: string; name: string; tone: Tone; pill: string; why: string; to: SettingsPageId }
 
 /** Effective posture, derived from the SAVED config (never the draft). */
-function posture(saved: PresetId, o: { hostGate: string; signIn: boolean; gateOn: boolean; csp: string; localProof: boolean }): Layer[] {
+function posture(saved: PresetId, o: { hostGate: string; signIn: boolean; gateOn: boolean; csp: string; localProof: boolean; tunnel: "on" | "off" | "loading" | "unknown" }): Layer[] {
   const phone = saved === "phone";
   const any = saved === "anywhere";
+  // The tunnel layers reflect what is running, not only what is configured: Remote access reads the same live state.
+  const down = any && o.tunnel === "off";
+  const checking = any && o.tunnel === "loading";
+  const reach = any && !down && !checking;
   return [
     { id: "local-proof", name: "This browser is proven local", tone: o.localProof ? "success" : "warning", pill: o.localProof ? "Yes" : "No", why: o.localProof ? "You opened the dashboard with pi-dashboard open, so local control works here." : "Run pi-dashboard open on this computer to unlock local control in this browser.", to: "security-overview" },
     { id: "host-check", name: "Host check", tone: o.hostGate === "enforce" ? "success" : "warning", pill: o.hostGate === "enforce" ? "Enforced" : "Report only", why: o.hostGate !== "enforce" ? "Unknown host names are logged, not refused." : phone ? "Only localhost, this network's address and *.local are admitted. Anything else gets refused." : any ? "Only the tunnel address and localhost are admitted." : "Only localhost is admitted. Other host names get refused.", to: "security-overview" },
-    { id: "reachable", name: "Reachable from", tone: any ? "warning" : phone ? "info" : "success", pill: any ? "Anywhere" : phone ? "This network" : "This computer", why: any ? "Anyone with the link can reach the sign-in page." : phone ? "Devices on this network can reach the pairing page." : "Nothing outside this computer can connect.", to: "server" },
+    { id: "reachable", name: "Reachable from", tone: checking ? "neutral" : reach ? "warning" : phone ? "info" : "success", pill: checking ? "Checking…" : reach ? "Anywhere" : phone ? "This network" : "This computer", why: checking ? "Reading whether the tunnel is running." : down ? "The tunnel is set up but not running, so nothing outside this computer can connect right now." : any ? "Anyone with the link can reach the sign-in page." : phone ? "Devices on this network can reach the pairing page." : "Nothing outside this computer can connect.", to: "server" },
     { id: "devices", name: "Devices", tone: phone || any ? "info" : "neutral", pill: phone || any ? "Pair each device" : "Not needed", why: phone || any ? "Each new device needs a one-time code you approve." : "No other device can ask to join.", to: "devices" },
-    { id: "tunnel", name: "Tunnel", tone: any ? "info" : "neutral", pill: any ? "On" : "Off", why: any ? "The public link appears on Remote access when it is online." : "No public link exists.", to: "remote-access" },
+    { id: "tunnel", name: "Tunnel", tone: down ? "warning" : checking ? "neutral" : any ? "info" : "neutral", pill: down ? "Set up, not running" : checking ? "Checking…" : any ? "On" : "Off", why: down ? "The tunnel is turned on in settings but is not connected, so there is no link right now. Remote access shows Off until it connects." : any ? "The public link appears on Remote access when it is online." : "No public link exists.", to: "remote-access" },
     { id: "tunnel-signin", name: "Sign-in for the tunnel", tone: any ? (o.signIn ? "success" : "warning") : "neutral", pill: any ? (o.signIn ? "Set up" : "Not set up") : "Not needed", why: any ? "The tunnel is only reachable behind sign-in." : "Only matters when the tunnel is on.", to: "remote-access" },
     { id: "folder-access", name: "Folder access", tone: o.gateOn ? "success" : "warning", pill: o.gateOn ? "Asking first" : "Not asking", why: o.gateOn ? "Agents ask before touching folders outside their project." : "Agents can touch folders outside their project without asking.", to: "folder-access" },
     { id: "csp-status", name: "Content security", tone: "neutral", pill: o.csp, why: o.csp === "Enforced" ? "Browser script rules are enforced." : "Browser script rules are logged, not blocked. Fine for everyday use.", to: "security-overview" },
@@ -110,6 +116,8 @@ export function SecurityOverviewPage() {
     return () => { off = true; };
   }, []);
 
+  const { snapshot } = useRemoteAccessSnapshot(true, false);
+  const tunnel = roads(snapshot).internet.state;
   const rows = presetChanges(saved, sel);
   const layers = posture(saved, {
     hostGate: original.hostGate?.mode ?? "enforce",
@@ -117,6 +125,7 @@ export function SecurityOverviewPage() {
     gateOn: (original.agentPathGate?.enabled ?? true) && original.agentPathGateEnvOverride !== "off",
     csp: (config.trustedTypesEnvOverride ?? original.security?.trustedTypes) === "enforce" ? "Enforced" : "Report only",
     localProof,
+    tunnel,
   });
   const go = (to: SettingsPageId) => navigate(settingsPath({ page: to, sub: null }));
 
@@ -130,7 +139,9 @@ export function SecurityOverviewPage() {
         <div role="radiogroup" aria-label={i18nT("settings.securityOverviewPage.whoCanReachThisDashboard", undefined, "Who can reach this dashboard")} className="flex flex-col gap-2">
           {TRUST_PRESETS.map((p) => (
             <OptionCard key={p.id} testId={`preset-${p.id}`} selected={sel === p.id} icon={ICONS[p.id]} title={p.title} summary={p.summary}
-              badge={saved === p.id ? <SettingsStatusPill tone="success">{i18nT("settings.securityOverviewPage.inUse", undefined, "In use")}</SettingsStatusPill> : undefined}
+              badge={saved === p.id ? (p.id === "anywhere" && tunnel === "off"
+                ? <SettingsStatusPill tone="warning">{i18nT("settings.securityOverviewPage.setUpNotRunning", undefined, "Set up, not running")}</SettingsStatusPill>
+                : <SettingsStatusPill tone="success">{i18nT("settings.securityOverviewPage.inUse", undefined, "In use")}</SettingsStatusPill>) : undefined}
               details={<ul className="list-disc pl-4">{p.changes.map((c) => <li key={c}>{c}</li>)}</ul>}
               onSelect={() => update((c) => applyPreset(c, p.id))} />
           ))}

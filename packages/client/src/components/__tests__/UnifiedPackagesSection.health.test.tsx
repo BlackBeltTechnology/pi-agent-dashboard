@@ -100,7 +100,7 @@ describe("UnifiedPackagesSection — Issues tab", () => {
 		healthResponses = [bigIssues];
 		plugins = [pluginRow];
 		render(<UnifiedPackagesSection />);
-		await waitFor(() => expect(screen.getByTestId("addons-tab-issues").textContent).toBe("⚠ 7"));
+		await waitFor(() => expect(screen.getByTestId("addons-tab-issues").textContent).toBe("7"));
 		expect(screen.queryByTestId("pkg-health-badge")).toBeNull();
 		// not above the list: nothing health-related outside the tab until it is open
 		expect(screen.queryByTestId("package-health-panel")).toBeNull();
@@ -136,7 +136,7 @@ describe("UnifiedPackagesSection — Issues tab", () => {
 	// test-plan #F15
 	it("Apply posts one cleanup, refreshes the catalog and the count, and shows the restart banner", async () => {
 		render(<UnifiedPackagesSection />);
-		await waitFor(() => expect(screen.getByTestId("addons-tab-issues").textContent).toBe("⚠ 2"));
+		await waitFor(() => expect(screen.getByTestId("addons-tab-issues").textContent).toBe("2"));
 		openIssues();
 		await screen.findByTestId("package-health-panel");
 		fireEvent.click(screen.getByRole("checkbox", { name: /Remove npm:gone/ }));
@@ -163,7 +163,7 @@ describe("UnifiedPackagesSection — Issues tab", () => {
 		plugins = [pluginRow];
 		arrange();
 		render(<UnifiedPackagesSection />);
-		await waitFor(() => expect(screen.getByTestId("addons-tab-issues").textContent).toBe("⚠ 1"));
+		await waitFor(() => expect(screen.getByTestId("addons-tab-issues").textContent).toBe("1"));
 		openIssues();
 		await screen.findByTestId("addons-issue-plugin-apple-tools");
 		expect(screen.queryByTestId("package-health-panel")).toBeNull();
@@ -173,7 +173,7 @@ describe("UnifiedPackagesSection — Issues tab", () => {
 	// CodeRabbit (#970): the restart notice must not vanish when the user switches tabs.
 	it("keeps the restart notice after switching away from the Issues tab and back", async () => {
 		render(<UnifiedPackagesSection />);
-		await waitFor(() => expect(screen.getByTestId("addons-tab-issues").textContent).toBe("⚠ 2"));
+		await waitFor(() => expect(screen.getByTestId("addons-tab-issues").textContent).toBe("2"));
 		openIssues();
 		await screen.findByTestId("package-health-panel");
 		fireEvent.click(screen.getByRole("checkbox", { name: /Remove npm:gone/ }));
@@ -188,7 +188,7 @@ describe("UnifiedPackagesSection — Issues tab", () => {
 	// CodeRabbit (#970): a finished package operation re-reads the issue count.
 	it("re-fetches health after a successful package operation", async () => {
 		render(<UnifiedPackagesSection />);
-		await waitFor(() => expect(screen.getByTestId("addons-tab-issues").textContent).toBe("⚠ 2"));
+		await waitFor(() => expect(screen.getByTestId("addons-tab-issues").textContent).toBe("2"));
 		const before = fetchMock.mock.calls.filter(([u]) => String(u).includes("/api/packages/health")).length;
 		window.dispatchEvent(new CustomEvent("pi-package-event", { detail: { type: "package_operation_complete", success: true } }));
 		await waitFor(() => expect(screen.getByTestId("addons-tab-issues").textContent).toBe("⚠"));

@@ -7,12 +7,13 @@
  * See change: redesign-settings-ux-and-onboarding (task 13.4; mock 2026-12-01-settings-security-prompts).
  */
 import { SettingsNotice } from "@blackbelt-technology/dashboard-plugin-runtime";
-import { mdiChevronDown, mdiChevronRight, mdiLoading, mdiLock } from "@mdi/js";
+import { mdiChevronDown, mdiChevronRight, mdiContentCopy, mdiLoading, mdiLock } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import { useState } from "react";
 import { LOCAL_PROOF_COMMAND } from "../../hooks/useNetworkDenied.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { copyText } from "../../lib/util/clipboard.js";
+import { BTN } from "../settings/kit/index.js";
 
 export function LockoutScreen({ expired = false, unlocked = false }: { expired?: boolean; unlocked?: boolean }) {
   const [why, setWhy] = useState(false);
@@ -28,8 +29,8 @@ export function LockoutScreen({ expired = false, unlocked = false }: { expired?:
           <div className="flex items-center gap-3">
             <code data-testid="lock-command" className="min-w-0 flex-1 select-all rounded-md bg-[var(--bg-primary)] px-3 py-2.5 font-mono text-[14px]">{LOCAL_PROOF_COMMAND}</code>
             <button type="button" data-testid="lock-copy" onClick={() => { void copyText(LOCAL_PROOF_COMMAND).then(setCopied); }}
-              className="focus-ring min-h-[44px] cursor-pointer rounded-md border border-[var(--accent-solid)] bg-[var(--accent-solid)] px-2.5 text-xs font-semibold text-white sm:min-h-[32px]">
-              {copied ? "Copied" : "Copy command"}
+              className={`${BTN} min-h-[44px] cursor-pointer sm:min-h-[32px]`}>
+              <Icon path={mdiContentCopy} size={0.6} aria-hidden />{copied ? "Copied" : "Copy command"}
             </button>
           </div>
           <p data-testid="lock-other-browser" className="mt-3 text-[13px] text-[var(--text-secondary)]">Opened in another browser? Run the command, then paste the one-time link it prints into this browser.</p>

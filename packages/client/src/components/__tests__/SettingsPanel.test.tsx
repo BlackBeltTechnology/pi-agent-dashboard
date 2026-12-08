@@ -992,19 +992,25 @@ describe("SettingsPanel Library page (resources)", () => {
     expect(within(rail).getByRole("button", { name: "Library" })).toBeTruthy();
     fireEvent.click(within(rail).getByRole("button", { name: "Library" }));
     await waitFor(() => screen.getByTestId("settings-page-tabs"));
-    expect(within(screen.getByTestId("settings-page-tabs")).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Skills", "Agents", "Prompts", "Terminal themes"]);
+    // Tab labels carry their counts now (mock `settings-library`).
+    await waitFor(() =>
+      expect(within(screen.getByTestId("settings-page-tabs")).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Skills 1", "Agents 1", "Prompts 0", "Terminal themes 0"]),
+    );
   });
 
-  it("renders global agent cards with no scope filter and a global pill", async () => {
+  it("renders global agent rows with no scope filter and a global pill", async () => {
     global.fetch = mockFetchWithResources();
     setPath("/settings/agents");
     render(<SettingsPanel />);
     await waitFor(() => expect(window.location.pathname).toBe("/settings/library/agents"));
     await waitFor(() => screen.getByTestId("resource-card-grid"));
     expect(screen.getByTestId("resource-card-grid").getAttribute("data-type")).toBe("agent");
-    const cards = screen.getAllByTestId("resource-card");
-    expect(cards.length).toBe(1);
-    expect(cards[0].textContent).toContain("doc-writer");
+    // The Library page is a row list now (mock `settings-library`), not a card grid.
+    expect(screen.getByTestId("resource-list")).toBeTruthy();
+    const rows = screen.getAllByTestId("resource-row");
+    expect(rows.length).toBe(1);
+    expect(rows[0].getAttribute("data-type")).toBe("agent");
+    expect(rows[0].textContent).toContain("doc-writer");
     expect(screen.queryByTestId("resource-scope-filter")).toBeNull();
     expect(screen.getByTestId("resource-global-pill")).toBeTruthy();
   });
@@ -1980,13 +1986,18 @@ describe("SettingsPanel pi settings + default-model mirror", () => {
     expect(within(group).getByRole("button", { name: "pi" })).toBeTruthy();
   });
 
-  it("F1 the pi settings page renders its notes under /settings/pi-settings", async () => {
+  it("F1 the pi settings page puts its notes in the header ? tip under /settings/pi-settings", async () => {
     setPath("/settings/pi-settings");
     global.fetch = mockFetch();
     render(<SettingsPanel availableModels={MODELS} />);
     await screen.findByTestId("pi-settings-page");
-    await waitFor(() => expect(screen.getByTestId("pi-settings-reload-note").textContent).toMatch(/reloads running sessions/));
-    expect(screen.getByTestId("pi-settings-scope-note").textContent).toMatch(/global file only/);
+    // The reload/global-only context lives in the "?" after the header sentence, not a banner.
+    expect(screen.queryByTestId("pi-settings-reload-note")).toBeNull();
+    const help = within(screen.getByTestId("settings-page-header")).getByRole("button", { name: "About pi" });
+    fireEvent.click(help);
+    const tip = await screen.findByTestId("settings-help-tip");
+    expect(tip.textContent).toMatch(/reloads running sessions/);
+    expect(tip.textContent).toMatch(/global file/);
     // The Sessions-only sections are not on this page.
     expect(screen.queryByTestId("retry-settings-section")).toBeNull();
   });

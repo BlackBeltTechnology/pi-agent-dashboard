@@ -9,7 +9,7 @@
  */
 
 import type { GroupByMode, GroupByPrefs } from "@blackbelt-technology/pi-dashboard-shared/session-group-by.js";
-import { mdiArrowLeft, mdiBookOpenPageVariant, mdiCardTextOutline, mdiFileDocumentEditOutline, mdiFolderLockOpen, mdiPackageVariant } from "@mdi/js";
+import { mdiArrowLeft, mdiBookOpenPageVariant, mdiCardTextOutline, mdiFileDocumentEditOutline, mdiFolderLockOpen, mdiFolderOutline, mdiPackageVariant } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation } from "wouter";
@@ -18,6 +18,7 @@ import { useResourceActivation } from "../../hooks/useResourceActivation.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { buildFolderSettingsUrl } from "../../lib/nav/route-builders.js";
 import { ScopedResourceGrid } from "../resource/ScopedResourceGrid.js";
+import { HelpTip } from "../settings/kit/HelpTip.js";
 import { FolderAccessPage } from "../settings/pages/FolderAccessPage.js";
 import { FOLDER_SETTINGS_PAGES, type FolderSettingsPageId, resolveFolderSettingsRoute } from "../settings/pages/folder-registry.js";
 import { FolderScopeProvider, folderLeafName } from "../settings/pages/folder-scope.js";
@@ -27,6 +28,7 @@ import { folderSearchPages } from "../settings/search/search-pages.js";
 import { type SearchHit, searchSettings } from "../settings/search/settings-search.js";
 import { type PendingJump, useFieldJump } from "../settings/search/use-field-jump.js";
 import { RailSearch } from "../settings/shell/RailSearchBox.js";
+import { GROUP_LABEL, RAIL_ACTIVE, RAIL_IDLE } from "../settings/shell/SettingsRail.js";
 import { FolderActionsSection, type FolderSettingsActions } from "./FolderActionsSection.js";
 import { InstructionsPage } from "./InstructionsPage.js";
 
@@ -44,14 +46,24 @@ const ICONS: Record<FolderSettingsPageId, string> = {
   "agent-instructions": mdiFileDocumentEditOutline,
   "folder-access": mdiFolderLockOpen,
 };
+/** Rail groups, same headings as the Settings rail (mock 2026-12-01-settings-agent-instructions frame 2). */
+const RAIL_GROUPS: ReadonlyArray<{ title: string; ids: ReadonlyArray<FolderSettingsPageId> }> = [
+  { title: "Extend", ids: ["add-ons", "library"] },
+  { title: "Workspace", ids: ["session-cards", "agent-instructions"] },
+  { title: "Security & access", ids: ["folder-access"] },
+];
 const LIBRARY_TAB_PAGE = { skills: "skills", agents: "agents", prompts: "prompts", themes: "themes" } as const;
 const LIBRARY_TAB_LABEL: Record<string, string> = { skills: "Skills", agents: "Agents", prompts: "Prompts", themes: "Themes" };
 const PAGE_DESCRIPTION: Record<FolderSettingsPageId, (name: string) => string> = {
   "add-ons": (n) => `Plugins, extensions, skills and packages for ${n}.`,
   library: (n) => `Skills, agents, prompt templates and terminal themes available in ${n}.`,
   "session-cards": (n) => `What cards show in ${n}.`,
-  "agent-instructions": (n) => `Rules pi reads at the start of every session in ${n}.`,
+  "agent-instructions": (n) => `Rules pi reads in ${n}, on top of Global.`,
   "folder-access": (n) => `What pi may touch in ${n} without asking.`,
+};
+/** The "?" after the page sentence (mock 2026-12-01-settings-session-cards, folder frame). */
+const PAGE_HELP: Partial<Record<FolderSettingsPageId, { label: string; key: string; text: string }>> = {
+  "session-cards": { label: "Folder card settings", key: "settings.sessionCardsPage.folderHeaderHelp", text: "Rows left on Global follow the global page. Set a row here to differ for this folder only." },
 };
 
 /** `~`-abbreviated parent directory of `cwd` ("in ~/Work/clients"), or "" at the root. */
@@ -103,10 +115,16 @@ export function DirectorySettings({ cwd, page: rawPage, sub: rawSub, onBack, gro
     navigate(h.path);
   };
   const pageLabel = FOLDER_SETTINGS_PAGES.find((p) => p.id === route.page)?.label ?? "";
+  const pageHelp = PAGE_HELP[route.page];
   const pageHeader = (
     <header className="pb-4" data-testid="folder-settings-page-header">
       <h2 className="text-lg font-semibold text-[var(--text-primary)]">{pageLabel}</h2>
-      <p className="mt-0.5 text-[13px] text-[var(--text-secondary)]">{description}</p>
+      <p className="mt-0.5 text-[13px] text-[var(--text-secondary)]">
+        {description}
+        {pageHelp && (
+          <span className="ml-1 align-middle"><HelpTip label={pageHelp.label}>{i18nT(pageHelp.key, undefined, pageHelp.text)}</HelpTip></span>
+        )}
+      </p>
     </header>
   );
 
@@ -126,8 +144,11 @@ export function DirectorySettings({ cwd, page: rawPage, sub: rawSub, onBack, gro
           <Icon path={mdiArrowLeft} size={0.8} />
         </button>
         <h1 className="text-lg font-bold text-[var(--text-primary)]">{i18nT("folders.folderSettings", undefined, "Folder settings")}</h1>
-        <span className="min-w-0 truncate text-sm font-semibold text-[var(--text-primary)]" title={cwd} data-testid="folder-settings-name">{name}</span>
-        {parent && <span className="min-w-0 truncate text-xs text-[var(--text-muted)]" data-testid="folder-settings-parent">in {parent}</span>}
+        <span className="inline-flex min-w-0 items-center gap-1.5 rounded-md border border-[var(--border-secondary)] bg-[var(--bg-secondary)] px-2 py-1" title={cwd}>
+          <Icon path={mdiFolderOutline} size={0.6} aria-hidden className="shrink-0 text-[var(--accent-primary)]" />
+          <span className="min-w-0 truncate text-sm font-semibold text-[var(--text-primary)]" title={cwd} data-testid="folder-settings-name">{name}</span>
+          {parent && <span className="min-w-0 truncate font-mono text-xs text-[var(--text-muted)]" data-testid="folder-settings-parent">in {parent}</span>}
+        </span>
       </div>
 
       <div className="flex-1 flex flex-col md:flex-row min-h-0">
@@ -139,25 +160,26 @@ export function DirectorySettings({ cwd, page: rawPage, sub: rawSub, onBack, gro
           aria-label={i18nT("folders.folderSettings", undefined, "Folder settings")}
           className="w-full flex md:flex-col gap-0.5 overflow-x-auto"
         >
-          {FOLDER_SETTINGS_PAGES.map((item) => {
-            const active = route.page === item.id;
-            return (
-              <button
-                type="button"
-                key={item.id}
-                onClick={() => navigate(buildFolderSettingsUrl(cwd, item.id))}
-                aria-current={active ? "page" : undefined}
-                className={`focus-ring flex items-center gap-2.5 px-3 py-2 rounded-md text-sm whitespace-nowrap transition-colors cursor-pointer ${
-                  active
-                    ? "bg-[var(--bg-tertiary)] text-[var(--text-primary)] font-semibold"
-                    : "text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)] hover:text-[var(--text-primary)]"
-                }`}
-              >
-                <Icon path={ICONS[item.id]} size={0.65} />
-                {item.label}
-              </button>
-            );
-          })}
+          {RAIL_GROUPS.map((group) => (
+            <div key={group.title} role="group" aria-label={group.title} className="flex md:flex-col gap-0.5">
+              <div className={`${GROUP_LABEL} hidden md:block`}>{group.title}</div>
+              {FOLDER_SETTINGS_PAGES.filter((p) => group.ids.includes(p.id)).map((item) => {
+                const active = route.page === item.id;
+                return (
+                  <button
+                    type="button"
+                    key={item.id}
+                    onClick={() => navigate(buildFolderSettingsUrl(cwd, item.id))}
+                    aria-current={active ? "page" : undefined}
+                    className={`focus-ring relative flex min-h-[36px] max-sm:min-h-[44px] items-center gap-2.5 px-3 py-2 rounded-md text-sm whitespace-nowrap transition-colors cursor-pointer ${active ? RAIL_ACTIVE : RAIL_IDLE}`}
+                  >
+                    <Icon path={ICONS[item.id]} size={0.65} />
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
         </nav>
         )}
         </div>

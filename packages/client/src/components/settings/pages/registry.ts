@@ -35,6 +35,8 @@ export interface SettingsPageDef {
   needsConfig: boolean;
   /** Renders its own full-height layout (no padded scroll column, no header block). */
   fullBleed?: boolean;
+  /** Text of the "?" after the header sentence — page-level context, so it is not a banner. */
+  descriptionHelp?: { key: string; text: string };
 }
 
 export const SETTINGS_GROUPS: ReadonlyArray<{ id: SettingsGroupId; labelKey: string; label: string }> = [
@@ -50,8 +52,8 @@ export const ADDON_GROUP_LABEL = { key: "settings.groupAddonSettings", label: "A
 
 const page = (
   id: SettingsPageId, group: SettingsGroupId, labelKey: string, label: string, icon: string,
-  description: string, needsConfig: boolean, fullBleed = false,
-): SettingsPageDef => ({ id, group, labelKey, label, icon, description, needsConfig, ...(fullBleed ? { fullBleed } : {}) });
+  description: string, needsConfig: boolean, fullBleed = false, descriptionHelp?: { key: string; text: string },
+): SettingsPageDef => ({ id, group, labelKey, label, icon, description, needsConfig, ...(fullBleed ? { fullBleed } : {}), ...(descriptionHelp ? { descriptionHelp } : {}) });
 
 /** Page order is rail order (ui-plan §2). */
 export const SETTINGS_PAGES: ReadonlyArray<SettingsPageDef> = [
@@ -63,8 +65,11 @@ export const SETTINGS_PAGES: ReadonlyArray<SettingsPageDef> = [
   page("services", "extend", "settings.services", "Services", mdiCubeOutline, "Helper programs that add-ons use, and the container tools on this computer.", false),
   page("openspec", "extend", "settings.openspec", "OpenSpec", mdiClipboardText, "Show OpenSpec changes on session cards and keep their progress up to date.", true),
   page("appearance", "workspace", "settings.appearance", "Appearance", mdiPalette, "How the dashboard looks and what it is called on your home screen.", true),
-  page("chat", "workspace", "settings.chat", "Chat", mdiMessageTextOutline, "Choose what the chat view shows.", true),
-  page("session-cards", "workspace", "settings.sessionCards", "Session cards", mdiCardTextOutline, "Choose what each session card shows.", false),
+  page("chat", "workspace", "settings.chat", "Chat", mdiMessageTextOutline, "Choose what the chat view shows.", true, false, {
+    key: "settings.chatHeaderHelp",
+    text: "A session can override this from its View menu.",
+  }),
+  page("session-cards", "workspace", "settings.sessionCards", "Session cards", mdiCardTextOutline, "What session cards and folder cards show.", false),
   page("sessions", "workspace", "settings.sessions", "Sessions", mdiViewDashboard, "How sessions start, how the list behaves, and what to do when things fail.", true),
   page("agent-instructions", "workspace", "settings.agentInstructions", "Agent instructions", mdiFileDocumentEditOutline, "Rules pi reads at the start of every session, in every folder.", false, true),
   page("security-overview", "security", "settings.securityOverview", "Overview", mdiShieldCheck, "Pick who can reach this dashboard.", true),
@@ -72,7 +77,10 @@ export const SETTINGS_PAGES: ReadonlyArray<SettingsPageDef> = [
   page("devices", "security", "settings.devices", "Devices", mdiDevices, "Phones and computers that may open this dashboard.", true),
   page("folder-access", "security", "settings.folderAccess", "Folder access", mdiFolderLockOpen, "What pi may touch without asking, and for how long.", true),
   page("secrets", "security", "settings.secrets", "Secrets", mdiShieldKey, "Passwords and keys the dashboard keeps for you.", true),
-  page("pi", "system", "settings.piPage", "pi", mdiTune, "The pi program and its own settings file.", false),
+  page("pi", "system", "settings.piPage", "pi", mdiTune, "The pi program and its own settings file (~/.pi/agent/settings.json).", false, false, {
+    key: "piSettings.headerHelp",
+    text: "Saving reloads running sessions. This edits the global file; a project .pi/settings.json may override it.",
+  }),
   page("server", "system", "common.server", "Server", mdiServer, "How the dashboard server listens, how much memory it may use, and when it stops.", true),
   page("other-dashboards", "system", "settings.otherDashboards", "Other dashboards", mdiServerNetwork, "Dashboards on your other computers, one click away.", false),
   page("developer", "system", "settings.developer", "Developer", mdiWrench, "Tools for building pi and its add-ons.", true),

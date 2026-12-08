@@ -23,9 +23,15 @@ export function ProvidersPage() {
           onCredentialsChanged={refetchCatalogue}
           addRequest={addRequest}
           inlineAdd={false}
-          onOpenModelProxy={() => requestRailNavigate("/settings/model-proxy")}
         />
       </Section>
+      <p className="mt-3 text-[13px] text-[var(--text-secondary)]" data-testid="providers-proxy-link-line">
+        {t("providers.shareModels", undefined, "Share these models with other apps in")}{" "}
+        <button type="button" data-testid="providers-proxy-link" onClick={() => requestRailNavigate("/settings/model-proxy")} className="focus-ring font-semibold text-[var(--accent-primary)] hover:underline">
+          {t("providers.modelProxyLink", undefined, "Model proxy")}
+        </button>
+        .
+      </p>
     </>
   );
 }

@@ -54,7 +54,7 @@ export function SessionCardsPage() {
 
   return (
     <div data-testid="cards-page">
-      <div className="z-10 -mx-2 mb-4 bg-[var(--bg-primary)] px-2 pb-3 pt-1 sm:sticky sm:top-0">
+      <div className="z-10 -mx-2 mb-4 sm:bg-[var(--bg-secondary)] px-2 pb-3 pt-1 sm:sticky sm:top-0">
         <SessionCardsPreview
           folderKey={folderKey}
           label={folder ? `As in ${folder.name}` : "Global"}
@@ -108,6 +108,7 @@ function FolderCardRow({ m, cwd, folderKey }: { m: CardSectionMeta; cwd: string;
   delete folderMap[m.id];
   const globalVisible = resolveCardSectionVisible({ global: prefs.global, folders: { [folderKey]: folderMap } }, folderKey, m.id);
   const value: Tri = override === null ? "inherit" : override ? "show" : "hide";
+  const [, navigate] = useLocation();
   return (
     <Row
       label={label}
@@ -122,6 +123,11 @@ function FolderCardRow({ m, cwd, folderKey }: { m: CardSectionMeta; cwd: string;
       }
       help={<>{desc}{was ? ` Was "${was}".` : ""} Global is currently {globalVisible ? "Show" : "Hide"}.</>}
     >
+      {m.id === "openspec" && (
+        <button type="button" className={TEXT_BTN} data-testid="card-openspec-link" onClick={() => navigate("/settings/openspec")}>
+          Manage OpenSpec opt-outs
+        </button>
+      )}
       <Segmented
         label={label}
         value={value}
@@ -189,6 +195,9 @@ function FolderGroupBy() {
   const value = explicit ?? "default";
   const path = pathKey(cwd, platform);
   const modes: GroupByMode[] = ["none", "status", "location"];
+  // The mock and the global Sessions page both call this mode "Folder" (DefaultGroupingField).
+  const modeLabel = (m: GroupByMode) =>
+    m === "location" ? i18nT("settings.groupByFolder", undefined, "Folder") : groupByModeLabel(m);
   return (
     <Section title={i18nT("settings.sessionCardsPage.sessionList", undefined, "Session list")} help={i18nT("settings.sessionCardsPage.howThisFolderSSessions", undefined, "How this folder's sessions are grouped in the list. Use default follows the global grouping.")} testId="cards-group-sessions">
       <div ref={rowRef}>
@@ -205,8 +214,8 @@ function FolderGroupBy() {
           value={value}
           onChange={(v) => onSetFolderGroupBy(path, v === "default" ? null : (v as GroupByMode))}
           options={[
-            ...modes.map((m) => ({ value: m, label: groupByModeLabel(m) })),
-            { value: "default", label: `Use default (${groupByModeLabel(def)})` },
+            ...modes.map((m) => ({ value: m, label: modeLabel(m) })),
+            { value: "default", label: `Use default (${modeLabel(def)})` },
           ]}
         />
       </Row>

@@ -16,6 +16,7 @@ import {
 	mdiArrowUpBold,
 	mdiCheckCircle,
 	mdiClockOutline,
+	mdiContentCopy,
 	mdiDotsVertical,
 	mdiInformationOutline,
 	mdiLoading,
@@ -29,6 +30,7 @@ import { usePopoverFlip } from "../../hooks/usePopoverFlip.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import type { SourceType } from "../../lib/package/package-classifier.js";
 import { usePopoverBoundary } from "../../lib/state/PopoverBoundaryContext.js";
+import { copyText } from "../../lib/util/clipboard.js";
 
 export interface PackageRowProps {
 	displayName: string;
@@ -127,6 +129,14 @@ export interface PackageRowProps {
 	 * See change: pi-update-whats-new-panel.
 	 */
 	onShowWhatsNew?: () => void;
+	/**
+	 * Add-ons rows (mock `settings-add-ons`): the right column is one fixed slot pair
+	 * [status][⋮] like every feature row — `Always on` in the switch slot, the Update
+	 * action and *What's new* live in the ⋮ menu, and an `Update available` pill sits
+	 * next to the title. Default (Updates tab) keeps the inline Update button.
+	 * See change: redesign-settings-ux-and-onboarding.
+	 */
+	rowActionsInMenu?: boolean;
 	testId?: string;
 }
 
@@ -179,6 +189,7 @@ export function PackageRow({
 	breakingChangeCount,
 	whatsNewKind,
 	onShowWhatsNew,
+	rowActionsInMenu,
 	testId,
 }: PackageRowProps) {
 	const [menuOpen, setMenuOpen] = useState(false);
@@ -231,7 +242,16 @@ export function PackageRow({
 	const moveLabel = `Move → ${destScope === "global" ? "Global" : "Local"}`;
 
 	const hasMenu =
-		(canUninstall && !!onUninstall) || !!onViewReadme || !!onReset || showMove || canResetToNpm;
+		(canUninstall && !!onUninstall) ||
+		!!onViewReadme ||
+		!!onReset ||
+		showMove ||
+		canResetToNpm ||
+		// Add-ons rows fold Update + What's new into the menu so the right column
+		// stays one aligned slot pair. See change: redesign-settings-ux-and-onboarding.
+		// Always true in Add-ons mode: the ⋮ must exist in every row so the action
+		// column is one column (it also carries "Copy details").
+		rowActionsInMenu;
 
 	return (
 		<div
@@ -242,14 +262,26 @@ export function PackageRow({
 				<div className="min-w-0 flex-1">
 					<div className="flex items-center gap-2 flex-wrap">
 						<span className="text-[var(--text-primary)] font-medium">{displayName}</span>
-						<span
-							className={`text-[10px] px-1.5 py-0.5 rounded border ${SOURCE_BADGE_STYLE[sourceType]}`}
-							title={overrideDescription}
-							aria-describedby={overrideDescription ? overrideDescId : undefined}
-							data-testid={testId ? `${testId}-source-badge` : undefined}
-						>
-							{sourceType}
-						</span>
+						{rowActionsInMenu && (
+							<span
+								className="text-[11px] text-[var(--text-secondary)]"
+								title={`${source}${currentVersion ? ` · ${currentVersion}` : ""}${latestVersion ? ` → ${latestVersion}` : ""}`}
+								aria-hidden
+							>
+								ⓘ
+							</span>
+						)}
+						{/* Add-ons rows: the source moves into the ⓘ tip (mock shows only name + ⓘ + pill). */}
+						{!rowActionsInMenu && (
+							<span
+								className={`text-[10px] px-1.5 py-0.5 rounded border ${SOURCE_BADGE_STYLE[sourceType]}`}
+								title={overrideDescription}
+								aria-describedby={overrideDescription ? overrideDescId : undefined}
+								data-testid={testId ? `${testId}-source-badge` : undefined}
+							>
+								{sourceType}
+							</span>
+						)}
 						{overrideDescription && (
 							<span id={overrideDescId} className="sr-only">
 								{overrideDescription}
@@ -269,6 +301,32 @@ export function PackageRow({
 						{isBundled && (
 							<Badge className="border-amber-500/40 text-amber-400">bundled</Badge>
 						)}
+						{/* Mock `settings-add-ons`: the update state is a pill beside the name, not text at the right edge. */}
+						{rowActionsInMenu && updateAvailable && canUpdate && (
+							<span
+								className="inline-flex items-center gap-1 rounded-full border border-[var(--severity-info-border)] bg-[var(--severity-info-bg)] px-2 text-[11px] font-semibold text-[var(--severity-info-fg)]"
+								data-testid={testId ? `${testId}-update-pill` : undefined}
+								title={
+									currentVersion && latestVersion
+										? `${currentVersion} → ${latestVersion}`
+										: i18nT("common.updateAvailable", undefined, "Update available")
+								}
+							>
+								<Icon path={mdiArrowUpBold} size={0.4} />
+								{i18nT("common.updateAvailable", undefined, "Update available")}
+							</span>
+						)}
+						{/* The Update action lives in the ⋮ menu in this mode, so the running
+						    state stays visible on the row itself. */}
+						{rowActionsInMenu && busy && (
+							<span
+								className="inline-flex items-center gap-1 rounded-full border border-[var(--severity-info-border)] bg-[var(--severity-info-bg)] px-2 text-[11px] font-semibold text-[var(--severity-info-fg)]"
+								data-testid={testId ? `${testId}-busy` : undefined}
+							>
+								<Icon path={mdiLoading} size={0.4} spin />
+								{i18nT("common.updating", undefined, "Updating…")}
+							</span>
+						)}
 						{isOverride && (
 							<span
 								className="text-[10px] px-1.5 py-0.5 rounded border border-amber-500/50 text-amber-400 bg-amber-500/10"
@@ -283,16 +341,20 @@ export function PackageRow({
 							<span className="text-[10px] italic text-[var(--text-muted)]">dev</span>
 						)}
 					</div>
-					<code className="text-[10px] text-[var(--text-muted)] font-mono break-all">{source}</code>
+					{/* Add-ons rows keep the mock's one-line anatomy: name + ⓘ + pill (the source
+					    line moves into the ⓘ tip). See change: redesign-settings-ux-and-onboarding. */}
+					{!rowActionsInMenu && (
+						<code className="text-[10px] text-[var(--text-muted)] font-mono break-all">{source}</code>
+					)}
 				</div>
-				<div className="flex items-center gap-2 flex-shrink-0">
-					{updateAvailable && currentVersion && latestVersion ? (
+				<div className="flex shrink-0 items-center gap-1.5">
+					{!rowActionsInMenu && updateAvailable && currentVersion && latestVersion ? (
 						<span className="text-[10px] text-[var(--text-muted)]">
 							<span className="text-[var(--text-secondary)]">{currentVersion}</span>
 							{" → "}
 							<span className="text-[var(--accent-primary)]">{latestVersion}</span>
 						</span>
-					) : currentVersion ? (
+					) : !rowActionsInMenu && currentVersion ? (
 						<span className="text-[10px] text-[var(--text-muted)] flex items-center gap-1">
 							<Icon path={mdiCheckCircle} size={0.45} className="text-green-500" />
 							{currentVersion}
@@ -301,7 +363,14 @@ export function PackageRow({
 							)}
 						</span>
 					) : null}
-					{whatsNewKind && onShowWhatsNew && (
+					{rowActionsInMenu && (
+						<div className="flex w-[68px] justify-end">
+							<span className="text-[12px] text-[var(--text-secondary)]">
+								{i18nT("addons.alwaysOn", undefined, "Always on")}
+							</span>
+						</div>
+					)}
+					{!rowActionsInMenu && whatsNewKind && onShowWhatsNew && (
 						<button
 							onClick={onShowWhatsNew}
 							title={
@@ -327,7 +396,7 @@ export function PackageRow({
 							/>
 						</button>
 					)}
-					{updateAvailable && canUpdate && onUpdate && (
+					{!rowActionsInMenu && updateAvailable && canUpdate && onUpdate && (
 						// Disabled only while THIS row's own op is pending (running or
 						// queued) — never because some other row is busy. A click during
 						// another op enqueues and surfaces as `queued`, so the button
@@ -352,7 +421,7 @@ export function PackageRow({
 						</button>
 					)}
 					{hasMenu && (
-						<div ref={menuRef} className="relative">
+						<div ref={menuRef} className="relative flex w-8 justify-center">
 							<button
 								ref={menuTriggerRef}
 								onClick={() => setMenuOpen((v) => !v)}
@@ -369,6 +438,38 @@ export function PackageRow({
 										menuAnchorRight ? "right-0" : "left-0"
 									} ${menuFlipUp ? "bottom-full mb-1" : "top-full mt-1"}`}
 								>
+									{rowActionsInMenu && (
+										<button
+											className="flex w-full items-center gap-1.5 px-3 py-1.5 text-left text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+											onClick={() => { setMenuOpen(false); void copyText(`${displayName} · ${source}${currentVersion ? ` · ${currentVersion}` : ""}`); }}
+											data-testid={testId ? `${testId}-copy` : undefined}
+										>
+											<Icon path={mdiContentCopy} size={0.45} />
+											{i18nT("providers.copyDetails", undefined, "Copy details")}
+										</button>
+									)}
+									{/* Add-ons rows: the two actions that used to sit at the right edge are menu items. */}
+									{rowActionsInMenu && updateAvailable && canUpdate && onUpdate && (
+										<button
+											className="flex w-full items-center gap-1.5 px-3 py-1.5 text-left text-[var(--text-primary)] hover:bg-[var(--bg-hover)] disabled:opacity-50"
+											disabled={busy || queued}
+											onClick={() => { setMenuOpen(false); onUpdate(); }}
+											data-testid={testId ? `${testId}-update` : undefined}
+										>
+											<Icon path={busy ? mdiLoading : mdiArrowUpBold} size={0.45} spin={busy} />
+											{queued ? i18nT("common.queued", undefined, "Queued") : i18nT("common.update", undefined, "Update")}
+										</button>
+									)}
+									{rowActionsInMenu && whatsNewKind && onShowWhatsNew && (
+										<button
+											className="flex w-full items-center gap-1.5 px-3 py-1.5 text-left text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+											onClick={() => { setMenuOpen(false); onShowWhatsNew(); }}
+											data-testid={testId ? `${testId}-whats-new` : undefined}
+										>
+											<Icon path={whatsNewKind === "breaking" ? mdiAlertCircleOutline : mdiInformationOutline} size={0.45} />
+											{i18nT("common.whatsNew", undefined, "What's new")}
+										</button>
+									)}
 									{showMove && (
 										<button
 											className="block w-full text-left px-3 py-1.5 hover:bg-[var(--bg-hover)] text-[var(--text-primary)] disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5"

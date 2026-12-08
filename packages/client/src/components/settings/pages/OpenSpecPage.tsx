@@ -18,6 +18,10 @@ export function OpenSpecPage() {
     if (!c.openspec) c.openspec = { ...DEFAULT_OPENSPEC_UI };
     fn(c.openspec);
   });
+  // The schema block moved under Advanced; a `#workflow-schema` deep link must
+  // still land on it, so open the disclosure when that hash is present.
+  // See change: redesign-settings-ux-and-onboarding.
+  const schemaDeepLink = typeof window !== "undefined" && window.location.hash === "#workflow-schema";
   return (
     <>
       <Section title={t("settings.openspecWatching", undefined, "Watching")} testId="os-watching">
@@ -36,7 +40,7 @@ export function OpenSpecPage() {
         <>
           {/* See change: add-openspec-profile-settings. */}
           <OpenSpecProfileSection />
-          <Advanced count={4}>
+          <Advanced count={4} open={schemaDeepLink}>
             <RowNumber
               label={t("settings.openspecCheckEvery", undefined, "Check every")} unit="s" testId="os-poll-interval" keyName="openspec.pollIntervalSeconds" def="60 seconds"
               help={i18nT("settings.hint.pollInterval", undefined, "How often each watched folder is checked. A lower number is fresher but uses more of your computer. Range 5–3600.")}
@@ -65,8 +69,6 @@ export function OpenSpecPage() {
               ]}
               onChange={(v) => set((o) => { o.changeDetection = v as "mtime" | "always"; })}
             />
-          </Advanced>
-
                 {/* Default switch = config draft (Save Bar); the per-cwd actions
                     write immediately and are NOT a Save Bar source.
                     See change: add-pi-spec-driven-schema. */}
@@ -77,6 +79,7 @@ export function OpenSpecPage() {
                     c.openspec.workflowSchema = { defaultForNewProjects: v };
                   })}
                 />
+          </Advanced>
         </>
       )}
     </>

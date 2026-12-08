@@ -20,6 +20,7 @@ import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { applyPackageCleanup } from "../../lib/package/package-health-api.js";
 import type { PluginRow } from "../../lib/package/plugins-api.js";
 import { logRejection } from "../../lib/report-error.js";
+import { Section } from "../settings/kit/index.js";
 import { PackageHealthPanel } from "./PackageHealthPanel.js";
 import { CopyableErrorBlock, MissingRequirementsBlock } from "./plugin-row-parts.js";
 
@@ -65,29 +66,32 @@ export function AddonsIssuesTab({ issues, onCleaned, restartRequired, onRestartR
 					{i18nT("addons.issues.none", undefined, "No issues")}
 				</p>
 			)}
-			{pluginIssues.map((row) => (
-				<div
-					key={row.id}
-					className="mb-2 p-2 rounded border border-[var(--border-secondary)] text-xs"
-					data-testid={`addons-issue-plugin-${row.id}`}
+			{pluginIssues.length > 0 && (
+				<Section
+					title={i18nT("addons.issues.title", undefined, "Needs attention")}
+					help={i18nT("addons.issues.help", undefined, "These add-ons are turned on but cannot work yet. Fix one at a time; nothing here breaks your sessions.")}
 				>
-					<div className="flex items-center justify-between gap-2">
-						<span className="text-[var(--text-primary)] font-medium">{row.displayName}</span>
-						{hasSettingsPage(row) && (
-							<button
-								type="button"
-								onClick={() => navigate(`/settings/plugins/${row.id}`)}
-								className="text-[var(--text-primary)] underline underline-offset-2 hover:no-underline cursor-pointer"
-								data-testid={`addons-issue-settings-${row.id}`}
-							>
-								{i18nT("addons.issues.openSettings", undefined, "Open settings")}
-							</button>
-						)}
-					</div>
-					{row.status?.error && <CopyableErrorBlock text={row.status.error} testId={`addons-issue-error-${row.id}`} />}
-					<MissingRequirementsBlock row={row} />
-				</div>
-			))}
+					{pluginIssues.map((row) => (
+						<div key={row.id} className="text-[13px]" data-testid={`addons-issue-plugin-${row.id}`}>
+							<div className="flex items-center justify-between gap-2">
+								<span className="font-semibold text-[var(--text-primary)]">{row.displayName}</span>
+								{hasSettingsPage(row) && (
+									<button
+										type="button"
+										onClick={() => navigate(`/settings/plugins/${row.id}`)}
+										className="focus-ring min-h-[32px] rounded-md border border-[var(--border-secondary)] bg-[var(--bg-tertiary)] px-3 text-[12px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+										data-testid={`addons-issue-settings-${row.id}`}
+									>
+										{i18nT("addons.issues.openSettings", undefined, "Open settings")}
+									</button>
+								)}
+							</div>
+							{row.status?.error && <CopyableErrorBlock text={row.status.error} testId={`addons-issue-error-${row.id}`} />}
+							<MissingRequirementsBlock row={row} />
+						</div>
+					))}
+				</Section>
+			)}
 			{health && (
 				<PackageHealthPanel
 					report={health}

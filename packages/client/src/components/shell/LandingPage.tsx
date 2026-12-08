@@ -13,6 +13,8 @@ const SetupFlow = lazy(() => import("../setup/SetupFlow.js").then((m) => ({ defa
 export interface LandingPageProps {
   /** Router navigation function (e.g. wouter's navigate). Its presence turns the setup on. */
   navigate?: (to: string, opts?: { replace?: boolean }) => void;
+  /** True when rendered as the frozen underlay of a route-backed overlay (Settings): no Skip/list buttons behind the scrim. */
+  frozen?: boolean;
 }
 
 /**
@@ -43,13 +45,13 @@ function Placeholder({ text }: { text?: string }) {
 }
 
 /** The greeting (π, welcome, hint) + the setup steps, inside the full dashboard. */
-function SetupStart({ state, navigate, onSkip }: { state: SetupState; navigate: (to: string) => void; onSkip: () => void }) {
+function SetupStart({ state, navigate, onSkip, frozen }: { state: SetupState; navigate: (to: string) => void; onSkip: () => void; frozen?: boolean }) {
   const { t } = useI18n();
   const [search] = useSearchParams();
   const phone = useMobile();
   return (
     <div className="flex-1 overflow-auto" data-testid="setup-start-page">
-      <div className="flex items-center justify-end gap-2 px-4 pt-3">
+      <div className={`flex items-center justify-end gap-2 px-4 pt-3${frozen ? " invisible" : ""}`}>
         {phone && (
           <button
             type="button"
@@ -85,7 +87,7 @@ function SetupStart({ state, navigate, onSkip }: { state: SetupState; navigate: 
  * so finishing a step never pulls the flow away before Ready.
  * See change: redesign-settings-ux-and-onboarding (tasks 17.1, 17.3).
  */
-export function LandingPage({ navigate }: LandingPageProps = {}) {
+export function LandingPage({ navigate, frozen }: LandingPageProps = {}) {
   const { t } = useI18n();
   const [onSetupRoute] = useRoute("/setup");
   const [search] = useSearchParams();
@@ -118,6 +120,7 @@ export function LandingPage({ navigate }: LandingPageProps = {}) {
     <SetupStart
       state={probe}
       navigate={navigate}
+      frozen={frozen}
       onSkip={() => {
         skippedThisVisit = true;
         setSkipped(true);

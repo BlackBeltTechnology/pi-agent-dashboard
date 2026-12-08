@@ -30,6 +30,7 @@
  * retire-anthropic-messages-bridge.
  */
 
+import { SettingsStatusPill } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { catalogEntry } from "@blackbelt-technology/pi-dashboard-shared/provider-env-catalog.js";
 import type { LegacyProviderIdEntry, OAuthFlowStatus, ProviderAuthStatus } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
 import { parseVertexBaseUrl } from "@blackbelt-technology/pi-dashboard-shared/vertex-regions.js";
@@ -1059,7 +1060,7 @@ export function ProviderAuthSection({ onCredentialsChanged, addOnly, addRequest,
 
       {/* The connected list */}
       {hasRows ? (
-        <div className="space-y-2">
+        <div className="divide-y divide-[var(--border-secondary)]">
           {configuredAuthRows.map((p) => (
             <AuthRow
               key={`auth:${p.id}`}
@@ -1101,7 +1102,7 @@ export function ProviderAuthSection({ onCredentialsChanged, addOnly, addRequest,
         <p className="text-[13px] text-[var(--text-secondary)]" data-testid="providers-proxy-link-line">
           {i18nT("providers.shareModels", undefined, "Share these models with other apps in")}{" "}
           <button type="button" data-testid="providers-proxy-link" onClick={onOpenModelProxy} className="focus-ring font-semibold text-[var(--accent-primary)] hover:underline">
-            {i18nT("providers.modelProxyLink", undefined, "Models, Model proxy")}
+            {i18nT("providers.modelProxyLink", undefined, "Model proxy")}
           </button>
           .
         </p>
@@ -1182,7 +1183,7 @@ function AuthRow({ provider, kind, onChanged, showToast, onCompatSaveFailed, onE
   const busy = signOut.pending || remove.pending;
 
   return (
-    <div className="flex flex-col gap-1" data-testid="provider-row" data-row-id={provider.id} data-row-source="auth">
+    <div className="flex flex-col gap-1 py-2 first:pt-0 last:pb-0" data-testid="provider-row" data-row-id={provider.id} data-row-source="auth">
       <ItemRow
         icon={mdiKey}
         title={provider.name}
@@ -1205,11 +1206,10 @@ function AuthRow({ provider, kind, onChanged, showToast, onCompatSaveFailed, onE
           </>
         )}
         status={kind === "subscription" && provider.authenticated ? (
-          <span className="flex items-center gap-1 text-[12px] text-[var(--severity-success-fg)]">
-            <Icon path={mdiCheck} size={0.5} /> {i18nT("connection.connected", undefined, "Connected")}
-          </span>
-        ) : undefined}
-        action={<EditButton onClick={onEdit} disabled={busy} />}
+          <SettingsStatusPill tone="success" icon={mdiCheck}>
+            {i18nT("connection.connected", undefined, "Connected")}
+          </SettingsStatusPill>
+        ) : undefined}        action={<EditButton onClick={onEdit} disabled={busy} />}
         menu={menu}
       />
       {envWarning && (
@@ -1348,7 +1348,7 @@ function CustomEndpointRow({ name, entry, baseName, health, pending, onRefreshMo
   ];
 
   return (
-    <div className="flex flex-col gap-1" data-testid="provider-row" data-row-id={name} data-row-source="custom">
+    <div className="flex flex-col gap-1 py-2 first:pt-0 last:pb-0" data-testid="provider-row" data-row-id={name} data-row-source="custom">
       <ItemRow
         icon={mdiKey}
         title={title}

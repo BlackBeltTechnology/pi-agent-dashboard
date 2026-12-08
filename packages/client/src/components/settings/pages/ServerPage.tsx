@@ -90,16 +90,20 @@ export function ServerPage() {
       </Section>
       {/* Server V8 heap. Separate from the session memory limits: this bounds the PROCESS, those
           bound the event store the process holds. See change: bound-session-heap-and-gc-telemetry. */}
-      <Section title={t("settings.memory", undefined, "Memory")} help={t("settings.serverHeapDescription", undefined, "Server memory takes effect on the next restart.")}>
-        <p data-testid="server-heap-effect-boundary" className="text-[12px] text-[var(--text-secondary)]">
-          {t("settings.serverHeapDescription", undefined, "Takes effect on the next restart of the dashboard server, including the in-place restart button. Bounds the V8 heap only — the process also holds memory outside it.")}
-        </p>
+      <Section title={t("settings.memory", undefined, "Memory")} help={t("settings.serverHeapHelp", undefined, `Bounds the V8 heap only — the process also holds memory outside it. The most memory the server may use for its own heap. Default ${DEFAULT_SERVER_HEAP.maxOldSpaceMb} MB. Raise it if health shows memory staying high.`)}>
         <HeapMbField
           testId="server-heap-max-old-space"
           onValidityChange={setServerHeapInvalid}
           label={t("settings.serverMemoryLimit", undefined, "Server memory limit")}
           value={heapMb}
-          hint={t("settings.hint.serverHeapMaxOldSpace", undefined, `The most memory the server may use for its own heap. Default ${DEFAULT_SERVER_HEAP.maxOldSpaceMb} MB. Raise it if health shows memory staying high.`)}
+          hint={
+            <>
+              <span data-testid="server-heap-effect-boundary">{t("settings.serverHeapEffect", undefined, "Takes effect on the next restart, including the in-place restart button.")}</span>
+              {typeof effectiveServerHeapMb === "number" && heapMb === effectiveServerHeapMb && (
+                <> {t("settings.heap.serverMatches", { mb: String(effectiveServerHeapMb) }, `Running with ${effectiveServerHeapMb} MB. Matches the saved value.`)}</>
+              )}
+            </>
+          }
           onChange={(v) => update((c) => { c.serverHeap = { ...(c.serverHeap ?? {}), maxOldSpaceMb: v }; })}
         />
         {typeof effectiveServerHeapMb === "number" && heapMb !== effectiveServerHeapMb && (

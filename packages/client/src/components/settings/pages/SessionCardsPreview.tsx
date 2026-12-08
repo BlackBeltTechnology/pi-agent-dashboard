@@ -53,7 +53,7 @@ function PreviewBody({ folderKey, label }: { folderKey?: string; label: string }
       </div>
       <CardSectionsProvider value={value}>
         <style>{PV_CSS}</style>
-        <div inert data-testid="pv-folder" aria-label={i18nT("settings.sessionCardsPreview.livePreviewFolderCardWith", undefined, "Live preview: folder card with a session")} className="mx-auto w-[380px] max-w-full overflow-hidden">
+        <div inert data-testid="pv-folder" aria-label={i18nT("settings.sessionCardsPreview.livePreviewFolderCardWith", undefined, "Live preview: folder card with a session")} className="mx-auto w-[460px] max-w-full overflow-hidden">
           <div data-testid="cards-preview">
             <SessionList sessions={[PV_SESSION, ...PV_ENDED]} selectedId={undefined} onSelect={noop} pinnedDirectories={[PV_CWD]} onSpawnSession={noop} />
           </div>

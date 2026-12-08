@@ -23,6 +23,7 @@ import { useLocation, useSearchParams } from "wouter";
 import { getApiBase } from "../../lib/api/api-context.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { useOverlayDismissGuard } from "../overlay/overlay-dismiss-guard.js";
+import { HelpTip } from "../settings/kit/HelpTip.js";
 import { useOptionalSettingsPage } from "../settings/pages/page-context.js";
 import { SAVED_VISIBLE_MS, type SaveOutcome } from "../settings/settings-controller.js";
 import { SaveBar } from "../settings/shell/SaveBar.js";
@@ -275,10 +276,15 @@ export function InstructionsPage({ cwd, header }: Props) {
           <InstructionsFileList entries={entries} scope={scope} activeKey={activeKey} dirtyKeys={dirtyKeys} onPick={pick} />
           {empty ? (
             <div data-testid="ai-empty" className="flex min-w-0 flex-1 flex-wrap items-center gap-3 self-start rounded-lg border border-dashed border-[var(--border-secondary)] p-4">
-              <span className="text-[13px] text-[var(--text-primary)]">
+              <span className="flex items-center gap-1 text-[13px] text-[var(--text-primary)]">
                 {cwd
                   ? i18nT("instructions.emptyFolder", { folder: leafOf(cwd) }, `No AGENTS.md in ${leafOf(cwd)} yet`)
                   : i18nT("instructions.emptyGlobal", undefined, "No global instructions yet")}
+                <HelpTip label="AGENTS.md">
+                  {cwd
+                    ? i18nT("instructions.emptyFolderHint", undefined, "A file of rules pi reads at the start of every session in this folder, on top of Global.")
+                    : i18nT("instructions.emptyGlobalHint", undefined, "A file of rules pi reads at the start of every session, in every folder.")}
+                </HelpTip>
               </span>
             </div>
           ) : active && (

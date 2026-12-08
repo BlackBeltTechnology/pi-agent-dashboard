@@ -207,3 +207,33 @@ export function partLocalDescription(p: AddonPackagePart): string | undefined {
 				`Runs from local source. Published version: ${p.publishedVariantSource}.`,
 			);
 }
+
+/** Mock-style kind of a feature (Settings › Add-ons kind chips + group headings). */
+export type AddonKindId = "package" | "extension" | "plugin" | "skill";
+
+/** Group / chip order. */
+export const ADDON_KIND_ORDER: readonly AddonKindId[] = ["package", "extension", "plugin", "skill"];
+
+/** has a dashboard plugin → Dashboard plugin; bridge → pi extension; core → Package; bridge/extension parts → pi extension; skills → Skill; else Package. */
+export function addonKindOf(f: AddonFeature): AddonKindId {
+	if (f.plugin) return "plugin";
+	if (f.bridge) return "extension";
+	if (f.kind === "core") return "package";
+	const sum = (k: "extensions" | "skills") => f.packages.reduce((n, p) => n + p.contents[k], 0);
+	if (f.bridge || sum("extensions") > 0) return "extension";
+	if (sum("skills") > 0) return "skill";
+	return "package";
+}
+
+export function addonKindLabel(k: AddonKindId): string {
+	switch (k) {
+		case "package":
+			return i18nT("addons.kind.package", undefined, "Package");
+		case "extension":
+			return i18nT("addons.kind.extension", undefined, "pi extension");
+		case "plugin":
+			return i18nT("addons.kind.plugin", undefined, "Dashboard plugin");
+		case "skill":
+			return i18nT("addons.kind.skill", undefined, "Skill");
+	}
+}

@@ -55,7 +55,7 @@ export function OperateRequiredCallout({ remedies, apiBase, busy, onRetry }: Pro
       icon={mdiLockOutline}
       role="status"
       testId="vault-operate-required"
-      className="max-w-[72ch]"
+      className="mb-6"
       retrying={busy}
       onRetry={onRetry}
       retryLabel={i18nT("vault.operateRequired.retry", undefined, "Try again")}
