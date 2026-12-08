@@ -68,6 +68,7 @@ describe("client env split", () => {
   // See change: migrate-budget-assertions (D3, D9, tasks 7.2 / 7.5).
   const BUDGET_FILES = [
     "src/components/__tests__/RetrySettingsSection.budget.test.tsx",
+    "src/components/settings/search/__tests__/settings-search.budget.test.ts",
     "src/components/tool-renderers/__tests__/LinkifiedText.budget.test.tsx",
     "src/lib/__tests__/chat-virtual-rows.budget.test.ts",
     "src/lib/__tests__/extract-urls.budget.test.ts",
