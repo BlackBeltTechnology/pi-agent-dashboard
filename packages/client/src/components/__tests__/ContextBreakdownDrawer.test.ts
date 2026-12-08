@@ -9,6 +9,9 @@ import { makeBreakdown, skillList, toolList, USAGE } from "../../lib/__tests__/c
 import { ContextBreakdownDrawer } from "../session/ContextBreakdownDrawer.js";
 import { ContextRing } from "../session/ContextRing.js";
 
+// Footer asserts a local wall-clock time; pin the zone so it does not depend on the host (test-plan #F9/#F20).
+process.env.TZ = "UTC";
+
 afterEach(cleanup);
 
 /** Header ring + composer + drawer, wired like the app (drawer opens from `Details`). */

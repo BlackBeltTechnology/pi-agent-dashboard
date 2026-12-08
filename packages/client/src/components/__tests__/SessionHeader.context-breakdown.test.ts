@@ -11,6 +11,9 @@ import { ContextBreakdownDrawer } from "../session/ContextBreakdownDrawer.js";
 import { SessionHeader } from "../session/SessionHeader.js";
 import { SplitWorkspaceProvider } from "../split/SplitWorkspaceContext.js";
 
+// Footer asserts a local wall-clock time; pin the zone so it does not depend on the host (test-plan #F9/#F20).
+process.env.TZ = "UTC";
+
 vi.mock("../../hooks/useMobile.js", () => ({ useMobile: () => false }));
 
 afterEach(cleanup);
