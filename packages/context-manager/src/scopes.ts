@@ -17,7 +17,9 @@
 //   - Retrieval (K6.2): `queryWorkerHost().run` with `workerOnly`, `owner`, `signal` and
 //     `KB_QUERY_TIMEOUT_MS`; nothing searches on the session thread.
 //   - Shutdown (per session): `release(owner)`, drop interest in the running pass (aborted when no session is interested,
-//     not awaited), `closeDb` at once for at most 2,000 ms; never `shutdown()`, never a delete.
+//     not awaited), `closeDb` at once for at most 2,000 ms (a rejected close or the expiry logs once); never `shutdown()`, never a delete.
+//   - Identity: the db path is canonical (`canonicalPath`: symlinks resolved, also before the db exists); jobs, freshness and the worker
+//     all key by it. A call that finds no root still records the root set it saw (`noteNoRoots`), so a recreation is a root-set change.
 // See change: context-manager-kernel (tasks 8.1–8.5, 13.8).
 import { execFile } from "node:child_process"; // ban:child_process-ok (context-manager is self-contained like kb; one argv-only `git rev-parse --show-toplevel`, no pi-dashboard-shared dep)
 import { existsSync, readdirSync, realpathSync, statSync, unlinkSync } from "node:fs";
@@ -127,6 +129,24 @@ const realOrSelf = (p: string): string => {
   }
 };
 
+/**
+ * Canonical form of a path that may not exist yet: the realpath of its nearest existing ancestor plus the remaining segments.
+ * A store directory behind a symlink (below the checkout root) so has one identity before and after the database exists.
+ */
+function canonicalPath(p: string): string {
+  const rest: string[] = [];
+  for (let cur = p; ; ) {
+    try {
+      return join(realpathSync(cur), ...[...rest].reverse());
+    } catch (e) {
+      const parent = dirname(cur);
+      if (errno(e) !== "ENOENT" || parent === cur) return p;
+      rest.push(basename(cur));
+      cur = parent;
+    }
+  }
+}
+
 const roots = new Map<string, Promise<string>>();
 /** `<root>`: the git toplevel of `cwd` (`git rev-parse --show-toplevel`), else `cwd`; canonical (realpath). Cached per cwd. */
 function resolveRoot(cwd: string): Promise<string> {
@@ -172,14 +192,14 @@ function rootState(dir: string): "dir" | "gone" | "unknown" {
     return code === "ENOENT" || code === "ENOTDIR" ? "gone" : "unknown";
   }
 }
-/** Which roots are configured / confirmed removed: a cheap stat of the root directories, no walk. */
-const rootsSig = (t: LessonsTarget): string => `${t.dirs.map((d) => d.id).join(",")}|${t.gone.join(",")}`;
+/** Which roots are configured (id and canonical directory) / confirmed removed: a cheap stat of the root directories, no walk. */
+const rootsSig = (t: LessonsTarget): string => `${t.dirs.map((d) => `${d.id}=${d.dir}`).join(",")}|${t.gone.join(",")}`;
 /** The lessons target of a cwd; `dirs` is empty when the scope is not configured. */
 async function lessonsTarget(cwd: string): Promise<LessonsTarget> {
   const root = await resolveRoot(cwd);
   const states = lessonsRootDirs(root).map((d) => ({ d, state: rootState(d.dir) }));
   const dirs = states.filter((x) => x.state === "dir").map(({ d }) => ({ ...d, dir: realOrSelf(d.dir) }));
-  return { root, db: lessonsDb(root), dirs, gone: states.filter((x) => x.state === "gone").map(({ d }) => d.id) };
+  return { root, db: canonicalPath(lessonsDb(root)), dirs, gone: states.filter((x) => x.state === "gone").map(({ d }) => d.id) };
 }
 
 // --- shared state: the pass job per canonical db path (process-global, `Symbol.for`) ---
@@ -220,14 +240,22 @@ const BUILDS_KEY = Symbol.for("pi-dashboard.context-manager.lessons-builds.v1");
 const shareds = ((globalThis as Record<symbol, Map<string, Shared> | undefined>)[BUILDS_KEY] ??= new Map<string, Shared>());
 const sessions = new WeakMap<object, Session>();
 
-function sharedFor(root: string): Shared {
-  const db = lessonsDb(root);
+/** The shared state of the target's canonical database path: every alias of one store (a symlink below the root) resolves to one entry. */
+function sharedFor(target: LessonsTarget): Shared {
+  const { db, root } = target;
   let sh = shareds.get(db);
   if (!sh) {
     sh = { db, root, seq: 0, covered: 0 };
     shareds.set(db, sh);
   }
   return sh;
+}
+/**
+ * A call that finds no lessons root returns `empty` without a pass, but still records the root set it saw: a root recreated before the
+ * next call is then a root-set change (`ensureFresh` raises `seq`), never the signature the last pass read.
+ */
+function noteNoRoots(target: LessonsTarget): void {
+  sharedFor(target).rootsSig = rootsSig(target);
 }
 function sessionOf(owner: object): Session {
   let s = sessions.get(owner);
@@ -525,8 +553,11 @@ export async function lessonsSearch(args: ScopeSearchArgs, call: ScopeCall): Pro
   try {
     const ses = sessionOf(call.owner); // captured before any await: its shutdown stops this call
     const target = await lessonsTarget(call.cwd);
-    if (!target.dirs.length) return { outcome: "empty", hits: [] };
-    const fresh = await ensureFresh(sharedFor(target.root), call, "search", ses, target);
+    if (!target.dirs.length) {
+      noteNoRoots(target);
+      return { outcome: "empty", hits: [] };
+    }
+    const fresh = await ensureFresh(sharedFor(target), call, "search", ses, target);
     if (fresh.status !== "fresh" && fresh.status !== "stale") return { ...notFresh(fresh), hits: [] };
     const cfg = loadConfig(target.root);
     const req: SearchRequest = {
@@ -562,7 +593,10 @@ export async function lessonsCount(call: ScopeCall): Promise<ScopeCount> {
   try {
     const ses = sessionOf(call.owner); // a session-owned lessons read: its shutdown cancels it and closes the db it opened
     const target = await lessonsTarget(call.cwd);
-    if (!target.dirs.length) return { state: "empty" };
+    if (!target.dirs.length) {
+      noteNoRoots(target);
+      return { state: "empty" };
+    }
     if (!existsSync(target.db)) return { state: "chunks", chunks: 0 }; // configured, first search not run yet
     ses.dbs.add(target.db);
     const out = await retrieve<{ chunks: number }>({ op: "fetch", dbPath: target.db, counts: true }, call, "context_status", ses);
@@ -603,8 +637,11 @@ export async function lessonsGet(args: { ref: string; section?: string }, call: 
   try {
     const ses = sessionOf(call.owner); // captured before any await: its shutdown stops this call
     const target = await lessonsTarget(call.cwd);
-    if (!target.dirs.length) return { outcome: "empty" };
-    const fresh = await ensureFresh(sharedFor(target.root), call, "fetch", ses, target);
+    if (!target.dirs.length) {
+      noteNoRoots(target);
+      return { outcome: "empty" };
+    }
+    const fresh = await ensureFresh(sharedFor(target), call, "fetch", ses, target);
     if (fresh.status !== "fresh" && fresh.status !== "stale") return notFresh(fresh);
     const req: FetchRequest = {
       op: "fetch",
@@ -629,8 +666,11 @@ export async function lessonsNeighbors(args: { ref: string; section?: string; de
   try {
     const ses = sessionOf(call.owner); // captured before any await: its shutdown stops this call
     const target = await lessonsTarget(call.cwd);
-    if (!target.dirs.length) return { outcome: "empty", nodes: [] };
-    const fresh = await ensureFresh(sharedFor(target.root), call, "fetch", ses, target);
+    if (!target.dirs.length) {
+      noteNoRoots(target);
+      return { outcome: "empty", nodes: [] };
+    }
+    const fresh = await ensureFresh(sharedFor(target), call, "fetch", ses, target);
     if (fresh.status !== "fresh" && fresh.status !== "stale") return { ...notFresh(fresh), nodes: [] };
     // the worker resolves `ref` (+ `section`) like a normal fetch before it reads the graph (candidates / markers come back as `unresolved`)
     const neighbors = { ref: args.ref, section: args.section, depth: args.depth ?? 2, fsSources: target.dirs.map((d) => ({ id: d.id, dir: d.dir })), cwd: target.root };
@@ -685,7 +725,7 @@ export async function lessonsOnToolResult(event: Record<string, unknown>, ctx: K
     const target = await lessonsTarget(ctx.cwd);
     const abs = realOrSelf(resolve(ctx.cwd, path));
     if (!target.dirs.some((d) => isUnder(abs, d.dir))) return undefined;
-    const sh = sharedFor(target.root);
+    const sh = sharedFor(target);
     sh.seq++; // every observed lesson write, before any early return: only a completed later pass of this process covers it
     // No db and no job: the first search builds it (the debounced kick below needs a store or a running job to refine).
     if (!existsSync(target.db) && !sh.job) return undefined;
@@ -731,13 +771,15 @@ export async function lessonsOnShutdown(_event: Record<string, unknown>, ctx: Ke
     }
     if (sh.job?.interested.delete(owner) && sh.job.interested.size === 0) sh.job.controller.abort();
   }
+  // a close that rejects (the worker could not close its handle) is a failed close, never an acknowledged one: logged once, then return
   const closing = Promise.all([...ses.dbs].map((db) => host.closeDb(db))).then(
-    () => false,
-    () => false,
+    () => undefined,
+    (e: unknown) => asError(e),
   );
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const expired = await Promise.race([closing, new Promise<boolean>((r) => (timer = setTimeout(() => r(true), SHUTDOWN_CLOSE_CAP_MS)))]);
+  const result = await Promise.race([closing, new Promise<"expired">((r) => (timer = setTimeout(() => r("expired"), SHUTDOWN_CLOSE_CAP_MS)))]);
   clearTimeout(timer);
-  if (expired) console.warn("[context-manager] lessons.db close not acknowledged");
+  if (result === "expired") console.warn("[context-manager] lessons.db close not acknowledged");
+  else if (result) console.warn(`[context-manager] lessons.db close not acknowledged: ${result.message}`);
   return undefined;
 }

@@ -6,6 +6,8 @@
 //   - the message: `blockUntilFile: <path>`, or
 //   - `workerData.block = { op, dbPath?, releaseFile, first? }`: the first `first`
 //     (default: every) matching requests across THIS worker's lifetime block.
+//   - `workerData.closeError = "<message>"`: every `SqliteFtsStore.close()` of this worker throws that message (a handle that cannot be
+//     closed; review r1 B3), so a `close` op reports the failure while the worker stays live.
 // A blocked request first writes `<releaseFile>.entered`, so tests wait on the file, not on a sleep.
 import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
@@ -34,3 +36,11 @@ parentPort.on = (ev, fn) =>
     : on(ev, fn);
 
 await import("../../query-worker.mjs");
+
+if (workerData?.closeError) {
+  // the entry module and the store class are the instances the worker above loaded (same file URLs, hooks already registered)
+  const { SqliteFtsStore } = await import("../../sqlite-store.ts");
+  SqliteFtsStore.prototype.close = () => {
+    throw new Error(workerData.closeError);
+  };
+}

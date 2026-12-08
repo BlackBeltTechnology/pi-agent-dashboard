@@ -53,7 +53,8 @@ export interface QueryWorkerHost {
   run<T>(msg: { op: string; dbPath?: string; [k: string]: unknown }, opts: RunOptions<T>): Promise<QueryOutcome<T>>;
   /** Close the worker's connection to one database: a queued barrier (every earlier request for it finishes or is
    *  cancelled first), the worker's `closed` ack, and the exit of every abandoned worker. Best effort: a later `run`
-   *  for the db simply reopens it. Always resolves; bounded by the request deadline. */
+   *  for the db simply reopens it. Resolves on an ack, on abandoned-worker exits and when the request could not be delivered;
+   *  REJECTS when the worker reports it could not close the handle (after the abandoned workers exited). Bounded by the request deadline. */
   closeDb(dbPath: string): Promise<void>;
   /** Fire-and-forget {@link closeDb} (worktree removal). Kept as the call `closeKbForCwd` makes. */
   close(dbPath: string): void;
@@ -293,7 +294,7 @@ export function createQueryWorkerHost(o: QueryWorkerHostOptions = {}): QueryWork
       if (live === l && !l.ready) startFailed(l, "start-timeout", false);
     }, startTimeoutMs);
     l.startTimer.unref?.();
-    w.on("message", (m: { kind?: string; id?: number; value?: unknown; message?: string }) => {
+    w.on("message", (m: { kind?: string; id?: number; value?: unknown; message?: string; error?: string }) => {
       if (live !== l) return; // abandoned: late replies are discarded
       if (m?.kind === "ready") {
         if (l.ready) return;
@@ -306,7 +307,9 @@ export function createQueryWorkerHost(o: QueryWorkerHostOptions = {}): QueryWork
       } else if ((m?.kind === "result" || m?.kind === "error" || m?.kind === "closed") && l.inflight && l.inflight.id === m.id) {
         const r = l.inflight;
         l.inflight = null;
-        settle(r, m.kind === "error" ? new Error(m.message ?? "kb query failed") : { kind: "ok", value: m.value });
+        if (m.kind === "error") settle(r, new Error(m.message ?? "kb query failed"));
+        else if (m.kind === "closed" && m.error !== undefined) settle(r, new Error(`kb query worker: close failed: ${m.error}`)); // the handle was NOT closed
+        else settle(r, { kind: "ok", value: m.value });
         pump();
       }
     });
@@ -408,8 +411,10 @@ export function createQueryWorkerHost(o: QueryWorkerHostOptions = {}): QueryWork
     async closeDb(dbPath: string): Promise<void> {
       // No live worker and nothing queued: no handle to close. Otherwise a serial barrier behind every
       // earlier request; a worker lacking the op (or an unavailable one) just settles it.
-      if (live || queue.length) await run({ op: "close", dbPath }, { inProcess: () => undefined, label: "close" }, true).catch(() => {});
+      let failure: Error | undefined;
+      if (live || queue.length) await run({ op: "close", dbPath }, { inProcess: () => undefined, label: "close" }, true).catch((e: unknown) => (failure = e instanceof Error ? e : new Error(String(e))));
       await abandonedExited();
+      if (failure) throw failure; // the worker could not close its handle: not an acknowledged close
     },
     release(owner: object): void {
       for (const r of [...queue]) if (r.opts.owner === owner) expire(r, "cancelled");

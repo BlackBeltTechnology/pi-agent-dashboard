@@ -102,3 +102,6 @@ Sidecar of `src/AGENTS.md` row `scopes.ts`. See change: context-manager-kernel (
 
 - `npx vitest run --project context-manager packages/context-manager/src/__tests__/lessons-`
 - `rg -n "build-claim|acquireClaim|fenceClaim|takeOver|purgeLessons|coldOnly|stillOwner" packages/context-manager/src -g '*.ts' -g '!**/__tests__/**'` prints nothing.
+- Review r1 B1: `lessonsTarget().db` = `canonicalPath(lessonsDb(root))` (realpath of nearest existing ancestor + remaining segments); `sharedFor(target)` keys jobs, freshness and worker `dbPath` by it.
+- Review r1 B2: `noteNoRoots(target)` stores `rootsSig` on every `empty` return (search, get, neighbors, count); `rootsSig` = `<id>=<canonical dir>` per root + gone ids.
+- Review r1 B3: `lessonsOnShutdown` logs `lessons.db close not acknowledged: <reason>` once when `closeDb` rejects, the bare line once on 2,000 ms expiry; neither throws.

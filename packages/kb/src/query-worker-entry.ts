@@ -61,7 +61,11 @@ function storeFor(dbPath: string, seam?: { beforeOpen?: () => void }): SqliteFts
   const hit = stores.get(dbPath);
   if (hit) {
     if (id !== null && hit.id === id) return hit.store;
-    close(dbPath); // displaced (or removed) since it was opened
+    try {
+      close(dbPath); // displaced (or removed) since it was opened
+    } catch {
+      // the stale handle is dropped from the cache either way; a failed close of a displaced file never fails this request
+    }
   }
   const opened = id === null ? null : SqliteFtsStore.openExisting(dbPath, seam);
   if (opened) {
@@ -106,10 +110,11 @@ export function handle(req: QueryRequest, seam?: { beforeOpen?: () => void }): u
   return runQuery(storeFor(req.dbPath, seam), req);
 }
 
-/** Release one database's connection (worktree removal). Unknown path → no-op. */
+/** Release one database's connection (worktree removal). Unknown path → no-op. The cache entry is dropped first; a handle that
+ *  fails to close THROWS, so the worker's `close` reply can report it (review r1 B3: never an acknowledged close). */
 export function close(dbPath: string): void {
   const s = stores.get(dbPath);
   if (!s) return;
   stores.delete(dbPath);
-  try { s.store.close(); } catch { /* already closed */ }
+  s.store.close();
 }

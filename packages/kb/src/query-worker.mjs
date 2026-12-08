@@ -59,8 +59,14 @@ try {
 if (entry) {
   parentPort.on("message", (msg) => {
     if (msg?.op === "close") {
-      entry.close(msg.dbPath);
-      parentPort.postMessage({ kind: "closed", id: msg.id }); // the close ack: this worker's handle on that db is closed
+      let error;
+      try {
+        entry.close(msg.dbPath);
+      } catch (err) {
+        error = String(err?.message ?? err);
+      }
+      // the close ack: this worker's handle on that db is closed; `error` = it could not be closed (never an acknowledged close)
+      parentPort.postMessage(error === undefined ? { kind: "closed", id: msg.id } : { kind: "closed", id: msg.id, error });
       return;
     }
     try {

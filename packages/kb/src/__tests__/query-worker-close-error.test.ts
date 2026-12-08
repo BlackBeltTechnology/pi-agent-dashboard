@@ -1,0 +1,70 @@
+// A failing handle close is never an acknowledged close (review r1 B3, design "Acknowledged close"). The REAL worker with a seam whose
+// `SqliteFtsStore.close()` throws (helpers/blocking-query-worker.mjs `workerData.closeError`): the worker reports the error in its `closed`
+// reply, the host's `closeDb` REJECTS with it while the worker stays live (no exit, no crash) and serves a later request. Undelivered
+// closes (no worker, nothing queued) still resolve at once. Exemplar: query-worker-close.test.ts.
+// See change: context-manager-kernel.
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { indexSource } from "../indexer.js";
+import { createQueryWorkerHost, type QueryWorkerHost } from "../query-worker-host.js";
+import { SqliteFtsStore } from "../sqlite-store.js";
+
+const BLOCKING = new URL("./helpers/blocking-query-worker.mjs", import.meta.url);
+const noInProcess = () => {
+  throw new Error("in-process fallback taken");
+};
+
+let tmp: string;
+let host: QueryWorkerHost;
+beforeEach(() => {
+  tmp = mkdtempSync(join(tmpdir(), "kb-close-err-"));
+  host = createQueryWorkerHost({ workerUrl: BLOCKING, useWorker: true, workerData: { closeError: "close boom" } });
+});
+afterEach(() => {
+  host.shutdown();
+  rmSync(tmp, { recursive: true, force: true });
+});
+
+async function makeDb(): Promise<string> {
+  const dir = join(tmp, "src");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "a.md"), `# alpha guide\nalpha explains the refresh flow — a body long enough to stay its own chunk after the minimum-size merge pass of the markdown chunker.\n`);
+  const dbPath = join(tmp, "db", "index.db");
+  mkdirSync(join(tmp, "db"), { recursive: true });
+  const s = new SqliteFtsStore(dbPath);
+  s.init();
+  await indexSource(s, { root: "r", dir });
+  s.close();
+  return dbPath;
+}
+const search = (dbPath: string) => host.run<unknown[]>({ op: "search", dbPath, query: "alpha", opts: { limit: 5 } }, { inProcess: noInProcess });
+
+describe("B3: a close error is not an acknowledged close", () => {
+  it("closeDb rejects with the worker's close error while the worker stays live; a later search still works", async () => {
+    const A = await makeDb();
+    expect((await search(A)).kind).toBe("ok"); // the worker caches a handle on A
+    await expect(host.closeDb(A)).rejects.toThrow(/close boom/);
+    expect((await search(A)).kind).toBe("ok"); // same live worker, the handle reopened
+  });
+
+  it("fire-and-forget close() swallows the rejection", async () => {
+    const A = await makeDb();
+    expect((await search(A)).kind).toBe("ok");
+    host.close(A);
+    await new Promise((r) => setTimeout(r, 300));
+    expect((await search(A)).kind).toBe("ok"); // no unhandled rejection, the worker is intact
+  });
+
+  it("an undelivered close (no worker, nothing queued) still resolves", async () => {
+    const A = await makeDb();
+    await expect(host.closeDb(A)).resolves.toBeUndefined();
+  });
+
+  it("closing a database the worker holds no handle for resolves (nothing to fail)", async () => {
+    const A = await makeDb();
+    expect((await search(A)).kind).toBe("ok");
+    await expect(host.closeDb(join(tmp, "db", "other.db"))).resolves.toBeUndefined();
+  });
+});
