@@ -205,11 +205,15 @@ export function registerCompactionTrigger(pi: ExtensionAPI, runtime: Runtime): v
       runtime.compactInFlight = false;
     }
 
-    // A new run: remember where the compaction history stood ("the run already compacted" gate).
+    // A new run: remember where the compaction history stood ("the run already compacted" gate). It is also
+    // the baseline of the "directly after a compacting boundary" gate, which concerns adjacent boundaries of
+    // one run: in `off` mode `turn_end` never evaluates, so without this a compaction of run N would be seen
+    // as "new" at run N+1's first settle and suppress it (review r1 B1).
     const state = stateFor(ctx);
     state.compactCalledInRun = false;
     try {
       state.runStartCompactionId = latestCompactionId(ctx.sessionManager.getBranch() as Entry[]);
+      state.lastSeenCompactionId = state.runStartCompactionId;
     } catch (error) {
       if (!isStaleExtensionContextError(error)) throw error;
     }

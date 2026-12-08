@@ -1,7 +1,7 @@
 // Part of the pi-blackhole fork; not upstream code.
 /**
  * Contract tests (real pi `AgentSession`, faux provider) for threshold compaction on the boundary
- * API: tasks 4.1 (E1), 4.2 (E2), 4.3 (E3), 4.4 (E4), 4.8 (E8), 4.15 (E15), 4.16a (E60).
+ * API: tasks 4.1 (E1), 4.2 (E2), 4.3 (E3), 4.4 (E4), 4.8 (E8), 4.15 (E15), 4.16a (E60), review r1 B1 (off-mode multi-run).
  * Design B5, B12. The kernel and the compaction half of the fork load through `forkRig`.
  */
 import { fileURLToPath } from "node:url";
@@ -190,6 +190,20 @@ describe("E15: the second boundary compaction merges the first", () => {
     expect(rebuilt && "compaction" in rebuilt && rebuilt.compaction.summary).toBe(second.summary); // byte-equal
     expect(second.details.previousSummaryUsed).toBe(true);
     expect(second.summary).toContain(first.summary.split("\n")[0]); // the first summary's head survives in the merged one
+  });
+});
+
+describe("review r1 B1: default `off` mode compacts at the settle of every threshold-crossing run", () => {
+  it("three consecutive runs each persist one compaction: a compaction in run N does not suppress run N+1", async () => {
+    const t = await start({
+      config: { compactAfterTokens: 20, midRunCompaction: "off" },
+      script: [toolTurn("a1", BIG_OUTPUT), textTurn("one"), toolTurn("b1", BIG_OUTPUT), textTurn("two"), toolTurn("c1", BIG_OUTPUT), textTurn("three")],
+    });
+    for (const prompt of ["first task", "second task", "third task"]) await t.h.run(bigPrompt(prompt));
+    const settleDrafts = t.probe.boundary.filter((b) => b.hook === "agent_before_settle" && b.result?.entries);
+    expect(settleDrafts).toHaveLength(3);
+    expect(compactionsOf(t.probe)).toHaveLength(3);
+    expect(t.compact).not.toHaveBeenCalled();
   });
 });
 

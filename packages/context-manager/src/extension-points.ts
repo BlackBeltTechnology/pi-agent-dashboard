@@ -20,13 +20,13 @@ export interface ConsumerToolDefinition {
   [key: string]: unknown;
 }
 
-/** `/context <name> [args]`: `args` is the text after the name (trimmed); `ctx` pi's command context. */
 /**
  * pi's `ExtensionCommandContext`, derived from `registerCommand` so no extra name is imported: the root
  * program types this module through `packages/extension/src/pi-env.d.ts` (a minimal ambient copy), where
  * the derived type is `any`; the package program (`tsc -p packages/context-manager`) sees the real one.
  */
 export type SubcommandContext = Parameters<Parameters<ExtensionAPI["registerCommand"]>[1]["handler"]>[1];
+/** `/context <name> [args]`: `args` is the text after the name (trimmed); `ctx` pi's command context. */
 export type SubcommandHandler = (args: string, ctx: SubcommandContext) => void | Promise<void>;
 
 /** The owner of the kernel's own names (`context_search`, `context_get`, `status`). */
@@ -37,14 +37,23 @@ const subcommands = new Map<string, { owner: string; handler: SubcommandHandler 
 /** Refusals already warned about (`kind:name:owner`), so a repeated attempt warns once. */
 const warned = new Set<string>();
 
-/** The kernel's own tool names (re-exported by tools.ts as `CONTEXT_TOOL_NAMES`): reserved. */
-const KERNEL_TOOL_NAMES: readonly string[] = ["context_search", "context_get"];
+/** The kernel's own tool names (the two `contextToolDefinitions()` in tools.ts; a test pins that they agree): reserved. */
+export const KERNEL_TOOL_NAMES: readonly string[] = ["context_search", "context_get"];
 
 function refuse(kind: "tool" | "subcommand", name: string, incumbent: string, owner: string): false {
   const key = `${kind}:${name}:${owner}`;
   if (!warned.has(key)) {
     warned.add(key);
     console.warn(`[context-manager] ${kind} "${name}" already registered by ${incumbent}; registration by ${owner} refused`);
+  }
+  return false;
+}
+
+function refuseName(name: string, owner: string): false {
+  const key = `subcommand-name:${name}:${owner}`;
+  if (!warned.has(key)) {
+    warned.add(key);
+    console.warn(`[context-manager] subcommand name ${JSON.stringify(name)} by ${owner} refused: use lowercase letters, digits and "-", starting with a letter`);
   }
   return false;
 }
@@ -60,6 +69,9 @@ export function registerTool(owner: string, def: ConsumerToolDefinition): boolea
 
 /** Register (or, for the same owner, replace) a `/context <name>` subcommand. `false` when the name is taken by another owner or the kernel. */
 export function registerSubcommand(owner: string, name: string, handler: SubcommandHandler): boolean {
+  // `/context` dispatches on the first whitespace-separated token as typed, so a name that is empty, holds
+  // whitespace or is not lowercase could never be reached (or would shadow a lowercase sibling).
+  if (!/^[a-z][a-z0-9-]*$/.test(name)) return refuseName(name, owner);
   if (name === "status") return refuse("subcommand", name, KERNEL_OWNER, owner);
   const held = subcommands.get(name);
   if (held && held.owner !== owner) return refuse("subcommand", name, held.owner, owner);

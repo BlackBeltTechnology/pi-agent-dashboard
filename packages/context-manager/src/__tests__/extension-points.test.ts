@@ -6,7 +6,8 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { registerSubcommand, registerTool } from "../extension-points.js";
+import { KERNEL_TOOL_NAMES, registerSubcommand, registerTool } from "../extension-points.js";
+import { contextToolDefinitions } from "../tools.js";
 import { kernelExtension, oldPackageExtension, useKernelEnv } from "./helpers/chassis-fixtures.js";
 import { createFakePi, type FakeExtension } from "./helpers/fake-pi.js";
 
@@ -130,6 +131,17 @@ describe("/context subcommands (E42)", () => {
     expect(registerSubcommand("X", "export", vi.fn())).toBe(true);
     expect(registerSubcommand("X", "export", a)).toBe(true);
     expect(warnings()).toEqual([]);
+  });
+
+  it("a name the dispatcher can never reach (empty, whitespace, upper case) is refused with one warning", () => {
+    for (const bad of ["", "memory off", "Memory", "-x"]) expect(registerSubcommand("X", bad, vi.fn())).toBe(false);
+    expect(registerSubcommand("X", "Memory", vi.fn())).toBe(false);
+    expect(warnings().filter((m) => m.includes('"Memory"'))).toHaveLength(1);
+    expect(registerSubcommand("X", "memory-cleanup", vi.fn())).toBe(true);
+  });
+
+  it("the reserved kernel tool names are the names `contextToolDefinitions()` registers", () => {
+    expect([...KERNEL_TOOL_NAMES].sort()).toEqual(contextToolDefinitions().map((d) => d.name).sort());
   });
 
   it("`status` belongs to the kernel: a consumer cannot take it", () => {

@@ -32,16 +32,16 @@ Kept LOC counts non-test files with the forked header, minus that header line. "
 | `core` | 6709 | 10 | 6699 | 6635 | 20 |
 | `extract` | 2779 | 0 | 2779 | 2781 | 0 |
 | `hooks` | 1770 | 0 | 1770 | 1809 | 79 |
-| `om` | 10642 | 1531 | 9111 | 8937 | 69 |
+| `om` | 10642 | 1531 | 9111 | 8941 | 69 |
 | `om/agents` | 2535 | 0 | 2535 | 2510 | 0 |
 | `om/ledger` | 2012 | 0 | 2012 | 2016 | 0 |
 | `project-recall` | 3101 | 0 | 3101 | 3103 | 0 |
 | `tools` | 537 | 0 | 537 | 538 | 0 |
 | `pi-base` | 8447 | 8447 | 0 | 0 | 0 |
 | `changelog` | 645 | 645 | 0 | 0 | 0 |
-| **total** | 40917 | 10633 | 30284 | 29962 | 290 |
+| **total** | 40917 | 10633 | 30284 | 29966 | 290 |
 
-Kept total: 29962
+Kept total: 29966
 
 ## Drop list (design B2)
 
