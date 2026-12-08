@@ -10,6 +10,11 @@ on:
       # would deploy production for no change in output.
       - "!site/design-scratch/**"
       - "packages/shell/**"
+      # End-user docs, composed under /docs (see change: add-end-user-docs).
+      # The screenshot capture driver does not change the deploy.
+      - "packages/docs-site/**"
+      - "!packages/docs-site/capture/**"
+      - ".gitattributes"
       - ".github/workflows/deploy-site.yml"
   workflow_dispatch:
 
@@ -42,7 +47,18 @@ jobs:
       run:
         working-directory: site
     steps:
+      # Docs screenshots are Git LFS objects. Check out pointers only, then
+      # hydrate just the screenshot tree. No actions/cache here: this job is
+      # release-privileged (pages/id-token), and restoring a cache into it is a
+      # poisoning path (workflow-token-cache-contract). check-shots.mjs below
+      # fails on any un-hydrated pointer. See change: add-end-user-docs.
       - uses: actions/checkout@v4
+        with:
+          lfs: false
+
+      - name: Hydrate docs screenshots
+        working-directory: .
+        run: git lfs pull --include "packages/docs-site/public/screenshots/**"
 
       - uses: actions/setup-node@v4
         with:
@@ -84,6 +100,25 @@ jobs:
         run: |
           mkdir -p site/dist/app
           cp -r packages/shell/dist/* site/dist/app/
+
+      # End-user docs (packages/docs-site, Astro + Starlight sidecar). The
+      # landing page stays framework-free; the docs build lands at /docs/ the
+      # same way the shell lands at /app/. `build` runs astro + the CSP check;
+      # check-shots verifies every screenshot is a real, in-budget PNG.
+      # See change: add-end-user-docs.
+      - name: Build end-user docs
+        working-directory: packages/docs-site
+        run: pnpm run build
+
+      - name: Check docs screenshots
+        working-directory: packages/docs-site
+        run: node scripts/check-shots.mjs
+
+      - name: Copy docs into site artifact under /docs
+        working-directory: .
+        run: |
+          mkdir -p site/dist/docs
+          cp -r packages/docs-site/dist/* site/dist/docs/
 
       # Source-commit marker for site-drift-check.yml: the live site is compared
       # with develop by SHA, so there is no artifact to normalise. Written BEFORE

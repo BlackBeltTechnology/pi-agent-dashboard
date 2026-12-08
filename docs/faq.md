@@ -4791,7 +4791,7 @@ Backstop: `.github/workflows/site-drift-check.yml`. Daily cron + `workflow_dispa
 - `deploy-site.yml` build writes `site/dist/deploy-sha.txt` = `${{ github.sha }}` before upload.
 - Check runs `node scripts/site-drift-decision.mjs --ref origin/develop`.
 - Fetch `https://pi-dashboard.dev/deploy-sha.txt?ts=<epoch>`.
-- `LAST` = last commit on develop touching push-filter path set: `site/` minus `site/design-scratch/`, `packages/shell/`, `.github/workflows/deploy-site.yml`.
+- `LAST` = last commit on develop touching `SITE_PATHSPEC`: `site/` minus `site/design-scratch/`, `packages/shell/`, `packages/docs-site/` minus `packages/docs-site/capture/`, `.gitattributes`, `.github/workflows/deploy-site.yml`.
 - Up to date iff `git merge-base --is-ancestor LAST <deployed-sha>`.
 - Marker missing / unknown / not-a-SHA → stale.
 - Stale → `::warning::` + `gh workflow run deploy-site.yml --ref develop`.
@@ -4810,6 +4810,27 @@ Cross-refs:
 - .github/workflows/deploy-site.yml
 - .github/workflows/site-drift-check.yml
 - scripts/site-drift-decision.mjs
+
+## How do I regenerate the end-user docs screenshots?
+
+`pnpm --filter ./packages/docs-site capture` (= `node capture/run.mjs`).
+
+- Boots DEDICATED docker harness from `packages/docs-site/capture/.harness/`.
+- Seeds synthetic fixtures only: `packages/docs-site/capture/fixtures/manifest.json`. Never host `~/.pi`.
+- Captures every `packages/docs-site/src/docs-registry.ts` target × dark/light × desktop/mobile.
+- Promotes only on full success into `packages/docs-site/public/screenshots/` + `packages/docs-site/src/shots-manifest.json`.
+- `CAPTURE_ONLY=a,b` = dev filter against live harness. Never promotes. Do not commit its output.
+- Screenshot PNGs = Git LFS (`.gitattributes`: `packages/docs-site/public/screenshots/**/*.png`). Install `git-lfs` before commit. Fetch: `git lfs pull --include "packages/docs-site/public/screenshots/**"`.
+- Budgets, `node scripts/check-shots.mjs` (cwd `packages/docs-site`, run in `deploy-site.yml`): 900 KB per image, 60 MB total. Over budget → build fails.
+- Hero plates `site/design-scratch/video/hero2/prep-assets.mjs` read `packages/docs-site/public/screenshots`.
+
+See change: add-end-user-docs.
+
+Cross-refs:
+- packages/docs-site/capture/run.mjs
+- packages/docs-site/capture/capture.spec.ts
+- packages/docs-site/scripts/check-shots.mjs
+- .github/workflows/deploy-site.yml
 
 ## Harness container vanished mid-run — who destroyed it, and what must I never run?
 

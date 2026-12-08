@@ -437,3 +437,55 @@ describe("#579 — deploy marker, develop-only publish, daily drift check", () =
     expect(check(deploySite, driftCheck, driftScript.replace('arg("dispatch-ref", "develop")', 'arg("dispatch-ref", "main")')).join("\n")).toContain("must dispatch `gh workflow run deploy-site.yml --ref develop`");
   });
 });
+
+// ─────────────────────────────────────────────────────────────────────────────
+// End-user docs composed under /docs (change: add-end-user-docs; marketing-site
+// MODIFIED "GitHub Pages deployment via GitHub Actions"). Test-plan E16–E18.
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe("add-end-user-docs — docs composed into the Pages artifact under /docs", () => {
+  const wf = parseYaml(deploySite) as Wf;
+
+  /** Map a push-filter glob onto git pathspec syntax: X/** ↔ X/, !X/** ↔ :(exclude)X/, file ↔ file. */
+  const toPathspec = (glob: string): string =>
+    glob.startsWith("!") ? `:(exclude)${glob.slice(1).replace(/\*\*$/, "")}` : glob.replace(/\*\*$/, "");
+
+  it("E16 SITE_PATHSPEC equals the push filter under the glob↔pathspec mapping", async () => {
+    const { SITE_PATHSPEC } = (await import(path.join(REPO_ROOT, "scripts", "site-drift-decision.mjs"))) as { SITE_PATHSPEC: string[] };
+    const pushPaths: string[] = wf.on.push.paths;
+    expect([...SITE_PATHSPEC].sort()).toEqual(pushPaths.map(toPathspec).sort());
+    for (const p of ["packages/docs-site/", ":(exclude)packages/docs-site/capture/", ".gitattributes"]) {
+      expect(SITE_PATHSPEC).toContain(p);
+    }
+  });
+
+  it("E17 the drift script can be imported without running the decision", async () => {
+    const mod = await import(path.join(REPO_ROOT, "scripts", "site-drift-decision.mjs"));
+    expect(Array.isArray(mod.SITE_PATHSPEC)).toBe(true);
+    // Reaching this line means the import did not call process.exit(main()).
+  });
+
+  it("E18 steps run checkout (no LFS) → lfs pull → … shell copy → docs build → check-shots → /docs copy → marker → upload", () => {
+    const steps = wf.jobs?.build?.steps ?? [];
+    const at = (pred: (s: Record<string, any>) => boolean, label: string): number => {
+      const i = steps.findIndex(pred);
+      expect(i, `step not found: ${label}`).toBeGreaterThanOrEqual(0);
+      return i;
+    };
+    const checkout = at((s) => /actions\/checkout/.test(String(s.uses ?? "")), "checkout");
+    expect(steps[checkout].with?.lfs).toBe(false);
+    const order = [
+      checkout,
+      at((s) => /git lfs pull/.test(String(s.run ?? "")), "git lfs pull"),
+      at((s) => /site\/dist\/app/.test(String(s.run ?? "")), "shell copy"),
+      at((s) => s["working-directory"] === "packages/docs-site" && /pnpm run build/.test(String(s.run ?? "")), "docs build"),
+      at((s) => /check-shots\.mjs/.test(String(s.run ?? "")), "check-shots"),
+      at((s) => /site\/dist\/docs/.test(String(s.run ?? "")), "docs copy"),
+      at((s) => /deploy-sha\.txt/.test(String(s.run ?? "")), "marker"),
+      at((s) => /upload-pages-artifact/.test(String(s.uses ?? "")), "upload"),
+    ];
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    // Release-privileged job: no cache restore (workflow-token-cache-contract).
+    expect(steps.some((s) => /actions\/cache/.test(String(s.uses ?? "")))).toBe(false);
+  });
+});

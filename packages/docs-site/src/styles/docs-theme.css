@@ -1,0 +1,45 @@
+/*
+ * Maps the site/product token values onto Starlight's --sl-* tokens.
+ * Every hex value is annotated with its source token in
+ * packages/client/src/index.css; docs-theme.test.ts asserts they are equal.
+ * See change: add-end-user-docs (Decision 2).
+ */
+:root {
+	--sl-font: 'Instrument Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+	--sl-font-mono: 'JetBrains Mono', 'SF Mono', Menlo, Monaco, Consolas, monospace;
+}
+
+:root,
+::backdrop {
+	--sl-color-white: #e5e5e5; /* --text-primary */
+	--sl-color-gray-1: #e5e5e5; /* --text-primary */
+	--sl-color-gray-2: #b0b0b0; /* --text-secondary */
+	--sl-color-gray-3: #919191; /* --text-tertiary */
+	--sl-color-gray-5: #1e1e1e; /* --bg-tertiary */
+	--sl-color-gray-6: #141414; /* --bg-secondary */
+	--sl-color-black: #0a0a0a; /* --bg-primary */
+	--sl-color-accent-low: #1e1e1e; /* --bg-tertiary */
+	--sl-color-accent: #3b82f6; /* --accent */
+	--sl-color-accent-high: #60a5fa; /* --accent-text */
+}
+
+:root[data-theme='light'],
+[data-theme='light'] ::backdrop {
+	--sl-color-white: #1a1a1a; /* --text-primary */
+	--sl-color-gray-1: #1a1a1a; /* --text-primary */
+	--sl-color-gray-2: #444444; /* --text-secondary */
+	--sl-color-gray-3: #636363; /* --text-tertiary */
+	--sl-color-gray-5: #f0f0f0; /* --bg-tertiary */
+	--sl-color-gray-6: #fafafa; /* --bg-secondary */
+	--sl-color-gray-7: #fafafa; /* --bg-secondary */
+	--sl-color-black: #ffffff; /* --bg-primary */
+	--sl-color-accent-low: #f0f0f0; /* --bg-tertiary */
+	--sl-color-accent: #2563eb; /* --accent */
+	--sl-color-accent-high: #1d4ed8; /* --accent-text */
+}
+
+/* <ThemedShot>: show only the variant matching the active theme (no JS). */
+.themed-shot { margin: 1.5rem 0; }
+.themed-shot img { max-width: 100%; height: auto; border: 1px solid var(--sl-color-gray-5); border-radius: 8px; }
+:root[data-theme='dark'] .themed-shot .shot-light,
+:root[data-theme='light'] .themed-shot .shot-dark { display: none; }

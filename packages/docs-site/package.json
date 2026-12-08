@@ -1,0 +1,21 @@
+{
+  "name": "@blackbelt-technology/pi-dashboard-docs-site",
+  "version": "0.12.1",
+  "description": "End-user guide for pi-dashboard (Astro + Starlight), composed into the Pages artifact at /docs. Never served by a dashboard server.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build && node scripts/csp.mjs dist",
+    "check-shots": "node scripts/check-shots.mjs",
+    "capture": "node capture/run.mjs"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "^0.43.2",
+    "astro": "^7.4.14",
+    "cookie": "^2.0.2"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.62.1"
+  }
+}

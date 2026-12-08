@@ -1,0 +1,19 @@
+---
+title: "Sending prompts"
+description: "Write prompts with command and file suggestions, even while the agent is busy."
+---
+
+import ThemedShot from '../../../components/ThemedShot.astro';
+
+## What it does
+
+Type a message at the bottom of a session and send it. Suggestions help you pick commands (start with `/`) and files (start with `@`). If the agent is busy, your message waits in a queue and is sent when it is ready.
+
+<ThemedShot name="composer" alt="The message box at the bottom of a session" />
+
+## How to use it
+
+1. Open a session and click the message box.
+2. Type your request. Type `/` for commands or `@` to mention a file.
+3. Press Enter or the send button.
+4. Use the up and down arrow keys to bring back earlier prompts. Unsent drafts are kept when you switch sessions.
