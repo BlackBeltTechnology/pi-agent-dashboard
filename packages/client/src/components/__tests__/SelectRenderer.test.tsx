@@ -37,6 +37,14 @@ describe("SelectRenderer", () => {
       expect(screen.getByText("Cancel")).toBeTruthy();
     });
 
+    it("keeps the list structure of a multi-line title", () => {
+      const params = { ...baseProps.params, title: "Confirm:\n\n- Q1 a\n- Q2 b\n\nAccept?" };
+      const { container } = render(
+        <SelectRenderer {...baseProps} params={params} status="pending" onRespond={vi.fn()} onCancel={vi.fn()} />,
+      );
+      expect(container.querySelectorAll("li")).toHaveLength(2);
+    });
+
     it("responds with the chosen option value", () => {
       const onRespond = vi.fn();
       render(<SelectRenderer {...baseProps} status="pending" onRespond={onRespond} onCancel={vi.fn()} />);

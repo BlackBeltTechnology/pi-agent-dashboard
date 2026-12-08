@@ -1,112 +1,101 @@
 ## Context
 
-`consolidate-platform-handlers` (archived/active) extracted shared cross-OS primitives into `packages/shared/src/platform/`. Step 6 — the Electron-API-bound branches — was deferred because:
+The archived parent `2026-05-10-consolidate-platform-handlers` deferred its Step 6 (Electron-API-bound branches) to this change and synced a main-spec requirement (`platform-primitives` › "Electron platform module for Electron-API concerns") that prescribes `packages/electron/src/platform/`. The directory does not exist. Since May, `lib/app-menu.ts`, `lib/tray.ts` and `lib/bundled-node.ts` have grown (Servers submenu, tray ownership menu, runtime overlay, browser relay, `getBundledNodeDir`), and the requirement no longer matches the code:
 
-1. Those branches must `import { Tray, Menu, app } from "electron"`, which forbids them from living in `packages/shared/`.
-2. The deferral was gated on a manual Electron build smoke test (tray icon rendering, menu visibility on macOS, dock-hide behavior, server boot via bundled-Node) — code review alone is insufficient for native-binding code paths.
+| Requirement says | Code on `develop` (2026-12-07) |
+|---|---|
+| `getTrayIcon(): NativeImage` | inline in `lib/tray.ts:97-105`; dev/packaged resolution via `resourcePath()` (`lib/tray.ts:36`, `app.isPackaged` gate) |
+| darwin "dock-hide" | `main.ts:652-657` → `event.preventDefault(); mainWindow?.hide()`; `app.dock.hide()` never existed |
+| `buildAppMenu(): MenuItemConstructorOptions[]` | `lib/app-menu.ts:236` `setupAppMenu()` (whole darwin template) + pure `buildWinLinuxMenuTemplate()` (`:181`) |
+| `getBundledNodePath(): string \| null` in `platform/node.ts` | `lib/bundled-node.ts:35-44`, pure Node, no `electron` import, lint-guarded |
 
-Current scattered branches:
-- `packages/electron/src/lib/tray.ts:77-80` — 3-way icon path selection
-- `packages/electron/src/lib/app-menu.ts:29` — darwin-only menu prefix
-- `packages/electron/src/lib/bundled-node.ts:38` — `node.exe` vs `node`
-- `packages/electron/src/main.ts:20-21` — linux ozone-platform-hint switch
-- `packages/electron/src/main.ts:360` — darwin `app.dock.hide()` on close
-- `packages/electron/src/main.ts:682-683` — darwin window-all-closed gate
+This change is the **shrunk** version (human decision): tray icon + lifecycle only, behaviour-preserving, and the requirement is corrected to match.
 
-Six branches across four files; each is 1–3 lines.
+```mermaid
+flowchart LR
+  M["main.ts"] -->|"configureAppSwitches(app)"| L["platform/app-lifecycle.ts"]
+  M -->|"attachCloseToHide(win, {isQuitting, hideMainWindow})"| L
+  M -->|"registerWindowAllClosed(app, {...onQuit: requestQuit})"| L
+  T["lib/tray.ts createTray()"] -->|"getTrayIcon({resolvePath: resourcePath})"| I["platform/tray-icon.ts"]
+  I --> E["electron nativeImage"]
+  AM["lib/app-menu.ts"] -. "unchanged" .- X(( ))
+  BN["lib/bundled-node.ts"] -. "unchanged" .- X
+```
 
 ## Goals / Non-Goals
 
 **Goals:**
-- Single home (`packages/electron/src/platform/`) for every Electron-API-bound platform branch.
-- Mirror the shared `platform/` injection pattern: each helper accepts an optional `platform?: NodeJS.Platform` for unit-testable both-branch coverage.
-- Close Step 6 of `consolidate-platform-handlers`; no further deferred items remain in the parent change.
-- Pass a manual Electron `make` smoke test on at least one OS before merge.
+- Remove the five inline branches in `lib/tray.ts` and `main.ts` into `packages/electron/src/platform/`, each helper taking an injectable `platform` (shared `platform/` pattern).
+- Byte-for-byte equivalent behaviour on every OS, including macOS close-to-hide.
+- Shrink the `no-direct-platform-branch.test.ts` allowlist by `lib/tray.ts` and `main.ts`.
+- Make the `platform-primitives` requirement describe reality.
 
 **Non-Goals:**
-- Decomposing `process-manager.ts` strategy logic (Step 9.3) — out of scope.
-- ARM64 / WSL primitives (Steps 9.1, 9.2).
-- Refactoring unrelated Electron internals (BrowserWindow setup, IPC channels, wizard flow).
-- Changing user-visible behavior. Tray icon, menu items, dock behavior, bundled-Node selection all stay byte-identical.
-- Renaming or restructuring `lib/`. The `lib/tray.ts`, `lib/app-menu.ts`, `lib/bundled-node.ts` files keep their current public exports; they delegate to `platform/` internally.
+- Moving the app menu (`lib/app-menu.ts`) or the bundled Node helpers (`lib/bundled-node.ts`).
+- Migrating the other allowlisted Electron files (`dependency-detector`, `doctor`, `server-lifecycle`, `app-menu`, `bundled-node`, `dependency-installer`).
+- Deleting `lib/tray.ts` or changing its exports (`createTray`, `buildTrayMenuTemplate`, `TrayOwnership`, …).
+- Any user-visible behaviour change (notably: no `app.dock.hide()`).
 
 ## Decisions
 
-### D1 — Companion module, not unified `platform/`
-**Choice**: New `packages/electron/src/platform/` rather than expanding `packages/shared/src/platform/`.
+### D1 — Companion module for Electron-API code only
+**Choice**: `packages/electron/src/platform/` holds only code that touches the `electron` API (`nativeImage`, `App`, `BrowserWindow`). Pure-Node branches stay where they are or go to `packages/shared/src/platform/`.
 
-**Rationale**: The four extractions all `import { … } from "electron"`. Shared cannot depend on electron without breaking server-only builds (`packages/server/` consumes shared and must run under bare Node). A companion module preserves the layering rule.
+**Rationale**: `packages/shared` must not depend on `electron` (server runs on bare Node). `bundled-node.ts` imports no electron, so the companion-module rationale does not apply to it; it stays in `lib/` with its `string | null` contract and its dirname-chain lint.
 
-**Alternatives considered**:
-- *Put helpers in `packages/electron/src/lib/`* — keeps the status quo, no architectural improvement. Rejected: defeats the purpose of consolidation.
-- *Conditional electron import inside shared* — runtime gymnastics, breaks tree-shaking, defeats type safety. Rejected.
+**Alternatives**: move `bundled-node.ts` into `electron/platform/node.ts` (rejected — wrong layer, same-name contract churn, 3 call sites); move it to shared (rejected — out of shrunk scope, resource-path logic is Electron-packaging specific).
 
 ### D2 — Injection pattern matches shared/platform
-**Choice**: Each helper accepts optional `{ platform?: NodeJS.Platform }`. Default is `process.platform`.
+**Choice**: every helper accepts optional `platform?: NodeJS.Platform` (default `process.platform`); `configureAppSwitches` also takes `env?` (default `process.env`).
 
-**Rationale**: Same pattern as `packages/shared/src/platform/process.ts:killProcess`. Enables single-OS dev box to unit-test all three platform branches without `Object.defineProperty(process, "platform", …)` mutation. Lint rule `no-direct-process-kill.test.ts` already prevents bypass; this change extends the pattern.
+**Rationale**: same as `packages/shared/src/platform/process.ts:killProcess`. All branches are unit-testable on one OS without mutating `process.platform`. The helpers compare an injected variable, so the guard regex (`process\.platform\s*(===|!==)`) does not fire inside them anyway, and `packages/electron/src/platform/` is already allowlisted.
 
-**Alternatives considered**:
-- *Read `process.platform` directly inside each helper* — untestable on a single OS without test pollution. Rejected.
+### D3 — Tray icon: pure spec + thin NativeImage factory
+**Choice**:
+- `trayIconSpec(platform = process.platform): { file: "trayTemplate.png" | "icon.ico" | "icon.png"; template: boolean }` — pure.
+- `getTrayIcon({ resolvePath, platform? }): NativeImage` — `nativeImage.createFromPath(resolvePath(spec.file))`, then `setTemplateImage(true)` when `spec.template`.
+- `lib/tray.ts` keeps `resourcePath()` and calls `getTrayIcon({ resolvePath: resourcePath })`.
 
-### D3 — `app-lifecycle.ts` registers handlers, doesn't return data
-**Choice**: `configureAppLifecycle(app, opts?)` mutates the `app` object (registers `commandLine.appendSwitch`, `window-all-closed`, dock-hide on `before-quit`). Other helpers (`getTrayIcon`, `getBundledNodePath`, `buildAppMenu`) are pure and return values.
+**Rationale**: the old plan (`getTrayIcon(): string` defaulting to `process.resourcesPath`) would have dropped the template flag and broken the dev fallback (`resourcePath()` serves `packages/electron/resources/` when `!app.isPackaged`). Injecting the resolver keeps resolution identical and keeps `app` out of the helper. `tray-icon-asset.test.ts` still guards the asset itself.
 
-**Rationale**: Two of the three lifecycle branches in `main.ts` are `app.on(event, …)` registrations — they're side-effecting by nature. Wrapping them in a "configure" function keeps `main.ts` linear and matches Electron idioms. Pure helpers stay pure.
+### D4 — Lifecycle: three narrow registrars, not one `configureAppLifecycle(app)`
+**Choice** (`app-lifecycle.ts`, type-only `electron` imports):
+- `configureAppSwitches(app, { platform?, env? })` — linux and `!env.ELECTRON_OZONE_PLATFORM_HINT` (unset or empty string; only a non-empty value suppresses) → `app.commandLine.appendSwitch("ozone-platform-hint", "auto")`. Called at the same module-top-level spot in `main.ts` (after the CDP switch, before `app` is ready).
+- `attachCloseToHide(win, { isQuitting, hideMainWindow, platform? })` — registers `win.on("close", e => { if (!isQuitting() && platform === "darwin") { e.preventDefault(); hideMainWindow(); } })`. Called inside `createMainWindow()` where the old handler sat, with `hideMainWindow: () => mainWindow?.hide()`.
+- `registerWindowAllClosed(app, { hasMainWindow, isStartingUp, onQuit, platform? })` — registers `app.on("window-all-closed", …)` calling `onQuit()` when `platform !== "darwin" && !hasMainWindow() && !isStartingUp()`. `main.ts` passes `requestQuit`.
 
-**Alternatives considered**:
-- *Return a config object that `main.ts` applies* — adds a layer of indirection for no testability gain (the side effects are still in `main.ts`). Rejected.
+**Rationale**: the close handler is per window (registered in `createMainWindow()`), the ozone switch must run pre-ready at module load, and `window-all-closed` is app-level — a single startup `configureAppLifecycle(app)` cannot attach all three at the right time. `isQuitting`, `mainWindow` and `isStartingUp` are mutable module `let`s in `main.ts`, so they are passed as getters, read at event time. `requestQuit` (not `app.quit()`) is kept so the quit guard / async shutdown path is unchanged.
 
-### D4 — `lib/tray.ts`, `lib/app-menu.ts`, `lib/bundled-node.ts` survive as thin wrappers
-**Choice**: Don't delete these files. Migrate their internals to call the new `platform/` helpers; keep the existing public exports.
+The hide target is an injected accessor, not a captured `win.hide()`: `main.ts:607` reassigns the global `mainWindow` on every `createMainWindow()`, and a startup exception after the first window exists (e.g. `createTray` at `:907`) falls through to a second `createMainWindow()` at `:951` without closing the first. A close on the older window then hides the event-time `mainWindow`, not itself. The accessor preserves that exactly (U17); fixing it is out of scope.
 
-**Rationale**: They're imported by `main.ts` and (potentially) test fixtures. Renaming forces churn outside the scope of this change. Deletion is a follow-up if no caller remains after the migration. Keeping the shims also documents the migration boundary.
+### D5 — Tests: unit for every helper, CI boot smoke, short manual check
+**Choice**:
+- Unit (electron vitest project): `platform-tray-icon.test.ts` (`vi.mock("electron", …)` exposing a `nativeImage.createFromPath` spy; the generic `vi.hoisted` + `vi.mock("electron")` pattern follows `src/__tests__/app-menu.test.ts:10-21`, which does not itself mock `nativeImage`) and `platform-app-lifecycle.test.ts` (fake `app`/`win` objects; no electron mock needed — type-only import).
+- Repo guard: `no-direct-platform-branch.test.ts` with the shrunk allowlist (root vitest, shared project).
+- System: `qa/tests/09-electron-mac-launch.sh` (packaged macOS app boots and serves), run by dispatching `CI Electron (on-demand)` with `legs=darwin` on the PR branch (PR CI does not run it).
+- Baseline: the electron suite already has 6 unrelated failures on `develop` (`server-lifecycle-spawn-options` ×5, `health-check` ×1); red/green uses the named files, the full suite is compared to a recorded pre-change baseline.
+- Manual: tray icon visible, macOS close hides (dock icon stays), restore from tray/dock, quit from tray.
 
-**Alternatives considered**:
-- *Delete and rewrite imports* — wider blast radius, more review surface. Rejected for this PR.
-- *Move logic 100% into platform/, lib/ files become re-exports* — same outcome as "thin wrapper". Adopted; the wrappers are 1–3 lines each.
-
-### D5 — Smoke test scope
-**Choice**: Manual `cd packages/electron && npm run make` on macOS. Verify: app launches, tray icon visible, About menu present, server boots (uses `getBundledNodePath`), close-window hides dock instead of quitting.
-
-**Rationale**: macOS exercises the most platform-specific code (darwin tray icon, darwin menu prefix, darwin dock-hide, darwin window-all-closed gate). Linux ozone-hint and Win32 `node.exe` / `.ico` are 1-line symmetric branches reviewable by inspection. Full cross-OS QA via `qa/` Makefile is overkill for a refactor with no behavior change.
-
-**Alternatives considered**:
-- *Full `qa/` cross-OS test* — 30+ min runtime, overkill for refactor. Rejected.
-- *No smoke test, code review only* — original deferral explicitly rejected this. Rejected.
-
-### D6 — Tests for pure helpers only
-**Choice**: Unit-test `getTrayIcon` and `getBundledNodePath` with injected platform. Skip unit tests for `buildAppMenu` and `configureAppLifecycle` — they're integration-tested by the Electron smoke build.
-
-**Rationale**: `buildAppMenu` returns a Menu object built from `Menu.buildFromTemplate(…)` which requires the live electron runtime. Mocking the Menu module produces tests that verify the mock, not behavior. `configureAppLifecycle` is similarly side-effecting on the live `app` object. The smoke build is the cheapest reliable verification.
-
-**Alternatives considered**:
-- *Heavy electron-mock fixtures* — high maintenance, low signal. Rejected.
+**Rationale**: the old D6 assumed lifecycle code needs a live Electron runtime; with injected fakes it does not. The CI launch smoke replaces the manual `npm run make` baseline for boot; only native presentation (tray rendering, hide/restore) still needs eyes.
 
 ## Risks / Trade-offs
 
-- **Risk**: Smoke test only covers one OS (macOS). → **Mitigation**: Linux + Win32 branches are 1-line symmetric to darwin's pattern; reviewable by inspection. Rollback is trivial (revert one PR). If a regression surfaces post-merge on Linux/Win32, `consolidate-platform-handlers` archive contains the original branch logic for reference.
-- **Risk**: `configureAppLifecycle` couples three unrelated lifecycle hooks (ozone-hint, dock-hide, window-all-closed) under one function. → **Mitigation**: They're already coupled by being in `main.ts` top-level; extracting them together keeps `main.ts` clean. If a future change needs to split them, it's a 5-line refactor.
-- **Risk**: Electron `make` may fail for reasons unrelated to this change (signing certs, native rebuild, Node version skew). → **Mitigation**: Run smoke test before extracting (baseline), then after (delta). Failure with no diff between runs indicates a pre-existing issue.
-- **Trade-off**: Keeping `lib/` files as thin wrappers adds one indirection layer. → **Acceptance**: 1–3 lines each; review-friendly; lets the deletion happen as a separate cleanup PR if desired.
+- **Event-time reads** — passing values instead of getters would freeze `isQuitting`/`isStartingUp`. → Mitigation: getter-typed options; unit tests flip the getter between registration and emit (T-plan U11, U16).
+- **Ozone switch timing** — must stay before `app` ready. → Mitigation: call site stays at the same top-level position; no `whenReady` wrapper.
+- **Concurrent edits to `main.ts`** (`add-bundle-mode-marker`, later in the group) → textual only, different region; this change lands first.
+- **Manual check covers macOS only** — linux/win32 branches are unit-tested via injection; optional VM spot check.
 
 ## Migration Plan
 
-1. **Baseline**: run `cd packages/electron && npm run make` on macOS; confirm green build + working app.
-2. **Extract** in any order (mechanical, all independent):
-   - `platform/tray-icon.ts` ← `lib/tray.ts:77-80` branch
-   - `platform/menu.ts` ← `lib/app-menu.ts:29` branch
-   - `platform/node.ts` ← `lib/bundled-node.ts:38` branch
-   - `platform/app-lifecycle.ts` ← `main.ts:20-21, 360, 682-683` three branches
-3. **Migrate callers**: `lib/tray.ts`, `lib/app-menu.ts`, `lib/bundled-node.ts`, `main.ts` each call into `platform/`.
-4. **Add unit tests**: `getTrayIcon` and `getBundledNodePath` with `platform: "darwin" | "win32" | "linux"` injection.
-5. **Update docs**: extend `docs/architecture.md` "Cross-OS Platform Primitives" section with companion-module note; AGENTS.md gets a one-line entry under Key Files for `packages/electron/src/platform/`.
-6. **Smoke test**: `npm run make` again; launch app; verify tray icon, menu, server boot, dock-hide.
-7. **Mark Step 6 complete** in `consolidate-platform-handlers/tasks.md` (cross-reference, not re-archive).
+1. Tests first: write both platform unit tests and shrink the guard allowlist → red.
+2. Add `platform/{tray-icon,app-lifecycle,index}.ts` → unit tests green.
+3. Migrate `lib/tray.ts` and the three `main.ts` sites → guard green.
+4. Type-check, electron vitest, root vitest; `review-code`.
+5. Docs rows + DocScribe paragraph.
+6. Dispatched CI macOS launch smoke + manual checklist.
 
-**Rollback**: single `git revert` on the merge commit. No data migration, no DB schema, no API contract.
+**Rollback**: single `git revert`. No data, config, IPC or API contract.
 
 ## Open Questions
 
-- Should the `lib/` thin wrappers be deleted in a follow-up cleanup PR, or kept indefinitely? — defer to post-merge review; not blocking.
-- Should we also extract `process.arch` references in `main.ts:38` (currently just a log statement)? — out of scope; covered by Step 9.1 if/when ARM64 work begins.
+None. Scope, close semantics, spec home and smoke gate were decided by the human on 2026-12-07.

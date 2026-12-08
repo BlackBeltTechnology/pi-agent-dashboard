@@ -58,7 +58,7 @@ import { isPiCodingAgentName } from "../pi-installs/candidates.js";
 import { whichSync, whichViaLoginShell } from "./binary-lookup.js";
 import { execFileAsync, spawnSync } from "./exec.js";
 
-// ── Classification (design D4 — vendored from manage-node-runtime-updates) ──
+// ── Classification (design D4) ──
 
 export type NodeSourceClassification = "managed" | "system" | "bundled-electron";
 
@@ -91,12 +91,9 @@ function isUnder(child: string, dir: string): boolean {
  * directory (`<resourcesPath>/node/`). Unresolvable paths are `"system"` —
  * the safe-don't-touch default.
  *
- * CONVERGENCE (design D4): this is vendored from the active change
- * `manage-node-runtime-updates` (`specs/node-runtime-update/spec.md`,
- * `classifyNodeSource(nodePath)`), which had not landed when this change
- * started. Exactly one implementation must exist at any time — when that
- * change lands, DELETE this copy and import theirs under the identical
- * signature and semantics.
+ * Canonical implementation. Originally vendored from the planned change
+ * `manage-node-runtime-updates`, which was retired unimplemented (no code
+ * path installs a managed Node since eliminate-electron-runtime-install).
  */
 export function classifyNodeSource(
   nodePath: string,

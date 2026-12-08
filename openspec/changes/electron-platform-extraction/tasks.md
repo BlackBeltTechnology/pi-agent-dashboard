@@ -1,52 +1,47 @@
-## 1. Baseline
+## 1. Tests first (red)
 
-- [ ] 1.1 Run `cd packages/electron && npm run make` on macOS. Confirm green build and launchable app. Record any pre-existing warnings (signing, native rebuild) so post-migration delta is clean.
-- [ ] 1.2 Note current behavior: tray icon visible, About menu shows on macOS, server boots, close-window hides dock. Screenshot if helpful for diff.
+- [ ] 1.0 Record the pre-change electron baseline before any edit: `cd packages/electron && npm test 2>&1 | tee /tmp/electron-baseline.log`. Known pre-existing failures on `develop` (unrelated, not repaired here): 5 in `src/__tests__/server-lifecycle-spawn-options.test.ts`, 1 in `src/__tests__/health-check.test.ts` (`timedOut: true`). Note the failing test names; 4.1 compares against them.
+- [ ] 1.1 Add `packages/electron/src/__tests__/platform-tray-icon.test.ts` covering test-plan rows U1–U5. Mock `electron` (`vi.mock("electron", …)` with a `nativeImage.createFromPath` spy returning `{ setTemplateImage: vi.fn() }`, same pattern as `src/__tests__/app-menu.test.ts`). Import from `../platform/tray-icon.js`.
+- [ ] 1.2 Add `packages/electron/src/__tests__/platform-app-lifecycle.test.ts` covering U6–U16 with fake `app` / `win` objects (`node:events` `EventEmitter` + spies, cast to the electron types). U10 reads `../platform/app-lifecycle.ts` source and asserts no `dock.hide`. U11/U16 flip the getter-backed flag after registration. U17 retargets the `hideMainWindow` accessor after registration. Covers U6–U17.
+- [ ] 1.3 G1: in `packages/shared/src/__tests__/no-direct-platform-branch.test.ts` remove the `"packages/electron/src/lib/tray.ts"` and `"packages/electron/src/main.ts"` `ALLOWLIST` entries (and their comments).
+- [ ] 1.4 Confirm red on the new files only: `cd packages/electron && npm test -- src/__tests__/platform-tray-icon.test.ts src/__tests__/platform-app-lifecycle.test.ts` fails on the missing `platform/` imports; `HOME=$(mktemp -d) npx vitest run packages/shared/src/__tests__/no-direct-platform-branch.test.ts` (repo root) lists `main.ts:39/653/974` and `lib/tray.ts:98/101`.
 
-## 2. Create platform/ module
+## 2. Create `packages/electron/src/platform/`
 
-- [ ] 2.1 Create directory `packages/electron/src/platform/`.
-- [ ] 2.2 Create `packages/electron/src/platform/tray-icon.ts` exporting `getTrayIcon(opts?: { platform?: NodeJS.Platform; resourcesDir?: string }): string`. Default `platform = process.platform`. Default `resourcesDir = process.resourcesPath`. Branches: darwin → `<resourcesDir>/trayTemplate.png`, win32 → `<resourcesDir>/icon.ico`, else → `<resourcesDir>/icon.png` (preserve current paths from `lib/tray.ts:77-80`).
-- [ ] 2.3 Create `packages/electron/src/platform/node.ts` exporting `getBundledNodePath(opts?: { platform?: NodeJS.Platform; resourcesDir?: string }): string`. Default args same as 2.2. Branches: win32 → `<resourcesDir>/node/node.exe`, else → `<resourcesDir>/node/bin/node` (preserve current paths from `lib/bundled-node.ts:38`).
-- [ ] 2.4 Create `packages/electron/src/platform/menu.ts` exporting `buildAppMenu(opts?: { platform?: NodeJS.Platform } & <existing menu opts>): Menu`. Move the darwin-only `{ role: "appMenu" }` template prefix from `lib/app-menu.ts:29` here. Function MUST construct via `Menu.buildFromTemplate(...)` and return the Menu instance.
-- [ ] 2.5 Create `packages/electron/src/platform/app-lifecycle.ts` exporting `configureAppLifecycle(app, { platform?, getMainWindow, isQuitting }): void`. Inside, register: (a) linux ozone-platform-hint switch (when env unset), (b) darwin main-window close interception → `app.dock.hide()` unless `isQuitting()`, (c) non-darwin `window-all-closed` → `app.quit()` when no main window.
-- [ ] 2.6 Create `packages/electron/src/platform/index.ts` re-exporting `getTrayIcon`, `getBundledNodePath`, `buildAppMenu`, `configureAppLifecycle`.
+- [ ] 2.1 `platform/tray-icon.ts`: export `type TrayIconSpec`, pure `trayIconSpec(platform = process.platform)` (darwin → `{ file: "trayTemplate.png", template: true }`, win32 → `{ file: "icon.ico", template: false }`, else → `{ file: "icon.png", template: false }`) and `getTrayIcon({ resolvePath, platform? }): Electron.NativeImage` (`nativeImage.createFromPath(resolvePath(file))`, `setTemplateImage(true)` when `template`). U1–U5 green.
+- [ ] 2.2 `platform/app-lifecycle.ts` (type-only `electron` imports): `configureAppSwitches(app, { platform?, env? } = {})` (unset or empty env var → switch), `attachCloseToHide(win, { isQuitting, hideMainWindow, platform? })` (handler calls `hideMainWindow()`, never a captured `win.hide()`), `registerWindowAllClosed(app, { hasMainWindow, isStartingUp, onQuit, platform? })` exactly per design D4. No `app.dock` access. U6–U17 green.
+- [ ] 2.3 `platform/index.ts`: re-export `trayIconSpec`, `getTrayIcon`, `TrayIconSpec`, `configureAppSwitches`, `attachCloseToHide`, `registerWindowAllClosed`.
 
-## 3. Unit tests for pure helpers
+## 3. Migrate callers (behaviour-preserving)
 
-- [ ] 3.1 Add `packages/electron/src/__tests__/platform-tray-icon.test.ts` covering all three platform branches via injection. Assert path endings (`trayTemplate.png`, `.ico`, `.png`).
-- [ ] 3.2 Add `packages/electron/src/__tests__/platform-node.test.ts` covering win32 vs non-win32 via injection. Assert `node.exe` vs `node` ending.
-- [ ] 3.3 Run `npm test` — both new test files pass; no existing test regresses.
+- [ ] 3.1 `packages/electron/src/lib/tray.ts:97-105` (`createTray()`): replace the `process.platform` if/else with `const icon = getTrayIcon({ resolvePath: resourcePath });`. Keep `resourcePath()` (`:36`, `app.isPackaged` dev fallback) and every export unchanged; drop `nativeImage` from the `electron` import only if now unused.
+- [ ] 3.2 `packages/electron/src/main.ts:38-41`: replace the ozone block with `configureAppSwitches(app);` at the same top-level position (after the CDP switch, pre-ready).
+- [ ] 3.3 `packages/electron/src/main.ts:651-657` (inside `createMainWindow()`): replace the `close` handler with `attachCloseToHide(mainWindow, { isQuitting: () => isQuitting, hideMainWindow: () => mainWindow?.hide() });`. Keep the macOS comment; hide target stays the event-time global `mainWindow` — no `app.dock.hide()`.
+- [ ] 3.4 `packages/electron/src/main.ts:971-977`: replace the `window-all-closed` handler with `registerWindowAllClosed(app, { hasMainWindow: () => mainWindow !== null, isStartingUp: () => isStartingUp, onQuit: requestQuit });`.
+- [ ] 3.5 G1 green: `HOME=$(mktemp -d) npx vitest run packages/shared/src/__tests__/no-direct-platform-branch.test.ts`. `rg -n 'process\.platform' packages/electron/src/main.ts packages/electron/src/lib/tray.ts` returns only `main.ts` `log("platform=…")` (`:74`) and the `createAttachEvaluator({ platform: process.platform })` injection (`:311`).
 
-## 4. Migrate callers
+## 4. Verify
 
-- [ ] 4.1 Edit `packages/electron/src/lib/tray.ts` — replace the `if (process.platform === "darwin") { ... } else if (process.platform === "win32") { ... } else { ... }` block (lines ~77-80) with a single `getTrayIcon()` call. Keep the file's public exports unchanged.
-- [ ] 4.2 Edit `packages/electron/src/lib/bundled-node.ts` — replace the `if (process.platform === "win32") { ... }` branch (line ~38) with `getBundledNodePath()`. Keep public exports unchanged.
-- [ ] 4.3 Edit `packages/electron/src/lib/app-menu.ts` — replace the inline darwin template prefix (line ~29) with delegation into `buildAppMenu()` from `platform/menu.ts`. Keep public exports unchanged.
-- [ ] 4.4 Edit `packages/electron/src/main.ts` — remove the three inline platform branches at lines ~20-21 (ozone hint), ~360 (dock-hide on close), ~682-683 (window-all-closed gate). Replace with a single `configureAppLifecycle(app, { getMainWindow: () => mainWindow, isQuitting: () => isQuitting })` call positioned after `app` is imported and before windows are created.
-- [ ] 4.5 Verify `grep -nE 'process\.platform' packages/electron/src/main.ts packages/electron/src/lib/{tray,bundled-node,app-menu}.ts` returns ONLY the diagnostic log line in `main.ts:38` (the `log("platform=...")` statement). All other references MUST be gone.
+- [ ] 4.1 G2 + all U rows: `cd packages/electron && npm test -- src/__tests__/platform-tray-icon.test.ts src/__tests__/platform-app-lifecycle.test.ts src/lib/__tests__/tray-menu.test.ts src/lib/__tests__/app-menu.test.ts src/__tests__/app-menu.test.ts src/__tests__/tray-icon-asset.test.ts src/__tests__/no-dirname-chain-on-bundled-node-path.test.ts` all green. Then full `cd packages/electron && npm test`: failing set ⊆ the 1.0 baseline (no new failures).
+- [ ] 4.2 G3: `npm run lint` (repo root) — zero new type errors.
+- [ ] 4.3 Root suite: `set -o pipefail; npm test 2>&1 | tee /tmp/pi-test.log` then grep the summary; no new failures.
+- [ ] 4.4 Run the `review-code` skill on the diff; resolve findings.
 
 ## 5. Documentation
 
-- [ ] 5.1 Extend `docs/architecture.md` "Cross-OS Platform Primitives" section with a subsection on `packages/electron/src/platform/` — explain it is the Electron-API-bound companion to `packages/shared/src/platform/`, list the four submodules, note why it cannot live in shared (electron import dependency).
-- [ ] 5.2 Add a Key Files row in `AGENTS.md` for `packages/electron/src/platform/` with a ≤200-char one-line purpose. Delegate this edit to a general-purpose subagent per the Documentation Update Protocol (caveman style: "Electron-API-bound platform primitives. tray icon / menu template / bundled-node path / app-lifecycle hooks.").
-- [ ] 5.3 Cross-reference: edit `openspec/changes/consolidate-platform-handlers/tasks.md` Step 6 — append a note under each deferred sub-task linking to this change as the follow-up that landed it. Do NOT mark them `[x]` here; that happens at archive time of THIS change.
+- [ ] 5.1 Scaffold `packages/electron/src/platform/AGENTS.md` (caveman rows for `tray-icon.ts`, `app-lifecycle.ts`, `index.ts`; `See change: electron-platform-extraction`).
+- [ ] 5.1a Scaffold `packages/electron/src/__tests__/AGENTS.md` with rows for `platform-tray-icon.test.ts` (U1–U5) and `platform-app-lifecycle.test.ts` (U6–U17). Add a `__tests__/no-direct-platform-branch.test.ts` row to `packages/shared/src/AGENTS.md` (path-alphabetical; existing `__tests__/` row convention) recording the allowlist shrink (no `lib/tray.ts`, no `main.ts`). See change: electron-platform-extraction.
+- [ ] 5.2 Update rows: `packages/electron/src/AGENTS.md` (`main.ts` row: lifecycle via `platform/app-lifecycle.ts`), `packages/electron/src/lib/tray.ts.AGENTS.md` + its `lib/AGENTS.md` summary (icon via `platform/tray-icon.ts:getTrayIcon`).
+- [ ] 5.3 Delegate to DocScribe (caveman rule verbatim): in `docs/architecture.md` "Cross-OS Platform Primitives" replace the paragraph saying Electron-bound concerns remain in `lib/` with: tray icon + lifecycle in `packages/electron/src/platform/`; app menu stays in `lib/app-menu.ts`; bundled Node path stays in `lib/bundled-node.ts` (pure Node).
+- [ ] 5.4 `CHANGELOG.md` `## [Unreleased]` one-line internal entry: Electron tray-icon and lifecycle platform branches extracted into `packages/electron/src/platform/`.
 
-## 6. Smoke verification
+## 6. Smoke
 
-- [ ] 6.1 Run `cd packages/electron && npm run make` on macOS. Confirm exit 0 and absence of any new warnings vs the baseline from 1.1.
-- [ ] 6.2 Launch the produced `.app`. Verify: (a) tray icon renders, (b) About menu item present in app menu, (c) bundled server boots (check `~/.pi/dashboard/server.log` for fresh entry), (d) closing main window hides dock instead of quitting, (e) re-clicking dock icon restores window.
-- [ ] 6.3 If accessible, run a quick `npm run make` on Linux and/or Windows via `qa/Makefile` (`make test-linux-x86`) to spot-check the symmetric branches. NOT required for merge — Linux/Win32 branches are 1-line and reviewable by inspection.
+- [ ] 6.1 S1: PR CI does not run the launch smoke (`ci.yml` never calls `_electron-build.yml`). Dispatch `CI Electron (on-demand)` on the pushed PR branch: `gh workflow run ci-electron.yml --ref <branch> -f legs=darwin`. Record the run URL with a passing `Launch-smoke the .app` step (`_electron-build.yml:930`, runs `qa/tests/09-electron-mac-launch.sh`) for the reviewed head SHA before merge. No workflow changes.
+- [ ] 6.2 Manual on a packaged macOS app: M1 (tray icon visible, light/dark), M2 (close hides window, dock icon stays), M3 (hide → tray "Show" → visible+focused; hide again → dock click → visible+focused), M4 (tray "Quit" exits).
+- [ ] 6.3 Optional M5: Linux or Windows VM via `qa/Makefile` — closing the main window quits the app.
 
-## 7. Final sweep
+## 7. Close-out
 
-- [ ] 7.1 Run full `npm test` from repo root. Confirm no regressions vs the pre-change baseline (note: pre-existing flaky tests documented in `consolidate-platform-handlers/tasks.md` Step 8.6 are still acceptable as long as the count doesn't grow).
-- [ ] 7.2 Run `npx tsc --noEmit` for `packages/electron`. Zero new type errors.
-- [ ] 7.3 Run `openspec validate electron-platform-extraction --strict`. Must pass.
-- [ ] 7.4 Self-review: confirm `lib/tray.ts`, `lib/bundled-node.ts`, `lib/app-menu.ts` are now thin wrappers (≤30 lines each, no platform branches). If any wrapper is now redundant (zero callers, zero added behavior over the platform/ helper), note it for a follow-up cleanup PR — do NOT delete in this change.
-
-## 8. Archive readiness
-
-- [ ] 8.1 Update CHANGELOG.md `## [Unreleased]` with a one-line entry under Internal: "Extract Electron platform-specific branches into `packages/electron/src/platform/` (closes deferred Step 6 of consolidate-platform-handlers)."
-- [ ] 8.2 Confirm all tasks above are checked. Run `openspec status --change electron-platform-extraction` — must show 4/4 artifacts complete + all tasks done.
-- [ ] 8.3 Hand off to `openspec-archive-change` skill when ready to archive (NOT part of this task list).
+- [ ] 7.1 `npx openspec validate electron-platform-extraction --strict` green.
+- [ ] 7.2 All tasks checked; hand off to the archive flow (not part of this list).

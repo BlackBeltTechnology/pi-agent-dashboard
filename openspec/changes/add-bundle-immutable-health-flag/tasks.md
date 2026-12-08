@@ -1,37 +1,38 @@
 # Tasks
 
-## 1. Pure helper
+Tests first: each section writes/updates its failing tests before the implementation. Test ids → `test-plan.md`. Run single files with `npx vitest run <file>` (root vitest; nothing here lives under `packages/electron/**`).
 
-- [ ] 1.1 In `packages/shared/src/dashboard-starter.ts`, add `export function computeBundleImmutable(launchSource: LaunchSource): boolean`. Body: `return launchSource === "electron";`. JSDoc explains the contract is "true iff install root is read-only at runtime" and that the body is the current implementation, not the contract.
-  - **Note**: TWO `LaunchSource` types coexist. This helper uses the **flat-string** `LaunchSource` (`"electron" | "standalone" | "bridge"`) from `dashboard-starter.ts`, **not** the discriminated union in `launch-source-types.ts`. The server imports `parseLaunchSource` from `@blackbelt-technology/pi-dashboard-shared/dashboard-starter.js` — the helper lives in the same file.
-- [ ] 1.2 Unit test the helper in `packages/shared/src/__tests__/dashboard-starter.test.ts` (extend existing file). Three cases: `"electron"` → `true`, `"bridge"` → `false`, `"standalone"` → `false`.
+## 1. Pure helper (shared)
 
-## 2. Server `/api/health` extension
+- [ ] 1.1 Tests T1 + T2: extend `packages/shared/src/__tests__/dashboard-starter.test.ts` — `computeBundleImmutable` maps `"electron"`→`true`, `"bridge"`/`"standalone"`→`false` (T1); result is unchanged when `process.env.DASHBOARD_STARTER` is flipped between calls (T2). Verify they fail (missing export).
+- [ ] 1.2 In `packages/shared/src/dashboard-starter.ts`, beside `LaunchSource` (`:48`) / `parseLaunchSource` (`:50`), add `export function computeBundleImmutable(launchSource: LaunchSource): boolean { return launchSource === "electron"; }`. JSDoc: contract = "no in-place per-package mutation target" (not "install root read-only" — overlays exist); body is the current derivation; orthogonal to `runtime.updatable`; MUST stay pure. Uses the flat-string `LaunchSource`, not `launch-source-types.ts`. T1/T2 green.
 
-- [ ] 2.1 In `packages/server/src/routes/system-routes.ts`, in the `/api/health` handler, add `bundleImmutable: computeBundleImmutable(parseLaunchSource(process.env))` to the response body. Import `computeBundleImmutable` from `@blackbelt-technology/pi-dashboard-shared/dashboard-starter.js`.
-- [ ] 2.2 Extend the response type in `packages/shared/src/rest-api.ts` (or wherever `HealthResponse` lives — locate via `grep -rn "launchSource" packages/shared/src`). Add `bundleImmutable: boolean` as a required field.
-- [ ] 2.3 Contract test in `packages/server/src/__tests__/health-route.test.ts` (extend existing). With `DASHBOARD_STARTER=Electron`, GET returns `bundleImmutable: true`. With `=Bridge` and `=Standalone`, returns `false`. All three cases also assert `launchSource` is the matching value (regression net).
+## 2. Server `/api/health`
+
+- [ ] 2.1 Tests T3, T4, T5: extend `packages/server/src/__tests__/health-shape.test.ts` — Electron case (and `#E8`) asserts `bundleImmutable === true` with `launchSource === "electron"` and `starter` absent (T3), independent of `runtime.updatable` (T4); Bridge and Standalone/unset cases assert `bundleImmutable === false` with matching `launchSource` (T5). Verify they fail.
+- [ ] 2.2 In `packages/server/src/routes/system-routes.ts` `/api/health` handler (`:1171`), next to `launchSource: parseLaunchSource(process.env)` (`:1295`), add `bundleImmutable: computeBundleImmutable(parseLaunchSource(process.env))`; import the helper from `@blackbelt-technology/pi-dashboard-shared/dashboard-starter.js` alongside `parseLaunchSource`. No shared `HealthResponse` type (decision Q3). T3–T5 green.
 
 ## 3. Client hook
 
-- [ ] 3.1 Create `packages/client/src/hooks/useBundleImmutable.ts` mirroring the shape of `useLaunchSource.ts`. Same module-level cache pattern. Return type `boolean | undefined` while fetching; `boolean` after first successful response. Reads `/api/health.bundleImmutable`.
-- [ ] 3.2 Unit test in `packages/client/src/hooks/__tests__/useBundleImmutable.test.ts`. Three cases: happy path returns `true`/`false`; missing field on response (legacy server) returns `undefined` and does not throw; second hook call uses cache (no second fetch).
+- [ ] 3.1 Tests T6, T7, T8: create `packages/client/src/hooks/__tests__/useBundleImmutable.test.tsx` — server value `true`/`false` after `null` (T6); absent / non-boolean field, `ok: false`, rejected fetch → `null`, no throw (T7); concurrent mounts fetch once and a later mount reads the cache (T8). Reset with an exported test-only `__resetBundleImmutableCacheForTests()`. Verify they fail.
+- [ ] 3.2 Create `packages/client/src/hooks/useBundleImmutable.ts` mirroring `useLaunchSource.ts`: module `cached: boolean | null`, `inflight` dedup, `logRejection` on the discarded probe, returns `boolean | null`. Caches only a boolean result. Doc comment states consumers are **fail-closed** on `null` (render pi-core mutation UI only on `=== false`). T6–T8 green.
 
-## 4. Migrate the two proxy gates
+## 4. Migrate the three proxy gates (fail-closed)
 
-- [ ] 4.1 `packages/client/src/App.tsx:1344` — replace `{launchSource !== "electron" && <PiUpdateBadge />}` with `{bundleImmutable === false && <PiUpdateBadge />}`. Use `=== false` (not `!bundleImmutable`) so the badge stays hidden during the brief `undefined` initial-fetch window, matching today's behaviour (hidden on Electron, where the fetch resolves to `true`). Add `const bundleImmutable = useBundleImmutable();` near the existing `useLaunchSource()` call.
-- [ ] 4.2 `packages/client/src/components/UnifiedPackagesSection.tsx:90-91` — replace `const hideCoreGroup = launchSource === "electron"` with `const hideCoreGroup = bundleImmutable === true`. Add `const bundleImmutable = useBundleImmutable();` near the existing `useLaunchSource()` call. Keep `useLaunchSource()` for any other branches in the component (none today, but preserve the import for future use — verify and remove if truly unused).
-- [ ] 4.3 Verify no remaining `launchSource === "electron"` / `launchSource !== "electron"` checks in `packages/client/src/` whose intent is install-immutability. Grep result should show two callers only: any new ones must justify staying on `launchSource` (e.g. Electron-specific orchestration, not install topology).
+- [ ] 4.1 Tests T9: rework `packages/client/src/components/__tests__/PiUpdateBadge.electron.test.tsx` (E21) to mock `../../hooks/useBundleImmutable.js` (`true` and `null` → hidden) and switch `PiUpdateBadge.test.tsx` from the `useLaunchSource` → `"standalone"` mock to `useBundleImmutable` → `false` (badge shown). Verify the `true`/`null` cases fail against the current code path once the `useLaunchSource` mock is gone.
+- [ ] 4.2 `packages/client/src/components/packages/PiUpdateBadge.tsx:22` — replace the self-gate with `const bundleImmutable = useBundleImmutable(); if (bundleImmutable !== false) return null;`; remove the now-orphaned `useLaunchSource` import (`:11`). T9 green.
+- [ ] 4.3 `packages/client/src/App.tsx:2337` — replace `{launchSource !== null && launchSource !== "electron" && <PiUpdateBadge />}` with `{bundleImmutable === false && <PiUpdateBadge />}`; add `const bundleImmutable = useBundleImmutable();` next to `useLaunchSource()` (`:725`). Leave `:2338` (`RuntimeUpdateBadge`, `launchSource === "electron"`) untouched.
+- [ ] 4.4 Tests T10: in `packages/client/src/components/__tests__/UnifiedPackagesSection.test.tsx` replace the `useLaunchSource` mock with a `useBundleImmutable` mock defaulting to `false`; the E21 case asserts Core hidden for `true`, add a `null` → Core hidden case. Switch `UnifiedPackagesSection.health.test.tsx` and `UnifiedPackagesSection.addons.test.tsx` mocks (`useLaunchSource → null`) to `useBundleImmutable → false` so their Core-visible expectations hold. Verify the `null` case fails on current code.
+- [ ] 4.5 `packages/client/src/components/packages/UnifiedPackagesSection.tsx:121-122` — replace with `const bundleImmutable = useBundleImmutable(); const hideCoreGroup = bundleImmutable !== false;` (decision Q1: hidden while loading); update the `:118` comment; remove the orphaned `useLaunchSource` import (`:34`). T10 green.
+- [ ] 4.6 T11 review: `rg -n 'launchSource (===|!==) "electron"' packages/client/src` lists only `App.tsx:2338` and `components/settings/PiRuntimeSection.tsx:243` (decision Q2 — warning stays on `launchSource`). Server gates (`system-routes.ts:1158`, `:1607-1608`, `runtime-routes.ts:113`, `cli.ts:466`, `:737`) unchanged.
 
 ## 5. Documentation
 
-- [ ] 5.1 Update `docs/service-bootstrap.md#Concepts`: in the prose below the mapping table, change "Client gates on `launchSource === \"electron\"` as proxy for \"immutable bundle\"" to "Client gates on `bundleImmutable` (derived from starter in this phase; future immutable transports extend `computeBundleImmutable` without sweeping call sites)." Caveman style.
-- [ ] 5.2 Update `docs/architecture.md` line 884 (currently "Hidden when `launchSource === \"electron\"` (immutable bundle)") to "Hidden when `bundleImmutable === true` on `/api/health`. Currently derived from Electron starter; contract is install-root immutability."
-- [ ] 5.3 Update `packages/shared/src/AGENTS.md` (the per-directory per-file record): add a row (or extend existing `dashboard-starter.ts` row) noting `computeBundleImmutable` export and its derivation contract. Caveman style. (The retired `docs/file-index-shared.md` does not exist; per-file records live in the nearest directory `AGENTS.md` tree — here `packages/shared/src/AGENTS.md`.)
-- [ ] 5.4 No AGENTS.md change needed — `launch-source-types.ts` is already a per-file detail, not architectural backbone.
+- [ ] 5.1 DocScribe (caveman style): `docs/service-bootstrap.md:27` — replace the "proxy for immutable bundle" caveat with "Client gates pi-core per-package UI on `bundleImmutable` (`/api/health`, via `useBundleImmutable()`; fail-closed on `null`). Derived by `computeBundleImmutable` in `dashboard-starter.ts`. Orthogonal to `runtime.updatable`."; `docs/architecture.md:2069` (useLaunchSource now drives orchestration UI only; pi-core gate → `useBundleImmutable()`) and `:3526` (Core "Hidden when `bundleImmutable !== false`"); `docs/service-bootstrap.agent.md:9` (`useLaunchSource()` readers no longer include pi-core gates).
+- [ ] 5.2 Per-file records (main agent, caveman rows): `packages/shared/src/dashboard-starter.ts.AGENTS.md` (+`computeBundleImmutable`, contract, `See change: add-bundle-immutable-health-flag`); `packages/client/src/hooks/AGENTS.md` (new `useBundleImmutable.ts` row); `packages/client/src/hooks/useLaunchSource.ts.AGENTS.md` (pi-core gates moved off); `packages/client/src/components/packages/UnifiedPackagesSection.tsx.AGENTS.md` and `PiUpdateBadge.tsx.AGENTS.md` (gate now `bundleImmutable`, fail-closed).
 
 ## 6. Verification
 
-- [ ] 6.1 `npm test` runs green across shared, server, client packages.
-- [ ] 6.2 Manual smoke: launch via Electron → `curl /api/health | jq .bundleImmutable` returns `true`; launch via `pi` bridge → `false`; launch via `pi-dashboard start` → `false`. PiUpdateBadge visible in the latter two, hidden in the first. Core sub-group hidden in the first, visible in the latter two.
-- [ ] 6.3 OpenSpec validate: `openspec validate add-bundle-immutable-health-flag --strict`.
+- [ ] 6.1 `set -o pipefail; npm test 2>&1 | tee /tmp/pi-test.log` green (T1–T10 included).
+- [ ] 6.2 M1 manual smoke per `test-plan.md` (Electron / `pi` bridge / `pi-dashboard start`): `curl -s localhost:8000/api/health | jq .bundleImmutable`, header badge, Settings → Packages Core group, `RuntimeUpdateBadge` still on Electron.
+- [ ] 6.3 `npx openspec validate add-bundle-immutable-health-flag --strict`.
