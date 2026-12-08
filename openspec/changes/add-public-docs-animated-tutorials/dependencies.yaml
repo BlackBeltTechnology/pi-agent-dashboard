@@ -4,5 +4,4 @@ blocked_by: []
 not_blocked_by: []
 # Changes that are related but impose no order.
 related:
-  - change: add-welcome-tutorial
-    reason: In-app tutorial host; its part (c) screenshot builder could later reuse these recorded frames. Separate host, no shared files.
+  - add-welcome-tutorial  # In-app tutorial host; its part (c) screenshot builder could later reuse these recorded frames. Separate host, no shared files.

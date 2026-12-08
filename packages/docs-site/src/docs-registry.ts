@@ -63,6 +63,31 @@ export type Step =
   /** Idempotent: write a fixed marker into a tracked fixture file. */
   | { dirty: string };
 
+/**
+ * Seed state a harness boots into (design D3). `default` = today's 5 sessions;
+ * `first-run*` start empty; `plugin:<id>` carries boot-time env for one plugin.
+ */
+export type SeedProfile = "default" | "first-run" | "first-run-project" | `plugin:${string}`;
+
+/** One captioned step of a walk (design D2): record `target`, then run `do`. */
+export interface WalkStep {
+  /** End-user caption; non-empty. Also rendered as a real `<li>`. */
+  caption: string;
+  /** The element the pointer moves to / the ring marks. */
+  target: Loc;
+  /** Interactions that perform the step; may be empty for an observation step. */
+  do: Step[];
+}
+
+/** Animated walkthrough declared on a `view` target (design D2). */
+export interface Walk {
+  /** Harness profile; default `default`. */
+  seed?: SeedProfile;
+  steps: WalkStep[];
+  /** Caption of the final outcome frame; required. */
+  outcome: string;
+}
+
 export interface ShotTarget {
   /** Unique across the registry; output filename stem. */
   name: string;
@@ -78,6 +103,16 @@ export interface ShotTarget {
   openVia?: Step[];
   /** Default: both. */
   viewports?: ViewportId[];
+  /** Animated walk; `view` targets only. See change: add-public-docs-animated-tutorials. */
+  walk?: Walk;
+  /** Harness profile for a still target (a walk's own `seed` wins); default `default`. */
+  seed?: SeedProfile;
+  /** Inventory ids this target covers (routes, dialogs, settings, plugin pages, commands). */
+  covers?: string[];
+  /** Package directory name of the plugin that owns the surface (`flows-plugin`, never bare `flows`). */
+  plugin?: string;
+  /** Canvas test ids safe to record as a `data:` image; every other canvas becomes a placeholder. */
+  safeCanvases?: string[];
 }
 
 export interface FeatureNode {

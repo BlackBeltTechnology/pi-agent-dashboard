@@ -71,6 +71,15 @@ describe("check-flows-boundary — planted violations (#X7)", () => {
     expect(run(root).code).toBe(0);
   });
 
+  it("a docs registry target owned by `flows-plugin` passes; a bare plugin id still fails (add-public-docs-animated-tutorials #E37)", () => {
+    const ok = makeTree({
+      "packages/docs-site/src/docs-registry.ts": 'export const T = { name: "flows-board", plugin: "flows-plugin", seed: "plugin:flows" };\n',
+    });
+    expect(run(ok).code).toBe(0);
+    const bad = makeTree({ "packages/docs-site/src/docs-registry.ts": 'export const T = { plugin: "flows" };\n' });
+    expect(run(bad).code).toBe(1);
+  });
+
   it("prose and comments that merely say flows pass", () => {
     const root = makeTree({
       "packages/shared/src/a.ts": '// the "flows" plugin\n/** `flows` and "subagents" */\nexport const label = "Show flows";\n',

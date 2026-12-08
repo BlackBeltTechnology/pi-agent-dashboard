@@ -3,7 +3,15 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { CATEGORIES, type FeatureNode, flattenRegistry, INTERNAL_CAPABILITIES, REGISTRY, type ShotTarget } from "../docs-registry.js";
-import { listContentPages, validateRegistry } from "../registry-validate.js";
+import {
+  collectSourceIds,
+  listContentPages,
+  loadBundledPlugins,
+  loadPluginsFixture,
+  loadSourceIds,
+  type ValidateContext,
+  validateRegistry,
+} from "../registry-validate.js";
 
 const PKG = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const REPO = join(PKG, "..", "..");
@@ -79,5 +87,141 @@ describe("listContentPages", () => {
     const pages = listContentPages(join(PKG, "src", "content", "docs"));
     expect(pages).toContain("index");
     expect(readdirSync(join(PKG, "src", "content", "docs")).length).toBeGreaterThan(0);
+  });
+});
+
+// ── Walks, drift check and plugin rules ───────────────────────────────
+// See change: add-public-docs-animated-tutorials (test-plan E1–E11).
+
+const withWalk = (name: string, walk: NonNullable<ShotTarget["walk"]>, extra: Partial<ShotTarget> = {}): ShotTarget => ({
+  ...view(name),
+  walk,
+  ...extra,
+});
+const step = (caption: string, testid = "x") => ({ caption, target: { testid }, do: [] });
+const runCtx = (nodes: FeatureNode[], ctx: Partial<ValidateContext> = {}) =>
+  validateRegistry(nodes, { specExists, pages: pagesFor(nodes), ...ctx });
+const src = (...files: Array<[string, string]>) => collectSourceIds(files.map(([path, text]) => ({ path, text })));
+
+describe("walk rules", () => {
+  it("E1 rejects an empty caption naming the target and step", () => {
+    const t = withWalk("w", { steps: [step("one"), step("")], outcome: "done" });
+    const errs = runCtx([feat("a", [t])]);
+    expect(errs.join("\n")).toMatch(/target w.*step 2.*caption/);
+  });
+
+  it("E2 rejects a walk on a dialog (cutout) target", () => {
+    const t: ShotTarget = {
+      name: "dlg", kind: "dialog", route: "/", testid: "d", ready: { testid: "x" },
+      openVia: [{ click: { testid: "o" } }], walk: { steps: [step("s")], outcome: "done" },
+    };
+    expect(runCtx([feat("a", [t])]).join("\n")).toMatch(/target dlg.*walk.*view/);
+  });
+
+  it("E3 requires an outcome (missing and empty)", () => {
+    const missing = withWalk("m", { steps: [step("s")] } as unknown as NonNullable<ShotTarget["walk"]>);
+    const empty = withWalk("e", { steps: [step("s")], outcome: "" });
+    const errs = runCtx([feat("a", [missing, empty])]);
+    expect(errs.filter((e) => /target m.*outcome/.test(e))).toHaveLength(1);
+    expect(errs.filter((e) => /target e.*outcome/.test(e))).toHaveLength(1);
+  });
+
+  it("E4 bans the theme control in a step", () => {
+    const t = withWalk("th", {
+      steps: [step("one"), { caption: "two", target: { testid: "x" }, do: [{ click: { testid: "theme-toggle" } }] }],
+      outcome: "done",
+    });
+    expect(runCtx([feat("a", [t])]).join("\n")).toMatch(/target th.*step 2.*theme/);
+  });
+
+  it("a well-formed walk passes", () => {
+    const t = withWalk("ok", { steps: [step("one")], outcome: "done" });
+    expect(runCtx([feat("a", [t])])).toEqual([]);
+  });
+});
+
+describe("test-id drift check", () => {
+  const driftRun = (t: ShotTarget, sourceIds: ReturnType<typeof collectSourceIds>, extra: Partial<ValidateContext> = {}) =>
+    runCtx([feat("a", [t])], { sourceIds, ...extra });
+
+  it("E5 names target, step and id when a walk target's test id is gone", () => {
+    const t = withWalk("chat", { steps: [step("one"), step("two", "prompt-input")], outcome: "done" }, { ready: { testid: "present" } });
+    const errs = driftRun(t, src(["c.tsx", '<div data-testid="present" />']));
+    expect(errs.join("\n")).toMatch(/target chat.*step 2.*prompt-input/);
+  });
+
+  it("E6 does not count the registry's own text as source", () => {
+    const t: ShotTarget = { ...view("git"), ready: { css: "[data-testid=git-branch-btn] >> nth=0" } };
+    const errs = driftRun(t, src(["c.tsx", '<div data-testid="other" />']));
+    expect(errs.join("\n")).toMatch(/target git.*git-branch-btn/);
+    expect(driftRun(t, src(["c.tsx", '<b data-testid="git-branch-btn" />']))).toEqual([]);
+  });
+
+  it("E7 recurses into anyOf", () => {
+    const t: ShotTarget = { ...view("any"), ready: { anyOf: [{ testid: "a" }, { testid: "b" }] } };
+    const errs = driftRun(t, src(["c.tsx", '<i data-testid="a" />']));
+    expect(errs.join("\n")).toMatch(/target any.*\bb\b/);
+    expect(errs.join("\n")).not.toMatch(/"a"/);
+  });
+
+  it("E8 matches template prefixes at the dash boundary", () => {
+    const ids = src(["c.tsx", "<i data-testid={`folder-header-cluster-${cwd}`} />"]);
+    const mk = (id: string): ShotTarget => ({ ...view("tpl"), ready: { testid: id } });
+    expect(driftRun(mk("folder-header-cluster-abc"), ids)).toEqual([]);
+    expect(driftRun(mk("folder-header-clusterX"), ids).join("\n")).toMatch(/folder-header-clusterX/);
+  });
+
+  it("E9 accepts a testId prop", () => {
+    const t: ShotTarget = { ...view("cd"), ready: { testid: "commit-dialog" } };
+    expect(driftRun(t, src(["d.tsx", '<Dialog testId="commit-dialog" />']))).toEqual([]);
+  });
+
+  it("collects every literal of a conditional expression", () => {
+    const ids = src(["c.tsx", '<i data-testid={open ? "panel-open" : "panel-closed"} />']);
+    expect(ids.exact.has("panel-open") && ids.exact.has("panel-closed")).toBe(true);
+  });
+
+  it("E10 skips a target whose plugin package is absent from the workspace", () => {
+    const t: ShotTarget = { ...view("fl"), ready: { testid: "flows-board" }, plugin: "flows-plugin" };
+    expect(driftRun(t, src(["c.tsx", ""]), { presentPlugins: new Set(["goal-plugin"]) })).toEqual([]);
+    expect(driftRun(t, src(["c.tsx", ""]), { presentPlugins: new Set(["flows-plugin"]) }).join("\n")).toMatch(/flows-board/);
+  });
+});
+
+describe("plugin enable/exclude", () => {
+  it("E11 flags an unlisted page plugin and a plugin-page target whose plugin is only excluded", () => {
+    const t: ShotTarget = { ...view("pg"), plugin: "obs-studio-plugin" };
+    const errs = runCtx([feat("a", [t])], {
+      bundledPlugins: [{ package: "goal-plugin", claimsPageOrSettings: true }, { package: "obs-studio-plugin", claimsPageOrSettings: true }],
+      presentPlugins: new Set(["goal-plugin", "obs-studio-plugin"]),
+      plugins: { enable: [], exclude: { "obs-studio-plugin": "needs a real OBS" } },
+    });
+    expect(errs.filter((e) => /goal-plugin/.test(e))).toHaveLength(1);
+    expect(errs.filter((e) => /obs-studio-plugin/.test(e))).toHaveLength(1);
+  });
+
+  it("ignores a plugin without a page or settings claim and a plugin absent from the workspace", () => {
+    const errs = runCtx([feat("a")], {
+      bundledPlugins: [{ package: "keycloak-resolver-plugin", claimsPageOrSettings: false }, { package: "gone-plugin", claimsPageOrSettings: true }],
+      presentPlugins: new Set(["keycloak-resolver-plugin"]),
+      plugins: { enable: [], exclude: {} },
+    });
+    expect(errs).toEqual([]);
+  });
+});
+
+describe("committed registry vs workspace", () => {
+  const ROOT = REPO;
+  const bundled = loadBundledPlugins(ROOT);
+  const full: Partial<ValidateContext> = {
+    sourceIds: loadSourceIds(ROOT),
+    presentPlugins: new Set(bundled.filter((p) => p.present).map((p) => p.package)),
+    bundledPlugins: bundled.filter((p) => p.present),
+    plugins: loadPluginsFixture(join(PKG, "capture", "fixtures", "plugins.json")),
+  };
+
+  it("passes the drift and plugin rules", () => {
+    const pages = listContentPages(join(PKG, "src", "content", "docs"));
+    expect(validateRegistry(REGISTRY, { specExists, pages, ...full })).toEqual([]);
   });
 });
