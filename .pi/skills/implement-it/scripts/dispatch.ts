@@ -8,14 +8,15 @@
  *   npx tsx dispatch.ts health
  *   npx tsx dispatch.ts create  --change <c> --base <ref> [--existing-branch]
  *   npx tsx dispatch.ts orphan-cleanup --change <c>
- *   npx tsx dispatch.ts spawn   --change <c> --cwd <path> --base <ref> --prompt-file <file|-> [--model <ref|@role>]
+ *   npx tsx dispatch.ts spawn   --change <c> --cwd <path> --base <ref> --prompt-file <file> [--delete-prompt-file] [--model <ref|@role>]
  *   npx tsx dispatch.ts report  --change <c> --session <id>
  *
- * `--prompt-file -` reads the prompt from stdin (no temp file holding the user's text).
+ * The prompt file is read byte-for-byte (verbatim); `--delete-prompt-file` removes it right after the read.
+ * `health` also requires the headless spawn strategy (tmux never echoes the spawn correlation id).
  * Decisions live in `decide.ts` (unit-tested). See change: implement-it.
  */
 import { execFileSync } from "node:child_process";
-import { closeSync, mkdirSync, openSync, readFileSync, unlinkSync, writeSync } from "node:fs";
+import { mkdirSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { BusClient } from "../../../../packages/bus-client/src/client.ts";
 import { discoverPort } from "../../../../packages/bus-client/src/port-discovery.ts";
@@ -26,10 +27,12 @@ import {
   createBody,
   isChangeName,
   liveSessionsIn,
-  lockDecision,
+  preflightDecision,
   reuseCheck,
   summarizeSessionDiff,
 } from "./decide.ts";
+import { acquireLock, lockFileFor } from "./lock.ts";
+import { readPrompt } from "./prompt.ts";
 
 /** A create may run 120 s server-side plus a queued holder on the repo lock (see ship-batch adapters). */
 const WORKTREE_TIMEOUT_MS = 290_000;
@@ -39,7 +42,7 @@ const SPAWN_TIMEOUT_MS = 120_000;
 function flag(args: string[], name: string): string | undefined {
   const i = args.indexOf(`--${name}`);
   const v = i >= 0 ? args[i + 1] : undefined;
-  return v === undefined || (v.startsWith("--") && v !== "-") ? undefined : v;
+  return v === undefined || v.startsWith("--") ? undefined : v;
 }
 
 let release: (() => void) | null = null;
@@ -91,118 +94,113 @@ const isAlive = (pid: number): boolean => {
   }
 };
 
-/** Per-worktree dispatch lock under the common git dir; held until `spawn` resolves. */
-function acquireLock(change: string): void {
-  const dir = join(git(["rev-parse", "--path-format=absolute", "--git-common-dir"]).trim(), "implement-it");
-  mkdirSync(dir, { recursive: true });
-  const file = join(dir, `${change}.lock`);
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      const fd = openSync(file, "wx");
-      writeSync(fd, String(process.pid));
-      closeSync(fd);
-      release = () => {
-        release = null;
-        try {
-          unlinkSync(file);
-        } catch {
-          /* already gone */
-        }
-      };
-      return;
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
-      let holder: string | null;
-      try {
-        holder = readFileSync(file, "utf8");
-      } catch {
-        holder = null; // released between our open and read — retry
-      }
-      const d = holder === null ? "acquire" : lockDecision(holder, isAlive);
-      if (d === "busy") out({ ok: false, code: "dispatch_in_progress", message: `another dispatch of ${change} holds ${file}` }, 1);
-      if (d === "stale") unlinkSync(file);
-    }
+const canon = (p: string): string => {
+  try {
+    return realpathSync(p);
+  } catch {
+    return p.replace(/\/+$/, "");
   }
-  out({ ok: false, code: "lock_failed", message: `could not take ${file}` }, 1);
+};
+
+type Ctx = { args: string[]; change: string; root: string; convention: ReturnType<typeof conventionFor> };
+
+async function health(): Promise<never> {
+  const where = { host: dialHost(), port: discoverPort() };
+  try {
+    const d = preflightDecision(await call("GET", "/api/health"), await call("GET", "/api/config"));
+    return out({ ...d, ...where }, d.ok ? 0 : 1);
+  } catch (e) {
+    return out({ ok: false, code: "unreachable", message: String((e as Error)?.message ?? e), ...where }, 1);
+  }
 }
+
+async function create({ args, change, root, convention }: Ctx): Promise<never> {
+  const base = flag(args, "base") ?? "origin/develop";
+  const body = createBody({ mainRoot: root, change, base, existingBranch: args.includes("--existing-branch") });
+  const { status, json } = await call("POST", "/api/git/worktree", body, WORKTREE_TIMEOUT_MS);
+  const outcome = classifyCreate(status, json);
+  const reuse =
+    outcome.kind === "registered"
+      ? reuseCheck(git(["worktree", "list", "--porcelain"]), convention.path, convention.branch)
+      : undefined;
+  const ok = outcome.kind === "created";
+  return out({ ok, ...outcome, ...(reuse ? { reuse } : {}), convention }, ok ? 0 : 1);
+}
+
+async function orphanCleanup({ root, convention }: Ctx): Promise<never> {
+  const body = { cwd: root, path: convention.path };
+  const { status, json } = await call("POST", "/api/git/worktree/orphan-cleanup", body, WORKTREE_TIMEOUT_MS);
+  const r = (json ?? {}) as { ok?: boolean; success?: boolean; code?: string; error?: string };
+  const ok = status === 200 && (r.ok === true || r.success === true);
+  return out({ ok, status, code: r.code, message: r.error, path: convention.path }, ok ? 0 : 1);
+}
+
+async function spawn({ args, change }: Ctx): Promise<never> {
+  const rawCwd = flag(args, "cwd") ?? out({ ok: false, code: "usage", message: "spawn needs --cwd" }, 1);
+  const promptFile = flag(args, "prompt-file") ?? out({ ok: false, code: "usage", message: "spawn needs --prompt-file" }, 1);
+  const initialPrompt = readPrompt(promptFile, { delete: args.includes("--delete-prompt-file") });
+  if (initialPrompt.trim() === "") out({ ok: false, code: "empty_prompt", message: "the prompt is empty" }, 1);
+  const cwd = canon(rawCwd);
+  const model = flag(args, "model");
+  const lockDir = join(git(["rev-parse", "--path-format=absolute", "--git-common-dir"]).trim(), "implement-it");
+  mkdirSync(lockDir, { recursive: true });
+  const lock = acquireLock(lockFileFor(lockDir, cwd), { pid: process.pid, now: Date.now, isAlive });
+  if (!lock.ok) return out({ ...lock }, 1);
+  release = lock.release;
+  const warnings: string[] = [];
+  const client = new BusClient({ host: dialHost(), proofHeaders });
+  let sent = false;
+  try {
+    await client.connect();
+    const live = liveSessionsIn(cwd, client.read.sessions(), canon);
+    if (live.length > 0) {
+      client.close();
+      return out({ ok: false, code: "session_live", message: `live session(s) already in ${cwd}: ${live.join(", ")}`, sessionIds: live }, 1);
+    }
+    sent = true;
+    // Resolves on `session_added`, i.e. after the server consumed this cwd's initial prompt.
+    const id = await client.spawn({
+      cwd,
+      gitWorktreeBase: flag(args, "base") ?? "origin/develop",
+      attachProposal: change,
+      initialPrompt,
+      ...(model ? { model } : {}),
+      timeout: SPAWN_TIMEOUT_MS,
+      onWarning: (w) => warnings.push(w),
+    });
+    client.close();
+    return out({ ok: true, sessionId: id, cwd, warnings }, 0);
+  } catch (e) {
+    client.close();
+    const message = String((e as Error)?.message ?? e);
+    // A spawn that was sent but neither confirmed nor refused may still register:
+    // keep the lock as a pending marker so a retry cannot queue a second prompt.
+    const unsure = sent && !message.startsWith("session start failed"); // BusClient's spawn_result refusal
+    if (unsure) {
+      lock.markPending();
+      release = null;
+    }
+    return out({ ok: false, code: unsure ? "spawn_unconfirmed" : "spawn_failed", message, warnings }, 1);
+  }
+}
+
+async function report({ args }: Ctx): Promise<never> {
+  const id = flag(args, "session") ?? out({ ok: false, code: "usage", message: "report needs --session" }, 1);
+  const { json } = await call("GET", `/api/session-diff?sessionId=${encodeURIComponent(id)}`);
+  const diff = summarizeSessionDiff(json);
+  return out({ ok: diff.ok, sessionId: id, diff }, diff.ok ? 0 : 1);
+}
+
+const VERBS: Record<string, (ctx: Ctx) => Promise<never>> = { create, "orphan-cleanup": orphanCleanup, spawn, report };
 
 async function main(): Promise<void> {
   const [cmd, ...args] = process.argv.slice(2);
-
-  if (cmd === "health") {
-    const { status, json } = await call("GET", "/api/health").catch((e) =>
-      out({ ok: false, code: "unreachable", message: String((e as Error)?.message ?? e), port: discoverPort() }, 1),
-    );
-    const ok = status === 200 && (json as { ok?: boolean } | null)?.ok === true;
-    out({ ok, status, host: dialHost(), port: discoverPort() }, ok ? 0 : 1);
-  }
-
+  if (cmd === "health") await health();
+  const verb = VERBS[cmd ?? ""] ?? out({ ok: false, code: "usage", message: "dispatch.ts health|create|orphan-cleanup|spawn|report (see header)" }, 1);
   const change = flag(args, "change") ?? "";
   if (!isChangeName(change)) out({ ok: false, code: "bad_change", message: `invalid change name "${change}"` }, 1);
   const root = mainRoot();
-  const convention = conventionFor(root, change);
-
-  switch (cmd) {
-    case "create": {
-      const base = flag(args, "base") ?? "origin/develop";
-      const body = createBody({ mainRoot: root, change, base, existingBranch: args.includes("--existing-branch") });
-      const { status, json } = await call("POST", "/api/git/worktree", body, WORKTREE_TIMEOUT_MS);
-      const outcome = classifyCreate(status, json);
-      const reuse =
-        outcome.kind === "registered"
-          ? reuseCheck(git(["worktree", "list", "--porcelain"]), convention.path, convention.branch)
-          : undefined;
-      out({ ok: outcome.kind === "created", ...outcome, ...(reuse ? { reuse } : {}), convention }, outcome.kind === "created" ? 0 : 1);
-    }
-    case "orphan-cleanup": {
-      const { status, json } = await call("POST", "/api/git/worktree/orphan-cleanup", { cwd: root, path: convention.path }, WORKTREE_TIMEOUT_MS);
-      const r = (json ?? {}) as { ok?: boolean; success?: boolean; code?: string; error?: string };
-      const ok = status === 200 && (r.ok === true || r.success === true);
-      out({ ok, status, code: r.code, message: r.error, path: convention.path }, ok ? 0 : 1);
-    }
-    case "spawn": {
-      const cwd = flag(args, "cwd") ?? out({ ok: false, code: "usage", message: "spawn needs --cwd" }, 1);
-      const promptFile = flag(args, "prompt-file") ?? out({ ok: false, code: "usage", message: "spawn needs --prompt-file" }, 1);
-      const initialPrompt = readFileSync(promptFile === "-" ? 0 : promptFile, "utf8");
-      if (initialPrompt.trim() === "") out({ ok: false, code: "empty_prompt", message: "the prompt is empty" }, 1);
-      const base = flag(args, "base") ?? "origin/develop";
-      const model = flag(args, "model");
-      acquireLock(change);
-      const warnings: string[] = [];
-      const client = new BusClient({ host: dialHost(), proofHeaders });
-      try {
-        await client.connect();
-        const live = liveSessionsIn(cwd, client.read.sessions());
-        if (live.length > 0) {
-          client.close();
-          out({ ok: false, code: "session_live", message: `live session(s) already in ${cwd}: ${live.join(", ")}`, sessionIds: live }, 1);
-        }
-        // Resolves on `session_added`, i.e. after the server consumed this cwd's initial prompt.
-        const id = await client.spawn({
-          cwd,
-          gitWorktreeBase: base,
-          attachProposal: change,
-          initialPrompt,
-          ...(model ? { model } : {}),
-          timeout: SPAWN_TIMEOUT_MS,
-          onWarning: (w) => warnings.push(w),
-        });
-        client.close();
-        out({ ok: true, sessionId: id, cwd, warnings }, 0);
-      } catch (e) {
-        client.close();
-        out({ ok: false, code: "spawn_failed", message: String((e as Error)?.message ?? e), warnings }, 1);
-      }
-    }
-    case "report": {
-      const id = flag(args, "session") ?? out({ ok: false, code: "usage", message: "report needs --session" }, 1);
-      const { json } = await call("GET", `/api/session-diff?sessionId=${encodeURIComponent(id)}`);
-      const diff = summarizeSessionDiff(json);
-      out({ ok: diff.ok, sessionId: id, diff }, diff.ok ? 0 : 1);
-    }
-    default:
-      out({ ok: false, code: "usage", message: "dispatch.ts health|create|orphan-cleanup|spawn|report (see header)" }, 1);
-  }
+  await verb({ args, change, root, convention: conventionFor(root, change) });
 }
 
 main().catch((e) => out({ ok: false, code: "error", message: String((e as Error)?.message ?? e) }, 1));

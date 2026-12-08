@@ -54,17 +54,19 @@ interface CreateReply {
   data?: { path?: string; branch?: string };
 }
 
-export function classifyCreate(status: number, json: unknown): CreateOutcome {
-  const r = (json && typeof json === "object" ? json : {}) as CreateReply;
-  if (status >= 200 && status < 300 && r.success === true) {
-    const path = r.data?.path;
-    if (typeof path === "string" && path.length > 0) return { kind: "created", path, branch: r.data?.branch ?? "" };
-    return { kind: "fatal", code: "no_path", message: "worktree create succeeded without a path" };
-  }
+function classifyFailure(status: number, r: CreateReply): CreateOutcome {
   if (status === 409 && r.code === "path_exists") return r.orphanLikely === true ? { kind: "orphan" } : { kind: "registered" };
   if (status === 409 && r.code === "branch_exists") return { kind: "branch_exists" };
   if (typeof r.code === "string") return { kind: "fatal", code: r.code, message: r.error ?? r.code };
   return { kind: "fatal", code: `http_${status}`, message: `worktree create failed (HTTP ${status})` };
+}
+
+export function classifyCreate(status: number, json: unknown): CreateOutcome {
+  const r = (json && typeof json === "object" ? json : {}) as CreateReply;
+  if (!(status >= 200 && status < 300 && r.success === true)) return classifyFailure(status, r);
+  const path = r.data?.path;
+  if (typeof path === "string" && path.length > 0) return { kind: "created", path, branch: r.data?.branch ?? "" };
+  return { kind: "fatal", code: "no_path", message: "worktree create succeeded without a path" };
 }
 
 export type ReuseCheck = { reusable: true } | { reusable: false; reason: string };
@@ -83,38 +85,82 @@ export function reuseCheck(porcelain: string, path: string, branch: string): Reu
 
 const trimSlash = (p: string): string => p.replace(/\/+$/, "");
 
-/** Live (non-ended) sessions already running in the worktree. */
-export function liveSessionsIn(cwd: string, sessions: ReadonlyArray<{ id: string; cwd: string; status: string }>): string[] {
-  const want = trimSlash(cwd);
-  return sessions.filter((s) => s.status !== "ended" && trimSlash(s.cwd) === want).map((s) => s.id);
+/** Live (non-ended) sessions already running in the worktree, compared by canonical path. */
+export function liveSessionsIn(
+  cwd: string,
+  sessions: ReadonlyArray<{ id: string; cwd: string; status: string }>,
+  canon: (p: string) => string = trimSlash,
+): string[] {
+  const want = canon(cwd);
+  return sessions.filter((s) => s.status !== "ended" && canon(s.cwd) === want).map((s) => s.id);
 }
 
+/** A spawn that timed out may still register and consume its prompt: block retries this long. */
+export const PENDING_GRACE_MS = 10 * 60_000;
+
 /**
- * The server hands `initialPrompt` out FIFO by cwd, so two concurrent dispatches
- * into one worktree could swap prompts. A per-worktree lock held until `spawn`
- * resolves (`session_added`, after the prompt was consumed) serializes them.
+ * The server hands `initialPrompt` out FIFO by canonical cwd, so two concurrent
+ * dispatches into one worktree could swap prompts. A per-cwd lock held until
+ * `spawn` resolves (`session_added`, after the prompt was consumed) serializes
+ * them. Holder record: `<pid>` while dispatching, `pending <epoch-ms>` after a
+ * spawn that timed out (the child may still register).
  */
-export function lockDecision(holder: string | null, isAlive: (pid: number) => boolean): "acquire" | "busy" | "stale" {
+export function lockDecision(holder: string | null, isAlive: (pid: number) => boolean, now: number): "acquire" | "busy" | "stale" {
   if (holder === null) return "acquire";
-  const pid = Number(holder.trim());
-  if (!Number.isInteger(pid) || pid <= 0) return "stale";
+  const text = holder.trim();
+  const pending = /^pending (\d+)$/.exec(text);
+  if (pending) return now - Number(pending[1]) <= PENDING_GRACE_MS ? "busy" : "stale";
+  const pid = Number(text);
+  if (!/^\d+$/.test(text) || pid <= 0) return "stale";
   return isAlive(pid) ? "busy" : "stale";
 }
 
-export type DiffSummary = { ok: true; files: Array<{ path: string; changes: number }> } | { ok: false; message: string };
+export type Preflight = { ok: true } | { ok: false; code: string; message: string };
 
-/** Compact `/api/session-diff` reply; a failed reply is never an empty diff. */
-export function summarizeSessionDiff(json: unknown): DiffSummary {
+/** Healthy dashboard + headless spawn strategy (tmux never echoes the spawn correlation id). */
+export function preflightDecision(
+  health: { status: number; json: unknown },
+  config: { status: number; json: unknown },
+): Preflight {
+  if (health.status !== 200 || (health.json as { ok?: boolean } | null)?.ok !== true) {
+    return { ok: false, code: "unhealthy", message: `dashboard health check failed (HTTP ${health.status})` };
+  }
+  const strategy = (config.json as { data?: { spawnStrategy?: unknown } } | null)?.data?.spawnStrategy;
+  if (config.status !== 200 || strategy !== "headless") {
+    return {
+      ok: false,
+      code: "unsupported_spawn_strategy",
+      message: `spawnStrategy must be "headless" (got ${JSON.stringify(strategy)}); bus spawn correlation needs it`,
+    };
+  }
+  return { ok: true };
+}
+
+export type DiffSummary =
+  | { ok: true; truncated: boolean; files: Array<{ path: string; changes: number; diff: string }> }
+  | { ok: false; message: string };
+
+const TRUNC = "\n… [truncated]";
+
+/** Session-scoped `/api/session-diff` reply with each file's diff, bounded; a failed reply is never an empty diff. */
+export function summarizeSessionDiff(json: unknown, limits = { perFile: 8_000, total: 60_000 }): DiffSummary {
   const r = (json && typeof json === "object" ? json : {}) as {
     success?: boolean;
     error?: string;
-    data?: { files?: Array<{ path?: string; changes?: unknown[] }> };
+    data?: { files?: Array<{ path?: string; changes?: unknown[]; gitDiff?: unknown }> };
   };
   if (r.success !== true || !Array.isArray(r.data?.files)) {
     return { ok: false, message: r.error ?? "session diff unavailable" };
   }
-  return {
-    ok: true,
-    files: r.data.files.map((f) => ({ path: String(f.path ?? ""), changes: Array.isArray(f.changes) ? f.changes.length : 0 })),
-  };
+  let budget = limits.total;
+  let truncated = false;
+  const files = r.data.files.map((f) => {
+    const full = typeof f.gitDiff === "string" ? f.gitDiff : "";
+    const keep = Math.max(0, Math.min(full.length, limits.perFile, budget));
+    budget -= keep;
+    const cut = keep < full.length;
+    truncated ||= cut;
+    return { path: String(f.path ?? ""), changes: Array.isArray(f.changes) ? f.changes.length : 0, diff: cut ? full.slice(0, keep) + TRUNC : full };
+  });
+  return { ok: true, truncated, files };
 }

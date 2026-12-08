@@ -6,6 +6,8 @@ import {
   isChangeName,
   liveSessionsIn,
   lockDecision,
+  PENDING_GRACE_MS,
+  preflightDecision,
   reuseCheck,
   summarizeSessionDiff,
 } from "../decide.ts";
@@ -108,37 +110,80 @@ describe("reuseCheck", () => {
 });
 
 describe("liveSessionsIn", () => {
-  it("returns non-ended sessions whose cwd is the worktree", () => {
+  it("returns non-ended sessions whose canonical cwd is the worktree", () => {
     const sessions = [
       { id: "a", cwd: "/w", status: "idle" },
       { id: "b", cwd: "/w", status: "ended" },
       { id: "c", cwd: "/other", status: "running" },
-      { id: "d", cwd: "/w/", status: "running" },
+      { id: "d", cwd: "/link-to-w", status: "running" },
     ];
-    expect(liveSessionsIn("/w", sessions)).toEqual(["a", "d"]);
+    const canon = (p: string) => (p === "/link-to-w" ? "/w" : p);
+    expect(liveSessionsIn("/w", sessions, canon)).toEqual(["a", "d"]);
   });
 });
 
 describe("lockDecision", () => {
+  const now = 1_000_000;
   it("acquires when no lock holder exists", () => {
-    expect(lockDecision(null, () => true)).toBe("acquire");
+    expect(lockDecision(null, () => true, now)).toBe("acquire");
   });
   it("busy while the recorded holder is alive (serializes same-worktree dispatches)", () => {
-    expect(lockDecision("123", (pid) => pid === 123)).toBe("busy");
+    expect(lockDecision("123", (pid) => pid === 123, now)).toBe("busy");
   });
   it("stale when the holder is dead or the record is unreadable", () => {
-    expect(lockDecision("123", () => false)).toBe("stale");
-    expect(lockDecision("garbage", () => true)).toBe("stale");
+    expect(lockDecision("123", () => false, now)).toBe("stale");
+    expect(lockDecision("garbage", () => true, now)).toBe("stale");
+  });
+  it("a pending marker (spawn timed out, child may still register) stays busy for the grace period", () => {
+    expect(lockDecision(`pending ${now - 1000}`, () => false, now)).toBe("busy");
+    expect(lockDecision(`pending ${now - PENDING_GRACE_MS - 1}`, () => false, now)).toBe("stale");
+  });
+});
+
+describe("preflightDecision", () => {
+  const healthy = { status: 200, json: { ok: true } };
+  it("ok for a healthy headless dashboard", () => {
+    expect(preflightDecision(healthy, { status: 200, json: { success: true, data: { spawnStrategy: "headless" } } })).toEqual({ ok: true });
+  });
+  it("rejects a non-headless spawn strategy before any worktree is created", () => {
+    expect(preflightDecision(healthy, { status: 200, json: { success: true, data: { spawnStrategy: "tmux" } } })).toEqual({
+      ok: false,
+      code: "unsupported_spawn_strategy",
+      message: 'spawnStrategy must be "headless" (got "tmux"); bus spawn correlation needs it',
+    });
+  });
+  it("rejects an unhealthy dashboard", () => {
+    expect(preflightDecision({ status: 503, json: null }, { status: 200, json: {} }).ok).toBe(false);
   });
 });
 
 describe("summarizeSessionDiff", () => {
-  it("lists changed paths with their change count", () => {
+  it("returns each file with its actual diff content", () => {
     const json = {
       success: true,
-      data: { isGitRepo: true, files: [{ path: "a.ts", changes: [{}, {}], gitDiff: "x" }, { path: "b.ts", changes: [] }] },
+      data: { isGitRepo: true, files: [{ path: "a.ts", changes: [{}, {}], gitDiff: "--- a\n+++ b\n+x" }, { path: "b.ts", changes: [] }] },
     };
-    expect(summarizeSessionDiff(json)).toEqual({ ok: true, files: [{ path: "a.ts", changes: 2 }, { path: "b.ts", changes: 0 }] });
+    expect(summarizeSessionDiff(json)).toEqual({
+      ok: true,
+      truncated: false,
+      files: [
+        { path: "a.ts", changes: 2, diff: "--- a\n+++ b\n+x" },
+        { path: "b.ts", changes: 0, diff: "" },
+      ],
+    });
+  });
+  it("bounds each file and the total, flagging truncation", () => {
+    const big = "y".repeat(50);
+    const json = { success: true, data: { files: [{ path: "a", changes: [], gitDiff: big }, { path: "b", changes: [], gitDiff: big }] } };
+    const r = summarizeSessionDiff(json, { perFile: 30, total: 40 });
+    expect(r).toEqual({
+      ok: true,
+      truncated: true,
+      files: [
+        { path: "a", changes: 0, diff: `${"y".repeat(30)}\n… [truncated]` },
+        { path: "b", changes: 0, diff: `${"y".repeat(10)}\n… [truncated]` },
+      ],
+    });
   });
   it("a failed or malformed reply is not an empty diff", () => {
     expect(summarizeSessionDiff({ success: false, error: "nope" })).toEqual({ ok: false, message: "nope" });

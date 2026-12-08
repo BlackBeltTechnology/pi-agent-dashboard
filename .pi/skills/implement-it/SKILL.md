@@ -29,8 +29,10 @@ means ok, exit 1 means refused or failed.
 
 - **Dashboard running.** `npx tsx $D/dispatch.ts health` → `ok: true`. It uses
   the same host/port discovery as REST and the bus (`DASHBOARD_PORT` →
-  `~/.pi/dashboard/config.json` → 8000). Not running → stop and tell the user. Do
-  not start it yourself.
+  `~/.pi/dashboard/config.json` → 8000). It also requires
+  `spawnStrategy: "headless"`, because tmux never echoes the spawn correlation
+  id. `unsupported_spawn_strategy` → STOP before any worktree is created. Not
+  running → stop and tell the user. Do not start it yourself.
 - **`openspec` CLI** is available (`openspec list --json`).
 - **Orchestrator session with `ask_user`.** The gate is interactive. With no
   `ask_user` tool, stop. This skill never runs headless.
@@ -82,26 +84,34 @@ exists.
 
 ### 4. Spawn the session (typed bus)
 
-Pass the gate's prompt unchanged on stdin, with no temp file:
+Write the gate's prompt with the **Write tool** (never a shell heredoc or
+`echo`, which add or strip text) to
+`$(git rev-parse --path-format=absolute --git-common-dir)/implement-it/prompt-<change>.txt`.
+Then run:
 
 ```sh
-npx tsx $D/dispatch.ts spawn --change <change> --cwd <path> --base <base> --prompt-file - <<'PROMPT'
-<the prompt, verbatim>
-PROMPT
+npx tsx $D/dispatch.ts spawn --change <change> --cwd <path> --base <base> --prompt-file <that file> --delete-prompt-file
 ```
+
+The file is read byte for byte and deleted right after the read.
 
 This calls `bus.spawn({ cwd, gitWorktreeBase: base, attachProposal: change,
 initialPrompt })`, which gives the same `.meta.json` as the UI path. The server
 hands initial prompts out first-in-first-out per cwd. To keep two dispatches
-from swapping prompts, `spawn` holds a per-change lock
-(`<git-common-dir>/implement-it/<change>.lock`) until the child is registered.
-It also refuses when a live session already runs in the worktree.
+from swapping prompts, `spawn` holds a lock keyed by the worktree's canonical
+path (`<git-common-dir>/implement-it/<hash>.lock`) until the child is
+registered. It also refuses when a live session already runs in the worktree.
 `ok: false` → show `code` and `message`, then STOP:
-- `dispatch_in_progress`: another dispatch of this change is running.
+- `dispatch_in_progress`: another dispatch into this worktree is running, or an
+  unconfirmed one is still within its 10-minute grace.
 - `session_live`: a session already works there. Report its `sessionIds`.
-- `spawn_failed`: the bus spawn failed. Report a failed dispatch as failed and
-leave the worktree in place: re-running reuses it (`registered`). Print any
-`warnings`.
+- `spawn_failed`: the server refused the spawn. No child exists.
+- `spawn_unconfirmed`: a timeout or disconnect after the request. The child may
+  still start, so the lock stays as a pending marker. Check the dashboard
+  before retrying.
+
+Report a failed dispatch as failed. Leave the worktree in place: re-running
+reuses it (`registered`). Print any `warnings`.
 
 ### 5. Monitor
 
@@ -111,8 +121,9 @@ leave the worktree in place: re-running reuses it (`registered`). Print any
   `npx tsx packages/extension/.pi/skills/pi-dashboard/scripts/dashboard-bus.ts until <sessionId> idle --timeout <ms>`
   (default 300000; pick a larger value for a ship-it run). Then run
   `npx tsx $D/dispatch.ts report --change <change> --session <sessionId>`. It
-  reads `/api/session-diff` for that session only, so you get the files the child
-  changed. Report the status and that diff. If you add a worktree summary
+  reads `/api/session-diff` for that session only and returns each changed file
+  with its diff, bounded (8 KB per file, 60 KB total, `truncated` flagged).
+  Report the status and that diff. If you add a worktree summary
   (`git -C <path> status --short`), label it as worktree state, not the child's
   diff. A timeout or a failed `report` is a status. Report it, never as done.
 
