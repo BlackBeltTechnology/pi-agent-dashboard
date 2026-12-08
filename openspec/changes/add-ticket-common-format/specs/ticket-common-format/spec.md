@@ -24,9 +24,33 @@ The package root SHALL export: `parseFrontmatter`, `emitFrontmatter`, `parseEven
 - **WHEN** the package root is imported
 - **THEN** every export named by this requirement SHALL be a function
 
+### Requirement: Which tree and which base
+
+With a comparison base, the checked tree SHALL be the tree that would land (the PR head merged into the base tip) and the comparison base SHALL be the base tip. The merge base SHALL be used only to tell a branch change from a branch that is merely behind (`index.md`, base-folder stability). When the checked tree is a merge commit of the base, the comparison base SHALL be its first parent; when it is an unmerged branch, the merge base, accepting that develop-side events are not seen.
+
+#### Scenario: Stale move found in the merged tree
+- **WHEN** develop gained `todo → cancelled` at 10:00 after the branch was cut, the branch adds `todo → in-progress` at 11:00, and the merged tree is checked against the develop tip
+- **THEN** validation SHALL report a `move-from-stale` error
+
+#### Scenario: Branch behind develop
+- **WHEN** an unmerged branch is checked and develop gained events and folders after the branch was cut
+- **THEN** no `base-event-changed` and no base-folder error SHALL be reported for them
+
+#### Scenario: Develop event is not new
+- **WHEN** develop gained `todo → cancelled` at 10:00, the branch adds `todo → in-progress` at 09:00, and the merged tree is checked against the develop tip
+- **THEN** no error SHALL be reported for either move
+
+### Requirement: Format core inputs
+
+`parseEvents(text)` SHALL return events and diagnostics. `readFolderState(files, config)` SHALL read the committed derived keys (no fold). `derive(files, config)` and `regenerate(files, config)` SHALL fold the events, ignore derived keys in their input, recover comment blocks by the heading grammar, and report a static frontmatter block they cannot parse (e.g. conflict markers, a duplicate key) as a diagnostic instead of throwing.
+
+#### Scenario: Stale derived keys ignored
+- **WHEN** `ticket.md` says `status: done` but the events fold to `todo`
+- **THEN** `regenerate` SHALL write `status: todo`
+
 ### Requirement: Tree check API
 
-The package root SHALL export `checkTree(adapter, trackedFiles, options)` returning `Diagnostic[]`, each `{severity: "error" | "warning", file, line?, rule, message}`, and the `ReadAdapter` interface: read a file's bytes and report an entry's type (file, directory or symlink). `options` SHALL carry the optional comparison base (a second `ReadAdapter` with its tracked-file list), `allowIndexChange` and the smudged-hash byte budget.
+The package root SHALL export `checkTree(adapter, trackedFiles, options)` returning `Diagnostic[]` (shape in "Validation diagnostics"), and the `ReadAdapter` interface: read a file's bytes and report an entry's type (file, directory or symlink). `options` SHALL carry the optional comparison base (a second `ReadAdapter` with its tracked-file list), the optional merge base (a third one), `allowIndexChange`, `allowImport` and the smudged-hash byte budget.
 
 #### Scenario: Valid tree yields no diagnostics
 - **WHEN** `checkTree` runs over a valid fixture tree through a `ReadAdapter`
@@ -90,7 +114,7 @@ Each ticket folder SHALL contain `ticket.md` and `events.jsonl`. It SHALL contai
 
 ### Requirement: Ticket keys
 
-A ticket key SHALL match `^[A-Z][A-Z0-9]*-[0-9]+$`. A key whose prefix equals `config.yaml` `prefix` or appears in `local_prefixes` SHALL be local; every other key external. The `key` of every file in a ticket folder SHALL equal the folder name. Comment ids SHALL be `c-<digits>` or `n-<6 Crockford base32>`; attachment ids `a-<6 Crockford base32>` or digits.
+A local ticket key SHALL match `^[A-Z][A-Z0-9]*-[1-9][0-9]{0,14}$`, an external target key `^[A-Z][A-Z0-9_]*-[1-9][0-9]{0,14}$`. A key whose prefix equals `config.yaml` `prefix` or appears in `local_prefixes` SHALL be local; every other key external. The frontmatter `key` of every file in a ticket folder SHALL equal the folder name.
 
 #### Scenario: Single-letter prefix
 - **WHEN** a folder is named `T-12` and `prefix` is `T`
@@ -100,9 +124,17 @@ A ticket key SHALL match `^[A-Z][A-Z0-9]*-[0-9]+$`. A key whose prefix equals `c
 - **WHEN** `JNG-10/ticket.md` carries `key: JNG-11`
 - **THEN** validation SHALL report an error
 
+### Requirement: Comment and attachment ids
+
+Comment ids SHALL be `c-<digits>` or `n-<6 Crockford base32>`; attachment ids `a-<6 Crockford base32>` or digits. The digits of a `c-` id and of a digits-only attachment id SHALL have no leading zero and at most 15 digits. Crockford base32 SHALL be uppercase `[0-9A-HJKMNP-TV-Z]`.
+
+#### Scenario: Leading zero in a comment id
+- **WHEN** a comment heading carries the id `c-007`
+- **THEN** validation SHALL report an error
+
 ### Requirement: Imported folders
 
-An imported folder SHALL be a folder with no `create` event or whose `create` carries `src`. In any other folder a `move` carrying `src` SHALL be an error, with or without a comparison base. With a comparison base, a new `create` event in a folder that exists on the base SHALL be an error.
+An imported folder SHALL be a folder with no `create` event or whose `create` carries `src`; a folder without a `create` event SHALL carry `imported_from`. In any other folder a `move` carrying `src` SHALL be an error, with or without a comparison base. With a comparison base, a new `create` event in a folder that exists on the base SHALL be an error, and a new folder holding `src` events SHALL be an error unless the caller passes `allowImport`.
 
 #### Scenario: Source move in a created folder
 - **WHEN** a folder's `create` carries no `src` and a later `move` carries `"src": "jira"`, and no comparison base is given
@@ -130,10 +162,10 @@ A ticket folder present on the comparison base SHALL NOT be renamed or deleted. 
 
 ### Requirement: Ticket file keys
 
-`ticket@1` SHALL hold, in order: `schema`, `key`, `title`, `type`, `priority`, `parent`, `components`, `referenced_modules`, `labels`, `tags`, `fix_versions`, `rank`, `reporter`, `created`, `status`, `status_category`, `resolution`, `assignee`, `updated`, `resolved`, then optional `imported_from` and `aliases`. Required keys SHALL be written empty or `[]` when unknown; optional keys omitted when empty.
+`ticket@1` SHALL hold, in order: `schema`, `key`, `title`, `type`, `priority`, `components`, `referenced_modules`, `labels`, `tags`, `fix_versions`, `rank`, `reporter`, `created`, `parent`, `status`, `status_category`, `resolution`, `assignee`, `updated`, `resolved`, then optional `imported_from` and `aliases`. Required keys SHALL be written empty or `[]` when unknown; optional keys omitted when empty.
 
 #### Scenario: Source example validates
-- **WHEN** the source example `JNG-6440/ticket.md` is validated
+- **WHEN** the source example `JNG-6440/ticket.md`, with `parent` moved to its `ticket@1` position, is validated
 - **THEN** it SHALL pass
 
 #### Scenario: Optional key present empty
@@ -152,20 +184,28 @@ Key types across all kinds SHALL be: lists of strings = `components`, `reference
 - **WHEN** `ticket.md` contains `labels: backend`
 - **THEN** validation SHALL report an error
 
+### Requirement: Integer maximum
+
+Every integer frontmatter key SHALL be at most `9007199254740991` (2^53 − 1, schema `maximum`), so every reader holds it exactly as a JavaScript number.
+
+#### Scenario: Integer above the maximum
+- **WHEN** `ticket.md` contains `rank: 9007199254740992`
+- **THEN** validation SHALL report an error, while `rank: 9007199254740991` SHALL NOT
+
 ### Requirement: Other file keys
 
 Derived files SHALL hold, in order: `relations@1` `schema`, `key`, `parent`, `children`, `changes`, `prs`, `commits`, then one list key per relation direction present (ordered by `compareStrings`); `comments@1` `schema`, `key`, `title`, `count`, `authors`, `themes`, `tags`, `first`, `last`; `attachments@1` `schema`, `key`, `count`, `mimes`, `total_bytes`. `index@1` SHALL hold `schema`, `project`, `tickets`, `open`, `done`; `guide@1` `schema`, `title`.
 
 #### Scenario: Source examples validate
-- **WHEN** the source examples `JNG-6450/relations.md` (neighbour columns removed) and `JNG-3459/comments.md` are validated
+- **WHEN** the source examples `JNG-6450/relations.md` (neighbour columns removed, empty `children`, `changes`, `prs`, `commits` added) and `JNG-3459/comments.md` are validated
 - **THEN** each SHALL pass
 
 ### Requirement: Event lines
 
-Each `events.jsonl` line SHALL be one JSON object conforming to a bound `ticket/event@N`, with the common fields `id` (6 Crockford base32, unique per file), `ts` (`YYYY-MM-DDTHH:MM:SS(.fff)?Z`, UTC), `actor`, `op`, optional `src` ∈ `jira | github`. `actor` SHALL be a person display name, a configured bot name, or a session id matching `^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`.
+Each `events.jsonl` line SHALL be one JSON object conforming to a bound `ticket/event@N`, with the common fields `id` (`[0-9A-HJKMNP-TV-Z]{6}`, unique per file up to identical duplicates), `ts` (see "Event timestamps and line ends"), `actor`, `op`, optional `src` ∈ `jira | github`. `actor` SHALL be a person display name, a configured bot name, or a session id matching `^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`.
 
 #### Scenario: Duplicate event id
-- **WHEN** two lines of one `events.jsonl` carry the same `id`
+- **WHEN** two lines of one `events.jsonl` carry the same `id` with different content
 - **THEN** validation SHALL report an error
 
 #### Scenario: Unparseable line
@@ -176,9 +216,28 @@ Each `events.jsonl` line SHALL be one JSON object conforming to a bound `ticket/
 - **WHEN** an event's `actor` is `jane@example.com`
 - **THEN** validation SHALL report an error, while a lowercase UUID actor SHALL be valid
 
+### Requirement: Event timestamps and line ends
+
+An event `ts` SHALL be UTC `YYYY-MM-DDTHH:MM:SS(.fff)?Z`: a valid calendar instant, seconds `00`–`59`, exactly 0 or 3 fraction digits. Instants SHALL be compared as parsed instants, never as strings. Every `events.jsonl` line, the last included, SHALL end in `\n`, with no blank lines and no `\r`; a JSON object with a duplicate member name SHALL be an error.
+
+#### Scenario: Missing final newline
+- **WHEN** the last line of `events.jsonl` has no trailing `\n`
+- **THEN** validation SHALL report an error
+
+#### Scenario: Impossible date
+- **WHEN** an event's `ts` is `2026-02-30T10:00:00Z`
+- **THEN** validation SHALL report an error
+
+### Requirement: Base events are immutable
+
+With a comparison base, every line of the base's `events.jsonl` SHALL be present in the checked file byte for byte and in the same relative order; a missing, changed or reordered base line SHALL be an error. New lines MAY appear anywhere. 
+#### Scenario: Deleted base event
+- **WHEN** the base holds `todo → cancelled` with id `AAAAAA` and the branch removes that line
+- **THEN** validation SHALL report an error naming `AAAAAA`
+
 ### Requirement: Event id collisions
 
-The same `id` on two lines of one `events.jsonl` with different content (e.g. after a union merge) SHALL be an id collision error. The producer whose event collides SHALL resolve it by writing its own event again with a new `id`. The union invariant does not cover collisions.
+Two lines of one `events.jsonl` with the same `id` and equal content (deep equality of the parsed JSON after NFC normalisation) SHALL count as one event: the parser ignores the duplicate and nothing rewrites the file. The same `id` with different content (e.g. after a union merge) SHALL be an id collision error. The producer whose event collides SHALL resolve it by writing its own event again with a new `id`. The union invariant does not cover collisions.
 
 #### Scenario: Collision after a union merge
 - **WHEN** a union merge leaves two lines with `id` `7K2M9P`, one `assign` and one `move`
@@ -193,8 +252,8 @@ Each event line SHALL carry exactly the fields of its `op` besides `id, ts, acto
 | `create` | `status` |
 | `move` | `from`, `to`, optional `resolution` |
 | `assign` | `assignee` (`""` = unassign) |
-| `edit` | `fields` (static key names changed) |
-| `link` / `unlink` | one target: `rel` + `key` (+ `url`), `change` + `path`, `pr` (URL), `commit` (`<repo>@<sha>`) + `url` |
+| `edit` | `fields` (see "Edit fields") |
+| `link` / `unlink` | one target: `rel` + `key` (+ `url`), `change` + `path`, `pr` (URL), `commit` (`^[A-Za-z0-9._-]+@[0-9a-f]{7,40}$`) + `url` |
 
 #### Scenario: Commit link accepted
 - **WHEN** a `link` event carries `commit: "judo-tatami@3f2a9c1"`, a `url` and `"src": "github"`
@@ -204,17 +263,33 @@ Each event line SHALL carry exactly the fields of its `op` besides `id, ts, acto
 - **WHEN** a `link` event carries both `pr` and `change`
 - **THEN** validation SHALL report an error
 
+### Requirement: Edit fields
+
+An `edit` event's `fields` SHALL be non-empty, unique and drawn from `title`, `type`, `priority`, `components`, `referenced_modules`, `labels`, `fix_versions`, `rank`, `reporter`, `aliases` and `description`. Derived keys, `parent`, `schema`, `key`, `tags` and `created` SHALL NOT appear.
+
+#### Scenario: Description edit accepted
+- **WHEN** an `edit` event carries `fields: [description]`
+- **THEN** the line SHALL be valid
+
+#### Scenario: Parent in an edit event
+- **WHEN** an `edit` event carries `fields: [parent]`
+- **THEN** validation SHALL report an error
+
 ### Requirement: Create event
 
-A folder SHALL have at most one `create`; it SHALL carry only `status`, and a `create` whose `status` is a `done`-category state SHALL be an error. An initial assignee SHALL be an `assign` event at the creation instant.
+A folder SHALL have at most one `create`, carrying only `status`. A `create` without `src` SHALL have `status` equal to `workflow.initial` after rename mapping (an error when new against a comparison base, else a warning); a `create` with `src` MAY carry any configured state. An initial assignee SHALL be an `assign` event at the creation instant.
 
 #### Scenario: Two create events
 - **WHEN** a folder has two `create` events
 - **THEN** validation SHALL report an error
 
-#### Scenario: Create into done
-- **WHEN** a `create` event carries `status: done` and `done` is a `done`-category state
+#### Scenario: Create outside the initial state
+- **WHEN** a new `create` without `src` carries `status: in-progress` and `workflow.initial` is `todo`
 - **THEN** validation SHALL report an error
+
+#### Scenario: Imported create in any state
+- **WHEN** a `create` with `"src": "jira"` carries `status: done`
+- **THEN** validation SHALL report no error for it
 
 ### Requirement: Event versions are disjoint
 
@@ -234,7 +309,7 @@ Every `op` branch of `event@N` SHALL be a closed object listing the common field
 
 ### Requirement: Event order
 
-Events SHALL be folded in order of parsed instant, then `id` by code unit, with the `create` event first (a same-instant event sorts after it regardless of id). `created` SHALL be static and equal the `create` date when one exists.
+Events SHALL be folded in order of parsed instant, then `id` by code unit, with the `create` event first; an event dated before its folder's `create` SHALL be an error. `created` SHALL be static and equal the `create` date when one exists.
 
 #### Scenario: Out-of-order lines
 - **WHEN** a later `move` is written before an earlier one
@@ -246,15 +321,19 @@ Events SHALL be folded in order of parsed instant, then `id` by code unit, with 
 
 ### Requirement: State is the fold of events
 
-The fold SHALL be: `status` = `to` of the last `move`, else `create.status`, else `workflow.initial`; `status_category` = its configured category; `assignee` = the last `assign`, else empty; `parent` = the folded `parent` link, else empty; `updated` = the latest date among events, comment headings and attachment rows.
+The fold SHALL map every state and relation name through the recorded renames first (see "Recorded renames and retirements"). The fold SHALL be: `status` = `to` of the last `move`, else `create.status`, else `workflow.initial`; `status_category` = its configured category; `assignee` = the last `assign`, else empty; `parent` = the folded `parent` link, else empty; `updated` = the latest date among events, comment headings and attachment rows.
 
 #### Scenario: Comment bumps updated
 - **WHEN** the last event is dated 2026-11-01 and a comment is dated 2026-11-05
 - **THEN** `updated` SHALL be `2026-11-05`
 
+#### Scenario: Fold through a rename
+- **WHEN** the last `move` of a folder has `to: in-review` and `workflow.renamed` maps `in-review` to `review`
+- **THEN** the folded `status` SHALL be `review` and no new event SHALL be needed
+
 ### Requirement: Resolution and resolved
 
-`resolution` SHALL be the `resolution` of the latest `move` into a `done`-category state; `resolved` SHALL be the date of the latest `move` into a `done`-category state while the folded status before it was not `done`-category. Both SHALL be empty while the folded status is not `done`-category.
+`resolution` SHALL be the `resolution` of the latest `move` into a `done`-category state, after rename mapping; `resolved` SHALL be the date of the latest `move` into a `done`-category state while the folded status before it was not `done`-category. Both SHALL be empty while the folded status is not `done`-category.
 
 #### Scenario: Reopen clears resolved
 - **WHEN** a ticket moved to `done` on 2026-11-20 and to `todo` on 2026-11-22
@@ -266,7 +345,7 @@ The fold SHALL be: `status` = `to` of the last `move`, else `create.status`, els
 
 ### Requirement: Links fold as a set
 
-Links SHALL fold as a set keyed by `(direction, target)` for relations, `path` for changes, `pr` for PRs and `commit` for commits: the last `link`/`unlink` of a key in fold order SHALL win. `parent` SHALL be single-valued: a newer `parent` link replaces the previous one.
+Links SHALL fold as a set keyed by `(direction, target)` for relations (direction after rename mapping), `path` for changes, `pr` for PRs and `commit` for commits: the last `link`/`unlink` of a key in fold order SHALL win. `parent` SHALL be single-valued: the target of the latest `parent` link, empty when a later `unlink` names that same target; an `unlink` of another target SHALL change nothing.
 
 #### Scenario: Duplicate link from two branches
 - **WHEN** two branches each append a `link` `blocks JNG-20` with different ids and the files are unioned by id
@@ -278,7 +357,7 @@ Links SHALL fold as a set keyed by `(direction, target)` for relations, `path` f
 
 ### Requirement: Union of valid branches
 
-The union (by event `id`) of two valid branches' events SHALL fold to a valid state; the merged tree SHALL be valid after re-derivation (`regenerate`), which the merging producer runs. Conflicts in derived files SHALL be resolved by regeneration, never by hand. Not covered: concurrent static-field edits, two branches re-parenting one ticket (asymmetric `child` link → error, fixed by an `unlink`), id collisions. Terminality SHALL be a per-`move` transition property only.
+The union (by event `id`) of two valid branches' events SHALL fold to a valid state; the merged tree SHALL be valid after re-derivation (`regenerate`), which the merging producer runs. Conflicts in derived files SHALL be resolved by regeneration, never by hand. Cases listed in "Merges not covered" are exempt from this guarantee. Terminality SHALL be a per-`move` transition property only.
 
 #### Scenario: Union of two valid branches stays valid
 - **WHEN** branch A appends `todo → in-progress` and branch B appends `todo → in-progress` with a different id, and the files are unioned by id
@@ -288,17 +367,25 @@ The union (by event `id`) of two valid branches' events SHALL fold to a valid st
 - **WHEN** a merge conflicts in `ticket.md` derived keys and the producer runs `regenerate` on the merged events
 - **THEN** the folder SHALL be valid and the derived keys SHALL equal the fold of the merged events
 
+### Requirement: Merges not covered
+
+Validation SHALL report each of these union results as an error for the merging author to fix: re-parenting one ticket on two branches or a parent cycle; a `link` and an `unlink` of one pair (asymmetric relation); one key created on two branches (two `create`s); use of a state or relation another branch retired; event, comment or attachment id collisions. Concurrent static-field edits are git text conflicts, not validation errors.
+
+#### Scenario: Link and unlink race is not covered
+- **WHEN** the union leaves `JNG-1` folding `blocks JNG-2` as linked and `JNG-2` folding `is_blocked_by JNG-1` as unlinked
+- **THEN** validation SHALL report an asymmetric relation error, cleared by one `link` or `unlink`
+
 ### Requirement: Merge drivers
 
-The `gitattributes` template SHALL carry `tickets/*/events.jsonl merge=union` and `tickets/*/comments.md merge=union` (git's built-in union driver) next to the LFS line. Regeneration SHALL re-sort comment blocks into canonical order, preserving each block's bytes.
+The `gitattributes` template SHALL carry `tickets/*/events.jsonl merge=union` (git's built-in union driver) next to the LFS line, and no merge driver for `comments.md`: git's union is line-based and can drop or merge comment bodies, so a concurrent comment append conflicts and the producer unions comment blocks by id. A comment block SHALL span its heading line through its last non-blank line; the renderer emits one blank line between blocks.
 
 #### Scenario: Comments unioned out of order
-- **WHEN** a union merge appends branch B's comment block after branch A's newer one
+- **WHEN** a producer unions two sides' comment blocks by id and branch B's block comes after branch A's newer one
 - **THEN** `regenerate` SHALL reorder the blocks by `(created, compareIds)` with each block byte-identical
 
 ### Requirement: Per-event workflow transitions
 
-A `move` event without `src` SHALL be valid when `from → to` is a configured transition, independent of the other events. A `move` with `src` SHALL be exempt only in an imported folder (see "Imported folders").
+In a folder that is not imported, a `move` SHALL be valid only when `from → to`, after mapping renamed names to their targets, is a configured transition, independent of the other events. In an imported folder every `move`, with or without `src`, SHALL be exempt from this check, so later corrections may jump to any configured state.
 
 #### Scenario: Invalid local transition
 - **WHEN** a `move` without `src` has `from: todo, to: done` and no such transition exists
@@ -307,6 +394,43 @@ A `move` event without `src` SHALL be valid when `from → to` is a configured t
 #### Scenario: Imported move exempt
 - **WHEN** the same move carries `"src": "jira"` in a folder without a `create` event
 - **THEN** validation SHALL NOT report a transition error
+
+#### Scenario: Correction in an imported folder
+- **WHEN** an imported folder on the base folds to the terminal `cancelled`, and a branch adds a `move` without `src` from `cancelled` to `in-review`, which no transition allows
+- **THEN** validation SHALL report no transition error, while the same move in a folder whose `create` has no `src` SHALL be an error
+
+### Requirement: Move starts from the folded status
+
+With a comparison base, a new `move` (its `id` absent from the base's file) SHALL be an error when its `from` differs from the folded status just before it in fold order, both compared after rename mapping, unless its `to` equals that folded status and its `resolution` equals the folded one (a no-op). A `move` with `src` in an imported folder SHALL be exempt. Without a comparison base this check SHALL NOT run. It overrides "Union of valid branches": such a union MAY be invalid.
+
+#### Scenario: Stale move after a cancel
+- **WHEN** the base holds `todo → cancelled` at `10:00` and the branch adds a `move` `from: todo, to: in-progress` at `11:00`
+- **THEN** validation SHALL report an error naming the folded status `cancelled`
+
+#### Scenario: Earlier move stays valid
+- **WHEN** the base holds `todo → cancelled` at `10:00` and the branch adds a `move` `from: todo, to: in-progress` at `09:00`
+- **THEN** validation SHALL report no error for the new move, and the folded `status` SHALL be `cancelled`
+
+#### Scenario: Duplicate move is a no-op
+- **WHEN** the base holds `todo → in-progress` and the branch adds another `todo → in-progress` with a later `ts` and a different `id`
+- **THEN** validation SHALL report no error
+
+#### Scenario: Imported move exempt from the from check
+- **WHEN** an imported folder gains a `move` with `"src": "jira"` whose `from` differs from the folded status
+- **THEN** validation SHALL NOT report a `from` error
+
+#### Scenario: From compared after a rename
+- **WHEN** the base folds to `in-review`, `workflow.renamed` maps `in-review` to `review`, and the branch adds a `move` `from: review, to: done`
+- **THEN** validation SHALL report no `from` error
+
+### Requirement: Retired transitions
+
+A move dated before the `since` of a `workflow.retired_transitions` entry SHALL be valid when it uses that transition, and a move dated before a retired state's `since` SHALL be valid when its `from` or `to` is that state; names SHALL be compared after rename mapping. A transition both configured and listed as retired SHALL be a `config.yaml` error.
+
+#### Scenario: Old move through a retired transition
+- **WHEN** `workflow.retired_transitions` lists `{from: todo, to: done, since: 2027-05-10T12:00:00Z}` and a `move` without `src` from `todo` to `done` is dated `2027-01-03T09:00:00Z`
+- **THEN** validation SHALL NOT report a transition error, while the same move dated `2027-06-01T09:00:00Z` and new against the base SHALL be an error
+
 
 ### Requirement: Derived files agree with their folder
 
@@ -326,7 +450,7 @@ The derived `ticket.md` keys, facts line and `Parent:` line, the whole `relation
 
 ### Requirement: Semantic agreement
 
-Derived-value agreement SHALL be semantic: frontmatter compared as parsed values, derived body parts against the derived body grammar after normalising line endings to LF and the trailing newline only. Derived rendering SHALL be fixed per schema version `@N`; a rendering change SHALL be a new version plus a migration.
+Derived-value agreement SHALL be semantic (key order is checked separately, by "Flat frontmatter"): frontmatter compared as parsed values, derived body parts against the derived body grammar after normalising line endings to LF and the trailing newline only. Derived rendering SHALL be fixed per schema version `@N`; a rendering change SHALL be a new version plus a migration.
 
 #### Scenario: Equivalent frontmatter accepted
 - **WHEN** a producer writes a derived list as a block list where the emitter would write an inline list, with equal values
@@ -410,7 +534,7 @@ A local relation target SHALL exist as a folder, unless its `link` carries `url`
 
 ### Requirement: Untrusted URLs and paths
 
-`pr`, `url` and `imported_from` values SHALL be `https:` URLs; any other scheme SHALL be an error. A change `path` SHALL match `^(?:[a-z0-9._-]+/)*openspec/changes/(?:archive/[0-9]{4}-[0-9]{2}-[0-9]{2}-)?[a-z0-9][a-z0-9-]*$` and SHALL contain no `..` segment, no leading `/` and no backslash.
+`pr`, `url`, `imported_from` and attachment-row URL `location` values SHALL be `https:` URLs; any other scheme SHALL be an error. A change `path` SHALL match `^(?:[a-z0-9._-]+/)*openspec/changes/(?:archive/[0-9]{4}-[0-9]{2}-[0-9]{2}-)?[a-z0-9][a-z0-9-]*$` and SHALL contain no `..` segment, no leading `/` and no backslash.
 
 #### Scenario: javascript URL rejected
 - **WHEN** a `link` event carries `url: "javascript:alert(1)"`
@@ -458,7 +582,7 @@ Every `.md` under `tickets/` SHALL start with frontmatter holding only scalars a
 
 ### Requirement: YAML scalar typing
 
-Frontmatter SHALL be read as YAML 1.2 core; standard validation SHALL use a YAML 1.2 parser (PyYAML is YAML 1.1; a Python producer uses e.g. ruamel.yaml). Dates SHALL be bare `YYYY-MM-DD`. A string-typed key SHALL hold a string after parsing. Strings SHALL be NFC-normalised before any comparison (people names, keys, themes, condition values).
+Frontmatter and `config.yaml` SHALL be read as YAML 1.2 core, with anchors and aliases an error; standard validation SHALL use a YAML 1.2 parser (PyYAML is YAML 1.1); a Python producer SHALL use a YAML 1.2 core loader without a timestamp resolver, so dates stay strings. Dates SHALL be bare `YYYY-MM-DD`. A string-typed key SHALL hold a string after parsing. Strings SHALL be NFC-normalised before any comparison (people names, keys, themes, condition values).
 
 #### Scenario: Norway problem
 - **WHEN** a label is `NO` unquoted
@@ -490,7 +614,7 @@ A plain scalar SHALL resolve to the same value under kb's parser and YAML 1.2 co
 
 ### Requirement: kb-safe frontmatter
 
-Frontmatter SHALL stay within the profile kb's parser reads identically to YAML 1.2: one line per key; string scalars plain or double-quoted without `"` or `\` inside; no single-quoted scalars; no ` #` inside a plain scalar; an inline list only when no item value contains `,`, `#`, `"` or `'` (double-quoted items such as `"component:esm"` are allowed, the quotes delimit), else a block list; no folded or multi-line scalars. The format core's emitter SHALL produce only this profile.
+Frontmatter SHALL stay within the profile kb's parser reads identically to YAML 1.2: line shape per "Frontmatter line shape"; string scalars plain or double-quoted without `"` or `\` inside; no single-quoted scalars; no ` #` inside a plain scalar; an inline list only when no item value contains `,`, `#`, `"`, `'`, `[`, `]`, `{` or `}`, else a block list; no folded or multi-line scalars. The format core's emitter SHALL produce only this profile.
 
 #### Scenario: Escaped quote rejected
 - **WHEN** `title: "Say \"hi\""`
@@ -504,9 +628,29 @@ Frontmatter SHALL stay within the profile kb's parser reads identically to YAML 
 - **WHEN** the emitter writes a 150-character title
 - **THEN** the title SHALL be on one line
 
+### Requirement: No tabs in frontmatter
+
+A frontmatter line SHALL contain no tab, neither before a ` #` comment nor inside a scalar.
+
+#### Scenario: Tab inside a title
+- **WHEN** `ticket.md` contains `title: "a\tb"` with a literal tab character
+- **THEN** validation SHALL report an error
+
+### Requirement: Frontmatter line shape
+
+Every frontmatter key line SHALL match `^[a-z_][a-z0-9_]*: ?` at column 0 and SHALL be followed only by its contiguous `  - ` item lines; blank and comment lines SHALL NOT appear inside frontmatter.
+
+#### Scenario: Comment inside a block list
+- **WHEN** `labels:` is followed by `  - a`, `  # note`, `  - b`
+- **THEN** validation SHALL report an error (kb reads `[a]`, YAML `[a, b]`)
+
+#### Scenario: Indented key
+- **WHEN** a frontmatter line is `  title: foo`
+- **THEN** validation SHALL report an error
+
 ### Requirement: kb-safe scalars and items
 
-A list item value SHALL be non-empty and SHALL NOT begin or end with whitespace, `"` or `'`. A plain scalar SHALL NOT begin with `#` or a YAML indicator (`-?:,[]{}&*!|>'"%@` or backtick); the emitter SHALL double-quote such strings (which still contain no `"` or `\`). An empty value SHALL appear only for an empty-able key.
+A list item value SHALL be non-empty and SHALL NOT begin or end with `"` or `'`. A plain scalar or plain list item SHALL NOT begin with `#` or a YAML indicator (`-?:,[]{}&*!|>'"%@` or backtick), contain `: ` or end with `:`; the emitter SHALL double-quote such strings (which still contain no `"` or `\`). An empty value SHALL appear only for an empty-able key.
 
 #### Scenario: Empty list item
 - **WHEN** `labels: [a, , b]`
@@ -516,9 +660,37 @@ A list item value SHALL be non-empty and SHALL NOT begin or end with whitespace,
 - **WHEN** a block list item is `- 'x`
 - **THEN** validation SHALL report an error
 
+#### Scenario: Colon in a title quoted
+- **WHEN** the emitter writes the title `Zeta migration (JNG-6349): upstream issues`
+- **THEN** it SHALL write it double-quoted, and the plain form SHALL be an error
+
 #### Scenario: Leading hash quoted
 - **WHEN** the emitter writes the title `#42 crash`
 - **THEN** it SHALL write `title: "#42 crash"`
+
+### Requirement: No edge whitespace
+
+No plain scalar or list item SHALL begin or end with a character of the JS `String.prototype.trim` whitespace set, which includes U+00A0 and U+FEFF; producers in other languages SHALL use that set, not their own `strip`.
+
+#### Scenario: Non-breaking space at a title edge
+- **WHEN** `ticket.md` contains `title: abc` followed by U+00A0
+- **THEN** validation SHALL report an error (kb reads `abc`, YAML keeps the U+00A0)
+
+### Requirement: Emitter fallback for quotes and backslashes
+
+Every frontmatter string SHALL be normalised before emission: `"` → `'`, `\` → `/`, tab and Unicode Cc, Zl, Zp → space; then edge whitespace and, for list items, edge `'` are trimmed until stable, and an empty item is dropped. A frontmatter value containing `"`, `\`, a tab or a Cc, Zl or Zp character SHALL fail validation. Derived values and `people` names SHALL be compared after this normalisation; the body heading keeps the original title.
+
+#### Scenario: Backslash in a label
+- **WHEN** a producer emits the label `C:\temp "x"`
+- **THEN** the frontmatter SHALL carry `C:/temp 'x'` and validate
+
+#### Scenario: Item reduced to a quote is dropped
+- **WHEN** a producer emits the labels `ok` and `"`
+- **THEN** the frontmatter SHALL carry `labels: [ok]`
+
+#### Scenario: Quoted assignee agrees
+- **WHEN** an `assign` event carries `Jane "JB" Brown`
+- **THEN** `ticket.md` SHALL carry `assignee: Jane 'JB' Brown` and no derived-value disagreement SHALL be reported
 
 ### Requirement: Canonical emitter
 
@@ -562,7 +734,7 @@ Each kind SHALL validate against a closed JSON Schema 2020-12 `ticket/<kind>@<N>
 
 ### Requirement: Schema versioning
 
-A new key or breaking change SHALL require `@<N+1>` and a migration in the format core covering frontmatter, event lines and `config.yaml`. A `.frontmatter.yaml` rule MAY list several schemas; a file or event line SHALL be valid when it validates against one listed schema (and, for frontmatter, its `schema:` names it).
+A new key or breaking change SHALL require `@<N+1>` and a migration in the format core covering frontmatter and `config.yaml`. Event lines SHALL never be migrated in place: every published `event@N` stays valid, and readers up-convert on parse. A `.frontmatter.yaml` rule MAY list several schemas; a file or event line SHALL be valid when it validates against one listed schema (and, for frontmatter, its `schema:` names it).
 
 #### Scenario: Two versions during a switch
 - **WHEN** a rule lists `ticket@1.json` and a synthetic `ticket@2.json` and the tree mixes both
@@ -573,7 +745,7 @@ A new key or breaking change SHALL require `@<N+1>` and a migration in the forma
 - **THEN** every line SHALL validate against exactly one of them
 
 #### Scenario: Migration round trip
-- **WHEN** the synthetic migration rewrites a `@1` file to `@2`
+- **WHEN** the synthetic migration rewrites a `@1` frontmatter file to `@2`
 - **THEN** the result SHALL validate against `@2`
 
 ### Requirement: Double schema binding
@@ -634,7 +806,7 @@ Every relation SHALL appear as a frontmatter key in `relations.md` and as a body
 
 ### Requirement: Reserved relation names
 
-A relation name or inverse SHALL NOT be a key of any kind's schema (`ticket@1`, `relations@1`, `comments@1`, `attachments@1`, `index@1`, `guide@1`), a kb default searchable or facet key (`title`, `description`, `aliases`, `keywords`, `tags`, `status`, `author`, `category`, `date`), or `kb`.
+A relation name or inverse SHALL match `^[a-z][a-z0-9_]*$`, SHALL NOT be `parent` or `child` (built in), and SHALL NOT be a key of any kind's schema (`ticket@1`, `relations@1`, `comments@1`, `attachments@1`, `index@1`, `guide@1`), a kb default searchable or facet key (`title`, `description`, `aliases`, `keywords`, `tags`, `status`, `author`, `category`, `date`), or `kb`.
 
 #### Scenario: kb as a relation name
 - **WHEN** `config.yaml` defines a relation named `kb`
@@ -653,12 +825,80 @@ A change to `config.yaml` SHALL be accompanied by regeneration of every affected
 - **THEN** no derived file SHALL change
 
 #### Scenario: State renamed without regeneration
-- **WHEN** a PR renames state `in-review` to `review` and regenerates no folder
+- **WHEN** a PR records `workflow.renamed` `in-review` → `review` and regenerates no folder
 - **THEN** validation SHALL report an error for every folder whose derived `status` was `in-review`
 
-#### Scenario: Template workflow
-- **WHEN** the template `config.yaml` is loaded
-- **THEN** `blocked` SHALL be reachable from and to every open state, every open state SHALL reach `cancelled`, `cancelled` SHALL be terminal, and `done → todo` SHALL be allowed
+#### Scenario: State removed without a record
+- **WHEN** a PR deletes state `in-review` from `workflow.states` and records no rename or retirement, and an event uses `in-review`
+- **THEN** validation SHALL report an error for that event, naming `in-review` and the rename and retire options
+
+### Requirement: Config edits that history depends on
+
+A `config.yaml` edit SHALL be an error, naming what depends on it, when it changes: the category of a state a `create` or folded `status` uses; `prefix` or a `local_prefixes` entry a folder or a link without `url` uses; the `inverse` of a pair a link uses (except by recorded rename); `workflow.initial` while an imported folder without `create` or `move` folds from it; or removes a `type` or `priority` a ticket uses.
+
+#### Scenario: Re-categorised state
+- **WHEN** a `create` uses `triage` and a PR changes `triage` from category `todo` to `done`
+- **THEN** validation SHALL report a `config.yaml` error naming `triage`
+
+#### Scenario: Initial state changed under an imported folder
+- **WHEN** an imported folder has no `create` and no `move`, and a PR changes `workflow.initial`
+- **THEN** validation SHALL report a `config.yaml` error naming that folder
+
+### Requirement: Recorded renames and retirements
+
+A state, transition, relation direction or resolution name an event uses SHALL be renamed or retired, never deleted. `config@1` SHALL admit optional `*_renamed` maps (old → `{to, since}`: `workflow.renamed`, `relations_renamed`, `resolutions_renamed`), `*_retired` maps (name → `{since}`: `workflow.retired`, `relations_retired`, `resolutions_retired`) and `workflow.retired_transitions` (`[{from, to, since}]`); the template omits them. `since` SHALL be UTC `YYYY-MM-DDTHH:MM:SSZ`.
+
+#### Scenario: Old events survive a rename
+- **WHEN** `workflow.renamed` maps `in-review` to `{to: review, since: 2027-03-01T12:00:00Z}` and a `move` dated `2027-03-01T08:00:00Z` has `to: in-review`
+- **THEN** validation SHALL report no error for that event
+
+#### Scenario: Resolution rename
+- **WHEN** `resolutions_renamed` maps `Wont fix` to `{to: Won't do, since: 2027-03-01T12:00:00Z}` and an older `move` into `cancelled` carries `resolution: Wont fix`
+- **THEN** the event SHALL be valid and `ticket.md` SHALL carry `resolution: Won't do`
+
+#### Scenario: Relation rename
+- **WHEN** `relations_renamed` maps `is_blocked_by` to `{to: blocked_by, since: 2027-03-01T12:00:00Z}` and an older `link` uses `rel: is_blocked_by`
+- **THEN** the event SHALL be valid and `relations.md` SHALL list the target under `blocked_by`
+
+### Requirement: Rename mapping
+
+A renamed name SHALL map to its `to`, following chains to an active name. A chain MAY end in a retired name, which the old name then shares from the retirement's `since`; the rename's own `since` still governs use of the old name. A cycle, a chain ending in an unknown name, a renamed or retired name that is still active, and a name both renamed and retired SHALL be `config.yaml` errors. A retired relation direction's inverse SHALL be retired too.
+
+#### Scenario: Rename chain
+- **WHEN** `workflow.renamed` maps `a` to `b` and `b` to `c`, and `c` is a state
+- **THEN** an event using `a` SHALL fold to `c`
+
+#### Scenario: Rename cycle
+- **WHEN** `workflow.renamed` maps `a` to `b` and `b` to `a`
+- **THEN** `config.yaml` validation SHALL report an error
+
+### Requirement: Event names resolve
+
+Every state, relation direction and resolution name in an event SHALL be active, renamed or retired; any other name SHALL be an error naming the rename and retire options. An event dated at or after a rename's or retirement's `since` that uses that old or retired name SHALL be an error (exceptions: "Cleanup after a retirement"). This check SHALL read only the event's own `ts`; its severity follows "Cleanup after a retirement".
+
+#### Scenario: Old name used after the rename
+- **WHEN** `workflow.renamed` maps `in-review` to `{to: review, since: 2027-03-01T12:00:00Z}` and a `move` dated `2027-03-01T13:00:00Z` has `to: in-review`
+- **THEN** validation SHALL report an error naming `review`
+
+### Requirement: Cleanup after a retirement
+
+After a retirement's `since`, a `move` from a retired state to `workflow.initial`, and an `unlink` under a retired direction, SHALL be valid (exempt from the name and transition checks). The after-`since` checks (old or retired names, retired transitions) SHALL be errors only for events new against a comparison base; without a base, and for base events, they SHALL be warnings, since such events cannot be rewritten.
+
+#### Scenario: Base event after since is a warning
+- **WHEN** develop holds a `move` to `in-review` dated after the `since` of the rename `in-review` → `review` (both PRs landed)
+- **THEN** validation with or without a base SHALL report a warning, not an error, for that event
+
+### Requirement: Retired values are not folded
+
+A folded `status` in a retired state, a folded `resolution` that is retired, or a folded relation under a retired direction, SHALL be an error; the fix is a cleanup event ("Cleanup after a retirement").
+
+#### Scenario: Ticket left in a retired state is repaired
+- **WHEN** `workflow.retired` lists `blocked` since `2027-05-10T12:00:00Z`, `workflow.initial` is `todo`, and a ticket folding to `blocked` gets a `move` from `blocked` to `todo` dated `2027-05-11T09:00:00Z`
+- **THEN** validation SHALL report no error for that move and none for the folder
+
+#### Scenario: Retired state still folded
+- **WHEN** `workflow.retired` lists `blocked` and a folder's folded `status` is `blocked`
+- **THEN** validation SHALL report an error for that folder
 
 ### Requirement: Workflow labels
 
@@ -760,6 +1000,14 @@ A condition SHALL be exactly one of `{<field>: v}`, `{<field>: {in: [...]}}`, `{
 - **WHEN** an existing comment's body differs from the base
 - **THEN** validation SHALL report an error
 
+### Requirement: Free-form comment themes
+
+A comment's `themes:` value SHALL be free-form: a theme that, after NFC and lowercasing, is no `comment_themes` theme SHALL be a warning, never an error, so existing comments stay valid when themes are removed or renamed.
+
+#### Scenario: Unconfigured theme
+- **WHEN** a comment carries `themes: decision, legacy` and `comment_themes` defines only `decision`
+- **THEN** validation SHALL report a warning naming `legacy` and no error
+
 ### Requirement: Comment headings outside fences
 
 Comment headings SHALL be recognised, and headings of level ≤ 3 inside a comment body demoted to level 4, only outside fenced code blocks.
@@ -775,6 +1023,14 @@ Comment headings SHALL be recognised, and headings of level ≤ 3 inside a comme
 #### Scenario: Stored attachment row
 - **WHEN** `attachments.md` of `JNG-6440` lists attachment `58123` with location `attachments/58123-screenshot.png`
 - **THEN** the file SHALL be `tickets/JNG-6440/attachments/58123-screenshot.png`
+
+### Requirement: Unreferenced attachment files
+
+A file under a ticket's `attachments/` directory that no `attachments.md` row references SHALL be an error.
+
+#### Scenario: Orphan attachment file
+- **WHEN** `T-1/attachments/a-7K2M9P-log.txt` exists and no row has that `location`
+- **THEN** validation SHALL report an error naming the file
 
 ### Requirement: Attachment table cells
 
@@ -886,15 +1142,31 @@ An empty, `.` or `..` result SHALL become `_`. The extension SHALL be the suffix
 
 ### Requirement: Validation diagnostics
 
-The format core SHALL check a tree, given a read adapter and the tracked-file list, and return diagnostics `{severity: error | warning, file, line?, rule, message}` without throwing. Conflict markers in `events.jsonl`, in frontmatter, or outside fenced code SHALL be errors.
+The format core SHALL check a tree, given a read adapter and the tracked-file list, and return diagnostics `{severity: error | warning, file, line?, eventId?, relatedLines?, rule, message}` without throwing. A conflict marker SHALL be only the full sequence of a line starting `<<<<<<< `, a later line `=======` and a later line starting `>>>>>>> `; in `events.jsonl`, in frontmatter, or outside fenced code it SHALL be an error.
 
 #### Scenario: Conflict markers
-- **WHEN** `events.jsonl` contains a `<<<<<<<` line
+- **WHEN** `events.jsonl` contains a `<<<<<<< HEAD` line, a `=======` line and a `>>>>>>> develop` line
 - **THEN** validation SHALL report an error
+
+#### Scenario: Setext heading is no marker
+- **WHEN** a description has a heading underlined with `=======` and no `<<<<<<< ` line
+- **THEN** validation SHALL NOT report a conflict marker
+
+#### Scenario: Quoted email reply is no marker
+- **WHEN** a comment body has a line starting `>>>>>>> ` from a quoted email and no `<<<<<<< ` line
+- **THEN** validation SHALL NOT report a conflict marker
 
 #### Scenario: Conflict text in a fenced block
 - **WHEN** a ticket description quotes `<<<<<<< HEAD` inside a fenced code block
 - **THEN** validation SHALL NOT report it
+
+### Requirement: Diagnostic rule catalogue
+
+A diagnostic's `rule` SHALL be a stable identifier from a catalogue the package publishes, including at least `move-from-stale`, `name-retired`, `name-renamed-after-since`, `transition-retired`, `relation-asymmetric`, `event-id-collision`, `base-event-changed`, `create-in-base-folder`, `src-in-base-folder` and `conflict-marker`; a rule about one event SHALL set `eventId`.
+
+#### Scenario: Stale move carries its id
+- **WHEN** a new move `7K2M9P` starts from a stale status
+- **THEN** the diagnostic SHALL have `rule: move-from-stale` and `eventId: 7K2M9P`
 
 ### Requirement: Bounded untrusted input
 
