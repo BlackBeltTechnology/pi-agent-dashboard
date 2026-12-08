@@ -15,7 +15,7 @@ import { kernelExtension } from "./helpers/chassis-fixtures.js";
 import { createFakePi, type FakePi } from "./helpers/fake-pi.js";
 import { gitProject } from "./helpers/git-rig.js";
 import { kbFake } from "./helpers/kb-rig.js";
-import { useLessonsRig, type LessonsRig } from "./helpers/lessons-rig.js";
+import { type LessonsRig, useLessonsRig } from "./helpers/lessons-rig.js";
 import { detailsOf, get, kbCall, search, textOf } from "./helpers/tool-rig.js";
 
 vi.setConfig({ testTimeout: 30_000 });
@@ -46,7 +46,7 @@ function gate(initiallyOpen: boolean): Gate {
       release();
     },
     close: () => {
-      if (held) return;
+      if (held !== null) return;
       held = new Promise<void>((r) => (release = r));
     },
   };

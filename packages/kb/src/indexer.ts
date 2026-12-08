@@ -161,6 +161,57 @@ export function docTypeOf(rel: string, includeSourceMarkdown: boolean): DocType 
   return "doc";
 }
 
+type Chunked = ReturnType<typeof chunkMarkdown>;
+
+/** Insert a file's chunks; every heading chunk gets a `child_of` edge to its parent heading (or the file). */
+function addChunkGraph(store: KbStore, rel: string, chunks: Chunked["chunks"]): void {
+  for (const c of chunks) {
+    store.insertChunk(c);
+    if (c.level > 0) {
+      // File-qualified identity: `nodes` is UNIQUE(type,name), so a bare heading
+      // path would merge every file's `Purpose`/`Why` into one node.
+      // See change: fix-kb-index-integrity (D4).
+      const hName = headingNodeName(rel, c.headingPath);
+      store.addNode({ type: "heading", name: hName, path: rel });
+      const parentHeading = c.parentChunkId ? chunks.find((x) => x.chunkId === c.parentChunkId)?.headingPath : undefined;
+      store.addEdge({ src: hName, dst: parentHeading ? headingNodeName(rel, parentHeading) : rel, rel: "child_of" });
+    }
+  }
+}
+
+/** The tier-1 link graph of a file: wikilinks, markdown links and frontmatter tags. */
+function addLinkGraph(store: KbStore, rel: string, wikilinks: Chunked["wikilinks"], mdLinks: Chunked["mdLinks"], tags: unknown): void {
+  for (const w of wikilinks) {
+    store.addNode({ type: "file", name: normalizeLink(w), path: null });
+    store.addEdge({ src: rel, dst: normalizeLink(w), rel: "links_to" });
+  }
+  for (const l of mdLinks) {
+    const target = normalizeRel(rel, l);
+    store.addNode({ type: "file", name: target, path: null });
+    store.addEdge({ src: rel, dst: target, rel: "references" });
+  }
+  if (Array.isArray(tags)) for (const tag of tags) {
+    store.addNode({ type: "tag", name: `tag:${tag}`, path: null });
+    store.addEdge({ src: rel, dst: `tag:${tag}`, rel: "has_tag" });
+  }
+}
+
+/** The synthetic meta chunk (searchable title/description) and the property rows of a file's frontmatter. */
+function indexFrontmatter(store: KbStore, root: string, rel: string, dt: DocType, frontmatter: NonNullable<Chunked["frontmatter"]>, frontmatterCfg: IndexOptions["frontmatter"], stats: IndexStats): void {
+  const fmCfg = frontmatterCfg ?? { searchableKeys: DEFAULT_SEARCHABLE_KEYS, facetKeys: DEFAULT_FACET_KEYS };
+  const { title, body: metaBody } = buildMeta(frontmatter, fmCfg.searchableKeys);
+  const metaText = [title ?? "", metaBody].join("\n").trim();
+  if (metaText) {
+    // Searchable meta needs only insertChunk (required); it must NOT be
+    // gated on the optional insertProperty, or a chunk-capable store would
+    // silently lose title/description search.
+    const heading = title ?? (rel.split("/").pop() ?? rel).replace(TITLE_EXT_RE, "");
+    store.insertChunk({ root, path: rel, chunkId: `${sha(rel).slice(0, 8)}:meta`, headingPath: heading, heading, level: 0, parentChunkId: null, docType: dt, body: metaBody, bodyHash: sha(metaText) });
+    stats.chunks++;
+  }
+  if (store.insertProperty) for (const row of buildProperties(frontmatter, fmCfg.facetKeys)) store.insertProperty({ root, path: rel, ...row });
+}
+
 /** Replace one file's rows under `root` from its content: chunks, tier-1 graph, frontmatter properties, file state.
  *  Shared by the walk loop, the survivor refresh of the deletion sweep and the worker's on-demand shared-path graph
  *  (`shared-path-graph.ts`). See change: context-manager-kernel. */
@@ -181,48 +232,11 @@ export function ingestFile(
   const { chunks, wikilinks, mdLinks, frontmatter, parseFailed } = chunkFile({ root, path: rel, text: buf.toString("utf8"), docType: dt });
   // file node
   store.addNode({ type: "file", name: rel, path: rel });
-  for (const c of chunks) {
-    store.insertChunk(c);
-    if (c.level > 0) {
-      // File-qualified identity: `nodes` is UNIQUE(type,name), so a bare heading
-      // path would merge every file's `Purpose`/`Why` into one node.
-      // See change: fix-kb-index-integrity (D4).
-      const hName = headingNodeName(rel, c.headingPath);
-      store.addNode({ type: "heading", name: hName, path: rel });
-      const parentHeading = c.parentChunkId ? chunks.find((x) => x.chunkId === c.parentChunkId)?.headingPath : undefined;
-      store.addEdge({ src: hName, dst: parentHeading ? headingNodeName(rel, parentHeading) : rel, rel: "child_of" });
-    }
-  }
+  addChunkGraph(store, rel, chunks);
   // tier-1 graph: wikilinks + md links + frontmatter tags
-  for (const w of wikilinks) {
-    store.addNode({ type: "file", name: normalizeLink(w), path: null });
-    store.addEdge({ src: rel, dst: normalizeLink(w), rel: "links_to" });
-  }
-  for (const l of mdLinks) {
-    const target = normalizeRel(rel, l);
-    store.addNode({ type: "file", name: target, path: null });
-    store.addEdge({ src: rel, dst: target, rel: "references" });
-  }
-  const tags = frontmatter?.tags;
-  if (Array.isArray(tags)) for (const tag of tags) {
-    store.addNode({ type: "tag", name: `tag:${tag}`, path: null });
-    store.addEdge({ src: rel, dst: `tag:${tag}`, rel: "has_tag" });
-  }
+  addLinkGraph(store, rel, wikilinks, mdLinks, frontmatter?.tags);
   // frontmatter structural indexing: synthetic meta chunk + property rows
-  if (frontmatter) {
-    const fmCfg = frontmatterCfg ?? { searchableKeys: DEFAULT_SEARCHABLE_KEYS, facetKeys: DEFAULT_FACET_KEYS };
-    const { title, body: metaBody } = buildMeta(frontmatter, fmCfg.searchableKeys);
-    const metaText = [title ?? "", metaBody].join("\n").trim();
-    if (metaText) {
-      // Searchable meta needs only insertChunk (required); it must NOT be
-      // gated on the optional insertProperty, or a chunk-capable store would
-      // silently lose title/description search.
-      const heading = title ?? (rel.split("/").pop() ?? rel).replace(TITLE_EXT_RE, "");
-      store.insertChunk({ root, path: rel, chunkId: `${sha(rel).slice(0, 8)}:meta`, headingPath: heading, heading, level: 0, parentChunkId: null, docType: dt, body: metaBody, bodyHash: sha(metaText) });
-      stats.chunks++;
-    }
-    if (store.insertProperty) for (const row of buildProperties(frontmatter, fmCfg.facetKeys)) store.insertProperty({ root, path: rel, ...row });
-  }
+  if (frontmatter) indexFrontmatter(store, root, rel, dt, frontmatter, frontmatterCfg, stats);
   // Mirror docType for EVERY file (facetable regardless of frontmatter presence).
   store.insertProperty?.({ root, path: rel, key: "docType", value: dt, valueNum: null, valueDate: null, valueRaw: dt });
   if (parseFailed) stats.parseFailures = (stats.parseFailures ?? 0) + 1;
@@ -267,6 +281,69 @@ function refreshSurvivors(store: KbStore, gone: string, rel: string): void {
   }
 }
 
+/** The walked files that pass the source filter, the include/exclude globs and the agents-file gate. */
+function filterFiles(files: string[], src: IndexSource, opts: IndexOptions, includeSourceMd: boolean): string[] {
+  const inc = opts.include?.map(globToRe);
+  const exc = opts.exclude?.map(globToRe);
+  return files.filter((abs) => {
+    const rel = relative(src.dir, abs);
+    if (src.include && !src.include(rel)) return false;
+    if (inc && !matchAny(inc, rel)) return false;
+    if (exc && matchAny(exc, rel)) return false;
+    if (docTypeOf(rel, includeSourceMd) === "agents" && opts.indexAgentsFiles === false) return false;
+    return true;
+  });
+}
+
+/** One walked file: stat, mtime and content-hash cheap-checks, then replace its rows. A file that vanishes between the
+ *  walk and its read is a deleted file, not a pass-aborting error: it stays out of `live` so the deletion sweep removes its
+ *  rows. Other errors still throw. */
+function indexFile(store: KbStore, src: IndexSource, opts: IndexOptions, abs: string, live: Set<string>, includeSourceMd: boolean, stats: IndexStats): void {
+  const rel = relative(src.dir, abs);
+  let st: ReturnType<typeof statSync>;
+  try {
+    st = statSync(abs);
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException)?.code === "ENOENT") return;
+    throw e;
+  }
+  live.add(rel);
+  const prev = store.getFileState(src.root, rel);
+  if (!opts.force && prev && prev.mtimeMs === st.mtimeMs) return; // mtime cheap-check
+  let buf: Buffer;
+  try {
+    buf = readFileSync(abs);
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException)?.code === "ENOENT") {
+      live.delete(rel);
+      return;
+    }
+    throw e;
+  }
+  const hash = sha(buf);
+  if (!opts.force && prev && prev.sha256 === hash) {
+    store.setFileState(src.root, rel, { mtimeMs: st.mtimeMs, sha256: hash });
+    return; // content unchanged
+  }
+  // changed → replace
+  ingestFile(store, src.root, rel, buf, { mtimeMs: st.mtimeMs, sha256: hash }, includeSourceMd, opts.frontmatter, stats);
+}
+
+/** Deletions: paths in the store (under `root`) but not on disk. */
+function sweepDeleted(store: KbStore, root: string, live: ReadonlySet<string>, stats: IndexStats): void {
+  for (const p of store.listPaths(root)) {
+    if (live.has(p)) continue;
+    if (store.dropGonePath) {
+      store.dropGonePath(root, p); // keeps a surviving root's graph at the same relative path…
+      refreshSurvivors(store, root, p); // …re-extracted now, even when that root was walked earlier in this pass
+    } else {
+      store.deleteByPath(root, p);
+      store.demoteNode?.(p); // inbound links keep their target as a placeholder
+    }
+    stats.deleted++;
+  }
+}
+
 export async function indexSource(store: KbStore, src: IndexSource, opts: IndexOptions = {}): Promise<IndexStats> {
   // A configured source whose dir is absent degrades to skip-with-warning rather
   // than throwing ENOENT mid-walk. A partial source set still indexes what exists.
@@ -281,8 +358,6 @@ export async function indexSource(store: KbStore, src: IndexSource, opts: IndexO
   // is untrusted input and a lone `\` escape leaves the pattern injectable
   // (`js/incomplete-sanitization`).
   const extRe = opts.extensions?.length ? new RegExp("(" + opts.extensions.map(escapeRegExp).join("|") + ")$", "i") : SELECTABLE_RE;
-  const inc = opts.include?.map(globToRe);
-  const exc = opts.exclude?.map(globToRe);
   const includeSourceMd = opts.includeSourceMarkdown !== false;
   let walked = walkedRoots.get(store);
   if (!walked) walkedRoots.set(store, (walked = new Map()));
@@ -291,14 +366,7 @@ export async function indexSource(store: KbStore, src: IndexSource, opts: IndexO
     opts.respectGitignore === false
       ? undefined
       : await loadGitignoreMatcherYielding(src.dir, { cwd: opts.cwd, prune: (rel) => DEFAULT_EXCLUDE.test(rel), yieldEvery: WALK_YIELD_EVERY, yieldMaxMs: WALK_YIELD_MAX_MS, yieldFn: yieldToEventLoop });
-  const files = (await walk(src.dir, src.dir, [], gi)).filter((abs) => {
-    const rel = relative(src.dir, abs);
-    if (src.include && !src.include(rel)) return false;
-    if (inc && !matchAny(inc, rel)) return false;
-    if (exc && matchAny(exc, rel)) return false;
-    if (docTypeOf(rel, includeSourceMd) === "agents" && opts.indexAgentsFiles === false) return false;
-    return true;
-  });
+  const files = filterFiles(await walk(src.dir, src.dir, [], gi), src, opts, includeSourceMd);
 
   // The walk awaits: a cancel that landed during it must stop the pass here — an empty file list never
   // reaches the per-file check, so the deletion sweep below would otherwise run and report success.
@@ -344,51 +412,9 @@ export async function indexSource(store: KbStore, src: IndexSource, opts: IndexO
       done++;
       opts.heartbeat?.();
       if (opts.signal?.aborted) throw new KbIndexAborted();
-      const rel = relative(src.dir, abs);
-      // A file that vanishes between the walk and its read is a deleted file, not a
-      // pass-aborting error: it stays out of the live set so the deletion sweep below
-      // removes its rows. Other errors still throw.
-      let st: ReturnType<typeof statSync>;
-      try {
-        st = statSync(abs);
-      } catch (e) {
-        if ((e as NodeJS.ErrnoException)?.code === "ENOENT") continue;
-        throw e;
-      }
-      live.add(rel);
-      const prev = store.getFileState(src.root, rel);
-      if (!opts.force && prev && prev.mtimeMs === st.mtimeMs) continue; // mtime cheap-check
-      let buf: Buffer;
-      try {
-        buf = readFileSync(abs);
-      } catch (e) {
-        if ((e as NodeJS.ErrnoException)?.code === "ENOENT") {
-          live.delete(rel);
-          continue;
-        }
-        throw e;
-      }
-      const hash = sha(buf);
-      if (!opts.force && prev && prev.sha256 === hash) {
-        store.setFileState(src.root, rel, { mtimeMs: st.mtimeMs, sha256: hash });
-        continue; // content unchanged
-      }
-      // changed → replace
-      ingestFile(store, src.root, rel, buf, { mtimeMs: st.mtimeMs, sha256: hash }, includeSourceMd, opts.frontmatter, stats);
+      indexFile(store, src, opts, abs, live, includeSourceMd, stats);
     }
-    // deletions: paths in store but not on disk
-    for (const p of store.listPaths(src.root)) {
-      if (!live.has(p)) {
-        if (store.dropGonePath) {
-          store.dropGonePath(src.root, p); // keeps a surviving root's graph at the same relative path…
-          refreshSurvivors(store, src.root, p); // …re-extracted now, even when that root was walked earlier in this pass
-        } else {
-          store.deleteByPath(src.root, p);
-          store.demoteNode?.(p); // inbound links keep their target as a placeholder
-        }
-        stats.deleted++;
-      }
-    }
+    sweepDeleted(store, src.root, live, stats);
     // Path-less nodes (placeholders, tags) that no edge references any more.
     store.sweepPlaceholders?.();
     store.commit();

@@ -158,7 +158,7 @@ function resolveRoot(cwd: string): Promise<string> {
       const fallback = realOrSelf(cwd);
       if (!existsSync(cwd)) return done(fallback);
       execFile("git", ["rev-parse", "--show-toplevel"], { cwd, timeout: 5000 }, (err, stdout) => {
-        const top = err ? "" : String(stdout).replace(process.platform === "win32" ? /\r?\n$/ : /\n$/, ""); // only git's line end: a toplevel may end in whitespace or CR (review r6 B1, r7 B1)
+        const top = err ? "" : String(stdout).replace(/\n$/, ""); // only git's LF (binary pipe on every OS): a toplevel may end in whitespace or CR (review r6 B1, r7 B1)
         done(top ? realOrSelf(top) : fallback);
       });
     });
@@ -353,6 +353,38 @@ async function reindexDirs(store: SqliteFtsStore, cfg: ReturnType<typeof loadCon
   if (failure !== undefined) throw failure;
 }
 
+/** Cold pass (no `lessons.db`): remove every temp, then publish one temp database atomically. */
+async function walkCold(db: string, cfg: ReturnType<typeof loadConfig>, dirs: LessonsTarget["dirs"], signal: AbortSignal): Promise<void> {
+  removeOrphanTemps(db);
+  await runIndexAtomic({
+    dbPath: db,
+    sources: dirs.map((d) => ({ id: d.id, dir: d.dir })),
+    indexOpts: indexOptionsFromConfig(cfg, { respectGitignore: false, signal }),
+    gate: cfg,
+    log: warnInstallFailure,
+  });
+}
+
+/** Warm pass: drop the gone roots and reindex the others on a write handle this pass opens and closes. */
+async function walkWarm(db: string, cfg: ReturnType<typeof loadConfig>, dirs: LessonsTarget["dirs"], gone: readonly string[], signal: AbortSignal): Promise<void> {
+  const store = new SqliteFtsStore(db, { busyTimeoutMs: 0 });
+  let failed = false;
+  try {
+    store.init();
+    dropGoneRoots(store, gone);
+    await reindexDirs(store, cfg, dirs, signal);
+  } catch (e) {
+    failed = true;
+    throw e;
+  } finally {
+    try {
+      store.close();
+    } catch (e) {
+      if (!failed) throw e; // an unconfirmed close fails the attempt: no coverage commit (the walk's own error wins when there is one)
+    }
+  }
+}
+
 /**
  * One attempt, run while this job holds the pass lock. Under the lock: sample `seq`, read the roots, choose the branch.
  * Cold (no `lessons.db`): remove every temp, then `runIndexAtomic` (unseeded: a temp database published once, the destination is
@@ -372,33 +404,8 @@ async function runAttempt(sh: Shared, signal: AbortSignal): Promise<JobEnd> {
   const { dirs, gone } = target;
   if (!dirs.length) return { kind: "done", covered: false };
   const cfg = loadConfig(sh.root);
-  if (!existsSync(sh.db)) {
-    removeOrphanTemps(sh.db);
-    await runIndexAtomic({
-      dbPath: sh.db,
-      sources: dirs.map((d) => ({ id: d.id, dir: d.dir })),
-      indexOpts: indexOptionsFromConfig(cfg, { respectGitignore: false, signal }),
-      gate: cfg,
-      log: warnInstallFailure,
-    });
-  } else {
-    const store = new SqliteFtsStore(sh.db, { busyTimeoutMs: 0 });
-    let failed = false;
-    try {
-      store.init();
-      dropGoneRoots(store, gone);
-      await reindexDirs(store, cfg, dirs, signal);
-    } catch (e) {
-      failed = true;
-      throw e;
-    } finally {
-      try {
-        store.close();
-      } catch (e) {
-        if (!failed) throw e; // an unconfirmed close fails the attempt: no coverage commit (the walk's own error wins when there is one)
-      }
-    }
-  }
+  if (existsSync(sh.db)) await walkWarm(sh.db, cfg, dirs, gone, signal);
+  else await walkCold(sh.db, cfg, dirs, signal);
   const onWalked = passHooks()?.onWalked;
   if (onWalked) await onWalked();
   if (signal.aborted) return { kind: "aborted" };

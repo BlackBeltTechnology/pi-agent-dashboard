@@ -111,7 +111,3 @@ export function installRegistry(delegates: RegistryDelegates): Registry {
   root[REGISTRY_KEY] = registry;
   return registry;
 }
-
-/** True when kb-extension bound a docs provider into the session's slot. */
-const hasDocsProvider = (sessionManager: object): boolean =>
-  typeof getRegistry()?.slots.get(sessionManager)?.providers["kb-extension"]?.docsSearch === "function";

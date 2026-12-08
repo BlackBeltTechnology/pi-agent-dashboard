@@ -252,6 +252,39 @@ async function freshness(state: ReindexState, cwd: string, start: "always" | "if
   return { outcome, status: freshnessStatus(state, cwd, outcome) };
 }
 
+type NonOk = Exclude<QueryOutcome<unknown>, { kind: "ok" }>;
+type OpenKb = ReturnType<typeof getKbOrEmpty>;
+
+/** The hits of one docs search: through the query worker when the index exists (or the call is worker-only), else the empty store
+ *  in-process; or the non-ok worker outcome. */
+async function searchHits(viaWorker: boolean, req: ReturnType<typeof searchRequest>, store: OpenKb["store"], signal: AbortSignal | undefined, o: DocsCallOptions): Promise<{ hits: KbHit[] } | { failed: NonOk }> {
+  if (!viaWorker) return { hits: runQuery(store, req) as KbHit[] };
+  const out = await retrieve<KbHit[]>(req, store, signal, "kb_search", o);
+  return out.kind === "ok" ? { hits: out.value } : { failed: out };
+}
+
+/** The graph read of `docsNeighbors`: `ref` + `section` resolved in the worker (also returning the unresolved rendering), `node`
+ *  in the worker for a worker-only call, else in-process; or the non-ok worker outcome. */
+async function neighborsRead(
+  args: { node: string; depth?: number } | { ref: string; section?: string; depth?: number },
+  depth: number,
+  cfg: OpenKb["cfg"],
+  store: OpenKb["store"],
+  cwd: string,
+  signal: AbortSignal | undefined,
+  o: DocsCallOptions,
+): Promise<{ nodes: unknown[]; rendered?: RenderedFetch } | { failed: NonOk }> {
+  if ("ref" in args) {
+    const neighbors = { ref: args.ref, section: args.section, depth, fsSources: cfg.resolvedSources.map((s) => ({ id: s.id, dir: s.dir })), cwd };
+    const out = await retrieve<NeighborsRead>({ op: "fetch", dbPath: cfg.dbAbsPath, neighbors }, store, signal, "kb_neighbors", o);
+    return out.kind === "ok" ? { nodes: out.value.nodes, rendered: out.value.unresolved } : { failed: out };
+  }
+  if (!o.workerOnly) return { nodes: store.neighbors(args.node, depth) };
+  // The kernel's read runs in the shared worker (the `fetch` op's `neighbors` variant); `kb_neighbors` keeps its in-process read.
+  const out = await retrieve<unknown[]>({ op: "fetch", dbPath: cfg.dbAbsPath, neighbors: { node: args.node, depth } }, store, signal, "kb_neighbors", o);
+  return out.kind === "ok" ? { nodes: out.value } : { failed: out };
+}
+
 export interface KbExtensionOptions {
   /** Seams for the git scope (tests, embedding). */
   gitScope?: GitScopeOptions;
@@ -279,12 +312,9 @@ export default function kbExtension(pi: ExtensionAPI, options: KbExtensionOption
     const req = searchRequest(cfg, args, o.excludeDirs);
     // No database → the empty store, in-process as before (no worker) — except for the kernel's worker-only call,
     // which always goes through the host (the worker answers an absent database with an empty store).
-    let hits: KbHit[];
-    if (kb || o.workerOnly) {
-      const out = await retrieve<KbHit[]>(req, store, signal, "kb_search", o);
-      if (out.kind !== "ok") return { ...outcomeLine(out), hits: [] };
-      hits = out.value;
-    } else hits = runQuery(store, req) as KbHit[];
+    const got = await searchHits(Boolean(kb || o.workerOnly), req, store, signal, o);
+    if ("failed" in got) return { ...outcomeLine(got.failed), hits: [] };
+    const { hits } = got;
     if (signal?.aborted) return { ...cancelledDocs, hits: [] };
     await enrichSafe(hits, cwd, signal);
     if (signal?.aborted) return { ...cancelledDocs, hits: [] };
@@ -334,19 +364,9 @@ export default function kbExtension(pi: ExtensionAPI, options: KbExtensionOption
     const { store, cfg } = kb ?? getKbOrEmpty(state, cwd);
     if (fresh.status === "building") return { outcome: "building", nodes: [], status: BUILDING_LINE };
     const depth = args.depth ?? 2;
-    let nodes: unknown[];
-    let rendered: RenderedFetch | undefined;
-    if ("ref" in args) {
-      const neighbors = { ref: args.ref, section: args.section, depth, fsSources: cfg.resolvedSources.map((s) => ({ id: s.id, dir: s.dir })), cwd };
-      const out = await retrieve<NeighborsRead>({ op: "fetch", dbPath: cfg.dbAbsPath, neighbors }, store, signal, "kb_neighbors", o);
-      if (out.kind !== "ok") return { ...outcomeLine(out), nodes: [] };
-      ({ nodes, unresolved: rendered } = out.value);
-    } else if (o.workerOnly) {
-      // The kernel's read runs in the shared worker (the `fetch` op's `neighbors` variant); `kb_neighbors` keeps its in-process read.
-      const out = await retrieve<unknown[]>({ op: "fetch", dbPath: cfg.dbAbsPath, neighbors: { node: args.node, depth } }, store, signal, "kb_neighbors", o);
-      if (out.kind !== "ok") return { ...outcomeLine(out), nodes: [] };
-      nodes = out.value;
-    } else nodes = store.neighbors(args.node, depth);
+    const got = await neighborsRead(args, depth, cfg, store, cwd, signal, o);
+    if ("failed" in got) return { ...outcomeLine(got.failed), nodes: [] };
+    const { nodes, rendered } = got;
     if (signal?.aborted) return { ...cancelledDocs, nodes: [] };
     return fresh.status === "stale" ? { outcome: "stale", nodes, rendered, status: STALE_LINE } : { outcome: "ok", nodes, rendered };
   };

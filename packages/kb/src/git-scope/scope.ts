@@ -100,6 +100,20 @@ const minutesAgo = (now: number, then: number): string => {
   return m < 1 ? "just now" : m < 120 ? `${m}m ago` : `${Math.round(m / 60)}h ago`;
 };
 
+const searchLimit = (raw: number | undefined): number => (Number.isFinite(Number(raw)) ? Math.min(100, Math.max(1, Math.trunc(Number(raw)))) : 10);
+
+const kindPrefix = (kind: GitKind | undefined): string[] | undefined => (kind === "commit" || kind === "pr" || kind === "issue" ? [`${kind}/`] : undefined);
+
+/** `empty` / `unavailable` for an index file that is absent, zero-sized or unreadable; `null` when it has bytes to count. */
+function emptyIndexState(dbPath: string): GitCounts | null {
+  try {
+    return statSync(dbPath).size === 0 ? { state: "empty" } : null;
+  } catch (e) {
+    // no index yet (ENOENT): nothing is created for a status read; any other fault (EACCES, EIO, …) → the index is unreadable
+    return (e as NodeJS.ErrnoException).code === "ENOENT" ? { state: "empty" } : { state: "unavailable" };
+  }
+}
+
 export class GitScope {
   private readonly deps: GitScopeDeps;
   private readonly o: GitScopeOptions;
@@ -120,20 +134,25 @@ export class GitScope {
     const deadline = started + p.cfg.searchWaitMs;
     const st = await this.refresh(p, deadline, o.signal);
     if (!st || o.signal?.aborted) return cancelled();
-    const limit = Number.isFinite(Number(args.limit)) ? Math.min(100, Math.max(1, Math.trunc(Number(args.limit)))) : 10;
-    const prefix = args.kind === "commit" ? ["commit/"] : args.kind === "pr" ? ["pr/"] : args.kind === "issue" ? ["issue/"] : undefined;
+    const limit = searchLimit(args.limit);
+    const prefix = kindPrefix(args.kind);
     const base = searchOptsFromConfig(p.kbCfg, { overrides: { expandGraph: false, rerank: false, sourceDedup: false, laneQuota: 0 } });
     const searchOpts = { ...base, limit, root: GIT_ROOT, dedup: false, docType: undefined, ...(prefix ? { pathPrefix: prefix } : {}) };
-    let hits: KbHit[];
-    if (o.retrieve) {
-      const out = await o.retrieve({ op: "search", dbPath: p.repo.dbPath, query: args.query, opts: searchOpts }, o.signal);
-      if (out.kind !== "ok") return { ...untrusted("", { hits: 0 }), retrieval: out };
-      hits = out.value;
-      if (o.signal?.aborted) return cancelled();
-    } else hits = p.h.store.search(args.query, searchOpts);
+    const found = await this.searchHits(p, args.query, searchOpts, o);
+    if ("res" in found) return found.res;
+    const { hits } = found;
     if (args.format === "json") return untrusted(JSON.stringify(hits.map((h, i) => ({ ...h, rank: i + 1 }))), { hits: hits.length, commits: st.commits, forge: st.forge });
     const lines = hits.length ? hits.map((h, i) => renderHit(h, i + 1)).join("\n") : "(no git results)";
     return untrusted(`${lines}\n${st.footer}\n${DATA_FOOTER}`, { hits: hits.length, commits: st.commits, forge: st.forge });
+  }
+
+  /** The BM25 hits of one search: off the session thread through `o.retrieve`, else on the calling thread; or the result to return instead. */
+  private async searchHits(p: Prepared, query: string, opts: SearchRequest["opts"], o: GitSearchOptions): Promise<{ hits: KbHit[] } | { res: GitResult }> {
+    if (!o.retrieve) return { hits: p.h.store.search(query, opts) };
+    const out = await o.retrieve({ op: "search", dbPath: p.repo.dbPath, query, opts }, o.signal);
+    if (out.kind !== "ok") return { res: { ...untrusted("", { hits: 0 }), retrieval: out } };
+    if (o.signal?.aborted) return { res: cancelledResult() };
+    return { hits: out.value };
   }
 
   // ---------------------------------------------------------------- counts
@@ -150,16 +169,14 @@ export class GitScope {
     if (!c.cfg.enabled) return { state: "disabled" };
     const cap = o.probeTimeoutMs;
     if (cap !== undefined && !(cap >= 1)) return { state: "unavailable" };
-    const deps: GitScopeDeps = cap === undefined ? this.deps : { ...this.deps, git: (a, d) => this.deps.git(a, d, { timeoutMs: cap }) };
-    const r = resolveRepo(ctx.cwd, c.cfg, deps);
+    const r = resolveRepo(ctx.cwd, c.cfg, this.cappedDeps(cap));
     if (!r.ok) return { state: r.kind === "disabled" ? "disabled" : "unavailable" };
     const { dbPath } = r.repo;
-    try {
-      if (statSync(dbPath).size === 0) return { state: "empty" };
-    } catch (e) {
-      // no index yet (ENOENT): nothing is created for a status read; any other fault (EACCES, EIO, …) → the index is unreadable
-      return (e as NodeJS.ErrnoException).code === "ENOENT" ? { state: "empty" } : { state: "unavailable" };
-    }
+    return emptyIndexState(dbPath) ?? (await this.chunkCounts(dbPath, o));
+  }
+
+  /** The chunk count of the index at `dbPath`: off the session thread through `o.retrieve`, else a read-only open on the calling thread. */
+  private async chunkCounts(dbPath: string, o: GitCountsOptions): Promise<GitCounts> {
     try {
       let chunks: number;
       if (o.retrieve) {
@@ -282,8 +299,7 @@ export class GitScope {
     // A cap below 1 ms (searchWaitMs 1..3 → floor(/4) = 0) leaves no positive probe budget: a 0 timeout would mean
     // "none" to `execFileSync`, and a clamp to 1 ms would exceed the cap. Fail without running any probe.
     if (c.cfg.enabled && probeTimeoutMs !== undefined && !(probeTimeoutMs >= 1)) return { res: unavailable("git probe budget exhausted (git.searchWaitMs below 4 ms)") };
-    const cap = probeTimeoutMs;
-    const deps: GitScopeDeps = cap === undefined ? this.deps : { ...this.deps, git: (a, d) => this.deps.git(a, d, { timeoutMs: cap }) };
+    const deps = this.cappedDeps(probeTimeoutMs);
     const r = resolveRepo(cwd, c.cfg, deps);
     if (!r.ok) return { res: r.kind === "disabled" ? untrusted(`(${r.reason})`, { hits: 0 }) : unavailable(r.reason) };
     const { repo } = r;
@@ -297,29 +313,42 @@ export class GitScope {
     if (!hasGitSupport(h.store)) return { res: unavailable("store backend lacks git support") };
     const identity = repo.forge.kind === "ok" ? repo.forge.identity : null;
     const prepared: Prepared = { cfg: c.cfg, kbCfg: c.kbCfg, repo, h, cwd, deps };
+    const blocked = this.syncForgeIdentity(prepared, identity);
+    if (blocked) return { res: blocked };
+    return prepared;
+  }
+
+  /** A remote switch purges the old forge rows; the result to serve instead of the call's own when that cannot be done now, else `null`. */
+  private syncForgeIdentity(prepared: Prepared, identity: string | null): GitResult | null {
+    const { h } = prepared;
     // A remote switch purges the old forge rows: a successfully taken ref fingerprint is a PRECONDITION of that destructive
     // reconcile. A faulted identity read or probe leaves the cache and the recorded identity untouched (serve nothing now).
     let recorded: string | null;
     try {
       recorded = h.store.read!((db) => metaGet(db, "forge.identity"));
     } catch {
-      return { res: unavailable("index busy while checking remote; retry shortly") };
+      return unavailable("index busy while checking remote; retry shortly");
     }
     if (recorded !== (identity ?? "")) {
-      if (this.callFingerprint(prepared) === null) return { res: unavailable("git probe failed while switching remote; retry shortly") };
+      if (this.callFingerprint(prepared) === null) return unavailable("git probe failed while switching remote; retry shortly");
       try {
         // identity follows the remote, NOT `forge.enabled`: disabling forge sync keeps the cached rows.
         // `recorded` is the identity the fingerprint above corresponds to; a concurrent change aborts the reconcile.
-        if (!reconcileForgeIdentity(h.store, identity, recorded)) return { res: unavailable("remote identity changed concurrently; retry shortly") };
+        if (!reconcileForgeIdentity(h.store, identity, recorded)) return unavailable("remote identity changed concurrently; retry shortly");
       } catch {
         // Busy database. Nothing to purge on a fresh index; but once an identity is recorded, a failed reconcile
         // means the remote changed and the cached forge rows belong to the OLD remote: serve nothing this call.
         let after: string | null = recorded;
         try { after = h.store.read!((db) => metaGet(db, "forge.identity")); } catch { /* still busy */ }
-        if (after !== null) return { res: unavailable("index busy while switching remote; retry shortly") };
+        if (after !== null) return unavailable("index busy while switching remote; retry shortly");
       }
     }
-    return prepared;
+    return null;
+  }
+
+  /** The call's deps: `git` carries the call's probe cap. */
+  private cappedDeps(cap: number | undefined): GitScopeDeps {
+    return cap === undefined ? this.deps : { ...this.deps, git: (a, d) => this.deps.git(a, d, { timeoutMs: cap }) };
   }
 
   private handleFor(repo: ResolvedRepo, busy: number): Handle {

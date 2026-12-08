@@ -35,11 +35,12 @@ const SPIED = ["unlinkSync", "rmSync", "renameSync", "linkSync"] as const;
 const calls: { fn: string; paths: string[] }[] = [];
 function spyFs(): void {
   for (const fn of SPIED) {
-    const real = (fs as unknown as Record<string, (...a: unknown[]) => unknown>)[fn];
-    vi.spyOn(fs as never, fn as never).mockImplementation(((...args: unknown[]) => {
+    const target = fs as unknown as Record<string, (...a: unknown[]) => unknown>;
+    const real = target[fn];
+    vi.spyOn(target, fn).mockImplementation((...args: unknown[]) => {
       calls.push({ fn, paths: args.filter((a): a is string => typeof a === "string") });
       return real(...args);
-    }) as never);
+    });
   }
   syncBuiltinESMExports(); // the named imports of the kernel's modules follow the spies
 }

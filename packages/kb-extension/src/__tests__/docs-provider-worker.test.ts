@@ -5,8 +5,8 @@
 // query-worker-tools.test.ts.
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { createQueryWorkerHost, type QueryWorkerHost, queryWorkerHost, setQueryWorkerHost } from "@blackbelt-technology/pi-dashboard-kb";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import kbExtension from "../extension.js";

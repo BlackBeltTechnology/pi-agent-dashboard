@@ -24,6 +24,47 @@ function isSharedPath(store: SqliteFtsStore, roots: string[], p: string): boolea
   return states.length > 1 || states.some((s) => s.mtimeMs === -1 && s.sha256 === "");
 }
 
+/** The selected root's copy of `p` ingested into a scratch in-memory store, or null when it cannot be read. */
+function loadScratch(root: string, dir: string | undefined, p: string): SqliteFtsStore | null {
+  let scratch: SqliteFtsStore | null = null;
+  try {
+    const buf = dir ? readFileSync(join(dir, p)) : null;
+    if (buf) {
+      scratch = new SqliteFtsStore(":memory:");
+      scratch.init();
+      ingestFile(scratch, root, p, buf, { mtimeMs: 0, sha256: "" }, true, undefined, { scanned: 0, changed: 0, deleted: 0, chunks: 0 });
+    }
+  } catch {
+    scratch?.close();
+    scratch = null;
+  }
+  return scratch;
+}
+
+/** The BFS from `start` over `hop` (visited set, stops when the frontier is empty or `depth` is reached): the reached rows (the
+ *  stored row carries the node's path) and the distance of the farthest reachable node (≤ depth). */
+function expandLevels(store: SqliteFtsStore, start: GraphNode, depth: number, hop: (name: string, p: string | null) => GraphNode[]): { seen: Map<string, GraphNode>; levels: number } {
+  const seen = new Map<string, GraphNode>();
+  const visited = new Set<string>([key(start)]);
+  let frontier: GraphNode[] = [start];
+  let levels = 0;
+  for (let d = 0; d < depth && frontier.length; d++) {
+    const next: GraphNode[] = [];
+    for (const f of frontier) {
+      for (const m of hop(f.name, f.path)) {
+        if (visited.has(key(m))) continue;
+        visited.add(key(m));
+        const row = store.getNode(m.type, m.name) ?? m; // the stored row carries the node's path
+        seen.set(key(row), row);
+        next.push(row);
+      }
+    }
+    frontier = next;
+    if (next.length) levels = d + 1;
+  }
+  return { seen, levels };
+}
+
 /** The selected root's graph neighbours of `node` (`type`, living in file `path` of `root`, whose copy is in `dir`) up to
  *  `depth`. The caller holds ONE read snapshot (`SqliteFtsStore.snapshot`) across the call. Null when `path` is indexed under several roots and the selected root's copy cannot be read. */
 export function rootNeighbors(store: SqliteFtsStore, root: string, path: string, dir: string | undefined, node: string, type: GraphNode["type"], depth: number, afterClassify?: () => void): GraphNode[] | null {
@@ -38,18 +79,7 @@ export function rootNeighbors(store: SqliteFtsStore, root: string, path: string,
   const scratches = new Map<string, SqliteFtsStore | null>(); // the selected root's copy of one shared path (null = unreadable)
   const scratchFor = (p: string): SqliteFtsStore | null => {
     if (scratches.has(p)) return scratches.get(p) ?? null;
-    let scratch: SqliteFtsStore | null = null;
-    try {
-      const buf = dir ? readFileSync(join(dir, p)) : null;
-      if (buf) {
-        scratch = new SqliteFtsStore(":memory:");
-        scratch.init();
-        ingestFile(scratch, root, p, buf, { mtimeMs: 0, sha256: "" }, true, undefined, { scanned: 0, changed: 0, deleted: 0, chunks: 0 });
-      }
-    } catch {
-      scratch?.close();
-      scratch = null;
-    }
+    const scratch = loadScratch(root, dir, p);
     scratches.set(p, scratch);
     return scratch;
   };
@@ -65,24 +95,7 @@ export function rootNeighbors(store: SqliteFtsStore, root: string, path: string,
     const selectedShared = shared(path);
     afterClassify?.(); // test seam: an index writer commits here, between the classification and the graph reads
     if (selectedShared && scratchFor(path) === null) return null;
-    const seen = new Map<string, GraphNode>();
-    const visited = new Set<string>([key({ type, name: node, path })]);
-    let frontier: GraphNode[] = [{ type, name: node, path }];
-    let levels = 0; // distance of the farthest reachable node (≤ depth)
-    for (let d = 0; d < depth && frontier.length; d++) {
-      const next: GraphNode[] = [];
-      for (const f of frontier) {
-        for (const m of hop(f.name, f.path)) {
-          if (visited.has(key(m))) continue;
-          visited.add(key(m));
-          const row = store.getNode(m.type, m.name) ?? m; // the stored row carries the node's path
-          seen.set(key(row), row);
-          next.push(row);
-        }
-      }
-      frontier = next;
-      if (next.length) levels = d + 1;
-    }
+    const { seen, levels } = expandLevels(store, { type, name: node, path }, depth, hop);
     // nothing shared on the way: the stored graph IS the selected root's, in `store.neighbors`' order, over the levels
     // that exist (never the requested depth: a huge depth over a cycle would make the recursive query run that long)
     if (!touchedShared) return store.neighbors(node, levels);
