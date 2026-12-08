@@ -1,7 +1,8 @@
 /**
- * implement-it I/O CLI — the dashboard's "start work" handshake, scripted:
- * `POST /api/git/worktree` (REST, the only creation path) then `BusClient.spawn`
- * (typed bus, carries `gitWorktreeBase` for `.meta.json` parity with the UI).
+ * implement-it I/O CLI — the dashboard's "start work" handshake, scripted with the
+ * same primitives the UI uses: `POST /api/git/worktree` (REST) then `BusClient.spawn`
+ * (typed bus, carries `gitWorktreeBase`). One dispatcher per worktree is an accepted
+ * limit: nothing here serializes two dispatchers racing on one worktree.
  * Every verb prints ONE JSON line on stdout; exit 0 = ok, 1 = refused/failed.
  * Host/port discovery is shared by every verb (`DASHBOARD_PORT` → config.json → 8000).
  *
@@ -10,19 +11,19 @@
  *   npx tsx dispatch.ts orphan-cleanup --change <c>
  *   npx tsx dispatch.ts prompt-file --change <c>     (prints a fresh private 0600 prompt file path)
  *   npx tsx dispatch.ts spawn   --change <c> --cwd <path> --base <ref> --prompt-file <file> [--delete-prompt-file] [--model <ref|@role>] [--spawn-timeout <ms>]
- *   npx tsx dispatch.ts reconcile --change <c> --cwd <path>   (clears a pending marker; human-confirmed only)
  *   npx tsx dispatch.ts report  --change <c> --session <id>
  *
  * The prompt file is read byte-for-byte (verbatim); `--delete-prompt-file` removes it right after the read.
- * `health` also requires the headless spawn strategy (tmux never echoes the spawn correlation id).
+ * `health` also requires the headless spawn strategy (a support policy: the only strategy verified).
+ * `create` first checks that the ref to check out holds `openspec/changes/<c>/proposal.md`
+ * (git run in the main checkout the request names) — a missing-file check, not a revision check.
  * Decisions live in `decide.ts` (unit-tested). See change: implement-it.
  */
 import { execFileSync } from "node:child_process";
-import { mkdirSync, realpathSync } from "node:fs";
+import { realpathSync } from "node:fs";
 import { join } from "node:path";
-import { BusClient } from "../../../../packages/bus-client/src/client.ts";
-import { discoverPort } from "../../../../packages/bus-client/src/port-discovery.ts";
-import { dialHost, proofHeaders } from "../../../../packages/extension/.pi/skills/pi-dashboard/scripts/local-proof.ts";
+import { BusClient, discoverPort } from "@blackbelt-technology/pi-dashboard-bus-client";
+import { dialHost, proofHeaders } from "../local-proof.ts";
 import {
   classifyCreate,
   conventionFor,
@@ -33,7 +34,6 @@ import {
   reuseCheck,
   summarizeSessionDiff,
 } from "./decide.ts";
-import { acquireLock, clearPending, lockFileFor } from "./lock.ts";
 import { newPromptFile, readPrompt } from "./prompt.ts";
 
 /** A create may run 120 s server-side plus a queued holder on the repo lock (see ship-batch adapters). */
@@ -47,8 +47,6 @@ function flag(args: string[], name: string): string | undefined {
   return v === undefined || v.startsWith("--") ? undefined : v;
 }
 
-let release: (() => void) | null = null;
-
 /** Unwinds to `main` after `out` scheduled the (flushed) exit. */
 class Exit extends Error {}
 
@@ -58,7 +56,6 @@ let emitted = false;
 function emit(obj: Record<string, unknown>, code: 0 | 1): void {
   if (emitted) return; // one outcome per run
   emitted = true;
-  release?.();
   process.exitCode = code;
   process.stdout.write(`${JSON.stringify(obj)}\n`, () => process.exit(code));
 }
@@ -68,8 +65,18 @@ function out(obj: Record<string, unknown>, code: 0 | 1): never {
   throw new Exit();
 }
 
-function git(args: string[]): string {
-  return execFileSync("git", args, { encoding: "utf8" });
+function git(args: string[], cwd?: string): string {
+  return execFileSync("git", args, { encoding: "utf8", ...(cwd ? { cwd } : {}) });
+}
+
+/** True when `git -C cwd <args>` exits 0 (stderr discarded). */
+function gitOk(cwd: string, args: string[]): boolean {
+  try {
+    execFileSync("git", args, { cwd, stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** The repository's main checkout = first entry of `git worktree list --porcelain`. */
@@ -100,16 +107,7 @@ async function call(method: "GET" | "POST", path: string, body?: unknown, timeou
   return { status: res.status, json };
 }
 
-const isAlive = (pid: number): boolean => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (e) {
-    return (e as NodeJS.ErrnoException).code === "EPERM";
-  }
-};
-
-/** `<git-common-dir>/implement-it/` — locks and private prompt files. */
+/** `<git-common-dir>/implement-it/` — private prompt files. */
 const stateDir = (): string => join(git(["rev-parse", "--path-format=absolute", "--git-common-dir"]).trim(), "implement-it");
 
 const canon = (p: string): string => {
@@ -135,7 +133,24 @@ async function health(): Promise<never> {
 
 async function create({ args, change, root, convention }: Ctx): Promise<never> {
   const base = flag(args, "base") ?? "origin/develop";
-  const body = createBody({ mainRoot: root, change, base, existingBranch: args.includes("--existing-branch") });
+  const existingBranch = args.includes("--existing-branch");
+  const body = createBody({ mainRoot: root, change, base, existingBranch });
+  // Check the ref the server will check out, in the checkout it forks from (body.cwd).
+  const ref = body.base ?? base;
+  if (!gitOk(body.cwd ?? root, ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`])) {
+    return out({ ok: false, code: "base_not_found", message: `ref "${ref}" does not resolve to a commit`, convention }, 1);
+  }
+  if (!gitOk(body.cwd ?? root, ["cat-file", "-e", `${ref}:openspec/changes/${change}/proposal.md`])) {
+    return out(
+      {
+        ok: false,
+        code: "change_not_in_base",
+        message: `ref "${ref}" has no openspec/changes/${change}/proposal.md; pick a ref that holds the intended planning revision`,
+        convention,
+      },
+      1,
+    );
+  }
   const { status, json } = await call("POST", "/api/git/worktree", body, WORKTREE_TIMEOUT_MS);
   const outcome = classifyCreate(status, json);
   const reuse =
@@ -159,11 +174,6 @@ async function spawn({ args, change }: Ctx): Promise<never> {
   const promptFile = flag(args, "prompt-file") ?? out({ ok: false, code: "usage", message: "spawn needs --prompt-file" }, 1);
   const cwd = canon(rawCwd);
   const model = flag(args, "model");
-  const lockDir = stateDir();
-  mkdirSync(lockDir, { recursive: true });
-  const lock = acquireLock(lockFileFor(lockDir, cwd), { pid: process.pid, now: Date.now, isAlive });
-  if (!lock.ok) return out({ ...lock }, 1); // prompt file kept for a retry
-  release = lock.release;
   const initialPrompt = readPrompt(promptFile, { delete: args.includes("--delete-prompt-file") });
   if (initialPrompt.trim() === "") out({ ok: false, code: "empty_prompt", message: "the prompt is empty" }, 1);
   const warnings: string[] = [];
@@ -176,9 +186,6 @@ async function spawn({ args, change }: Ctx): Promise<never> {
       client.close();
       return out({ ok: false, code: "session_live", message: `live session(s) already in ${cwd}: ${live.join(", ")}`, sessionIds: live }, 1);
     }
-    // Persist "in flight" BEFORE sending: a dispatcher killed or crashed from here on
-    // leaves a pending marker (busy for the grace period), never a reclaimable PID.
-    lock.markPending();
     sent = true;
     // BusClient arms its `session_added` waiter before awaiting `spawn_result`; when both
     // time out the former can reject unobserved. The `spawn` await below still rejects
@@ -200,19 +207,10 @@ async function spawn({ args, change }: Ctx): Promise<never> {
     if (e instanceof Exit) throw e;
     client.close();
     const message = String((e as Error)?.message ?? e);
-    // A spawn that was sent but neither confirmed nor refused may still register:
-    // keep the lock as a pending marker so a retry cannot queue a second prompt.
+    // Sent but neither confirmed nor refused: the child may still register (see SKILL.md).
     const unsure = sent && !message.startsWith("session start failed"); // BusClient's spawn_result refusal
-    if (unsure) release = null; // keep the pending marker written before the send
     return out({ ok: false, code: unsure ? "spawn_unconfirmed" : "spawn_failed", message, warnings }, 1);
   }
-}
-
-/** Explicit, human-confirmed reconcile of an unconfirmed spawn: clears only a `pending` record. */
-async function reconcile({ args }: Ctx): Promise<never> {
-  const cwd = canon(flag(args, "cwd") ?? out({ ok: false, code: "usage", message: "reconcile needs --cwd" }, 1));
-  const file = lockFileFor(stateDir(), cwd);
-  return out({ ok: true, cleared: clearPending(file), lock: file }, 0);
 }
 
 async function promptFile({ change }: Ctx): Promise<never> {
@@ -221,17 +219,17 @@ async function promptFile({ change }: Ctx): Promise<never> {
 
 async function report({ args }: Ctx): Promise<never> {
   const id = flag(args, "session") ?? out({ ok: false, code: "usage", message: "report needs --session" }, 1);
-  const { json } = await call("GET", `/api/session-diff?sessionId=${encodeURIComponent(id)}`);
-  const diff = summarizeSessionDiff(json);
+  const { status, json } = await call("GET", `/api/session-diff?sessionId=${encodeURIComponent(id)}`);
+  const diff = status >= 200 && status < 300 ? summarizeSessionDiff(json) : { ok: false as const, message: `session diff unavailable (HTTP ${status})` };
   return out({ ok: diff.ok, sessionId: id, diff }, diff.ok ? 0 : 1);
 }
 
-const VERBS: Record<string, (ctx: Ctx) => Promise<never>> = { create, "orphan-cleanup": orphanCleanup, "prompt-file": promptFile, reconcile, spawn, report };
+const VERBS: Record<string, (ctx: Ctx) => Promise<never>> = { create, "orphan-cleanup": orphanCleanup, "prompt-file": promptFile, spawn, report };
 
 async function main(): Promise<void> {
   const [cmd, ...args] = process.argv.slice(2);
   if (cmd === "health") await health();
-  const verb = VERBS[cmd ?? ""] ?? out({ ok: false, code: "usage", message: "dispatch.ts health|create|orphan-cleanup|prompt-file|spawn|reconcile|report (see header)" }, 1);
+  const verb = VERBS[cmd ?? ""] ?? out({ ok: false, code: "usage", message: "dispatch.ts health|create|orphan-cleanup|prompt-file|spawn|report (see header)" }, 1);
   const change = flag(args, "change") ?? "";
   if (!isChangeName(change)) out({ ok: false, code: "bad_change", message: `invalid change name "${change}"` }, 1);
   const root = mainRoot();

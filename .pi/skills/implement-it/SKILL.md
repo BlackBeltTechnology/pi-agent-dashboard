@@ -10,7 +10,7 @@ metadata:
 
 Crosses the plan→implement boundary that `plan-proposal` stops at. It runs in
 the **orchestrator (main) session** and does the same two calls the dashboard's
-`WorktreeSpawnDialog` does:
+`WorktreeSpawnDialog` does, with the same primitives:
 
 ```mermaid
 flowchart LR
@@ -21,7 +21,7 @@ The child session is steered **only** by `initialPrompt`. Skills auto-load in th
 child by NL trigger, so a prompt such as `/ship-it` or `/opsx-apply` plus hints
 makes the child run that skill. This skill adds no server route and no bus verb.
 
-`D=.pi/skills/implement-it/scripts` below. All scripts run from the repo (any
+`D=packages/extension/.pi/skills/pi-dashboard/scripts/implement-it` below. All scripts run from the repo (any
 worktree of it) with `npx tsx`. `dispatch.ts` prints **one JSON line**. Exit 0
 means ok, exit 1 means refused or failed.
 
@@ -30,8 +30,9 @@ means ok, exit 1 means refused or failed.
 - **Dashboard running.** `npx tsx $D/dispatch.ts health` → `ok: true`. It uses
   the same host/port discovery as REST and the bus (`DASHBOARD_PORT` →
   `~/.pi/dashboard/config.json` → 8000). It also requires
-  `spawnStrategy: "headless"`, because tmux never echoes the spawn correlation
-  id. `unsupported_spawn_strategy` → STOP before any worktree is created. Not
+  `spawnStrategy: "headless"`: a support policy, since headless (the dashboard
+  and Electron default) is the only strategy this skill is verified against.
+  `unsupported_spawn_strategy` → STOP before any worktree is created. Not
   running → stop and tell the user. Do not start it yourself.
 - **`openspec` CLI** is available (`openspec list --json`).
 - **Orchestrator session with `ask_user`.** The gate is interactive. With no
@@ -58,6 +59,8 @@ session will be created in it:
    `initialPrompt`. Suggest `/ship-it` as the placeholder. The user embeds the
    trigger and any hints.
 2. **Base ref** (`select`): `origin/develop` (default) or other (free text).
+   Say in the brief that the base must hold the intended planning revision of
+   the change: a local re-plan not yet pushed is not in `origin/develop`.
 3. **Monitor mode** (`select`): *fire-and-forget: report the session id and
    return* / *wait until idle, then report status + diff*.
 
@@ -69,7 +72,18 @@ An empty prompt → ask again. Never invent a prompt.
 npx tsx $D/dispatch.ts create --change <change> --base <base>
 ```
 
-Route on `kind`:
+Before the request, `create` checks the ref it will check out (the base, or
+`os/<change>` with `--existing-branch`) in the main checkout. These refusals
+carry `code` (no `kind`) and nothing was created:
+
+- `base_not_found`: the ref does not resolve to a commit. STOP and ask for a
+  valid ref.
+- `change_not_in_base`: the ref has no `openspec/changes/<change>/proposal.md`.
+  STOP and ask for a ref that holds the intended planning revision (push the
+  plan or pick another base). The check only proves the file exists, not that
+  it is the latest revision.
+
+Otherwise route on `kind`:
 
 | `kind` | Meaning | Action |
 |---|---|---|
@@ -98,38 +112,23 @@ heredoc or `echo`, which add or strip text). Then run:
 npx tsx $D/dispatch.ts spawn --change <change> --cwd <path> --base <base> --prompt-file <that file> --delete-prompt-file
 ```
 
-The file is read byte for byte after the lock is taken, then deleted. A
-refused lock keeps it for a retry.
+The file is read byte for byte, then deleted (`--delete-prompt-file`).
 
 This calls `bus.spawn({ cwd, gitWorktreeBase: base, attachProposal: change,
-initialPrompt })`, which gives the same `.meta.json` as the UI path. The server
-hands initial prompts out first-in-first-out per cwd. To keep two dispatches
-from swapping prompts, `spawn` holds a lock keyed by the worktree's canonical
-path (`<git-common-dir>/implement-it/<hash>.lock`) until the child is
-registered. It also refuses when a live session already runs in the worktree.
-`ok: false` → show `code` and `message`, then STOP:
-- `dispatch_in_progress`: another dispatch into this worktree is running, or an
-  earlier one is unconfirmed (pending marker).
+initialPrompt })`, the same primitive the UI uses. It refuses when a live
+session already runs in the worktree. `ok: false` → show `code` and `message`,
+then STOP:
 - `session_live`: a session already works there. Report its `sessionIds`.
 - `spawn_failed`: the server refused the spawn. No child exists.
-- `spawn_unconfirmed`: a timeout, disconnect or crash after the request. The
-  child may still start. The lock already holds a `pending <ms>` marker,
-  written before the send, so a killed dispatcher also leaves it. Check the
-  dashboard for a session in the worktree before retrying.
-
-The pending marker **never expires**. The server queues initial prompts per
-cwd with no request correlation, so a late child could still consume a retry's
-prompt. Clear the marker only after an explicit reconcile:
-
-1. In the dashboard, check for a session in the worktree. If one exists, it is
-   the dispatched child: report it and do not retry.
-2. If no session exists, ask the user (`ask_user` confirm, with a brief) to
-   confirm that the unconfirmed spawn did not start. Then run
-   `npx tsx $D/dispatch.ts reconcile --change <change> --cwd <path>`. It clears
-   only a `pending` record, never a live dispatcher's lock.
-
-A server-backed guarantee needs request-correlated initial prompts, which this
-change does not add.
+- `spawn_unconfirmed`: a timeout, disconnect or crash after the request.
+  Run **one dispatcher per worktree**: the server hands initial prompts out
+  first-in-first-out per cwd with no request correlation, and nothing here
+  serializes two dispatchers. The earlier unconfirmed spawn
+  **may still register** and consume a retry's prompt. Before any retry, check
+  the dashboard for a session in the worktree. If one exists, it is the
+  dispatched child: report it and do not retry. An empty dashboard is
+  **necessary but not sufficient**: ask the user (`ask_user` confirm, with a
+  brief) before retrying.
 
 Report a failed dispatch as failed. Leave the worktree in place: re-running
 reuses it (`registered`). Print any `warnings`.
@@ -143,7 +142,9 @@ reuses it (`registered`). Print any `warnings`.
   (default 300000; pick a larger value for a ship-it run). Then run
   `npx tsx $D/dispatch.ts report --change <change> --session <sessionId>`. It
   reads `/api/session-diff` for that session only and returns each changed file
-  with its diff, bounded (8 KB per file, 60 KB total, `truncated` flagged).
+  with its diff, bounded to 60000 characters in total, truncation markers
+  included (`truncated` flagged; a file past the budget gets an empty diff).
+  A file whose events the server clipped carries `serverTruncated: true`.
   Report the status and that diff. If you add a worktree summary
   (`git -C <path> status --short`), label it as worktree state, not the child's
   diff. A timeout or a failed `report` is a status. Report it, never as done.
@@ -162,7 +163,8 @@ reuses it (`registered`). Print any `warnings`.
 
 ## Verification
 
-- `npx vitest run --project implement-it`: the pure decisions in `scripts/decide.ts`.
+- `npm run test:parallel -- packages/extension/src/__tests__/implement-it-`:
+  the decisions plus the real CLI against stub dashboards.
 - Dry run with a throwaway change: worktree `.worktrees/os-<change>` on
   `os/<change>`, the child appears with the change attached, the prompt triggered
   the intended skill. Run it again: `registered` is reused, with no silent success.

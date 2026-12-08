@@ -95,27 +95,12 @@ export function liveSessionsIn(
   return sessions.filter((s) => s.status !== "ended" && canon(s.cwd) === want).map((s) => s.id);
 }
 
-/**
- * The server hands `initialPrompt` out FIFO by canonical cwd, so two concurrent
- * dispatches into one worktree could swap prompts. A per-cwd lock held until
- * `spawn` resolves (`session_added`, after the prompt was consumed) serializes
- * them. Holder record: `<pid>` before the send, `pending <epoch-ms>` from the
- * send until a confirmed or refused outcome. A pending record never expires: a
- * late child could still consume a retry's prompt, so only an explicit,
- * human-confirmed reconcile (`lock.ts#clearPending`) removes it.
- */
-export function lockDecision(holder: string | null, isAlive: (pid: number) => boolean, _now: number): "acquire" | "busy" | "stale" {
-  if (holder === null) return "acquire";
-  const text = holder.trim();
-  if (/^pending \d+$/.test(text)) return "busy";
-  const pid = Number(text);
-  if (!/^\d+$/.test(text) || pid <= 0) return "stale";
-  return isAlive(pid) ? "busy" : "stale";
-}
-
 export type Preflight = { ok: true } | { ok: false; code: string; message: string };
 
-/** Healthy dashboard + headless spawn strategy (tmux never echoes the spawn correlation id). */
+/**
+ * Healthy dashboard + headless spawn strategy. Headless is a support policy: it is
+ * the only strategy this skill is verified against (the dashboard/Electron default).
+ */
 export function preflightDecision(
   health: { status: number; json: unknown },
   config: { status: number; json: unknown },
@@ -128,53 +113,67 @@ export function preflightDecision(
     return {
       ok: false,
       code: "unsupported_spawn_strategy",
-      message: `spawnStrategy must be "headless" (got ${JSON.stringify(strategy)}); bus spawn correlation needs it`,
+      message: `spawnStrategy must be "headless" (got ${JSON.stringify(strategy)}); implement-it supports only the headless strategy`,
     };
   }
   return { ok: true };
 }
 
-export type DiffSummary =
-  | { ok: true; truncated: boolean; files: Array<{ path: string; changes: number; diff: string }> }
-  | { ok: false; message: string };
+export interface DiffFile {
+  path: string;
+  changes: number;
+  diff: string;
+  /** Present (true) only when the server clipped at least one of this file's change events. */
+  serverTruncated?: true;
+}
 
+export type DiffSummary = { ok: true; truncated: boolean; files: DiffFile[] } | { ok: false; message: string };
+
+/** Total diff budget across all files, truncation markers included. No per-file cap. */
+export const DIFF_BUDGET = 60_000;
 const TRUNC = "\n… [truncated]";
 
-type ChangeEvent = { type?: unknown; content?: unknown; edits?: unknown };
+type ChangeEvent = { type?: unknown; content?: unknown; edits?: unknown; truncated?: unknown };
+type FileEntry = { path: string; changes?: unknown; gitDiff?: unknown };
 
 /** A file with Write/Edit events but no git patch: render the actions themselves. */
-function renderActions(changes: unknown): string {
-  if (!Array.isArray(changes)) return "";
+function renderActions(changes: ChangeEvent[]): string {
   const parts: string[] = [];
-  for (const c of changes as ChangeEvent[]) {
+  for (const c of changes) {
     if (typeof c?.content === "string") parts.push(`[${String(c.type)}]`, c.content);
     else if (Array.isArray(c?.edits)) {
       parts.push(`[${String(c.type)}]`);
       for (const e of c.edits as Array<{ oldText?: unknown; newText?: unknown }>) parts.push(`- ${String(e?.oldText ?? "")}`, `+ ${String(e?.newText ?? "")}`);
-    }
+    } else if (c?.truncated === true) parts.push(`[${String(c.type)}] (payload truncated by server)`);
   }
   return parts.join("\n");
 }
 
+const isFileEntry = (f: unknown): f is FileEntry => !!f && typeof f === "object" && typeof (f as FileEntry).path === "string";
+
+/** Clip `full` to `budget` chars, marker included; nothing (not even a marker) fits in less than a marker. */
+function clip(full: string, budget: number): { diff: string; cut: boolean } {
+  if (full.length <= budget) return { diff: full, cut: false };
+  return { diff: budget > TRUNC.length ? full.slice(0, budget - TRUNC.length) + TRUNC : "", cut: true };
+}
+
 /** Session-scoped `/api/session-diff` reply with each file's diff, bounded; a failed reply is never an empty diff. */
-export function summarizeSessionDiff(json: unknown, limits = { perFile: 8_000, total: 60_000 }): DiffSummary {
-  const r = (json && typeof json === "object" ? json : {}) as {
-    success?: boolean;
-    error?: string;
-    data?: { files?: Array<{ path?: string; changes?: unknown[]; gitDiff?: unknown }> };
-  };
-  if (r.success !== true || !Array.isArray(r.data?.files)) {
+export function summarizeSessionDiff(json: unknown, budget = DIFF_BUDGET): DiffSummary {
+  const r = (json && typeof json === "object" ? json : {}) as { success?: boolean; error?: string; data?: { files?: unknown } };
+  const raw = r.data?.files;
+  if (r.success !== true || !Array.isArray(raw) || !raw.every(isFileEntry)) {
     return { ok: false, message: r.error ?? "session diff unavailable" };
   }
-  let budget = limits.total;
+  let left = budget;
   let truncated = false;
-  const files = r.data.files.map((f) => {
-    const full = typeof f.gitDiff === "string" && f.gitDiff !== "" ? f.gitDiff : renderActions(f.changes);
-    const keep = Math.max(0, Math.min(full.length, limits.perFile, budget));
-    budget -= keep;
-    const cut = keep < full.length;
+  const files = raw.map((f): DiffFile => {
+    const changes = (Array.isArray(f.changes) ? f.changes : []) as ChangeEvent[];
+    const full = typeof f.gitDiff === "string" && f.gitDiff !== "" ? f.gitDiff : renderActions(changes);
+    const { diff, cut } = clip(full, left);
+    left -= diff.length;
     truncated ||= cut;
-    return { path: String(f.path ?? ""), changes: Array.isArray(f.changes) ? f.changes.length : 0, diff: cut ? full.slice(0, keep) + TRUNC : full };
+    const serverTruncated = changes.some((c) => c?.truncated === true);
+    return { path: f.path, changes: changes.length, diff, ...(serverTruncated ? { serverTruncated: true as const } : {}) };
   });
   return { ok: true, truncated, files };
 }

@@ -201,9 +201,6 @@ export default defineConfig({
       // ship-batch: scheduler / outcome / lock / args + the runner through injected
       // adapters. Added by add-ship-batch-orchestrator.
       ".pi/skills/ship-batch",
-      // implement-it: pure dispatch decisions (convention, create-reply
-      // classification). Added by implement-it.
-      ".pi/skills/implement-it",
       // dashboard:update project flow: code nodes + restart decision. Added by
       // ship-update-dashboard-flow.
       ".pi/flows/flows/dashboard/update",
