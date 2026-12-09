@@ -76,7 +76,7 @@ On `sessionManager.onEnded(sessionId)` — the terminal transition fired by BOTH
 
 ### Requirement: Server SHALL terminate every non-terminal subagent when a session ends
 
-On every session end reported by the plugin status-ended notification (`plugin-synthetic-events`), which fires on the same `onEnded` seam as the tool-call heal, the subagents plugin SHALL collect every subagent id introduced by `subagent_created` or `subagent_started` with no later `subagent_completed` or `subagent_failed`, and for each SHALL append and broadcast a synthesized `subagent_failed` event with `data: { id, error: "parent session ended", healedBy: "session_ended" }`. Core SHALL NOT perform this scan. This SHALL NOT depend on `agentId` recovery from a `tool_execution_update`.
+On every session end reported by the plugin status-ended notification (`plugin-synthetic-events`), which fires on the same `onEnded` seam as the tool-call heal, the subagents plugin SHALL collect every subagent id whose latest lifecycle frame is `subagent_created` or `subagent_started`. A frame is a lifecycle frame when it is one of `subagent_created`, `subagent_started`, `subagent_completed` or `subagent_failed`. For each such id it SHALL append and broadcast a synthesized `subagent_failed` event with `data: { id, error: "parent session ended", healedBy: "session_ended" }`. A `subagent_started` after a terminal frame (a steered agent's next run) SHALL make the subagent open again. Core SHALL NOT perform this scan. This SHALL NOT depend on `agentId` recovery from a `tool_execution_update`.
 
 #### Scenario: subagent that never ticked is still terminated
 
@@ -90,6 +90,12 @@ On every session end reported by the plugin status-ended notification (`plugin-s
 - **GIVEN** `subagent_started{id:"ag-1"}` followed by `subagent_completed{id:"ag-1"}`
 - **WHEN** the session ends
 - **THEN** no synthesized subagent event SHALL be produced for `ag-1`
+
+#### Scenario: steered subagent's next run is terminated
+
+- **GIVEN** `subagent_started{id:"ag-1"}`, `subagent_completed{id:"ag-1"}`, then `subagent_started{id:"ag-1"}`
+- **WHEN** the session ends
+- **THEN** a `subagent_failed{id:"ag-1", error:"parent session ended"}` SHALL be inserted
 
 ### Requirement: Transcript replay SHALL mark an orphaned tool call as ended in error
 
