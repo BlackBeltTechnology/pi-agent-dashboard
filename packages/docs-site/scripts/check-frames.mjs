@@ -147,7 +147,11 @@ const cspDirectives = (content) => {
 // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: flat rule list: one independent check per frame property (D11); each branch has its own test case
 function checkHtml(dir, rel, html, push) {
   const tags = [];
-  for (const m of html.replace(/<!--[\s\S]*?-->/g, "").matchAll(TAG)) {
+  // `scrubFrame` drops every comment, so a recorded frame has none. A comment is never stripped here:
+  // removing `<!--…-->` text would let `<!<!-- x -->-- <script>` hide a live script (HTML parsers read
+  // `<!<!-- x -->` as a bogus comment). Flag it and keep scanning the whole document.
+  if (html.includes("<!--")) push("forbidden content: HTML comment");
+  for (const m of html.matchAll(TAG)) {
     tags.push({ name: m[1].toLowerCase(), attrs: parseAttrs(m[2].replace(/\/\s*$/, "")) });
   }
   let csp = null;

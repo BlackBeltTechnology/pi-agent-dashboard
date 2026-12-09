@@ -156,12 +156,16 @@ describe("check-frames active content and own CSP (E16)", () => {
       formactionattr: '<form action="#"></form>',
       anchor: '<a href="https://example.test/">x</a>',
       refresh: '<meta http-equiv="refresh" content="0">',
+      comment: "<!-- note -->",
+      // HTML parsers read `<!<!-- x -->` as a bogus comment, so the script after it is live: never strip comments.
+      commentbypass: "<!<!-- x -->-- <script>1</script> -->",
     };
     const files: Files = {};
     for (const [k, v] of Object.entries(bad)) files[`a/${k}.html`] = frame(v);
     files["a/ok-text.html"] = frame("<p>the onclick= attribute and &lt;script&gt; as text</p>");
     const e = check(tree(files));
     for (const k of Object.keys(bad)) expect(e.some((x) => x.startsWith(`a/${k}.html:`)), k).toBe(true);
+    expect(e.some((x) => x.startsWith("a/commentbypass.html:") && /<script>/.test(x))).toBe(true);
     expect(e.some((x) => x.startsWith("a/ok-text.html:"))).toBe(false);
   });
 });
