@@ -257,6 +257,28 @@ describe("frame_oversize report", () => {
     expect(rep).toBeGreaterThan(reg);
   });
 
+  it("F1c: a report keeps its originating session after a session switch", () => {
+    let current = "A";
+    const cm = new ConnectionManager({
+      url: "ws://localhost:9999",
+      WebSocketImpl: MockWebSocket as never,
+      getSessionId: () => current,
+    });
+    cm.connect();
+    const blob = "x".repeat(70 * MiB);
+    cm.send({ ...fwd("turn_end", { blob }), sessionId: "A" });
+    current = "B";
+    cm.send({ ...fwd("turn_end", { blob }), sessionId: "B" });
+    const ws = MockWebSocket.instances.at(-1) as MockWebSocket;
+    ws.open();
+    const r = reports(ws);
+    expect(r).toHaveLength(2);
+    expect(r.every((m) => m.sessionId === "B")).toBe(true);
+    const a = r.find((m) => m.detail.includes("origin=A"));
+    expect(a?.detail).toContain("count=1");
+    expect(r.filter((m) => !m.detail.includes("origin="))).toHaveLength(1);
+  });
+
   it("F2: endpoint diagnostics are not displaced", () => {
     const { cm, ws } = mk();
     const diags = createTransportDiagnostics();

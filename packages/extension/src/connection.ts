@@ -731,14 +731,15 @@ export class ConnectionManager {
   private frameReports = new Map<string, FrameOversizeReport>();
 
   private recordFrameOversize({ type, eventType, sessionId, bytes, stage, sent }: FrameOutcome): void {
-    const key = `${type}\u0000${eventType}`;
+    // Per originating session too: a connection is reused across a session switch.
+    const key = `${type}\u0000${eventType}\u0000${sessionId ?? ""}`;
     const prev = this.frameReports.get(key);
     const maxBytes =
       bytes === undefined ? prev?.maxBytes : prev?.maxBytes === undefined ? bytes : Math.max(prev.maxBytes, bytes);
     this.frameReports.set(key, {
       type,
       eventType,
-      sessionId: sessionId ?? prev?.sessionId,
+      sessionId,
       count: (prev?.count ?? 0) + 1,
       maxBytes,
       stage,
@@ -758,11 +759,13 @@ export class ConnectionManager {
     this.flushingFrameReports = true; // `sendIfOpen` calls back into this flush
     try {
       for (const [key, r] of [...this.frameReports]) {
+        // Routed as the current session; an originating session that differs is named in the detail.
         const sessionId = this.getSessionIdForReports?.() ?? r.sessionId;
         if (!sessionId) continue;
+        const origin = r.sessionId && r.sessionId !== sessionId ? ` origin=${r.sessionId}` : "";
         const detail =
           `type=${r.type} eventType=${r.eventType} count=${r.count} bytes=${r.maxBytes ?? "unserializable"} ` +
-          `stage=${r.stage} sent=${r.sent} cap=${FRAME_CAP_BYTES}`;
+          `stage=${r.stage} sent=${r.sent} cap=${FRAME_CAP_BYTES}${origin}`;
         if (!this.sendIfOpen({ type: "bridge_diagnostic", sessionId, event: "frame_oversize", detail })) return;
         this.frameReports.delete(key);
       }

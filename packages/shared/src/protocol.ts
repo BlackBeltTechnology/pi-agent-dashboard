@@ -107,7 +107,8 @@ export type BridgeDiagnosticEvent =
   /**
    * The bridge shortened or withheld an outbound frame over its 64 MiB frame
    * cap. Aggregated per frame `type` / `eventType`; `detail` =
-   * `type=<t> eventType=<e|-> count=<n> bytes=<max|unserializable> stage=<1-5|-> sent=<n|withheld> cap=<cap>`.
+   * `type=<t> eventType=<e|-> count=<n> bytes=<max|unserializable> stage=<1-5|-> sent=<n|withheld> cap=<cap>[ origin=<sessionId>]`
+   * (`origin` = the frame's own session when it differs from the routing session after a switch).
    * See change: bound-bridge-event-payloads (D4).
    */
   | "frame_oversize";
