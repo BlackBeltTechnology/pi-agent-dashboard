@@ -22,7 +22,7 @@
  * See change: retry-forever-with-stop-control (spec `pi-retry-settings`).
  */
 import { useSettingsDraftSource } from "@blackbelt-technology/dashboard-plugin-runtime";
-import { mdiAlert, mdiInformationOutline, mdiLoading } from "@mdi/js";
+import { mdiAlert, mdiLoading } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -32,12 +32,10 @@ import {
   putPiRetryPolicy,
 } from "../../lib/api/pi-retry-api.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
-import { NumberInput, Row, Switch } from "./kit/index.js";
+import { HelpTip, NumberInput, Row, Switch } from "./kit/index.js";
 
 /** Attempt count above which the tail exceeds a day at default base — warn (never cap). */
 const LONG_TAIL_ATTEMPTS = 20;
-/** How many leading delays to show in the schedule preview. */
-const PREVIEW_STEPS = 6;
 
 interface Props {
   /** Injectable for tests. Defaults to the REST helpers. */
@@ -45,13 +43,44 @@ interface Props {
   save?: (p: PiRetryPolicy) => Promise<{ policy: PiRetryPolicy; reloadedSessions: number }>;
 }
 
-/** Humanize a millisecond delay for the schedule preview. */
+/** One decimal at most, trailing zero dropped (`7.4`, `6`). */
+const fmt = (n: number) => String(Number(n.toFixed(1)));
+
+/** Coarse span for a total ("about 7.4 min", "6 h"). */
 function human(ms: number): string {
   const s = ms / 1000;
-  if (s < 60) return `${s % 1 === 0 ? s : s.toFixed(1)} s`;
-  if (s < 3600) return `${(s / 60).toFixed(1)} min`;
-  if (s < 86400) return `${(s / 3600).toFixed(1)} h`;
-  return `${(s / 86400).toFixed(1)} days`;
+  if (s < 60) return `${fmt(s)} s`;
+  if (s < 3600) return `${fmt(s / 60)} min`;
+  if (s < 86400) return `${fmt(s / 3600)} h`;
+  return `${fmt(s / 86400)} days`;
+}
+
+type WaitUnit = "s" | "min";
+
+/** A wait exactly as stored: `min` when whole minutes, else `s` with the decimals needed (`901` → `0.901`). */
+function showWait(ms: number): { text: string; unit: WaitUnit } {
+  if (ms % 60000 === 0) return { text: String(ms / 60000), unit: "min" };
+  const frac = String(ms % 1000).padStart(3, "0").replace(/0+$/, "");
+  return { text: `${Math.floor(ms / 1000)}${frac ? `.${frac}` : ""}`, unit: "s" };
+}
+
+/** Same exact reading with its unit, for the summary line (`0.901 s`, `50 min`). */
+const waitLabel = (ms: number) => { const w = showWait(ms); return `${w.text} ${w.unit}`; };
+
+/**
+ * An entry in `unit` as integer ms, rounding half up in exact decimal arithmetic (no float truncation).
+ * `s` takes at most 3 decimals; NaN for anything that is not a non-negative decimal or is out of range.
+ */
+export function parseWait(text: string, unit: WaitUnit): number {
+  const m = /^(\d*)(?:\.(\d+))?$/.exec(text.trim());
+  if (!m || (m[1] === "" && m[2] === undefined)) return Number.NaN;
+  const frac = m[2] ?? "";
+  if (unit === "s" && frac.length > 3) return Number.NaN;
+  const digits = BigInt(`${m[1] || "0"}${frac}`);
+  const scale = 10n ** BigInt(frac.length);
+  const perUnit = unit === "s" ? 1000n : 60000n;
+  const ms = (digits * perUnit * 2n + scale) / (2n * scale);
+  return ms > BigInt(Number.MAX_SAFE_INTEGER) ? Number.NaN : Number(ms);
 }
 
 /** pi's uncapped curve `baseDelayMs · 2^max(0, n-1)`, saturating like pi-ai. */
@@ -61,8 +90,6 @@ function uncappedDelay(baseDelayMs: number, attempt: number): number {
 }
 
 export interface RetrySchedule {
-  /** Leading delays (humanized), plus a `… → last` tail step when truncated. */
-  seq: string[];
   /** Total wait across all attempts (ms). */
   totalMs: number;
   /** First attempt whose uncapped delay exceeds the cap; null when none is clamped. */
@@ -74,10 +101,9 @@ export interface RetrySchedule {
  * a mirror of pi-ai `retryDelayMs` (`@earendil-works/pi-ai/dist/utils/retry.js`).
  * Iteration stops once the delay stops changing (the cap, or saturation); the
  * remaining attempts are summed in closed form, so a huge legal `maxRetries`
- * never makes the preview O(n). See change: fix-retry-delay-cap.
+ * never makes the summary O(n). See change: fix-retry-delay-cap.
  */
 export function computeSchedule(maxRetries: number, baseDelayMs: number, maxAgentDelayMs: number): RetrySchedule {
-  const seq: string[] = [];
   let totalMs = 0;
   let capFromAttempt: number | null = null;
   let last = 0;
@@ -89,17 +115,12 @@ export function computeSchedule(maxRetries: number, baseDelayMs: number, maxAgen
       // Constant from here on: attempts i..maxRetries all wait `d`.
       const remaining = maxRetries - i + 1;
       totalMs += remaining * d;
-      while (seq.length < Math.min(PREVIEW_STEPS, maxRetries)) seq.push(human(d));
       break;
     }
     totalMs += d;
     last = d;
-    if (seq.length < PREVIEW_STEPS) seq.push(human(d));
   }
-  if (maxRetries > PREVIEW_STEPS) {
-    seq.push(`… → ${human(Math.min(uncappedDelay(baseDelayMs, maxRetries), maxAgentDelayMs))}`);
-  }
-  return { seq, totalMs, capFromAttempt };
+  return { totalMs, capFromAttempt };
 }
 
 /** Non-negative integer from a form string; NaN when blank/invalid. */
@@ -107,31 +128,36 @@ function intOf(s: string): number {
   return s.trim() === "" ? Number.NaN : Number(s);
 }
 
+/** A wait field: what the box shows, its unit, and the ms it stands for (the stored value until edited; NaN when invalid). */
+interface Wait { text: string; unit: WaitUnit; ms: number }
+const waitOf = (ms: number): Wait => ({ ...showWait(ms), ms });
+const edited = (w: Wait, text: string): Wait => ({ ...w, text, ms: parseWait(text, w.unit) });
+
 interface FormState {
   enabled: boolean;
   maxRetries: string;
-  baseDelayMs: string;
-  maxAgentDelayMs: string;
+  baseDelay: Wait;
+  maxAgentDelay: Wait;
   provTimeoutMs: string; // blank = omitted (SDK default)
   provMaxRetries: string;
-  provMaxRetryDelayMs: string;
+  provMaxRetryDelay: Wait;
 }
 
 /** Validate the form. Returns the first blocking message, else null. */
 function validate(f: FormState): string | null {
   const mr = intOf(f.maxRetries);
-  const bd = intOf(f.baseDelayMs);
+  const bd = f.baseDelay.ms;
   const pmr = intOf(f.provMaxRetries);
-  const pmd = intOf(f.provMaxRetryDelayMs);
+  const pmd = f.provMaxRetryDelay.ms;
   if (!Number.isInteger(mr) || mr < 0) {
     return i18nT("retry.errMaxRetries", undefined, "Max attempts must be a non-negative integer.");
   }
   if (!Number.isInteger(bd) || bd < 1) {
-    return i18nT("retry.errBaseDelay", undefined, "Base delay must be a positive integer (ms).");
+    return i18nT("retry.errBaseDelay", undefined, "First wait must be at least 1 ms (in s, at most 3 decimals).");
   }
-  const cap = intOf(f.maxAgentDelayMs);
+  const cap = f.maxAgentDelay.ms;
   if (!Number.isInteger(cap) || cap < 0) {
-    return i18nT("retry.errMaxAgentDelay", undefined, "Max delay must be a non-negative integer (ms).");
+    return i18nT("retry.errMaxAgentDelay", undefined, "Longest wait must be a number, 0 or more (in s, at most 3 decimals).");
   }
   if (f.provTimeoutMs.trim() !== "") {
     const pt = intOf(f.provTimeoutMs);
@@ -146,7 +172,7 @@ function validate(f: FormState): string | null {
   }
   if (!Number.isInteger(pmd) || pmd < 0) {
     return i18nT("retry.errProvMaxDelay", undefined,
-      "Provider max delay must be a non-negative integer (ms). 0 disables the limit.");
+      "Longest server-requested wait must be a number, 0 or more (in s, at most 3 decimals). 0 removes the limit.");
   }
   return null;
 }
@@ -156,12 +182,12 @@ function toPolicy(f: FormState): PiRetryPolicy {
   return {
     enabled: f.enabled,
     maxRetries: Number(f.maxRetries),
-    baseDelayMs: Number(f.baseDelayMs),
-    maxAgentDelayMs: Number(f.maxAgentDelayMs),
+    baseDelayMs: f.baseDelay.ms,
+    maxAgentDelayMs: f.maxAgentDelay.ms,
     provider: {
       ...(timeoutMs !== undefined ? { timeoutMs } : {}),
       maxRetries: Number(f.provMaxRetries),
-      maxRetryDelayMs: Number(f.provMaxRetryDelayMs),
+      maxRetryDelayMs: f.provMaxRetryDelay.ms,
     },
   };
 }
@@ -180,33 +206,23 @@ function NumField({
   );
 }
 
-/** The schedule preview + long-tail warning. */
-function SchedulePreview({ maxRetries, maxAgentDelayMs, schedule }: { maxRetries: number; maxAgentDelayMs: number; schedule: RetrySchedule | null }) {
+/** ONE muted summary line (schedule + cap) and the long-tail warning. */
+function RetrySummary({ maxRetries, baseDelayMs, maxAgentDelayMs, schedule }: { maxRetries: number; baseDelayMs: number; maxAgentDelayMs: number; schedule: RetrySchedule | null }) {
   if (!schedule) return null;
   const longTail = maxRetries > LONG_TAIL_ATTEMPTS;
   const capFrom = schedule.capFromAttempt;
   return (
     <>
-      <div data-testid="retry-schedule-preview" className="rounded border border-[var(--border-primary)] bg-[var(--bg-tertiary)] px-3 py-2 text-xs text-[var(--text-tertiary)]">
-        <div>
-          {i18nT("retry.previewTotal", undefined, "Total before the turn finally fails:")}{" "}
-          <b className="text-[var(--text-primary)]" data-testid="retry-schedule-total">
-            {maxRetries === 0 ? i18nT("retry.noRetries", undefined, "no retries") : human(schedule.totalMs)}
-          </b>
-        </div>
-        {schedule.seq.length > 0 && (
-          <div className="mt-1 font-mono text-[10.5px] text-[var(--text-muted)]">{schedule.seq.join(" → ")}</div>
-        )}
-      </div>
-      {capFrom !== null && (
-        <div data-testid="retry-cap-notice" className="flex items-start gap-2 rounded border border-[var(--severity-info-border)] bg-[var(--severity-info-bg)] px-3 py-2 text-xs text-[var(--severity-info-fg)]">
-          <Icon path={mdiInformationOutline} size={0.6} className="mt-0.5 shrink-0" />
-          <span>
-            {i18nT("retry.capNotice", { n: capFrom, cap: human(maxAgentDelayMs) },
-              `From attempt ${capFrom} on, each wait is capped at ${human(maxAgentDelayMs)} (max delay). Raising the base delay does not lengthen capped waits.`)}
-          </span>
-        </div>
-      )}
+      <p data-testid="retry-summary" className="text-[12px] text-[var(--text-secondary)]">
+        {maxRetries === 0
+          ? i18nT("retry.summaryNone", undefined, "No retries · the turn fails on the first provider error")
+          : <>
+              {i18nT("retry.summary", { total: human(schedule.totalMs), first: waitLabel(baseDelayMs) },
+                `Gives up after about ${human(schedule.totalMs)} · waits double from ${waitLabel(baseDelayMs)}`)}
+              {capFrom !== null && i18nT("retry.summaryCap", { cap: waitLabel(maxAgentDelayMs), n: capFrom },
+                `, capped at ${waitLabel(maxAgentDelayMs)} from try ${capFrom}`)}
+            </>}
+      </p>
       {longTail && (
         <div data-testid="retry-longtail-warning" className="flex items-start gap-2 rounded border border-[var(--severity-warning-border)] bg-[var(--severity-warning-bg)] px-3 py-2 text-xs text-[var(--severity-warning-fg)]">
           <Icon path={mdiAlert} size={0.6} className="mt-0.5 shrink-0" />
@@ -220,15 +236,30 @@ function SchedulePreview({ maxRetries, maxAgentDelayMs, schedule }: { maxRetries
   );
 }
 
+/** One of the three agent-level fields: label above a number box, unit inside. */
+function Field({ label, hint, testId, value, unit, onChange, disabled }: {
+  label: string; hint?: string; testId: string; value: string; unit?: string; onChange: (v: string) => void; disabled?: boolean;
+}) {
+  return (
+    <div className={`flex flex-col gap-1 ${disabled ? "opacity-50" : ""}`}>
+      <span className="flex items-center gap-1 text-[12px] font-semibold text-[var(--text-secondary)]">
+        {label}
+        {hint && <HelpTip label={label}>{hint}</HelpTip>}
+      </span>
+      <NumberInput label={label} testId={testId} value={value} unit={unit} onChange={onChange} disabled={disabled} />
+    </div>
+  );
+}
+
 export function RetrySettingsSection({ load = getPiRetryPolicy, save = putPiRetryPolicy }: Props) {
   const [form, setForm] = useState<FormState>({
     enabled: PI_RETRY_DEFAULTS.enabled,
     maxRetries: String(PI_RETRY_DEFAULTS.maxRetries),
-    baseDelayMs: String(PI_RETRY_DEFAULTS.baseDelayMs),
-    maxAgentDelayMs: String(PI_RETRY_DEFAULTS.maxAgentDelayMs),
+    baseDelay: waitOf(PI_RETRY_DEFAULTS.baseDelayMs),
+    maxAgentDelay: waitOf(PI_RETRY_DEFAULTS.maxAgentDelayMs),
     provTimeoutMs: "",
     provMaxRetries: String(PI_RETRY_DEFAULTS.provider.maxRetries),
-    provMaxRetryDelayMs: String(PI_RETRY_DEFAULTS.provider.maxRetryDelayMs),
+    provMaxRetryDelay: waitOf(PI_RETRY_DEFAULTS.provider.maxRetryDelayMs),
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -247,11 +278,11 @@ export function RetrySettingsSection({ load = getPiRetryPolicy, save = putPiRetr
         const loaded: FormState = {
           enabled: p.enabled,
           maxRetries: String(p.maxRetries),
-          baseDelayMs: String(p.baseDelayMs),
-          maxAgentDelayMs: String(p.maxAgentDelayMs ?? PI_RETRY_DEFAULTS.maxAgentDelayMs),
+          baseDelay: waitOf(p.baseDelayMs),
+          maxAgentDelay: waitOf(p.maxAgentDelayMs ?? PI_RETRY_DEFAULTS.maxAgentDelayMs),
           provTimeoutMs: p.provider.timeoutMs === undefined ? "" : String(p.provider.timeoutMs),
           provMaxRetries: String(p.provider.maxRetries),
-          provMaxRetryDelayMs: String(p.provider.maxRetryDelayMs),
+          provMaxRetryDelay: waitOf(p.provider.maxRetryDelayMs),
         };
         setForm(loaded);
         setOriginalForm(loaded);
@@ -263,8 +294,8 @@ export function RetrySettingsSection({ load = getPiRetryPolicy, save = putPiRetr
 
   const validationError = validate(form);
   const mr = intOf(form.maxRetries);
-  const bd = intOf(form.baseDelayMs);
-  const cap = intOf(form.maxAgentDelayMs);
+  const bd = form.baseDelay.ms;
+  const cap = form.maxAgentDelay.ms;
   const schedule = validationError ? null : computeSchedule(mr, bd, cap);
 
   // Dirty vs the loaded policy — string compare so an invalid in-progress edit
@@ -322,40 +353,25 @@ export function RetrySettingsSection({ load = getPiRetryPolicy, save = putPiRetr
         label={i18nT("retry.rowLabel", undefined, "Retry when the provider fails")}
         testId="retry"
         keyName="retry.enabled"
-        help={i18nT("retry.rowHelp", undefined, "pi tries again after short-lived provider errors such as overload or a dropped connection. These are pi's own settings; saving reloads connected sessions.")}
+        help={i18nT("retry.rowHelp", undefined, "pi tries again after short-lived provider errors such as overload or a dropped connection. These are pi's own settings: they are global, also apply to pi sessions started outside the dashboard, and saving reloads connected sessions so they take effect right away.")}
       >
         <Switch label={i18nT("retry.rowLabel", undefined, "Retry when the provider fails")} testId="retry-enabled-toggle" checked={form.enabled} onChange={(v) => patch({ enabled: v })} />
       </Row>
       <div role="group" aria-label={i18nT("retry.groupLabel", undefined, "Retry options")} className="flex flex-col divide-y divide-[var(--border-secondary)] !py-0 [&>*]:py-2.5">
-        <NumField
-          label={i18nT("retry.maxAttempts", undefined, "Tries")}
-          hint={i18nT("retry.maxAttemptsHint", undefined, "How many times to try again before the turn fails.")}
-          keyName="retry.maxRetries" def="3"
-          testId="retry-maxretries-input"
-          value={form.maxRetries}
-          onChange={(v) => patch({ maxRetries: v })}
-          disabled={!form.enabled}
-        />
-        <NumField
-          label={i18nT("retry.baseDelay", undefined, "First wait")}
-          hint={i18nT("retry.baseDelayHint", undefined, "The wait doubles after each try, up to the longest wait.")}
-          keyName="retry.baseDelayMs"
-          unit="ms"
-          testId="retry-basedelay-input"
-          value={form.baseDelayMs}
-          onChange={(v) => patch({ baseDelayMs: v })}
-          disabled={!form.enabled}
-        />
-        <NumField
-          label={i18nT("retry.maxAgentDelay", undefined, "Longest wait")}
-          hint={i18nT("retry.maxAgentDelayHint", undefined, "Caps every wait.")}
-          keyName="retry.maxAgentDelayMs" def="60000"
-          unit="ms"
-          testId="retry-maxdelay-input"
-          value={form.maxAgentDelayMs}
-          onChange={(v) => patch({ maxAgentDelayMs: v })}
-          disabled={!form.enabled}
-        />
+        <div data-testid="retry-fields" className="flex flex-wrap gap-x-4 gap-y-2 px-2">
+          <Field label={i18nT("retry.maxAttempts", undefined, "Tries")}
+            hint={i18nT("retry.maxAttemptsHint", undefined, "How many times to try again before the turn fails.")}
+            testId="retry-maxretries-input" value={form.maxRetries} onChange={(v) => patch({ maxRetries: v })} disabled={!form.enabled} />
+          <Field label={i18nT("retry.baseDelay", undefined, "First wait")}
+            hint={i18nT("retry.baseDelayHint", undefined, "The wait doubles after each try, up to the longest wait.")}
+            testId="retry-basedelay-input" value={form.baseDelay.text} unit={form.baseDelay.unit}
+            onChange={(v) => patch({ baseDelay: edited(form.baseDelay, v) })} disabled={!form.enabled} />
+          <Field label={i18nT("retry.maxAgentDelay", undefined, "Longest wait")}
+            hint={i18nT("retry.maxAgentDelayHint", undefined, "Caps every wait.")}
+            testId="retry-maxdelay-input" value={form.maxAgentDelay.text} unit={form.maxAgentDelay.unit}
+            onChange={(v) => patch({ maxAgentDelay: edited(form.maxAgentDelay, v) })} disabled={!form.enabled} />
+        </div>
+        <RetrySummary maxRetries={mr} baseDelayMs={bd} maxAgentDelayMs={cap} schedule={schedule} />
         <Row indent label={i18nT("retry.providerTitle", undefined, "Provider request controls")} testId="retry-provider-row" disabled={!form.enabled}>
           <button
             type="button"
@@ -391,11 +407,11 @@ export function RetrySettingsSection({ load = getPiRetryPolicy, save = putPiRetr
             <NumField
               label={i18nT("retry.provMaxDelay", undefined, "Longest server-requested wait")}
               hint={i18nT("retry.provMaxDelayHint", undefined, "0 removes the limit.")}
-              keyName="retry.provider.maxRetryDelayMs" def="60000"
-              unit="ms"
+              keyName="retry.provider.maxRetryDelayMs" def="1 min"
               testId="retry-provider-maxdelay-input"
-              value={form.provMaxRetryDelayMs}
-              onChange={(v) => patch({ provMaxRetryDelayMs: v })}
+              unit={form.provMaxRetryDelay.unit}
+              value={form.provMaxRetryDelay.text}
+              onChange={(v) => patch({ provMaxRetryDelay: edited(form.provMaxRetryDelay, v) })}
               disabled={!form.enabled}
             />
             <div data-testid="retry-provider-note" className="flex items-start gap-2 rounded border border-[var(--severity-warning-border)] bg-[var(--severity-warning-bg)] px-3 py-2 text-xs text-[var(--severity-warning-fg)]">
@@ -408,19 +424,11 @@ export function RetrySettingsSection({ load = getPiRetryPolicy, save = putPiRetr
           </div>
         )}
       </div>
-      <SchedulePreview maxRetries={mr} maxAgentDelayMs={cap} schedule={schedule} />
       {(validationError || error) && (
         <div data-testid="retry-error" className="text-xs text-[var(--severity-error-fg)]">
           {validationError ?? error}
         </div>
       )}
-      <div data-testid="retry-scope-note" className="flex items-start gap-2 text-[12px] text-[var(--text-secondary)]">
-        <Icon path={mdiInformationOutline} size={0.6} className="mt-0.5 shrink-0" />
-        <span>
-          {i18nT("retry.scopeNote", undefined,
-            "Global setting — also applies to pi sessions started outside the dashboard. Saving reloads connected sessions so it takes effect right away.")}
-        </span>
-      </div>
       {status && (
         <div data-testid="retry-save-status" className="text-xs text-[var(--accent-green)]">{status}</div>
       )}

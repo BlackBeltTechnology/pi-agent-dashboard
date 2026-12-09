@@ -190,6 +190,7 @@ export function SubagentsSettings() {
 			)}
 
 			<ToggleField
+				configKey="inheritContext"
 				label={t("forkContextLabel", undefined, "Share the parent conversation")}
 				hint={t(
 					"forkContextDescription",
@@ -205,6 +206,7 @@ export function SubagentsSettings() {
 			/>
 
 			<NumberField
+				configKey="maxConcurrent"
 				label={t("maxConcurrentLabel", undefined, "Max parallel subagents")}
 				hint={t(
 					"maxConcurrentHint",

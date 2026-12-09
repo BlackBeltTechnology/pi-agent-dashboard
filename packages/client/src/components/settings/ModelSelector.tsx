@@ -1121,7 +1121,9 @@ export function ModelSelector({ current, models, onSelect, onRefresh, refreshErr
   // Merged chip: `· level` after the model. Omitted when neither is set (the
   // placeholder already reads "pi default"). Its name carries both values.
   const merged = onSelectLevel !== undefined;
-  const levelText = merged ? (level ?? (current === undefined ? undefined : (levelPlaceholder ?? "off"))) : undefined;
+  const levelRaw = merged ? (level ?? (current === undefined ? undefined : (levelPlaceholder ?? "off"))) : undefined;
+  // An empty placeholder means "no level to show" (e.g. a role default whose level is unknown).
+  const levelText = levelRaw === "" ? undefined : levelRaw;
   const chipName =
     levelText === undefined
       ? undefined

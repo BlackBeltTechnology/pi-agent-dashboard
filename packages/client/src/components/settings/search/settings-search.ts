@@ -27,6 +27,8 @@ export interface FieldTarget {
   label: string;
   /** Inside the page's collapsed Advanced block. */
   advanced: boolean;
+  /** Plugin entry: the field's `data-config-key`, compared exactly (never a selector). */
+  configKey?: string;
 }
 
 export interface SearchHit {
@@ -105,6 +107,12 @@ function pageHits(terms: string[], pages: ReadonlyArray<SearchPage>): Scored[] {
   return out;
 }
 
+/** Jump target of an entry; a plugin entry without a `configKey` has none (its page just opens). */
+function fieldTargetOf(e: SearchEntry): FieldTarget | undefined {
+  if (e.id.startsWith("plugin-")) return e.configKey ? { id: e.id, label: e.label, advanced: false, configKey: e.configKey } : undefined;
+  return { id: e.id, label: e.label, advanced: e.section === "Advanced" };
+}
+
 function fieldHit(e: SearchEntry, page: SearchPage, m: TermScore, opts: SearchOptions): SearchHit {
   const setup = e.page === SETUP_PAGE;
   return {
@@ -118,7 +126,7 @@ function fieldHit(e: SearchEntry, page: SearchPage, m: TermScore, opts: SearchOp
     why: m.why,
     keyName: e.key,
     changed: !!e.key && !!opts.changedKeys?.has(e.key),
-    field: setup ? undefined : { id: e.id, label: e.label, advanced: e.section === "Advanced" },
+    field: setup ? undefined : fieldTargetOf(e),
   };
 }
 

@@ -210,6 +210,7 @@ export function BrowserSettings(): React.ReactElement {
       </p>
 
       <ToggleField
+        configKey="relayEnabled"
         label={t("relayConnectionsLabel", undefined, "Relay connections")}
         hint={t("relayConnectionsHint", undefined, "Turn off to block every Chrome profile at once. The plugin stays on.")}
         value={status.enabled}

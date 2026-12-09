@@ -275,8 +275,8 @@ export function InstructionsPage({ cwd, header }: Props) {
         <div className="flex flex-col gap-3 md:flex-row md:items-start">
           <InstructionsFileList entries={entries} scope={scope} activeKey={activeKey} dirtyKeys={dirtyKeys} onPick={pick} />
           {empty ? (
-            <div data-testid="ai-empty" className="flex min-w-0 flex-1 flex-wrap items-center gap-3 self-start rounded-lg border border-dashed border-[var(--border-secondary)] p-4">
-              <span className="flex items-center gap-1 text-[13px] text-[var(--text-primary)]">
+            <div data-testid="ai-empty" className="flex min-w-0 flex-1 flex-wrap items-center gap-3 self-start">
+              <span className="flex items-center gap-1 text-[13px] text-[var(--text-secondary)]">
                 {cwd
                   ? i18nT("instructions.emptyFolder", { folder: leafOf(cwd) }, `No AGENTS.md in ${leafOf(cwd)} yet`)
                   : i18nT("instructions.emptyGlobal", undefined, "No global instructions yet")}

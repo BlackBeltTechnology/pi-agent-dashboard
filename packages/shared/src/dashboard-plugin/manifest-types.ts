@@ -420,6 +420,21 @@ export interface PluginMcpTool {
   annotations: { readOnlyHint: boolean; destructiveHint: boolean };
 }
 
+/**
+ * One settings-search entry a plugin manifest MAY declare (`searchEntries`).
+ * Durable public API: rendered as plain text only; `configKey` is compared
+ * exactly against `data-config-key`, never used to build a selector.
+ * See change: settings-hotfix (D2).
+ */
+export interface PluginSearchEntry {
+  /** Result text, 1-80 chars. */
+  label: string;
+  /** `[A-Za-z0-9_.-]{1,100}`; the field carrying `data-config-key` to jump to. */
+  configKey?: string;
+  /** <=10 extra search terms of 1-40 chars. */
+  keywords?: string[];
+}
+
 /** One session-card section a plugin manifest MAY declare (`cardSections`). */
 export interface PluginCardSection {
   /** Section id (`[a-z0-9-]{1,64}`, not a core section id). */
@@ -580,6 +595,11 @@ export interface PluginManifest {
    * See change: externalize-flows-and-subagents (C2).
    */
   cardSections?: PluginCardSection[];
+  /**
+   * Settings-search entries for this plugin's settings page (drop-don't-throw
+   * validated; see `PluginSearchEntry`). See change: settings-hotfix (D2).
+   */
+  searchEntries?: PluginSearchEntry[];
   /**
    * `toolCalls` display categories this plugin owns (View menu / Settings
    * toggle, resolved through `default` when unset). A tool-renderer claim's

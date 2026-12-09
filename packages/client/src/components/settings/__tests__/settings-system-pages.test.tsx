@@ -63,13 +63,16 @@ describe("19.17 AE17 Server header and 19.34 AE34 Restart lives on System › Se
     expect(screen.getByTestId("settings-header").textContent).toContain("System");
   });
 
-  it("AE34: no Restart in the overlay header; Server ends with a Restart server row, one POST /api/restart", async () => {
+  it("AE34: no Restart in the overlay header; Server opens with the Restart server row, one POST /api/restart", async () => {
     await open("/settings/server");
     const content = await screen.findByTestId("settings-content");
     const btn = await within(content).findByTestId("settings-restart-button");
     expect(within(screen.getByTestId("settings-header")).queryByTestId("settings-restart-button")).toBeNull();
     expect(btn.getAttribute("data-restart-pending")).toBe("false");
     expect(within(content).getByText("Restart server", { selector: "span" })).toBeTruthy();
+    // settings-hotfix 1.6: the Restart section is the first thing on the page, before Ports.
+    const ports = within(content).getByText("Ports");
+    expect(btn.compareDocumentPosition(ports) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.click(btn);
     await waitFor(() => expect(calls.filter((c) => c.url === "/api/restart")).toHaveLength(1));
   });

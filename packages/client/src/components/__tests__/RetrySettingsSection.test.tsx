@@ -63,9 +63,10 @@ describe("RetrySettingsSection — all seven native fields", () => {
     const { getByTestId } = await mount();
     expect(getByTestId("retry-enabled-toggle").getAttribute("aria-checked")).toBe("true");
     expect((getByTestId("retry-maxretries-input") as HTMLInputElement).value).toBe("3");
-    expect((getByTestId("retry-basedelay-input") as HTMLInputElement).value).toBe("2000");
+    expect((getByTestId("retry-basedelay-input") as HTMLInputElement).value).toBe("2");
+    expect((getByTestId("retry-maxdelay-input") as HTMLInputElement).value).toBe("1");
     expect((getByTestId("retry-provider-maxretries-input") as HTMLInputElement).value).toBe("0");
-    expect((getByTestId("retry-provider-maxdelay-input") as HTMLInputElement).value).toBe("60000");
+    expect((getByTestId("retry-provider-maxdelay-input") as HTMLInputElement).value).toBe("1");
   });
 
   it("offers a control for each of the seven fields", async () => {
@@ -197,10 +198,9 @@ describe("RetrySettingsSection — validation, warnings, disclosures", () => {
     expect(save).not.toHaveBeenCalled();
   });
 
-  it("previews the delay progression and total", async () => {
+  it("summarises the schedule in one line: total and first wait", async () => {
     const { getByTestId } = await mount({ maxRetries: 8 });
-    expect(getByTestId("retry-schedule-total").textContent).toMatch(/min|h|days/);
-    expect(getByTestId("retry-schedule-preview").textContent).toMatch(/2 s/);
+    expect(getByTestId("retry-summary").textContent).toMatch(/Gives up after about .*(min|h|days) · waits double from 2 s/);
   });
 
   it("warns above ~20 attempts but stays saveable", async () => {
@@ -210,9 +210,12 @@ describe("RetrySettingsSection — validation, warnings, disclosures", () => {
     await expect(src().commit()).resolves.toBeUndefined();
   });
 
-  it("discloses global scope", async () => {
-    const { getByTestId } = await mount();
-    expect(getByTestId("retry-scope-note").textContent).toMatch(/global/i);
+  it("discloses global scope in the row help, not in a separate note", async () => {
+    const { getByTestId, getByRole } = await mount();
+    expect(queryScopeNote()).toBeNull();
+    fireEvent.click(getByRole("button", { name: "About Retry when the provider fails" }));
+    expect(getByTestId("settings-help-tip").textContent).toMatch(/global/i);
+    function queryScopeNote() { return document.querySelector('[data-testid="retry-scope-note"]'); }
   });
 
   it("discloses that a provider-layer wait is invisible", async () => {
@@ -249,31 +252,21 @@ describe("RetrySettingsSection — validation, warnings, disclosures", () => {
  * See change: fix-retry-delay-cap.
  */
 describe("RetrySettingsSection — agent delay cap (fix-retry-delay-cap)", () => {
-  it("previews capped delays and the capped total (test-plan #E12)", async () => {
+  it("summarises the capped total (test-plan #E12)", async () => {
     const { getByTestId } = await mount({ maxRetries: 11, baseDelayMs: 2700, maxAgentDelayMs: 60000 });
-    const preview = getByTestId("retry-schedule-preview").textContent ?? "";
     // 2.7 + 5.4 + 10.8 + 21.6 + 43.2 + 60 × 6 = 443.7 s = 7.4 min
-    expect(getByTestId("retry-schedule-total").textContent).toBe("7.4 min");
-    expect(preview).toContain("2.7 s → 5.4 s → 10.8 s → 21.6 s → 43.2 s → 1.0 min");
-    expect(preview).not.toMatch(/\bh\b|days/);
+    expect(getByTestId("retry-summary").textContent).toBe("Gives up after about 7.4 min · waits double from 2.7 s, capped at 1 min from try 6");
     expect(computeSchedule(11, 2700, 60000).totalMs).toBe(443700);
   });
 
   it("names the first capped attempt (test-plan #E13)", async () => {
-    const { getByTestId } = await mount({ maxRetries: 11, baseDelayMs: 2700, maxAgentDelayMs: 60000 });
-    expect(getByTestId("retry-cap-notice").textContent).toMatch(/attempt 6/);
     expect(computeSchedule(11, 2700, 60000).capFromAttempt).toBe(6);
   });
 
-  it("shows no cap notice when nothing is clamped (test-plan #E14)", async () => {
-    const { queryByTestId } = await mount({ maxRetries: 3, baseDelayMs: 2000, maxAgentDelayMs: 60000 });
-    expect(queryByTestId("retry-cap-notice")).toBe(null);
+  it("shows no cap clause when nothing is clamped (test-plan #E14)", async () => {
+    const { getByTestId } = await mount({ maxRetries: 3, baseDelayMs: 2000, maxAgentDelayMs: 60000 });
+    expect(getByTestId("retry-summary").textContent).not.toContain("capped at");
     expect(computeSchedule(3, 2000, 60000).capFromAttempt).toBe(null);
-  });
-
-  it("caps the tail step too (test-plan #E15)", async () => {
-    const { getByTestId } = await mount({ maxRetries: 30, baseDelayMs: 2000, maxAgentDelayMs: 60000 });
-    expect(getByTestId("retry-schedule-preview").textContent).toContain("… → 1.0 min");
   });
 
   it("offers a labelled cap control and saves it (test-plan #E16)", async () => {
@@ -281,18 +274,18 @@ describe("RetrySettingsSection — agent delay cap (fix-retry-delay-cap)", () =>
     const { getByTestId, getByRole, src } = await mount({}, save);
     const input = getByRole("textbox", { name: "Longest wait" }) as HTMLInputElement;
     expect(input).toBe(getByTestId("retry-maxdelay-input"));
-    expect(input.value).toBe("60000");
-    fireEvent.change(input, { target: { value: "5000" } });
+    expect(input.value).toBe("1");
+    fireEvent.change(input, { target: { value: "5" } });
     await src().commit();
     await waitFor(() => expect(save).toHaveBeenCalled());
-    expect(save.mock.calls[0]![0].maxAgentDelayMs).toBe(5000);
+    expect(save.mock.calls[0]![0].maxAgentDelayMs).toBe(300000);
   });
 
-  it.each(["-1", "1.5", ""])("rejects a cap of %o and does NOT save", async (bad) => {
+  it.each(["-1", "", "abc"])("rejects a cap of %o and does NOT save", async (bad) => {
     const save = okSave();
     const { getByTestId, src } = await mount({}, save);
     fireEvent.change(getByTestId("retry-maxdelay-input"), { target: { value: bad } });
-    expect(getByTestId("retry-error").textContent).toMatch(/max delay/i);
+    expect(getByTestId("retry-error").textContent).toMatch(/longest wait/i);
     await expect(src().commit()).rejects.toThrow();
     expect(save).not.toHaveBeenCalled();
   });
@@ -309,5 +302,118 @@ describe("RetrySettingsSection — agent delay cap (fix-retry-delay-cap)", () =>
     // 2+4+8+16+32 s below the cap, then 60 s for the remaining 999_999_995.
     expect(s.totalMs).toBe(62000 + 999_999_995 * 60000);
     expect(s.capFromAttempt).toBe(6);
+  });
+});
+
+/** Readable units, one-line layout, one summary. See change: settings-hotfix (6.1–6.5; test-plan #T1–#T5). */
+const val = (r: { getByTestId: (id: string) => HTMLElement }, id: string) => (r.getByTestId(id) as HTMLInputElement).value;
+const unitOf = (r: { getByTestId: (id: string) => HTMLElement }, id: string) => r.getByTestId(id).parentElement?.textContent ?? "";
+
+describe("RetrySettingsSection — readable units (#T1)", () => {
+  it("shows 50 min / 1 min when absent, and no raw ms", async () => {
+    const r = await mount({ maxAgentDelayMs: 3000000 });
+    expect(val(r, "retry-maxdelay-input")).toBe("50");
+    expect(unitOf(r, "retry-maxdelay-input")).toContain("min");
+    expect(r.container.textContent).not.toContain("3000000");
+    expect((r.container.innerHTML.match(/3000000/g) ?? []).length).toBe(0);
+    cleanup();
+    const absent = await mount({ maxAgentDelayMs: undefined });
+    expect(val(absent, "retry-maxdelay-input")).toBe("1");
+    expect(unitOf(absent, "retry-maxdelay-input")).toContain("min");
+  });
+
+  it.each([
+    [2000, "2", "s"], [901, "0.901", "s"], [59999, "59.999", "s"], [60000, "1", "min"], [90000, "90", "s"],
+  ])("First wait %i ms shows %s %s", async (ms, text, unit) => {
+    const r = await mount({ baseDelayMs: ms });
+    expect(val(r, "retry-basedelay-input")).toBe(text);
+    expect(unitOf(r, "retry-basedelay-input")).toContain(unit);
+  });
+
+  it("provider wait 60000 shows 1 min", async () => {
+    const r = await mount({ provider: { maxRetries: 0, maxRetryDelayMs: 60000 } });
+    expect(val(r, "retry-provider-maxdelay-input")).toBe("1");
+    expect(unitOf(r, "retry-provider-maxdelay-input")).toContain("min");
+  });
+});
+
+describe("RetrySettingsSection — seconds entry (#T2)", () => {
+  it("0.9 → 900 and 0.901 → 901; 0.9015 is rejected and Save writes nothing", async () => {
+    for (const [entry, ms] of [["0.9", 900], ["0.901", 901]] as const) {
+      const save = okSave();
+      const r = await mount({}, save);
+      fireEvent.change(r.getByTestId("retry-basedelay-input"), { target: { value: entry } });
+      await r.src().commit();
+      expect(save.mock.calls[0]![0].baseDelayMs).toBe(ms);
+      cleanup();
+    }
+    const save = okSave();
+    const r = await mount({}, save);
+    fireEvent.change(r.getByTestId("retry-basedelay-input"), { target: { value: "0.9015" } });
+    expect(r.getByTestId("retry-error")).toBeTruthy();
+    await expect(r.src().commit()).rejects.toThrow();
+    expect(save).not.toHaveBeenCalled();
+  });
+});
+
+describe("RetrySettingsSection — minutes entry rounds half up (#T3)", () => {
+  it.each([["0.00001", 1], ["0.00007", 4], ["0.000025", 2], ["0.000075", 5]])("%s min → %i ms", async (entry, ms) => {
+    const save = okSave();
+    const r = await mount({}, save);
+    fireEvent.change(r.getByTestId("retry-maxdelay-input"), { target: { value: entry } });
+    await r.src().commit();
+    expect(save.mock.calls[0]![0].maxAgentDelayMs).toBe(ms);
+  });
+});
+
+describe("RetrySettingsSection — an unedited wait is never rewritten (#T4)", () => {
+  it("changing only Tries keeps baseDelayMs 901 and maxAgentDelayMs 3000000", async () => {
+    const save = okSave();
+    const r = await mount({ baseDelayMs: 901, maxAgentDelayMs: 3000000 }, save);
+    fireEvent.change(r.getByTestId("retry-maxretries-input"), { target: { value: "5" } });
+    await r.src().commit();
+    expect(save.mock.calls[0]![0]).toMatchObject({ maxRetries: 5, baseDelayMs: 901, maxAgentDelayMs: 3000000 });
+  });
+});
+
+describe("RetrySettingsSection — layout and summary (#T5)", () => {
+  const summary = (r: { getByTestId: (id: string) => HTMLElement }) => r.getByTestId("retry-summary").textContent;
+  const retired = ["retry-schedule-preview", "retry-schedule-total", "retry-cap-notice", "retry-scope-note"];
+
+  it("(a) clamped: one muted line with the cap clause", async () => {
+    const r = await mount({ maxRetries: 18, baseDelayMs: 901, maxAgentDelayMs: 3000000 });
+    expect(summary(r)).toBe("Gives up after about 6 h · waits double from 0.901 s, capped at 50 min from try 13");
+    for (const id of retired) expect(r.queryByTestId(id)).toBeNull();
+  });
+
+  it("(b) total is the sum of capped waits", async () => {
+    const r = await mount({ maxRetries: 11, baseDelayMs: 2700, maxAgentDelayMs: 60000 });
+    expect(summary(r)).toContain("capped at 1 min");
+    expect(summary(r)).toContain("about 7.4 min");
+  });
+
+  it("(c) no clamping → no 'capped at'", async () => {
+    const r = await mount({ maxRetries: 3, baseDelayMs: 2000, maxAgentDelayMs: 60000 });
+    expect(summary(r)).not.toContain("capped at");
+  });
+
+  it("Tries, First wait and Longest wait are labelled in one row container; provider trio collapsed", async () => {
+    const r = await mount({}, okSave(), { collapsed: true });
+    const row = within(r.getByTestId("retry-fields"));
+    for (const name of ["Tries", "First wait", "Longest wait"]) expect(row.getByText(name)).toBeTruthy();
+    expect(row.getByTestId("retry-maxretries-input")).toBeTruthy();
+    expect(row.getByTestId("retry-basedelay-input")).toBeTruthy();
+    expect(row.getByTestId("retry-maxdelay-input")).toBeTruthy();
+    expect(r.queryByTestId("retry-provider-timeout-input")).toBeNull();
+    expect(within(r.getByTestId("retry-provider-row")).getByText("Provider request controls")).toBeTruthy();
+  });
+
+  it("the HelpTip states global scope, other pi sessions and reload on save", async () => {
+    const r = await mount();
+    fireEvent.click(r.getByRole("button", { name: "About Retry when the provider fails" }));
+    const tip = r.getByTestId("settings-help-tip").textContent ?? "";
+    expect(tip).toMatch(/global/i);
+    expect(tip).toMatch(/outside the dashboard/i);
+    expect(tip).toMatch(/reloads connected sessions/i);
   });
 });

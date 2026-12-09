@@ -829,14 +829,13 @@ describe("SettingsPanel default thinking level", () => {
     { provider: "anthropic", id: "claude", supportedThinkingLevels: ["off", "low", "medium"] },
   ];
 
-  // The trigger lives inside the selector container; the open dropdown is
-  // portaled to the layer root, so it resolves from `screen`, not `within`.
-  // See change: fix-composer-popover-layering.
+  // settings-hotfix: the level now lives in the Default model selector's popover (portaled to the
+  // layer root, so it resolves from `screen`); there is no separate Thinking level control.
   function openThinkingDropdown() {
-    const selector = screen.getByTestId("thinking-level-selector");
-    fireEvent.click(within(selector).getByTestId("thinking-level-button"));
-    return screen.getByTestId("thinking-level-dropdown");
+    fireEvent.click(screen.getByTestId("model-selector-button"));
+    return screen.getByTestId("model-level-group");
   }
+  const levelLabels = (group: HTMLElement) => Array.from(group.querySelectorAll("[data-level]")).map((b) => b.getAttribute("data-level"));
 
   beforeEach(() => {
     vi.restoreAllMocks();
@@ -847,11 +846,13 @@ describe("SettingsPanel default thinking level", () => {
   afterEach(() => cleanup());
 
   // F1: control renders inside the Default Model callout when a model is selected.
-  it("renders the thinking-level control beside the Default Model selector", async () => {
+  it("shows the level on the Default Model selector and renders no separate Thinking level row", async () => {
     global.fetch = mockFetchConfig({ defaultModel: "openai/gpt-4o" });
     render(<SettingsPanel availableModels={MODELS} />);
     await waitFor(() => screen.getByTestId("default-model"));
-    expect(screen.getByTestId("thinking-level-selector")).toBeTruthy();
+    expect(screen.getByTestId("model-chip-level").textContent).toContain("off");
+    expect(screen.queryByTestId("thinking-level-selector")).toBeNull();
+    expect(screen.queryByTestId("thinking")).toBeNull();
   });
 
   // F2: levels filter to the selected model's supported levels.
@@ -860,8 +861,7 @@ describe("SettingsPanel default thinking level", () => {
     render(<SettingsPanel availableModels={MODELS} />);
     await waitFor(() => screen.getByTestId("default-model"));
     const dropdown = openThinkingDropdown();
-    const labels = Array.from(dropdown.querySelectorAll("button")).map((b) => b.textContent);
-    expect(labels).toEqual(["off", "low", "medium"]);
+    expect(levelLabels(dropdown)).toEqual(["off", "low", "medium"]);
   });
 
   // F3: levels re-derive when the Default Model changes.
@@ -872,19 +872,15 @@ describe("SettingsPanel default thinking level", () => {
 
     // Model A (gpt-4o) offers xhigh.
     let dropdown = openThinkingDropdown();
-    expect(Array.from(dropdown.querySelectorAll("button")).map((b) => b.textContent)).toContain("xhigh");
+    expect(levelLabels(dropdown)).toContain("xhigh");
 
-    // Close the thinking dropdown (toggle) before touching the ModelSelector.
-    fireEvent.click(within(screen.getByTestId("thinking-level-selector")).getByTestId("thinking-level-button"));
-
-    // Switch the Default Model to claude (no xhigh) via the ModelSelector.
-    fireEvent.click(screen.getByTestId("model-selector-button"));
+    // Switch the Default Model to claude (no xhigh) in the same popover.
     const rows = screen.getAllByTestId("model-row");
     const claudeRow = rows.find((r) => r.textContent?.includes("claude"))!;
     fireEvent.click(claudeRow);
 
     dropdown = openThinkingDropdown();
-    const labels = Array.from(dropdown.querySelectorAll("button")).map((b) => b.textContent);
+    const labels = levelLabels(dropdown);
     expect(labels).not.toContain("xhigh");
     expect(labels).toEqual(["off", "low", "medium"]);
   });
@@ -906,11 +902,10 @@ describe("SettingsPanel default thinking level", () => {
     await waitFor(() => screen.getByTestId("default-model"));
 
     const dropdown = openThinkingDropdown();
-    const labels = Array.from(dropdown.querySelectorAll("button")).map((b) => b.textContent);
-    expect(labels).toEqual(["off"]);
+    expect(levelLabels(dropdown)).toEqual(["off"]);
 
     // Clicking the locked `off` is a persistence no-op — no Save Bar appears.
-    fireEvent.click(dropdown.querySelector("button")!);
+    fireEvent.click(dropdown.querySelector("[data-level]")!);
     expect(screen.queryByTestId("settings-save-bar")).toBeNull();
     expect(putBody).toBeUndefined();
   });
@@ -932,8 +927,7 @@ describe("SettingsPanel default thinking level", () => {
     await waitFor(() => screen.getByTestId("default-model"));
 
     const dropdown = openThinkingDropdown();
-    const highBtn = Array.from(dropdown.querySelectorAll("button")).find((b) => b.textContent === "high")!;
-    fireEvent.click(highBtn);
+    fireEvent.click(dropdown.querySelector("[data-level='high']")!);
 
     await waitFor(() => screen.getByTestId("save-btn"));
     fireEvent.click(screen.getAllByTestId("save-btn")[0]);
@@ -1946,10 +1940,8 @@ describe("SettingsPanel pi settings + default-model mirror", () => {
 
   async function saveThinkingHigh() {
     await waitFor(() => screen.getByTestId("default-model"));
-    const selector = screen.getByTestId("thinking-level-selector");
-    fireEvent.click(within(selector).getByTestId("thinking-level-button"));
-    const dropdown = screen.getByTestId("thinking-level-dropdown");
-    fireEvent.click(Array.from(dropdown.querySelectorAll("button")).find((b) => b.textContent === "high")!);
+    fireEvent.click(screen.getByTestId("model-selector-button"));
+    fireEvent.click(screen.getByTestId("model-level-group").querySelector("[data-level='high']")!);
     await waitFor(() => screen.getByTestId("save-btn"));
     fireEvent.click(screen.getAllByTestId("save-btn")[0]);
   }
@@ -2614,14 +2606,16 @@ describe("SettingsPanel Default model role ref (F1–F7)", () => {
     expect(screen.queryByTestId("default-model-dangling")).toBeNull();
   });
 
-  it("F4 follow hint names the role model + active preset", async () => {
+  // settings-hotfix: the follow hint is retired; the selector's role-ref display is the only statement.
+  it("F4 no follow hint: the selector shows the role and the model it resolves to", async () => {
     mockFetch({ config: { defaultModel: "@planning" } });
     render(<SettingsPanel availableModels={MODELS as any} />);
-    const hint = await screen.findByTestId("default-model-follows");
-    expect(hint.querySelector("[data-role-ref]")).toBeTruthy();
-    expect(hint.textContent).toContain("@planning");
-    expect(hint.textContent).toContain("claude-sonnet-5-5");
-    expect(hint.textContent).toContain("Anthropic");
+    await ready();
+    const trigger = await screen.findByTestId("model-trigger-role-ref");
+    await waitFor(() => expect(trigger.textContent).toContain("claude-sonnet-5-5"));
+    expect(trigger.textContent).toContain("@planning");
+    expect(screen.queryByTestId("default-model-follows")).toBeNull();
+    expect(document.body.textContent).not.toMatch(/Follows|Switching preset/);
   });
 
   it("F4 dangling notice for an unassigned role names the preset", async () => {
@@ -2633,12 +2627,12 @@ describe("SettingsPanel Default model role ref (F1–F7)", () => {
     expect(screen.queryByTestId("default-model-follows")).toBeNull();
   });
 
-  it("F4 live group active → hint without a preset name", async () => {
+  it("F4 live group active → still no follow hint", async () => {
     mockFetch({ config: { defaultModel: "@planning" }, roles: () => rolesBody({ active: null }) });
     render(<SettingsPanel availableModels={MODELS as any} />);
-    const hint = await screen.findByTestId("default-model-follows");
-    expect(hint.textContent).not.toContain("in preset");
-    expect(hint.textContent).not.toContain("Anthropic");
+    await ready();
+    await screen.findByTestId("model-trigger-role-ref");
+    expect(screen.queryByTestId("default-model-follows")).toBeNull();
   });
 
   it("F5 re-reads /api/roles after a Default model pick and converges", async () => {
@@ -2652,35 +2646,37 @@ describe("SettingsPanel Default model role ref (F1–F7)", () => {
     const before = m.rolesCalls();
     await pickRole("coding");
     await waitFor(() => expect(m.rolesCalls()).toBeGreaterThan(before));
-    const hint = await screen.findByTestId("default-model-follows");
-    await waitFor(() => expect(hint.textContent).toContain("claude-sonnet-5-5"));
+    const trigger = await screen.findByTestId("model-trigger-role-ref");
+    await waitFor(() => expect(trigger.textContent).toContain("claude-sonnet-5-5"));
   });
 
-  it("F6 role-derived level shows `role` tag; a pick overrides without a tag", async () => {
+  const pickLevel = async (level: string) => {
+    await openPicker();
+    fireEvent.click(screen.getByTestId("model-level-group").querySelector(`[data-level='${level}']`)!);
+    await act(async () => {});
+  };
+
+  it("F6 role-derived level shows `role` tag on the selector; a pick overrides without a tag", async () => {
     const m = mockFetch({ config: { defaultModel: "@planning", defaultThinkingLevel: "" } });
     render(<SettingsPanel availableModels={MODELS as any} />);
-    await screen.findByTestId("default-model-follows");
-    const selector = screen.getByTestId("thinking-level-selector");
-    expect(within(selector).getByTestId("thinking-level-button").textContent).toContain("high");
-    expect(within(selector).getByTestId("thinking-tag").textContent).toBe("role");
-    fireEvent.click(within(selector).getByTestId("thinking-level-button"));
-    fireEvent.click(Array.from(screen.getByTestId("thinking-level-dropdown").querySelectorAll("button")).find((b) => b.textContent === "low")!);
-    expect(within(selector).queryByTestId("thinking-tag")).toBeNull();
+    await ready();
+    await waitFor(() => expect(screen.getByTestId("model-chip-level").textContent).toContain("high"));
+    expect(screen.getByTestId("thinking-tag").textContent).toBe("role");
+    expect(screen.queryByTestId("thinking-level-selector")).toBeNull();
+    await pickLevel("low");
+    expect(screen.queryByTestId("thinking-tag")).toBeNull();
     await save();
     await waitFor(() => expect(m.puts).toHaveLength(1));
     expect(m.puts[0]).toEqual({ defaultThinkingLevel: "low" });
   });
 
-  it("F6 unknown level → `role` placeholder (not off), still selectable", async () => {
+  it("F6 unknown level → no level shown (not off), still selectable", async () => {
     const m = mockFetch({ config: { defaultModel: "@validate", defaultThinkingLevel: "" } });
     render(<SettingsPanel availableModels={MODELS as any} />);
     await screen.findByTestId("default-model-dangling");
-    const selector = screen.getByTestId("thinking-level-selector");
-    const button = within(selector).getByTestId("thinking-level-button");
-    expect(button.textContent).toContain("role");
-    expect(button.textContent).not.toContain("off");
-    fireEvent.click(button);
-    fireEvent.click(Array.from(screen.getByTestId("thinking-level-dropdown").querySelectorAll("button")).find((b) => b.textContent === "low")!);
+    expect(screen.queryByTestId("model-chip-level")).toBeNull();
+    expect(screen.getByTestId("model-selector-button").textContent).not.toContain("off");
+    await pickLevel("low");
     await save();
     await waitFor(() => expect(m.puts).toHaveLength(1));
     expect(m.puts[0]).toEqual({ defaultThinkingLevel: "low" });
@@ -2693,9 +2689,7 @@ describe("SettingsPanel Default model role ref (F1–F7)", () => {
     });
     render(<SettingsPanel availableModels={MODELS as any} />);
     await screen.findByTestId("default-model-dangling");
-    const selector = screen.getByTestId("thinking-level-selector");
-    fireEvent.click(within(selector).getByTestId("thinking-level-button"));
-    fireEvent.click(Array.from(screen.getByTestId("thinking-level-dropdown").querySelectorAll("button")).find((b) => b.textContent === "low")!);
+    await pickLevel("low");
     await save();
     await screen.findByTestId("settings-saved");
     expect(screen.getByTestId("default-model-dangling")).toBeTruthy();

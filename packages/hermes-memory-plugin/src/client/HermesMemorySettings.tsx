@@ -390,6 +390,7 @@ function Field({
   const shared = {
     label: meta.label,
     keyLabel: meta.key,
+    configKey: meta.key,
     unit: meta.unit,
     hint: meta.help,
     error,

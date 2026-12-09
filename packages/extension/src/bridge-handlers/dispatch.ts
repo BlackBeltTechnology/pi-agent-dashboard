@@ -269,6 +269,7 @@ export async function handleInboundMessage(inst: BridgeInstance, data: unknown):
   // Route role management from dashboard
   if (msg.type === "role_set" && pi.events) {
     const data: any = { role: (msg as any).role, modelId: (msg as any).modelId };
+    if ((msg as any).preset !== undefined) data.preset = (msg as any).preset;
     pi.events.emit("roles:set", data);
     if (data.success) {
       const rolesData: any = {};
@@ -303,6 +304,7 @@ export async function handleInboundMessage(inst: BridgeInstance, data: unknown):
   }
   if (msg.type === "role_preset_save" && pi.events) {
     const data: any = { name: (msg as any).presetName };
+    if ((msg as any).fromPreset !== undefined) data.fromPreset = (msg as any).fromPreset;
     pi.events.emit("roles:preset-save", data);
     if (data.success) {
       const rolesData: any = {};

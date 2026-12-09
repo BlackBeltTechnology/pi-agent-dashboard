@@ -37,12 +37,12 @@ import {
  * data-testid that matches the test expectations of the old inline picker
  * (`roles-model-option-<provider>/<id>`). onSelect fires with the full label.
  */
-function MockModelSelector({ models, onSelect, current, placeholder, clearLabel, onClear }: UiModelSelectorProps) {
+function MockModelSelector({ models, onSelect, current, placeholder, clearLabel, onClear, level }: UiModelSelectorProps) {
   // A role ROW renders the chip (clearLabel set): show its face only, so option ids stay unique to
   // the open editor's picker. See change: settings-plugin-page-placement-seam.
   if (clearLabel) {
     return (
-      <span data-testid="mock-model-chip">
+      <span data-testid="mock-model-chip" data-level={level ?? ""}>
         {current ?? placeholder}
         <button type="button" data-testid="mock-model-chip-clear" onClick={() => onClear?.()}>
           {clearLabel}
@@ -199,8 +199,8 @@ describe("BuiltInRolesSettings", () => {
     seedConfig(sampleConfig);
     const { getByTestId } = render(wrap(<BuiltInRolesSettings />));
     expect(getByTestId("roles-settings")).toBeTruthy();
-    expect(getByTestId("roles-preset-load-default")).toBeTruthy();
-    expect(getByTestId("roles-preset-load-cheap")).toBeTruthy();
+    expect(getByTestId("roles-preset-tab-default")).toBeTruthy();
+    expect(getByTestId("roles-preset-tab-cheap")).toBeTruthy();
     expect(getByTestId("roles-row-architect")).toBeTruthy();
     expect(getByTestId("roles-row-planner")).toBeTruthy();
   });
@@ -263,8 +263,9 @@ describe("BuiltInRolesSettings", () => {
     });
     const { getByTestId } = render(wrap(<BuiltInRolesSettings />));
     const pill = getByTestId("roles-row-planning");
-    // Pill title carries the full migrated label; pill body shows the short tail.
-    expect(pill.getAttribute("title")).toBe("proxy/deepseek-v4-flash");
+    // The row's selector carries the full migrated label; the name cell's tooltip is `@role`.
+    expect(pill.getAttribute("title")).toBe("@planning");
+    expect(getByTestId("roles-select-planning").getAttribute("data-value")).toBe("proxy/deepseek-v4-flash");
   });
 
   it("renders bare-id role values verbatim when no live match", () => {
@@ -274,14 +275,16 @@ describe("BuiltInRolesSettings", () => {
     });
     const { getByTestId } = render(wrap(<BuiltInRolesSettings />));
     const pill = getByTestId("roles-row-planning");
-    expect(pill.getAttribute("title")).toBe("deepseek-v4-flash");
+    expect(getByTestId("roles-select-planning").getAttribute("data-value")).toBe("deepseek-v4-flash");
   });
 
   it("preset load dispatches role_preset_load with global session placeholder", () => {
     const send = makeSend();
     seedConfig(sampleConfig);
     const { getByTestId } = render(wrap(<BuiltInRolesSettings />, send.fn));
-    fireEvent.click(getByTestId("roles-preset-load-cheap"));
+    fireEvent.click(getByTestId("roles-preset-tab-cheap"));
+    expect(send.messages).toEqual([]); // selecting a tab never loads
+    fireEvent.click(getByTestId("roles-preset-use"));
     expect(send.messages).toEqual([
       { type: "role_preset_load", sessionId: "sess-live", presetName: "cheap" },
     ]);
@@ -291,6 +294,7 @@ describe("BuiltInRolesSettings", () => {
     const send = makeSend();
     seedConfig(sampleConfig);
     const { getByTestId } = render(wrap(<BuiltInRolesSettings />, send.fn));
+    fireEvent.click(getByTestId("roles-preset-tab-cheap"));
     fireEvent.click(getByTestId("roles-preset-delete-cheap"));
     expect(send.messages).toEqual([
       { type: "role_preset_delete", sessionId: "sess-live", presetName: "cheap" },
@@ -301,12 +305,12 @@ describe("BuiltInRolesSettings", () => {
     const send = makeSend();
     seedConfig(sampleConfig);
     const { getByTestId } = render(wrap(<BuiltInRolesSettings />, send.fn));
-    fireEvent.click(getByTestId("roles-preset-save-new"));
+    fireEvent.click(getByTestId("roles-preset-new"));
     const input = getByTestId("roles-preset-name-input") as HTMLInputElement;
     fireEvent.change(input, { target: { value: "experiment" } });
     fireEvent.keyDown(input, { key: "Enter" });
     expect(send.messages).toEqual([
-      { type: "role_preset_save", sessionId: "sess-live", presetName: "experiment" },
+      { type: "role_preset_save", sessionId: "sess-live", presetName: "experiment", fromPreset: "default" },
     ]);
   });
 
@@ -717,72 +721,40 @@ describe("BuiltInRolesSettings", () => {
       expect(getByTestId("roles-row-architect-dirty")).toBeTruthy();
     });
 
-    it("preset Load while dirty prompts; cancel preserves pending", () => {
+    it("Use this preset while dirty is disabled: no confirm, nothing dropped or dispatched", () => {
       const send = makeSend();
       seedConfig(sampleConfig);
       const orig = window.confirm;
-      (window as any).confirm = () => false;
+      let prompted = false;
+      (window as any).confirm = () => { prompted = true; return true; };
       try {
-        const { getByTestId } = render(
-          wrap(<BuiltInRolesSettings />, send.fn),
-        );
+        const { getByTestId } = render(wrap(<BuiltInRolesSettings />, send.fn));
         fireEvent.click(getByTestId("roles-row-architect"));
         fireEvent.click(getByTestId("roles-model-option-openai/gpt-4o"));
-        fireEvent.click(getByTestId("roles-preset-load-cheap"));
-        // No dispatch — user cancelled
+        fireEvent.click(getByTestId("roles-preset-tab-cheap"));
+        const use = getByTestId("roles-preset-use") as HTMLButtonElement;
+        expect(use.disabled).toBe(true);
+        fireEvent.click(use);
         expect(send.messages).toEqual([]);
-        // Dirty marker preserved
+        expect(prompted).toBe(false);
+        fireEvent.click(getByTestId("roles-preset-tab-default"));
         expect(getByTestId("roles-row-architect-dirty")).toBeTruthy();
       } finally {
         window.confirm = orig;
       }
     });
 
-    it("preset Load while dirty confirms; confirm clears pending and dispatches", () => {
+    it("`+` while dirty is disabled and does not flush a role_set", () => {
       const send = makeSend();
       seedConfig(sampleConfig);
-      const orig = window.confirm;
-      (window as any).confirm = () => true;
-      try {
-        const { getByTestId, queryByTestId } = render(
-          wrap(<BuiltInRolesSettings />, send.fn),
-        );
-        fireEvent.click(getByTestId("roles-row-architect"));
-        fireEvent.click(getByTestId("roles-model-option-openai/gpt-4o"));
-        fireEvent.click(getByTestId("roles-preset-load-cheap"));
-        expect(send.messages).toEqual([
-          { type: "role_preset_load", sessionId: "sess-live", presetName: "cheap" },
-        ]);
-        expect(queryByTestId("roles-row-architect-dirty")).toBeNull();
-      } finally {
-        window.confirm = orig;
-      }
-    });
-
-    it("preset Save while dirty dispatches role_set first then role_preset_save", () => {
-      const send = makeSend();
-      seedConfig(sampleConfig);
-      const { getByTestId } = render(
-        wrap(<BuiltInRolesSettings />, send.fn),
-      );
-      // Stage a pick
+      const { getByTestId } = render(wrap(<BuiltInRolesSettings />, send.fn));
       fireEvent.click(getByTestId("roles-row-architect"));
       fireEvent.click(getByTestId("roles-model-option-openai/gpt-4o"));
-      // Hint should appear before user confirms preset name
-      fireEvent.click(getByTestId("roles-preset-save-new"));
-      expect(getByTestId("roles-preset-save-dirty-hint")).toBeTruthy();
-      // Type a name and confirm
-      const input = getByTestId("roles-preset-name-input") as HTMLInputElement;
-      fireEvent.change(input, { target: { value: "hybrid" } });
-      fireEvent.keyDown(input, { key: "Enter" });
-      // role_set dispatched FIRST, then role_preset_save
-      expect(send.messages.length).toBe(2);
-      expect((send.messages[0] as any).type).toBe("role_set");
-      expect((send.messages[1] as any)).toEqual({
-        type: "role_preset_save",
-        sessionId: "sess-live",
-        presetName: "hybrid",
-      });
+      const plus = getByTestId("roles-preset-new") as HTMLButtonElement;
+      expect(plus.disabled).toBe(true);
+      expect(plus.getAttribute("title")).toBe("Save or discard first");
+      fireEvent.click(plus);
+      expect(send.messages).toEqual([]);
     });
   });
 });
@@ -851,7 +823,9 @@ describe("BuiltInRolesSettings — thinking level", () => {
     const { getByTestId } = render(wrap(<BuiltInRolesSettings />, send.fn));
     fireEvent.click(getByTestId("roles-row-architect"));
     fireEvent.click(getByTestId("roles-level-option-high"));
-    expect(getByTestId("roles-row-architect").querySelector("[data-role-ref-level]")?.textContent).toContain("high");
+    // The level lives only inside the selector (no chip on the row).
+    expect(getByTestId("roles-select-architect").querySelector("[data-level]")?.getAttribute("data-level")).toBe("high");
+    expect(getByTestId("roles-row-architect").querySelector("[data-role-ref-level]")).toBeNull();
     expect(getByTestId("roles-row-architect-dirty")).toBeTruthy();
     expect(send.messages).toEqual([]);
   });
@@ -893,7 +867,7 @@ describe("BuiltInRolesSettings — thinking level", () => {
     const { getByTestId, queryByTestId } = render(wrap(<BuiltInRolesSettings />));
     fireEvent.click(getByTestId("roles-row-architect"));
     fireEvent.click(getByTestId("roles-model-option-openai/gpt-4o"));
-    expect(getByTestId("roles-row-architect").querySelector("[data-role-ref-level]")?.textContent).toContain("high");
+    expect(getByTestId("roles-select-architect").querySelector("[data-level]")?.getAttribute("data-level")).toBe("high");
     expect(queryByTestId("roles-level-drop-notice")).toBeNull();
   });
 
@@ -1122,7 +1096,8 @@ describe("BuiltInRolesSettings — retro-ux presentation", () => {
     const r = render(wrap(<BuiltInRolesSettings />));
     const fast = r.getByTestId("roles-row-fast");
     expect(fast.textContent).toContain("@fast");
-    expect(fast.querySelector("[data-role-ref-level]")?.textContent).toContain("low");
+    expect(fast.querySelector("[data-role-ref-level]")).toBeNull(); // level only inside the selector
+    expect(r.getByTestId("roles-select-fast").querySelector("[data-level]")?.getAttribute("data-level")).toBe("low");
     expect(r.getByTestId("roles-select-fast").getAttribute("data-value")).toBe("anthropic/claude-3-7-sonnet");
     const research = r.getByTestId("roles-row-research");
     expect(r.getByTestId("roles-select-research").textContent).toContain("Use default model");
@@ -1173,5 +1148,86 @@ describe("BuiltInRolesSettings — retro-ux presentation", () => {
     expect(notice.className).toContain("--severity-warning-bg");
     expect(notice.querySelector("svg")).toBeTruthy();
     expect(notice.textContent).not.toMatch(/⚠/);
+  });
+});
+
+// See change: settings-hotfix (item 7) — one grid, HelpTip, no level chip / "Own model".
+describe("role rows grid (S12)", () => {
+  beforeEach(() => seedConfig({}));
+  afterEach(() => {
+    cleanup();
+    seedConfig({});
+  });
+  const gridConfig = {
+    roles: {
+      planning: "anthropic/claude-3-7-sonnet",
+      vision: "",
+      "propose-review-1": "anthropic/claude-3-7-sonnet:low",
+    },
+    presets: [],
+    activePreset: null,
+    builtinRoleNames: ["planning", "vision"],
+    models: sampleConfig.models,
+  };
+
+  // test-plan #R14
+  it("reserves the remove cell, truncates long names with a tooltip, no chip/pill, HelpTip opens", () => {
+    seedConfig(gridConfig);
+    const r = render(wrap(<BuiltInRolesSettings />));
+    expect(r.queryByTestId("roles-row-planning-remove")).toBeNull();
+    expect(r.getByTestId("roles-row-planning-remove-slot").children).toHaveLength(0);
+    const name = r.getByTestId("roles-row-propose-review-1");
+    expect(name.getAttribute("title")).toBe("@propose-review-1");
+    expect(name.className).toContain("truncate");
+    expect(name.className).toContain("whitespace-nowrap");
+    const row = r.getByTestId("roles-row-wrap-propose-review-1");
+    expect(row.querySelector("[data-role-ref-level]")).toBeNull();
+    expect(r.container.textContent).not.toContain("Own model");
+    expect(row.textContent).not.toContain(":low");
+    const help = r.getByLabelText("About @vision");
+    help.focus();
+    fireEvent.click(help);
+    expect(r.getByTestId("roles-row-vision-help-tip").textContent).toContain("Reads screenshots");
+  });
+
+  it("custom role help reads the custom-role copy", () => {
+    seedConfig(gridConfig);
+    const r = render(wrap(<BuiltInRolesSettings />));
+    fireEvent.click(r.getByLabelText("About @propose-review-1"));
+    expect(r.getByTestId("roles-row-propose-review-1-help-tip").textContent).toBe(
+      "Custom role. Flows and agents ask for it as @propose-review-1.",
+    );
+  });
+
+  // test-plan #R13
+  it("custom role remove/add on a non-active tab keep today's handlers", () => {
+    const send = makeSend();
+    seedConfig({
+      roles: { planning: "anthropic/claude-3-7-sonnet", decision: "anthropic/claude-3-7-sonnet" },
+      presets: [
+        { name: "Anthropic", roles: { planning: "anthropic/claude-3-7-sonnet", decision: "anthropic/claude-3-7-sonnet" } },
+        { name: "Proxy", roles: { planning: "openai/gpt-4o", decision: "openai/gpt-4o" } },
+      ],
+      activePreset: "Anthropic",
+      builtinRoleNames: ["planning"],
+      models: sampleConfig.models,
+    });
+    const orig = window.confirm;
+    (window as any).confirm = () => true;
+    try {
+      const r = render(wrap(<BuiltInRolesSettings />, send.fn));
+      fireEvent.click(r.getByTestId("roles-preset-tab-Proxy"));
+      fireEvent.click(r.getByTestId("roles-row-decision-remove"));
+      expect(send.messages).toEqual([{ type: "role_remove", sessionId: "sess-live", role: "decision" }]);
+      send.messages.length = 0;
+      fireEvent.click(r.getByTestId("roles-add-custom"));
+      fireEvent.change(r.getByTestId("roles-add-custom-input"), { target: { value: "review-x" } });
+      fireEvent.click(r.getByTestId("roles-add-custom-confirm"));
+      fireEvent.click(r.getByTestId("roles-model-option-openai/gpt-4o-mini"));
+      expect(r.getByTestId("roles-row-review-x-dirty")).toBeTruthy();
+      expect(send.messages).toEqual([]);
+    } finally {
+      window.confirm = orig;
+    }
   });
 });

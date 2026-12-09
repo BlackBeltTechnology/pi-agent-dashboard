@@ -645,3 +645,84 @@ describe("resolveNamingModel — @naming → @fast", () => {
     expect(DEFAULT_ROLE_NAMES).toContain("naming");
   });
 });
+
+// See change: settings-hotfix (D3) — preset write field.
+describe("roles:set preset / roles:preset-save fromPreset (settings-hotfix)", () => {
+  const seed = () =>
+    writeFileSync(
+      CONFIG(),
+      JSON.stringify({
+        roles: { vision: "anthropic/haiku" },
+        rolePresets: [
+          { name: "Anthropic", roles: { vision: "anthropic/haiku" } },
+          { name: "Proxy", roles: { vision: "proxy/haiku" } },
+        ],
+        activePreset: "Anthropic",
+      }),
+    );
+  const fire = async (ev: string, d: any) => {
+    const { pi } = makeFakePi();
+    activate(pi);
+    await pi.events.emit(ev, d);
+    return d;
+  };
+  const preset = (n: string) => readFile().rolePresets.find((p: any) => p.name === n);
+
+  it("R1: non-active preset write leaves live roles and activePreset", async () => {
+    seed();
+    const d = await fire("roles:set", { role: "vision", modelId: "proxy/x", preset: "Proxy" });
+    expect(d.success).toBe(true);
+    expect(preset("Proxy").roles.vision).toBe("proxy/x");
+    expect(readFile().roles.vision).toBe("anthropic/haiku");
+    expect(preset("Anthropic").roles.vision).toBe("anthropic/haiku");
+    expect(readFile().activePreset).toBe("Anthropic");
+  });
+
+  it("R1: active preset write updates live and mirror", async () => {
+    seed();
+    await fire("roles:set", { role: "vision", modelId: "anthropic/opus", preset: "Anthropic" });
+    expect(readFile().roles.vision).toBe("anthropic/opus");
+    expect(preset("Anthropic").roles.vision).toBe("anthropic/opus");
+    expect(preset("Proxy").roles.vision).toBe("proxy/haiku");
+  });
+
+  it("R1: absent preset keeps today's live + active-mirror write", async () => {
+    seed();
+    await fire("roles:set", { role: "vision", modelId: "anthropic/opus" });
+    expect(readFile().roles.vision).toBe("anthropic/opus");
+    expect(preset("Anthropic").roles.vision).toBe("anthropic/opus");
+    expect(preset("Proxy").roles.vision).toBe("proxy/haiku");
+  });
+
+  it("R2: unknown preset / existing-name or unknown fromPreset fail without writing", async () => {
+    seed();
+    const before = readFileSync(CONFIG(), "utf-8");
+    expect((await fire("roles:set", { role: "vision", modelId: "a/b", preset: "Missing" })).success).toBe(false);
+    expect((await fire("roles:preset-save", { name: "Anthropic", fromPreset: "Proxy" })).success).toBe(false);
+    expect((await fire("roles:preset-save", { name: "New", fromPreset: "Missing" })).success).toBe(false);
+    expect(readFileSync(CONFIG(), "utf-8")).toBe(before);
+  });
+
+  it("R3: activePreset flipped on disk is read at write time", async () => {
+    seed();
+    const raw = JSON.parse(readFileSync(CONFIG(), "utf-8"));
+    raw.activePreset = "Proxy";
+    raw.roles = { vision: "proxy/haiku" };
+    writeFileSync(CONFIG(), JSON.stringify(raw));
+    await fire("roles:set", { role: "vision", modelId: "anthropic/opus", preset: "Anthropic" });
+    expect(preset("Anthropic").roles.vision).toBe("anthropic/opus");
+    expect(readFile().roles.vision).toBe("proxy/haiku");
+    expect(preset("Proxy").roles.vision).toBe("proxy/haiku");
+    expect(readFile().activePreset).toBe("Proxy");
+  });
+
+  it("R4: fromPreset copies that preset; absent snapshots live; active+live unchanged", async () => {
+    seed();
+    await fire("roles:preset-save", { name: "Proxy 2", fromPreset: "Proxy" });
+    await fire("roles:preset-save", { name: "Snap" });
+    expect(preset("Proxy 2").roles.vision).toBe("proxy/haiku");
+    expect(preset("Snap").roles).toEqual({ vision: "anthropic/haiku" });
+    expect(readFile().activePreset).toBe("Anthropic");
+    expect(readFile().roles).toEqual({ vision: "anthropic/haiku" });
+  });
+});

@@ -250,4 +250,32 @@ test.describe("settings shell", () => {
     await expect(page.getByTestId("settings-load-error")).toHaveCount(0);
     expect(errors).toEqual([]);
   });
+
+  test("N4: a port change + Save shows the header restart pill on every page; Restart now POSTs /api/restart once; no Esc hint", async ({ page }) => {
+    await gotoDashboard(page, "/");
+    const restarts: string[] = [];
+    await page.route("**/api/restart", (route) => {
+      restarts.push(route.request().method());
+      return route.fulfill({ json: { ok: true } });
+    });
+    await pushRoute(page, "/settings/server");
+    await expect(page.getByTestId("settings-nav-rail")).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId("settings-esc-hint")).toHaveCount(0);
+    await expect(page.getByTestId("settings-restart-pill")).toHaveCount(0);
+
+    const port = page.getByTestId("server-web-port").locator("input").first();
+    const current = Number(await port.inputValue());
+    await port.fill(String(current === 18000 ? 18001 : 18000));
+    await page.getByTestId("save-btn").click();
+    await expect(page.getByTestId("settings-restart-pill")).toBeVisible({ timeout: 20_000 });
+
+    await page.getByTestId("settings-nav-rail").getByTestId("nav-chat").click();
+    await expect(page).toHaveURL(/\/settings\/chat$/);
+    const pill = page.getByTestId("settings-restart-pill");
+    await expect(pill).toContainText("Dashboard restart needed");
+    await pill.getByRole("button", { name: "Restart now" }).click();
+    await expect.poll(() => restarts.length).toBe(1);
+    expect(restarts).toEqual(["POST"]);
+    await expect(page.getByTestId("settings-esc-hint")).toHaveCount(0);
+  });
 });

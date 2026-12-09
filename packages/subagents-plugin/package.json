@@ -170,7 +170,25 @@
         "@blackbelt-technology/pi-dashboard-subagents": ">=0.7.0"
       }
     },
-    "bridge": "./src/bridge/index.ts"
+    "bridge": "./src/bridge/index.ts",
+    "searchEntries": [
+      {
+        "label": "Share the parent conversation",
+        "configKey": "inheritContext",
+        "keywords": [
+          "inherit"
+        ]
+      },
+      {
+        "label": "Max parallel subagents",
+        "configKey": "maxConcurrent",
+        "keywords": [
+          "concurrency",
+          "parallel",
+          "queue"
+        ]
+      }
+    ]
   },
   "peerDependencies": {
     "fastify": "^5.0.0",

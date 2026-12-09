@@ -16,13 +16,23 @@ import { broadcast, mockFetch, node, okGraph, Probe, ref, response, star, useAtl
 const { Shell, ws } = useAtlasHarness();
 
 describe("AtlasSummary", () => {
-  it("shows counts and top-5 hubs by degree (#E30)", async () => {
-    okGraph(star());
-    render(<Shell><AtlasSummary scope="project" cwd="/repo" /></Shell>);
-    await screen.findByTestId("skill-atlas-summary");
-    const hubs = screen.getAllByTestId(/^skill-atlas-hub-/).map((b) => b.getAttribute("data-testid"));
-    expect(hubs[0]).toBe("skill-atlas-hub-plan-proposal");
-    expect(hubs).toHaveLength(5);
+  it("is one compact row: counts + scope, refresh, one Open atlas; no legend, chips or badge (#H7)", async () => {
+    const skills = Array.from({ length: 51 }, (_, i) => node(`skill-${String(i).padStart(2, "0")}`, 1));
+    const links = skills.flatMap((sk, i) => [1, 2, 3, 4].map((k) => ref(sk.id, skills[(i + k) % 51].id))).slice(0, 167);
+    const f = okGraph(response(skills, links));
+    render(<Shell><AtlasSummary scope="global" /></Shell>);
+    const row = await screen.findByTestId("skill-atlas-summary");
+    expect(row.textContent).toContain("Every skill pi loads, as a relation graph");
+    expect(row.textContent).toContain("51 skills · 167 links · global");
+    expect(within(row).getAllByRole("button", { name: /Open atlas/ })).toHaveLength(1);
+    expect(within(row).getByRole("button", { name: /Open atlas/ }).textContent).toBe("Open atlas →");
+    expect(screen.queryByTestId("skill-atlas-legend")).toBeNull();
+    expect(screen.queryAllByTestId(/^skill-atlas-hub-/)).toHaveLength(0);
+    expect(screen.queryByTestId("skill-atlas-scope")).toBeNull();
+    expect(row.textContent).not.toContain("Most connected");
+    const before = f.mock.calls.length;
+    fireEvent.click(within(row).getByRole("button", { name: "Refresh" }));
+    await waitFor(() => expect(f.mock.calls.length).toBeGreaterThan(before));
   });
 
   it("renders nothing for an empty scope (#E30)", async () => {
@@ -51,6 +61,24 @@ describe("AtlasSummary", () => {
 });
 
 describe("SkillAtlasPage", () => {
+  it("shows the relation legend and exactly five most-connected chips, descending (#H7)", async () => {
+    okGraph(star());
+    render(<Shell path="/atlas"><SkillAtlasPage scope="global" onBack={() => {}} /></Shell>);
+    const legend = await screen.findByTestId("skill-atlas-legend");
+    const entries = within(legend).getAllByRole("listitem");
+    expect(entries).toHaveLength(3);
+    expect(entries[0].textContent).toContain("6");
+    expect(entries[1].textContent).toContain("0");
+    const chips = screen.getAllByTestId(/^skill-atlas-hub-/);
+    expect(chips).toHaveLength(5);
+    expect(chips[0].getAttribute("data-testid")).toBe("skill-atlas-hub-plan-proposal");
+    const degrees = chips.map((c) => Number(c.textContent?.match(/(\d+)\s*$/)?.[1]));
+    expect(degrees).toEqual([...degrees].sort((x, y) => y - x));
+    fireEvent.click(chips[0]);
+    fireEvent.click(screen.getByRole("tab", { name: "Cards" }));
+    expect((await screen.findByTestId("skill-atlas-showing")).textContent).toContain("Showing 6 of 91");
+  });
+
   it("1-hop focus hides cards and shows 'Showing 6 of 91' (#E27)", async () => {
     okGraph(star());
     render(<Shell path="/folder/x/atlas?sel=plan-proposal&hops=1"><SkillAtlasPage scope="project" cwd="/repo" onBack={() => {}} /></Shell>);

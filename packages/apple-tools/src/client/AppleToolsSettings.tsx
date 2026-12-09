@@ -362,6 +362,7 @@ export function AppleToolsSettings() {
       {isMac && (
         <>
           <TextField
+            configKey="imcpServerPath"
             label="iMCP server path"
             hint="Change this only if iMCP is installed somewhere other than Applications."
             mono

@@ -137,6 +137,9 @@ interface Props {
   onSeekToCard?: (sessionId: string) => void;
   contextUsageMap?: Map<string, ContextUsageInfo>;
   openspecMap?: Map<string, OpenSpecData>;
+  /** Settings preview only: a fixed init status for every folder, in place of the probe's answer
+   *  (so the Setup banner has example data). See change: settings-hotfix (4.4). */
+  previewInitStatus?: WorktreeInitStatus;
   /** Fleet-level ABSENT-offer switch from dashboard config
    *  (`openspec.offerInitialization`, default `true`). Suppresses the folder
    *  section's Initialize offer everywhere; BROKEN/STALE/READY keep rendering.
@@ -438,7 +441,7 @@ function ToggleButton({
   );
 }
 
-export function SessionList({ sessions, selectedId, onSelect: onSelectProp, revealRequest, onSeekToCard, contextUsageMap, openspecMap, openspecOfferInitialization, openspecEnabled, folderGitMap, openspecGroupsMap, sessionOrderMap, onReorderSessions, onSendPrompt, onOpenSpecRefresh, onAttachProposal, onDetachProposal, onReplaceProposal, onBulkArchive, onReadArtifact, onOpenDirectorySettings, onRename, onShutdown, onResume, onResumeKeepPosition, onArchiveSession, onUnarchiveSession, archivedCountMap, archiveKeyPlatform, onSpawnSession, spawningCwds, addSpawningCwd, clearSpawningCwd, spawnResult, onSpawnResultSeen, pinnedDirectories, onPinDirectory, onOpenPinDialog, onUnpinDirectory, onReorderPinnedDirs, onReorderWorkspaces, onReorderWorkspaceFolders, onMoveFolderToWorkspace, workspaces, collapsedGroups, onSetFolderCollapsed, expandedGroups, onSetFolderExpanded, folderListMode: configuredFolderListMode, folderAttentionPeek = true, groupByPrefs, onSetFolderGroupBy, onSetLaneCollapsed, onCreateWorkspace, onRenameWorkspace, onDeleteWorkspace, onSetWorkspaceCollapsed, onAddFolderToWorkspace, onRemoveFolderFromWorkspace, onKillTerminal, onRenameTerminal, onCollapseSidebar, commandsMap, onKillProcess, onSetProcessDrawer, onRemoveTagGlobally, inflightBashMap, historyPhaseMap, onAbortTool, onOpenSpecs, onOpenArchive, onOpenBoard, headerExtra, errorSessionIds, retrySessionIds, retryAttemptMap, noticeSessionIds, spawnErrors, onDismissSpawnError, resumeErrors, onDismissResumeError, gitWorktreeEnabled: gitWorktreeEnabledProp, endedTotalsMap, pagedCount, lookupOnlyIds, pageReplyGen, pageExhausted, connected, onSessionsPage }: Props) {
+export function SessionList({ sessions, selectedId, onSelect: onSelectProp, revealRequest, onSeekToCard, contextUsageMap, openspecMap, previewInitStatus, openspecOfferInitialization, openspecEnabled, folderGitMap, openspecGroupsMap, sessionOrderMap, onReorderSessions, onSendPrompt, onOpenSpecRefresh, onAttachProposal, onDetachProposal, onReplaceProposal, onBulkArchive, onReadArtifact, onOpenDirectorySettings, onRename, onShutdown, onResume, onResumeKeepPosition, onArchiveSession, onUnarchiveSession, archivedCountMap, archiveKeyPlatform, onSpawnSession, spawningCwds, addSpawningCwd, clearSpawningCwd, spawnResult, onSpawnResultSeen, pinnedDirectories, onPinDirectory, onOpenPinDialog, onUnpinDirectory, onReorderPinnedDirs, onReorderWorkspaces, onReorderWorkspaceFolders, onMoveFolderToWorkspace, workspaces, collapsedGroups, onSetFolderCollapsed, expandedGroups, onSetFolderExpanded, folderListMode: configuredFolderListMode, folderAttentionPeek = true, groupByPrefs, onSetFolderGroupBy, onSetLaneCollapsed, onCreateWorkspace, onRenameWorkspace, onDeleteWorkspace, onSetWorkspaceCollapsed, onAddFolderToWorkspace, onRemoveFolderFromWorkspace, onKillTerminal, onRenameTerminal, onCollapseSidebar, commandsMap, onKillProcess, onSetProcessDrawer, onRemoveTagGlobally, inflightBashMap, historyPhaseMap, onAbortTool, onOpenSpecs, onOpenArchive, onOpenBoard, headerExtra, errorSessionIds, retrySessionIds, retryAttemptMap, noticeSessionIds, spawnErrors, onDismissSpawnError, resumeErrors, onDismissResumeError, gitWorktreeEnabled: gitWorktreeEnabledProp, endedTotalsMap, pagedCount, lookupOnlyIds, pageReplyGen, pageExhausted, connected, onSessionsPage }: Props) {
   const { t } = useI18n();
   // UI preference flag, default-on. Gates folder `+Worktree` and per-change
   // `⥂2+` buttons. See change: openspec-worktree-spawn-button.
@@ -2245,7 +2248,7 @@ export function SessionList({ sessions, selectedId, onSelect: onSelectProp, reve
               (below the git row) and the folder actions menu's Project setup
               tally. A component owner keeps the hook out of this map callback.
               See change: add-folder-action-banner. */}
-          <FolderInitScope cwd={group.cwd} sessions={group.sessions} isProjectRoot={isProjectRoot}>{({ status: initStatus, refetch: refetchInit }) => (<>
+          <FolderInitScope cwd={group.cwd} sessions={group.sessions} isProjectRoot={isProjectRoot} fixedStatus={previewInitStatus}>{({ status: initStatus, refetch: refetchInit }) => (<>
           {/* Whole header row is clickable to open the directory home page —
               same affordance as clicking a session card selects its session.
               Collapse/expand lives solely on the chevron in the drag gutter
@@ -2433,7 +2436,7 @@ export function SessionList({ sessions, selectedId, onSelect: onSelectProp, reve
               name row, where it truncated the folder name (mockup F1).
               See change: session-list-group-by. */}
           <div className="mt-1 min-w-0 flex items-center gap-2">
-            <div className="min-w-0 flex-1">
+            <div data-card-part="folder-git" className="min-w-0 flex-1">
               {showFolderGit && (
               <GroupGitInfo
                 sessions={group.sessions}
@@ -3494,15 +3497,17 @@ function FolderInitScope({
   cwd,
   sessions,
   isProjectRoot,
+  fixedStatus,
   children,
 }: {
   cwd: string;
   sessions: ReadonlyArray<{ id: string; status: string }>;
   isProjectRoot: boolean;
+  fixedStatus?: WorktreeInitStatus;
   children: (s: { status: WorktreeInitStatus | null; refetch: () => void }) => React.ReactNode;
 }) {
   const { status, refetch } = useInitStatus(cwd, { sessions, isProjectRoot });
-  return <>{children({ status, refetch })}</>;
+  return <>{children({ status: fixedStatus ?? status, refetch })}</>;
 }
 
 /**

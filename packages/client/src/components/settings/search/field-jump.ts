@@ -15,6 +15,13 @@ const timers = new WeakMap<Element, ReturnType<typeof setTimeout>>();
 /** The element for `target` on the open page, or null (not rendered yet / inside a closed block). */
 function locateField(target: FieldTarget, root: ParentNode = document): HTMLElement | null {
   const scope = root.querySelector('[data-testid="settings-content"]') ?? root;
+  // Plugin entry: exact string comparison on `data-config-key`; the (untrusted) key never builds a selector.
+  if (target.configKey !== undefined) {
+    for (const el of scope.querySelectorAll<HTMLElement>("[data-config-key]")) {
+      if (el.getAttribute("data-config-key") === target.configKey) return el;
+    }
+    return null;
+  }
   if (ID_RE.test(target.id)) {
     const byId = scope.querySelector<HTMLElement>(`[data-testid="${target.id}"]`);
     if (byId) return byId;

@@ -2269,6 +2269,8 @@ export interface RoleSetBrowserMessage {
   sessionId: string;
   role: string;
   modelId: string;
+  /** Stored preset to write (settings-hotfix D3); absent = today's live path. */
+  preset?: string;
 }
 
 export interface RolePresetLoadBrowserMessage {
@@ -2281,6 +2283,8 @@ export interface RolePresetSaveBrowserMessage {
   type: "role_preset_save";
   sessionId: string;
   presetName: string;
+  /** Copy this stored preset instead of the live roles (settings-hotfix D3). */
+  fromPreset?: string;
 }
 
 export interface RolePresetDeleteBrowserMessage {

@@ -73,6 +73,8 @@ export interface PluginRow {
   dependsOn?: string[];
   /** Plugin ids that transitively depend on this plugin (computed). */
   dependents?: string[];
+  /** Validated manifest `searchEntries` (plain text; settings search). See change: settings-hotfix. */
+  searchEntries?: Array<{ label: string; configKey?: string; keywords?: string[] }>;
   status: PluginRowStatus | null;
 }
 

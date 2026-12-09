@@ -203,6 +203,7 @@ export function QuotaSettings() {
   return (
     <section data-testid="quota-settings" className="space-y-3 text-xs text-[var(--text-secondary)]">
       <ToggleField
+        configKey="enableQuota"
         label={t("enableQuota", undefined, "Check quotas")}
         hint={t(
           "enableQuotaHint",
@@ -248,6 +249,7 @@ export function QuotaSettings() {
           the client cannot reach the server tree). Off by default. */}
       <SettingsGroup title={t("retryLegend", undefined, "Retries")} testId="quota-retry">
         <ToggleField
+          configKey="retryEnable"
           label={t("retryEnable", undefined, "Retry failed checks")}
           hint={t("retryEnableHint", undefined, "On HTTP 429/5xx, timeouts and network errors.")}
           value={!!retry.enabled}
@@ -255,6 +257,7 @@ export function QuotaSettings() {
           testIds={{ control: "quota-retry-enabled" }}
         />
         <NumberField
+          configKey="retryMaxAttempts"
           label={t("retryMaxAttempts", undefined, "Max retries")}
           hint={t("retryMaxAttemptsHint", undefined, "0–5 retries after the first try.")}
           error={maxAttemptsError}
@@ -266,6 +269,7 @@ export function QuotaSettings() {
           testIds={{ control: "quota-retry-maxAttempts" }}
         />
         <NumberField
+          configKey="retryBaseDelay"
           label={t("retryBaseDelay", undefined, "First wait")}
           unit={unitMs}
           hint={t("retryBaseDelayHint", undefined, "Doubles after each retry. 100–10000.")}
@@ -278,6 +282,7 @@ export function QuotaSettings() {
           testIds={{ control: "quota-retry-baseDelayMs" }}
         />
         <NumberField
+          configKey="retryMaxDelay"
           label={t("retryMaxDelay", undefined, "Longest wait")}
           unit={unitMs}
           hint={t("retryMaxDelayHint", undefined, "The wait never grows past this. 100–60000.")}

@@ -18,6 +18,8 @@ export interface SearchEntry {
   /** Config key shown as a code chip and matched by name. */
   key?: string;
   kw: string[];
+  /** Plugin entry: `data-config-key` of the field to jump to (exact match, never a selector). */
+  configKey?: string;
 }
 
 const E = (id: string, page: string, section: string, label: string, hint: string, key?: string, kw: string[] = []): SearchEntry => ({ id, page, section, label, hint, key, kw });
@@ -103,6 +105,31 @@ export function embeddedSearchEntries(embeds: ReadonlyMap<string, ReadonlyArray<
   const out: SearchEntry[] = [];
   for (const [page, sections] of embeds) {
     for (const s of sections) out.push(E(`embedded-plugin-${s.pluginId}`, page, s.title, s.title, "", undefined, [s.pluginId]));
+  }
+  return out;
+}
+
+/** The slice of a plugin row the search merge reads. */
+export interface PluginSearchRow {
+  id: string;
+  displayName: string;
+  status?: { enabled?: boolean; loaded?: boolean } | null;
+  searchEntries?: ReadonlyArray<{ label: string; configKey?: string; keywords?: string[] }>;
+}
+
+/**
+ * Index entries a plugin manifest declared (`searchEntries`), for loaded AND enabled plugins only.
+ * Text is kept as plain strings (rendered as text nodes). `pageKeyOf` places an embedded plugin on
+ * its host page; default is the add-on page `plugins/<id>`. See change: settings-hotfix (D2).
+ */
+export function pluginSearchEntries(rows: ReadonlyArray<PluginSearchRow>, pageKeyOf: (pluginId: string) => string = (id) => `plugins/${id}`): SearchEntry[] {
+  const out: SearchEntry[] = [];
+  for (const r of rows) {
+    if (!r.searchEntries?.length || r.status?.enabled !== true || r.status?.loaded !== true) continue;
+    const page = pageKeyOf(r.id);
+    r.searchEntries.forEach((e, i) => {
+      out.push({ id: `plugin-${r.id}-${i}`, page, section: r.displayName, label: e.label, hint: "", key: e.configKey, kw: e.keywords ?? [], configKey: e.configKey });
+    });
   }
   return out;
 }

@@ -58,7 +58,36 @@
       "piExtensions": [
         "context-mode"
       ]
-    }
+    },
+    "searchEntries": [
+      {
+        "label": "Search window (ms)",
+        "configKey": "search.windowMs"
+      },
+      {
+        "label": "Search soft cap",
+        "configKey": "search.maxResultsAfter"
+      },
+      {
+        "label": "Search hard block",
+        "configKey": "search.blockAfter"
+      },
+      {
+        "label": "Strict fetch",
+        "configKey": "fetch.strict"
+      },
+      {
+        "label": "Data directory",
+        "configKey": "storage.dir"
+      },
+      {
+        "label": "Time zone",
+        "configKey": "locale.timeZone",
+        "keywords": [
+          "tz"
+        ]
+      }
+    ]
   },
   "peerDependencies": {
     "fastify": "^5.0.0",

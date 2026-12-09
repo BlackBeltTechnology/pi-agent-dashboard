@@ -2,12 +2,14 @@
  * Settings search index + ranking (no DOM). Test names carry the tasks.md scenario id and the
  * test-plan row. See change: redesign-settings-ux-and-onboarding (tasks 9.1, 19.37, 19.38, 19.132).
  */
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { FOLDER_SETTINGS_PAGES } from "../../pages/folder-registry.js";
 import { SETTINGS_GROUPS, SETTINGS_PAGES } from "../../pages/registry.js";
 import type { RailModel } from "../../shell/rail-model.js";
 import { folderSearchPages, settingsSearchPages } from "../search-pages.js";
-import type { SearchEntry } from "../settings-index-data.js";
+import { pluginSearchEntries, SEARCH_ENTRIES, type SearchEntry } from "../settings-index-data.js";
 import { SEARCH_RESULT_CAP, searchSettings } from "../settings-search.js";
 
 const model = (addons: Array<{ id: string; label: string }> = []): RailModel => ({
@@ -86,3 +88,49 @@ describe("19.38 AE38 cap and rank", () => {
   });
 });
 
+
+// See change: settings-hotfix (test-plan #S6): plugin `searchEntries` merged for loaded, enabled plugins only.
+describe("plugin searchEntries merge (S6)", () => {
+  const subagents = JSON.parse(readFileSync(resolve(__dirname, "../../../../../../subagents-plugin/package.json"), "utf8"))["pi-dashboard-plugin"];
+  const row = (id: string, displayName: string, status: { enabled: boolean; loaded: boolean } | null, searchEntries?: unknown[]) => ({
+    id,
+    displayName,
+    status,
+    searchEntries: searchEntries as never,
+  });
+  const rows = [
+    row("subagents", "Subagents", { enabled: true, loaded: true }, subagents.searchEntries),
+    row("zebra-on", "Zebra On", { enabled: true, loaded: true }, [{ label: "Zebra knob", keywords: ["stripe"] }]),
+    row("zebra-off", "Zebra Off", { enabled: false, loaded: true }, [{ label: "Zebra knob" }]),
+    row("zebra-unloaded", "Zebra Unloaded", { enabled: true, loaded: false }, [{ label: "Zebra knob" }]),
+    row("plain", "Plain Addon", { enabled: true, loaded: true }),
+  ];
+  const ids = ["subagents", "zebra-on", "zebra-off", "zebra-unloaded", "plain"];
+  const p = pages(ids.map((id) => ({ id, label: rows.find((r) => r.id === id)?.displayName ?? id })));
+  const entries = [...SEARCH_ENTRIES, ...pluginSearchEntries(rows)];
+  const q = (s: string) => searchSettings(s, p, {}, entries);
+
+  it("finds the real Subagents entry under Add-on settings › Subagents with its key", () => {
+    const hit = find(q("inherit context"), "Share the parent conversation");
+    expect(hit?.heading).toBe("Add-on settings › Subagents");
+    expect(hit?.keyName).toBe("inheritContext");
+    expect(hit?.field?.configKey).toBe("inheritContext");
+    expect(hit?.pageKey).toBe("plugins/subagents");
+  });
+  it("finds another field by its key", () => {
+    expect(find(q("maxConcurrent"), "Max parallel subagents")?.field?.configKey).toBe("maxConcurrent");
+  });
+  it("keywords are case-insensitive", () => {
+    expect(find(q("INHERIT"), "Share the parent conversation")).toBeDefined();
+  });
+  it("an entry is searchable only for a loaded, enabled plugin", () => {
+    const heads = q("zebra").filter((h) => h.label === "Zebra knob").map((h) => h.pageKey);
+    expect(heads).toEqual(["plugins/zebra-on"]);
+  });
+  it("an add-on page with no entries is still found by title", () => {
+    expect(q("plain addon").some((h) => h.kind === "page" && h.pageKey === "plugins/plain")).toBe(true);
+  });
+  it("an entry without configKey has no field jump target", () => {
+    expect(find(q("zebra"), "Zebra knob")?.field).toBeUndefined();
+  });
+});

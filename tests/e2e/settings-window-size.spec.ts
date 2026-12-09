@@ -120,7 +120,8 @@ test.describe("settings window size", () => {
     const box = await dialog.boundingBox();
     expect(box).not.toBeNull();
     expect(box!.x).toBeGreaterThanOrEqual(280);
-    await expect(dialog.getByTestId("settings-esc-hint")).toHaveText("Esc to close");
+    // settings-hotfix: no Esc hint in the header any more (Esc still closes, below).
+    await expect(dialog.getByTestId("settings-esc-hint")).toHaveCount(0);
 
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.keyboard.press("Escape");

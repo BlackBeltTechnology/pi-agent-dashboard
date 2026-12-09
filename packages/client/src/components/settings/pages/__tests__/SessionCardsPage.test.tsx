@@ -74,7 +74,7 @@ describe("Session cards page", () => {
     expect(screen.getByText("OpenSpec change")).toBeTruthy();
     expect(screen.getByText("Git status")).toBeTruthy();
     expect(screen.getByText("Running processes")).toBeTruthy();
-    expect(screen.queryByText("OPENSPEC")).toBeNull();
+    expect(within(screen.getByTestId("card-sections-settings")).queryByText("OPENSPEC")).toBeNull();
     fireEvent.click(screen.getByRole("switch", { name: "Create buttons" }));
     expect(send).toHaveBeenCalledTimes(1);
     expect(send).toHaveBeenCalledWith({ type: "set_card_section_visibility", section: "folder-create", visible: false });
@@ -147,3 +147,54 @@ describe("Session cards page", () => {
     expect(screen.queryByTestId("settings-save-bar")).toBeNull();
   });
 });
+
+describe("Session cards page — live preview (#C3)", () => {
+  const pv = () => screen.getByTestId("pv-folder");
+
+  it("outlines the hovered or focused row's part, clears on leave, and a toggle alone outlines nothing", () => {
+    mount({ global: {}, folders: {} });
+    const tags = screen.getByTestId("card-row-tags");
+    expect(pv().querySelector('[data-card-part="tags"]')).not.toBeNull();
+    expect(pv().getAttribute("data-hl")).toBeNull();
+    fireEvent.mouseEnter(tags);
+    expect(pv().getAttribute("data-hl")).toBe("tags");
+    fireEvent.mouseLeave(tags);
+    expect(pv().getAttribute("data-hl")).toBeNull();
+    fireEvent.focus(within(tags).getByRole("switch"));
+    expect(pv().getAttribute("data-hl")).toBe("tags");
+    fireEvent.blur(within(tags).getByRole("switch"));
+    expect(pv().getAttribute("data-hl")).toBeNull();
+  });
+
+  it("toggling a row off without hovering outlines nothing", () => {
+    const { send } = mount({ global: {}, folders: {} });
+    fireEvent.click(within(screen.getByTestId("card-row-tags")).getByRole("switch"));
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(pv().getAttribute("data-hl")).toBeNull();
+  });
+
+  it("narrow: collapsing 'Live preview' hides the preview and keeps the rows", () => {
+    mount({ global: {}, folders: {} });
+    const toggle = screen.getByRole("button", { name: /Live preview/ });
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByTestId("pv-folder")).toBeNull();
+    expect(screen.getByTestId("card-row-tags")).toBeTruthy();
+  });
+
+  it("Folder settings: 'Git row' Hide drops the branch and the label names the folder", () => {
+    mount({ global: {}, folders: { [REPO]: { "folder-git": false } } }, { cwd: REPO, name: "pi-agent-dashboard" });
+    expect(screen.getByTestId("cards-preview-label").textContent).toBe("As in pi-agent-dashboard · example data");
+    expect(pv().querySelector('[data-testid="git-branch-btn"]')).toBeNull();
+  });
+
+  it("wide: the preview sits beside the rows, narrower than the rows column, with no collapse control", () => {
+    (window.matchMedia as unknown as ReturnType<typeof vi.fn>).mockImplementation((q: string) => ({ matches: q.includes("min-width"), media: q, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    mount({ global: {}, folders: {} });
+    expect(screen.queryByRole("button", { name: /Live preview/ })).toBeNull();
+    expect(screen.getByTestId("cards-layout").className).toContain("lg:grid-cols-");
+    expect(screen.getByTestId("cards-preview-col")).toBeTruthy();
+  });
+});
+

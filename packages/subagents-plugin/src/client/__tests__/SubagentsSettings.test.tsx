@@ -65,6 +65,14 @@ describe("SubagentsSettings", () => {
 		cleanup();
 	});
 
+	// See change: settings-hotfix (test-plan #S9): search jump targets.
+	it("carries the settings-search config keys on its fields", () => {
+		const { container } = renderInPluginContext();
+		const key = (k: string) => container.querySelector(`[data-config-key="${k}"]`);
+		expect(key("inheritContext")?.querySelector('[role="switch"]')).toBeTruthy();
+		expect(key("maxConcurrent")?.querySelector('input[type="number"]')).toBeTruthy();
+	});
+
 	it("renders the toggle checked when inheritContext is true", () => {
 		renderInPluginContext();
 		const checkbox = screen.getByRole("switch");

@@ -219,6 +219,7 @@ export function AgentBrowsingGroup({
       </Row>
 
       <SelectField
+        configKey="idleDisconnectMinutes"
         label={t("idleLabel", undefined, "Disconnect when idle")}
         hint={t("idleHelp", undefined, "Closes the agent's tabs and frees the browser when no session has used it.")}
         disabled={readOnly}
@@ -254,6 +255,7 @@ export function AgentBrowsingGroup({
       </Row>
 
       <ToggleField
+        configKey="openLiveViewOnConnect"
         label={t("liveViewLabel", undefined, "Live view")}
         hint={t("liveViewOption", undefined, "Open the browser tab in the session's pane when the agent connects")}
         disabled={readOnly}

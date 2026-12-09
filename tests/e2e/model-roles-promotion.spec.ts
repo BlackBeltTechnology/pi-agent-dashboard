@@ -121,9 +121,11 @@ test.describe("Model roles promotion (L3)", () => {
     const original = ((await (await page.request.get("/api/config")).json()) as { data?: { defaultModel?: string; defaultThinkingLevel?: string } }).data;
     const echoModel = (echo: string) => (echo.split(/\s+/).find((t) => t.includes("/")) ?? echo).replace(/:(off|minimal|low|medium|high|xhigh|max)$/, "");
 
-    const assign = async (which: "first" | "last"): Promise<string> => {
+    // Edits land on the VIEWED preset tab (settings-hotfix D3): pass `tab` to view another preset.
+    const assign = async (which: "first" | "last", tab?: string): Promise<string> => {
       await gotoSettings(page, "/settings/plugins/roles");
       await expect(page.getByTestId("roles-group-custom")).toBeVisible({ timeout: 30_000 });
+      if (tab) await page.getByTestId(`roles-preset-tab-${tab}`).click();
       if (!(await page.getByTestId(`roles-row-${DROLE}`).isVisible())) {
         await page.getByTestId("roles-add-custom").click();
         await page.getByTestId("roles-add-custom-input").fill(DROLE);
@@ -143,24 +145,29 @@ test.describe("Model roles promotion (L3)", () => {
       return ref;
     };
     const savePreset = async (name: string) => {
-      await page.getByTestId("roles-preset-save-new").click();
+      // `+` copies the viewed preset and selects the new tab; activation is "Use this preset".
+      await page.getByTestId("roles-preset-new").click();
       await page.getByTestId("roles-preset-name-input").fill(name);
       await page.getByTestId("roles-preset-save-confirm").click();
-      await expect(page.getByTestId(`roles-preset-load-${name}`)).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByTestId(`roles-preset-tab-${name}`)).toBeVisible({ timeout: 15_000 });
+    };
+    const usePreset = async (name: string) => {
+      await page.getByTestId(`roles-preset-tab-${name}`).click();
+      await page.getByTestId("roles-preset-use").click();
     };
 
     try {
       const a = await assign("first");
       await savePreset(PA);
-      const b = await assign("last");
+      await savePreset(PB); // copy of PA (still model `a`)
+      const b = await assign("last", PB); // edits stay in PB
       test.skip(a === b, "harness catalogue has a single model — cannot observe a change");
-      await savePreset(PB);
 
-      await page.getByTestId(`roles-preset-load-${PA}`).click();
+      await usePreset(PA);
       const put = await page.request.put("/api/config", { data: { defaultModel: `@${DROLE}`, defaultThinkingLevel: "" } });
       expect(put.ok()).toBeTruthy();
 
-      await page.getByTestId(`roles-preset-load-${PB}`).click();
+      await usePreset(PB);
       await expect
         .poll(async () => {
           const r = (await (await page.request.get("/api/roles")).json()) as { data?: Array<{ preset: string | null; active?: boolean }> };
@@ -181,8 +188,10 @@ test.describe("Model roles promotion (L3)", () => {
       });
       await gotoSettings(page, "/settings/plugins/roles").catch(() => {});
       for (const name of [PA, PB]) {
-        const del = page.getByTestId(`roles-preset-delete-${name}`);
-        if (await del.isVisible().catch(() => false)) await del.click();
+        const tab = page.getByTestId(`roles-preset-tab-${name}`);
+        if (!(await tab.isVisible().catch(() => false))) continue;
+        await tab.click();
+        await page.getByTestId(`roles-preset-delete-${name}`).click();
       }
       const remove = page.getByTestId(`roles-row-${DROLE}-remove`);
       if (await remove.isVisible().catch(() => false)) await remove.click();

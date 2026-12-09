@@ -1585,7 +1585,7 @@ export function SessionCard({
           user tags only — the OpenSpec phase is shown once, by the badge line
             (add-focus-mode-and-card-block-toggles). See change: add-session-tags. */}
       {showTags && (session.tags?.length ?? 0) > 0 ? (
-        <div className="mt-1 px-1">
+        <div data-card-part="tags" className="mt-1 px-1">
           <TagStrip tags={session.tags ?? []} />
         </div>
       ) : null}
@@ -1639,7 +1639,7 @@ export function SessionCard({
         // BROKEN / STALE keep the panel (reason + remediation) either way.
         if (!session.attachedProposal && !(disabled && readiness)) return null;
         return (
-          <SessionSubcard title={i18nT("session.subcardOpenspec", undefined, "OPENSPEC")}>
+          <SessionSubcard part="openspec" title={i18nT("session.subcardOpenspec", undefined, "OPENSPEC")}>
             {disabled && readiness && !showAttachmentTrace ? (
               <OpenSpecDisabledPanel
                 reason={readiness.reason ?? (readiness.state === "BROKEN" ? "cli-failed" : "missing-skills")}
@@ -1684,7 +1684,7 @@ export function SessionCard({
           See change: kb-row-on-worktree-session-card.
           See change: fix-slot-pill-legend-and-stale-overflow. */}
       {showKb && session.gitWorktree && (
-        <div className="mt-2.5 flex flex-col gap-2.5" data-testid="worktree-card-section-gap">
+        <div data-card-part="kb" className="mt-2.5 flex flex-col gap-2.5" data-testid="worktree-card-section-gap">
           <WorktreeCardSectionSlot folder={{ cwd: session.cwd }} />
         </div>
       )}
@@ -1910,7 +1910,7 @@ function ProcessSubcard({ activity, processes, onKill, onAbortTool, now, collaps
   }
 
   return (
-    <SessionSubcard title={i18nT("session.subcardProcess", undefined, "PROCESS")}>
+    <SessionSubcard part="process" title={i18nT("session.subcardProcess", undefined, "PROCESS")}>
       <CollapseSummary expanded={expanded} onToggle={onToggle} testId="process-summary-line">
         <Icon path={lineIcon} size={0.4} className={`${lineIconClass} flex-shrink-0`} />
         <span className="text-[var(--text-secondary)] truncate flex-1" title={primary?.command ?? lineText}>
@@ -2134,7 +2134,7 @@ function BadgeSubcard({
   const hasBadge = useSlotHasVisibleClaimsForSession("session-card-badge", session, isPluginVisible);
   if (!hasBadge) return null;
   return (
-    <SessionSubcard title={i18nT("session.subcardStatus", undefined, "STATUS")}>
+    <SessionSubcard part="status" title={i18nT("session.subcardStatus", undefined, "STATUS")}>
       <SessionCardBadgeSlot session={session} isPluginVisible={isPluginVisible} />
     </SessionSubcard>
   );
@@ -2148,7 +2148,7 @@ function MemorySubcard({ session }: { session: DashboardSession }) {
   const hasMemory = useSlotHasClaimsForSession("session-card-memory", session);
   if (!hasMemory) return null;
   return (
-    <SessionSubcard title={i18nT("session.subcardMemory", undefined, "MEMORY")}>
+    <SessionSubcard part="memory" title={i18nT("session.subcardMemory", undefined, "MEMORY")}>
       <SessionCardMemorySlot session={session} />
     </SessionSubcard>
   );
@@ -2177,7 +2177,7 @@ function DeclaredSectionSubcard({ section, session }: { section: DeclaredCardSec
   const hasClaims = useSlotHasVisibleClaimsForSession(slot, session, (pluginId) => pluginId === section.pluginId);
   if (!visible || !hasClaims) return null;
   return (
-    <SessionSubcard title={i18nT(`plugin.${section.pluginId}.cardSection.${section.id}`, undefined, section.label)}>
+    <SessionSubcard part={section.id} title={i18nT(`plugin.${section.pluginId}.cardSection.${section.id}`, undefined, section.label)}>
       <PluginCardSectionSlot slot={slot} pluginId={section.pluginId} session={session} />
     </SessionSubcard>
   );

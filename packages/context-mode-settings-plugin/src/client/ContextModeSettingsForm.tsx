@@ -266,6 +266,7 @@ function Field({
   const shared = {
     label: d.label,
     keyLabel: d.key,
+    configKey: d.key,
     hint: d.help,
     error: error ? t(`err_${error}`, undefined, error.replace(/_/g, " ")) : null,
     // The DEFAULT badge exists only while the value is unset; an override shows the reset control instead.

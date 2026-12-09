@@ -15,6 +15,7 @@ import { FOLDER_SETTINGS_PAGES } from "../pages/folder-registry.js";
 import { SETTINGS_GROUPS, SETTINGS_PAGES } from "../pages/registry.js";
 import { SettingsPanel } from "../SettingsPanel.js";
 import { folderSearchPages, settingsSearchPages } from "../search/search-pages.js";
+import { pluginSearchEntries, SEARCH_ENTRIES } from "../search/settings-index-data.js";
 import { type SearchHit, searchSettings } from "../search/settings-search.js";
 import { type PendingJump, useFieldJump } from "../search/use-field-jump.js";
 import { RailSearch } from "../shell/RailSearchBox.js";
@@ -391,5 +392,33 @@ describe("settings panel search", () => {
     fireEvent.click(screen.getByTestId("search-hit-setup-phone"));
     // Settings is mounted standalone here, so it re-routes itself; the app unmounts it on `/`.
     await waitFor(() => expect(push.mock.calls.some((c) => c[2] === "/?setup=phone")).toBe(true));
+  });
+});
+
+// See change: settings-hotfix (test-plan #S5): plugin entry text is untrusted and renders as text only.
+describe("plugin search entry text is plain text (S5)", () => {
+  it("shows a hostile label and keyword literally; no img or b element appears", () => {
+    const rows = [
+      {
+        id: "evil",
+        displayName: "Evil",
+        status: { enabled: true, loaded: true },
+        searchEntries: [{ label: "<img src=x onerror=alert(1)>", configKey: "k", keywords: ["<b>x</b>"] }],
+      },
+    ];
+    const pages = settingsSearchPages({ ...railModel(), addons: { label: "Add-on settings", items: [{ key: "plugins/evil", path: "/settings/plugins/evil", label: "Evil", icon: "", pluginId: "evil" }] } });
+    const entries = [...SEARCH_ENTRIES, ...pluginSearchEntries(rows)];
+    function Box() {
+      const [q, setQ] = useState("");
+      return <RailSearch query={q} onQueryChange={setQ} hits={q ? searchSettings(q, pages, {}, entries) : []} onPick={() => {}} />;
+    }
+    const { container } = render(<Box />);
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "img" } });
+    const list = screen.getByRole("listbox");
+    expect(list.textContent).toContain("<img src=x onerror=alert(1)>");
+    expect(list.querySelector("img, b")).toBeNull();
+    expect(container.querySelector("img[src='x']")).toBeNull();
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "<b>x</b>" } });
+    expect(container.querySelector("b")).toBeNull();
   });
 });
