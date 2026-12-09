@@ -1,34 +1,35 @@
 ---
-title: "Pi settings, instructions & library"
-description: "Edit pi's own settings and instruction files, and browse your agents, prompts and themes."
+title: "pi settings, instructions & library"
+description: "Edit pi's own settings and instruction files, and browse your skills, agents, prompts and themes."
 ---
 
 import Frame from '../../../components/Frame.astro';
 
 ## What it does
 
-These pages open pi's own configuration from the dashboard. **pi settings** is a form for pi's global settings file. **Instructions** lists your markdown instruction files so you can read and edit them. **Agents**, **Prompts** and **Themes** show the ones you have available as searchable cards.
+These pages open pi's own configuration from the dashboard. The **pi** page shows which pi version is used and gives you a form for pi's global settings file. **Agent instructions** lists the markdown rules pi reads at the start of every session, in every folder, so you can read and edit them. **Library** shows the skills, agents, prompt templates and terminal themes pi can load.
 
-<Frame name="settings-pi-settings" alt="The pi settings page with the Form and JSON tabs, a filter box and category buttons" />
+<Frame name="settings-pi-settings" alt="The pi page with the pi runtime, the Form and JSON tabs, a filter box and category buttons" />
 
 ## How to use it
 
-1. Open Settings and choose **pi settings** under *Pi*.
-2. Use the filter box to find a setting by name, key or description, or tick **Set or changed only** to see just the values that differ from the default. The category buttons jump to a group.
-3. Switch between **Form** and **JSON** if you prefer to edit the raw file.
+1. Open Settings and choose **pi** under *System*.
+2. **Pi runtime** names the pi version in use; **Change…** lets you pick another.
+3. Use the filter box to find a setting by name, key or description, or tick **Set or changed only** to see just the values that differ from the default. The category buttons jump to a group.
+4. Switch between **Form** and **JSON** if you prefer to edit the raw file. Saving reloads running sessions.
 
-### Instructions
+### Agent instructions
 
-Choose **Instructions** to see your markdown instruction files. Filter the list, then click a file to open it in the editor on the right.
+Choose **Agent instructions** under *Workspace* to see your instruction files on the left and an editor on the right. Click a file to open and edit it. When you have none yet, the page says so.
 
-<Frame name="settings-instructions" alt="The Instructions page with a file list and an editor area" />
+<Frame name="settings-instructions" alt="The Agent instructions page with an empty file list and no global instructions yet" />
 
-### Agents, prompts and themes
+### Library
 
-Each of these pages shows a grid of cards with a filter box and a badge for the scope, such as *global*. The refresh icon reloads the list. When nothing is installed yet, the page says so.
+Choose **Library** under *Extend*. Its tabs are **Skills**, **Agents**, **Prompts** and **Terminal themes**, each with a count. A tab lists what is available as rows with a filter box, a badge for the scope such as *global*, and a refresh icon that reloads the list. On the Skills tab you can switch a skill on or off, and **Open atlas** shows how your skills relate to each other. A tab with nothing installed says so.
 
-<Frame name="settings-library" alt="A library page showing the filter box and the scope badge" />
+<Frame name="settings-library" alt="The Library page on the Skills tab with the skill atlas and the list of skills" />
 
 ## Good to know
 
-- The settings you change here belong to pi, so they also apply to pi sessions started outside the dashboard.
+- The settings you change on the **pi** page belong to pi, so they also apply to pi sessions started outside the dashboard. A project's own settings file may override them.

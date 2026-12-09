@@ -1,5 +1,5 @@
 ---
-title: "Plugins & their settings"
+title: "Add-ons & their settings"
 description: "Switch add-ons on and off and adjust quota, cost, memory and context options."
 ---
 
@@ -7,37 +7,38 @@ import Frame from '../../../components/Frame.astro';
 
 ## What it does
 
-Many dashboard features are plugins. The **Plugins** page lists them all with an On/Off state, an **enable** checkbox and a gear that opens the plugin's own settings page. A plugin that needs something else installed first shows a notice with an **Install** button.
+Many dashboard features are add-ons. The **Add-ons** page lists everything installed (dashboard plugins, pi extensions, skills and packages) with a switch for each. Its tabs are **Installed**, **Browse** for finding more and **Needs attention** for anything that is not working. Add-ons with options of their own also get a page under **Add-on settings** at the bottom of the left list.
 
-<Frame name="settings-plugins" alt="The Plugins page listing each plugin with On state, enable checkbox and settings gear" />
+<Frame name="settings-plugins" alt="The Add-ons page with the Installed, Browse and Needs attention tabs and each add-on with its switch" />
 
 ## How to use it
 
-1. Open Settings and choose **Plugins**.
-2. Tick or untick **enable** to turn a plugin on or off.
-3. Click a plugin's gear to open its settings. Use **Plugins** at the top of that page to go back.
+1. Open Settings and choose **Add-ons** under *Extend*.
+2. Use the chips (such as **Dashboard plugin** or **pi extension**) or the filter box to narrow the list, then use an add-on's switch to turn it on or off. **Check for updates** looks for newer versions.
+3. To change an add-on's own options, unfold **Add-on settings** in the left list and click its name.
 
 ### Provider quota and retries
 
-Provider Quota shows how much of your plan is left right in the message box. **Check quotas** turns the checks on or off, and each provider has its own switch. The page also has a **Retries** card for retrying failed checks, with a maximum number of retries and a waiting time.
+Provider Quota shows how much of your plan is left right in the message box. **Check quotas** turns the checks on or off, and the **Providers** card has a switch for each provider. Quota checks use provider endpoints that are not officially documented, so a notice recommends them for personal setups only. The **Retries** card sets whether failed checks are retried, and how often.
 
 <Frame name="settings-plugin-quota" alt="The Provider Quota page with a switch for each provider and the Retries card" />
 
 ### Cost
 
-Cost reports price your sessions at normal pay-as-you-go rates. If you pay for a subscription instead, choose it here, set how many people share the plan, and set how long an idle gap may be before it stops counting as active time.
+Cost reports price your sessions at normal pay-as-you-go rates. If you pay for a subscription instead, choose it under **Subscription**, set how many people share the plan under **Seats**, and set with **Break after** how long an idle gap may be before it stops counting as active time.
 
 <Frame name="settings-plugin-cost" alt="The Cost page with subscription, seats and break after settings" />
 
 ### Memory and context
 
-The memory plugin groups the options of pi's long-term memory add-on into folded sections such as prompt and policy, store size limits and background review. The context plugin does the same for the context-mode add-on, starting with where it stores its data. Both add-ons must be installed first; the page offers an **Install** button. Changes reach newly started sessions only.
+The Hermes Memory page holds the options of pi's long-term memory add-on, and the context-mode page the options of the context-mode add-on. Both add-ons must be set up first: until then the page says **Not set up yet** and offers a button such as **Set up Hermes Memory**, and the options appear once setup is done. Changes reach newly started sessions only.
 
-<Frame name="settings-plugin-memory" alt="The Hermes Memory page with its folded option sections" />
+<Frame name="settings-plugin-memory" alt="The Hermes Memory page saying it is not set up yet, with the Set up Hermes Memory button" />
 
-<Frame name="settings-plugin-context" alt="The context-mode Settings page with the Storage section" />
+<Frame name="settings-plugin-context" alt="The context-mode Settings page saying it is not set up yet, with a set up button" />
 
 ## Good to know
 
-- A plugin showing **Needs setup** works only after you install the add-on named in its notice.
+- Every add-on page has its own switch at the top right and a **Details** section that explains what the add-on does.
+- A page showing **Needs setup** works only after you finish the setup named in its notice.
 - Options you leave at their default follow the add-on's own built-in value.

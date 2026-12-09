@@ -7,17 +7,17 @@ import Frame from '../../../components/Frame.astro';
 
 ## What it does
 
-Add-ons are extra abilities for pi and for this dashboard: new tools for the agent, ready-made skills and prompts, and extra dashboard screens. The **Add-ons** page in Settings lists what is installed, what has an update, what you could add, and what is missing something to work properly.
+Add-ons are extra abilities for pi and for this dashboard: new tools for the agent, ready-made skills and prompts, and extra dashboard screens. The **Add-ons** page in Settings (under *Extend*) has three tabs: **Installed** shows what you have, **Browse** is where you find more, and **Needs attention** lists add-ons that are missing something to work properly.
 
-The **Discover** tab starts with a hand-picked list of recommended add-ons. Below it you can install something from a source you type, or search the public npm catalogue for more.
+The **Browse** tab starts with a hand-picked list of recommended add-ons. Below it you can install something from a source you type, or search the public npm catalogue for more.
 
-<Frame name="addons-discover" alt="The Discover tab of the Add-ons settings page with the recommended add-ons as cards, each with an Install button" />
+<Frame name="addons-discover" alt="The Browse tab of the Add-ons settings page with the recommended add-ons as cards, each with an Install button" />
 
 ## How to use it
 
-1. Click the cog at the top of the dashboard and choose **Add-ons** in the left list.
-2. Open the **Discover** tab. Each recommended card says what it adds and shows an **Install** button. **Install all missing** adds every suggested add-on you do not have yet.
-3. To add something that is not on the list, type its source in the box above the search field (for example `npm:@scope/package` or a `git:` address) and click **Install**.
+1. Click the cog at the top of the dashboard and choose **Add-ons** under *Extend* in the left list.
+2. Open the **Browse** tab. Each recommended card says what it adds and shows an **Install** button. **Install all missing** adds every suggested add-on you do not have yet.
+3. To add something that is not on the list, type its source in the box below the recommended cards (for example `npm:@scope/package` or a `git:` address) and click **Install**.
 4. Or type a word in the search field to look through npm. Pick a result and click its **Install** button.
 5. A confirmation window shows the source and where it will be installed. Click **Install** to go ahead, or **Cancel** to change your mind.
 
@@ -25,11 +25,11 @@ The **Discover** tab starts with a hand-picked list of recommended add-ons. Belo
 
 ## Keep your add-ons healthy
 
-- **Installed** lists everything pi and the dashboard load. Use the filter box and the buttons next to it to narrow the list, for example to add-ons that come with the dashboard or that you turned off.
-- **Updates** shows add-ons with a newer version. **Check Now** at the top of the page looks again.
-- **Issues** lists add-ons that cannot work yet, such as one that needs another extension or a program on your computer. Use the **Install** button on the row, or **Open settings** to see more.
+- **Installed** lists everything pi and the dashboard load, grouped by kind. Use the kind buttons (such as *Dashboard plugin* or *pi extension*) and the filter box to narrow the list, and the switch on a row to turn an add-on off or on.
+- **Check for updates** at the top of the page looks for newer versions. When some are found an **Updates** tab appears.
+- **Needs attention** lists add-ons that cannot work yet, such as one that needs another extension or a program on your computer. Use the **Install** button on the row, or **Open settings** to see more.
 
-<Frame name="addons-issues" alt="The Issues tab listing add-ons that need another extension, each with an Install button and an Open settings link" />
+<Frame name="addons-issues" alt="The Needs attention tab listing add-ons that need another extension, each with an Install button and an Open settings link" />
 
 ## Good to know
 

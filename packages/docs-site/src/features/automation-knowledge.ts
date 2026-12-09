@@ -19,9 +19,9 @@ export const FEATURES: FeatureNode[] = [
     specs: ["automation-folder-scope-contribution", "kb-plugin-folder-section", "goals-folder-page"],
     blurb: "Every folder shows tiles for automations, goals, knowledge base and more, plus a menu to create new things.",
     shots: [
-      { name: "folder-tiles-overview", kind: "view", route: "/", ready: { testid: "folder-goals-section" }, viewports: ["desktop"] },
+      { name: "folder-tiles-overview", kind: "component", route: "/", testid: `folder-body-${FIXTURE_GIT}`, ready: { testid: "folder-goals-section" }, viewports: ["desktop"] },
       {
-        name: "folder-tiles-create-menu", kind: "view", route: "/", ready: FOLDER_MENU_READY,
+        name: "folder-tiles-create-menu", kind: "component", route: "/", testid: `folder-actions-menu-panel-${FIXTURE_GIT}`, ready: FOLDER_MENU_READY,
         setup: [...OPEN_FOLDER_MENU, { settle: 600 }], viewports: ["desktop"],
       },
     ],
@@ -151,6 +151,10 @@ export const FEATURES: FeatureNode[] = [
         name: "skill-atlas-folder", kind: "view", route: folder("atlas"), ready: { testid: "skill-atlas-page" },
         viewports: ["desktop"], plugin: "skill-atlas-plugin",
         covers: ["route:/folder/:encodedCwd/atlas/*?", "plugin-page:skill-atlas-plugin"],
+      },
+      {
+        name: "skill-atlas-entry", kind: "component", route: "/settings/library/skills", testid: "skill-atlas-summary",
+        ready: { testid: "skill-atlas-summary" }, viewports: ["desktop"], plugin: "skill-atlas-plugin",
       },
       {
         name: "skill-atlas-global", kind: "view", route: "/atlas", ready: { testid: "skill-atlas-page" },

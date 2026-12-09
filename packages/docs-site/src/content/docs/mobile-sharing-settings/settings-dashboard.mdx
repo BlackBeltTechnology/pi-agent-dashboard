@@ -7,35 +7,37 @@ import Frame from '../../../components/Frame.astro';
 
 ## What it does
 
-The **General**, **Server**, **Sessions** and **Developer** pages of Settings control the dashboard itself. General covers language, what the chat shows and the Pi runtime in use. Server holds the ports, who can reach the dashboard, idle shutdown and the public tunnel. Sessions sets what new sessions start with, how the session list is ordered and when old sessions are archived.
+Settings opens as a panel over the dashboard with a list of pages on the left, sorted into groups. The **Server**, **Sessions** and **Developer** pages control the dashboard itself. Server holds the ports, who can connect, idle shutdown and the memory limit. Sessions sets what new sessions start with, how the session list is ordered, when old sessions are archived and how retries work. Developer has switches for people who build pi or its add-ons.
 
-<Frame name="settings-server" alt="The Server page of Settings with ports, listen interface and idle shutdown" />
+<Frame name="settings-server" alt="The Server page of Settings with ports, who can connect, idle shutdown and the memory limit" />
 
 ## How to use it
 
 1. Click the gear icon at the top of the dashboard to open Settings.
-2. Pick **General**, **Server**, **Sessions** or **Developer** under *Dashboard* in the left list.
-3. Change a value. Most options apply as soon as you change them; options that need a restart say so in their description, and the **Restart** button at the top right restarts the dashboard.
+2. Pick **Sessions** under *Workspace*, or **Server** or **Developer** under *System*, in the list on the left. The search box above the list finds a setting by name.
+3. Change a value. A bar appears at the bottom with **Discard** and **Save**; click **Save** to keep your changes. Changes that need a restart say so, and the bar then offers **Restart now**. The **Server** page also has a **Restart server** button; your sessions keep running while it restarts.
+4. Press **Esc** or click **Esc to close** to leave Settings.
 
 ### Sessions
 
-Use this page to choose the default model for brand-new sessions, turn automatic session naming on or off, set the default grouping of the session list (None, Status or Location), decide where a reconnected session lands in the list, and choose after how many days ended sessions are archived automatically.
+Use this page to see the default model for new sessions (**Open in Models** jumps to where you change it), turn automatic session naming on or off, set how the session list is grouped (None, Status or Folder), decide where a reconnected session lands in the list, and choose after how many days ended sessions are archived automatically.
 
 <Frame name="settings-sessions" alt="The Sessions page of Settings with new session defaults and session list options" />
 
 ### Retry
 
-Lower on the Sessions page, **Retry** controls how hard pi retries when an AI provider fails before the turn gives up. Set whether retrying is enabled, the maximum number of attempts and the delays between them. A preview shows the total wait before a turn finally fails.
+Lower on the Sessions page, the **Reliability** section controls how hard pi retries when an AI provider fails before the turn gives up. **Retry when the provider fails** switches retrying on or off, **Tries** sets the number of attempts, and **First wait** and **Longest wait** set the delays. A preview shows the total wait before a turn finally fails. The same section also covers what happens after a shutdown or crash, how long a question waits for your answer and how long a new session may take to connect.
 
-<Frame name="settings-retry" alt="The Retry section showing attempts, delays and the total wait preview" />
+<Frame name="settings-retry" alt="The Reliability section showing tries, first wait, longest wait and the total wait preview" />
 
 ### Developer
 
-**Developer** has switches for rebuilding the web client on reload, capturing detailed session output for diagnosis, and showing which parts each plugin contributes. It also runs a health check of the server you are connected to. Use **Re-run** to check again, or copy the result to share it.
+**Developer** is for building pi and its add-ons, so leave it off unless you need it. Its switches rebuild the web client when pi reloads, keep a log per session for diagnosis, show which parts of the screen each add-on adds to, and show the test add-ons used by pi's own tests. **Diagnostics, runtimes and tools** unfolds more diagnostic and runtime tools.
 
-<Frame name="settings-developer" alt="The Developer page with its switches and the diagnostics check" />
+<Frame name="settings-developer" alt="The Developer page with its build and add-on switches" />
 
 ## Good to know
 
-- The interface language you pick on the **General** page is saved in this browser only.
-- The Server page can change ports and the listen interface. A change there needs a restart and can break bookmarked addresses, so adjust it with care.
+- Language and the look of the dashboard live on the **Appearance** page under *Workspace*.
+- The Server page can change ports and who can connect. A change there needs a restart and can break bookmarked addresses, so adjust it with care.
+- The retry settings are global: they also apply to pi sessions started outside the dashboard.

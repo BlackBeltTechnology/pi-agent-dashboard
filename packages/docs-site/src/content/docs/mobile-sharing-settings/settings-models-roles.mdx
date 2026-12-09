@@ -1,5 +1,5 @@
 ---
-title: "Model roles & API proxy"
+title: "Default model, roles & model proxy"
 description: "Give each job a model, edit a provider, and let other tools use your dashboard's models."
 ---
 
@@ -7,15 +7,17 @@ import Frame from '../../../components/Frame.astro';
 
 ## What it does
 
-Instead of naming a model everywhere, agents, flows and skills ask for a **role** such as `@fast`. **Model roles** is where you decide which model answers each role, so changing it once re-routes every place that uses it. You can also save the current set of assignments as a preset.
+The **Models** group of Settings has three pages. **Providers** connects the AI services pi can use. **Default model & roles** chooses the model pi uses unless something asks for another one, plus its thinking level. Instead of naming a model everywhere, agents, flows and skills ask for a **role** such as `@fast`; the same page decides which model answers each role, so changing it once re-routes every place that uses it. **Model proxy** shares your connected models with other apps.
 
-<Frame name="settings-roles" alt="The Model roles page with the role assignments and the Save current as preset button" />
+<Frame name="settings-roles" alt="The Default model & roles page with the default model, thinking level and the Roles section" />
 
 ## How to use it
 
-1. Open Settings and choose **Model roles** under *Models*.
-2. Assign a model to a role. Until you assign one, the page shows a notice that no roles have been set up.
-3. Click **+ Save current as preset** to keep the current assignments so you can bring them back later.
+1. Open Settings and choose **Default model & roles** under *Models*.
+2. Pick the **Default model** and **Thinking level**. A resumed session keeps the model it started with.
+3. Under **Roles**, assign a model to a role with **+ Add custom role**. Until you assign one, the page says no roles are assigned and every role uses the default model.
+4. Click **+ Save current as preset** to keep the current assignments so you can bring them back later. Saved presets are listed next to **Presets**.
+5. Click **Save** in the bar that appears at the bottom.
 
 ### Edit a provider
 
@@ -25,11 +27,12 @@ On **Providers**, every provider row has an **Edit** button. For a provider you 
 
 ### Share your models with other tools
 
-Further down the Providers page, the **API Proxy** exposes an OpenAI-compatible and an Anthropic-compatible endpoint backed by your own providers. Point another tool at your dashboard and it can use the same models. Optionally set a default model, an ordered list of preferred models, short aliases for model names, a second port, and create or revoke API keys.
+On **Model proxy**, **Share models with other apps** gives editors, scripts and other tools one address that uses your own providers. It shows an **OpenAI-style address** and an **Anthropic-style address**, each with a **Copy** button. Requests that name no model use the default model; **Open in Models** takes you to where you change it. Under **Advanced** you can set an extra port and a different default for the proxy. **Access keys for apps** lists the keys other tools use; **New app key** creates one and **Revoke** removes it. Further down, **Preferred models** sets an ordered fallback list and **Model aliases** maps a short name to a full model name.
 
-<Frame name="settings-api-proxy" alt="The API Proxy section with default model, preferred models, aliases, second port and API keys" />
+<Frame name="settings-api-proxy" alt="The Model proxy page with the sharing switch, the two addresses, the default model, Advanced and the access keys" />
 
 ## Good to know
 
 - Credentials you change apply to running sessions straight away.
-- Keep API keys private. Revoke a key from the API keys list when you no longer need it.
+- A new app key is shown only once when you create it, so copy it then. Keep keys private and revoke a key you no longer need.
+- Turn **Share models with other apps** off to stop other apps connecting; your other proxy settings are kept.

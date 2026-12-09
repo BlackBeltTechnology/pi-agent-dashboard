@@ -542,8 +542,7 @@ export const REGISTRY: FeatureNode[] = [
     blurb: "Start ready-made multi-agent workflows and keep them under control.",
     shots: [
       {
-        name: "flow-settings", kind: "view", route: "/settings?tab=general", ready: { testid: "settings-content" },
-        setup: [{ scrollIntoView: { text: "Flows", regex: true } }, { settle: 800 }],
+        name: "flow-settings", kind: "view", route: "/settings/plugins/flows", ready: { text: "Multi-agent workflows", regex: true },
         viewports: ["desktop"],
       },
     ],
@@ -623,7 +622,7 @@ export const REGISTRY: FeatureNode[] = [
     specs: ["package-management", "package-search", "package-install", "package-update", "package-remove"],
     blurb: "Find, install, update and remove add-ons for pi.",
     shots: [
-      { name: "packages", kind: "component", route: "/settings?tab=packages", testid: "settings-content", ready: { testid: "settings-content" }, viewports: ["desktop"] },
+      { name: "packages", kind: "component", route: "/settings/add-ons", testid: "settings-overlay", ready: { text: "Plugins, extensions, skills and packages that add to pi or this dashboard." }, viewports: ["desktop"] },
     ],
   },
   {
@@ -660,7 +659,7 @@ export const REGISTRY: FeatureNode[] = [
     specs: ["qr-code-dialog", "zrok-tunnel", "zrok-install-guide", "trusted-networks"],
     blurb: "Reach your dashboard from anywhere and pair a phone with a QR code.",
     shots: [
-      { name: "tunnel-qr", kind: "component", route: "/settings?tab=access", testid: "settings-content", ready: { testid: "settings-content" } },
+      { name: "tunnel-qr", kind: "component", route: "/settings/remote-access", testid: "settings-overlay", ready: { text: "Set up remote access" }, viewports: ["desktop"] },
     ],
   },
   {
@@ -668,7 +667,7 @@ export const REGISTRY: FeatureNode[] = [
     specs: ["settings-panel", "theme-system", "theme-gallery", "global-preferences"],
     blurb: "Make the dashboard look and behave the way you like.",
     shots: [
-      { name: "extras-settings", covers: ["settings:general"], kind: "component", route: "/settings?tab=general", testid: "settings-content", ready: { testid: "settings-content" }, viewports: ["desktop"] },
+      { name: "extras-settings", covers: ["settings:general"], kind: "component", route: "/settings/appearance", testid: "settings-overlay", ready: { text: "How the dashboard looks and what it is called on your home screen." }, viewports: ["desktop"] },
       {
         name: "theme-switch", kind: "view", route: "/", ready: { testid: "theme-picker-trigger" },
         setup: [{ click: { testid: "theme-picker-trigger" } }, { waitFor: { testid: "theme-picker-dropdown" } }, { settle: 400 }], viewports: ["desktop"],
@@ -680,10 +679,10 @@ export const REGISTRY: FeatureNode[] = [
     specs: ["provider-auth-ui", "provider-connection-test", "doctor-diagnostic"],
     blurb: "Sign in to AI providers, test the connection, and diagnose problems.",
     shots: [
-      { name: "settings-providers", covers: ["settings:providers"], kind: "component", route: "/settings?tab=providers", testid: "settings-content", ready: { testid: "settings-content" }, viewports: ["desktop"] },
-      { name: "settings-models", kind: "component", route: "/settings?tab=models", testid: "settings-content", ready: { testid: "settings-content" }, viewports: ["desktop"] },
+      { name: "settings-providers", covers: ["settings:providers"], kind: "component", route: "/settings/providers", testid: "settings-overlay", ready: { testid: "add-provider-button" }, viewports: ["desktop"] },
+      { name: "settings-models", kind: "component", route: "/settings/default-model", testid: "settings-overlay", ready: { text: "The model pi uses unless something asks for a specific one." }, viewports: ["desktop"] },
       {
-        name: "connect-provider", covers: ["dialog:ProviderAddDialog", "dialog:SearchableSelectDialog"], kind: "view", route: "/settings?tab=providers", ready: { testid: "add-provider-button" },
+        name: "connect-provider", covers: ["dialog:ProviderAddDialog", "dialog:SearchableSelectDialog"], kind: "view", route: "/settings/providers", ready: { testid: "add-provider-button" },
         setup: [{ click: { testid: "add-provider-button" } }, { settle: 600 }], viewports: ["desktop"],
       },
     ],

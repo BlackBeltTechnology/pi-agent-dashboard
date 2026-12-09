@@ -48,11 +48,12 @@ export const FEATURES: FeatureNode[] = [
     blurb: "See every skill and extension pi can load, switch them on or off, and open a prompt or skill to read it.",
     shots: [
       {
-        name: "skills-page", kind: "view", route: "/settings/skills", ready: { testid: "resource-card" },
+        name: "skills-page", kind: "view", route: "/settings/library/skills", ready: { testid: "resource-list" },
         viewports: ["desktop"], covers: ["settings:skills"],
       },
       {
-        name: "extensions-page", kind: "view", route: "/settings/extensions", ready: { testid: "resource-card" },
+        name: "extensions-page", kind: "view", route: ADDONS, ready: { testid: "addons-tabs" },
+        setup: [{ click: { testid: "addons-kind-extension" } }, { settle: 800 }],
         viewports: ["desktop"], covers: ["settings:extensions"],
       },
       {

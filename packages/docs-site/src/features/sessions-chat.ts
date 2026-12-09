@@ -42,8 +42,8 @@ export const FEATURES: FeatureNode[] = [
     blurb: "Start a new session from a folder, and stop one that has gone off track.",
     shots: [
       {
-        name: "session-new-menu", kind: "view", route: "/", ready: { css: "button[aria-label='New session options']" }, viewports: ["desktop"],
-        setup: [{ click: { css: "button[aria-label='New session options']" } }, { settle: 500 }],
+        name: "session-new-menu", kind: "view", route: "/", ready: CARD, viewports: ["desktop"],
+        setup: [...OPEN_SESSION, { click: { css: "button[aria-label='New session options']" } }, { settle: 500 }],
       },
     ],
   },

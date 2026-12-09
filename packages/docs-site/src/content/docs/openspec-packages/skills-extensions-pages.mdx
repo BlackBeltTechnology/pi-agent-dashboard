@@ -7,28 +7,30 @@ import Frame from '../../../components/Frame.astro';
 
 ## What it does
 
-Pi reads three kinds of resources: **skills** (written know-how the agent follows when a task matches), **extensions** (code that adds tools and commands) and **prompts** (reusable messages you start with `/`). Settings has a page for each, showing every item pi can find as a card with an on/off switch.
+Pi reads three kinds of resources: **skills** (written know-how the agent follows when a task matches), **extensions** (code that adds tools and commands) and **prompts** (reusable messages you start with `/`). Skills, prompts and the other resources live on the **Library** page in Settings, one tab each, with every item pi can find as a row with an on/off switch. Extensions are listed under **Add-ons**.
 
 The dashboard ships with a set of skills, including ones for controlling the dashboard itself, automating a browser, diagnosing problems and setting up a new project folder.
 
-<Frame name="skills-page" alt="The Skills settings page with a Skill Atlas summary and cards for the bundled skills, each with an on/off switch" />
+<Frame name="skills-page" alt="The Skills tab of the Library settings page with a Skill Atlas summary and a row for each bundled skill, each with an on/off switch" />
 
 ## How to use it
 
-1. Open **Settings** and choose **Skills**, **Extensions** or **Prompts** under *Resources*.
+1. Open **Settings** and choose **Library** under *Extend*. Pick the **Skills**, **Agents**, **Prompts** or **Terminal themes** tab; each tab shows how many items it has.
 2. Type in the filter box to find an item.
-3. Use the switch on a card to turn it off or on. A **Reload sessions** button appears so running sessions can pick up the change.
-4. The badges on a card tell you where it comes from: global (available everywhere) or local (only in one folder), and which add-on delivered it.
+3. Use the switch on a row to turn it off or on. A **Reload sessions** button appears so running sessions can pick up the change.
+4. Under each name you see which add-on delivered the item. To work with extensions, open **Add-ons** under *Extend* and click the **pi extension** button on the **Installed** tab.
 
-<Frame name="extensions-page" alt="The Extensions settings page with a card for each extension and its on/off switch" />
+<Frame name="extensions-page" alt="The Installed tab of the Add-ons settings page filtered to pi extensions, showing an extension with its on/off switch" />
 
 ## Read a prompt or skill
 
-Click a card to open the text of that skill, prompt or extension full-screen. Use the search box at the top to find a word inside it, and the arrow at the top left to go back.
+Click a skill or prompt row to open its text full-screen. Use the search box at the top to find a word inside it, and the arrow at the top left to go back.
 
 <Frame name="resource-file-view" alt="A full-screen view of the plan-change prompt showing its text, with a search box at the top right" />
 
 ## Good to know
 
 - A folder can have its own skills, prompts and extensions. Open the folder's **Directory Settings** to see what loads there and to turn items off for that folder only.
-- Add-ons can also bring their own dashboard screens and settings pages; see the Plugins page in Settings.
+- The **Skills** tab also offers the Skill Atlas, a map of how your skills refer to one another.
+- Terminal themes colour pi's terminal, not this dashboard; use **Appearance** in Settings for the dashboard's own look.
+- Add-ons can also bring their own dashboard screens and settings pages; they appear under *Add-on settings* in the Settings list.

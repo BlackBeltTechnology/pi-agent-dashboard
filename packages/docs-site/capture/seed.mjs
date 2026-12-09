@@ -76,6 +76,10 @@ const sh = (script, opts = {}) => execFileSync("docker", ["exec", ...(opts.input
   encoding: "utf8", stdio: opts.input ? ["pipe", "pipe", "inherit"] : ["ignore", "pipe", "inherit"], ...opts,
 });
 
+// The e2e harness ships three deliberately broken/needy fixture plugins ("E2E Broken", …) that would show up in
+// every plugin list frame. Remove them before the restart below picks the plugin set up.
+sh("rm -rf /home/pi/.pi/dashboard/plugins/e2e-broken /home/pi/.pi/dashboard/plugins/e2e-needs-req /home/pi/.pi/dashboard/plugins/e2e-dependent");
+
 // ── first-run profiles: empty store, no pins/workspaces, display prefs seeded ──
 
 async function restartServer() {

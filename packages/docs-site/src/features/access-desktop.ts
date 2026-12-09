@@ -60,27 +60,36 @@ export const FEATURES: FeatureNode[] = [
         setup: [{ click: { testid: "connection-chip" } }, { waitFor: { css: '[role="menu"]' } }, { settle: 500 }], viewports: ["desktop"],
       },
       {
-        name: "settings-remote-servers", kind: "component", route: "/settings/remote", testid: "settings-content",
-        ready: { testid: "settings-content" }, viewports: ["desktop"], covers: ["settings:remote"],
+        name: "settings-other-dashboards", kind: "component", route: "/settings/other-dashboards", testid: "settings-content",
+        ready: { text: "Look for dashboards on this network" }, viewports: ["desktop"], covers: ["settings:remote"],
       },
     ],
   },
   {
-    id: "network-access-settings", title: "Gateway, security & access settings", category: "mobile-sharing-settings",
+    id: "network-access-settings", title: "Security & access settings", category: "mobile-sharing-settings",
     specs: ["qr-device-pairing", "lan-knock-pairing", "access-settings-tab", "oauth-authentication", "trusted-networks"],
-    blurb: "The full settings pages behind Remote access: the gateway, who may connect, and the paired devices.",
+    blurb: "The Security & access pages in Settings: who can reach the dashboard, remote access and sign-in, paired devices and folder access.",
     shots: [
       {
-        name: "settings-gateway", kind: "component", route: "/settings/gateway", testid: "settings-content",
-        ready: { testid: "gateway-page" }, viewports: ["desktop"], covers: ["settings:gateway"],
+        name: "settings-security-overview", kind: "component", route: "/settings/security-overview", testid: "settings-content",
+        ready: { testid: "who-can-reach" }, viewports: ["desktop"], covers: ["settings:security"],
       },
       {
-        name: "settings-security", kind: "component", route: "/settings/security", testid: "settings-content",
-        ready: { testid: "settings-content" }, viewports: ["desktop"], covers: ["settings:security"],
+        name: "settings-remote-access", kind: "component", route: "/settings/remote-access", testid: "settings-content",
+        ready: { testid: "remote-status" }, viewports: ["desktop"], covers: ["settings:gateway"],
       },
       {
-        name: "settings-access", kind: "component", route: "/settings/access", testid: "settings-content",
-        ready: { testid: "settings-content" }, viewports: ["desktop"], covers: ["settings:access"],
+        name: "settings-remote-access-advanced", kind: "component", route: "/settings/remote-access", testid: "settings-content",
+        ready: { testid: "remote-status" }, viewports: ["desktop"],
+        setup: [{ click: { css: '[data-testid="settings-advanced"] > button' } }, { waitFor: { testid: "signin" } }, { scrollIntoView: { testid: "signin" } }, { settle: 500 }],
+      },
+      {
+        name: "settings-devices", kind: "component", route: "/settings/devices", testid: "settings-content",
+        ready: { testid: "paired-devices" }, viewports: ["desktop"],
+      },
+      {
+        name: "settings-folder-access", kind: "component", route: "/settings/folder-access", testid: "settings-content",
+        ready: { text: "Stop asking for a while" }, viewports: ["desktop"], covers: ["settings:access"],
       },
     ],
   },
