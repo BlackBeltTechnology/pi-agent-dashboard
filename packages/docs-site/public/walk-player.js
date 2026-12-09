@@ -118,7 +118,7 @@ class WalkPlayer {
     this.buildControls();
     new ResizeObserver(() => this.place(true)).observe(this.stageBox);
     this.applyMotion();
-    this.show(0);
+    void this.show(0);
   }
 
   buildControls() {
@@ -194,7 +194,7 @@ class WalkPlayer {
     this.stopClock();
     this.timer = window.setTimeout(() => {
       this.timer = 0;
-      this.show(this.idx + 1);
+      void this.show(this.idx + 1);
     }, this.idx === this.last ? OUTCOME_MS : STEP_MS);
   }
 
@@ -210,11 +210,11 @@ class WalkPlayer {
   }
 
   go(i) {
-    this.show(i);
+    void this.show(i);
   }
 
   onTheme() {
-    if (this.ready) this.show(this.idx);
+    if (this.ready) void this.show(this.idx);
   }
 
   updateUi() {

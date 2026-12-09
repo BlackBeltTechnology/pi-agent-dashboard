@@ -1,0 +1,34 @@
+---
+title: "Skills, extensions & prompts"
+description: "See every skill and extension pi can load, switch them on or off, and open a prompt or skill to read it."
+---
+
+import Frame from '../../../components/Frame.astro';
+
+## What it does
+
+Pi reads three kinds of resources: **skills** (written know-how the agent follows when a task matches), **extensions** (code that adds tools and commands) and **prompts** (reusable messages you start with `/`). Settings has a page for each, showing every item pi can find as a card with an on/off switch.
+
+The dashboard ships with a set of skills, including ones for controlling the dashboard itself, automating a browser, diagnosing problems and setting up a new project folder.
+
+<Frame name="skills-page" alt="The Skills settings page with a Skill Atlas summary and cards for the bundled skills, each with an on/off switch" />
+
+## How to use it
+
+1. Open **Settings** and choose **Skills**, **Extensions** or **Prompts** under *Resources*.
+2. Type in the filter box to find an item.
+3. Use the switch on a card to turn it off or on. A **Reload sessions** button appears so running sessions can pick up the change.
+4. The badges on a card tell you where it comes from: global (available everywhere) or local (only in one folder), and which add-on delivered it.
+
+<Frame name="extensions-page" alt="The Extensions settings page with a card for each extension and its on/off switch" />
+
+## Read a prompt or skill
+
+Click a card to open the text of that skill, prompt or extension full-screen. Use the search box at the top to find a word inside it, and the arrow at the top left to go back.
+
+<Frame name="resource-file-view" alt="A full-screen view of the plan-change prompt showing its text, with a search box at the top right" />
+
+## Good to know
+
+- A folder can have its own skills, prompts and extensions. Open the folder's **Directory Settings** to see what loads there and to turn items off for that folder only.
+- Add-ons can also bring their own dashboard screens and settings pages; see the Plugins page in Settings.

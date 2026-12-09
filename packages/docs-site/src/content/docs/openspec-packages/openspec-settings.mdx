@@ -1,0 +1,27 @@
+---
+title: "OpenSpec settings"
+description: "Turn OpenSpec on or off, choose how often folders are checked, and pick which workflow buttons appear."
+---
+
+import Frame from '../../../components/Frame.astro';
+
+## What it does
+
+The dashboard keeps an eye on your project folders for OpenSpec changes so the board and session cards stay up to date. The **OpenSpec** page in Settings controls how that works and which workflow buttons you see.
+
+<Frame name="openspec-settings" alt="The OpenSpec settings page with the Enable OpenSpec switch, poll interval, concurrency, change detection and jitter fields, and the workflow profile choices Core, Expanded and Custom" />
+
+## How to use it
+
+1. Click the cog at the top of the dashboard and choose **OpenSpec** under *Add-ons*.
+2. **Enable OpenSpec** turns the whole feature on or off. When off, the dashboard stops checking folders and the OpenSpec parts of session cards disappear.
+3. **Poll interval** is how many seconds pass between checks (5 to 3600). Longer means less work for your computer and a slightly staler board.
+4. **Max concurrent sessions** limits how many sessions OpenSpec may start at once (1 to 16). Each one is a full pi session, so raise it only if your computer has room.
+5. **Change detection** chooses between skipping proposals whose files did not change (recommended) and re-reading everything on every check. **Jitter** spreads checks out randomly so many folders do not all scan at the same moment.
+6. Under **OpenSpec Workflow Profile**, choose **Core** (propose, explore, apply, archive), **Expanded** (adds new, continue, ff, verify, sync, bulk-archive and onboard) or **Custom** to pick buttons one by one.
+7. Click **Save** when the save bar appears.
+
+## Good to know
+
+- The profile controls which workflow buttons appear on session cards and in the message box.
+- The defaults suit most projects; change them only if the board feels slow to update or too busy.

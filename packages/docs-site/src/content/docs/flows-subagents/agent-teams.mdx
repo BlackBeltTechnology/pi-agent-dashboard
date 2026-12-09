@@ -1,0 +1,38 @@
+---
+title: "Agent teams"
+description: "Start a team of cooperating agents from a template, or enable a team for a folder."
+---
+
+import Frame from '../../../components/Frame.astro';
+
+## What it does
+
+An agent team is a group of agents that work on one goal together: a lead plans the work and teammates take on tasks. You pick a ready-made team template, describe the goal, and the team starts in the folder you chose.
+
+## Start a team
+
+<Frame name="agent-teams-start-dialog" alt="The Start an agent team dialog listing team templates and a goal box" />
+
+1. Click the actions icon next to your folder and choose **Start team** in the **Create** section.
+2. Under **Team template**, pick one. Each card shows its name, where it comes from (**Built-in** or **Project**) and, when it has one, how many teammates it brings.
+3. Type the **Goal**: what should the team work on?
+4. Press **Start team**.
+
+Some templates run commands when the team starts. In that case the dialog first lists those commands and asks you to confirm before anything runs.
+
+## Enable a team for a folder
+
+Folders can also get a standing AI team of their own. Open the folder's actions menu and choose **Enable team for this folder**.
+
+<Frame name="agent-teams-enable-dialog" alt="The Enable team dialog with a project name field and an option to share the folder's notes with agents" />
+
+1. Check or change the **Project name**; it is what people see in the project selector.
+2. Tick the option below it if the agents should also read the folder's own project notes (limited in size and treated as untrusted input).
+3. Press **Enable**.
+
+Once a team is enabled, the folder shows a **Team** tile. The folder menu then offers **Team settings…** and **Disable team**.
+
+## Good to know
+
+- A running team has its own page with the members, task board and message log, reachable from the team badge on the lead session. It needs a live team, so this guide does not show it.
+- Teams use agents in the background; follow them with the subagent inspector.

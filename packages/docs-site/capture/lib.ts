@@ -86,7 +86,7 @@ async function runStep(d: Driver, step: Step, timeoutMs: number): Promise<void> 
   if ("fill" in step) return d.fill(step.fill, step.text);
   if ("type" in step) return d.type(step.type, step.text);
   if ("press" in step) return d.press(step.press);
-  if ("waitFor" in step) return d.waitVisible(step.waitFor, timeoutMs);
+  if ("waitFor" in step) return d.waitVisible(step.waitFor, step.timeout ?? timeoutMs);
   if ("waitForText" in step) return d.waitText(step.waitForText, new RegExp(step.pattern), timeoutMs);
   if ("ensureOpen" in step) {
     if (!(await d.isVisible(step.ensureOpen))) await d.click(step.open);
@@ -133,7 +133,11 @@ async function recordWalk(d: Driver, target: ShotTarget, viewport: ViewportId, t
     written.push(...Object.values(rec.files));
     size = { width: rec.width, height: rec.height };
     frames.push({ files: rec.files, caption: step.caption, ...(focus ? { focus } : {}) });
-    for (const act of step.do) await runStep(d, act, timeoutMs);
+    try {
+      for (const act of step.do) await runStep(d, act, timeoutMs);
+    } catch (err) {
+      throw new Error(`walk step ${i + 1} action failed: ${(err as Error).message.replace(/\u001b\[[0-9;]*m/g, "").split("\n")[0]}`);
+    }
   }
   const outcome = await d.recordFrame({ target: target.name, viewport, n: walk.steps.length + 1 });
   written.push(...Object.values(outcome.files));
@@ -157,7 +161,9 @@ export async function runTarget(d: Driver, target: ShotTarget, viewport: Viewpor
     return { status: "ok", entry: { width: rec.width, height: rec.height, ...(rec.crop ? { crop: rec.crop } : {}), frames: [{ files: rec.files }] } };
   } catch (err) {
     for (const rel of written) rmSync(join(opts.stagingDir, rel), { force: true });
-    return { status: "missing", reason: (err as Error).message.split("\n")[0].slice(0, 200) };
+    // eslint-disable-next-line no-control-regex -- Playwright wraps assertion messages in ANSI colour codes
+    const reason = (err as Error).message.replace(/\u001b\[[0-9;]*m/g, "").split("\n")[0].slice(0, 200);
+    return { status: "missing", reason };
   }
 }
 

@@ -38,12 +38,6 @@
 	--sl-color-accent-high: #1d4ed8; /* --accent-text */
 }
 
-/* <ThemedShot>: show only the variant matching the active theme (no JS). */
-.themed-shot { margin: 1.5rem 0; }
-.themed-shot img { max-width: 100%; height: auto; border: 1px solid var(--sl-color-gray-5); border-radius: 8px; }
-:root[data-theme='dark'] .themed-shot .shot-light,
-:root[data-theme='light'] .themed-shot .shot-dark { display: none; }
-
 /*
  * <Frame> / <Walk>: recorded frames in script-less, inert iframes.
  * The iframe is laid out at the recorded size and scaled by --s (per-capture

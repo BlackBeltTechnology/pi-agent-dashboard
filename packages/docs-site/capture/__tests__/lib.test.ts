@@ -101,6 +101,16 @@ describe("runTarget walks (E22, E23)", () => {
     expect(readdirSync(join(d.stage, "w")).filter((f) => f.endsWith("-dark-1.html") || f.includes("-dark-")).length).toBe(5);
   });
 
+  it("a waitFor step may widen its own timeout for a slow transition", async () => {
+    const waits: number[] = [];
+    const d = fakeDriver({ waitVisible: async (_loc, ms) => { waits.push(ms); } });
+    const slow: ShotTarget = { name: "slow", kind: "view", route: "/", ready: { testid: "r" }, walk: {
+      steps: [{ caption: "go", target: { testid: "t" }, do: [{ waitFor: { testid: "after" }, timeout: 45_000 }, { waitFor: { testid: "other" } }] }], outcome: "done" } };
+    await runTarget(d, slow, "desktop", { stagingDir: d.stage, timeoutMs: 8_000 });
+    expect(waits).toContain(45_000);
+    expect(waits.at(-1)).toBe(8_000);
+  });
+
   it("the same walk target records a plain still on mobile", async () => {
     const d = fakeDriver();
     const r = await runTarget(d, walkTarget(2), "mobile", { stagingDir: d.stage });

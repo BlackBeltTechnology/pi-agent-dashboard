@@ -56,11 +56,21 @@ const htmlFiles = (dir: string, top = dir): string[] =>
   });
 
 const pair = (target: string, vp: string, n: number) => ({ dark: `${target}/${vp}-dark-${n}.html`, light: `${target}/${vp}-light-${n}.html` });
-/** Minimal frame manifest: a still, a cutout, and a walk (2 steps + outcome) with a mobile still. */
+/** The committed manifest's targets: the real pages use them, so a scratch build must still resolve them. */
+function realTargets(): Record<string, Record<string, unknown>> {
+  try {
+    return (JSON.parse(readFileSync(join(PKG, "frames", "manifest.json"), "utf8")) as { targets: Record<string, Record<string, unknown>> }).targets;
+  } catch {
+    return {};
+  }
+}
+
+/** Frame manifest: the real targets plus a still, a cutout, and a walk (2 steps + outcome) with a mobile still. */
 function fixtureManifest(): { files: Record<string, string>; targets: Record<string, Record<string, unknown>> } {
   return {
     files: {},
     targets: {
+      ...realTargets(),
       "still-a": { desktop: { width: 1440, height: 900, frames: [{ files: pair("still-a", "desktop", 1) }] } },
       "cutout-a": {
         desktop: { width: 1440, height: 900, crop: { x: 300, y: 150, w: 900, h: 500 }, frames: [{ files: pair("cutout-a", "desktop", 1) }] },
@@ -141,29 +151,6 @@ describe("built docs output", () => {
     expect(content).not.toMatch(/<img\b/i);
     expect(content).toMatch(/<h2[^>]*>What it does/);
   });
-
-  it("E8 an unknown shot name fails the build naming page + shot", () => {
-    const root = copyPackage("unknown-shot");
-    writeFileSync(join(root, "src", "content", "docs", "tools", "editor.mdx"),
-      "---\ntitle: Editor\n---\nimport ThemedShot from '../../../components/ThemedShot.astro';\n\n## X\n\n<ThemedShot name=\"nope\" alt=\"x\" />\n");
-    const r = build(root, join(root, "dist"));
-    expect(r.status).not.toBe(0);
-    expect(r.output).toMatch(/unknown shot "nope" on \/docs\/tools\/editor/);
-  }, 240_000);
-
-  it("E8 a variant missing from the shot manifest fails the build naming it", () => {
-    const root = copyPackage("missing-variant");
-    const target = "tunnel-qr"; // both viewports
-    // Real manifest minus exactly one variant of the target.
-    const manifest = JSON.parse(readFileSync(join(PKG, "src", "shots-manifest.json"), "utf8")) as { images: Record<string, unknown> };
-    delete manifest.images[`mobile-light/cutouts/${target}.png`];
-    writeFileSync(join(root, "src", "shots-manifest.json"), JSON.stringify(manifest));
-    writeFileSync(join(root, "src", "content", "docs", "mobile-sharing-settings", "share-remotely.mdx"),
-      `---\ntitle: Share\n---\nimport ThemedShot from '../../../components/ThemedShot.astro';\n\n## X\n\n<ThemedShot name="${target}" alt="x" />\n`);
-    const r = build(root, join(root, "dist"));
-    expect(r.status).not.toBe(0);
-    expect(r.output).toMatch(/missing variant mobile-light\/cutouts\/tunnel-qr\.png for shot "tunnel-qr"/);
-  }, 240_000);
 
   describe("frame components (E29–E31)", () => {
     let root: string;

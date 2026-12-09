@@ -15,7 +15,7 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { type Browser, chromium, expect, type Locator, type Page, test } from "@playwright/test";
@@ -58,6 +58,14 @@ function locate(page: Page, loc: Loc): Locator {
   return scope.getByText(loc.regex ? new RegExp(loc.text, "i") : loc.text, { exact: !loc.regex }).first();
 }
 
+/** Progress breadcrumbs (capture/out/boot-<n>.progress.log): a stuck boot shows where it stopped. */
+function trace(msg: string): void {
+  try {
+    mkdirSync(OUT, { recursive: true });
+    appendFileSync(join(OUT, `boot-${process.env.CAPTURE_BOOT_INDEX ?? "1"}.progress.log`), `${new Date().toISOString()} ${msg}\n`);
+  } catch { /* diagnostics only */ }
+}
+
 function containerName(): string {
   return execFileSync("docker", ["ps", "--filter", `publish=${PORT}`, "--format", "{{.Names}}"], { encoding: "utf8" }).trim().split("\n")[0];
 }
@@ -98,24 +106,34 @@ function driver(page: Page, scrub: ScrubContext, fixtureIds: string[], safeCanva
   };
   return {
     goto: async (url) => {
+      trace(`goto ${url}`);
       await page.goto(url, { waitUntil: "domcontentloaded" });
+      trace("goto: loaded");
       await page.getByTestId("header-app-bar").waitFor({ state: "visible", timeout: 15_000 }).catch(() => {});
+      trace("goto: header settled");
       await page.addStyleTag({ content: HIDE_CHROME }).catch(() => {});
+      trace("goto: chrome hidden");
       // A recorded view takes no action that would fire the locator handler, so
       // dismiss the first-launch display chooser explicitly.
       const chooser = page.getByTestId("first-launch-display-backdrop");
       if (await chooser.isVisible().catch(() => false)) {
+        trace("goto: dismissing first-launch chooser");
         await chooser.getByRole("button", { name: /^skip$/i }).click().catch(() => {});
       }
       // ENDED fixture sessions collapse behind a per-folder "› N ended" toggle.
       const ended = page.getByTestId(`folder-ended-toggle-${FIXTURE_GIT}`);
       if (await ended.isVisible().catch(() => false)
         && !(await page.getByTestId("session-card-desktop").first().isVisible().catch(() => false))) {
+        trace("goto: expanding ended sessions");
         await ended.click({ timeout: 3_000 }).catch(() => {});
       }
       await page.waitForTimeout(400);
+      trace("goto: done");
     },
-    waitVisible: (loc, timeout) => locate(page, loc).waitFor({ state: "visible", timeout }),
+    waitVisible: (loc, timeout) => {
+      trace(`waitVisible ${JSON.stringify(loc)}`);
+      return locate(page, loc).waitFor({ state: "visible", timeout });
+    },
     isVisible: (loc) => locate(page, loc).isVisible().catch(() => false),
     click: (loc) => locate(page, loc).click({ timeout: 8_000 }),
     fill: (loc, text) => locate(page, loc).fill(text, { timeout: 8_000 }),
@@ -135,6 +153,7 @@ function driver(page: Page, scrub: ScrubContext, fixtureIds: string[], safeCanva
       return b ? { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) } : null;
     },
     recordFrame: async (req) => {
+      trace(`record ${req.target} ${req.viewport} #${req.n}`);
       await refreshWalkSessions();
       return recordFrames(page, req, {
         stagingDir: STAGING,
@@ -155,6 +174,7 @@ async function armPage(page: Page, anchor: number): Promise<void> {
 
 interface Row extends TargetResult { name: string; viewport: ViewportId }
 
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: linear recording driver: setup, per-target loop and result bookkeeping read top to bottom
 test("record this boot's registry targets", async () => {
   test.setTimeout(40 * 60_000);
   expect(PORT, "PW_E2E_PORT").toBeTruthy();
@@ -164,6 +184,7 @@ test("record this boot's registry targets", async () => {
   const manifestIds = (JSON.parse(readFileSync(join(HERE, "fixtures", "manifest.json"), "utf8")).sessions as { id: string }[]).map((s) => s.id);
 
   // Inventory gate — before any frame is written. Profile-aware: first-run expects an empty store.
+  trace(`boot ${boot.kind} ${boot.profile}: ${boot.targets.length} target(s)`);
   const gate = compareInventory(storeSessionIds(), expectedSessionIds(boot.profile as never, manifestIds));
   expect(gate.ok, describeInventory(gate)).toBe(true);
 
@@ -182,6 +203,7 @@ test("record this boot's registry targets", async () => {
 
   const rows: Row[] = [];
   const targets: FrameManifest["targets"] = {};
+  trace("launching chromium");
   const browser: Browser = await chromium.launch({ headless: true });
   try {
     for (const bt of boot.targets) {
@@ -193,10 +215,18 @@ test("record this boot's registry targets", async () => {
           baseURL: BASE, viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1,
           isMobile: vp.mobile, hasTouch: vp.mobile, colorScheme: "dark", reducedMotion: "reduce",
         });
+        // A stalled server must fail the target (MISSING), never hang the boot: no timeout means forever.
+        context.setDefaultNavigationTimeout(60_000);
+        context.setDefaultTimeout(30_000);
         const page = await context.newPage();
+        trace(`arming page ${target.name} ${viewport}`);
         await armPage(page, anchor);
         scrub.walkSessionIds = [];
         const r = await runTarget(driver(page, scrub, manifestIds, target.safeCanvases ?? []), target, viewport, { stagingDir: STAGING });
+        // A MISSING target leaves its last screen behind (gitignored capture/out/) so the cause is visible.
+        if (r.status !== "ok") await page.screenshot({ path: join(OUT, `missing-${target.name}-${viewport}.png`) }).catch(() => {});
+        // CAPTURE_SHOTS=1 (capture:try): also leave a plain screenshot of each OK target for eyeballing.
+        else if (process.env.CAPTURE_SHOTS) await page.screenshot({ path: join(OUT, `ok-${target.name}-${viewport}.png`) }).catch(() => {});
         await context.close();
         rows.push({ ...r, name: target.name, viewport });
         if (r.entry) (targets[target.name] ??= {})[viewport] = r.entry;

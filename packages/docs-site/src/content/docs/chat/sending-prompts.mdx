@@ -3,13 +3,30 @@ title: "Sending prompts"
 description: "Write prompts with command and file suggestions, even while the agent is busy."
 ---
 
-import ThemedShot from '../../../components/ThemedShot.astro';
+import Frame from '../../../components/Frame.astro';
+import Walk from '../../../components/Walk.astro';
 
 ## What it does
 
 Type a message at the bottom of a session and send it. Suggestions help you pick commands (start with `/`) and files (start with `@`). If the agent is busy, your message waits in a queue and is sent when it is ready.
 
-<ThemedShot name="composer" alt="The message box at the bottom of a session" />
+<Frame name="composer" alt="The message box at the bottom of a session" />
+
+## See it in action
+
+<Walk name="chat-send-prompt" alt="Starting a new session, typing a question in the message box, pressing Send and reading the agent's answer" />
+
+## Commands and suggestions
+
+Type `/` to see the commands you can use. Keep typing to narrow the list.
+
+<Walk name="chat-slash-commands" alt="Typing a slash in the message box and narrowing the list of commands" />
+
+## When the agent is busy
+
+While the agent is working you can still send a message. Pick how it should arrive: as a **steer** that changes what the agent is doing right now, or as a **follow-up** that waits until the agent finishes.
+
+<Frame name="steer-vs-followup" alt="The delivery menu next to the Send button, offering Steer and Follow-up" />
 
 ## How to use it
 

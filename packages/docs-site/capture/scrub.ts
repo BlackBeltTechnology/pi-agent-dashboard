@@ -72,6 +72,7 @@ function parseAttrs(src: string): Attr[] {
   return attrs;
 }
 
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: single-pass tokenizer/state machine over markup; each branch is one rule from the design (D7/D10) and tests pin every one
 function tokenize(html: string): Tok[] {
   const toks: Tok[] = [];
   const blank = { name: "", rawName: "", attrs: [] as Attr[], selfClose: false };
@@ -196,6 +197,7 @@ function stripActive(html: string): string {
   const toks = tokenize(html);
 
   /** Index of the token that closes the element opened at `i` (or `i` for void/self-closing). */
+  // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: single-pass tokenizer/state machine over markup; each branch is one rule from the design (D7/D10) and tests pin every one
   const elementEnd = (i: number): number => {
     const t = toks[i] as Tok;
     if (t.kind !== "open" || t.selfClose || VOID.has(t.name)) return i;
@@ -223,6 +225,7 @@ function stripActive(html: string): string {
   let headDone = false;
   let insertAt = 0; // where a missing <head> goes: after doctype / <html>
 
+  // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: single-pass tokenizer/state machine over markup; each branch is one rule from the design (D7/D10) and tests pin every one
   const walk = (from: number, to: number, depth: number, stack: ReadonlySet<string>): void => {
     let i = from;
     while (i < to) {
@@ -247,6 +250,7 @@ function stripActive(html: string): string {
   };
 
   /** Handles an open tag at `i`; returns the next token index. */
+  // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: single-pass tokenizer/state machine over markup; each branch is one rule from the design (D7/D10) and tests pin every one
   const openToken = (i: number, t: Tok, depth: number, stack: ReadonlySet<string>): number => {
     const name = t.name;
     if (REMOVE.has(name)) return elementEnd(i) + 1;
@@ -278,9 +282,10 @@ function stripActive(html: string): string {
     return i + 1;
   };
 
+  // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: single-pass tokenizer/state machine over markup; each branch is one rule from the design (D7/D10) and tests pin every one
   const inlineUse = (t: Tok, depth: number, stack: ReadonlySet<string>): void => {
     const ref = getAttr(t.attrs, "href") ?? getAttr(t.attrs, "xlink:href");
-    if (!ref || !ref.startsWith("#") || depth >= MAX_USE_DEPTH) return;
+    if (!ref?.startsWith("#") || depth >= MAX_USE_DEPTH) return;
     const id = ref.slice(1);
     const target = ids.get(id);
     if (target === undefined || stack.has(id)) return;
@@ -319,6 +324,7 @@ const htmlEscape = (s: string): string =>
 const PATH_START = "(?<![\\w~.])";
 const PATH_END = "(?![\\w-])";
 
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: single-pass tokenizer/state machine over markup; each branch is one rule from the design (D7/D10) and tests pin every one
 function applyPlaceholders(input: string, ctx: ScrubContext): string {
   let s = input;
 
@@ -339,6 +345,8 @@ function applyPlaceholders(input: string, ctx: ScrubContext): string {
     }
   }
   for (const port of ctx.ports ?? []) for (const h of LOOPBACK_HOSTS) hostPorts.add(`${h}:${port}`);
+  // Any other loopback host:port the UI prints (a default port in a help line, a URL in a status line).
+  s = s.replace(/((?:[a-z][a-z0-9+.-]*:\/\/)?)(?<![\w.-])(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\]):\d+(?![\w])/gi, "$1dashboard.local");
   if (hostPorts.size) {
     const alt = [...hostPorts].sort((a, b) => b.length - a.length).map(reEscape).join("|");
     s = s.replace(new RegExp(`((?:[a-z][a-z0-9+.-]*:\\/\\/)?)(?<![\\w.-])(?:${alt})(?![\\w])`, "gi"), "$1dashboard.local");
@@ -355,14 +363,25 @@ function applyPlaceholders(input: string, ctx: ScrubContext): string {
   s = s.replace(new RegExp(`${PATH_START}/tmp(?=/|${PATH_END})`, "g"), "~/tmp");
   const home = (ctx.homeDir ?? "/home/pi").replace(/\/+$/, "");
   if (home) s = s.replace(new RegExp(`${PATH_START}${reEscape(home)}${PATH_END}`, "g"), "~");
+  // Any other user home (placeholders such as /Users/you/Projects, or a host path that slipped in).
+  s = s.replace(new RegExp(`${PATH_START}/(?:Users|home)/[\\w.-]+(?=/|${PATH_END})`, "g"), "~");
 
   // 4. session ids.
-  const idRe = (id: string): RegExp => new RegExp(`(?<![0-9a-f-])${reEscape(id)}(?![0-9a-f-])`, "gi");
+  // Boundaries are hex digits only: ids also appear glued to a dash in test ids (`session-card-<uuid>`).
+  const idRe = (id: string): RegExp => new RegExp(`(?<![0-9a-f])${reEscape(id)}(?![0-9a-f])`, "gi");
   (ctx.sessionIds ?? []).forEach((id, k) => {
     if (id) s = s.replace(idRe(id), `session-${k + 1}`);
   });
   (ctx.walkSessionIds ?? []).forEach((id, k) => {
     if (id) s = s.replace(idRe(id), `new-session-${k + 1}`);
+  });
+
+  // 4b. any other UUID (request ids, virtual-list row keys): numbered per frame, in order of appearance.
+  const seen = new Map<string, string>();
+  s = s.replace(/(?<![0-9a-f])[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![0-9a-f])/gi, (m) => {
+    const key = m.toLowerCase();
+    if (!seen.has(key)) seen.set(key, `id-${seen.size + 1}`);
+    return seen.get(key) as string;
   });
 
   // 5. faux markers.

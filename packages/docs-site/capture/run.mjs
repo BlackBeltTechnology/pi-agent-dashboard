@@ -11,6 +11,9 @@
  * refusal exits non-zero and seeds nothing. After every boot succeeds the merged
  * staging tree is checked (check-frames) and promoted to packages/docs-site/frames;
  * `CAPTURE_ONLY=name,name` narrows the plan and never promotes.
+ * `--promote-only` skips the harness: it re-applies the current `scrubFrame` to the last staged run
+ * (`capture/.staging/frames` + `capture/out/boot-*.json`, scrub is idempotent) and re-runs the
+ * check + promotion — for a scrub/check rule change that must not cost another full capture.
  *
  * See change: add-public-docs-animated-tutorials (design D3, D14); add-end-user-docs (Decision 4).
  */
@@ -34,9 +37,10 @@ const { checkFrames } = await import(join(PKG, "scripts", "check-frames.mjs"));
 
 const fixture = JSON.parse(readFileSync(join(HERE, "fixtures", "plugins.json"), "utf8"));
 const profiles = profileDefs(fixture);
-const only = process.env.CAPTURE_ONLY?.split(",").filter(Boolean);
+const PROMOTE_ONLY = process.argv.includes("--promote-only");
+const only = PROMOTE_ONLY ? undefined : process.env.CAPTURE_ONLY?.split(",").filter(Boolean);
 const plan = planCapture(REGISTRY, profiles, only);
-if (plan.boots.length === 0) {
+if (!PROMOTE_ONLY && plan.boots.length === 0) {
   console.error(`capture: nothing to capture${only ? ` (CAPTURE_ONLY=${only.join(",")} matched no target)` : ""}`);
   process.exit(1);
 }
@@ -47,10 +51,12 @@ function pluginId(pkg) {
   return json["pi-dashboard-plugin"].id;
 }
 
-rmSync(join(HERE, ".staging"), { recursive: true, force: true });
-rmSync(OUT, { recursive: true, force: true });
-mkdirSync(STAGING, { recursive: true });
-mkdirSync(OUT, { recursive: true });
+if (!PROMOTE_ONLY) {
+  rmSync(join(HERE, ".staging"), { recursive: true, force: true });
+  rmSync(OUT, { recursive: true, force: true });
+  mkdirSync(STAGING, { recursive: true });
+  mkdirSync(OUT, { recursive: true });
+}
 
 const profileOf = (boot) => profiles.find((p) => p.id === boot.profile);
 const bootEnv = (boot) => {
@@ -71,21 +77,46 @@ async function waitHealthy(p) {
   throw new Error(`harness on port ${p} never became healthy`);
 }
 
+/**
+ * Wait until the server answers quickly again. Right after `/api/restart` it is "healthy" but its
+ * event loop is still busy loading plugins and polling, and a page load can stall for minutes.
+ */
+async function waitSettled(p, { quickMs = 600, streak = 6, maxMs = 6 * 60_000 } = {}) {
+  const t0 = Date.now();
+  let ok = 0;
+  while (Date.now() - t0 < maxMs) {
+    const t = Date.now();
+    const fine = await fetch(`http://127.0.0.1:${p}/api/health`, { signal: AbortSignal.timeout(5_000) }).then((r) => r.ok).catch(() => false);
+    ok = fine && Date.now() - t < quickMs ? ok + 1 : 0;
+    if (ok >= streak) return;
+    await new Promise((r) => setTimeout(r, 1_000));
+  }
+  throw new Error(`server on port ${p} never settled within ${Math.round(maxMs / 1000)}s`);
+}
+
 function seedProfile(inv, boot) {
   const r = runIn(inv, [process.execPath, join(HERE, "seed.mjs"), "--port", String(port(inv)), "--profile", boot.profile], { stdio: "inherit" });
   if (r.status !== 0) throw new Error(`seed failed (${r.status})`);
 }
 
-/** Plugin ids (manifest ids) the profile enables that the server does not report as loaded. */
-async function inactivePlugins(inv, boot) {
-  const body = await fetch(`http://127.0.0.1:${port(inv)}/api/plugins`).then((r) => r.json()).catch(() => ({ plugins: [] }));
-  const loaded = new Set((body.plugins ?? []).filter((x) => x.status?.loaded).map((x) => x.id));
-  return profileOf(boot).enable.filter((pkg) => !loaded.has(pluginId(pkg)));
+/**
+ * Plugin packages the profile enables that the server does not report as loaded. Plugins load a while
+ * after `/api/restart` answers healthy, so poll before declaring one inactive.
+ */
+async function inactivePlugins(inv, boot, waitMs = 90_000) {
+  const t0 = Date.now();
+  for (;;) {
+    const body = await fetch(`http://127.0.0.1:${port(inv)}/api/plugins`).then((r) => r.json()).catch(() => ({ plugins: [] }));
+    const loaded = new Set((body.plugins ?? []).filter((x) => x.status?.loaded).map((x) => x.id));
+    const inactive = profileOf(boot).enable.filter((pkg) => !loaded.has(pluginId(pkg)));
+    if (inactive.length === 0 || Date.now() - t0 >= waitMs) return inactive;
+    await new Promise((r) => setTimeout(r, 3_000));
+  }
 }
 
 const inactiveByBoot = new Map();
 
-const result = await lib.orchestrate({
+const result = PROMOTE_ONLY ? { status: 0, message: "promote-only: re-checking the last staged run" } : await lib.orchestrate({
   up: (boot) => {
     const inv = invFor(boot);
     mkdirSync(inv.cwd, { recursive: true });
@@ -106,6 +137,7 @@ const result = await lib.orchestrate({
       },
     });
     inactiveByBoot.set(boot, gate.inactive);
+    await waitSettled(port(inv));
   },
   capture: (boot) => {
     const inv = invFor(boot);
@@ -121,6 +153,9 @@ const result = await lib.orchestrate({
       cwd: REPO,
       env: { ...inv.env, PW_E2E_PORT: String(port(inv)), CAPTURE_BOOT_FILE: bootFile, CAPTURE_BOOT_INDEX: String(idx), CAPTURE_STAGING: STAGING, CAPTURE_OUT: OUT },
       stdio: "inherit",
+      // A wedged page must not hang the run: kill the recorder, record the boot as failed, tear down.
+      timeout: 30 * 60 * 1000,
+      killSignal: "SIGKILL",
     });
     return missing.length > 0 ? r.status || 1 : r.status ?? 1;
   },
@@ -134,6 +169,23 @@ if (result.status !== 0 || only) {
 }
 
 // ── Merge the per-boot manifest pieces, check, promote ──────────────────
+if (PROMOTE_ONLY) {
+  const { scrubFrame } = await import(join(HERE, "scrub.ts"));
+  let n = 0;
+  const walkHtml = (dir) => {
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      const f = join(dir, e.name);
+      if (e.isDirectory()) walkHtml(f);
+      else if (e.name.endsWith(".html")) {
+        const before = readFileSync(f, "utf8");
+        const after = scrubFrame(before, {});
+        if (after !== before) { writeFileSync(f, after); n++; }
+      }
+    }
+  };
+  walkHtml(STAGING);
+  console.log(`capture: re-scrubbed ${n} staged frame(s)`);
+}
 const pieces = readdirSync(OUT)
   .filter((f) => /^boot-\d+\.json$/.test(f))
   .sort((a, b) => Number(a.match(/\d+/)[0]) - Number(b.match(/\d+/)[0]))

@@ -1,0 +1,41 @@
+---
+title: "Dashboard settings"
+description: "Tune how the dashboard starts, how sessions behave, how retries work and what the developer options do."
+---
+
+import Frame from '../../../components/Frame.astro';
+
+## What it does
+
+The **General**, **Server**, **Sessions** and **Developer** pages of Settings control the dashboard itself. General covers language, what the chat shows and the Pi runtime in use. Server holds the ports, who can reach the dashboard, idle shutdown and the public tunnel. Sessions sets what new sessions start with, how the session list is ordered and when old sessions are archived.
+
+<Frame name="settings-server" alt="The Server page of Settings with ports, listen interface and idle shutdown" />
+
+## How to use it
+
+1. Click the gear icon at the top of the dashboard to open Settings.
+2. Pick **General**, **Server**, **Sessions** or **Developer** under *Dashboard* in the left list.
+3. Change a value. Most options apply as soon as you change them; options that need a restart say so in their description, and the **Restart** button at the top right restarts the dashboard.
+
+### Sessions
+
+Use this page to choose the default model for brand-new sessions, turn automatic session naming on or off, set the default grouping of the session list (None, Status or Location), decide where a reconnected session lands in the list, and choose after how many days ended sessions are archived automatically.
+
+<Frame name="settings-sessions" alt="The Sessions page of Settings with new session defaults and session list options" />
+
+### Retry
+
+Lower on the Sessions page, **Retry** controls how hard pi retries when an AI provider fails before the turn gives up. Set whether retrying is enabled, the maximum number of attempts and the delays between them. A preview shows the total wait before a turn finally fails.
+
+<Frame name="settings-retry" alt="The Retry section showing attempts, delays and the total wait preview" />
+
+### Developer
+
+**Developer** has switches for rebuilding the web client on reload, capturing detailed session output for diagnosis, and showing which parts each plugin contributes. It also runs a health check of the server you are connected to. Use **Re-run** to check again, or copy the result to share it.
+
+<Frame name="settings-developer" alt="The Developer page with its switches and the diagnostics check" />
+
+## Good to know
+
+- The interface language you pick on the **General** page is saved in this browser only.
+- The Server page can change ports and the listen interface. A change there needs a restart and can break bookmarked addresses, so adjust it with care.

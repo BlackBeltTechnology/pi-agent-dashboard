@@ -10,6 +10,12 @@ packages/electron/.vite
 # --frozen-lockfile` sees every lockfile importer. See change: add-end-user-docs.
 packages/docs-site/public/screenshots
 packages/docs-site/capture/fixtures
+# The docs-site sources, frames and docs specs never run in the harness image. Only its package.json
+# stays (the lockfile importer). Without this every docs edit re-ran the 4-minute image build for each
+# capture boot. See change: add-public-docs-animated-tutorials.
+packages/docs-site/*
+!packages/docs-site/package.json
+tests/e2e/docs-site
 dist
 .git
 .pi

@@ -1,0 +1,43 @@
+---
+title: "Plugins & their settings"
+description: "Switch add-ons on and off and adjust quota, cost, memory and context options."
+---
+
+import Frame from '../../../components/Frame.astro';
+
+## What it does
+
+Many dashboard features are plugins. The **Plugins** page lists them all with an On/Off state, an **enable** checkbox and a gear that opens the plugin's own settings page. A plugin that needs something else installed first shows a notice with an **Install** button.
+
+<Frame name="settings-plugins" alt="The Plugins page listing each plugin with On state, enable checkbox and settings gear" />
+
+## How to use it
+
+1. Open Settings and choose **Plugins**.
+2. Tick or untick **enable** to turn a plugin on or off.
+3. Click a plugin's gear to open its settings. Use **Plugins** at the top of that page to go back.
+
+### Provider quota and retries
+
+Provider Quota shows how much of your plan is left right in the message box. **Check quotas** turns the checks on or off, and each provider has its own switch. The page also has a **Retries** card for retrying failed checks, with a maximum number of retries and a waiting time.
+
+<Frame name="settings-plugin-quota" alt="The Provider Quota page with a switch for each provider and the Retries card" />
+
+### Cost
+
+Cost reports price your sessions at normal pay-as-you-go rates. If you pay for a subscription instead, choose it here, set how many people share the plan, and set how long an idle gap may be before it stops counting as active time.
+
+<Frame name="settings-plugin-cost" alt="The Cost page with subscription, seats and break after settings" />
+
+### Memory and context
+
+The memory plugin groups the options of pi's long-term memory add-on into folded sections such as prompt and policy, store size limits and background review. The context plugin does the same for the context-mode add-on, starting with where it stores its data. Both add-ons must be installed first; the page offers an **Install** button. Changes reach newly started sessions only.
+
+<Frame name="settings-plugin-memory" alt="The Hermes Memory page with its folded option sections" />
+
+<Frame name="settings-plugin-context" alt="The context-mode Settings page with the Storage section" />
+
+## Good to know
+
+- A plugin showing **Needs setup** works only after you install the add-on named in its notice.
+- Options you leave at their default follow the add-on's own built-in value.

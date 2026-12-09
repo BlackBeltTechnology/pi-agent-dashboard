@@ -55,8 +55,8 @@ describe("check-frames baseline", () => {
     expect(check({ dir: join(tmpdir(), "does-not-exist-frames"), manifest: { files: {}, targets: {} } })).toEqual([]);
   });
 
-  it("exports the default budgets (300 KB / 3 MB / 80 MB)", () => {
-    expect(DEFAULT_BUDGETS).toEqual({ frame: 300 * 1024, walk: 3 * 1024 * 1024, tree: 80 * 1024 * 1024 });
+  it("exports the budgets calibrated from the first full capture (700 KB / 1.5 MB / 50 MB)", () => {
+    expect(DEFAULT_BUDGETS).toEqual({ frame: 700 * 1024, walk: 1536 * 1024, tree: 50 * 1024 * 1024 });
   });
 
   it("is tolerant of manifests without targets and of object file entries", () => {

@@ -99,7 +99,13 @@ if (FIRST_RUN) {
   console.log(`==> profile ${PROFILE}: empty session store, no pins or workspaces`);
   sh(`rm -rf ${STORE}/* && mkdir -p ${STORE}`);
   const pins = PROFILE === "first-run-project" ? [PROJECT] : [];
-  if (pins.length) sh(`mkdir -p ${PROJECT} && chown -R pi:pi /home/pi/Projects`);
+  if (pins.length) {
+    sh(`mkdir -p ${PROJECT} && chown -R pi:pi /home/pi/Projects`);
+    // pi blocks on its interactive "Trust project folder?" prompt in an untrusted folder, so a headless
+    // session there never registers. Pre-trust it the way docker/test-entrypoint.sh pre-trusts fixtures.
+    const trustJs = `const fs=require("fs");const p="/home/pi/.pi/agent/trust.json";let d={};try{d=JSON.parse(fs.readFileSync(p,"utf8"))}catch{}d[${JSON.stringify(PROJECT)}]=true;fs.mkdirSync("/home/pi/.pi/agent",{recursive:true});fs.writeFileSync(p,JSON.stringify(d,null,2)+"\\n")`;
+    sh(`node -e '${trustJs}' && chown pi:pi /home/pi/.pi/agent/trust.json`);
+  }
   // `pinSeeded` stops the server re-deriving pins from sessions at load. Auth/config are untouched.
   const prefs = JSON.stringify({ pinnedDirectories: pins, workspaces: [], pinSeeded: true });
   sh(`cat > ${PREFS} && chown pi:pi ${PREFS}`, { input: `${prefs}\n` });

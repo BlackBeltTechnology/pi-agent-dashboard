@@ -1,0 +1,39 @@
+---
+title: "Open files and changes full-screen"
+description: "Open a file preview, a session's changes or the editor on a page of their own."
+---
+
+import Frame from '../../../components/Frame.astro';
+
+## What it does
+
+Files, changes and the editor can each fill the main area, so you can read or review without the chat in the way. Every one has a back arrow that returns you to where you were.
+
+## File preview
+
+<Frame name="file-view" alt="A full-screen preview of a README file with a back arrow and the file path at the top" />
+
+1. Click a file link in the chat.
+2. The file opens in a preview that matches its type, for example formatted text for a Markdown file.
+3. Press the back arrow to return.
+
+## Changed files of a session
+
+<Frame name="session-diff" alt="The Changed Files page of a session: the list of changed files on the left and a side-by-side diff on the right" />
+
+1. In a session that edited files, click the **Changed Files** chip at the top of the session.
+2. Pick a file in the list on the left. Green lines were added and red lines were removed.
+3. Switch between **Diff**, **File** and **Regions** at the top of the file, and between **Split** and **Unified** layouts.
+4. Press **Refresh** to reload, or **Back** to return to the chat.
+
+## The session editor
+
+<Frame name="session-editor" alt="A session in Editor mode: the file tree with its Files and Search tabs beside the editor area" />
+
+1. Open a session and press **Editor** at the top right. **Split** shows chat and editor together, **Chat** hides the editor.
+2. Press **Files** to open the project's file tree. The **Search** tab next to it searches the files. Click a file to open it in a tab.
+3. Use the **+** button for a new tab, for example a terminal or a live preview of a local web page.
+
+## Good to know
+
+- The editor for a whole folder works the same way. See "Editor".

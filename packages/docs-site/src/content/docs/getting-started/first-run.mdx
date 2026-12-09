@@ -3,12 +3,41 @@ title: "First-run setup"
 description: "A short guided setup the first time you open the dashboard."
 ---
 
+import Walk from '../../../components/Walk.astro';
+
 ## What it does
 
 The first time you open the dashboard, a short checklist walks you through three steps. A line above the list shows how many are done.
+
+## See it in action
+
+### Create your first project
+
+<Walk name="first-run-create-project" alt="Typing a project name on the welcome screen and pressing Create project" />
+
+### Start your first session
+
+<Walk name="first-run-start-session" alt="Pressing Start session and typing a first message in the new session" />
 
 ## How to use it
 
 1. Connect a model provider: sign in to an AI provider or paste an API key.
 2. Create your first project: keep the suggested name or type your own, then choose **Create project**. You can also pick a folder you already have.
 3. Start your first session in that project.
+
+## Good to know
+
+- Steps you have finished shrink to one line with a check mark. Steps that cannot start yet show one line with no buttons, such as "Needs a model provider" or "Waits for step 1".
+- **Create project** makes a folder with that name inside a **Projects** folder in your home folder. If **Projects** does not exist yet, it is created. If a folder with that name is already there, it is reused. The project is pinned to your folder list automatically.
+- To use a folder you already have, choose **Use an existing folder…** and pick it in the folder browser. The finished step then tells you "That folder already existed, so it was pinned as-is." This note goes away once the checklist closes.
+- A project name must be a single folder name. It cannot contain `/ \ : * ? " < > |`, cannot end with a dot or a space, and cannot be a name Windows reserves (such as `CON`, `NUL`, `COM1` or `LPT1`). It can be at most 255 bytes long. If the name is not accepted, a message appears above the field and what you typed is kept, so you can fix it.
+- A project folder that is a link must lead to a place inside your **Projects** folder. Your **Projects** folder itself may be a link.
+
+## Using your Claude subscription
+
+If you sign in to Anthropic with your Claude subscription (in **Settings** → **Providers**), the dashboard asks "Keep Claude requests on your subscription?" Choose **Turn on** to reword two lines of the default instructions so Anthropic does not bill the requests as extra usage, or **Not now** to leave things as they are.
+
+- You can change your mind later: the signed-in Anthropic row in **Settings** → **Providers** has a **Claude subscription compat** switch. It is off by default and applies to the whole dashboard. It needs the Flows plugin to take effect; the row says so while that plugin is off.
+- While the switch is off, step 1 of the checklist reminds you that "Claude subscription requests may be billed as extra usage" and offers **Turn on**.
+- If saving the switch fails, it returns to its old position and an error message appears.
+- Once the switch is on, a one-time notice may tell you that the older Anthropic messages add-on is no longer needed and can be removed from **Extensions**. You can dismiss it.

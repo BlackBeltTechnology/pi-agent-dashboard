@@ -1,0 +1,29 @@
+---
+title: "Built-in extras"
+description: "Document conversion, meeting transcripts, image and video generation and a UI mockup loop your agent can use out of the box."
+---
+
+import Frame from '../../../components/Frame.astro';
+
+## What it does
+
+The dashboard ships with extra tools your agent can use. They have no screen of their own: you ask for what you want in the message box and the agent picks the right tool.
+
+<Frame name="bundled-tools-ask" alt="The message box with a request to convert a PDF to markdown and summarize it" />
+
+## What you can ask for
+
+- **Documents:** convert PDF, Word, PowerPoint, Excel and HTML files to markdown and summarize them.
+- **Meetings:** turn a recording into subtitles that say who is speaking.
+- **Images and video:** generate images with Gemini, and plan video storyboards with Veo. These need your own Google API key.
+- **UI mockups:** design a screen, view it live in the dashboard and score it for accessibility. In a session, the `/mockup-loop` command starts this.
+
+## How to use it
+
+1. Open a session and describe the job in plain words, naming the file if there is one.
+2. Press Enter and let the agent run the tool. You will see its work in the chat.
+3. Open any file it produces from the chat or the editor pane.
+
+## Good to know
+
+- Some tools need credentials of their own, such as a transcription or Google key. The agent tells you when one is missing.

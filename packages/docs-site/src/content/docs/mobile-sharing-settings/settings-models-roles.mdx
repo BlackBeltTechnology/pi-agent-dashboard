@@ -1,0 +1,35 @@
+---
+title: "Model roles & API proxy"
+description: "Give each job a model, edit a provider, and let other tools use your dashboard's models."
+---
+
+import Frame from '../../../components/Frame.astro';
+
+## What it does
+
+Instead of naming a model everywhere, agents, flows and skills ask for a **role** such as `@fast`. **Model roles** is where you decide which model answers each role, so changing it once re-routes every place that uses it. You can also save the current set of assignments as a preset.
+
+<Frame name="settings-roles" alt="The Model roles page with the role assignments and the Save current as preset button" />
+
+## How to use it
+
+1. Open Settings and choose **Model roles** under *Models*.
+2. Assign a model to a role. Until you assign one, the page shows a notice that no roles have been set up.
+3. Click **+ Save current as preset** to keep the current assignments so you can bring them back later.
+
+### Edit a provider
+
+On **Providers**, every provider row has an **Edit** button. For a provider you signed in to, the dialog shows who is signed in and when it expires, and offers **Sign in again** and **Sign Out**. **Advanced** holds extra options, and **Save** applies your changes. To add a new provider, use **Add provider** — see [Providers & health](/docs/mobile-sharing-settings/providers-health/).
+
+<Frame name="settings-provider-edit" alt="The Edit dialog for a signed-in provider with Sign in again, Sign Out, Advanced, Cancel and Save" />
+
+### Share your models with other tools
+
+Further down the Providers page, the **API Proxy** exposes an OpenAI-compatible and an Anthropic-compatible endpoint backed by your own providers. Point another tool at your dashboard and it can use the same models. Optionally set a default model, an ordered list of preferred models, short aliases for model names, a second port, and create or revoke API keys.
+
+<Frame name="settings-api-proxy" alt="The API Proxy section with default model, preferred models, aliases, second port and API keys" />
+
+## Good to know
+
+- Credentials you change apply to running sessions straight away.
+- Keep API keys private. Revoke a key from the API keys list when you no longer need it.

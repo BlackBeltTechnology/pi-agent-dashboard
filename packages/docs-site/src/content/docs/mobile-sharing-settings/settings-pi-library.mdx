@@ -1,0 +1,34 @@
+---
+title: "Pi settings, instructions & library"
+description: "Edit pi's own settings and instruction files, and browse your agents, prompts and themes."
+---
+
+import Frame from '../../../components/Frame.astro';
+
+## What it does
+
+These pages open pi's own configuration from the dashboard. **pi settings** is a form for pi's global settings file. **Instructions** lists your markdown instruction files so you can read and edit them. **Agents**, **Prompts** and **Themes** show the ones you have available as searchable cards.
+
+<Frame name="settings-pi-settings" alt="The pi settings page with the Form and JSON tabs, a filter box and category buttons" />
+
+## How to use it
+
+1. Open Settings and choose **pi settings** under *Pi*.
+2. Use the filter box to find a setting by name, key or description, or tick **Set or changed only** to see just the values that differ from the default. The category buttons jump to a group.
+3. Switch between **Form** and **JSON** if you prefer to edit the raw file.
+
+### Instructions
+
+Choose **Instructions** to see your markdown instruction files. Filter the list, then click a file to open it in the editor on the right.
+
+<Frame name="settings-instructions" alt="The Instructions page with a file list and an editor area" />
+
+### Agents, prompts and themes
+
+Each of these pages shows a grid of cards with a filter box and a badge for the scope, such as *global*. The refresh icon reloads the list. When nothing is installed yet, the page says so.
+
+<Frame name="settings-library" alt="A library page showing the filter box and the scope badge" />
+
+## Good to know
+
+- The settings you change here belong to pi, so they also apply to pi sessions started outside the dashboard.

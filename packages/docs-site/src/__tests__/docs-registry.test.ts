@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { CATEGORIES, type FeatureNode, flattenRegistry, INTERNAL_CAPABILITIES, REGISTRY, type ShotTarget } from "../docs-registry.js";
+import type { FrameManifest } from "../frames-manifest.js";
 import {
   collectSourceIds,
   listContentPages,
@@ -67,9 +68,21 @@ describe("validateRegistry", () => {
       "getting-started", "sessions", "chat", "tools", "flows-subagents", "git", "openspec-packages", "mobile-sharing-settings",
     ]);
     expect(new Set(REGISTRY.map((f) => f.category)).size).toBe(8);
-    // Registry ↔ committed screenshots: one source of truth, no drift.
-    const manifest = JSON.parse(readFileSync(join(PKG, "src", "shots-manifest.json"), "utf8")) as { images: Record<string, unknown> };
-    expect(flattenRegistry().targets.map((t) => t.file).sort()).toEqual(Object.keys(manifest.images).sort());
+  });
+
+  // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: table-driven checks over every registry target; flat on purpose
+  it("E6b the registry and the committed frames manifest agree: every target is recorded per viewport, walks with steps + outcome", () => {
+    const manifest = JSON.parse(readFileSync(join(PKG, "frames", "manifest.json"), "utf8")) as FrameManifest;
+    const problems: string[] = [];
+    for (const { target, viewport, theme, file } of flattenRegistry().targets) {
+      const entry = manifest.targets[target.name]?.[viewport];
+      if (!entry) { problems.push(`${target.name}/${viewport}: not recorded`); continue; }
+      if (!entry.frames.every((f) => f.files[theme])) problems.push(`${target.name}/${viewport}: no ${theme} frame`);
+      const wantFrames = target.walk && viewport === "desktop" ? target.walk.steps.length + 1 : 1;
+      if (entry.frames.length !== wantFrames) problems.push(`${target.name}/${viewport}: ${entry.frames.length} frames, want ${wantFrames}`);
+      if (!entry.frames[0]?.files[theme] || !manifest.files[entry.frames[0].files[theme]]) problems.push(`${target.name}/${viewport}: ${file} not in files`);
+    }
+    expect(problems).toEqual([]);
   });
 
   it("E7 a new feature yields its page and 8 capture variants", () => {
@@ -78,7 +91,7 @@ describe("validateRegistry", () => {
     const after = flattenRegistry([...REGISTRY, added]);
     expect(after.pages.map((p) => p.slug)).toContain("sessions/new-thing");
     expect(after.targets.length - before.targets.length).toBe(8);
-    expect(after.targets.filter((t) => t.feature === "new-thing").map((t) => t.file)).toContain("mobile-light/nt-1.png");
+    expect(after.targets.filter((t) => t.feature === "new-thing").map((t) => t.file)).toContain("nt-1/mobile-light-1.html");
   });
 });
 
@@ -174,6 +187,12 @@ describe("test-id drift check", () => {
   it("E9 accepts a testId prop", () => {
     const t: ShotTarget = { ...view("cd"), ready: { testid: "commit-dialog" } };
     expect(driftRun(t, src(["d.tsx", '<Dialog testId="commit-dialog" />']))).toEqual([]);
+  });
+
+  it("accepts a *TestId prop and a default parameter", () => {
+    const ids = src(["b.tsx", 'function B({ addFolderTestId = "dashboard-add-folder-btn" }) {}\n<X rowTestId={`row-${i}`} />']);
+    expect(ids.exact.has("dashboard-add-folder-btn")).toBe(true);
+    expect(ids.prefixes).toContain("row-");
   });
 
   it("collects every literal of a conditional expression", () => {

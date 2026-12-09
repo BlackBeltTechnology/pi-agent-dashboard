@@ -6,3 +6,4 @@ capture/out/
 capture/.harness/
 capture/.staging/
 public/screenshots.old-*/
+.harness-shared/

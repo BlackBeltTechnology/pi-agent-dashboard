@@ -39,6 +39,7 @@ let port = 0;
 test.describe.configure({ mode: "serial" });
 
 test.beforeAll(async () => {
+  // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: fixture-page driver: setup plus one assertion block per case
   server = createServer((req, res) => {
     const url = new URL(req.url ?? "/", "http://x");
     const fx = /^\/fx\/([\w-]+)\.html$/.exec(url.pathname);

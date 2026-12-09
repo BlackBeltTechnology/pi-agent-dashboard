@@ -1,0 +1,28 @@
+---
+title: "Connect a Google account"
+description: "Choose which Google products the agent may use, then sign in on Google's own page."
+---
+
+import Frame from '../../../components/Frame.astro';
+
+## What it does
+
+The Google accounts add-on lets the agent read Gmail, Calendar, Drive, Docs, Sheets, Slides, Tasks and Contacts for an account you choose. The Connect a Google account window is where you decide which of those products it may see before you are sent to Google to sign in. Access starts read-only; you can allow changes later on the account's card.
+
+<Frame name="google-connect-dialog" alt="The Connect a Google account window with product checkboxes, a short data-use explanation and Cancel and Continue with Google buttons" />
+
+## How to use it
+
+1. Open **Settings → Plugins → Google accounts**.
+2. Press **Connect a Google account**.
+3. Tick the products you want. Calendar and Drive are suggested. Gmail is greyed out ("not here") unless you open the dashboard on the computer it runs on or use organisation sign-in.
+4. Read the three points about what is stored and when you are asked, then press **Continue with Google**.
+5. Choose the account on Google's page. The dashboard waits and then confirms which account is connected.
+
+Press **Cancel** at any time to leave without connecting.
+
+## Good to know
+
+- Google's page asks for the account; the dashboard never sees your password.
+- Every change the agent wants to make — sending mail, editing files, creating events — asks you first.
+- If your organisation blocks the app, the window explains it and offers sign-in with your organisation's own client instead.

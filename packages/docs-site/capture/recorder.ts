@@ -182,6 +182,7 @@ interface Snapshot {
  * Runs inside the page (self-contained: no closure variables). Clones the DOM, bakes state, scroll and
  * canvases into the clone, serializes the CSSOM with media resolution, and tokenizes asset URLs.
  */
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: browser-side snapshot/serialiser: one ordered DOM walk whose passes (state, scroll, canvas, css, assets) must stay in sequence; splitting hides that order
 function snapshotPage(arg: SnapshotArg): Snapshot {
   const urls: string[] = [];
   const urlIndex = new Map<string, number>();
@@ -213,6 +214,7 @@ function snapshotPage(arg: SnapshotArg): Snapshot {
       const t = assetToken(raw, base);
       return t === raw.trim() ? whole : `url(${t})`;
     });
+  // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: browser-side snapshot/serialiser: one ordered DOM walk whose passes (state, scroll, canvas, css, assets) must stay in sequence; splitting hides that order
   const rewriteSrcset = (value: string): string => {
     const out: string[] = [];
     let i = 0;
@@ -261,6 +263,7 @@ function snapshotPage(arg: SnapshotArg): Snapshot {
     return parts.map((p) => p.trim()).filter(Boolean);
   };
   /** `null`: never applies (drop); `""`: always applies (unwrap); otherwise the width-style remainder to keep. */
+  // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: browser-side snapshot/serialiser: one ordered DOM walk whose passes (state, scroll, canvas, css, assets) must stay in sequence; splitting hides that order
   const resolveMedia = (text: string): string | null => {
     const kept: string[] = [];
     for (const q of splitTop(text)) {
@@ -311,6 +314,7 @@ function snapshotPage(arg: SnapshotArg): Snapshot {
     const r = resolveMedia(media);
     return r === null ? "" : r === "" ? inner : `@media ${r}{${inner}}`;
   };
+  // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: browser-side snapshot/serialiser: one ordered DOM walk whose passes (state, scroll, canvas, css, assets) must stay in sequence; splitting hides that order
   function serRule(rule: CSSRule): string {
     const kind = rule.constructor.name;
     if (rule instanceof CSSMediaRule) {
@@ -518,6 +522,7 @@ function writeOnce(path: string, data: string | Buffer): void {
 function assetStore(page: Page, opts: RecorderOpts, origin: string) {
   const cache = new Map<string, string | null>();
   const warn = (msg: string): void => opts.onWarn?.(msg);
+  // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: browser-side snapshot/serialiser: one ordered DOM walk whose passes (state, scroll, canvas, css, assets) must stay in sequence; splitting hides that order
   return async (url: string): Promise<string | null> => {
     if (cache.has(url)) return cache.get(url) ?? null;
     let rel: string | null = null;

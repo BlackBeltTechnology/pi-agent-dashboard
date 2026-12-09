@@ -61,33 +61,6 @@ test("F2 the docs theme control writes back to pi-theme", async ({ browser }) =>
   await context.close();
 });
 
-test("F3 ThemedShot shows only the variant matching the theme, without scripts", async ({ browser }) => {
-  const context = await browser.newContext({ colorScheme: "dark", viewport: { width: 1440, height: 900 } });
-  const page = await context.newPage();
-  await page.goto("/docs/tools/terminal/");
-  const shot = page.locator(".themed-shot").first();
-  await shot.scrollIntoViewIfNeeded();
-  await expect(shot.locator(".shot-dark img")).toBeVisible();
-  await expect(shot.locator(".shot-light")).toBeHidden();
-  await themeSelect(page).selectOption("light");
-  await expect(shot.locator(".shot-light img")).toBeVisible();
-  expect(await shot.locator(".shot-dark").evaluate((el) => getComputedStyle(el).display)).toBe("none");
-  expect(await shot.locator("script").count()).toBe(0);
-  await context.close();
-});
-
-test("F4 ThemedShot serves the mobile variant on narrow screens", async ({ browser }) => {
-  for (const [width, expected] of [[390, /\/mobile-dark\/cutouts\/tunnel-qr\.png$/], [1440, /\/desktop-dark\/cutouts\/tunnel-qr\.png$/]] as const) {
-    const context = await browser.newContext({ colorScheme: "dark", viewport: { width, height: 900 } });
-    const page = await context.newPage();
-    await page.goto("/docs/mobile-sharing-settings/share-remotely/");
-    const img = page.locator(".themed-shot .shot-dark img").first();
-    await img.scrollIntoViewIfNeeded();
-    await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.currentSrc)).toMatch(expected);
-    await context.close();
-  }
-});
-
 test("F5 the landing page links every category and the sidebar keeps the fixed order", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/docs/");

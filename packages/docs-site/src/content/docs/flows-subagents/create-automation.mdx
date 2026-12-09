@@ -1,0 +1,28 @@
+---
+title: "Create an automation"
+description: "Fill in one form to run a prompt on a schedule, in this folder or everywhere."
+---
+
+import Frame from '../../../components/Frame.astro';
+
+## What it does
+
+An automation starts a fresh session by itself, so routine work happens without you. You describe when it should run, which agent and model to use, and what the session should do. The form shows when the next run will happen before you save.
+
+<Frame name="create-automation-form" alt="The New automation form with identity, trigger, runs-as and action sections" />
+
+## How to use it
+
+1. Open the **Automations** tile of your folder and press **+ Create Automation** (or choose **New automation** in the folder menu).
+2. Under **Identity**, give the automation a **Name** and choose its **Scope**: this folder only, or all your folders.
+3. Under **Trigger**, keep **Scheduled** and choose a **Frequency**, a **Time** and, for weekly runs, a **Day**. Press **edit raw cron** if you prefer to type a schedule yourself. The other trigger types are marked "soon".
+4. Under **Runs as**, pick the **Agent** and the **Model**.
+5. Under **Action**, choose what to run. **core.prompt** starts a session with the prompt you write below; **core.skill** runs one of your skills. Use **+ Add action** to chain more than one, and **Sessions per run** to start several sessions at once.
+6. Write the prompt, check the line "Next run" and press **Create**.
+
+## Good to know
+
+- The bar at the bottom tells you where the automation will be saved and when it will first run.
+- More options such as concurrency and sandboxing are tucked away under **Advanced**.
+- Actions that depend on the flows feature show "not available here" if it is not set up.
+- Existing automations can be run immediately with **Run now**, switched off with **Disable** or changed with **Edit** on the Automations page.

@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { existsSync } from "node:fs";
+import { mkdir } from "node:fs/promises";
 /**
  * Screenshot + layout-audit driver for the static site.
  *
@@ -25,9 +27,7 @@
  * shipped at some point.
  */
 import { createRequire } from "node:module";
-import { mkdir } from "node:fs/promises";
-import { existsSync } from "node:fs";
-import { dirname, join, resolve as pathResolve } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
@@ -97,6 +97,7 @@ for (const theme of THEMES) {
       //    segments + its 2px border (its intrinsic width), scrollWidth fits.
       //  - docs: rendered (not display:none), inside the viewport, outside
       //    <nav> (which is hidden <=720px), and actually takes focus.
+      // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: audit driver: one linear pass of independent page checks per viewport
       const headerAudit = () => {
         const problems = [];
         const tt = document.querySelector("#tt");

@@ -67,8 +67,8 @@ const stepsTokens = (steps: Step[] | undefined): string[] => (steps ?? []).flatM
 
 // ── test-id extraction (source side) ───────────────────────────────────
 
-/** Opening of a definition: JSX prop or object property holding a test id. */
-const DEF = /(?:"?data-testid"?|\btestId|\btestid)\s*(=|:)\s*/g;
+/** Opening of a definition: JSX prop, object property or default parameter whose name carries `testId`. */
+const DEF = /(?:"?data-testid"?|\b\w*[Tt]est[Ii]d\w*)\s*(=|:)\s*/g;
 
 function literalsIn(expr: string, into: SourceIds): void {
   for (const m of expr.matchAll(/"([^"\n]*)"|'([^'\n]*)'|`([^`]*)`/g)) {

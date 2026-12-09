@@ -1,0 +1,39 @@
+---
+title: "Goal details & creating goals"
+description: "Create a goal with criteria and a budget, then follow its progress, verdicts and linked sessions."
+---
+
+import Frame from '../../../components/Frame.astro';
+
+## What it does
+
+A goal tells an agent what you want achieved. You write the objective, list the criteria that prove it is done, and set a budget. A supervisor then keeps the agent working until a judge decides the goal is met, or the budget runs out. Every goal has its own page where you can watch the progress.
+
+## Create a goal
+
+<Frame name="goal-details-new" alt="The New goal dialog with an objective field, acceptance criteria, max turns, max spend and judge model" />
+
+1. Open the **Goals** tile of your folder, then press **+ New Goal** (or choose **New goal** in the folder menu).
+2. Type the **Objective**, for example "Cut cold-start time below 400 ms".
+3. Under **Acceptance criteria**, press **+ Add** for each thing that must be true. Without criteria the judge uses the objective alone.
+4. Set **Max turns** and **Max spend ($)** to limit how long the agent may work.
+5. Optionally pick a **Judge model**, tick **Self-judge** to let the working model judge itself, or tick **Auto-restart** to restart the agent if it stops unexpectedly.
+6. Press **Create**.
+
+## Follow a goal
+
+Click a goal on the board to open its page.
+
+<Frame name="goal-details-page" alt="A goal's page with status buttons, turn and spend bars, criteria, judge verdicts and linked sessions" />
+
+- The status at the top shows whether the goal is **Pursuing**, **Paused** or **Achieved**.
+- **Pause**, **Resume**, **Done** and **Clear** let you steer the goal yourself.
+- The **Turns** and **Spend** bars show how much of the budget is used.
+- **Criteria** are ticked off as they are met. Type in the box below the list and press **Add** to add another criterion or a subgoal.
+- **Judge verdicts** lists what the judge decided after each check.
+- **Linked sessions** shows the sessions working on the goal. Press **+ New pi session** to start one, or **Link existing…** to attach a session you already have.
+
+## Good to know
+
+- Deleting a goal removes it for good, so use **Pause** if you only want it to stop for now.
+- The goals board itself, with the filters for each status, is described on the Goals page.

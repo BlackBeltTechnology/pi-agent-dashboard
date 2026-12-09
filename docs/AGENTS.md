@@ -4,7 +4,7 @@ Files in this directory. One row per file. Topic docs + repo-root config (root c
 
 | File | Purpose |
 |------|---------|
-| `.gitattributes` | (repo root) `packages/docs-site/public/screenshots/**/*.png` → Git LFS (needs `git-lfs`). See change: add-end-user-docs |
+| `.gitattributes` | (repo root) `packages/docs-site/frames/**` → Git LFS (needs `git-lfs`). `frames/manifest.json` excluded. Old `public/screenshots` rule removed by same change. See change: add-end-user-docs; add-public-docs-animated-tutorials |
 | `CONTRIBUTING.md` | (repo root) Human-facing contribution guide. Spec-first 5-phase pipeline (EXPLORE→PLAN→BUILD→SHIP→CI). 6 Mermaid diagrams + PNGs, cross-ref docs/pipeline-map/. |
 | `acme-dns01-certs.md` | ACME DNS-01 domain cert guide. See change: add-acme-dns01-certs. |
 | `acp-sessions.md` | ACP agent sessions: `acpAgents`/`acp.*` config, pi-vs-ACP matrix, hosts A/B, replay. → see `acp-sessions.md.AGENTS.md` |
@@ -31,6 +31,7 @@ Files in this directory. One row per file. Topic docs + repo-root config (root c
 | `craft-web-plugin.md` | ArtCraft web editors in editor pane. Provision, sandbox/CSP, shim v3, §14 spikes, §15 `craft_control` live… → see `craft-web-plugin.md.AGENTS.md` |
 | `credential-vault.md` | Hub `vault.json`: encrypted at rest (§12), bindings, grants, TLS trust gate. → see `credential-vault.md.AGENTS.md` |
 | `default-model-role-ref.md` | Settings `defaultModel` `@role[:level]` follows role. Resolve per use; pi mirror; re-mirror rule; unresolved fallback. See change: default-model-follows-role. |
+| `docs-site-recordings.md` | Public docs recorded frames + animated walks. Standalone script-free HTML frames in LFS `packages/docs-site/frames/`, walk schema + `manifest.json`, `planCapture` fresh harness per profile/walk, `scrubFrame` + `check-frames`, `check-inventory`, add-a-walk steps. See change: add-public-docs-animated-tutorials. |
 | `doctor-skill.md` | Modular doctor diagnostic skill. Router + 10 capability modules + _lib. → see `doctor-skill.md.AGENTS.md` |
 | `electron-bootstrap-flow.md` | Electron startup state machine. `app.whenReady()` → dashboard window. → see `electron-bootstrap-flow.md.AGENTS.md` |
 | `electron-build-methods.md` | 3 Electron build paths: local native (`npm run electron:build`), Docker cross-compile (--windows/--linux), CI publish.yml (tag push). Per-platform artifact/signing/node-pty matrix. |

@@ -1,0 +1,46 @@
+---
+title: "Connect Google, Apple, OBS and editors"
+description: "Let the agent work with your Google account, Apple apps, OBS Studio and document editors."
+---
+
+import Frame from '../../../components/Frame.astro';
+
+## What it does
+
+Several add-ons let the agent work with apps outside the dashboard. Each one has its own page under **Settings** → **Plugins**. A new dashboard starts with none of them connected, so each page first shows what is missing and how to set it up from there.
+
+## Google accounts (including Gmail)
+
+Let the agent use Gmail, Calendar, Drive, Docs, Sheets, Slides, Tasks and Contacts. You can connect as many Google accounts as you like, and every change the agent wants to make asks you first. The old Gmail page now just points here.
+
+<Frame name="connected-apps-google" alt="The Google accounts settings page with the Connect a Google account button" />
+
+1. Open **Settings** → **Plugins** → **Google accounts**.
+2. Choose **Connect a Google account** and pick the account on Google's own sign-in page.
+3. Repeat for any other account you want to add.
+
+## Apple apps
+
+Apple Tools gives the agent your Apple Calendar, Contacts, Reminders and Messages through the iMCP app. It only works on a Mac with iMCP installed. On other computers the page tells you there is nothing to set up.
+
+<Frame name="connected-apps-apple" alt="The Apple Tools settings page showing the iMCP tool marked as unsupported on this computer" />
+
+## OBS Studio
+
+Control scenes, the virtual camera and recording of an OBS Studio set up through the dashboard. Until one exists, the page says "No OBS is set up yet" and offers to copy the setup command, or you can ask the agent to set OBS up. Once OBS is running, an OBS panel opens from this page.
+
+<Frame name="connected-apps-obs" alt="The OBS Studio settings page saying no OBS is set up yet, with a Copy command button" />
+
+## Document editors
+
+Edit Word, Excel, PDF, slides, images, audio and other files in the browser with the Craft editors. Each editor has its own switch and a **Download** button; it is downloaded once on first use.
+
+<Frame name="connected-apps-craft" alt="The Craft Web Editors settings page with WordCraft and GridCraft, each with an enable switch and a Download button" />
+
+1. Open **Settings** → **Plugins** → **Craft Web Editors**.
+2. Choose **Download** next to each editor you want.
+3. Open a matching file in the editor pane and choose the **Edit in** option for that editor.
+
+## Good to know
+
+- You can switch any of these add-ons off with the **Enabled** switch at the top of its page.

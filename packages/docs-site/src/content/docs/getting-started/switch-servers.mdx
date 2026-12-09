@@ -1,0 +1,37 @@
+---
+title: "Switch servers"
+description: "Pick which dashboard you are looking at, find others on your network, and move a running session between dashboards."
+---
+
+import Frame from '../../../components/Frame.astro';
+
+## What it does
+
+If you run more than one dashboard — on a laptop, a home server, a work machine — the server menu in the header lets you choose which one you are using. Dashboards on your local network announce themselves, so they appear without any typing. Each entry shows its name, address, whether you are connected, and how it is reached.
+
+<Frame name="server-menu" alt="The server menu opened from the header, showing the local dashboard as connected, a Manage servers link and a Remote access entry" />
+
+## How to use it
+
+1. Click the server name at the top right (for example **Local**).
+2. Pick another server in the list to switch to it. The last server you used is remembered.
+3. Choose **Manage servers…** to open the full list, or **Remote access** to open the [Remote access dialog](../../mobile-sharing-settings/remote-access-dialog/).
+4. In the desktop app, picking a server opens it in its own window instead of replacing the current one.
+
+### Manage the saved servers
+
+**Settings → Remote Servers** holds the servers you have saved. **Scan network** looks for other dashboards on your network; you can also add one by typing its address. A server you have not paired with is marked so, and pairing asks you to confirm the other dashboard's fingerprint. Changing servers needs the operator sign-in, so on a read-only connection the page says so.
+
+<Frame name="settings-remote-servers" alt="The Remote Servers settings page with a Scan network button and a note that no remote servers are saved" />
+
+## Move a running session to another dashboard
+
+Sessions started in your terminal can follow you. Type these in the pi terminal where the session runs; the answers appear in the terminal, not in the browser.
+
+- `/dashboard-list` shows the dashboards found on this computer and marks the default.
+- `/dashboard-where` shows which dashboard this session is connected to.
+- `/dashboard-connect <target>` moves the session to another dashboard. The target can be `default`, a port number, a full `ws://` address or a dashboard's identity. The new dashboard must prove it can take over before the old one lets go, so a failed move leaves the session where it was.
+
+## Good to know
+
+- Servers are matched by their identity, so renaming or re-addressing a server does not create a duplicate.

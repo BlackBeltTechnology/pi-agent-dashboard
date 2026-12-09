@@ -1,0 +1,27 @@
+---
+title: "Memory and decision models"
+description: "Set up long-session memory and the small models that answer quick yes/no questions."
+---
+
+import Frame from '../../../components/Frame.astro';
+
+## What it does
+
+Two add-ons work quietly in the background of your sessions. **Blackhole** keeps long sessions manageable by compacting older conversation and remembering what mattered. **Decision models** are small, fast models that answer yes/no and pick-one questions for other dashboard features. Both start out needing a little setup, and their settings pages say what is missing.
+
+## Blackhole
+
+<Frame name="memory-decisions-blackhole" alt="The Blackhole settings page saying it needs the pi-blackhole extension, with a Copy command button" />
+
+1. Open **Settings** → **Plugins** → **Blackhole**.
+2. If it says the extension is not installed, choose **Copy command** and run it in any session, or use **Install via Packages tab**. Then reload.
+3. Once installed, the same page lets you tune how memory and compaction behave.
+
+## Decision models
+
+<Frame name="memory-decisions-system-one" alt="The Decision models settings page with the off-machine switch and the hosted and local-only presets" />
+
+1. Open **Settings** → **Plugins** → **Decision models**.
+2. Under **Where data may go**, leave **Allow off-machine backends** off to keep session text on this computer. Turn it on only if you want hosted models to be used.
+3. Under **Preset**, choose a set of models. A warning tells you when none of the models in the chosen preset can be used right now.
+4. Answers stay advisory until you measure a model with **Test** and save it as enforced.

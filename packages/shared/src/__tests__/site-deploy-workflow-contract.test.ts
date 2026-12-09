@@ -465,7 +465,7 @@ describe("add-end-user-docs — docs composed into the Pages artifact under /doc
     // Reaching this line means the import did not call process.exit(main()).
   });
 
-  it("E18 steps run checkout (no LFS) → lfs pull → … shell copy → docs build → check-shots → /docs copy → marker → upload", () => {
+  it("E18/E33 steps run checkout (no LFS) → lfs pull (frames) → … shell copy → check-frames → docs build → /docs copy → marker → upload", () => {
     const steps = wf.jobs?.build?.steps ?? [];
     const at = (pred: (s: Record<string, any>) => boolean, label: string): number => {
       const i = steps.findIndex(pred);
@@ -478,13 +478,18 @@ describe("add-end-user-docs — docs composed into the Pages artifact under /doc
       checkout,
       at((s) => /git lfs pull/.test(String(s.run ?? "")), "git lfs pull"),
       at((s) => /site\/dist\/app/.test(String(s.run ?? "")), "shell copy"),
+      at((s) => /check-frames\.mjs/.test(String(s.run ?? "")), "check-frames"),
       at((s) => s["working-directory"] === "packages/docs-site" && /pnpm run build/.test(String(s.run ?? "")), "docs build"),
-      at((s) => /check-shots\.mjs/.test(String(s.run ?? "")), "check-shots"),
       at((s) => /site\/dist\/docs/.test(String(s.run ?? "")), "docs copy"),
       at((s) => /deploy-sha\.txt/.test(String(s.run ?? "")), "marker"),
       at((s) => /upload-pages-artifact/.test(String(s.uses ?? "")), "upload"),
     ];
     expect(order).toEqual([...order].sort((a, b) => a - b));
+    // E33: only the frame tree is hydrated and the PNG check is gone.
+    const run = (s: Record<string, any>) => String(s.run ?? "");
+    expect(run(steps[order[1]])).toContain('git lfs pull --include "packages/docs-site/frames/**"');
+    expect(steps.some((s) => /check-shots/.test(run(s)))).toBe(false);
+    expect(steps.some((s) => /public\/screenshots/.test(run(s)))).toBe(false);
     // Release-privileged job: no cache restore (workflow-token-cache-contract).
     expect(steps.some((s) => /actions\/cache/.test(String(s.uses ?? "")))).toBe(false);
   });

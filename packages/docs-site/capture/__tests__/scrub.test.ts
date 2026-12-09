@@ -153,7 +153,9 @@ describe("scrubFrame placeholders (E13)", () => {
   it("maps paths", () => {
     expect(out).toContain("<p>~/x</p>");
     expect(out).toContain("<p>~</p>");
-    expect(out).toContain("/home/pixel/keep"); // not a /home/pi prefix match
+    // Another user's home is scrubbed too (generic /home/<name> rule), never left half-matched as /home/pi + "xel".
+    expect(out).toContain("<p>~/keep</p>");
+    expect(out).not.toContain("/home/");
     expect(out).toContain('title="~/Projects/sample-git">~/Projects/sample-git</span>');
     expect(out).toContain("<p>~/tmp/inert-folder</p>");
     expect(out).toContain("<p>~/Projects/pi-agent-dashboard/packages</p>");
@@ -191,6 +193,35 @@ describe("scrubFrame placeholders (E13)", () => {
     expect(out).toContain('data-testid="folder-header-leaf-~/Projects/sample-git"');
     expect(out).toContain("<span>~/Projects/</span>");
     expect(out).not.toContain("/fixtures");
+    expect(scrubFrame(out, EMPTY)).toBe(out);
+  });
+
+  it("replaces a session id glued to a dash in a test id", () => {
+    const id = "0190a1b2-0005-7000-8000-00000000d0c5";
+    const out = scrubFrame(`<html><head></head><body><i data-testid="session-card-${id}"></i></body></html>`, { ...EMPTY, sessionIds: [id] });
+    expect(out).toContain('data-testid="session-card-session-1"');
+    expect(out).not.toContain(id);
+  });
+
+  it("replaces any other UUID (request ids, row keys) by a numbered placeholder, stable and idempotent", () => {
+    const a = "c454525a-19df-47f8-9b73-269e2469d2bc";
+    const b = "11111111-2222-4333-8444-555555555555";
+    const html = `<html><head></head><body><i data-row-key="ui-${a}"></i><i title="${b}"></i><i title="${a}"></i></body></html>`;
+    const out = scrubFrame(html, EMPTY);
+    expect(out).toContain('data-row-key="ui-id-1"');
+    expect(out).toContain('title="id-2"');
+    expect(out).toContain('title="id-1"');
+    expect(out).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/);
+    expect(scrubFrame(out, EMPTY)).toBe(out);
+  });
+
+  it("maps any user home path (/Users/<name>, /home/<name>) to ~ and any loopback host:port to dashboard.local", () => {
+    const html = '<html><head></head><body><p placeholder="/Users/you/Projects/app">/home/someone/x</p><a>Running at http://localhost:8000 and 127.0.0.1:9</a></body></html>';
+    const out = scrubFrame(html, EMPTY);
+    expect(out).toContain('placeholder="~/Projects/app"');
+    expect(out).toContain(">~/x<");
+    expect(out).toContain("http://dashboard.local and dashboard.local");
+    expect(out).not.toMatch(/\/Users\/|\/home\/|localhost:|127\.0\.0\.1:/);
     expect(scrubFrame(out, EMPTY)).toBe(out);
   });
 

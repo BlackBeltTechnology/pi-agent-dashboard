@@ -1,0 +1,41 @@
+---
+title: "Gateway, security & access settings"
+description: "The full settings pages behind Remote access: the gateway and pairing, sign-in and trusted networks, and the access the agent has been granted."
+---
+
+import Frame from '../../../components/Frame.astro';
+
+## What it does
+
+The [Remote access dialog](../remote-access-dialog/) covers the common jobs. When you want every option in one place, open **Settings** and use the **Network** group in the left-hand list: **Gateway**, **Security** and **Access** (and **Remote Servers**, described under [Switch servers](../../getting-started/switch-servers/)).
+
+## Gateway
+
+The Gateway page lists the tunnel providers (zrok, ngrok, tailscale, zerotier), shows whether each is installed and set up, and lets you choose the provider and whether the address is public or private. Under **Connect a device** it shows the QR code and pairing link for a phone, and the list of devices waiting for approval.
+
+To pair a phone, scan the QR code with its camera, then type the code shown on the phone into the approval window on this computer. The code is single-use and expires after a few minutes. Devices on the same network can instead open the dashboard address and choose **Request access**.
+
+<Frame name="settings-gateway" alt="The Gateway settings page listing tunnel providers with their readiness, provider and mode choices, and a Connect button" />
+
+## Security
+
+The Security page controls who may reach the dashboard from outside this computer. **Authentication** lets you enable sign-in with GitHub, Google, Keycloak or any OpenID Connect provider, and an **Allowed Users** list — one name, email address or `*@your-company` domain per line — decides who gets in. Localhost is always open. **Network access** chooses how devices on your network get in: **Pair each device** (recommended — each device is approved once with a code and can be removed on its own) or **Trust whole networks** (any device on the listed networks gets full access without signing in). Further down you will find the paired devices and the option to create a token for another tool.
+
+<Frame name="settings-security" alt="The Security settings page with sign-in providers GitHub, Google, Keycloak and OIDC, an allowed users box and the network access choice" />
+
+## Access
+
+The Access page is about what the agent may touch on this computer. It shows requests waiting for your answer, the verdicts you have given, and every access you have granted. A switch controls whether you are asked when access is denied, and **Stop asking for a while** pauses the questions for 15 minutes, 30 minutes or an hour inside the folder you choose.
+
+<Frame name="settings-access" alt="The Access settings page with the ask-me switch, the stop-asking-for-a-while options and empty lists of requests and verdicts" />
+
+## How to use it
+
+1. Click the cog at the top right to open **Settings**.
+2. Choose **Gateway**, **Security** or **Access** under **Network** (Access sits just below).
+3. Change what you need and save it. Use **Restart** in the header when a change needs the server to restart.
+
+## Good to know
+
+- Tightening access is always safer than loosening it: prefer **Pair each device** over trusting a whole network.
+- Removing a paired device immediately takes its access away.

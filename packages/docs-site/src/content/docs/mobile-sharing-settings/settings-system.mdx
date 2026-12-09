@@ -1,0 +1,30 @@
+---
+title: "Services, runtimes & vault"
+description: "See the shared services the dashboard runs, the runtimes on this machine and your key vault."
+---
+
+import Frame from '../../../components/Frame.astro';
+
+## What it does
+
+**All services** lists shared background services that add-ons use, such as document converters. The dashboard starts them when needed and stops them when idle. **Runtimes** shows which container and virtual machine tools it detects on this computer. **Vault** keeps your keys safe and shows which keys exist and which projects may use them.
+
+<Frame name="settings-services" alt="The services page with Add service and Clean up leftovers buttons" />
+
+## How to use it
+
+1. Open Settings and choose **All services** under *Services*.
+2. Use **Add service** to add one from a package or paste a definition, and **Clean up leftovers** to find services and data left behind. It shows a preview of what would be removed first.
+3. Choose **Runtimes** to see what is installed, whether it is reachable and which actions are available. The dashboard only reports; it never starts or stops virtual machines. Click **Refresh** to detect again.
+
+<Frame name="settings-runtimes" alt="The Runtimes page with a table of docker, podman, qemu, virtualbox and vmware" />
+
+### Vault
+
+Keys are stored on the dashboard and never shown again after you save them. A key reaches a session only when its project is granted that key: account, variable, project grant, then the session environment.
+
+<Frame name="settings-vault" alt="The Credential vault page showing the account, variable, project grant and session environment steps" />
+
+## Good to know
+
+- Starting, stopping and editing services, and opening the vault, need operator access. A device with less access can look at the services page but not change anything, and sees a note explaining how to get access.

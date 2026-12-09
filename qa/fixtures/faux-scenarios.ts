@@ -892,9 +892,13 @@ export const SCENARIOS: Record<string, Scenario> = {
         ],
         { stopReason: "toolUse" },
       ),
-      (context: FauxContext) => fauxAssistantMessage([fauxText(`Got it, I'll set up ${lastToolResultText(context)}.`)]),
+      (context: FauxContext) => {
+        // The tool result reads `User responded: "<option>"`; show just the option.
+        const answer = /"([^"]*)"/.exec(lastToolResultText(context))?.[1] ?? lastToolResultText(context);
+        return fauxAssistantMessage([fauxText(`Got it, I'll set up the tests with ${answer}.`)]);
+      },
     ],
-    expect: { text: "Got it, I'll set up" },
+    expect: { text: "Got it, I'll set up the tests with" },
   },
 
   // Agent-teams lead scripts (change: add-agent-teams-core, L2 qa/tests/60 and L3
