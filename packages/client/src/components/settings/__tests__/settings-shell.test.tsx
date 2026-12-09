@@ -296,6 +296,26 @@ describe("19.11 AE11 phone settings list drills down to a page", () => {
     fireEvent.click(screen.getByRole("button", { name: "Back to Settings" }));
     await screen.findByTestId("settings-phone-list");
   });
+  it("a phone page keeps the 760 px column cap (761–767 px phones unchanged); see change: settings-window-viewport-size", async () => {
+    phone();
+    go("/settings");
+    render(<SettingsPanel />);
+    await screen.findByTestId("settings-phone-list");
+    fireEvent.click(screen.getByTestId("phone-settings-row-chat"));
+    await screen.findByTestId("settings-phone-bar");
+    const content = screen.getByTestId("settings-content");
+    expect(content.querySelector(".max-w-\\[760px\\]")).not.toBeNull();
+    expect(content.querySelector(".max-w-\\[880px\\]")).toBeNull();
+  });
+});
+
+describe("desktop page column (settings-window-viewport-size)", () => {
+  it("a desktop page uses the 880 px column", async () => {
+    await open("/settings/chat");
+    const content = screen.getByTestId("settings-content");
+    expect(content.querySelector(".max-w-\\[880px\\]")).not.toBeNull();
+    expect(content.querySelector(".max-w-\\[760px\\]")).toBeNull();
+  });
 });
 
 describe("Save bar (task 8.7)", () => {
