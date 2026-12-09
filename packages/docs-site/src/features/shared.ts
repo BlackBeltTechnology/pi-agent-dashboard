@@ -6,7 +6,6 @@
 import type { Loc, Step } from "../docs-registry.ts";
 
 export const FIXTURE_GIT = "/fixtures/sample-git";
-export const FIXTURE_BOARD = "/fixtures/openspec-board";
 
 /** Route into a folder sub-page of a fixture folder, e.g. `folder("openspec")`. */
 export const folder = (sub: string, cwd: string = FIXTURE_GIT): string => `{folder:${cwd}:${sub}}`;

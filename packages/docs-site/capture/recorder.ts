@@ -63,7 +63,7 @@ const VENDORED_FRAMES = fileURLToPath(new URL("../frames/", import.meta.url));
 
 // ── Locator resolution ───────────────────────────────────────────────────
 
-export function locate(page: Page, loc: Loc): Locator {
+function locate(page: Page, loc: Loc): Locator {
   if ("testid" in loc) return page.getByTestId(loc.testid).first();
   if ("css" in loc) return page.locator(loc.css).first();
   if ("anyOf" in loc) return loc.anyOf.map((l) => locate(page, l)).reduce((a, b) => a.or(b)).first();
@@ -82,10 +82,10 @@ const MONO_FAMILIES = [
 ] as const;
 
 /** Every vendored font file, in sheet order. */
-export const FONT_FILES: readonly string[] = FONT_WEIGHTS.flatMap((w) => [SANS_FILE(w), MONO_FILE(w)]);
+const FONT_FILES: readonly string[] = FONT_WEIGHTS.flatMap((w) => [SANS_FILE(w), MONO_FILE(w)]);
 
 /** The pinned font sheet; `url` maps a woff2 file name to the URL written into `src`. */
-export function fontsSheetCss(url: (file: string) => string): string {
+function fontsSheetCss(url: (file: string) => string): string {
   const faces: string[] = [];
   const add = (families: readonly string[], file: (w: number) => string): void => {
     for (const family of families) {
@@ -104,7 +104,7 @@ export function fontsSheetCss(url: (file: string) => string): string {
 const sha16 = (data: string | Buffer): string => createHash("sha256").update(data).digest("hex").slice(0, 16);
 
 /** Staged sheet: `../assets/fonts/<file>` from `css/`. Pinned by content, so the name is stable. */
-export function pinnedFontsSheet(): { rel: string; css: string } {
+function pinnedFontsSheet(): { rel: string; css: string } {
   const css = fontsSheetCss((file) => `../assets/fonts/${file}`);
   return { rel: `css/fonts.${sha16(css)}.css`, css };
 }

@@ -19,7 +19,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { EMPTY_MANIFEST, type FrameManifest } from "./frames-manifest.js";
 
-export function framesDir(): string {
+function framesDir(): string {
   return resolve(process.env.DOCS_FRAMES_DIR ?? join(process.cwd(), "frames"));
 }
 

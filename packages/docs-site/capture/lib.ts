@@ -212,7 +212,7 @@ const sha = (buf: Buffer): string => createHash("sha256").update(buf).digest("he
  * Remove stylesheets and assets no frame reaches (frame → sheet → asset, design D8) and
  * return the manifest with `files` = exactly the kept files. `manifest.json` is not listed.
  */
-export function gcStaged(stagingDir: string, manifest: FrameManifest): FrameManifest {
+function gcStaged(stagingDir: string, manifest: FrameManifest): FrameManifest {
   const all = listFiles(stagingDir).filter((f) => f !== "manifest.json");
   const present = new Set(all);
   const seen = new Set<string>();

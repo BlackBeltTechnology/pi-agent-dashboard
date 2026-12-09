@@ -27,7 +27,7 @@ export interface FrameView {
   frames: FrameEntry[];
 }
 
-export interface WalkStepView {
+interface WalkStepView {
   dark: string;
   light: string;
   caption: string;

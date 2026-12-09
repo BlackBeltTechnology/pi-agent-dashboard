@@ -7,37 +7,48 @@ import Walk from '../../../components/Walk.astro';
 
 ## What it does
 
-The first time you open the dashboard, a short checklist walks you through three steps. A line above the list shows how many are done.
+The first time you open the dashboard, a short guided setup gets your first session running. A bar at the top shows how far you are, for example "Get started 2 of 3 · Default model". The setup picks up where you left off: steps you have already finished are skipped.
+
+The steps are:
+
+1. **Welcome**: choose how you will use the dashboard — only on this computer, on this computer and your phone, or from anywhere. You can change this later in Settings.
+2. **Connect a model**: sign in to an AI provider or paste an API key. The connection is tested before it is saved, so a typo never counts as done.
+3. **Pick your default model**: choose the model new sessions start with.
+4. **Choose your project folder**: pick the folder you want to work on and add it as a working folder.
+5. **Pair your phone** (optional): shown only when you chose to use your phone or to reach the dashboard from anywhere.
+6. **You're ready**: a summary of what is set up, and the **Start your first session** button.
 
 ## See it in action
 
-### Create your first project
+### Pick your default model
 
-<Walk name="first-run-create-project" alt="Typing a project name on the welcome screen and pressing Create project" />
+<Walk name="first-run-pick-model" alt="Opening the model list in the setup, choosing a model and pressing Continue" />
+
+### Add your project folder
+
+<Walk name="first-run-add-folder" alt="Choosing a project folder in the setup, selecting it and pressing Add folder" />
 
 ### Start your first session
 
-<Walk name="first-run-start-session" alt="Pressing Start session and typing a first message in the new session" />
+<Walk name="first-run-start-session" alt="Checking the ready summary and pressing Start your first session" />
 
 ## How to use it
 
-1. Connect a model provider: sign in to an AI provider or paste an API key.
-2. Create your first project: keep the suggested name or type your own, then choose **Create project**. You can also pick a folder you already have.
-3. Start your first session in that project.
+1. Follow the setup from the top. Only the steps that are not finished yet are shown.
+2. In **Choose your project folder**, press **Choose folder…**, select a folder and press **Add folder**. You can add more folders later.
+3. On the last step, check the summary and press **Start your first session**.
 
 ## Good to know
 
-- Steps you have finished shrink to one line with a check mark. Steps that cannot start yet show one line with no buttons, such as "Needs a model provider" or "Waits for step 1".
-- **Create project** makes a folder with that name inside a **Projects** folder in your home folder. If **Projects** does not exist yet, it is created. If a folder with that name is already there, it is reused. The project is pinned to your folder list automatically.
-- To use a folder you already have, choose **Use an existing folder…** and pick it in the folder browser. The finished step then tells you "That folder already existed, so it was pinned as-is." This note goes away once the checklist closes.
-- A project name must be a single folder name. It cannot contain `/ \ : * ? " < > |`, cannot end with a dot or a space, and cannot be a name Windows reserves (such as `CON`, `NUL`, `COM1` or `LPT1`). It can be at most 255 bytes long. If the name is not accepted, a message appears above the field and what you typed is kept, so you can fix it.
-- A project folder that is a link must lead to a place inside your **Projects** folder. Your **Projects** folder itself may be a link.
+- **Skip setup** hides the setup for this visit. If you reload the page it comes back, and you can always reopen it from the address `/setup`.
+- The setup never stores your place: every step is checked against what is really configured, and only verified steps are ticked.
+- Adding a folder does not give pi access to it. pi asks through the normal access prompt the first time it needs access. The **Trust this folder** switch is off every time you add a folder.
+- If the folder has no setup script, there is nothing else to approve.
 
 ## Using your Claude subscription
 
 If you sign in to Anthropic with your Claude subscription (in **Settings** → **Providers**), the dashboard asks "Keep Claude requests on your subscription?" Choose **Turn on** to reword two lines of the default instructions so Anthropic does not bill the requests as extra usage, or **Not now** to leave things as they are.
 
 - You can change your mind later: the signed-in Anthropic row in **Settings** → **Providers** has a **Claude subscription compat** switch. It is off by default and applies to the whole dashboard. It needs the Flows plugin to take effect; the row says so while that plugin is off.
-- While the switch is off, step 1 of the checklist reminds you that "Claude subscription requests may be billed as extra usage" and offers **Turn on**.
 - If saving the switch fails, it returns to its old position and an error message appears.
 - Once the switch is on, a one-time notice may tell you that the older Anthropic messages add-on is no longer needed and can be removed from **Extensions**. You can dismiss it.

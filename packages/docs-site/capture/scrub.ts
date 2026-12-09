@@ -29,7 +29,7 @@ export interface ScrubContext {
   tokens?: string[];
 }
 
-export const FRAME_CSP =
+const FRAME_CSP =
   "default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:";
 const HEAD_META = `<meta name="robots" content="noindex"><meta http-equiv="Content-Security-Policy" content="${FRAME_CSP}">`;
 

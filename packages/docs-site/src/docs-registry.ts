@@ -76,7 +76,7 @@ export type Step =
 export type SeedProfile = "default" | "first-run" | "first-run-project" | `plugin:${string}`;
 
 /** One captioned step of a walk (design D2): record `target`, then run `do`. */
-export interface WalkStep {
+interface WalkStep {
   /** End-user caption; non-empty. Also rendered as a real `<li>`. */
   caption: string;
   /** The element the pointer moves to / the ring marks. */
@@ -86,7 +86,7 @@ export interface WalkStep {
 }
 
 /** Animated walkthrough declared on a `view` target (design D2). */
-export interface Walk {
+interface Walk {
   /** Harness profile; default `default`. */
   seed?: SeedProfile;
   steps: WalkStep[];
@@ -179,34 +179,68 @@ export const REGISTRY: FeatureNode[] = [
     blurb: "A short guided setup the first time you open the dashboard.",
     shots: [
       {
-        name: "first-run-create-project", kind: "view", route: "/", ready: { testid: "onboarding-step-2-name" }, viewports: ["desktop"],
+        name: "first-run-pick-model", kind: "view", route: "/", ready: { testid: "setup-model" }, viewports: ["desktop"], covers: ["route:/setup"],
         walk: {
           seed: "first-run",
           steps: [
-            { caption: "Type a name for your first project", target: { testid: "onboarding-step-2-name" }, do: [{ fill: { testid: "onboarding-step-2-name" }, text: "my-first-project" }] },
             {
-              caption: "Press Create project",
-              target: { testid: "onboarding-step-2-create" },
-              do: [{ click: { testid: "onboarding-step-2-create" } }, { waitFor: { testid: "onboarding-step-3-cta" } }, { settle: 600 }],
+              caption: "Open the model list to choose the model new sessions start with",
+              target: { testid: "model-selector-button" },
+              do: [{ click: { testid: "model-selector-button" } }, { waitFor: { testid: "model-dropdown" } }, { settle: 500 }],
+            },
+            {
+              caption: "Pick a model from the list",
+              target: { css: "[data-testid=model-row] >> nth=0" },
+              do: [{ click: { css: "[data-testid=model-row] >> nth=0" } }, { waitFor: { testid: "setup-model-picked" } }, { settle: 500 }],
+            },
+            {
+              caption: "Press Continue",
+              target: { testid: "setup-continue" },
+              do: [{ click: { testid: "setup-continue" } }, { waitFor: { testid: "setup-folder" } }, { settle: 600 }],
             },
           ],
-          outcome: "Your project folder is created and pinned. The next step is ready: start a session.",
+          outcome: "Your default model is saved. The next step is choosing a project folder.",
         },
       },
       {
-        name: "first-run-start-session", kind: "view", route: "/", ready: { testid: "onboarding-step-3-cta" },
+        name: "first-run-add-folder", kind: "view", route: "/?setup=folder", ready: { testid: "setup-folder" }, viewports: ["desktop"],
+        walk: {
+          seed: "first-run",
+          steps: [
+            {
+              caption: "Press Choose folder to pick the project you want to work on",
+              target: { testid: "setup-choose-folder" },
+              do: [{ click: { testid: "setup-choose-folder" } }, { waitFor: { testid: "pin-directory-dialog" } }, { settle: 800 }],
+            },
+            {
+              caption: "Type the folder's location, or browse to it",
+              target: { css: "[data-testid=pin-directory-dialog] input >> nth=0" },
+              do: [{ fill: { css: "[data-testid=pin-directory-dialog] input >> nth=0" }, text: "/fixtures/sample-git/" }, { settle: 800 }],
+            },
+            {
+              caption: "Press Select",
+              target: { text: "Select", within: "pin-directory-dialog" },
+              do: [{ click: { text: "Select", within: "pin-directory-dialog" } }, { waitForText: { testid: "setup-folder-path" }, pattern: "sample-git" }, { settle: 500 }],
+            },
+            {
+              caption: "Press Add folder",
+              target: { testid: "setup-add-folder" },
+              do: [{ click: { testid: "setup-add-folder" } }, { waitFor: { testid: "setup-allowed" } }, { settle: 600 }],
+            },
+          ],
+          outcome: "The folder is added as a working folder. Setup moves on to starting your first session.",
+        },
+      },
+      {
+        name: "first-run-start-session", kind: "view", route: "/?setup=ready", ready: { testid: "setup-start" }, viewports: ["desktop"],
         walk: {
           seed: "first-run-project",
           steps: [
+            { caption: "Check the summary: provider, default model and folder", target: { testid: "setup-summary" }, do: [] },
             {
-              caption: "Press Start session",
-              target: { testid: "onboarding-step-3-cta" },
-              do: [{ click: { testid: "onboarding-step-3-cta" } }, { waitFor: { testid: "composer-card" }, timeout: SPAWN_WAIT_MS }, { settle: 600 }],
-            },
-            {
-              caption: "Type your first message in the box at the bottom",
-              target: { testid: "composer-input-row" },
-              do: [{ fill: COMPOSER_TEXT, text: "Hello! What can you help me with in this project?" }, { settle: 300 }],
+              caption: "Press Start your first session",
+              target: { testid: "setup-start" },
+              do: [{ click: { testid: "setup-start" } }, { waitFor: { testid: "composer-card" }, timeout: SPAWN_WAIT_MS }, { settle: 600 }],
             },
           ],
           outcome: "Your first session is open and ready for your message.",
@@ -598,7 +632,7 @@ export const REGISTRY: FeatureNode[] = [
     blurb: "See the skills, prompts and extensions available in a folder.",
     shots: [
       // /pi-resources redirects to the folder's Directory Settings ▸ Add-ons dialog.
-      { name: "pi-resources", covers: ["route:/folder/:encodedCwd/pi-resources", "route:/folder/:encodedCwd/settings/:page?"], kind: "view", route: folder("settings/add-ons"), ready: { text: "Add-ons in this folder" }, viewports: ["desktop"] },
+      { name: "pi-resources", covers: ["route:/folder/:encodedCwd/pi-resources", "route:/folder/:encodedCwd/settings/:page?", "route:/folder/:encodedCwd/settings/:page?/:sub?"], kind: "view", route: folder("settings/add-ons"), ready: { text: "Add-ons in this folder" }, viewports: ["desktop"] },
     ],
   },
   {
@@ -676,7 +710,7 @@ export interface CaptureVariant {
 }
 
 
-export function targetViewports(target: ShotTarget): ViewportId[] {
+function targetViewports(target: ShotTarget): ViewportId[] {
   return target.viewports ?? [...VIEWPORTS];
 }
 

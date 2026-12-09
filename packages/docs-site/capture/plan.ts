@@ -18,7 +18,7 @@ export interface ProfileDef {
   emptyStore: boolean;
 }
 
-export interface BootTarget {
+interface BootTarget {
   name: string;
   viewports: ViewportId[];
   mode: "still" | "walk";

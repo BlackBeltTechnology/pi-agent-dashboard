@@ -45,7 +45,7 @@ export interface ValidateContext {
 const CSS_TESTID = /\[\s*data-testid\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\]\s"']+))\s*\]/g;
 
 /** Test-id tokens a `Loc` relies on, recursing through `anyOf`. */
-export function locTokens(loc: Loc): string[] {
+function locTokens(loc: Loc): string[] {
   if ("testid" in loc) return [loc.testid];
   if ("anyOf" in loc) return loc.anyOf.flatMap(locTokens);
   if ("css" in loc) return [...loc.css.matchAll(CSS_TESTID)].map((m) => m[1] ?? m[2] ?? m[3] ?? "");
