@@ -4,7 +4,7 @@
  * See change: redesign-kb-folder-page-and-stale-resolver.
  */
 import { act, cleanup, render, screen } from "@testing-library/react";
-import { createElement, type ReactElement, useState } from "react";
+import { createElement, Fragment, type ReactElement, useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   FolderSettingsPageProvider,
@@ -50,13 +50,16 @@ describe("saveLabel", () => {
   it("reads 'Save' while two sources are dirty, then 'Save and reindex' once only KB is dirty", () => {
     const h = makeRegistry();
     const tree = (otherDirty: boolean) =>
-      createElement(
-        SettingsDraftProvider,
-        { registry: h.registry },
-        createElement(Source, { id: "kb", dirty: true, saveLabel: "Save and reindex" }),
-        createElement(Source, { id: "other", dirty: otherDirty }),
-        createElement(Bar, { h }),
-      );
+      createElement(SettingsDraftProvider, {
+        registry: h.registry,
+        children: createElement(
+          Fragment,
+          null,
+          createElement(Source, { id: "kb", dirty: true, saveLabel: "Save and reindex" }),
+          createElement(Source, { id: "other", dirty: otherDirty }),
+          createElement(Bar, { h }),
+        ),
+      });
     const { rerender } = render(tree(true));
     expect(screen.getByRole("button").textContent).toBe("Save");
     act(() => rerender(tree(false)));
@@ -73,11 +76,13 @@ describe("saveLabel", () => {
   it("files sources under addon/<pluginId> inside a FolderSettingsPageProvider", () => {
     const h = makeRegistry();
     render(
-      createElement(
-        SettingsDraftProvider,
-        { registry: h.registry },
-        createElement(FolderSettingsPageProvider, { pluginId: "kb" }, createElement(Source, { id: "kb-config", dirty: true })),
-      ),
+      createElement(SettingsDraftProvider, {
+        registry: h.registry,
+        children: createElement(FolderSettingsPageProvider, {
+          pluginId: "kb",
+          children: createElement(Source, { id: "kb-config", dirty: true }),
+        }),
+      }),
     );
     expect(h.sources.get("kb-config")?.page).toBe("addon/kb");
   });

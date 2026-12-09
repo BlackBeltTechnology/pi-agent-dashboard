@@ -7,12 +7,12 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { type ComponentProps } from "react";
+import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import { PLUGIN_HOST_API_VERSION } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/host-api.js";
 import type { SettingsDraftSource } from "../settings-draft-context.js";
 import type { FolderMenuContribution } from "../folder-menu-contributions.js";
-import { SettingsGroup, SettingsItem } from "../settings-fields.js";
+import type { SettingsGroup, SettingsItem } from "../settings-fields.js";
 import { selectClientRegistryPlugins } from "../server/client-registry-set.js";
 import { evaluateHostApi } from "../server/host-api-gate.js";
 import {
