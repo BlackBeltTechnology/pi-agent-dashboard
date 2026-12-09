@@ -9,7 +9,7 @@ TBD - created by archiving change redesign-directory-card. Update Purpose after 
 
 The directory card (`SessionList.renderGroup`) SHALL present its folder slot sections — Automations, Goals, KB, OpenSpec — as discrete pills arranged in a grid, instead of dense one-line `LABEL (n) → ⟳ [action]` rows. Each slot pill SHALL show, at minimum: a slot-colored leading glyph, an uppercase slot label, and the slot's primary count/value; the slot's state (e.g. KB alert icon + `N` with full "N stale" text for assistive tech and hover, Automations `⚠ N invalid`) SHALL render inline within the same pill. Each pill SHALL remain a single click target that performs the slot's existing primary navigation (open board / open settings), and each slot section SHALL keep its own data hook.
 
-Slot pills SHALL be **state-only**: a pill SHALL render no secondary action buttons of any kind — no refresh, no create, no navigation shortcut. Pills read a number; the folder actions menu changes something. On this directory-card (sidebar) surface, every action a slot needs SHALL be contributed to the folder actions menu instead. The worktree-card placement — whose scope has no folder actions menu — is governed by the placement requirement below, which sanctions at most one sibling action control outside the pill root.
+Slot pills SHALL be **state-only**: a pill SHALL render no secondary action buttons of any kind — no refresh, no create, no navigation shortcut. Pills read a number; the folder actions menu changes something. On this directory-card (sidebar) surface, every action a slot needs SHALL be contributed to the folder actions menu instead. The worktree-card placement — whose scope has no folder actions menu — is governed by the placement requirement below, which sanctions at most one sibling action control outside the pill root, plus the KB stale-resolve button (in which case the KB card pill shows no inline stale marker).
 
 The pill component SHALL NOT expose a prop accepting arbitrary action markup. State markers that are *facts* rather than controls — such as the KB pill's inline stale marker — remain inside the pill; a stale badge appearing both on the pill (as state) and on the menu's reindex item (as that action's context) is intended, not duplication.
 
@@ -128,8 +128,12 @@ renders; the `sidebar-folder-section` consumer SHALL NOT set `placement` (defaul
 The state-only rule binds the **pill root**: no interactive element SHALL nest inside a pill's
 button root in any placement. In the **card** placement — whose scope has no folder actions menu —
 a folder section MAY render at most one compact action control as a **sibling** of its pill,
-outside the pill root. The sidebar placement SHALL NOT render such a sibling control; sidebar
-actions belong to the folder actions menu.
+outside the pill root. The KB folder section in the card placement MAY additionally render its
+stale-resolve button (`kb-stale-resolve`) as a second sibling, placed between the pill and the
+action control, in which case its stale count is not repeated inside the pill. The sidebar
+placement SHALL NOT render such a sibling control; sidebar actions belong to the folder actions
+menu, and the sidebar KB pill keeps its inline stale marker. See change:
+redesign-kb-folder-page-and-stale-resolver.
 
 #### Scenario: SlotPill defaults to the raised sidebar surface
 - **WHEN** `SlotPill` is rendered without a `surface` prop
@@ -152,6 +156,11 @@ actions belong to the folder actions menu.
 - **WHEN** a folder section in the card placement renders an action control
 - **THEN** the control SHALL be a sibling of the pill outside the pill's button root, and the pill root SHALL contain no interactive element
 - **AND** in the sidebar placement no sibling action control SHALL render
+
+#### Scenario: KB card placement may add the stale-resolve sibling
+- **WHEN** the KB folder section renders in the card placement with `staleCount: 3`
+- **THEN** exactly two siblings render outside the pill root, in order `kb-stale-resolve` then the action control
+- **AND** in the sidebar placement for the same folder, no sibling renders and the stale marker stays inside the pill
 
 ### Requirement: The directory card has a named tier model with a call-to-action tier
 
