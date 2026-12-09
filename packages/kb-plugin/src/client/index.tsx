@@ -7,5 +7,4 @@
  */
 export { catalog } from "../i18n.js";
 export { FolderKbSection } from "./FolderKbSection.js";
-export { KbFolderPage } from "./KbFolderPage.js";
 export { KbPageBadge } from "./KbPageBadge.js";

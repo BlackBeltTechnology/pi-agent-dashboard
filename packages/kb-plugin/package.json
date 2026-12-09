@@ -66,6 +66,7 @@
       {
         "slot": "folder-settings-page",
         "component": "KbFolderPage",
+        "module": "./src/client/KbFolderPage.tsx",
         "badgeComponent": "KbPageBadge",
         "label": "Knowledge base",
         "description": "Markdown this folder's agents search before reading code.",

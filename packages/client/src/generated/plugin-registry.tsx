@@ -7,7 +7,7 @@ import { SessionFlowActionsClaim, shouldRenderFlowsSubcard, SessionFlowMenuClaim
 import { GoalChip, hasGoal, GoalControl, FolderGoalsSection, catalog as goal_catalog } from "@blackbelt-technology/pi-dashboard-goal-plugin";
 import { GrammarComposerPanel, catalog as grammar_catalog } from "@blackbelt-technology/pi-dashboard-grammar-plugin";
 import { HermesMemorySettings, catalog as hermes_memory_catalog } from "@blackbelt-technology/pi-dashboard-hermes-memory-plugin";
-import { FolderKbSection, KbFolderPage, KbPageBadge, catalog as kb_catalog } from "@blackbelt-technology/pi-dashboard-kb-plugin";
+import { FolderKbSection, KbPageBadge, catalog as kb_catalog } from "@blackbelt-technology/pi-dashboard-kb-plugin";
 import { FolderMcpSection } from "@blackbelt-technology/pi-dashboard-mcp-client-plugin";
 import { catalog as roles_catalog } from "@blackbelt-technology/pi-dashboard-roles-plugin";
 import { SkillAtlasSection, FolderAtlasMenu, ProjectAtlasClaim, GlobalAtlasClaim, SkillAtlasSettings, catalog as skill_atlas_catalog } from "@blackbelt-technology/pi-dashboard-skill-atlas-plugin";
@@ -23,7 +23,6 @@ import { ObsSettings, ObsAppClaim, catalog as obs_studio_catalog } from "@blackb
 import { catalog as craft_web_catalog } from "@blackbelt-technology/pi-dashboard-craft-web-plugin";
 import { BrowserRelayBadge, hasRelayTabsForBadge, BrowserRelayFeed, BrowserTabLabel, catalog as browser_catalog } from "@blackbelt-technology/pi-dashboard-browser-plugin";
 import { QuotaWidget, catalog as quota_catalog } from "@blackbelt-technology/pi-dashboard-quota-plugin";
-import { DemoSettings, DemoToolRenderer, DemoAppRoute, DemoScopedAppRoute, DemoScopedFolderEntry, isDemoScopedFolder, DemoDocxHandler } from "@blackbelt-technology/demo-plugin";
 import { WebSearchEntryCard, catalog as web_access_catalog } from "@blackbelt-technology/pi-dashboard-web-access-plugin";
 import { lazyClaim } from "@blackbelt-technology/dashboard-plugin-runtime";
 
@@ -685,6 +684,7 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
             {
                 "slot": "folder-settings-page",
                 "component": "KbFolderPage",
+                "module": "./src/client/KbFolderPage.tsx",
                 "icon": "M12 3C7.58 3 4 4.79 4 7V17C4 19.21 7.59 21 12 21S20 19.21 20 17V7C20 4.79 16.42 3 12 3M18 17C18 17.5 15.87 19 12 19S6 17.5 6 17V14.77C7.61 15.55 9.72 16 12 16S16.39 15.55 18 14.77V17M18 12.45C16.7 13.4 14.42 14 12 14C9.58 14 7.3 13.4 6 12.45V9.64C7.47 10.47 9.61 11 12 11C14.39 11 16.53 10.47 18 9.64V12.45M12 9C8.13 9 6 7.5 6 7S8.13 5 12 5C15.87 5 18 6.5 18 7S15.87 9 12 9Z",
                 "label": "Knowledge base",
                 "description": "Markdown this folder's agents search before reading code.",
@@ -700,7 +700,7 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
       { pluginId: "kb", priority: 100, slot: "sidebar-folder-section", Component: FolderKbSection },
       { pluginId: "kb", priority: 100, slot: "worktree-card-section", Component: FolderKbSection },
       { pluginId: "kb", priority: 100, slot: "shell-overlay-route", path: "/folder/:encodedCwd/kb", depth: 2, parentPath: "/folder/:encodedCwd", Component: lazyClaim(() => import("../../../kb-plugin/src/client/KbSettingsClaim"), "KbSettingsClaim") },
-      { pluginId: "kb", priority: 100, slot: "folder-settings-page", label: "Knowledge base", description: "Markdown this folder's agents search before reading code.", badgeComponentName: "KbPageBadge", BadgeComponent: KbPageBadge, Component: KbFolderPage, icon: "M12 3C7.58 3 4 4.79 4 7V17C4 19.21 7.59 21 12 21S20 19.21 20 17V7C20 4.79 16.42 3 12 3M18 17C18 17.5 15.87 19 12 19S6 17.5 6 17V14.77C7.61 15.55 9.72 16 12 16S16.39 15.55 18 14.77V17M18 12.45C16.7 13.4 14.42 14 12 14C9.58 14 7.3 13.4 6 12.45V9.64C7.47 10.47 9.61 11 12 11C14.39 11 16.53 10.47 18 9.64V12.45M12 9C8.13 9 6 7.5 6 7S8.13 5 12 5C15.87 5 18 6.5 18 7S15.87 9 12 9Z" },
+      { pluginId: "kb", priority: 100, slot: "folder-settings-page", label: "Knowledge base", description: "Markdown this folder's agents search before reading code.", badgeComponentName: "KbPageBadge", BadgeComponent: KbPageBadge, Component: lazyClaim(() => import("../../../kb-plugin/src/client/KbFolderPage"), "KbFolderPage"), icon: "M12 3C7.58 3 4 4.79 4 7V17C4 19.21 7.59 21 12 21S20 19.21 20 17V7C20 4.79 16.42 3 12 3M18 17C18 17.5 15.87 19 12 19S6 17.5 6 17V14.77C7.61 15.55 9.72 16 12 16S16.39 15.55 18 14.77V17M18 12.45C16.7 13.4 14.42 14 12 14C9.58 14 7.3 13.4 6 12.45V9.64C7.47 10.47 9.61 11 12 11C14.39 11 16.53 10.47 18 9.64V12.45M12 9C8.13 9 6 7.5 6 7S8.13 5 12 5C15.87 5 18 6.5 18 7S15.87 9 12 9Z" },
     ],
     catalog: kb_catalog,
   },
@@ -1599,84 +1599,6 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
   },
   {
     manifest: {
-        "id": "demo",
-        "displayName": "Demo Plugin (fixture)",
-        "priority": 1000,
-        "claims": [
-            {
-                "slot": "settings-section",
-                "component": "DemoSettings",
-                "tab": "general"
-            },
-            {
-                "slot": "tool-renderer",
-                "component": "DemoToolRenderer",
-                "toolName": "DashboardDemo"
-            },
-            {
-                "slot": "shell-overlay-route",
-                "component": "DemoAppRoute",
-                "path": "/folder/:encodedCwd/demo-app/*?",
-                "depth": 2,
-                "parentPath": "/folder/:encodedCwd",
-                "presentation": "content"
-            },
-            {
-                "slot": "shell-overlay-route",
-                "component": "DemoScopedAppRoute",
-                "path": "/folder/:encodedCwd/demo-scoped/*?",
-                "depth": 2,
-                "parentPath": "/folder/:encodedCwd",
-                "presentation": "content"
-            },
-            {
-                "slot": "sidebar-folder-section",
-                "component": "DemoScopedFolderEntry",
-                "predicate": "isDemoScopedFolder"
-            },
-            {
-                "slot": "editor-pane-file-handler",
-                "component": "DemoDocxHandler",
-                "id": "docx",
-                "extensions": [
-                    ".docx"
-                ],
-                "mode": "edit",
-                "label": "Edit (demo)",
-                "keepAlive": {
-                    "max": 2
-                },
-                "copySuffix": "demo",
-                "validator": true
-            }
-        ],
-        "client": "./src/client.tsx",
-        "server": "./src/server/index.ts",
-        "bridge": "./src/bridge/index.ts",
-        "fixture": true,
-        "vaultBindings": [
-            "POLY_PIZZA_KEY"
-        ],
-        "projectTypes": [
-            {
-                "type": "demo-scoped",
-                "markers": [
-                    ".pi/dashboard/demo-scoped"
-                ]
-            }
-        ]
-    },
-    claims: [
-      { pluginId: "demo", priority: 1000, slot: "settings-section", tab: "general", Component: DemoSettings },
-      { pluginId: "demo", priority: 1000, slot: "tool-renderer", toolName: "DashboardDemo", Component: DemoToolRenderer },
-      { pluginId: "demo", priority: 1000, slot: "shell-overlay-route", path: "/folder/:encodedCwd/demo-app/*?", depth: 2, parentPath: "/folder/:encodedCwd", presentation: "content", Component: DemoAppRoute },
-      { pluginId: "demo", priority: 1000, slot: "shell-overlay-route", path: "/folder/:encodedCwd/demo-scoped/*?", depth: 2, parentPath: "/folder/:encodedCwd", presentation: "content", Component: DemoScopedAppRoute },
-      { pluginId: "demo", priority: 1000, slot: "sidebar-folder-section", Component: DemoScopedFolderEntry, predicate: isDemoScopedFolder },
-      { pluginId: "demo", priority: 1000, slot: "editor-pane-file-handler", fileHandler: {"id":"docx","extensions":[".docx"],"mode":"edit","label":"Edit (demo)","keepAlive":{"max":2},"copySuffix":"demo","validator":true}, Component: DemoDocxHandler },
-    ],
-  },
-  {
-    manifest: {
         "id": "web-access",
         "displayName": "Web access",
         "priority": 1000,
@@ -1702,4 +1624,4 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
   },
 ];
 
-export const PLUGIN_REGISTRY_HASH = "a12b2bb126263e3f6de806ff44076539c658dfe96342abcf7612af78c25c74d3";
+export const PLUGIN_REGISTRY_HASH = "ea0f6cd052983a75276feb4c5d23cc1675f10914523e78a0f88c6b7a36e573a6";

@@ -1,6 +1,6 @@
 ---
 name: dox-resolve-stale
-description: Resolve the stale rows of a folder's DOX AGENTS.md files. Triage each stale row against the git diff since it was last confirmed, judge it with parallel read-only fast-model subagents, rewrite the rows that no longer match and mark the rest current, leaving an uncommitted diff to review. Use when the dashboard's "Resolve N stale rows" starts a session, or when the user asks to resolve, refresh or fix stale DOX rows / stale AGENTS.md rows.
+description: Resolve stale rows of a folder's DOX AGENTS.md files — triage each against the git diff, judge with parallel read-only fast-model subagents, rewrite rows that no longer match, confirm the rest, leave an uncommitted diff. Use when the dashboard's "Resolve N stale rows" starts a session, or when asked to resolve or refresh stale DOX rows.
 ---
 
 # Resolve stale DOX rows

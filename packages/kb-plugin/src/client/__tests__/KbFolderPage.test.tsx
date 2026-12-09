@@ -844,7 +844,8 @@ describe("Stale rows row", () => {
     expect(r.getByTestId("kb-row-stale").textContent).toContain("Files changed after their AGENTS.md row was checked.");
     expect(r.queryByTestId("kb-resolve-dialog")).toBeNull();
     fireEvent.click(r.getByTestId("kb-resolve-open"));
-    expect(r.getByTestId("kb-resolve-dialog")).toBeTruthy();
+    // The confirm is a lazy chunk: it mounts after the dynamic import resolves.
+    await waitFor(() => expect(r.getByTestId("kb-resolve-dialog")).toBeTruthy());
   });
 
   it("not stale: 'None' and no button", async () => {

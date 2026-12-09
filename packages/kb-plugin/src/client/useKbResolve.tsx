@@ -10,11 +10,13 @@
  * See change: redesign-kb-folder-page-and-stale-resolver (design D3, D4, D7, D8).
  */
 import type React from "react";
-import { useCallback, useState } from "react";
+import { lazy, Suspense, useCallback, useState } from "react";
 import { useLocation } from "wouter";
 import type { KbStats } from "../shared/kb-plugin-types.js";
 import { sessionHref } from "./kb-resolver-tracker.js";
-import { ResolveStaleDialog } from "./ResolveStaleDialog.js";
+
+// The confirm is only mounted once opened; keep its ~300 lines out of the eager index chunk.
+const ResolveStaleDialog = lazy(() => import("./ResolveStaleDialog.js").then((m) => ({ default: m.ResolveStaleDialog })));
 
 export interface KbResolveControl {
   /** A resolver session runs for the folder (any stale count). */
@@ -49,6 +51,10 @@ export function useKbResolve(cwd: string, stats: KbStats | null): KbResolveContr
     starting,
     sessionId,
     activate,
-    dialog: open ? <ResolveStaleDialog cwd={cwd} onClose={close} staleHint={stats?.staleCount} /> : null,
+    dialog: open ? (
+      <Suspense fallback={null}>
+        <ResolveStaleDialog cwd={cwd} onClose={close} staleHint={stats?.staleCount} />
+      </Suspense>
+    ) : null,
   };
 }
