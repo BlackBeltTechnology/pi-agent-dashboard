@@ -31,7 +31,7 @@ steps:
   - id: resolve
     type: agent
     agent: dashboard-update-resolver
-    task: "Attempt ${{loop.check.iteration}}/${{loop.check.max}}. Unblock the dashboard update: finish any in-progress rebase, and/or make `pnpm install && npm run build` pass."
+    task: "Attempt ${{loop.check.iteration}}/${{loop.check.max}}. Unblock the dashboard update: finish any in-progress rebase, and/or fix the cause of the install/build failure. Do NOT run install or build yourself — the flow's build step does that next."
     on_error: report
 
   - id: check

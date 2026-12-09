@@ -11,13 +11,13 @@ Once a repository carries `tickets/` (format: `add-ticket-common-format`), agent
   - searches only ticket folders (`pathPrefix`), collapses hits from `ticket.md` / `comments.md` / `relations.md` / `attachments.md` into one result per ticket (key, title, status, assignee, rank, best file + section, snippet);
   - filters `eq | in | gte | lte | exists` on `status`, `status_category`, `type`, `priority`, `assignee`, `reporter`, `components`, `labels`, `referenced_modules`, `rank`, `changes`, `created`, `updated`, `resolved`, evaluated on the ticket's folder state, so a `comments.md` hit is filtered by its ticket's state;
   - weighting: kb score × the first matching `tickets/config.yaml` `search_weights` factor (default 0.6 done + change, 0.8 done, 1.0 open);
-  - resolves the tickets root and folders with `tix`'s own functions (from a submodule cwd too): this change extracts them from `tix`'s CLI code into `pi-dashboard-ticket-cycle` (`./repo` export) and switches `tix` to them;
-  - query runs in the extension's own worker (Stop and timeout apply, no in-process fallback); its own reindex state on a separate connection refreshes an existing index like `kb_search`, but never starts a first build or a forced rebuild;
+  - resolves the tickets root and folders with `tix`'s own functions (from a submodule cwd too, and `TIX_ROOT` root mode without git): this change extracts them from `tix`'s CLI code into `pi-dashboard-ticket-cycle` (`./repo` export) and switches `tix` to them;
+  - query runs on kb's shared query worker host, imported from the kb package with no kb change (Stop and timeout apply); when the worker is unavailable the host falls back to an in-process query like `kb_search`; its own reindex state on a separate connection refreshes an existing index like `kb_search`, but never starts a first build or a forced rebuild;
   - hits under `<KEY>/attachments/` (LFS files) are ignored; search options are a fixed set (kb defaults) so user kb ranking config cannot change the candidate pool;
-  - checks the kb index gate first; a stale gate (e.g. right after `tix init` changed the facet config) or a missing index is reported with a rebuild hint instead of triggering a rebuild;
+  - checks the kb index gate first; a stale gate (e.g. after a kb config change) or a missing index is reported with a rebuild hint instead of triggering a rebuild;
   - ticket text marked untrusted (description, data footer, `details.untrusted`).
-- **kb facet configuration (T6)** is not built here: `tix init` / `tix migrate` (`ticket-handler-cli`, spec `ticket-repo-setup`) merge the format core's `kbFrontmatterConfig` into `.pi/dashboard/knowledge_base.json`. `ticket_search` does not depend on the facets (filters run on folder state).
-- **Doctrine (T7)**: the tool's prompt snippet and guideline route "find a ticket / ask about ticket state" to `ticket_handling` (`ticket_search`); the `tickets/AGENTS.md` guide template gains the same row; the consumer repo's root `AGENTS.md` row is the consumer's change (judo-ng).
+- **kb facet configuration (T6)** is dropped: filters run on folder state, so no ticket facet keys are written to kb config.
+- **Doctrine (T7)**: the tool's prompt snippet and guideline route "find a ticket / ask about ticket state" to `ticket_handling` (`ticket_search`); the `tickets/AGENTS.md` guide template's matching row is owned by `add-ticket-common-format` (this change only checks it); the consumer repo's root `AGENTS.md` row is the consumer's change (judo-ng).
 - **Tests from the measurement (T8)**: a new seeded sample regenerated with the measurement's method (anonymous JNG fetch, written through the format core, people pseudonymised) stored as one NDJSON bundle (plus 10 synthetic docs); 30/30 closed tickets by title in the top 10, filter cases per field, comment-hit filtering, unknown submodule; an opt-in eval runs the tool's own query plan on a full corpus, with the measurement's kb-CLI method as a reference column.
 - **New package** `packages/ticket-cycle-extension` → `@blackbelt-technology/pi-dashboard-ticket-cycle-extension` (pi extension; depends on `pi-dashboard-ticket-cycle`, `pi-dashboard-kb`, `pi-dashboard-kb-extension`, bumped in lockstep by the release tooling). Naming per `package-naming-convention` rule 2; decided in the `add-ticket-common-format` doubt review (the source said "shipped by the `ticket-cycle` package").
 - **No change** to `packages/kb`, `packages/kb-extension`, `packages/kb-plugin` or `kb_search`.
@@ -30,7 +30,7 @@ Once a repository carries `tickets/` (format: `add-ticket-common-format`), agent
 
 ### Modified Capabilities
 
-None. (`ticket-common-format` from `add-ticket-common-format` is consumed, not modified; its guide template gains a doctrine row as an implementation edit within that capability's existing requirement "Guide warns about DOX", which does not constrain other guide content.)
+None. (`ticket-common-format` from `add-ticket-common-format` is consumed, not modified; its guide template's `ticket_handling` routing row is required by that capability's "Guide warns about DOX" requirement.)
 
 ## Discipline Skills
 
@@ -41,7 +41,7 @@ None. (`ticket-common-format` from `add-ticket-common-format` is consumed, not m
 
 ## Impact
 
-- New `packages/ticket-cycle-extension/` (extension entry, `ticket_handling` registration, `ticket_search` module, tests, fixtures, eval script, `AGENTS.md`, README); release wiring (`publish.yml` `PACKAGES`, root vitest `projects`).
-- `packages/ticket-cycle/`: new `src/repo/` (root resolution + tracked-folder enumeration extracted from `src/cli/`, exported as `./repo`), one routing row in `templates/tickets-guide.md`.
+- New `packages/ticket-cycle-extension/` (extension entry, `ticket_handling` registration, `ticket_search` module, `tickets/config.yaml` reader with schema check via `yaml` + ajv, tests, fixtures, eval script, `AGENTS.md`, README); release wiring (`publish.yml` `PACKAGES`, root vitest `projects`).
+- `packages/ticket-cycle/`: new `src/repo/` (root resolution + tracked-folder enumeration extracted from `src/cli/`, exported as `./repo`); a test cross-checking the routing row in `templates/tickets-guide.md`.
 - Users enable the extension through pi `packages[]`; repos without `tickets/` get a clear "no tickets tree" result.
-- Downstream gate (T9): judo-ng `import-jira-tickets` merges only after a release containing this tool and after `tix init` wrote the facet config.
+- Downstream gate (T9): judo-ng `import-jira-tickets` merges only after a release containing this tool.

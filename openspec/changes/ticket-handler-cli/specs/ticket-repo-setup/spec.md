@@ -16,18 +16,6 @@
 - **WHEN** `tix init` runs with the cwd inside a submodule
 - **THEN** it SHALL fail with `usage` and create nothing
 
-### Requirement: kb frontmatter configuration
-
-On every run, `tix init` and `tix migrate` SHALL re-derive `frontmatter.searchableKeys` and `frontmatter.facetKeys` from the current `tickets/config.yaml` through `kbFrontmatterConfig(config, existing)` into `.pi/dashboard/knowledge_base.json`, preserving every other key and existing facet. `tix validate` SHALL warn when derived keys are missing.
-
-#### Scenario: Relations added after init
-- **WHEN** `tix init` ran with the template config, then `config.yaml` gained the relation pair `duplicates`/`is_duplicated_by`, and `tix init` runs again
-- **THEN** `frontmatter.facetKeys` SHALL include `duplicates` and `is_duplicated_by`
-
-#### Scenario: Existing kb config preserved
-- **WHEN** `.pi/dashboard/knowledge_base.json` already holds a `sources` entry
-- **THEN** after `tix init` the `sources` entry SHALL be unchanged and `frontmatter.facetKeys` SHALL include `rank` typed `number` and one key per relation direction in `config.yaml`
-
 ### Requirement: Tool files ignored
 
 `tix init` SHALL ensure the repository root `.gitignore` contains the lines `tickets/.lock`, `tickets/**/.*.tix-tmp`, `tickets/**/.DS_Store` and `tickets/**/Thumbs.db`, appending each only when absent.
@@ -124,6 +112,10 @@ Unless `--no-ci`, `tix init` SHALL write `.github/workflows/tickets.yml` when ab
 - **WHEN** `tix init` from package version `1.4.0` writes the workflow
 - **THEN** every `tix` invocation in it SHALL resolve to `@blackbelt-technology/pi-dashboard-ticket-cycle@1.4.0`
 
+#### Scenario: Import label enables allowImport
+- **WHEN** a pull request carries the label `tix-import`
+- **THEN** the pull-request job SHALL run `tix validate --base` with `--allow-import`, taking the label through `env`, and without the label SHALL omit the flag
+
 #### Scenario: Reindex commits only on change
 - **WHEN** a squash merge to the default branch changes no ticket
 - **THEN** the push job SHALL create no commit
@@ -154,7 +146,7 @@ The push job SHALL try the fetch, reset, `tix index`, commit and push sequence a
 
 ### Requirement: Schema migration
 
-`tix migrate [--to <N>]` SHALL migrate each frontmatter block and `config.yaml` through the format core's `migrate(kind, value, from, to)`, SHALL never rewrite an `events.jsonl` line (the format keeps every `event@N` valid and up-converts on read), SHALL add the new `event@N` to the events rule, re-derive, refresh `tickets/.schema/` and `.frontmatter.yaml`, and run `tix validate`. At the target version it SHALL change nothing. On failure it SHALL restore the tree (see "Migration failure").
+`tix migrate [--to <N>]` SHALL migrate each frontmatter block (re-emitted kb-safe) and `config.yaml` (edited in place as `tix config` does) through the format core's `migrate(kind, value, from, to)`, never rewrite an `events.jsonl` line, add the new `event@N` to the events rule, re-derive, refresh `tickets/.schema/` and `.frontmatter.yaml`, and run `tix validate`. At the target version it SHALL change nothing. On failure it SHALL restore the tree ("Migration failure").
 
 #### Scenario: Already current
 - **WHEN** `tix migrate` runs on a tree whose files all carry `@1` and the package's latest is `@1`
@@ -162,7 +154,11 @@ The push job SHALL try the fetch, reset, `tix index`, commit and push sequence a
 
 #### Scenario: Event lines untouched
 - **WHEN** a test-only `event@2` exists and `tix migrate --to 2` runs on a tree whose `events.jsonl` lines are all `@1`
-- **THEN** every `events.jsonl` SHALL be byte-identical, the events rule SHALL list `event@1.json` and `event@2.json`, and the tree SHALL validate
+- **THEN** every `events.jsonl` SHALL be byte-identical, the events rule SHALL list `event@1.json` (still used) and `event@2.json` (the target, used for new lines), and the tree SHALL validate
+
+#### Scenario: Config migration keeps comments
+- **WHEN** a test-only `config@2` step renames one top-level key, `config.yaml` holds a comment line above `transitions` and blank lines between sections, and `tix migrate --to 2` runs
+- **THEN** the comment and blank lines SHALL remain and every line other than the renamed key and `schema` SHALL be byte-identical
 
 #### Scenario: Synthetic upgrade
 - **WHEN** the package registers a test-only `@2` step for `ticket` and `tix migrate --to 2` runs

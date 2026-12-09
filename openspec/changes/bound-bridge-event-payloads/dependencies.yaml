@@ -1,0 +1,10 @@
+# Changes that must ship before this one. Each entry: `- change: <name>` with an optional `reason: <why>`.
+blocked_by: []
+# Changes the dashboard may infer a dependency on that are NOT one (suppresses the inferred edge).
+not_blocked_by:
+  - change: add-context-breakdown-view
+    reason: modifies different requirements of catch-all-event-forwarding and bridge-extension; it reads turn_end's contextUsage, which this change keeps
+# Changes that are related but impose no order.
+related:
+  - change: add-context-breakdown-view
+    reason: both edit the turn_end forwarding site in packages/extension/src/bridge-handlers/forwarders.ts; whichever lands second rebases
