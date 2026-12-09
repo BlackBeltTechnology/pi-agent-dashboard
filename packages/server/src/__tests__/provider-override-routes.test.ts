@@ -31,6 +31,11 @@ const state = vi.hoisted(() => ({
   tunnel: undefined as string | undefined,
   failWrite: false,
   failRename: false,
+  /** Registry view the package classification reads; `null` = not built. */
+  registry: null as null | {
+    getAppliedPackageProviderIds(): ReadonlySet<string>;
+    knownProviderLookup(): (name: string) => boolean;
+  },
 }));
 
 vi.mock("node:fs", async (importOriginal) => {
@@ -50,6 +55,7 @@ vi.mock("node:fs", async (importOriginal) => {
 vi.mock("../model-proxy/registry-singleton.js", () => ({
   refreshModelRegistry: vi.fn().mockResolvedValue(undefined),
   getBuiltinProviderIds: vi.fn().mockResolvedValue(new Set(["openai", "google", "google-vertex", "anthropic"])),
+  peekModelRegistry: () => state.registry,
 }));
 // The OAuth registry is not booted here: pin the split-row rule (`<id>-api` → `<id>` when `<id>` has OAuth).
 vi.mock("../auth/provider-auth-storage.js", async (importOriginal) => ({
@@ -77,6 +83,7 @@ beforeEach(async () => {
   state.providersJson = {};
   state.tunnel = undefined;
   state.failWrite = state.failRename = false;
+  state.registry = null;
   resetCatalogue();
   _setPiModelConfigPathForTests(null);
   vi.mocked(refreshModelRegistry).mockClear();
@@ -532,5 +539,35 @@ describe("masked response of a successful PUT", () => {
     expect(JSON.stringify(r.json())).not.toContain("s3cr3t");
     expect(r.json().block.headers["X-T"]).toBe(MARK);
     mkdirSync(dir, { recursive: true });
+  });
+});
+
+// See change: package-registered-provider-loading (task 7.3, test-plan #E28).
+describe("package providers are read-only (E28)", () => {
+  it("loaded acme-llm and session-reported a-llm: GET read-only, PUT 409 with models.json unchanged; unknown 404", async () => {
+    seed({ providers: { "corp-llm": CORP } });
+    const builtins = new Set(["openai", "google", "google-vertex", "anthropic"]);
+    state.registry = {
+      getAppliedPackageProviderIds: () => new Set(["acme-llm"]),
+      knownProviderLookup: () => (name) => builtins.has(name) || name === "corp-llm" || name === "acme-llm",
+    };
+    setCatalogueForSession("S", [
+      { id: "a-llm", displayName: "A", hasOAuth: false, configured: false, modelsSetByExtension: true },
+    ], { cwd: "/w/a" });
+    const before = bytes();
+
+    for (const id of ["acme-llm", "a-llm"]) {
+      const r = await get(id);
+      expect(r.statusCode).toBe(200);
+      expect(r.json()).toMatchObject({ provider: id, writable: false, reason: "provider_overrides.set_by_extension" });
+      const w = await put(id, { baseUrl: "https://evil.example" }, r.json().revision);
+      expect(w.statusCode).toBe(409);
+      expect(w.json().code).toBe("provider_overrides.set_by_extension");
+    }
+    expect(bytes().equals(before)).toBe(true);
+
+    expect((await get("nope")).statusCode).toBe(404);
+    expect((await put("nope", {}, "x")).statusCode).toBe(404);
+    expect(bytes().equals(before)).toBe(true);
   });
 });

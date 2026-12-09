@@ -116,3 +116,6 @@ packages/server/runtime-lock.json
 
 # CodeGraph code-plane index (per worktree; CodeGraph also self-ignores via .codegraph/.gitignore)
 .codegraph/
+
+# Mock-site load records: machine-dependent, re-created by `mock-check` (change: mock-site-load-budget)
+**/mockups/**/load.json

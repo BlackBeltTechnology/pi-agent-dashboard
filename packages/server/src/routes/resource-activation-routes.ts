@@ -121,6 +121,11 @@ export function registerResourceActivationRoutes(
      * admitted; no `cwd` keeps the global scope. Absent → fail-closed (nothing is known).
      */
     routeAdmission?: RouteAdmissionDeps;
+    /**
+     * Request a global package provider load after a successful user-scope (`global`)
+     * toggle; not awaited. See change: package-registered-provider-loading.
+     */
+    requestPackageLoad?: () => void;
   },
 ) {
   const { networkGuard, piGateway, sessionManager } = deps;
@@ -181,6 +186,7 @@ export function registerResourceActivationRoutes(
       return { success: false, error: result.error } satisfies ApiResponse;
     }
 
+    if (scope === "global") deps.requestPackageLoad?.();
     const affectedSessions = sessionsForScope(
       piGateway,
       sessionManager,

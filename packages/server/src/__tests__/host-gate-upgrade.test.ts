@@ -98,7 +98,8 @@ function dialUntilSnapshot(url: string, headers: Record<string, string> = {}): P
       } catch {
         /* best-effort */
       }
-      resolve(out);
+      // Freeze the bootstrap frames: broadcasts landing after the snapshot (mDNS, package providers) are not bootstrap.
+      resolve(out ? [...out] : out);
     };
     ws.on("open", () => {
       const timer = setTimeout(() => done(frames.length > 0 ? frames : null), 1500);

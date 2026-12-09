@@ -38,7 +38,7 @@ import {
   getOAuthRegistry,
   type OAuthRegistryEntry,
 } from "./provider-auth-handlers.js";
-import { getRegistryRuntime } from "./provider-auth-registry.js";
+import { getPackageProviderIds, getRegistryRuntime } from "./provider-auth-registry.js";
 import { computeReadiness, invalidateReadiness } from "./provider-readiness.js";
 import { buildRuntimeCatalogue } from "./runtime-provider-catalogue.js";
 import { keyCheckSnapshot } from "./vertex-key-check.js";
@@ -533,6 +533,10 @@ export function _buildAuthStatus(
   const oauthIds = oauthIdsFrom(oauthEntries, authData);
   /** auth.json keys a catalogue api-key row already covers. */
   const apiRowKeys = new Set<string>();
+  // Package providers are listed as package providers (their stored credential
+  // on the package entry), never as a Connected / API-key row.
+  // See change: package-registered-provider-loading (D6).
+  const packageIds = new Set(opts.packageProviderIds ?? []);
 
   const pushOAuthRow = (
     id: string,
@@ -571,7 +575,7 @@ export function _buildAuthStatus(
   // older dashboard) for a provider with no dashboard flow. Still connected —
   // and still removable — just not re-loginable from here.
   for (const [id, cred] of Object.entries(authData)) {
-    if (cred?.type !== "oauth" || registryIds.has(id)) continue;
+    if (cred?.type !== "oauth" || registryIds.has(id) || packageIds.has(id)) continue;
     pushOAuthRow(id, id, "device_code");
   }
 
@@ -582,7 +586,7 @@ export function _buildAuthStatus(
   // were already emitted above when the OAuth handler registry has
   // a matching id.
   for (const entry of catalogue) {
-    if (entry.custom) continue;
+    if (entry.custom || packageIds.has(entry.id)) continue;
     const hasOAuthCollision = oauthIds.has(entry.id);
     const uiId = hasOAuthCollision ? `${entry.id}-api` : entry.id;
     const displayName = hasOAuthCollision
@@ -657,7 +661,7 @@ export function _buildAuthStatus(
   // removed. Custom endpoints stay with their own section (D5).
   const customIds = new Set([...(opts.customIds ?? []), ...catalogue.filter((e) => e.custom).map((e) => e.id)]);
   for (const [id, cred] of Object.entries(authData)) {
-    if (cred?.type !== "api_key" || apiRowKeys.has(id) || customIds.has(id)) continue;
+    if (cred?.type !== "api_key" || apiRowKeys.has(id) || customIds.has(id) || packageIds.has(id)) continue;
     const uiId = oauthIds.has(id) ? `${id}-api` : id;
     const row: ProviderAuthStatus = {
       id: uiId,
@@ -682,6 +686,8 @@ export interface AuthStatusInputs {
   keyChecks?: ReadonlyMap<string, ProviderKeyCheck>;
   /** Ids registered from `providers.json` (custom endpoints). */
   customIds?: Iterable<string>;
+  /** Package provider ids (loader-owned and session-reported): no row of any kind. */
+  packageProviderIds?: Iterable<string>;
 }
 
 function maskKey(key: string): string {
@@ -731,6 +737,7 @@ export async function resolveCatalogue(): Promise<ProviderInfo[]> {
   if (isCatalogueReady()) return getLatestCatalogue();
   return buildRuntimeCatalogue(getRegistryRuntime(), {
     customIds: Object.keys(readProvidersFromDisk()),
+    packageIds: getPackageProviderIds(),
     authData: tryReadAuthJson(),
     env: process.env,
   });
@@ -750,6 +757,7 @@ export async function getAuthStatus(): Promise<ProviderAuthStatus[]> {
     readiness,
     keyChecks: keyCheckSnapshot(),
     customIds: Object.keys(readProvidersFromDisk()),
+    packageProviderIds: getPackageProviderIds(),
   });
 }
 

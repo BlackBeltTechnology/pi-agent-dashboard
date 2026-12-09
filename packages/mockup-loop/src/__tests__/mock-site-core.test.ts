@@ -180,7 +180,8 @@ import { run as decideRun, findProjectRoot } from "../mock-site/cli.mjs";
 import { inheritAppConfig, resolveLauncher } from "../mock-site/env.mjs";
 import { frameworkProblem } from "../mock-site/frameworks.mjs";
 import { DEFAULT_LOOPS, main as headlessMain, videoPath } from "../mock-site/headless.mjs";
-import { validateOptions } from "../mock-site/options.mjs";
+import { writeLoadRecord } from "../mock-site/load-record.mjs";
+import { DEFAULT_BUDGET, validateOptions } from "../mock-site/options.mjs";
 // ---- add-mock-site-exact-env ----
 import { isRingN, parseRef as parse } from "../mock-site/refs.mjs";
 
@@ -257,6 +258,7 @@ describe("mock-decide limits (E9, E10, 4.2, 4.3)", () => {
   const setup = () => { mk("mockups/2026-11-03-a/mock.tsx"); return path.join(root, "mockups/2026-11-03-a/decision.json"); };
   it("500-character note accepted, 501 refused with nothing written (E9)", () => {
     const file = setup();
+    writeLoadRecord(path.dirname(file), { budget: DEFAULT_BUDGET, documents: [], pass: true }); // accept needs a passing load check
     expect(decideRun(["accept", "2026-11-03-a", "n".repeat(500)], root).code).toBe(0);
     const before = fs.readFileSync(file, "utf8");
     const r = decideRun(["accept", "2026-11-03-a", "n".repeat(501)], root);

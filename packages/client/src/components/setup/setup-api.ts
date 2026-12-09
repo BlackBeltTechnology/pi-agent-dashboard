@@ -44,9 +44,10 @@ export async function putSetupConfig(partial: Record<string, unknown>): Promise<
 /** Credentials stored anywhere: pi auth rows plus custom endpoints with a non-empty key. Never throws. */
 export async function fetchStoredProviders(): Promise<StoredProvider[]> {
   const base = getApiBase();
-  const [status, custom] = await Promise.all([
+  const [status, custom, pkg] = await Promise.all([
     fetch(`${base}/api/provider-auth/status`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
     fetch(`${base}/api/providers`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    fetch(`${base}/api/package-providers`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
   ]);
   const out = new Map<string, StoredProvider>();
   if (Array.isArray(status)) {
@@ -59,6 +60,12 @@ export async function fetchStoredProviders(): Promise<StoredProvider[]> {
   if (custom?.success && custom.providers) {
     for (const [name, entry] of Object.entries(custom.providers as Record<string, { apiKey?: string }>)) {
       if (typeof entry?.apiKey === "string" && entry.apiKey.trim() && !out.has(name)) out.set(name, { id: name, name });
+    }
+  }
+  // Package providers holding a stored credential. See change: package-registered-provider-loading (task 8.16).
+  if (Array.isArray(pkg?.providers)) {
+    for (const p of pkg.providers as Array<{ id?: string; displayName?: string; storedCredential?: boolean }>) {
+      if (p?.id && p.storedCredential === true && !out.has(p.id)) out.set(p.id, { id: p.id, name: p.displayName ?? p.id });
     }
   }
   return [...out.values()];

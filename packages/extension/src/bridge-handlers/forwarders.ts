@@ -164,6 +164,7 @@ export function registerEnrichedForwarders(inst: BridgeInstance): void {
       }
       if (eventType === "agent_end") {
         inst.shared.isAgentStreaming = false;
+        inst.providerPump?.check();
         // Provider-retry synthesis: an error agent_end means an attempt just
         // failed and (optimistically) another is coming — emit the WAITING
         // signal (attempt + computed delay + nextAttemptAt) so the surface

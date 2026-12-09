@@ -2,7 +2,7 @@ import { useEscapeDismiss } from "@blackbelt-technology/pi-dashboard-client-util
 import { mdiClose, mdiLoading } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import React, { type ComponentType, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
+import SyntaxHighlighter from "react-syntax-highlighter/dist/esm/prism";
 import { eligibleFetch, PreviewProvenance, usePreviewFetch } from "../../lib/access-grants/preview-provenance.js";
 import { getApiBase } from "../../lib/api/api-context.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";

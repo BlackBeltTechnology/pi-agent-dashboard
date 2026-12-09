@@ -290,6 +290,14 @@
         "variants/**/src/**/*.{ts,tsx}"
       ]
     },
+    "tests/e2e/fixtures/pi-provider-fixture": {
+      "entry": [
+        "extension.js"
+      ],
+      "project": [
+        "*.js"
+      ]
+    },
     "packages/demo-plugin": {
       "entry": [
         "src/client.tsx",

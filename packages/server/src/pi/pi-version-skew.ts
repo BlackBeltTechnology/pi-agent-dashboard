@@ -9,7 +9,6 @@
  * See change: unified-bootstrap-install \u00a79.
  */
 import fs from "node:fs";
-import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -18,6 +17,7 @@ import {
   PI_COMPATIBILITY_FALLBACK,
   readPiCompatibilityRange,
 } from "@blackbelt-technology/pi-dashboard-shared/pi-installs/index.js";
+import { readPiPackageVersion } from "./pi-package-dir.js";
 import { getDefaultRegistry, type ToolRegistry } from "@blackbelt-technology/pi-dashboard-shared/tool-registry/index.js";
 import semver from "semver";
 
@@ -76,20 +76,9 @@ export function readPiCompatibility(serverPkgJsonPath: string): Pick<
  * be parsed.
  */
 export function readCurrentPiVersion(registry: ToolRegistry = getDefaultRegistry()): string | undefined {
-  try {
-    const req = createRequire(import.meta.url);
-    let pkgJson: string | undefined;
-    try {
-      pkgJson = req.resolve("@earendil-works/pi-coding-agent/package.json");
-    } catch { /* not resolvable by name — fall through to the registry */ }
-    if (pkgJson) {
-      const raw = fs.readFileSync(pkgJson, "utf8");
-      const parsed = JSON.parse(raw) as { version?: string };
-      if (typeof parsed.version === "string") return parsed.version;
-    }
-  } catch {
-    /* not resolvable yet */
-  }
+  // Registry's `pi-coding-agent` module resolution first (honours the selected install).
+  const moduleVersion = readPiPackageVersion(registry);
+  if (moduleVersion) return moduleVersion;
   // Fall back to the registry's resolved path + ../package.json.
   // `where` / `which` strategies typically return a symlinked npm bin
   // launcher (e.g. ~/.nvm/.../bin/pi → ../lib/node_modules/@earendil-works/
