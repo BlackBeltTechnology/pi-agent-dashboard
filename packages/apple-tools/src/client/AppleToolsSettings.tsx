@@ -238,13 +238,13 @@ export function AppleToolsSettings() {
     switch (pill.word) {
       case "Not installed":
         return noMissing ? (
-          <SettingsNotice tone="info" testId="apple-tools-needs-cli" actions={<>{installAction}{checkAgainButton}</>}>
+          <SettingsNotice tone="warning" testId="apple-tools-needs-cli" actions={<>{installAction}{checkAgainButton}</>}>
             Install iMCP from a terminal on this Mac, then check again: <code className="font-mono text-[12px]">{INSTALL_COMMAND}</code>
           </SettingsNotice>
         ) : null;
       case "Installed":
         return (
-          <SettingsNotice tone="info" testId="apple-tools-notice">
+          <SettingsNotice tone="warning" testId="apple-tools-notice">
             Grant Calendar, Contacts and other access in the iMCP menu-bar app. This page cannot do it for you.
           </SettingsNotice>
         );
@@ -346,7 +346,7 @@ export function AppleToolsSettings() {
       )}
 
       {!isMac && (
-        <SettingsNotice tone="info" testId="apple-tools-unsupported">
+        <SettingsNotice tone="warning" testId="apple-tools-unsupported">
           iMCP only runs on macOS, so there is nothing to set up on this computer.
         </SettingsNotice>
       )}
@@ -364,7 +364,7 @@ export function AppleToolsSettings() {
           <TextField
             configKey="imcpServerPath"
             label="iMCP server path"
-            hint="Change this only if iMCP is installed somewhere other than Applications."
+            hint="Change this only if iMCP is installed somewhere other than Applications. Calendar, Contacts and other Apple permissions are granted in the iMCP menu-bar app; this page cannot change them."
             mono
             value={path}
             onChange={editPath}
@@ -384,10 +384,6 @@ export function AppleToolsSettings() {
               </a>
             }
           />
-
-          <SettingsNotice tone="info" testId="apple-tools-permissions">
-            Calendar, Contacts and other Apple permissions are granted in the iMCP menu-bar app. This page cannot change them.
-          </SettingsNotice>
         </>
       )}
     </div>

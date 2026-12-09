@@ -268,12 +268,13 @@ describe("parse-error state renders no form (X1, X3)", () => {
 describe("apply semantics (F7)", () => {
   it("never demands a restart and attributes immediate apply to the extension", async () => {
     (globalThis as { fetch?: unknown }).fetch = mockFetch({ installed: true });
-    const { getByTestId } = renderSettings();
+    const { getByTestId, getByRole } = renderSettings();
     await waitFor(() => expect(getByTestId("blackhole-settings")).toBeTruthy());
 
     const page = (getByTestId("blackhole-settings") as HTMLElement).textContent ?? "";
     expect(page).not.toMatch(/restart/i);
-    const note = getByTestId("blackhole-apply-note").textContent ?? "";
+    fireEvent.click(getByTestId("blackhole-apply-note"));
+    const note = getByRole("tooltip").textContent ?? "";
     expect(note).toMatch(/pi-blackhole re-reads this file/i);
   });
 });

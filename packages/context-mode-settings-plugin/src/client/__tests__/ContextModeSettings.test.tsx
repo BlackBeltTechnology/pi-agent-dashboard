@@ -46,13 +46,15 @@ function mount(fetchMock: ReturnType<typeof vi.fn>) {
 
 describe("ContextModeSettings", () => {
   it("unset field shows the default with a DEFAULT badge; notices render", async () => {
-    const { findByTestId, getByTestId } = mount(vi.fn(async () => jsonOk(effective())));
+    const { findByTestId, getByTestId, getAllByRole } = mount(vi.fn(async () => jsonOk(effective())));
     const input = (await findByTestId("cms-input-search.windowMs")) as HTMLInputElement;
     expect(input.value).toBe("60000");
     expect(getByTestId("cms-default-badge-search.windowMs")).toBeTruthy();
-    expect(getByTestId("cms-notice-new-sessions")).toBeTruthy();
-    expect(getByTestId("cms-notice-precedence").textContent).toContain("tmux");
-    expect(getByTestId("cms-notice-storage")).toBeTruthy();
+    for (const id of ["cms-notice-new-sessions", "cms-notice-precedence", "cms-notice-storage"]) fireEvent.click(getByTestId(id));
+    const tips = getAllByRole("tooltip").map((n) => n.textContent ?? "").join("|");
+    expect(tips).toContain("newly started sessions");
+    expect(tips).toContain("tmux");
+    expect(tips).toContain("dashboard only");
   });
 
   it("E20: reset returns to default; the PUT body lacks the key", async () => {

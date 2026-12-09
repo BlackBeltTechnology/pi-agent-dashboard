@@ -14,7 +14,7 @@ export function FocusNotice() {
     <div
       role="status"
       data-testid="focus-notice"
-      className="flex items-center gap-3 px-3 py-2.5 mb-4 rounded-lg border border-[var(--severity-info-border)] bg-[var(--severity-info-bg)] text-[var(--severity-info-fg)]"
+      className="flex items-center gap-3 px-3 py-2.5 mb-4 rounded-lg border border-[var(--severity-warning-border)] bg-[var(--severity-warning-bg)] text-[var(--severity-warning-fg)]"
     >
       <span className="flex-1 text-xs">
         {i18nT(

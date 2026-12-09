@@ -275,11 +275,13 @@ One row per file.
 | `session-state-honesty.spec.ts` | → `session-state-honesty.spec.ts.AGENTS.md` |
 | `session-tags.spec.ts` | → `session-tags.spec.ts.AGENTS.md` |
 | `sessions-page-stub-group.spec.ts` | → `sessions-page-stub-group.spec.ts.AGENTS.md` |
+| `roles-preset-tabs.spec.ts` | L3 Roles preset tabs (settings-hotfix item 14, #R16): edit on a non-active tab writes only that preset; in-use dot, live roles and `activePreset` stay; `+` / "Use this preset" wait while unsaved. See change: settings-hotfix. |
 | `settings-a11y.spec.ts` | L3 #AF11 (19.144): rail text ≥ 4.5:1 via… → see `settings-a11y.spec.ts.AGENTS.md` |
 | `settings-default-model-catalogue.spec.ts` | → `settings-default-model-catalogue.spec.ts.AGENTS.md` |
 | `settings-extend-system.spec.ts` | L3 Extend + System settings: AF18 (Flows… → see `settings-extend-system.spec.ts.AGENTS.md` |
 | `settings-open-perf.spec.ts` | Opt-in (`PW_PERF=1`) budgets. #AP1… → see `settings-open-perf.spec.ts.AGENTS.md` |
 | `settings-phone.spec.ts` | L3 375×812. #AF9 (19.142): list = search… → see `settings-phone.spec.ts.AGENTS.md` |
+| `settings-search.spec.ts` | L3 Settings search combobox: pulse on pick (AF5), Esc clear/close (AF6), phone results (AF39); settings-hotfix adds plugin `searchEntries` results. See change: redesign-settings-ux-and-onboarding; settings-hotfix. |
 | `settings-shell.spec.ts` | L3 shell. #AF1 held config →… → see `settings-shell.spec.ts.AGENTS.md` |
 | `settings-window-size.spec.ts` | L3 Settings window viewport size. → see `settings-window-size.spec.ts.AGENTS.md` |
 | `severity-contrast.spec.ts` | → `severity-contrast.spec.ts.AGENTS.md` |

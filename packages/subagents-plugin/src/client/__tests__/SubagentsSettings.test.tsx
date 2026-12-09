@@ -173,12 +173,12 @@ describe("SubagentsSettings", () => {
 		expect(writeText.mock.calls[0][0]).toContain("boom");
 	});
 
-	it("shows a plain lead (no internal package name) and an info notice with Open Model roles", () => {
+	it("shows a plain lead (no internal package name) and a warning notice with Open Model roles", () => {
 		const location = memoryLocation({ path: "/settings/plugins/subagents", record: true });
 		renderInPluginContext(undefined, location);
 		expect(document.body.textContent).not.toContain("pi-dashboard-subagents");
 		const notice = screen.getByTestId("subagents-settings-roles-dep");
-		expect(notice.getAttribute("data-tone")).toBe("info");
+		expect(notice.getAttribute("data-tone")).toBe("warning");
 		expect(Array.from(notice.querySelectorAll("code")).map((c) => c.textContent)).toEqual(["@fast", "@fast"]);
 		expect(document.body.querySelector("input[type='checkbox']")).toBeNull();
 		fireEvent.click(screen.getByRole("button", { name: "Open Model roles" }));

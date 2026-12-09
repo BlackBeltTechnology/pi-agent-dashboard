@@ -151,12 +151,11 @@ export function SecurityOverviewPage() {
 
       {dirty && (
         <div data-testid="preset-preview">
-          <Section title={i18nT("settings.securityOverviewPage.whatWillChangeWhenYou", undefined, "What will change when you save")}>
+          <Section title={i18nT("settings.securityOverviewPage.whatWillChangeWhenYou", undefined, "What will change when you save")} help={sel === "phone" ? i18nT("settings.securityOverviewPage.afterSavingPairYourPhone", undefined, "After saving, pair your phone with a QR code.") : undefined}>
             {rows.map(([k, from, to]) => (
               <Row key={k} label={k}><span className="text-[13px]"><span className="text-[var(--text-secondary)] line-through">{from}</span> → <strong className="text-[var(--text-primary)]">{to}</strong></span></Row>
             ))}
           </Section>
-          {sel === "phone" && <SettingsNotice tone="info" className="mb-6">{i18nT("settings.securityOverviewPage.afterSavingPairYourPhone", undefined, "After saving, pair your phone with a QR code.")}</SettingsNotice>}
           {needsSignIn && (
             <SettingsNotice tone="warning" className="mb-6" actions={<button type="button" className={BTN} data-testid="open-remote-access" onClick={() => go("remote-access")}>Set up sign-in</button>}>Set up sign-in first.</SettingsNotice>
           )}

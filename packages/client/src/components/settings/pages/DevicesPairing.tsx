@@ -64,7 +64,7 @@ function WaitingRow({ p }: { p: PendingPairing }) {
         meta={knock ? `${p.requesterName ? `says “${p.requesterName}” · ` : ""}${describeUserAgent(p.userAgent)} · ${age(p.createdAt)}` : `Opened your pairing link · ${age(p.createdAt)}`}
         action={<button type="button" className={BTN} data-testid="pairing-waiting-review" aria-label={knock ? `Review request from ${p.remoteAddress ?? "this device"}` : `Review pairing link from ${name}`} onClick={() => setOpen(!open)}>{open ? "Hide" : "Review"}</button>} />
       {open && (
-        <SettingsNotice tone="info" testId="pair-request"
+        <SettingsNotice tone="warning" testId="pair-request"
           actions={<>
             <button type="button" className={BTN_PRIMARY} data-testid="pair-approve" disabled={digits.length !== CODE_LENGTH || busy} onClick={() => void approve()}>Approve</button>
             <button type="button" className={BTN} data-testid="pair-reject" disabled={busy} onClick={() => void reject()}>Reject</button>

@@ -856,10 +856,10 @@ describe("PiSettingsPage", () => {
 
     it("F3 Updates and privacy states attribution headers are always sent; no telemetry row", async () => {
       const r = await mount({ enableInstallTelemetry: false, collapseChangelog: true });
-      const note = r.getByTestId("pi-settings-attribution-note");
-      expect(note.textContent).toMatch(/attribution headers/);
-      expect(note.querySelector("svg")).toBeTruthy();
-      expect(note.querySelector("input, button, select")).toBeNull();
+      expect(r.queryByTestId("pi-settings-attribution-note")).toBeNull();
+      const sec = r.getByTestId("pi-settings-category-updates");
+      fireEvent.click(sec.querySelector("[data-testid=settings-help]") as HTMLElement);
+      expect(r.getByTestId("settings-help-tip").textContent).toMatch(/attribution headers/);
       expect(r.queryByTestId("pi-settings-row-enableInstallTelemetry")).toBeNull();
       expect(r.queryByText("Install telemetry")).toBeNull();
       expect(r.src().isDirty).toBe(false);

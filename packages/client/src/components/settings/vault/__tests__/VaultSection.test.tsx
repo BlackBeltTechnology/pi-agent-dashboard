@@ -266,7 +266,7 @@ describe("VaultSection — request-access remedy row", () => {
     stubVault([() => refusal(["request-access", "unknown-value", "sign-in"])]);
     render(<VaultSection />);
     const notice = await screen.findByTestId("vault-operate-required");
-    expect(notice.getAttribute("data-tone")).toBe("info");
+    expect(notice.getAttribute("data-tone")).toBe("warning");
     expect(screen.getAllByTestId("vault-operate-remedy").map((r) => r.getAttribute("data-remedy"))).toEqual(["request-access", "sign-in"]);
     expect(link().textContent).toBe("Request access");
     expect(screen.getByTestId("vault-operate-signin").getAttribute("href")).toBe("/auth/login");

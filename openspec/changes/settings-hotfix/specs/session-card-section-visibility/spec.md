@@ -32,19 +32,13 @@ The Session cards page SHALL show a "Live preview" beside the rows, at a smaller
 
 ### Requirement: Every visibility row changes the preview
 
-The core rows SHALL be the 16 ids of `CARD_SECTION_IDS` (`packages/shared/src/card-sections.ts`). The page SHALL also show an add-on row (e.g. `flows`) while its add-on is installed. The example data SHALL cover every row whose part is drawn on the card, so the preview with only that row off SHALL differ from the all-on preview. A row whose part is not drawn on the card (e.g. `spawn`, whose part lives only in the session actions menu) is exempt. Every row SHALL carry a help tip describing what it controls.
+The core rows SHALL be the 16 ids of `CARD_SECTION_IDS` (`packages/shared/src/card-sections.ts`), plus an add-on row (e.g. `flows`) while its add-on is installed. The example data SHALL cover every row whose part is drawn on the card, so the preview with only that row off SHALL differ from the all-on preview. A row whose part is not drawn on the card (e.g. `spawn`, menu-only) is exempt.
 
 #### Scenario: One render per row differs
 
 - **GIVEN** the preview rendered with every row on
 - **WHEN** it is rendered once per `CARD_SECTION_IDS` id (except menu-only rows such as `spawn`), and once per shown add-on row, with only that row off
 - **THEN** each of those renders SHALL differ from the all-on render
-
-#### Scenario: Every row has a help tip
-
-- **GIVEN** the Session cards page
-- **WHEN** the user opens the "?" help tip of any visibility row, including `spawn`
-- **THEN** the tip SHALL describe what the row controls
 
 #### Scenario: Installed add-on row changes the preview
 
@@ -56,6 +50,16 @@ The core rows SHALL be the 16 ids of `CARD_SECTION_IDS` (`packages/shared/src/ca
 
 - **WHEN** the user switches "Running processes" off
 - **THEN** the preview's session card SHALL stop showing its processes part
+
+### Requirement: Every visibility row has a help tip
+
+Every visibility row on the Session cards page SHALL carry a "?" help tip describing what it controls, including rows exempt from changing the preview.
+
+#### Scenario: Every row has a help tip
+
+- **GIVEN** the Session cards page
+- **WHEN** the user opens the "?" help tip of any visibility row, including `spawn`
+- **THEN** the tip SHALL describe what the row controls
 
 ### Requirement: A child row changes the preview while its parent is on
 

@@ -6,7 +6,7 @@
  * See change: add-provider-advanced-settings (D1).
  */
 
-import { SettingsNotice, TextAreaField, TextField, ToggleField } from "@blackbelt-technology/dashboard-plugin-runtime";
+import { TextAreaField, TextField, ToggleField } from "@blackbelt-technology/dashboard-plugin-runtime";
 import type { ProviderModelOverride } from "@blackbelt-technology/pi-dashboard-shared/provider-overrides.js";
 import { mdiChevronRight } from "@mdi/js";
 import { Icon } from "@mdi/react";
@@ -48,9 +48,9 @@ function readOnlyReasonText(reason: string | undefined): string {
 
 export function ReadOnlyNotice({ reason }: { reason: string | undefined }) {
   return (
-    <SettingsNotice tone="info" testId="advanced-read-only">
+    <p data-testid="advanced-read-only" className="text-xs text-[var(--text-muted)]">
       {readOnlyReasonText(reason)}
-    </SettingsNotice>
+    </p>
   );
 }
 

@@ -48,7 +48,7 @@ export function GmailSettings() {
         </SettingsNotice>
       )}
       {moved === "usable" && (
-        <SettingsNotice tone="info" testId="gmail-moved">
+        <SettingsNotice tone="warning" testId="gmail-moved">
           {t("movedNotice", undefined, "Gmail sign-in moved to Google accounts.")}{" "}
           <SafeLink
             href={GOOGLE_SETTINGS_PATH}
@@ -61,7 +61,7 @@ export function GmailSettings() {
         </SettingsNotice>
       )}
       {moved === "unavailable" && (
-        <SettingsNotice tone="info" testId="gmail-google-off">
+        <SettingsNotice tone="warning" testId="gmail-google-off">
           {t("googleOff", undefined, "Turn on Google accounts to manage Gmail accounts")}
         </SettingsNotice>
       )}

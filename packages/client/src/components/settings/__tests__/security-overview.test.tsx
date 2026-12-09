@@ -57,7 +57,9 @@ describe("19.100 AE100 trust presets preview and write together on Save", () => 
     expect(preview.textContent).toContain("Devices");
     expect(preview.textContent).toContain("pair each one");
     expect(preview.textContent).not.toMatch(/allowed host/i);
-    expect(preview.textContent).toContain("After saving, pair your phone with a QR code.");
+    expect(preview.textContent).not.toContain("After saving, pair your phone with a QR code.");
+    fireEvent.click(within(preview).getByTestId("settings-help"));
+    expect(screen.getByTestId("settings-help-tip").textContent).toContain("After saving, pair your phone with a QR code.");
     expect(puts()).toHaveLength(0);
     fireEvent.click(await screen.findByTestId("discard-btn"));
     await waitFor(() => expect(screen.getByTestId("preset-local").getAttribute("aria-checked")).toBe("true"));

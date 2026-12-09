@@ -107,7 +107,10 @@ describe("19.32 AE32 Library page holds global resources as tabs", () => {
 
   it("Terminal themes tab says terminal themes do not change this dashboard", async () => {
     await open("/settings/library/themes");
-    expect((await screen.findByTestId("library-themes-note")).textContent).toMatch(/terminal, not this dashboard/);
+    expect(screen.queryByTestId("library-themes-note")).toBeNull();
+    await screen.findAllByRole("button", { name: /^About Terminal themes/ });
+    for (const b of screen.getAllByRole("button", { name: /^About Terminal themes/ })) fireEvent.click(b);
+    expect(screen.getAllByTestId("settings-help-tip").map((t) => t.textContent).join("|")).toMatch(/terminal, not this dashboard/);
   });
 });
 

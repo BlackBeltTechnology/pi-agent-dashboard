@@ -331,7 +331,7 @@ export function VaultProjectPicker({
         </p>
       )}
       {load.phase === "unsupported" && (
-        <Callout tone="info" icon={mdiInformationOutline} role="status" testId="vault-picker-unsupported">
+        <Callout tone="warning" icon={mdiInformationOutline} role="status" testId="vault-picker-unsupported">
           {i18nT("vault.pickerUnsupported", undefined, "This dashboard server can't list projects yet. Enter a repository or folder instead.")}
         </Callout>
       )}
@@ -381,7 +381,7 @@ export function VaultProjectPicker({
       )}
 
       {already && (
-        <Callout tone="info" icon={mdiInformationOutline} role="status" testId="vault-picker-already">
+        <Callout tone="warning" icon={mdiInformationOutline} role="status" testId="vault-picker-already">
           {i18nT("vault.alreadyHas", undefined, "This project already has this variable. Change its account from the project row.")}
         </Callout>
       )}
@@ -409,13 +409,13 @@ export function VaultProjectPicker({
       )}
 
       {isRepo && !already && (
-        <Callout tone="info" icon={mdiInformationOutline} testId="vault-picker-repo-note">
+        <p className="text-xs text-[var(--text-muted)]" data-testid="vault-picker-repo-note">
           {i18nT(
             "vault.repoNote",
             { name: projectName },
             "{name} is a repository. Its sessions get the key after you confirm each checkout from the session's Vault chip.",
           )}
-        </Callout>
+        </p>
       )}
       <ErrorLine error={error} testId="vault-picker-grant-error" />
 

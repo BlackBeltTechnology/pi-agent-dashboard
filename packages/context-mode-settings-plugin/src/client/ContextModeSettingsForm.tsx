@@ -13,6 +13,7 @@
 import {
   NumberField,
   SettingsGroup,
+  SettingsHelpTip,
   SettingsNotice,
   TextField,
   ToggleField,
@@ -163,18 +164,24 @@ export function ContextModeSettingsForm(): React.ReactElement {
           {effective.filePath}
         </span>
         <span>· {effective.exists ? t("exists", undefined, "exists") : t("notCreated", undefined, "not yet created")}</span>
+        <SettingsHelpTip label={t("helpNewSessions", undefined, "when changes apply")} testId="cms-notice-new-sessions">
+          {t("newSessionsNotice", undefined, "Changes apply to newly started sessions only; running sessions keep their current settings.")}
+        </SettingsHelpTip>
+        <SettingsHelpTip label={t("helpPrecedence", undefined, "environment precedence")} testId="cms-notice-precedence">
+          {t(
+            "precedenceNotice",
+            undefined,
+            "A variable already exported in the session's environment takes precedence over these settings (except a value that exists only in a tmux server's global environment).",
+          )}
+        </SettingsHelpTip>
+        <SettingsHelpTip label={t("helpStorage", undefined, "storage settings")} testId="cms-notice-storage">
+          {t(
+            "storageNotice",
+            undefined,
+            "Storage settings apply to sessions started from the dashboard only. For a terminal-launched pi, export the variable in your shell.",
+          )}
+        </SettingsHelpTip>
       </div>
-      <SettingsNotice tone="info" testId="cms-notice-new-sessions" className="mb-2">
-        {t("newSessionsNotice", undefined, "Changes apply to newly started sessions only; running sessions keep their current settings.")}
-      </SettingsNotice>
-      <SettingsNotice tone="info" testId="cms-notice-precedence" className="mb-4">
-        {t(
-          "precedenceNotice",
-          undefined,
-          "A variable already exported in the session's environment takes precedence over these settings (except a value that exists only in a tmux server's global environment).",
-        )}
-      </SettingsNotice>
-
       {SETTING_GROUPS.map((group) => {
         const fields = CONTEXT_SETTINGS.filter((d) => d.group === group);
         if (fields.length === 0) return null;
@@ -184,15 +191,6 @@ export function ContextModeSettingsForm(): React.ReactElement {
             title={t(`group_${group}`, undefined, GROUP_TITLES[group])}
             meta={`${fields.length} ${t("fields", undefined, "fields")}`}
           >
-            {group === "storage" && (
-              <SettingsNotice tone="info" testId="cms-notice-storage">
-                {t(
-                  "storageNotice",
-                  undefined,
-                  "Storage settings apply to sessions started from the dashboard only. For a terminal-launched pi, export the variable in your shell.",
-                )}
-              </SettingsNotice>
-            )}
             {fields.map((d) => (
               <Field
                 key={d.key}

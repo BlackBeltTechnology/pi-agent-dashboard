@@ -277,7 +277,7 @@ export function PackageProvidersSection({ api }: { api: PackageProvidersApi }) {
               </SettingsNotice>
             ))}
             {data.skipped.map((s) => (
-              <SettingsNotice key={`s-${s.source}-${s.name ?? s.reason}`} tone="info" testId="package-providers-skipped">
+              <SettingsNotice key={`s-${s.source}-${s.name ?? s.reason}`} tone="warning" testId="package-providers-skipped">
                 {skippedText(t, s)}
               </SettingsNotice>
             ))}
