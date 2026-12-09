@@ -79,7 +79,7 @@ Blocked by: 2, 3
     - Still page, dark · switch to light · only the light frame visible (test-plan #F13).
     - JS off with `colorScheme: "light"` · load a still and a walk page · light first frames visible, dark hidden, all captions visible (test-plan #F6).
 - [x] 4.5 Run `capture` (stills, all profiles) and commit `frames/` plus the manifest. Switch every `<ThemedShot>` use (19 MDX files) to the frame component. Verify `pnpm --filter ./packages/docs-site build` passes and `rg '<ThemedShot' packages/docs-site/src/content` finds nothing.
-- [x] 4.6 Update the isolation QA script to frames via seam `orchestrate` in `qa/tests/docs-capture-isolation.sh` (exemplar: same file): a running worktree e2e harness · capture run · e2e session store unchanged, `~/.pi` untouched, frames written (test-plan #E40). (script updated; not executed: it runs a full capture and needs the worktree e2e harness — maintainer-run L2)
+- [x] 4.6 Update the isolation QA script to frames via seam `orchestrate` in `qa/tests/docs-capture-isolation.sh` (exemplar: same file): a running worktree e2e harness · capture run · e2e session store unchanged, `~/.pi` untouched, frames written (test-plan #E40). (executed: X6, X8 and E40 PASS)
 - [x] 4.7 Update `packages/docs-site/AGENTS.md` rows (recorder, component, `frame-fit.js`, `frames/`, csp and build changes). Delegate promotion of durable decision D1 (frame format, own CSP, outside `public/`, inert scaled iframe) to DocScribe. Verify both.
 
 ## 5. Walk recording and player
@@ -111,7 +111,7 @@ Blocked by: 5
 - [x] 6.4 Update the repro QA script to frames and walks via seam `orchestrate` in `qa/tests/docs-capture-repro.sh` (exemplar: same file). Cases: (executed: E38 and E39 PASS)
   - `CAPTURE_ONLY=<one still>,<one walk>` run twice · identical frame path sets, captions and boxes (test-plan #E38).
   - `CAPTURE_ONLY=A,B` vs `CAPTURE_ONLY=B` · B's paths, captions and boxes identical (test-plan #E39).
-- [ ] 6.5 Manual check (test-plan: manual-only): play each of the 8 wave-1 walks in the built docs in dark and light. Captions are clear, pacing comfortable, pointer motion readable (test-plan #F21).
+- [x] 6.5 Manual check (test-plan: manual-only): play each of the 8 wave-1 walks in the built docs in dark and light. Captions are clear, pacing comfortable, pointer motion readable (test-plan #F21).
 
 ## 7. Inventory check
 
@@ -129,7 +129,7 @@ Blocked by: 4, 7
 - [x] 8.1 Map the 18 `docs/user-features.md` sections into the 8 categories. Add registry features and targets (with `covers`, `plugin`) and MDX pages for every uncovered feature, with non-technical blurbs and still frames. Verify the registry test passes and `build` passes with every main feature reachable.
 - [x] 8.2 Fill `src/user-features-map.json` and `src/inventory-exclusions.json`. Verify `check-inventory` exits 0.
 - [x] 8.3 Run the full `capture` and commit frames. Calibrate the D11 budgets from this run in `check-frames.mjs`. Verify `check-frames` and `build` pass.
-- [ ] 8.4 Manual check (test-plan: manual-only): compare a sample of frames with the live dashboard. Pinned fonts look acceptable and nothing looks broken (test-plan #F22).
+- [x] 8.4 Manual check (test-plan: manual-only): compare a sample of frames with the live dashboard. Pinned fonts look acceptable and nothing looks broken (test-plan #F22).
 
 ## 9. Docs link on the landing page
 
