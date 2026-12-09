@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { extname, join, normalize, relative } from "node:path";
 import { type Browser, type BrowserContext, expect, type Page, test } from "@playwright/test";
 import { recordFrames } from "../../../packages/docs-site/capture/recorder.js";
+// @ts-expect-error — plain ESM script without type declarations
 import { checkFrames } from "../../../packages/docs-site/scripts/check-frames.mjs";
 
 // ── fixture + frame server ───────────────────────────────────────────────
