@@ -63,6 +63,8 @@ export function createSubagentsReplayCarry(): ReplayCarryHandler {
 		}
 
 		const agents = new Map<string, AgentFrames>();
+		// Ended as of the event being read; a later run's start removes the agent.
+		const closed = new Set(terminalBeforeTail);
 		for (const e of ctx.getGapEvents()) {
 			const type = e.event.eventType;
 			if (!type.startsWith("subagent_")) continue;
@@ -73,10 +75,15 @@ export function createSubagentsReplayCarry(): ReplayCarryHandler {
 			a.last = e.seq;
 			if (type === "subagent_created") a.created = e;
 			else if (type === "subagent_started") {
-				// Only a later run reopens an ended agent; a late duplicate start does not.
-				if (!a.terminal && !terminalBeforeTail.has(id)) a.started = e;
-				else if (startsLaterRun(slot.get(id), e.event)) a.started = e;
-			} else if (isTerminal(type)) a.terminal = e;
+				// Open agent: any start is the latest progress. Ended agent: only a later run reopens it.
+				if (!closed.has(id) || startsLaterRun(slot.get(id), e.event)) {
+					a.started = e;
+					closed.delete(id);
+				}
+			} else if (isTerminal(type)) {
+				a.terminal = e;
+				closed.add(id);
+			}
 			else if (type === "subagent_entry") a.entries.push(e);
 			else if (type === "subagent_delta") a.deltas.push(e);
 			noteSlot(id, e);

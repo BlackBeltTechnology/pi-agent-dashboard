@@ -29,9 +29,11 @@ The server's events have no `slotGrantedAt` order guarantee, but stored order is
 
 **Review fix (CodeRabbit, PR #1296):** a start after an end reopens the agent only when its `slotGrantedAt` is later than every earlier frame's (`startsLaterRun` in `session-end-heal.ts`, reused by the carry). A late duplicate start of the finished run does not reopen it. A producer without `slotGrantedAt` keeps the old "terminal is final" behaviour.
 
+**Review round 2:** the client never rewinds a row to an earlier slot, because after a reload the carried restart can arrive before the head's older run. The carry keeps the latest same-run progress frame after a restart. The pin reuses `findOpenSubagents`.
+
 ## D4 Reverse ghost
 
-A registry snapshot that lists a terminal background row as `running` revives that row, but only when the snapshot is not older than the row's `lastFrameAt`. Foreground rows are never revived, because the registry lists background runs only.
+A registry snapshot that lists a terminal background row as `running` revives that row, but only when the snapshot is not older than the row's `lastFrameAt`. Foreground rows are never revived, because the registry lists background runs only. The revive stamps `lastFrameAt = takenAt`, so an older idle snapshot cannot end the row. It also applies the snapshot's question, and sets a display start `runStartedAt = takenAt`, because the lost run's real start is unknown. `slotGrantedAt` stays for ordering, and the next real start clears `runStartedAt`.
 
 ## Risks
 

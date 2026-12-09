@@ -18,6 +18,7 @@ import type {
   StorePolicyView,
 } from "@blackbelt-technology/dashboard-plugin-runtime/server";
 import type { DashboardEvent } from "@blackbelt-technology/pi-dashboard-shared/types.js";
+import { findOpenSubagents } from "./session-end-heal.js";
 
 type Rec = Record<string, unknown>;
 
@@ -168,18 +169,14 @@ const pinCache = new WeakMap<StorePolicyView, Set<DashboardEvent>>();
 function pinnedFor(view: StorePolicyView): Set<DashboardEvent> {
   const cached = pinCache.get(view);
   if (cached) return cached;
-  const terminal = new Set<string>();
-  const decided = new Set<string>();
+  const resident = [...view.resident()];
+  // Same open rule as the session-end heal (oldest-first; a restart counts only on a later slot).
+  const open = new Set(findOpenSubagents([...resident].reverse()));
   const candidates: Array<{ id: string; type: string; event: DashboardEvent }> = [];
-  // `resident()` is newest-first: the first lifecycle frame per id is its latest.
-  for (const { event } of view.resident()) {
+  for (const { event } of resident) {
     const id = asRec(event.data)?.id;
     if (typeof id !== "string") continue;
-    if (event.eventType === "subagent_completed" || event.eventType === "subagent_failed") {
-      if (!decided.has(id)) terminal.add(id);
-      decided.add(id);
-    } else if (event.eventType === "subagent_created" || event.eventType === "subagent_started") {
-      decided.add(id);
+    if (event.eventType === "subagent_created" || event.eventType === "subagent_started") {
       candidates.push({ id, type: event.eventType, event });
     }
   }
@@ -188,7 +185,7 @@ function pinnedFor(view: StorePolicyView): Set<DashboardEvent> {
   // `resident()` is newest-first: the first hit per (id, type) is the latest.
   for (const c of candidates) {
     const key = `${c.id}\u0000${c.type}`;
-    if (terminal.has(c.id) || seen.has(key)) continue;
+    if (!open.has(c.id) || seen.has(key)) continue;
     seen.add(key);
     pinned.add(c.event);
   }

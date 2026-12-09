@@ -61,3 +61,39 @@ describe("multi-run ordering", () => {
     expect(subagentsOf(s).get("a")?.status).toBe("completed");
   });
 });
+
+describe("multi-run review fixes (CodeRabbit #1296)", () => {
+  const snap = (entry: Record<string, unknown>, takenAt: number, ts: number) =>
+    ev("subagent_registry_snapshot", { scope: "registry", kind: "quiet", takenAt, entries: [{ agentId: "a", id: "bg-1", ...entry }] }, ts);
+  const sub = (s: ReturnType<typeof fold>) => subagentsOf(s).get("a") as Record<string, unknown> | undefined;
+
+  it("head frames of an earlier run replayed after a carried restart do not rewind the row", () => {
+    // Carry delivers run 2's start first; the head then replays run 1's start and end.
+    const s = fold([started(300, 300), started(100, 100), completed(100, 200, "run 1")]);
+    expect(sub(s)?.status).toBe("running");
+    expect(sub(s)?.slotGrantedAt).toBe(300);
+  });
+
+  it("a revive from a snapshot keeps the snapshot's question", () => {
+    const s = fold([started(100, 100), completed(100, 200, "run 1"), snap({ status: "running", asking: { questionId: "q1", question: "Which?" } }, 500, 500)]);
+    expect(sub(s)?.status).toBe("running");
+    expect(sub(s)?.asking).toEqual({ questionId: "q1", question: "Which?" });
+  });
+
+  it("an idle snapshot older than the revive does not end the revived row", () => {
+    const s = fold([started(100, 100), completed(100, 200, "run 1"), snap({ status: "running" }, 500, 500), snap({ status: "idle" }, 400, 600)]);
+    expect(sub(s)?.status).toBe("running");
+  });
+
+  it("a revived row's elapsed time starts at the snapshot, not at the finished run's slot", () => {
+    const s = fold([started(100, 100), completed(100, 200, "run 1"), snap({ status: "running" }, 500, 500)]);
+    expect(sub(s)?.runStartedAt).toBe(500);
+    expect(sub(s)?.slotGrantedAt).toBe(100);
+  });
+
+  it("the next real start clears the snapshot's display start", () => {
+    const s = fold([started(100, 100), completed(100, 200, "run 1"), snap({ status: "running" }, 500, 500), started(450, 600)]);
+    expect(sub(s)?.runStartedAt).toBeUndefined();
+    expect(sub(s)?.slotGrantedAt).toBe(450);
+  });
+});

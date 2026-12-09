@@ -78,6 +78,18 @@ describe("replay carry", () => {
     expect(await carry(head, gap)).toEqual(["subagent_completed:12"]);
   });
 
+  it("keeps the latest progress frame of a restarted run (end in the head)", async () => {
+    const head = [ev(1, "subagent_started", run(100)), ev(2, "subagent_completed", run(100))];
+    const gap = [ev(10, "subagent_started", run(300)), ev(11, "subagent_started", run(300))];
+    expect(await carry(head, gap)).toEqual(["subagent_started:11"]);
+  });
+
+  it("keeps the latest progress frame of a restarted run (end in the gap)", async () => {
+    const head = [ev(1, "subagent_started", run(100))];
+    const gap = [ev(10, "subagent_completed", run(100)), ev(11, "subagent_started", run(300)), ev(12, "subagent_started", run(300))];
+    expect(await carry(head, gap)).toEqual(["subagent_started:12"]);
+  });
+
   it("treats a head restart after a head end as open", async () => {
     const head = [ev(1, "subagent_started", run(100)), ev(2, "subagent_completed", run(100)), ev(3, "subagent_started", run(300))];
     expect(await carry(head, [ev(10, "subagent_entry", { agentId: "a", index: 0, entry: {} })])).toEqual(["subagent_entry:10"]);
@@ -95,6 +107,12 @@ describe("store pin", () => {
     const v = view([restart, lifecycle("subagent_completed", 100), lifecycle("subagent_started", 100)]);
     const policy = createSubagentsStorePolicy();
     expect(policy.retain?.(restart, v as never)).toBe(true);
+  });
+
+  it("does not pin a late duplicate start of the finished run", () => {
+    const dup = lifecycle("subagent_started", 100);
+    const v = view([dup, lifecycle("subagent_completed", 100), lifecycle("subagent_started", 100)]);
+    expect(createSubagentsStorePolicy().retain?.(dup, v as never)).toBe(false);
   });
 
   it("does not pin an agent whose latest frame is its end", () => {

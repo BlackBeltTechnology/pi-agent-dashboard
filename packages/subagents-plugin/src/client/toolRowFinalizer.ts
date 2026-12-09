@@ -468,13 +468,18 @@ function revivable(sub: SubagentState, at: number | undefined): boolean {
   return last === undefined || last <= at;
 }
 
-function reviveFromSnapshot(state: AgentFinalizerState, id: string): AgentFinalizerState {
+function reviveFromSnapshot(state: AgentFinalizerState, id: string, takenAt: number): AgentFinalizerState {
   const sub = subagentsOf(state).get(id);
   if (!sub) return state;
   const subagents = new Map(subagentsOf(state));
   setSubagentState(subagents, {
     ...sub,
     status: "running",
+    // The snapshot is the newest frame: an older idle snapshot can no longer end the row.
+    lastFrameAt: takenAt,
+    // The lost run's real start is unknown; the snapshot time is its lower bound
+    // (`slotGrantedAt` stays, it orders later frames).
+    runStartedAt: takenAt,
     healedBy: undefined,
     result: undefined,
     error: undefined,
@@ -557,7 +562,9 @@ function onRegistrySnapshot(state: AgentFinalizerState, event: SessionEventLike,
     const entry = listed.get(sub.id) ?? (sub.agentSessionId !== undefined ? listed.get(sub.agentSessionId) : undefined);
     if (entry) next = applySnapshotIdentity(next, sub.id, entry, reconcilable(sub, takenAt));
     if (entry?.status === "running" && revivable(sub, takenAt)) {
-      next = reviveFromSnapshot(next, sub.id);
+      next = reviveFromSnapshot(next, sub.id, takenAt as number);
+      // Fresh by `revivable`: the snapshot's question applies with live authority.
+      next = applySnapshotIdentity(next, sub.id, entry, true);
       continue;
     }
     if (!reconcilable(sub, takenAt)) continue;

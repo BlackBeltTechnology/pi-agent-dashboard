@@ -74,7 +74,7 @@ export type PluginSubagentState = SubagentState & {
   asking?: { questionId?: string; question?: string };
   /** The producer's `bg-…` id (question/answer frames, snapshot entries). */
   backgroundId?: string;
-  /** Start of the current run; read as `runStartedAt ?? startedAt` (set by the follow-up `subagent-multi-run-liveness`). */
+  /** Display start of a run revived from a registry snapshot (its real start was lost); cleared by the next real `subagent_started`. See change: subagent-multi-run-liveness. */
   runStartedAt?: number;
 };
 
@@ -162,6 +162,8 @@ const started: Reduce = (state, data, timestamp) => {
   if (typeof id !== "string" || !id) return state;
   const existing = subagentsOf(state).get(id);
   const newRun = isNewRun(existing, detailsOf(data));
+  // A start of an earlier run (head frames replayed after a carried restart) never rewinds the row.
+  if (isNewRun({ slotGrantedAt: detailsOf(data)?.slotGrantedAt } as SubagentState, { slotGrantedAt: existing?.slotGrantedAt })) return state;
   // Terminal never regresses, except a revivable heal (the producer is provably alive)
   // or the next run of a steered background agent.
   if (isTerminalSubagentStatus(existing?.status) && !REVIVABLE_HEALS.has(existing?.healedBy) && !newRun) return state;
@@ -177,6 +179,7 @@ const started: Reduce = (state, data, timestamp) => {
       status: "running",
       healedBy: undefined,
       startedAt: newRun ? now : (existing?.startedAt ?? now),
+      ...(newRun ? { runStartedAt: undefined } : {}),
       ...readSubagentDetails(detailsOf(data)),
       ...readBackground(detailsOf(data)),
       ...stamp(timestamp, existing),
