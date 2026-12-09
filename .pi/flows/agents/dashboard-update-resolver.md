@@ -14,6 +14,9 @@ access:
       - "git reset --hard*"
       - "git clean*"
       - "rm -rf *"
+      - "pnpm install*"
+      - "npm install*"
+      - "npm run build*"
 card:
   label: "Resolver"
 architect:
@@ -39,12 +42,12 @@ The previous step failed. Its log is at `.pi/flows/state/update-dashboard/last-e
 
 ## If the failure is `pnpm install` / `npm run build`
 
-1. Diagnose from the log. Prefer the minimal fix (missing dep → `pnpm install`; stale artifacts → remove the specific `dist/` dir; a merge-introduced type/compile error → fix the code).
-2. Re-run `pnpm install && npm run build` yourself to confirm it passes.
-3. Use pnpm only — never `npm install`.
+1. Diagnose from the log. Prefer the minimal fix (missing dep → fix `package.json` / lockfile; stale artifacts → remove the specific `dist/` dir; a merge-introduced type/compile error → fix the code).
+2. Do NOT run `pnpm install`, `npm install` or `npm run build` — the flow's build step runs install + build automatically right after you finish.
 
 ## Rules
 
 - Never `git push`, never `git reset --hard`, never `git clean`, never abort the rebase unless resolution is impossible.
+- Never build or install (`pnpm install`, `npm install`, `npm run build`) — the flow does it after you.
 - If truly unresolvable, run `git rebase --abort` and `finish` with status error explaining why.
 - Finish with a short `resolution` describing what you changed.
