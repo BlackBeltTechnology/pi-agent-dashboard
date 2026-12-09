@@ -214,7 +214,9 @@ export function SettingsPanel(props: SettingsPanelProps) {
             body
           ) : (
             <div ref={c.settingsPaneRef} style={isPhone ? undefined : SCROLL_FADE_STYLE} className="flex-1 min-h-0 overflow-y-auto">
-              <div className="w-full max-w-[760px] px-8 pt-5 pb-14 [overflow-wrap:anywhere]">
+              {/* Desktop column widens with the viewport-sized window; phone keeps 760 so 761–767 px phones
+                  are unchanged. See change: settings-window-viewport-size. */}
+              <div className={`w-full ${isPhone ? "max-w-[760px]" : "max-w-[880px]"} px-8 pt-5 pb-14 [overflow-wrap:anywhere]`}>
                 {pageDef && (
                   <PageHeader
                     title={pageTitle}
