@@ -13,6 +13,7 @@
  *
  * See change: move-subagents-to-plugin (D2).
  */
+import { slotOf, startsLaterRun } from "./session-end-heal.js";
 import type {
 	ReplayCarryContext,
 	ReplayCarryEvent,
@@ -45,14 +46,20 @@ export function createSubagentsReplayCarry(): ReplayCarryHandler {
 	return (ctx: ReplayCarryContext): ReplayCarryEvent[] => {
 		const inHead = new Set<string>();
 		const terminalBeforeTail = new Set<string>();
+		// Latest run slot seen per agent: a start with a later slot is a steered agent's next run.
+		const slot = new Map<string, number>();
+		const noteSlot = (id: string, e: ReplayCarryEvent): void => {
+			const s = slotOf(e.event);
+			if (s !== undefined && s > (slot.get(id) ?? -Infinity)) slot.set(id, s);
+		};
 		for (const e of ctx.head) {
 			if (!e.event.eventType.startsWith("subagent_")) continue;
 			const id = agentOf(e);
 			if (id === undefined) continue;
 			inHead.add(id);
-			// A steered agent's next run starts after its end: only the latest lifecycle frame counts.
 			if (isTerminal(e.event.eventType)) terminalBeforeTail.add(id);
-			else if (e.event.eventType === "subagent_started") terminalBeforeTail.delete(id);
+			else if (startsLaterRun(slot.get(id), e.event)) terminalBeforeTail.delete(id);
+			noteSlot(id, e);
 		}
 
 		const agents = new Map<string, AgentFrames>();
@@ -65,10 +72,14 @@ export function createSubagentsReplayCarry(): ReplayCarryHandler {
 			if (!a) agents.set(id, (a = { entries: [], deltas: [], first: e.seq, last: e.seq }));
 			a.last = e.seq;
 			if (type === "subagent_created") a.created = e;
-			else if (type === "subagent_started") a.started = e;
-			else if (isTerminal(type)) a.terminal = e;
+			else if (type === "subagent_started") {
+				// Only a later run reopens an ended agent; a late duplicate start does not.
+				if (!a.terminal && !terminalBeforeTail.has(id)) a.started = e;
+				else if (startsLaterRun(slot.get(id), e.event)) a.started = e;
+			} else if (isTerminal(type)) a.terminal = e;
 			else if (type === "subagent_entry") a.entries.push(e);
 			else if (type === "subagent_delta") a.deltas.push(e);
+			noteSlot(id, e);
 		}
 
 		// Blocks closed by an entry in the gap or tail never need their deltas.

@@ -15,6 +15,7 @@ Write each test first and see it fail before the implementation it covers. Every
 - [x] 2.2 `findOpenSubagents`: latest lifecycle frame decides.
 - [x] 2.3 `createSubagentsReplayCarry`: head started clears terminal; gap started after the gap end opens the agent.
 - [x] 2.4 `pinnedFor`: first (newest) lifecycle frame per id decides.
+- [x] 2.5 Review fix (CodeRabbit #1296): a restart reopens the heal and the carry only when its `slotGrantedAt` is later (`startsLaterRun`); tests for a late duplicate start (heal, carry head, carry gap) and a slotless producer.
 
 ## 3. Reverse ghost
 
@@ -23,6 +24,6 @@ Write each test first and see it fail before the implementation it covers. Every
 
 ## 4. Gates
 
-- [x] 4.1 `packages/subagents-plugin`: `HOME=$(mktemp -d) npx vitest run`, all green (56 files, 792 tests).
+- [x] 4.1 `packages/subagents-plugin`: `HOME=$(mktemp -d) npx vitest run`, all green (56 files, 796 tests).
 - [x] 4.2 `npx tsc --noEmit -p packages/subagents-plugin`: no new error in the touched files.
 - [x] 4.3 `openspec validate subagent-multi-run-liveness --strict`.

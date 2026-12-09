@@ -27,6 +27,8 @@ The server's events have no `slotGrantedAt` order guarantee, but stored order is
   - A head `started` after a head end clears "terminal before tail".
 - **Pin:** `resident()` is newest-first, so the first lifecycle frame per id decides.
 
+**Review fix (CodeRabbit, PR #1296):** a start after an end reopens the agent only when its `slotGrantedAt` is later than every earlier frame's (`startsLaterRun` in `session-end-heal.ts`, reused by the carry). A late duplicate start of the finished run does not reopen it. A producer without `slotGrantedAt` keeps the old "terminal is final" behaviour.
+
 ## D4 Reverse ghost
 
 A registry snapshot that lists a terminal background row as `running` revives that row, but only when the snapshot is not older than the row's `lastFrameAt`. Foreground rows are never revived, because the registry lists background runs only.

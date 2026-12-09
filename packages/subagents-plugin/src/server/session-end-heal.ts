@@ -30,19 +30,35 @@ export interface StoredEventLike {
 export function findOpenSubagents(events: readonly StoredEventLike[]): string[] {
   // Map insertion order = first-seen order; the value is "open after the latest frame".
   const open = new Map<string, boolean>();
+  const slot = new Map<string, number>();
 
   for (const { event } of events) {
     const id = event.data?.id;
     if (typeof id !== "string") continue;
-    if (event.eventType === "subagent_started") open.set(id, true);
-    else if (event.eventType === "subagent_created") {
-      if (!open.has(id)) open.set(id, true);
-    } else if (event.eventType === "subagent_completed" || event.eventType === "subagent_failed") {
-      if (open.has(id)) open.set(id, false);
-    }
+    const t = event.eventType;
+    if (t !== "subagent_created" && t !== "subagent_started" && t !== "subagent_completed" && t !== "subagent_failed") continue;
+    const later = startsLaterRun(slot.get(id), event);
+    const s = slotOf(event);
+    if (s !== undefined && s > (slot.get(id) ?? -Infinity)) slot.set(id, s);
+    if (!open.has(id)) open.set(id, t === "subagent_created" || t === "subagent_started");
+    else if (t === "subagent_completed" || t === "subagent_failed") open.set(id, false);
+    // A late duplicate start of a finished run carries no later slot and does not reopen.
+    else if (t === "subagent_started" && (open.get(id) || later)) open.set(id, true);
   }
 
   return [...open].filter(([, isOpen]) => isOpen).map(([id]) => id);
+}
+
+/** `details.slotGrantedAt` of a lifecycle frame: each producer run gets a fresh, later slot. */
+export function slotOf(event: DashboardEvent): number | undefined {
+  const v = (event.data?.details as Record<string, unknown> | undefined)?.slotGrantedAt;
+  return typeof v === "number" && Number.isFinite(v) ? v : undefined;
+}
+
+/** True for a `subagent_started` of a run later than every frame seen (`prevSlot`) of its agent. */
+export function startsLaterRun(prevSlot: number | undefined, event: DashboardEvent): boolean {
+  const s = slotOf(event);
+  return event.eventType === "subagent_started" && s !== undefined && (prevSlot === undefined || s > prevSlot);
 }
 
 /** The synthesized `subagent_failed` that terminates an orphaned subagent. */

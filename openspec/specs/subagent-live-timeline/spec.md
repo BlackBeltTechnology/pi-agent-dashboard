@@ -83,7 +83,7 @@ The server SHALL store `subagent_delta` text without the per-string-field cap; t
 
 ### Requirement: Reload SHALL restore the live timeline from storage
 
-After a browser reload or popout of a running subagent, the stored `subagent_entry` events and the stored deltas of the open block SHALL rebuild the same timeline and in-progress block. Delta and entry messages of one subagent SHALL reach the server in their original emission order, including after a not-ready or disconnected period. The server SHALL drop stored `subagent_delta` events of a block once a `subagent_entry` with that `blockId` is stored, and all remaining deltas of an agent once its terminal event is stored. When the session replay is windowed, the subagents plugin SHALL carry, for every subagent whose latest lifecycle frame before the tail is not terminal, its `subagent_created`, its latest `subagent_started`, its `subagent_entry` events and the deltas of its open block, and the latest terminal frame of every subagent with a frame in the head whose latest lifecycle frame in the gap is terminal, so the rebuilt state is the same as with a full replay.
+After a browser reload or popout of a running subagent, the stored `subagent_entry` events and the stored deltas of the open block SHALL rebuild the same timeline and in-progress block. Delta and entry messages of one subagent SHALL reach the server in their original emission order, including after a not-ready or disconnected period. The server SHALL drop stored `subagent_delta` events of a block once a `subagent_entry` with that `blockId` is stored, and all remaining deltas of an agent once its terminal event is stored. When the session replay is windowed, the subagents plugin SHALL carry, for every subagent whose latest lifecycle frame before the tail is not terminal (a `subagent_started` after a terminal frame counts only when its `details.slotGrantedAt` is later than every earlier frame's), its `subagent_created`, its latest `subagent_started`, its `subagent_entry` events and the deltas of its open block, and the latest terminal frame of every subagent with a frame in the head whose latest lifecycle frame in the gap is terminal, so the rebuilt state is the same as with a full replay.
 
 #### Scenario: Reload mid-run restores steps and the open block
 - **GIVEN** a running subagent with five stored steps and an open block of 400 characters
@@ -110,9 +110,15 @@ After a browser reload or popout of a running subagent, the stored `subagent_ent
 - **THEN** a3's `subagent_completed` SHALL be carried and a3 SHALL show as completed, not running
 
 #### Scenario: Steered subagent restarted in the gap
-- **GIVEN** subagent a4 completed at seq 2 (head) and started its next run at seq 10 (gap)
+- **GIVEN** subagent a4 completed at seq 2 (head) with `slotGrantedAt` 100 and started its next run at seq 10 (gap) with `slotGrantedAt` 300
 - **WHEN** the browser loads the windowed session
 - **THEN** a4's `subagent_started` at seq 10 SHALL be carried and a4 SHALL show as running
+
+#### Scenario: Late duplicate start in the gap
+- **GIVEN** subagent a5 completed at seq 2 (head) with `slotGrantedAt` 100, and a late `subagent_started` with `slotGrantedAt` 100 lies in the gap
+- **WHEN** the browser loads the windowed session
+- **THEN** nothing of a5 SHALL be carried and a5 SHALL show as completed
+
 
 ### Requirement: The healed Agent card SHALL show the subagent result
 

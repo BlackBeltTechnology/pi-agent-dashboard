@@ -11,57 +11,76 @@ import { findOpenSubagents } from "../session-end-heal.js";
 import { createSubagentsStorePolicy } from "../store-policy.js";
 import { ctxOf, ev } from "./helpers/replay-carry-fixtures.js";
 
-const lifecycle = (eventType: string, id = "a"): DashboardEvent => ({ eventType, timestamp: 1, data: { id } });
+const lifecycle = (eventType: string, slot?: number): DashboardEvent => ({
+  eventType,
+  timestamp: 1,
+  data: { id: "a", ...(slot !== undefined ? { details: { slotGrantedAt: slot } } : {}) },
+});
+const run = (slot: number) => ({ id: "a", details: { slotGrantedAt: slot } });
 const stored = (events: DashboardEvent[]) => events.map((event, i) => ({ seq: i + 1, event }));
 
 describe("session-end heal", () => {
   it("heals an agent whose next run started after its end", () => {
-    const events = stored([lifecycle("subagent_started"), lifecycle("subagent_completed"), lifecycle("subagent_started")]);
+    const events = stored([lifecycle("subagent_started", 100), lifecycle("subagent_completed", 100), lifecycle("subagent_started", 300)]);
     expect(findOpenSubagents(events)).toEqual(["a"]);
   });
 
   it("leaves an agent alone when its latest run ended", () => {
     const events = stored([
-      lifecycle("subagent_started"),
-      lifecycle("subagent_completed"),
-      lifecycle("subagent_started"),
-      lifecycle("subagent_failed"),
+      lifecycle("subagent_started", 100),
+      lifecycle("subagent_completed", 100),
+      lifecycle("subagent_started", 300),
+      lifecycle("subagent_failed", 300),
     ]);
+    expect(findOpenSubagents(events)).toEqual([]);
+  });
+
+  it("a late duplicate start of the finished run does not reopen it", () => {
+    const events = stored([lifecycle("subagent_started", 100), lifecycle("subagent_completed", 100), lifecycle("subagent_started", 100)]);
+    expect(findOpenSubagents(events)).toEqual([]);
+  });
+
+  it("a start without a slot after an end does not reopen it (older producer)", () => {
+    const events = stored([lifecycle("subagent_started"), lifecycle("subagent_completed"), lifecycle("subagent_started")]);
     expect(findOpenSubagents(events)).toEqual([]);
   });
 });
 
 describe("replay carry", () => {
+  const carry = async (head: ReplayCarryEvent[], gap: ReplayCarryEvent[]) =>
+    ((await createSubagentsReplayCarry()(ctxOf(head, gap, []))) as ReplayCarryEvent[]).map((e) => `${e.event.eventType}:${e.seq}`);
+
   it("carries a run started in the gap after the agent ended in the head", async () => {
-    const head = [ev(1, "subagent_started", { id: "a" }), ev(2, "subagent_completed", { id: "a" })];
-    const gap = [ev(10, "subagent_started", { id: "a", run: 2 })];
-    const out = (await createSubagentsReplayCarry()(ctxOf(head, gap, []))) as ReplayCarryEvent[];
-    expect(out.map((e) => e.seq)).toEqual([10]);
+    const head = [ev(1, "subagent_started", run(100)), ev(2, "subagent_completed", run(100))];
+    expect(await carry(head, [ev(10, "subagent_started", run(300))])).toEqual(["subagent_started:10"]);
+  });
+
+  it("does not carry a late duplicate start of the run that ended in the head", async () => {
+    const head = [ev(1, "subagent_started", run(100)), ev(2, "subagent_completed", run(100))];
+    expect(await carry(head, [ev(10, "subagent_started", run(100))])).toEqual([]);
   });
 
   it("carries a run started in the gap after an end in the gap", async () => {
-    const head = [ev(1, "subagent_started", { id: "a" })];
-    const gap = [ev(10, "subagent_completed", { id: "a" }), ev(11, "subagent_started", { id: "a" })];
-    const out = (await createSubagentsReplayCarry()(ctxOf(head, gap, []))) as ReplayCarryEvent[];
-    expect(out.map((e) => `${e.event.eventType}:${e.seq}`)).toEqual(["subagent_started:11"]);
+    const head = [ev(1, "subagent_started", run(100))];
+    const gap = [ev(10, "subagent_completed", run(100)), ev(11, "subagent_started", run(300))];
+    expect(await carry(head, gap)).toEqual(["subagent_started:11"]);
+  });
+
+  it("carries the end, not a late duplicate start, when both lie in the gap", async () => {
+    const head = [ev(1, "subagent_started", run(100))];
+    const gap = [ev(10, "subagent_completed", run(100)), ev(11, "subagent_started", run(100))];
+    expect(await carry(head, gap)).toEqual(["subagent_completed:10"]);
   });
 
   it("carries only the latest end when a second run also ended in the gap", async () => {
-    const head = [ev(1, "subagent_started", { id: "a" })];
-    const gap = [
-      ev(10, "subagent_completed", { id: "a" }),
-      ev(11, "subagent_started", { id: "a" }),
-      ev(12, "subagent_completed", { id: "a" }),
-    ];
-    const out = (await createSubagentsReplayCarry()(ctxOf(head, gap, []))) as ReplayCarryEvent[];
-    expect(out.map((e) => `${e.event.eventType}:${e.seq}`)).toEqual(["subagent_completed:12"]);
+    const head = [ev(1, "subagent_started", run(100))];
+    const gap = [ev(10, "subagent_completed", run(100)), ev(11, "subagent_started", run(300)), ev(12, "subagent_completed", run(300))];
+    expect(await carry(head, gap)).toEqual(["subagent_completed:12"]);
   });
 
-  it("treats a head started after a head end as open", async () => {
-    const head = [ev(1, "subagent_started", { id: "a" }), ev(2, "subagent_completed", { id: "a" }), ev(3, "subagent_started", { id: "a" })];
-    const gap = [ev(10, "subagent_entry", { agentId: "a", index: 0, entry: {} })];
-    const out = (await createSubagentsReplayCarry()(ctxOf(head, gap, []))) as ReplayCarryEvent[];
-    expect(out.map((e) => e.seq)).toEqual([10]);
+  it("treats a head restart after a head end as open", async () => {
+    const head = [ev(1, "subagent_started", run(100)), ev(2, "subagent_completed", run(100)), ev(3, "subagent_started", run(300))];
+    expect(await carry(head, [ev(10, "subagent_entry", { agentId: "a", index: 0, entry: {} })])).toEqual(["subagent_entry:10"]);
   });
 });
 
@@ -72,8 +91,8 @@ describe("store pin", () => {
   });
 
   it("pins the started frame of a run that began after an end", () => {
-    const restart = lifecycle("subagent_started");
-    const v = view([restart, lifecycle("subagent_completed"), lifecycle("subagent_started")]);
+    const restart = lifecycle("subagent_started", 300);
+    const v = view([restart, lifecycle("subagent_completed", 100), lifecycle("subagent_started", 100)]);
     const policy = createSubagentsStorePolicy();
     expect(policy.retain?.(restart, v as never)).toBe(true);
   });
