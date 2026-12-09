@@ -279,15 +279,15 @@
     {
       "file": "packages/client/src/components/session/SessionCard.tsx",
       "literal": "kb",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "count": 2,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep. Second hit: data-card-part=\"kb\" is the core card-section id (CARD_SECTION_IDS), not the plugin. See change: settings-hotfix.",
       "disposition": "fix"
     },
     {
-      "file": "packages/client/src/components/settings/pages/RemoteAccessPage.tsx",
+      "file": "packages/client/src/components/settings/pages/PublicSignIn.tsx",
       "literal": "google",
       "count": 1,
-      "reason": "\"google\" is the pi-ai provider id (Google Gemini), not the google plugin. See change: redesign-settings-ux-and-onboarding.",
+      "reason": "\"google\" is the sign-in (OAuth) provider id, not the google plugin. Moved from RemoteAccessPage.tsx. See change: settings-hotfix.",
       "disposition": "keep"
     },
     {

@@ -240,7 +240,7 @@ export function WayInCard({
   const provider = snapshot.config.status === "value" ? (snapshot.config.value.tunnel?.provider ?? "zrok") : "zrok";
   const act = st.action;
   return (
-    <div data-testid={prefix} className="rounded-lg border border-[var(--border-secondary)] bg-[var(--bg-secondary)]">
+    <div data-testid={`remote-access-card-${way}`} className="rounded-lg border border-[var(--border-secondary)] bg-[var(--bg-secondary)]">
       <div className="flex flex-wrap items-center gap-3 px-4 py-3">
         <button
           type="button"
