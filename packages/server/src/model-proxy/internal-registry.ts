@@ -9,13 +9,29 @@
  * ambient env keys) is NOT used for listing. The merged non-built-in providers
  * are projected onto the runtime (`registerProvider`) so it can route them.
  *
- * See changes: add-dashboard-model-proxy (design §1), collapse-model-proxy-onto-modelruntime (D3, D5).
+ * Global package provider registrations (`deps.packageProviders`) are reconciled
+ * in the same pass under the name guard and the command rule; the registry is
+ * the only writer of the runtime's provider map.
+ *
+ * See changes: add-dashboard-model-proxy (design §1), collapse-model-proxy-onto-modelruntime (D3, D5),
+ * package-registered-provider-loading (D4, D5).
  */
 import { parseModelId } from "@blackbelt-technology/pi-dashboard-shared/model-id.js";
+import type {
+  PackageProviderOwnerKind,
+  PackageProviderWarning,
+} from "@blackbelt-technology/pi-dashboard-shared/package-providers.js";
 import type { ProviderBlock } from "@blackbelt-technology/pi-dashboard-shared/provider-overrides.js";
 import type { InternalAuthStorage } from "./internal-auth-storage.js";
 import { applyBlockToModels, authSideConfig, type BlockModelsResult, literalConfigValue, resolveBlockValue } from "./models-block-apply.js";
 import { isOauthIncompatible } from "./oauth-compat.js";
+import type {
+  PackageGroupSnapshot,
+  PackageProviderApplyState,
+  PackageProviderConfig,
+  PackageProviderRegistry,
+  PackageProviderSource,
+} from "./package-provider-contract.js";
 import { type BlockError, ValidatorMissingError, validateProviderBlocks } from "./pi-models-validator.js";
 import type { RuntimeProviderConfig, ServerModelRuntime } from "./server-model-runtime.js";
 
@@ -25,7 +41,7 @@ import type { RuntimeProviderConfig, ServerModelRuntime } from "./server-model-r
  * them custom providers are listed but not projected.
  */
 export type RuntimeCatalogue = Pick<ServerModelRuntime, "getProviders" | "getModels"> &
-  Partial<Pick<ServerModelRuntime, "registerProvider" | "unregisterProvider">>;
+  Partial<Pick<ServerModelRuntime, "registerProvider" | "unregisterProvider" | "getError">>;
 
 export interface CustomProviderEntry {
   baseUrl: string;
@@ -92,6 +108,74 @@ export interface InternalRegistryDeps {
   readBlocks?: () => Record<string, ProviderBlock> | Promise<Record<string, ProviderBlock>>;
   /** Environment `$NAME` resolves from. Default `process.env`; test seam. */
   env?: NodeJS.ProcessEnv;
+  /**
+   * Global package provider registrations (the loader). Read on every reconcile.
+   * Optional: absent → no package providers. See change: package-registered-provider-loading (D4).
+   */
+  packageProviders?: PackageProviderSource;
+}
+
+/** Owner label reported in a `name_taken` warning for a dashboard-owned name. */
+const DASHBOARD_OWNER_LABEL: Record<Exclude<PackageProviderOwnerKind, "package">, string> = {
+  builtin: "built-in",
+  providers_json: "providers.json",
+  models_json: "models.json",
+};
+
+/** First header whose value is a `!command`, as `<prefix><name>`. */
+function commandHeader(headers: unknown, prefix: string): string | undefined {
+  if (!headers || typeof headers !== "object") return undefined;
+  for (const [k, v] of Object.entries(headers as Record<string, unknown>)) {
+    if (typeof v === "string" && v.startsWith("!")) return `${prefix}${k}`;
+  }
+  return undefined;
+}
+
+/** First model header holding a `!command`, as `models.<id>.headers.<name>`. */
+function commandModelHeader(models: readonly any[] | undefined): string | undefined {
+  for (const m of models ?? []) {
+    const f = commandHeader(m?.headers, `models.${m?.id}.headers.`);
+    if (f) return f;
+  }
+  return undefined;
+}
+
+/** Field of a package config that would make pi run a command (`apiKey`, provider or model header). */
+function packageCommandField(config: PackageProviderConfig): string | undefined {
+  if (typeof config.apiKey === "string" && config.apiKey.startsWith("!")) return "apiKey";
+  return commandHeader(config.headers, "headers.") ?? commandModelHeader(config.models);
+}
+
+/** Same package config: same object, or same data and the same function members. */
+function samePackageConfig(a: PackageProviderConfig, b: PackageProviderConfig): boolean {
+  if (a === b) return true;
+  return a.refreshModels === b.refreshModels && a.oauth === b.oauth && JSON.stringify(a) === JSON.stringify(b);
+}
+
+function dropKeysNotIn(map: Map<string, unknown>, keep: ReadonlyMap<string, unknown>): void {
+  for (const k of [...map.keys()]) if (!keep.has(k)) map.delete(k);
+}
+
+/** Name → groups registering it (source order), each with its latest config. */
+function packageHolders(
+  groups: readonly PackageGroupSnapshot[],
+): Map<string, Array<{ groupId: string; label: string; config: PackageProviderConfig }>> {
+  const holders = new Map<string, Array<{ groupId: string; label: string; config: PackageProviderConfig }>>();
+  for (const group of groups) {
+    for (const { name, config } of group.registrations) {
+      const list = holders.get(name) ?? [];
+      const own = list.find((h) => h.groupId === group.groupId);
+      if (own) own.config = config;
+      else list.push({ groupId: group.groupId, label: group.label, config });
+      holders.set(name, list);
+    }
+  }
+  return holders;
+}
+
+interface DesiredPackage {
+  groupId: string;
+  config: PackageProviderConfig;
 }
 
 /** Why a model is listed in diagnostics but not routable. */
@@ -124,7 +208,7 @@ function toRuntimeModel(m: any): Record<string, unknown> {
   };
 }
 
-export class InternalRegistry {
+export class InternalRegistry implements PackageProviderRegistry {
   private runtime: RuntimeCatalogue;
   private authStorage: InternalAuthStorage;
   private deps: InternalRegistryDeps;
@@ -154,6 +238,16 @@ export class InternalRegistry {
   private commandModels = new Set<string>();
   /** Copy id → provider-level config (base auth fields overlaid by the copy block), from the last `getAllModels()`. */
   private copyConfigs = new Map<string, { headers?: Record<string, string>; authHeader?: boolean }>();
+  /** Package name → group holding it (first registrant, kept while it keeps registering the name). */
+  private pkgOwners = new Map<string, string>();
+  /** Package entries in effect on the runtime: name → config as given (the last good one), group, apply time. */
+  private pkgApplied = new Map<string, DesiredPackage & { at: string }>();
+  /** Package configs pi rejected: name → config + pi's message; not retried until the config changes. */
+  private pkgRejected = new Map<string, { config: PackageProviderConfig; error: string }>();
+  /** Package configs whose refreshed models carry a `!command` header: name → config + field. */
+  private pkgRefreshCommand = new Map<string, { config: PackageProviderConfig; field: string }>();
+  /** Per-name outcome of the last reconcile. */
+  private pkgStates: PackageProviderApplyState[] = [];
 
   constructor(runtime: RuntimeCatalogue, authStorage: InternalAuthStorage, deps: InternalRegistryDeps) {
     this.runtime = runtime;
@@ -165,6 +259,25 @@ export class InternalRegistry {
   /** Provider ids pi ships before any projection (the built-in set). */
   getBuiltinIds(): ReadonlySet<string> {
     return this.builtinIds;
+  }
+
+  /**
+   * Recompute the desired map (dashboard providers first, then package registrations
+   * under the name guard and the command rule) and apply it. Drops both model caches.
+   * See change: package-registered-provider-loading (D4).
+   */
+  reconcilePackages(): void {
+    this.cachedModels = null;
+    this.cachedAllModels = null;
+    this.getAllModels();
+  }
+
+  getPackageApplyStates(): readonly PackageProviderApplyState[] {
+    return this.pkgStates;
+  }
+
+  getAppliedPackageProviderIds(): ReadonlySet<string> {
+    return new Set(this.pkgApplied.keys());
   }
 
   /**
@@ -280,8 +393,24 @@ export class InternalRegistry {
     return out;
   }
 
+  /**
+   * api_key credentials of applied package providers whose registered `apiKey` resolves
+   * (`$NAME`, `${NAME}` with every variable set, or a literal). Stored credentials win:
+   * spread UNDER `auth.json`. See change: package-registered-provider-loading (D5).
+   */
+  private packageCreds(): Record<string, { type: "api_key"; key: string }> {
+    const out: Record<string, { type: "api_key"; key: string }> = {};
+    const env = this.deps.env ?? process.env;
+    for (const [name, { config }] of this.pkgApplied) {
+      if (typeof config.apiKey !== "string") continue;
+      const r = resolveBlockValue(config.apiKey, env);
+      if (r.kind === "value" && r.value) out[name] = { type: "api_key", key: r.value };
+    }
+    return out;
+  }
+
   private authNow(): Record<string, any> {
-    const own = { ...this.getBlockCreds(), ...this.deps.readAuth() };
+    const own = { ...this.packageCreds(), ...this.getBlockCreds(), ...this.deps.readAuth() };
     return { ...this.sharedCopyCreds(own), ...own };
   }
 
@@ -360,6 +489,10 @@ export class InternalRegistry {
 
   private getAllModels(): any[] {
     if (this.cachedAllModels) return this.cachedAllModels;
+
+    // Package entries the dashboard now owns leave the runtime BEFORE the projections
+    // below register over them (`registerProvider` merges). See change: package-registered-provider-loading (D4.2).
+    const desiredPackages = this.planPackages();
 
     const models: any[] = [];
 
@@ -475,9 +608,185 @@ export class InternalRegistry {
       deduped.push(m);
     }
 
-    this.cachedAllModels = deduped;
     this.projectCustomProviders(deduped);
+
+    // 3. Package providers, applied after the dashboard projections (one pass: a name an
+    //    owner just released is applied here). Listed from the runtime's composed models.
+    this.applyPackages(desiredPackages);
+    deduped.push(...this.packageModels(seen));
+
+    this.cachedAllModels = deduped;
     return deduped;
+  }
+
+  /** Models of applied package providers as the runtime composed them, minus fqids in `seen` (added to it). */
+  private packageModels(seen: Set<string>): any[] {
+    const out: any[] = [];
+    for (const name of this.pkgApplied.keys()) {
+      let list: readonly any[] = [];
+      try {
+        list = this.runtime.getModels(name);
+      } catch {
+        // provider without models
+      }
+      for (const m of list) {
+        if (seen.has(`${name}/${m.id}`)) continue;
+        seen.add(`${name}/${m.id}`);
+        out.push({ ...m, provider: name });
+      }
+    }
+    return out;
+  }
+
+  /** Lookup of the dashboard-side owner of a name (built-in, providers.json, models.json), read once per pass. */
+  private dashboardOwners(): (name: string) => Exclude<PackageProviderOwnerKind, "package"> | undefined {
+    const providers = this.deps.readProviders();
+    const modelsJson = new Set([
+      ...Object.keys(this.blocks),
+      ...this.blockErrors.map((e) => e.provider),
+      ...this.deps.readModels().map((m) => m.provider),
+    ]);
+    return (name) => {
+      if (this.builtinIds.has(name)) return "builtin";
+      if (Object.hasOwn(providers, name)) return "providers_json";
+      if (modelsJson.has(name)) return "models_json";
+      return undefined;
+    };
+  }
+
+  /**
+   * Desired package entries: owner group per name (first registrant keeps it; source order
+   * breaks ties), minus dashboard-owned names (`name_taken`) and command values
+   * (`command_value`, incl. headers of models a `refreshModels` returned). Unregisters
+   * applied entries no longer desired. Records non-applied states. Never runs a command.
+   */
+  private planPackages(): Map<string, DesiredPackage> {
+    const holders = packageHolders(this.deps.packageProviders?.getGroups() ?? []);
+    for (const map of [this.pkgOwners, this.pkgRejected, this.pkgRefreshCommand]) dropKeysNotIn(map, holders);
+
+    const states: PackageProviderApplyState[] = [];
+    const desired = new Map<string, DesiredPackage>();
+    const dashboardOwner = holders.size > 0 ? this.dashboardOwners() : () => undefined;
+    for (const [name, list] of holders) {
+      const owner = list.find((h) => h.groupId === this.pkgOwners.get(name)) ?? list[0];
+      this.pkgOwners.set(name, owner.groupId);
+      const taken = { kind: "name_taken", ownerKind: "package", owner: owner.label } as const;
+      for (const h of list) if (h !== owner) states.push({ name, groupId: h.groupId, applied: false, warning: taken });
+      this.forgetStaleMarks(name, owner.config);
+      const warning = this.packageWarning(name, owner.config, dashboardOwner(name));
+      if (warning) states.push({ name, groupId: owner.groupId, applied: false, warning });
+      else desired.set(name, { groupId: owner.groupId, config: owner.config });
+    }
+    this.pkgStates = states;
+    this.dropUndesiredPackages(desired);
+    return desired;
+  }
+
+  /** Unregister applied package entries no longer desired (before the dashboard projections run). */
+  private dropUndesiredPackages(desired: Map<string, DesiredPackage>): void {
+    for (const name of [...this.pkgApplied.keys()]) {
+      if (desired.has(name)) continue;
+      this.pkgApplied.delete(name);
+      this.unregisterPackage(name);
+    }
+  }
+
+  /** Why the owner group's entry is not desired: a dashboard owner (`name_taken`) or a command value. */
+  private packageWarning(
+    name: string,
+    config: PackageProviderConfig,
+    ownerKind: Exclude<PackageProviderOwnerKind, "package"> | undefined,
+  ): PackageProviderWarning | undefined {
+    if (ownerKind) return { kind: "name_taken", ownerKind, owner: DASHBOARD_OWNER_LABEL[ownerKind] };
+    const field = packageCommandField(config) ?? this.pkgRefreshCommand.get(name)?.field;
+    return field ? { kind: "command_value", field } : undefined;
+  }
+
+  /**
+   * Drop rejected / refresh-command marks of an older config; mark an applied entry whose
+   * refreshed models (`refreshModels`) carry a `!command` header, like registered ones.
+   */
+  private forgetStaleMarks(name: string, config: PackageProviderConfig): void {
+    const rejected = this.pkgRejected.get(name);
+    if (rejected && !samePackageConfig(rejected.config, config)) this.pkgRejected.delete(name);
+    const refreshCmd = this.pkgRefreshCommand.get(name);
+    if (refreshCmd && !samePackageConfig(refreshCmd.config, config)) this.pkgRefreshCommand.delete(name);
+    const applied = this.pkgApplied.get(name);
+    if (!applied || this.pkgRefreshCommand.has(name) || !samePackageConfig(applied.config, config)) return;
+    const field = commandModelHeader(this.runtime.getModels(name));
+    if (field) this.pkgRefreshCommand.set(name, { config, field });
+  }
+
+  /**
+   * Apply desired package entries as given. A changed entry is unregistered then registered;
+   * a `Provider "<id>":` line in `runtime.getError()` (or a throw) = rejected: unregister,
+   * re-register the last good config, report `rejected`. Appends the desired names' states.
+   */
+  private applyPackages(desired: Map<string, DesiredPackage>): void {
+    const { registerProvider } = this.runtime;
+    for (const [name, d] of desired) {
+      const prev = this.pkgApplied.get(name);
+      const unchanged = prev && prev.groupId === d.groupId && samePackageConfig(prev.config, d.config);
+      const knownBad = this.pkgRejected.get(name);
+      // A custom projection holding the name (stale discovery) wins: never merge over it.
+      if (this.registered.has(name)) {
+        this.pkgStates.push({
+          name,
+          groupId: d.groupId,
+          applied: false,
+          warning: { kind: "name_taken", ownerKind: "providers_json", owner: DASHBOARD_OWNER_LABEL.providers_json },
+        });
+        continue;
+      }
+      if (registerProvider && !unchanged && !knownBad) this.applyPackage(name, d, prev);
+      const cur = this.pkgApplied.get(name);
+      const rejected = this.pkgRejected.get(name);
+      this.pkgStates.push({
+        name,
+        groupId: d.groupId,
+        applied: cur?.groupId === d.groupId,
+        ...(cur ? { lastGoodAt: cur.at } : {}),
+        ...(rejected ? { warning: { kind: "rejected", error: rejected.error } } : {}),
+      });
+    }
+  }
+
+  /** (Re-)register one changed package entry; on rejection restore the same group's last good config. */
+  private applyPackage(name: string, d: DesiredPackage, prev: (DesiredPackage & { at: string }) | undefined): void {
+    const restore = prev?.groupId === d.groupId ? prev : undefined;
+    if (prev) this.unregisterPackage(name);
+    this.pkgApplied.delete(name);
+    const error = this.registerPackage(name, d.config);
+    if (error === undefined) {
+      this.pkgApplied.set(name, { ...d, at: new Date().toISOString() });
+      return;
+    }
+    console.warn(`[model-proxy] package provider "${name}" rejected: ${error.split("\n")[0]}`);
+    this.pkgRejected.set(name, { config: d.config, error });
+    this.unregisterPackage(name);
+    if (!restore) return;
+    if (this.registerPackage(name, restore.config) === undefined) this.pkgApplied.set(name, restore);
+    else this.unregisterPackage(name);
+  }
+
+  /** Register a package config as given; returns pi's rejection message, or undefined when accepted. */
+  private registerPackage(name: string, config: PackageProviderConfig): string | undefined {
+    try {
+      this.runtime.registerProvider?.call(this.runtime, name, config as RuntimeProviderConfig);
+    } catch (err) {
+      return (err as Error)?.message ?? "unknown error";
+    }
+    const prefix = `Provider "${name}":`;
+    const line = (this.runtime.getError?.call(this.runtime) ?? "").split("\n\n").find((l) => l.startsWith(prefix));
+    return line === undefined ? undefined : line.slice(prefix.length).trim();
+  }
+
+  private unregisterPackage(name: string): void {
+    try {
+      this.runtime.unregisterProvider?.call(this.runtime, name);
+    } catch (err) {
+      console.warn(`[model-proxy] package provider "${name}" unregister failed: ${(err as Error)?.message ?? "unknown error"}`);
+    }
   }
 
   /**
@@ -651,8 +960,10 @@ export class InternalRegistry {
   /** Non-built-in providers of the merged catalogue that hold a resolvable api key → their runtime config. */
   private desiredProjection(models: any[]): Map<string, RuntimeProviderConfig> {
     const byProvider = new Map<string, any[]>();
+    // Applied package entries are never re-projected as custom providers (D4.4).
+    const notCustom = new Set([...this.builtinIds, ...this.pkgApplied.keys()]);
     for (const m of models) {
-      if (this.builtinIds.has(m.provider)) continue;
+      if (notCustom.has(m.provider)) continue;
       byProvider.set(m.provider, [...(byProvider.get(m.provider) ?? []), m]);
     }
 

@@ -54,6 +54,7 @@ One row per file.
 | `known-server-stale-name.spec.ts` | → `known-server-stale-name.spec.ts.AGENTS.md` |
 | `mock-site/` | Live-component mock site E2E (own config `playwright.mock-site.config.ts`, self-started site); see `mock-site/AGENTS.md`. See change: add-live-component-mock-site. |
 | `live-preview/` | Live-preview L3 suite (own config… → see `live-preview/.AGENTS.md` |
+| `package-providers.spec.ts` | → `package-providers.spec.ts.AGENTS.md` |
 | `pair-mode-request-access.spec.ts` | F7/F8 (variant harness… → see `pair-mode-request-access.spec.ts.AGENTS.md` |
 | `peer-shared-bridge.spec.ts` | → `peer-shared-bridge.spec.ts.AGENTS.md` |
 | `large-selection.spec.ts` | → `large-selection.spec.ts.AGENTS.md` |

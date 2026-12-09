@@ -23,6 +23,7 @@ import { readProvidersFromDisk, resolveProbeApiKey } from "../package/provider-p
 import { discoverAllCustomProviders } from "./custom-provider-discovery.js";
 import { InternalAuthStorage } from "./internal-auth-storage.js";
 import { type CustomModelEntry, type CustomProviderEntry, InternalRegistry } from "./internal-registry.js";
+import type { PackageProviderApplyState, PackageProviderSource } from "./package-provider-contract.js";
 import {
   disposeServerModelRuntime,
   getServerModelRuntime,
@@ -32,6 +33,8 @@ import {
 let cachedRegistry: InternalRegistry | null = null;
 let cachedRuntime: ServerModelRuntime | null = null;
 let lastError: string | null = null;
+/** Global package provider source (the loader). Module-level: survives dispose/rebuild of the registry. */
+let packageSource: PackageProviderSource | null = null;
 
 // ── Disk readers ──────────────────────────────────────────────────────────────
 
@@ -128,8 +131,12 @@ async function initModelRegistry(): Promise<InternalRegistry> {
       readBlocks,
       readAuth: readAugmentedAuth,
       discoverCustomProviders: discoverAllCustomProviders,
+      // Delegates, so a source set after construction is read on the next reconcile.
+      packageProviders: { getGroups: () => packageSource?.getGroups() ?? [] },
     });
     await cachedRegistry.loadBlocks();
+    // `builtinIds` was snapshotted above, before any package entry is applied (D4.1).
+    cachedRegistry.reconcilePackages();
     // Fire-and-forget initial custom-provider discovery so /api/models reflects
     // providers.json without waiting on the first request. Non-fatal on error.
     cachedRegistry.discover().catch(() => {});
@@ -144,6 +151,29 @@ async function initModelRegistry(): Promise<InternalRegistry> {
 export async function refreshModelRegistry(): Promise<void> {
   if (!cachedRegistry) return;
   await cachedRegistry.refresh();
+}
+
+/**
+ * Wire the global package provider source (the loader). Set before the registry is built;
+ * kept across `disposeModelRegistry()`. See change: package-registered-provider-loading (D4).
+ */
+export function setPackageProviderSource(src: PackageProviderSource | null): void {
+  packageSource = src;
+}
+
+/** Build the registry if needed, then reconcile package registrations onto the runtime. */
+export async function reconcilePackageProviders(): Promise<void> {
+  (await getModelRegistry()).reconcilePackages();
+}
+
+/** Per-name package apply outcome of the current registry; `[]` when it is not built. */
+export function getPackageApplyStates(): readonly PackageProviderApplyState[] {
+  return cachedRegistry?.getPackageApplyStates() ?? [];
+}
+
+/** Package provider names applied on the current registry's runtime; empty when it is not built. */
+export function getAppliedPackageProviderIds(): ReadonlySet<string> {
+  return cachedRegistry?.getAppliedPackageProviderIds() ?? new Set();
 }
 
 /** Provider ids pi ships built in (before any dashboard projection). */

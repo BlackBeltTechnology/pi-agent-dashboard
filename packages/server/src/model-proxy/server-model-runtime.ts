@@ -15,9 +15,10 @@
  *
  * See change: collapse-model-proxy-onto-modelruntime (D1, D4, D6).
  */
+import { getDefaultRegistry } from "@blackbelt-technology/pi-dashboard-shared/tool-registry/index.js";
 import { DashboardCredentialStore, type RuntimeCredentialStore } from "../auth/dashboard-credential-store.js";
 
-/** Package the runtime comes from — the only pi surface the server loads. */
+/** Package the runtime comes from — the only pi surface the server loads (diagnostics label). */
 const PI_CODING_AGENT_PACKAGE = "@earendil-works/pi-coding-agent";
 
 /** The slice of pi-ai's `Provider` the server reads. */
@@ -55,6 +56,11 @@ export interface ServerModelRuntime {
   streamSimple(model: any, context: any, options?: any): AsyncIterable<any>;
   registerProvider(providerId: string, config: RuntimeProviderConfig): void;
   unregisterProvider(providerId: string): void;
+  /**
+   * pi composition / config errors, one `Provider "<id>": …` paragraph per rejected
+   * provider. Optional: fakes may omit it. See change: package-registered-provider-loading (D4.4).
+   */
+  getError?(): string | undefined;
   /**
    * pi-ai `Models.checkAuth`: async, refreshes no OAuth token, writes nothing.
    * Feeds the api-key fallback catalogue. See change: fix-provider-catalogue-first-run.
@@ -107,7 +113,9 @@ export function runtimeCreateOptions(credentials: RuntimeCredentialStore): Creat
   return { credentials, modelsPath: null, refreshOnCreate: false, allowModelNetwork: false };
 }
 
-const defaultLoadModule: ModuleLoader = () => import(PI_CODING_AGENT_PACKAGE);
+/** Loads through the registry so the selected/overridden pi install is the one used (D3). */
+const defaultLoadModule: ModuleLoader = async () =>
+  (await getDefaultRegistry().resolveModule("pi-coding-agent")).module;
 
 let loadModule: ModuleLoader = defaultLoadModule;
 let pending: Promise<ServerModelRuntimeHandle> | null = null;

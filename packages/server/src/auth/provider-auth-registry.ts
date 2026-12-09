@@ -25,15 +25,10 @@
  * collapse-model-proxy-onto-modelruntime (D6: one runtime, one failure domain).
  */
 
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { readPiPackageVersion } from "../pi/pi-package-dir.js";
 import type { OAuthLoginFlow, OAuthRegistryEntry } from "./pi-oauth-types.js";
 import { applyRadiusOverride, setAgentDirSource } from "./radius-override.js";
 import type { RuntimeCatalogueSource } from "./runtime-provider-catalogue.js";
-
-/** Package the runtime comes from (version diagnostics only). */
-const PI_PACKAGE = "@earendil-works/pi-coding-agent";
 
 /**
  * Which pane the Add-provider dialog opens first. A HINT, not a fact: the pane
@@ -157,34 +152,13 @@ function setRegistry(entries: OAuthRegistryEntry[], error: string | null): void 
 }
 
 /**
- * Best-effort resolved pi-coding-agent version for the failure message.
- *
- * Deliberately a `node_modules` walk rather than `import.meta.resolve`: the
- * server is jiti-loaded, and jiti's non-file module URLs make the ESM resolver
- * unusable (see `scripts/__tests__/jiti-cjs-transpile-safety.test.mjs`). The
- * package's own `package.json` is not in its exports map, so `require.resolve`
- * cannot reach it either. Returns `unknown` when nothing is found — the version
- * is a diagnostic, never a gate.
+ * Best-effort resolved pi-coding-agent version for the failure message, read
+ * from the tool registry's `pi-coding-agent` resolution (the install the server
+ * actually loads). Returns `unknown` when nothing is found — the version is a
+ * diagnostic, never a gate. See change: package-registered-provider-loading (D3).
  */
 export function resolveVersionFallback(): string {
-  try {
-    let dir = path.dirname(fileURLToPath(import.meta.url));
-    for (let depth = 0; depth < 8; depth += 1) {
-      const pkgJson = path.join(dir, "node_modules", PI_PACKAGE, "package.json");
-      if (fs.existsSync(pkgJson)) {
-        const parsed = JSON.parse(fs.readFileSync(pkgJson, "utf8")) as {
-          version?: string;
-        };
-        if (typeof parsed.version === "string" && parsed.version) return parsed.version;
-      }
-      const parent = path.dirname(dir);
-      if (parent === dir) break;
-      dir = parent;
-    }
-  } catch {
-    /* fall through to unknown */
-  }
-  return "unknown";
+  return readPiPackageVersion() ?? "unknown";
 }
 
 export interface OAuthRegistryInitDeps {

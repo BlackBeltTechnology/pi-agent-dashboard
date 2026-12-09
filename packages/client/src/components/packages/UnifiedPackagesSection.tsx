@@ -70,6 +70,7 @@ import {
 import { AddonsIssuesTab } from "./AddonsIssuesTab.js";
 import { AddonsUpdatesTab, type UpdatablePart, updatableParts } from "./AddonsUpdatesTab.js";
 import { AddonReloadBanner, AddonToggleConfirm, useAddonToggle } from "./AddonToggleConfirm.js";
+import { PackageOperationProviders } from "./PackageOperationProviders.js";
 import { PackagePartialSuccessBanner } from "./PackagePartialSuccessBanner.js";
 import { PackageReadmeDialog } from "./PackageReadmeDialog.js";
 import { PackageRow, type PackageRowProps } from "./PackageRow.js";
@@ -519,6 +520,7 @@ export function UnifiedPackagesSection() {
 
 	return (
 		<div>
+			<PackageOperationProviders />
 			{(() => {
 				// "Check for updates" sits right of the page title (the shell's header slot); inline when mounted outside the shell.
 				const actions = (
