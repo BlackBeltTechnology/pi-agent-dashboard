@@ -146,21 +146,37 @@ const created: Reduce = (state, data, timestamp) => {
   });
 };
 
+/**
+ * A steered background agent runs again under the same id. Each run gets a
+ * fresh slot, so a `slotGrantedAt` later than the stored one marks the next
+ * run; a late frame of the finished run carries the same value.
+ */
+const isNewRun = (existing: SubagentState | undefined, details: Record<string, unknown> | undefined): boolean => {
+  const prev = existing?.slotGrantedAt;
+  const next = details?.slotGrantedAt;
+  return typeof prev === "number" && typeof next === "number" && next > prev;
+};
+
 const started: Reduce = (state, data, timestamp) => {
   const id = data.id as string;
   if (typeof id !== "string" || !id) return state;
   const existing = subagentsOf(state).get(id);
-  // Terminal never regresses, except a revivable heal (the producer is provably alive).
-  if (isTerminalSubagentStatus(existing?.status) && !REVIVABLE_HEALS.has(existing?.healedBy)) return state;
+  const newRun = isNewRun(existing, detailsOf(data));
+  // Terminal never regresses, except a revivable heal (the producer is provably alive)
+  // or the next run of a steered background agent.
+  if (isTerminalSubagentStatus(existing?.status) && !REVIVABLE_HEALS.has(existing?.healedBy) && !newRun) return state;
   return withSubagents(state, (subagents) => {
-    const { error: _e, ...rest } = (existing ?? {}) as SubagentState;
+    const { error: _e, ...kept } = (existing ?? {}) as SubagentState;
+    // A new run drops the previous run's outcome, so its result is not shown as current.
+    const rest = newRun ? { ...kept, result: undefined, durationMs: undefined, resultTruncated: undefined } : kept;
+    const now = typeof timestamp === "number" ? timestamp : Date.now();
     setSubagentState(subagents, {
       ...rest,
       id,
       ...identityOf(id, data, existing),
       status: "running",
       healedBy: undefined,
-      startedAt: existing?.startedAt ?? (typeof timestamp === "number" ? timestamp : Date.now()),
+      startedAt: newRun ? now : (existing?.startedAt ?? now),
       ...readSubagentDetails(detailsOf(data)),
       ...readBackground(detailsOf(data)),
       ...stamp(timestamp, existing),
