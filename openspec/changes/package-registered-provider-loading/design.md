@@ -63,7 +63,7 @@ provider the dashboard owns; no command runs for a package provider.
 
 ### D1 (durable) Load each package with pi's public discoverAndLoadExtensions, in a neutral directory
 Choice: for each package group (D2), one `discoverAndLoadExtensions(entryPaths, neutralDir, neutralDir)` call on the
-selected import pi. `neutralDir` is `~/.pi-dashboard/package-providers/`, created and kept empty by the loader, so
+selected import pi. `neutralDir` is `~/.pi/dashboard/package-providers/`, created and kept empty by the loader, so
 pi's own discovery adds nothing; it is also the `cwd` the extensions see (`ctx.cwd`, `pi.exec`). Each call takes the
 uncached path, so a reloaded package runs its current entry code. Each group gets its own runtime, which gives exact
 provenance with no path matching, and a group that hangs loses only its own providers. The per-group time budget

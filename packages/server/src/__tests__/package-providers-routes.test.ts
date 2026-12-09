@@ -171,7 +171,7 @@ describe("startup load runs in the background (#X3)", () => {
       new PackageProviderLoader({
         loadPi: async () => pi,
         agentDir: "/nonexistent-agent",
-        neutralDir: `${process.env.HOME}/.pi-dashboard/package-providers`,
+        neutralDir: `${process.env.HOME}/.pi/dashboard/package-providers`,
         listManagedOwnership: () => ({}),
         reconcile: async () => {},
         getApplyStates: () => [],

@@ -25,6 +25,8 @@ vi.mock("../package/provider-probe.js", async (importOriginal) => {
 
 vi.mock("../model-proxy/registry-singleton.js", () => ({
   refreshModelRegistry: vi.fn().mockResolvedValue(undefined),
+  // Not built: package-provider-ids reads it at import (no package providers).
+  peekModelRegistry: vi.fn(() => null),
 }));
 
 import { refreshModelRegistry } from "../model-proxy/registry-singleton.js";

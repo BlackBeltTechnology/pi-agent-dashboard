@@ -78,7 +78,7 @@ export function makeFakeLoader(world: { packages: FakePiPackage[] }, deps: Parti
   const loader = new PackageProviderLoader({
     loadPi: async () => fake.pi,
     agentDir: "/nonexistent-agent",
-    neutralDir: `${process.env.HOME}/.pi-dashboard/package-providers`,
+    neutralDir: `${process.env.HOME}/.pi/dashboard/package-providers`,
     listManagedOwnership: () => ({}),
     reconcile: async () => {},
     getApplyStates: () => [],

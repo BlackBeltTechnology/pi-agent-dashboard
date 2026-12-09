@@ -7172,7 +7172,7 @@ See change: `package-registered-provider-loading`.
 - `PackageProviderLoader` (`packages/server/src/model-proxy/package-provider-loader.ts`) loads user-scope pi extensions in-process on the selected import pi.
 - Starts in background at startup. Never awaited. `/api/health` never waits.
 - Package list: `DefaultPackageManager.resolve(skip)` with `SettingsManager.create(neutralDir, agentDir, {projectTrusted:false})`.
-- Neutral dir `~/.pi-dashboard/package-providers/`. Nothing installed. Project settings never read.
+- Neutral dir `~/.pi/dashboard/package-providers/`. Nothing installed. Project settings never read.
 - Dropped: dashboard bridge (`@blackbelt-technology/pi-dashboard-extension`), `listManagedPackageOwnership` entries.
 - Group = one npm/git source, or one local/auto entry path.
 - One `discoverAndLoadExtensions(entries, neutralDir, neutralDir)` per group.

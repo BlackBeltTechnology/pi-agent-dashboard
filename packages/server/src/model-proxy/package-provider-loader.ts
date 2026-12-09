@@ -16,8 +16,8 @@
  * See change: package-registered-provider-loading.
  */
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
+import { getDashboardConfigDir } from "@blackbelt-technology/pi-dashboard-shared/dashboard-paths.js";
 import type {
   PackageLoadFailure,
   PackageLoadSkipped,
@@ -48,7 +48,12 @@ export const PACKAGE_LOAD_BUDGET_MS = 20_000;
 /** The dashboard's own bridge; never loaded by the server (D2). */
 export const DASHBOARD_BRIDGE_PACKAGE = "@blackbelt-technology/pi-dashboard-extension";
 
-export const DEFAULT_NEUTRAL_DIR = path.join(os.homedir(), ".pi-dashboard", "package-providers");
+/**
+ * Neutral cwd for every load: `~/.pi/dashboard/package-providers/`, kept empty (no
+ * `.pi/settings.json`). Under the live config root, never the legacy managed dir
+ * (eliminate-electron-runtime-install R3).
+ */
+export const DEFAULT_NEUTRAL_DIR = path.join(getDashboardConfigDir(), "package-providers");
 
 // ── Narrow typed slice of pi (a missing member is a reported failure, never a throw) ──
 

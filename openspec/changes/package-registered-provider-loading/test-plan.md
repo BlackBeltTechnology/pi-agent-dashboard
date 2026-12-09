@@ -3,7 +3,7 @@
 Stage: design   Generated: 2026-12-09
 
 No clarifications needed: every Triple fills from the specs and design.md (per-group budget 20 s, idle check 30 s,
-neutral dir `~/.pi-dashboard/package-providers/`).
+neutral dir `~/.pi/dashboard/package-providers/`).
 
 Fixtures used below: package P-acme registers `acme-llm` (3 models, key `$ACME_API_KEY`); package P-two also registers
 `acme-llm`; an injected pi module stands in for `discoverAndLoadExtensions` / `DefaultPackageManager` / `SettingsManager`
