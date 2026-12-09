@@ -366,7 +366,7 @@ Each entry in the `providers` array of `providers_list` SHALL be an object with 
 - `ambient` (boolean, optional): `true` when `pi-ai.getEnvApiKey(id) === "<authenticated>"` (Vertex ADC / Bedrock IAM).
 - `expires` (number, optional): for OAuth credentials, the `expires` timestamp from `auth.json`.
 - `custom` (boolean, optional): `true` iff the bridge itself registered this provider via `pi.registerProvider(...)` from `<agentDir>/providers.json` (`agentDir` honours `PI_CODING_AGENT_DIR`). This includes copies (entries with `copyOf`). Consumers (notably `provider-auth-storage.ts::_buildAuthStatus`) SHALL use this flag to suppress API-key auth rows for custom providers, whose rows are contributed by the custom-endpoint source instead.
-- `modelsSetByExtension` (boolean, optional): `true` iff a pi extension other than the bridge registered this provider with `models` or `modifyModels` (e.g. Google OAuth), so its model list comes from that extension. The server SHALL use this flag, and nothing else, to mark the provider's `models.json` block read-only (`provider_overrides.set_by_extension`). Absent means `false`.
+- `modelsSetByExtension` (boolean, optional): `true` iff a pi extension other than the bridge registered this provider with `models` or `modifyModels` (e.g. Google OAuth), so its model list comes from that extension. The server SHALL use this flag, and its own global package load (see `package-provider-loading`), and nothing else, to mark the provider's `models.json` block read-only (`provider_overrides.set_by_extension`). Absent means `false`.
 
 The catalogue SHALL be the union of `authStorage.getOAuthProviders().map(p => p.id)` AND every distinct `provider` value from `modelRegistry.getAll()`. Duplicates are deduplicated by `id`.
 

@@ -7,7 +7,7 @@ Defines how the dashboard's per-session model selector dropdown stays in sync wi
 
 ### Requirement: Per-session models_list is the dropdown's source of truth
 
-The bridge SHALL push a `models_list` message for its own `sessionId` whenever its `ModelRegistry.getAvailable()` may have changed: at session_start, after handling `credentials_updated`, on `onProvidersChanged` callback (custom-provider discovery completion), and in response to `request_models`. The server SHALL forward each push verbatim to every connected browser via `broadcastToAll`. Browsers SHALL replace `modelsMap[sessionId]` with the received models without disturbing other sessions' entries.
+The bridge SHALL push a `models_list` message for its own `sessionId` whenever its `ModelRegistry.getAvailable()` may have changed: at session_start, after handling `credentials_updated`, on `onProvidersChanged` callback (custom-provider discovery completion), in response to `request_models`, and when a change check finds that its registered providers or available models changed since its last push. The change check SHALL run at the end of every agent run and at least every 30 s while idle, covering changes no other trigger reports (for example an extension registering a provider from a command typed in the terminal), and SHALL send `models_list` and `providers_list` only when something changed. The server SHALL forward each push verbatim to every connected browser via `broadcastToAll`. Browsers SHALL replace `modelsMap[sessionId]` with the received models without disturbing other sessions' entries.
 
 #### Scenario: OAuth provider authenticated
 - **WHEN** a user completes OAuth authentication for a provider (e.g. Anthropic)
@@ -45,6 +45,16 @@ The bridge SHALL push a `models_list` message for its own `sessionId` whenever i
 - **THEN** the server SHALL NOT broadcast any signal that wipes `modelsMap` globally
 - **AND** previously-visited sessions in the browser's `subscribedRef` keep their `modelsMap` entries intact
 - **AND** the new session's `models_list` populates `modelsMap[<newSessionId>]` only
+
+#### Scenario: Extension registers a provider from a terminal command
+- **GIVEN** a running session whose extension calls `pi.registerProvider("acme-llm", …)` from a `/login acme` command typed in the terminal
+- **WHEN** the next change check runs
+- **THEN** the bridge SHALL send `providers_list` including `acme-llm` and `models_list` including its models, without a reload
+
+#### Scenario: Unchanged registry sends nothing
+- **GIVEN** a running session whose providers and available models are unchanged since the last push
+- **WHEN** a change check runs
+- **THEN** it SHALL send no `providers_list` and no `models_list`
 
 ### Requirement: models_refreshed is a no-op on the client
 
