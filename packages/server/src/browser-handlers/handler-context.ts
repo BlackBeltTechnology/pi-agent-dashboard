@@ -83,6 +83,7 @@ export interface BrowserHandlerContext {
    * browser. Absent ⇒ nothing is replayed. See change: add-btw-side-thread (D8).
    */
   btwRelay?: import("../btw-relay.js").BtwRelay;
+  breakdownRelay?: import("../context-breakdown-relay.js").BreakdownRelay;
   directoryService?: DirectoryService;
   terminalManager?: TerminalManager;
   /**

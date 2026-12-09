@@ -13,6 +13,7 @@
  *
  * See change: move-subagents-to-plugin (D2).
  */
+import { slotOf, startsLaterRun } from "./session-end-heal.js";
 import type {
 	ReplayCarryContext,
 	ReplayCarryEvent,
@@ -45,15 +46,25 @@ export function createSubagentsReplayCarry(): ReplayCarryHandler {
 	return (ctx: ReplayCarryContext): ReplayCarryEvent[] => {
 		const inHead = new Set<string>();
 		const terminalBeforeTail = new Set<string>();
+		// Latest run slot seen per agent: a start with a later slot is a steered agent's next run.
+		const slot = new Map<string, number>();
+		const noteSlot = (id: string, e: ReplayCarryEvent): void => {
+			const s = slotOf(e.event);
+			if (s !== undefined && s > (slot.get(id) ?? -Infinity)) slot.set(id, s);
+		};
 		for (const e of ctx.head) {
 			if (!e.event.eventType.startsWith("subagent_")) continue;
 			const id = agentOf(e);
 			if (id === undefined) continue;
 			inHead.add(id);
 			if (isTerminal(e.event.eventType)) terminalBeforeTail.add(id);
+			else if (startsLaterRun(slot.get(id), e.event)) terminalBeforeTail.delete(id);
+			noteSlot(id, e);
 		}
 
 		const agents = new Map<string, AgentFrames>();
+		// Ended as of the event being read; a later run's start removes the agent.
+		const closed = new Set(terminalBeforeTail);
 		for (const e of ctx.getGapEvents()) {
 			const type = e.event.eventType;
 			if (!type.startsWith("subagent_")) continue;
@@ -63,10 +74,19 @@ export function createSubagentsReplayCarry(): ReplayCarryHandler {
 			if (!a) agents.set(id, (a = { entries: [], deltas: [], first: e.seq, last: e.seq }));
 			a.last = e.seq;
 			if (type === "subagent_created") a.created = e;
-			else if (type === "subagent_started") a.started = e;
-			else if (isTerminal(type)) a.terminal = e;
+			else if (type === "subagent_started") {
+				// Open agent: any start is the latest progress. Ended agent: only a later run reopens it.
+				if (!closed.has(id) || startsLaterRun(slot.get(id), e.event)) {
+					a.started = e;
+					closed.delete(id);
+				}
+			} else if (isTerminal(type)) {
+				a.terminal = e;
+				closed.add(id);
+			}
 			else if (type === "subagent_entry") a.entries.push(e);
 			else if (type === "subagent_delta") a.deltas.push(e);
+			noteSlot(id, e);
 		}
 
 		// Blocks closed by an entry in the gap or tail never need their deltas.
@@ -84,12 +104,17 @@ export function createSubagentsReplayCarry(): ReplayCarryHandler {
 		const open: Array<[string, AgentFrames]> = [];
 		const terminalFrames: ReplayCarryEvent[] = [];
 		for (const [id, a] of agents) {
-			if (terminalBeforeTail.has(id)) continue;
+			// A run started in the gap after every earlier end: the agent is live again.
+			if (a.started && (!a.terminal || a.started.seq > a.terminal.seq)) {
+				open.push([id, a]);
+				continue;
+			}
 			if (a.terminal) {
-				// Finished in the gap: only a head-visible agent needs its terminal frame.
+				// Finished in the gap: only a head-visible agent needs its (latest) terminal frame.
 				if (inHead.has(id)) terminalFrames.push(a.terminal);
 				continue;
 			}
+			if (terminalBeforeTail.has(id)) continue;
 			open.push([id, a]);
 		}
 		open.sort((x, y) => x[1].first - y[1].first);

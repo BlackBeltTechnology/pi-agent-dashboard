@@ -66,4 +66,6 @@ Owner delivery policy (change: move-subagents-to-plugin D10). `deferKeyOfEvent(m
 
 Side thread (change: add-btw-side-thread). Owns the `BtwRelay` (`gateway.btwRelay`, `createBtwRelay` with `sendToSubscribers` fan-out), passes it as `ctx.btwRelay`, serves the cached `btw_state` after `replayStoreToSubscribers`, and routes browser `btw_command` to `handleBtwCommand` (after the §8.3 owner gate; `ws-message-scope.ts` lists it session-owned).
 
+- `BrowserGateway.breakdownRelay`; `frameClassOf`: `context_breakdown` = `state`, key `context_breakdown:<sessionId>`; `replayStoreToSubscribers` replays it after `btwRelay`. See change: add-context-breakdown-view.
+
 `role_set.preset` / `role_preset_save.fromPreset` forwarded unchanged to the bridge; absent stays absent. See change: settings-hotfix (D3).

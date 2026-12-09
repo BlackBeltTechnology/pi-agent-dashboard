@@ -2950,6 +2950,34 @@ See change: add-roles-read-api.
 7. Client's event reducer stores `contextUsage` from `stats_update` events; `App.tsx` falls back to `session.contextTokens/contextWindow` for sessions without live reducer state
 8. When real data is unavailable (e.g., old sessions without persisted context data), `state-replay.ts` and `session-stats-reader.ts` use `inferContextWindow()` to estimate context window from the model name
 
+#### Context breakdown (change: add-context-breakdown-view)
+
+Separate from `contextUsage`. Per-category estimate of what fills context. Numbers and names only on wire. No item text.
+
+```mermaid
+flowchart LR
+  A["pi context_with_system"] --> B["bridge-handlers/context-breakdown.ts"]
+  B -->|"hash changed / session_start / model_select"| C["context_breakdown"]
+  C --> D["pi-gateway.ts: bind to socket session"]
+  D --> E["context-breakdown-relay.ts: breakdownRelay"]
+  E -->|"stats_update audience + replayTo"| F["client per-session store"]
+  F --> G["ContextRing popover"]
+  G -->|"Details"| H["ContextBreakdownDrawer / sheet"]
+```
+
+- Bridge: `bridge-handlers/context-breakdown.ts` registers `context_with_system`. Returns `undefined` (transcript unchanged). Excluded from `event_forward`.
+- Measure: `getCurrentSystemMessage(event.messages)` → `measureSystemMessage(...)` (`context-breakdown/measure.ts`). Context-file / skill items from latest `before_agent_start` `systemPromptOptions`. No system message → no emit.
+- Baseline hash = SHA-1 of `rendered + "\0" + JSON(tools)`. Emit on hash change and first measured request after `session_start` / `model_select`. `session_start` discards cached breakdown.
+- Re-send cached breakdown on registered connect (`session_register`, `/dashboard-connect` commit) when `sessionId` matches current session.
+- Wire: `context_breakdown` (`sessionId`, `measuredAt`, `model?`, `chars`, `counts`, `tools[]`, `contextFiles[]`, `skills[]`, `systemBlocks[]`).
+- Bounds: strings ≤ 200 chars. Lists 300 tools / 300 skills / 50 files / 50 blocks, `(+N more)` fold. Then fold until UTF-8 JSON ≤ 64 KiB.
+- Server `pi-gateway.ts`: handles frame before auto-claim. Accepts only if `connections.get(currentSessionId) === ws` and `msg.sessionId === currentSessionId`. Strict shape check + size check. Else drops frame. Never auto-claims.
+- Server `context-breakdown-relay.ts`: `breakdownRelay` side map (`set` / `replayTo` / `forget`). Not on `DashboardSession`. Not in snapshot, event store, or persisted. `forget` on session death and `onRemoved`.
+- Delivery: browsers receiving session `stats_update`. `frameClassOf` → `state` (not shed under back-pressure). `breakdownRelay.replayTo` on every attach path.
+- Client: `ContextRing` button → `ContextBreakdownPopover` (six rows, counts `≈`). `Details` → `ContextBreakdownDrawer` (desktop, ~420 px) or full-screen sheet (mobile). Cleared on `session_state_reset`.
+- Tokens: client-side `≈ceil(chars/4)`. Ring totals anchored on real `contextUsage`.
+- Limit: shows pi's effective prompt. Provider payload rewrites (`before_provider_request`, e.g. `claude-compat`) not reflected.
+
 ### Process Scan Cadence
 - One process-table snapshot per scan (`process-scanner.ts`): Unix `ps -A -o pid=,ppid=,pgid=,etime=,args=`; Windows `Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,CommandLine,CreationDate | ConvertTo-Json -Compress`. Capture + check + dead-PGID reap all read that one snapshot.
 - Async `execFile`. Never blocks pi event loop.

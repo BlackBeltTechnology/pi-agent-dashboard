@@ -92,6 +92,7 @@ import {
 import { ToolUpdateFilterRegistry } from "./tool-update-filter-registry.js";
 import { createTransportDiagnostics } from "./transport-diagnostics.js";
 import { refreshUiModules, type UiModulesBridgeCtx } from "./ui-modules.js";
+import { createContextBreakdownHandler } from "./bridge-handlers/context-breakdown.js";
 import { drainUsageAndSend, flushCompactionsAndSend, makeCacheWarmingDecisionHandler, UsageDrain, } from "./usage-drain.js";
 import { createVaultDelivery } from "./vault-delivery.js";
 import { createVaultForwardFilter } from "./vault-forwarder.js";
@@ -1845,6 +1846,8 @@ function initBridge(pi: ExtensionAPI) {
       if (inst.connection.isConnected) pluginLaneUp();
       inst.dashboardUrl = resolved.endpoint;
       inst.registeredInstanceId = expectInstanceId;
+      // Commit accepted: the target is now the registered connection (not on the provisional open).
+      contextBreakdown.onConnectionRegistered();
       console.error(`[dashboard] moved to ${describeConnectTarget(parsed)} (${expectInstanceId})`);
     },
   });
@@ -1928,8 +1931,20 @@ function initBridge(pi: ExtensionAPI) {
   }
   inst.applyBc = applyBc;
 
+  // Context breakdown observer (control event `context_with_system`, never
+  // `event_forward`). Re-sends its cached frame whenever the connection becomes
+  // the session's registered one. See change: add-context-breakdown-view.
+  const contextBreakdown = createContextBreakdownHandler({
+    getAllTools: () => (pi as any).getAllTools?.() ?? [],
+    send: (m) => inst.connection.send(m),
+    log: (msg, err) => console.error(msg, err),
+    homedir: os.homedir(),
+    getSessionId: () => inst.sessionId,
+    isActive: () => inst.isActive(),
+  });
+
   // Local wrappers that sync bc around extracted module calls
-  function sendStateSync(opts?: { liveTailOpen?: boolean }) { const bc = syncBc(); _sendStateSync(bc, opts); applyBc(bc); inst.connection.noteRegistered(); }
+  function sendStateSync(opts?: { liveTailOpen?: boolean }) { const bc = syncBc(); _sendStateSync(bc, opts); applyBc(bc); inst.connection.noteRegistered(); contextBreakdown.onConnectionRegistered(); }
   function replaySessionEntries(opts?: { liveTailOpen?: boolean }) { _replaySessionEntries(syncBc(), opts); }
   inst.replaySessionEntries = replaySessionEntries;
   function sendModelUpdateIfChanged() { const bc = syncBc(); _sendModelUpdateIfChanged(bc); applyBc(bc); }
@@ -2214,6 +2229,9 @@ function initBridge(pi: ExtensionAPI) {
   inst.toolUpdateFilters = toolUpdateFilters;
   toolUpdateFilters.attach();
   pluginForwardRegistry.attach();
+
+  // Before registerSessionStart: its session_start discard must precede any re-send.
+  contextBreakdown.register(pi as any);
 
   registerSessionStart(inst);
 

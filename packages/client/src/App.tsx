@@ -184,6 +184,10 @@ const NAV_TRACKER = { predecessor, popNav };
 const SudoCredentialHost = lazy(() =>
   import("./components/SudoCredentialDialog.js").then((m) => ({ default: m.SudoCredentialHost })),
 );
+// Details drawer: opened on demand, kept out of the entry chunk (mdi-chunk-size cap). See change: add-context-breakdown-view.
+const ContextBreakdownDrawer = lazy(() =>
+  import("./components/session/ContextBreakdownDrawer.js").then((m) => ({ default: m.ContextBreakdownDrawer })),
+);
 const ChatViewMenu = lazy(() =>
   import("./components/chat/ChatViewMenu.js").then((m) => ({ default: m.ChatViewMenu })),
 );
@@ -2039,6 +2043,9 @@ export default function App() {
   // See change: add-extension-ui-modal.
   const [extensionModuleOpen, setExtensionModuleOpen] = useState<{ sessionId: string; moduleId: string } | null>(null);
   const [extensionModulePickerOpen, setExtensionModulePickerOpen] = useState(false);
+  // Session whose context-breakdown drawer is open (desktop). Open only while it equals the selected
+  // session, so switching sessions closes it. See change: add-context-breakdown-view.
+  const [breakdownDrawerFor, setBreakdownDrawerFor] = useState<string | null>(null);
 
   // Built-in slash commands the dashboard handles natively. If an extension
   // pushes a module whose `command` matches one of these, we drop the module
@@ -2476,6 +2483,15 @@ export default function App() {
 
   // Live-selection aliases, captured BEFORE the shadowing block below.
   const liveSelectedId = selectedId;
+  useEffect(() => {
+    setBreakdownDrawerFor((open) => (open === selectedId ? open : null));
+  }, [selectedId]);
+  // A state reset drops the breakdown: close the drawer so the next frame does not reopen it.
+  const hasSelectedBreakdown = !!selectedState.contextBreakdown;
+  useEffect(() => {
+    if (!hasSelectedBreakdown) setBreakdownDrawerFor(null);
+  }, [hasSelectedBreakdown]);
+  const closeBreakdownDrawer = useCallback(() => setBreakdownDrawerFor(null), []);
   const liveSelectedHistory = selectedHistory;
   // Composer dock accordion: ONE open lane for the live selection, reset to
   // collapsed on every selection change, never auto-expanded.
@@ -2564,6 +2580,7 @@ export default function App() {
         onResume={!readOnly && !archivedView && selectedId ? (mode) => handleResumeSession(selectedId, mode) : undefined}
         contextUsage={selectedContextUsage}
         showContextRing={selectedSession?.displayPrefsOverride?.contextUsageBar ?? displayPrefs?.contextUsageBar ?? true}
+        onOpenContextBreakdown={!isMobile && !frozen && selectedId ? () => setBreakdownDrawerFor(selectedId) : undefined}
         renderViewMenu={selectedSession && !readOnly && selectedCwd && selectedId ? ({ iconOnly }) => (
           <Suspense fallback={null}>
             <ChatViewMenu
@@ -2672,6 +2689,8 @@ export default function App() {
           <FileDiffView sessionId={diffSessionId} onBack={goBack} />
         </Suspense>
       ) : (
+        <div className="flex flex-1 min-h-0 min-w-0">
+        <div className="flex flex-1 flex-col min-h-0 min-w-0">
         <SessionSplitView
           chat={
             <>
@@ -2936,6 +2955,17 @@ export default function App() {
             </>
           }
         />
+        </div>
+        {!isMobile && !frozen && breakdownDrawerFor === selectedId && selectedState.contextBreakdown && selectedContextUsage && (
+          <Suspense fallback={null}>
+            <ContextBreakdownDrawer
+              breakdown={selectedState.contextBreakdown}
+              usage={selectedContextUsage}
+              onClose={closeBreakdownDrawer}
+            />
+          </Suspense>
+        )}
+        </div>
       )}
     </div>
     );

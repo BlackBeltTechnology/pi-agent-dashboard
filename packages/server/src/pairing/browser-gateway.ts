@@ -13,6 +13,7 @@ import type { DashboardEvent, NotifyLogEntry } from "@blackbelt-technology/pi-da
 import { WebSocket, WebSocketServer } from "ws";
 import { getLastBindReachability } from "../auth/bind-reachability-service.js";
 import { type BtwRelay, createBtwRelay } from "../btw-relay.js";
+import { type BreakdownRelay, createBreakdownRelay } from "../context-breakdown-relay.js";
 import { type DirectoryService, hasOpenSpecDir, hasOpenSpecRoot } from "../directory-service.js";
 import { ALLOW_ALL_GRANTS, type BootstrapFamily, type BootstrapGrants, DENY_ALL_GRANTS, FRAME_FAMILY } from "../identity/bootstrap-grants.js";
 import { deliverDomainEvent } from "../identity/domain-fanout.js";
@@ -160,6 +161,10 @@ export function frameClassOf(
     // See change: fix-orphaned-ended-session-archive.
     case "archive_session_error":
       return { cls: "state", key: `archive_session_error:${msg.sessionId}` };
+    // Latest breakdown per session wins, never shed.
+    // See change: add-context-breakdown-view (D8).
+    case "context_breakdown":
+      return { cls: "state", key: `context_breakdown:${msg.sessionId}` };
     // Content-free pairing hint: coalescing state, never shed — a shed hint is
     // an approval dialog that never appears. See change: add-pairing-approval-dialog.
     case "pair_pending_changed":
@@ -385,6 +390,8 @@ export interface BrowserGateway {
    * See change: add-btw-side-thread (D8).
    */
   btwRelay: BtwRelay;
+  /** Latest context breakdown per session (side map, never stored). */
+  breakdownRelay: BreakdownRelay;
   /**
    * Bridge replay-exit flush: send the stored events to every subscriber.
    * Each WebSocket subscriber gets exactly one `session_state_reset`, then the
@@ -871,6 +878,7 @@ export function createBrowserGateway(
   // Side-thread relay; fans out through the gateway's own subscriber path.
   // See change: add-btw-side-thread (D8).
   const btwRelay = createBtwRelay({ sendToSubscribers: (sid, m) => gateway.sendToSubscribers(sid, m) });
+  const breakdownRelay = createBreakdownRelay({ sendToSubscribers: (sid, m) => gateway.sendToSubscribers(sid, m) });
 
   // Track pending interactive UI requests per session for replay on reconnect
   const pendingUiRequests = new Map<string, Map<string, { requestId: string; method: string; params: Record<string, unknown> }>>();
@@ -2192,6 +2200,7 @@ export function createBrowserGateway(
           markReplaying: markReplayingWs,
           replayState,
           btwRelay,
+          breakdownRelay,
           clearReplaying(targetWs, sessionId, lastReplayedSeq) {
             const set = replayingSessions.get(targetWs);
             if (set) {
@@ -2897,6 +2906,7 @@ export function createBrowserGateway(
     },
 
     btwRelay,
+    breakdownRelay,
 
     sendToSubscribers(sessionId: string, msg: ServerToBrowserMessage) {
       const subscribers = getSubscribers(sessionId);
@@ -2956,7 +2966,10 @@ export function createBrowserGateway(
           // Stale: stop without a catch-up (the successor flush resends everything).
           unmute(sock, isStale() ? 0 : lastSent);
           // Side thread: the cached state follows the replayed events.
-          if (!isStale()) btwRelay.replayTo(sessionId, (m) => sendTo(sock, m));
+          if (!isStale()) {
+            btwRelay.replayTo(sessionId, (m) => sendTo(sock, m));
+            breakdownRelay.replayTo(sessionId, (m) => sendTo(sock, m));
+          }
         } catch (err) {
           console.error(`[replay] exit flush failed for ${sessionId}:`, err);
           unmute(sock, 0);

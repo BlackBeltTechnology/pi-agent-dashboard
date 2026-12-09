@@ -92,6 +92,7 @@ Bounds: strings ≤ 200 chars; lists ≤ 300 tools / 300 skills / 50 files / 50 
 
 - **Provider rewrites invisible** (claude-compat etc.): the view shows pi's effective prompt, not the final wire bytes. Accepted (estimate; Non-Goal).
 - **Per-request CPU:** one `getCurrentSystemMessage` pass (linear scan of message roles — O(messages) but cheap), one tool-list stringify, one SHA-1 — O(baseline). Budgets: silent (unchanged-baseline) call ≤ 2 ms p95, emitting call incl. fold-to-64 KiB ≤ 10 ms p95 over 200 runs, on a 300 KB baseline with a 2,000-message transcript (task 3.4; gap G6).
+  *Measured (task 3.4, `context-breakdown-handler.budget.test.ts`, Apple-silicon dev machine, 3 runs, 300,000-char baseline: 150,000-char prompt over 9 sections + 150 tools × ~1,000 chars, 2,000-message transcript):* silent call p95 0.28–0.34 ms over 1,000 calls (budget ≤ 2 ms); emitting call incl. 300 tools + 300 skills with 200-CJK-char names forcing the 64 KiB fold p95 2.25–2.59 ms over 200 calls (budget ≤ 10 ms).
 - **Estimate error:** chars/4 per item can be far from real tokenization for JSON schemas; `≈` everywhere; totals anchored on real usage in the ring.
 - **Hidden declarations counted:** in this repo, with the context manager active, `kb_search`, `kb_get`, `kb_neighbors` and `kb_guard_pause` are hidden via `hiddenDeclarations` (`openspec/specs/context-retrieval-tools`) yet still appear in Tools — a known overcount (Non-Goal).
 - **Load order:** `context_with_system` handlers after the bridge may still change the transcript; the bridge sees its own position. Accepted.

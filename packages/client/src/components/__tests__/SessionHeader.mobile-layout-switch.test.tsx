@@ -97,7 +97,7 @@ describe("SessionHeader mobile context ring (E4, E16, X1)", () => {
     fireEvent.click(button);
     const dialog = screen.getByRole("dialog");
     expect(dialog.getAttribute("aria-modal")).toBe("false");
-    expect(dialog.textContent).toBe("13% · 127.0k of 1.0M tokens · $0.99");
+    expect(dialog.textContent).toContain("13% · 127.0k of 1.0M tokens · $0.99");
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).toBe(button);
@@ -105,7 +105,8 @@ describe("SessionHeader mobile context ring (E4, E16, X1)", () => {
 
     renderMobileHeader({ contextUsage: USAGE });
     fireEvent.click(screen.getByTestId("context-ring-button"));
-    expect(screen.getByRole("dialog").textContent).toBe("13% · 127.0k of 1.0M tokens");
+    expect(screen.getByRole("dialog").textContent).toContain("13% · 127.0k of 1.0M tokens");
+    expect(screen.getByRole("dialog").textContent).not.toContain("$");
   });
 
   it("X1 usage disappearing while the popover is open unmounts ring and popover without error", () => {
