@@ -22,7 +22,7 @@ export interface FakePiPackage {
   factory: (api: FakePiApi) => void | Promise<void>;
 }
 
-export function makeFakePiExtensions(world: { packages: FakePiPackage[] }) {
+function makeFakePiExtensions(world: { packages: FakePiPackage[] }) {
   const discoverCalls: string[][] = [];
   const pi = {
     SettingsManager: { create: () => ({}) },

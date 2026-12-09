@@ -4,7 +4,7 @@
  * See change: package-registered-provider-loading.
  */
 
-export const fakeModel = (provider: string, id: string, baseUrl = `https://${provider}.example/v1`) => ({
+const fakeModel = (provider: string, id: string, baseUrl = `https://${provider}.example/v1`) => ({
   id,
   name: id,
   provider,

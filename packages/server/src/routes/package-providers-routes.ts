@@ -42,7 +42,7 @@ export interface PackageProvidersRouteDeps {
 const ENV_REF = /^\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?$/;
 
 /** Where the key comes from — never the key (#E22 precedence). */
-export function keySourceOf(apiKey: unknown, storedCredential: boolean): string {
+function keySourceOf(apiKey: unknown, storedCredential: boolean): string {
   if (typeof apiKey === "string" && apiKey.length > 0) {
     const m = ENV_REF.exec(apiKey);
     return m ? m[1] : "set by the package";
@@ -106,7 +106,7 @@ function toSessionEntry(r: CatalogueReport, auth: Record<string, unknown>): Pack
   return entry;
 }
 
-export async function buildPackageProvidersResponse(
+async function buildPackageProvidersResponse(
   loader: PackageProvidersRouteLoader,
   auth: Record<string, unknown>,
   sessionReports: readonly CatalogueReport[] = [],
