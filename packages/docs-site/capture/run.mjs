@@ -56,6 +56,14 @@ if (!PROMOTE_ONLY) {
   rmSync(OUT, { recursive: true, force: true });
   mkdirSync(STAGING, { recursive: true });
   mkdirSync(OUT, { recursive: true });
+  // `--promote-only` must never promote a CAPTURE_ONLY partial tree over the full `frames/`.
+  writeFileSync(join(OUT, "run.json"), `${JSON.stringify({ only: only ?? null })}\n`);
+} else {
+  const last = existsSync(join(OUT, "run.json")) ? JSON.parse(readFileSync(join(OUT, "run.json"), "utf8")) : null;
+  if (!last || last.only) {
+    console.error(`capture: --promote-only refused: the last staged run ${last ? `was partial (CAPTURE_ONLY=${last.only.join(",")})` : "is unknown (no capture/out/run.json)"}. Run a full capture first.`);
+    process.exit(1);
+  }
 }
 
 const profileOf = (boot) => profiles.find((p) => p.id === boot.profile);

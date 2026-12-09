@@ -35,8 +35,8 @@ The parts needed for animated walkthroughs already exist:
   - **Fallbacks.** Captions are also a real HTML list, so they are indexable and readable without JS. Reduced motion starts paused. Narrow screens show the mobile still when one exists, otherwise the scaled desktop frames, plus the captions.
 - **Waves.** This change ships:
   - the full inventory as pages, with still frames everywhere;
-  - 8 animated desktop walks:
-    - First run: create project, start session;
+  - 9 animated desktop walks (first-run is three walks against the redesigned setup flow merged from `develop`: pick model, add folder, start session; see task 6.2):
+    - First run: pick default model, add folder, start session;
     - Chat: send prompt, slash autocomplete, answer a question;
     - Workspace: pin folder, reorder/group, open folder home.
   - Connect-provider, steer-vs-follow-up and theme switching get still frames, because they cannot be recorded deterministically. Later changes add walks for the other categories.

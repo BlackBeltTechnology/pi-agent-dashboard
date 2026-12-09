@@ -1,4 +1,5 @@
 ---
+import { THEMES } from '../docs-registry';
 // An animated walk: the first frame (theme-matched, no JS), the captions as a
 // real <ol>, and a data-walk payload that public/walk-player.js turns into a
 // player (pointer, ring, caption, controls). Without JS the page shows the first
@@ -7,7 +8,6 @@
 // See change: add-public-docs-animated-tutorials (design D1, D5).
 import { frameCss, resolveWalk } from '../frames-layout';
 import { loadFramesManifest } from '../frames-manifest-loader';
-import { THEMES } from '../docs-registry';
 
 interface Props {
 	name: string;

@@ -1,4 +1,5 @@
 ---
+import { THEMES } from '../docs-registry';
 // A recorded still frame (or cutout) of a capture, shown in a script-less inert
 // iframe at its recorded layout size and scaled to the column. Both theme
 // frames and, when recorded, both viewport frames are rendered; docs-theme.css
@@ -7,7 +8,6 @@
 // See change: add-public-docs-animated-tutorials (design D1).
 import { frameCss, resolveCapture } from '../frames-layout';
 import { loadFramesManifest } from '../frames-manifest-loader';
-import { THEMES } from '../docs-registry';
 
 interface Props {
 	name: string;
