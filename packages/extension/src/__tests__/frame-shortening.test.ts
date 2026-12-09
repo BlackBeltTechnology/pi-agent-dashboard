@@ -199,6 +199,23 @@ describe("shortenCoreFrame", () => {
     expect(r).toEqual({ verdict: "withhold" });
   });
 
+  it("E24b: a RangeError while confirming stage 4 falls through to stage 5", () => {
+    const frame = frameOf("message_end", { note: "n".repeat(10_000), parts: Array.from({ length: 10 }, () => "short") });
+    const real = JSON.stringify;
+    let calls = 0;
+    vi.spyOn(JSON, "stringify").mockImplementation(((v: unknown, ...rest: unknown[]) => {
+      calls++;
+      if (calls === 1) throw new RangeError("Invalid string length");
+      return (real as (...a: unknown[]) => string)(v, ...rest);
+    }) as typeof JSON.stringify);
+    const r = shortenCoreFrame(frame, undefined);
+    expect(r.verdict).toBe("shortened");
+    if (r.verdict === "shortened") {
+      expect(r.stage).toBe(5);
+      expect((r.frame as any).event.data.parts).toEqual([]);
+    }
+  });
+
   it("E25: at most two serializations inside the module", () => {
     const frame = agentResultFrame();
     const bytes = Buffer.byteLength(JSON.stringify(frame), "utf8");

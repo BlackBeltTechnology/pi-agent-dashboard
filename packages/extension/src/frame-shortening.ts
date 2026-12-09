@@ -190,7 +190,15 @@ export function shortenCoreFrame(
       confirms++;
       changedSinceConfirm = false;
       const out = { ...frame, event: { ...event, data } };
-      const str = JSON.stringify(out);
+      let str: string;
+      try {
+        str = JSON.stringify(out);
+      } catch (err) {
+        // Still too long to serialize (string-length limit): a later stage may fix it.
+        if (!(err instanceof RangeError)) throw err;
+        estimate = Number.POSITIVE_INFINITY;
+        continue;
+      }
       const bytes = Buffer.byteLength(str, "utf8");
       if (bytes <= cap) return { verdict: "shortened", frame: out, data: str, stage: (i + 1) as ShortenStage, bytes };
       estimate = bytes;

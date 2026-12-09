@@ -27,6 +27,18 @@ test.describe("oversize turn_end", () => {
     await sendPrompt(page, "[[faux:spike-bloat]] tell me the details");
     await expect(page.getByText("spike bloat done").first()).toBeVisible({ timeout: 120_000 });
 
+    // The 40 MiB tool call itself succeeded: the faux reply follows an ERROR
+    // tool result too, so the reply alone proves nothing. Newest session file
+    // holding a spike_bloat result; its toolResult line is ~40 MiB, so only
+    // small fields are extracted in the container.
+    const result = inContainer(
+      'f=$(ls -t $(grep -rl \'"toolName":"spike_bloat"\' "$HOME/.pi/agent/sessions") | head -1); ' +
+        'grep \'"role":"toolResult"\' "$f" | grep \'"toolName":"spike_bloat"\' | grep -oE \'"isError":(true|false)|bloat [0-9]+ bytes\' | sort -u',
+    );
+    expect(result).toContain('"isError":false');
+    expect(result).toContain(`bloat ${40 * 1024 * 1024} bytes`);
+    expect(result).not.toContain('"isError":true');
+
     // The earlier turn is still rendered: no wipe-and-replay reset.
     await expect(page.getByText(PLAIN_TEXT_MARKER).first()).toBeVisible();
     await expect(page.getByText("No messages yet")).toHaveCount(0);

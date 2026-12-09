@@ -230,6 +230,33 @@ describe("frame_oversize report", () => {
     expect(r[0].detail).toContain("count=40");
   });
 
+  it("F1b: a pending report is held until after the re-register on reconnect", () => {
+    let cm!: ConnectionManager;
+    cm = new ConnectionManager({
+      url: "ws://localhost:9999",
+      WebSocketImpl: MockWebSocket as never,
+      getSessionId: () => SID,
+      // Mirrors bridge.ts: a parked snapshot is flushed BEFORE the re-register.
+      onReconnect: () => {
+        cm.send(fwd("message_update", { parked: true }));
+        cm.send({ type: "session_register", sessionId: SID });
+      },
+    });
+    cm.connect();
+    const first = MockWebSocket.instances.at(-1) as MockWebSocket;
+    first.open();
+    first.close();
+    cm.send(fwd("turn_end", { blob: "x".repeat(70 * MiB) }));
+    vi.advanceTimersByTime(60_000);
+    const second = MockWebSocket.instances.at(-1) as MockWebSocket;
+    second.open();
+    const types = parsed(second).map((m) => (m.type === "bridge_diagnostic" ? m.event : m.type));
+    const reg = types.indexOf("session_register");
+    const rep = types.indexOf("frame_oversize");
+    expect(reg).toBeGreaterThanOrEqual(0);
+    expect(rep).toBeGreaterThan(reg);
+  });
+
   it("F2: endpoint diagnostics are not displaced", () => {
     const { cm, ws } = mk();
     const diags = createTransportDiagnostics();

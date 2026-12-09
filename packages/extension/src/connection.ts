@@ -754,7 +754,7 @@ export class ConnectionManager {
    * See change: bound-bridge-event-payloads (D4).
    */
   private flushFrameReports(): void {
-    if (this.flushingFrameReports || this.frameReports.size === 0 || this.ws?.readyState !== 1) return;
+    if (this.holdFrameReports || this.flushingFrameReports || this.frameReports.size === 0 || this.ws?.readyState !== 1) return;
     this.flushingFrameReports = true; // `sendIfOpen` calls back into this flush
     try {
       for (const [key, r] of [...this.frameReports]) {
@@ -772,6 +772,12 @@ export class ConnectionManager {
   }
 
   private flushingFrameReports = false;
+  /**
+   * True from socket open until the post-open buffer flush: sends made from
+   * `onReconnect` (e.g. a parked snapshot) precede the re-register, and a
+   * report sent then is dropped by the gateway as unowned.
+   */
+  private holdFrameReports = false;
 
   /** Frame `type`, or `"unknown"` when absent / not a string (such frames are never pinned). */
   private static frameType(frame: unknown): string {
@@ -1336,20 +1342,27 @@ export class ConnectionManager {
         this.failedOpensSinceMigration = 0;
       }
 
+      // Hold frame_oversize reports until the (re-)register has been written;
+      // released in `finally` so a throwing callback cannot hold them for good.
+      this.holdFrameReports = true;
       // Notify reconnect if this isn't the first connection
       const isReconnect = this.hasConnectedBefore;
-      if (isReconnect) {
-        this.onReconnect?.();
-      }
-      this.hasConnectedBefore = true;
-      this.onOpen?.();
+      try {
+        if (isReconnect) {
+          this.onReconnect?.();
+        }
+        this.hasConnectedBefore = true;
+        this.onOpen?.();
 
-      // Flush buffer
-      const buffered = this.drainBuffer();
-      for (const data of buffered) {
-        this.ws?.send(data);
+        // Flush buffer
+        const buffered = this.drainBuffer();
+        for (const data of buffered) {
+          this.ws?.send(data);
+        }
+        this.flushIdentityReports();
+      } finally {
+        this.holdFrameReports = false;
       }
-      this.flushIdentityReports();
       // After the flush, so after the (re-)register. See change: bound-bridge-event-payloads (D4).
       this.flushFrameReports();
 
