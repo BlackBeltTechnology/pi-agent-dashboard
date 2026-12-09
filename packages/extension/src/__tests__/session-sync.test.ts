@@ -507,3 +507,49 @@ describe("replay marker + branch fingerprint (test-plan #E14)", () => {
     expect(replayed.every((m) => m.replay === true)).toBe(true);
   });
 });
+
+// ── change-detection pump (test-plan #E33) ──
+// See change: package-registered-provider-loading (D7).
+const pumpCatalogue = vi.hoisted(() => ({ ids: [] as string[] }));
+vi.mock("../provider-register.js", async (orig) => ({
+  ...(await orig<typeof import("../provider-register.js")>()),
+  buildProviderCatalogue: () => pumpCatalogue.ids.map((id) => ({ id })),
+}));
+
+describe("provider change pump (test-plan #E33)", () => {
+  async function setup() {
+    vi.useFakeTimers();
+    pumpCatalogue.ids = ["anthropic"];
+    const { createProviderChangePump } = await import("../session-sync.js");
+    const bc = createMockBridgeContext({
+      cachedModelRegistry: { getAvailable: () => pumpCatalogue.ids.map((id) => ({ provider: id, id: `${id}-m` })) } as any,
+    });
+    const pump = createProviderChangePump(() => bc);
+    pump.baseline();
+    pump.start();
+    const count = (t: string) => (bc as any)._sent.filter((m: any) => m.type === t).length;
+    return { pump, count };
+  }
+
+  it("(a) provider registered from a command → one providers_list + one models_list after 30 s idle", async () => {
+    const { pump, count } = await setup();
+    pumpCatalogue.ids.push("acme-llm");
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(count("providers_list")).toBe(1);
+    expect(count("models_list")).toBe(1);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(count("providers_list")).toBe(1);
+    pump.stop();
+    vi.useRealTimers();
+  });
+
+  it("(b) no change + agent_end → nothing sent", async () => {
+    const { pump, count } = await setup();
+    pump.check();
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(count("providers_list")).toBe(0);
+    expect(count("models_list")).toBe(0);
+    pump.stop();
+    vi.useRealTimers();
+  });
+});

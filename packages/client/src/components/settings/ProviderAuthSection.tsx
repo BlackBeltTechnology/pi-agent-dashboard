@@ -341,7 +341,7 @@ function relativeExpiry(expires: number): string {
 
 // ── Main component ───────────────────────────────────────────────────────────
 
-export function ProviderAuthSection({ onCredentialsChanged, addOnly, addRequest, inlineAdd = true, onOpenModelProxy }: {
+export function ProviderAuthSection({ onCredentialsChanged, addOnly, addRequest, inlineAdd = true, onOpenModelProxy, packageProviderIds }: {
   /**
    * Fired after a credential write lands (API-key save/removal, custom-endpoint
    * write, OAuth or device-code completion) so the owner can refetch the model
@@ -360,6 +360,11 @@ export function ProviderAuthSection({ onCredentialsChanged, addOnly, addRequest,
   inlineAdd?: boolean;
   /** Shows the "Share these models … Model proxy" link under the list. */
   onOpenModelProxy?: () => void;
+  /**
+   * Ids listed under "From packages": a status row with one of these ids is not shown as Connected.
+   * See change: package-registered-provider-loading (task 8.1).
+   */
+  packageProviderIds?: ReadonlySet<string>;
 } = {}) {
   const [statuses, setStatuses] = useState<ProviderAuthStatus[]>([]);
   // Set when fetchStatus fails (non-ok, non-array, network). The section stays
@@ -860,7 +865,7 @@ export function ProviderAuthSection({ onCredentialsChanged, addOnly, addRequest,
   }
 
   // ── List projection ──────────────────────────────────────────────────────
-  const configuredAuthRows = statuses.filter(isConfiguredRow);
+  const configuredAuthRows = statuses.filter(isConfiguredRow).filter((s) => !packageProviderIds?.has(s.id));
   const customRows = Object.entries(providers.providers)
     // A copy lists without its own key: it uses the base's.
     .filter(([, entry]) => entry.copyOf !== undefined || customEndpointConfigured(entry))

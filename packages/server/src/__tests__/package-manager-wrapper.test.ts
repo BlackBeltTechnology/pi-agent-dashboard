@@ -4,8 +4,11 @@ import path from "node:path";
 import type { SubprocessAdapter } from "@blackbelt-technology/pi-dashboard-shared/platform/subprocess-adapter.js";
 import { registerDefaultTools } from "@blackbelt-technology/pi-dashboard-shared/tool-registry/definitions.js";
 import { OverridesStore, ToolRegistry } from "@blackbelt-technology/pi-dashboard-shared/tool-registry/index.js";
+import Fastify from "fastify";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createSafePackageManagerClass, PackageManagerWrapper, PackageOperationBusyError } from "../package/package-manager-wrapper.js";
+import { registerResourceActivationRoutes } from "../routes/resource-activation-routes.js";
+import { type FakePiPackage, makeFakeLoader } from "../test-support/fake-pi-extensions.js";
 
 // Track mock functions
 const installAndPersist = vi.fn().mockResolvedValue(undefined);
@@ -19,6 +22,30 @@ const checkForAvailableUpdates = vi.fn().mockResolvedValue([
   { source: "npm:pi-doom", displayName: "pi-doom", type: "npm" },
 ]);
 const setProgressCallback = vi.fn();
+// pi's SettingsManager as the move path reads it (`(pm as any).settingsManager`).
+const fakeSettings = {
+  global: [] as unknown[],
+  project: [] as unknown[],
+  getGlobalSettings() {
+    return { packages: this.global };
+  },
+  getProjectSettings() {
+    return { packages: this.project };
+  },
+  setPackages(p: unknown[]) {
+    this.global = p;
+  },
+  setProjectPackages(p: unknown[]) {
+    this.project = p;
+  },
+};
+
+// Mock the pi-delegating activation write (resource-activation route, #E30b).
+const applyResourceToggleMock = vi.fn();
+vi.mock("../pi/resource-activation-toggle.js", async () => {
+  const actual = await vi.importActual<any>("../pi/resource-activation-toggle.js");
+  return { ...actual, applyResourceToggle: (...args: any[]) => applyResourceToggleMock(...args) };
+});
 
 // The PiModule returned by registry.resolveModule (bypasses vi.mock).
 const fakePiModule = {
@@ -30,6 +57,7 @@ const fakePiModule = {
       listConfiguredPackages,
       checkForAvailableUpdates,
       setProgressCallback,
+      settingsManager: fakeSettings,
     };
   },
   SettingsManager: { create: () => ({}) },
@@ -209,5 +237,150 @@ describe("SafePackageManager.spawnCaptureCommand env overlay (#720)", () => {
     expect(env.PATH).toBe("/caller");
     expect(env.FOO).toBe("1");
     expect(env.HOME).toBe(process.env.HOME);
+  });
+});
+
+// ── Package operations and activation toggles request a provider load ──
+// See change: package-registered-provider-loading (test-plan #E29, #E30).
+
+const acmeModels = [{ id: "acme-1" }, { id: "acme-2" }, { id: "acme-3" }];
+const acmePkg: FakePiPackage = {
+  source: "npm:@acme/pi-provider",
+  path: "/pkgs/acme/index.ts",
+  factory: (api) => api.registerProvider("acme-llm", { models: acmeModels }),
+};
+
+describe("package provider load requests", () => {
+  let wrapper: PackageManagerWrapper;
+
+  beforeEach(() => {
+    installAndPersist.mockReset().mockResolvedValue(undefined);
+    removeAndPersist.mockReset().mockResolvedValue(undefined);
+    fakeSettings.global = [];
+    fakeSettings.project = [];
+    applyResourceToggleMock.mockReset();
+    wrapper = new PackageManagerWrapper(makeTestRegistry());
+  });
+
+  it("#E29 install completes first; the load then broadcasts acme-llm with the operation id", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    const slow: FakePiPackage = { source: "npm:@x/slow", path: "/pkgs/slow/index.ts", factory: () => gate };
+    const world = { packages: [slow] as FakePiPackage[] };
+    const events: Array<{ kind: string; [k: string]: unknown }> = [];
+    const { loader } = makeFakeLoader(world, { broadcast: (msg) => events.push({ kind: "changed", ...msg }) });
+    let run: Promise<void> | undefined;
+    wrapper.setCompleteListener((r) => events.push({ kind: "complete", operationId: r.operationId, success: r.success }));
+    wrapper.setLoadRequester((operationId) => {
+      run = loader.requestRun({ trigger: "package_operation", operationIds: [operationId] });
+    });
+    installAndPersist.mockImplementation(async () => {
+      world.packages.push(acmePkg);
+    });
+
+    const opId = await wrapper.run({ action: "install", source: "npm:@acme/pi-provider", scope: "global" });
+    await vi.waitFor(() => expect(events.some((e) => e.kind === "complete")).toBe(true));
+    expect(run).toBeDefined();
+    expect(events.map((e) => e.kind)).toEqual(["complete"]); // the run is still blocked on the slow factory
+    expect(loader.getStatus().state).toBe("loading");
+
+    release();
+    await run;
+    expect(events[1]).toMatchObject({
+      kind: "changed",
+      type: "package_providers_changed",
+      added: ["acme-llm"],
+      removed: [],
+      operationIds: [opId],
+    });
+    const acme = loader.getGroups().find((g) => g.groupId === "npm:@acme/pi-provider");
+    expect(acme?.registrations[0].config.models).toHaveLength(3);
+  });
+
+  it("#E30a a partially successful move requests a load", async () => {
+    removeAndPersist.mockRejectedValue(new Error("EBUSY"));
+    fakeSettings.project = ["npm:@acme/pi-provider"];
+    const requested: string[] = [];
+    const completions: any[] = [];
+    wrapper.setCompleteListener((r) => completions.push(r));
+    wrapper.setLoadRequester((id) => requested.push(id));
+
+    const moveId = await wrapper.move({
+      entry: "npm:@acme/pi-provider",
+      fromScope: "local",
+      fromCwd: "/proj/x",
+      toScope: "global",
+    });
+    await vi.waitFor(() => expect(wrapper.isBusy()).toBe(false));
+    expect(completions[0]).toMatchObject({ success: true, partialSuccess: { installed: true, removed: false } });
+    expect(requested).toEqual([moveId]);
+  });
+
+  it("a failed operation requests no load", async () => {
+    installAndPersist.mockRejectedValue(new Error("npm exploded"));
+    const requested: string[] = [];
+    wrapper.setLoadRequester((id) => requested.push(id));
+    await wrapper.run({ action: "install", source: "npm:x", scope: "global" });
+    await vi.waitFor(() => expect(wrapper.isBusy()).toBe(false));
+    expect(requested).toEqual([]);
+  });
+
+  it("#E30b disabling a package extension via a user-scope toggle removes its provider", async () => {
+    const pkg = { ...acmePkg };
+    const { loader } = makeFakeLoader({ packages: [pkg] });
+    await loader.requestRun({ trigger: "startup" });
+    expect(loader.getGroups().flatMap((g) => g.registrations.map((r) => r.name))).toEqual(["acme-llm"]);
+
+    applyResourceToggleMock.mockImplementation(async () => {
+      pkg.enabled = false;
+      return { ok: true };
+    });
+    let run: Promise<void> | undefined;
+    const app = Fastify();
+    registerResourceActivationRoutes(app, {
+      networkGuard: async () => {},
+      piGateway: { getConnectedSessionIds: () => [], findSessionsByCwd: () => [] } as any,
+      sessionManager: { get: () => undefined } as any,
+      dispatchReload: async () => "forwarded",
+      registrySessions: () => [],
+      requestPackageLoad: () => {
+        run = loader.requestRun({ trigger: "activation" });
+      },
+    });
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/resources/toggle",
+      payload: { scope: "global", type: "extension", filePath: pkg.path, enabled: false, packageSource: pkg.source },
+    });
+    await app.close();
+    expect(res.statusCode).toBe(200);
+    expect(run).toBeDefined();
+    await run;
+    expect(loader.getGroups().flatMap((g) => g.registrations.map((r) => r.name))).toEqual([]);
+  });
+
+  it("a project-scope toggle requests no load", async () => {
+    applyResourceToggleMock.mockResolvedValue({ ok: true });
+    const requestPackageLoad = vi.fn();
+    const app = Fastify();
+    registerResourceActivationRoutes(app, {
+      networkGuard: async () => {},
+      piGateway: { getConnectedSessionIds: () => [], findSessionsByCwd: () => [] } as any,
+      sessionManager: { get: () => undefined } as any,
+      dispatchReload: async () => "forwarded",
+      registrySessions: () => [],
+      routeAdmission: { knownCwds: () => ["/proj/x"] },
+      requestPackageLoad,
+    });
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/resources/toggle",
+      payload: { scope: "local", cwd: "/proj/x", type: "extension", filePath: "/proj/x/.pi/e.ts", enabled: false },
+    });
+    await app.close();
+    expect(res.statusCode).toBe(200);
+    expect(requestPackageLoad).not.toHaveBeenCalled();
   });
 });

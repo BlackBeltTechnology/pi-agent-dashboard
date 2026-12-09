@@ -22,6 +22,7 @@ Files in this directory. One row per source file. See change: fold-oversized-age
 | `ModelSelector.tsx` | Variant C: grouped by provider only (no separate favorites group), per-row star toggle, capability badges… → see `ModelSelector.tsx.AGENTS.md` |
 | `NetworkTrustParts.tsx` | Security ▸ Network access parts: `NetworkTrustNotices`, `PairRefusedPeer` (mode radio deleted)… → see `NetworkTrustParts.tsx.AGENTS.md` |
 | `OAuthFlowView.tsx` | Generic OAuth flow body extracted from `SignInPane`: authUrl link, device code + countdown… → see `OAuthFlowView.tsx.AGENTS.md` |
+| `PackageProvidersSection.tsx` | Providers page "From packages": rows (name, model-count pill, origin meta, load state), failed/timed-out/skipped notices, Refresh models, name_taken/command_value warnings, read-only Details dialog on `PaneShell` (Add key PUT, Sign out/Remove key, `/login` hint; dispatches `PROVIDER_AUTH_EVENT`). Exports `PackageProvidersSection`. See change: package-registered-provider-loading. |
 | `PaneShell.tsx` | Titled one-pane `Dialog` (title, footer Back/`backLabel` + action, `size` sm/md)… → see `PaneShell.tsx.AGENTS.md` |
 | `PiSettingsJsonEditor.tsx` | Lazy Monaco JSON editor (`language="json"`) for the whole pi `settings.json`; shared `monaco-setup` +… → see `PiSettingsJsonEditor.tsx.AGENTS.md` `settingsTheme` wraps `buildMonacoTheme` with AA line-number colour. See change: redesign-settings-ux-and-onboarding. |
 | `PiSettingsJsonPane.tsx` | pi › JSON tab body: toolbar (Format · Validate · Show defaults · Copy path), frame (fills height, min 480,… → see `PiSettingsJsonPane.tsx.AGENTS.md` Frame height `max(480px, 100dvh - 520px)` so the frame ends inside the content area. See change: redesign-settings-ux-and-onboarding. |
@@ -42,7 +43,7 @@ Files in this directory. One row per source file. See change: fold-oversized-age
 | `ProviderAddDialog.tsx` | Add-provider dialog — PRESENTATION ONLY (D4): picker + per-`flowType` panes. → see `ProviderAddDialog.tsx.AGENTS.md` |
 | `ProviderEnvFields.tsx` | Settings pane for an api-key credential (Add dialog + row Edit), shipped components only. See change: add-provider-env-config. → see `ProviderEnvFields.tsx.AGENTS.md` |
 | `ProviderHealthPill.tsx` | Health pill for custom-endpoint surfaces (dialog pane + row). → see `ProviderHealthPill.tsx.AGENTS.md` |
-| `ProviderAuthSection.tsx` | Settings → Providers CONNECTED LIST (redesigned). Exports `ProviderAuthSection`, `customEndpointConfigured`. → see `ProviderAuthSection.tsx.AGENTS.md` |
+| `ProviderAuthSection.tsx` | Settings → Providers CONNECTED LIST (redesigned). Exports `ProviderAuthSection`, `customEndpointConfigured`. → see `ProviderAuthSection.tsx.AGENTS.md` Prop `packageProviderIds` hides status rows listed under From packages. See change: package-registered-provider-loading. |
 | `PushNotificationsSection.tsx` | Settings ▸ Sessions ▸ Push notifications. `usePushSubscription` availability (non-ok vapid key → "Push not… → see `PushNotificationsSection.tsx.AGENTS.md` |
 | `RadiusMcpOffer.tsx` | Post-sign-in "Configure Radius MCP?" inline offer (`InlineMessage`, info). → see `RadiusMcpOffer.tsx.AGENTS.md` |
 | `RetrySettingsSection.tsx` | Editor for pi's OWN retry policy — ALL SEVEN fields (`retry.{enabled,maxRetries,baseDelayMs,maxAgentDelayMs}`… → see `RetrySettingsSection.tsx.AGENTS.md` |

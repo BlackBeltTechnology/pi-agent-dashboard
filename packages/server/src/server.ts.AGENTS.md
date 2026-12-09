@@ -5,3 +5,7 @@ Dashboard HTTP + WebSocket server. Exports `ServerConfig`, `DashboardServer`, `c
 Side thread (change: add-btw-side-thread). Plugin ctx `sendToSession` goes through `sendPromptExplainingBtwRefusal` (`btw-gate.ts`): a `/btw` prompt for a session without `capabilities.btw` is refused with a `command_feedback` explanation and returns false.
 
 - R3' tier-3 principals (wiring): `capabilityPrincipalLive` device arm = `pairedDeviceRegistry.isActive` (O(1)); `poolNetworkTrust` = `isTrustedSource(peer, headers, admissionList(), localTrust)` → `createPreviewPool({principalLive, networkTrust})` + `registerLiveServerRoutes({principalLive, networkTrust})`; 2nd `pairedDeviceRegistry.onRevoked` → `liveCapabilities.revokeByDevice` registered right after `previewPaths.start()` (store exists; the earlier listener at the ws-gate would swallow a TDZ fault). See change: enable-remote-preview-origins-by-default.
+
+`resolvedPiVersion()` (health `piVersion`) reads `readPiPackageVersion()` from registry-resolved pi, cached. See change: package-registered-provider-loading.
+
+Wires `setPackageProviderIdsSource(packageProviderIds)` and `watchSessionPackageProviders(broadcastToAll, loader state)` next to `registerPackageProvidersRoutes`; both undone `onClose`. See change: package-registered-provider-loading (D6).

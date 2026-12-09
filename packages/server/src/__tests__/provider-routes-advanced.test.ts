@@ -21,6 +21,8 @@ const env = vi.hoisted(() => {
 
 vi.mock("../model-proxy/registry-singleton.js", () => ({
   refreshModelRegistry: vi.fn().mockResolvedValue(undefined),
+  // Not built: package-provider-ids reads it at import (no package providers).
+  peekModelRegistry: vi.fn(() => null),
   getBuiltinProviderIds: vi.fn().mockResolvedValue(new Set(["openai", "openai-codex", "google-vertex"])),
 }));
 

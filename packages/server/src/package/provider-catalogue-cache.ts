@@ -1,40 +1,78 @@
 /**
- * In-memory cache of the most-recently-pushed provider catalogue.
+ * In-memory provider catalogues, one per bridge connection (pi process).
  *
  * Each pi process pushes a `providers_list` over WS, derived from its
- * `ModelRegistry`. The server caches the latest snapshot. `GET
- * /api/provider-auth/status` reads `getLatestCatalogue()`.
+ * `ModelRegistry`. Processes in different folders can register different
+ * providers (project packages, folder extensions), so a push replaces only
+ * the pushing connection's entry; a disconnect drops it (the reconnect state
+ * sync restores it). Reads merge every held entry, the most recent push
+ * winning per provider id. `GET /api/provider-auth/status` reads
+ * `getLatestCatalogue()`.
  *
- * The catalogue is a property of the machine's auth + provider config,
- * not of individual sessions: every bridge in the same process tree
- * derives an identical catalogue from `~/.pi/agent/auth.json` +
- * `~/.pi/agent/providers.json` + pi-ai's MODELS table. We therefore
- * keep ONE global snapshot — the last push wins. A previous version
- * kept a per-session Map plus a `changed` deep-equality gate to avoid
- * spurious `models_refreshed` broadcasts; that broadcast is gone
- * (see change: simplify-model-selection-channels), so the gate is
- * unnecessary and the per-session split was redundant.
+ * Each entry also keeps the session's folder and its latest `models_list`, so
+ * a provider only a session reports can be listed with its folder and models.
  *
  * See changes: replace-hardcoded-provider-lists,
- *              fix-providers-list-spurious-models-refreshed,
- *              simplify-model-selection-channels.
+ *              simplify-model-selection-channels,
+ *              package-registered-provider-loading (D6).
  */
-import type { ProviderInfo } from "@blackbelt-technology/pi-dashboard-shared/types.js";
+import type { ModelInfo, ProviderInfo } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 
-let latest: ProviderInfo[] | null = null;
+interface CatalogueEntry {
+  providers: ProviderInfo[];
+  cwd?: string;
+  models: ModelInfo[];
+}
+
+/** One merged catalogue id with the connection whose push describes it. */
+export interface CatalogueReport {
+  info: ProviderInfo;
+  sessionId: string;
+  cwd?: string;
+  /** Models the reporting session's latest `models_list` lists for this provider. */
+  models: ModelInfo[];
+}
+
+/** Insertion order = push order (a push re-inserts), so later entries win on merge. */
+const entries = new Map<string, CatalogueEntry>();
+/** Latest `models_list` per session, kept until its catalogue entry exists. */
+const pendingModels = new Map<string, ModelInfo[]>();
 /** Sessions whose empty push was already logged (once per session). */
 const loggedEmpty = new Set<string>();
+const listeners = new Set<() => void>();
+
+function changed(): void {
+  for (const l of listeners) {
+    try {
+      l();
+    } catch (err) {
+      console.warn(`[provider-catalogue] change listener failed: ${(err as Error).message}`);
+    }
+  }
+}
+
+/** Subscribe to held-catalogue changes (push, models, drop). Returns an unsubscribe. */
+export function onCatalogueChange(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
 
 /**
- * Replace the cached catalogue. Called from event-wiring.ts on every
- * `providers_list` arrival. No signal to callers because no caller needs one.
+ * Replace this connection's catalogue. Called from event-wiring.ts on every
+ * `providers_list` arrival with the session's folder; `connected` (when given)
+ * drops entries of sessions no longer connected (a pi process that switched
+ * session keeps one entry).
  *
  * An EMPTY push is ignored: the bridge sends `[]` while it has not yet captured
  * a ModelRegistry, and storing it would mark the catalogue ready and mask the
- * runtime fallback. The previous snapshot (if any) is kept.
+ * runtime fallback. The previous entry (if any) is kept.
  * See change: fix-provider-catalogue-first-run (D2).
  */
-export function setCatalogueForSession(sessionId: string, providers: ProviderInfo[]): void {
+export function setCatalogueForSession(
+  sessionId: string,
+  providers: ProviderInfo[],
+  meta: { cwd?: string; connected?: readonly string[] } = {},
+): void {
   if (providers.length === 0) {
     if (!loggedEmpty.has(sessionId)) {
       loggedEmpty.add(sessionId);
@@ -42,41 +80,88 @@ export function setCatalogueForSession(sessionId: string, providers: ProviderInf
     }
     return;
   }
-  latest = providers;
+  if (meta.connected) {
+    const live = new Set(meta.connected);
+    for (const sid of [...entries.keys()]) if (sid !== sessionId && !live.has(sid)) entries.delete(sid);
+  }
+  const models = entries.get(sessionId)?.models ?? pendingModels.get(sessionId) ?? [];
+  pendingModels.delete(sessionId);
+  entries.delete(sessionId);
+  entries.set(sessionId, { providers, ...(meta.cwd ? { cwd: meta.cwd } : {}), models });
+  changed();
+}
+
+/** Record a session's latest `models_list` (the models a folder provider lists). */
+export function setModelsForSession(sessionId: string, models: ModelInfo[]): void {
+  const entry = entries.get(sessionId);
+  if (!entry) {
+    pendingModels.set(sessionId, models);
+    return;
+  }
+  entry.models = models;
+  changed();
 }
 
 /**
- * Most recent catalogue across any session. Returns [] when no bridge
- * has pushed yet — callers should treat that as "waiting for pi" and
- * may issue a `request_providers` nudge to fetch one synchronously.
+ * A bridge disconnected: drop its entry. When no bridge stays connected every
+ * entry is dropped, so `isCatalogueReady()` turns false only when the LAST
+ * bridge disconnects. See change: redesign-providers-settings-page (D5).
+ */
+export function dropCatalogueForSession(sessionId: string, remainingConnected: readonly string[]): void {
+  pendingModels.delete(sessionId);
+  if (remainingConnected.length === 0) {
+    invalidateCatalogue();
+    return;
+  }
+  if (entries.delete(sessionId)) changed();
+}
+
+/** Every held catalogue id, the most recent push winning per id. */
+export function getCatalogueReports(): CatalogueReport[] {
+  const out = new Map<string, CatalogueReport>();
+  for (const [sessionId, e] of entries) {
+    for (const info of e.providers) {
+      out.set(info.id, {
+        info,
+        sessionId,
+        ...(e.cwd ? { cwd: e.cwd } : {}),
+        models: e.models.filter((m) => m.provider === info.id),
+      });
+    }
+  }
+  return [...out.values()];
+}
+
+/**
+ * Merged catalogue across held connections. Returns [] when no bridge has
+ * pushed — callers treat that as "waiting for pi" and may issue a
+ * `request_providers` nudge.
  */
 export function getLatestCatalogue(): ProviderInfo[] {
-  return latest ?? [];
+  return getCatalogueReports().map((r) => r.info);
 }
 
 /**
  * D5 — catalogue availability: `true` iff a catalogue push is held. `false`
  * means "no bridge has pushed since server start" OR "the last bridge
- * disconnected and the snapshot was invalidated" — never "nothing configured".
+ * disconnected" — never "nothing configured".
  * See change: redesign-providers-settings-page (D5).
  */
 export function isCatalogueReady(): boolean {
-  return latest !== null;
+  return entries.size > 0;
 }
 
-/**
- * Drop the held snapshot. Fired when the LAST bridge disconnects (wired in
- * event-wiring.ts): `latest` used to be assigned-only, so after the first
- * disconnect the ready signal reported true forever. Api-key rows vanish from
- * `GET /api/provider-auth/status` until the next push — the stored credentials
- * are untouched. See change: redesign-providers-settings-page (D5).
- */
+/** Drop every held entry. Api-key rows fall back to the runtime catalogue; stored credentials are untouched. */
 export function invalidateCatalogue(): void {
-  latest = null;
+  const had = entries.size > 0;
+  entries.clear();
+  pendingModels.clear();
+  if (had) changed();
 }
 
-/** Test-only: reset all cached state. */
+/** Test-only: reset all cached state (subscribed listeners stay). */
 export function _resetForTests(): void {
-  latest = null;
+  entries.clear();
+  pendingModels.clear();
   loggedEmpty.clear();
 }

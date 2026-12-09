@@ -287,6 +287,9 @@ export const ROUTE_TIERS: readonly RouteTierEntry[] = [
   { method: "GET", path: "/api/provider-auth/providers", tier: "operate" },
   { method: "GET", path: "/api/provider-auth/radius/mcp", tier: "operate" },
   { method: "GET", path: "/api/provider-auth/status", tier: "operate" },
+  // Package-registered providers (no literal keys/headers; credential-adjacent). See change: package-registered-provider-loading.
+  { method: "GET", path: "/api/package-providers", tier: "operate" },
+  { method: "POST", path: "/api/package-providers/refresh", tier: "operate" },
   { method: "GET", path: "/api/providers", tier: "observe" },
   // See change: add-provider-advanced-settings (masked block; operate: it reveals header/URL structure).
   { method: "GET", path: "/api/provider-overrides/:provider", tier: "operate" },

@@ -3,7 +3,7 @@
  * (or skipped) for the same reason pi would refuse it.
  *
  *   Layer 1 — pi's schema: `ModelConfig.load(path)` from the INSTALLED pi
- *     (`<pi>/dist/core/model-config.js`, loaded by resolved file path: the
+ *     (`<pi>/dist/core/model-config.js`, <pi> = the registry-resolved `pi-coding-agent` package dir; loaded by file path: the
  *     package `exports` map only exposes `.`). An import failure throws
  *     `ValidatorMissingError`; callers fail closed.
  *   Layer 2 — pi's composer rules (`provider-composer.js` `applyModelsJson`):
@@ -14,8 +14,9 @@
  */
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { resolvePiPackageDir } from "../pi/pi-package-dir.js";
 import type { ProviderBlock } from "@blackbelt-technology/pi-dashboard-shared/provider-overrides.js";
 
 const PI_PACKAGE = "@earendil-works/pi-coding-agent";
@@ -37,32 +38,10 @@ export function _setPiModelConfigPathForTests(path: string | null): void {
   overridePath = path;
 }
 
-/** Directory of the installed pi package: `import.meta.resolve` first, else a `node_modules` walk-up. */
-function findPiPackageDir(): string | null {
-  try {
-    if (typeof import.meta.resolve === "function") {
-      let dir = dirname(fileURLToPath(import.meta.resolve(PI_PACKAGE)));
-      for (let i = 0; i < 4; i++, dir = dirname(dir)) {
-        if (existsSync(join(dir, "package.json")) && existsSync(join(dir, "dist"))) return dir;
-      }
-    }
-  } catch {
-    // fall through to the walk-up
-  }
-  let dir = dirname(fileURLToPath(import.meta.url));
-  for (;;) {
-    const candidate = join(dir, "node_modules", ...PI_PACKAGE.split("/"));
-    if (existsSync(join(candidate, "package.json"))) return candidate;
-    const parent = dirname(dir);
-    if (parent === dir) return null;
-    dir = parent;
-  }
-}
-
 /** Absolute path of the installed pi's `dist/core/model-config.js` (resolved by file path). */
 export function resolvePiModelConfigPath(): string {
   if (overridePath) return overridePath;
-  const dir = findPiPackageDir();
+  const dir = resolvePiPackageDir();
   return resolve(dir ?? join("node_modules", ...PI_PACKAGE.split("/")), MODEL_CONFIG_REL);
 }
 

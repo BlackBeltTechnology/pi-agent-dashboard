@@ -64,13 +64,13 @@ On pi 1.0.0 with no `radius` override the registry SHALL contain exactly: `anthr
 ### Requirement: API key provider registry
 The server SHALL derive the list of API-key providers from a provider catalogue, NOT from a hardcoded array. The catalogue SHALL be chosen by this precedence:
 
-1. **Bridge catalogue** — the most recently received bridge-pushed provider catalogue (`providers_list` message), cached per pi process. A push with an empty provider list SHALL NOT replace a held catalogue and SHALL NOT count as held. A real catalogue is never empty (pi always ships built-in providers); the only empty push is from a bridge that has not yet captured its model registry. While a bridge catalogue is held it SHALL be the only source.
+1. **Bridge catalogue** — the merge of the provider catalogues (`providers_list` messages) most recently received from each connected pi process, held per process; a process's push SHALL replace only that process's catalogue, a process's catalogue SHALL be dropped when its bridge disconnects (the reconnect state sync restores it), and when two processes report the same id the most recently received report SHALL describe it. A push with an empty provider list SHALL NOT replace a held catalogue and SHALL NOT count as held. A real catalogue is never empty (pi always ships built-in providers); the only empty push is from a bridge that has not yet captured its model registry. While a bridge catalogue is held it SHALL be the only source.
 2. **Runtime fallback catalogue** — while no bridge catalogue is held, the server SHALL derive a catalogue from its own pi model runtime. This is the same `@earendil-works/pi-coding-agent` runtime that supplies the OAuth registry and `GET /api/models`. The server SHALL read it only through that package's public model-runtime surface and SHALL NOT import `@earendil-works/pi-ai`.
 3. **Empty** — while neither is available (no bridge catalogue, and the runtime failed to load, deriving the fallback failed, or `auth.json` exists but cannot be parsed), the API-key portion SHALL be empty. A failure to derive the fallback SHALL NOT fail the status request. The OAuth portion SHALL still be returned.
 
 On a bridge-catalogue miss the server SHALL still proactively send `request_providers` to every connected bridge, whichever source answers the request.
 
-The runtime fallback catalogue SHALL contain one entry per provider the runtime exposes:
+The runtime fallback catalogue SHALL contain one entry per provider the runtime exposes, except providers registered by the global package load (see `package-provider-loading`), which are listed only as package providers:
 - `id`: the provider id;
 - `displayName`: the provider's display name, or its id when the name is absent;
 - `hasOAuth`: `true` iff the provider offers an OAuth login;
@@ -85,7 +85,7 @@ The runtime fallback catalogue SHALL contain one entry per provider the runtime 
 
 The fallback catalogue SHALL be derived when a request is served and SHALL NOT be cached as if it were a bridge catalogue. A bridge push SHALL replace it at once. When the bridge catalogue is invalidated (see "Catalogue availability signal"), the fallback SHALL serve again.
 
-Every entry in the selected catalogue SHALL be mapped as follows:
+A package provider SHALL produce no API-key row; it is listed as a package provider instead (see `package-provider-loading`). A catalogue id is a package provider when the global package load registered it, or when it is not a pi built-in provider, not a `models.json` provider and not `custom`. Every other entry in the selected catalogue SHALL be mapped as follows:
 
 - If the catalogue id collides with a registered OAuth handler's `providerId`, the API-key row SHALL use the suffixed UI id `${id}-api`, the suffixed display name `${displayName} (API Key)`, and an `authJsonKey` equal to the unsuffixed catalogue id.
 - If the catalogue id has no OAuth handler counterpart, the API-key row SHALL use the bare id and bare display name, with `authJsonKey` equal to the id.
@@ -149,8 +149,8 @@ The server SHALL pass the catalogue's `envVar` and `ambient` fields straight thr
 
 #### Scenario: Bridge catalogue takes precedence over the fallback
 - **WHEN** the runtime fallback was serving the list
-- **AND** a bridge pushes a `providers_list` that contains an extension-registered provider `custom-llm` the runtime does not expose
-- **THEN** the next status response SHALL be derived from the bridge catalogue alone and SHALL include a `custom-llm` row
+- **AND** a bridge pushes a `providers_list` whose entry for the built-in provider `zai` carries `envVar: "ZAI_API_KEY"`, which the fallback entry lacks
+- **THEN** the next status response SHALL be derived from the bridge catalogue alone and its `zai` row SHALL carry `envVar: "ZAI_API_KEY"`
 
 #### Scenario: Neither source available
 - **WHEN** no bridge catalogue is held and the server's model runtime failed to load
@@ -158,7 +158,20 @@ The server SHALL pass the catalogue's `envVar` and `ambient` fields straight thr
 
 #### Scenario: Extension-registered provider appears
 - **WHEN** another pi extension calls `pi.registerProvider("custom-llm", ...)` and the bridge pushes a fresh `providers_list`
-- **THEN** the server cache SHALL be updated and a `custom-llm` row (or `custom-llm-api` if the OAuth handler set grows) SHALL appear in the next `GET /api/provider-auth/status` response without any server restart
+- **THEN** the server cache SHALL be updated without any server restart
+- **AND** `custom-llm` SHALL be listed as a package provider and SHALL produce no row in `GET /api/provider-auth/status`
+
+#### Scenario: Package-loaded providers are not API-key rows
+- **WHEN** the global package load registered `acme-llm` with key `$ACME_API_KEY` on the server runtime and a bridge also reports `acme-llm` as configured from the environment
+- **THEN** neither the runtime fallback nor the bridge catalogue SHALL produce an API-key row for `acme-llm` in `GET /api/provider-auth/status`
+
+#### Scenario: Two processes keep their own catalogues
+- **WHEN** pi process A and pi process B each push `providers_list`
+- **THEN** the bridge catalogue SHALL hold both, and B's push SHALL NOT remove an entry only A reported
+
+#### Scenario: Disconnect drops one process's catalogue
+- **WHEN** pi process A's bridge disconnects while process B stays connected
+- **THEN** entries only A reported SHALL be dropped and B's SHALL remain
 
 ### Requirement: API key masking format
 When displaying a saved API key in the status response, the server SHALL mask the key by showing the first 5 characters, followed by `...`, followed by the last 3 characters. For keys shorter than 12 characters, the server SHALL return `****` instead.
@@ -243,7 +256,7 @@ When the server persists a credential change (`PUT /api/provider-auth/api-key`, 
 
 The server SHALL NOT broadcast `models_refreshed` from any path. The previous design used a global broadcast that wiped every browser's `modelsMap` and re-requested only for the currently-selected session, which left previously-visited sessions in `subscribedRef` with empty dropdowns. The per-session `models_list` channel is self-healing without a wipe (see capability `model-refresh`).
 
-The catalogue cache is a read consumer for `GET /api/provider-auth/status`. Its update on a non-empty `providers_list` arrival is idempotent and unobserved by browsers. An arrival carrying an empty provider list is ignored (see "API key provider registry") and logged once per session at debug level, so a bridge stuck pushing `[]` is diagnosable — the Settings UI re-fetches after each credential write and during sign-in polling. Its invalidation on last-bridge disconnect is reported through the catalogue-availability signal, not through a browser broadcast.
+The catalogue cache is a read consumer for `GET /api/provider-auth/status`. A non-empty `providers_list` arrival replaces that pi process's catalogue and is unobserved by browsers, except that a change in the package providers it reports is broadcast as `package_providers_changed` (see `package-provider-loading`). An arrival carrying an empty provider list is ignored (see "API key provider registry") and logged once per session at debug level, so a bridge stuck pushing `[]` is diagnosable — the Settings UI re-fetches after each credential write and during sign-in polling. Its invalidation on last-bridge disconnect is reported through the catalogue-availability signal, not through a browser broadcast.
 
 #### Scenario: Refresh after API-key write
 - **WHEN** a client writes a new API key via `PUT /api/provider-auth/api-key`
@@ -265,7 +278,7 @@ The catalogue cache is a read consumer for `GET /api/provider-auth/status`. Its 
 
 #### Scenario: providers_list arrival does NOT broadcast
 - **WHEN** the bridge for any session sends a `providers_list` (initial connect, fork, resume, reconnect, content change, or response to `request_providers`)
-- **THEN** the server SHALL overwrite the cached catalogue snapshot via `setCatalogueForSession` when the pushed provider list is non-empty, and SHALL keep the previous snapshot when it is empty
+- **THEN** the server SHALL replace that pi process's cached catalogue via `setCatalogueForSession` when the pushed provider list is non-empty, and SHALL keep its previous catalogue when it is empty
 - **AND** the server SHALL NOT broadcast `models_refreshed` to browsers regardless of whether contents changed
 
 #### Scenario: New session spawn does NOT wipe other sessions' models
@@ -814,7 +827,7 @@ When a stored OAuth credential has an empty or absent `refresh` token (a permane
 
 ### Requirement: Stored OAuth credentials are visible without a registry entry
 
-`GET /api/provider-auth/status` SHALL emit an OAuth row for every `auth.json` entry of `type: "oauth"`, whether or not its id is in the OAuth registry, and `DELETE /api/provider-auth/:provider` SHALL treat such an id as an OAuth row. A row whose id is not in the registry is connected but not re-loginable from the dashboard.
+`GET /api/provider-auth/status` SHALL emit an OAuth row for every `auth.json` entry of `type: "oauth"`, whether or not its id is in the OAuth registry, except an id that is a package provider (see `package-provider-loading`), whose stored credential is reported on its package provider entry instead, and `DELETE /api/provider-auth/:provider` SHALL treat such an id as an OAuth row. A row whose id is not in the registry is connected but not re-loginable from the dashboard.
 
 #### Scenario: Credential written by pi for an unregistered provider
 - **WHEN** `auth.json` holds `some-future-provider: { type: "oauth", ... }` and the registry does not list that id
@@ -823,6 +836,10 @@ When a stored OAuth credential has an empty or absent `refresh` token (a permane
 #### Scenario: Registry failure keeps connected providers visible
 - **WHEN** the registry could not be built (see "OAuth implementation is resolved from the pi runtime dependency") and `auth.json` holds an `anthropic` OAuth credential
 - **THEN** the `anthropic` OAuth row SHALL still appear as connected and SHALL be removable, while `POST /api/provider-auth/start` for `anthropic` returns 400
+
+#### Scenario: Package provider's stored sign-in is not a Connected row
+- **WHEN** `auth.json` holds `acme-llm: { type: "oauth", ... }` and `acme-llm` is a package provider
+- **THEN** `GET /api/provider-auth/status` SHALL NOT list `acme-llm`, and its package provider entry SHALL report a stored credential
 
 ### Requirement: New OAuth ids participate in api-key twin naming
 
@@ -1083,3 +1100,11 @@ When `PUT /api/provider-auth/api-key` stores a key for `google-vertex`, the serv
 #### Scenario: Custom host is not contacted
 - **WHEN** the `google-vertex` `baseUrl` is `https://llm-proxy.example/vertex/v1`
 - **THEN** no check request SHALL be sent and the row SHALL carry `keyCheck: { state: "not_checked" }`
+
+### Requirement: Package-loaded providers stay out of the sign-in registry
+The OAuth provider registry SHALL NOT contain providers registered by the global package load, whenever that load runs relative to the registry being built.
+
+#### Scenario: Package provider with OAuth registered after startup
+- **GIVEN** the global package load registers `acme-llm` with an OAuth handler after the OAuth registry was built
+- **WHEN** a client reads the OAuth provider list
+- **THEN** `acme-llm` SHALL NOT be in it

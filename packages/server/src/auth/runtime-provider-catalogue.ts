@@ -34,6 +34,11 @@ export interface RuntimeCatalogueSource {
 export interface RuntimeCatalogueOptions {
   /** Ids registered from `providers.json`; their rows are the LLM Providers section's. */
   customIds: ReadonlySet<string> | readonly string[];
+  /**
+   * Package provider ids (registered by the global package load): listed only as
+   * package providers, never in the fallback. See change: package-registered-provider-loading.
+   */
+  packageIds?: ReadonlySet<string> | readonly string[];
   /** The caller's single auth.json read. `null` = unparseable → resolve `[]`. */
   authData: AuthData | null;
   env: Readonly<Record<string, string | undefined>>;
@@ -71,7 +76,8 @@ export async function buildRuntimeCatalogue(
     if (opts.authData === null) return [];
     const authData = opts.authData;
     const customIds = new Set(opts.customIds);
-    const providers = source.getProviders();
+    const packageIds = new Set(opts.packageIds ?? []);
+    const providers = source.getProviders().filter((p) => !packageIds.has(p.id));
     return await Promise.all(
       providers.map(async (p): Promise<ProviderInfo> => {
         const info: ProviderInfo = {

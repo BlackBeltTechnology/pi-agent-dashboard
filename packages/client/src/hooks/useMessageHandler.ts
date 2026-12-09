@@ -2107,6 +2107,7 @@ export function useMessageHandler(
 
       case "package_progress":
       case "package_operation_complete":
+      case "package_providers_changed":
         // Dispatch to component-level hooks via custom DOM event
         window.dispatchEvent(new CustomEvent("pi-package-event", { detail: msg }));
         break;

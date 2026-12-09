@@ -290,6 +290,8 @@ export class PackageManagerWrapper {
   private onComplete: CompleteListener | undefined;
   /** Called after successful operation; returns number of sessions reloaded. */
   private reloadSessions: (() => Promise<number>) | undefined;
+  /** Called (not awaited) after a successful operation, AFTER the complete listener. */
+  private requestLoad: ((operationId: string) => void) | undefined;
   private readonly registry: ToolRegistry;
 
   constructor(registry: ToolRegistry = getDefaultRegistry()) {
@@ -306,6 +308,27 @@ export class PackageManagerWrapper {
 
   setReloadSessions(fn: (() => Promise<number>) | undefined) {
     this.reloadSessions = fn;
+  }
+
+  /**
+   * Request a global package provider load after every successful install /
+   * remove / update / move (incl. partial success) / reset. Fired after
+   * `package_operation_complete`, never awaited, so it never delays it.
+   * See change: package-registered-provider-loading.
+   */
+  setLoadRequester(fn: ((operationId: string) => void) | undefined) {
+    this.requestLoad = fn;
+  }
+
+  /** Emit the one completion event, then (on success) request a provider load. */
+  private complete(result: OperationResult): void {
+    this.onComplete?.(result);
+    if (!result.success || !this.requestLoad) return;
+    try {
+      this.requestLoad(result.operationId);
+    } catch (err) {
+      console.error("[package-manager] package provider load request failed:", err);
+    }
   }
 
   isBusy(): boolean {
@@ -584,7 +607,7 @@ export class PackageManagerWrapper {
       // either — executeMove emits a single composite "move" event.
       if (!moveId) {
         this.busy = false;
-        this.onComplete?.(result);
+        this.complete(result);
       }
     }
   }
@@ -653,7 +676,7 @@ export class PackageManagerWrapper {
       }
     } finally {
       this.busy = false;
-      this.onComplete?.(result);
+      this.complete(result);
     }
   }
 
@@ -796,7 +819,7 @@ export class PackageManagerWrapper {
       }
     } finally {
       this.busy = false;
-      this.onComplete?.(result);
+      this.complete(result);
     }
   }
 }

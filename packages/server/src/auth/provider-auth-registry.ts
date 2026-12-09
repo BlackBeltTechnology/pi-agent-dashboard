@@ -25,15 +25,10 @@
  * collapse-model-proxy-onto-modelruntime (D6: one runtime, one failure domain).
  */
 
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { readPiPackageVersion } from "../pi/pi-package-dir.js";
 import type { OAuthLoginFlow, OAuthRegistryEntry } from "./pi-oauth-types.js";
 import { applyRadiusOverride, setAgentDirSource } from "./radius-override.js";
 import type { RuntimeCatalogueSource } from "./runtime-provider-catalogue.js";
-
-/** Package the runtime comes from (version diagnostics only). */
-const PI_PACKAGE = "@earendil-works/pi-coding-agent";
 
 /**
  * Which pane the Add-provider dialog opens first. A HINT, not a fact: the pane
@@ -140,7 +135,37 @@ let snapshotError: string | null = null;
  * See change: add-radius-provider-login (D2).
  */
 export function getOAuthRegistry(): OAuthRegistryEntry[] {
-  return applyRadiusOverride(snapshot);
+  return withoutPackageProviders(applyRadiusOverride(snapshot));
+}
+
+/** Package provider ids, INJECTED by `server.ts` (`auth/` does not import `model-proxy/`). */
+export interface PackageProviderIdsSource {
+  /** Names the global package load applied on the server runtime. */
+  loaderOwned(): ReadonlySet<string>;
+  /** Loader-owned ∪ session-reported (folder) provider ids. */
+  all(): ReadonlySet<string>;
+}
+
+let packageIdsSource: PackageProviderIdsSource | undefined;
+
+/**
+ * Wire (or clear) the package provider ids. Read on every call, so a provider the
+ * load registers after the registry was built is still filtered.
+ * See change: package-registered-provider-loading (D4.8, D6).
+ */
+export function setPackageProviderIdsSource(source: PackageProviderIdsSource | undefined): void {
+  packageIdsSource = source;
+}
+
+/** Every package provider id (empty when not wired). Package providers get no Connected / API-key row. */
+export function getPackageProviderIds(): ReadonlySet<string> {
+  return packageIdsSource?.all() ?? new Set();
+}
+
+/** Drop loader-owned providers: a package's sign-in is never run by the dashboard (D5). */
+export function withoutPackageProviders(entries: OAuthRegistryEntry[]): OAuthRegistryEntry[] {
+  const owned = packageIdsSource?.loaderOwned();
+  return owned && owned.size > 0 ? entries.filter((e) => !owned.has(e.id)) : entries;
 }
 
 /**
@@ -157,34 +182,13 @@ function setRegistry(entries: OAuthRegistryEntry[], error: string | null): void 
 }
 
 /**
- * Best-effort resolved pi-coding-agent version for the failure message.
- *
- * Deliberately a `node_modules` walk rather than `import.meta.resolve`: the
- * server is jiti-loaded, and jiti's non-file module URLs make the ESM resolver
- * unusable (see `scripts/__tests__/jiti-cjs-transpile-safety.test.mjs`). The
- * package's own `package.json` is not in its exports map, so `require.resolve`
- * cannot reach it either. Returns `unknown` when nothing is found — the version
- * is a diagnostic, never a gate.
+ * Best-effort resolved pi-coding-agent version for the failure message, read
+ * from the tool registry's `pi-coding-agent` resolution (the install the server
+ * actually loads). Returns `unknown` when nothing is found — the version is a
+ * diagnostic, never a gate. See change: package-registered-provider-loading (D3).
  */
 export function resolveVersionFallback(): string {
-  try {
-    let dir = path.dirname(fileURLToPath(import.meta.url));
-    for (let depth = 0; depth < 8; depth += 1) {
-      const pkgJson = path.join(dir, "node_modules", PI_PACKAGE, "package.json");
-      if (fs.existsSync(pkgJson)) {
-        const parsed = JSON.parse(fs.readFileSync(pkgJson, "utf8")) as {
-          version?: string;
-        };
-        if (typeof parsed.version === "string" && parsed.version) return parsed.version;
-      }
-      const parent = path.dirname(dir);
-      if (parent === dir) break;
-      dir = parent;
-    }
-  } catch {
-    /* fall through to unknown */
-  }
-  return "unknown";
+  return readPiPackageVersion() ?? "unknown";
 }
 
 export interface OAuthRegistryInitDeps {

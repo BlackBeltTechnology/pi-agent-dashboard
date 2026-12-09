@@ -17,7 +17,10 @@ import os from "node:os";
 import path from "node:path";
 import Fastify from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { InternalRegistry } from "../model-proxy/internal-registry.js";
 import { registerModelsIntrospectionRoute } from "../routes/models-introspection-routes.js";
+import { fakeModelRuntime } from "../test-support/fake-model-runtime.js";
+import { makeFakeLoader } from "../test-support/fake-pi-extensions.js";
 import { createTestServer, type TestServerHandle } from "../test-support/test-server.js";
 
 // ── Fake registry ──────────────────────────────────────────────────────────
@@ -172,5 +175,58 @@ describe("GET /api/models name pass-through", () => {
     const body = JSON.parse((await app.inject({ method: "GET", url: "/api/models" })).body);
     expect(body.data[0].name).toBe("Claude Sonnet 5.5");
     expect("name" in body.data[1]).toBe(false);
+  });
+});
+
+// ── Global package provider listed with no session (test-plan #E1) ───────────
+// A loader over the fake pi (test-support/fake-pi-extensions) loads P-acme; the
+// registry (over a fake runtime) applies it; no bridge is involved. See change: package-registered-provider-loading.
+describe("GET /api/models — global package provider (#E1)", () => {
+  it("lists exactly the 3 acme-llm models with ACME_API_KEY set and no bridge", async () => {
+    let registry: InternalRegistry | null = null;
+    const { loader } = makeFakeLoader(
+      {
+        packages: [
+          {
+            source: "npm:@acme/pi-provider",
+            path: "/fake/acme/index.ts",
+            factory: (api) =>
+              api.registerProvider("acme-llm", {
+                baseUrl: "https://acme.test/v1",
+                apiKey: "$ACME_API_KEY",
+                api: "openai-completions",
+                models: [{ id: "acme-m1" }, { id: "acme-m2" }, { id: "acme-m3" }],
+              }),
+          },
+        ],
+      },
+      {
+        reconcile: async () => registry?.reconcilePackages(),
+        getApplyStates: () => registry?.getPackageApplyStates() ?? [],
+        log: () => {},
+      },
+    );
+    registry = new InternalRegistry(fakeModelRuntime({ anthropic: ["claude-x"] }) as never, {} as never, {
+      readProviders: () => ({}),
+      readModels: () => [],
+      readAuth: () => ({}),
+      readBlocks: () => ({}),
+      discoverCustomProviders: async () => [],
+      env: { ACME_API_KEY: "k" },
+      packageProviders: loader,
+    });
+
+    await loader.requestRun({ trigger: "startup" });
+
+    const app = Fastify({ logger: false });
+    registerModelsIntrospectionRoute(app, { getRegistry: async () => registry });
+    await app.ready();
+    const body = JSON.parse((await app.inject({ method: "GET", url: "/api/models" })).body);
+    await app.close();
+    expect(body.data.map((r: { id: string }) => r.id).sort()).toEqual([
+      "acme-llm/acme-m1",
+      "acme-llm/acme-m2",
+      "acme-llm/acme-m3",
+    ]);
   });
 });

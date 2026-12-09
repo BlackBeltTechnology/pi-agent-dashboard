@@ -11,7 +11,7 @@ First-run setup flow (start page + `/setup`). All state is DERIVED live; nothing
 | `ReadyStep.tsx` | Ready: rows ticked only when verified; fix buttons (Connect/Test, Choose, Add folder, Pair); "Start your first session" → `env.startSession(cwd)`. |
 | `SetupFlow.tsx` | Container: step machine, Back/Skip for now/Continue/Restart now, Welcome Continue writes `presetToPartial` only when it differs (From anywhere without sign-in keeps `tunnel.enabled` off + sign-in notice; bindHost change → "Restart now" via `POST /api/restart`). Takes `state` from the owner. |
 | `SetupIndicator.tsx` | `role="progressbar"` "Setup progress", one segment per step (done green, current accent, skipped amber), "Get started k of 3 · <step>" + "Saved. You can close this page and come back." |
-| `setup-api.ts` | `fetchSetupConfig`, `putSetupConfig`, `fetchStoredProviders`, `probeProvider`, `saveTestedCredential`, `TEST_TIMEOUT_MS` (15 s). |
+| `setup-api.ts` | `fetchSetupConfig`, `putSetupConfig`, `fetchStoredProviders`, `probeProvider`, `saveTestedCredential`, `TEST_TIMEOUT_MS` (15 s). `fetchStoredProviders` also lists package providers with `storedCredential`. See change: package-registered-provider-loading. |
 | `setup-env-store.ts` | Module store App publishes (`publishSetupEnv`): pinned, workspace folder count, `firstFolder`, `pinFolder`, `startSession`. `useSetupEnv`, `hasProjectFolder`. |
 | `setup-model.ts` | Pure: `buildStepPlan`, `nextSetupStep`, `isSetupFinished`, `setupDoneCount`, `isStepDone`, `indicatorTitle`, `parseSetupStep`, `defaultModelResolves`, `COUNTED_STEPS`/`SETUP_TOTAL` (3). |
 | `setup-providers.ts` | The six provider cards, probe base URL/api per key provider. |

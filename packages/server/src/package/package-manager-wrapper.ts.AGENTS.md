@@ -14,3 +14,5 @@ Adds `reset(ResetRequest{source,publishedSource,scope,cwd?})` \u2192 `resetId`, 
 ## add-package-health-cleanup
 
 Adds public `invalidateAllPackageManagers()` — clears `pmCache` + `pmPending`. Call after out-of-band `settings.json` rewrite so a later install/remove cannot write a stale `packages[]` back. See change: add-package-health-cleanup.
+
+Adds `setLoadRequester(fn(operationId))`; private `complete(result)` emits `onComplete` THEN (success only, incl. move/reset partial success) calls the requester, not awaited — `package_operation_complete` never delayed. server.ts wires it to `PackageProviderLoader.requestRun({trigger:"package_operation",operationIds:[id]})`. See change: package-registered-provider-loading.
