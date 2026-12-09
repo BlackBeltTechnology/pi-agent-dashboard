@@ -16,6 +16,18 @@ The `@blackbelt-technology/pi-dashboard-ticket-cycle-extension` package SHALL re
 - **WHEN** `ticket_search` is called with a filter on the field `title`
 - **THEN** the result SHALL be a validation error naming `title`
 
+### Requirement: Result limit
+
+`ticket_search` SHALL accept an optional numeric `limit` (default 10) and SHALL clamp it to `[1, 50]` after truncating to an integer; a non-finite value SHALL fall back to 10. The limit SHALL never be rejected.
+
+#### Scenario: Limit clamped
+- **WHEN** `limit` is 0, 51 or 7.9
+- **THEN** at most 1, 50 or 7 tickets SHALL be returned
+
+#### Scenario: Limit absent
+- **WHEN** no `limit` is given
+- **THEN** at most 10 tickets SHALL be returned
+
 ### Requirement: Filter values are validated
 
 Filter values SHALL be validated per field type: `rank` numeric, `created`/`updated`/`resolved` strict `YYYY-MM-DD`, `in` with a non-empty `values`, `exists` with a boolean value (default `true`), `gte`/`lte` only on `rank` and the date fields. A violation SHALL be a validation error naming the field; no search SHALL run. A value of a config-backed field that `config.yaml` does not define SHALL produce a warning, not an error.
@@ -52,6 +64,10 @@ Filter values SHALL be validated per field type: `rank` numeric, `created`/`upda
 - **WHEN** the root has no `tickets/config.yaml`
 - **THEN** the result SHALL state that no tickets tree exists and SHALL NOT error
 
+#### Scenario: TIX_ROOT selects the tree
+- **WHEN** the pi process has `TIX_ROOT=<dir>` and `<dir>/tickets/config.yaml` exists, whether or not `<dir>` or the session cwd is in a git repository
+- **THEN** `ticket_search` SHALL search `<dir>/tickets/` with the folders `tix` lists in root mode, and the result SHALL name the root and that it came from `TIX_ROOT`
+
 ### Requirement: Same index, same freshness
 
 `ticket_search` SHALL query the existing kb index of the tickets root through the kb library, create no second index, and refresh an existing index before the query with the same bounded freshness wait as `kb_search`, reporting the same stale and building status lines. It SHALL never start a first index build or a forced source rebuild.
@@ -76,8 +92,8 @@ Filter values SHALL be validated per field type: `rank` numeric, `created`/`upda
 - **WHEN** any configured source's index gate is stale (engine, schema or config changed), including a source that does not cover `tickets/`
 - **THEN** `ticket_search` SHALL start no reindex pass, SHALL NOT migrate the database, and SHALL return results with the stale line and the rebuild hint
 
-#### Scenario: After tix init changed the facet config
-- **WHEN** `tix init` rewrote `frontmatter.facetKeys` and no rebuild has run
+#### Scenario: After the kb facet config changed
+- **WHEN** `frontmatter.facetKeys` in `knowledge_base.json` changed and no rebuild has run
 - **THEN** `ticket_search` SHALL report the rebuild hint instead of refreshing
 
 #### Scenario: Invalid kb config
@@ -160,6 +176,22 @@ When a filter leaves at most 400 tickets, the search SHALL be restricted to thos
 - **WHEN** the pool is full and the page's worst weighted score beats the outside bound
 - **THEN** `truncated` SHALL NOT be set
 
+### Requirement: Tickets config
+
+`ticket_search` SHALL read `tickets/config.yaml` of the tickets root, parse it as YAML 1.2 and validate it against the format core's bundled schema for the version it declares. A config that does not parse, fails its schema or declares a version the core does not bundle SHALL produce a non-error result naming the problem, and no search SHALL run.
+
+#### Scenario: Config is not valid YAML
+- **WHEN** `tickets/config.yaml` does not parse
+- **THEN** the result SHALL say the tickets config is invalid, name `tickets/config.yaml` and `tix validate`, and SHALL NOT error
+
+#### Scenario: Config fails its schema
+- **WHEN** `tickets/config.yaml` parses but fails `ticket/config@1` (for example an unknown top-level key)
+- **THEN** the result SHALL say the tickets config is invalid and name the first schema error
+
+#### Scenario: Config version too new
+- **WHEN** `tickets/config.yaml` declares a config version the format core does not bundle
+- **THEN** the result SHALL say the config version is newer than the tool supports
+
 ### Requirement: Weighting from search_weights
 
 The order SHALL be the kb score multiplied by the first matching `tickets/config.yaml` `search_weights` factor (unmatched 1.0), ascending. Weights SHALL only demote: a closed ticket SHALL still be returned when nothing open matches better.
@@ -190,7 +222,7 @@ Ticket text in results SHALL be presented as untrusted data: the tool descriptio
 
 ### Requirement: Doctrine
 
-`ticket_handling` SHALL declare a prompt snippet and a guideline routing "find a ticket or ask about ticket state" to `ticket_handling` with `ticket_search`, stating that this takes precedence over the generic "kb_search first" rule for ticket questions. The tickets guide template SHALL contain the same routing.
+`ticket_handling` SHALL declare a prompt snippet and a guideline routing "find a ticket or ask about ticket state" to `ticket_handling` with `ticket_search`, stating that this takes precedence over the generic "kb_search first" rule for ticket questions. The tickets guide template's routing row is owned by `add-ticket-common-format` (requirement "Guide warns about DOX").
 
 #### Scenario: Guideline present
 - **WHEN** an agent run starts with `ticket_handling` active
@@ -206,16 +238,28 @@ On a 6.3k-ticket corpus, `ticket_search` excluding the freshness wait SHALL have
 
 ### Requirement: Stop and timeout
 
-When the call is aborted or exceeds the query timeout, `ticket_search` SHALL return a cancelled or timeout result within 500 ms and request termination of its query worker; no query SHALL run on the session thread unless kb's in-process kill switch is set. The extension SHALL release its stores and worker on session shutdown.
-
-#### Scenario: Worker crash
-- **WHEN** the query worker crashes
-- **THEN** the result SHALL be a retrieval-failed line and no query SHALL run on the session thread
+`ticket_search` SHALL run its query on kb's shared process-wide query worker host, without changing kb. When the call is aborted or exceeds the query timeout, it SHALL return a cancelled or timeout result within 500 ms. On session shutdown the extension SHALL close its stores and cancel only its own session's queries on the shared host.
 
 #### Scenario: Abort mid-query
 - **WHEN** the call is aborted while the query runs
 - **THEN** a cancelled result SHALL be returned within 500 ms and the session thread SHALL not be blocked
 
+#### Scenario: Session shutdown leaves other queries running
+- **WHEN** a session with a running `ticket_search` shuts down while another session's query runs on the shared host
+- **THEN** only the first session's query SHALL be cancelled and the other SHALL complete
+
+### Requirement: In-process fallback like kb
+
+When the query worker is unavailable (kb's `KB_QUERY_WORKER=0` kill switch, a load, spawn or start failure, or three worker crashes in the process), `ticket_search` SHALL run the query in-process through the shared host's fallback, like `kb_search`, and the host's warning SHALL be logged once per process. A query whose worker crashed SHALL be retried once on a fresh worker and SHALL never be re-run on the session thread.
+
 #### Scenario: Worker cannot start
 - **WHEN** the query worker fails to start
-- **THEN** the result SHALL say `ticket_search` is unavailable and why
+- **THEN** the query SHALL run in-process and return results, and a warning naming the reason SHALL be logged once per process
+
+#### Scenario: Worker crash
+- **WHEN** the query worker crashes during a query and the retry on a fresh worker crashes too
+- **THEN** the result SHALL be a retrieval-failed line and that query SHALL NOT run on the session thread
+
+#### Scenario: Repeated crashes disable the worker
+- **WHEN** the worker has crashed three times in the process and a later query runs
+- **THEN** that query SHALL run in-process and return results

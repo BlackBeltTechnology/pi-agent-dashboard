@@ -2,4 +2,4 @@ blocked_by:
   - change: add-ticket-common-format
     reason: "consumes the pi-dashboard-ticket-cycle format core (folder-state reader, condition evaluator, searchWeight), the tickets/config.yaml search_weights schema and the guide template; package split (ticket-cycle vs ticket-cycle-extension) decided there"
   - change: ticket-handler-cli
-    reason: "this change extracts tix's root resolution and tracked-folder enumeration (src/cli) into pi-dashboard-ticket-cycle ./repo so ticket_search and tix list share them (T1); tix init / tix migrate write the kb facetKeys (T6)"
+    reason: "this change extracts tix's root resolution and tracked-folder enumeration (src/cli) into pi-dashboard-ticket-cycle ./repo so ticket_search and tix list share them (T1)"
