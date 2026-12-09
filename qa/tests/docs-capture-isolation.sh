@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Test: docs screenshot capture never reads the host ~/.pi and never touches a
-# shared e2e harness (test-plan #X6, #X8). See change: add-end-user-docs.
+# Test: docs frame capture never reads the host ~/.pi and never touches a
+# shared e2e harness (test-plan #X6, #X8, #E40). See changes: add-end-user-docs,
+# add-public-docs-animated-tutorials.
 #
 # Maintainer-run from a repo checkout (needs docker + git-lfs); NOT in the VM
 # run-all.sh list. SKIP (exit 0) without docker.
@@ -13,13 +14,13 @@ command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1 || { echo "SKIP
 
 # Capture promotes into the committed tree; put it back afterwards.
 BACKUP="$(mktemp -d)"
-cp -R "$PKG/public/screenshots" "$BACKUP/screenshots"
-cp "$PKG/src/shots-manifest.json" "$BACKUP/shots-manifest.json"
+[ -d "$PKG/frames" ] && cp -R "$PKG/frames" "$BACKUP/frames"
 FAKE_HOME="$(mktemp -d)"
 STARTED_E2E=0
+START_MARK="$(mktemp)"
 cleanup() {
-  rm -rf "$PKG/public/screenshots" && cp -R "$BACKUP/screenshots" "$PKG/public/screenshots"
-  cp "$BACKUP/shots-manifest.json" "$PKG/src/shots-manifest.json"
+  rm -rf "$PKG/frames"
+  [ -d "$BACKUP/frames" ] && cp -R "$BACKUP/frames" "$PKG/frames"
   chmod -R u+rwx "$FAKE_HOME" 2>/dev/null || true
   if [ "$STARTED_E2E" = "1" ]; then (cd "$REPO" && docker/test-down.sh >/dev/null 2>&1 || true); fi
 }
@@ -59,6 +60,13 @@ fi
 if grep -q "HOST-SECRET" "$LOG"; then echo "FAIL (#X6): host session content reached the run"; exit 1; fi
 [ "$STATUS" = "0" ] || { echo "FAIL: capture failed for a non-~/.pi reason (see $LOG)"; tail -20 "$LOG"; exit 1; }
 echo "PASS (#X6): no host ~/.pi access"
+
+# ── E40: frames were written (the run promoted a manifest and at least one frame) ──
+[ -f "$PKG/frames/manifest.json" ] && [ "$PKG/frames/manifest.json" -nt "$START_MARK" ] \
+  || { echo "FAIL (#E40): capture wrote no frames/manifest.json"; exit 1; }
+[ -n "$(find "$PKG/frames" -name '*.html' -newer "$START_MARK" | head -1)" ] \
+  || { echo "FAIL (#E40): capture wrote no frame files"; exit 1; }
+echo "PASS (#E40): frames written"
 
 # ── X8: the shared e2e harness is untouched and still running ─────────────
 AFTER="$(snapshot)"

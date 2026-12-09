@@ -1,0 +1,38 @@
+---
+title: "Default model, roles & model proxy"
+description: "Give each job a model, edit a provider, and let other tools use your dashboard's models."
+---
+
+import Frame from '../../../components/Frame.astro';
+
+## What it does
+
+The **Models** group of Settings has three pages. **Providers** connects the AI services pi can use. **Default model & roles** chooses the model pi uses unless something asks for another one, plus its thinking level. Instead of naming a model everywhere, agents, flows and skills ask for a **role** such as `@fast`; the same page decides which model answers each role, so changing it once re-routes every place that uses it. **Model proxy** shares your connected models with other apps.
+
+<Frame name="settings-roles" alt="The Default model & roles page with the default model, thinking level and the Roles section" />
+
+## How to use it
+
+1. Open Settings and choose **Default model & roles** under *Models*.
+2. Pick the **Default model** and **Thinking level**. A resumed session keeps the model it started with.
+3. Under **Roles**, assign a model to a role with **+ Add custom role**. Until you assign one, the page says no roles are assigned and every role uses the default model.
+4. Click **+ Save current as preset** to keep the current assignments so you can bring them back later. Saved presets are listed next to **Presets**.
+5. Click **Save** in the bar that appears at the bottom.
+
+### Edit a provider
+
+On **Providers**, every provider row has an **Edit** button. For a provider you signed in to, the dialog shows who is signed in and when it expires, and offers **Sign in again** and **Sign Out**. **Advanced** holds extra options, and **Save** applies your changes. To add a new provider, use **Add provider** — see [Providers & health](/docs/mobile-sharing-settings/providers-health/).
+
+<Frame name="settings-provider-edit" alt="The Edit dialog for a signed-in provider with Sign in again, Sign Out, Advanced, Cancel and Save" />
+
+### Share your models with other tools
+
+On **Model proxy**, **Share models with other apps** gives editors, scripts and other tools one address that uses your own providers. It shows an **OpenAI-style address** and an **Anthropic-style address**, each with a **Copy** button. Requests that name no model use the default model; **Open in Models** takes you to where you change it. Under **Advanced** you can set an extra port and a different default for the proxy. **Access keys for apps** lists the keys other tools use; **New app key** creates one and **Revoke** removes it. Further down, **Preferred models** sets an ordered fallback list and **Model aliases** maps a short name to a full model name.
+
+<Frame name="settings-api-proxy" alt="The Model proxy page with the sharing switch, the two addresses, the default model, Advanced and the access keys" />
+
+## Good to know
+
+- Credentials you change apply to running sessions straight away.
+- A new app key is shown only once when you create it, so copy it then. Keep keys private and revoke a key you no longer need.
+- Turn **Share models with other apps** off to stop other apps connecting; your other proxy settings are kept.

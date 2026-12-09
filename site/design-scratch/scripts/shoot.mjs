@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { existsSync } from "node:fs";
+import { mkdir } from "node:fs/promises";
 /**
  * Screenshot + layout-audit driver for the static site.
  *
@@ -25,9 +27,7 @@
  * shipped at some point.
  */
 import { createRequire } from "node:module";
-import { mkdir } from "node:fs/promises";
-import { existsSync } from "node:fs";
-import { dirname, join, resolve as pathResolve } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
@@ -57,7 +57,8 @@ const BASE = arg("base", "http://localhost:8791");
 const PAGE = arg("page", "index.html");
 const OUT = arg("out", "/tmp/mockup-shots");
 const THEMES = list("themes", "dark,light");
-const WIDTHS = list("widths", "390,1440").map(Number);
+// --audit defaults to the four widths the header audit is specified at (F20).
+const WIDTHS = list("widths", has("audit") ? "360,390,768,1440" : "390,1440").map(Number);
 const SECTIONS = list("sections", "hero,control,features,download,install,faq");
 const AUDIT_ONLY = has("audit");
 const CHECK_LINKS = has("links");
@@ -87,6 +88,45 @@ for (const theme of THEMES) {
     await page.waitForTimeout(SETTLE);
 
     const audit = await page.evaluate(() => {
+      // Header audit (change add-public-docs-animated-tutorials, test-plan F20).
+      // Two things the header has regressed on: .tt is overflow:hidden, so a
+      // flex row that runs short squeezes it and silently CLIPS a theme
+      // segment (no scrollbar, no overflow number); and the Docs link must
+      // survive every width. Measured, not eyeballed:
+      //  - tt: every segment fully inside the box, box width == sum of the
+      //    segments + its 2px border (its intrinsic width), scrollWidth fits.
+      //  - docs: rendered (not display:none), inside the viewport, outside
+      //    <nav> (which is hidden <=720px), and actually takes focus.
+      // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: audit driver: one linear pass of independent page checks per viewport
+      const headerAudit = () => {
+        const problems = [];
+        const tt = document.querySelector("#tt");
+        const segs = tt ? [...tt.querySelectorAll("button")] : [];
+        if (!tt || segs.length !== 3) problems.push(`tt: expected 3 options, found ${segs.length}`);
+        else {
+          const box = tt.getBoundingClientRect();
+          const intrinsic = segs.reduce((w, b) => w + b.getBoundingClientRect().width, 0) + 2;
+          if (Math.abs(box.width - intrinsic) > 1) problems.push(`tt: width ${box.width.toFixed(1)} != intrinsic ${intrinsic.toFixed(1)}`);
+          if (tt.scrollWidth > tt.clientWidth) problems.push(`tt: clipped ${tt.scrollWidth - tt.clientWidth}px`);
+          for (const b of segs) {
+            const r = b.getBoundingClientRect();
+            if (r.width < 1 || r.left < box.left - 0.5 || r.right > box.right + 0.5)
+              problems.push(`tt: option "${b.dataset.mode}" not fully visible`);
+          }
+        }
+        const docs = document.querySelector('header a[href="https://pi-dashboard.dev/docs/"]');
+        if (!docs) problems.push("docs: link missing from header");
+        else {
+          const r = docs.getBoundingClientRect();
+          if (getComputedStyle(docs).display === "none" || r.width < 1) problems.push("docs: not rendered");
+          else if (r.left < 0 || r.right > window.innerWidth) problems.push("docs: outside viewport");
+          if (docs.closest("nav")) problems.push("docs: inside <nav>");
+          docs.focus();
+          if (document.activeElement !== docs) problems.push("docs: not focusable");
+          docs.blur();
+        }
+        return problems;
+      };
       const de = document.documentElement;
       const nav = document.querySelector(".nav");
       const header = document.querySelector("header");
@@ -102,6 +142,7 @@ for (const theme of THEMES) {
         headerPosition: header ? getComputedStyle(header).position : "none",
         deadAnchors: anchors,
         brokenImages: images,
+        header: headerAudit(),
       };
     });
 
@@ -120,6 +161,7 @@ for (const theme of THEMES) {
       audit.navOverflowPx > 1 ||
       audit.deadAnchors.length > 0 ||
       audit.brokenImages.length > 0 ||
+      audit.header.length > 0 ||
       errors.length > 0 ||
       headerTop !== 0;
 
@@ -129,6 +171,7 @@ for (const theme of THEMES) {
         `overflow ${audit.docOverflowPx}/${audit.navOverflowPx}  ` +
         `header ${audit.headerPosition}@${headerTop}  ` +
         `dead ${audit.deadAnchors.length}  broken-img ${audit.brokenImages.length}  ` +
+        `hdr ${audit.header.length ? audit.header.join("; ") : "tt+docs ok"}  ` +
         `${errors.length ? `ERR ${errors.join(" | ")}` : "no-errors"}`,
     );
 

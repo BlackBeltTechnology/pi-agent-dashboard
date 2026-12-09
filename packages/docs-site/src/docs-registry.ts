@@ -9,6 +9,11 @@
  * See change: add-end-user-docs (design.md Decisions 3–4).
  */
 
+import { WAVE2 } from "./features/index.ts";
+// Value imports use the explicit `.ts` extension: `capture/run.mjs` loads this file under plain node.
+import { CARD, FIXTURE_GIT, folder, HEADER, openFirstSession } from "./features/shared.ts";
+import { framePath } from "./frames-manifest.ts";
+
 export type Category =
   | "getting-started"
   | "sessions"
@@ -52,7 +57,8 @@ export type Step =
   /** Focus + keyboard.type (e.g. xterm). */
   | { type: Loc; text: string }
   | { press: string }
-  | { waitFor: Loc }
+  /** Optional `timeout` (ms) for slow transitions such as a session spawn; default 8 s. */
+  | { waitFor: Loc; timeout?: number }
   /** Element text matches `pattern` (regex source). */
   | { waitForText: Loc; pattern: string }
   /** Click `open` only when `ensureOpen` is not visible — never a blind toggle. */
@@ -62,6 +68,31 @@ export type Step =
   | { settle: number }
   /** Idempotent: write a fixed marker into a tracked fixture file. */
   | { dirty: string };
+
+/**
+ * Seed state a harness boots into (design D3). `default` = today's 5 sessions;
+ * `first-run*` start empty; `plugin:<id>` carries boot-time env for one plugin.
+ */
+export type SeedProfile = "default" | "first-run" | "first-run-project" | `plugin:${string}`;
+
+/** One captioned step of a walk (design D2): record `target`, then run `do`. */
+interface WalkStep {
+  /** End-user caption; non-empty. Also rendered as a real `<li>`. */
+  caption: string;
+  /** The element the pointer moves to / the ring marks. */
+  target: Loc;
+  /** Interactions that perform the step; may be empty for an observation step. */
+  do: Step[];
+}
+
+/** Animated walkthrough declared on a `view` target (design D2). */
+interface Walk {
+  /** Harness profile; default `default`. */
+  seed?: SeedProfile;
+  steps: WalkStep[];
+  /** Caption of the final outcome frame; required. */
+  outcome: string;
+}
 
 export interface ShotTarget {
   /** Unique across the registry; output filename stem. */
@@ -78,6 +109,16 @@ export interface ShotTarget {
   openVia?: Step[];
   /** Default: both. */
   viewports?: ViewportId[];
+  /** Animated walk; `view` targets only. See change: add-public-docs-animated-tutorials. */
+  walk?: Walk;
+  /** Harness profile for a still target (a walk's own `seed` wins); default `default`. */
+  seed?: SeedProfile;
+  /** Inventory ids this target covers (routes, dialogs, settings, plugin pages, commands). */
+  covers?: string[];
+  /** Package directory name of the plugin that owns the surface (`flows-plugin`, never bare `flows`). */
+  plugin?: string;
+  /** Canvas test ids safe to record as a `data:` image; every other canvas becomes a placeholder. */
+  safeCanvases?: string[];
 }
 
 export interface FeatureNode {
@@ -109,12 +150,21 @@ export function isInternalCapability(spec: string): boolean {
   return INTERNAL_CAPABILITIES.includes(spec) || spec.endsWith("-decomposition");
 }
 
-export const FIXTURE_GIT = "/fixtures/sample-git";
-const folder = (sub: string): string => `{folder:${FIXTURE_GIT}:${sub}}`;
+export { FIXTURE_GIT };
 
-const HEADER: Loc = { testid: "header-app-bar" };
-const CARD: Loc = { testid: "session-card-desktop" };
-const openFirstSession: Step[] = [{ click: CARD }];
+// ── Wave-1 walk building blocks (change: add-public-docs-animated-tutorials, D15) ──
+/** The "Workspace" pill inside the folder actions menu (its own test id is passed down as a call argument). */
+const WORKSPACE_MENU_BUTTON: Loc = { css: `[data-testid="folder-actions-menu-panel-${FIXTURE_GIT}"] button:has-text("Workspace")` };
+/** A new session registers over the bridge; in a fresh non-git folder that takes well over the default 8 s. */
+const SPAWN_WAIT_MS = 45_000;
+const COMPOSER_TEXT: Loc = { css: "[data-testid=composer-input-row] textarea" };
+const START_SESSION_STEP = {
+  caption: "Start a new session in your project folder",
+  target: { testid: "folder-spawn-session-btn" } as Loc,
+  do: [{ click: { testid: "folder-spawn-session-btn" } }, { waitFor: { testid: "composer-card" }, timeout: SPAWN_WAIT_MS }, { settle: 600 }] as Step[],
+};
+const CHAT_LOG: Loc = { testid: "chat-scroll-container" };
+
 
 export const REGISTRY: FeatureNode[] = [
   // ── Getting Started ────────────────────────────────────────────────────
@@ -126,7 +176,77 @@ export const REGISTRY: FeatureNode[] = [
   {
     id: "first-run", title: "First-run setup", category: "getting-started",
     specs: ["first-run-wizard", "landing-page-onboarding"],
-    blurb: "A short guided setup the first time you open the dashboard.", shots: [],
+    blurb: "A short guided setup the first time you open the dashboard.",
+    shots: [
+      {
+        name: "first-run-pick-model", kind: "view", route: "/", ready: { testid: "setup-model" }, viewports: ["desktop"], covers: ["route:/setup"],
+        walk: {
+          seed: "first-run",
+          steps: [
+            {
+              caption: "Open the model list to choose the model new sessions start with",
+              target: { testid: "model-selector-button" },
+              do: [{ click: { testid: "model-selector-button" } }, { waitFor: { testid: "model-dropdown" } }, { settle: 500 }],
+            },
+            {
+              caption: "Pick a model from the list",
+              target: { css: "[data-testid=model-row] >> nth=0" },
+              do: [{ click: { css: "[data-testid=model-row] >> nth=0" } }, { waitFor: { testid: "setup-model-picked" } }, { settle: 500 }],
+            },
+            {
+              caption: "Press Continue",
+              target: { testid: "setup-continue" },
+              do: [{ click: { testid: "setup-continue" } }, { waitFor: { testid: "setup-folder" } }, { settle: 600 }],
+            },
+          ],
+          outcome: "Your default model is saved. The next step is choosing a project folder.",
+        },
+      },
+      {
+        name: "first-run-add-folder", kind: "view", route: "/?setup=folder", ready: { testid: "setup-folder" }, viewports: ["desktop"],
+        walk: {
+          seed: "first-run",
+          steps: [
+            {
+              caption: "Press Choose folder to pick the project you want to work on",
+              target: { testid: "setup-choose-folder" },
+              do: [{ click: { testid: "setup-choose-folder" } }, { waitFor: { testid: "pin-directory-dialog" } }, { settle: 800 }],
+            },
+            {
+              caption: "Type the folder's location, or browse to it",
+              target: { css: "[data-testid=pin-directory-dialog] input >> nth=0" },
+              do: [{ fill: { css: "[data-testid=pin-directory-dialog] input >> nth=0" }, text: "/fixtures/sample-git/" }, { settle: 800 }],
+            },
+            {
+              caption: "Press Select",
+              target: { text: "Select", within: "pin-directory-dialog" },
+              do: [{ click: { text: "Select", within: "pin-directory-dialog" } }, { waitForText: { testid: "setup-folder-path" }, pattern: "sample-git" }, { settle: 500 }],
+            },
+            {
+              caption: "Press Add folder",
+              target: { testid: "setup-add-folder" },
+              do: [{ click: { testid: "setup-add-folder" } }, { waitFor: { testid: "setup-allowed" } }, { settle: 600 }],
+            },
+          ],
+          outcome: "The folder is added as a working folder. Setup moves on to starting your first session.",
+        },
+      },
+      {
+        name: "first-run-start-session", kind: "view", route: "/?setup=ready", ready: { testid: "setup-start" }, viewports: ["desktop"],
+        walk: {
+          seed: "first-run-project",
+          steps: [
+            { caption: "Check the summary: provider, default model and folder", target: { testid: "setup-summary" }, do: [] },
+            {
+              caption: "Press Start your first session",
+              target: { testid: "setup-start" },
+              do: [{ click: { testid: "setup-start" } }, { waitFor: { testid: "composer-card" }, timeout: SPAWN_WAIT_MS }, { settle: 600 }],
+            },
+          ],
+          outcome: "Your first session is open and ready for your message.",
+        },
+      },
+    ],
   },
   {
     id: "desktop-app", title: "Desktop app", category: "getting-started",
@@ -175,6 +295,79 @@ export const REGISTRY: FeatureNode[] = [
         name: "workspace-folders", kind: "view", route: "/",
         ready: { testid: `folder-header-cluster-${FIXTURE_GIT}` }, viewports: ["desktop"],
       },
+      {
+        name: "workspace-pin-folder", kind: "view", route: "/", ready: { testid: "dashboard-add-folder-btn" }, viewports: ["desktop"],
+        walk: {
+          steps: [
+            {
+              caption: "Press Add Folder",
+              target: { testid: "dashboard-add-folder-btn" },
+              do: [{ click: { testid: "dashboard-add-folder-btn" } }, { waitFor: { testid: "add-folders-dialog" } }, { settle: 600 }],
+            },
+            {
+              caption: "Type or browse to the folder you want to pin",
+              target: { css: "[data-testid=add-folders-dialog] input >> nth=0" },
+              do: [
+                { fill: { css: "[data-testid=add-folders-dialog] input >> nth=0" }, text: "/fixtures/openspec-board/" },
+                { waitForText: { testid: "add-folders-status-path" }, pattern: "openspec-board" },
+              ],
+            },
+            {
+              caption: "Press the add button to pin it",
+              target: { testid: "add-folders-commit" },
+              do: [{ click: { testid: "add-folders-commit" } }, { waitFor: { testid: "folder-body-/fixtures/openspec-board" } }, { settle: 600 }],
+            },
+          ],
+          outcome: "The folder now appears in your list, ready for new sessions.",
+        },
+      },
+      {
+        name: "workspace-group-folders", kind: "view", route: "/", ready: { testid: `folder-actions-menu-${FIXTURE_GIT}` }, viewports: ["desktop"],
+        walk: {
+          steps: [
+            {
+              caption: "Open the folder's menu",
+              target: { testid: `folder-actions-menu-${FIXTURE_GIT}` },
+              do: [{ click: { testid: `folder-actions-menu-${FIXTURE_GIT}` } }, { waitFor: { testid: `folder-actions-menu-panel-${FIXTURE_GIT}` } }],
+            },
+            {
+              caption: "Choose Workspace in the menu",
+              target: WORKSPACE_MENU_BUTTON,
+              do: [{ click: WORKSPACE_MENU_BUTTON }, { waitFor: { testid: "add-to-workspace-new" } }],
+            },
+            {
+              caption: "Pick New workspace",
+              target: { testid: "add-to-workspace-new" },
+              do: [{ click: { testid: "add-to-workspace-new" } }, { waitFor: { testid: "new-workspace-input" } }],
+            },
+            {
+              caption: "Give the workspace a name",
+              target: { testid: "new-workspace-input" },
+              do: [{ fill: { testid: "new-workspace-input" }, text: "Client work" }],
+            },
+            {
+              caption: "Press Create",
+              target: { testid: "new-workspace-create" },
+              do: [{ click: { testid: "new-workspace-create" } }, { waitFor: { css: "[data-testid^=workspace-header-]" } }, { settle: 600 }],
+            },
+          ],
+          outcome: "The folder now sits inside your new workspace. Drag folders to reorder them.",
+        },
+      },
+      {
+        name: "workspace-open-folder-home", kind: "view", route: "/", ready: { testid: `folder-home-row-${FIXTURE_GIT}` }, viewports: ["desktop"],
+        walk: {
+          steps: [
+            {
+              caption: "Click the folder's name to open its home",
+              target: { testid: `folder-home-row-${FIXTURE_GIT}` },
+              do: [{ click: { testid: `folder-home-row-${FIXTURE_GIT}` } }, { waitFor: { testid: "directory-home" } }, { settle: 800 }],
+            },
+            { caption: "See the folder's sessions, files and settings in one place", target: { testid: "directory-home" }, do: [] },
+          ],
+          outcome: "The folder home gathers everything about this project.",
+        },
+      },
     ],
   },
 
@@ -209,6 +402,48 @@ export const REGISTRY: FeatureNode[] = [
         name: "composer", kind: "view", route: "/", ready: { testid: "send-button" },
         setup: openFirstSession, viewports: ["desktop"],
       },
+      {
+        name: "steer-vs-followup", kind: "view", route: "/", ready: { testid: "send-button" },
+        setup: [...openFirstSession, { click: { css: "button[aria-label^='Delivery mode']" } }, { settle: 400 }], viewports: ["desktop"],
+      },
+      {
+        name: "chat-send-prompt", kind: "view", route: "/", ready: { testid: "folder-spawn-session-btn" }, viewports: ["desktop"],
+        walk: {
+          steps: [
+            START_SESSION_STEP,
+            {
+              caption: "Type your question in the message box",
+              target: { testid: "composer-input-row" },
+              do: [{ fill: COMPOSER_TEXT, text: "Summarize this repo [[faux:docs-chat-reply]]" }, { settle: 300 }],
+            },
+            {
+              caption: "Press Send",
+              target: { testid: "send-button" },
+              do: [{ click: { testid: "send-button" } }, { waitForText: CHAT_LOG, pattern: "small TypeScript project" }, { settle: 1200 }],
+            },
+          ],
+          outcome: "The agent's answer appears in the chat.",
+        },
+      },
+      {
+        name: "chat-slash-commands", kind: "view", route: "/", ready: { testid: "folder-spawn-session-btn" }, viewports: ["desktop"],
+        walk: {
+          steps: [
+            START_SESSION_STEP,
+            {
+              caption: "Type a slash to see the commands you can use",
+              target: { testid: "composer-input-row" },
+              do: [{ fill: COMPOSER_TEXT, text: "/" }, { waitFor: { testid: "command-dropdown" } }, { settle: 400 }],
+            },
+            {
+              caption: "Keep typing to narrow the list",
+              target: { testid: "command-dropdown" },
+              do: [{ fill: COMPOSER_TEXT, text: "/mod" }, { settle: 400 }],
+            },
+          ],
+          outcome: "Press Enter to pick the highlighted command.",
+        },
+      },
     ],
   },
   {
@@ -219,7 +454,33 @@ export const REGISTRY: FeatureNode[] = [
   {
     id: "interactive-dialogs", title: "Interactive dialogs", category: "chat",
     specs: ["interactive-ui-dialogs", "multiselect-dialog"],
-    blurb: "Answer the agent's questions with buttons and checklists.", shots: [],
+    blurb: "Answer the agent's questions with buttons and checklists.",
+    shots: [
+      {
+        name: "chat-answer-question", kind: "view", route: "/", ready: { testid: "folder-spawn-session-btn" }, viewports: ["desktop"],
+        walk: {
+          steps: [
+            START_SESSION_STEP,
+            {
+              caption: "Send a request the agent needs more detail for",
+              target: { testid: "composer-input-row" },
+              do: [{ fill: COMPOSER_TEXT, text: "Set up tests for this project [[faux:docs-ask-question]]" }, { settle: 300 }],
+            },
+            {
+              caption: "Press Send and wait for the question",
+              target: { testid: "send-button" },
+              do: [{ click: { testid: "send-button" } }, { waitFor: { css: "[data-pending-ask]" } }, { settle: 600 }],
+            },
+            {
+              caption: "Pick your answer",
+              target: { css: "[data-pending-ask] >> text=Vitest" },
+              do: [{ click: { css: "[data-pending-ask] >> text=Vitest" } }, { waitForText: CHAT_LOG, pattern: "set up the tests with Vitest" }, { settle: 1200 }],
+            },
+          ],
+          outcome: "The agent carries on with your answer.",
+        },
+      },
+    ],
   },
 
   // ── Tools ──────────────────────────────────────────────────────────────
@@ -252,7 +513,7 @@ export const REGISTRY: FeatureNode[] = [
     blurb: "Open and edit files in a built-in code editor beside the chat.",
     shots: [
       {
-        name: "editor", kind: "view", route: folder("editor"), ready: { text: "session-store.ts" },
+        name: "editor", covers: ["route:/folder/:encodedCwd/editor"], kind: "view", route: folder("editor"), ready: { text: "session-store.ts" },
         setup: [
           { ensureOpen: { text: "README.md" }, open: { testid: "tree-toggle" } },
           { ensureOpen: { text: "session-store.ts" }, open: { text: "src" } },
@@ -281,8 +542,7 @@ export const REGISTRY: FeatureNode[] = [
     blurb: "Start ready-made multi-agent workflows and keep them under control.",
     shots: [
       {
-        name: "flow-settings", kind: "view", route: "/settings?tab=general", ready: { testid: "settings-content" },
-        setup: [{ scrollIntoView: { text: "Flows", regex: true } }, { settle: 800 }],
+        name: "flow-settings", kind: "view", route: "/settings/plugins/flows", ready: { text: "Multi-agent workflows", regex: true },
         viewports: ["desktop"],
       },
     ],
@@ -303,7 +563,7 @@ export const REGISTRY: FeatureNode[] = [
     blurb: "Start sessions automatically on a schedule or when a file appears.",
     shots: [
       {
-        name: "automations", kind: "view", route: folder("automations"),
+        name: "automations", covers: ["plugin-page:automation-plugin", "route:/folder/:encodedCwd/automations"], kind: "view", route: folder("automations"),
         ready: { text: "Create Automation", regex: true }, viewports: ["desktop"],
       },
     ],
@@ -314,7 +574,7 @@ export const REGISTRY: FeatureNode[] = [
     blurb: "Set a goal with success criteria and let agents pursue it.",
     shots: [
       {
-        name: "goals", kind: "view", route: folder("goals"),
+        name: "goals", covers: ["plugin-page:goal-plugin", "route:/folder/:encodedCwd/goals"], kind: "view", route: folder("goals"),
         ready: { text: "New Goal|Pursuing", regex: true }, viewports: ["desktop"],
       },
     ],
@@ -333,7 +593,7 @@ export const REGISTRY: FeatureNode[] = [
         viewports: ["desktop"],
       },
       {
-        name: "commit-dialog", kind: "dialog", route: "/", testid: "commit-dialog",
+        name: "commit-dialog", covers: ["dialog:CommitDialog"], kind: "dialog", route: "/", testid: "commit-dialog",
         ready: { css: "[data-testid=git-dirty-pill] >> nth=0" },
         openVia: [{ click: { css: "[data-testid=group-commit-btn] >> nth=0" } }, { waitFor: { testid: "commit-dialog" } }, { settle: 600 }],
         viewports: ["desktop"],
@@ -352,9 +612,9 @@ export const REGISTRY: FeatureNode[] = [
     specs: ["openspec-card-section", "openspec-task-toggle", "specs-browser", "openspec-archive-browser"],
     blurb: "Plan work as change proposals and track their tasks on a board.",
     shots: [
-      { name: "openspec", kind: "component", route: folder("openspec"), testid: "openspec-board", ready: { testid: "openspec-board" }, viewports: ["desktop"] },
-      { name: "specs-browser", kind: "component", route: folder("openspec/specs"), testid: "specs-browser", ready: { testid: "specs-browser" }, viewports: ["desktop"] },
-      { name: "openspec-archive", kind: "component", route: folder("openspec/archive"), testid: "archive-browser", ready: { testid: "archive-browser" }, viewports: ["desktop"] },
+      { name: "openspec", covers: ["route:/folder/:encodedCwd/openspec"], kind: "component", route: folder("openspec"), testid: "openspec-board", ready: { testid: "openspec-board" }, viewports: ["desktop"] },
+      { name: "specs-browser", covers: ["route:/folder/:encodedCwd/openspec/specs"], kind: "component", route: folder("openspec/specs"), testid: "specs-browser", ready: { testid: "specs-browser" }, viewports: ["desktop"] },
+      { name: "openspec-archive", covers: ["route:/folder/:encodedCwd/openspec/archive", "route:/folder/:encodedCwd/openspec/archive/:entry"], kind: "component", route: folder("openspec/archive"), testid: "archive-browser", ready: { testid: "archive-browser" }, viewports: ["desktop"] },
     ],
   },
   {
@@ -362,7 +622,7 @@ export const REGISTRY: FeatureNode[] = [
     specs: ["package-management", "package-search", "package-install", "package-update", "package-remove"],
     blurb: "Find, install, update and remove add-ons for pi.",
     shots: [
-      { name: "packages", kind: "component", route: "/settings?tab=packages", testid: "settings-content", ready: { testid: "settings-content" }, viewports: ["desktop"] },
+      { name: "packages", kind: "component", route: "/settings/add-ons", testid: "settings-overlay", ready: { text: "Plugins, extensions, skills and packages that add to pi or this dashboard." }, viewports: ["desktop"] },
     ],
   },
   {
@@ -371,7 +631,7 @@ export const REGISTRY: FeatureNode[] = [
     blurb: "See the skills, prompts and extensions available in a folder.",
     shots: [
       // /pi-resources redirects to the folder's Directory Settings ▸ Add-ons dialog.
-      { name: "pi-resources", kind: "view", route: folder("settings/add-ons"), ready: { text: "Add-ons in this folder" }, viewports: ["desktop"] },
+      { name: "pi-resources", covers: ["route:/folder/:encodedCwd/pi-resources", "route:/folder/:encodedCwd/settings/:page?", "route:/folder/:encodedCwd/settings/:page?/:sub?"], kind: "view", route: folder("settings/add-ons"), ready: { text: "Add-ons in this folder" }, viewports: ["desktop"] },
     ],
   },
   {
@@ -380,7 +640,7 @@ export const REGISTRY: FeatureNode[] = [
     blurb: "A searchable index of a folder's documentation.",
     shots: [
       {
-        name: "knowledge-base", kind: "view", route: folder("kb"),
+        name: "knowledge-base", covers: ["plugin-page:kb-plugin", "route:/folder/:encodedCwd/kb"], kind: "view", route: folder("kb"),
         ready: { anyOf: [{ testid: "kb-dbpath" }, { testid: "kb-create-config" }, { testid: "kb-config-origin" }, { testid: "kb-bootstrap-note" }] },
         viewports: ["desktop"],
       },
@@ -399,7 +659,7 @@ export const REGISTRY: FeatureNode[] = [
     specs: ["qr-code-dialog", "zrok-tunnel", "zrok-install-guide", "trusted-networks"],
     blurb: "Reach your dashboard from anywhere and pair a phone with a QR code.",
     shots: [
-      { name: "tunnel-qr", kind: "component", route: "/settings?tab=access", testid: "settings-content", ready: { testid: "settings-content" } },
+      { name: "tunnel-qr", kind: "component", route: "/settings/remote-access", testid: "settings-overlay", ready: { text: "Set up remote access" }, viewports: ["desktop"] },
     ],
   },
   {
@@ -407,7 +667,11 @@ export const REGISTRY: FeatureNode[] = [
     specs: ["settings-panel", "theme-system", "theme-gallery", "global-preferences"],
     blurb: "Make the dashboard look and behave the way you like.",
     shots: [
-      { name: "extras-settings", kind: "component", route: "/settings?tab=general", testid: "settings-content", ready: { testid: "settings-content" }, viewports: ["desktop"] },
+      { name: "extras-settings", covers: ["settings:general"], kind: "component", route: "/settings/appearance", testid: "settings-overlay", ready: { text: "How the dashboard looks and what it is called on your home screen." }, viewports: ["desktop"] },
+      {
+        name: "theme-switch", kind: "view", route: "/", ready: { testid: "theme-picker-trigger" },
+        setup: [{ click: { testid: "theme-picker-trigger" } }, { waitFor: { testid: "theme-picker-dropdown" } }, { settle: 400 }], viewports: ["desktop"],
+      },
     ],
   },
   {
@@ -415,10 +679,16 @@ export const REGISTRY: FeatureNode[] = [
     specs: ["provider-auth-ui", "provider-connection-test", "doctor-diagnostic"],
     blurb: "Sign in to AI providers, test the connection, and diagnose problems.",
     shots: [
-      { name: "settings-providers", kind: "component", route: "/settings?tab=providers", testid: "settings-content", ready: { testid: "settings-content" }, viewports: ["desktop"] },
-      { name: "settings-models", kind: "component", route: "/settings?tab=models", testid: "settings-content", ready: { testid: "settings-content" }, viewports: ["desktop"] },
+      { name: "settings-providers", covers: ["settings:providers"], kind: "component", route: "/settings/providers", testid: "settings-overlay", ready: { testid: "add-provider-button" }, viewports: ["desktop"] },
+      { name: "settings-models", kind: "component", route: "/settings/default-model", testid: "settings-overlay", ready: { text: "The model pi uses unless something asks for a specific one." }, viewports: ["desktop"] },
+      {
+        name: "connect-provider", covers: ["dialog:ProviderAddDialog", "dialog:SearchableSelectDialog"], kind: "view", route: "/settings/providers", ready: { testid: "add-provider-button" },
+        setup: [{ click: { testid: "add-provider-button" } }, { settle: 600 }], viewports: ["desktop"],
+      },
     ],
   },
+  // Wave 2: the rest of the user-facing inventory, one fragment per area (src/features/).
+  ...WAVE2,
 ];
 
 export interface PageEntry {
@@ -434,16 +704,12 @@ export interface CaptureVariant {
   feature: string;
   theme: ThemeId;
   viewport: ViewportId;
-  /** Path relative to public/screenshots. */
+  /** First frame of the target, relative to `frames/` (see `framePath`). */
   file: string;
 }
 
-export function shotFile(target: ShotTarget, theme: ThemeId, viewport: ViewportId): string {
-  const sub = target.kind === "view" ? "" : "cutouts/";
-  return `${viewport}-${theme}/${sub}${target.name}.png`;
-}
 
-export function targetViewports(target: ShotTarget): ViewportId[] {
+function targetViewports(target: ShotTarget): ViewportId[] {
   return target.viewports ?? [...VIEWPORTS];
 }
 
@@ -460,7 +726,7 @@ export function flattenRegistry(registry: FeatureNode[] = REGISTRY): {
     for (const target of node.shots) {
       for (const theme of THEMES) {
         for (const viewport of targetViewports(target)) {
-          targets.push({ target, feature: main.id, theme, viewport, file: shotFile(target, theme, viewport) });
+          targets.push({ target, feature: main.id, theme, viewport, file: framePath(target.name, viewport, theme, 1) });
         }
       }
     }

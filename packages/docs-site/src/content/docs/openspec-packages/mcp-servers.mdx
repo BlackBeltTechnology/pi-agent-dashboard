@@ -1,0 +1,30 @@
+---
+title: "MCP servers"
+description: "Connect extra tool servers to your agents, for every folder or just one."
+---
+
+import Frame from '../../../components/Frame.astro';
+
+## What it does
+
+MCP servers give your agents extra tools, such as access to a database or a browser. You can set them up once for all folders in Settings, and add or override them for a single folder. The folder page shows the servers that really apply there.
+
+<Frame name="mcp-servers-folder" alt="The MCP servers page of a folder with no servers yet, offering Add server and a link to how MCP configuration works" />
+
+## How to use it
+
+1. Click the **MCP** tile of your folder. It shows how many servers apply, for example "0 servers".
+2. Press **Add server** (or **How MCP configuration works** to read the documentation).
+3. In the form, fill in:
+   - **Server name**, and a short **description**.
+   - the type: **command** for a program on this machine (with its **args**, **env** and **cwd**), or **url** for a server on the network.
+   - **exposure**, which decides which of the server's tools agents see, and **enabled**.
+4. Press **Save**. **Close** leaves without saving.
+
+<Frame name="mcp-servers-add" alt="The Add server form with name, description, command, args, env, working folder, exposure and enabled fields" />
+
+## Good to know
+
+- A folder entry with a command or URL replaces a global entry of the same name as a whole; the page counts these replacements.
+- The page tells you which folder pi trusts and warns when a configuration file has an error.
+- The global list of servers lives in **Settings → Add-on settings → MCP Client**.

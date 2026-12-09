@@ -1,0 +1,37 @@
+---
+title: "Knowledge base sources & trust"
+description: "Add folders, git repositories or web addresses to the index, and approve remote ones before they are fetched."
+---
+
+import Frame from '../../../components/Frame.astro';
+
+## What it does
+
+The knowledge base indexes the documents your agents may search. Each folder has a list of **sources**: the folder itself, another folder, a git repository or a web address. In a fresh folder nothing has been indexed yet, so the page shows "0 chunks · not indexed" until you press **Reindex now**.
+
+## Add a source
+
+<Frame name="kb-sources-git-form" alt="The knowledge base page with the Git repo source type selected and its address, branch and subdirectory fields" />
+
+1. Open the **Knowledge base** tile of your folder.
+2. Under **Sources**, choose the type: **Folder**, **Git repo** or **URL**.
+3. Type the path or address. A git source also accepts an optional branch or tag, a subdirectory and a refresh setting.
+4. Press **+ Add**, then **Save + Reindex** to index it.
+
+**Include** and **Exclude** lists decide which files are indexed, and **DB path** says where the index is stored. **Test search** lets you ask the index a question once it is built.
+
+## Approve a remote source
+
+Remote sources are fetched from the internet, so the dashboard asks first.
+
+<Frame name="kb-sources-trust-dialog" alt="The Trust this remote source dialog showing the kind and address, with Cancel, Add without trusting and Trust and add buttons" />
+
+- **Trust & add** adds the source and allows it to be fetched.
+- **Add without trusting** keeps it in the list but does not fetch it. It is marked "not trusted" and you can press **Trust…** on that row later.
+- **Cancel** adds nothing.
+
+## Good to know
+
+- Only trust sources you control or have reviewed: their text becomes searchable by your agents.
+- Trust applies to every folder on this machine and can be withdrawn later in **Settings → Folder access**, under **Other grants**.
+- The page opened from the tile is the same one described on the Knowledge base page.

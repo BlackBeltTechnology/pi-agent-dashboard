@@ -1,0 +1,54 @@
+---
+title: "Security & access settings"
+description: "The Security & access pages in Settings: who can reach the dashboard, remote access and sign-in, paired devices and what the agent may do with your folders."
+---
+
+import Frame from '../../../components/Frame.astro';
+
+## What it does
+
+The [Remote access dialog](../remote-access-dialog/) covers the common jobs. When you want every option in one place, open **Settings** and use the **Security & access** group in the left-hand list. It has five pages: **Overview**, **Remote access**, **Devices**, **Folder access** and **Secrets** (the secrets vault is described under [Services, runtimes & vault](../settings-system/)). The dashboards you have saved live under **System → Other dashboards**, described in [Switch servers](../../getting-started/switch-servers/).
+
+## Overview
+
+Overview answers one question: who can reach this dashboard? Pick one of three plain answers — **Only this computer**, **This computer and my phone** or **From anywhere** — and the dashboard fills in the listen address, device pairing, the tunnel and the host check for you. Choosing a different answer shows what will change; nothing is applied until you save. **From anywhere** needs sign-in to be set up first.
+
+Below that, **Effective posture** lists what is true right now, layer by layer (for example Host check, Reachable from, Devices, Tunnel, Folder access), each with a status in words and a **Change** link to the page that controls it. **Advanced** holds the finer controls: the host check, extra allowed host names, paths that skip sign-in and the browser script rules.
+
+<Frame name="settings-security-overview" alt="The Security & access Overview page with three options for who can reach the dashboard and the effective posture list below" />
+
+## Remote access
+
+Remote access starts with a **Status** row: **Off** (only this computer can open the dashboard) or **On** with the link and a **Copy link** button. **Set up remote access** opens the guided steps from the [Remote access dialog](../remote-access-dialog/). A warning counts networks that are let in without signing in and links to where to review them.
+
+Open **Advanced** for everything behind it: the **Reachable by link** switch, the tunnel providers (zrok, ngrok, tailscale, zerotier) with their readiness, and **Sign-in**. Under Sign-in you can set up GitHub, Google, Keycloak or any OpenID Connect provider, list **Who may sign in** (a GitHub name, an email address, or a whole domain written as `*@your-company.com`) and enter the **Public address for sign-in**. **Keep the link alive** reconnects the link if it drops.
+
+<Frame name="settings-remote-access" alt="The Remote access settings page showing the Off status, a Set up remote access button and a collapsed Advanced section" />
+
+<Frame name="settings-remote-access-advanced" alt="The Advanced part of the Remote access page showing sign-in providers GitHub, Google, Keycloak and OpenID Connect, a Who may sign in list and the public address field" />
+
+## Devices
+
+Devices is where phones and computers are let in. **Pair a device** shows a QR code and links: scan the code with the device's camera, or open the link and type the numbers it shows. You approve each device once with a code, and **Paired devices** lists those you approved so each can be removed on its own. The switch **Let devices on this network ask to join** lets devices on your Wi-Fi send a request that you approve.
+
+Under **Advanced** you will find the older **Trust whole networks** switch (any device on the listed networks gets in without a code — use it only on a network you fully control), the list of networks, and the people who have signed in.
+
+<Frame name="settings-devices" alt="The Devices settings page with a QR code to connect a device, the switch to let devices on this network ask to join and an empty list of paired devices" />
+
+## Folder access
+
+Folder access is about what the agent may touch on this computer, and for how long. **Stop asking for a while** pauses the access questions for 15, 30 or 60 minutes in the place you choose. **Folders pi can use** lists the folders you have allowed; you can remove one or change it to read only. **Waiting for you** shows requests that need an answer, **Recent questions** the answers you gave (you can forget one), and **Trusted in pi** controls which folders pi trusts to start its own extensions and servers. **Advanced** turns the check for files outside the session folder and the access prompts on or off, and sets how long you have to answer.
+
+<Frame name="settings-folder-access" alt="The Folder access settings page with the stop-asking-for-a-while controls and empty lists of folders, waiting requests and recent questions" />
+
+## How to use it
+
+1. Click the cog at the top right to open **Settings**.
+2. Under **Security & access**, choose **Overview**, **Remote access**, **Devices** or **Folder access**.
+3. Change what you need. The header shows how many pages have unsaved changes; save them with the Save bar at the bottom.
+
+## Good to know
+
+- Tightening access is always safer than loosening it: prefer pairing each device over trusting a whole network.
+- Removing a paired device immediately takes its access away.
+- Nothing on these pages grants the agent new access by itself — Folder access is for reviewing and removing what was granted.

@@ -1,0 +1,39 @@
+---
+title: "Message box shortcuts"
+description: "Attach files, run a shell command, open a terminal in the chat, or recall what you typed before."
+---
+
+import Frame from '../../../components/Frame.astro';
+
+## What it does
+
+The message box at the bottom of a session does more than send text. The **+** button next to it attaches images and files, a leading `!` runs a command on your computer, and the arrow keys bring back what you wrote earlier. A short row of hints under the box reminds you of the keys.
+
+## The plus menu
+
+<Frame name="composer-plus-menu" alt="The plus menu above the message box with Attach image, Attach file, Preview inline and Open inline terminal" />
+
+- **Attach image** adds a picture to your message. You can also paste one straight from the clipboard.
+- **Attach file** starts a file mention. Type a few letters of a file name and pick it from the suggestions.
+- **Preview inline** shows a file or a web page in the chat. When the box is empty it fills it with `/view` for you, so you only add the file or address.
+- **Open inline terminal** puts a working terminal right inside the chat.
+
+## Shell commands
+
+Start a message with `!` to run a command in the project folder, for example `!git status`. The output appears in the chat and the agent can read it. Start with `!!` instead, as in `!!docker ps`, to run the command without showing it to the agent. Typing just `!!` opens the inline terminal.
+
+## Your earlier prompts
+
+<Frame name="composer-history-recall" alt="The message box filled with the previous prompt of the session after pressing the up arrow" />
+
+1. Click the empty message box.
+2. Press the up arrow to bring back your last prompt. Press it again to go further back.
+3. Press the down arrow to move forward again. Press Esc to return to what you were typing.
+4. Edit the text if you like and send it.
+
+## Good to know
+
+- The up and down arrows only walk through your history when the box is empty. Hold Ctrl (Cmd on a Mac) to use them while you have text in the box.
+- A half-written message is kept as a draft for each session. Switch to another session and back, and your text is still there.
+- Type `/` to see the available commands and `@` to mention a file. Both are described under *Sending prompts*.
+- The inline terminal is separate from the agent. What you type there is not shared with it.

@@ -1,0 +1,38 @@
+---
+title: "Read a change & tick off its tasks"
+description: "Open a change's proposal, design, specs and tasks from the board, and read archived changes the same way."
+---
+
+import Frame from '../../../components/Frame.astro';
+
+## What it does
+
+Every change on the OpenSpec board has a small progress bar with the steps **Proposal**, **Design**, **Specs**, **Tasks** and **Archive**. Click a step to read it without leaving the board. The proposal, design and specs open in a large reader with a tab for each document. The tasks open as a checklist.
+
+<Frame name="openspec-change-reader" alt="The reader window for the redesign-openspec-board change showing its proposal, with tabs for Design, Specs and Tasks and a search box" />
+
+## How to use it
+
+1. Open the OpenSpec board from your folder and find the change you want.
+2. Click **Proposal**, **Design** or **Specs** on its card. The reader opens on that document.
+3. Use the tabs at the top to switch between the documents, and the search box to find a word. Close the reader with the **Close** button or the arrow at the top left.
+4. On a phone, or when you follow a link to a document, it opens as a full page instead. The web address is shareable.
+
+<Frame name="openspec-change-page" alt="The design document of a change opened as a full page, with Proposal, Design, Specs and Tasks tabs" />
+
+## Tick off tasks
+
+Click **Tasks** on a card to see the change's task list, grouped by section. Tick a box to mark a task done, or untick it to reopen it. The change is saved in the project's task file straight away, so the progress count on the board updates too.
+
+<Frame name="openspec-tasks" alt="The Tasks window of a change listing its implementation tasks with ticked checkboxes and a Close button" />
+
+## Archived changes
+
+Click **Archive** at the top of the board to see finished changes grouped by date. Click one to read its proposal, design, tasks and specs with the same tabs as above.
+
+<Frame name="openspec-archived-change" alt="An archived change opened in the reader, showing its design document with Proposal, Design, Tasks and Specs tabs" />
+
+## Good to know
+
+- The reader shows the documents as they are on disk, so it always matches what the agent sees.
+- A change that has no tasks yet shows a dash instead of a count, and its **Tasks** step does not open a list.

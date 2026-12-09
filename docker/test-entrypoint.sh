@@ -265,6 +265,11 @@ if [ "${PI_E2E_SEED:-}" = "1" ]; then
       // the config enables it BEFORE boot (the server entry seeds the fake at
       // activation). See docker/test-up.sh.
       if (relayFake === "1") cfg.plugins.browser = { enabled: true };
+      // Generic opt-in faucet: comma-separated plugin manifest ids enabled BEFORE boot
+      // (docs capture, change: add-public-docs-animated-tutorials D14). Unset => unchanged.
+      for (const id of (process.env.PI_E2E_PLUGINS_ENABLED || "").split(",").map((s) => s.trim()).filter(Boolean)) {
+        cfg.plugins[id] = { ...(cfg.plugins[id] || {}), enabled: true };
+      }
       // Chat-gateway TEAM CONTROLS (change: add-chat-gateway-team-controls,
       // task 10g). Seeded BEFORE boot for the same reason as the block above:
       // pi-state is a RAM-backed tmpfs, and the plugin reads teamControls at

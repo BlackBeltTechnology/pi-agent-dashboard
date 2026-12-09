@@ -1,0 +1,26 @@
+---
+title: "OpenSpec settings"
+description: "Turn OpenSpec on or off, choose how often folders are checked, and pick which workflow buttons appear."
+---
+
+import Frame from '../../../components/Frame.astro';
+
+## What it does
+
+The dashboard keeps an eye on your project folders for OpenSpec changes so the board and session cards stay up to date. The **OpenSpec** page in Settings controls how that works and which workflow buttons you see.
+
+<Frame name="openspec-settings" alt="The OpenSpec settings page with the Watch OpenSpec changes switch, the Workflow buttons choice set to Core, the Folders list and the collapsed Advanced section" />
+
+## How to use it
+
+1. Click the cog at the top of the dashboard and choose **OpenSpec** under *Extend*.
+2. **Watch OpenSpec changes** turns the whole feature on or off. When off, the dashboard stops checking folders and session cards show no OpenSpec phase or progress.
+3. **Workflow buttons** chooses which buttons appear on session cards and in the message box: **Core** (propose, explore, apply, archive), **Expanded** (adds new, continue, ff, verify, sync, bulk-archive and onboard) or **Custom** to pick them one by one.
+4. Under **Folders**, switch OpenSpec off for a single folder. **Offer OpenSpec initialization** shows a one-line offer on folders that do not use OpenSpec yet, and **Update all projects** refreshes the OpenSpec files in every folder that needs it.
+5. Open **Advanced** for the fine tuning: **Check every** (seconds between checks, 5 to 3600), **Spread checks out** (a random wait so many folders are not scanned at the same moment), **Checks at the same time** (how many sessions OpenSpec may start at once, 1 to 16) and **Skip unchanged changes** (re-read only what changed, or always re-read everything).
+6. Click **Save** when the save bar appears.
+
+## Good to know
+
+- The workflow buttons choice controls which buttons appear on session cards and in the message box.
+- The defaults suit most projects; change them only if the board feels slow to update or too busy.

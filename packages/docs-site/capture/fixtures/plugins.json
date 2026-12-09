@@ -1,0 +1,86 @@
+{
+  "enable": [
+    {
+      "package": "roles-plugin"
+    },
+    {
+      "package": "flows-plugin"
+    },
+    {
+      "package": "automation-plugin"
+    },
+    {
+      "package": "goal-plugin"
+    },
+    {
+      "package": "subagents-plugin"
+    },
+    {
+      "package": "kb-plugin"
+    },
+    {
+      "package": "codegraph-plugin"
+    },
+    {
+      "package": "sim-plugin"
+    },
+    {
+      "package": "hermes-memory-plugin"
+    },
+    {
+      "package": "context-mode-settings-plugin"
+    },
+    {
+      "package": "grammar-plugin"
+    },
+    {
+      "package": "blackhole-plugin"
+    },
+    {
+      "package": "gmail-plugin"
+    },
+    {
+      "package": "google-plugin"
+    },
+    {
+      "package": "obs-studio-plugin"
+    },
+    {
+      "package": "apple-tools"
+    },
+    {
+      "package": "mcp-client-plugin"
+    },
+    {
+      "package": "cost-estimator"
+    },
+    {
+      "package": "quota-plugin"
+    },
+    {
+      "package": "browser-plugin",
+      "env": {
+        "PI_BROWSER_RELAY_FAKE": "1"
+      }
+    },
+    {
+      "package": "craft-web-plugin"
+    },
+    {
+      "package": "chat-gateway",
+      "env": {
+        "PI_CHAT_GATEWAY_FAKE": "1"
+      }
+    },
+    {
+      "package": "system-one-plugin"
+    },
+    {
+      "package": "agent-teams-plugin"
+    },
+    {
+      "package": "skill-atlas-plugin"
+    }
+  ],
+  "exclude": {}
+}

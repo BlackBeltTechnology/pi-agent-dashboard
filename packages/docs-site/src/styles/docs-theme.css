@@ -38,8 +38,75 @@
 	--sl-color-accent-high: #1d4ed8; /* --accent-text */
 }
 
-/* <ThemedShot>: show only the variant matching the active theme (no JS). */
-.themed-shot { margin: 1.5rem 0; }
-.themed-shot img { max-width: 100%; height: auto; border: 1px solid var(--sl-color-gray-5); border-radius: 8px; }
-:root[data-theme='dark'] .themed-shot .shot-light,
-:root[data-theme='light'] .themed-shot .shot-dark { display: none; }
+/*
+ * <Frame> / <Walk>: recorded frames in script-less, inert iframes.
+ * The iframe is laid out at the recorded size and scaled by --s (per-capture
+ * @container ladder emitted at build time; public/frame-fit.js refines it).
+ * Theme and viewport variants are all in the markup; these rules reveal one.
+ * See change: add-public-docs-animated-tutorials (design D1, D5).
+ */
+.frame-fig { margin: 1.5rem 0; container-type: inline-size; }
+.frame-box {
+	position: relative;
+	overflow: hidden;
+	width: 100%;
+	border-radius: 8px;
+	background: var(--sl-color-gray-6);
+	box-shadow: 0 0 0 1px var(--sl-color-gray-5);
+}
+.frame-th { position: absolute; inset: 0; overflow: hidden; }
+.frame-ifr { position: absolute; top: 0; left: 0; max-width: none; max-height: none; border: 0; transform-origin: 0 0; }
+
+/* Theme reveal: the active docs theme wins; without data-theme (no JS) follow the system. */
+.frame-th-light { display: none; }
+:root[data-theme='light'] .frame-th-light { display: block; }
+:root[data-theme='light'] .frame-th-dark { display: none; }
+@media (prefers-color-scheme: light) {
+	:root:not([data-theme]) .frame-th-light { display: block; }
+	:root:not([data-theme]) .frame-th-dark { display: none; }
+}
+
+/* Viewport reveal: a recorded mobile frame replaces the desktop one on narrow screens. */
+.frame-vp-mobile { display: none; }
+@media (max-width: 767px) {
+	.frame-has-mobile .frame-vp-desktop { display: none; }
+	.frame-has-mobile .frame-vp-mobile { display: block; }
+}
+
+/* Walk player (created by public/walk-player.js). */
+.walk-live { position: absolute; inset: 0; overflow: hidden; }
+.walk-buf { visibility: hidden; }
+.walk-buf.is-front { visibility: visible; }
+/* The player replaces the static first-frame layers (beats the theme reveal rules). */
+.walk-live-on .frame-th { display: none !important; }
+.walk-ring {
+	position: absolute; top: 0; left: 0; box-sizing: border-box; width: 0; height: 0; opacity: 0;
+	border: 2px solid var(--sl-color-accent); border-radius: 4px; pointer-events: none;
+	box-shadow: 0 0 0 3px color-mix(in srgb, var(--sl-color-accent) 30%, transparent);
+	transition: transform 0.7s ease, width 0.7s ease, height 0.7s ease, opacity 0.3s ease;
+}
+.walk-pointer {
+	position: absolute; top: 0; left: 0; width: 0; height: 0; opacity: 0; pointer-events: none;
+	transition: transform 0.7s ease, opacity 0.3s ease;
+}
+.walk-pointer svg { position: absolute; top: 0; left: 0; fill: #fff; stroke: #111; stroke-width: 1; filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.4)); }
+.walk-caption {
+	position: absolute; top: 0; left: 0; max-width: min(70%, 28rem); padding: 0.4rem 0.7rem; border-radius: 6px;
+	background: var(--sl-color-black); color: var(--sl-color-white); font-size: 0.875rem; line-height: 1.35; pointer-events: none;
+	box-shadow: 0 0 0 1px var(--sl-color-gray-5), 0 4px 12px rgb(0 0 0 / 0.25);
+	transition: transform 0.7s ease;
+}
+.walk-caption-n { font-weight: 600; color: var(--sl-color-accent-high); }
+.walk-controls { display: flex; gap: 0.5rem; margin-top: 0.5rem; }
+.walk-btn {
+	padding: 0.25rem 0.7rem; border: 1px solid var(--sl-color-gray-5); border-radius: 6px; cursor: pointer;
+	background: var(--sl-color-gray-6); color: var(--sl-color-white); font: inherit; font-size: 0.8125rem;
+}
+.walk-btn:hover { border-color: var(--sl-color-accent); }
+.walk-btn:focus-visible { outline: 2px solid var(--sl-color-accent); outline-offset: 2px; }
+.walk-captions { margin-top: 0.75rem; }
+.walk-captions > li[aria-current='step'] { font-weight: 600; }
+.walk-captions > li.walk-outcome { list-style-type: '→ '; }
+@media (prefers-reduced-motion: reduce) {
+	.walk-ring, .walk-pointer, .walk-caption { transition-duration: 0s; }
+}

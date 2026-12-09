@@ -144,7 +144,7 @@ A push path filter SHALL remain the fast path, but SHALL NOT be the only path. E
 
 #### Scenario: Deploy workflow triggers on site or shell changes
 
-- **GIVEN** a commit to `develop` that modifies any file under `site/**` (excluding the `site/design-scratch/**` design-source sandbox, which is filtered out), under `packages/shell/**`, under `packages/docs-site/**` (excluding the `packages/docs-site/capture/**` screenshot driver), `.gitattributes`, or the deploy workflow itself
+- **GIVEN** a commit to `develop` that modifies any file under `site/**` (excluding the `site/design-scratch/**` design-source sandbox, which is filtered out), under `packages/shell/**`, under `packages/docs-site/**` (excluding the `packages/docs-site/capture/**` frame capture driver), `.gitattributes`, or the deploy workflow itself
 - **WHEN** the workflow runs
 - **THEN** it builds the site, uploads the output as a Pages artifact, and deploys it via `actions/deploy-pages`
 
@@ -173,7 +173,7 @@ A push path filter SHALL remain the fast path, but SHALL NOT be the only path. E
 - **GIVEN** the deploy workflow has built `site/dist/` and the shell
 - **WHEN** the workflow builds `packages/docs-site` and copies its output
 - **THEN** the docs' built files SHALL land in `site/dist/docs/` before the Pages artifact is uploaded and before the marker is written
-- **AND** the docs screenshot LFS objects SHALL be hydrated (no cache restore: the build job is release-privileged) and the docs shot check (`packages/docs-site/scripts/check-shots.mjs`) SHALL pass before the upload
+- **AND** the docs frame LFS objects SHALL be hydrated (no cache restore: the build job is release-privileged) and the docs frame check (`packages/docs-site/scripts/check-frames.mjs`) SHALL pass before the upload
 - **AND** the drift check's path set (`SITE_PATHSPEC`) SHALL equal the push filter's path set under the mapping `X/**` ↔ `X/`, `!X/**` ↔ `:(exclude)X/`, file ↔ file, including `packages/docs-site/`, the `packages/docs-site/capture/` exclusion, and `.gitattributes`
 
 #### Scenario: A missed push trigger is corrected by the scheduled check
@@ -551,3 +551,15 @@ bound to the repository root's Playwright install.
 #### Scenario: Privacy page text
 - **WHEN** the built `privacy.html` is read
 - **THEN** it names `oauth/return.html` and the static-host logging
+
+### Requirement: Landing page links to the end-user guide
+`site/index.html` SHALL link to the end-user guide at `https://pi-dashboard.dev/docs/` with a link labelled "Docs" placed among the header actions that stay visible at every width (beside Discord, GitHub and Install), not only inside the header `<nav>`, which is hidden on narrow screens. The link SHALL be an absolute URL so the site build's local-reference check does not depend on the docs build output. The site SHALL NOT gain a dependency or build step for this.
+
+#### Scenario: Visitor finds the docs from the header
+- **WHEN** a visitor opens `https://pi-dashboard.dev/` at any width audited by the site audit driver
+- **THEN** the header SHALL contain a visible, keyboard-focusable "Docs" link to `https://pi-dashboard.dev/docs/`
+- **AND** all three theme selector options SHALL remain fully visible
+
+#### Scenario: Site build is independent of the docs build
+- **WHEN** `cd site && npm run build` runs without `packages/docs-site` having been built
+- **THEN** the build SHALL succeed, and its reference check SHALL not report the Docs link

@@ -1,0 +1,27 @@
+---
+title: "Grammar and spelling check"
+description: "Optional grammar and spelling check for the message box."
+---
+
+import Frame from '../../../components/Frame.astro';
+
+## What it does
+
+The dashboard can check what you type in the message box for grammar and spelling mistakes. A **Check grammar** button sits under the box, and corrections are shown right in your text or as a list. The check is optional and is set up in its own settings page.
+
+<Frame name="grammar-check-composer" alt="The message box with the text 'i has went' typed in and the Check grammar button below it" />
+
+## How to use it
+
+1. Open **Settings** → **Add-on settings** → **Grammar & Spelling**.
+2. Under **Checking**, turn on **Check grammar in the composer**. Turn on **Check while typing** to check automatically, or leave it off to check only when you press **Check grammar**.
+3. Choose **Show corrections as**: **Redline (inline)** marks changes in your text, **List** shows them under the box.
+4. Under **Model**, pick the model that does the checking. Until you do, the page shows a warning that the check cannot run.
+5. Type your message and press **Check grammar**, then accept or ignore each correction.
+
+<Frame name="grammar-check-settings" alt="The Grammar and Spelling settings page with the Checking options" />
+
+## Good to know
+
+- Short messages are skipped, and so are very long ones. Both limits are under **Advanced**.
+- **Capitalise sentence starts** fixes a lowercase first letter at the start of a sentence.

@@ -1,0 +1,25 @@
+---
+title: "Switch branches"
+description: "Pick another branch for a folder from the branch chip."
+---
+
+import Frame from '../../../components/Frame.astro';
+
+## What it does
+
+Each git folder shows its current branch on its card. Clicking the branch opens a short list of branches so you can switch without leaving the dashboard.
+
+<Frame name="branch-switch-dialog" alt="The Switch Branch dialog with a filter box and a list of branches, the current one marked with a green dot" />
+
+## How to use it
+
+1. Click the branch name on a folder's card. The **Switch Branch** dialog opens.
+2. Type in **Filter branches…** to narrow a long list.
+3. Click the branch you want. The current branch has a green dot.
+4. If the folder has uncommitted changes, the dashboard tells you which files are affected and offers **Stash & Switch**. It keeps your changes safe, switches, and then asks whether to **Pop** the stash onto the new branch.
+5. Press **Cancel** or **Close** to leave things as they are.
+
+## Good to know
+
+- If the folder is not a git repository yet, the dialog offers **Initialize Git**.
+- If the stash cannot be applied cleanly, the dashboard says so and you can resolve the conflicts yourself.

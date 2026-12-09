@@ -1,0 +1,33 @@
+---
+title: "Self-improvement memory"
+description: "Keeps a log of problems agents hit while editing their own setup, so the next session learns from them."
+---
+
+import Frame from '../../../components/Frame.astro';
+
+## What it does
+
+When an agent edits its own setup, such as skills, prompts or settings, it can record the problem it was solving and what it tried. Self-improvement memory keeps those problems and attempts, together with a prediction of whether each fix will work and what later happened. You can browse them here even when no session is running.
+
+<Frame name="self-improvement-memory-problems" alt="The Self-Improvement Memory page with the Problems tab and the Project and Global switch, empty in a new folder" />
+
+## How to use it
+
+1. Click the **Harness memory** tile of your folder. The tile appears once something has been recorded for the folder, so a brand-new folder does not show it yet. The page opens on the **Problems** tab.
+2. Choose **Project** to see problems of this folder, or **Global** for your own across all folders.
+3. Click a problem to see its attempts in order, with the change, the files, the reasoning and how each prediction turned out.
+4. Open the **Review** tab to go through harness edits that have no record yet (**Link…** to record them or **Dismiss**), predictions still **Waiting for evidence**, and entries **Withheld from agents** until you **Approve** them.
+5. Press **Observe now** to check for recent edits straight away.
+
+In a new folder the list is empty ("No harness problems recorded in this scope yet"). Agents add entries after they edit their setup.
+
+## Settings
+
+<Frame name="self-improvement-memory-settings" alt="The Settings tab listing extra paths that count as setup edits and the paths that always count" />
+
+The **Settings** tab lists the paths that count as edits to the agent's setup. Some are always included, such as the project notes, skills, agents, prompts and settings. Add your own patterns in the box and press **Add**; they are saved for the project and shared with your team.
+
+## Good to know
+
+- The hit rate shown for a problem only counts fixes that were not reverted.
+- Nothing here changes your code; it only records and shows history.

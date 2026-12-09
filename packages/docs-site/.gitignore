@@ -1,7 +1,9 @@
 dist/
 .astro/
 .test-build/
+.fixture-site/
 capture/out/
 capture/.harness/
 capture/.staging/
 public/screenshots.old-*/
+.harness-shared/

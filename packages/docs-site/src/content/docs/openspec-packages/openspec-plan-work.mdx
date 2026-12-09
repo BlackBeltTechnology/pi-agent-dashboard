@@ -1,0 +1,43 @@
+---
+title: "Plan new work & declare dependencies"
+description: "Start a new proposal from the board and say which changes must land first."
+---
+
+import Frame from '../../../components/Frame.astro';
+
+## What it does
+
+The OpenSpec board is where planned work lives. From it you can start a brand-new proposal, and you can tell the board that one change has to wait for another.
+
+## Start a new proposal
+
+Click **New proposal** at the top of the board (or the **+** at the top of a column to add it to that group). Give the change a short name in lower-case words joined by dashes, choose the group it should appear in, and click **Create & start session**. A new session starts and runs the new-change flow with your name, and the change appears in the chosen group.
+
+<Frame name="openspec-new-proposal" alt="The New proposal window with a Name field, a Group menu, a checkbox to create the change in a new worktree, and Cancel and Create & start session buttons" />
+
+Tick **Create in a new worktree** to work on the change in its own copy of the project, on a branch named after it.
+
+## Declare dependencies
+
+Some changes cannot start until another one is finished. Click **Dependencies…** on a card to open the dependencies window.
+
+<Frame name="openspec-dependencies" alt="The Dependencies window for a change with an empty Blocked by list, a menu to add a blocker with an optional reason, and Cancel and Save buttons" />
+
+1. Under **Blocked by**, pick a change in the **Add a blocker…** menu, optionally type a reason, and click **Add**.
+2. Remove a blocker with its **Remove** button.
+3. If the board spotted a likely link on its own, it appears under **Inferred**. Click **Not a dependency** to dismiss it.
+4. **Blocks** lists the changes waiting on this one; click a name to jump to it.
+5. Click **Save**. Blocked cards then show who they are waiting for.
+
+## From a running session
+
+Inside a running session of a project that has OpenSpec set up, the OpenSpec area of the message box lets you attach a change to the session and offers three starters:
+
+- **Explore** opens a free-form window ("What do you want to explore?") to think a change through. It does not create or edit a proposal. You can paste a screenshot, and Cmd/Ctrl+Enter sends.
+- **New Change** creates a change with a proposal you refine before implementing. Name and description are optional.
+- **Propose** creates a change and writes all its planning documents in one step. A name or short description is optional.
+
+## Good to know
+
+- Nothing is changed until you click the final button; **Cancel** closes the window.
+- These starters need the project's OpenSpec skills. If a session card says the skills are missing, open the folder's OpenSpec section to set them up.

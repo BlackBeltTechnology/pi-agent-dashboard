@@ -1,0 +1,35 @@
+---
+title: "Start & stop sessions"
+description: "Start a new session from a folder, and stop one that has gone off track."
+---
+
+import Frame from '../../../components/Frame.astro';
+
+## What it does
+
+Every project folder in the list has a **New Session** button. One click starts an agent in that folder and opens its chat. If an agent runs away, for example it keeps working on the wrong thing, you can stop it from the message box. Stopping never deletes the session: it stays in the list and you can resume it later.
+
+## Starting a session
+
+<Frame name="session-new-menu" alt="The arrow next to New Session opened, listing the agents you can start and a model chooser at the bottom" />
+
+1. Find the folder in the session list.
+2. Click **New Session** to start with the default agent, or click the small arrow next to it to pick another agent first.
+3. In the same menu you can choose which model the new session starts with.
+4. Wait a moment. The new session appears in the list and its chat opens, ready for your first message.
+
+You can also type `/new` in the message box of a session to start a fresh one.
+
+## Stopping a session
+
+While an agent is working, the send button in the message box turns into a **Stop** button.
+
+1. Click **Stop** to ask the agent to stop what it is doing. It finishes cleanly and waits for you.
+2. Prefer a gentler way? Click **after turn** next to Stop. The agent completes the step it is on, then stops. A small note, "stopping after this turn…", shows while it does.
+3. If the agent does not react, the button turns amber and pulses. Click this **Force Stop** to end the agent's process for good. It shows "Killing process…" until it is gone.
+
+## Good to know
+
+- A stopped session is kept. Open it and press **Resume** to continue from where it ended, or **Fork** to branch from it.
+- New sessions run in the background by default, so nothing opens on your screen. Your administrator can change the dashboard so that new sessions open in a terminal window (tmux, or Windows Terminal on Windows) instead. The chat in the dashboard works the same way either way.
+- While a message is still being sent, the same button reads **Cancel** and takes it back.
