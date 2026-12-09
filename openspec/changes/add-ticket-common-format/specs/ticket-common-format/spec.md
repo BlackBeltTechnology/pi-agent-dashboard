@@ -250,7 +250,7 @@ When the caller passes `allowImport`, a tree that also changes a folder present 
 
 ### Requirement: Folders on the base branch never move
 
-A ticket folder present on the comparison base SHALL NOT be renamed or deleted. A ticket not on the base MAY be renumbered by its producer, which rewrites that folder and every reference to it. With a comparison base, any event carrying `src` that is new relative to the base SHALL be an error in a folder that exists on the base (imported history is written only once, by the import that adds the folder).
+A ticket folder present on the comparison base SHALL NOT be renamed or deleted. A ticket not on the base MAY be renumbered by its producer, which rewrites that folder; other folders' references to it SHALL change only by appended `unlink` (old key) + `link` (new key) events. With a comparison base, any event carrying `src` that is new relative to the base SHALL be an error in a folder that exists on the base (imported history is written only once, by the import that adds the folder).
 
 #### Scenario: Imported move added later
 - **WHEN** validation runs with a base on which `JNG-10` exists and the branch appends to `JNG-10/events.jsonl` a `move` with `"src": "jira"`
@@ -470,7 +470,7 @@ A folder SHALL have at most one `create`, carrying only `status`, which SHALL NO
 
 ### Requirement: Event versions are disjoint
 
-`event@1` SHALL admit no `v` key (every `op` branch is closed); every later `event@N` SHALL require `v: N` (const), so event versions are disjoint and `migrate` selects lines by `v`. Each line SHALL be validated against the bound version its `v` selects (no `v` → `event@1`); one file MAY mix bound versions, and a line selecting no bound version SHALL be an error.
+`event@1` SHALL admit no `v` key (every `op` branch is closed); every later `event@N` SHALL require `v: N` (const), so event versions are disjoint and readers select a line's schema and up-converter by `v` (lines are never migrated in place, "Schema versioning"). Each line SHALL be validated against the bound version its `v` selects (no `v` → `event@1`); one file MAY mix bound versions, and a line selecting no bound version SHALL be an error.
 
 #### Scenario: Mixed versions in one file
 - **WHEN** the binding lists `event@1.json` and `event@2.json` and one `events.jsonl` holds a line without `v` and a valid line with `"v": 2`
@@ -514,7 +514,7 @@ The fold SHALL map every state and relation name through the recorded renames fi
 
 ### Requirement: Resolution and resolved
 
-`resolution` SHALL be the `resolution` of the latest `move` into a `done`-category state, after rename mapping; `resolved` SHALL be the date of the latest `move` into a `done`-category state while the folded status before it was not `done`-category. Both SHALL be empty while the folded status is not `done`-category.
+`resolution` SHALL be the `resolution` of the latest `move` into a `done`-category state, after rename mapping; `resolved` SHALL be the date of the latest `move` into a `done`-category state while the folded status before it was not `done`-category. Both SHALL be empty while the folded status is not `done`-category. A retired state's category, here and for `status_category`, SHALL be the `category` of its `workflow.retired` record.
 
 #### Scenario: Reopen clears resolved
 - **WHEN** a ticket moved to `done` on 2026-11-20 and to `todo` on 2026-11-22
@@ -523,6 +523,10 @@ The fold SHALL map every state and relation name through the recorded renames fi
 #### Scenario: Done to cancelled
 - **WHEN** a `done` ticket (resolution `Fixed`) moves to `cancelled` with resolution `Duplicate`
 - **THEN** `resolution` SHALL be `Duplicate` and `resolved` SHALL keep the date of entering `done`
+
+#### Scenario: History through a retired done state
+- **WHEN** `workflow.retired` maps `closed` to `{since: 2027-05-10T12:00:00Z, category: done}`, and a ticket moved `in-review → closed` on 2027-01-03 and `closed → done` on 2027-02-01
+- **THEN** `resolved` SHALL be `2027-01-03`, and with a base whose `config.yaml` had `closed` active in category `done` no `config-edit-dependent` error SHALL be reported
 
 ### Requirement: Optional resolution on move
 
@@ -558,7 +562,7 @@ The union (by event `id`) of two valid branches' events SHALL fold to a valid st
 
 ### Requirement: Merges not covered
 
-Validation SHALL report each of these union results as an error for the merging author to fix: re-parenting one ticket on two branches; a `link` and an `unlink` of one pair (asymmetric relation); one key created on two branches (two `create`s); use of a state or relation another branch retired; event, comment or attachment id collisions. Concurrent static-field edits are git text conflicts, not validation errors.
+Validation SHALL report each of these union results as an error for the merging author to fix: re-parenting one ticket on two branches; a `link` and an `unlink` of one pair (asymmetric relation); one key created on two branches (two `create`s); use of a state, relation or resolution another branch retired, or of a resolution another branch removed; event, comment or attachment id collisions. Concurrent static-field edits are git text conflicts, not validation errors.
 
 #### Scenario: Link and unlink race is not covered
 - **WHEN** the union leaves `JNG-1` folding `blocks JNG-2` as linked and `JNG-2` folding `is_blocked_by JNG-1` as unlinked
@@ -582,7 +586,7 @@ A comment block SHALL span its heading line through its last non-blank line; the
 
 ### Requirement: Per-event workflow transitions
 
-In a folder that is not imported, a `move` SHALL be valid only when `from → to`, after mapping renamed names to their targets, is a configured transition, independent of the other events except the folder's `create`, which decides whether the folder is imported. In an imported folder every `move`, with or without `src`, SHALL be exempt from this check and from the retired-transition check, so later corrections may jump to any configured state.
+In a folder that is not imported, a `move` SHALL be valid only when `from → to`, after mapping renamed names to their targets, is a configured transition, independent of the other events except the folder's `create`, which decides whether the folder is imported (exempt: "Same-status resolution change"). In an imported folder every `move`, with or without `src`, SHALL be exempt from this check and from the retired-transition check, so later corrections may jump to any configured state.
 
 #### Scenario: Invalid local transition
 - **WHEN** a `move` without `src` has `from: todo, to: done` and no such transition exists
@@ -626,11 +630,15 @@ With a comparison base, a new `move` (its `id` absent from the base's file) SHAL
 
 ### Requirement: Retired transitions
 
-A move dated before the `since` of a `workflow.retired_transitions` entry SHALL be valid when it uses that transition, and a move dated before a retired state's `since` SHALL be valid when its `from` or `to` is that state; names SHALL be compared after rename mapping. A transition both configured and listed as retired SHALL be a `config.yaml` error.
+A move dated before the `since` of a `workflow.retired_transitions` entry SHALL be valid when it uses that transition, and a move dated before a retired state's `since` SHALL be valid when its `from` or `to` is that state; names SHALL be compared after rename mapping. A transition both configured and listed as retired SHALL be a `config.yaml` error. A `move` matching several rules SHALL get one diagnostic per rule, except no `transition-invalid` beside `transition-retired` or `name-retired`.
 
 #### Scenario: Old move through a retired transition
 - **WHEN** `workflow.retired_transitions` lists `{from: todo, to: done, since: 2027-05-10T12:00:00Z}` and a `move` without `src` from `todo` to `done` is dated `2027-01-03T09:00:00Z`
 - **THEN** validation SHALL NOT report a transition error, while the same move dated `2027-06-01T09:00:00Z` and new against the base SHALL be an error
+
+#### Scenario: Move into a retired state after since
+- **WHEN** `workflow.retired` lists `blocked` since `2027-05-10T12:00:00Z` (its transitions removed) and a new `move` `in-progress → blocked` is dated `2027-05-11T09:00:00Z`
+- **THEN** validation SHALL report exactly one diagnostic for it, `name-retired`, and no `transition-invalid`
 
 
 ### Requirement: Derived files agree with their folder
@@ -1019,7 +1027,7 @@ Each kind SHALL validate against a closed JSON Schema 2020-12 `ticket/<kind>@<N>
 
 ### Requirement: Schema versioning
 
-A new key or breaking change SHALL require `@<N+1>` and a migration in the format core covering frontmatter and `config.yaml`. Event lines SHALL never be migrated in place: every published `event@N` stays valid, and readers up-convert on parse. A `.frontmatter.yaml` rule MAY list several schemas; a file or event line SHALL be valid when it validates against one listed schema (and, for frontmatter, its `schema:` names it).
+A new key or breaking change SHALL require `@<N+1>` and a format-core migration of frontmatter and `config.yaml`. Event lines SHALL never be migrated: every published `event@N` stays valid, readers up-convert on parse, and the events rule SHALL keep listing every version a line uses. A `.frontmatter.yaml` rule MAY list several schemas; a file or event line SHALL be valid when it validates against one listed schema (for frontmatter, the one its `schema:` names).
 
 #### Scenario: Two versions during a switch
 - **WHEN** a rule lists `ticket@1.json` and a synthetic `ticket@2.json` and the tree mixes both
@@ -1028,6 +1036,10 @@ A new key or breaking change SHALL require `@<N+1>` and a migration in the forma
 #### Scenario: Mixed event versions
 - **WHEN** the events rule lists `event@1.json` and a synthetic `event@2.json` (requiring `v: 2`) and one file holds lines of both
 - **THEN** every line SHALL validate against exactly one of them
+
+#### Scenario: Used event version dropped
+- **WHEN** the events rule lists only a synthetic `event@2.json` and one `events.jsonl` line is `event@1` (no `v`)
+- **THEN** validation SHALL report an `event-schema` error for that line
 
 #### Scenario: Migration round trip
 - **WHEN** the synthetic migration rewrites a `@1` frontmatter file to `@2`
@@ -1111,7 +1123,7 @@ A relation name or inverse SHALL match `^[a-z][a-z0-9_]*$`, SHALL NOT be `parent
 
 ### Requirement: Configuration changes
 
-A change to `config.yaml` SHALL be accompanied by regeneration of every affected folder in the same PR; the tree check SHALL report every resulting derived-value mismatch. Rendering SHALL NOT depend on the order of entries in `config.yaml`.
+A change to `config.yaml` SHALL be accompanied by regeneration of every affected folder in the same PR; the tree check SHALL report every resulting derived-value mismatch. Rendering SHALL NOT depend on the order of entries in `config.yaml`. A used state, transition or relation name removed without a record SHALL be `config-name-removed` with a comparison base whose `config.yaml` had it, else `name-unknown`.
 
 #### Scenario: Relation pairs reordered
 - **WHEN** only the order of `relations` entries in `config.yaml` changes
@@ -1123,7 +1135,7 @@ A change to `config.yaml` SHALL be accompanied by regeneration of every affected
 
 #### Scenario: State removed without a record
 - **WHEN** a PR deletes state `in-review` from `workflow.states` and records no rename or retirement, and an event uses `in-review`
-- **THEN** validation SHALL report an error for that event, naming `in-review` and the rename and retire options
+- **THEN** validation with that base SHALL report a `config-name-removed` error for that event, naming `in-review` and the rename and retire options, and validation without a base a `name-unknown` error instead
 
 ### Requirement: Config edits that history depends on
 
@@ -1151,7 +1163,7 @@ With a comparison base, a `config.yaml` edit (the tree's `config.yaml` against t
 
 ### Requirement: Recorded renames and retirements
 
-A state, transition, relation direction or resolution name an event uses SHALL be renamed or retired, never deleted. `config@1` SHALL admit optional `*_renamed` maps (old → `{to, since}`: `workflow.renamed`, `relations_renamed`, `resolutions_renamed`), `*_retired` maps (name → `{since}`: `workflow.retired`, `relations_retired`, `resolutions_retired`) and `workflow.retired_transitions` (`[{from, to, since}]`); the template omits them.
+A state, transition, relation direction or resolution an event names SHALL be renamed or retired, never deleted (else "Removed resolutions"). `config@1` SHALL admit optional `*_renamed` maps (old → `{to, since}`: `workflow.renamed`, `relations_renamed`, `resolutions_renamed`), `workflow.retired` (state → `{since, category}`), `resolutions_retired` (→ `{since}`), `relations_retired` (→ `{inverse, since}`) and `workflow.retired_transitions` (`[{from, to, since}]`); the template omits them.
 
 #### Scenario: Old events survive a rename
 - **WHEN** `workflow.renamed` maps `in-review` to `{to: review, since: 2027-03-01T12:00:00Z}` and a `move` dated `2027-03-01T08:00:00Z` has `to: in-review`
@@ -1164,6 +1176,18 @@ A state, transition, relation direction or resolution name an event uses SHALL b
 #### Scenario: Relation rename
 - **WHEN** `relations_renamed` maps `is_blocked_by` to `{to: blocked_by, since: 2027-03-01T12:00:00Z}` and an older `link` uses `rel: is_blocked_by`
 - **THEN** the event SHALL be valid and `relations.md` SHALL list the target under `blocked_by`
+
+#### Scenario: Relation retirement records the pair
+- **WHEN** `relations_retired` maps `blocks` to `{inverse: is_blocked_by, since: 2027-05-10T12:00:00Z}` and `is_blocked_by` to `{inverse: blocks, since: 2027-05-10T12:00:00Z}`
+- **THEN** `config.yaml` validation SHALL report no error, and the inverse of the retired `blocks` SHALL be `is_blocked_by`
+
+#### Scenario: Retired state without its category
+- **WHEN** `workflow.retired` maps `blocked` to `{since: 2027-05-10T12:00:00Z}` without `category`
+- **THEN** `config.yaml` validation SHALL report a `schema-missing-key` error
+
+#### Scenario: Old event with a retired resolution
+- **WHEN** `resolutions_retired` maps `Duplicate` to `{since: 2027-05-10T12:00:00Z}`, a `move` into `cancelled` dated `2027-05-01T09:00:00Z` carries `resolution: Duplicate`, and a later same-status move set `Won't do`
+- **THEN** validation SHALL report no error and no warning for that ticket
 
 ### Requirement: Rename and retirement since
 
@@ -1187,7 +1211,7 @@ A renamed name SHALL map to its `to`, following chains to an active name. A chai
 
 ### Requirement: Rename record errors
 
-A cycle, a chain ending in an unknown name, a renamed or retired name that is still active, and a name both renamed and retired SHALL be `config.yaml` errors. A retired relation direction's inverse SHALL be retired too.
+A cycle, a chain ending in an unknown name, a renamed or retired name that is still active, and a name both renamed and retired SHALL be `config.yaml` errors. A retired relation direction's inverse SHALL be retired too, each entry's `inverse` naming the other with the same `since` (a self-inverse direction names itself).
 
 #### Scenario: Rename cycle
 - **WHEN** `workflow.renamed` maps `a` to `b` and `b` to `a`
@@ -1195,43 +1219,71 @@ A cycle, a chain ending in an unknown name, a renamed or retired name that is st
 
 ### Requirement: Event names resolve
 
-Every state, relation direction and resolution name in an event SHALL be active, renamed or retired; any other name SHALL be an error naming the rename and retire options. An event dated at or after a rename's or retirement's `since` that uses that old or retired name SHALL be an error (exceptions: "Cleanup after a retirement"). This check SHALL read only the event's own `ts`; its severity follows "Cleanup after a retirement".
+Every state, relation direction and resolution name in an event SHALL be active, renamed or retired, else an error naming the rename and retire options (for a resolution, "Removed resolutions" applies). An event dated at or after a rename's or retirement's `since` that uses that old or retired name SHALL be an error (exceptions: "Cleanup after a retirement"). This check SHALL read only the event's own `ts`; its severity follows "Cleanup after a retirement".
 
 #### Scenario: Old name used after the rename
 - **WHEN** `workflow.renamed` maps `in-review` to `{to: review, since: 2027-03-01T12:00:00Z}` and a `move` dated `2027-03-01T13:00:00Z` has `to: in-review`
 - **THEN** validation SHALL report an error naming `review`
 
+#### Scenario: Resolution used after its retirement
+- **WHEN** `resolutions_retired` maps `Duplicate` to `{since: 2027-05-10T12:00:00Z}` and a `move` into `cancelled` dated `2027-05-11T09:00:00Z`, new against the comparison base, carries `resolution: Duplicate`
+- **THEN** validation SHALL report an error with rule `name-retired` for that event
+
 ### Requirement: Cleanup after a retirement
 
-After a retirement's `since`, a `move` from a retired state to `workflow.initial`, a re-resolving move ("Re-resolving a retired resolution"), and an `unlink` under a retired direction, SHALL be valid (exempt from the name and transition checks). The after-`since` checks (old or retired names, retired transitions) SHALL be errors only for events new against a comparison base; without a base, and for base events, they SHALL be warnings, since such events cannot be rewritten.
+After a retirement's `since`, a `move` from a retired state to `workflow.initial` and an `unlink` under a retired direction SHALL be valid (exempt from the name and transition checks). The after-`since` checks SHALL be errors only for events new against a comparison base; without a base, and for base events, warnings.
 
 #### Scenario: Base event after since is a warning
 - **WHEN** develop holds a `move` to `in-review` dated after the `since` of the rename `in-review` → `review` (both PRs landed)
 - **THEN** validation with or without a base SHALL report a warning, not an error, for that event
 
-### Requirement: Re-resolving a retired resolution
+### Requirement: Same-status resolution change
 
-When a folder's folded `resolution` is retired, a `move` whose `from` and `to` equal the folded status and whose `resolution` is active SHALL be valid and exempt from the transition check; it SHALL replace the folded `resolution` and SHALL NOT change `resolved`.
+A `move` whose `from` and `to` both equal a `done`-category folded status SHALL be valid at any time and exempt from the transition check (no illegal transition, no move out of a terminal state), while "Event names resolve" still applies to its names. It SHALL replace the folded `resolution` with its own (after rename mapping) and SHALL NOT change `resolved`. With a `resolution` equal to the folded one it is a no-op ("Move starts from the folded status").
 
-#### Scenario: Re-resolve keeps the resolved date
-- **WHEN** a ticket entered `cancelled` on 2027-01-03 with retired resolution `Duplicate` and gets a `cancelled → cancelled` move with resolution `Won't do` on 2027-06-01
-- **THEN** `resolution` SHALL be `Won't do` and `resolved` SHALL stay `2027-01-03`
+#### Scenario: Resolution changed in place keeps the resolved date
+- **WHEN** a ticket entered the terminal `cancelled` on 2027-01-03 with resolution `Duplicate` and gets a `cancelled → cancelled` move with resolution `Won't do` on 2027-06-01
+- **THEN** validation SHALL report no error, `resolution` SHALL be `Won't do` and `resolved` SHALL stay `2027-01-03`
+
+#### Scenario: Same-status move with a retired name
+- **WHEN** `resolutions_retired` maps `Duplicate` to `{since: 2027-05-10T12:00:00Z}`, `workflow.retired` maps the `done`-category `closed` to `{since: 2027-05-10T12:00:00Z, category: done}`, and new moves dated `2027-06-01T09:00:00Z` are `cancelled → cancelled` with `Duplicate` and, in a ticket folding to `closed`, `closed → closed` with `Fixed`
+- **THEN** validation SHALL report `name-retired` for each, while that ticket's `closed → todo` move SHALL be valid
+
+### Requirement: Removed resolutions
+
+A resolution neither configured, renamed nor retired (no `resolutions_renamed` / `resolutions_retired` record) is unknown; a retired one follows "Event names resolve". A folded `resolution` naming it SHALL be an error (`name-unknown`; "Configuration file"), fixed by "Same-status resolution change", a move out of the state, or a recorded rename. An unfolded `move` naming it SHALL be an error when new against a comparison base, else (always without a base) a warning.
+
+#### Scenario: Resolution removed while a ticket folds to it
+- **WHEN** a PR removes `Duplicate` from `resolutions` without a rename and a ticket folds to `cancelled` with resolution `Duplicate`
+- **THEN** validation SHALL report an error for that folder naming `Duplicate`
+
+#### Scenario: Removed resolution replaced in place
+- **WHEN** `Duplicate` was removed from `resolutions` without a rename, a ticket folds to `cancelled` with resolution `Duplicate`, and a `cancelled → cancelled` move with resolution `Won't do` is added
+- **THEN** validation SHALL report no error, and a warning for the older `move` that still carries `Duplicate`
+
+#### Scenario: Removed resolution without a base
+- **WHEN** `Duplicate` was removed from `resolutions` without a rename, an older `move` carries `Duplicate`, a later same-status move set `Won't do`, and validation runs without a comparison base
+- **THEN** it SHALL report a `name-unknown` warning for the older `move` and no error
+
+#### Scenario: Retired resolution is not a removed one
+- **WHEN** `Duplicate` is absent from `resolutions` but recorded in `resolutions_retired` since `2027-05-10T12:00:00Z`, no ticket folds to it, and an older `move` dated before that `since` carries `Duplicate`
+- **THEN** validation SHALL report no `name-unknown` and no warning for that `move`
 
 ### Requirement: Retired values are not folded
 
-A folded `status` in a retired state, a folded `resolution` that is retired, or a folded relation under a retired direction, SHALL be an error; the fix is a cleanup event ("Cleanup after a retirement").
+A folded `status` in a retired state, a folded relation under a retired direction, or a folded `resolution` that is retired SHALL be an error (`name-retired`); the fix is a cleanup event ("Cleanup after a retirement"), for a resolution a "Same-status resolution change" or a move out of the state.
 
 #### Scenario: Ticket left in a retired state is repaired
 - **WHEN** `workflow.retired` lists `blocked` since `2027-05-10T12:00:00Z`, `workflow.initial` is `todo`, and a ticket folding to `blocked` gets a `move` from `blocked` to `todo` dated `2027-05-11T09:00:00Z`
 - **THEN** validation SHALL report no error for that move and none for the folder
 
-#### Scenario: Retired resolution re-resolved
-- **WHEN** `resolutions_retired` lists `Duplicate`, a ticket folds to `cancelled` with resolution `Duplicate`, `cancelled` has no outgoing transition, and a `move` from `cancelled` to `cancelled` with resolution `Won't do` is added
-- **THEN** validation SHALL report no error for that move and none for the folder
-
 #### Scenario: Retired state still folded
 - **WHEN** `workflow.retired` lists `blocked` and a folder's folded `status` is `blocked`
 - **THEN** validation SHALL report an error for that folder
+
+#### Scenario: Retired resolution still folded
+- **WHEN** `resolutions_retired` lists `Duplicate` since `2027-05-10T12:00:00Z` and a merged branch's `move` dated before it leaves a ticket folding to `cancelled` with resolution `Duplicate`
+- **THEN** validation SHALL report a `name-retired` error for that folder, and none after a `cancelled → cancelled` move with resolution `Won't do`
 
 ### Requirement: Workflow labels
 
@@ -1629,9 +1681,9 @@ A diagnostic's `rule` SHALL be a stable identifier from the catalogue `@1`, whic
 | `move-from-stale` | error | a new `move` whose `from` ≠ the folded status |
 | `transition-invalid` | error | a `move` the workflow transitions do not allow |
 | `transition-retired` | error / warning | a transition retired since before the event; error when new, else warning |
-| `name-retired` | error / warning | an event using a name retired since before its `ts` (incl. along a rename chain), or a retired value folded into a derived value; error when new, else warning |
+| `name-retired` | error / warning | an event using a state, relation direction or resolution name retired since before its `ts` (incl. along a rename chain), or a retired value (incl. a resolution) folded into a derived value; error when new, else warning |
 | `name-renamed-after-since` | error / warning | an event using a renamed-away name after the rename's `since`; error when new, else warning |
-| `name-unknown` | error | a state, resolution, type, priority or relation naming no configured, renamed or retired name |
+| `name-unknown` | error / warning | a state, type, priority, relation or resolution naming no configured, renamed or retired name, unless `config-name-removed` applies; warning only for an unfolded `move` resolution that is not new against a comparison base, or any without a base ("Removed resolutions") |
 | `derived-mismatch` | error | a derived value or body differs from the fold of its folder (incl. the `tags` mirror) |
 | `index-changed` | error | `index.md` added, modified or deleted vs the base without `allowIndexChange` |
 | `relation-asymmetric` | error | a symmetric relation present on one side only |
@@ -1642,7 +1694,7 @@ A diagnostic's `rule` SHALL be a stable identifier from the catalogue `@1`, whic
 | `change-path-missing` | warning | no tracked file under a change path |
 | `config-reserved-relation` | error | a relation name or inverse that is reserved or a schema/kb key |
 | `config-rename-cycle` | error | recorded renames form a cycle |
-| `config-name-removed` | error | a configured name removed without a rename or retire record |
+| `config-name-removed` | error | with a comparison base whose `config.yaml` had it, a used state, transition or relation name removed without a rename or retire record (without such a base: `name-unknown`; a removed resolution: `name-unknown`, "Removed resolutions") |
 | `config-edit-dependent` | error | a `config.yaml` edit that history depends on |
 | `workflow-label` | error | a `workflow.labels` key that is no active state, or an unsafe label |
 | `theme-pattern` | error | a theme pattern over its bounds or with an empty phrase |
