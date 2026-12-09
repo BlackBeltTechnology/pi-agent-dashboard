@@ -14,6 +14,8 @@ import { fileURLToPath } from "node:url";
 import { createServer, type ViteDevServer } from "vite";
 import { isLanSafeVite, mockSite } from "../mock-site/plugin.mjs";
 import { resolveLauncher } from "../mock-site/env.mjs";
+import { writeLoadRecord } from "../mock-site/load-record.mjs";
+import { DEFAULT_BUDGET } from "../mock-site/options.mjs";
 import { makeFixture } from "./mock-site-fixture";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -82,6 +84,7 @@ describe("mock-site plugin HTTP (E5-E13; read-only since add-mock-site-exact-env
     expect(fs.existsSync(file())).toBe(false);
   });
   it("CLI writes reach the marker; concurrent CLI writes leave one valid decision, no temp files (X4)", async () => {
+    writeLoadRecord(path.dirname(file()), { budget: DEFAULT_BUDGET, documents: [], pass: true }); // accept needs a passing load check
     const clis = Array.from({ length: 6 }, (_, i) => new Promise<void>((r) => { const c = spawn(process.execPath, [CLI, i % 2 ? "accept" : "reject", "2026-11-03-a", "n"], { cwd: path.join(root, "mockups") }); c.on("exit", () => r()); }));
     await Promise.all(clis);
     expect(["accepted", "rejected"]).toContain(JSON.parse(fs.readFileSync(file(), "utf8")).status);
@@ -143,6 +146,7 @@ describe("mock-decide CLI (E16, E17)", () => {
 
   it("list / accept / reject / reopen / unknown (E16)", () => {
     expect(cli(["list"]).status).toBe(0);
+    writeLoadRecord(path.dirname(dfile()), { budget: DEFAULT_BUDGET, documents: [], pass: true }); // accept needs a passing load check
     const a = cli(["accept", "http://localhost:5299/#2026-11-03-a/1/proposed/2", "ok"]);
     expect(a.status).toBe(0);
     expect(JSON.parse(fs.readFileSync(dfile(), "utf8"))).toMatchObject({ status: "accepted", by: "agent", note: "ok" });
