@@ -284,6 +284,14 @@ On a ticket whose current status is `done`-category, `tix move KEY <current stat
 - **WHEN** `T-4` folds to `cancelled` with resolution `Duplicate` and `tix move T-4 cancelled --resolution Duplicate` runs with `--reason x` and again without `--reason`
 - **THEN** both SHALL succeed, append no event and leave `comments.md` unchanged
 
+### Requirement: Leaving a state with a retired resolution
+
+When the folded resolution is retired, `tix move KEY <status>` SHALL accept any active configured state other than the current one, waiving the configured transitions and the terminal-state rule for this repair only (format "Leaving a state with a retired resolution"); a terminal target still requires `--reason`. The `move` SHALL fold like any move: a non-`done`-category target empties `resolution` and `resolved`. A ticket in a retired state SHALL follow "Cleanup after a retirement" instead.
+
+#### Scenario: Leave a state with a retired resolution
+- **WHEN** `Duplicate` is retired, `T-4` folds to the terminal `cancelled` with resolution `Duplicate`, and `tix move T-4 todo` runs
+- **THEN** it SHALL write a `move` `cancelled → todo`, `T-4/ticket.md` SHALL have empty `resolution` and `resolved`, and `tix validate` SHALL pass, while the same move of a `cancelled` ticket with an active resolution SHALL fail with `invalid-transition`
+
 ### Requirement: Import validation flag
 
 `tix validate --allow-import` SHALL pass `allowImport` to the format core, so new imported folders are accepted against `--base`; without the flag they SHALL be errors. The template CI job SHALL pass the flag only when the pull request carries the label `tix-import`.
@@ -294,7 +302,7 @@ On a ticket whose current status is `done`-category, `tix move KEY <current stat
 
 ### Requirement: Cleanup after a retirement
 
-For a ticket folding to a retired state, imported or not, `tix move KEY <workflow.initial>` SHALL write a `move` from it; any other target SHALL be `invalid-transition`. For a link folded under a retired direction, `tix unlink KEY --rel <it> <KEY2>` SHALL write an `unlink` in each folder that holds it, `KEY2`'s under the inverse recorded in `relations_retired`. These are the format's "Cleanup after a retirement" repairs; a `link` under a retired direction SHALL fail with `unknown-value`.
+In a retired state, imported or not, `tix move KEY <workflow.initial>` SHALL write a `move`; any other target SHALL be `invalid-transition`. A retired resolution SHALL be repaired per "Changing the resolution in place" or "Leaving a state with a retired resolution". Under a retired direction, `tix unlink KEY --rel <it> <KEY2>` SHALL write an `unlink` in each folder holding the link, `KEY2`'s under the inverse in `relations_retired`; `link` SHALL fail with `unknown-value`.
 
 #### Scenario: Ticket left in a retired state
 - **WHEN** `blocked` is retired, `T-2` still folds to `blocked` and `tix move T-2 todo` runs
@@ -514,7 +522,7 @@ These SHALL fail with `usage` naming the state and the keys, writing nothing: `r
 
 ### Requirement: Resolution renames and retirements
 
-`tix config rename-resolution OLD NEW` SHALL replace `OLD` in `resolutions` and record `resolutions_renamed`; `retire-resolution R` SHALL remove `R` and record `resolutions_retired`, failing with `usage` naming the keys and writing nothing while any ticket folds to `R` (history does not count; change those tickets first, "Changing the resolution in place"). `since` SHALL be set as for states. An inactive name SHALL be `unknown-value`.
+`tix config rename-resolution OLD NEW` SHALL replace `OLD` in `resolutions` and record `resolutions_renamed`; `retire-resolution R` SHALL remove `R`, record `resolutions_retired`, and return the keys still folding to `R` as `result.cleanup`, for repair by "Changing the resolution in place" or "Leaving a state with a retired resolution". `since` SHALL be set as for states. An inactive name SHALL be `unknown-value`.
 
 #### Scenario: Rename a resolution
 - **WHEN** `T-1` was cancelled with resolution `Wont fix` and `tix config rename-resolution "Wont fix" "Won't do"` runs
@@ -526,7 +534,7 @@ These SHALL fail with `usage` naming the state and the keys, writing nothing: `r
 
 #### Scenario: Retire a resolution still in use
 - **WHEN** `T-2` folds to `done` with resolution `Fixed` and `tix config retire-resolution Fixed` runs
-- **THEN** it SHALL fail with `usage` naming `T-2` and write nothing; after `tix move T-2 done --resolution "Won't do"` the same command SHALL succeed
+- **THEN** it SHALL succeed, record `resolutions_retired.Fixed`, and `result.cleanup` SHALL name `T-2`; `tix validate` SHALL report `T-2` until `tix move T-2 done --resolution "Won't do"` runs
 
 ### Requirement: Relation renames and retirements
 

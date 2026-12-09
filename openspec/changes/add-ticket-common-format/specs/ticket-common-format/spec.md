@@ -1231,7 +1231,7 @@ Every state, relation direction and resolution name in an event SHALL be active,
 
 ### Requirement: Cleanup after a retirement
 
-After a retirement's `since`, a `move` from a retired state to `workflow.initial` and an `unlink` under a retired direction SHALL be valid (exempt from the name and transition checks). The after-`since` checks SHALL be errors only for events new against a comparison base; without a base, and for base events, warnings.
+After a retirement's `since`, a `move` from a retired state to `workflow.initial`, a `move` leaving a state with a retired resolution ("Leaving a state with a retired resolution") and an `unlink` under a retired direction SHALL be valid (exempt from the name and transition checks). The after-`since` checks SHALL be errors only for events new against a comparison base; without a base, and for base events, warnings.
 
 #### Scenario: Base event after since is a warning
 - **WHEN** develop holds a `move` to `in-review` dated after the `since` of the rename `in-review` → `review` (both PRs landed)
@@ -1248,6 +1248,14 @@ A `move` whose `from` and `to` both equal a `done`-category folded status SHALL 
 #### Scenario: Same-status move with a retired name
 - **WHEN** `resolutions_retired` maps `Duplicate` to `{since: 2027-05-10T12:00:00Z}`, `workflow.retired` maps the `done`-category `closed` to `{since: 2027-05-10T12:00:00Z, category: done}`, and new moves dated `2027-06-01T09:00:00Z` are `cancelled → cancelled` with `Duplicate` and, in a ticket folding to `closed`, `closed → closed` with `Fixed`
 - **THEN** validation SHALL report `name-retired` for each, while that ticket's `closed → todo` move SHALL be valid
+
+### Requirement: Leaving a state with a retired resolution
+
+When a folder's folded `resolution` is retired, a `move` dated after that retirement's `since` whose `from` equals the folded status and whose `to` is another active state SHALL be valid and exempt from the transition check, even out of a state without outgoing transitions. It SHALL fold as any move ("Resolution and resolved"): a non-`done`-category `to` empties `resolution` and `resolved`.
+
+#### Scenario: Terminal ticket with a retired resolution reopened
+- **WHEN** `resolutions_retired` lists `Duplicate` since `2027-05-10T12:00:00Z`, a ticket folds to the terminal `cancelled` with resolution `Duplicate`, and a `move` `cancelled → todo` dated `2027-05-11T09:00:00Z` is added
+- **THEN** validation SHALL report no error, `resolution` and `resolved` SHALL be empty, while the same move with an active folded resolution SHALL be a transition error
 
 ### Requirement: Removed resolutions
 
@@ -1271,7 +1279,7 @@ A resolution neither configured, renamed nor retired (no `resolutions_renamed` /
 
 ### Requirement: Retired values are not folded
 
-A folded `status` in a retired state, a folded relation under a retired direction, or a folded `resolution` that is retired SHALL be an error (`name-retired`); the fix is a cleanup event ("Cleanup after a retirement"), for a resolution a "Same-status resolution change" or a move out of the state.
+A folded `status` in a retired state, a folded relation under a retired direction, or a folded `resolution` that is retired SHALL be an error (`name-retired`); the fix is a cleanup event ("Cleanup after a retirement"), for a resolution a "Same-status resolution change" or a move out of the state ("Leaving a state with a retired resolution").
 
 #### Scenario: Ticket left in a retired state is repaired
 - **WHEN** `workflow.retired` lists `blocked` since `2027-05-10T12:00:00Z`, `workflow.initial` is `todo`, and a ticket folding to `blocked` gets a `move` from `blocked` to `todo` dated `2027-05-11T09:00:00Z`
