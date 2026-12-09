@@ -582,7 +582,7 @@ Every `tix config` command SHALL edit only the changed keys of `tickets/config.y
 
 ### Requirement: Attachment staging in Git LFS
 
-In git, `tix attach KEY <file>` SHALL stage the stored file so the Git LFS clean filter creates the object, and SHALL fail with `external-tool` naming `git-lfs` when `git-lfs` is missing; in `--root` mode it SHALL store the file without staging and need no `git-lfs`. Staging that one file SHALL be `tix`'s only change to staged content. The bytes SHALL reach the LFS server only with the user's `git push`.
+In git, `tix attach KEY <file>` SHALL write the file and row under the lock, release it, then stage the file with `git add` so the Git LFS clean filter creates the object, with no `tix` time limit. It SHALL fail with `external-tool` naming `git-lfs` when `git-lfs` is missing; in `--root` mode it SHALL store the file without staging. Staging that one file SHALL be `tix`'s only change to staged content; the bytes SHALL reach the LFS server only with the user's `git push`.
 
 #### Scenario: Attached file is staged as an LFS pointer
 - **WHEN** `tix attach T-1 shot.png` succeeds in a repository set up by `tix init`
@@ -592,9 +592,13 @@ In git, `tix attach KEY <file>` SHALL stage the stored file so the Git LFS clean
 - **WHEN** `git-lfs` is not installed and `tix attach T-1 shot.png` runs
 - **THEN** it SHALL fail with `external-tool` and write no file and no row
 
+#### Scenario: Staging failure keeps the attachment
+- **WHEN** `git add` of the stored file fails after the row was written
+- **THEN** `attach` SHALL fail with `external-tool`, keep the file unstaged and the row, put the exact `git add -- <path>` command in `error.details`, and `tix validate` SHALL pass
+
 ### Requirement: Staged attachment is an LFS pointer
 
-After staging, `tix attach` SHALL verify that the staged blob is an LFS pointer whose oid equals the computed `sha256`, else unstage, remove the file and fail with `external-tool`, so raw bytes are never committed.
+Before taking the lock, `tix attach` SHALL fail with `external-tool` naming `git lfs install`, writing nothing, when `filter.lfs` is not configured. After staging, it SHALL verify that the staged blob is an LFS pointer whose oid equals the computed `sha256`, else unstage and fail with `external-tool`, keeping file and row and naming the retry command, so raw bytes are never staged.
 
 #### Scenario: LFS filter not active
 - **WHEN** `git-lfs` is installed but `filter.lfs` is not configured and `tix attach T-1 shot.png` runs
@@ -842,11 +846,15 @@ When folder unions hold two different `create` ids during a merge, `tix resolve`
 
 ### Requirement: Time limit under the lock
 
-A `git` or `git lfs` call made while `tix` holds the write lock SHALL be killed after `TIX_LOCKED_GIT_TIMEOUT_MS` (default 60000; a non-positive or non-integer value is `usage`). The command SHALL then release the lock and fail with `external-tool` naming the git command, following the failure rules of its write.
+A `git` or `git lfs` call made while `tix` holds the write lock SHALL be killed, with its process tree on Windows, after `TIX_LOCKED_GIT_TIMEOUT_MS` (default 60000; an empty, non-positive or non-integer value is `usage`). The command SHALL then release the lock and fail with `external-tool` naming the git command, following the failure rules of its write. A `.git/index.lock` left behind SHALL be named in `error.details`, not deleted.
 
-#### Scenario: Hung git add under the lock
-- **WHEN** `TIX_LOCKED_GIT_TIMEOUT_MS=500`, `git add` hangs during `tix attach T-1 shot.png`, and another writer waits for the lock
-- **THEN** `attach` SHALL fail with `external-tool` naming `git add`, leave no file and no row, and the waiting writer SHALL get the lock
+#### Scenario: Hung git call under the lock
+- **WHEN** `TIX_LOCKED_GIT_TIMEOUT_MS=300`, a `git` call made under the lock hangs, and another writer waits for the lock
+- **THEN** the command SHALL fail with `external-tool` naming that git command, the git process SHALL no longer run, and the waiting writer SHALL get the lock
+
+#### Scenario: Slow attachment staging does not block writers
+- **WHEN** `git add` of a large attachment runs longer than `TIX_LOCKED_GIT_TIMEOUT_MS` during `tix attach T-1 big.bin` and another writer starts
+- **THEN** the other writer SHALL get the lock at once, and `attach` SHALL not be killed and SHALL succeed once `git add` exits
 
 ### Requirement: Write confinement
 
@@ -890,7 +898,7 @@ A `git` or `git lfs` call made while `tix` holds the write lock SHALL be killed 
 
 ### Requirement: Budget measurement
 
-The budgets SHALL be measured in the nightly `ticket-cycle-budget` job (`*.budget.test.ts`, not `npm test`) over fixtures generated from a fixed seed, in `--root` mode except git-mode `validate --base`, with 2 discarded warm-up runs for `show` and `list` only.
+The budgets SHALL be measured in the existing nightly budget job (`*.budget.test.ts` files, not `npm test`) over fixtures generated from a fixed seed, in `--root` mode except git-mode `validate --base`, with 2 discarded warm-up runs for `show` and `list` only.
 
 #### Scenario: Budget tests stay out of npm test
 - **WHEN** `npm test` runs

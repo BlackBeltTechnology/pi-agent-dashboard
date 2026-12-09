@@ -92,8 +92,8 @@ Filter values SHALL be validated per field type: `rank` numeric, `created`/`upda
 - **WHEN** any configured source's index gate is stale (engine, schema or config changed), including a source that does not cover `tickets/`
 - **THEN** `ticket_search` SHALL start no reindex pass, SHALL NOT migrate the database, and SHALL return results with the stale line and the rebuild hint
 
-#### Scenario: After the kb facet config changed
-- **WHEN** `frontmatter.facetKeys` in `knowledge_base.json` changed and no rebuild has run
+#### Scenario: After a kb index option changed
+- **WHEN** a kb option that changes the index-options hash (e.g. `frontmatter.searchableKeys`) changed in `knowledge_base.json` and no rebuild has run
 - **THEN** `ticket_search` SHALL report the rebuild hint instead of refreshing
 
 #### Scenario: Invalid kb config
