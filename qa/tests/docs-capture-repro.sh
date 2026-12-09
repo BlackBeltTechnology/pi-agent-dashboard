@@ -4,7 +4,8 @@
 #
 #   E38  CAPTURE_ONLY=<one still>,<one walk> twice  → identical frame path sets, captions, focus/crop boxes
 #   E39  CAPTURE_ONLY=A,B vs CAPTURE_ONLY=B          → B's paths, captions and boxes identical
-#        (A creates a project, B lists folders; a fresh harness per walk means A cannot leak into B)
+#        (A adds a folder in a fresh first-run harness, B opens a folder home; a fresh harness per walk
+#        means A cannot leak into B)
 #
 # Maintainer-run from a repo checkout (needs docker); NOT in the VM run-all.sh
 # list. SKIP (exit 0) without docker. CAPTURE_ONLY runs never promote, so the committed
@@ -17,7 +18,7 @@ PKG="$REPO/packages/docs-site"
 command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1 || { echo "SKIP: docker unavailable"; exit 0; }
 
 STILL="sessions"
-WALK_A="first-run-create-project"
+WALK_A="first-run-add-folder"
 WALK_B="workspace-open-folder-home"
 
 # Normalised view of one run: every target's per-viewport frame files, captions, focus + crop boxes.
