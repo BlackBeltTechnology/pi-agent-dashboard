@@ -29,6 +29,7 @@ For the full slot table including descriptor-only slots (`management-modal`, `fo
 | `automation-action-editor` | many globally | persistent | Custom payload editor for one automation action id (`config.actionId`), rendered by the create-automation dialog below the generic payload form. |
 | `editor-pane-tab` | many globally | persistent | Editor-pane tab owned by a virtual-path prefix (`claim.pathPrefix`); an optional `labelComponent` renders in the tab strip and stays mounted for background tabs. |
 | `resource-page-section` | many per resource page | persistent | Section above the resource grid on the folder and global resource pages (Skills, Agents, Extensions, Prompts, Themes); `claim.resourceType` restricts it to one page. |
+| `folder-settings-page` | one per plugin | persistent | A plugin page in Folder settings (rail group "Add-on settings", route `/folder/:cwd/settings/addon/:pluginId`). Claim `{ label, component, description?, icon?, badgeComponent? }`; `component` and `badgeComponent` receive `{ cwd }`. Draft sources beneath it file under page `addon/<pluginId>`; `saveLabel` on a lone dirty source sets the Save bar label. Link with `folderSettingsHref(cwd, pluginId)` from `./sdk`. Needs `hostApi` `^2.11`. |
 | `shell-headless` | many globally | persistent | Always-mounted, zero-UI host for plugin-wide hooks (e.g. message subscriptions). Takes empty props, renders null, and must not declare a predicate. |
 
 ## Prop contracts

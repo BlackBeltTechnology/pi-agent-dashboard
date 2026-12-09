@@ -10,22 +10,25 @@
  *
  * See change: add-kb-folder-slot.
  */
-import { folderRouteHref } from "@blackbelt-technology/dashboard-plugin-runtime/sdk";
+import { folderSettingsHref } from "@blackbelt-technology/dashboard-plugin-runtime/sdk";
 import type {
   KbConfigPatch,
   KbConfigPutResponse,
   KbConfigResponse,
   KbReindexResult,
   KbReindexRunning,
+  KbResolveStarted,
   KbSearchDocType,
   KbSearchResponse,
   KbSourcesResponse,
+  KbStaleSummary,
   KbStats,
   KbTrustGrantResponse,
 } from "../shared/kb-plugin-types.js";
 
+/** The folder's Knowledge base page in Folder settings (`folder-settings-page` claim `kb`). */
 export function kbSettingsUrl(cwd: string): string {
-  return folderRouteHref(cwd, "/kb");
+  return folderSettingsHref(cwd, "kb");
 }
 
 // ── Typed refusals ────────────────────────────────────────────────
@@ -73,6 +76,23 @@ class KbAdmissionUnavailableError extends Error {
   }
 }
 
+/**
+ * `409 { running: { sessionId? } }` from `POST /api/kb/resolve-stale` — a resolver already runs for the folder.
+ * Discriminate by `code`. See change: redesign-kb-folder-page-and-stale-resolver.
+ */
+class KbResolverRunningError extends Error {
+  readonly sessionId?: string;
+  readonly code = "resolver_running" as const;
+  constructor(
+    message: string,
+    sessionId?: string,
+  ) {
+    super(message);
+    this.sessionId = sessionId;
+    this.name = "KbResolverRunningError";
+  }
+}
+
 type KbPreconditionCode = "folder_missing" | "no_sources";
 
 /** `409 { error: "folder missing" | "no sources configured" }` — a write refused by its preflight. */
@@ -98,9 +118,12 @@ const PRECONDITION_CODES = new Map<string, KbPreconditionCode>([
 /** Throw the typed error for a non-OK JSON response (cwd refusal, admission 503, precondition, or generic). */
 function throwForFailure(
   status: number,
-  json: { error?: string; reason?: string; hint?: string; retryAfterMs?: number },
+  json: { error?: string; reason?: string; hint?: string; retryAfterMs?: number; running?: { sessionId?: string } },
 ): never {
   const err = json?.error;
+  if (status === 409 && json?.running && typeof json.running === "object") {
+    throw new KbResolverRunningError(err ?? "resolver already running", json.running.sessionId);
+  }
   if (status === 503 && err === KB_ADMISSION_UNAVAILABLE_ERROR) {
     const retryAfterMs = typeof json.retryAfterMs === "number" && json.retryAfterMs > 0 ? json.retryAfterMs : undefined;
     throw new KbAdmissionUnavailableError(err, retryAfterMs);
@@ -116,7 +139,13 @@ async function parseJson<T>(res: Response): Promise<T> {
   if (!ct.includes("application/json")) {
     throw new Error(`HTTP ${res.status}${res.statusText ? ` ${res.statusText}` : ""}`);
   }
-  const json = (await res.json()) as T & { error?: string; reason?: string; hint?: string; retryAfterMs?: number };
+  const json = (await res.json()) as T & {
+    error?: string;
+    reason?: string;
+    hint?: string;
+    retryAfterMs?: number;
+    running?: { sessionId?: string };
+  };
   if (!res.ok) throwForFailure(res.status, json);
   return json;
 }
@@ -173,4 +202,16 @@ export async function searchKb(
   if (opts.docType) params.set("docType", opts.docType);
   const res = await fetch(`/api/kb/search?${params.toString()}`, { signal });
   return parseJson<KbSearchResponse>(res);
+}
+
+/** Counts + readiness for the resolve confirm. Rejects with the server's `error` (e.g. `504` budget exceeded). */
+export async function fetchStaleSummary(cwd: string, signal?: AbortSignal): Promise<KbStaleSummary> {
+  const res = await fetch(`/api/kb/stale-summary?cwd=${encodeURIComponent(cwd)}`, { signal });
+  return parseJson<KbStaleSummary>(res);
+}
+
+/** Start the stale-row resolver session. Rejects with a `code:"resolver_running"` error (`sessionId?`) on `409`. */
+export async function startResolveStale(cwd: string): Promise<KbResolveStarted> {
+  const res = await fetch(`/api/kb/resolve-stale?cwd=${encodeURIComponent(cwd)}`, { method: "POST" });
+  return parseJson<KbResolveStarted>(res);
 }

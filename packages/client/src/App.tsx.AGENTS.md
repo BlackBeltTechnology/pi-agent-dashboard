@@ -97,3 +97,5 @@ See change: add-spawn-model-choice. Mirrors `spawnDefaults` into `setSpawnDefaul
 
 `EMPTY_STEERING: readonly (SteerEntryView|string)[]`; ChatView gets `onCancelSteer={removeSteeringEntry}` / `onClearSteers={clearSteeringEntries}`. See change: bridge-owned-cancellable-steer.
 - Passes manifest `cardSections` / `toolCallCategories` into `registerPlugin` for every bundled plugin. See change: externalize-flows-and-subagents (phase 7).
+
+Mounts `<PluginToastHost />` beside `FileAccessToastHost` and passes `showToast={showPluginToast}` to `PluginContextProvider` (`useShellToast`, both layouts; App tray unchanged). `VALID_FOLDER_SETTINGS_PAGES` allows `addon` (`/folder/:cwd/settings/addon/:pluginId`). See change: redesign-kb-folder-page-and-stale-resolver.

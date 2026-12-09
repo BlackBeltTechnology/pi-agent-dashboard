@@ -1,5 +1,5 @@
 /**
- * KbSourceAdd — add-a-source row for the KB settings page: kind toggle
+ * KbSourceAdd — add-a-source form (shown in the page's Add source dialog): kind toggle
  * (Folder | Git repo | URL), ref input, Browse… (folder picker), and the git
  * fields (pin / subdir / refresh).
  *
@@ -8,9 +8,10 @@
  * dialog from `onAdd`). Browse… renders only when the host registers
  * `ui:path-picker` (soft hook) — typing always works.
  *
- * See change: improve-kb-settings-sources-and-search (design D1, D3).
+ * Tokens only (no palette class). See change: improve-kb-settings-sources-and-search (design D1, D3);
+ * redesign-kb-folder-page-and-stale-resolver.
  */
-import { useT, useUiPrimitiveOrNull } from "@blackbelt-technology/dashboard-plugin-runtime";
+import { SettingsNotice, useT, useUiPrimitiveOrNull } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { UI_PRIMITIVE_KEYS } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/ui-primitives.js";
 import { withTrailingSep } from "@blackbelt-technology/pi-dashboard-shared/platform/paths.js";
 import { mdiFolderOpenOutline, mdiPlus } from "@mdi/js";
@@ -45,7 +46,9 @@ export interface KbSourceAddProps {
 }
 
 const inputCls =
-  "text-[12px] font-mono bg-transparent border border-[var(--border-subtle)] rounded px-2 py-1 text-[var(--text-secondary)] focus:outline-none focus:border-indigo-500/60";
+  "focus-ring min-h-11 sm:min-h-8 text-[12px] font-mono rounded-md border border-[var(--border-secondary)] bg-[var(--bg-tertiary)] px-2 py-1 text-[var(--text-primary)]";
+const BTN =
+  "focus-ring inline-flex min-h-11 sm:min-h-8 items-center gap-1 rounded-md border border-[var(--border-secondary)] bg-[var(--bg-tertiary)] px-2 text-[12px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-hover)]";
 
 export function KbSourceAdd({ cwd, existingRefs, onAdd }: KbSourceAddProps): React.ReactElement {
   const t = useT();
@@ -114,12 +117,12 @@ export function KbSourceAdd({ cwd, existingRefs, onAdd }: KbSourceAddProps): Rea
   ];
 
   return (
-    <div className="mt-1" data-testid="kb-source-add-form">
-      <div className="flex items-center gap-1.5">
+    <div data-testid="kb-source-add-form" className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-1.5">
         <div
           role="group"
           aria-label={t("sourceKind", undefined, "Source kind")}
-          className="flex rounded border border-[var(--border-subtle)] overflow-hidden"
+          className="flex rounded-md border border-[var(--border-secondary)] overflow-hidden"
         >
           {kinds.map((k) => (
             <button
@@ -131,7 +134,11 @@ export function KbSourceAdd({ cwd, existingRefs, onAdd }: KbSourceAddProps): Rea
                 setKind(k.id);
                 setHint(null);
               }}
-              className={`text-[11px] px-2 py-1 ${kind === k.id ? "bg-indigo-500/20 text-indigo-200" : "text-[var(--text-tertiary)] hover:text-[var(--text-secondary)]"}`}
+              className={`focus-ring min-h-11 sm:min-h-8 text-[12px] font-semibold px-2.5 py-1 ${
+                kind === k.id
+                  ? "bg-[var(--accent-solid)] text-white"
+                  : "bg-[var(--bg-tertiary)] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+              }`}
             >
               {k.label}
             </button>
@@ -154,14 +161,15 @@ export function KbSourceAdd({ cwd, existingRefs, onAdd }: KbSourceAddProps): Rea
                 : t("urlPlaceholder", undefined, "https://example.com/docs.md or .tar.gz / .zip")
           }
           data-testid="kb-source-input"
-          className={`flex-1 ${inputCls}`}
+          aria-label={t("sourceRefLabel", undefined, "Source folder or URL")}
+          className={`min-w-[12rem] flex-1 ${inputCls}`}
         />
         {kind === "filesystem" && PathPickerDialog && (
           <button
             type="button"
             onClick={() => setPicking(true)}
             data-testid="kb-source-browse"
-            className="text-[11px] px-2 py-1 rounded border text-[var(--text-secondary)] border-[var(--border-subtle)] hover:border-indigo-500/60 flex items-center gap-1"
+            className={BTN}
           >
             <Icon path={mdiFolderOpenOutline} size={0.5} />
             {t("browse", undefined, "Browse…")}
@@ -171,7 +179,7 @@ export function KbSourceAdd({ cwd, existingRefs, onAdd }: KbSourceAddProps): Rea
           type="button"
           onClick={() => commit(input, kind)}
           data-testid="kb-source-add"
-          className="text-[11px] px-2 py-1 rounded border text-indigo-400 border-indigo-500/40 bg-indigo-500/5 hover:border-indigo-500/70 flex items-center gap-1"
+          className={BTN}
         >
           <Icon path={mdiPlus} size={0.5} />
           {t("addSource", undefined, "Add")}
@@ -179,10 +187,11 @@ export function KbSourceAdd({ cwd, existingRefs, onAdd }: KbSourceAddProps): Rea
       </div>
 
       {kind === "git" && (
-        <div className="flex items-center gap-1.5 mt-1.5" data-testid="kb-source-git-fields">
+        <div className="flex flex-wrap items-center gap-1.5" data-testid="kb-source-git-fields">
           <input
             value={pin}
             onChange={(e) => setPin(e.target.value)}
+            aria-label={t("pinLabel", undefined, "Branch or tag")}
             placeholder={t("pinPlaceholder", undefined, "branch or tag (optional)")}
             data-testid="kb-source-pin"
             className={`w-44 ${inputCls}`}
@@ -190,6 +199,7 @@ export function KbSourceAdd({ cwd, existingRefs, onAdd }: KbSourceAddProps): Rea
           <input
             value={subdir}
             onChange={(e) => setSubdir(e.target.value)}
+            aria-label={t("subdirLabel", undefined, "Subdirectory")}
             placeholder={t("subdirPlaceholder", undefined, "subdir (optional)")}
             data-testid="kb-source-subdir"
             className={`w-40 ${inputCls}`}
@@ -197,6 +207,7 @@ export function KbSourceAdd({ cwd, existingRefs, onAdd }: KbSourceAddProps): Rea
           <select
             value={refresh}
             onChange={(e) => setRefresh(e.target.value as RefreshChoice)}
+            aria-label={t("refreshLabel", undefined, "Refresh")}
             data-testid="kb-source-refresh"
             className={inputCls}
           >
@@ -207,14 +218,14 @@ export function KbSourceAdd({ cwd, existingRefs, onAdd }: KbSourceAddProps): Rea
         </div>
       )}
       {kind === "https" && (
-        <div className="mt-1 text-[10px] text-[var(--text-muted)]">
+        <div className="text-[12px] text-[var(--text-secondary)]">
           {t("urlHint", undefined, "A single .md file, or a .tar.gz / .tgz / .zip archive.")}
         </div>
       )}
       {hint && (
-        <div className="mt-1 text-[11px] text-amber-400" role="alert" data-testid="kb-source-hint">
+        <SettingsNotice tone="warning" role="alert" testId="kb-source-hint">
           {hint}
-        </div>
+        </SettingsNotice>
       )}
 
       {PathPickerDialog && picking && (

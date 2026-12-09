@@ -25,19 +25,16 @@ The plugin SHALL register a KB section component into the dashboard's folder-row
 
 ### Requirement: KB settings overlay route claim
 
-The plugin SHALL register an overlay route that opens the per-folder KB settings page for a folder path carried in the URL.
+The plugin SHALL keep a `shell-overlay-route` claim for `/folder/:encodedCwd/kb`. Its only job is to redirect, with history replace, to the folder's Knowledge base page in Folder settings (`folder-settings-page` claim `kb`), so existing links and bookmarks keep working. The KB page itself SHALL be contributed through the `folder-settings-page` slot.
 
 #### Scenario: Overlay route registered
-
 - **WHEN** the dashboard loads the plugin manifest
 - **THEN** a `shell-overlay-route` claim is registered with the route pattern `/folder/:encodedCwd/kb`
-- **AND** the claim resolves to the `KbSettingsClaim` component
+- **AND** a `folder-settings-page` claim with id `kb` and label "Knowledge base" is registered
 
 #### Scenario: Route decodes the folder path
-
-- **WHEN** the overlay route activates with an `encodedCwd` route parameter
-- **THEN** the folder path is decoded from `encodedCwd`
-- **AND** the KB settings panel renders for the decoded folder path
+- **WHEN** the overlay route activates with a valid `encodedCwd`
+- **THEN** the app replaces the URL with the folder's Folder settings Knowledge base page for the decoded folder path
 - **AND** an "Invalid folder path" message renders instead when the parameter decodes to an empty or unparseable value
 
 ### Requirement: Base64url folder-path codec
@@ -84,58 +81,74 @@ The section SHALL render a KB status summary derived from the folder's KB stats 
 
 ### Requirement: Reindex action affordance
 
-The KB folder section's **sidebar** placement SHALL NOT render an action control inside its pill. It SHALL instead contribute a single declarative KB item to the `folder-actions-menu` slot, in the `MAINTENANCE` group, which triggers a reindex of the folder's KB — or, in the `denied` state, pins the folder.
+The KB folder section's **sidebar** placement SHALL NOT render an action control inside its pill. It SHALL contribute a single declarative KB item through the `folder-actions-menu` contribution API, in the `MAINTENANCE` group. Under `redesign-settings-ux-and-onboarding` the host no longer lists maintenance items in the cog menu; it renders them in Folder settings. The item triggers a reindex of the folder's KB, or pins the folder in the `denied` state. The item SHALL carry `homePage: true`. Folder settings' generic maintenance block omits it, and the Knowledge base page renders the same state-varying action itself (`kb-reindex-now`), so exactly one KB maintenance control exists in Folder settings.
 
-That menu contribution SHALL be made ONLY from the section's sidebar placement. The worktree-card placement's scope has no folder actions menu, and the section SHALL register nothing there — otherwise its item lands in a scope with nothing to render it. See `folder-actions-menu` → "Card-placement sections do not register".
+That menu contribution SHALL be made ONLY from the section's sidebar placement. The worktree-card placement's scope has no folder actions menu, and the section SHALL register nothing there. See `folder-actions-menu` → "Card-placement sections do not register".
 
-The **card** placement SHALL instead render a compact KB control as a **sibling of the pill, outside the pill root**, so the card surface has a direct action affordance despite having no folder actions menu, while the pill itself stays action-free in every placement (no interactive element nests inside the pill's button root). The sibling control SHALL express the same state-varying action as the menu item — "Pin folder" in the `denied` state, disabled "Folder missing" in the `missing` state, "Configure sources" (opens KB settings, no reindex) whenever the folder reports zero configured sources, "Retry" in the `error` state, in-progress and disabled in the `indexing` state, "Index now" in the `not-indexed` state, and "Reindex now" in the `stale` or `populated` state — and SHALL be disabled for the whole busy window (pending or a running job). Activating the sibling control, by pointer or keyboard, SHALL trigger only its action; it SHALL NOT also activate the pill's open-settings navigation. Its state label SHALL remain perceivable while the control is disabled.
+The **card** placement SHALL render a compact KB control as a **sibling of the pill, outside the pill root**, so the card surface has a direct action affordance even though it has no folder actions menu. The pill itself stays action-free in every placement: no interactive element nests inside the pill's button root. The sibling control SHALL express the same state-varying action as the menu item:
+- "Pin folder" in the `denied` state;
+- disabled "Folder missing" in the `missing` state;
+- "Configure sources" (opens KB settings, no reindex) whenever the folder reports zero configured sources;
+- "Retry" in the `error` state;
+- in-progress and disabled in the `indexing` state;
+- "Index now" in the `not-indexed` state;
+- "Reindex now" in the `stale` or `populated` state.
 
-Each placement exposes ONE affordance, and each expresses every state through its own attributes rather than separate controls. The **menu item** (sidebar) varies its label, badge and disabled state: "Pin folder" in `denied`, disabled "Folder missing" in `missing`, "Configure sources" when zero sources are configured, "Retry" in `error`, disabled with an in-progress indication in `indexing`, "Index now" in `not-indexed`, "Reindex now" in `stale` or `populated`, carrying the stale badge when stale. The **sibling control** (card) varies its accessible name/tooltip and disabled state with the same labels; it carries NO badge — the pill's inline stale marker already renders that fact on the same card.
+The control SHALL be disabled for the whole busy window (pending or a running job). Activating it, by pointer or keyboard, SHALL trigger only its action and SHALL NOT also activate the pill's open-settings navigation. Its state label SHALL remain perceivable while the control is disabled.
+
+The **stale-count button** (`kb-stale-resolve`, see `kb-dox-stale-resolver`) is the one other sibling. It SHALL render ONLY in the card placement, between the pill and the reindex control, and only in the KB `stale` state or while a resolver runs (never in `denied`, `missing`, `error` or `indexing`). The sidebar placement renders no sibling: its stale count stays inside the pill.
+
+Each placement exposes ONE reindex-family affordance and expresses every state through its attributes rather than separate controls. The **menu item** (sidebar) varies its label, badge and disabled state with the labels above, carrying the stale badge when stale. The **card sibling control** varies its accessible name, tooltip and disabled state with the same labels and carries NO badge.
 
 #### Scenario: State varies the single menu item
-
 - **WHEN** the KB is in the `denied` state
-- **THEN** the menu SHALL show one KB item labelled "Pin folder" that pins the folder and SHALL NOT call `reindex()`
+- **THEN** the contributed KB item SHALL be labelled "Pin folder" that pins the folder and SHALL NOT call `reindex()`
 - **WHEN** the KB is in the `missing` state
-- **THEN** the menu SHALL show one disabled KB item labelled "Folder missing" that sends nothing
+- **THEN** the contributed KB item SHALL be disabled and labelled "Folder missing" that sends nothing
 - **WHEN** the folder reports zero configured sources (and is not denied, missing, pending, or indexing), including when it is in the `error` state
-- **THEN** the menu SHALL show one KB item labelled "Configure sources" that opens the folder's KB settings page and SHALL NOT call `reindex()`
+- **THEN** the contributed KB item SHALL be labelled "Configure sources" that opens the folder's KB settings page and SHALL NOT call `reindex()`
 - **WHEN** the KB is in the `error` state
-- **THEN** the menu SHALL show one KB item labelled "Retry" that calls `reindex()` on activation
+- **THEN** the contributed KB item SHALL be labelled "Retry" that calls `reindex()` on activation
 - **WHEN** the KB is in the `indexing` state
-- **THEN** the menu SHALL show one KB item that is disabled and indicates progress
+- **THEN** the contributed KB item SHALL be disabled and indicate progress
 - **WHEN** the KB is in the `not-indexed` state
-- **THEN** the menu SHALL show one KB item labelled "Index now" that calls `reindex()` on activation
+- **THEN** the contributed KB item SHALL be labelled "Index now" that calls `reindex()` on activation
 - **WHEN** the KB is in the `stale` or `populated` state
-- **THEN** the menu SHALL show one KB item labelled "Reindex now" that calls `reindex()` on activation
+- **THEN** the contributed KB item SHALL be labelled "Reindex now" that calls `reindex()` on activation
 
 #### Scenario: Never more than one KB action
-
-- **WHEN** the menu renders for any KB state
-- **THEN** exactly one KB item SHALL render
+- **WHEN** the KB section contributes for any KB state
+- **THEN** exactly one KB item SHALL be contributed, and wherever the host renders maintenance contributions it is omitted in favour of the Knowledge base page's action (`homePage`)
 
 #### Scenario: Pill carries no action control
-
 - **WHEN** the KB folder section renders its pill in any placement
-- **THEN** no reindex, retry, index-now, or pin control SHALL render inside the pill root
+- **THEN** no reindex, retry, index-now, pin or stale-resolve control SHALL render inside the pill root
 
 #### Scenario: Card placement renders a sibling reindex control
-
 - **WHEN** the KB folder section renders in the card placement
-- **THEN** exactly one compact KB control SHALL render as a sibling of the pill, outside the pill root, whose action matches the KB state (Pin folder / Folder missing / Configure sources / Retry / Index now / Reindex now)
+- **THEN** exactly one compact reindex-family control SHALL render as a sibling of the pill, outside the pill root, whose action matches the KB state (Pin folder / Folder missing / Configure sources / Retry / Index now / Reindex now)
 - **AND** no folder-actions-menu item SHALL be registered from the card placement
-- **AND** the sidebar placement SHALL render no such sibling control
+- **AND** the sidebar placement SHALL render no reindex-family sibling control
+
+#### Scenario: Stale button hidden outside stale
+- **GIVEN** a card whose KB is `error` and whose retained stats still report `staleCount: 3`
+- **THEN** no `kb-stale-resolve` button renders
+
+#### Scenario: Stale-count button on the card only
+- **WHEN** KB stats report `staleCount: 37`
+- **THEN** in the card placement a `kb-stale-resolve` button renders as a sibling of the pill, outside the pill root, before the reindex control
+- **AND** in the sidebar placement no `kb-stale-resolve` button renders and the stale marker stays inside the pill
+- **WHEN** KB stats report `staleCount: 0`
+- **THEN** no `kb-stale-resolve` button renders
 
 #### Scenario: Card sibling control disabled while busy
-
 - **WHEN** the card placement's KB is pending or `indexing`
-- **THEN** the sibling control SHALL render disabled and SHALL NOT invoke `reindex()` on activation
+- **THEN** the sibling reindex control SHALL render disabled and SHALL NOT invoke `reindex()` on activation
 - **AND** its state label SHALL remain perceivable while disabled
 
 #### Scenario: Card sibling control does not open settings
-
-- **WHEN** the user activates the card placement's sibling control by pointer or by keyboard
-- **THEN** only that control's action (reindex, pin, or open settings for Configure sources) SHALL be triggered
+- **WHEN** the user activates a sibling control by pointer or by keyboard
+- **THEN** only that control's action (reindex, pin, resolve, or open settings for Configure sources) SHALL be triggered
 - **AND** the KB settings page SHALL NOT open from that activation unless the action is Configure sources
 
 ### Requirement: Optimistic pending and double-submit prevention
@@ -181,30 +194,42 @@ The section SHALL treat a rejected reindex trigger or a persistent stats-poll ou
 - **WHEN** the section is `denied` and a later stats fetch for the same folder succeeds
 - **THEN** the `denied` state clears and the section renders the state derived from the fresh stats
 
-### Requirement: KB pill state words and badges use tokens
-The KB folder pill SHALL render the `denied`, `pinning`, `missing`, `indexing`, `no-sources` and `not-indexed` state words in `--text-secondary` with an icon (spinner for indexing and pinning, info otherwise), never in a Tailwind palette class. The `error` state SHALL render "index failed" as a severity-error pill. The stale marker SHALL render as a severity-warning pill at 11 px with `data-testid` `folder-kb-stale` that never shrinks: its visible form is the compact MDI `mdiAlertOutline` icon plus the count `N` (both hidden from assistive tech; no Unicode warning glyph), its accessible text is the localized full form `N stale` rendered as screen-reader-only text, and its `title` carries the same full form for hover. Under width pressure the unit words ("chunks", "files"), the state words and the error text SHALL truncate with an ellipsis and SHALL NOT wrap; the chunk and file NUMBERS SHALL never be truncated; no element between the marker and the SlotPill root SHALL clip the marker. Count units ("chunks", "N files") SHALL be 11 px in `--text-secondary`. The card-placement KB control SHALL stay a compact icon-only control with secondary-button colours (`--bg-tertiary`, `--border-secondary`, `--text-primary`) and no palette classes, sized per the `ui-contract.md` aligned-action-surface rule for icon-only buttons (44 × 44 px below `sm`, 32 × 32 px from `sm` up), with an accessible name matching its action. The only palette classes allowed in the pill are SlotPill's own accent glyph and root hover-border classes (shared; follow-up). The pill SHALL pass the contrast, size and focus probes in `{base,dark}`, `{base,light}` and `{nord,dark}` at 375, 768 and 1440 px in every state: loading, populated, stale, indexing, pinning, no-sources, not-indexed, denied, missing, and error; in the sidebar placement (every state) and the desktop session-card placement (`populated`, `stale`, at 768 and 1440 px — the mobile card below 768 px renders no KB slot) it SHALL also pass the overflow probe, which fails when any visible descendant's (clipped) box extends past the SlotPill root's border box, with only the capsule legend exempt on the top edge.
+### Requirement: KB pill and stale button use tokens
 
-#### Scenario: No palette class in state words or the card control
-- **WHEN** the pill renders `no-sources`, `not-indexed`, `indexing`, `denied`, `missing` and `error`, in the card placement
+The KB folder pill SHALL render these state words in `--text-secondary` with an icon, never in a Tailwind palette class: `denied`, `pinning`, `missing`, `indexing`, `no-sources` and `not-indexed`. The icon is a spinner for indexing and pinning and info otherwise. The `error` state SHALL render "index failed" as a severity-error pill. The pill's `activateTitle` and accessible name SHALL contain `N stale` whenever `staleCount > 0`, in both placements.
+
+**Sidebar placement.** The stale count SHALL render inside the pill as the marker `folder-kb-stale`:
+- a severity-warning pill at 11 px that never shrinks;
+- visible form: the MDI `mdiAlertOutline` icon plus `N`, both hidden from assistive tech;
+- accessible text: the localized `N stale` (screen-reader only), with a `title` of the same text.
+
+**Card placement.** The stale count SHALL render instead as the sibling button `kb-stale-resolve`:
+- severity-warning tokens, 12 px text, `shrink-0`;
+- visible `mdiAlertOutline` + `N`;
+- accessible name and `title` `Resolve N stale rows` (`Resolving N stale rows - open the session` while a resolver runs);
+- 44 × 44 px minimum below `sm` and 32 px high from `sm` up.
+
+Neither form SHALL contain a Unicode warning glyph. Under width pressure, unit words, state words and error text SHALL truncate and not wrap; numbers SHALL never truncate; count units are 11 px in `--text-secondary`.
+
+The card reindex control SHALL stay a compact icon-only control with secondary-button colours (`--bg-tertiary`, `--border-secondary`, `--text-primary`), sized per the `ui-contract.md` aligned-action-surface rule, with an accessible name matching its action. The only palette classes allowed are SlotPill's own accent glyph and hover-border classes.
+
+The section SHALL pass the contrast, size and focus probes in `{base,dark}`, `{base,light}` and `{nord,dark}` at 375, 768 and 1440 px in every state. The sidebar (every state) and the desktop card (`populated`, `stale`, at 768 and 1440 px) SHALL also pass the overflow probe against the section root, with the capsule legend exempt on the top edge.
+
+#### Scenario: No palette class in state words or the card controls
+- **WHEN** the section renders `no-sources`, `not-indexed`, `indexing`, `denied`, `missing`, `error` and `stale` in the card placement
 - **THEN** no element outside SlotPill's glyph chip carries a Tailwind palette class
 
-#### Scenario: Stale marker keeps its text
-- **WHEN** KB stats report `staleCount: 3`
-- **THEN** `folder-kb-stale` shows an `mdiAlertOutline` icon and `3` inside a severity-warning pill, contains no `⚠` character, and carries `shrink-0`
-- **AND** its `title` reads `3 stale`
-- **AND** the SlotPill root (`folder-kb-open-settings`) has an accessible name containing `3 stale`
+#### Scenario: Sidebar stale marker keeps its text
+- **WHEN** KB stats report `staleCount: 3` in the sidebar placement
+- **THEN** `folder-kb-stale` inside the pill shows `mdiAlertOutline` and `3`, its `title` reads `3 stale`, and the pill root's accessible name contains `3 stale`
 
-#### Scenario: Stale marker stays inside the pill
-- **WHEN** KB stats report `chunks: 19397` and `staleCount: 3` and the pill renders in the sidebar folder grid at 375, 768 and 1440 px
-- **THEN** the unclipped `folder-kb-stale` box lies within the SlotPill root's border box
-- **AND** the overflow failure list is empty
-- **AND** the visible count `3` meets the contrast floor against the severity-warning background
-- **AND** the chunk count reads `19,397` in full (not truncated)
+#### Scenario: Card stale button keeps its text
+- **WHEN** KB stats report `staleCount: 3` in the card placement
+- **THEN** `kb-stale-resolve` shows `mdiAlertOutline` and `3` at 12 px, its accessible name and `title` read `Resolve 3 stale rows`, no `folder-kb-stale` renders inside the pill, and the pill root's accessible name contains `3 stale`
 
-#### Scenario: Stale marker stays inside the pill in the card placement
-- **WHEN** a session in a git worktree whose KB reports `chunks: 19397` and `staleCount: 3` renders its desktop session card at 768 and 1440 px
-- **THEN** the unclipped `folder-kb-stale` box lies within the SlotPill root's border box
-- **AND** the chunk count reads `19,397` in full (not truncated)
+#### Scenario: Stale count fits
+- **WHEN** KB stats report `chunks: 19397` and `staleCount: 3` in the sidebar at 375, 768 and 1440 px and on the desktop card at 768 and 1440 px
+- **THEN** the overflow failure list is empty, the visible `3` meets the contrast floor against the severity-warning background, and the chunk count reads `19,397` in full
 
 #### Scenario: Probes pass in every state
 - **WHEN** the capture spec probes each listed state in every listed theme and width

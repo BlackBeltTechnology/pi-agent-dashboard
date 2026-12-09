@@ -343,6 +343,8 @@ export interface SlotPropsMap {
   "editor-pane-tab": EditorPaneTabProps;
   "editor-pane-file-handler": FileHandlerProps;
   "resource-page-section": ResourcePageSectionProps;
+  /** Component and badgeComponent of a `folder-settings-page` claim. See change: redesign-kb-folder-page-and-stale-resolver. */
+  "folder-settings-page": { cwd: string };
   /** Headless claims take no props. See change: fix-empty-status-subcard. */
   "shell-headless": Record<string, never>;
   // Descriptor-only slots don't have React props (consumed by extension-ui-system)

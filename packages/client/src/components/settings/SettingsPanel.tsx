@@ -166,6 +166,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
       restarting={c.restarting}
       invalidReasons={c.invalidReasons}
       pages={dirtyPageEntries}
+      saveLabel={c.saveLabel}
       onSave={() => void c.handleSave()}
       onDiscard={c.handleDiscard}
       onRestart={() => { c.setMessage(null); c.restart.run(); }}

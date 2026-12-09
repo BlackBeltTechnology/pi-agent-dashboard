@@ -13,7 +13,7 @@ import * as sqlite from "node:sqlite";
 import type { IndexGateConfig, ResolvedConfig } from "./config.js";
 import { sourceIsSeedable } from "./index-gate.js";
 import type { SqliteFtsStore } from "./sqlite-store.js";
-import { STALENESS_VERSION } from "./staleness.js";
+import { STALENESS_VERSION, withStalenessLock } from "./staleness.js";
 
 export type SeedSkipReason = "disabled" | "not-a-worktree" | "no-main-checkout" | "custom-dbpath" | "main-building" | "no-main-index" | "snapshot-error";
 
@@ -232,17 +232,21 @@ export function copyStaleness(main: string, cwdRel: string, cwd: string, log: (l
     if (raw == null || typeof raw !== "object" || Array.isArray(raw)) return;
     const version = (raw as { version?: unknown }).version;
     if ("version" in (raw as object) && version !== STALENESS_VERSION) return;
-    mkdirSync(dirname(target), { recursive: true });
-    const tmp = `${target}.tmp-${process.pid}`;
-    try {
-      copyFileSync(src, tmp);
-      renameSync(tmp, target);
-    } catch (e) {
+    // The copy is a read-modify-write of the sidecar: take its lock and re-check the target inside,
+    // so a resolve/ack that created it meanwhile is never overwritten.
+    withStalenessLock(target, () => {
+      if (existsSync(target)) return;
+      const tmp = `${target}.tmp-${process.pid}`;
       try {
-        unlinkSync(tmp);
-      } catch {}
-      throw e;
-    }
+        copyFileSync(src, tmp);
+        renameSync(tmp, target);
+      } catch (e) {
+        try {
+          unlinkSync(tmp);
+        } catch {}
+        throw e;
+      }
+    });
   } catch (e) {
     log(`[kb] seed-staleness-skipped=${(e as NodeJS.ErrnoException)?.code ?? "error"}`);
   }

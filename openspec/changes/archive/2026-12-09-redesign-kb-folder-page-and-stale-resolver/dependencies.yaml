@@ -6,5 +6,5 @@ blocked_by:
 not_blocked_by: []
 # Changes that are related but impose no order.
 related:
-  - change: add-kb-eval-regularized-gate
-    reason: same kb package, different surface (retrieval eval); no shared files
+  # add-kb-eval-regularized-gate: same kb package, different surface (retrieval eval); no shared files
+  - add-kb-eval-regularized-gate

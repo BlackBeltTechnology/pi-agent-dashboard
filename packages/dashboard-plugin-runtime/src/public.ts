@@ -65,7 +65,10 @@ export {
   useSessionInteractiveRequests,
   useSessionPluginState,
   useSessionState,
+  type ShellToast,
+  type ShellToastInput,
   useShellConnectionStatus,
+  useShellToast,
   useT,
 } from "./plugin-context.js";
 export {
@@ -114,6 +117,11 @@ export {
   type SettingsDraftSource,
   useSettingsDraftSource,
 } from "./settings-draft-context.js";
+export {
+  SettingsHelpTip,
+  SettingsOverflowMenu,
+  type SettingsOverflowMenuItem,
+} from "./settings-menu-parts.js";
 export {
   type FieldContract,
   type FieldControlProps,

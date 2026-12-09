@@ -23,10 +23,16 @@ import {
 import { KbJobRegistry } from "./job-registry.js";
 import { applyConfigPatchAndTrust, mountKbRoutes, preflightWrite, reindexAll } from "./kb-routes.js";
 import { outcomeOf } from "./reindex-runner.js";
+import { createResolverTracker } from "./resolver-tracker.js";
+import { mountStaleRoutes } from "./stale-routes.js";
+import { createStaleSummaryService } from "./stale-summary.js";
+import { readSubagentLimit } from "./subagent-limit.js";
+import { defaultTriageRunner } from "./triage-runner.js";
 
 const HOST_KNOWN_FOLDERS = "host.knownFolderCwds";
 const HOST_CWD_ADMISSION_LOG = "host.cwdAdmissionOnIndeterminate";
 const PLUGIN_ID = "kb";
+const ROLES_BINDINGS = "roles.bindings";
 
 /** Admit a `plugin_action` cwd (an absent one is a plain refusal). */
 async function admitActionCwd(
@@ -58,7 +64,42 @@ export async function registerPlugin(ctx: ServerPluginContext): Promise<void> {
   const onIndeterminate = ctx.consume<(info: IndeterminateInfo) => void>(HOST_CWD_ADMISSION_LOG);
   const admitOptions = { onIndeterminate };
 
-  mountKbRoutes(ctx.fastify, { knownCwds, registry, holdCwdDenial: ctx.holdCwdDenial, admitOptions, logger: ctx.logger });
+  // Stale-row resolver (change: redesign-kb-folder-page-and-stale-resolver): counts-only triage on a worker thread with an
+  // in-memory summary, and single-flight tracking of the resolver session per folder. `onSettled` runs when the resolver's
+  // run ends: its rows changed, so drop the summary and reindex (bash writes never trigger kb-extension's reindex).
+  const triageRunner = defaultTriageRunner();
+  const summary = createStaleSummaryService({ runner: triageRunner, logger: ctx.logger });
+  const tracker = createResolverTracker({
+    pluginId: PLUGIN_ID,
+    sessionManager: ctx.sessionManager,
+    onSessionResolved: ctx.onSessionResolved,
+    onEvent: ctx.onEvent,
+    onSessionEnded: ctx.onSessionEnded,
+    sendToSession: ctx.sendToSession,
+    logger: ctx.logger,
+    onSettled: (cwd) => {
+      summary.invalidate(cwd);
+      startReindex(cwd, "kb resolver reindex skipped");
+    },
+  });
+  ctx.fastify.addHook("onClose", async () => {
+    await triageRunner.shutdown();
+  });
+
+  mountKbRoutes(ctx.fastify, { knownCwds, registry, holdCwdDenial: ctx.holdCwdDenial, admitOptions, logger: ctx.logger, staleSummary: summary, resolverTracker: tracker });
+  mountStaleRoutes(ctx.fastify, {
+    knownCwds,
+    holdCwdDenial: ctx.holdCwdDenial,
+    admitOptions,
+    summary,
+    tracker,
+    spawnSession: ctx.spawnSession,
+    // Looked up per request: the roles plugin provides the service during its own registration, in any load order.
+    getRoles: () => ctx.consume<{ resolve(ref: string): { unresolved?: string; provider?: string; id?: string } }>(ROLES_BINDINGS),
+    isPiExtensionInstalled: ctx.isPiExtensionInstalled,
+    readSubagentLimit,
+    logger: ctx.logger,
+  });
 
   /** Start a background reindex unless one is running or a precondition refuses it
    *  (design D9: same preconditions as REST — refuse, log, create nothing). A job that is

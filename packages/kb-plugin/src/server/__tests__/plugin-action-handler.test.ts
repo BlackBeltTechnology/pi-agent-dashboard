@@ -26,6 +26,9 @@ vi.mock("../kb-routes.js", () => ({
   applyConfigPatchAndTrust,
   preflightWrite,
 }));
+// The stale-resolver routes have their own suites (resolve-stale / stale-summary / resolver-tracking); this file asserts
+// only the plugin_action wiring.
+vi.mock("../stale-routes.js", () => ({ mountStaleRoutes: vi.fn() }));
 // The handler imports the guard DIRECTLY from the shared module (the CodeQL
 // barrier model only recognizes that import path, not the kb-routes re-export).
 vi.mock("@blackbelt-technology/pi-dashboard-shared/cwd-guard.js", () => ({
@@ -45,7 +48,12 @@ async function setup() {
     logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
     consume: vi.fn(() => () => ["/w/repo"]),
     sessionManager: { listAll: () => [] },
-    fastify: {},
+    fastify: { addHook: vi.fn() },
+    onSessionResolved: () => () => {},
+    onEvent: () => () => {},
+    onSessionEnded: () => () => {},
+    sendToSession: vi.fn(),
+    spawnSession: vi.fn(),
     registerBrowserHandler: (type: string, h: Handler) => {
       if (type === "plugin_action") handler = h;
     },

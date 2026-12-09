@@ -321,8 +321,9 @@ export function supportsUnixSocketTransport(
 
 /** Split an absolute-looking path into `{root, segs}`; root is "" for non-absolute input. */
 function splitAbs(p: string): { root: string; segs: string[] } {
-  const unc = p.match(/^[\\/]{2}([^\\/]+)[\\/]+([^\\/]+)(.*)$/);
-  if (unc) return { root: `//${unc[1].toLowerCase()}/${unc[2].toLowerCase()}`, segs: lexSegments(unc[3]) };
+  // No trailing `(.*)$` (it overlaps the share group and is flagged as a polynomial regex): the rest is the slice after the match.
+  const unc = p.match(/^[\\/]{2}([^\\/]+)[\\/]+([^\\/]+)/);
+  if (unc) return { root: `//${unc[1].toLowerCase()}/${unc[2].toLowerCase()}`, segs: lexSegments(p.slice(unc[0].length)) };
   const drive = p.match(/^([A-Za-z]):[\\/](.*)$/);
   if (drive) return { root: `${drive[1].toLowerCase()}:`, segs: lexSegments(drive[2]) };
   if (p.startsWith("/")) return { root: "/", segs: lexSegments(p) };

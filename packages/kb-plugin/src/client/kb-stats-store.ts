@@ -40,6 +40,8 @@ import type { KbStats } from "../shared/kb-plugin-types.js";
 import { fetchKbStats, reindexKb } from "./kb-api.js";
 
 export const POLL_MS = 1000;
+/** Poll cadence while a stale-row resolver runs (`/stats` `resolver.running`). See change: redesign-kb-folder-page-and-stale-resolver (D8). */
+export const RESOLVER_POLL_MS = 5000;
 /** Consecutive `/stats` failures tolerated before giving up + surfacing `error`. */
 export const MAX_POLL_MISSES = 3;
 /**
@@ -105,6 +107,7 @@ export class KbStatsStore {
   private ac: AbortController | null = null;
   private inFlight = false;
   private poll: ReturnType<typeof setInterval> | null = null;
+  private pollMs = POLL_MS;
   private guard: ReturnType<typeof setTimeout> | null = null;
   private pinGuard: ReturnType<typeof setTimeout> | null = null;
   private misses = 0;
@@ -267,7 +270,9 @@ export class KbStatsStore {
       pinPending: false,
       ...(s.indexing ? { pending: false } : {}),
     });
-    if (s.indexing) this.startPoll();
+    // Indexing polls fast; a running resolver polls slowly; otherwise the loop stops.
+    if (s.indexing) this.startPoll(POLL_MS);
+    else if (s.resolver?.running === true) this.startPoll(RESOLVER_POLL_MS);
     else this.stopPoll();
   }
 
@@ -292,7 +297,7 @@ export class KbStatsStore {
     // Transient miss: keep retrying (the spinner survives because `stats` is
     // left untouched). A lone initial-load blip schedules its own retry.
     this.update({ loading: false });
-    this.startPoll();
+    this.startPoll(this.poll ? this.pollMs : POLL_MS);
   }
 
   /**
@@ -348,9 +353,12 @@ export class KbStatsStore {
     });
   }
 
-  private startPoll(): void {
-    if (this.poll || this.refs === 0 || this.disposed) return;
-    this.poll = setInterval(() => this.startFetch("poll"), POLL_MS);
+  private startPoll(ms: number): void {
+    if (this.refs === 0 || this.disposed) return;
+    if (this.poll && this.pollMs === ms) return;
+    this.stopPoll(); // switching cadence (e.g. indexing → resolver)
+    this.pollMs = ms;
+    this.poll = setInterval(() => this.startFetch("poll"), ms);
   }
 
   private stopPoll(): void {
