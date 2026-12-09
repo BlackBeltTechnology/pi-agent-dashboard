@@ -1,6 +1,6 @@
 {
   "status": "accepted",
   "by": "agent",
-  "note": "Approved 2026-12-09: viewport-relative window min(85vw,1360) x min(88vh,900), page column 880",
-  "at": "2026-12-09T08:52:57.979Z"
+  "note": "Approved 2026-12-09: window min(1360, max(85vw, 1040)) x min(88vh, 900) - never smaller than today (floor from doubt review) - page column 880",
+  "at": "2026-12-09T09:09:27.453Z"
 }
