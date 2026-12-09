@@ -7,3 +7,5 @@ Shared mutable bridge state + pure predicates. Exports `BridgeContext`, `DASHBOA
 `BridgeContext.gitTracker?: GitTracker` (stable ref across `syncBc()`). See change: optimize-polling-hot-paths.
 
 `btw` and every `btw:` command name (any registrant) are dashboard-native: filtered by `filterHiddenCommands` and rejected by `isExtensionSlashCommand` via `isBtwCommandName`. `BridgeContext.btwCapabilities?` feeds `session_register.capabilities`. See change: add-btw-side-thread.
+
+`BridgeContext.onEntriesReplayed?(entries)` — called by `replaySessionEntries` with the branch entries it just sent; `bridge.ts` wires it to `UsageDrain.noteCompactionsReplayed` so replayed compaction ids join the announced set. See change: context-manager-blackhole-fork.

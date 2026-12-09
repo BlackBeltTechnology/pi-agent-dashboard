@@ -5,8 +5,8 @@
  * a recording connection (harness: session-sync.test.ts,
  * bridge-resume-disconnect.test.ts).
  *
- * test-plan #E7 #E8 #E10 #E11 #E12 #E13 #E14 #E15 #E16 #P1.
- * See change: count-non-message-usage.
+ * test-plan #E7 #E8 #E10 #E11 #E12 #E13 #E14 #E15 #E16 #P1; #E50 (context-manager-blackhole-fork).
+ * See changes: count-non-message-usage, context-manager-blackhole-fork.
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -15,10 +15,10 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { handleSessionChange, sendStateSync } from "../session-sync.js";
 import {
-  UsageDrain,
   drainUsageAndSend,
   makeCacheWarmingDecisionHandler,
   sendShutdownUsageThenUnregister,
+  UsageDrain,
 } from "../usage-drain.js";
 import { readBridgeSource } from "./helpers/bridge-source.js";
 import { makeSm, usage, usageEntry } from "./helpers/usage-drain-fixtures.js";
@@ -284,5 +284,74 @@ describe("review B1: a failed send does not skip usage", () => {
     expect(delivered).toEqual(["u1", "u2", "u3"]);
     drainUsageAndSend(d, sm, send);
     expect(delivered).toEqual(["u1", "u2", "u3"]);
+  });
+});
+
+describe("#E50 compaction announcement leaves the usage drain unchanged", () => {
+  const compaction = { type: "compaction", id: "c1", summary: "s", firstKeptEntryId: "h1", tokensBefore: 1, usage: usage({ input: 40000, cost: 0.1 }) };
+  const script = (withFeature: boolean) => {
+    const sm = makeSm("A", [{ type: "message", id: "h1", message: { role: "user", content: "x" } }]);
+    const d = new UsageDrain();
+    d.baseline(sm);
+    const cursors: Array<string | null | undefined> = [];
+    const sent: any[] = [];
+    const point = () => {
+      if (withFeature) d.peekCompactions(sm); // the turn_start look
+      cursors.push(d.getCursor()?.lastEntryId);
+      d.drain(sm, (m) => sent.push(m));
+      cursors.push(d.getCursor()?.lastEntryId);
+      if (withFeature) d.flushCompactions("A", () => {});
+    };
+    point(); // turn_start/turn_end of turn 1
+    sm.append(compaction); // boundary compaction with usage
+    point(); // turn 2 look + drain
+    sm.append(usageEntry("u1"));
+    point(); // agent_settled
+    point();
+    return { cursors, usage: sent.map((m) => [m.kind, m.entryId]) };
+  };
+
+  it("one usage_recorded for the compaction and identical cursor positions to a run without the feature", () => {
+    const without = script(false);
+    const withIt = script(true);
+    expect(withIt.usage).toEqual([["compaction", "c1"], ["usage:cache_warm", "u1"]]);
+    expect(withIt.usage).toEqual(without.usage);
+    expect(withIt.cursors).toEqual(without.cursors);
+  });
+
+  it("peekCompactions never moves the cursor and forwards no usage", () => {
+    const sm = makeSm("A", [{ type: "message", id: "h1", message: { role: "user", content: "x" } }]);
+    const d = new UsageDrain();
+    d.baseline(sm);
+    sm.append(compaction);
+    sm.append(usageEntry("u1"));
+    d.peekCompactions(sm);
+    expect(d.getCursor()).toEqual({ sessionId: "A", lastEntryId: "h1" });
+    expect(d.drain(sm).map((m) => m.entryId)).toEqual(["c1", "u1"]);
+  });
+
+  it("a vanished cursor or a foreign session makes the peek collect nothing", () => {
+    const sm = makeSm("A", [usageEntry("old")]);
+    const d = new UsageDrain();
+    d.baseline(sm);
+    sm.entries.length = 0;
+    sm.append(compaction);
+    const out: unknown[] = [];
+    d.peekCompactions(sm);
+    d.peekCompactions(makeSm("B", [compaction]));
+    d.flushCompactions("A", (m) => out.push(m));
+    expect(out).toEqual([]);
+  });
+
+  it("a throwing send keeps the entry pending and does not announce it", () => {
+    const sm = makeSm("A", [{ type: "message", id: "h1", message: { role: "user", content: "x" } }]);
+    const d = new UsageDrain();
+    d.baseline(sm);
+    sm.append(compaction);
+    d.peekCompactions(sm);
+    expect(() => d.flushCompactions("A", () => { throw new Error("socket"); })).toThrow("socket");
+    const out: unknown[] = [];
+    d.flushCompactions("A", (m) => out.push(m));
+    expect(out).toHaveLength(1);
   });
 });

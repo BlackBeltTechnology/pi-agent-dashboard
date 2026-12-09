@@ -75,6 +75,9 @@ export function makeStubInstance(
       withdrawAll: () => {},
       dispose: () => {},
     },
+    // Inert compaction announce (B10); tests that exercise it pass their own.
+    noteCompactionAnnounced: () => {},
+    flushCompactions: () => {},
     ...overrides,
   });
   return { inst, pi, shared, connection };

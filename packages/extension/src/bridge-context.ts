@@ -63,6 +63,12 @@ export interface BridgeContext {
    */
   btwCapabilities?: () => SessionCapabilities | undefined;
   /**
+   * Called with the branch entries a replay just sent, so the bridge records the
+   * ids of replayed `compaction` entries as announced. Absent in unit-test
+   * contexts. See change: context-manager-blackhole-fork (B10).
+   */
+  onEntriesReplayed?: (entries: readonly unknown[]) => void;
+  /**
    * Last serialized `GitWorktreeInfo` snapshot sent to the server, or
    * the literal string `"null"` when we explicitly cleared worktree
    * state. Compared on every probe tick so we only re-send when the

@@ -18,5 +18,5 @@
     }
   },
   "include": ["packages/*/src"],
-  "exclude": ["node_modules", "dist", "packages/*/dist", "packages/team-app", "packages/openspec-pipeline", "packages/docs-site", "packages/dashboard-plugin-runtime/src/__tests__/fixtures/client-preset"]
+  "exclude": ["node_modules", "dist", "packages/*/dist", "packages/team-app", "packages/openspec-pipeline", "packages/docs-site", "packages/dashboard-plugin-runtime/src/__tests__/fixtures/client-preset", "packages/context-manager"]
 }

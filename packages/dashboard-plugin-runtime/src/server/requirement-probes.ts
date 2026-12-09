@@ -18,7 +18,7 @@
  *
  * See change: add-plugin-activation-ui (Layer 1.5).
  */
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 import type {
@@ -26,9 +26,9 @@ import type {
   PluginRequirements,
 } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/manifest-types.js";
 import type { PluginRequirementReport } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/plugin-status.js";
-import { versionSatisfies } from "./version-range.js";
 import { sourcesMatch } from "@blackbelt-technology/pi-dashboard-shared/source-matching.js";
 import { probeModelProxy } from "./service-probes/model-proxy.js";
+import { versionSatisfies } from "./version-range.js";
 
 /** Minimal installed-package record we read for the piExtensions probe. */
 export interface InstalledPackageRecord {
@@ -95,6 +95,21 @@ const KNOWN_SERVICES: Record<
   "model-proxy": async (deps) => probeModelProxy(deps),
 };
 
+/**
+ * `name` from `<dir>/package.json`, or undefined when unreadable. A local-path
+ * install (`pi install -l <path>`) record carries only `source`/`installedPath`
+ * (no `name`), so this is the only way to match it by package name. Sync: the
+ * matcher is sync and callers cache scans. See change: context-manager-blackhole-fork (B11).
+ */
+function readLocalPackageName(dir: string): string | undefined {
+  try {
+    const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as { name?: unknown };
+    return typeof pkg.name === "string" ? pkg.name : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Match an installed entry to a requirement name. Reuses the recommended-extensions matcher.
  * Exported for the `isPiExtensionInstalled` capability, which must match with the
  * SAME logic (not a weaker source-only comparison). See change:
@@ -110,6 +125,14 @@ export function installedMatchesName(installed: InstalledPackageRecord, name: st
     if (sourcesMatch(installed.source, name)) return true;
     if (sourcesMatch(installed.source, `npm:${name}`)) return true;
   }
+  // Local-path install: match the directory's package.json `name`.
+  const localDir =
+    typeof installed.installedPath === "string"
+      ? installed.installedPath
+      : typeof installed.source === "string" && isAbsolute(installed.source)
+        ? installed.source
+        : undefined;
+  if (localDir !== undefined && readLocalPackageName(localDir) === name) return true;
   return false;
 }
 

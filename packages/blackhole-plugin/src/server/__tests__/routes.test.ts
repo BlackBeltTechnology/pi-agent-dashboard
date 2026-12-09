@@ -364,3 +364,30 @@ describe("PUT config — role slots", () => {
     });
   });
 });
+
+// ── Settings self-gate: pi-blackhole OR the context-manager fork (E52) ──────
+// The client gate reads `GET /status`; this pins the registry decision table.
+describe("settings gate — registry decision table (E52)", () => {
+  const FORK = "@blackbelt-technology/pi-dashboard-context-manager";
+  const cases: Array<[string, string[], boolean]> = [
+    ["pi-blackhole only", ["pi-blackhole"], true],
+    ["context-manager only", [FORK], true],
+    ["both", ["pi-blackhole", FORK], true],
+    ["neither", [], false],
+  ];
+  for (const [label, installed, expected] of cases) {
+    it(`${label} → installed ${expected}`, async () => {
+      const a = Fastify();
+      registerBlackholeRoutes(a, {
+        logger: silentLogger,
+        env: { PI_CODING_AGENT_DIR: dir },
+        isPiExtensionInstalled: async (name) => installed.includes(name),
+      });
+      await a.ready();
+      const res = await a.inject({ method: "GET", url: "/api/plugins/blackhole/status" });
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toEqual({ installed: expected });
+      await a.close();
+    });
+  }
+});

@@ -6,8 +6,11 @@ Vitest for the kernel. Harnesses in `helpers/` (own `AGENTS.md`). See change: co
 |------|---------|
 | `agent-session.contract.test.ts` | Self-test of `helpers/agent-session.ts` on pi's real SDK. → see `agent-session.contract.test.ts.AGENTS.md` |
 | `calibrate.test.ts` | Calibration script modes (E30) on tiny synthetic golden/negative fixtures with injected… → see `calibrate.test.ts.AGENTS.md` |
+| `chassis-boundary.test.ts` | Boundary hooks (E36–E38, E40): `turn_end`/`agent_before_settle` entries chain, `continue` last-defined, throw changes neither; all nine B4 hooks silent in a refused session… → see `chassis-boundary.test.ts.AGENTS.md` |
+| `chassis-compact.test.ts` | `session_before_compact` (E39): first non-null result wins, throw skipped, later not called; notification hooks call all, results ignored… → see `chassis-compact.test.ts.AGENTS.md` |
+| `chassis-context.test.ts` | `context` hook (X2): messages chain, throwing consumer skipped with one warning… → see `chassis-context.test.ts.AGENTS.md` |
 | `chassis-faults.test.ts` | Fault isolation (X1): throwing `tool_result`/`tool_call`/`turn_start` consumers (sync and async) skipped,… → see `chassis-faults.test.ts.AGENTS.md` |
-| `chassis-hooks.test.ts` | Static hook allowlist (E52): recorded kernel `pi.on` events equal `CHASSIS_HOOKS` (one each), none of… → see `chassis-hooks.test.ts.AGENTS.md` |
+| `chassis-hooks.test.ts` | Static hook allowlist (E52): recorded kernel `pi.on` events equal `CHASSIS_HOOKS` (one each; six kernel + nine B4 hooks)… → see `chassis-hooks.test.ts.AGENTS.md` |
 | `chassis-nested-record.contract.test.ts` | Nested metadata (E49) on the real AgentSession with real `codemode`, session persisted: no `<parent>/1`… → see `chassis-nested-record.contract.test.ts.AGENTS.md` |
 | `chassis-nested.contract.test.ts` | Nested calls (E35) on the real AgentSession with pi's `createCodemodeExtension` + `tools:["+codemode"]`:… → see `chassis-nested.contract.test.ts.AGENTS.md` |
 | `chassis-reload.test.ts` | Reload (E11): `/reload` twice on the fake runner → one entry per owner per hook, one reindex for a markdown… → see `chassis-reload.test.ts.AGENTS.md` |
@@ -21,6 +24,7 @@ Vitest for the kernel. Harnesses in `helpers/` (own `AGENTS.md`). See change: co
 | `default-scope.test.ts` | Default scope docs-only (E27): strong lesson + weaker docs match, no `scope` → docs hit only, `outcomes… → see `default-scope.test.ts.AGENTS.md` |
 | `docs-filter.test.ts` | Page length (E26): 25 lessons under docs source `.pi` outrank ≥12 docs; `context_search {scope:"docs",… → see `docs-filter.test.ts.AGENTS.md` |
 | `docs-unavailable.test.ts` | No kb-extension (X4): `(docs unavailable)` not abstention text, outcome `unavailable`; json `+ []`; tagged in… → see `docs-unavailable.test.ts.AGENTS.md` |
+| `extension-points.test.ts` | Consumer tools under the K1 lifecycle (E41) and `/context <name>` subcommands (E42): state check, duplicate refusal… → see `extension-points.test.ts.AGENTS.md` |
 | `fake-pi.test.ts` | Self-test of `helpers/fake-pi.ts`. kb-extension alone reproduces doctrine-hook E18 first-contact;… → see `fake-pi.test.ts.AGENTS.md` |
 | `first-run-injection.test.ts` | First run without `session_start` (E47, unit): kernel + real kb-extension, both load orders, first event… → see `first-run-injection.test.ts.AGENTS.md` |
 | `floor-drift.test.ts` | `parseFloor` keeps a valid `chunks` (ignores string/negative/fractional/NaN without making the floor… → see `floor-drift.test.ts.AGENTS.md` |

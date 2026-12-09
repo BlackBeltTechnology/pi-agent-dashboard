@@ -92,7 +92,7 @@ import {
 import { ToolUpdateFilterRegistry } from "./tool-update-filter-registry.js";
 import { createTransportDiagnostics } from "./transport-diagnostics.js";
 import { refreshUiModules, type UiModulesBridgeCtx } from "./ui-modules.js";
-import { drainUsageAndSend, makeCacheWarmingDecisionHandler, UsageDrain, } from "./usage-drain.js";
+import { drainUsageAndSend, flushCompactionsAndSend, makeCacheWarmingDecisionHandler, UsageDrain, } from "./usage-drain.js";
 import { createVaultDelivery } from "./vault-delivery.js";
 import { createVaultForwardFilter } from "./vault-forwarder.js";
 import { createVaultRedaction } from "./vault-redaction.js";
@@ -217,6 +217,13 @@ function initBridge(pi: ExtensionAPI) {
     drainUsageAndSend(usageDrain, (ctx ?? inst.cachedCtx)?.sessionManager, (m) => inst.connection.send(m));
   }
   inst.drainUsage = drainUsage;
+  // Live announcement of compactions pi does not announce (boundary-persisted).
+  // See change: context-manager-blackhole-fork (B10).
+  inst.noteCompactionAnnounced = (id) => usageDrain.noteCompactionAnnounced(id);
+  inst.flushCompactions = (ctx, point) => {
+    if (!inst.sessionReady) return;
+    flushCompactionsAndSend(usageDrain, (ctx ?? inst.cachedCtx)?.sessionManager, inst.sessionId, point, (m) => inst.connection.send(m));
+  };
   // → inst.lastSessionFile (BridgeInstance field; unset until assigned)
   // → inst.lastSessionDir (BridgeInstance field; unset until assigned)
   // → inst.lastFirstMessage (BridgeInstance field; unset until assigned)
@@ -1895,6 +1902,7 @@ function initBridge(pi: ExtensionAPI) {
       gitTracker: polling.gitTracker ?? undefined,
       replayEntryTypes: () => inst.pluginForwardRegistry?.replayEntryTypes() ?? new Set<string>(),
       btwCapabilities: () => inst.btw?.capabilities(),
+      onEntriesReplayed: (entries) => usageDrain.noteCompactionsReplayed(entries),
     };
   }
   inst.syncBc = syncBc;
