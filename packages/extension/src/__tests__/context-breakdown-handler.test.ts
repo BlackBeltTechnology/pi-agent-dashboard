@@ -173,6 +173,14 @@ describe("emission gating", () => {
     h.request([...baseline(), user("another"), assistant("more")]);
     expect(h.sent).toHaveLength(1);
   });
+  it("session id change without session_start re-emits for the new id", () => {
+    const h = makeHarness();
+    h.request(baseline());
+    h.state.sessionId = "S-B";
+    h.request(baseline());
+    expect(h.sent).toHaveLength(2);
+    expect(h.sent[1].sessionId).toBe("S-B");
+  });
   it("#E30 baseline change emits", () => {
     const h = makeHarness();
     h.request(baseline());

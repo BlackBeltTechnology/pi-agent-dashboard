@@ -70,6 +70,9 @@ export function createContextBreakdownHandler(deps: ContextBreakdownHandlerDeps)
   let promptOptions: any;
   let selectedModel: string | undefined;
   let loggedFor: string | undefined;
+  // Tool schemas are re-stringified only when pi hands over a new array.
+  let toolsRef: unknown;
+  let toolsJson = "";
 
   const active = () => deps.isActive?.() ?? true;
 
@@ -89,7 +92,12 @@ export function createContextBreakdownHandler(deps: ContextBreakdownHandlerDeps)
       if (!sys) return undefined;
       const rendered = getSystemMessageText(sys);
       const tools = sys.toolsAdded ?? [];
-      const hash = createHash("sha1").update(rendered).update("\0").update(JSON.stringify(tools)).digest("hex");
+      if (tools !== toolsRef) {
+        toolsRef = tools;
+        toolsJson = JSON.stringify(tools);
+      }
+      // Session id in the hash: a session switch with an unchanged prompt still emits for the new id.
+      const hash = createHash("sha1").update(sessionId).update("\0").update(rendered).update("\0").update(toolsJson).digest("hex");
       if (hash === lastHash) return undefined;
 
       const sources = new Map<string, string | undefined>();

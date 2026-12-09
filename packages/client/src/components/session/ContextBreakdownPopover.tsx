@@ -10,7 +10,7 @@
  */
 import { LayerPortal } from "@blackbelt-technology/pi-dashboard-client-utils/LayerPortal";
 import type { ContextBreakdownMessage } from "@blackbelt-technology/pi-dashboard-shared/protocol.js";
-import { type RefObject, useEffect, useRef } from "react";
+import { type FocusEvent, type RefObject, useEffect, useRef } from "react";
 import { usePopoverFlip } from "../../hooks/usePopoverFlip.js";
 import { approxTokens, type CategoryKey, type DerivedRows, deriveRows, formatTokens } from "../../lib/context-breakdown-rows.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
@@ -131,6 +131,8 @@ export function ContextBreakdownPopover({ usage, breakdown, cost, touch, trigger
       if (panelRef.current?.contains(target) || triggerRef.current?.contains(target)) return;
       onClose();
     };
+    // Capture phase: runs before React's root listener, so one Escape closes
+    // the popover without also reaching the composer's Escape handling.
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       e.stopPropagation();
@@ -139,13 +141,26 @@ export function ContextBreakdownPopover({ usage, breakdown, cost, touch, trigger
     };
     document.addEventListener("mousedown", onOutside);
     document.addEventListener("touchstart", onOutside);
-    document.addEventListener("keydown", onKey);
+    document.addEventListener("keydown", onKey, true);
     return () => {
       document.removeEventListener("mousedown", onOutside);
       document.removeEventListener("touchstart", onOutside);
-      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("keydown", onKey, true);
     };
   }, [onClose, triggerRef]);
+
+  // The panel is portaled to the end of <body>: move focus into it so the
+  // keyboard can reach `Details` (Tab from the trigger would skip it).
+  useEffect(() => {
+    panelRef.current?.focus({ preventScroll: true });
+  }, []);
+
+  // Tabbing out of the non-modal popover closes it and returns to the trigger.
+  const onPanelBlur = (e: FocusEvent<HTMLDivElement>) => {
+    const next = e.relatedTarget as Node | null;
+    if (!next || panelRef.current?.contains(next) || triggerRef.current?.contains(next)) return;
+    onClose();
+  };
 
   const rows = breakdown ? deriveRows(breakdown, usage) : null;
   const place = triggerRect
@@ -162,8 +177,10 @@ export function ContextBreakdownPopover({ usage, breakdown, cost, touch, trigger
         aria-modal="false"
         aria-label={i18nT("contextBreakdown.popoverTitle", undefined, "Context usage")}
         data-testid="context-ring-popover"
+        tabIndex={-1}
+        onBlur={onPanelBlur}
         style={{ width: 320, maxWidth: `min(${maxWidth}px, calc(100vw - 1rem))`, maxHeight, visibility: triggerRect ? "visible" : "hidden", ...place }}
-        className="fixed z-popover overflow-y-auto rounded-lg border border-[var(--border-secondary)] bg-[var(--bg-secondary)] p-3 text-xs text-[var(--text-primary)] shadow-lg"
+        className="fixed z-popover overflow-y-auto outline-none rounded-lg border border-[var(--border-secondary)] bg-[var(--bg-secondary)] p-3 text-xs text-[var(--text-primary)] shadow-lg"
       >
         <div className="flex flex-col gap-2.5">
           <UsageLine usage={usage} cost={cost} estimate={!!rows} />

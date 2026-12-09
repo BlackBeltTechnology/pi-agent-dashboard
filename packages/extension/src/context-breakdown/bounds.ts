@@ -13,7 +13,12 @@ import {
 
 /** Truncate to ≤ 200 chars, keeping the first 199 and appending `…`. */
 export function boundString(s: string): string {
-  return s.length <= CONTEXT_BREAKDOWN_MAX_STRING ? s : `${s.slice(0, CONTEXT_BREAKDOWN_MAX_STRING - 1)}…`;
+  if (s.length <= CONTEXT_BREAKDOWN_MAX_STRING) return s;
+  let end = CONTEXT_BREAKDOWN_MAX_STRING - 1;
+  // Never split a surrogate pair (emoji etc.) — drop the dangling high half.
+  const last = s.charCodeAt(end - 1);
+  if (last >= 0xd800 && last <= 0xdbff) end -= 1;
+  return `${s.slice(0, end)}…`;
 }
 
 type ListKey = "tools" | "skills" | "contextFiles" | "systemBlocks";

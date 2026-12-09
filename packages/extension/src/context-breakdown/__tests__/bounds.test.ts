@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 import type { ContextBreakdownMessage } from "@blackbelt-technology/pi-dashboard-shared/protocol.js";
 import { isValidContextBreakdown } from "@blackbelt-technology/pi-dashboard-shared/context-breakdown.js";
-import { applyBounds } from "../bounds.js";
+import { applyBounds, boundString } from "../bounds.js";
 
 type Tool = ContextBreakdownMessage["tools"][number];
 type Skill = ContextBreakdownMessage["skills"][number];
@@ -162,5 +162,16 @@ describe("#E22 64 KiB boundary", () => {
     const out = applyBounds(input);
     expect(out.tools.some((x) => x.folded)).toBe(true);
     expect(bytes(out)).toBeLessThanOrEqual(65536);
+  });
+});
+
+describe("boundString surrogate safety", () => {
+  it("does not leave a lone high surrogate before the ellipsis", () => {
+    const s = `${"x".repeat(198)}😀${"y".repeat(10)}`; // 😀 occupies code units 198–199
+    const out = boundString(s);
+    expect(out.length).toBeLessThanOrEqual(200);
+    const beforeEllipsis = out.charCodeAt(out.length - 2);
+    expect(beforeEllipsis >= 0xd800 && beforeEllipsis <= 0xdbff).toBe(false);
+    expect(out.endsWith("…")).toBe(true);
   });
 });

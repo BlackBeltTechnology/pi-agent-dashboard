@@ -127,7 +127,7 @@ function MobileHeader({ session, showBack, onBack, isRenaming, onConfirmRename, 
             {getSessionDisplayName(session)}
           </span>
         )}
-        {showContextRing && <ContextRingButton usage={contextUsage} cost={cost} breakdown={breakdown} />}
+        {showContextRing && <ContextRingButton key={session.id} usage={contextUsage} cost={cost} breakdown={breakdown} />}
         {/* Layout-mode menu (Chat / Split / Editor; no-op without a split provider). */}
         <LayoutModeSwitch variant="menu" />
         {renderViewMenu?.({ iconOnly: true })}
@@ -198,7 +198,7 @@ function HeaderMeta({ session, allTags, onSetTags, tagEditSignal, usage, showCon
         )
       )}
       <SessionClock startedAt={session.startedAt} lastActivityAt={session.lastActivityAt} ended={session.status === "ended"} />
-      {showContextRing && <ContextRing usage={usage} breakdown={breakdown} onOpenDetails={onOpenContextBreakdown} />}
+      {showContextRing && <ContextRing key={session.id} usage={usage} breakdown={breakdown} onOpenDetails={onOpenContextBreakdown} />}
     </div>
   );
 }

@@ -14,7 +14,7 @@
  * See changes: reorganize-session-header, add-context-breakdown-view.
  */
 import type { ContextBreakdownMessage } from "@blackbelt-technology/pi-dashboard-shared/protocol.js";
-import { lazy, Suspense, useCallback, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { formatTokens } from "../../lib/context-breakdown-rows.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { ContextBreakdownPopover } from "./ContextBreakdownPopover.js";
@@ -141,6 +141,10 @@ export function ContextRingButton({
   const buttonRef = useRef<HTMLButtonElement>(null);
   const close = useCallback(() => setOpen(false), []);
   const closeSheet = useCallback(() => setSheet(false), []);
+  // A state reset drops the breakdown: close the sheet so the next frame does not reopen it.
+  useEffect(() => {
+    if (!breakdown) setSheet(false);
+  }, [breakdown]);
   const pct = contextPercent(usage);
   if (pct === null || !usage) return null;
   const label = i18nT(

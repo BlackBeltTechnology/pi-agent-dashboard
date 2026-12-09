@@ -2488,6 +2488,12 @@ export default function App() {
   useEffect(() => {
     setBreakdownDrawerFor((open) => (open === selectedId ? open : null));
   }, [selectedId]);
+  // A state reset drops the breakdown: close the drawer so the next frame does not reopen it.
+  const hasSelectedBreakdown = !!selectedState.contextBreakdown;
+  useEffect(() => {
+    if (!hasSelectedBreakdown) setBreakdownDrawerFor(null);
+  }, [hasSelectedBreakdown]);
+  const closeBreakdownDrawer = useCallback(() => setBreakdownDrawerFor(null), []);
   const liveSelectedHistory = selectedHistory;
   // Composer dock accordion: ONE open lane for the live selection, reset to
   // collapsed on every selection change, never auto-expanded.
@@ -2957,7 +2963,7 @@ export default function App() {
             <ContextBreakdownDrawer
               breakdown={selectedState.contextBreakdown}
               usage={selectedContextUsage}
-              onClose={() => setBreakdownDrawerFor(null)}
+              onClose={closeBreakdownDrawer}
             />
           </Suspense>
         )}

@@ -3,7 +3,7 @@
  */
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { createElement } from "react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeBreakdown, USAGE } from "../../lib/__tests__/context-breakdown-fixtures.js";
 import { ContextRing } from "../session/ContextRing.js";
 
@@ -55,6 +55,31 @@ describe("ContextRing (desktop button)", () => {
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).toBe(screen.getByTestId("context-ring"));
+  });
+
+  it("opening moves focus into the popover so the keyboard reaches Details", () => {
+    render(ring(USAGE));
+    fireEvent.click(screen.getByTestId("context-ring"));
+    const d = screen.getByRole("dialog", { name: "Context usage" });
+    expect(document.activeElement).toBe(d);
+    expect(d.contains(screen.getByTestId("context-breakdown-details"))).toBe(true);
+  });
+
+  it("tabbing out of the popover closes it", () => {
+    render(ring(USAGE));
+    fireEvent.click(screen.getByTestId("context-ring"));
+    const d = screen.getByRole("dialog", { name: "Context usage" });
+    fireEvent.blur(d, { relatedTarget: screen.getByLabelText("composer") });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("Escape is consumed before React handlers (composer Escape does not also fire)", () => {
+    const spy = vi.fn();
+    render(createElement("div", { onKeyDown: spy }, ring(USAGE)));
+    fireEvent.click(screen.getByTestId("context-ring"));
+    fireEvent.keyDown(screen.getByRole("dialog", { name: "Context usage" }), { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(spy).not.toHaveBeenCalled();
   });
 
   it("F4 outside click closes without stealing focus", () => {
