@@ -16,7 +16,7 @@
  */
 
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -40,7 +40,16 @@ export function buildFixtureSite() {
   mkdirSync(SCRATCH, { recursive: true });
   for (const entry of ["astro.config.ts", "package.json", "src", "public"]) cpSync(join(PKG, entry), join(SCRATCH, entry), { recursive: true });
   cpSync(join(FIXTURES, "pages"), join(SCRATCH, "src", "content", "docs", "frames-fixture"), { recursive: true });
+  // The real pages (copied above) use the real recorded targets: an unknown capture fails the build and
+  // `csp.mjs` resolves every frame ref, so start from the real frames and overlay the fixture ones.
+  const realFrames = join(PKG, "frames");
+  const realManifest = join(realFrames, "manifest.json");
+  const real = existsSync(realManifest) ? JSON.parse(readFileSync(realManifest, "utf8")) : { files: {}, targets: {} };
+  if (existsSync(realFrames)) cpSync(realFrames, join(SCRATCH, "frames"), { recursive: true });
   cpSync(join(FIXTURES, "frames"), join(SCRATCH, "frames"), { recursive: true });
+  const fixturePath = join(SCRATCH, "frames", "manifest.json");
+  const fixture = JSON.parse(readFileSync(fixturePath, "utf8"));
+  writeFileSync(fixturePath, `${JSON.stringify({ files: { ...real.files, ...fixture.files }, targets: { ...real.targets, ...fixture.targets } }, null, 2)}\n`);
 
   const astroBin = join(dirname(createRequire(join(PKG, "package.json")).resolve("astro/package.json")), "bin", "astro.mjs");
   // Build exactly like the deploy: production env, no vitest/Vite leakage into `base`.

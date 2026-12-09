@@ -108,9 +108,9 @@ export const FEATURES: FeatureNode[] = [
       },
       {
         name: "worktree-spawn-dialog", kind: "dialog", route: "/", testid: "worktree-spawn-dialog",
-        ready: { css: "[data-testid=folder-spawn-worktree-btn] >> nth=0" },
+        ready: { testid: "folder-spawn-worktree-btn" },
         openVia: [
-          { click: { css: "[data-testid=folder-spawn-worktree-btn] >> nth=0" } },
+          { click: { testid: "folder-spawn-worktree-btn" } },
           { waitFor: { testid: "worktree-spawn-dialog" } },
           { click: { testid: "worktree-source-fork" } },
           { waitFor: { testid: "worktree-dialog-create" } },

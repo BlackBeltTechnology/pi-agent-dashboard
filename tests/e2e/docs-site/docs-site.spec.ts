@@ -72,10 +72,14 @@ test("F5 the landing page links every category and the sidebar keeps the fixed o
 
 test("F6 feature pages have prev/next at the right boundaries and a TOC", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
+  // The last page is whatever ends the sidebar: new features keep being appended to the last category.
+  await page.goto("/docs/");
+  const lastHref = await page.locator("#starlight__sidebar a[href^='/docs/']").last().getAttribute("href");
+  expect(lastHref, "last sidebar link").toBeTruthy();
   for (const [path, prev, next] of [
     ["/docs/getting-started/connect/", false, true],
     ["/docs/chat/live-chat/", true, true],
-    ["/docs/mobile-sharing-settings/providers-health/", true, false],
+    [lastHref as string, true, false],
   ] as const) {
     await page.goto(path);
     await expect(page.locator(".pagination-links a[rel='prev']"), `${path} prev`).toHaveCount(prev ? 1 : 0);
