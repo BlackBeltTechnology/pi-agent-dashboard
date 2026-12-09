@@ -1,3 +1,6 @@
+// The subpath modules (`dist/esm/prism`, `dist/esm/styles/prism`) are ambient declarations inside the
+// package's @types index; load it explicitly — no file imports the barrel (change: mock-site-load-budget).
+/// <reference types="react-syntax-highlighter" />
 import type { CSSProperties } from "react";
 import { oneDark } from "react-syntax-highlighter/dist/esm/styles/prism";
 import { oneLight } from "react-syntax-highlighter/dist/esm/styles/prism";

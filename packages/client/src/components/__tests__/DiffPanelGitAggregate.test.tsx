@@ -33,8 +33,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-vi.mock("react-syntax-highlighter", () => ({
-  Prism: (props: Record<string, unknown>) => (
+vi.mock("react-syntax-highlighter/dist/esm/prism", () => ({
+  default: (props: Record<string, unknown>) => (
     <div data-testid="syntax-highlighter">{props.children as React.ReactNode}</div>
   ),
 }));

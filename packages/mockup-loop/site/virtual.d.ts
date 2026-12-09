@@ -5,6 +5,8 @@ declare module "virtual:mock-site/config" {
 declare module "virtual:mock-site/mocks" {
   import type { Mock } from "./kit.tsx";
   export const MOCKS: Array<{ id: string; mock: Mock }>;
+  /** Decided (closed) mocks: listed only, never imported. */
+  export const CLOSED: Array<{ id: string; status: "accepted" | "rejected"; by: "user" | "agent"; note?: string }>;
   export const ERRORS: string[];
 }
 declare module "virtual:mock-site/app" {

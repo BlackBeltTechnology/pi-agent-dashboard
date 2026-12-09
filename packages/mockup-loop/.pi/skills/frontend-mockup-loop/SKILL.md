@@ -200,7 +200,8 @@ returns the running site; check `serve_mock_site{status:true}` before handing ou
 link and do not restart a site by hand (it recovers a stale dependency cache and a
 laptop sleep itself). Before showing
 a mock you created or edited, run `mock-check <mock-id>` and get a zero exit: it
-reports Locate problems and runs the Locate frame(s) and every scripted frame. Show
+reports Locate problems and runs the Locate frame(s) and every scripted frame.
+`mock-check` also measures load; a mock over budget fails and cannot be accepted — slim it, then re-run. Show
 the returned URL to the user (LAN URL only for a phone check) — **not a
 screenshot**. The first reference you give is `#<id>/locate`; for an untouched mock
 without Locate, its first frame `#<id>/1`.

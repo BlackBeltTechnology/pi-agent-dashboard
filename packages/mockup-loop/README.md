@@ -36,8 +36,9 @@ This registers:
   | `serve_mock_site` | Start the project's **live-component mock site** through the project's own launcher with its inherited build config (port 5299, localhost only unless `lan`). Show the URL to the user. |
 - **Command** `/mockup-loop` — print the loop and point at the skill.
 - **Bins** `mock-decide` (records a page decision; the only writer), `mock-capture`
-  (HTTP traffic → redacted fixtures), `mock-check` (headless script loops, then
-  the Play thumbnails; `--no-thumbs`, `--strict-thumbs`), `mock-thumbs <mock-id>`
+  (HTTP traffic → redacted fixtures), `mock-check` (headless script loops, a
+  per-document load budget written to `load.json` — `accept` requires it to pass —
+  then the Play thumbnails; `--no-thumbs`, `--strict-thumbs`), `mock-thumbs <mock-id>`
   (Play-placeholder thumbnails), `mock-video` (one loop to `.webm`).
 
 ## Live-component mock site

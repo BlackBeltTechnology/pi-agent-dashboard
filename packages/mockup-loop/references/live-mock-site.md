@@ -285,6 +285,18 @@ the same real shell around both panes; only the slot differs (fidelity R1).
   run; an id the site does not show: `unknown mock <id>`, exit 2), then runs the
   Locate frame(s) and every scripted frame, one line per pane with its mean loop
   time, exit 1 on any failed loop; then the thumbnails (see above).
+  It also measures load: the mock page and every isolated pane document
+  (`?pane=`, at rest), each in a fresh browser context after one warm-up load,
+  counting that document's own HTTP requests (not its iframes', no WebSocket) and
+  the ms to its last request start. Over budget (default 700 requests / 3,000 ms
+  per document; `budget: { requests, ms }` in the options file) prints
+  `<doc>: <n> requests > <budget>` and exits 1. It writes `<mockDir>/load.json`
+  (`{ budget, documents, pass, at, hash, files }`; `hash` covers every file in the
+  mock dir except `decision.json` / `load.json` — shared app code and `_*/`
+  helpers are not covered, so the record is a snapshot of the check; git-ignored,
+  atomic, never through a symlink). A failed measurement writes nothing.
+  `mock-check`, `mock-thumbs` and `mock-video` refuse a closed (decided) mock:
+  `mock-decide reopen <id>` first.
   `mock-video <ref> [--out f.webm]` records one loop; default
   `node_modules/.vite-mock-site/videos/` (never a mock dir), path printed.
 - Playwright's pinned Chromium missing → the cached builds are tried newest
@@ -316,10 +328,18 @@ discussing a mock: "reject `#2026-11-03-x/1/proposed/2`: label too long".
   `mock-decide reject <ref> "why"` (a reason is required),
   `mock-decide reopen <ref>`. `<ref>` may be an id, any `#ref`, or a full URL.
   A note over 500 characters, an unknown id or a refused write (symlink) exits
-  non-zero with one line and writes nothing.
+  non-zero with one line and writes nothing. `accept` also needs a current
+  passing `load.json` (regular file, `pass: true`, hash matching the mock dir);
+  else it exits non-zero naming `mock-check <id>`.
 - `decision.json` = `{ status: "accepted"|"rejected", by: "agent", note?, at }`
-  (legacy `by: "user"` files are still read). Open tabs refresh live. Only open
-  mocks are listed unless "Show accepted / rejected".
+  (legacy `by: "user"` files are still read). Any `decision.json` change reloads
+  open tabs. A decided mock is closed: never imported by any document, listed by
+  id, status and note only under "Show accepted / rejected"; a reference to it
+  (or its `?pane=`) shows its closed entry with the `mock-decide reopen <id>` hint.
+  "No mocks yet" shows only with neither open nor closed mocks; all decided →
+  "Nothing open". Edits of a closed mock render after reopen.
+- The site never watches `openspec/changes/archive/`; a change moved there drops
+  its mocks and reloads open tabs.
 
 ## Serving
 

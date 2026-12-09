@@ -83,7 +83,9 @@ the framework.
 
 ### Requirement: Mock options are not a build config
 A project MAY provide a mock options file holding title, themes, an app setup module,
-extra aliases, and the launcher and app-config declaration. The options file SHALL NOT
+extra aliases, a load `budget` (`{ requests, ms }` per measured document, both keys required, positive integers; any
+other shape SHALL fail the start with a named error), and the launcher and
+app-config declaration. The options file SHALL NOT
 carry build plugins. The project root SHALL be found without the options file (the
 manifest declaration, then the mock roots, then the repository top level). The
 generated build config SHALL be regenerated on every start inside the project's build
@@ -101,6 +103,14 @@ derived aliases SHALL be logged on start.
 #### Scenario: Missing options file
 - **WHEN** the project has no mock options file
 - **THEN** the site starts with the inherited build shape, derived aliases and default themes, and the decide CLI still finds the project root
+
+#### Scenario: Load budget from options
+- **WHEN** the options file sets `budget: { requests: 500, ms: 2000 }`
+- **THEN** `mock-check` measures documents against 500 requests and 2,000 ms
+
+#### Scenario: Invalid budget
+- **WHEN** the options file sets `budget: { requests: "700" }`
+- **THEN** the site and `mock-check` fail with an error naming `budget`
 
 #### Scenario: Extra alias from options
 - **WHEN** the options file adds an alias the app config lacks
@@ -464,7 +474,7 @@ The health, client-error and boot-guard endpoints SHALL be served only at `<base
 - **THEN** only the bounded ring changes and no restart is triggered
 
 ### Requirement: Edited and added mocks reach the page
-Editing a `mock.tsx`, or adding one with new imports, under `mockups/` or `openspec/changes/*/mockups/` SHALL show in an open page within 5 s without restarting the site.
+Editing a `mock.tsx` of an open mock, or adding one with new imports, under `mockups/` or `openspec/changes/*/mockups/` SHALL show in an open page within 5 s without restarting the site. Edits to a closed (decided) mock show after `mock-decide reopen`.
 
 #### Scenario: Edit
 - **WHEN** a mock's `mock.tsx` under `openspec/changes/<c>/mockups/` is edited while its page is open
@@ -473,3 +483,7 @@ Editing a `mock.tsx`, or adding one with new imports, under `mockups/` or `opens
 #### Scenario: New mock with a new import
 - **WHEN** a mock is added that imports a package no existing mock imports
 - **THEN** the mock renders without a manual restart and without a blank page
+
+#### Scenario: Edit of a closed mock
+- **WHEN** an accepted mock's `mock.tsx` is edited
+- **THEN** no page renders it until it is reopened
