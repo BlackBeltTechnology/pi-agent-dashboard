@@ -35,7 +35,7 @@ const failures = (results: CaptureResult[]): string[] =>
 
 test.describe("KB stale count probes — sidebar pill", () => {
   test("F14: every state × theme × width passes the probes (sidebar marker stays in the pill)", async ({ page }) => {
-    test.setTimeout(kbPillStates.length * RETRO_UX_THEMES.length * RETRO_UX_WIDTHS.length * 12_000);
+    test.setTimeout(kbPillStates.length * RETRO_UX_THEMES.length * RETRO_UX_WIDTHS.length * 3_000); // 90 cells at ~0.4 s; < 5 min so a stuck cell cannot hold the run
     await page.goto("/");
     const results = await captureStates(page, { change: CHANGE, surface: "kb-pill-stale", states: kbPillStates });
     expect(results).toHaveLength(kbPillStates.length * RETRO_UX_THEMES.length * RETRO_UX_WIDTHS.length);
@@ -48,7 +48,7 @@ const BRANCH = `e2e-stale-probe-${Date.now().toString(36)}`;
 
 test.describe("KB stale count probes — worktree session card", () => {
   test.describe.configure({ mode: "serial" });
-  test.setTimeout(900_000);
+  test.setTimeout(300_000);
   let card: WorktreeCard = { worktreePath: "", sessionId: "", setupError: "" };
 
   test.beforeAll(async () => {

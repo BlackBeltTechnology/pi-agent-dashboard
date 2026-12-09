@@ -17,8 +17,13 @@ const STATS = { files: 412, chunks: 19397, indexed: true, staleCount: 0, indexin
 const json = (route: import("@playwright/test").Route, body: unknown, status = 200) =>
   route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
 
-export const statsAre = (over: Record<string, unknown>, status = 200) => (page: Page) =>
-  stubApi(page, "/api/kb/stats", (route) => json(route, status === 200 ? { ...STATS, ...over } : over, status), "GET");
+/** While set, the `pinning` state's websocket route swallows the browser's `pin_directory` frame (and only then). */
+let holdPin = false;
+
+export const statsAre = (over: Record<string, unknown>, status = 200) => (page: Page) => {
+  holdPin = false;
+  return stubApi(page, "/api/kb/stats", (route) => json(route, status === 200 ? { ...STATS, ...over } : over, status), "GET");
+};
 
 const pill = (page: Page) => page.getByTestId("folder-kb-section").first();
 
@@ -38,12 +43,24 @@ async function pinKbFixture(page: Page): Promise<void> {
 
 /** Brings the pill into view and waits for the stubbed state. */
 export const showing = (state: string) => async (page: Page) => {
-  if ((await page.getByTestId("folder-kb-section").count()) === 0) await pinKbFixture(page);
+  // Below `sm` a not-yet-skipped first-run setup page covers the sidebar pane that holds the pill.
+  const skipSetup = page.getByRole("button", { name: /^skip( setup)?$/i });
+  if (await skipSetup.isVisible().catch(() => false)) await skipSetup.click();
+  // The pinned list arrives over the shell websocket (slower through a proxied socket): wait before pinning.
+  const present = await page.getByTestId("folder-kb-section").first().waitFor({ state: "attached", timeout: 5_000 }).then(() => true, () => false);
+  if (!present) await pinKbFixture(page);
   await page.locator(`[data-testid="folder-kb-section"][data-state="${state}"]`).first().waitFor({ state: "visible", timeout: 20_000 });
 };
 
 /** Overflow probe root = the SlotPill itself (not the wrapper that also holds the card control); the capsule legend overhangs the top by design. */
 const overflowRoot = (page: Page) => page.getByTestId("folder-kb-open-settings").first();
+
+/** The KB fixture folder's section (a sidebar also holds other folders' sections, all stubbed alike). */
+const fixturePill = (page: Page) =>
+  page.locator(
+    `xpath=//*[@data-testid="folder-actions-menu-${KB_FIXTURE}"]/ancestor::div[.//*[@data-testid="folder-kb-section"]][1]//*[@data-testid="folder-kb-section"]`,
+  );
+const pinningPill = (page: Page) => page.locator('[data-testid="folder-kb-section"][data-state="pinning"]').first();
 
 const base = { stubs: ["/api/kb/stats"], root: pill, overflowRoot, overflowTopExempt: "[data-slot-pill-legend]" };
 
@@ -71,13 +88,33 @@ export const kbPillStates: UiState[] = [
     id: "pinning",
     label: "pin requested, awaiting the server",
     ...base,
-    install: statsAre({ error: "cwd not allowed", reason: "not pinned", hint: "pin the folder" }, 403),
+    // The server would answer the Pin at once (the folder IS pinned) and clear the wait; swallow the
+    // `pin_directory` frame so the in-flight state lasts its PIN_GUARD_MS window.
+    install: async (page) => {
+      await statsAre({ error: "cwd not allowed", reason: "not pinned", hint: "pin the folder" }, 403)(page);
+      holdPin = true;
+      await page.routeWebSocket(/\/ws(\?|$)/, (ws) => {
+        const server = ws.connectToServer();
+        ws.onMessage((m) => {
+          if (holdPin && typeof m === "string" && m.includes('"pin_directory"')) return;
+          server.send(m);
+        });
+        server.onMessage((m) => ws.send(m));
+      });
+    },
+    // The cog menu no longer carries the KB item (Maintenance group removed); the Pin action now lives on the
+    // Knowledge base page of the KB fixture folder. Pin there, then come back client-side so that folder's pill
+    // shows the in-flight state (every other folder's pill stays `denied`, so the probes target the pinning one).
+    root: pinningPill,
+    overflowRoot: (page) => pinningPill(page).getByTestId("folder-kb-open-settings"),
     open: async (page) => {
       await showing("denied")(page);
-      await page.locator('[data-testid^="folder-actions-menu-"]').first().click();
-      const item = page.getByTestId("folder-menu-item-kb-reindex");
-      if (await item.isVisible().catch(() => false)) await item.click();
-      await page.locator('[data-testid="folder-kb-section"][data-state="pinning"]').first().waitFor({ state: "visible", timeout: 10_000 });
+      // dispatch the click: below `sm` the mobile shell stacks the setup page over the sidebar pane that holds the pill.
+      await fixturePill(page).getByTestId("folder-kb-open-settings").dispatchEvent("click", undefined, { timeout: 10_000 });
+      await page.getByTestId("kb-reindex-now").click({ timeout: 15_000 });
+      await pinningPill(page).waitFor({ state: "attached", timeout: 10_000 });
+      await page.goBack();
+      await pinningPill(page).waitFor({ state: "visible", timeout: 10_000 });
     },
   },
   { id: "missing", label: "folder removed from disk", ...base, install: statsAre({ folderMissing: true, sourceCount: 0, chunks: 0, indexed: false }), open: showing("missing") },

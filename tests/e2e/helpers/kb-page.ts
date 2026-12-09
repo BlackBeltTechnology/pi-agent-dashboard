@@ -51,7 +51,10 @@ export async function prepareShell(page: Page): Promise<void> {
 
 /** Pins `cwd` unless it is already in the sidebar. */
 export async function ensurePinned(page: Page, cwd: string): Promise<void> {
-  if ((await page.getByTestId(`folder-actions-menu-${cwd}`).count()) === 0) await pinDirectory(page, cwd);
+  const menu = page.getByTestId(`folder-actions-menu-${cwd}`);
+  // The pinned list arrives over the shell websocket; give it a beat (a proxied socket is slower) before pinning.
+  const present = await menu.first().waitFor({ state: "attached", timeout: 5_000 }).then(() => true, () => false);
+  if (!present) await pinDirectory(page, cwd);
 }
 
 /** Opens the folder's Knowledge base page (the shell is prepared and the folder pinned first). */
@@ -209,7 +212,9 @@ export async function destroyWorktreeCard(card: WorktreeCard, branch: string): P
 export async function showCard(page: Page, card: WorktreeCard, state?: string): Promise<Locator> {
   await gotoDashboard(page);
   const home = page.getByTestId(`folder-home-row-${FIXTURE_GIT}`).first();
-  if (!(await home.isVisible().catch(() => false))) await pinDirectory(page, FIXTURE_GIT);
+  // The pinned list arrives over the shell websocket: give it a beat before pinning (else "Already added").
+  const homeShown = await home.waitFor({ state: "visible", timeout: 5_000 }).then(() => true, () => false);
+  if (!homeShown) await pinDirectory(page, FIXTURE_GIT);
   await home.waitFor({ state: "visible", timeout: 30_000 });
   const el = page.locator(`[data-session-id="${card.sessionId}"]`);
   if ((await page.getByTestId(`folder-body-${FIXTURE_GIT}`).count()) === 0) await expandFolder(page, FIXTURE_GIT);

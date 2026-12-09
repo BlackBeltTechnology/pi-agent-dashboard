@@ -30,8 +30,9 @@ async function openKbPage(page: Page): Promise<void> {
 
 test.describe("SettingsOverflowMenu — keyboard", () => {
   test("F13: Enter, ArrowDown, Enter runs the positioned item and returns focus; Escape closes", async ({ page }) => {
-    const put = await page.request.put(CONFIG_URL, { data: { sources: [".", "docs"] } });
-    expect(put.ok(), "seed a second source").toBe(true);
+    // The route validates `sources` as `{ ref }` objects (a bare string is a 400).
+    const put = await page.request.put(CONFIG_URL, { data: { sources: [{ ref: "." }, { ref: "docs" }] } });
+    expect(put.ok(), `seed a second source: ${put.status()} ${await put.text()}`).toBe(true);
     try {
       await openKbPage(page);
       const rows = page.getByTestId("kb-source-row");
@@ -61,7 +62,7 @@ test.describe("SettingsOverflowMenu — keyboard", () => {
       await expect(page.getByRole("menu")).toHaveCount(0);
       await expect(rows.first().getByRole("button", { name: /^More actions for / })).toBeFocused();
     } finally {
-      const back = await page.request.put(CONFIG_URL, { data: { sources: ["."] } });
+      const back = await page.request.put(CONFIG_URL, { data: { sources: [{ ref: "." }] } });
       expect(back.ok(), "restore the single-source fixture config").toBe(true);
     }
   });

@@ -36,11 +36,16 @@ async function openSettings(page: Page): Promise<void> {
 /** Remove every source row except the fixture's original "." and save (revert). */
 async function revertSources(page: Page): Promise<void> {
   const rows = page.getByTestId("kb-source-row");
+  let removed = 0;
   while ((await rows.count()) > 1) {
     await rows.last().getByTestId("kb-source-menu").click();
     await page.getByTestId("kb-source-delete").click();
+    removed += 1;
   }
   const save = page.getByTestId("save-btn");
+  // The host Save bar mounts a beat after the draft turns dirty: wait for it when a row was removed, so the
+  // revert is really saved (an immediate visibility read raced it and left the extra source persisted).
+  if (removed > 0) await expect(save).toBeVisible({ timeout: 10_000 });
   if (await save.isVisible().catch(() => false)) await save.click();
   await expect(save).toHaveCount(0, { timeout: 15_000 }); // no unsaved changes left
 }

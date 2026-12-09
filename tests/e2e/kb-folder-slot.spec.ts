@@ -34,16 +34,27 @@ const KB_PARENT = "/fixtures/kb-parent";
 const KB_WORKTREE = "/fixtures/kb-parent/worktrees/kb-wt";
 
 /**
- * Trigger the folder's KB index/reindex from the folder actions menu.
+ * Open the folder's Knowledge base page from its sidebar KB row and return the page's ONE state-varying
+ * KB action (`kb-reindex-now`: Pin folder / Folder missing / Configure sources / Index now / Reindex now).
  *
- * The KB pill lost its own `index-now` / `retry` / `reindex` controls: they are
- * ONE `MAINTENANCE` item now. See change: move-slot-actions-to-menu.
+ * The cog menu no longer renders the Maintenance group (redesign-settings-ux-and-onboarding) and the KB item
+ * is `homePage`, so the page control is the single place the action lives. The worktree card additionally
+ * renders `folder-kb-card-reindex`. See change: redesign-kb-folder-page-and-stale-resolver (D9).
  */
-async function reindexFromMenu(page: Page, cwd: string): Promise<void> {
-  await page.getByTestId(`folder-actions-menu-${cwd}`).first().click();
-  const item = page.getByTestId("folder-menu-item-kb-reindex");
-  await expect(item).toBeVisible({ timeout: 15_000 });
-  await item.click();
+async function openKbAction(page: Page, cwd: string) {
+  await kbRowFor(page, cwd).getByTestId("folder-kb-open-settings").click();
+  await expect(page.getByTestId("kb-settings-page")).toBeVisible({ timeout: 15_000 });
+  return page.getByTestId("kb-reindex-now");
+}
+
+/** Trigger the folder's KB index/reindex from the KB page's action (enabled once stats settled). */
+async function reindexFromKbPage(page: Page, cwd: string): Promise<void> {
+  const action = await openKbAction(page, cwd);
+  await expect(action).toBeEnabled({ timeout: 15_000 });
+  await action.click();
+  // Back to the dashboard: the Folder settings overlay would cover the sidebar row the caller reads next.
+  await page.goBack();
+  await expect(page.getByTestId("kb-settings-page")).toHaveCount(0);
 }
 
 /** The folder-kb-section under the nearest folder-card of a cwd's header anchor. */
@@ -108,7 +119,7 @@ test.describe("KB folder slot", () => {
     // /api/kb/reindex runs in the dashboard-server process (no pi session) →
     // chunks>0 → the row flips to populated live.
     if ((await kbRow.getAttribute("data-state")) === "not-indexed") {
-      await reindexFromMenu(page, KB_FIXTURE);
+      await reindexFromKbPage(page, KB_FIXTURE);
     }
     await expect(kbRow).toHaveAttribute("data-state", "populated", { timeout: 30_000 });
     await expect(kbRow.getByTestId("folder-kb-count")).toContainText(/chunks/i);
@@ -134,6 +145,13 @@ test.describe("KB folder slot", () => {
     // /api/kb/config?cwd=parent to pass the cwd guard) AND the worktree.
     if ((await page.getByTestId(`folder-actions-menu-${KB_PARENT}`).count()) === 0) await pinFixture(page, KB_PARENT);
     if ((await page.getByTestId(`folder-actions-menu-${KB_WORKTREE}`).count()) === 0) await pinFixture(page, KB_WORKTREE);
+
+    // Pinning a worktree now seeds its project config (develop's project setup); drop it so the folder is the
+    // config-less worktree this test is about, then reload so the row re-reads the stats.
+    inHarness(`rm -f ${KB_WORKTREE}/.pi/dashboard/knowledge_base.json`);
+    await page.reload();
+    const skip1 = page.getByRole("button", { name: /^skip$/i });
+    if (await skip1.isVisible().catch(() => false)) await skip1.click();
 
     // The worktree ships no config → zero resolved sources → `no-sources`
     // (Configure sources, never a dead Index now). See change:
@@ -369,13 +387,6 @@ test.describe("KB row: denied / missing / no-sources", () => {
     if (await skip.isVisible().catch(() => false)) await skip.click();
   }
 
-  async function openKbMenuItem(page: Page) {
-    await page.getByTestId(`folder-actions-menu-${KB_FIXTURE}`).first().click();
-    const item = page.getByTestId("folder-menu-item-kb-reindex");
-    await expect(item).toBeVisible({ timeout: 15_000 });
-    return item;
-  }
-
   test("F10: a cwd refusal shows 'not allowed'; Pin folder converges to the real KB state without reload", async ({ page }) => {
     await ensureFixturePinned(page);
     const sentFrames: string[] = [];
@@ -394,11 +405,11 @@ test.describe("KB row: denied / missing / no-sources", () => {
     await expect(row.getByTestId("folder-kb-count")).toContainText("not allowed");
     await expect(row.getByTestId("folder-kb-count")).not.toContainText("index failed");
 
-    // Admission now resolves for real: drop the mock BEFORE pinning so the
-    // post-pin refetch (broadcast or PIN_GUARD_MS elapse) reaches the server.
-    await page.unroute(STATS_ROUTE);
-    const item = await openKbMenuItem(page);
+    // The KB page (still denied) carries the Pin folder action. Admission then resolves for real: drop the
+    // mock BEFORE pinning so the post-pin refetch (broadcast or PIN_GUARD_MS elapse) reaches the server.
+    const item = await openKbAction(page, KB_FIXTURE);
     await expect(item).toContainText("Pin folder");
+    await page.unroute(STATS_ROUTE);
     await item.click();
 
     await expect.poll(() => sentFrames.some((f) => f.includes('"pin_directory"') && f.includes(KB_FIXTURE)), { timeout: 10_000 }).toBe(true);
@@ -421,18 +432,19 @@ test.describe("KB row: denied / missing / no-sources", () => {
     const row = kbRowFor(page, KB_FIXTURE);
     await expect(row).toHaveAttribute("data-state", "missing", { timeout: 20_000 });
     await expect(row.getByTestId("folder-kb-count")).toContainText("folder missing");
-    const missingItem = await openKbMenuItem(page);
+    const missingItem = await openKbAction(page, KB_FIXTURE);
     await expect(missingItem).toContainText("Folder missing");
-    await expect(missingItem).toHaveAttribute("aria-disabled", "true");
-    await page.keyboard.press("Escape");
+    await expect(missingItem).toBeDisabled();
 
     body = { ...baseStats, folderMissing: false, sourceCount: 0 };
     await reloadShell(page);
     await expect(row).toHaveAttribute("data-state", "no-sources", { timeout: 20_000 });
     await expect(row.getByTestId("folder-kb-count")).toContainText("no sources");
-    const configure = await openKbMenuItem(page);
+    // The page is already open after the reload: Configure sources opens its Add source dialog (no reindex).
+    const configure = page.getByTestId("kb-reindex-now");
     await expect(configure).toContainText("Configure sources");
     await configure.click();
+    await expect(page.getByTestId("kb-source-input")).toBeVisible({ timeout: 10_000 });
     await expect(page).toHaveURL(/\/folder\/.+\/settings\/addon\/kb$/);
     expect(reindexPosts).toEqual([]);
   });

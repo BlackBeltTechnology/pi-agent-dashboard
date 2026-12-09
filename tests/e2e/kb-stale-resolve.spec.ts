@@ -136,11 +136,29 @@ test.describe("Resolve confirm", () => {
     });
 
     test("offline shell → alert and Start disabled", async ({ page }) => {
+      // The dialog derives "offline" from the host's websocket status (`useShellConnectionStatus() !== "connected"`).
+      // `context.setOffline` does not tear down an ESTABLISHED websocket, so the spec drives the real signal: it
+      // owns the shell sockets through a route, closes them, and refuses every reconnect.
+      const live: Array<{ close: () => void }> = [];
+      let refuse = false;
+      await page.routeWebSocket(/\/ws(\?|$)/, (ws) => {
+        if (refuse) {
+          ws.close();
+          return;
+        }
+        const server = ws.connectToServer();
+        ws.onMessage((m) => server.send(m));
+        server.onMessage((m) => ws.send(m));
+        live.push(ws);
+      });
       await openPage(page, () => ({}));
       const dialog = await openResolveConfirm(page);
       await expect(start(page)).toBeEnabled();
+      await expect(dialog.getByTestId("kb-resolve-offline")).toHaveCount(0);
+      refuse = true;
       await page.context().setOffline(true);
       try {
+        for (const ws of live) ws.close();
         await expect(dialog.getByTestId("kb-resolve-offline")).toBeVisible({ timeout: 30_000 });
         await expect(dialog.getByTestId("kb-resolve-offline")).toHaveAttribute("role", "alert");
         await expect(start(page)).toBeDisabled();

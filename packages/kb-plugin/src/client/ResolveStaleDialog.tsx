@@ -49,6 +49,9 @@ export function effectiveLimit(subagentLimit: number): number {
 type SummaryState = { kind: "loading" } | { kind: "failed"; message: string } | { kind: "ready"; summary: KbStaleSummary };
 
 const LINK = "underline text-[var(--link)] hover:brightness-110 focus-ring rounded";
+/** A link inside a warning notice takes the notice's own severity foreground: `--link` on `--severity-warning-bg` is
+ *  below 4.5:1 in base-light and nord-dark (test-plan #F15). */
+const NOTICE_LINK = "underline font-semibold text-[var(--severity-warning-fg)] hover:brightness-110 focus-ring rounded";
 
 export interface ResolveStaleDialogProps {
   cwd: string;
@@ -172,7 +175,7 @@ export function ResolveStaleDialog({ cwd, onClose, staleHint }: ResolveStaleDial
   const modelFact = noFast ? (
     <SettingsNotice tone="warning" testId="kb-resolve-no-fast">
       {t("resolveNoFast", undefined, "No fast model set.")}{" "}
-      <Link href="/settings/default-model" onClick={onClose} className={LINK}>
+      <Link href="/settings/default-model" onClick={onClose} className={NOTICE_LINK}>
         {t("resolveNoFastLink", undefined, "Set it in Default model & roles")}
       </Link>
     </SettingsNotice>
@@ -254,7 +257,7 @@ export function ResolveStaleDialog({ cwd, onClose, staleHint }: ResolveStaleDial
               undefined,
               "Needs the pi-dashboard-subagents extension to run agents in parallel.",
             )}{" "}
-            <Link href="/settings/add-ons" onClick={onClose} className={LINK}>
+            <Link href="/settings/add-ons" onClick={onClose} className={NOTICE_LINK}>
               {t("resolveOpenAddOns", undefined, "Open Add-ons")}
             </Link>
           </SettingsNotice>

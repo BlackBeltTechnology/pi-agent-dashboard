@@ -332,6 +332,14 @@ describe("sources", () => {
     await waitFor(() => expect(rows(r)).toBe(2));
   });
 
+  it("a move puts focus back on the moved row's ⋮ trigger (the re-keyed rows remount)", async () => {
+    const r = mount(router({ config: cfg({ sources: [{ kind: "filesystem", ref: "a" }, { kind: "filesystem", ref: "b" }] }) }));
+    await waitFor(() => expect(rows(r)).toBe(2));
+    choose(r, 1, "up"); // b ↔ a
+    await waitFor(() => expect(r.getAllByTestId("kb-source-row")[0].textContent).toContain("b"));
+    await waitFor(() => expect(document.activeElement).toBe(r.getAllByTestId("kb-source-menu")[0]));
+  });
+
   it("E38: Set priority… takes digits only — '', '1.5', '-1' disable Save; '0' and '7' enable it; the draft priority is saved", async () => {
     const fetchMock = router();
     const r = mount(fetchMock);

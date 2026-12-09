@@ -438,6 +438,18 @@ export function KbFolderPage({ cwd }: { cwd: string }): React.ReactElement {
     reset: () => setEdit(baseline),
   });
 
+  // A move re-keys both rows (`ref-index`), so the ⋮ trigger that held focus is remounted: put focus back on the
+  // moved row's trigger once the reordered rows render (keyboard users would otherwise land on the page body).
+  const sourcesRef = useRef<HTMLDivElement>(null);
+  const focusTriggerAt = useRef<number | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs after each sources change; the ref decides whether to act
+  useEffect(() => {
+    const at = focusTriggerAt.current;
+    if (at === null) return;
+    focusTriggerAt.current = null;
+    sourcesRef.current?.querySelectorAll<HTMLElement>('[data-testid="kb-source-menu"]')[at]?.focus();
+  }, [edit?.sources]);
+
   if (loading && !edit) return <Skeleton />;
   if (error && !edit) {
     return (
@@ -481,6 +493,7 @@ export function KbFolderPage({ cwd }: { cwd: string }): React.ReactElement {
     if (j < 0 || j >= edit.sources.length) return;
     const next = [...edit.sources];
     [next[i], next[j]] = [next[j], next[i]];
+    focusTriggerAt.current = j;
     update({ sources: next });
   };
   const setPriority = (i: number, priority: number): void =>
@@ -631,7 +644,7 @@ export function KbFolderPage({ cwd }: { cwd: string }): React.ReactElement {
           </button>
         }
       >
-        <div data-testid="kb-sources" className="space-y-2">
+        <div ref={sourcesRef} data-testid="kb-sources" className="space-y-2">
           {edit.sources.length === 0 && (
             <p className="text-[12px] text-[var(--text-secondary)]">
               {(data?.config.allSourceSpecs?.length ?? 0) > 0

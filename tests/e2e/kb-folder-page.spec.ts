@@ -117,7 +117,10 @@ test.describe("KB page — Save bar", () => {
       const stubs = await stubConfig(page, { origin });
       await openKbPage(page, KB_FIXTURE);
       if (edit === "sources") await addFolderSource(page, "extra-docs");
-      else await page.getByTestId("kb-dbpath").fill("other.db");
+      else {
+        await page.getByTestId("kb-section-files").locator("summary").click(); // "Files and storage" starts closed
+        await page.getByTestId("kb-dbpath").fill("other.db");
+      }
       await expect(saveBtn(page)).toHaveText(label);
       await saveBtn(page).click();
       await expect.poll(() => stubs.puts.length).toBe(1);

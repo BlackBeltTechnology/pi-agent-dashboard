@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures.js";
 import { contrastFailures, measureText, setThemeMode, sizeFailures } from "./helpers/computed-contrast.js";
 import { KB_FIXTURE, openKbPage, openResolveConfirm, type SUMMARY, stubStats, stubSummary } from "./helpers/kb-page.js";
@@ -23,6 +23,23 @@ interface ConfirmState {
   after?: (page: Page) => Promise<() => Promise<void>>;
 }
 
+/** Shell websockets owned by the spec (see the `offline` state). */
+const shell: { refuse: boolean; live: Array<{ close: () => void }> } = { refuse: false, live: [] };
+async function installShellSocket(page: Page): Promise<void> {
+  shell.refuse = false;
+  shell.live = [];
+  await page.routeWebSocket(/\/ws(\?|$)/, (ws) => {
+    if (shell.refuse) {
+      ws.close();
+      return;
+    }
+    const server = ws.connectToServer();
+    ws.onMessage((m) => server.send(m));
+    server.onMessage((m) => ws.send(m));
+    shell.live.push(ws);
+  });
+}
+
 const states: ConfirmState[] = [
   { id: "ready", summary: () => ({}) },
   { id: "no-fast-role", summary: () => ({ fastModel: null as unknown as string }) },
@@ -35,13 +52,27 @@ const states: ConfirmState[] = [
   {
     id: "offline",
     summary: () => ({}),
+    // The dialog's offline signal is the host websocket status; `setOffline` alone leaves an open socket alive,
+    // so the route (installed in `installShellSocket`) closes the sockets and refuses every reconnect.
     after: async (page) => {
+      shell.refuse = true;
       await page.context().setOffline(true);
+      for (const ws of shell.live) ws.close();
       await expect(page.getByTestId("kb-resolve-offline")).toBeVisible({ timeout: 30_000 });
-      return async () => page.context().setOffline(false);
+      return async () => {
+        await page.context().setOffline(false);
+      };
     },
   },
 ];
+
+/** Let the summary settle into the state under test (counting never does). The accepted mock keeps the "Counting…"
+ *  fact in the failed state, so that state settles on the error notice instead. */
+async function settle(dialog: Locator, id: string, at: string): Promise<void> {
+  if (id === "counting") return;
+  if (id === "failed") await expect(dialog.getByTestId("kb-resolve-failed"), at).toBeVisible({ timeout: 15_000 });
+  else await expect(dialog.getByTestId("kb-resolve-counting"), at).toHaveCount(0, { timeout: 15_000 });
+}
 
 test("F15: every confirm state × theme — contrast floor met, text ≥ 12 px, no failure", async ({ page }) => {
   test.setTimeout(states.length * RETRO_UX_THEMES.length * 60_000);
@@ -51,14 +82,14 @@ test("F15: every confirm state × theme — contrast floor met, text ≥ 12 px, 
     for (const tm of RETRO_UX_THEMES) {
       const at = `${state.id} ${tm.theme}-${tm.mode}`;
       await page.unrouteAll({ behavior: "ignoreErrors" });
+      await installShellSocket(page);
       await stubStats(page, { staleCount: 37 });
       await stubSummary(page, state.summary, state.status ?? 200);
       await openKbPage(page, KB_FIXTURE);
       await setThemeMode(page, tm.mode, tm.theme);
       await expect(page.getByTestId("kb-settings-page")).toBeVisible({ timeout: 20_000 });
       const dialog = await openResolveConfirm(page);
-      // Let the summary settle into the state under test (counting never does).
-      if (state.id !== "counting") await expect(dialog.getByTestId("kb-resolve-counting")).toHaveCount(0, { timeout: 15_000 });
+      await settle(dialog, state.id, at);
       const teardown = await state.after?.(page);
       try {
         const ms = await measureText(dialog);
