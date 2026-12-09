@@ -7,9 +7,11 @@
  * Plain-text API keys left in the file are listed masked, with a queued
  * move/remove cleanup (Form mode only).
  *
- * Commits through the panel's UNIFIED Save (no private Save button), holding a
- * draft for ONE mode at a time — a dirty draft is never converted between
- * modes. `commit()` order (design D9): validate → precompute the patch →
+ * Commits through the panel's UNIFIED Save (no private Save button). Form · JSON are tabs over ONE
+ * draft: Form edits are written into the JSON text when the JSON tab opens (so it shows them), and Save
+ * sends one write — the raw JSON text when it was edited (the JSON tab's value wins over the same key in
+ * Form, with a notice), otherwise one typed PATCH. Invalid JSON blocks Save (`useSettingsInvalid`).
+ * `commit()` order (design D9): validate → precompute the patch →
  * legacy cleanup → patch with the cleanup's token. A `409` shows a conflict
  * banner (reload from disk, never auto-merge); a `400` keeps the draft dirty
  * with per-field errors; `413`/`503` are failed commits.
@@ -22,7 +24,7 @@ import { PI_SETTING_CATEGORIES, PI_SETTINGS_SCHEMA, type PiSettingDef } from "@b
 import { THINKING_LEVELS } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
 import { mdiAlert, mdiInformationOutline, mdiLoading } from "@mdi/js";
 import { Icon } from "@mdi/react";
-import { type ComponentType, lazy, type ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ComponentType, lazy, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fetchScopeCatalogue, type ScopeCatalogueResult } from "../../lib/api/models-api.js";
 import {
   getPiSettings,
@@ -41,9 +43,12 @@ import {
 } from "../../lib/api/pi-settings-api.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { buildScopeCatalogue, type ScopeCatalogue, sameScopeEntries } from "../../lib/model-scope.js";
+import { CONTROL, Section } from "./kit/index.js";
 import { ModelScopeEditor, type ScopeDraft } from "./ModelScopeEditor.js";
 import { type LegacyAction, type LegacyQueue, PiLegacyCredentialsWarning } from "./PiLegacyCredentialsWarning.js";
+import { type PiSettingsJsonEditorProps, PiSettingsJsonPane } from "./PiSettingsJsonPane.js";
 import { EditorRow, ExtraSettingRow, SettingRow } from "./PiSettingsRows.js";
+import { useSettingsInvalid } from "./pages/page-context.js";
 import {
   buildFormPatch,
   changedFieldErrors,
@@ -55,6 +60,7 @@ import {
   getSettingValue,
   toForm,
 } from "./pi-settings-form.js";
+import { overlayLeaves, parseJsonError, patchLeaves, readPath } from "./pi-settings-json.js";
 
 const DefaultJsonEditor = lazy(() => import("./PiSettingsJsonEditor.js"));
 
@@ -81,10 +87,7 @@ export function deriveMirror(d: { defaultModel?: string; defaultThinkingLevel?: 
   return out;
 }
 
-export interface PiSettingsJsonEditorProps {
-  value: string;
-  onChange: (value: string) => void;
-}
+export type { PiSettingsJsonEditorProps };
 
 type SaveRequest =
   | { mode: "form"; patch: PiSettingsPatch; baseEtag: string }
@@ -116,6 +119,10 @@ type Snapshot = Pick<PiSettingsReadResponse, "settings" | "raw" | "etag" | "pars
   themes?: string[];
   legacyCredentials?: PiLegacyCredential[];
 };
+
+/** Settings path of a legacy-credential key: `providers.<id>.apiKey` nests, the others are top-level. */
+const legacyKeyPath = (key: string): string[] =>
+  key.startsWith("providers.") && key.endsWith(".apiKey") ? ["providers", key.slice("providers.".length, -".apiKey".length), "apiKey"] : [key];
 
 const errorMessage = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
@@ -207,72 +214,26 @@ function Banner({ testId, tone, children }: { testId: string; tone: "warning" | 
   );
 }
 
-/** JSON mode: the whole-file editor plus the pre-save managed-key notice. */
-function JsonPane({
-  Editor,
-  value,
-  onChange,
-  changedManaged,
-}: {
-  Editor: ComponentType<PiSettingsJsonEditorProps>;
-  value: string;
-  onChange: (v: string) => void;
-  changedManaged: string[];
-}) {
-  return (
-    <div className="space-y-2">
-      <Suspense fallback={<div className="p-4 text-xs text-[var(--text-tertiary)]">{i18nT("piSettings.loadingEditor", undefined, "Loading editor…")}</div>}>
-        <Editor value={value} onChange={onChange} />
-      </Suspense>
-      {changedManaged.length > 0 && (
-        <Banner testId="pi-settings-managed-notice" tone="warning">
-          {i18nT(
-            "piSettings.managedNotice",
-            { keys: changedManaged.join(", ") },
-            `${changedManaged.join(", ")} ${changedManaged.length === 1 ? "is" : "are"} managed by the Default model control and will not be written.`,
-          )}
-        </Banner>
-      )}
-    </div>
-  );
-}
-
-function ModeSwitch({ mode, onSelect }: { mode: Mode; onSelect: (m: Mode) => void }) {
+function ModeTabs({ mode, onSelect }: { mode: Mode; onSelect: (m: Mode) => void }) {
   return (
     <div
-      role="group"
-      aria-label={i18nT("piSettings.modeLabel", undefined, "pi settings mode")}
-      className="inline-flex overflow-hidden rounded border border-[var(--border-secondary)] text-xs"
+      role="tablist"
+      aria-label={i18nT("piSettings.modeLabel", undefined, "Edit as")}
+      className="inline-flex overflow-hidden rounded-md border border-[var(--border-secondary)] text-[13px]"
     >
       {(["form", "json"] as const).map((m) => (
         <button
           key={m}
           type="button"
+          role="tab"
           data-testid={`pi-settings-mode-${m}`}
-          aria-pressed={mode === m}
+          aria-selected={mode === m}
           onClick={() => onSelect(m)}
-          className={`px-3 py-1 ${mode === m ? "bg-[var(--bg-tertiary)] font-semibold text-[var(--text-primary)]" : "text-[var(--text-tertiary)]"}`}
+          className={`focus-ring min-h-[36px] px-4 font-semibold ${mode === m ? "bg-[var(--bg-tertiary)] text-[var(--text-primary)]" : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"}`}
         >
           {m === "form" ? i18nT("piSettings.modeForm", undefined, "Form") : i18nT("piSettings.modeJson", undefined, "JSON")}
         </button>
       ))}
-    </div>
-  );
-}
-
-function SwitchPrompt({ onStay, onDiscard }: { onStay: () => void; onDiscard: () => void }) {
-  return (
-    <div
-      data-testid="pi-settings-switch-prompt"
-      className="flex items-center gap-2 rounded border border-[var(--severity-warning-border)] bg-[var(--severity-warning-bg)] px-3 py-2 text-xs text-[var(--severity-warning-fg)]"
-    >
-      <span>{i18nT("piSettings.switchPrompt", undefined, "Switching mode discards your unsaved changes.")}</span>
-      <button type="button" data-testid="pi-settings-switch-stay" onClick={onStay} className="rounded border px-2 py-0.5">
-        {i18nT("piSettings.stay", undefined, "Stay")}
-      </button>
-      <button type="button" data-testid="pi-settings-switch-discard" onClick={onDiscard} className="rounded border px-2 py-0.5">
-        {i18nT("piSettings.discard", undefined, "Discard and switch")}
-      </button>
     </div>
   );
 }
@@ -370,6 +331,7 @@ function isNoticeDerived(settings: Record<string, unknown>, key: string): boolea
 const labelFor = (key: string, fallback: string): string => i18nT(`piSettings.field.${key}`, undefined, fallback);
 const hintFor = (key: string, fallback: string): string => i18nT(`piSettings.hint.${key}`, undefined, fallback);
 
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: one page = Form + JSON tabs over one draft, one commit (design D9)
 export function PiSettingsPage({
   load = getPiSettings,
   save = defaultSave,
@@ -396,7 +358,10 @@ export function PiSettingsPage({
   const [catalogueFailed, setCatalogueFailed] = useState(false);
   const [query, setQuery] = useState("");
   const [changedOnly, setChangedOnly] = useState(false);
-  const [pendingMode, setPendingMode] = useState<Mode | null>(null);
+  const [jsonEdited, setJsonEdited] = useState(false);
+  const [usedNotice, setUsedNotice] = useState<string[]>([]);
+  /** Form leaves already written into the JSON text (flat `path → value`), so a second switch never clobbers a JSON edit. */
+  const overlaid = useRef(new Map<string, unknown>());
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<PiSettingsFieldError[]>([]);
   const [conflict, setConflict] = useState(false);
@@ -422,6 +387,8 @@ export function PiSettingsPage({
     const text = s.raw === "" ? "{}\n" : s.raw;
     setJsonDraft(text);
     setJsonBase(text);
+    setJsonEdited(false);
+    overlaid.current = new Map();
     setQueue({});
     // An unparseable file can only be repaired in JSON mode.
     if (s.parseError) setMode("json");
@@ -432,6 +399,7 @@ export function PiSettingsPage({
     setFieldErrors([]);
     setConflict(false);
     setStatus(null);
+    setUsedNotice([]);
   }, []);
 
   useEffect(() => {
@@ -474,8 +442,41 @@ export function PiSettingsPage({
       : null;
 
   const formDirty = loaded !== null && (JSON.stringify(form) !== JSON.stringify(formBase) || scopeDirty || queueSize > 0);
-  const jsonDirty = loaded !== null && jsonDraft !== jsonBase;
-  const isDirty = mode === "form" ? formDirty : jsonDirty;
+  const jsonDirty = loaded !== null && jsonEdited && jsonDraft !== jsonBase;
+  const isDirty = formDirty || jsonDirty;
+  const jsonError = useMemo(() => parseJsonError(stripBom(jsonDraft)), [jsonDraft]);
+  const jsonBlocking = jsonDirty && jsonError !== null;
+  // Invalid JSON blocks the one Save and says where; the Form tab goes read-only until it is fixed.
+  useSettingsInvalid(
+    "pi-settings-json",
+    jsonBlocking && jsonError ? i18nT("piSettings.fixJsonToSave", { line: jsonError.line }, `Fix 1 JSON error to save (line ${jsonError.line})`) : null,
+  );
+  /** The Form's pending typed values (null while a field is invalid), including the model scope. */
+  const formPatch = useMemo((): Record<string, unknown> | null => {
+    if (loaded === null || Object.keys(errors).length > 0 || scopeError) return null;
+    const patch = buildFormPatch(form, formBase) as Record<string, unknown>;
+    if (scopeActive && scopeDirty) patch.enabledModels = scope.mode === "all" ? null : scope.entries;
+    return patch;
+  }, [loaded, errors, scopeError, form, formBase, scopeActive, scopeDirty, scope]);
+
+  /** Write the Form's pending leaves into the JSON text, so the JSON tab shows them (and never loses a JSON edit). */
+  // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: copies Form leaves into the JSON text; two branches by design
+  const syncJsonFromForm = useCallback(() => {
+    if (!formPatch) return;
+    const leaves = patchLeaves(formPatch);
+    const key = (p: string[]) => JSON.stringify(p);
+    if (!jsonEdited) {
+      // Untouched JSON is derived: the saved text plus the Form's edits (a reverted edit drops out again).
+      const out = leaves.length > 0 ? overlayLeaves(jsonBase, leaves) : jsonBase;
+      if (out !== null) setJsonDraft(out);
+    } else {
+      const fresh = leaves.filter(([p, v]) => !overlaid.current.has(key(p)) || JSON.stringify(overlaid.current.get(key(p))) !== JSON.stringify(v));
+      const out = fresh.length > 0 ? overlayLeaves(jsonDraft, fresh) : jsonDraft;
+      if (out === null) return; // invalid JSON: leave the text alone
+      if (out !== jsonDraft) setJsonDraft(out);
+    }
+    overlaid.current = new Map(leaves.map(([p, v]) => [key(p), v]));
+  }, [formPatch, jsonEdited, jsonBase, jsonDraft]);
 
   /** Re-read only what the config save / drift repair can change: the mirrored keys. */
   const refreshManaged = useCallback(
@@ -500,9 +501,10 @@ export function PiSettingsPage({
       });
   }, [refreshKey]);
 
-  /** Form-mode commit (design D9): validate → precompute → cleanup → patch. */
+  /** One commit (design D9): validate → precompute → cleanup → write. `jsonText` set = the JSON tab was edited. */
   const commitForm = useCallback(
-    async (state: { etag: string }) => {
+    // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: validate → cleanup → write, one function by design (D9)
+    async (state: { etag: string; raw: string }, jsonText?: string) => {
       // 1. Validate. Any error throws and nothing is sent.
       const blocking = [...Object.values(errors), ...(scopeError ? [scopeError] : [])];
       if (blocking.length > 0) throw new Error(blocking[0]);
@@ -511,6 +513,7 @@ export function PiSettingsPage({
       if (scopeActive && scopeDirty) patch.enabledModels = scope.mode === "all" ? null : scope.entries;
 
       let etag = state.etag;
+      let cleaned: string[] = [];
       let reloaded = 0;
 
       // 3. Legacy cleanup, then rebase on its snapshot WITHOUT wiping the user's form.
@@ -522,6 +525,7 @@ export function PiSettingsPage({
           );
           etag = res.etag;
           reloaded += res.reloadedSessions;
+          cleaned = Object.keys(queue);
           setLoaded((prev) => ({
             ...(prev as PiSettingsReadResponse),
             settings: res.settings,
@@ -530,9 +534,11 @@ export function PiSettingsPage({
             legacyCredentials: res.legacyCredentials,
           }));
           setFormBase(toForm(res.settings));
-          const text = res.raw === "" ? "{}\n" : res.raw;
-          setJsonBase(text);
-          setJsonDraft(text);
+          if (jsonText === undefined) {
+            const text = res.raw === "" ? "{}\n" : res.raw;
+            setJsonBase(text);
+            setJsonDraft(text);
+          }
           setQueue({});
         } catch (e) {
           if (e instanceof PiSettingsApiError && e.legacyCredentials) {
@@ -546,7 +552,14 @@ export function PiSettingsPage({
 
       // 4. The precomputed patch, with the cleanup's token. When the cleanup succeeded and this
       //    fails, the queue is already empty, so a retry re-sends only the patch.
-      if (Object.keys(patch).length > 0) {
+      if (jsonText !== undefined) {
+        // The JSON tab was edited: one raw write holding its text (Form edits already written into it).
+        // Keys the cleanup just removed must not be written back.
+        const stripped = cleaned.length > 0 ? overlayLeaves(jsonText, cleaned.map((k) => [legacyKeyPath(k), null] as [string[], unknown])) : jsonText;
+        const res = await save({ mode: "json", raw: stripped ?? jsonText, baseEtag: etag });
+        adopt(res);
+        reloaded += res.reloadedSessions;
+      } else if (Object.keys(patch).length > 0) {
         const res = await save({ mode: "form", patch: patch as PiSettingsPatch, baseEtag: etag });
         adopt(res);
         reloaded += res.reloadedSessions;
@@ -556,21 +569,30 @@ export function PiSettingsPage({
     [errors, scopeActive, scope, scopeDirty, scopeError, form, formBase, queue, queueSize, migrate, save, adopt],
   );
 
+  // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: one commit for both tabs
   const commit = useCallback(async () => {
     if (!loaded) throw new Error("pi settings not loaded");
     clearMessages();
     try {
       let reloaded: number;
-      if (mode === "form") {
-        reloaded = await commitForm({ etag: loaded.etag });
+      let used: string[] = [];
+      if (!jsonEdited) {
+        reloaded = await commitForm({ etag: loaded.etag, raw: loaded.raw });
       } else {
         const syntax = jsonSyntaxError(jsonDraft);
         if (syntax) throw new Error(syntax);
-        const res = await save({ mode: "json", raw: jsonDraft, baseEtag: loaded.etag });
-        adopt(res);
-        reloaded = res.reloadedSessions;
+        // Form edits made after the JSON tab last saw them go into the text too (the JSON tab's own value for a key wins).
+        let text = jsonDraft;
+        const leaves = formPatch ? patchLeaves(formPatch) : [];
+        const key = (p: string[]) => JSON.stringify(p);
+        const fresh = leaves.filter(([p, v]) => !overlaid.current.has(key(p)) || JSON.stringify(overlaid.current.get(key(p))) !== JSON.stringify(v));
+        if (fresh.length > 0) text = overlayLeaves(text, fresh) ?? text;
+        const written = JSON.parse(stripBom(text)) as unknown;
+        used = leaves.filter(([p, v]) => JSON.stringify(readPath(written, p) ?? null) !== JSON.stringify(v)).map(([p]) => p.join("."));
+        reloaded = await commitForm({ etag: loaded.etag, raw: loaded.raw }, text);
       }
       setStatus(i18nT("piSettings.saved", { n: reloaded }, `Saved. Reloaded ${reloaded} connected session(s).`));
+      setUsedNotice(used);
     } catch (e) {
       // Only a stale token is "the file changed on disk"; a legacy-credential 409 (a credential
       // appeared in Providers meanwhile) carries its own message, shown as an ordinary error.
@@ -579,18 +601,20 @@ export function PiSettingsPage({
       else setError(errorMessage(e));
       throw e;
     }
-  }, [loaded, mode, commitForm, jsonDraft, save, adopt, clearMessages]);
+  }, [loaded, jsonEdited, commitForm, jsonDraft, formPatch, clearMessages]);
 
   const reset = useCallback(() => {
     setForm(formBase);
     setScope(scopeBase);
     setJsonDraft(jsonBase);
+    setJsonEdited(false);
+    overlaid.current = new Map();
     setQueue({});
     clearMessages();
   }, [formBase, scopeBase, jsonBase, clearMessages]);
 
   // page: "pi-settings" — must match the rail item this page renders on.
-  useSettingsDraftSource({ id: "pi-settings", page: "pi-settings", isDirty, commit, reset });
+  useSettingsDraftSource({ id: "pi-settings", page: "pi", isDirty, commit, reset });
 
   const reloadFromDisk = useCallback(async () => {
     clearMessages();
@@ -601,20 +625,11 @@ export function PiSettingsPage({
     }
   }, [load, adopt, clearMessages]);
 
-  const requestMode = (next: Mode) => {
+  /** Switching tabs never prompts: one draft, one Save. Opening JSON writes the Form's edits into its text. */
+  const selectMode = (next: Mode) => {
     if (next === mode) return;
-    if (isDirty) {
-      setPendingMode(next);
-      return;
-    }
-    clearMessages();
+    if (next === "json") syncJsonFromForm();
     setMode(next);
-  };
-
-  const confirmSwitch = () => {
-    reset();
-    if (pendingMode) setMode(pendingMode);
-    setPendingMode(null);
   };
 
   const applyDefaults = useCallback(async () => {
@@ -654,6 +669,7 @@ export function PiSettingsPage({
       return getSettingValue(piSettings, r.row.probe) !== undefined;
     };
     return CATEGORIES.map((c) => {
+      // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: filter predicate over three row kinds
       const rows = c.rows.filter((r) => {
         const def = r.kind === "typed" ? r.def : r.kind === "scope" ? ENABLED_MODELS_DEF : null;
         const label = def ? labelFor(def.key, def.label) : labelFor((r as { row: ExtraRow }).row.key, (r as { row: ExtraRow }).row.label);
@@ -749,35 +765,21 @@ export function PiSettingsPage({
         isSet={getSettingValue(piSettings, r.row.probe) !== undefined}
         valueText={r.row.kind === "default-model" ? defaultModelText : undefined}
         onNavigate={onNavigate}
-        onEditJson={() => requestMode("json")}
+        onEditJson={() => selectMode("json")}
       />
     );
   };
 
   /**
-   * Rows of one category. The `notices.*` rows sit together under a "Notices"
-   * sub-heading; Updates and privacy carries the attribution-headers info line
-   * where the removed telemetry row was. See change: update-pi-core-1-7-adopt-apis.
+   * Rows of one category, flat: every category is ONE card with no sub-headings
+   * (the mock has no one-off category heading); Updates and privacy carries the
+   * attribution-headers info line where the removed telemetry row was.
+   * See change: redesign-settings-ux-and-onboarding, update-pi-core-1-7-adopt-apis.
    */
   const renderCategoryRows = (categoryId: string, rows: RowModel[]): ReactNode => {
-    const isNotice = (r: RowModel) => r.kind === "typed" && r.key.startsWith(NOTICES_PREFIX);
     const out: ReactNode[] = [];
     for (let i = 0; i < rows.length; i += 1) {
       const r = rows[i];
-      if (isNotice(r)) {
-        const group: RowModel[] = [];
-        while (i < rows.length && isNotice(rows[i])) group.push(rows[i++]);
-        i -= 1;
-        out.push(
-          <div key="notices-group" role="group" aria-labelledby="pi-settings-subgroup-notices" data-testid="pi-settings-subgroup-notices">
-            <h4 id="pi-settings-subgroup-notices" className="pt-2 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
-              {i18nT("piSettings.subgroup.notices", undefined, "Notices")}
-            </h4>
-            {group.map(renderRow)}
-          </div>,
-        );
-        continue;
-      }
       out.push(renderRow(r));
       if (categoryId === "updates" && r.key === "collapseChangelog" && q === "" && !changedOnly) {
         out.push(
@@ -798,11 +800,7 @@ export function PiSettingsPage({
 
   return (
     <section data-testid="pi-settings-page" className="space-y-3">
-      <p className="text-xs text-[var(--text-tertiary)]">
-        {i18nT("piSettings.subtitle", undefined, "pi's own global settings file (~/.pi/agent/settings.json).")}
-      </p>
-      <ModeSwitch mode={mode} onSelect={requestMode} />
-      {pendingMode && <SwitchPrompt onStay={() => setPendingMode(null)} onDiscard={confirmSwitch} />}
+      <ModeTabs mode={mode} onSelect={selectMode} />
       {loaded?.parseError && (
         <Banner testId="pi-settings-parse-error" tone="warning">
           {i18nT(
@@ -814,8 +812,13 @@ export function PiSettingsPage({
       )}
       <PiLegacyCredentialsWarning items={legacy} queue={queue} mode={mode} onQueue={queueAction} />
 
+      {mode === "form" && jsonBlocking && (
+        <Banner testId="pi-settings-fix-json-first" tone="warning">
+          {i18nT("piSettings.fixJsonFirst", undefined, "Fix the JSON first")}
+        </Banner>
+      )}
       {mode === "form" ? (
-        <div className="space-y-3">
+        <fieldset disabled={jsonBlocking} className="min-w-0 space-y-3 border-0 p-0">
           <div className="flex flex-wrap items-center gap-3">
             <input
               type="search"
@@ -824,9 +827,9 @@ export function PiSettingsPage({
               placeholder={i18nT("piSettings.filterPlaceholder", undefined, "Filter settings by name, key or description")}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="w-72 max-w-full rounded border border-[var(--border-secondary)] bg-[var(--bg-tertiary)] px-2 py-1 text-xs"
+              className={`${CONTROL} min-w-[220px] flex-1 placeholder:text-[var(--text-secondary)]`}
             />
-            <label className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
+            <label className="flex items-center gap-1.5 text-[13px] text-[var(--text-secondary)]">
               <input type="checkbox" data-testid="pi-settings-changed-only" checked={changedOnly} onChange={(e) => setChangedOnly(e.target.checked)} />
               {i18nT("piSettings.changedOnly", undefined, "Set or changed only")}
             </label>
@@ -839,7 +842,7 @@ export function PiSettingsPage({
                   type="button"
                   data-testid={`pi-settings-jump-${c.id}`}
                   onClick={() => jumpTo(c.id)}
-                  className="rounded-full border border-[var(--border-secondary)] px-2.5 py-0.5 text-[11px] text-[var(--text-secondary)]"
+                  className="focus-ring rounded-full border border-[var(--border-secondary)] px-3 py-1 text-[12px] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
                 >
                   {i18nT(`piSettings.category.${c.id}`, undefined, c.label)}
                 </button>
@@ -854,17 +857,21 @@ export function PiSettingsPage({
             </p>
           )}
           {visibleCategories.map((c) => (
-            <section key={c.id} id={`pi-settings-cat-${c.id}`} data-testid={`pi-settings-category-${c.id}`} className="rounded border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2">
-              <h3 className="flex items-baseline gap-2 text-xs font-semibold text-[var(--text-primary)]">
-                {i18nT(`piSettings.category.${c.id}`, undefined, c.label)}
-                {filtering && (
-                  <span data-testid={`pi-settings-category-count-${c.id}`} className="font-normal text-[var(--text-tertiary)]">
-                    {i18nT("piSettings.matchCount", { n: c.matching, total: c.total }, `${c.matching} of ${c.total}`)}
-                  </span>
-                )}
-              </h3>
-              {renderCategoryRows(c.id, c.rows)}
-            </section>
+            <div key={c.id} id={`pi-settings-cat-${c.id}`}>
+              <Section
+                title={i18nT(`piSettings.category.${c.id}`, undefined, c.label)}
+                testId={`pi-settings-category-${c.id}`}
+                actions={
+                  filtering ? (
+                    <span data-testid={`pi-settings-category-count-${c.id}`} className="text-[12px] text-[var(--text-secondary)]">
+                      {i18nT("piSettings.matchCount", { n: c.matching, total: c.total }, `${c.matching} of ${c.total}`)}
+                    </span>
+                  ) : undefined
+                }
+              >
+                {renderCategoryRows(c.id, c.rows)}
+              </Section>
+            </div>
           ))}
           <details data-testid="pi-settings-managed-list" className="rounded border border-[var(--border-primary)] px-3 py-2 text-xs text-[var(--text-secondary)]">
             <summary className="cursor-pointer">{i18nT("piSettings.managedTitle", undefined, "Managed by the dashboard (read-only)")}</summary>
@@ -879,9 +886,34 @@ export function PiSettingsPage({
               ))}
             </ul>
           </details>
-        </div>
+        </fieldset>
       ) : (
-        <JsonPane Editor={JsonEditor} value={jsonDraft} onChange={setJsonDraft} changedManaged={changedManaged} />
+        <div className="space-y-2">
+          <PiSettingsJsonPane
+            Editor={JsonEditor}
+            value={jsonDraft}
+            onChange={(v) => {
+              if (v === jsonDraft) return;
+              setJsonDraft(v);
+              setJsonEdited(true);
+            }}
+            settingsPath="~/.pi/agent/settings.json"
+          />
+          {changedManaged.length > 0 && (
+            <Banner testId="pi-settings-managed-notice" tone="warning">
+              {i18nT(
+                "piSettings.managedNotice",
+                { keys: changedManaged.join(", ") },
+                `${changedManaged.join(", ")} ${changedManaged.length === 1 ? "is" : "are"} managed by the Default model control and will not be written.`,
+              )}
+            </Banner>
+          )}
+        </div>
+      )}
+      {usedNotice.length > 0 && (
+        <Banner testId="pi-settings-json-used-notice" tone="info">
+          {i18nT("piSettings.jsonValueUsed", { keys: usedNotice.join(", ") }, `The JSON tab's value was saved for ${usedNotice.join(", ")}, not the Form's.`)}
+        </Banner>
       )}
       {drift && (
         <Banner testId="pi-settings-drift" tone="info">
@@ -894,14 +926,6 @@ export function PiSettingsPage({
         </Banner>
       )}
       <Feedback conflict={conflict} fieldErrors={fieldErrors} error={error} status={status} onReload={() => void reloadFromDisk()} />
-      <Banner testId="pi-settings-notes" tone="info">
-        <span data-testid="pi-settings-reload-note">
-          {i18nT("piSettings.reloadNote", undefined, "Saving reloads running sessions so changes take effect right away.")}
-        </span>{" "}
-        <span data-testid="pi-settings-scope-note">
-          {i18nT("piSettings.scopeNote", undefined, "Edits the global file only — a project .pi/settings.json may override these values at runtime.")}
-        </span>
-      </Banner>
     </section>
   );
 }

@@ -164,6 +164,10 @@ describe("ModelProxySection — second port validation (task 13.4)", () => {
     const { getByTestId } = renderSection({ enabled: true }, onChange);
     await act(async () => {});
 
+    // The extra port lives under Advanced (collapsed by default).
+
+    await act(async () => { fireEvent.click(document.querySelector('[data-testid="settings-advanced"] button') as HTMLElement); });
+
     const portInput = getByTestId("second-port-input");
     await act(async () => {
       fireEvent.change(portInput, { target: { value: "9876" } });
@@ -177,6 +181,10 @@ describe("ModelProxySection — second port validation (task 13.4)", () => {
     const onChange = vi.fn();
     const { getByTestId } = renderSection({ enabled: true }, onChange);
     await act(async () => {});
+
+    // The extra port lives under Advanced (collapsed by default).
+
+    await act(async () => { fireEvent.click(document.querySelector('[data-testid="settings-advanced"] button') as HTMLElement); });
 
     const portInput = getByTestId("second-port-input");
     await act(async () => {
@@ -195,6 +203,10 @@ describe("ModelProxySection — second port validation (task 13.4)", () => {
     const { getByTestId } = renderSection({ enabled: true }, onChange);
     await act(async () => {});
 
+    // The extra port lives under Advanced (collapsed by default).
+
+    await act(async () => { fireEvent.click(document.querySelector('[data-testid="settings-advanced"] button') as HTMLElement); });
+
     const portInput = getByTestId("second-port-input");
     await act(async () => {
       fireEvent.change(portInput, { target: { value: "99999" } });
@@ -210,6 +222,10 @@ describe("ModelProxySection — second port validation (task 13.4)", () => {
     const onChange = vi.fn();
     const { getByTestId } = renderSection({ enabled: true, secondPort: 9876 }, onChange);
     await act(async () => {});
+
+    // The extra port lives under Advanced (collapsed by default).
+
+    await act(async () => { fireEvent.click(document.querySelector('[data-testid="settings-advanced"] button') as HTMLElement); });
 
     const portInput = getByTestId("second-port-input");
     await act(async () => {
@@ -243,6 +259,10 @@ describe("ModelProxySection — upstream advisory removed (E14, E15)", () => {
     const { getByTestId } = renderSection({ enabled: true, secondPort: 9876 }, onChange);
     await act(async () => {});
 
+    // The extra port lives under Advanced (collapsed by default).
+
+    await act(async () => { fireEvent.click(document.querySelector('[data-testid="settings-advanced"] button') as HTMLElement); });
+
     const portInput = getByTestId("second-port-input") as HTMLInputElement;
     expect(portInput.placeholder).toBe("e.g. 9876");
 
@@ -261,7 +281,7 @@ describe("SettingsPanel — advisory hook removal (F1)", () => {
     const __filename = fileURLToPath(import.meta.url);
     const __dirname = path.dirname(__filename);
     const source = fs.readFileSync(
-      path.resolve(__dirname, "..", "components", "settings", "SettingsPanel.tsx"),
+      path.resolve(__dirname, "..", "components", "settings", "pages", "ProvidersPage.tsx"),
       "utf8",
     );
     // The Browse Packages block (its one `useInstalledPackages("global")` call) moved into the

@@ -74,15 +74,11 @@ export interface LocalProofCookieInfo {
   maxAgeS: number;
 }
 
-/**
- * `null` unless the cookie is correctly signed, bound to this port, within the idle window and
- * within the absolute cap. Otherwise what a refresh would look like.
- */
-export function inspectLocalProofCookie(
+/** Parse a cookie value; the timestamps only when it is correctly signed and bound to this port. */
+function parseSignedCookie(
   value: string | undefined,
   ctx: LocalTrustContext,
-  now = Date.now(),
-): LocalProofCookieInfo | null {
+): { id: string; issuedAt: number; lastUse: number } | null {
   if (!value) return null;
   const parts = value.split(".");
   if (parts.length !== 5) return null;
@@ -93,7 +89,23 @@ export function inspectLocalProofCookie(
   const want = Buffer.from(mac(ctx.proofKey, `${id}.${issued}.${last}.${port}`));
   const got = Buffer.from(sig);
   if (want.length !== got.length || !crypto.timingSafeEqual(want, got)) return null;
-  if (lastUse < issuedAt || now - lastUse > LOCAL_PROOF_IDLE_MS) return null;
+  if (lastUse < issuedAt) return null;
+  return { id, issuedAt, lastUse };
+}
+
+/**
+ * `null` unless the cookie is correctly signed, bound to this port, within the idle window and
+ * within the absolute cap. Otherwise what a refresh would look like.
+ */
+export function inspectLocalProofCookie(
+  value: string | undefined,
+  ctx: LocalTrustContext,
+  now = Date.now(),
+): LocalProofCookieInfo | null {
+  const c = parseSignedCookie(value, ctx);
+  if (!c) return null;
+  const { id, issuedAt, lastUse } = c;
+  if (now - lastUse > LOCAL_PROOF_IDLE_MS) return null;
   const absoluteEnd = issuedAt + LOCAL_PROOF_MAX_AGE_S * 1000;
   if (now > absoluteEnd) return null;
   return {
@@ -101,6 +113,16 @@ export function inspectLocalProofCookie(
     refreshed: seal(ctx, id, issuedAt, now),
     maxAgeS: Math.max(1, Math.floor((absoluteEnd - now) / 1000)),
   };
+}
+
+/**
+ * A correctly signed, port-bound cookie whose 12 h idle window has passed (still inside the
+ * absolute cap). Display-only: it admits nothing. Used by `/api/health` to say `"expired"`.
+ */
+export function isLocalProofCookieExpired(value: string | undefined, ctx: LocalTrustContext, now = Date.now()): boolean {
+  const c = parseSignedCookie(value, ctx);
+  if (!c) return false;
+  return now - c.lastUse > LOCAL_PROOF_IDLE_MS && now <= c.issuedAt + LOCAL_PROOF_MAX_AGE_S * 1000;
 }
 
 /** Valid, unexpired, port-bound, correctly signed proof cookie value? */

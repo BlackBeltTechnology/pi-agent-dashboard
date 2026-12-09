@@ -1,8 +1,8 @@
 /**
- * L1 — roles manifest requests promotion into the Models nav group as
- * "Model roles" ("Roles" alone reads as access control next to Security).
+ * L1 — the roles manifest places its settings as the Roles section of Models › Default model & roles
+ * (`placement: embed`), like any other plugin would; core names no plugin.
  *
- * See change: promote-model-roles-settings (test-plan #E17).
+ * See changes: promote-model-roles-settings (test-plan #E17), settings-plugin-page-placement-seam.
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -17,16 +17,14 @@ const pkg = JSON.parse(readFileSync(path.resolve(here, "..", "..", "package.json
 >;
 
 describe("roles-plugin manifest", () => {
-  it("E17: BuiltInRolesSettings claim carries the Models nav hint, inert tab kept, no warning", () => {
+  it("E17: BuiltInRolesSettings claim declares embed on default-model titled Roles, no warning", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {
       const v = validateManifest(pkg["pi-dashboard-plugin"], "roles");
       const claim = v.claims.find((c) => c.slot === "settings-section" && c.component === "BuiltInRolesSettings");
       expect(claim).toBeDefined();
-      expect(claim?.tab).toBe("general");
-      expect(claim?.nav?.group).toBe("models");
-      expect(claim?.nav?.label).toBe("Model roles");
-      expect(claim?.nav?.description?.length ?? 0).toBeGreaterThan(0);
+      expect(claim?.placement).toEqual({ kind: "embed", page: "default-model", title: "Roles" });
+      expect(claim?.nav).toBeUndefined();
       expect(warn).not.toHaveBeenCalled();
     } finally {
       warn.mockRestore();

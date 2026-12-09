@@ -8,7 +8,6 @@
 import type { TrustMode } from "@blackbelt-technology/pi-dashboard-shared/config.js";
 import { mdiAlertOutline, mdiInformationOutline } from "@mdi/js";
 import { Icon } from "@mdi/react";
-import { useId } from "react";
 import { trustEntryCovers } from "../../lib/gateway/gateway-config-ops.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import type { TrustPosture } from "../../lib/network-trust/trust-posture.js";
@@ -67,97 +66,6 @@ function Notice({
     <div role="status" data-testid={testId} className={callout(severity)}>
       <Icon path={severity === "warning" ? mdiAlertOutline : mdiInformationOutline} size={0.7} className="mt-0.5 shrink-0" aria-hidden="true" />
       <div className="min-w-0 space-y-1.5">{children}</div>
-    </div>
-  );
-}
-
-const CARD =
-  "flex min-h-[44px] flex-1 cursor-pointer items-start gap-2 rounded-lg border bg-[var(--bg-tertiary)] px-3 py-2.5 text-left hover:bg-[var(--bg-hover)] focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--focus-ring)]";
-
-function ModeCard({
-  mode,
-  checked,
-  title,
-  pill,
-  description,
-  onSelect,
-}: {
-  mode: TrustMode;
-  checked: boolean;
-  title: string;
-  pill: string;
-  description: string;
-  onSelect: () => void;
-}) {
-  const id = useId();
-  return (
-    <label className={`${CARD} ${checked ? "border-[var(--tint-blue-border)]" : "border-[var(--border-secondary)]"}`}>
-      {/* A native radio keeps arrow-key navigation, `.checked` and the radio role for free;
-          the name comes from the title only, the consequence line is the description. */}
-      <input
-        type="radio"
-        name="network-trust-mode"
-        className="sr-only"
-        data-testid={`network-trust-mode-${mode}`}
-        checked={checked}
-        onChange={onSelect}
-        aria-labelledby={`${id}-t`}
-        aria-describedby={`${id}-d`}
-      />
-      <span
-        aria-hidden="true"
-        className={`mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border-2 ${checked ? "border-[var(--accent-primary)]" : "border-[var(--border-strong)]"}`}
-      >
-        {checked && <span className="size-2 rounded-full bg-[var(--accent-primary)]" />}
-      </span>
-      <span className="min-w-0">
-        <span className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-[var(--text-primary)]">
-          <span id={`${id}-t`}>{title}</span>
-          <span className="rounded-full border border-[var(--severity-neutral-border)] bg-[var(--severity-neutral-bg)] px-1.5 text-[11px] font-semibold text-[var(--severity-neutral-fg)]">
-            {pill}
-          </span>
-        </span>
-        <span id={`${id}-d`} className="mt-0.5 block text-xs text-[var(--text-secondary)]">
-          {description}
-        </span>
-      </span>
-    </label>
-  );
-}
-
-export function NetworkTrustModeRadio({ draftMode, onModeChange }: Pick<NetworkTrustControls, "draftMode" | "onModeChange">) {
-  const labelId = useId();
-  return (
-    <div>
-      <p id={labelId} className="mb-1 text-xs font-semibold text-[var(--text-primary)]">
-        {i18nT("settings.networkAccess.modeLabel", undefined, "How devices on your network get in")}
-      </p>
-      <div role="radiogroup" aria-labelledby={labelId} className="flex flex-col gap-2 sm:flex-row">
-        <ModeCard
-          mode="pair"
-          checked={draftMode === "pair"}
-          title={i18nT("settings.networkAccess.pairTitle", undefined, "Pair each device")}
-          pill={i18nT("settings.networkAccess.recommended", undefined, "Recommended")}
-          description={i18nT(
-            "settings.networkAccess.pairDescription",
-            undefined,
-            "Every phone, laptop or browser is approved once with a code and can be revoked on its own.",
-          )}
-          onSelect={() => onModeChange("pair")}
-        />
-        <ModeCard
-          mode="legacy"
-          checked={draftMode === "legacy"}
-          title={i18nT("settings.networkAccess.legacyTitle", undefined, "Trust whole networks")}
-          pill={i18nT("settings.networkAccess.legacyPill", undefined, "Legacy")}
-          description={i18nT(
-            "settings.networkAccess.legacyDescription",
-            undefined,
-            "Any device on the listed networks gets full access without signing in.",
-          )}
-          onSelect={() => onModeChange("legacy")}
-        />
-      </div>
     </div>
   );
 }

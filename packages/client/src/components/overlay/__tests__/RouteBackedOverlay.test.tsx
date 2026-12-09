@@ -135,3 +135,22 @@ describe("RouteBackedOverlay — dismissal", () => {
     expect(onDismiss).not.toHaveBeenCalled();
   });
 });
+
+describe("RouteBackedOverlay — window frame (settings-plugin-page-placement-seam)", () => {
+  it("WF1: frame=window caps the panel at 1040 × 760 (88vh) and keeps the dashboard visible behind the scrim", () => {
+    renderOverlay({ frame: "window" });
+    const panel = screen.getByRole("dialog");
+    expect(panel.className).toContain("max-w-[1040px]");
+    expect(panel.className).toContain("h-[88vh]");
+    expect(panel.className).toContain("max-h-[760px]");
+    expect(panel.className).not.toContain("max-w-[95vw]");
+    const backdrop = screen.getByTestId("route-overlay-overlay");
+    expect(backdrop.className).not.toContain("bg-[var(--bg-primary)]");
+    expect(screen.getByTestId("route-overlay-underlay")).toBeTruthy();
+  });
+
+  it("WF2: the default frame stays the full-size panel", () => {
+    renderOverlay();
+    expect(screen.getByRole("dialog").className).toContain("max-w-[95vw]");
+  });
+});

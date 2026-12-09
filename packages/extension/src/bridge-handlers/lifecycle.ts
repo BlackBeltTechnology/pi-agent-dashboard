@@ -1108,7 +1108,12 @@ export function registerSessionShutdown(inst: BridgeInstance): void {
     // session server-side), on every shutdown reason: quit, reload and
     // session replacement (new/resume/fork). See change: count-non-message-usage.
     sendShutdownUsageThenUnregister(
-      () => inst.drainUsage(ctx),
+      () => {
+        inst.drainUsage(ctx);
+        // Announce a compaction persisted on the last turn, then clear the
+        // per-session state. See change: context-manager-blackhole-fork (B10).
+        inst.flushCompactions(ctx, "shutdown");
+      },
       () => inst.connection.send({
         type: "session_unregister",
         sessionId: inst.sessionId,

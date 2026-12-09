@@ -24,6 +24,7 @@ import type {
   SudoCredentialRequestMessage,
 } from "@blackbelt-technology/pi-dashboard-shared/protocol.js";
 import {
+  clampSudoRememberMinutes,
   parseSudoCredentialPrompt,
   SUDO_CREDENTIAL_FEATURE,
   SUDO_CREDENTIAL_MAX_PASSWORD_LENGTH,
@@ -31,7 +32,7 @@ import {
 } from "@blackbelt-technology/pi-dashboard-shared/sudo-credential.js";
 import type { BashOperationsLike } from "../vault-redaction.js";
 import { createInFlightTracker } from "./in-flight.js";
-import { installAskpass, type InstalledAskpass } from "./install.js";
+import { type InstalledAskpass, installAskpass } from "./install.js";
 import { createInvocationCounters, createPasswordCache } from "./password-cache.js";
 import { buildPromptDisplay } from "./prompt-text.js";
 import { SUDO_HELPER_MAX_REQUEST_BYTES, SUDO_HELPER_OK_MAGIC, SUDO_HELPER_REFUSE } from "./protocol.js";
@@ -313,7 +314,7 @@ export function createSudoAskpass(deps: SudoAskpassDeps): SudoAskpass {
 
   // ---- operator answers ------------------------------------------------
 
-  const onResponse = (m: { sessionId?: unknown; callId?: unknown; password?: unknown }): void => {
+  const onResponse = (m: { sessionId?: unknown; callId?: unknown; password?: unknown; rememberMinutes?: unknown }): void => {
     reconcile(); // a live disable must beat an answer that raced it: withdraws (dismissing the pending prompt) before anything is accepted
     const p = pending;
     if (!p || m.callId !== p.callId || m.sessionId !== deps.sessionId()) return; // late / stray / replayed: dropped
@@ -330,8 +331,10 @@ export function createSudoAskpass(deps: SudoAskpassDeps): SudoAskpass {
     const bytes = Buffer.from(pw, "utf8");
     const cfg = config();
     // The last sudo invocation's entry could not be cleared if wrong, so it is not cached (D3).
-    if (cfg.cacheMinutes > 0 && p.invocation < SUDO_FINAL_INVOCATION) {
-      cache.set(Buffer.from(bytes), cfg.cacheMinutes * 60_000);
+    // The per-answer window is clamped here too (never above `cacheMinutes`/60); 0 caches nothing.
+    const rememberMinutes = clampSudoRememberMinutes(m.rememberMinutes, cfg.cacheMinutes);
+    if (cfg.cacheMinutes > 0 && rememberMinutes > 0 && p.invocation < SUDO_FINAL_INVOCATION) {
+      cache.set(Buffer.from(bytes), rememberMinutes * 60_000);
     }
     deliver(p.sock, bytes);
     // `deliver` frames its own copy; ours is no longer needed.

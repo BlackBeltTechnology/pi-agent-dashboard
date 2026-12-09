@@ -32,7 +32,7 @@ import type { ResourceType } from "./ResourceCardGrid.js";
 import { ResourceGridPanel } from "./ResourceGridPanel.js";
 
 /** The five resource pages, and the resource type each one renders. */
-export const RESOURCE_PAGE_TYPE = {
+const RESOURCE_PAGE_TYPE = {
   skills: "skill",
   agents: "agent",
   extensions: "extension",
@@ -56,9 +56,11 @@ interface Props {
   activation: ResourceActivationController;
   /** Folder cwd on the folder surface (forwarded to `resource-page-section`). See change: add-skill-atlas-screen. */
   cwd?: string;
+  /** Settings › Library asks for the compact row list; every other surface keeps the grid. */
+  layout?: "grid" | "list";
 }
 
-export function ScopedResourceGrid({ page, data, isLoading, error, refresh, activation, cwd }: Props) {
+export function ScopedResourceGrid({ page, data, isLoading, error, refresh, activation, cwd, layout }: Props) {
   const [, navigate] = useLocation();
   // The scope PRESET, read off the route rather than passed down, so the two
   // entry points cannot disagree about what "folder scope" means. Inside a
@@ -69,7 +71,7 @@ export function ScopedResourceGrid({ page, data, isLoading, error, refresh, acti
   // inside a folder surface. Latent today (the default page is `packages`,
   // not a resource page) — tightened so it cannot become live.
   // See change: add-route-backed-overlay-dialogs (audit finding, task 8.7).
-  const [isFolderScoped] = useRoute("/folder/:encodedCwd/settings/:page?");
+  const [isFolderScoped] = useRoute("/folder/:encodedCwd/settings/:page?/:sub?");
 
   return (
     <ResourceGridPanel
@@ -84,6 +86,7 @@ export function ScopedResourceGrid({ page, data, isLoading, error, refresh, acti
       globalPill={!isFolderScoped}
       onViewFile={(filePath, title) => navigate(buildPiResourceFileUrl(filePath, title))}
       cwd={isFolderScoped ? cwd : undefined}
+      layout={layout}
     />
   );
 }

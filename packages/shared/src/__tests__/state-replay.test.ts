@@ -12,6 +12,9 @@
  * absent-metadata semantics and resilience to schema drift.
  *
  * Level L1 (pure converter). Scenarios E1–E7 + X1 of the change's test-plan.
+ *
+ * #E51 (context-manager-blackhole-fork): replay stays free of compaction-specific dedupe —
+ * the bridge's announced-id set is the only one; the converter stays stateless.
  */
 import { describe, expect, it } from "vitest";
 import { replayEntriesAsEvents } from "../state-replay.js";
@@ -426,5 +429,24 @@ describe("E6 — nestedCalls rides the synthesized tool_execution_end", () => {
     ]);
     const end = events.find((e) => e.event.eventType === "tool_execution_end");
     expect(end?.event.data).not.toHaveProperty("nestedCalls");
+  });
+});
+
+// ── #E51: replay carries no live-dedupe coupling (context-manager-blackhole-fork) ──
+describe("#E51 — replay and live never double-render a compaction", () => {
+  const entries = () => [userEntry("a1", "A", T("10")), compactionEntry("c1", T("11"), "a1"), userEntry("b1", "B", T("12"), "c1")];
+
+  it("warm / reload / reconnect: every replay of the branch yields exactly one boundary per compaction entry", () => {
+    // A warm session that already rendered a live boundary, a reload from disk and a
+    // reconnect replay all convert the same branch: each is exactly one boundary.
+    for (let replays = 0; replays < 3; replays++) {
+      expect(compactEvents(replayEntriesAsEvents("sess-1", entries()))).toHaveLength(1);
+    }
+  });
+
+  it("the synthesized event carries no entry id or compaction payload (no replay-side dedupe key)", () => {
+    const [ev] = compactEvents(replayEntriesAsEvents("sess-1", entries()));
+    expect(ev.event.data).toEqual({ type: "session_compact" });
+    expect(ev.event.timestamp).toBe(new Date(T("11")).getTime());
   });
 });

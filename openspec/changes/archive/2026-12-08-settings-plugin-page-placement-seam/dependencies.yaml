@@ -1,0 +1,10 @@
+# Changes that must ship before this one. Each entry: `- change: <name>` with an optional `reason: <why>`.
+blocked_by: []
+# Changes the dashboard may infer a dependency on that are NOT one (plain change names).
+# enforce-plugin-boundary-in-ci: this change only removes allowlist rows; the gate and its ratchet rules already exist on develop.
+not_blocked_by:
+  - enforce-plugin-boundary-in-ci
+# Changes that are related but impose no order (plain change names).
+# extract-openspec-as-plugin: a future OpenSpec plugin could declare a settings placement instead of a built-in page.
+related:
+  - extract-openspec-as-plugin

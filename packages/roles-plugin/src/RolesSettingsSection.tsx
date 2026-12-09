@@ -113,6 +113,18 @@ function pillClass(isCustom: boolean, selected: boolean): string {
   return `focus-ring flex items-center gap-2 px-2 tap-target text-left min-w-0 flex-1 ${shape} ${state}`;
 }
 
+/** One-line "what this role is for" copy (mock `settings-default-model`). Custom roles have none. */
+const ROLE_WHY_KEYS: Record<string, { key: string; text: string }> = {
+  planning: { key: "roles.why.planning", text: "Plans before code is written" },
+  coding: { key: "roles.why.coding", text: "Writes and edits code" },
+  compact: { key: "roles.why.compact", text: "Summarises long chats" },
+  fast: { key: "roles.why.fast", text: "Quick, cheap steps" },
+  review: { key: "roles.why.review", text: "Reviews diffs" },
+  vision: { key: "roles.why.vision", text: "Reads screenshots" },
+  research: { key: "roles.why.research", text: "Reads docs and the web" },
+  naming: { key: "roles.why.naming", text: "Names new sessions" },
+};
+
 /** Warning-severity pill recipe (status words: "Unsaved", "Detached", …). */
 const WARNING_PILL =
   "inline-flex items-center flex-none rounded-full border px-1.5 py-0.5 text-xs bg-[var(--severity-warning-bg)] border-[var(--severity-warning-border)] text-[var(--severity-warning-fg)]";
@@ -494,54 +506,93 @@ export function BuiltInRolesSettings() {
     }
   }
 
-  /** Render one compact role pill (built-in or custom). */
-  const renderRolePill = (role: string) => {
+  /**
+   * Render one role as the mock's row: `@role` + why (help) + own-model pill on the
+   * left, one Select on the right (`Use default model` first). Clicking the label
+   * still opens the model + thinking picker (the level has no place in a Select).
+   * Custom roles keep their remove control at the row end.
+   * See change: redesign-settings-ux-and-onboarding.
+   */
+  const renderRoleRow = (role: string) => {
     const isEditing = editingRole === role;
     const dirty = role in pending && pending[role] !== rolesMap[role];
     const assigned = isAssigned(role);
     const { base: refBase, level: refLevel } = splitRefLevel(effective(role) ?? "");
     const displayLabel = inferProviderForBareId(refBase, models);
-    // A role is removable (custom) ONLY when the bridge advertised the built-in
-    // set. With an older bridge (`builtinRoleNames` empty) we cannot tell
-    // built-ins from custom, so per the "built-ins permanent" locked decision
-    // NO pill shows × in that back-compat flat-render mode.
-    // See change: add-custom-roles-ui.
     const isCustom = builtinRoleNames.length > 0 && !builtinRoleNames.includes(role);
-    const mainButton = (
-      <button
-        key={role}
-        data-testid={`roles-row-${role}`}
-        onClick={() => setEditingRole(isEditing ? null : role)}
-        className={pillClass(isCustom, isEditing)}
-        title={assigned ? displayLabel : t("setModelForRole", { role }, `Set a model for @${role}`)}
-      >
-        <RoleRef role={`@${role}`} model={assigned ? displayLabel : undefined} level={refLevel} labels={roleRefLabels} />
-        {dirty && (
-          <span data-testid={`roles-row-${role}-dirty`} className={`${WARNING_PILL} ml-auto`}>
-            {t("unsaved", undefined, "Unsaved")}
-          </span>
-        )}
-      </button>
-    );
-    // Built-in pills are permanent — no × (locked decision). Custom pills wrap
-    // the main button + a separate × (nested <button> is invalid HTML).
-    if (!isCustom) return mainButton;
     return (
-      <span
+      <div
         key={role}
-        className="inline-flex items-stretch overflow-hidden rounded min-w-0"
+        className="flex min-h-[44px] flex-wrap items-center gap-x-3 gap-y-1 border-b border-[var(--border-secondary)] py-1.5 last:border-0"
+        data-testid={`roles-row-wrap-${role}`}
       >
-        {mainButton}
         <button
-          data-testid={`roles-row-${role}-remove`}
-          onClick={(e) => { e.stopPropagation(); removeCustomRole(role); }}
-          className="focus-ring flex items-center justify-center min-w-[44px] sm:min-w-[32px] leading-none text-sm bg-[var(--bg-tertiary)] border border-l-0 border-[var(--border-secondary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
-          aria-label={t("removeCustomRoleLabel", { role }, `Remove custom role @${role}`)}
-          title={t("removeCustomRoleLabel", { role }, `Remove custom role @${role}`)}
+          type="button"
+          data-testid={`roles-row-${role}`}
+          onClick={() => setEditingRole(isEditing ? null : role)}
+          aria-expanded={isEditing}
+          className="focus-ring min-w-0 flex-1 rounded text-left"
+          title={assigned ? displayLabel : t("setModelForRole", { role }, `Set a model for @${role}`)}
         >
-          ×
+          <span className="flex items-center gap-1.5">
+          <code className="font-mono text-[13px] font-semibold text-[var(--text-primary)]">@{role}</code>
+          <span className="text-[11px] text-[var(--text-secondary)]" aria-hidden>
+            ⓘ
+          </span>
+          {refLevel && (
+            <span
+              data-role-ref-level
+              className="rounded-full border border-[var(--border-secondary)] bg-[var(--bg-tertiary)] px-1.5 text-[11px] text-[var(--text-secondary)]"
+              title={t("thinkingLevelSuffix", undefined, "Thinking level")}
+            >
+              :{refLevel}
+            </span>
+          )}
+          {assigned && (
+            <span className="inline-flex items-center rounded-full border border-[var(--severity-info-border)] bg-[var(--severity-info-bg)] px-1.5 text-[11px] font-semibold text-[var(--severity-info-fg)]">
+              {t("ownModel", undefined, "Own model")}
+            </span>
+          )}
+          {dirty && (
+            <span data-testid={`roles-row-${role}-dirty`} className={WARNING_PILL}>
+              {t("unsaved", undefined, "Unsaved")}
+            </span>
+          )}
+          </span>
+          {ROLE_WHY_KEYS[role] && (
+            <span className="mt-0.5 block text-[12px] text-[var(--text-secondary)]">
+              {t(ROLE_WHY_KEYS[role].key, undefined, ROLE_WHY_KEYS[role].text)}
+            </span>
+          )}
         </button>
-      </span>
+        {/* The main session's model · thinking chip (host `ui:model-selector`), right-aligned in the
+            row's control column; "Use default model" clears the role. See change:
+            settings-plugin-page-placement-seam (approved mock 2026-12-08-settings-plugin-placement). */}
+        <div data-testid={`roles-select-${role}`} data-value={assigned ? displayLabel : ""} className="@container flex w-[26.25rem] min-w-0 max-w-full shrink justify-end">
+          <ModelSelectorPrimitive
+            current={assigned ? displayLabel : undefined}
+            models={models}
+            placeholder={t("useDefaultModel", undefined, "Use default model")}
+            onSelect={(modelLabel: string) => setRoleModel(role, modelLabel)}
+            level={assigned ? (refLevel ?? "off") : undefined}
+            supportedLevels={models.find((m) => `${m.provider}/${m.id}` === displayLabel)?.supportedThinkingLevels}
+            onSelectLevel={(lvl: string) => setRoleLevel(role, lvl)}
+            clearLabel={t("useDefaultModel", undefined, "Use default model")}
+            onClear={() => setRole(role, "")}
+          />
+        </div>
+        {isCustom && (
+          <button
+            data-testid={`roles-row-${role}-remove`}
+            onClick={(e) => { e.stopPropagation(); removeCustomRole(role); }}
+            className="focus-ring flex min-h-[32px] min-w-[32px] items-center justify-center rounded text-sm text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+            aria-label={t("removeCustomRoleLabel", { role }, `Remove custom role @${role}`)}
+            title={t("removeCustomRoleLabel", { role }, `Remove custom role @${role}`)}
+          >
+            ×
+          </button>
+        )}
+      </div>
     );
   };
 
@@ -626,34 +677,67 @@ export function BuiltInRolesSettings() {
   // See change: plugin-settings-pages.
   return (
     <div data-testid="roles-settings" className="space-y-3">
-      <p className="m-0 text-xs text-[var(--text-secondary)]">
-        {t("rolesSubheading", undefined, "global role → model assignments")}
-      </p>
-
-      {/* Setup banner (shadow-disabled state): a small error message shown
-          until at least one role has an assigned model. Replaces the legacy
-          "install pi-flows" empty-state — roles are owned by the dashboard now.
-          See change: roles-standalone-defaults-and-local-install-detection. */}
+      {/* Calm unassigned note (no warning banner): an unassigned role simply uses
+          the Default model. See change: redesign-settings-ux-and-onboarding. */}
       {!hasAnyAssigned && (
-        <div data-testid="roles-settings-setup-banner" role="status" className={WARNING_CALLOUT}>
-          <Icon path={mdiAlertOutline} size={0.55} className="flex-shrink-0 mt-0.5" aria-hidden />
-          <span>
-            {t(
-              "setupBanner",
-              undefined,
-              "No roles have been set up — set up now by assigning a model to a role below.",
+        <p data-testid="roles-settings-unassigned-note" role="status" className="m-0 text-xs text-[var(--text-secondary)]">
+          {t(
+            "unassignedNote",
+            undefined,
+            "No roles assigned. Every role uses the Default model until you pick one.",
+          )}
+        </p>
+      )}
+
+
+      {/* Role grid (compact pills), split into Built-in vs Custom groups.
+          Each pill: @role + effective model (pending overlaid on persisted).
+          Unconfigured roles show an "+ Add model" affordance in accent; the
+          setup banner above is the accompanying error message. Legacy bare-id
+          entries migrated for display via inferProviderForBareId.
+          The render-set is the UNION of persisted role keys and pending-only
+          (unsaved) custom names so an in-flight custom pill shows with its
+          dirty marker before Save.
+          See change: add-custom-roles-ui (design D1/D2). */}
+      {builtinRoleNames.length === 0 ? (
+        <div className="space-y-2">
+          <div className="flex flex-col">
+            {[...roleGroups.builtin, ...roleGroups.custom].map(renderRoleRow)}
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <div data-testid="roles-group-builtin" className="space-y-1">
+            <div className="text-[12px] font-semibold text-[var(--text-secondary)]">
+              {t("builtinGroup", undefined, "Built-in")}
+            </div>
+            {/* Single column below sm: the `:level` chip leaves too little room
+                for the model name in two columns at phone width. */}
+            <div className="flex flex-col">
+              {roleGroups.builtin.map(renderRoleRow)}
+            </div>
+          </div>
+          <div data-testid="roles-group-custom" className="space-y-1">
+            <div className="text-[12px] font-semibold text-[var(--text-secondary)]">
+              {t("customGroup", undefined, "Custom")}
+            </div>
+            {roleGroups.custom.length > 0 && (
+              <div className="flex flex-col">
+                {roleGroups.custom.map(renderRoleRow)}
+              </div>
             )}
-          </span>
+          </div>
         </div>
       )}
 
-      {/* Preset row.
-          Preset chips use an inline-flex wrapper holding a load <button> and
-          a separate circular delete <button>. The delete control has its own
-          left margin + rounded hover target so the × is not cramped against
-          the preset name via segment padding (px-2.5 label / px-2 ×), so the
-          × is not cramped (see change: roles-standalone-defaults-and-local-install-detection). */}
-      <div className="flex items-center gap-2 flex-wrap">
+      {/* Footer: “Add custom role” on the left; presets + “save current as preset” on the right.
+          Kept in ONE row so the section ends the way the mock does. See change: redesign-settings-ux-and-onboarding. */}
+      <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border-secondary)] pt-3" data-testid="roles-footer">
+        {addRoleControl}
+        <span className="flex-1" />
+        <span className="text-[12px] text-[var(--text-secondary)]">
+          {t("presetsLabel", undefined, "Presets")}
+        </span>
         {presets.map((preset) => {
           const isActive = activePreset === preset.name;
           return (
@@ -733,45 +817,6 @@ export function BuiltInRolesSettings() {
           </span>
         )}
       </div>
-
-      {/* Role grid (compact pills), split into Built-in vs Custom groups.
-          Each pill: @role + effective model (pending overlaid on persisted).
-          Unconfigured roles show an "+ Add model" affordance in accent; the
-          setup banner above is the accompanying error message. Legacy bare-id
-          entries migrated for display via inferProviderForBareId.
-          The render-set is the UNION of persisted role keys and pending-only
-          (unsaved) custom names so an in-flight custom pill shows with its
-          dirty marker before Save.
-          See change: add-custom-roles-ui (design D1/D2). */}
-      {builtinRoleNames.length === 0 ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
-          {[...roleGroups.builtin, ...roleGroups.custom].map(renderRolePill)}
-        </div>
-      ) : (
-        <div className="space-y-3">
-          <div data-testid="roles-group-builtin" className="space-y-1">
-            <div className="text-[12px] font-semibold text-[var(--text-secondary)]">
-              {t("builtinGroup", undefined, "Built-in")}
-            </div>
-            {/* Single column below sm: the `:level` chip leaves too little room
-                for the model name in two columns at phone width. */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
-              {roleGroups.builtin.map(renderRolePill)}
-            </div>
-          </div>
-          <div data-testid="roles-group-custom" className="space-y-1">
-            <div className="text-[12px] font-semibold text-[var(--text-secondary)]">
-              {t("customGroup", undefined, "Custom")}
-            </div>
-            {roleGroups.custom.length > 0 && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
-                {roleGroups.custom.map(renderRolePill)}
-              </div>
-            )}
-            {addRoleControl}
-          </div>
-        </div>
-      )}
 
       {/* "Used by": every projector binding and resolve-at-use reference that
           follows each role, so the impact of a role/preset change is visible

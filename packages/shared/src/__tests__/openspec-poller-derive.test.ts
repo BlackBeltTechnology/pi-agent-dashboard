@@ -174,4 +174,67 @@ describe("deriveArtifactStatus", () => {
     expect(status(r.artifacts, "specs")).toBe("ready");
     expect(r.isComplete).toBe(false);
   });
+
+  // pi-spec-driven adds a `dependencies` artifact (generates dependencies.yaml,
+  // requires proposal + specs) and makes `tasks` require it. The CLI emits it
+  // only for changes whose .openspec.yaml declares that schema. Probed against
+  // the real CLI. See change: add-workflow-schema-planning-rules-patch (#1267).
+  describe("pi-spec-driven dependencies artifact", () => {
+    function makePiChange(opts: { proposal?: boolean; deps?: boolean } = {}): string {
+      const dir = makeChangeDir(opts.proposal ?? true);
+      writeFileSync(path.join(dir, ".openspec.yaml"), "schema: pi-spec-driven\ncreated: 2026-12-07\n");
+      if (opts.deps) writeFileSync(path.join(dir, "dependencies.yaml"), "blocked_by: []\n");
+      return dir;
+    }
+    const all = { design: designProbe(true), specs: specsProbe(true) };
+
+    it("spec-driven change → no dependencies artifact", () => {
+      const dir = makeChangeDir(true);
+      writeSkipSpecs(dir, false);
+      const r = deriveArtifactStatus(dir, { completedTasks: 0, totalTasks: 3 }, all);
+      expect(r.artifacts.map((a) => a.id)).not.toContain("dependencies");
+    });
+
+    it("dependencies.yaml present → dependencies done, isComplete true", () => {
+      const dir = makePiChange({ deps: true });
+      const r = deriveArtifactStatus(dir, { completedTasks: 0, totalTasks: 3 }, all);
+      expect(r.artifacts.map((a) => a.id)).toEqual(["proposal", "design", "specs", "dependencies", "tasks"]);
+      expect(status(r.artifacts, "dependencies")).toBe("done");
+      expect(r.isComplete).toBe(true);
+    });
+
+    it("dependencies.yaml present but specs missing → still done (file-keyed)", () => {
+      const dir = makePiChange({ deps: true });
+      const r = deriveArtifactStatus(dir, { completedTasks: 0, totalTasks: 3 }, { design: designProbe(true), specs: specsProbe(false) });
+      expect(status(r.artifacts, "dependencies")).toBe("done");
+    });
+
+    it("no dependencies.yaml, proposal + specs done → ready; tasks authored stays done; not complete", () => {
+      const dir = makePiChange();
+      const r = deriveArtifactStatus(dir, { completedTasks: 0, totalTasks: 3 }, all);
+      expect(status(r.artifacts, "dependencies")).toBe("ready");
+      expect(status(r.artifacts, "tasks")).toBe("done");
+      expect(r.isComplete).toBe(false);
+    });
+
+    it("no dependencies.yaml, specs missing → blocked", () => {
+      const dir = makePiChange();
+      const r = deriveArtifactStatus(dir, { completedTasks: 0, totalTasks: 3 }, { design: designProbe(true), specs: specsProbe(false) });
+      expect(status(r.artifacts, "dependencies")).toBe("blocked");
+    });
+
+    it("no dependencies.yaml, no proposal → blocked", () => {
+      const dir = makePiChange({ proposal: false });
+      const r = deriveArtifactStatus(dir, { completedTasks: 0, totalTasks: 0 }, all);
+      expect(status(r.artifacts, "dependencies")).toBe("blocked");
+      expect(status(r.artifacts, "tasks")).toBe("blocked");
+    });
+
+    it("tasks unauthored: ready only once dependencies is done", () => {
+      const without = deriveArtifactStatus(makePiChange(), { completedTasks: 0, totalTasks: 0 }, all);
+      expect(status(without.artifacts, "tasks")).toBe("blocked");
+      const withDeps = deriveArtifactStatus(makePiChange({ deps: true }), { completedTasks: 0, totalTasks: 0 }, all);
+      expect(status(withDeps.artifacts, "tasks")).toBe("ready");
+    });
+  });
 });

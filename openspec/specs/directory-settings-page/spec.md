@@ -7,28 +7,27 @@ Defines the directory-scoped settings page: a cog-iconed surface at `/folder/:cw
 
 ### Requirement: Directory surface SHALL open as a settings page
 
-The dashboard SHALL expose a route `/folder/:cwd/settings/:page?` that renders a directory-scoped settings page in the content area. The page SHALL present a left-nav (grouped, mirroring the global settings page) on wide viewports and SHALL degrade to the mobile settings hierarchy on narrow viewports. The valid pages SHALL be `instructions`, `add-ons`, `cards` and the resource pages, with `add-ons` as the default when `:page?` is omitted. The legacy page id `packages` SHALL replace-redirect to `add-ons`.
-
-The entry-point control SHALL be an item in the folder actions menu, under the directory group, using a cog icon (`mdiCog`) and the label "Directory Settings". It SHALL NOT render as a control on the directory card itself — neither on the git row nor in the tier-0 banner.
+The route `/folder/:cwd/settings/:page?/:sub?` SHALL render Folder settings for that folder: a surface separate from Settings, built from the same page parts, rail search and Save bar. Its page ids SHALL be `add-ons`, `library`, `session-cards`, `agent-instructions` and `folder-access`; `add-ons` SHALL be the default when `:page?` is omitted. When `:cwd` is malformed or not in the sidebar, it SHALL show "This folder isn't in your sidebar" with a link back to the dashboard, and SHALL NOT crash.
 
 #### Scenario: Menu item opens Directory Settings
 
 - **GIVEN** a folder header for cwd `/Users/u/proj`
-- **WHEN** the user opens the folder actions menu and activates the "Directory Settings" item
-- **THEN** the client SHALL navigate to that directory's settings route
-- **AND** the `add-ons` page SHALL render by default
+- **WHEN** the user opens the folder-cog menu and activates its first item "Folder settings"
+- **THEN** the client SHALL navigate to `/folder/<encoded cwd>/settings`
+- **AND** Folder settings for `/Users/u/proj` SHALL render with the Add-ons page open
+- **AND** no menu item SHALL read "Directory Settings"
 
 #### Scenario: No settings cog remains on the card
 
 - **WHEN** an expanded folder card renders
-- **THEN** no Directory Settings cog SHALL render on the git row or in the banner
+- **THEN** no Folder settings cog SHALL render on the git row or in the banner
 
 #### Scenario: Legacy pi-resources route redirects
 
 - **GIVEN** an existing deep-link `/folder/<encoded cwd>/pi-resources`
 - **WHEN** the user navigates to it
 - **THEN** the app replace-redirects to `/folder/<encoded cwd>/settings/add-ons`
-- **AND** the directory settings page renders with the `add-ons` page active
+- **AND** Folder settings renders with the Add-ons page active
 
 #### Scenario: Legacy packages page id redirects
 
@@ -37,196 +36,285 @@ The entry-point control SHALL be an item in the folder actions menu, under the d
 - **THEN** the app replace-redirects to `/folder/<encoded cwd>/settings/add-ons`
 - **AND** no extra browser-history entry SHALL be added
 
-### Requirement: Packages and Resources SHALL be pages, not co-equal tabs
+#### Scenario: Shell is the same as Global
 
-The `Add-ons` page (page id `add-ons`, formerly `Packages`) SHALL render within the directory settings left-nav and retain the existing workspace-scope manage surface. Rows flagged `dashboardManaged` SHALL NOT render on it. The former single `Resources` page SHALL be replaced by a `RESOURCES` nav group exposing one dedicated page per resource type — **Skills, Agents, Extensions, Prompts, Themes** — each rendering a responsive **card grid** (not a collapsible tree). No combined/aggregate `Resources` page SHALL remain.
+- **WHEN** the user opens `/folder/<encoded cwd>/settings/session-cards`
+- **THEN** the page SHALL use the same page parts, rail search box and Save bar as `/settings/session-cards`
+- **AND** the header SHALL read "Folder settings", not "Settings"
+- **AND** no separate Directory Settings modal SHALL render
 
-Each per-type page SHALL render the resources of that type across both local and global scope as cards. Each card SHALL surface, as explicit card content rather than by tree position: the resource **scope** (`local`/`global` badge), its **source** (`loose` badge, or a `📦 <package-name>` badge for a package-contributed resource), the resource **file path**, and the existing per-resource **activation toggle**. A card SHALL open the file preview when clicked. The page SHALL provide a name/description **search filter** and an `All / Local / Global` **scope filter**.
+#### Scenario: Unknown or malformed folder
 
-The `DirectorySettingsPage` union SHALL enumerate `instructions`, `add-ons`, `cards`, `skills`, `agents`, `extensions`, `prompts`, `themes` and SHALL NOT include `resources` or `packages`. Every page in the union SHALL be addressable by URL.
+- **WHEN** the user opens `/folder/%E0%A4%A/settings` or `/folder/<encoded path never in the sidebar>/settings`
+- **THEN** Folder settings SHALL show "This folder isn't in your sidebar" with a link back to the dashboard
+- **AND** no page SHALL crash or render a blank screen
 
-#### Scenario: Packages page preserves manage surface
-- **GIVEN** the directory settings page is open
-- **WHEN** the user selects the `Add-ons` page
-- **THEN** the workspace-scope package manage surface renders (install/update/uninstall actions intact)
+### Requirement: Folder settings SHALL show only the folder pages
 
-#### Scenario: Resources group exposes per-type pages
-- **WHEN** the directory settings left-nav renders
-- **THEN** a `RESOURCES` group SHALL list `Skills`, `Agents`, `Extensions`, `Prompts`, `Themes`
-- **AND** there SHALL be no combined `Resources` nav item
+Folder settings SHALL list only the pages a folder can override, in their usual groups: Extend › Add-ons, Library; Workspace › Session cards, Agent instructions; Security & access › Folder access. It SHALL NOT show Get started or the Add-on settings group. Its header SHALL read "Folder settings" followed by the folder's full name and "in <parent path>", with the full path on hover; it SHALL show no scope switch, folder picker or folder banner.
 
-#### Scenario: A type page renders cards, not a tree
-- **GIVEN** the workspace has local and global skills, some contributed by a package `pi-flows`
-- **WHEN** the user selects the `Skills` page
-- **THEN** each skill SHALL render as a card
-- **AND** a package-contributed skill's card SHALL show a `📦 pi-flows` source badge
-- **AND** a local skill's card SHALL show a `local` scope badge
-- **AND** no collapsible tree rows SHALL be rendered
+#### Scenario: Only folder pages remain
 
-#### Scenario: Scope filter narrows the grid
-- **GIVEN** the `Skills` page shows local and global skill cards
-- **WHEN** the user selects the `Local` scope filter
-- **THEN** only cards with a `local` scope badge SHALL remain visible
+- **WHEN** the user opens Folder settings for `pi-agent-dashboard`
+- **THEN** the rail SHALL list exactly Add-ons, Library, Session cards, Agent instructions and Folder access
+- **AND** Providers, Server, Get started and the Add-on settings group SHALL NOT be listed
 
-#### Scenario: Navigating between type pages updates the URL
-- **GIVEN** the directory settings page is open at `…/settings/skills`
-- **WHEN** the user selects the `Agents` page from the left-nav
-- **THEN** the URL becomes `…/settings/agents`
-- **AND** the agent card grid renders
+#### Scenario: Long folder name in the title
 
-### Requirement: Instructions file selection SHALL be URL-encoded
+- **GIVEN** the folder `~/Work/clients/kestrel-logistics/kestrel-logistics-customer-portal-frontend-2026-migration`
+- **WHEN** its Folder settings open
+- **THEN** the header SHALL read "Folder settings" with `kestrel-logistics-customer-portal-frontend-2026-migration` and "in ~/Work/clients/kestrel-logistics"
+- **AND** hovering the folder name SHALL show the full path
 
-On the Instructions page, selecting a file in the scoped file picker SHALL be a URL navigation, not React-only component state. Selecting a candidate SHALL push `/folder/:cwd/settings/instructions?file=<encoded relPath>` (global scope: `/settings/:page?...` equivalent) via history push. The active file SHALL be derived from the `?file=` query so the URL is the single source of truth for which file is shown.
+### Requirement: Folder settings is entered from the folder-cog menu
 
-Because each selection is a discrete history entry, the browser/OS back button and the shared depth-aware back action SHALL walk file→file→page→launcher rather than ejecting to the card list on the first back invocation. Selecting a file SHALL NOT change the settings route's depth (it remains depth 1).
+The entry point to Folder settings SHALL be the item "Folder settings" (formerly "Directory Settings") in the folder header's folder-cog menu. It SHALL NOT render on the directory card itself (git row or tier-0 banner). Settings (`/settings`) SHALL NOT switch into a folder (`settings-panel` "Settings is global only").
 
-Default selection SHALL be viewport-gated. At or above the `md` breakpoint, when `?file=` is absent the page SHALL apply its default selection (AGENTS.md, else the first candidate). Below the `md` breakpoint the page SHALL NOT auto-apply a default selection when `?file=` is absent — it SHALL leave the selection empty so the mobile master/detail layout can show the tree.
+#### Scenario: No entry on the directory card
+- **WHEN** a directory card renders its git row or tier-0 banner
+- **THEN** no "Folder settings" or "Directory Settings" control SHALL render on it
 
-When `?file=` names a path not present in the current candidate set (e.g. deleted or out of scope after refresh), the page SHALL fall back to the default selection at ≥`md`, and to the empty (tree) state below `md`, without error.
+### Requirement: Folder-cog menu opens with Folder settings
+
+The folder header's folder-cog menu (`FolderActionsMenu`) SHALL keep its cog trigger and SHALL show "Folder settings" as its FIRST item and "Remove from sidebar" as its LAST item. It SHALL NOT show Group sessions by, Pin / Unpin, Project setup, Skill Atlas, Refresh folder or Index now. Every other item SHALL stay. The session card ⋮ menu SHALL NOT change.
+
+#### Scenario: First and last items
+
+- **WHEN** the user opens the folder-cog menu of `pi-agent-dashboard`
+- **THEN** the first item SHALL be "Folder settings" and the last item SHALL be "Remove from sidebar"
+
+#### Scenario: Moved items are gone from the menu
+
+- **WHEN** the folder-cog menu is open
+- **THEN** it SHALL NOT list "Group sessions by", "Unpin", "Project setup", "Skill Atlas", "Refresh folder" or "Index now"
+
+### Requirement: Group sessions by moves to Folder settings › Session cards
+
+The "Group sessions by" choice leaving the folder-cog menu SHALL be offered on Folder settings › Session cards for that folder, with its current choices and config keys (`session-list-group-by`).
+
+#### Scenario: Group sessions by on Session cards
+
+- **WHEN** the user opens Folder settings › Session cards for `pi-agent-dashboard`
+- **THEN** a "Group sessions by" control SHALL be offered for that folder
+
+### Requirement: Moved folder actions are reachable from Folder settings
+
+Pin (for an unpinned folder), Project setup, Refresh folder and Index now, which leave the folder-cog menu, SHALL be reachable from Folder settings for that folder, each with its current behaviour, labels, badges and config keys. A pinned or workspace-owned folder SHALL offer "Remove from sidebar" there (never "Unpin"), with the menu item's behaviour and confirm. Refresh folder and Index now SHALL render as buttons from the folder-menu `maintenance` contributions (`folder-actions-menu`).
+
+#### Scenario: Maintenance and setup actions in Folder settings
+
+- **WHEN** the user opens Folder settings for `pi-agent-dashboard`
+- **THEN** "Remove from sidebar", "Project setup", "Refresh folder" and "Index now" SHALL be reachable from it with their current behaviour
+- **AND** no control SHALL read "Unpin"
+
+#### Scenario: Remove from sidebar in Folder settings confirms live sessions
+- **GIVEN** a pinned folder with two sessions whose status is not `ended`
+- **WHEN** the user activates "Remove from sidebar" in its Folder settings
+- **THEN** the same confirm dialog as the folder-cog menu item SHALL open listing both live sessions
+- **AND** nothing SHALL be sent until the user confirms
+
+#### Scenario: Refresh folder works with the sidebar closed
+- **GIVEN** Folder settings is open on a phone, so no sidebar section of the folder is mounted
+- **WHEN** the user activates "Refresh folder"
+- **THEN** the refresh request SHALL reach the server for that folder
+
+### Requirement: Skill Atlas is on Settings › Extend › Library › Skills only
+
+Skill Atlas, leaving the folder-cog menu, SHALL be a button on Settings › Extend › Library › Skills (global, `skill-atlas`). Folder settings SHALL NOT offer it.
+
+#### Scenario: Skill Atlas from Library
+
+- **WHEN** the user opens Settings › Extend › Library on the Skills tab
+- **THEN** a "Skill Atlas" button SHALL be offered
+- **AND** Folder settings › Library SHALL show no Skill Atlas button
+
+### Requirement: Folder settings SHALL mark where each value comes from
+
+In Folder settings, each row whose value follows Global SHALL show the chip "Inherited" (on Session cards: its tri-state showing "Global") and each row set for this folder SHALL show the chip "Set in this folder". The page description SHALL name the folder. Changing a row in Folder settings SHALL write a folder value only; the Global value SHALL NOT change. These chips SHALL NOT appear in Settings.
+
+#### Scenario: Row set in this folder
+
+- **GIVEN** the folder `pi-agent-dashboard` sets one row of a folder page and inherits another
+- **WHEN** that page renders in Folder settings
+- **THEN** the row it sets SHALL show "Set in this folder"
+- **AND** the row it inherits SHALL show "Inherited"
+
+#### Scenario: Folder edit leaves Global unchanged
+
+- **WHEN** the user changes a Session cards row in Folder settings for `pi-agent-dashboard` (it applies at once, no Save bar)
+- **THEN** the same page in Settings SHALL show that row's previous Global value
+- **AND** that row SHALL show "Differs in 1 folder" there
+
+### Requirement: Folder Session cards changes apply at once
+
+On the folder Session cards page, its section rows and Group sessions by SHALL apply each change at once, without the Save bar.
+
+#### Scenario: Folder row applies without Save
+- **WHEN** the user selects Hide on the "Tags" row in Folder settings for `pi-agent-dashboard`
+- **THEN** the folder value SHALL be stored at once and no Save bar SHALL show
+
+### Requirement: Legacy folder page ids SHALL redirect
+
+Old folder page ids SHALL replace-redirect, without an extra history entry: `instructions` → `agent-instructions`, `cards` → `session-cards`, `extensions` → `add-ons`, and `skills`, `agents`, `prompts`, `themes` → `library/<tab>` opened on the matching tab (Skills, Agents, Prompts, Terminal themes).
+
+#### Scenario: Old cards page id
+
+- **WHEN** the user opens `/folder/<encoded cwd>/settings/cards`
+- **THEN** the app SHALL replace-redirect to `/folder/<encoded cwd>/settings/session-cards`
+
+#### Scenario: Old skills page id
+
+- **WHEN** the user opens `/folder/<encoded cwd>/settings/skills`
+- **THEN** the app SHALL replace-redirect to `/folder/<encoded cwd>/settings/library/skills` with the Skills tab selected
+
+### Requirement: Folder Add-ons SHALL show where each add-on comes from
+
+The Folder settings Add-ons page SHALL show the same list as the Global Add-ons page, headed by the counts "Inherited N · Added here N · Turned off N". Each row SHALL show whether it is inherited from Global, added in this folder, or turned off in this folder.
+
+#### Scenario: Counts above the list
+
+- **GIVEN** a folder that inherits 4 add-ons, adds 2 and turns none off
+- **WHEN** its Add-ons page renders in Folder settings
+- **THEN** the counts SHALL read "Inherited 4 · Added here 2 · Turned off 0"
+
+### Requirement: Folder Library SHALL use the Global Library tabs
+
+The Folder settings Library page SHALL show the same tabs as Global (Skills, Agents, Prompts, Terminal themes), with each row marked "Inherited" or "Set in this folder".
+
+#### Scenario: Folder Library tabs
+
+- **WHEN** the user opens Library in Folder settings
+- **THEN** the tabs Skills, Agents, Prompts and Terminal themes SHALL render
+
+### Requirement: Folder access SHALL offer Stop asking in this folder
+
+The Folder settings Folder access page SHALL replace the permanent YOLO bar with a "Stop asking" section whose scope is fixed to the folder: a "For how long" choice (15 min, 30 min, 1 hour) and a Start button. While running it SHALL show "Not asking in <folder>", the start and end times, a countdown pill and "Stop now". No surface SHALL offer "Add 15 minutes" or any other way to add time (`access-grant-yolo`). It always ends by itself.
+
+#### Scenario: No permanent YOLO bar
+
+- **WHEN** any Folder settings page renders
+- **THEN** no YOLO bar SHALL render above or below the page
+
+#### Scenario: Stop asking in this folder
+
+- **GIVEN** Folder access in Folder settings for `pi-agent-dashboard`
+- **WHEN** the user picks "30 min" and activates Start
+- **THEN** the section SHALL show "Not asking in pi-agent-dashboard" with a countdown pill and "Stop now"
+- **AND** no "Where" choice SHALL be offered
+- **AND** the row's ⋮ menu SHALL NOT offer "Add 15 minutes"
+
+### Requirement: Agent instructions SHALL list only instruction files
+
+Agent instructions SHALL list only instruction files, never skill or agent markdown: in Folder settings the folder's root `AGENTS.md` and `CLAUDE.md` plus nested `AGENTS.md` files, under "In this folder", then the Global files under "Also applies"; in Settings the files in `~/.pi/agent/` (such as `AGENTS.md`, `SYSTEM.md`). Each row SHALL show the file name, its folder (or "folder root"), a scope badge ("This folder" or "Global") and a dot while unsaved.
+
+#### Scenario: Other markdown is not listed
+
+- **GIVEN** a folder with `AGENTS.md`, `CLAUDE.md`, `packages/server/AGENTS.md`, `README.md`, `docs/architecture.md` and `.pi/skills/review/SKILL.md`
+- **WHEN** its Agent instructions page renders in Folder settings
+- **THEN** the list SHALL show `AGENTS.md`, `CLAUDE.md` and `packages/server/AGENTS.md`
+- **AND** `README.md`, `architecture.md` and `SKILL.md` SHALL NOT be listed
+
+#### Scenario: Global files also apply
+
+- **WHEN** the page renders in Folder settings
+- **THEN** the "Also applies" group SHALL list `AGENTS.md` and `SYSTEM.md` from `~/.pi/agent/` with the "Global" badge
+
+### Requirement: Agent instructions SHALL edit with Preview and the Save bar
+
+The editor SHALL show the file path, its scope badge, an "Edit | Preview" switch and a ⋮ menu offering Copy path. Edits SHALL join the Save bar ("N unsaved changes · Discard · Save"); the page SHALL NOT have its own Save button. Below the editor it SHALL show the line count and "· changed, not saved" while dirty. The page SHALL NOT create or delete instruction files.
+
+#### Scenario: Edit joins the Save bar
+
+- **WHEN** the user types into `SYSTEM.md`
+- **THEN** the Save bar SHALL show "1 unsaved change" and the file row SHALL show the unsaved dot
+
+#### Scenario: Preview renders the same file
+
+- **WHEN** the user selects Preview
+- **THEN** the editor SHALL be replaced by the rendered markdown of the same text
+
+#### Scenario: Menu offers only Copy path
+
+- **WHEN** the user opens the ⋮ menu
+- **THEN** it SHALL offer Copy path
+- **AND** it SHALL NOT offer to delete the file
+
+### Requirement: Global files SHALL be read-only in Folder settings
+
+In Folder settings a Global file SHALL open read-only with the line "Comes from Global, so it is read-only here." and an "Edit in Global" button that opens Settings › Workspace › Agent instructions (`/settings/agent-instructions`) with that file selected. Its ⋮ menu SHALL NOT be offered.
+
+#### Scenario: Edit in Global
+
+- **GIVEN** Folder settings with the Global `AGENTS.md` selected
+- **WHEN** the user activates "Edit in Global"
+- **THEN** Settings SHALL open on Agent instructions with the Global `AGENTS.md` editable
+
+### Requirement: Agent instructions SHALL show an empty state
+
+When the page has no instruction file of its own (Settings: no Global file; Folder settings: no file in the folder), the editor pane SHALL show only the line "No global instructions yet" or "No AGENTS.md in <folder> yet". It SHALL NOT offer to create a file.
+
+#### Scenario: Empty folder
+
+- **GIVEN** Folder settings for a folder with no instruction files
+- **WHEN** the Agent instructions page renders
+- **THEN** the editor pane SHALL show "No AGENTS.md in <folder> yet"
+- **AND** no create action SHALL be offered
+
+### Requirement: Agent instructions SHALL warn before overwriting a changed file
+
+When the open file changed on disk after it was loaded, the page SHALL show "This file changed on disk after you opened it. Saving would overwrite it." with "Reload from disk", and Save SHALL stay blocked with "Reload or discard to save".
+
+#### Scenario: Disk change blocks a blind save
+
+- **GIVEN** an unsaved edit to `AGENTS.md` and the file changed on disk
+- **THEN** the warning SHALL show and the Save bar's Save SHALL be disabled
+
+### Requirement: Agent instructions SHALL stack its panes on a phone
+
+On a phone the file list SHALL sit above the editor, both at full width, with no resize gutter and no separate back control.
+
+#### Scenario: Phone layout
+
+- **WHEN** Agent instructions renders on a phone
+- **THEN** the file list SHALL render above the editor at full width
+
+### Requirement: Agent instructions file selection SHALL be URL-encoded
+
+Selecting a file SHALL push `?file=<encoded path>` on the Agent instructions route (`/folder/:cwd/settings/agent-instructions` or `/settings/agent-instructions`) without changing route depth; the URL alone names the selected file. In Folder settings a Global file SHALL be named with the prefix `global:` (for example `?file=global:AGENTS.md`). With no `?file=`, or a path not in the list, the page SHALL select `AGENTS.md`, else the first listed file, without error, at every width.
 
 #### Scenario: Selecting a file pushes a history entry
-- **GIVEN** the Instructions page is open at `/folder/<encoded cwd>/settings/instructions`
-- **WHEN** the user picks `AGENTS.md` from the scoped picker
-- **THEN** the URL SHALL become `/folder/<encoded cwd>/settings/instructions?file=AGENTS.md`
-- **AND** a new browser history entry SHALL be created (push, not replace)
+
+- **GIVEN** the page is open at `/folder/<encoded cwd>/settings/agent-instructions`
+- **WHEN** the user picks `AGENTS.md`
+- **THEN** the URL SHALL become `…/settings/agent-instructions?file=AGENTS.md` through a history push
 - **AND** the editor SHALL load `AGENTS.md`
 
 #### Scenario: Back walks between selected files
-- **GIVEN** the user selected `AGENTS.md` then `.pi/notes.md` on the Instructions page
+
+- **GIVEN** the user selected `AGENTS.md` then `packages/server/AGENTS.md`
 - **WHEN** the user invokes the back action once
 - **THEN** the URL SHALL return to `?file=AGENTS.md` and that file SHALL be shown
 - **AND** the app SHALL NOT navigate to `/`
 
+#### Scenario: Global file in Folder settings uses the global prefix
+
+- **GIVEN** Folder settings › Agent instructions for a folder that has its own `AGENTS.md`
+- **WHEN** the user picks the Global `AGENTS.md` under "Also applies"
+- **THEN** the URL SHALL become `…/settings/agent-instructions?file=global:AGENTS.md`
+- **AND** the editor SHALL show the Global file read-only
+
 #### Scenario: Refresh restores the selected file
-- **WHEN** the user refreshes at `/folder/<encoded cwd>/settings/instructions?file=AGENTS.md`
-- **THEN** once candidates load, `AGENTS.md` SHALL be the active selection
 
-#### Scenario: Desktop applies a default when file is absent
-- **GIVEN** a viewport at or above `md` with no `?file=` selection
-- **WHEN** the Instructions page loads candidates
-- **THEN** the page SHALL apply its default selection and show that file in the editor
+- **WHEN** the user refreshes at `…/settings/agent-instructions?file=AGENTS.md`
+- **THEN** once files load, `AGENTS.md` SHALL be the selected file
 
-#### Scenario: Mobile shows no default when file is absent
-- **GIVEN** a viewport below `md` with no `?file=` selection
-- **WHEN** the Instructions page loads candidates
-- **THEN** the page SHALL NOT auto-select a file and the tree SHALL fill the viewport
+#### Scenario: Default when file is absent
+
+- **GIVEN** no `?file=` on a desktop or a phone
+- **WHEN** the page loads its files
+- **THEN** `AGENTS.md` SHALL be selected and shown in the editor
 
 #### Scenario: Unknown file falls back to default
-- **WHEN** the page loads at `?file=does/not/exist.md` and no candidate matches
-- **THEN** at ≥`md` the page SHALL apply its default selection with no error
-- **AND** below `md` the page SHALL show the tree with no selection and no error
 
-### Requirement: Instructions picker SHALL render candidates as a collapsible folder tree
-
-On the Instructions page, the scoped `.md` candidate list SHALL be rendered as a
-nested folder tree derived from each candidate's `relPath`, not as a flat list of
-full paths. Path segments SHALL fold into directory rows; file rows SHALL display
-only the file's basename. Directory rows SHALL be collapsible via a chevron
-affordance and SHALL be indented by depth. The tree SHALL be a plain tree: a
-directory containing a single child SHALL NOT be auto-collapsed into its child.
-
-Selecting a file row SHALL preserve the existing URL-encoded selection behavior
-(a `?file=<encoded relPath>` history push).
-
-#### Scenario: Flat candidates fold into directories
-
-- **GIVEN** the candidate set contains `.pi/agents/Explore.md` and `.pi/agents/react-expert.md`
-- **WHEN** the Instructions picker renders
-- **THEN** a `.pi` directory row SHALL contain an `agents` directory row
-- **AND** the `agents` row SHALL contain file rows labeled `Explore.md` and `react-expert.md`
-- **AND** each file row SHALL display only the basename, not the full `relPath`
-
-#### Scenario: Single-child directory is not collapsed
-
-- **GIVEN** the candidate set contains `.pi/skills/autofix/SKILL.md`
-- **WHEN** the picker renders
-- **THEN** a `skills` row SHALL contain an `autofix` row which SHALL contain a `SKILL.md` file row
-- **AND** the `autofix` and `SKILL.md` rows SHALL NOT be merged into one row
-
-#### Scenario: Selecting a tree file still pushes the file URL
-
-- **WHEN** the user clicks the `AGENTS.md` file row in the tree
-- **THEN** the URL SHALL push `?file=AGENTS.md` and the editor SHALL load `AGENTS.md`
-
-### Requirement: Folder collapse state SHALL default to expanded and persist
-
-Directory rows SHALL default to expanded on first load (no persisted state).
-Collapsing or expanding a directory SHALL persist to `localStorage` under a
-`dashboard:`-namespaced key (matching the repo's existing sidebar-state
-convention) so the state survives a page reload. Only collapsed directory paths SHALL be stored, so a
-directory newly appearing in the candidate set SHALL default to expanded without
-migration. When the active substring filter is non-empty, directories with a
-matching descendant SHALL be force-expanded regardless of persisted state.
-
-#### Scenario: Folders start expanded
-
-- **GIVEN** no persisted collapse state exists
-- **WHEN** the Instructions picker first renders
-- **THEN** every directory row SHALL be expanded
-
-#### Scenario: Collapse state survives reload
-
-- **GIVEN** the user collapses the `.pi` directory
-- **WHEN** the page is reloaded
-- **THEN** the `.pi` directory SHALL still be collapsed
-- **AND** directories the user did not collapse SHALL remain expanded
-
-#### Scenario: Filtering force-expands matching branches
-
-- **GIVEN** the `.pi` directory is collapsed
-- **WHEN** the user types a filter that matches `.pi/agents/Explore.md`
-- **THEN** the `.pi` and `agents` directories SHALL be shown expanded so the match is visible
-
-### Requirement: Instructions tree column SHALL be resizable and persisted
-
-On viewports at or above the `md` breakpoint, a draggable gutter SHALL separate
-the tree column from the editor pane. Dragging the gutter SHALL resize the tree
-column, clamped to a minimum and maximum width. The chosen width SHALL persist to
-`localStorage` under a `dashboard:`-namespaced key and SHALL be restored on the
-next load. On mobile (below the `md` breakpoint) no resize gutter SHALL render.
-
-#### Scenario: Dragging the gutter resizes the column
-
-- **GIVEN** the Instructions page is open at desktop width
-- **WHEN** the user drags the gutter between the tree and the editor to the right
-- **THEN** the tree column SHALL widen and the editor pane SHALL narrow accordingly
-- **AND** the width SHALL not exceed the maximum nor fall below the minimum bound
-
-#### Scenario: Column width survives reload
-
-- **GIVEN** the user resized the tree column to a non-default width
-- **WHEN** the page is reloaded
-- **THEN** the tree column SHALL render at the previously chosen width
-
-### Requirement: Instructions page SHALL use a master/detail layout on mobile
-
-On viewports below the `md` breakpoint, the Instructions page SHALL show either
-the folder tree or the editor at full width, not a side-by-side split, and SHALL
-NOT show a resize gutter. The active pane SHALL be derived from `?file=`: absent
-→ tree fills the viewport; present → editor fills the viewport. Because the
-default-selection behavior is viewport-gated (see the MODIFIED URL-encoded
-requirement below), `?file=` absent is a reachable state on mobile and the tree
-is shown. The mobile editor SHALL present its own back control that navigates to
-the page route with `?file=` cleared, returning to the tree WITHOUT relying on
-the global depth-aware back action. File and directory rows SHALL present touch
-targets at least 44px tall.
-
-#### Scenario: Tree fills the viewport when no file is selected
-
-- **GIVEN** a mobile viewport with no `?file=` selection
-- **WHEN** the Instructions page renders
-- **THEN** the folder tree SHALL occupy the full width
-- **AND** the editor SHALL NOT be shown and no resize gutter SHALL be present
-
-#### Scenario: Selecting a file swaps to the editor
-
-- **GIVEN** a mobile viewport showing the tree
-- **WHEN** the user taps a file row
-- **THEN** the editor SHALL replace the tree at full width
-
-#### Scenario: Mobile editor back control returns to the tree
-
-- **GIVEN** a mobile viewport showing the editor for `?file=AGENTS.md`
-- **WHEN** the user activates the editor's back control
-- **THEN** the URL SHALL navigate to the Instructions page route with `?file=` cleared
-- **AND** the tree SHALL fill the viewport (no default file re-selected)
+- **WHEN** the page loads at `?file=does/not/exist.md`
+- **THEN** the page SHALL select its default file with no error

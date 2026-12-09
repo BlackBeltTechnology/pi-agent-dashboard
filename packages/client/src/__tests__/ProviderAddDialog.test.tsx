@@ -12,6 +12,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { nextFlowDeadline, ProviderAuthSection } from "../components/settings/ProviderAuthSection.js";
 import { PROVIDER_AUTH_EVENT } from "../hooks/useProvidersReady.js";
+import { firstRowAction, menuHas } from "./provider-row-actions.js";
 
 afterEach(() => {
   cleanup();
@@ -579,7 +580,7 @@ describe("custom-endpoint Edit surface (7.7)", () => {
     fireEvent.click(c.getByText("Save"));
     await waitFor(() => expect(script.calls.patch).toBe(1));
     expect(patchUrls[0]).toContain(`/api/providers/${encodeURIComponent("local-vllm")}`);
-    expect(c.queryByText("Remove")).toBeTruthy();
+    expect(menuHas(c.container.querySelector('[data-testid="provider-row"]') as HTMLElement, "Remove")).toBe(true);
   });
 });
 

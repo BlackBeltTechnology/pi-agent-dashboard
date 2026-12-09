@@ -1,0 +1,10 @@
+{
+  // Type-check only (`npm run lint`): the whole package, tests included, against the real pi types.
+  // The root program excludes this package because `packages/extension/src/pi-env.d.ts` shadows
+  // `@earendil-works/pi-coding-agent` / `@earendil-works/pi-ai` with a minimal ambient copy, which the
+  // forked blackhole sources (written against pi's real exports) cannot be checked against.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "noEmit": true, "rootDir": "../..", "declaration": false },
+  "include": ["src/**/*.ts"],
+  "exclude": []
+}

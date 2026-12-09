@@ -106,6 +106,11 @@ describe("useNetworkDenied — local proof required", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1000);
     });
+    // "Unlocked. Opening setup…" for a moment (no reload), then the denial is gone.
+    expect(result.current).toMatchObject({ unlocked: true });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
     expect(result.current).toBeNull();
   });
 

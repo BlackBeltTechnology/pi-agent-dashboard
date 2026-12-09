@@ -71,15 +71,14 @@ function renderList(sessions: DashboardSession[], onSpawnSession = vi.fn()) {
 }
 
 describe("Initialize project (E42)", () => {
-  it("menu item + banner spawn pi with the remembered model, never the remembered agent", () => {
+  // The "Project setup…" menu item left the folder-cog menu (redesign-settings-ux-and-onboarding 16.2); the banner remains.
+  it("the banner spawns pi with the remembered model, never the remembered agent", () => {
     _setAcpAgentsForTests([{ id: "qmt", name: "querymt" }]);
     store[spawnChoiceKey(CWD)] = JSON.stringify({ model: "@fast" });
     store[agentMemoryKey(CWD)] = "qmt";
     const spawn = renderList([session()]);
-    fireEvent.click(screen.getByTestId(`folder-actions-menu-${CWD}`));
-    fireEvent.click(screen.getByTestId("folder-menu-item-project-setup"));
     fireEvent.click(screen.getByTestId("init-banner"));
-    expect(spawn).toHaveBeenCalledTimes(2);
+    expect(spawn).toHaveBeenCalledTimes(1);
     for (const call of spawn.mock.calls) {
       expect(call[0]).toBe(CWD);
       expect(call[1]).toBeUndefined();

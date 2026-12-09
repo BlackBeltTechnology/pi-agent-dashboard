@@ -22,3 +22,5 @@ No `flows_list` send; `getFlowsList` param dropped from `sendStateSync` / `handl
 Every `session_register` carries `pidNamespace: processPidNamespace()`. See change: scope-pids-to-namespace.
 
 `btwCapabilityField(bc)` spreads `capabilities: {btw:1}` into every `session_register` (omitted until the thread is rebuilt and when team-confined); `replaySessionEntries` passes ALL session entries as `btwEntries` so replay emits one `btw_state` snapshot and never a `custom_entry` for `dashboard.btw`. See change: add-btw-side-thread.
+
+`replaySessionEntries` calls `bc.onEntriesReplayed?.(entries)` after sending the replay (register / reconnect / `handleSessionChange`): the bridge records replayed `compaction` ids as announced so B10's live announcement never re-sends them. See change: context-manager-blackhole-fork.

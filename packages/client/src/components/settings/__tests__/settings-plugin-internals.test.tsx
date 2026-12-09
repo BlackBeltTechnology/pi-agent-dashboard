@@ -76,7 +76,7 @@ describe("Developer page — Show plugin internals (#E29)", () => {
 
   it("is off by default, turns on in localStorage, and never writes dashboard config", async () => {
     render(<SettingsPanel />);
-    await waitFor(() => screen.getByText("Dev Build on Reload"));
+    await waitFor(() => screen.getByText("Rebuild when pi reloads"));
 
     const sw = screen.getByRole("switch", { name: "Show plugin internals" });
     expect(sw.getAttribute("aria-checked")).toBe("false");
@@ -98,7 +98,7 @@ describe("Developer page — Show plugin internals (#E29)", () => {
   it("reads an existing on value", async () => {
     localStorage.setItem(PLUGIN_INTERNALS_KEY, "true");
     render(<SettingsPanel />);
-    await waitFor(() => screen.getByText("Dev Build on Reload"));
+    await waitFor(() => screen.getByText("Rebuild when pi reloads"));
     const content = screen.getByTestId("settings-content");
     expect(within(content).getByRole("switch", { name: "Show plugin internals" }).getAttribute("aria-checked")).toBe("true");
   });

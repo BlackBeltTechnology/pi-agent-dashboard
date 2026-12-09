@@ -513,7 +513,9 @@ function TriggerValue({
   viaRole,
   roleRows,
   placeholder,
+  models,
 }: {
+  models?: ModelInfo[];
   current?: string;
   pendingModel: string | null;
   viaRole?: string;
@@ -550,7 +552,13 @@ function TriggerValue({
       </span>
     );
   }
-  return <span className="font-mono truncate min-w-[8ch] max-w-[260px]">{current ?? placeholder ?? "no model"}</span>;
+  // Closed trigger shows the friendly `name` (provider/id kept as the tooltip) when the catalogue carries one.
+  const named = current ? models?.find((m) => labelOf(m) === current)?.name : undefined;
+  return (
+    <span className="font-mono truncate min-w-[8ch] max-w-[260px]" title={named ? current : undefined}>
+      {named ?? current ?? placeholder ?? "no model"}
+    </span>
+  );
 }
 
 function RoleTabs({ tab, setTab, baseId }: { tab: "model" | "role"; setTab: (t: "model" | "role") => void; baseId: string }) {
@@ -1137,7 +1145,7 @@ export function ModelSelector({ current, models, onSelect, onRefresh, refreshErr
         aria-expanded={open}
         aria-controls={open ? dropdownId : undefined}
       >
-        <TriggerValue current={current} pendingModel={pendingModel} viaRole={viaRole} roleRows={roleRows} placeholder={placeholder} />
+        <TriggerValue current={current} pendingModel={pendingModel} viaRole={viaRole} roleRows={roleRows} placeholder={placeholder} models={models} />
         {tag && !pendingModel && (
           <span data-testid="model-tag" className="flex-none text-[10px] px-1 rounded border border-[var(--border-secondary)] text-[var(--text-secondary)]">
             {tag}

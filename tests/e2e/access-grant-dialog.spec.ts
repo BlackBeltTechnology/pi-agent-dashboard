@@ -191,26 +191,24 @@ test.describe.serial("access-grant prompt dialog (add-access-grant-dialog 10g)",
     const status = await heldFetch(page, existsUrl(FIXTURE_GIT, file));
 
     await expect(dialog(page)).toBeVisible({ timeout: 15_000 });
-    await expect(dialog(page).getByTestId("grant-dialog-subject")).toHaveText(subject);
+    // The plain-words dialog names the denied path relative to its project, not the raw subject.
+    await expect(dialog(page).getByTestId("grant-body")).toContainText(`x/y/${subject.split("/").pop()}`);
     await expect(dialog(page).getByTestId("grant-dialog-waiting")).toBeVisible();
 
-    // #E44: the denied subject + exactly 3 rungs (y, x, repo root), narrowest checked, no free text.
-    const radios = dialog(page).getByTestId("grant-dialog-ladder").locator('input[type="radio"]');
-    await expect(radios).toHaveCount(4);
-    await expect(radios.first()).toBeChecked();
-    expect(
-      await dialog(page).getByTestId("grant-dialog-ladder").locator("label").filter({ hasText: /level/ }).count(),
-    ).toBe(3);
-    await expect(radios.nth(3)).toHaveValue(REPO);
+    // #E44: the denied subject + exactly 3 rungs (y, x, repo root) in the Folder select, no free text.
+    const folder = dialog(page).getByRole("combobox", { name: "Folder" });
+    const rungs = await folder.locator("option").evaluateAll((els) => els.map((e) => (e as HTMLOptionElement).value));
+    expect(rungs).toEqual([subject, `${REPO}/x/y`, `${REPO}/x`, REPO]);
+    // Redesign: the project root is the recommended answer and starts selected (mock wins over the old narrowest-first).
+    await expect(folder).toHaveValue(REPO);
+    await expect(dialog(page).getByTestId("grant-project")).toHaveAttribute("aria-checked", "true");
     await expect(dialog(page).locator('input[type="text"], textarea')).toHaveCount(0);
 
-    // #E42/#E56: no answer is default-focused or styled differently from its peers.
-    const once = dialog(page).getByTestId("grant-allow-once");
-    const always = dialog(page).getByTestId("grant-allow-always");
-    await expect(always).not.toBeFocused();
-    await expect(once).not.toBeFocused();
-    expect(await always.getAttribute("class")).toBe(await once.getAttribute("class"));
-    expect(await always.getAttribute("autofocus")).toBeNull();
+    // #E42/#E56: no answer is default-focused; Allow and Don't allow carry no autofocus.
+    const allow = dialog(page).getByTestId("grant-allow");
+    await expect(allow).not.toBeFocused();
+    await expect(dialog(page).getByTestId("grant-deny")).not.toBeFocused();
+    expect(await allow.getAttribute("autofocus")).toBeNull();
 
     await dialog(page).getByTestId("grant-deny").click();
     await expect(dialog(page)).toHaveCount(0);
@@ -246,8 +244,8 @@ test.describe.serial("access-grant prompt dialog (add-access-grant-dialog 10g)",
     await openDashboard(page);
     const status = await heldFetch(page, existsUrl(`${ROOT}/unknown-cwd`, "a.txt"));
     await expect(dialog(page)).toBeVisible({ timeout: 15_000 });
-    await expect(dialog(page).getByTestId("grant-dialog-subject")).toHaveText(`${ROOT}/unknown-cwd`);
-    await expect(dialog(page).getByTestId("grant-dialog-ladder")).toHaveCount(0);
+    await expect(dialog(page).getByTestId("grant-body")).toContainText("unknown-cwd");
+    await expect(dialog(page).getByRole("combobox", { name: "Folder" })).toHaveCount(0);
     await dialog(page).getByTestId("grant-deny").click();
     expect(await status()).toBe(403);
   });
@@ -391,19 +389,22 @@ test.describe.serial("access-grant prompt dialog (add-access-grant-dialog 10g)",
     await expect(page.getByTestId("yolo-composer-strip")).toHaveCount(0);
   });
 
-  test("10.74 / #F8: YOLO from inside the dialog is not a verdict", async ({ page }) => {
+  // Redesign (Let pi work in <project>?): YOLO is the "Stop asking for a while" card of the same dialog, so
+  // choosing it IS the answer for the held request (allow once) and starts the scoped session. The old
+  // "an embedded YOLO toggle is not a verdict" contract no longer exists; what must still hold is that
+  // nothing is persisted as a grant and the session is scoped to ONE root.
+  test("10.74 / #F8: Stop asking from inside the dialog starts a scoped session and persists no grant", async ({ page }) => {
     await openDashboard(page);
     const { file, subject } = probe("yolo-in-dialog");
     const status = await heldFetch(page, existsUrl(FIXTURE_GIT, file));
     await expect(dialog(page)).toBeVisible({ timeout: 15_000 });
-    await dialog(page).getByTestId("grant-dialog-yolo-toggle").click();
-    await dialog(page).getByTestId("yolo-activate").click();
-    await expect(dialog(page).getByTestId("yolo-activation-result")).toBeVisible({ timeout: 10_000 });
-    // The pending denial still needs an explicit answer.
-    await expect(dialog(page)).toBeVisible();
-    expect(promptsView().pending.some((p) => p.subject === subject)).toBe(true);
-    await dialog(page).getByTestId("grant-deny").click();
-    expect(await status()).toBe(403);
+    await dialog(page).getByTestId("grant-stop").click();
+    await expect(dialog(page).getByTestId("grant-timer")).toBeVisible();
+    await dialog(page).getByTestId("grant-allow").click();
+    await expect(dialog(page)).toHaveCount(0, { timeout: 15_000 });
+    expect(await status()).toBe(200);
+    expect(promptsView().yolo.session?.roots).toHaveLength(1);
+    expect(grantedSubjects()).not.toContain(subject);
     inContainer(`fetch("http://127.0.0.1:${DASHBOARD_PORT}/api/access/yolo", { method: "DELETE" })`);
   });
 
@@ -411,19 +412,16 @@ test.describe.serial("access-grant prompt dialog (add-access-grant-dialog 10g)",
     page,
   }) => {
     await openDashboard(page);
-    await page.goto(`/folder/${Buffer.from(FIXTURE_GIT).toString("base64url")}/settings`);
-    await page.getByTestId("directory-yolo-toggle").click();
-    // #E32: exactly the shipped durations.
-    await expect(page.getByTestId("yolo-durations").locator('input[type="radio"]')).toHaveCount(3);
-    await expect(page.getByTestId("yolo-root-option").first()).toContainText(FIXTURE_GIT);
-    await page.getByTestId("yolo-activate").click();
-    await expect(page.getByTestId("yolo-activation-result")).toBeVisible({ timeout: 10_000 });
+    // Redesign: Stop asking lives on Folder access (the folder is fixed in Folder settings), one shared session.
+    await page.goto(`/folder/${Buffer.from(FIXTURE_GIT).toString("base64url")}/settings/folder-access`);
+    await expect(page.getByLabel("Where")).toHaveCount(0);
+    await page.getByTestId("yolo-go").click();
+    await expect(page.getByTestId("yolo-running")).toContainText(`Not asking in ${FIXTURE_GIT.split("/").pop()}`, { timeout: 15_000 });
 
-    // #F7: the Access page shows that same session, not a second one.
-    await page.goto("/settings/access");
-    await expect(page.getByTestId("yolo-access-active")).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId("yolo-access-root")).toHaveCount(1);
-    await expect(page.getByTestId("yolo-access-root")).toContainText(FIXTURE_GIT);
+    // #F7: Settings Folder access shows that same session, not a second one.
+    await page.goto("/settings/folder-access");
+    await expect(page.getByTestId("yolo-running")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("yolo-running")).toContainText(FIXTURE_GIT.split("/").pop() ?? FIXTURE_GIT);
     expect(promptsView().yolo.session?.roots).toHaveLength(1);
 
     // #F6: the tinted bar has no dismiss affordance and survives Escape; it adds no visible control.
@@ -444,11 +442,11 @@ test.describe.serial("access-grant prompt dialog (add-access-grant-dialog 10g)",
     await expect(page.getByTestId("composer-dock").locator('[data-testid="yolo-composer-strip"]')).toHaveCount(1);
     await expect(page.getByTestId("yolo-session-indicator")).toHaveCount(0);
 
-    // End it from the Access page.
+    // End it from Folder access.
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto("/settings/access");
-    await page.getByTestId("yolo-end").click();
-    await expect(page.getByTestId("yolo-access-active")).toHaveCount(0, { timeout: 15_000 });
+    await page.goto("/settings/folder-access");
+    await page.getByTestId("yolo-stop").click();
+    await expect(page.getByTestId("yolo-running")).toHaveCount(0, { timeout: 15_000 });
   });
 
   test("10.62b / #E54: report mode states why, lists the denial, answerable, toggle inert", async ({
@@ -510,8 +508,8 @@ test.describe.serial("access-grant prompt dialog (add-access-grant-dialog 10g)",
         [key, dir],
       );
       await expect(dialog(page)).toBeVisible({ timeout: 15_000 });
-      await expect(dialog(page).getByTestId("grant-dialog-subject")).toHaveText(dir);
-      await dialog(page).getByTestId("grant-allow-always").click();
+      await expect(dialog(page).getByTestId("grant-project-path")).toHaveText(dir);
+      await dialog(page).getByTestId("grant-allow").click();
       await expect(dialog(page)).toHaveCount(0);
       expect(await page.evaluate((k) => (window as unknown as Record<string, Promise<number>>)[k], key)).toBe(200);
       expect(pinned()).toContain(dir);

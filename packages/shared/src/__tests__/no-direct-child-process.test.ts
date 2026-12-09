@@ -19,6 +19,12 @@ import { describe, expect, it } from "vitest";
 /** Files allowed to import from node:child_process directly. */
 const ALLOWLIST: readonly string[] = [
   "packages/shared/src/platform/exec.ts",
+  // The forked pi-blackhole sources (git status, clipboard, session-dir probes) keep their upstream
+  // `node:child_process` calls for path-for-path cherry-picks; context-manager has no dependency edge on
+  // the dashboard shared package. See change: context-manager-blackhole-fork (FORK.md).
+  "packages/context-manager/src/blackhole/extract/git-status.ts",
+  "packages/context-manager/src/blackhole/om/clipboard.ts",
+  "packages/context-manager/src/blackhole/project-recall/session-dir.ts",
   "packages/shared/src/platform/runner.ts",
   // Platform primitives that legitimately own the raw child_process
   // APIs (Windows detached-spawn + cross-platform subprocess adapter).

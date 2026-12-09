@@ -110,7 +110,7 @@ export const PI_SETTINGS_SCHEMA: readonly PiSettingDef[] = [
   // Model and thinking
   bool("hideThinkingBlock", false, "model", "Hide thinking blocks", "Hide thinking blocks in pi's transcript"),
   bool("notices.cacheMisses", false, "model", "Cache misses", "Show a notice when a response re-bills a significant part of the prompt cache, such as after a model switch or an idle gap"),
-  bool("notices.cacheWarming", false, "model", "Cache warming", "Show the cost of cache warming requests"),
+  bool("notices.cacheWarming", false, "model", "Cache notices", "Show the cost of cache warming requests"),
   bool("notices.compactionCosts", false, "model", "Compaction costs", "Show the cost of compactions and branch summaries"),
   bool("notices.reasoningDrops", false, "model", "Reasoning drops", "Show a notice when a provider drops reasoning items from a request, such as OpenAI reasoning items after a prefix mismatch or Anthropic thinking blocks during recovery"),
   enumKey("cacheWarming", ["off", "streaming", "idle"], "idle", "model", "Cache warming", "Keep eligible provider prompt caches warm during active runs and, with idle, for up to 30 minutes between runs; streaming warms only during active runs"),

@@ -29,3 +29,5 @@ See change: unify-pi-core-into-package-queue.
 ## addons-hub-declutter
 
 Local/git row with published variant: one source line; source badge carries accessible description (target + version when known); no inline Reset link; menu item `Reset to published version (<version>)`, bracket-free when version unknown. Confirm + `busy||locked` gating unchanged. See change: addons-hub-declutter.
+
+`rowActionsInMenu` (Add-ons core rows): `Update available` pill beside the title (`*-update-pill`), `Updating…` pill while `busy` (`*-busy`, so the running state stays visible without opening the menu), `Always on` in the fixed switch slot, Update + What's new as ⋮ menu items (`*-update`, `*-whats-new`), so every Add-ons row shares ONE right-hand action column (mock `settings-add-ons`). Default (Updates tab) keeps the inline Update button. See change: redesign-settings-ux-and-onboarding.

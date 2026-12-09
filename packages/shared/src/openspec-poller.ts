@@ -172,7 +172,8 @@ export function buildOpenSpecData(
  *                 See change: fix-optimistic-prompt-stuck-sending.
  *   - `isComplete`: `true` iff every artifact is `done`.
  *
- * Artifact order matches the CLI: proposal, design, specs, tasks. Probes are
+ * Artifact order: proposal, design, specs, [dependencies — pi-spec-driven
+ * only], tasks. Probes are
  * injected so this is unit-testable without fs mocks, mirroring the
  * `buildOpenSpecData` test style.
  *
@@ -193,6 +194,16 @@ export function deriveArtifactStatus(
   const skipSpecs = isSkipSpecsChange(changeDir);
   const specsDone = skipSpecs || evaluateLocalSpecsSatisfaction(changeDir, probes.specs);
   const tasksAuthored = (listEntry.totalTasks ?? 0) > 0;
+  // pi-spec-driven adds `dependencies` (generates dependencies.yaml, requires
+  // proposal + specs; `tasks` requires it). The CLI emits it only for changes
+  // declaring that schema, and keys `done` on the file alone. See change:
+  // add-workflow-schema-planning-rules-patch (#1267).
+  const hasDependencies = readChangeSchema(changeDir) === "pi-spec-driven";
+  const dependenciesDone = existsSync(path.join(changeDir, "dependencies.yaml"));
+  const dependencies = hasDependencies
+    ? [{ id: "dependencies", status: dependenciesDone ? "done" : proposalDone && specsDone ? "ready" : "blocked" }]
+    : [];
+  const tasksPrereqsDone = proposalDone && designDone && specsDone && (!hasDependencies || dependenciesDone);
 
   const artifacts = [
     { id: "proposal", status: proposalDone ? "done" : "ready" },
@@ -203,15 +214,26 @@ export function deriveArtifactStatus(
       id: "specs",
       status: skipSpecs ? "skipped" : specsDone ? "done" : proposalDone ? "ready" : "blocked",
     },
+    ...dependencies,
     {
       id: "tasks",
-      status: tasksAuthored ? "done" : proposalDone && designDone && specsDone ? "ready" : "blocked",
+      status: tasksAuthored ? "done" : tasksPrereqsDone ? "ready" : "blocked",
     },
   ];
   // `skipped` satisfies: it is a declaration of absence, not outstanding work
   // (mirrors the CLI's isPlanningComplete).
   const isComplete = artifacts.every((a) => a.status === "done" || a.status === "skipped");
   return { artifacts, isComplete };
+}
+
+/** The `schema:` the change's `.openspec.yaml` declares, or null when absent. */
+function readChangeSchema(changeDir: string): string | null {
+  try {
+    const raw = readFileSync(path.join(changeDir, ".openspec.yaml"), "utf8");
+    return /^schema:\s*(\S+)\s*$/m.exec(raw)?.[1] ?? null;
+  } catch {
+    return null; // no .openspec.yaml
+  }
 }
 
 /** True when the change's `.openspec.yaml` declares `skip_specs: true`. */

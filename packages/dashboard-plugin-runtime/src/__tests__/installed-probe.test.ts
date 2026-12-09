@@ -13,8 +13,12 @@
  *
  * See change: add-blackhole-session-pipeline.
  */
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createIsPiExtensionInstalled } from "../server/installed-probe.js";
+import { installedMatchesName } from "../server/requirement-probes.js";
 
 type Record_ = { id?: string; name?: string; displayName?: string; source?: string };
 
@@ -118,5 +122,46 @@ describe("createIsPiExtensionInstalled", () => {
     await expect(probe("pi-blackhole")).rejects.toThrow("registry locked");
     await expect(probe("pi-blackhole")).resolves.toBe(true);
     expect(scans.filter((s) => s === "global")).toHaveLength(2);
+  });
+});
+
+// ── Local-path install matched by package.json name (E54) ────────────────────
+// A `pi install -l <path>` / switch-extension-source record carries only
+// `{ source: <path>, installedPath: <path> }`; the package name lives in the
+// directory's package.json. See change: context-manager-blackhole-fork (B11).
+describe("installedMatchesName — local-path install by package.json name (E54)", () => {
+  const FORK = "@blackbelt-technology/pi-dashboard-context-manager";
+  const tmpDirs: string[] = [];
+  function localPkg(pkgJson: string | null): string {
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), "installed-probe-"));
+    tmpDirs.push(d);
+    if (pkgJson !== null) fs.writeFileSync(path.join(d, "package.json"), pkgJson, "utf-8");
+    return d;
+  }
+  afterEach(() => {
+    for (const d of tmpDirs.splice(0)) fs.rmSync(d, { recursive: true, force: true });
+  });
+
+  it("matches a local-path record whose package.json name is the requested name", () => {
+    const d = localPkg(JSON.stringify({ name: FORK, version: "0.0.0" }));
+    expect(installedMatchesName({ source: d, installedPath: d }, FORK)).toBe(true);
+  });
+
+  it("does not match a different package.json name, a missing or malformed package.json", () => {
+    const other = localPkg(JSON.stringify({ name: "something-else" }));
+    const missing = localPkg(null);
+    const bad = localPkg("{ not json");
+    expect(installedMatchesName({ source: other, installedPath: other }, FORK)).toBe(false);
+    expect(installedMatchesName({ source: missing, installedPath: missing }, FORK)).toBe(false);
+    expect(installedMatchesName({ source: bad, installedPath: bad }, FORK)).toBe(false);
+  });
+
+  it("flows through createIsPiExtensionInstalled for a local-scope record", async () => {
+    const d = localPkg(JSON.stringify({ name: FORK }));
+    const probe = createIsPiExtensionInstalled({
+      listGlobal: async () => [],
+      listLocal: async () => [{ source: d, installedPath: d }],
+    });
+    await expect(probe(FORK)).resolves.toBe(true);
   });
 });

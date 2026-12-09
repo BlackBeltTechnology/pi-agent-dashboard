@@ -36,8 +36,9 @@ This registers:
   | `serve_mock_site` | Start the project's **live-component mock site** through the project's own launcher with its inherited build config (port 5299, localhost only unless `lan`). Show the URL to the user. |
 - **Command** `/mockup-loop` — print the loop and point at the skill.
 - **Bins** `mock-decide` (records a page decision; the only writer), `mock-capture`
-  (HTTP traffic → redacted fixtures), `mock-check` (headless script loops),
-  `mock-video` (one loop to `.webm`).
+  (HTTP traffic → redacted fixtures), `mock-check` (headless script loops, then
+  the Play thumbnails; `--no-thumbs`, `--strict-thumbs`), `mock-thumbs <mock-id>`
+  (Play-placeholder thumbnails), `mock-video` (one loop to `.webm`).
 
 ## Live-component mock site
 
@@ -65,7 +66,13 @@ export default mock;
   in-page; unanswered requests are listed as missing fixtures.
   `mock-capture` records real traffic, redacted, refusing on secrets.
 - **Scripts**: real click / type / hover steps on the real components with a
-  visible pointer, looped; `mock-check` proves them, `mock-video` records them.
+  visible pointer. Nothing autoplays or loops: a scripted pane loads on **Play**,
+  plays once, and has a step bar (Play / Pause / Replay, one segment per step) and
+  ⛶ fullscreen; leaving the pane stops it. Panes show a pre-rendered thumbnail
+  (`mock-thumbs`) behind the Play overlay. One Locate frame per mock (Desktop / Phone
+  switch). `mock-check` proves scripts headlessly, `mock-video` records them.
+- Imports resolve like the app: options aliases, the app's aliases, TypeScript
+  `paths`, and workspace-package subpaths.
 - Decisions are read-only in the site; the agent records them with
   `mock-decide accept|reject <ref> "why"` into `mockups/<id>/decision.json`.
 - Every page, frame, side, ring and step has a link: `#<id>/<frame>/<side>/<ring|step-k>`.

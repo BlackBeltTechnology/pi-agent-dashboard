@@ -44,7 +44,7 @@ import type { SteerBuffer } from "../steer-buffer.js";
 import type { ToolUpdateFilterRegistry } from "../tool-update-filter-registry.js";
 import type { createTransportDiagnostics } from "../transport-diagnostics.js";
 import type { UiModulesBridgeCtx } from "../ui-modules.js";
-import type { UsageDrain } from "../usage-drain.js";
+import type { CompactionFlushPoint, UsageDrain } from "../usage-drain.js";
 import type { VaultDelivery } from "../vault-delivery.js";
 
 export interface BridgeState {
@@ -125,6 +125,17 @@ export interface BridgeInstance {
   sessionReady: boolean;
   usageDrain: UsageDrain;
   drainUsage: (ctx: any) => void;
+  /**
+   * Record the entry id of a real `session_compact` (before redaction) so the
+   * bridge does not re-announce it. See change: context-manager-blackhole-fork (B10).
+   */
+  noteCompactionAnnounced: (id: string) => void;
+  /**
+   * Flush unannounced `compaction` entries as synthesized `session_compact`
+   * events (`turn_start` also peeks past the usage cursor; `shutdown` clears the
+   * per-session state). Never throws. See change: context-manager-blackhole-fork (B10).
+   */
+  flushCompactions: (ctx: any, point: CompactionFlushPoint) => void;
   lastSessionFile: string | undefined;
   lastSessionDir: string | undefined;
   lastFirstMessage: string | undefined;

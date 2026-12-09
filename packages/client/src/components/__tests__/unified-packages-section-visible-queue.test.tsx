@@ -61,6 +61,14 @@ function jsonResponse(payload: any, status = 200): Response {
 	});
 }
 const btn = (id: string) => screen.getByTestId(id) as HTMLButtonElement;
+/**
+ * Add-ons core rows keep Update inside the ⋮ menu (mock `settings-add-ons`),
+ * so open the menu before reaching the action. Called OUTSIDE `act` so the
+ * open flushes; a click inside `act` would batch the open past the read.
+ */
+function openRowMenu(rowTestId: string) {
+	if (!screen.queryByTestId(`${rowTestId}-update`)) fireEvent.click(screen.getByTestId(`${rowTestId}-menu`));
+}
 
 beforeEach(() => {
 	packageQueue.__resetForTests();
@@ -136,6 +144,7 @@ describe("UnifiedPackagesSection — visible queue (D9)", () => {
 		await waitFor(() => expect(screen.getByTestId(`addon-update-${FEATURE_ID}`)).toBeTruthy());
 
 		// 1. Start a core update — its POST stays pending.
+		openRowMenu(`pi-core-row-${PI}`);
 		await act(async () => {
 			fireEvent.click(btn(`pi-core-row-${PI}-update`));
 			await flush();
@@ -143,6 +152,7 @@ describe("UnifiedPackagesSection — visible queue (D9)", () => {
 		expect(packageQueue.getRunning()?.source).toBe(`pi-core:${PI}`);
 
 		// 2. The OTHER core row and the extension row are still CLICKABLE.
+		openRowMenu(`pi-core-row-${DASH}`);
 		expect(btn(`pi-core-row-${DASH}-update`).disabled).toBe(false);
 		expect(btn(`addon-update-${FEATURE_ID}`).disabled).toBe(false);
 
@@ -200,15 +210,18 @@ describe("UnifiedPackagesSection — visible queue (D9)", () => {
 
 		render(<UnifiedPackagesSection />);
 
+		openRowMenu(`pi-core-row-${PI}`);
 		await act(async () => {
 			fireEvent.click(btn(`pi-core-row-${PI}-update`));
 			await flush();
 		});
+		openRowMenu(`pi-core-row-${DASH}`);
 		await act(async () => {
 			fireEvent.click(btn(`pi-core-row-${DASH}-update`));
 			await flush();
 		});
 
+		openRowMenu(`pi-core-row-${DASH}`);
 		const queuedBtn = btn(`pi-core-row-${DASH}-update`);
 		expect(queuedBtn.disabled).toBe(true);
 		expect(queuedBtn.textContent).toContain("Queued");
@@ -318,6 +331,7 @@ describe("UnifiedPackagesSection — visible queue (D9)", () => {
 			await flush();
 		});
 
+		openRowMenu(`pi-core-row-${PI}`);
 		await act(async () => {
 			fireEvent.click(btn(`pi-core-row-${PI}-update`));
 			await flush();

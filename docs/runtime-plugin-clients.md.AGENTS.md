@@ -1,5 +1,3 @@
 # runtime-plugin-clients.md — index
 
-Runtime-delivered plugin clients. `bundledPluginIds` rule, import map + `/host/*` shims, `auth.trustedPlugins` hash pin (local-only grant), `/plugin-assets/<id>/<sha>/*`, `GET /api/plugins/runtime-clients`, reload semantics, remote-server limit, CSP. See change: decouple-plugins-from-core.
-
-See change: externalize-flows-and-subagents. Adds optional pi-package runtime-delivery operator steps (repin, server trust), absent behaviour, CSS layer contract, D13.
+Runtime-delivered plugin clients: import map, `/host/*` shims, trustedPlugins pin. Optional pi-package runtime-delivery operator steps (flows+subagents); utilities `layer(plugin-utilities)` CSS contract; D13 late reducer. → see `runtime-plugin-clients.md.AGENTS.md`

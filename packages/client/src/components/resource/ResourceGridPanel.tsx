@@ -14,13 +14,13 @@
  * See change: resources-card-tabs, project-scope-disable-global-resources.
  */
 
-import type { PiResourcesResult } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
 import { ResourcePageSectionSlot } from "@blackbelt-technology/dashboard-plugin-runtime/host";
+import type { PiResourcesResult } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
 import { mdiLoading, mdiRefresh } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import type { ResourceActivationController } from "../../hooks/useResourceActivation.js";
-import { t as i18nT } from "../../lib/i18n/i18n.js";
 import type { ResourceScope } from "../../lib/api/resources-api.js";
+import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { ResourceCardGrid } from "./ResourceCardGrid.js";
 import { ResourceTrustDialog } from "./ResourceTrustDialog.js";
 import { ResourceReloadBanner } from "./resource-tree.js";
@@ -41,9 +41,11 @@ interface Props {
   onViewFile: (filePath: string, title: string) => void;
   /** Folder cwd (folder surface only) — forwarded to `resource-page-section` claims. See change: add-skill-atlas-screen. */
   cwd?: string;
+  /** `list` = Settings › Library row list (mock `settings-library`). */
+  layout?: "grid" | "list";
 }
 
-export function ResourceGridPanel({ data, isLoading, error, refresh, activation, type, scopes, showScopeFilter, globalPill, onViewFile, cwd }: Props) {
+export function ResourceGridPanel({ data, isLoading, error, refresh, activation, type, scopes, showScopeFilter, globalPill, onViewFile, cwd, layout }: Props) {
   // The folder surface is the only one whose writes land in a tracked file.
   const isFolderSurface = scopes.includes("local");
   return (
@@ -147,6 +149,7 @@ export function ResourceGridPanel({ data, isLoading, error, refresh, activation,
             showScopeFilter={showScopeFilter}
             onView={onViewFile}
             activation={activation}
+            layout={layout}
           />
         </>
       )}

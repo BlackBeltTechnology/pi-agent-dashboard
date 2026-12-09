@@ -15,6 +15,19 @@ export interface SettingsNavHint {
   order?: number;
 }
 
+/**
+ * `settings-section` placement: where the host shows the plugin's settings.
+ *  - `addons` (default): its own page, listed in Add-on settings;
+ *  - `rail`: its own page, listed in a rail group (allowlisted, first-party only);
+ *  - `embed`: a section on a built-in page (allowlisted, first-party only).
+ * `/settings/plugins/<id>` exists for every kind. A `nav` hint without `placement` is read as `rail`.
+ * See change: settings-plugin-page-placement-seam.
+ */
+export type SettingsPlacement =
+  | { kind: "addons" }
+  | { kind: "rail"; group: string; label: string; description?: string; order?: number }
+  | { kind: "embed"; page: string; title: string; order?: number };
+
 export interface PluginClaim {
   /** The slot this claim targets. */
   slot: SlotId;
@@ -118,6 +131,13 @@ export interface PluginClaim {
    * See change: promote-model-roles-settings.
    */
   nav?: SettingsNavHint;
+  /**
+   * For "settings-section" slot: where the host shows this plugin's settings
+   * (see `SettingsPlacement`). Normalised by the validator; a valid `nav`
+   * without `placement` is projected as `{ kind: "rail", ...nav }`.
+   * See change: settings-plugin-page-placement-seam.
+   */
+  placement?: SettingsPlacement;
   /**
    * URL path pattern (wouter syntax, must start with "/") for the
    * `shell-overlay-route` slot. First-class field so the slot consumer

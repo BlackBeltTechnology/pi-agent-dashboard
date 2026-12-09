@@ -413,7 +413,8 @@ describe("VaultSection — loading (F3)", () => {
     render(<VaultSection />);
     const skeleton = screen.getByTestId("vault-loading");
     expect(skeleton.getAttribute("aria-busy")).toBe("true");
-    expect(screen.getByRole("heading", { level: 2 })).toBeTruthy();
+    // The page header ("Secrets") now names the page; the vault no longer repeats a heading of its own.
+    expect(screen.getByTestId("vault-scoping-note")).toBeTruthy();
     expect(screen.queryByRole("tablist")).toBeNull();
     release(okResponse(makeOverview({ accounts: [{ id: "a1", provider: "gemini", kind: "key", namespace: "user", label: "personal" }] })));
     await screen.findByRole("tablist");

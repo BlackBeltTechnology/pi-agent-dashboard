@@ -1,0 +1,184 @@
+{
+  "_comment": "blackhole unified configuration v2 — ~/.pi/agent/pi-blackhole/pi-blackhole-config.json",
+  "_all_settings_in_one_file": true,
+  "_new_keys": "compaction, compactionEngine, compactionSummaryMode, tailBehavior, sessionFallback — new config surface",
+  "_renamed": "was example-config-v2.json; old example-config.json → example-config-old.json",
+  "_comment_modelCooldowns": "Each model entry accepts cooldownHours (default 1h; rate-limit/quota/billing, config/auth and unknown failures; 0 disables all persisted cooldowns) and cooldownMinutesTransient (default 5m; network/overload/5xx; 0 = in-cycle only). Content refusals never persist a cooldown.",
+
+  "compaction": "auto",
+  "compactionEngine": "blackhole",
+  "compactionSummaryMode": "default",
+  "tailBehavior": "minimal",
+  "contextPressureFallback": "off",
+  "showPreCompactionMessage": true,
+  "midRunCompaction": "off",
+  "compactAfterTokens": 0,
+  "compactAfterRatio": 0,
+  "compactReserveTokens": 0,
+
+  "skipForProviders": [],
+  "_comment_skipForProviders": "EXPERIMENTAL compatibility shim (pi-codex-compaction coexistence): providers for which blackhole steps aside entirely — no compaction, no observational-memory consolidation. Entries: bare provider or 'provider:api'. Env override PI_BLACKHOLE_SKIP_PROVIDERS (comma-separated). Default [] = disabled. Deliberately unsurfaced in README/CONFIG.md; do not rely on it.",
+
+  "model": {
+    "_comment": "Base model (last fallback before session model).",
+    "provider": "openrouter",
+    "id": "google/gemma-4-31b-it:free",
+    "thinking": "low",
+    "cooldownHours": 6
+  },
+
+  "observerModel": {
+    "_comment": "Observer primary: Qwen3 Next 80B via OpenRouter free (strong extraction with reasoning).",
+    "provider": "openrouter",
+    "id": "qwen/qwen3-next-80b-a3b-instruct:free",
+    "thinking": "low",
+    "cooldownHours": 12
+  },
+  "observerFallbackModels": [
+    {
+      "_comment": "Observer fallback 1: Gemma 4 31B via Ollama Cloud.",
+      "provider": "ollama",
+      "id": "gemma4:31b-cloud",
+      "thinking": "off",
+      "cooldownHours": 6
+    },
+    {
+      "_comment": "Observer fallback 2: Gemma 4 31B via OpenRouter free tier.",
+      "provider": "openrouter",
+      "id": "google/gemma-4-31b-it:free",
+      "thinking": "off",
+      "cooldownHours": 6
+    }
+  ],
+
+  "reflectorModel": {
+    "_comment": "Reflector primary: GPT OSS 120B via Cerebras (strong reasoning for synthesis).",
+    "provider": "cerebras",
+    "id": "gpt-oss-120b",
+    "thinking": "low",
+    "cooldownHours": 12
+  },
+  "reflectorFallbackModels": [
+    {
+      "_comment": "Reflector fallback 1: GLM-4.7 via z.ai with thinking enabled.",
+      "provider": "zai",
+      "id": "glm-4.7",
+      "thinking": "low",
+      "cooldownHours": 6
+    },
+    {
+      "_comment": "Reflector fallback 2: GPT OSS 120B via OpenRouter free tier.",
+      "provider": "openrouter",
+      "id": "openai/gpt-oss-120b:free",
+      "thinking": "low",
+      "cooldownHours": 6
+    }
+  ],
+
+  "dropperModel": {
+    "_comment": "Dropper primary: GPT OSS 120B via Cerebras (judgment/prioritization).",
+    "provider": "cerebras",
+    "id": "gpt-oss-120b",
+    "thinking": "off",
+    "cooldownHours": 12
+  },
+  "dropperFallbackModels": [
+    {
+      "_comment": "Dropper fallback 1: GLM-4.7 via z.ai.",
+      "provider": "zai",
+      "id": "glm-4.7",
+      "thinking": "low",
+      "cooldownHours": 6
+    },
+    {
+      "_comment": "Dropper fallback 2: GPT OSS 120B via OpenRouter free tier.",
+      "provider": "openrouter",
+      "id": "openai/gpt-oss-120b:free",
+      "thinking": "low",
+      "cooldownHours": 6
+    }
+  ],
+
+  "observeAfterTokens": 15000,
+  "reflectAfterTokens": 25000,
+  "compactAfterPreset": "default",
+  "_comment_compactAfterPreset": "Compaction threshold preset selection (default 'default'). The no-knob default is no longer a fixed 81000 tokens: the built-in 'default' curve auto-scales the trigger to the model's context window (fires at floor(window x ratio), 0.90 @ 32,768 -> 0.40 @ 1,048,576). To pin a fixed threshold instead, set compactAfterTokens to any value other than exactly 81000 - that exact value is legacy scaffold residue and is dropped at load.",
+  "compactAfterPresets": {
+    "default": [
+      { "window": 32768, "ratio": 0.9 },
+      { "window": 131072, "ratio": 0.8 },
+      { "window": 262144, "ratio": 0.7 },
+      { "window": 1048576, "ratio": 0.4 }
+    ],
+    "early-1m": [{ "window": 131072, "ratio": 0.6 }]
+  },
+  "_comment_compactAfterPresets": "Hand-edited preset definitions only - never a settings-modal field, and config saves carry them verbatim. Same-name entries override the built-in curve; new names extend the table and appear in the modal's preset select. 'early-1m' is an example user preset (single anchor = constant ratio).",
+  "retainedToolOutputMaxTokens": 20000,
+  "recallResponseMaxChars": 48000,
+  "observationsPoolMaxTokens": 20000,
+  "reflectionsPoolMaxTokens": 8000,
+  "observationsPoolTargetTokens": 10000,
+  "reflectorInputMaxTokens": 80000,
+  "dropperInputMaxTokens": 80000,
+  "dropperPressureThreshold": 0.7,
+  "dropperPoolFullnessThreshold": 0.1,
+  "observerChunkMaxTokens": 40000,
+  "observerPreambleMaxTokens": 0,
+  "agentMaxTurns": 16,
+  "providerIdleTimeoutMs": 0,
+  "workerAttemptTimeoutMs": 0,
+
+  "memory": true,
+  "subagentMemory": "off",
+  "sessionFallback": false,
+  "observeOnShutdown": false,
+  "fullFoldAlways": true,
+  "reflectionTimestamps": true,
+  "reflectionSupersedes": false,
+  "statusBar": true,
+  "showWorkerNotifications": true,
+  "debug": false,
+  "debugLog": false,
+
+  "_notes": [
+    "v2 config surface:",
+    "  compaction (auto|manual|off) — how compaction triggers",
+    "  compactionEngine (blackhole|pi-default) — who handles it",
+    "  compactionSummaryMode (default|append) — replace one summary or freeze auto-compaction segments",
+    "  tailBehavior (pi-default|minimal|unobserved) — how much stays visible",
+    "  midRunCompaction (resume|pause|off) — threshold check during tool loops",
+    "  showPreCompactionMessage (true|false) — display-only copy of the latest assistant answer, only if compaction dropped it; rendered under the compaction card and never sent to the model",
+    "  compactAfterTokens (0=not set) — explicit fixed threshold; any value other than 81000 wins over the preset curve, while 0 leaves the curve governing",
+    "  compactAfterRatio (0-1, 0=not set) — opt-in window-derived threshold floor(contextWindow x ratio), re-derived on every check so /model changes take effect",
+    "  compactReserveTokens (0=not set) — opt-in constant-headroom threshold; compacts when only this many tokens of window remain",
+    "  retainedToolOutputMaxTokens — newest-first historical tool-output text budget; older text remains available through recall",
+    "  recallResponseMaxChars (default 48000, 0=unbounded) — cap on a single recall tool / /blackhole-recall response; per-entry and per-line shares are derived from it",
+    "  observationsPoolMaxTokens / reflectionsPoolMaxTokens — rendered-line caps including IDs and separators; headings/footer extra; source history retained",
+    "  append rebase — pressure plus useful saving at existing compactions; cadence unchanged",
+    "  sessionFallback (true|false) — false by default: opt in to the session model as last-resort fallback",
+    "  fullFoldAlways (true|false) — treat every compaction as a full-fold boundary so early reflections/drops survive the first compaction",
+    "  statusBar (true|false) — footer token gauges (O/P/X) plus worker spinners and completion events",
+    "  showWorkerNotifications (true|false) — routine observer/reflector/dropper progress toasts; false leaves warnings, errors and command output visible",
+    "  dropperPressureThreshold (0-1, default 0.70) — fraction of observationsPoolMaxTokens where dropper fires without new data (1 disables)",
+    "  dropperPoolFullnessThreshold (0-1, default 0.10) — minimum pool fullness before the dropper may run at all; stops it churning a nearly empty pool",
+    "  providerIdleTimeoutMs (ms, 0=disabled, unset=inherit pi default) — body-idle timeout for background provider streams",
+    "  workerAttemptTimeoutMs (ms, 0/unset=disabled, max 2147483647) — hard elapsed deadline per worker/model attempt; a configured candidate's timeout engages its cooldown + the next fallback; the session fallback is tried once per stage, with no cooldown",
+    "  cacheRetention (none|short|long, unset=inherit pi's effective setting) — prompt-cache retention for the observer/reflector/dropper streams; left unset here on purpose, since pinning \"short\" downgrades a host whose effective setting is longer. \"long\" is opt-in, and adapters that lack it ignore the value",
+    "  compactAfterPreset / compactAfterPresets — auto-compaction preset curve selection + definitions (default curve 0.90@32k → 0.40@1M); replaces the flat 81000 default — a file compactAfterTokens of exactly 81000 is legacy residue and is dropped",
+    "",
+    "Backward compat: old keys (overrideDefaultCompaction, noAutoCompact, passive)",
+    "are migrated to new keys at load time.",
+    "",
+    "Env overrides:",
+    "  PI_BLACKHOLE_PASSIVE=1  → compaction:off + memory:false",
+    "  PI_BLACKHOLE_COMPACTION  → override compaction setting",
+    "  PI_BLACKHOLE_COMPACTION_ENGINE → override compactionEngine setting",
+    "  PI_BLACKHOLE_COMPACTION_SUMMARY_MODE → override compactionSummaryMode setting",
+    "  PI_BLACKHOLE_COMPACT_AFTER_PRESET → override the compaction preset curve selection",
+    "  PI_BLACKHOLE_RETAINED_TOOL_OUTPUT_MAX_TOKENS → override retained tool-output budget",
+    "  PI_BLACKHOLE_REFLECTIONS_POOL_MAX_TOKENS → override reflection output budget",
+    "  PI_BLACKHOLE_CACHE_RETENTION → override worker prompt-cache retention (none|short|long)",
+    "  PI_BLACKHOLE_SHOW_WORKER_NOTIFICATIONS → override routine worker progress toasts",
+    "  PI_BLACKHOLE_RECALL_RESPONSE_MAX_CHARS → override the recall response cap"
+  ]
+}

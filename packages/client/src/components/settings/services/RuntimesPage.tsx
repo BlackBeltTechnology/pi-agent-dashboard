@@ -1,15 +1,21 @@
 /**
- * Settings → Services → Runtimes: what container runtimes and hypervisors this
- * machine has, and what the dashboard may do with them. Read-only: there is no
- * control that starts or stops a host VM or hypervisor.
- * See change: add-services-settings-ui ("Runtimes page").
+ * Settings → Services → Runtimes: what container runtimes and hypervisors this machine has, as one row per
+ * runtime (ONE status pill; the facts sit in its `?`). Read-only: there is no control that starts or stops a host
+ * VM or hypervisor. Detection cannot hang: after 10 s the page says "Taking longer than usual" with Retry.
+ * See change: add-services-settings-ui ("Runtimes page"), redesign-settings-ux-and-onboarding (task 11.3).
  */
+
+import { SettingsNotice, SettingsStatusPill } from "@blackbelt-technology/dashboard-plugin-runtime";
 import type { RuntimeReport } from "@blackbelt-technology/pi-dashboard-shared/services/status.js";
-import { mdiAlertCircleOutline, mdiRefresh } from "@mdi/js";
-import { useCallback, useEffect, useState } from "react";
+import { mdiAlertCircleOutline, mdiLoading, mdiRefresh } from "@mdi/js";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { t as i18nT } from "../../../lib/i18n/i18n.js";
 import { getRuntimes, type ServicesResult } from "../../../lib/services/services-api.js";
-import { BUTTON_CLASS, Callout, HELP_CLASS, VIcon } from "../vault/vault-ui.js";
+import { BTN, BTN_PRIMARY, ItemRow, Section } from "../kit/index.js";
+import { Callout, HELP_CLASS, VIcon } from "../vault/vault-ui.js";
+
+/** How long detection may run before the page gives up and offers Retry. */
+const RUNTIME_DETECT_LIMIT_MS = 10_000;
 
 const yesNo = (v: boolean | undefined): string =>
   v === undefined ? "—" : v ? i18nT("common.yes", undefined, "Yes") : i18nT("common.no", undefined, "No");
@@ -19,91 +25,102 @@ const CAPABILITY_EN: Record<string, string> = {
   "ok-destructive": "ok (can delete)",
   "cli-present": "tool present",
   "needs-secret": "needs a secret",
-  unavailable: "unavailable",
+  unavailable: "not now",
   unsupported: "not supported",
 };
 const capText = (v: string): string => i18nT(`services.capability.${v}`, undefined, CAPABILITY_EN[v] ?? v);
-
 const HOST_VM_EN: Record<string, string> = { running: "running", stopped: "stopped", none: "none", unknown: "unknown" };
+
+function RuntimeRow({ r }: { r: RuntimeReport }) {
+  const reachable = r.kind === "container" ? r.reachable : undefined;
+  const status = !r.installed
+    ? <SettingsStatusPill tone="neutral">{i18nT("services.runtimes.notInstalled", undefined, "Not installed")}</SettingsStatusPill>
+    : reachable === false
+      ? <SettingsStatusPill tone="warning">{i18nT("services.runtimes.notRunning", undefined, "Not running")}</SettingsStatusPill>
+      : <SettingsStatusPill tone="success">{i18nT("services.runtimes.installed", undefined, "Installed")}{r.version ? ` ${r.version}` : ""}</SettingsStatusPill>;
+  const caps = Object.entries(r.capabilities).map(([k, v]) => `${k}: ${capText(v)}`).join(", ");
+  return (
+    <ItemRow
+      testId={`runtime-${r.id}`}
+      title={r.id}
+      meta={r.kind}
+      status={status}
+      help={(
+        <>
+          {i18nT("services.runtimes.version", undefined, "Version")}: {r.version ?? "—"}. {i18nT("services.runtimes.reachable", undefined, "Reachable")}: {r.kind === "container" ? yesNo(r.reachable) : "—"}.{" "}
+          {i18nT("services.runtimes.hostVm", undefined, "Host VM")}: {r.hostVm ? i18nT(`services.hostVm.${r.hostVm}`, undefined, HOST_VM_EN[r.hostVm] ?? r.hostVm) : "—"}. {caps}
+        </>
+      )}
+    />
+  );
+}
+
+type Phase = "detecting" | "slow" | "ready" | "failed";
 
 export function RuntimesPage() {
   const [reports, setReports] = useState<RuntimeReport[] | null>(null);
   const [failure, setFailure] = useState<ServicesResult<unknown> | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [phase, setPhase] = useState<Phase>("detecting");
+  // A late answer to an abandoned attempt must not overwrite a newer one.
+  const attempt = useRef(0);
 
   const load = useCallback(async () => {
-    setBusy(true);
+    const mine = ++attempt.current;
+    setPhase("detecting");
+    const limit = setTimeout(() => { if (attempt.current === mine) setPhase((p) => (p === "detecting" ? "slow" : p)); }, RUNTIME_DETECT_LIMIT_MS);
     const res = await getRuntimes();
-    setBusy(false);
+    clearTimeout(limit);
+    if (attempt.current !== mine) return;
     if (res.ok && res.data) {
       setReports(res.data);
       setFailure(null);
-    } else setFailure(res);
+      setPhase("ready");
+    } else {
+      setFailure(res);
+      setPhase("failed");
+    }
   }, []);
   // biome-ignore lint/correctness/useExhaustiveDependencies: load once on open
   useEffect(() => {
     void load();
   }, []);
 
-  const caps = [...new Set((reports ?? []).flatMap((r) => Object.keys(r.capabilities)))];
-
   return (
     <div className="space-y-3" data-testid="runtimes-page">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className={`${HELP_CLASS} m-0 max-w-[60ch]`}>
-          {i18nT("services.runtimes.lead", undefined, "Detected on this machine. The dashboard reports virtual machines and never starts or stops them.")}
-        </p>
-        <button type="button" className={BUTTON_CLASS} disabled={busy} onClick={load} data-testid="runtimes-refresh">
+      <div className="flex items-center gap-2">
+        <button type="button" className={`${BTN} disabled:opacity-50`} disabled={phase === "detecting"} onClick={() => void load()} data-testid="runtimes-refresh">
           <VIcon path={mdiRefresh} size={0.6} />
           {i18nT("services.refresh", undefined, "Refresh")}
         </button>
       </div>
-      {failure && (
+      {phase === "failed" && failure && (
         <Callout tone="error" icon={mdiAlertCircleOutline} role="alert" testId="runtimes-error">
           {failure.error}
         </Callout>
       )}
-      {!reports && !failure && <p className={HELP_CLASS}>{i18nT("services.runtimes.loading", undefined, "Detecting runtimes…")}</p>}
-      {reports && (
-        // The matrix scrolls inside its card on a phone (WCAG 1.4.10 data-table exemption).
-        <div className="overflow-x-auto rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-tertiary)]">
-          <table className="w-full min-w-max border-collapse text-sm" data-testid="runtimes-table">
-            <thead>
-              <tr className="text-left text-xs text-[var(--text-secondary)]">
-                <th scope="col" className="p-2">{i18nT("services.runtimes.runtime", undefined, "Runtime")}</th>
-                <th scope="col" className="p-2">{i18nT("services.runtimes.installed", undefined, "Installed")}</th>
-                <th scope="col" className="p-2">{i18nT("services.runtimes.version", undefined, "Version")}</th>
-                <th scope="col" className="p-2">{i18nT("services.runtimes.reachable", undefined, "Reachable")}</th>
-                <th scope="col" className="p-2">{i18nT("services.runtimes.hostVm", undefined, "Host VM")}</th>
-                {caps.map((c) => (
-                  <th key={c} scope="col" className="p-2">
-                    {c}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {reports.map((r) => (
-                <tr key={r.id} data-testid={`runtime-${r.id}`} className="border-t border-[var(--border-subtle)] text-[var(--text-primary)]">
-                  <th scope="row" className="p-2 text-left font-semibold">
-                    {r.id}
-                    <span className={`${HELP_CLASS} block font-normal`}>{r.kind}</span>
-                  </th>
-                  <td className="p-2" data-testid={`runtime-${r.id}-installed`}>{yesNo(r.installed)}</td>
-                  <td className="p-2 font-mono text-xs">{r.version ?? "—"}</td>
-                  <td className="p-2" data-testid={`runtime-${r.id}-reachable`}>{r.kind === "container" ? yesNo(r.reachable) : "—"}</td>
-                  <td className="p-2">
-                    {r.hostVm ? i18nT(`services.hostVm.${r.hostVm}`, undefined, HOST_VM_EN[r.hostVm] ?? r.hostVm) : "—"}
-                  </td>
-                  {caps.map((c) => (
-                    <td key={c} className="p-2" data-testid={`runtime-${r.id}-cap-${c}`}>
-                      {r.capabilities[c] ? capText(r.capabilities[c]) : "—"}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      {phase === "detecting" && (
+        <div role="status" data-testid="runtimes-detecting" className="rounded-lg border border-[var(--border-secondary)] bg-[var(--bg-secondary)] p-3">
+          <div className="flex items-center gap-2 text-[13px] text-[var(--text-primary)]">
+            <VIcon path={mdiLoading} size={0.7} className="animate-spin motion-reduce:animate-none" />
+            {i18nT("services.runtimes.loading", undefined, "Detecting runtimes…")}
+            <span className={HELP_CLASS}>{i18nT("services.runtimes.limit", undefined, "gives up after 10 s")}</span>
+          </div>
+        </div>
+      )}
+      {phase === "slow" && (
+        <SettingsNotice
+          tone="warning"
+          testId="runtimes-slow"
+          actions={<button type="button" className={BTN_PRIMARY} data-testid="runtimes-retry" onClick={() => void load()}>{i18nT("services.runtimes.retry", undefined, "Retry")}</button>}
+        >
+          {i18nT("services.runtimes.slow", undefined, "Taking longer than usual. Docker or Podman may still be starting.")}
+        </SettingsNotice>
+      )}
+      {reports && phase === "ready" && (
+        <div data-testid="runtimes-list">
+          <Section title={i18nT("services.runtimes.title", undefined, "Runtimes")}>
+            {reports.map((r) => <RuntimeRow key={r.id} r={r} />)}
+          </Section>
         </div>
       )}
     </div>

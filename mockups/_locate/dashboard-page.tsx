@@ -116,8 +116,7 @@ function PageBody({ sessions, open, part, phone, folderSection, overlay, bare, l
   ) : null;
   // Same props as production (`App.tsx` renderLanding), fixture values: never the legacy placeholder.
   const landing = landingOverride ?? (
-    <LandingPage providersReady anthropicAuthenticated pinnedCount={folders.length} sessionsCount={sessions.length} firstPinnedCwd={folders[0] ?? null}
-      onOpenPinDialog={noop} onCreateProject={async () => ({ ok: false })} onSpawnSession={noop} navigate={noop} />
+    <LandingPage navigate={noop} />
   );
   const page = bare ? (
     <div className="relative flex h-full min-h-0 flex-col">{view ?? landing}</div>

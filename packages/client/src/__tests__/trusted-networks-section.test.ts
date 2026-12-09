@@ -133,28 +133,28 @@ describe("SettingsPanel → TrustedNetworksSection wire-up (tasks 3.2, 3.5)", ()
  * zero TrustedNetworksSection occurrences inside the General tab block.
  */
 describe("SettingsPanel source layout (task 3.6)", () => {
-  it("TrustedNetworksSection is invoked once in SettingsPanel.tsx", async () => {
+  // The Devices redesign composes the section's parts itself (the network list with suggestions, the
+  // block-event banner, the unreachable advisory) instead of mounting `<TrustedNetworksSection>`.
+  it("the trusted-networks parts are composed once, on the Devices page", async () => {
     const fs = await import("node:fs");
     const path = await import("node:path");
     const { fileURLToPath } = await import("node:url");
     const here = path.dirname(fileURLToPath(import.meta.url));
-    const panelPath = path.resolve(here, "../components/settings/SettingsPanel.tsx");
+    const panelPath = path.resolve(here, "../components/settings/pages/DevicesPage.tsx");
     const source = fs.readFileSync(panelPath, "utf-8");
 
-    // Count `<TrustedNetworksSection` JSX usages (not the `function` def or `export`).
-    const matches = source.match(/<TrustedNetworksSection\b/g) || [];
-    expect(matches).toHaveLength(1);
+    // The retired monolith is not mounted; its parts are, once each.
+    expect(source.match(/<TrustedNetworksSection\b/g) || []).toHaveLength(0);
+    expect(source.match(/<BlockEventTrustBanner\b/g) || []).toHaveLength(1);
+    expect(source.match(/<UnreachableTrustedNetworksAdvisory\b/g) || []).toHaveLength(1);
 
-    // General page block: from `activeTab === "general"` to the next page
-    // (`activeTab === "server"`). Assert no TrustedNetworksSection inside it.
-    // See change: reorganize-settings-into-pages.
-    const generalStart = source.indexOf('activeTab === "general"');
-    const serverStart = source.indexOf('activeTab === "server"');
-    expect(generalStart).toBeGreaterThan(-1);
-    expect(serverStart).toBeGreaterThan(generalStart);
-    const generalBlock = source.slice(generalStart, serverStart);
-    expect(generalBlock).not.toMatch(/<TrustedNetworksSection\b/);
-    expect(generalBlock).not.toMatch(/\+ Add Local Network/);
+    // The pages that took over the old General tab (Appearance, Chat) must not host it.
+    // See changes: reorganize-settings-into-pages, redesign-settings-ux-and-onboarding.
+    for (const page of ["AppearancePage.tsx", "ChatPage.tsx"]) {
+      const general = fs.readFileSync(path.resolve(here, "../components/settings/pages", page), "utf-8");
+      expect(general, page).not.toMatch(/<TrustedNetworksSection\b/);
+      expect(general, page).not.toMatch(/\+ Add Local Network/);
+    }
 
     // The old Security-tab textarea must be gone.
     expect(source).not.toMatch(/bypass-hosts-textarea/);

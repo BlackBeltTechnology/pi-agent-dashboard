@@ -1052,7 +1052,7 @@ describe("SessionList folder actions menu", () => {
   });
 
   // E2 — top-level folder outside a workspace.
-  it("E2: workspace group carries add-to-workspace; directory group carries pin, settings", () => {
+  it("E2: workspace group carries add-to-workspace; Folder settings leads, no pin item (AE49)", () => {
     renderList({
       onPinDirectory: () => {},
       onOpenDirectorySettings: () => {},
@@ -1061,7 +1061,7 @@ describe("SessionList folder actions menu", () => {
     const panel = openMenu();
     expect(panel.querySelector("[data-testid='folder-menu-group-workspace']")).toBeTruthy();
     expect(screen.getByTestId(`add-to-workspace-btn-${CWD}`)).toBeTruthy();
-    expect(screen.getByTestId("folder-menu-item-pin")).toBeTruthy();
+    expect(screen.queryByTestId("folder-menu-item-pin")).toBeNull();
     // Urgency sort retired (session-list-group-by) — superseded by Group by.
     expect(screen.queryByTestId("folder-menu-item-urgency-sort")).toBeNull();
     expect(screen.getByTestId("folder-menu-item-directory-settings")).toBeTruthy();
@@ -1137,27 +1137,23 @@ describe("SessionList folder actions menu", () => {
     expect(screen.queryByTestId("folder-actions-menu-panel-/a")).toBeNull();
   });
 
-  // E10 — pin from the menu.
-  it("E10: activating the pin item pins the directory once and closes the menu", () => {
-    const onPinDirectory = vi.fn();
-    renderList({ onPinDirectory });
+  // E10/E11 retired by redesign-settings-ux-and-onboarding (task 16.2): Pin / Unpin leave the folder-cog menu
+  // (placement inside Folder settings is task 16.3); "Remove from sidebar" stays and is the menu's last item.
+  it("E10/E11: neither Pin nor Unpin is offered; Remove from sidebar closes the menu (AE49)", () => {
+    renderList({ onPinDirectory: vi.fn(), pinnedDirectories: [CWD], onUnpinDirectory: vi.fn(), onShutdown: vi.fn() });
     openMenu();
-    fireEvent.click(screen.getByTestId("folder-menu-item-pin"));
-    expect(onPinDirectory).toHaveBeenCalledTimes(1);
-    expect(onPinDirectory).toHaveBeenCalledWith(CWD);
-    expect(screen.queryByTestId(`folder-actions-menu-panel-${CWD}`)).toBeNull();
+    expect(screen.queryByTestId("folder-menu-item-pin")).toBeNull();
+    const items = Array.from(screen.getByTestId(`folder-actions-menu-panel-${CWD}`).querySelectorAll("[data-testid^='folder-menu-item-']"));
+    expect(items[0]?.getAttribute("data-testid")).toBe("folder-menu-item-directory-settings");
+    expect(items[items.length - 1]?.getAttribute("data-testid")).toBe("folder-menu-item-remove-from-sidebar");
   });
 
-  // E11 — unpin from the menu.
-  it("E11: on a pinned folder the pin item unpins", () => {
-    const onUnpinDirectory = vi.fn();
-    renderList({ pinnedDirectories: [CWD], onUnpinDirectory });
-    openMenu();
-    const item = screen.getByTestId("folder-menu-item-pin");
-    expect(item.textContent).toMatch(/unpin/i);
-    fireEvent.click(item);
-    expect(onUnpinDirectory).toHaveBeenCalledTimes(1);
-    expect(onUnpinDirectory).toHaveBeenCalledWith(CWD);
+  // AF38 (19.171): pin state is an inert header indicator; the toggle lives in Folder settings (task 16.3).
+  it("AF38: an unpinned folder shows no pin indicator and the header row has no pin button", () => {
+    renderList({ onPinDirectory: vi.fn() });
+    expect(screen.queryByTestId(`folder-pinned-indicator-${CWD}`)).toBeNull();
+    const header = screen.getByTestId(`folder-actions-menu-${CWD}`).closest("div");
+    expect(header?.querySelector("[data-testid^='folder-pin-btn'], [aria-label='Pin directory'], [aria-label='Unpin directory']")).toBeNull();
   });
 
   // E12 — the pinned state is an inert indicator, not a control.

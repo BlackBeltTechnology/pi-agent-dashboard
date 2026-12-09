@@ -24,7 +24,7 @@ While the surface is parked (see *The per-session card surface is parked*), the 
 
 #### Scenario: Subcard is absent when the extension is missing
 
-- **WHEN** `pi-blackhole` is not installed
+- **WHEN** neither `pi-blackhole` nor `@blackbelt-technology/pi-dashboard-context-manager` is installed
 - **THEN** the claim's `shouldRender` SHALL return `false`
 - **AND** the claim SHALL NOT be mounted, so `useSlotHasClaimsForSession` counts it absent and the MEMORY subcard does not render
 - **AND** this SHALL NOT depend on the host filtering claims by `missingRequirements`, which it does not do
@@ -39,7 +39,7 @@ While the surface is parked (see *The per-session card surface is parked*), the 
 
 - **WHEN** the gate determines whether the extension is present
 - **THEN** it SHALL read a module-level value resolved once from the plugin's own server route
-- **AND** when the host provides the `isPiExtensionInstalled` capability, that route SHALL report the registry answer alone — a negative registry answer SHALL NOT be overridden by config-file existence, because the config file survives uninstall and means "has run once" rather than "is installed"
+- **AND** when the host provides the `isPiExtensionInstalled` capability, that route SHALL report the registry answer alone, where the extension counts as installed when the registry contains `pi-blackhole` or `@blackbelt-technology/pi-dashboard-context-manager` — a negative registry answer SHALL NOT be overridden by config-file existence, because the config file survives uninstall and means "has run once" rather than "is installed"
 - **AND** only when the capability is absent SHALL the route degrade to config-file existence as its fallback signal
 - **AND** detection SHALL NOT depend on any command name, whose registration form is unverifiable
 - **AND** SHALL NOT depend on the host's `missingRequirements`, which is not exposed to plugins
@@ -50,6 +50,10 @@ While the surface is parked (see *The per-session card surface is parked*), the 
 - **WHEN** the status route's `isPiExtensionInstalled` call rejects
 - **THEN** the route SHALL respond with a 5xx status
 - **AND** SHALL NOT respond `{ installed: false }`, so the client's retry path treats the failure as transient rather than as an authoritative not-installed answer
+
+#### Scenario: Context-manager fork counts as installed
+- **WHEN** the registry contains `@blackbelt-technology/pi-dashboard-context-manager` and not `pi-blackhole`
+- **THEN** the status route SHALL respond `200 { installed: true }`
 
 #### Scenario: The check runs without a mount point
 
@@ -91,7 +95,7 @@ While the surface is parked (see *The per-session card surface is parked*), the 
 
 #### Scenario: Non-users see no new session-card chrome
 
-- **WHEN** a user without `pi-blackhole` views any session card
+- **WHEN** a user with neither `pi-blackhole` nor `@blackbelt-technology/pi-dashboard-context-manager` installed views any session card
 - **THEN** no MEMORY subcard SHALL appear on any card as a result of this plugin
 - **AND** while the surface is parked this SHALL hold for every user, installed or not
 

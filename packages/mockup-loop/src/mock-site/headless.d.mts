@@ -6,4 +6,5 @@ export interface MockPage { checked: string | null; problems: string[]; panes: s
 type Inspect = (url: string, id: string) => Promise<MockPage>;
 export declare const DEFAULT_LOOPS: number;
 export declare function videoPath(root: string, spec: string, out?: string): string;
-export declare function main(kind: "check" | "video", argv: string[], cwd?: string, deps?: { open?: Open; inspect?: Inspect }): Promise<{ code: number; out: string }>;
+export declare const THUMB_BUDGET_MS: number;
+export declare function main(kind: "check" | "video" | "thumbs", argv: string[], cwd?: string, deps?: { open?: Open; inspect?: Inspect; thumbs?: (id: string) => Promise<string> }): Promise<{ code: number; out: string }>;

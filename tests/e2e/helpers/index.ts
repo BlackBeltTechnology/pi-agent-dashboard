@@ -307,7 +307,7 @@ export async function armFirstLaunchDismiss(page: Page): Promise<void> {
 export async function gotoDashboard(page: Page, url = "/"): Promise<void> {
   await armFirstLaunchDismiss(page);
   await page.goto(url);
-  await byTestId(page, "headerAppBar").waitFor({ state: "visible" });
+  await byTestId(page, "headerAppBar").first().waitFor({ state: "visible" });
 }
 
 // Baked git fixture, materialized as a real repo by docker/test-entrypoint.sh
@@ -655,6 +655,11 @@ export async function assertHitAreas(page: Page, selector: string, min = 44): Pr
       if (!root) return [`${sel}: not found`];
 
       function hitTarget(control: Element): Element {
+        if (control.getAttribute("role") === "switch") {
+          // A switch's tap area is its padded wrapper (`min-h-11 min-w-11` span), not the 40×22 pill.
+          const wrap = control.parentElement;
+          return wrap && wrap.children.length === 1 && wrap.tagName === "SPAN" ? wrap : control;
+        }
         if ((control as HTMLInputElement).type !== "checkbox") return control;
         return control.closest("label") ?? control;
       }

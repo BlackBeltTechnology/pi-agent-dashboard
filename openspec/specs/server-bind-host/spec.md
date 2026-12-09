@@ -2,7 +2,9 @@
 
 ## Purpose
 TBD - created by archiving change configurable-bind-host. Update Purpose after archive.
+
 ## Requirements
+
 ### Requirement: Loopback bind default
 
 The dashboard HTTP server and the pi gateway WebSocket server MUST bind `127.0.0.1` by default. When no bind host is configured via flag, environment, or config file, both listeners SHALL be reachable only on loopback and MUST NOT be reachable on any routable network interface.
@@ -139,33 +141,15 @@ Containment is an **address**-level test, not a routing test: an entry whose ran
 
 ### Requirement: Effective bind host is the predicate's input
 
-The bind host the predicate evaluates MUST be the host the server actually resolved — `--host`, else `PI_DASHBOARD_HOST`, else `config.bindHost`, else the default. `config.bindHost` alone is NOT a valid input: a deployment may set the bind host by flag or environment while leaving `config.bindHost` absent, in which case the config value understates the true bind and the predicate would warn on a bind that already serves the entry.
-
-The server SHALL publish these values as a top-level `reachability` object on the **`GET /api/config`** response — `{ resolvedBindHost, pendingBindHost, unreachable[] }` — which already carries `preHandler: networkGuard`. They SHALL NOT be published on an unguarded endpoint: together they describe the operator's private network topology, and `/api/health` is served without a `preHandler`, so an unauthenticated peer that can reach the port would be able to read them.
-
-When `pendingBindHost` changes while the server runs, the server SHALL broadcast the updated `reachability` object to every connected browser socket as a `ServerToBrowserMessage`, in the manner of `display_prefs_updated`, and SHALL replay it to a socket that connects afterwards. A client therefore observes the change without polling and without reopening the Settings panel.
-
-The server SHALL publish **two** values, both computed server-side because only the server knows the flag and environment inputs:
-- `resolvedBindHost` — the host the running listener actually bound, **captured at boot and frozen**. It SHALL NOT be re-derived per request, or the restart-pending window would silently collapse.
-- `pendingBindHost` — the host the server *would* bind if restarted now: the same `--host` → `PI_DASHBOARD_HOST` → `config.bindHost` → default chain re-evaluated against current config. Flag and environment continue to win, so this is the honest answer to "what will the next restart apply", which a saved config value alone is not.
-
-The predicate's bind-host input is:
-1. The user has an unsaved listen-interface edit → the **draft** value.
-2. Otherwise → `pendingBindHost`.
-
-The server SHALL evaluate its own startup log and reported field against `pendingBindHost` by the same rule, so client and server never disagree on the input outside an unsaved draft. An unsaved draft is a deliberate, carved-out divergence: it exists only in the browser and describes a configuration that has not been persisted.
-
-A deployment that sets the bind host by flag or environment yields the same value for both `resolvedBindHost` and `pendingBindHost`, so it never warns and never shows a restart notice — no presence-flag for `config.bindHost` is required, and none is available, because the config loader always materialises a default for that key.
-
-Whenever `pendingBindHost` differs from `resolvedBindHost`, the Settings header's **existing Restart affordance** SHALL indicate that a restart is pending, independently of whether the advisory is displayed. No new restart-notice component or copy is introduced — `bindHost` is already a restart-required field, so this reuses the signal the panel already owns. The two signals stay distinct: the advisory says "this configuration cannot work", the header says "your change is not live yet".
+The bind host the predicate evaluates MUST be the host the server actually resolved: `--host`, else `PI_DASHBOARD_HOST`, else `config.bindHost`, else the default. `config.bindHost` alone is NOT a valid input. The predicate's input SHALL be the unsaved System › Server "Who can connect" draft when one exists, else `pendingBindHost`. The server SHALL evaluate its own startup log and reported field against `pendingBindHost` by the same rule.
 
 #### Scenario: Saved but unrestarted does not re-show the advisory
 - **GIVEN** `resolvedBindHost` is `127.0.0.1`
 - **AND** config.json now sets `bindHost` to `0.0.0.0` with no overriding flag or environment variable, so `pendingBindHost` is `0.0.0.0`
 - **AND** `auth.bypassHosts` contains `192.168.1.0/24`
-- **WHEN** the Trusted Networks section renders
+- **WHEN** the Devices › Advanced trusted list renders
 - **THEN** the advisory SHALL NOT be displayed
-- **AND** the Settings header's Restart affordance SHALL indicate a pending restart
+- **AND** the System › Server "Restart server" control SHALL indicate a pending restart
 
 #### Scenario: Flag or environment still wins over a saved config value
 - **GIVEN** the server was started with `--host 127.0.0.1`
@@ -178,7 +162,7 @@ Whenever `pendingBindHost` differs from `resolvedBindHost`, the Settings header'
 - **GIVEN** the server bound `127.0.0.1` at boot
 - **WHEN** config.json is edited to `0.0.0.0` while the server runs
 - **THEN** `resolvedBindHost` SHALL still report `127.0.0.1`
-- **AND** the Settings header's Restart affordance SHALL indicate a pending restart
+- **AND** the System › Server "Restart server" control SHALL indicate a pending restart
 
 #### Scenario: Pending bind host change is pushed to connected browsers
 - **GIVEN** a browser socket is connected with `pendingBindHost` equal to `127.0.0.1`
@@ -201,7 +185,7 @@ Whenever `pendingBindHost` differs from `resolvedBindHost`, the Settings header'
 
 #### Scenario: Unsaved draft edit governs the predicate
 - **GIVEN** the server resolved its bind host to `127.0.0.1`
-- **AND** the user has changed the listen interface to `0.0.0.0` in an unsaved draft
+- **AND** the user has changed "Who can connect" to `0.0.0.0` in an unsaved draft
 - **WHEN** the predicate is evaluated
 - **THEN** it SHALL use the draft value and report no unreachable entry
 
@@ -214,28 +198,22 @@ Whenever `pendingBindHost` differs from `resolvedBindHost`, the Settings header'
 
 ### Requirement: Reachability advisory in the Trusted Networks section
 
-When the bind reachability predicate reports at least one unreachable trusted entry, the Trusted Networks section MUST display an advisory stating that the dashboard is not listening on an interface that can serve those entries. The advisory SHALL be advisory only: it SHALL NOT alter request-guard behavior, and it SHALL NOT allow or deny any request differently.
-
-The advisory and the block-event trust banner MAY be displayed at the same time and SHALL NOT suppress one another. A bind that fails to serve one trusted entry can still accept, and therefore record denials from, traffic on another range — so the two conditions are independent. When both are present the advisory SHALL be rendered first, because it explains why block events may be missing for the unreachable range.
-
-The advisory SHALL offer both remediation affordances: a control that sets `bindHost` to `0.0.0.0` in the working draft, and a link that navigates to the Server page's listen-interface picker. The advisory SHALL state that changing the listen interface takes effect only after a restart.
-
-Once remediation has been applied but the resolved bind host has not yet caught up — the draft or saved value differs from the running bind — the section SHALL continue to state that a restart is required. The restart notice SHALL NOT disappear together with the advisory, because between remediation and restart the original failure still holds.
+When the bind reachability predicate reports at least one unreachable trusted entry, the trusted list under Security & access › Devices › Advanced (headed "Hosts that skip sign-in" in legacy mode, "Networks that may ask to join" in pair mode) MUST display an advisory stating that the dashboard is not listening on an interface that can serve those entries. The advisory SHALL be advisory only: it SHALL NOT alter request-guard behavior and SHALL NOT allow or deny any request differently.
 
 #### Scenario: Advisory shown for an unreachable trusted network
 - **GIVEN** the loaded config has `bindHost` `127.0.0.1` and `auth.bypassHosts` containing `192.168.1.0/24`
-- **WHEN** the user opens the Security page
-- **THEN** the Trusted Networks section SHALL display the reachability advisory
+- **WHEN** the user opens Security & access › Devices
+- **THEN** the Devices › Advanced trusted list SHALL display the reachability advisory
 - **AND** the advisory SHALL name the unreachable entry
 
 #### Scenario: Advisory hidden when every trusted entry is reachable
 - **GIVEN** the loaded config has `bindHost` `0.0.0.0` and `auth.bypassHosts` containing `192.168.1.0/24`
-- **WHEN** the user opens the Security page
+- **WHEN** the user opens Security & access › Devices
 - **THEN** the reachability advisory SHALL NOT be displayed
 
 #### Scenario: Advisory appears immediately on adding an unreachable entry
 - **GIVEN** the loaded config has `bindHost` `127.0.0.1` and no trusted entries
-- **WHEN** the user adds `192.168.1.0/24` via the Trusted Networks section
+- **WHEN** the user adds `192.168.1.0/24` via the Devices › Advanced trusted list
 - **THEN** the reachability advisory SHALL appear without requiring a Save
 
 #### Scenario: Inline remediation sets bindHost in the draft
@@ -243,31 +221,31 @@ Once remediation has been applied but the resolved bind host has not yet caught 
 - **WHEN** the user activates the listen-on-all-interfaces control
 - **THEN** the working draft SHALL have `bindHost` set to `0.0.0.0`
 - **AND** the advisory SHALL no longer be displayed
-- **AND** the header's Restart affordance SHALL indicate a pending restart
+- **AND** the Save bar SHALL show its needs-restart state
 - **AND** the change SHALL NOT be persisted until Save
 
 #### Scenario: Restart signal persists until the running bind catches up
 - **GIVEN** the user saved `bindHost` as `0.0.0.0` and the server has not restarted
-- **WHEN** the Settings panel renders
-- **THEN** the header's Restart affordance SHALL indicate a pending restart
+- **WHEN** the user opens System › Server
+- **THEN** the "Restart server" button (`data-testid="settings-restart-button"`) SHALL carry `data-restart-pending="true"` and render `settings-restart-pending-dot`
 - **AND** it SHALL clear once `resolvedBindHost` matches `pendingBindHost`
 
 #### Scenario: Advisory and block-event banner coexist
 - **GIVEN** the bind host is `10.0.0.5` and `auth.bypassHosts` contains `192.168.1.0/24`
 - **AND** a denial has been recorded for a peer at `10.0.0.9`
-- **WHEN** the Trusted Networks section renders
+- **WHEN** the Devices › Advanced trusted list renders
 - **THEN** both the reachability advisory and the block-event trust banner SHALL be displayed
 - **AND** the advisory SHALL be rendered first
 
 #### Scenario: Link remediation navigates to the picker
 - **GIVEN** the reachability advisory is displayed
-- **WHEN** the user activates the change-listen-interface link
+- **WHEN** the user activates the "Who can connect" link
 - **THEN** the app SHALL navigate to `/settings/server`
-- **AND** unsaved edits on the Security page SHALL be preserved
+- **AND** unsaved edits on the Devices page SHALL be preserved
 
 #### Scenario: Advisory states the restart requirement
 - **WHEN** the reachability advisory is displayed
-- **THEN** it SHALL state that changing the listen interface requires a restart
+- **THEN** it SHALL state that changing "Who can connect" requires a restart
 
 #### Scenario: Guard behavior unchanged
 - **GIVEN** the reachability advisory is displayed
@@ -318,3 +296,46 @@ The field is computed, never persisted. The config write path SHALL strip it bef
 - **THEN** neither the log line nor a non-empty reported field SHALL be produced
 - **AND** no advisory SHALL be displayed in the client, which evaluates the same `pendingBindHost`
 
+### Requirement: Reachability values are published only on the guarded config response
+
+The server SHALL publish a top-level `reachability` object `{ resolvedBindHost, pendingBindHost, unreachable[] }` on `GET /api/config` (guarded by `networkGuard`) and SHALL NOT publish it on an unguarded endpoint such as `/api/health`. When `pendingBindHost` changes while the server runs, the server SHALL broadcast the updated object to every connected browser socket and replay it to sockets that connect later.
+
+#### Scenario: Health carries no reachability
+- **WHEN** an unauthenticated peer requests `/api/health`
+- **THEN** the body SHALL NOT contain `reachability`, `resolvedBindHost` or `pendingBindHost`
+
+### Requirement: Resolved and pending bind hosts
+
+`resolvedBindHost` SHALL be the host the running listener bound, captured at boot and frozen. `pendingBindHost` SHALL be the host the server would bind if restarted now: the `--host` → `PI_DASHBOARD_HOST` → `config.bindHost` → default chain re-evaluated against current config. A bind host set by flag or environment yields the same value for both, so it never warns and never shows a pending restart.
+
+#### Scenario: Flag-set bind shows no pending restart
+- **GIVEN** the server was started with `--host 0.0.0.0` and config.json sets `bindHost` to `127.0.0.1`
+- **WHEN** the user opens System › Server
+- **THEN** the "Restart server" button SHALL NOT carry `data-restart-pending="true"`
+
+### Requirement: Pending restart shows on the Server Restart control
+
+Whenever `pendingBindHost` differs from `resolvedBindHost`, the System › Server "Restart server" control SHALL indicate a pending restart (`data-restart-pending="true"` and `settings-restart-pending-dot`), and a save that changes `bindHost` SHALL put the Save bar into its needs-restart state, whether or not the advisory is shown. The overlay header SHALL carry no restart signal. The advisory says the setup cannot work; the Restart control says a change is not live yet.
+
+#### Scenario: Overlay header shows no restart signal
+- **GIVEN** `pendingBindHost` differs from `resolvedBindHost`
+- **WHEN** Settings is open on any page
+- **THEN** the overlay header SHALL render no Restart button and no pending-restart dot
+
+### Requirement: Advisory offers remediation and keeps the restart notice
+
+The advisory SHALL offer a control that sets `bindHost` to `0.0.0.0` in the working draft and a link to the System › Server "Who can connect" choice, and SHALL state that the change takes effect only after a restart. Once remediation is applied but the running bind has not caught up, the Devices › Advanced trusted list SHALL still state that a restart is required; that notice SHALL NOT disappear with the advisory.
+
+#### Scenario: Restart notice outlives the advisory
+- **GIVEN** the advisory was shown and the user saved `bindHost` as `0.0.0.0` without restarting
+- **WHEN** the Devices › Advanced trusted list renders
+- **THEN** the advisory SHALL be gone and the list SHALL still state that a restart is required
+
+### Requirement: Advisory and block-event banner are independent
+
+The advisory and the block-event trust banner MAY be displayed at the same time and SHALL NOT suppress one another, because a bind that fails one trusted entry can still record denials from another range. When both are present the advisory SHALL be rendered first.
+
+#### Scenario: Banner alone without an unreachable entry
+- **GIVEN** every trusted entry is reachable and a denial was recorded for a peer
+- **WHEN** the Devices › Advanced trusted list renders
+- **THEN** the block-event trust banner SHALL be displayed without the advisory

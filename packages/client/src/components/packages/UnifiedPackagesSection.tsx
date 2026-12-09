@@ -27,25 +27,25 @@ import type {
 import { mdiAlertCircle, mdiArrowUpBold, mdiLoading, mdiRefresh } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import type React from "react";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useLocation } from "wouter";
 import { useAddonCatalog } from "../../hooks/useAddonCatalog.js";
 import { useAddonIssues } from "../../hooks/useAddonIssues.js";
 import { useLaunchSource } from "../../hooks/useLaunchSource.js";
 import { usePackageOperations } from "../../hooks/usePackageOperations.js";
-import { usePersistedBoolean } from "../../hooks/usePersistedBoolean.js";
 import { usePiChangelog } from "../../hooks/usePiChangelog.js";
 import { usePiCoreVersions } from "../../hooks/usePiCoreVersions.js";
 import {
+	ADDON_KIND_ORDER,
 	type AddonFilter,
-	type AddonGrouping,
+	type AddonKindId,
+	addonKindLabel,
+	addonKindOf,
 	EMPTY_ADDON_FILTER,
 	filterFeatures,
-	groupFeatures,
 	isAddonFilterActive,
 	isLocalSourceFeature,
-	originCounts,
-	originStripLabel,
 } from "../../lib/addons/addon-feature-helpers.js";
 import { getApiBase } from "../../lib/api/api-context.js";
 import { useI18n } from "../../lib/i18n/i18n.js";
@@ -53,10 +53,20 @@ import { ADDONS_NPM_SEARCH_EVENT } from "../../lib/package/installed-list-helper
 import { classifySource } from "../../lib/package/package-classifier.js";
 import { piCoreSource } from "../../lib/package/package-queue.js";
 import { logRejection } from "../../lib/report-error.js";
+import { useShowTestFixtures } from "../../lib/state/test-fixtures-pref.js";
+import { Section } from "../settings/kit/index.js";
+import { isTestFixturePlugin } from "../settings/pages/addon-pages.js";
+import { PageActionsSlot } from "../settings/pages/page-context.js";
 import { PinDirectoryDialog } from "../workspace/PinDirectoryDialog.js";
 import { AddonFeatureRow } from "./AddonFeatureRow.js";
 import { AddonsDiscoverTab } from "./AddonsDiscoverTab.js";
-import { AddonsExplainer } from "./AddonsExplainer.js";
+import {
+	type AddonFrom,
+	type AddonGroupMode,
+	AddonKindChips,
+	AddonSearchAndFilter,
+	type AddonStatus,
+} from "./AddonsInstalledControls.js";
 import { AddonsIssuesTab } from "./AddonsIssuesTab.js";
 import { AddonsUpdatesTab, type UpdatablePart, updatableParts } from "./AddonsUpdatesTab.js";
 import { AddonReloadBanner, AddonToggleConfirm, useAddonToggle } from "./AddonToggleConfirm.js";
@@ -176,14 +186,19 @@ export function UnifiedPackagesSection() {
 
 	// Installed-list filter + grouping + explainer disclosure.
 	const [filter, setFilter] = useState<AddonFilter>(EMPTY_ADDON_FILTER);
-	const [grouping, setGrouping] = useState<AddonGrouping>("kind");
-	const [explainerDismissed, setExplainerDismissed] = usePersistedBoolean("dashboard:addons-explainer-dismissed");
-	const explainerExpanded = explainerDismissed !== true;
-	const explainerToggleRef = useRef<HTMLButtonElement | null>(null);
-	const [focusExplainer, setFocusExplainer] = useState(0);
-	useEffect(() => {
-		if (focusExplainer > 0) explainerToggleRef.current?.focus();
-	}, [focusExplainer]);
+	const [grouping, setGrouping] = useState<AddonGroupMode>("kind");
+	const [kindFilter, setKindFilter] = useState<AddonKindId | "all">("all");
+	const [from, setFromState] = useState<AddonFrom>("any");
+	const [statusFilter, setStatusFilter] = useState<AddonStatus>("any");
+	// The From / Status selects drive the existing AddonFilter flags (one source of truth for filterFeatures).
+	const setFrom = (v: AddonFrom) => {
+		setFromState(v);
+		setFilter((f) => ({ ...f, localOnly: v === "local", fromDashboard: v === "first-party", community: v === "community" }));
+	};
+	const setStatus = (v: AddonStatus) => {
+		setStatusFilter(v);
+		setFilter((f) => ({ ...f, disabled: v === "off" }));
+	};
 
 	// ── Issues: plugin problems + packages[] health, one shared snapshot (also feeds the Settings rail badge).
 	// See change: add-package-health-cleanup, addons-hub-folder-view.
@@ -277,12 +292,16 @@ export function UnifiedPackagesSection() {
 	// ── Derived lists ──
 	// `core:pi` is the pi core rows above (their own queue-driven state); every other
 	// feature renders as an `AddonFeatureRow`.
-	const rowFeatures = useMemo(() => catalog.features.filter((f) => f.id !== "core:pi"), [catalog.features]);
-	const localFeatureCount = useMemo(() => rowFeatures.filter(isLocalSourceFeature).length, [rowFeatures]);
-	const filtering = isAddonFilterActive(filter);
-	const shown = useMemo(() => filterFeatures(rowFeatures, filter), [rowFeatures, filter]);
-	const groups = useMemo(() => groupFeatures(shown, grouping), [shown, grouping]);
-	const counts = useMemo(() => originCounts(catalog.features), [catalog.features]);
+	// Test fixtures stay out unless System › Developer › Show test fixtures is on. See change: redesign-settings-ux-and-onboarding.
+	const [showFixtures] = useShowTestFixtures();
+	const isFixtureFeature = (f: AddonFeature) => isTestFixturePlugin({ id: f.plugin?.id ?? f.id.replace(/^plugin:/, ""), displayName: f.displayName });
+	const fixtureCount = useMemo(() => catalog.features.filter(isFixtureFeature).length, [catalog.features]);
+	const rowFeatures = useMemo(
+		() => catalog.features.filter((f) => f.id !== "core:pi" && (showFixtures || !isFixtureFeature(f))),
+		[catalog.features, showFixtures],
+	);
+	const actionsSlot = useContext(PageActionsSlot);
+	const filtering = isAddonFilterActive(filter) || kindFilter !== "all" || statusFilter !== "any";
 	const updateCount = useMemo(
 		() => updatableParts(catalog.features, updatesAvailable).length + updatableCore.length,
 		[catalog.features, updatesAvailable, updatableCore.length],
@@ -291,19 +310,52 @@ export function UnifiedPackagesSection() {
 		() => catalog.features.flatMap((f) => f.packages.filter((p) => p.entryOff).map((p) => p.source)),
 		[catalog.features],
 	);
+	const needsSetup = (f: AddonFeature) => (f.plugin?.missingRequirements.length ?? 0) > 0;
+	const shown = useMemo(
+		() =>
+			filterFeatures(rowFeatures, filter).filter(
+				(f) =>
+					(kindFilter === "all" || addonKindOf(f) === kindFilter) &&
+					(statusFilter !== "update" || f.packages.some((p) => updatesAvailable.has(p.source))) &&
+					(statusFilter !== "needs-setup" || needsSetup(f)),
+			),
+		[rowFeatures, filter, kindFilter, statusFilter, updatesAvailable],
+	);
+	const kindCounts = useMemo(() => {
+		const out: Record<AddonKindId, number> = { package: 0, extension: 0, plugin: 0, skill: 0 };
+		for (const f of rowFeatures) out[addonKindOf(f)]++;
+		return out;
+	}, [rowFeatures]);
+	const filterCounts = useMemo(
+		() => ({
+			firstParty: rowFeatures.filter((f) => f.origin === "first-party" || f.origin === "mixed").length,
+			community: rowFeatures.filter((f) => f.origin === "community" || f.origin === "mixed").length,
+			local: rowFeatures.filter(isLocalSourceFeature).length,
+			update: rowFeatures.filter((f) => f.packages.some((p) => updatesAvailable.has(p.source))).length,
+			needsSetup: rowFeatures.filter(needsSetup).length,
+		}),
+		[rowFeatures, updatesAvailable],
+	);
 	const featureName = useCallback((id: string) => toggle.byId.get(id)?.displayName ?? id, [toggle.byId]);
 
 	// Core pi rows under a filter: only the text filter can match them, any chip hides them.
-	const chipActive = filter.localOnly || filter.fromDashboard || filter.community || filter.hasDashboardUi || filter.agentOnly || filter.disabled;
+	const chipActive = from !== "any" || statusFilter !== "any";
 	const visibleCore = useMemo(() => {
 		if (!filtering) return corePackages;
 		if (chipActive) return [];
 		const needle = filter.text.trim().toLowerCase();
 		return corePackages.filter((p) => p.displayName.toLowerCase().includes(needle) || p.name.toLowerCase().includes(needle));
 	}, [filtering, chipActive, corePackages, filter.text]);
-	const coreRowsShown = !hideCoreGroup && grouping === "kind" && (!filtering || visibleCore.length > 0);
-	const nothingMatches =
-		filtering && shown.length === 0 && (hideCoreGroup || grouping !== "kind" || visibleCore.length === 0);
+	const coreRowsShown = !hideCoreGroup && (kindFilter === "all" || kindFilter === "package") && (!filtering || visibleCore.length > 0);
+	const nothingMatches = filtering && shown.length === 0 && !coreRowsShown;
+	const totalAll = rowFeatures.length + (hideCoreGroup ? 0 : corePackages.length);
+	const kindChipCounts = { ...kindCounts, package: kindCounts.package + (hideCoreGroup ? 0 : corePackages.length) };
+	const clearFilters = () => {
+		setFilter(EMPTY_ADDON_FILTER);
+		setKindFilter("all");
+		setFromState("any");
+		setStatusFilter("any");
+	};
 
 	// ── Row builders ──
 	const buildPartRowProps = (f: AddonFeature, p: AddonPackagePart): PackageRowProps => {
@@ -369,6 +421,7 @@ export function UnifiedPackagesSection() {
 				breakingChangeCount={isPi ? piBreakingCount : undefined}
 				whatsNewKind={isPi ? piWhatsNewKind : undefined}
 				onShowWhatsNew={isPi && piWhatsNewKind ? () => setWhatsNewOpen(true) : undefined}
+				rowActionsInMenu
 				testId={`pi-core-row-${pkg.name}`}
 			/>
 		);
@@ -382,6 +435,7 @@ export function UnifiedPackagesSection() {
 					feature={f}
 					updates={updatesAvailable}
 					statusFor={operations.statusFor}
+					messageFor={operations.messageFor}
 					toggling={toggle.busyId === f.id}
 					error={toggle.rowError?.featureId === f.id ? toggle.rowError.message : undefined}
 					locked={moveLocked}
@@ -410,68 +464,87 @@ export function UnifiedPackagesSection() {
 		);
 	};
 
+	// One card per kind (Package, pi extension, Dashboard plugin, Skill); "None" = a single card.
+	// pi core rows lead the Package group. See change: redesign-settings-ux-and-onboarding.
+	const renderCoreRows = () => (
+		<>
+			{updatableCore.length > 1 && (
+				<div>
+					<button
+						type="button"
+						onClick={() => updatableCore.forEach((p) => operations.coreUpdate(p.name))}
+						className="text-xs px-3 py-1 rounded bg-[var(--accent-primary)]/20 text-[var(--accent-primary)] hover:bg-[var(--accent-primary)]/30 disabled:opacity-50 flex items-center gap-1"
+						data-testid="pi-core-update-all"
+					>
+						<Icon path={coreUpdateAllSpinning ? mdiLoading : mdiArrowUpBold} size={0.55} spin={coreUpdateAllSpinning} className="fx-progress" />
+						{t("common.updateAll", { count: updatableCore.length }, `Update All (${updatableCore.length})`)}
+					</button>
+				</div>
+			)}
+			{visibleCore.map((p) => (
+				<div key={p.name} className="[&>div]:!px-0 [&>div]:!py-0 [&_.font-medium]:font-semibold pr-1">{renderCoreRow(p)}</div>
+			))}
+		</>
+	);
+	const renderGroups = () => {
+		const sections =
+			grouping === "kind"
+				? ADDON_KIND_ORDER.map((k) => ({ key: k, title: addonKindLabel(k), features: shown.filter((f) => addonKindOf(f) === k), core: k === "package" && coreRowsShown }))
+				: [{ key: "all", title: t("addons.group.all", undefined, "All add-ons"), features: shown, core: coreRowsShown }];
+		return sections
+			.filter((g) => g.features.length > 0 || g.core)
+			.map((g) => {
+				const count = g.features.length + (g.core ? visibleCore.length : 0);
+				return (
+					<Section key={g.key} title={`${g.title} ${count}`} testId={`addons-group-${g.key}`}>
+						{g.core && renderCoreRows()}
+						{g.features.map(renderFeatureRow)}
+					</Section>
+				);
+			});
+	};
+
 	const tabLabel = (id: AddonsTab) => {
 		switch (id) {
 			case "installed":
-				return t("addons.tab.installed", { count: rowFeatures.length }, `Installed (${rowFeatures.length})`);
+				return t("addons.tab.installedPlain", undefined, "Installed");
 			case "updates":
 				return t("addons.tab.updates", { count: updateCount }, `Updates (${updateCount})`);
 			case "discover":
-				return t("addons.tab.discover", undefined, "Discover");
+				return t("addons.tab.browse", undefined, "Browse");
 			case "issues":
-				return issues.count > 0
-					? t("addons.tab.issues", { count: issues.count }, `Issues (${issues.count})`)
-					: t("addons.tab.issuesNone", undefined, "Issues");
+				return t("addons.tab.needsAttention", undefined, "Needs attention");
 		}
 	};
 
 	return (
 		<div>
-			<h2 className="text-sm font-semibold text-[var(--text-primary)] mb-3 pb-1 border-b border-[var(--border-secondary)] flex items-center justify-between">
-				<span>{t("addons.heading", undefined, "Add-ons")}</span>
-				<div className="flex items-center gap-2">
-					{status?.lastChecked && (
-						<span className="text-[10px] font-normal text-[var(--text-muted)]">
-							{t("settings.lastChecked", { time: relativeTime(status.lastChecked, t) }, `Last checked: ${relativeTime(status.lastChecked, t)}`)}
-						</span>
-					)}
-					<button
-						type="button"
-						onClick={() => {
-							void refresh(true).catch(logRejection("UnifiedPackagesSection.refresh"));
-							void handleCheckUpdates().catch(logRejection("UnifiedPackagesSection.checkNow"));
-						}}
-						disabled={isLoading || checkingUpdates}
-						className="text-xs px-2 py-1 rounded border border-[var(--border-secondary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-primary)] disabled:opacity-50 flex items-center gap-1"
-						data-testid="unified-pkg-check-now"
-					>
-						<Icon path={isLoading || checkingUpdates ? mdiLoading : mdiRefresh} size={0.5} spin={isLoading || checkingUpdates} className="fx-progress" />
-						{isLoading || checkingUpdates ? t("common.checking", undefined, "Checking...") : t("common.checkNow", undefined, "Check Now")}
-					</button>
-				</div>
-			</h2>
-
-			<p className="text-xs text-[var(--text-tertiary)] mb-2">
-				{t("addons.description", undefined, "Extensions, skills and plugins that your pi and this dashboard load.")}{" "}
-				<button
-					type="button"
-					onClick={() => {
-						setExplainerDismissed(false);
-						setFocusExplainer((n) => n + 1);
-					}}
-					className="text-[var(--accent-primary)] hover:underline cursor-pointer"
-					data-testid="addons-explainer-link"
-				>
-					{t("addons.explainerTitle", undefined, "What are extensions and plugins?")}
-				</button>
-			</p>
-
-			<AddonsExplainer
-				features={catalog.features}
-				expanded={explainerExpanded}
-				onToggle={() => setExplainerDismissed(explainerExpanded)}
-				toggleRef={explainerToggleRef}
-			/>
+			{(() => {
+				// "Check for updates" sits right of the page title (the shell's header slot); inline when mounted outside the shell.
+				const actions = (
+					<div className="flex items-center gap-2" data-testid="addons-header-actions">
+						{status?.lastChecked && (
+							<span className="text-[11px] font-normal text-[var(--text-secondary)]">
+								{t("settings.lastChecked", { time: relativeTime(status.lastChecked, t) }, `Last checked: ${relativeTime(status.lastChecked, t)}`)}
+							</span>
+						)}
+						<button
+							type="button"
+							onClick={() => {
+								void refresh(true).catch(logRejection("UnifiedPackagesSection.refresh"));
+								void handleCheckUpdates().catch(logRejection("UnifiedPackagesSection.checkNow"));
+							}}
+							disabled={isLoading || checkingUpdates}
+							className="focus-ring inline-flex min-h-[32px] items-center gap-1.5 rounded-md border border-[var(--border-secondary)] bg-[var(--bg-tertiary)] px-3 text-[13px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-hover)] disabled:opacity-50"
+							data-testid="unified-pkg-check-now"
+						>
+							<Icon path={isLoading || checkingUpdates ? mdiLoading : mdiRefresh} size={0.55} spin={isLoading || checkingUpdates} className="fx-progress" />
+							{isLoading || checkingUpdates ? t("common.checking", undefined, "Checking...") : t("addons.checkForUpdates", undefined, "Check for updates")}
+						</button>
+					</div>
+				);
+				return actionsSlot ? createPortal(actions, actionsSlot) : <div className="mb-3 flex justify-end">{actions}</div>;
+			})()}
 
 			{(error || catalog.error) && (
 				<div className="mb-2 p-2 rounded border border-[var(--severity-error-border)] bg-[var(--severity-error-bg)] text-[var(--severity-error-fg)] text-xs flex items-start gap-2">
@@ -480,8 +553,8 @@ export function UnifiedPackagesSection() {
 				</div>
 			)}
 
-			<div role="tablist" aria-label={t("addons.heading", undefined, "Add-ons")} className="flex gap-1 mb-3 border-b border-[var(--border-secondary)]" data-testid="addons-tabs">
-				{TABS.map((id) => (
+			<div role="tablist" aria-label={t("addons.heading", undefined, "Add-ons")} className="mb-3 flex gap-1 border-b border-[var(--border-primary)]" data-testid="addons-tabs">
+				{TABS.filter((id) => id !== "updates" || updateCount > 0 || tab === "updates").map((id) => (
 					<button
 						key={id}
 						type="button"
@@ -491,13 +564,16 @@ export function UnifiedPackagesSection() {
 						aria-controls={`addons-panel-${id}`}
 						onClick={() => setTab(id)}
 						data-testid={`addons-tab-${id}`}
-						className={`text-xs px-3 py-1.5 -mb-px border-b-2 cursor-pointer ${
+						className={`focus-ring -mb-px flex min-h-[44px] items-center gap-1.5 border-b-2 px-3 text-[13px] cursor-pointer sm:min-h-[36px] ${
 							tab === id
-								? "border-[var(--accent-primary)] text-[var(--text-primary)]"
+								? "border-[var(--accent-primary)] font-semibold text-[var(--text-primary)]"
 								: "border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
 						}`}
 					>
 						{tabLabel(id)}
+						{id === "issues" && issues.count > 0 && (
+							<span data-testid="addons-issues-count" className="text-[12px] font-semibold text-[var(--severity-warning-fg)]">{issues.count}</span>
+						)}
 					</button>
 				))}
 			</div>
@@ -510,86 +586,25 @@ export function UnifiedPackagesSection() {
 						<AddonToggleConfirm pending={toggle.pending} byId={toggle.byId} onConfirm={() => void toggle.confirm()} onCancel={toggle.cancel} />
 					)}
 
-					{localFeatureCount > 0 && (
-						<div
-							className="mb-2 p-2 rounded border border-[var(--border-secondary)] bg-[var(--bg-secondary)] text-xs text-[var(--text-secondary)] flex items-center justify-between gap-2"
-							data-testid="addons-local-banner"
-						>
-							<span>
-								{t(
-									"addons.localBanner",
-									{ count: localFeatureCount },
-									`${localFeatureCount} add-ons run from local source instead of a published version.`,
-								)}
-							</span>
-							<button
-								type="button"
-								onClick={() => setFilter({ ...EMPTY_ADDON_FILTER, localOnly: true })}
-								className="text-[var(--accent-primary)] hover:underline cursor-pointer shrink-0"
-								data-testid="addons-local-banner-show"
-							>
-								{t("addons.show", undefined, "Show")}
-							</button>
-						</div>
-					)}
-
-					<div className="flex items-center gap-2 flex-wrap mb-2 text-[11px] text-[var(--text-muted)]" data-testid="addons-delivered-by">
-						<span>{t("addons.deliveredBy", undefined, "Delivered by")}</span>
-						{(["first-party", "mixed", "community", "upstream"] as const).map((o) => (
-							<span key={o} className="px-1.5 py-0.5 rounded border border-[var(--border-secondary)]" data-testid={`addons-delivered-${o}`}>
-								{originStripLabel(o)}{" "}
-								<span className="text-[var(--text-primary)]">{counts[o]}</span>
-							</span>
-						))}
-						<label className="ml-auto flex items-center gap-1">
-							<span>{t("addons.groupBy", undefined, "Group by")}</span>
-							<select
-								value={grouping}
-								onChange={(e) => setGrouping(e.target.value as AddonGrouping)}
-								className="text-xs bg-[var(--bg-surface)] border border-[var(--border-secondary)] rounded px-1 py-0.5 text-[var(--text-primary)]"
-								data-testid="addons-group-by"
-							>
-								<option value="kind">{t("addons.groupKind", undefined, "by kind")}</option>
-								<option value="origin">{t("addons.groupOrigin", undefined, "by who delivers it")}</option>
-								<option value="source">{t("addons.groupSource", undefined, "by install source")}</option>
-								<option value="az">{t("addons.groupAz", undefined, "A–Z")}</option>
-							</select>
-						</label>
-					</div>
-
-					<div className="flex items-center gap-2 flex-wrap mb-3" data-testid="addons-filter">
-						<input
-							type="search"
-							value={filter.text}
-							onChange={(e) => setFilter((f) => ({ ...f, text: e.target.value }))}
-							placeholder={t("addons.filterPlaceholder", undefined, "Filter installed add-ons")}
-							aria-label={t("addons.filterPlaceholder", undefined, "Filter installed add-ons")}
-							className="flex-1 min-w-[10rem] px-2 py-1 text-xs bg-[var(--bg-surface)] border border-[var(--border-secondary)] rounded text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
-							data-testid="addons-filter-input"
-						/>
-						<FilterChip pressed={filter.localOnly} onClick={() => setFilter((f) => ({ ...f, localOnly: !f.localOnly }))} testId="addons-chip-local">
-							{t("addons.chipLocal", undefined, "Local source")}
-						</FilterChip>
-						<FilterChip pressed={filter.fromDashboard} onClick={() => setFilter((f) => ({ ...f, fromDashboard: !f.fromDashboard }))} testId="addons-chip-from-dashboard">
-							{t("addons.chipFromDashboard", undefined, "From pi-dashboard")}
-						</FilterChip>
-						<FilterChip pressed={filter.community} onClick={() => setFilter((f) => ({ ...f, community: !f.community }))} testId="addons-chip-community">
-							{t("addons.chipCommunity", undefined, "Community")}
-						</FilterChip>
-						<FilterChip pressed={filter.hasDashboardUi} onClick={() => setFilter((f) => ({ ...f, hasDashboardUi: !f.hasDashboardUi }))} testId="addons-chip-dashboard-ui">
-							{t("addons.chipDashboardUi", undefined, "Has dashboard UI")}
-						</FilterChip>
-						<FilterChip pressed={filter.agentOnly} onClick={() => setFilter((f) => ({ ...f, agentOnly: !f.agentOnly }))} testId="addons-chip-agent-only">
-							{t("addons.chipAgentOnly", undefined, "Agent only")}
-						</FilterChip>
-						<FilterChip pressed={filter.disabled} onClick={() => setFilter((f) => ({ ...f, disabled: !f.disabled }))} testId="addons-chip-disabled">
-							{t("addons.chipDisabled", undefined, "Disabled")}
-						</FilterChip>
-					</div>
+					<AddonKindChips kind={kindFilter} counts={kindChipCounts} total={totalAll} onChange={setKindFilter} />
+					<AddonSearchAndFilter
+						text={filter.text}
+						onText={(v) => setFilter((f) => ({ ...f, text: v }))}
+						from={from}
+						onFrom={setFrom}
+						status={statusFilter}
+						onStatus={setStatus}
+						group={grouping}
+						onGroup={setGrouping}
+						counts={filterCounts}
+					/>
 
 					{nothingMatches && (
 						<div className="mb-3 text-xs text-[var(--text-muted)]" data-testid="addons-no-match">
 							<span>{t("addons.noMatch", undefined, "Nothing matches your filter.")}</span>{" "}
+							<button type="button" onClick={clearFilters} className="text-[var(--accent-primary)] hover:underline cursor-pointer" data-testid="addons-clear-filter">
+								{t("addons.clearFilter", undefined, "Clear filter")}
+							</button>{" "}
 							{filter.text.trim() !== "" && (
 								<button
 									type="button"
@@ -603,49 +618,16 @@ export function UnifiedPackagesSection() {
 						</div>
 					)}
 
-					{/* pi core rows stay at the top of the "Core" group (by kind). */}
-					{coreRowsShown && (
-						<>
-							<SubGroupHeader title={t("addons.group.core", undefined, "Core")} />
-							{corePackages.length === 0 ? (
-								<EmptyHint>{t("settings.noCorePackages", undefined, "No pi ecosystem core packages detected.")}</EmptyHint>
-							) : (
-								<>
-									{updatableCore.length > 1 && (
-										<div className="mb-2">
-											<button
-												type="button"
-												onClick={() => updatableCore.forEach((p) => operations.coreUpdate(p.name))}
-												className="text-xs px-3 py-1 rounded bg-[var(--accent-primary)]/20 text-[var(--accent-primary)] hover:bg-[var(--accent-primary)]/30 disabled:opacity-50 flex items-center gap-1"
-												data-testid="pi-core-update-all"
-											>
-												<Icon path={coreUpdateAllSpinning ? mdiLoading : mdiArrowUpBold} size={0.55} spin={coreUpdateAllSpinning} className="fx-progress" />
-												{t("common.updateAll", { count: updatableCore.length }, `Update All (${updatableCore.length})`)}
-											</button>
-										</div>
-									)}
-									<div className="space-y-1 mb-2">{visibleCore.map(renderCoreRow)}</div>
-								</>
-							)}
-						</>
-					)}
-
-					{groups.map((g) => {
-						const isCore = grouping === "kind" && g.key === "core";
-						// The Core group heading is already rendered with the pi core rows.
-						if (g.features.length === 0 && (filtering || isCore)) return null;
-						return (
-							<div key={g.key} data-testid={`addons-group-${g.key}`}>
-								{g.heading && !(isCore && coreRowsShown) && <SubGroupHeader title={g.heading} />}
-								{g.features.length === 0 ? (
-									<EmptyHint>{t("addons.group.empty", undefined, "Nothing here yet.")}</EmptyHint>
-								) : (
-									<div className="space-y-1 mb-3">{g.features.map(renderFeatureRow)}</div>
-								)}
-							</div>
-						);
-					})}
+					{renderGroups()}
 				</div>
+			)}
+
+			{tab === "installed" && fixtureCount > 0 && (
+				<p data-testid="addons-fixtures-note" className="text-[12px] text-[var(--text-secondary)]">
+					{showFixtures
+						? t("addons.fixturesShown", undefined, "Test fixtures are shown because System › Developer › Show test fixtures is on.")
+						: t("addons.fixturesHidden", { count: fixtureCount }, `${fixtureCount} test fixtures are hidden. Turn on System › Developer › Show test fixtures to list them.`)}
+				</p>
 			)}
 
 			{/* ── Updates ─────────────────────────────────────────────── */}
@@ -724,47 +706,4 @@ export function UnifiedPackagesSection() {
 			)}
 		</div>
 	);
-}
-
-function SubGroupHeader({ title, right }: { title: string; right?: React.ReactNode }) {
-	return (
-		<div className="flex items-center justify-between mt-2 mb-1.5">
-			<h3 className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wide">{title}</h3>
-			{right}
-		</div>
-	);
-}
-
-function FilterChip({
-	pressed,
-	onClick,
-	testId,
-	children,
-}: {
-	pressed: boolean;
-	onClick: () => void;
-	testId: string;
-	children: React.ReactNode;
-}) {
-	const id = useId();
-	return (
-		<button
-			id={id}
-			type="button"
-			aria-pressed={pressed}
-			onClick={onClick}
-			className={`text-xs px-2 py-1 rounded border cursor-pointer ${
-				pressed
-					? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/15 text-[var(--text-primary)]"
-					: "border-[var(--border-secondary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-			}`}
-			data-testid={testId}
-		>
-			{children}
-		</button>
-	);
-}
-
-function EmptyHint({ children }: { children: React.ReactNode }) {
-	return <p className="text-xs text-[var(--text-muted)] italic mb-3">{children}</p>;
 }

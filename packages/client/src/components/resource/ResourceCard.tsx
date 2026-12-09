@@ -177,3 +177,53 @@ export function ResourceCard({ resource, scope, toggleScope, packageName, packag
     </div>
   );
 }
+
+/**
+ * Compact list row for the Settings › Library page (mock `settings-library`):
+ * icon · name + description · one right-aligned switch column, inside one card.
+ * The grid card stays the shape everywhere else (folder panes, other pages).
+ * See change: redesign-settings-ux-and-onboarding.
+ */
+export function ResourceRow({ resource, scope, toggleScope, packageName, packageSource, onView, activation }: Props) {
+  const isAgent = resource.type === "agent";
+  const enabled = isAgent ? true : activation ? activation.isEnabled(resource) : resource.enabled;
+  const showToggle = !isAgent && !!activation;
+  return (
+    <div
+      data-testid="resource-row"
+      data-type={resource.type}
+      className={`flex min-h-[44px] items-center gap-3 px-3 py-2 ${!enabled ? "opacity-55" : ""}`}
+    >
+      <Icon path={TYPE_ICON[resource.type]} size={0.62} className="shrink-0 text-[var(--text-secondary)]" aria-hidden />
+      <button
+        type="button"
+        onClick={onView}
+        className="focus-ring min-w-0 flex-1 rounded text-left"
+        data-testid="resource-row-open"
+        title={resource.filePath}
+      >
+        <span className="flex items-center gap-1.5">
+          <span className="truncate text-[13px] font-semibold text-[var(--text-primary)]">{resource.name}</span>
+          <span className="text-[11px] text-[var(--text-secondary)]" aria-hidden>
+            ⓘ
+          </span>
+          {packageName && (
+            <span className="truncate text-[11px] text-[var(--text-secondary)]" data-testid="resource-row-package">
+              {packageName}
+            </span>
+          )}
+        </span>
+        {resource.description && (
+          <span className="mt-0.5 block truncate text-[12px] text-[var(--text-secondary)]">{resource.description}</span>
+        )}
+      </button>
+      {showToggle && (
+        <ActivationToggle
+          resource={resource}
+          enabled={enabled}
+          onToggle={() => activation?.toggle(resource, toggleScope, packageSource)}
+        />
+      )}
+    </div>
+  );
+}

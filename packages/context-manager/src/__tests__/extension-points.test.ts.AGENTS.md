@@ -1,0 +1,3 @@
+# extension-points.test.ts — index
+
+Consumer tools (E41): registered + active when `active`, re-added on `/reload`, removed from the active set on `active`→`refused` at the next epoch (identity, not name: a same-named tool of another extension stays), never registered when `refused`/`disabled`; duplicate tool name by another owner or a kernel name → refused, one warning naming both. `/context` subcommands (E42): second owner of `export` refused with one warning naming both, first still runs; same owner replaces; `status` reserved; `active` → handler gets args + command ctx; `refused`/`disabled` → state printed, handler not called; unknown → usage; throwing handler reported. Tasks 2.6, 2.7. See change: context-manager-blackhole-fork.

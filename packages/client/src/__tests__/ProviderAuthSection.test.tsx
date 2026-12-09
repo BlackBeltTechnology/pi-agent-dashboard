@@ -17,6 +17,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { customEndpointConfigured, ProviderAuthSection } from "../components/settings/ProviderAuthSection.js";
 import { PROVIDER_AUTH_EVENT, useProvidersReady } from "../hooks/useProvidersReady.js";
+import { firstRowAction, menuHas, rowAction } from "./provider-row-actions.js";
 
 afterEach(() => {
   cleanup();
@@ -679,7 +680,7 @@ describe("single dispatch funnel (F9, restated for the dialog-era structure)", (
     const { c } = await renderSection(script);
     const { fireEvent: fe } = await import("@testing-library/react");
     void fe;
-    fireEvent.click(await c.findByText("Sign Out"));
+    await firstRowAction(c.container, "Sign Out");
     await waitFor(() => expect(events).toHaveLength(1));
     stop();
   });
@@ -748,7 +749,7 @@ describe("single dispatch funnel (F9, restated for the dialog-era structure)", (
     const onCredentialsChanged = vi.fn();
     const { fireEvent } = await import("@testing-library/react");
     const { c } = await renderSection(script, onCredentialsChanged);
-    fireEvent.click(await c.findByText("Sign Out"));
+    await firstRowAction(c.container, "Sign Out");
     await waitFor(() => expect(onCredentialsChanged).toHaveBeenCalledTimes(1));
     expect(events).toHaveLength(1);
     stop();
@@ -771,7 +772,7 @@ describe("single dispatch funnel (F9, restated for the dialog-era structure)", (
     const c = render(<><ProviderAuthSection /><ReadyProbe /></>);
     const probe = () => JSON.parse(c.getByTestId("providers-ready").textContent!);
     await waitFor(() => expect(probe().ready).toBe(true));
-    fireEvent.click(c.getByText("Remove"));
+    await firstRowAction(c.container, "Remove");
     await waitFor(() => expect(probe().ready).toBe(false));
     expect(events).toHaveLength(1);
     stop();
@@ -844,7 +845,7 @@ describe("pi 1.0.0 provider rows (F2, F3)", () => {
     expect(badgeOf(byId("openrouter"))).toBe("Account");
     expect(badgeOf(byId("legacy"))).toBe("Subscription");
     for (const id of ["anthropic", "openrouter", "legacy"]) {
-      expect(within(byId(id) as HTMLElement).queryByRole("button", { name: /sign out/i }), id).not.toBeNull();
+      expect(menuHas(byId(id) as HTMLElement, "Sign Out"), id).toBe(true);
     }
   });
   it("F5 (radius): a configured Radius row shows the Account badge with Sign out", async () => {
@@ -858,7 +859,7 @@ describe("pi 1.0.0 provider rows (F2, F3)", () => {
     const { c } = await renderSection(script);
     await waitFor(() => expect(rows(c)).toHaveLength(1));
     expect(badgeOf(rows(c)[0])).toBe("Account");
-    expect(within(rows(c)[0] as HTMLElement).queryByRole("button", { name: /sign out/i })).not.toBeNull();
+    expect(menuHas(rows(c)[0] as HTMLElement, "Sign Out")).toBe(true);
   });
 });
 
@@ -897,7 +898,7 @@ describe("legacy Azure provider-id rename notice (F1, F2)", () => {
     expect(text).toContain("azure");
     expect(text).toContain("/login");
 
-    fireEvent.click(c.getByText("Remove"));
+    await firstRowAction(c.container, "Remove");
     await waitFor(() => expect(c.queryByTestId("legacy-provider-rename-notice")).toBeNull());
   });
 
@@ -1111,7 +1112,7 @@ describe("Edit on every row (F13)", () => {
     // The copy row reads `base · name` with Edit and Remove.
     expect(row("openai-eu").textContent).toContain("OpenAI · eu");
     expect(within(row("openai-eu")).getByText("Edit")).toBeTruthy();
-    expect(within(row("openai-eu")).getByText("Remove")).toBeTruthy();
+    expect(menuHas(row("openai-eu"), "Remove")).toBe(true);
   });
 
   it("a copy row shows the warning the catalogue reports", async () => {

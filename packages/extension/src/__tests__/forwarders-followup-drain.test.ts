@@ -65,6 +65,8 @@ function makeRig(initial: string[] = ["a"], held: Array<{ text: string; promptId
     retryTracker: new RetryTracker({ maxRetries: 3, baseDelayMs: 2000 }),
     sendSyntheticRetryEvent: vi.fn(),
     drainUsage: vi.fn(),
+    noteCompactionAnnounced: vi.fn(),
+    flushCompactions: vi.fn(),
     runAutoNameOnTurnEnd: vi.fn(),
     emptyActionableGuard: { observe: () => ({ action: "none" }), reset: () => {} },
     connection: { send: vi.fn() },

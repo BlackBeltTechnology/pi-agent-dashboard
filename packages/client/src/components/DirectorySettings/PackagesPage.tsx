@@ -144,6 +144,9 @@ export function PackagesPage({ cwd }: Props) {
 					)}
 				</Banner>
 			)}
+			<p className="mb-2 text-[13px] font-semibold text-[var(--text-primary)]" data-testid="folder-addons-origin">
+				{i18nT("addons.folder.originCounts", { inherited: strip.fromGlobal - strip.turnedOffHere, added: strip.addedHere, off: strip.turnedOffHere }, `Inherited ${strip.fromGlobal - strip.turnedOffHere} · Added here ${strip.addedHere} · Turned off ${strip.turnedOffHere}`)}
+			</p>
 			<FolderStripView strip={strip} />
 			<FolderExplainer />
 			<TabBar tab={tab} onChange={setTab} />

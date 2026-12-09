@@ -120,7 +120,9 @@ describe("worktree dialog model choice", () => {
     delete store[spawnChoiceKey("/repo")];
     setSpawnDefaults({ defaultModel: "anthropic/claude-sonnet-5-5" });
     await mount();
-    expect(within(chip()).getByTestId("model-selector-button").textContent).toContain("anthropic/claude-sonnet-5-5");
+    // Closed trigger shows the model name; provider/id stays as its tooltip (redesign-settings-ux-and-onboarding A7).
+    expect(within(chip()).getByTestId("model-selector-button").textContent).toContain("Sonnet");
+    expect(within(chip()).getByTestId("model-selector-button").querySelector('[title="anthropic/claude-sonnet-5-5"]')).not.toBeNull();
     expect(within(chip()).getByTestId("model-tag").textContent).toBe("default");
   });
 
@@ -131,7 +133,9 @@ describe("worktree dialog model choice", () => {
     openChip();
     fireEvent.click(screen.getByTestId("model-default-entry"));
     expect(getRememberedSpawnChoice("/repo")).toEqual({ thinkingLevel: "high" });
-    expect(within(chip()).getByTestId("model-selector-button").textContent).toContain("anthropic/claude-sonnet-5-5");
+    // Closed trigger shows the model name; provider/id stays as its tooltip (redesign-settings-ux-and-onboarding A7).
+    expect(within(chip()).getByTestId("model-selector-button").textContent).toContain("Sonnet");
+    expect(within(chip()).getByTestId("model-selector-button").querySelector('[title="anthropic/claude-sonnet-5-5"]')).not.toBeNull();
     expect(within(chip()).getByTestId("model-tag").textContent).toBe("default");
   });
 

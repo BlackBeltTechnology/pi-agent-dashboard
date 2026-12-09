@@ -3,17 +3,19 @@
 //     or lazily on the session's first event when `session_start` never ran;
 //   - only degrades: `active` → `refused`, through overlap detection at a turn
 //     epoch (bumped at `before_agent_start` / `turn_start`); never back to `active`;
-//   - the kernel's tools are registered only when `active`: in `session_start`, or on the
+//   - the kernel's tools and the consumer tools handed over through `extension-points.ts`
+//     (`registerTool`) share one lifecycle: they are registered only when `active`: in `session_start`, or on the
 //     lazy first computation when `session_start` never ran (an SDK child created without
 //     `bindExtensions`; pi accepts `registerTool` there and the tool is in that run's
 //     loadout). Refusal removes those that are still the kernel's own (by recorded identity, not by name) from the active set.
 // `ownsTool(name)` compares the current `getAllTools()` entry for `name` with the
 // `{source, path}` recorded right after the kernel registered it (reference
 // equality on the `parameters` object); no package name is matched.
-// See change: context-manager-kernel (tasks 3.6, 4.4).
+// See change: context-manager-kernel (tasks 3.6, 4.4); context-manager-blackhole-fork (task 2.10).
 import { resolveEnabled } from "./config.js";
+import { consumerTools } from "./extension-points.js";
 import { findOverlap, type IdentityCache, type Overlap, sharedIdentityCache, type ToolInfoLike } from "./identity.js";
-import { CONTEXT_TOOL_NAMES, contextToolDefinitions } from "./tools.js";
+import { contextToolDefinitions } from "./tools.js";
 
 export type { ToolInfoLike } from "./identity.js";
 
@@ -47,7 +49,7 @@ interface Session {
   epoch: number;
   epochKey: object | undefined;
   refusal: Overlap | undefined;
-  /** Kernel tool name → `{source, path}` recorded right after `registerTool`. */
+  /** Kernel and consumer tool name → `{source, path}` recorded right after `registerTool`. */
   own: Map<string, { source?: string; path?: string }>;
   pi: KernelPi;
   cache: IdentityCache;
@@ -99,7 +101,7 @@ function refuse(s: Session, ctx: KernelCtx, overlap: Overlap, transition = false
   s.state = "refused";
   s.refusal = overlap;
   const active = s.pi.getActiveTools();
-  const kept = active.filter((name) => !(CONTEXT_TOOL_NAMES.includes(name) && ownsIn(s, name))); // a same-named tool of another extension stays
+  const kept = active.filter((name) => !(s.own.has(name) && ownsIn(s, name))); // a same-named tool of another extension stays
   if (kept.length !== active.length) s.pi.setActiveTools(kept);
   const where = overlap.path ? ` (${overlap.path})` : "";
   if (reported.get(ctx.sessionManager) === "refused") return; // a reload of a session already reported refused
@@ -109,9 +111,9 @@ function refuse(s: Session, ctx: KernelCtx, overlap: Overlap, transition = false
   ctx.ui.notify(`[context-manager] ${message}`, "warning");
 }
 
-/** Register the kernel's tools, activate them if missing, and record each registration identity. */
+/** Register the kernel's tools and the consumer tools, activate them if missing, and record each registration identity. */
 function registerTools(s: Session): void {
-  for (const def of contextToolDefinitions()) {
+  for (const def of [...contextToolDefinitions(), ...consumerTools().map((t) => t.def)]) {
     s.pi.registerTool(def);
     const entry = s.pi.getAllTools().find((t) => t.name === def.name && t.parameters === def.parameters);
     if (entry?.sourceInfo) s.own.set(def.name, { source: entry.sourceInfo.source, path: entry.sourceInfo.path });

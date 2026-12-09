@@ -14,7 +14,7 @@ Files in this directory. One row per source file.
 | `__tests__/ci-affected-selection-contract.test.ts` | Parallel `ci.yml` contract (E30). → see `__tests__/ci-affected-selection-contract.test.ts.AGENTS.md` |
 | `__tests__/client-no-node-subjects-import.test.ts` | Guard: client never imports Node-only `forbidden-subjects`/`canonical-subject`. See change: ask-agent-file-access-in-chat. |
 | `__tests__/config-pi-trust-mirror.test.ts` | #E21: `piTrustMirror` loader defaults + partial merge → see `__tests__/config-pi-trust-mirror.test.ts.AGENTS.md` |
-| `__tests__/credential-encryption-remedy.test.ts` | #E96: every `CREDENTIAL_LOCK_REASONS` entry has a non-empty remedy; `key_missing`/`key_mismatch` name… → see `__tests__/credential-encryption-remedy.test.ts.AGENTS.md` |
+| `__tests__/credential-encryption-remedy.test.ts` | #E96: every `CREDENTIAL_LOCK_REASONS` entry has a non-empty… → see `__tests__/credential-encryption-remedy.test.ts.AGENTS.md` |
 | `__tests__/local-native-abi.test.ts` | N1/N2 `preflightLocalNativeAbi` refuse/accept fixtures. → see `__tests__/local-native-abi.test.ts.AGENTS.md` |
 | `__tests__/loopback-host.test.ts` | #E25 loopback predicate forms. See change: mirror-dashboard-trust-live-remote. |
 | `__tests__/nightly-tests-workflow-contract.test.ts` | Repo-lint for `nightly-tests.yml` (E31). → see `__tests__/nightly-tests-workflow-contract.test.ts.AGENTS.md` |
@@ -26,10 +26,10 @@ Files in this directory. One row per source file.
 | `__tests__/tool-path-resolve.test.ts` | #E24: containment (sibling prefix, equality, probe-free exact hit, fold only when probe says, win32), D6… → see `__tests__/tool-path-resolve.test.ts.AGENTS.md` |
 | `__tests__/ship-it-codeql-wiring.test.ts` | Static wiring guard (#E30): `ship-it` step 4.4 lists the CodeQL baseline-diff check; step 4.4b sits between… → see `__tests__/ship-it-codeql-wiring.test.ts.AGENTS.md` |
 | `__tests__/test-collection-completeness.test.ts` | Every test-bearing `packages/*` collected by root projects or excluded with a reason (E28). → see `__tests__/test-collection-completeness.test.ts.AGENTS.md` |
-| `__tests__/e2e-browser-workflow-contract.test.ts` | Repo-lint contract for `.github/workflows/ci-e2e-browser.yml` (change: stabilize-browser-e2e, #433 part 2). → see `__tests__/e2e-browser-workflow-contract.test.ts.AGENTS.md` |
-| `__tests__/e2e-fixme-guard.test.ts` | Repo-lint: conditional `test.fixme` must link an issue; file-level conditional `test.skip` must link an issue or name a spec-running CI job. → see `__tests__/e2e-fixme-guard.test.ts.AGENTS.md` |
+| `__tests__/e2e-browser-workflow-contract.test.ts` | Repo-lint contract for… → see `__tests__/e2e-browser-workflow-contract.test.ts.AGENTS.md` |
+| `__tests__/e2e-fixme-guard.test.ts` | Repo-lint: conditional `test.fixme` must link an issue… → see `__tests__/e2e-fixme-guard.test.ts.AGENTS.md` |
 | `__tests__/workflow-jobs.ts` | Test helper: line-based GitHub Actions job slicing. Exports `jobIds(yaml)` (2-space keys under column-0… → see `__tests__/workflow-jobs.ts.AGENTS.md` |
-| `__tests__/explore-mockup-adoption-wiring.test.ts` | Repo-lint (test-plan W1–W9): `openspec/config.yaml` has exactly `rules.proposal`+`rules.tasks` (one string… → see `__tests__/explore-mockup-adoption-wiring.test.ts.AGENTS.md` |
+| `__tests__/explore-mockup-adoption-wiring.test.ts` | Repo-lint (test-plan W1–W9): `openspec/config.yaml` has… → see `__tests__/explore-mockup-adoption-wiring.test.ts.AGENTS.md` |
 | `__tests__/ci-publish-imports-workflow-contract.test.ts` | ci.yml post-build publish-imports run contract (X3). → see `__tests__/ci-publish-imports-workflow-contract.test.ts.AGENTS.md` |
 | `__tests__/knip-workflow-contract.test.ts` | CI placement contract for the dead-code oracle (test-plan #X1-#X3). → see `__tests__/knip-workflow-contract.test.ts.AGENTS.md` |
 | `__tests__/publish-workflow-contract.test.ts` | publish.yml lint. → see |
@@ -163,6 +163,7 @@ Files in this directory. One row per source file.
 | `session-meta.ts` | `SessionMeta` sidecar shape + read/write/merge. → see `session-meta.ts.AGENTS.md` |
 | `state-replay.ts` | Synthesizes dashboard `event_forward` messages from persisted pi session entries for post-reconnect chat… → see `state-replay.ts.AGENTS.md` |
 | `stats-extractor.ts` | Extracts `StatsData` (tokensIn/out, cost, turnUsage, optional contextUsage) from a `turn_end` event's… → see `stats-extractor.ts.AGENTS.md` |
+| `sudo-credential.ts` | Sudo prompt constants + clamps (`clampSudoCacheMinutes`, `clampSudoTimeoutMs`, `parseSudoCredentialPrompt`). → see `sudo-credential.ts.AGENTS.md` |
 | `terminal-safe.ts` | `INVISIBLE_OR_SEPARATOR` + `terminalSafe`. → see `terminal-safe.ts.AGENTS.md` |
 | `tls-only-token.ts` | TLS-only bridge token marker. → see `tls-only-token.ts.AGENTS.md` |
 | `tls-status.ts` | Browser-safe wire types of `/api/health.tls`: `TlsGate`, `TlsSourceStatus`, `TlsCertStatus` (held, notAfter… → see `tls-status.ts.AGENTS.md` |

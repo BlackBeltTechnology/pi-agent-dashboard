@@ -123,8 +123,8 @@ test.describe("plugin settings pages (L3)", () => {
   // ── Routing + rail ────────────────────────────────────────────────────────
 
   // (test-plan #F5) — design D8a: exactly one active entry.
-  // `flows`, not `roles`: roles is PROMOTED into the Models group, so its
-  // active entry is `nav-promoted-roles` (change: promote-model-roles-settings).
+  // `flows`, not `roles`: roles is EMBEDDED on Default model & roles (placement embed), so it has no
+  // rail entry (change: settings-plugin-page-placement-seam).
   test("a plugin page marks its nav child active, not the parent", async ({ page }) => {
     await gotoSettings(page, "/settings/plugins/flows");
     const rail = page.getByTestId("settings-nav-rail");
@@ -144,10 +144,10 @@ test.describe("plugin settings pages (L3)", () => {
 
   // (test-plan #F11) — a bookmarked plugin page used to bounce to General.
   test("a deep link survives a hard reload", async ({ page }) => {
-    await gotoSettings(page, "/settings/plugins/roles");
+    await gotoSettings(page, "/settings/plugins/flows");
     await page.reload();
-    await expect(page.getByTestId("plugin-settings-page-roles")).toBeVisible({ timeout: 20_000 });
-    expect(new URL(page.url()).pathname).toBe("/settings/plugins/roles");
+    await expect(page.getByTestId("plugin-settings-page-flows")).toBeVisible({ timeout: 20_000 });
+    expect(new URL(page.url()).pathname).toBe("/settings/plugins/flows");
   });
 
   // (test-plan #F7)
@@ -249,10 +249,10 @@ test.describe("plugin settings pages (L3)", () => {
     await expect(index).toBeVisible();
     await expect(index.getByTestId("plugin-page-chrome")).toHaveCount(0);
 
-    await page.getByTestId("plugin-expand-roles").click();
+    await page.getByTestId("plugin-expand-flows").click();
 
-    await expect(page.getByTestId("plugin-settings-page-roles")).toBeVisible({ timeout: 20_000 });
-    expect(new URL(page.url()).pathname).toBe("/settings/plugins/roles");
+    await expect(page.getByTestId("plugin-settings-page-flows")).toBeVisible({ timeout: 20_000 });
+    expect(new URL(page.url()).pathname).toBe("/settings/plugins/flows");
   });
 
   // (test-plan #F13) — every monorepo claimant declares `tab: "general"`, so

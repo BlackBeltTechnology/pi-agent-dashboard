@@ -1,0 +1,3 @@
+# PiSettingsJsonEditor.tsx — index
+
+Lazy Monaco JSON editor (`language="json"`) for the whole pi `settings.json`; shared `monaco-setup` + dashboard theme. See change: edit-pi-agent-settings. Fills height (min 480), toolbar Format/Validate/Show defaults/Copy path, Monaco markers + error list with Go to line (`pi-settings-json-editor`, `pi-json-frame`). See change: redesign-settings-ux-and-onboarding. (14.2) Now ONLY the Monaco text area: props `{value,onChange,error,cursorRequest}` (`PiSettingsJsonEditorProps` from `PiSettingsJsonPane.tsx`); gutter marker from `error`, focus+cursor from `cursorRequest`; Copy path uses `copyText()`. See change: redesign-settings-ux-and-onboarding.

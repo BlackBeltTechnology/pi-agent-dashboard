@@ -87,12 +87,20 @@ async function mount(settings: Record<string, unknown> = {}, props: Partial<Prop
 
 type R = Awaited<ReturnType<typeof mount>>;
 
-/** Segmented control: click one option (`""` = the Default segment). */
+/** Choice select: pick one option (`""` = the Default option). */
 const pick = (r: R, key: string, value: string) =>
-  fireEvent.click(r.getByTestId(`pi-settings-field-${key}-${value === "" ? "default" : value}`));
+  fireEvent.change(r.getByTestId(`pi-settings-field-${key}`), { target: { value } });
 const setSelect = (r: R, key: string, value: string) =>
   fireEvent.change(r.getByTestId(`pi-settings-field-${key}`), { target: { value } });
 const setText = setSelect;
+/** Text of a row's `?` tooltip (hint, key, default): opens it, reads it, closes it. */
+const tip = (r: R, rowKey: string) => {
+  const btn = r.getByTestId(`pi-settings-row-${rowKey}`).querySelector("[data-testid=settings-help]") as HTMLElement;
+  fireEvent.click(btn);
+  const text = r.getByTestId("settings-help-tip").textContent ?? "";
+  fireEvent.click(btn);
+  return text;
+};
 const isChecked = (r: R, testId: string) => (r.getByTestId(testId) as HTMLInputElement).checked;
 const commit = async (r: R) => {
   await act(async () => {
@@ -119,9 +127,9 @@ describe("PiSettingsPage", () => {
     expect(r.getByTestId("pi-settings-save-status").textContent).toContain("Reloaded 2");
   });
 
-  it("registers under the pi-settings page", async () => {
+  it("registers under the pi page", async () => {
     const r = await mount();
-    expect(r.src().page).toBe("pi-settings");
+    expect(r.src().page).toBe("pi");
   });
 
   it("builds a nested patch and deletes a cleared field with null", async () => {
@@ -154,7 +162,7 @@ describe("PiSettingsPage", () => {
   describe("Form rows", () => {
     it("F2 unset keys show pi's default with no Changed pill; an unknown stored enum value stays selected and is not patched", async () => {
       const r = await mount({ transport: "quic" });
-      expect(r.getByTestId("pi-settings-row-compaction.reserveTokens").textContent).toContain("16,384");
+      expect(tip(r, "compaction.reserveTokens")).toContain("16,384");
       expect(r.queryByTestId("pi-settings-changed-compaction.reserveTokens")).toBeNull();
       expect((r.getByTestId("pi-settings-field-transport") as HTMLSelectElement).value).toBe("quic");
       expect(r.getByTestId("pi-settings-changed-transport")).toBeTruthy();
@@ -164,13 +172,13 @@ describe("PiSettingsPage", () => {
       expect(r.save).toHaveBeenCalledWith({ mode: "form", patch: { steeringMode: "all" }, baseEtag: "etag-1" });
     });
 
-    it("a segmented control marks the selected segment and the default segment shows pi's default", async () => {
+    it("a choice select marks the selected option and the default option shows pi's default", async () => {
       const r = await mount();
-      const def = r.getByTestId("pi-settings-field-steeringMode-default");
-      expect(def.textContent).toMatch(/Default \(one-at-a-time\)/);
-      expect(def.getAttribute("aria-checked")).toBe("true");
+      const sel = r.getByTestId("pi-settings-field-steeringMode") as HTMLSelectElement;
+      expect(sel.options[0].textContent).toMatch(/Default \(one-at-a-time\)/);
+      expect(sel.value).toBe("");
       pick(r, "steeringMode", "all");
-      expect(r.getByTestId("pi-settings-field-steeringMode-all").getAttribute("aria-checked")).toBe("true");
+      expect((r.getByTestId("pi-settings-field-steeringMode") as HTMLSelectElement).value).toBe("all");
       expect(r.getByTestId("pi-settings-changed-steeringMode").textContent).toMatch(/Changed/);
     });
 
@@ -180,12 +188,10 @@ describe("PiSettingsPage", () => {
       const row = r.getByTestId("pi-settings-row-sessionShareDestination");
       expect(r.getByTestId("pi-settings-category-sessions").contains(row)).toBe(true);
       expect(r.getByTestId("pi-settings-category-sessions").querySelector("h3")?.textContent).toContain("Sessions and context");
-      const def = r.getByTestId("pi-settings-field-sessionShareDestination-default");
-      expect(def.textContent).toMatch(/Default \(auto\)/);
-      expect(def.getAttribute("aria-checked")).toBe("true");
-      for (const v of ["auto", "gist", "radius"]) {
-        expect(r.getByTestId(`pi-settings-field-sessionShareDestination-${v}`)).toBeTruthy();
-      }
+      const sel = r.getByTestId("pi-settings-field-sessionShareDestination") as HTMLSelectElement;
+      expect(sel.options[0].textContent).toMatch(/Default \(auto\)/);
+      expect(sel.value).toBe("");
+      expect([...sel.options].map((o) => o.value)).toEqual(expect.arrayContaining(["auto", "gist", "radius"]));
       expect(r.queryByTestId("pi-settings-changed-sessionShareDestination")).toBeNull();
     });
 
@@ -293,7 +299,7 @@ describe("PiSettingsPage", () => {
     it("E48 an unset timeout shows pi's default, not 0, and no Changed marker", async () => {
       const r = await mount();
       expect(field(r, "httpIdleTimeoutMs").value).toBe("");
-      expect(r.getByTestId("pi-settings-row-httpIdleTimeoutMs").textContent).toContain("300,000");
+      expect(tip(r, "httpIdleTimeoutMs")).toContain("300,000");
       expect(r.queryByTestId("pi-settings-changed-httpIdleTimeoutMs")).toBeNull();
     });
 
@@ -320,10 +326,10 @@ describe("PiSettingsPage", () => {
 
     it("E53 hints follow pi 1.5 descriptions", async () => {
       const r = await mount();
-      expect(r.getByTestId("pi-settings-row-compaction.reserveTokens").textContent).toContain(
+      expect(tip(r, "compaction.reserveTokens")).toContain(
         "Free context tokens below which automatic compaction starts",
       );
-      expect(r.getByTestId("pi-settings-row-collapseChangelog").textContent).toContain(
+      expect(tip(r, "collapseChangelog")).toContain(
         "Show a condensed changelog after an update; also condenses extension package changelogs",
       );
     });
@@ -483,7 +489,7 @@ describe("PiSettingsPage", () => {
     expect(save).toHaveBeenCalledTimes(1);
     fireEvent.click(r.getByTestId("pi-settings-reload"));
     await waitFor(() =>
-      expect(r.getByTestId("pi-settings-field-steeringMode-one-at-a-time").getAttribute("aria-checked")).toBe("true"),
+      expect((r.getByTestId("pi-settings-field-steeringMode") as HTMLSelectElement).value).toBe("one-at-a-time"),
     );
     expect(r.queryByTestId("pi-settings-conflict")).toBeNull();
     expect(load).toHaveBeenCalledTimes(2);
@@ -505,7 +511,7 @@ describe("PiSettingsPage", () => {
     const save = vi.fn().mockRejectedValue(new PiSettingsApiError(400, { success: false, error: "x", errors: [{ field: "steeringMode", message: "steeringMode must be one of" }] }));
     const r2 = await mount({}, { save });
     // mount() waits for the mode toggle only; the fields render after load resolves.
-    await waitFor(() => expect(r2.getByTestId("pi-settings-field-steeringMode-all")).toBeTruthy());
+    await waitFor(() => expect(r2.getByTestId("pi-settings-field-steeringMode")).toBeTruthy());
     pick(r2, "steeringMode", "all");
     await commitFails(r2);
     expect(r2.getByTestId("pi-settings-errors").textContent).toContain("steeringMode must be one of");
@@ -521,17 +527,63 @@ describe("PiSettingsPage", () => {
     expect(r.src().isDirty).toBe(true);
   });
 
-  it("F7 mode switch while dirty asks; stay keeps the draft, discard shows the loaded JSON", async () => {
+  // 19.186 AX12 (pase): every failed write is shown on the page and keeps the draft.
+  it("AX12: 409 → conflict notice + Reload from disk, exactly one write; 400/413/503 → errors, draft dirty", async () => {
+    const conflict = vi.fn().mockRejectedValue(new PiSettingsApiError(409, { success: false, error: "stale", etag: "e9", settings: {}, raw: "{}" }));
+    const r = await mount({}, { save: conflict });
+    pick(r, "steeringMode", "all");
+    await commitFails(r);
+    expect(r.getByTestId("pi-settings-conflict").textContent).toMatch(/changed on disk/);
+    expect(r.getByTestId("pi-settings-reload").textContent).toBe("Reload from disk");
+    expect(conflict).toHaveBeenCalledTimes(1);
+    cleanup();
+
+    const bad = vi.fn().mockRejectedValue(new PiSettingsApiError(400, { success: false, error: "x", errors: [{ field: "steeringMode", message: "steeringMode must be one of" }] }));
+    const r400 = await mount({}, { save: bad });
+    await waitFor(() => expect(r400.getByTestId("pi-settings-field-steeringMode")).toBeTruthy());
+    pick(r400, "steeringMode", "all");
+    await commitFails(r400);
+    expect(r400.getByTestId("pi-settings-errors").textContent).toContain("steeringMode must be one of");
+    expect(r400.src().isDirty).toBe(true);
+    cleanup();
+
+    for (const status of [413, 503]) {
+      const save = vi.fn().mockRejectedValue(new PiSettingsApiError(status, { success: false, error: "failed" }));
+      const rx = await mount({}, { save });
+      pick(rx, "steeringMode", "all");
+      await commitFails(rx);
+      expect(rx.getByTestId("pi-settings-error")).toBeTruthy();
+      expect(rx.src().isDirty).toBe(true);
+      cleanup();
+    }
+  });
+
+  // 19.63 AE63 (pase): Autocomplete entries range 3 to 20, boundary values.
+  it.each([["2", true], ["3", false], ["20", false], ["21", true]])("AE63: Autocomplete entries %s → error shown: %s", async (value, invalid) => {
+    const r = await mount();
+    await waitFor(() => expect(r.getByTestId("pi-settings-field-autocompleteMaxVisible")).toBeTruthy());
+    setText(r, "autocompleteMaxVisible", value);
+    if (invalid) {
+      expect(r.getByTestId("pi-settings-error-autocompleteMaxVisible").textContent).toMatch(/3 to 20/);
+      await commitFails(r);
+      expect(r.save).not.toHaveBeenCalled();
+      expect(r.src().isDirty).toBe(true);
+    } else {
+      expect(r.queryByTestId("pi-settings-error-autocompleteMaxVisible")).toBeNull();
+    }
+  });
+
+  it("F7 (retired prompt) switching tabs while dirty never asks and keeps the Form edit", async () => {
     const r = await mount({ a: 1 });
     pick(r, "steeringMode", "all");
     fireEvent.click(r.getByTestId("pi-settings-mode-json"));
-    expect(r.getByTestId("pi-settings-switch-prompt")).toBeTruthy();
-    fireEvent.click(r.getByTestId("pi-settings-switch-stay"));
     expect(r.queryByTestId("pi-settings-switch-prompt")).toBeNull();
-    expect(r.getByTestId("pi-settings-field-steeringMode-all").getAttribute("aria-checked")).toBe("true");
-
+    fireEvent.click(r.getByTestId("pi-settings-mode-form"));
+    expect((r.getByTestId("pi-settings-field-steeringMode") as HTMLSelectElement).value).toBe("all");
+    expect(r.src().isDirty).toBe(true);
+    await act(async () => r.src().reset());
+    expect((r.getByTestId("pi-settings-field-steeringMode") as HTMLSelectElement).value).not.toBe("all");
     fireEvent.click(r.getByTestId("pi-settings-mode-json"));
-    fireEvent.click(r.getByTestId("pi-settings-switch-discard"));
     expect((r.getByTestId("json-editor") as HTMLTextAreaElement).value).toBe(JSON.stringify({ a: 1 }, null, 2));
     expect(r.src().isDirty).toBe(false);
   });
@@ -615,10 +667,11 @@ describe("PiSettingsPage", () => {
     });
   });
 
-  it("states the reload and global-only notes", async () => {
-    const r = await mount();
-    expect(r.getByTestId("pi-settings-reload-note").textContent).toMatch(/reloads running sessions/);
-    expect(r.getByTestId("pi-settings-scope-note").textContent).toMatch(/global file only/);
+  it("states the reload and global-only notes in the page header ? tip", async () => {
+    const { SETTINGS_PAGES } = await import("../settings/pages/registry.js");
+    const help = SETTINGS_PAGES.find((p) => p.id === "pi")?.descriptionHelp;
+    expect(help?.text).toMatch(/Saving reloads running sessions/);
+    expect(help?.text).toMatch(/global file/);
   });
 
   it("starts in JSON mode with a banner when the file is unparseable", async () => {
@@ -684,11 +737,12 @@ describe("PiSettingsPage", () => {
       expect(r.migrate).not.toHaveBeenCalled();
     });
 
-    it("F9 discarding (mode switch) clears the queue", async () => {
+    it("F9 discarding (the Save bar's Discard) clears the queue; a tab switch keeps it", async () => {
       const r = await mount({}, {}, { legacyCredentials: [LEGACY[1]] });
       fireEvent.click(r.getByTestId("pi-settings-legacy-move-openaiApiKey"));
       fireEvent.click(r.getByTestId("pi-settings-mode-json"));
-      fireEvent.click(r.getByTestId("pi-settings-switch-discard"));
+      expect(r.src().isDirty).toBe(true);
+      await act(async () => r.src().reset());
       expect(r.src().isDirty).toBe(false);
       fireEvent.click(r.getByTestId("pi-settings-mode-form"));
       expect(r.queryByTestId("pi-settings-legacy-queued-openaiApiKey")).toBeNull();
@@ -711,13 +765,12 @@ describe("PiSettingsPage", () => {
       expect(migrate).toHaveBeenCalledTimes(1);
       expect(save).toHaveBeenCalledWith({ mode: "form", patch: { steeringMode: "all" }, baseEtag: "etag-2" });
       expect(r.queryByTestId("pi-settings-legacy")).toBeNull();
-      expect(r.getByTestId("pi-settings-field-steeringMode-all").getAttribute("aria-checked")).toBe("true");
+      expect((r.getByTestId("pi-settings-field-steeringMode") as HTMLSelectElement).value).toBe("all");
       expect(r.src().isDirty).toBe(true);
 
       // The JSON baseline is the cleanup snapshot, not the pre-cleanup file.
       fireEvent.click(r.getByTestId("pi-settings-mode-json"));
-      fireEvent.click(r.getByTestId("pi-settings-switch-discard"));
-      expect((r.getByTestId("json-editor") as HTMLTextAreaElement).value).toBe('{\n  "cleaned": true\n}\n');
+      expect(JSON.parse((r.getByTestId("json-editor") as HTMLTextAreaElement).value)).toEqual({ cleaned: true, steeringMode: "all" });
       fireEvent.click(r.getByTestId("pi-settings-mode-form"));
 
       // Retry (after re-entering the edit): the move is not re-sent.
@@ -758,19 +811,24 @@ describe("PiSettingsPage", () => {
   describe("notices (pi 1.7)", () => {
     const NOTICE_KEYS = ["cacheMisses", "cacheWarming", "compactionCosts", "reasoningDrops"].map((k) => `notices.${k}`);
 
-    it("F1 legacy-derived notices count as set, are grouped, and name their source", async () => {
+    it("F1 legacy-derived notices count as set, sit flat in the model card, and name their source", async () => {
       const r = await mount({ showCacheMissNotices: true });
-      const group = r.getByTestId("pi-settings-subgroup-notices");
-      expect(group.getAttribute("role")).toBe("group");
-      expect(group.querySelector("h4")?.textContent).toBe("Notices");
-      expect(r.getByTestId("pi-settings-category-model").contains(group)).toBe(true);
+      // No one-off "Notices" sub-heading: the four rows sit flat in the Model and thinking card.
+      expect(r.queryByTestId("pi-settings-subgroup-notices")).toBeNull();
       for (const key of NOTICE_KEYS) {
+        const row = r.getByTestId(`pi-settings-row-${key}`);
+        expect(r.getByTestId("pi-settings-category-model").contains(row)).toBe(true);
         expect(r.getByTestId(`pi-settings-changed-${key}`)).toBeTruthy();
-        expect(r.getByTestId(`pi-settings-row-${key}`).textContent).toContain("showCacheMissNotices");
+        expect(tip(r, key)).toContain("showCacheMissNotices");
       }
       expect(r.getByTestId("pi-settings-row-notices.cacheMisses").textContent).toContain("Cache misses");
       expect(r.queryByTestId("pi-settings-row-showCacheMissNotices")).toBeNull();
-      expect(r.queryByText("Cache notices")).toBeNull();
+      // The legacy single row is gone; the notice row is labelled "Cache notices" while the
+      // cache-warming MODE row keeps "Cache warming" (two distinct labels, no duplicate).
+      expect(r.getByTestId("pi-settings-row-notices.cacheWarming").textContent).toContain("Cache notices");
+      expect(r.getByTestId("pi-settings-row-cacheWarming").textContent).toContain("Cache warming");
+      expect(r.queryByText("Cache warming")).not.toBeNull();
+      expect(r.getAllByText("Cache warming").length).toBe(1);
 
       fireEvent.click(r.getByTestId("pi-settings-changed-only"));
       for (const key of NOTICE_KEYS) expect(r.getByTestId(`pi-settings-row-${key}`)).toBeTruthy();
@@ -778,9 +836,9 @@ describe("PiSettingsPage", () => {
 
     it("F1 a stored leaf wins over the legacy value and does not name the legacy key", async () => {
       const r = await mount({ showCacheMissNotices: true, notices: { cacheWarming: false } });
-      expect(r.getByTestId("pi-settings-field-notices.cacheWarming-false").getAttribute("aria-checked")).toBe("true");
-      expect(r.getByTestId("pi-settings-row-notices.cacheWarming").textContent).not.toContain("showCacheMissNotices");
-      expect(r.getByTestId("pi-settings-row-notices.cacheMisses").textContent).toContain("showCacheMissNotices");
+      expect((r.getByTestId("pi-settings-field-notices.cacheWarming") as HTMLSelectElement).value).toBe("false");
+      expect(tip(r, "notices.cacheWarming")).not.toContain("showCacheMissNotices");
+      expect(tip(r, "notices.cacheMisses")).toContain("showCacheMissNotices");
     });
 
     it("F2 the form sends only the patched leaf, never the legacy key", async () => {

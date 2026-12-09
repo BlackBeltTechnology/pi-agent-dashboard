@@ -41,7 +41,7 @@ const { createAgentSession, DefaultResourceLoader, SessionManager, SettingsManag
     create(cwd: string, sessionDir: string): unknown;
     open(file: string, sessionDir: string, cwd: string): unknown;
   };
-  SettingsManager: { inMemory(): unknown };
+  SettingsManager: { inMemory(settings?: Record<string, unknown>): unknown };
 };
 
 export { fauxAssistantMessage, fauxToolCall };
@@ -93,6 +93,12 @@ export interface HarnessOptions {
   notify?: (message: string, type?: string) => void;
   /** Reuse an existing root dir (set by `resume()`). */
   root?: string;
+  /** Receives every extension error pi reports (`bindExtensions({ onError })`): `{ extensionPath, event, error }`. */
+  onError?: (error: { extensionPath: string; event: string; error: string }) => void;
+  /** `DefaultResourceLoader` `extensionsOverride` (e.g. a producer child's handler-stripping loader). */
+  extensionsOverride?: (base: { extensions: { handlers: Map<string, unknown[]> }[] }) => unknown;
+  /** Initial pi settings (`SettingsManager.inMemory(settings)`), e.g. `{ compaction: { keepRecentTokens: 1 } }`. */
+  settings?: Record<string, unknown>;
 }
 
 export interface Harness {
@@ -210,13 +216,14 @@ export async function startHarness(opts: HarnessOptions): Promise<Harness> {
     });
   };
 
-  const settingsManager = SettingsManager.inMemory();
+  const settingsManager = SettingsManager.inMemory(opts.settings);
   const resourceLoader = new DefaultResourceLoader({
     cwd,
     agentDir,
     settingsManager,
     extensionFactories: [providerExtension, ...opts.extensionFactories],
     ...(opts.extensionPaths ? { additionalExtensionPaths: opts.extensionPaths } : {}),
+    ...(opts.extensionsOverride ? { extensionsOverride: opts.extensionsOverride } : {}),
     noSkills: true,
     noContextFiles: false,
   });
@@ -237,7 +244,7 @@ export async function startHarness(opts: HarnessOptions): Promise<Harness> {
   });
   session = created.session;
   const live = session;
-  await live.bindExtensions(opts.notify ? { uiContext: silentUi(opts.notify) } : {}); // fires `session_start`
+  await live.bindExtensions({ ...(opts.notify ? { uiContext: silentUi(opts.notify) } : {}), ...(opts.onError ? { onError: opts.onError } : {}) }); // fires `session_start`
 
   const harness: Harness = {
     session: live,

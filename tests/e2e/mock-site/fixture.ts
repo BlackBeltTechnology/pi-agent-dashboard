@@ -18,6 +18,9 @@ export const STEP_MOCK = "2026-10-01-e2e-step";
 export const RING_LAB_MOCK = "2026-09-03-e2e-ring-lab";
 export const LOCATE_MOCK = "2026-09-02-e2e-locate";
 export const DASH_LOCATE_MOCK = "2026-09-01-e2e-dash-locate";
+/** redesign-settings-ux-and-onboarding fixtures: the player (step bar, leaving) and thumbnails. */
+export const PLAYER_MOCK = "2026-10-05-e2e-player";
+export const THUMB_MOCK = "2026-10-06-e2e-thumb";
 /** The F4 pane: the app module focuses an element at module top level (before setup / render). */
 export const EARLY_FOCUS_PANE = `${GUARD_MOCK}/1/proposed`;
 
@@ -382,6 +385,69 @@ const mock: Mock = {
 export default mock;
 `;
 
+
+/**
+ * Player (redesign-settings-ux-and-onboarding test-plan F4-F12, F28, F29, P1).
+ * Frames: 1 seven counter clicks · 2 third step fails · 3 200-char caption, failing step ·
+ * 4 static box the tests grow · 5 ten counter clicks (long enough to leave) · 6 three clicks (pane B) ·
+ * 7 tall static (room to scroll) · 8 two clicks then a `spot` on the part.
+ */
+const PLAYER_SRC = `import { useState } from "react";
+import type { Mock } from "mock-site/kit";
+function Counter() {
+  const [n, setN] = useState(0);
+  return <div><button type="button" data-testid="inc" onClick={() => setN((x) => x + 1)}>inc</button><span data-testid="count">count: {n}</span></div>;
+}
+function Spotty() {
+  const [n, setN] = useState(0);
+  return <div><button type="button" data-testid="a" onClick={() => setN(1)}>a</button> <button type="button" data-testid="b" onClick={() => setN(2)}>b</button><div data-testid="part" style={{ padding: 8 }}>state {n}</div></div>;
+}
+const clicks = (n: number) => Array.from({ length: n }, (_, i) => ({ say: "inc " + (i + 1), target: "inc", act: "click" as const }));
+const LONG = "${"c".repeat(200)}";
+const mock: Mock = {
+  title: "E2E player",
+  category: "Fixture",
+  locate: { page: <Counter />, script: [{ say: "press inc", target: "inc", act: "click" }, { say: "the counter", target: "inc", act: "spot" }] },
+  frames: [
+    { title: "Seven", loop: false, proposed: <Counter />, script: clicks(7) },
+    { title: "Third fails", loop: false, proposed: <Counter />, script: [...clicks(2), { say: "missing", target: "nope", act: "click", timeout: 500 }] },
+    { title: "Long caption", loop: false, proposed: <Counter />, script: [{ say: LONG, target: "nope", act: "click", timeout: 800 }] },
+    { title: "Grower", proposed: <div data-testid="grower" style={{ height: 40 }}>grower</div> },
+    { title: "Long", loop: false, proposed: <Counter />, script: clicks(10) },
+    { title: "Three", loop: false, proposed: <Counter />, script: clicks(3) },
+    { title: "Room", proposed: <div style={{ height: 2500 }}>room</div> },
+    { title: "Spot", loop: false, proposed: <Spotty />, script: [
+      { say: "press a", target: "a", act: "click" },
+      { say: "press b", target: "b", act: "click" },
+      { say: "the part", target: "part", act: "spot" },
+    ] },
+  ],
+};
+export default mock;
+`;
+
+/** Thumbnails (test-plan F14-F19, X3): 1 a tallest step taller than the first state, 2 two counter clicks. */
+const THUMB_SRC = `import { useState } from "react";
+import type { Mock } from "mock-site/kit";
+function Grows() {
+  const [o, setO] = useState(false);
+  return <div><div style={{ height: 120 }}>first state</div><button type="button" data-testid="grow" onClick={() => setO(true)}>grow</button>{o ? <div data-testid="block" style={{ height: 300 }}>block</div> : null}</div>;
+}
+function Counter() {
+  const [n, setN] = useState(0);
+  return <div><button type="button" data-testid="inc" onClick={() => setN((x) => x + 1)}>inc</button><span data-testid="count">count: {n}</span></div>;
+}
+const mock: Mock = {
+  title: "E2E thumb",
+  category: "Fixture",
+  frames: [
+    { title: "Grows", loop: false, proposed: <Grows />, script: [{ say: "grow", target: "grow", act: "click", expect: "block" }] },
+    { title: "Counter", loop: false, proposed: <Counter />, script: [{ say: "one", target: "inc", act: "click" }, { say: "two", target: "inc", act: "click" }] },
+  ],
+};
+export default mock;
+`;
+
 /**
  * Temp project for the mock-site E2E: the package example mock
  * (`packages/mockup-loop/examples/`, never a mock root) + an
@@ -443,6 +509,8 @@ export default {
   w(`mockups/${STAGE_MOCK}/mock.tsx`, STAGE_SRC);
   w(`mockups/${GUARD_MOCK}/mock.tsx`, GUARD_SRC);
   w(`mockups/${STEP_MOCK}/mock.tsx`, STEP_SRC);
+  w(`mockups/${PLAYER_MOCK}/mock.tsx`, PLAYER_SRC);
+  w(`mockups/${THUMB_MOCK}/mock.tsx`, THUMB_SRC);
   w(`mockups/${SOLID_MOCK}/mock.tsx`, "export default { title: 'Solid mock', category: 'Fixture', framework: 'solid', frames: [{ title: 'x', proposed: 'solid' }] };\n");
   w(`mockups/${FIXTURE_MOCK}/mock.tsx`, `import { InlineMessage } from "@app/components/primitives/InlineMessage.tsx";
 import { Fix, Issue, type Mock } from "mock-site/kit";
@@ -490,6 +558,12 @@ const mock: Mock = {
     {
       title: "Phone steps",
       phone: true,
+      steps: [{ label: "one", proposed: <Box t="phone one" /> }, { label: "two", proposed: <Box t="phone two" /> }],
+    },
+    {
+      title: "Phone animated steps",
+      phone: true,
+      play: true,
       steps: [{ label: "one", proposed: <Box t="phone one" /> }, { label: "two", proposed: <Box t="phone two" /> }],
     },
   ],

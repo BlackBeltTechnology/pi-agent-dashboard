@@ -6,17 +6,17 @@ Provide a dashboard settings-panel section for editing the global role→model b
 ## Requirements
 
 ### Requirement: Settings-section registration
-The roles plugin SHALL register its editing UI as a `settings-section` contribution so the dashboard host renders it inside the global settings panel, and SHALL request promotion into the Models nav group under the user-facing name "Model roles" ("Roles" alone reads as access control next to Security/Access).
+The roles plugin SHALL register its editing UI as a `settings-section` contribution and SHALL declare `placement: { kind: "embed", page: "default-model", title: "Roles" }`, so the host renders it as the Roles section of Models › Default model & roles.
 
 #### Scenario: Plugin claims the settings-section slot
 - **WHEN** the dashboard loads plugin manifests
-- **THEN** the `roles` plugin manifest declares a claim with `slot: "settings-section"`, `component: "BuiltInRolesSettings"`, `tab: "general"`, and `nav: { group: "models", label: "Model roles", description: "Pick which model answers each @role. Agents, flows and skills ask for a role, not a model — changing it here re-routes them everywhere." }`
+- **THEN** the `roles` plugin manifest declares a claim with `slot: "settings-section"`, `component: "BuiltInRolesSettings"` and `placement: { kind: "embed", page: "default-model", title: "Roles" }`
 - **AND** the barrel entry exports `BuiltInRolesSettings` under a name matching the manifest `component` field
 
 #### Scenario: Roles appears as Model roles at the top of Settings
-- **WHEN** the roles plugin is installed and enabled and the user opens `/settings`
-- **THEN** the first nav group `Models` SHALL list `Model roles`
-- **AND** selecting it SHALL open `/settings/plugins/roles` with the role editor under the compact chrome
+- **WHEN** the roles plugin is installed and enabled and the user opens `/settings/default-model`
+- **THEN** the page SHALL show a Roles section with the role editor
+- **AND** the rail SHALL list no separate Model roles item
 
 ### Requirement: Global role→model assignment
 The section SHALL list every role from the plugin config and let the user assign a model to each role via the shared model-selector primitive.

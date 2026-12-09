@@ -19,7 +19,7 @@ import { useMemo, useState } from "react";
 import type { ResourceActivationController } from "../../hooks/useResourceActivation.js";
 import type { ResourceScope } from "../../lib/api/resources-api.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
-import { ResourceCard } from "./ResourceCard.js";
+import { ResourceCard, ResourceRow } from "./ResourceCard.js";
 
 const TYPE_TO_KEY = {
   skill: "skills",
@@ -34,11 +34,6 @@ const PROVENANCE_VALUES = ["all", "active", "not-loaded", "loaded-elsewhere"] as
 type ProvenanceFilter = (typeof PROVENANCE_VALUES)[number];
 
 export type ResourceType = keyof typeof TYPE_TO_KEY;
-
-/** Count resources of a type across the given scopes (loose + package-contributed). */
-export function countResources(data: PiResourcesResult, type: ResourceType, scopes: ResourceScope[]): number {
-  return collect(data, type, scopes).length;
-}
 
 interface FlatItem {
   scope: ResourceScope;
@@ -75,9 +70,15 @@ interface Props {
   showScopeFilter: boolean;
   onView: (filePath: string, title: string) => void;
   activation?: ResourceActivationController;
+  /**
+   * `list` renders one card of compact rows (Settings › Library, mock
+   * `settings-library`); `grid` keeps the card grid every other surface uses.
+   * See change: redesign-settings-ux-and-onboarding.
+   */
+  layout?: "grid" | "list";
 }
 
-export function ResourceCardGrid({ data, type, scopes, showScopeFilter, onView, activation }: Props) {
+export function ResourceCardGrid({ data, type, scopes, showScopeFilter, onView, activation, layout = "grid" }: Props) {
   // Toggles write at the SURFACE's scope. The folder surface (which includes
   // `local`) disables a globally-defined resource for this folder only; the
   // global Settings surface writes globally. See change:
@@ -124,7 +125,7 @@ export function ResourceCardGrid({ data, type, scopes, showScopeFilter, onView, 
         </p>
       )}
       <div className="flex items-center gap-3 mb-3">
-        <div className="relative flex-1 max-w-xs">
+        <div className={layout === "list" ? "relative flex-1" : "relative flex-1 max-w-xs"}>
           <Icon path={mdiMagnify} size={0.6} className="absolute left-2 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
           <input
             data-testid="resource-search"
@@ -134,7 +135,7 @@ export function ResourceCardGrid({ data, type, scopes, showScopeFilter, onView, 
             className="w-full pl-7 pr-2 py-1.5 text-xs rounded-lg border border-[var(--border-secondary)] bg-[var(--bg-secondary)] text-[var(--text-primary)]"
           />
         </div>
-        {showProvenance && (
+        {layout !== "list" && showProvenance && (
           <div className="flex gap-0.5 p-0.5 rounded-lg bg-[var(--bg-tertiary)]" data-testid="resource-provenance-filter" role="tablist">
             {PROVENANCE_VALUES.map((p) => (
               <button
@@ -155,7 +156,7 @@ export function ResourceCardGrid({ data, type, scopes, showScopeFilter, onView, 
             ))}
           </div>
         )}
-        {showScopeFilter && (
+        {layout !== "list" && showScopeFilter && (
           <div className="flex gap-0.5 p-0.5 rounded-lg bg-[var(--bg-tertiary)]" data-testid="resource-scope-filter" role="tablist">
             {(["all", "local", "global"] as const).map((s) => (
               <button
@@ -183,6 +184,22 @@ export function ResourceCardGrid({ data, type, scopes, showScopeFilter, onView, 
             ? i18nT("common.noResourcesOfType", { type }, `No ${type} resources.`)
             : i18nT("common.noMatches", undefined, "No matches.")}
         </p>
+      ) : layout === "list" ? (
+        <div className="flex flex-col divide-y divide-[var(--border-secondary)] rounded-lg border border-[var(--border-secondary)] bg-[var(--bg-secondary)]" data-testid="resource-list">
+          {filtered.map((it) => (
+            <ResourceRow
+              key={`${it.scope}:${it.packageSource ?? "loose"}:${it.resource.filePath}`}
+              resource={it.resource}
+              scope={it.scope}
+              toggleScope={toggleScope}
+              packageName={it.packageName}
+              packageSource={it.resource.packageSource ?? it.packageSource}
+              sessionCwd={data.contributingSession?.differsFromFolder ? data.contributingSession.cwd : undefined}
+              onView={() => onView(it.resource.filePath, it.resource.name)}
+              activation={activation}
+            />
+          ))}
+        </div>
       ) : (
         <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(288px, 1fr))" }}>
           {filtered.map((it) => (

@@ -1,13 +1,15 @@
 // Shared fixtures of the chassis suites: the flag-on environment (temp HOME/cwd,
 // `PI_CONTEXT_MANAGER=1`, `console.warn` spy) and a fake extension that binds
 // consumers for an owner at its `session_start`, like kb-extension will.
-// See change: context-manager-kernel (task 5.1).
+// `oldPackageExtension` makes a session `refused`.
+// See change: context-manager-kernel (task 5.1); context-manager-blackhole-fork (group 2).
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, type MockInstance, vi } from "vitest";
 import { bindConsumers, type Consumer } from "../../chassis.js";
 import { createKernel } from "../../extension.js";
+import { resetExtensionPoints } from "../../extension-points.js";
 import { type FakeExtension, fromPiFactory } from "./fake-pi.js";
 
 export interface KernelEnv {
@@ -23,6 +25,7 @@ export function useKernelEnv(): KernelEnv {
   let prevHome: string | undefined;
   let prevEnv: string | undefined;
   beforeEach(() => {
+    resetExtensionPoints();
     env.home = mkdtempSync(join(tmpdir(), "cm-chassis-home-"));
     env.cwd = mkdtempSync(join(tmpdir(), "cm-chassis-cwd-"));
     env.loadDir = mkdtempSync(join(tmpdir(), "cm-chassis-load-"));
@@ -33,6 +36,7 @@ export function useKernelEnv(): KernelEnv {
     env.warn = vi.spyOn(console, "warn").mockImplementation(() => {});
   });
   afterEach(() => {
+    resetExtensionPoints();
     vi.restoreAllMocks();
     if (prevHome === undefined) delete process.env.HOME;
     else process.env.HOME = prevHome;
@@ -45,6 +49,14 @@ export function useKernelEnv(): KernelEnv {
 
 /** The kernel as a fake extension (flag resolved at load for `loadDir`). */
 export const kernelExtension = (loadDir: string): FakeExtension => fromPiFactory("kernel", createKernel({ loadCwd: loadDir }));
+
+/** A fake extension standing in for an installed old context package: its tool makes the kernel refuse the session. */
+export const oldPackageExtension = (): FakeExtension => ({
+  name: "old-package",
+  sourceInfo: { source: "npm:context-mode@1.0.0" },
+  factory: (pi) =>
+    (pi as unknown as { registerTool: (t: unknown) => void }).registerTool({ name: "ctx_execute", description: "x", parameters: {} }),
+});
 
 /** A fake extension that binds `consumers` for `owner` at every `session_start` (so `/reload` re-binds). */
 export const binder = (owner: string, consumers: () => readonly Consumer[]): FakeExtension => ({

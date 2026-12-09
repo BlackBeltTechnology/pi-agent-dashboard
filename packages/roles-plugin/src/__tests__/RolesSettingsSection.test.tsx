@@ -37,7 +37,19 @@ import {
  * data-testid that matches the test expectations of the old inline picker
  * (`roles-model-option-<provider>/<id>`). onSelect fires with the full label.
  */
-function MockModelSelector({ models, onSelect }: UiModelSelectorProps) {
+function MockModelSelector({ models, onSelect, current, placeholder, clearLabel, onClear }: UiModelSelectorProps) {
+  // A role ROW renders the chip (clearLabel set): show its face only, so option ids stay unique to
+  // the open editor's picker. See change: settings-plugin-page-placement-seam.
+  if (clearLabel) {
+    return (
+      <span data-testid="mock-model-chip">
+        {current ?? placeholder}
+        <button type="button" data-testid="mock-model-chip-clear" onClick={() => onClear?.()}>
+          {clearLabel}
+        </button>
+      </span>
+    );
+  }
   return (
     <div data-testid="mock-model-selector">
       {(models ?? []).map((m) => {
@@ -151,11 +163,12 @@ describe("BuiltInRolesSettings", () => {
       models: [],
     });
     const { getByTestId, queryByTestId } = render(wrap(<BuiltInRolesSettings />));
-    // Setup banner shown; legacy pi-flows empty-state gone.
-    expect(getByTestId("roles-settings-setup-banner").textContent).toContain("set up now");
+    // Calm unassigned note shown (no warning banner); legacy pi-flows empty-state gone.
+    expect(getByTestId("roles-settings-unassigned-note").textContent).toContain("uses the Default model");
     expect(queryByTestId("roles-settings-empty")).toBeNull();
-    // Default rows render, each with the unassigned "No model assigned" pill.
-    expect(getByTestId("roles-row-fast").textContent).toContain("No model assigned");
+    // Default rows render; an unassigned role's Select says "Use default model".
+    expect(getByTestId("roles-select-fast").getAttribute("data-value")).toBe("");
+    expect(getByTestId("roles-select-fast").textContent).toContain("Use default model");
     expect(getByTestId("roles-row-planning")).toBeTruthy();
   });
 
@@ -170,16 +183,16 @@ describe("BuiltInRolesSettings", () => {
       models: [],
     });
     const { getByTestId, queryByTestId } = render(wrap(<BuiltInRolesSettings />));
-    // Added role appears as an empty slot.
-    expect(getByTestId("roles-row-review").textContent).toContain("No model assigned");
+    // Added role appears as an empty slot (no model → the Select keeps the default).
+    expect(getByTestId("roles-select-review").getAttribute("data-value")).toBe("");
     // Removed default (vision) is absent.
     expect(queryByTestId("roles-row-vision")).toBeNull();
   });
 
-  it("hides the setup banner once a role has an assigned model", () => {
+  it("hides the unassigned note once a role has an assigned model", () => {
     seedConfig(sampleConfig);
     const { queryByTestId } = render(wrap(<BuiltInRolesSettings />));
-    expect(queryByTestId("roles-settings-setup-banner")).toBeNull();
+    expect(queryByTestId("roles-settings-unassigned-note")).toBeNull();
   });
 
   it("renders preset row + role grid when config is populated", () => {
@@ -966,7 +979,7 @@ describe("the naming role", () => {
   it("F1: the row shows the assigned naming model", () => {
     seedConfig(namingConfig({ naming: "openai/gpt-namer", fast: "deepseek/flash" }));
     const { getByTestId } = render(wrap(<BuiltInRolesSettings />));
-    expect(getByTestId("roles-row-naming").textContent).toContain("gpt-namer");
+    expect(getByTestId("roles-select-naming").getAttribute("data-value")).toBe("openai/gpt-namer");
   });
 
   it("F2: assigning writes through `role_set` — no new preference field", async () => {
@@ -991,7 +1004,9 @@ describe("the naming role", () => {
     // to assign a model. Unassigned must read as an empty, fillable slot — not
     // as "auto-naming is off".
     expect(row.textContent).toContain("@naming");
-    expect(row.textContent).toContain("No model assigned");
+    const select = getByTestId("roles-select-naming");
+    expect(select.getAttribute("data-value")).toBe("");
+    expect(select.textContent).toContain("Use default model");
     // Clicking it must open the picker scoped to `naming`.
     fireEvent.click(row);
     expect(getByTestId("roles-model-picker")).toBeTruthy();
@@ -1013,12 +1028,12 @@ describe("the naming role", () => {
   it("F6: a preset load that drops `naming` is reflected as unassigned", () => {
     seedConfig(namingConfig({ naming: "openai/gpt-namer", fast: "deepseek/flash" }));
     const { getByTestId } = render(wrap(<BuiltInRolesSettings />));
-    expect(getByTestId("roles-row-naming").textContent).toContain("gpt-namer");
+    expect(getByTestId("roles-select-naming").getAttribute("data-value")).toBe("openai/gpt-namer");
 
     // A preset replaces the roles map wholesale; the row must show the
     // reversion rather than keep displaying a model that no longer applies.
     seedConfig(namingConfig({ naming: "", fast: "deepseek/flash" }));
-    expect(getByTestId("roles-row-naming").textContent).not.toContain("gpt-namer");
+    expect(getByTestId("roles-select-naming").getAttribute("data-value")).toBe("");
   });
 });
 
@@ -1097,7 +1112,7 @@ describe("BuiltInRolesSettings — retro-ux presentation", () => {
     expect(r.getByTestId("roles-used-by-architect").textContent).not.toMatch(/\((detached|dangling)\)/);
   });
 
-  it("E17: pills render RoleRef; an unassigned pill shows 'No model assigned' and still opens the picker", () => {
+  it("E17: rows show @role + level and a Select; an unassigned row reads 'Use default model' and still opens the picker", () => {
     seedConfig({
       roles: { fast: "anthropic/claude-3-7-sonnet:low", research: "" },
       presets: [],
@@ -1106,11 +1121,11 @@ describe("BuiltInRolesSettings — retro-ux presentation", () => {
     });
     const r = render(wrap(<BuiltInRolesSettings />));
     const fast = r.getByTestId("roles-row-fast");
-    expect(fast.querySelector("[data-role-ref-token]")?.textContent).toBe("@fast");
+    expect(fast.textContent).toContain("@fast");
     expect(fast.querySelector("[data-role-ref-level]")?.textContent).toContain("low");
-    expect(fast.textContent).toContain("anthropic/claude-3-7-sonnet");
+    expect(r.getByTestId("roles-select-fast").getAttribute("data-value")).toBe("anthropic/claude-3-7-sonnet");
     const research = r.getByTestId("roles-row-research");
-    expect(research.textContent).toContain("No model assigned");
+    expect(r.getByTestId("roles-select-research").textContent).toContain("Use default model");
     expect(r.container.textContent).not.toContain("+ Add model");
     fireEvent.click(research);
     expect(r.getByTestId("roles-model-picker")).toBeTruthy();
@@ -1128,10 +1143,9 @@ describe("BuiltInRolesSettings — retro-ux presentation", () => {
     cleanup();
     seedConfig({ roles: { fast: "" }, presets: [], activePreset: null, models: [], builtinRoleNames: ["fast"] });
     const s = render(wrap(<BuiltInRolesSettings />));
-    const banner = s.getByTestId("roles-settings-setup-banner");
-    expect(banner.textContent).toContain("No roles have been set up — set up now");
-    expect(banner.className).toContain("--severity-warning-bg");
-    expect(banner.querySelector("svg")).toBeTruthy();
+    const banner = s.getByTestId("roles-settings-unassigned-note");
+    expect(banner.textContent).toContain("Every role uses the Default model");
+    expect(banner.className).toContain("--text-secondary");
     expect(s.container.innerHTML).not.toContain("--accent-warning");
     const heading = s.getByTestId("roles-group-builtin").firstElementChild as HTMLElement;
     expect(heading.className).toContain("text-[12px]");

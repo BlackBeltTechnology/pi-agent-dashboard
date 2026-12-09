@@ -12,6 +12,8 @@ Files in this directory. One row per source file.
 | `__tests__/btw-routing.test.ts` | Routing step 8b through the real command handler (E1–E5, E7–E9, E15, X13). See change: add-btw-side-thread. |
 | `__tests__/btw-seed-sizing.test.ts` | Context copy, safe cut, bounded size (E20–E28, E46–E50, X12). See change: add-btw-side-thread. |
 | `__tests__/claude-compat.test.ts` | Shared compat rewrite: #E1 guards, #E2 anchored match, #E3 idempotence, #E4 other contributions kept, #X3… → see `__tests__/claude-compat.test.ts.AGENTS.md` |
+| `__tests__/compaction-announce.budget.test.ts` | #P2 budget lane: `turn_start` peek + flush p95 < 0.5 ms on 2,000 entries, no new entry (1,000 events). See change: context-manager-blackhole-fork. |
+| `__tests__/compaction-announce.test.ts` | #E43–#E49: real forwarders + shutdown + `UsageDrain` + replay; synthesized `session_compact` before `turn_start` / `agent_settled` (and follow-up send) / `session_unregister`; announced-id dedupe (real event, peek+drain, reconnect replay, `/tree`); bridge.ts wiring pins. See change: context-manager-blackhole-fork. |
 | `__tests__/credential-guard-wiring.test.ts` | E48 default-on (no config import), E53 guard beats gate-off / grant / YOLO with 0 gate prompts, E54… → see `__tests__/credential-guard-wiring.test.ts.AGENTS.md` |
 | `__tests__/credential-guard.test.ts` | E49–E52, E55–E63, X15, X16: path tools × protected targets, symlink, grep dir rule, missing path = cwd,… → see `__tests__/credential-guard.test.ts.AGENTS.md` |
 | `__tests__/eventbus-rpc-probe-not-forwarded.test.ts` | Pins that RPC probe channels (`flow:list-flows`, `roles:*`, `model:resolve`, `ui:list-modules`…) never reach… → see `__tests__/eventbus-rpc-probe-not-forwarded.test.ts.AGENTS.md` |
