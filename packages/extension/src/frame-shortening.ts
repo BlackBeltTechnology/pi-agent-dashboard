@@ -11,7 +11,8 @@
  * Only plain objects, arrays and strings are walked; other values are opaque.
  * The envelope (`type`, `sessionId`, `replay`, `event.eventType`,
  * `event.timestamp`) is never touched. Size is tracked by byte accounting
- * against the measured original, confirmed by at most two serializations.
+ * (UTF-8 + JSON escape overhead) against the measured original, confirmed by
+ * at most two serializations.
  *
  * See change: bound-bridge-event-payloads (design D2).
  */
@@ -58,10 +59,33 @@ interface Pass {
 const At = { Root: 0, Message: 1, Other: 2 } as const;
 type At = (typeof At)[keyof typeof At];
 
+const NEEDS_ESCAPE = /[\u0000-\u001f"\\\ud800-\udfff]/;
+
+/**
+ * Serialized size of `s` inside a JSON string (quotes excluded): UTF-8 bytes
+ * plus escape overhead, so byte accounting tracks the real saving.
+ */
+function jsonStringBytes(s: string): number {
+  const bytes = Buffer.byteLength(s, "utf8");
+  if (!NEEDS_ESCAPE.test(s)) return bytes;
+  let extra = 0;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (c === 0x22 || c === 0x5c || c === 0x08 || c === 0x09 || c === 0x0a || c === 0x0c || c === 0x0d) extra += 1;
+    else if (c < 0x20) extra += 5; // \u00XX (6) vs 1 raw byte
+    else if (c >= 0xd800 && c <= 0xdbff && i + 1 < s.length) {
+      const n = s.charCodeAt(i + 1);
+      if (n >= 0xdc00 && n <= 0xdfff) i++; // valid pair: 4 UTF-8 bytes, no escape
+      else extra += 3; // lone surrogate: \uXXXX (6) vs 3 replacement bytes
+    } else if (c >= 0xd800 && c <= 0xdfff) extra += 3;
+  }
+  return bytes + extra;
+}
+
 function cutText(s: string, pass: Pass): string {
   const bytes = Buffer.byteLength(s, "utf8");
   const cut = `${s.slice(0, TEXT_PREFIX_CHARS)}…[${bytes} bytes truncated by bridge frame cap]`;
-  pass.removed += bytes - Buffer.byteLength(cut, "utf8");
+  pass.removed += jsonStringBytes(s) - jsonStringBytes(cut);
   return cut;
 }
 
@@ -69,13 +93,13 @@ function cutText(s: string, pass: Pass): string {
 function emptyImage(b: Plain, pass: Pass): Plain | undefined {
   const flag = b.imageTruncated === true ? 0 : TRUNC_FLAG_BYTES;
   if (typeof b.data === "string" && b.data.length > 0 && (b.type === "image" || isBase64DataCarrier(b))) {
-    pass.removed += Buffer.byteLength(b.data, "utf8") - flag;
+    pass.removed += jsonStringBytes(b.data) - flag;
     return { ...b, data: "", imageTruncated: true };
   }
   if (b.type === "image" && isPlainObject(b.source)) {
     const src = b.source;
     if (typeof src.data === "string" && src.data.length > 0) {
-      pass.removed += Buffer.byteLength(src.data, "utf8") - flag;
+      pass.removed += jsonStringBytes(src.data) - flag;
       return { ...b, source: { ...src, data: "" }, imageTruncated: true };
     }
   }

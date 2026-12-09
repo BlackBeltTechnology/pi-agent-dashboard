@@ -184,6 +184,18 @@ describe("withhold (bridge-frame-size-limit)", () => {
 });
 
 describe("frame_oversize report", () => {
+  it("E30b: a shortened frame in a batch sendIfOpen rejects is reported as withheld", () => {
+    const blob = "x".repeat(70 * MiB);
+    const core = fwd("turn_end", { blob });
+    const plugin = fwd("subagent_update", { blob }, { pluginId: "subagents" });
+    const { cm, ws } = mk({ outboundFilter: (m) => ((m as { type?: string }).type === "anything" ? [core, plugin] : [m]) });
+    ws().open();
+    expect(cm.sendIfOpen({ type: "anything" })).toBe(false);
+    expect(parsed(ws()).filter((m) => m.type === "event_forward")).toHaveLength(0);
+    const turnEnd = reports(ws()).find((r) => r.detail.includes("eventType=turn_end"));
+    expect(turnEnd?.detail).toContain("sent=withheld");
+  });
+
   it("E31: diagnostic for a shortened event", () => {
     const { cm, ws } = mk();
     ws().open();

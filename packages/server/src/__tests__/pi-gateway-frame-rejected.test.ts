@@ -39,8 +39,8 @@ afterEach(async () => {
   vi.restoreAllMocks();
   for (const s of sockets.splice(0)) s.terminate();
   gateway?.stop();
+  await gateway?.stopped();
   gateway = null;
-  await wait(20);
   fs.rmSync(tmp, { recursive: true, force: true });
 });
 

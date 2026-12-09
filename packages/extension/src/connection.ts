@@ -286,6 +286,17 @@ interface FrameOversizeReport {
   sent: number | "withheld";
 }
 
+/** One over-cap frame's handling, before aggregation into a {@link FrameOversizeReport}. */
+interface FrameOutcome {
+  type: string;
+  eventType: string;
+  sessionId: string | undefined;
+  /** Measured original size; `undefined` when serializing threw. */
+  bytes: number | undefined;
+  stage: string;
+  sent: number | "withheld";
+}
+
 /** A serialized outbound frame; `type` is read once at send time, never re-parsed. */
 interface BufferedFrame {
   data: string;
@@ -629,12 +640,22 @@ export class ConnectionManager {
     try {
       // All or nothing: every frame passes the cap before any is written.
       // See change: bound-bridge-event-payloads (D2).
+      // Over-cap outcomes are recorded only once the batch verdict is known:
+      // a frame prepared for a batch that is then rejected was withheld.
       const out: string[] = [];
+      const outcomes: FrameOutcome[] = [];
+      let rejected = false;
       for (const frame of this.outbound(message)) {
-        const data = this.capFrame(frame);
-        if (data === undefined) return false;
-        out.push(data);
+        const r = this.capFrame(frame);
+        if (r.outcome) outcomes.push(r.outcome);
+        if (r.data === undefined) {
+          rejected = true;
+          break;
+        }
+        out.push(r.data);
       }
+      for (const o of outcomes) this.recordFrameOversize(rejected ? { ...o, sent: "withheld" } : o);
+      if (rejected) return false;
       for (const data of out) this.ws.send(data);
       return true;
     } catch {
@@ -646,8 +667,9 @@ export class ConnectionManager {
 
   send(message: unknown): void {
     for (const frame of this.outbound(message)) {
-      const data = this.capFrame(frame);
-      if (data !== undefined) this.sendOne(data, ConnectionManager.frameType(frame));
+      const r = this.capFrame(frame);
+      if (r.outcome) this.recordFrameOversize(r.outcome);
+      if (r.data !== undefined) this.sendOne(r.data, ConnectionManager.frameType(frame));
     }
     this.flushFrameReports();
   }
@@ -656,11 +678,11 @@ export class ConnectionManager {
    * Serialize `frame` and enforce the 64 MiB frame cap: the string to write,
    * or `undefined` when the frame is withheld. Never throws. Over-cap routing:
    * core `event_forward` → staged shortening; `transcript_chunk` → a refused
-   * chunk; plugin `event_forward` and every other type → withheld. Each case is
-   * recorded as a pending `frame_oversize` report.
+   * chunk; plugin `event_forward` and every other type → withheld. Each case
+   * returns an `outcome` the caller records as a pending `frame_oversize` report.
    * See change: bound-bridge-event-payloads (D2, D4).
    */
-  private capFrame(frame: unknown): string | undefined {
+  private capFrame(frame: unknown): { data?: string; outcome?: FrameOutcome } {
     let data: string | undefined;
     let threw: unknown;
     try {
@@ -668,26 +690,28 @@ export class ConnectionManager {
     } catch (err) {
       threw = err;
     }
-    if (data !== undefined && !exceedsCap(data)) return data;
+    if (data !== undefined && !exceedsCap(data)) return { data };
     const bytes = data === undefined ? undefined : Buffer.byteLength(data, "utf8");
     data = undefined; // release the over-cap string before shortening
     const f = (frame ?? {}) as Record<string, unknown>;
     const type = ConnectionManager.frameType(frame);
     const ev = f.event as { eventType?: unknown } | undefined;
     const eventType = typeof ev?.eventType === "string" ? ev.eventType : "-";
-    const record = (stage: string, sent: number | "withheld") =>
-      this.recordFrameOversize(type, eventType, typeof f.sessionId === "string" ? f.sessionId : undefined, bytes, stage, sent);
+    const outcome = (stage: string, sent: number | "withheld"): FrameOutcome => ({
+      type,
+      eventType,
+      sessionId: typeof f.sessionId === "string" ? f.sessionId : undefined,
+      bytes,
+      stage,
+      sent,
+    });
 
     // Circular / BigInt cannot be shortened; only a string-length overflow can.
     const shortenable = threw === undefined || threw instanceof RangeError;
     if (type === "event_forward" && f.pluginId === undefined && shortenable) {
       const r = shortenCoreFrame(f, bytes);
-      if (r.verdict === "shortened") {
-        record(String(r.stage), r.bytes);
-        return r.data;
-      }
-      record("5", "withheld");
-      return undefined;
+      if (r.verdict === "shortened") return { data: r.data, outcome: outcome(String(r.stage), r.bytes) };
+      return { outcome: outcome("5", "withheld") };
     }
     if (type === "transcript_chunk") {
       const { entries: _entries, ...rest } = f;
@@ -699,23 +723,14 @@ export class ConnectionManager {
           reason: `chunk of ${bytes ?? "unserializable"} bytes exceeds the bridge frame cap of ${FRAME_CAP_BYTES} bytes`,
         },
       });
-      record("-", Buffer.byteLength(refused, "utf8"));
-      return refused;
+      return { data: refused, outcome: outcome("-", Buffer.byteLength(refused, "utf8")) };
     }
-    record("-", "withheld");
-    return undefined;
+    return { outcome: outcome("-", "withheld") };
   }
 
   private frameReports = new Map<string, FrameOversizeReport>();
 
-  private recordFrameOversize(
-    type: string,
-    eventType: string,
-    sessionId: string | undefined,
-    bytes: number | undefined,
-    stage: string,
-    sent: number | "withheld",
-  ): void {
+  private recordFrameOversize({ type, eventType, sessionId, bytes, stage, sent }: FrameOutcome): void {
     const key = `${type}\u0000${eventType}`;
     const prev = this.frameReports.get(key);
     const maxBytes =

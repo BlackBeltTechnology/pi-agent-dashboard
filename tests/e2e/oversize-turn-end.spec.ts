@@ -32,7 +32,10 @@ test.describe("oversize turn_end", () => {
     await expect(page.getByText("No messages yet")).toHaveCount(0);
 
     // grep in the container: server.log can exceed execFileSync's default buffer.
-    const hits = inContainer('grep -E "frame rejected|Max payload" "$HOME/.pi/dashboard/server.log" 2>/dev/null || true');
+    // An unreadable log fails the test (non-zero exit); grep's "no match" (1) is clean.
+    const hits = inContainer(
+      'f="$HOME/.pi/dashboard/server.log"; test -r "$f" || exit 2; grep -E "frame rejected|Max payload" "$f"; [ $? -le 1 ]',
+    );
     expect(hits.trim()).toBe("");
   });
 });

@@ -84,6 +84,20 @@ describe("shortenCoreFrame", () => {
     }
   });
 
+  it("E16b: stage-2 savings count JSON escaping, so a content image is not emptied needlessly", () => {
+    const contentImg = b64(10 * MiB);
+    const frame = frameOf("message_end", {
+      message: {
+        role: "toolResult",
+        content: [{ type: "image", data: contentImg, mimeType: "image/png" }],
+        details: { log: "\u0000".repeat(12 * MiB) },
+      },
+    });
+    const r = shortened(frame);
+    expect(r.stage).toBe(2);
+    expect(r.frame.event.data.message.content[0].data).toBe(contentImg);
+  });
+
   it("E17: emptied image blocks follow the server store's truncation contract", () => {
     const frame = frameOf("tool_execution_end", {
       result: { content: [{ type: "text", text: "a" }, { type: "image", data: b64(70 * MiB), mimeType: "image/png" }] },
