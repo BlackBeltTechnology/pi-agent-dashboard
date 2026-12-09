@@ -145,6 +145,8 @@ export function mockSite(options) {
     { id: "light", label: "Light", attrs: { "data-theme": "light" } },
   ];
   const current = () => discoverMocks(projectRoot);
+  /** Mock dirs the virtual module last listed (open or closed): an `unlinkDir` above one reloads. */
+  let served = new Set(/** @type {string[]} */ ([]));
   const thumbIndex = createThumbIndex({ dir: thumbDir(projectRoot), themes: themes.filter((t) => !t.system).map((t) => t.id) });
   const rootId = rootIdOf(projectRoot);
   const cacheDir = cacheDirOf(projectRoot);
@@ -192,6 +194,8 @@ export function mockSite(options) {
           include: [...fw.include, ...peers],
         },
         server: {
+          // Archived changes are never watched (243 MB of history on a big repo); see change: mock-site-load-budget (D3).
+          watch: { ignored: ["**/openspec/changes/archive", "**/openspec/changes/archive/**"] },
           host: lan ? "0.0.0.0" : "127.0.0.1",
           ...(options.port ? { port: options.port, strictPort: true } : {}),
           fs: {
@@ -221,29 +225,42 @@ export function mockSite(options) {
       if (id === "\0" + V_CONFIG) return `export const MOCK_CONFIG = ${JSON.stringify({ title: options.title ?? "Mocks", themes })};`;
       if (id === "\0" + V_APP) return appFile ? `export * from ${JSON.stringify(appFile)};` : "export const setup = undefined;\nexport const Providers = (p) => p.children;\n";
       if (id === "\0" + V_MOCKS) {
+        // Only OPEN mocks are imported; decided ones are listed by id / status / note (change: mock-site-load-budget, D1).
         const { mocks, errors } = current();
-        const imports = mocks.map((m, i) => `import m${i} from ${JSON.stringify(m.file)};`).join("\n");
-        const list = mocks.map((m, i) => `{ id: ${JSON.stringify(m.id)}, mock: m${i} }`).join(",\n  ");
-        return `${imports}\nexport const MOCKS = [\n  ${list}\n];\nexport const ERRORS = ${JSON.stringify(errors)};\n`;
+        const { decisions } = readDecisions(mocks);
+        served = new Set(mocks.map((m) => m.dir));
+        const open = mocks.filter((m) => !decisions[m.id]);
+        const closed = mocks.filter((m) => decisions[m.id]).map((m) => {
+          const d = decisions[m.id];
+          return { id: m.id, status: d.status, by: d.by, ...(d.note ? { note: d.note } : {}) };
+        });
+        const imports = open.map((m, i) => `import m${i} from ${JSON.stringify(m.file)};`).join("\n");
+        const list = open.map((m, i) => `{ id: ${JSON.stringify(m.id)}, mock: m${i} }`).join(",\n  ");
+        return `${imports}\nexport const MOCKS = [\n  ${list}\n];\nexport const CLOSED = ${JSON.stringify(closed)};\nexport const ERRORS = ${JSON.stringify(errors)};\n`;
       }
       return null;
     },
     /** @param {any} srv */
     configureServer(srv) {
       for (const r of [mockupsDir, path.join(projectRoot, "openspec", "changes"), ...mockRoots(projectRoot)]) if (fs.existsSync(r)) srv.watcher.add(r);
+      /** The mock set changed (a mock or decision added / removed, a dir gone): re-import and reload open tabs. */
+      const reload = () => {
+        const mod = srv.moduleGraph.getModuleById("\0" + V_MOCKS);
+        if (mod) srv.moduleGraph.invalidateModule(mod);
+        srv.ws.send({ type: "full-reload" });
+      };
       /** @param {string} f */
       const onFs = (f) => {
         const name = path.basename(f);
         if (!f.startsWith(projectRoot) || f.includes(`${path.sep}archive${path.sep}`) || f.includes(`${path.sep}node_modules${path.sep}`)) return;
-        if (name === "decision.json") srv.ws.send({ type: "custom", event: "mock:decisions" });
-        if (name === "mock.tsx") {
-          const mod = srv.moduleGraph.getModuleById("\0" + V_MOCKS);
-          if (mod) srv.moduleGraph.invalidateModule(mod);
-          srv.ws.send({ type: "full-reload" });
-        }
+        if (name === "decision.json" || name === "mock.tsx") reload();
       };
       srv.watcher.on("add", onFs);
       srv.watcher.on("unlink", onFs);
+      // A moved / deleted change or mock dir may be reported as the directory only.
+      srv.watcher.on("unlinkDir", (/** @type {string} */ d) => {
+        if ([...served].some((m) => m === d || m.startsWith(d + path.sep))) reload();
+      });
       srv.watcher.on("change", (/** @type {string} */ f) => { if (path.basename(f) === "decision.json") onFs(f); });
 
       srv.middlewares.use(`${base}__mock/decisions`, (/** @type {any} */ _req, /** @type {any} */ res) => {

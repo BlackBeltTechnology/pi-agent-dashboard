@@ -38,6 +38,7 @@ import { Icon } from "@mdi/react";
 import { createContext, type ReactNode, useContext, useEffect, useId, useRef, useState } from "react";
 import { useRuntimeT } from "./plugin-context.js";
 import { copyText } from "./secure-context.js";
+import { SettingsHelpTip } from "./settings-menu-parts.js";
 
 /** `default` = value comes from the built-in default; `changed` = overridden. */
 export type SettingsFieldState = "default" | "changed";
@@ -677,11 +678,21 @@ export function SettingsActionError({
   );
 }
 
-/** Collapsible group: 14 px semibold summary, ≥ 44 px tall, visible focus ring. */
+/**
+ * Group of settings. `collapsible` (default `true`) renders a `<details>`: 14 px semibold summary, ≥ 44 px
+ * tall, visible focus ring. `collapsible={false}` renders a plain header row instead — title, an optional
+ * `help` tip and `actions` — with no `<summary>`, so no interactive element nests in one. `help` and
+ * `actions` render only in that non-collapsible header.
+ * See change: redesign-kb-folder-page-and-stale-resolver (design D2).
+ */
 export function SettingsGroup({
   title,
   meta,
   defaultOpen = true,
+  collapsible = true,
+  help,
+  helpLabel,
+  actions,
   testId,
   summaryTestId,
   children,
@@ -689,10 +700,32 @@ export function SettingsGroup({
   title: ReactNode;
   meta?: ReactNode;
   defaultOpen?: boolean;
+  collapsible?: boolean;
+  /** Explanation shown in a "?" tip beside the title (non-collapsible only). */
+  help?: ReactNode;
+  /** Accessible name of the tip ("About <helpLabel>"); defaults to the title when it is a string. */
+  helpLabel?: string;
+  /** Header buttons (non-collapsible only). */
+  actions?: ReactNode;
   testId?: string;
   summaryTestId?: string;
   children: ReactNode;
 }) {
+  if (!collapsible) {
+    const tipLabel = helpLabel ?? (typeof title === "string" ? title : "");
+    return (
+      <section data-testid={testId} className="mb-2 rounded-lg border border-[var(--border-secondary)] bg-[var(--bg-secondary)]">
+        <div data-testid={summaryTestId} className="flex min-h-[44px] flex-wrap items-center gap-2 px-3 py-1.5">
+          <h3 className="text-sm font-semibold text-[var(--text-primary)]">{title}</h3>
+          {help ? <SettingsHelpTip label={tipLabel}>{help}</SettingsHelpTip> : null}
+          {meta ? <span className="text-[12px] font-semibold text-[var(--text-secondary)]">{meta}</span> : null}
+          <span className="flex-1" />
+          {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+        </div>
+        <div className="space-y-3 px-3 pb-3 pt-1">{children}</div>
+      </section>
+    );
+  }
   return (
     <details
       data-testid={testId}
@@ -803,6 +836,7 @@ export function SettingsStatusPill({
  * non-collapsible items in the header row.
  */
 export function SettingsItem({
+  icon,
   title,
   subtitle,
   status,
@@ -813,6 +847,8 @@ export function SettingsItem({
   summaryTestId,
   children,
 }: {
+  /** Leading glyph (an MDI path), decorative. See change: redesign-kb-folder-page-and-stale-resolver. */
+  icon?: string;
   title: ReactNode;
   subtitle?: ReactNode;
   status?: ReactNode;
@@ -824,9 +860,12 @@ export function SettingsItem({
   children?: ReactNode;
 }) {
   const heading = (
-    <span className="min-w-0 flex-1">
-      <span className="block text-sm font-semibold text-[var(--text-primary)] break-words">{title}</span>
-      {subtitle ? <span className="block text-[12px] text-[var(--text-secondary)] break-words">{subtitle}</span> : null}
+    <span className="flex min-w-0 flex-1 items-center gap-2">
+      {icon ? <Icon path={icon} size={0.8} className="shrink-0 text-[var(--text-secondary)]" aria-hidden="true" /> : null}
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-semibold text-[var(--text-primary)] break-words">{title}</span>
+        {subtitle ? <span className="block text-[12px] text-[var(--text-secondary)] break-words">{subtitle}</span> : null}
+      </span>
     </span>
   );
   const statusRow = status ? <span className="flex flex-wrap items-center gap-1">{status}</span> : null;

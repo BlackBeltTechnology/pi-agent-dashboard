@@ -89,19 +89,24 @@ from native `<input type="checkbox">` / `<select>` or your own label/hint markup
 - Grouping and messages: `SettingsGroup` (collapsible; its summary meta is
   12 px — the documented exception to the 11 px meta step, because it sits in an
   interactive summary), `SettingsNotice` (info / warning / error / success; see
-  "Status, notice and action errors" below).
+  "Status, notice and action errors" below). `SettingsGroup collapsible={false}`
+  renders a plain header row with `help` (a `SettingsHelpTip`) and `actions`
+  instead of a summary. `SettingsOverflowMenu` is the ⋮ menu for secondary and
+  destructive row actions (arrow keys, focus returns to the trigger).
 - Read-only and repeated content:
   - `SettingsStatusPill` — tone (success / info / warning / error / neutral) +
     a human word, never a raw enum; icon is decoration (contract row: *status
     pill*).
   - `SettingsItem` — one card per profile / instance / server / binding;
-    `collapsible` keeps title and status visible while collapsed.
+    `collapsible` keeps title and status visible while collapsed; `icon` adds a
+    leading glyph.
   - `SettingsFacts` — read-only term/value `<dl>`.
   - `SettingsTable` — read-only table that scrolls horizontally.
 - The host chrome already shows the plugin title, id, status and an "Enabled"
   switch: never repeat them in the body, and never label an in-body switch
   "Enabled" — name what it controls.
-- Configuration goes through the host Save bar (`useSettingsDraftSource`);
+- Configuration goes through the host Save bar (`useSettingsDraftSource`;
+  `saveLabel` names the Save action while that source is the only dirty one);
   only side-effect actions (tokens, Connect, Start/Stop) save immediately, with
   an error notice scoped to the item that failed.
 

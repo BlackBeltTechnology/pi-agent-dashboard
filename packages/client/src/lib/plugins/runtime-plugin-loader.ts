@@ -42,6 +42,7 @@ interface ListingClaim {
   stop?: string;
   stopLabel?: string;
   labelComponent?: string;
+  badgeComponent?: string;
   [field: string]: unknown;
 }
 
@@ -206,6 +207,10 @@ function claimFunctions(id: string, claim: ListingClaim, mod: Record<string, unk
   if (claim.rowStatus) out.rowStatus = namedFunction(mod, claim.rowStatus, "rowStatus", id);
   if (claim.stop) out.stop = namedFunction(mod, claim.stop, "stop", id);
   if (claim.stopLabel) out.stopLabel = namedFunction(mod, claim.stopLabel, "stopLabel", id);
+  if (claim.badgeComponent) {
+    out.badgeComponentName = claim.badgeComponent;
+    out.BadgeComponent = namedFunction(mod, claim.badgeComponent, "badgeComponent", id);
+  }
   if (claim.labelComponent) {
     out.labelComponentName = claim.labelComponent;
     out.LabelComponent = namedFunction(mod, claim.labelComponent, "labelComponent", id);
@@ -245,6 +250,12 @@ function buildClaim(
   for (const key of PASS_THROUGH_FIELDS) if (claim[key] !== undefined) out[key] = claim[key];
   if (claim.expandWhileRunning) out.expandWhileRunning = true;
   if (claim.slot === "editor-pane-file-handler" && typeof claim.id === "string") out.fileHandler = fileHandlerMeta(claim);
+  // Folder-settings page metadata, shaped as the generated build-time registry shapes it.
+  // See change: redesign-kb-folder-page-and-stale-resolver.
+  if (claim.slot === "folder-settings-page") {
+    if (claim.label !== undefined) out.label = claim.label;
+    if (claim.description !== undefined) out.description = claim.description;
+  }
   Object.assign(out, claimFunctions(entry.id, claim, mod));
   if (claim.component) out.Component = claimComponent(entry, claim as ListingClaim & { component: string }, mod, load);
   return out as unknown as ClaimEntry;

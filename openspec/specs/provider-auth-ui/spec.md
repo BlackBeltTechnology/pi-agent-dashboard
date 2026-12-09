@@ -5,7 +5,7 @@ Provider Authentication settings UI: OAuth login rows, API-key rows, device-code
 ## Requirements
 
 ### Requirement: Provider authentication section in Settings
-The Settings panel SHALL include a provider section that lists **only providers that hold a credential**, in one list. It SHALL NOT render the provider catalogue. Each row SHALL name the provider, carry a badge naming the credential's kind, show that kind's status, and offer that kind's actions:
+The Settings panel SHALL include a provider section whose "Connected" list shows **only providers that hold a credential**, in one list. It SHALL NOT render the provider catalogue. Package providers (see `package-provider-loading`) SHALL NOT be listed in "Connected", whatever their credential; they are listed in the separate "From packages" section (see "Package providers have their own section"). Each row SHALL name the provider, carry a badge naming the credential's kind, show that kind's status, and offer that kind's actions:
 
 | Badge | Row source | Status shown | Actions |
 |---|---|---|---|
@@ -94,6 +94,11 @@ When no provider holds a credential the section SHALL render an empty state offe
 #### Scenario: Empty state
 - **WHEN** no provider holds a credential and the catalogue is available
 - **THEN** the section SHALL render an empty state with the Add-provider control
+
+#### Scenario: Environment-keyed package provider is not a Connected row
+- **GIVEN** a package provider `acme-llm` whose key comes from `ACME_API_KEY`, which is set
+- **WHEN** the user opens Settings ▸ Providers
+- **THEN** "Connected" SHALL NOT show an `acme-llm` Environment row
 
 ### Requirement: OAuth popup login flow
 
@@ -462,3 +467,86 @@ SHALL stay on the row.
 #### Scenario: Custom endpoint row opens the dialog
 - **WHEN** the user activates Edit on a custom endpoint row
 - **THEN** the dialog SHALL show its Base URL and API key, and Save SHALL write through `PATCH /api/providers/:name`
+
+### Requirement: Package providers have their own section
+The Providers page SHALL list package providers (origin `package` or `session`) in a "From packages" section below "Connected". Each row SHALL show the provider name, a model-count pill, and one meta line: for origin `package` the package source, key source and when the global load finished; for origin `session` the folder it was reported from. The section SHALL update when the server broadcasts `package_providers_changed`. See mock `2026-12-09-extension-providers` frame 1.
+
+#### Scenario: Environment-keyed package provider
+- **GIVEN** the global load registered `acme-llm` from `npm:@acme/pi-provider` with key `$ACME_API_KEY` and 12 models
+- **WHEN** the user opens Settings ▸ Providers
+- **THEN** "From packages" SHALL show an `acme-llm` row with "12 models" and a meta line naming the package, `ACME_API_KEY` and the load time
+
+#### Scenario: Provider reported by a folder's session
+- **GIVEN** a live session in folder A reported provider `a-llm`
+- **WHEN** the user opens Settings ▸ Providers
+- **THEN** "From packages" SHALL show an `a-llm` row whose meta line names folder A
+
+### Requirement: The From packages section shows the load state
+While the global load state is `loading`, the section SHALL say package providers are loading. When it is `failed`, or `ready` with failed, timed-out or skipped packages, the section SHALL list each such package with its reason, below the rows that did load.
+
+#### Scenario: Load still running
+- **WHEN** the user opens Settings ▸ Providers while the load state is `loading`
+- **THEN** the "From packages" section SHALL say that package providers are loading
+
+#### Scenario: One package failed
+- **GIVEN** the load state is `ready` and package `npm:@other/pi-provider` failed with an error
+- **WHEN** the user opens Settings ▸ Providers
+- **THEN** the section SHALL show the loaded rows and name `npm:@other/pi-provider` with its error
+
+### Requirement: Package rows open read-only Details
+A package row SHALL offer Details (not Edit). Details SHALL show, read-only, the model count, the package or folder it comes from, the endpoint, API, key source, when it was loaded, and every model with its context window and reasoning flag, and SHALL say the package owns them. It SHALL never show a literal key or header value. When `auth.json` holds a credential for the provider, Details SHALL also offer Sign out (OAuth) or Remove key (API key), with the existing confirmation. See mock frame 2.
+
+#### Scenario: Details names the owner
+- **WHEN** the user opens Details on the `acme-llm` row
+- **THEN** the dialog SHALL state that `@acme/pi-provider` sets this provider and list all of its models, with no Save
+
+#### Scenario: Stored credential can be removed
+- **GIVEN** `auth.json` holds an OAuth credential for `acme-llm`
+- **WHEN** the user opens Details on the `acme-llm` row
+- **THEN** the dialog SHALL offer Sign out, which removes the stored credential after confirmation
+
+### Requirement: A package provider without a key can be given one
+When a package provider has no usable key (no resolved registered key and no `auth.json` credential), Details SHALL offer Add key, which stores an API key under the provider's name through the existing key route (`PUT /api/provider-auth/api-key`). When the package registered a sign-in (OAuth) method, Details SHALL say to sign in from a session with `/login <name>`; the dashboard SHALL NOT run a package's sign-in.
+
+#### Scenario: Add a key to a keyless package provider
+- **GIVEN** a package registered `acme-llm` without a key and `auth.json` has no `acme-llm` entry
+- **WHEN** the user opens Details, chooses Add key and saves a key
+- **THEN** the key SHALL be stored under `acme-llm` and the `acme-llm/*` models SHALL be listed by `/api/models`
+
+#### Scenario: Package with a sign-in method
+- **GIVEN** a package registered `acme-llm` with an OAuth sign-in and no credential is stored
+- **WHEN** the user opens Details
+- **THEN** it SHALL say to run `/login acme-llm` in a session and SHALL NOT offer a dashboard sign-in
+
+### Requirement: Global package rows refresh their models
+A row with origin `package` and no warning SHALL offer Refresh models, which requests a refresh of the global load. The row SHALL state the outcome the way other provider rows do: a refreshing pill while it runs; then the model-count pill with the new count and no further message; or a failed pill with the error inline while the previous models stay listed. Rows with origin `session` SHALL NOT offer Refresh models. See mock frames 3 and 4.
+
+#### Scenario: Refresh adds models
+- **GIVEN** the package's backend now offers `model-x` and `model-y` in addition to its previous models
+- **WHEN** the user activates Refresh models on the `acme-llm` row
+- **THEN** the row SHALL show "Refreshing" and then its model-count pill SHALL show the new count, with no message naming the new models
+
+#### Scenario: Refresh fails
+- **GIVEN** the package now throws while loading because its backend answers 401
+- **WHEN** the user activates Refresh models
+- **THEN** the row SHALL show the error inline and keep its previous model count
+
+### Requirement: Package row warnings
+When the server reports a package provider with `name_taken`, its row SHALL say which provider owns the name (built-in, `models.json`, saved endpoint or another package), that the dashboard keeps using the owner, and SHALL point to the owner's row when it is in "Connected". When it reports `command_value`, the row SHALL say the dashboard does not run commands for package providers, so sessions can use the provider but the dashboard cannot. See mock frame 7.
+
+#### Scenario: Name taken by a saved endpoint
+- **GIVEN** the server reports package provider `acme-llm` with `name_taken` by a saved endpoint `acme-llm`
+- **WHEN** the user opens Settings ▸ Providers
+- **THEN** the package row SHALL carry a warning naming the saved endpoint and stating that the dashboard uses it
+
+#### Scenario: Command key
+- **GIVEN** the server reports package provider `acme-llm` with `command_value`
+- **WHEN** the user opens Settings ▸ Providers
+- **THEN** the package row SHALL say that sessions can use it but the dashboard does not run its key command
+
+### Requirement: Package operation result names the providers it changed
+When the client receives `package_providers_changed` covering a package operation it started, the operation's result SHALL say which providers the package added or removed, with their model counts, and offer "Open Providers". An operation whose run changed no provider SHALL NOT mention providers. See mock frame 5.
+
+#### Scenario: Install adds a provider
+- **WHEN** installing `@acme/pi-provider` completes and `package_providers_changed` for that operation names `acme-llm` added with 12 models
+- **THEN** the result SHALL say the package added `acme-llm` with 12 models and offer "Open Providers"

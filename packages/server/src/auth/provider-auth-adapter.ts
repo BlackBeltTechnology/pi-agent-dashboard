@@ -26,6 +26,7 @@
  */
 
 import crypto from "node:crypto";
+import { getDefaultRegistry } from "@blackbelt-technology/pi-dashboard-shared/tool-registry/index.js";
 import type {
   OAuthFlowPending,
   OAuthFlowStatus,
@@ -434,7 +435,8 @@ let piDeviceIdReader: (() => string) | undefined;
 export async function loadPiDeviceId(): Promise<void> {
   if (piDeviceIdReader) return;
   try {
-    const mod = (await import("@earendil-works/pi-coding-agent")) as {
+    const { module } = await getDefaultRegistry().resolveModule("pi-coding-agent");
+    const mod = module as {
       SettingsManager?: { create(cwd: string): { getOrCreateDeviceId(): string } };
     };
     const sm = mod.SettingsManager?.create(process.cwd());

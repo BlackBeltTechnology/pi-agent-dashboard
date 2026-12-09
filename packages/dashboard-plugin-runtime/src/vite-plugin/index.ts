@@ -509,7 +509,7 @@ function generateRegistryContent(entries: PluginEntry[], repoRoot: string): stri
     const namedRefs = [
       ...new Set(
         entry.manifest.claims
-          .flatMap(c => [c.module ? undefined : c.component, c.predicate, c.shouldRender, c.resultPending, c.summary, c.expandWhenComplete, c.rowStatus, c.stop, c.stopLabel, c.labelComponent])
+          .flatMap(c => [c.module ? undefined : c.component, c.predicate, c.shouldRender, c.resultPending, c.summary, c.expandWhenComplete, c.rowStatus, c.stop, c.stopLabel, c.labelComponent, c.badgeComponent])
           .filter((c): c is string => Boolean(c)),
       ),
     ];
@@ -539,7 +539,7 @@ function generateRegistryContent(entries: PluginEntry[], repoRoot: string): stri
       // Only validate when we successfully read exports; an unreadable file
       // surfaces through other build errors and we don't want to compound them.
       for (const claim of entry.manifest.claims) {
-        for (const refKind of ["component", "predicate", "shouldRender", "resultPending", "summary", "expandWhenComplete", "rowStatus", "stop", "stopLabel", "labelComponent"] as const) {
+        for (const refKind of ["component", "predicate", "shouldRender", "resultPending", "summary", "expandWhenComplete", "rowStatus", "stop", "stopLabel", "labelComponent", "badgeComponent"] as const) {
           const ref = claim[refKind];
           if (!ref) continue;
           if (refKind === "component" && claim.module) continue; // validated against the module
@@ -644,6 +644,13 @@ function generateRegistryContent(entries: PluginEntry[], repoRoot: string): stri
       const labelRef = claim.labelComponent
         ? `, labelComponentName: ${JSON.stringify(claim.labelComponent)}, LabelComponent: ${claim.labelComponent}`
         : "";
+      // Page metadata + rail badge for folder-settings-page claims. See change: redesign-kb-folder-page-and-stale-resolver.
+      const folderPageStr =
+        claim.slot === "folder-settings-page"
+          ? `, label: ${JSON.stringify(claim.label)}` +
+            (claim.description ? `, description: ${JSON.stringify(claim.description)}` : "") +
+            (claim.badgeComponent ? `, badgeComponentName: ${JSON.stringify(claim.badgeComponent)}, BadgeComponent: ${claim.badgeComponent}` : "")
+          : "";
       const commandStr = claim.command ? `, command: ${JSON.stringify(claim.command)}` : "";
       // First-class fields for shell-overlay-route claims. See change:
       // fix-flows-plugin-polish (path-as-first-class-claim-field).
@@ -659,7 +666,7 @@ function generateRegistryContent(entries: PluginEntry[], repoRoot: string): stri
       // Generic config escape hatch (rare — prefer first-class fields).
       const configStr = claim.config ? `, config: ${JSON.stringify(claim.config)}` : "";
       lines.push(
-        `      { pluginId: ${JSON.stringify(manifest.id)}, priority: ${manifest.priority ?? 1000}, slot: ${JSON.stringify(claim.slot)}${tabStr}${toolNameStr}${customTypeStr}${pathPrefixStr}${fileHandlerStr}${resourceTypeStr}${commandStr}${pathStr}${sessionParamStr}${depthStr}${parentPathStr}${presentationStr}${configStr}${expandWhileRunningStr}${componentRef}${predicateRef}${shouldRenderRef}${resultPendingRef}${summaryRef}${presentationDataStr}${expandWhenCompleteRef}${rowStopRefs}${labelRef} },`,
+        `      { pluginId: ${JSON.stringify(manifest.id)}, priority: ${manifest.priority ?? 1000}, slot: ${JSON.stringify(claim.slot)}${tabStr}${toolNameStr}${customTypeStr}${pathPrefixStr}${fileHandlerStr}${resourceTypeStr}${folderPageStr}${commandStr}${pathStr}${sessionParamStr}${depthStr}${parentPathStr}${presentationStr}${configStr}${expandWhileRunningStr}${componentRef}${predicateRef}${shouldRenderRef}${resultPendingRef}${summaryRef}${presentationDataStr}${expandWhenCompleteRef}${rowStopRefs}${labelRef} },`,
       );
     }
     lines.push("    ],");

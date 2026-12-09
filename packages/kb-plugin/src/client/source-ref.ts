@@ -58,3 +58,21 @@ export function refuseSource(ref: string, kind: SourceUiKind, existingRefs: stri
   if (kind === "https" && !ref.startsWith("https://")) return "https-only";
   return existingRefs.includes(ref) ? "duplicate" : null;
 }
+
+/** Best-effort parent repo path for a worktree checked out under `.worktrees/` or `worktrees/`.
+ *  Returns null when no such segment is present. */
+export function parentRepoOf(cwd: string): string | null {
+  const m = cwd.match(/^(.*)\/(?:\.worktrees|worktrees)\/[^/]+$/);
+  return m ? m[1] : null;
+}
+
+/** One glob per line, split on newlines ONLY (so `**\/*.{md,mdx}` stays one glob); blank lines and duplicates
+ *  are dropped. See change: redesign-kb-folder-page-and-stale-resolver (design D2). */
+export function parseGlobs(text: string): string[] {
+  const out: string[] = [];
+  for (const line of text.split("\n")) {
+    const glob = line.trim();
+    if (glob && !out.includes(glob)) out.push(glob);
+  }
+  return out;
+}

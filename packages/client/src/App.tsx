@@ -41,6 +41,8 @@ import { PreviewOverlayView } from "./components/preview/PreviewOverlayView.js";
 import { Toast, useToast } from "./components/primitives/Toast.js";
 import { AcpEndedCallout } from "./components/session/AcpEndedCallout.js";
 import { FileAccessToastHost } from "./components/session/FileAccessToastHost.js";
+import { PluginToastHost } from "./components/shell/PluginToastHost.js";
+import { showPluginToast } from "./lib/plugins/plugin-toast.js";
 import { MissingRequiredBanner } from "./components/session/MissingRequiredBanner.js";
 import { RecoveryOfferHost } from "./components/session/RecoveryOfferHost.js";
 import { SessionBanner } from "./components/session/SessionBanner.js";
@@ -632,7 +634,7 @@ export default function App() {
   const specsCwd = specsMatch && specsParams ? decodeFolderPath(specsParams.encodedCwd) : null;
   const piResourcesCwd = piResourcesMatch && piResourcesParams ? decodeFolderPath(piResourcesParams.encodedCwd) : null;
   const folderSettingsCwd = folderSettingsMatch && folderSettingsParams ? decodeFolderPath(folderSettingsParams.encodedCwd) : null;
-  const VALID_FOLDER_SETTINGS_PAGES = ["add-ons", "library", "session-cards", "agent-instructions", "folder-access", "instructions", "cards", "skills", "agents", "extensions", "prompts", "themes"] as const;
+  const VALID_FOLDER_SETTINGS_PAGES = ["add-ons", "library", "session-cards", "agent-instructions", "folder-access", "addon", "instructions", "cards", "skills", "agents", "extensions", "prompts", "themes"] as const;
   const folderSettingsPageRaw = folderSettingsMatch ? folderSettingsParams?.page : undefined;
   const folderSettingsPage: DirectorySettingsPage =
     folderSettingsPageRaw && (VALID_FOLDER_SETTINGS_PAGES as readonly string[]).includes(folderSettingsPageRaw)
@@ -3288,6 +3290,7 @@ export default function App() {
         }
         t={t}
         language={language}
+        showToast={showPluginToast}
       >
       <EmbeddedAppShellProvider shell={embeddedAppShell}>
       <FolderMenuProvider>
@@ -3342,6 +3345,8 @@ export default function App() {
               {/* Non-modal "waiting for file access" toast (own tray, both layouts).
                   See change: ask-agent-file-access-in-chat. */}
               <FileAccessToastHost sessions={sessions} selectedId={selectedId} onOpen={handleSelect} />
+              {/* Plugin toast tray (`useShellToast()`), own tray, both layouts. See change: redesign-kb-folder-page-and-stale-resolver. */}
+              <PluginToastHost />
               {/* Return pill for embedded plugin apps (both layouts). See change: add-plugin-app-host. */}
               <EmbeddedAppReturnPill />
               {/* Always-mounted zero-UI plugin hosts (e.g. the browser relay feed),

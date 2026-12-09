@@ -18,7 +18,7 @@ export interface SaveBarPageEntry {
  * See change: redesign-settings-ux-and-onboarding (task 8.7).
  */
 // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: one bar, four states
-export function SaveBar({ isDirty, unsavedCount, outcome, saving, restarting, invalidReasons, pages, onSave, onDiscard, onRestart, onNavigate }: {
+export function SaveBar({ isDirty, unsavedCount, outcome, saving, restarting, invalidReasons, pages, saveLabel, onSave, onDiscard, onRestart, onNavigate }: {
   isDirty: boolean;
   unsavedCount: number;
   outcome: SaveOutcome;
@@ -26,6 +26,8 @@ export function SaveBar({ isDirty, unsavedCount, outcome, saving, restarting, in
   restarting: boolean;
   invalidReasons: string[];
   pages: SaveBarPageEntry[];
+  /** Action label while dirty (a lone dirty plugin source's `saveLabel`, e.g. "Save and reindex"); default "Save". */
+  saveLabel?: string;
   onSave: () => void;
   onDiscard: () => void;
   onRestart: () => void;
@@ -91,7 +93,7 @@ export function SaveBar({ isDirty, unsavedCount, outcome, saving, restarting, in
           disabled={mode === "saving" || restarting || invalid}
           data-testid={mode === "error" ? "save-retry-btn" : "save-btn"}
         >
-          {mode === "saving" ? t("common.saving", undefined, "Saving…") : mode === "error" ? t("settings.retry", undefined, "Retry") : t("common.save", undefined, "Save")}
+          {mode === "saving" ? t("common.saving", undefined, "Saving…") : mode === "error" ? t("settings.retry", undefined, "Retry") : (saveLabel ?? t("common.save", undefined, "Save"))}
         </button>
       </div>
     );

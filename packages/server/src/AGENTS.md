@@ -18,6 +18,7 @@ Files in this directory. One row per source file.
 | `__tests__/pairing-device-key-routes.test.ts` | `POST /api/pair/device-key` (E10) + operator revoked/restore/delete-now/companion routes (E14). See change: device-key-mutual-check. |
 | `__tests__/pairing-device-keys.test.ts` | Knock/redeem key + companion intake, bind on approve, discard on deny/expiry/lockout, uniqueness, `allowCompanion`, audit (E2, E6, E7, E9, E17, X16). See change: device-key-mutual-check. |
 | `__tests__/pairing-device-status.test.ts` | Challenge `deviceNonce`, device-status answers, uniform `unverified`, observe tier, credential boundary (E3, E12, E13, E17). See change: device-key-mutual-check. |
+| `__tests__/pi-runtime-selection-server.test.ts` | #E32 `pi-coding-agent` registry override → fixture pi 9.9.9: runtime handle, validator path, health/skew/sign-in versions follow it. See change: package-registered-provider-loading |
 | `__tests__/pi-trust-mirror-service.test.ts` | #E1 #E3 #E4 #E19 #E20 #E22 #E26 #X5–#X9: registry, snapshot content, ordering and fault behaviour. See change: mirror-dashboard-trust-to-pi. |
 | `__tests__/preferences-claude-compat-routes.test.ts` | #E11: Fastify inject + fake gateway; PATCH broadcasts one full snapshot per session, later register gets new value, non-boolean → 400 without broadcast. See change: retire-anthropic-messages-bridge. |
 | `__tests__/remote-bridge-ticket-origin.test.ts` | #E14: remote bridge on the real two-port topology. `createTestServer` + paired-device bearer;… → see `__tests__/remote-bridge-ticket-origin.test.ts.AGENTS.md` |

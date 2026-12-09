@@ -640,8 +640,9 @@ export const REGISTRY: FeatureNode[] = [
     blurb: "A searchable index of a folder's documentation.",
     shots: [
       {
-        name: "knowledge-base", covers: ["plugin-page:kb-plugin", "route:/folder/:encodedCwd/kb"], kind: "view", route: folder("kb"),
-        ready: { anyOf: [{ testid: "kb-dbpath" }, { testid: "kb-create-config" }, { testid: "kb-config-origin" }, { testid: "kb-bootstrap-note" }] },
+        // Folder settings › Add-on settings › Knowledge base (the old /kb overlay is a replace-redirect).
+        name: "knowledge-base", covers: ["plugin-page:kb-plugin", "route:/folder/:encodedCwd/kb"], kind: "view", route: folder("settings/addon/kb"),
+        ready: { testid: "kb-settings-page" },
         viewports: ["desktop"],
       },
     ],

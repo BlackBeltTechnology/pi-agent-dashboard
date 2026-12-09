@@ -36,6 +36,8 @@ vi.mock("../model-proxy/registry-singleton.js", () => ({
   // Isolates the probe-count invariant (P2) from real model discovery and lets
   // the broadcast/refresh tests (task 4.7) assert the call.
   refreshModelRegistry: vi.fn().mockResolvedValue(undefined),
+  // Not built: package-provider-ids reads it at import (no package providers).
+  peekModelRegistry: vi.fn(() => null),
 }));
 
 import { refreshModelRegistry } from "../model-proxy/registry-singleton.js";

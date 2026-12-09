@@ -28,6 +28,9 @@ export const DENYLIST: readonly DenylistEntry[] = [
   { pattern: "/api/provider-overrides/", reason: "per-provider models.json block (headers, apiKey, baseUrl); credential-adjacent, UI-only like /api/providers/:name" },
   // See change: add-provider-models-refresh.
   { pattern: "/api/providers/:name/refresh", reason: "UI-only Settings → Refresh models trigger" },
+  // See change: package-registered-provider-loading.
+  { pattern: "/api/package-providers", reason: "package provider list; credential-adjacent (key sources), UI-only like /api/provider-auth/status" },
+  { pattern: "/api/package-providers/refresh", reason: "UI-only Settings → Refresh package providers trigger" },
   { pattern: "/api/browse/create-project", reason: "UI-only first-run convenience; agents use file_mkdir" },
   // See change: gate-changed-on-disk-by-content.
   { pattern: "/api/file/digest", reason: "internal editor-pane changed-on-disk verification; no agent use (agents use file_read)" },

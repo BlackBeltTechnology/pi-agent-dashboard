@@ -49,3 +49,11 @@ export function folderRouteHref(cwd: string, suffix = ""): string {
   const tail = suffix === "" || /^[/?#]/.test(suffix) ? suffix : `/${suffix}`;
   return `/folder/${encodeFolderPath(cwd)}${tail}`;
 }
+
+/**
+ * Href of a plugin's Folder settings page: `/folder/<encoded cwd>/settings/addon/<pluginId>`, the route
+ * of its `folder-settings-page` claim. See change: redesign-kb-folder-page-and-stale-resolver.
+ */
+export function folderSettingsHref(cwd: string, pluginId: string): string {
+  return folderRouteHref(cwd, `/settings/addon/${encodeURIComponent(pluginId)}`);
+}

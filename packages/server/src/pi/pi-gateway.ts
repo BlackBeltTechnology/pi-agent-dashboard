@@ -144,8 +144,8 @@ export interface LocalGatewaySocket {
   close(): void;
   terminate(): void;
   ping(): void;
-  on(event: "message" | "close" | "pong", listener: (...args: any[]) => void): unknown;
-  off(event: "message" | "close" | "pong", listener: (...args: any[]) => void): unknown;
+  on(event: "message" | "close" | "pong" | "error", listener: (...args: any[]) => void): unknown;
+  off(event: "message" | "close" | "pong" | "error", listener: (...args: any[]) => void): unknown;
 }
 
 export interface PiGateway {
@@ -1310,6 +1310,19 @@ export function createPiGateway(
             if (conn) onEvent?.(eventSessionId ?? currentSessionId ?? "", msg, conn);
             else onEvent?.(eventSessionId ?? currentSessionId ?? "", msg);
         }
+
+        // A frame `ws` rejects (over `maxPayload`, malformed) is emitted as an
+        // `error` on this socket; `ws` closes it itself. Without a listener the
+        // emit escapes as an `uncaughtException` naming no session. Log once,
+        // attributed. See change: bound-bridge-event-payloads (D3).
+        let rejectionLogged = false;
+        ws.on("error", (err: Error & { code?: string }) => {
+          if (rejectionLogged) return;
+          rejectionLogged = true;
+          console.error(
+            `[gateway] frame rejected session=${currentSessionId ?? connTransport} code=${err?.code ?? "unknown"} reason=${err?.message ?? String(err)}`,
+          );
+        });
 
         ws.on("close", () => {
           // Identity-scoped cleanup: only the socket that still OWNS the routing

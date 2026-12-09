@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { indexSource } from "@blackbelt-technology/pi-dashboard-kb";
@@ -223,6 +223,23 @@ describe("DOX nudge Job 2: decideNudge + acknowledgeRows", () => {
     acknowledgeRows(dir, join(dir, "AGENTS.md"));
     const after = decideNudge(dir, join(dir, "src", "a.ts"));
     expect(after).toBeNull(); // acknowledged → current hash → not stale
+  });
+
+  // Lock-acquire failures other than a timeout (EACCES/EROFS/ENOSPC) must keep the no-throw contract.
+  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)("acknowledgeRows never throws when the kb dir is read-only", () => {
+    const ro = mkdtempSync(join(tmpdir(), "kb-ro-"));
+    const kbDir = join(ro, ".pi", "dashboard", "kb");
+    try {
+      mkdirSync(join(ro, "src"), { recursive: true });
+      mkdirSync(kbDir, { recursive: true });
+      writeFileSync(join(ro, "AGENTS.md"), "# DOX\n\n| File | Purpose |\n|---|---|\n| `src/a.ts` |  |\n");
+      writeFileSync(join(ro, "src", "a.ts"), "export const a = 1;\n");
+      chmodSync(kbDir, 0o555);
+      expect(() => acknowledgeRows(ro, join(ro, "AGENTS.md"))).not.toThrow();
+    } finally {
+      chmodSync(kbDir, 0o755);
+      rmSync(ro, { recursive: true, force: true });
+    }
   });
 
   it("resolves basename rows against the owning AGENTS.md dir (nested, Defect A)", () => {

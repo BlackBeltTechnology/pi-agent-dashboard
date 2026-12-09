@@ -251,16 +251,17 @@ test.describe("route-backed overlays", () => {
   }) => {
     const cwd = Buffer.from(FIXTURE_GIT).toString("base64url");
     await gotoDashboard(page);
-    await page.goto(`/folder/${cwd}/kb`);
+    // The KB claim is a replace-redirect to Folder settings now, so the canary uses the automations board.
+    await page.goto(`/folder/${cwd}/automations`);
 
     const overlay = page.getByTestId("plugin-overlay");
     await expect(overlay).toBeVisible({ timeout: 20_000 });
     // The claim's own content is inside the overlay...
-    await expect(overlay).toContainText(/knowledge base/i);
+    await expect(overlay.getByTestId("automation-board")).toBeVisible();
     // ...over a pinned, inert underlay...
     await expect(page.getByTestId("plugin-overlay-underlay")).toHaveAttribute("inert", "");
     // ...and the URL is untouched (D1: containers change, URLs do not).
-    await expect(page).toHaveURL(new RegExp(`/folder/${cwd}/kb$`));
+    await expect(page).toHaveURL(new RegExp(`/folder/${cwd}/automations$`));
   });
 
   // CodeRabbit (PR #536) caught this and was right. `renderSessionDetail` keeps

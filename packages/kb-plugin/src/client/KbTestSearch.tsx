@@ -4,11 +4,15 @@
  * searches unsaved form state, no trust verdicts.
  *
  * Snippet match markers (`[term]`) render as `<mark>` TEXT NODES — the snippet
- * is never injected as HTML.
+ * is never injected as HTML. The body of the page's "Try a search" group: theme tokens only, severity
+ * foregrounds only on their severity backgrounds (kit notices / pills).
  *
- * See change: improve-kb-settings-sources-and-search (design D8).
+ * See change: improve-kb-settings-sources-and-search (design D8);
+ * redesign-kb-folder-page-and-stale-resolver (design D2).
  */
-import { copyText, useT } from "@blackbelt-technology/dashboard-plugin-runtime";
+import { copyText, SettingsNotice, SettingsStatusPill, useT } from "@blackbelt-technology/dashboard-plugin-runtime";
+import { mdiMagnify } from "@mdi/js";
+import { Icon } from "@mdi/react";
 import type React from "react";
 import { useRef, useState } from "react";
 import type { KbSearchDocType, KbSearchResponse } from "../shared/kb-plugin-types.js";
@@ -71,62 +75,98 @@ export function KbTestSearch({ cwd, dirty }: { cwd: string; dirty: boolean }): R
     }, 1500);
   };
 
-  const field = "text-[12px] bg-transparent border border-[var(--border-subtle)] rounded px-2 py-1 text-[var(--text-secondary)] focus:outline-none focus:border-indigo-500/60";
+  const field =
+    "focus-ring min-h-11 sm:min-h-8 rounded-md border border-[var(--border-secondary)] bg-[var(--bg-tertiary)] px-2 py-1 text-sm text-[var(--text-primary)]";
 
   return (
-    <div className="px-4 py-3 border-b border-[var(--border-subtle)]" data-testid="kb-test-search">
-      <div className="text-[10px] uppercase tracking-wide text-[var(--text-tertiary)] font-bold mb-2">{t("testSearchHeading", undefined, "Test search")}</div>
-      <form onSubmit={(e) => void submit(e)} className="flex items-center gap-1.5">
-        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("searchPlaceholder", undefined, "ask the index a question…")} data-testid="kb-search-input" className={`flex-1 ${field}`} />
-        <select value={lane} onChange={(e) => setLane(e.target.value as Lane)} data-testid="kb-search-lane" className={field} aria-label={t("searchLane", undefined, "Lane")}>
-          <option value="">{t("laneAll", undefined, "all lanes")}</option>
-          <option value="doc">doc</option>
-          <option value="agents">agents</option>
-          <option value="source-md">source-md</option>
+    <div className="flex flex-col gap-2" data-testid="kb-test-search">
+      <form onSubmit={(e) => void submit(e)} className="flex flex-wrap items-center gap-2">
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={t("searchPlaceholder", undefined, "ask the index a question…")}
+          aria-label={t("searchInputLabel", undefined, "Search the knowledge base")}
+          data-testid="kb-search-input"
+          className={`min-w-[200px] flex-1 ${field}`}
+        />
+        <select value={lane} onChange={(e) => setLane(e.target.value as Lane)} data-testid="kb-search-lane" className={`w-36 ${field}`} aria-label={t("searchLane", undefined, "Look in")}>
+          <option value="">{t("laneAll", undefined, "Everything")}</option>
+          <option value="agents">{t("laneAgents", undefined, "File index")}</option>
+          <option value="doc">{t("laneDoc", undefined, "Docs")}</option>
+          <option value="source-md">{t("laneSourceMd", undefined, "Markdown in source")}</option>
         </select>
-        <select value={limit} onChange={(e) => setLimit(Number(e.target.value))} data-testid="kb-search-limit" className={field} aria-label={t("searchLimit", undefined, "Limit")}>
+        <select value={limit} onChange={(e) => setLimit(Number(e.target.value))} data-testid="kb-search-limit" className={`w-20 ${field}`} aria-label={t("searchLimit", undefined, "Limit")}>
           {[5, 10, 20, 50].map((n) => <option key={n} value={n}>{n}</option>)}
         </select>
-        <button type="submit" disabled={busy || !query.trim()} data-testid="kb-search-submit" className="text-[12px] px-3 py-1 rounded border text-indigo-300 border-indigo-500/50 bg-indigo-500/10 disabled:opacity-40">
+        <button
+          type="submit"
+          disabled={busy || !query.trim()}
+          data-testid="kb-search-submit"
+          className="focus-ring inline-flex min-h-11 sm:min-h-8 items-center gap-1 rounded-md border border-[var(--border-secondary)] bg-[var(--bg-tertiary)] px-3 text-[12px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-hover)] disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          <Icon path={mdiMagnify} size={0.6} aria-hidden="true" />
           {t("search", undefined, "Search")}
         </button>
       </form>
 
       {dirty && (
-        <div className="mt-1.5 text-[11px] text-amber-400" data-testid="kb-search-dirty">
+        <SettingsNotice tone="warning" testId="kb-search-dirty">
           {t("searchDirtyNotice", undefined, "Results reflect the last saved index, not the unsaved changes above.")}
-        </div>
+        </SettingsNotice>
       )}
-      {error && <div className="mt-1.5 text-[11px] text-red-400" role="alert" data-testid="kb-search-error">{error}</div>}
+      {error && (
+        <SettingsNotice tone="error" role="alert" testId="kb-search-error">
+          {error}
+        </SettingsNotice>
+      )}
       {result?.needsReindex && (
-        <div className="mt-1.5 text-[11px] text-amber-400" data-testid="kb-search-needs-reindex">
+        <SettingsNotice tone="warning" testId="kb-search-needs-reindex">
           {t("searchNeedsReindex", undefined, "The index predates this version — rebuild it, then search again.")}
-        </div>
+        </SettingsNotice>
       )}
       {result && !result.needsReindex && (
-        <div className="mt-2" data-testid="kb-search-results">
-          <div className="text-[11px] text-[var(--text-muted)] mb-1" data-testid="kb-search-summary">
+        <div data-testid="kb-search-results" className="flex flex-col gap-1">
+          <div className="text-[12px] text-[var(--text-secondary)]" data-testid="kb-search-summary">
             {t("searchSummary", { count: result.hits.length, ms: result.tookMs }, `${result.hits.length} hits · ${result.tookMs} ms`)}
           </div>
           {result.hits.length === 0 && (
-            <div className="text-[11px] italic text-[var(--text-muted)]" data-testid="kb-search-empty">
+            <div className="text-[12px] text-[var(--text-secondary)]" data-testid="kb-search-empty">
               {t("searchEmpty", undefined, "No matches in the saved index.")}
             </div>
           )}
-          {result.hits.map((h) => (
-            <button type="button" key={h.chunkId} onClick={() => void copy(h.path)} data-testid="kb-search-hit" className="block w-full text-left px-2 py-1.5 mb-1 rounded border border-[var(--border-subtle)] hover:border-indigo-500/50">
+          {result.hits.map((h, i) => (
+            <button
+              type="button"
+              key={h.chunkId}
+              onClick={() => void copy(h.path)}
+              data-testid="kb-search-hit"
+              title={t("copyPathHint", undefined, "Copy path")}
+              className="focus-ring block w-full rounded-md px-1 py-1 text-left hover:bg-[var(--bg-hover)]"
+            >
               <div className="flex items-center gap-2 text-[12px]">
-                <span className="font-mono text-[var(--text-secondary)] truncate">{h.path}{h.headingPath ? ` :: ${h.headingPath}` : ""}</span>
-                <span className="ml-auto text-[10px] text-[var(--text-muted)]">{h.root} · {h.docType} · {h.score.toFixed(2)}</span>
+                <span className="tabular-nums text-[var(--text-secondary)]">{i + 1}</span>
+                <span className="min-w-0 flex-1 truncate font-mono text-[var(--text-primary)]">{h.path}</span>
+                <SettingsStatusPill tone="neutral">{h.root}</SettingsStatusPill>
+                <SettingsStatusPill tone="neutral">{h.docType}</SettingsStatusPill>
+                <span className="tabular-nums text-[var(--text-secondary)]">{h.score.toFixed(1)}</span>
               </div>
-              <div className="text-[11px] text-[var(--text-tertiary)]" data-testid="kb-search-snippet">
-                {snippetParts(h.snippet).map((p, i) =>
-                  p.mark ? <mark key={`${i}-${p.text}`} className="bg-indigo-500/30 text-inherit">{p.text}</mark> : <span key={`${i}-${p.text}`}>{p.text}</span>,
+              <div className="pl-5 text-[12px] text-[var(--text-secondary)]" data-testid="kb-search-snippet">
+                {h.headingPath ? `${h.headingPath} - ` : ""}
+                {snippetParts(h.snippet).map((p, j) =>
+                  p.mark ? (
+                    <mark key={`${j}-${p.text}`} className="rounded-sm bg-[var(--severity-info-bg)] text-[var(--severity-info-fg)]">{p.text}</mark>
+                  ) : (
+                    <span key={`${j}-${p.text}`}>{p.text}</span>
+                  ),
                 )}
               </div>
-              {copied === h.path && <div className="text-[10px] text-green-400" data-testid="kb-search-copied">{t("copied", undefined, "Path copied")}</div>}
+              {copied === h.path && (
+                <SettingsStatusPill tone="success" testId="kb-search-copied">{t("copied", undefined, "Path copied")}</SettingsStatusPill>
+              )}
               {copyFailed === h.path && (
-                <div className="text-[10px] text-red-400" aria-live="polite" data-testid="kb-search-copy-failed">{t("copyFailed", undefined, "Copy failed")}</div>
+                <span aria-live="polite" data-testid="kb-search-copy-failed">
+                  <SettingsStatusPill tone="error">{t("copyFailed", undefined, "Copy failed")}</SettingsStatusPill>
+                </span>
               )}
             </button>
           ))}

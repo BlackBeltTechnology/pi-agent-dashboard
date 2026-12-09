@@ -18,6 +18,7 @@ import { auditLine, auditPrefix, auditRequestFields } from "../auth/audit-log.js
 import { listModelsJsonProviderIds, readModelsJsonBlock, writeModelsJsonBlock } from "../auth/models-json-store.js";
 import { resolveAuthJsonKey } from "../auth/provider-auth-storage.js";
 import { type BlockRefusal, checkRawBodySize, maskBlock } from "../auth/provider-block-checks.js";
+import { packageProviderIds } from "../model-proxy/package-provider-ids.js";
 import { collectDashboardOrigins, isSelfPointing } from "../model-proxy/recursion-guard.js";
 import { getBuiltinProviderIds, refreshModelRegistry } from "../model-proxy/registry-singleton.js";
 import { getLatestCatalogue } from "../package/provider-catalogue-cache.js";
@@ -64,7 +65,10 @@ export function registerProviderOverrideRoutes(
     return collectDashboardOrigins(deps.port ?? 8000, { tunnelHostname });
   };
 
+  // A package provider (loader-owned or session-reported) is extension-set: only a
+  // package defines it. See change: package-registered-provider-loading (D6).
   const extensionSet = (provider: string): boolean =>
+    packageProviderIds.all().has(provider) ||
     getLatestCatalogue().some((p) => p.id === provider && p.modelsSetByExtension === true);
 
   /** 409 / 404 scoping shared by GET and PUT; returns a refusal or `null`. */
@@ -72,7 +76,11 @@ export function registerProviderOverrideRoutes(
     if (Object.hasOwn(readProvidersFromDisk(), provider)) {
       return { status: 409, code: "provider_overrides.owned_by_providers_json", error: "This provider is edited through /api/providers/:name" };
     }
-    if (!(await getBuiltinProviderIds()).has(provider) && !listModelsJsonProviderIds().includes(provider)) {
+    // Builds the registry first, so the package classification below can run.
+    const builtins = await getBuiltinProviderIds();
+    // Package providers pass before the 404 so their extension flag is read.
+    if (extensionSet(provider)) return null;
+    if (!builtins.has(provider) && !listModelsJsonProviderIds().includes(provider)) {
       return { status: 404, code: "provider_overrides.not_found", error: "Unknown provider" };
     }
     return null;

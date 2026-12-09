@@ -66,17 +66,59 @@ export function redactCompactionEntry(
   return forwarded;
 }
 
+/** Shallow copy of `event` without `keys`. */
+function omitKeys(event: Record<string, unknown>, keys: readonly string[]): Record<string, unknown> {
+  const copy: Record<string, unknown> = { ...event };
+  for (const k of keys) delete copy[k];
+  return copy;
+}
+
+/** Copy of `event` whose `preparation` object (copied one level) lacks `keys`. */
+function omitPreparationKeys(event: Record<string, unknown>, keys: readonly string[]): Record<string, unknown> {
+  const prep = event.preparation;
+  if (!prep || typeof prep !== "object" || Array.isArray(prep)) return event;
+  return { ...event, preparation: omitKeys(prep as Record<string, unknown>, keys) };
+}
+
 /**
  * Bridge forwarding policy for pi 0.87+ `agent_before_settle`: a shallow COPY
  * without `context` (the boundary preview carries full message arrays, like
- * the never-forwarded `context` event). No dashboard consumer reads it; the
- * event itself has no status effect. Copy, never mutate (shared event object).
- * See change: update-pi-core-1-0-adopt-apis (D5).
+ * the never-forwarded `context` event) and without the `entries` boundary
+ * drafts. No dashboard consumer reads them; the event itself has no status
+ * effect. Copy, never mutate (shared event object).
+ * See changes: update-pi-core-1-0-adopt-apis (D5), bound-bridge-event-payloads (D1).
  */
 export function redactBeforeSettleContext(
   event: Record<string, unknown>,
 ): Record<string, unknown> {
-  const forwarded: Record<string, unknown> = { ...event };
-  delete forwarded.context;
-  return forwarded;
+  return omitKeys(event, ["context", "entries"]);
+}
+
+/**
+ * `turn_end` without pi's boundary payload: `context` (preview with every
+ * projected entry, image bytes included), `entries` (boundary drafts) and
+ * `toolResults` (already forwarded via `message_end` / `tool_execution_end`).
+ * Every consumer-read field stays. Copy, never mutate.
+ * See change: bound-bridge-event-payloads (D1).
+ */
+export function redactTurnEndBoundary(event: Record<string, unknown>): Record<string, unknown> {
+  return omitKeys(event, ["context", "entries", "toolResults"]);
+}
+
+/**
+ * `session_before_compact` without its whole-branch arrays: `branchEntries`,
+ * `preparation.messagesToSummarize`, `preparation.turnPrefixMessages`.
+ * Copy, never mutate. See change: bound-bridge-event-payloads (D1).
+ */
+export function redactSessionBeforeCompact(event: Record<string, unknown>): Record<string, unknown> {
+  return omitPreparationKeys(omitKeys(event, ["branchEntries"]), ["messagesToSummarize", "turnPrefixMessages"]);
+}
+
+/**
+ * `session_before_tree` without `preparation.entriesToSummarize`.
+ * Copy, never mutate. See change: bound-bridge-event-payloads (D1).
+ */
+export function redactSessionBeforeTree(event: Record<string, unknown>): Record<string, unknown> {
+  const out = omitPreparationKeys(event, ["entriesToSummarize"]);
+  return out === event ? { ...event } : out;
 }

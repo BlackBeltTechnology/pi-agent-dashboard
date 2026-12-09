@@ -33,7 +33,12 @@ import { composeWorktreePayload } from "./git-worktree/git-worktree-compose.js";
 import { decideDashboardSource } from "./lifecycle/dashboard-source-decision.js";
 import { bridgeReserverKey, handlePreviewPathRelease, handlePreviewPathRequest } from "./live-server/preview-path-bridge.js";
 import { attachRenameTarget, isNameAutoSetFromAttachment } from "./openspec/proposal-attach-naming.js";
-import { invalidateCatalogue, setCatalogueForSession } from "./package/provider-catalogue-cache.js";
+import {
+  dropCatalogueForSession,
+  invalidateCatalogue,
+  setCatalogueForSession,
+  setModelsForSession,
+} from "./package/provider-catalogue-cache.js";
 import type { BrowserGateway } from "./pairing/browser-gateway.js";
 import { fromLegacyPromptRequest } from "./pairing/notify-log.js";
 import type { PendingForkRegistry } from "./pending/pending-fork-registry.js";
@@ -522,9 +527,15 @@ export function wireEvents(deps: EventWiringDeps): void {
   // so a closed socket stops counting even while its reconnect-grace session
   // is still registered. One session remaining keeps the snapshot.
   // See change: redesign-providers-settings-page.
+  // Catalogues are held per connection: a disconnect drops that connection's
+  // entry (the reconnect state sync restores it). See change:
+  // package-registered-provider-loading (D6).
   piGateway.onDisconnect = (disconnectedSessionId) => {
-    if (piGateway.getConnectedSessionIds().length === 0) {
+    const remaining = piGateway.getConnectedSessionIds();
+    if (remaining.length === 0) {
       invalidateCatalogue();
+    } else if (disconnectedSessionId) {
+      dropCatalogueForSession(disconnectedSessionId, remaining);
     }
     // Arm the side-thread bridge-lost grace (10 s, then the in-flight turn is
     // marked interrupted). See change: add-btw-side-thread (D8).
@@ -2500,6 +2511,9 @@ export function wireEvents(deps: EventWiringDeps): void {
     }
 
     if (msg.type === "models_list") {
+      // Kept per connection: the models a session-reported (folder) provider lists.
+      // See change: package-registered-provider-loading (D6).
+      setModelsForSession(sessionId, msg.models);
       // Broadcast to all browsers (not just subscribers) so model selector
       // is available even before the user opens the session
       browserGateway.broadcastToAll({
@@ -2531,7 +2545,12 @@ export function wireEvents(deps: EventWiringDeps): void {
       // See changes: replace-hardcoded-provider-lists,
       //              fix-providers-list-spurious-models-refreshed,
       //              simplify-model-selection-channels.
-      setCatalogueForSession(sessionId, msg.providers);
+      // Per connection, with the session's folder (origin `session` providers).
+      // See change: package-registered-provider-loading (D6).
+      setCatalogueForSession(sessionId, msg.providers, {
+        cwd: sessionManager.get(sessionId)?.cwd,
+        connected: piGateway.getConnectedSessionIds(),
+      });
     }
 
     if (msg.type === "roles_list") {

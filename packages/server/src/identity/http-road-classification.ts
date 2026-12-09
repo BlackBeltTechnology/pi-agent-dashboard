@@ -75,6 +75,8 @@ const FAMILY_BY_SEGMENT: Readonly<Record<string, Family>> = {
   "provider-auth": "providers",
   // See change: add-provider-advanced-settings.
   "provider-overrides": "providers",
+  // See change: package-registered-provider-loading.
+  "package-providers": "providers",
   models: "providers",
   "model-proxy": "providers",
   // packages / runtimes / tools

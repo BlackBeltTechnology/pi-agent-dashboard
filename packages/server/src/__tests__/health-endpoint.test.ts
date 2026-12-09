@@ -22,6 +22,9 @@ vi.mock("../auth/provider-auth-registry.js", () => ({
   getRegistryRuntime: () => undefined,
   initOAuthRegistry: async () => {},
   setOAuthRegistryRuntimeSource: () => {},
+  setPackageProviderIdsSource: () => {},
+  getPackageProviderIds: () => new Set(),
+  withoutPackageProviders: <T>(entries: T) => entries,
 }));
 
 import { createKeeperManager, EMPTY_KEEPER_LOG_STATS } from "../rpc-keeper/keeper-manager.js";

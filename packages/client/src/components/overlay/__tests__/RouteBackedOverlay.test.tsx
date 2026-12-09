@@ -137,12 +137,14 @@ describe("RouteBackedOverlay — dismissal", () => {
 });
 
 describe("RouteBackedOverlay — window frame (settings-plugin-page-placement-seam)", () => {
-  it("WF1: frame=window caps the panel at 1040 × 760 (88vh) and keeps the dashboard visible behind the scrim", () => {
+  it("WF1: frame=window sizes the panel from the viewport (min(1360px, max(85vw, 1040px)) × min(88vh, 900px)) and keeps the dashboard visible behind the scrim", () => {
     renderOverlay({ frame: "window" });
     const panel = screen.getByRole("dialog");
-    expect(panel.className).toContain("max-w-[1040px]");
+    expect(panel.className).toContain("max-w-[min(1360px,max(85vw,1040px))]");
     expect(panel.className).toContain("h-[88vh]");
-    expect(panel.className).toContain("max-h-[760px]");
+    expect(panel.className).toContain("max-h-[900px]");
+    expect(panel.className).not.toContain("max-w-[1040px]");
+    expect(panel.className).not.toContain("max-h-[760px]");
     expect(panel.className).not.toContain("max-w-[95vw]");
     const backdrop = screen.getByTestId("route-overlay-overlay");
     expect(backdrop.className).not.toContain("bg-[var(--bg-primary)]");
@@ -152,5 +154,12 @@ describe("RouteBackedOverlay — window frame (settings-plugin-page-placement-se
   it("WF2: the default frame stays the full-size panel", () => {
     renderOverlay();
     expect(screen.getByRole("dialog").className).toContain("max-w-[95vw]");
+  });
+
+  it("WF3: the default frame carries none of the window-frame viewport sizing (settings-window-viewport-size)", () => {
+    renderOverlay();
+    const cls = screen.getByRole("dialog").className;
+    expect(cls).not.toContain("85vw");
+    expect(cls).not.toContain("max-h-[900px]");
   });
 });

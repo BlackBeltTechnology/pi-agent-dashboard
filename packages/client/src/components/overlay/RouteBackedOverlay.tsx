@@ -52,8 +52,9 @@ interface Props {
    *  visible, so a full-window panel does not let the launching surface tint through its edge.
    *  See change: redesign-settings-ux-and-onboarding. */
   opaqueBackdrop?: boolean;
-  /** `window`: a fixed-size window (≤ 1040 × 760, 88vh) centred over the DIMMED, visible launching
-   *  surface (Settings). Default: the near-fullscreen panel. See change: settings-plugin-page-placement-seam. */
+  /** `window`: a viewport-sized window (width min(1360px, max(85vw, 1040px)), height min(88vh, 900px))
+   *  centred over the DIMMED, visible launching surface (Settings). Default: the near-fullscreen panel.
+   *  See change: settings-plugin-page-placement-seam, settings-window-viewport-size. */
   frame?: "full" | "window";
 }
 
@@ -131,7 +132,7 @@ export function RouteBackedOverlay({
         flush
         testId={testId}
         backdropClassName={opaqueBackdrop && frame !== "window" ? "bg-[var(--bg-primary)]" : undefined}
-        panelSizeClassName={frame === "window" ? "max-w-[1040px] h-[88vh] max-h-[760px]" : undefined}
+        panelSizeClassName={frame === "window" ? "max-w-[min(1360px,max(85vw,1040px))] h-[88vh] max-h-[900px]" : undefined}
       >
         <OverlayDismissGuardContext.Provider value={guardApi}>
           {children}

@@ -4,7 +4,7 @@
  * session), so a cold worktree with no live session is both indexable and
  * configurable (design §2).
  *
- *   GET  /api/kb/stats?cwd=<abs>    → { files, chunks, indexed, staleCount, indexing, jobStatus, lastError?, folderMissing, sourceCount, progress? }  (side-effect free; `progress {root,done,total}` only while a job runs)
+ *   GET  /api/kb/stats?cwd=<abs>    → { files, chunks, indexed, staleCount, indexing, jobStatus, lastError?, folderMissing, sourceCount, progress?, resolver? }  (side-effect free; `progress {root,done,total}` only while a job runs; `resolver {running,sessionId?}` only while a stale resolver runs; `staleCount` = the cached triage count, see stale-summary.ts)
  *   POST /api/kb/reindex?cwd=<abs>  → 202 { status:"running", jobId }  (non-blocking; poll /stats for completion + jobStatus:error). See change: fix-kb-index-feedback.
  *                                     | 409 { error: "folder missing" | "no sources configured" }. See change: kb-denied-folder-pin-state.
 
@@ -24,7 +24,6 @@
  * See change: add-kb-folder-slot.
  */
 
-import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import type { CwdHoldOrigin, ServerPluginContext } from "@blackbelt-technology/dashboard-plugin-runtime/server";
@@ -37,7 +36,6 @@ import {
   listTrustedSources,
   loadConfig,
   type ResolvedSource,
-  readStaleness,
   recordTrust,
   resolverFor,
   revokeTrustByHash,
@@ -71,6 +69,8 @@ import type {
 import type { KbJobRegistry } from "./job-registry.js";
 import { errMsg, type ReindexProgress } from "./reindex-core.js";
 import { abortError, defaultReindexRunner, formatJobLine, outcomeOf, type ReindexRunner } from "./reindex-runner.js";
+import type { ResolverTracker } from "./resolver-tracker.js";
+import { driftedTargets, type StaleSummaryService } from "./stale-summary.js";
 
 export interface KbRouteDeps {
   /** Live known-folder set for cwd validation (session cwds ∪ pinned dirs). */
@@ -88,6 +88,10 @@ export interface KbRouteDeps {
   logger?: JobLog & { error(m: string): void };
   /** Reindex worker host. Default: the process-wide runner (`reindex-runner.ts`); tests inject a fake-worker one. */
   reindexRunner?: ReindexRunner;
+  /** In-memory triage summary behind `/stats` `staleCount`. Absent → the drifted-record count, no recompute. */
+  staleSummary?: StaleSummaryService;
+  /** Stale-resolver tracking behind `/stats` `resolver`. Absent → no `resolver` field. */
+  resolverTracker?: ResolverTracker;
 }
 
 /** Absolute project config path for a folder (mirrors kb `projectConfigPath`). */
@@ -105,7 +109,7 @@ export { isAllowedCwd };
  *  (400 / 503 / 403). Callers test admission with the shared `admissionAllows`
  *  DIRECTLY, not through a wrapper, so static analysis can see the guard (see
  *  `.github/codeql/extensions/cwd-guard.model.yml`). */
-function denyCwd(reply: FastifyReply, cwd: string | undefined, admission?: Admission): void {
+export function denyCwd(reply: FastifyReply, cwd: string | undefined, admission?: Admission): void {
   if (!cwd) {
     reply.code(400).send({ error: "Missing cwd" });
     return;
@@ -173,29 +177,6 @@ function readCounts(dbAbsPath: string): { files: number; chunks: number } {
   } finally {
     store?.close();
   }
-}
-
-/** Count source files that drifted since their AGENTS.md row was acknowledged.
- *  Reads the extension-written `dox-staleness.json` via kb's tolerant
- *  `readStaleness` (v1 sha-only strings and v2 `{version, files}` records with
- *  stat baselines both read; a future version reads as empty — never a false
- *  zero). Source-file drift ONLY — markdown drift is out of scope (design §6). */
-function countStale(cwd: string): number {
-  const sf = join(cwd, ".pi", "dashboard", "kb", "dox-staleness.json");
-  const records = readStaleness(sf);
-  let stale = 0;
-  for (const [rowPath, ack] of Object.entries(records)) {
-    const abs = isAbsolute(rowPath) ? rowPath : resolve(cwd, rowPath);
-    if (!existsSync(abs)) continue;
-    let sha: string;
-    try {
-      sha = createHash("sha256").update(readFileSync(abs)).digest("hex");
-    } catch {
-      continue;
-    }
-    if (sha !== ack.sha256) stale++;
-  }
-  return stale;
 }
 
 type SourceKind = "filesystem" | "npm" | "git" | "https";
@@ -471,8 +452,8 @@ function refIsOutside(cwd: string, ref: string): boolean {
  * read never does. Returns the final `Admission`; the route branches on
  * `admissionAllows` and answers via `denyCwd`.
  */
-async function admitKbCwd(
-  deps: KbRouteDeps,
+export async function admitKbCwd(
+  deps: Pick<KbRouteDeps, "knownCwds" | "holdCwdDenial" | "admitOptions">,
   req: FastifyRequest,
   reply: FastifyReply,
   cwd: string | undefined,
@@ -520,17 +501,21 @@ export function mountKbRoutes(fastify: FastifyInstance, deps: KbRouteDeps): void
     const job = registry.get(cwd);
     const running = registry.isRunning(cwd);
     const progress = running ? registry.progressFor(cwd) : undefined;
+    // Keyed by the canonical folder admission derived, so every alias of a folder shares one cache.
+    const canon = admission.kind === "admit" ? admission.token.canonCwd : cwd;
+    const resolver = deps.resolverTracker?.runningFor(canon);
     const stats: KbStats = {
       files: counts.files,
       chunks: counts.chunks,
       indexed: counts.chunks > 0,
-      staleCount: folderMissing ? 0 : countStale(cwd),
+      staleCount: folderMissing ? 0 : deps.staleSummary ? deps.staleSummary.staleCount(canon) : driftedTargets(cwd).length,
       folderMissing,
       sourceCount: folderMissing ? 0 : cfg.allSourceSpecs.length,
       indexing: running,
       jobStatus: registry.statusFor(cwd),
       ...(!running && job?.status === "error" && job.error ? { lastError: job.error } : {}),
       ...(progress ? { progress } : {}),
+      ...(resolver ? { resolver: { running: true, ...(resolver.sessionId ? { sessionId: resolver.sessionId } : {}) } } : {}),
     };
     return stats;
   });

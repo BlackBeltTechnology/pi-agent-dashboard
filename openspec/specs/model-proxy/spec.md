@@ -34,7 +34,7 @@ The model proxy SHALL be available whenever the dashboard server is running with
 
 ### Requirement: Model availability mirrors dashboard's effective catalog
 
-`GET /v1/models` SHALL return exactly the models that `ModelRegistry.getAvailable()` exposes — i.e., models with configured authentication after composing built-in providers, `~/.pi/agent/providers.json` custom providers, `~/.pi/agent/models.json` custom models, and OAuth state from `~/.pi/agent/auth.json`.
+`GET /v1/models` SHALL return exactly the models that `ModelRegistry.getAvailable()` exposes — i.e., models with configured authentication after composing built-in providers, `~/.pi/agent/providers.json` custom providers, `~/.pi/agent/models.json` custom models, providers registered by the global package load (see `package-provider-loading`), and OAuth state from `~/.pi/agent/auth.json`.
 
 #### Scenario: New OAuth login appears within one request
 
@@ -63,6 +63,11 @@ The model proxy SHALL be available whenever the dashboard server is running with
 - **WHEN** the user POSTs `/api/model-proxy/refresh` with a valid JWT
 - **THEN** the registry is force-refreshed
 - **AND** the next `/v1/models` request reflects any on-disk changes the eager-trigger machinery missed
+
+#### Scenario: Package provider appears after the global load
+- **GIVEN** a global package registers `acme-llm` with a key that resolves in the server's environment
+- **WHEN** the global package load finishes
+- **THEN** the next `GET /v1/models` SHALL list the `acme-llm/*` models without a server restart
 
 ### Requirement: OpenAI Chat Completions compatibility
 

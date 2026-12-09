@@ -144,6 +144,8 @@ export interface BridgeInstance {
   applyDefaultModel: () => string | null;
   heartbeatTimer: ReturnType<typeof setInterval> | null;
   gitPollTimer: ReturnType<typeof setInterval> | null;
+  /** Provider change pump (D7). See change: package-registered-provider-loading. */
+  providerPump?: ReturnType<typeof import("../session-sync.js").createProviderChangePump>;
   polling: ReturnType<typeof createPollingHolder>;
   previousProcessPids: string;
   trackedPgids: Set<number>;

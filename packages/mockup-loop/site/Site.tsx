@@ -4,11 +4,12 @@
 // <mockDir>/decision.json, refreshed live. Only open mocks are listed unless
 // "Show accepted / rejected". Fixture-backed and scripted panes run in their own
 // isolated same-origin document (`?pane=`). A mock's Locate frame (full page + walk to
-// the part) renders first, scaled to the column. See change: add-live-component-mock-site,
-// add-mock-site-exact-env, add-mock-locate-frame.
+// the part) renders first, scaled to the column. Decided mocks are closed: never imported
+// (`CLOSED` lists id / status / note), a reference to one shows its closed entry. See change:
+// add-live-component-mock-site, add-mock-site-exact-env, add-mock-locate-frame, mock-site-load-budget.
 
 import { MOCK_CONFIG } from "virtual:mock-site/config";
-import { ERRORS, MOCKS as LOADED } from "virtual:mock-site/mocks";
+import { CLOSED, ERRORS, MOCKS as LOADED } from "virtual:mock-site/mocks";
 import { type CSSProperties, createContext, type ReactElement, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { frameworkProblem } from "../src/mock-site/frameworks.mjs";
 import { parseRef } from "../src/mock-site/refs.mjs";
@@ -52,6 +53,33 @@ const scripted = (f: Frame | undefined) => !!f?.script?.length;
 /** A pane needs its own document: phone viewport, fixtures, or a script. */
 const fixturesOf = (m: M, f: Frame) => f.fixtures ?? m.fixtures;
 const isolated = (m: M, f: Frame) => !!f.phone || !!fixturesOf(m, f) || scripted(f);
+/** Every pane spec that renders in its own document (`?pane=`): Locate, isolated sides, phone step panes. `mock-check` measures each. */
+const isoPanes = (m: M): string[] => [
+  ...locateKinds(m).map((k) => `${m.id}/${k}/proposed`),
+  ...m.frames.flatMap((f, i) => {
+    const ref = `${m.id}/${i + 1}`;
+    if (!scripted(f) && f.steps?.length) return f.phone ? f.steps.map((_, k) => `${ref}/proposed/step-${k + 1}`) : [];
+    if (!isolated(m, f)) return [];
+    return [...(f.current !== undefined ? ["current"] : []), "proposed"].map((sd) => `${ref}/${sd}`);
+  }),
+];
+type Closed = (typeof CLOSED)[number];
+const closedOf = (id: string | undefined) => CLOSED.find((c) => c.id === id);
+/** A closed (decided) mock: id, status, note and how to bring it back; its frames are never loaded. */
+function ClosedEntry({ c }: { c: Closed }): ReactElement {
+  return (
+    <section className="mk-change mk-closed-entry" data-mk-closed={c.id}>
+      <header className={`mk-ch mk-st-${c.status}`}>
+        <div>
+          <h1>{c.id} <RefLink to={c.id} className="mk-ref">#{c.id}</RefLink></h1>
+          <div className="mk-meta"><span className={`mk-pill mk-${c.status}`}><span className="d" />{`${c.status} by ${c.by}`}</span></div>
+          {c.note ? <p className="mk-note">{c.note}</p> : null}
+          <p className="mk-reopen">Closed, so its frames are not loaded. To show them again: <code>{`mock-decide reopen ${c.id}`}</code></p>
+        </div>
+      </header>
+    </section>
+  );
+}
 const drives = (f: Frame, side: "current" | "proposed") => scripted(f) && ((f.side ?? "proposed") === "both" || (f.side ?? "proposed") === side);
 const letter = (k: number) => String.fromCharCode(97 + k);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -607,7 +635,9 @@ const thumbSpecs = (m: M): [string, number][] => [
 ];
 
 export function Site(): ReactElement {
-  return PANE ? <PaneOnly spec={PANE} /> : <Shell />;
+  if (!PANE) return <Shell />;
+  const c = closedOf(PANE.split("/")[0]);
+  return c ? <ClosedEntry c={c} /> : <PaneOnly spec={PANE} />;
 }
 
 type DecisionsReply = { decisions: Record<string, Decision>; warnings: string[]; errors: string[] };
@@ -624,7 +654,8 @@ function Shell(): ReactElement {
   const [showClosed, setShowClosed] = useState(false);
 
   const load = () => { void fetch(`${BASE}__mock/decisions`).then((r) => r.json()).then(setState).catch(() => {}); };
-  useEffect(() => { load(); import.meta.hot?.on("mock:decisions", load); }, []);
+  // A decision change reloads the page (the plugin re-imports open mocks), so one fetch per load is enough.
+  useEffect(() => { load(); }, []);
   useEffect(() => { const on = () => setHash(location.hash.slice(1)); addEventListener("hashchange", on); return () => removeEventListener("hashchange", on); }, []);
   useEffect(() => {
     const on = (e: MessageEvent) => {
@@ -658,8 +689,9 @@ function Shell(): ReactElement {
 
   const listed = ALL.filter((m) => showClosed || statusOf(m) === "open");
   const [hid] = hash.split("/");
-  // The opened page stays shown after a decision (and deep links open decided pages) until navigation.
-  const selected = ALL.find((m) => m.id === hid) ?? listed[0];
+  // A reference to a closed mock opens its closed entry, never another mock.
+  const closedSel = q.trim() ? undefined : closedOf(hid);
+  const selected = closedSel ? undefined : ALL.find((m) => m.id === hid) ?? listed[0];
   useEffect(() => {
     // deepest existing part wins: ring > side > frame; rings inside phone iframes via handshake
     const parts = hash.split("/");
@@ -714,6 +746,17 @@ function Shell(): ReactElement {
             ))}
           </div>
         ))}
+        {showClosed && CLOSED.length ? (
+          <div>
+            <div className="mk-sec">Closed</div>
+            {CLOSED.map((c) => (
+              <a key={c.id} href={`#${c.id}`} className={`mk-item mk-closed-row${c.id === closedSel?.id ? " on" : ""}`} data-mk-closed-row={c.id} onClick={() => setQ("")}>
+                <span className="mk-it">{c.id}</span>
+                <span className="mk-im"><span className={`mk-pill mk-${c.status}`}><span className="d" />{c.status}</span>{c.note ? ` ${c.note}` : ""}</span>
+              </a>
+            ))}
+          </div>
+        ) : null}
         <label className="mk-closed"><input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} /> Show accepted / rejected</label>
         {problems.length ? <ul className="mk-problems" aria-label="Mock problems">{problems.map((p) => <li key={p}>{p}</li>)}</ul> : null}
       </aside>
@@ -732,12 +775,12 @@ function Shell(): ReactElement {
             Storage unavailable in this preview: pane-height memory, find-in-frame and highlight sync between tabs are off. Highlights still toggles for this page.
           </p>
         ) : null}
-        {ALL.length === 0 ? (
+        {ALL.length === 0 && CLOSED.length === 0 ? (
           <div className="mk-empty mk-none"><b>No mocks yet</b><p>Create <code>mockups/&lt;yyyy-mm-dd-slug&gt;/mock.tsx</code> (or <code>openspec/changes/&lt;change&gt;/mockups/&lt;id&gt;/mock.tsx</code>).</p></div>
-        ) : shown.length === 0 ? <p className="mk-empty">{q.trim() ? "No match." : "Nothing open. All mocks are decided."}</p> : null}
+        ) : closedSel ? <ClosedEntry c={closedSel} /> : shown.length === 0 ? <p className="mk-empty">{q.trim() ? "No match." : "Nothing open. All mocks are decided."}</p> : null}
         {shown.map(({ m, locate, frames }) => (
           <section key={m.id} className="mk-change" data-mk-locate-checked={m.id} data-mk-locate-problems={LOCATE_PROBLEMS.get(m.id)!.join(",")}
-            data-mk-thumbs={JSON.stringify(thumbSpecs(m))} data-mk-themes={JSON.stringify(THEMES.filter((t) => !t.system).map((t) => t.id))}
+            data-mk-iso-panes={isoPanes(m).join(" ")} data-mk-thumbs={JSON.stringify(thumbSpecs(m))} data-mk-themes={JSON.stringify(THEMES.filter((t) => !t.system).map((t) => t.id))}
             data-mk-panes={[...locateKinds(m).map((k) => `${m.id}/${k}/proposed`), ...m.frames.flatMap((f, i) => (["current", "proposed"] as const).filter((sd) => drives(f, sd)).map((sd) => `${m.id}/${i + 1}/${sd}`))].join(" ")}>
             <header className={`mk-ch mk-st-${statusOf(m)}`}>
               <div>

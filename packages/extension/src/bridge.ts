@@ -2281,6 +2281,7 @@ function initBridge(pi: ExtensionAPI) {
     s.hasUI = inst.cachedHasUI;
     if (inst.heartbeatTimer) { clearInterval(inst.heartbeatTimer); inst.heartbeatTimer = null; }
     if (inst.gitPollTimer) { clearInterval(inst.gitPollTimer); inst.gitPollTimer = null; }
+    inst.providerPump?.stop();
     drainDisposables(s);
 
     // Dev build & restart: rebuild client and stop server before reload

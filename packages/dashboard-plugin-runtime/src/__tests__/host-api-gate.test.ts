@@ -7,7 +7,12 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ComponentProps } from "react";
+import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
+import { PLUGIN_HOST_API_VERSION } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/host-api.js";
+import type { SettingsDraftSource } from "../settings-draft-context.js";
+import type { FolderMenuContribution } from "../folder-menu-contributions.js";
+import type { SettingsGroup, SettingsItem } from "../settings-fields.js";
 import { selectClientRegistryPlugins } from "../server/client-registry-set.js";
 import { evaluateHostApi } from "../server/host-api-gate.js";
 import {
@@ -33,8 +38,8 @@ describe("evaluateHostApi — decision table", () => {
   });
 
   it("a range that is newer than the host by a minor is incompatible", () => {
-    // One minor newer than host 2.10.0 (2.10.0: settings-section `placement`, settings-plugin-page-placement-seam; earlier history: 2.1.0 (add-provider-env-config: `ui:path-picker` mode/accept; adopt-flow-parent-mailbox: `ui:agent-card` accent). Then 2.2.0: add-agent-control-renderer; 2.3.0: externalize-flows-and-subagents tool-renderer claim fields; 2.4.0: manifest `eventGroups`; 2.5.0: host-state UI primitives; 2.6.0: plugin-utilities CSS layer; 2.7.0: manifest routeTiers/mcpDenylist/cardSections/toolCallCategories; 2.8.0: manifest mcpTools).
-    expect(evaluateHostApi({ ...base, source: "installed", range: "^2.11.0" }).status?.compatible).toBe(false);
+    // One minor newer than host 2.11.0 (2.11.0: `folder-settings-page` slot + kit parts, redesign-kb-folder-page-and-stale-resolver; 2.10.0: settings-section `placement`, settings-plugin-page-placement-seam; earlier history: 2.1.0 (add-provider-env-config: `ui:path-picker` mode/accept; adopt-flow-parent-mailbox: `ui:agent-card` accent). Then 2.2.0: add-agent-control-renderer; 2.3.0: externalize-flows-and-subagents tool-renderer claim fields; 2.4.0: manifest `eventGroups`; 2.5.0: host-state UI primitives; 2.6.0: plugin-utilities CSS layer; 2.7.0: manifest routeTiers/mcpDenylist/cardSections/toolCallCategories; 2.8.0: manifest mcpTools).
+    expect(evaluateHostApi({ ...base, source: "installed", range: "^2.12.0" }).status?.compatible).toBe(false);
   });
 
   it("workspace / bundled with an unsatisfied range: warn, never refuse", () => {
@@ -180,5 +185,40 @@ describe("discovery + status — host API gate", () => {
       loaded: false,
       client: { delivery: "refused", refusedReason: "host-api" },
     });
+  });
+});
+
+// Test-plan #E33 — the 2.11.0 surface additions are all recorded and the minor version is bumped.
+// See change: redesign-kb-folder-page-and-stale-resolver.
+describe("host API surface manifest (2.11.0 additions)", () => {
+  const snapshot = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, "../../host-api-surface.json"), "utf8")) as {
+    version: string;
+    publicExports: string[];
+    sdkExports: string[];
+    claimFields: Record<string, string>;
+    slotProps: Record<string, string>;
+    uiPrimitiveProps: Record<string, string>;
+  };
+
+  it("bumps the minor version, in step with PLUGIN_HOST_API_VERSION", () => {
+    expect(snapshot.version).toBe("2.11.0");
+    expect(PLUGIN_HOST_API_VERSION).toBe(snapshot.version);
+  });
+
+  it("lists the new exports, claim fields, slot props and the dialog Cancel autoFocus", () => {
+    for (const name of ["useShellToast", "SettingsHelpTip", "SettingsOverflowMenu"]) expect(snapshot.publicExports).toContain(name);
+    expect(snapshot.sdkExports).toContain("folderSettingsHref");
+    expect(Object.keys(snapshot.claimFields)).toEqual(expect.arrayContaining(["description", "badgeComponent"]));
+    expect(snapshot.slotProps["folder-settings-page"]).toBe("{ cwd: string }");
+    expect(snapshot.uiPrimitiveProps["ui:dialog"]).toMatch(/Cancel: component<\{ autoFocus\?: boolean/);
+  });
+
+  it("types the prop-level additions the snapshot does not itemise", () => {
+    expectTypeOf<ComponentProps<typeof SettingsGroup>>().toHaveProperty("collapsible");
+    expectTypeOf<ComponentProps<typeof SettingsGroup>>().toHaveProperty("actions");
+    expectTypeOf<ComponentProps<typeof SettingsGroup>>().toHaveProperty("help");
+    expectTypeOf<ComponentProps<typeof SettingsItem>>().toHaveProperty("icon");
+    expectTypeOf<SettingsDraftSource>().toHaveProperty("saveLabel");
+    expectTypeOf<FolderMenuContribution>().toHaveProperty("homePage");
   });
 });

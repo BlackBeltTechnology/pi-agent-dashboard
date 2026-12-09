@@ -50,8 +50,14 @@ export function useProvidersReady(): ProvidersReadyState {
       .then((res) => (res.ok ? res.json() : null))
       .catch(() => null);
 
-    Promise.all([providersP, authStatusP])
-      .then(([providersData, authStatusData]) => {
+    // 3. `/api/package-providers` — package providers holding a stored credential.
+    // See change: package-registered-provider-loading (task 8.16).
+    const packageP = fetch(`${base}/api/package-providers`)
+      .then((res) => (res.ok ? res.json() : null))
+      .catch(() => null);
+
+    Promise.all([providersP, authStatusP, packageP])
+      .then(([providersData, authStatusData, packageData]) => {
         let count = 0;
         if (providersData?.success && providersData.providers) {
           const entries = Object.values(
@@ -64,6 +70,11 @@ export function useProvidersReady(): ProvidersReadyState {
         if (Array.isArray(authStatusData)) {
           count += (authStatusData as Array<{ authenticated?: boolean }>).filter(
             (s) => s?.authenticated === true,
+          ).length;
+        }
+        if (Array.isArray(packageData?.providers)) {
+          count += (packageData.providers as Array<{ storedCredential?: boolean }>).filter(
+            (p) => p?.storedCredential === true,
           ).length;
         }
         const anthropicAuthenticated = Array.isArray(authStatusData)

@@ -36,6 +36,12 @@ export interface SettingsDraftSource {
   commit: () => Promise<void>;
   /** Revert the source's draft to its loaded baseline. */
   reset: () => void;
+  /**
+   * Label of the Save bar's action while this is the ONLY dirty source (e.g. "Save and reindex"); the bar
+   * reads plain "Save" as soon as another source or the config draft is dirty too.
+   * See change: redesign-kb-folder-page-and-stale-resolver.
+   */
+  saveLabel?: string;
 }
 
 /** Stored form held by the host: dirty flag + stable delegating callbacks. */
@@ -44,6 +50,17 @@ export interface RegisteredSource {
   isDirty: boolean;
   commit: () => Promise<void>;
   reset: () => void;
+  saveLabel?: string;
+}
+
+/**
+ * The Save bar action label for the registered sources: the `saveLabel` of the single dirty source,
+ * or `undefined` (plain "Save") when none, several, or a label-less source is dirty.
+ * See change: redesign-kb-folder-page-and-stale-resolver.
+ */
+export function resolveSaveLabel(sources: Iterable<RegisteredSource>): string | undefined {
+  const dirty = [...sources].filter((s) => s.isDirty);
+  return dirty.length === 1 ? dirty[0].saveLabel : undefined;
 }
 
 export interface SettingsDraftRegistry {
@@ -66,6 +83,28 @@ const SettingsDraftContext = createContext<SettingsDraftRegistry | null>(null);
  * See change: plugin-settings-pages (design D5).
  */
 const PluginSettingsPageContext = createContext<string | null>(null);
+
+/**
+ * Page id for sources registered beneath a plugin's Folder settings page (`addon/<pluginId>`), or `null`
+ * outside one. Provided by the host's `FolderSettingsPageProvider`; read by `useSettingsDraftSource`.
+ * See change: redesign-kb-folder-page-and-stale-resolver.
+ */
+const FolderSettingsPageContext = createContext<string | null>(null);
+
+/** Host frame of a `folder-settings-page` claim: files every draft source beneath it under `addon/<pluginId>`. */
+export function FolderSettingsPageProvider({
+  pluginId,
+  children,
+}: {
+  pluginId: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <FolderSettingsPageContext.Provider value={`addon/${pluginId}`}>
+      {children}
+    </FolderSettingsPageContext.Provider>
+  );
+}
 
 export function PluginSettingsPageProvider({
   pluginId,
@@ -110,16 +149,17 @@ export function SettingsDraftProvider({
 export function useSettingsDraftSource(source: SettingsDraftSource): void {
   const registry = useContext(SettingsDraftContext);
   const hostPluginId = useContext(PluginSettingsPageContext);
+  const folderPage = useContext(FolderSettingsPageContext);
   const commitRef = useRef(source.commit);
   const resetRef = useRef(source.reset);
   commitRef.current = source.commit;
   resetRef.current = source.reset;
 
-  const { id, isDirty } = source;
+  const { id, isDirty, saveLabel } = source;
   // Host override: inside a plugin settings page the host owns the page id, so
   // a plugin cannot point its dirty dot at a page its settings do not appear on
   // (design D5). Outside one, the source's own `page` stands.
-  const page = hostPluginId ? `plugins/${hostPluginId}` : (source.page ?? "general");
+  const page = folderPage ?? (hostPluginId ? `plugins/${hostPluginId}` : (source.page ?? "general"));
 
   useEffect(() => {
     if (!registry) return;
@@ -128,8 +168,9 @@ export function useSettingsDraftSource(source: SettingsDraftSource): void {
       isDirty,
       commit: () => commitRef.current(),
       reset: () => resetRef.current(),
+      ...(saveLabel ? { saveLabel } : {}),
     });
-  }, [registry, id, page, isDirty]);
+  }, [registry, id, page, isDirty, saveLabel]);
 
   useEffect(() => {
     if (!registry) return;

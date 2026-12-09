@@ -26,7 +26,7 @@ Files in this directory. One row per source file.
 | `__tests__/project-access-skill-text.test.ts` | Registration (`pi.skills` + `files`) and text guards for the `project-access` skill and project-init Step 4c:… → see `__tests__/project-access-skill-text.test.ts.AGENTS.md` |
 | `__tests__/project-init-openspec-skill-text.test.ts` | Text guards over `packages/extension/.pi/skills/project-init/SKILL.md` Steps 3b/3c/6: config fail-closed +… → see `__tests__/project-init-openspec-skill-text.test.ts.AGENTS.md` |
 | `__tests__/project-trust.test.ts` | #E5 #E10–#E16 #E27 #P1 #X1–#X4 #X11: activation + mirror rules, lockless trust.json, identity, spawn token… → see `__tests__/project-trust.test.ts.AGENTS.md` |
-| `__tests__/session-sync.test.ts` | Spawn-token tests capture at activation (`captureSpawnTokenAtActivation`) before register. See change: mirror-dashboard-trust-to-pi. |
+| `__tests__/session-sync.test.ts` | Spawn-token tests capture at activation (`captureSpawnTokenAtActivation`) before register. See change: mirror-dashboard-trust-to-pi. Provider change pump tests (#E33): one push on change after 30 s, none when unchanged. See change: package-registered-provider-loading. |
 | `abort-latch.ts` | Pure class `AbortLatch`. Keeps user abort latched so provider backoff (5–60s) outliving 2s persistent-abort… → see `abort-latch.ts.AGENTS.md` |
 | `__tests__/typebox-nullable-array-validation.test.ts` | #E35 #E36: drives pi-ai `validateToolArguments` (pi-schema, pi 1.5) on the `ask_user` optional-array shape… → see `__tests__/typebox-nullable-array-validation.test.ts.AGENTS.md` |
 | `artifact-roots.ts` | Artifact-root allowlist for Fix B bridge image inlining. `resolveArtifactRoots({homedir,env,realpathSync})` →… → see `artifact-roots.ts.AGENTS.md` |
@@ -71,10 +71,11 @@ Files in this directory. One row per source file.
 | `git-tracker.ts` | Per-bridge git state: facts cache, HEAD-file branch, async status probe, watcher. → see `git-tracker.ts.AGENTS.md` |
 | `inbound-limits.ts` | Inbound bounds. `createInboundLimits({env?,now?,log?})` →… → see `inbound-limits.ts.AGENTS.md` |
 | `instance-verification.ts` | "Is this the dashboard I meant?" — the question no local credential answers (socket mode + local token are per-HOME, so every same-HOME inst. → see `instance-verification.ts.AGENTS.md` |
-| `event-forwarder.ts` | Map pi event objects to `event_forward` protocol messages. Exports `mapEventToProtocol`. → see `event-forwarder.ts.AGENTS.md` |
+| `event-forwarder.ts` | Map pi event objects to `event_forward` protocol messages. Exports `mapEventToProtocol`, boundary-payload redaction helpers. → see `event-forwarder.ts.AGENTS.md` |
 | `flow-event-wiring.ts` | Generic EventBus forwarding helpers (no channel map; core maps no plugin channel) + `dashboard:commands-changed` resend. → see `flow-event-wiring.ts.AGENTS.md` |
 | `followup-buffer.ts` | Bridge-owned follow-up buffer, extracted from `bridge.ts` so admission is testable + the byte ceiling… → see `followup-buffer.ts.AGENTS.md` |
 | `followup-drain.ts` | Pure follow-up drain gate sequence (`drainOneFollowup`): empty → pi-pending → idle → pop → emit → send → catch-and-drop. → see `followup-drain.ts.AGENTS.md` |
+| `frame-shortening.ts` | Bridge frame cap (64 MiB). Exports `FRAME_CAP_BYTES`, `TEXT_PREFIX_CHARS`, `exceedsCap(data)`, `shortenCoreFrame(frame, originalBytes)`. Pure copy-on-write staged shortening of over-cap core `event_forward`: outside-`message.content` images → long strings → content images → content text → arrays; `imageTruncated:true`; envelope untouched; ≤ 2 serializations; else `withhold`. See change: bound-bridge-event-payloads. |
 | `git-link-builder.ts` | Parse SSH/HTTPS remote URLs into branch + PR links. Exports `parseRemoteUrl`, `detectPlatform`,… → see `git-link-builder.ts.AGENTS.md` |
 | `commit-draft.ts` | Pure AI-draft fallback ladder (no pi-SDK coupling). Exports `draftCommitMessage(deps)` → `{message, source}`,… → see `commit-draft.ts.AGENTS.md` |
 | `commit-draft-agent.ts` | pi-SDK-coupled half of AI-draft. Exports `buildSessionContextText(ctx, maxChars)` (compacts… → see `commit-draft-agent.ts.AGENTS.md` |

@@ -6,3 +6,5 @@ Phase 3A adds the session reducer registry (`registerSessionEventReducer`, `regi
 
 `ComposerDockProcessGroupSlot` added to the host-only slot consumers (composer dock Processes lane). Not public API. See change: add-composer-dock (task 3.2).
 - Exports `useDeclaredCardSections`, `useDeclaredToolCallCategories`, `PluginCardSectionSlot`, `DeclaredCardSection`, `DeclaredToolCallCategory`. See change: externalize-flows-and-subagents (phase 7).
+
+Adds `FolderSettingsPageProvider`, `resolveSaveLabel`, `FolderSettingsPageSlot`, `FolderSettingsPageBadgeSlot`, `useFolderSettingsPages`, `resolveFolderMenuHomePages`, `useResolvedFolderMenuItems`, `ResolvedFolderMenuItem`. See change: redesign-kb-folder-page-and-stale-resolver.
