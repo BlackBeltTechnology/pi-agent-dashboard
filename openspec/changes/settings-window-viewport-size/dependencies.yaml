@@ -1,0 +1,11 @@
+# Changes that must ship before this one. Each entry: `- change: <name>` with an optional `reason: <why>`.
+blocked_by: []
+# Changes the dashboard may infer a dependency on that are NOT one (plain change names).
+# add-supervised-tool-approval, extract-openspec-as-plugin: touch settings-panel requirements or SettingsPanel sections, not the window size or page column.
+not_blocked_by:
+  - add-supervised-tool-approval
+  - extract-openspec-as-plugin
+# Changes that are related but impose no order (plain change names).
+# add-persistent-onboarding-card: its checklist stays visible under the Settings window; a larger window covers more of it.
+related:
+  - add-persistent-onboarding-card
