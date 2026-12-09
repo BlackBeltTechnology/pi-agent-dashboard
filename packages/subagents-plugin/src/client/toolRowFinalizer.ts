@@ -167,6 +167,17 @@ function restampStopped(
   return { ...state, messages };
 }
 
+const laterOf = (a: number | undefined, b: unknown): number | undefined =>
+  typeof b === "number" && Number.isFinite(b) && (a === undefined || b > a) ? b : a;
+
+/** True when `existing` runs a later run than the one an end frame with `details` belongs to. */
+function isEndOfEarlierRun(existing: SubagentState | undefined, details: Record<string, unknown> | undefined): boolean {
+  if (existing?.status !== "running" && existing?.status !== "created") return false;
+  const current = existing.slotGrantedAt;
+  const ended = details?.slotGrantedAt;
+  return typeof current === "number" && typeof ended === "number" && ended < current;
+}
+
 /** `subagent_completed|failed`: write the terminal state, then stop the subagent's Agent row. */
 function onSubagentTerminal(state: AgentFinalizerState, event: SessionEventLike, opts: Opts): AgentFinalizerState {
   const data = event.data as Data;
@@ -177,6 +188,9 @@ function onSubagentTerminal(state: AgentFinalizerState, event: SessionEventLike,
   // A synthesized heal never regresses a subagent that already reported a real terminal state.
   // See change: heal-orphaned-tool-cards-on-session-end (design D4).
   if (data.healedBy !== undefined && isTerminal(existing)) return state;
+  // A real end of an earlier run (deferred under a saturated socket, or reordered) never
+  // ends the run that started after it. See change: subagent-multi-run-liveness.
+  if (data.healedBy === undefined && isEndOfEarlierRun(existing, details)) return state;
   const healedBy = stringOf(data.healedBy) || undefined;
   const subagents = new Map(subagentsOf(state));
   setSubagentState(subagents, {
@@ -195,6 +209,8 @@ function onSubagentTerminal(state: AgentFinalizerState, event: SessionEventLike,
     asking: undefined,
     // A `__truncated` placeholder still ends the row; the view says the result was too large.
     resultTruncated: data.__truncated === true ? true : undefined,
+    // The end's time: a snapshot taken before it never revives the row (multi-run liveness).
+    lastFrameAt: laterOf((existing as PluginSubagentState | undefined)?.lastFrameAt, event.timestamp),
   } as PluginSubagentState);
   const next: AgentFinalizerState = withSubagentMap(state, subagents);
   // The subagent stopped: finalize its Agent card even if the tool's own end was lost.
@@ -441,6 +457,33 @@ function reconcilable(sub: SubagentState | undefined, at: number | undefined): s
   return at !== undefined && last <= at;
 }
 
+/**
+ * Reverse ghost: a background row shown terminal while the producer lists it running (its
+ * next run's `subagent_started` was lost). Only when no frame newer than the snapshot was
+ * seen. See change: subagent-multi-run-liveness.
+ */
+function revivable(sub: SubagentState, at: number | undefined): boolean {
+  if (!isTerminal(sub) || !isBackgroundSubagent(sub) || at === undefined) return false;
+  const last = (sub as PluginSubagentState).lastFrameAt;
+  return last === undefined || last <= at;
+}
+
+function reviveFromSnapshot(state: AgentFinalizerState, id: string): AgentFinalizerState {
+  const sub = subagentsOf(state).get(id);
+  if (!sub) return state;
+  const subagents = new Map(subagentsOf(state));
+  setSubagentState(subagents, {
+    ...sub,
+    status: "running",
+    healedBy: undefined,
+    result: undefined,
+    error: undefined,
+    durationMs: undefined,
+    resultTruncated: undefined,
+  } as PluginSubagentState);
+  return withSubagentMap(state, subagents);
+}
+
 /** End one subagent through the existing terminal path (also finalizes its Agent row). */
 function applyReconcile(
   state: AgentFinalizerState,
@@ -513,6 +556,10 @@ function onRegistrySnapshot(state: AgentFinalizerState, event: SessionEventLike,
   for (const sub of targets.values()) {
     const entry = listed.get(sub.id) ?? (sub.agentSessionId !== undefined ? listed.get(sub.agentSessionId) : undefined);
     if (entry) next = applySnapshotIdentity(next, sub.id, entry, reconcilable(sub, takenAt));
+    if (entry?.status === "running" && revivable(sub, takenAt)) {
+      next = reviveFromSnapshot(next, sub.id);
+      continue;
+    }
     if (!reconcilable(sub, takenAt)) continue;
     const inSnapshot = entry !== undefined;
     const status = entry?.status;

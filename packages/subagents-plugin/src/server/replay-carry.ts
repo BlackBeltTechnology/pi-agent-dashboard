@@ -50,7 +50,9 @@ export function createSubagentsReplayCarry(): ReplayCarryHandler {
 			const id = agentOf(e);
 			if (id === undefined) continue;
 			inHead.add(id);
+			// A steered agent's next run starts after its end: only the latest lifecycle frame counts.
 			if (isTerminal(e.event.eventType)) terminalBeforeTail.add(id);
+			else if (e.event.eventType === "subagent_started") terminalBeforeTail.delete(id);
 		}
 
 		const agents = new Map<string, AgentFrames>();
@@ -84,12 +86,17 @@ export function createSubagentsReplayCarry(): ReplayCarryHandler {
 		const open: Array<[string, AgentFrames]> = [];
 		const terminalFrames: ReplayCarryEvent[] = [];
 		for (const [id, a] of agents) {
-			if (terminalBeforeTail.has(id)) continue;
+			// A run started in the gap after every earlier end: the agent is live again.
+			if (a.started && (!a.terminal || a.started.seq > a.terminal.seq)) {
+				open.push([id, a]);
+				continue;
+			}
 			if (a.terminal) {
-				// Finished in the gap: only a head-visible agent needs its terminal frame.
+				// Finished in the gap: only a head-visible agent needs its (latest) terminal frame.
 				if (inHead.has(id)) terminalFrames.push(a.terminal);
 				continue;
 			}
+			if (terminalBeforeTail.has(id)) continue;
 			open.push([id, a]);
 		}
 		open.sort((x, y) => x[1].first - y[1].first);

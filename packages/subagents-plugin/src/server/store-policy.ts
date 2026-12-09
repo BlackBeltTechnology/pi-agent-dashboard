@@ -160,20 +160,26 @@ function redundantDeltaSeqs(event: DashboardEvent, view: StorePolicyView): numbe
 
 /**
  * Events to pin for one trim pass: the latest `subagent_created` and the latest
- * `subagent_started` of every agent with no terminal frame resident. Memoized
- * per view (one view per trim pass).
+ * `subagent_started` of every agent whose latest resident lifecycle frame is not
+ * terminal (a steered agent's next run starts after its end). Memoized per view
+ * (one view per trim pass). See change: subagent-multi-run-liveness.
  */
 const pinCache = new WeakMap<StorePolicyView, Set<DashboardEvent>>();
 function pinnedFor(view: StorePolicyView): Set<DashboardEvent> {
   const cached = pinCache.get(view);
   if (cached) return cached;
   const terminal = new Set<string>();
+  const decided = new Set<string>();
   const candidates: Array<{ id: string; type: string; event: DashboardEvent }> = [];
+  // `resident()` is newest-first: the first lifecycle frame per id is its latest.
   for (const { event } of view.resident()) {
     const id = asRec(event.data)?.id;
     if (typeof id !== "string") continue;
-    if (event.eventType === "subagent_completed" || event.eventType === "subagent_failed") terminal.add(id);
-    else if (event.eventType === "subagent_created" || event.eventType === "subagent_started") {
+    if (event.eventType === "subagent_completed" || event.eventType === "subagent_failed") {
+      if (!decided.has(id)) terminal.add(id);
+      decided.add(id);
+    } else if (event.eventType === "subagent_created" || event.eventType === "subagent_started") {
+      decided.add(id);
       candidates.push({ id, type: event.eventType, event });
     }
   }

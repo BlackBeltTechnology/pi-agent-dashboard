@@ -37,3 +37,27 @@ describe("background subagent continued by steer", () => {
     expect(subagentsOf(s).get("a")?.status).toBe("completed");
   });
 });
+
+describe("multi-run ordering", () => {
+  const snapshot = (status: string, takenAt: number, ts: number) =>
+    ev("subagent_registry_snapshot", { scope: "registry", kind: "quiet", takenAt, background: true, entries: [{ agentId: "a", id: "bg-1", status }] }, ts);
+
+  it("a deferred end of the previous run does not end the next run", () => {
+    let s = fold([started(100, 100), started(300, 300)]);
+    s = [completed(100, 400, "run 1 late")].reduce((x, e) => reduceEvent(x, e), s);
+    expect(subagentsOf(s).get("a")?.status).toBe("running");
+  });
+
+  it("a snapshot listing a completed row as running revives it (lost started)", () => {
+    let s = fold([started(100, 100), completed(100, 200, "run 1")]);
+    s = [snapshot("running", 500, 500)].reduce((x, e) => reduceEvent(x, e), s);
+    expect(subagentsOf(s).get("a")?.status).toBe("running");
+    expect(subagentsOf(s).get("a")?.result).toBeUndefined();
+  });
+
+  it("a snapshot taken before the end does not revive the row", () => {
+    let s = fold([started(100, 100), completed(100, 200, "run 1")]);
+    s = [snapshot("running", 150, 500)].reduce((x, e) => reduceEvent(x, e), s);
+    expect(subagentsOf(s).get("a")?.status).toBe("completed");
+  });
+});

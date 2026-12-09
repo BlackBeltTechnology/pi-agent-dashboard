@@ -22,26 +22,27 @@ export interface StoredEventLike {
   event: DashboardEvent;
 }
 
-/** Subagents created/started with no terminal event, in first-seen order. */
+/**
+ * Subagents whose latest lifecycle frame is `created`/`started`, in first-seen
+ * order. A steered background agent starts again after a terminal frame, so a
+ * `subagent_started` after its end reopens it. See change: subagent-multi-run-liveness.
+ */
 export function findOpenSubagents(events: readonly StoredEventLike[]): string[] {
-  const seen: string[] = [];
-  const known = new Set<string>();
-  const terminal = new Set<string>();
+  // Map insertion order = first-seen order; the value is "open after the latest frame".
+  const open = new Map<string, boolean>();
 
   for (const { event } of events) {
     const id = event.data?.id;
     if (typeof id !== "string") continue;
-    if (event.eventType === "subagent_created" || event.eventType === "subagent_started") {
-      if (!known.has(id)) {
-        known.add(id);
-        seen.push(id);
-      }
+    if (event.eventType === "subagent_started") open.set(id, true);
+    else if (event.eventType === "subagent_created") {
+      if (!open.has(id)) open.set(id, true);
     } else if (event.eventType === "subagent_completed" || event.eventType === "subagent_failed") {
-      terminal.add(id);
+      if (open.has(id)) open.set(id, false);
     }
   }
 
-  return seen.filter((id) => !terminal.has(id));
+  return [...open].filter(([, isOpen]) => isOpen).map(([id]) => id);
 }
 
 /** The synthesized `subagent_failed` that terminates an orphaned subagent. */

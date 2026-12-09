@@ -2,43 +2,55 @@
 
 ## Why
 
-The producer `pi-dashboard-subagents` (0.8.x) runs a background agent again when it is steered (run N+1 on the same agent), after both completed and failed runs. The dashboard keeps the row terminal and drops run N+1's live text. The row reads "Completed" with run 1's result while the agent works (the `started` terminal guard, `packages/subagents-plugin/src/client/sessionEventReducer.ts:154`).
+The producer `pi-dashboard-subagents` (0.8.x) runs a background agent again when it is steered: run N+1 runs on the same agent id, after a completed or a failed run N. The dashboard kept the row terminal and dropped run N+1's frames. The row read "Completed" with run N's result while the agent was still working. This was observed live on 2026-12-09 (`bg-3f9101`: the panel showed run 4's result while run 6 ran a Maven build). The producer issue is BlackBeltTechnology/pi-dashboard-subagents#5.
 
-This was split out of `background-subagent-ux` after three doubt-review cycles showed that a reducer rule alone is unsound.
+The cause is that every "is it open?" check treated *any* terminal frame as final:
+
+- the client `started` guard (`client/sessionEventReducer.ts`);
+- the server heal, replay carry and store pin (`findOpenSubagents`, `terminalBeforeTail`, `pinnedFor`);
+- the liveness reconcile, which acts on live rows only (`reconcilable()`).
+
+This change was split out of `background-subagent-ux` because a reducer rule alone is not enough.
 
 ## What Changes
 
-To be designed (draft scope, from the `background-subagent-ux` review findings):
-
-- **Revive rule.** Decide how a background row is revived for run N+1 after a `completed` **or** `failed` run (producer parks both idle: `agent.ts:2575-2576`, `background.ts:226-248`). The rule must tell a new run's `subagents:started` apart from a progress tick on the same channel (`events.ts:361-379`; progress is flushed before an outcome, `agent.ts:2571-2572`). It must be safe against:
-  - end frames deferred under a saturated socket (`server/delivery-policy.ts`);
-  - snapshot verdicts landing after the next `started`.
-- **Order-aware plugin server.** "Has a terminal frame" becomes "terminal with no later started" in:
+- **Run boundary.** Each producer run gets a fresh spawn slot. A frame whose `details.slotGrantedAt` is later than the row's stored value belongs to a new run. A frame with the same or an earlier value belongs to the current run or an earlier one.
+- **Revive rule (client).** A `subagent_started` of a new run revives a `completed` or `failed` row. The row goes back to running, resets `startedAt`, and drops the previous run's result. A late progress frame of the finished run, which has the same `slotGrantedAt`, is still ignored.
+- **Stale end (client).** A real `subagent_completed` or `subagent_failed` whose `slotGrantedAt` is earlier than the live row's does not end the row. Such an end can arrive late when it was deferred on a saturated socket.
+- **Order-aware server.** "Has a terminal frame" becomes "the latest lifecycle frame is terminal" in three places:
   - `server/session-end-heal.ts` (`findOpenSubagents`);
-  - `server/replay-carry.ts` (`terminalBeforeTail`);
-  - `server/store-policy.ts` (`pinnedFor`);
-  - `server/delivery-policy.ts`.
-- **Reverse ghost.** A row `completed` while the producer lists the agent `running` (a dropped `started`) is healed by a snapshot. Today `reconcilable()` acts on live rows only (`toolRowFinalizer.ts:~446`).
-- **Possibly** forward `subagents:idle`, and elapsed time per run (`runStartedAt`).
-- **Specs likely touched:** `subagent-run-lifecycle`, `session-end-orphan-heal`, `in-memory-event-buffer`, `subagent-live-timeline`, `subagent-liveness-reconcile`, and `subagent-live-detail-reliability` (late-tick rule for background rows).
-- Mock reference: `openspec/changes/archive/2026-11-30-background-subagent-ux/mockups/2026-11-30-agent-control-ux` frames "Subagent states", "Bug repro" and the detail page's run-2 Proposed pane.
+  - `server/replay-carry.ts` (head and gap selection);
+  - `server/store-policy.ts` (`pinnedFor`).
+
+  `server/delivery-policy.ts` needs no change. Its deferred end copy already keeps `slotGrantedAt`, which the stale-end rule reads.
+- **Reverse ghost.** A background row shown terminal while a registry snapshot lists it `running` is revived. This happens when the next run's `subagent_started` was lost. The snapshot must be taken no earlier than the row's latest frame, so the end frame now also stamps `lastFrameAt`.
+
+Out of scope:
+
+- a producer-sent run number (proposed in pi-dashboard-subagents#5);
+- forwarding `subagents:idle`;
+- per-run elapsed time beyond the `startedAt` reset.
 
 ## Capabilities
 
 ### New Capabilities
 
-<!-- to be decided in planning -->
+None.
 
 ### Modified Capabilities
 
-- `subagent-run-lifecycle`: steered runs revive the row (capability introduced by `background-subagent-ux`).
+- `subagent-run-lifecycle`: steered runs revive the row, and a stale end does not end the next run.
+- `session-end-orphan-heal`: open means that the latest lifecycle frame is not terminal.
+- `subagent-live-timeline`: the windowed replay carry follows the latest lifecycle frame.
+- `subagent-liveness-reconcile`: reverse-ghost revive from a registry snapshot.
 
 ## Impact
 
-- `packages/subagents-plugin/src/client/` (reducer, finalizer) and `packages/subagents-plugin/src/server/` (heal, carry, store, delivery policies). No producer change.
-- Depends on `background-subagent-ux`.
+- Code: `packages/subagents-plugin/src/client/sessionEventReducer.ts`, `client/toolRowFinalizer.ts`, `server/session-end-heal.ts`, `server/replay-carry.ts`, `server/store-policy.ts`. No producer change and no core change.
+- Tests: `src/__tests__/event-reducer.background-continue.test.ts`, `src/server/__tests__/multi-run-liveness.test.ts`.
+- Depends on `background-subagent-ux` (archived 2026-11-30).
 
 ## Discipline Skills
 
 - `doubt-driven-review`: cross-boundary ordering contract (replay, carry, delivery, heal).
-- `systematic-debugging`: if a bug surfaces mid-implementation.
+- `systematic-debugging`: root-caused from live session data (`bg-3f9101`).
