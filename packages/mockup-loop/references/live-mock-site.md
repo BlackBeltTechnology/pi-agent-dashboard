@@ -292,8 +292,9 @@ the same real shell around both panes; only the slot differs (fidelity R1).
   per document; `budget: { requests, ms }` in the options file) prints
   `<doc>: <n> requests > <budget>` and exits 1. It writes `<mockDir>/load.json`
   (`{ budget, documents, pass, at, hash, files }`; `hash` covers every file in the
-  mock dir except `decision.json` / `load.json`; git-ignored, atomic, never
-  through a symlink). A failed measurement writes nothing.
+  mock dir except `decision.json` / `load.json` — shared app code and `_*/`
+  helpers are not covered, so the record is a snapshot of the check; git-ignored,
+  atomic, never through a symlink). A failed measurement writes nothing.
   `mock-check`, `mock-thumbs` and `mock-video` refuse a closed (decided) mock:
   `mock-decide reopen <id>` first.
   `mock-video <ref> [--out f.webm]` records one loop; default

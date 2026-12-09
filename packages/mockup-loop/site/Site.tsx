@@ -654,7 +654,8 @@ function Shell(): ReactElement {
   const [showClosed, setShowClosed] = useState(false);
 
   const load = () => { void fetch(`${BASE}__mock/decisions`).then((r) => r.json()).then(setState).catch(() => {}); };
-  useEffect(() => { load(); import.meta.hot?.on("mock:decisions", load); }, []);
+  // A decision change reloads the page (the plugin re-imports open mocks), so one fetch per load is enough.
+  useEffect(() => { load(); }, []);
   useEffect(() => { const on = () => setHash(location.hash.slice(1)); addEventListener("hashchange", on); return () => removeEventListener("hashchange", on); }, []);
   useEffect(() => {
     const on = (e: MessageEvent) => {

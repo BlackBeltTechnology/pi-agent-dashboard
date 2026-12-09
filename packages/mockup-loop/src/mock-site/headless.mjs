@@ -225,7 +225,7 @@ async function loadPhase(o, measure) {
   let browser = null;
   try {
     if (!measure) {
-      browser = (await launchChromium(await chromium())).browser;
+      try { browser = (await launchChromium(await chromium())).browser; } catch (e) { return { code: 1, out: `load: ${String(/** @type {Error} */ (e).message).split("\n")[0]}` }; }
       measure = browserMeasure(browser);
     }
     for (const doc of docs) {
