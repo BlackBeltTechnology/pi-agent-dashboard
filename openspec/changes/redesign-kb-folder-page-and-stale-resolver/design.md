@@ -193,7 +193,7 @@
   - it has `pluginRefs.kb.kbStaleResolver`, a matching realpath cwd, and `isConnected`;
   - its persisted status is `streaming`, or no `agent_settled` has arrived since the prompt was sent (tracked via `ctx.onEvent`).
 
-  `agent_end` alone does not count, because a retried attempt emits `agent_end` before the next attempt. After a restart only the persisted status is used, so an idle, finished resolver never locks the folder.
+  `agent_end` alone does not count, because a retried attempt emits `agent_end` before the next attempt. After a restart only the persisted status is used, so an idle, finished resolver never locks the folder. Once this process has seen a resolver session's `agent_settled` (or its prompt was not delivered), its run is over: later `streaming` (the user chatting in it) does not re-lock the folder.
 - **On `agent_settled` or session end**:
   - the folder frees;
   - the summary is invalidated and recomputed;

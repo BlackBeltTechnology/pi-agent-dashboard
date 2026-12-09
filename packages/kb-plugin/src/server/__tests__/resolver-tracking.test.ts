@@ -62,6 +62,44 @@ describe("E10 agent_end alone does not free the folder", () => {
   });
 });
 
+describe("a settled resolver session that streams again does not re-lock the folder (design D5)", () => {
+  const statsResolver = async (h: StaleApp, cwd: string): Promise<unknown> => ((await h.getStats(cwd)).json() as { resolver?: unknown }).resolver;
+
+  it("after agent_settled, the user chatting in the same session (persisted streaming) answers 200 and /stats has no resolver", async () => {
+    const cwd = tmp();
+    const h = build({ known: [cwd] });
+    const reservation = await started(h, cwd);
+    h.addResolverSession({ id: "s-res", cwd, status: "streaming" });
+    h.resolve("s-res", reservation);
+    h.emit("s-res", "agent_settled");
+    h.sessions[0].status = "streaming"; // the next user message in the finished resolver session
+    expect(await statsResolver(h, cwd)).toBeUndefined();
+    expect((await h.post(cwd)).statusCode).toBe(200);
+  });
+
+  it("after a restart, a streaming resolver locks until its agent_settled; chatting afterwards does not re-lock", async () => {
+    const cwd = tmp();
+    const h = build({ known: [cwd] });
+    h.addResolverSession({ id: "s-old", cwd, status: "streaming" });
+    expect((await h.post(cwd)).statusCode).toBe(409);
+    h.emit("s-old", "agent_settled");
+    h.sessions[0].status = "streaming";
+    expect(await statsResolver(h, cwd)).toBeUndefined();
+    expect((await h.post(cwd)).statusCode).toBe(200);
+  });
+
+  it("a resolver whose prompt was not delivered does not lock the folder when it later streams", async () => {
+    const cwd = tmp();
+    const h = build({ known: [cwd] });
+    h.send.mockReturnValueOnce(false);
+    const reservation = await started(h, cwd);
+    h.addResolverSession({ id: "s-nodeliver", cwd, status: "idle" });
+    h.resolve("s-nodeliver", reservation);
+    h.sessions[0].status = "streaming";
+    expect((await h.post(cwd)).statusCode).toBe(200);
+  });
+});
+
 describe("E11-E13 restart: only the persisted status counts", () => {
   it("E11 an idle, connected resolver session does not lock the folder", async () => {
     const cwd = tmp();

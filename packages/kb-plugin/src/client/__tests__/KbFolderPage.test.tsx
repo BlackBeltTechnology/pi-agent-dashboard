@@ -6,6 +6,7 @@
  * See change: redesign-kb-folder-page-and-stale-resolver (test-plan #E35–#E39, #F11, #F12, #X13, #X14).
  */
 import { act, cleanup, fireEvent, waitFor } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { KbConfigResponse, KbSourceStatus, KbStats, SourceConfig } from "../../shared/kb-plugin-types.js";
 import { KbFolderPage } from "../KbFolderPage.js";
@@ -247,6 +248,46 @@ describe("Save bar label and PUT body (E35)", () => {
     act(() => [...r.h.drafts.values()][0].reset());
     await waitFor(() => expect(r.h.isDirty()).toBe(false));
     expect((r.getByTestId("kb-dbpath") as HTMLInputElement).value).toBe("db.sqlite");
+  });
+
+  it("B3: switching folder drops the previous folder's draft; Save then writes only the new folder's own edits", async () => {
+    const A = "/repo/a";
+    const B = "/repo/b";
+    let releaseB!: (r: Response) => void;
+    const heldB = new Promise<Response>((res) => {
+      releaseB = res;
+    });
+    const fetchMock = router({
+      other: (u, init) => {
+        if (!u.includes("/api/kb/config") || init?.method === "PUT") return undefined;
+        return u.includes(encodeURIComponent(A)) ? jsonOk(cfg({ dbPath: "a.sqlite" })) : (heldB as unknown as Response);
+      },
+    });
+    (globalThis as { fetch?: unknown }).fetch = fetchMock;
+    let setCwd: (c: string) => void = () => undefined;
+    const Switch = () => {
+      const [cwd, set] = useState(A);
+      setCwd = set;
+      return <KbFolderPage cwd={cwd} />;
+    };
+    const h = createHarness();
+    const r = h.render(<Switch />);
+    const sourcesShown = () => waitFor(() => expect(r.getByTestId("kb-sources")).toBeTruthy());
+    await sourcesShown();
+    fireEvent.change(r.getByTestId("kb-dbpath"), { target: { value: "dirty-from-a.sqlite" } });
+    await waitFor(() => expect(h.isDirty()).toBe(true));
+
+    act(() => setCwd(B)); // B's config has not arrived yet
+    await waitFor(() => expect(r.getByTestId("kb-page-loading")).toBeTruthy());
+    expect(h.isDirty()).toBe(false);
+    expect(putBodies(fetchMock)).toHaveLength(0);
+    await h.save(); // nothing dirty: A's draft is unreachable
+    expect(putBodies(fetchMock)).toHaveLength(0);
+
+    releaseB(jsonOk(cfg({ dbPath: "b.sqlite" })));
+    await sourcesShown();
+    expect((r.getByTestId("kb-dbpath") as HTMLInputElement).value).toBe("b.sqlite");
+    expect(h.isDirty()).toBe(false);
   });
 });
 

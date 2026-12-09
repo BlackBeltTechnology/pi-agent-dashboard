@@ -6,6 +6,7 @@
 import { useSettingsDraftSource } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { createSlotRegistry, PluginContextProvider, type SlotRegistry } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Router, useLocation } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
@@ -146,5 +147,36 @@ describe("Folder settings — add-on page frame Save bar", () => {
     fireEvent.click(await screen.findByTestId("save-btn"));
     expect((await screen.findByTestId("settings-save-error")).textContent).toContain("invalid glob");
     expect(screen.getByTestId("save-retry-btn")).toBeTruthy();
+  });
+
+  it("B3: switching to another folder's add-on page drops the previous folder's draft (frame and claim remount)", async () => {
+    // A claim whose draft lives in component state, committing to the cwd it was rendered for.
+    const committed: string[] = [];
+    function StatefulKb({ cwd }: { cwd: string }) {
+      const [dirty, setDirty] = useState(false);
+      useSettingsDraftSource({ id: "kb-config", isDirty: dirty, saveLabel: "Save and reindex", commit: async () => { committed.push(cwd); }, reset: () => setDirty(false) });
+      return <button type="button" data-testid="make-dirty" onClick={() => setDirty(true)}>{cwd}</button>;
+    }
+    claimKb(StatefulKb);
+    const A = "/path/to/a";
+    const B = "/path/to/b";
+    const { hook } = memoryLocation({ path: buildFolderSettingsUrl(A, "addon", "kb"), record: true });
+    const tree = (cwd: string) => (
+      <Router hook={hook}>
+        <ThemeProvider>
+          <PluginContextProvider registry={registry}>
+            <DirectorySettings cwd={cwd} page="addon" sub="kb" onBack={vi.fn()} />
+          </PluginContextProvider>
+        </ThemeProvider>
+      </Router>
+    );
+    const view = render(tree(A));
+    fireEvent.click(await screen.findByTestId("make-dirty"));
+    await waitFor(() => expect(screen.getByTestId("settings-save-bar").getAttribute("data-state")).toBe("dirty"));
+
+    view.rerender(tree(B));
+    await waitFor(() => expect(screen.getByTestId("make-dirty").textContent).toBe(B));
+    expect(screen.queryByTestId("save-btn")).toBeNull(); // clean: the Save bar offers nothing to commit
+    expect(committed).toEqual([]);
   });
 });

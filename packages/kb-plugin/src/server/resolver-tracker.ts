@@ -11,7 +11,8 @@
  *  - A resolver counts as running while its reservation is unresolved, or while a connected session in the folder
  *    carries `pluginRefs.<pluginId>.kbStaleResolver` and either has persisted status `streaming` or has not sent
  *    `agent_settled` since the prompt. `agent_end` alone never ends a run (a retried attempt emits it before the
- *    next attempt). After a restart only the persisted status is used.
+ *    next attempt). After a restart only the persisted status is used, until this process observes the session's
+ *    `agent_settled`: from then on its run is over and later streaming (the user chatting in it) never re-locks the folder.
  *  - On `agent_settled` or session end the run is over: `onSettled(cwd)` frees the folder's caches and reindexes.
  */
 import { randomUUID } from "node:crypto";
@@ -71,6 +72,8 @@ export function createResolverTracker(deps: ResolverTrackerDeps): ResolverTracke
   const reservations = new Map<string, { id: string; createdAt: number }>();
   /** Resolver sessions that were sent the prompt and have not settled, with their canonical folder. */
   const awaiting = new Map<string, string>();
+  /** Resolver sessions whose run this process saw end (settled, ended or never prompted): persisted `streaming` no longer counts for them. */
+  const finished = new Set<string>();
 
   /** The live reservation for `cwd`; an expired one is released here. */
   function liveReservation(cwd: string): { id: string; createdAt: number } | undefined {
@@ -89,7 +92,7 @@ export function createResolverTracker(deps: ResolverTrackerDeps): ResolverTracke
     if (typeof s.id !== "string" || typeof s.cwd !== "string") return false;
     if (!s.pluginRefs?.[deps.pluginId]?.[RESOLVER_REF_KEY]) return false; // cheap filter before the realpath
     if (canonPath(s.cwd) !== cwd || !deps.sessionManager.isConnected?.(s.id)) return false;
-    return s.status === "streaming" || awaiting.has(s.id);
+    return awaiting.has(s.id) || (s.status === "streaming" && !finished.has(s.id));
   }
 
   function runningFor(cwd: string): ResolverRunning | null {
@@ -98,7 +101,21 @@ export function createResolverTracker(deps: ResolverTrackerDeps): ResolverTracke
     return session ? { sessionId: session.id } : null;
   }
 
+  /** Record that `sessionId`'s run is over when it is a resolver session (prompted by us, or found by its ref after a restart). */
+  function markFinished(sessionId: string): void {
+    if (awaiting.has(sessionId)) {
+      finished.add(sessionId);
+      return;
+    }
+    const resolver = deps.sessionManager.listAll().some((raw) => {
+      const s = raw as SessionLike;
+      return s.id === sessionId && !!s.pluginRefs?.[deps.pluginId]?.[RESOLVER_REF_KEY];
+    });
+    if (resolver) finished.add(sessionId);
+  }
+
   function settle(sessionId: string): void {
+    markFinished(sessionId);
     const cwd = awaiting.get(sessionId);
     if (cwd === undefined) return;
     awaiting.delete(sessionId);
@@ -119,6 +136,7 @@ export function createResolverTracker(deps: ResolverTrackerDeps): ResolverTracke
       logger.info(`[kb-plugin] stale resolver prompt sent cwd=${cwd} session=${sessionId}`);
     } else {
       awaiting.delete(sessionId); // not connected: a dead session must not lock the folder
+      finished.add(sessionId); // nor may it lock the folder when it later streams unprompted
       logger.warn(`[kb-plugin] stale resolver prompt not delivered cwd=${cwd} session=${sessionId}`);
     }
   }

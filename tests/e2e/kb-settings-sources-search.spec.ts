@@ -93,7 +93,11 @@ test.describe("KB settings — sources and search", () => {
   test("F11 an untrusted remote source is shown as not trusted and is never fetched", async ({ page }) => {
     await openSettings(page);
     try {
-      const countBefore = await page.getByTestId("kb-row-index").textContent();
+      // Only the "<files> files · <chunks> chunks" segment is the invariant: the " from N sources" suffix legitimately
+      // goes 1 → 2 once the config with the untrusted source is saved.
+      const filesChunks = async () => ((await page.getByTestId("kb-row-index").textContent()) ?? "").split(" from ")[0].trim();
+      const countBefore = await filesChunks();
+      expect(countBefore).toMatch(/files/i);
       await page.getByTestId("kb-source-add-open").click();
       await page.getByTestId("kb-source-kind-git").click();
       await page.getByTestId("kb-source-input").fill("https://github.com/example/never");
@@ -106,8 +110,8 @@ test.describe("KB settings — sources and search", () => {
       await expect(page.getByTestId("kb-source-untrusted")).toBeVisible({ timeout: 30_000 });
       // The job is skipped-not-failed: no error region, counts unchanged.
       await expect(page.getByTestId("kb-settings-error")).toHaveCount(0);
-      await expect(page.getByTestId("kb-row-index")).toContainText(/files/i, { timeout: 30_000 });
-      expect(await page.getByTestId("kb-row-index").textContent()).toBe(countBefore);
+      await expect(page.getByTestId("kb-row-index")).toContainText(countBefore, { timeout: 30_000 });
+      expect(await filesChunks()).toBe(countBefore);
     } finally {
       await revertSources(page);
     }

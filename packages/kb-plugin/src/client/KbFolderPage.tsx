@@ -355,8 +355,13 @@ function AddSourceDialog({
   );
 }
 
-// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: the page mirrors the spec'd state partition (origin-dependent bootstrap and save label, trust flows, four error channels) — splitting it would scatter that mapping. See change: redesign-kb-folder-page-and-stale-resolver.
+/** Keyed by `cwd`: switching folders remounts the page, so one folder's draft and loaded config never carry into the next. */
 export function KbFolderPage({ cwd }: { cwd: string }): React.ReactElement {
+  return <KbFolderPageBody key={cwd} cwd={cwd} />;
+}
+
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: the page mirrors the spec'd state partition (origin-dependent bootstrap and save label, trust flows, four error channels) — splitting it would scatter that mapping. See change: redesign-kb-folder-page-and-stale-resolver.
+function KbFolderPageBody({ cwd }: { cwd: string }): React.ReactElement {
   const t = useT();
   const { data, loading, error, save, refetch: refetchConfig } = useKbConfig(cwd);
   const [addOpen, setAddOpen] = useState(false);
@@ -371,8 +376,15 @@ export function KbFolderPage({ cwd }: { cwd: string }): React.ReactElement {
   const [bootstrapErr, setBootstrapErr] = useState<string | null>(null);
   const [priorityFor, setPriorityFor] = useState<number | null>(null);
 
+  // Reseed only when the persisted config's CONTENT changed: a refetch that returns the same config (new object
+  // identity) must not discard unsaved edits.
+  const seededKey = useRef<string | null>(null);
   useEffect(() => {
-    if (data?.config) setEdit(seedFrom(data.config));
+    if (!data?.config) return;
+    const key = JSON.stringify(data.config);
+    if (key === seededKey.current) return;
+    seededKey.current = key;
+    setEdit(seedFrom(data.config));
   }, [data?.config]);
 
   // Refresh per-source status when a reindex job settles (running → idle) — never on a timer.
@@ -426,6 +438,11 @@ export function KbFolderPage({ cwd }: { cwd: string }): React.ReactElement {
     commit: async () => {
       if (!edit) return;
       const res = await save({ ...patch(edit), ...(reindexOnSave ? { reindex: true } : {}) });
+      if (res?.config) {
+        // The save is the new baseline even when the persisted content is unchanged (e.g. a trust-only grant).
+        seededKey.current = JSON.stringify(res.config);
+        setEdit(seedFrom(res.config));
+      }
       // A requested grant the server could not make is reported, never assumed.
       setUntrustedNote(
         res?.untrustedRefs?.length

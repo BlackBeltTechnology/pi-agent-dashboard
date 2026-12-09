@@ -95,7 +95,7 @@ It SHALL answer `{ status: "started", reservation, name }`. No request-supplied 
 
 A folder's resolver SHALL count as running while either:
 - its reservation is not yet resolved; or
-- a session in that folder (realpath) carries `pluginRefs.kb.kbStaleResolver`, is connected, and either has persisted status `streaming` or has sent no `agent_settled` since the resolver prompt. `agent_end` alone does not end a run.
+- a session in that folder (realpath) carries `pluginRefs.kb.kbStaleResolver`, is connected, and either has persisted status `streaming` or has sent no `agent_settled` since the resolver prompt. `agent_end` alone does not end a run. Once the run settled in this process, later `streaming` of that session SHALL NOT count.
 
 The session id SHALL be matched to the reservation through `onSessionResolved` and the ref's `reservation`. When the run settles or the session ends:
 - the folder SHALL accept a new resolver;

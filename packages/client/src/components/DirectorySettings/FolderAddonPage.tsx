@@ -20,7 +20,7 @@ import { SaveBar } from "../settings/shell/SaveBar.js";
 export function FolderAddonPage({ cwd, pluginId }: { cwd: string; pluginId: string | null }) {
   const claim = useFolderSettingsPages().find((c) => c.pluginId === pluginId);
   if (!pluginId || !claim) return <UnavailablePage cwd={cwd} />;
-  return <AddonFrame key={pluginId} cwd={cwd} pluginId={pluginId} label={claim.label ?? pluginId} description={claim.description} />;
+  return <AddonFrame key={`${pluginId}:${cwd}`} cwd={cwd} pluginId={pluginId} label={claim.label ?? pluginId} description={claim.description} />;
 }
 
 function UnavailablePage({ cwd }: { cwd: string }) {
