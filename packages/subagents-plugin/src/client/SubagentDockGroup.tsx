@@ -102,7 +102,7 @@ export function SubagentDockRow({ sessionId, sub }: { sessionId: string; sub: Su
       title={name}
       detail={sub.description}
       meta={meta}
-      startedAt={pending ? undefined : (sub.slotGrantedAt ?? sub.startedAt)}
+      startedAt={pending ? undefined : ((sub as PluginSubagentState).runStartedAt ?? sub.slotGrantedAt ?? sub.startedAt)}
       actions={
         <>
           {canStop && (
