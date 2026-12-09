@@ -51,6 +51,7 @@ Files in this directory. One row per source file.
 | `btw-controller.ts` | Side-thread (`/btw`) controller: `createBtwController(deps)`, `btwOpDrawsAllowance`, `createBtwHandoffDelivery`. → see `btw-controller.ts.AGENTS.md` |
 | `btw-seed.ts` | Pure seed serializer + request sizing for the side thread: `serializeSeed`, `buildBtwRequest`. → see `btw-seed.ts.AGENTS.md` |
 | `canvas-tool.ts` | Registers the `canvas` tool (file/url/server declare; fire-and-forget). Guidelines: declare a loopback server you started (`kind:'server'`), never rely on a pasted `localhost` link when the user may be remote. See change: enable-remote-preview-origins-by-default. |
+| `context-breakdown/` | Pure measurement + wire bounds for the context breakdown view. → see `context-breakdown/AGENTS.md`. See change: add-context-breakdown-view. |
 | `default-model-apply.ts` | `applyDefaultModel(deps)` → pending model string or `null`. → see `default-model-apply.ts.AGENTS.md` |
 | `command-handler.ts` | Command routing: `!`/`!!` bash, `/compact`, slash commands. → see `command-handler.ts.AGENTS.md` |
 | `connect-target.ts` | `parseConnectTarget()` / `describeConnectTarget()` — parses the overloaded `/dashboard connect <target>`… → see `connect-target.ts.AGENTS.md` |

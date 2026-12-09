@@ -20,7 +20,9 @@ import { LayoutModeSwitch } from "../split/LayoutModeSwitch.js";
 import { useOptionalSplitWorkspace } from "../split/SplitWorkspaceContext.js";
 import { TagChip } from "../tags/TagChip.js";
 import { TagEditor } from "../tags/TagEditor.js";
-import { ContextRing, ContextRingButton, type ContextUsageValue } from "./ContextRing.js";
+import type { ContextBreakdownMessage } from "@blackbelt-technology/pi-dashboard-shared/protocol.js";
+import { ContextRing, ContextRingButton } from "./ContextRing.js";
+import type { ContextUsageValue } from "./ring-math.js";
 import { CountBadges } from "./CountBadges.js";
 import { PiBelowFloorWarning } from "./PiBelowFloorWarning.js";
 import { SessionClock } from "./SessionClock.js";
@@ -62,6 +64,8 @@ interface Props {
   contextUsage?: ContextUsageValue;
   /** Effective `contextUsageBar` preference (override ?? global ?? true). Gates the ring. */
   showContextRing?: boolean;
+  /** Desktop: `Details` in the ring popover was activated (the app opens the drawer). See change: add-context-breakdown-view. */
+  onOpenContextBreakdown?: () => void;
   /** Renders the chat View menu. The header mounts it immediately after the
    *  layout switch; `iconOnly` is the mobile 44 px trigger. The caller owns the
    *  lazy import + Suspense. See change: reorganize-session-header. */
@@ -81,7 +85,7 @@ interface Props {
 }
 
 /** Mobile header: one 48 px row — back, title, ring, layout menu, View, ⋯. */
-function MobileHeader({ session, showBack, onBack, isRenaming, onConfirmRename, onCancelRename, canRename, onStartRename, mobileActions, contextUsage, showContextRing, cost, renderViewMenu }: {
+function MobileHeader({ session, showBack, onBack, isRenaming, onConfirmRename, onCancelRename, canRename, onStartRename, mobileActions, contextUsage, showContextRing, cost, breakdown, renderViewMenu }: {
   session: DashboardSession;
   showBack?: boolean;
   onBack?: () => void;
@@ -94,6 +98,7 @@ function MobileHeader({ session, showBack, onBack, isRenaming, onConfirmRename, 
   contextUsage?: ContextUsageValue;
   showContextRing: boolean;
   cost: number;
+  breakdown?: ContextBreakdownMessage;
   renderViewMenu?: Props["renderViewMenu"];
 }) {
   return (
@@ -122,7 +127,7 @@ function MobileHeader({ session, showBack, onBack, isRenaming, onConfirmRename, 
             {getSessionDisplayName(session)}
           </span>
         )}
-        {showContextRing && <ContextRingButton usage={contextUsage} cost={cost} />}
+        {showContextRing && <ContextRingButton key={session.id} usage={contextUsage} cost={cost} breakdown={breakdown} />}
         {/* Layout-mode menu (Chat / Split / Editor; no-op without a split provider). */}
         <LayoutModeSwitch variant="menu" />
         {renderViewMenu?.({ iconOnly: true })}
@@ -162,13 +167,15 @@ const CHIP_BTN =
 const CHIP_NEUTRAL = `${CHIP_BTN} border-[var(--border-secondary)] bg-[var(--bg-tertiary)] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]`;
 
 /** Meta line: tags, phase, pi version (or below-floor warning), clock, context ring. */
-function HeaderMeta({ session, allTags, onSetTags, tagEditSignal, usage, showContextRing }: {
+function HeaderMeta({ session, allTags, onSetTags, tagEditSignal, usage, showContextRing, breakdown, onOpenContextBreakdown }: {
   session: DashboardSession;
   allTags?: string[];
   onSetTags?: (tags: string[]) => void;
   tagEditSignal: number;
   usage?: ContextUsageValue;
   showContextRing: boolean;
+  breakdown?: ContextBreakdownMessage;
+  onOpenContextBreakdown?: () => void;
 }) {
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0 text-xs text-[var(--text-secondary)]" data-testid="session-header-meta">
@@ -191,7 +198,7 @@ function HeaderMeta({ session, allTags, onSetTags, tagEditSignal, usage, showCon
         )
       )}
       <SessionClock startedAt={session.startedAt} lastActivityAt={session.lastActivityAt} ended={session.status === "ended"} />
-      {showContextRing && <ContextRing usage={usage} />}
+      {showContextRing && <ContextRing key={session.id} usage={usage} breakdown={breakdown} onOpenDetails={onOpenContextBreakdown} />}
     </div>
   );
 }
@@ -256,7 +263,7 @@ function HeaderTrailing({ session, isEnded, hasFileChanges, onOpenDiffView, onOp
   );
 }
 
-export function SessionHeader({ session, state, onRename, showBack, onBack, mobileActions, hasFileChanges, onOpenDiffView, onRefresh, onOpenExtensionModulePicker, onResume, allTags, onSetTags, onSeekToCard, contextUsage, showContextRing = true, renderViewMenu }: Props) {
+export function SessionHeader({ session, state, onRename, showBack, onBack, mobileActions, hasFileChanges, onOpenDiffView, onRefresh, onOpenExtensionModulePicker, onResume, allTags, onSetTags, onSeekToCard, contextUsage, showContextRing = true, onOpenContextBreakdown, renderViewMenu }: Props) {
   const [isRenaming, setIsRenaming] = useState(false);
   const [tagEditSignal, setTagEditSignal] = useState(0);
   const titleButtonRef = useRef<HTMLButtonElement>(null);
@@ -317,6 +324,7 @@ export function SessionHeader({ session, state, onRename, showBack, onBack, mobi
         contextUsage={usage}
         showContextRing={showContextRing}
         cost={state.cost}
+        breakdown={state.contextBreakdown}
         renderViewMenu={renderViewMenu}
       />
     );
@@ -398,6 +406,8 @@ export function SessionHeader({ session, state, onRename, showBack, onBack, mobi
               tagEditSignal={tagEditSignal}
               usage={usage}
               showContextRing={showContextRing}
+              breakdown={state.contextBreakdown}
+              onOpenContextBreakdown={onOpenContextBreakdown}
             />
           </div>
         </div>

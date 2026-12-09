@@ -35,6 +35,7 @@ Files in this directory. One row per source file.
 | `commit-draft-relay.ts` | Correlates `POST /api/git/commit-draft` → bridge `git_commit_draft_result`. → see `commit-draft-relay.ts.AGENTS.md` |
 | `config-api.ts` | Config REST helpers: `readConfigRedacted` (redacts `auth.secret`/`providers[].clientSecret` + tunnel… → see `config-api.ts.AGENTS.md` |
 | `config-snapshot.ts` | mtime-gated snapshot of `config.json`: `getConfigSnapshot`, `live*` accessors, `getResolvedPreviewOrigins()`… → see `config-snapshot.ts.AGENTS.md` |
+| `context-breakdown-relay.ts` | Context-breakdown relay. `createBreakdownRelay({sendToSubscribers})`: `set` (cache latest per session + fan out), `replayTo`, `get`, `forget`. Side map; never on `DashboardSession`, never in event store/snapshot/persistence. See change: add-context-breakdown-view. |
 | `directory-service.ts` | Server-side directory-scoped ops. Exports `createDirectoryService`, `DirectoryService` interface,… → see… → see `directory-service.ts.AGENTS.md` |
 | `event-wiring.ts` | Wires pi-gateway events → browser-gateway + session manager. Exports `wireEvents`, `EventWiringDeps`. → see `event-wiring.ts.AGENTS.md` |
 | `__tests__/config-put-pairing.test.ts` | `PUT /api/config` rejects a non-boolean `pairing.acceptLanRequests` with 400; boolean deep-merges. See change: add-lan-knock-pairing. |

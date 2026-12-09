@@ -933,6 +933,16 @@ export function useMessageHandler(
         });
         break;
 
+      // Latest context breakdown per session; replaced wholesale. Dropped by
+      // `session_state_reset` (fresh state). See change: add-context-breakdown-view.
+      case "context_breakdown":
+        setSessionStates((prev) => {
+          const next = new Map(prev);
+          next.set(msg.sessionId, { ...(prev.get(msg.sessionId) ?? createInitialState()), contextBreakdown: msg });
+          return next;
+        });
+        break;
+
       case "btw_delta":
         setSessionStates((prev) => {
           const current = prev.get(msg.sessionId);
