@@ -10,7 +10,14 @@ import os from "node:os";
 import { isUnderArtifactRoot, resolveArtifactRoots } from "../artifact-roots.js";
 import { feedPollingEvent, scheduleModelRecheckOnSelect } from "../bridge-polling.js";
 import { SURFACE_MESSAGE } from "../empty-actionable-guard.js";
-import { mapEventToProtocol, redactBeforeSettleContext, redactCompactionEntry } from "../event-forwarder.js";
+import {
+  mapEventToProtocol,
+  redactBeforeSettleContext,
+  redactCompactionEntry,
+  redactSessionBeforeCompact,
+  redactSessionBeforeTree,
+  redactTurnEndBoundary,
+} from "../event-forwarder.js";
 import { flushesParkedText } from "../message-update-coalescer.js";
 import { inlineToolResultImages } from "../tool-result-image-inliner.js";
 import { classifyTurnActionability } from "../turn-actionability.js";
@@ -271,15 +278,16 @@ export function registerEnrichedForwarders(inst: BridgeInstance): void {
         }
       }
 
-      // For turn_end, enrich with contextUsage (pi-only API) so server can extract stats
+      // For turn_end: strip pi's boundary payload (context / entries /
+      // toolResults — hundreds of MiB on image-heavy sessions), then enrich with
+      // contextUsage (pi-only API) so server can extract stats. Both branches
+      // send and return. See change: bound-bridge-event-payloads (D1).
       if (eventType === "turn_end") {
+        const redacted = redactTurnEndBoundary(event);
         const contextUsage = ctx.getContextUsage?.();
-        if (contextUsage) {
-          const enriched = { ...event, contextUsage };
-          const msg = mapEventToProtocol(inst.sessionId, enriched);
-          inst.connection.send(msg);
-          return;
-        }
+        const data = contextUsage ? { ...redacted, contextUsage } : redacted;
+        inst.connection.send(mapEventToProtocol(inst.sessionId, data));
+        return;
       }
 
       // For message_start: stamp a nonce on the event so the client reducer
@@ -589,7 +597,24 @@ export function registerEnrichedForwarders(inst: BridgeInstance): void {
   }
 }
 
-/** Forward the remaining pi events to the dashboard unchanged. */
+/**
+ * Field-scoped boundary-payload redaction for pass-through events; every other
+ * event is returned as-is. See change: bound-bridge-event-payloads (D1).
+ */
+function redactPassThrough(event: any): any {
+  switch (event?.type) {
+    case "agent_before_settle":
+      return redactBeforeSettleContext(event);
+    case "session_before_compact":
+      return redactSessionBeforeCompact(event);
+    case "session_before_tree":
+      return redactSessionBeforeTree(event);
+    default:
+      return event;
+  }
+}
+
+/** Forward the remaining pi events to the dashboard (boundary arrays stripped, see `redactPassThrough`). */
 export function registerPassThroughForwarders(inst: BridgeInstance): void {
   const pi = inst.pi;
   for (const eventType of passThroughEventTypes) {
@@ -599,7 +624,7 @@ export function registerPassThroughForwarders(inst: BridgeInstance): void {
       if (!inst.sessionReady) return;
       // Same choke point as the enriched loop (D5).
       inst.coalescer.flush();
-      const forwarded = event?.type === "agent_before_settle" ? redactBeforeSettleContext(event) : event;
+      const forwarded = redactPassThrough(event);
       const msg = mapEventToProtocol(inst.sessionId, forwarded);
       inst.connection.send(msg);
     }));

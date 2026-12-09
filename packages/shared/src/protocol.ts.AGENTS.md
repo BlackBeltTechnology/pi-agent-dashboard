@@ -19,3 +19,5 @@ See change: add-spawn-model-choice. `SpawnNewSessionMessage` gains `model?` / `t
 - `SessionRegisterMessage.capabilities?: SessionCapabilities` (`{btw?:1}`); `BtwCommandFields`, `BtwCommandToExtensionMessage` (ServerToExtension), `BtwStateMessage` / `BtwDeltaMessage` (ExtensionToServer; reused server→browser). See change: add-btw-side-thread.
 
 `CanvasServerDeclareMessage` (`canvas_server_declare`, bridge → server, in `ExtensionToServerMessage`) and `CanvasServerDeclareResultMessage` (`canvas_server_declare_result {requestId, ok}`, server → bridge, in `ServerToExtensionMessage`): serve-tool announcement of a loopback server for the confirm chip. See change: enable-remote-preview-origins-by-default.
+
+`BridgeDiagnosticEvent` gains `"frame_oversize"`: bridge shortened/withheld an over-cap frame; `detail` = `type=… eventType=… count=… bytes=… stage=… sent=… cap=…`. Server logs via generic `[bridge-transport]` line. See change: bound-bridge-event-payloads.

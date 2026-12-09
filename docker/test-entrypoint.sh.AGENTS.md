@@ -16,3 +16,5 @@ Runtime canary: copies `${HOST_CWD}/.pi-test-canary/plugins/*` into `~/.pi/dashb
 `PI_FAKE_SUBAGENTS=1` stages `~/.pi/agent/extensions/fake-subagents/index.ts` = re-export of `/app/qa/fixtures/fake-subagents.ext.ts` (+ `node_modules` link) and SKIPS `register_subagents` (same `subagents:*` channels: fake and real never coexist). Needs `PI_E2E_SEED=1`. Unset = no change. See change: add-agent-teams-in-process (task 2.7, B105).
 
 - Plugin lane seed (`${HOST_CWD}/.pi-test-plugin-lane/lane` = runtime): extracts each tarball to `~/.pi/agent/npm/node_modules/<name>`, symlinks its dependencies to `/app/node_modules` or the image `/app/packages/*` workspace copy (offline), registers `npm:<name>` in `~/.pi/agent/settings.json#packages` and sets `npmCommand` to the lane shim. Installed UNTRUSTED. See change: externalize-flows-and-subagents (6.2).
+
+`PI_E2E_SEED` stages `qa/fixtures/spike-bloat.ext.ts` → `~/.pi/agent/extensions/spike-bloat/index.ts` (+ `node_modules` link, idempotent). See change: bound-bridge-event-payloads.

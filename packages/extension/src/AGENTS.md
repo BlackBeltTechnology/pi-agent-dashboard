@@ -70,10 +70,11 @@ Files in this directory. One row per source file.
 | `git-tracker.ts` | Per-bridge git state: facts cache, HEAD-file branch, async status probe, watcher. → see `git-tracker.ts.AGENTS.md` |
 | `inbound-limits.ts` | Inbound bounds. `createInboundLimits({env?,now?,log?})` →… → see `inbound-limits.ts.AGENTS.md` |
 | `instance-verification.ts` | "Is this the dashboard I meant?" — the question no local credential answers (socket mode + local token are per-HOME, so every same-HOME inst. → see `instance-verification.ts.AGENTS.md` |
-| `event-forwarder.ts` | Map pi event objects to `event_forward` protocol messages. Exports `mapEventToProtocol`. → see `event-forwarder.ts.AGENTS.md` |
+| `event-forwarder.ts` | Map pi event objects to `event_forward` protocol messages. Exports `mapEventToProtocol`, boundary-payload redaction helpers. → see `event-forwarder.ts.AGENTS.md` |
 | `flow-event-wiring.ts` | Generic EventBus forwarding helpers (no channel map; core maps no plugin channel) + `dashboard:commands-changed` resend. → see `flow-event-wiring.ts.AGENTS.md` |
 | `followup-buffer.ts` | Bridge-owned follow-up buffer, extracted from `bridge.ts` so admission is testable + the byte ceiling… → see `followup-buffer.ts.AGENTS.md` |
 | `followup-drain.ts` | Pure follow-up drain gate sequence (`drainOneFollowup`): empty → pi-pending → idle → pop → emit → send → catch-and-drop. → see `followup-drain.ts.AGENTS.md` |
+| `frame-shortening.ts` | Bridge frame cap (64 MiB). Exports `FRAME_CAP_BYTES`, `TEXT_PREFIX_CHARS`, `exceedsCap(data)`, `shortenCoreFrame(frame, originalBytes)`. Pure copy-on-write staged shortening of over-cap core `event_forward`: outside-`message.content` images → long strings → content images → content text → arrays; `imageTruncated:true`; envelope untouched; ≤ 2 serializations; else `withhold`. See change: bound-bridge-event-payloads. |
 | `git-link-builder.ts` | Parse SSH/HTTPS remote URLs into branch + PR links. Exports `parseRemoteUrl`, `detectPlatform`,… → see `git-link-builder.ts.AGENTS.md` |
 | `commit-draft.ts` | Pure AI-draft fallback ladder (no pi-SDK coupling). Exports `draftCommitMessage(deps)` → `{message, source}`,… → see `commit-draft.ts.AGENTS.md` |
 | `commit-draft-agent.ts` | pi-SDK-coupled half of AI-draft. Exports `buildSessionContextText(ctx, maxChars)` (compacts… → see `commit-draft-agent.ts.AGENTS.md` |
