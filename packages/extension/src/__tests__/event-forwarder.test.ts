@@ -1,5 +1,12 @@
 import { describe, it, expect } from "vitest";
-import { mapEventToProtocol, redactBeforeSettleContext, redactCompactionEntry } from "../event-forwarder.js";
+import {
+  mapEventToProtocol,
+  redactBeforeSettleContext,
+  redactCompactionEntry,
+  redactSessionBeforeCompact,
+  redactSessionBeforeTree,
+  redactTurnEndBoundary,
+} from "../event-forwarder.js";
 
 describe("mapEventToProtocol", () => {
   const sessionId = "test-session-1";
@@ -210,8 +217,93 @@ describe("redactBeforeSettleContext", () => {
       context: { contextMessages: [{ role: "user" }], llmMessages: [] },
     };
     const forwarded = redactBeforeSettleContext(event);
-    expect(forwarded).toEqual({ type: "agent_before_settle", entries: [], continue: false, outcome: "completed" });
+    expect(forwarded).toEqual({ type: "agent_before_settle", continue: false, outcome: "completed" });
     expect(event.context).toBeDefined();
+  });
+
+  // See change: bound-bridge-event-payloads (test-plan #E5).
+  it("drops `context` and `entries` drafts, keeps continue/outcome (E5)", () => {
+    const event = {
+      type: "agent_before_settle",
+      context: { contextMessages: [{ role: "user" }] },
+      entries: [1],
+      continue: true,
+      outcome: "completed",
+    };
+    const forwarded = redactBeforeSettleContext(event);
+    expect(forwarded).toEqual({ type: "agent_before_settle", continue: true, outcome: "completed" });
+    expect(event.entries).toEqual([1]);
+  });
+});
+
+/**
+ * Boundary-payload redaction for turn_end / session_before_compact /
+ * session_before_tree. See change: bound-bridge-event-payloads.
+ */
+describe("boundary-payload redaction (bound-bridge-event-payloads)", () => {
+  const turnEnd = () => ({
+    type: "turn_end",
+    turnIndex: 3,
+    message: { role: "assistant", content: [{ type: "text", text: "hi" }] },
+    messageEntryId: "m1",
+    toolResultEntryIds: ["t1", "t2"],
+    continue: false,
+    outcome: "completed",
+    context: { contextEntries: [{ id: "e" }], contextMessages: [{ role: "user" }], llmMessages: [{ role: "user" }] },
+    entries: [{ type: "custom" }],
+    toolResults: [{ role: "toolResult" }, { role: "toolResult" }],
+  });
+
+  it("turn_end is forwarded without its boundary payload (E1)", () => {
+    const input = turnEnd();
+    const out = redactTurnEndBoundary(input);
+    expect(out).not.toHaveProperty("context");
+    expect(out).not.toHaveProperty("entries");
+    expect(out).not.toHaveProperty("toolResults");
+    const { context: _c, entries: _e, toolResults: _t, ...rest } = input;
+    expect(out).toEqual(rest);
+  });
+
+  it("redaction never mutates pi's event (E2)", () => {
+    const input = turnEnd();
+    redactTurnEndBoundary(input);
+    expect(input.context).toBeDefined();
+    expect(input.entries).toHaveLength(1);
+    expect(input.toolResults).toHaveLength(2);
+  });
+
+  it("session_before_compact is forwarded without branch arrays (E3)", () => {
+    const input = {
+      type: "session_before_compact",
+      branchEntries: [1, 2, 3],
+      preparation: { messagesToSummarize: [1, 2], turnPrefixMessages: [1], firstKeptEntryId: "e9", tokensBefore: 1000 },
+      reason: "threshold",
+      willRetry: false,
+      customInstructions: "x",
+    };
+    const out = redactSessionBeforeCompact(input) as any;
+    expect(out).not.toHaveProperty("branchEntries");
+    expect(out.preparation).not.toHaveProperty("messagesToSummarize");
+    expect(out.preparation).not.toHaveProperty("turnPrefixMessages");
+    expect(out.reason).toBe("threshold");
+    expect(out.willRetry).toBe(false);
+    expect(out.customInstructions).toBe("x");
+    expect(out.preparation.firstKeptEntryId).toBe("e9");
+    expect(out.preparation.tokensBefore).toBe(1000);
+    expect(input.preparation.messagesToSummarize).toHaveLength(2);
+    expect(input.preparation.turnPrefixMessages).toHaveLength(1);
+    expect(input.branchEntries).toHaveLength(3);
+  });
+
+  it("session_before_tree is forwarded without entries to summarize (E4)", () => {
+    const input = {
+      type: "session_before_tree",
+      preparation: { entriesToSummarize: [1, 2], targetId: "t", oldLeafId: "o", userWantsSummary: true },
+    };
+    const out = redactSessionBeforeTree(input) as any;
+    expect(out.preparation).not.toHaveProperty("entriesToSummarize");
+    expect(out.preparation).toEqual({ targetId: "t", oldLeafId: "o", userWantsSummary: true });
+    expect(input.preparation.entriesToSummarize).toHaveLength(2);
   });
 });
 

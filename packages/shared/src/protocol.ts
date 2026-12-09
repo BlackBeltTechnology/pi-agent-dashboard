@@ -103,7 +103,15 @@ export type BridgeDiagnosticEvent =
    * rate-limited skipped / discarded / dropped-update counters. `detail` is
    * human text. See change: add-acp-session-driver (D5, D6).
    */
-  | "acp";
+  | "acp"
+  /**
+   * The bridge shortened or withheld an outbound frame over its 64 MiB frame
+   * cap. Aggregated per frame `type` / `eventType`; `detail` =
+   * `type=<t> eventType=<e|-> count=<n> bytes=<max|unserializable> stage=<1-5|-> sent=<n|withheld> cap=<cap>[ origin=<sessionId>]`
+   * (`origin` = the frame's own session when it differs from the routing session after a switch).
+   * See change: bound-bridge-event-payloads (D4).
+   */
+  | "frame_oversize";
 
 /**
  * Bridge -> server: how this bridge chose its endpoint, and every refusal to

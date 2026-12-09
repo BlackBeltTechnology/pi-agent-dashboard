@@ -735,6 +735,19 @@ FIXSRV
     [ -e "${STUB_FETCH_EXT_DIR}/node_modules" ] || ln -sfn /app/node_modules "${STUB_FETCH_EXT_DIR}/node_modules"
   fi
 
+  # --- Oversize-frame driver (change: bound-bridge-event-payloads, test-plan #F3):
+  # `spike_bloat` returns a 40 MiB text result so `turn_end` carries a huge
+  # boundary payload; the `spike-bloat` faux scenario calls it.
+  BLOAT_EXT_DIR="${PI_DIR}/agent/extensions/spike-bloat"
+  if [ -f "${FAUX_SRC}/spike-bloat.ext.ts" ]; then
+    if [ ! -f "${BLOAT_EXT_DIR}/index.ts" ]; then
+      mkdir -p "${BLOAT_EXT_DIR}"
+      cp "${FAUX_SRC}/spike-bloat.ext.ts" "${BLOAT_EXT_DIR}/index.ts"
+      echo "[test-entrypoint] PI_E2E_SEED: staged spike_bloat fixture → ${BLOAT_EXT_DIR}"
+    fi
+    [ -e "${BLOAT_EXT_DIR}/node_modules" ] || ln -sfn /app/node_modules "${BLOAT_EXT_DIR}/node_modules"
+  fi
+
   # --- Fake subagents extension (change: add-agent-teams-in-process, task 2.7, decision B105) ---
   # Implements the RECORDED `agent-teams-subagents-contract` (capabilities, spawn, steer, stop, scripted children
   # emitting created/started/completed|failed+idle/disposed) so the in-process teams rows run before the upstream release

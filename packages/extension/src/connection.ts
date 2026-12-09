@@ -7,6 +7,7 @@ import { normalizeQuiesceMs } from "@blackbelt-technology/pi-dashboard-shared/re
 import { WebSocket as WsWebSocket } from "ws";
 
 import { certValidationFor } from "./bridge-tls-checks.js";
+import { exceedsCap, FRAME_CAP_BYTES, shortenCoreFrame } from "./frame-shortening.js";
 import { bridgeDialUrl } from "./connect-target.js";
 import { isLoopbackEndpoint as defaultLoopbackClassifier } from "./endpoint-resolution.js";
 import { isRemoteEndpoint } from "./remote-registration-gate.js";
@@ -269,6 +270,32 @@ const PINNED_FRAME_TYPES: ReadonlySet<string> = new Set([
 ]);
 /** Cap on buffered control frames; the oldest is evicted (and counted) beyond it. */
 const MAX_CONTROL_FRAMES = 256;
+
+/**
+ * One aggregated `frame_oversize` report per (`type`, `eventType`). Bounded by
+ * the number of distinct pairs. See change: bound-bridge-event-payloads (D4).
+ */
+interface FrameOversizeReport {
+  type: string;
+  eventType: string;
+  sessionId: string | undefined;
+  count: number;
+  /** Largest measured original size; `undefined` while every case was unserializable. */
+  maxBytes: number | undefined;
+  stage: string;
+  sent: number | "withheld";
+}
+
+/** One over-cap frame's handling, before aggregation into a {@link FrameOversizeReport}. */
+interface FrameOutcome {
+  type: string;
+  eventType: string;
+  sessionId: string | undefined;
+  /** Measured original size; `undefined` when serializing threw. */
+  bytes: number | undefined;
+  stage: string;
+  sent: number | "withheld";
+}
 
 /** A serialized outbound frame; `type` is read once at send time, never re-parsed. */
 interface BufferedFrame {
@@ -611,16 +638,149 @@ export class ConnectionManager {
   sendIfOpen(message: unknown): boolean {
     if (this.ws?.readyState !== 1) return false;
     try {
-      for (const frame of this.outbound(message)) this.ws.send(JSON.stringify(frame));
+      // All or nothing: every frame passes the cap before any is written.
+      // See change: bound-bridge-event-payloads (D2).
+      // Over-cap outcomes are recorded only once the batch verdict is known:
+      // a frame prepared for a batch that is then rejected was withheld.
+      const out: string[] = [];
+      const outcomes: FrameOutcome[] = [];
+      let rejected = false;
+      for (const frame of this.outbound(message)) {
+        const r = this.capFrame(frame);
+        if (r.outcome) outcomes.push(r.outcome);
+        if (r.data === undefined) {
+          rejected = true;
+          break;
+        }
+        out.push(r.data);
+      }
+      for (const o of outcomes) this.recordFrameOversize(rejected ? { ...o, sent: "withheld" } : o);
+      if (rejected) return false;
+      for (const data of out) this.ws.send(data);
       return true;
     } catch {
       return false;
+    } finally {
+      this.flushFrameReports();
     }
   }
 
   send(message: unknown): void {
-    for (const frame of this.outbound(message)) this.sendOne(JSON.stringify(frame), ConnectionManager.frameType(frame));
+    for (const frame of this.outbound(message)) {
+      const r = this.capFrame(frame);
+      if (r.outcome) this.recordFrameOversize(r.outcome);
+      if (r.data !== undefined) this.sendOne(r.data, ConnectionManager.frameType(frame));
+    }
+    this.flushFrameReports();
   }
+
+  /**
+   * Serialize `frame` and enforce the 64 MiB frame cap: the string to write,
+   * or `undefined` when the frame is withheld. Never throws. Over-cap routing:
+   * core `event_forward` → staged shortening; `transcript_chunk` → a refused
+   * chunk; plugin `event_forward` and every other type → withheld. Each case
+   * returns an `outcome` the caller records as a pending `frame_oversize` report.
+   * See change: bound-bridge-event-payloads (D2, D4).
+   */
+  private capFrame(frame: unknown): { data?: string; outcome?: FrameOutcome } {
+    let data: string | undefined;
+    let threw: unknown;
+    try {
+      data = JSON.stringify(frame);
+    } catch (err) {
+      threw = err;
+    }
+    if (data !== undefined && !exceedsCap(data)) return { data };
+    const bytes = data === undefined ? undefined : Buffer.byteLength(data, "utf8");
+    data = undefined; // release the over-cap string before shortening
+    const f = (frame ?? {}) as Record<string, unknown>;
+    const type = ConnectionManager.frameType(frame);
+    const ev = f.event as { eventType?: unknown } | undefined;
+    const eventType = typeof ev?.eventType === "string" ? ev.eventType : "-";
+    const outcome = (stage: string, sent: number | "withheld"): FrameOutcome => ({
+      type,
+      eventType,
+      sessionId: typeof f.sessionId === "string" ? f.sessionId : undefined,
+      bytes,
+      stage,
+      sent,
+    });
+
+    // Circular / BigInt cannot be shortened; only a string-length overflow can.
+    const shortenable = threw === undefined || threw instanceof RangeError;
+    if (type === "event_forward" && f.pluginId === undefined && shortenable) {
+      const r = shortenCoreFrame(f, bytes);
+      if (r.verdict === "shortened") return { data: r.data, outcome: outcome(String(r.stage), r.bytes) };
+      return { outcome: outcome("5", "withheld") };
+    }
+    if (type === "transcript_chunk") {
+      const { entries: _entries, ...rest } = f;
+      const refused = JSON.stringify({
+        ...rest,
+        entries: [],
+        refused: {
+          cause: "frame_oversize",
+          reason: `chunk of ${bytes ?? "unserializable"} bytes exceeds the bridge frame cap of ${FRAME_CAP_BYTES} bytes`,
+        },
+      });
+      return { data: refused, outcome: outcome("-", Buffer.byteLength(refused, "utf8")) };
+    }
+    return { outcome: outcome("-", "withheld") };
+  }
+
+  private frameReports = new Map<string, FrameOversizeReport>();
+
+  private recordFrameOversize({ type, eventType, sessionId, bytes, stage, sent }: FrameOutcome): void {
+    // Per originating session too: a connection is reused across a session switch.
+    const key = `${type}\u0000${eventType}\u0000${sessionId ?? ""}`;
+    const prev = this.frameReports.get(key);
+    const maxBytes =
+      bytes === undefined ? prev?.maxBytes : prev?.maxBytes === undefined ? bytes : Math.max(prev.maxBytes, bytes);
+    this.frameReports.set(key, {
+      type,
+      eventType,
+      sessionId,
+      count: (prev?.count ?? 0) + 1,
+      maxBytes,
+      stage,
+      sent,
+    });
+  }
+
+  /**
+   * Send pending `frame_oversize` reports on an OPEN socket only; each is
+   * cleared only after its send succeeded. Called after every send and after
+   * the post-open buffer flush (i.e. after each re-register). Not routed via
+   * the transport-diagnostics queue and not pinned, so it displaces nothing.
+   * See change: bound-bridge-event-payloads (D4).
+   */
+  private flushFrameReports(): void {
+    if (this.holdFrameReports || this.flushingFrameReports || this.frameReports.size === 0 || this.ws?.readyState !== 1) return;
+    this.flushingFrameReports = true; // `sendIfOpen` calls back into this flush
+    try {
+      for (const [key, r] of [...this.frameReports]) {
+        // Routed as the current session; an originating session that differs is named in the detail.
+        const sessionId = this.getSessionIdForReports?.() ?? r.sessionId;
+        if (!sessionId) continue;
+        const origin = r.sessionId && r.sessionId !== sessionId ? ` origin=${r.sessionId}` : "";
+        const detail =
+          `type=${r.type} eventType=${r.eventType} count=${r.count} bytes=${r.maxBytes ?? "unserializable"} ` +
+          `stage=${r.stage} sent=${r.sent} cap=${FRAME_CAP_BYTES}${origin}`;
+        if (!this.sendIfOpen({ type: "bridge_diagnostic", sessionId, event: "frame_oversize", detail })) return;
+        this.frameReports.delete(key);
+      }
+    } finally {
+      this.flushingFrameReports = false;
+    }
+  }
+
+  private flushingFrameReports = false;
+  /**
+   * True from socket open until the post-open buffer flush: sends made from
+   * `onReconnect` (e.g. a parked snapshot) precede the re-register, and a
+   * report sent then is dropped by the gateway as unowned.
+   */
+  private holdFrameReports = false;
 
   /** Frame `type`, or `"unknown"` when absent / not a string (such frames are never pinned). */
   private static frameType(frame: unknown): string {
@@ -1185,20 +1345,29 @@ export class ConnectionManager {
         this.failedOpensSinceMigration = 0;
       }
 
+      // Hold frame_oversize reports until the (re-)register has been written;
+      // released in `finally` so a throwing callback cannot hold them for good.
+      this.holdFrameReports = true;
       // Notify reconnect if this isn't the first connection
       const isReconnect = this.hasConnectedBefore;
-      if (isReconnect) {
-        this.onReconnect?.();
-      }
-      this.hasConnectedBefore = true;
-      this.onOpen?.();
+      try {
+        if (isReconnect) {
+          this.onReconnect?.();
+        }
+        this.hasConnectedBefore = true;
+        this.onOpen?.();
 
-      // Flush buffer
-      const buffered = this.drainBuffer();
-      for (const data of buffered) {
-        this.ws?.send(data);
+        // Flush buffer
+        const buffered = this.drainBuffer();
+        for (const data of buffered) {
+          this.ws?.send(data);
+        }
+        this.flushIdentityReports();
+      } finally {
+        this.holdFrameReports = false;
       }
-      this.flushIdentityReports();
+      // After the flush, so after the (re-)register. See change: bound-bridge-event-payloads (D4).
+      this.flushFrameReports();
 
       // Strictly after the flush — see the `onPostFlush` doc comment. Paired
       // with `onReconnect`, so it skips the first open for the same reason.

@@ -363,6 +363,16 @@ Different `HOME`:
 - Server → `not owned by this HOME`.
 - `pi-dashboard stop --force` kills it anyway. DANGEROUS: kills another user's/HOME's dashboard.
 
+## Session keeps showing "No messages yet" / resets on large image-heavy sessions
+
+Cause: bridge frame >100 MiB rejected by gateway → socket close → re-register → session wipe + replay loop.
+
+Diagnose: `grep -E "frame rejected|Max payload|frame_oversize" ~/.pi/dashboard/server.log`
+
+Fixed by boundary strip + 64 MiB bridge cap (`npm run reload` after update). See change: bound-bridge-event-payloads.
+
+Remaining big source: subagent results with `0` (unbounded) result limits in pi-dashboard-subagents → `frame_oversize` lines. Set finite limits.
+
 ## Why does `server.log` show `[home-lock] could not establish the rendezvous ... E_INSTANCE_UNRESPONSIVE`?
 
 File: `~/.pi/dashboard/server.log`.

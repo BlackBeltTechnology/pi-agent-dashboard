@@ -52,7 +52,7 @@ One row per file.
 | `hermes-model-override.spec.ts` | → `hermes-model-override.spec.ts.AGENTS.md` |
 | `kb-settings-sources-search.spec.ts` | → `kb-settings-sources-search.spec.ts.AGENTS.md` |
 | `known-server-stale-name.spec.ts` | → `known-server-stale-name.spec.ts.AGENTS.md` |
-| `mock-site/` | Mock-site E2E (own config `playwright.mock-site.config.ts`) → see `mock-site/AGENTS.md`. See change: add-live-component-mock-site. |
+| `mock-site/` | Mock-site E2E (own config `playwright.mock-site.config.ts`) → see `mock-site/AGENTS.md`. |
 | `live-preview/` | Live-preview L3 suite (own config… → see `live-preview/.AGENTS.md` |
 | `package-providers-install.spec.ts` | → `package-providers-install.spec.ts.AGENTS.md` |
 | `package-providers.spec.ts` | → `package-providers.spec.ts.AGENTS.md` |
@@ -212,6 +212,7 @@ One row per file.
 | `out-of-cwd-session-diffs.spec.ts` | → `out-of-cwd-session-diffs.spec.ts.AGENTS.md` |
 | `overlay-layering.spec.ts` | → `overlay-layering.spec.ts.AGENTS.md` |
 | `overlay-layout.spec.ts` | → `overlay-layout.spec.ts.AGENTS.md` |
+| `oversize-turn-end.spec.ts` | → `oversize-turn-end.spec.ts.AGENTS.md` |
 | `oversized-event-liveness.spec.ts` | → `oversized-event-liveness.spec.ts.AGENTS.md` |
 | `package-queue-visible.spec.ts` | → `package-queue-visible.spec.ts.AGENTS.md` |
 | `pairing-qr.spec.ts` | → `pairing-qr.spec.ts.AGENTS.md` |
@@ -219,7 +220,7 @@ One row per file.
 | `remote-access-wizard.spec.ts` | → `remote-access-wizard.spec.ts.AGENTS.md` |
 | `remote-browse-confinement.spec.ts` | → `remote-browse-confinement.spec.ts.AGENTS.md` |
 | `replay-live-tool-not-orphaned.spec.ts` | L3 restart mid-call |
-| `replay-live-tool-not-orphaned.backfill.spec.ts` | L3 #F15/#F16: tail-only `WINDOW` armed in… → see `replay-live-tool-not-orphaned.backfill.spec.ts.AGENTS.md` |
+| `replay-live-tool-not-orphaned.backfill.spec.ts` | → `replay-live-tool-not-orphaned.backfill.spec.ts.AGENTS.md` |
 | `retro-ux-plugin-settings-wave-2.spec.ts` | → `retro-ux-plugin-settings-wave-2.spec.ts.AGENTS.md` |
 | `runtime-extension-reload-convergence.spec.ts` | → `runtime-extension-reload-convergence.spec.ts.AGENTS.md` |
 | `runtime-updates-remote-local.spec.ts` | → `runtime-updates-remote-local.spec.ts.AGENTS.md` |

@@ -274,6 +274,32 @@ Bridge registers own `browser` tool. Replaces third-party `npm:pi-agent-browser`
 - Unit tests: `packages/extension/src/__tests__/message-update-coalescer.test.ts`, `packages/extension/src/__tests__/bridge-coalesced-chat-order.test.ts`.
 - E2E test: `tests/e2e/coalesced-streaming.spec.ts`.
 
+### Bridge boundary strip + frame cap (change: bound-bridge-event-payloads)
+
+**Boundary strip.** Copy, never mutate. `contextUsage` enrichment kept. Impl: `redactTurnEndBoundary`, `packages/extension/src/event-forwarder.ts`.
+- `turn_end` drops `context`, `entries`, `toolResults`.
+- `session_before_compact` drops `branchEntries`, `preparation.messagesToSummarize`, `preparation.turnPrefixMessages`.
+- `session_before_tree` drops `preparation.entriesToSummarize`.
+- `agent_before_settle` drops `context`, `entries`.
+
+**Frame cap.** `FRAME_CAP_BYTES` = 64 MiB UTF-8 (`packages/extension/src/frame-shortening.ts`). Below gateway `ws` default `maxPayload` 100 MiB. Enforced in `ConnectionManager.send()` / `sendIfOpen()` (`packages/extension/src/connection.ts`) before write or buffer.
+- Over-cap core `event_forward` → staged shortening:
+  1. images outside `message.content` → `data:""` + `imageTruncated:true`
+  2. strings >4000 chars outside → prefix + `…[<n> bytes truncated by bridge frame cap]`
+  3. `message.content` images
+  4. `message.content` text
+  5. arrays emptied
+- Still over → withheld.
+- Plugin `event_forward` (`pluginId`) + other frame types → withheld.
+- `transcript_chunk` → refused chunk `refused.cause:"frame_oversize"`.
+- `sendIfOpen` all-or-nothing.
+
+**Diagnostics.** Each shortened/withheld frame → aggregated `bridge_diagnostic` `frame_oversize`. Detail: `type=… eventType=… count=… bytes=… stage=… sent=… cap=…`. Sent only on open socket, after each re-register. Server logs `[bridge-transport] session=<id> frame_oversize: …`.
+
+**Gateway.** `handleConnection` (`packages/server/src/pi/pi-gateway.ts`) attaches per-connection `error` listener. Logs once `[gateway] frame rejected session=<id|transport> code=<err.code> reason=<err.message>`. No `uncaughtException`.
+
+See change: bound-bridge-event-payloads.
+
 ### Bridge Event Forwarding Exclusions (change: filter-system-role-message-forwarding)
 
 **Why.**

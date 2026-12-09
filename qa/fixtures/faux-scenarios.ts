@@ -1515,6 +1515,15 @@ export const SCENARIOS: Record<string, Scenario> = {
 
   // ── Client tool-renderer matrix (one per registry entry + unknown) ──────
   "tool-read": toolScenario("read", { path: "src/example.ts" }),
+  // Huge tool result → (pre-fix) oversized turn_end frame + gateway rejection loop.
+  // Tool: qa/fixtures/spike-bloat.ext.ts. See change: bound-bridge-event-payloads (test-plan #F3).
+  "spike-bloat": {
+    script: [
+      fauxAssistantMessage([fauxToolCall("spike_bloat", {})], { stopReason: "toolUse" }),
+      fauxAssistantMessage([fauxText("spike bloat done")]),
+    ],
+    expect: { toolName: "spike_bloat" },
+  },
   // demo-plugin `demo_echo` (fixture bridge tool) — round-trips through the
   // private plugin request lane to the demo server's `demo/echo` handler.
   // Two-step terminate. See change: expose-plugin-credential-and-oauth-seams (X13).
