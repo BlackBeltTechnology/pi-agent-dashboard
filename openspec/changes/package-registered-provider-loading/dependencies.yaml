@@ -4,9 +4,6 @@ blocked_by: []
 not_blocked_by: []
 # Changes that are related but impose no order.
 related:
-  - change: add-vault-llm-delivery
-    reason: Both write deltas into model-proxy-credential-routing and provider-auth-ui and touch the credential filter in internal-registry.ts; whichever lands second rebases those spec files and getAvailable / canRouteModel.
-  - change: add-claude-marketplace-plugins
-    reason: Both write deltas into package-management; whichever lands second rebases that spec file.
-  - change: add-oauth-key-sync-service
-    reason: Both register additional providers on the server's model runtime.
+  - add-vault-llm-delivery  # Both write deltas into model-proxy-credential-routing and provider-auth-ui and touch the credential filter in internal-registry.ts; whichever lands second rebases those spec files and getAvailable / canRouteModel.
+  - add-claude-marketplace-plugins  # Both write deltas into package-management; whichever lands second rebases that spec file.
+  - add-oauth-key-sync-service  # Both register additional providers on the server's model runtime.
