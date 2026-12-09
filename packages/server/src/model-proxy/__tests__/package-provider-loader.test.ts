@@ -428,6 +428,41 @@ describe("runs", () => {
     expect(fake.calls.discover).toHaveLength(2);
   });
 
+  it("a throwing broadcast never rejects or hangs a run (first or queued)", async () => {
+    const pkg = pkgExt("npm:@acme/pi-provider", "@acme/pi-provider");
+    let release!: () => void;
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    const { loader } = makeLoader(
+      { extensions: [pkg], configured: [], factories: { [pkg.path]: async (api) => { await gate; api.registerProvider("acme-llm", {}); } } },
+      { broadcast: () => { throw new Error("ws down"); } },
+    );
+    const first = loader.requestRun({ trigger: "startup" });
+    const queued = loader.requestRun({ trigger: "refresh", operationIds: ["op1"] });
+    release();
+    await expect(first).resolves.toBeUndefined();
+    await expect(queued).resolves.toBeUndefined();
+  });
+
+  it("a native provider re-registered late is listed once in skipped", async () => {
+    const pkg = pkgExt("npm:@acme/pi-native", "@acme/pi-native");
+    let lateApi: { registerNativeProvider(p: { id: string }): void } | undefined;
+    const { loader } = makeLoader({
+      extensions: [pkg],
+      configured: [],
+      factories: {
+        [pkg.path]: async (api) => {
+          api.registerNativeProvider({ id: "native-x" });
+          lateApi = api;
+        },
+      },
+    });
+    await loader.requestRun({ trigger: "startup" });
+    lateApi?.registerNativeProvider({ id: "native-x" });
+    expect(loader.getStatus().skipped.filter((s) => s.name === "native-x")).toHaveLength(1);
+  });
+
   it("#E20 a never-returning group times out; the next loads; state ready", async () => {
     vi.useFakeTimers();
     const p1 = pkgExt("npm:@x/hang", "@x/hang");

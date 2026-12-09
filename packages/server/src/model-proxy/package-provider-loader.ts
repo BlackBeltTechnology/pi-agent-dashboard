@@ -317,14 +317,17 @@ export class PackageProviderLoader implements PackageProviderSource {
   }
 
   private start(req: PackageProviderRunRequest): Promise<void> {
-    const p = this.runOnce(req).finally(() => {
-      this.current = null;
-      const n = this.next;
-      if (n) {
-        this.next = null;
-        void this.start(n.req).then(n.resolve);
-      }
-    });
+    // A throwing hook (log/broadcast) must not reject a run or strand the queued one.
+    const p = this.runOnce(req)
+      .catch((err: unknown) => this.deps.log?.(`[package-providers] run failed: ${err instanceof Error ? err.message : String(err)}`))
+      .finally(() => {
+        this.current = null;
+        const n = this.next;
+        if (n) {
+          this.next = null;
+          void this.start(n.req).then(n.resolve);
+        }
+      });
     this.current = p;
     return p;
   }
@@ -513,11 +516,17 @@ export class PackageProviderLoader implements PackageProviderSource {
   }
 
   private recordNative(group: GroupState, provider: { id?: string }): void {
-    group.unapplied.push({ source: group.label, reason: "native_provider", name: provider?.id ?? "<unknown>" });
+    this.pushUnapplied(group, "native_provider", provider?.id ?? "<unknown>");
   }
 
   private recordVirtual(group: GroupState, def: { provider?: string; id?: string }): void {
-    group.unapplied.push({ source: group.label, reason: "virtual_model", name: `${def?.provider}/${def?.id}` });
+    this.pushUnapplied(group, "virtual_model", `${def?.provider}/${def?.id}`);
+  }
+
+  /** Record a skipped native provider / virtual model once per (reason, name). */
+  private pushUnapplied(group: GroupState, reason: "native_provider" | "virtual_model", name: string): void {
+    if (group.unapplied.some((u) => u.reason === reason && u.name === name)) return;
+    group.unapplied.push({ source: group.label, reason, name });
   }
 
   /** Last Refresh result for a provider id (models after a good refresh, or the error). */
