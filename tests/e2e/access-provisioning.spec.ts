@@ -525,15 +525,17 @@ test.describe.serial("access provisioning (add-access-provisioning 5g)", () => {
       await expect(dialog(a)).toBeVisible({ timeout: 15_000 });
       await expect(dialog(a).getByTestId("provision-goal")).toHaveAttribute("data-goal", "internet");
 
+      // The `internet` goal opens Settings › Remote access with "Anyone with the link" expanded (no dialog).
       await dialog(a).getByTestId("provision-open-remote").click();
-      await expect(a.getByTestId("remote-access-landing")).toBeVisible({ timeout: 15_000 });
-      for (const task of ["share", "device", "lan", "connect"]) {
-        await expect(a.getByTestId(`remote-access-task-${task}`)).toBeVisible();
+      await expect(a).toHaveURL(/\/settings\/remote-access$/, { timeout: 15_000 });
+      await expect(a.getByTestId("remote-access-card-public-steps")).toBeVisible({ timeout: 15_000 });
+      for (const way of ["wifi", "mesh", "public"]) {
+        await expect(a.getByTestId(`remote-access-card-${way}`)).toBeVisible();
       }
       expect(await trust()).toEqual(before);
 
-      await a.getByTestId("gateway-done").click();
-      await expect(a.getByTestId("remote-access-landing")).toHaveCount(0);
+      await a.getByTestId("remote-access-card-public-collapse").click();
+      await expect(a.getByTestId("remote-access-card-public-steps")).toHaveCount(0);
       await dialog(a).getByTestId("provision-reject-all").click();
       await expect(dialog(a)).toHaveCount(0);
       expect(await trust()).toEqual(before);

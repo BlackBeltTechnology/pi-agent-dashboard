@@ -480,7 +480,8 @@ export function SessionList({ sessions, selectedId, onSelect: onSelectProp, reve
       // User clicked / programmatic switch — do not hijack scroll position.
       return;
     }
-    if (!selectedId) return;
+    // The Settings live preview (only caller passing previewInitStatus) must never scroll its host page.
+    if (!selectedId || previewInitStatus) return;
     const escaped = cssEscape(selectedId);
     const el = listRef.current?.querySelector(`[data-session-id="${escaped}"]`);
     if (el && typeof (el as HTMLElement).scrollIntoView === "function") {

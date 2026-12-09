@@ -28,7 +28,7 @@ import { useShowTestFixtures } from "../../lib/state/test-fixtures-pref.js";
 import { randomUuid } from "../../lib/util/random-uuid.js";
 import { useOverlayDismissGuard } from "../overlay/overlay-dismiss-guard.js";
 import { computeAddonSettingsPages } from "./pages/addon-pages.js";
-import { DEFAULT_SETTINGS_PAGE, readLastSettingsPage, resolveSettingsRoute, SERVICES_RUNTIMES_TAB, settingsPath, writeLastSettingsPage } from "./pages/registry.js";
+import { DEFAULT_SETTINGS_PAGE, lastSettingsPageScroll, readLastSettingsPage, resolveSettingsRoute, SERVICES_RUNTIMES_TAB, SETTINGS_ALIAS_SCROLL, settingsPath, writeLastSettingsPage } from "./pages/registry.js";
 import { type Config, computeConfigPartial, configChangeCountOnPage, dirtyConfigPages, type OpenEnrolmentEntry, parseEditorLimitMb, revertConfigPage } from "./settings-config.js";
 
 export interface SettingsPanelProps {
@@ -314,13 +314,18 @@ export function useSettingsController({ availableModels, onMessage, ws, onBack, 
     }
     if (resolvedRoute) {
       // An alias keeps the query, so an old deep link's one-shot `?scroll=` is still consumed.
-      if (resolvedRoute.page !== routePage) navigate(`${settingsPath(resolvedRoute)}${window.location.search}`, { replace: true });
+      // A retired page that landed on a section of its new page (`devices` → Remote access › Devices) asks for it
+      // through the one-shot `?scroll=` (never a hash).
+      const aliasScroll = routePage && Object.hasOwn(SETTINGS_ALIAS_SCROLL, routePage) ? SETTINGS_ALIAS_SCROLL[routePage] : undefined;
+      const search = aliasScroll && !new URLSearchParams(window.location.search).has("scroll") ? `?scroll=${aliasScroll}` : window.location.search;
+      if (resolvedRoute.page !== routePage) navigate(`${settingsPath(resolvedRoute)}${search}`, { replace: true });
       return;
     }
     // 2) an unknown id, or none: a legacy `?tab=<id>`, else the last page used (first open: Providers).
     const legacy = new URLSearchParams(window.location.search).get("tab");
     const legacyRoute = resolveSettingsRoute(legacy);
-    navigate(legacyRoute ? settingsPath(legacyRoute) : `/settings/${readLastSettingsPage()}`, { replace: true });
+    const fallbackScroll = legacyRoute ? (legacy && Object.hasOwn(SETTINGS_ALIAS_SCROLL, legacy) ? SETTINGS_ALIAS_SCROLL[legacy] : undefined) : lastSettingsPageScroll();
+    navigate(`${legacyRoute ? settingsPath(legacyRoute) : `/settings/${readLastSettingsPage()}`}${fallbackScroll ? `?scroll=${fallbackScroll}` : ""}`, { replace: true });
   }, [routePage, resolvedRoute?.page, resolvedRoute?.sub, navigate, placements]);
   // Remember the page for the next open (this browser only).
   useEffect(() => {

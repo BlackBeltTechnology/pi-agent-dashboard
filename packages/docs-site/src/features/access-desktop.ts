@@ -5,20 +5,20 @@
  */
 import type { FeatureNode, Step } from "../docs-registry.ts";
 
-/** Header connection chip → "Remote access" row → the landing of the Remote access dialog. */
+/** Header connection chip → "Remote access" row → Settings › Security & access › Remote access (the dialog is retired). */
 const OPEN_REMOTE_ACCESS: Step[] = [
   { click: { testid: "connection-chip" } },
   { waitFor: { testid: "tunnel-btn" } },
   { click: { testid: "tunnel-btn" } },
-  { waitFor: { testid: "remote-access-landing" } },
+  { waitFor: { testid: "remote-access-card-wifi" } },
   { settle: 600 },
 ];
 
-/** From the landing, start one of the four tasks and wait for its step list. */
-const startTask = (id: string): Step[] => [
+/** From the page, expand one way-in card (`wifi` | `mesh` | `public`) and wait for its step list. */
+const expandWay = (way: string): Step[] => [
   ...OPEN_REMOTE_ACCESS,
-  { click: { testid: `remote-access-task-${id}` } },
-  { waitFor: { testid: "remote-access-wizard" } },
+  { click: { testid: `remote-access-card-${way}-toggle` } },
+  { waitFor: { testid: `remote-access-card-${way}-steps` } },
   { settle: 800 },
 ];
 
@@ -26,27 +26,19 @@ export const FEATURES: FeatureNode[] = [
   {
     id: "remote-access-dialog", title: "Remote access", category: "mobile-sharing-settings",
     specs: ["remote-access-wizard"],
-    blurb: "See who can reach this computer and walk through sharing it, letting a device in, or connecting elsewhere.",
+    blurb: "See where the dashboard opens from and set up a way in: your Wi-Fi, only your own devices, or anyone with the link.",
     shots: [
       {
-        name: "remote-access-landing", kind: "dialog", route: "/", testid: "gateway-dialog", ready: { testid: "connection-chip" },
-        openVia: OPEN_REMOTE_ACCESS, viewports: ["desktop"], covers: ["dialog:RemoteAccessDialog"],
+        name: "remote-access-landing", kind: "view", route: "/", ready: { testid: "connection-chip" },
+        openVia: OPEN_REMOTE_ACCESS, viewports: ["desktop"],
       },
       {
-        name: "remote-access-share", kind: "dialog", route: "/", testid: "gateway-dialog", ready: { testid: "connection-chip" },
-        openVia: startTask("share"), viewports: ["desktop"],
+        name: "remote-access-share", kind: "view", route: "/", ready: { testid: "connection-chip" },
+        openVia: expandWay("public"), viewports: ["desktop"],
       },
       {
-        name: "remote-access-device", kind: "dialog", route: "/", testid: "gateway-dialog", ready: { testid: "connection-chip" },
-        openVia: startTask("device"), viewports: ["desktop"],
-      },
-      {
-        name: "remote-access-lan", kind: "dialog", route: "/", testid: "gateway-dialog", ready: { testid: "connection-chip" },
-        openVia: startTask("lan"), viewports: ["desktop"],
-      },
-      {
-        name: "remote-access-connect", kind: "dialog", route: "/", testid: "gateway-dialog", ready: { testid: "connection-chip" },
-        openVia: startTask("connect"), viewports: ["desktop"],
+        name: "remote-access-lan", kind: "view", route: "/", ready: { testid: "connection-chip" },
+        openVia: expandWay("wifi"), viewports: ["desktop"],
       },
     ],
   },
@@ -76,16 +68,17 @@ export const FEATURES: FeatureNode[] = [
       },
       {
         name: "settings-remote-access", kind: "component", route: "/settings/remote-access", testid: "settings-content",
-        ready: { testid: "remote-status" }, viewports: ["desktop"], covers: ["settings:gateway"],
+        ready: { testid: "remote-strip" }, viewports: ["desktop"], covers: ["settings:gateway"],
       },
       {
         name: "settings-remote-access-advanced", kind: "component", route: "/settings/remote-access", testid: "settings-content",
-        ready: { testid: "remote-status" }, viewports: ["desktop"],
-        setup: [{ click: { css: '[data-testid="settings-advanced"] > button' } }, { waitFor: { testid: "signin" } }, { scrollIntoView: { testid: "signin" } }, { settle: 500 }],
+        ready: { testid: "remote-strip" }, viewports: ["desktop"],
+        setup: [{ click: { testid: "remote-access-card-public-toggle" } }, { waitFor: { testid: "allowed-users" } }, { scrollIntoView: { testid: "allowed-users" } }, { settle: 500 }],
       },
       {
-        name: "settings-devices", kind: "component", route: "/settings/devices", testid: "settings-content",
+        name: "settings-devices", kind: "component", route: "/settings/remote-access", testid: "settings-content",
         ready: { testid: "paired-devices" }, viewports: ["desktop"],
+        setup: [{ scrollIntoView: { testid: "remote-devices" } }, { settle: 500 }],
       },
       {
         name: "settings-folder-access", kind: "component", route: "/settings/folder-access", testid: "settings-content",

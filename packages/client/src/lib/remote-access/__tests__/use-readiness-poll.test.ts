@@ -7,10 +7,18 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useReadinessPoll } from "../use-readiness-poll.js";
 
+vi.mock("../../../hooks/usePackageOperations.js", () => ({ usePackageOperations: () => ({ install: vi.fn(), remove: vi.fn(), update: vi.fn(), statusFor: () => "idle", messageFor: () => "" }) }));
+vi.mock("../../../hooks/useAddonIssues.js", () => ({ useAddonIssues: () => ({ count: 0 }) }));
+vi.mock("../../../components/Gateway/GatewayPairQR.js", () => ({ GatewayPairQR: () => null }));
+vi.mock("../../../components/connectivity/UsersSection.js", () => ({ UsersSection: () => null }));
+
 const board = [{ provider: "zrok", state: "disconnected", endpoints: [] }] as ProviderReadiness[];
 
 beforeEach(() => vi.useFakeTimers());
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 describe("useReadinessPoll", () => {
   it("P1: 1 on open, 0 on landing, provider step skips in-flight ticks, +1 on return", async () => {
@@ -93,5 +101,47 @@ describe("useReadinessPoll", () => {
       await vi.advanceTimersByTimeAsync(30_000);
     });
     expect(read).toHaveBeenCalledTimes(1);
+  });
+});
+
+// (settings-hotfix 9.8, test-plan #A12) the same polling contract through the Remote access page: one evaluation on open
+// and on each expansion; 5 s ticks only while a provider-dependent step of an expanded card is current.
+describe("Remote access page readiness polling", () => {
+  it("polls only while an expanded card's provider step is current, skips in-flight ticks, and stops on leaving", async () => {
+    vi.useRealTimers();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { cleanup, fireEvent, screen } = await import("@testing-library/react");
+    const { baseConfig, mockApi, renderPage } = await import("../../../components/remote-access/__tests__/harness.js");
+    const readiness = () => vi.mocked(globalThis.fetch).mock.calls.filter(([u]) => String(u).includes("/api/tunnel-readiness")).length;
+    let hang = false;
+    mockApi({ config: baseConfig({ tunnel: { enabled: false } }), readiness: board as unknown as Record<string, unknown>[] });
+    const real = vi.mocked(globalThis.fetch).getMockImplementation() as typeof fetch;
+    vi.mocked(globalThis.fetch).mockImplementation(((u: RequestInfo | URL, i?: RequestInit) => (hang && String(u).includes("/api/tunnel-readiness") ? new Promise(() => {}) : real(u, i))) as typeof fetch);
+    await renderPage();
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    const onOpen = readiness();
+    expect(onOpen).toBeGreaterThanOrEqual(1);
+    // No card expanded: no ticks.
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+    expect(readiness()).toBe(onOpen);
+    // Expanding "Anyone with the link" (provider step current): an evaluation, then a tick per 5 s.
+    fireEvent.click(screen.getByTestId("remote-access-card-public-toggle"));
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    const afterExpand = readiness();
+    expect(afterExpand).toBeGreaterThan(onOpen);
+    await act(async () => { await vi.advanceTimersByTimeAsync(15_000); });
+    expect(readiness()).toBeGreaterThanOrEqual(afterExpand + 3);
+    // A never-resolving evaluation suppresses further ticks.
+    hang = true;
+    await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
+    const stuck = readiness();
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+    expect(readiness()).toBe(stuck);
+    // Leaving the page: zero evaluations afterwards.
+    cleanup();
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    const left = readiness();
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+    expect(readiness()).toBe(left);
   });
 });

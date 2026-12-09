@@ -4,7 +4,7 @@
  *   rail background (computed colours); the current item has `aria-current`, the tertiary background,
  *   semibold weight and a leading accent bar; no raw palette class or hex/rgba in the rail.
  * 19.148 (AF15): axe-core (`@axe-core/playwright`, WCAG 2.x A/AA tags) finds 0 serious and 0 critical
- *   violations on Providers, Overview, Devices, Folder access, pi (JSON tab), Folder settings Session
+ *   violations on Providers, Overview, Remote access, Folder access, pi (JSON tab), Folder settings Session
  *   cards, the start page at Welcome and the lockout screen (health stubbed).
  * Needs the docker harness (`docker/test-up.sh`).
  * See change: redesign-settings-ux-and-onboarding (test-plan AF11, AF15).
@@ -97,7 +97,7 @@ test.describe("settings a11y", () => {
     for (const [name, path] of [
       ["Providers", "/settings/providers"],
       ["Overview", "/settings/security-overview"],
-      ["Devices", "/settings/devices"],
+      ["Remote access", "/settings/remote-access"],
       ["Folder access", "/settings/folder-access"],
     ] as const) {
       test(`19.148 AF15: ${name}`, async ({ page }) => {

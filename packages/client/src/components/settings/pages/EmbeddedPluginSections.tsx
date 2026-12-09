@@ -2,6 +2,7 @@
 // plugin: the page asks for "everything embedded on <my page id>" and gets a titled kit Section
 // per enabled plugin, plus (under the page's Advanced) a "<name> add-on" switch per plugin.
 // See change: settings-plugin-page-placement-seam (design D3).
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { PluginSettingsPageProvider, SettingsSectionByPluginSlot } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import { useI18n } from "../../../lib/i18n/i18n.js";
 import type { EmbeddedSection } from "../../../lib/settings-promotions.js";
@@ -19,19 +20,46 @@ function useEmbeddedPlugins(page: string) {
   });
 }
 
+/** Marker an embed's root renders when it has nothing to show; the host then collapses the section title too. */
+const EMPTY_MARKER = "[data-section-empty]";
+
+/** Hides its children (kept mounted) while the embedded body contains `[data-section-empty]`. */
+function CollapseWhenEmpty({ bodyRef, children }: { bodyRef: React.RefObject<HTMLDivElement | null>; children: ReactNode }) {
+  const [empty, setEmpty] = useState(false);
+  useEffect(() => {
+    const body = bodyRef.current;
+    if (!body) return;
+    const sync = () => setEmpty(body.querySelector(EMPTY_MARKER) !== null);
+    sync();
+    const mo = new MutationObserver(sync);
+    mo.observe(body, { childList: true, subtree: true });
+    return () => mo.disconnect();
+  }, [bodyRef]);
+  return <div hidden={empty}>{children}</div>;
+}
+
+function EmbeddedSectionView({ id, title }: { id: string; title: string }) {
+  const bodyRef = useRef<HTMLDivElement>(null);
+  return (
+    <CollapseWhenEmpty bodyRef={bodyRef}>
+      <KitSection title={title} testId={`embedded-plugin-${id}`}>
+        <div ref={bodyRef} data-testid={`plugin-page-body-${id}`}>
+          <PluginSettingsPageProvider pluginId={id}>
+            <SettingsSectionByPluginSlot pluginId={id} />
+          </PluginSettingsPageProvider>
+        </div>
+      </KitSection>
+    </CollapseWhenEmpty>
+  );
+}
+
 /** One titled section per ENABLED embedded plugin, in placement order. */
 export function EmbeddedPluginSections({ page }: { page: string }) {
   const embedded = useEmbeddedPlugins(page);
   return (
     <>
       {embedded.filter((e) => e.on).map(({ section, row }) => (
-        <KitSection key={row.id} title={section.title} testId={`embedded-plugin-${row.id}`}>
-          <div data-testid={`plugin-page-body-${row.id}`}>
-            <PluginSettingsPageProvider pluginId={row.id}>
-              <SettingsSectionByPluginSlot pluginId={row.id} />
-            </PluginSettingsPageProvider>
-          </div>
-        </KitSection>
+        <EmbeddedSectionView key={row.id} id={row.id} title={section.title} />
       ))}
     </>
   );

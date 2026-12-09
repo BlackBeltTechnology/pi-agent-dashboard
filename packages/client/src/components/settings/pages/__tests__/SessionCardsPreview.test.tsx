@@ -62,6 +62,7 @@ describe("SessionCardsPreview — every row changes the preview (#C1)", () => {
     const registry = installedRegistry();
     const allOn = html([], { registry });
     expect(html([], { registry })).toBe(allOn);
+    // Decision: rows whose part is not drawn on the card are exempt (they don't change the preview) and instead carry a help tip (SessionCardsPage.test.tsx).
     // `spawn` is excluded: its part is two items of the session actions menu, which is closed in an inert preview
     // (design issue reported with settings-hotfix 4.4; no card part to render).
     const dead = CARD_SECTION_IDS.filter((id) => id !== "spawn" && html([id], { registry }) === allOn);

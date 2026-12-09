@@ -16,11 +16,19 @@
 import fs from "node:fs";
 import path from "node:path";
 import url from "node:url";
-import { renderHook } from "@testing-library/react";
+import { cleanup, render, renderHook, screen, waitFor } from "@testing-library/react";
 import React from "react";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Router, useRoute } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
+
+import { baseConfig, mockApi } from "../components/remote-access/__tests__/harness.js";
+import { SettingsPanel } from "../components/settings/SettingsPanel.js";
+
+vi.mock("../hooks/usePackageOperations.js", () => ({ usePackageOperations: () => ({ install: vi.fn(), remove: vi.fn(), update: vi.fn(), statusFor: () => "idle", messageFor: () => "" }) }));
+vi.mock("../hooks/useAddonIssues.js", () => ({ useAddonIssues: () => ({ count: 0 }) }));
+vi.mock("../components/Gateway/GatewayPairQR.js", () => ({ GatewayPairQR: () => <div data-testid="pair-qr-stub" /> }));
+vi.mock("../components/connectivity/UsersSection.js", () => ({ UsersSection: () => <div data-testid="users-stub" /> }));
 
 const SETTINGS_PATTERN = "/settings/:page?/:sub?";
 
@@ -101,5 +109,47 @@ describe("settings route pattern", () => {
     expect(decl, "VALID_FOLDER_SETTINGS_PAGES not found in App.tsx").toBeTruthy();
     expect(decl![1]).not.toContain('"plugins"');
     expect(app).toContain('"/folder/:encodedCwd/settings/:page?/:sub?"');
+  });
+});
+
+// (settings-hotfix 9.5, test-plan #N1) the retired Devices page lands on its section of Remote access.
+describe("settings URL aliases: Devices → Remote access", () => {
+  let scrolled: string[];
+  beforeEach(() => {
+    scrolled = [];
+    window.localStorage.clear();
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this.getAttribute("data-testid") ?? "");
+    };
+    mockApi({ config: baseConfig() });
+  });
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+  const open = async (from: string) => {
+    window.history.replaceState({}, "", from);
+    const before = window.history.length;
+    render(<SettingsPanel />);
+    await screen.findByTestId("remote-devices");
+    await waitFor(() => expect(window.location.pathname).toBe("/settings/remote-access"));
+    return before;
+  };
+  it.each(["/settings/devices", "/settings?tab=devices", "/settings/pairing"])("%s → replace to /settings/remote-access, no hash, Devices section scrolled into view", async (from) => {
+    const before = await open(from);
+    expect(window.location.hash).toBe("");
+    await waitFor(() => expect(scrolled).toContain("remote-devices"));
+    await waitFor(() => expect(window.location.search).toBe(""));
+    expect(window.history.length).toBe(before);
+  });
+  it("a remembered devices last page opens /settings as Remote access at Devices", async () => {
+    window.localStorage.setItem("dashboard:settings-last-page", "devices");
+    await open("/settings");
+    await waitFor(() => expect(scrolled).toContain("remote-devices"));
+    expect(window.location.hash).toBe("");
+  });
+  it("/settings/network lands on Remote access without a Devices scroll", async () => {
+    await open("/settings/network");
+    expect(scrolled).not.toContain("remote-devices");
   });
 });

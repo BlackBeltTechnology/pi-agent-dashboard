@@ -82,6 +82,7 @@ import { useOpenSpecReader } from "./hooks/useOpenSpecReader.js";
 import { type OpenSpecGetInflight, useOpenSpecReconcile } from "./hooks/useOpenSpecReconcile.js";
 import { usePiResourceFileFetch } from "./hooks/usePiResourceFileFetch.js";
 import { useRemoteAccessIndicator } from "./hooks/useRemoteAccessIndicator.js";
+import { openRemoteAccess, restoreOpenerFocus } from "./lib/remote-access/open-request.js";
 import { useSidebarState } from "./hooks/useSidebarState.js";
 import { useStaleToolReconcile } from "./hooks/useStaleToolReconcile.js";
 import { useWebSocket } from "./hooks/useWebSocket.js";
@@ -193,10 +194,6 @@ const RuntimeUpdateBadge = lazy(() =>
 // See change: add-access-provisioning.
 const ProvisionPromptHost = lazy(() =>
   import("./components/access-grant/ProvisionPromptHost.js").then((m) => ({ default: m.ProvisionPromptHost })),
-);
-// The Remote access dialog (wizard, step bodies, QR) stays off the entry chunk: it loads on first open.
-const RemoteAccessDialog = lazy(() =>
-  import("./components/remote-access/RemoteAccessDialog.js").then((m) => ({ default: m.RemoteAccessDialog })),
 );
 const PairingApprovalHost = lazy(() =>
   import("./components/pairing-approval/PairingApprovalHost.js").then((m) => ({ default: m.PairingApprovalHost })),
@@ -552,6 +549,13 @@ export default function App() {
     if (to) rawNavigate(to, { replace: true });
   }, [status, overlayLocation, rawNavigate]);
   const overlaySearch = useSearch();
+  // Closing Settings returns focus to the chip that opened Remote access (settings-hotfix task 9.12).
+  const wasInSettings = useRef(false);
+  useEffect(() => {
+    const inSettings = overlayLocation.startsWith("/settings");
+    if (wasInSettings.current && !inSettings) restoreOpenerFocus();
+    wasInSettings.current = inSettings;
+  }, [overlayLocation]);
   // Instrument the single navigation path so every navigate records into the
   // in-app depth-tagged nav tracker (change: fix-mobile-back-depth-aware).
   // wouter pushState/replaceState does not fire popstate, so record here; the
@@ -2198,8 +2202,8 @@ export default function App() {
   // session list changes. See change: add-session-tags.
   const allTags = useMemo(() => allTagsInUse(Array.from(sessions.values())), [sessions]);
 
-  // Connection-menu "Access" group: Remote access (opens the dialog hosted below) + Install as app.
-  // See change: declutter-sidebar-header.
+  // Connection-menu "Access" group: Remote access (opens Settings › Security & access › Remote access) + Install as app.
+  // See change: declutter-sidebar-header; settings-hotfix (task 9.12: the dialog is retired).
   const accessItems: AccessItem[] = [
     {
       id: "remote-access",
@@ -2210,7 +2214,7 @@ export default function App() {
       tone: remoteAccess.tone,
       opensDialog: true,
       onSelect: (trigger) => {
-        void remoteAccess.openDialog(trigger).catch(logRejection("App.openRemoteAccess"));
+        openRemoteAccess(navigate, {}, trigger);
       },
     },
     ...(installPrompt.canInstall && !installPrompt.isInstalled
@@ -2227,12 +2231,6 @@ export default function App() {
         ]
       : []),
   ];
-
-  const remoteAccessDialogHost = remoteAccess.dialogOpen ? (
-    <Suspense fallback={null}>
-      <RemoteAccessDialog initialRun={remoteAccess.resumeRun} onClose={remoteAccess.closeDialog} />
-    </Suspense>
-  ) : null;
 
   const sessionList = (
     <SessionList
@@ -3420,7 +3418,6 @@ export default function App() {
         {grantPromptHost}
         {provisionPromptHost}
         {pairingApprovalHost}
-        {remoteAccessDialogHost}
         <MobileShell
           depth={mobileDepth}
           onBack={() => {
@@ -3479,7 +3476,6 @@ export default function App() {
       {grantPromptHost}
       {provisionPromptHost}
       {pairingApprovalHost}
-      {remoteAccessDialogHost}
       {/* Concurrent worktree-init stack — fixed overlay, mounted in both shells
           (mobile branch above) so desktop also surfaces it. See change:
           friendlier-worktree-init. */}

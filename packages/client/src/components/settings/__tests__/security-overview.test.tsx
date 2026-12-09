@@ -157,7 +157,7 @@ describe("19.102 AE102 Overview shows the effective posture", () => {
 });
 
 describe("19.103 AE103 hardening knobs live under Advanced", () => {
-  it("collapsed '6 settings' disclosure with read-only CSP and plain empty texts; Open Devices navigates", async () => {
+  it("collapsed '6 settings' disclosure with read-only CSP and plain empty texts; Open Remote access navigates", async () => {
     await open();
     const adv = screen.getByTestId("settings-advanced");
     expect(adv.textContent).toContain("6 settings");
@@ -168,8 +168,8 @@ describe("19.103 AE103 hardening knobs live under Advanced", () => {
     expect(within(csp).queryByRole("combobox")).toBeNull();
     expect(adv.textContent).toContain("None added. Local hosts need no entry.");
     expect(adv.textContent).toContain("None. Every request needs sign-in or pairing.");
-    fireEvent.click(within(adv).getByRole("button", { name: "Open Devices" }));
-    expect(window.location.pathname).toBe("/settings/devices");
+    fireEvent.click(within(adv).getByRole("button", { name: "Open Remote access" }));
+    expect(window.location.pathname).toBe("/settings/remote-access");
   });
 });
 

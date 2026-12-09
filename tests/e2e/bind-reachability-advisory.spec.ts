@@ -89,10 +89,10 @@ async function railGoto(page: Page, label: string) {
 
 async function openSecurity(page: Page) {
   await openSettings(page);
-  await railGoto(page, "Devices");
+  await railGoto(page, "Remote access");
   await expect(page.getByTestId("settings-content")).toBeVisible();
-  // The trusted-networks list lives under Devices › Advanced (collapsed by default).
-  await page.getByTestId("settings-advanced").getByRole("button", { name: /^Advanced/ }).click();
+  // The trusted-networks list lives in the On my Wi-Fi card (collapsed by default).
+  await page.getByTestId("remote-access-card-wifi-toggle").click();
   await expect(page.getByTestId("trusted-networks-list")).toBeVisible();
 }
 
@@ -176,11 +176,11 @@ test.describe("bind-vs-trust reachability advisory", () => {
     await openSecurity(page);
     await page.getByTestId("unreachable-advisory-listen-all").click();
 
-    // The dirty dot lands on SERVER, not Devices (the page owning the trusted entries). That is the whole point of
+    // The dirty dot lands on SERVER, not Remote access (the page owning the trusted entries). That is the whole point of
     // the settings-panel exception: the chip is not re-attributed, and it is
     // now correct rather than confusing because the advisory said so first.
     await expect(page.getByTestId("nav-dirty-server")).toBeVisible();
-    await expect(page.getByTestId("nav-dirty-devices")).toHaveCount(0);
+    await expect(page.getByTestId("nav-dirty-remote-access")).toHaveCount(0);
   });
 
   // test-plan #F6 — the picker itself stays on its own page.
@@ -212,7 +212,7 @@ test.describe("bind-vs-trust reachability advisory", () => {
     // change, not a remount that would silently discard the entry. Observed
     // through the rail's per-page dirty dot, which is driven by the live draft
     // diff rather than by anything this test set up.
-    await expect(page.getByTestId("nav-dirty-devices")).toBeVisible();
+    await expect(page.getByTestId("nav-dirty-remote-access")).toBeVisible();
   });
 
   // test-plan #F8 — the two banners are INDEPENDENT, not mutually exclusive.

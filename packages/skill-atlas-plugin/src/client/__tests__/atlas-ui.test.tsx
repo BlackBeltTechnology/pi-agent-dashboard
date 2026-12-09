@@ -40,6 +40,8 @@ describe("AtlasSummary", () => {
     const { container } = render(<Shell><AtlasSummary scope="global" /></Shell>);
     await waitFor(() => expect(f).toHaveBeenCalled());
     await waitFor(() => expect(container.querySelector("[data-testid^='skill-atlas-summary']")).toBeNull());
+    // Tells the host to collapse its section title (spec: Empty scope renders nothing).
+    await waitFor(() => expect(container.querySelector("[data-section-empty]")).not.toBeNull());
   });
 
   it("degraded scan shows a warning (#X9)", async () => {

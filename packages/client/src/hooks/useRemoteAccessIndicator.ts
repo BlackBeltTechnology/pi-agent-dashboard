@@ -1,12 +1,13 @@
 import type { TunnelStatus, TunnelStatusDetail } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useLocation } from "wouter";
 import { getApiBase } from "../lib/api/api-context.js";
 import { getTunnelStatusDetail } from "../lib/gateway/gateway-api.js";
 import { type RemoteAccessTone, remoteAccessIndicator } from "../lib/gateway/gateway-connection.js";
 import { pairingApprovalStore } from "../lib/pairing/pairing-approval-store.js";
+import { openRemoteAccess } from "../lib/remote-access/open-request.js";
 import { useLiveReachability } from "../lib/remote-access/reachability-store.js";
 import { hasStoredRun, takeFreshRun } from "../lib/remote-access/run-store.js";
-import type { RunState } from "../lib/remote-access/steps.js";
 import { logRejection } from "../lib/report-error.js";
 
 const POLL_INTERVAL = 30_000;
@@ -19,32 +20,19 @@ interface RemoteAccessIndicatorState {
   state: string;
   /** Raw waiting-device count. */
   pending: number;
-  /** A run saved before a Listen-on-network restart, handed to the dialog. */
-  resumeRun: RunState | null;
-  dialogOpen: boolean;
-  /** Refetch status, clear any resumed run, open the dialog on its landing view. */
-  openDialog: (trigger?: HTMLElement | null) => Promise<void>;
-  /** Close the dialog and return focus to the opener (or a visible chip). */
-  closeDialog: () => void;
-}
-
-/** True when `el` is attached and laid out (not display:none / detached). */
-function isVisible(el: HTMLElement | null | undefined): el is HTMLElement {
-  return !!el && el.isConnected && el.offsetParent !== null;
 }
 
 /**
  * Single owner of the Remote access state: the 30 s `/api/tunnel-status` poll
  * (+ gated detail), the `reachability_updated` broadcast, the waiting-pairing
- * count and the `resolvedBindHost`-keyed saved-run resume. Call once, in `App`.
+ * count and the `resolvedBindHost`-keyed saved-run resume (which opens the Remote access page with the
+ * card expanded at the same step). Call once, in `App`.
  *
- * See change: declutter-sidebar-header.
+ * See change: declutter-sidebar-header; settings-hotfix (task 9.12/9.13).
  */
 export function useRemoteAccessIndicator(): RemoteAccessIndicatorState {
   const [status, setStatus] = useState<TunnelStatus | TunnelStatusDetail | null>(null);
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [resumeRun, setResumeRun] = useState<RunState | null>(null);
-  const triggerRef = useRef<HTMLElement | null>(null);
+  const [, navigate] = useLocation();
   const live = useLiveReachability();
   const pending = useSyncExternalStore(pairingApprovalStore.subscribe, pairingApprovalStore.getState).pending.length;
 
@@ -84,36 +72,9 @@ export function useRemoteAccessIndicator(): RemoteAccessIndicatorState {
     lastResolved.current = resolved;
     if (!(first || changed) || !hasStoredRun()) return;
     const run = takeFreshRun();
-    if (run) {
-      setResumeRun(run);
-      setDialogOpen(true);
-    }
-  }, [resolved]);
-
-  const openDialog = useCallback(
-    async (trigger?: HTMLElement | null) => {
-      triggerRef.current = trigger ?? null;
-      await fetchStatus();
-      setResumeRun(null);
-      setDialogOpen(true);
-    },
-    [fetchStatus],
-  );
-
-  const closeDialog = useCallback(() => {
-    setDialogOpen(false);
-    setResumeRun(null);
-    const stored = triggerRef.current;
-    triggerRef.current = null;
-    // Deferred so the dialog's own focus-restore on unmount cannot win.
-    setTimeout(() => {
-      const target = isVisible(stored)
-        ? stored
-        : Array.from(document.querySelectorAll<HTMLElement>('[data-testid="connection-chip"]')).find(isVisible);
-      target?.focus();
-    }, 0);
-  }, []);
+    if (run) openRemoteAccess(navigate, { way: run.task === "lan" ? "wifi" : run.task === "mesh" ? "mesh" : "public", run });
+  }, [resolved, navigate]);
 
   const { tone, title, state } = remoteAccessIndicator(status, resolved, pending);
-  return { tone, label: title, state, pending, resumeRun, dialogOpen, openDialog, closeDialog };
+  return { tone, label: title, state, pending };
 }

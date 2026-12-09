@@ -36,7 +36,9 @@ export function AtlasSummary({ scope, cwd }: { scope: SkillAtlasScope; cwd?: str
       </div>
     );
   }
-  if (!graph || graph.skills.length === 0) return null;
+  if (!graph) return null;
+  // Marker: the host collapses its section title too (spec: Empty scope renders nothing).
+  if (graph.skills.length === 0) return <div hidden data-section-empty="" />;
 
   const local = graph.skills.filter((s) => s.origin === "project").length;
   const countsLine =

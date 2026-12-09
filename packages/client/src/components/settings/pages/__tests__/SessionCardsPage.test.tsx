@@ -81,6 +81,19 @@ describe("Session cards page", () => {
     expect(screen.queryByTestId("settings-save-bar")).toBeNull();
   });
 
+  it("every visibility row carries a help tip describing what it controls", () => {
+    mount({ global: {}, folders: {} });
+    const rows = within(screen.getByTestId("card-sections-settings")).getAllByTestId(/^card-row-/);
+    expect(rows.length).toBeGreaterThan(10);
+    for (const r of rows) {
+      fireEvent.click(within(r).getByTestId("settings-help"));
+      expect(within(r).getByTestId("settings-help-tip").textContent?.length ?? 0).toBeGreaterThan(20);
+    }
+    const tip = (id: string) => within(screen.getByTestId(`card-row-${id}`)).getByTestId("settings-help-tip").textContent;
+    expect(tip("spawn")).toContain("Quick buttons to start a session or a worktree.");
+    expect(tip("git")).toContain("Branch, pull request");
+  });
+
   it("AE53: Effects are global only; Focus-mode note sits in a collapsed Advanced", () => {
     const g = mount({ global: {}, folders: {} });
     expect(screen.getByText("Animated status colours")).toBeTruthy();

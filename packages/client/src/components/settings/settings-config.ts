@@ -238,7 +238,7 @@ export const CONFIG_FIELD_PAGE: Record<string, string> = {
   questionFirst: "sessions", askUserPromptTimeoutSeconds: "sessions", spawnRegisterTimeoutMs: "sessions", sessionList: "sessions",
   gitWorktreeEnabled: "sessions", dashboardName: "appearance", defaultModel: "default-model", defaultThinkingLevel: "default-model",
   windowsGitSource: "sessions", windowsBashSource: "sessions", autoStart: "sessions", editor: "chat",
-  trustedNetworks: "devices", network: "devices", pairing: "devices",
+  trustedNetworks: "remote-access", network: "remote-access", pairing: "remote-access",
   // `auth` spans three pages; resolved per field by `CONFIG_AUTH_FIELD_PAGE` (this entry is the fallback).
   auth: "remote-access",
   allowedHosts: "security-overview", hostGate: "security-overview", security: "security-overview",
@@ -250,7 +250,7 @@ export const CONFIG_FIELD_PAGE: Record<string, string> = {
 
 /** Two-segment attribution for `auth.*`: where each field is rendered. */
 const CONFIG_AUTH_FIELD_PAGE: Record<string, string> = {
-  bypassHosts: "devices",
+  bypassHosts: "remote-access",
   bypassUrls: "security-overview",
 };
 
@@ -296,7 +296,7 @@ export function revertConfigPage(config: Config, original: Config, page: string)
 /**
  * Pages whose fields differ between the draft and the baseline, for the rail dirty dots.
  * Top-level keys resolve through `CONFIG_FIELD_PAGE`; `auth` resolves per field so a bypass-host
- * edit lights Devices only. See change: redesign-settings-ux-and-onboarding (AE23).
+ * edit lights Remote access only. See change: redesign-settings-ux-and-onboarding (AE23).
  */
 export function dirtyConfigPages(partial: Record<string, unknown>, config: Config, original: Config): Set<string> {
   const pages = new Set<string>();

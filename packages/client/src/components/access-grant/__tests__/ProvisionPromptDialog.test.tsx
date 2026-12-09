@@ -8,22 +8,8 @@ import type {
 } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { resetOpenRequest, takeOpenRequest } from "../../../lib/remote-access/open-request.js";
 import { ProvisionPromptDialog } from "../ProvisionPromptDialog.js";
-
-// Lazy hand-off target: a stub that records the props it was opened with.
-const raProps = vi.fn();
-vi.mock("../../remote-access/RemoteAccessDialog.js", () => ({
-  RemoteAccessDialog: (props: { onClose: () => void; initialRun?: unknown }) => {
-    raProps(props);
-    return (
-      <div data-testid="ra-dialog-stub">
-        <button type="button" data-testid="ra-close" onClick={props.onClose}>
-          close
-        </button>
-      </div>
-    );
-  },
-}));
 
 const NOW = 1_000_000;
 const CLASSES: ProvisionLineClassification[] = [
@@ -59,7 +45,7 @@ function open(request = makeRequest(), onAnswer = vi.fn(), queued = 0) {
 }
 
 beforeEach(() => {
-  raProps.mockClear();
+  resetOpenRequest();
   vi.stubGlobal("fetch", vi.fn(() => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ data: {} }) })));
 });
 afterEach(() => {
@@ -116,15 +102,15 @@ describe("ProvisionPromptDialog line controls (E24)", () => {
     const { dialog } = open();
     const goal = within(dialog).getByTestId("provision-goal");
     expect(goal.getAttribute("data-goal")).toBe("lan");
-    expect(goal.textContent).toContain("Allow devices on my network");
+    expect(goal.textContent).toContain("On my Wi-Fi");
     expect(within(goal).getByRole("button", { name: /Open Remote access/ })).toBeTruthy();
   });
 
   it("names the task for each goal", () => {
     const { dialog } = open(makeRequest({ lines: [], remote: ["internet", "device"] }));
     const text = within(dialog).getByTestId("provision-goals").textContent;
-    expect(text).toContain("Share over the internet");
-    expect(text).toContain("Let a phone or laptop in");
+    expect(text).toContain("Anyone with the link");
+    expect(text).toContain("Pair a device");
   });
 });
 
@@ -263,17 +249,16 @@ describe("ProvisionPromptDialog answers (3.2)", () => {
 });
 
 describe("ProvisionPromptDialog remote hand-off (3.3)", () => {
-  it("opens RemoteAccessDialog on its landing (no initialRun) and marks the goal handed off", async () => {
+  it("opens Settings › Remote access with the Wi-Fi card for the lan goal (no dialog) and marks the goal handed off", async () => {
+    window.history.replaceState({}, "", "/");
+    resetOpenRequest();
     const { onAnswer } = open(makeRequest({ lines: [], remote: ["lan"] }));
     fireEvent.click(screen.getByRole("button", { name: /Open Remote access/ }));
-    await screen.findByTestId("ra-dialog-stub");
-    const props = raProps.mock.calls[0][0];
-    expect(props.initialRun ?? null).toBeNull();
+    await waitFor(() => expect(window.location.pathname).toBe("/settings/remote-access"));
+    expect(takeOpenRequest()).toEqual({ way: "wifi" });
     expect(screen.getByTestId("provision-goal-opened").textContent).toContain("Remote access opened");
-    // Opening the wizard answers nothing.
+    // Opening the page answers nothing.
     expect(onAnswer).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByTestId("ra-close"));
-    await waitFor(() => expect(screen.queryByTestId("ra-dialog-stub")).toBeNull());
     expect(screen.getByTestId("provision-dialog")).toBeTruthy();
   });
 });

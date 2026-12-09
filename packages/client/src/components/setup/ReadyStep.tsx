@@ -93,7 +93,7 @@ export function ReadyStep({ state, preset, providerSkipped, addedFolder, pairedL
           <CheckRow
             ok={!!pairedLabel}
             title={i18nT("setup.readyStep.phoneOptional", undefined, "Phone (optional)")}
-            detail={pairedLabel ? `${pairedLabel} is paired.` : preset === "anywhere" && !tunnelOn ? "Optional. Pair later in Security & access › Devices once the tunnel is on." : "Optional. Not counted in setup."}
+            detail={pairedLabel ? `${pairedLabel} is paired.` : preset === "anywhere" && !tunnelOn ? "Optional. Pair later in Settings › Security & access › Remote access once the tunnel is on." : "Optional. Not counted in setup."}
             fix="Pair"
             onFix={() => onGo("phone")}
           />

@@ -1,6 +1,8 @@
 /**
- * Security & access › Devices over the real `SettingsPanel`.
- * See change: redesign-settings-ux-and-onboarding (task 13.3; 19.104, 19.105, 19.106, 19.107).
+ * Security & access › Remote access over the real `SettingsPanel`: the Devices section (pairing, waiting
+ * requests, migration banner) and the network-trust controls inside the "On my Wi-Fi" card. Moved from the
+ * retired Devices page test. See change: redesign-settings-ux-and-onboarding (task 13.3; 19.104-19.107, AE109, AE110, AE195);
+ * settings-hotfix (task 9.11).
  */
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -16,6 +18,7 @@ const { approvePending, denyPending, getGatewayEndpoints } = vi.hoisted(() => ({
 vi.mock("../../../lib/pairing/pairing-approval-api.js", async (orig) => ({ ...(await orig<typeof import("../../../lib/pairing/pairing-approval-api.js")>()), approvePending, denyPending }));
 vi.mock("../../../lib/gateway/gateway-endpoints.js", async (orig) => ({ ...(await orig<typeof import("../../../lib/gateway/gateway-endpoints.js")>()), getGatewayEndpoints }));
 
+const reach = (host: string) => ({ resolvedBindHost: host, pendingBindHost: host, unreachable: [], bindHostSource: "config" });
 const base = {
   port: 8000, piPort: 9999, autoStart: true, autoShutdown: true, shutdownIdleSeconds: 300, spawnStrategy: "headless", dashboardName: "",
   bindHost: "127.0.0.1", tunnel: { enabled: false }, devBuildOnReload: false, network: { trustMode: "pair", trustModeOrigin: "operator" },
@@ -42,35 +45,55 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 async function open() {
-  window.history.replaceState({}, "", "/settings/devices");
+  window.history.replaceState({}, "", "/settings/remote-access");
   render(<SettingsPanel />);
   await screen.findByTestId("pair-a-device");
 }
+/** The trust controls live in the expanded "On my Wi-Fi" card. */
+async function openWifi() {
+  await open();
+  fireEvent.click(screen.getByTestId("remote-access-card-wifi-toggle"));
+  await screen.findByTestId("trust-mode");
+}
 
-describe("19.104 AE104 Devices holds pairing and network trust", () => {
-  it("shows the sections, a no-control trust row and a collapsed Advanced of 4 settings", async () => {
-    await open();
-    expect(screen.getByTestId("settings-page-header").textContent).toContain("Devices");
-    for (const t of ["Pair a device", "Paired devices", "How devices get in"]) expect(screen.getByText(t)).toBeTruthy();
+describe("19.104 AE104 Remote access holds pairing and, in On my Wi-Fi, network trust", () => {
+  it("shows the Devices sections after the cards and a no-control trust row inside On my Wi-Fi; no Advanced of trust settings", async () => {
+    await openWifi();
+    expect(screen.getByTestId("settings-page-header").textContent).toContain("Remote access");
+    for (const t of ["Pair a device", "Paired devices"]) expect(within(screen.getByTestId("remote-devices")).getAllByText(new RegExp(`^${t}`)).length).toBeGreaterThan(0);
     const row = screen.getByTestId("trust-mode");
+    expect(within(screen.getByTestId("remote-access-card-wifi")).getByTestId("trust-mode")).toBe(row);
     expect(row.textContent).toContain("Each device pairs once with a code");
     expect(row.textContent).toContain("Recommended");
     expect(row.textContent).toContain("In use");
     expect(within(row).queryByRole("switch")).toBeNull();
-    const adv = screen.getByTestId("settings-advanced");
-    expect(adv.textContent).toContain("4 settings");
-    fireEvent.click(within(adv).getByRole("button", { name: /Advanced/ }));
-    expect(adv.textContent).toContain("Addresses this dashboard answers on");
-    expect(adv.textContent).toContain("Trust whole networks");
-    expect(adv.textContent).toContain("Networks that may ask to join");
-    expect(adv.textContent).toContain("People who signed in");
+    const wifi = screen.getByTestId("remote-access-card-wifi");
+    for (const t of ["Addresses this dashboard answers on", "Trust whole networks", "Networks that may ask to join"]) expect(wifi.textContent).toContain(t);
+    expect(screen.getByTestId("remote-devices").textContent).toContain("People who signed in");
+    expect(screen.getByTestId("settings-advanced").textContent).not.toContain("Trust whole networks");
+  });
+});
+
+describe("Devices section header action", () => {
+  it("a primary 'Pair a device' button in the section header brings the pairing view into view and focuses it", async () => {
+    const scrolled: string[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) { scrolled.push(this.getAttribute("data-testid") ?? ""); };
+    await open();
+    const header = screen.getByRole("heading", { name: "Devices", level: 2 }).parentElement as HTMLElement;
+    const btn = within(header).getByRole("button", { name: "Pair a device" });
+    expect(btn.className).toContain("bg-[var(--accent-solid)]");
+    fireEvent.click(btn);
+    expect(scrolled).toContain("pair-a-device-view");
+    expect(document.activeElement).toBe(screen.getByTestId("pair-a-device-view"));
+    // The pairing view stays in place, first in the section after the banner.
+    const devices = screen.getByTestId("remote-devices");
+    expect(devices.querySelector('[data-testid="pair-a-device"]')).toBeTruthy();
   });
 });
 
 describe("19.105 AE105 Trust whole networks is a legacy switch under Advanced", () => {
   it("turns on with a warning and saves legacy + operator origin; then back to pair", async () => {
-    await open();
-    fireEvent.click(within(screen.getByTestId("settings-advanced")).getByRole("button", { name: /Advanced/ }));
+    await openWifi();
     fireEvent.click(screen.getByRole("switch", { name: "Trust whole networks" }));
     expect(screen.getByTestId("legacy-warning").textContent).toBe("Anyone on these networks, guests included, gets full control without pairing.");
     expect(screen.getByTestId("trust-mode").textContent).toContain("Not in use");
@@ -84,8 +107,7 @@ describe("19.105 AE105 Trust whole networks is a legacy switch under Advanced", 
 describe("19.106 AE106 the trusted networks list offers this computer's networks", () => {
   it("adds this Wi-Fi, flags a very wide range and shows the empty text", async () => {
     config = { ...base, auth: { secret: "", providers: {}, bypassHosts: ["100.64.0.0/10"] } };
-    await open();
-    fireEvent.click(within(screen.getByTestId("settings-advanced")).getByRole("button", { name: /Advanced/ }));
+    await openWifi();
     expect(screen.getByTestId("trusted-networks").textContent).toContain("Very wide");
     fireEvent.click(await screen.findByRole("button", { name: /This Wi-Fi/ }));
     expect(screen.getByTestId("trusted-networks").textContent).toContain("192.168.10.0/24");
@@ -93,8 +115,7 @@ describe("19.106 AE106 the trusted networks list offers this computer's networks
     expect(await screen.findByTestId("settings-save-bar")).toBeTruthy();
   });
   it("empty list reads None yet", async () => {
-    await open();
-    fireEvent.click(within(screen.getByTestId("settings-advanced")).getByRole("button", { name: /Advanced/ }));
+    await openWifi();
     expect(screen.getByTestId("trusted-networks").textContent).toContain("None yet. Only private ranges may ask to join.");
   });
 });
@@ -126,7 +147,7 @@ describe("19.107 AE107 the migration banner", () => {
 });
 
 describe("AE109 AE110 AE195 pairing a device", () => {
-  const phoneBase = () => { config = { ...base, bindHost: "0.0.0.0" }; };
+  const phoneBase = () => { config = { ...base, bindHost: "0.0.0.0", reachability: reach("0.0.0.0") }; };
   beforeEach(() => {
     approvePending.mockReset();
     denyPending.mockReset().mockResolvedValue({ ok: true });
@@ -160,7 +181,7 @@ describe("AE109 AE110 AE195 pairing a device", () => {
 
   it("AE110: the LAN switch reads Off, turns On with the request page + Copy, and writes only on Save", async () => {
     phoneBase();
-    await open();
+    await openWifi();
     const row = screen.getByTestId("lan-requests");
     expect(row.textContent).toContain("Let devices on this network ask to join");
     expect(screen.getByTestId("lan-requests-state").textContent).toBe("Off");
@@ -175,13 +196,14 @@ describe("AE109 AE110 AE195 pairing a device", () => {
     expect(puts[0].pairing).toMatchObject({ acceptLanRequests: true });
   });
 
-  it("AE195: with no reachable address the phone preset is offered and opens the Overview", async () => {
+  it("AE195: with no reachable address Pair a device offers Set up On my Wi-Fi, which expands that card", async () => {
     await open();
     const notice = await screen.findByTestId("pair-unreachable");
     expect(notice.textContent).toContain("Other devices can't reach this dashboard yet. It only listens on this computer.");
     expect(screen.getByTestId("pair-localhost-note").textContent).toContain("http://localhost");
     expect(screen.queryByTestId("pair-qr-stub")).toBeNull();
-    fireEvent.click(within(notice).getByRole("button", { name: /Choose the phone preset/ }));
-    await waitFor(() => expect(window.location.pathname).toBe("/settings/security-overview"));
+    fireEvent.click(within(notice).getByRole("button", { name: /Set up On my Wi-Fi/ }));
+    await screen.findByTestId("remote-access-card-wifi-steps");
+    expect(window.location.pathname).toBe("/settings/remote-access");
   });
 });

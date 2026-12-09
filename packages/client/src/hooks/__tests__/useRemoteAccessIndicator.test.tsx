@@ -2,10 +2,11 @@
  * Single owner of the Remote access state. Ported from the deleted TunnelButton tests.
  * See change: declutter-sidebar-header (test-plan #F4 #F5 #F6 #X1 #X3, D3).
  */
-import { act, cleanup, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { pairingApprovalStore } from "../../lib/pairing/pairing-approval-store.js";
 import { reachabilityStore } from "../../lib/remote-access/reachability-store.js";
+import { resetOpenRequest, takeOpenRequest } from "../../lib/remote-access/open-request.js";
 import { RUN_KEY } from "../../lib/remote-access/run-store.js";
 import { useRemoteAccessIndicator } from "../useRemoteAccessIndicator.js";
 
@@ -13,6 +14,7 @@ beforeEach(() => {
   reachabilityStore.reset();
   pairingApprovalStore.setPending([]);
   sessionStorage.clear();
+  resetOpenRequest();
 });
 afterEach(() => {
   cleanup();
@@ -65,31 +67,18 @@ describe("useRemoteAccessIndicator", () => {
     await waitFor(() => expect(b.result.current.tone).toBe("failed"));
   });
 
-  it("F6: one poller (initial + one per 30 s) and a fresh stored run resumes once with initialRun; key removed", async () => {
+  it("F6: one poller (initial + one per 30 s) and a fresh stored run resumes once (opens Remote access with the Wi-Fi card); key removed", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const spy = mockFetch("inactive");
     sessionStorage.setItem(RUN_KEY, JSON.stringify({ task: "lan", done: ["bind"], at: Date.now() - 5_000 }));
     reachabilityStore.set({ resolvedBindHost: null as never, pendingBindHost: null as never });
-    const { result } = renderHook(() => useRemoteAccessIndicator());
+    renderHook(() => useRemoteAccessIndicator());
     await act(async () => {});
-    expect(result.current.dialogOpen).toBe(true);
-    expect(result.current.resumeRun?.task).toBe("lan");
+    expect(takeOpenRequest()).toMatchObject({ way: "wifi", run: { task: "lan" } });
     expect(sessionStorage.getItem(RUN_KEY)).toBeNull();
     act(() => reachabilityStore.set({ resolvedBindHost: "0.0.0.0", pendingBindHost: "0.0.0.0" }));
     await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
     expect(spy.mock.calls.length).toBe(3); // 1 initial + 2 interval ticks
-  });
-
-  it("F4: openDialog refetches status, clears the resumed run and opens on the landing view", async () => {
-    const spy = mockFetch("inactive");
-    const { result } = renderHook(() => useRemoteAccessIndicator());
-    await waitFor(() => expect(spy).toHaveBeenCalledTimes(1));
-    await act(async () => { await result.current.openDialog(null); });
-    expect(spy).toHaveBeenCalledTimes(2);
-    expect(result.current.dialogOpen).toBe(true);
-    expect(result.current.resumeRun).toBeNull();
-    act(() => result.current.closeDialog());
-    expect(result.current.dialogOpen).toBe(false);
   });
 
   it("X1: a failed or non-ok status poll keeps the last known tone and never throws; polling continues", async () => {
@@ -106,72 +95,5 @@ describe("useRemoteAccessIndicator", () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
     expect(spy).toHaveBeenCalledTimes(3);
     expect(result.current.tone).toBe("internet");
-  });
-
-  it("X3: the dialog opens only after a slow status refetch settles, and a second call does not double-open", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    let slow = false;
-    vi.spyOn(globalThis, "fetch").mockImplementation((async () => {
-      // fixed-tick-waits: opt-out — fake-timer fetch delay (fault injection), not a wait barrier
-      if (slow) await new Promise((r) => setTimeout(r, 5_000));
-      return ok("inactive");
-    }) as typeof fetch);
-    const { result } = renderHook(() => useRemoteAccessIndicator());
-    await act(async () => {});
-    slow = true;
-    let p: Promise<void> = Promise.resolve();
-    act(() => { p = result.current.openDialog(null); });
-    expect(result.current.dialogOpen).toBe(false);
-    await act(async () => { await vi.advanceTimersByTimeAsync(5_000); await p; });
-    expect(result.current.dialogOpen).toBe(true);
-  });
-
-  describe("F5: focus return with two chip instances", () => {
-    function Harness() {
-      const ra = useRemoteAccessIndicator();
-      return (
-        <>
-          <button type="button" data-testid="connection-chip" id="a">A</button>
-          <button type="button" data-testid="connection-chip" id="b">B</button>
-          <button type="button" data-testid="open-from-b" onClick={(e) => void ra.openDialog(document.getElementById("b") ?? e.currentTarget)}>open</button>
-          {ra.dialogOpen && <button type="button" data-testid="close" onClick={ra.closeDialog}>close</button>}
-        </>
-      );
-    }
-    const visible = (ids: string[]) =>
-      vi.spyOn(HTMLElement.prototype, "offsetParent", "get").mockImplementation(function (this: HTMLElement) {
-        return ids.includes(this.id) ? document.body : null;
-      });
-
-    it("opener hidden → the first visible chip gets focus; none visible → no error", async () => {
-      mockFetch("inactive");
-      visible(["a"]);
-      render(<Harness />);
-      await act(async () => { screen.getByTestId("open-from-b").click(); });
-      await waitFor(() => screen.getByTestId("close"));
-      act(() => screen.getByTestId("close").click());
-      await waitFor(() => expect(document.activeElement?.id).toBe("a"));
-      cleanup();
-      vi.restoreAllMocks();
-      mockFetch("inactive");
-      visible([]);
-      render(<Harness />);
-      await act(async () => { screen.getByTestId("open-from-b").click(); });
-      await waitFor(() => screen.getByTestId("close"));
-      act(() => screen.getByTestId("close").click());
-      // fixed-tick-waits: opt-out — asserting an ABSENT focus move after the deferred focus callback (no event to await)
-      await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
-      expect(document.activeElement).toBe(document.body);
-    });
-
-    it("opener still visible → focus returns to it", async () => {
-      mockFetch("inactive");
-      visible(["a", "b"]);
-      render(<Harness />);
-      await act(async () => { screen.getByTestId("open-from-b").click(); });
-      await waitFor(() => screen.getByTestId("close"));
-      act(() => screen.getByTestId("close").click());
-      await waitFor(() => expect(document.activeElement?.id).toBe("b"));
-    });
   });
 });

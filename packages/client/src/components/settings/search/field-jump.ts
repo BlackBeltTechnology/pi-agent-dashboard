@@ -52,6 +52,16 @@ function pulseElement(el: HTMLElement): void {
  */
 export function jumpToField(target: FieldTarget, root: ParentNode = document): boolean {
   let el = locateField(target, root);
+  // A collapsed way-in card that declares the field (`data-reveals`) opens first: its fields are not rendered while folded.
+  if (!el && ID_RE.test(target.id)) {
+    const scope = root.querySelector('[data-testid="settings-content"]') ?? root;
+    for (const toggle of scope.querySelectorAll<HTMLElement>('button[aria-expanded="false"][data-reveals]')) {
+      if (!(toggle.getAttribute("data-reveals") ?? "").split(" ").includes(target.id)) continue;
+      toggle.click();
+      el = locateField(target, root);
+      if (el) break;
+    }
+  }
   // Any collapsed Advanced block may hold it (a field sits inside one only in some page states).
   if (!el) {
     const scope = root.querySelector('[data-testid="settings-content"]') ?? root;

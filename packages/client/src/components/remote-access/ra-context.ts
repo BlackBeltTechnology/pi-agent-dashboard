@@ -1,8 +1,8 @@
 /**
  * Context handed to every step body — one object so a step never fetches its
- * own copy of state the dialog already holds.
+ * own copy of state the card already holds.
  *
- * See change: add-remote-access-wizard.
+ * See change: add-remote-access-wizard; settings-hotfix (task 9.10: steps render inline in the way-in cards).
  */
 
 import type { RunState, Snapshot, StepId } from "../../lib/remote-access/steps.js";
@@ -17,11 +17,8 @@ export interface StepCtx {
   patchRun: (p: Partial<RunState>) => void;
   /** Mark a step done for this run. */
   complete: (id: StepId) => void;
-  /** Close the dialog (before navigating away). */
-  close: () => void;
-  navigate: (path: string) => void;
-  /** End the task and return to the landing (which re-reads its sources). */
-  finishTask: () => void;
-  /** Dialog-level error region (`gateway-dialog-error`). */
+  /** Jump within the Remote access page: the provider readiness board under Advanced, or the trusted networks in "On my Wi-Fi". */
+  goto: (target: "advanced" | "wifi-trust") => void;
+  /** The card's error region (`remote-access-card-<way>-error`). */
   setError: (message: string | null) => void;
 }

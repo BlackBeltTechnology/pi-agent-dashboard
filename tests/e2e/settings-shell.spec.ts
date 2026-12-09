@@ -148,16 +148,27 @@ test.describe("settings shell", () => {
     await expect(page).toHaveURL(/\/$/);
   });
 
+  // settings-hotfix 9.26 (test-plan #N3): the retired Devices page lands on its section of Remote access.
+  test("N3: /settings/devices redirects to Remote access with the Devices section in view, without a hash or history entry", async ({ page }) => {
+    await gotoDashboard(page, "/");
+    await page.goto("/settings/devices");
+    await expect(page).toHaveURL(/\/settings\/remote-access$/, { timeout: 20_000 });
+    expect(new URL(page.url()).hash).toBe("");
+    await expect(page.getByTestId("remote-devices")).toBeInViewport({ timeout: 15_000 });
+    await page.goBack();
+    await expect(page).not.toHaveURL(/\/settings\/devices/);
+  });
+
   test("19.141 AF8: Settings reopens on the last page used; with localStorage cleared it opens Providers", async ({ page }) => {
-    await gotoDashboard(page, "/settings/devices");
-    await expect(page.getByTestId("settings-nav-rail").getByTestId("nav-devices")).toHaveAttribute("aria-current", "page", { timeout: 20_000 });
+    await gotoDashboard(page, "/settings/remote-access");
+    await expect(page.getByTestId("settings-nav-rail").getByTestId("nav-remote-access")).toHaveAttribute("aria-current", "page", { timeout: 20_000 });
     await page.keyboard.press("Escape");
     await expect(page).not.toHaveURL(/\/settings/);
 
     await gotoDashboard(page, "/");
     await openSettingsFromSidebar(page);
-    await expect(page).toHaveURL(/\/settings\/devices$/);
-    await expect(page.getByTestId("settings-page-header")).toContainText("Devices");
+    await expect(page).toHaveURL(/\/settings\/remote-access$/);
+    await expect(page.getByTestId("settings-page-header")).toContainText("Remote access");
 
     await page.keyboard.press("Escape");
     await expect(page).not.toHaveURL(/\/settings/);

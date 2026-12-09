@@ -177,7 +177,7 @@ describe("SettingsPanel", () => {
     render(<SettingsPanel />);
 
     await waitFor(() => {
-      expect(screen.getByTestId("remote-status")).toBeTruthy();
+      expect(screen.getByTestId("remote-strip")).toBeTruthy();
       expect(window.location.pathname).toBe("/settings/remote-access");
     });
   });
@@ -417,11 +417,11 @@ describe("SettingsPanel", () => {
     });
   });
 
-  // Devices now holds the pairing card itself (task 13.3; replaces the "route to Gateway" link):
-  // the "Pair a device" section is there and nothing offers a one-click approve.
+  // The Remote access Devices section holds the pairing card itself (task 13.3; replaces the "route to Gateway" link;
+  // settings-hotfix 9.11): the "Pair a device" section is there and nothing offers a one-click approve.
   it("Devices holds the Pair a device card and no one-click approve control", async () => {
     global.fetch = mockFetchConfig();
-    setPath("/settings/devices");
+    setPath("/settings/remote-access");
 
     render(<SettingsPanel />);
     await waitFor(() => screen.getByTestId("pair-a-device"));
@@ -463,7 +463,7 @@ describe("SettingsPanel", () => {
       }
       return Promise.resolve({ ok: false, json: () => Promise.resolve(null) });
     });
-    setPath("/settings/devices");
+    setPath("/settings/remote-access");
 
     render(<SettingsPanel />);
 
@@ -1804,8 +1804,8 @@ describe("SettingsPanel Models nav group", () => {
   });
 });
 
-// The trusted-networks dropdown overlay is retired: Devices › Advanced offers this computer's networks as
-// inline buttons (see devices-page.test.tsx, 19.106). See change: redesign-settings-ux-and-onboarding.
+// The trusted-networks dropdown overlay is retired: Remote access › On my Wi-Fi offers this computer's networks as
+// inline buttons (see remote-access-devices.test.tsx, 19.106). See change: redesign-settings-ux-and-onboarding.
 
 // ADD-ONS rail group + collapsed Plugins subtree.
 // See change: addons-hub-declutter (test-plan #F3).
@@ -2060,7 +2060,7 @@ describe("SettingsPanel Security ▸ Network access", () => {
     ...over,
   });
 
-  // The mode radios became the legacy "Trust whole networks" switch under Devices › Advanced.
+  // The mode radios became the legacy "Trust whole networks" switch in Remote access › On my Wi-Fi.
   const legacySwitch = () => screen.getByRole("switch", { name: "Trust whole networks" });
   const isLegacy = () => legacySwitch().getAttribute("aria-checked") === "true";
   const setPair = () => { if (isLegacy()) fireEvent.click(legacySwitch()); };
@@ -2071,10 +2071,11 @@ describe("SettingsPanel Security ▸ Network access", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
   };
   const openSecurity = async () => {
-    setPath("/settings/devices");
+    setPath("/settings/remote-access");
     render(<SettingsPanel />);
     await waitFor(() => screen.getByTestId("pair-a-device"));
-    fireEvent.click(within(screen.getByTestId("settings-advanced")).getByRole("button", { name: /Advanced/ }));
+    fireEvent.click(screen.getByTestId("remote-access-card-wifi-toggle"));
+    await screen.findByTestId("legacy-toggle");
   };
 
   beforeEach(() => {
@@ -2187,7 +2188,7 @@ describe("SettingsPanel Security ▸ Network access", () => {
     expect(screen.queryByTestId("network-trust-migration")).toBeNull();
   });
 
-  it("F3 legacy with network-only devices: the page banner and the Advanced callout both count the addresses", async () => {
+  it("F3 legacy with network-only devices: the Devices banner and the On my Wi-Fi callout both count the addresses", async () => {
     mockNetworkFetch({ config: { network: { trustMode: "legacy", trustModeOrigin: "upgrade" } }, posture: posture() });
     await openSecurity();
     await waitFor(() => screen.getByTestId("network-trust-migration"));
@@ -2290,7 +2291,7 @@ describe("SettingsPanel Security ▸ Network access", () => {
 
   it("F1 network is mapped to the Security page's dirty dot", async () => {
     const { CONFIG_FIELD_PAGE, computeConfigPartial } = await import("../settings/SettingsPanel.js");
-    expect(CONFIG_FIELD_PAGE.network).toBe("devices");
+    expect(CONFIG_FIELD_PAGE.network).toBe("remote-access");
     const base = { ...mockConfig, network: { trustMode: "legacy" } } as any;
     expect(computeConfigPartial({ ...base, network: { trustMode: "pair" } }, base)).toEqual({ network: { trustMode: "pair" } });
     expect(computeConfigPartial(base, base)).toEqual({});
@@ -2404,8 +2405,8 @@ describe("SettingsPanel — Security open-enrolment banner (#F1–#F3)", () => {
   it("#F1 no banner for []; role=status text banner naming the provider and mode (refused / open); above the provider list; no secret", async () => {
     global.fetch = fetchWithDiagnostics(() => []);
     render(<SettingsPanel />);
-    // Sign-in sits under Remote access › Advanced.
-    fireEvent.click(await screen.findByRole("button", { name: /^Advanced/ }));
+    // Sign-in sits in Remote access › Anyone with the link.
+    fireEvent.click(await screen.findByTestId("remote-access-card-public-toggle"));
     await waitFor(() => screen.getByTestId("redirect-base-url-input"));
     await waitFor(() =>
       expect((global.fetch as any).mock.calls.some(([u]: [string]) => u === "/api/auth/diagnostics")).toBe(true),
@@ -2418,8 +2419,8 @@ describe("SettingsPanel — Security open-enrolment banner (#F1–#F3)", () => {
       { provider: "keycloak", mode: "open" },
     ]);
     render(<SettingsPanel />);
-    // Sign-in sits under Remote access › Advanced.
-    fireEvent.click(await screen.findByRole("button", { name: /^Advanced/ }));
+    // Sign-in sits in Remote access › Anyone with the link.
+    fireEvent.click(await screen.findByTestId("remote-access-card-public-toggle"));
     const banner = await screen.findByTestId("open-enrolment-banner");
     expect(banner.getAttribute("role")).toBe("status");
     // text, not colour-only
@@ -2436,8 +2437,8 @@ describe("SettingsPanel — Security open-enrolment banner (#F1–#F3)", () => {
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
     global.fetch = fetchWithDiagnostics(() => "403");
     render(<SettingsPanel />);
-    // Sign-in sits under Remote access › Advanced.
-    fireEvent.click(await screen.findByRole("button", { name: /^Advanced/ }));
+    // Sign-in sits in Remote access › Anyone with the link.
+    fireEvent.click(await screen.findByTestId("remote-access-card-public-toggle"));
     await waitFor(() => screen.getByTestId("redirect-base-url-input"));
     await waitFor(() =>
       expect((global.fetch as any).mock.calls.some(([u]: [string]) => u === "/api/auth/diagnostics")).toBe(true),
@@ -2453,8 +2454,8 @@ describe("SettingsPanel — Security open-enrolment banner (#F1–#F3)", () => {
     let failNext = false;
     global.fetch = fetchWithDiagnostics(() => (failNext ? new Error("network down") : posture));
     render(<SettingsPanel />);
-    // Sign-in sits under Remote access › Advanced.
-    fireEvent.click(await screen.findByRole("button", { name: /^Advanced/ }));
+    // Sign-in sits in Remote access › Anyone with the link.
+    fireEvent.click(await screen.findByTestId("remote-access-card-public-toggle"));
     await screen.findByTestId("open-enrolment-banner");
 
     // save adds an allowed user; the server's posture is now empty

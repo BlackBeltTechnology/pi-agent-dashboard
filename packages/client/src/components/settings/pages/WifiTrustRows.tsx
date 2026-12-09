@@ -1,7 +1,8 @@
 /**
- * Settings › Security & access › Devices: pair a phone (QR + code), paired devices, how devices get in,
- * and under Advanced the legacy "Trust whole networks" switch, the network list and the people who signed in.
- * See change: redesign-settings-ux-and-onboarding (task 13.3, mock 2026-12-01-settings-devices).
+ * "On my Wi-Fi" card, network trust half: "How devices get in", the legacy "Trust whole networks" switch with its
+ * notices, the trusted networks list ("Hosts that skip sign-in" in legacy mode) and "Addresses this dashboard
+ * answers on". Moved out of the retired Devices page; edits go through the draft + Save bar.
+ * See change: redesign-settings-ux-and-onboarding (task 13.3); settings-hotfix (task 9.11, spec trusted-networks).
  */
 import { SettingsNotice, SettingsStatusPill } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { mdiLan, mdiPlus } from "@mdi/js";
@@ -11,15 +12,12 @@ import { useLocation } from "wouter";
 import { getApiBase } from "../../../lib/api/api-context.js";
 import { dedupeInterfaceOffers } from "../../../lib/gateway/gateway-config-ops.js";
 import { t as i18nT } from "../../../lib/i18n/i18n.js";
-import { PairedDevicesSection } from "../../connectivity/PairedDevicesSection.js";
-import { UsersSection } from "../../connectivity/UsersSection.js";
-import { GatewayPairQR } from "../../Gateway/GatewayPairQR.js";
-import { Advanced, BTN, ItemRow, Row, Section } from "../kit/index.js";
+import { BTN, ItemRow, Row } from "../kit/index.js";
 import { Switch } from "../kit/Switch.js";
 import { NetworkTrustNotices } from "../NetworkTrustParts.js";
 import type { NetworkInterfaceInfo } from "../settings-config.js";
 import { addTrustedEntry, BlockEventTrustBanner, removeTrustedEntry, UnreachableTrustedNetworksAdvisory } from "../TrustedNetworksSection.js";
-import { LanRequestsRow, PairingWaiting, UnreachableNotice } from "./DevicesPairing.js";
+import { LanRequestsRow } from "./DevicesPairing.js";
 import { useConfigPage } from "./page-context.js";
 import { settingsPath } from "./registry.js";
 
@@ -80,15 +78,10 @@ function NetworkList({ items, legacy, onChange, unreachable, advisory }: { items
   );
 }
 
-export function DevicesPage() {
+export function WifiTrustRows() {
   const [, navigate] = useLocation();
   const { bindHostShadowedBy, config, networkTrust, original, pendingBindHost, unreachableEntries, update } = useConfigPage();
-  // Nothing outside this computer can reach the dashboard: it listens on loopback and no tunnel is on.
-  const unreachable = ["127.0.0.1", "localhost", "::1", undefined].includes(original.bindHost) && !original.tunnel?.enabled;
   const draftLegacy = networkTrust?.draftMode === "legacy";
-  const savedLegacy = networkTrust?.savedMode === "legacy";
-  const peers = networkTrust?.posture?.networkOnly.distinctPeers ?? 0;
-  const operatorChoice = (networkTrust?.posture?.trustModeOrigin ?? original.network?.trustModeOrigin) === "operator";
   const setMode = (legacy: boolean) => update((c) => {
     c.network = { ...c.network, trustMode: legacy ? "legacy" : "pair", trustModeOrigin: "operator" };
     if (!legacy) return;
@@ -97,58 +90,37 @@ export function DevicesPage() {
   });
   return (
     <>
-      {savedLegacy && peers > 0 && (
-        <SettingsNotice tone={operatorChoice ? "info" : "warning"} testId="migration-banner" className="mb-6">
-          {peers} {peers === 1 ? "device reaches" : "devices reach"} this dashboard by network trust only.{" "}
-          {operatorChoice ? "That is your choice. Pair them in Pair a device to stop relying on it." : "Pair each one in Pair a device, or switch off Trust whole networks under Advanced."}
-        </SettingsNotice>
+      <LanRequestsRow />
+      <Row label="Each device pairs once with a code" keyName="network.trustMode" def="pair" testId="trust-mode"
+        help="Every phone, laptop or browser is approved once and can be unpaired on its own."
+        status={<SettingsStatusPill tone="success">{i18nT("settings.devicesPage.recommended", undefined, "Recommended")}</SettingsStatusPill>}>
+        <span className="text-[13px] text-[var(--text-secondary)]">{draftLegacy ? "Not in use" : "In use"}</span>
+      </Row>
+      <Row label="Addresses this dashboard answers on" keyName="bindHost · allowedHosts" testId="bind-hosts"
+        help="Which network address it listens on and which host names it accepts. Other devices can only reach it when these allow it.">
+        <button type="button" className="focus-ring min-h-[32px] rounded px-1.5 text-[13px] font-semibold text-[var(--accent-primary)] hover:bg-[var(--bg-hover)]" onClick={() => navigate(settingsPath({ page: "server", sub: null }))}>
+          {config.bindHost && config.bindHost !== "127.0.0.1" ? config.bindHost : "Only this computer"}
+        </button>
+      </Row>
+      <Row label="Trust whole networks" keyName="network.trustMode" def="Off" testId="legacy-toggle"
+        help="Any device on the listed networks gets full access without a code. Use only on a network you fully control."
+        status={<SettingsStatusPill tone="warning">{i18nT("settings.devicesPage.legacy", undefined, "Legacy")}</SettingsStatusPill>}>
+        <Switch checked={draftLegacy} onChange={setMode} label="Trust whole networks" />
+      </Row>
+      {networkTrust && (
+        <NetworkTrustNotices {...networkTrust}
+          onModeChange={(mode) => setMode(mode === "legacy")}
+          onLanChange={(on) => update((c) => { c.pairing = { ...c.pairing, acceptLanRequests: on }; })} />
       )}
-      <Section title={i18nT("settings.devicesPage.pairADevice", undefined, "Pair a device")} testId="pair-a-device"
-        help="Open the dashboard on the other device, then scan the code or type the numbers. You approve each device once.">
-        {unreachable ? <UnreachableNotice /> : <GatewayPairQR showLanPanel={false} showWaiting={false} />}
-        <PairingWaiting />
-        <LanRequestsRow />
-      </Section>
-      <Section title={i18nT("settings.devicesPage.pairedDevices", undefined, "Paired devices")} testId="paired-devices">
-        <PairedDevicesSection />
-      </Section>
-      <Section title={i18nT("settings.devicesPage.howDevicesGetIn", undefined, "How devices get in")} testId="how-in">
-        <Row label="Each device pairs once with a code" keyName="network.trustMode" def="pair" testId="trust-mode"
-          help="Every phone, laptop or browser is approved once and can be unpaired on its own."
-          status={<SettingsStatusPill tone="success">{i18nT("settings.devicesPage.recommended", undefined, "Recommended")}</SettingsStatusPill>}>
-          <span className="text-[13px] text-[var(--text-secondary)]">{draftLegacy ? "Not in use" : "In use"}</span>
-        </Row>
-      </Section>
-      <Advanced count={4}>
-        <Row label="Addresses this dashboard answers on" keyName="bindHost · allowedHosts" testId="bind-hosts"
-          help="Which network address it listens on and which host names it accepts. Other devices can only reach it when these allow it.">
-          <button type="button" className="focus-ring min-h-[32px] rounded px-1.5 text-[13px] font-semibold text-[var(--accent-primary)] hover:bg-[var(--bg-hover)]" onClick={() => navigate(settingsPath({ page: "server", sub: null }))}>
-            {config.bindHost && config.bindHost !== "127.0.0.1" ? config.bindHost : "Only this computer"}
-          </button>
-        </Row>
-        <Row label="Trust whole networks" keyName="network.trustMode" def="Off" testId="legacy-toggle"
-          help="Any device on the listed networks gets full access without a code. Use only on a network you fully control."
-          status={<SettingsStatusPill tone="warning">{i18nT("settings.devicesPage.legacy", undefined, "Legacy")}</SettingsStatusPill>}>
-          <Switch checked={draftLegacy} onChange={setMode} label="Trust whole networks" />
-        </Row>
-        {networkTrust && (
-          <NetworkTrustNotices {...networkTrust}
-            onModeChange={(mode) => setMode(mode === "legacy")}
-            onLanChange={(on) => update((c) => { c.pairing = { ...c.pairing, acceptLanRequests: on }; })} />
-        )}
-        {draftLegacy && <SettingsNotice tone="warning" testId="legacy-warning">{i18nT("settings.devicesPage.anyoneOnTheseNetworksGuests", undefined, "Anyone on these networks, guests included, gets full control without pairing.")}</SettingsNotice>}
-        <NetworkList items={config.auth?.bypassHosts ?? []} legacy={draftLegacy}
-          unreachable={unreachableEntries}
-          advisory={{
-            pendingBindHost, bindHostShadowedBy,
-            onListenAll: () => update((c) => { c.bindHost = "0.0.0.0"; }),
-            onGoToServer: () => navigate(settingsPath({ page: "server", sub: null })),
-          }}
-          onChange={(nets) => update((c) => { if (!c.auth) c.auth = { secret: "", providers: {} }; c.auth.bypassHosts = nets; })} />
-        <Row label="People who signed in" help="People who signed in through the tunnel. Sign-in is set up in Remote access." testId="signed-in" stacked>
-          <UsersSection />
-        </Row>
-      </Advanced>
+      {draftLegacy && <SettingsNotice tone="warning" testId="legacy-warning">{i18nT("settings.devicesPage.anyoneOnTheseNetworksGuests", undefined, "Anyone on these networks, guests included, gets full control without pairing.")}</SettingsNotice>}
+      <NetworkList items={config.auth?.bypassHosts ?? []} legacy={draftLegacy}
+        unreachable={unreachableEntries}
+        advisory={{
+          pendingBindHost, bindHostShadowedBy,
+          onListenAll: () => update((c) => { c.bindHost = "0.0.0.0"; }),
+          onGoToServer: () => navigate(settingsPath({ page: "server", sub: null })),
+        }}
+        onChange={(nets) => update((c) => { if (!c.auth) c.auth = { secret: "", providers: {} }; c.auth.bypassHosts = nets; })} />
     </>
   );
 }

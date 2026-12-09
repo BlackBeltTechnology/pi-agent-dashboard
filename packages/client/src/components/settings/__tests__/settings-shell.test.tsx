@@ -203,11 +203,17 @@ describe("last page used", () => {
   it("opens Providers on first open and remembers the page across opens", async () => {
     await open("/settings");
     await waitFor(() => expect(path()).toBe("/settings/providers"));
-    gotoPage("Devices");
-    await waitFor(() => expect(path()).toBe("/settings/devices"));
+    gotoPage("Remote access");
+    await waitFor(() => expect(path()).toBe("/settings/remote-access"));
     cleanup();
     await open("/settings");
-    await waitFor(() => expect(path()).toBe("/settings/devices"));
+    await waitFor(() => expect(path()).toBe("/settings/remote-access"));
+  });
+  it("a remembered retired Devices page opens Remote access (settings-hotfix 9.16)", async () => {
+    window.localStorage.setItem("dashboard:settings-last-page", "devices");
+    await open("/settings");
+    await waitFor(() => expect(path()).toBe("/settings/remote-access"));
+    expect(window.location.hash).toBe("");
   });
   it("19.191 AX17 survives storage that throws: Providers opens and page switching works", async () => {
     vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new Error("denied"); });
@@ -440,8 +446,8 @@ describe("Save bar (task 8.7)", () => {
 
   it("19.23 AE23 lights Remote access, Overview and Chat alone for their own fields", async () => {
     await open("/settings/remote-access");
-    // Sign-in sits under Remote access › Advanced.
-    fireEvent.click(await screen.findByRole("button", { name: /^Advanced/ }));
+    // Sign-in sits in Remote access › Anyone with the link.
+    fireEvent.click(await screen.findByTestId("remote-access-card-public-toggle"));
     fireEvent.change(await screen.findByTestId("redirect-base-url-input"), { target: { value: "https://pi.example.com" } });
     await screen.findByTestId("nav-dirty-remote-access");
     expect(rail().querySelectorAll("[data-testid^='nav-dirty-']")).toHaveLength(1);
@@ -463,19 +469,19 @@ describe("Save bar (task 8.7)", () => {
 });
 
 describe("19.24 AE24 advisory remediation writes the owning page's key", () => {
-  it("drafts bindHost = 0.0.0.0 on Server's key, lights Server (not Devices), and the control goes away with the condition", async () => {
+  it("drafts bindHost = 0.0.0.0 on Server's key, lights Server (not Remote access), and the control goes away with the condition", async () => {
     configGet = () => ok({
       success: true,
       data: { ...baseConfig, trustedNetworks: ["192.168.1.0/24"], reachability: { resolvedBindHost: "127.0.0.1", pendingBindHost: "127.0.0.1", bindHostSource: "config" } },
     });
-    await open("/settings/devices");
-    fireEvent.click(within(await screen.findByTestId("settings-advanced")).getByRole("button", { name: /Advanced/ }));
+    await open("/settings/remote-access");
+    fireEvent.click(await screen.findByTestId("remote-access-card-wifi-toggle"));
     const fix = await screen.findByTestId("unreachable-advisory-listen-all");
-    // The Devices page offers the one remediation, never the Server page's listen-interface choice.
+    // The On my Wi-Fi card offers the one remediation, never the Server page's listen-interface choice.
     expect(screen.queryByTestId("listen-interface-field")).toBeNull();
     fireEvent.click(fix);
     await screen.findByTestId("nav-dirty-server");
-    expect(screen.queryByTestId("nav-dirty-devices")).toBeNull();
+    expect(screen.queryByTestId("nav-dirty-remote-access")).toBeNull();
     // The condition is false now (the draft binds all interfaces): the control is gone.
     await waitFor(() => expect(screen.queryByTestId("unreachable-advisory-listen-all")).toBeNull());
     fireEvent.click(screen.getByTestId("save-btn"));

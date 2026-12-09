@@ -26,17 +26,18 @@ const find = (hits: ReturnType<typeof searchSettings>, label: string) => hits.fi
 describe("19.37 AE37 what search finds", () => {
   it("finds the pairing setup by help text: Devices and Get started", () => {
     const hits = searchSettings("qr code", pages());
-    expect(find(hits, "Pair a device")?.heading).toBe("Security & access › Devices");
+    expect(find(hits, "Pair a device")?.heading).toBe("Security & access › Remote access");
+    expect(find(hits, "Pair a device")?.section).toBe("Devices");
     const phone = find(hits, "Pair your phone (optional)");
     expect(phone?.heading).toBe("Get started");
     expect(phone?.kind).toBe("setup");
   });
-  it("finds a config key under Devices › Advanced with the key shown", () => {
+  it("finds a config key under Remote access › On my Wi-Fi with the key shown", () => {
     const hit = find(searchSettings("bypassHosts", pages()), "Hosts that skip sign-in");
-    expect(hit?.heading).toBe("Security & access › Devices");
-    expect(hit?.section).toBe("Advanced");
+    expect(hit?.heading).toBe("Security & access › Remote access");
+    expect(hit?.section).toBe("On my Wi-Fi");
     expect(hit?.keyName).toBe("auth.bypassHosts");
-    expect(hit?.field).toEqual({ id: "bypass-hosts", label: "Hosts that skip sign-in", advanced: true });
+    expect(hit?.field).toEqual({ id: "trusted-networks", label: "Hosts that skip sign-in", advanced: false });
   });
   it("lists one word under every matching page", () => {
     const headings = new Set(searchSettings("port", pages()).map((h) => h.heading));

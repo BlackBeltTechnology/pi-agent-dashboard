@@ -9,6 +9,7 @@ import { Icon } from "@mdi/react";
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { t as i18nT } from "../../../lib/i18n/i18n.js";
+import { openRemoteAccess } from "../../../lib/remote-access/open-request.js";
 import { roads } from "../../../lib/remote-access/steps.js";
 import { useRemoteAccessSnapshot } from "../../../lib/remote-access/use-remote-access-snapshot.js";
 import { AllowedHostsSection } from "../AllowedHostsSection.js";
@@ -38,7 +39,7 @@ function posture(saved: PresetId, o: { hostGate: string; signIn: boolean; gateOn
     { id: "local-proof", name: "This browser is proven local", tone: o.localProof ? "success" : "warning", pill: o.localProof ? "Yes" : "No", why: o.localProof ? "You opened the dashboard with pi-dashboard open, so local control works here." : "Run pi-dashboard open on this computer to unlock local control in this browser.", to: "security-overview" },
     { id: "host-check", name: "Host check", tone: o.hostGate === "enforce" ? "success" : "warning", pill: o.hostGate === "enforce" ? "Enforced" : "Report only", why: o.hostGate !== "enforce" ? "Unknown host names are logged, not refused." : phone ? "Only localhost, this network's address and *.local are admitted. Anything else gets refused." : any ? "Only the tunnel address and localhost are admitted." : "Only localhost is admitted. Other host names get refused.", to: "security-overview" },
     { id: "reachable", name: "Reachable from", tone: checking ? "neutral" : reach ? "warning" : phone ? "info" : "success", pill: checking ? "Checking…" : reach ? "Anywhere" : phone ? "This network" : "This computer", why: checking ? "Reading whether the tunnel is running." : down ? "The tunnel is set up but not running, so nothing outside this computer can connect right now." : any ? "Anyone with the link can reach the sign-in page." : phone ? "Devices on this network can reach the pairing page." : "Nothing outside this computer can connect.", to: "server" },
-    { id: "devices", name: "Devices", tone: phone || any ? "info" : "neutral", pill: phone || any ? "Pair each device" : "Not needed", why: phone || any ? "Each new device needs a one-time code you approve." : "No other device can ask to join.", to: "devices" },
+    { id: "devices", name: "Devices", tone: phone || any ? "info" : "neutral", pill: phone || any ? "Pair each device" : "Not needed", why: phone || any ? "Each new device needs a one-time code you approve." : "No other device can ask to join.", to: "remote-access" },
     { id: "tunnel", name: "Tunnel", tone: down ? "warning" : checking ? "neutral" : any ? "info" : "neutral", pill: down ? "Set up, not running" : checking ? "Checking…" : any ? "On" : "Off", why: down ? "The tunnel is turned on in settings but is not connected, so there is no link right now. Remote access shows Off until it connects." : any ? "The public link appears on Remote access when it is online." : "No public link exists.", to: "remote-access" },
     { id: "tunnel-signin", name: "Sign-in for the tunnel", tone: any ? (o.signIn ? "success" : "warning") : "neutral", pill: any ? (o.signIn ? "Set up" : "Not set up") : "Not needed", why: any ? "The tunnel is only reachable behind sign-in." : "Only matters when the tunnel is on.", to: "remote-access" },
     { id: "folder-access", name: "Folder access", tone: o.gateOn ? "success" : "warning", pill: o.gateOn ? "Asking first" : "Not asking", why: o.gateOn ? "Agents ask before touching folders outside their project." : "Agents can touch folders outside their project without asking.", to: "folder-access" },
@@ -162,7 +163,7 @@ export function SecurityOverviewPage() {
         </div>
       )}
       {!dirty && justSaved && (
-        <SettingsNotice tone="success" className="mb-6" actions={justSaved === "phone" ? <button type="button" className={BTN_PRIMARY} onClick={() => go("devices")}>Pair your phone</button> : undefined}>
+        <SettingsNotice tone="success" className="mb-6" actions={justSaved === "phone" ? <button type="button" className={BTN_PRIMARY} onClick={() => go("remote-access")}>Pair your phone</button> : undefined}>
           {justSaved === "phone" ? "Saved. Pair your phone to connect it." : "Saved. The tunnel is on, behind sign-in."}
         </SettingsNotice>
       )}
@@ -212,8 +213,8 @@ export function SecurityOverviewPage() {
           <ListEditor testId="bypass-urls-editor" validate={validateBypassPath} label="Paths that skip sign-in" keyName="auth.bypassUrls" items={config.auth?.bypassUrls ?? []}
             onChange={(urls) => update((c) => { if (!c.auth) c.auth = { secret: "", providers: {} }; c.auth.bypassUrls = urls; })} addLabel="Add path" empty="None. Every request needs sign-in or pairing."
             help="Requests to these paths are not checked. Add one only for webhooks you trust, such as /webhooks/github." />
-          <Row label={i18nT("settings.securityOverviewPage.trustWholeNetworks", undefined, "Trust whole networks")} status={<SettingsStatusPill tone="warning">{i18nT("settings.securityOverviewPage.legacy", undefined, "Legacy")}</SettingsStatusPill>} help={`Today: ${config.network?.trustMode === "legacy" ? "on" : "off"}. Pairing each device is used instead. The switch and the network list live in Devices › Advanced.`}>
-            <button type="button" className={TEXT_BTN} onClick={() => go("devices")}>Open Devices</button>
+          <Row label={i18nT("settings.securityOverviewPage.trustWholeNetworks", undefined, "Trust whole networks")} status={<SettingsStatusPill tone="warning">{i18nT("settings.securityOverviewPage.legacy", undefined, "Legacy")}</SettingsStatusPill>} help={`Today: ${config.network?.trustMode === "legacy" ? "on" : "off"}. Pairing each device is used instead. The switch and the network list live in Remote access › On my Wi-Fi.`}>
+            <button type="button" className={TEXT_BTN} onClick={() => openRemoteAccess(navigate, { way: "wifi", scroll: "legacy-toggle" })}>Open Remote access</button>
           </Row>
         </div>
       </Advanced>

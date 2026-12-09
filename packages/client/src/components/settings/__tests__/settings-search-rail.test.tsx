@@ -10,6 +10,7 @@ import { PluginSettingsPageProvider } from "@blackbelt-technology/dashboard-plug
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createElement, useCallback, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { baseConfig as raBaseConfig, mockApi } from "../../remote-access/__tests__/harness.js";
 import { Advanced, Row } from "../kit/index.js";
 import { FOLDER_SETTINGS_PAGES } from "../pages/folder-registry.js";
 import { SETTINGS_GROUPS, SETTINGS_PAGES } from "../pages/registry.js";
@@ -30,7 +31,17 @@ const railModel = (): RailModel => ({
   addons: { label: "Add-on settings", items: [] },
 });
 
-/** A rail + two fake pages: Remote access (plain field) and Devices (field under Advanced). */
+/** A rail + a fake Remote access page: a plain field and a collapsed way-in card that declares the fields it holds (`data-reveals`). */
+function FakeWifiCard() {
+  const [open, setOpen] = useState(false);
+  return (
+    <div>
+      <button type="button" data-testid="remote-access-card-wifi-toggle" aria-expanded={open} data-reveals={open ? undefined : "trust-mode legacy-toggle trusted-networks bind-hosts"} onClick={() => setOpen(!open)}>On my Wi-Fi</button>
+      {open && <Row testId="trusted-networks" label="Hosts that skip sign-in" />}
+    </div>
+  );
+}
+
 function Harness({ scope = "global", changedKeys, onClose, initialPage = "chat" }: { scope?: "global" | "folder"; changedKeys?: Set<string>; onClose?: () => void; initialPage?: string }) {
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(initialPage);
@@ -55,10 +66,15 @@ function Harness({ scope = "global", changedKeys, onClose, initialPage = "chat" 
         {!query.trim() && <div data-testid="page-list">page list</div>}
       </nav>
       <div data-testid="settings-content" data-page={page}>
-        {page === "remote-access" && <Row testId="tunnel" label="Reachable by link" help="x" />}
-        {page === "devices" && (
-          <Advanced count={2}>
-            <Row testId="bypass-hosts" label="Hosts that skip sign-in" />
+        {page === "remote-access" && (
+          <>
+            <Row testId="tunnel" label="Reachable by link" help="x" />
+            <FakeWifiCard />
+          </>
+        )}
+        {page === "sessions" && (
+          <Advanced count={1}>
+            <Row testId="session-heap" label="Memory limit per session (MB)" />
           </Advanced>
         )}
       </div>
@@ -144,11 +160,18 @@ describe("19.40 AE40 picking a result opens the page and pulses the field", () =
     expect(box().value).toBe("");
     expect(screen.getByTestId("page-list")).toBeTruthy();
   });
-  it("a click on 'Hosts that skip sign-in' opens Devices with Advanced expanded and the field pulsing", async () => {
+  it("a click on 'Hosts that skip sign-in' opens Remote access with On my Wi-Fi expanded and the field pulsing", async () => {
     render(<Harness />);
     type("bypassHosts");
-    fireEvent.click(screen.getByTestId("search-hit-bypass-hosts"));
-    await waitFor(() => expect(screen.getByTestId("bypass-hosts").getAttribute("data-flash")).toBe("true"));
+    fireEvent.click(screen.getByTestId("search-hit-trusted-networks"));
+    await waitFor(() => expect(screen.getByTestId("trusted-networks").getAttribute("data-flash")).toBe("true"));
+    expect(screen.getByTestId("remote-access-card-wifi-toggle").getAttribute("aria-expanded")).toBe("true");
+  });
+  it("a click on a field inside a collapsed Advanced block still opens that block and pulses the field", async () => {
+    render(<Harness />);
+    type("oom");
+    fireEvent.click(screen.getByTestId("search-hit-session-heap"));
+    await waitFor(() => expect(screen.getByTestId("session-heap").getAttribute("data-flash")).toBe("true"));
     expect(screen.getByRole("button", { name: /Advanced/ }).getAttribute("aria-expanded")).toBe("true");
   });
   it("the pulse is removed after about 3 s", async () => {
@@ -420,5 +443,37 @@ describe("plugin search entry text is plain text (S5)", () => {
     expect(container.querySelector("img[src='x']")).toBeNull();
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "<b>x</b>" } });
     expect(container.querySelector("b")).toBeNull();
+  });
+});
+
+// ── Built-in entries for Remote access (settings-hotfix 9.7, test-plan #S7) ─────────────────────
+vi.mock("../../Gateway/GatewayPairQR.js", () => ({ GatewayPairQR: () => createElement("div", { "data-testid": "pair-qr-stub" }) }));
+vi.mock("../../connectivity/UsersSection.js", () => ({ UsersSection: () => createElement("div", { "data-testid": "users-stub" }) }));
+
+describe("Remote access search entries", () => {
+  const headings = (q: string) => searchSettings(q, settingsSearchPages(railModel()), {}, SEARCH_ENTRIES).map((h) => `${h.heading} / ${h.section} / ${h.label}`);
+  it("'qr code', 'bypassHosts' and 'trust whole networks' land on Remote access sections; nothing points at Devices or Overview › Advanced", () => {
+    expect(headings("qr code")).toContain("Security & access › Remote access / Devices / Pair a device");
+    expect(headings("bypassHosts")).toEqual(["Security & access › Remote access / On my Wi-Fi / Hosts that skip sign-in"]);
+    expect(headings("trust whole networks")).toContain("Security & access › Remote access / On my Wi-Fi / Trust whole networks");
+    for (const q of ["qr code", "bypassHosts", "trust whole networks", "pair", "hosts", "addresses"]) {
+      expect(headings(q).filter((h) => /› Devices|Overview \/ Advanced/.test(h))).toEqual([]);
+    }
+  });
+  it("picking 'Pair a device' opens /settings/remote-access (no hash) and pulses the Devices target; picking 'Hosts that skip sign-in' expands On my Wi-Fi and pulses the field", async () => {
+    mockApi({ config: raBaseConfig() });
+    window.history.replaceState({}, "", "/settings/providers");
+    Element.prototype.scrollIntoView = vi.fn();
+    render(<SettingsPanel />);
+    await screen.findByTestId("settings-nav-rail");
+    type("qr code");
+    fireEvent.click(await screen.findByTestId("search-hit-pair-a-device"));
+    await waitFor(() => expect(screen.getByTestId("pair-a-device").getAttribute("data-flash")).toBe("true"));
+    expect(window.location.pathname).toBe("/settings/remote-access");
+    expect(window.location.hash).toBe("");
+    type("bypassHosts");
+    fireEvent.click(await screen.findByTestId("search-hit-trusted-networks"));
+    await waitFor(() => expect(screen.getByTestId("trusted-networks").getAttribute("data-flash")).toBe("true"));
+    expect(screen.getByTestId("remote-access-card-wifi-toggle").getAttribute("aria-expanded")).toBe("true");
   });
 });

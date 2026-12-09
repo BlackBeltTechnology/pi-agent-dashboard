@@ -105,6 +105,22 @@ describe("placement embed (settings-plugin-page-placement-seam)", () => {
     expect(screen.queryByTestId("embedded-plugin-atlasx")).toBeNull();
   });
 
+  it("EM5b: an embed body carrying [data-section-empty] collapses its host section title", async () => {
+    plugins = [plugin("atlasx", "Atlas X", { kind: "embed", page: "library", title: "Atlas" })];
+    await open("/settings/library/skills");
+    const section = await screen.findByTestId("embedded-plugin-atlasx");
+    const wrap = section.parentElement as HTMLElement;
+    expect(wrap.hidden).toBe(false);
+    const marker = document.createElement("div");
+    marker.setAttribute("data-section-empty", "");
+    await act(async () => {
+      screen.getByTestId("plugin-page-body-atlasx").appendChild(marker);
+    });
+    await waitFor(() => expect(wrap.hidden).toBe(true));
+    await act(async () => { marker.remove(); });
+    await waitFor(() => expect(wrap.hidden).toBe(false));
+  });
+
   it("EM6: settings search finds an embedded section by its title and opens the host page", async () => {
     plugins = [plugin("budgetx", "Budget X", { kind: "embed", page: "default-model", title: "Budgets" })];
     await open("/settings/chat");
