@@ -135,7 +135,37 @@ let snapshotError: string | null = null;
  * See change: add-radius-provider-login (D2).
  */
 export function getOAuthRegistry(): OAuthRegistryEntry[] {
-  return applyRadiusOverride(snapshot);
+  return withoutPackageProviders(applyRadiusOverride(snapshot));
+}
+
+/** Package provider ids, INJECTED by `server.ts` (`auth/` does not import `model-proxy/`). */
+export interface PackageProviderIdsSource {
+  /** Names the global package load applied on the server runtime. */
+  loaderOwned(): ReadonlySet<string>;
+  /** Loader-owned ∪ session-reported (folder) provider ids. */
+  all(): ReadonlySet<string>;
+}
+
+let packageIdsSource: PackageProviderIdsSource | undefined;
+
+/**
+ * Wire (or clear) the package provider ids. Read on every call, so a provider the
+ * load registers after the registry was built is still filtered.
+ * See change: package-registered-provider-loading (D4.8, D6).
+ */
+export function setPackageProviderIdsSource(source: PackageProviderIdsSource | undefined): void {
+  packageIdsSource = source;
+}
+
+/** Every package provider id (empty when not wired). Package providers get no Connected / API-key row. */
+export function getPackageProviderIds(): ReadonlySet<string> {
+  return packageIdsSource?.all() ?? new Set();
+}
+
+/** Drop loader-owned providers: a package's sign-in is never run by the dashboard (D5). */
+export function withoutPackageProviders(entries: OAuthRegistryEntry[]): OAuthRegistryEntry[] {
+  const owned = packageIdsSource?.loaderOwned();
+  return owned && owned.size > 0 ? entries.filter((e) => !owned.has(e.id)) : entries;
 }
 
 /**

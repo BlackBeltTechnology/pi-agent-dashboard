@@ -176,6 +176,11 @@ export function getAppliedPackageProviderIds(): ReadonlySet<string> {
   return cachedRegistry?.getAppliedPackageProviderIds() ?? new Set();
 }
 
+/** The built registry, or `null` before the first build (never builds it). */
+export function peekModelRegistry(): InternalRegistry | null {
+  return cachedRegistry;
+}
+
 /** Provider ids pi ships built in (before any dashboard projection). */
 export async function getBuiltinProviderIds(): Promise<ReadonlySet<string>> {
   return (await getModelRegistry()).getBuiltinIds();

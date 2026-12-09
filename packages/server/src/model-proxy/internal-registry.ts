@@ -281,6 +281,19 @@ export class InternalRegistry implements PackageProviderRegistry {
   }
 
   /**
+   * Lookup, read once per call, of names the server already knows: built-in, `providers.json`,
+   * `models.json` or registered by a global-load group. A catalogue id outside it is a
+   * session-reported (folder) provider. See change: package-registered-provider-loading (D6).
+   */
+  knownProviderLookup(): (name: string) => boolean {
+    const owner = this.dashboardOwners();
+    const loaderNames = new Set(
+      (this.deps.packageProviders?.getGroups() ?? []).flatMap((g) => g.registrations.map((r) => r.name)),
+    );
+    return (name) => owner(name) !== undefined || loaderNames.has(name);
+  }
+
+  /**
    * Models with valid auth (api_key or oauth) in auth.json.
    */
   async getAvailable(): Promise<any[]> {

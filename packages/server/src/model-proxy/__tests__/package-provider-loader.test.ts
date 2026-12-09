@@ -501,7 +501,7 @@ describe("runs", () => {
   });
 
   it("refresh runs end with the runtime refresh hook", async () => {
-    const refreshRuntime = vi.fn(async () => {});
+    const refreshRuntime = vi.fn(async (_ids: string[]) => undefined);
     const { loader, reconcile } = makeLoader({ extensions: [], configured: [], factories: {} }, { refreshRuntime });
     await loader.requestRun({ trigger: "refresh", refresh: true });
     expect(refreshRuntime).toHaveBeenCalledTimes(1);

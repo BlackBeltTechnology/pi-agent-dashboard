@@ -205,6 +205,19 @@ describe("E20 — /api/file/digest is registered, observe-tier and denylisted", 
   });
 });
 
+// See change: package-registered-provider-loading (task 9.3, test-plan #E34).
+describe("E34 — package-provider routes are registered, operate-tier and denylisted", () => {
+  it.each([
+    ["GET", "/api/package-providers"],
+    ["POST", "/api/package-providers/refresh"],
+  ])("%s %s", (method, path) => {
+    expect(apiRoutes().some((r) => r.method === method && r.path === path)).toBe(true);
+    expect(ROUTE_TIERS.find((e) => e.method === method && e.path === path)?.tier).toBe("operate");
+    expect(isDenylisted(path)).toBe(true);
+    expect(GENERATED_TOOLS.some((t) => t.name.includes("package_providers"))).toBe(false);
+  });
+});
+
 describe("generated rows resolve to a manifest row", () => {
   it("counts and names line up", () => {
     // Plugin-declared tools (manifest `mcpTools`, e.g. flows_control) join the generated table without a host MANIFEST row.

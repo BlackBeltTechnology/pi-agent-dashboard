@@ -1,0 +1,7 @@
+{
+  "name": "e2e-pi-provider-fixture",
+  "version": "1.0.0",
+  "description": "E2E fixture: a pi package whose extension registers the `fixture-llm` provider (no network; baseUrl is a dead port).",
+  "keywords": ["pi-package"],
+  "pi": { "extensions": ["./extension.js"] }
+}

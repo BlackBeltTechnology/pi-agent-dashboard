@@ -143,7 +143,7 @@ import { createPluginCredentialStore } from "./auth/plugin-credential-store.js";
 import { createRepinEligibility, createRepinHook } from "./auth/plugin-repin.js";
 import { isServerTrusted } from "./auth/plugin-server-trust.js";
 import { bearerChannelOf, isProvenTls } from "./auth/proven-tls.js";
-import { setOAuthRegistryRuntimeSource } from "./auth/provider-auth-registry.js";
+import { setOAuthRegistryRuntimeSource, setPackageProviderIdsSource } from "./auth/provider-auth-registry.js";
 import { hasAnthropicCredential, readAuthJson } from "./auth/provider-auth-storage.js";
 import { countReloads, type RadiusMcpService } from "./auth/radius-mcp.js";
 import { createRouteTierGate } from "./auth/route-tier-gate.js";
@@ -357,6 +357,7 @@ import {
   getPackageProviderLoader,
   startPackageProviderLoad,
 } from "./model-proxy/package-provider-loader.js";
+import { packageProviderIds, watchSessionPackageProviders } from "./model-proxy/package-provider-ids.js";
 import { registerNavIntentRoutes } from "./routes/nav-intent-routes.js";
 import { registerNodeRuntimeRoutes } from "./routes/node-runtime-routes.js";
 import { registerOpenSpecGroupRoutes } from "./routes/openspec-group-routes.js";
@@ -3595,6 +3596,7 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
         .listSessions()
         .map((e) => ({ sessionId: e.sessionId, cwd: e.cwd })),
     routeAdmission: fileRouteAdmission,
+    requestPackageLoad: () => void getPackageProviderLoader().requestRun({ trigger: "activation" }),
   });
   registerRecommendedRoutes(fastify, {
     packageManagerWrapper,
@@ -3716,6 +3718,20 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
   const packageProviderLoader = getPackageProviderLoader();
   packageProviderLoader.setBroadcast((msg) => browserGateway.broadcastToAll(msg));
   registerPackageProvidersRoutes(fastify, { loader: packageProviderLoader });
+  // Package provider ids (loader-owned + session-reported) for the provider-auth
+  // rows and the OAuth list; session-reported changes broadcast too (D6).
+  setPackageProviderIdsSource(packageProviderIds);
+  const stopSessionPackageWatch = watchSessionPackageProviders(
+    (msg) => browserGateway.broadcastToAll(msg),
+    () => packageProviderLoader.getStatus().state,
+  );
+  fastify.addHook("onClose", async () => {
+    stopSessionPackageWatch();
+    setPackageProviderIdsSource(undefined);
+  });
+  packageManagerWrapper.setLoadRequester(
+    (operationId) => void packageProviderLoader.requestRun({ trigger: "package_operation", operationIds: [operationId] }),
+  );
   void startPackageProviderLoad(packageProviderLoader);
 
   // Live-server-preview routes + reverse proxy (main-origin /live/:id/*).

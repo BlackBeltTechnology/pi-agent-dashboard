@@ -22,6 +22,7 @@ import type {
   PackageLoadFailure,
   PackageLoadSkipped,
   PackageProviderLoadState,
+  PackageProviderModel,
   PackageProvidersChangedMessage,
 } from "@blackbelt-technology/pi-dashboard-shared/package-providers.js";
 import { listManagedPackageOwnership } from "@blackbelt-technology/pi-dashboard-shared/plugin-bridge-register.js";
@@ -111,6 +112,41 @@ export interface PackageProviderRunRequest {
   refresh?: boolean;
 }
 
+/** What a Refresh produced per provider id (D8). */
+export interface PackageRefreshOutcome {
+  /** Provider id → model list after a successful refresh. */
+  models: Map<string, PackageProviderModel[]>;
+  /** Provider id → error its `refreshModels` threw (previous models stay listed). */
+  errors: Map<string, string>;
+}
+
+/** Per-provider refresh result kept for the route. */
+export interface PackageRefreshState {
+  models?: PackageProviderModel[];
+  refreshError?: string;
+}
+
+/** The runtime slice a Refresh needs (pi `ModelRuntime.refresh` / `getModels`). */
+export interface RefreshableRuntime {
+  refresh?(opts: { allowNetwork: boolean; providers?: readonly string[]; force?: boolean }): Promise<{
+    errors?: ReadonlyMap<string, unknown>;
+  } | undefined>;
+  getModels(providerId: string): readonly { id: string; name?: string }[];
+}
+
+/** Refresh package providers on the runtime; report models / errors per id. Never throws for a provider error. */
+export async function refreshPackageModels(runtime: RefreshableRuntime, ids: string[]): Promise<PackageRefreshOutcome> {
+  const outcome: PackageRefreshOutcome = { models: new Map(), errors: new Map() };
+  if (ids.length === 0 || typeof runtime.refresh !== "function") return outcome;
+  const result = await runtime.refresh({ allowNetwork: true, providers: ids, force: true });
+  for (const id of ids) {
+    const err = result?.errors?.get(id);
+    if (err !== undefined) outcome.errors.set(id, errMsg(err));
+    else outcome.models.set(id, runtime.getModels(id).map((m) => (m.name ? { id: m.id, name: m.name } : { id: m.id })));
+  }
+  return outcome;
+}
+
 export interface PackageProviderLoadStatus {
   state: PackageProviderLoadState;
   finishedAt?: string;
@@ -133,7 +169,7 @@ export interface PackageProviderLoaderDeps {
   /** Registry per-name outcome of the last reconcile. */
   getApplyStates: () => readonly PackageProviderApplyState[] | Promise<readonly PackageProviderApplyState[]>;
   /** `runtime.refresh({ allowNetwork: true })` on the server runtime (Refresh runs). */
-  refreshRuntime?: () => Promise<void>;
+  refreshRuntime?: (providerIds: string[]) => Promise<PackageRefreshOutcome | undefined>;
   now?: () => number;
   budgetMs?: number;
   log?: (line: string) => void;
@@ -216,6 +252,7 @@ export class PackageProviderLoader implements PackageProviderSource {
   private readonly groups = new Map<string, GroupState>();
   private status: PackageProviderLoadStatus = { state: "idle", failures: [], skipped: [], timedOut: [] };
   private resolveSkipped: PackageLoadSkipped[] = [];
+  private readonly refreshState = new Map<string, PackageRefreshState>();
   private current: Promise<void> | null = null;
   private next: { req: PackageProviderRunRequest; promise: Promise<void>; resolve: () => void } | null = null;
   private lastBroadcastIds = new Set<string>();
@@ -306,7 +343,8 @@ export class PackageProviderLoader implements PackageProviderSource {
     try {
       await this.deps.reconcile();
       if (req.refresh && this.deps.refreshRuntime) {
-        await this.deps.refreshRuntime();
+        this.recordRefresh(await this.deps.refreshRuntime(this.refreshableIds()));
+        // The registry re-checks refreshed models for `!command` headers (D4.3).
         await this.deps.reconcile();
       }
     } catch (err) {
@@ -322,7 +360,8 @@ export class PackageProviderLoader implements PackageProviderSource {
       timedOut,
     };
     await this.logRun(req, started, failures, timedOut, runError);
-    this.emitChanged(req.operationIds ?? []);
+    // A Refresh always reports its outcome (models / refreshError may change without a set change).
+    this.emitChanged(req.operationIds ?? [], req.refresh === true);
   }
 
   private async loadAll(failures: PackageLoadFailure[], timedOut: string[]): Promise<void> {
@@ -432,6 +471,7 @@ export class PackageProviderLoader implements PackageProviderSource {
     if (group.registrations.size > 0) group.hasProviders = true;
 
     if (prev?.runtime) this.silence(prev.runtime);
+    this.clearRefreshState(prev, group);
     this.bind(group, runtime);
     // Replace in place to keep first-load order.
     this.groups.set(plan.groupId, group);
@@ -475,6 +515,33 @@ export class PackageProviderLoader implements PackageProviderSource {
     group.unapplied.push({ source: group.label, reason: "virtual_model", name: `${def?.provider}/${def?.id}` });
   }
 
+  /** Last Refresh result for a provider id (models after a good refresh, or the error). */
+  getRefreshState(name: string): PackageRefreshState | undefined {
+    return this.refreshState.get(name);
+  }
+
+  /** Provider ids whose registration implements `refreshModels`. */
+  private refreshableIds(): string[] {
+    return this.getGroups().flatMap((g) =>
+      g.registrations.filter((r) => typeof r.config.refreshModels === "function").map((r) => r.name),
+    );
+  }
+
+  /** A reloaded group re-registers its static list; earlier refresh results no longer apply. */
+  private clearRefreshState(prev: GroupState | undefined, next: GroupState): void {
+    for (const name of [...(prev?.registrations.keys() ?? []), ...next.registrations.keys()]) {
+      this.refreshState.delete(name);
+    }
+  }
+
+  private recordRefresh(outcome: PackageRefreshOutcome | undefined): void {
+    if (!outcome) return;
+    for (const [id, models] of outcome.models) this.refreshState.set(id, { models });
+    for (const [id, error] of outcome.errors) {
+      this.refreshState.set(id, { ...this.refreshState.get(id), refreshError: error });
+    }
+  }
+
   private afterLateChange(): void {
     void this.deps
       .reconcile()
@@ -496,12 +563,13 @@ export class PackageProviderLoader implements PackageProviderSource {
     return new Set(this.getGroups().flatMap((g) => g.registrations.map((r) => r.name)));
   }
 
-  private emitChanged(operationIds: string[]): void {
+  private emitChanged(operationIds: string[], always = false): void {
     const ids = this.providerIds();
     const added = [...ids].filter((id) => !this.lastBroadcastIds.has(id));
     const removed = [...this.lastBroadcastIds].filter((id) => !ids.has(id));
     const state = this.status.state;
-    if (!added.length && !removed.length && state === this.lastBroadcastState && !operationIds.length) return;
+    const changed = added.length > 0 || removed.length > 0 || state !== this.lastBroadcastState;
+    if (!changed && !operationIds.length && !always) return;
     this.lastBroadcastIds = ids;
     this.lastBroadcastState = state;
     this.deps.broadcast?.({ type: "package_providers_changed", state, added, removed, operationIds });
@@ -568,10 +636,8 @@ export function createDefaultPackageProviderLoader(
       await reconcilePackageProviders();
     },
     getApplyStates: getPackageApplyStates,
-    refreshRuntime: async () => {
-      const { runtime } = await getServerModelRuntime();
-      await (runtime as { refresh?: (o: { allowNetwork: boolean }) => Promise<unknown> }).refresh?.({ allowNetwork: true });
-    },
+    refreshRuntime: async (ids) =>
+      refreshPackageModels((await getServerModelRuntime()).runtime as unknown as RefreshableRuntime, ids),
     log: (line) => console.log(line),
     ...overrides,
   });

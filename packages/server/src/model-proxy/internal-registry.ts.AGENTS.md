@@ -16,3 +16,5 @@ Owner released (providers.json/models.json entry removed) → package entry appl
 `builtinIds` snapshot at construction never holds package names. `desiredProjection` skips applied package names (never re-projected as custom).
 D5: `packageCreds()` = applied entries whose `apiKey` resolves (`resolveBlockValue`: `$NAME`/`${NAME}` all set, or literal) → api_key cred, spread UNDER block creds + auth.json (auth.json first). Unresolved + no stored cred → `no-credential`.
 `getPackageApplyStates()`, `getAppliedPackageProviderIds()`. Tests: `__tests__/internal-registry-packages.test.ts`. See change: package-registered-provider-loading.
+
+`knownProviderLookup()` → `(name)=>boolean`: built-in, `providers.json`, `models.json` or any loader-group registration name (read once per call). Outside it = session-reported provider. See change: package-registered-provider-loading (D6).

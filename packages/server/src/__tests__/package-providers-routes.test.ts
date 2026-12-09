@@ -12,8 +12,11 @@ import type { PackageGroupSnapshot, PackageProviderApplyState } from "../model-p
 import {
   _setPackageProviderLoaderForTests,
   PackageProviderLoader,
+  type RefreshableRuntime,
+  refreshPackageModels,
 } from "../model-proxy/package-provider-loader.js";
 import { type PackageProvidersRouteLoader, registerPackageProvidersRoutes } from "../routes/package-providers-routes.js";
+import { makeFakeLoader } from "../test-support/fake-pi-extensions.js";
 import { proofFetch } from "../test-support/local-credential-stamp.js";
 import { createTestServer, type TestServerHandle } from "../test-support/test-server.js";
 
@@ -194,5 +197,73 @@ describe("startup load runs in the background (#X3)", () => {
       expect(after.state).toBe("ready");
       expect(after.providers.map((p) => p.id)).toEqual(["acme-llm"]);
     });
+  });
+});
+
+// #E31 — Refresh: 202 at once, run ends with runtime.refresh({ allowNetwork: true }),
+// refreshed models listed, a throwing refreshModels keeps the previous models with refreshError.
+describe("POST /api/package-providers/refresh (#E31)", () => {
+  it("answers 202 before the run; outcome arrives via the event and the GET", async () => {
+    const refreshModels = async () => [];
+    const ids = (n: number, p: string) => Array.from({ length: n }, (_, i) => ({ id: `${p}-${i + 1}` }));
+    const world = {
+      packages: [
+        {
+          source: "npm:@acme/pi-provider",
+          path: "/pkgs/acme/index.ts",
+          factory: (api: { registerProvider(n: string, c: Record<string, unknown>): void }) =>
+            api.registerProvider("acme-llm", { models: ids(3, "acme"), refreshModels }),
+        },
+        {
+          source: "npm:@x/flaky",
+          path: "/pkgs/flaky/index.ts",
+          factory: (api: { registerProvider(n: string, c: Record<string, unknown>): void }) =>
+            api.registerProvider("flaky-llm", { models: ids(2, "flaky"), refreshModels }),
+        },
+      ],
+    };
+    let releaseRefresh!: () => void;
+    const refreshGate = new Promise<void>((r) => {
+      releaseRefresh = r;
+    });
+    const runtime: RefreshableRuntime & { refresh: ReturnType<typeof vi.fn> } = {
+      refresh: vi.fn(async () => {
+        await refreshGate;
+        return { errors: new Map([["flaky-llm", new Error("upstream 500")]]) };
+      }),
+      getModels: (id: string) => (id === "acme-llm" ? ids(5, "acme") : []),
+    };
+    const broadcast = vi.fn();
+    const reconcile = vi.fn(async () => {});
+    const { loader } = makeFakeLoader(world, {
+      broadcast,
+      reconcile,
+      refreshRuntime: (providerIds) => refreshPackageModels(runtime, providerIds),
+    });
+    await loader.requestRun({ trigger: "startup" });
+    broadcast.mockClear();
+
+    const app = Fastify();
+    registerPackageProvidersRoutes(app, { loader, readAuth: () => ({}) });
+    const res = await app.inject({ method: "POST", url: "/api/package-providers/refresh" });
+    expect(res.statusCode).toBe(202);
+    expect(broadcast).not.toHaveBeenCalled();
+
+    releaseRefresh();
+    await vi.waitFor(() => expect(broadcast).toHaveBeenCalled());
+    expect(runtime.refresh).toHaveBeenCalledWith(
+      expect.objectContaining({ allowNetwork: true, providers: ["acme-llm", "flaky-llm"] }),
+    );
+    // Reconciled again after the refresh so the registry re-checks refreshed models for `!command` headers.
+    const reconcileAfterRefresh = reconcile.mock.invocationCallOrder.at(-1) ?? 0;
+    expect(reconcileAfterRefresh).toBeGreaterThan(runtime.refresh.mock.invocationCallOrder[0]);
+
+    const body = JSON.parse((await app.inject({ method: "GET", url: "/api/package-providers" })).body) as PackageProvidersResponse;
+    await app.close();
+    const byId = Object.fromEntries(body.providers.map((p) => [p.id, p]));
+    expect(byId["acme-llm"].models).toHaveLength(5);
+    expect(byId["acme-llm"].refreshError).toBeUndefined();
+    expect(byId["flaky-llm"].models.map((m) => m.id)).toEqual(["flaky-1", "flaky-2"]);
+    expect(byId["flaky-llm"].refreshError).toBe("upstream 500");
   });
 });

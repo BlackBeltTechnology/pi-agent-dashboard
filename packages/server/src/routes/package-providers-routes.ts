@@ -21,17 +21,22 @@ import type {
 import type { FastifyInstance } from "fastify";
 import { tryReadAuthJson } from "../auth/provider-auth-storage.js";
 import type { PackageProviderApplyState, PackageProviderConfig } from "../model-proxy/package-provider-contract.js";
-import type { PackageProviderLoader } from "../model-proxy/package-provider-loader.js";
+import { packageProviderIds } from "../model-proxy/package-provider-ids.js";
+import type { PackageProviderLoader, PackageRefreshState } from "../model-proxy/package-provider-loader.js";
+import type { CatalogueReport } from "../package/provider-catalogue-cache.js";
 
 export type PackageProvidersRouteLoader = Pick<
   PackageProviderLoader,
   "getGroups" | "getStatus" | "getApplyStates" | "requestRun"
->;
+> &
+  Partial<Pick<PackageProviderLoader, "getRefreshState">>;
 
 export interface PackageProvidersRouteDeps {
   loader: PackageProvidersRouteLoader;
   /** auth.json contents (provider id → credential). Default: `tryReadAuthJson()`. */
   readAuth?: () => Record<string, unknown>;
+  /** Session-reported (folder) providers. Default: `packageProviderIds.sessionProviders`. */
+  sessionProviders?: () => readonly CatalogueReport[];
 }
 
 const ENV_REF = /^\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?$/;
@@ -57,6 +62,7 @@ function toEntry(
   source: string,
   state: PackageProviderApplyState | undefined,
   auth: Record<string, unknown>,
+  refresh?: PackageRefreshState,
 ): PackageProviderEntry {
   const storedCredential = Object.prototype.hasOwnProperty.call(auth, name) && auth[name] != null;
   const entry: PackageProviderEntry = {
@@ -64,7 +70,7 @@ function toEntry(
     displayName: typeof config.name === "string" && config.name ? config.name : name,
     origin: "package",
     source,
-    models: toModels(config),
+    models: refresh?.models ?? toModels(config),
     keySource: keySourceOf(config.apiKey, storedCredential),
     storedCredential,
   };
@@ -73,14 +79,37 @@ function toEntry(
   if (state?.warning) entry.warning = state.warning;
   if (state?.warning?.kind === "name_taken" && state.warning.ownerKind === "package") entry.owner = state.warning.owner;
   if (state?.lastGoodAt) entry.lastGoodAt = state.lastGoodAt;
+  if (refresh?.refreshError) entry.refreshError = refresh.refreshError;
   if (config.oauth) entry.hasOAuth = true;
   if (typeof config.refreshModels === "function") entry.canRefresh = true;
+  return entry;
+}
+
+/** Origin `session` entry from a catalogue report: folder, session models, key source from the report. */
+function toSessionEntry(r: CatalogueReport, auth: Record<string, unknown>): PackageProviderEntry {
+  const { info } = r;
+  const storedCredential = Object.prototype.hasOwnProperty.call(auth, info.id) && auth[info.id] != null;
+  let keySource = "none";
+  if (info.source === "environment" && info.envVar) keySource = info.envVar;
+  else if (storedCredential) keySource = "stored credential";
+  else if (info.configured) keySource = "set by the package";
+  const entry: PackageProviderEntry = {
+    id: info.id,
+    displayName: info.displayName || info.id,
+    origin: "session",
+    ...(r.cwd ? { cwd: r.cwd } : {}),
+    models: r.models.map((m) => (m.name ? { id: m.id, name: m.name } : { id: m.id })),
+    keySource,
+    storedCredential,
+  };
+  if (info.hasOAuth) entry.hasOAuth = true;
   return entry;
 }
 
 export async function buildPackageProvidersResponse(
   loader: PackageProvidersRouteLoader,
   auth: Record<string, unknown>,
+  sessionReports: readonly CatalogueReport[] = [],
 ): Promise<PackageProvidersResponse> {
   const status = loader.getStatus();
   const states = await loader.getApplyStates();
@@ -88,10 +117,12 @@ export async function buildPackageProvidersResponse(
   for (const group of loader.getGroups()) {
     for (const { name, config } of group.registrations) {
       const state = states.find((s) => s.name === name && s.groupId === group.groupId);
-      const entry = toEntry(name, config, group.label, state, auth);
+      const entry = toEntry(name, config, group.label, state, auth, loader.getRefreshState?.(name));
       providers.push(entry);
     }
   }
+  // Loader-owned names never reach here: the classification excludes every loader name (D6).
+  for (const r of sessionReports) providers.push(toSessionEntry(r, auth));
   return {
     state: status.state,
     ...(status.finishedAt ? { finishedAt: status.finishedAt } : {}),
@@ -106,7 +137,11 @@ export async function buildPackageProvidersResponse(
 export function registerPackageProvidersRoutes(fastify: FastifyInstance, deps: PackageProvidersRouteDeps): void {
   const readAuth = deps.readAuth ?? (() => (tryReadAuthJson() ?? {}) as Record<string, unknown>);
 
-  fastify.get("/api/package-providers", async () => buildPackageProvidersResponse(deps.loader, readAuth()));
+  const sessionProviders = deps.sessionProviders ?? packageProviderIds.sessionProviders;
+
+  fastify.get("/api/package-providers", async () =>
+    buildPackageProvidersResponse(deps.loader, readAuth(), sessionProviders()),
+  );
 
   fastify.post("/api/package-providers/refresh", async (_request, reply) => {
     void deps.loader.requestRun({ trigger: "refresh", refresh: true });

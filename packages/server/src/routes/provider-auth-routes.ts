@@ -37,7 +37,7 @@ import {
   getOAuthRegistry,
   type OAuthRegistryEntry,
 } from "../auth/provider-auth-handlers.js";
-import { oauthRegistryReady } from "../auth/provider-auth-registry.js";
+import { oauthRegistryReady, withoutPackageProviders } from "../auth/provider-auth-registry.js";
 import {
   type ApiKeyPatch,
   CredentialTypeConflictError,
@@ -180,7 +180,7 @@ export function registerProviderAuthRoutes(
   // An injected registry gets the same Radius override filter `getOAuthRegistry()`
   // applies. See change: add-radius-provider-login (D2).
   const registry = (): OAuthRegistryEntry[] =>
-    deps.oauthRegistry ? applyRadiusOverride(deps.oauthRegistry) : getOAuthRegistry();
+    deps.oauthRegistry ? withoutPackageProviders(applyRadiusOverride(deps.oauthRegistry)) : getOAuthRegistry();
   // Resolved ONCE, at registration: production kicks the build off at boot (so
   // the first request rarely waits for the ~330 ms runtime import); tests inject
   // a settled promise and never touch the SDK.
