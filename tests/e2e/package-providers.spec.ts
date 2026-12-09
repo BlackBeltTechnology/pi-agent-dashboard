@@ -304,7 +304,8 @@ test.describe("package-registered-provider-loading — landing page (L3)", () =>
     await gotoDashboard(page);
     const indicator = page.getByTestId("setup-indicator-title");
     await expect(indicator).toBeVisible({ timeout: 20_000 });
-    await expect(indicator).not.toContainText("0 of 3");
+    // Provider step done → setup resumes past Welcome at step 2 (Default model).
+    await expect(indicator).toContainText("2 of 3");
   });
 
   test("F8: without a stored credential the setup still asks to connect a provider", async ({ page }) => {
@@ -312,6 +313,7 @@ test.describe("package-registered-provider-loading — landing page (L3)", () =>
     await gotoDashboard(page);
     const indicator = page.getByTestId("setup-indicator-title");
     await expect(indicator).toBeVisible({ timeout: 20_000 });
-    await expect(indicator).toContainText("0 of 3");
+    // Nothing done → setup stays on Welcome ("Get started · Welcome").
+    await expect(indicator).toContainText("Welcome");
   });
 });
