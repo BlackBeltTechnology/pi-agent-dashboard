@@ -74,10 +74,7 @@ describe("decision.json reloads open tabs (E2)", () => {
   it("create and delete of decision.json each invalidate the virtual module and send full-reload", async () => {
     fx = makeFixture();
     server = await createServer({ configFile: false, logLevel: "silent", plugins: [mockSite({ projectRoot: fx, app: "./mock-site.app.tsx" })], server: { port: 0 } });
-    // Events before the watcher's initial scan finishes are not reported: wait for it (bounded).
-    const ready = new Promise((r) => { server!.watcher.once("ready", r); setTimeout(r, 5000); });
     await server.listen();
-    await ready;
     await server.transformRequest("virtual:mock-site/mocks");
     const sent: unknown[] = [];
     const origSend = server.ws.send.bind(server.ws);
@@ -85,12 +82,16 @@ describe("decision.json reloads open tabs (E2)", () => {
     const inv = vi.spyOn(server.moduleGraph, "invalidateModule");
     const file = path.join(fx, "mockups/2026-11-03-a/decision.json");
     const reloads = () => sent.filter((p) => (p as { type?: string }).type === "full-reload").length;
+    // The seam is the plugin's watcher handler: emit the event the file system would report (chokidar's own timing
+    // is environment-dependent; Linux CI missed it). The browser tests (F2, F3) cover the real watcher end to end.
     fs.writeFileSync(file, JSON.stringify({ status: "accepted", by: "agent", at: "2026-12-09T00:00:00Z" }));
+    server.watcher.emit("add", file);
     await vi.waitFor(() => expect(reloads()).toBeGreaterThanOrEqual(1), { timeout: 10_000, interval: 100 });
     expect(inv.mock.calls.some(([m]) => m.id === "\0virtual:mock-site/mocks")).toBe(true);
     const before = reloads();
     inv.mockClear();
     fs.rmSync(file);
+    server.watcher.emit("unlink", file);
     await vi.waitFor(() => expect(reloads()).toBeGreaterThan(before), { timeout: 10_000, interval: 100 });
     expect(inv.mock.calls.some(([m]) => m.id === "\0virtual:mock-site/mocks")).toBe(true);
   }, 60_000);
