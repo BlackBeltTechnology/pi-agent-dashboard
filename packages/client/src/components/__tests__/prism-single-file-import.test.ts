@@ -20,6 +20,6 @@ describe("SyntaxHighlighter import path", () => {
   it.each(FILES)("%s imports Prism from dist/esm/prism, never the barrel", (rel) => {
     const src = readFileSync(path.resolve(__dirname, "..", rel), "utf8");
     expect(src).toMatch(/import SyntaxHighlighter from "react-syntax-highlighter\/dist\/esm\/prism";/);
-    expect(src).not.toMatch(/from "react-syntax-highlighter";/);
+    expect(src).not.toMatch(/from\s*["']react-syntax-highlighter["']/);
   });
 });

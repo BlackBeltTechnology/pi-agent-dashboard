@@ -23,13 +23,18 @@ export function hashMockDir(dir) {
     for (const e of fs.readdirSync(path.join(dir, rel), { withFileTypes: true })) {
       const r = rel ? `${rel}/${e.name}` : e.name;
       if (e.isDirectory()) walk(r);
-      else if (e.isFile() && !skip(r)) files.push(r);
+      else if ((e.isFile() || e.isSymbolicLink()) && !skip(r)) files.push(r);
     }
   };
   walk("");
   files.sort();
   const h = createHash("sha256");
-  for (const f of files) h.update(f).update("\0").update(fs.readFileSync(path.join(dir, f))).update("\0");
+  for (const f of files) {
+    const p = path.join(dir, f);
+    // A symlink counts by its target, so retargeting it makes the record stale.
+    const body = fs.lstatSync(p).isSymbolicLink() ? `symlink:${fs.readlinkSync(p)}` : fs.readFileSync(p);
+    h.update(f).update("\0").update(body).update("\0");
+  }
   return { hash: h.digest("hex").slice(0, 16), files };
 }
 
@@ -41,7 +46,7 @@ let seq = 0;
  */
 export function writeLoadRecord(dir, r) {
   const file = path.join(dir, LOAD_FILE);
-  if (fs.lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error(`refusing symlink: ${file}`);
+  for (const p of [dir, file]) if (fs.lstatSync(p, { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error(`refusing symlink: ${p}`);
   const rec = { ...r, at: new Date().toISOString(), ...hashMockDir(dir) };
   const tmp = path.join(dir, `.${LOAD_FILE}.tmp-${process.pid}-${++seq}`);
   try {

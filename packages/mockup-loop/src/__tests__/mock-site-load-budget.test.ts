@@ -177,6 +177,40 @@ describe("load record hash scope (E9)", () => {
   });
 });
 
+describe("review follow-ups (PR #1300)", () => {
+  it("an invalid ref returns its usage error (exit 2) instead of throwing", async () => {
+    const r = await headlessMain("check", ["bad"], root, deps({}));
+    expect(r.code).toBe(2);
+  });
+  it("a mock edited while it is measured writes no record", async () => {
+    mk(`mockups/${ID}/mock.tsx`);
+    const d = deps({});
+    const measure = d.measure;
+    d.measure = async (url: string, doc: string) => { if (doc !== ID) mk(`mockups/${ID}/mock.tsx`, "// edited\n"); return measure(url, doc); };
+    const r = await headlessMain("check", [ID], root, d);
+    expect(r.code).toBe(1);
+    expect(r.out).toContain("changed during");
+    expect(fs.existsSync(loadJson())).toBe(false);
+  });
+  it("a symlink in the mock dir counts: retargeting it changes the hash", () => {
+    const dir = path.dirname(mk(`mockups/${ID}/mock.tsx`));
+    mk("a.tsx", "a"); mk("b.tsx", "b");
+    fs.symlinkSync(path.join(root, "a.tsx"), path.join(dir, "parts.tsx"));
+    const h = hashMockDir(dir);
+    expect(h.files).toContain("parts.tsx");
+    fs.rmSync(path.join(dir, "parts.tsx"));
+    fs.symlinkSync(path.join(root, "b.tsx"), path.join(dir, "parts.tsx"));
+    expect(hashMockDir(dir).hash).not.toBe(h.hash);
+  });
+  it("a symlinked mock dir is refused for the record write", () => {
+    const real = path.dirname(mk(`elsewhere/${ID}/mock.tsx`));
+    fs.mkdirSync(path.join(root, "mockups"), { recursive: true });
+    fs.symlinkSync(real, path.join(root, `mockups/${ID}`));
+    expect(() => writeLoadRecord(path.join(root, `mockups/${ID}`), { budget: DEFAULT_BUDGET, documents: [], pass: true })).toThrow(/symlink/);
+    expect(fs.existsSync(path.join(real, "load.json"))).toBe(false);
+  });
+});
+
 describe("closed mocks refused by headless commands (E11)", () => {
   it("mock-check, mock-thumbs, mock-video on an accepted mock exit non-zero naming mock-decide reopen; nothing written", async () => {
     mk(`mockups/${ID}/mock.tsx`);

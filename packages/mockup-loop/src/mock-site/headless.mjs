@@ -23,7 +23,7 @@ import { launchChromium } from "./browser.mjs";
 import { readDecisions } from "./decisions.mjs";
 import { discoverMocks } from "./discover.mjs";
 import { GENERATED_DIR, importProjectVite, loadOptions, optionsFile } from "./env.mjs";
-import { writeLoadRecord } from "./load-record.mjs";
+import { hashMockDir, writeLoadRecord } from "./load-record.mjs";
 import { budgetOf } from "./options.mjs";
 import { parseRef } from "./refs.mjs";
 import { makeThumbs } from "./thumbs.mjs";
@@ -186,7 +186,10 @@ async function measureOnce(browser, target) {
       last = Date.now();
     });
     await page.goto(target);
-    while (Date.now() - last < QUIET_MS && Date.now() - t0 < LOAD_TIMEOUT_MS) await new Promise((r) => setTimeout(r, 100));
+    while (Date.now() - last < QUIET_MS) {
+      if (Date.now() - t0 > LOAD_TIMEOUT_MS) throw new Error(`no ${QUIET_MS} ms without a request within ${LOAD_TIMEOUT_MS / 1000} s`);
+      await new Promise((r) => setTimeout(r, 100));
+    }
     return { requests, ms: last - t0 };
   } finally {
     await ctx.close();
@@ -221,6 +224,8 @@ async function loadPhase(o, measure) {
   /** @type {{ doc: string, requests: number, ms: number, pass: boolean }[]} */
   const documents = [];
   const docs = [o.id, ...o.isoPanes];
+  // The record must describe the revision that was measured: an edit during the run writes nothing.
+  const measured = hashMockDir(mock.dir).hash;
   /** @type {any} */
   let browser = null;
   try {
@@ -236,6 +241,7 @@ async function loadPhase(o, measure) {
   } finally {
     await browser?.close();
   }
+  if (hashMockDir(mock.dir).hash !== measured) return { code: 1, out: `load: ${o.id} changed during the check; nothing written, re-run mock-check ${o.id}` };
   const pass = documents.every((d) => d.pass);
   const lines = documents.map((d) => `${d.doc}: ${d.requests} requests${d.requests > budget.requests ? ` > ${budget.requests}` : ""}, ${d.ms} ms${d.ms > budget.ms ? ` > ${budget.ms}` : ""}`);
   try { writeLoadRecord(mock.dir, { budget, documents, pass }); } catch (e) { return { code: 1, out: `load: cannot write load.json for ${o.id}: ${String(/** @type {Error} */ (e).message).split("\n")[0]}` }; }
@@ -334,6 +340,8 @@ export async function main(kind, argv, cwd = process.cwd(), deps = {}) {
   }
   if (kind === "check") {
     const byId = await checkBareId(a, deps);
+    // No page = a bad ref, an unknown mock or a failed inspection: nothing to measure or thumbnail.
+    if (byId && !byId.page) return { code: byId.code, out: byId.out };
     if (byId) {
       const id = parseRef(a.ref).id;
       /** @type {{ code: number, out: string }} */
