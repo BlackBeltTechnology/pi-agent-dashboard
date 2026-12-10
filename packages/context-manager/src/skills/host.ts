@@ -8,7 +8,14 @@ import { skillsStatusLines } from "./status.js";
 export function registerSkillsHost(pi: ExtensionAPI, loadCwd: string): void {
   const bodies = createSkillsBodies(pi, loadCwd);
   for (const hook of SKILLS_HOOKS) {
-    pi.on(hook as never, (async (event: Record<string, unknown>, ctx: SkillsCtx) => bodies[hook]?.(event, ctx, "disabled")) as never);
+    pi.on(hook as never, (async (event: Record<string, unknown>, ctx: SkillsCtx) => {
+      try {
+        return await bodies[hook]?.(event, ctx, "disabled");
+      } catch (err) {
+        console.warn(`[context-manager] skills ${hook} failed: ${err instanceof Error ? err.message : String(err)}`); // fail-open
+        return undefined;
+      }
+    }) as never);
   }
   pi.registerCommand("context", {
     description: "Context manager (skills only): `/context status`",

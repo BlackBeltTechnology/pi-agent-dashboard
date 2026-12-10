@@ -26,6 +26,7 @@
 // See change: context-manager-kernel (task 7.9).
 import type { ChassisEvent } from "./chassis.js";
 import { getRegistry } from "./registry.js";
+import { logForcedOnce } from "./skills/latch.js";
 import type { KernelCtx } from "./state.js";
 
 const CONTEXT_SECTION = "context";
@@ -107,7 +108,6 @@ interface Run {
   providers: [string, InjectionProvider][];
 }
 
-const forcedLogged = new WeakSet<object>();
 const faulty = new WeakMap<object, Set<string>>();
 /** The `systemPromptOptions` objects whose run this handler has already handled. */
 const ran = new WeakSet<object>();
@@ -149,10 +149,7 @@ const pin = (run: Run): void => {
     return;
   }
   sections[CONTEXT_SECTION] = block;
-  if (run.opts.forceSystemPrompt !== undefined && !forcedLogged.has(run.ctx.sessionManager)) {
-    forcedLogged.add(run.ctx.sessionManager);
-    console.warn("[context-manager] prompt forced by an earlier handler; pinned section not delivered");
-  }
+  if (run.opts.forceSystemPrompt !== undefined) logForcedOnce(run.ctx.sessionManager, "[context-manager] prompt forced by an earlier handler; pinned section not delivered");
 };
 
 /** The run's one message: fresh `onboarding` items whole, then the cue items that fit. */
