@@ -77,6 +77,7 @@ One row per file.
 | `plugin-oauth-flow.spec.ts` | → `plugin-oauth-flow.spec.ts.AGENTS.md` |
 | `preview-denial-remedy.spec.ts` | → `preview-denial-remedy.spec.ts.AGENTS.md` |
 | `provider-advanced-settings.spec.ts` | → `provider-advanced-settings.spec.ts.AGENTS.md` |
+| `provider-completion-test.spec.ts` | L3 provider completion test (#F1–#F5). → see `provider-completion-test.spec.ts.AGENTS.md` |
 | `provider-env-config.spec.ts` | L3 provider settings vs real server (F5… → see `provider-env-config.spec.ts.AGENTS.md` |
 | `provider-models-refresh.spec.ts` | → `provider-models-refresh.spec.ts.AGENTS.md` |
 | `push-webhook-settings.spec.ts` | → `push-webhook-settings.spec.ts.AGENTS.md` |

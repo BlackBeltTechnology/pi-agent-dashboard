@@ -2,12 +2,11 @@
 title: "Providers & health"
 description: "Sign in to AI providers, test the connection, and diagnose problems."
 ---
-
 import Frame from '../../../components/Frame.astro';
 
 ## What it does
 
-Sign in to AI providers, test the connection, and diagnose problems. This page is a short overview; more detail is coming.
+Sign in to AI providers, test that a model really answers, and diagnose problems.
 
 <Frame name="settings-providers" alt="AI provider sign-in and API keys" />
 
@@ -17,7 +16,56 @@ Choose **Add provider** to connect a new one. Sign in with one click where the p
 
 <Frame name="settings-models" alt="Choosing models for each role" />
 
+## What Test does
+
+A connected provider can show **Connected** and still fail in a session: an expired subscription, a retired model, or a quota limit only appears when a real request runs. **Test** sends one tiny reply request from the dashboard server to a model of that provider. It asks for a single word and allows 16 output tokens. The request uses a little of your quota.
+
+A passing test means the model answered. The reply text is not kept, shown or logged.
+
+## Test results
+
+Each tested row shows one word and one line of detail.
+
+| Word | Meaning | What to do |
+|------|---------|------------|
+| **Responds** | The model answered. The line shows the model, reply time and age of the test. | Nothing. |
+| **Key rejected** | The provider refused the credential. The status code shows when given. | Sign in again, or replace the key with **Edit**. |
+| **Model unavailable** | The model is not available on this account. | Pick another model from ⋮. |
+| **Rate-limited** | The provider is busy or your quota is used up. Sessions may see the same. | Wait, then test again. |
+| **No answer** | The model did not answer within 15 seconds. | Test again. If it repeats, test another model. |
+| **Failed** | The test call failed. | Copy the details to see why. |
+| **Not usable** | The dashboard's model runtime cannot use this credential. The line gives the reason. | Read the reason on the line. |
+| **Not testable here** | The dashboard cannot test this credential from the server. | Use a session to check it. See below. |
+| **Testing…** | A test is running. | Wait. |
+
+Details behind **Copy details** contain the provider's error text with secrets removed.
+
+## Not testable here
+
+The dashboard does not send these credentials, so it cannot test them:
+
+- Amazon Bedrock rows.
+- An overridden ChatGPT subscription host.
+- An Environment row without a variable name. Its credential is ambient, and the server cannot read it.
+
+Other rows are tested from the dashboard server. An Environment row is tested with the value of its variable, for that one call only. The value is not saved.
+
+## Automatic test
+
+The dashboard tests a row by itself, once, after:
+
+- signing in with a provider,
+- saving an API key,
+- saving a provider override or a custom endpoint.
+
+The row shows **Testing…** straight away. The response that saved the change does not wait for the test. Rows that do not show **Connected** are not tested.
+
+## Test with another model
+
+To test a different model, open the row's test picker and choose **Test with another model…**. Pick a model, or keep **Automatic** to let the dashboard choose. Then run the test. On custom endpoints, embedding, reranking, speech, image and moderation models are not offered.
+
 ## How to use it
 
 1. Open the dashboard and go to this feature.
-2. Follow the on-screen controls.
+2. Check each row's word. Read the line under it for the reason.
+3. Fix the row using the action in the table above, then choose **Test** to check again.

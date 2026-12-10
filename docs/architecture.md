@@ -7264,6 +7264,54 @@ The Settings → Providers → LLM Providers card exposes a **Test** button that
 
 The endpoint resolves `$ENV_VAR` references and the `***` REDACTED sentinel (for already-saved entries, by `name`) server-side — the response never echoes the resolved api key. An 8 s timeout protects against hanging upstreams. The UI renders a green `✓ Connected · N models` pill on success or a red `✗ <status> — <error>` pill on failure; any edit to the card's fields clears the pill.
 
+### Provider completion test (change: add-provider-completion-test)
+
+Asks one model of a "Connected" row for a tiny reply. Proves credential works and model answers. Not a `/models` probe.
+
+**Modules**
+- `packages/server/src/model-proxy/completion-test.ts` — target resolution, egress allowlist, stage 0, model pick, outcome map, flight/queue/limits, supersede, result cache. Routes call only this module.
+- `packages/server/src/model-proxy/guarded-fetch.ts` — `createGuardedFetch()`. One instance per test call. Passed as `fetch` to the model runtime.
+- `packages/server/src/model-proxy/registry-singleton.ts` — `getTestStreamFn()` (D2, imported only by `completion-test.ts`). `registryIdle()` (D6). `getStreamSimpleFn()` unchanged.
+- `packages/server/src/routes/provider-auth-routes.ts` — `POST /api/provider-auth/test`, `GET /api/provider-auth/test-models`. Tier `operate`.
+
+**Four rules** (`completion-test.ts` header invariants)
+1. Credential goes only to a vetted host (D1). Else `not-testable`, no call.
+2. Reply text never inspected, returned, stored, logged. Completed stream = pass (D4).
+3. Env row: variable value used for that one call. Never added to registry, credential store, or proxy (D3).
+4. Result stored only while target `seq` unchanged. `testing` always clears (D7).
+
+**Egress allowlist (D1)**
+- (a) default host: built-in provider, Base URL equals catalogue default, not a copy, adapter ≠ `bedrock-converse-stream`. `openai-codex-responses` forced `transport: "sse"`.
+- (b) vetted URL: any other Base URL (custom, copy, override) with adapter in `VETTED_FETCH_APIS`. Every request through `guardedFetch`.
+- `VETTED_FETCH_APIS`: `openai-completions`, `openai-responses`, `anthropic-messages`, `google-generative-ai`.
+- Excluded: `google-vertex`, `azure-openai-responses`, `mistral-conversations`, `pi-messages`.
+- Else: `not-testable` with reason.
+
+**`guardedFetch` (per request, at send time)**
+- URL passes `vetProbeTarget()` (same check as `/models` probe). Refused → "target refused".
+- `redirect: "manual"`. Any 3xx → "redirect refused". Never followed.
+- Records last HTTP status. Records outgoing header values and URL query values as secrets.
+
+**Request (D4)**
+- One fixed prompt. `maxTokens: 16`, `maxRetries: 0`, `timeoutMs: 15000`, 15 s `AbortSignal`.
+- Pass = stream reaches `done`, `stopReason` ∉ {`error`, `aborted`}.
+
+**Outcome map (D4)**
+- Last status ≥ 400: 401/403 → `auth-rejected`; 404 → `model-unavailable`; 429 → `rate-limited`; else `failed`.
+- 3xx → `failed` ("redirect refused"). Refused target → `failed` ("target refused").
+- No status, or 2xx then stream error: abort → `timeout`; unknown-model → `model-unavailable`; else `failed`.
+- Error text → `redactErrorText(text, secrets[])` → 500-char cap.
+
+**Model pick (D5)**
+- Explicit `model` (must be candidate, else 400) → `@fast` role candidate → `parseRoleConfig` order → cheapest text model by `cost.input + cost.output`, stable on catalogue order.
+- Custom endpoints skip ids matching `/embed|rerank|whisper|tts|dall-e|moderation/i`.
+
+**Triggers (D6)**
+- `scheduleCompletionTest(targets)` marks `testing` synchronously, before triggering response. Never awaited.
+- Sign-in → OAuth row. Key save → key row. Override save → every row of provider. Custom single write → that entry. Whole-map write → added or changed entries (removed pruned).
+- No "Connected" row → nothing.
+- `refreshModelRegistry()` coalesces: one run at a time, one queued. Test awaits `registryIdle()`.
+
 ### Package-registered providers
 
 See change: `package-registered-provider-loading`.

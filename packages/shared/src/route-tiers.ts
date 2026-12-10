@@ -290,6 +290,8 @@ export const ROUTE_TIERS: readonly RouteTierEntry[] = [
   { method: "GET", path: "/api/provider-auth/providers", tier: "operate" },
   { method: "GET", path: "/api/provider-auth/radius/mcp", tier: "operate" },
   { method: "GET", path: "/api/provider-auth/status", tier: "operate" },
+  // Completion test: spends provider quota with the server's credentials. See change: add-provider-completion-test (D9).
+  { method: "GET", path: "/api/provider-auth/test-models", tier: "operate" },
   // Package-registered providers (no literal keys/headers; credential-adjacent). See change: package-registered-provider-loading.
   { method: "GET", path: "/api/package-providers", tier: "operate" },
   { method: "POST", path: "/api/package-providers/refresh", tier: "operate" },
@@ -533,6 +535,7 @@ export const ROUTE_TIERS: readonly RouteTierEntry[] = [
   { method: "POST", path: "/api/provider-auth/flow/:flowId/input", tier: "operate" },
   { method: "POST", path: "/api/provider-auth/radius/mcp", tier: "operate" },
   { method: "POST", path: "/api/provider-auth/start", tier: "operate" },
+  { method: "POST", path: "/api/provider-auth/test", tier: "operate" },
   { method: "POST", path: "/api/providers/:name/refresh", tier: "operate" },
   { method: "POST", path: "/api/providers/test", tier: "operate" },
   { method: "POST", path: "/api/push/register", tier: "operate" },
