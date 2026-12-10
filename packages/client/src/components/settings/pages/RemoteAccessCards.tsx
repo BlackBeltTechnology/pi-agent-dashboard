@@ -2,7 +2,7 @@
  * Remote access page parts: the "Opens from" status strip and the three way-in cards (On my Wi-Fi, Only my
  * devices, Anyone with the link). A card shows its state as a word and ONE action; its whole setup expands
  * in place as the inline step list (`StepList`) plus the card's own settings. No dialog.
- * Test ids: `remote-access-card-<way>` (+ `-toggle`, `-collapse`, `-error`, `-state`, `-action`, `-step-<id>`).
+ * Test ids: `remote-access-card-<way>` (+ `-toggle`, `-error`, `-state`, `-action`, `-step-<id>`).
  * See change: settings-hotfix (D4, tasks 9.10-9.25; specs remote-access-wizard + qr-code-dialog).
  */
 import { SettingsCopyButton } from "@blackbelt-technology/dashboard-plugin-runtime";
@@ -267,9 +267,6 @@ export function WayInCard({
           <CardSteps way={way} snapshot={snapshot} ra={ra} initialRun={initialRun} goto={goto} onPollNeed={onPollNeed} setError={setError} providerLabel={provider} />
           {error && <p role="alert" data-testid={`${prefix}-error`} className="py-1 text-[12px] text-[var(--severity-error-fg)]">{error}</p>}
           <div className="flex flex-col divide-y divide-[var(--border-secondary)] [&>*]:py-2.5">{children}</div>
-          <div className="py-2">
-            <button type="button" className={BTN} data-testid={`${prefix}-collapse`} onClick={onToggle}>{i18nT("settings.remoteAccessPage.collapse", undefined, "Collapse")}</button>
-          </div>
         </div>
       )}
     </div>

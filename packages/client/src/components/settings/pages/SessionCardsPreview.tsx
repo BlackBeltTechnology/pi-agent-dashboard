@@ -11,7 +11,7 @@ import { Icon } from "@mdi/react";
 import { useMemo } from "react";
 import type { WorktreeInitStatus } from "../../../lib/git/git-api.js";
 import { t as i18nT } from "../../../lib/i18n/i18n.js";
-import { CardSectionsProvider, useCardSectionPrefs } from "../../../lib/state/CardSectionsContext.js";
+import { CardSectionsProvider } from "../../../lib/state/CardSectionsContext.js";
 import { SessionList } from "../../session/SessionList.js";
 import { ThemeProvider, useOptionalThemeContext } from "../ThemeProvider.js";
 
@@ -49,7 +49,8 @@ const PV_CSS = [
 ].join("");
 
 interface PreviewProps {
-  folderKey?: string;
+  /** The resolved prefs the preview draws (live prefs + any unsaved draft); the outer context is ignored. */
+  prefs: CardSectionPrefs;
   label: string;
   /** Row id whose part is outlined (hovered / focused row); null/absent outlines nothing. */
   highlight?: string | null;
@@ -57,23 +58,23 @@ interface PreviewProps {
   collapsible?: { open: boolean; onToggle: () => void };
 }
 
-/** `folderKey` set → the folder's overrides apply ("As in <folder>"); unset → global only. */
+/**
+ * Folder page preview prefs: the folder's overrides re-keyed onto the example cwds, Focus off.
+ * See change: settings-fixes-r2 (design D2).
+ */
+export function previewPrefsForFolder(real: CardSectionPrefs, folderKey: string): CardSectionPrefs {
+  const mine = real.folders?.[folderKey] ?? {};
+  return { ...real, folders: { [cardSectionFolderKey(PV_CWD)]: mine, [cardSectionFolderKey(PV_WT_CWD)]: mine }, focus: undefined };
+}
+
+/** Draws the card for `prefs`; the caller decides which prefs (global / folder / draft). */
 export function SessionCardsPreview(props: PreviewProps) {
   // The app mounts a ThemeProvider at its root (the card needs it); a standalone mount gets its own.
   const inProvider = useOptionalThemeContext() !== null;
   return inProvider ? <PreviewBody {...props} /> : <ThemeProvider><PreviewBody {...props} /></ThemeProvider>;
 }
 
-function PreviewBody({ folderKey, label, highlight, collapsible }: PreviewProps) {
-  const real = useCardSectionPrefs();
-  const prefs = useMemo<CardSectionPrefs>(
-    // The example folder stands in for the real one: its overrides are re-keyed to the example cwds.
-    () => {
-      const mine = folderKey ? real.folders?.[folderKey] ?? {} : null;
-      return { ...real, folders: mine ? { [cardSectionFolderKey(PV_CWD)]: mine, [cardSectionFolderKey(PV_WT_CWD)]: mine } : {} };
-    },
-    [real, folderKey],
-  );
+function PreviewBody({ prefs, label, highlight, collapsible }: PreviewProps) {
   const value = useMemo(() => ({ prefs, connected: true, send: noop }), [prefs]);
   // The effect rows act through `<html data-fx-*>` (index.css); mirror them on the preview so it follows its own prefs.
   const fxStatus = resolveCardSectionVisible(prefs, undefined, "fx-status-animation") ? "on" : "off";
@@ -97,7 +98,7 @@ function PreviewBody({ folderKey, label, highlight, collapsible }: PreviewProps)
       </div>
       {open && (
       <CardSectionsProvider value={value}>
-        <style>{PV_CSS}{hl ? `[data-hl="${hl}"] [data-card-part="${hl}"]{outline:2px solid var(--accent-primary);outline-offset:2px;border-radius:6px}` : ""}</style>
+        <style>{PV_CSS}{hl ? `[data-hl="${hl}"] [data-card-part~="${hl}"]{outline:2px solid var(--accent-primary);outline-offset:2px;border-radius:6px}` : ""}</style>
         <div inert data-testid="pv-folder" data-fx-status={fxStatus} data-fx-glow={fxGlow} data-hl={hl ?? undefined} aria-label={i18nT("settings.sessionCardsPreview.livePreviewFolderCardWith", undefined, "Live preview: folder card with a session")} className="mx-auto w-[460px] max-w-full overflow-hidden">
           <div data-testid="cards-preview">
             <SessionList

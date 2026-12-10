@@ -123,7 +123,7 @@ async function initModelRegistry(): Promise<InternalRegistry> {
       ...(cachedRegistry?.getBlockCreds() ?? {}),
       ...(cachedRegistry?.getSharedCopyCreds() ?? {}),
       ...readCustomProviderCreds(),
-    }));
+    }), undefined, () => cachedRegistry?.getAppliedPackageProviderIds() ?? new Set());
     cachedRuntime = runtime;
     cachedRegistry = new InternalRegistry(runtime, authStorage, {
       readProviders,

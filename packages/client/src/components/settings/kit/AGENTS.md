@@ -12,9 +12,9 @@ Files in this directory. One row per source file. See change: redesign-settings-
 | `OptionCard.tsx` | `OptionCard` radio card: title + one summary line (`aria-describedby`); details only when selected (S7). |
 | `OverflowMenu.tsx` | `OverflowMenu` ⋮ menu, trigger `More actions for <label>`, Esc/outside press close. Exports `MenuAction`. |
 | `PageHeader.tsx` | `PageHeader` title + one sentence (S9); `descriptionHelp` renders the "?" right after that sentence (page context lives here, not in a standalone banner); `actionsRef` slot where `PageActions` portals the page primary action. |
-| `Row.tsx` | `Row` setting row (S1/S2): label + HelpTip + status left, control right, one-line `note`. Exports `NoteTone`; `FlashCtx` (search pulse) file-local; `kit/index.ts` re-exports `Row` only. See change: redesign-settings-ux-and-onboarding. |
+| `Row.tsx` | `Row` setting row (S1/S2): label + HelpTip + status left, control right, one-line `note`. Exports `NoteTone`; `FlashCtx` (search pulse) file-local; `kit/index.ts` re-exports `Row` only. See change: redesign-settings-ux-and-onboarding. Optional `onHover(bool)` fires on pointerenter/leave of the row element itself (Session cards outline). See change: settings-fixes-r2. |
 | `Section.tsx` | `Section` (S3): uppercase title + `?` + bordered card with dividers; region named by title. |
-| `Segmented.tsx` | `Segmented` radiogroup for 2-4 choices. |
+| `Segmented.tsx` | `Segmented` radiogroup for 2-4 choices. Optional `disabled` disables every option. See change: settings-fixes-r2. |
 | `index.ts` | Barrel: every kit part + `BTN`, `BTN_PRIMARY`, `CONTROL` class recipes. Tokens only; promoted from `mockups/_locate/settings-next.tsx`. |
 | `styles.ts` | Shared class recipes `CONTROL`, `BTN`, `BTN_PRIMARY` (one primary per page). |
 | `Switch.tsx` | `Switch` (`role=switch`) for every on/off setting. See change: redesign-settings-ux-and-onboarding. Optional `testId`. See change: redesign-settings-ux-and-onboarding. |

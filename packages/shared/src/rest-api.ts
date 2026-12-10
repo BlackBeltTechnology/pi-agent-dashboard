@@ -173,6 +173,8 @@ export interface PiSettingsReadResponse {
   themes: string[];
   /** Plain-text API keys left in settings.json, masked. */
   legacyCredentials: PiLegacyCredential[];
+  /** Server home directory, for `~` display of managed paths. Absent from an older server. */
+  homeDir?: string;
 }
 
 /**
@@ -1001,6 +1003,8 @@ export type OAuthFlowPending =
     }
   | { kind: "manual_code"; message: string; placeholder?: string }
   | { kind: "text"; message: string; placeholder?: string }
+  /** Masked answer (API key, token). See change: settings-fixes-r2 (D17). */
+  | { kind: "secret"; message: string; placeholder?: string }
   | {
       kind: "select";
       message: string;
@@ -1018,6 +1022,10 @@ export interface OAuthFlowStatus {
   provider: string;
   status: "pending" | "complete" | "error" | "expired";
   authUrl?: string;
+  /** `auth_url.instructions`; render as plain text. See change: settings-fixes-r2 (D17). */
+  authInstructions?: string;
+  /** `info` links; render only through `SafeLink`. */
+  links?: { url: string; label?: string }[];
   message?: string;
   pending?: OAuthFlowPending;
   error?: string;

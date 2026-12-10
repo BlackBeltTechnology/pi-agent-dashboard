@@ -1,6 +1,6 @@
 /**
  * The generic OAuth sign-in flow body: auth-URL link, device code with
- * countdown, `manual_code` / `text` paste field, `select` options, and Cancel.
+ * countdown, `manual_code` / `text` / `secret` (masked) paste field, `select` options, and Cancel.
  * Driven by an `OAuthFlowStatus` snapshot; no provider-specific logic and no
  * dialog chrome. Renders while `flow.phase` is `starting` / `waiting`; the host
  * owns polling and the terminal outcome.
@@ -128,6 +128,21 @@ export function OAuthFlowView({ flow, onSendInput, onCancel }: UiOAuthFlowViewPr
           <SafeLink href={status.authUrl} target="_blank" rel="noopener" className="underline break-all">{status.authUrl}</SafeLink>
         </div>
       )}
+      {/* Flow-supplied text: plain text only (never HTML); links only via SafeLink. */}
+      {status?.authInstructions && (
+        <div className="text-xs text-[var(--text-secondary)] whitespace-pre-wrap" data-testid="dialog-auth-instructions">
+          {status.authInstructions}
+        </div>
+      )}
+      {status?.links && status.links.length > 0 && (
+        <ul className="text-xs text-[var(--text-secondary)] space-y-0.5" data-testid="dialog-flow-links">
+          {status.links.map((l) => (
+            <li key={`${l.url}|${l.label ?? ""}`}>
+              <SafeLink href={l.url} target="_blank" rel="noopener" className="underline break-all">{l.label || l.url}</SafeLink>
+            </li>
+          ))}
+        </ul>
+      )}
       {pending?.kind === "device_code" && (
         <div>
           <div className="text-xs text-[var(--text-secondary)]">{i18nT("common.enterThisCodeAt", undefined, "Enter this code at:")}</div>
@@ -156,14 +171,14 @@ export function OAuthFlowView({ flow, onSendInput, onCancel }: UiOAuthFlowViewPr
           </div>
         </div>
       )}
-      {(pending?.kind === "manual_code" || pending?.kind === "text") && (
+      {(pending?.kind === "manual_code" || pending?.kind === "text" || pending?.kind === "secret") && (
         <div>
           <label htmlFor="provider-flow-input" className="block text-xs text-[var(--text-secondary)] mb-1">
             {pending.message || i18nT("providers.flowInputLabel", undefined, "Paste the code or link")}
           </label>
           <input
             id="provider-flow-input"
-            type="text"
+            type={pending.kind === "secret" ? "password" : "text"}
             data-testid="dialog-input-field"
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}

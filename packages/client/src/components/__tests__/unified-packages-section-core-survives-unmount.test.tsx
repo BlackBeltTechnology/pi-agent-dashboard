@@ -122,11 +122,13 @@ describe("UnifiedPackagesSection — pi-core update survives unmount", () => {
 		});
 
 		// Row is busy — its Update button is disabled while the op runs, and the
-		// busy state is visible on the row (Update itself lives in the ⋮ menu).
+		// busy state is the inline Update button's spinner (the separate busy pill is
+		// retired — settings-fixes-r2 D8).
 		expect(
 			updateItem(`pi-core-row-${PI}`).disabled,
 		).toBe(true);
-		expect(screen.getByTestId(`pi-core-row-${PI}-busy`)).toBeTruthy();
+		expect(screen.queryByTestId(`pi-core-row-${PI}-busy`)).toBeNull();
+		expect(updateItem(`pi-core-row-${PI}`).querySelector("svg")).toBeTruthy();
 		expect(packageQueue.getRunning()?.source).toBe(`pi-core:${PI}`);
 
 		// Navigate away…

@@ -31,6 +31,8 @@ export const DENYLIST: readonly DenylistEntry[] = [
   // See change: package-registered-provider-loading.
   { pattern: "/api/package-providers", reason: "package provider list; credential-adjacent (key sources), UI-only like /api/provider-auth/status" },
   { pattern: "/api/package-providers/refresh", reason: "UI-only Settings → Refresh package providers trigger" },
+  // See change: settings-fixes-r2 (D14).
+  { pattern: "/api/package-providers/:id/sign-in", reason: "runs a package's own login and writes the credential (credential-writing); UI-only like /api/provider-auth/start" },
   { pattern: "/api/browse/create-project", reason: "UI-only first-run convenience; agents use file_mkdir" },
   // See change: gate-changed-on-disk-by-content.
   { pattern: "/api/file/digest", reason: "internal editor-pane changed-on-disk verification; no agent use (agents use file_read)" },

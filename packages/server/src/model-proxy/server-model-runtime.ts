@@ -56,6 +56,10 @@ export interface ServerModelRuntime {
   streamSimple(model: any, context: any, options?: any): AsyncIterable<any>;
   registerProvider(providerId: string, config: RuntimeProviderConfig): void;
   unregisterProvider(providerId: string): void;
+  /** Register a complete provider object as given (pi `ModelRuntime.registerNativeProvider`). Optional: fakes may omit it. */
+  registerNativeProvider?(provider: unknown): void;
+  /** Sync: the provider has a stored credential or its own auth resolves (pi `hasConfiguredAuth`). Optional. */
+  hasConfiguredAuth?(providerId: string): boolean;
   /**
    * pi composition / config errors, one `Provider "<id>": …` paragraph per rejected
    * provider. Optional: fakes may omit it. See change: package-registered-provider-loading (D4.4).

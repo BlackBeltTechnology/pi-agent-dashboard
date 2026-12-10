@@ -1,7 +1,7 @@
 /**
  * One row per Add-ons feature: name, origin badge, part chips, version/update
  * per package part, a switch-styled `role="checkbox"` (so a `partial` feature
- * can expose `aria-checked="mixed"`), a `⋮` menu with per-part actions and an
+ * can expose `aria-checked="mixed"`), a `⋮` menu with per-part actions (Update lives in Details) and an
  * expander showing "For the AI agent (pi)" / "For this dashboard".
  *
  * See change: addons-hub-feature-catalog (spec: addons-feature-catalog ›
@@ -209,11 +209,6 @@ export function AddonFeatureRow(props: AddonFeatureRowProps) {
 														{label(i18nT("common.viewReadme", undefined, "View README"), p)}
 													</MenuItem>
 												)}
-												{updates.has(p.source) && (
-													<MenuItem onClick={() => { setMenuOpen(false); props.onUpdate(p.source); }}>
-														{label(i18nT("common.update", undefined, "Update"), p)}
-													</MenuItem>
-												)}
 												{f.kind !== "core" && (
 												<MenuItem
 													disabled={locked}
@@ -301,7 +296,7 @@ export function AddonFeatureRow(props: AddonFeatureRowProps) {
 				</div>
 			)}
 			<div id={panelId} hidden={!expanded} className="mt-2 grid grid-cols-1 md:grid-cols-2 gap-2" data-testid={`addon-panels-${f.id}`}>
-				{expanded && <FeaturePanels feature={f} featureName={props.featureName} />}
+				{expanded && <FeaturePanels feature={f} featureName={props.featureName} updates={updates} onUpdatePart={(p) => props.onUpdate(p.source)} />}
 			</div>
 		</div>
 	);
@@ -337,7 +332,17 @@ function MenuItem({
 	);
 }
 
-function FeaturePanels({ feature: f, featureName }: { feature: AddonFeature; featureName: (id: string) => string }) {
+function FeaturePanels({
+	feature: f,
+	featureName,
+	updates,
+	onUpdatePart,
+}: {
+	feature: AddonFeature;
+	featureName: (id: string) => string;
+	updates: ReadonlySet<string>;
+	onUpdatePart: (part: AddonPackagePart) => void;
+}) {
 	const delivered = originBadgeLabel(f);
 	return (
 		<>
@@ -350,6 +355,17 @@ function FeaturePanels({ feature: f, featureName }: { feature: AddonFeature; fea
 						{f.packages.map((p) => (
 							<li key={p.identity} className="text-[11px] text-[var(--text-secondary)]">
 								<code className="font-mono text-[10px] break-all">{p.source}</code>
+								{updates.has(p.source) && (
+									<button
+										type="button"
+										onClick={() => onUpdatePart(p)}
+										className="focus-ring ml-2 inline-flex items-center gap-1 rounded border border-[var(--border-secondary)] px-1.5 text-[11px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+										data-testid={`addon-part-update-${p.source}`}
+									>
+										<Icon path={mdiArrowUpBold} size={0.4} />
+										{i18nT("common.update", undefined, "Update")}
+									</button>
+								)}
 								{p.publishedVariantSource && (
 									<div className="text-[10px] text-[var(--text-muted)]">
 										{i18nT("addons.panel.published", { target: p.publishedVariantSource }, `Published: ${p.publishedVariantSource}`)}

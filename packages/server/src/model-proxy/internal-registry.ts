@@ -26,6 +26,7 @@ import type { InternalAuthStorage } from "./internal-auth-storage.js";
 import { applyBlockToModels, authSideConfig, type BlockModelsResult, literalConfigValue, resolveBlockValue } from "./models-block-apply.js";
 import { isOauthIncompatible } from "./oauth-compat.js";
 import type {
+  NativeProviderLike,
   PackageGroupSnapshot,
   PackageProviderApplyState,
   PackageProviderConfig,
@@ -41,7 +42,9 @@ import type { RuntimeProviderConfig, ServerModelRuntime } from "./server-model-r
  * them custom providers are listed but not projected.
  */
 export type RuntimeCatalogue = Pick<ServerModelRuntime, "getProviders" | "getModels"> &
-  Partial<Pick<ServerModelRuntime, "registerProvider" | "unregisterProvider" | "getError">>;
+  Partial<
+    Pick<ServerModelRuntime, "registerProvider" | "unregisterProvider" | "getError" | "registerNativeProvider" | "hasConfiguredAuth">
+  >;
 
 export interface CustomProviderEntry {
   baseUrl: string;
@@ -152,30 +155,49 @@ function samePackageConfig(a: PackageProviderConfig, b: PackageProviderConfig): 
   return a.refreshModels === b.refreshModels && a.oauth === b.oauth && JSON.stringify(a) === JSON.stringify(b);
 }
 
+/** Same package entry: configs compare by value, native providers by object identity (D15). */
+function samePackageEntry(a: DesiredPackage, b: DesiredPackage): boolean {
+  if (a.kind !== b.kind) return false;
+  return a.kind === "native" ? a.provider === b.provider : samePackageConfig(a.config, b.config);
+}
+
 function dropKeysNotIn(map: Map<string, unknown>, keep: ReadonlyMap<string, unknown>): void {
   for (const k of [...map.keys()]) if (!keep.has(k)) map.delete(k);
 }
 
-/** Name → groups registering it (source order), each with its latest config. */
-function packageHolders(
-  groups: readonly PackageGroupSnapshot[],
-): Map<string, Array<{ groupId: string; label: string; config: PackageProviderConfig }>> {
-  const holders = new Map<string, Array<{ groupId: string; label: string; config: PackageProviderConfig }>>();
+interface PackageHolder {
+  groupId: string;
+  label: string;
+  config: PackageProviderConfig;
+  /** Set for a complete provider object; wins over a config registration of the same name in the group. */
+  native?: NativeProviderLike;
+}
+
+/** Name → groups registering it (source order), each with its latest registration. */
+function packageHolders(groups: readonly PackageGroupSnapshot[]): Map<string, PackageHolder[]> {
+  const holders = new Map<string, PackageHolder[]>();
   for (const group of groups) {
-    for (const { name, config } of group.registrations) {
+    for (const { name, config, native } of group.registrations) {
       const list = holders.get(name) ?? [];
       const own = list.find((h) => h.groupId === group.groupId);
-      if (own) own.config = config;
-      else list.push({ groupId: group.groupId, label: group.label, config });
+      if (own) {
+        if (native || !own.native) {
+          own.config = config;
+          own.native = native;
+        }
+      } else list.push({ groupId: group.groupId, label: group.label, config, native });
       holders.set(name, list);
     }
   }
   return holders;
 }
 
+/** One desired package entry: a name + configuration registration, or a complete provider object. */
 interface DesiredPackage {
   groupId: string;
+  kind: "config" | "native";
   config: PackageProviderConfig;
+  provider?: NativeProviderLike;
 }
 
 /** Why a model is listed in diagnostics but not routable. */
@@ -243,7 +265,7 @@ export class InternalRegistry implements PackageProviderRegistry {
   /** Package entries in effect on the runtime: name → config as given (the last good one), group, apply time. */
   private pkgApplied = new Map<string, DesiredPackage & { at: string }>();
   /** Package configs pi rejected: name → config + pi's message; not retried until the config changes. */
-  private pkgRejected = new Map<string, { config: PackageProviderConfig; error: string }>();
+  private pkgRejected = new Map<string, { entry: DesiredPackage; error: string }>();
   /** Package configs whose refreshed models carry a `!command` header: name → config + field. */
   private pkgRefreshCommand = new Map<string, { config: PackageProviderConfig; field: string }>();
   /** Per-name outcome of the last reconcile. */
@@ -333,7 +355,7 @@ export class InternalRegistry implements PackageProviderRegistry {
     return null;
   }
 
-  async getApiKeyAndHeaders(model: any, signal?: AbortSignal): Promise<{ apiKey: string; headers: Record<string, string> }> {
+  async getApiKeyAndHeaders(model: any, signal?: AbortSignal): Promise<{ apiKey: string; headers: Record<string, string>; baseUrl?: string }> {
     return this.authStorage.getApiKeyAndHeaders(model, signal);
   }
 
@@ -414,16 +436,36 @@ export class InternalRegistry implements PackageProviderRegistry {
   private packageCreds(): Record<string, { type: "api_key"; key: string }> {
     const out: Record<string, { type: "api_key"; key: string }> = {};
     const env = this.deps.env ?? process.env;
-    for (const [name, { config }] of this.pkgApplied) {
-      if (typeof config.apiKey !== "string") continue;
+    for (const [name, { kind, config }] of this.pkgApplied) {
+      if (kind === "native" || typeof config.apiKey !== "string") continue;
       const r = resolveBlockValue(config.apiKey, env);
       if (r.kind === "value" && r.value) out[name] = { type: "api_key", key: r.value };
     }
     return out;
   }
 
+  /**
+   * A native package provider that reports itself configured (its own `resolve`) counts as an
+   * `api_key`-kind credential for kind filtering. Read live from the runtime, never cached; the
+   * marker is a label, not a key, and is never used for a request.
+   */
+  private nativeConfiguredCreds(): Record<string, { type: "api_key"; key: string }> {
+    const out: Record<string, { type: "api_key"; key: string }> = {};
+    const has = this.runtime.hasConfiguredAuth;
+    if (!has) return out;
+    for (const [name, { kind }] of this.pkgApplied) {
+      if (kind !== "native") continue;
+      try {
+        if (has.call(this.runtime, name)) out[name] = { type: "api_key", key: "(resolved by the package)" };
+      } catch {
+        // provider threw while checking: not configured
+      }
+    }
+    return out;
+  }
+
   private authNow(): Record<string, any> {
-    const own = { ...this.packageCreds(), ...this.getBlockCreds(), ...this.deps.readAuth() };
+    const own = { ...this.packageCreds(), ...this.nativeConfiguredCreds(), ...this.getBlockCreds(), ...this.deps.readAuth() };
     return { ...this.sharedCopyCreds(own), ...own };
   }
 
@@ -661,6 +703,9 @@ export class InternalRegistry implements PackageProviderRegistry {
     ]);
     return (name) => {
       if (this.builtinIds.has(name)) return "builtin";
+      // `<builtin>-api` is the API-key twin row of a built-in: the Add key / Remove key routes
+      // resolve the suffix, so a package may not hold such a name (D15).
+      if (name.endsWith("-api") && this.builtinIds.has(name.slice(0, -4))) return "builtin";
       if (Object.hasOwn(providers, name)) return "providers_json";
       if (modelsJson.has(name)) return "models_json";
       return undefined;
@@ -685,10 +730,13 @@ export class InternalRegistry implements PackageProviderRegistry {
       this.pkgOwners.set(name, owner.groupId);
       const taken = { kind: "name_taken", ownerKind: "package", owner: owner.label } as const;
       for (const h of list) if (h !== owner) states.push({ name, groupId: h.groupId, applied: false, warning: taken });
-      this.forgetStaleMarks(name, owner.config);
-      const warning = this.packageWarning(name, owner.config, dashboardOwner(name));
+      const entry: DesiredPackage = owner.native
+        ? { groupId: owner.groupId, kind: "native", config: owner.config, provider: owner.native }
+        : { groupId: owner.groupId, kind: "config", config: owner.config };
+      this.forgetStaleMarks(name, entry);
+      const warning = this.packageWarning(name, entry, dashboardOwner(name));
       if (warning) states.push({ name, groupId: owner.groupId, applied: false, warning });
-      else desired.set(name, { groupId: owner.groupId, config: owner.config });
+      else desired.set(name, entry);
     }
     this.pkgStates = states;
     this.dropUndesiredPackages(desired);
@@ -707,11 +755,13 @@ export class InternalRegistry implements PackageProviderRegistry {
   /** Why the owner group's entry is not desired: a dashboard owner (`name_taken`) or a command value. */
   private packageWarning(
     name: string,
-    config: PackageProviderConfig,
+    entry: DesiredPackage,
     ownerKind: Exclude<PackageProviderOwnerKind, "package"> | undefined,
   ): PackageProviderWarning | undefined {
     if (ownerKind) return { kind: "name_taken", ownerKind, owner: DASHBOARD_OWNER_LABEL[ownerKind] };
-    const field = packageCommandField(config) ?? this.pkgRefreshCommand.get(name)?.field;
+    // The command rule is for configuration registrations; a native provider resolves in its own code.
+    if (entry.kind === "native") return undefined;
+    const field = packageCommandField(entry.config) ?? this.pkgRefreshCommand.get(name)?.field;
     return field ? { kind: "command_value", field } : undefined;
   }
 
@@ -719,13 +769,18 @@ export class InternalRegistry implements PackageProviderRegistry {
    * Drop rejected / refresh-command marks of an older config; mark an applied entry whose
    * refreshed models (`refreshModels`) carry a `!command` header, like registered ones.
    */
-  private forgetStaleMarks(name: string, config: PackageProviderConfig): void {
+  private forgetStaleMarks(name: string, entry: DesiredPackage): void {
     const rejected = this.pkgRejected.get(name);
-    if (rejected && !samePackageConfig(rejected.config, config)) this.pkgRejected.delete(name);
+    if (rejected && !samePackageEntry(rejected.entry, entry)) this.pkgRejected.delete(name);
+    if (entry.kind === "native") {
+      this.pkgRefreshCommand.delete(name);
+      return;
+    }
+    const { config } = entry;
     const refreshCmd = this.pkgRefreshCommand.get(name);
     if (refreshCmd && !samePackageConfig(refreshCmd.config, config)) this.pkgRefreshCommand.delete(name);
     const applied = this.pkgApplied.get(name);
-    if (!applied || this.pkgRefreshCommand.has(name) || !samePackageConfig(applied.config, config)) return;
+    if (!applied || applied.kind !== "config" || this.pkgRefreshCommand.has(name) || !samePackageConfig(applied.config, config)) return;
     const field = commandModelHeader(this.runtime.getModels(name));
     if (field) this.pkgRefreshCommand.set(name, { config, field });
   }
@@ -736,10 +791,11 @@ export class InternalRegistry implements PackageProviderRegistry {
    * re-register the last good config, report `rejected`. Appends the desired names' states.
    */
   private applyPackages(desired: Map<string, DesiredPackage>): void {
-    const { registerProvider } = this.runtime;
+    const { registerProvider, registerNativeProvider } = this.runtime;
     for (const [name, d] of desired) {
       const prev = this.pkgApplied.get(name);
-      const unchanged = prev && prev.groupId === d.groupId && samePackageConfig(prev.config, d.config);
+      // A native counts as unchanged by object identity: a reconcile never re-registers it.
+      const unchanged = prev && prev.groupId === d.groupId && samePackageEntry(prev, d);
       const knownBad = this.pkgRejected.get(name);
       // A custom projection holding the name (stale discovery) wins: never merge over it.
       if (this.registered.has(name)) {
@@ -751,7 +807,8 @@ export class InternalRegistry implements PackageProviderRegistry {
         });
         continue;
       }
-      if (registerProvider && !unchanged && !knownBad) this.applyPackage(name, d, prev);
+      const canApply = d.kind === "native" ? !!registerNativeProvider : !!registerProvider;
+      if (canApply && !unchanged && !knownBad) this.applyPackage(name, d, prev);
       const cur = this.pkgApplied.get(name);
       const rejected = this.pkgRejected.get(name);
       this.pkgStates.push({
@@ -769,23 +826,24 @@ export class InternalRegistry implements PackageProviderRegistry {
     const restore = prev?.groupId === d.groupId ? prev : undefined;
     if (prev) this.unregisterPackage(name);
     this.pkgApplied.delete(name);
-    const error = this.registerPackage(name, d.config);
+    const error = this.registerPackage(name, d);
     if (error === undefined) {
       this.pkgApplied.set(name, { ...d, at: new Date().toISOString() });
       return;
     }
     console.warn(`[model-proxy] package provider "${name}" rejected: ${error.split("\n")[0]}`);
-    this.pkgRejected.set(name, { config: d.config, error });
+    this.pkgRejected.set(name, { entry: d, error });
     this.unregisterPackage(name);
     if (!restore) return;
-    if (this.registerPackage(name, restore.config) === undefined) this.pkgApplied.set(name, restore);
+    if (this.registerPackage(name, restore) === undefined) this.pkgApplied.set(name, restore);
     else this.unregisterPackage(name);
   }
 
-  /** Register a package config as given; returns pi's rejection message, or undefined when accepted. */
-  private registerPackage(name: string, config: PackageProviderConfig): string | undefined {
+  /** Register a package entry as given (config, or the native provider object); returns pi's rejection message, or undefined when accepted. */
+  private registerPackage(name: string, entry: DesiredPackage): string | undefined {
     try {
-      this.runtime.registerProvider?.call(this.runtime, name, config as RuntimeProviderConfig);
+      if (entry.kind === "native") this.runtime.registerNativeProvider?.call(this.runtime, entry.provider as never);
+      else this.runtime.registerProvider?.call(this.runtime, name, entry.config as RuntimeProviderConfig);
     } catch (err) {
       return (err as Error)?.message ?? "unknown error";
     }

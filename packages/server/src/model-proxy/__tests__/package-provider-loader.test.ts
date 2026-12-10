@@ -19,7 +19,7 @@ import {
 interface FakeApi {
   registerProvider(name: string, config: Record<string, unknown>): void;
   unregisterProvider(name: string): void;
-  registerNativeProvider(provider: { id: string }): void;
+  registerNativeProvider(provider: { id: string; [k: string]: unknown }): void;
   registerVirtualModel(def: { provider: string; id: string }): void;
 }
 type Factory = (api: FakeApi) => void | Promise<void>;
@@ -151,6 +151,16 @@ const acmeFactory =
   (api) => {
     api.registerProvider("acme-llm", { baseUrl: "https://acme.test/v1", api: "openai-completions", models: acmeModels(models) });
   };
+
+/** A complete pi `Provider` object (shape the loader gates on). */
+const nativeProvider = (id: string, models = 2) => ({
+  id,
+  name: `Native ${id}`,
+  baseUrl: "https://native.test/v1",
+  auth: { oauth: { name: "Native OAuth", login: async () => ({}) } },
+  getModels: () => Array.from({ length: models }, (_, i) => ({ id: `${id}-m${i + 1}`, name: `M${i + 1}` })),
+  streamSimple: () => ({}),
+});
 
 function makeLoader(world: FakeWorld, extra: Partial<PackageProviderLoaderDeps> = {}) {
   const fake = makeFakePi(world);
@@ -377,15 +387,62 @@ describe("load + bind", () => {
     expect(names(loader)).toEqual([]);
   });
 
-  it("#E18 native providers and virtual models are skipped, not handed over", async () => {
+  it("#E18 (flipped) native providers are recorded for the registry; virtual models stay skipped", async () => {
     const pkg = pkgExt("npm:@x/native", "@x/native");
+    const native = nativeProvider("native-p");
     const { loader } = makeLoader({
       extensions: [pkg],
       configured: [],
       factories: {
         [pkg.path]: (api) => {
-          api.registerNativeProvider({ id: "native-p" });
+          api.registerNativeProvider(native);
           api.registerVirtualModel({ provider: "virt", id: "v1" });
+        },
+      },
+    });
+    await loader.requestRun({ trigger: "startup" });
+    expect(names(loader)).toEqual(["native-p"]);
+    expect(loader.getGroups()[0].registrations[0].native).toBe(native);
+    expect(loader.getStatus().skipped).toEqual([{ source: "npm:@x/native", reason: "virtual_model", name: "virt/v1" }]);
+  });
+
+  it("#E49 a native registered after the factory returned is applied without another load and announced", async () => {
+    const pkg = pkgExt("npm:@x/late-native", "@x/late-native");
+    let lateApi: FakeApi | undefined;
+    const { loader, reconcile, broadcast, fake } = makeLoader({
+      extensions: [pkg],
+      configured: [],
+      factories: { [pkg.path]: (api) => void (lateApi = api) },
+    });
+    await loader.requestRun({ trigger: "startup" });
+    expect(names(loader)).toEqual([]);
+    const before = reconcile.mock.calls.length;
+    broadcast.mockClear();
+
+    lateApi!.registerNativeProvider(nativeProvider("native-llm"));
+    expect(names(loader)).toEqual(["native-llm"]);
+    await vi.waitFor(() => expect(broadcast).toHaveBeenCalled());
+    expect(reconcile.mock.calls.length).toBe(before + 1);
+    expect(fake.calls.discover).toHaveLength(1);
+    expect(broadcast).toHaveBeenCalledWith(expect.objectContaining({ type: "package_providers_changed", added: ["native-llm"] }));
+
+    // unregisterProvider deletes from both maps
+    lateApi!.unregisterProvider("native-llm");
+    expect(names(loader)).toEqual([]);
+  });
+
+  it("#E55 a native provider missing a required function is skipped with native_invalid", async () => {
+    const pkg = pkgExt("npm:@x/bad-native", "@x/bad-native");
+    const { streamSimple: _s, ...noStream } = nativeProvider("bad-llm");
+    const { auth: _a, ...noAuth } = nativeProvider("noauth-llm");
+    const { loader } = makeLoader({
+      extensions: [pkg],
+      configured: [],
+      factories: {
+        [pkg.path]: (api) => {
+          api.registerNativeProvider(noStream as never);
+          api.registerNativeProvider(noAuth as never);
+          api.registerNativeProvider({ id: "bare" });
         },
       },
     });
@@ -393,10 +450,23 @@ describe("load + bind", () => {
     expect(names(loader)).toEqual([]);
     expect(loader.getStatus().skipped).toEqual(
       expect.arrayContaining([
-        { source: "npm:@x/native", reason: "native_provider", name: "native-p" },
-        { source: "npm:@x/native", reason: "virtual_model", name: "virt/v1" },
+        { source: "npm:@x/bad-native", reason: "native_invalid", name: "bad-llm" },
+        { source: "npm:@x/bad-native", reason: "native_invalid", name: "noauth-llm" },
+        { source: "npm:@x/bad-native", reason: "native_invalid", name: "bare" },
       ]),
     );
+  });
+
+  it("#E58 a virtual model is not applied and is reported skipped", async () => {
+    const pkg = pkgExt("npm:@x/virt", "@x/virt");
+    const { loader } = makeLoader({
+      extensions: [pkg],
+      configured: [],
+      factories: { [pkg.path]: (api) => api.registerVirtualModel({ provider: "acme-llm", id: "v1" }) },
+    });
+    await loader.requestRun({ trigger: "startup" });
+    expect(names(loader)).toEqual([]);
+    expect(loader.getStatus().skipped).toEqual([{ source: "npm:@x/virt", reason: "virtual_model", name: "acme-llm/v1" }]);
   });
 });
 
@@ -445,22 +515,23 @@ describe("runs", () => {
     await expect(queued).resolves.toBeUndefined();
   });
 
-  it("a native provider re-registered late is listed once in skipped", async () => {
+  it("a native provider re-registered late is listed once (flipped from skipped)", async () => {
     const pkg = pkgExt("npm:@acme/pi-native", "@acme/pi-native");
-    let lateApi: { registerNativeProvider(p: { id: string }): void } | undefined;
+    let lateApi: FakeApi | undefined;
     const { loader } = makeLoader({
       extensions: [pkg],
       configured: [],
       factories: {
         [pkg.path]: async (api) => {
-          api.registerNativeProvider({ id: "native-x" });
+          api.registerNativeProvider(nativeProvider("native-x"));
           lateApi = api;
         },
       },
     });
     await loader.requestRun({ trigger: "startup" });
-    lateApi?.registerNativeProvider({ id: "native-x" });
-    expect(loader.getStatus().skipped.filter((s) => s.name === "native-x")).toHaveLength(1);
+    lateApi?.registerNativeProvider(nativeProvider("native-x"));
+    expect(names(loader).filter((n) => n === "native-x")).toHaveLength(1);
+    expect(loader.getStatus().skipped).toEqual([]);
   });
 
   it("#E20 a never-returning group times out; the next loads; state ready", async () => {
@@ -542,4 +613,106 @@ describe("runs", () => {
     expect(refreshRuntime).toHaveBeenCalledTimes(1);
     expect(reconcile).toHaveBeenCalled();
   });
+});
+
+// ── Real composition (settings-fixes-r2 task 12.16, test-plan #E68) ─────────
+// A fixture registered on the REAL selected pi runtime (the call the loader makes), signed in
+// through POST /api/package-providers/:id/sign-in against that runtime. Catches pi's `adaptOAuth`
+// spread (`{ type: "text", ...prompt }`) and the generic API-key login, which the fake-runtime
+// route tests cannot see. The loader itself is stubbed to the apply states a real run would report.
+// Runs like any L1 test (real pi import ~1 s; no network, HOME is the per-run temp dir).
+describe("real composition: package sign-in on the real selected pi (#E68)", () => {
+  const authFile = path.join(os.homedir(), ".pi", "agent", "auth.json");
+  let savedAuth: string | null = null;
+  beforeEach(() => {
+    fs.mkdirSync(path.dirname(authFile), { recursive: true });
+    try { savedAuth = fs.readFileSync(authFile, "utf8"); } catch { savedAuth = null; }
+    fs.rmSync(authFile, { force: true });
+  });
+  afterEach(async () => {
+    const { abortAllFlows } = await import("../../auth/provider-auth-adapter.js");
+    abortAllFlows();
+    if (savedAuth !== null) fs.writeFileSync(authFile, savedAuth);
+    else fs.rmSync(authFile, { force: true });
+  });
+
+  it("Form A oauth with a secret prompt + apiKey, and a native provider: prompts arrive typed, credentials stored", async () => {
+    const { getServerModelRuntime } = await import("../server-model-runtime.js");
+    const { getFlow } = await import("../../auth/provider-auth-adapter.js");
+    const { registerPackageProvidersRoutes } = await import("../../routes/package-providers-routes.js");
+    const { default: Fastify } = await import("fastify");
+    const { runtime } = (await getServerModelRuntime()) as { runtime: any };
+
+    const model = { id: "m1", name: "M1", reasoning: false, input: ["text"], cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, contextWindow: 1000, maxTokens: 100 };
+    runtime.registerProvider("fixture-llm", {
+      baseUrl: "https://fixture.test/v1",
+      api: "openai-completions",
+      apiKey: "$FIXTURE_LLM_KEY",
+      models: [model],
+      oauth: {
+        name: "Fixture",
+        login: async (cb: any) => {
+          const token = await cb.onPrompt({ type: "secret", message: "Token?" });
+          return { refresh: `r-${token}`, access: "access-1", expires: Date.now() + 3_600_000 };
+        },
+        refreshToken: async (c: any) => c,
+        getApiKey: (c: any) => c.access,
+      },
+    });
+    const native = {
+      id: "native-fixture",
+      name: "Native Fixture",
+      baseUrl: "https://native.test/v1",
+      auth: {
+        oauth: {
+          name: "Native",
+          login: async (i: any) => ({ type: "oauth", refresh: await i.prompt({ type: "manual_code", message: "Paste code" }), access: "n-access", expires: Date.now() + 3_600_000 }),
+          refresh: async (c: any) => c,
+          toAuth: async (c: any) => ({ apiKey: c.access }),
+        },
+      },
+      getModels: () => [{ ...model, id: "n1", provider: "native-fixture", api: "openai-completions", baseUrl: "https://native.test/v1" }],
+      streamSimple: () => ({}),
+    };
+    runtime.registerNativeProvider(native);
+    try {
+      const states = ["fixture-llm", "native-fixture"].map((name) => ({ name, groupId: "npm:@fixture/pkg", applied: true }));
+      const loader = {
+        getGroups: () => [], getApplyStates: async () => states, requestRun: async () => {},
+        getStatus: () => ({ state: "ready" as const, failures: [], skipped: [], timedOut: [] }),
+      };
+      const app = Fastify();
+      registerPackageProvidersRoutes(app, { loader, readAuth: () => JSON.parse(fs.existsSync(authFile) ? fs.readFileSync(authFile, "utf8") : "{}"), env: {}, runtime: async () => runtime });
+      const signIn = async (id: string, method: string) => JSON.parse((await app.inject({ method: "POST", url: `/api/package-providers/${id}/sign-in`, payload: { method } })).body);
+      const answered = async (flowId: string, value: string) => {
+        const flow = getFlow(flowId)!;
+        flow.resolveInput?.(value);
+        await flow.settled;
+        return flow.status;
+      };
+
+      const oauth = await signIn("fixture-llm", "oauth");
+      expect(oauth.pending).toMatchObject({ kind: "secret", message: "Token?" });
+      expect(await answered(oauth.flowId, "tok-1")).toBe("complete");
+      expect(JSON.parse(fs.readFileSync(authFile, "utf8"))["fixture-llm"]).toMatchObject({ type: "oauth", refresh: "r-tok-1" });
+
+      fs.rmSync(authFile, { force: true });
+      const key = await signIn("fixture-llm", "api_key");
+      expect(key.pending).toMatchObject({ kind: "secret", message: "Enter API key" });
+      expect(await answered(key.flowId, "sk-fixture-1")).toBe("complete");
+      expect(JSON.parse(fs.readFileSync(authFile, "utf8"))["fixture-llm"]).toMatchObject({ type: "api_key", key: "sk-fixture-1" });
+
+      const nat = await signIn("native-fixture", "oauth");
+      expect(nat.pending).toMatchObject({ kind: "manual_code" });
+      expect(await answered(nat.flowId, "code-1")).toBe("complete");
+      expect(JSON.parse(fs.readFileSync(authFile, "utf8"))["native-fixture"]).toMatchObject({ type: "oauth", refresh: "code-1" });
+
+      expect(runtime.getModels("fixture-llm").map((m: { id: string }) => m.id)).toEqual(["m1"]);
+      expect(runtime.getModels("native-fixture").map((m: { id: string }) => m.id)).toEqual(["n1"]);
+      await app.close();
+    } finally {
+      runtime.unregisterProvider("fixture-llm");
+      runtime.unregisterProvider("native-fixture");
+    }
+  }, 60_000);
 });

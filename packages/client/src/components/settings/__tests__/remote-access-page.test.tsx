@@ -77,7 +77,7 @@ describe("A3 card states and actions", () => {
 });
 
 describe("A4 a way in expands inline", () => {
-  it("Set up expands the card in place with its steps (no dialog), Collapse folds it, no retired ids", async () => {
+  it("Set up expands the card in place with its steps (no dialog), the header toggle folds it, no retired ids", async () => {
     mockApi({ readiness: [READY("zrok", "not-installed")] });
     await renderPage();
     await waitFor(() => expect(state("public")).toBe("Not set up"));
@@ -85,9 +85,25 @@ describe("A4 a way in expands inline", () => {
     await screen.findByTestId("remote-access-card-public-step-provider");
     expect(screen.queryByRole("dialog")).toBeNull();
     noRetiredIds();
-    fireEvent.click(screen.getByTestId("remote-access-card-public-collapse"));
+    fireEvent.click(screen.getByTestId("remote-access-card-public-toggle"));
     await waitFor(() => expect(screen.queryByTestId("remote-access-card-public-steps")).toBeNull());
     noRetiredIds();
+  });
+});
+
+describe("E31 no Collapse button", () => {
+  it("an expanded card has no -collapse button; the header toggle collapses it", async () => {
+    mockApi({ readiness: [READY("zrok", "not-installed")] });
+    await renderPage();
+    await waitFor(() => expect(state("public")).toBe("Not set up"));
+    fireEvent.click(screen.getByTestId("remote-access-card-public-action"));
+    await screen.findByTestId("remote-access-card-public-step-provider");
+    const toggle = screen.getByTestId("remote-access-card-public-toggle");
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.queryByTestId("remote-access-card-public-collapse")).toBeNull();
+    fireEvent.click(toggle);
+    await waitFor(() => expect(toggle.getAttribute("aria-expanded")).toBe("false"));
+    expect(screen.queryByTestId("remote-access-card-public-step-provider")).toBeNull();
   });
 });
 

@@ -31,6 +31,7 @@ import { AGENT_DIR } from "../pi/pi-resource-activation.js";
 import type {
   PackageGroupSnapshot,
   PackageProviderApplyState,
+  NativeProviderLike,
   PackageProviderConfig,
   PackageProviderSource,
   PackageRegistration,
@@ -190,7 +191,9 @@ interface GroupPlan {
 
 interface GroupState extends GroupPlan {
   registrations: Map<string, PackageProviderConfig>;
-  /** Native providers / virtual models it registered (not applied). */
+  /** Complete provider objects it registered (shape-gated); win over a config of the same id. */
+  natives: Map<string, NativeProviderLike>;
+  /** Invalid native providers / virtual models it registered (not applied). */
   unapplied: PackageLoadSkipped[];
   /** Ever registered a provider → reloaded on every run (D1 reload policy). */
   hasProviders: boolean;
@@ -200,6 +203,25 @@ interface GroupState extends GroupPlan {
 }
 
 const noop = () => {};
+
+/**
+ * Shape gate for a complete provider object (D15). Checks presence and type only; a provider
+ * built against a different AI library copy cannot be detected (`Provider` carries no version).
+ */
+function isNativeProvider(p: unknown): p is NativeProviderLike {
+  const o = p as Record<string, unknown> | null;
+  if (!o || typeof o !== "object") return false;
+  const auth = o.auth as Record<string, unknown> | null | undefined;
+  return (
+    typeof o.id === "string" &&
+    o.id.length > 0 &&
+    !!auth &&
+    typeof auth === "object" &&
+    (auth.oauth != null || auth.apiKey != null) &&
+    typeof o.getModels === "function" &&
+    typeof o.streamSimple === "function"
+  );
+}
 
 function readPackageJson(dir: string | undefined): { name?: string; version?: string } | null {
   if (!dir) return null;
@@ -278,7 +300,12 @@ export class PackageProviderLoader implements PackageProviderSource {
     return [...this.groups.values()].map((g) => ({
       groupId: g.groupId,
       label: g.label,
-      registrations: [...g.registrations].map(([name, config]): PackageRegistration => ({ name, config })),
+      registrations: [
+        ...[...g.registrations]
+          .filter(([name]) => !g.natives.has(name))
+          .map(([name, config]): PackageRegistration => ({ name, config })),
+        ...[...g.natives].map(([name, native]): PackageRegistration => ({ name, config: {}, native })),
+      ],
     }));
   }
 
@@ -435,6 +462,7 @@ export class PackageProviderLoader implements PackageProviderSource {
         this.groups.set(plan.groupId, {
           ...plan,
           registrations: new Map(),
+          natives: new Map(),
           unapplied: [],
           hasProviders: false,
           failed: true,
@@ -469,6 +497,7 @@ export class PackageProviderLoader implements PackageProviderSource {
     const group: GroupState = {
       ...plan,
       registrations: new Map(),
+      natives: new Map(),
       unapplied: [],
       hasProviders: prev?.hasProviders ?? false,
       failed: false,
@@ -476,7 +505,7 @@ export class PackageProviderLoader implements PackageProviderSource {
     for (const r of runtime.pendingProviderRegistrations) group.registrations.set(r.name, r.config);
     for (const n of runtime.pendingNativeProviderRegistrations ?? []) this.recordNative(group, n.provider);
     for (const v of runtime.pendingVirtualModelRegistrations ?? []) this.recordVirtual(group, v.definition);
-    if (group.registrations.size > 0) group.hasProviders = true;
+    if (group.registrations.size > 0 || group.natives.size > 0) group.hasProviders = true;
 
     if (prev?.runtime) this.silence(prev.runtime);
     this.clearRefreshState(prev, group);
@@ -496,11 +525,14 @@ export class PackageProviderLoader implements PackageProviderSource {
       this.afterLateChange();
     };
     runtime.unregisterProvider = (name: string) => {
-      if (!live() || !group.registrations.delete(name)) return;
+      if (!live()) return;
+      // Both maps: a name may be held as a config registration or a complete provider object.
+      const removed = group.registrations.delete(name);
+      if (!group.natives.delete(name) && !removed) return;
       this.afterLateChange();
     };
     runtime.registerNativeProvider = (provider: { id?: string }) => {
-      if (live()) this.recordNative(group, provider);
+      if (live() && this.recordNative(group, provider)) this.afterLateChange();
     };
     runtime.registerVirtualModel = (definition: { provider?: string; id?: string }) => {
       if (live()) this.recordVirtual(group, definition);
@@ -515,8 +547,15 @@ export class PackageProviderLoader implements PackageProviderSource {
     runtime.registerVirtualModel = noop;
   }
 
-  private recordNative(group: GroupState, provider: { id?: string }): void {
-    this.pushUnapplied(group, "native_provider", provider?.id ?? "<unknown>");
+  /** Record a shape-valid native provider (true), else report it `native_invalid` (false). Never throws. */
+  private recordNative(group: GroupState, provider: { id?: string }): boolean {
+    if (!isNativeProvider(provider)) {
+      this.pushUnapplied(group, "native_invalid", typeof provider?.id === "string" ? provider.id : "<unknown>");
+      return false;
+    }
+    group.natives.set(provider.id, provider);
+    group.hasProviders = true;
+    return true;
   }
 
   private recordVirtual(group: GroupState, def: { provider?: string; id?: string }): void {
@@ -524,7 +563,7 @@ export class PackageProviderLoader implements PackageProviderSource {
   }
 
   /** Record a skipped native provider / virtual model once per (reason, name). */
-  private pushUnapplied(group: GroupState, reason: "native_provider" | "virtual_model", name: string): void {
+  private pushUnapplied(group: GroupState, reason: "native_invalid" | "virtual_model", name: string): void {
     if (group.unapplied.some((u) => u.reason === reason && u.name === name)) return;
     group.unapplied.push({ source: group.label, reason, name });
   }
@@ -537,7 +576,7 @@ export class PackageProviderLoader implements PackageProviderSource {
   /** Provider ids whose registration implements `refreshModels`. */
   private refreshableIds(): string[] {
     return this.getGroups().flatMap((g) =>
-      g.registrations.filter((r) => typeof r.config.refreshModels === "function").map((r) => r.name),
+      g.registrations.filter((r) => !r.native && typeof r.config.refreshModels === "function").map((r) => r.name),
     );
   }
 

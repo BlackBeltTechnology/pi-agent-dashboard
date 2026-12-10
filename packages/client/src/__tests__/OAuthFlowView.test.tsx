@@ -8,6 +8,7 @@ import { useUiPrimitive } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { withUiPrimitiveProvider } from "@blackbelt-technology/dashboard-plugin-runtime/test-support";
 import type { UiOAuthFlowViewProps } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/ui-primitives.js";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { ComponentType } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { OAuthFlowView } from "../components/settings/OAuthFlowView.js";
 import { createHostPrimitiveRegistry } from "../lib/plugins/host-primitives.js";
@@ -59,7 +60,64 @@ describe("ui:oauth-flow primitive (E31)", () => {
     expect(container.innerHTML).toBe("");
   });
 
-  it("is registered under ui:oauth-flow at client startup (createHostPrimitiveRegistry, used by main.tsx)", () => {
-    expect(createHostPrimitiveRegistry()._impls.get("ui:oauth-flow")).toBe(OAuthFlowView);
+  it("is registered under ui:oauth-flow at client startup (createHostPrimitiveRegistry, used by main.tsx)", async () => {
+    // The host registers a lazy wrapper (keeps the flow view off the entry chunk; settings-fixes-r2), so assert the
+    // registered primitive renders the OAuthFlowView UI rather than comparing function identity.
+    const Registered = createHostPrimitiveRegistry()._impls.get("ui:oauth-flow") as ComponentType<UiOAuthFlowViewProps>;
+    expect(Registered).toBeTypeOf("function");
+    render(<Registered flow={manualFlow} onSendInput={vi.fn(async () => {})} onCancel={vi.fn()} />);
+    expect(await screen.findByRole("link", { name: /example\.test\/authorize/ })).toBeTruthy();
+    expect(await screen.findByLabelText("Paste the code")).toBeTruthy();
+  });
+});
+
+type FlowStatus = NonNullable<NonNullable<UiOAuthFlowViewProps["flow"]["status"]>>;
+const renderStatus = (over: Partial<FlowStatus>) =>
+  render(
+    <OAuthFlowView
+      flow={{ phase: "waiting", status: { flowId: "f1", provider: "acme-llm", status: "pending", ...over } }}
+      onSendInput={async () => {}}
+      onCancel={() => {}}
+    />,
+  );
+
+describe("OAuthFlowView — secret, instructions, links (F13, X11; settings-fixes-r2 D17)", () => {
+  it("F13: a secret prompt renders a masked, autocomplete-off input; text stays plain", () => {
+    renderStatus({ pending: { kind: "secret", message: "Enter API key" } });
+    const input = screen.getByTestId("dialog-input-field") as HTMLInputElement;
+    expect(input.type).toBe("password");
+    expect(input.getAttribute("autocomplete")).toBe("off");
+    expect(screen.getByLabelText("Enter API key")).toBe(input);
+    cleanup();
+    renderStatus({ pending: { kind: "text", message: "Server" } });
+    expect((screen.getByTestId("dialog-input-field") as HTMLInputElement).type).toBe("text");
+  });
+
+  it("F13: authInstructions and info links are shown", () => {
+    renderStatus({
+      authUrl: "https://a.example/auth",
+      authInstructions: "Approve the request",
+      links: [{ url: "https://docs.example/x", label: "Docs" }],
+      pending: { kind: "manual_code", message: "Paste" },
+    });
+    expect(screen.getByText("Approve the request")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Docs" }).getAttribute("href")).toBe("https://docs.example/x");
+  });
+
+  it("X11: javascript: link is not live; https link is; instructions are literal text", () => {
+    const { container } = renderStatus({
+      authInstructions: "<b>x</b>",
+      links: [
+        { url: "javascript:alert(1)", label: "bad" },
+        { url: "https://ok.example", label: "good" },
+      ],
+      pending: { kind: "manual_code", message: "Paste" },
+    });
+    expect(screen.getByRole("link", { name: "good" }).getAttribute("href")).toBe("https://ok.example");
+    for (const a of Array.from(container.querySelectorAll("a"))) {
+      expect(a.getAttribute("href") ?? "").not.toMatch(/^javascript:/i);
+    }
+    expect(screen.getByText("<b>x</b>")).toBeTruthy();
+    expect(container.querySelector("b")).toBeNull();
   });
 });
