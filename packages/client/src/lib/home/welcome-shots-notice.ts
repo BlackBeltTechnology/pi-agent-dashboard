@@ -40,6 +40,12 @@ export function describeRefreshResult(t: typeof Translate, r: WelcomeShotsRefres
       return t("homeFrame.shots.busy", undefined, "A screenshot refresh is already running.");
     case "runner-missing":
       return t("homeFrame.shots.runnerMissing", undefined, "This build cannot capture screenshots. The shipped screenshots stay.");
+    case "auth-refused":
+      return t(
+        "homeFrame.shots.authRefused",
+        undefined,
+        "Screenshots cannot be refreshed: the dashboard did not admit the capture browser (local proof was refused). The shipped screenshots stay.",
+      );
     case "timeout":
       return t("homeFrame.shots.timeout", undefined, "Refreshing took too long and was stopped. Screenshots not yet replaced stay as shipped.");
     default:

@@ -21,6 +21,8 @@ export interface WelcomeShotsRouteDeps {
   networkGuard: NetworkGuard;
   /** The dashboard's own HTTP port: the capture runs against it. */
   port: () => number;
+  /** Mints a single-use local-proof code for the capture child (`LocalProofCodeStore.mint`); absent → the child gets none. */
+  mintLocalProofCode?: () => string;
   /** Test seam: directories (default = the shipped dir + `~/.pi/dashboard/welcome`). */
   dirs?: Partial<ShotDirs>;
   /** Test seam: shorten the capture timeout. */
@@ -44,6 +46,7 @@ export function registerWelcomeShotsRoutes(fastify: FastifyInstance, deps: Welco
       const data = await refreshWelcomeShots({
         lang,
         port: deps.port(),
+        ...(deps.mintLocalProofCode ? { localProofCode: deps.mintLocalProofCode() } : {}),
         ...deps.dirs,
         ...(deps.timeoutMs !== undefined ? { timeoutMs: deps.timeoutMs } : {}),
       });

@@ -193,6 +193,11 @@ export interface CaptureOptions {
   summaryFile: string | undefined;
   /** Report the usable browser driver as JSON and exit. */
   detect: boolean;
+  /**
+   * Runtime mode only: a single-use dashboard local-proof code (`POST /api/local-proof`), redeemed once before the
+   * first navigation so a `requireLocalProof` dashboard admits the capture browser. Never logged or echoed.
+   */
+  localProofCode?: string | undefined;
 }
 
 /** Everything `parseCaptureArgs` reads from the outside world, injectable for tests. */
@@ -310,5 +315,7 @@ export function parseCaptureArgs(argv: readonly string[], env: CaptureEnv): Capt
     json: argv.includes("--json"),
     summaryFile: flagValue(argv, "--summary"),
     detect,
+    // `=` form only (the server passes it that way): a base64url code may start with `--`, which `flagValue` reads as a flag.
+    localProofCode: argv.find((a) => a.startsWith("--local-proof-code="))?.slice("--local-proof-code=".length) || undefined,
   };
 }

@@ -18,7 +18,7 @@ export interface WelcomeShotFailure {
 export type WelcomeShotsRefreshResult =
   | { ok: true; lang: WelcomeLang; produced: number; skipped: number; failed: number; failures: WelcomeShotFailure[] }
   | { ok: false; code: "no-driver"; message: string; agentBrowser: boolean }
-  | { ok: false; code: "busy" | "not-installed" | "runner-missing" | "timeout" | "failed"; message: string };
+  | { ok: false; code: "busy" | "not-installed" | "runner-missing" | "timeout" | "auth-refused" | "failed"; message: string };
 
 export type WelcomeShotsResetResult =
   | { ok: true; restored: boolean; files: number }

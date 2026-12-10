@@ -30,6 +30,7 @@ describe("describeRefreshResult", () => {
     expect(describeRefreshResult(t, { ok: false, code: "busy", message: "m" })).toMatch(/already running/);
     expect(describeRefreshResult(t, { ok: false, code: "runner-missing", message: "m" })).toMatch(/cannot capture/);
     expect(describeRefreshResult(t, { ok: false, code: "timeout", message: "m" })).toMatch(/too long/);
+    expect(describeRefreshResult(t, { ok: false, code: "auth-refused", message: "m" })).toMatch(/did not admit the capture browser.*shipped screenshots stay/);
     expect(describeRefreshResult(t, { ok: false, code: "failed", message: "boom" })).toBe("Screenshots could not be refreshed: boom");
     expect(describeRefreshResult(t, { ok: false, code: "not-installed", message: "no tutorial" })).toMatch(/no tutorial/);
   });

@@ -7,7 +7,9 @@
  * the server process never loads a browser driver, a hung browser is killed on a timeout, stdout/stderr are
  * bounded, and the child gets an allowlisted environment (no dashboard secrets). The runner detects its own driver
  * (Playwright + Chromium) and answers a structured `no-driver` result (never a crash) when it is missing, in which
- * case the shipped figures simply stay. Masks are enforced by the runner for every capture; the results stay in the
+ * case the shipped figures simply stay. Under the default `requireLocalProof` posture the caller passes a single-use
+ * local-proof code (`localProofCode`, minted server-side by the route) that the runner redeems before its first
+ * navigation; a refused / missing proof is the typed `auth-refused` result, never a silent `produced: 0`. Masks are enforced by the runner for every capture; the results stay in the
  * user's own welcome dir (served only through the guarded `/api/home/:dirId/*` route).
  *
  * Reset replaces `shots/` with the shipped copy (tmp sibling + rename; no shipped shots → `shots/` removed, figures
@@ -125,12 +127,36 @@ function lastJsonLine(stdout: string): Record<string, unknown> | null {
   }
 }
 
+/** Turn the child's outcome into a result the UI can show; every returned string passes through `scrub`. */
+function interpretOutcome(r: ChildOutcome, lang: WelcomeLang, scrub: (text: string) => string): RefreshResult {
+  if (r.timedOut) return { ok: false, code: "timeout", message: "Capturing took too long and was stopped; the shipped figures are unchanged where no new file was written." };
+  if (r.overflow) return { ok: false, code: "failed", message: "The capture runner produced runaway output and was stopped." };
+  const json = lastJsonLine(r.stdout);
+  if (json?.ok === false && json.code === "no-driver") {
+    return { ok: false, code: "no-driver", message: scrub(String(json.message ?? "No browser driver is available.")), agentBrowser: json.agentBrowser === true };
+  }
+  if (json?.ok === false && json.code === "auth-refused") {
+    return { ok: false, code: "auth-refused", message: scrub(String(json.message ?? "The dashboard refused the capture browser.")).slice(0, 300) };
+  }
+  if (json?.ok === true && Array.isArray(json.results)) {
+    const results = json.results as Array<Record<string, unknown>>;
+    const failures = results
+      .filter((x) => x.status === "failed")
+      .slice(0, 5)
+      .map((x) => ({ id: String(x.id), mode: String(x.mode), error: scrub(String(x.error ?? "")).slice(0, 200) }));
+    const count = (s: string) => results.filter((x) => x.status === s).length;
+    return { ok: true, lang, produced: count("produced"), skipped: count("skipped"), failed: count("failed"), failures };
+  }
+  const detail = scrub(r.stderrTail).trim().split("\n").pop() ?? "";
+  return { ok: false, code: "failed", message: `The capture runner failed${r.code === null ? "" : ` (exit ${r.code})`}${detail ? `: ${detail.slice(0, 300)}` : ""}.` };
+}
+
 /**
  * Capture the tutorial's screenshots from this server for one language (light + dark).
  * Never throws; every outcome is a result the UI can show.
  */
 export async function refreshWelcomeShots(
-  opts: { lang: WelcomeLang; port: number; timeoutMs?: number } & Partial<ShotDirs>,
+  opts: { lang: WelcomeLang; port: number; timeoutMs?: number; localProofCode?: string } & Partial<ShotDirs>,
 ): Promise<RefreshResult> {
   const { shippedDir, welcomeDir } = { ...defaultShotDirs(), ...opts };
   if (busy) return { ok: false, code: "busy", message: "A screenshot refresh or reset is already running." };
@@ -142,24 +168,13 @@ export async function refreshWelcomeShots(
   busy = true;
   try {
     const args = ["--runtime", "--json", "--port", String(opts.port), "--out", path.join(welcomeDir, "shots"), "--langs", opts.lang];
+    // A single-use local-proof code (60 s TTL) so the capture browser is admitted under `requireLocalProof`. A CLI arg,
+    // not env (the allowlisted env stays secret-free); `=` form because a base64url code may start with `-`.
+    if (opts.localProofCode) args.push(`--local-proof-code=${opts.localProofCode}`);
+    // Defence in depth: the code never reaches a returned message, failure line or log, whatever the child echoed.
+    const scrub = (text: string): string => (opts.localProofCode ? text.split(opts.localProofCode).join("[redacted]") : text);
     const r = await runChild(runner, args, welcomeDir, opts.timeoutMs ?? REFRESH_TIMEOUT_MS);
-    if (r.timedOut) return { ok: false, code: "timeout", message: "Capturing took too long and was stopped; the shipped figures are unchanged where no new file was written." };
-    if (r.overflow) return { ok: false, code: "failed", message: "The capture runner produced runaway output and was stopped." };
-    const json = lastJsonLine(r.stdout);
-    if (json?.ok === false && json.code === "no-driver") {
-      return { ok: false, code: "no-driver", message: String(json.message ?? "No browser driver is available."), agentBrowser: json.agentBrowser === true };
-    }
-    if (json?.ok === true && Array.isArray(json.results)) {
-      const results = json.results as Array<Record<string, unknown>>;
-      const failures = results
-        .filter((x) => x.status === "failed")
-        .slice(0, 5)
-        .map((x) => ({ id: String(x.id), mode: String(x.mode), error: String(x.error ?? "").slice(0, 200) }));
-      const count = (s: string) => results.filter((x) => x.status === s).length;
-      return { ok: true, lang: opts.lang, produced: count("produced"), skipped: count("skipped"), failed: count("failed"), failures };
-    }
-    const detail = r.stderrTail.trim().split("\n").pop() ?? "";
-    return { ok: false, code: "failed", message: `The capture runner failed${r.code === null ? "" : ` (exit ${r.code})`}${detail ? `: ${detail.slice(0, 300)}` : ""}.` };
+    return interpretOutcome(r, opts.lang, scrub);
   } finally {
     busy = false;
   }

@@ -5,18 +5,21 @@
  *
  *   npm run capture:welcome -- [--base <url>|--port <n>] [--out <dir>] [--langs en,hu|all] [--modes light,dark]
  *                              [--only id,id] [--project <cwd>] [--anchor <iso|ms>] [--summary <file>] [--json]
+ *                              [--runtime --local-proof-code=<code>]
  *   npm run capture:welcome -- --detect            # is a browser driver usable? (JSON, exit 0 | 3)
  *
  * Dev / CI: the dashboard is the docker test harness seeded by `seed-welcome.mjs` (`orchestrate.mjs` does the
  * whole lifecycle); the port is read from `.pi-test-harness.json` (`dashboardPort`), never hardcoded.
  * Runtime (`--runtime`, spawned by the server's "Refresh screenshots"): the same manifest against the user's own
  * server; entries that need the fixture project are skipped; the driver is detected, and its absence is a
- * structured result (`{ok:false, code:"no-driver", …}`), never a crash. `build-welcome.mjs` bundles this file
- * to `welcome/capture/run.mjs` in the server package.
+ * structured result (`{ok:false, code:"no-driver", …}`), never a crash. The server also passes a single-use
+ * `--local-proof-code=<code>`: it is redeemed once before the first navigation so a default (`requireLocalProof`)
+ * dashboard admits the browser; a refused / missing proof is `{ok:false, code:"auth-refused", …}` before any shot.
+ * `build-welcome.mjs` bundles this file to `welcome/capture/run.mjs` in the server package.
  *
  * Determinism: fixed page clock (`page.clock.setFixedTime`), `animations: "disabled"`, reduced motion, DPR 1,
  * UTC, theme + language set by an init script before load, scrollbars/caret hidden, fonts awaited, masks applied
- * to every capture, network stubs from the manifest. Exit codes: 0 ok · 1 some shots failed · 2 usage · 3 no driver.
+ * to every capture, network stubs from the manifest. Exit codes: 0 ok · 1 some shots failed · 2 usage · 3 no driver · 4 auth refused.
  *
  * See change: add-welcome-tutorial (tasks 5.5, 5.8).
  */
@@ -25,7 +28,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import type { Browser, BrowserContext, Page } from "playwright";
+import type { APIRequestContext, Browser, BrowserContext, Page } from "playwright";
 import {
   type CaptureEnv,
   type CaptureOptions,
@@ -144,10 +147,11 @@ export async function detectDriver(): Promise<DriverStatus> {
 
 // ── capture ─────────────────────────────────────────────────────────────────
 
-async function loadedPlugins(baseUrl: string): Promise<Set<string> | null> {
+/** Through the admitted context's request API (carries the proof cookie), never a bare cookie-less `fetch`. */
+async function loadedPlugins(baseUrl: string, request: APIRequestContext): Promise<Set<string> | null> {
   try {
-    const res = await fetch(`${baseUrl}/api/plugins`, { signal: AbortSignal.timeout(10_000) });
-    if (!res.ok) return null;
+    const res = await request.get(`${baseUrl}/api/plugins`, { timeout: 10_000 });
+    if (!res.ok()) return null;
     const body = (await res.json()) as { plugins?: Array<{ id?: string; status?: { loaded?: boolean } }> };
     if (!Array.isArray(body.plugins)) return null;
     return new Set(body.plugins.filter((p) => p.status?.loaded && p.id).map((p) => p.id as string));
@@ -218,7 +222,70 @@ async function captureOne(
 
 export type CaptureOutcome =
   | { ok: true; summary: CaptureSummary }
-  | { ok: false; code: "no-driver"; message: string; agentBrowser: boolean };
+  | { ok: false; code: "no-driver"; message: string; agentBrowser: boolean }
+  | { ok: false; code: "auth-refused"; message: string };
+
+type StorageCookies = Parameters<BrowserContext["addCookies"]>[0];
+type Admission = { ok: true; cookies: StorageCookies; plugins: Set<string> | null } | { ok: false; message: string };
+
+/**
+ * Prove the capture browser is admitted BEFORE any shot navigation. A `requireLocalProof` dashboard (the default
+ * posture) serves its shell to anyone but refuses the data calls of a cookie-less browser, so every capture would
+ * burn its anchor timeout and the run would end `{ok:true, produced:0}`. With a code (runtime mode) it is redeemed
+ * ONCE at `/auth/local-proof` (single use) and the resulting `pi_dash_local` cookie is returned for every capture
+ * context. The dashboard's own verdict decides: `GET /api/health` carries `localProof` / `networkAccess` exactly
+ * when THIS caller would be refused. An unreachable / unparseable health answer is "unknown" and proceeds (the
+ * docker harness and stub servers answer neither). The code is never logged or placed in a message.
+ */
+async function admit(browser: Browser, opts: CaptureOptions, log: (line: string) => void): Promise<Admission> {
+  const ctx = await browser.newContext();
+  try {
+    if (opts.localProofCode) {
+      let status: number | null = null;
+      try {
+        const res = await ctx.request.get(`${opts.baseUrl}/auth/local-proof?code=${encodeURIComponent(opts.localProofCode)}`, {
+          maxRedirects: 0,
+          failOnStatusCode: false,
+          timeout: 10_000,
+        });
+        status = res.status();
+      } catch {
+        // unreachable: reported below without the transport error (it would echo the URL, hence the code)
+      }
+      if (status !== 302) {
+        return {
+          ok: false,
+          message:
+            status === null
+              ? "The dashboard could not be reached to redeem the local-proof code."
+              : `The dashboard rejected the local-proof code (HTTP ${status}): it is spent, expired or not valid for this server.`,
+        };
+      }
+      log("local-proof: code redeemed");
+    }
+    try {
+      const res = await ctx.request.get(`${opts.baseUrl}/api/health`, { timeout: 10_000 });
+      const health = res.ok() ? ((await res.json()) as { localProof?: unknown; networkAccess?: unknown }) : null;
+      if (health?.localProof !== undefined) {
+        return {
+          ok: false,
+          message: opts.localProofCode
+            ? "The dashboard still requires local proof (requireLocalProof) after the local-proof code was redeemed."
+            : "The dashboard requires local proof (requireLocalProof) and this capture was not given a valid local-proof code.",
+        };
+      }
+      if (health?.networkAccess !== undefined) {
+        return { ok: false, message: "The dashboard's network guard refused the capture browser (network_not_allowed)." };
+      }
+    } catch {
+      // health unknown: proceed, as before
+    }
+    const plugins = await loadedPlugins(opts.baseUrl, ctx.request);
+    return { ok: true, cookies: await ctx.cookies(), plugins };
+  } finally {
+    await ctx.close().catch(() => {});
+  }
+}
 
 /** Run the plan. A failed shot never stops the run (and never replaces its previous file). */
 /** Test seam: shorten the anchor wait so a missing anchor fails fast. */
@@ -231,7 +298,9 @@ export async function runCapture(opts: CaptureOptions, log: (line: string) => vo
   if (!got.ok) return got.status;
   const { browser } = got;
   try {
-    const plugins = await loadedPlugins(opts.baseUrl);
+    const admission = await admit(browser, opts, log);
+    if (!admission.ok) return { ok: false, code: "auth-refused", message: admission.message };
+    const { plugins, cookies } = admission;
     if (plugins === null) log(`warning: ${opts.baseUrl}/api/plugins unavailable; not skipping plugin-gated shots`);
     const { jobs, skipped } = planCaptures({ langs: opts.langs, modes: opts.modes, only: opts.only, project: opts.project, loadedPlugins: plugins });
     const results: ShotResult[] = skipped.map((s) => ({ id: s.id, lang: s.lang, mode: s.mode, status: "skipped", reason: s.reason, detail: s.detail }));
@@ -246,6 +315,7 @@ export async function runCapture(opts: CaptureOptions, log: (line: string) => vo
         timezoneId: "UTC",
         serviceWorkers: "block",
       });
+      if (cookies.length > 0) await context.addCookies(cookies);
       await context.addInitScript(
         (arg: { theme: string; lang: string }) => {
           try {
@@ -290,6 +360,9 @@ export function defaultCaptureEnv(): CaptureEnv {
   };
 }
 
+/** Exit code of a refused / driver-less run: 3 no driver, 4 auth refused. */
+const failureExit = (outcome: Exclude<CaptureOutcome, { ok: true }>): number => (outcome.code === "auth-refused" ? 4 : 3);
+
 export async function main(argv: readonly string[]): Promise<number> {
   const out = (line: string) => process.stdout.write(`${line}\n`);
   const err = (line: string) => process.stderr.write(`${line}\n`);
@@ -313,7 +386,7 @@ export async function main(argv: readonly string[]): Promise<number> {
   if (!outcome.ok) {
     if (opts.json) out(JSON.stringify(outcome));
     else err(`capture:welcome: ${outcome.message}`);
-    return 3;
+    return failureExit(outcome);
   }
   for (const line of summaryLines(outcome.summary)) human(line);
   const json = JSON.stringify({ ok: true, ...outcome.summary });

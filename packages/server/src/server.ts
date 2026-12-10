@@ -3186,7 +3186,7 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
     isWelcomeDir: (cwd) => isWelcomeDir(cwd),
   });
   // Tutorial "Refresh screenshots" / "Reset to shipped" (child-process capture against this server). See change: add-welcome-tutorial.
-  registerWelcomeShotsRoutes(fastify, { networkGuard, port: () => config.port });
+  registerWelcomeShotsRoutes(fastify, { networkGuard, port: () => config.port, mintLocalProofCode: () => localProofCodes.mint() });
   // Folder project identity (declared file + plugin marker rules). Rules come
   // only from plugins that are loaded + enabled + fixture-allowed, read per
   // request. See change: add-project-scoped-apps.

@@ -93,6 +93,42 @@ describe("refreshWelcomeShots", () => {
     });
   });
 
+  it("hands the child the local-proof code as one `--local-proof-code=` arg (never env), absent when none is given", async () => {
+    process.env.PI_LOCAL_PROOF_TEST = "x";
+    try {
+      const dirs = setup();
+      const probe = join(dirs.welcomeDir, "proof.json");
+      put(join(dirs.shippedDir, "capture", "run.mjs"), `import { writeFileSync } from "node:fs"; writeFileSync(${JSON.stringify(probe)}, JSON.stringify({ argv: process.argv.slice(2), env: JSON.stringify(process.env) })); process.stdout.write(JSON.stringify({ ok: true, results: [] }));`);
+      // a base64url code may start with `-` / `--`: the `=` form keeps it one argument
+      await refreshWelcomeShots({ ...dirs, lang: "en", port: 1, localProofCode: "--Zz9_-code" });
+      const seen = JSON.parse(readFileSync(probe, "utf8")) as { argv: string[]; env: string };
+      expect(seen.argv.slice(-1)).toEqual(["--local-proof-code=--Zz9_-code"]);
+      expect(seen.env).not.toContain("Zz9_-code");
+      await refreshWelcomeShots({ ...dirs, lang: "en", port: 1 });
+      expect(JSON.parse(readFileSync(probe, "utf8")).argv.join(" ")).not.toContain("local-proof-code");
+    } finally {
+      delete process.env.PI_LOCAL_PROOF_TEST;
+    }
+  });
+
+  it("maps the runner's typed `auth-refused` outcome to a result, scrubbing the code from every returned string", async () => {
+    const code = "SECRETcode123";
+    const dirs = setup(`process.stdout.write(JSON.stringify({ ok: false, code: "auth-refused", message: "refused ${code} by the dashboard" }) + "\\n"); process.exit(4);`);
+    const r = await refreshWelcomeShots({ ...dirs, lang: "en", port: 1, localProofCode: code });
+    expect(r).toEqual({ ok: false, code: "auth-refused", message: "refused [redacted] by the dashboard" });
+  });
+
+  it("never leaks the code through failure lines or the stderr tail", async () => {
+    const code = "SECRETcode123";
+    const failed = setup(`process.stdout.write(JSON.stringify({ ok: true, results: [{ id: "a", mode: "dark", status: "failed", error: "goto http://x/auth/local-proof?code=${code} failed" }] }));`);
+    const r1 = await refreshWelcomeShots({ ...failed, lang: "en", port: 1, localProofCode: code });
+    expect(JSON.stringify(r1)).not.toContain(code);
+    const crashed = setup(`console.error("bad arg --local-proof-code=${code}"); process.exit(9);`);
+    const r2 = await refreshWelcomeShots({ ...crashed, lang: "en", port: 1, localProofCode: code });
+    expect(JSON.stringify(r2)).not.toContain(code);
+    expect(r2).toMatchObject({ ok: false, code: "failed" });
+  });
+
   it("a crashing runner is a `failed` result with the last stderr line, not an exception", async () => {
     const dirs = setup(`console.error("boom: cannot launch"); process.exit(7);`);
     const r = await refreshWelcomeShots({ ...dirs, lang: "en", port: 1 });

@@ -4040,6 +4040,7 @@ export const zhCNCatalog: Record<string, string> = {
   "homeFrame.shots.noDriverAgentBrowser": "无法刷新截图：已安装 agent-browser，但刷新需要带 Chromium 的 Playwright（npx playwright install chromium）。将保留随附的截图。",
   "homeFrame.shots.busy": "截图刷新已在进行中。",
   "homeFrame.shots.runnerMissing": "此版本无法截取截图。将保留随附的截图。",
+  "homeFrame.shots.authRefused": "无法刷新截图：仪表板未允许截图浏览器访问（本地验证被拒绝）。将保留随附的截图。",
   "homeFrame.shots.timeout": "刷新耗时过长，已停止。尚未替换的截图保持随附状态。",
   "homeFrame.shots.failed": "无法刷新截图：{message}",
   "homeFrame.shots.resetDone": "已恢复随附的截图（{files} 个文件）。",

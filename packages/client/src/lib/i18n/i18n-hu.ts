@@ -4038,6 +4038,7 @@ export const huCatalog: Record<string, string> = {
   "homeFrame.shots.noDriverAgentBrowser": "A képernyőképek nem frissíthetők: az agent-browser telepítve van, de a frissítéshez Playwright és Chromium kell (npx playwright install chromium). A mellékelt képernyőképek maradnak.",
   "homeFrame.shots.busy": "Már fut egy képernyőkép-frissítés.",
   "homeFrame.shots.runnerMissing": "Ez a build nem tud képernyőképeket készíteni. A mellékelt képernyőképek maradnak.",
+  "homeFrame.shots.authRefused": "A képernyőképek nem frissíthetők: a dashboard nem engedte be a rögzítő böngészőt (a helyi igazolást elutasította). A mellékelt képernyőképek maradnak.",
   "homeFrame.shots.timeout": "A frissítés túl sokáig tartott, ezért leállt. A még le nem cserélt képernyőképek a mellékelt állapotban maradnak.",
   "homeFrame.shots.failed": "A képernyőképeket nem sikerült frissíteni: {message}",
   "homeFrame.shots.resetDone": "A mellékelt képernyőképek visszaállítva ({files} fájl).",

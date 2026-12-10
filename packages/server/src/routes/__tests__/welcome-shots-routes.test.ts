@@ -3,7 +3,7 @@
  * The capture itself is covered in `welcome/__tests__/shot-refresh.test.ts` (stub runner).
  * See change: add-welcome-tutorial (task 5.8).
  */
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import Fastify, { type FastifyInstance } from "fastify";
@@ -24,7 +24,7 @@ function put(file: string, content: string): void {
   writeFileSync(file, content);
 }
 
-function build(runner?: string, guard: () => Promise<unknown> = async () => {}) {
+function build(runner?: string, guard: () => Promise<unknown> = async () => {}, mintLocalProofCode?: () => string) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "welcome-shots-routes-")));
   roots.push(root);
   const dirs = { shippedDir: join(root, "shipped"), welcomeDir: join(root, "welcome") };
@@ -33,7 +33,7 @@ function build(runner?: string, guard: () => Promise<unknown> = async () => {}) 
   put(join(dirs.shippedDir, "shots", "en", "dark", "a.webp"), "shipped");
   const app = Fastify();
   apps.push(app);
-  registerWelcomeShotsRoutes(app, { networkGuard: guard as never, port: () => 4321, dirs, timeoutMs: 10_000 });
+  registerWelcomeShotsRoutes(app, { networkGuard: guard as never, port: () => 4321, dirs, timeoutMs: 10_000, ...(mintLocalProofCode ? { mintLocalProofCode } : {}) });
   return { app, dirs };
 }
 
@@ -51,6 +51,28 @@ describe("POST /api/welcome-shots/refresh", () => {
     const res = await app.inject({ method: "POST", url: "/api/welcome-shots/refresh", payload: { lang: "hu" } });
     expect(res.statusCode).toBe(200);
     expect(res.json().data).toMatchObject({ ok: false, code: "no-driver" });
+  });
+
+  it("mints a fresh single-use local-proof code per refresh and hands it to the runner (not in the reply)", async () => {
+    const mint = vi.fn().mockReturnValueOnce("code-one").mockReturnValueOnce("code-two");
+    const { app, dirs } = build(
+      `import { writeFileSync } from "node:fs"; writeFileSync(process.cwd() + "/argv.txt", process.argv.slice(2).join(" ")); process.stdout.write(JSON.stringify({ ok: true, results: [] }));`,
+      undefined,
+      mint,
+    );
+    const first = await app.inject({ method: "POST", url: "/api/welcome-shots/refresh" });
+    expect(readFileSync(join(dirs.welcomeDir, "argv.txt"), "utf8")).toContain("--local-proof-code=code-one");
+    await app.inject({ method: "POST", url: "/api/welcome-shots/refresh" });
+    expect(readFileSync(join(dirs.welcomeDir, "argv.txt"), "utf8")).toContain("--local-proof-code=code-two");
+    expect(mint).toHaveBeenCalledTimes(2);
+    expect(first.body).not.toContain("code-one");
+  });
+
+  it("a runner that reports auth-refused is a 200 with a typed code the client turns into a notice", async () => {
+    const { app } = build(`process.stdout.write(JSON.stringify({ ok: false, code: "auth-refused", message: "no proof" })); process.exit(4);`);
+    const res = await app.inject({ method: "POST", url: "/api/welcome-shots/refresh" });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().data).toEqual({ ok: false, code: "auth-refused", message: "no proof" });
   });
 
   it("rejects a language outside the shipped set (never reaches the child)", async () => {
