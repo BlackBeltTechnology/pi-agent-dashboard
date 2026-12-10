@@ -13,7 +13,7 @@ import { calculateContextTokens } from "@earendil-works/pi-coding-agent";
 import { vi } from "vitest";
 import { fauxAssistantMessage, fauxToolCall, type Harness, startHarness } from "../../../__tests__/helpers/agent-session.js";
 import { type ChassisHook, registerConsumer, unregisterConsumers } from "../../../chassis.js";
-import { createKernel } from "../../../extension.js";
+import { createKernel } from "../../../kernel.js";
 import { REGISTRY_KEY } from "../../../registry.js";
 import { registerBeforeCompactHook } from "../../hooks/before-compact.js";
 import { registerCompactFailedHook } from "../../hooks/compact-failed.js";

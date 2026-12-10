@@ -6,7 +6,7 @@
 // See change: context-manager-kernel (task 5.1a).
 import { afterEach, describe, expect, it } from "vitest";
 import { bindConsumers, type Consumer } from "../chassis.js";
-import { createKernel } from "../extension.js";
+import { createKernel } from "../kernel.js";
 import { fauxAssistantMessage, fauxToolCall, type Harness, startHarness } from "./helpers/agent-session.js";
 import { binder, kernelExtension, useKernelEnv } from "./helpers/chassis-fixtures.js";
 import { createFakePi, type FakeExtension } from "./helpers/fake-pi.js";

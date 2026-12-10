@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createKernel } from "../extension.js";
+import { createKernel } from "../kernel.js";
 import { bothOrders, createFakePi, type FakeExtension, fromPiFactory } from "./helpers/fake-pi.js";
 
 let home: string;

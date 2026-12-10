@@ -295,12 +295,26 @@ async function run(hook: ChassisHook, mine: Entry | undefined, entries: readonly
   return result ?? dispatched;
 }
 
+/** Runs after the gate and the kernel's own handler, outside the gate, whatever the state (the skills bodies). `active` is the gate's verdict. */
+export type AfterHook = (hook: ChassisHook, event: ChassisEvent, ctx: KernelCtx, active: boolean) => unknown | Promise<unknown>;
+
+/** Fail-open like a consumer: a throw is warned once per session and hook, never propagated. */
+async function callAfter(after: AfterHook, hook: ChassisHook, event: ChassisEvent, ctx: KernelCtx, active: boolean): Promise<unknown> {
+  try {
+    return await after(hook, event, ctx, active);
+  } catch (err) {
+    console.warn(`[context-manager] ${hook} after-hook failed: ${err instanceof Error ? err.message : String(err)}`);
+    return undefined;
+  }
+}
+
 /** One `pi.on` per hook of `CHASSIS_HOOKS`. `onShutdown` runs (and is awaited) after a `session_shutdown` dispatch, whatever the state. */
 export function registerChassis(
   pi: { on: (event: string, handler: (event: never, ctx: never) => unknown) => void },
   gate: ChassisGate,
   onShutdown?: (sessionManager: object) => void | Promise<void>,
   own: OwnHandlers = {},
+  after?: AfterHook,
 ): void {
   for (const hook of CHASSIS_HOOKS) {
     const fn = own[hook];
@@ -308,7 +322,9 @@ export function registerChassis(
     pi.on(hook, (async (event: ChassisEvent, ctx: KernelCtx) => {
       const active = gate(hook, event, ctx);
       try {
-        return active ? await run(hook, mine, entriesFor(ctx.sessionManager, hook), event, ctx) : undefined;
+        const result = active ? await run(hook, mine, entriesFor(ctx.sessionManager, hook), event, ctx) : undefined;
+        const extra = after ? await callAfter(after, hook, event, ctx, active) : undefined;
+        return result ?? extra;
       } finally {
         if (hook === "session_shutdown") {
           stores.delete(ctx.sessionManager);

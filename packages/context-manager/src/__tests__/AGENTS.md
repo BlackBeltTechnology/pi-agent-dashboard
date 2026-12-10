@@ -95,3 +95,6 @@ Vitest for the kernel. Harnesses in `helpers/` (own `AGENTS.md`). See change: co
 | `worker-only.test.ts` | Worker-only kernel retrieval (E42): `KB_QUERY_WORKER=0` and a `workerUrl` that fails to load: every scope… → see `worker-only.test.ts.AGENTS.md` |
 | `skills-rank.test.ts` | Ranker (E27/E29/E30): release-cut found for a version-bump query, Unicode tokenizer, body fallback with empty descriptions, empty query, `bodySnippet` cache. |
 | `skills-rank.perf.budget.test.ts` | Ranking budget (P1): 200 queries on a 500-skill catalogue, p95 ≤ 25 ms; runs only with `RUN_BUDGET_TESTS=1`. |
+| `skills-entry.test.ts` | Entry factory (E7): kernel × skills on/off with a recording pi; module-graph probe proves skills-only mode loads no kernel module. |
+| `skills-default-off.contract.test.ts` | Default-off contract (E3): real pi SDK + stub model; session with the package equals one without (system, tools, messages). |
+
