@@ -61,7 +61,7 @@ export const FEATURES: FeatureNode[] = [
     shots: [
       page("settings-pi-settings", "/settings/pi", ["settings:pi-settings"]),
       page("settings-instructions", "/settings/agent-instructions", ["settings:instructions"]),
-      page("settings-library", "/settings/library/skills", ["settings:prompts", "settings:agents", "settings:themes"]),
+      page("settings-library", "/settings/library/skills", ["settings:prompts", "settings:agents", "settings:themes", "plugin-page:skill-search-settings-plugin"]),
     ],
   },
   {

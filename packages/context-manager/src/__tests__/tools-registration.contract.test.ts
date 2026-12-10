@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createKernel } from "../extension.js";
+import { createKernel } from "../kernel.js";
 import { fauxAssistantMessage, type Harness, startHarness } from "./helpers/agent-session.js";
 import { writeOldPackage } from "./helpers/old-package.js";
 

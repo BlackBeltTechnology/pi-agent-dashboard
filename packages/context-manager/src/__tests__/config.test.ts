@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from "vitest";
-import { resetConfigWarnings, resolveEnabled } from "../config.js";
+import { DEFAULT_PINNED, resetConfigWarnings, resolveEnabled, resolveSkills } from "../config.js";
 
 type Env = "1" | "0" | "yes" | undefined;
 type File = "true" | "false" | "malformed" | "absent";
@@ -100,5 +100,78 @@ describe("flag precedence (E1)", () => {
   it("the default is off", () => {
     expect(resolveEnabled(project)).toBe(false);
     expect(warn).not.toHaveBeenCalled();
+  });
+});
+
+// Skills settings resolution (test-plan #E1, #E2, #E5, #E6, #X4).
+// See change: add-context-manager-skill-search (group 1).
+describe("resolveSkills", () => {
+  let prevSkillsEnv: string | undefined;
+  beforeEach(() => {
+    prevSkillsEnv = process.env.PI_CONTEXT_MANAGER_SKILLS;
+    delete process.env.PI_CONTEXT_MANAGER_SKILLS;
+  });
+  afterEach(() => {
+    if (prevSkillsEnv === undefined) delete process.env.PI_CONTEXT_MANAGER_SKILLS;
+    else process.env.PI_CONTEXT_MANAGER_SKILLS = prevSkillsEnv;
+  });
+  const writeRaw = (dir: string, body: string): void => {
+    mkdirSync(join(dir, ".pi", "dashboard"), { recursive: true });
+    writeFileSync(join(dir, ".pi", "dashboard", "context_manager.json"), body);
+  };
+  const writeJson = (dir: string, value: unknown): void => writeRaw(dir, JSON.stringify(value));
+
+  it("layers per key: project pinned over global enabled, hint default (E1)", () => {
+    writeJson(home, { skills: { enabled: true, pinned: ["a"] } });
+    writeJson(project, { skills: { pinned: ["b"] } });
+    const r = resolveSkills(project);
+    expect(r).toMatchObject({ enabled: true, pinned: ["b"], hint: true });
+    expect(r.sources).toEqual({ enabled: "global", pinned: "project", hint: "default" });
+  });
+
+  it("defaults: off, DEFAULT_PINNED, hint on, all sources default", () => {
+    const r = resolveSkills(project);
+    expect(r).toMatchObject({ enabled: false, pinned: DEFAULT_PINNED, hint: true });
+    expect(r.sources).toEqual({ enabled: "default", pinned: "default", hint: "default" });
+    expect(DEFAULT_PINNED).toEqual(["plan-proposal", "ship-it", "ship-change", "doubt-driven-review", "scenario-design", "review-code", "systematic-debugging", "pi-dashboard", "browser"]);
+  });
+
+  it("env PI_CONTEXT_MANAGER_SKILLS beats files: 0 / 1 / false / unset (E2)", () => {
+    writeJson(home, { skills: { enabled: true } });
+    const run = (v: string | undefined) => {
+      if (v === undefined) delete process.env.PI_CONTEXT_MANAGER_SKILLS;
+      else process.env.PI_CONTEXT_MANAGER_SKILLS = v;
+      return resolveSkills(project);
+    };
+    const results = [run("0"), run("1"), run("false"), run(undefined)];
+    expect(results.map((r) => r.enabled)).toEqual([false, true, false, true]);
+    expect(results.map((r) => r.sources.enabled)).toEqual(["env", "env", "env", "global"]);
+  });
+
+  it("wrong-typed project enabled is absent: falls to global, one warning (E5)", () => {
+    writeJson(project, { skills: { enabled: "yes" } });
+    writeJson(home, { skills: { enabled: true } });
+    expect(resolveSkills(project).enabled).toBe(true);
+    expect(resolveSkills(project).enabled).toBe(true);
+    const hits = warn.mock.calls.filter((c) => String(c[0]).includes("skills.enabled"));
+    expect(hits).toHaveLength(1);
+    expect(String(hits[0][0])).toContain(project);
+  });
+
+  it("invalid pinned falls through with one warning each; unknown keys are silent (E6)", () => {
+    writeJson(project, { skills: { pinned: "ship-it", foo: 1 } });
+    expect(resolveSkills(project).pinned).toEqual(DEFAULT_PINNED);
+    writeJson(project, { skills: { pinned: [1], foo: 1 } });
+    expect(resolveSkills(project).pinned).toEqual(DEFAULT_PINNED);
+    const hits = warn.mock.calls.filter((c) => String(c[0]).includes("skills.pinned"));
+    expect(hits).toHaveLength(2);
+    expect(warn.mock.calls.some((c) => String(c[0]).includes("foo"))).toBe(false);
+  });
+
+  it("invalid JSON project file is an absent layer, no throw (X4)", () => {
+    writeRaw(project, "{bad");
+    writeJson(home, { skills: { enabled: true } });
+    expect(() => resolveSkills(project)).not.toThrow();
+    expect(resolveSkills(project).enabled).toBe(true);
   });
 });

@@ -212,7 +212,13 @@ const MDI_MARKER = "mdiZodiacAquarius";
 // the same tree with the plugin manifest disabled: 672,588 B locally with the plugin, under the 652 KiB cap without
 // it. 658 KiB (673,792 B) leaves ~1.2 KB for CI's compressor variance. Smallest KiB step with headroom; needs owner
 // approval like every raise; not a general raise.
-const INDEX_GZ_CAP_BYTES = 658 * 1024;
+//
+// add-context-manager-skill-search (2026-12-10): 658 -> 660 KiB. Size win first: the Skill search section is a lazy
+// `module` claim behind its own Suspense wrapper (form, combobox, API client stay out of the entry). Unavoidable:
+// the zh-CN/hu catalog (33 keys, ~2.7 KB gz; the shell merges plugin catalogs eagerly) -> 674,955 B locally, 1,163 B
+// over the old cap. 659 KiB (674,816 B) would still be 139 B short; 660 KiB (675,840 B) leaves ~0.9 KB. Smallest KiB
+// step that clears it; needs owner approval like every raise; not a general raise.
+const INDEX_GZ_CAP_BYTES = 660 * 1024;
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.resolve(here, "../../dist");

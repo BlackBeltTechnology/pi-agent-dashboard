@@ -85,3 +85,65 @@ export function resolveEnabled(cwd: string): boolean {
   if (env === "0") return false;
   return project ?? global ?? false;
 }
+
+const SKILLS_ENV = "PI_CONTEXT_MANAGER_SKILLS";
+
+/** Built-in pinned skills (design D7); skills absent from a project are skipped at render time. */
+export const DEFAULT_PINNED: readonly string[] = ["plan-proposal", "ship-it", "ship-change", "doubt-driven-review", "scenario-design", "review-code", "systematic-debugging", "pi-dashboard", "browser"];
+
+type SkillsSource = "env" | "project" | "global" | "default";
+
+export interface SkillsConfig {
+  enabled: boolean;
+  pinned: readonly string[];
+  hint: boolean;
+  sources: { enabled: SkillsSource; pinned: SkillsSource; hint: SkillsSource };
+}
+
+const isStringArray = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
+
+/** One layer's valid `skills.<key>`: undefined when absent; a wrong type is treated as absent and warned once (names file and key). */
+function skillsKey<T>(layer: Record<string, unknown> | undefined, file: string, key: string, valid: (v: unknown) => v is T): T | undefined {
+  const skills = layer?.skills;
+  if (skills === undefined) return undefined;
+  if (skills === null || typeof skills !== "object" || Array.isArray(skills)) {
+    warnOnce(`ignoring skills in ${file} (expected an object)`);
+    return undefined;
+  }
+  const value = (skills as Record<string, unknown>)[key];
+  if (value === undefined) return undefined;
+  if (valid(value)) return value;
+  warnOnce(`ignoring skills.${key}=${JSON.stringify(value)} in ${file} (wrong type)`);
+  return undefined;
+}
+
+const isBool = (v: unknown): v is boolean => typeof v === "boolean";
+
+/** Resolve the skill-search settings for `cwd`, per key: env (`enabled` only) → project → global → default. Wrong types are absent (warned once); invalid-JSON layers are absent. Read each call; edits apply at the next call. */
+export function resolveSkills(cwd: string): SkillsConfig {
+  const files = [
+    ["project", configPath(cwd)],
+    ["global", configPath(homedir())],
+  ] as const;
+  const layers = files.map(([source, file]) => ({ source, file, json: readLayerJson(file) }));
+  const pick = <T>(key: string, valid: (v: unknown) => v is T, fallback: T): { value: T; source: SkillsSource } => {
+    for (const l of layers) {
+      const value = skillsKey(l.json, l.file, key, valid);
+      if (value !== undefined) return { value, source: l.source };
+    }
+    return { value: fallback, source: "default" };
+  };
+  const enabled = pick("enabled", isBool, false);
+  const pinned = pick("pinned", isStringArray, [...DEFAULT_PINNED]);
+  const hint = pick("hint", isBool, true);
+  const env = process.env[SKILLS_ENV];
+  const envOn = env === "1" || env === "true";
+  const envOff = env === "0" || env === "false";
+  if (env !== undefined && !envOn && !envOff) warnOnce(`ignoring ${SKILLS_ENV}=${JSON.stringify(env)} (expected 1/true or 0/false)`);
+  return {
+    enabled: envOn || envOff ? envOn : enabled.value,
+    pinned: pinned.value,
+    hint: hint.value,
+    sources: { enabled: envOn || envOff ? "env" : enabled.source, pinned: pinned.source, hint: hint.source },
+  };
+}

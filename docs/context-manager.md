@@ -20,6 +20,84 @@ Resolution order (first layer that decides wins):
 - Warnings `[context-manager] …` print once per message per process.
 - Impl: `packages/context-manager/src/config.ts` `resolveEnabled(cwd)`.
 
+## Skill search
+
+Opt-in. Default off. Ranks skill catalogue per prompt. Impl: `packages/context-manager/src/skills/`. See change: add-context-manager-skill-search.
+
+### Lazy entry: skills-only mode never loads the kernel graph (D1)
+
+- Entry: `packages/context-manager/src/extension.ts`. Default export `contextManager(pi)`, async factory. Only export.
+- Static imports: `config.ts`, `skills/host.ts`. No kernel module at load.
+- Flags resolved for `process.cwd()` at load. Same as kernel flag.
+
+| Kernel flag | `skills.enabled` | Registers |
+|---|---|---|
+| on | any | `await import("./kernel.js")` → `createKernel({ blackhole: true })(pi)`. Chassis calls skills bodies. |
+| off | on | `skills/host.ts` `registerSkillsHost`: one `pi.on` per `SKILLS_HOOKS` + `/context` (`skills/status.ts` only). |
+| off | off | Nothing. |
+
+- `SKILLS_HOOKS` (`skills/bodies.ts`): `session_start`, `before_agent_start`, `turn_start`, `session_shutdown`.
+- Kernel on: chassis (`chassis.ts`, `gate()` path) runs skills bodies after `gate()` and kernel's own handler. Outside the gate, any state. Host passes state `disabled`.
+- `createKernel` lives in `src/kernel.ts`, body unchanged. Entry does not re-export it. Importers import `src/kernel.js`.
+- Limitation (documented, not fixed): project `<cwd>/.pi/dashboard/context_manager.json` enables feature only when pi starts in that project. Session in other cwd: state resolves per session, but package registered nothing at load.
+
+#### Config: `skills` keys
+
+- Env `PI_CONTEXT_MANAGER_SKILLS`: `1`/`true` on, `0`/`false` off. Other value ignored, warned once. Overrides `enabled` only.
+- `skills` object in `context_manager.json` (`<cwd>/.pi/dashboard/` → `~/.pi/dashboard/`):
+
+| Key | Type | Default |
+|---|---|---|
+| `enabled` | boolean | `false` |
+| `pinned` | string[] | `DEFAULT_PINNED` (`config.ts`) |
+| `hint` | boolean | `true` |
+
+- Layers per key: env (`enabled` only) → project → global → default. Impl `config.ts` `resolveSkills(cwd)`.
+- Wrong type = absent, warned once. Malformed JSON = absent.
+
+### Pinned block via render-time accessor; options-object binding (D2)
+
+- Impl: `skills/section.ts` `installSection`, `applies`, `piRendersSkills`, `renderBlock`. `SKILLS_MIN_CATALOGUE = 30`, `PINNED_DESC_MAX = 110`.
+- Bind: `skills/bodies.ts` `beforeAgentStart` sets `session.options = event.systemPromptOptions` (`skills/session.ts`).
+- Install: `installSection(opts, pinned)` defines `opts.sections.skills` only when value `undefined`. Else returns `false`, earlier writer kept, feature idle that run.
+- Accessor: `enumerable`, `configurable` getter/setter.
+- Getter: renders from LIVE `opts.skills` on each read. Later splice or reassign seen.
+- Getter `""` when `applies()` false (under 30 visible, or no reader). Empty string falsy: pi keeps own skills section (`system-prompt.js` `if (content)`).
+- Setter: replaces accessor with plain data property. Later writer wins.
+- pi spread: `normalizeBuildSystemPromptOptions` copies `sections` with `{ ...input.sections }` and `skills` with `.map`. Spread reads getter after all `before_agent_start` handlers.
+- Memo: one entry. Key = sha1 of `name`, `description`, `filePath` per visible skill, plus `pinned`. Applies check runs before memo.
+- Binding is options object, not `skills` array: pi copies array per turn, so reassigning guard leaves array ref stale. `skill_search` reads `.skills` at call time.
+- Eager strings rejected: under "context manager first" load order, string computed before guards filter. Hidden skills leak into block.
+- Seam: `__tests__/skills-section.contract.test.ts` runs real pi SDK. Fails if pi renders sections before handlers finish or renames `skills`.
+
+#### Forced-prompt latch
+
+- `skills/latch.ts` `logForcedOnce(sessionManager, line)`: one `[context-manager]` forced line per session. WeakSet keyed by `sessionManager`.
+- Callers: `injection.ts` (kernel), `skills/bodies.ts` (skills). Kernel runs first in kernel mode, so kernel text wins when it logs.
+
+### Per-prompt hint: persisted `before_agent_start` item; guard-order leak accepted (D3)
+
+- Impl: `skills/hint.ts` `computeHint`, `hintFor`, `hintMessage`. Item id `skills-hint`. Test: `__tests__/skills-hint.test.ts` (E34, E40-E47).
+- Persisted `before_agent_start` message = cache-safe. Not `context` hook (collapses system patches). Not `context_with_system` (drops cached tail each run).
+- Computed at context manager `before_agent_start` handler time from `systemPromptOptions.skills` as it stands then.
+- Ranks name + description only. No SKILL.md body read. Skill removed by later guard never read.
+- Output: up to `HINT_MAX_NAMES` = 3 non-pinned names. No paths. `HINT_MAX_CHARS` = 300.
+- Floor `HINT_MIN_SCORE` = 6. Prompt `HINT_MIN_WORDS` = 6 words. Skip `/` prompts and `<skill name=` expansions.
+- Skip forced-prompt runs and non-`user` `messageType` (custom runs, e.g. Retry, get none).
+- Settings gate: `skills.enabled` and `skills.hint` both on.
+- One emitter per kernel state:
+  - `active`: kernel's single message built in `injection.ts` `message()`. Kind `hint`, outside 600-char cue budget.
+  - `disabled` / `refused` / skills-only: `skills/bodies.ts` returns `hintMessage()`.
+- Hidden only: skipped when run's message is displayed (`fresh` onboarding present). Never shown.
+- Impl deviation from design text: hint built in `injection.ts` `message()`, not a registry-slot message provider. Kernel's own handler runs before skills body, so slot provider would arrive too late.
+- Guard-order leak (accepted, user decision):
+  - Guard registered AFTER context manager → hint computed on pre-guard list.
+  - Hint may name a hidden skill (incl. extension-contributed skills in teammate sessions).
+  - Hint may be sent in a run the guard trims below step-aside size.
+  - `skill_search`, `load`, pinned block and counts stay post-guard.
+  - Pinned by E34 in `skills-hint.test.ts`: `release-cut` named, `skill_search` returns and loads nothing from it.
+- Guard registered BEFORE context manager → no leak. Hint sees filtered list.
+
 ## Activation states
 
 Per session. Keyed by `ctx.sessionManager`. Impl: `src/state.ts`.

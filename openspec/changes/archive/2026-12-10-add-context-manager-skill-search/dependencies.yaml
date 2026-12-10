@@ -1,0 +1,14 @@
+# Changes that must ship before this one. Each entry: `- change: <name>` with an optional `reason: <why>`.
+blocked_by: []
+# Changes the dashboard may infer a dependency on that are NOT one (suppresses the inferred edge).
+not_blocked_by: []
+# Changes that are related but impose no order.
+related:
+  - add-context-breakdown-view
+  - add-plugin-isolation-and-public-routes
+# Why related (plain names above because the deps gate reads strings):
+# - add-context-breakdown-view: its Skills catalogue category measures the skills section and skill
+#   items; with skill search on, the rendered section is the pinned block while
+#   systemPromptOptions.skills still lists every skill. The breakdown should count the rendered section.
+# - add-plugin-isolation-and-public-routes: may change the route guard model the new settings
+#   plugin's GET/PUT routes adopt.

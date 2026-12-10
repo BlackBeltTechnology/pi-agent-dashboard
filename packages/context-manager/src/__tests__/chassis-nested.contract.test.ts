@@ -5,7 +5,7 @@
 // the `codemode` event itself.
 // See change: context-manager-kernel (task 5.5).
 import { afterEach, describe, expect, it } from "vitest";
-import { createKernel } from "../extension.js";
+import { createKernel } from "../kernel.js";
 import { fauxAssistantMessage, fauxToolCall, type Harness, startHarness } from "./helpers/agent-session.js";
 import { useKernelEnv } from "./helpers/chassis-fixtures.js";
 import { codemodeFactory, recordingRig, SCRIPT, type Seen } from "./helpers/nested-rig.js";

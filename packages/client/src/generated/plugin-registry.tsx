@@ -11,6 +11,7 @@ import { FolderKbSection, KbPageBadge, catalog as kb_catalog } from "@blackbelt-
 import { FolderMcpSection } from "@blackbelt-technology/pi-dashboard-mcp-client-plugin";
 import { catalog as roles_catalog } from "@blackbelt-technology/pi-dashboard-roles-plugin";
 import { SkillAtlasSection, FolderAtlasMenu, ProjectAtlasClaim, GlobalAtlasClaim, SkillAtlasSettings, catalog as skill_atlas_catalog } from "@blackbelt-technology/pi-dashboard-skill-atlas-plugin";
+import { catalog as skill_search_settings_catalog } from "@blackbelt-technology/pi-dashboard-skill-search-settings-plugin";
 import { isAgentResultNotReceived, agentSummary, agentRowStatus, agentStop, agentStopLabel, agentControlSummary, catalog as subagents_catalog, sessionEventReducer as subagents_sessionEventReducer, toolRowFinalizers as subagents_toolRowFinalizers, customEntryProjectors as subagents_customEntryProjectors } from "@blackbelt-technology/pi-dashboard-subagents-plugin";
 import { FolderTeamSection, catalog as team_catalog } from "@blackbelt-technology/pi-dashboard-team-plugin";
 import { CodegraphFolderSection, catalog as codegraph_catalog } from "@blackbelt-technology/pi-dashboard-codegraph-plugin";
@@ -889,6 +890,68 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
   },
   {
     manifest: {
+        "id": "skill-search-settings",
+        "displayName": "Skill search",
+        "priority": 100,
+        "claims": [
+            {
+                "slot": "settings-section",
+                "component": "SkillSearchSettings",
+                "module": "./src/client/SkillSearchSettings.tsx",
+                "placement": {
+                    "kind": "embed",
+                    "page": "library",
+                    "title": "Skill search"
+                }
+            }
+        ],
+        "client": "./src/client/index.tsx",
+        "server": "./src/server/index.ts",
+        "i18nCatalog": "catalog",
+        "requires": {
+            "piExtensions": [
+                "@blackbelt-technology/pi-dashboard-context-manager"
+            ]
+        },
+        "routeTiers": [
+            {
+                "method": "GET",
+                "path": "/api/plugins/skill-search-settings/config",
+                "tier": "operate"
+            },
+            {
+                "method": "PUT",
+                "path": "/api/plugins/skill-search-settings/config",
+                "tier": "operate"
+            }
+        ],
+        "mcpDenylist": [
+            {
+                "pattern": "/api/plugins/skill-search-settings/",
+                "reason": "global context manager config read/write behind the Settings ▸ Library section; UI-only"
+            }
+        ],
+        "searchEntries": [
+            {
+                "label": "Skill search",
+                "configKey": "skills.enabled",
+                "keywords": [
+                    "skills",
+                    "pinned",
+                    "hint",
+                    "context manager"
+                ]
+            }
+        ],
+        "hostApi": "^2.10.0"
+    },
+    claims: [
+      { pluginId: "skill-search-settings", priority: 100, slot: "settings-section", Component: lazyClaim(() => import("../../../skill-search-settings-plugin/src/client/SkillSearchSettings"), "SkillSearchSettings") },
+    ],
+    catalog: skill_search_settings_catalog,
+  },
+  {
+    manifest: {
         "id": "subagents",
         "displayName": "Subagent Inspector",
         "priority": 100,
@@ -1748,4 +1811,4 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
   },
 ];
 
-export const PLUGIN_REGISTRY_HASH = "ea0f6cd052983a75276feb4c5d23cc1675f10914523e78a0f88c6b7a36e573a6";
+export const PLUGIN_REGISTRY_HASH = "f4cae08b08a6da156d6a94cbf23a554d1670c24f4451f4f29062bba6b746378d";

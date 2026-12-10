@@ -8,8 +8,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, type MockInstance, vi } from "vitest";
 import { bindConsumers, type Consumer } from "../../chassis.js";
-import { createKernel } from "../../extension.js";
 import { resetExtensionPoints } from "../../extension-points.js";
+import { createKernel } from "../../kernel.js";
 import { type FakeExtension, fromPiFactory } from "./fake-pi.js";
 
 export interface KernelEnv {

@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from "vitest";
 import { DOX_DELIMITER } from "../../../kb-extension/src/doctrine.js";
 import kbExtension from "../../../kb-extension/src/extension.js";
-import { createKernel } from "../extension.js";
+import { createKernel } from "../kernel.js";
 import { getSessionState, resolveState } from "../state.js";
 import { bothOrders, createFakePi, type FakeExtension, fromPiFactory } from "./helpers/fake-pi.js";
 
