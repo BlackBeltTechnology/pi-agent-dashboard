@@ -89,9 +89,9 @@ export function SkillSearchForm(): React.ReactElement {
           {t("corrupt", { file: cfg.filePath }, `${cfg.filePath} is not valid JSON, so nothing can be saved. Fix the file in an editor, then reopen this page.`)}
         </SettingsNotice>
       )}
-      <SettingsNotice tone="info" testId="ssk-scope">
+      <p className="text-xs text-[var(--text-secondary)]" data-testid="ssk-scope">
         {t("scope", undefined, "Applies to new sessions. A project's .pi/dashboard/context_manager.json or PI_CONTEXT_MANAGER_SKILLS overrides it; pi must start in a folder where it is on.")}
-      </SettingsNotice>
+      </p>
       <ToggleField
         label={t("enabledLabel", undefined, "Search-only skills")}
         keyLabel="skills.enabled"
