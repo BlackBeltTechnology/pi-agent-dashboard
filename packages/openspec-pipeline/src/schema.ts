@@ -97,6 +97,7 @@ export const CONFIG_SCHEMA: SchemaNode = obj(
       ciTools: obj({ listRuns: nstr, showFailedRun: nstr }),
     }),
     mockups: obj({ enabled: bool, indexFile: nstr, cli: nstr }),
+    docs: obj({ enabled: bool, path: nstr }),
     dashboard: obj({ url: nstr }),
     interactive: obj({ minBriefChars: { kind: "integer", min: 0 } }),
     defer: obj({ legacyKeywords: strs }),
