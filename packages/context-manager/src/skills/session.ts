@@ -22,13 +22,15 @@ export interface SkillsSession {
   snippets: Map<string, string>;
   /** True once this session registered `skill_search` (lazily at the first event when `session_start` was not seen). */
   toolRegistered: boolean;
+  /** True once the once-per-session skills log line was written. */
+  logged: boolean;
 }
 
 const sessions = new WeakMap<object, SkillsSession>();
 
 /** (Re)start the session: settings resolved once for `cwd`. */
 export function startSession(sessionManager: object, cwd: string): SkillsSession {
-  const session: SkillsSession = { settings: resolveSkills(cwd), snippets: new Map(), toolRegistered: false };
+  const session: SkillsSession = { settings: resolveSkills(cwd), snippets: new Map(), toolRegistered: false, logged: false };
   sessions.set(sessionManager, session);
   return session;
 }

@@ -3,9 +3,11 @@
 // Group 4: settings snapshot at session start, the pinned-block accessor, the forced-prompt line. Groups 5-7 add the tool, hint and status.
 // See change: add-context-manager-skill-search (design D1, task 3.3).
 import type { ActivationState } from "../state.js";
+import { hintMessage } from "./hint.js";
 import { logForcedOnce } from "./latch.js";
 import { installSection } from "./section.js";
 import { type PromptOptionsLike, releaseSession, type SkillsSession, sessionOf, startSession } from "./session.js";
+import { skillsLogLine } from "./status.js";
 import { SKILL_SEARCH, skillSearchDefinition, skillSearchParameters } from "./tool.js";
 
 export const SKILLS_HOOKS = ["session_start", "before_agent_start", "turn_start", "session_shutdown"] as const;
@@ -52,18 +54,20 @@ function syncTool(pi: ToolPi, session: SkillsSession): void {
 }
 
 /** `before_agent_start`: bind the run's options object, then install the pinned-block accessor unless a prompt is forced or an earlier handler set the section. */
-function beforeAgentStart(pi: ToolPi, event: Record<string, unknown>, ctx: SkillsCtx): void {
+function beforeAgentStart(pi: ToolPi, event: Record<string, unknown>, ctx: SkillsCtx, kernelState: SkillsKernelState): unknown {
   const session = sessionOf(ctx.sessionManager, ctx.cwd);
   syncTool(pi, session); // lazy first event when `session_start` was not seen
-  if (!session.settings.enabled) return;
+  if (!session.settings.enabled) return undefined;
   const opts = event.systemPromptOptions as PromptOptionsLike | undefined;
-  if (!opts || typeof opts !== "object") return;
+  if (!opts || typeof opts !== "object") return undefined;
   session.options = opts;
   if (opts.forceSystemPrompt !== undefined) {
     logForcedOnce(ctx.sessionManager, "[context-manager] prompt forced by an earlier handler; skills section not delivered");
-    return;
+    return undefined;
   }
   installSection(opts, session.settings.pinned);
+  // One emitter per state: an `active` kernel builds the hint into its own message (injection.ts).
+  return kernelState === "active" ? undefined : hintMessage(ctx.sessionManager, ctx.cwd, event);
 }
 
 /** The bodies for one pi instance. */
@@ -71,7 +75,14 @@ export function createSkillsBodies(piApi: unknown, _loadCwd: string): SkillsBodi
   const pi = piApi as ToolPi;
   return {
     session_start: (_event, ctx) => syncTool(pi, startSession(ctx.sessionManager, ctx.cwd)),
-    before_agent_start: (event, ctx) => beforeAgentStart(pi, event, ctx),
+    before_agent_start: (event, ctx, kernelState) => beforeAgentStart(pi, event, ctx, kernelState),
+    turn_start: (_event, ctx) => {
+      const session = sessionOf(ctx.sessionManager, ctx.cwd);
+      if (session.logged) return; // once per session, at its first turn: after every before_agent_start handler of the run
+      session.logged = true;
+      const line = skillsLogLine(ctx.sessionManager, ctx.cwd);
+      if (line) console.info(line);
+    },
     session_shutdown: (_event, ctx) => releaseSession(ctx.sessionManager),
   };
 }

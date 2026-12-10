@@ -7,6 +7,7 @@ import { resolveFloor } from "./config.js";
 import { type Floor, floorDrift } from "./floor.js";
 import { REGISTRY_VERSION } from "./registry.js";
 import { docsCount, gitCount, lessonsCount, type ScopeCount, type ScopeName } from "./scopes.js";
+import { skillsStatusLines } from "./skills/status.js";
 import { type ActivationState, getSessionRefusal, type KernelCtx } from "./state.js";
 
 const FLOOR_SCOPES = ["docs", "lessons", "git"] as const;
@@ -39,12 +40,13 @@ function floorLine(scope: ScopeName, floor: Floor, count: ScopeCount | undefined
 export async function statusReport(ctx: KernelCtx, state: ActivationState | undefined, own: readonly ChassisHook[]): Promise<string> {
   const head = `[context-manager] state: ${state ?? "disabled"}`;
   const registry = `registry: ${REGISTRY_VERSION}`;
+  const skills = skillsStatusLines(ctx.sessionManager, ctx.cwd); // printed in every kernel state, before the state-specific early returns
   if (state === "refused") {
     const r = getSessionRefusal(ctx.sessionManager);
     const detail = r ? `  tool "${r.tool}" from ${r.source}${r.path ? ` (${r.path})` : ""} belongs to ${r.pkg}` : "  an old context package is registered";
-    return [head, detail, registry].join("\n");
+    return [head, ...skills, detail, registry].join("\n");
   }
-  if (state !== "active") return [head, registry].join("\n");
+  if (state !== "active") return [head, ...skills, registry].join("\n");
 
   const call = { cwd: ctx.cwd, owner: ctx.sessionManager };
   const [docs, lessons, git] = await Promise.all([docsCount(call), lessonsCount(call), gitCount(call)]);
@@ -54,6 +56,7 @@ export async function statusReport(ctx: KernelCtx, state: ActivationState | unde
   const floors = FLOOR_SCOPES.map((s) => ({ scope: s, floor: resolveFloor(ctx.cwd, s) })).filter((f) => f.floor.value > 0);
   return [
     head,
+    ...skills,
     "scopes:",
     `  docs: ${countLine(docs)}`,
     `  lessons: ${countLine(lessons)}`,

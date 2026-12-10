@@ -20,7 +20,8 @@ export function registerSkillsHost(pi: ExtensionAPI, loadCwd: string): void {
   pi.registerCommand("context", {
     description: "Context manager (skills only): `/context status`",
     handler: async (_args: string, ctx) => {
-      (ctx as unknown as SkillsCtx).ui.notify(skillsStatusLines((ctx as unknown as SkillsCtx).cwd).join("\n"), "info");
+      const c = ctx as unknown as SkillsCtx;
+      c.ui.notify(["[context-manager] state: disabled", ...skillsStatusLines(c.sessionManager, c.cwd)].join("\n"), "info");
     },
   });
 }

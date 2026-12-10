@@ -102,4 +102,6 @@ Vitest for the kernel. Harnesses in `helpers/` (own `AGENTS.md`). See change: co
 | `skills-tool.test.ts` | `skill_search` execute seam (E25/E26/E28/E31/E32/E33/X1): bound-catalogue only, limit clamp, no-match line, load cap, unreadable file. |
 | `skills-tools.contract.test.ts` | `skill_search` activation (E35-E39): project override off, `--tools` allowlist, resume, restored tool in an off session, reserved name. |
 | `skills-refusal.test.ts` | Skills with kernel off (E9) and active→refused (E8): `skill_search` and pinned block stay, kernel tools follow the kernel. |
+| `skills-hint.test.ts` | Skills hint (E34, E40-E47): content and skip rules (6 words, `/`, `<skill name=`, floor, 3 names / 300 chars, hint:false), accepted guard-order leak, one message per kernel state (active with cues, onboarding run, refused, skills-only, custom run). |
+| `skills-status.test.ts` | Skills status/log (E48-E50): one `[context-manager] skills:` line at the first `turn_start`; `/context status` skills block in skills-only, before any run (`not yet bound`) and refused states. |
 
