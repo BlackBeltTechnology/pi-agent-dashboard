@@ -105,7 +105,7 @@ Blocked by: 3
 
 Blocked by: 4, 5
 
-- [ ] 6.1 Delegate to DocScribe: promote design D1 (egress allowlist + guarded fetch), D2 (private test stream function), D4 (pass = completed stream, text never kept) and D6 (testing mark + coalescing refresh + `registryIdle`) into `docs/architecture.md` (model-proxy / provider-auth section); verify the section names `completion-test.ts`, `guarded-fetch.ts` and the four rules
+- [x] 6.1 Delegate to DocScribe: promote design D1 (egress allowlist + guarded fetch), D2 (private test stream function), D4 (pass = completed stream, text never kept) and D6 (testing mark + coalescing refresh + `registryIdle`) into `docs/architecture.md` (model-proxy / provider-auth section); verify the section names `completion-test.ts`, `guarded-fetch.ts` and the four rules
 
 ## 7. User documentation
 

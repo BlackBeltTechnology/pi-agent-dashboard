@@ -61,6 +61,7 @@ Rendered end-user guide: https://pi-dashboard.dev/docs/ (source `packages/docs-s
 
 - Sign in with one click: Anthropic, OpenAI Codex, GitHub Copilot, Gemini CLI, Antigravity
 - Or paste API keys; add your own OpenAI/Anthropic/Google-compatible endpoint with a Test button
+- Test a connected provider: one tiny reply from the dashboard server proves the model answers; auto-test after sign-in or save
 - Switch models per session from the status bar; credentials apply to running sessions instantly
 - Assign models to roles and save role presets
 - Retry policy editor; quota/limit info surfaced

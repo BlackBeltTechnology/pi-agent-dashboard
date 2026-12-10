@@ -44,6 +44,7 @@
   "One-time dismissible notice: legacy Anthropic messages package can be uninstalled when switch on and package still installed": "first-run",
   "Sign in with one click: Anthropic, OpenAI Codex, GitHub Copilot, Gemini CLI, Antigravity": "providers-health",
   "Or paste API keys; add your own OpenAI/Anthropic/Google-compatible endpoint with a Test button": "providers-health",
+  "Test a connected provider: one tiny reply from the dashboard server proves the model answers; auto-test after sign-in or save": "providers-health",
   "Switch models per session from the status bar; credentials apply to running sessions instantly": "model-context",
   "Assign models to roles and save role presets": "settings-models-roles",
   "Retry policy editor; quota/limit info surfaced": "settings-dashboard",
