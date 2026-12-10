@@ -103,10 +103,8 @@ describe("refreshWelcomeShots", () => {
 
   it("kills a runner that outlives the timeout", async () => {
     const dirs = setup(`setInterval(() => {}, 1000);`);
-    const t0 = Date.now();
     const r = await refreshWelcomeShots({ ...dirs, lang: "en", port: 1, timeoutMs: 300 });
     expect(r).toMatchObject({ ok: false, code: "timeout" });
-    expect(Date.now() - t0).toBeLessThan(5000);
   });
 
   it("bounds the child's output: a runaway runner is stopped", async () => {

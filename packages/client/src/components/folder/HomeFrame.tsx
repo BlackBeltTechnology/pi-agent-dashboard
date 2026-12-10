@@ -31,7 +31,7 @@ import {
 } from "@blackbelt-technology/pi-dashboard-shared/home-bridge.js";
 import type { HomeMarker } from "@blackbelt-technology/pi-dashboard-shared/home-marker.js";
 import { publishRolesPrefill } from "@blackbelt-technology/pi-dashboard-shared/roles-prefill.js";
-import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type HomeStatusInputs, useHomeStatus } from "../../hooks/useHomeStatus.js";
 import { fetchHomeFile } from "../../lib/api/folder-home-api.js";
 import { refreshWelcomeShots, resetWelcomeShots } from "../../lib/api/welcome-shots-api.js";
@@ -40,6 +40,7 @@ import { readHomeTheme, THEME_MUTATION_ATTRIBUTES } from "../../lib/home/home-th
 import { describeRefreshResult, describeResetResult } from "../../lib/home/welcome-shots-notice.js";
 import { useI18n } from "../../lib/i18n/i18n.js";
 import { useTrackedNavigate } from "../../lib/nav/useTrackedNavigate.js";
+import { trustedHomeSrcDoc } from "../../lib/security/trusted-types.js";
 import { encodeFolderPath } from "../../lib/util/folder-encoding.js";
 import type { SpawnFromHomeOpts } from "./DirectoryHomeView.js";
 
@@ -184,6 +185,16 @@ export function HomeFrame({
     };
   }, [dirId, cwd, entriesKey, onLoadFailed]);
 
+  // Assign `srcdoc` as a property (React would stringify a TrustedHTML into a raw-string sink hit). A remount
+  // (`frameNonce`) gets a fresh element, so it is re-assigned.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `frameNonce` re-runs this for the remounted frame element.
+  useLayoutEffect(() => {
+    const frame = iframeRef.current;
+    if (!frame || srcDoc === null) return;
+    // client-sinks: allow — parent-fetched first-party / marker page, wrapped by the pi-home-frame policy; opaque-origin sandbox is the boundary
+    frame.srcdoc = trustedHomeSrcDoc(srcDoc) as string;
+  }, [srcDoc, frameNonce]);
+
   // One refresh / reset at a time (the server enforces it too); the notice tells the user what happened.
   const runShots = useCallback(async (reset: boolean): Promise<void> => {
     if (shotsBusy.current) return;
@@ -304,7 +315,6 @@ export function HomeFrame({
           data-testid="home-frame-iframe"
           title={t("homeFrame.title", { name }, `Home page of ${name}`)}
           sandbox="allow-scripts"
-          srcDoc={srcDoc}
           className="min-h-0 w-full flex-1 border-0"
         />
       )}

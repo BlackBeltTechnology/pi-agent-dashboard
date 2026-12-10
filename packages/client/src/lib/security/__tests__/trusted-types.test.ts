@@ -19,6 +19,7 @@ import {
   SHADOW_OUTCOMES,
   startViolationReporter,
   type TrustedTypesMode,
+  trustedHomeSrcDoc,
 } from "../trusted-types.js";
 
 type Rules = Record<string, ((s: string, ...a: unknown[]) => unknown) | undefined>;
@@ -114,6 +115,23 @@ describe("script URL allowlist (#E13)", () => {
     const v = verdicts(true);
     for (const k of ["sw", "mjs", "js", "fsRoot"]) expect(v[k], k).toEqual([true, true]);
     for (const k of ["api", "cdn", "fsEtc"]) expect(v[k], k).toEqual([false, false]);
+  });
+});
+
+describe("pi-home-frame policy", () => {
+  const PAGE = '<!doctype html><script>window.x = 1</script><img src=x onerror=f()>';
+  it("wraps the Home page unsanitized (its own script must run), without a default-policy hit", () => {
+    setMeta("enforce");
+    const { policies } = install("enforce");
+    expect(policies.get("pi-home-frame")!.createHTML!(PAGE)).toBe(PAGE);
+    const before = __defaultHitCountForTests();
+    expect(trustedHomeSrcDoc(PAGE)).toBe(PAGE);
+    expect(__defaultHitCountForTests()).toBe(before);
+  });
+  it("returns the plain string where Trusted Types is unavailable", () => {
+    vi.stubGlobal("trustedTypes", undefined);
+    installTrustedTypes("report");
+    expect(trustedHomeSrcDoc(PAGE)).toBe(PAGE);
   });
 });
 

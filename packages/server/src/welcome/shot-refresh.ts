@@ -15,10 +15,10 @@
  *
  * See change: add-welcome-tutorial (task 5.8).
  */
-import { spawn } from "node:child_process";
 import { cpSync, existsSync, readdirSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
 import { HOME_MARKER_LANGS } from "@blackbelt-technology/pi-dashboard-shared/home-marker.js";
+import { spawn } from "@blackbelt-technology/pi-dashboard-shared/platform/exec.js";
 import type {
   WelcomeLang,
   WelcomeShotsRefreshResult,
@@ -89,7 +89,7 @@ function runChild(runner: string, args: string[], cwd: string, timeoutMs: number
       timedOut = true;
       kill();
     }, timeoutMs);
-    child.stdout.on("data", (chunk: Buffer) => {
+    child.stdout?.on("data", (chunk: Buffer) => {
       outBytes += chunk.length;
       if (outBytes > REFRESH_OUTPUT_MAX_BYTES) {
         overflow = true;
@@ -98,7 +98,7 @@ function runChild(runner: string, args: string[], cwd: string, timeoutMs: number
       }
       out.push(chunk);
     });
-    child.stderr.on("data", (chunk: Buffer) => {
+    child.stderr?.on("data", (chunk: Buffer) => {
       stderrTail = (stderrTail + chunk.toString("utf8")).slice(-STDERR_TAIL_BYTES);
     });
     const done = (code: number | null): void => {

@@ -1,3 +1,6 @@
+/**
+ * @structural-pin figure ids are declared in chapter `.tsx` source (`<Figure id=…>`); only the source text can be checked against the shot manifest and specimen registry
+ */
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";

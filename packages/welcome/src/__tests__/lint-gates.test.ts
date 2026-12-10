@@ -9,6 +9,8 @@
  *    records transitive hits: `scripts/__tests__/specimen-bundle.test.ts`);
  *  - the size budgets: `scripts/__tests__/bundle-budget.test.ts`; i18n key parity: `i18n-parity.test.ts`.
  *
+ * @structural-pin the drift gates scan chapter / specimen source text (figure ids, `data-tour` anchors, forbidden heavy imports); the contract is on the source, not on runtime behaviour
+ *
  * See change: add-welcome-tutorial (task 5.6).
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
