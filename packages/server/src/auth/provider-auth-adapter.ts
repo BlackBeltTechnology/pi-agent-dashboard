@@ -26,11 +26,11 @@
  */
 
 import crypto from "node:crypto";
-import { getDefaultRegistry } from "@blackbelt-technology/pi-dashboard-shared/tool-registry/index.js";
 import type {
   OAuthFlowPending,
   OAuthFlowStatus,
 } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
+import { getDefaultRegistry } from "@blackbelt-technology/pi-dashboard-shared/tool-registry/index.js";
 import type {
   LoginEvent,
   LoginInteraction,
