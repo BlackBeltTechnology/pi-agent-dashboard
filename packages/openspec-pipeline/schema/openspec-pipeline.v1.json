@@ -388,6 +388,21 @@
         }
       }
     },
+    "docs": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
     "dashboard": {
       "type": "object",
       "additionalProperties": false,

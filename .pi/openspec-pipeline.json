@@ -103,6 +103,7 @@
     "indexFile": "mockups/AGENTS.md",
     "cli": "node packages/mockup-loop/src/mock-site/cli.mjs"
   },
+  "docs": { "enabled": true, "path": "packages/docs-site/src/content/docs/" },
   "dashboard": { "url": null },
   "interactive": { "minBriefChars": 240 },
   "defer": { "legacyKeywords": ["qa", "manual", "verify", "smoke", "e2e", "acceptance", "test by hand"] },

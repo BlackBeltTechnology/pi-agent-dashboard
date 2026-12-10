@@ -76,7 +76,7 @@ Run `CLI config --json` as the very first command and use **only** that resolved
 object for the base branch (`git.baseBranch`), the isolation mode
 (`isolation.mode`, `isolation.worktreeDir`, `isolation.worktreePrefix`,
 `git.branchTemplate`), the test levels (`tests.levels`), the review models
-(`review.planModels`), the mockup settings (`mockups.*`) and the scan command
+(`review.planModels`), the mockup settings (`mockups.*`), the documentation settings (`docs.*`) and the scan command
 (`gates.specCollateral`). Never read `.pi/openspec-pipeline.json` directly — no
 `cat`, no `jq`, no file read of it.
 
@@ -155,6 +155,39 @@ doubt-review, so reviewers and `scenario-design` see the mockup at its final pat
    Changes in `proposal.md`. A failed move keeps its row.
 
 An edited `proposal.md` is "modified in this session" → Step 2 reviews it.
+
+### 1c. Frontend-impact gate (mockup start or question — never silent)
+
+Runs after Step 1b and **before** doubt-review, on every change, whatever
+`mockups.enabled` says (detection is always cheap; only the mockup action needs
+`mockups.enabled`).
+
+1. **Detect.** The change is *frontend-affecting* when ANY of these holds: the
+   proposal's Impact / What Changes, `design.md`, `tasks.md` or a spec delta
+   names client/UI code (a `client/` source dir, `*.tsx`/`*.css`, a UI plugin
+   package, Tailwind/theme tokens), or a requirement/scenario describes
+   something a user sees or clicks (a view, dialog, control, layout, shortcut,
+   empty/error state). Judge from the artifacts, not from keywords alone; a
+   server-only change that merely emits a new field is not frontend-affecting
+   unless a UI consumes it in this change.
+2. **Not frontend-affecting** → one-line note in the report ("Frontend impact:
+   none"), go to Step 2.
+3. **Frontend-affecting and the change already owns a mockup** (`<changeDir>/mockups/`
+   exists, or `proposal.md` has a `Mockup:` line) → note it, go to Step 2.
+4. **Frontend-affecting, no mockup** → ONE `ask_user` select (situation brief
+   required; chat fallback + STOP when `ask_user` is unavailable):
+   - **Start a mockup now** — load the project's mockup-loop skill (the
+     project's own adapter when one is installed, else `frontend-mockup-loop`),
+     produce the mock, adopt it into `<changeDir>/mockups/` with Step 1b's
+     mechanics, and add the `Mockup: … (in this change)` line to `proposal.md`.
+     Needs `mockups.enabled`; when it is false, offer only the other two options
+     and say why.
+   - **Mockup exists elsewhere** — the user names it; adopt via Step 1b's
+     mechanics.
+   - **Skip — no visual design needed** — record `Mockup: skipped — <reason>`
+     under What Changes in `proposal.md` so reviewers see the decision.
+   A decline is never inferred; an unanswered question blocks the step.
+5. The mock (or the recorded skip) is part of ARTIFACT/CONTRACT for Step 2.
 
 ### 2. Doubt-review proposal.md + design.md (trigger: drafted or modified)
 
@@ -267,6 +300,19 @@ the manifest — if any scenario row has no corresponding task, the fold is
 incomplete; finish it before committing. Do not proceed to the boundary with an
 unfolded manifest.
 
+**Documentation gate (before Step 4; only when `docs.enabled`):** when the change
+adds or alters user-visible behaviour, `proposal.md` carries a `Docs: <path under
+docs.path>` line (or `Docs: none - <reason>`) and `tasks.md` holds a task per listed
+page updating it in this same change. Missing → add it before the boundary. With
+`docs.enabled` false, ask nothing and skip.
+
+**Project-rules gate (before Step 4):** when the project's OpenSpec config
+`rules.proposal` / `rules.tasks` require specific tasks or proposal sections
+(for example a documentation-update task), verify each is present in the
+artifacts; a missing one is added (or its explicit "none — <reason>" recorded)
+before the boundary. Rules are read from `openspec instructions`, never from a
+hard-coded list here.
+
 **Parser-safety (load-bearing):** `tasks.md` MUST stay vanilla checkbox format.
 No custom token, no bracketed tag, no non-standard syntax on a task line — only
 `- [ ] <text>` where the manifest reference is ordinary prose. `openspec list
@@ -336,6 +382,9 @@ into the chat-fallback question when `ask_user` is unavailable. See change:
 - **Adopt pending mockups only via `ask_user`** (Step 1b, only when
   `mockups.enabled`) — never move a mockup unasked, never re-offer a row declined
   this session, never copy.
+- **Frontend-affecting change → mockup start or `ask_user`** (Step 1c) — never
+  proceed to doubt-review with a UI change that has neither a mockup nor a
+  recorded skip.
 - **Never pass the CLAIM to the reviewer**; ARTIFACT + CONTRACT only.
 - **Never fold before reconciling** actionable doubt-review findings.
 - **`tasks.md` stays vanilla** — the manifest (`test-plan.md`), not a task tag,
