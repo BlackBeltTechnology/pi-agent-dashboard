@@ -293,7 +293,7 @@ export function getStreamSimpleFn(): RuntimeStreamSimpleFn | null {
 }
 
 /** Options of the completion test's private stream function (`getTestStreamFn`). */
-export interface TestStreamOptions {
+interface TestStreamOptions {
   signal?: AbortSignal;
   headers?: Record<string, string>;
   maxTokens?: number;

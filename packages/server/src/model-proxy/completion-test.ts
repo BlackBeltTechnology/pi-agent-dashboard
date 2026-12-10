@@ -53,7 +53,7 @@ import {
  * Adapters verified (task 1.1 spike) to send every request through `options.fetch` over HTTP, so a
  * non-default Base URL can be vetted per request. Anything else on a non-default host is `not-testable`.
  */
-export const VETTED_FETCH_APIS: ReadonlySet<string> = new Set([
+const VETTED_FETCH_APIS: ReadonlySet<string> = new Set([
   "openai-completions",
   "openai-responses",
   "anthropic-messages",
@@ -74,9 +74,9 @@ const AUTO_RETRY_BOUND_MS = 5 * 60_000;
 /** A reader of the picker data does not wait long for the registry. */
 const PICKER_IDLE_BOUND_MS = 3_000;
 export const QUEUE_WAIT_MS = 15_000;
-export const COOLDOWN_MS = 10_000;
-export const MAX_CONCURRENT = 2;
-export const MAX_MANUAL_PER_MINUTE = 6;
+const COOLDOWN_MS = 10_000;
+const MAX_CONCURRENT = 2;
+const MAX_MANUAL_PER_MINUTE = 6;
 const MINUTE_MS = 60_000;
 const ERROR_CAP = 500;
 /** Embedding / rerank / speech / image ids a custom endpoint may list next to its chat models. */
@@ -105,7 +105,7 @@ export class CompletionTestHttpError extends Error {
 }
 
 /** The registry slice the module reads. */
-export type CompletionRegistry = Pick<InternalRegistry, "getAllAnnotated" | "getMissingOAuthProviders" | "getBuiltinIds">;
+type CompletionRegistry = Pick<InternalRegistry, "getAllAnnotated" | "getMissingOAuthProviders" | "getBuiltinIds">;
 
 type ProviderEntries = ReturnType<typeof readProvidersFromDisk>;
 

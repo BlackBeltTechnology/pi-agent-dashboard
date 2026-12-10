@@ -14,7 +14,7 @@ import { vetProbeTarget } from "../package/provider-probe.js";
 
 export type GuardedFetchRefusalKind = "target" | "redirect";
 
-export interface GuardedFetchRefusalInfo {
+interface GuardedFetchRefusalInfo {
   kind: GuardedFetchRefusalKind;
   message: string;
 }
