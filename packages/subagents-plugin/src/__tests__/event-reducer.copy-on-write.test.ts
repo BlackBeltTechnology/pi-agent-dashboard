@@ -1,18 +1,20 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import type { ToolRowFinalizer } from "@blackbelt-technology/dashboard-plugin-runtime";
 import {
   registerSessionEventReducer, registerToolRowFinalizer, setSessionReducerEnabledSet,
 } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import { __resetSessionReducersForTests } from "@blackbelt-technology/dashboard-plugin-runtime/test-support";
 import { afterEach, describe, expect, it } from "vitest";
-import { type AgentFinalizerState, disableSubagentsPlugin, registerSubagentsReducerSlice, subagentsOf, toolRowFinalizers } from "../../test-support/subagents-reducer-slice.js";
+import { type AgentFinalizerState, disableSubagentsPlugin, registerSubagentsReducerSlice, subagentsOf, toolRowFinalizers } from "../test-support/client-reducer-slice.js";
 import {
   createInitialState, finalizeBackfillSegment, reduceEvent, type SessionState,
   seedRunningToolCall, TOOL_STOPPED_SENTINEL_BODY,
-} from "../chat/event-reducer.js";
-import { assertLifecycle, lifecycle } from "./fixtures/tool-map-generated.js";
-import { burst, end, event, historical, observe, random, retain, row, start, text, tick } from "./fixtures/tool-map-ownership.js";
+} from "../../../client/src/lib/chat/event-reducer.js";
+import { assertLifecycle, lifecycle } from "../../../client/src/lib/__tests__/fixtures/tool-map-generated.js";
+import { burst, end, event, historical, observe, random, retain, row, start, text, tick } from "../../../client/src/lib/__tests__/fixtures/tool-map-ownership.js";
 
-// Native discovery collects this suite in the client jsdom project; no private runner/config.
+// Lives in the subagents plugin: it asserts the REAL subagents slice/finalizer (core suites no longer register them).
 afterEach(() => {
   __resetSessionReducersForTests();
   registerSubagentsReducerSlice();
@@ -517,4 +519,25 @@ describe("copy-tool-state-on-write bounded generated properties", () => {
     expect(counts.reentry).toBe(150);
     expect(counts.live).toBe(100); expect(counts.replay).toBe(100);
   }, 30000);
+});
+
+// Copy-on-write is enforced structurally: the only sanctioned mutation path is the
+// reducer's `writeToolCalls()` accessor, and `next.toolCalls` may only be reassigned
+// by that accessor or with a fresh copy returned from `seedRunningToolCall`.
+describe("tool-map write invariant", () => {
+  const source = readFileSync(resolve(__dirname, "../../../client/src/lib/chat/event-reducer.ts"), "utf8")
+    .split("\n").map((text, i) => ({ text: text.replace(/\/\/.*$/, ""), line: i + 1 }));
+
+  it("never mutates a toolCalls map directly", () => {
+    const direct = source.filter(l => /\btoolCalls\s*\.\s*(set|delete|clear)\s*\(/.test(l.text));
+    expect(direct.map(l => `${l.line}: ${l.text.trim()}`)).toEqual([]);
+  });
+
+  it("reassigns next.toolCalls only via the write accessor or seedRunningToolCall", () => {
+    const assigns = source.filter(l => /\bnext\.toolCalls\s*=(?!=)/.test(l.text)).map(l => l.text.trim());
+    expect(assigns.sort()).toEqual([
+      "next.toolCalls = new Map(next.toolCalls);",
+      "next.toolCalls = seedRunningToolCall(next.toolCalls, row, next.assistantInferenceSeq);",
+    ]);
+  });
 });

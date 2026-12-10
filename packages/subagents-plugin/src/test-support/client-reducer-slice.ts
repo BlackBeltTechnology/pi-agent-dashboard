@@ -31,7 +31,7 @@ import { toolRowFinalizers } from "../client/toolRowFinalizer.js";
 
 // Single funnel for client-test → subagents-plugin imports (the allowlisted
 // `integration-keep` edge): suites import these from here, never the plugin.
-export { SUBAGENTS_PLUGIN_ID, subagentsOf } from "../client/pluginState.js";
+export { subagentsOf } from "../client/pluginState.js";
 export { SUBAGENT_STOPPED_SENTINEL_BODY } from "../client/toolRowFinalizer.js";
 export type { AgentFinalizerState } from "../client/toolRowFinalizer.js";
 export { toolRowFinalizers };

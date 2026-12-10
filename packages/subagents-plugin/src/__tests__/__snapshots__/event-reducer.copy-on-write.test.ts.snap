@@ -67,12 +67,13 @@ exports[`copy-tool-state-on-write fixed ownership contracts > F4 baseline: compl
   "pluginState": Map {
     "subagents" => Map {
       "ag-fold" => {
+        "asking": undefined,
         "description": "",
         "durationMs": undefined,
         "error": undefined,
         "healedBy": undefined,
         "id": "ag-fold",
-        "lastFrameAt": 1500,
+        "lastFrameAt": 1900,
         "liveBlock": undefined,
         "result": "R",
         "resultTruncated": undefined,
@@ -187,12 +188,13 @@ exports[`copy-tool-state-on-write fixed ownership contracts > F4 baseline: compl
   "pluginState": Map {
     "subagents" => Map {
       "ag-fold" => {
+        "asking": undefined,
         "description": "",
         "durationMs": undefined,
         "error": undefined,
         "healedBy": undefined,
         "id": "ag-fold",
-        "lastFrameAt": 1500,
+        "lastFrameAt": 1900,
         "liveBlock": undefined,
         "result": "R",
         "resultTruncated": undefined,
