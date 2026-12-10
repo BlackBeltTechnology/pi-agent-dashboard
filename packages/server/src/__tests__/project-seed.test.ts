@@ -21,6 +21,7 @@ import {
   seedProjectDefaults,
   sweepKnownProjects,
 } from "../project-seed.js";
+import { getWelcomeDir } from "../welcome/welcome-seed.js";
 
 // Pass-through spy on the git root probe, so tests can count probes.
 const probe = vi.hoisted(() => ({ calls: 0, override: undefined as undefined | (() => unknown) }));
@@ -69,6 +70,18 @@ describe("seedProjectDefaults", () => {
     expect(exists(".pi", "settings.json")).toBe(true);
     expect(exists(".pi", "dashboard", "knowledge_base.json")).toBe(true);
     expect(fs.readdirSync(path.join(tmp, ".pi", "prompts")).length).toBeGreaterThan(0);
+  });
+
+  it("never seeds the welcome tutorial directory (add-welcome-tutorial)", () => {
+    const welcome = getWelcomeDir();
+    fs.mkdirSync(welcome, { recursive: true });
+    try {
+      const outcome = seed(welcome);
+      expect(outcome).toMatchObject({ seeded: false, reason: "welcome directory" });
+      expect(fs.readdirSync(welcome)).toEqual([]);
+    } finally {
+      fs.rmSync(welcome, { recursive: true, force: true });
+    }
   });
 
   it("fills the stack-detected worktreeInit hook", () => {

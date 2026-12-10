@@ -19,6 +19,7 @@ import type {
   UiModelSelectorProps,
   UiThinkingLevelSelectorProps,
 } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/ui-primitives.js";
+import { publishRolesPrefill, takeRolesPrefill } from "@blackbelt-technology/pi-dashboard-shared/roles-prefill.js";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import type React from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -219,6 +220,43 @@ describe("BuiltInRolesSettings", () => {
     expect(send.messages).toEqual([]);
     // Dirty marker should be present on the architect pill.
     expect(getByTestId("roles-row-architect-dirty")).toBeTruthy();
+  });
+
+  // See change: add-welcome-tutorial (D10): the home-frame bridge's `applyRolePreset` stages UNSAVED picks.
+  describe("role preset prefill (home-frame applyRolePreset)", () => {
+    afterEach(() => {
+      takeRolesPrefill();
+    });
+
+    it("stages a parked preset on mount as dirty pending picks and dispatches nothing", () => {
+      const send = makeSend();
+      seedConfig(sampleConfig);
+      publishRolesPrefill({ architect: "openai/gpt-4o", planner: "openai/gpt-4o" });
+      const { getByTestId, queryByTestId } = render(wrap(<BuiltInRolesSettings />, send.fn));
+      expect(getByTestId("roles-row-architect-dirty")).toBeTruthy();
+      // planner already equals the preset value: not dirty.
+      expect(queryByTestId("roles-row-planner-dirty")).toBeNull();
+      expect(send.messages).toEqual([]);
+      expect(takeRolesPrefill()).toBeNull(); // consumed
+    });
+
+    it("stages a preset published while mounted", () => {
+      const send = makeSend();
+      seedConfig(sampleConfig);
+      const { getByTestId } = render(wrap(<BuiltInRolesSettings />, send.fn));
+      act(() => {
+        publishRolesPrefill({ planner: "anthropic/claude-3-7-sonnet:high" });
+      });
+      expect(getByTestId("roles-row-planner-dirty")).toBeTruthy();
+      expect(send.messages).toEqual([]);
+    });
+
+    it("ignores roles that are not in the role list", () => {
+      seedConfig(sampleConfig);
+      publishRolesPrefill({ ghost: "openai/gpt-4o" });
+      const { queryByTestId } = render(wrap(<BuiltInRolesSettings />));
+      expect(queryByTestId("roles-row-ghost")).toBeNull();
+    });
   });
 
   describe("inferProviderForBareId (read-time migration)", () => {

@@ -29,6 +29,7 @@ import { RoleRef, type RoleRefLabels, useAllSessions, usePluginConfig, usePlugin
 import { UI_PRIMITIVE_KEYS } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/ui-primitives.js";
 import { isValidRoleName } from "@blackbelt-technology/pi-dashboard-shared/role-name-validation.js";
 import { THINKING_LEVELS } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
+import { ROLES_PREFILL_EVENT, takeRolesPrefill } from "@blackbelt-technology/pi-dashboard-shared/roles-prefill.js";
 import { mdiAlertOutline } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import type React from "react";
@@ -320,6 +321,31 @@ export function BuiltInRolesSettings() {
       }
       return changed ? next : prev;
     });
+  }, [rolesMap]);
+
+  // Preset prefill from the home-frame bridge (`applyRolePreset`): stage the parked role → ref map as
+  // UNSAVED `pending` picks, exactly like manual picks (dirty marker, Save/Reload decide). Roles absent
+  // from the role list are ignored; while the roles have not loaded yet the preset stays parked.
+  // See change: add-welcome-tutorial (D10).
+  useEffect(() => {
+    const apply = () => {
+      const current = rolesMap;
+      if (Object.keys(current).length === 0) return;
+      const preset = takeRolesPrefill();
+      if (!preset) return;
+      setPending((prev) => {
+        const next = { ...prev };
+        for (const [role, ref] of Object.entries(preset)) {
+          if (!(role in current)) continue;
+          if (ref === current[role]) delete next[role];
+          else next[role] = ref;
+        }
+        return next;
+      });
+    };
+    apply();
+    window.addEventListener(ROLES_PREFILL_EVENT, apply);
+    return () => window.removeEventListener(ROLES_PREFILL_EVENT, apply);
   }, [rolesMap]);
 
   const dirtyRoles = computeDirtyRoles(rolesMap, pending);

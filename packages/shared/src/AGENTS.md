@@ -72,6 +72,8 @@ Files in this directory. One row per source file.
 | `enabled-models-match.ts` | `enabledModels` matching shared by the bridge extension and the pi settings scope editor:… → see `enabled-models-match.ts.AGENTS.md` |
 | `event-forward-declaration.ts` | Contract for plugin forward declarations. → see `event-forward-declaration.ts.AGENTS.md` |
 | `forbidden-subjects.ts` | Never-grantable subjects (moved from server). → see `forbidden-subjects.ts.AGENTS.md` |
+| `home-bridge.ts` | Home-frame bridge protocol v1 (envelope `{pi:"home",v:1,type,id?,payload}`). `HOME_FRAME_VERBS`, `parseHomeFrameMessage` (hand-written payload validators; reasons `bad-envelope`/`bad-version`/`unknown-verb`/`bad-schema`/`bad-path`), `homeVerbAccess(verb,tier)` (first-party all; other: ready/navigate/asset allow, spawn confirm, rest deny), `validateHomeAssetPath` (no abs/`..`/`\\`/`%`/scheme), `isAllowedHomeNavigation` (`/`, `/settings/*`, `/folder/:self/*`), `HOME_DIALOG_IDS`, `HOME_ASSET_MAX_BYTES`, parent→frame types + `homeEnvelope`, `HomeStatusSnapshot` + `HOME_STATUS_FIELDS` (allowlist; no URLs/tokens/paths). Pure; shared with the welcome SDK. See change: add-welcome-tutorial. |
+| `home-marker.ts` | Wire types for folder home marker + welcome copy. `HOME_MARKER_RELPATH`, `HOME_MARKER_LANGS`, `HomeMarker {v:1,entry,fallback:string\|null,showPrompt}`, `HomeMarkerInvalidReason`, `FolderHomeData` (`ok{dirId,marker,firstParty}`\|`none`\|`invalid{reason}`), `WelcomeVersionFile {version,shotManifestVersion?}`. See change: add-welcome-tutorial. |
 | `instance-directory.ts` | `listLocalInstances()` / `resolveInstanceRef()` / `formatInstanceLine()` — enumerates `gateway-*.sock` under… → see `instance-directory.ts.AGENTS.md` |
 | `launcher-origin.ts` | Loopback-host-on-configured-port predicate `isLauncherOrigin`. → see `launcher-origin.ts.AGENTS.md` |
 | `live-server.ts` | Pure browser-safe live-server SSRF boundary. `validateLiveTarget({host,port,label})` — loopback-only… → see `live-server.ts.AGENTS.md` |
@@ -145,6 +147,7 @@ Files in this directory. One row per source file.
 | `role-name-validation.ts` | Shared role-name trust boundary. → see `role-name-validation.ts.AGENTS.md` |
 | `role-schema.ts` | Pure, `node:fs`-free role-schema core shared by every role… → see `role-schema.ts.AGENTS.md` |
 | `rendezvous.ts` | HOME-derived rendezvous record reader. → see `rendezvous.ts.AGENTS.md` |
+| `roles-prefill.ts` | Mailbox for `applyRolePreset`: `publishRolesPrefill(roles)` parks on `globalThis` + fires `ROLES_PREFILL_EVENT`; `takeRolesPrefill()` consumes. Roles editor stages it as UNSAVED pending picks. See change: add-welcome-tutorial. |
 | `safe-local-path.ts` | `isSafeLocalPath(raw)`: the ONE same-origin request-path predicate (single leading `/`, no `//`/`\`, no… → see `safe-local-path.ts.AGENTS.md` |
 | `sanitize-profiles.ts` | DOMPurify profiles shared by server sanitizers + client `pi-sanitized-html`. → see `sanitize-profiles.ts.AGENTS.md` See change: harden-client-sinks. |
 | `secret-patterns.ts` | → see `secret-patterns.ts.AGENTS.md` |

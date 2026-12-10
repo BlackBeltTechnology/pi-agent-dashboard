@@ -63,6 +63,7 @@
     "src/",
     "vendor/",
     "scripts/",
+    "welcome/",
     "runtime-lock.json",
     "!**/AGENTS.md",
     "!**/*.AGENTS.md",

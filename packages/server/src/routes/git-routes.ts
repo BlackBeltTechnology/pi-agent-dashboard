@@ -56,6 +56,7 @@ import type { BrowserGateway } from "../pairing/browser-gateway.js";
 import { safeRealpathSync } from "../resolve-path.js";
 import { activeSessionsUnder, activeSessionsUnderResolved, sessionsUnder } from "../session/active-sessions-in-cwd.js";
 import type { SessionManager } from "../session/memory-session-manager.js";
+import { isWelcomeDir } from "../welcome/welcome-seed.js";
 import type { NetworkGuard } from "./route-deps.js";
 
 /**
@@ -547,6 +548,12 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
     async (request, reply) => {
       const validated = await validateCwd(request.query.cwd, reply);
       if (!validated.ok) return validated.body;
+      // The welcome tutorial dir is exempt from every Initialize offer: report it fully set up.
+      // See change: add-welcome-tutorial.
+      if (isWelcomeDir(validated.cwd)) {
+        const checklist = SETUP_ARTIFACTS.map((a) => ({ id: a.id, present: true, required: a.required }));
+        return { success: true, data: { hasHook: false, configured: true, checklist } } satisfies ApiResponse;
+      }
       // Config root without a git assumption: a non-git dir with
       // `.pi/settings.json` resolves to itself so its declared hook is read.
       // See change: support-non-git-init-hook.

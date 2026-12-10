@@ -4,3 +4,7 @@ Denies verbs `prompt_response` + `extension_ui_response` and route `/api/session
 
 `remove_steering_entry`, `clear_steering_entries` denylisted (UI-only). See change: bridge-owned-cancellable-steer.
 - No flows/subagents entry; `isDenylisted` = static `DENYLIST` + workspace manifests' `mcpDenylist` + loaded plugins' registered entries (`allDenylistEntries`). See change: externalize-flows-and-subagents (phase 7).
+
+## add-welcome-tutorial
+
+- Denylist `/api/folder-home` and `/api/home/:dirId/*` (UI-only: home frame marker read + file fetch).
