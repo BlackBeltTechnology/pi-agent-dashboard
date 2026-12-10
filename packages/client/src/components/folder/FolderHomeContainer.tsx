@@ -22,7 +22,7 @@ import { HomeFrame } from "./HomeFrame.js";
 export type FolderHomeContainerProps = Omit<DirectoryHomeViewProps, "commands" | "commandsOrigin" | "models"> & {
   /** Home-frame `openDialog {id:"pin"}` hook (App's add-folders dialog). */
   onOpenPinDialog?: () => void;
-  /** Home-frame `openDialog {id:"pairing-qr"}` hook (App's remote-access dialog). */
+  /** Home-frame `openDialog {id:"pairing-qr"}` hook (App opens Settings › Remote access). */
   onOpenRemoteAccessDialog?: () => void;
   /** Dashboard-wide counts for the first-party `status` snapshot. */
   pinnedCount?: number;

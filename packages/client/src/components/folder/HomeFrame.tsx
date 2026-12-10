@@ -59,7 +59,7 @@ export interface HomeFrameProps {
   onSpawnSession: (cwd: string, attachProposal?: string, opts?: SpawnFromHomeOpts) => string | undefined | void;
   /** `openDialog {id:"pin"}` hook (App's add-folders dialog). */
   onOpenPinDialog?: () => void;
-  /** `openDialog {id:"pairing-qr"}` hook (App's remote-access dialog, which hosts QR pairing). */
+  /** `openDialog {id:"pairing-qr"}` hook (App opens Settings › Remote access, which hosts QR pairing). */
   onOpenRemoteAccessDialog?: () => void;
   /** Dashboard-wide counts for the `status` snapshot. */
   statusInputs?: HomeStatusInputs;

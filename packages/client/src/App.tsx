@@ -3081,7 +3081,7 @@ export default function App() {
         onWorktreeSpawned={(path) => void maybeAutoInitWorktreeOnSpawn(path)}
         onOpenSettings={(c) => navigate(buildFolderSettingsUrl(c))}
         onOpenPinDialog={() => setPinDialogOpen(true)}
-        onOpenRemoteAccessDialog={() => void remoteAccess.openDialog().catch(logRejection("App.homeFrameRemoteAccess"))}
+        onOpenRemoteAccessDialog={() => openRemoteAccess(navigate, { scroll: "pair-a-device" })}
         pinnedCount={pinnedDirectories.length}
         totalSessionCount={allSessionsList.length}
       />
