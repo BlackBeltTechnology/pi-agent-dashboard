@@ -93,3 +93,15 @@ Vitest for the kernel. Harnesses in `helpers/` (own `AGENTS.md`). See change: co
 | `subagent-child.contract.test.ts` | Real producer child (E47): real `pi-dashboard-subagents` 0.9.0 lead (harness of agent-teams-plugin… → see `subagent-child.contract.test.ts.AGENTS.md` |
 | `tools-registration.contract.test.ts` | Tool registration (E4) on the real AgentSession: `active` registers + activates both tools; `disabled`… → see `tools-registration.contract.test.ts.AGENTS.md` |
 | `worker-only.test.ts` | Worker-only kernel retrieval (E42): `KB_QUERY_WORKER=0` and a `workerUrl` that fails to load: every scope… → see `worker-only.test.ts.AGENTS.md` |
+| `skills-rank.test.ts` | Ranker (E27/E29/E30): release-cut found for a version-bump query, Unicode tokenizer, body fallback with empty descriptions, empty query, `bodySnippet` cache. |
+| `skills-rank.perf.budget.test.ts` | Ranking budget (P1): 200 queries on a 500-skill catalogue, p95 ≤ 25 ms; runs only with `RUN_BUDGET_TESTS=1`. |
+| `skills-entry.test.ts` | Entry factory (E7): kernel × skills on/off with a recording pi; module-graph probe proves skills-only mode loads no kernel module. |
+| `skills-default-off.contract.test.ts` | Default-off contract (E3): real pi SDK + stub model; session with the package equals one without (system, tools, messages). |
+| `skills-section.contract.test.ts` | Pinned block on real pi (E15/E16/E4/E10/E11-E14/E17-E21/X5): catalogue seeded by an earlier extension; size, pin order, identical re-render, per-session settings, step-aside at 29/30, guards before/after, hidden reader, 110-char cut. Also the D2 pi-bump seam. |
+| `skills-forced.test.ts` | Forced prompt (E22-E24): skills never override it; exactly one `[context-manager]` forced line per session (kernel refused / skills-only / kernel active). |
+| `skills-tool.test.ts` | `skill_search` execute seam (E25/E26/E28/E31/E32/E33/X1): bound-catalogue only, limit clamp, no-match line, load cap, unreadable file. |
+| `skills-tools.contract.test.ts` | `skill_search` activation (E35-E39): project override off, `--tools` allowlist, resume, restored tool in an off session, reserved name. |
+| `skills-refusal.test.ts` | Skills with kernel off (E9) and active→refused (E8): `skill_search` and pinned block stay, kernel tools follow the kernel. |
+| `skills-hint.test.ts` | Skills hint (E34, E40-E47): content and skip rules (6 words, `/`, `<skill name=`, floor, 3 names / 300 chars, hint:false), accepted guard-order leak, one message per kernel state (active with cues, onboarding run, refused, skills-only, custom run). |
+| `skills-status.test.ts` | Skills status/log (E48-E50): one `[context-manager] skills:` line at the first `turn_start`; `/context status` skills block in skills-only, before any run (`not yet bound`) and refused states. |
+

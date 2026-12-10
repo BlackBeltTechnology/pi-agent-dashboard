@@ -466,6 +466,9 @@ importers:
       '@blackbelt-technology/pi-dashboard-skill-atlas-plugin':
         specifier: ^0.12.1
         version: link:../skill-atlas-plugin
+      '@blackbelt-technology/pi-dashboard-skill-search-settings-plugin':
+        specifier: ^0.12.1
+        version: link:../skill-search-settings-plugin
       '@blackbelt-technology/pi-dashboard-subagents-plugin':
         specifier: ^0.12.1
         version: link:../subagents-plugin
@@ -2043,6 +2046,43 @@ importers:
       fastify:
         specifier: ^5.0.0
         version: 5.12.1
+      react:
+        specifier: ^19.0.0
+        version: 19.2.8
+      react-dom:
+        specifier: ^19.0.0
+        version: 19.2.8(react@19.2.8)
+      wouter:
+        specifier: ^3.9.0
+        version: 3.10.0(react@19.2.8)
+
+  packages/skill-search-settings-plugin:
+    dependencies:
+      '@blackbelt-technology/dashboard-plugin-runtime':
+        specifier: ^0.12.1
+        version: link:../dashboard-plugin-runtime
+      '@blackbelt-technology/pi-dashboard-shared':
+        specifier: ^0.12.1
+        version: link:../shared
+      '@fastify/rate-limit':
+        specifier: ^11.2.0
+        version: 11.2.0
+      '@mdi/js':
+        specifier: ^7.4.47
+        version: 7.4.47
+      '@mdi/react':
+        specifier: ^1.6.1
+        version: 1.6.1
+      fastify:
+        specifier: ^5.0.0
+        version: 5.12.1
+    devDependencies:
+      '@types/react':
+        specifier: ^19.0.0
+        version: 19.2.18
+      '@types/react-dom':
+        specifier: ^19.0.0
+        version: 19.2.5(@types/react@19.2.18)
       react:
         specifier: ^19.0.0
         version: 19.2.8
@@ -8261,6 +8301,7 @@ packages:
   glob@13.0.6:
     resolution: {integrity: sha512-Wjlyrolmm8uDpm/ogGyXZXb1Z+Ca2B8NbJwqBVg0axK9GbBeoS7yGV6vjXnYdGm6X53iehEuxxbyiKp8QmN4Vw==}
     engines: {node: 18 || 20 || >=22}
+    deprecated: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
 
   glob@7.2.3:
     resolution: {integrity: sha512-nFR0zLpU2YCaRxwoCJvL6UvCH2JFyFVIvwTLsIf21AuHlMskA1hhTdk+LlYJtOlYt9v6dvszD2BGRqBL+iQK9Q==}

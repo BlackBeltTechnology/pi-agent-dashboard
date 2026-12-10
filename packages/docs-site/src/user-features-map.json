@@ -72,6 +72,7 @@
   "Real terminal per folder (xterm.js), as a tab next to the editor": "terminal",
   "Live preview of a local dev server inside the app": "file-preview",
   "Edit AGENTS.md / instructions files directly, project or global scope": "settings-pi-library",
+  "Search-only skills: list only pinned skills and look up the rest on demand, with optional skill hints (Settings ▸ Library ▸ Skills)": "settings-pi-library",
   "Branch shown per folder; switch branches from the UI": "branch-switching",
   "Create and remove git worktrees from a dialog, with optional auto-init on spawn": "worktree-dialogs",
   "Uncommitted-changes badge with ahead/behind; review the diff and commit selected files from the card (AI-drafted commit message)": "git-ops"

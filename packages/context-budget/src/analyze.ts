@@ -100,7 +100,8 @@ function systemBlocks(system: string): SystemBlock[] {
   ];
 
   for (const [label, open, close] of known) {
-    const found = sliceBetween(system, open, close);
+    // With skill search on, pi's index is replaced by the pinned `<skills>` section: measure it as the catalogue when no index exists.
+    const found = sliceBetween(system, open, close) ?? (label === "skills-catalogue" ? sliceBetween(system, "<skills>", "</skills>") : undefined);
     if (found) named.push({ label, bytes: textBytes(found) });
   }
 

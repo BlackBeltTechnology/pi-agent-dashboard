@@ -18,7 +18,7 @@ import { SqliteFtsStore, setQueryWorkerHost } from "@blackbelt-technology/pi-das
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DOX_DELIMITER } from "../../../kb-extension/src/doctrine.js";
 import kbExtension from "../../../kb-extension/src/extension.js";
-import { createKernel } from "../extension.js";
+import { createKernel } from "../kernel.js";
 import { REGISTRY_KEY } from "../registry.js";
 import { fauxAssistantMessage, fauxToolCall, type Harness, startHarness } from "./helpers/agent-session.js";
 import { GUARD_TEXT } from "./helpers/kb-rig.js";

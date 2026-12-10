@@ -38,6 +38,7 @@ Rendered end-user guide: https://pi-dashboard.dev/docs/ (source `packages/docs-s
 - Real terminal per folder (xterm.js), as a tab next to the editor
 - Live preview of a local dev server inside the app
 - Edit AGENTS.md / instructions files directly, project or global scope
+- Search-only skills: list only pinned skills and look up the rest on demand, with optional skill hints (Settings ▸ Library ▸ Skills)
 
 ## Git & worktrees
 

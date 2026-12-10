@@ -18,8 +18,8 @@ import path from "node:path";
 import * as piCoding from "@earendil-works/pi-coding-agent";
 import { fauxAssistantMessage, fauxToolCall, type Harness, type HarnessOptions, startHarness } from "../../__tests__/helpers/agent-session.js";
 import { unregisterConsumers } from "../../chassis.js";
-import { createKernel } from "../../extension.js";
 import { resetExtensionPoints } from "../../extension-points.js";
+import { createKernel } from "../../kernel.js";
 import { REGISTRY_KEY } from "../../registry.js";
 import { resetSubagentDetectorState } from "../core/subagent-detector.js";
 
