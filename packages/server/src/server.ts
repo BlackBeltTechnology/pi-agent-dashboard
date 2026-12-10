@@ -4167,6 +4167,9 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
       setHeaders: (reply, filePath) => {
         if (filePath.endsWith(".html")) {
           reply.header("Cache-Control", "no-cache, no-store, must-revalidate");
+        } else if (/[\\/]assets[\\/]/.test(filePath)) {
+          // Content-hashed build output: safe to cache forever.
+          reply.header("Cache-Control", "public, max-age=31536000, immutable");
         }
       },
     });
@@ -4182,6 +4185,14 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
     if (target && !underApi(target.raw) && !underApi(target.resolved)) return undefined;
     const rawPath = request.url.split(/[?#]/, 1)[0].slice(0, 200);
     return reply.code(404).send({ success: false, error: "not_found", message: `No API route for ${request.method} ${rawPath}` });
+  };
+
+  // A missing hashed `/assets/*` file is a real 404, never the SPA shell: serving HTML for a JS chunk
+  // yields a MIME error and lets stale tabs cache garbage. The client's stale-chunk recovery reloads on it.
+  const replyIfAssetNotFound = (request: FastifyRequest, reply: FastifyReply): FastifyReply | undefined => {
+    const p = request.url.split(/[?#]/, 1)[0];
+    if (!p.startsWith("/assets/")) return undefined;
+    return reply.code(404).header("Cache-Control", "no-store").type("text/plain; charset=utf-8").send("Not found");
   };
 
   const indexSender = createIndexHtmlSender(clientDir, { trustedTypesMode });
@@ -4243,6 +4254,8 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
       // Try Vite proxy first
       const proxied = await proxyToVite(request, reply);
       if (proxied) return proxied;
+      const assetMiss = replyIfAssetNotFound(request, reply);
+      if (assetMiss) return assetMiss;
       // Fallback: serve production build if available
       if (hasProductionBuild) return indexHtml.sendIndexWithImportMap(reply);
       return reply.code(404).send({ error: "API-only mode: no client build available. Install @blackbelt-technology/pi-dashboard-web or run npm run build." });
@@ -4254,6 +4267,8 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
     fastify.setNotFoundHandler(async (request, reply) => {
       const apiMiss = replyIfApiNotFound(request, reply);
       if (apiMiss) return apiMiss;
+      const assetMiss = replyIfAssetNotFound(request, reply);
+      if (assetMiss) return assetMiss;
       return indexHtml.sendIndexWithImportMap(reply);
     });
   } else {
