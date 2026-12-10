@@ -5,7 +5,7 @@ import {
   registerSessionEventReducer, registerToolRowFinalizer, setSessionReducerEnabledSet,
 } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import { __resetSessionReducersForTests } from "@blackbelt-technology/dashboard-plugin-runtime/test-support";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { type AgentFinalizerState, disableSubagentsPlugin, registerSubagentsReducerSlice, subagentsOf, toolRowFinalizers } from "../test-support/client-reducer-slice.js";
 import {
   createInitialState, finalizeBackfillSegment, reduceEvent, type SessionState,
@@ -375,11 +375,13 @@ describe("copy-tool-state-on-write fixed ownership contracts", () => {
   it("E6/X1: missing/declining plugins, neutral settle, real terminals and malformed names", () => {
     for (const decline of [false, true]) {
       disableSubagentsPlugin();
-      if (decline) registerToolRowFinalizer("decline", { toolName: "Agent", onSessionEvent: () => undefined });
+      const onTurnSettled = vi.fn(() => undefined);
+      if (decline) registerToolRowFinalizer("decline", { toolName: "Agent", onTurnSettled });
       // The generic fallback settles only rows carrying progress details (a tick).
       const running = reduceEvent(reduceEvent(createInitialState(), start("agent", "Agent")), tick("agent", "ag-x"));
       const check = retain(running);
       const settled = reduceEvent(running, event("agent_settled"));
+      if (decline) expect(onTurnSettled).toHaveBeenCalled();
       expect(settled.status).toBe("idle");
       expect(row(settled, "agent")).toMatchObject({ toolStatus: "complete", result: TOOL_STOPPED_SENTINEL_BODY });
       expect(settled.toolCalls.get("agent")?.status).toBe("running");
