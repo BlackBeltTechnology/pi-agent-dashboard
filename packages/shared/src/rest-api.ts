@@ -927,6 +927,61 @@ export interface ProviderAuthStatus {
   warnings?: string[];
   /** Vertex API-key check after a save (D8). In memory only. */
   keyCheck?: ProviderKeyCheck;
+  /**
+   * Latest completion-test result of this row (in memory, never persisted). Absent until tested.
+   * See change: add-provider-completion-test (D8).
+   */
+  completion?: CompletionHealth;
+  /** A completion test of this row is running or scheduled. Absent when not. */
+  testing?: boolean;
+}
+
+/** Outcome of a provider completion test (`POST /api/provider-auth/test`). */
+export type CompletionOutcome =
+  | "ok"
+  | "auth-rejected"
+  | "model-unavailable"
+  | "rate-limited"
+  | "timeout"
+  | "failed"
+  | "not-testable"
+  | "not-usable"
+  | "pending"
+  | "busy";
+
+/**
+ * Latest completion-test result of one row, as cached by the server. Carries no credential and no reply text.
+ * `pending` and `busy` answers are never cached. See change: add-provider-completion-test (D8).
+ */
+export interface CompletionHealth {
+  ok: boolean;
+  outcome: CompletionOutcome;
+  provider: string;
+  model?: string;
+  latencyMs?: number;
+  /** Last HTTP error status seen (auth-rejected / model-unavailable / rate-limited / failed). */
+  status?: number;
+  /** Scrubbed upstream error excerpt, at most 500 characters. */
+  error?: string;
+  /** Why a row is `not-testable` / `not-usable`, in words. */
+  reason?: string;
+  testedAt: number;
+}
+
+/** `POST /api/provider-auth/test` body. No URL, key or header is ever read from it. */
+export interface ProviderTestBody {
+  source: "auth" | "custom";
+  id: string;
+  model?: string;
+}
+
+/** `POST /api/provider-auth/test` answer: the cached shape, optionally flagged as the cooldown's repeat. */
+export type ProviderTestResponse = CompletionHealth & { cached?: true };
+
+/** `GET /api/provider-auth/test-models?source=&id=`: the automatic pick and the usable text models. */
+export interface ProviderTestModelsResponse {
+  auto: { model: string; why: string } | null;
+  models: string[];
 }
 
 export interface ProviderEnvVarStatus {

@@ -106,6 +106,14 @@ function readAugmentedAuth(): Record<string, any> {
 
 /** In-flight first initialization: concurrent first callers share ONE registry (one projection owner). */
 let pendingRegistry: Promise<InternalRegistry> | null = null;
+/**
+ * Settles once init is fully done — blocks loaded, packages reconciled, initial discover finished
+ * (never rejects). `cachedRegistry` is published earlier, half-built. See `registryIdle()`.
+ */
+let initSettled: Promise<void> | null = null;
+/** The refresh run in progress, and the single run queued behind it (see `refreshModelRegistry`). */
+let refreshRun: Promise<void> | null = null;
+let refreshQueued: Promise<void> | null = null;
 
 export function getModelRegistry(): Promise<InternalRegistry> {
   if (cachedRegistry) return Promise.resolve(cachedRegistry);
@@ -134,12 +142,21 @@ async function initModelRegistry(): Promise<InternalRegistry> {
       // Delegates, so a source set after construction is read on the next reconcile.
       packageProviders: { getGroups: () => packageSource?.getGroups() ?? [] },
     });
-    await cachedRegistry.loadBlocks();
-    // `builtinIds` was snapshotted above, before any package entry is applied (D4.1).
-    cachedRegistry.reconcilePackages();
+    const registry = cachedRegistry;
+    const blocksReady = (async () => {
+      await registry.loadBlocks();
+      // `builtinIds` was snapshotted above, before any package entry is applied (D4.1).
+      registry.reconcilePackages();
+    })();
     // Fire-and-forget initial custom-provider discovery so /api/models reflects
-    // providers.json without waiting on the first request. Non-fatal on error.
-    cachedRegistry.discover().catch(() => {});
+    // providers.json without waiting on first request. Non-fatal on error. `registryIdle()` awaits it.
+    initSettled = blocksReady
+      .then(() => registry.discover())
+      .then(
+        () => undefined,
+        () => undefined,
+      );
+    await blocksReady;
     lastError = null;
     return cachedRegistry;
   } catch (err) {
@@ -148,9 +165,47 @@ async function initModelRegistry(): Promise<InternalRegistry> {
   }
 }
 
-export async function refreshModelRegistry(): Promise<void> {
-  if (!cachedRegistry) return;
-  await cachedRegistry.refresh();
+/**
+ * Reload the registry from disk. Coalescing: one run at a time; a call while a run is in progress
+ * queues exactly one more and every such caller receives that queued run's promise — so it starts
+ * after the call and reads the state written before it. Concurrent `refresh()` runs would observe
+ * each other's reset state. A no-op before the first build. See change: add-provider-completion-test (D6).
+ */
+export function refreshModelRegistry(): Promise<void> {
+  const registry = cachedRegistry;
+  if (!registry) return Promise.resolve();
+  if (!refreshRun) return startRefreshRun(registry);
+  refreshQueued ??= refreshRun
+    .catch(() => {})
+    .then(() => {
+      refreshQueued = null;
+      return startRefreshRun(cachedRegistry ?? registry);
+    });
+  return refreshQueued;
+}
+
+function startRefreshRun(registry: InternalRegistry): Promise<void> {
+  const run: Promise<void> = registry.refresh().finally(() => {
+    // A queued run takes over `refreshRun` itself, so there is no instant with no run while one is queued.
+    if (refreshRun === run && !refreshQueued) refreshRun = null;
+  });
+  refreshRun = run;
+  return run;
+}
+
+/**
+ * Resolves when the model runtime can answer from complete data: the registry is built, init is fully
+ * done (blocks, packages, initial discover) and no refresh is running or queued. Builds the registry
+ * when needed; rejects when it cannot be built. Callers apply their own bound.
+ */
+export async function registryIdle(): Promise<void> {
+  await getModelRegistry();
+  for (;;) {
+    await initSettled;
+    const pending = refreshQueued ?? refreshRun;
+    if (!pending) return;
+    await pending.catch(() => {});
+  }
 }
 
 /**
@@ -190,6 +245,9 @@ export function disposeModelRegistry(): void {
   cachedRegistry = null;
   pendingRegistry = null;
   cachedRuntime = null;
+  initSettled = null;
+  refreshRun = null;
+  refreshQueued = null;
   lastError = null;
   disposeServerModelRuntime();
 }
@@ -230,6 +288,49 @@ export function getStreamSimpleFn(): RuntimeStreamSimpleFn | null {
       ...(maxTokens != null ? { maxTokens } : {}),
       ...(temperature != null ? { temperature } : {}),
       ...(signal ? { signal } : {}),
+    });
+  };
+}
+
+/** Options of the completion test's private stream function (`getTestStreamFn`). */
+interface TestStreamOptions {
+  signal?: AbortSignal;
+  headers?: Record<string, string>;
+  maxTokens?: number;
+  timeoutMs?: number;
+  transport?: "sse" | "websocket" | "auto";
+  fetch?: typeof fetch;
+  onResponse?: (response: { status: number; headers: Record<string, string> }, model?: unknown) => void | Promise<void>;
+  /** The explicit test-only key of an Environment row; never a stored credential. */
+  apiKey?: string;
+}
+
+export type TestStreamFn = (model: any, context: any, options?: TestStreamOptions) => AsyncIterable<any>;
+
+/**
+ * Private stream function of the completion test (`completion-test.ts` only). Unlike
+ * `getStreamSimpleFn()` — which server plugins reach with their whole opts object — it forwards
+ * `fetch` / `onResponse` / `timeoutMs` / `transport` and, when given, the explicit `apiKey`, and always
+ * pins `maxRetries: 0` (one attempt). `getStreamSimpleFn()` stays narrow on purpose: widening it would
+ * let a plugin pass a `fetch` that sees resolved credentials. `null` before the registry is built.
+ * See change: add-provider-completion-test (D2).
+ */
+export function getTestStreamFn(): TestStreamFn | null {
+  const runtime = cachedRuntime;
+  if (!runtime) return null;
+  return (model, context, options = {}) => {
+    exitBarrier.assertOpen();
+    const { fetch: fetchFn, onResponse, timeoutMs, transport, signal, headers, maxTokens, apiKey } = options;
+    return runtime.streamSimple(model, context, {
+      ...(fetchFn ? { fetch: fetchFn } : {}),
+      ...(onResponse ? { onResponse } : {}),
+      maxRetries: 0,
+      ...(timeoutMs != null ? { timeoutMs } : {}),
+      ...(transport ? { transport } : {}),
+      ...(signal ? { signal } : {}),
+      ...(headers ? { headers } : {}),
+      ...(maxTokens != null ? { maxTokens } : {}),
+      ...(apiKey ? { apiKey } : {}),
     });
   };
 }

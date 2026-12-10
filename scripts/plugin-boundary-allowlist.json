@@ -928,6 +928,13 @@
       "disposition": "fix"
     },
     {
+      "file": "packages/server/src/model-proxy/completion-test.ts",
+      "literal": "google-generative-ai",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
+      "disposition": "fix"
+    },
+    {
       "file": "packages/server/src/model-proxy/custom-provider-discovery.ts",
       "literal": "google-generative-ai",
       "count": 2,
