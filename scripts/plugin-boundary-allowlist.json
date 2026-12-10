@@ -279,8 +279,8 @@
     {
       "file": "packages/client/src/components/session/SessionCard.tsx",
       "literal": "kb",
-      "count": 2,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep. Second hit: data-card-part=\"kb\" is the core card-section id (CARD_SECTION_IDS), not the plugin. See change: settings-hotfix.",
+      "count": 1,
+      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
       "disposition": "fix"
     },
     {

@@ -210,10 +210,21 @@ describe("last page used", () => {
     await waitFor(() => expect(path()).toBe("/settings/remote-access"));
   });
   it("a remembered retired Devices page opens Remote access (settings-hotfix 9.16)", async () => {
-    window.localStorage.setItem("dashboard:settings-last-page", "devices");
-    await open("/settings");
-    await waitFor(() => expect(path()).toBe("/settings/remote-access"));
-    expect(window.location.hash).toBe("");
+    // The redirect carries the Devices scroll target; jsdom has no scrollIntoView, so stub it and see it land.
+    const scroll = vi.fn();
+    const proto = HTMLElement.prototype as unknown as { scrollIntoView?: unknown };
+    const prev = proto.scrollIntoView;
+    proto.scrollIntoView = scroll;
+    try {
+      window.localStorage.setItem("dashboard:settings-last-page", "devices");
+      await open("/settings");
+      await waitFor(() => expect(path()).toBe("/settings/remote-access"));
+      expect(window.location.hash).toBe("");
+      await waitFor(() => expect(scroll).toHaveBeenCalled());
+    } finally {
+      if (prev === undefined) delete proto.scrollIntoView;
+      else proto.scrollIntoView = prev;
+    }
   });
   it("19.191 AX17 survives storage that throws: Providers opens and page switching works", async () => {
     vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new Error("denied"); });

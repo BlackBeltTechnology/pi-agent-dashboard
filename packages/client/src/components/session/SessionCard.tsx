@@ -961,7 +961,9 @@ export function SessionCard({
   const folderKey = folderKeyForSession(session);
   const badgePluginVisible = usePluginSectionFilter("badge", folderKey);
   const actionbarPluginVisible = usePluginSectionFilter("actionbar", folderKey);
-  const showKb = useCardSectionVisible(session, "kb");
+  // One literal for the KB card-section id: the visibility gate and the preview outline marker.
+  const kbPart = "kb";
+  const showKb = useCardSectionVisible(session, kbPart);
   const showGit = useCardSectionVisible(session, "git");
   const showStatus = useCardSectionVisible(session, "status");
   const showProcess = useCardSectionVisible(session, "process");
@@ -1684,7 +1686,7 @@ export function SessionCard({
           See change: kb-row-on-worktree-session-card.
           See change: fix-slot-pill-legend-and-stale-overflow. */}
       {showKb && session.gitWorktree && (
-        <div data-card-part="kb" className="mt-2.5 flex flex-col gap-2.5" data-testid="worktree-card-section-gap">
+        <div data-card-part={kbPart} className="mt-2.5 flex flex-col gap-2.5" data-testid="worktree-card-section-gap">
           <WorktreeCardSectionSlot folder={{ cwd: session.cwd }} />
         </div>
       )}

@@ -6,7 +6,7 @@
  */
 import { mdiCheck } from "@mdi/js";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { useState } from "react";
+import { type ReactElement, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   NumberField,
@@ -745,12 +745,12 @@ describe("notice hooks needed to migrate core callouts (align 4)", () => {
 
 // See change: settings-hotfix (test-plan #S9): `configKey` → `data-config-key` on the field root.
 describe("field family — configKey (S9)", () => {
-  const cases: [string, (key?: string) => JSX.Element][] = [
-    ["NumberField", (k) => <NumberField label="L" value={1} onChange={noop} configKey={k} />],
-    ["ToggleField", (k) => <ToggleField label="L" value={true} onChange={noop} configKey={k} />],
-    ["SelectField", (k) => <SelectField label="L" value="a" options={[{ value: "a", label: "A" }]} onChange={noop} configKey={k} />],
-    ["TextField", (k) => <TextField label="L" value="" onChange={noop} configKey={k} />],
-    ["TextAreaField", (k) => <TextAreaField label="L" value="" onChange={noop} configKey={k} />],
+  const cases: [string, (key?: string) => ReactElement][] = [
+    ["NumberField", (k) => <NumberField label="L" hint={null} value={1} onChange={noop} configKey={k} />],
+    ["ToggleField", (k) => <ToggleField label="L" hint={null} value={true} onChange={noop} configKey={k} />],
+    ["SelectField", (k) => <SelectField label="L" hint={null} value="a" options={[{ value: "a", label: "A" }]} onChange={noop} configKey={k} />],
+    ["TextField", (k) => <TextField label="L" hint={null} value="" onChange={noop} configKey={k} />],
+    ["TextAreaField", (k) => <TextAreaField label="L" hint={null} value="" onChange={noop} configKey={k} />],
   ];
   it.each(cases)("%s renders data-config-key on its root only when given", (_n, make) => {
     const { container, unmount } = render(make("inheritContext"));
