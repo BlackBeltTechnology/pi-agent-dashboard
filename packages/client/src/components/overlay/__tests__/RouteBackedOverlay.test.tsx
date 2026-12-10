@@ -166,6 +166,9 @@ describe("RouteBackedOverlay — window frame (settings-plugin-page-placement-se
   });
 });
 
+/**
+ * @structural-pin App is too heavy to mount in a unit test; the Folder settings and Settings overlay props are read from App.tsx source (design D13 guard)
+ */
 describe("App overlay props — Folder settings uses the Settings window (settings-fixes-r2 D13, E41)", () => {
   // App is too heavy to mount; the contract is the props App passes, so read the JSX.
   const app = readFileSync(join(__dirname, "../../../App.tsx"), "utf8");

@@ -1,5 +1,5 @@
 /** Phone list "Run setup again" entry (test-plan #E78, phone side). See change: settings-fixes-r2 (D18). */
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { anthropicModels, type FakeServer, installServer, resetSetupEnv, setEnv } from "../../setup/__tests__/setup-fixtures.js";
 import { PhoneSettingsList } from "../shell/PhoneSettingsList.js";
@@ -44,7 +44,12 @@ describe("E78: phone list Get started entry", () => {
     setEnv({ pinned: ["/work/app"] });
     window.localStorage.setItem(KEY, JSON.stringify({ dismissed: true }));
     renderList();
-    await new Promise((r) => setTimeout(r, 100));
+    // Wait until the setup probe was served (status, models, config), then flush the resulting updates once.
+    await waitFor(() => {
+      const urls = server.calls.map((c) => c.url);
+      for (const u of ["/api/provider-auth/status", "/api/models", "/api/config"]) expect(urls).toContain(u);
+    });
+    await act(async () => {});
     expect(screen.queryByTestId("phone-settings-row-get-started")).toBeNull();
   });
 });

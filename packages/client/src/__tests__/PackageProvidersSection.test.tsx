@@ -145,6 +145,9 @@ describe("PackageProvidersSection Details: sign-in methods", () => {
   });
 
   it("#E73 completion dispatches exactly one provider-auth-event with no credential in its detail", async () => {
+    // Fake timers (auto-advancing, so waitFor still polls) let the test step past every poll interval
+    // deterministically instead of sleeping, to prove no later poll dispatches a second event.
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     global.fetch = vi.fn(async (url: string) =>
       String(url).endsWith("/sign-in") ? json(flowStatus({ status: "complete", pending: undefined })) : json({}),
     ) as never;
@@ -154,10 +157,11 @@ describe("PackageProvidersSection Details: sign-in methods", () => {
     open(withMethods());
     fireEvent.click(screen.getByRole("button", { name: "Sign in with Acme" }));
     await waitFor(() => expect(events).toHaveLength(1));
-    await new Promise((r) => setTimeout(r, 1200));
+    await vi.advanceTimersByTimeAsync(5000);
     expect(events).toHaveLength(1);
     expect(JSON.stringify(events[0].detail ?? null)).not.toMatch(/sk-|key|refresh|access/i);
     window.removeEventListener(PROVIDER_AUTH_EVENT, on);
+    vi.useRealTimers();
   });
 });
 
