@@ -521,6 +521,9 @@ describe("copy-tool-state-on-write bounded generated properties", () => {
   }, 30000);
 });
 
+/**
+ * @structural-pin copy-on-write is convention-only; a direct `toolCalls` write would mutate a map shared with published states, which behavioral tests cannot catch reliably.
+ */
 // Copy-on-write is enforced structurally: the only sanctioned mutation path is the
 // reducer's `writeToolCalls()` accessor, and `next.toolCalls` may only be reassigned
 // by that accessor or with a fresh copy returned from `seedRunningToolCall`.
