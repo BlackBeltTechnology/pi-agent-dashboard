@@ -4047,4 +4047,5 @@ export const huCatalog: Record<string, string> = {
   "homeFrame.spawnTitle": "Munkamenetet indítasz ebből az oldalból?",
   "homeFrame.spawnMessage": "A(z) {dir} oldala munkamenetet kér a pi-vel ezzel a kéréssel:",
   "homeFrame.spawnConfirm": "Munkamenet indítása",
+  "homeFrame.spawnStats": "{chars} karakter, {lines} sor",
 };

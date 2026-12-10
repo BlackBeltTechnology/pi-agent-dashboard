@@ -4,10 +4,11 @@
  * See change: add-welcome-tutorial (home-frame-bridge spec).
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createHomeBridge, type HomeBridgeHandlers, resetHomeBridgeLog } from "../home-bridge.js";
+import { createHomeBridge, HOME_ASSET_MAX_IN_FLIGHT, HOME_ASSET_MAX_QUEUED, type HomeBridgeHandlers, resetHomeBridgeLog } from "../home-bridge.js";
 
 const DIR = "/home/u/proj";
 const SELF = "L2hvbWUvdS9wcm9q";
+const ENTRIES = ["en/index.html", "hu/index.html"];
 const frame = { name: "frame" };
 const stranger = { name: "stranger" };
 
@@ -26,7 +27,7 @@ function setup(tier: "first-party" | "other" = "first-party") {
   };
   const post = vi.fn();
   const log = vi.fn();
-  const bridge = createHomeBridge({ dir: DIR, selfEncodedCwd: SELF, tier, getFrameWindow: () => frame, post, handlers, log });
+  const bridge = createHomeBridge({ dir: DIR, selfEncodedCwd: SELF, assetEntries: ENTRIES, tier, getFrameWindow: () => frame, post, handlers, log });
   const send = (data: unknown, source: unknown = frame) => bridge.handleMessage({ source, data });
   return { handlers, post, log, send };
 }
@@ -43,7 +44,7 @@ describe("gating", () => {
 
   it("ignores messages when the frame window is gone", () => {
     const { handlers, post } = setup();
-    const bridge = createHomeBridge({ dir: DIR, selfEncodedCwd: SELF, tier: "first-party", getFrameWindow: () => null, post, handlers, log: vi.fn() });
+    const bridge = createHomeBridge({ dir: DIR, selfEncodedCwd: SELF, assetEntries: ENTRIES, tier: "first-party", getFrameWindow: () => null, post, handlers, log: vi.fn() });
     bridge.handleMessage({ source: null, data: msg("ready") });
     expect(handlers.onReady).not.toHaveBeenCalled();
   });
@@ -87,6 +88,7 @@ describe("gating", () => {
     const bridge = createHomeBridge({
       dir: "/elsewhere",
       selfEncodedCwd: "x",
+      assetEntries: ENTRIES,
       tier: "other",
       getFrameWindow: () => frame,
       post: vi.fn(),
@@ -208,7 +210,7 @@ describe("asset", () => {
 
   it("works for the other tier", async () => {
     const { post, send } = setup("other");
-    send(msg("asset", { path: "a.png" }, { id: "x" }));
+    send(msg("asset", { path: "en/a.png" }, { id: "x" }));
     await vi.waitFor(() => expect(post).toHaveBeenCalled());
   });
 
@@ -223,9 +225,30 @@ describe("asset", () => {
     expect(log).toHaveBeenCalledWith(DIR, "bad-path", expect.anything());
   });
 
+  it.each([".env", ".git/config", ".pi/home.json", "node_modules/x/index.js", "package.json", "src/secret.ts", "zh-CN/index.html", "en/.env"])(
+    "refuses %s (outside the entry subtree / shots, or a secrets-shaped path) without issuing a request",
+    (path) => {
+      for (const tier of ["first-party", "other"] as const) {
+        resetHomeBridgeLog();
+        const { handlers, post, send, log } = setup(tier);
+        send(msg("asset", { path }, { id: "a" }));
+        expect(handlers.fetchAsset, `${tier} ${path}`).not.toHaveBeenCalled();
+        expect(post).not.toHaveBeenCalled();
+        expect(log).toHaveBeenCalledWith(DIR, "bad-path", expect.anything());
+      }
+    },
+  );
+
+  it.each(["shots/en/light/x.webp", "en/chunks/a.js", "hu/img/b.png"])("accepts %s", async (path) => {
+    const { handlers, post, send } = setup("other");
+    send(msg("asset", { path }, { id: "ok" }));
+    await vi.waitFor(() => expect(post).toHaveBeenCalled());
+    expect(handlers.fetchAsset).toHaveBeenCalledWith(path);
+  });
+
   it("requires a request id to correlate the reply", () => {
     const { handlers, send, log } = setup();
-    send(msg("asset", { path: "a.webp" }));
+    send(msg("asset", { path: "en/a.webp" }));
     expect(handlers.fetchAsset).not.toHaveBeenCalled();
     expect(log).toHaveBeenCalledWith(DIR, "bad-schema", expect.anything());
   });
@@ -233,7 +256,7 @@ describe("asset", () => {
   it("reports a failed fetch to the frame as assetResult ok:false", async () => {
     const { handlers, post, send } = setup();
     (handlers.fetchAsset as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ ok: false, error: "not-found" });
-    send(msg("asset", { path: "missing.webp" }, { id: "m" }));
+    send(msg("asset", { path: "en/missing.webp" }, { id: "m" }));
     await vi.waitFor(() => expect(post).toHaveBeenCalled());
     expect(post.mock.calls[0][0]).toMatchObject({ type: "assetResult", id: "m", payload: { ok: false, error: "not-found" } });
     expect(post.mock.calls[0][1]).toBeUndefined();
@@ -246,7 +269,7 @@ describe("asset", () => {
       buffer: new ArrayBuffer(8 * 1024 * 1024 + 1),
       contentType: "image/webp",
     });
-    send(msg("asset", { path: "big.webp" }, { id: "b" }));
+    send(msg("asset", { path: "en/big.webp" }, { id: "b" }));
     await vi.waitFor(() => expect(post).toHaveBeenCalled());
     expect(post.mock.calls[0][0].payload).toMatchObject({ ok: false, error: "too-large" });
   });
@@ -254,8 +277,77 @@ describe("asset", () => {
   it("a throwing fetcher becomes ok:false failed", async () => {
     const { handlers, post, send } = setup();
     (handlers.fetchAsset as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error("net"));
-    send(msg("asset", { path: "a.webp" }, { id: "t" }));
+    send(msg("asset", { path: "en/a.webp" }, { id: "t" }));
     await vi.waitFor(() => expect(post).toHaveBeenCalled());
     expect(post.mock.calls[0][0].payload).toMatchObject({ ok: false, error: "failed" });
+  });
+});
+
+
+describe("asset request flood control", () => {
+  function deferred() {
+    let resolve!: (v: { ok: true; buffer: ArrayBuffer; contentType: string }) => void;
+    const promise = new Promise<{ ok: true; buffer: ArrayBuffer; contentType: string }>((r) => {
+      resolve = r;
+    });
+    return { promise, resolve };
+  }
+  const result = { ok: true as const, buffer: new ArrayBuffer(2), contentType: "image/webp" };
+
+  function flood() {
+    const s = setup("other");
+    const pending: Array<ReturnType<typeof deferred>> = [];
+    (s.handlers.fetchAsset as ReturnType<typeof vi.fn>).mockImplementation(() => {
+      const d = deferred();
+      pending.push(d);
+      return d.promise;
+    });
+    const ask = (n: number) => s.send(msg("asset", { path: `en/${n}.png` }, { id: `a${n}` }));
+    return { ...s, pending, ask };
+  }
+
+  it("caps concurrent fetches at HOME_ASSET_MAX_IN_FLIGHT and queues the rest FIFO", async () => {
+    expect(HOME_ASSET_MAX_IN_FLIGHT).toBe(4);
+    const { handlers, post, pending, ask } = flood();
+    for (let i = 0; i < 10; i++) ask(i);
+    expect(handlers.fetchAsset).toHaveBeenCalledTimes(HOME_ASSET_MAX_IN_FLIGHT);
+    pending[0].resolve(result);
+    await vi.waitFor(() => expect(handlers.fetchAsset).toHaveBeenCalledTimes(HOME_ASSET_MAX_IN_FLIGHT + 1));
+    // FIFO: the 5th request (index 4) is the one that started.
+    expect((handlers.fetchAsset as ReturnType<typeof vi.fn>).mock.calls[4][0]).toBe("en/4.png");
+    expect(post.mock.calls.map((c) => c[0].id)).toEqual(["a0"]);
+  });
+
+  it("every queued request is eventually served, in order, and never more than 4 at once", async () => {
+    const { handlers, post, pending, ask } = flood();
+    const total = HOME_ASSET_MAX_IN_FLIGHT + 6;
+    for (let i = 0; i < total; i++) ask(i);
+    let served = 0;
+    while (served < total) {
+      await vi.waitFor(() => expect(pending.length).toBeGreaterThan(served));
+      expect(pending.length - post.mock.calls.length).toBeLessThanOrEqual(HOME_ASSET_MAX_IN_FLIGHT);
+      pending[served].resolve(result);
+      served++;
+      await vi.waitFor(() => expect(post).toHaveBeenCalledTimes(served));
+    }
+    expect(post.mock.calls.map((c) => c[0].id)).toEqual(Array.from({ length: total }, (_, i) => `a${i}`));
+    expect(handlers.fetchAsset).toHaveBeenCalledTimes(total);
+  });
+
+  it("drops (and logs once) requests beyond the bounded queue", async () => {
+    expect(HOME_ASSET_MAX_QUEUED).toBe(32);
+    const { handlers, log, ask } = flood();
+    const total = HOME_ASSET_MAX_IN_FLIGHT + HOME_ASSET_MAX_QUEUED + 5;
+    for (let i = 0; i < total; i++) ask(i);
+    expect(handlers.fetchAsset).toHaveBeenCalledTimes(HOME_ASSET_MAX_IN_FLIGHT);
+    const drops = log.mock.calls.filter((c) => c[1] === "asset-queue-full");
+    expect(drops).toHaveLength(1);
+  });
+
+  it("a failed fetch frees its slot", async () => {
+    const { handlers, post, ask } = flood();
+    (handlers.fetchAsset as ReturnType<typeof vi.fn>).mockRejectedValue(new Error("net"));
+    for (let i = 0; i < HOME_ASSET_MAX_IN_FLIGHT * 3; i++) ask(i);
+    await vi.waitFor(() => expect(post).toHaveBeenCalledTimes(HOME_ASSET_MAX_IN_FLIGHT * 3));
   });
 });

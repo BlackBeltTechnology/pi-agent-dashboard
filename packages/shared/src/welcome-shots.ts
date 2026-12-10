@@ -9,6 +9,13 @@ import type { HOME_MARKER_LANGS } from "./home-marker.js";
 
 export type WelcomeLang = (typeof HOME_MARKER_LANGS)[number];
 
+/**
+ * Env var through which the server hands the capture runner its single-use local-proof code. Env, not argv:
+ * argv is world-readable via `ps`, a child's env is readable only by its owner. The runner deletes it from its
+ * own `process.env` right after reading it, so the browser it launches never inherits it.
+ */
+export const WELCOME_LOCAL_PROOF_ENV = "PI_WELCOME_LOCAL_PROOF_CODE";
+
 export interface WelcomeShotFailure {
   id: string;
   mode: string;

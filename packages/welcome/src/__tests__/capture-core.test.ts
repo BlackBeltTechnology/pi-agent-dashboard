@@ -135,6 +135,19 @@ describe("parseCaptureArgs", () => {
     expect(() => parseCaptureArgs(["--port", "99999"], env())).toThrow(/bad port/);
   });
 
+  it("reads the local-proof code from the PI_WELCOME_LOCAL_PROOF_CODE env var and removes it from that env (the browser must not inherit it)", () => {
+    const e = env({ env: { PI_WELCOME_LOCAL_PROOF_CODE: "--Zz9_-code", PW_E2E_PORT: "4444" } });
+    const o = parseCaptureArgs(["--runtime"], e);
+    expect(o.localProofCode).toBe("--Zz9_-code");
+    expect(e.env).not.toHaveProperty("PI_WELCOME_LOCAL_PROOF_CODE");
+    expect(e.env.PW_E2E_PORT).toBe("4444");
+  });
+
+  it("no longer accepts the code on argv (argv is visible to `ps`); an empty env var is no code", () => {
+    expect(parseCaptureArgs(["--runtime", "--port", "1", "--local-proof-code=abc"], env()).localProofCode).toBeUndefined();
+    expect(parseCaptureArgs(["--port", "1"], env({ env: { PI_WELCOME_LOCAL_PROOF_CODE: "" } })).localProofCode).toBeUndefined();
+  });
+
   it("--detect needs no dashboard", () => {
     expect(parseCaptureArgs(["--detect"], env()).detect).toBe(true);
   });

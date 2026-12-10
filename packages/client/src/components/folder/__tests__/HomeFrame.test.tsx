@@ -89,6 +89,15 @@ describe("frame hosting", () => {
     expect(iframe.getAttribute("title")).toBeTruthy();
   });
 
+  it("prepends the no-network meta CSP to the srcdoc (before the page, whose own text is untouched)", async () => {
+    const { iframe } = await mount();
+    const doc = iframe.getAttribute("srcdoc") ?? "";
+    expect(doc.startsWith("<!doctype html><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'")).toBe(true);
+    expect(doc).toContain("connect-src 'none'");
+    expect(doc.endsWith("<html><body>hi</body></html>")).toBe(true);
+    expect(iframe.getAttribute("sandbox")).toBe("allow-scripts");
+  });
+
   it("resolves {lang} from the app language", async () => {
     localStorage.setItem("pi-dashboard-language", "hu");
     await mount();
@@ -362,6 +371,41 @@ describe("other-tier verbs", () => {
     await waitFor(() => expect(screen.queryByTestId("home-frame-spawn-confirm")).toBeNull());
   });
 
+  it("one pending confirm per frame: a second spawn while it is open is dropped (logged once), the shown prompt is what runs", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { send, env, p } = await mount({ firstParty: false });
+    send(env("spawn", { prompt: "first prompt" }));
+    await screen.findByTestId("home-frame-spawn-confirm");
+    send(env("spawn", { prompt: "swapped prompt" }));
+    send(env("spawn", { prompt: "swapped again" }));
+    expect(screen.getByTestId("home-frame-spawn-prompt").textContent).toBe("first prompt");
+    expect(warn.mock.calls.filter((c) => String(c[0]).includes("spawn")).length).toBe(1);
+    fireEvent.click(screen.getByRole("button", { name: /start session/i }));
+    expect(p.onSpawnSession).toHaveBeenCalledTimes(1);
+    expect(p.onSpawnSession).toHaveBeenCalledWith(CWD, undefined, { initialPrompt: "first prompt" });
+    await waitFor(() => expect(screen.queryByTestId("home-frame-spawn-confirm")).toBeNull());
+    // Once resolved, the next request is accepted again.
+    send(env("spawn", { prompt: "next" }));
+    expect((await screen.findByTestId("home-frame-spawn-prompt")).textContent).toBe("next");
+  });
+
+  it("shows the character and line count of the exact prompt", async () => {
+    const { send, env } = await mount({ firstParty: false });
+    send(env("spawn", { prompt: "ab\ncd\nef" }));
+    const stats = await screen.findByTestId("home-frame-spawn-stats");
+    expect(stats.textContent).toContain("8");
+    expect(stats.textContent).toContain("3");
+  });
+
+  it("refuses a prompt with bidi / zero-width control characters (no dialog)", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { send, env, p } = await mount({ firstParty: false });
+    send(env("spawn", { prompt: "safe\u202Egnp.exe" }));
+    send(env("spawn", { prompt: "zero\u200Bwidth" }));
+    expect(screen.queryByTestId("home-frame-spawn-confirm")).toBeNull();
+    expect(p.onSpawnSession).not.toHaveBeenCalled();
+  });
+
   it("cancelling the confirm (button or ESC) never spawns", async () => {
     const { send, env, p } = await mount({ firstParty: false });
     send(env("spawn", { prompt: "x" }));
@@ -408,16 +452,25 @@ describe("asset verb", () => {
   it("refuses traversal paths without issuing a request", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const { send, env } = await mount();
-    for (const path of ["../../.pi/agent/auth.json", "/etc/passwd", "a\\b", "%2e%2e/x", "https://evil/x"]) {
+    for (const path of ["../../.pi/agent/auth.json", "/etc/passwd", "a\\b", "%2e%2e/x", "https://evil/x", ".env", ".git/config", ".pi/home.json", "node_modules/x/y.js", "package.json", "src/secret.ts", "zh-CN/index.html"]) {
       send(env("asset", { path }, { id: "x" }));
     }
     expect(fetchMock).toHaveBeenCalledTimes(1); // the entry only
   });
 
+  it("another language's subtree is not served; the current entry's subtree and shots/ are", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { send, env } = await mount();
+    send(env("asset", { path: "hu/index.html" }, { id: "x" }));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    send(env("asset", { path: "en/chunks/a.js" }, { id: "y" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  });
+
   it("reports a missing asset to the frame as ok:false", async () => {
     const { send, env, postSpy } = await mount();
     fetchMock.mockImplementationOnce(async () => notFound());
-    send(env("asset", { path: "gone.webp" }, { id: "g" }));
+    send(env("asset", { path: "en/gone.webp" }, { id: "g" }));
     await waitFor(() => expect(postSpy.mock.calls.some((c) => (c[0] as any).type === "assetResult")).toBe(true));
     const msg = postSpy.mock.calls.find((c) => (c[0] as any).type === "assetResult")?.[0] as any;
     expect(msg.payload).toMatchObject({ ok: false, error: "not-found" });

@@ -9,6 +9,7 @@
  *
  * See change: add-welcome-tutorial (task 5.5).
  */
+import { WELCOME_LOCAL_PROOF_ENV } from "@blackbelt-technology/pi-dashboard-shared/welcome-shots.js";
 import {
   CAPTURE_LANGS,
   CAPTURE_MODES,
@@ -194,8 +195,9 @@ export interface CaptureOptions {
   /** Report the usable browser driver as JSON and exit. */
   detect: boolean;
   /**
-   * Runtime mode only: a single-use dashboard local-proof code (`POST /api/local-proof`), redeemed once before the
-   * first navigation so a `requireLocalProof` dashboard admits the capture browser. Never logged or echoed.
+   * Runtime mode only: a single-use dashboard local-proof code (`POST /api/local-proof`, handed over in the env var
+   * `WELCOME_LOCAL_PROOF_ENV`, never argv), redeemed once before the first navigation so a `requireLocalProof`
+   * dashboard admits the capture browser. Never logged or echoed.
    */
   localProofCode?: string | undefined;
 }
@@ -293,6 +295,16 @@ function resolveAnchor(argv: readonly string[], env: CaptureEnv): number {
 }
 
 /**
+ * The single-use local-proof code the server put in this process's env (`WELCOME_LOCAL_PROOF_ENV`): read it and
+ * DELETE it from `env` (in production `process.env`) so nothing this process spawns inherits it.
+ */
+function takeLocalProofCode(env: Record<string, string | undefined>): string | undefined {
+  const code = env[WELCOME_LOCAL_PROOF_ENV] || undefined;
+  delete env[WELCOME_LOCAL_PROOF_ENV];
+  return code;
+}
+
+/**
  * Base URL: `--base` › env `WELCOME_CAPTURE_BASE` › `--port` › env `PW_E2E_PORT` › the harness state file's
  * `dashboardPort` (never a hardcoded port). Anchor: `--anchor` › env `WELCOME_CAPTURE_ANCHOR` › the docs seed's
  * `anchor.json` › the current minute (relative times in the UI then drift between runs).
@@ -315,7 +327,7 @@ export function parseCaptureArgs(argv: readonly string[], env: CaptureEnv): Capt
     json: argv.includes("--json"),
     summaryFile: flagValue(argv, "--summary"),
     detect,
-    // `=` form only (the server passes it that way): a base64url code may start with `--`, which `flagValue` reads as a flag.
-    localProofCode: argv.find((a) => a.startsWith("--local-proof-code="))?.slice("--local-proof-code=".length) || undefined,
+    // Env only: argv is world-readable via `ps`. Taken (read + removed) so the browser the runner launches never inherits it.
+    localProofCode: takeLocalProofCode(env.env),
   };
 }

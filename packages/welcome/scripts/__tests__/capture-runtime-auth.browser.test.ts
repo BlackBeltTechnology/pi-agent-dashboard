@@ -15,11 +15,12 @@
  * See change: add-welcome-tutorial (review finding B1).
  * @structural-pin reads written WebP bytes and HTTP status / outcome codes; no source text is asserted.
  */
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { LOCAL_PROOF_REQUIRED } from "@blackbelt-technology/pi-dashboard-shared/local-proof-signal.js";
+import { WELCOME_LOCAL_PROOF_ENV } from "@blackbelt-technology/pi-dashboard-shared/welcome-shots.js";
 import fastifyCookie from "@fastify/cookie";
 import Fastify, { type FastifyInstance } from "fastify";
 import { chromium } from "playwright";
@@ -28,7 +29,7 @@ import { createLocalTrustContext, LocalProofCodeStore } from "../../../server/sr
 import { createNetworkGuardHook, needsLocalProof } from "../../../server/src/auth/localhost-guard";
 import { registerLocalProofRoutes } from "../../../server/src/routes/local-proof-routes";
 import type { CaptureOptions } from "../../capture/capture-core";
-import { runCapture } from "../../capture/run";
+import { main, runCapture } from "../../capture/run";
 import { TOUR_ANCHORS } from "../../src/tour-anchors";
 
 async function chromiumAvailable(): Promise<boolean> {
@@ -133,6 +134,33 @@ describe.skipIf(!hasChromium)("runtime capture against a requireLocalProof dashb
     expect(existsSync(path.join(tmp, "shots", "en", "light", "directory-card.webp"))).toBe(true);
     expect(existsSync(path.join(tmp, "shots", "en", "dark", "directory-card.webp"))).toBe(true);
   }, 120_000);
+
+  it("the production path: the code arrives through the env var (not argv), the runner's `main` scrubs it, shots are produced", async () => {
+    strict = true;
+    const summaryFile = path.join(tmp, "summary-env.json");
+    process.env[WELCOME_LOCAL_PROOF_ENV] = mintCode();
+    try {
+      const exit = await main(["--runtime", "--json", "--base", baseUrl, "--out", path.join(tmp, "shots-env"), "--langs", "en", "--only", ONLY.join(","), "--anchor", String(ANCHOR), "--summary", summaryFile]);
+      expect(exit).toBe(0);
+      // Gone from this process's env before the browser launched (a launched browser would inherit it).
+      expect(process.env[WELCOME_LOCAL_PROOF_ENV]).toBeUndefined();
+    } finally {
+      delete process.env[WELCOME_LOCAL_PROOF_ENV];
+    }
+    const summary = JSON.parse(readFileSync(summaryFile, "utf8")) as { ok: boolean; produced: number; failed: number };
+    expect(summary).toMatchObject({ ok: true, failed: 0 });
+    expect(summary.produced).toBeGreaterThan(0);
+    expect(existsSync(path.join(tmp, "shots-env", "en", "light", "directory-card.webp"))).toBe(true);
+  }, 120_000);
+
+  it("`main` without the env var is auth-refused (exit 4), and a code on argv is NOT a channel", async () => {
+    strict = true;
+    delete process.env[WELCOME_LOCAL_PROOF_ENV];
+    const code = mintCode();
+    const exit = await main(["--runtime", "--json", "--base", baseUrl, "--out", path.join(tmp, "shots-argv"), "--langs", "en", "--only", ONLY.join(","), "--anchor", String(ANCHOR), `--local-proof-code=${code}`]);
+    expect(exit).toBe(4);
+    expect(codes.redeem(code)).toBe(true); // never redeemed by the runner: argv is ignored
+  }, 60_000);
 
   it("without a code: fails fast with auth-refused, never reaches the shell, never {ok:true, produced:0}", async () => {
     strict = true;

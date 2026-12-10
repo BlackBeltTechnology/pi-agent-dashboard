@@ -46,7 +46,8 @@ export function registerWelcomeShotsRoutes(fastify: FastifyInstance, deps: Welco
       const data = await refreshWelcomeShots({
         lang,
         port: deps.port(),
-        ...(deps.mintLocalProofCode ? { localProofCode: deps.mintLocalProofCode() } : {}),
+        // A thunk: `refreshWelcomeShots` mints only when it will really spawn, so a refused call mints nothing.
+        ...(deps.mintLocalProofCode ? { mintLocalProofCode: deps.mintLocalProofCode } : {}),
         ...deps.dirs,
         ...(deps.timeoutMs !== undefined ? { timeoutMs: deps.timeoutMs } : {}),
       });

@@ -36,11 +36,12 @@ import { type HomeStatusInputs, useHomeStatus } from "../../hooks/useHomeStatus.
 import { fetchHomeFile } from "../../lib/api/folder-home-api.js";
 import { refreshWelcomeShots, resetWelcomeShots } from "../../lib/api/welcome-shots-api.js";
 import { createHomeBridge } from "../../lib/home/home-bridge.js";
+import { withHomeFrameCsp } from "../../lib/home/home-frame-csp.js";
 import { readHomeTheme, THEME_MUTATION_ATTRIBUTES } from "../../lib/home/home-theme.js";
 import { describeRefreshResult, describeResetResult } from "../../lib/home/welcome-shots-notice.js";
 import { useI18n } from "../../lib/i18n/i18n.js";
 import { useTrackedNavigate } from "../../lib/nav/useTrackedNavigate.js";
-import { trustedHomeSrcDoc } from "../../lib/security/trusted-types.js";
+import { assignHomeSrcDoc } from "../../lib/security/trusted-types.js";
 import { encodeFolderPath } from "../../lib/util/folder-encoding.js";
 import type { SpawnFromHomeOpts } from "./DirectoryHomeView.js";
 
@@ -143,7 +144,11 @@ export function HomeFrame({
   const [srcDoc, setSrcDoc] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const [status, setStatus] = useState<HomeStatusSnapshot | null>(null);
+  // The one pending spawn confirmation of this frame. The ref is the source of truth (read synchronously by the
+  // bridge handler), the state only renders it; a second request never replaces an open one.
   const [confirm, setConfirm] = useState<{ prompt: string; cwd: string } | null>(null);
+  const confirmRef = useRef<{ prompt: string; cwd: string } | null>(null);
+  const droppedSpawnLogged = useRef(false);
   const [notice, setNotice] = useState<string | null>(null);
   // Bumped after a screenshot refresh / reset: remounts the frame (a new frame starts with an empty asset cache).
   const [frameNonce, setFrameNonce] = useState(0);
@@ -163,6 +168,8 @@ export function HomeFrame({
 
   // Load the entry: language file, else the marker fallback, else fail open.
   const entriesKey = resolveEntries(marker, language).join("\u0000");
+  // The entry files this page may resolve to: the `asset` verb is confined to their directories + `shots/`.
+  const assetEntries = useMemo(() => entriesKey.split("\u0000"), [entriesKey]);
   useEffect(() => {
     let cancelled = false;
     setReady(false);
@@ -191,8 +198,8 @@ export function HomeFrame({
   useLayoutEffect(() => {
     const frame = iframeRef.current;
     if (!frame || srcDoc === null) return;
-    // client-sinks: allow — parent-fetched first-party / marker page, wrapped by the pi-home-frame policy; opaque-origin sandbox is the boundary
-    frame.srcdoc = trustedHomeSrcDoc(srcDoc) as string;
+    // The no-network meta CSP goes first; `assignHomeSrcDoc` asserts the sandbox is exactly `allow-scripts`.
+    assignHomeSrcDoc(frame, withHomeFrameCsp(srcDoc));
   }, [srcDoc, frameNonce]);
 
   // One refresh / reset at a time (the server enforces it too); the notice tells the user what happened.
@@ -225,11 +232,17 @@ export function HomeFrame({
     }
   }, []);
 
+  const closeConfirm = useCallback(() => {
+    confirmRef.current = null;
+    setConfirm(null);
+  }, []);
+
   const bridge = useMemo(
     () =>
       createHomeBridge({
         dir: cwd,
         selfEncodedCwd: encodeFolderPath(cwd),
+        assetEntries,
         tier,
         getFrameWindow: () => iframeRef.current?.contentWindow ?? null,
         post,
@@ -247,7 +260,19 @@ export function HomeFrame({
           spawn: (prompt, spawnCwd) => {
             latest.current.onSpawnSession(spawnCwd, undefined, { initialPrompt: prompt });
           },
-          confirmSpawn: (req) => setConfirm(req),
+          confirmSpawn: (req) => {
+            // One pending request per frame: while a dialog is open a further `spawn` is dropped (logged once),
+            // so the user can only confirm the prompt that was shown when the dialog opened.
+            if (confirmRef.current) {
+              if (!droppedSpawnLogged.current) {
+                droppedSpawnLogged.current = true;
+                console.warn(`[home-frame] dropped a spawn request from ${cwd}: a confirmation is already open`);
+              }
+              return;
+            }
+            confirmRef.current = req;
+            setConfirm(req);
+          },
           applyRolePreset: (roles) => {
             // Park the preset first, then open the page: the roles editor takes it on mount (or on the
             // event when already mounted) and stages it as UNSAVED picks. Nothing is saved here.
@@ -258,7 +283,7 @@ export function HomeFrame({
           fetchAsset: (path) => fetchHomeFile(dirId, path, HOME_ASSET_MAX_BYTES),
         },
       }),
-    [cwd, dirId, tier, post, runShots],
+    [cwd, dirId, assetEntries, tier, post, runShots],
   );
 
   useEffect(() => {
@@ -335,21 +360,30 @@ export function HomeFrame({
             `The page from ${confirm.cwd} asks to start a pi session with this prompt:`,
           )}
           body={
-            <pre
-              data-testid="home-frame-spawn-prompt"
-              className="max-h-48 overflow-auto whitespace-pre-wrap break-words rounded bg-[var(--bg-code)] p-2 text-xs text-[var(--text-primary)]"
-            >
-              {confirm.prompt}
-            </pre>
+            <>
+              <pre
+                data-testid="home-frame-spawn-prompt"
+                className="max-h-48 overflow-auto whitespace-pre-wrap break-words rounded bg-[var(--bg-code)] p-2 text-xs text-[var(--text-primary)]"
+              >
+                {confirm.prompt}
+              </pre>
+              <p data-testid="home-frame-spawn-stats" className="mt-1 text-xs text-[var(--text-secondary)]">
+                {t(
+                  "homeFrame.spawnStats",
+                  { chars: confirm.prompt.length, lines: confirm.prompt.split("\n").length },
+                  `${confirm.prompt.length} characters, ${confirm.prompt.split("\n").length} lines`,
+                )}
+              </p>
+            </>
           }
           confirmLabel={t("homeFrame.spawnConfirm", undefined, "Start session")}
           cancelLabel={t("common.cancel", undefined, "Cancel")}
           onConfirm={() => {
-            const req = confirm;
-            setConfirm(null);
+            const req = confirmRef.current ?? confirm;
+            closeConfirm();
             onSpawnSession(req.cwd, undefined, { initialPrompt: req.prompt });
           }}
-          onClose={() => setConfirm(null)}
+          onClose={closeConfirm}
         />
       )}
     </div>

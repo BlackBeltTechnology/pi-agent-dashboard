@@ -5,7 +5,7 @@
  *
  *   npm run capture:welcome -- [--base <url>|--port <n>] [--out <dir>] [--langs en,hu|all] [--modes light,dark]
  *                              [--only id,id] [--project <cwd>] [--anchor <iso|ms>] [--summary <file>] [--json]
- *                              [--runtime --local-proof-code=<code>]
+ *                              [--runtime]           # env PI_WELCOME_LOCAL_PROOF_CODE=<code> (set by the server)
  *   npm run capture:welcome -- --detect            # is a browser driver usable? (JSON, exit 0 | 3)
  *
  * Dev / CI: the dashboard is the docker test harness seeded by `seed-welcome.mjs` (`orchestrate.mjs` does the
@@ -13,8 +13,9 @@
  * Runtime (`--runtime`, spawned by the server's "Refresh screenshots"): the same manifest against the user's own
  * server; entries that need the fixture project are skipped; the driver is detected, and its absence is a
  * structured result (`{ok:false, code:"no-driver", …}`), never a crash. The server also passes a single-use
- * `--local-proof-code=<code>`: it is redeemed once before the first navigation so a default (`requireLocalProof`)
- * dashboard admits the browser; a refused / missing proof is `{ok:false, code:"auth-refused", …}` before any shot.
+ * code in the env var `PI_WELCOME_LOCAL_PROOF_CODE` (not argv: `ps` shows argv; `parseCaptureArgs` removes it from
+ * `process.env` so the browser never inherits it): it is redeemed once before the first navigation so a default
+ * (`requireLocalProof`) dashboard admits the browser; a refused / missing proof is `{ok:false, code:"auth-refused", …}` before any shot.
  * `build-welcome.mjs` bundles this file to `welcome/capture/run.mjs` in the server package.
  *
  * Determinism: fixed page clock (`page.clock.setFixedTime`), `animations: "disabled"`, reduced motion, DPR 1,

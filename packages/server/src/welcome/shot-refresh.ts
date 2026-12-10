@@ -7,8 +7,9 @@
  * the server process never loads a browser driver, a hung browser is killed on a timeout, stdout/stderr are
  * bounded, and the child gets an allowlisted environment (no dashboard secrets). The runner detects its own driver
  * (Playwright + Chromium) and answers a structured `no-driver` result (never a crash) when it is missing, in which
- * case the shipped figures simply stay. Under the default `requireLocalProof` posture the caller passes a single-use
- * local-proof code (`localProofCode`, minted server-side by the route) that the runner redeems before its first
+ * case the shipped figures simply stay. Under the default `requireLocalProof` posture the caller passes a mint thunk
+ * (`mintLocalProofCode`, called only once the child will really spawn); the single-use code reaches the child through
+ * its env (`WELCOME_LOCAL_PROOF_ENV`, never argv) and the runner redeems it before its first
  * navigation; a refused / missing proof is the typed `auth-refused` result, never a silent `produced: 0`. Masks are enforced by the runner for every capture; the results stay in the
  * user's own welcome dir (served only through the guarded `/api/home/:dirId/*` route).
  *
@@ -21,10 +22,12 @@ import { cpSync, existsSync, readdirSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
 import { HOME_MARKER_LANGS } from "@blackbelt-technology/pi-dashboard-shared/home-marker.js";
 import { spawn } from "@blackbelt-technology/pi-dashboard-shared/platform/exec.js";
-import type {
-  WelcomeLang,
-  WelcomeShotsRefreshResult,
-  WelcomeShotsResetResult,
+import { electronAsNodeRequired } from "@blackbelt-technology/pi-dashboard-shared/platform/runner.js";
+import {
+  WELCOME_LOCAL_PROOF_ENV,
+  type WelcomeLang,
+  type WelcomeShotsRefreshResult,
+  type WelcomeShotsResetResult,
 } from "@blackbelt-technology/pi-dashboard-shared/welcome-shots.js";
 import { getWelcomeDir, resolveShippedWelcomeDir, swapIn } from "./welcome-seed.js";
 
@@ -62,9 +65,16 @@ export function resetShotRefreshState(): void {
   busy = false;
 }
 
-function childEnv(): NodeJS.ProcessEnv {
+/**
+ * The allowlisted env of the one child. Under Electron `process.execPath` is the Electron binary, which only
+ * behaves as `node` with `ELECTRON_RUN_AS_NODE=1`. The local-proof code (single child, single use) rides here,
+ * not on argv; nothing else secret is ever copied.
+ */
+function childEnv(localProofCode?: string): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {};
   for (const k of ENV_ALLOWLIST) if (process.env[k] !== undefined) env[k] = process.env[k];
+  if (electronAsNodeRequired(process.execPath)) env.ELECTRON_RUN_AS_NODE = "1";
+  if (localProofCode) env[WELCOME_LOCAL_PROOF_ENV] = localProofCode;
   return env;
 }
 
@@ -76,9 +86,9 @@ interface ChildOutcome {
   overflow: boolean;
 }
 
-function runChild(runner: string, args: string[], cwd: string, timeoutMs: number): Promise<ChildOutcome> {
+function runChild(runner: string, args: string[], cwd: string, timeoutMs: number, env: NodeJS.ProcessEnv): Promise<ChildOutcome> {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, [runner, ...args], { cwd, env: childEnv(), stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+    const child = spawn(process.execPath, [runner, ...args], { cwd, env, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
     const out: Buffer[] = [];
     let outBytes = 0;
     let stderrTail = "";
@@ -156,7 +166,13 @@ function interpretOutcome(r: ChildOutcome, lang: WelcomeLang, scrub: (text: stri
  * Never throws; every outcome is a result the UI can show.
  */
 export async function refreshWelcomeShots(
-  opts: { lang: WelcomeLang; port: number; timeoutMs?: number; localProofCode?: string } & Partial<ShotDirs>,
+  opts: {
+    lang: WelcomeLang;
+    port: number;
+    timeoutMs?: number;
+    /** Mints the single-use local-proof code; called only once the child will really be spawned (a refused call mints nothing). */
+    mintLocalProofCode?: () => string;
+  } & Partial<ShotDirs>,
 ): Promise<RefreshResult> {
   const { shippedDir, welcomeDir } = { ...defaultShotDirs(), ...opts };
   if (busy) return { ok: false, code: "busy", message: "A screenshot refresh or reset is already running." };
@@ -168,12 +184,17 @@ export async function refreshWelcomeShots(
   busy = true;
   try {
     const args = ["--runtime", "--json", "--port", String(opts.port), "--out", path.join(welcomeDir, "shots"), "--langs", opts.lang];
-    // A single-use local-proof code (60 s TTL) so the capture browser is admitted under `requireLocalProof`. A CLI arg,
-    // not env (the allowlisted env stays secret-free); `=` form because a base64url code may start with `-`.
-    if (opts.localProofCode) args.push(`--local-proof-code=${opts.localProofCode}`);
+    // A single-use local-proof code (60 s TTL) so the capture browser is admitted under `requireLocalProof`. Via the
+    // child's env, never argv (`ps` shows argv to other users); minted here, after every refusal check above.
+    let localProofCode: string | undefined;
+    try {
+      localProofCode = opts.mintLocalProofCode?.();
+    } catch {
+      return { ok: false, code: "failed", message: "Could not prepare the capture session (no local-proof code)." };
+    }
     // Defence in depth: the code never reaches a returned message, failure line or log, whatever the child echoed.
-    const scrub = (text: string): string => (opts.localProofCode ? text.split(opts.localProofCode).join("[redacted]") : text);
-    const r = await runChild(runner, args, welcomeDir, opts.timeoutMs ?? REFRESH_TIMEOUT_MS);
+    const scrub = (text: string): string => (localProofCode ? text.split(localProofCode).join("[redacted]") : text);
+    const r = await runChild(runner, args, welcomeDir, opts.timeoutMs ?? REFRESH_TIMEOUT_MS, childEnv(localProofCode));
     return interpretOutcome(r, opts.lang, scrub);
   } finally {
     busy = false;

@@ -6,6 +6,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { WELCOME_LOCAL_PROOF_ENV } from "@blackbelt-technology/pi-dashboard-shared/welcome-shots.js";
 import Fastify, { type FastifyInstance } from "fastify";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { resetShotRefreshState } from "../../welcome/shot-refresh.js";
@@ -56,16 +57,27 @@ describe("POST /api/welcome-shots/refresh", () => {
   it("mints a fresh single-use local-proof code per refresh and hands it to the runner (not in the reply)", async () => {
     const mint = vi.fn().mockReturnValueOnce("code-one").mockReturnValueOnce("code-two");
     const { app, dirs } = build(
-      `import { writeFileSync } from "node:fs"; writeFileSync(process.cwd() + "/argv.txt", process.argv.slice(2).join(" ")); process.stdout.write(JSON.stringify({ ok: true, results: [] }));`,
+      `import { appendFileSync } from "node:fs"; appendFileSync(process.cwd() + "/proof.txt", "env=" + process.env.${WELCOME_LOCAL_PROOF_ENV} + " argv=" + process.argv.slice(2).join(" ") + "\\n"); process.stdout.write(JSON.stringify({ ok: true, results: [] }));`,
       undefined,
       mint,
     );
     const first = await app.inject({ method: "POST", url: "/api/welcome-shots/refresh" });
-    expect(readFileSync(join(dirs.welcomeDir, "argv.txt"), "utf8")).toContain("--local-proof-code=code-one");
     await app.inject({ method: "POST", url: "/api/welcome-shots/refresh" });
-    expect(readFileSync(join(dirs.welcomeDir, "argv.txt"), "utf8")).toContain("--local-proof-code=code-two");
+    const lines = readFileSync(join(dirs.welcomeDir, "proof.txt"), "utf8").trim().split("\n");
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toMatch(/^env=code-one argv=/);
+    expect(lines[1]).toMatch(/^env=code-two argv=/);
+    expect(lines.join("\n")).not.toMatch(/argv=.*code-/);
     expect(mint).toHaveBeenCalledTimes(2);
     expect(first.body).not.toContain("code-one");
+  });
+
+  it("a refused refresh (no runner in this build) mints nothing", async () => {
+    const mint = vi.fn(() => "code");
+    const { app } = build(undefined, undefined, mint);
+    const res = await app.inject({ method: "POST", url: "/api/welcome-shots/refresh" });
+    expect(res.json().data).toMatchObject({ ok: false, code: "runner-missing" });
+    expect(mint).not.toHaveBeenCalled();
   });
 
   it("a runner that reports auth-refused is a 200 with a typed code the client turns into a notice", async () => {

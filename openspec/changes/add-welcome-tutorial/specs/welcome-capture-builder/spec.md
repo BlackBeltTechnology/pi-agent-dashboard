@@ -39,6 +39,10 @@ The first-party tutorial SHALL offer "Refresh screenshots", which runs the same 
 - **WHEN** the user clicks Refresh screenshots
 - **THEN** the shipped figures SHALL remain and a notice SHALL explain the missing driver
 
+#### Scenario: The local-proof code never rides argv
+- **WHEN** the server starts the capture runner under `requireLocalProof`
+- **THEN** the single-use code SHALL reach the child only through its environment (not argv, which other users can read via `ps`), the runner SHALL remove it from its own environment before launching the browser, a refused refresh (busy, not installed, no runner) SHALL mint no code, and under Electron the child SHALL run with `ELECTRON_RUN_AS_NODE=1`
+
 ### Requirement: Drift detection
 The build SHALL fail when a figure id is missing from the manifest or unused, when i18n keys differ between languages, or when a referenced anchor is missing. CI SHALL run the capture builder when client or welcome sources change and SHALL report visual differences against the committed baseline as a non-blocking warning with a diff artifact.
 

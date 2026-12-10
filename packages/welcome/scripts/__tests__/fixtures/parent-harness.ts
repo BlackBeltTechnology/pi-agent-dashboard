@@ -2,10 +2,13 @@
  * Test-only PARENT page: the real dashboard bridge dispatcher (`createHomeBridge`) around a
  * `sandbox="allow-scripts"` iframe whose `srcdoc` is the built single-file page. Assets are
  * fetched by the parent WITH a bearer header (the paired-device model); the frame never fetches.
+ * The `srcdoc` goes through the REAL `withHomeFrameCsp` + `assignHomeSrcDoc`, exactly like `HomeFrame`.
  * Bundled to an IIFE by the test.
  */
 import { homeEnvelope, type HomeParentMessage } from "@blackbelt-technology/pi-dashboard-shared/home-bridge.js";
 import { createHomeBridge } from "../../../../client/src/lib/home/home-bridge";
+import { withHomeFrameCsp } from "../../../../client/src/lib/home/home-frame-csp";
+import { assignHomeSrcDoc } from "../../../../client/src/lib/security/trusted-types";
 
 declare global {
   interface Window {
@@ -35,6 +38,7 @@ const post = (msg: HomeParentMessage, transfer?: Transferable[]) => {
 const bridge = createHomeBridge({
   dir: "/home/u/.pi/dashboard/welcome",
   selfEncodedCwd: "self",
+  assetEntries: ["en/index.html"],
   tier: "first-party",
   getFrameWindow: () => iframe.contentWindow,
   post,
@@ -61,5 +65,5 @@ const bridge = createHomeBridge({
 window.addEventListener("message", (e) => bridge.handleMessage({ source: e.source, data: e.data }));
 window.__pushTheme = (mode) => post({ type: "theme", payload: { ...THEMES[mode], vars: { ...THEMES[mode].vars } } });
 
-iframe.srcdoc = window.__SRCDOC__;
+assignHomeSrcDoc(iframe, withHomeFrameCsp(window.__SRCDOC__));
 document.body.appendChild(iframe);

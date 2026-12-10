@@ -69,12 +69,15 @@ export type HomeRejectReason =
   | "verb-not-allowed"
   | "bad-path"
   | "bad-route"
-  | "bad-cwd";
+  | "bad-cwd"
+  | "asset-queue-full";
 
 export type HomeParse<T> = { ok: true; value: T } | { ok: false; reason: HomeRejectReason };
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
+/** Bidi overrides / isolates and zero-width marks: can make a confirm dialog show text that differs from what runs. */
+const BIDI_OR_ZERO_WIDTH = /[\u200B-\u200F\u202A-\u202E\u2066-\u2069]/;
 
 function isVerb(v: string): v is HomeFrameVerb {
   return (HOME_FRAME_VERBS as readonly string[]).includes(v);
@@ -98,10 +101,10 @@ function parseOpenDialog(id: IdPart, payload: unknown): HomeParse<HomeFrameMessa
 function parseSpawn(id: IdPart, payload: unknown): HomeParse<HomeFrameMessage> {
   if (!isRecord(payload) || typeof payload.prompt !== "string") return BAD_SCHEMA;
   const prompt = payload.prompt;
-  if (prompt.trim().length === 0 || prompt.length > HOME_SPAWN_PROMPT_MAX) return BAD_SCHEMA;
+  if (prompt.trim().length === 0 || prompt.length > HOME_SPAWN_PROMPT_MAX || BIDI_OR_ZERO_WIDTH.test(prompt)) return BAD_SCHEMA;
   const cwd = payload.cwd;
   if (cwd === undefined) return { ok: true, value: { type: "spawn", ...id, payload: { prompt } } };
-  if (typeof cwd !== "string" || cwd.length === 0 || cwd.length > 4096 || CONTROL_CHARS.test(cwd)) return BAD_SCHEMA;
+  if (typeof cwd !== "string" || cwd.length === 0 || cwd.length > 4096 || CONTROL_CHARS.test(cwd) || BIDI_OR_ZERO_WIDTH.test(cwd)) return BAD_SCHEMA;
   return { ok: true, value: { type: "spawn", ...id, payload: { prompt, cwd } } };
 }
 
@@ -184,7 +187,8 @@ const ROLE_REF_RE = /^[^\s/]+\/\S+$/;
  *
  * Refused: empty / over 512 chars, absolute, backslash, any `%` (encoded traversal and
  * double-encoding are refused rather than decoded), `?`/`#`, control characters,
- * a URL scheme (`x:`), and any `.` / `..` / empty segment.
+ * a URL scheme (`x:`), and any `.` / `..` / empty segment, and any dot-file / dot-directory
+ * segment (`.env`, `.git/…`, `.pi/home.json`) or `node_modules` segment (secrets-shaped paths).
  */
 export function validateHomeAssetPath(raw: string): string | null {
   if (raw.length === 0 || raw.length > 512) return null;
@@ -195,8 +199,33 @@ export function validateHomeAssetPath(raw: string): string | null {
   for (const s of segments) {
     if (s === "" || s === "." || s === "..") return null;
     if (s.includes(":")) return null;
+    if (s.startsWith(".") || s === "node_modules") return null;
   }
   return segments.join("/");
+}
+
+/** Parent directory of a `/`-joined relative path (`""` for a root-level file). */
+function dirOf(rel: string): string {
+  const i = rel.lastIndexOf("/");
+  return i === -1 ? "" : rel.slice(0, i);
+}
+
+/**
+ * Is `path` something the marker legitimately serves? True only for a valid asset path
+ * (`validateHomeAssetPath`) that lies under the directory of one of the resolved entry files
+ * (`entries`, e.g. `en/index.html` → `en/**`) or under `shots/`. A root-level entry
+ * (`index.html`) allows root files only, so a marker at a project root cannot expose `src/**`.
+ * Shared by the client bridge and the server file route (defence in depth).
+ */
+export function isHomeAssetServed(path: string, entries: readonly string[]): boolean {
+  const safe = validateHomeAssetPath(path);
+  if (safe === null) return false;
+  const dir = dirOf(safe);
+  if (dir === "shots" || dir.startsWith("shots/")) return true;
+  return entries.some((entry) => {
+    const root = dirOf(entry);
+    return root === "" ? dir === "" : dir === root || dir.startsWith(`${root}/`);
+  });
 }
 
 function safeDecode(s: string): string | null {

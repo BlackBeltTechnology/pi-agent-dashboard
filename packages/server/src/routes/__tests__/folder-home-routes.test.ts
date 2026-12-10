@@ -70,6 +70,10 @@ describe("readHomeMarker", () => {
     ["escape after the placeholder", JSON.stringify({ v: 1, entry: "{lang}/../../x.html" }), "entry-escapes"],
     ["absolute entry", JSON.stringify({ v: 1, entry: "/etc/passwd" }), "entry-escapes"],
     ["backslash entry", JSON.stringify({ v: 1, entry: "a\\b.html" }), "bad-entry"],
+    ["dot-directory entry (never served)", JSON.stringify({ v: 1, entry: ".hidden/index.html" }), "bad-entry"],
+    ["dot-segment entry (never served)", JSON.stringify({ v: 1, entry: "./index.html" }), "bad-entry"],
+    ["dot-file entry (never served)", JSON.stringify({ v: 1, entry: "{lang}/.page.html" }), "bad-entry"],
+    ["node_modules entry (never served)", JSON.stringify({ v: 1, entry: "node_modules/x/index.html" }), "bad-entry"],
     ["path-like fallback", JSON.stringify({ v: 1, entry: "{lang}/i.html", fallback: "../en" }), "bad-fallback"],
     ["no entry file on disk", JSON.stringify({ v: 1, entry: "{lang}/missing.html", fallback: "en" }), "entry-missing"],
   ])("rejects %s", async (_name, content, reason) => {
@@ -241,14 +245,14 @@ describe("GET /api/home/:dirId/*", () => {
   });
 
   it.each([
-    ["page.html", "text/html; charset=utf-8"],
-    ["a.js", "text/javascript; charset=utf-8"],
-    ["a.css", "text/css; charset=utf-8"],
-    ["a.json", "application/json; charset=utf-8"],
+    ["en/page.html", "text/html; charset=utf-8"],
+    ["en/a.js", "text/javascript; charset=utf-8"],
+    ["en/a.css", "text/css; charset=utf-8"],
+    ["en/a.json", "application/json; charset=utf-8"],
     ["shots/en/light/x.webp", "image/webp"],
     ["shots/a.png", "image/png"],
-    ["f.woff2", "font/woff2"],
-    ["blob.bin", "application/octet-stream"],
+    ["en/f.woff2", "font/woff2"],
+    ["en/blob.bin", "application/octet-stream"],
   ])("types %s as %s", async (name, type) => {
     const dir = homeDir();
     write(join(dir, name), "data");
@@ -291,11 +295,11 @@ describe("GET /api/home/:dirId/*", () => {
     const outside = tmp("folder-home-outside-");
     write(join(outside, "secret.txt"), "TOP-SECRET");
     const dir = homeDir();
-    symlinkSync(join(outside, "secret.txt"), join(dir, "leak.txt"));
-    symlinkSync(outside, join(dir, "leakdir"));
+    symlinkSync(join(outside, "secret.txt"), join(dir, "en", "leak.txt"));
+    symlinkSync(outside, join(dir, "en", "leakdir"));
     const app = build([dir]);
     const id = await dirIdOf(app, dir);
-    for (const p of ["leak.txt", "leakdir/secret.txt"]) {
+    for (const p of ["en/leak.txt", "en/leakdir/secret.txt"]) {
       const res = await app.inject({ method: "GET", url: `/api/home/${id}/${p}` });
       expect(res.statusCode).toBe(404);
       expect(res.body).not.toContain("TOP-SECRET");
@@ -304,21 +308,67 @@ describe("GET /api/home/:dirId/*", () => {
 
   it("serves a symlink that stays inside the directory", async () => {
     const dir = homeDir();
-    symlinkSync(join(dir, "en", "index.html"), join(dir, "alias.html"));
+    symlinkSync(join(dir, "en", "index.html"), join(dir, "en", "alias.html"));
     const app = build([dir]);
     const id = await dirIdOf(app, dir);
-    const res = await app.inject({ method: "GET", url: `/api/home/${id}/alias.html` });
+    const res = await app.inject({ method: "GET", url: `/api/home/${id}/en/alias.html` });
     expect(res.statusCode).toBe(200);
   });
 
   it("404s a missing file, a directory, and an oversized file", async () => {
     const dir = homeDir();
-    write(join(dir, "big.bin"), Buffer.alloc(HOME_FILE_MAX_BYTES + 1));
+    write(join(dir, "en", "big.bin"), Buffer.alloc(HOME_FILE_MAX_BYTES + 1));
     const app = build([dir]);
     const id = await dirIdOf(app, dir);
     expect((await app.inject({ method: "GET", url: `/api/home/${id}/nope.html` })).statusCode).toBe(404);
     expect((await app.inject({ method: "GET", url: `/api/home/${id}/en` })).statusCode).toBe(404);
-    expect((await app.inject({ method: "GET", url: `/api/home/${id}/big.bin` })).statusCode).toBe(413);
+    expect((await app.inject({ method: "GET", url: `/api/home/${id}/en/big.bin` })).statusCode).toBe(413);
+  });
+
+  describe("asset confinement (secrets-shaped paths and files outside the entry subtree)", () => {
+    const secretDir = (): string => {
+      const dir = homeDir();
+      write(join(dir, ".env"), "TOP-SECRET-ENV");
+      write(join(dir, ".git", "config"), "TOP-SECRET-GIT");
+      write(join(dir, ".npmrc"), "TOP-SECRET-NPM");
+      write(join(dir, "node_modules", "x", "index.js"), "TOP-SECRET-NM");
+      write(join(dir, "package.json"), "TOP-SECRET-PKG");
+      write(join(dir, "src", "secret.ts"), "TOP-SECRET-SRC");
+      write(join(dir, "en", ".hidden"), "TOP-SECRET-HID");
+      write(join(dir, "en", ".dot", "a.txt"), "TOP-SECRET-DOTDIR");
+      write(join(dir, "shots", "en", "light", "x.webp"), "webp-bytes");
+      write(join(dir, "en", "chunks", "a.js"), "js-bytes");
+      return dir;
+    };
+
+    it.each([
+      [".env"],
+      [".git/config"],
+      [".npmrc"],
+      [".pi/home.json"],
+      ["node_modules/x/index.js"],
+      ["package.json"],
+      ["src/secret.ts"],
+      ["en/.hidden"],
+      ["en/.dot/a.txt"],
+      ["%2eenv"],
+    ])("404s %s", async (p) => {
+      const dir = secretDir();
+      const app = build([dir]);
+      const id = await dirIdOf(app, dir);
+      const res = await app.inject({ method: "GET", url: `/api/home/${id}/${p}` });
+      expect(res.statusCode).toBe(404);
+      expect(res.body).not.toContain("TOP-SECRET");
+    });
+
+    it.each([["shots/en/light/x.webp", "webp-bytes"], ["en/chunks/a.js", "js-bytes"], ["en/index.html", "<h1>hi</h1>"]])("still serves %s", async (p, body) => {
+      const dir = secretDir();
+      const app = build([dir]);
+      const id = await dirIdOf(app, dir);
+      const res = await app.inject({ method: "GET", url: `/api/home/${id}/${p}` });
+      expect(res.statusCode).toBe(200);
+      expect(res.body).toBe(body);
+    });
   });
 
   it("runs the network guard first on both routes (unauthenticated tunnel request is denied)", async () => {

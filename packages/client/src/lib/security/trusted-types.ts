@@ -438,12 +438,19 @@ export function trustedEmlSrcDoc(body: string, cidToBlob: ReadonlyMap<string, st
 }
 
 /**
- * `srcDoc` for the Home tutorial frame (`sandbox="allow-scripts"`, no `allow-same-origin`): the page is a
- * parent-fetched, first-party or user-marker single-file build and is deliberately NOT sanitized (its inline
- * script is the tutorial). The opaque-origin sandbox plus the postMessage bridge allowlist are the boundary.
+ * Assign `srcdoc` of the Home tutorial frame (`sandbox="allow-scripts"`, no `allow-same-origin`) through the
+ * `pi-home-frame` policy. The page is a parent-fetched, first-party or user-marker single-file build and is
+ * deliberately NOT sanitized (its inline script is the tutorial); the opaque-origin sandbox, the meta CSP the
+ * caller prepends and the postMessage bridge allowlist are the boundary. The policy is not exported as a
+ * generic wrapper: the assignment happens here, and only on a frame whose `sandbox` attribute is exactly
+ * `allow-scripts` (throws otherwise), so it cannot be reused for any other sink.
  */
-export function trustedHomeSrcDoc(html: string): TrustedHTML | string {
-  return state.homeFrame ? state.homeFrame.createHTML(html) : html;
+export function assignHomeSrcDoc(frame: HTMLIFrameElement, html: string): void {
+  if (frame.getAttribute("sandbox") !== "allow-scripts") {
+    throw new TypeError("pi-home-frame: refused, the frame sandbox must be exactly allow-scripts");
+  }
+  // client-sinks: allow — pi-home-frame policy applied here; frame sandbox asserted to be exactly allow-scripts (opaque origin)
+  frame.srcdoc = (state.homeFrame ? state.homeFrame.createHTML(html) : html) as string;
 }
 
 /** Script URL for app-owned worker / service-worker registration. Throws when not allowlisted. */

@@ -7,7 +7,8 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { WELCOME_LOCAL_PROOF_ENV } from "@blackbelt-technology/pi-dashboard-shared/welcome-shots.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isWelcomeLang, refreshWelcomeShots, resetShotRefreshState, resetWelcomeShots } from "../shot-refresh.js";
 
 const roots: string[] = [];
@@ -93,38 +94,90 @@ describe("refreshWelcomeShots", () => {
     });
   });
 
-  it("hands the child the local-proof code as one `--local-proof-code=` arg (never env), absent when none is given", async () => {
-    process.env.PI_LOCAL_PROOF_TEST = "x";
-    try {
+  it("hands the child the local-proof code through ITS env only (never argv: `ps` shows argv), absent when none is minted", async () => {
+    const dirs = setup();
+    const probe = join(dirs.welcomeDir, "proof.json");
+    put(join(dirs.shippedDir, "capture", "run.mjs"), `import { writeFileSync } from "node:fs"; writeFileSync(${JSON.stringify(probe)}, JSON.stringify({ argv: process.argv.slice(2), code: process.env.${WELCOME_LOCAL_PROOF_ENV} ?? null })); process.stdout.write(JSON.stringify({ ok: true, results: [] }));`);
+    // a base64url code may start with `-` / `--`; irrelevant for env, and it must not show on argv either way
+    await refreshWelcomeShots({ ...dirs, lang: "en", port: 1, mintLocalProofCode: () => "--Zz9_-code" });
+    const seen = JSON.parse(readFileSync(probe, "utf8")) as { argv: string[]; code: string | null };
+    expect(seen.code).toBe("--Zz9_-code");
+    expect(seen.argv.join(" ")).not.toContain("Zz9_-code");
+    expect(seen.argv.join(" ")).not.toContain("local-proof");
+    // this server process's own env is untouched, and a later call without a code carries none
+    expect(process.env[WELCOME_LOCAL_PROOF_ENV]).toBeUndefined();
+    await refreshWelcomeShots({ ...dirs, lang: "en", port: 1 });
+    expect(JSON.parse(readFileSync(probe, "utf8")).code).toBeNull();
+  });
+
+  it("mints the code only once the child will really be spawned: busy / not-installed / runner-missing mint nothing", async () => {
+    const mint = vi.fn(() => "code");
+    const noRunner = setup();
+    expect(await refreshWelcomeShots({ ...noRunner, lang: "en", port: 1, mintLocalProofCode: mint })).toMatchObject({ code: "runner-missing" });
+    const notInstalled = setup(`process.stdout.write("{}")`);
+    rmSync(notInstalled.welcomeDir, { recursive: true, force: true });
+    expect(await refreshWelcomeShots({ ...notInstalled, lang: "en", port: 1, mintLocalProofCode: mint })).toMatchObject({ code: "not-installed" });
+    const dirs = setup(`setTimeout(() => process.stdout.write(JSON.stringify({ ok: true, results: [] })), 300);`);
+    const first = refreshWelcomeShots({ ...dirs, lang: "en", port: 1 });
+    expect(await refreshWelcomeShots({ ...dirs, lang: "en", port: 1, mintLocalProofCode: mint })).toMatchObject({ code: "busy" });
+    expect(mint).not.toHaveBeenCalled();
+    await first;
+    await refreshWelcomeShots({ ...dirs, lang: "en", port: 1, mintLocalProofCode: mint });
+    expect(mint).toHaveBeenCalledTimes(1);
+  });
+
+  it("a throwing mint is a `failed` result (never an exception) and releases the single-flight flag", async () => {
+    const dirs = setup(`process.stdout.write(JSON.stringify({ ok: true, results: [] }));`);
+    const r = await refreshWelcomeShots({ ...dirs, lang: "en", port: 1, mintLocalProofCode: () => { throw new Error("no store"); } });
+    expect(r).toMatchObject({ ok: false, code: "failed" });
+    expect((await refreshWelcomeShots({ ...dirs, lang: "en", port: 1 })).ok).toBe(true);
+  });
+
+  describe("Electron host", () => {
+    const probeEnv = (dirs: { shippedDir: string; welcomeDir: string }): string => {
+      const probe = join(dirs.welcomeDir, "electron-env.json");
+      put(join(dirs.shippedDir, "capture", "run.mjs"), `import { writeFileSync } from "node:fs"; writeFileSync(${JSON.stringify(probe)}, JSON.stringify({ v: process.env.ELECTRON_RUN_AS_NODE ?? null })); process.stdout.write(JSON.stringify({ ok: true, results: [] }));`);
+      return probe;
+    };
+    afterEach(() => {
+      Reflect.deleteProperty(process.versions, "electron");
+    });
+
+    it("sets ELECTRON_RUN_AS_NODE=1 on the child (process.execPath is the Electron binary there)", async () => {
+      Object.defineProperty(process.versions, "electron", { value: "33.0.0", configurable: true, enumerable: true });
       const dirs = setup();
-      const probe = join(dirs.welcomeDir, "proof.json");
-      put(join(dirs.shippedDir, "capture", "run.mjs"), `import { writeFileSync } from "node:fs"; writeFileSync(${JSON.stringify(probe)}, JSON.stringify({ argv: process.argv.slice(2), env: JSON.stringify(process.env) })); process.stdout.write(JSON.stringify({ ok: true, results: [] }));`);
-      // a base64url code may start with `-` / `--`: the `=` form keeps it one argument
-      await refreshWelcomeShots({ ...dirs, lang: "en", port: 1, localProofCode: "--Zz9_-code" });
-      const seen = JSON.parse(readFileSync(probe, "utf8")) as { argv: string[]; env: string };
-      expect(seen.argv.slice(-1)).toEqual(["--local-proof-code=--Zz9_-code"]);
-      expect(seen.env).not.toContain("Zz9_-code");
+      const probe = probeEnv(dirs);
       await refreshWelcomeShots({ ...dirs, lang: "en", port: 1 });
-      expect(JSON.parse(readFileSync(probe, "utf8")).argv.join(" ")).not.toContain("local-proof-code");
-    } finally {
-      delete process.env.PI_LOCAL_PROOF_TEST;
-    }
+      expect(JSON.parse(readFileSync(probe, "utf8")).v).toBe("1");
+    });
+
+    it("does not set it under plain Node, and an inherited value is not passed through", async () => {
+      process.env.ELECTRON_RUN_AS_NODE = "1";
+      try {
+        const dirs = setup();
+        const probe = probeEnv(dirs);
+        await refreshWelcomeShots({ ...dirs, lang: "en", port: 1 });
+        expect(JSON.parse(readFileSync(probe, "utf8")).v).toBeNull();
+      } finally {
+        delete process.env.ELECTRON_RUN_AS_NODE;
+      }
+    });
   });
 
   it("maps the runner's typed `auth-refused` outcome to a result, scrubbing the code from every returned string", async () => {
     const code = "SECRETcode123";
     const dirs = setup(`process.stdout.write(JSON.stringify({ ok: false, code: "auth-refused", message: "refused ${code} by the dashboard" }) + "\\n"); process.exit(4);`);
-    const r = await refreshWelcomeShots({ ...dirs, lang: "en", port: 1, localProofCode: code });
+    const r = await refreshWelcomeShots({ ...dirs, lang: "en", port: 1, mintLocalProofCode: () => code });
     expect(r).toEqual({ ok: false, code: "auth-refused", message: "refused [redacted] by the dashboard" });
   });
 
   it("never leaks the code through failure lines or the stderr tail", async () => {
     const code = "SECRETcode123";
     const failed = setup(`process.stdout.write(JSON.stringify({ ok: true, results: [{ id: "a", mode: "dark", status: "failed", error: "goto http://x/auth/local-proof?code=${code} failed" }] }));`);
-    const r1 = await refreshWelcomeShots({ ...failed, lang: "en", port: 1, localProofCode: code });
+    const r1 = await refreshWelcomeShots({ ...failed, lang: "en", port: 1, mintLocalProofCode: () => code });
     expect(JSON.stringify(r1)).not.toContain(code);
-    const crashed = setup(`console.error("bad arg --local-proof-code=${code}"); process.exit(9);`);
-    const r2 = await refreshWelcomeShots({ ...crashed, lang: "en", port: 1, localProofCode: code });
+    const crashed = setup(`console.error("bad env ${WELCOME_LOCAL_PROOF_ENV}=${code}"); process.exit(9);`);
+    const r2 = await refreshWelcomeShots({ ...crashed, lang: "en", port: 1, mintLocalProofCode: () => code });
     expect(JSON.stringify(r2)).not.toContain(code);
     expect(r2).toMatchObject({ ok: false, code: "failed" });
   });

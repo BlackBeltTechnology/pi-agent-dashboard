@@ -43,7 +43,10 @@ function entryProblem(entry: string): "bad-entry" | "entry-escapes" | null {
   if (entry.includes("\0") || entry.includes("\\")) return "bad-entry";
   const probe = entry.replaceAll("{lang}", "en");
   if (path.posix.isAbsolute(probe) || /^[A-Za-z]:/.test(probe)) return "entry-escapes";
-  if (probe.split("/").some((seg) => seg === "..")) return "entry-escapes";
+  const segments = probe.split("/");
+  if (segments.some((seg) => seg === "..")) return "entry-escapes";
+  // The file route never serves dot segments or `node_modules` (`isHomeAssetServed`): such an entry could not load.
+  if (segments.some((seg) => seg.startsWith(".") || seg === "node_modules")) return "bad-entry";
   return null;
 }
 
@@ -63,7 +66,7 @@ function parseMarkerShape(raw: unknown): MarkerResult {
 }
 
 /** Entry files the marker can resolve to: every probed language, or the literal entry. */
-function entryCandidates(marker: HomeMarker): string[] {
+export function entryCandidates(marker: HomeMarker): string[] {
   if (!marker.entry.includes("{lang}")) return [marker.entry];
   const langs = new Set([...(marker.fallback !== null ? [marker.fallback] : []), ...HOME_MARKER_LANGS]);
   return [...langs].map((l) => marker.entry.replaceAll("{lang}", l));

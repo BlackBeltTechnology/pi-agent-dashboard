@@ -4049,4 +4049,5 @@ export const zhCNCatalog: Record<string, string> = {
   "homeFrame.spawnTitle": "从此页面启动会话？",
   "homeFrame.spawnMessage": "来自 {dir} 的页面请求使用以下提示启动 pi 会话：",
   "homeFrame.spawnConfirm": "开始会话",
+  "homeFrame.spawnStats": "{chars} 个字符，{lines} 行",
 };

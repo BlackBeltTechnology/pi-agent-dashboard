@@ -11,6 +11,7 @@ import {
   homeEnvelope,
   homeVerbAccess,
   isAllowedHomeNavigation,
+  isHomeAssetServed,
   parseHomeFrameMessage,
   validateHomeAssetPath,
 } from "../home-bridge.js";
@@ -136,6 +137,60 @@ describe("validateHomeAssetPath", () => {
     "x".repeat(513),
   ])("rejects %j", (p) => {
     expect(validateHomeAssetPath(p)).toBeNull();
+  });
+});
+
+describe("spawn prompt: bidi / zero-width control characters", () => {
+  it.each(["\u202A", "\u202B", "\u202C", "\u202D", "\u202E", "\u2066", "\u2067", "\u2068", "\u2069", "\u200B", "\u200C", "\u200D", "\u200E", "\u200F"])(
+    "rejects %j in the prompt or cwd as bad-schema",
+    (ch) => {
+      expect(parseHomeFrameMessage(env("spawn", { prompt: `run ${ch}ls` }))).toEqual({ ok: false, reason: "bad-schema" });
+      expect(parseHomeFrameMessage(env("spawn", { prompt: "ok", cwd: `/tmp/a${ch}b` }))).toEqual({ ok: false, reason: "bad-schema" });
+    },
+  );
+  it("still accepts ordinary prompts, newlines and non-Latin text", () => {
+    expect(parseHomeFrameMessage(env("spawn", { prompt: "első sor\nzweite 你好 ✓" })).ok).toBe(true);
+  });
+});
+
+describe("validateHomeAssetPath: dot segments and secrets-shaped paths", () => {
+  it.each([".env", ".git/config", ".pi/home.json", "en/.env", "a/.hidden/b", ".npmrc", "shots/.x"])("rejects dot segment %j", (p) => {
+    expect(validateHomeAssetPath(p)).toBeNull();
+  });
+  it("flags a dotfile asset as bad-path", () => {
+    expect(parseHomeFrameMessage(env("asset", { path: ".env" }))).toEqual({ ok: false, reason: "bad-path" });
+    expect(parseHomeFrameMessage(env("asset", { path: ".pi/home.json" }))).toEqual({ ok: false, reason: "bad-path" });
+  });
+  it("still accepts a name that merely contains a dot", () => {
+    expect(validateHomeAssetPath("en/a.b.webp")).toBe("en/a.b.webp");
+  });
+});
+
+describe("isHomeAssetServed (asset confinement to the entry subtree + shots/)", () => {
+  const entries = ["en/index.html", "hu/index.html"];
+  it.each(["shots/en/light/x.webp", "shots/a.webp", "en/index.html", "en/chunks/a.js", "hu/img/b.png"])("serves %s", (p) => {
+    expect(isHomeAssetServed(p, entries)).toBe(true);
+  });
+  it.each([".env", ".git/config", "node_modules/x", "node_modules/x/y.js", ".pi/home.json", "package.json", "src/secret.ts", "zh-CN/index.html", "en/.env", "shots"])(
+    "refuses %s",
+    (p) => {
+      expect(isHomeAssetServed(p, entries)).toBe(false);
+    },
+  );
+  it("nested entry dir: only that subtree", () => {
+    expect(isHomeAssetServed("pages/en/a.png", ["pages/en/index.html"])).toBe(true);
+    expect(isHomeAssetServed("pages/other/a.png", ["pages/en/index.html"])).toBe(false);
+    expect(isHomeAssetServed("pages/a.png", ["pages/en/index.html"])).toBe(false);
+  });
+  it("root-level entry: root files only (no subtree besides shots/), still no dot segments", () => {
+    expect(isHomeAssetServed("app.js", ["index.html"])).toBe(true);
+    expect(isHomeAssetServed("shots/a.webp", ["index.html"])).toBe(true);
+    expect(isHomeAssetServed("src/secret.ts", ["index.html"])).toBe(false);
+    expect(isHomeAssetServed(".env", ["index.html"])).toBe(false);
+  });
+  it("refuses a path that is not a valid asset path", () => {
+    expect(isHomeAssetServed("../en/a.png", entries)).toBe(false);
+    expect(isHomeAssetServed("en/../.env", entries)).toBe(false);
   });
 });
 

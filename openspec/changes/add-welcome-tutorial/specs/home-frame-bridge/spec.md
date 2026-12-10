@@ -12,6 +12,18 @@ A marker home page SHALL render in an iframe with `sandbox="allow-scripts"` and 
 - **WHEN** a frame posts `asset {path:"../../.pi/agent/auth.json"}`
 - **THEN** the parent SHALL refuse it without issuing a request
 
+#### Scenario: Asset confined to the entry subtree and `shots/`, never secrets-shaped paths
+- **WHEN** a frame posts `asset` with `.env`, `.git/config`, `.pi/home.json`, `node_modules/x/index.js`, `package.json`, or a path outside the entry file's directories and `shots/`
+- **THEN** the parent SHALL refuse it without issuing a request, and the file route SHALL answer 404 for the same paths; a path under the resolved entry directory (`en/…`) or `shots/` SHALL be served; any dot-file / dot-directory segment SHALL be refused everywhere
+
+#### Scenario: Asset requests are flood-limited
+- **WHEN** a frame issues more than 4 concurrent `asset` requests
+- **THEN** the parent SHALL run at most 4 at a time, queue up to 32 FIFO, and drop (logging once) any beyond that
+
+#### Scenario: The frame has no network
+- **WHEN** script in the frame calls `fetch`, `XMLHttpRequest`, `WebSocket` or loads a remote image
+- **THEN** a meta Content-Security-Policy prepended to the `srcdoc` (`default-src 'none'`, `connect-src 'none'`, inline script/style and `blob:`/`data:` media only) SHALL block it before any request is made
+
 #### Scenario: Sandbox attributes
 - **WHEN** a marker home page renders
 - **THEN** the iframe `sandbox` attribute SHALL contain `allow-scripts` and SHALL NOT contain `allow-same-origin`
@@ -46,7 +58,16 @@ A frame SHALL be first-party only when its directory is the dashboard-managed we
 #### Scenario: Third-party spawn asks first
 - **GIVEN** an other-tier frame
 - **WHEN** it posts `spawn {prompt:"rm -rf"}`
-- **THEN** the client SHALL show a confirm dialog with the full prompt and SHALL spawn only on confirm
+- **THEN** the client SHALL show a confirm dialog with the full prompt (with its character and line count) and SHALL spawn only on confirm
+
+#### Scenario: One pending confirm per frame
+- **GIVEN** a spawn confirm dialog is open
+- **WHEN** the frame posts another `spawn`
+- **THEN** it SHALL be dropped (logged once) and the confirm SHALL run exactly the prompt shown when it opened
+
+#### Scenario: Bidi and zero-width characters are refused
+- **WHEN** a `spawn` prompt contains U+200B–U+200F, U+202A–U+202E or U+2066–U+2069
+- **THEN** the message SHALL be rejected as a bad schema and no dialog SHALL open
 
 #### Scenario: Third-party dialog verb refused
 - **WHEN** an other-tier frame posts `openDialog {id:"providers-add"}`

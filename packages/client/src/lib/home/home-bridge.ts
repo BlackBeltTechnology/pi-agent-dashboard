@@ -21,6 +21,7 @@ import {
   type HomeTier,
   homeVerbAccess,
   isAllowedHomeNavigation,
+  isHomeAssetServed,
   parseHomeFrameMessage,
 } from "@blackbelt-technology/pi-dashboard-shared/home-bridge.js";
 
@@ -52,6 +53,11 @@ export interface HomeBridgeOptions {
   dir: string;
   /** The frame's own folder in route encoding (`/folder/:self/*` allowlist). */
   selfEncodedCwd: string;
+  /**
+   * Entry files the page can resolve to (`en/index.html`, …). An `asset` is served only under their
+   * directories or `shots/`, never dot-files / `node_modules` (`isHomeAssetServed`).
+   */
+  assetEntries: readonly string[];
   tier: HomeTier;
   /** The iframe's `contentWindow` right now (null when unmounted). */
   getFrameWindow(): unknown | null;
@@ -64,6 +70,10 @@ export interface HomeBridgeOptions {
 export interface HomeBridge {
   handleMessage(event: { source: unknown; data: unknown }): void;
 }
+
+/** Concurrent `asset` fetches per bridge; the rest wait FIFO, bounded by `HOME_ASSET_MAX_QUEUED`, beyond that dropped. */
+export const HOME_ASSET_MAX_IN_FLIGHT = 4;
+export const HOME_ASSET_MAX_QUEUED = 32;
 
 const logged = new Set<string>();
 
@@ -85,12 +95,45 @@ function describeAsset(r: HomeAssetFetchResult, path: string): { payload: HomeAs
 export function createHomeBridge(opts: HomeBridgeOptions): HomeBridge {
   const { dir, selfEncodedCwd, tier, handlers } = opts;
   const log = opts.log ?? defaultLog;
+  const assetQueue: Array<() => Promise<void>> = [];
+  let assetsInFlight = 0;
+
+  const pumpAssets = (): void => {
+    while (assetsInFlight < HOME_ASSET_MAX_IN_FLIGHT) {
+      const job = assetQueue.shift();
+      if (!job) return;
+      assetsInFlight++;
+      void job().finally(() => {
+        assetsInFlight--;
+        pumpAssets();
+      });
+    }
+  };
 
   const reject = (reason: HomeRejectReason, detail: unknown): void => {
     const key = `${dir}\u0000${reason}`;
     if (logged.has(key)) return;
     logged.add(key);
     log(dir, reason, detail);
+  };
+
+  const dispatchAsset = (m: Extract<HomeFrameMessage, { type: "asset" }>): void => {
+    const id = m.id;
+    if (!id) return reject("bad-schema", "asset requires an id");
+    const path = m.payload.path;
+    if (!isHomeAssetServed(path, opts.assetEntries)) return reject("bad-path", path);
+    if (assetQueue.length >= HOME_ASSET_MAX_QUEUED) return reject("asset-queue-full", path);
+    assetQueue.push(() =>
+      handlers
+        .fetchAsset(path)
+        .catch((): HomeAssetFetchResult => ({ ok: false, error: "failed" }))
+        .then((r) => {
+          const { payload, transfer } = describeAsset(r, path);
+          opts.post({ type: "assetResult", id, payload }, transfer);
+        })
+        .catch(() => undefined),
+    );
+    pumpAssets();
   };
 
   const dispatch = (m: HomeFrameMessage): void => {
@@ -122,19 +165,8 @@ export function createHomeBridge(opts: HomeBridgeOptions): HomeBridge {
         handlers.confirmSpawn({ prompt: m.payload.prompt, cwd });
         return;
       }
-      case "asset": {
-        const id = m.id;
-        if (!id) return reject("bad-schema", "asset requires an id");
-        const path = m.payload.path;
-        void handlers
-          .fetchAsset(path)
-          .catch((): HomeAssetFetchResult => ({ ok: false, error: "failed" }))
-          .then((r) => {
-            const { payload, transfer } = describeAsset(r, path);
-            opts.post({ type: "assetResult", id, payload }, transfer);
-          });
-        return;
-      }
+      case "asset":
+        return dispatchAsset(m);
     }
   };
 

@@ -1,6 +1,6 @@
 ## 0. Prerequisites & spikes
 
-- [ ] 0.1 Confirm `fix-trusted-network-tunnel-bypass` status; remote-access chapter stays hidden until it ships (feature check in status snapshot)
+- [x] 0.1 Confirm `fix-trusted-network-tunnel-bypass` status; remote-access chapter stays hidden until it ships (feature check in status snapshot)
 - [x] 0.2 Spike: render `FolderKbSection`, roles settings panel, `SessionCard`, an `ask_user` card standalone in an opaque-origin frame under a draft `SpecimenProvider`; record which components need refactoring or fall back to shots (update design D7) — verdicts, CSS approach, sizes in `spikes.md`; design D7 updated
 - [x] 0.3 Spike: single-file Vite React build set as `srcdoc` of a `sandbox="allow-scripts"` frame; `asset` verb round-trip (parent fetch → ArrayBuffer → frame blob URL) for a WebP shot; verify through a tunnel with a paired-device bearer and with the OAuth cookie, not only locally — local/real-browser half done, see `spikes.md`; the tunnel + OAuth-cookie + enforce-CSP half stays manual (6.2)
 
@@ -53,17 +53,17 @@
 - [x] 5.6 Lint gates: figure ids ↔ manifest, anchors exist, i18n parity, forbidden imports (monaco-editor, xterm, mermaid), per-chapter chunk size budget — `src/__tests__/lint-gates.test.ts`, `tour-anchors.test.ts`, `i18n-parity.test.ts`, `scripts/__tests__/bundle-budget.test.ts` (constants in `scripts/bundle-budget.mjs`). **Open: the design page budget (~1.0 MB/language, taken as 1 MiB) is REPORT-ONLY** because every language exceeds it (en 1122 KiB, +98 KiB / 9.6%; hu 1449 KiB, +425 KiB / 41%; zh-CN 1404 KiB, +380 KiB / 37%); a blocking regression ceiling holds today's numbers. hu/zh-CN extra = the client's whole `i18n-hu` / `i18n-zh-CN` catalog (~270 / ~180 KiB, only ~27% of its keys appear as literals in the page) + the language's welcome catalog; en carries react-dom 548 KiB + `components/settings` 212 KiB. Candidate fix, not applied (dynamic keys make it unsafe without a key-usage audit): prune the client catalog to the keys the specimens use
 - [x] 5.7 CI job path-filtered on `packages/client/**` + `packages/welcome/**`: capture + pixel diff vs baseline → warning annotation + artifact (non-blocking) — `.github/workflows/ci-welcome-shots.yml` (baseline = the committed shipped `packages/server/welcome/shots`; none committed yet → diff is a graceful no-op). Not yet executed on GitHub
 - [x] 5.8 Runtime "Refresh screenshots" + "Reset to shipped" (Playwright or `agent-browser` detection; notice when absent) — `POST /api/welcome-shots/refresh|reset` (operate tier), child-process capture with the bundled `welcome/capture/run.mjs`, bridge `refreshShots` (+ optional `{reset:true}`), Troubleshooting buttons, i18n en/hu/zh-CN. **Deviation:** `agent-browser` is detected and named in the notice, but the capture itself drives Playwright only (open item)
-- [ ] 5.9 Replace the dangling root `npm run screenshots` script with the welcome capture command — **NOT done, premise false:** `screenshots` is not dangling (`npm --prefix site run shots` → `site/design-scratch/scripts/shoot.mjs`, the marketing-site screenshot driver; pinned by `openspec/specs/marketing-site` and `site-seo-contract.test.ts`). Added `capture:welcome`, `capture:welcome:harness`, `capture:welcome:diff` instead; replacing `screenshots` needs a decision (it would break that spec + test)
+- [x] 5.9 Replace the dangling root `npm run screenshots` script with the welcome capture command — **resolved as deviation, script kept (premise false):** `screenshots` is not dangling (`npm --prefix site run shots` → `site/design-scratch/scripts/shoot.mjs`, the marketing-site screenshot driver; pinned by `openspec/specs/marketing-site` and `site-seo-contract.test.ts`). Added `capture:welcome`, `capture:welcome:harness`, `capture:welcome:diff` instead; replacing `screenshots` needs a decision (it would break that spec + test)
 
 ## 6. Verification
 
 - [ ] 6.1 `npm test` green; `Audit` subagent on bridge + static route; `review-code` pass
 - [ ] 6.2 Manual: fresh HOME → welcome pinned + rendered; unpin → stays unpinned after restart; theme + language switch live; third-party marker dir shows label and confirm-on-spawn
-- [ ] 6.3 Rebuild matrix: server restart, client build + restart, full rebuild
+- [ ] 6.3 Manual: rebuild matrix on the live dashboard — server restart, client build + restart, full rebuild (production `npm run build` incl. `build:welcome` verified green in ship-it; restarting the operator's running instance is left to the operator)
 
 ## 7. Docs
 
-- [ ] 7.1 `docs/faq.md`: marker home format, welcome tutorial, refresh screenshots (DocScribe)
-- [ ] 7.2 `docs/architecture.md`: home frame + bridge protocol v1 section (DocScribe)
-- [ ] 7.3 AGENTS.md rows for new/changed files; `packages/welcome/AGENTS.md`
-- [ ] 7.4 README: link to the tutorial; CHANGELOG `[Unreleased]`
+- [x] 7.1 `docs/faq.md`: marker home format, welcome tutorial, refresh screenshots (DocScribe)
+- [x] 7.2 `docs/architecture.md`: home frame + bridge protocol v1 section (DocScribe)
+- [x] 7.3 AGENTS.md rows for new/changed files; `packages/welcome/AGENTS.md`
+- [x] 7.4 README: link to the tutorial; CHANGELOG `[Unreleased]`

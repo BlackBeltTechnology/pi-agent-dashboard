@@ -5328,3 +5328,135 @@ Everything works. Degradation:
 - Questions → chat + STOP; headless → `SHIP_IT_BLOCKED.md`.
 
 See `packages/openspec-pipeline/README.md` § No dashboard. See change: add-portable-openspec-pipeline.
+
+## How do I make a folder show a custom home page (`.pi/home.json`)?
+
+Place `<dir>/.pi/home.json` in the folder. Dashboard renders `entry` in the folder route instead of `DirectoryHomeView`.
+
+```json
+{ "v": 1, "entry": "{lang}/index.html", "fallback": "en", "showPrompt": false }
+```
+
+Fields:
+- `v` — required. Must be `1`. Other value → `unsupported-version`.
+- `entry` — required. Relative path, may contain `{lang}`. No absolute path, no `..`, no `\`, no NUL, max 256 chars.
+- `fallback` — optional. Language dir used when `{lang}` file missing. Matches `^[A-Za-z0-9][A-Za-z0-9_-]{0,15}$`.
+- `showPrompt` — optional bool. `true` keeps compact composer below frame.
+- Max marker size 8 KiB.
+
+`{lang}` = app language. Languages probed server-side: `en`, `hu`, `zh-CN`.
+
+Requirements:
+- Folder must be pinned or workspace folder. Else `GET /api/folder-home` → 403.
+- At least one candidate entry file must exist. Symlink escaping dir → `entry-escapes`.
+
+Fail open. Any rejection → `DirectoryHomeView` (today's behavior). Logged once per (dir, reason). Reasons: `malformed-json`, `bad-shape`, `unsupported-version`, `bad-entry`, `bad-fallback`, `marker-escapes`, `entry-escapes`, `entry-missing`, `too-large`, `unreadable`.
+
+Trust tiers:
+- First-party: dir is `~/.pi/dashboard/welcome` AND non-`shots/` files match shipped copy manifest. Verbs: `navigate`, `openDialog`, `spawn`, `applyRolePreset`, `refreshShots`, `asset`. Receives `status` snapshot.
+- Other (any other marker dir): persistent `Content from <dir>` label. `navigate`, `asset` allowed. `spawn` needs user confirm. `openDialog`, `applyRolePreset`, `refreshShots` refused. No `status`.
+
+See `docs/architecture.md` § Home frame + bridge protocol v1. See change: add-welcome-tutorial.
+
+## What is the welcome tutorial and where does it live?
+
+Built-in interactive tutorial. Marker home for `~/.pi/dashboard/welcome`. Only first-party marker dir.
+
+- Location: `~/.pi/dashboard/welcome` (`getWelcomeDir()`).
+- Shipped copy: `packages/server/welcome/` (build output, gitignored).
+- Contents: `version.json`, `.pi/home.json`, `{en,hu,zh-CN}/index.html` (single-file builds), `shots/**`, `capture/run.mjs`.
+- Languages: `en`, `hu`, `zh-CN`. Shipped screenshots: `en` only.
+- Chapters, in order: Welcome & Anatomy; Connect a provider; Model roles; Start your first project; Knowledge base & DOX; Chat & controlling agents; Extensions & plugins; Everyday features; Use it from anywhere (only when `features.remoteAccessSafe`); Troubleshooting.
+- Plugin-gated sections show enable notice when plugin disabled (`status.plugins`).
+
+See change: add-welcome-tutorial.
+
+## How is the welcome tutorial installed, updated, pinned and unpinned?
+
+Boot (`syncShippedWelcome`):
+- Copies shipped dir → `~/.pi/dashboard/welcome` when installed `version.json` absent or version differs.
+- Swap: tmp sibling + rename. Crash never leaves half-written dir.
+- Preserves user `shots/` only while `shotManifestVersion` unchanged.
+- Shipped dir missing (dev checkout before build) → silent no-op.
+- Same version → no rewrite.
+
+Pin (`welcomeSeeded` preference):
+- One-time pin on first boot after upgrade. Independent of `pinSeeded` (docker env seeding).
+- Unpin is permanent. Server never resets `welcomeSeeded`; no auto re-pin.
+- Re-pin: Add Folder → `~/.pi/dashboard/welcome` (manual).
+- Restore dir: delete `~/.pi/dashboard/welcome`, restart server. Boot recreates it from shipped copy.
+- Restore screenshots only: Troubleshooting chapter → Reset to shipped (`POST /api/welcome-shots/reset`).
+- Rollback: revert. Leftover dir is plain folder; `welcomeSeeded` ignored.
+
+See change: add-welcome-tutorial.
+
+## How do I build and run the welcome tutorial in dev?
+
+Build (also part of root `npm run build`):
+
+```bash
+npm run build:welcome -w @blackbelt-technology/pi-dashboard-server
+```
+
+Writes `packages/server/welcome/`. Does not touch `shots/`.
+
+Dev (mock parent, dev server only):
+
+```bash
+cd packages/welcome && npx vite
+# open /?mock=1[&mode=light][&lang=hu][&remote=1][&status=0][&missing=<substr>]
+# specimen gallery: /?mock=1#/specimens
+```
+
+Tests: `npx vitest run` in `packages/welcome`. Real-Chromium tests need `PLAYWRIGHT_BROWSERS_PATH`.
+
+See `packages/welcome/AGENTS.md`. See change: add-welcome-tutorial.
+
+## How do I refresh or reset the tutorial screenshots?
+
+Trigger: Troubleshooting chapter → Refresh screenshots / Reset to shipped. First-party frame only. Routes:
+- `POST /api/welcome-shots/refresh` body `{lang?: "en"|"hu"|"zh-CN"}`.
+- `POST /api/welcome-shots/reset`.
+
+Refresh:
+- Runs `welcome/capture/run.mjs --runtime --json --port <own port> --out ~/.pi/dashboard/welcome/shots --langs <lang>` as child process.
+- Light + dark, same manifest as shipped shots. Masks enforced.
+- Child env allowlist only (`PATH`, `HOME`, `PLAYWRIGHT_BROWSERS_PATH`, …). No dashboard secrets.
+- Timeout 5 min → `timeout`. Stdout cap 256 KiB → `failed`.
+- Output: `shots/{lang}/{light|dark}/{id}.webp`. Failed shot keeps old file.
+- Single-flight. Second request → `busy`.
+
+Requirements:
+- Playwright + bundled Chromium. Missing → `no-driver` (shipped figures stay).
+- `agent-browser` is detected and reported (`agentBrowser`). Not driven. Execution is Playwright only.
+- Build must include runner (`capture/run.mjs`). Missing → `runner-missing`.
+- Install must exist. Missing → `not-installed`.
+- Under default `requireLocalProof`: server mints single-use local-proof code (60 s TTL) only after busy / not-installed / runner-missing checks pass.
+- Code passed via env `PI_WELCOME_LOCAL_PROOF_CODE` (never argv). Runner reads then deletes it from `process.env`. Redeemed before first navigation.
+- Under Electron, child gets `ELECTRON_RUN_AS_NODE=1`.
+- Refused or missing proof → `auth-refused` (runner exit 4). Code never appears in messages.
+
+Reset:
+- Replaces `shots/` with shipped copy (tmp + rename).
+- No shipped shots → `shots/` removed; figures fall back to placeholder.
+
+Result `code` values: `busy`, `not-installed`, `runner-missing`, `no-driver`, `auth-refused`, `timeout`, `failed`.
+
+See change: add-welcome-tutorial (task 5.8).
+
+## What do the `capture:welcome*` scripts and CI welcome-shots job do?
+
+Root scripts (`package.json`):
+- `npm run capture:welcome` → `packages/welcome/capture/run.ts`. Captures against running dashboard. Base URL: `--base` / env / `--port` / harness state. Flags: `--runtime`, `--detect`, `--json`. Local-proof code via env `PI_WELCOME_LOCAL_PROOF_CODE` only (no argv flag).
+  - Exit: `0` ok · `1` shot failed · `2` usage · `3` no driver · `4` auth refused.
+- `npm run capture:welcome:harness` → `packages/welcome/capture/orchestrate.mjs`. Docker lifecycle: harness up → seed → capture → `test-down.sh` always. Needs docker, ~6–8 min cold, 4 GiB. Not in `npm test`.
+- `npm run capture:welcome:diff` → `packages/welcome/capture/diff.ts`. Compares against `packages/server/welcome/shots` (`en`). Exit 0 whatever drift. Diff PNGs → `--diff-dir`.
+
+CI: `.github/workflows/ci-welcome-shots.yml`.
+- Triggers: PR to `develop` touching `packages/client/**`, `packages/welcome/**`, or the workflow file. Also `workflow_dispatch`.
+- Advisory: `continue-on-error: true`. Drift = `::warning` annotation + diff artifact. Never blocks.
+- Baseline empty → graceful no-op.
+
+`npm run screenshots` is unrelated. It runs `npm --prefix site run shots` (marketing-site driver).
+
+See change: add-welcome-tutorial.

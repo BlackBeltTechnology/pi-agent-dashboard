@@ -13,14 +13,17 @@
  * Callers are authenticated by `networkGuard` (cookie or paired-device bearer); the welcome
  * directory lives under `~/.pi/dashboard/`, so its reads run with the dashboard-state
  * "gated" tier admitted (a bearer is not a login session) — the "always" tier still refuses.
+ * Only the marker's entry directories (every probed `{lang}` + fallback) and `shots/` are served; dot
+ * segments and `node_modules` are always refused (`isHomeAssetServed`).
  *
  * See change: add-welcome-tutorial.
  */
-import fs from "node:fs/promises";
+import type { FileHandle } from "node:fs/promises";
 import path from "node:path";
+import { isHomeAssetServed } from "@blackbelt-technology/pi-dashboard-shared/home-bridge.js";
 import type { FastifyInstance, FastifyReply } from "fastify";
-import { readFileStateChecked, runWithStateCaller } from "../lib/dashboard-state-guard.js";
-import type { FolderHomeRegistry } from "../lib/folder-home.js";
+import { openStateChecked, runWithStateCaller } from "../lib/dashboard-state-guard.js";
+import { entryCandidates, type FolderHomeRegistry } from "../lib/folder-home.js";
 import { extToContentType } from "../lib/mime-types.js";
 import { isAllowedReal } from "../lib/path-containment.js";
 import { isScriptableMediaType, RAW_SANDBOX_CSP } from "./file-routes.js";
@@ -50,10 +53,47 @@ export function homeContentType(ext: string): string {
   return EXTRA_TYPES[ext.toLowerCase()] ?? extToContentType(ext);
 }
 
-/** Reject empty, NUL, backslash and any `.` / `..` segment before touching the filesystem. */
-function isPlainRelPath(rel: string | undefined): rel is string {
+/**
+ * Reject empty, NUL, backslash and any `.` / `..` / dot-file / dot-directory segment before touching
+ * the filesystem, then confine to what the marker serves: the entry files' directories plus `shots/`
+ * (`isHomeAssetServed`). The folder is NOT a file server: `.env`, `.git/**`, `.pi/home.json`,
+ * `node_modules/**` and project sources are never reachable, whatever the page asks for.
+ */
+function isServedRelPath(rel: string | undefined, entries: readonly string[]): rel is string {
   if (!rel || rel.includes("\0") || rel.includes("\\")) return false;
-  return !rel.split("/").some((seg) => seg === ".." || seg === ".");
+  return isHomeAssetServed(rel, entries);
+}
+
+const READ_CHUNK_BYTES = 256 * 1024;
+
+/** Read the handle to EOF, giving up (`null`) as soon as more than `max` bytes have arrived: a file that grew after its stat is never buffered whole. */
+async function readBounded(fh: FileHandle, max: number): Promise<Buffer | null> {
+  const chunks: Buffer[] = [];
+  const buf = Buffer.allocUnsafe(READ_CHUNK_BYTES);
+  let total = 0;
+  for (;;) {
+    const { bytesRead } = await fh.read(buf, 0, buf.length, null);
+    if (bytesRead === 0) return Buffer.concat(chunks, total);
+    total += bytesRead;
+    if (total > max) return null;
+    chunks.push(Buffer.from(buf.subarray(0, bytesRead)));
+  }
+}
+
+/**
+ * Stat, cap and read through the ONE opened (and identity-checked) handle: no stat-then-open window.
+ * Throws when the open / the post-open handle check refuses (the caller answers 404).
+ */
+async function readHomeFile(real: string): Promise<Buffer | "not-file" | "too-large"> {
+  const fh = await openStateChecked(real, "r", { decidedReal: real });
+  try {
+    const stat = await fh.stat();
+    if (!stat.isFile()) return "not-file";
+    if (stat.size > HOME_FILE_MAX_BYTES) return "too-large";
+    return (await readBounded(fh, HOME_FILE_MAX_BYTES)) ?? "too-large";
+  } finally {
+    await fh.close().catch(() => undefined);
+  }
 }
 
 /** Content type + hardening headers. Never an `Access-Control-Allow-Origin`. */
@@ -97,11 +137,15 @@ export function registerFolderHomeRoutes(fastify: FastifyInstance, deps: FolderH
         reply.code(404);
         return { success: false, error: "not found" };
       };
+      const tooLarge = (): { success: false; error: string } => {
+        reply.code(413);
+        return { success: false, error: "file too large" };
+      };
       const dir = await registry.resolveDir(request.params.dirId);
       if (dir === null) return notFound();
 
       const rel = request.params["*"];
-      if (!isPlainRelPath(rel)) return notFound();
+      if (!isServedRelPath(rel, entryCandidates(dir.marker))) return notFound();
       const resolved = path.resolve(dir.cwd, rel);
       const decide = (): Promise<{ allowed: boolean; real: string }> =>
         isAllowedReal(resolved, { anchors: [dir.cwd], skipCheckoutRoots: true });
@@ -109,15 +153,11 @@ export function registerFolderHomeRoutes(fastify: FastifyInstance, deps: FolderH
       if (!decision.allowed) return notFound();
 
       try {
-        const stat = await fs.stat(decision.real);
-        if (!stat.isFile()) return notFound();
-        if (stat.size > HOME_FILE_MAX_BYTES) {
-          reply.code(413);
-          return { success: false, error: "file too large" };
-        }
-        const bytes = await readFileStateChecked(decision.real, undefined, { decidedReal: decision.real });
+        const served = await readHomeFile(decision.real);
+        if (served === "not-file") return notFound();
+        if (served === "too-large") return tooLarge();
         setFileHeaders(reply, homeContentType(path.extname(decision.real)));
-        return reply.send(bytes);
+        return reply.send(served);
       } catch {
         // Missing, raced away, or refused by the post-open handle check: all indistinguishable 404s.
         return notFound();
