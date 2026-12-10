@@ -1647,6 +1647,8 @@ export interface RoleSetExtensionMessage {
   sessionId: string;
   role: string;
   modelId: string;
+  /** Stored preset to write (settings-hotfix D3); absent = today's live path. */
+  preset?: string;
 }
 
 export interface RolePresetLoadExtensionMessage {
@@ -1659,6 +1661,8 @@ export interface RolePresetSaveExtensionMessage {
   type: "role_preset_save";
   sessionId: string;
   presetName: string;
+  /** Copy this stored preset instead of the live roles (settings-hotfix D3). */
+  fromPreset?: string;
 }
 
 export interface RolePresetDeleteExtensionMessage {

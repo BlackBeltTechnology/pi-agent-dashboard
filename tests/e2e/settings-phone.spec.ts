@@ -151,7 +151,8 @@ test.describe("settings on a phone", () => {
     const list = page.getByTestId("settings-phone-list");
     await expect(list).toBeVisible({ timeout: 20_000 });
     const listRows = list.locator('[data-testid^="phone-settings-row-"], [data-testid="phone-settings-show-all"]');
-    expect(await listRows.count()).toBeGreaterThan(20);
+    // 20 rows since settings-hotfix retired the Devices page (merged into Remote access).
+    expect(await listRows.count()).toBeGreaterThanOrEqual(20);
     expect(await heightsBelow(listRows, 44)).toEqual([]);
 
     await list.getByTestId("settings-search").fill("port");

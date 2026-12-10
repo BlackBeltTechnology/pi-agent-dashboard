@@ -1,5 +1,5 @@
 /**
- * E2E: Security & access › Devices holds the pairing card itself (redesign-settings-ux-and-onboarding, 13.3;
+ * E2E: Security & access › Remote access › Devices holds the pairing card itself (redesign-settings-ux-and-onboarding, 13.3;
  * replaces the retired "Pair a device links to Gateway" journey of collapse-pairing-into-gateway F3).
  *
  * WHAT ONLY THIS LEVEL CAN PROVE
@@ -10,10 +10,10 @@
 import { expect, test } from "./fixtures.js";
 import { gotoDashboard } from "./helpers/index.js";
 
-test.describe("Devices holds the pairing card", () => {
-  test("the Pair a device section is on /settings/devices and the old pair link is gone", async ({ page }) => {
+test.describe("Remote access Devices holds the pairing card", () => {
+  test("the Pair a device section is on /settings/remote-access and the old pair link is gone", async ({ page }) => {
     await gotoDashboard(page);
-    await page.goto("/settings/devices");
+    await page.goto("/settings/remote-access");
 
     const section = page.getByTestId("pair-a-device");
     await expect(section).toBeVisible({ timeout: 15_000 });

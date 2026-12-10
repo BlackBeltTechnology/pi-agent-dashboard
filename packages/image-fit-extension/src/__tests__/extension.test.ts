@@ -340,7 +340,15 @@ describe("imageFitExtension", () => {
 // Second interception seam: the `context` event handler.
 // ---------------------------------------------------------------------------
 
-const CONFIG: ImageFitConfig = { disabled: false, maxEdge: 1568, maxBytes: 4 * 1024 * 1024, quality: 85 };
+const CONFIG: ImageFitConfig = {
+  disabled: false,
+  maxEdge: 1568,
+  maxBytes: 4 * 1024 * 1024,
+  quality: 85,
+  keepRecentImages: 2,
+  historyMaxEdge: 512,
+  historyQuality: 55,
+};
 
 async function encodeB64(
   w: number,
@@ -583,5 +591,141 @@ describe("imageFitExtension context seam", () => {
     expect(blocks[1].data).not.toBe(b); // sibling still processed
     expect(warnSpy).toHaveBeenCalledTimes(1);
     expect(spy).toHaveBeenCalledTimes(2);
+  });
+
+  // --- historical image compaction ---
+
+  it("H1: compacts images older than keepRecentImages into small JPEG thumbnails while keeping newest full-res", async () => {
+    const img1 = await encodeB64(1200, 900, JimpMime.png, true);
+    const img2 = await encodeB64(1200, 900, JimpMime.png, true);
+    const img3 = await encodeB64(1200, 900, JimpMime.png, true);
+    const img4 = await encodeB64(1200, 900, JimpMime.png, true);
+    const messages = [
+      msg([imgBlock(img1)]),
+      msg([imgBlock(img2)]),
+      msg([imgBlock(img3)]),
+      msg([imgBlock(img4)]),
+    ];
+
+    const out = await fitContextMessages(messages, CONFIG, new ContentCache());
+    expect(out).toBe(messages);
+
+    const b1 = (messages[0].content as any)[0];
+    const b2 = (messages[1].content as any)[0];
+    const b3 = (messages[2].content as any)[0];
+    const b4 = (messages[3].content as any)[0];
+
+    // Oldest two compacted to JPEG ≤ 512px and drastically smaller than noisy PNG
+    expect(b1.mimeType).toBe("image/jpeg");
+    expect(b2.mimeType).toBe("image/jpeg");
+    expect(await decodedMaxEdge(b1.data)).toBeLessThanOrEqual(512);
+    expect(await decodedMaxEdge(b2.data)).toBeLessThanOrEqual(512);
+    expect(b1.data.length).toBeLessThan(img1.length / 4);
+    expect(b2.data.length).toBeLessThan(img2.length / 4);
+
+    // Newest two (within 1568px and 4 MiB) kept verbatim as lossless PNG
+    expect(b3.mimeType).toBe("image/png");
+    expect(b4.mimeType).toBe("image/png");
+    expect(b3.data).toBe(img3);
+    expect(b4.data).toBe(img4);
+  });
+
+  it("H2: keepRecentImages=0 disables historical compaction (within-limit PNGs stay untouched)", async () => {
+    const img1 = await encodeB64(1200, 900, JimpMime.png);
+    const img2 = await encodeB64(1200, 900, JimpMime.png);
+    const img3 = await encodeB64(1200, 900, JimpMime.png);
+    const messages = [msg([imgBlock(img1)]), msg([imgBlock(img2)]), msg([imgBlock(img3)])];
+
+    const out = await fitContextMessages(
+      messages,
+      { ...CONFIG, keepRecentImages: 0 },
+      new ContentCache(),
+    );
+    expect(out).toBeUndefined();
+    expect((messages[0].content as any)[0].data).toBe(img1);
+    expect((messages[0].content as any)[0].mimeType).toBe("image/png");
+  });
+
+  it("H3: historical compaction hits ContentCache across turns (resizeBuffer runs once per historical image)", async () => {
+    const img1 = await encodeB64(1000, 800, JimpMime.png, true);
+    const img2 = await encodeB64(400, 300, JimpMime.png);
+    const img3 = await encodeB64(400, 300, JimpMime.png);
+    const cache = new ContentCache();
+    const resizeSpy = vi.spyOn(resize, "resizeBuffer");
+
+    const turn1 = [msg([imgBlock(img1)]), msg([imgBlock(img2)]), msg([imgBlock(img3)])];
+    const turn2 = [msg([imgBlock(img1)]), msg([imgBlock(img2)]), msg([imgBlock(img3)])];
+    const out1 = await fitContextMessages(turn1, CONFIG, cache);
+    const out2 = await fitContextMessages(turn2, CONFIG, cache);
+
+    expect(out1).toBe(turn1);
+    expect(out2).toBe(turn2);
+    expect(resizeSpy).toHaveBeenCalledTimes(1);
+    expect((turn2[0].content as any)[0].data).toBe((turn1[0].content as any)[0].data);
+    expect((turn2[0].content as any)[0].mimeType).toBe("image/jpeg");
+  });
+
+  it("H4: already-tiny historical PNG icon is not inflated into a larger JPEG", async () => {
+    const tiny = await encodeB64(16, 16, JimpMime.png);
+    const recent1 = await encodeB64(200, 100, JimpMime.png);
+    const recent2 = await encodeB64(200, 100, JimpMime.png);
+    const cache = new ContentCache();
+    const resizeSpy = vi.spyOn(resize, "resizeBuffer");
+
+    const turn1 = [msg([imgBlock(tiny)]), msg([imgBlock(recent1)]), msg([imgBlock(recent2)])];
+    const out1 = await fitContextMessages(turn1, CONFIG, cache);
+    expect(out1).toBeUndefined();
+    expect((turn1[0].content as any)[0].data).toBe(tiny);
+    expect((turn1[0].content as any)[0].mimeType).toBe("image/png");
+
+    // Second turn reuses the cached no-op decision without re-encoding.
+    const turn2 = [msg([imgBlock(tiny)]), msg([imgBlock(recent1)]), msg([imgBlock(recent2)])];
+    const out2 = await fitContextMessages(turn2, CONFIG, cache);
+    expect(out2).toBeUndefined();
+    expect(resizeSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("H5: already-compact historical JPEG skips jimp decode entirely (zero pixel decode)", async () => {
+    const oldJpeg = await encodeB64(320, 240, JimpMime.jpeg);
+    const recent1 = await encodeB64(200, 100, JimpMime.png);
+    const recent2 = await encodeB64(200, 100, JimpMime.png);
+    const resizeSpy = vi.spyOn(resize, "resizeBuffer");
+
+    const messages = [msg([imgBlock(oldJpeg, "image/jpeg")]), msg([imgBlock(recent1)]), msg([imgBlock(recent2)])];
+    const out = await fitContextMessages(messages, CONFIG, new ContentCache());
+    expect(out).toBeUndefined();
+    expect(resizeSpy).not.toHaveBeenCalled();
+  });
+
+  it("H6: history target maxEdge is clamped to primary config.maxEdge when maxEdge < historyMaxEdge", async () => {
+    const oldJpeg = await encodeB64(400, 300, JimpMime.jpeg);
+    const recent1 = await encodeB64(100, 100, JimpMime.png);
+    const recent2 = await encodeB64(100, 100, JimpMime.png);
+    const messages = [msg([imgBlock(oldJpeg, "image/jpeg")]), msg([imgBlock(recent1)]), msg([imgBlock(recent2)])];
+
+    const out = await fitContextMessages(
+      messages,
+      { ...CONFIG, maxEdge: 256, historyMaxEdge: 512 },
+      new ContentCache(),
+    );
+    expect(out).toBe(messages);
+    expect(await decodedMaxEdge((messages[0].content as any)[0].data)).toBeLessThanOrEqual(256);
+  });
+  it("H7: history-only re-encode that is larger than the original and over maxBytes is discarded", async () => {
+    const old = await encodeB64(600, 600, JimpMime.png);
+    const recent1 = await encodeB64(100, 100, JimpMime.png);
+    const recent2 = await encodeB64(100, 100, JimpMime.png);
+    const bytes = estimateBytesFromBase64(old);
+    vi.spyOn(resize, "resizeBuffer").mockResolvedValue({ data: Buffer.alloc(bytes + 1000, 1) } as any);
+    const messages = [msg([imgBlock(old)]), msg([imgBlock(recent1)]), msg([imgBlock(recent2)])];
+
+    const out = await fitContextMessages(
+      messages,
+      { ...CONFIG, maxBytes: bytes + 10, historyMaxEdge: 512 },
+      new ContentCache(),
+    );
+    expect(out).toBeUndefined();
+    expect((messages[0].content as any)[0].data).toBe(old);
+    expect((messages[0].content as any)[0].mimeType).toBe("image/png");
   });
 });

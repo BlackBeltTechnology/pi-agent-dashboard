@@ -288,7 +288,7 @@ export function activate(pi: ExtensionAPI): void {
   });
 
   pi.events.on("roles:set", (data: any) => {
-    const { role, modelId } = data ?? {};
+    const { role, modelId, preset: targetPreset } = data ?? {};
     // Defense-in-depth: re-validate the role NAME syntactically (empty
     // `existing` → collision check skipped; assigning an existing role is
     // legitimate). Rejects reserved chars/whitespace before any disk write.
@@ -298,6 +298,22 @@ export function activate(pi: ExtensionAPI): void {
       return;
     }
     const cfg = loadRoleConfig();
+
+    // Optional `preset` (settings-hotfix D3): a stored preset other than the
+    // active one (read at write time) is written alone — live roles and
+    // `activePreset` stay untouched. Unknown preset fails. Absent / active
+    // preset keeps today's path below.
+    if (targetPreset !== undefined && targetPreset !== cfg.activePreset) {
+      const target = cfg.rolePresets.find((p) => p.name === targetPreset);
+      if (!target) {
+        data.success = false;
+        return;
+      }
+      target.roles = { ...target.roles, [role]: modelId };
+      saveRoleConfig(cfg);
+      data.success = true;
+      return;
+    }
     cfg.roles[role] = modelId;
 
     // If a preset is active, update its roles map in-place too.
@@ -332,14 +348,25 @@ export function activate(pi: ExtensionAPI): void {
   });
 
   pi.events.on("roles:preset-save", (data: any) => {
-    const { name } = data ?? {};
+    const { name, fromPreset } = data ?? {};
     if (!name) {
       data.success = false;
       return;
     }
     const cfg = loadRoleConfig();
     const idx = cfg.rolePresets.findIndex((p) => p.name === name);
-    const preset: RolePreset = { name, roles: { ...cfg.roles } };
+    // `fromPreset` (settings-hotfix D3): copy that stored preset instead of
+    // the live roles; unknown source or an existing name is refused.
+    let source = cfg.roles;
+    if (fromPreset !== undefined) {
+      const from = cfg.rolePresets.find((p) => p.name === fromPreset);
+      if (!from || idx >= 0) {
+        data.success = false;
+        return;
+      }
+      source = from.roles;
+    }
+    const preset: RolePreset = { name, roles: { ...source } };
     if (idx >= 0) cfg.rolePresets[idx] = preset;
     else cfg.rolePresets.push(preset);
     saveRoleConfig(cfg);

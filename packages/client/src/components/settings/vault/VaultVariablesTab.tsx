@@ -132,7 +132,7 @@ export function VaultVariablesTab({ overview, onChanged }: { overview: VaultOver
       )}
 
       {requests.map(({ plugin, name: requested }) => (
-        <Callout key={`${plugin.pluginId}|${requested}`} tone="info" icon={mdiPuzzleOutline} testId="vault-plugin-request">
+        <Callout key={`${plugin.pluginId}|${requested}`} tone="warning" icon={mdiPuzzleOutline} testId="vault-plugin-request">
           {i18nT("vault.pluginRequest", { plugin: plugin.displayName, name: requested }, "{plugin} can read {name}, but no such variable exists yet.")}
           <PluginApprovalRow
             compact

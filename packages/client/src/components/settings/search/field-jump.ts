@@ -15,6 +15,13 @@ const timers = new WeakMap<Element, ReturnType<typeof setTimeout>>();
 /** The element for `target` on the open page, or null (not rendered yet / inside a closed block). */
 function locateField(target: FieldTarget, root: ParentNode = document): HTMLElement | null {
   const scope = root.querySelector('[data-testid="settings-content"]') ?? root;
+  // Plugin entry: exact string comparison on `data-config-key`; the (untrusted) key never builds a selector.
+  if (target.configKey !== undefined) {
+    for (const el of scope.querySelectorAll<HTMLElement>("[data-config-key]")) {
+      if (el.getAttribute("data-config-key") === target.configKey) return el;
+    }
+    return null;
+  }
   if (ID_RE.test(target.id)) {
     const byId = scope.querySelector<HTMLElement>(`[data-testid="${target.id}"]`);
     if (byId) return byId;
@@ -45,6 +52,16 @@ function pulseElement(el: HTMLElement): void {
  */
 export function jumpToField(target: FieldTarget, root: ParentNode = document): boolean {
   let el = locateField(target, root);
+  // A collapsed way-in card that declares the field (`data-reveals`) opens first: its fields are not rendered while folded.
+  if (!el && ID_RE.test(target.id)) {
+    const scope = root.querySelector('[data-testid="settings-content"]') ?? root;
+    for (const toggle of scope.querySelectorAll<HTMLElement>('button[aria-expanded="false"][data-reveals]')) {
+      if (!(toggle.getAttribute("data-reveals") ?? "").split(" ").includes(target.id)) continue;
+      toggle.click();
+      el = locateField(target, root);
+      if (el) break;
+    }
+  }
   // Any collapsed Advanced block may hold it (a field sits inside one only in some page states).
   if (!el) {
     const scope = root.querySelector('[data-testid="settings-content"]') ?? root;

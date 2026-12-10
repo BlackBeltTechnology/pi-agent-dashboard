@@ -1,5 +1,5 @@
 /**
- * Devices › Pair a device, the parts around the QR: "A device wants to join" (approved ONLY by typing
+ * Remote access › Devices › Pair a device, the parts around the QR: "A device wants to join" (approved ONLY by typing
  * the 8-digit code the device shows; no one-click Approve), "Let devices on this network ask to join"
  * (`pairing.acceptLanRequests`, off by default, written with the Save bar) with the request page + Copy,
  * and the notice shown while nothing outside this computer can reach the dashboard.
@@ -9,7 +9,6 @@ import { SettingsCopyButton, SettingsNotice, SettingsStatusPill } from "@blackbe
 import { mdiCellphone, mdiChevronRight, mdiLan, mdiLockOpenOutline } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { useLocation } from "wouter";
 import { getGatewayEndpoints } from "../../../lib/gateway/gateway-endpoints.js";
 import { t as i18nT } from "../../../lib/i18n/i18n.js";
 import { describeUserAgent } from "../../../lib/pairing/describe-user-agent.js";
@@ -18,7 +17,6 @@ import { pairingApprovalStore } from "../../../lib/pairing/pairing-approval-stor
 import { BTN, BTN_PRIMARY, CONTROL, ItemRow, Row } from "../kit/index.js";
 import { Switch } from "../kit/Switch.js";
 import { useConfigPage } from "./page-context.js";
-import { settingsPath } from "./registry.js";
 
 const CODE_LENGTH = 8;
 const age = (at: number) => {
@@ -66,7 +64,7 @@ function WaitingRow({ p }: { p: PendingPairing }) {
         meta={knock ? `${p.requesterName ? `says “${p.requesterName}” · ` : ""}${describeUserAgent(p.userAgent)} · ${age(p.createdAt)}` : `Opened your pairing link · ${age(p.createdAt)}`}
         action={<button type="button" className={BTN} data-testid="pairing-waiting-review" aria-label={knock ? `Review request from ${p.remoteAddress ?? "this device"}` : `Review pairing link from ${name}`} onClick={() => setOpen(!open)}>{open ? "Hide" : "Review"}</button>} />
       {open && (
-        <SettingsNotice tone="info" testId="pair-request"
+        <SettingsNotice tone="warning" testId="pair-request"
           actions={<>
             <button type="button" className={BTN_PRIMARY} data-testid="pair-approve" disabled={digits.length !== CODE_LENGTH || busy} onClick={() => void approve()}>Approve</button>
             <button type="button" className={BTN} data-testid="pair-reject" disabled={busy} onClick={() => void reject()}>Reject</button>
@@ -118,13 +116,12 @@ export function LanRequestsRow() {
   );
 }
 
-/** Nothing outside this computer can reach the dashboard yet: say so and offer the phone preset. */
-export function UnreachableNotice() {
-  const [, navigate] = useLocation();
+/** Nothing outside this computer can reach the dashboard yet: say so and offer "Set up On my Wi-Fi". */
+export function UnreachableNotice({ onSetUpWifi }: { onSetUpWifi: () => void }) {
   return (
     <>
       <SettingsNotice tone="warning" testId="pair-unreachable"
-        actions={<button type="button" className={BTN_PRIMARY} onClick={() => navigate(settingsPath({ page: "security-overview", sub: null }))}>Choose the phone preset<Icon path={mdiChevronRight} size={0.5} aria-hidden /></button>}>
+        actions={<button type="button" className={BTN_PRIMARY} onClick={onSetUpWifi}>Set up On my Wi-Fi<Icon path={mdiChevronRight} size={0.5} aria-hidden /></button>}>
         Other devices can't reach this dashboard yet. It only listens on this computer.
       </SettingsNotice>
       <p data-testid="pair-localhost-note" className="text-[12px] text-[var(--text-secondary)]">You opened this page at <code className="font-mono">{window.location.origin}</code>. Only this computer can use that address.</p>

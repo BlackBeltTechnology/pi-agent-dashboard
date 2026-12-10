@@ -131,9 +131,9 @@ export interface PackageRowProps {
 	onShowWhatsNew?: () => void;
 	/**
 	 * Add-ons rows (mock `settings-add-ons`): the right column is one fixed slot pair
-	 * [status][⋮] like every feature row — `Always on` in the switch slot, the Update
-	 * action and *What's new* live in the ⋮ menu, and an `Update available` pill sits
-	 * next to the title. Default (Updates tab) keeps the inline Update button.
+	 * [status][⋮] like every feature row — `Always on` in the switch slot, inline Update /
+	 * *What's new* (labelled) before it, and an `Update available` pill next to the title.
+	 * See change: settings-fixes-r2 (D8).
 	 * See change: redesign-settings-ux-and-onboarding.
 	 */
 	rowActionsInMenu?: boolean;
@@ -221,7 +221,6 @@ export function PackageRow({
 	const {
 		flipUp: menuFlipUp,
 		maxHeight: menuMaxHeight,
-		minHeight: menuMinHeight,
 		anchorRight: menuAnchorRight,
 		maxWidth: menuMaxWidth,
 	} = usePopoverFlip(menuTriggerRef, { open: menuOpen, estimatedWidth: 160, boundaryRef });
@@ -287,7 +286,7 @@ export function PackageRow({
 								{overrideDescription}
 							</span>
 						)}
-						{queued && (
+						{queued && !rowActionsInMenu && (
 							<Badge className="border-[var(--accent-primary)]/40 text-[var(--accent-primary)]">
 								<span
 									className="flex items-center gap-0.5"
@@ -314,17 +313,6 @@ export function PackageRow({
 							>
 								<Icon path={mdiArrowUpBold} size={0.4} />
 								{i18nT("common.updateAvailable", undefined, "Update available")}
-							</span>
-						)}
-						{/* The Update action lives in the ⋮ menu in this mode, so the running
-						    state stays visible on the row itself. */}
-						{rowActionsInMenu && busy && (
-							<span
-								className="inline-flex items-center gap-1 rounded-full border border-[var(--severity-info-border)] bg-[var(--severity-info-bg)] px-2 text-[11px] font-semibold text-[var(--severity-info-fg)]"
-								data-testid={testId ? `${testId}-busy` : undefined}
-							>
-								<Icon path={mdiLoading} size={0.4} spin />
-								{i18nT("common.updating", undefined, "Updating…")}
 							</span>
 						)}
 						{isOverride && (
@@ -363,14 +351,7 @@ export function PackageRow({
 							)}
 						</span>
 					) : null}
-					{rowActionsInMenu && (
-						<div className="flex w-[68px] justify-end">
-							<span className="text-[12px] text-[var(--text-secondary)]">
-								{i18nT("addons.alwaysOn", undefined, "Always on")}
-							</span>
-						</div>
-					)}
-					{!rowActionsInMenu && whatsNewKind && onShowWhatsNew && (
+					{whatsNewKind && onShowWhatsNew && (
 						<button
 							onClick={onShowWhatsNew}
 							title={
@@ -383,20 +364,21 @@ export function PackageRow({
 									? "Breaking changes since your version \u2014 click for details"
 									: "View what's new \u2014 click to see release notes"
 							}
-							className={
+							className={`${
 								whatsNewKind === "breaking"
 									? "p-0.5 rounded text-amber-400 hover:bg-amber-500/10"
 									: "p-0.5 rounded text-[var(--text-muted)] hover:text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
-							}
+							}${rowActionsInMenu ? " flex items-center gap-1 px-1 text-[11px]" : ""}`}
 							data-testid={testId ? `${testId}-whats-new` : undefined}
 						>
 							<Icon
 								path={whatsNewKind === "breaking" ? mdiAlertCircleOutline : mdiInformationOutline}
 								size={0.5}
 							/>
+							{rowActionsInMenu && i18nT("common.whatsNew", undefined, "What's new")}
 						</button>
 					)}
-					{!rowActionsInMenu && updateAvailable && canUpdate && onUpdate && (
+					{updateAvailable && canUpdate && onUpdate && (
 						// Disabled only while THIS row's own op is pending (running or
 						// queued) — never because some other row is busy. A click during
 						// another op enqueues and surfaces as `queued`, so the button
@@ -420,6 +402,13 @@ export function PackageRow({
 								: i18nT("common.update", undefined, "Update")}
 						</button>
 					)}
+					{rowActionsInMenu && (
+						<div className="flex w-[68px] justify-end">
+							<span className="text-[12px] text-[var(--text-secondary)]">
+								{i18nT("addons.alwaysOn", undefined, "Always on")}
+							</span>
+						</div>
+					)}
 					{hasMenu && (
 						<div ref={menuRef} className="relative flex w-8 justify-center">
 							<button
@@ -433,7 +422,7 @@ export function PackageRow({
 							</button>
 							{menuOpen && (
 								<div
-									style={{ maxHeight: menuMaxHeight, minHeight: menuMinHeight, maxWidth: menuMaxWidth }}
+									style={{ maxHeight: menuMaxHeight, maxWidth: menuMaxWidth }}
 									className={`absolute z-10 min-w-[160px] overflow-y-auto rounded border border-[var(--border-secondary)] bg-[var(--bg-secondary)] shadow-lg py-1 text-xs ${
 										menuAnchorRight ? "right-0" : "left-0"
 									} ${menuFlipUp ? "bottom-full mb-1" : "top-full mt-1"}`}
@@ -446,28 +435,6 @@ export function PackageRow({
 										>
 											<Icon path={mdiContentCopy} size={0.45} />
 											{i18nT("providers.copyDetails", undefined, "Copy details")}
-										</button>
-									)}
-									{/* Add-ons rows: the two actions that used to sit at the right edge are menu items. */}
-									{rowActionsInMenu && updateAvailable && canUpdate && onUpdate && (
-										<button
-											className="flex w-full items-center gap-1.5 px-3 py-1.5 text-left text-[var(--text-primary)] hover:bg-[var(--bg-hover)] disabled:opacity-50"
-											disabled={busy || queued}
-											onClick={() => { setMenuOpen(false); onUpdate(); }}
-											data-testid={testId ? `${testId}-update` : undefined}
-										>
-											<Icon path={busy ? mdiLoading : mdiArrowUpBold} size={0.45} spin={busy} />
-											{queued ? i18nT("common.queued", undefined, "Queued") : i18nT("common.update", undefined, "Update")}
-										</button>
-									)}
-									{rowActionsInMenu && whatsNewKind && onShowWhatsNew && (
-										<button
-											className="flex w-full items-center gap-1.5 px-3 py-1.5 text-left text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
-											onClick={() => { setMenuOpen(false); onShowWhatsNew(); }}
-											data-testid={testId ? `${testId}-whats-new` : undefined}
-										>
-											<Icon path={whatsNewKind === "breaking" ? mdiAlertCircleOutline : mdiInformationOutline} size={0.45} />
-											{i18nT("common.whatsNew", undefined, "What's new")}
 										</button>
 									)}
 									{showMove && (

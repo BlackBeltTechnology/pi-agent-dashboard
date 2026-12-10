@@ -3,7 +3,6 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GatewayConnectToggle } from "../GatewayConnectToggle.js";
 import { GatewayEndpoints } from "../GatewayEndpoints.js";
-import { GatewayProviderSection } from "../GatewayProviderSection.js";
 import { GatewaySetupGuide } from "../GatewaySetupGuide.js";
 import { GatewayUrlManager } from "../GatewayUrlManager.js";
 
@@ -12,24 +11,6 @@ vi.mock("wouter", () => ({ useLocation: () => ["/", vi.fn()] }));
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
-});
-
-describe("GatewayProviderSection (9.1 render in isolation)", () => {
-  it("renders providers + gates modes by the provider matrix", () => {
-    const onChange = vi.fn();
-    render(<GatewayProviderSection provider="zrok" mode="public" onChange={onChange} />);
-    expect(screen.getByTestId("gateway-provider-zrok")).toBeDefined();
-    // zrok is public-only → private mode disabled.
-    expect((screen.getByTestId("gateway-mode-private") as HTMLButtonElement).disabled).toBe(true);
-  });
-
-  it("auto-selects a valid mode when switching to a provider that lacks the current mode", () => {
-    const onChange = vi.fn();
-    // Start tailscale/private, switch to ngrok (public-only) → mode must flip to public.
-    render(<GatewayProviderSection provider="tailscale" mode="private" onChange={onChange} />);
-    fireEvent.click(screen.getByTestId("gateway-provider-ngrok"));
-    expect(onChange).toHaveBeenCalledWith({ provider: "ngrok", mode: "public" });
-  });
 });
 
 describe("GatewaySetupGuide (9.1 render in isolation)", () => {

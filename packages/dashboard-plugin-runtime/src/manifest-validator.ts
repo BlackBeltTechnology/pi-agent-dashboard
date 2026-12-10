@@ -28,6 +28,7 @@ import type {
   PluginMcpTool,
   PluginRequirements,
   PluginRouteTier,
+  PluginSearchEntry,
   PluginToolCallCategory,
   ProjectTypeRule,
   SettingsNavHint,
@@ -1029,6 +1030,7 @@ export function validateManifest(raw: unknown, fallbackId = "unknown"): PluginMa
   const mcpDenylist = normalizeMcpDenylist(m.mcpDenylist, pluginId);
   const mcpTools = normalizeMcpTools(m.mcpTools, pluginId);
   const cardSections = normalizeCardSections(m.cardSections, pluginId);
+  const searchEntries = normalizeSearchEntries(m.searchEntries, pluginId);
 
   // hostApi: `^MAJOR.MINOR[.PATCH]` or exact. See change: decouple-plugins-from-core (D7).
   if (m.hostApi !== undefined && !isValidHostApiRange(m.hostApi)) {
@@ -1065,6 +1067,7 @@ export function validateManifest(raw: unknown, fallbackId = "unknown"): PluginMa
     ...(mcpDenylist.length > 0 ? { mcpDenylist } : {}),
     ...(mcpTools.length > 0 ? { mcpTools } : {}),
     ...(cardSections.length > 0 ? { cardSections } : {}),
+    ...(searchEntries.length > 0 ? { searchEntries } : {}),
     ...(toolCallCategories.length > 0 ? { toolCallCategories } : {}),
     ...(typeof m.hostApi === "string" ? { hostApi: m.hostApi } : {}),
   };
@@ -1195,6 +1198,57 @@ function normalizeCardSections(value: unknown, pluginId: string): PluginCardSect
       continue;
     }
     out.push({ id: id as string, label: typeof r.label === "string" && r.label !== "" ? r.label : (id as string), slot: r.slot as string });
+  }
+  return out;
+}
+
+export const SEARCH_ENTRIES_MAX = 50;
+export const SEARCH_LABEL_MAX = 80;
+export const SEARCH_KEYWORDS_MAX = 10;
+export const SEARCH_KEYWORD_MAX = 40;
+const SEARCH_CONFIG_KEY_RE = /^[A-Za-z0-9_.-]{1,100}$/;
+
+/**
+ * `searchEntries`: `{label, configKey?, keywords?}` for the settings search.
+ * Drop-don't-throw: a bad entry / key / keyword is dropped with a warning naming
+ * the plugin; the plugin always loads. Values are never echoed into a selector.
+ * See change: settings-hotfix (D2).
+ */
+function normalizeSearchEntries(value: unknown, pluginId: string): PluginSearchEntry[] {
+  if (value === undefined) return [];
+  const warnDrop = (why: string) => console.warn(`[plugin:${pluginId}] searchEntries ${why}`);
+  if (!Array.isArray(value)) {
+    warnDrop("ignored: must be a list");
+    return [];
+  }
+  if (value.length > SEARCH_ENTRIES_MAX) warnDrop(`has more than ${SEARCH_ENTRIES_MAX} entries; extra entries dropped`);
+  const out: PluginSearchEntry[] = [];
+  for (const raw of value.slice(0, SEARCH_ENTRIES_MAX)) {
+    const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+    const label = r.label;
+    if (typeof label !== "string" || label.length < 1 || label.length > SEARCH_LABEL_MAX) {
+      warnDrop(`entry dropped: label must be a string of 1-${SEARCH_LABEL_MAX} characters`);
+      continue;
+    }
+    const entry: PluginSearchEntry = { label };
+    if (r.configKey !== undefined) {
+      if (typeof r.configKey === "string" && SEARCH_CONFIG_KEY_RE.test(r.configKey)) entry.configKey = r.configKey;
+      else warnDrop(`entry "${label}": configKey dropped (must match [A-Za-z0-9_.-]{1,100})`);
+    }
+    if (r.keywords !== undefined) {
+      if (!Array.isArray(r.keywords)) {
+        warnDrop(`entry "${label}": keywords dropped (must be a list)`);
+      } else {
+        if (r.keywords.length > SEARCH_KEYWORDS_MAX) warnDrop(`entry "${label}": more than ${SEARCH_KEYWORDS_MAX} keywords; extras dropped`);
+        const kws: string[] = [];
+        for (const k of r.keywords.slice(0, SEARCH_KEYWORDS_MAX)) {
+          if (typeof k === "string" && k.length >= 1 && k.length <= SEARCH_KEYWORD_MAX) kws.push(k);
+          else warnDrop(`entry "${label}": keyword dropped (must be a string of 1-${SEARCH_KEYWORD_MAX} characters)`);
+        }
+        if (kws.length > 0) entry.keywords = kws;
+      }
+    }
+    out.push(entry);
   }
   return out;
 }

@@ -19,7 +19,7 @@ const NOTE_TONE: Record<NoteTone, string> = {
  * (never a description). `stacked` puts the control under the label (text, lists).
  * See change: redesign-settings-ux-and-onboarding.
  */
-export function Row({ label, help, keyName, def, status, note, noteTone = "muted", children, stacked, indent, disabled, testId }: {
+export function Row({ label, help, keyName, def, status, note, noteTone = "muted", children, stacked, indent, disabled, testId, onHover }: {
   label: ReactNode;
   help?: ReactNode;
   keyName?: string;
@@ -32,6 +32,8 @@ export function Row({ label, help, keyName, def, status, note, noteTone = "muted
   indent?: boolean;
   disabled?: boolean;
   testId?: string;
+  /** Pointer entered (`true`) / left (`false`) the row element itself. */
+  onHover?: (hovered: boolean) => void;
 }) {
   const tipLabel = typeof label === "string" ? label : "this setting";
   const flash = useContext(FlashCtx);
@@ -57,6 +59,8 @@ export function Row({ label, help, keyName, def, status, note, noteTone = "muted
       role="group"
       aria-label={typeof label === "string" ? label : undefined}
       data-flash={lit ? "true" : undefined}
+      onPointerEnter={onHover ? () => onHover(true) : undefined}
+      onPointerLeave={onHover ? () => onHover(false) : undefined}
       className={`${indent ? "ml-4 border-l-2 border-[var(--border-secondary)] pl-3" : ""} ${disabled ? "opacity-60" : ""} ${lit ? "rounded-md outline outline-2 outline-offset-2 outline-[var(--accent-primary)] motion-safe:animate-pulse" : ""}`}
     >
       {stacked ? (

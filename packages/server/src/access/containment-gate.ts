@@ -126,6 +126,7 @@ export type PromptOutcome =
   | "ungrantable"
   | "grant-failed"
   | "allowed-but-refused"
+  | "allowed-but-missing"
   | "unavailable";
 
 /**
@@ -353,8 +354,30 @@ export async function evaluateContainment(
       );
   const reEvaluated = resolution.kind === "allow" ? await reEvaluate(resolved, anchors, resolution, write) : null;
   if (reEvaluated !== null) return decision(resolved, true, true, reEvaluated);
-  if (opts.disclosure) remedy.promptOutcome = outcomeFor(resolution, opts.hold !== undefined);
+  if (opts.disclosure) {
+    remedy.promptOutcome =
+      resolution.kind === "allow" && (await missingUnderAnswer(resolved, resolution.subject))
+        ? "allowed-but-missing"
+        : outcomeFor(resolution, opts.hold !== undefined);
+  }
   return { ...verdict, remedy };
+}
+
+/**
+ * True when an allowed-but-refused target simply does not exist AND lies within the
+ * subject the operator just allowed (so naming its absence discloses nothing new).
+ */
+async function missingUnderAnswer(resolved: string, subject: string): Promise<boolean> {
+  const s = subject.replace(/\/+$/, "");
+  // The subject is realpath'd; compare in the same space (`/tmp` → `/private/tmp`).
+  const real = realpathNearestAncestor(resolved);
+  if (real !== s && !real.startsWith(`${s}/`)) return false;
+  try {
+    await lstat(resolved);
+    return false;
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code === "ENOENT";
+  }
 }
 
 /**

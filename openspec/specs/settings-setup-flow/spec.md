@@ -252,7 +252,7 @@ The Project folder step SHALL show a "Trust this folder" switch that is OFF by d
 - **THEN** no setup-script prompt SHALL appear and the step SHALL show "No setup script in this folder, nothing else to approve."
 
 ### Requirement: Optional phone pairing step
-Pair your phone SHALL render the same pairing view as Security & access › Devices › Pair a device (`qr-device-pairing`), with no setup-only pairing code card. Once a device is approved it SHALL show "<device> is paired." It SHALL offer "Pair later in Settings › Security & access › Devices", which goes to Ready without pairing. The step is optional and SHALL NEVER count toward Get started or setup finished; "Pair later" SHALL NOT be remembered.
+Pair your phone SHALL render the same pairing view as "Pair a device" in the Devices section of Security & access › Remote access (`qr-device-pairing`), with no setup-only pairing code card. Once a device is approved it SHALL show "<device> is paired." It SHALL offer "Pair later in Settings › Security & access › Remote access", which goes to Ready without pairing. The step is optional and SHALL NEVER count toward Get started or setup finished; "Pair later" SHALL NOT be remembered.
 
 #### Scenario: Same pairing view as Devices
 - **GIVEN** "This computer and my phone" is saved and the server answers on the LAN address
@@ -266,7 +266,7 @@ Pair your phone SHALL render the same pairing view as Security & access › Devi
 - **THEN** the status SHALL read "Dana's iPhone is paired." and **Continue** SHALL be enabled
 
 #### Scenario: Pair later
-- **WHEN** the user activates "Pair later in Settings › Security & access › Devices"
+- **WHEN** the user activates "Pair later in Settings › Security & access › Remote access"
 - **THEN** Ready SHALL open with the "Phone (optional)" row not ticked
 - **AND** Get started SHALL NOT count Pair your phone, and an unpaired phone SHALL NOT keep setup unfinished
 
@@ -277,7 +277,7 @@ Pair your phone SHALL render the same pairing view as Security & access › Devi
 - **AND** activating "New code" SHALL show a fresh QR code and link
 
 ### Requirement: From anywhere pairs through the tunnel link
-With "From anywhere" saved, Pair your phone SHALL pair through the tunnel link. It SHALL show the pairing view only while the tunnel is on; otherwise it SHALL show no pairing view and offer "Pair later in Settings › Security & access › Devices". It SHALL never show a Wi-Fi address.
+With "From anywhere" saved, Pair your phone SHALL pair through the tunnel link. It SHALL show the pairing view only while the tunnel is on; otherwise it SHALL show no pairing view and offer "Pair later in Settings › Security & access › Remote access". It SHALL never show a Wi-Fi address.
 
 #### Scenario: Tunnel on
 - **GIVEN** "From anywhere" is saved and the tunnel is connected at `https://robson-home.shares.zrok.io`
@@ -287,7 +287,7 @@ With "From anywhere" saved, Pair your phone SHALL pair through the tunnel link. 
 #### Scenario: Tunnel off
 - **GIVEN** "From anywhere" is saved and the tunnel is off
 - **WHEN** Pair your phone renders
-- **THEN** no QR code or link SHALL be shown and "Pair later in Settings › Security & access › Devices" SHALL be offered
+- **THEN** no QR code or link SHALL be shown and "Pair later in Settings › Security & access › Remote access" SHALL be offered
 
 ### Requirement: Ready ticks only verified steps
 Ready SHALL list: This computer is unlocked, the chosen preset, Model provider, Default model, Project folder, and "Phone (optional)" (phone presets only). A row SHALL be ticked only for a verified state: a provider whose model list loads, a set `defaultModel` that resolves, a folder pinned or in a workspace, a paired phone. An unticked row SHALL show a warning marker and its fix button (Connect, Choose, Add folder, Pair).
@@ -370,7 +370,7 @@ Welcome SHALL never be done and SHALL never gate resume. Each other step SHALL b
 - **THEN** the start page SHALL show setup again at the first required step not done
 
 ### Requirement: Get started in the Settings rail
-While setup is unfinished, the Settings rail and the phone Settings list (never Folder settings) SHALL show "Get started" with a "<k> of 3" pill; k counts done steps among Connect a model, Default model and Project folder, for every preset. It SHALL close Settings and open the start page at the next unfinished step, with progress kept. There SHALL be no separate "Continue setup" page. Get started SHALL disappear once setup is finished.
+While setup is unfinished and not skipped on this device, the Settings rail and the phone Settings list (never Folder settings) SHALL show "Get started" with a "<k> of 3" pill; k counts done steps among Connect a model, Default model and Project folder, for every preset. It SHALL close Settings and open the start page at the next unfinished step, with progress kept. There SHALL be no separate "Continue setup" page. While setup is skipped on this device, the same slot SHALL show "Run setup again", which SHALL clear the stored skip and open the setup at the next unfinished step. Neither entry SHALL show once setup is finished.
 
 #### Scenario: Resume from Settings
 - **GIVEN** "Only this computer" is saved and Connect a model is done
@@ -382,9 +382,15 @@ While setup is unfinished, the Settings rail and the phone Settings list (never 
 - **GIVEN** "This computer and my phone" is saved and Connect a model is done
 - **THEN** the rail SHALL show "Get started 1 of 3" (the six indicator steps do not change the count)
 
+#### Scenario: Run setup again after a skip
+- **GIVEN** setup is unfinished and was skipped on this device
+- **WHEN** the user activates "Run setup again" in the Settings rail or the phone Settings list
+- **THEN** the stored skip SHALL be cleared and the setup SHALL open at the next unfinished step
+- **AND** a later reload SHALL show the setup on the start page again
+
 #### Scenario: Hidden when done
 - **GIVEN** Connect a model, Default model and Project folder are done
-- **THEN** the rail SHALL NOT show Get started and the start page SHALL NOT show setup
+- **THEN** the rail SHALL show neither Get started nor Run setup again and the start page SHALL NOT show setup
 
 ### Requirement: First chat with a rejected key points to Providers
 When a chat request fails because the provider rejected the key (HTTP 401), the chat SHALL show a notice "This key was rejected" with a "Fix in Providers" action that opens Settings › Models › Providers, instead of the raw error body.

@@ -1,3 +1,5 @@
 blocked_by:
+  - change: settings-hotfix
+    reason: "Both MODIFY settings-panel 'Settings page-id registry contract'; settings-hotfix retires `devices` and carries the post-redesign id list. Land after it and re-copy the block."
   - change: add-voice-wall-plugin
     reason: "build-time dependency: copilot extension imports the wall ./emit subpath (proposal: land it first)"

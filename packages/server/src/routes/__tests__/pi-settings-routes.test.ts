@@ -80,6 +80,17 @@ describe("pi-settings routes", () => {
       expect(b.raw).toBe('{ "steeringMode": ');
     });
 
+    it("E37 homeDir is the server's home directory", async () => {
+      const prev = process.env.HOME;
+      process.env.HOME = "/Users/u";
+      try {
+        expect((await get()).homeDir).toBe("/Users/u");
+      } finally {
+        if (prev === undefined) delete process.env.HOME;
+        else process.env.HOME = prev;
+      }
+    });
+
     it("E4 BOM", async () => {
       seed('\uFEFF{"steeringMode":"all"}');
       const b = await get();

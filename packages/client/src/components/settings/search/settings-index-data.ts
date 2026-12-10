@@ -18,6 +18,8 @@ export interface SearchEntry {
   /** Config key shown as a code chip and matched by name. */
   key?: string;
   kw: string[];
+  /** Plugin entry: `data-config-key` of the field to jump to (exact match, never a selector). */
+  configKey?: string;
 }
 
 const E = (id: string, page: string, section: string, label: string, hint: string, key?: string, kw: string[] = []): SearchEntry => ({ id, page, section, label, hint, key, kw });
@@ -66,16 +68,17 @@ export const SEARCH_ENTRIES: ReadonlyArray<SearchEntry> = [
   E("proxy-port", "model-proxy", "Advanced", "Extra port", "Extra port for apps that can't use a /v1 path.", "modelProxy.secondPort", ["listen", "port"]),
   E("preset", "security-overview", "Who can open the dashboard", "Who can reach this dashboard", "Only this computer, this Wi-Fi, or from anywhere. Sets the options below together.", undefined, ["lan", "tunnel", "remote", "bind"]),
   E("csp", "security-overview", "Advanced", "Content security policy", "Set by environment. Limits what the dashboard page may load.", "PI_DASHBOARD_CSP (environment)", ["trusted types", "csp"]),
-  E("tunnel", "remote-access", "Reachable by link", "Reachable by link", "Opens a private link through a tunnel.", "tunnel.enabled", ["gateway", "zrok", "public url", "remote access", "watchdog"]),
-  E("watchdog", "remote-access", "Tunnel", "Reconnect the tunnel if it drops", "Checks the tunnel and restarts it when it stops answering.", "tunnel.watchdog.enabled", ["tunnel", "reconnect"]),
-  E("probe", "remote-access", "Tunnel", "Check the tunnel every (seconds)", "How often pi tests that the tunnel still answers.", "tunnel.watchdog.intervalMs", ["tunnel", "health check"]),
-  E("oauth", "remote-access", "Sign-in", "Sign-in providers", "Google or GitHub accounts that may sign in.", undefined, ["oauth", "login", "sso"]),
-  E("allowed-users", "remote-access", "Sign-in", "Who may sign in", "One email or username per line.", "auth.allowedUsers", ["allowlist", "users", "email"]),
+  E("tunnel", "remote-access", "Anyone with the link", "Reachable by link", "Opens a private link through a tunnel.", "tunnel.enabled", ["gateway", "zrok", "public url", "remote access", "watchdog"]),
+  E("watchdog", "remote-access", "Advanced", "Reconnect the tunnel if it drops", "Checks the tunnel and restarts it when it stops answering.", "tunnel.watchdog.enabled", ["tunnel", "reconnect"]),
+  E("probe", "remote-access", "Advanced", "Check the tunnel every (seconds)", "How often pi tests that the tunnel still answers.", "tunnel.watchdog.intervalMs", ["tunnel", "health check"]),
+  E("oauth", "remote-access", "Anyone with the link", "Sign-in providers", "Google or GitHub accounts that may sign in.", undefined, ["oauth", "login", "sso"]),
+  E("allowed-users", "remote-access", "Anyone with the link", "Who may sign in", "One email or username per line.", "auth.allowedUsers", ["allowlist", "users", "email"]),
   E("bypass-urls", "remote-access", "Advanced", "Paths that skip sign-in", "For webhooks. Each path prefix is open to everyone.", "auth.bypassUrls", ["webhook", "prefix"]),
-  E("pair", "devices", "Pair a device", "Pair a device", "Shows a QR code and a pairing link for your phone.", undefined, ["phone", "qr", "mobile", "code"]),
-  E("trust-mode", "devices", "How devices get in", "Each device pairs once with a code", "On is the safe default. Off lets whole networks in without a code.", "network.trustMode", ["trusted networks", "enforce", "pair"]),
-  E("bypass-hosts", "devices", "Advanced", "Hosts that skip sign-in", "These hostnames never ask for a login. Leave empty unless you run a trusted proxy.", "auth.bypassHosts", ["allowlist", "trusted", "login", "password"]),
-  E("allowed-hosts", "devices", "Advanced", "Addresses this dashboard answers on", "Requests for any other name are refused. Stops DNS-rebinding attacks.", "allowedHosts", ["host header", "dns rebinding", "bind", "address"]),
+  E("pair-a-device", "remote-access", "Devices", "Pair a device", "Shows a QR code and a pairing link for your phone.", undefined, ["phone", "qr", "mobile", "code"]),
+  E("trust-mode", "remote-access", "On my Wi-Fi", "Each device pairs once with a code", "On is the safe default. Off lets whole networks in without a code.", "network.trustMode", ["trusted networks", "enforce", "pair"]),
+  E("legacy-toggle", "remote-access", "On my Wi-Fi", "Trust whole networks", "Any device on the listed networks gets full access without a code. Use only on a network you fully control.", "network.trustMode", ["legacy", "trusted networks", "bypass", "login"]),
+  E("trusted-networks", "remote-access", "On my Wi-Fi", "Hosts that skip sign-in", "These hostnames never ask for a login. Leave empty unless you run a trusted proxy.", "auth.bypassHosts", ["allowlist", "trusted", "login", "password"]),
+  E("bind-hosts", "remote-access", "On my Wi-Fi", "Addresses this dashboard answers on", "Requests for any other name are refused. Stops DNS-rebinding attacks.", "allowedHosts", ["host header", "dns rebinding", "bind", "address"]),
   E("yolo", "folder-access", "Stop asking", "Stop asking in this folder (YOLO)", "Skips file prompts for a set time. A countdown shows while it is on.", undefined, ["permission", "prompt", "timer"]),
   E("trust-mirror", "folder-access", "Trusted in pi", "Let this folder's extensions start automatically", "They run code with your permissions. Off unless you trust the folder.", "piTrustMirror", ["mcp", "extension", "trust"]),
   E("grants", "folder-access", "Allowed folders", "Folders pi may change", "Folders pi may read and change without asking. Remove a row to take it back.", "accessGrants", ["grant", "path", "allow"]),
@@ -103,6 +106,31 @@ export function embeddedSearchEntries(embeds: ReadonlyMap<string, ReadonlyArray<
   const out: SearchEntry[] = [];
   for (const [page, sections] of embeds) {
     for (const s of sections) out.push(E(`embedded-plugin-${s.pluginId}`, page, s.title, s.title, "", undefined, [s.pluginId]));
+  }
+  return out;
+}
+
+/** The slice of a plugin row the search merge reads. */
+export interface PluginSearchRow {
+  id: string;
+  displayName: string;
+  status?: { enabled?: boolean; loaded?: boolean } | null;
+  searchEntries?: ReadonlyArray<{ label: string; configKey?: string; keywords?: string[] }>;
+}
+
+/**
+ * Index entries a plugin manifest declared (`searchEntries`), for loaded AND enabled plugins only.
+ * Text is kept as plain strings (rendered as text nodes). `pageKeyOf` places an embedded plugin on
+ * its host page; default is the add-on page `plugins/<id>`. See change: settings-hotfix (D2).
+ */
+export function pluginSearchEntries(rows: ReadonlyArray<PluginSearchRow>, pageKeyOf: (pluginId: string) => string = (id) => `plugins/${id}`): SearchEntry[] {
+  const out: SearchEntry[] = [];
+  for (const r of rows) {
+    if (!r.searchEntries?.length || r.status?.enabled !== true || r.status?.loaded !== true) continue;
+    const page = pageKeyOf(r.id);
+    r.searchEntries.forEach((e, i) => {
+      out.push({ id: `plugin-${r.id}-${i}`, page, section: r.displayName, label: e.label, hint: "", key: e.configKey, kw: e.keywords ?? [], configKey: e.configKey });
+    });
   }
   return out;
 }

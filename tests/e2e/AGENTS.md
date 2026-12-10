@@ -30,7 +30,7 @@ One row per file.
 | `chat-motion.spec.ts` | → `chat-motion.spec.ts.AGENTS.md` |
 | `claude-subscription-compat.spec.ts` | → `claude-subscription-compat.spec.ts.AGENTS.md` |
 | `codegraph-surfaces.spec.ts` | L3 F1–F4: global vs folder Code Graph… → see `codegraph-surfaces.spec.ts.AGENTS.md` |
-| `composer-dock-collapse.spec.ts` | L3 composer dock collapse/peek/file open… → see `composer-dock-collapse.spec.ts.AGENTS.md` |
+| `composer-dock-collapse.spec.ts` | → `composer-dock-collapse.spec.ts.AGENTS.md` |
 | `composer-dock.spec.ts` | L3 composer dock (synthetic bridge)… → see `composer-dock.spec.ts.AGENTS.md` |
 | `composer-liveness-reload.spec.ts` | → `composer-liveness-reload.spec.ts.AGENTS.md` |
 | `composer-session-strip.spec.ts` | → `composer-session-strip.spec.ts.AGENTS.md` |
@@ -45,7 +45,7 @@ One row per file.
 | `csp-report-delivery.spec.ts` | F1 in default `report` harness… → see `csp-report-delivery.spec.ts.AGENTS.md` |
 | `editor-pane-chrome.spec.ts` | Editor-pane chrome L3 (pane bar, document… → see `editor-pane-chrome.spec.ts.AGENTS.md` |
 | `editor-pane-file-handler.spec.ts` | → `editor-pane-file-handler.spec.ts.AGENTS.md` |
-| `electron-pages-trusted-types.spec.ts` | F6: Electron bundled pages (`file://`… → see `electron-pages-trusted-types.spec.ts.AGENTS.md` |
+| `electron-pages-trusted-types.spec.ts` | → `electron-pages-trusted-types.spec.ts.AGENTS.md` |
 | `flow-code-node-tools.spec.ts` | → `flow-code-node-tools.spec.ts.AGENTS.md` |
 | `flows-host-state-primitives.spec.ts` | → `flows-host-state-primitives.spec.ts.AGENTS.md` |
 | `folder-banner-contrast.spec.ts` | L3 retrust banner on untrusted… → see `folder-banner-contrast.spec.ts.AGENTS.md` |
@@ -72,11 +72,11 @@ One row per file.
 | `pi-settings-editor.spec.ts` | L3 pi settings #F13/#F14 |
 | `plugin-embedded-app.spec.ts` | → `plugin-embedded-app.spec.ts.AGENTS.md` |
 | `plugin-lane-absent.spec.ts` | L3 absent lane… → see `plugin-lane-absent.spec.ts.AGENTS.md` |
-| `plugin-lane-presence-ui.spec.ts` | L3 F10: FLOWS chip/switch, Agent toggle… → see `plugin-lane-presence-ui.spec.ts.AGENTS.md` |
+| `plugin-lane-presence-ui.spec.ts` | → `plugin-lane-presence-ui.spec.ts.AGENTS.md` |
 | `plugin-lane-runtime.spec.ts` | L3 runtime lane… → see `plugin-lane-runtime.spec.ts.AGENTS.md` |
 | `plugin-oauth-flow.spec.ts` | → `plugin-oauth-flow.spec.ts.AGENTS.md` |
 | `preview-denial-remedy.spec.ts` | → `preview-denial-remedy.spec.ts.AGENTS.md` |
-| `provider-advanced-settings.spec.ts` | L3 provider Advanced settings vs… → see `provider-advanced-settings.spec.ts.AGENTS.md` |
+| `provider-advanced-settings.spec.ts` | → `provider-advanced-settings.spec.ts.AGENTS.md` |
 | `provider-env-config.spec.ts` | L3 provider settings vs real server (F5… → see `provider-env-config.spec.ts.AGENTS.md` |
 | `provider-models-refresh.spec.ts` | → `provider-models-refresh.spec.ts.AGENTS.md` |
 | `push-webhook-settings.spec.ts` | → `push-webhook-settings.spec.ts.AGENTS.md` |
@@ -275,11 +275,13 @@ One row per file.
 | `session-state-honesty.spec.ts` | → `session-state-honesty.spec.ts.AGENTS.md` |
 | `session-tags.spec.ts` | → `session-tags.spec.ts.AGENTS.md` |
 | `sessions-page-stub-group.spec.ts` | → `sessions-page-stub-group.spec.ts.AGENTS.md` |
+| `roles-preset-tabs.spec.ts` | → `roles-preset-tabs.spec.ts.AGENTS.md` |
 | `settings-a11y.spec.ts` | L3 #AF11 (19.144): rail text ≥ 4.5:1 via… → see `settings-a11y.spec.ts.AGENTS.md` |
 | `settings-default-model-catalogue.spec.ts` | → `settings-default-model-catalogue.spec.ts.AGENTS.md` |
-| `settings-extend-system.spec.ts` | L3 Extend + System settings: AF18 (Flows… → see `settings-extend-system.spec.ts.AGENTS.md` |
+| `settings-extend-system.spec.ts` | → `settings-extend-system.spec.ts.AGENTS.md` |
 | `settings-open-perf.spec.ts` | Opt-in (`PW_PERF=1`) budgets. #AP1… → see `settings-open-perf.spec.ts.AGENTS.md` |
 | `settings-phone.spec.ts` | L3 375×812. #AF9 (19.142): list = search… → see `settings-phone.spec.ts.AGENTS.md` |
+| `settings-search.spec.ts` | → `settings-search.spec.ts.AGENTS.md` |
 | `settings-shell.spec.ts` | L3 shell. #AF1 held config →… → see `settings-shell.spec.ts.AGENTS.md` |
 | `settings-window-size.spec.ts` | L3 Settings window viewport size. → see `settings-window-size.spec.ts.AGENTS.md` |
 | `severity-contrast.spec.ts` | → `severity-contrast.spec.ts.AGENTS.md` |
@@ -324,7 +326,7 @@ One row per file.
 | `tool-output-selection.spec.ts` | → `tool-output-selection.spec.ts.AGENTS.md` |
 | `trust-mode-pair.spec.ts` | → `trust-mode-pair.spec.ts.AGENTS.md` |
 | `trusted-types-budget.spec.ts` | F3: report-mode budget over core routes… → see `trusted-types-budget.spec.ts.AGENTS.md` |
-| `trusted-types-config.spec.ts` | F6: Settings → Security → Trusted Types… → see `trusted-types-config.spec.ts.AGENTS.md` |
+| `trusted-types-config.spec.ts` | → `trusted-types-config.spec.ts.AGENTS.md` |
 | `trusted-types-enforce.spec.ts` | X6… → see `trusted-types-enforce.spec.ts.AGENTS.md` |
 | `trusted-types-perf.spec.ts` | → `trusted-types-perf.spec.ts.AGENTS.md` |
 | `trusted-types-visual.spec.ts` | → `trusted-types-visual.spec.ts.AGENTS.md` |
@@ -348,6 +350,6 @@ One row per file.
 | `folder-accordion.spec.ts` | → `folder-accordion.spec.ts.AGENTS.md` |
 | `untrusted-content-guard-posture.spec.ts` | → `untrusted-content-guard-posture.spec.ts.AGENTS.md` |
 | `untrusted-content-guard-project-layer.spec.ts` | → `untrusted-content-guard-project-layer.spec.ts.AGENTS.md` |
-| `prompt-draft-persistence.spec.ts` | #1117 prompt-answer drafts: Other text… → see `prompt-draft-persistence.spec.ts.AGENTS.md` |
+| `prompt-draft-persistence.spec.ts` | → `prompt-draft-persistence.spec.ts.AGENTS.md` |
 
-| `stop-asking-and-lockout.spec.ts` | 19.153 Stop asking shared across Folder… → see `stop-asking-and-lockout.spec.ts.AGENTS.md` |
+| `stop-asking-and-lockout.spec.ts` | → `stop-asking-and-lockout.spec.ts.AGENTS.md` |

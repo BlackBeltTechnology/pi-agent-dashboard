@@ -183,6 +183,42 @@ describe("Agent instructions — empty state (19.61 AE61)", () => {
     expect(screen.queryByTestId("ai-create")).toBeNull();
   });
 
+  it("#H8: the empty page is one muted line — no empty list box, no editor box, no create action", async () => {
+    window.history.replaceState(null, "", "/settings/agent-instructions");
+    mockServer({ folder: [], global: [] });
+    const a = render(<AgentInstructionsPage />);
+    const lineA = await screen.findByTestId("ai-empty");
+    expect(lineA.textContent).toContain("No global instructions yet");
+    expect(lineA.className).not.toContain("border");
+    expect(screen.getByRole("heading", { name: "Agent instructions" })).toBeTruthy();
+    expect(screen.queryByTestId("ai-list")).toBeNull();
+    expect(screen.queryByTestId("monaco")).toBeNull();
+    expect(screen.queryByText("No instruction files")).toBeNull();
+    expect(screen.queryByTestId("ai-create")).toBeNull();
+    a.unmount();
+    cleanup();
+
+    window.history.replaceState(null, "", FOLDER_URL);
+    mockServer({ folder: [], global: [] });
+    render(<InstructionsPage cwd="/repo" />);
+    const lineB = await screen.findByTestId("ai-empty");
+    expect(lineB.textContent).toContain("No AGENTS.md in repo yet");
+    expect(lineB.className).not.toContain("border");
+    expect(screen.queryByTestId("ai-list")).toBeNull();
+    expect(screen.queryByTestId("monaco")).toBeNull();
+    cleanup();
+
+    window.history.replaceState(null, "", FOLDER_URL);
+    mockServer({ folder: [], global: ["AGENTS.md"] });
+    render(<InstructionsPage cwd="/repo" />);
+    expect((await screen.findByTestId("ai-empty")).textContent).toContain("No AGENTS.md in repo yet");
+    const list = screen.getByTestId("ai-list");
+    expect(within(list).getByText("Also applies")).toBeTruthy();
+    expect(within(list).getByTestId("ai-file-global-agents-md")).toBeTruthy();
+    expect(within(list).queryByText("No instruction files")).toBeNull();
+    expect(screen.queryByTestId("monaco")).toBeNull();
+  });
+
   it("the Settings page (full-bleed) still shows its title and description", async () => {
     window.history.replaceState(null, "", "/settings/agent-instructions");
     mockServer({ folder: [], global: [] });

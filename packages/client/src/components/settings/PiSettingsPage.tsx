@@ -18,11 +18,11 @@
  *
  * See change: pi-settings-full-coverage (design D1, D7–D11); edit-pi-agent-settings.
  */
-import { useSettingsDraftSource } from "@blackbelt-technology/dashboard-plugin-runtime";
+import { SettingsNotice, useSettingsDraftSource } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { PI_MANAGED_SETTINGS_KEYS } from "@blackbelt-technology/pi-dashboard-shared/pi-settings-keys.js";
 import { PI_SETTING_CATEGORIES, PI_SETTINGS_SCHEMA, type PiSettingDef } from "@blackbelt-technology/pi-dashboard-shared/pi-settings-schema.js";
 import { THINKING_LEVELS } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
-import { mdiAlert, mdiInformationOutline, mdiLoading } from "@mdi/js";
+import { mdiLoading } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import { type ComponentType, lazy, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fetchScopeCatalogue, type ScopeCatalogueResult } from "../../lib/api/models-api.js";
@@ -42,6 +42,8 @@ import {
   syncPiDefaults,
 } from "../../lib/api/pi-settings-api.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
+import { copyText } from "../../lib/util/clipboard.js";
+import { formatManagedValue, type ManagedEntry } from "./format-managed-value.js";
 import { buildScopeCatalogue, type ScopeCatalogue, sameScopeEntries } from "../../lib/model-scope.js";
 import { CONTROL, Section } from "./kit/index.js";
 import { ModelScopeEditor, type ScopeDraft } from "./ModelScopeEditor.js";
@@ -69,7 +71,7 @@ type Mode = "form" | "json";
 const stripBom = (s: string): string => (s.charCodeAt(0) === 0xfeff ? s.slice(1) : s);
 
 /** What the dashboard default would write to pi (mirrors the server's D1 rules). */
-export function deriveMirror(d: { defaultModel?: string; defaultThinkingLevel?: string }): {
+function deriveMirror(d: { defaultModel?: string; defaultThinkingLevel?: string }): {
   provider?: string;
   model?: string;
   level?: string;
@@ -118,6 +120,7 @@ const defaultSave: NonNullable<Props["save"]> = (req) =>
 type Snapshot = Pick<PiSettingsReadResponse, "settings" | "raw" | "etag" | "parseError"> & {
   themes?: string[];
   legacyCredentials?: PiLegacyCredential[];
+  homeDir?: string;
 };
 
 /** Settings path of a legacy-credential key: `providers.<id>.apiKey` nests, the others are top-level. */
@@ -202,15 +205,11 @@ function reconcileQueue(queue: LegacyQueue, list: readonly PiLegacyCredential[])
 
 // ── Small presentational pieces ───────────────────────────────────────
 
-function Banner({ testId, tone, children }: { testId: string; tone: "warning" | "info"; children: ReactNode }) {
+function Banner({ testId, children }: { testId: string; children: ReactNode }) {
   return (
-    <div
-      data-testid={testId}
-      className={`flex items-start gap-2 rounded border px-3 py-2 text-xs border-[var(--severity-${tone}-border)] bg-[var(--severity-${tone}-bg)] text-[var(--severity-${tone}-fg)]`}
-    >
-      <Icon path={tone === "info" ? mdiInformationOutline : mdiAlert} size={0.6} className="mt-0.5 shrink-0" />
-      <span className="min-w-0">{children}</span>
-    </div>
+    <SettingsNotice tone="warning" testId={testId}>
+      {children}
+    </SettingsNotice>
   );
 }
 
@@ -332,6 +331,61 @@ const labelFor = (key: string, fallback: string): string => i18nT(`piSettings.fi
 const hintFor = (key: string, fallback: string): string => i18nT(`piSettings.hint.${key}`, undefined, fallback);
 
 // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: one page = Form + JSON tabs over one draft, one commit (design D9)
+function ManagedEntries({ entries }: { entries: ManagedEntry[] }) {
+  return (
+    <ul className="mt-0.5 space-y-0.5">
+      {entries.map((e, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: rows are static; labels may repeat
+        <li key={i} data-managed-entry="" title={e.title} className="flex gap-2 font-mono">
+          <span>{e.label}</span>
+          <span className="text-[var(--text-tertiary)]">{e.value}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Read-only managed keys: a key line above an indented value list, plus Copy raw JSON (stays live while the JSON pane blocks). */
+function ManagedBlock({ settings, home }: { settings: Record<string, unknown>; home?: string }) {
+  const all = Object.fromEntries(DASHBOARD_MANAGED_KEYS.map((k) => [k, settings[k]]));
+  const raw = () => JSON.stringify(Object.fromEntries(DASHBOARD_MANAGED_KEYS.filter((k) => settings[k] !== undefined).map((k) => [k, settings[k]])), null, 2);
+  return (
+    <details data-testid="pi-settings-managed-list" className="rounded border border-[var(--border-primary)] px-3 py-2 text-xs text-[var(--text-secondary)]">
+      <summary className="cursor-pointer">{i18nT("piSettings.managedTitle", undefined, "Managed by the dashboard (read-only)")}</summary>
+      <div className="mt-1 space-y-2">
+        {DASHBOARD_MANAGED_KEYS.map((k) => {
+          const v = formatManagedValue(k, settings[k], { home, all });
+          return (
+            <div key={k}>
+              <code className="whitespace-nowrap font-mono">{k}</code>
+              <div data-testid={`pi-settings-managed-${k}`} className="ml-4 font-mono text-[var(--text-tertiary)]">
+                {v.kind === "text" && v.text}
+                {v.kind === "entries" && <ManagedEntries entries={v.entries} />}
+                {v.kind === "mirror" && (
+                  <details>
+                    <summary className="cursor-pointer">
+                      {i18nT("piSettings.managedMirror", { of: v.mirrorOf, n: v.count }, `${v.count} entries — the same pairs as ${v.mirrorOf}, swapped`)}
+                    </summary>
+                    <ManagedEntries entries={v.entries} />
+                  </details>
+                )}
+              </div>
+            </div>
+          );
+        })}
+        <button
+          type="button"
+          data-testid="pi-settings-managed-copy"
+          onClick={() => void copyText(raw())}
+          className="focus-ring rounded border border-[var(--border-secondary)] px-2 py-0.5 text-[11px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+        >
+          {i18nT("piSettings.copyRawJson", undefined, "Copy raw JSON")}
+        </button>
+      </div>
+    </details>
+  );
+}
+
 export function PiSettingsPage({
   load = getPiSettings,
   save = defaultSave,
@@ -377,6 +431,7 @@ export function PiSettingsPage({
       ...(s.parseError ? { parseError: s.parseError } : {}),
       themes: s.themes ?? prev?.themes ?? [],
       legacyCredentials: s.legacyCredentials ?? prev?.legacyCredentials ?? [],
+      ...((s.homeDir ?? prev?.homeDir) ? { homeDir: (s.homeDir ?? prev?.homeDir) as string } : {}),
     }));
     const f = toForm(s.settings);
     setForm(f);
@@ -771,38 +826,16 @@ export function PiSettingsPage({
   };
 
   /**
-   * Rows of one category, flat: every category is ONE card with no sub-headings
-   * (the mock has no one-off category heading); Updates and privacy carries the
-   * attribution-headers info line where the removed telemetry row was.
-   * See change: redesign-settings-ux-and-onboarding, update-pi-core-1-7-adopt-apis.
+   * Rows of one category, flat: every category is ONE card with no sub-headings.
+   * See change: redesign-settings-ux-and-onboarding, settings-hotfix.
    */
-  const renderCategoryRows = (categoryId: string, rows: RowModel[]): ReactNode => {
-    const out: ReactNode[] = [];
-    for (let i = 0; i < rows.length; i += 1) {
-      const r = rows[i];
-      out.push(renderRow(r));
-      if (categoryId === "updates" && r.key === "collapseChangelog" && q === "" && !changedOnly) {
-        out.push(
-          <div key="attribution-note" className="border-b border-[var(--border-primary)] py-2">
-            <Banner testId="pi-settings-attribution-note" tone="info">
-              {i18nT(
-                "piSettings.attributionNote",
-                undefined,
-                "pi 1.7 removed install telemetry. It now always sends provider attribution headers (OpenRouter, NVIDIA NIM, OpenCode); there is no setting to turn them off.",
-              )}
-            </Banner>
-          </div>,
-        );
-      }
-    }
-    return out;
-  };
+  const renderCategoryRows = (rows: RowModel[]): ReactNode => rows.map((r) => renderRow(r));
 
   return (
     <section data-testid="pi-settings-page" className="space-y-3">
       <ModeTabs mode={mode} onSelect={selectMode} />
       {loaded?.parseError && (
-        <Banner testId="pi-settings-parse-error" tone="warning">
+        <Banner testId="pi-settings-parse-error">
           {i18nT(
             "piSettings.parseError",
             { error: loaded.parseError },
@@ -813,11 +846,12 @@ export function PiSettingsPage({
       <PiLegacyCredentialsWarning items={legacy} queue={queue} mode={mode} onQueue={queueAction} />
 
       {mode === "form" && jsonBlocking && (
-        <Banner testId="pi-settings-fix-json-first" tone="warning">
+        <Banner testId="pi-settings-fix-json-first">
           {i18nT("piSettings.fixJsonFirst", undefined, "Fix the JSON first")}
         </Banner>
       )}
       {mode === "form" ? (
+      <>
         <fieldset disabled={jsonBlocking} className="min-w-0 space-y-3 border-0 p-0">
           <div className="flex flex-wrap items-center gap-3">
             <input
@@ -861,6 +895,15 @@ export function PiSettingsPage({
               <Section
                 title={i18nT(`piSettings.category.${c.id}`, undefined, c.label)}
                 testId={`pi-settings-category-${c.id}`}
+                help={
+                  c.id === "updates"
+                    ? i18nT(
+                        "piSettings.attributionNote",
+                        undefined,
+                        "pi 1.7 removed install telemetry. It now always sends provider attribution headers (OpenRouter, NVIDIA NIM, OpenCode); there is no setting to turn them off.",
+                      )
+                    : undefined
+                }
                 actions={
                   filtering ? (
                     <span data-testid={`pi-settings-category-count-${c.id}`} className="text-[12px] text-[var(--text-secondary)]">
@@ -869,24 +912,13 @@ export function PiSettingsPage({
                   ) : undefined
                 }
               >
-                {renderCategoryRows(c.id, c.rows)}
+                {renderCategoryRows(c.rows)}
               </Section>
             </div>
           ))}
-          <details data-testid="pi-settings-managed-list" className="rounded border border-[var(--border-primary)] px-3 py-2 text-xs text-[var(--text-secondary)]">
-            <summary className="cursor-pointer">{i18nT("piSettings.managedTitle", undefined, "Managed by the dashboard (read-only)")}</summary>
-            <ul className="mt-1 space-y-0.5">
-              {DASHBOARD_MANAGED_KEYS.map((k) => (
-                <li key={k} className="flex gap-2">
-                  <code className="font-mono">{k}</code>
-                  <span data-testid={`pi-settings-managed-${k}`} className="font-mono text-[var(--text-tertiary)]">
-                    {piSettings[k] === undefined ? "—" : JSON.stringify(piSettings[k])}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </details>
         </fieldset>
+        <ManagedBlock settings={piSettings} home={loaded?.homeDir} />
+      </>
       ) : (
         <div className="space-y-2">
           <PiSettingsJsonPane
@@ -900,7 +932,7 @@ export function PiSettingsPage({
             settingsPath="~/.pi/agent/settings.json"
           />
           {changedManaged.length > 0 && (
-            <Banner testId="pi-settings-managed-notice" tone="warning">
+            <Banner testId="pi-settings-managed-notice">
               {i18nT(
                 "piSettings.managedNotice",
                 { keys: changedManaged.join(", ") },
@@ -911,12 +943,12 @@ export function PiSettingsPage({
         </div>
       )}
       {usedNotice.length > 0 && (
-        <Banner testId="pi-settings-json-used-notice" tone="info">
+        <Banner testId="pi-settings-json-used-notice">
           {i18nT("piSettings.jsonValueUsed", { keys: usedNotice.join(", ") }, `The JSON tab's value was saved for ${usedNotice.join(", ")}, not the Form's.`)}
         </Banner>
       )}
       {drift && (
-        <Banner testId="pi-settings-drift" tone="info">
+        <Banner testId="pi-settings-drift">
           <span className="flex flex-wrap items-center gap-2">
             {i18nT("piSettings.drift", undefined, "pi's default model differs from the dashboard default.")}
             <button type="button" data-testid="pi-settings-sync-defaults" onClick={() => void applyDefaults()} className="rounded border px-2 py-0.5">

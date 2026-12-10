@@ -224,6 +224,7 @@ export const huCatalog: Record<string, string> = {
   "gateway.title": "Átjáró",
   "preview.denial.admittedCheckOnly": "Az egyszeri engedély csak az ellenőrzést engedte át, a folyamot vagy a dokumentumot nem.",
   "preview.denial.allowedButRefused": "A hozzáférés engedélyezve lett, de a fájl továbbra sem olvasható.",
+  "preview.denial.allowedButMissing": "A hozzáférés engedélyezve lett, de ezen az útvonalon nincs fájl.",
   "preview.denial.allowedElsewhere": "Az egyszeri engedély egy másik fájlt engedett át ebben a mappában. A tartós engedély több fájlra is vonatkozik.",
   "preview.denial.askAgain": "Kérdezz újra",
   "preview.denial.askForAccess": "Hozzáférés kérése",

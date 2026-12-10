@@ -15,7 +15,7 @@ Triggers: "create project", bare dir, dashboard "Initialize" button spawns sessi
 
 ## Step 2b — Stack (stackAware only)
 - Placeholders: `{{INSTALL_CMD}}`, `{{TEST_CMD}}`, `{{BUILD_CMD}}`, `{{INIT_GATE}}`, `{{INIT_COMMAND}}`.
-- Marker → stack: `pnpm-lock.yaml`→pnpm, `yarn.lock`→yarn, `bun.lock(b)`→bun, `package-lock.json`/`package.json`→npm, `Cargo.toml`→cargo, `go.mod`→go, `poetry.lock`→poetry, `requirements.txt`/`pyproject.toml`→pip, `pom.xml`→maven, `build.gradle(.kts)`→gradle.
+- Marker → stack: `pnpm-lock.yaml`→pnpm, `yarn.lock`→yarn, `bun.lock(b)`→bun, `package-lock.json`/`package.json`→npm, `Cargo.toml`→cargo, `go.mod`→go, `poetry.lock`→poetry, `requirements.txt`/`pyproject.toml`→pip, `pom.xml`+`mvnw`→mavenw, `pom.xml`→maven, `build.gradle(.kts)`→gradle.
 - JS lockfile beats bare `package.json`. No guess on bare dir.
 - Confirm via `ask_user`. Never scaffold stackAware without resolved stack.
 - Post-write: no `{{…}}` left in `AGENTS.md` or `.pi/settings.json`.

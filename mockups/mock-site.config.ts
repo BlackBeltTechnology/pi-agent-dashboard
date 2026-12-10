@@ -13,6 +13,9 @@ const pkg = (p: string) => path.join(__dirname, "..", "packages", p);
 
 export default defineMockSite({
   title: "Dashboard mocks",
+  // Settings mocks render the real SettingsPanel as unbundled dev modules (~1,070 requests);
+  // 700 failed every settings mock. ms keeps the 3000 default.
+  budget: { requests: 1200, ms: 3000 },
   app: "./mock-site.app.tsx",
   // First entry is the default; "system" follows prefers-color-scheme like the dashboard (useTheme).
   themes: [

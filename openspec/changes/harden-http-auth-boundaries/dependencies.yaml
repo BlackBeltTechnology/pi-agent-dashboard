@@ -1,4 +1,6 @@
 blocked_by:
+  - change: settings-hotfix
+    reason: "Both MODIFY settings-panel 'Trusted Networks section on Security tab'; settings-hotfix renames it to '... on Remote access' and removes its info callouts. Land after it and re-copy the block under the new name. Both also MODIFY trusted-networks 'Access settings show the migration banner' (settings-hotfix moves it into Remote access › Devices and makes the operator-origin banner a muted line); re-copy that block too."
   - change: close-security-map-high-findings
     reason: "Same capability and code as D4 (CRED-03): it adds the session-validation hook, the WS_CLOSE_SESSION_REVOKED sweep and the terminal sessionTier stamp that the revoke-all path reuses, and edits the same auth.ts/auth-plugin.ts/server.ts regions. Land after it. Detail: design.md § Dependencies."
   - change: add-plugin-isolation-and-public-routes

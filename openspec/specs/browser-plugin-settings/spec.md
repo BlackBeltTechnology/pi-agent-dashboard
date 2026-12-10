@@ -37,7 +37,7 @@ Profile actions (token save, `zeroDialog`, `allowedDomains`, Connect, Disconnect
 
 - **WHEN** the user turns "Relay connections" off
 - **THEN** every row SHALL show no instances within 2 s and `Connect` SHALL be disabled with the reason "Browser relay disabled"
-- **AND** an info notice SHALL state that relay connections are off and no session can reach Chrome until they are turned back on
+- **AND** a warning notice SHALL state that relay connections are off and no session can reach Chrome until they are turned back on
 
 #### Scenario: Capability missing
 

@@ -1,0 +1,9 @@
+# transformers.js (@huggingface/transformers 4.3.2, dtype q8), 183 prompts >=8 words, 147-skill catalogue (pi-agent-dashboard)
+# Transcribed from session run (scripts/embed-eval.mts). Hybrid = RRF(k=60) of semantic + lexical rank.
+model                         load_ms index_ms query_ms  sem@1 sem@3 sem@5  hyb@1 hyb@3 hyb@5
+lexical baseline (rank.ts)    -       -        -         25.1  42.1  47.0   -     -     -
+Xenova/all-MiniLM-L6-v2       2788    1570     4.3       17.5  32.2  41.0   20.8  38.8  47.5
+Xenova/bge-small-en-v1.5      4228    2542     5.6       22.4  41.0  45.4   26.2  43.2  48.6
+Xenova/gte-small              3691    2121     4.5       21.9  37.2  48.6   25.7  43.2  48.1
+Xenova/multilingual-e5-small  12633   2659     4.4       13.7  32.8  38.8   21.3  37.7  46.4
+# install footprint: node_modules 473 MB; model download 25-120 MB on first use

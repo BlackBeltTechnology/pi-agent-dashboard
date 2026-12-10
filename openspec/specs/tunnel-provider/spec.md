@@ -319,25 +319,25 @@ a memo — zrok and ngrok both do today — not only the one that surfaced the d
 - **THEN** the provider SHALL report the new state
 - **AND** invalidation SHALL NOT depend on a test-only helper
 
-### Requirement: Readiness is polled only while the Gateway dialog is open
+### Requirement: Readiness is polled only while Remote access is visible
 Readiness evaluation shells out per provider (`which`, plus `zerotier-cli listnetworks` and
 `tailscale serve status --json`), so it SHALL NOT run unconditionally in the background. The client
-SHALL evaluate readiness once immediately when the Remote access dialog (the former Gateway dialog)
-opens and once each time the operator returns to its landing, so the landing and task hints are
-current, and SHALL poll every 5 seconds only while a
-provider-dependent step (Choose provider, Install, Enable, Go online) is the current step. Polling
-SHALL stop when no such step is current and when the dialog closes.
+SHALL evaluate readiness once immediately when Settings › Security & access › Remote access (which
+replaces the former Gateway and Remote access dialogs) becomes visible and once each time a way-in card
+is expanded, and SHALL poll every 5 seconds only while that page is visible and an expanded card's
+current step is provider-dependent (Choose provider, Install, Enable, Go online). Polling SHALL stop
+when no such step is current and when the operator leaves the page or closes Settings.
 
 A poll SHALL be skipped while a previous evaluation is still in flight, so a slow provider
 CLI cannot queue overlapping subprocess batches.
 
 #### Scenario: Poll starts on open
-- **WHEN** the Remote access dialog opens
+- **WHEN** the Remote access page becomes visible
 - **THEN** readiness SHALL be evaluated immediately
 - **AND** re-evaluated every 5 seconds thereafter while a provider-dependent step is current
 
 #### Scenario: Poll stops on close
-- **WHEN** the Remote access dialog closes
+- **WHEN** the operator leaves the Remote access page or closes Settings
 - **THEN** no further readiness evaluation SHALL be scheduled
 
 #### Scenario: Overlapping polls are suppressed
@@ -350,12 +350,12 @@ CLI cannot queue overlapping subprocess batches.
 - **THEN** a readiness evaluation SHALL run immediately without waiting for the next tick
 
 #### Scenario: Landing does not poll
-- **GIVEN** the dialog shows the status landing or a non-provider step
+- **GIVEN** the Remote access page shows no expanded card, or only a non-provider step
 - **WHEN** 5 seconds pass after the initial evaluation
 - **THEN** no further readiness evaluation SHALL be scheduled
 
 ### Requirement: Setup content is driven by readiness
-The Gateway settings page and the Remote access dialog's provider steps SHALL render the
+The Gateway settings page and the provider steps of the Remote access way-in cards SHALL render the
 primary provider's readiness state, and the steps they offer for a provider SHALL depend on that state rather than being a fixed list. A step whose precondition
 is already satisfied SHALL NOT be presented as outstanding work.
 
@@ -522,7 +522,7 @@ this server connected; the ungated `/api/tunnel-status` SHALL carry only the cou
 - **THEN** it SHALL be reported `dropped`, not `connected` and not `idle`
 
 #### Scenario: Toggle and toolbar follow the live state
-- **WHEN** the Remote access dialog or the Gateway settings page is open
+- **WHEN** Settings › Security & access › Remote access or the Gateway settings page is visible
 - **THEN** the Connect/Disconnect toggle SHALL re-read the status every 5s (skipped while an action is in flight) and list each provider's state and reason
 - **AND** the toggle SHALL offer Disconnect iff this server holds at least one provider, independent of OS-level daemons the readiness board sees
 - **AND** the toolbar indicator SHALL follow the Remote access button states (`qr-code-dialog`): green when all planned providers are connected, amber when some are, red when a planned provider failed or dropped, and otherwise blue when the server listens on the network or grey

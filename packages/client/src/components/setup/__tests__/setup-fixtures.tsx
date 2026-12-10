@@ -1,6 +1,7 @@
 /** Shared fetch stub + host for the setup-flow tests. See change: redesign-settings-ux-and-onboarding. */
 import { vi } from "vitest";
-import { publishSetupEnv, resetSetupEnv, type SetupEnv } from "../setup-env-store.js";
+import { publishSetupEnv, resetSetupEnv as resetEnvStore, type SetupEnv } from "../setup-env-store.js";
+import { clearSetupMemory } from "../setup-memory.js";
 
 interface Call { url: string; method: string; body?: any }
 
@@ -78,4 +79,8 @@ export function setEnv(over: Partial<SetupEnv> = {}): SetupEnv & { pinFolder: Re
   return env;
 }
 
-export { resetSetupEnv };
+/** Env store + the per-device setup memory (so a skip never leaks between tests). */
+export function resetSetupEnv(): void {
+  resetEnvStore();
+  clearSetupMemory();
+}

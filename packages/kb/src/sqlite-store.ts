@@ -6,6 +6,7 @@ import { mkdirSync, statSync, unlinkSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
+import { ensureDbGitignored } from "./db-gitignore.js";
 import type { Chunk, FileState, Filter, GraphEdge, GraphNode, KbEdgeDecl, KbHit, KbStore, RawDb, SearchOpts, StorePropertyRow } from "./types.js";
 
 /** Bump when the frontmatter structural schema/behavior changes so an existing
@@ -131,7 +132,10 @@ export class SqliteFtsStore implements KbStore {
   constructor(dbPath: string, opts: { existingOnly?: boolean; busyTimeoutMs?: number } = {}) {
     this.dbPath = dbPath;
     this.existingOnly = opts.existingOnly === true;
-    if (!opts.existingOnly && dbPath !== ":memory:") mkdirSync(dirname(dbPath), { recursive: true });
+    if (!opts.existingOnly && dbPath !== ":memory:") {
+      mkdirSync(dirname(dbPath), { recursive: true });
+      ensureDbGitignored(dbPath);
+    }
     // an existing-only handle is opened `mode=rw` (a URI): SQLite fails with SQLITE_CANTOPEN instead of CREATING an empty
     // schema-less file when the path vanished between the caller's stat and this open (a plain open would create it).
     // A read-write (not `readOnly`) handle is kept on purpose — see `openExisting`.

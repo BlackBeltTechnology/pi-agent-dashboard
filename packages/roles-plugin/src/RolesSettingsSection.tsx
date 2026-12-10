@@ -25,7 +25,7 @@
  * See change: defer-role-persistence-with-save-reload.
  */
 
-import { RoleRef, type RoleRefLabels, useAllSessions, usePluginConfig, usePluginSend, useSettingsDraftSource, useT, useUiPrimitive } from "@blackbelt-technology/dashboard-plugin-runtime";
+import { RoleRef, type RoleRefLabels, SettingsHelpTip, useAllSessions, usePluginConfig, usePluginSend, useSettingsDraftSource, useT, useUiPrimitive } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { UI_PRIMITIVE_KEYS } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/ui-primitives.js";
 import { isValidRoleName } from "@blackbelt-technology/pi-dashboard-shared/role-name-validation.js";
 import { THINKING_LEVELS } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
@@ -34,6 +34,9 @@ import { mdiAlertOutline } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import type React from "react";
 import { useEffect, useState } from "react";
+
+/** Tab key for the "Live roles" tab (no preset in use). Never a valid preset name. */
+const LIVE_TAB = "__live__";
 
 interface ModelInfo {
   provider: string;
@@ -293,12 +296,33 @@ export function BuiltInRolesSettings() {
   // automatically when they round-trip back to the server value (below).
   //
   // See change: defer-role-persistence-with-save-reload (D1).
-  const [pending, setPending] = useState<Record<string, string>>({});
+  // Staged per preset tab (settings-hotfix D3): key = preset name, or LIVE_TAB
+  // for the "Live roles" tab (no preset in use). Each tab compares against ITS
+  // OWN stored map.
+  const [pendingByTab, setPendingByTab] = useState<Record<string, Record<string, string>>>({});
+  const [selectedTab, setSelectedTab] = useState<string | null>(null);
+  // Presets just created with `+` that the next roles_list has not returned yet.
+  const [created, setCreated] = useState<Array<{ name: string; roles: Record<string, string> }>>([]);
+  const [presetError, setPresetError] = useState<string | null>(null);
 
   const rolesMap = cfg?.roles ?? {};
   const usedBy = useRoleUsedBy(rolesMap);
-  const presets = cfg?.presets ?? [];
+  const storedPresets = cfg?.presets ?? [];
+  const presets = [...storedPresets, ...created.filter((c) => !storedPresets.some((p) => p.name === c.name))];
   const activePreset = cfg?.activePreset ?? null;
+  const defaultTab = activePreset ?? LIVE_TAB;
+  const tabNames = [...(activePreset === null ? [LIVE_TAB] : []), ...presets.map((p) => p.name)];
+  const viewTab = selectedTab !== null && tabNames.includes(selectedTab) ? selectedTab : defaultTab;
+  // The in-use tab and the "Live roles" tab are backed by the live `roles` map; any other preset by its stored map.
+  const tabBase = (tab: string): Record<string, string> =>
+    tab === LIVE_TAB || tab === activePreset ? rolesMap : (presets.find((p) => p.name === tab)?.roles ?? {});
+  const pending = pendingByTab[viewTab] ?? {};
+  const setPending = (fn: (prev: Record<string, string>) => Record<string, string>) =>
+    setPendingByTab((all) => {
+      const next = fn(all[viewTab] ?? {});
+      if (next === (all[viewTab] ?? {})) return all;
+      return { ...all, [viewTab]: next };
+    });
   const models = cfg?.models ?? [];
   const builtinRoleNames = cfg?.builtinRoleNames ?? [];
 
@@ -308,24 +332,32 @@ export function BuiltInRolesSettings() {
   // are preserved so the user can choose to re-Save or Reload.
   //
   // See change: defer-role-persistence-with-save-reload (D6).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: tabBase reads rolesMap/presets/activePreset, all listed.
   useEffect(() => {
-    setPending((prev) => {
+    setPendingByTab((all) => {
       let changed = false;
-      const next: Record<string, string> = {};
-      for (const [role, val] of Object.entries(prev)) {
-        if (rolesMap[role] === val) {
-          changed = true;
-          continue;
+      const out: Record<string, Record<string, string>> = {};
+      for (const [tab, entries] of Object.entries(all)) {
+        const base = tabBase(tab);
+        const kept: Record<string, string> = {};
+        for (const [role, val] of Object.entries(entries)) {
+          if (base[role] === val) {
+            changed = true;
+            continue;
+          }
+          kept[role] = val;
         }
-        next[role] = val;
+        out[tab] = kept;
       }
-      return changed ? next : prev;
+      return changed ? out : all;
     });
-  }, [rolesMap]);
+    setCreated((c) => (c.some((x) => storedPresets.some((p) => p.name === x.name)) ? c.filter((x) => !storedPresets.some((p) => p.name === x.name)) : c));
+  }, [rolesMap, storedPresets, activePreset]);
 
   // Preset prefill from the home-frame bridge (`applyRolePreset`): stage the parked role → ref map as
-  // UNSAVED `pending` picks, exactly like manual picks (dirty marker, Save/Reload decide). Roles absent
-  // from the role list are ignored; while the roles have not loaded yet the preset stays parked.
+  // UNSAVED `pending` picks on the live-backed tab (in-use preset, else "Live roles"), exactly like manual
+  // picks (dirty marker, Save/Reload decide). Roles absent from the role list are ignored; while the roles
+  // have not loaded yet the preset stays parked.
   // See change: add-welcome-tutorial (D10).
   useEffect(() => {
     const apply = () => {
@@ -333,24 +365,27 @@ export function BuiltInRolesSettings() {
       if (Object.keys(current).length === 0) return;
       const preset = takeRolesPrefill();
       if (!preset) return;
-      setPending((prev) => {
-        const next = { ...prev };
+      setPendingByTab((all) => {
+        const next = { ...(all[defaultTab] ?? {}) };
         for (const [role, ref] of Object.entries(preset)) {
           if (!(role in current)) continue;
           if (ref === current[role]) delete next[role];
           else next[role] = ref;
         }
-        return next;
+        return { ...all, [defaultTab]: next };
       });
+      setSelectedTab(defaultTab);
     };
     apply();
     window.addEventListener(ROLES_PREFILL_EVENT, apply);
     return () => window.removeEventListener(ROLES_PREFILL_EVENT, apply);
-  }, [rolesMap]);
+  }, [rolesMap, defaultTab]);
 
-  const dirtyRoles = computeDirtyRoles(rolesMap, pending);
-  const isDirty = dirtyRoles.length > 0;
-  const effective = (role: string) => pending[role] ?? rolesMap[role];
+  const tabBaseMap = tabBase(viewTab);
+  const dirtyRoles = computeDirtyRoles(tabBaseMap, pending);
+  // Any tab (viewed, other, Live roles) with unsaved edits gates the preset actions.
+  const isDirty = Object.entries(pendingByTab).some(([tab, p]) => computeDirtyRoles(tabBase(tab), p).length > 0);
+  const effective = (role: string) => pending[role] ?? tabBaseMap[role];
   const isAssigned = (role: string) => {
     const v = effective(role);
     return typeof v === "string" && v.trim() !== "";
@@ -362,7 +397,7 @@ export function BuiltInRolesSettings() {
   // has an assigned model (persisted or pending). Until then we show a
   // setup banner instead of the legacy empty-state.
   // See change: roles-standalone-defaults-and-local-install-detection.
-  const hasAnyAssigned = Object.keys(rolesMap).some((role) => isAssigned(role));
+  const hasAnyAssigned = Object.keys(tabBaseMap).some((role) => isAssigned(role));
 
   // Discard with a stated handler at the single dispatch seam — a dropped role
   // message silently leaves the UI showing a change the server never applied.
@@ -384,7 +419,7 @@ export function BuiltInRolesSettings() {
    */
   function setRole(role: string, modelLabel: string) {
     setPending((prev) => {
-      if (modelLabel === rolesMap[role]) {
+      if (modelLabel === tabBaseMap[role]) {
         const { [role]: _, ...rest } = prev;
         return rest;
       }
@@ -430,19 +465,23 @@ export function BuiltInRolesSettings() {
    */
   function flushPending() {
     if (!liveSessionId) return;
-    for (const role of dirtyRoles) {
-      const newVal = pending[role];
-      const slashIdx = newVal.indexOf("/");
-      const provider = slashIdx > 0 ? newVal.slice(0, slashIdx) : "";
-      dispatch({
-        type: "role_set",
-        sessionId: liveSessionId,
-        role,
-        provider,
-        modelId: newVal,
-      });
+    for (const [tab, entries] of Object.entries(pendingByTab)) {
+      for (const role of computeDirtyRoles(tabBase(tab), entries)) {
+        const newVal = entries[role];
+        const slashIdx = newVal.indexOf("/");
+        const provider = slashIdx > 0 ? newVal.slice(0, slashIdx) : "";
+        dispatch({
+          type: "role_set",
+          sessionId: liveSessionId,
+          role,
+          provider,
+          modelId: newVal,
+          // Live-roles edits carry no `preset` (today's path); every preset tab names its preset.
+          ...(tab !== LIVE_TAB && { preset: tab }),
+        });
+      }
     }
-    setPending({});
+    setPendingByTab({});
   }
 
   // Buffered source: pending role picks persist via the host Settings panel's
@@ -455,43 +494,38 @@ export function BuiltInRolesSettings() {
       throw new Error(t("noLiveSession", undefined, "No live pi session to apply role changes"));
     flushPending();
   };
-  const reset = () => setPending({});
+  const reset = () => setPendingByTab({});
   useSettingsDraftSource({ id: "plugin:roles", isDirty, commit, reset });
 
-  function loadPreset(name: string) {
-    if (!liveSessionId) return;
-    // If unsaved edits exist, confirm before switching preset
-    // (preset load wholesale replaces config.roles). See D7.
-    if (isDirty) {
-      const ok = typeof window !== "undefined"
-        ? window.confirm(t("discardUnsavedRoleChanges", undefined, "Discard unsaved role changes?"))
-        : true;
-      if (!ok) return;
-      setPending({});
-    }
-    dispatch({
-      type: "role_preset_load",
-      sessionId: liveSessionId,
-      presetName: name,
-    });
+  // Preset actions never flush or drop staged edits: they are disabled while
+  // any tab is dirty (SAVE_FIRST tooltip). See change: settings-hotfix (D3).
+  function activatePreset(name: string) {
+    if (!liveSessionId || isDirty) return;
+    dispatch({ type: "role_preset_load", sessionId: liveSessionId, presetName: name });
   }
 
   function savePreset(name: string) {
-    if (!liveSessionId) return;
-    // "Save current as preset" snapshots config.roles on the server,
-    // so unsaved edits must be flushed first to be captured. See D8.
-    if (isDirty) flushPending();
+    if (!liveSessionId || isDirty) return;
+    if (presets.some((p) => p.name === name)) {
+      setPresetError(t("presetNameExists", { name }, `A preset named ${name} already exists.`));
+      return;
+    }
+    const fromPreset = viewTab === LIVE_TAB ? undefined : viewTab;
     dispatch({
       type: "role_preset_save",
       sessionId: liveSessionId,
       presetName: name,
+      ...(fromPreset !== undefined && { fromPreset }),
     });
+    setCreated((c) => [...c, { name, roles: { ...tabBaseMap } }]);
+    setSelectedTab(name);
     setSavingPreset(false);
     setPresetName("");
+    setPresetError(null);
   }
 
   function deletePreset(name: string) {
-    if (!liveSessionId) return;
+    if (!liveSessionId || isDirty) return;
     dispatch({
       type: "role_preset_delete",
       sessionId: liveSessionId,
@@ -501,7 +535,11 @@ export function BuiltInRolesSettings() {
 
   // Render-set split into Built-in vs Custom groups over the UNION of persisted
   // role keys and pending-only unsaved names. See change: add-custom-roles-ui.
-  const roleGroups = computeRoleGroups(rolesMap, pending, builtinRoleNames);
+  const roleGroups = computeRoleGroups(
+    { ...rolesMap, ...(viewTab === LIVE_TAB || viewTab === activePreset ? {} : tabBaseMap) },
+    pending,
+    builtinRoleNames,
+  );
 
   /**
    * Remove a CUSTOM role. Immediate + confirmed (mirrors preset delete), NOT
@@ -521,10 +559,13 @@ export function BuiltInRolesSettings() {
         )
       : true;
     if (!ok) return;
-    setPending((prev) => {
-      if (!(role in prev)) return prev;
-      const { [role]: _drop, ...rest } = prev;
-      return rest;
+    setPendingByTab((all) => {
+      const out: Record<string, Record<string, string>> = {};
+      for (const [tab, p] of Object.entries(all)) {
+        const { [role]: _drop, ...rest } = p;
+        out[tab] = rest;
+      }
+      return out;
     });
     if (editingRole === role) setEditingRole(null);
     if (liveSessionId) {
@@ -541,60 +582,44 @@ export function BuiltInRolesSettings() {
    */
   const renderRoleRow = (role: string) => {
     const isEditing = editingRole === role;
-    const dirty = role in pending && pending[role] !== rolesMap[role];
+    const dirty = role in pending && pending[role] !== tabBaseMap[role];
     const assigned = isAssigned(role);
     const { base: refBase, level: refLevel } = splitRefLevel(effective(role) ?? "");
     const displayLabel = inferProviderForBareId(refBase, models);
     const isCustom = builtinRoleNames.length > 0 && !builtinRoleNames.includes(role);
+    const help = ROLE_WHY_KEYS[role]
+      ? t(ROLE_WHY_KEYS[role].key, undefined, ROLE_WHY_KEYS[role].text)
+      : t("customRoleHelp", { role }, `Custom role. Flows and agents ask for it as @${role}.`);
     return (
       <div
         key={role}
-        className="flex min-h-[44px] flex-wrap items-center gap-x-3 gap-y-1 border-b border-[var(--border-secondary)] py-1.5 last:border-0"
+        className="grid min-h-[44px] grid-cols-[minmax(7rem,13rem)_minmax(0,1fr)_2rem] items-center gap-x-3 border-b border-[var(--border-secondary)] py-1.5 last:border-0"
         data-testid={`roles-row-wrap-${role}`}
       >
-        <button
-          type="button"
-          data-testid={`roles-row-${role}`}
-          onClick={() => setEditingRole(isEditing ? null : role)}
-          aria-expanded={isEditing}
-          className="focus-ring min-w-0 flex-1 rounded text-left"
-          title={assigned ? displayLabel : t("setModelForRole", { role }, `Set a model for @${role}`)}
-        >
-          <span className="flex items-center gap-1.5">
-          <code className="font-mono text-[13px] font-semibold text-[var(--text-primary)]">@{role}</code>
-          <span className="text-[11px] text-[var(--text-secondary)]" aria-hidden>
-            ⓘ
-          </span>
-          {refLevel && (
-            <span
-              data-role-ref-level
-              className="rounded-full border border-[var(--border-secondary)] bg-[var(--bg-tertiary)] px-1.5 text-[11px] text-[var(--text-secondary)]"
-              title={t("thinkingLevelSuffix", undefined, "Thinking level")}
-            >
-              :{refLevel}
-            </span>
-          )}
-          {assigned && (
-            <span className="inline-flex items-center rounded-full border border-[var(--severity-info-border)] bg-[var(--severity-info-bg)] px-1.5 text-[11px] font-semibold text-[var(--severity-info-fg)]">
-              {t("ownModel", undefined, "Own model")}
-            </span>
-          )}
+        <span className="flex min-w-0 items-center gap-1.5">
+          <button
+            type="button"
+            data-testid={`roles-row-${role}`}
+            onClick={() => setEditingRole(isEditing ? null : role)}
+            aria-expanded={isEditing}
+            className="focus-ring min-w-0 truncate whitespace-nowrap rounded text-left font-mono text-[13px] font-semibold text-[var(--text-primary)]"
+            title={`@${role}`}
+          >
+            @{role}
+          </button>
+          <SettingsHelpTip label={`@${role}`} testId={`roles-row-${role}-help`}>
+            {help}
+          </SettingsHelpTip>
           {dirty && (
             <span data-testid={`roles-row-${role}-dirty`} className={WARNING_PILL}>
               {t("unsaved", undefined, "Unsaved")}
             </span>
           )}
-          </span>
-          {ROLE_WHY_KEYS[role] && (
-            <span className="mt-0.5 block text-[12px] text-[var(--text-secondary)]">
-              {t(ROLE_WHY_KEYS[role].key, undefined, ROLE_WHY_KEYS[role].text)}
-            </span>
-          )}
-        </button>
+        </span>
         {/* The main session's model · thinking chip (host `ui:model-selector`), right-aligned in the
             row's control column; "Use default model" clears the role. See change:
             settings-plugin-page-placement-seam (approved mock 2026-12-08-settings-plugin-placement). */}
-        <div data-testid={`roles-select-${role}`} data-value={assigned ? displayLabel : ""} className="@container flex w-[26.25rem] min-w-0 max-w-full shrink justify-end">
+        <div data-testid={`roles-select-${role}`} data-value={assigned ? displayLabel : ""} className="@container flex min-w-0 justify-end">
           <ModelSelectorPrimitive
             current={assigned ? displayLabel : undefined}
             models={models}
@@ -607,6 +632,7 @@ export function BuiltInRolesSettings() {
             onClear={() => setRole(role, "")}
           />
         </div>
+        <span data-testid={`roles-row-${role}-remove-slot`} className="flex justify-center">
         {isCustom && (
           <button
             data-testid={`roles-row-${role}-remove`}
@@ -618,6 +644,7 @@ export function BuiltInRolesSettings() {
             ×
           </button>
         )}
+        </span>
       </div>
     );
   };
@@ -626,7 +653,12 @@ export function BuiltInRolesSettings() {
   // is the render union (built-ins + persisted custom + pending). Validation is
   // the SHARED isValidRoleName helper — identical to the bridge trust boundary.
   const effectiveNames = Array.from(
-    new Set([...Object.keys(rolesMap), ...Object.keys(pending), ...builtinRoleNames]),
+    new Set([
+      ...Object.keys(rolesMap),
+      ...Object.keys(tabBaseMap),
+      ...Object.values(pendingByTab).flatMap((p) => Object.keys(p)),
+      ...builtinRoleNames,
+    ]),
   );
   const addValidation = isValidRoleName(newRoleName, effectiveNames);
   const showAddHint = newRoleName.trim() !== "" && !addValidation.ok;
@@ -716,6 +748,144 @@ export function BuiltInRolesSettings() {
       )}
 
 
+      {/* Preset tabs (settings-hotfix D3): each stored preset is a tab; the in-use one carries the dot.
+          Selecting a tab only changes what is VIEWED/EDITED — activation is "Use this preset". */}
+      <div className="space-y-2" data-testid="roles-presets">
+        <div className="flex flex-wrap items-center gap-1">
+          <span className="text-[12px] font-semibold text-[var(--text-secondary)]">
+            {t("presetsLabel", undefined, "Presets")}
+          </span>
+          <div role="tablist" aria-label={t("presetsLabel", undefined, "Presets")} className="flex flex-wrap items-center gap-1">
+            {tabNames.map((tab, i) => {
+              const selected = tab === viewTab;
+              const inUse = tab !== LIVE_TAB && tab === activePreset;
+              return (
+                <button
+                  key={tab}
+                  type="button"
+                  role="tab"
+                  id={`roles-tab-${i}`}
+                  aria-selected={selected}
+                  tabIndex={selected ? 0 : -1}
+                  data-testid={`roles-preset-tab-${tab}`}
+                  onClick={() => { setSelectedTab(tab); setPresetError(null); }}
+                  onKeyDown={(e) => {
+                    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+                    if (!step) return;
+                    e.preventDefault();
+                    const next = tabNames[(i + step + tabNames.length) % tabNames.length];
+                    setSelectedTab(next);
+                    document.getElementById(`roles-tab-${(i + step + tabNames.length) % tabNames.length}`)?.focus();
+                  }}
+                  className={`focus-ring inline-flex items-center gap-1.5 rounded-md border px-2.5 tap-target text-xs transition-colors ${
+                    selected
+                      ? "bg-[var(--tint-blue-bg)] border-[var(--tint-blue-border)] text-[var(--text-primary)]"
+                      : "bg-[var(--bg-tertiary)] border-[var(--border-secondary)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+                  }`}
+                >
+                  {inUse && (
+                    <span
+                      data-testid="roles-preset-in-use-dot"
+                      role="img"
+                      aria-label={t("presetInUse", undefined, "In use")}
+                      title={t("presetInUse", undefined, "In use")}
+                      className="inline-block size-1.5 rounded-full bg-[var(--severity-success-fg)]"
+                    />
+                  )}
+                  {tab === LIVE_TAB ? t("liveRolesTab", undefined, "Live roles") : tab}
+                </button>
+              );
+            })}
+          </div>
+          {!savingPreset && (
+            <button
+              type="button"
+              data-testid="roles-preset-new"
+              disabled={isDirty}
+              title={isDirty ? t("saveOrDiscardFirst", undefined, "Save or discard first") : t("newPreset", undefined, "New preset")}
+              aria-label={t("newPreset", undefined, "New preset")}
+              onClick={() => { setSavingPreset(true); setPresetName(""); setPresetError(null); }}
+              className="focus-ring tap-target min-w-8 rounded-md border border-[var(--border-secondary)] bg-[var(--bg-tertiary)] px-2 text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              +
+            </button>
+          )}
+        </div>
+        {savingPreset && (
+          <span className="flex flex-col gap-1">
+            <span className="flex items-center gap-1">
+              <input
+                autoFocus
+                data-testid="roles-preset-name-input"
+                value={presetName}
+                onChange={(e) => { setPresetName(e.target.value); setPresetError(null); }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && presetName.trim()) savePreset(presetName.trim());
+                  else if (e.key === "Escape") { setSavingPreset(false); setPresetName(""); setPresetError(null); }
+                }}
+                placeholder={t("presetNamePlaceholder", undefined, "preset name…")}
+                className="w-40 px-2 tap-target text-xs bg-[var(--bg-tertiary)] border border-[var(--border-secondary)] rounded text-[var(--text-primary)] placeholder-[var(--text-secondary)] focus:outline-none focus:border-[var(--accent-blue)]"
+              />
+              <button
+                type="button"
+                data-testid="roles-preset-save-confirm"
+                onClick={() => { if (presetName.trim()) savePreset(presetName.trim()); }}
+                className="focus-ring min-w-[44px] sm:min-w-[32px] tap-target text-xs text-[var(--text-primary)] hover:bg-[var(--bg-hover)] rounded"
+              >
+                ✓
+              </button>
+            </span>
+            {presetError && (
+              <span
+                data-testid="roles-preset-name-error"
+                role="alert"
+                className="inline-flex self-start rounded-md border px-2 py-0.5 text-xs bg-[var(--severity-error-bg)] border-[var(--severity-error-border)] text-[var(--severity-error-fg)]"
+              >
+                {presetError}
+              </span>
+            )}
+          </span>
+        )}
+        <div className="flex flex-wrap items-center gap-2" data-testid="roles-preset-status">
+          {viewTab === LIVE_TAB || viewTab === activePreset ? (
+            <span className="text-xs text-[var(--text-secondary)]">
+              {viewTab === LIVE_TAB
+                ? t("liveRolesStatus", undefined, "Live roles. Changes apply to new sessions.")
+                : t("presetStatusInUse", undefined, "In use. Changes apply to new sessions.")}
+            </span>
+          ) : (
+            <>
+              <span className="text-xs text-[var(--text-secondary)]">
+                {t("presetStatusNotInUse", { name: viewTab }, `Not in use. Edits stay in ${viewTab}.`)}
+              </span>
+              <button
+                type="button"
+                data-testid="roles-preset-use"
+                disabled={isDirty}
+                title={isDirty ? t("saveOrDiscardFirst", undefined, "Save or discard first") : undefined}
+                onClick={() => activatePreset(viewTab)}
+                className="focus-ring tap-target rounded-md border border-[var(--border-secondary)] bg-[var(--bg-tertiary)] px-2.5 text-xs text-[var(--text-primary)] hover:bg-[var(--bg-hover)] disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {t("usePreset", undefined, "Use this preset")}
+              </button>
+            </>
+          )}
+          {viewTab !== LIVE_TAB && (
+            <button
+              type="button"
+              data-testid={`roles-preset-delete-${viewTab}`}
+              disabled={isDirty}
+              onClick={() => deletePreset(viewTab)}
+              className="focus-ring tap-target ml-auto rounded-md px-2 text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40"
+              aria-label={t("deletePresetLabel", { name: viewTab }, `Delete preset ${viewTab}`)}
+              title={isDirty ? t("saveOrDiscardFirst", undefined, "Save or discard first") : t("deletePresetTitle", { name: viewTab }, `Delete preset "${viewTab}"`)}
+            >
+              ×
+            </button>
+          )}
+        </div>
+      </div>
+
       {/* Role grid (compact pills), split into Built-in vs Custom groups.
           Each pill: @role + effective model (pending overlaid on persisted).
           Unconfigured roles show an "+ Add model" affordance in accent; the
@@ -756,92 +926,9 @@ export function BuiltInRolesSettings() {
         </div>
       )}
 
-      {/* Footer: “Add custom role” on the left; presets + “save current as preset” on the right.
-          Kept in ONE row so the section ends the way the mock does. See change: redesign-settings-ux-and-onboarding. */}
+      {/* Footer: “Add custom role”. Presets live in the tabs on top of the card. */}
       <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border-secondary)] pt-3" data-testid="roles-footer">
         {addRoleControl}
-        <span className="flex-1" />
-        <span className="text-[12px] text-[var(--text-secondary)]">
-          {t("presetsLabel", undefined, "Presets")}
-        </span>
-        {presets.map((preset) => {
-          const isActive = activePreset === preset.name;
-          return (
-            <span
-              key={preset.name}
-              className={`inline-flex items-stretch shrink-0 overflow-hidden rounded-md text-xs transition-colors ${
-                isActive
-                  ? "bg-[var(--accent-solid)] text-white"
-                  : "bg-[var(--bg-tertiary)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
-              }`}
-            >
-              <button
-                data-testid={`roles-preset-load-${preset.name}`}
-                onClick={() => loadPreset(preset.name)}
-                className={`focus-ring px-2.5 tap-target transition-colors ${
-                  isActive ? "text-white" : "hover:text-[var(--text-primary)]"
-                }`}
-              >
-                {preset.name}
-              </button>
-              <button
-                data-testid={`roles-preset-delete-${preset.name}`}
-                onClick={(e) => { e.stopPropagation(); deletePreset(preset.name); }}
-                className={`focus-ring flex items-center justify-center min-w-[44px] sm:min-w-[32px] leading-none text-sm transition-colors ${
-                  isActive
-                    ? "text-white"
-                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
-                }`}
-                aria-label={t("deletePresetLabel", { name: preset.name }, `Delete preset ${preset.name}`)}
-                title={t("deletePresetTitle", { name: preset.name }, `Delete preset "${preset.name}"`)}
-              >
-                ×
-              </button>
-            </span>
-          );
-        })}
-        {!savingPreset && (
-          <button
-            data-testid="roles-preset-save-new"
-            onClick={() => { setSavingPreset(true); setPresetName(""); }}
-            className="focus-ring px-2.5 tap-target text-xs rounded-md shrink-0 bg-[var(--bg-tertiary)] border border-[var(--border-secondary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
-          >
-            {t("saveCurrentAsPreset", undefined, "+ Save current as preset")}
-          </button>
-        )}
-        {savingPreset && (
-          <span className="flex flex-col gap-1 shrink-0">
-            <span className="flex items-center gap-1">
-              <input
-                autoFocus
-                data-testid="roles-preset-name-input"
-                value={presetName}
-                onChange={(e) => setPresetName(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && presetName.trim()) savePreset(presetName.trim());
-                  else if (e.key === "Escape") { setSavingPreset(false); setPresetName(""); }
-                }}
-                placeholder={t("presetNamePlaceholder", undefined, "preset name…")}
-                className="w-32 px-2 tap-target text-xs bg-[var(--bg-tertiary)] border border-[var(--border-secondary)] rounded text-[var(--text-primary)] placeholder-[var(--text-secondary)] focus:outline-none focus:border-[var(--accent-blue)]"
-              />
-              <button
-                data-testid="roles-preset-save-confirm"
-                onClick={() => { if (presetName.trim()) savePreset(presetName.trim()); }}
-                className="focus-ring min-w-[44px] sm:min-w-[32px] tap-target text-xs text-[var(--text-primary)] hover:bg-[var(--bg-hover)] rounded"
-              >
-                ✓
-              </button>
-            </span>
-            {isDirty && (
-              <span
-                data-testid="roles-preset-save-dirty-hint"
-                className="text-xs text-[var(--text-secondary)]"
-              >
-                {t("unsavedEditsSavedFirst", undefined, "Unsaved edits will be saved first.")}
-              </span>
-            )}
-          </span>
-        )}
       </div>
 
       {/* "Used by": every projector binding and resolve-at-use reference that

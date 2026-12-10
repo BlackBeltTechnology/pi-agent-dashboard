@@ -59,7 +59,7 @@ const PAIRING_CODE_TTL_MS = 300_000;
 const WaitingDevices = lazy(() => import("./WaitingDevices.js").then((m) => ({ default: m.WaitingDevices })));
 
 /** A QR canvas for arbitrary text (pairing string or bare link URL). */
-export function QrCanvas({ text, size = 132 }: { text: string; size?: number }) {
+function QrCanvas({ text, size = 132 }: { text: string; size?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     if (!ref.current || !text) return;

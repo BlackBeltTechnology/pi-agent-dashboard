@@ -57,7 +57,7 @@ export function callPiAiStreamSimple<O extends RouteStreamOpts>(
 }
 
 export interface RegistryLike {
-  getApiKeyAndHeaders(model: unknown, signal?: AbortSignal): Promise<{ apiKey: string; headers: Record<string, string> }>;
+  getApiKeyAndHeaders(model: unknown, signal?: AbortSignal): Promise<{ apiKey: string; headers: Record<string, string>; baseUrl?: string }>;
 }
 
 /**
@@ -77,7 +77,7 @@ export async function streamCompletion(
   registryOverride?: RegistryLike,
 ): Promise<ReturnType<PiAiStreamSimple>> {
   const registry = registryOverride ?? (await getModelRegistry());
-  const { headers } = opts.signal
+  const { headers, baseUrl } = opts.signal
     ? await registry.getApiKeyAndHeaders(opts.model, opts.signal)
     : await registry.getApiKeyAndHeaders(opts.model);
 
@@ -88,5 +88,7 @@ export async function streamCompletion(
     ...(opts.signal ? { signal: opts.signal } : {}),
   };
 
-  return piAiStreamSimple(opts.model, toPiAiContext(opts), options);
+  // A provider-returned endpoint applies to a COPY of the model, never the registry's object.
+  const model = baseUrl ? { ...(opts.model as object), baseUrl } : opts.model;
+  return piAiStreamSimple(model as typeof opts.model, toPiAiContext(opts), options);
 }

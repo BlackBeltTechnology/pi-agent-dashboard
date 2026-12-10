@@ -7,7 +7,7 @@ TBD - created by archiving change add-access-grants-and-review. Update Purpose a
 
 ### Requirement: Unified Access settings surface
 
-The dashboard SHALL list every access grant across all nine stores: path-anchor grants, `config.trustedNetworks`, `auth.bypassHosts`, CORS origins, pinned directories, KB source trust, worktree-init hook trust, project trust, and preview-egress origins. `config.trustedNetworks` and `auth.bypassHosts` SHALL be listed on Security & access › Devices › Advanced; on Folder access, path-anchor grants SHALL be under "Folders pi can use", pinned directories, worktree-init hook trust and project trust under "Trusted in pi", and CORS origins, KB source trust and preview-egress origins under "Other grants". Each entry SHALL show its subject and its store; preview-egress entries SHALL also show their project.
+The dashboard SHALL list every access grant across all nine stores: path-anchor grants, `config.trustedNetworks`, `auth.bypassHosts`, CORS origins, pinned directories, KB source trust, worktree-init hook trust, project trust, and preview-egress origins. `config.trustedNetworks` and `auth.bypassHosts` SHALL be listed in the "On my Wi-Fi" card of Security & access › Remote access; on Folder access, path-anchor grants SHALL be under "Folders pi can use", pinned directories, worktree-init hook trust and project trust under "Trusted in pi", and CORS origins, KB source trust and preview-egress origins under "Other grants". Each entry SHALL show its subject and its store; preview-egress entries SHALL also show their project.
 
 `auth.bypassHosts` SHALL be listed as its own store rather than folded into trusted networks, because it is a separate persisted field that the network guard merges with `trustedNetworks` at runtime, and it is the canonical UI write path for host trust.
 
@@ -15,7 +15,7 @@ When the effective network trust mode (`network.trustMode`, see the `trusted-net
 
 #### Scenario: Grants from every store are listed
 
-- **WHEN** Folder access and Security & access › Devices › Advanced are opened
+- **WHEN** Folder access and the "On my Wi-Fi" card of Security & access › Remote access are opened
 - **THEN** together they SHALL show entries drawn from each of the grant stores that holds at least one entry
 
 #### Scenario: Empty state
@@ -26,13 +26,13 @@ When the effective network trust mode (`network.trustMode`, see the `trusted-net
 #### Scenario: bypassHosts entries are distinguishable from trustedNetworks
 
 - **GIVEN** a host is present in `auth.bypassHosts` and a CIDR is present in `config.trustedNetworks`
-- **WHEN** Security & access › Devices › Advanced lists them
+- **WHEN** the "On my Wi-Fi" card of Security & access › Remote access lists them
 - **THEN** each SHALL be labelled with the store it came from, so revoking targets the correct field
 
 #### Scenario: Network stores relabelled in pair mode
 
 - **GIVEN** the effective trust mode is `"pair"` and `auth.bypassHosts` holds `192.168.16.0/24`
-- **WHEN** Security & access › Devices › Advanced lists it
+- **WHEN** the "On my Wi-Fi" card of Security & access › Remote access lists it
 - **THEN** its heading SHALL describe networks that may ask to join
 - **AND** its Remove action SHALL remain
 
@@ -169,7 +169,7 @@ The KB source trust store records only a hash of each trusted source specificati
 
 Folder access SHALL list the access requests currently pending a verdict under "Waiting for you" and, under "Recent questions", the recent verdicts, each showing its subject, the answer and how it was given, and — for a verdict that created a grant — the grant it produced. A pending entry SHALL be answerable from this page, so the operator has a prompt-free path to the same outcome.
 
-When the effective network trust mode is `"pair"`, a network-plane denial SHALL NOT be a pending access request (no network grant exists to answer with); the refused peer is shown on Security & access › Devices instead, and the device obtains access by pairing. Other planes are unaffected.
+When the effective network trust mode is `"pair"`, a network-plane denial SHALL NOT be a pending access request (no network grant exists to answer with); the refused peer is shown in the Devices section of Security & access › Remote access instead, and the device obtains access by pairing. Other planes are unaffected.
 
 #### Scenario: A pending request is visible and answerable
 
@@ -391,22 +391,22 @@ A request's ⋮ menu SHALL hold "Deny all", which SHALL dismiss every pending pr
 
 ### Requirement: Stop asking on Folder access has a scope, a length and a countdown
 
-The "Stop asking" section SHALL activate YOLO with a "Where" select ("Only <folder>" for each offered root, or "Global"; preselected to "Only <folder>" for the first offered root, never to "Global"), a "For how long" select (15 min, 30 min, 1 hour) and a "Start" button. Choosing Global SHALL warn "Every folder pi can reach stops asking until the time ends." While `piTrustMirror.sources.yolo` is true it SHALL say the roots are also trusted in pi until it ends.
+The "Stop asking" section SHALL activate YOLO with a "Where" folder picker button (see `access-grant-yolo`: the visual form of today's choices — the offered roots from today's roots request, then "Every folder" (today's "Global") last; preselected to the first offered root, never to "Every folder"), a "For how long" select (15 min, 30 min, 1 hour) and a "Start" button. Choosing "Every folder" SHALL warn "Every folder pi can reach stops asking until the time ends." While `piTrustMirror.sources.yolo` is true it SHALL say the roots are also trusted in pi until it ends.
 
 #### Scenario: Where starts on the project
 
 - **WHEN** the operator opens Settings › Security & access › Folder access with `pi-agent-dashboard` as the first offered root
-- **THEN** "Where" SHALL show "Only pi-agent-dashboard" and SHALL NOT start on "Global"
+- **THEN** "Where" SHALL show `pi-agent-dashboard` with a folder icon and SHALL NOT start on "Every folder"
 
 #### Scenario: Global warns
 
-- **WHEN** the operator picks "Global"
+- **WHEN** the operator picks "Every folder"
 - **THEN** the warning "Every folder pi can reach stops asking until the time ends." SHALL show
 
 #### Scenario: Folder settings fixes Where
 
 - **WHEN** Folder access is opened in Folder settings for a folder
-- **THEN** the "Where" select SHALL be absent and Stop asking SHALL apply to that folder only
+- **THEN** the "Where" picker SHALL be absent and Stop asking SHALL apply to that folder only
 
 ### Requirement: A running Stop asking on Folder access shows its end and cannot be extended
 
@@ -552,7 +552,7 @@ Below the presets, Overview SHALL show "Effective posture", derived from the sav
 
 ### Requirement: Hardening knobs live under Security & access › Overview › Advanced
 
-That Advanced disclosure (6 settings, collapsed) SHALL hold "Host check" (Enforce (recommended) / Report only), "Extra allowed host names" (list), "Trusted Types", "Content Security Policy" (read-only "Set by environment", `PI_DASHBOARD_CSP`), "Paths that skip sign-in" (list) and "Trust whole networks" (Legacy pill, "Open Devices"). Edits go through the Save bar.
+That Advanced disclosure (6 settings, collapsed) SHALL hold "Host check" (Enforce (recommended) / Report only), "Extra allowed host names" (list), "Trusted Types", "Content Security Policy" (read-only "Set by environment", `PI_DASHBOARD_CSP`), "Paths that skip sign-in" (list) and "Trust whole networks" (Legacy pill, "Open Remote access"). Edits go through the Save bar.
 
 #### Scenario: Advanced is collapsed with a count
 
@@ -572,4 +572,28 @@ That Advanced disclosure (6 settings, collapsed) SHALL hold "Host check" (Enforc
 #### Scenario: Legacy trust is only a link here
 
 - **WHEN** Advanced is opened
-- **THEN** "Trust whole networks" SHALL offer only "Open Devices", which opens Security & access › Devices
+- **THEN** "Trust whole networks" SHALL offer only "Open Remote access", which opens Security & access › Remote access with "On my Wi-Fi" expanded at "Trust whole networks"
+
+### Requirement: Devices is not a Settings page
+The Settings menu SHALL NOT list a Devices page. Security & access SHALL list Overview, Remote access, Folder access and Secrets in that order. Pairing, waiting requests, paired devices and people who signed in SHALL appear only in the Devices section of Security & access › Remote access.
+
+#### Scenario: Security & access menu
+- **WHEN** the Settings menu renders
+- **THEN** Security & access SHALL list Overview, Remote access, Folder access, Secrets and no Devices item
+
+### Requirement: Old Devices links open the Remote access Devices section
+Navigation to the former Devices page — `/settings/devices`, page id `devices`, a search result or a remembered last page — SHALL open `/settings/remote-access` scrolled to its Devices section through the section scroll target ("Page navigation accepts an optional section scroll target"), never a `#` hash. A target that was a network-trust field SHALL instead open the expanded "On my Wi-Fi" card at that field.
+
+#### Scenario: Old route
+- **WHEN** the operator opens `/settings/devices`
+- **THEN** the URL SHALL read `/settings/remote-access` with no `#` hash
+- **AND** Security & access › Remote access SHALL open scrolled to its Devices section
+
+#### Scenario: Remembered last page
+- **GIVEN** the last Settings page used on this browser was Devices
+- **WHEN** Settings opens
+- **THEN** Security & access › Remote access SHALL open at its Devices section
+
+#### Scenario: Network-trust field target
+- **WHEN** navigation targets the former Devices field "Hosts that skip sign-in"
+- **THEN** Remote access SHALL open with "On my Wi-Fi" expanded and that field in view

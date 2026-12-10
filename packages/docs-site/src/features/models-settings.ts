@@ -23,7 +23,7 @@ export const FEATURES: FeatureNode[] = [
       page("settings-sessions", "/settings/sessions", ["settings:sessions"]),
       {
         name: "settings-retry", kind: "view", route: "/settings/sessions", ready: SETTINGS,
-        setup: [{ scrollIntoView: { testid: "retry-schedule-preview" } }, { settle: 500 }], viewports: ["desktop"],
+        setup: [{ scrollIntoView: { testid: "retry-summary" } }, { settle: 500 }], viewports: ["desktop"],
       },
       page("settings-developer", "/settings/developer", ["settings:developer"]),
     ],

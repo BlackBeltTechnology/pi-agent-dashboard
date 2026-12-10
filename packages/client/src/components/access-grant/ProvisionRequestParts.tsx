@@ -11,8 +11,8 @@
  * - `ProvisionLines`: every line with its REAL path, bounded inert reason
  *   (React text only) and class pill (icon + word, never colour alone). An
  *   approve control only on `grantable` lines, only when answerable.
- * - `ProvisionRemoteGoals`: hand-off actions that open `RemoteAccessDialog` on
- *   its landing (no `initialRun`) and name the task to choose there (D10).
+ * - `ProvisionRemoteGoals`: hand-off actions that open Settings › Security & access › Remote access with
+ *   the matching way in expanded (or the Devices section) and name it (D10; settings-hotfix 9.12).
  * - `ProvisionConsequence`: reach + consent-not-protection statements (D11).
  */
 import type {
@@ -33,15 +33,14 @@ import {
   mdiShieldLockOutline,
 } from "@mdi/js";
 import { Icon } from "@mdi/react";
-import { lazy, Suspense, useState } from "react";
+import { useState } from "react";
+import { useLocation } from "wouter";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
+import { type OpenRequest, openRemoteAccess } from "../../lib/remote-access/open-request.js";
 import { type Severity, severityPill } from "../connectivity/connectivity-ui.js";
 import { PiTrustCheckbox, usePiTrustChoice } from "./PiTrustCheckbox.js";
 
 // The wizard stays off the entry chunk: it loads on first hand-off.
-const RemoteAccessDialog = lazy(() =>
-  import("../remote-access/RemoteAccessDialog.js").then((m) => ({ default: m.RemoteAccessDialog })),
-);
 
 /** The server marks an absent / empty reason with this text (`PROVISION_NO_REASON`). */
 const NO_REASON = "no reason given";
@@ -95,9 +94,16 @@ const CLASS_EN: Record<ProvisionLineClassification, ClassView> = {
 };
 
 const GOAL_EN: Record<ProvisionRemoteTarget, { name: string; task: string }> = {
-  lan: { name: "Reach this dashboard from other devices on your network", task: "Allow devices on my network" },
-  internet: { name: "Share this dashboard over the internet", task: "Share over the internet" },
-  device: { name: "Sign in from a phone or laptop", task: "Let a phone or laptop in" },
+  lan: { name: "Reach this dashboard from other devices on your network", task: "On my Wi-Fi" },
+  internet: { name: "Share this dashboard over the internet", task: "Anyone with the link" },
+  device: { name: "Sign in from a phone or laptop", task: "Pair a device" },
+};
+
+/** Where each goal lands on Remote access: its way-in card expanded, or the Devices section's "Pair a device". */
+const GOAL_OPENS: Record<ProvisionRemoteTarget, OpenRequest> = {
+  lan: { way: "wifi" },
+  internet: { way: "public" },
+  device: { scroll: "pair-a-device" },
 };
 
 // ── answer state ─────────────────────────────────────────────────────────────
@@ -292,13 +298,13 @@ export function ProvisionLines({
 
 export function ProvisionRemoteGoals({ goals }: { goals: readonly ProvisionRemoteTarget[] }) {
   const [opened, setOpened] = useState<ReadonlySet<ProvisionRemoteTarget>>(new Set());
-  const [wizardOpen, setWizardOpen] = useState(false);
+  const [, navigate] = useLocation();
   if (goals.length === 0) return null;
   return (
     <div data-testid="provision-goals" className="space-y-1.5">
       <h4 className={H4}>{i18nT("provision.goals", { count: goals.length }, "Remote access ({count})")}</h4>
       <p className="text-xs text-[var(--text-tertiary)]">
-        {i18nT("provision.goalsNote", undefined, "These open the Remote access wizard. This request changes nothing there.")}
+        {i18nT("provision.goalsNote", undefined, "These open Remote access in Settings. This request changes nothing there.")}
       </p>
       {goals.map((g) => {
         const copy = GOAL_EN[g];
@@ -330,7 +336,7 @@ export function ProvisionRemoteGoals({ goals }: { goals: readonly ProvisionRemot
               data-testid="provision-open-remote"
               onClick={() => {
                 setOpened((prev) => new Set(prev).add(g));
-                setWizardOpen(true);
+                openRemoteAccess(navigate, GOAL_OPENS[g]);
               }}
               className="focus-ring inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3 rounded text-xs font-semibold border border-[var(--border-primary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] justify-self-start cursor-pointer"
             >
@@ -340,11 +346,6 @@ export function ProvisionRemoteGoals({ goals }: { goals: readonly ProvisionRemot
           </div>
         );
       })}
-      {wizardOpen && (
-        <Suspense fallback={null}>
-          <RemoteAccessDialog onClose={() => setWizardOpen(false)} />
-        </Suspense>
-      )}
     </div>
   );
 }

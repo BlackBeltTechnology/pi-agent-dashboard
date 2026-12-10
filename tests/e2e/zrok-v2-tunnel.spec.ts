@@ -54,14 +54,15 @@ test.describe("support-zrok-v2 tunnel UI", () => {
     await expect(btn).toContainText(/internet on/);
   });
 
-  // F11 (declutter-sidebar-header) — Remote access moved into the connection menu; it still opens the
-  // existing dialog on its landing view and the zrok flow assertions run unchanged after the open step.
-  test("F11: connection menu → Remote access opens the dialog on its landing view", async ({ page }) => {
+  // F11 (declutter-sidebar-header; settings-hotfix 9.12) — Remote access moved into the connection menu; it opens
+  // Settings › Security & access › Remote access (the dialog is retired).
+  test("F11: connection menu → Remote access opens the Remote access page", async ({ page }) => {
     await stubTunnelStatus(page, { status: "inactive", serverOs: "linux" });
     await gotoDashboard(page);
     await openConnectionMenu(page);
     await page.getByTestId("tunnel-btn").click();
-    await expect(page.getByTestId("remote-access-landing")).toBeVisible({ timeout: 15_000 });
+    await expect(page).toHaveURL(/\/settings\/remote-access$/, { timeout: 15_000 });
+    await expect(page.getByTestId("remote-access-card-wifi")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole("menu", { name: "Switch server" })).toHaveCount(0);
   });
 
@@ -109,7 +110,7 @@ test.describe("support-zrok-v2 tunnel UI", () => {
       }),
     );
     await gotoDashboard(page);
-    await openAddressStep(page); // landing → Share over the internet → Public address
+    await openAddressStep(page); // Remote access page → Anyone with the link → Public address
 
     const forget = page.getByTestId("gateway-forget-reserved");
     await expect(forget).toBeVisible({ timeout: 10_000 });
@@ -117,6 +118,6 @@ test.describe("support-zrok-v2 tunnel UI", () => {
 
     await expect.poll(() => forgetBody?.forget).toBe(true);
     // No error surfaced.
-    await expect(page.getByTestId("gateway-dialog-error")).toHaveCount(0);
+    await expect(page.getByTestId("remote-access-card-public-error")).toHaveCount(0);
   });
 });

@@ -1,3 +1,8 @@
 # SettingsPanel.tsx — index
 
 Settings SHELL: overlay header + breadcrumb, rail, Save bar, phone list; renders `pages/<id>` modules. No page content here. Draft store + routing + save state in `settings-controller.ts` (`useSettingsController`), read by pages via `pages/page-context.tsx`. Re-exports `NumberField/SelectField/TextField/ToggleField`, `CONFIG_FIELD_PAGE`, `computeConfigPartial`, `addTrustedEntry/removeTrustedEntry/shouldShowLegacyHint`. Root `flex-1 flex flex-col min-w-0 min-h-0` (NOT `h-full`). See change: redesign-settings-ux-and-onboarding. → see `SettingsPanel.tsx.AGENTS.md` Search: builds hits (`searchSettings` over rail pages + changed keys), `pickHit` → `openPage` + `useFieldJump`. See change: redesign-settings-ux-and-onboarding (tasks 9.1, 9.2). `c.lockout` (config load refused `local_proof_required`) renders `LockoutScreen` instead of the "Failed to load settings" notice. See change: redesign-settings-ux-and-onboarding (13.3, 13.4). Page column `max-w-[880px]` on desktop (was 760); phone (`useIsPhone`) keeps `max-w-[760px]`. See change: settings-window-viewport-size.
+
+Header: `settings-esc-hint` replaced by `settings-restart-pill` ("Dashboard restart needed" + Restart now), pure render of `restartPendingForBindHost || saveOutcome.kind==="restart" || pluginToggle.restartRequired`. See change: settings-hotfix.
+Header: `h1` + breadcrumb nav in one `flex items-baseline gap-1.5` group (nav also `gap-1.5`); page scroller + rail carry `settings-scroll`. See change: settings-fixes-r2.
+
+Mounts `SessionCardsDraftProvider` inside `SettingsDraftProvider` (settings-fixes-r2: Session cards drafts live in the panel and survive page switches). See change: settings-fixes-r2.

@@ -383,7 +383,7 @@ describe("settings access page — network trust", () => {
     expect(banner.textContent).toContain("3 device addresses");
     const link = within(banner).getByRole("link");
     fireEvent.click(link);
-    await waitFor(() => expect(window.location.pathname).toBe("/settings/devices"));
+    await waitFor(() => expect(window.location.pathname).toBe("/settings/remote-access"));
   });
 
   it("F7 (legacy, operator, 1): info banner", async () => {

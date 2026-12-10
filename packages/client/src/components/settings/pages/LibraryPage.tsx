@@ -1,7 +1,6 @@
-import { SettingsNotice } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { useI18n } from "../../../lib/i18n/i18n.js";
 import { type ResourcePageId, ScopedResourceGrid } from "../../resource/ScopedResourceGrid.js";
-import { Advanced, BTN } from "../kit/index.js";
+import { Advanced, HelpTip } from "../kit/index.js";
 import { EmbeddedPluginSections, EmbeddedPluginSwitches, useEmbeddedSwitchCount } from "./EmbeddedPluginSections.js";
 import { useSettingsPage } from "./page-context.js";
 import { PageTabs } from "./page-tabs.js";
@@ -10,7 +9,7 @@ import { LIBRARY_TABS } from "./registry.js";
 /** Extend › Library: global skills, agents, prompts and terminal themes as route-backed tabs. */
 export function LibraryPage() {
   const { t } = useI18n();
-  const { libraryTab, piResources, requestRailNavigate, resourceActivation } = useSettingsPage();
+  const { libraryTab, piResources, resourceActivation } = useSettingsPage();
   // Plugin sections placed on Library (`placement: embed`, e.g. Skill Atlas's summary card) show on
   // the Skills tab; core names no plugin. See change: settings-plugin-page-placement-seam.
   const embeddedCount = useEmbeddedSwitchCount("library");
@@ -40,19 +39,13 @@ export function LibraryPage() {
         <h3 className="text-[13px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
           {labels[libraryTab] ?? ""}
         </h3>
+        {libraryTab === "themes" && (
+          <HelpTip label={labels[libraryTab] ?? ""}>
+            {t("settings.terminalThemesNote", undefined, "These colour pi's terminal, not this dashboard.")}
+          </HelpTip>
+        )}
         <span className="flex-1" />
       </div>
-      {libraryTab === "themes" && (
-        <div className="mb-3">
-          <SettingsNotice
-            tone="info"
-            testId="library-themes-note"
-            actions={<button type="button" className={BTN} onClick={() => requestRailNavigate("/settings/appearance")}>{t("settings.openAppearance", undefined, "Open Appearance")}</button>}
-          >
-            {t("settings.terminalThemesNote", undefined, "These colour pi's terminal, not this dashboard.")}
-          </SettingsNotice>
-        </div>
-      )}
       {libraryTab === "skills" && <EmbeddedPluginSections page="library" />}
       <ScopedResourceGrid
         page={libraryTab as ResourcePageId}

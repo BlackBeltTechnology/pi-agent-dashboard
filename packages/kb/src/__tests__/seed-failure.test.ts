@@ -63,7 +63,7 @@ describe("seed failure reruns unseeded", () => {
     const wt = await prepared();
     h.fail = () => true;
     await expect(indexAt(wt)).rejects.toThrow(/injected walk failure/);
-    expect(readdirSync(join(wt, ".pi/dashboard")).includes("kb") ? readdirSync(join(wt, ".pi/dashboard/kb")) : []).toEqual([]);
+    expect(readdirSync(join(wt, ".pi/dashboard")).includes("kb") ? readdirSync(join(wt, ".pi/dashboard/kb")).filter((f) => f !== ".gitignore") : []).toEqual([]);
     h.fail = null;
   });
 

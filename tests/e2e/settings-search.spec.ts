@@ -93,4 +93,21 @@ test.describe("settings search", () => {
     await expect(list).toHaveCount(0);
     await expect(page.locator('[data-flash="true"]')).toHaveCount(1);
   });
+
+  // See change: settings-hotfix (test-plan #S11): a plugin's search entry jumps to its field.
+  test("S11: a Subagents plugin entry opens its page and pulses the keyed field", async ({ page }) => {
+    await gotoDashboard(page, "/settings/server");
+    const box = page.getByTestId(SEARCH);
+    await expect(box).toBeVisible({ timeout: 20_000 });
+    await box.fill("inherit context");
+    await expect(page.getByRole("option", { name: /Share the parent conversation/ })).toBeVisible();
+    await box.press("ArrowDown");
+    await box.press("Enter");
+    await expect(page).toHaveURL(/\/settings\/plugins\/subagents/);
+    const field = page.locator('[data-config-key="inheritContext"]');
+    await expect(field).toBeInViewport();
+    await expect(field).toHaveAttribute("data-flash", "true");
+    await expect(box).toHaveValue("");
+    await expect(page.getByTestId("settings-nav-group-label-system")).toBeVisible();
+  });
 });

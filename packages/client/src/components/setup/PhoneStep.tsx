@@ -42,7 +42,7 @@ function useNewlyPaired(enabled: boolean): string | null {
 }
 
 /**
- * Pair your phone (optional, never counted): the SAME pairing view as Security & access › Devices ›
+ * Pair your phone (optional, never counted): the SAME pairing view as Security & access › Remote access › Devices ›
  * Pair a device. "From anywhere" pairs through the tunnel link only, and only while the tunnel is on.
  * See change: redesign-settings-ux-and-onboarding (tasks 17.2, 17.6).
  */
@@ -63,7 +63,7 @@ export function PhoneStep({ anywhere, tunnelOn, awaitingRestart, onPairLater, on
   }, [paired, onPaired]);
   const later = (
     <button type="button" className={`${QUIET_BTN} mt-3`} data-testid="setup-pair-later" onClick={onPairLater}>
-      Pair later in Security &amp; access › Devices
+      Pair later in Settings › Security &amp; access › Remote access
     </button>
   );
   return (

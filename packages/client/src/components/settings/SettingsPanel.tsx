@@ -11,11 +11,12 @@ import { PageHeader, SCROLL_FADE_STYLE } from "./kit/index.js";
 import { PluginSettingsPage } from "./PluginSettingsPage.js";
 import { SETTINGS_PAGE_COMPONENTS } from "./pages/page-components.js";
 import { PageActionsSlot, SettingsPageProvider } from "./pages/page-context.js";
+import { SessionCardsDraftProvider } from "./pages/SessionCardsDraftProvider.js";
 import { findSettingsPage, groupOfPage } from "./pages/registry.js";
 import { changedSearchKeys } from "./search/changed-keys.js";
 import { SearchGuardDialog } from "./search/SearchGuardDialog.js";
 import { settingsSearchPages } from "./search/search-pages.js";
-import { embeddedSearchEntries, SEARCH_ENTRIES } from "./search/settings-index-data.js";
+import { embeddedSearchEntries, pluginSearchEntries, SEARCH_ENTRIES } from "./search/settings-index-data.js";
 import { type SearchHit, searchSettings } from "./search/settings-search.js";
 import { type PendingJump, useFieldJump } from "./search/use-field-jump.js";
 import { type SettingsPanelProps, useSettingsController } from "./settings-controller.js";
@@ -69,6 +70,9 @@ export function SettingsPanel(props: SettingsPanelProps) {
     [t, c.pluginNavChildren, c.promotedModelPages, c.addonIssueCount, c.servicesNeedingAttention, c.original],
   );
 
+  // The header pill is a pure render of the existing restart signals (no state of its own).
+  const restartPill = c.restartPendingForBindHost || c.saveOutcome.kind === "restart" || c.pluginToggle.restartRequired;
+
   const showPluginPage = c.activeTab === "plugins" && !!c.activePluginRow && c.activePluginHasSettings;
   /** Exactly one rail item is current: a page id, `plugins/<id>`, or Add-ons for a missing add-on. */
   const activeKey = showPluginPage ? `plugins/${c.activePluginId}` : c.activeTab === "plugins" ? "add-ons" : c.activeTab;
@@ -121,7 +125,13 @@ export function SettingsPanel(props: SettingsPanelProps) {
   const changedKeys = useMemo(() => changedSearchKeys(c.config, c.original), [c.config, c.original]);
   const searching = query.trim() !== "";
   // Static field index + one entry per embedded plugin section (settings-plugin-page-placement-seam D4).
-  const searchEntries = useMemo(() => [...SEARCH_ENTRIES, ...embeddedSearchEntries(c.placements.embed)], [c.placements]);
+  // Plus the entries loaded, enabled plugins declared in their manifest (settings-hotfix D2); an embedded
+  // plugin's entries land on its host page.
+  const searchEntries = useMemo(() => {
+    const hostOf = new Map<string, string>();
+    for (const [page, sections] of c.placements.embed) for (const s of sections) hostOf.set(s.pluginId, page);
+    return [...SEARCH_ENTRIES, ...embeddedSearchEntries(c.placements.embed), ...pluginSearchEntries(c.pluginRows, (id) => hostOf.get(id) ?? `plugins/${id}`)];
+  }, [c.placements, c.pluginRows]);
   const hits = useMemo(
     () => (searching ? searchSettings(query, searchPages, { changedKeys }, searchEntries) : []),
     [searching, query, searchPages, changedKeys, searchEntries],
@@ -213,7 +223,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
           {pageDef?.fullBleed ? (
             body
           ) : (
-            <div ref={c.settingsPaneRef} style={isPhone ? undefined : SCROLL_FADE_STYLE} className="flex-1 min-h-0 overflow-y-auto">
+            <div ref={c.settingsPaneRef} style={isPhone ? undefined : SCROLL_FADE_STYLE} className="flex-1 min-h-0 overflow-y-auto settings-scroll">
               {/* Desktop column widens with the viewport-sized window; phone keeps 760 so 761–767 px phones
                   are unchanged. See change: settings-window-viewport-size. */}
               <div className={`w-full ${isPhone ? "max-w-[760px]" : "max-w-[880px]"} px-8 pt-5 pb-14 [overflow-wrap:anywhere]`}>
@@ -247,6 +257,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
 
   return (
     <SettingsDraftProvider registry={c.draftRegistry}>
+      <SessionCardsDraftProvider>
       <SettingsPageProvider value={c}>
         {/* `min-h-0`, not `h-full`: the flush Dialog panel is a max-h-capped flex column with no
             definite height, so `h-full` resolves to `auto` and this root grows to content (clipping,
@@ -283,17 +294,35 @@ export function SettingsPanel(props: SettingsPanelProps) {
                   >
                     <Icon path={mdiArrowLeft} size={0.8} />
                   </button>
-                  <h1 className="text-lg font-bold text-[var(--text-primary)]">{t("common.settings", undefined, "Settings")}</h1>
-                  {groupLabel && (
-                    <nav aria-label={t("settings.breadcrumb", undefined, "Breadcrumb")} data-testid="settings-breadcrumb" className="flex items-center gap-1 text-[13px] text-[var(--text-secondary)]">
-                      <span aria-hidden>›</span>
-                      {groupLabel}
-                      <span aria-hidden>›</span>
-                      <span className="text-[var(--text-primary)] font-semibold">{pageTitle}</span>
-                    </nav>
-                  )}
-                  <span data-testid="settings-esc-hint" className="ml-auto text-[12px] text-[var(--text-secondary)]">
-                    {t("settings.escToClose", undefined, "Esc to close")}
+                  <div className="flex items-baseline gap-1.5">
+                    <h1 className="text-lg font-bold text-[var(--text-primary)]">{t("common.settings", undefined, "Settings")}</h1>
+                    {groupLabel && (
+                      <nav aria-label={t("settings.breadcrumb", undefined, "Breadcrumb")} data-testid="settings-breadcrumb" className="flex items-baseline gap-1.5 text-[13px] text-[var(--text-secondary)]">
+                        <span aria-hidden>›</span>
+                        {groupLabel}
+                        <span aria-hidden>›</span>
+                        <span className="text-[var(--text-primary)] font-semibold">{pageTitle}</span>
+                      </nav>
+                    )}
+                  </div>
+                  <span className="ml-auto flex items-center">
+                    {restartPill && (
+                      <span
+                        data-testid="settings-restart-pill"
+                        role="status"
+                        className="inline-flex items-center gap-2 rounded-full border border-amber-400/40 bg-amber-400/15 py-0.5 pl-3 pr-1 text-[12px] font-medium text-amber-400"
+                      >
+                        {t("settings.restartPill", undefined, "Dashboard restart needed")}
+                        <button
+                          type="button"
+                          onClick={() => { c.setMessage(null); c.restart.run(); }}
+                          disabled={c.restarting}
+                          className="focus-ring rounded-full bg-[var(--accent-solid)] px-2.5 py-0.5 text-[12px] font-semibold text-white disabled:opacity-60"
+                        >
+                          {t("settings.restartNow", undefined, "Restart now")}
+                        </button>
+                      </span>
+                    )}
                   </span>
                   {dirtyPageEntries.length > 0 && (
                     <span
@@ -380,6 +409,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
           />
         )}
       </SettingsPageProvider>
+      </SessionCardsDraftProvider>
     </SettingsDraftProvider>
   );
 }

@@ -4,7 +4,7 @@ import {
 import { Confirm } from "@blackbelt-technology/pi-dashboard-client-utils/Confirm";
 import { Popover } from "@blackbelt-technology/pi-dashboard-client-utils/Popover";
 import type { ArchivedSessionSummary } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
-import { cardSectionFolderKey, isPluginSectionVisible, resolveCardSectionVisible, resolveFolderListMode } from "@blackbelt-technology/pi-dashboard-shared/card-sections.js";
+import { cardSectionFolderKey, isPluginSectionVisible, pluginSectionId, resolveCardSectionVisible, resolveFolderListMode } from "@blackbelt-technology/pi-dashboard-shared/card-sections.js";
 import type { GroupByMode, GroupByPrefs, LaneId, StatusLaneId } from "@blackbelt-technology/pi-dashboard-shared/session-group-by.js";
 import type { CommandInfo, DashboardSession, ImageContent, OpenSpecData, OpenSpecGroup } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { DndContext, type DragEndEvent, type DragOverEvent, type DragStartEvent, MeasuringStrategy, PointerSensor, TouchSensor, useDndContext, useSensor, useSensors } from "@dnd-kit/core";
@@ -109,6 +109,9 @@ const mdiDiscordPath =
   "M20.317 4.369A19.79 19.79 0 0 0 15.446 3c-.21.375-.455.88-.624 1.28a18.27 18.27 0 0 0-5.644 0A12.6 12.6 0 0 0 8.548 3a19.74 19.74 0 0 0-4.874 1.372C.605 8.98-.232 13.475.186 17.905a19.9 19.9 0 0 0 6.026 3.05c.485-.66.917-1.362 1.29-2.1a12.9 12.9 0 0 1-2.03-.978c.17-.125.337-.256.498-.39a14.2 14.2 0 0 0 12.06 0c.163.135.33.266.5.39-.647.383-1.33.71-2.033.98a15.8 15.8 0 0 0 1.29 2.099 19.86 19.86 0 0 0 6.03-3.05c.49-5.138-.838-9.593-3.5-13.537ZM8.02 15.21c-1.182 0-2.152-1.086-2.152-2.42 0-1.332.95-2.42 2.152-2.42 1.21 0 2.18 1.096 2.16 2.42 0 1.334-.95 2.42-2.16 2.42Zm7.96 0c-1.183 0-2.152-1.086-2.152-2.42 0-1.332.95-2.42 2.152-2.42 1.21 0 2.18 1.096 2.16 2.42 0 1.334-.95 2.42-2.16 2.42Z";
 
 
+/** Outline marker for a plugin's folder pill cell. See change: settings-fixes-r2 (D6). */
+const pillCardPart = (pluginId: string): string | undefined => pluginSectionId("pill", pluginId) ?? undefined;
+
 export interface ContextUsageInfo {
   tokens: number | null;
   contextWindow: number;
@@ -137,6 +140,9 @@ interface Props {
   onSeekToCard?: (sessionId: string) => void;
   contextUsageMap?: Map<string, ContextUsageInfo>;
   openspecMap?: Map<string, OpenSpecData>;
+  /** Settings preview only: a fixed init status for every folder, in place of the probe's answer
+   *  (so the Setup banner has example data). See change: settings-hotfix (4.4). */
+  previewInitStatus?: WorktreeInitStatus;
   /** Fleet-level ABSENT-offer switch from dashboard config
    *  (`openspec.offerInitialization`, default `true`). Suppresses the folder
    *  section's Initialize offer everywhere; BROKEN/STALE/READY keep rendering.
@@ -438,7 +444,7 @@ function ToggleButton({
   );
 }
 
-export function SessionList({ sessions, selectedId, onSelect: onSelectProp, revealRequest, onSeekToCard, contextUsageMap, openspecMap, openspecOfferInitialization, openspecEnabled, folderGitMap, openspecGroupsMap, sessionOrderMap, onReorderSessions, onSendPrompt, onOpenSpecRefresh, onAttachProposal, onDetachProposal, onReplaceProposal, onBulkArchive, onReadArtifact, onOpenDirectorySettings, onRename, onShutdown, onResume, onResumeKeepPosition, onArchiveSession, onUnarchiveSession, archivedCountMap, archiveKeyPlatform, onSpawnSession, spawningCwds, addSpawningCwd, clearSpawningCwd, spawnResult, onSpawnResultSeen, pinnedDirectories, onPinDirectory, onOpenPinDialog, onUnpinDirectory, onReorderPinnedDirs, onReorderWorkspaces, onReorderWorkspaceFolders, onMoveFolderToWorkspace, workspaces, collapsedGroups, onSetFolderCollapsed, expandedGroups, onSetFolderExpanded, folderListMode: configuredFolderListMode, folderAttentionPeek = true, groupByPrefs, onSetFolderGroupBy, onSetLaneCollapsed, onCreateWorkspace, onRenameWorkspace, onDeleteWorkspace, onSetWorkspaceCollapsed, onAddFolderToWorkspace, onRemoveFolderFromWorkspace, onKillTerminal, onRenameTerminal, onCollapseSidebar, commandsMap, onKillProcess, onSetProcessDrawer, onRemoveTagGlobally, inflightBashMap, historyPhaseMap, onAbortTool, onOpenSpecs, onOpenArchive, onOpenBoard, headerExtra, errorSessionIds, retrySessionIds, retryAttemptMap, noticeSessionIds, spawnErrors, onDismissSpawnError, resumeErrors, onDismissResumeError, gitWorktreeEnabled: gitWorktreeEnabledProp, endedTotalsMap, pagedCount, lookupOnlyIds, pageReplyGen, pageExhausted, connected, onSessionsPage }: Props) {
+export function SessionList({ sessions, selectedId, onSelect: onSelectProp, revealRequest, onSeekToCard, contextUsageMap, openspecMap, previewInitStatus, openspecOfferInitialization, openspecEnabled, folderGitMap, openspecGroupsMap, sessionOrderMap, onReorderSessions, onSendPrompt, onOpenSpecRefresh, onAttachProposal, onDetachProposal, onReplaceProposal, onBulkArchive, onReadArtifact, onOpenDirectorySettings, onRename, onShutdown, onResume, onResumeKeepPosition, onArchiveSession, onUnarchiveSession, archivedCountMap, archiveKeyPlatform, onSpawnSession, spawningCwds, addSpawningCwd, clearSpawningCwd, spawnResult, onSpawnResultSeen, pinnedDirectories, onPinDirectory, onOpenPinDialog, onUnpinDirectory, onReorderPinnedDirs, onReorderWorkspaces, onReorderWorkspaceFolders, onMoveFolderToWorkspace, workspaces, collapsedGroups, onSetFolderCollapsed, expandedGroups, onSetFolderExpanded, folderListMode: configuredFolderListMode, folderAttentionPeek = true, groupByPrefs, onSetFolderGroupBy, onSetLaneCollapsed, onCreateWorkspace, onRenameWorkspace, onDeleteWorkspace, onSetWorkspaceCollapsed, onAddFolderToWorkspace, onRemoveFolderFromWorkspace, onKillTerminal, onRenameTerminal, onCollapseSidebar, commandsMap, onKillProcess, onSetProcessDrawer, onRemoveTagGlobally, inflightBashMap, historyPhaseMap, onAbortTool, onOpenSpecs, onOpenArchive, onOpenBoard, headerExtra, errorSessionIds, retrySessionIds, retryAttemptMap, noticeSessionIds, spawnErrors, onDismissSpawnError, resumeErrors, onDismissResumeError, gitWorktreeEnabled: gitWorktreeEnabledProp, endedTotalsMap, pagedCount, lookupOnlyIds, pageReplyGen, pageExhausted, connected, onSessionsPage }: Props) {
   const { t } = useI18n();
   // UI preference flag, default-on. Gates folder `+Worktree` and per-change
   // `⥂2+` buttons. See change: openspec-worktree-spawn-button.
@@ -477,7 +483,8 @@ export function SessionList({ sessions, selectedId, onSelect: onSelectProp, reve
       // User clicked / programmatic switch — do not hijack scroll position.
       return;
     }
-    if (!selectedId) return;
+    // The Settings live preview (only caller passing previewInitStatus) must never scroll its host page.
+    if (!selectedId || previewInitStatus) return;
     const escaped = cssEscape(selectedId);
     const el = listRef.current?.querySelector(`[data-session-id="${escaped}"]`);
     if (el && typeof (el as HTMLElement).scrollIntoView === "function") {
@@ -2246,7 +2253,7 @@ export function SessionList({ sessions, selectedId, onSelect: onSelectProp, reve
               (below the git row) and the folder actions menu's Project setup
               tally. A component owner keeps the hook out of this map callback.
               See change: add-folder-action-banner. */}
-          <FolderInitScope cwd={group.cwd} sessions={group.sessions} isProjectRoot={isProjectRoot}>{({ status: initStatus, refetch: refetchInit }) => (<>
+          <FolderInitScope cwd={group.cwd} sessions={group.sessions} isProjectRoot={isProjectRoot} fixedStatus={previewInitStatus}>{({ status: initStatus, refetch: refetchInit }) => (<>
           {/* Whole header row is clickable to open the directory home page —
               same affordance as clicking a session card selects its session.
               Collapse/expand lives solely on the chevron in the drag gutter
@@ -2434,7 +2441,7 @@ export function SessionList({ sessions, selectedId, onSelect: onSelectProp, reve
               name row, where it truncated the folder name (mockup F1).
               See change: session-list-group-by. */}
           <div className="mt-1 min-w-0 flex items-center gap-2">
-            <div className="min-w-0 flex-1">
+            <div data-card-part="folder-git" className="min-w-0 flex-1">
               {showFolderGit && (
               <GroupGitInfo
                 sessions={group.sessions}
@@ -2467,8 +2474,8 @@ export function SessionList({ sessions, selectedId, onSelect: onSelectProp, reve
               collapses to 1-col at mobile width. A section that renders null
               (plugin disabled / not yet loaded) simply leaves no cell.
               See change: redesign-directory-card. */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-2 gap-y-3 mt-3 empty:hidden">
-            <SidebarFolderSectionSlot folder={{ cwd: group.cwd }} isPluginVisible={pillVisible} />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-2 gap-y-3 mt-3 not-has-[>:not(:empty)]:hidden">
+            <SidebarFolderSectionSlot folder={{ cwd: group.cwd }} isPluginVisible={pillVisible} cardPart={pillCardPart} />
             {/* Readiness-gated (inside the section): READY pill, PENDING
                 spinner, ABSENT offer (+dismiss), BROKEN/STALE recovery pill;
                 nothing for GLOBAL_OFF / OPTED_OUT / legacy not-initialized.
@@ -2476,6 +2483,7 @@ export function SessionList({ sessions, selectedId, onSelect: onSelectProp, reve
                 including pinned directories with no sessions.
                 See change: add-openspec-init-affordances. */}
             {showFolderOpenspec && openspecMap?.get(group.cwd) && (
+              <div data-card-part="folder-openspec" className="empty:hidden">
               <FolderOpenSpecSection
                 data={openspecMap.get(group.cwd)!}
                 cwd={group.cwd}
@@ -2485,6 +2493,7 @@ export function SessionList({ sessions, selectedId, onSelect: onSelectProp, reve
                   showToast(message, variant === "error" ? "error" : "info")
                 }
               />
+              </div>
             )}
           </div>
           </>)}
@@ -2552,7 +2561,7 @@ export function SessionList({ sessions, selectedId, onSelect: onSelectProp, reve
           data-testid={`folder-body-${group.cwd}`}
         >
             {showFolderCreate && (<>
-            <div className="relative text-center text-[9.5px] font-semibold tracking-[.1em] uppercase text-[var(--text-muted)] mt-0 mb-2 before:content-[''] before:absolute before:top-1/2 before:left-0 before:w-[38%] before:h-px before:bg-[var(--border-subtle)] after:content-[''] after:absolute after:top-1/2 after:right-0 after:w-[38%] after:h-px after:bg-[var(--border-subtle)]">
+            <div data-card-part="folder-create" className="relative text-center text-[9.5px] font-semibold tracking-[.1em] uppercase text-[var(--text-muted)] mt-0 mb-2 before:content-[''] before:absolute before:top-1/2 before:left-0 before:w-[38%] before:h-px before:bg-[var(--border-subtle)] after:content-[''] after:absolute after:top-1/2 after:right-0 after:w-[38%] after:h-px after:bg-[var(--border-subtle)]">
               {t("sessionList.create", undefined, "Create")}
             </div>
             <FolderSpawnButtons
@@ -2582,7 +2591,7 @@ export function SessionList({ sessions, selectedId, onSelect: onSelectProp, reve
             {/* Sessions separator — mirrors the Create separator; labels the
                 folder's session cards inside the body. */}
             {folderHasSessions && (
-            <div className="relative text-center text-[9.5px] font-semibold tracking-[.1em] uppercase text-[var(--text-muted)] my-2 before:content-[''] before:absolute before:top-1/2 before:left-0 before:w-[38%] before:h-px before:bg-[var(--border-subtle)] after:content-[''] after:absolute after:top-1/2 after:right-0 after:w-[38%] after:h-px after:bg-[var(--border-subtle)]">
+            <div data-card-part="folder-create" className="relative text-center text-[9.5px] font-semibold tracking-[.1em] uppercase text-[var(--text-muted)] my-2 before:content-[''] before:absolute before:top-1/2 before:left-0 before:w-[38%] before:h-px before:bg-[var(--border-subtle)] after:content-[''] after:absolute after:top-1/2 after:right-0 after:w-[38%] after:h-px after:bg-[var(--border-subtle)]">
               {t("sessionList.sessions", undefined, "Sessions")}
             </div>
             )}
@@ -3496,15 +3505,17 @@ function FolderInitScope({
   cwd,
   sessions,
   isProjectRoot,
+  fixedStatus,
   children,
 }: {
   cwd: string;
   sessions: ReadonlyArray<{ id: string; status: string }>;
   isProjectRoot: boolean;
+  fixedStatus?: WorktreeInitStatus;
   children: (s: { status: WorktreeInitStatus | null; refetch: () => void }) => React.ReactNode;
 }) {
   const { status, refetch } = useInitStatus(cwd, { sessions, isProjectRoot });
-  return <>{children({ status, refetch })}</>;
+  return <>{children({ status: fixedStatus ?? status, refetch })}</>;
 }
 
 /**
@@ -3539,7 +3550,7 @@ function EndedExpanderRow({
   const { t } = useI18n();
   const showMore = expanded && labelCount > heldEnded && !exhausted;
   return (
-    <div className="pb-0.5">
+    <div data-card-part="folder-ended" className="pb-0.5">
       <button
         onClick={(e) => {
           e.stopPropagation();

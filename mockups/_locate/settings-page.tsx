@@ -19,22 +19,34 @@ import { memoryLocation } from "wouter/memory-location";
 
 const primitives = createHostPrimitiveRegistry();
 
+type Registry = ReturnType<typeof createSlotRegistry>;
+/** A PROPOSED plugin a mock adds next to the bundled ones (its server row comes from the mock's `/api/plugins` fixture). */
+export interface ExtraPlugin {
+  id: string;
+  displayName: string;
+  claims: Parameters<Registry["addClaim"]>[0][];
+}
+
 /** The bundled plugins' claims, registered the way `App.tsx` does at startup, so embedded plugin
  *  sections (Roles on Default model & roles) render instead of an empty box. */
-function bundledRegistry() {
+function bundledRegistry(extra: readonly ExtraPlugin[] = []) {
   const registry = createSlotRegistry();
   for (const entry of PLUGIN_REGISTRY) {
     registry.registerPlugin({ id: entry.manifest.id, displayName: entry.manifest.displayName, eventTypes: entry.manifest.eventTypes, cardSections: entry.manifest.cardSections, toolCallCategories: entry.manifest.toolCallCategories });
     for (const claim of entry.claims) registry.addClaim(claim);
+  }
+  for (const p of extra) {
+    registry.registerPlugin({ id: p.id, displayName: p.displayName });
+    for (const claim of p.claims) registry.addClaim(claim);
   }
   return registry;
 }
 const noop = () => {};
 
 /** Today's Settings overlay opened at `/settings/<page>` (or any `path`, e.g. a folder settings route). */
-export function SettingsPage({ page = "general", path }: { page?: string; path?: string }) {
+export function SettingsPage({ page = "general", path, extraPlugins }: { page?: string; path?: string; extraPlugins?: readonly ExtraPlugin[] }) {
   const loc = useMemo(() => memoryLocation({ path: path ?? `/settings/${page}` }), [page, path]);
-  const registry = useMemo(() => bundledRegistry(), []);
+  const registry = useMemo(() => bundledRegistry(extraPlugins), [extraPlugins]);
   return (
     <UiPrimitiveProvider value={primitives}>
       <Router hook={loc.hook}>

@@ -6,6 +6,8 @@ No phone or network speedup is measured.
 
 The shared P2 four-way comparison is complete. These are synthetic in-process timings, not network, rendering, or phone reconnect measurements.
 
+Scope of the copy-on-write claim: it removes per-event copies of the tool map, so it helps sessions with a large `toolCalls` map and mostly non-tool events (text, interleaved). Write-heavy sessions, where nearly every event writes a tool entry, are ~1.0x and are not claimed to improve. Any end-to-end figure (e.g. a multi-second catch-up on a real session) is a manual observation on a real session, not something this benchmark reproduces.
+
 ## Method and pinned sources
 
 Run: 2026-11-13. Runtime: Node v24.16.0; linux/x64; AMD Ryzen 7 7700X 8-Core Processor; 8 available CPU threads.

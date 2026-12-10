@@ -29,9 +29,12 @@ import { customEntryProjectors } from "../client/customEntryProjector.js";
 import { sessionEventReducer } from "../client/sessionEventReducer.js";
 import { toolRowFinalizers } from "../client/toolRowFinalizer.js";
 
-// Funnel for the plugin's own suites that fold events through the core reducer.
+// Single funnel for client-test → subagents-plugin imports (the allowlisted
+// `integration-keep` edge): suites import these from here, never the plugin.
 export { subagentsOf } from "../client/pluginState.js";
 export { SUBAGENT_STOPPED_SENTINEL_BODY } from "../client/toolRowFinalizer.js";
+export type { AgentFinalizerState } from "../client/toolRowFinalizer.js";
+export { toolRowFinalizers };
 
 /** Register the slice and the finalizers (idempotent) and clear any test-seeded owners. */
 export function registerSubagentsReducerSlice(): void {

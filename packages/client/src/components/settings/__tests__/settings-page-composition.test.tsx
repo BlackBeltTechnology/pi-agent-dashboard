@@ -1,6 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { CardSectionPrefs } from "@blackbelt-technology/pi-dashboard-shared/card-sections.js";
+import { CardSectionsProvider } from "../../../lib/state/CardSectionsContext.js";
 import { SettingsPanel } from "../SettingsPanel.js";
 
 // Page -> section -> field composition after the settings reorganisation.
@@ -77,6 +79,9 @@ function mockFetchConfig() {
     if (pluginsFixture && url === "/api/plugins") {
       return Promise.resolve({ ok: true, json: () => Promise.resolve({ success: true, plugins: pluginsFixture }) });
     }
+    if (piSettingsFixture && url === "/api/pi-settings") {
+      return Promise.resolve({ ok: true, headers: new Headers({ "content-type": "application/json" }), json: () => Promise.resolve(piSettingsFixture) });
+    }
     if (url === "/api/config" && !options?.method) {
       return Promise.resolve({ ok: true, json: () => Promise.resolve({ success: true, data: mockConfig }) });
     }
@@ -92,6 +97,7 @@ function mockFetchConfig() {
 // row hidden — the pre-change rendering).
 let healthFixture: Record<string, unknown> | null = null;
 let pluginsFixture: Array<Record<string, unknown>> | null = null;
+let piSettingsFixture: Record<string, unknown> | null = null;
 
 const HEALTHY_COMPATIBILITY = {
   minimum: "0.78.0",
@@ -166,7 +172,10 @@ describe("settings page composition", () => {
     global.fetch = mockFetchConfig();
   });
 
-  afterEach(() => cleanup());
+  afterEach(() => {
+    cleanup();
+    piSettingsFixture = null;
+  });
 
   // test-plan #F5
   it("renders the App name on Appearance and not on Sessions", async () => {
@@ -289,6 +298,45 @@ describe("settings page composition", () => {
     const card = screen.getByTestId("default-model-card");
     expect(card.contains(screen.getByTestId("default-model"))).toBe(true);
     expect(card.innerHTML).not.toMatch(/--severity-info-/);
+  });
+
+  // See change: settings-hotfix (test-plan #I2): no info-tone notices inside Settings.
+  it("I2: Sessions › Retry has no info notice; its HelpTip holds the explanation", async () => {
+    render(<SettingsPanel />);
+    await waitFor(() => screen.getByTestId("appearance-theme-section"));
+    gotoPage("Sessions");
+    await screen.findByTestId("retry-enabled-toggle");
+    const retry = screen.getByTestId("retry-settings-section");
+    const content = screen.getByTestId("settings-content");
+    expect(content.innerHTML).not.toMatch(/--severity-info-/);
+    fireEvent.click(retry.querySelector("[data-testid=settings-help]") as HTMLElement);
+    expect(screen.getByTestId("settings-help-tip").textContent).toMatch(/pi tries again after short-lived provider errors/);
+  });
+
+  it("I2: pi › Updates and privacy has no info notice, no empty row and no doubled divider", async () => {
+    piSettingsFixture = {
+      success: true,
+      settings: { collapseChangelog: true },
+      raw: '{"collapseChangelog":true}',
+      etag: "etag-1",
+      themes: ["dark", "light", "system"],
+      legacyCredentials: [],
+    };
+    render(<SettingsPanel />);
+    await waitFor(() => screen.getByTestId("appearance-theme-section"));
+    gotoPage("pi");
+    const card = await screen.findByTestId("pi-settings-category-updates");
+    const content = screen.getByTestId("settings-content");
+    expect(content.innerHTML).not.toMatch(/--severity-info-/);
+    expect(screen.queryByTestId("pi-settings-attribution-note")).toBeNull();
+    const changelog = within(card).getByTestId("pi-settings-row-collapseChangelog");
+    const rows = Array.from(changelog.parentElement?.children ?? []);
+    for (const r of rows) expect((r.textContent ?? "").trim(), "empty row").not.toBe("");
+    const idx = rows.indexOf(changelog);
+    if (idx > 0) expect((rows[idx - 1].textContent ?? "").trim().length).toBeGreaterThan(0);
+    for (let i = 1; i < rows.length; i++) {
+      expect(rows[i].tagName === "HR" && rows[i - 1].tagName === "HR", "adjacent dividers").toBe(false);
+    }
   });
 
   // test-plan #F4
@@ -794,3 +842,156 @@ describe("settings page composition", () => {
   });
 });
 
+// Session cards drafts through the whole panel: Save bar, rail dot, page switches, guards.
+// See change: settings-fixes-r2 (groups 3-4).
+describe("session cards drafts in the Settings panel", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    fetchAutoInitWorktreePref.mockResolvedValue(false);
+    setAutoInitWorktreePref.mockResolvedValue(true);
+    global.fetch = mockFetchConfig();
+  });
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+
+  async function renderCards(initial: CardSectionPrefs, path = "/settings/session-cards") {
+    setPath(path);
+    const send = vi.fn();
+    const tree = (prefs: CardSectionPrefs) => (
+      <CardSectionsProvider value={{ prefs, send, connected: true }}>
+        <SettingsPanel />
+      </CardSectionsProvider>
+    );
+    const utils = render(tree(initial));
+    await waitFor(() => screen.getByTestId("card-sections-settings"));
+    return { send, setPrefs: (p: CardSectionPrefs) => utils.rerender(tree(p)) };
+  }
+  const gitSwitch = () => within(screen.getByTestId("card-row-git")).getByRole("switch");
+
+  // test-plan #F6
+  it("F6: a Normal edit shows in the Save bar and marks the rail item", async () => {
+    await renderCards({ global: {}, folders: {} });
+    expect(screen.queryByTestId("settings-save-bar")).toBeNull();
+    fireEvent.click(gitSwitch());
+    expect(within(screen.getByTestId("settings-save-bar")).getByText(/1 unsaved change/)).toBeTruthy();
+    expect(screen.getByTestId("nav-dirty-session-cards")).toBeTruthy();
+  });
+
+  // test-plan #F7
+  it("F7: the edit survives a page switch and back", async () => {
+    await renderCards({ global: {}, folders: {} });
+    fireEvent.click(gitSwitch());
+    gotoPage("Appearance");
+    await waitFor(() => screen.getByTestId("appearance-theme-section"));
+    expect(screen.getByTestId("nav-dirty-session-cards")).toBeTruthy();
+    gotoPage("Session cards");
+    await waitFor(() => screen.getByTestId("card-sections-settings"));
+    expect(gitSwitch().getAttribute("aria-checked")).toBe("false");
+    expect(within(screen.getByTestId("settings-save-bar")).getByText(/1 unsaved change/)).toBeTruthy();
+  });
+
+  // test-plan #F8
+  it("F8: Save writes each drafted row; the confirming snapshot shows Saved and clears the dot", async () => {
+    const { send, setPrefs } = await renderCards({ global: {}, folders: {} });
+    fireEvent.click(gitSwitch());
+    fireEvent.click(within(screen.getByTestId("card-row-tags")).getByRole("switch"));
+    fireEvent.click(screen.getByTestId("save-btn"));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+    expect(send).toHaveBeenCalledWith({ type: "set_card_section_visibility", section: "git", visible: false });
+    expect(send).toHaveBeenCalledWith({ type: "set_card_section_visibility", section: "tags", visible: false });
+    act(() => setPrefs({ global: { git: false, tags: false }, folders: {} }));
+    await waitFor(() => screen.getByTestId("settings-saved"));
+    expect(screen.queryByTestId("nav-dirty-session-cards")).toBeNull();
+  });
+
+  // test-plan #X1
+  it("X1: a write the server never confirms ends in the error state and keeps the edit", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await renderCards({ global: {}, folders: {} });
+    fireEvent.click(gitSwitch());
+    fireEvent.click(screen.getByTestId("save-btn"));
+    await act(async () => { await vi.advanceTimersByTimeAsync(5100); });
+    await waitFor(() => screen.getByTestId("settings-save-error"));
+    expect(gitSwitch().getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByTestId("nav-dirty-session-cards")).toBeTruthy();
+  });
+
+  // test-plan #X2
+  it("X2: Retry after the write landed (snapshot arrived late) sends nothing and shows Saved", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { send, setPrefs } = await renderCards({ global: {}, folders: {} });
+    fireEvent.click(gitSwitch());
+    fireEvent.click(screen.getByTestId("save-btn"));
+    await act(async () => { await vi.advanceTimersByTimeAsync(5100); });
+    await waitFor(() => screen.getByTestId("settings-save-error"));
+    expect(send).toHaveBeenCalledTimes(1);
+    act(() => setPrefs({ global: { git: false }, folders: {} })); // the missed snapshot, now live
+    fireEvent.click(screen.getByTestId("save-retry-btn"));
+    await waitFor(() => screen.getByTestId("settings-saved"));
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  // test-plan #F9
+  it("F9: Discard reverts the rows and the preview to the stored values", async () => {
+    await renderCards({ global: {}, folders: {} });
+    fireEvent.click(gitSwitch());
+    expect(screen.getByTestId("pv-folder").querySelector('[data-testid="session-card-git-row"]')).toBeNull();
+    fireEvent.click(screen.getByTestId("discard-btn"));
+    expect(gitSwitch().getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByTestId("pv-folder").querySelector('[data-testid="session-card-git-row"]')).not.toBeNull();
+    expect(screen.queryByTestId("settings-save-bar")).toBeNull();
+  });
+
+  // test-plan #E12
+  it("E12: the ?scroll= one-shot keeps ?view=focus; the Focus tab is selected", async () => {
+    const scroll = stubScrollIntoView();
+    try {
+      setPath("/settings/session-cards?view=focus&scroll=card-row-git");
+      render(
+        <CardSectionsProvider value={{ prefs: { global: {}, folders: {} }, send: vi.fn(), connected: true }}>
+          <SettingsPanel />
+        </CardSectionsProvider>,
+      );
+      await waitFor(() => expect(window.location.search).toBe("?view=focus"));
+      expect(window.location.pathname).toBe("/settings/session-cards");
+      expect(screen.getByRole("tab", { name: "Focus mode" }).getAttribute("aria-selected")).toBe("true");
+    } finally {
+      scroll.restore();
+    }
+  });
+
+  // test-plan #X3
+  it("X3: the 'Differs in N folders' link asks before leaving Settings with unsaved edits", async () => {
+    await renderCards({ global: {}, folders: { "/w/a": { git: false } } });
+    fireEvent.click(within(screen.getByTestId("card-row-tags")).getByRole("switch"));
+    fireEvent.click(within(screen.getByTestId("card-row-git")).getByTestId("settings-differs-chip"));
+    fireEvent.click(screen.getByRole("button", { name: /Open Folder settings for a/ }));
+    expect(screen.getByTestId("unsaved-changes-dialog")).toBeTruthy();
+    expect(window.location.pathname).toBe("/settings/session-cards");
+  });
+
+  // test-plan #F11
+  it("F11: Save writes both tabs; an unconfirmed profile stays unsaved with an error; Discard reverts it", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { send, setPrefs } = await renderCards({ global: {}, folders: {} });
+    fireEvent.click(gitSwitch());
+    fireEvent.click(screen.getByRole("tab", { name: "Focus mode" }));
+    const tagsSwitch = () => within(screen.getByTestId("focus-row-tags")).getByRole("switch");
+    fireEvent.click(tagsSwitch());
+    expect(within(screen.getByTestId("settings-save-bar")).getByText(/2 unsaved changes/)).toBeTruthy();
+    fireEvent.click(screen.getByTestId("save-btn"));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+    expect(send).toHaveBeenCalledWith({ type: "set_card_section_visibility", section: "git", visible: false });
+    expect(send.mock.calls.some((c) => c[0].type === "set_focus_profile")).toBe(true);
+    act(() => setPrefs({ global: { git: false }, folders: {} })); // Normal confirmed; the profile never is
+    await act(async () => { await vi.advanceTimersByTimeAsync(5100); });
+    await waitFor(() => screen.getByTestId("settings-save-error"));
+    expect(screen.getByTestId("settings-save-error").textContent).toContain("session-cards-focus");
+    expect(tagsSwitch().getAttribute("aria-checked")).toBe("true"); // on = Show
+    fireEvent.click(screen.getByTestId("discard-btn"));
+    expect(tagsSwitch().getAttribute("aria-checked")).toBe("false"); // off = Hide
+    expect(screen.queryByTestId("nav-dirty-session-cards")).toBeNull();
+  });
+});

@@ -33,6 +33,15 @@ export type PackageProviderWarning =
   | { kind: "command_value"; field: string }
   | { kind: "rejected"; error: string };
 
+/** Kind of an auth method a package provider offers with a login. */
+export type PackageProviderAuthKind = "oauth" | "api_key";
+
+export interface PackageProviderAuthMethod {
+  kind: PackageProviderAuthKind;
+  /** Display name (`Acme`, `API key`). */
+  name: string;
+}
+
 export interface PackageProviderModel {
   id: string;
   name?: string;
@@ -50,9 +59,12 @@ export interface PackageProviderEntry {
   models: PackageProviderModel[];
   /**
    * Where the key comes from, never the key itself: an env variable name (`ACME_API_KEY`),
-   * `"set by the package"` (a literal), `"stored credential"` (auth.json) or `"none"`.
+   * `"set by the package"` (a literal), `"stored credential"` (auth.json),
+   * `"resolved by the package"` (a native provider that reports itself configured) or `"none"`.
    */
   keySource: string;
+  /** Environment variables `keySource` names that are unset in the server's environment. */
+  keySourceUnset?: string[];
   baseUrl?: string;
   api?: string;
   /** Set when the registration is not applied on the server. */
@@ -65,6 +77,10 @@ export interface PackageProviderEntry {
   refreshError?: string;
   /** auth.json holds a credential (api key or OAuth) for this provider id. */
   storedCredential: boolean;
+  /** Type of the credential auth.json holds for this provider id. */
+  storedCredentialType?: PackageProviderAuthKind;
+  /** Auth methods with a login the runtime offers (global entries only). */
+  authMethods?: PackageProviderAuthMethod[];
   /** True when the provider registered an OAuth sign-in (sign in with `/login <id>` in a session). */
   hasOAuth?: boolean;
   /** True when the provider implements `refreshModels`. */
@@ -78,9 +94,9 @@ export interface PackageLoadFailure {
 }
 
 export interface PackageLoadSkipped {
-  /** Package source, or a native provider / virtual model the server does not apply. */
+  /** Package source, or a virtual model / invalid native provider the server does not apply. */
   source: string;
-  reason: "not_installed" | "native_provider" | "virtual_model" | string;
+  reason: "not_installed" | "native_invalid" | "virtual_model" | string;
   /** Name of the skipped native provider / virtual model, when applicable. */
   name?: string;
 }

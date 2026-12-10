@@ -232,6 +232,14 @@ re-request can change, and it SHALL NOT create a grant.
 - **WHEN** the notice renders
 - **THEN** it SHALL state that access was allowed but the file still could not be read
 
+#### Scenario: An allowing answer found no file
+
+- **GIVEN** a refusal whose prompt outcome is `allowed-but-missing`
+- **WHEN** the notice renders
+- **THEN** it SHALL state that access was allowed but there is no file at the path
+- **AND** it SHALL NOT point to Settings → Access
+- **AND** it SHALL NOT offer to ask again
+
 #### Scenario: The route can never ask
 
 - **GIVEN** a refusal whose prompt outcome is `cannot-ask`

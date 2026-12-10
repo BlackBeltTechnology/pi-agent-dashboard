@@ -28,7 +28,7 @@ import { useShowTestFixtures } from "../../lib/state/test-fixtures-pref.js";
 import { randomUuid } from "../../lib/util/random-uuid.js";
 import { useOverlayDismissGuard } from "../overlay/overlay-dismiss-guard.js";
 import { computeAddonSettingsPages } from "./pages/addon-pages.js";
-import { DEFAULT_SETTINGS_PAGE, readLastSettingsPage, resolveSettingsRoute, SERVICES_RUNTIMES_TAB, settingsPath, writeLastSettingsPage } from "./pages/registry.js";
+import { DEFAULT_SETTINGS_PAGE, lastSettingsPageScroll, readLastSettingsPage, resolveSettingsRoute, SERVICES_RUNTIMES_TAB, SETTINGS_ALIAS_SCROLL, settingsPath, writeLastSettingsPage } from "./pages/registry.js";
 import { type Config, computeConfigPartial, configChangeCountOnPage, dirtyConfigPages, type OpenEnrolmentEntry, parseEditorLimitMb, revertConfigPage } from "./settings-config.js";
 
 export interface SettingsPanelProps {
@@ -314,13 +314,18 @@ export function useSettingsController({ availableModels, onMessage, ws, onBack, 
     }
     if (resolvedRoute) {
       // An alias keeps the query, so an old deep link's one-shot `?scroll=` is still consumed.
-      if (resolvedRoute.page !== routePage) navigate(`${settingsPath(resolvedRoute)}${window.location.search}`, { replace: true });
+      // A retired page that landed on a section of its new page (`devices` → Remote access › Devices) asks for it
+      // through the one-shot `?scroll=` (never a hash).
+      const aliasScroll = routePage && Object.hasOwn(SETTINGS_ALIAS_SCROLL, routePage) ? SETTINGS_ALIAS_SCROLL[routePage] : undefined;
+      const search = aliasScroll && !new URLSearchParams(window.location.search).has("scroll") ? `?scroll=${aliasScroll}` : window.location.search;
+      if (resolvedRoute.page !== routePage) navigate(`${settingsPath(resolvedRoute)}${search}`, { replace: true });
       return;
     }
     // 2) an unknown id, or none: a legacy `?tab=<id>`, else the last page used (first open: Providers).
     const legacy = new URLSearchParams(window.location.search).get("tab");
     const legacyRoute = resolveSettingsRoute(legacy);
-    navigate(legacyRoute ? settingsPath(legacyRoute) : `/settings/${readLastSettingsPage()}`, { replace: true });
+    const fallbackScroll = legacyRoute ? (legacy && Object.hasOwn(SETTINGS_ALIAS_SCROLL, legacy) ? SETTINGS_ALIAS_SCROLL[legacy] : undefined) : lastSettingsPageScroll();
+    navigate(`${legacyRoute ? settingsPath(legacyRoute) : `/settings/${readLastSettingsPage()}`}${fallbackScroll ? `?scroll=${fallbackScroll}` : ""}`, { replace: true });
   }, [routePage, resolvedRoute?.page, resolvedRoute?.sub, navigate, placements]);
   // Remember the page for the next open (this browser only).
   useEffect(() => {
@@ -562,7 +567,12 @@ export function useSettingsController({ availableModels, onMessage, ws, onBack, 
   const handleSave = useCallback(async (): Promise<boolean> => {
     if (!config || !original) return false;
     if (fieldsInvalid) return false;
-    if (!isDirty) return true;
+    if (!isDirty) {
+      // Nothing left to write (a failed source converged on its own, e.g. its confirming snapshot arrived
+      // late): Retry settles the error bar instead of leaving it stuck. See change: settings-fixes-r2 (D4).
+      if (saveOutcome.kind === "error") setSaveOutcome({ kind: "saved" });
+      return true;
+    }
     setSaving(true);
     setMessage(null);
     setSaveOutcome({ kind: "saving" });
@@ -623,7 +633,7 @@ export function useSettingsController({ availableModels, onMessage, ws, onBack, 
     else setSaveOutcome({ kind: restartRequired ? "restart" : "saved" });
     setSaving(false);
     return failed.length === 0;
-  }, [config, original, isDirty, configDirty, configPartial, draftSources, refreshGitSourceReadout, refreshOpenEnrolment, fieldsInvalid, t]);
+  }, [config, original, isDirty, configDirty, configPartial, draftSources, refreshGitSourceReadout, refreshOpenEnrolment, fieldsInvalid, saveOutcome.kind, t]);
 
   // ── Unsaved-changes navigation guards ─────────────────────────────────────
   const [pendingNav, setPendingNav] = useState<string | null>(null);
@@ -649,6 +659,13 @@ export function useSettingsController({ availableModels, onMessage, ws, onBack, 
     if (pluginPageDirtyRef.current) setPendingNav(to);
     else navigate(to);
   }, [navigate]);
+  // Navigation that LEAVES Settings from inside a page (a "Differs in N folders" folder link): built-in
+  // drafts live in the panel and die with it, so any unsaved change asks first (Save / Discard / Cancel).
+  // See change: settings-fixes-r2 (design D1).
+  const requestGuardedNavigate = useCallback((to: string) => {
+    if (isDirtyRef.current) setPendingNav(to);
+    else navigate(to);
+  }, [navigate]);
   // Consume the scroll intent after the destination renders. `activeTab` is
   // the dependency: the effect fires on the commit that paints the target
   // page, whose section root (e.g. data-testid="pi-runtime-section") is
@@ -669,7 +686,8 @@ export function useSettingsController({ availableModels, onMessage, ws, onBack, 
   // whether or not the target exists, keeping any `:sub`. The consumed-ref
   // blocks a StrictMode double scroll and resets once `scroll` is gone, so a
   // repeat trip scrolls again. See change: card-sections-global-pointer (D4).
-  const externalScroll = new URLSearchParams(useSearch()).get("scroll");
+  const search = useSearch();
+  const externalScroll = new URLSearchParams(search).get("scroll");
   const externalScrollConsumedRef = useRef(false);
   useEffect(() => {
     if (externalScroll === null) {
@@ -685,8 +703,12 @@ export function useSettingsController({ availableModels, onMessage, ws, onBack, 
     if (SCROLL_TARGET_RE.test(externalScroll)) {
       document.querySelector(`[data-testid="${externalScroll}"]`)?.scrollIntoView({ block: "start" });
     }
-    navigate(activePath, { replace: true });
-  }, [loading, config, activePath, externalScroll, resolvedRoute, routePage, navigate]);
+    // Other query params (e.g. Session cards `?view=focus`) ride through the replace.
+    const rest = new URLSearchParams(search);
+    rest.delete("scroll");
+    const qs = rest.toString();
+    navigate(qs ? `${activePath}?${qs}` : activePath, { replace: true });
+  }, [loading, config, activePath, externalScroll, search, resolvedRoute, routePage, navigate]);
   // The runtime row + advisory share one navigate-then-scroll affordance.
   const navigateToRuntimePicker = useCallback(() => {
     requestRailNavigate("/settings/pi", "pi-runtime-card");
@@ -883,6 +905,7 @@ export function useSettingsController({ availableModels, onMessage, ws, onBack, 
     setDisableGuard,
     pendingScrollTargetRef,
     requestRailNavigate,
+    requestGuardedNavigate,
     navigateToRuntimePicker,
     compatibility,
     piRuntime,

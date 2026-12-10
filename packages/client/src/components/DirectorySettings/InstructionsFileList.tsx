@@ -68,12 +68,15 @@ export function InstructionsFileList({ entries, scope, activeKey, dirtyKeys, onP
     );
   };
 
+  if (entries.length === 0) return null;
   return (
     <div data-testid="ai-list" className="w-full shrink-0 rounded-lg border border-[var(--border-secondary)] bg-[var(--bg-secondary)] p-1 md:w-[220px]">
-      {scope === "folder" && <div className={GROUP_LABEL}>{i18nT("instructions.inThisFolder", undefined, "In this folder")}</div>}
-      {own.length === 0
-        ? <p className="px-2 py-2 text-[12px] text-[var(--text-secondary)]">{i18nT("instructions.noFiles", undefined, "No instruction files")}</p>
-        : <ul className="flex flex-col gap-0.5">{own.map(row)}</ul>}
+      {own.length > 0 && (
+        <>
+          {scope === "folder" && <div className={GROUP_LABEL}>{i18nT("instructions.inThisFolder", undefined, "In this folder")}</div>}
+          <ul className="flex flex-col gap-0.5">{own.map(row)}</ul>
+        </>
+      )}
       {inherited.length > 0 && (
         <>
           <div className={GROUP_LABEL}>{i18nT("instructions.alsoApplies", undefined, "Also applies")}</div>

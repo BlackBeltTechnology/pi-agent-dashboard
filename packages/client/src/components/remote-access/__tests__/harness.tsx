@@ -1,11 +1,11 @@
 /**
- * Shared harness for the Remote access dialog tests: a URL-routing fetch mock
- * with a call log, and a snapshot-source builder. Test-only.
+ * Shared harness for the Remote access page tests: a URL-routing fetch mock with a call log, a snapshot-source
+ * builder, and `renderPage` (the real `SettingsPanel` opened on `/settings/remote-access`). Test-only.
+ * Specs that use `renderPage` must also `vi.mock` `usePackageOperations` and `useAddonIssues` (see remote-access-page.test).
  */
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { vi } from "vitest";
-import type { RunState } from "../../../lib/remote-access/steps.js";
-import { RemoteAccessDialog } from "../RemoteAccessDialog.js";
+import { SettingsPanel } from "../../settings/SettingsPanel.js";
 
 export interface Sources {
   config?: Record<string, unknown>;
@@ -22,7 +22,7 @@ interface Call {
   body?: unknown;
 }
 
-export const jsonRes = (body: unknown, status = 200) =>
+const jsonRes = (body: unknown, status = 200) =>
   ({
     ok: status < 400,
     status,
@@ -41,9 +41,17 @@ export const reach = (resolved: string, pending = resolved, source = "config") =
   bindHostSource: source,
 });
 
+/** The slice of `GET /api/config` the Settings shell itself needs, so the whole panel renders. */
+const SHELL_BASE = {
+  port: 8000, piPort: 9999, autoStart: true, autoShutdown: true, shutdownIdleSeconds: 300, spawnStrategy: "headless", dashboardName: "",
+  bindHost: "127.0.0.1", devBuildOnReload: false, network: { trustMode: "pair", trustModeOrigin: "operator" },
+  memoryLimits: { maxEventsPerSession: 200, maxStringFieldSize: 4000, maxWsBufferBytes: 4194304 },
+};
+
 export function baseConfig(over: Record<string, unknown> = {}) {
   return {
-    tunnel: { provider: "zrok", mode: "public", zrok: { persistent: true } },
+    ...SHELL_BASE,
+    tunnel: { enabled: false, provider: "zrok", mode: "public", zrok: { persistent: true } },
     pairing: { acceptLanRequests: false },
     trustedNetworks: [],
     auth: { bypassHosts: [] },
@@ -79,6 +87,11 @@ export function mockApi(src: Sources = {}) {
     if (path === "/api/tunnel-status") return jsonRes(state.status);
     if (path === "/api/tunnel-readiness") return jsonRes({ success: true, data: { providers: src.readiness ?? [{ provider: "zrok", state: "disconnected", endpoints: [] }] } });
     if (path === "/api/tunnel/endpoints") return jsonRes({ success: true, data: { endpoints: src.endpoints ?? [] } });
+    if (path === "/api/tunnel/block-events") return jsonRes({ success: true, data: { events: [] } });
+    if (path === "/api/plugins") return jsonRes({ success: true, plugins: [] });
+    if (path === "/api/health") return jsonRes({ ok: true });
+    if (path === "/api/network-interfaces") return jsonRes({ success: true, data: [] });
+    if (path === "/api/paired-devices/revoked") return jsonRes({ success: true, data: [] });
     if (path === "/api/paired-devices") return jsonRes({ success: true, data: [] });
     if (path === "/api/known-servers") return jsonRes({ success: true, data: [], canManage: true });
     if (path === "/api/discover-servers") return jsonRes({ success: true, data: [] });
@@ -87,10 +100,12 @@ export function mockApi(src: Sources = {}) {
   return { calls, state };
 }
 
-export function renderDialog(opts: { run?: RunState | null; onClose?: () => void } = {}) {
-  const onClose = opts.onClose ?? vi.fn();
-  const utils = render(<RemoteAccessDialog onClose={onClose} initialRun={opts.run ?? null} />);
-  return { ...utils, onClose };
+/** Open the real Settings shell on Remote access and wait for the page. */
+export async function renderPage(path = "/settings/remote-access") {
+  window.history.replaceState({}, "", path);
+  const utils = render(<SettingsPanel />);
+  await screen.findByTestId("remote-strip");
+  return utils;
 }
 
 export const READY = (provider: string, state: string, endpoints: unknown[] = []) => ({ provider, state, endpoints });

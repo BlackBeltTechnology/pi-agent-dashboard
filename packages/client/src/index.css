@@ -341,6 +341,32 @@
   border-radius: inherit;
 }
 
+/* Settings / Folder settings scrollers: thin, themed, no arrow buttons.
+   `scrollbar-width` is not inherited, so the class goes on each scroller.
+   Chromium ignores ::-webkit-scrollbar* once `scrollbar-color` applies, so the
+   webkit fallback sits behind @supports not. Theme tokens only.
+   See change: settings-fixes-r2 (D12). */
+.settings-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-secondary) transparent;
+}
+@supports not (scrollbar-color: red blue) {
+  .settings-scroll::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  .settings-scroll::-webkit-scrollbar-button {
+    display: none;
+  }
+  .settings-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .settings-scroll::-webkit-scrollbar-thumb {
+    background: var(--border-secondary);
+    border-radius: 4px;
+  }
+}
+
 /* Host text-control class. Plugins already style `input` / `select` /
    `textarea` with `className="input"` (automation editor, flows input
    wiring); the host never defined it, so they rendered borderless. Tokens

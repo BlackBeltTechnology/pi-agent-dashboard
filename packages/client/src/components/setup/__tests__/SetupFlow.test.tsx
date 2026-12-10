@@ -147,6 +147,30 @@ describe("setup flow", () => {
     expect((screen.getByTestId("setup-continue") as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it("E77: a provider skip and a Pair later are remembered: remount opens at folder, bar stays skipped; a done step clears its skip", async () => {
+    await open("provider");
+    click("setup-skip");
+    await waitFor(() => expect(title()).toBe("Get started 3 of 3 · Project folder"));
+    cleanup();
+    await open();
+    expect(title()).toBe("Get started 3 of 3 · Project folder");
+    expect(screen.getByTestId("setup-skipped-provider")).toBeTruthy();
+    cleanup();
+    server.config.bindHost = "0.0.0.0";
+    await open("phone");
+    click("setup-pair-later");
+    await screen.findByTestId("setup-summary");
+    cleanup();
+    await open();
+    expect(title()).toBe("Get started · Ready");
+    cleanup();
+    // The provider connects: derived state wins and the stored skip is cleared.
+    server.status = [{ id: "anthropic", name: "Anthropic", authenticated: true }];
+    server.models = anthropicModels();
+    await open();
+    await waitFor(() => expect(JSON.parse(localStorage.getItem("pi-dashboard.setup.v1") as string).providerSkipped).toBe(false));
+  });
+
   it("AE76: Default model step: picking a model writes config defaultModel and enables Continue", async () => {
     server.status = [{ id: "anthropic", name: "Anthropic", authenticated: true }];
     server.models = anthropicModels();
@@ -228,6 +252,7 @@ describe("setup flow", () => {
   it("AE78: Pair later goes to Ready with the Phone row unticked and never counted", async () => {
     server.config.bindHost = "0.0.0.0";
     await open("phone");
+    expect(screen.getByTestId("setup-pair-later").textContent).toBe("Pair later in Settings › Security & access › Remote access");
     click("setup-pair-later");
     const summary = await screen.findByTestId("setup-summary");
     const phone = within(summary).getByText("Phone (optional)").closest("li") as HTMLElement;

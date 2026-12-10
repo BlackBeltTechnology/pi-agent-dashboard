@@ -65,6 +65,14 @@ describe("SubagentsSettings", () => {
 		cleanup();
 	});
 
+	// See change: settings-hotfix (test-plan #S9): search jump targets.
+	it("carries the settings-search config keys on its fields", () => {
+		const { container } = renderInPluginContext();
+		const key = (k: string) => container.querySelector(`[data-config-key="${k}"]`);
+		expect(key("inheritContext")?.querySelector('[role="switch"]')).toBeTruthy();
+		expect(key("maxConcurrent")?.querySelector('input[type="number"]')).toBeTruthy();
+	});
+
 	it("renders the toggle checked when inheritContext is true", () => {
 		renderInPluginContext();
 		const checkbox = screen.getByRole("switch");
@@ -165,12 +173,12 @@ describe("SubagentsSettings", () => {
 		expect(writeText.mock.calls[0][0]).toContain("boom");
 	});
 
-	it("shows a plain lead (no internal package name) and an info notice with Open Model roles", () => {
+	it("shows a plain lead (no internal package name) and a warning notice with Open Model roles", () => {
 		const location = memoryLocation({ path: "/settings/plugins/subagents", record: true });
 		renderInPluginContext(undefined, location);
 		expect(document.body.textContent).not.toContain("pi-dashboard-subagents");
 		const notice = screen.getByTestId("subagents-settings-roles-dep");
-		expect(notice.getAttribute("data-tone")).toBe("info");
+		expect(notice.getAttribute("data-tone")).toBe("warning");
 		expect(Array.from(notice.querySelectorAll("code")).map((c) => c.textContent)).toEqual(["@fast", "@fast"]);
 		expect(document.body.querySelector("input[type='checkbox']")).toBeNull();
 		fireEvent.click(screen.getByRole("button", { name: "Open Model roles" }));

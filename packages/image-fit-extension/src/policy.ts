@@ -24,8 +24,21 @@ export interface ImageFitConfig {
   maxEdge: number;
   /** Byte-size threshold; resize fires if exceeded. */
   maxBytes: number;
-  /** webp output quality, 1–100. */
+  /** Output JPEG quality for active/full-resolution images, 1–100. */
   quality: number;
+  /**
+   * Number of most recent images in the outgoing context kept at full
+   * resolution (`maxEdge` / `maxBytes` / `quality`). Older images in the
+   * same context are downscaled to compact JPEG thumbnails (`historyMaxEdge`
+   * / `historyQuality`) so multi-screenshot sessions do not accumulate
+   * tens of megabytes of lossless PNGs across turns. `0` disables history
+   * compaction (every image uses the primary policy).
+   */
+  keepRecentImages: number;
+  /** Long-edge pixel ceiling for compacted older images in context. */
+  historyMaxEdge: number;
+  /** JPEG quality (1–100) for compacted older images in context. */
+  historyQuality: number;
 }
 
 export const DEFAULTS: Readonly<ImageFitConfig> = Object.freeze({
@@ -33,6 +46,9 @@ export const DEFAULTS: Readonly<ImageFitConfig> = Object.freeze({
   maxEdge: 1568,
   maxBytes: 4 * 1024 * 1024, // 4 MiB
   quality: 85,
+  keepRecentImages: 2,
+  historyMaxEdge: 512,
+  historyQuality: 55,
 });
 
 interface ParseRules {
@@ -98,6 +114,35 @@ export function readConfigFromEnv(opts: ReadConfigOptions = {}): ImageFitConfig 
     { min: 1, max: 100 },
     warn,
   );
+  const keepRecentImages = parsePositiveInt(
+    "PI_IMAGE_FIT_KEEP_RECENT",
+    env.PI_IMAGE_FIT_KEEP_RECENT,
+    DEFAULTS.keepRecentImages,
+    { min: 0, max: 1000 },
+    warn,
+  );
+  const historyMaxEdge = parsePositiveInt(
+    "PI_IMAGE_FIT_HISTORY_MAX_EDGE",
+    env.PI_IMAGE_FIT_HISTORY_MAX_EDGE,
+    DEFAULTS.historyMaxEdge,
+    { min: 64, max: 100_000 },
+    warn,
+  );
+  const historyQuality = parsePositiveInt(
+    "PI_IMAGE_FIT_HISTORY_QUALITY",
+    env.PI_IMAGE_FIT_HISTORY_QUALITY,
+    DEFAULTS.historyQuality,
+    { min: 1, max: 100 },
+    warn,
+  );
 
-  return { disabled, maxEdge, maxBytes, quality };
+  return {
+    disabled,
+    maxEdge,
+    maxBytes,
+    quality,
+    keepRecentImages,
+    historyMaxEdge,
+    historyQuality,
+  };
 }

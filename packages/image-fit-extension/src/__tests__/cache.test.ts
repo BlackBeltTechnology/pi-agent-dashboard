@@ -17,7 +17,15 @@ import { fitContextMessages } from "../extension.js";
 import type { ImageFitConfig } from "../policy.js";
 import * as resize from "../resize.js";
 
-const CONFIG: ImageFitConfig = { disabled: false, maxEdge: 1568, maxBytes: 4 * 1024 * 1024, quality: 85 };
+const CONFIG: ImageFitConfig = {
+  disabled: false,
+  maxEdge: 1568,
+  maxBytes: 4 * 1024 * 1024,
+  quality: 85,
+  keepRecentImages: 2,
+  historyMaxEdge: 512,
+  historyQuality: 55,
+};
 const POLICY = { maxEdge: 1568, maxBytes: 4 * 1024 * 1024, quality: 85 };
 
 async function oversizePngB64(w = 2000, h = 1200): Promise<string> {
@@ -250,5 +258,12 @@ describe("content-hash cache across turns (fitContextMessages integration)", () 
     await fitContextMessages([imageMsg(data)], { ...CONFIG, maxEdge: 1568 }, cache);
     await fitContextMessages([imageMsg(data)], { ...CONFIG, maxEdge: 800 }, cache);
     expect(spy).toHaveBeenCalledTimes(2); // distinct keys → two resizes
+  });
+
+  it("E15b: keyFor separates forced outputFormat from adaptive format", () => {
+    const cache = new ContentCache();
+    const adaptive = cache.keyFor("AAAA", "image/png", POLICY);
+    const jpeg = cache.keyFor("AAAA", "image/png", { ...POLICY, outputFormat: "jpeg" });
+    expect(jpeg).not.toBe(adaptive);
   });
 });

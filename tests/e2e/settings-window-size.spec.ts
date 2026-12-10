@@ -3,18 +3,19 @@
  * min(1360px, max(85vw, 1040px)) (inside the 16 px side gaps), height min(88vh, 900px); the page
  * column is 880 px; every built-in rail page fits the window; phone Settings is unchanged.
  * Needs the docker harness (`docker/test-up.sh`).
- * See change: settings-window-viewport-size (test-plan E3-E7, F1-F3).
+ * Folder settings opens in the same window (settings-fixes-r2 D13, E42).
+ * See changes: settings-window-viewport-size (test-plan E3-E7, F1-F3), settings-fixes-r2.
  */
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.js";
-import { byTestId, ensureGitSession, gotoDashboard } from "./helpers/index.js";
+import { byTestId, ensureGitSession, FIXTURE_GIT, gotoDashboard } from "./helpers/index.js";
 
 /** Every built-in rail entry, rail order (packages/client/src/components/settings/pages/registry.ts). */
 const PAGES = [
   "providers", "default-model", "model-proxy",
   "add-ons", "library", "services", "openspec",
   "appearance", "chat", "session-cards", "sessions", "agent-instructions",
-  "security-overview", "remote-access", "devices", "folder-access", "secrets",
+  "security-overview", "remote-access", "folder-access", "secrets",
   "pi", "server", "other-dashboards", "developer",
 ] as const;
 
@@ -120,7 +121,8 @@ test.describe("settings window size", () => {
     const box = await dialog.boundingBox();
     expect(box).not.toBeNull();
     expect(box!.x).toBeGreaterThanOrEqual(280);
-    await expect(dialog.getByTestId("settings-esc-hint")).toHaveText("Esc to close");
+    // settings-hotfix: no Esc hint in the header any more (Esc still closes, below).
+    await expect(dialog.getByTestId("settings-esc-hint")).toHaveCount(0);
 
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.keyboard.press("Escape");
@@ -133,5 +135,18 @@ test.describe("settings window size", () => {
     await expect(page.getByTestId("settings-phone-list")).toBeVisible({ timeout: 30_000 });
     const fits = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
     expect(fits).toBe(true);
+  });
+  // settings-fixes-r2 D13 (E42): Folder settings is the same window as Settings, not a full-screen opaque panel.
+  test("E42: at 1920 × 1080 Folder settings is the 1360 × 900 window, centred, over the visible dashboard", async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await ensureGitSession(page); // pins the fixture folder
+    await gotoDashboard(page, `/folder/${Buffer.from(FIXTURE_GIT).toString("base64url")}/settings/session-cards`);
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByTestId("directory-settings")).toBeVisible({ timeout: 30_000 });
+    const box = await dialog.boundingBox();
+    expect(box, "the Folder settings window is laid out").not.toBeNull();
+    expectSize(box!, 1360, 900);
+    expectCentred(box!, 1920);
+    await expect(page.getByTestId("folder-settings-overlay-underlay")).toBeVisible();
   });
 });

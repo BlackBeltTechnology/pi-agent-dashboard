@@ -750,9 +750,14 @@ A Settings or Folder settings URL that names a retired page id SHALL `replace`-n
 - **THEN** the URL SHALL be replaced with `/folder/<encodedCwd>/settings/agent-instructions`
 
 #### Scenario: Unknown page id replaces the URL
-- **GIVEN** the last Settings page used on this browser is Devices
+- **GIVEN** the last Settings page used on this browser is Remote access
 - **WHEN** a client navigates directly to `/settings/bogus`
-- **THEN** the URL SHALL be replaced with `/settings/devices`
+- **THEN** the URL SHALL be replaced with `/settings/remote-access`
+
+#### Scenario: Old Devices URL redirects to Remote access
+- **WHEN** a client navigates directly to `/settings/devices`
+- **THEN** the URL SHALL be replaced with `/settings/remote-access`, with no `#devices` hash
+- **AND** the Devices section SHALL be scrolled into view through the section scroll target of settings-panel's "Page navigation accepts an optional section scroll target"
 
 ### Requirement: Library tabs are addressed by URL
 

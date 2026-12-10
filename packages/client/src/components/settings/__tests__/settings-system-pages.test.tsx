@@ -63,15 +63,47 @@ describe("19.17 AE17 Server header and 19.34 AE34 Restart lives on System › Se
     expect(screen.getByTestId("settings-header").textContent).toContain("System");
   });
 
-  it("AE34: no Restart in the overlay header; Server ends with a Restart server row, one POST /api/restart", async () => {
+  it("AE34: no Restart in the overlay header; Server opens with the Restart server row, one POST /api/restart", async () => {
     await open("/settings/server");
     const content = await screen.findByTestId("settings-content");
     const btn = await within(content).findByTestId("settings-restart-button");
     expect(within(screen.getByTestId("settings-header")).queryByTestId("settings-restart-button")).toBeNull();
     expect(btn.getAttribute("data-restart-pending")).toBe("false");
     expect(within(content).getByText("Restart server", { selector: "span" })).toBeTruthy();
+    // settings-hotfix 1.6: the Restart section is the first thing on the page, before Ports.
+    const ports = within(content).getByText("Ports");
+    expect(btn.compareDocumentPosition(ports) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.click(btn);
     await waitFor(() => expect(calls.filter((c) => c.url === "/api/restart")).toHaveLength(1));
+  });
+
+  // See change: settings-hotfix (test-plan #H4).
+  it("H4: the first Server section is Restart; no signal means no pending state or dot", async () => {
+    await open("/settings/server");
+    const content = await screen.findByTestId("settings-content");
+    const btn = await within(content).findByTestId("settings-restart-button");
+    const firstSection = content.querySelector("section");
+    expect(firstSection?.contains(btn)).toBe(true);
+    expect(within(firstSection as HTMLElement).getByRole("heading", { name: "Restart" })).toBeTruthy();
+    expect(btn.getAttribute("data-restart-pending")).toBe("false");
+    expect(within(content).queryByTestId("settings-restart-pending-dot")).toBeNull();
+  });
+
+  it("H4: a saved restart-requiring change marks the button pending with the dot", async () => {
+    restartPending = true;
+    await open("/settings/server");
+    const btn = await screen.findByTestId("settings-restart-button");
+    expect(btn.getAttribute("data-restart-pending")).toBe("true");
+    expect(within(btn).getByTestId("settings-restart-pending-dot")).toBeTruthy();
+  });
+
+  it("H4: Developer reads 'Developer' / 'Tools for building pi and its add-ons.' with no banner", async () => {
+    await open("/settings/developer");
+    const content = await screen.findByTestId("settings-content");
+    expect(within(content).getByRole("heading", { name: "Developer", level: 2 })).toBeTruthy();
+    expect(content.textContent).toContain("Tools for building pi and its add-ons.");
+    expect(content.textContent).not.toContain("For development only");
+    expect(content.querySelector("[data-testid=dev-note], [role=note]")).toBeNull();
   });
 
   it("AE34: the pending-restart dot shows on the button when the saved bind host differs", async () => {

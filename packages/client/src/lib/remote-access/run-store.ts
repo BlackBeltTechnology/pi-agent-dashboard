@@ -51,7 +51,7 @@ export function takeFreshRun(now = Date.now()): RunState | null {
   try {
     const s = JSON.parse(raw) as StoredRun;
     if (typeof s.at !== "number" || now - s.at >= RESUME_TTL_MS) return null;
-    if (!["share", "device", "lan", "connect"].includes(s.task)) return null;
+    if (!["share", "mesh", "lan"].includes(s.task)) return null;
     return { task: s.task, branch: s.branch, done: Array.isArray(s.done) ? s.done : [] };
   } catch {
     return null;

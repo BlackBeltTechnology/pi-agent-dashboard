@@ -122,9 +122,16 @@ function forgetFlow(flow: OAuthFlow): void {
   deleteFlow(flow.id);
 }
 
-export type BeginFlowParams = Omit<StartFlowParams, "openInBrowser"> & {
+export type BeginFlowParams = Omit<StartFlowParams, "openInBrowser" | "packageOwner"> & {
   /** Open the first auth URL in the local browser. Default true. */
   openBrowser?: boolean;
+  /**
+   * Package sign-in: `owner` marks the flow package-owned (D17 scrubbing,
+   * http(s)-only links, immediate cancel); `startTimeout: "soft"` answers
+   * after 15 s with the flow still running instead of failing.
+   * See change: settings-fixes-r2 (D14).
+   */
+  packageFlow?: { owner: string; startTimeout?: "soft" };
 };
 
 export type BeginFlowResult =
@@ -139,19 +146,27 @@ export type BeginFlowResult =
  */
 export async function beginFlow(params: BeginFlowParams): Promise<BeginFlowResult> {
   pruneFlows();
-  const { openBrowser = true, ...startParams } = params;
+  const { openBrowser = true, packageFlow, ...startParams } = params;
   let started: StartedFlow | undefined;
   let outcome: StartOutcome = "timeout";
   await queueStart(params.provider, async () => {
     await supersedePendingFlows(params.provider);
     // pi 1.0.0 Sign in with ChatGPT needs `getDeviceId`. See change: update-pi-core-1-0-adopt-apis.
     await loadPiDeviceId();
-    started = startFlow({ ...startParams, ...(openBrowser ? { openInBrowser } : {}) });
+    started = startFlow({
+      ...startParams,
+      ...(openBrowser ? { openInBrowser } : {}),
+      ...(packageFlow ? { packageOwner: packageFlow.owner } : {}),
+    });
     outcome = await awaitStartOutcome(started);
   });
   if (!started) return { ok: false, code: "login_failed", message: "Provider login failed" };
 
   const flow = (started as StartedFlow).flow;
+  if (outcome === "timeout" && packageFlow?.startTimeout === "soft") {
+    // The flow keeps running; the client polls for its prompt.
+    return { ok: true, flow };
+  }
   if (outcome === "timeout") {
     forgetFlow(flow);
     return { ok: false, code: "start_timeout", message: "Provider did not respond" };

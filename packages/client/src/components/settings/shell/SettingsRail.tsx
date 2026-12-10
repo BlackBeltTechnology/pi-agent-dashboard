@@ -3,6 +3,7 @@ import { mdiCheckCircle, mdiChevronDown, mdiChevronRight } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import { type ReactNode, useEffect, useRef } from "react";
 import { useI18n } from "../../../lib/i18n/i18n.js";
+import { writeSetupMemory } from "../../setup/setup-memory.js";
 import { useGetStarted } from "../../setup/useGetStarted.js";
 import type { SharedCatalogue } from "../../setup/useSetupState.js";
 import { SCROLL_FADE_STYLE } from "../kit/index.js";
@@ -125,7 +126,7 @@ export function SettingsRail({ model, activeKey, dirtyPages, search, searching, 
       data-testid="settings-nav-rail"
       aria-label={t("common.settings", undefined, "Settings")}
       style={SCROLL_FADE_STYLE}
-      className="shrink-0 w-56 flex flex-col gap-2 overflow-y-auto border-r border-[var(--border-primary)] p-2 pt-0 pb-10"
+      className="shrink-0 w-56 flex flex-col gap-2 overflow-y-auto settings-scroll border-r border-[var(--border-primary)] p-2 pt-0 pb-10"
     >
       {/* Search stays pinned while the list scrolls (the active item may sit deep in Add-on
           settings), so the window's first focus is always visible. See change: settings-plugin-page-placement-seam. */}
@@ -138,13 +139,16 @@ export function SettingsRail({ model, activeKey, dirtyPages, search, searching, 
         <button
           type="button"
           data-testid="nav-get-started"
-          onClick={() => onNavigate(getStarted.path)}
+          onClick={() => {
+            if (getStarted.skipped) writeSetupMemory({ dismissed: false });
+            onNavigate(getStarted.path);
+          }}
           className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-sm ${RAIL_ITEM} ${RAIL_IDLE}`}
         >
           <Icon path={mdiCheckCircle} size={0.65} aria-hidden className="shrink-0 text-[var(--severity-info-fg)]" />
-          <span className="truncate">{t("settings.getStarted", undefined, "Get started")}</span>
+          <span className="truncate">{getStarted.skipped ? t("settings.runSetupAgain", undefined, "Run setup again") : t("settings.getStarted", undefined, "Get started")}</span>
           <span className="flex-1" />
-          <SettingsStatusPill tone="info" testId="nav-get-started-count">{`${getStarted.done} of ${getStarted.total}`}</SettingsStatusPill>
+          {!getStarted.skipped && <SettingsStatusPill tone="info" testId="nav-get-started-count">{`${getStarted.done} of ${getStarted.total}`}</SettingsStatusPill>}
         </button>
       )}
       {searching ? null : (

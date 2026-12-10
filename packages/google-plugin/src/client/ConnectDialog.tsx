@@ -429,7 +429,7 @@ export function ConnectDialog({ intent, state, audience = null, onClose, onRefre
           </fieldset>
         )}
         {noClientOffered && (
-          <SettingsNotice tone="info" testId="google-no-client">
+          <SettingsNotice tone="warning" testId="google-no-client">
             {t("noClient", undefined, "Signing in through pi-dashboard.dev is not available on this dashboard. Add your organisation's own sign-in under Advanced: organisation sign-in.")}
           </SettingsNotice>
         )}
@@ -562,7 +562,7 @@ export function ConnectDialog({ intent, state, audience = null, onClose, onRefre
     );
   } else {
     body = (
-      <SettingsNotice tone="info" role="alert" testId="google-local-required">
+      <SettingsNotice tone="warning" role="alert" testId="google-local-required">
         {t(
           "localRequired",
           { email: account?.email ?? "" },

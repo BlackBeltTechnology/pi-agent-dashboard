@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Router } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
 import { anthropicModels, type FakeServer, installServer, resetSetupEnv, setEnv } from "../setup/__tests__/setup-fixtures.js";
+import { clearSetupMemory } from "../setup/setup-memory.js";
 import { LandingPage, resetSetupSkip } from "../shell/LandingPage.js";
 
 vi.mock("../settings/ProviderAuthSection.js", () => ({ ProviderAuthSection: () => null }));
@@ -33,6 +34,7 @@ beforeEach(() => {
   navigate.mockReset();
   phone = false;
   resetSetupSkip();
+  clearSetupMemory();
   setEnv();
   server = installServer();
 });
@@ -84,22 +86,40 @@ describe("LandingPage start page", () => {
     expect(screen.getByTestId("setup-retest")).toBeTruthy();
   });
 
-  it("AF27: Skip setup hides the setup for this visit only; a new visit shows it again", async () => {
-    const stored = JSON.stringify({ ...window.localStorage });
+  it("AF27/E75: Skip setup is remembered on this device: a new visit keeps it hidden; /setup and ?setup= still show it; fresh storage shows it", async () => {
     renderAt();
     fireEvent.click(await screen.findByTestId("setup-skip-all"));
     expect(screen.queryByTestId("setup-page")).toBeNull();
     expect(screen.queryByText("Welcome to pi-dashboard")).toBeNull();
-    // Leaving to a session and back (remount) keeps it hidden for the visit...
-    cleanup();
-    renderAt();
-    await waitFor(() => expect(screen.queryByTestId("setup-page")).toBeNull());
-    // ...a reload is a new visit.
+    expect(JSON.parse(window.localStorage.getItem("pi-dashboard.setup.v1") as string).dismissed).toBe(true);
+    // A reload / new tab (new visit, remount) stays hidden.
     cleanup();
     resetSetupSkip();
     renderAt();
+    await waitFor(() => expect(screen.queryByTestId("setup-page")).toBeNull());
+    cleanup();
+    renderAt("/setup");
     expect(await screen.findByTestId("setup-welcome")).toBeTruthy();
-    expect(JSON.stringify({ ...window.localStorage })).toBe(stored); // nothing remembered
+    cleanup();
+    renderAt("/?setup=welcome");
+    expect(await screen.findByTestId("setup-welcome")).toBeTruthy();
+    // Fresh storage shows it again.
+    cleanup();
+    clearSetupMemory();
+    renderAt();
+    expect(await screen.findByTestId("setup-welcome")).toBeTruthy();
+  });
+
+  it("E76: after a skip, a phone at / does not redirect to /setup on a new visit", async () => {
+    phone = true;
+    renderAt();
+    fireEvent.click(await screen.findByTestId("setup-skip-all"));
+    cleanup();
+    navigate.mockReset();
+    resetSetupSkip();
+    renderAt();
+    await screen.findByText("Select a session to get started");
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it("AF29: after Finish the start page shows the normal view without setup content", async () => {

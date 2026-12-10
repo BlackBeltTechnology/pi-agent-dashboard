@@ -2593,6 +2593,7 @@ export function createBrowserGateway(
               sessionId: msg.sessionId,
               role: (msg as any).role,
               modelId: (msg as any).modelId,
+              ...((msg as any).preset !== undefined && { preset: (msg as any).preset }),
             });
             break;
           }
@@ -2609,6 +2610,7 @@ export function createBrowserGateway(
               type: "role_preset_save",
               sessionId: msg.sessionId,
               presetName: (msg as any).presetName,
+              ...((msg as any).fromPreset !== undefined && { fromPreset: (msg as any).fromPreset }),
             });
             break;
           }

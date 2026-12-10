@@ -71,6 +71,8 @@ export type FieldContract = {
   /** Extra `data-*` attributes for the error element (e.g. the wizard step that fixes it). */
   errorAttrs?: Record<`data-${string}`, string>;
   disabled?: boolean;
+  /** Search jump target: rendered as `data-config-key` on the field root (absent → no attribute). See change: settings-hotfix. */
+  configKey?: string;
 };
 
 /** True when a hint should render and be referenced by aria-describedby. */
@@ -113,6 +115,7 @@ export function FieldShell({
   testIds,
   errorAttrs,
   disabled,
+  configKey,
   stacked,
   control,
 }: FieldContract & {
@@ -131,7 +134,7 @@ export function FieldShell({
     stateLabel ??
     (state === "changed" ? t("settingsField.changed", undefined, "Changed") : t("settingsField.default", undefined, "Default"));
   return (
-    <div className={disabled ? "opacity-50" : ""}>
+    <div className={disabled ? "opacity-50" : ""} data-config-key={configKey}>
       <div className={stacked ? "" : "flex flex-wrap items-center justify-between gap-x-3 gap-y-1"}>
         {/* A <span>, not a <div>: `label.closest("div")` is the row that also holds the control. */}
         <span className={`flex flex-wrap items-center gap-x-1.5 gap-y-1 min-w-0 ${stacked ? "mb-1" : ""}`}>

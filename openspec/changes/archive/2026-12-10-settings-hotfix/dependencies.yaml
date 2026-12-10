@@ -1,0 +1,18 @@
+# Changes that must ship before this one. Each entry: `- change: <name>` with an optional `reason: <why>`.
+# settings-window-viewport-size already shipped (archived as 2026-12-09-settings-window-viewport-size); the settings-panel window
+#   block here is rebased on its archived version, so it no longer blocks this change.
+blocked_by: []
+# Changes the dashboard may infer a dependency on that are NOT one (suppresses the inferred edge). Plain change names.
+# add-ticket-boardui: shares session-card-section-visibility, but only adds plugin-side visibility reads; the preview fix here is independent.
+# harden-http-auth-boundaries: both MODIFY settings-panel "Trusted Networks section on Security tab". This hotfix lands first and renames it
+#   to "... on Remote access" with no info callouts; harden-http-auth-boundaries must rebase its delta on the renamed requirement, and also its
+#   trusted-networks 'Access settings show the migration banner' block (moved into Remote access › Devices, operator origin as a muted line).
+#   It declares blocked_by: settings-hotfix.
+# add-voice-assistant-dashboard-plugin: both MODIFY settings-panel "Settings page-id registry contract". This hotfix lands first (retires
+#   `devices`); add-voice must rebase its stale id list on this change's version. It declares blocked_by: settings-hotfix.
+not_blocked_by:
+  - add-ticket-boardui
+  - harden-http-auth-boundaries
+  - add-voice-assistant-dashboard-plugin
+# Changes that are related but impose no order (plain change names).
+related: []

@@ -70,8 +70,9 @@ Every former header control SHALL remain functional and reachable from the sideb
 
 #### Scenario: Remote access item opens the existing dialog
 - **WHEN** the user opens the connection chip and activates the Remote access item
-- **THEN** the menu SHALL close, the Remote access dialog SHALL open on its landing view exactly as the former row-1 Remote access button did, and focus SHALL move into the dialog
-- **AND** closing the dialog SHALL return focus to the connection chip that opened it when that chip is still visible, otherwise to a visible connection chip
+- **THEN** the menu SHALL close, Settings SHALL open on Security & access › Remote access (the page that replaces the retired Remote access dialog), and focus SHALL move into Settings
+- **AND** no Remote access dialog SHALL open
+- **AND** closing Settings SHALL return focus to the connection chip that opened it when that chip is still visible, otherwise to a visible connection chip
 
 #### Scenario: Access items are reachable by keyboard
 - **GIVEN** the connection menu is open with an installable PWA

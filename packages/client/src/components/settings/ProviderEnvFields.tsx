@@ -373,9 +373,9 @@ export function ProviderEnvFields({ providerId, stored, refusal, onChange, endpo
   // ── Render ─────────────────────────────────────────────────────────────
   if (found === null) {
     return (
-      <SettingsNotice tone="info" testId="env-detecting">
+      <p role="status" data-testid="env-detecting" className="text-xs text-[var(--text-muted)]">
         {i18nT("providerEnv.detecting", undefined, "Checking this host…")}
-      </SettingsNotice>
+      </p>
     );
   }
 

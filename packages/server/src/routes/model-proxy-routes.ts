@@ -41,6 +41,7 @@ export interface ModelProxyRouteDeps {
 export interface ProxyModel {
   id: string;
   provider: string;
+  baseUrl?: string;
   contextWindow?: number;
   maxTokens?: number;
   reasoning?: boolean;
@@ -58,7 +59,7 @@ export interface ModelProxyRegistry {
    * fix-and-prefer-model-proxy-resolution.
    */
   firstAvailable(preferred: string[]): Promise<ProxyModel | null>;
-  getApiKeyAndHeaders(model: ProxyModel, signal?: AbortSignal): Promise<{ apiKey: string; headers: Record<string, string> }>;
+  getApiKeyAndHeaders(model: ProxyModel, signal?: AbortSignal): Promise<{ apiKey: string; headers: Record<string, string>; baseUrl?: string }>;
 }
 
 /** Outcome of resolving a requested label to a registry model. */
@@ -369,7 +370,8 @@ async function runCompletion<B extends CompletionBody>(
   }
 
   const events = streamSimple({
-    model,
+    // A provider-returned endpoint applies to a COPY of the model, never the registry's object.
+    model: creds.baseUrl ? { ...model, baseUrl: creds.baseUrl } : model,
     messages: upstream.messages,
     ...(upstream.system ? { system: upstream.system } : {}),
     ...(upstream.tools ? { tools: upstream.tools } : {}),
