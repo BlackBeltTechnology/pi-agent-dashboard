@@ -8,6 +8,7 @@ import { useUiPrimitive } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { withUiPrimitiveProvider } from "@blackbelt-technology/dashboard-plugin-runtime/test-support";
 import type { UiOAuthFlowViewProps } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/ui-primitives.js";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { ComponentType } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { OAuthFlowView } from "../components/settings/OAuthFlowView.js";
 import { createHostPrimitiveRegistry } from "../lib/plugins/host-primitives.js";
@@ -59,8 +60,14 @@ describe("ui:oauth-flow primitive (E31)", () => {
     expect(container.innerHTML).toBe("");
   });
 
-  it("is registered under ui:oauth-flow at client startup (createHostPrimitiveRegistry, used by main.tsx)", () => {
-    expect(createHostPrimitiveRegistry()._impls.get("ui:oauth-flow")).toBe(OAuthFlowView);
+  it("is registered under ui:oauth-flow at client startup (createHostPrimitiveRegistry, used by main.tsx)", async () => {
+    // The host registers a lazy wrapper (keeps the flow view off the entry chunk; settings-fixes-r2), so assert the
+    // registered primitive renders the OAuthFlowView UI rather than comparing function identity.
+    const Registered = createHostPrimitiveRegistry()._impls.get("ui:oauth-flow") as ComponentType<UiOAuthFlowViewProps>;
+    expect(Registered).toBeTypeOf("function");
+    render(<Registered flow={manualFlow} onSendInput={vi.fn(async () => {})} onCancel={vi.fn()} />);
+    expect(await screen.findByRole("link", { name: /example\.test\/authorize/ })).toBeTruthy();
+    expect(await screen.findByLabelText("Paste the code")).toBeTruthy();
   });
 });
 

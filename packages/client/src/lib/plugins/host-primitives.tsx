@@ -38,20 +38,20 @@ import { ZoomControls } from "@blackbelt-technology/pi-dashboard-client-utils/Zo
 import type {
   UiActionListMenuState,
   UiConfirmDialogProps,
+  UiOAuthFlowViewProps,
   UiThinkingBlockProps,
   UiToolCallStepProps,
 } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/ui-primitives.js";
 // Adding a key in shared/ui-primitives.ts requires adding a registration here.
 import { UI_PRIMITIVE_KEYS } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/ui-primitives.js";
 import type React from "react";
-import { useContext } from "react";
+import { lazy, Suspense, useContext } from "react";
 import { ThinkingBlock } from "../../components/chat/ThinkingBlock.js";
 import { ToolCallStep } from "../../components/chat/ToolCallStep.js";
 import { MarkdownContent } from "../../components/preview/MarkdownContent.js";
 import { LogBlock } from "../../components/primitives/LogBlock.js";
 import { PathPickerDialog } from "../../components/primitives/PathPickerDialog.js";
 import { ElapsedBadge } from "../../components/session/ElapsedBadge.js";
-import { OAuthFlowView } from "../../components/settings/OAuthFlowView.js";
 import { makeToolContext } from "../../components/tool-renderers/make-tool-context.js";
 import { ChatViewPrimitive } from "./chat-view-primitive.js";
 import { ModelSelectorPrimitive, ThinkingLevelSelectorPrimitive } from "./shell-primitives.js";
@@ -109,6 +109,15 @@ const ThinkingBlockPrimitive: React.FC<UiThinkingBlockProps> = (props) => (
 // See change: externalize-flows-and-subagents (D6).
 const useActionListMenu = (): UiActionListMenuState | undefined => useContext(ActionListMenuContext) ?? undefined;
 
+// `oauthFlow` renders only inside plugin settings sections (already lazy), so the flow view loads on demand and stays
+// off the entry chunk (mdi-chunk-size cap). See change: settings-fixes-r2.
+const LazyOAuthFlowView = lazy(() => import("../../components/settings/OAuthFlowView.js").then((m) => ({ default: m.OAuthFlowView })));
+const OAuthFlowViewPrimitive = (props: UiOAuthFlowViewProps) => (
+  <Suspense fallback={null}>
+    <LazyOAuthFlowView {...props} />
+  </Suspense>
+);
+
 /** Build the registry with every `UI_PRIMITIVE_KEYS` entry registered. No parameters. */
 export function createHostPrimitiveRegistry(): UiPrimitiveRegistry {
   const registry = createUiPrimitiveRegistry();
@@ -127,7 +136,7 @@ export function createHostPrimitiveRegistry(): UiPrimitiveRegistry {
   registerUiPrimitive(registry, UI_PRIMITIVE_KEYS.logBlock, LogBlock);
   // Generic OAuth sign-in flow body for plugin settings sections.
   // See change: expose-plugin-credential-and-oauth-seams (D6).
-  registerUiPrimitive(registry, UI_PRIMITIVE_KEYS.oauthFlow, OAuthFlowView);
+  registerUiPrimitive(registry, UI_PRIMITIVE_KEYS.oauthFlow, OAuthFlowViewPrimitive);
   // Folder picker for plugin settings (transient input; soft hook only).
   // See change: improve-kb-settings-sources-and-search.
   registerUiPrimitive(registry, UI_PRIMITIVE_KEYS.pathPicker, PathPickerDialog);
