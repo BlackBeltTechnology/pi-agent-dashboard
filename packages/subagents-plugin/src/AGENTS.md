@@ -4,6 +4,8 @@ Files in this directory. One row per source file.
 
 | File | Purpose |
 |------|---------|
+| `__tests__/event-reducer.copy-on-write.test.ts` | COW lifecycle, retained snapshots, callback/re-entry isolation, baseline full states and scoped map-work checks; 200 seeds per generated property; structural guard: no direct `toolCalls.set/delete/clear`, `next.toolCalls =` only in `writeToolCalls`/`seedRunningToolCall`. Lives here (asserts REAL subagents slice); fixtures stay in `packages/client/src/lib/__tests__/fixtures/`. |
+| `__tests__/__snapshots__/event-reducer.copy-on-write.test.ts.snap` | Reviewed eager-reducer complete-state fixtures for mixed text/thinking/read/Agent bursts in live and replay modes. |
 | `__tests__/heap-budget.test.ts` | `subagentHeapBudget` table: maxConcurrent 2..8 vs 512 MB ceiling, unlimited (0) warns, nonsense inert. Moved from shared `config-heap-limits.test.ts` (#E16). See change: move-subagents-to-plugin (9.3). |
 | `__tests__/producer-floor.test.ts` | #F6: real manifest `requires` declares producer `>=0.7.0`; runtime `runRequirementProbesFor` lists 0.6.0 as `<name> >=0.7.0` in `missingRequirements`, 0.7.0 nothing. Shell surfaces display it; plugin renders no notice. See change: move-subagents-to-plugin. |
 | `__tests__/subagent-types.test.ts` | `readLiveTail` cap/clear, `countSteps`, `readSubagentDetails`, `setSubagentState` dual-index + no-shrink, `applyLiveBlockPiece` append/dup/gap/closed. Moved from shared. See change: move-subagents-to-plugin (9.3). |

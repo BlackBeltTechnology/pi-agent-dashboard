@@ -2165,6 +2165,7 @@ export const zhCNCatalog: Record<string, string> = {
   "gateway.title": "网关",
   "preview.denial.admittedCheckOnly": "一次性许可只放行了这次检查，而不是整个流或文档。",
   "preview.denial.allowedButRefused": "访问已被允许，但仍无法读取该文件。",
+  "preview.denial.allowedButMissing": "访问已被允许，但此路径下没有文件。",
   "preview.denial.allowedElsewhere": "“仅允许一次”已放行此文件夹中的另一个文件。“始终允许”可覆盖多个文件。",
   "preview.denial.askAgain": "再次询问",
   "preview.denial.askForAccess": "请求访问",

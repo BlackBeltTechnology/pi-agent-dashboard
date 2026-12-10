@@ -6,3 +6,5 @@ The ONE gate every body-emitting file-read site routes through; before it each o
 `ContainmentDecision.real` = decided real path (allow: layer/grant/re-eval real; refusal: `resolved`). Remedy subject derived from the real target. `reEvaluate` returns real path or `null`. See change: close-local-listener-and-egress-gaps.
 
 `evaluateContainment` opt `action:"write"` = write gate: layer ② (checkout widening) skipped via `isAllowedReal({skipCheckoutRoots})`; grant layer = `grantedWriteSubjects()` with `allowMissing` (answers before any stat; route 404s); denial + `holdDenial` carry `action:"write"`; `reEvaluate` mode-specific (allow-once subject = transient write grant, never persisted). Absent/`read` = byte-identical to before. Doc: a grant has a MODE; only a write grant admits a text-doc write at `file-routes:write`. See change: fix-file-link-editor-routing.
+
+`allowed-but-missing` outcome: allow verdict + re-eval refused + target ENOENT inside the answered (realpath) subject (`missingUnderAnswer`) → names absence instead of `allowed-but-refused`; client copy `preview.denial.allowedButMissing`, no Settings pointer.

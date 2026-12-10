@@ -25,6 +25,7 @@ pi puts every installed skill (name, description, path) into the system prompt o
   - **Controls.** The `skills.enabled` toggle, pinned-skill chips picked from the global skills the server already enumerates, and the hint switch.
   - **Notices.** "new sessions only", static precedence text (project file, env var, load cwd), a notice when the server env sets `PI_CONTEXT_MANAGER_SKILLS`, and a notice when the context manager extension is not installed.
   - **Write route.** Fixed path; merges only the `skills` object into `~/.pi/dashboard/context_manager.json`; never touches the kernel's `enabled` or other keys.
+- Docs: mobile-sharing-settings/settings-pi-library.mdx (Skill search section on the Library settings page).
 - **Mockup.** `mockups/2026-12-10-skill-search-settings` (in this change), with the UX plan in `mockups/ui-plan.md`; accepted 2026-12-10.
 - **Status.** `/context status` reports the skills feature state, catalogue size, pinned count and hint setting.
 - **No BREAKING changes.** Default `skills.enabled: false` keeps today's full index.
