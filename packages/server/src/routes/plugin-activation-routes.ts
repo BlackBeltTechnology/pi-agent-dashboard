@@ -326,6 +326,8 @@ export function registerPluginActivationRoutes(
           requires: m.requires ?? null,
           dependsOn: m.dependsOn ?? [],
           dependents,
+          // Validated settings-search entries (plain text for the client index). See change: settings-hotfix.
+          ...(m.searchEntries ? { searchEntries: m.searchEntries } : {}),
           status: status ?? null,
         };
       });

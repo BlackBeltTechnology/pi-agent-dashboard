@@ -74,7 +74,7 @@ async function createSameNameVariables(
 
 function DoneCallout({ done, onGoToVariables }: { done: Done; onGoToVariables?: () => void }) {
   return (
-    <Callout tone="info" icon={mdiCheckCircleOutline} role="status" testId="vault-import-done">
+    <Callout tone="success" icon={mdiCheckCircleOutline} role="status" testId="vault-import-done">
       <strong>{i18nT("vault.imported", { count: done.count }, "Imported {count} account(s). Remember to delete the original files.")}</strong>
       {done.created.length > 0 && (
         <p className="mt-1" data-testid="vault-import-created">

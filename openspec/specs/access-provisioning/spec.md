@@ -253,12 +253,12 @@ A grantable line whose real-path directory holds an entry named `.git` or `.pi` 
 
 ### Requirement: Remote-access goals are handed off to the remote-access wizard
 
-Remote goals (`lan`, `internet`, `device`) SHALL be shown as actions that open the Remote access dialog on its landing and name the task to choose there. Provisioning SHALL NOT write trusted networks, allowed origins or pairing state. Each goal's outcome SHALL be `handed-off`.
+Remote goals (`lan`, `internet`, `device`) SHALL be shown as actions that open Settings › Security & access › Remote access with the matching way in expanded: `lan` the "On my Wi-Fi" card, `internet` the "Anyone with the link" card, `device` the Devices section's "Pair a device". No Remote access dialog SHALL open. Provisioning SHALL NOT write trusted networks, allowed origins or pairing state. Each goal's outcome SHALL be `handed-off`.
 
 #### Scenario: A LAN goal opens Remote access
 
 - **WHEN** the operator activates the `lan` goal's action
-- **THEN** the Remote access dialog SHALL open on its landing and the provisioning dialog SHALL name "Allow devices on my network" as the task to choose
+- **THEN** Settings › Security & access › Remote access SHALL open with the "On my Wi-Fi" card expanded
 - **AND** the trusted-network configuration SHALL be unchanged by provisioning
 
 ### Requirement: Reasons are bounded and inert

@@ -1,6 +1,5 @@
 // System › Developer: tools for people who build pi or its add-ons. See change: redesign-settings-ux-and-onboarding (task 14.3).
 
-import { SettingsNotice } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { mdiFlask } from "@mdi/js";
 import { t as i18nT, useI18n } from "../../../lib/i18n/i18n.js";
 import { useShowTestFixtures } from "../../../lib/state/test-fixtures-pref.js";
@@ -20,12 +19,6 @@ export function DeveloperPage() {
   const fixtures = pluginRows.filter((r) => isTestFixturePlugin(r));
   return (
     <>
-      <div className="mb-4">
-        <SettingsNotice tone="warning" testId="dev-note">
-          <strong>{t("settings.devOnly", undefined, "For development only.")}</strong>{" "}
-          {t("settings.devOnlyBody", undefined, "Leave these off unless you are working on pi or an add-on.")}
-        </SettingsNotice>
-      </div>
       <Section title={t("settings.devBuild", undefined, "Build")} testId="dev-build">
         <RowSwitch
           label={t("settings.devBuildOnReloadRow", undefined, "Rebuild when pi reloads")}

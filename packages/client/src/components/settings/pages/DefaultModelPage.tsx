@@ -6,7 +6,6 @@ import { t as i18nT, useI18n } from "../../../lib/i18n/i18n.js";
 import { roleDefaultView } from "../../../lib/roles/useRolesSnapshot.js";
 import { Advanced, Section as KitSection, Row } from "../kit/index.js";
 import { ModelSelector } from "../ModelSelector.js";
-import { ThinkingLevelSelector } from "../ThinkingLevelSelector.js";
 import { EmbeddedPluginSections, EmbeddedPluginSwitches, useEmbeddedSwitchCount } from "./EmbeddedPluginSections.js";
 import { useConfigPage } from "./page-context.js";
 
@@ -29,6 +28,10 @@ export function DefaultModelPage() {
   const view = rolesSnapshot.liveRows ? roleDefaultView(config.defaultModel, rolesSnapshot.liveRows) : null;
   const preset = rolesSnapshot.activePreset;
   const presetName = preset ? <span className="font-medium text-[var(--text-primary)]">{preset}</span> : null;
+  // Selector level: a stored level wins; a role default with none shows the role's level tagged "role"
+  // (none when unknown, never `off`); no model → locked to `off`. Written values are unchanged.
+  const level = locked ? "off" : config.defaultThinkingLevel || (roleView ? roleView.level : "off") || undefined;
+  const levelTag = !locked && !config.defaultThinkingLevel && roleView?.level ? i18nT("settings.defaultModelRoleTag", undefined, "role") : undefined;
   const refLabels = {
     noModel: i18nT("common.noModelAssigned", undefined, "No model assigned"),
     thinking: i18nT("common.roleRefThinking", undefined, "thinking"),
@@ -46,29 +49,17 @@ export function DefaultModelPage() {
           keyName="defaultModel"
           help={i18nT("settings.hint.defaultModel", undefined, "Applied only to brand-new sessions. A resumed session keeps the model it was started with. Leave empty to use pi's own default.")}
         >
-          <ModelSelector current={config.defaultModel || undefined} models={defaultModelOptions} allowRoles onSelect={pick} />
-        </Row>
-        <Row
-          label={t("settings.thinkingLevel", undefined, "Thinking level")}
-          testId="thinking"
-          keyName="defaultThinkingLevel"
-          help={t("settings.thinkingLevelHelp", undefined, "How hard the model thinks before it answers.")}
-        >
-          {roleView ? (
-            <ThinkingLevelSelector
-              current={config.defaultThinkingLevel || roleView.level}
-              placeholder={i18nT("settings.defaultModelRoleTag", undefined, "role")}
-              tag={!config.defaultThinkingLevel && roleView.level ? i18nT("settings.defaultModelRoleTag", undefined, "role") : undefined}
-              supportedLevels={selected?.supportedThinkingLevels}
-              onSelect={(v) => update((c) => { c.defaultThinkingLevel = v; })}
-            />
-          ) : (
-            <ThinkingLevelSelector
-              current={config.defaultThinkingLevel || "off"}
-              supportedLevels={locked ? ["off"] : selected?.supportedThinkingLevels}
-              onSelect={(v) => { if (!locked) update((c) => { c.defaultThinkingLevel = v; }); }}
-            />
-          )}
+          <ModelSelector
+            current={config.defaultModel || undefined}
+            models={defaultModelOptions}
+            allowRoles
+            onSelect={pick}
+            level={level}
+            levelPlaceholder=""
+            levelTag={levelTag}
+            supportedLevels={locked ? ["off"] : selected?.supportedThinkingLevels}
+            onSelectLevel={(v) => { if (!locked) update((c) => { c.defaultThinkingLevel = v; }); }}
+          />
         </Row>
         {/* Catalogue states render beside the control: the selector trigger is disabled while its list is
             empty, so an in-picker state would be unreachable. See change: settings-default-model-without-session. */}
@@ -87,15 +78,7 @@ export function DefaultModelPage() {
             {i18nT("settings.piMirrorFailed", { error: piMirror.error ?? "error" }, `Saved, but pi's own default model could not be updated (${piMirror.error ?? "error"}). Use "Apply dashboard default to pi" on Settings → pi → pi settings.`)}
           </p>
         )}
-        {/* Follow hint / dangling notice for an `@role` default. Roles API absent → nothing. */}
-        {view?.model && (
-          <p className="flex flex-wrap items-center gap-1 text-[12px] text-[var(--text-secondary)]" data-testid="default-model-follows">
-            <span>{i18nT("settings.defaultModelFollows", undefined, "Follows")}</span>
-            <RoleRef role={`@${view.role}`} model={view.model} labels={refLabels} />
-            {presetName && <span>{i18nT("settings.defaultModelInPreset", undefined, "in preset")} {presetName}.</span>}
-            <span>{i18nT("settings.defaultModelFollowsTail", undefined, "Switching preset changes the model for the next new session.")}</span>
-          </p>
-        )}
+        {/* Unresolved `@role` default → warning. Roles API absent → nothing. The selector's role-ref display is the only statement of what a role resolves to. */}
         {view && !view.model && (
           <p className="flex flex-wrap items-center gap-1 text-[12px] text-[var(--severity-warning-fg)]" data-testid="default-model-dangling">
             <RoleRef role={`@${view.role}`} labels={refLabels} />

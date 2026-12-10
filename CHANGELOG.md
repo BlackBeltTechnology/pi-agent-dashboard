@@ -22,6 +22,9 @@ see [`docs/release-process.md`](docs/release-process.md).
 - `minimatch` raised to `^11.0.9` in `shared` and `extension` (pi's version, GHSA fixes); an `enabledModels` pattern minimatch rejects now counts as no match instead of throwing. (update-pi-core-1-8-adopt-apis)
 - `pi-agent-browser` is no longer in the recommended extensions; install the CLI with `npm install -g agent-browser && agent-browser install`. Migration: remove `npm:pi-agent-browser` from `packages` in `~/.pi/agent/settings.json` (keep it if the bridge is disabled or `PI_DASHBOARD_BROWSER_TOOL=off`). The new tool does not support Windows yet.
 
+- **Settings restructure (settings-hotfix).** Settings UI reorganised; existing behaviour kept. Plugins can declare `searchEntries` in `pi-dashboard-plugin` (`label`, optional `configKey`, `keywords`) to appear in Settings search and jump to a field via `configKey` on the shared `settings-fields` components. Roles: `role_set` / `roles:set` accept optional `preset` (writes a non-active stored preset alone); `roles:preset-save` accepts optional `fromPreset` (copy a stored preset; refuses existing names).
+- **Upgrade: run `npm run reload` after upgrading.** Pi sessions keep the old bridge until reload. Old bridge ignores `preset` (non-active-tab edit lands in live roles and the active preset) and `fromPreset` (`+` copies live roles and can overwrite an existing name).
+
 ### Fixed
 
 - AgentControl wait card: a running agent row with a long title (an agent's full description) now truncates with a tooltip instead of overflowing the card and adding a horizontal scrollbar.

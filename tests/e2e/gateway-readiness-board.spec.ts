@@ -169,11 +169,11 @@ test.describe("gateway readiness board", () => {
     await expect(page.getByTestId("gateway-readiness-tailscale-label")).toHaveText("Connected", { timeout: 15_000 });
   });
 
-  // F2 — the Remote access landing does not poll. The load-bearing one: a leaked
+  // F2 — the Remote access page does not poll with no card expanded. The load-bearing one: a leaked
   // timer keeps spawning ~4 subprocesses server-side every 5s for the life of
   // the page. The dialog reads readiness once on open; only a provider-dependent
   // step (or the Gateway page) polls. See change: add-remote-access-wizard.
-  test("F2: the Remote access landing reads readiness once and then stays silent", async ({ page }) => {
+  test("F2: the Remote access page reads readiness once and then stays silent", async ({ page }) => {
     await stubTunnelStatus(page, { status: "active", url: "https://x.shares.zrok.io", serverOs: "linux" });
     const readiness = await stubReadiness(page, BOARD);
     await gotoDashboard(page);
@@ -182,7 +182,7 @@ test.describe("gateway readiness board", () => {
     await page.waitForTimeout(1_000);
     const afterOpen = readiness.count();
 
-    // Three intervals' worth of silence on the landing.
+    // Three intervals' worth of silence on the page (no card expanded, Advanced closed).
     await page.waitForTimeout(15_000);
     expect(readiness.count()).toBe(afterOpen);
   });

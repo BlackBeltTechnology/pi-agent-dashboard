@@ -305,6 +305,27 @@ describe("E5: inbound message dispatch — one row per accepted message type", (
     expect(sentTypes()).toEqual(["roles_list"]);
   });
 
+  it("role_set forwards preset; absent stays absent (settings-hotfix D3)", async () => {
+    await run({ type: "role_set", role: "fast", modelId: "m", preset: "Proxy" });
+    expect(h.pi.events.emit).toHaveBeenCalledWith("roles:set", expect.objectContaining({ preset: "Proxy" }));
+    h.pi.events.emit.mockClear();
+    await run({ type: "role_set", role: "fast", modelId: "m" });
+    const d = h.pi.events.emit.mock.calls.find((c: any[]) => c[0] === "roles:set")![1];
+    expect("preset" in d).toBe(false);
+  });
+
+  it("role_preset_save forwards fromPreset; absent stays absent (settings-hotfix D3)", async () => {
+    await run({ type: "role_preset_save", presetName: "N", fromPreset: "Proxy" });
+    expect(h.pi.events.emit).toHaveBeenCalledWith(
+      "roles:preset-save",
+      expect.objectContaining({ name: "N", fromPreset: "Proxy" }),
+    );
+    h.pi.events.emit.mockClear();
+    await run({ type: "role_preset_save", presetName: "N" });
+    const d = h.pi.events.emit.mock.calls.find((c: any[]) => c[0] === "roles:preset-save")![1];
+    expect("fromPreset" in d).toBe(false);
+  });
+
   it("request_roles replies with roles_list", async () => {
     await run({ type: "request_roles" });
     expect(sentTypes()).toEqual(["roles_list"]);

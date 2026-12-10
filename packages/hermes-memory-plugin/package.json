@@ -56,7 +56,32 @@
       "piExtensions": [
         "pi-hermes-memory"
       ]
-    }
+    },
+    "searchEntries": [
+      {
+        "label": "Memory mode",
+        "configKey": "memoryMode"
+      },
+      {
+        "label": "Policy style",
+        "configKey": "memoryPolicyStyle"
+      },
+      {
+        "label": "MEMORY.md limit",
+        "configKey": "memoryCharLimit"
+      },
+      {
+        "label": "Enable background learning",
+        "configKey": "reviewEnabled",
+        "keywords": [
+          "review"
+        ]
+      },
+      {
+        "label": "Turns between reviews",
+        "configKey": "nudgeInterval"
+      }
+    ]
   },
   "peerDependencies": {
     "fastify": "^5.0.0",

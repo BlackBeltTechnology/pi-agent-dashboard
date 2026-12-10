@@ -176,7 +176,7 @@ function AudienceDecision({
   const internal = decision.detected === "internal";
   const org = decision.org ?? t("autoOrgFallback", undefined, "its organization");
   return (
-    <SettingsNotice tone="info" testId="google-setup-audience">
+    <div data-testid="google-setup-audience" className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-3 text-[13px] text-[var(--text-primary)]">
       <div className="flex flex-col gap-2">
         <strong>{t("autoAudienceTitle", undefined, "Who will sign in to this app?")}</strong>
         <span>
@@ -203,7 +203,7 @@ function AudienceDecision({
           </button>
         </span>
       </div>
-    </SettingsNotice>
+    </div>
   );
 }
 
@@ -227,7 +227,7 @@ function LinksDecision({
   };
   const valid = Object.keys(errors).length === 0;
   return (
-    <SettingsNotice tone="info" testId="google-setup-links">
+    <div data-testid="google-setup-links" className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-3 text-[13px] text-[var(--text-primary)]">
       <div className="flex flex-col gap-2">
         <strong>{t("autoLinksTitle", undefined, "Links for Google's consent screen")}</strong>
         <span>
@@ -283,7 +283,7 @@ function LinksDecision({
           </button>
         </span>
       </div>
-    </SettingsNotice>
+    </div>
   );
 }
 
@@ -395,7 +395,7 @@ function useReportTerminal(view: SetupRunView | null, onFinished: (v: SetupRunVi
 function CheckpointNotice({ kind, busy, onSignedIn }: { kind: CheckpointKind; busy: boolean; onSignedIn: () => void }) {
   const t = useT();
   return (
-    <SettingsNotice tone="info" testId="google-setup-checkpoint">
+    <SettingsNotice tone="warning" testId="google-setup-checkpoint">
       <div className="flex flex-col gap-2" data-kind={kind}>
         <span>{t(CHECKPOINT_KEY[kind], undefined, CHECKPOINT_EN[CHECKPOINT_KEY[kind]])}</span>
         {kind === "sign_in" && (
@@ -421,7 +421,7 @@ function EndNotice({ state }: { state: SetupRunState }) {
   }
   if (state !== "cancelled") return null;
   return (
-    <SettingsNotice tone="info" testId="google-setup-cancelled">
+    <SettingsNotice tone="warning" testId="google-setup-cancelled">
       {t("autoCancelled", undefined, "Automatic setup was cancelled. Anything it already created in Google Cloud is kept.")}
     </SettingsNotice>
   );
@@ -673,7 +673,7 @@ export interface AutoSetupSectionProps {
 function RemoteNote() {
   const t = useT();
   return (
-    <SettingsNotice tone="info" testId="google-setup-remote">
+    <SettingsNotice tone="warning" testId="google-setup-remote">
       {t(
         "autoRemoteNote",
         undefined,

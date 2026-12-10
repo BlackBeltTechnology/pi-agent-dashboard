@@ -133,14 +133,14 @@ describe("SettingsPanel → TrustedNetworksSection wire-up (tasks 3.2, 3.5)", ()
  * zero TrustedNetworksSection occurrences inside the General tab block.
  */
 describe("SettingsPanel source layout (task 3.6)", () => {
-  // The Devices redesign composes the section's parts itself (the network list with suggestions, the
+  // The Remote access page composes the section's parts itself (the network list with suggestions, the
   // block-event banner, the unreachable advisory) instead of mounting `<TrustedNetworksSection>`.
-  it("the trusted-networks parts are composed once, on the Devices page", async () => {
+  it("the trusted-networks parts are composed once, in the On my Wi-Fi card", async () => {
     const fs = await import("node:fs");
     const path = await import("node:path");
     const { fileURLToPath } = await import("node:url");
     const here = path.dirname(fileURLToPath(import.meta.url));
-    const panelPath = path.resolve(here, "../components/settings/pages/DevicesPage.tsx");
+    const panelPath = path.resolve(here, "../components/settings/pages/WifiTrustRows.tsx");
     const source = fs.readFileSync(panelPath, "utf-8");
 
     // The retired monolith is not mounted; its parts are, once each.

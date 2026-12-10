@@ -97,14 +97,16 @@ const sentTo = (method: string, prefix: string) => calls.filter((c) => c.method 
 const menu = async (row: HTMLElement) => { fireEvent.click(within(row).getByRole("button", { name: /more|actions|menu/i })); };
 
 describe("AE93 Stop asking on Folder access", () => {
-  it("AE93: Where starts on the project, Global warns, Start shows the countdown at 15:00", async () => {
+  it("AE93: Where starts on the project, Every folder warns, Start shows the countdown at 15:00", async () => {
     await open();
-    const where = (await screen.findByLabelText("Where")) as HTMLSelectElement;
-    await waitFor(() => expect(where.value).toBe(DASH));
-    expect(within(where).getByText("Only pi-agent-dashboard")).toBeTruthy();
-    fireEvent.change(where, { target: { value: "\u0000global" } });
+    const where = await screen.findByTestId("yolo-where");
+    await waitFor(() => expect(where.textContent).toContain("pi-agent-dashboard"));
+    fireEvent.click(where);
+    expect(screen.getAllByTestId("yolo-where-option")[0].getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByTestId("yolo-where-every"));
     expect(screen.getByTestId("yolo-start-note").textContent).toContain("Every folder pi can reach stops asking until the time ends.");
-    fireEvent.change(where, { target: { value: DASH } });
+    fireEvent.click(where);
+    fireEvent.click(screen.getAllByTestId("yolo-where-option")[0]);
     fireEvent.click(screen.getByTestId("yolo-go"));
     const row = await screen.findByTestId("yolo-running");
     expect(row.textContent).toContain("Not asking in pi-agent-dashboard");
@@ -115,7 +117,7 @@ describe("AE93 Stop asking on Folder access", () => {
   });
   it("AE93: Stop now ends it and the start controls return", async () => {
     await open();
-    await waitFor(() => expect((screen.getByLabelText("Where") as HTMLSelectElement).value).toBe(DASH));
+    await waitFor(() => expect(screen.getByTestId("yolo-where").textContent).toContain("pi-agent-dashboard"));
     fireEvent.click(screen.getByTestId("yolo-go"));
     fireEvent.click(await screen.findByTestId("yolo-stop"));
     await waitFor(() => expect(screen.queryByTestId("yolo-running")).toBeNull());

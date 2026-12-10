@@ -223,6 +223,15 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
         },
         "dependsOn": [
             "mcp-client"
+        ],
+        "searchEntries": [
+            {
+                "label": "iMCP server path",
+                "configKey": "imcpServerPath",
+                "keywords": [
+                    "imcp"
+                ]
+            }
         ]
     },
     claims: [
@@ -329,7 +338,36 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
             "piExtensions": [
                 "context-mode"
             ]
-        }
+        },
+        "searchEntries": [
+            {
+                "label": "Search window (ms)",
+                "configKey": "search.windowMs"
+            },
+            {
+                "label": "Search soft cap",
+                "configKey": "search.maxResultsAfter"
+            },
+            {
+                "label": "Search hard block",
+                "configKey": "search.blockAfter"
+            },
+            {
+                "label": "Strict fetch",
+                "configKey": "fetch.strict"
+            },
+            {
+                "label": "Data directory",
+                "configKey": "storage.dir"
+            },
+            {
+                "label": "Time zone",
+                "configKey": "locale.timeZone",
+                "keywords": [
+                    "tz"
+                ]
+            }
+        ]
     },
     claims: [
       { pluginId: "context-mode-settings", priority: 100, slot: "settings-section", tab: "general", Component: lazyClaim(() => import("../../../context-mode-settings-plugin/src/client/ContextModeSettings"), "ContextModeSettings") },
@@ -652,7 +690,32 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
             "piExtensions": [
                 "pi-hermes-memory"
             ]
-        }
+        },
+        "searchEntries": [
+            {
+                "label": "Memory mode",
+                "configKey": "memoryMode"
+            },
+            {
+                "label": "Policy style",
+                "configKey": "memoryPolicyStyle"
+            },
+            {
+                "label": "MEMORY.md limit",
+                "configKey": "memoryCharLimit"
+            },
+            {
+                "label": "Enable background learning",
+                "configKey": "reviewEnabled",
+                "keywords": [
+                    "review"
+                ]
+            },
+            {
+                "label": "Turns between reviews",
+                "configKey": "nudgeInterval"
+            }
+        ]
     },
     claims: [
       { pluginId: "hermes-memory", priority: 100, slot: "settings-section", tab: "general", Component: HermesMemorySettings },
@@ -941,6 +1004,24 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
             {
                 "pattern": "/api/plugins/subagents/",
                 "reason": "per-subagent stop + heap-ceiling read behind the dashboard card / settings field; UI-only"
+            }
+        ],
+        "searchEntries": [
+            {
+                "label": "Share the parent conversation",
+                "configKey": "inheritContext",
+                "keywords": [
+                    "inherit"
+                ]
+            },
+            {
+                "label": "Max parallel subagents",
+                "configKey": "maxConcurrent",
+                "keywords": [
+                    "concurrency",
+                    "parallel",
+                    "queue"
+                ]
             }
         ],
         "toolCallCategories": [
@@ -1559,7 +1640,28 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
         "bridge": "./src/bridge/index.ts",
         "configSchema": "./configSchema.json",
         "defaultEnabled": false,
-        "i18nCatalog": "catalog"
+        "i18nCatalog": "catalog",
+        "searchEntries": [
+            {
+                "label": "Relay connections",
+                "configKey": "relayEnabled",
+                "keywords": [
+                    "chrome",
+                    "playwright"
+                ]
+            },
+            {
+                "label": "Disconnect when idle",
+                "configKey": "idleDisconnectMinutes",
+                "keywords": [
+                    "timeout"
+                ]
+            },
+            {
+                "label": "Live view",
+                "configKey": "openLiveViewOnConnect"
+            }
+        ]
     },
     claims: [
       { pluginId: "browser", priority: 500, slot: "settings-section", Component: lazyClaim(() => import("../../../browser-plugin/src/client/BrowserSettings"), "BrowserSettings") },
@@ -1589,7 +1691,29 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
         "client": "./src/client.tsx",
         "server": "./src/server/index.ts",
         "configSchema": "./configSchema.json",
-        "i18nCatalog": "catalog"
+        "i18nCatalog": "catalog",
+        "searchEntries": [
+            {
+                "label": "Check quotas",
+                "configKey": "enableQuota"
+            },
+            {
+                "label": "Retry failed checks",
+                "configKey": "retryEnable"
+            },
+            {
+                "label": "Max retries",
+                "configKey": "retryMaxAttempts"
+            },
+            {
+                "label": "First wait",
+                "configKey": "retryBaseDelay"
+            },
+            {
+                "label": "Longest wait",
+                "configKey": "retryMaxDelay"
+            }
+        ]
     },
     claims: [
       { pluginId: "quota", priority: 600, slot: "composer-context-group", Component: QuotaWidget },

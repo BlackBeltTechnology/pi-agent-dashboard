@@ -1,12 +1,14 @@
 /**
  * Folder access › Stop asking (YOLO): "Where" + "For how long" + Start, or, while running, ONE row
  * "Not asking in <folder>" with start/end times, the countdown pill and Stop now. No way to add time.
- * Folder settings passes `fixedCwd`: no Where select, applies to that folder only. YOLO always ends by
+ * Folder settings passes `fixedCwd`: no Where picker, applies to that folder only. YOLO always ends by
  * itself (<= 1 hour); sudo and other folders still ask.
+ * "Where" is a picker button + menu over today's roots ladder, then "Every folder" (unscoped); see change: settings-hotfix (5.4).
  * See change: redesign-settings-ux-and-onboarding (task 13.4, spec access-settings-tab, mock 2026-12-01-settings-folder-access).
  */
-import { mdiTimerSandEmpty } from "@mdi/js";
-import { useEffect, useState } from "react";
+import { mdiCheck, mdiChevronDown, mdiTimerSandEmpty } from "@mdi/js";
+import { Icon } from "@mdi/react";
+import { useEffect, useRef, useState } from "react";
 import { activateYolo, endYolo, fetchYoloRoots } from "../../../lib/access-grants/access-prompts-api.js";
 import { remainingMs, yoloStatus } from "../../../lib/access-grants/yolo-status.js";
 import { t as i18nT } from "../../../lib/i18n/i18n.js";
@@ -19,6 +21,47 @@ import { leafName } from "./FolderAccessData.js";
 const GLOBAL = "\u0000global";
 const durationLabel = (m: number) => (m % 60 === 0 ? (m === 60 ? "1 hour" : `${m / 60} hours`) : `${m} min`);
 const clock = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+
+/** "Where": a button showing the chosen folder; its menu lists today's roots (answer order) then "Every folder". */
+function WherePicker({ roots, chosen, disabled, onChoose }: { roots: string[]; chosen: string; disabled: boolean; onChoose: (v: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const out = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", out);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", out); document.removeEventListener("keydown", esc); };
+  }, [open]);
+  const label = chosen === "" ? i18nT("settings.stopAskingSection.chooseWhere", undefined, "Choose where")
+    : chosen === GLOBAL ? i18nT("settings.stopAskingSection.everyFolder", undefined, "Every folder")
+    : leafName(chosen);
+  const item = "flex min-h-[32px] w-full items-center gap-2 px-3 text-left text-[13px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]";
+  const check = (on: boolean) => <span className="inline-flex w-4 shrink-0 justify-center" aria-hidden>{on && <Icon path={mdiCheck} size={0.6} />}</span>;
+  const pick = (v: string) => { setOpen(false); onChoose(v); };
+  return (
+    <span ref={ref} className="relative inline-flex">
+      <button type="button" data-testid="yolo-where" aria-label={`${i18nT("settings.stopAskingSection.where", undefined, "Where")}: ${label}`} aria-haspopup="menu" aria-expanded={open}
+        disabled={disabled} onClick={() => setOpen(!open)} className={`${CONTROL} inline-flex w-44 items-center justify-between gap-2 text-left`}>
+        <span className="truncate">{label}</span>
+        <Icon path={mdiChevronDown} size={0.7} aria-hidden className="shrink-0" />
+      </button>
+      {open && (
+        <span role="menu" aria-label={i18nT("settings.stopAskingSection.where", undefined, "Where")} data-testid="yolo-where-menu" className="absolute left-0 top-full z-40 mt-1 flex min-w-full flex-col rounded-md border border-[var(--border-primary)] bg-[var(--bg-tertiary)] py-1 shadow-lg">
+          {roots.map((r) => (
+            <button key={r} type="button" role="menuitemradio" aria-checked={chosen === r} data-testid="yolo-where-option" data-path={r} className={item} onClick={() => pick(r)}>
+              {check(chosen === r)}<span className="truncate">{leafName(r)}</span>
+            </button>
+          ))}
+          <button type="button" role="menuitemradio" aria-checked={chosen === GLOBAL} data-testid="yolo-where-every" className={item} onClick={() => pick(GLOBAL)}>
+            {check(chosen === GLOBAL)}<span>{i18nT("settings.stopAskingSection.everyFolder", undefined, "Every folder")}</span>
+          </button>
+        </span>
+      )}
+    </span>
+  );
+}
 
 export function StopAskingSection({ base, fixedCwd, durations, available }: {
   /** Folder whose ladder of roots is offered (the selected session's cwd in Settings). */
@@ -91,11 +134,7 @@ export function StopAskingSection({ base, fixedCwd, durations, available }: {
       ) : (
         <Row label="Stop asking for a while" testId="yolo-start" note={note} noteTone={isGlobal ? "warning" : "muted"}>
           {!fixedCwd && (
-            <select aria-label={i18nT("settings.stopAskingSection.where", undefined, "Where")} data-testid="yolo-where" className={`${CONTROL} w-44`} disabled={!available || busy} value={chosen} onChange={(e) => setWhere(e.target.value)}>
-              {roots.length === 0 && <option value="">{i18nT("settings.stopAskingSection.chooseWhere", undefined, "Choose where")}</option>}
-              {roots.map((r) => <option key={r} value={r}>{`Only ${leafName(r)}`}</option>)}
-              <option value={GLOBAL}>{i18nT("settings.stopAskingSection.global", undefined, "Global")}</option>
-            </select>
+            <WherePicker roots={roots} chosen={chosen} disabled={!available || busy} onChoose={setWhere} />
           )}
           <select aria-label={i18nT("settings.stopAskingSection.forHowLong", undefined, "For how long")} data-testid="yolo-length" className={`${CONTROL} w-28`} disabled={!available || busy} value={length} onChange={(e) => setMinutes(Number(e.target.value))}>
             {durations.map((m) => <option key={m} value={m}>{durationLabel(m)}</option>)}

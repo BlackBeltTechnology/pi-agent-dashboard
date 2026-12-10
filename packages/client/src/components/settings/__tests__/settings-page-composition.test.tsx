@@ -77,6 +77,9 @@ function mockFetchConfig() {
     if (pluginsFixture && url === "/api/plugins") {
       return Promise.resolve({ ok: true, json: () => Promise.resolve({ success: true, plugins: pluginsFixture }) });
     }
+    if (piSettingsFixture && url === "/api/pi-settings") {
+      return Promise.resolve({ ok: true, headers: new Headers({ "content-type": "application/json" }), json: () => Promise.resolve(piSettingsFixture) });
+    }
     if (url === "/api/config" && !options?.method) {
       return Promise.resolve({ ok: true, json: () => Promise.resolve({ success: true, data: mockConfig }) });
     }
@@ -92,6 +95,7 @@ function mockFetchConfig() {
 // row hidden — the pre-change rendering).
 let healthFixture: Record<string, unknown> | null = null;
 let pluginsFixture: Array<Record<string, unknown>> | null = null;
+let piSettingsFixture: Record<string, unknown> | null = null;
 
 const HEALTHY_COMPATIBILITY = {
   minimum: "0.78.0",
@@ -166,7 +170,10 @@ describe("settings page composition", () => {
     global.fetch = mockFetchConfig();
   });
 
-  afterEach(() => cleanup());
+  afterEach(() => {
+    cleanup();
+    piSettingsFixture = null;
+  });
 
   // test-plan #F5
   it("renders the App name on Appearance and not on Sessions", async () => {
@@ -289,6 +296,45 @@ describe("settings page composition", () => {
     const card = screen.getByTestId("default-model-card");
     expect(card.contains(screen.getByTestId("default-model"))).toBe(true);
     expect(card.innerHTML).not.toMatch(/--severity-info-/);
+  });
+
+  // See change: settings-hotfix (test-plan #I2): no info-tone notices inside Settings.
+  it("I2: Sessions › Retry has no info notice; its HelpTip holds the explanation", async () => {
+    render(<SettingsPanel />);
+    await waitFor(() => screen.getByTestId("appearance-theme-section"));
+    gotoPage("Sessions");
+    await screen.findByTestId("retry-enabled-toggle");
+    const retry = screen.getByTestId("retry-settings-section");
+    const content = screen.getByTestId("settings-content");
+    expect(content.innerHTML).not.toMatch(/--severity-info-/);
+    fireEvent.click(retry.querySelector("[data-testid=settings-help]") as HTMLElement);
+    expect(screen.getByTestId("settings-help-tip").textContent).toMatch(/pi tries again after short-lived provider errors/);
+  });
+
+  it("I2: pi › Updates and privacy has no info notice, no empty row and no doubled divider", async () => {
+    piSettingsFixture = {
+      success: true,
+      settings: { collapseChangelog: true },
+      raw: '{"collapseChangelog":true}',
+      etag: "etag-1",
+      themes: ["dark", "light", "system"],
+      legacyCredentials: [],
+    };
+    render(<SettingsPanel />);
+    await waitFor(() => screen.getByTestId("appearance-theme-section"));
+    gotoPage("pi");
+    const card = await screen.findByTestId("pi-settings-category-updates");
+    const content = screen.getByTestId("settings-content");
+    expect(content.innerHTML).not.toMatch(/--severity-info-/);
+    expect(screen.queryByTestId("pi-settings-attribution-note")).toBeNull();
+    const changelog = within(card).getByTestId("pi-settings-row-collapseChangelog");
+    const rows = Array.from(changelog.parentElement?.children ?? []);
+    for (const r of rows) expect((r.textContent ?? "").trim(), "empty row").not.toBe("");
+    const idx = rows.indexOf(changelog);
+    if (idx > 0) expect((rows[idx - 1].textContent ?? "").trim().length).toBeGreaterThan(0);
+    for (let i = 1; i < rows.length; i++) {
+      expect(rows[i].tagName === "HR" && rows[i - 1].tagName === "HR", "adjacent dividers").toBe(false);
+    }
   });
 
   // test-plan #F4

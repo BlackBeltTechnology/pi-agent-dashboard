@@ -76,3 +76,5 @@ See change: fix-archive-fold-key-and-filter-chips.
 - Accordion compact: no Group-by row (`!isCompact` on the collapsed-row condition); compact-empty count = header `<button data-testid=folder-compact-count-<cwd>>` (sibling of the name link, `aria-label` `1 session`/`N sessions`, `--text-secondary`, `stopPropagation`, `activateFolder` only). `folder-compact-row-*` is gone.
 - Tests: `SessionList.remove-from-sidebar.test.tsx`, `SessionList.accordion.test.tsx` (count), `SessionList.card-blocks.test.tsx` (Focus × chip), `SessionList.focus-render-count.test.tsx`.
 
+
+- settings-hotfix: optional `previewInitStatus` prop (Settings preview only) fixes the folder init status; folder-git wrapper carries `data-card-part`. See change: settings-hotfix.

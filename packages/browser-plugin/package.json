@@ -74,6 +74,27 @@
         "labelComponent": "BrowserTabLabel",
         "pathPrefix": "browser"
       }
+    ],
+    "searchEntries": [
+      {
+        "label": "Relay connections",
+        "configKey": "relayEnabled",
+        "keywords": [
+          "chrome",
+          "playwright"
+        ]
+      },
+      {
+        "label": "Disconnect when idle",
+        "configKey": "idleDisconnectMinutes",
+        "keywords": [
+          "timeout"
+        ]
+      },
+      {
+        "label": "Live view",
+        "configKey": "openLiveViewOnConnect"
+      }
     ]
   },
   "peerDependencies": {

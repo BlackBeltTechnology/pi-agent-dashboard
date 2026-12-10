@@ -5,3 +5,5 @@ Inset titled panel wrapper grouping session-card sections (OPENSPEC, WORKSPACE, 
 Legend `⋯` menu removed (`menu` prop and `SubcardLegendMenu` gone); section options are VIEW items of the session actions menu. See change: add-session-actions-flyout.
 
 - Legend is `text-[11px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]`, overhang `-top-2` (was 12 px `-top-1.5`; was 9 px tertiary before that); same tokens as `SLOT_PILL_LEGEND`, pinned by a parity test. Panel `mt-2.5 px-2 pt-2.5 pb-1.5` (was `mt-1.5 py-1.5`) so the legend clears the content and the element above. See change: retro-ux-plugin-settings-forms. See change: fix-slot-pill-legend-and-stale-overflow.
+
+- settings-hotfix: optional `part` prop → `data-card-part` (Session cards preview outline). See change: settings-hotfix.

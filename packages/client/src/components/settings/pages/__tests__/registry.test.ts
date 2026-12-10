@@ -9,8 +9,8 @@ import { buildRailModel } from "../../shell/rail-model.js";
 import { computeAddonSettingsPages } from "../addon-pages.js";
 import { SETTINGS_PAGE_COMPONENTS } from "../page-components.js";
 import {
-  DEFAULT_SETTINGS_PAGE, LAST_PAGE_STORAGE_KEY, readLastSettingsPage, resolveSettingsRoute,
-  SETTINGS_GROUPS, SETTINGS_PAGE_ALIASES, SETTINGS_PAGES, settingsPath, writeLastSettingsPage,
+  DEFAULT_SETTINGS_PAGE, LAST_PAGE_STORAGE_KEY, lastSettingsPageScroll, readLastSettingsPage, resolveSettingsRoute,
+  SETTINGS_ALIAS_SCROLL, SETTINGS_GROUPS, SETTINGS_PAGE_ALIASES, SETTINGS_PAGES, settingsPath, writeLastSettingsPage,
 } from "../registry.js";
 
 const tr = (_k: string, _p: unknown, fallback: string) => fallback;
@@ -28,7 +28,7 @@ describe("19.1 AE1 rail groups and order", () => {
     expect(labels("models")).toEqual(["Providers", "Default model & roles", "Model proxy"]);
     expect(labels("extend")).toEqual(["Add-ons", "Library", "Services", "OpenSpec"]);
     expect(labels("workspace")).toEqual(["Appearance", "Chat", "Session cards", "Sessions", "Agent instructions"]);
-    expect(labels("security")).toEqual(["Overview", "Remote access", "Devices", "Folder access", "Secrets"]);
+    expect(labels("security")).toEqual(["Overview", "Remote access", "Folder access", "Secrets"]);
     expect(labels("system")).toEqual(["pi", "Server", "Other dashboards", "Developer"]);
   });
   it("labels no group or page General", () => {
@@ -53,8 +53,9 @@ describe("19.3 AE3 canonical and legacy settings URLs", () => {
     ["vault", undefined, "/settings/secrets"],
     ["pi-settings", undefined, "/settings/pi"],
     ["instructions", undefined, "/settings/agent-instructions"],
-    ["network", undefined, "/settings/devices"],
-    ["pairing", undefined, "/settings/devices"],
+    ["network", undefined, "/settings/remote-access"],
+    ["pairing", undefined, "/settings/remote-access"],
+    ["devices", undefined, "/settings/remote-access"],
     ["advanced", undefined, "/settings/developer"],
     ["packages", undefined, "/settings/add-ons"],
     ["extensions", undefined, "/settings/add-ons"],
@@ -88,15 +89,17 @@ describe("19.3 AE3 canonical and legacy settings URLs", () => {
 
 describe("19.4 AE4 resolution order", () => {
   it("(a) a valid page wins over a stray ?tab (no replace)", () => {
-    expect(resolveSettingsRoute("devices")).toEqual({ page: "devices", sub: null });
+    expect(resolveSettingsRoute("remote-access")).toEqual({ page: "remote-access", sub: null });
+    // `devices` is only a legacy alias now.
+    expect(resolveSettingsRoute("devices")).toEqual({ page: "remote-access", sub: null });
   });
   it("(b) legacy ?tab=security resolves to Overview", () => {
     expect(resolveSettingsRoute("security")).toEqual({ page: "security-overview", sub: null });
   });
   it("(c)/(d) an unknown id resolves to null; the caller opens the last page used, else Providers", () => {
     expect(resolveSettingsRoute("bogus")).toBeNull();
-    writeLastSettingsPage({ page: "devices", sub: null });
-    expect(readLastSettingsPage()).toBe("devices");
+    writeLastSettingsPage({ page: "remote-access", sub: null });
+    expect(readLastSettingsPage()).toBe("remote-access");
     window.localStorage.clear();
     expect(readLastSettingsPage()).toBe(DEFAULT_SETTINGS_PAGE);
     expect(DEFAULT_SETTINGS_PAGE).toBe("providers");
@@ -105,7 +108,8 @@ describe("19.4 AE4 resolution order", () => {
 
 describe("19.5 AE5 last page used", () => {
   it.each([
-    ["devices", "devices"],
+    ["devices", "remote-access"],
+    ["remote-access", "remote-access"],
     ["bogus", "providers"],
     ["", "providers"],
     ["plugins/../x", "providers"],
@@ -116,6 +120,23 @@ describe("19.5 AE5 last page used", () => {
     window.localStorage.setItem(LAST_PAGE_STORAGE_KEY, stored);
     expect(readLastSettingsPage()).toBe(expected);
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe("devices alias lands on its section (settings-hotfix 9.5/9.6)", () => {
+  it("devices and pairing carry the Devices scroll target; network does not", () => {
+    expect(SETTINGS_ALIAS_SCROLL).toEqual({ devices: "remote-devices", pairing: "remote-devices" });
+  });
+  it("a remembered devices page asks for the Devices section; any other value does not", () => {
+    window.localStorage.setItem(LAST_PAGE_STORAGE_KEY, "devices");
+    expect(lastSettingsPageScroll()).toBe("remote-devices");
+    window.localStorage.setItem(LAST_PAGE_STORAGE_KEY, "constructor");
+    expect(lastSettingsPageScroll()).toBeUndefined();
+    window.localStorage.setItem(LAST_PAGE_STORAGE_KEY, "chat");
+    expect(lastSettingsPageScroll()).toBeUndefined();
+  });
+  it("no page id is devices", () => {
+    expect(SETTINGS_PAGES.map((p) => p.id)).not.toContain("devices" as never);
   });
 });
 

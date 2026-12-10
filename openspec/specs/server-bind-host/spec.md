@@ -147,7 +147,7 @@ The bind host the predicate evaluates MUST be the host the server actually resol
 - **GIVEN** `resolvedBindHost` is `127.0.0.1`
 - **AND** config.json now sets `bindHost` to `0.0.0.0` with no overriding flag or environment variable, so `pendingBindHost` is `0.0.0.0`
 - **AND** `auth.bypassHosts` contains `192.168.1.0/24`
-- **WHEN** the Devices › Advanced trusted list renders
+- **WHEN** the On my Wi-Fi trusted list renders
 - **THEN** the advisory SHALL NOT be displayed
 - **AND** the System › Server "Restart server" control SHALL indicate a pending restart
 
@@ -198,22 +198,22 @@ The bind host the predicate evaluates MUST be the host the server actually resol
 
 ### Requirement: Reachability advisory in the Trusted Networks section
 
-When the bind reachability predicate reports at least one unreachable trusted entry, the trusted list under Security & access › Devices › Advanced (headed "Hosts that skip sign-in" in legacy mode, "Networks that may ask to join" in pair mode) MUST display an advisory stating that the dashboard is not listening on an interface that can serve those entries. The advisory SHALL be advisory only: it SHALL NOT alter request-guard behavior and SHALL NOT allow or deny any request differently.
+When the bind reachability predicate reports at least one unreachable trusted entry, the trusted list in the expanded "On my Wi-Fi" card of Security & access › Remote access (headed "Hosts that skip sign-in" in legacy mode, "Networks that may ask to join" in pair mode) MUST display an advisory stating that the dashboard is not listening on an interface that can serve those entries. The advisory SHALL be advisory only: it SHALL NOT alter request-guard behavior and SHALL NOT allow or deny any request differently.
 
 #### Scenario: Advisory shown for an unreachable trusted network
 - **GIVEN** the loaded config has `bindHost` `127.0.0.1` and `auth.bypassHosts` containing `192.168.1.0/24`
-- **WHEN** the user opens Security & access › Devices
-- **THEN** the Devices › Advanced trusted list SHALL display the reachability advisory
+- **WHEN** the user opens Security & access › Remote access and expands "On my Wi-Fi"
+- **THEN** the On my Wi-Fi trusted list SHALL display the reachability advisory
 - **AND** the advisory SHALL name the unreachable entry
 
 #### Scenario: Advisory hidden when every trusted entry is reachable
 - **GIVEN** the loaded config has `bindHost` `0.0.0.0` and `auth.bypassHosts` containing `192.168.1.0/24`
-- **WHEN** the user opens Security & access › Devices
+- **WHEN** the user opens Security & access › Remote access and expands "On my Wi-Fi"
 - **THEN** the reachability advisory SHALL NOT be displayed
 
 #### Scenario: Advisory appears immediately on adding an unreachable entry
 - **GIVEN** the loaded config has `bindHost` `127.0.0.1` and no trusted entries
-- **WHEN** the user adds `192.168.1.0/24` via the Devices › Advanced trusted list
+- **WHEN** the user adds `192.168.1.0/24` via the On my Wi-Fi trusted list
 - **THEN** the reachability advisory SHALL appear without requiring a Save
 
 #### Scenario: Inline remediation sets bindHost in the draft
@@ -233,7 +233,7 @@ When the bind reachability predicate reports at least one unreachable trusted en
 #### Scenario: Advisory and block-event banner coexist
 - **GIVEN** the bind host is `10.0.0.5` and `auth.bypassHosts` contains `192.168.1.0/24`
 - **AND** a denial has been recorded for a peer at `10.0.0.9`
-- **WHEN** the Devices › Advanced trusted list renders
+- **WHEN** the On my Wi-Fi trusted list renders
 - **THEN** both the reachability advisory and the block-event trust banner SHALL be displayed
 - **AND** the advisory SHALL be rendered first
 
@@ -241,7 +241,7 @@ When the bind reachability predicate reports at least one unreachable trusted en
 - **GIVEN** the reachability advisory is displayed
 - **WHEN** the user activates the "Who can connect" link
 - **THEN** the app SHALL navigate to `/settings/server`
-- **AND** unsaved edits on the Devices page SHALL be preserved
+- **AND** unsaved edits on the Remote access page SHALL be preserved
 
 #### Scenario: Advisory states the restart requirement
 - **WHEN** the reachability advisory is displayed
@@ -315,20 +315,21 @@ The server SHALL publish a top-level `reachability` object `{ resolvedBindHost, 
 
 ### Requirement: Pending restart shows on the Server Restart control
 
-Whenever `pendingBindHost` differs from `resolvedBindHost`, the System › Server "Restart server" control SHALL indicate a pending restart (`data-restart-pending="true"` and `settings-restart-pending-dot`), and a save that changes `bindHost` SHALL put the Save bar into its needs-restart state, whether or not the advisory is shown. The overlay header SHALL carry no restart signal. The advisory says the setup cannot work; the Restart control says a change is not live yet.
+Whenever `pendingBindHost` differs from `resolvedBindHost`, the System › Server "Restart server" control SHALL indicate a pending restart (`data-restart-pending="true"` and `settings-restart-pending-dot`), and a save that changes `bindHost` SHALL put the Save bar into its needs-restart state, whether or not the advisory is shown. The overlay header SHALL carry no Restart button; it SHALL show the Dashboard restart pill ("Dashboard restart needed" · "Restart now", see settings-panel) while `pendingBindHost` differs from `resolvedBindHost`, as one of the existing restart signals. The advisory says the setup cannot work; the Restart control says a change is not live yet.
 
 #### Scenario: Overlay header shows no restart signal
-- **GIVEN** `pendingBindHost` differs from `resolvedBindHost`
+- **GIVEN** `pendingBindHost` equals `resolvedBindHost` and no other existing restart signal is set
 - **WHEN** Settings is open on any page
-- **THEN** the overlay header SHALL render no Restart button and no pending-restart dot
+- **THEN** the overlay header SHALL show no restart signal: no Restart button, no pending-restart dot and no pill
+- **AND** once `pendingBindHost` differs from `resolvedBindHost`, the header SHALL show only the "Dashboard restart needed" pill (`data-testid="settings-restart-pill"`) with "Restart now", still with no Restart button and no pending-restart dot
 
 ### Requirement: Advisory offers remediation and keeps the restart notice
 
-The advisory SHALL offer a control that sets `bindHost` to `0.0.0.0` in the working draft and a link to the System › Server "Who can connect" choice, and SHALL state that the change takes effect only after a restart. Once remediation is applied but the running bind has not caught up, the Devices › Advanced trusted list SHALL still state that a restart is required; that notice SHALL NOT disappear with the advisory.
+The advisory SHALL offer a control that sets `bindHost` to `0.0.0.0` in the working draft and a link to the System › Server "Who can connect" choice, and SHALL state that the change takes effect only after a restart. Once remediation is applied but the running bind has not caught up, the On my Wi-Fi trusted list SHALL still state that a restart is required; that notice SHALL NOT disappear with the advisory.
 
 #### Scenario: Restart notice outlives the advisory
 - **GIVEN** the advisory was shown and the user saved `bindHost` as `0.0.0.0` without restarting
-- **WHEN** the Devices › Advanced trusted list renders
+- **WHEN** the On my Wi-Fi trusted list renders
 - **THEN** the advisory SHALL be gone and the list SHALL still state that a restart is required
 
 ### Requirement: Advisory and block-event banner are independent
@@ -337,5 +338,5 @@ The advisory and the block-event trust banner MAY be displayed at the same time 
 
 #### Scenario: Banner alone without an unreachable entry
 - **GIVEN** every trusted entry is reachable and a denial was recorded for a peer
-- **WHEN** the Devices › Advanced trusted list renders
+- **WHEN** the On my Wi-Fi trusted list renders
 - **THEN** the block-event trust banner SHALL be displayed without the advisory

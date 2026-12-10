@@ -294,7 +294,7 @@ line), **Models** (one row per model; **Add model**), **Edit as JSON** (the whol
 For a custom endpoint the Endpoint pane SHALL edit headers only; its URL stays in the main pane. Each pane SHALL
 be titled `<provider name> - <pane>` (a model pane: `<provider name> - <model id>`) and SHALL have **Back**
 returning one level up. When the block is not writable, the panes SHALL be read-only and show the reason
-(`has_comments`, `legacy_shape`, `invalid_before`, `set_by_extension`).
+(`has_comments`, `legacy_shape`, `invalid_before`, `set_by_extension`) as a muted text line, not an info card.
 
 #### Scenario: Navigate to a model and back
 - **WHEN** the user opens Advanced, then Models, then `gemini-3-flash-preview`
@@ -307,7 +307,7 @@ returning one level up. When the block is not writable, the panes SHALL be read-
 
 #### Scenario: Commented file makes Advanced read-only
 - **WHEN** `models.json` holds a `//` comment and the user opens Advanced on a built-in provider
-- **THEN** the panes SHALL be read-only and show the `has_comments` reason
+- **THEN** the panes SHALL be read-only and show the `has_comments` reason as a muted line, with no info card
 
 ### Requirement: One draft, one Save
 The panes SHALL edit one draft of the complete block as read, so fields no pane shows (for example `compat`,

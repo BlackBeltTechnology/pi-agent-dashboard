@@ -59,7 +59,7 @@ export function OpenSpecActivityBadge({
   const hasProgress = totalTasks != null && totalTasks > 0;
 
   return (
-    <div className={`text-[11px] mt-0.5 ml-4 flex items-center gap-1 ${color}`}>
+    <div data-testid="openspec-activity-badge" data-card-part="openspec-badge" className={`text-[11px] mt-0.5 ml-4 flex items-center gap-1 ${color}`}>
       <Icon path={mdiClipboardTextOutline} size={0.45} />
       <span className="truncate">
         {label}

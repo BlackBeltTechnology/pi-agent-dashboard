@@ -197,12 +197,12 @@ describe("AppleToolsSettings — state pill decision table (E14)", () => {
     expect(container.textContent).not.toContain("OS_TOO_OLD");
   });
 
-  it("Not installed → info notice naming the command with Copy command + Check again", async () => {
+  it("Not installed → warning notice naming the command with Copy command + Check again", async () => {
     setFetch(fetchFor({ status: { appPresent: false } }));
     const { getByTestId, getByText, queryByTestId } = mount();
     await waitFor(() => expect(getByTestId("apple-tools-needs-cli")).toBeTruthy());
     const n = getByTestId("apple-tools-needs-cli");
-    expect(n.getAttribute("data-tone")).toBe("info");
+    expect(n.getAttribute("data-tone")).toBe("warning");
     expect(n.querySelector("code")?.textContent).toBe("pi-apple-tools-install");
     expect(n.textContent).not.toContain("`");
     expect(getByText("Copy command")).toBeTruthy();
@@ -210,11 +210,11 @@ describe("AppleToolsSettings — state pill decision table (E14)", () => {
     expect(queryByTestId("apple-tools-run-installer")).toBeNull();
   });
 
-  it("Installed → info notice naming the menu-bar step; permissions guidance stays visible", async () => {
+  it("Installed → warning notice naming the menu-bar step; permissions guidance stays visible", async () => {
     setFetch(fetchFor({ status: { appPresent: true } }));
     const { getByTestId, container } = mount();
     await waitFor(() => expect(getByTestId("apple-tools-notice")).toBeTruthy());
-    expect(getByTestId("apple-tools-notice").getAttribute("data-tone")).toBe("info");
+    expect(getByTestId("apple-tools-notice").getAttribute("data-tone")).toBe("warning");
     expect(getByTestId("apple-tools-notice").textContent).toMatch(/Calendar, Contacts/);
     expect(container.textContent).toMatch(/menu-bar app/);
     expect(container.textContent).toMatch(/cannot (change|do)/);

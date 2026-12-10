@@ -895,7 +895,7 @@ describe("BrowserSettings — wave-2 consistency", () => {
 		});
 		const { getByTestId } = renderWithPlugin(<BrowserSettings />);
 		await waitFor(() => expect(getByTestId("browser-relay-off")).toBeTruthy());
-		expect(getByTestId("browser-relay-off").getAttribute("data-tone")).toBe("info");
+		expect(getByTestId("browser-relay-off").getAttribute("data-tone")).toBe("warning");
 		expect(getByTestId("browser-relay-off").textContent).toContain("No session can reach Chrome");
 		expect((getByTestId("browser-enabled-toggle") as HTMLButtonElement).getAttribute("aria-checked")).toBe("false");
 	});

@@ -148,16 +148,27 @@ test.describe("settings shell", () => {
     await expect(page).toHaveURL(/\/$/);
   });
 
+  // settings-hotfix 9.26 (test-plan #N3): the retired Devices page lands on its section of Remote access.
+  test("N3: /settings/devices redirects to Remote access with the Devices section in view, without a hash or history entry", async ({ page }) => {
+    await gotoDashboard(page, "/");
+    await page.goto("/settings/devices");
+    await expect(page).toHaveURL(/\/settings\/remote-access$/, { timeout: 20_000 });
+    expect(new URL(page.url()).hash).toBe("");
+    await expect(page.getByTestId("remote-devices")).toBeInViewport({ timeout: 15_000 });
+    await page.goBack();
+    await expect(page).not.toHaveURL(/\/settings\/devices/);
+  });
+
   test("19.141 AF8: Settings reopens on the last page used; with localStorage cleared it opens Providers", async ({ page }) => {
-    await gotoDashboard(page, "/settings/devices");
-    await expect(page.getByTestId("settings-nav-rail").getByTestId("nav-devices")).toHaveAttribute("aria-current", "page", { timeout: 20_000 });
+    await gotoDashboard(page, "/settings/remote-access");
+    await expect(page.getByTestId("settings-nav-rail").getByTestId("nav-remote-access")).toHaveAttribute("aria-current", "page", { timeout: 20_000 });
     await page.keyboard.press("Escape");
     await expect(page).not.toHaveURL(/\/settings/);
 
     await gotoDashboard(page, "/");
     await openSettingsFromSidebar(page);
-    await expect(page).toHaveURL(/\/settings\/devices$/);
-    await expect(page.getByTestId("settings-page-header")).toContainText("Devices");
+    await expect(page).toHaveURL(/\/settings\/remote-access$/);
+    await expect(page.getByTestId("settings-page-header")).toContainText("Remote access");
 
     await page.keyboard.press("Escape");
     await expect(page).not.toHaveURL(/\/settings/);
@@ -249,5 +260,33 @@ test.describe("settings shell", () => {
     await expect(page.getByTestId("settings-page-skeleton")).toBeVisible();
     await expect(page.getByTestId("settings-load-error")).toHaveCount(0);
     expect(errors).toEqual([]);
+  });
+
+  test("N4: a port change + Save shows the header restart pill on every page; Restart now POSTs /api/restart once; no Esc hint", async ({ page }) => {
+    await gotoDashboard(page, "/");
+    const restarts: string[] = [];
+    await page.route("**/api/restart", (route) => {
+      restarts.push(route.request().method());
+      return route.fulfill({ json: { ok: true } });
+    });
+    await pushRoute(page, "/settings/server");
+    await expect(page.getByTestId("settings-nav-rail")).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId("settings-esc-hint")).toHaveCount(0);
+    await expect(page.getByTestId("settings-restart-pill")).toHaveCount(0);
+
+    const port = page.getByTestId("server-web-port").locator("input").first();
+    const current = Number(await port.inputValue());
+    await port.fill(String(current === 18000 ? 18001 : 18000));
+    await page.getByTestId("save-btn").click();
+    await expect(page.getByTestId("settings-restart-pill")).toBeVisible({ timeout: 20_000 });
+
+    await page.getByTestId("settings-nav-rail").getByTestId("nav-chat").click();
+    await expect(page).toHaveURL(/\/settings\/chat$/);
+    const pill = page.getByTestId("settings-restart-pill");
+    await expect(pill).toContainText("Dashboard restart needed");
+    await pill.getByRole("button", { name: "Restart now" }).click();
+    await expect.poll(() => restarts.length).toBe(1);
+    expect(restarts).toEqual(["POST"]);
+    await expect(page.getByTestId("settings-esc-hint")).toHaveCount(0);
   });
 });

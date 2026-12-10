@@ -33,7 +33,7 @@ beforeEach(() => {
   });
   // Permissive fetch so the packages/resources pages' hooks resolve without
   // throwing. Shape covers usePiResources + useInstalledPackages + search.
-  vi.spyOn(globalThis, "fetch").mockResolvedValue({
+  const permissive = {
     ok: true,
     json: () => Promise.resolve({
       success: true,
@@ -48,7 +48,12 @@ beforeEach(() => {
         packages: [],
       },
     }),
-  } as any);
+  } as any;
+  // The Session cards live preview renders a session with an attached change, whose card reads
+  // the per-folder OpenSpec config: answer that with a 404 so it keeps DEFAULT_OPENSPEC_CONFIG.
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input) =>
+    String(input).includes("/api/openspec/config") ? ({ ok: false, status: 404, json: async () => ({}) } as any) : permissive,
+  );
 });
 
 afterEach(() => {

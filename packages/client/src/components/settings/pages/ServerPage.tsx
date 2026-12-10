@@ -27,6 +27,43 @@ export function ServerPage() {
   const replayOff = (ml?.maxReplayEvents ?? DEFAULT_MEMORY_LIMITS.maxReplayEvents) === 0;
   return (
     <>
+      <Section title={t("settings.restart", undefined, "Restart")}>
+        <ItemRow
+          title={t("settings.restartServer", undefined, "Restart server")}
+          testId="server-restart"
+          meta={t("settings.restartServerMeta", undefined, "Sessions keep running while the server restarts.")}
+          action={(
+            <button
+              type="button"
+              onClick={() => { setMessage(null); restart.run(); }}
+              disabled={restarting || saving}
+              className={restartNeeded ? BTN_PRIMARY : BTN}
+              title={restartPendingForBindHost
+                ? t("settings.restartPendingBindHost", undefined, "Restart required — the saved listen interface is not the one this server bound")
+                : t("settings.restartServer", undefined, "Restart server")}
+              data-testid="settings-restart-button"
+              data-restart-pending={restartNeeded ? "true" : "false"}
+            >
+              <Icon path={mdiRestart} size={0.6} aria-hidden />
+              {restarting ? t("common.restarting", undefined, "Restarting...") : t("settings.restartServer", undefined, "Restart server")}
+              {restartNeeded && (
+                <span
+                  data-testid="settings-restart-pending-dot"
+                  role="img"
+                  aria-label={t("settings.restartPending", undefined, "Restart pending")}
+                  className="ml-1 inline-block size-2 rounded-full bg-[var(--severity-warning-fg)]"
+                />
+              )}
+            </button>
+          )}
+        />
+        {restartNeeded && (
+          <p role="status" data-testid="server-restart-note" className="text-[12px] text-[var(--text-secondary)]">
+            {t("settings.restartNeededNote", undefined, "Saved changes to the web port, listen interface or memory apply when the server restarts.")}
+          </p>
+        )}
+      </Section>
+
       <Section title={t("settings.ports", undefined, "Ports")} help={t("settings.portsHelp", undefined, "Changing a port needs a restart, and breaks bookmarked addresses.")}>
         <RowNumber
           label={t("settings.webPort", undefined, "Web port")}
@@ -182,42 +219,6 @@ export function ServerPage() {
           {i18nT("settings.help.replayWindowRetention", undefined, "Events sent when reopening decides how much of a session the browser receives up front; Events kept per session decides how much the server still holds. Earlier messages can only be loaded on demand while the server still holds them.")}
         </p>
       </Advanced>
-      <Section title={t("settings.restart", undefined, "Restart")}>
-        <ItemRow
-          title={t("settings.restartServer", undefined, "Restart server")}
-          testId="server-restart"
-          meta={t("settings.restartServerMeta", undefined, "Sessions keep running while the server restarts.")}
-          action={(
-            <button
-              type="button"
-              onClick={() => { setMessage(null); restart.run(); }}
-              disabled={restarting || saving}
-              className={restartNeeded ? BTN_PRIMARY : BTN}
-              title={restartPendingForBindHost
-                ? t("settings.restartPendingBindHost", undefined, "Restart required — the saved listen interface is not the one this server bound")
-                : t("settings.restartServer", undefined, "Restart server")}
-              data-testid="settings-restart-button"
-              data-restart-pending={restartNeeded ? "true" : "false"}
-            >
-              <Icon path={mdiRestart} size={0.6} aria-hidden />
-              {restarting ? t("common.restarting", undefined, "Restarting...") : t("settings.restartServer", undefined, "Restart server")}
-              {restartNeeded && (
-                <span
-                  data-testid="settings-restart-pending-dot"
-                  role="img"
-                  aria-label={t("settings.restartPending", undefined, "Restart pending")}
-                  className="ml-1 inline-block size-2 rounded-full bg-[var(--severity-warning-fg)]"
-                />
-              )}
-            </button>
-          )}
-        />
-        {restartNeeded && (
-          <p role="status" data-testid="server-restart-note" className="text-[12px] text-[var(--text-secondary)]">
-            {t("settings.restartNeededNote", undefined, "Saved changes to the web port, listen interface or memory apply when the server restarts.")}
-          </p>
-        )}
-      </Section>
     </>
   );
 }

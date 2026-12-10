@@ -62,7 +62,10 @@ const DEFAULT_PROVIDER = "zrok";
 
 // ── Run state ────────────────────────────────────────────────────────
 
-export type TaskId = "share" | "device" | "lan" | "connect";
+/** `share` = Anyone with the link, `mesh` = Only my devices, `lan` = On my Wi-Fi; `device` / `connect` are engine-only (pairing and other machines moved to Devices / Other dashboards). */
+export type TaskId = "share" | "mesh" | "device" | "lan" | "connect";
+/** The kind of provider a card offers: `mesh` (Only my devices) or `public` (Anyone with the link). */
+export type ProviderKind = "mesh" | "public";
 export type DeviceBranch = "wifi" | "anywhere";
 
 export type StepId =
@@ -214,6 +217,30 @@ function internetRoad(snap: Snapshot): InternetRoad {
   };
 }
 
+/** A provider serves the private mesh when it is zerotier, or tailscale not asked to publish (mode `public` = funnel). */
+function providerIsMesh(provider: string, mode: string | undefined): boolean {
+  return provider === "zerotier" || (provider === "tailscale" && mode !== "public");
+}
+
+export interface WayIn {
+  state: "loading" | "unknown" | "off" | "on";
+  /** Connected providers of this way's kind. */
+  providers?: string[];
+  address?: string;
+}
+
+/** The two tunnel ways in, split by the kind of the connected provider (see {@link providerIsMesh}). */
+export function tunnelWays(snap: Snapshot): { mesh: WayIn; public: WayIn } {
+  const net = internetRoad(snap);
+  if (net.state === "loading" || net.state === "unknown") return { mesh: { state: net.state }, public: { state: net.state } };
+  const mode = snap.config.status === "value" ? snap.config.value.tunnel?.mode : undefined;
+  const connected = net.providers ?? [];
+  const meshProviders = connected.filter((p) => providerIsMesh(p, mode));
+  const publicProviders = connected.filter((p) => !providerIsMesh(p, mode));
+  const of = (providers: string[]): WayIn => (providers.length ? { state: "on", providers, address: net.address } : { state: "off" });
+  return { mesh: of(meshProviders), public: of(publicProviders) };
+}
+
 /** True when a road a device could use is on (LAN counts only with requests accepted). */
 function anyRoadOn(snap: Snapshot): Sat {
   const r = roads(snap);
@@ -241,14 +268,6 @@ export function deviceEndpoint(snap: Snapshot): TunnelEndpoint | null {
     return lan.find(isPairingEligible) ?? lan[0] ?? null;
   }
   return null;
-}
-
-export type EndpointTransport = "https" | "lan-http" | "other-http";
-
-/** How "Open it on the device" must treat an endpoint (design D5). */
-export function endpointTransport(ep: TunnelEndpoint): EndpointTransport {
-  if (isPairingEligible(ep)) return "https";
-  return ep.kind === "lan" ? "lan-http" : "other-http";
 }
 
 // ── Step evaluation ──────────────────────────────────────────────────
@@ -295,7 +314,10 @@ export function evaluate(step: StepId, snap: Snapshot, run?: RunState): Evaluati
     case "provider": {
       const p = primaryProvider(snap);
       if (p.status !== "value") return unknownOf(p);
-      return { sat: p.value !== undefined, value: p.value };
+      // A card's provider is satisfied only by a provider of its own kind: private for "Only my devices", public otherwise.
+      const kind = run?.task === "mesh" ? "mesh" : run?.task === "share" ? "public" : undefined;
+      if (p.value === undefined || !kind || snap.config.status !== "value") return { sat: p.value !== undefined, value: p.value };
+      return { sat: providerIsMesh(p.value, snap.config.value.tunnel?.mode) === (kind === "mesh"), value: p.value };
     }
     case "install": {
       const s = primaryReadiness(snap);
@@ -359,6 +381,7 @@ export function evaluate(step: StepId, snap: Snapshot, run?: RunState): Evaluati
 
 // ── Task plans ───────────────────────────────────────────────────────
 
+const MESH: StepId[] = ["provider", "install", "enable", "connect"];
 const SHARE: StepId[] = ["provider", "install", "enable", "address", "connect", "door"];
 const LAN: StepId[] = ["bind", "accept", "door"];
 const CONNECT: StepId[] = ["machine", "reach", "ask", "finish"];
@@ -370,6 +393,8 @@ function taskSteps(task: TaskId, run?: RunState): StepId[] {
   switch (task) {
     case "share":
       return SHARE;
+    case "mesh":
+      return MESH;
     case "lan":
       return LAN;
     case "connect":
@@ -465,19 +490,6 @@ export function foldRows(rows: PlanRow[], showSkipped = false): FoldItem[] {
   return out;
 }
 
-// ── Hints ────────────────────────────────────────────────────────────
-
-export type TaskHint = { kind: "loading" } | { kind: "ready" } | { kind: "steps"; n: number };
-
-/** Landing hint, derived from the task's own plan: outstanding steps, or Ready. */
-export function taskHint(task: TaskId, snap: Snapshot): TaskHint {
-  const plan = planTask(task, snap);
-  if (task === "connect") return { kind: "steps", n: plan.rows.length };
-  if (plan.rows.some((r) => r.sat === "unknown")) return { kind: "loading" };
-  const outstanding = plan.rows.filter((r) => r.sat !== true).length;
-  return outstanding === 0 ? { kind: "ready" } : { kind: "steps", n: outstanding };
-}
-
 // ── Approve completion ───────────────────────────────────────────────
 
 export interface PairedDeviceLike {
@@ -496,11 +508,4 @@ export function approveOutcome(beforeIds: readonly string[], after: readonly Pai
   const known = new Set(beforeIds);
   const added = after.filter((d) => !known.has(d.id));
   return added.length > 0 ? { kind: "paired", devices: added } : { kind: "denied" };
-}
-
-// ── Toolbar helper shared with the landing ───────────────────────────
-
-/** Count of networks admitted without authentication that are not loopback-only. */
-export function unauthenticatedNetworkCount(snap: Snapshot): number | null {
-  return snap.config.status === "value" ? openEntries(snap.config.value).length : null;
 }

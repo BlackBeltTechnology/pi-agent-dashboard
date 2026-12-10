@@ -23,7 +23,7 @@ const STATE_COLOR: Record<GatewayProviderState["state"], string> = {
   idle: "var(--text-secondary)",
 };
 
-export function GatewayConnectToggle({ dirty = false, onChanged }: { dirty?: boolean; onChanged?: () => void }) {
+export function GatewayConnectToggle({ dirty = false, onChanged, connectLabel }: { dirty?: boolean; onChanged?: () => void; /** Overrides the connect button's text (the way-in card says "Turn on"). */ connectLabel?: string }) {
   const { t } = useI18n();
   const [status, setStatus] = useState<TunnelStatusDetail | null>(null);
   const [busy, setBusy] = useState<"connect" | "disconnect" | null>(null);
@@ -68,7 +68,7 @@ export function GatewayConnectToggle({ dirty = false, onChanged }: { dirty?: boo
       : busy === "disconnect"
         ? t("gateway.disconnecting", undefined, "Disconnecting…")
         : toggle.action === "connect"
-          ? t("gateway.connect", undefined, "Connect")
+          ? (connectLabel ?? t("gateway.connect", undefined, "Connect"))
           : t("gateway.disconnect", undefined, "Disconnect");
 
   const STATE_LABEL: Record<GatewayProviderState["state"], string> = {

@@ -1,28 +1,27 @@
 /**
- * Resume after the Listen-on-network restart. Test-plan #X4, #E18.
- * See change: add-remote-access-wizard (design D4); declutter-sidebar-header (D3).
+ * Resume after the Listen-on-network restart, hook level: a saved run younger than two minutes opens Remote access
+ * (navigate + an open request for the Wi-Fi card); an older one is discarded. The page side (card expanded at
+ * "Let devices ask") is in settings/__tests__/remote-access-page.test.tsx. Test-plan #X4, #E18, #A11.
+ * See change: add-remote-access-wizard (design D4); settings-hotfix (task 9.13).
  */
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useRemoteAccessIndicator } from "../../../hooks/useRemoteAccessIndicator.js";
 import { pairingApprovalStore } from "../../../lib/pairing/pairing-approval-store.js";
+import { resetOpenRequest, takeOpenRequest } from "../../../lib/remote-access/open-request.js";
 import { reachabilityStore } from "../../../lib/remote-access/reachability-store.js";
 import { RUN_KEY } from "../../../lib/remote-access/run-store.js";
-import { useRemoteAccessIndicator } from "../../../hooks/useRemoteAccessIndicator.js";
-import { RemoteAccessDialog } from "../RemoteAccessDialog.js";
 import { baseConfig, mockApi, reach } from "./harness.js";
 
-/** Minimal stand-in for App's wiring: the hook owns the resume, the dialog renders from it. */
-function Host() {
-  const ra = useRemoteAccessIndicator();
-  return ra.dialogOpen ? <RemoteAccessDialog initialRun={ra.resumeRun} onClose={ra.closeDialog} /> : null;
-}
-
-vi.mock("wouter", () => ({ useLocation: () => ["/", vi.fn()] }));
+const navigateFn = vi.fn();
+vi.mock("wouter", () => ({ useLocation: () => ["/", navigateFn] }));
 
 beforeEach(() => {
   reachabilityStore.reset();
   pairingApprovalStore.setPending([]);
   sessionStorage.clear();
+  resetOpenRequest();
+  navigateFn.mockReset();
 });
 afterEach(() => {
   cleanup();
@@ -32,40 +31,47 @@ afterEach(() => {
 const store = (ageMs: number) => sessionStorage.setItem(RUN_KEY, JSON.stringify({ task: "lan", done: ["bind"], at: Date.now() - ageMs }));
 
 describe("resume", () => {
-  it("X4: after the server returns listening on 0.0.0.0 the dialog is on the same task, Listen done, Let devices ask current", async () => {
+  it("X4: a fresh run opens Remote access with the Wi-Fi card and the run; the key is removed", async () => {
     mockApi({ config: baseConfig({ reachability: reach("0.0.0.0") }) });
     store(3_000);
-    render(<Host />);
-    await waitFor(() => expect(screen.getByTestId("remote-access-step-bind").getAttribute("data-state")).toBe("done"));
-    expect(screen.getByTestId("remote-access-step-accept").getAttribute("data-state")).toBe("current");
+    renderHook(() => useRemoteAccessIndicator());
+    await act(async () => {});
+    expect(navigateFn).toHaveBeenCalledWith("/settings/remote-access");
+    expect(takeOpenRequest()).toMatchObject({ way: "wifi", run: { task: "lan", done: ["bind"] } });
     expect(sessionStorage.getItem(RUN_KEY)).toBeNull();
   });
 
   it("X4: a reconnect that changes the RESOLVED bind host triggers the resume (a save alone does not)", async () => {
-    mockApi({ config: baseConfig({ reachability: reach("0.0.0.0") }) });
+    mockApi();
     reachabilityStore.set({ resolvedBindHost: "127.0.0.1", pendingBindHost: "127.0.0.1" });
-    render(<Host />);
-    expect(screen.queryByTestId("gateway-dialog")).toBeNull();
+    renderHook(() => useRemoteAccessIndicator());
+    await act(async () => {});
+    expect(navigateFn).not.toHaveBeenCalled();
     store(2_000);
     act(() => reachabilityStore.set({ resolvedBindHost: "127.0.0.1", pendingBindHost: "0.0.0.0" }));
-    expect(screen.queryByTestId("gateway-dialog")).toBeNull();
+    expect(navigateFn).not.toHaveBeenCalled();
     expect(sessionStorage.getItem(RUN_KEY)).not.toBeNull();
     act(() => reachabilityStore.set({ resolvedBindHost: "0.0.0.0", pendingBindHost: "0.0.0.0" }));
-    expect(await screen.findByTestId("gateway-dialog")).toBeDefined();
+    expect(navigateFn).toHaveBeenCalledWith("/settings/remote-access");
     expect(sessionStorage.getItem(RUN_KEY)).toBeNull();
   });
 
-  it("E18: a run 119 s old reopens the dialog; one 121 s old does not; the key is removed either way", async () => {
+  it("E18: a run 119 s old opens the page; one 121 s old does not; the key is removed either way", async () => {
     mockApi();
     store(119_000);
-    render(<Host />);
-    expect(await screen.findByTestId("gateway-dialog")).toBeDefined();
+    renderHook(() => useRemoteAccessIndicator());
+    await act(async () => {});
+    expect(navigateFn).toHaveBeenCalledTimes(1);
     expect(sessionStorage.getItem(RUN_KEY)).toBeNull();
     cleanup();
+    navigateFn.mockReset();
+    resetOpenRequest();
 
     store(121_000);
-    render(<Host />);
-    await waitFor(() => expect(sessionStorage.getItem(RUN_KEY)).toBeNull());
-    expect(screen.queryByTestId("gateway-dialog")).toBeNull();
+    renderHook(() => useRemoteAccessIndicator());
+    await act(async () => {});
+    expect(sessionStorage.getItem(RUN_KEY)).toBeNull();
+    expect(navigateFn).not.toHaveBeenCalled();
+    expect(takeOpenRequest()).toBeNull();
   });
 });

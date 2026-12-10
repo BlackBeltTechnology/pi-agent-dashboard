@@ -386,7 +386,7 @@ export function ChatGatewaySettings(_props: SlotProps<"settings-section">): Reac
       <SettingsGroup title="Who can use it" defaultOpen={false} testId="chat-gateway-group-access">
         <TextField
           label="Allowed users"
-          hint="Discord user ids, comma-separated. They can talk to sessions in direct messages."
+          hint="Discord user ids, comma-separated. They can talk to sessions in direct messages. An unknown user is accepted only when their direct message contains the current pairing code, printed in the server log when the gateway starts."
           placeholder="123456789012345678"
           mono
           value={value.allowlist}
@@ -446,11 +446,6 @@ export function ChatGatewaySettings(_props: SlotProps<"settings-section">): Reac
           testIds={{ control: "chat-gateway-session-visibility" }}
         />
       </SettingsGroup>
-
-      <SettingsNotice tone="info" testId="chat-gateway-pairing-hint">
-        Pairing: a direct message from an unknown user is accepted only when it contains the current pairing
-        code. The code is printed in the server log when the gateway starts.
-      </SettingsNotice>
 
       <SettingsGroup
         title="Bound channels"

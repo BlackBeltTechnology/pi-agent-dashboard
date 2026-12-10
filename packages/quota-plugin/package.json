@@ -60,6 +60,28 @@
         "module": "./src/QuotaSettings.tsx",
         "tab": "general"
       }
+    ],
+    "searchEntries": [
+      {
+        "label": "Check quotas",
+        "configKey": "enableQuota"
+      },
+      {
+        "label": "Retry failed checks",
+        "configKey": "retryEnable"
+      },
+      {
+        "label": "Max retries",
+        "configKey": "retryMaxAttempts"
+      },
+      {
+        "label": "First wait",
+        "configKey": "retryBaseDelay"
+      },
+      {
+        "label": "Longest wait",
+        "configKey": "retryMaxDelay"
+      }
     ]
   },
   "dependencies": {

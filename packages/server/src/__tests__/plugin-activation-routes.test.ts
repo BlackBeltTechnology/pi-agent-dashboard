@@ -135,6 +135,28 @@ describe("/api/plugins", () => {
     expect(body.plugins[0].status.enabled).toBe(true);
   });
 
+  // See change: settings-hotfix (test-plan #S1).
+  it("carries validated searchEntries on the row; absent when none", async () => {
+    const repoRoot = path.join(os.tmpdir(), `activation-routes-test-search-${Date.now()}`);
+    const entries = [{ label: "Share the parent conversation", configKey: "inheritContext", keywords: ["inherit"] }];
+    const write = (id: string, extra: Record<string, unknown>) => {
+      const pkgDir = path.join(repoRoot, "packages", id);
+      fs.mkdirSync(pkgDir, { recursive: true });
+      fs.writeFileSync(
+        path.join(pkgDir, "package.json"),
+        JSON.stringify({ name: `@test/${id}`, version: "0.0.0", "pi-dashboard-plugin": { id, displayName: id, claims: [], ...extra } }),
+      );
+    };
+    write("subagents", { searchEntries: entries });
+    write("plain", {});
+    app = await makeApp(repoRoot);
+
+    const res = await app.inject({ method: "GET", url: "/api/plugins" });
+    const byId = new Map((res.json() as { plugins: any[] }).plugins.map((r) => [r.id, r]));
+    expect(byId.get("subagents").searchEntries).toEqual(entries);
+    expect("searchEntries" in byId.get("plain")).toBe(false);
+  });
+
   // See change: promote-model-roles-settings (test-plan #E10).
   it("projects claim nav + row firstParty (npm scope, not priority)", async () => {
     const repoRoot = path.join(os.tmpdir(), `activation-routes-test-nav-${Date.now()}`);

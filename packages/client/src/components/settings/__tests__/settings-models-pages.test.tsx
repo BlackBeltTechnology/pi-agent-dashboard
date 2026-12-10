@@ -50,9 +50,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function open(p: string) {
+async function open(p: string, props: Record<string, unknown> = {}) {
   window.history.replaceState({}, "", p);
-  render(<SettingsPanel />);
+  render(<SettingsPanel {...props} />);
   await screen.findByTestId("settings-nav-rail");
 }
 /** Pick a model from the Default model dropdown (there is no recommended-model button). */
@@ -149,5 +149,100 @@ describe("19.27 AE27 Default model & roles is the one home", () => {
       cleanup();
     }
     expect(bound).toBe(1);
+  });
+});
+
+// settings-hotfix 8.1 / 8.2 (test-plan #H5, #H6): the Default model selector carries the thinking level.
+describe("H5 Default model selector sets the thinking level", () => {
+  const level = (levels: string[]) => ({ provider: "anthropic", id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5", supportedThinkingLevels: levels });
+  const rolesBody = (planning: string | null, active: string | null = "Free", thinkingLevel?: string) => ({
+    object: "list",
+    data: [
+      { preset: null, active: active === null, roles: [planning ? { role: "planning", assigned: true, model: planning, ...(thinkingLevel ? { thinkingLevel } : {}) } : { role: "planning", assigned: false }, { role: "validate", assigned: false }] },
+      { preset: "Free", active: active === "Free", roles: [] },
+    ],
+  });
+  const noRow = () => {
+    expect(screen.queryByTestId("thinking")).toBeNull();
+    expect(screen.queryByText("Thinking level", { selector: "span,label,div" })).toBeNull();
+    expect(screen.queryByTestId("default-model-follows")).toBeNull();
+    expect(document.body.textContent).not.toMatch(/Follows|Switching preset/);
+  };
+
+  it("(a) offers exactly the model's levels and persists the pick", async () => {
+    // Supported levels come from the session model list (catalogue rows cannot carry them).
+    modelsReply = () => ok({ success: true, data: [level(["off", "low", "high"])] });
+    config = { ...baseConfig, defaultModel: "anthropic/claude-sonnet-5-5", defaultThinkingLevel: "" };
+    await open("/settings/default-model", { availableModels: [level(["off", "low", "high"])] });
+    const row = await screen.findByTestId("default-model");
+    noRow();
+    await waitFor(() => expect(within(row).getByTestId("model-chip-level").textContent).toContain("off"));
+    fireEvent.click(within(row).getByTestId("model-selector-button"));
+    const group = await screen.findByTestId("model-level-group");
+    const offered = () => Array.from(group.querySelectorAll("[data-level]")).map((b) => b.getAttribute("data-level"));
+    await waitFor(() => expect(offered()).toEqual(["off", "low", "high"]));
+    fireEvent.click(group.querySelector('[data-level="high"]')!);
+    fireEvent.click(await screen.findByTestId("save-btn"));
+    await waitFor(() => expect(puts()).toHaveLength(1));
+    expect(puts()[0].body).toEqual({ defaultThinkingLevel: "high" });
+    expect(within(await screen.findByTestId("default-model")).getByTestId("model-chip-level").textContent).toContain("high");
+  });
+
+  it("(b) a role default shows the role's level tagged role; stored level stays empty", async () => {
+    modelsReply = () => ok({ success: true, data: [level(["off", "low", "medium", "high"])] });
+    rolesReply = () => ok(rolesBody("anthropic/claude-sonnet-5-5", "Free", "medium"));
+    config = { ...baseConfig, defaultModel: "@planning", defaultThinkingLevel: "" };
+    await open("/settings/default-model");
+    const row = await screen.findByTestId("default-model");
+    await waitFor(() => expect(within(row).getByTestId("model-chip-level").textContent).toContain("medium"));
+    expect(within(row).getByTestId("thinking-tag").textContent).toBe("role");
+    expect(row.textContent).toContain("@planning");
+    noRow();
+    expect(puts()).toHaveLength(0);
+  });
+
+  it("(c) a role with an unknown level shows no level and never off", async () => {
+    modelsReply = () => ok({ success: true, data: [level(["off", "low", "high"])] });
+    rolesReply = () => ok(rolesBody("anthropic/claude-sonnet-5-5"));
+    config = { ...baseConfig, defaultModel: "@planning", defaultThinkingLevel: "" };
+    await open("/settings/default-model");
+    const row = await screen.findByTestId("default-model");
+    await waitFor(() => expect(within(row).getByTestId("model-trigger-role-ref")).toBeTruthy());
+    expect(within(row).queryByTestId("model-chip-level")).toBeNull();
+    expect(row.textContent).not.toMatch(/\boff\b/);
+    noRow();
+  });
+
+  it("(d) no Default model: level locked to off, stored empty", async () => {
+    await open("/settings/default-model");
+    const row = await screen.findByTestId("default-model");
+    await waitFor(() => expect(within(row).getByTestId("model-chip-level").textContent).toContain("off"));
+    noRow();
+    fireEvent.click(within(row).getByTestId("model-selector-button"));
+    const group = await screen.findByTestId("model-level-group");
+    expect(Array.from(group.querySelectorAll("[data-level]")).map((b) => b.getAttribute("data-level"))).toEqual(["off"]);
+    expect(puts()).toHaveLength(0);
+  });
+});
+
+describe("H6 Unresolved role Default model warning", () => {
+  const body = { object: "list", data: [{ preset: null, active: false, roles: [{ role: "validate", assigned: false }] }, { preset: "Free", active: true, roles: [] }] };
+  it("(a) roles API 200 → one warning naming the role, the preset and pi's default", async () => {
+    config = { ...baseConfig, defaultModel: "@validate", defaultThinkingLevel: "" };
+    rolesReply = () => ok(body);
+    await open("/settings/default-model");
+    const notice = await screen.findByTestId("default-model-dangling");
+    expect(screen.getAllByTestId("default-model-dangling")).toHaveLength(1);
+    expect(notice.textContent).toContain("@validate");
+    expect(notice.textContent).toContain("Free");
+    expect(notice.textContent).toContain("pi's own default model");
+  });
+  it("(b) roles API 500 → no such notice", async () => {
+    config = { ...baseConfig, defaultModel: "@validate", defaultThinkingLevel: "" };
+    rolesReply = () => fail(500);
+    await open("/settings/default-model");
+    await screen.findByTestId("default-model");
+    await waitFor(() => expect(calls.some((c) => c.url.endsWith("/api/roles"))).toBe(true));
+    expect(screen.queryByTestId("default-model-dangling")).toBeNull();
   });
 });

@@ -7,7 +7,7 @@
  * See change: redesign-settings-ux-and-onboarding (design A1/A2, tasks 8.2-8.6).
  */
 import {
-  mdiBookOpenPageVariant, mdiCardTextOutline, mdiClipboardText, mdiCubeOutline, mdiDevices,
+  mdiBookOpenPageVariant, mdiCardTextOutline, mdiClipboardText, mdiCubeOutline,
   mdiFileDocumentEditOutline, mdiFolderLockOpen, mdiKey, mdiMessageTextOutline, mdiPackageVariant,
   mdiPalette, mdiRobotOutline, mdiServer, mdiServerNetwork, mdiShieldCheck, mdiShieldKey,
   mdiSwapHorizontal, mdiTune, mdiViewDashboard, mdiWeb, mdiWrench,
@@ -19,7 +19,7 @@ export type SettingsPageId =
   | "providers" | "default-model" | "model-proxy"
   | "add-ons" | "library" | "services" | "openspec"
   | "appearance" | "chat" | "session-cards" | "sessions" | "agent-instructions"
-  | "security-overview" | "remote-access" | "devices" | "folder-access" | "secrets"
+  | "security-overview" | "remote-access" | "folder-access" | "secrets"
   | "pi" | "server" | "other-dashboards" | "developer";
 
 export interface SettingsPageDef {
@@ -74,7 +74,6 @@ export const SETTINGS_PAGES: ReadonlyArray<SettingsPageDef> = [
   page("agent-instructions", "workspace", "settings.agentInstructions", "Agent instructions", mdiFileDocumentEditOutline, "Rules pi reads at the start of every session, in every folder.", false, true),
   page("security-overview", "security", "settings.securityOverview", "Overview", mdiShieldCheck, "Pick who can reach this dashboard.", true),
   page("remote-access", "security", "settings.remoteAccess", "Remote access", mdiWeb, "Open this dashboard from your phone or another computer.", true),
-  page("devices", "security", "settings.devices", "Devices", mdiDevices, "Phones and computers that may open this dashboard.", true),
   page("folder-access", "security", "settings.folderAccess", "Folder access", mdiFolderLockOpen, "What pi may touch without asking, and for how long.", true),
   page("secrets", "security", "settings.secrets", "Secrets", mdiShieldKey, "Passwords and keys the dashboard keeps for you.", true),
   page("pi", "system", "settings.piPage", "pi", mdiTune, "The pi program and its own settings file (~/.pi/agent/settings.json).", false, false, {
@@ -115,8 +114,9 @@ export const SETTINGS_PAGE_ALIASES: Readonly<Record<string, string>> = {
   vault: "secrets",
   "pi-settings": "pi",
   instructions: "agent-instructions",
-  network: "devices",
-  pairing: "devices",
+  network: "remote-access",
+  pairing: "remote-access",
+  devices: "remote-access",
   advanced: "developer",
   packages: "add-ons",
   extensions: "add-ons",
@@ -127,6 +127,9 @@ export const SETTINGS_PAGE_ALIASES: Readonly<Record<string, string>> = {
   prompts: "library/prompts",
   themes: "library/themes",
 };
+
+/** Aliases that land on a section of their new page: the `data-testid` the panel scrolls into view (one-shot `?scroll=`, never a hash). */
+export const SETTINGS_ALIAS_SCROLL: Readonly<Record<string, string>> = { devices: "remote-devices", pairing: "remote-devices" };
 
 export interface SettingsRoute {
   /** Canonical page id, or `plugins` (an add-on page, `sub` = plugin id). */
@@ -184,11 +187,23 @@ export function readLastSettingsPage(): string {
       const r = resolveSettingsRoute(p, s);
       // A remembered value must itself be canonical: a stored alias or a malformed path is ignored.
       if (r && !(r.page === "plugins" && !r.sub) && settingsPath(r) === `/settings/${raw}`) return raw;
+      // The retired Devices page opens its new home (Remote access, Devices section).
+      if (raw === "devices" && r) return settingsPath(r).slice("/settings/".length);
     }
   } catch {
     // storage unavailable → default
   }
   return DEFAULT_SETTINGS_PAGE;
+}
+
+/** The section scroll target of a remembered retired page (`devices` → the Remote access Devices section), else undefined. */
+export function lastSettingsPageScroll(): string | undefined {
+  try {
+    const raw = window.localStorage.getItem(LAST_PAGE_STORAGE_KEY);
+    return raw && Object.hasOwn(SETTINGS_ALIAS_SCROLL, raw) ? SETTINGS_ALIAS_SCROLL[raw] : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 export function writeLastSettingsPage(route: SettingsRoute): void {

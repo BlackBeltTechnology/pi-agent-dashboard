@@ -99,7 +99,7 @@ export function McpSettings(): React.ReactElement {
       </div>
 
       {notAllowed && (
-        <SettingsNotice tone="info" role="alert" testId="mcp-not-allowed">
+        <SettingsNotice tone="warning" role="alert" testId="mcp-not-allowed">
           {t("mcpNotAllowed", undefined, "This folder is not tracked by the dashboard.")}
         </SettingsNotice>
       )}

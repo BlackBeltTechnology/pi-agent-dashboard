@@ -22,14 +22,17 @@ import React, { type ReactNode } from "react";
  */
 export function SessionSubcard({
   title,
+  part,
   children,
 }: {
   title: string;
+  /** Card-section id this subcard shows (marks it for the Session cards preview outline). */
+  part?: string;
   children: ReactNode;
 }) {
   if (!hasMeaningfulChildren(children)) return null;
   return (
-    <div className="group/sub relative mt-2.5 rounded-lg border border-[var(--border-subtle)] px-2 pt-2.5 pb-1.5">
+    <div data-card-part={part} className="group/sub relative mt-2.5 rounded-lg border border-[var(--border-subtle)] px-2 pt-2.5 pb-1.5">
       <span className="absolute -top-2 left-1/2 -translate-x-1/2 inline-flex items-center px-1.5 py-px rounded-full bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-[11px] font-semibold uppercase tracking-wide text-[var(--text-secondary)] leading-none">
         {title}
       </span>

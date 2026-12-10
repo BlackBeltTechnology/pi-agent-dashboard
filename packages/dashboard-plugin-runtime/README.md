@@ -112,6 +112,23 @@ Older form of `placement` kind `rail` (still accepted, read as `rail`). A claim 
 
 See change: promote-model-roles-settings.
 
+### `searchEntries` (Settings search)
+
+Optional top-level manifest field (beside `bridge`) that makes a plugin's settings findable from the Settings search box:
+
+```json
+"searchEntries": [
+  { "label": "Share the parent conversation", "configKey": "inheritContext", "keywords": ["inherit"] }
+]
+```
+
+- Limits: ≤ 50 entries; `label` 1–80 chars (required); ≤ 10 `keywords`, each 1–40 chars; `configKey` matches `[A-Za-z0-9_.-]{1,100}`.
+- Invalid entry / keyword / key → **dropped with a warning** naming the plugin id. Never fatal: the plugin loads normally.
+- Only loaded, enabled plugins contribute. Labels and keywords render as plain text.
+- Picking an entry opens the plugin's settings page and scrolls to the field whose root carries `data-config-key` equal (exact string) to `configKey`. Set it with the optional `configKey` prop on `NumberField` / `ToggleField` / `SelectField` / `TextField` / `TextAreaField`. No key or no matching field → page top.
+
+See change: settings-hotfix.
+
 ## Client-side PluginContext API
 
 Plugin client components receive props from the slot consumer. Hooks are available via the nearest `PluginContextProvider`:

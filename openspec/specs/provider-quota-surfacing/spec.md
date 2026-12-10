@@ -262,7 +262,7 @@ as unit chips (e.g. "ms") and whose allowed ranges appear in the hint — never 
 the label text. The number fields SHALL be disabled while retries are off. The
 section SHALL display the backoff sequence and the TOTAL wall-clock time the
 retries will consume — the between-attempt sleeps PLUS each attempt's request
-timeout — before a provider is marked unavailable, as an info-tone notice with
+timeout — before a provider is marked unavailable, as one muted summary line (not an info-tone notice) with
 text at 12 px or larger. Saving the settings SHALL preserve the retry
 configuration alongside the existing enablement fields.
 
@@ -276,7 +276,7 @@ configuration alongside the existing enablement fields.
 - **THEN** the preview SHALL render the backoff sequence and a total that
   INCLUDES the per-attempt request timeout, so the stated cost equals the
   worst-case wall-clock wait
-- **AND** the preview (testid `quota-retry-preview`) SHALL be an info notice whose text is at least 12 px
+- **AND** the preview (testid `quota-retry-preview`) SHALL be a muted summary line, not an info notice, whose text is at least 12 px
 
 #### Scenario: Retry fields disabled while retries are off
 - **WHEN** the retry switch (testid `quota-retry-enabled`) is off

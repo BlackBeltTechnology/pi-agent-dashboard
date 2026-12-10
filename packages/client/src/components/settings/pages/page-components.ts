@@ -10,7 +10,6 @@ import { AppearancePage } from "./AppearancePage.js";
 import { ChatPage } from "./ChatPage.js";
 import { DefaultModelPage } from "./DefaultModelPage.js";
 import { DeveloperPage } from "./DeveloperPage.js";
-import { DevicesPage } from "./DevicesPage.js";
 import { FolderAccessPage } from "./FolderAccessPage.js";
 import { LibraryPage } from "./LibraryPage.js";
 import { ModelProxyPage } from "./ModelProxyPage.js";
@@ -42,7 +41,6 @@ export const SETTINGS_PAGE_COMPONENTS: Record<SettingsPageId, ComponentType> = {
   "agent-instructions": AgentInstructionsPage,
   "security-overview": SecurityOverviewPage,
   "remote-access": RemoteAccessPage,
-  devices: DevicesPage,
   "folder-access": FolderAccessPage,
   secrets: SecretsPage,
   pi: PiPage,

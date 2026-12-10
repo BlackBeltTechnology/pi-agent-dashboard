@@ -241,9 +241,9 @@ released client can pair using the highest mutually supported version.
 
 ### Requirement: Operator-side pairing view renders the payload
 The dashboard web client SHALL provide **exactly one** operator-side pairing
-view — the Gateway **"Connect a device"** surface, rendered by both the Gateway
-settings page and the Remote access dialog's "Open it on the device" step
-(https endpoints only; that step renders its own plain-http link). On open it SHALL call
+view — the Gateway **"Connect a device"** surface, rendered in "Pair a device" in
+the Devices section of Settings › Security & access › Remote access (no Remote access dialog
+renders it). On open it SHALL call
 `GET /api/pair/payload` and render the returned `{ v, id, code, urls[] }` payload
 BOTH as a scannable QR code AND as a copyable base64url string.
 
@@ -848,11 +848,11 @@ in time.
 
 ### Requirement: Security & access › Devices hosts the pairing view
 
-The one operator-side pairing view, formerly the Gateway "Connect a device" surface, SHALL be the "Pair a device" section of Security & access › Devices (page id `devices`). Wherever this capability names the Gateway pairing view or settings page for pairing, it SHALL mean Security & access › Devices › Pair a device. The setup flow's Pair your phone step SHALL render the same view. No other settings page SHALL render a pairing QR, pairing copy-string or approval control.
+The one operator-side pairing view, formerly the Gateway "Connect a device" surface, SHALL be "Pair a device" in the Devices section of Security & access › Remote access (page id `remote-access`); Devices is no longer a page of its own. Wherever this capability names the Gateway pairing view, the settings page for pairing, Security & access › Devices or Devices › Pair a device, it SHALL mean that Devices section of Remote access. The setup flow's Pair your phone step SHALL render the same view. No other settings page SHALL render a pairing QR, pairing copy-string or approval control.
 
 #### Scenario: Pairing lives on Devices
 
-- **WHEN** the operator opens Security & access › Devices with a TLS pairing endpoint available
+- **WHEN** the operator opens the Devices section of Security & access › Remote access with a TLS pairing endpoint available
 - **THEN** "Pair a device" SHALL show the QR, the copy-string, the full fingerprint, the TTL countdown and the advertised `urls[]`
 
 #### Scenario: Setup renders the Devices pairing view
@@ -872,19 +872,19 @@ The one operator-side pairing view, formerly the Gateway "Connect a device" surf
 
 - **GIVEN** "From anywhere" is saved and the tunnel is off
 - **WHEN** the setup flow's Pair your phone step renders
-- **THEN** it SHALL show no pairing view, only "Pair later in Settings › Security & access › Devices"
+- **THEN** it SHALL show no pairing view, only "Pair later in Settings › Security & access › Remote access"
 
 #### Scenario: Remote access shows no second pairing view
 
-- **WHEN** the operator opens Security & access › Remote access
-- **THEN** no pairing QR, pairing copy-string or approval control SHALL be rendered there
+- **WHEN** the operator opens Security & access › Remote access and expands every way-in card
+- **THEN** a pairing QR, pairing copy-string or approval control SHALL be rendered only in its Devices section, never in a way-in card
 
 #### Scenario: No reachable address offers the phone preset
 
 - **GIVEN** `GET /api/pair/payload` returns `no_reachable_endpoint` and the server listens on this computer only
-- **WHEN** Security & access › Devices › Pair a device renders
-- **THEN** it SHALL show the notice "Other devices can't reach this dashboard yet. It only listens on this computer." with the action "Choose the phone preset"
-- **AND** that action SHALL open Security & access › Overview, and the `http://localhost` note SHALL still render
+- **WHEN** Pair a device in the Remote access Devices section renders
+- **THEN** it SHALL show the notice "Other devices can't reach this dashboard yet. It only listens on this computer." with the action "Set up On my Wi-Fi"
+- **AND** that action SHALL expand the "On my Wi-Fi" card of Remote access, and the `http://localhost` note SHALL still render
 
 ### Requirement: Paired devices are listed on Devices with a confirm before unpairing
 

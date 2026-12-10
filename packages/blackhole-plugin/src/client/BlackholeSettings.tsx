@@ -30,6 +30,7 @@ import {
   SelectField,
   SettingsCopyButton,
   SettingsGroup,
+  SettingsHelpTip,
   SettingsNotice,
   SettingsStatusPill,
   ToggleField,
@@ -443,7 +444,7 @@ export function BlackholeSettings(): React.ReactElement {
   if (installed === false) {
     return (
       <SettingsNotice
-        tone="info"
+        tone="warning"
         testId="blackhole-not-installed"
         actions={<SettingsCopyButton text={INSTALL_COMMAND} label={t("copyCommand", undefined, "Copy command")} />}
       >
@@ -516,22 +517,21 @@ export function BlackholeSettings(): React.ReactElement {
 
       <div className="flex flex-wrap items-center gap-2">
         <FilePath path={result.filePath} />
+        {/* Apply semantics: attributed to the extension, never phrased as a
+            dashboard guarantee, and never demanding a restart. */}
+        <SettingsHelpTip label={t("applyNoteLabel", undefined, "How changes apply")} testId="blackhole-apply-note">
+          {t(
+            "applyNote",
+            undefined,
+            "pi-blackhole re-reads this file after every write, so saved changes reach running sessions on its own. Keys this page doesn't manage (including _comment notes) are preserved untouched.",
+          )}
+        </SettingsHelpTip>
         <SettingsStatusPill tone="neutral" icon={null}>
           {result.exists
             ? t("nUnmanaged", { count: result.unmanagedKeys.length }, `${result.unmanagedKeys.length} unmanaged keys preserved`)
             : t("notCreated", undefined, "not yet created")}
         </SettingsStatusPill>
       </div>
-
-      {/* Apply semantics: attributed to the extension, never phrased as a
-          dashboard guarantee, and never demanding a restart. */}
-      <SettingsNotice tone="info" testId="blackhole-apply-note">
-        {t(
-          "applyNote",
-          undefined,
-          "pi-blackhole re-reads this file after every write, so saved changes reach running sessions on its own. Keys this page doesn't manage (including _comment notes) are preserved untouched.",
-        )}
-      </SettingsNotice>
 
       <div>
         {FIELD_GROUPS.map((group) => (
@@ -767,21 +767,11 @@ function ChainsSection({
       </div>
 
       {/* Recommended Defaults Action (design D6) */}
-      <SettingsNotice
-        tone="info"
-        testId="blackhole-recommended-defaults-card"
-        actions={
-          <button
-            type="button"
-            disabled={!hasCandidate}
-            data-testid="blackhole-recommended-defaults-btn"
-            onClick={onDefaultsClick}
-            className={BTN_SECONDARY}
-          >
-            {t("recommendedDefaultsLabel", undefined, "Use recommended defaults")}
-          </button>
-        }
+      <div
+        data-testid="blackhole-recommended-defaults-card"
+        className="flex flex-wrap items-start justify-between gap-3 rounded-md border border-[var(--border-primary)] p-3 text-[13px] text-[var(--text-secondary)]"
       >
+        <div className="min-w-0 flex-1">
         <p className="m-0">
           {t(
             "recommendedDefaultsHelp",
@@ -808,7 +798,17 @@ function ChainsSection({
             )}
           </p>
         )}
-      </SettingsNotice>
+        </div>
+          <button
+            type="button"
+            disabled={!hasCandidate}
+            data-testid="blackhole-recommended-defaults-btn"
+            onClick={onDefaultsClick}
+            className={BTN_SECONDARY}
+          >
+            {t("recommendedDefaultsLabel", undefined, "Use recommended defaults")}
+          </button>
+      </div>
 
       {WORKER_META.map((w) => (
         <ChainEditor

@@ -1,5 +1,5 @@
 {
-  "version": "2.11.0",
+  "version": "2.12.0",
   "publicExports": [
     "AutomationActionEditorSlot",
     "ComposerContextGroup",
@@ -308,6 +308,7 @@
     "replayEntryTypes": "?string[] | undefined",
     "requires": "?undefined | { binaries?: string[] | undefined; paths?: string[] | undefined; piExtensions?: string[] | undefined; piExtensionVersions?: Record<string, string> | undefined; services?: string[] | undefined }",
     "routeTiers": "?undefined | { method: string; path: string; tier: \"control\" | \"observe\" | \"operate\" }[]",
+    "searchEntries": "?undefined | { configKey?: string | undefined; keywords?: string[] | undefined; label: string }[]",
     "server": "?string | undefined",
     "toolCallCategories": "?undefined | { default: boolean; id: string; label: string }[]",
     "vaultBindings": "?string[] | undefined"

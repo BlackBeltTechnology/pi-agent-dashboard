@@ -268,8 +268,8 @@ the bindings it repairs SHALL NOT appear in either baseline.
 - **AND** the change SHALL repoint them
 
 #### Scenario: Existing Gateway call sites resolve to theme values
-- **WHEN** the Gateway dialog is rendered under `[data-theme="light"]`
-- **THEN** the provider chips, mode chips, step action buttons, footer actions and the setup guide link SHALL each resolve their accent paint from a declared token, and each SHALL meet its role's contrast floor
+- **WHEN** the Settings › Security & access › Remote access page is rendered under `[data-theme="light"]` with its way-in cards expanded (the Gateway dialog is retired)
+- **THEN** the provider chips, mode chips, step action buttons, card actions and the setup guide link in the way-in cards SHALL each resolve their accent paint from a declared token, and each SHALL meet its role's contrast floor
 
 ### Requirement: Readable text on aligned action surfaces
 On the surfaces listed in `message-severity-tokens` "No raw colour literals on aligned action surfaces", section headings, field labels, help text and status words SHALL use `--text-primary` or `--text-secondary` and SHALL measure at least 4.5:1 against their composited background in the default dark and light themes, and at least 3:1 in every named theme. `--text-muted` SHALL be used only in disabled-state variants and on elements hidden from assistive technology (`aria-hidden="true"`). No text SHALL be smaller than 11 px; button, link, label and help text SHALL be at least 12 px.

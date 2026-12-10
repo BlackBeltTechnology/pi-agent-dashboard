@@ -210,6 +210,7 @@ export function BrowserSettings(): React.ReactElement {
       </p>
 
       <ToggleField
+        configKey="relayEnabled"
         label={t("relayConnectionsLabel", undefined, "Relay connections")}
         hint={t("relayConnectionsHint", undefined, "Turn off to block every Chrome profile at once. The plugin stays on.")}
         value={status.enabled}
@@ -231,7 +232,7 @@ export function BrowserSettings(): React.ReactElement {
       )}
 
       {!status.enabled && (
-        <SettingsNotice tone="info" testId="browser-relay-off">
+        <SettingsNotice tone="warning" testId="browser-relay-off">
           {t(
             "relayOffNotice",
             undefined,
@@ -256,7 +257,7 @@ export function BrowserSettings(): React.ReactElement {
 
       <section className="space-y-3">
         {!status.canOpenChrome && (
-          <SettingsNotice tone="info" testId="browser-cannot-open-chrome">
+          <SettingsNotice tone="warning" testId="browser-cannot-open-chrome">
             {t("cannotOpenChrome", undefined, "This host cannot open Chrome automatically. Start Chrome with the relay extension yourself, then connect.")}
           </SettingsNotice>
         )}

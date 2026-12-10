@@ -228,6 +228,7 @@ describe("setup flow", () => {
   it("AE78: Pair later goes to Ready with the Phone row unticked and never counted", async () => {
     server.config.bindHost = "0.0.0.0";
     await open("phone");
+    expect(screen.getByTestId("setup-pair-later").textContent).toBe("Pair later in Settings › Security & access › Remote access");
     click("setup-pair-later");
     const summary = await screen.findByTestId("setup-summary");
     const phone = within(summary).getByText("Phone (optional)").closest("li") as HTMLElement;

@@ -1,17 +1,12 @@
 # DOX — packages/client/src/components/remote-access
 
-**Remote access** dialog: status landing + four scenario wizards over one step engine (`lib/remote-access`). Replaces the tabbed Gateway dialog. Step bodies reuse the Gateway sections the Settings page composes. See change: add-remote-access-wizard.
+Step bodies + inline step list of the Wi-Fi / mesh / public way-in cards on Settings › Security & access › Remote access (`settings/pages/RemoteAccessPage.tsx`), over one step engine (`lib/remote-access`). The Remote access dialog, landing, wizard and connect-to-machine steps are retired. Bodies reuse the Gateway sections the Settings page composes. See change: add-remote-access-wizard; settings-hotfix.
 
 | File | Purpose |
 |------|---------|
-| `__tests__/RemoteAccessDialog.test.tsx` | Landing, fold/re-open, exposure copy order, provider write rules, transport per endpoint, refusals, pinned bind, approve outcomes. |
-| `__tests__/connect-machine.test.tsx` | Which machine / reach / ask / finish: browser tab (`noopener`, unverified), desktop knock identity, remove-only-if-created. |
-| `__tests__/harness.tsx` | Test-only fetch router + dialog renderer. |
-| `__tests__/resume.test.tsx` | Resume after restart through `useRemoteAccessIndicator` + the dialog: TTL 119/121s, resolved-host change triggers, key always removed. |
-| `ConnectMachine.tsx` | Connect-to-another-machine step bodies + `useConnectMachine` state (held by the dialog). Exports `MachineBody`, `ReachBody`, `AskBody`, `FinishBody`. New-context opens go through `openExternalUrl` (`classifyUrl`; `noopener,noreferrer`). See change: harden-client-sinks. No `known-elsewhere`; `updated` add maps to known on typed address. See change: group-servers-by-identity. |
-| `Landing.tsx` | Status landing: roads (loading/unknown/on/off), paired count, waiting callout (`remote-access-review`), open-networks warning, four task entries with plan-derived hints. Exports `Landing`, `taskTitle`, `hintText`. |
-| `RemoteAccessDialog.tsx` | Dialog shell. Holds the run, snapshot, readiness-poll gating (provider steps only), qr→approve capture, done-vs-already-set tracking. Root `gateway-dialog`; footer `gateway-done`, error `gateway-dialog-error`. |
-| `StepBodies.tsx` | Bodies for provider/install/enable/address/connect/bind/accept/door/road/qr/approve. Listen on network: source check → `PUT bindHost 0.0.0.0` → `saveRun` → restart; refusal/failure leaves no key. |
-| `Wizard.tsx` | Renders `planTask` rows: collapsed ✓ rows (re-openable), folds of 2+, one expanded current step. Exports `Wizard`, `stepTitle`. |
-| `ra-context.ts` | `StepCtx` handed to every step body. |
+| `StepBodies.tsx` | Bodies for provider (`ProviderBody` kind mesh/public: radio choices once by kind; no write while connected primary, blocked message → `ctx.goto("advanced")`)/install/enable/address/connect ("Turn on")/bind/accept/door. Listen on network: source check → `PUT bindHost 0.0.0.0` → `saveRun` → restart; refusal/failure leaves no key. Pairing, QR and approve live in the Devices section, not here. See change: settings-hotfix. |
+| `StepList.tsx` | Inline step list of an expanded card: ✓ rows name their value and re-open in place, current step expanded, provider choices always shown. Ids `<prefix>-step-<id>` (+ `-body`, `-keep`). Replaces the removed wizard component. See change: settings-hotfix. |
+| `__tests__/harness.tsx` | Test-only fetch router (`mockApi`, `baseConfig`, `reach`, `READY`) + `renderPage` (real `SettingsPanel` on `/settings/remote-access`). Specs using it mock `usePackageOperations` + `useAddonIssues`. See change: settings-hotfix. |
+| `__tests__/resume.test.tsx` | Resume after restart at hook level (`useRemoteAccessIndicator` → `openRemoteAccess` request for the Wi-Fi card): TTL 119/121s, resolved-host change triggers, key always removed. Page side in `settings/__tests__/remote-access-page.test.tsx`. See change: settings-hotfix. |
+| `ra-context.ts` | `StepCtx` handed to every step body (`goto("advanced"\|"wifi-trust")`, card `setError`). |
 | `ra-ui.tsx` | `Callout`, `PrimaryButton`, `SmallButton`, `UnknownNote`, `REFUSED_FALLBACK`. |

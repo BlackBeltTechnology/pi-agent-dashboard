@@ -11,8 +11,9 @@
 import { SettingsStatusPill } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { cardSectionFolderKey, countFolderOverrides, getFolderOverride, resolveCardSectionVisible } from "@blackbelt-technology/pi-dashboard-shared/card-sections.js";
 import type { GroupByMode } from "@blackbelt-technology/pi-dashboard-shared/session-group-by.js";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useSearch } from "wouter";
+import { useMediaQuery } from "../../../hooks/useMediaQuery.js";
 import { t as i18nT } from "../../../lib/i18n/i18n.js";
 import { type CardSectionMeta, useOfferedCardSections } from "../../../lib/session/card-section-meta.js";
 import { inferPlatform, pathKey } from "../../../lib/session/session-grouping.js";
@@ -47,19 +48,33 @@ export function SessionCardsPage() {
       .map(([key, map]) => ({ cwd: key, name: folderLeafName(key), value: map[m.id] ? "On" : "Off" }))
       .sort((a, b) => a.name.localeCompare(b.name));
 
-  const row = (m: CardSectionMeta) =>
-    folderKey && cwd && !m.globalOnly
-      ? <FolderCardRow key={m.id} m={m} cwd={cwd} folderKey={folderKey} />
-      : <GlobalCardRow key={m.id} m={m} entries={m.globalOnly ? [] : differs(m)} />;
+  // Hovering or focusing a row outlines its part in the preview.
+  const [hl, setHl] = useState<string | null>(null);
+  const wide = useMediaQuery("(min-width: 1024px)");
+  const [previewOpen, setPreviewOpen] = useState(true);
+
+  const row = (m: CardSectionMeta) => (
+    <div key={m.id} className="contents" onMouseEnter={() => setHl(m.id)} onMouseLeave={() => setHl(null)} onFocus={() => setHl(m.id)} onBlur={() => setHl(null)}>
+      {folderKey && cwd && !m.globalOnly
+        ? <FolderCardRow m={m} cwd={cwd} folderKey={folderKey} />
+        : <GlobalCardRow m={m} entries={m.globalOnly ? [] : differs(m)} />}
+    </div>
+  );
 
   return (
     <div data-testid="cards-page">
-      <div className="z-10 -mx-2 mb-4 sm:bg-[var(--bg-secondary)] px-2 pb-3 pt-1 sm:sticky sm:top-0">
-        <SessionCardsPreview
-          folderKey={folderKey}
-          label={folder ? `As in ${folder.name}` : "Global"}
-        />
+      <div data-testid="cards-layout" className="lg:grid lg:grid-cols-[minmax(0,1fr)_372px] lg:items-start lg:gap-6">
+      <div data-testid="cards-preview-col" className="mb-4 lg:order-2 lg:sticky lg:top-0 lg:mb-0">
+        <div className="lg:[zoom:0.78]">
+          <SessionCardsPreview
+            folderKey={folderKey}
+            label={folder ? `As in ${folder.name}` : "Global"}
+            highlight={hl}
+            collapsible={wide ? undefined : { open: previewOpen, onToggle: () => setPreviewOpen((o) => !o) }}
+          />
+        </div>
       </div>
+      <div className="min-w-0 lg:order-1">
       {folder && cwd && (
         <div className="mb-3 flex items-center gap-3 text-[12px] text-[var(--text-secondary)]" data-testid="cards-override-summary">
           <span className="flex-1">
@@ -84,6 +99,8 @@ export function SessionCardsPage() {
           )}
         </Section>
       ))}
+      </div>
+      </div>
       </div>
       {!folder && (
         <Advanced label="Advanced">

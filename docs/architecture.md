@@ -434,6 +434,52 @@ See change: bound-bridge-event-payloads.
 - Core `FLOW_EVENT_MAP` and `SUBAGENT_EVENT_MAP` removed. Channels plugin-declared (`packages/extension/src/flow-event-wiring.ts`).
 - Flows disabled → no flow events forwarded.
 
+### Plugin manifest `searchEntries` (change: settings-hotfix)
+
+**Public plugin API.** Durable field. Shape frozen once shipped.
+
+- Declared in `pi-dashboard-plugin` block of plugin `package.json`, sibling of `bridge`. Example: `packages/subagents-plugin/package.json`.
+- Shape: `searchEntries: [{ label, configKey?, keywords? }]`.
+- Validation: `normalizeSearchEntries` in `packages/dashboard-plugin-runtime/src/manifest-validator.ts`.
+  - Drop, never throw. Warn names plugin: `[plugin:<id>] searchEntries …`.
+  - Max 50 entries (`SEARCH_ENTRIES_MAX`).
+  - `label`: 1–80 chars.
+  - `keywords`: ≤10, each 1–40 chars.
+  - `configKey`: matches `[A-Za-z0-9_.-]{1,100}`.
+- `/api/plugins` carries validated entries.
+- Only loaded + enabled plugins enter Settings search.
+- Rendered as plain text.
+- Pick → opens plugin settings page → jumps to field whose root `data-config-key` equals `configKey` (exact string).
+- Field key: optional `configKey` prop on `FieldShell`, `NumberField`, `ToggleField`, `SelectField`, `TextField`, `TextAreaField` (`packages/dashboard-plugin-runtime/src/settings-fields.tsx`).
+- No `configKey` or no matching field → page top.
+
+### Roles write protocol: `preset` / `fromPreset` (change: settings-hotfix)
+
+**Preset-targeted role write.** Optional `preset` on `role_set` / `roles:set`.
+
+- `role_set` (browser → server): `packages/server/src/pairing/browser-gateway.ts` forwards `preset`.
+- `roles:set` (server → bridge): `packages/extension/src/bridge-handlers/dispatch.ts` sets `data.preset`.
+- `packages/extension/src/role-manager.ts` `roles:set`:
+  - `preset` absent, or `=== activePreset` → today's path: write live `roles`, mirror into active preset.
+  - `preset` = other stored preset → write that preset's `roles[role]` alone. Live `roles` and `activePreset` unchanged.
+  - `preset` unknown → `success: false`. No write.
+
+**Preset copy.** Optional `fromPreset` on `roles:preset-save`.
+
+- `fromPreset` set → copy that stored preset's `roles`. Live roles ignored.
+- `fromPreset` set + unknown source → `success: false`.
+- `fromPreset` set + `name` already stored → `success: false`. No overwrite.
+- `fromPreset` absent → copy live roles (today's path; existing `name` overwritten).
+
+**Upgrade step.** Run `npm run reload` after upgrade so pi bridges load new handlers.
+
+Old bridge (no reload) behaviour:
+
+- Ignores `preset`: non-active-tab edit → written to live roles AND mirrored into active preset. Viewed preset unchanged.
+- Ignores `fromPreset`: `+` copies live roles. No refuse-existing-name.
+
+See change: settings-hotfix.
+
 **Retention.** `StreamForwardBuffer` (`packages/extension/src/stream-forward-buffer.ts`).
 - One buffer keyed by (pluginId, key value) — cross-channel order (delta vs entry) survives.
 - ≤2000 msgs or 2MiB per key; 64-key budget shared by latest+stream across plugins, drop-oldest, counted.

@@ -300,7 +300,7 @@ export function AccountCard({ acct, state, onChange, onReauth, onRefresh, onDisc
             </span>
           )}
         </div>
-        {acct.testingHint && <SettingsNotice tone="info">{t("testingHint", undefined, "Google testing mode: the sign-in may expire after 7 days.")}</SettingsNotice>}
+        {acct.testingHint && <SettingsNotice tone="warning">{t("testingHint", undefined, "Google testing mode: the sign-in may expire after 7 days.")}</SettingsNotice>}
       </Disclosure>
       {confirming && <DisconnectDialog email={email} onCancel={() => setConfirming(false)} onConfirm={(r) => void disconnect(r)} />}
     </div>

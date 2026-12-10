@@ -15,7 +15,7 @@ Files in this directory. One row per source file. See change: fold-oversized-age
 | `DiagnosticsSection.tsx` | Settings → Diagnostics. Fetches `/api/doctor`. Groups by section in fixed order, omits empty sections (no… → see `DiagnosticsSection.tsx.AGENTS.md` |
 | `DisplayPrefsSection.tsx` | Chat body (Message elements, Reasoning nested chain, Tool calls, `files` slot, Advanced raw events +… → see `DisplayPrefsSection.tsx.AGENTS.md` |
 | `FirstLaunchDisplayModal.tsx` | One-shot preset picker (simple / standard / everything) shown when `/api/preferences/display.global ===… → see `FirstLaunchDisplayModal.tsx.AGENTS.md` |
-| `FocusNotice.tsx` | Inline notice on card-section settings surfaces while focus mode is on: focus profile outranks per-block… → see `FocusNotice.tsx.AGENTS.md` |
+| `FocusNotice.tsx` | Inline notice on card-section settings surfaces while focus mode is on: focus profile outranks per-block… → see `FocusNotice.tsx.AGENTS.md` Painted `--severity-warning-*` (live state, not info). See change: settings-hotfix. |
 | `FocusSettingsSection.tsx` | Settings › Sessions › Focus. Exports `FocusSettingsSection`. → see `FocusSettingsSection.tsx.AGENTS.md` |
 | `LazySettingsPanel.tsx` | `React.lazy` wrapper of `SettingsPanel` (type-only import of the real module). → see `LazySettingsPanel.tsx.AGENTS.md` |
 | `ModelProxySection.tsx` | Settings panel section for model proxy. Exports `ModelProxySection`, `ModelProxyConfig`. → see `ModelProxySection.tsx.AGENTS.md` |
@@ -26,10 +26,10 @@ Files in this directory. One row per source file. See change: fold-oversized-age
 | `PaneShell.tsx` | Titled one-pane `Dialog` (title, footer Back/`backLabel` + action, `size` sm/md)… → see `PaneShell.tsx.AGENTS.md` |
 | `PiSettingsJsonEditor.tsx` | Lazy Monaco JSON editor (`language="json"`) for the whole pi `settings.json`; shared `monaco-setup` +… → see `PiSettingsJsonEditor.tsx.AGENTS.md` `settingsTheme` wraps `buildMonacoTheme` with AA line-number colour. See change: redesign-settings-ux-and-onboarding. |
 | `PiSettingsJsonPane.tsx` | pi › JSON tab body: toolbar (Format · Validate · Show defaults · Copy path), frame (fills height, min 480,… → see `PiSettingsJsonPane.tsx.AGENTS.md` Frame height `max(480px, 100dvh - 520px)` so the frame ends inside the content area. See change: redesign-settings-ux-and-onboarding. |
-| `PiSettingsPage.tsx` | Settings → pi → pi settings page (`activeTab:"pi-settings"`): schema-driven Form (every typed pi key,… → see `PiSettingsPage.tsx.AGENTS.md` |
+| `PiSettingsPage.tsx` | Settings → pi → pi settings page (`activeTab:"pi-settings"`): schema-driven Form (every typed pi key,… → see `PiSettingsPage.tsx.AGENTS.md` `Banner` wraps `SettingsNotice` warning; attribution-headers text is the Updates section help; no info notices. See change: settings-hotfix. |
 | `PiSettingsRows.tsx` | Rows of the pi settings page: `SettingRow` (segmented ≤3 values, select, number/text, theme select +… → see `PiSettingsRows.tsx.AGENTS.md` |
 | `provider-edit-draft.ts` | Pure Edit-dialog helpers… → see `provider-edit-draft.ts.AGENTS.md` |
-| `ProviderAdvancedPanes.tsx` | Presentational Advanced panes of the Edit dialog… → see `ProviderAdvancedPanes.tsx.AGENTS.md` |
+| `ProviderAdvancedPanes.tsx` | Presentational Advanced panes of the Edit dialog… → see `ProviderAdvancedPanes.tsx.AGENTS.md` `ReadOnlyNotice` is a muted line (`advanced-read-only`), not an info card. See change: settings-hotfix. |
 | `ProviderEditDialog.tsx` | Edit dialog for EVERY provider kind (auth rows, custom endpoint, copy)… → see `ProviderEditDialog.tsx.AGENTS.md` |
 | `TrustedTypesSection.tsx` | Settings ▸ Security ▸ *Trusted Types*: draft-bound select Default / Enforce / Report only / Off bound to… → see `TrustedTypesSection.tsx.AGENTS.md` |
 | `pi-settings-json.ts` | Pure JSON editor helpers: `parseJsonError` (line:col), `formatJson` → see `pi-settings-json.ts.AGENTS.md` |
@@ -41,7 +41,7 @@ Files in this directory. One row per source file. See change: fold-oversized-age
 | `PiTrustMirrorSection.tsx` | Settings → Access mirror UI: switches, effective/live rows, choices, live-query, reason legend. → see `PiTrustMirrorSection.tsx.AGENTS.md` |
 | `PluginSettingsPage.tsx` | Host-owned chrome for `/settings/plugins/<id>`. Breadcrumb `plugin-page-back-to-index` (`tap-target`) ABOVE… → see `PluginSettingsPage.tsx.AGENTS.md` |
 | `ProviderAddDialog.tsx` | Add-provider dialog — PRESENTATION ONLY (D4): picker + per-`flowType` panes. → see `ProviderAddDialog.tsx.AGENTS.md` |
-| `ProviderEnvFields.tsx` | Settings pane for an api-key credential (Add dialog + row Edit), shipped components only. See change: add-provider-env-config. → see `ProviderEnvFields.tsx.AGENTS.md` |
+| `ProviderEnvFields.tsx` | Settings pane for an api-key credential (Add dialog + row Edit), shipped components only. See change: add-provider-env-config. → see `ProviderEnvFields.tsx.AGENTS.md` Detecting state is a muted `role=status` line. See change: settings-hotfix. |
 | `ProviderHealthPill.tsx` | Health pill for custom-endpoint surfaces (dialog pane + row). → see `ProviderHealthPill.tsx.AGENTS.md` |
 | `ProviderAuthSection.tsx` | Settings → Providers CONNECTED LIST (redesigned). Exports `ProviderAuthSection`, `customEndpointConfigured`. → see `ProviderAuthSection.tsx.AGENTS.md` Prop `packageProviderIds` hides status rows listed under From packages. See change: package-registered-provider-loading. |
 | `PushNotificationsSection.tsx` | Settings ▸ Sessions ▸ Push notifications. `usePushSubscription` availability (non-ok vapid key → "Push not… → see `PushNotificationsSection.tsx.AGENTS.md` |

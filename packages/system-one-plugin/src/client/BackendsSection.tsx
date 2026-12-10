@@ -264,7 +264,7 @@ export function BackendsSection({ draft, views, keys, onDraft, onRefresh }: Back
         </SettingsNotice>
       )}
       {runtime === "unsupported-platform" && (
-        <SettingsNotice tone="info" role="status">
+        <SettingsNotice tone="warning" role="status">
           {t(
             "windowsNote",
             undefined,

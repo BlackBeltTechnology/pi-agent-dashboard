@@ -1,11 +1,11 @@
 /**
  * Settings → Vault: the explanatory callout shown when the vault refuses this
  * device with `operate_required` and the server named the way out (`remedies`).
- * Info severity, `role="status"`; one row per RECOGNISED remedy in the order the
+ * Warning severity, `role="status"`; one row per RECOGNISED remedy in the order the
  * server sent; unknown values are dropped (a newer server may add some). No
  * server-supplied text is rendered — the copy below is fixed.
  *
- * Rendered by the shared `SettingsNotice` (severity-info recipe); links inherit the
+ * Rendered by the shared `SettingsNotice` (warning recipe); links inherit the
  * notice foreground and are underlined (ui-contract a11y #7).
  * See change: surface-operate-required-remedy (mockups/ui-plan.md), align-ui-contract-recipes.
  */
@@ -51,7 +51,7 @@ export function OperateRequiredCallout({ remedies, apiBase, busy, onRetry }: Pro
   const link = "font-semibold underline text-inherit max-sm:inline-flex max-sm:items-center max-sm:min-h-[44px]";
   return (
     <SettingsNotice
-      tone="info"
+      tone="warning"
       icon={mdiLockOutline}
       role="status"
       testId="vault-operate-required"

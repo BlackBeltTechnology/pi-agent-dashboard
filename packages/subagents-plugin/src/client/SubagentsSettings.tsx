@@ -168,7 +168,7 @@ export function SubagentsSettings() {
 			  See change: roles-standalone-defaults-and-local-install-detection.
 			*/}
 			<SettingsNotice
-				tone="info"
+				tone="warning"
 				testId="subagents-settings-roles-dep"
 				actions={
 					<button type="button" className={OPEN_ROLES_BTN} onClick={() => navigate(ROLES_SETTINGS_PATH)}>
@@ -190,6 +190,7 @@ export function SubagentsSettings() {
 			)}
 
 			<ToggleField
+				configKey="inheritContext"
 				label={t("forkContextLabel", undefined, "Share the parent conversation")}
 				hint={t(
 					"forkContextDescription",
@@ -205,6 +206,7 @@ export function SubagentsSettings() {
 			/>
 
 			<NumberField
+				configKey="maxConcurrent"
 				label={t("maxConcurrentLabel", undefined, "Max parallel subagents")}
 				hint={t(
 					"maxConcurrentHint",

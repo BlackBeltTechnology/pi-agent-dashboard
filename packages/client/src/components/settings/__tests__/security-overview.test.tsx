@@ -57,7 +57,9 @@ describe("19.100 AE100 trust presets preview and write together on Save", () => 
     expect(preview.textContent).toContain("Devices");
     expect(preview.textContent).toContain("pair each one");
     expect(preview.textContent).not.toMatch(/allowed host/i);
-    expect(preview.textContent).toContain("After saving, pair your phone with a QR code.");
+    expect(preview.textContent).not.toContain("After saving, pair your phone with a QR code.");
+    fireEvent.click(within(preview).getByTestId("settings-help"));
+    expect(screen.getByTestId("settings-help-tip").textContent).toContain("After saving, pair your phone with a QR code.");
     expect(puts()).toHaveLength(0);
     fireEvent.click(await screen.findByTestId("discard-btn"));
     await waitFor(() => expect(screen.getByTestId("preset-local").getAttribute("aria-checked")).toBe("true"));
@@ -157,7 +159,7 @@ describe("19.102 AE102 Overview shows the effective posture", () => {
 });
 
 describe("19.103 AE103 hardening knobs live under Advanced", () => {
-  it("collapsed '6 settings' disclosure with read-only CSP and plain empty texts; Open Devices navigates", async () => {
+  it("collapsed '6 settings' disclosure with read-only CSP and plain empty texts; Open Remote access navigates", async () => {
     await open();
     const adv = screen.getByTestId("settings-advanced");
     expect(adv.textContent).toContain("6 settings");
@@ -168,8 +170,8 @@ describe("19.103 AE103 hardening knobs live under Advanced", () => {
     expect(within(csp).queryByRole("combobox")).toBeNull();
     expect(adv.textContent).toContain("None added. Local hosts need no entry.");
     expect(adv.textContent).toContain("None. Every request needs sign-in or pairing.");
-    fireEvent.click(within(adv).getByRole("button", { name: "Open Devices" }));
-    expect(window.location.pathname).toBe("/settings/devices");
+    fireEvent.click(within(adv).getByRole("button", { name: "Open Remote access" }));
+    expect(window.location.pathname).toBe("/settings/remote-access");
   });
 });
 

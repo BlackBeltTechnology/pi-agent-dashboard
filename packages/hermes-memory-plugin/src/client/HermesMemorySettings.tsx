@@ -20,6 +20,7 @@ import {
   NumberField,
   SelectField,
   SettingsGroup,
+  SettingsHelpTip,
   SettingsNotice,
   TextAreaField,
   TextField,
@@ -190,15 +191,14 @@ export function HermesMemorySettings(): React.ReactElement {
           {effective.filePath}
         </span>
         <span>· {effective.exists ? t("exists", undefined, "exists") : t("notCreated", undefined, "not yet created")}</span>
+        <SettingsHelpTip label={t("helpNewSessions", undefined, "when changes apply")} testId="hermes-new-sessions-help">
+          {t(
+            "newSessionsNotice",
+            undefined,
+            "Changes apply to newly started sessions. Hermes reads its config once at extension load, so running sessions keep their current settings until restarted.",
+          )}
+        </SettingsHelpTip>
       </div>
-
-      <SettingsNotice tone="info" className="mb-4">
-        {t(
-          "newSessionsNotice",
-          undefined,
-          "Changes apply to newly started sessions. Hermes reads its config once at extension load, so running sessions keep their current settings until restarted.",
-        )}
-      </SettingsNotice>
 
       {FIELD_GROUPS.map((group) => {
         const groupDirty = group.fields.some((f) => isDirty(f.key));
@@ -390,6 +390,7 @@ function Field({
   const shared = {
     label: meta.label,
     keyLabel: meta.key,
+    configKey: meta.key,
     unit: meta.unit,
     hint: meta.help,
     error,
@@ -550,7 +551,7 @@ function ModelField({
         )}
       />
       {(noModels || !ModelSelector) && (
-        <SettingsNotice tone="info" testId={`hermes-no-models-${fieldKey}`} className="mt-1.5">
+        <SettingsNotice tone="warning" testId={`hermes-no-models-${fieldKey}`} className="mt-1.5">
           <span>{t("noModels", undefined, "No models are available. Add a provider, then choose a model.")}</span>{" "}
           <button
             type="button"

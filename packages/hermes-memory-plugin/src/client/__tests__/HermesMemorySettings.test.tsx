@@ -218,10 +218,10 @@ describe("HermesMemorySettings", () => {
     });
 
     // test-plan #E15
-    it("E15: an empty model list shows an info notice with Open Providers, no bg-black scrim", async () => {
+    it("E15: an empty model list shows a warning notice with Open Providers, no bg-black scrim", async () => {
       const { findByTestId, getByText, container } = mountPlain(allDefaultEffective(), []);
       const notice = await findByTestId("hermes-no-models-llmModelOverride");
-      expect(notice.getAttribute("data-tone")).toBe("info");
+      expect(notice.getAttribute("data-tone")).toBe("warning");
       expect(getByText("Open Providers")).toBeTruthy();
       expect(container.innerHTML).not.toContain("bg-black");
     });

@@ -518,13 +518,13 @@ function ServerRow({
               </SettingsNotice>
             )}
             {pendingNote && (
-              <SettingsNotice tone="info" role="status" testId={`mcp-folder-pending-${key}`}>
+              <SettingsNotice tone="warning" role="status" testId={`mcp-folder-pending-${key}`}>
                 Saved — applies once the project is trusted. pi still runs <code>{name}</code> from Pi global here.
               </SettingsNotice>
             )}
             {legacyCopy && (
               <SettingsNotice
-                tone="info"
+                tone="warning"
                 testId={`mcp-legacy-strip-${key}`}
                 actions={
                   !narrow ? (

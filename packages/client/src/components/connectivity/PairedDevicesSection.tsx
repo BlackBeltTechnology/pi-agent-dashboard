@@ -304,9 +304,13 @@ function KeyAndCompanions({
   );
 }
 
-export function PairedDevicesSection() {
+export function PairedDevicesSection({ onCount }: { onCount?: (n: number) => void } = {}) {
   const [devices, setDevices] = useState<PairedDeviceView[]>([]);
   const [loading, setLoading] = useState(true);
+  // The Remote access Devices section titles itself "Paired devices · N".
+  useEffect(() => {
+    if (!loading) onCount?.(devices.length);
+  }, [loading, devices.length, onCount]);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [unpairError, setUnpairError] = useState<{ id: string; message: string } | null>(null);
   const [revoking, setRevoking] = useState<string | null>(null);

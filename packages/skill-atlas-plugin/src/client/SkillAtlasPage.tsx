@@ -14,7 +14,7 @@ import type React from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearch } from "wouter";
 import { GRAPH_NODE_CAP, type SkillAtlasScope, type SkillLinkType, type SkillNode, type SkillOrigin } from "../shared/types.js";
-import { hopSet } from "./graph-layout.js";
+import { hopSet, topByDegree } from "./graph-layout.js";
 import { ORIGIN_STYLE, ORIGIN_TYPES, RELATION_STYLE, RELATION_TYPES } from "./relation-style.js";
 import { RelationGlyph } from "./RelationGlyph.js";
 import { SkillCardsView } from "./SkillCardsView.js";
@@ -139,6 +139,36 @@ export default function SkillAtlasPage({ scope, cwd, onBack }: SkillAtlasPagePro
             </div>
           )}
           {error && graph && <div role="alert" className={callout("error")}>{t("loadError", { error }, `Could not build the skill graph: ${error}`)}</div>}
+        </div>
+      )}
+
+      {graph && graph.skills.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-[var(--border-primary)] px-4 py-2" data-testid="skill-atlas-overview">
+          <ul className="m-0 flex list-none flex-wrap gap-x-3 gap-y-1 p-0" aria-label={t("relations", undefined, "Relations")} data-testid="skill-atlas-legend">
+            {RELATION_TYPES.map((k) => (
+              <li key={k} className="inline-flex items-center gap-1.5 text-[12px] text-[var(--text-secondary)]">
+                <RelationGlyph type={k} />
+                {t(RELATION_STYLE[k].labelKey, undefined, RELATION_STYLE[k].label)} <span>{graph.links.filter((l) => l.type === k).length}</span>
+              </li>
+            ))}
+          </ul>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[12px] text-[var(--text-secondary)]">{t("mostConnected", undefined, "Most connected:")}</span>
+            {topByDegree(graph.skills, 5).map((h) => (
+              <button
+                key={h.id}
+                type="button"
+                data-testid={`skill-atlas-hub-${h.id}`}
+                onClick={() => {
+                  setSelected(h.id);
+                  setHops(1);
+                }}
+                className="focus-ring inline-flex items-center gap-1 rounded-full border border-[var(--border-secondary)] bg-[var(--bg-secondary)] px-2.5 min-h-[44px] sm:min-h-[32px] text-[12px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+              >
+                {h.id} <span className="font-normal text-[var(--text-secondary)]">{h.degree}</span>
+              </button>
+            ))}
+          </div>
         </div>
       )}
 

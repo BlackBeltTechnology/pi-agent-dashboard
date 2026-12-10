@@ -76,6 +76,15 @@
         "component": "AppleToolsSettings",
         "module": "./src/client/AppleToolsSettings.tsx"
       }
+    ],
+    "searchEntries": [
+      {
+        "label": "iMCP server path",
+        "configKey": "imcpServerPath",
+        "keywords": [
+          "imcp"
+        ]
+      }
     ]
   },
   "peerDependencies": {

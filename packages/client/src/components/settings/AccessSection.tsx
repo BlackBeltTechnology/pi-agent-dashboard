@@ -75,7 +75,7 @@ function NetworkTrustBanner({ posture }: { posture: TrustPosture | null }) {
   const severity = upgrade ? "warning" : "info";
   const open = (e: React.MouseEvent) => {
     e.preventDefault();
-    navigate("/settings/devices");
+    navigate("/settings/remote-access");
     // The section renders after the route swap — scroll once it exists.
     requestAnimationFrame(() => document.getElementById("network-access")?.scrollIntoView?.({ block: "start" }));
   };
@@ -105,7 +105,7 @@ function NetworkTrustBanner({ posture }: { posture: TrustPosture | null }) {
           )}
         </p>
         <a
-          href="/settings/devices#network-access"
+          href="/settings/remote-access"
           data-testid="access-network-trust-link"
           onClick={open}
           className="inline-block font-semibold underline"

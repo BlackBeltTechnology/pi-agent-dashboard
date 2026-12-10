@@ -140,7 +140,7 @@ export function Callout({
   testId,
   children,
 }: {
-  tone: "info" | "warning" | "error";
+  tone: "success" | "warning" | "error";
   icon: string;
   role?: "alert" | "status";
   testId?: string;
