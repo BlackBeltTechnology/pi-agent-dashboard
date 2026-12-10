@@ -14,10 +14,10 @@ import { type PromptOptionsLike, sessionOf } from "./session.js";
 
 /** Prototype floor, calibrated before ship (design D6, task 6.12). */
 export const HINT_MIN_SCORE = 6.0;
-export const HINT_MAX_NAMES = 3;
+const HINT_MAX_NAMES = 3;
 export const HINT_MAX_CHARS = 300;
-export const HINT_MIN_WORDS = 6;
-export const HINT_QUERY_CHARS = 300;
+const HINT_MIN_WORDS = 6;
+const HINT_QUERY_CHARS = 300;
 export const HINT_ITEM_ID = "skills-hint";
 
 const PREFIX = "Skills that may fit this request: ";

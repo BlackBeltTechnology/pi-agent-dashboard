@@ -18,9 +18,9 @@ export interface Hit {
 }
 
 /** Leading body characters that take part in ranking. */
-export const BODY_CHARS = 700;
+const BODY_CHARS = 700;
 /** Weight of a body token relative to a name/description token. */
-export const BODY_WEIGHT = 0.3;
+const BODY_WEIGHT = 0.3;
 const NAME_BONUS = 1.5;
 const K1 = 1.2;
 const B = 0.75;

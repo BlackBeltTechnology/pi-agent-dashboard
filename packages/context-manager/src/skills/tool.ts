@@ -11,8 +11,8 @@ import { visibleSkills } from "./section.js";
 import { peekSession } from "./session.js";
 
 export const SKILL_SEARCH = "skill_search";
-export const DEFAULT_LIMIT = 5;
-export const MAX_LIMIT = 15;
+const DEFAULT_LIMIT = 5;
+const MAX_LIMIT = 15;
 export const LOAD_MAX_LINES = 2000;
 export const LOAD_MAX_BYTES = 50 * 1024;
 const QUERY_ECHO_MAX = 200;
@@ -27,13 +27,13 @@ const oneLine = (s: string | undefined): string => (s ?? "").replace(/\s+/g, " "
 const echo = (q: string): string => JSON.stringify(q.length > QUERY_ECHO_MAX ? `${q.slice(0, QUERY_ECHO_MAX)}…` : q);
 
 /** `limit` clamped to 1..15; absent or non-numeric → 5. */
-export function clampLimit(limit: unknown): number {
+function clampLimit(limit: unknown): number {
   if (typeof limit !== "number" || !Number.isFinite(limit)) return DEFAULT_LIMIT;
   return Math.min(MAX_LIMIT, Math.max(1, Math.floor(limit)));
 }
 
 /** A file's text capped at LOAD_MAX_LINES lines and LOAD_MAX_BYTES bytes; a truncation line names what was cut. */
-export function capText(text: string): string {
+function capText(text: string): string {
   let out = text;
   let cut: string | undefined;
   const lines = (out.endsWith("\n") ? out.slice(0, -1) : out).split("\n"); // a trailing newline is not another line

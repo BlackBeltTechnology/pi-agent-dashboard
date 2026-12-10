@@ -21,9 +21,9 @@ export interface SkillsCtx {
 }
 
 /** Kernel state a body sees: `disabled` when the kernel is not loaded or off. */
-export type SkillsKernelState = ActivationState;
+type SkillsKernelState = ActivationState;
 
-export type SkillsBody = (event: Record<string, unknown>, ctx: SkillsCtx, kernelState: SkillsKernelState) => unknown | Promise<unknown>;
+type SkillsBody = (event: Record<string, unknown>, ctx: SkillsCtx, kernelState: SkillsKernelState) => unknown | Promise<unknown>;
 export type SkillsBodies = Partial<Record<SkillsHook, SkillsBody>>;
 
 /** The slice of pi's `ExtensionAPI` the tool lifecycle uses. */

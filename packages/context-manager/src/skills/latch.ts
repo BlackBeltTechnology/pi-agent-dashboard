@@ -3,9 +3,6 @@
 // See change: add-context-manager-skill-search (task 4.2).
 const logged = new WeakSet<object>();
 
-/** True when a forced-prompt line was already logged for this session. */
-export const forcedLogged = (sessionManager: object): boolean => logged.has(sessionManager);
-
 /** Log `line` once per session through `console.warn`; false when the latch was already set. */
 export function logForcedOnce(sessionManager: object, line: string): boolean {
   if (logged.has(sessionManager)) return false;

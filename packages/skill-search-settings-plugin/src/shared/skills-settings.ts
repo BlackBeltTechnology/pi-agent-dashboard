@@ -9,7 +9,7 @@
  */
 
 export const MAX_PINNED = 50;
-export const MAX_NAME_LENGTH = 64;
+const MAX_NAME_LENGTH = 64;
 
 /** The context manager's built-in pinned list (`packages/context-manager/src/config.ts` DEFAULT_PINNED; a test pins that they agree). */
 export const DEFAULT_PINNED: readonly string[] = ["plan-proposal", "ship-it", "ship-change", "doubt-driven-review", "scenario-design", "review-code", "systematic-debugging", "pi-dashboard", "browser"];

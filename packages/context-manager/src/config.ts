@@ -91,7 +91,7 @@ const SKILLS_ENV = "PI_CONTEXT_MANAGER_SKILLS";
 /** Built-in pinned skills (design D7); skills absent from a project are skipped at render time. */
 export const DEFAULT_PINNED: readonly string[] = ["plan-proposal", "ship-it", "ship-change", "doubt-driven-review", "scenario-design", "review-code", "systematic-debugging", "pi-dashboard", "browser"];
 
-export type SkillsSource = "env" | "project" | "global" | "default";
+type SkillsSource = "env" | "project" | "global" | "default";
 
 export interface SkillsConfig {
   enabled: boolean;

@@ -19,15 +19,15 @@ export interface SkillEntry {
 }
 
 /** Below this many visible skills the feature leaves pi's index alone. */
-export const SKILLS_MIN_CATALOGUE = 30;
+const SKILLS_MIN_CATALOGUE = 30;
 /** Pinned descriptions are cut to this many characters. */
-export const PINNED_DESC_MAX = 110;
+const PINNED_DESC_MAX = 110;
 
 /** Skills the model may use: `disable-model-invocation` ones are excluded everywhere. */
 export const visibleSkills = (opts: PromptOptionsLike): SkillEntry[] => (opts.skills ?? []).filter((s) => !s.disableModelInvocation);
 
 /** pi renders a skills section only with a reader: declared read/bash, or read/bash selected but hidden ("indirect"). */
-export function piRendersSkills(opts: PromptOptionsLike): boolean {
+function piRendersSkills(opts: PromptOptionsLike): boolean {
   const selected = opts.selectedTools ?? ["read", "bash", "edit", "write"];
   const hidden = opts.hiddenTools ?? [];
   const declared = selected.filter((t) => !hidden.includes(t));

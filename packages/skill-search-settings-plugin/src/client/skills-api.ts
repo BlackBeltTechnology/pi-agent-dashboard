@@ -3,10 +3,10 @@
  * GET shape to the view model the section renders.
  * See change: add-context-manager-skill-search (task 10.2).
  */
-export const CONFIG_URL = "/api/plugins/skill-search-settings/config";
+const CONFIG_URL = "/api/plugins/skill-search-settings/config";
 
 /** The server's GET response (see src/server/index.ts). */
-export interface ServerConfig {
+interface ServerConfig {
   file: string;
   exists: boolean;
   corrupt: boolean;
@@ -34,7 +34,7 @@ export interface SkillSearchConfig {
   scanFailed: boolean;
 }
 
-export function toView(c: ServerConfig): SkillSearchConfig {
+function toView(c: ServerConfig): SkillSearchConfig {
   const skills: Draft = {};
   if (!c.isDefault.enabled) skills.enabled = c.enabled;
   if (!c.isDefault.pinned) skills.pinned = c.pinned;
