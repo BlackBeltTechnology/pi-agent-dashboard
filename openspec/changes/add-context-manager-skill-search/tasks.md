@@ -18,12 +18,12 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 2.1 Port `spike/skill-search-retrieval/extension-snapshot/rank.ts` to `CM/skills/rank.ts` as pure functions (`tokenize` with the Unicode `\p{L}\p{N}` ≥ 2 class, `rank`, `bodySnippet` with an injected per-path session cache), per design D4. Verify the group 2 tests pass.
-- [ ] 2.2 Test (test-plan #E27, seam `rank()`), file `CM/__tests__/skills-rank.test.ts`, exemplar `CM/__tests__/calibrate.test.ts`: 20-skill fixture incl. `release-cut` ("cut and tag a release") · `rank("bump version tag publish npm")` · `release-cut` among the hits.
-- [ ] 2.3 Test (test-plan #E29, seam `rank()`), file `CM/__tests__/skills-rank.test.ts`, exemplar `CM/__tests__/calibrate.test.ts`: description `Развертывание приложения` · query `развертывание` · that skill returned.
-- [ ] 2.4 Test (test-plan #E30, seam `rank()`), file `CM/__tests__/skills-rank.test.ts`, exemplar `CM/__tests__/calibrate.test.ts`: all descriptions empty, one body contains `deploy` · query `deploy` · that skill returned.
-- [ ] 2.5 Test (test-plan #P1, seam `rank()`), file `CM/__tests__/skills-rank.perf.budget.test.ts`, exemplar `CM/__tests__/chassis.perf.budget.test.ts`: 200 queries vs a synthetic 500-skill catalogue, snippets pre-cached · one budget run (`RUN_BUDGET_TESTS=1`) · p95 ranking time ≤ 25 ms; excluded from the default run by `BUDGET_TEST_EXCLUDE`.
-- [ ] 2.6 Add `CM/skills/AGENTS.md` with the `rank.ts` row and the new test rows. Verify with `kb agents packages/context-manager/src/skills/rank.ts`.
+- [x] 2.1 Port `spike/skill-search-retrieval/extension-snapshot/rank.ts` to `CM/skills/rank.ts` as pure functions (`tokenize` with the Unicode `\p{L}\p{N}` ≥ 2 class, `rank`, `bodySnippet` with an injected per-path session cache), per design D4. Verify the group 2 tests pass.
+- [x] 2.2 Test (test-plan #E27, seam `rank()`), file `CM/__tests__/skills-rank.test.ts`, exemplar `CM/__tests__/calibrate.test.ts`: 20-skill fixture incl. `release-cut` ("cut and tag a release") · `rank("bump version tag publish npm")` · `release-cut` among the hits.
+- [x] 2.3 Test (test-plan #E29, seam `rank()`), file `CM/__tests__/skills-rank.test.ts`, exemplar `CM/__tests__/calibrate.test.ts`: description `Развертывание приложения` · query `развертывание` · that skill returned.
+- [x] 2.4 Test (test-plan #E30, seam `rank()`), file `CM/__tests__/skills-rank.test.ts`, exemplar `CM/__tests__/calibrate.test.ts`: all descriptions empty, one body contains `deploy` · query `deploy` · that skill returned.
+- [x] 2.5 Test (test-plan #P1, seam `rank()`), file `CM/__tests__/skills-rank.perf.budget.test.ts`, exemplar `CM/__tests__/chassis.perf.budget.test.ts`: 200 queries vs a synthetic 500-skill catalogue, snippets pre-cached · one budget run (`RUN_BUDGET_TESTS=1`) · p95 ranking time ≤ 25 ms; excluded from the default run by `BUDGET_TEST_EXCLUDE`.
+- [x] 2.6 Add `CM/skills/AGENTS.md` with the `rank.ts` row and the new test rows. Verify with `kb agents packages/context-manager/src/skills/rank.ts`.
 
 ## 3. Lazy entry and kernel split
 

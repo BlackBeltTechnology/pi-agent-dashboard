@@ -93,3 +93,5 @@ Vitest for the kernel. Harnesses in `helpers/` (own `AGENTS.md`). See change: co
 | `subagent-child.contract.test.ts` | Real producer child (E47): real `pi-dashboard-subagents` 0.9.0 lead (harness of agent-teams-plugin… → see `subagent-child.contract.test.ts.AGENTS.md` |
 | `tools-registration.contract.test.ts` | Tool registration (E4) on the real AgentSession: `active` registers + activates both tools; `disabled`… → see `tools-registration.contract.test.ts.AGENTS.md` |
 | `worker-only.test.ts` | Worker-only kernel retrieval (E42): `KB_QUERY_WORKER=0` and a `workerUrl` that fails to load: every scope… → see `worker-only.test.ts.AGENTS.md` |
+| `skills-rank.test.ts` | Ranker (E27/E29/E30): release-cut found for a version-bump query, Unicode tokenizer, body fallback with empty descriptions, empty query, `bodySnippet` cache. |
+| `skills-rank.perf.budget.test.ts` | Ranking budget (P1): 200 queries on a 500-skill catalogue, p95 ≤ 25 ms; runs only with `RUN_BUDGET_TESTS=1`. |
