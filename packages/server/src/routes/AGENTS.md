@@ -69,4 +69,3 @@ Files in this directory. One row per source file.
 | `ui-link-base.ts` | `resolveRequestUiBase` — origin for `uiUrl`/`diffUrl`. → see `ui-link-base.ts.AGENTS.md` |
 | `user-routes.ts` | Operator `/api/users*`: `registerUserRoutes(fastify,{service,localToken,localTrust,hostAdmission})`. → see `user-routes.ts.AGENTS.md` |
 | `acp-routes.ts` | `GET /api/acp/agents` → `[{id,name}]` (tier `control`); never command/args/env. See change: add-acp-session-driver. |
-| `welcome-shots-routes.ts` | `POST /api/welcome-shots/refresh|reset` (tutorial screenshot refresh / reset, `operate`). → see `welcome-shots-routes.ts.AGENTS.md`. See change: add-welcome-tutorial. |

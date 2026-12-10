@@ -61,26 +61,17 @@ describe("figure ids ↔ manifest / registry", () => {
 });
 
 describe("manifest ↔ anchors", () => {
-  const selectors = SHOTS.flatMap((s) => [
-    ...s.setup.flatMap((step) => ("click" in step ? [step.click] : "fill" in step ? [step.fill.selector] : [])),
-    ...s.mask,
-  ]);
-  const named = [...selectors.join("\n").matchAll(/data-tour="([^"]+)"/g)].map((m) => m[1] as string);
+  // Every selector of a target: readiness, setup / openVia steps and the still's crop, as JSON text.
+  const selectors = SHOTS.map((s) => JSON.stringify([s.ready, s.setup ?? [], s.openVia ?? [], s.still?.crop ?? null]));
+  const named = [...selectors.join("\n").matchAll(/data-tour=\\?"([^"\\]+)\\?"/g)].map((m) => m[1] as string);
 
-  it("every data-tour id named by a setup step or mask selector is a declared anchor", () => {
+  it("every data-tour id a target names is a declared anchor", () => {
     expect(named.length).toBeGreaterThan(0);
     expect(named.filter((id) => !(TOUR_ANCHORS as readonly string[]).includes(id))).toEqual([]);
   });
 
-  it("anchor + crop of every entry are declared anchors", () => {
-    for (const s of SHOTS) {
-      expect(TOUR_ANCHORS, `${s.id}.anchor`).toContain(s.anchor);
-      if (s.crop) expect(TOUR_ANCHORS, `${s.id}.crop`).toContain(s.crop);
-    }
-  });
-
-  it("selectors outside data-tour are not CSS-by-class guesses (setup/mask use anchors, text=, or attribute selectors)", () => {
-    for (const sel of selectors) expect(sel, sel).not.toMatch(/(^|[\s>])\.[a-z]/i);
+  it("selectors are not CSS-by-class guesses (anchors, test ids or text only)", () => {
+    for (const sel of selectors) expect(sel, sel).not.toMatch(/"css":"(?:[^"]*[\s>])?\.[a-z]/i);
   });
 });
 

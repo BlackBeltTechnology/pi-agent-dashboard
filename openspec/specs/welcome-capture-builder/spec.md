@@ -25,35 +25,37 @@ The tutorial SHALL render self-contained client components as specimens using ty
 - **THEN** the lint gate SHALL fail
 
 ### Requirement: Reproducible screenshot builder
-A capture command SHALL produce `shots/{lang}/{light|dark}/{id}.webp` for every manifest entry by driving a dashboard with a fixture HOME. Each entry SHALL declare route, viewport, setup steps, anchor, masks and optional network stubs. Captures SHALL freeze the clock, disable animations and set theme and language before load. Masked regions SHALL be applied to every capture.
+The tutorial's screenshots SHALL be produced by the docs-site capture pipeline (`packages/docs-site/capture`, `run.mjs --set welcome`): the same docker harness, docs fixture HOME (synthetic sessions, git repo with uncommitted changes, OpenSpec board, goals, automations, faux provider), `Step` language and recorder as the end-user docs frames. The shot manifest (`packages/welcome/capture/shots.manifest.ts`) SHALL declare, per `<Shot id>`, a docs-site target with route, one viewport, setup steps, a readiness locator, an optional crop and optional network stubs. The pipeline SHALL write `shots/en/{light|dark}/{id}.webp` (light and dark from one page state) into `packages/server/welcome/shots`, with the clock frozen and animations disabled, and SHALL replace that directory only when every manifest id exists in both themes as a WebP within the size budget. Password inputs SHALL be masked in every capture.
 
-#### Scenario: Same inputs, same output
-- **WHEN** the builder runs twice on the same commit and fixtures
-- **THEN** outputs SHALL be pixel-identical within the diff threshold
+#### Scenario: A failed shot keeps the shipped set
+- **WHEN** one manifest entry cannot reach its readiness locator
+- **THEN** the run SHALL fail, name the entry, and leave `packages/server/welcome/shots/en` untouched
+
+#### Scenario: Both themes from one state
+- **WHEN** an entry is captured
+- **THEN** the light and dark files SHALL come from the same page state and SHALL differ
 
 #### Scenario: Secret regions masked
-- **GIVEN** an entry masks `[data-tour=secret]`
-- **WHEN** it is captured in any mode or language
-- **THEN** the region SHALL be masked in the output
+- **WHEN** a page shows a password input
+- **THEN** the input SHALL be masked in the output
 
-### Requirement: Runtime screenshot refresh
-The first-party tutorial SHALL offer "Refresh screenshots", which runs the same manifest against the user's own server when a supported browser driver is available, writing to `~/.pi/dashboard/welcome/shots`, and SHALL offer "Reset to shipped". Without a driver it SHALL keep the shipped figures and explain why.
+### Requirement: Screenshots ship with the dashboard
+The tutorial's screenshots SHALL ship in the server package (`en` only) and SHALL be replaced together with the rest of the tutorial on every upgrade. There SHALL be no runtime "Refresh screenshots" or "Reset to shipped": the capture needs the docs harness (a seeded docker instance) and cannot run against a user's own server. The first-party bridge verb `refreshShots` SHALL stay in the protocol and SHALL answer with a "not available" notice without any request or change.
 
-#### Scenario: No browser driver
-- **GIVEN** neither Playwright Chromium nor `agent-browser` is available
-- **WHEN** the user clicks Refresh screenshots
-- **THEN** the shipped figures SHALL remain and a notice SHALL explain the missing driver
+#### Scenario: Refresh verb is a no-op notice
+- **WHEN** the first-party frame sends `refreshShots`
+- **THEN** the host SHALL show that refreshing screenshots is not available and SHALL make no request
 
-#### Scenario: The local-proof code never rides argv
-- **WHEN** the server starts the capture runner under `requireLocalProof`
-- **THEN** the single-use code SHALL reach the child only through its environment (not argv, which other users can read via `ps`), the runner SHALL remove it from its own environment before launching the browser, a refused refresh (busy, not installed, no runner) SHALL mint no code, and under Electron the child SHALL run with `ELECTRON_RUN_AS_NODE=1`
+#### Scenario: Upgrade replaces shots
+- **WHEN** the installed tutorial version differs from the shipped one
+- **THEN** the boot copy SHALL replace `shots/` together with the rest of the directory
 
 ### Requirement: Drift detection
-The build SHALL fail when a figure id is missing from the manifest or unused, when i18n keys differ between languages, or when a referenced anchor is missing. CI SHALL run the capture builder when client or welcome sources change and SHALL report visual differences against the committed baseline as a non-blocking warning with a diff artifact.
+The build SHALL fail when a figure id is missing from the manifest or unused, when i18n keys differ between languages, or when a referenced anchor is missing. The committed shots SHALL match the manifest (exactly `{light|dark}/{id}.webp` per id, real WebP, within budget), and the manifest's test ids and plugin ownership SHALL pass the docs-site drift check.
 
-#### Scenario: Visual drift is report-only
-- **WHEN** a client change alters a captured screen
-- **THEN** CI SHALL annotate a warning and upload the diff artifact without failing the run
+#### Scenario: Stale or partial shot set blocks
+- **WHEN** a committed shot is missing for a manifest id, or a file is not in the manifest
+- **THEN** the welcome test suite SHALL fail
 
 #### Scenario: Missing translation blocks the build
 - **WHEN** a key exists in `en` but not in `hu`

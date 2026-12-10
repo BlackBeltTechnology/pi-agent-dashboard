@@ -144,8 +144,6 @@ export const DENYLIST: readonly DenylistEntry[] = [
   // add-welcome-tutorial: client HomeFrame fetches (marker + the marker directory's files); not an LLM action.
   { pattern: "/api/folder-home", reason: "UI-only: folder home marker read for the client home frame" },
   { pattern: "/api/home/:dirId/*", reason: "UI-only: parent-authenticated file fetch for the home frame" },
-  { pattern: "/api/welcome-shots/refresh", reason: "UI-only: the tutorial's Refresh screenshots (starts a browser capture child process); not an LLM action" },
-  { pattern: "/api/welcome-shots/reset", reason: "UI-only: the tutorial's Reset to shipped screenshots; not an LLM action" },
   { pattern: "/api/diagram/render", reason: "UI-only" },
   { pattern: "/api/mermaid/repair", reason: "UI-only; one-click AI repair of a rendered diagram. See change: add-mermaid-ai-repair" },
   { pattern: "/api/csp-violations", reason: "browser telemetry channel (Trusted Types / CSP violation counters); not an agent tool. See change: harden-client-sinks" },

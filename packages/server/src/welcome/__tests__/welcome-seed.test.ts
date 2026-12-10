@@ -92,27 +92,16 @@ describe("syncWelcome", () => {
     expect(readFileSync(join(target, "en/index.html"), "utf8")).toBe("LOCALLY EDITED");
   });
 
-  it("preserves user-refreshed shots while the shot manifest version is unchanged", () => {
+  it("replaces the installed shots with the shipped ones on every upgrade (nothing refreshes them at runtime)", () => {
     const target = join(tmp(), "welcome");
     syncWelcome({ shippedDir: shipped("1.0.0", 1), targetDir: target, log: silent() });
-    put(target, "shots/en/light/a.webp", "USER-REFRESHED");
-    put(target, "shots/en/light/extra.webp", "USER-EXTRA");
+    put(target, "shots/en/light/a.webp", "STALE");
+    put(target, "shots/en/light/extra.webp", "STALE-EXTRA");
     const res = syncWelcome({ shippedDir: shipped("1.1.0", 1, "NEW"), targetDir: target, log: silent() });
-    expect(res).toMatchObject({ action: "upgraded", shotsPreserved: true });
-    expect(readFileSync(join(target, "shots/en/light/a.webp"), "utf8")).toBe("USER-REFRESHED");
-    expect(readFileSync(join(target, "shots/en/light/extra.webp"), "utf8")).toBe("USER-EXTRA");
-    expect(readFileSync(join(target, "en/index.html"), "utf8")).toBe("NEW");
-  });
-
-  it("replaces user shots when the shot manifest version changed", () => {
-    const target = join(tmp(), "welcome");
-    syncWelcome({ shippedDir: shipped("1.0.0", 1), targetDir: target, log: silent() });
-    put(target, "shots/en/light/a.webp", "USER-REFRESHED");
-    put(target, "shots/en/light/extra.webp", "USER-EXTRA");
-    const res = syncWelcome({ shippedDir: shipped("1.1.0", 2), targetDir: target, log: silent() });
-    expect(res).toMatchObject({ action: "upgraded", shotsPreserved: false });
+    expect(res).toEqual({ action: "upgraded", version: "1.1.0" });
     expect(readFileSync(join(target, "shots/en/light/a.webp"), "utf8")).toBe("shipped-shot");
     expect(existsSync(join(target, "shots/en/light/extra.webp"))).toBe(false);
+    expect(readFileSync(join(target, "en/index.html"), "utf8")).toBe("NEW");
   });
 
   it("leaves no tmp/old sibling behind and cleans a crashed earlier attempt", () => {

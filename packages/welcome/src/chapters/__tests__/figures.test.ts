@@ -4,9 +4,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { SHOT_IDS, SHOT_MANIFEST_VERSION, SHOTS, tour } from "../../../capture/shots.manifest";
+import { pluginGateId, SHOT_IDS, SHOT_MANIFEST_VERSION, SHOTS, tour } from "../../../capture/shots.manifest";
 import { fallbackToShot, SPECIMENS } from "../../specimens";
-import { TOUR_ANCHORS } from "../../tour-anchors";
 import { SESSION_CARD_STATES } from "../chat";
 import { INIT_QUESTIONS } from "../first-project";
 import { KB_ROW_STATES } from "../kb-dox";
@@ -46,22 +45,22 @@ describe("figures used by chapters", () => {
 });
 
 describe("plugin-gated shots", () => {
-  const gated = SHOTS.filter((s) => s.requires);
+  const gated = SHOTS.filter((s) => s.plugin);
 
   it("finds the gated shots (guards the scan itself)", () => {
-    expect(gated.map((s) => s.requires).sort()).toEqual(["automation", "flows", "goal"]);
+    expect(gated.map(pluginGateId).sort()).toEqual(["automation", "flows", "goal"]);
   });
 
   it("every shot that requires a plugin is rendered as <PluginGate id><Figure><Shot/></Figure></PluginGate> of that plugin", () => {
     for (const s of gated) {
-      const re = new RegExp(`<PluginGate\\s+id="${s.requires}">\\s*<Figure[^>]*>\\s*<Shot\\s+id="${s.id}"`);
-      expect(source, `${s.id} needs <PluginGate id="${s.requires}">`).toMatch(re);
+      const re = new RegExp(`<PluginGate\\s+id="${pluginGateId(s)}">\\s*<Figure[^>]*>\\s*<Shot\\s+id="${s.name}"`);
+      expect(source, `${s.name} needs <PluginGate id="${pluginGateId(s)}">`).toMatch(re);
     }
   });
 
   it("no gate wraps a shot of a plugin-less manifest entry", () => {
-    for (const s of SHOTS.filter((x) => !x.requires)) {
-      expect(source, s.id).not.toMatch(new RegExp(`<PluginGate[^>]*>\\s*<Figure[^>]*>\\s*<Shot\\s+id="${s.id}"`));
+    for (const s of SHOTS.filter((x) => !x.plugin)) {
+      expect(source, s.name).not.toMatch(new RegExp(`<PluginGate[^>]*>\\s*<Figure[^>]*>\\s*<Shot\\s+id="${s.name}"`));
     }
   });
 });
@@ -72,19 +71,21 @@ describe("shot manifest skeleton", () => {
     for (const id of SHOT_IDS) expect(id).toMatch(/^[a-z0-9._-]+$/);
   });
 
-  it("only references declared tour anchors", () => {
-    for (const s of SHOTS) {
-      expect(TOUR_ANCHORS, `${s.id} anchor`).toContain(s.anchor);
-      if (s.crop) expect(TOUR_ANCHORS, `${s.id} crop`).toContain(s.crop);
-    }
+  it("builds tour selectors", () => {
     expect(tour("L-composer")).toBe('[data-tour="L-composer"]');
   });
 
-  it("carries a version and every field of design D8", () => {
-    expect(SHOT_MANIFEST_VERSION).toBeGreaterThanOrEqual(1);
+  it("is a docs-site still target set: one viewport per id, a still spec, a readiness locator, a route", () => {
     for (const s of SHOTS) {
-      for (const key of ["id", "route", "viewport", "setup", "anchor", "mask", "mock"]) expect(s, `${s.id}.${key}`).toHaveProperty(key);
-      expect(s.route.startsWith("/")).toBe(true);
+      expect(s.viewports, `${s.name}.viewports`).toHaveLength(1);
+      expect(s, `${s.name}.still`).toHaveProperty("still");
+      expect(s, `${s.name}.ready`).toHaveProperty("ready");
+      expect(s.route.startsWith("/") || s.route.startsWith("{folder:"), `${s.name}.route`).toBe(true);
+      expect(s.walk, `${s.name} is a still, not a walk`).toBeUndefined();
     }
+  });
+
+  it("carries a version", () => {
+    expect(SHOT_MANIFEST_VERSION).toBeGreaterThanOrEqual(1);
   });
 });

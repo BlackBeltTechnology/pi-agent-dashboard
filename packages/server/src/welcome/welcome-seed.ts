@@ -6,7 +6,7 @@
  * `{lang}/index.html` per language and `shots/**`. At boot `syncWelcome` copies it
  * into `~/.pi/dashboard/welcome` when the installed `version.json` is absent or
  * differs. The swap is tmp-sibling + rename so a crash never leaves a half-written
- * directory; user-refreshed `shots/` survive unless `shotManifestVersion` changed.
+ * directory; `shots/` is replaced with everything else (nothing refreshes them at runtime).
  *
  * Trust: a directory is first-party only when it IS the welcome dir AND every
  * non-`shots/` file of the SHIPPED copy exists there byte-identical (copy-manifest
@@ -40,7 +40,7 @@ export function getWelcomeDir(): string {
 }
 
 /** Directory the build ships inside the server package: `packages/server/welcome/`. */
-export function resolveShippedWelcomeDir(): string {
+function resolveShippedWelcomeDir(): string {
   return path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "welcome");
 }
 
@@ -67,12 +67,9 @@ export interface SyncWelcomeOptions {
 }
 
 export type SyncWelcomeResult =
-  | { action: "created" | "upgraded"; version: string; shotsPreserved: boolean }
+  | { action: "created" | "upgraded"; version: string }
   | { action: "noop"; version: string }
   | { action: "skipped"; reason: "shipped-missing" | "copy-failed" };
-
-const sameShotManifest = (a: WelcomeVersionFile, b: WelcomeVersionFile): boolean =>
-  String(a.shotManifestVersion) === String(b.shotManifestVersion);
 
 /** Remove leftovers of a crashed earlier swap (any pid): never valid state. */
 function removeSwapLeftovers(parent: string, base: string): void {
@@ -83,8 +80,8 @@ function removeSwapLeftovers(parent: string, base: string): void {
   }
 }
 
-/** Put `tmp` at `target`; an existing `target` is parked at `old` first and restored if the rename fails. Also used by `shot-refresh.ts` (reset). */
-export function swapIn(tmp: string, target: string, old: string): void {
+/** Put `tmp` at `target`; an existing `target` is parked at `old` first and restored if the rename fails. */
+function swapIn(tmp: string, target: string, old: string): void {
   if (!existsSync(target)) {
     renameSync(tmp, target);
     return;
@@ -119,12 +116,9 @@ export function syncWelcome(opts: SyncWelcomeOptions): SyncWelcomeResult {
     mkdirSync(parent, { recursive: true });
     removeSwapLeftovers(parent, base);
     cpSync(shippedDir, tmp, { recursive: true });
-    const userShots = path.join(targetDir, "shots");
-    const keepShots = installed !== null && sameShotManifest(installed, shipped) && existsSync(userShots);
-    if (keepShots) cpSync(userShots, path.join(tmp, "shots"), { recursive: true, force: true });
     swapIn(tmp, targetDir, path.join(parent, `${base}.old-${process.pid}`));
     log(`${installed ? "upgraded" : "installed"} tutorial ${shipped.version} → ${targetDir}`);
-    return { action: installed ? "upgraded" : "created", version: shipped.version, shotsPreserved: keepShots };
+    return { action: installed ? "upgraded" : "created", version: shipped.version };
   } catch (err) {
     rmSync(tmp, { recursive: true, force: true });
     log(`copy failed, keeping previous tutorial: ${(err as Error).message}`);

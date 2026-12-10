@@ -448,10 +448,7 @@ export const hu: Catalog = {
   "trouble.sym.missing.fix": "A plugin ki van kapcsolva. Kapcsold be itt: Beállítások ▸ Kiegészítők.",
   "trouble.sym.link": "Beállítások ▸ Kiegészítők megnyitása",
   "trouble.shots.heading": "Elavultnak tűnnek a képernyőképek?",
-  "trouble.shots.body": "Az oktatóanyag képei a dashboarddal együtt szállított képernyőképek (csak angolul). A „Képernyőképek frissítése” újra elkészíti őket a saját szervereden, a te nyelveden, világos és sötét módban. Playwright és Chromium kell hozzá (`npx playwright install chromium`), és egy-két percig tart; az új képeken a saját mappáid és munkameneteid látszanak, és ezen a gépen maradnak. A „Visszaállítás a mellékeltre” visszateszi a mellékelt képeket.",
-  "trouble.shots.refresh": "Képernyőképek frissítése",
-  "trouble.shots.reset": "Visszaállítás a mellékeltre",
-  "trouble.shots.note": "Az eredmény az oldal alatti állapotsorban jelenik meg. Böngészővezérlő nélkül semmi sem változik, és a mellékelt képek maradnak.",
+  "trouble.shots.body": "Az oktatóanyag képei a dashboarddal együtt szállított képernyőképek (csak angolul), egy mintaprojektről készültek. A dashboard frissítésekor lecserélődnek; a tieid a saját mappáid, munkameneteid és témád miatt kicsit másképp néznek ki.",
   "trouble.faq.heading": "További segítség",
   "trouble.faq.body": "A tároló `docs/faq.md` fájlja részletesen válaszol ezekre: keress rá a kérdésre. A felhasználói útmutató a `pi-dashboard.dev/docs` címen érhető el. Érdemes ismerni ezeket a kérdéseket:",
 };

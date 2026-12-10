@@ -10097,7 +10097,7 @@ Folder marker home: `<dir>/.pi/home.json` → custom page in opaque-origin frame
 | Marker validator + registry | `packages/server/src/lib/folder-home.ts` | `readHomeMarker`, `createFolderHomeRegistry` (opaque `dirId`) |
 | Folder + file routes | `packages/server/src/routes/folder-home-routes.ts` | `GET /api/folder-home`, `GET\|HEAD /api/home/:dirId/*` |
 | Welcome copy + trust | `packages/server/src/welcome/welcome-seed.ts` | `syncShippedWelcome`, `isFirstPartyWelcome` |
-| Screenshot routes | `packages/server/src/routes/welcome-shots-routes.ts`, `welcome/shot-refresh.ts` | `POST /api/welcome-shots/refresh`, `POST /api/welcome-shots/reset` |
+| Screenshot capture | `packages/welcome/capture/shots.manifest.ts` → `packages/docs-site/capture/run.mjs --set welcome` | docs-site harness records `shots/en/{light\|dark}/{id}.webp` into `packages/server/welcome/shots`; no runtime refresh |
 | Frame host | `packages/client/src/components/folder/HomeFrame.tsx` | Parent fetch → `srcdoc`, iframe, notices, remount on shot change |
 | Bridge dispatcher | `packages/client/src/lib/home/home-bridge.ts` (`createHomeBridge`) | Source check, schema, tier gate, handlers |
 | Status / theme push | `packages/client/src/lib/home/home-status.ts`, `home-theme.ts` | `status` snapshot, `theme` vars |
@@ -10144,7 +10144,7 @@ Frame → parent verbs (`HOME_FRAME_VERBS`):
 | `openDialog` | `{id}` — `pin`, `providers-add`, `pairing-qr`, `package-install` | allow | deny |
 | `spawn` | `{prompt, cwd?}` — prompt ≤ 8000 chars, no bidi/zero-width (U+200B–200F, U+202A–202E, U+2066–2069) → `bad-schema` | allow | confirm (one pending per frame; prompt shows fixed text + char/line count) |
 | `applyRolePreset` | `{roles}` — ≤ 32 entries, `name → provider/id[:level]` | allow | deny |
-| `refreshShots` | none or `{reset:true}` | allow | deny |
+| `refreshShots` | none or `{reset:true}` | allow (notice "not available", no effect) | deny |
 | `asset` | `{path}` — relative, inside marker dir | allow | allow |
 
 Parent → frame:

@@ -6,7 +6,7 @@ TBD - created by archiving change add-welcome-tutorial. Update Purpose after arc
 ## Requirements
 
 ### Requirement: Welcome tutorial is shipped and copied on version change
-The server package SHALL contain a built welcome tutorial with a `version.json`. On boot, when `~/.pi/dashboard/welcome/version.json` is absent or differs, the server SHALL replace `~/.pi/dashboard/welcome/` atomically with the shipped copy, including a valid `.pi/home.json` marker. User-refreshed screenshots SHALL be preserved unless the shot manifest version changed.
+The server package SHALL contain a built welcome tutorial with a `version.json`. On boot, when `~/.pi/dashboard/welcome/version.json` is absent or differs, the server SHALL replace `~/.pi/dashboard/welcome/` atomically with the shipped copy, including a valid `.pi/home.json` marker. The shipped screenshots (`shots/`) SHALL be replaced together with the rest of the directory.
 
 #### Scenario: First boot
 - **GIVEN** `~/.pi/dashboard/welcome` does not exist

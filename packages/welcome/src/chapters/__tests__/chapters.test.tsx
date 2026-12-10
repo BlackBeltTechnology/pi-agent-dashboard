@@ -530,13 +530,11 @@ describe("Use it from anywhere", () => {
 });
 
 describe("Troubleshooting", () => {
-  it("Refresh screenshots / Reset to shipped send the first-party bridge verb (reset only on the second)", () => {
+  it("explains that the screenshots ship with the dashboard and offers no refresh action", () => {
     show(TroubleshootingChapter);
-    fireEvent.click(screen.getByRole("button", { name: en["trouble.shots.refresh"] }));
-    expect(h.sent.at(-1)).toMatchObject({ type: "refreshShots" });
-    expect(h.sent.at(-1)).not.toHaveProperty("payload");
-    fireEvent.click(screen.getByRole("button", { name: en["trouble.shots.reset"] }));
-    expect(h.sent.at(-1)).toMatchObject({ type: "refreshShots", payload: { reset: true } });
+    const shots = document.querySelector<HTMLElement>('[data-section="shots"]') as HTMLElement;
+    expect(shots.textContent).toContain("shipped with the dashboard");
+    expect(shots.querySelector("button")).toBeNull();
   });
 
   it("covers the health endpoint, the doctor surfaces and the daemon commands verbatim", () => {

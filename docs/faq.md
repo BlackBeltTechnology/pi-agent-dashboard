@@ -5376,7 +5376,7 @@ See change: add-welcome-tutorial.
 Boot (`syncShippedWelcome`):
 - Copies shipped dir → `~/.pi/dashboard/welcome` when installed `version.json` absent or version differs.
 - Swap: tmp sibling + rename. Crash never leaves half-written dir.
-- Preserves user `shots/` only while `shotManifestVersion` unchanged.
+- `shots/` replaced with everything else. Nothing refreshes them at runtime.
 - Shipped dir missing (dev checkout before build) → silent no-op.
 - Same version → no rewrite.
 
@@ -5385,7 +5385,6 @@ Pin (`welcomeSeeded` preference):
 - Unpin is permanent. Server never resets `welcomeSeeded`; no auto re-pin.
 - Re-pin: Add Folder → `~/.pi/dashboard/welcome` (manual).
 - Restore dir: delete `~/.pi/dashboard/welcome`, restart server. Boot recreates it from shipped copy.
-- Restore screenshots only: Troubleshooting chapter → Reset to shipped (`POST /api/welcome-shots/reset`).
 - Rollback: revert. Leftover dir is plain folder; `welcomeSeeded` ignored.
 
 See change: add-welcome-tutorial.
@@ -5412,50 +5411,38 @@ Tests: `npx vitest run` in `packages/welcome`. Real-Chromium tests need `PLAYWRI
 
 See `packages/welcome/AGENTS.md`. See change: add-welcome-tutorial.
 
-## How do I refresh or reset the tutorial screenshots?
+## Can I refresh or reset the tutorial screenshots?
 
-Trigger: Troubleshooting chapter → Refresh screenshots / Reset to shipped. First-party frame only. Routes:
-- `POST /api/welcome-shots/refresh` body `{lang?: "en"|"hu"|"zh-CN"}`.
-- `POST /api/welcome-shots/reset`.
+No. Runtime "Refresh screenshots" / "Reset to shipped" removed. Shots ship with the dashboard (`en`, light + dark) and update with it.
 
-Refresh:
-- Runs `welcome/capture/run.mjs --runtime --json --port <own port> --out ~/.pi/dashboard/welcome/shots --langs <lang>` as child process.
-- Light + dark, same manifest as shipped shots. Masks enforced.
-- Child env allowlist only (`PATH`, `HOME`, `PLAYWRIGHT_BROWSERS_PATH`, …). No dashboard secrets.
-- Timeout 5 min → `timeout`. Stdout cap 256 KiB → `failed`.
-- Output: `shots/{lang}/{light|dark}/{id}.webp`. Failed shot keeps old file.
-- Single-flight. Second request → `busy`.
+Why:
+- Shots come from the docs-site capture pipeline: seeded docker harness (wipes store, fixed fixture HOME). Cannot run against a user's own server.
+- Troubleshooting chapter no longer has the buttons. Routes `POST /api/welcome-shots/*` gone.
+- Bridge verb `refreshShots` stays in the protocol. First-party frame gets notice "not available" (`homeFrame.shots.unavailable`). No request, no change.
+- Bad shot: update the dashboard. Missing shot → placeholder figure.
 
-Requirements:
-- Playwright + bundled Chromium. Missing → `no-driver` (shipped figures stay).
-- `agent-browser` is detected and reported (`agentBrowser`). Not driven. Execution is Playwright only.
-- Build must include runner (`capture/run.mjs`). Missing → `runner-missing`.
-- Install must exist. Missing → `not-installed`.
-- Under default `requireLocalProof`: server mints single-use local-proof code (60 s TTL) only after busy / not-installed / runner-missing checks pass.
-- Code passed via env `PI_WELCOME_LOCAL_PROOF_CODE` (never argv). Runner reads then deletes it from `process.env`. Redeemed before first navigation.
-- Under Electron, child gets `ELECTRON_RUN_AS_NODE=1`.
-- Refused or missing proof → `auth-refused` (runner exit 4). Code never appears in messages.
+See change: add-welcome-tutorial.
 
-Reset:
-- Replaces `shots/` with shipped copy (tmp + rename).
-- No shipped shots → `shots/` removed; figures fall back to placeholder.
+## How do I regenerate the welcome tutorial screenshots?
 
-Result `code` values: `busy`, `not-installed`, `runner-missing`, `no-driver`, `auth-refused`, `timeout`, `failed`.
+Same pipeline as the end-user docs frames (see "How do I regenerate the end-user docs frames?"). Needs docker, ~8 min cold.
 
-See change: add-welcome-tutorial (task 5.8).
+```bash
+pnpm --filter ./packages/docs-site capture:welcome      # = node capture/run.mjs --set welcome
+CAPTURE_ONLY=anatomy,goals-board pnpm --filter ./packages/docs-site capture:welcome   # subset, staged only, never promoted
+```
 
-## What do the `capture:welcome*` scripts and CI welcome-shots job do?
+Flow:
+- Manifest: `packages/welcome/capture/shots.manifest.ts`. Entries are docs-site `ShotTarget`s with `still` (docs `Step`/`Loc` language, `name` = `<Shot id>`). Not in docs `REGISTRY`: no docs page, no HTML frames.
+- Harness: one boot, seed profile `default` (docs seed: synthetic sessions, `/fixtures/sample-git` + uncommitted changes, OpenSpec board, goals, automations, faux provider, all plugins enabled). `composer-status` spawns a live session from the folder tile.
+- Recorder: `capture.spec.ts` (`boot.set === "welcome"`). Fixed clock, reduced motion, light + dark from one state via colour-scheme flip, password inputs masked, element crop when `still.crop`. PNG → WebP in-page (`capture/webp.ts`).
+- Output: staged in `packages/docs-site/capture/.staging/stills/{light|dark}/{id}.webp`. `promoteStills` checks every id × theme exists, is WebP, ≤ 600 KiB, no extras; then replaces `packages/server/welcome/shots/en` atomically (`CAPTURE_STILLS_OUT` overrides). Failed shot → run fails, shipped dir untouched.
+- `npm run build:welcome` hashes `shots/` into `version.json`: new shots → boot copy replaces the installed tutorial.
+- Why WebP, not docs HTML frames: tutorial frame CSP is `default-src 'none'; img-src data: blob:`, no network. HTML frames need nested iframe + CSS/asset files; tutorial page budget is ~1 MB/language. Images via `asset` bridge → blob work.
+- Gates (blocking, `npm test`): `src/__tests__/lint-gates.test.ts` (ids ↔ chapters, anchors), `src/__tests__/shots-shipped.test.ts` (committed shots ↔ manifest).
+- No CI job. Manual run, commit the WebPs.
 
-Root scripts (`package.json`):
-- `npm run capture:welcome` → `packages/welcome/capture/run.ts`. Captures against running dashboard. Base URL: `--base` / env / `--port` / harness state. Flags: `--runtime`, `--detect`, `--json`. Local-proof code via env `PI_WELCOME_LOCAL_PROOF_CODE` only (no argv flag).
-  - Exit: `0` ok · `1` shot failed · `2` usage · `3` no driver · `4` auth refused.
-- `npm run capture:welcome:harness` → `packages/welcome/capture/orchestrate.mjs`. Docker lifecycle: harness up → seed → capture → `test-down.sh` always. Needs docker, ~6–8 min cold, 4 GiB. Not in `npm test`.
-- `npm run capture:welcome:diff` → `packages/welcome/capture/diff.ts`. Compares against `packages/server/welcome/shots` (`en`). Exit 0 whatever drift. Diff PNGs → `--diff-dir`.
-
-CI: `.github/workflows/ci-welcome-shots.yml`.
-- Triggers: PR to `develop` touching `packages/client/**`, `packages/welcome/**`, or the workflow file. Also `workflow_dispatch`.
-- Advisory: `continue-on-error: true`. Drift = `::warning` annotation + diff artifact. Never blocks.
-- Baseline empty → graceful no-op.
+See change: add-welcome-tutorial.
 
 `npm run screenshots` is unrelated. It runs `npm --prefix site run shots` (marketing-site driver).
 

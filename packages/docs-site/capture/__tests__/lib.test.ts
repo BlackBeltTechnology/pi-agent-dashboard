@@ -13,10 +13,13 @@ import {
   orchestrate,
   pluginMissingRows,
   promoteStaged,
+  promoteStills,
   type RecordRequest,
+  resolveMocks,
   resolveRoute,
   runTarget,
   seedMtimes,
+  stillPath,
 } from "../lib.js";
 import { type Boot, expectedSessionIds } from "../plan.js";
 
@@ -303,5 +306,69 @@ describe("seedMtimes (E20)", () => {
     expect(new Date(anchor).toISOString()).toBe("2026-01-01T10:07:00.000Z");
     expect(mtimes).toEqual({ a: anchor, b: anchor - 300_000, c: anchor - 7_200_000, d: anchor - 29 * 86_400_000 });
     expect(() => seedMtimes({ e: 30 * 86_400_000 }, now)).toThrow(/e: age offset/);
+  });
+});
+
+describe("still targets (welcome set)", () => {
+  const still: ShotTarget = { name: "s", kind: "view", route: "/", ready: { testid: "r" }, setup: [{ click: { testid: "c" } }], still: { crop: { testid: "k" } } };
+
+  it("reaches the target, then records a still (never HTML frames) with the crop", async () => {
+    const stills: unknown[] = [];
+    const d = fakeDriver({ recordStill: async (req) => { stills.push(req); return { width: 10, height: 20 }; } });
+    const r = await runTarget(d, still, "desktop", { stagingDir: d.stage });
+    expect(r).toEqual({ status: "ok", entry: { width: 10, height: 20, frames: [] } });
+    expect(stills).toEqual([{ target: "s", crop: { testid: "k" } }]);
+    expect(d.recs).toEqual([]);
+  });
+
+  it("is MISSING with the reason when the ready locator never appears; records nothing", async () => {
+    const d = fakeDriver({ waitVisible: async () => { throw new Error("Timeout"); }, recordStill: async () => { throw new Error("must not run"); } });
+    const r = await runTarget(d, still, "desktop", { stagingDir: d.stage, timeoutMs: 10 });
+    expect(r.status).toBe("missing");
+    expect(r.reason).toMatch(/ready locator never appeared/);
+  });
+
+  it("is MISSING when the driver cannot record stills", async () => {
+    const r = await runTarget(fakeDriver(), still, "desktop", { stagingDir: "x" });
+    expect(r).toMatchObject({ status: "missing", reason: expect.stringMatching(/cannot record stills/) });
+  });
+
+  it("resolveMocks replaces $now / $now+N string values deep, leaves everything else", () => {
+    const out = resolveMocks([{ url: "**/x", json: { a: "$now", b: ["$now+600000", "keep"], c: { d: 7 } } }], 1_000);
+    expect(out).toEqual([{ url: "**/x", json: { a: 1_000, b: [601_000, "keep"], c: { d: 7 } } }]);
+  });
+});
+
+describe("promoteStills", () => {
+  const webp = (): Buffer => Buffer.concat([Buffer.from("RIFF"), Buffer.alloc(4), Buffer.from("WEBP"), Buffer.alloc(8)]);
+  const stage = (ids: string[], themes: ThemeId[] = ["light", "dark"]): string => {
+    const dir = mkdtempSync(join(tmpdir(), "stills-"));
+    for (const id of ids) for (const t of themes) {
+      mkdirSync(join(dir, t), { recursive: true });
+      writeFileSync(join(dir, stillPath(t, id)), webp());
+    }
+    return dir;
+  };
+
+  it("replaces the output dir atomically when every id x theme is a WebP", () => {
+    const out = join(mkdtempSync(join(tmpdir(), "out-")), "en");
+    mkdirSync(out, { recursive: true });
+    writeFileSync(join(out, "old.txt"), "old");
+    expect(promoteStills({ stagingDir: stage(["a", "b"]), outDir: out, ids: ["a", "b"] })).toEqual({ promoted: true, errors: [] });
+    expect(readdirSync(join(out, "dark")).sort()).toEqual(["a.webp", "b.webp"]);
+    expect(existsSync(join(out, "old.txt"))).toBe(false);
+  });
+
+  it("leaves the output untouched and names every problem: missing theme, not WebP, unexpected file", () => {
+    const out = join(mkdtempSync(join(tmpdir(), "out-")), "en");
+    mkdirSync(out, { recursive: true });
+    writeFileSync(join(out, "old.txt"), "old");
+    const dir = stage(["a"], ["light"]);
+    writeFileSync(join(dir, "light", "a.webp"), "PNG not webp");
+    writeFileSync(join(dir, "light", "stray.webp"), webp());
+    const r = promoteStills({ stagingDir: dir, outDir: out, ids: ["a"] });
+    expect(r.promoted).toBe(false);
+    expect(r.errors).toEqual(expect.arrayContaining(["light/a.webp: not a WebP", "dark/a.webp: not produced", "light/stray.webp: unexpected file"]));
+    expect(readFileSync(join(out, "old.txt"), "utf8")).toBe("old");
   });
 });

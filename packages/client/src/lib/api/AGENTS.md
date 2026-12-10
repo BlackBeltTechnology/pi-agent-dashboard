@@ -34,4 +34,3 @@ Files in this directory. One row per source file. See change: fold-oversized-age
 | `sessions-lookup-api.ts` | `lookupSessionsById(id)` → `GET /api/sessions?id=`; 401/403 throw `SessionLookupAuthError`. See change: add-session-ui-deep-links-for-agents. |
 | `staging-socket.ts` | `openStagingSocket(url, {timeoutMs}): Promise<WebSocket>` — single-settle helper that resolves on first… → see `staging-socket.ts.AGENTS.md` |
 | `tools-api.ts` | Client-side fetch helpers for `/api/tools*` (`fetchTools`, `rescanAll`, `rescanOne`, `setOverride`,… → see `tools-api.ts.AGENTS.md` |
-| `welcome-shots-api.ts` | `refreshWelcomeShots(lang)` / `resetWelcomeShots()` over `POST /api/welcome-shots/refresh|reset`; never throw (`ok:false, code:"failed"`). See change: add-welcome-tutorial. |

@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { SHOTS as WELCOME_SHOTS } from "../../../welcome/capture/shots.manifest.ts";
 import { CATEGORIES, type FeatureNode, flattenRegistry, INTERNAL_CAPABILITIES, REGISTRY, type ShotTarget } from "../docs-registry.js";
 import type { FrameManifest } from "../frames-manifest.js";
 import {
@@ -12,6 +13,7 @@ import {
   loadSourceIds,
   type ValidateContext,
   validateRegistry,
+  validateTargetSet,
 } from "../registry-validate.js";
 
 const PKG = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -229,6 +231,26 @@ describe("plugin enable/exclude", () => {
   });
 });
 
+describe("validateTargetSet (targets outside the registry)", () => {
+  const ids = collectSourceIds([{ path: "c.tsx", text: '<div data-testid="present" />' }]);
+
+  it("applies the test-id drift rule to ready, setup, openVia and still.crop", () => {
+    const t: ShotTarget = { ...view("w"), ready: { testid: "present" }, setup: [{ click: { testid: "gone-a" } }], still: { crop: { css: "[data-testid=gone-b]" } } };
+    const errs = validateTargetSet([t], { sourceIds: ids });
+    expect(errs.filter((e) => /drift/.test(e)).map((e) => e.match(/"(gone-[ab])"/)?.[1]).sort()).toEqual(["gone-a", "gone-b"]);
+  });
+
+  it("flags duplicate names, a dialog without openVia and a plugin missing from plugins.json; asks for no feature, spec or page", () => {
+    const dlg: ShotTarget = { name: "d", kind: "dialog", route: "/", testid: "present", ready: { testid: "present" } };
+    const owned: ShotTarget = { ...view("o"), ready: { testid: "present" }, plugin: "x-plugin" };
+    const errs = validateTargetSet([dlg, dlg, owned], { sourceIds: ids, plugins: { enable: [], exclude: {} } });
+    expect(errs.some((e) => /duplicate target name d/.test(e))).toBe(true);
+    expect(errs.some((e) => /dialog requires openVia/.test(e))).toBe(true);
+    expect(errs.some((e) => /plugin x-plugin is not enabled/.test(e))).toBe(true);
+    expect(errs.some((e) => /feature|spec|MDX/.test(e))).toBe(false);
+  });
+});
+
 describe("committed registry vs workspace", () => {
   const ROOT = REPO;
   const bundled = loadBundledPlugins(ROOT);
@@ -242,5 +264,9 @@ describe("committed registry vs workspace", () => {
   it("passes the drift and plugin rules", () => {
     const pages = listContentPages(join(PKG, "src", "content", "docs"));
     expect(validateRegistry(REGISTRY, { specExists, pages, ...full })).toEqual([]);
+  });
+
+  it("passes the drift and plugin rules for the welcome tutorial's still set (capture --set welcome)", () => {
+    expect(validateTargetSet([...WELCOME_SHOTS], full)).toEqual([]);
   });
 });

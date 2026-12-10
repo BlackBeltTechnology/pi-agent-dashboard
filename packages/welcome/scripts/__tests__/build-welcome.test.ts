@@ -1,11 +1,11 @@
 // @vitest-environment node
 /**
  * Build output contract (tasks 3.1 / 4.2): `build:welcome` writes one SINGLE-FILE `index.html`
- * per language, `.pi/home.json`, the bundled capture runner and `version.json`, and the server's own readers accept it
+ * per language, `.pi/home.json` and `version.json`, and the server's own readers accept it
  * (`readHomeMarker`, `syncWelcome`). Builds three languages once (~1 s) into a tmp dir.
  * See change: add-welcome-tutorial.
  */
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -33,7 +33,7 @@ afterAll(() => rmSync(root, { recursive: true, force: true }));
 const html = (lang: string) => readFileSync(path.join(out, lang, "index.html"), "utf8");
 
 describe("build:welcome output layout", () => {
-  it("writes exactly {lang}/index.html + capture/run.mjs + version.json + .pi/home.json", () => {
+  it("writes exactly {lang}/index.html + version.json + .pi/home.json", () => {
     const files: string[] = [];
     const walk = (d: string) => {
       for (const e of readdirSync(d, { withFileTypes: true })) {
@@ -43,7 +43,7 @@ describe("build:welcome output layout", () => {
       }
     };
     walk(out);
-    expect(files.sort()).toEqual([".pi/home.json", "capture/run.mjs", "en/index.html", "hu/index.html", "version.json", "zh-CN/index.html"]);
+    expect(files.sort()).toEqual([".pi/home.json", "en/index.html", "hu/index.html", "version.json", "zh-CN/index.html"]);
     expect([...WELCOME_LANGS]).toEqual(["en", "hu", "zh-CN"]);
   });
 
@@ -79,20 +79,9 @@ describe("build:welcome output layout", () => {
     expect(JSON.parse(readFileSync(path.join(out, "version.json"), "utf8"))).toEqual({ version, shotManifestVersion });
   });
 
-  it("version.json carries the shot manifest version (boot copy keeps user shots until it changes)", () => {
+  it("version.json carries the shot manifest version", () => {
     expect(shotManifestVersion).toBe(SHOT_MANIFEST_VERSION);
     expect(readWelcomeVersion(out)).toEqual({ version, shotManifestVersion: SHOT_MANIFEST_VERSION });
-  });
-
-  it("the bundled capture runner is one self-contained ES module that exports the manifest version", async () => {
-    const file = path.join(out, "capture", "run.mjs");
-    const code = readFileSync(file, "utf8");
-    // Only node built-ins are imported: Playwright is resolved at run time, from wherever the user installed it.
-    const imports = [...code.matchAll(/^import .* from "([^"]+)";?$/gm)].map((m) => m[1] as string);
-    expect(imports.length).toBeGreaterThan(0);
-    expect(imports.every((i) => i.startsWith("node:"))).toBe(true);
-    const mod = (await import(/* @vite-ignore */ file)) as { SHOT_MANIFEST_VERSION: number };
-    expect(mod.SHOT_MANIFEST_VERSION).toBe(SHOT_MANIFEST_VERSION);
   });
 
   it("the server accepts the marker and the shipped dir (readHomeMarker + syncWelcome)", async () => {
@@ -102,13 +91,26 @@ describe("build:welcome output layout", () => {
     mkdirSync(root, { recursive: true });
     expect(syncWelcome({ shippedDir: out, targetDir: target })).toMatchObject({ action: "created", version });
     expect(readWelcomeVersion(target)).toEqual({ version, shotManifestVersion });
-    expect(existsSync(path.join(target, "capture", "run.mjs"))).toBe(true);
     for (const lang of WELCOME_LANGS) expect(existsSync(path.join(target, lang, "index.html"))).toBe(true);
   });
 
   it("is deterministic: rebuilding unchanged sources yields the same version", async () => {
     const again = await buildWelcome({ outDir: path.join(root, "again"), langs: ["en", "hu", "zh-CN"] });
     expect(again.version).toBe(version);
+  }, 120_000);
+
+  it("hashes the shots into the version and deletes a leftover capture/ dir of the removed runtime runner", async () => {
+    const dir = path.join(root, "with-shots");
+    mkdirSync(path.join(dir, "shots", "en", "light"), { recursive: true });
+    writeFileSync(path.join(dir, "shots", "en", "light", "a.webp"), "A");
+    mkdirSync(path.join(dir, "capture"), { recursive: true });
+    writeFileSync(path.join(dir, "capture", "run.mjs"), "stale");
+    const first = await buildWelcome({ outDir: dir });
+    expect(first.version).not.toBe(version);
+    expect(existsSync(path.join(dir, "capture"))).toBe(false);
+    expect(existsSync(path.join(dir, "shots", "en", "light", "a.webp"))).toBe(true);
+    writeFileSync(path.join(dir, "shots", "en", "light", "a.webp"), "B");
+    expect((await buildWelcome({ outDir: dir })).version).not.toBe(first.version);
   }, 120_000);
 });
 

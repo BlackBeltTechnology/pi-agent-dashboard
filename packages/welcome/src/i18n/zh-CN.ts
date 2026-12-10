@@ -448,10 +448,7 @@ export const zhCN: Catalog = {
   "trouble.sym.missing.fix": "该插件处于关闭状态。请在“设置 ▸ 附加组件”中启用。",
   "trouble.sym.link": "打开“设置 ▸ 附加组件”",
   "trouble.shots.heading": "截图看起来过时了？",
-  "trouble.shots.body": "本教程中的图片是随仪表板附带的截图（仅英文）。“刷新截图”会从您自己的服务器以您的语言重新截取（浅色和深色）。它需要带 Chromium 的 Playwright（`npx playwright install chromium`），耗时一两分钟；新图片会显示您自己的文件夹和会话，并保留在本机。“恢复为随附版本”会放回随附的图片。",
-  "trouble.shots.refresh": "刷新截图",
-  "trouble.shots.reset": "恢复为随附版本",
-  "trouble.shots.note": "结果会显示在本页下方的状态栏中。没有浏览器驱动时不会有任何变化，随附的图片保持不变。",
+  "trouble.shots.body": "本教程中的图片是随仪表板附带的截图（仅英文），取自一个示例项目。更新仪表板时它们会被替换；由于您自己的文件夹、会话和主题不同，您看到的界面会略有差异。",
   "trouble.faq.heading": "更多帮助",
   "trouble.faq.body": "仓库中的 `docs/faq.md` 对这些问题有详细解答：按问题搜索即可。面向用户的指南位于 `pi-dashboard.dev/docs`。值得了解的问题：",
 };

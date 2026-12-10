@@ -1,222 +1,199 @@
 /**
- * Shot manifest (design D8). One entry per `<Shot id>` a chapter renders, and per `fallbackToShot`
- * figure (specimens that cannot render standalone). The capture runner (`run.ts`) reads this file;
- * fixture-specific values (the project the board routes open, the pairing request the dialog needs)
- * come from the docs-site capture seed (`packages/docs-site/capture/seed.mjs`: synthetic sessions, a
- * git repo, an OpenSpec board, goals + automations) plus `seed-welcome.mjs` (see `capture/AGENTS.md`).
+ * Shot manifest (design D8). One entry per `<Shot id>` a chapter renders, and per `fallbackToShot` figure
+ * (specimens that cannot render standalone). The entries are docs-site capture targets (`ShotTarget` with
+ * `still`): `packages/docs-site/capture/run.mjs --set welcome` (`pnpm --filter ./packages/docs-site capture:welcome`)
+ * boots the docs-site docker harness, seeds the docs fixture HOME (`capture/seed.mjs`: synthetic sessions, a git
+ * repo with an uncommitted change set, an OpenSpec board, goals, automations, faux provider), drives each entry
+ * with the docs `Step` language and writes `shots/en/{light|dark}/{id}.webp` into `packages/server/welcome/shots`.
  *
- * Selectors come only from `data-tour` anchors in `src/tour-anchors.ts` (`tour()`): the lint gate
- * (`src/__tests__/capture-manifest.test.ts`) fails when a selector names an anchor the client no longer
- * carries. Routes are the dashboard's real routes; `{project}` is the base64url-encoded fixture
- * project cwd (the one folder the docs seed pins), expanded by `expandRoute` in `capture-core.ts`.
+ * `name` = the `<Shot id>` and the file name. Selectors are `data-tour` anchors (`tour()`) or docs-site `Loc`s
+ * (`testid`, `text`): the lint gate (`src/__tests__/lint-gates.test.ts`) fails when a selector names an anchor the
+ * client no longer carries. `route` tokens (`{folder:<abs>:<sub>}`) are the docs-site's. One viewport per entry
+ * (`desktop` 1440×900 / `mobile` 390×844): the id is the file name.
  *
- * Output: `shots/{lang}/{light|dark}/{id}.webp`. Bump `SHOT_MANIFEST_VERSION` whenever an id, route or
- * crop changes: the boot copy then replaces user-refreshed shots (design D6); the build writes it to
+ * Bump `SHOT_MANIFEST_VERSION` whenever an id, route or crop changes; the build writes it to
  * `version.json#shotManifestVersion`.
  *
- * See change: add-welcome-tutorial (tasks 3.4, 3.7, 3.9–3.11, 5.4).
+ * Type-only imports: docs-site loads this file under plain node (type stripping).
+ *
+ * See change: add-welcome-tutorial (tasks 3.4, 3.7, 3.9–3.11, 5.4); rework onto the docs-site capture pipeline.
  */
+import type { Loc, ShotTarget, Step } from "../../docs-site/src/target-types";
 import type { TourAnchorId } from "../src/tour-anchors";
 
-export const SHOT_MANIFEST_VERSION = 1;
-
-/** Languages the capture builder can produce (the dashboard's `pi-dashboard-language` values). */
-export const CAPTURE_LANGS = ["en", "hu", "zh-CN"] as const;
-export type CaptureLang = (typeof CAPTURE_LANGS)[number];
-
-/** Languages whose shots ship in the server package (`en` only: package size, design Risks). */
-export const SHIPPED_LANGS: readonly CaptureLang[] = ["en"];
-
-export const CAPTURE_MODES = ["light", "dark"] as const;
-export type CaptureMode = (typeof CAPTURE_MODES)[number];
-
-/** Blanked in EVERY capture of EVERY entry, in addition to the entry's own `mask` (secrets never leave the page). */
-export const GLOBAL_MASKS: readonly string[] = ['input[type="password"]'];
-
-/** One scripted interaction before the capture. Selectors are `[data-tour="<id>"]` (`tour()`) or role/text strings. */
-export type SetupStep = { click: string } | { fill: { selector: string; value: string } } | { press: string };
-
-/** A stubbed request. `url` is a glob against the full request URL; `json` the 200 body. String values `"$now"` / `"$now+<ms>"` become the frozen clock's epoch ms (plus offset). */
-export interface MockEntry {
-  url: string;
-  json: unknown;
-}
-
-export interface ShotEntry {
-  /** `[a-z0-9._-]`, the `<Shot id>` and the file name. */
-  id: string;
-  /** Dashboard route to open; `{project}` = encoded fixture project cwd. */
-  route: string;
-  viewport: { width: number; height: number };
-  setup: readonly SetupStep[];
-  /** Element that must be visible before the capture (a `data-tour` id). */
-  anchor: TourAnchorId;
-  /** CSS selectors blanked in this capture (on top of `GLOBAL_MASKS`). */
-  mask: readonly string[];
-  /** Network stubs. */
-  mock: readonly MockEntry[];
-  /** Plugin id the screen needs; without it the section shows an enable notice instead of the figure, and the capture reports it skipped. */
-  requires?: string;
-  /** Crop the capture to this anchor instead of the whole viewport. */
-  crop?: TourAnchorId;
-}
+export const SHOT_MANIFEST_VERSION = 2;
 
 /** Selector of a tour anchor. */
 export const tour = (id: TourAnchorId): string => `[data-tour="${id}"]`;
 
-/** Session card of a fixture session by name (`seed-welcome.mjs` adds a live `welcome-live` card, so "the first card" is not stable). */
-const card = (name: string): string => `${tour("F-session-card")}:has-text("${name}")`;
-const TRANSCRIPT_SESSION = card("add-session-store");
+/** `Loc` of a tour anchor. */
+const anchor = (id: TourAnchorId): Loc => ({ css: tour(id) });
 
-const DESKTOP = { width: 1440, height: 900 } as const;
-const PHONE = { width: 390, height: 844 } as const;
+/** Plugin manifest id (the `<PluginGate id>` of the chapter) of a gated shot: its package directory without `-plugin`. */
+export const pluginGateId = (shot: ShotTarget): string | undefined => shot.plugin?.replace(/-plugin$/, "");
 
-export const SHOTS: readonly ShotEntry[] = [
+/** Docs recipe: the first desktop session card (ended fixture sessions are expanded by the docs driver's `goto`). */
+const openFirstSession: Step[] = [{ click: { testid: "session-card-desktop" } }, { settle: 1500 }];
+
+/** A new session registers over the bridge; in the fixture repo it takes well over the default 8 s (docs `SPAWN_WAIT_MS`). */
+const SPAWN_WAIT_MS = 45_000;
+
+const COMPOSER_TEXT: Loc = { css: "[data-testid=composer-input-row] textarea" };
+
+const FIXTURE_GIT = "/fixtures/sample-git";
+const folder = (sub: string): string => `{folder:${FIXTURE_GIT}:${sub}}`;
+
+export const SHOTS: readonly ShotTarget[] = [
   {
     // Whole desktop shell with a session open, so parts A–L are all on screen.
-    id: "anatomy",
+    name: "anatomy",
+    kind: "view",
     route: "/",
-    viewport: DESKTOP,
-    setup: [{ click: TRANSCRIPT_SESSION }],
-    anchor: "L-composer",
-    mask: [],
-    mock: [],
+    viewports: ["desktop"],
+    setup: openFirstSession,
+    ready: anchor("L-composer"),
+    still: {},
   },
   {
-    id: "anatomy-mobile",
+    name: "anatomy-mobile",
+    kind: "view",
     route: "/",
-    viewport: PHONE,
-    setup: [],
-    anchor: "mobile-shell",
-    mask: [],
-    mock: [],
+    viewports: ["mobile"],
+    ready: anchor("mobile-shell"),
+    still: {},
   },
   {
     // Folder header in the sidebar list (the fixture folder has a `.pi/`, so the "Set up →" banner is absent).
-    id: "directory-card",
+    name: "directory-card",
+    kind: "view",
     route: "/",
-    viewport: DESKTOP,
-    setup: [],
-    anchor: "E-directory-card",
-    mask: [],
-    mock: [],
-    crop: "E-directory-card",
+    viewports: ["desktop"],
+    ready: anchor("E-directory-card"),
+    still: { crop: anchor("E-directory-card") },
   },
   {
-    id: "add-folder-dialog",
+    // Docs recipe `add-folders-dialog`: the dashboard's Add folder button.
+    name: "add-folder-dialog",
+    kind: "dialog",
     route: "/",
-    viewport: DESKTOP,
-    setup: [{ click: `${tour("C-add-actions")} button` }],
-    anchor: "add-folder-dialog",
-    mask: [],
-    mock: [],
-    crop: "add-folder-dialog",
+    testid: "add-folders-dialog",
+    viewports: ["desktop"],
+    ready: { testid: "dashboard-add-folder-btn" },
+    openVia: [{ click: { testid: "dashboard-add-folder-btn" } }, { waitFor: { testid: "add-folders-dialog" } }, { settle: 500 }],
+    still: { crop: anchor("add-folder-dialog") },
   },
   {
     // Bar above the conversation: name, tags, run time, context ring, view buttons (chapter `chat`).
-    id: "session-header",
+    name: "session-header",
+    kind: "view",
     route: "/",
-    viewport: DESKTOP,
-    setup: [{ click: TRANSCRIPT_SESSION }],
-    anchor: "G-session-header",
-    mask: [],
-    mock: [],
-    crop: "G-session-header",
+    viewports: ["desktop"],
+    setup: openFirstSession,
+    ready: anchor("G-session-header"),
+    still: { crop: anchor("G-session-header") },
   },
   {
-    // The strip above the composer is `hidden` while every lane is empty and the changes lane needs a LIVE session
-    // (git status of its cwd, filled by the docs seed's uncommitted change set): `seed-welcome.mjs` spawns `welcome-live`.
-    id: "composer-status",
+    // Editor rail next to the chat (chapter `everyday`): file tree, Changes, tabs. Docs recipe `session-editor`.
+    name: "editor-rail",
+    kind: "view",
     route: "/",
-    viewport: DESKTOP,
-    setup: [{ click: card("welcome-live") }],
-    anchor: "K-composer-status",
-    mask: [],
-    mock: [],
-    crop: "K-composer-status",
+    viewports: ["desktop"],
+    setup: [...openFirstSession, { click: { text: "Editor" } }, { settle: 1500 }, { click: { text: "Files" } }, { settle: 800 }],
+    ready: anchor("J-editor-rail"),
+    still: { crop: anchor("J-editor-rail") },
   },
   {
-    // Editor rail next to the chat (chapter `everyday`): file tree, Changes, tabs. Same click path as the docs capture
-    // ("session-editor"): open a session, then the Editor view, then the Files tab.
-    id: "editor-rail",
+    name: "goals-board",
+    kind: "view",
+    route: folder("goals"),
+    viewports: ["desktop"],
+    ready: { text: "New Goal|Pursuing", regex: true },
+    plugin: "goal-plugin",
+    still: {},
+  },
+  {
+    name: "automations-board",
+    kind: "view",
+    route: folder("automations"),
+    viewports: ["desktop"],
+    ready: { text: "Create Automation", regex: true },
+    plugin: "automation-plugin",
+    still: {},
+  },
+  {
+    name: "flow-dashboard",
+    kind: "view",
     route: "/",
-    viewport: DESKTOP,
-    setup: [{ click: TRANSCRIPT_SESSION }, { click: 'text="Editor"' }, { click: 'text="Files"' }],
-    anchor: "J-editor-rail",
-    mask: [],
-    mock: [],
-    crop: "J-editor-rail",
+    viewports: ["desktop"],
+    setup: openFirstSession,
+    ready: anchor("I-transcript"),
+    plugin: "flows-plugin",
+    still: {},
   },
   {
-    id: "goals-board",
-    route: "/folder/{project}/goals",
-    viewport: DESKTOP,
-    setup: [],
-    anchor: "D-folder-group",
-    mask: [],
-    mock: [],
-    requires: "goal",
-  },
-  {
-    id: "automations-board",
-    route: "/folder/{project}/automations",
-    viewport: DESKTOP,
-    setup: [],
-    anchor: "D-folder-group",
-    mask: [],
-    mock: [],
-    requires: "automation",
-  },
-  {
-    id: "flow-dashboard",
-    route: "/",
-    viewport: DESKTOP,
-    setup: [{ click: TRANSCRIPT_SESSION }],
-    anchor: "I-transcript",
-    mask: [],
-    mock: [],
-    requires: "flows",
-  },
-  {
-    id: "openspec-board",
-    route: "/folder/{project}/openspec",
-    viewport: DESKTOP,
-    setup: [],
-    anchor: "D-folder-group",
-    mask: [],
-    mock: [],
+    name: "openspec-board",
+    kind: "view",
+    route: folder("openspec"),
+    viewports: ["desktop"],
+    ready: { testid: "openspec-board" },
+    still: {},
   },
   {
     // `fallbackToShot` of the `pairing-dialog` specimen (modal; chapter 3.11). The dialog opens when the host's
     // `GET /api/pair/pending` lists a request, so the list is stubbed (documentation-range address, no real device).
-    id: "pairing-dialog",
+    name: "pairing-dialog",
+    kind: "view",
     route: "/",
-    viewport: DESKTOP,
-    setup: [],
-    anchor: "pairing-dialog",
-    mask: [],
-    mock: [
-      {
-        url: "**/api/pair/pending",
-        json: {
-          success: true,
-          data: [
-            {
-              pendingId: "welcome-demo",
-              userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
-              viaHost: "my-pi.example.zrok.io",
-              remoteAddress: "203.0.113.7",
-              createdAt: "$now",
-              expiresAt: "$now+600000",
-              attemptsLeft: 5,
-              provenance: "qr",
-            },
-          ],
+    viewports: ["desktop"],
+    ready: anchor("pairing-dialog"),
+    still: {
+      crop: anchor("pairing-dialog"),
+      mock: [
+        {
+          url: "**/api/pair/pending",
+          json: {
+            success: true,
+            data: [
+              {
+                pendingId: "welcome-demo",
+                userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+                viaHost: "my-pi.example.zrok.io",
+                remoteAddress: "203.0.113.7",
+                createdAt: "$now",
+                expiresAt: "$now+600000",
+                attemptsLeft: 5,
+                provenance: "qr",
+              },
+            ],
+          },
         },
-      },
+      ],
+    },
+  },
+  {
+    // LAST on purpose: its session stays live and streaming, and every other entry that opens "the first session" would pick it.
+    // The strip above the composer is `hidden` while every lane is empty. The figure shows a queued follow-up (chapter
+    // `chat`): spawn a live session from the folder tile (docs walk recipe), start the faux scenario `steer-hold-stream`
+    // (one long text turn, ~22 s), then queue a second prompt with Alt+Enter while it streams. The crop is only the strip.
+    name: "composer-status",
+    kind: "view",
+    route: "/",
+    viewports: ["desktop"],
+    setup: [
+      { click: { testid: "folder-spawn-session-btn" } },
+      { waitFor: { testid: "composer-card" }, timeout: SPAWN_WAIT_MS },
+      { settle: 600 },
+      { fill: COMPOSER_TEXT, text: "Summarize this repo [[faux:steer-hold-stream]]" },
+      { click: { testid: "send-button" } },
+      { settle: 3000 },
+      { fill: COMPOSER_TEXT, text: "Then update the docs too" },
+      { press: "Alt+Enter" },
+      { waitFor: anchor("K-composer-status"), timeout: SPAWN_WAIT_MS },
+      { settle: 600 },
     ],
-    crop: "pairing-dialog",
+    ready: anchor("K-composer-status"),
+    still: { crop: anchor("K-composer-status") },
   },
 ];
 
-export const SHOT_IDS: readonly string[] = SHOTS.map((s) => s.id);
+export const SHOT_IDS: readonly string[] = SHOTS.map((s) => s.name);

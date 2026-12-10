@@ -14,9 +14,9 @@
  *    first-party frame only, the allowlisted `status` snapshot.
  *  - Other-tier frames carry a persistent "Content from <dir>" label; their `spawn` is
  *    confirmed by the user first.
- *  - First-party `refreshShots` re-captures the tutorial's screenshots (or, with `reset`, restores the shipped
- *    ones) through `POST /api/welcome-shots/*`, shows the outcome as a notice, and remounts the frame so the new
- *    files are fetched.
+ *  - First-party `refreshShots` is kept in the protocol but not available: the screenshots are produced by the
+ *    docs-site capture pipeline (a seeded docker harness), which cannot run against a user's own server; the frame
+ *    gets a notice and nothing changes.
  *
  * See change: add-welcome-tutorial (home-frame-bridge, directory-home-page specs).
  */
@@ -34,11 +34,9 @@ import { publishRolesPrefill } from "@blackbelt-technology/pi-dashboard-shared/r
 import { type FormEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type HomeStatusInputs, useHomeStatus } from "../../hooks/useHomeStatus.js";
 import { fetchHomeFile } from "../../lib/api/folder-home-api.js";
-import { refreshWelcomeShots, resetWelcomeShots } from "../../lib/api/welcome-shots-api.js";
 import { createHomeBridge } from "../../lib/home/home-bridge.js";
 import { withHomeFrameCsp } from "../../lib/home/home-frame-csp.js";
 import { readHomeTheme, THEME_MUTATION_ATTRIBUTES } from "../../lib/home/home-theme.js";
-import { describeRefreshResult, describeResetResult } from "../../lib/home/welcome-shots-notice.js";
 import { useI18n } from "../../lib/i18n/i18n.js";
 import { useTrackedNavigate } from "../../lib/nav/useTrackedNavigate.js";
 import { assignHomeSrcDoc } from "../../lib/security/trusted-types.js";
@@ -150,9 +148,6 @@ export function HomeFrame({
   const confirmRef = useRef<{ prompt: string; cwd: string } | null>(null);
   const droppedSpawnLogged = useRef(false);
   const [notice, setNotice] = useState<string | null>(null);
-  // Bumped after a screenshot refresh / reset: remounts the frame (a new frame starts with an empty asset cache).
-  const [frameNonce, setFrameNonce] = useState(0);
-  const shotsBusy = useRef(false);
   const tier = firstParty ? "first-party" : "other";
 
   // Latest props for the long-lived bridge handlers.
@@ -192,45 +187,13 @@ export function HomeFrame({
     };
   }, [dirId, cwd, entriesKey, onLoadFailed]);
 
-  // Assign `srcdoc` as a property (React would stringify a TrustedHTML into a raw-string sink hit). A remount
-  // (`frameNonce`) gets a fresh element, so it is re-assigned.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `frameNonce` re-runs this for the remounted frame element.
+  // Assign `srcdoc` as a property (React would stringify a TrustedHTML into a raw-string sink hit).
   useLayoutEffect(() => {
     const frame = iframeRef.current;
     if (!frame || srcDoc === null) return;
     // The no-network meta CSP goes first; `assignHomeSrcDoc` asserts the sandbox is exactly `allow-scripts`.
     assignHomeSrcDoc(frame, withHomeFrameCsp(srcDoc));
-  }, [srcDoc, frameNonce]);
-
-  // One refresh / reset at a time (the server enforces it too); the notice tells the user what happened.
-  const runShots = useCallback(async (reset: boolean): Promise<void> => {
-    if (shotsBusy.current) return;
-    shotsBusy.current = true;
-    const { t: tt, language: lang } = latest.current;
-    setNotice(
-      reset
-        ? tt("homeFrame.shots.resetting", undefined, "Restoring the shipped screenshots…")
-        : tt("homeFrame.shots.working", undefined, "Refreshing screenshots… this can take a minute or two."),
-    );
-    try {
-      let changed: boolean;
-      if (reset) {
-        const result = await resetWelcomeShots();
-        setNotice(describeResetResult(tt, result));
-        changed = result.ok;
-      } else {
-        const result = await refreshWelcomeShots(lang);
-        setNotice(describeRefreshResult(tt, result));
-        changed = result.ok && result.produced > 0;
-      }
-      if (changed) {
-        setReady(false);
-        setFrameNonce((n) => n + 1);
-      }
-    } finally {
-      shotsBusy.current = false;
-    }
-  }, []);
+  }, [srcDoc]);
 
   const closeConfirm = useCallback(() => {
     confirmRef.current = null;
@@ -279,11 +242,18 @@ export function HomeFrame({
             publishRolesPrefill(roles);
             latest.current.navigate("/settings/default-model");
           },
-          refreshShots: (reset) => void runShots(reset),
+          refreshShots: () =>
+            setNotice(
+              latest.current.t(
+                "homeFrame.shots.unavailable",
+                undefined,
+                "Refreshing screenshots is not available: the tutorial's screenshots ship with the dashboard.",
+              ),
+            ),
           fetchAsset: (path) => fetchHomeFile(dirId, path, HOME_ASSET_MAX_BYTES),
         },
       }),
-    [cwd, dirId, assetEntries, tier, post, runShots],
+    [cwd, dirId, assetEntries, tier, post],
   );
 
   useEffect(() => {
@@ -335,7 +305,6 @@ export function HomeFrame({
         <div className="flex-1" aria-busy="true" data-testid="home-frame-loading" />
       ) : (
         <iframe
-          key={frameNonce}
           ref={iframeRef}
           data-testid="home-frame-iframe"
           title={t("homeFrame.title", { name }, `Home page of ${name}`)}

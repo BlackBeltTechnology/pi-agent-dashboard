@@ -15,7 +15,11 @@
  * (`capture/.staging/frames` + `capture/out/boot-*.json`, scrub is idempotent) and re-runs the
  * check + promotion — for a scrub/check rule change that must not cost another full capture.
  *
- * See change: add-public-docs-animated-tutorials (design D3, D14); add-end-user-docs (Decision 4).
+ * `--set welcome` (`capture:welcome`): the same harness/seed/recorder records the welcome tutorial's shot manifest
+ * (`packages/welcome/capture/shots.manifest.ts`) as light + dark WebP stills instead of HTML frames and promotes
+ * them to `packages/server/welcome/shots/en` (`CAPTURE_STILLS_OUT`) once every id × theme passed `promoteStills`.
+ *
+ * See change: add-public-docs-animated-tutorials (design D3, D14); add-end-user-docs (Decision 4); add-welcome-tutorial.
  */
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -26,18 +30,32 @@ import { fileURLToPath } from "node:url";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PKG = join(HERE, "..");
 const REPO = join(PKG, "..", "..");
-const STAGING = join(HERE, ".staging", "frames");
 const OUT = join(HERE, "out");
+const setIdx = process.argv.indexOf("--set");
+const SET = (setIdx === -1 ? process.env.CAPTURE_SET : process.argv[setIdx + 1]) ?? "docs";
+if (SET !== "docs" && SET !== "welcome") {
+  console.error(`capture: unknown --set ${SET} (docs | welcome)`);
+  process.exit(2);
+}
+const WELCOME = SET === "welcome";
+const STAGING = join(HERE, ".staging", WELCOME ? "stills" : "frames");
 
 // lib.ts / plan.ts / registry are TypeScript; node strips the types natively.
 const lib = await import(join(HERE, "lib.ts"));
 const { planCapture, profileDefs } = await import(join(HERE, "plan.ts"));
-const { REGISTRY } = await import(join(PKG, "src", "docs-registry.ts"));
+const { REGISTRY: DOCS_REGISTRY } = await import(join(PKG, "src", "docs-registry.ts"));
+const welcomeShots = WELCOME ? (await import(join(REPO, "packages", "welcome", "capture", "shots.manifest.ts"))).SHOTS : [];
+/** The welcome set is one pseudo-feature: the planner, plugin gate and MISSING rows work on it unchanged. */
+const REGISTRY = WELCOME ? [{ id: "welcome", title: "Welcome tutorial", category: "getting-started", specs: [], blurb: "", shots: welcomeShots }] : DOCS_REGISTRY;
 const { checkFrames } = await import(join(PKG, "scripts", "check-frames.mjs"));
 
 const fixture = JSON.parse(readFileSync(join(HERE, "fixtures", "plugins.json"), "utf8"));
 const profiles = profileDefs(fixture);
 const PROMOTE_ONLY = process.argv.includes("--promote-only");
+if (PROMOTE_ONLY && WELCOME) {
+  console.error("capture: --promote-only applies to the docs frames only");
+  process.exit(2);
+}
 const only = PROMOTE_ONLY ? undefined : process.env.CAPTURE_ONLY?.split(",").filter(Boolean);
 const plan = planCapture(REGISTRY, profiles, only);
 if (!PROMOTE_ONLY && plan.boots.length === 0) {
@@ -57,11 +75,11 @@ if (!PROMOTE_ONLY) {
   mkdirSync(STAGING, { recursive: true });
   mkdirSync(OUT, { recursive: true });
   // `--promote-only` must never promote a CAPTURE_ONLY partial tree over the full `frames/`.
-  writeFileSync(join(OUT, "run.json"), `${JSON.stringify({ only: only ?? null })}\n`);
+  writeFileSync(join(OUT, "run.json"), `${JSON.stringify({ only: only ?? null, set: SET })}\n`);
 } else {
   const last = existsSync(join(OUT, "run.json")) ? JSON.parse(readFileSync(join(OUT, "run.json"), "utf8")) : null;
-  if (!last || last.only) {
-    console.error(`capture: --promote-only refused: the last staged run ${last ? `was partial (CAPTURE_ONLY=${last.only.join(",")})` : "is unknown (no capture/out/run.json)"}. Run a full capture first.`);
+  if (!last || last.only || last.set === "welcome") {
+    console.error(`capture: --promote-only refused: the last staged run ${last ? (last.set === "welcome" ? "was the welcome set" : `was partial (CAPTURE_ONLY=${last.only.join(",")})`) : "is unknown (no capture/out/run.json)"}. Run a full capture first.`);
     process.exit(1);
   }
 }
@@ -155,11 +173,11 @@ const result = PROMOTE_ONLY ? { status: 0, message: "promote-only: re-checking t
     const skip = new Set(missing.map((m) => m.name));
     const targets = boot.targets.filter((t) => !skip.has(t.name));
     const bootFile = join(OUT, `boot-${idx}.in.json`);
-    writeFileSync(bootFile, `${JSON.stringify({ ...boot, targets, secretsFile: join(OUT, `secrets-${idx}.json`), missing })}\n`);
+    writeFileSync(bootFile, `${JSON.stringify({ ...boot, set: SET, targets, secretsFile: join(OUT, `secrets-${idx}.json`), missing })}\n`);
     const pw = join(dirname(createRequire(join(REPO, "package.json")).resolve("@playwright/test/package.json")), "cli.js");
     const r = spawnSync(process.execPath, [pw, "test", "--config", join(HERE, "playwright.config.ts")], {
       cwd: REPO,
-      env: { ...inv.env, PW_E2E_PORT: String(port(inv)), CAPTURE_BOOT_FILE: bootFile, CAPTURE_BOOT_INDEX: String(idx), CAPTURE_STAGING: STAGING, CAPTURE_OUT: OUT },
+      env: { ...inv.env, PW_E2E_PORT: String(port(inv)), CAPTURE_BOOT_FILE: bootFile, CAPTURE_BOOT_INDEX: String(idx), CAPTURE_STAGING: join(HERE, ".staging", "frames"), CAPTURE_STILLS: STAGING, CAPTURE_OUT: OUT },
       stdio: "inherit",
       // A wedged page must not hang the run: kill the recorder, record the boot as failed, tear down.
       timeout: 30 * 60 * 1000,
@@ -174,6 +192,17 @@ console.log(`capture: ${result.message}`);
 if (result.status !== 0 || only) {
   if (only) console.log(`  CAPTURE_ONLY: staged in ${STAGING}, not promoted`);
   process.exit(result.status);
+}
+
+if (WELCOME) {
+  const outDir = process.env.CAPTURE_STILLS_OUT ?? join(REPO, "packages", "server", "welcome", "shots", "en");
+  const done = lib.promoteStills({ stagingDir: STAGING, outDir, ids: welcomeShots.map((t) => t.name) });
+  if (!done.promoted) {
+    console.error(`capture: welcome stills check failed — ${outDir} left untouched\n  ${done.errors.join("\n  ")}`);
+    process.exit(1);
+  }
+  console.log(`capture: ${welcomeShots.length} welcome shots (light + dark) promoted → ${outDir}`);
+  process.exit(0);
 }
 
 // ── Merge the per-boot manifest pieces, check, promote ──────────────────
