@@ -32,6 +32,7 @@ One row per file.
 | `codegraph-surfaces.spec.ts` | L3 F1–F4: global vs folder Code Graph… → see `codegraph-surfaces.spec.ts.AGENTS.md` |
 | `composer-dock-collapse.spec.ts` | → `composer-dock-collapse.spec.ts.AGENTS.md` |
 | `composer-dock.spec.ts` | L3 composer dock (synthetic bridge)… → see `composer-dock.spec.ts.AGENTS.md` |
+| `composer-enter-key.spec.ts` | → `composer-enter-key.spec.ts.AGENTS.md` |
 | `composer-liveness-reload.spec.ts` | → `composer-liveness-reload.spec.ts.AGENTS.md` |
 | `composer-session-strip.spec.ts` | → `composer-session-strip.spec.ts.AGENTS.md` |
 | `context-mode-settings.spec.ts` | → `context-mode-settings.spec.ts.AGENTS.md` |

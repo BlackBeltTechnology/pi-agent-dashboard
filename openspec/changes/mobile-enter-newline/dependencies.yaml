@@ -1,0 +1,14 @@
+# Changes that must ship before this one. Each entry: `- change: <name>` with an optional `reason: <why>`.
+blocked_by: []
+# Changes the dashboard may infer a dependency on that are NOT one (suppresses the inferred edge).
+not_blocked_by:
+  - change: add-claude-marketplace-plugins
+    reason: Its mid-turn-prompt-queue delta is bridge-side follow-up handoff; this change only touches the composer's Enter requirement.
+# Changes that are related but impose no order.
+related:
+  - change: add-voice-assistant-dashboard-plugin
+    reason: Adds a composer-toolbar-action slot right before the action cluster this change extends with a touch Send; whichever lands second rebases the cluster markup.
+  - change: add-supervised-tool-approval
+    reason: Adds a mode chip to the composer toolbar (toolbarExtra); shares the narrow phone toolbar width budget with the extra Send.
+  - change: add-persistent-onboarding-card
+    reason: Its mobile pill must clear CommandInput's send controls, which gain a second button on phones here.
