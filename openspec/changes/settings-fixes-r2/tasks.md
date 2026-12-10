@@ -195,7 +195,7 @@ Blocked by: 12
 
 Blocked by: 2, 5, 6, 7, 8, 9, 13
 
-- [ ] 14.1 Delegate to DocScribe: promote durable decisions D1, D2, D14, D15 into `docs/architecture.md` (or the settings / model-proxy topic docs), and add a package-author section: which `pi.registerProvider` forms get which dashboard sign-in buttons; an API-key method needs a login; native auth for secret fields (Form A `onPrompt({ type: "secret" })` works only through pi's untyped spread); the localhost-callback limit; package console output is outside the secret guarantee; a bundled pi AI-library copy is unsupported for native providers. Verify the sections exist.
+- [x] 14.1 Delegate to DocScribe: promote durable decisions D1, D2, D14, D15 into `docs/architecture.md` (or the settings / model-proxy topic docs), and add a package-author section: which `pi.registerProvider` forms get which dashboard sign-in buttons; an API-key method needs a login; native auth for secret fields (Form A `onPrompt({ type: "secret" })` works only through pi's untyped spread); the localhost-callback limit; package console output is outside the secret guarantee; a bundled pi AI-library copy is unsupported for native providers. Verify the sections exist.
 - [ ] 14.2 Run `set -o pipefail; npm test 2>&1 | tee /tmp/pi-test.log` and grep the summary. Verify 0 failed.
 - [ ] 14.3 Spawn `Audit` on the server and client diff of groups 10–13. Verify there are no open high findings.
 - [ ] 14.4 After `npm run build` + server restart, run the group 9 manual checks (#M1–#M3) and a live sign-in of a fixture package provider from Details (API key and OAuth). Verify each behaves as specified.

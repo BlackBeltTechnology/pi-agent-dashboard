@@ -198,6 +198,7 @@ Package ids equal to a built-in OAuth id's API-key twin (`<oauthId>-api`) are da
 Run: `beginFlow({ provider: id, loginFlow: auth, packageFlow: { owner, startTimeout: "soft" } })`. `beginFlow` already loads pi's device id. For package flows:
 - the start answers at the first step, or after 15 s with the flow still running (no 504);
 - cancel signals the abort, finishes the flow record at once (`error: "Cancelled"`) and discards any later result. A new start does not wait on the abandoned login. The package's own code keeps whatever it holds (a callback port, a poll) until it settles; the dashboard cannot stop it, and this is documented. The flow record carries `packageOwner`, so `cancelFlow` applies these semantics;
+- unsettled (hung past cancel) package logins are capped at `MAX_UNSETTLED_LOGINS_PER_PROVIDER = 3` per provider id; a 4th start gets 409 "Too many unfinished sign-ins for <id>; wait for them to end or restart the dashboard." A live pending flow is still superseded.
 - `authUrl` / `links` must be `http(s)`.
 
 On success: the cancel check, then a check that `id` is still applied **by `owner`** (the package source recorded at start), then a non-empty key for `api_key` results, then the locked `writeCredential` (merging a stored `env`), `notifyBridges` and the loader refresh for `id`. A failed check throws into the flow's error path.

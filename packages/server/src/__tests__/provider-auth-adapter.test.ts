@@ -648,6 +648,69 @@ describe("settings-fixes-r2: secret prompts, scrubbing, links, package flows (D1
     expect(status.error).toContain("file:");
   });
 
+  it("X6b: a non-web device_code verificationUri from a package flow fails the flow naming the scheme", async () => {
+    const fake = createFakeOAuthFlow([
+      { kind: "notify", event: { type: "device_code", userCode: "AB-CD", verificationUri: "file:///etc/passwd", expiresInSeconds: 60 } },
+      { kind: "hang" },
+    ]);
+    const { started } = start(fake, { packageOwner: "pkg:acme" });
+    await started.settled;
+    const status = toFlowStatus(started.flow);
+    expect(status.status).toBe("error");
+    expect(status.error).toContain("file:");
+    expect(status.pending).toBeUndefined();
+    expect(JSON.stringify(status)).not.toContain("passwd");
+  });
+
+  it("X5b: encoded/trimmed secret forms are scrubbed from URLs; secrets under 4 chars are not scrubbed", async () => {
+    const fake = createFakeOAuthFlow([
+      { kind: "prompt", prompt: { type: "secret", message: "Key?" } },
+      {
+        kind: "notify",
+        event: () => ({
+          type: "info",
+          message: "m",
+          links: [
+            { url: "https://h.example/?k=a%20b%26c%3Dd" },
+            { url: "https://h.example/?k=sk-trim-9" },
+            { url: "https://h.example/ok" },
+          ],
+        }),
+      },
+      { kind: "hang" },
+    ]);
+    const { started } = start(fake, { packageOwner: "pkg:acme" });
+    started.flow.resolveInput?.("  a b&c=d  ");
+    await flush();
+    await flush();
+    expect(toFlowStatus(started.flow).links).toEqual([
+      { url: "https://h.example/?k=sk-trim-9" },
+      { url: "https://h.example/ok" },
+    ]);
+
+    const fake2 = createFakeOAuthFlow([
+      { kind: "prompt", prompt: { type: "secret", message: "Key?" } },
+      { kind: "notify", event: { type: "info", message: "m", links: [{ url: "https://h.example/?k=sk-trim-9" }, { url: "https://h.example/ok" }] } },
+      { kind: "hang" },
+    ]);
+    const s2 = start(fake2, { packageOwner: "pkg:acme" });
+    s2.started.flow.resolveInput?.(" sk-trim-9 ");
+    await flush();
+    await flush();
+    expect(toFlowStatus(s2.started.flow).links).toEqual([{ url: "https://h.example/ok" }]);
+
+    const fake3 = createFakeOAuthFlow([
+      { kind: "prompt", prompt: { type: "secret", message: "Key?" } },
+      { kind: "notify", event: { type: "info", message: "m", links: [{ url: "https://h.example/ok" }] } },
+      { kind: "hang" },
+    ]);
+    const s3 = start(fake3, { packageOwner: "pkg:acme" });
+    s3.started.flow.resolveInput?.("ok");
+    await flush();
+    await flush();
+    expect(toFlowStatus(s3.started.flow).links).toEqual([{ url: "https://h.example/ok" }]);
+  });
+
   it("X7: cancel ends a package flow at once; a later resolve is not written", async () => {
     const fake = createFakeOAuthFlow([
       { kind: "wait", ms: 30 },

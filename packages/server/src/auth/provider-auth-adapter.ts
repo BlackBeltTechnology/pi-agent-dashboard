@@ -146,7 +146,21 @@ function scrubDisplay(flow: OAuthFlow, text: string): string {
 
 /** Package flows: does a URL carry a submitted secret? */
 function carriesSecret(flow: OAuthFlow, url: string): boolean {
-  return flow.packageOwner !== undefined && flow.scrubSecret.some((v) => v.length > 0 && url.includes(v));
+  return flow.packageOwner !== undefined && secretForms(flow).some((v) => url.includes(v));
+}
+
+/** Shortest secret worth scrubbing; shorter values mask unrelated text. */
+const MIN_SCRUB_LENGTH = 4;
+
+/** Raw, trimmed and URL-encoded forms of every submitted secret. */
+function secretForms(flow: OAuthFlow): string[] {
+  const forms = new Set<string>();
+  for (const v of flow.scrubSecret) {
+    for (const f of [v, v.trim(), encodeURIComponent(v), encodeURIComponent(v.trim())]) {
+      if (f.length >= MIN_SCRUB_LENGTH) forms.add(f);
+    }
+  }
+  return [...forms];
 }
 
 /** Only web links are ever opened or rendered for a package flow. */
@@ -186,7 +200,7 @@ function scrubPending(flow: OAuthFlow, pending: OAuthFlowPending): OAuthFlowPend
 
 function scrubSecretIn(flow: OAuthFlow, text: string): string {
   let out = text;
-  for (const v of flow.scrubSecret) if (v.length > 0) out = out.split(v).join(MASK);
+  for (const v of secretForms(flow)) out = out.split(v).join(MASK);
   return out;
 }
 
@@ -374,6 +388,10 @@ function createFlowInteraction(flow: OAuthFlow, hooks: InteractionHooks): LoginI
       return;
     }
     if (event.type === "device_code") {
+      if (flow.packageOwner !== undefined && !isWebUrl(event.verificationUri)) {
+        failFlow(flow, `Sign-in link scheme not allowed: ${schemeOf(event.verificationUri)}`);
+        return;
+      }
       applyDeviceCode(flow, event);
       hooks.onFirstStep();
       return;

@@ -35,6 +35,22 @@ describe("setup-memory", () => {
     expect(readSetupMemory().dismissed).toBe(false);
   });
 
+  it("a read error keeps later writes in memory: persisted fields are never overwritten with defaults", () => {
+    const stored = { dismissed: true, providerSkipped: true, phoneSkipped: false, lastStep: "folder" };
+    const real = { value: JSON.stringify(stored) };
+    let failReads = true;
+    vi.stubGlobal("localStorage", {
+      getItem: () => { if (failReads) throw new Error("transient"); return real.value; },
+      setItem: (_k: string, v: string) => { real.value = v; },
+      removeItem: () => {},
+    });
+    expect(readSetupMemory().dismissed).toBe(false);
+    failReads = false;
+    writeSetupMemory({ phoneSkipped: true });
+    expect(real.value).toBe(JSON.stringify(stored));
+    expect(readSetupMemory().phoneSkipped).toBe(true);
+  });
+
   it("openingStep: skips a skipped provider, honours a later lastStep, done wins", () => {
     const none = { provider: false, model: false, folder: false };
     const mem = { dismissed: false, providerSkipped: false, phoneSkipped: false, lastStep: null };

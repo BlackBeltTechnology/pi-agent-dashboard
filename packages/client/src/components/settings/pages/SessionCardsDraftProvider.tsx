@@ -102,6 +102,15 @@ export function SessionCardsDraftProvider({ children }: { children: ReactNode })
     }
   }, [live, focus.profile]);
 
+  // Unmount drops every pending waiter and its timer: no stray rejection after the page is gone.
+  useEffect(() => {
+    const pending = waiters.current;
+    return () => {
+      for (const w of pending) clearTimeout(w.timer);
+      pending.clear();
+    };
+  }, []);
+
   const confirm = useCallback(
     (pred: () => boolean) =>
       new Promise<void>((resolve, reject) => {

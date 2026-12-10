@@ -40,6 +40,8 @@ export function readSetupMemory(): SetupMemory {
     const text = globalThis.localStorage?.getItem(SETUP_MEMORY_KEY);
     return text ? normalize(JSON.parse(text)) : { ...DEFAULTS };
   } catch {
+    // Unreadable now: stay in memory so a later write cannot overwrite persisted fields with defaults.
+    fallback = { ...DEFAULTS };
     return { ...DEFAULTS };
   }
 }
@@ -47,6 +49,10 @@ export function readSetupMemory(): SetupMemory {
 /** Merge `patch` into the stored record and return the result. */
 export function writeSetupMemory(patch: Partial<SetupMemory>): SetupMemory {
   const next = { ...readSetupMemory(), ...patch };
+  if (fallback) {
+    fallback = next;
+    return next;
+  }
   try {
     globalThis.localStorage.setItem(SETUP_MEMORY_KEY, JSON.stringify(next));
   } catch {

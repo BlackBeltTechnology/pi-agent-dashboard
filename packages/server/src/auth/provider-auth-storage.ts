@@ -14,7 +14,14 @@ import os from "node:os";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
-import { detectMethod, isSecretEnv, missingFields } from "@blackbelt-technology/pi-dashboard-shared/provider-env-catalog.js";
+import {
+  detectMethod,
+  ENV_MAX_NAME_LENGTH,
+  ENV_MAX_VALUE_LENGTH,
+  isSecretEnv,
+  missingFields,
+  validateEnvName,
+} from "@blackbelt-technology/pi-dashboard-shared/provider-env-catalog.js";
 import type {
   ProviderAuthStatus,
   ProviderEnvVarStatus,
@@ -343,6 +350,15 @@ export async function writeCredentialMergingEnv(provider: string, credential: Au
     type WithEnv = { env?: Record<string, string> };
     const env = { ...((stored as WithEnv | undefined)?.env ?? {}), ...((credential as WithEnv).env ?? {}) };
     const next = { ...credential } as AuthCredential & WithEnv;
+    for (const [name, value] of Object.entries(env)) {
+      const shown = name.slice(0, ENV_MAX_NAME_LENGTH);
+      if (name.length > ENV_MAX_NAME_LENGTH) throw new EnvWriteError("provider_auth.env_value_too_long", { name: shown });
+      const err = validateEnvName(provider, name);
+      if (err) throw new EnvWriteError(err, { name: shown });
+      if (typeof value !== "string") throw new EnvWriteError("provider_auth.env_value_invalid", { name: shown });
+      if (value.length > ENV_MAX_VALUE_LENGTH) throw new EnvWriteError("provider_auth.env_value_too_long", { name: shown });
+    }
+    if (Object.keys(env).length > ENV_MAX_VARS_STORED) throw new EnvWriteError("provider_auth.env_too_many");
     if (Object.keys(env).length > 0) next.env = env;
     return next;
   });

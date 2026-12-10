@@ -39,7 +39,14 @@ Restart: lives in System › Server. Keeps `settings-restart-button`, `settings-
 - Editors (pi JSON, Agent instructions, service JSON) register as draft sources. Invalid JSON blocks Save.
 - Pi page: one request per Save. Dirty JSON tab → raw write. Else typed PATCH.
 - Immediate, no draft: entity actions (provider add/remove, pair, uninstall). Remove / Unpair / Uninstall confirm.
-- Exceptions applied at once: Session cards, Group sessions by.
+- Session cards (global) = draft. `SessionCardsDraftProvider` mounted by `SettingsPanel`, alive while Settings open.
+- Provider registers sources `session-cards-normal` + `session-cards-focus`, `page: "session-cards"`. Joins Save bar, rail dot, leave prompt.
+- Drafts survive tab + page switches. No rail guard needed.
+- Folder settings renders same `SessionCardsPage` with no provider. `useSessionCardsDraft()` → `null`. Writes stay instant, no tabs, no Save bar.
+- "Differs in N folders" chip navigates via controller guarded nav, not raw `navigate`.
+- `SessionCardsPreview` takes `prefs: CardSectionPrefs`. Page builds from live prefs + draft. Normal tab: `focus: undefined`. Focus tab: draft profile.
+- Folder preview: `previewPrefsForFolder(real, folderKey)`. Sets `focus: undefined`.
+- Exception applied at once: Group sessions by. See change: settings-fixes-r2 (D1, D2).
 
 ### Search
 
@@ -77,6 +84,10 @@ Folder section (`FolderActionsSection.tsx`, top of first Folder settings page, A
 - Index now / "Retry index" → folder-menu `maintenance` contributions as buttons. Renders only while KB plugin sidebar section registered it.
 - Folder-cog menu: "Folder settings" first, "Remove from sidebar" last, no maintenance group.
 - Group sessions by → Folder settings › Session cards.
+- Folder Session cards rows = `Switch` showing effective value (folder override, else global). Flip writes override at once (`set_card_section_visibility {path}`).
+- Chip: "Inherited" no override, "Overridden" with one. Overridden row adds "Use global" button → `visible: null`.
+- Page-level "Reset all to global" → `reset_folder_card_sections {path}` after `ConfirmDialog` ("Reset N rows to global?"). Disabled with no overrides.
+- See change: settings-fixes-r2 (D19).
 - Builder: `folder-actions.ts` `buildFolderSettingsActions`. See change: redesign-settings-ux-and-onboarding (16.2, 16.3).
 
 ## First-run setup
@@ -120,6 +131,17 @@ flowchart LR
   W --> M[Connect a model] --> D[Default model] --> F[Project folder] --> P[Pair your phone] --> R[Ready]
   N --> M
 ```
+
+### Setup memory (per device)
+
+- `setup/setup-memory.ts`. One `localStorage` key `pi-dashboard.setup.v1` = `{ dismissed, providerSkipped, phoneSkipped, lastStep }`.
+- Corrupt JSON → defaults. Throwing storage → in-memory fallback for the visit. No server key.
+- `LandingPage` "Skip setup" writes `dismissed`. Phone `/` → `/setup` redirect stops after skip.
+- `/setup` and `?setup=<step>` always show setup.
+- `SetupFlow`: "Skip for now" → `providerSkipped`. "Pair later" → `phoneSkipped`. Step change → `lastStep`.
+- Opens at first counted step neither done nor skipped, or `lastStep` if later. Done step clears its skip.
+- `useGetStarted` returns `skipped: true` while `dismissed`. Rail + phone list show "Run setup again": clears `dismissed`, goes to `/setup?setup=<next>`.
+- See change: settings-fixes-r2 (D18).
 
 ## Lockout screen (sign-in)
 

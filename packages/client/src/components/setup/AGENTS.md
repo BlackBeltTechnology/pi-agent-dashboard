@@ -13,7 +13,7 @@ First-run setup flow (start page + `/setup`). State is DERIVED live; only skips 
 | `SetupIndicator.tsx` | `role="progressbar"` "Setup progress", one segment per step (done green, current accent, skipped amber), "Get started k of 3 · <step>" + "Saved. You can close this page and come back." |
 | `setup-api.ts` | `fetchSetupConfig`, `putSetupConfig`, `fetchStoredProviders`, `probeProvider`, `saveTestedCredential`, `TEST_TIMEOUT_MS` (15 s). `fetchStoredProviders` also lists package providers with `storedCredential`. See change: package-registered-provider-loading. |
 | `setup-env-store.ts` | Module store App publishes (`publishSetupEnv`): pinned, workspace folder count, `firstFolder`, `pinFolder`, `startSession`. `useSetupEnv`, `hasProjectFolder`. |
-| `setup-memory.ts` | Per-device store `pi-dashboard.setup.v1` `{dismissed,providerSkipped,phoneSkipped,lastStep}`: `readSetupMemory`, `writeSetupMemory(patch)`, `clearSetupMemory`, `openingStep`. Never throws; throwing storage → in-memory fallback. See change: settings-fixes-r2. |
+| `setup-memory.ts` | Per-device store `pi-dashboard.setup.v1` `{dismissed,providerSkipped,phoneSkipped,lastStep}`: `readSetupMemory`, `writeSetupMemory(patch)`, `clearSetupMemory`, `openingStep`. Never throws; throwing storage (read or write) → in-memory fallback, no further storage writes. See change: settings-fixes-r2. |
 | `setup-model.ts` | Pure: `buildStepPlan`, `nextSetupStep`, `isSetupFinished`, `setupDoneCount`, `isStepDone`, `indicatorTitle`, `parseSetupStep`, `defaultModelResolves`, `COUNTED_STEPS`/`SETUP_TOTAL` (3). |
 | `setup-providers.ts` | The six provider cards, probe base URL/api per key provider. |
 | `setup-ui.ts` | Shared class recipes. |

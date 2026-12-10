@@ -5,3 +5,5 @@
 `loadPiDeviceId` loads pi via `getDefaultRegistry().resolveModule("pi-coding-agent")`, not bare import. See change: package-registered-provider-loading.
 
 `secret` prompt → pending `{kind:"secret"}` (no longer rejected). `auth_url.instructions` → `authInstructions`; `info` links → `links`. `StartFlowParams.packageOwner` marks a package flow: answers to text/secret/manual_code replaced by `•••` in display texts at read (`toFlowStatus`), secret-bearing `authUrl`/links dropped and not opened, non-http(s) `authUrl` fails the flow naming the scheme, `cancelFlow` ends the record at once (`finishNow`, `error:"Cancelled"`), first terminal state wins. Built-in flows unchanged. See change: settings-fixes-r2 (D14, D17).
+
+- Review fixes (settings-fixes-r2): package `device_code` non-http(s) `verificationUri` fails flow like non-web `auth_url`; `secretForms` scrubs raw/trimmed/URL-encoded secrets, skips <4 chars (package flows only). See change: settings-fixes-r2.

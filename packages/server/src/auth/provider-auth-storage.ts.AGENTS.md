@@ -11,3 +11,5 @@ Reads/writes `~/.pi/agent/auth.json` for pi provider credentials via `proper-loc
 `_buildAuthStatus` opt `packageProviderIds`: no catalogue api-key row, stored-OAuth row or stored api-key row for a package provider (its stored credential shows as `storedCredential` on the package entry). `getAuthStatus` / `resolveCatalogue` pass `getPackageProviderIds()`. See change: package-registered-provider-loading (D6).
 
 `writeCredentialMergingEnv(provider, credential)` — locked write keeping stored `env` (result env wins per name); used by package sign-in. See change: settings-fixes-r2 (D14).
+
+- `writeCredentialMergingEnv` validates merged env (name/value validators, `ENV_MAX_VARS_STORED` cap) → `EnvWriteError`, nothing written. See change: settings-fixes-r2.

@@ -359,6 +359,21 @@ describe("Session cards page — tabs and the Normal draft (settings-fixes-r2 gr
     expect(off.send).toHaveBeenLastCalledWith({ type: "set_card_section_visibility", section: "tags", visible: false });
   });
 
+  it("unmount drops pending confirmation waiters: no rejection after the 5 s timeout", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const m = mount({ global: {}, folders: {} });
+      fireEvent.click(switchOf("card-row-tags"));
+      let rejected = false;
+      void m.sources.get("session-cards-normal")?.commit().catch(() => { rejected = true; });
+      m.unmount();
+      await vi.advanceTimersByTimeAsync(6000);
+      expect(rejected).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   // test-plan #E7
   it("E7: switching back to the stored value removes the draft entry", () => {
     const { sources, send } = mount({ global: { tags: true }, folders: {} });

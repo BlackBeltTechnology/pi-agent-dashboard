@@ -11,6 +11,7 @@ import os from "node:os";
 import path from "node:path";
 import Fastify from "fastify";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { beginFlow } from "../auth/begin-flow.js";
 import { abortAllFlows, cancelFlow, getFlow } from "../auth/provider-auth-adapter.js";
 import type { PackageGroupSnapshot, PackageProviderApplyState } from "../model-proxy/package-provider-contract.js";
 import {
@@ -532,6 +533,69 @@ describe("POST /api/package-providers/:id/sign-in", () => {
         expect(ctx.notifyBridges).not.toHaveBeenCalled();
       });
     }
+  });
+
+  it("#X9b a superseded flow resolving late writes nothing while another flow is pending", async () => {
+    seed({ keep: { type: "api_key", key: "k" } });
+    const before = stored();
+    let open!: () => void;
+    const gate = new Promise<void>((r) => { open = r; });
+    const gated: Login = async (i) => {
+      await i.prompt({ type: "text", message: "Server" });
+      await gate; // ignores the signal on purpose
+      return oauthCred();
+    };
+    const ctx = setup({ "acme-llm": { oauth: gated } });
+    const { flowId } = JSON.parse((await ctx.signIn("acme-llm", "oauth")).body);
+    const flowA = getFlow(flowId)!;
+    answer(flowId, "srv");
+    await vi.waitFor(() => expect(flowA.promptCount).toBe(1));
+    cancelFlow(flowA);
+    // flow B: same provider + owner, still pending
+    const b = await beginFlow({
+      provider: "acme-llm",
+      loginFlow: { name: "B", login: async (i: any) => { await i.prompt({ type: "text", message: "B?" }); return oauthCred() as never; } },
+      preAnswers: [],
+      writeCredential: async () => {},
+      notifyBridges: () => {},
+      packageFlow: { owner: OWNER, startTimeout: "soft" },
+    });
+    expect(b.ok).toBe(true);
+    open();
+    await flowA.settled;
+    expect(flowA.status).toBe("error");
+    expect(stored()).toBe(before);
+    expect(ctx.notifyBridges).not.toHaveBeenCalled();
+  });
+
+  describe("unsettled package logins are capped per provider id", () => {
+    it("cancel → restart works while hung; 3 hung + 4th → 409; one settling frees a slot", async () => {
+      seed({});
+      let open!: () => void;
+      const gate = new Promise<void>((r) => { open = r; });
+      const hung: Login = async (i) => {
+        await i.prompt({ type: "text", message: "Server" });
+        await gate; // ignores cancel
+        return oauthCred();
+      };
+      const { signIn } = setup({ a: { oauth: hung } });
+      const flows = [];
+      for (let n = 0; n < 3; n++) {
+        const res = await signIn("a", "oauth");
+        expect(res.statusCode).toBe(200);
+        const flow = getFlow(JSON.parse(res.body).flowId)!;
+        answer(flow.id, "srv");
+        await vi.waitFor(() => expect(flow.promptCount).toBe(1));
+        cancelFlow(flow); // record ends at once; login stays hung
+        flows.push(flow);
+      }
+      const fourth = await signIn("a", "oauth");
+      expect(fourth.statusCode).toBe(409);
+      expect(fourth.body).toContain("Too many unfinished sign-ins for a");
+      open();
+      await Promise.all(flows.map((f) => f.settled));
+      await vi.waitFor(async () => expect((await signIn("a", "oauth")).statusCode).toBe(200));
+    });
   });
 
   it("#X10 an empty key is refused: auth.json unchanged, status error", async () => {

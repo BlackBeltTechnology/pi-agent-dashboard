@@ -242,6 +242,9 @@ async function buildPackageProvidersResponse(
   };
 }
 
+/** Cap on package logins per provider id that are still running (hung past cancel). */
+export const MAX_UNSETTLED_LOGINS_PER_PROVIDER = 3;
+
 export function registerPackageProvidersRoutes(fastify: FastifyInstance, deps: PackageProvidersRouteDeps): void {
   const readAuth = deps.readAuth ?? (() => (tryReadAuthJson() ?? {}) as Record<string, unknown>);
 
@@ -252,6 +255,8 @@ export function registerPackageProvidersRoutes(fastify: FastifyInstance, deps: P
   );
 
   const getRuntime = deps.runtime ?? defaultRuntime;
+  /** Per provider id: package logins that have not resolved/rejected yet (cancelled ones may hang). */
+  const unsettledLogins = new Map<string, number>();
   const notifyBridges = deps.notifyBridges ?? (() => {});
   const refreshProvider =
     deps.refreshProvider ??
@@ -305,12 +310,16 @@ export function registerPackageProvidersRoutes(fastify: FastifyInstance, deps: P
       // Checked at write time (the login may run for minutes): the flow is still live (a cancel /
       // abort / supersede ends the record at once), the same package still owns the applied id, and
       // an api-key result carries a non-empty key.
+      // Identity of THIS login's flow: its abort signal (set when pi-ai calls `login`).
+      let mySignal: AbortSignal | undefined;
+      const mine = (provider: string) =>
+        pendingFlowsFor(provider).some((f) => f.packageOwner === owner && f.abort.signal === mySignal);
       const guardedWrite = async (provider: string, credential: AuthCredential): Promise<void> => {
         const refuse = (outcome: string, message: string): never => {
           audit("package_signin_write", outcome);
           throw new Error(message);
         };
-        if (!pendingFlowsFor(provider).some((f) => f.packageOwner === owner)) refuse("cancelled", "Cancelled");
+        if (!mine(provider)) refuse("cancelled", "Cancelled");
         if ((await appliedOwner(provider)) !== owner || resolveAuthJsonKey(provider) !== provider) {
           refuse("owner_changed", "The package no longer provides this provider");
         }
@@ -319,7 +328,7 @@ export function registerPackageProvidersRoutes(fastify: FastifyInstance, deps: P
         }
         if (credential.type !== method) refuse("type_mismatch", "Sign-in returned an unexpected credential type");
         // Final liveness check, after the last await.
-        if (!pendingFlowsFor(provider).some((f) => f.packageOwner === owner)) refuse("cancelled", "Cancelled");
+        if (!mine(provider)) refuse("cancelled", "Cancelled");
         try {
           await writeCredentialMergingEnv(provider, credential);
         } catch (err) {
@@ -329,11 +338,34 @@ export function registerPackageProvidersRoutes(fastify: FastifyInstance, deps: P
         audit("package_signin_write", "written");
       };
 
+      // Cancel finishes the record at once and a new start does not wait on the abandoned login, but
+      // hung logins (ignoring their abort signal) must not accumulate: cap the unsettled ones per id.
+      // Claimed synchronously, released when the login settles (or when it never ran).
+      if ((unsettledLogins.get(id) ?? 0) >= MAX_UNSETTLED_LOGINS_PER_PROVIDER) {
+        audit("package_signin_start", "too_many_unsettled");
+        return reply.code(409).send({ error: `Too many unfinished sign-ins for ${id}; wait for them to end or restart the dashboard.` });
+      }
+      unsettledLogins.set(id, (unsettledLogins.get(id) ?? 0) + 1);
+      let loginCalled = false;
+      let released = false;
+      const release = () => {
+        if (released) return;
+        released = true;
+        const left = (unsettledLogins.get(id) ?? 1) - 1;
+        if (left > 0) unsettledLogins.set(id, left);
+        else unsettledLogins.delete(id);
+      };
       const result = await beginFlow({
         provider: id,
         loginFlow: {
           name: auth.name ?? id,
-          login: (interaction, options) => login.call(auth, interaction, options) as Promise<OAuthCredential>,
+          login: (interaction, options) => {
+            loginCalled = true;
+            mySignal = interaction.signal;
+            const run = (async () => login.call(auth, interaction, options) as Promise<OAuthCredential>)();
+            run.then(release, release);
+            return run;
+          },
         },
         preAnswers: [],
         writeCredential: guardedWrite,
@@ -343,6 +375,7 @@ export function registerPackageProvidersRoutes(fastify: FastifyInstance, deps: P
         },
         packageFlow: { owner, startTimeout: "soft" },
       });
+      if (!loginCalled) release();
       if (!result.ok) {
         audit("package_signin_start", result.code);
         return reply.code(500).send({ error: result.message });
