@@ -678,12 +678,15 @@
         "vite.config.ts",
         "vite.aliases.ts",
         "scripts/build-welcome.mjs",
+        "capture/shots.manifest.ts",
         "scripts/__tests__/fixtures/**/*.{ts,tsx,html}",
         "**/vitest.config.ts",
         "**/__tests__/**/*.test.{ts,tsx}"
       ],
       "project": [
         "src/**/*.{ts,tsx}",
+        "content/**/*.ts",
+        "capture/**/*.ts",
         "scripts/**/*.{mjs,ts,tsx}"
       ]
     },

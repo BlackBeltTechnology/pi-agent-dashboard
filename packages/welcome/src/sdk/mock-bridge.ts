@@ -81,7 +81,12 @@ export function mockStatus(remoteAccessSafe: boolean): HomeStatusSnapshot {
     authConfigured: false,
     trustedHasLoopback: true,
     features: { remoteAccessSafe },
-    models: [],
+    models: [
+      { id: "anthropic/claude-opus", family: "anthropic", input: ["text", "image"], reasoning: true, contextWindow: 200_000, maxOutput: 32_000, costIn: 15, costOut: 75 },
+      { id: "anthropic/claude-sonnet", family: "anthropic", input: ["text", "image"], reasoning: true, contextWindow: 200_000, maxOutput: 64_000, costIn: 3, costOut: 15 },
+      { id: "openai/gpt-5", family: "openai", input: ["text", "image"], reasoning: true, contextWindow: 400_000, maxOutput: 128_000, costIn: 1.25, costOut: 10 },
+      { id: "openai/gpt-5-mini", family: "openai", input: ["text", "image"], reasoning: true, contextWindow: 400_000, maxOutput: 128_000, costIn: 0.25, costOut: 2 },
+    ],
     roles: {},
   };
 }

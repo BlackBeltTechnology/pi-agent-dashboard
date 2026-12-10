@@ -44,9 +44,17 @@ export const SHOT_TARGETS = [
   { id: "mobile-shell", what: "mobile layout shell" },
 ] as const;
 
-type AnatomyAnchorId = (typeof ANATOMY_PARTS)[number]["id"];
+export type AnatomyAnchorId = (typeof ANATOMY_PARTS)[number]["id"];
+export type AnatomyLetter = (typeof ANATOMY_PARTS)[number]["letter"];
 type ShotTargetId = (typeof SHOT_TARGETS)[number]["id"];
 export type TourAnchorId = AnatomyAnchorId | ShotTargetId;
 
 /** Every anchor id. */
 export const TOUR_ANCHORS: readonly TourAnchorId[] = [...ANATOMY_PARTS.map((p) => p.id), ...SHOT_TARGETS.map((s) => s.id)];
+
+/** The letter of an Anatomy part. Later chapters call this (`partLetter("E-directory-card")`), never hard-code a letter. */
+export function partLetter(id: AnatomyAnchorId): AnatomyLetter {
+  const part = ANATOMY_PARTS.find((p) => p.id === id);
+  if (!part) throw new Error(`unknown anatomy part: ${id}`);
+  return part.letter;
+}

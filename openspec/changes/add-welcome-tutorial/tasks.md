@@ -24,11 +24,11 @@
 - [x] 3.1 `packages/welcome` scaffold (Vite React, single-file output per language), register in workspace + add-new-plugin-package checklist items that apply
 - [x] 3.2 Home SDK: `useDashboardTheme`, `useDashboardLang`, `useDashboardStatus`, `<DashLink>`, `spawn`, `<Pop>`, `<Shot>`, `<Specimen>`, in-memory storage, mock bridge (`?mock=1`)
 - [x] 3.3 i18n catalog `en` (source), `hu`, `zh-CN`; key-parity test
-- [ ] 3.4 Content: Welcome & Anatomy (A–L parts)
-- [ ] 3.5 Content: Connect a provider
-- [ ] 3.6 Content: Model roles — size classes, per-role hints, presets resolver (hard requirements, cost bands, family ≠ rule) with unit tests; link to Models ▸ Model roles when `promote-model-roles-settings` is present
-- [ ] 3.7 Content: Start your first project — folder creation, Initialize, each project-init question + what it writes
-- [ ] 3.8 Content: Knowledge base & DOX (layers, knowledge_base.json, KB row states, `/folder/:cwd/kb`, `kb dox init`, dox-describe, read/write discipline, doctrine toggles)
+- [x] 3.4 Content: Welcome & Anatomy (A–L parts) — `chapters/welcome.tsx`; shot manifest skeleton `packages/welcome/capture/shots.manifest.ts`; chapter kit `chapters/kit.tsx`
+- [x] 3.5 Content: Connect a provider
+- [x] 3.6 Content: Model roles — size classes, per-role hints, presets resolver (hard requirements, cost bands, family ≠ rule) with unit tests; link to Models ▸ Model roles when `promote-model-roles-settings` is present — pure resolver `packages/welcome/content/role-presets.ts` (+ `roles.ts` data), link `/settings/default-model` (Settings ▸ Models ▸ Default model & roles embeds the Roles section)
+- [x] 3.7 Content: Start your first project — folder creation, Initialize, each project-init question + what it writes
+- [x] 3.8 Content: Knowledge base & DOX (layers, knowledge_base.json, KB row states, `/folder/:cwd/kb`, `kb dox init`, dox-describe, read/write discipline, doctrine toggles)
 - [ ] 3.9 Content: Chat & controlling agents; Extensions & plugins (packages, plugin catalog, per-folder resources, MCP, write your own plugin)
 - [ ] 3.10 Content: Everyday features (editor, terminal, live preview, git/worktrees, automations, goals, flows, OpenSpec)
 - [ ] 3.11 Content: Use it from anywhere (paths, zrok install/enable/reserve, safety step with `trustedHasLoopback`, QR pairing + compare-code, copy-string pairing, devices, troubleshooting)

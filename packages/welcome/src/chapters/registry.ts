@@ -1,11 +1,11 @@
 /**
  * Chapter registry — the ONE place a chapter is declared. Order here is the TOC order.
  *
- * Add a chapter: (1) append its id to `CHAPTER_IDS`; (2) add `chapter.<id>.title` to
+ * Add a chapter: (1) append its id to `CHAPTER_IDS` (`chapter-ids.ts`); (2) add `chapter.<id>.title` to
  * `i18n/en.ts` (+ `hu.ts`, `zh-CN.ts`: the parity test fails otherwise); (3) create
  * `chapters/<id>.tsx` with a default-exported component; (4) add its loader to `LOADERS`
- * (a literal `import("./<id>")` so the bundler sees it). Hide a chapter conditionally via
- * `VISIBILITY`.
+ * (a literal `import("./<id>")` so the bundler sees it). Ids and conditional visibility live in
+ * `chapter-ids.ts` (the Welcome chapter reads them too; importing this file from a chapter would be a cycle).
  *
  * Each chapter is a lazy module (`React.lazy` over a dynamic import). In the shipped single-file
  * build the chunks are folded into the one script (no fetch from an opaque origin) but stay
@@ -16,20 +16,9 @@
 import type { HomeStatusSnapshot } from "@blackbelt-technology/pi-dashboard-shared/home-bridge.js";
 import { type ComponentType, type LazyExoticComponent, lazy } from "react";
 import type { CatalogKey } from "../i18n/en";
+import { CHAPTER_IDS, type ChapterId, isChapterVisible } from "./chapter-ids";
 
-export const CHAPTER_IDS = [
-  "welcome",
-  "connect-provider",
-  "model-roles",
-  "first-project",
-  "kb-dox",
-  "chat",
-  "extensions",
-  "everyday",
-  "remote",
-  "troubleshooting",
-] as const;
-type ChapterId = (typeof CHAPTER_IDS)[number];
+export { CHAPTER_IDS };
 
 type Loader = () => Promise<{ default: ComponentType }>;
 
@@ -48,11 +37,6 @@ const LOADERS: Record<ChapterId, Loader> = {
 
 type Visibility = (status: HomeStatusSnapshot | null) => boolean;
 
-/** Chapters shown conditionally. `remote` stays hidden until the server reports the tunnel-bypass fix. */
-const VISIBILITY: Partial<Record<ChapterId, Visibility>> = {
-  remote: (status) => status?.features.remoteAccessSafe === true,
-};
-
 export interface ChapterDef {
   id: ChapterId;
   titleKey: CatalogKey;
@@ -66,7 +50,7 @@ export const CHAPTERS: readonly ChapterDef[] = CHAPTER_IDS.map((id) => ({
   id,
   titleKey: titleKey(id),
   Component: lazy(LOADERS[id]),
-  isVisible: VISIBILITY[id] ?? (() => true),
+  isVisible: (status) => isChapterVisible(id, status),
 }));
 
 /** Chapters to show for the current status snapshot (`null` = none delivered). */
