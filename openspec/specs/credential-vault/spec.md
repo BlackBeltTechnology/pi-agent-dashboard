@@ -428,7 +428,7 @@ The vault page SHALL render its status, grant-status and binding-state pills thr
 
 #### Scenario: Operate-required callout keeps its copy
 - **WHEN** a device without Operate access opens the vault page
-- **THEN** the operate-required callout SHALL render as a shared info notice
+- **THEN** the operate-required callout SHALL render as a shared warning notice
 - **AND** its title, remedy rows, sign-in link and "Request access" link SHALL be unchanged
 - **AND** while it retries it SHALL expose `aria-busy`
 

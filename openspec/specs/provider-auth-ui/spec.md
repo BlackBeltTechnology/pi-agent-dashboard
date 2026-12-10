@@ -276,7 +276,7 @@ The device-code poll retains its existing behaviour of retrying until expiry wit
 API-key rows come from a bridge catalogue pushed by a connected pi session or, when there is none, from the server's built-in runtime fallback (see `provider-auth-server` "Catalogue availability signal"). The section SHALL read `GET /api/provider-auth/catalogue-ready` and SHALL handle three states:
 
 - **ready** (`ready: true`): no notice.
-- **fallback** (`ready: false`, `fallback: true`): the api-key catalogue counts as available. The connected list and the empty state follow the normal rules: only providers that hold a credential are listed, and with none the "nothing configured" empty state renders. The section SHALL add an informational notice, scoped to the api-key portion, stating that the Add-provider picker offers pi's built-in providers and that providers added by extensions, plus environment-variable hints, appear once a pi session is running. The notice SHALL NOT use the warning severity.
+- **fallback** (`ready: false`, `fallback: true`): the api-key catalogue counts as available. The connected list and the empty state follow the normal rules: only providers that hold a credential are listed, and with none the "nothing configured" empty state renders. The api-key portion's HelpTip SHALL state that the Add-provider picker offers pi's built-in providers and that providers added by extensions, plus environment-variable hints, appear once a pi session is running. No notice SHALL render for this state: no info-tone notice and no warning (`plugin-settings-consistency` "Settings pages show no info-tone notices").
 - **unavailable** (`ready: false`, `fallback` false or absent): the section SHALL NOT report that nothing is configured. It SHALL render a warning notice scoped to the api-key portion of the list, stating that the API-key provider list is unavailable and MAY be out of date. Every row whose source does not depend on the catalogue SHALL still render.
 
 A response without the `fallback` field (an older server) SHALL be treated as the unavailable state when `ready` is `false`.
@@ -291,7 +291,7 @@ No notice SHALL replace the list. The Add-provider control SHALL remain rendered
 #### Scenario: Fallback catalogue on first run
 - **WHEN** the signal reports `{ ready: false, fallback: true }`
 - **AND** no provider holds a credential
-- **THEN** the section SHALL render the "nothing configured" empty state and the informational fallback notice
+- **THEN** the section SHALL render the "nothing configured" empty state and no fallback notice; the api-key portion's HelpTip SHALL carry the fallback explanation
 - **AND** SHALL NOT render the unavailable warning
 - **AND** the Add-provider picker SHALL offer the api-key providers from the status response (for example `deepseek`)
 

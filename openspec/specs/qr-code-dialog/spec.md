@@ -16,25 +16,25 @@ The sidebar header SHALL display a single **Remote access** button that summaris
 
 When the bind host cannot be read (for example the browser lacks access to the guarded configuration), the network state SHALL be treated as unknown: the dot SHALL reflect only the tunnel states and the title SHALL say the network status is unknown.
 
-When pairing requests are waiting, the button SHALL show their count as a badge. Clicking the button SHALL always open the Remote access dialog on its status landing, whatever the state.
+When pairing requests are waiting, the button SHALL show their count as a badge. Clicking the button SHALL always open Settings › Security & access › Remote access (the status strip and the three way-in cards), whatever the state. No Remote access dialog SHALL open.
 
 #### Scenario: Tunnel not set up (zrok unavailable)
 - **GIVEN** no tunnel provider is installed and the server binds loopback only
 - **WHEN** the header renders
 - **THEN** the button SHALL show the network glyph with a grey dot and the title "Remote access: this computer only"
-- **AND** clicking SHALL open the Remote access dialog landing
+- **AND** clicking SHALL open Settings › Security & access › Remote access
 
 #### Scenario: Tunnel set up but disconnected (inactive)
 - **GIVEN** zrok is installed and enabled but not connected, and the server binds loopback only
 - **WHEN** the header renders
 - **THEN** the button SHALL show a grey dot
-- **AND** clicking SHALL open the Remote access dialog landing
+- **AND** clicking SHALL open Settings › Security & access › Remote access
 
 #### Scenario: Tunnel connected (active)
 - **GIVEN** a tunnel provider is connected
 - **WHEN** the header renders
 - **THEN** the button SHALL show a green dot and the title "Remote access: internet on"
-- **AND** clicking SHALL open the Remote access dialog landing
+- **AND** clicking SHALL open Settings › Security & access › Remote access
 
 #### Scenario: Devices waiting
 - **GIVEN** two pairing requests are pending
@@ -51,7 +51,7 @@ The button SHALL read tunnel status when it mounts, on every click, and every 30
 
 #### Scenario: Click always fetches fresh status
 - **WHEN** the user clicks the button
-- **THEN** it SHALL fetch `GET /api/tunnel-status` and open the Remote access dialog
+- **THEN** it SHALL fetch `GET /api/tunnel-status` and open Settings › Security & access › Remote access
 
 #### Scenario: Reachability broadcast updates the state
 - **GIVEN** the button shows "this computer only"
@@ -59,39 +59,33 @@ The button SHALL read tunnel status when it mounts, on every click, and every 30
 - **THEN** the button SHALL show the network state without a further request
 
 ### Requirement: QR code dialog display
-The pairing QR SHALL be shown inside the Remote access dialog, as the Open it on the device step of the Let a phone or laptop in task, not as the dialog's first view. On a TLS road it SHALL encode the camera-scannable pairing link for the selected endpoint and show that link as copyable text. The dialog SHALL close on its close button, backdrop click or Escape.
+The pairing QR SHALL be shown in the "Pair a device" flow of the Devices section of Settings › Security & access › Remote access, not in a dialog and not as the page's first view. On a TLS road it SHALL encode the camera-scannable pairing link for the selected endpoint and show that link as copyable text. The pairing view SHALL close on its close or cancel control, leaving the Remote access page open.
 
 #### Scenario: Dialog opens on click when active
 - **GIVEN** a tunnel provider is connected
 - **WHEN** the user clicks the Remote access button
-- **THEN** the dialog SHALL open on the status landing, not on a QR code
+- **THEN** Settings › Security & access › Remote access SHALL open on its status strip and way-in cards, not on a QR code
+- **AND** no dialog SHALL open
 
 #### Scenario: QR code encodes tunnel URL
-- **GIVEN** the Open it on the device step is current on a TLS road
-- **WHEN** it renders
+- **GIVEN** the user activated "Pair a device" in the Devices section on a TLS road
+- **WHEN** the pairing view renders
 - **THEN** the QR SHALL encode the pairing link whose base is the selected TLS endpoint
 
 #### Scenario: Copy URL to clipboard
-- **WHEN** the user activates the copy control next to the link
+- **WHEN** the user activates the copy control next to the link in the pairing view
 - **THEN** the same link the QR encodes SHALL be copied to the clipboard
 
 #### Scenario: Close dialog
-- **WHEN** the user clicks the close button, clicks the backdrop, or presses Escape
-- **THEN** the dialog SHALL close
+- **WHEN** the user activates the pairing view's close or cancel control
+- **THEN** the pairing view SHALL close
+- **AND** the Remote access page with its Devices section SHALL stay open
 
 ### Requirement: Disconnect from QR dialog
-When the Internet road is on, its row on the Remote access landing SHALL offer Disconnect, which stops the tunnels this server connected.
+While any tunnel is connected, the "Opens from" status strip of Settings › Security & access › Remote access (see `remote-access-wizard` "Remote access opens with an "Opens from" status strip") SHALL offer Disconnect, which stops the tunnels this server connected. It SHALL send today's request (`POST /api/tunnel-disconnect` with `{ forget: false }`) and behave as today's landing Disconnect does. It SHALL NOT be shown while no tunnel is connected.
 
 #### Scenario: Disconnect tunnel
-- **GIVEN** the Internet row reads On
-- **WHEN** the user activates its Disconnect action
-- **THEN** the client SHALL request the tunnel disconnect
-- **AND** the Internet row and the header button SHALL refresh to the disconnected state
-
-### Requirement: Setup navigation from QR dialog
-The Remote access landing SHALL link to the full network settings (Settings ▸ Network ▸ Gateway), which remain the expert view for every option the wizard sets.
-
-#### Scenario: Navigate to setup
-- **WHEN** the user activates "All network settings" on the landing
-- **THEN** the dialog SHALL close
-- **AND** the client SHALL navigate to `/settings/gateway`
+- **GIVEN** a tunnel is connected and the "Opens from" strip shows its link
+- **WHEN** the user activates the strip's Disconnect action
+- **THEN** the client SHALL request the tunnel disconnect with `POST /api/tunnel-disconnect` and `{ forget: false }`
+- **AND** the strip and the header button SHALL refresh to the disconnected state

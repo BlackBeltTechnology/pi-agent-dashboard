@@ -44,7 +44,7 @@ global file — so the surface SHALL NOT present a per-session or project-scoped
 
 - **WHEN** the retry settings surface is rendered
 - **THEN** it SHALL also offer a control for `retry.maxAgentDelayMs`
-- **AND** where the key is absent it SHALL display pi's default `60000`
+- **AND** where the key is absent it SHALL display pi's default `60000` ms as `1` with the unit `min`
 
 #### Scenario: No project-scope or per-session editor
 
@@ -71,7 +71,9 @@ fields (`retry.enabled`, `retry.maxRetries`, `retry.baseDelayMs`, `retry.maxAgen
 provider-scoped, the policy's observable effect is on a session (waiting / attempt n / countdown /
 Stop), and the sibling turn-lifecycle settings (`askUserPromptTimeoutSeconds`,
 `spawnRegisterTimeoutMs`) already live there. The enclosing section SHALL be titled "Retry"; the
-provider trio keeps its own subheading inside it.
+provider trio (`retry.provider.timeoutMs`, `retry.provider.maxRetries`,
+`retry.provider.maxRetryDelayMs`) SHALL sit inside it under a collapsed Advanced disclosure labelled
+"Provider request controls", not under its own subheading.
 
 The editor SHALL NOT render a private Save button. It SHALL register as a draft source with the
 panel's unified Save (see change: unify-settings-save-contract) so that a single Save commits every
@@ -84,6 +86,12 @@ the partial-failure message instead of reporting a false success.
 
 - **WHEN** the retry section is rendered inside its settings section
 - **THEN** the title SHALL appear exactly once (the section provides it; the body SHALL NOT repeat it)
+
+#### Scenario: Provider controls sit under Advanced
+
+- **WHEN** the Retry section renders
+- **THEN** the three provider fields SHALL be inside a collapsed Advanced disclosure labelled "Provider request controls"
+- **AND** they SHALL be hidden until the user expands it
 
 #### Scenario: No private Save button
 
@@ -241,38 +249,48 @@ new policy takes effect immediately.
 #### Scenario: Global scope is disclosed
 
 - **WHEN** the retry settings surface is rendered
-- **THEN** it SHALL state that the policy is global and also affects pi sessions started outside the
-  dashboard
+- **THEN** the Retry section help SHALL state that the policy is global, also affects pi sessions
+  started outside the dashboard, and that saving reloads connected sessions
+- **AND** the section body SHALL show no separate scope note (no `data-testid="retry-scope-note"`)
 
 ### Requirement: The delay curve is disclosed, not hidden
 
 Because pi's agent-level delay is `min(baseDelayMs · 2^(attempt-1), maxAgentDelayMs)`, the surface SHALL
 show the consequence of the chosen values — computed with that same capped formula — rather than
-leaving the user to discover either a long tail or a silently clamped base delay.
+leaving the user to discover either a long tail or a silently clamped base delay. The schedule and
+the cap SHALL be stated in ONE muted summary line (`data-testid="retry-summary"`) under the Tries / First wait / Longest wait fields,
+in readable units: "Gives up after about <total> · waits double from <first wait>", followed by
+", capped at <longest wait> from try <n>" only when the cap applies. The surface SHALL NOT render a
+separate schedule box or a separate cap notice: the test ids `retry-schedule-preview`,
+`retry-schedule-total` and `retry-cap-notice` are retired, and `retry-scope-note` is retired with
+the scope note (see "Saving applies the policy to running sessions"). Every other retry test id
+(for example `retry-longtail-warning`, `retry-provider-note`, `retry-error`, the input ids) SHALL stay.
 
 #### Scenario: Surface previews the resulting schedule
 
 - **WHEN** `maxRetries: 8` and `baseDelayMs: 2000` are entered
-- **THEN** the surface SHALL show the resulting delay progression and the total time before the turn
-  finally fails
+- **THEN** the summary line SHALL show the total time before the turn finally fails and that waits
+  double from `2 s`
 
 #### Scenario: Preview applies the cap
 
 - **WHEN** `maxRetries: 11`, `baseDelayMs: 2700` and `maxAgentDelayMs: 60000` are entered
-- **THEN** every previewed delay SHALL be at most `60 s`
-- **AND** the total wait SHALL be the sum of the capped delays, not of the uncapped `2^n` curve
+- **THEN** the total wait SHALL be the sum of the capped delays, not of the uncapped `2^n` curve
+- **AND** the summary line SHALL state a cap of `1 min`
 
 #### Scenario: Clamping is disclosed
 
-- **GIVEN** the entered values make at least one attempt's uncapped delay exceed `maxAgentDelayMs`
-- **WHEN** the preview is rendered
-- **THEN** the surface SHALL state that delays are capped at `maxAgentDelayMs` and from which attempt the cap applies
+- **GIVEN** `maxRetries: 18`, `baseDelayMs: 901` and `maxAgentDelayMs: 3000000`
+- **WHEN** the Retry section renders
+- **THEN** one muted line SHALL read "Gives up after about 6 h · waits double from 0.901 s, capped at 50 min from try 13"
+- **AND** no separate schedule box or cap notice SHALL render (no `retry-schedule-preview`, `retry-schedule-total` or `retry-cap-notice`)
+- **AND** that line SHALL carry `data-testid="retry-summary"`
 
 #### Scenario: No clamping, no notice
 
 - **GIVEN** every attempt's uncapped delay is at or below `maxAgentDelayMs`
-- **WHEN** the preview is rendered
-- **THEN** the surface SHALL NOT show the cap notice
+- **WHEN** the summary line is rendered
+- **THEN** it SHALL NOT contain the "capped at" clause
 
 ### Requirement: Retry saves coordinate with pi's settings lock
 
@@ -290,3 +308,52 @@ dirty and the failure is shown.
 - **AND** the file SHALL be byte-identical to before
 - **AND** no session SHALL be reloaded
 - **AND** the Retry section SHALL remain dirty
+
+### Requirement: Retry waits are shown and entered in readable units
+
+Every retry wait field SHALL show and accept its value in `s` or `min`, unit beside the input, never raw ms. A wait SHALL be shown in `min` when its stored milliseconds are a whole number of minutes, otherwise in `s` with the decimals needed to show the stored ms exactly (`901` → `0.901 s`). An entry SHALL become integer ms, rounding half up: `s` takes at most 3 decimals (× 1000), `min` is × 60000. The stored keys are unchanged; an unedited field SHALL never be re-quantised or rewritten.
+
+#### Scenario: Stored milliseconds display in minutes
+
+- **GIVEN** `retry.maxAgentDelayMs` is `3000000`
+- **WHEN** the Retry section renders
+- **THEN** the Longest wait field SHALL show `50` with the unit `min`
+- **AND** no field SHALL show the text `3000000`
+
+#### Scenario: A value that is not whole minutes displays in seconds
+
+- **GIVEN** `retry.baseDelayMs` is `2000` and `retry.provider.maxRetryDelayMs` is `60000`
+- **WHEN** the Retry section renders
+- **THEN** First wait SHALL show `2` with the unit `s`
+- **AND** the provider wait SHALL show `1` with the unit `min`
+
+#### Scenario: An entry in seconds is stored in milliseconds
+
+- **WHEN** the user enters `0.9` in First wait and saves
+- **THEN** `retry.baseDelayMs` SHALL be written as `900`
+
+#### Scenario: Seconds with more than 3 decimals are rejected
+
+- **WHEN** the user enters `0.9015` in First wait
+- **THEN** the field SHALL show a validation error and Save SHALL write nothing
+
+#### Scenario: Minutes round half up to whole milliseconds
+
+- **WHEN** the user enters `0.00001` in Longest wait with the unit `min` (0.6 ms) and saves
+- **THEN** `retry.maxAgentDelayMs` SHALL be written as `1`
+
+#### Scenario: An unedited field keeps its stored value
+
+- **GIVEN** `retry.baseDelayMs` is `901` and the First wait field shows `0.901` with the unit `s`
+- **WHEN** the user changes only Tries and saves
+- **THEN** `retry.baseDelayMs` SHALL remain `901`
+
+### Requirement: Tries, First wait and Longest wait share one line
+
+The agent-level retry controls SHALL render as three labelled fields, "Tries", "First wait" and "Longest wait", side by side on one line under the "Retry when the provider fails" switch, instead of one indented row each. They MAY wrap only when the content column is narrower than the three fields.
+
+#### Scenario: Three fields on one line
+
+- **WHEN** the Retry section renders at desktop width
+- **THEN** the fields "Tries", "First wait" and "Longest wait" SHALL share one line
+- **AND** each field SHALL carry its own visible label

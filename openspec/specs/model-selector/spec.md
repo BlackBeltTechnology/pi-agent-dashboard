@@ -59,71 +59,65 @@ The component MAY still receive `roles` as a prop for backward compatibility wit
 
 ### Requirement: Roles UI surfaces via settings-section plugin contribution
 
-The dashboard SHALL surface role-to-model assignment, preset save/load, preset delete, AND **deferred persistence with explicit Save / Reload affordances** through a `settings-section` plugin contribution claimed by a bundled built-in plugin. The claim SHALL target `tab: "general"`.
+The dashboard SHALL surface role-to-model assignment and presets through a `settings-section` plugin contribution claimed by a bundled built-in plugin, with **deferred persistence through the host Settings Save / Discard**. The claim's `tab` field is inert (see `dashboard-plugin-loader`) and SHALL NOT be relied on for placement.
 
-The contribution SHALL maintain local pending state (`pending: Record<string,string>`) for role picks the user has made but not yet saved. The pending state SHALL be the source of truth for display: the rendered value of a role pill is `pending[role] ?? rolesMap[role]`. The contribution SHALL NOT dispatch `role_set` on every pick.
-
-The contribution SHALL render a Save and a Reload button below the preset row and above the role grid. The contribution SHALL render an inline dirty marker on each role pill whose key exists in `pending` and whose pending value differs from the persisted value.
+Roles-UI behaviour — preset tabs, per-tab staged (pending) edits, the `preset` field on writes, "Use this preset" and the `+` (new preset) flow — is specified by `roles-settings-ui`, which this capability defers to; the scenarios below summarise it. In short: picks are staged per tab and never dispatched at pick time; every write from a preset tab carries `preset` (only the "Live roles" tab sends none).
 
 #### Scenario: Picking a model only updates pending state
 
-- **WHEN** the user clicks a role pill, opens the model picker, and picks a model whose label differs from the persisted value for that role
-- **THEN** the contribution SHALL update its local `pending` state for that role
-- **AND** the contribution SHALL NOT dispatch a `role_set` WebSocket message
-- **AND** the pill SHALL render with the picked value and an inline dirty marker
+- **WHEN** the user picks a model on the selected tab whose label differs from that tab's persisted value for the role
+- **THEN** the contribution SHALL stage it for that tab and role and SHALL NOT dispatch a `role_set`
+- **AND** the row SHALL render the picked value and an "Unsaved" marker
 
 #### Scenario: Picking the persisted value back clears dirty
 
-- **WHEN** the user picks a model whose label equals `rolesMap[role]` (the current server value)
-- **THEN** the contribution SHALL remove that key from `pending`
-- **AND** the pill SHALL render without a dirty marker
+- **WHEN** the user picks a model whose label equals the selected tab's persisted value for that role
+- **THEN** the staged entry SHALL be removed and the row SHALL render without an "Unsaved" marker
 
 #### Scenario: Save dispatches only changed roles
 
-- **WHEN** the user clicks Save while `pending` contains one or more roles whose values differ from `rolesMap`
-- **THEN** the contribution SHALL dispatch one `role_set` WebSocket message per such role, in arbitrary order
-- **AND** each dispatched message SHALL carry `modelId` equal to the pending label and `provider` parsed as the prefix before `/`
-- **AND** the contribution SHALL clear `pending` optimistically (before any `roles_list` ack arrives)
-- **AND** roles where `pending[role] === rolesMap[role]` SHALL NOT trigger a dispatch
+- **WHEN** the user activates the host Save while tabs hold staged roles that differ from the persisted ones
+- **THEN** one `role_set` per such role SHALL be dispatched, carrying `preset` = its tab for every preset tab including the in-use tab, and no `preset` only from the "Live roles" tab, as `roles-settings-ui` specifies
+- **AND** each message SHALL carry `modelId` equal to the staged label and `provider` parsed as the prefix before `/`
+- **AND** the staged entries SHALL be cleared at dispatch, as today
 
 #### Scenario: Save when clean dispatches nothing
 
-- **WHEN** the user clicks Save while `pending` is empty (or every entry matches the server value)
-- **THEN** the contribution SHALL NOT dispatch any messages
-- **AND** Save SHALL be rendered as disabled (`aria-disabled` true, visually muted)
+- **WHEN** no tab holds a staged value that differs from the persisted one
+- **THEN** the contribution SHALL report itself clean to the host and SHALL NOT dispatch any messages
+- **AND** the host Save SHALL be rendered as disabled
 
 #### Scenario: Reload discards pending and re-reads from server
 
-- **WHEN** the user clicks Reload
-- **THEN** the contribution SHALL clear `pending` immediately
-- **AND** the contribution SHALL dispatch `{type:"request_roles", sessionId}` to force the bridge to re-emit `roles_list` from `~/.pi/agent/providers.json`
-- **AND** the pills SHALL render with `rolesMap[role]` (no dirty markers) starting on the next render
+- **WHEN** the user activates the host Discard
+- **THEN** the staged edits of every tab SHALL be dropped immediately
+- **AND** the rows SHALL render the persisted values (no "Unsaved" markers) starting on the next render
 
 #### Scenario: Inbound roles_list auto-cleans matching pending entries
 
-- **WHEN** the contribution receives a `roles_list` (via `usePluginConfig` update) where `roles[role] === pending[role]`
-- **THEN** the contribution SHALL remove that key from `pending`
-- **AND** the pill SHALL render without a dirty marker
+- **WHEN** a `roles_list` arrives (via `usePluginConfig` update) where a tab's persisted value for a role equals that tab's staged value
+- **THEN** that staged entry SHALL be removed and the row SHALL render without an "Unsaved" marker
 
 #### Scenario: Inbound roles_list preserves conflicting pending entries
 
-- **WHEN** the contribution receives a `roles_list` where `roles[role]` differs from BOTH the previous `rolesMap[role]` AND the user's `pending[role]`
-- **THEN** the contribution SHALL leave `pending[role]` unchanged
-- **AND** the dirty marker SHALL remain visible
+- **WHEN** a `roles_list` arrives where a tab's persisted value for a role differs from both its previous value and the staged value
+- **THEN** the staged entry SHALL be kept and the "Unsaved" marker SHALL remain visible
 
 #### Scenario: Preset Load while dirty surfaces a confirmation
 
-- **WHEN** the user clicks a preset's Load button while `pending` is non-empty
-- **THEN** the contribution SHALL show a confirmation prompt ("Discard unsaved role changes?")
-- **AND** on confirm, the contribution SHALL clear `pending` and dispatch `role_preset_load`
-- **AND** on cancel, the contribution SHALL leave `pending` untouched and SHALL NOT dispatch `role_preset_load`
+- **GIVEN** the viewed non-active preset's tab, or any other tab, holds staged edits
+- **WHEN** the Roles section renders
+- **THEN** "Use this preset" SHALL be disabled with the tooltip "Save or discard first", as `roles-settings-ui` specifies, and no confirmation prompt SHALL be shown
+- **AND** no staged edit SHALL be dropped and no `role_preset_load` SHALL be dispatched until the host Save or Discard makes every tab clean
+- **AND** merely selecting a tab SHALL NOT prompt or dispatch `role_preset_load`
 
 #### Scenario: Preset Save while dirty saves edits first
 
-- **WHEN** the user names and confirms saving a preset while `pending` is non-empty
-- **THEN** the contribution SHALL run the Save logic (one `role_set` per dirty role) FIRST
-- **AND** then dispatch `role_preset_save` with the chosen name
-- **AND** SHALL render a one-line hint above the input ("Unsaved edits will be saved first.") for the duration of the saving-preset flow when `pending` is non-empty
+- **GIVEN** the viewed tab, or any other tab, holds staged edits
+- **WHEN** the Roles section renders
+- **THEN** the `+` ("New preset") button SHALL be disabled with the tooltip "Save or discard first", as `roles-settings-ui` specifies
+- **AND** no staged edit SHALL be flushed implicitly: no `role_set` or `role_preset_save` SHALL be dispatched until the host Save or Discard makes every tab clean
+- **AND** once every tab is clean, `+` SHALL dispatch `role_preset_save` with the chosen name and `fromPreset` = the viewed tab and select the new preset's tab without activating it
 
 ### Requirement: Thinking level selector
 The composer's merged model chip SHALL show the current thinking level on its face, and its popover SHALL offer the available thinking levels as a single-choice group next to the model list. The levels offered SHALL follow "Thinking-level selector filters per model".
@@ -868,11 +862,12 @@ The StatusBar / composer model picker and the openspec run-dialog model picker S
 - **THEN** the chip SHALL hold `@coding` (not its resolved model) and the spawn SHALL carry `model: "@coding"`
 
 ### Requirement: Role refs render through one shared display
-`@blackbelt-technology/dashboard-plugin-runtime` SHALL export a presentational `RoleRef` component that renders an `@role[:level]` reference as: the role token (`@role`, monospace, bordered, `--text-primary`), the resolved model's id (`--text-primary`, monospace, truncating), and the thinking level as a chip (12 px, `--text-secondary`, with visually hidden "thinking" text). The model SHALL render as `<span class="sr-only">provider/</span>id` inside the same element, with no `aria-label` override, so `textContent` and the accessible name contain `provider/id` while the visible text stays short. When a model value is present it SHALL be shown (for a `dangling` binding that is the last model kept, alongside the status pill from `role-model-bindings`); only when no model value exists SHALL the warning pill "No model assigned" render. `RoleRef` SHALL take its visible strings ("No model assigned", "from", "thinking") through a `labels` prop with English defaults, so each host passes its own translated strings. Every surface that shows a role ref SHALL use `RoleRef`: the `ModelSelector` trigger (so every host that mounts it: composer, OpenSpec run-config, grammar, automation dialog, Blackhole base and chain pickers) and its Roles tab, the roles settings pills and the role in each "Used by" row, and the Blackhole chain-slot summary; hosts SHALL NOT render role refs with their own markup. `RoleRef` SHALL take strings in and SHALL NOT fetch.
+`@blackbelt-technology/dashboard-plugin-runtime` SHALL export a presentational `RoleRef` component that renders an `@role[:level]` reference as: the role token (`@role`, monospace, bordered, `--text-primary`), the resolved model's id (`--text-primary`, monospace, truncating), and the thinking level as a chip (12 px, `--text-secondary`, with visually hidden "thinking" text). The model SHALL render as `<span class="sr-only">provider/</span>id` inside the same element, with no `aria-label` override, so `textContent` and the accessible name contain `provider/id` while the visible text stays short. When a model value is present it SHALL be shown (for a `dangling` binding that is the last model kept, alongside the status pill from `role-model-bindings`); only when no model value exists SHALL the warning pill "No model assigned" render. `RoleRef` SHALL take its visible strings ("No model assigned", "from", "thinking") through a `labels` prop with English defaults, so each host passes its own translated strings. Every surface that shows a role ref SHALL use `RoleRef`: the `ModelSelector` trigger (so every host that mounts it: composer, OpenSpec run-config, grammar, automation dialog, Blackhole base and chain pickers) and its Roles tab, the role in each roles settings "Used by" row, and the Blackhole chain-slot summary; hosts SHALL NOT render role refs with their own markup. `RoleRef` SHALL take strings in and SHALL NOT fetch.
 
 #### Scenario: Same ref, same display in two hosts
-- **WHEN** the Roles tab row for `@fast` and the roles settings pill for `fast` both show `fast` resolved to `anthropic/claude-haiku-4-5` at level `low`
+- **WHEN** the Roles tab row for `@fast` and the roles settings "Used by" row for `fast` both show `fast` resolved to `anthropic/claude-haiku-4-5` at level `low`
 - **THEN** both render the role token "@fast", the visible model "claude-haiku-4-5", a level chip "low", and text content containing "anthropic/claude-haiku-4-5" (the provider prefix in a `sr-only` span, no `aria-label` on the element)
+- **AND** the roles settings row `roles-row-fast` SHALL show the level `low` only inside its model selector, with no separate level chip
 
 #### Scenario: Unresolved role is stated in text
 - **WHEN** `RoleRef` renders `@research` with no resolution

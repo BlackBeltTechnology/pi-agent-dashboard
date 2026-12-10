@@ -492,9 +492,10 @@ knows, so that reaching for it never requires navigating away from the situation
 that prompted it:
 
 1. **Security & access › Folder access › Stop asking** — the full control: a
-   "For how long" select (15 min, 30 min, 1 hour), a "Where" select of the
-   offered roots, and the explicit unscoped choice labelled "Global", which SHALL
-   NOT be pre-selected and SHALL show a warning when chosen.
+   "For how long" select (15 min, 30 min, 1 hour), a "Where" folder picker
+   button of the offered roots, and the explicit unscoped choice labelled
+   "Every folder", which SHALL NOT be pre-selected and SHALL show a warning when
+   chosen.
 2. **The grant dialog itself** — the "Stop asking for a while" card. Its scope
    SHALL come from the ladder that denial already carries: the project root when
    it is a rung, else the narrowest rung. Choosing the card SHALL NOT answer the
@@ -539,7 +540,7 @@ SHALL state that doing so does not extend the timer.
 #### Scenario: Global is never pre-selected
 
 - **WHEN** Security & access › Folder access › Stop asking is shown
-- **THEN** "Where" SHALL NOT start on "Global", and choosing it SHALL show "Every folder pi can reach stops asking until the time ends."
+- **THEN** "Where" SHALL NOT start on "Every folder", and choosing "Every folder" SHALL show "Every folder pi can reach stops asking until the time ends."
 
 ### Requirement: An active YOLO session is unmissable and fully recorded
 
@@ -863,3 +864,29 @@ While a YOLO session covers a session's folder, that session's header SHALL show
 
 - **WHEN** a YOLO session is running
 - **THEN** no add-time control SHALL exist on any surface, and a new Stop asking activation SHALL NOT change the end time
+
+### Requirement: Stop asking Where is a folder picker button
+On Folder access › Stop asking, "Where" SHALL be a button (`yolo-where`) showing the chosen folder, only the visual form of today's choices. Its menu SHALL list today's offered roots (rows `yolo-where-option`, path in `data-path`, check on the chosen), then "Every folder" (today's "Global", unscoped; `yolo-where-every`) last, never preselected. It SHALL offer no other folder and no directory picker. As today it SHALL start on the first root, or read "Choose where" with none.
+
+#### Scenario: Rows and check
+- **GIVEN** the selected session's working directory is `~/Projects/pi-agent-dashboard/packages/client`, the roots request offers `~/Projects/pi-agent-dashboard/packages/client` and `~/Projects/pi-agent-dashboard`, and `pi-agent-dashboard` is chosen
+- **WHEN** the Where menu opens
+- **THEN** it SHALL list `client` and `pi-agent-dashboard` in the order the request answers them, then "Every folder" last
+- **AND** only `pi-agent-dashboard` SHALL carry a check
+
+#### Scenario: No session selected
+- **GIVEN** no session is selected, so no root is offered
+- **WHEN** Stop asking renders
+- **THEN** "Where" SHALL read "Choose where", its menu SHALL offer only "Every folder", and Start SHALL stay disabled until a choice is made
+
+### Requirement: Where choices are today's roots ladder
+The offered roots SHALL come from today's single unchanged `GET /api/access/yolo/roots?base=<folder>` request for the selected session's working directory (or the fixed folder). Start SHALL send today's activation: `base` = that folder and `root` = the chosen root, or `unscoped: true` for "Every folder". The server's existing check decides; a refusal SHALL show as the Stop asking error. No endpoint, mode or request is added.
+
+#### Scenario: Starting on a rung
+- **GIVEN** the selected session's working directory is `~/Projects/pi-agent-dashboard/packages/client`
+- **WHEN** the operator chooses `pi-agent-dashboard` and activates Start
+- **THEN** the activation SHALL send `base` `~/Projects/pi-agent-dashboard/packages/client` and `root` `~/Projects/pi-agent-dashboard`
+
+#### Scenario: Starting on Every folder
+- **WHEN** the operator chooses "Every folder" and activates Start
+- **THEN** the activation SHALL send `unscoped: true`, as today's "Global" does
