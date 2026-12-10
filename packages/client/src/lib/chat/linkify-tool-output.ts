@@ -25,18 +25,24 @@ export const MAX_LINKS = 5000;
 // removes the `js`-before-`json` prefix-collision defect by construction.
 const EXT = "[A-Za-z][A-Za-z0-9]{0,15}";
 
+// Word characters of a path segment: ASCII `\w` plus Latin-1/Latin Extended-A/B,
+// Greek and Cyrillic LETTERS (so `applikáció/terv.md` links whole). Explicit
+// ranges, not `\p{L}` (the `u` flag would reject this regex's identity
+// escapes); punctuation such as typographic quotes stays outside.
+const W = "\\w\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u024F\\u0370-\\u03FF\\u0400-\\u04FF";
+
 // Relative path segment — word-start (prose guard) then word, dot, dash. A
 // leading dot is admitted (`.pi`, `.github`, `.config`) so dot-directories
 // linkify; a bare first segment still needs a separator (enforced at the
 // branch level) so `1.2.3` / `Node.js` stay non-pathy.
-const RDIR = "\\.?[\\w][\\w.-]*";
+const RDIR = `\\.?[${W}][${W}.-]*`;
 // Absolute-context segment — may start with `.` (dot-directories like
 // `.config`, `.git`, `.pi`, `.worktrees`). Safe because a leading `/`, drive
 // letter, or `file://` scheme already disambiguates from prose, so the bare
 // `1.2.3` guard that constrains SEG is unnecessary here.
-const ASEG = "[\\w.][\\w.-]*";
+const ASEG = `[${W}.][${W}.-]*`;
 // URI path segment — also admits percent-escapes (`%20`) and `~`.
-const URISEG = "[\\w%~.-]+";
+const URISEG = `[${W}%~.-]+`;
 // Optional trailing `:line` or `:line:col` suffix.
 const LINE_COL = "(?::\\d+(?::\\d+)?)?";
 
@@ -62,8 +68,11 @@ const COMBINED = new RegExp(
   // Kept verbatim in the token `path` (the server expands `~/` on resolve).
   // See change: server-side-file-mention-resolution.
   `|(?<file_tilde>~\\/(?:${ASEG}[\\\\/])*${ASEG}\\.${EXT}${LINE_COL})` +
-  // POSIX absolute path (dot-directory segments allowed)
-  `|(?<file_posix>\\/(?:${ASEG}\\/)*${ASEG}\\.${EXT}${LINE_COL})` +
+  // POSIX absolute path (dot-directory segments allowed). The root `/` must not be
+  // glued to a preceding word char (incl. non-ASCII), `.` or `-`: in
+  // `applikáció/Mobil.md` the relative branch stops at `á`, and the tail must not
+  // be re-read as the root-absolute `/Mobil.md` (it would open the wrong file).
+  `|(?<file_posix>(?<![\\w\\u0080-\\uFFFF.-])\\/(?:${ASEG}\\/)*${ASEG}\\.${EXT}${LINE_COL})` +
   // Windows drive-absolute path (`\\` or `/` separators; dot-dirs allowed)
   `|(?<file_win>[A-Za-z]:[\\\\/](?:${ASEG}[\\\\/])*${ASEG}\\.${EXT}${LINE_COL})` +
   // path-with-line(-col): one-or-more leading `../`, dot-dir segments. The line

@@ -164,6 +164,7 @@ export const PROMPT_OUTCOMES = [
   "ungrantable",
   "grant-failed",
   "allowed-but-refused",
+  "allowed-but-missing",
   "unavailable",
 ] as const;
 
