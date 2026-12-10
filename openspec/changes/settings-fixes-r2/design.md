@@ -263,6 +263,26 @@ Rejected: a follow-up change, which would leave "any package works" false.
 - Package console output is the package's own and is documented as outside the guarantee.
 - Docs recommend native auth for secret fields. Form A `onPrompt({ type: "secret" })` works only through pi's untyped spread, documented as unofficial.
 
+### D18. Setup memory per device (localStorage)
+
+Context: "Skip setup" was module state (per visit) and "finished" is derived from three strict live checks, so a user who skipped, or whose setup stays unfinished (e.g. env-key provider, no saved default model), saw the setup on every reload, PWA relaunch or new tab, most visibly on a phone. In-flow "Skip for now" / "Pair later" were component state.
+
+Choice (user decision: per device, folded into this change, with a way back):
+- `setup/setup-memory.ts` (pure + tiny store): one `localStorage` key `pi-dashboard.setup.v1` = `{ dismissed, providerSkipped, phoneSkipped, lastStep }`. Read tolerates corrupt JSON (defaults) and a throwing storage (in-memory fallback for the visit). No server key, no new config.
+- `LandingPage`: "Skip setup" writes `dismissed`; `skipped` initialises from it, so the phone `/` → `/setup` redirect no longer fires after a skip. `/setup` and `?setup=<step>` links still always show the setup.
+- `SetupFlow`: "Skip for now" writes `providerSkipped`, "Pair later" writes `phoneSkipped`, each step change writes `lastStep`. Opening picks the first counted step neither done nor skipped, or `lastStep` when that is later. A done step clears its skip (derived state wins). The indicator shows a stored provider skip as skipped.
+- `useGetStarted` returns `skipped: true` while `dismissed`; the Settings rail and phone list then show "Run setup again" (no count pill), which clears `dismissed` and navigates to `/setup?setup=<next>`. Nothing shows when finished.
+
+Rejected: a server config key (user chose per device; a phone skip must not hide the setup on a fresh desktop); an "always hide after first use" heuristic (guesses intent).
+
+### D19. Folder Session cards rows are switches with reset to global
+
+Context: folder rows were a 3-way Global / Show / Hide control; the global tabs now use one on/off switch.
+
+Choice (user decision): each folder row is the same `Switch`, showing the effective value (folder override, else global). Flipping writes an override at once (`set_card_section_visibility {path}`). Chip: "Inherited" without an override, "Overridden" with one; an overridden row adds a "Use global" text button that sends the old Global segment's message (`visible: null`). A page-level "Reset all to global" (header area) sends `reset_folder_card_sections {path}` after a `ConfirmDialog` naming the count ("Reset 3 rows to global?"), disabled with no overrides. Writes stay instant; no tabs, no Save bar.
+
+Rejected: keeping the 3-way control (inconsistent with the global switches); resetting without confirm (instant, not undoable).
+
 ## Seams under test
 
 - `SessionCardsPage` render (existing) inside a `SessionCardsDraftProvider` with a stub `send` and a scripted `card_sections_updated` feed. Catches: tabs, draft view, `null`/`true`/`false` semantics, sparse Focus writes, pruning and remote updates, Focus never toggled, notice placement, `?view=focus`, drafts surviving a tab switch. Misses: Save bar rendering.

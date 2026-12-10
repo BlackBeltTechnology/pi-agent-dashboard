@@ -42,6 +42,8 @@ import {
   syncPiDefaults,
 } from "../../lib/api/pi-settings-api.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
+import { copyText } from "../../lib/util/clipboard.js";
+import { formatManagedValue, type ManagedEntry } from "./format-managed-value.js";
 import { buildScopeCatalogue, type ScopeCatalogue, sameScopeEntries } from "../../lib/model-scope.js";
 import { CONTROL, Section } from "./kit/index.js";
 import { ModelScopeEditor, type ScopeDraft } from "./ModelScopeEditor.js";
@@ -118,6 +120,7 @@ const defaultSave: NonNullable<Props["save"]> = (req) =>
 type Snapshot = Pick<PiSettingsReadResponse, "settings" | "raw" | "etag" | "parseError"> & {
   themes?: string[];
   legacyCredentials?: PiLegacyCredential[];
+  homeDir?: string;
 };
 
 /** Settings path of a legacy-credential key: `providers.<id>.apiKey` nests, the others are top-level. */
@@ -328,6 +331,61 @@ const labelFor = (key: string, fallback: string): string => i18nT(`piSettings.fi
 const hintFor = (key: string, fallback: string): string => i18nT(`piSettings.hint.${key}`, undefined, fallback);
 
 // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: one page = Form + JSON tabs over one draft, one commit (design D9)
+function ManagedEntries({ entries }: { entries: ManagedEntry[] }) {
+  return (
+    <ul className="mt-0.5 space-y-0.5">
+      {entries.map((e, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: rows are static; labels may repeat
+        <li key={i} data-managed-entry="" title={e.title} className="flex gap-2 font-mono">
+          <span>{e.label}</span>
+          <span className="text-[var(--text-tertiary)]">{e.value}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Read-only managed keys: a key line above an indented value list, plus Copy raw JSON (stays live while the JSON pane blocks). */
+function ManagedBlock({ settings, home }: { settings: Record<string, unknown>; home?: string }) {
+  const all = Object.fromEntries(DASHBOARD_MANAGED_KEYS.map((k) => [k, settings[k]]));
+  const raw = () => JSON.stringify(Object.fromEntries(DASHBOARD_MANAGED_KEYS.filter((k) => settings[k] !== undefined).map((k) => [k, settings[k]])), null, 2);
+  return (
+    <details data-testid="pi-settings-managed-list" className="rounded border border-[var(--border-primary)] px-3 py-2 text-xs text-[var(--text-secondary)]">
+      <summary className="cursor-pointer">{i18nT("piSettings.managedTitle", undefined, "Managed by the dashboard (read-only)")}</summary>
+      <div className="mt-1 space-y-2">
+        {DASHBOARD_MANAGED_KEYS.map((k) => {
+          const v = formatManagedValue(k, settings[k], { home, all });
+          return (
+            <div key={k}>
+              <code className="whitespace-nowrap font-mono">{k}</code>
+              <div data-testid={`pi-settings-managed-${k}`} className="ml-4 font-mono text-[var(--text-tertiary)]">
+                {v.kind === "text" && v.text}
+                {v.kind === "entries" && <ManagedEntries entries={v.entries} />}
+                {v.kind === "mirror" && (
+                  <details>
+                    <summary className="cursor-pointer">
+                      {i18nT("piSettings.managedMirror", { of: v.mirrorOf, n: v.count }, `${v.count} entries — the same pairs as ${v.mirrorOf}, swapped`)}
+                    </summary>
+                    <ManagedEntries entries={v.entries} />
+                  </details>
+                )}
+              </div>
+            </div>
+          );
+        })}
+        <button
+          type="button"
+          data-testid="pi-settings-managed-copy"
+          onClick={() => void copyText(raw())}
+          className="focus-ring rounded border border-[var(--border-secondary)] px-2 py-0.5 text-[11px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+        >
+          {i18nT("piSettings.copyRawJson", undefined, "Copy raw JSON")}
+        </button>
+      </div>
+    </details>
+  );
+}
+
 export function PiSettingsPage({
   load = getPiSettings,
   save = defaultSave,
@@ -373,6 +431,7 @@ export function PiSettingsPage({
       ...(s.parseError ? { parseError: s.parseError } : {}),
       themes: s.themes ?? prev?.themes ?? [],
       legacyCredentials: s.legacyCredentials ?? prev?.legacyCredentials ?? [],
+      ...((s.homeDir ?? prev?.homeDir) ? { homeDir: (s.homeDir ?? prev?.homeDir) as string } : {}),
     }));
     const f = toForm(s.settings);
     setForm(f);
@@ -792,6 +851,7 @@ export function PiSettingsPage({
         </Banner>
       )}
       {mode === "form" ? (
+      <>
         <fieldset disabled={jsonBlocking} className="min-w-0 space-y-3 border-0 p-0">
           <div className="flex flex-wrap items-center gap-3">
             <input
@@ -856,20 +916,9 @@ export function PiSettingsPage({
               </Section>
             </div>
           ))}
-          <details data-testid="pi-settings-managed-list" className="rounded border border-[var(--border-primary)] px-3 py-2 text-xs text-[var(--text-secondary)]">
-            <summary className="cursor-pointer">{i18nT("piSettings.managedTitle", undefined, "Managed by the dashboard (read-only)")}</summary>
-            <ul className="mt-1 space-y-0.5">
-              {DASHBOARD_MANAGED_KEYS.map((k) => (
-                <li key={k} className="flex gap-2">
-                  <code className="font-mono">{k}</code>
-                  <span data-testid={`pi-settings-managed-${k}`} className="font-mono text-[var(--text-tertiary)]">
-                    {piSettings[k] === undefined ? "—" : JSON.stringify(piSettings[k])}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </details>
         </fieldset>
+        <ManagedBlock settings={piSettings} home={loaded?.homeDir} />
+      </>
       ) : (
         <div className="space-y-2">
           <PiSettingsJsonPane

@@ -8,6 +8,8 @@
  *
  * See change: add-route-backed-overlay-dialogs (test-plan S-07, S-08, S-08b).
  */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Route, useSearch } from "wouter";
@@ -163,3 +165,24 @@ describe("RouteBackedOverlay — window frame (settings-plugin-page-placement-se
     expect(cls).not.toContain("max-h-[900px]");
   });
 });
+
+describe("App overlay props — Folder settings uses the Settings window (settings-fixes-r2 D13, E41)", () => {
+  // App is too heavy to mount; the contract is the props App passes, so read the JSX.
+  const app = readFileSync(join(__dirname, "../../../App.tsx"), "utf8");
+  const overlayProps = (testId: string): string => {
+    const at = app.indexOf(`testId="${testId}"`);
+    expect(at).toBeGreaterThan(-1);
+    const start = app.lastIndexOf("<RouteBackedOverlay", at);
+    return app.slice(start, app.indexOf(">", at));
+  };
+
+  it("E41: Folder settings overlay is frame=window with no opaque backdrop, same frame as Settings", () => {
+    const folder = overlayProps("folder-settings-overlay");
+    const settings = overlayProps("settings-overlay");
+    expect(folder).toContain('frame="window"');
+    expect(folder).not.toContain("opaqueBackdrop");
+    expect(settings).toContain('frame="window"');
+    expect(settings).not.toContain("opaqueBackdrop");
+  });
+});
+

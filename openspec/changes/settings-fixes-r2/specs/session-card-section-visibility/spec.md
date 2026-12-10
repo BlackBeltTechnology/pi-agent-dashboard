@@ -126,6 +126,64 @@ The Effects group ("Animated status colours", "Glow on the selected card") SHALL
 - **WHEN** the Session cards page renders in Folder settings
 - **THEN** no Effects group SHALL render
 
+### Requirement: Session cards page in Folder settings
+
+In Folder settings each row SHALL be the same on/off switch as the global Normal tab, showing the folder's effective visibility (the folder value when set, else the global value). Flipping it SHALL store a folder value at once. A row without a folder value SHALL show the chip "Inherited"; a row with one SHALL show "Overridden" and a "Use global" button that removes that row's folder value. Its `?` help SHALL name the global value ("Global is currently Hide."). A line SHALL say "Nothing set in this folder." or "N rows set in this folder." next to "Reset all to global", enabled only when at least one row is set; activating it SHALL ask "Reset N rows to global?" first, and only Confirm SHALL remove every folder value of the folder (Cancel sends nothing). The page SHALL keep no tabs and no Save bar. Every change SHALL apply at once.
+
+#### Scenario: Effective value and origin
+
+- **GIVEN** global `tags` visible, global `git` hidden, and `/a` sets `git` visible
+- **WHEN** Folder settings for `/a` renders
+- **THEN** every row SHALL be one switch (no Global / Show / Hide choice)
+- **AND** "Tags" SHALL be on with the chip "Inherited"
+- **AND** "Git status" SHALL be on with the chip "Overridden" and a "Use global" button
+
+#### Scenario: Tri-state writes sparse override
+
+- **GIVEN** global `tags` visible and no `/a` override
+- **WHEN** the user switches "Tags" off for `/a`
+- **THEN** `/a` SHALL store `tags = hidden` at once, with no Save bar
+- **AND** the row SHALL show "Overridden" and "Use global"
+
+#### Scenario: Use global clears the override (the old Global choice)
+
+- **GIVEN** `/a` sets `tags` hidden
+- **WHEN** the user activates "Use global" on "Tags"
+- **THEN** `/a` SHALL store no `tags` key and the row SHALL show "Inherited" and follow global
+
+#### Scenario: Reset to global
+
+- **GIVEN** `/a` sets two rows
+- **WHEN** the user activates "Reset all to global"
+- **THEN** a dialog SHALL ask "Reset 2 rows to global?"
+- **AND** Cancel SHALL send nothing
+- **AND** Confirm SHALL leave the stored preferences with no entry for `/a`, and the line SHALL read "Nothing set in this folder."
+
+#### Scenario: Reset all disabled with nothing set
+
+- **GIVEN** `/a` sets no rows
+- **WHEN** Folder settings for `/a` renders
+- **THEN** "Reset all to global" SHALL be disabled
+
+#### Scenario: Plugin row absent without plugin
+
+- **GIVEN** no add-on contributes to the memory section
+- **WHEN** the Session cards page renders
+- **THEN** no "Memory" row SHALL render
+
+#### Scenario: Directory-card rows listed
+
+- **GIVEN** the automation add-on contributes a folder pill
+- **WHEN** the Session cards page renders for `/a`
+- **THEN** the Folder card group SHALL list Git row, Setup banner, OpenSpec pill, Create buttons, Ended sessions row and an Automations pill row
+
+#### Scenario: Help names the Global value
+
+- **GIVEN** global `git` hidden and no `/a` override for `git`
+- **WHEN** the Session cards page for `/a` renders
+- **THEN** the "Git status" row SHALL be off with the chip "Inherited"
+- **AND** its `?` help SHALL say "Global is currently Hide."
+
 ## ADDED Requirements
 
 ### Requirement: Session cards Normal and Focus mode tabs

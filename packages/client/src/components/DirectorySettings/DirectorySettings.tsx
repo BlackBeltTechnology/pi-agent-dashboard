@@ -159,7 +159,7 @@ export function DirectorySettings({ cwd, page: rawPage, sub: rawSub, onBack, gro
       </div>
 
       <div className="flex-1 flex flex-col md:flex-row min-h-0">
-        <div className="shrink-0 w-full md:w-56 flex flex-col gap-2 md:overflow-y-auto border-b md:border-b-0 md:border-r border-[var(--border-primary)] p-2">
+        <div className="shrink-0 w-full md:w-56 flex flex-col gap-2 md:overflow-y-auto settings-scroll border-b md:border-b-0 md:border-r border-[var(--border-primary)] p-2">
         <RailSearch query={query} onQueryChange={setQuery} hits={hits} onPick={pickHit} />
         {!searching && (
         <nav
@@ -214,7 +214,7 @@ export function DirectorySettings({ cwd, page: rawPage, sub: rawSub, onBack, gro
         </div>
 
         {/* Agent instructions and add-on pages scroll themselves above their own Save bar; the other pages scroll here. */}
-        <div data-testid="directory-settings-content" className={`flex-1 flex flex-col min-h-0 min-w-0 ${route.page === "agent-instructions" || route.page === "addon" ? "overflow-hidden" : "overflow-y-auto"}`}>
+        <div data-testid="directory-settings-content" className={`flex-1 flex flex-col min-h-0 min-w-0 ${route.page === "agent-instructions" || route.page === "addon" ? "overflow-hidden" : "overflow-y-auto settings-scroll"}`}>
           <FolderScopeProvider value={{ cwd, name, groupByPrefs, onSetFolderGroupBy }}>
             <div className={route.page === "agent-instructions" || route.page === "addon" ? "flex flex-1 min-h-0 flex-col" : "p-4 md:p-6 max-w-3xl"}>
               {route.page === "addon" && <FolderAddonPage cwd={cwd} pluginId={route.sub} />}

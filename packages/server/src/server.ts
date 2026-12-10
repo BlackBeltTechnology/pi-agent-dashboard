@@ -268,7 +268,7 @@ import { startEventLoopSampler } from "./metrics/eventloop-sampler.js";
 import { createEventLoopSpikeMetrics } from "./metrics/eventloop-spike-metrics.js";
 import { createHydrationMetrics } from "./metrics/hydration-metrics.js";
 import { createModelProxyAuthGate } from "./model-proxy/auth-gate.js";
-import { getModelRegistry, getStreamSimpleFn } from "./model-proxy/registry-singleton.js";
+import { getModelRegistry, getStreamSimpleFn, refreshModelRegistry } from "./model-proxy/registry-singleton.js";
 import { getServerModelRuntime } from "./model-proxy/server-model-runtime.js";
 import { callPiAiStreamSimple } from "./model-proxy/streamer.js";
 import { currentGlobalWorkflowSignature } from "./openspec/global-signature.js";
@@ -3717,7 +3717,14 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
   // See change: package-registered-provider-loading.
   const packageProviderLoader = getPackageProviderLoader();
   packageProviderLoader.setBroadcast((msg) => browserGateway.broadcastToAll(msg));
-  registerPackageProvidersRoutes(fastify, { loader: packageProviderLoader });
+  registerPackageProvidersRoutes(fastify, {
+    loader: packageProviderLoader,
+    // Sign-in writes a credential: same bridge reload + registry refresh as provider-auth writes.
+    notifyBridges: () => {
+      piGateway.broadcast({ type: "credentials_updated" });
+      refreshModelRegistry().catch(() => {});
+    },
+  });
   // Package provider ids (loader-owned + session-reported) for the provider-auth
   // rows and the OAuth list; session-reported changes broadcast too (D6).
   setPackageProviderIdsSource(packageProviderIds);

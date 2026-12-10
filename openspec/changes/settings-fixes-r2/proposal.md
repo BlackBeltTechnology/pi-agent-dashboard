@@ -16,15 +16,17 @@ Second round of Settings fixes after `settings-hotfix` (archived 2026-12-10). Us
   - A provider registering `apiKey: "$NAME"` gets no Add key even when the variable is unset.
   - An environment-only key lists models, then every request fails with "No credentials", because the request path skips the environment fallback that model listing uses.
 
+- **The setup tutorial keeps coming back**, mainly on a phone: "Skip setup" lasted only for the current page load, and in-flow choices ("Skip for now", "Pair later") were forgotten.
+
 ## What Changes
 
 **Session cards and Focus mode**
 - The global Session cards page gets **Normal** and **Focus mode** tabs: same rows, same live preview, and the preview renders the selected tab (the Focus tab previews with Focus forced on).
 - Both tabs save like every other Settings page: edits buffer into the Settings draft (Save bar, rail dirty dot, leave prompt) and survive switching tabs and pages. **BREAKING (behavior):** the global Session cards rows no longer apply at once.
 - Editing or saving the Focus tab writes only the profile and never toggles Focus mode.
-- Focus tab rows are Show / Hide only, pre-filled from the built-in profile. A row the profile doesn't set shows its Normal value, marked as following Normal, and only changed rows are written. The tab adds the folder list mode, `Copy from Normal` and `Reset to default`.
+- Focus tab rows are an on/off switch (on = Show, off = Hide, no Not set state; the same switch as the Normal tab), pre-filled from the built-in profile. A row the profile doesn't set shows its Normal value, marked as following Normal, and only changed rows are written. The tab adds the folder list mode, `Copy from Normal` and `Reset to default`.
 - The Focus tab opens via `/settings/session-cards?view=focus`.
-- Folder settings › Session cards keeps the Normal view only (no tabs, instant apply).
+- Folder settings › Session cards keeps the Normal view only (no tabs, instant apply). Each row is the same on/off switch showing the folder's effective value, chip "Inherited" / "Overridden", with "Use global" on an overridden row and a page-level "Reset all to global" (asks first).
 - While Focus is on, the Normal tab shows a notice above the rows with `Turn off Focus` and `Edit Focus profile`.
 - Sessions › Session list keeps the Focus switch plus an `Edit Focus profile` link. The ⋮ menu and the hidden editor are removed.
 - Every row whose part is drawn on the card outlines that part on hover / focus, on both tabs. Missing `data-card-part` markers are added, guarded by a test.
@@ -60,13 +62,18 @@ Second round of Settings fixes after `settings-hotfix` (archived 2026-12-10). Us
 - `secret` prompts are password fields. Every submitted answer, of any prompt type, stays out of logs, flow errors, history and replay, because a legacy `oauth.login` prompt cannot be marked secret.
 - The proxy request path resolves a package provider's registered key from the environment, below stored credentials, matching model listing.
 
+**Setup tutorial**
+- "Skip setup" is remembered on this device (`localStorage`) and holds across reloads; `/setup` and `?setup=` links still open it. **BREAKING (behavior):** replaces "Skip setup leaves only the current visit".
+- "Skip for now", "Pair later" and the last step reached are remembered on this device; setup resumes past skipped steps.
+- Settings shows "Run setup again" (clears the skip) while setup is skipped and unfinished.
+
 ## Capabilities
 
 ### New Capabilities
 <!-- none -->
 
 ### Modified Capabilities
-- `focus-mode`: the profile is edited on the Session cards Focus tab (Show/Hide only, draft + Save/Discard, never toggles Focus); notice placement; the Settings entry point is a switch plus a link.
+- `focus-mode`: the profile is edited on the Session cards Focus tab (on/off switch like Normal, draft + Save/Discard, never toggles Focus); notice placement; the Settings entry point is a switch plus a link.
 - `session-card-section-visibility`: Normal / Focus tabs buffered into the Settings draft; the preview follows the selected tab; every drawn row outlines its part; the Advanced Focus note is dropped.
 - `settings-panel`: global Session cards switches become a Save Bar source (folder ones stay out); Add-ons inline Update / What's new and a menu sized to its items; Folder settings uses the Settings window; header breadcrumb baseline; themed scrollbars; readable managed-keys block with a raw copy.
 - `popover-viewport-positioning`: the `PackageRow` menu is exempt from the readable-height floor.
@@ -76,6 +83,8 @@ Second round of Settings fixes after `settings-hotfix` (archived 2026-12-10). Us
 - `provider-auth-ui`: package provider Details runs the registered sign-in methods; no `/login` hint.
 - `provider-auth-server`: a package-provider sign-in route reusing the flow lifecycle, kept outside the OAuth registry.
 - `package-provider-loading`: native providers are applied; provider entries report their composed auth methods and an unset-variable key source.
+- `landing-page-onboarding`: Skip setup and in-flow choices remembered per device.
+- `settings-setup-flow`: "Run setup again" in the Get started slot while skipped.
 - `model-proxy-credential-routing`: requests use a package provider's environment key below stored credentials.
 
 ## Non-goals

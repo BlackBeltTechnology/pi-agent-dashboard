@@ -333,6 +333,21 @@ async function writeCredentialWith(
   });
 }
 
+/**
+ * Persist a package sign-in result under the lock, keeping the stored `env`
+ * (the result's own `env` wins per name). The cross-type refusal of
+ * `writeCredentialWith` still applies. See change: settings-fixes-r2 (D14).
+ */
+export async function writeCredentialMergingEnv(provider: string, credential: AuthCredential): Promise<void> {
+  await writeCredentialWith(provider, credential.type, (stored) => {
+    type WithEnv = { env?: Record<string, string> };
+    const env = { ...((stored as WithEnv | undefined)?.env ?? {}), ...((credential as WithEnv).env ?? {}) };
+    const next = { ...credential } as AuthCredential & WithEnv;
+    if (Object.keys(env).length > 0) next.env = env;
+    return next;
+  });
+}
+
 /** A refused api-key / `env` write (400). `code` is the client's i18n key. */
 export class EnvWriteError extends Error {
   readonly code: string;

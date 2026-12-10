@@ -18,3 +18,7 @@ D5: `packageCreds()` = applied entries whose `apiKey` resolves (`resolveBlockVal
 `getPackageApplyStates()`, `getAppliedPackageProviderIds()`. Tests: `__tests__/internal-registry-packages.test.ts`. See change: package-registered-provider-loading.
 
 `knownProviderLookup()` → `(name)=>boolean`: built-in, `providers.json`, `models.json` or any loader-group registration name (read once per call). Outside it = session-reported provider. See change: package-registered-provider-loading (D6).
+
+Native providers (D15): `DesiredPackage.kind` `"config" | "native"` (+ `provider`). Native applied via `runtime.registerNativeProvider(provider)`, removed via `unregisterProvider`. Native counts unchanged by object identity (`samePackageEntry`) → reconcile never re-registers. `packageCreds()`, `forgetStaleMarks`, command scans (`packageWarning`, `packageCommandField`, `commandModelHeader`) are config-only; `pkgRejected` holds the entry; restore branches on kind. Native wins over config of same name in a group (`packageHolders`); first-holder rule across groups unchanged.
+Twin names: `<builtin>-api` (stem in `builtinIds`) → `name_taken` `builtin` for any package entry (Add/Remove key routes resolve the suffix).
+`nativeConfiguredCreds()`: applied native with `runtime.hasConfiguredAuth(id)` true counts as an api_key-kind cred in `authNow()` (label only, never a request key). See change: settings-fixes-r2 (D15, D16).

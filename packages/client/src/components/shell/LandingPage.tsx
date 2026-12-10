@@ -4,6 +4,7 @@ import { useMobile } from "../../hooks/useMobile.js";
 import { useI18n } from "../../lib/i18n/i18n.js";
 import { BTN } from "../settings/kit/index.js";
 import { isSetupFinished, parseSetupStep } from "../setup/setup-model.js";
+import { readSetupMemory, writeSetupMemory } from "../setup/setup-memory.js";
 import { type SetupState, useSetupState } from "../setup/useSetupState.js";
 
 // The setup flow (provider auth, model selector, settings kit) loads on demand: keeps it off the
@@ -18,18 +19,16 @@ export interface LandingPageProps {
 }
 
 /**
- * "Skip setup" hides the setup for the rest of THIS visit (a page load): module state, so leaving to a
- * session and coming back keeps it hidden, while a reload shows it again. Never stored.
- * See change: redesign-settings-ux-and-onboarding (task 17.1).
+ * "Skip setup" is remembered per device (`setup-memory`, key `pi-dashboard.setup.v1`): the start page and the
+ * phone `/` → `/setup` redirect stay away across reloads and new tabs. `/setup` and `?setup=<step>` still show it.
+ * See change: settings-fixes-r2 (design D18).
  */
-let skippedThisVisit = false;
 
 /** Phone: the user opened the session list from the setup page, so `/` stays the list for this visit. */
 let phoneListRequested = false;
 
-/** Test seam: a new visit. */
+/** Test seam: a new visit (the stored skip survives; use `clearSetupMemory` to forget it). */
 export function resetSetupSkip(): void {
-  skippedThisVisit = false;
   phoneListRequested = false;
 }
 
@@ -82,7 +81,7 @@ function SetupStart({ state, navigate, onSkip, frozen }: { state: SetupState; na
 }
 
 /**
- * The start page. While setup is unfinished (and not skipped this visit) it shows the greeting and the
+ * The start page. While setup is unfinished (and not skipped on this device) it shows the greeting and the
  * setup steps; `/setup` always does. Whether to show is decided once, when the live state first loads,
  * so finishing a step never pulls the flow away before Ready.
  * See change: redesign-settings-ux-and-onboarding (tasks 17.1, 17.3).
@@ -93,7 +92,7 @@ export function LandingPage({ navigate, frozen }: LandingPageProps = {}) {
   const [search] = useSearchParams();
   // A search link `/?setup=<step>` always opens that step, even when setup is finished.
   const deepLink = parseSetupStep(search.get("setup")) !== null;
-  const [skipped, setSkipped] = useState(skippedThisVisit);
+  const [skipped, setSkipped] = useState(() => readSetupMemory().dismissed);
   const phone = useMobile();
   const probe = useSetupState();
   // Latched at first load: true = show the setup for the life of this page.
@@ -122,7 +121,7 @@ export function LandingPage({ navigate, frozen }: LandingPageProps = {}) {
       navigate={navigate}
       frozen={frozen}
       onSkip={() => {
-        skippedThisVisit = true;
+        writeSetupMemory({ dismissed: true });
         setSkipped(true);
         if (onSetupRoute) navigate("/");
       }}

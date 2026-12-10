@@ -6,8 +6,12 @@
  */
 
 import type { PackageProvidersResponse } from "@blackbelt-technology/pi-dashboard-shared/package-providers.js";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import Fastify from "fastify";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { abortAllFlows, cancelFlow, getFlow } from "../auth/provider-auth-adapter.js";
 import type { PackageGroupSnapshot, PackageProviderApplyState } from "../model-proxy/package-provider-contract.js";
 import {
   _setPackageProviderLoaderForTests,
@@ -15,7 +19,11 @@ import {
   type RefreshableRuntime,
   refreshPackageModels,
 } from "../model-proxy/package-provider-loader.js";
-import { type PackageProvidersRouteLoader, registerPackageProvidersRoutes } from "../routes/package-providers-routes.js";
+import {
+  type PackageProvidersRouteDeps,
+  type PackageProvidersRouteLoader,
+  registerPackageProvidersRoutes,
+} from "../routes/package-providers-routes.js";
 import { makeFakeLoader } from "../test-support/fake-pi-extensions.js";
 import { proofFetch } from "../test-support/local-credential-stamp.js";
 import { createTestServer, type TestServerHandle } from "../test-support/test-server.js";
@@ -31,9 +39,13 @@ function fakeLoader(groups: PackageGroupSnapshot[], applyStates: PackageProvider
   return { loader, requestRun };
 }
 
-async function get(loader: PackageProvidersRouteLoader, auth: Record<string, unknown> = {}) {
+async function get(
+  loader: PackageProvidersRouteLoader,
+  auth: Record<string, unknown> = {},
+  extra: Partial<PackageProvidersRouteDeps> = {},
+) {
   const app = Fastify();
-  registerPackageProvidersRoutes(app, { loader, readAuth: () => auth });
+  registerPackageProvidersRoutes(app, { loader, readAuth: () => auth, env: {}, ...extra });
   const res = await app.inject({ method: "GET", url: "/api/package-providers" });
   await app.close();
   return { res, body: JSON.parse(res.body) as PackageProvidersResponse };
@@ -116,6 +128,83 @@ describe("GET /api/package-providers", () => {
     expect(body.providers[0].warning).toEqual({ kind: "name_taken", ownerKind: "builtin", owner: "built-in" });
     expect(body.providers[1].lastGoodAt).toBe("2026-01-01T00:00:00.000Z");
     expect(body).toMatchObject({ state: "ready", failures: [], skipped: [], timedOut: [] });
+  });
+
+  it("#E43 an unset key variable is marked", async () => {
+    const { loader } = fakeLoader([group([{ name: "acme-llm", config: { apiKey: "$ACME_API_KEY" } }])]);
+    const unset = await get(loader, {}, { env: {} });
+    expect(unset.body.providers[0]).toMatchObject({ keySource: "ACME_API_KEY", keySourceUnset: ["ACME_API_KEY"] });
+    const set = await get(loader, {}, { env: { ACME_API_KEY: "x" } });
+    expect(set.body.providers[0].keySource).toBe("ACME_API_KEY");
+    expect(set.body.providers[0].keySourceUnset).toBeUndefined();
+    expect(set.res.body).not.toContain('"x"');
+  });
+
+  it("#E44 auth methods: oauth + api key, oauth only, none for a session entry; stored credential type", async () => {
+    const runtimeProviders: Record<string, unknown> = {
+      "both-llm": {
+        auth: { oauth: { name: "Acme", login: async () => ({}) }, apiKey: { name: "API key", login: async () => ({}) } },
+      },
+      "oauth-llm": { auth: { oauth: { name: "Only", login: async () => ({}) } } },
+    };
+    const { loader } = fakeLoader([
+      group([
+        { name: "both-llm", config: { apiKey: "$KEY", oauth: {} } },
+        { name: "oauth-llm", config: { oauth: {} } },
+      ]),
+    ]);
+    const report = { cwd: "/a", models: [{ id: "s1" }], info: { id: "a-llm", displayName: "A", hasOAuth: true } } as never;
+    const { body } = await get(
+      loader,
+      { "both-llm": { type: "api_key", key: "sk-stored" } },
+      { runtime: async () => ({ getProvider: (id: string) => runtimeProviders[id] as never }), sessionProviders: () => [report] },
+    );
+    const byId = Object.fromEntries(body.providers.map((p) => [p.id, p]));
+    expect(byId["both-llm"].authMethods).toEqual([
+      { kind: "oauth", name: "Acme" },
+      { kind: "api_key", name: "API key" },
+    ]);
+    expect(byId["both-llm"].storedCredentialType).toBe("api_key");
+    expect(byId["oauth-llm"].authMethods).toEqual([{ kind: "oauth", name: "Only" }]);
+    expect(byId["oauth-llm"].storedCredentialType).toBeUndefined();
+    expect(byId["a-llm"].authMethods).toBeUndefined();
+  });
+
+  it("#E45 literal key and secret header: key source 'set by the package', no values in the body", async () => {
+    const { loader } = fakeLoader([
+      group([{ name: "acme-llm", config: { apiKey: "sk-literal-9", headers: { "X-Secret": "hdr-secret-7" } } }]),
+    ]);
+    const { res, body } = await get(loader);
+    expect(body.providers[0].keySource).toBe("set by the package");
+    expect(body.providers[0].keySourceUnset).toBeUndefined();
+    expect(res.body).not.toContain("sk-literal-9");
+    expect(res.body).not.toContain("hdr-secret-7");
+  });
+
+  it("native providers: name, base URL, models and login methods come from the object (no secret)", async () => {
+    const native = {
+      id: "native-llm",
+      name: "Native LLM",
+      baseUrl: "https://native.test/v1",
+      auth: { oauth: { name: "Native OAuth", login: async () => ({}) }, apiKey: { name: "No login" } },
+      getModels: () => [{ id: "n1", name: "N1" }, { id: "n2" }],
+      streamSimple: () => ({}),
+    };
+    const { loader } = fakeLoader([group([{ name: "native-llm", config: {}, native }])]);
+    const { body } = await get(loader, {}, {
+      runtime: async () => ({ getProvider: () => native as never, hasConfiguredAuth: () => true }),
+    });
+    expect(body.providers).toHaveLength(1);
+    expect(body.providers[0]).toMatchObject({
+      id: "native-llm",
+      displayName: "Native LLM",
+      origin: "package",
+      baseUrl: "https://native.test/v1",
+      models: [{ id: "n1", name: "N1" }, { id: "n2" }],
+      keySource: "resolved by the package",
+      authMethods: [{ kind: "oauth", name: "Native OAuth" }],
+      hasOAuth: true,
+    });
   });
 
   it("POST /api/package-providers/refresh answers 202 and queues a refresh run", async () => {
@@ -265,5 +354,237 @@ describe("POST /api/package-providers/refresh (#E31)", () => {
     expect(byId["acme-llm"].refreshError).toBeUndefined();
     expect(byId["flaky-llm"].models.map((m) => m.id)).toEqual(["flaky-1", "flaky-2"]);
     expect(byId["flaky-llm"].refreshError).toBe("upstream 500");
+  });
+});
+
+// #E54 — a native applied by the global load stays ONE global row when a session reports it too.
+describe("native provider reported by a session (#E54)", () => {
+  it("is listed once, with origin package", async () => {
+    const { InternalRegistry } = await import("../model-proxy/internal-registry.js");
+    const { createPackageProviderIds } = await import("../model-proxy/package-provider-ids.js");
+    const natives = new Map<string, any>();
+    const runtime = {
+      getProviders: () => [{ id: "anthropic" }, ...[...natives.keys()].map((id) => ({ id }))],
+      getModels: (p?: string) => (p && natives.has(p) ? natives.get(p).getModels().map((m: any) => ({ ...m, provider: p })) : []),
+      registerProvider: () => {},
+      unregisterProvider: (id: string) => void natives.delete(id),
+      registerNativeProvider: (p: any) => void natives.set(p.id, p),
+    };
+    const native = {
+      id: "native-llm", name: "Native", baseUrl: "https://n.test",
+      auth: { oauth: { name: "N", login: async () => ({}) } },
+      getModels: () => [{ id: "n1" }], streamSimple: () => ({}),
+    };
+    const groups = [group([{ name: "native-llm", config: {}, native }])];
+    const registry = new InternalRegistry(runtime as never, {} as never, {
+      readProviders: () => ({}), readModels: () => [], readAuth: () => ({}), env: {}, packageProviders: { getGroups: () => groups },
+    });
+    registry.reconcilePackages();
+    const report = { cwd: "/a", models: [{ id: "n1" }], info: { id: "native-llm", displayName: "Native", hasOAuth: true } } as never;
+    const ids = createPackageProviderIds({ registry: () => registry, reports: () => [report] });
+    expect(ids.sessionProviders()).toEqual([]);
+
+    const { loader } = fakeLoader(groups);
+    const { body } = await get(loader, {}, { sessionProviders: ids.sessionProviders });
+    expect(body.providers.filter((p) => p.id === "native-llm")).toHaveLength(1);
+    expect(body.providers[0].origin).toBe("package");
+  });
+});
+
+// ── POST /api/package-providers/:id/sign-in (settings-fixes-r2 D14; #E62–#E66, #X9, #X10) ──
+describe("POST /api/package-providers/:id/sign-in", () => {
+  const authDir = path.join(os.homedir(), ".pi", "agent");
+  const authPath = path.join(authDir, "auth.json");
+  const OWNER = "npm:@acme/pi-provider";
+  let originalAuth: string | null = null;
+  beforeEach(() => {
+    fs.mkdirSync(authDir, { recursive: true });
+    try { originalAuth = fs.readFileSync(authPath, "utf-8"); } catch { originalAuth = null; }
+  });
+  afterEach(() => {
+    abortAllFlows();
+    if (originalAuth !== null) fs.writeFileSync(authPath, originalAuth);
+    else fs.rmSync(authPath, { force: true });
+    vi.restoreAllMocks();
+  });
+  const seed = (data: Record<string, unknown>) => fs.writeFileSync(authPath, `${JSON.stringify(data, null, 2)}\n`);
+  const stored = () => (fs.existsSync(authPath) ? fs.readFileSync(authPath, "utf-8") : "");
+  const oauthCred = () => ({ type: "oauth", refresh: "r", access: "a", expires: Date.now() + 3_600_000 });
+
+  type Login = (i: any, o?: any) => Promise<any>;
+  function setup(providers: Record<string, { oauth?: Login; apiKey?: Login | null }>, states?: PackageProviderApplyState[]) {
+    const applyStates: PackageProviderApplyState[] = states ?? Object.keys(providers).map((name) => ({ name, groupId: OWNER, applied: true }));
+    const { loader } = fakeLoader([], applyStates);
+    const notifyBridges = vi.fn();
+    const refreshProvider = vi.fn(async () => {});
+    const runtime = {
+      getProvider: (id: string) => {
+        const p = providers[id];
+        if (!p) return undefined;
+        return {
+          auth: {
+            ...(p.oauth ? { oauth: { name: "Acme", login: p.oauth } } : {}),
+            ...(p.apiKey === undefined ? {} : { apiKey: p.apiKey === null ? { name: "Key" } : { name: "Key", login: p.apiKey } }),
+          },
+        };
+      },
+    };
+    const app = Fastify();
+    registerPackageProvidersRoutes(app, {
+      loader, readAuth: () => JSON.parse(stored() || "{}"), env: {}, runtime: async () => runtime as never, notifyBridges, refreshProvider,
+    });
+    const signIn = (id: string, method: unknown) =>
+      app.inject({ method: "POST", url: `/api/package-providers/${id}/sign-in`, payload: { method } });
+    return { app, signIn, applyStates, notifyBridges, refreshProvider };
+  }
+  const legacyOauth: Login & { deviceId?: unknown } = async (i, o) => {
+    await i.prompt({ type: "select", message: "Region", options: [{ id: "eu", label: "EU" }] });
+    await i.prompt({ type: "text", message: "Server" });
+    await i.prompt({ type: "text", message: "User" });
+    legacyOauth.deviceId = o?.getDeviceId;
+    return { type: "oauth", refresh: "r", access: "a", expires: Date.now() + 3_600_000 };
+  };
+  const apiKeyLogin: Login = async (i) => ({ type: "api_key", key: await i.prompt({ type: "secret", message: "Enter API key" }) });
+  const answer = (flowId: string, v: string) => getFlow(flowId)?.resolveInput?.(v);
+  const settle = async (flowId: string) => { await getFlow(flowId)?.settled; return getFlow(flowId); };
+
+  it("#E62 starts each method and reports the first pending step", async () => {
+    const native: Login = async (i) => {
+      await i.prompt({ type: "manual_code", message: "Paste code" });
+      return oauthCred();
+    };
+    const { signIn } = setup({ a: { oauth: legacyOauth }, b: { apiKey: apiKeyLogin }, c: { oauth: native } });
+    const a = await signIn("a", "oauth");
+    expect(a.statusCode).toBe(200);
+    expect(JSON.parse(a.body)).toMatchObject({ provider: "a", status: "pending", pending: { kind: "select" } });
+    expect(JSON.parse(a.body).flowId).toEqual(expect.any(String));
+    const b = JSON.parse((await signIn("b", "api_key")).body);
+    expect(b.pending).toMatchObject({ kind: "secret", message: "Enter API key" });
+    const c = JSON.parse((await signIn("c", "oauth")).body);
+    expect(c.pending).toMatchObject({ kind: "manual_code" });
+  });
+
+  it("#E63 oauth answers complete: credential written with the stored env; bridges notified; device id reaches login", async () => {
+    seed({ a: { type: "oauth", refresh: "old", access: "old", expires: 1, env: { REGION: "eu" } } });
+    const { signIn, notifyBridges, refreshProvider } = setup({ a: { oauth: legacyOauth } });
+    const { flowId } = JSON.parse((await signIn("a", "oauth")).body);
+    answer(flowId, "eu");
+    await vi.waitFor(() => expect(getFlow(flowId)?.pending?.kind).toBe("text"));
+    answer(flowId, "srv");
+    await vi.waitFor(() => expect(getFlow(flowId)?.pending?.kind).toBe("text"));
+    answer(flowId, "me");
+    expect((await settle(flowId))?.status).toBe("complete");
+    const auth = JSON.parse(stored());
+    expect(auth.a).toMatchObject({ type: "oauth", refresh: "r", access: "a", env: { REGION: "eu" } });
+    expect(notifyBridges).toHaveBeenCalled();
+    expect(refreshProvider).toHaveBeenCalledWith("a");
+    expect(typeof (legacyOauth as any).deviceId).toBe("function");
+  });
+
+  it("#E63 api key sign-in stores the key and keeps stored env", async () => {
+    seed({ b: { type: "api_key", env: { HOST: "h" } } });
+    const { signIn } = setup({ b: { apiKey: apiKeyLogin } });
+    const { flowId } = JSON.parse((await signIn("b", "api_key")).body);
+    answer(flowId, "sk-live-1");
+    expect((await settle(flowId))?.status).toBe("complete");
+    expect(JSON.parse(stored()).b).toEqual({ type: "api_key", key: "sk-live-1", env: { HOST: "h" } });
+  });
+
+  it("#E64 a stored credential of the other type → 409 naming it; auth.json untouched", async () => {
+    seed({ "acme-llm": { type: "api_key", key: "k" } });
+    const before = stored();
+    const { signIn } = setup({ "acme-llm": { oauth: legacyOauth, apiKey: apiKeyLogin } });
+    const res = await signIn("acme-llm", "oauth");
+    expect(res.statusCode).toBe(409);
+    expect(res.body).toContain("api_key");
+    expect(stored()).toBe(before);
+  });
+
+  describe("#X9 nothing is written when the flow is no longer valid at write time", () => {
+    const gated = (gate: Promise<void>): Login => async (i) => {
+      await i.prompt({ type: "text", message: "Server" });
+      await gate; // ignores the signal on purpose
+      return oauthCred();
+    };
+    const cases: [string, (ctx: ReturnType<typeof setup>, flowId: string) => void][] = [
+      ["cancel", (_c, flowId) => cancelFlow(getFlow(flowId)!)],
+      ["server abort", () => abortAllFlows()],
+      ["package removed", (c) => { c.applyStates.length = 0; }],
+      ["id taken by another package", (c) => { c.applyStates[0] = { name: "acme-llm", groupId: "npm:@other/pkg", applied: true }; }],
+    ];
+    for (const [name, act] of cases) {
+      it(name, async () => {
+        seed({ keep: { type: "api_key", key: "k" } });
+        const before = stored();
+        let open!: () => void;
+        const gate = new Promise<void>((r) => { open = r; });
+        const ctx = setup({ "acme-llm": { oauth: gated(gate) } });
+        const { flowId } = JSON.parse((await ctx.signIn("acme-llm", "oauth")).body);
+        const flow = getFlow(flowId)!; // server abort empties the store: keep the record
+        answer(flowId, "srv");
+        await new Promise((r) => setTimeout(r, 10));
+        act(ctx, flowId);
+        open();
+        await new Promise((r) => setTimeout(r, 30));
+        await flow.settled;
+        expect(flow.status).toBe("error");
+        expect(stored()).toBe(before);
+        expect(ctx.notifyBridges).not.toHaveBeenCalled();
+      });
+    }
+  });
+
+  it("#X10 an empty key is refused: auth.json unchanged, status error", async () => {
+    seed({});
+    const before = stored();
+    const { signIn } = setup({ b: { apiKey: apiKeyLogin }, c: { apiKey: async () => ({ type: "api_key", key: "" }) } });
+    const { flowId } = JSON.parse((await signIn("b", "api_key")).body);
+    answer(flowId, "");
+    const flow = await settle(flowId);
+    expect(flow?.status).toBe("error");
+    expect(stored()).toBe(before);
+    const second = await signIn("c", "api_key");
+    const id2 = second.statusCode === 200 ? JSON.parse(second.body).flowId : undefined;
+    if (id2) expect((await settle(id2))?.status).toBe("error");
+    else expect(second.statusCode).toBe(500);
+    expect(stored()).toBe(before);
+  });
+
+  it("#E65 invalid ids / methods → 400, no flow started", async () => {
+    seed({ anthropic: oauthCred() });
+    const login = vi.fn(legacyOauth);
+    const states: PackageProviderApplyState[] = [
+      { name: "anthropic", groupId: OWNER, applied: false, warning: { kind: "name_taken", owner: "built-in", ownerKind: "builtin" } as never },
+      { name: "name_taken", groupId: OWNER, applied: false },
+      { name: "anthropic-api", groupId: OWNER, applied: true },
+      { name: "acme-llm", groupId: OWNER, applied: true },
+      { name: "nologin", groupId: OWNER, applied: true },
+    ];
+    const { signIn } = setup(
+      { anthropic: { oauth: login }, name_taken: { oauth: login }, "anthropic-api": { oauth: login }, "acme-llm": { oauth: login }, nologin: { apiKey: null } },
+      states,
+    );
+    for (const id of ["anthropic", "name_taken", "session-llm", "unknown", "anthropic-api"]) {
+      expect((await signIn(id, "oauth")).statusCode, id).toBe(400);
+    }
+    expect((await signIn("acme-llm", "foo")).statusCode).toBe(400);
+    expect((await signIn("nologin", "api_key")).statusCode).toBe(400);
+    expect(login).not.toHaveBeenCalled();
+  });
+
+  it("#E66 audit and log lines carry event/actor/ip/provider/method/outcome and never an answer", async () => {
+    seed({});
+    const lines: string[] = [];
+    vi.spyOn(console, "log").mockImplementation((...a: unknown[]) => void lines.push(a.join(" ")));
+    vi.spyOn(console, "warn").mockImplementation((...a: unknown[]) => void lines.push(a.join(" ")));
+    vi.spyOn(console, "error").mockImplementation((...a: unknown[]) => void lines.push(a.join(" ")));
+    const { signIn } = setup({ b: { apiKey: apiKeyLogin } });
+    const { flowId } = JSON.parse((await signIn("b", "api_key")).body);
+    answer(flowId, "sk-never-log-me");
+    await settle(flowId);
+    const audit = lines.filter((l) => l.startsWith("[provider-auth] package_signin"));
+    expect(audit.some((l) => /package_signin_start .*provider=b .*method=api_key .*outcome=ok .*actor=.* ip=/.test(l))).toBe(true);
+    expect(audit.some((l) => /package_signin_write .*provider=b .*method=api_key .*outcome=written/.test(l))).toBe(true);
+    expect(lines.join("\n")).not.toContain("sk-never-log-me");
   });
 });

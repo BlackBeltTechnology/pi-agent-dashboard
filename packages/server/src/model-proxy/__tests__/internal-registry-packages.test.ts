@@ -28,12 +28,16 @@ const hasCommand = (v: unknown): boolean =>
 /** Stateful pi `ModelRuntime` fake: merge-on-register, unregister deletes, getError per provider. */
 function fakeRuntime() {
   const ext = new Map<string, any>();
+  const natives = new Map<string, any>();
+  const configured = new Set<string>();
   const refreshed = new Map<string, any[]>();
   const errors = new Map<string, string>();
   const calls: Array<{ op: "register" | "unregister"; id: string; config?: any }> = [];
   const execSpy = vi.fn();
   let rejectFn: ((id: string, cfg: any) => string | undefined) | null = null;
   const modelsOf = (p: string): any[] => {
+    const nat = natives.get(p);
+    if (nat) return nat.getModels().map((m: any) => ({ ...model(p, m.id, nat.baseUrl), ...m, provider: p }));
     const cfg = ext.get(p);
     if (!cfg || errors.has(p)) return BUILTINS[p] ?? [];
     const own = (refreshed.get(p) ?? cfg.models ?? []).map((m: any) => ({
@@ -42,8 +46,14 @@ function fakeRuntime() {
     return [...(BUILTINS[p] ?? []), ...own];
   };
   const runtime = {
-    getProviders: () => [...new Set([...Object.keys(BUILTINS), ...ext.keys()])].map((id) => ({ id })),
-    getModels: (p?: string) => (p ? modelsOf(p) : [...new Set([...Object.keys(BUILTINS), ...ext.keys()])].flatMap(modelsOf)),
+    getProviders: () => [...new Set([...Object.keys(BUILTINS), ...ext.keys(), ...natives.keys()])].map((id) => ({ id })),
+    getModels: (p?: string) =>
+      p ? modelsOf(p) : [...new Set([...Object.keys(BUILTINS), ...ext.keys(), ...natives.keys()])].flatMap(modelsOf),
+    registerNativeProvider: (provider: any) => {
+      calls.push({ op: "register", id: provider.id, config: { native: true } });
+      natives.set(provider.id, provider);
+    },
+    hasConfiguredAuth: (id: string) => configured.has(id),
     registerProvider: (id: string, config: any) => {
       calls.push({ op: "register", id, config });
       // pi resolves `!command` values by running them: count any that reach the runtime.
@@ -57,6 +67,7 @@ function fakeRuntime() {
     },
     unregisterProvider: (id: string) => {
       calls.push({ op: "unregister", id });
+      natives.delete(id);
       ext.delete(id);
       refreshed.delete(id);
       errors.delete(id);
@@ -68,7 +79,7 @@ function fakeRuntime() {
     },
     setReject: (fn: typeof rejectFn) => void (rejectFn = fn),
   };
-  return { runtime, ext, calls, execSpy };
+  return { runtime, ext, natives, configured, calls, execSpy };
 }
 
 function source(groups: PackageGroupSnapshot[]): PackageProviderSource & { groups: PackageGroupSnapshot[] } {
@@ -77,6 +88,17 @@ function source(groups: PackageGroupSnapshot[]): PackageProviderSource & { group
 
 const group = (id: string, ...registrations: Array<[string, PackageProviderConfig]>): PackageGroupSnapshot => ({
   groupId: id, label: id, registrations: registrations.map(([name, config]) => ({ name, config })),
+});
+
+/** A shape-valid native provider object (what the loader hands over). */
+const nativeOf = (id: string, models = 2, extra: Record<string, unknown> = {}) => ({
+  id, name: `Native ${id}`, baseUrl: "https://native.example/v1",
+  auth: { oauth: { name: "Native OAuth", login: async () => ({}) } },
+  getModels: () => Array.from({ length: models }, (_, i) => ({ id: `${id}-m${i + 1}`, name: `M${i + 1}`, ...extra })),
+  streamSimple: () => ({}),
+});
+const nativeGroup = (id: string, ...natives: Array<ReturnType<typeof nativeOf>>): PackageGroupSnapshot => ({
+  groupId: id, label: id, registrations: natives.map((native) => ({ name: native.id, config: {}, native })),
 });
 
 const acmeConfig = (extra: Partial<PackageProviderConfig> = {}): PackageProviderConfig => ({
@@ -367,4 +389,120 @@ describe("package provider reconcile (internal registry)", () => {
     expect(registry.getPackageApplyStates()).toEqual([]);
     expect(idsOf(registry, "acme-llm")).toEqual([]);
   });
+
+  describe("native providers (D15)", () => {
+    it("#E48 a native provider is applied via registerNativeProvider and listed with its models", async () => {
+      const native = nativeOf("native-llm");
+      const { registry, calls, natives } = makeRegistry(source([nativeGroup("npm:p-n", native)]));
+      await registry.refresh();
+      registry.reconcilePackages();
+      expect(natives.get("native-llm")).toBe(native);
+      expect(calls.filter((c) => c.id === "native-llm" && c.op === "register")).toHaveLength(1);
+      expect(registry.getAppliedPackageProviderIds().has("native-llm")).toBe(true);
+      expect(stateOf(registry, "native-llm")).toMatchObject({ applied: true, groupId: "npm:p-n" });
+      expect(idsOf(registry, "native-llm")).toEqual(["native-llm-m1", "native-llm-m2"]);
+    });
+
+    it("#E50 twin names are dashboard-owned; native wins in-package; first holder across packages", async () => {
+      const src = source([
+        nativeGroup("npm:p-n", nativeOf("anthropic"), nativeOf("anthropic-api"), nativeOf("one-llm")),
+        { groupId: "npm:p-both", label: "npm:p-both", registrations: [
+          { name: "both-llm", config: acmeConfig({ baseUrl: "https://cfg.example/v1" }) },
+          { name: "both-llm", config: {}, native: nativeOf("both-llm", 1) },
+        ] },
+        nativeGroup("npm:p-first", nativeOf("shared-llm")),
+        nativeGroup("npm:p-second", nativeOf("shared-llm")),
+      ]);
+      const { registry, ext, natives } = makeRegistry(src);
+      await registry.refresh();
+      registry.reconcilePackages();
+      expect(stateOf(registry, "anthropic")?.warning).toMatchObject({ kind: "name_taken", ownerKind: "builtin" });
+      expect(stateOf(registry, "anthropic-api")?.warning).toMatchObject({ kind: "name_taken", ownerKind: "builtin" });
+      expect(natives.has("anthropic")).toBe(false);
+      expect(natives.has("anthropic-api")).toBe(false);
+      expect(natives.has("both-llm")).toBe(true);
+      expect(ext.has("both-llm")).toBe(false);
+      expect(stateOf(registry, "shared-llm", "npm:p-first")?.applied).toBe(true);
+      expect(stateOf(registry, "shared-llm", "npm:p-second")).toMatchObject({
+        applied: false,
+        warning: { kind: "name_taken", ownerKind: "package", owner: "npm:p-first" },
+      });
+    });
+
+    it("#E51 removal: unregister on package removal; a failing registration keeps the last good one", async () => {
+      const first = nativeOf("native-llm");
+      const src = source([nativeGroup("npm:p-n", first)]);
+      const { registry, natives, runtime } = makeRegistry(src);
+      registry.reconcilePackages();
+      expect(natives.get("native-llm")).toBe(first);
+
+      // a replacement the runtime refuses (reports via getError) → last good restored
+      const second = nativeOf("native-llm", 3);
+      const realRegister = runtime.registerNativeProvider;
+      runtime.registerNativeProvider = (p: any) => {
+        realRegister(p);
+        if (p === second) throw new Error("bad provider");
+      };
+      src.groups = [nativeGroup("npm:p-n", second)];
+      registry.reconcilePackages();
+      expect(natives.get("native-llm")).toBe(first);
+      expect(stateOf(registry, "native-llm")).toMatchObject({ applied: true, warning: { kind: "rejected" } });
+
+      src.groups = []; // package removed
+      registry.reconcilePackages();
+      expect(natives.has("native-llm")).toBe(false);
+      expect(registry.getAppliedPackageProviderIds().has("native-llm")).toBe(false);
+    });
+
+    it("#E52 a native stays out of the built-in OAuth registry and status rows", async () => {
+      const { registry } = makeRegistry(source([nativeGroup("npm:p-n", nativeOf("native-llm"))]));
+      registry.reconcilePackages();
+      const auth = await import("../../auth/provider-auth-registry.js");
+      const { createPackageProviderIds } = await import("../package-provider-ids.js");
+      const ids = createPackageProviderIds({ registry: () => registry, reports: () => [] });
+      auth.setPackageProviderIdsSource(ids);
+      try {
+        const entries = [{ id: "native-llm" }, { id: "anthropic" }] as any[];
+        expect(auth.withoutPackageProviders(entries).map((e) => e.id)).toEqual(["anthropic"]);
+        expect(auth.getPackageProviderIds().has("native-llm")).toBe(true); // status rows skip package ids
+      } finally {
+        auth.setPackageProviderIdsSource(undefined);
+      }
+    });
+
+    it("#E53 a self-resolving native is listed without an auth.json credential", async () => {
+      const { registry, configured } = makeRegistry(source([nativeGroup("npm:p-n", nativeOf("native-llm"))]));
+      registry.reconcilePackages();
+      expect((await registry.getAvailable()).filter((m) => m.provider === "native-llm")).toHaveLength(0);
+      configured.add("native-llm"); // provider's own resolve reports configured
+      registry.reconcilePackages();
+      expect((await registry.getAvailable()).filter((m) => m.provider === "native-llm")).toHaveLength(2);
+    });
+
+    it("#E56 a reconcile with the same provider object does not re-register it", async () => {
+      const { registry, calls } = makeRegistry(source([nativeGroup("npm:p-n", nativeOf("native-llm"))]));
+      registry.reconcilePackages();
+      registry.reconcilePackages();
+      registry.reconcilePackages();
+      expect(calls.filter((c) => c.id === "native-llm" && c.op === "register")).toHaveLength(1);
+    });
+
+    it("#E57 the command rule does not apply to a native provider", async () => {
+      const { registry, natives } = makeRegistry(
+        source([nativeGroup("npm:p-n", nativeOf("native-llm", 1, { headers: { "X-A": "!get-it" } }))]),
+      );
+      await registry.refresh();
+      registry.reconcilePackages();
+      expect(natives.has("native-llm")).toBe(true);
+      expect(stateOf(registry, "native-llm")).toMatchObject({ applied: true });
+      expect(stateOf(registry, "native-llm")?.warning).toBeUndefined();
+    });
+
+    it("knownProviderLookup knows native ids", () => {
+      const { registry } = makeRegistry(source([nativeGroup("npm:p-n", nativeOf("native-llm"))]));
+      registry.reconcilePackages();
+      expect(registry.knownProviderLookup()("native-llm")).toBe(true);
+    });
+  });
+
 });

@@ -86,6 +86,15 @@ Routing: rendered-component scenarios are L1 vitest `.test.tsx` (remap of the L1
 | E71 | key source not set | EP | L1 | automated | `keySourceUnset:["ACME_API_KEY"]` | open Details | key source reads `ACME_API_KEY (not set)` |
 | E72 | session provider keeps Add key | EP | L1 | automated | session entry `a-llm`, no key | open Details | Add key + `/login a-llm` hint; no method buttons |
 | E73 | landing-page-onboarding: Providers-ready detection (dispatch on sign-in completion) | EP | L1 | automated | package sign-in flow for `acme-llm` | flow reports `status: complete` | exactly one `provider-auth-event` dispatched on `window`, with no credential in its detail |
+| E74 | setup memory: round-trip | EP | L1 | automated | stored `{dismissed:true, providerSkipped:true, phoneSkipped:true, lastStep:"folder"}`; corrupt JSON | read / write / clear | record round-trips; corrupt → defaults; clear → defaults |
+| E75 | Skip setup remembered on this device | state-transition | L1 | automated | setup unfinished; desktop and phone | Skip setup; new visit (remount) | setup hidden; phone `/` stays the list (no `/setup` redirect); fresh storage shows setup |
+| E76 | direct link still opens setup | EP | L1 | automated | skip stored | open `/setup`, `/?setup=folder` | setup shown at requested step |
+| E77 | in-flow choices remembered | state-transition | L1 | automated | "Skip for now" on provider, reached folder; "Pair later" | remount | opens at folder; provider bar skipped not done; phone step not reopened; done step clears its skip |
+| E78 | Run setup again | state-transition | L1 | automated | unfinished + skipped; finished | render rail / phone list; activate | "Run setup again" clears skip and opens `/setup?setup=<next>`; finished → no entry |
+| E79 | folder row: effective value + origin | EP | L1 | automated | folder `/a`, global `tags` visible, `git` hidden; `/a` sets `git:true` | render Folder settings › Session cards | every row is one switch (no Global/Show/Hide radios); `tags` on + "Inherited"; `git` on + "Overridden" + "Use global" button |
+| E80 | folder row: flip writes override | state-transition | L1 | automated | folder `/a`, no overrides | flip the "Tags" switch off | `set_card_section_visibility {path:"/a", section:"tags", visible:false}` sent at once; no Save bar |
+| E81 | folder row: Use global clears | state-transition | L1 | automated | `/a` sets `tags:false` | activate "Use global" on Tags | `set_card_section_visibility {path:"/a", section:"tags", visible:null}` sent; rows without an override show no button |
+| E82 | Reset all to global asks first | decision-table | L1 | automated | `/a` with 0 / 2 overrides | activate "Reset all to global"; confirm; cancel | disabled with 0; with 2 a dialog "Reset 2 rows to global?"; Cancel sends nothing; Confirm sends `reset_folder_card_sections {path:"/a"}` |
 
 ### Frontend-quirk
 
@@ -124,15 +133,16 @@ Routing: rendered-component scenarios are L1 vitest `.test.tsx` (remap of the L1
 | X9 | stores nothing on abort / removal | fault-injection (abort) | L1 | automated | pending flow | cancel; server abort; package removed; id taken by another package — then login resolves | auth.json unchanged each time; status error |
 | X10 | empty key refused | EP | L1 | automated | API-key flow | submit empty key; login returns `{key:""}` | auth.json unchanged; status error |
 | X11 | links safe | fault-injection | L1 | automated | links `javascript:alert(1)` and `https://ok`; instructions with `<b>x</b>` | render | javascript link not a live href (SafeLink); https link live; instructions shown as literal text |
+| X12 | setup memory: storage unavailable | fault-injection | L1 | automated | `localStorage` getItem/setItem throw | Skip setup; navigate within the visit | setup hidden for the visit; no error surfaces |
 
 ---
 
 ## Coverage summary
 
 - Requirements covered: every requirement block in the 13 delta specs has at least one row
-- Scenarios by class: edge 73 · perf 0 · frontend 17 · error 11
-- Scenarios by level: L1 97 · L2 0 · L3 1
-- Scenarios by disposition: automated 98 · manual-only 3
+- Scenarios by class: edge 77 · perf 0 · frontend 17 · error 11
+- Scenarios by level: L1 101 · L2 0 · L3 1
+- Scenarios by disposition: automated 108 · manual-only 3
 
 ## New infra needed
 

@@ -48,9 +48,10 @@ import {
   useHasWidgetBarPrompt,
   useSlotHasClaimsForSession,
   useSlotHasVisibleClaimsForSession,
+  useSlotPluginIds,
   WorktreeCardSectionSlot,
 } from "@blackbelt-technology/dashboard-plugin-runtime/host";
-import { folderKeyForSession } from "@blackbelt-technology/pi-dashboard-shared/card-sections.js";
+import { folderKeyForSession, pluginSectionId } from "@blackbelt-technology/pi-dashboard-shared/card-sections.js";
 import type { SlotId } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/slot-types.js";
 import { parseModelId } from "@blackbelt-technology/pi-dashboard-shared/model-id.js";
 import type { ClosedReason, CommandInfo, DashboardSession, GitStatus, ImageContent, OpenSpecChange, OpenSpecData, OpenSpecGroup, OpenSpecReadiness, OpenSpecReadinessReason } from "@blackbelt-technology/pi-dashboard-shared/types.js";
@@ -500,6 +501,9 @@ export function TokenStats({ session }: { session: DashboardSession }) {
   );
 }
 
+/** Outline marker for a plugin's STATUS badge cell. See change: settings-fixes-r2 (D6). */
+const badgeCardPart = (pluginId: string): string | undefined => pluginSectionId("badge", pluginId) ?? undefined;
+
 /**
  * Header git row of the desktop card (row 3): worktree pill → branch → PR
  * status → dirty/drift pill. Only the branch shrinks; when even 6 characters of
@@ -523,6 +527,7 @@ export function GitInfo({ session }: { session: DashboardSession }) {
   return (
     <div
       data-testid="session-card-git-row"
+      data-card-part="git"
       className={`${SESSION_TEXT_COLUMN_CLASS} text-[11px] mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[var(--text-tertiary)]`}
     >
       <WorktreePill session={session} />
@@ -961,6 +966,14 @@ export function SessionCard({
   const folderKey = folderKeyForSession(session);
   const badgePluginVisible = usePluginSectionFilter("badge", folderKey);
   const actionbarPluginVisible = usePluginSectionFilter("actionbar", folderKey);
+  // The action-bar output lives in the actions menu, so the card draws it as the menu trigger: that is
+  // the settings preview's outline target for every visible `actionbar-*` row (space-separated ids).
+  // See change: settings-fixes-r2 (D6).
+  const actionbarPart = useSlotPluginIds("session-card-action-bar")
+    .filter(actionbarPluginVisible)
+    .map((pid) => pluginSectionId("actionbar", pid))
+    .filter((id): id is string => id !== null)
+    .join(" ") || undefined;
   // One literal for the KB card-section id: the visibility gate and the preview outline marker.
   const kbPart = "kb";
   const showKb = useCardSectionVisible(session, kbPart);
@@ -1745,6 +1758,7 @@ export function SessionCard({
           order; the `pr-[18px]` gutter keeps its 24px hit box free of controls.
           See change: move-session-actions-trigger-to-card-edge. */}
       <SessionActionsMenu
+        cardPart={actionbarPart}
         session={session}
         ctx={menuCtx}
         open={menuOpen}
@@ -2137,7 +2151,7 @@ function BadgeSubcard({
   if (!hasBadge) return null;
   return (
     <SessionSubcard part="status" title={i18nT("session.subcardStatus", undefined, "STATUS")}>
-      <SessionCardBadgeSlot session={session} isPluginVisible={isPluginVisible} />
+      <SessionCardBadgeSlot session={session} isPluginVisible={isPluginVisible} cardPart={badgeCardPart} />
     </SessionSubcard>
   );
 }

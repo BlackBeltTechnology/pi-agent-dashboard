@@ -15,11 +15,12 @@ vi.mock("../../hooks/usePiCoreVersions.js", () => ({
 	usePiCoreVersions: () => ({ status: { packages: [], updatesAvailable: 0, lastChecked: null }, isLoading: false, error: null, refresh: vi.fn() }),
 }));
 const mockRemove = vi.fn();
+const mockUpdate = vi.fn();
 const mockMoveStates: Record<string, unknown> = {};
 vi.mock("../../hooks/usePackageOperations.js", () => ({
 	usePackageOperations: () => ({
 		operation: { operationId: null, status: "idle", message: "", source: "" },
-		install: vi.fn(), remove: mockRemove, update: vi.fn(), coreUpdate: vi.fn(), move: vi.fn(), resetToNpm: vi.fn(),
+		install: vi.fn(), remove: mockRemove, update: mockUpdate, coreUpdate: vi.fn(), move: vi.fn(), resetToNpm: vi.fn(),
 		moveStateFor: (s: string) => mockMoveStates[s], clearMove: vi.fn(), statusFor: () => "idle", messageFor: () => "",
 		clearOperation: vi.fn(), queueDepth: 0, runningSource: null, isAnyRunning: false, handleMessage: vi.fn(),
 	}),
@@ -88,10 +89,11 @@ describe("Installed tab feature rows", () => {
 
 		fireEvent.click(screen.getByTestId("addon-menu-plugin:multi"));
 		const menu = within(screen.getByRole("menu"));
-		for (const base of ["Update", "Move → Local", "Uninstall"]) {
+		for (const base of ["Move → Local", "Uninstall"]) {
 			expect(menu.getByText(`${base} — @a/one`)).toBeTruthy();
 			expect(menu.getByText(`${base} — local-two`)).toBeTruthy();
 		}
+		expect(menu.queryByText(/^Update/)).toBeNull(); // E30: per-part Update lives in Details
 		const resets = menu.getAllByText(/Reset to published version/);
 		expect(resets).toHaveLength(1);
 		expect(resets[0].textContent).toContain("local-two");
@@ -107,6 +109,27 @@ describe("Installed tab feature rows", () => {
 		fireEvent.click(screen.getByTestId("addon-menu-core:dashboard-bridge"));
 		const coreMenu = within(screen.getAllByRole("menu")[0]);
 		expect(coreMenu.queryByText(/Uninstall/)).toBeNull();
+	});
+
+	// test-plan #E30
+	it("E30: per-part Update lives in Details and fires the part's source", async () => {
+		const multi = feature("plugin:multi", {
+			displayName: "Multi",
+			plugin: plugin("multi"),
+			packages: [part("npm:@a/one", { packageName: "@a/one" }), part("npm:@a/two", { packageName: "@a/two" })],
+		});
+		withFeatures([multi], ["npm:@a/one", "npm:@a/two"]);
+		render(<UnifiedPackagesSection />);
+		await waitFor(() => expect(screen.getByTestId("addon-update-plugin:multi")).toBeTruthy());
+		fireEvent.click(screen.getByTestId("addon-menu-plugin:multi"));
+		expect(within(screen.getByRole("menu")).queryByRole("menuitem", { name: /^Update/ })).toBeNull();
+		fireEvent.click(screen.getByTestId("addon-expand-plugin:multi"));
+		const panels = within(screen.getByTestId("addon-panels-plugin:multi"));
+		expect(panels.getByTestId("addon-part-update-npm:@a/one")).toBeTruthy();
+		expect(panels.getByTestId("addon-part-update-npm:@a/two")).toBeTruthy();
+		fireEvent.click(panels.getByTestId("addon-part-update-npm:@a/two"));
+		expect(mockUpdate).toHaveBeenCalledTimes(1);
+		expect(mockUpdate).toHaveBeenCalledWith("npm:@a/two");
 	});
 
 	// test-plan #F1

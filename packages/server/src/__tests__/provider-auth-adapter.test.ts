@@ -11,11 +11,13 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vitest";
+import { beginFlow } from "../auth/begin-flow.js";
 import {
   abortAllFlows,
   cancelFlow,
   flowStoreSize,
   getFlow,
+  loadPiDeviceId,
   type StartedFlow,
   type StartFlowParams,
   startFlow,
@@ -52,6 +54,7 @@ function start(loginFlow: FakeOAuthFlow, extra: Partial<StartFlowParams> = {}): 
     notifyBridges,
     ...(extra.openInBrowser ? { openInBrowser: extra.openInBrowser } : {}),
     ...(extra.getDeviceId ? { getDeviceId: extra.getDeviceId } : {}),
+    ...(extra.packageOwner ? { packageOwner: extra.packageOwner } : {}),
   });
   return { started, writeCredential, notifyBridges };
 }
@@ -180,15 +183,17 @@ describe("prompt handling", () => {
     expect(started.flow.pending).toMatchObject({ kind: "text", message: "domain?" });
   });
 
-  it("X9: a `secret` prompt rejects the flow with an explicit message", async () => {
+  it("E59 (X9 flipped): a `secret` prompt becomes a pending `secret`", () => {
     const fake = createFakeOAuthFlow([
-      { kind: "prompt", prompt: { type: "secret", message: "token?" } },
+      { kind: "prompt", prompt: { type: "secret", message: "Enter API key" } },
     ]);
     const { started } = start(fake);
 
-    await started.settled;
-    expect(started.flow.status).toBe("error");
-    expect(started.flow.error).toBe("unsupported prompt: secret");
+    expect(started.flow.status).toBe("pending");
+    expect(toFlowStatus(started.flow).pending).toEqual({
+      kind: "secret",
+      message: "Enter API key",
+    });
   });
 
   it("X13: a prompt's OWN signal abort clears pending while login continues", async () => {
@@ -544,5 +549,162 @@ describe("pi 1.0.0 login surface", () => {
     const { started } = start(loginFlow as any, { getDeviceId: () => "11111111-2222-4333-8444-555555555555" });
     await started.settled;
     expect(seen).toBe("11111111-2222-4333-8444-555555555555");
+  });
+});
+
+describe("settings-fixes-r2: secret prompts, scrubbing, links, package flows (D14, D17)", () => {
+  const SECRET = "sk-test-123";
+
+  it("E60: a built-in flow's prompt text is not scrubbed after a select answer", async () => {
+    const fake = createFakeOAuthFlow([
+      {
+        kind: "prompt",
+        prompt: { type: "select", message: "Method", options: [{ id: "browser", label: "Browser" }] },
+      },
+      {
+        kind: "prompt",
+        prompt: { type: "manual_code", message: "Finish sign-in in your browser, then paste the code" },
+      },
+    ]);
+    const { started } = start(fake, { provider: "openai-codex" });
+    started.flow.resolveInput?.("browser");
+    await flush();
+    await flush();
+    expect(toFlowStatus(started.flow).pending).toMatchObject({
+      kind: "manual_code",
+      message: "Finish sign-in in your browser, then paste the code",
+    });
+  });
+
+  it("E61: auth_url instructions and info links are reported", () => {
+    const fake = createFakeOAuthFlow([
+      { kind: "notify", event: { type: "info", message: "see docs", links: [{ url: "https://docs.example/x", label: "Docs" }] } },
+      { kind: "notify", event: { type: "auth_url", url: "https://a.example/auth", instructions: "Approve then return" } },
+      { kind: "hang" },
+    ]);
+    const { started } = start(fake);
+    const status = toFlowStatus(started.flow);
+    expect(status.authInstructions).toBe("Approve then return");
+    expect(status.links).toEqual([{ url: "https://docs.example/x", label: "Docs" }]);
+  });
+
+  it("X5: package flow scrubs submitted text/secret from display texts; secret never in URLs", async () => {
+    const openInBrowser = vi.fn();
+    const fake = createFakeOAuthFlow([
+      { kind: "prompt", prompt: { type: "text", message: "Server?" } },
+      { kind: "prompt", prompt: { type: "secret", message: "Key?" } },
+      {
+        kind: "notify",
+        event: (ctx) => ({
+          type: "info",
+          message: `using ${ctx.answers[0]} with ${ctx.answers[1]}`,
+          links: [
+            { url: `https://${ctx.answers[0]}/ok`, label: `ok ${ctx.answers[1]}` },
+            { url: `https://${ctx.answers[0]}/?k=${ctx.answers[1]}` },
+          ],
+        }),
+      },
+      {
+        kind: "notify",
+        event: (ctx) => ({ type: "auth_url", url: `https://${ctx.answers[0]}/a?k=${ctx.answers[1]}`, instructions: `key ${ctx.answers[1]}` }),
+      },
+      {
+        kind: "notify",
+        event: (ctx) => ({ type: "auth_url", url: `https://${ctx.answers[0]}/b` }),
+      },
+      { kind: "prompt", prompt: { type: "text", message: `Confirm ${"srv.local"} / sk-test-123?` } },
+    ]);
+    const { started } = start(fake, { packageOwner: "pkg:acme", openInBrowser });
+    started.flow.resolveInput?.("srv.local");
+    await flush();
+    started.flow.resolveInput?.(SECRET);
+    await flush();
+    await flush();
+
+    const status = toFlowStatus(started.flow);
+    const json = JSON.stringify(status);
+    expect(status.message).toBe("using ••• with •••");
+    expect(status.authInstructions).toBe("key •••");
+    expect(status.pending).toMatchObject({ kind: "text", message: "Confirm ••• / •••?" });
+    // secret never in any URL; the secret-bearing link and URL are dropped
+    expect(status.links).toEqual([{ url: "https://srv.local/ok", label: "ok •••" }]);
+    expect(status.authUrl).toBe("https://srv.local/b");
+    expect(json).not.toContain(SECRET);
+    expect(openInBrowser).not.toHaveBeenCalledWith(expect.stringContaining(SECRET));
+  });
+
+  it("X6: a non-web authUrl from a package flow is not opened and fails the flow naming the scheme", async () => {
+    const openInBrowser = vi.fn();
+    const fake = createFakeOAuthFlow([
+      { kind: "notify", event: { type: "auth_url", url: "file:///etc/passwd" } },
+      { kind: "hang" },
+    ]);
+    const { started } = start(fake, { packageOwner: "pkg:acme", openInBrowser });
+    await started.settled;
+    const status = toFlowStatus(started.flow);
+    expect(openInBrowser).not.toHaveBeenCalled();
+    expect(status.authUrl).toBeUndefined();
+    expect(status.status).toBe("error");
+    expect(status.error).toContain("file:");
+  });
+
+  it("X7: cancel ends a package flow at once; a later resolve is not written", async () => {
+    const fake = createFakeOAuthFlow([
+      { kind: "wait", ms: 30 },
+      { kind: "resolve" },
+    ]);
+    const { started, writeCredential } = start(fake, { packageOwner: "pkg:acme" });
+    cancelFlow(started.flow);
+    // record finished synchronously, before login settles
+    expect(toFlowStatus(started.flow)).toMatchObject({ status: "error", error: "Cancelled" });
+    await started.settled;
+    expect(writeCredential).not.toHaveBeenCalled();
+    expect(toFlowStatus(started.flow)).toMatchObject({ status: "error", error: "Cancelled" });
+  });
+
+  describe("X8: soft start timeout (package flows)", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+    const slowPrompt = (ms: number) =>
+      createFakeOAuthFlow([
+        { kind: "wait", ms },
+        { kind: "prompt", prompt: { type: "text", message: "Server?" } },
+      ]);
+    const begin = (fake: FakeOAuthFlow) =>
+      beginFlow({
+        provider: "acme-llm",
+        loginFlow: fake,
+        preAnswers: [],
+        writeCredential: async () => {},
+        notifyBridges: () => {},
+        openBrowser: false,
+        packageFlow: { owner: "pkg:acme", startTimeout: "soft" },
+      });
+
+    it("14 s: answers with the prompt", async () => {
+      await loadPiDeviceId();
+      vi.useFakeTimers();
+      const result = begin(slowPrompt(14_000));
+      await vi.advanceTimersByTimeAsync(14_100);
+      const r = await result;
+      expect(r.ok).toBe(true);
+      if (r.ok) expect(toFlowStatus(r.flow).pending).toMatchObject({ kind: "text" });
+    });
+
+    it("16 s: answers at 15 s pending without a prompt; prompt reported later", async () => {
+      await loadPiDeviceId();
+      vi.useFakeTimers();
+      const result = begin(slowPrompt(16_000));
+      await vi.advanceTimersByTimeAsync(15_100);
+      const r = await result;
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      const early = toFlowStatus(r.flow);
+      expect(early.status).toBe("pending");
+      expect(early.pending).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(1_500);
+      expect(toFlowStatus(r.flow).pending).toMatchObject({ kind: "text", message: "Server?" });
+    });
   });
 });

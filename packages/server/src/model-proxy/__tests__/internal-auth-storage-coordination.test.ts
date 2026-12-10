@@ -19,6 +19,8 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { InternalAuthStorage } from "../internal-auth-storage.js";
+import { InternalRegistry } from "../internal-registry.js";
 import { piModelsOver } from "../../__tests__/helpers/pi-models-fixture.js";
 import {
   _setRefreshLockBudgetForTests,
@@ -424,5 +426,66 @@ describe("performance", () => {
     const results = await Promise.all(Array.from({ length: 5 }, () => getAuth()));
     expect(refresh).toHaveBeenCalledTimes(1);
     for (const r of results) expect(r).toBe("shared-a");
+  });
+});
+
+describe("package provider request resolution (D16)", () => {
+  /** A runtime whose `getAuth` resolves `$ACME_API_KEY` like pi does for a config provider. */
+  function fakeRuntime(authFor: (model: any) => any) {
+    const getAuth = vi.fn(async (model: any) => authFor(model));
+    return { getAuth, getProvider: () => undefined };
+  }
+  const acme = { provider: "acme-llm", id: "a1", headers: { "X-M": "m" }, baseUrl: "https://orig" };
+  const applied = () => new Set(["acme-llm"]);
+
+  it("X4: an applied package provider with only an env key authenticates (no 'No credentials')", async () => {
+    const runtime = fakeRuntime(() => ({ auth: { apiKey: "env-key" } }));
+    const storage = new InternalAuthStorage(runtime as never, undefined, undefined, applied);
+    writeAuth({});
+    await expect(storage.getApiKeyAndHeaders(acme)).resolves.toMatchObject({ apiKey: "env-key" });
+    expect(runtime.getAuth).toHaveBeenCalledTimes(1);
+  });
+
+  it("E46: a stored key is used first; a built-in with only an ambient env key is refused and not listed", async () => {
+    const runtime = fakeRuntime((m) => ({ auth: { apiKey: m.provider === "acme-llm" ? "stored-key" : "ambient-key" } }));
+    const storage = new InternalAuthStorage(runtime as never, undefined, undefined, applied);
+    writeAuth({ "acme-llm": { type: "api_key", key: "stored-key" } });
+    await expect(storage.getApiKeyAndHeaders(acme)).resolves.toMatchObject({ apiKey: "stored-key" });
+
+    // built-in `openai`: not an applied package id, OPENAI_API_KEY alone must not route
+    vi.stubEnv("OPENAI_API_KEY", "sk-ambient");
+    try {
+      writeAuth({});
+      const openai = { provider: "openai", id: "gpt-x" };
+      await expect(storage.getApiKeyAndHeaders(openai)).rejects.toThrow(/No credentials for provider "openai"/);
+      expect(runtime.getAuth).toHaveBeenCalledTimes(1); // the stored-key call only
+      const catalogue = {
+        getProviders: () => [{ id: "openai" }],
+        getModels: () => [{ id: "gpt-x", provider: "openai", baseUrl: "https://api.openai.com" }],
+      };
+      const registry = new InternalRegistry(catalogue as never, storage, {
+        readProviders: () => ({}), readModels: () => [], readAuth: () => readAuthJson() as never,
+      });
+      expect(await registry.getAvailable()).toEqual([]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("E47: returned headers are merged over the model's; a returned baseUrl is reported for the request copy", async () => {
+    const runtime = fakeRuntime(() => ({ auth: { apiKey: "k", headers: { "X-A": "1", "X-M": "override" }, baseUrl: "https://b" } }));
+    const storage = new InternalAuthStorage(runtime as never, undefined, undefined, applied);
+    writeAuth({});
+    const res = await storage.getApiKeyAndHeaders(acme);
+    expect(res.headers).toEqual({ "X-M": "override", "X-A": "1" });
+    expect(res.baseUrl).toBe("https://b");
+    expect(acme.baseUrl).toBe("https://orig"); // the registry's model object is never mutated
+  });
+
+  it("an applied package provider the runtime cannot resolve still fails with 'No credentials'", async () => {
+    const runtime = fakeRuntime(() => undefined);
+    const storage = new InternalAuthStorage(runtime as never, undefined, undefined, applied);
+    writeAuth({});
+    await expect(storage.getApiKeyAndHeaders(acme)).rejects.toThrow(/No credentials for provider "acme-llm"/);
   });
 });

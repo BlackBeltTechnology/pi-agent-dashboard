@@ -3,6 +3,7 @@ import { mdiArrowLeft, mdiCheckCircle, mdiChevronRight } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import { type ReactNode, useState } from "react";
 import { useI18n } from "../../../lib/i18n/i18n.js";
+import { writeSetupMemory } from "../../setup/setup-memory.js";
 import { useGetStarted } from "../../setup/useGetStarted.js";
 import type { SharedCatalogue } from "../../setup/useSetupState.js";
 import type { RailItem, RailModel } from "./rail-model.js";
@@ -70,12 +71,15 @@ export function PhoneSettingsList({ model, dirtyPages, search, searching, onOpen
                   <button
                     type="button"
                     data-testid="phone-settings-row-get-started"
-                    onClick={() => onOpen(getStarted.path)}
+                    onClick={() => {
+                      if (getStarted.skipped) writeSetupMemory({ dismissed: false });
+                      onOpen(getStarted.path);
+                    }}
                     className="focus-ring w-full flex items-center gap-3 min-h-[48px] px-3 text-left text-[15px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
                   >
                     <Icon path={mdiCheckCircle} size={0.75} aria-hidden className="shrink-0 text-[var(--severity-info-fg)]" />
-                    <span className="flex-1 truncate">{t("settings.getStarted", undefined, "Get started")}</span>
-                    <SettingsStatusPill tone="info">{`${getStarted.done} of ${getStarted.total}`}</SettingsStatusPill>
+                    <span className="flex-1 truncate">{getStarted.skipped ? t("settings.runSetupAgain", undefined, "Run setup again") : t("settings.getStarted", undefined, "Get started")}</span>
+                    {!getStarted.skipped && <SettingsStatusPill tone="info">{`${getStarted.done} of ${getStarted.total}`}</SettingsStatusPill>}
                     <Icon path={mdiChevronRight} size={0.7} aria-hidden className="shrink-0 text-[var(--text-secondary)]" />
                   </button>
                 </li>

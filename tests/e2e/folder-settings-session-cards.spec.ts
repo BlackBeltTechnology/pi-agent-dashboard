@@ -31,7 +31,7 @@ test.describe("session cards: Settings and Folder settings", () => {
     await ensureGitSession(page);
     await gotoDashboard(page, FOLDER_CARDS);
     await expect(page.getByTestId("cards-override-summary")).toBeVisible({ timeout: 20_000 });
-    await page.getByTestId("card-row-git").getByRole("radio", { name: "Hide" }).click();
+    await page.getByTestId("card-row-git").getByRole("switch", { name: "Git status" }).click();
     await expect(page.getByTestId("cards-override-summary")).toContainText("1 row set in this folder.");
   }
 
@@ -40,7 +40,10 @@ test.describe("session cards: Settings and Folder settings", () => {
     await gotoDashboard(page, FOLDER_CARDS);
     const reset = page.getByTestId("cards-reset");
     await expect(reset).toBeVisible({ timeout: 20_000 });
-    if (await reset.isEnabled()) await reset.click();
+    if (await reset.isEnabled()) {
+      await reset.click();
+      await page.getByTestId("settings-confirm-dialog-confirm").click();
+    }
   });
 
   test("19.149: a folder edit leaves Global On and the chip shows without a reload", async ({ page }) => {

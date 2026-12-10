@@ -71,6 +71,22 @@ export interface OAuthFlow {
   authUrl?: string;
   /** Last `progress` / `info` text. */
   message?: string;
+  /** Sticky `auth_url.instructions`. See change: settings-fixes-r2 (D17). */
+  authInstructions?: string;
+  /** Last `info` links. */
+  links?: { url: string; label?: string }[];
+  /**
+   * Package source that owns this flow (package sign-in only). Its presence
+   * switches on D17 scrubbing, http(s)-only links and immediate cancel.
+   * See change: settings-fixes-r2 (D14, D17).
+   */
+  packageOwner?: string;
+  /** Package flows: every text/secret/manual_code answer (display-scrub values). Server-only. */
+  scrubText: string[];
+  /** Package flows: secret answers only (also scrubbed from URLs). Server-only. */
+  scrubSecret: string[];
+  /** Server-only: record the terminal state now (immediate cancel). */
+  finishNow?: (state: OAuthFlowState, error?: string) => void;
   pending?: OAuthFlowPending;
   error?: string;
   resolveInput?: (value: string) => void;
@@ -117,21 +133,91 @@ export function pendingFlowsFor(provider: string): OAuthFlow[] {
   );
 }
 
+/** Replacement for a submitted answer inside flow-supplied display text. */
+const MASK = "•••";
+
+/** Package flows: replace every submitted answer in a display text. */
+function scrubDisplay(flow: OAuthFlow, text: string): string {
+  if (flow.packageOwner === undefined) return text;
+  let out = text;
+  for (const v of flow.scrubText) if (v.length > 0) out = out.split(v).join(MASK);
+  return out;
+}
+
+/** Package flows: does a URL carry a submitted secret? */
+function carriesSecret(flow: OAuthFlow, url: string): boolean {
+  return flow.packageOwner !== undefined && flow.scrubSecret.some((v) => v.length > 0 && url.includes(v));
+}
+
+/** Only web links are ever opened or rendered for a package flow. */
+function isWebUrl(url: string): boolean {
+  try {
+    const protocol = new URL(url).protocol;
+    return protocol === "http:" || protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+function scrubPending(flow: OAuthFlow, pending: OAuthFlowPending): OAuthFlowPending {
+  if (flow.packageOwner === undefined) return pending;
+  switch (pending.kind) {
+    case "device_code":
+      return {
+        ...pending,
+        verificationUri: carriesSecret(flow, pending.verificationUri)
+          ? scrubSecretIn(flow, pending.verificationUri)
+          : pending.verificationUri,
+      };
+    case "select":
+      return {
+        ...pending,
+        message: scrubDisplay(flow, pending.message),
+        options: pending.options.map((o) => ({
+          ...o,
+          label: scrubDisplay(flow, o.label),
+          ...(o.description === undefined ? {} : { description: scrubDisplay(flow, o.description) }),
+        })),
+      };
+    default:
+      return { ...pending, message: scrubDisplay(flow, pending.message) };
+  }
+}
+
+function scrubSecretIn(flow: OAuthFlow, text: string): string {
+  let out = text;
+  for (const v of flow.scrubSecret) if (v.length > 0) out = out.split(v).join(MASK);
+  return out;
+}
+
+function visibleLinks(flow: OAuthFlow): { url: string; label?: string }[] | undefined {
+  if (flow.links === undefined) return undefined;
+  if (flow.packageOwner === undefined) return flow.links;
+  return flow.links
+    .filter((l) => isWebUrl(l.url) && !carriesSecret(flow, l.url))
+    .map((l) => (l.label === undefined ? { url: l.url } : { url: l.url, label: scrubDisplay(flow, l.label) }));
+}
+
 export function toFlowStatus(flow: OAuthFlow): OAuthFlowStatus {
   const status: OAuthFlowStatus = {
     flowId: flow.id,
     provider: flow.provider,
     status: flow.status,
   };
-  if (flow.authUrl !== undefined) status.authUrl = flow.authUrl;
-  if (flow.message !== undefined) status.message = flow.message;
+  if (flow.authUrl !== undefined && !carriesSecret(flow, flow.authUrl)) status.authUrl = flow.authUrl;
+  if (flow.authInstructions !== undefined) {
+    status.authInstructions = scrubDisplay(flow, flow.authInstructions);
+  }
+  const links = visibleLinks(flow);
+  if (links !== undefined) status.links = links;
+  if (flow.message !== undefined) status.message = scrubDisplay(flow, flow.message);
   // `pending` describes what the client must render or ANSWER next; a
   // non-pending flow has no next step, and a `device_code` pending is
   // render-only, so neither is withheld here.
   if (flow.status === "pending" && flow.pending !== undefined) {
-    status.pending = flow.pending;
+    status.pending = scrubPending(flow, flow.pending);
   }
-  if (flow.error !== undefined) status.error = flow.error;
+  if (flow.error !== undefined) status.error = scrubDisplay(flow, flow.error);
   return status;
 }
 
@@ -144,6 +230,11 @@ export function toFlowStatus(flow: OAuthFlow): OAuthFlowStatus {
 export function cancelFlow(flow: OAuthFlow): void {
   flow.cancelled = true;
   flow.abort.abort();
+  // Package code may ignore its signal: end the record now and discard any
+  // later result. See change: settings-fixes-r2 (D14).
+  if (flow.packageOwner !== undefined && flow.status === "pending") {
+    flow.finishNow?.("error", "Cancelled");
+  }
 }
 
 /**
@@ -205,11 +296,13 @@ function toPending(prompt: LoginPrompt): OAuthFlowPending {
             : { id: o.id, label: o.label, description: o.description },
         ),
       };
+    case "secret":
+      return prompt.placeholder === undefined
+        ? { kind: "secret", message: prompt.message }
+        : { kind: "secret", message: prompt.message, placeholder: prompt.placeholder };
     default:
-      // `secret` is rejected before reaching here; no bundled provider issues
-      // it. Kept total for the type, and reachable only by a pi-ai release
-      // adding a kind, which the flow's rejection surfaces as an error.
-      return { kind: "text", message: prompt.message };
+      // Reachable only by a pi-ai release adding a kind. Kept total for the type.
+      return { kind: "text", message: (prompt as LoginPrompt).message };
   }
 }
 
@@ -264,8 +357,18 @@ function createFlowInteraction(flow: OAuthFlow, hooks: InteractionHooks): LoginI
 
   const notify = (event: LoginEvent): void => {
     if (event.type === "auth_url") {
+      if (flow.packageOwner !== undefined) {
+        if (!isWebUrl(event.url)) {
+          // Never open or show a non-web link; fail the flow naming the scheme.
+          failFlow(flow, `Sign-in link scheme not allowed: ${schemeOf(event.url)}`);
+          return;
+        }
+        if (event.instructions !== undefined) flow.authInstructions = event.instructions;
+        if (carriesSecret(flow, event.url)) return;
+      }
       const first = flow.authUrl === undefined;
       flow.authUrl = event.url;
+      if (event.instructions !== undefined) flow.authInstructions = event.instructions;
       if (first && !flow.cancelled) hooks.openInBrowser?.(event.url);
       hooks.onFirstStep();
       return;
@@ -278,15 +381,12 @@ function createFlowInteraction(flow: OAuthFlow, hooks: InteractionHooks): LoginI
     // progress / info: message only — deliberately NOT a first step, so a
     // leading `progress` cannot end `/start`'s wait with nothing to render.
     flow.message = event.message;
+    if (event.type === "info" && event.links !== undefined) {
+      flow.links = event.links.map((l) => (l.label === undefined ? { url: l.url } : { url: l.url, label: l.label }));
+    }
   };
 
   const prompt = (p: LoginPrompt): Promise<string> => {
-    // `secret` has no bundled provider; rejecting (rather than hanging) is what
-    // lets the flow's own error path close its listener.
-    if (p.type === "secret") {
-      return Promise.reject(new Error(`unsupported prompt: ${p.type}`));
-    }
-
     flow.promptCount += 1;
     const isFirst = flow.promptCount === 1;
 
@@ -296,6 +396,7 @@ function createFlowInteraction(flow: OAuthFlow, hooks: InteractionHooks): LoginI
       const preAnswers = flow.preAnswers;
       flow.preAnswers = [];
       if (p.type === "text" && preAnswers.length > 0) {
+        if (flow.packageOwner !== undefined) recordScrub(flow, p.type, preAnswers[0]);
         return Promise.resolve(preAnswers[0]);
       }
     }
@@ -310,6 +411,7 @@ function createFlowInteraction(flow: OAuthFlow, hooks: InteractionHooks): LoginI
         if (done) return;
         done = true;
         recordSubmitted(flow, value);
+        if (flow.packageOwner !== undefined) recordScrub(flow, p.type, value);
         cleanup();
         resolve(value);
       };
@@ -352,6 +454,28 @@ function createFlowInteraction(flow: OAuthFlow, hooks: InteractionHooks): LoginI
 }
 
 // ── Input echo guard ─────────────────────────────────────────────────────────
+
+/** Package flows: remember a free-text answer for display scrubbing (never a select id). */
+function recordScrub(flow: OAuthFlow, kind: LoginPrompt["type"], value: string): void {
+  if (kind === "select" || value.length === 0) return;
+  flow.scrubText.push(value);
+  if (kind === "secret") flow.scrubSecret.push(value);
+}
+
+function schemeOf(url: string): string {
+  try {
+    return new URL(url).protocol;
+  } catch {
+    return "(unparseable)";
+  }
+}
+
+/** Package flows: end the record with an error now and stop the login. */
+function failFlow(flow: OAuthFlow, message: string): void {
+  flow.cancelled = true;
+  flow.finishNow?.("error", message);
+  flow.abort.abort();
+}
 
 /** Message reported instead of an error that contains submitted input. */
 export const WITHHELD_ERROR_MESSAGE = "Sign-in failed (details withheld: the error echoed submitted input)";
@@ -422,6 +546,12 @@ export interface StartFlowParams {
    * See change: update-pi-core-1-0-adopt-apis.
    */
   getDeviceId?: () => string;
+  /**
+   * Set for package sign-in flows: the package source that owns the flow.
+   * Enables D17 scrubbing, http(s)-only links and immediate cancel.
+   * See change: settings-fixes-r2 (D14, D17).
+   */
+  packageOwner?: string;
 }
 
 let piDeviceIdReader: (() => string) | undefined;
@@ -469,6 +599,9 @@ export function startFlow(params: StartFlowParams): StartedFlow {
     cancelled: false,
     preAnswers: [...params.preAnswers],
     submitted: [],
+    scrubText: [],
+    scrubSecret: [],
+    ...(params.packageOwner === undefined ? {} : { packageOwner: params.packageOwner }),
     promptCount: 0,
     abort: new AbortController(),
     settled,
@@ -487,11 +620,27 @@ export function startFlow(params: StartFlowParams): StartedFlow {
   };
 
   const finish = (status: OAuthFlowState, error?: string): void => {
+    // First terminal state wins (a package flow may already be ended by an
+    // immediate cancel or a rejected link).
+    if (flow.status !== "pending") return;
     flow.status = status;
-    if (error !== undefined) flow.error = withholdEchoedInput(error, flow.submitted);
+    if (error !== undefined) {
+      flow.error = withholdEchoedInput(scrubDisplay(flow, error), flow.submitted);
+    }
+    if (flow.packageOwner !== undefined) {
+      // Freeze the scrubbed display fields before the answers are dropped.
+      const status0 = toFlowStatus(flow);
+      flow.message = status0.message;
+      flow.authInstructions = status0.authInstructions;
+      flow.links = status0.links;
+      if (status0.authUrl === undefined) flow.authUrl = undefined;
+      flow.scrubText = [];
+      flow.scrubSecret = [];
+    }
     flow.submitted = [];
     clearPending(flow);
   };
+  flow.finishNow = finish;
 
   const loginCall = (() => {
     try {

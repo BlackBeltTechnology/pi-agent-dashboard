@@ -86,6 +86,28 @@ describe("AE15: Get started entry in the settings rail", () => {
     await waitFor(() => expect(visited).toContain("/setup?setup=model"));
   });
 
+  it("E78: a skipped setup reads Run setup again (no count pill); activating clears the skip and opens the next step", async () => {
+    connect();
+    window.localStorage.setItem("pi-dashboard.setup.v1", JSON.stringify({ dismissed: true }));
+    await open();
+    const entry = await screen.findByTestId("nav-get-started");
+    await waitFor(() => expect(entry.textContent).toContain("Run setup again"));
+    expect(screen.queryByTestId("nav-get-started-count")).toBeNull();
+    fireEvent.click(entry);
+    await waitFor(() => expect(visited).toContain("/setup?setup=model"));
+    expect(JSON.parse(window.localStorage.getItem("pi-dashboard.setup.v1") as string).dismissed).toBe(false);
+  });
+
+  it("E78: finished setup shows neither entry even when skipped", async () => {
+    connect();
+    server.config.defaultModel = "anthropic/claude-sonnet-5-5";
+    setEnv({ pinned: ["/work/app"] });
+    window.localStorage.setItem("pi-dashboard.setup.v1", JSON.stringify({ dismissed: true }));
+    await open();
+    await waitFor(() => expect(screen.getByTestId("settings-nav-group-models")).toBeTruthy());
+    expect(screen.queryByTestId("nav-get-started")).toBeNull();
+  });
+
   it("is absent once Connect a model, Default model and Project folder are done", async () => {
     connect();
     server.config.defaultModel = "anthropic/claude-sonnet-5-5";
