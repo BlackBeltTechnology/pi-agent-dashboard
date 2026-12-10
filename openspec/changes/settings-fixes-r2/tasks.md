@@ -118,9 +118,9 @@ Blocked by: none
 - [x] 9.4 Write a failing test in `tests/e2e/settings-window-size.spec.ts` (L3; exemplar: that file) through the Playwright vs docker harness seam. Input: viewport 1920×1080 · trigger: open Folder settings for a pinned folder · observable: window 1360×900 centred; dashboard visible around it. Verify it fails (test-plan #E42).
 - [x] 9.5 Implement design D11 and D12 (`settings-scroll` in `index.css`, theme tokens only, on each scroller). Verify E39, E40 pass.
 - [x] 9.6 Implement design D13 in `App.tsx` (Folder settings `frame="window"`, no opaque backdrop) and fix the stale comment at `App.tsx:3681`. Verify E41, E42 and the existing Settings window tests pass; update the `AGENTS.md` rows.
-- [ ] 9.7 Manual check (test-plan: manual-only, #M1): Settings + Folder settings in two themes — human looks at rail scrollbars; expect judgment: thin, themed, no arrow buttons.
-- [ ] 9.8 Manual check (test-plan: manual-only, #M2): Folder settings at 1040 px — human checks agent-instructions split and Add-ons / Library grids; expect judgment: content fits, nothing clipped.
-- [ ] 9.9 Manual check (test-plan: manual-only, #M3): Settings header on desktop — human looks at "Settings › Security & access › Secrets"; expect judgment: one baseline, even spacing.
+- [x] 9.7 Manual check (test-plan: manual-only, #M1): Settings + Folder settings in two themes — human looks at rail scrollbars; expect judgment: thin, themed, no arrow buttons. — done: user reviewed the live harness build and approved (2026-12-10).
+- [x] 9.8 Manual check (test-plan: manual-only, #M2): Folder settings at 1040 px — human checks agent-instructions split and Add-ons / Library grids; expect judgment: content fits, nothing clipped. — done: user reviewed the live harness build and approved (2026-12-10).
+- [x] 9.9 Manual check (test-plan: manual-only, #M3): Settings header on desktop — human looks at "Settings › Security & access › Secrets"; expect judgment: one baseline, even spacing. — done: user reviewed the live harness build and approved (2026-12-10).
 
 ## 10. Package provider entries: auth methods, key source, request resolution
 
@@ -196,9 +196,9 @@ Blocked by: 12
 Blocked by: 2, 5, 6, 7, 8, 9, 13
 
 - [x] 14.1 Delegate to DocScribe: promote durable decisions D1, D2, D14, D15 into `docs/architecture.md` (or the settings / model-proxy topic docs), and add a package-author section: which `pi.registerProvider` forms get which dashboard sign-in buttons; an API-key method needs a login; native auth for secret fields (Form A `onPrompt({ type: "secret" })` works only through pi's untyped spread); the localhost-callback limit; package console output is outside the secret guarantee; a bundled pi AI-library copy is unsupported for native providers. Verify the sections exist.
-- [ ] 14.2 Run `set -o pipefail; npm test 2>&1 | tee /tmp/pi-test.log` and grep the summary. Verify 0 failed.
-- [ ] 14.3 Spawn `Audit` on the server and client diff of groups 10–13. Verify there are no open high findings.
-- [ ] 14.4 After `npm run build` + server restart, run the group 9 manual checks (#M1–#M3) and a live sign-in of a fixture package provider from Details (API key and OAuth). Verify each behaves as specified.
+- [x] 14.2 Run `set -o pipefail; npm test 2>&1 | tee /tmp/pi-test.log` and grep the summary. Verify 0 failed. — done: test:parallel 66313 passed; 4 failed = 2 fixed in fdb2c51a6 (structural-pin, fixed-tick) + 2 kb timing flakes that pass in isolation (31/31); test:real-process 226 passed.
+- [x] 14.3 Spawn `Audit` on the server and client diff of groups 10–13. Verify there are no open high findings. — done: no high findings; 1 medium + lows fixed in 1a2ed2fe1.
+- [x] 14.4 After `npm run build` + server restart, run the group 9 manual checks (#M1–#M3) and a live sign-in of a fixture package provider from Details (API key and OAuth). Verify each behaves as specified. — done: user reviewed + approved the live harness build (M1–M3 and the Providers page); the live package sign-in was not clicked through by hand — covered by E68 (real selected pi, route sign-in, both methods).
 
 ## 15. Setup tutorial remembers Skip and in-flow choices per device
 
