@@ -139,7 +139,7 @@ Blocked by: none
 
 Blocked by: 7
 
-- [ ] 8.1 Run the mockup loop (`frontend-mockup-loop-dashboard` skill) for the Settings ▸ Resources ▸ Skill search section. It shows the switch, pinned chips with a free-name input, the hint switch, the DEFAULT badges, the new-sessions notice, the precedence notice and the server-env override notice, and an error state for 409. Verify the mock is accepted in its `decision.json` and lives under this change's `mockups/`.
+- [x] 8.1 Finish the mockup loop for Settings ▸ Library ▸ Skill search: the mock `mockups/2026-12-10-skill-search-settings` and `mockups/ui-plan.md` exist (switch, hint switch, pinned chips with the APG combobox and free names, DEFAULT/Changed pills, scope / env / not-installed / corrupt / scan-failed states, phone). Load budget raised to 1,200 requests; accepted with `mock-decide` (`decision.json` `accepted`). Dark theme still to check by eye during implementation.
 - [ ] 8.2 Write failing jsdom tests `src/client/__tests__/SkillSearchSettings.test.tsx` (seam: `SkillSearchSettings` component). Cover:
   - DEFAULT badge and built-in pins when unset
   - discovered skills offered with descriptions
