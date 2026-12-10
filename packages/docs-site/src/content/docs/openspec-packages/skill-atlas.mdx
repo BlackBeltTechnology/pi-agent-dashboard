@@ -1,0 +1,39 @@
+---
+title: "Skill atlas"
+description: "See how your skills relate to each other as a graph, a set of cards or a list of links."
+---
+
+import Frame from '../../../components/Frame.astro';
+
+## What it does
+
+Skills are reusable instructions that agents can load. The Skill Atlas shows every skill pi can load and how they connect, so you can see which skills refer to each other, which come from the same package and which use the same tool. It updates by itself when skills change.
+
+## Open the atlas
+
+<Frame name="skill-atlas-entry" alt="The Skill Atlas card on the Skills tab of the Library, with an Open atlas button" />
+
+1. Open **Settings** and choose **Library** in the **Extend** group. Stay on the **Skills** tab.
+2. The **Skill Atlas** card summarises how many skills and links there are and which skills are most connected. Press **Open atlas →**.
+
+<Frame name="skill-atlas-global" alt="The global Skill Atlas with the Global scope badge and a graph of five skills" />
+
+## How to use it
+
+1. The header shows the scope, for example "Global", and how many skills and links there are.
+2. Pick a view: **Graph**, **Cards** or **Links**. The links view is the same information as a table.
+3. Use the **Relations** checkboxes (**references**, **same package**, **shares a tool**) and the **Origin** checkboxes (**Global**, **Package**) to filter. Type in **Search skills…** to find one.
+4. Click a skill in the graph, a card or the table to see what it connects to in the panel on the right.
+5. Use the zoom buttons at the bottom right to zoom in, out or fit everything.
+
+## The atlas of one folder
+
+An atlas can also be shown for a single folder. It adds that folder's own skills, with a third origin, **Project**, and a header such as "Project · sample-git". This version is not linked from the Library or the folder menu in the current release.
+
+<Frame name="skill-atlas-folder" alt="The Skill Atlas for a folder showing a graph of five skills with their relations and the Project origin filter" />
+
+## Good to know
+
+- The status at the top right, for example "Up to date", tells you the atlas is current.
+- A project skill hides a global one with the same name.
+- Skills that are switched off do not appear.

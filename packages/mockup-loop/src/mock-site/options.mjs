@@ -13,10 +13,18 @@
  *   launcher?: string,
  *   config?: string,
  *   redact?: string[],
+ *   budget?: LoadBudget,
  * }} MockSiteUserOptions
+ * @typedef {{ requests: number, ms: number }} LoadBudget
  */
 
-const KEYS = new Set(["title", "themes", "app", "aliases", "launcher", "config", "redact"]);
+const KEYS = new Set(["title", "themes", "app", "aliases", "launcher", "config", "redact", "budget"]);
+/** Load budget per measured document (`mock-check`). See change: mock-site-load-budget (D4). */
+export const DEFAULT_BUDGET = Object.freeze({ requests: 700, ms: 3000 });
+/** The budget a mock is checked against. @param {MockSiteUserOptions} o @returns {LoadBudget} */
+export const budgetOf = (o) => o.budget ?? { ...DEFAULT_BUDGET };
+/** @param {unknown} v */
+const posInt = (v) => typeof v === "number" && Number.isInteger(v) && v > 0;
 /** Keys that only make sense in a build config: refused with the "not a build config" message. */
 const BUILD_KEYS = new Set(["plugins", "resolve", "server", "build", "css", "define", "optimizeDeps", "root", "publicDir", "esbuild"]);
 
@@ -41,5 +49,10 @@ export function validateOptions(o, file) {
     throw new Error(`mock option "aliases" must map strings to paths: ${file}`);
   if (r.themes !== undefined && !Array.isArray(r.themes)) throw new Error(`mock option "themes" must be an array: ${file}`);
   if (r.redact !== undefined && (!Array.isArray(r.redact) || r.redact.some((v) => typeof v !== "string"))) throw new Error(`mock option "redact" must be a string array: ${file}`);
+  if (r.budget !== undefined) {
+    const b = /** @type {Record<string, unknown>} */ (r.budget);
+    if (!b || typeof b !== "object" || Array.isArray(b) || Object.keys(b).some((k) => k !== "requests" && k !== "ms") || !posInt(b.requests) || !posInt(b.ms))
+      throw new Error(`mock option "budget" must be { requests, ms } with positive integers: ${file}`);
+  }
   return /** @type {MockSiteUserOptions} */ (o);
 }

@@ -2,7 +2,14 @@
 /**
  * Seed the DEDICATED capture harness with synthetic fixtures only.
  *
- *   node packages/docs-site/capture/seed.mjs --port <dashboardPort>
+ *   node packages/docs-site/capture/seed.mjs --port <dashboardPort> [--profile <id>]
+ *
+ * PROFILES (change: add-public-docs-animated-tutorials, design D3):
+ *   default            the 5 fixture sessions, sample-git, board and plugin surfaces (below)
+ *   plugin:<package>   same as default; the plugin's boot-time env was applied by the launcher
+ *   first-run          no sessions, pins or workspaces; auth kept; display prefs seeded so the
+ *                      first-launch modal stays closed; preferences rewrite + /api/restart
+ *   first-run-project  first-run plus one created, pinned project (~/Projects/hello-project)
  *
  * ORDER (live container, never `docker restart` — test-entrypoint.sh rebuilds
  * /fixtures and the pi state on every container boot):
@@ -33,12 +40,20 @@ const portArg = process.argv.indexOf("--port");
 const PORT = portArg === -1 ? process.env.PW_E2E_PORT : process.argv[portArg + 1];
 if (!PORT) throw new Error("seed: --port <dashboardPort> is required");
 
+const profArg = process.argv.indexOf("--profile");
+const PROFILE = profArg === -1 ? "default" : process.argv[profArg + 1];
+if (!["default", "first-run", "first-run-project"].includes(PROFILE) && !PROFILE.startsWith("plugin:")) {
+  throw new Error(`seed: unknown --profile ${PROFILE}`);
+}
+const FIRST_RUN = PROFILE === "first-run" || PROFILE === "first-run-project";
+
 const FIX = "/fixtures/sample-git";
 const STORE = "/home/pi/.pi/agent/sessions";
 const SESSION_DIR = `${STORE}/--fixtures-sample-git--`;
 const DAY = 24 * 60 * 60 * 1000;
 
 const manifest = JSON.parse(readFileSync(join(HERE, "fixtures", "manifest.json"), "utf8"));
+// anchor: seedMtimes() below also covers first-run profiles so every profile writes capture/.harness/anchor.json.
 // One tested source for the anchor + per-session mtimes (lib.ts, E20).
 const { seedMtimes } = await import(join(HERE, "lib.ts"));
 const { anchor, mtimes } = seedMtimes(Object.fromEntries(manifest.sessions.map((s) => [s.id, s.ageMs])), new Date());
@@ -60,6 +75,55 @@ if (!ready) throw new Error(`seed: harness on port ${PORT} never became healthy`
 const sh = (script, opts = {}) => execFileSync("docker", ["exec", ...(opts.input ? ["-i"] : []), C, "sh", "-lc", script], {
   encoding: "utf8", stdio: opts.input ? ["pipe", "pipe", "inherit"] : ["ignore", "pipe", "inherit"], ...opts,
 });
+
+// The e2e harness ships three deliberately broken/needy fixture plugins ("E2E Broken", …) that would show up in
+// every plugin list frame. Remove them before the restart below picks the plugin set up.
+sh("rm -rf /home/pi/.pi/dashboard/plugins/e2e-broken /home/pi/.pi/dashboard/plugins/e2e-needs-req /home/pi/.pi/dashboard/plugins/e2e-dependent");
+
+// ── first-run profiles: empty store, no pins/workspaces, display prefs seeded ──
+
+async function restartServer() {
+  await fetch(`http://127.0.0.1:${PORT}/api/restart`, { method: "POST" }).catch(() => {});
+  let healthy = false;
+  for (let i = 0; i < 60 && !healthy; i++) {
+    await new Promise((r) => setTimeout(r, 2000));
+    healthy = await fetch(`http://127.0.0.1:${PORT}/api/health`).then((r) => r.ok).catch(() => false);
+  }
+  if (!healthy) throw new Error("seed: server did not come back healthy after /api/restart");
+}
+
+function writeAnchor() {
+  mkdirSync(join(HERE, ".harness"), { recursive: true });
+  writeFileSync(join(HERE, ".harness", "anchor.json"), `${JSON.stringify({ anchor })}\n`);
+}
+
+if (FIRST_RUN) {
+  const PREFS = "/home/pi/.pi/dashboard/preferences.json";
+  const PROJECT = "/home/pi/Projects/hello-project";
+  console.log(`==> profile ${PROFILE}: empty session store, no pins or workspaces`);
+  sh(`rm -rf ${STORE}/* && mkdir -p ${STORE}`);
+  const pins = PROFILE === "first-run-project" ? [PROJECT] : [];
+  if (pins.length) {
+    sh(`mkdir -p ${PROJECT} && chown -R pi:pi /home/pi/Projects`);
+    // pi blocks on its interactive "Trust project folder?" prompt in an untrusted folder, so a headless
+    // session there never registers. Pre-trust it the way docker/test-entrypoint.sh pre-trusts fixtures.
+    const trustJs = `const fs=require("fs");const p="/home/pi/.pi/agent/trust.json";let d={};try{d=JSON.parse(fs.readFileSync(p,"utf8"))}catch{}d[${JSON.stringify(PROJECT)}]=true;fs.mkdirSync("/home/pi/.pi/agent",{recursive:true});fs.writeFileSync(p,JSON.stringify(d,null,2)+"\\n")`;
+    sh(`node -e '${trustJs}' && chown pi:pi /home/pi/.pi/agent/trust.json`);
+  }
+  // `pinSeeded` stops the server re-deriving pins from sessions at load. Auth/config are untouched.
+  const prefs = JSON.stringify({ pinnedDirectories: pins, workspaces: [], pinSeeded: true });
+  sh(`cat > ${PREFS} && chown pi:pi ${PREFS}`, { input: `${prefs}\n` });
+  console.log("==> restarting the server process");
+  await restartServer();
+  // Seed the display prefs the first-launch modal would otherwise ask for (standard preset = server defaults).
+  const patched = await fetch(`http://127.0.0.1:${PORT}/api/preferences/display`, {
+    method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ tokenStatsBar: true }),
+  }).then((r) => r.ok).catch(() => false);
+  if (!patched) throw new Error("seed: could not seed display prefs (PATCH /api/preferences/display)");
+  writeAnchor();
+  console.log("seed complete");
+  process.exit(0);
+}
 
 // ── 1. sessions ─────────────────────────────────────────────────────────
 
@@ -142,14 +206,7 @@ sh(`cd ${FIX} && printf '\\n## Development\\n\\nRun \`npm test\` before pushing.
 // ── 5. restart the server process ───────────────────────────────────────
 
 console.log("==> restarting the server process");
-await fetch(`http://127.0.0.1:${PORT}/api/restart`, { method: "POST" }).catch(() => {});
-let healthy = false;
-for (let i = 0; i < 60 && !healthy; i++) {
-  await new Promise((r) => setTimeout(r, 2000));
-  healthy = await fetch(`http://127.0.0.1:${PORT}/api/health`).then((r) => r.ok).catch(() => false);
-}
-if (!healthy) throw new Error("seed: server did not come back healthy after /api/restart");
+await restartServer();
 
-mkdirSync(join(HERE, ".harness"), { recursive: true });
-writeFileSync(join(HERE, ".harness", "anchor.json"), `${JSON.stringify({ anchor })}\n`);
+writeAnchor();
 console.log("seed complete");

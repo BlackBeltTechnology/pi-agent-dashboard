@@ -422,3 +422,31 @@ describe("late event-type owners (6.18)", () => {
     expect(regroupAllSessionStates(m, [{ ownerId: "x", displayName: "X", eventTypes: ["quota_*"] }])).toBe(m);
   });
 });
+
+// See change: redesign-kb-folder-page-and-stale-resolver (task 2.1): runtime plugins can claim folder-settings-page.
+describe("folder-settings-page claims", () => {
+  it("registers label, description, icon and the badge component like the generated registry", async () => {
+    const url = `/plugin-assets/ext/${SHA1}/client.js`;
+    const Page = () => null;
+    const Pill = () => null;
+    const { d } = deps({
+      listing: [listingEntry({ id: "ext", claims: [{ slot: "folder-settings-page", component: "Page", label: "Ext", description: "Desc", icon: "M0", badgeComponent: "Pill" }] })],
+      modules: { [url]: { Page, Pill } },
+    });
+    await loadRuntimePlugins(d);
+    const [c] = registry.getClaims("folder-settings-page");
+    expect(c).toMatchObject({ pluginId: "ext", label: "Ext", description: "Desc", icon: "M0", badgeComponentName: "Pill", BadgeComponent: Pill });
+  });
+
+  it("a badgeComponent the entry does not export refuses the plugin (nothing registered)", async () => {
+    const url = `/plugin-assets/ext/${SHA1}/client.js`;
+    const { d } = deps({
+      listing: [listingEntry({ id: "ext", claims: [{ slot: "folder-settings-page", component: "Page", label: "Ext", badgeComponent: "Missing" }] })],
+      modules: { [url]: { Page: () => null } },
+    });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    await loadRuntimePlugins(d);
+    expect(registry.getClaims("folder-settings-page")).toHaveLength(0);
+  });
+});

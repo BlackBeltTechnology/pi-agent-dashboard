@@ -9,10 +9,11 @@ import { createReadStream, existsSync, statSync } from "node:fs";
  * See change: add-end-user-docs.
  */
 import { createServer } from "node:http";
-import { dirname, extname, join, normalize, sep } from "node:path";
+import { dirname, extname, join, normalize, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const DIST = join(dirname(fileURLToPath(import.meta.url)), "..", "dist");
+// DOCS_DIST serves another built dist (the Playwright fixture site) instead of the package dist.
+const DIST = process.env.DOCS_DIST ? resolve(process.env.DOCS_DIST) : join(dirname(fileURLToPath(import.meta.url)), "..", "dist");
 const PORT = Number(process.argv[2] ?? 4329);
 const TYPES = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css",

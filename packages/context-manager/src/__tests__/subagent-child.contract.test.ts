@@ -1,7 +1,7 @@
 // A real producer child (test-plan #E47, K3): the REAL `pi-dashboard-subagents` 0.9.0 in a real parent
 // `AgentSession` with the kernel and kb-extension, and a faux child model that calls `context_search` once and
-// replies. The parent calls the producer's `Agent` tool once. The child's loaded extensions register no
-// `turn_end` / `agent_end` / `agent_before_settle` / `agent_settled` handler; its kernel is `active`, its model
+// replies. The parent calls the producer's `Agent` tool once. The child's kernel is `active` (it now also
+// subscribes to the settlement hooks, B4; with no consumer bound they dispatch nothing), its model
 // request carries the `context` section and its `context_search` returns hits; the agent call ends
 // `isError:false`; the parent's guard (a pause of 3 set before the child ran) and docs search are unaffected.
 // The kernel and kb-extension reach the child through one discovered extension (the producer's child loads what
@@ -9,7 +9,7 @@
 // Skipped (visibly, with the reason in the title) when the package is absent or older than 0.9.0.
 // Harness: packages/agent-teams-plugin/src/__tests__/harness/subagents-live.ts, used as
 // packages/agent-teams-plugin/src/bridge/__tests__/inproc-child-guards.test.ts uses it.
-// See change: context-manager-kernel (task 9.9h).
+// See change: context-manager-kernel (task 9.9h); context-manager-blackhole-fork (task 2.9: the no-settlement-hook assertion is dropped, B4 subscribes to them).
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { detectLiveUpstream, startLiveLead } from "../../../agent-teams-plugin/src/__tests__/harness/subagents-live.js";
 import kbExtension from "../../../kb-extension/src/extension.js";
@@ -23,7 +23,6 @@ import { body } from "./helpers/lessons-rig.js";
 const upstream = await detectLiveUpstream();
 const env = useKernelEnv();
 const HUB = Symbol.for("cm-test.shim");
-const SETTLEMENT = ["turn_end", "agent_end", "agent_before_settle", "agent_settled"];
 
 afterEach(() => {
   delete (globalThis as Record<symbol, unknown>)[REGISTRY_KEY];
@@ -38,7 +37,7 @@ interface Load {
 describe.skipIf(!upstream.live)(`E47: a real pi-dashboard-subagents child ${upstream.live ? "" : `(SKIPPED: ${upstream.reason})`}`, () => {
   vi.setConfig({ testTimeout: 60_000 });
 
-  it("the child's kernel is active with the context section and a working context_search; no settlement hook; the parent's guard and docs search are unaffected", async () => {
+  it("the child's kernel is active with the context section and a working context_search; the parent's guard and docs search are unaffected", async () => {
     const loads: Load[] = [];
     const kernel = createKernel({ loadCwd: env.loadDir });
     (globalThis as Record<symbol, unknown>)[HUB] = {
@@ -54,7 +53,7 @@ describe.skipIf(!upstream.live)(`E47: a real pi-dashboard-subagents child ${upst
         });
         // a producer child is created without `bindExtensions`: it never fires `session_start`, so any hook names its session
         for (const ev of ["session_start", "before_agent_start", "tool_call"]) pi.on(ev, (_e: unknown, ctx: { sessionManager: object }) => void (rec.sessionManager ??= ctx.sessionManager));
-        kernel(proxy as never);
+        void kernel(proxy as never);
         kbExtension(proxy as never);
       },
     };
@@ -93,7 +92,6 @@ describe.skipIf(!upstream.live)(`E47: a real pi-dashboard-subagents child ${upst
       const [parent, child] = loads;
       expect(child.sessionManager).toBeDefined();
       expect(child.sessionManager).not.toBe(parent.sessionManager);
-      for (const load of loads) for (const hook of SETTLEMENT) expect(load.events, hook).not.toContain(hook);
       expect(child.events).toContain("before_agent_start"); // the loaded extensions really registered their hooks
       expect(getSessionState(child.sessionManager as object)).toBe("active");
 

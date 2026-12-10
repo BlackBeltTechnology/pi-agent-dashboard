@@ -1,0 +1,27 @@
+---
+title: "Tool calls, changes & links"
+description: "See what the agent did step by step, which files it changed, and open the links it prints."
+---
+
+import Frame from '../../../components/Frame.astro';
+
+## What it does
+
+An agent does its work through small steps: it reads a file, runs a command, edits some code. The chat does not bury your conversation under them. A run of steps is folded into one line such as **2 tool calls**, with a tick when they succeeded, a count per kind of step and how long they took. When an agent repeats the exact same step many times, it shows once with a **×N** badge.
+
+<Frame name="tool-call-group-open" alt="A group of two tool calls opened in the chat, listing the command that was run and the file that was read" />
+
+## How to use it
+
+1. Find a folded line such as **2 tool calls** between your message and the answer.
+2. Click it to list the steps. Click it again to fold it.
+3. Click a single step to see its full input and output.
+4. When a turn changed files, a small table appears after it. Each row shows the file, how many lines were added and removed, and a button to open the file. The header adds up the lot, for example `+12 −3 · 2 files`.
+5. For all changes of a session at once, use the **Changed Files** button in the top bar.
+6. Click a web address or a file name in the agent's answer or in a step's output to open it. Files open in the editor next to the chat, and web pages open in a preview.
+
+## Good to know
+
+- A small change table stays open. A big one, with 8 files or more, starts folded. Once you open or fold it yourself, it stays the way you left it.
+- You can switch the change table off in the chat display settings.
+- Long conversations stay smooth. Only the part of the chat you can see is drawn, so a session with thousands of messages scrolls as easily as a short one.

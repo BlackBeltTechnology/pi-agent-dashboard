@@ -8,8 +8,9 @@ import type {
   PluginIntentsMessage,
 } from "./dashboard-plugin/intent-types.js";
 import type { PluginStatus } from "./dashboard-plugin/plugin-status.js";
+import type { PackageProvidersChangedMessage } from "./package-providers.js";
 import type { DisplayPrefs, PartialDisplayPrefs } from "./display-prefs.js";
-import type { AutoNameOutcome, BtwCommandFields, BtwDeltaMessage, BtwStateMessage, NotifyLevel } from "./protocol.js";
+import type { AutoNameOutcome, BtwCommandFields, BtwDeltaMessage, BtwStateMessage, ContextBreakdownMessage, NotifyLevel } from "./protocol.js";
 import type { QuestionsUpdateMessage } from "./question-types.js";
 import type { ThinkingLevel } from "./role-schema.js";
 import type { GroupByMode, LaneId } from "./session-group-by.js";
@@ -1347,7 +1348,11 @@ export type BtwStateBrowserMessage = BtwStateMessage;
 /** Server → browser: one side-thread answer delta. */
 export type BtwDeltaBrowserMessage = BtwDeltaMessage;
 
+/** Server → browser: context breakdown (session-scoped, never stored). */
+export type ContextBreakdownBrowserMessage = ContextBreakdownMessage;
+
 export type ServerToBrowserMessage =
+  | ContextBreakdownBrowserMessage
   | BtwStateBrowserMessage
   | BtwDeltaBrowserMessage
   | SudoCredentialRequestBrowserMessage
@@ -1410,6 +1415,7 @@ export type ServerToBrowserMessage =
   | SessionStateResetMessage
   | PackageProgressMessage
   | PackageOperationCompleteMessage
+  | PackageProvidersChangedMessage
   | PiCoreUpdateProgressMessage
   | PiCoreUpdateCompleteMessage
   | RuntimeUpdateMessage

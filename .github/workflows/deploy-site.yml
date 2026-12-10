@@ -47,18 +47,19 @@ jobs:
       run:
         working-directory: site
     steps:
-      # Docs screenshots are Git LFS objects. Check out pointers only, then
-      # hydrate just the screenshot tree. No actions/cache here: this job is
+      # Docs frames (recorded HTML) are Git LFS objects. Check out pointers only,
+      # then hydrate just the frame tree. No actions/cache here: this job is
       # release-privileged (pages/id-token), and restoring a cache into it is a
-      # poisoning path (workflow-token-cache-contract). check-shots.mjs below
-      # fails on any un-hydrated pointer. See change: add-end-user-docs.
+      # poisoning path (workflow-token-cache-contract). check-frames.mjs below
+      # fails on any un-hydrated pointer, leaked value or over-budget frame.
+      # See changes: add-end-user-docs, add-public-docs-animated-tutorials.
       - uses: actions/checkout@v4
         with:
           lfs: false
 
-      - name: Hydrate docs screenshots
+      - name: Hydrate docs frames
         working-directory: .
-        run: git lfs pull --include "packages/docs-site/public/screenshots/**"
+        run: git lfs pull --include "packages/docs-site/frames/**"
 
       - uses: actions/setup-node@v4
         with:
@@ -103,16 +104,27 @@ jobs:
 
       # End-user docs (packages/docs-site, Astro + Starlight sidecar). The
       # landing page stays framework-free; the docs build lands at /docs/ the
-      # same way the shell lands at /app/. `build` runs astro + the CSP check;
-      # check-shots verifies every screenshot is a real, in-budget PNG.
-      # See change: add-end-user-docs.
+      # same way the shell lands at /app/. check-frames runs BEFORE the build:
+      # it verifies every recorded frame is real (not an LFS pointer), in budget,
+      # free of leaked values and carries its own script-free CSP. `build` runs
+      # astro, copies frames/ to dist/frames/ and runs the CSP check.
+      # See changes: add-end-user-docs, add-public-docs-animated-tutorials.
+      - name: Check docs frames
+        working-directory: packages/docs-site
+        run: node scripts/check-frames.mjs
+
       - name: Build end-user docs
         working-directory: packages/docs-site
         run: pnpm run build
 
-      - name: Check docs screenshots
+      # Reports user-facing screens/features the docs registry does not cover.
+      # Never blocks the deploy: gaps are a to-do list, not a release gate.
+      # Needs the root `tsx` (imports the TS registry). See change:
+      # add-public-docs-animated-tutorials (design D4).
+      - name: Check docs inventory
         working-directory: packages/docs-site
-        run: node scripts/check-shots.mjs
+        run: pnpm run check-inventory
+        continue-on-error: true
 
       - name: Copy docs into site artifact under /docs
         working-directory: .

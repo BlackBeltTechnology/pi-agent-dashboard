@@ -1,0 +1,28 @@
+---
+title: "Desktop app: tray, updates & remote dashboards"
+description: "What the native PI Dashboard app adds: a tray icon, update prompts, a built-in health check and a way to use another dashboard."
+---
+
+## What it does
+
+The desktop app for macOS, Windows and Linux runs the dashboard in its own window and brings what it needs with it, so you do not have to install Node yourself. When it starts you see a small splash screen with progress messages, and on a first run a short setup guide. These pages describe the native extras; the app itself cannot be shown in the browser, so there are no pictures here.
+
+## What you get
+
+- **Tray icon.** A PI Dashboard icon in the menu bar or system tray. Click it to show the window. Its menu offers **Show**, **Quit** and a server item that reads **Start server**, **Restart server** or **Server managed externally**, depending on who runs the dashboard server. On macOS, closing the window keeps the app running in the tray.
+- **Remembers your window.** Size, position and maximised state are restored on the next launch, and a window left off-screen is brought back.
+- **Updates you control.** The app checks for a new version a minute after it starts and then once a day. It asks before downloading, and again before restarting to apply it. **Check for Updates…** in the app menu does it on demand.
+- **Built-in Doctor.** **Doctor…** in the app menu opens a window with a health report: versions, the bundled runtime, the server, the tunnel and setup checks, each marked OK, warning or error.
+- **Links open in your browser.** External links go to your normal browser rather than a second app window.
+
+## Use another dashboard
+
+The app can show a dashboard running somewhere else, such as another computer or a Docker container.
+
+1. Open **Connect to Remote Dashboard…** from the app menu.
+2. Pick a **Paired** server, a **Discovered** one found on your network, type an address under **Enter a URL**, or reuse an entry under **Recent remote dashboards**.
+3. For a server you have not paired with, the app asks for access and shows a code to confirm on the other machine.
+4. Choose **Open** or **Open in window** to see it in its own window while your local dashboard keeps running, or **Use as remote dashboard** to make the whole app use it; the app restarts to switch.
+5. Choose **Use Local Dashboard** in the menu to go back.
+
+See also [Switch servers](../switch-servers/) and [Remote access](../../mobile-sharing-settings/remote-access-dialog/).

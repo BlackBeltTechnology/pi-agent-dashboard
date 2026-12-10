@@ -33,6 +33,22 @@ describe("./sdk folder codec", () => {
   });
 });
 
+// See change: redesign-kb-folder-page-and-stale-resolver (test-plan #E31).
+describe("./sdk folderSettingsHref", () => {
+  it("ends with /settings/addon/<pluginId> and its folder segment round-trips", () => {
+    const cwd = "/Users/robson/My Project";
+    const href = sdk.folderSettingsHref(cwd, "kb");
+    expect(href.endsWith("/settings/addon/kb")).toBe(true);
+    const m = /^\/folder\/([^/]+)\/settings\/addon\/kb$/.exec(href);
+    expect(m).not.toBeNull();
+    expect(sdk.decodeFolderPath(m![1])).toBe(cwd);
+  });
+
+  it("encodes the plugin id as one path segment", () => {
+    expect(sdk.folderSettingsHref("/x", "a/b c")).toMatch(/\/settings\/addon\/a%2Fb%20c$/);
+  });
+});
+
 describe("./sdk surface", () => {
   it("exports the pure helpers and constants", () => {
     expect(sdk.satisfiesHostApiRange("1.2.0", "^1.0.0")).toBe(true);

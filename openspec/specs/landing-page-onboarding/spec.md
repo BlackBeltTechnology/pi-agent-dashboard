@@ -7,9 +7,9 @@ First-run onboarding surface rendered in the dashboard's main content pane whene
 ## Requirements
 
 ### Requirement: Providers-ready detection
-The client SHALL provide a `useProvidersReady()` hook that observes BOTH `/api/providers` (OpenAI-style baseUrl+apiKey config entries) AND `/api/provider-auth/status` (pi OAuth / API-key credentials stored in `~/.pi/agent/auth.json`) and returns `{ ready, count, loading }`. `ready` SHALL be `true` if either source has at least one authenticated/keyed entry; `count` SHALL be the sum across both sources. The hook SHALL refetch on initial mount, on window `focus`, and on `provider-auth-event` custom events. When one endpoint fails, the hook SHALL still derive readiness from the other.
+The client SHALL provide a `useProvidersReady()` hook that observes BOTH `/api/providers` (OpenAI-style baseUrl+apiKey config entries) AND `/api/provider-auth/status` (pi OAuth / API-key credentials stored in `~/.pi/agent/auth.json`) AND `/api/package-providers` (package providers whose credential is stored in `auth.json`, `storedCredential: true`; see `package-provider-loading`) and returns `{ ready, count, loading }`. `ready` SHALL be `true` if any source has at least one authenticated/keyed entry; `count` SHALL be the sum across all three sources. The hook SHALL refetch on initial mount, on window `focus`, and on `provider-auth-event` custom events. When an endpoint fails, the hook SHALL still derive readiness from the others.
 
-The client SHALL dispatch a `provider-auth-event` on `window` after each credential write that succeeds, covering the API-key save, the API-key removal, the OAuth sign-in completion, the OAuth sign-out, the device-code completion, and each custom-provider write (the single-provider create, update, and delete, and the retained whole-map write). Writes that DECREASE the credential count SHALL dispatch on the same terms as writes that increase it.
+The client SHALL dispatch a `provider-auth-event` on `window` after each credential write that succeeds, covering the API-key save (including Add key on a package provider), the API-key removal and the OAuth sign-out (including from a package provider's Details), the OAuth sign-in completion, the device-code completion, and each custom-provider write (the single-provider create, update, and delete, and the retained whole-map write). Writes that DECREASE the credential count SHALL dispatch on the same terms as writes that increase it.
 
 The readiness hook continues to derive readiness from `authenticated`. It SHALL NOT be rewired onto the credential-status `configured` field by this contract; its under-count of environment-credentialed providers is pre-existing and is changed, if at all, by its own change.
 
@@ -137,6 +137,12 @@ An authentication flow started from the Add-provider dialog is **in** scope even
 - **WHEN** a credential-save path dispatches `provider-auth-event`
 - **AND** no `focus` event is fired
 - **THEN** the hook SHALL refetch both endpoints and report `ready=true`
+
+#### Scenario: Ready is true when only a package provider holds a stored credential
+- **GIVEN** `/api/providers` returns no keyed entries and `/api/provider-auth/status` returns an empty array
+- **AND** `/api/package-providers` lists `acme-llm` with `storedCredential: true`
+- **WHEN** `useProvidersReady()` resolves
+- **THEN** it SHALL return `ready=true` and `count=1`
 
 ### Requirement: Start page shows the setup while setup is unfinished
 While setup is unfinished (and not skipped in the current visit), the start page in the main content pane SHALL keep the full dashboard around it (sidebar stays; not full-screen) and SHALL show the greeting (π, "Welcome to pi-dashboard", "A few quick steps to get your first session running.") followed by the same setup flow as `/setup`, opened at the first unfinished step.

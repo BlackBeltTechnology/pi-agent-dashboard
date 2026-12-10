@@ -1,15 +1,16 @@
 /**
  * Folder settings surface (was "Directory Settings"): `/folder/:cwd/settings/:page?/:sub?`. Titled
  * "Folder settings" with the folder's leaf name (full path in `title`) and "in <parent path>"; a rail
- * of exactly Add-ons, Library, Session cards, Agent instructions, Folder access; the page modules are
+ * of exactly Add-ons, Library, Session cards, Agent instructions, Folder access (plus the group "Add-on settings" when a plugin claims `folder-settings-page`); the page modules are
  * the same ones Settings renders (Session cards via `FolderScopeProvider`). Retired Directory Settings
  * ids (`instructions`, `cards`, `skills`, ...) `replace`-navigate to their new home.
  * See change: redesign-settings-ux-and-onboarding (tasks 16.1, 16.4);
  * directory-settings-page-and-scoped-md-editing, resources-card-tabs (history).
  */
 
+import { FolderSettingsPageBadgeSlot, useFolderSettingsPages } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import type { GroupByMode, GroupByPrefs } from "@blackbelt-technology/pi-dashboard-shared/session-group-by.js";
-import { mdiArrowLeft, mdiBookOpenPageVariant, mdiCardTextOutline, mdiFileDocumentEditOutline, mdiFolderLockOpen, mdiFolderOutline, mdiPackageVariant } from "@mdi/js";
+import { mdiArrowLeft, mdiBookOpenPageVariant, mdiCardTextOutline, mdiFileDocumentEditOutline, mdiFolderLockOpen, mdiFolderOutline, mdiPackageVariant, mdiPuzzleOutline } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation } from "wouter";
@@ -22,7 +23,7 @@ import { HelpTip } from "../settings/kit/HelpTip.js";
 import { FolderAccessPage } from "../settings/pages/FolderAccessPage.js";
 import { FOLDER_SETTINGS_PAGES, type FolderSettingsPageId, resolveFolderSettingsRoute } from "../settings/pages/folder-registry.js";
 import { FolderScopeProvider, folderLeafName } from "../settings/pages/folder-scope.js";
-import { LIBRARY_TABS } from "../settings/pages/registry.js";
+import { ADDON_GROUP_LABEL, LIBRARY_TABS } from "../settings/pages/registry.js";
 import { SessionCardsPage } from "../settings/pages/SessionCardsPage.js";
 import { folderSearchPages } from "../settings/search/search-pages.js";
 import { type SearchHit, searchSettings } from "../settings/search/settings-search.js";
@@ -30,6 +31,7 @@ import { type PendingJump, useFieldJump } from "../settings/search/use-field-jum
 import { RailSearch } from "../settings/shell/RailSearchBox.js";
 import { GROUP_LABEL, RAIL_ACTIVE, RAIL_IDLE } from "../settings/shell/SettingsRail.js";
 import { FolderActionsSection, type FolderSettingsActions } from "./FolderActionsSection.js";
+import { FolderAddonPage } from "./FolderAddonPage.js";
 import { InstructionsPage } from "./InstructionsPage.js";
 
 // The folder Add-ons page (+ its hook/parts) is its own chunk: DirectorySettings rides the cold-landing
@@ -100,7 +102,12 @@ export function DirectorySettings({ cwd, page: rawPage, sub: rawSub, onBack, gro
   const activation = useResourceActivation(cwd);
   const libraryTab = route.sub ?? "skills";
 
-  const description = PAGE_DESCRIPTION[route.page](name);
+  // A plugin's own folder page (`addon/<pluginId>`) renders through `FolderAddonPage`; core pages below.
+  // See change: redesign-kb-folder-page-and-stale-resolver.
+  const addonPages = useFolderSettingsPages();
+  const corePage = route.page === "addon" ? null : route.page;
+  const addonGroupLabel = i18nT(ADDON_GROUP_LABEL.key, undefined, ADDON_GROUP_LABEL.label);
+  const description = corePage ? PAGE_DESCRIPTION[corePage](name) : "";
   // Search: the same rail box, limited to this folder's five pages (no Global hits).
   const [query, setQuery] = useState("");
   const searching = query.trim() !== "";
@@ -115,7 +122,7 @@ export function DirectorySettings({ cwd, page: rawPage, sub: rawSub, onBack, gro
     navigate(h.path);
   };
   const pageLabel = FOLDER_SETTINGS_PAGES.find((p) => p.id === route.page)?.label ?? "";
-  const pageHelp = PAGE_HELP[route.page];
+  const pageHelp = corePage ? PAGE_HELP[corePage] : undefined;
   const pageHeader = (
     <header className="pb-4" data-testid="folder-settings-page-header">
       <h2 className="text-lg font-semibold text-[var(--text-primary)]">{pageLabel}</h2>
@@ -180,15 +187,38 @@ export function DirectorySettings({ cwd, page: rawPage, sub: rawSub, onBack, gro
               })}
             </div>
           ))}
+          {addonPages.length > 0 && (
+            <div role="group" aria-label={addonGroupLabel} data-testid="folder-settings-addon-group" className="flex md:flex-col gap-0.5">
+              <div className={`${GROUP_LABEL} hidden md:block`}>{addonGroupLabel}</div>
+              {addonPages.map((claim) => {
+                const active = route.page === "addon" && route.sub === claim.pluginId;
+                return (
+                  <button
+                    type="button"
+                    key={claim.pluginId}
+                    data-testid={`folder-settings-addon-${claim.pluginId}`}
+                    onClick={() => navigate(buildFolderSettingsUrl(cwd, "addon", claim.pluginId))}
+                    aria-current={active ? "page" : undefined}
+                    className={`focus-ring relative flex min-h-[36px] max-sm:min-h-[44px] items-center gap-2.5 px-3 py-2 rounded-md text-sm whitespace-nowrap transition-colors cursor-pointer ${active ? RAIL_ACTIVE : RAIL_IDLE}`}
+                  >
+                    <Icon path={claim.icon ?? mdiPuzzleOutline} size={0.65} />
+                    {claim.label ?? claim.pluginId}
+                    <span className="ml-auto"><FolderSettingsPageBadgeSlot pluginId={claim.pluginId} cwd={cwd} /></span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </nav>
         )}
         </div>
 
-        {/* Agent instructions scrolls itself above its own Save bar; the other pages scroll here. */}
-        <div data-testid="directory-settings-content" className={`flex-1 flex flex-col min-h-0 min-w-0 ${route.page === "agent-instructions" ? "overflow-hidden" : "overflow-y-auto"}`}>
+        {/* Agent instructions and add-on pages scroll themselves above their own Save bar; the other pages scroll here. */}
+        <div data-testid="directory-settings-content" className={`flex-1 flex flex-col min-h-0 min-w-0 ${route.page === "agent-instructions" || route.page === "addon" ? "overflow-hidden" : "overflow-y-auto"}`}>
           <FolderScopeProvider value={{ cwd, name, groupByPrefs, onSetFolderGroupBy }}>
-            <div className={route.page === "agent-instructions" ? "flex flex-1 min-h-0 flex-col" : "p-4 md:p-6 max-w-3xl"}>
-              {route.page !== "agent-instructions" && pageHeader}
+            <div className={route.page === "agent-instructions" || route.page === "addon" ? "flex flex-1 min-h-0 flex-col" : "p-4 md:p-6 max-w-3xl"}>
+              {route.page === "addon" && <FolderAddonPage cwd={cwd} pluginId={route.sub} />}
+              {route.page !== "agent-instructions" && route.page !== "addon" && pageHeader}
               {/* The moved folder actions: one "Folder" section at the top of the first page. */}
               {folderActions && route.page === FOLDER_SETTINGS_PAGES[0].id && <FolderActionsSection cwd={cwd} actions={folderActions} />}
               {route.page === "add-ons" && (

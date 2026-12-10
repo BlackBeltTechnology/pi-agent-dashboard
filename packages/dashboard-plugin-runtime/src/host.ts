@@ -48,10 +48,13 @@ export {
   isFolderMenuGroup,
   isValidFolderMenuContribution,
   type RegisteredFolderMenuItem,
+  type ResolvedFolderMenuItem,
+  resolveFolderMenuHomePages,
   selectFolderMenuItems,
   useFolderMenuItems,
   useFolderMenuRefreshRunner,
   useFolderMenuStore,
+  useResolvedFolderMenuItems,
 } from "./folder-menu-contributions.js";
 export {
   clearFolderProjects,
@@ -125,7 +128,9 @@ export {
 } from "./session-events-store.js";
 export {
   PluginSettingsPageProvider,
+  FolderSettingsPageProvider,
   type RegisteredSource,
+  resolveSaveLabel,
   SettingsDraftProvider,
   type SettingsDraftRegistry,
   usePluginSettingsPageId,
@@ -151,6 +156,8 @@ export {
   ContentHeaderStickySlot,
   ContentInlineFooterSlot,
   ContentViewSlot,
+  FolderSettingsPageBadgeSlot,
+  FolderSettingsPageSlot,
   PluginCardSectionSlot,
   ResourcePageSectionSlot,
   SessionCardActionBarSlot,
@@ -166,6 +173,7 @@ export {
   ToolRendererSlot,
   useDeclaredCardSections,
   useDeclaredToolCallCategories,
+  useFolderSettingsPages,
   useShellOverlayRouteDepth,
   useShellOverlayRouteMatched,
   useShellOverlayRoutePresentation,

@@ -74,7 +74,7 @@ export type PluginSubagentState = SubagentState & {
   asking?: { questionId?: string; question?: string };
   /** The producer's `bg-…` id (question/answer frames, snapshot entries). */
   backgroundId?: string;
-  /** Start of the current run; read as `runStartedAt ?? startedAt` (set by the follow-up `subagent-multi-run-liveness`). */
+  /** Display start of a run revived from a registry snapshot (its real start was lost); cleared by the next real `subagent_started`. See change: subagent-multi-run-liveness. */
   runStartedAt?: number;
 };
 
@@ -146,21 +146,40 @@ const created: Reduce = (state, data, timestamp) => {
   });
 };
 
+/**
+ * A steered background agent runs again under the same id. Each run gets a
+ * fresh slot, so a `slotGrantedAt` later than the stored one marks the next
+ * run; a late frame of the finished run carries the same value.
+ */
+const isNewRun = (existing: SubagentState | undefined, details: Record<string, unknown> | undefined): boolean => {
+  const prev = existing?.slotGrantedAt;
+  const next = details?.slotGrantedAt;
+  return typeof prev === "number" && typeof next === "number" && next > prev;
+};
+
 const started: Reduce = (state, data, timestamp) => {
   const id = data.id as string;
   if (typeof id !== "string" || !id) return state;
   const existing = subagentsOf(state).get(id);
-  // Terminal never regresses, except a revivable heal (the producer is provably alive).
-  if (isTerminalSubagentStatus(existing?.status) && !REVIVABLE_HEALS.has(existing?.healedBy)) return state;
+  const newRun = isNewRun(existing, detailsOf(data));
+  // A start of an earlier run (head frames replayed after a carried restart) never rewinds the row.
+  if (isNewRun({ slotGrantedAt: detailsOf(data)?.slotGrantedAt } as SubagentState, { slotGrantedAt: existing?.slotGrantedAt })) return state;
+  // Terminal never regresses, except a revivable heal (the producer is provably alive)
+  // or the next run of a steered background agent.
+  if (isTerminalSubagentStatus(existing?.status) && !REVIVABLE_HEALS.has(existing?.healedBy) && !newRun) return state;
   return withSubagents(state, (subagents) => {
-    const { error: _e, ...rest } = (existing ?? {}) as SubagentState;
+    const { error: _e, ...kept } = (existing ?? {}) as SubagentState;
+    // A new run drops the previous run's outcome, so its result is not shown as current.
+    const rest = newRun ? { ...kept, result: undefined, durationMs: undefined, resultTruncated: undefined } : kept;
+    const now = typeof timestamp === "number" ? timestamp : Date.now();
     setSubagentState(subagents, {
       ...rest,
       id,
       ...identityOf(id, data, existing),
       status: "running",
       healedBy: undefined,
-      startedAt: existing?.startedAt ?? (typeof timestamp === "number" ? timestamp : Date.now()),
+      startedAt: newRun ? now : (existing?.startedAt ?? now),
+      ...(newRun ? { runStartedAt: undefined } : {}),
       ...readSubagentDetails(detailsOf(data)),
       ...readBackground(detailsOf(data)),
       ...stamp(timestamp, existing),

@@ -1,0 +1,53 @@
+---
+title: "Questions & approvals"
+description: "When an agent needs an answer, a permission or a password from you, it asks, and the dashboard tells you."
+---
+
+## What it does
+
+Agents sometimes cannot go on without you. They may ask a question, need access to a folder, or run a command that wants your sudo password. The dashboard shows each request where you will see it, even when you are looking at another session, and nothing is decided for you. Closing a request without answering never says yes.
+
+## "Needs you" in the top bar
+
+When at least one question is open, a purple button appears at the top of the session list, for example **2 open questions**. It disappears again when nothing is waiting.
+
+1. Click the button to open the **Needs you** list. The newest question comes first. Each row names the session, shows the start of the question and how long ago it was asked. If more than five are open, click **+N more**.
+2. Click a row. If the session is on screen, you go to it and see the question in the chat. If not, the question opens in a window on the spot (**Answer here**).
+3. In that window, read the **Summary** of what the agent is asking and, under **Context**, the agent's last message and its latest steps. Click **Summarize** if no summary has been written yet.
+4. Pick your answer: press a button, tick items in a list, or type a reply. Press **Later** to close the window and answer another time, or **Open session** to continue in the chat.
+
+If someone else answers first, the window says "Already answered" and its fields are locked. Pressing Esc closes the window without answering.
+
+## When a session asks for access
+
+If an agent tries to read or change something outside its folder, the dashboard asks you before it lets that happen. A window such as **Allow file access?** names the exact folder, tells you why it was blocked and shows how long the agent is willing to wait.
+
+1. Read the folder name. When several folders are offered, choose how far the permission should reach under **Grant which directory?**
+2. Press **Deny**, **Allow once** or **Allow always**. None of them is pre-selected.
+3. For a folder you can also tick **Also trust this folder in pi**.
+
+Dismissing the window counts as **Deny**. If the agent has already given up, the window says **Applies to the next attempt** and only offers **Deny** and **Allow always**. You can take back an "Allow always" later in Settings, under **Security & access → Folder access**.
+
+## When a project asks for several folders
+
+A project can ask for all the folders it needs in one go. The window **Allow folders for this project?** lists every folder with the reason given.
+
+1. Tick the folders you accept, or press **Select all that need approval**.
+2. Press **Approve selected** to allow just those. Press **Reject all** to allow none.
+
+The project name shown is only what the requester claims, and a request expires after a few minutes. Dismissing rejects every folder.
+
+## When a command wants your password
+
+If a command run by an agent needs sudo, a window titled **A command is asking for your sudo password** appears. It lists the commands that are running and the text the command supplied, so you can see what you are about to approve.
+
+1. Check the commands. Only continue if you started them or expect them.
+2. Type the password and press **Send**, or press **Cancel** to refuse.
+3. The password goes straight to the command. It is never saved in your browser or in the chat. Clicking outside the window does not cancel it.
+
+If the dashboard keeps the password for a while, a **Forget sudo password** button shows at the bottom left. Click it to clear the password right away.
+
+## Good to know
+
+- Requests wait in line. A small note such as "2 more waiting" shows how many are behind the one you see.
+- The question button works across all your sessions, including ones that are hidden or running in the background.

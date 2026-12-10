@@ -34,8 +34,6 @@ import {
   searchScope,
 } from "./scopes.js";
 
-export const CONTEXT_TOOL_NAMES: readonly string[] = ["context_search", "context_get"];
-
 const PROVIDER_OWNER = "kb-extension";
 const RRF_K = 60;
 const DEFAULT_LIMIT = 10;

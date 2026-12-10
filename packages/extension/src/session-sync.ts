@@ -261,6 +261,7 @@ export function replaySessionEntries(bc: BridgeContext, opts?: { liveTailOpen?: 
       // whatever its replay timers say. See change: fix-large-session-resume-replay (D1).
       bc.connection.send({ ...msg, replay: true });
     }
+    bc.onEntriesReplayed?.(entries);
   } catch { /* ignore */ }
 }
 
@@ -374,4 +375,49 @@ export function handleSessionChange(
     messageType: "mcp/mint-token",
     payload: {},
   });
+}
+
+/** Idle re-check period for the provider change pump. See change: package-registered-provider-loading (D7). */
+export const PROVIDER_PUMP_INTERVAL_MS = 30_000;
+
+/**
+ * Change detection for providers registered after `session_start` (e.g. by an
+ * extension command). Fingerprints `buildProviderCatalogue()` + available model
+ * ids; `check()` sends `models_list` + `providers_list` only when it changed.
+ * `baseline()` records the current state without sending. Timer is unref'd.
+ * See change: package-registered-provider-loading (D7).
+ */
+export function createProviderChangePump(getBc: () => BridgeContext) {
+  let last: string | undefined;
+  let timer: ReturnType<typeof setInterval> | null = null;
+  const fingerprint = (bc: BridgeContext): string | undefined => {
+    if (!bc.cachedModelRegistry) return undefined;
+    const ids = bc.cachedModelRegistry.getAvailable().map((m: any) => `${m?.provider}/${m?.id}`).sort();
+    return JSON.stringify([buildProviderCatalogue(), ids]);
+  };
+  const run = (send: boolean) => {
+    try {
+      const bc = getBc();
+      const fp = fingerprint(bc);
+      if (fp === undefined || fp === last) return;
+      last = fp;
+      if (!send) return;
+      const models = filterByEnabledModels(bc.cachedModelRegistry.getAvailable().map(toModelInfo));
+      bc.connection.send({ type: "models_list", sessionId: bc.sessionId, models });
+      bc.connection.send({ type: "providers_list", sessionId: bc.sessionId, providers: buildProviderCatalogue() });
+    } catch { /* best effort */ }
+  };
+  return {
+    baseline: () => run(false),
+    check: () => run(true),
+    start() {
+      if (timer) clearInterval(timer);
+      timer = setInterval(() => run(true), PROVIDER_PUMP_INTERVAL_MS);
+      timer.unref?.();
+    },
+    stop() {
+      if (timer) clearInterval(timer);
+      timer = null;
+    },
+  };
 }

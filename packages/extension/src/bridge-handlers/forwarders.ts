@@ -10,7 +10,14 @@ import os from "node:os";
 import { isUnderArtifactRoot, resolveArtifactRoots } from "../artifact-roots.js";
 import { feedPollingEvent, scheduleModelRecheckOnSelect } from "../bridge-polling.js";
 import { SURFACE_MESSAGE } from "../empty-actionable-guard.js";
-import { mapEventToProtocol, redactBeforeSettleContext, redactCompactionEntry } from "../event-forwarder.js";
+import {
+  mapEventToProtocol,
+  redactBeforeSettleContext,
+  redactCompactionEntry,
+  redactSessionBeforeCompact,
+  redactSessionBeforeTree,
+  redactTurnEndBoundary,
+} from "../event-forwarder.js";
 import { flushesParkedText } from "../message-update-coalescer.js";
 import { inlineToolResultImages } from "../tool-result-image-inliner.js";
 import { classifyTurnActionability } from "../turn-actionability.js";
@@ -91,6 +98,10 @@ export function registerEnrichedForwarders(inst: BridgeInstance): void {
       // change exists to prevent.
       // See change: coalesce-bridge-message-update-snapshots.
       if (flushesParkedText(eventType)) inst.coalescer.flush();
+      // Announce boundary-persisted compactions pi never emitted `session_compact`
+      // for, BEFORE `turn_start` is forwarded (after the parked-text flush so the
+      // wire order stays message → divider → turn). See change: context-manager-blackhole-fork (B10).
+      if (eventType === "turn_start") inst.flushCompactions(ctx, "turn_start");
       // Adaptive process-scan cadence hooks. See change: optimize-polling-hot-paths.
       feedPollingEvent(eventType, event, inst.polling);
       // Track agent streaming state (survives reconnect/reload)
@@ -129,6 +140,10 @@ export function registerEnrichedForwarders(inst: BridgeInstance): void {
         inst.abortLatch.clear(inst.sessionId);
         // Drain point. See change: count-non-message-usage.
         inst.drainUsage(ctx);
+        // Announce compactions persisted at `agent_before_settle` BEFORE the retry
+        // close, the forwarded settle and the follow-up drain below.
+        // See change: context-manager-blackhole-fork (B10).
+        inst.flushCompactions(ctx, "settle");
         const retryEnd = inst.retryTracker.observeAgentSettled(inst.sessionId);
         if (retryEnd) {
           inst.sendSyntheticRetryEvent(retryEnd.eventType, retryEnd.data);
@@ -149,6 +164,7 @@ export function registerEnrichedForwarders(inst: BridgeInstance): void {
       }
       if (eventType === "agent_end") {
         inst.shared.isAgentStreaming = false;
+        inst.providerPump?.check();
         // Provider-retry synthesis: an error agent_end means an attempt just
         // failed and (optimistically) another is coming — emit the WAITING
         // signal (attempt + computed delay + nextAttemptAt) so the surface
@@ -263,15 +279,16 @@ export function registerEnrichedForwarders(inst: BridgeInstance): void {
         }
       }
 
-      // For turn_end, enrich with contextUsage (pi-only API) so server can extract stats
+      // For turn_end: strip pi's boundary payload (context / entries /
+      // toolResults — hundreds of MiB on image-heavy sessions), then enrich with
+      // contextUsage (pi-only API) so server can extract stats. Both branches
+      // send and return. See change: bound-bridge-event-payloads (D1).
       if (eventType === "turn_end") {
+        const redacted = redactTurnEndBoundary(event);
         const contextUsage = ctx.getContextUsage?.();
-        if (contextUsage) {
-          const enriched = { ...event, contextUsage };
-          const msg = mapEventToProtocol(inst.sessionId, enriched);
-          inst.connection.send(msg);
-          return;
-        }
+        const data = contextUsage ? { ...redacted, contextUsage } : redacted;
+        inst.connection.send(mapEventToProtocol(inst.sessionId, data));
+        return;
       }
 
       // For message_start: stamp a nonce on the event so the client reducer
@@ -553,6 +570,12 @@ export function registerEnrichedForwarders(inst: BridgeInstance): void {
       // is generic over every forwarded type). No version gate: the field is
       // simply omitted wherever it is absent.
       // See change: filter-system-role-message-forwarding (D6/D7).
+      // Record the entry id BEFORE redaction so the live-announce flush skips it.
+      // See change: context-manager-blackhole-fork (B10).
+      if (eventType === "session_compact") {
+        const compactedId = (event as { compactionEntry?: { id?: unknown } }).compactionEntry?.id;
+        if (typeof compactedId === "string") inst.noteCompactionAnnounced(compactedId);
+      }
       const forwardEvent =
         eventType === "session_compact"
           ? redactCompactionEntry(event as Record<string, unknown>)
@@ -575,7 +598,24 @@ export function registerEnrichedForwarders(inst: BridgeInstance): void {
   }
 }
 
-/** Forward the remaining pi events to the dashboard unchanged. */
+/**
+ * Field-scoped boundary-payload redaction for pass-through events; every other
+ * event is returned as-is. See change: bound-bridge-event-payloads (D1).
+ */
+function redactPassThrough(event: any): any {
+  switch (event?.type) {
+    case "agent_before_settle":
+      return redactBeforeSettleContext(event);
+    case "session_before_compact":
+      return redactSessionBeforeCompact(event);
+    case "session_before_tree":
+      return redactSessionBeforeTree(event);
+    default:
+      return event;
+  }
+}
+
+/** Forward the remaining pi events to the dashboard (boundary arrays stripped, see `redactPassThrough`). */
 export function registerPassThroughForwarders(inst: BridgeInstance): void {
   const pi = inst.pi;
   for (const eventType of passThroughEventTypes) {
@@ -585,7 +625,7 @@ export function registerPassThroughForwarders(inst: BridgeInstance): void {
       if (!inst.sessionReady) return;
       // Same choke point as the enriched loop (D5).
       inst.coalescer.flush();
-      const forwarded = event?.type === "agent_before_settle" ? redactBeforeSettleContext(event) : event;
+      const forwarded = redactPassThrough(event);
       const msg = mapEventToProtocol(inst.sessionId, forwarded);
       inst.connection.send(msg);
     }));

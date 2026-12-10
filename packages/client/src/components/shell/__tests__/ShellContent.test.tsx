@@ -141,6 +141,12 @@ describe("ShellContent branch selection", () => {
     expect(screen.getByTestId("loc").textContent).toBe(`/folder/${ENC}/settings/add-ons`);
   });
 
+  it("honours a plugin's folder page (addon/<id>) instead of falling back to add-ons", () => {
+    at(`/folder/${ENC}/settings/addon/kb`);
+    expect(screen.getByText(`folder-settings:${CWD}:addon`)).toBeTruthy();
+    expect(screen.getByTestId("loc").textContent).toBe(`/folder/${ENC}/settings/addon/kb`);
+  });
+
   it("honours a valid folder-settings page", () => {
     at(`/folder/${ENC}/settings/skills`);
     expect(screen.getByText(`folder-settings:${CWD}:skills`)).toBeTruthy();

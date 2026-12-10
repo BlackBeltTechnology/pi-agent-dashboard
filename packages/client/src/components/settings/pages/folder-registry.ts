@@ -33,17 +33,22 @@ const FOLDER_PAGE_ALIASES: Readonly<Record<string, string>> = {
 };
 
 export interface FolderSettingsRoute {
-  page: FolderSettingsPageId;
-  /** Library tab, else null. */
+  /** A core folder page, or `"addon"`: a plugin's `folder-settings-page` (`sub` = its plugin id). */
+  page: FolderSettingsPageId | "addon";
+  /** Library tab (or the add-on's plugin id on `"addon"`), else null. */
   sub: string | null;
 }
 
 /**
  * Resolve a raw `:page/:sub` of `/folder/:cwd/settings/...` to a canonical route. A missing or unknown
  * page opens Add-ons; a retired id maps through `FOLDER_PAGE_ALIASES` (`canonical` = false so the
- * caller `replace`-navigates). An unknown Library tab opens Skills.
+ * caller `replace`-navigates). An unknown Library tab opens Skills. `addon/<pluginId>` resolves to the
+ * plugin page route.
  */
 export function resolveFolderSettingsRoute(rawPage: string | undefined | null, rawSub?: string | null): FolderSettingsRoute & { canonical: boolean } {
+  // `/settings/addon/:pluginId` is a plugin's folder page; whether the plugin exists is decided where it renders.
+  // See change: redesign-kb-folder-page-and-stale-resolver.
+  if (rawPage === "addon") return { page: "addon", sub: rawSub && SEGMENT_RE.test(rawSub) ? rawSub : null, canonical: true };
   const alias = rawPage ? FOLDER_PAGE_ALIASES[rawPage] : undefined;
   let page = rawPage ?? "";
   let sub = rawSub && SEGMENT_RE.test(rawSub) ? rawSub : null;

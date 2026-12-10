@@ -824,3 +824,57 @@ describe("owner delivery policy keys (E35, fixture plugin)", () => {
     expect(deferKeyOfEvent(evFrame("S", "fixture_ended", { id: "A" }), absent)).toBeUndefined();
   });
 });
+
+// context_breakdown is `state`, keyed per session: latest wins, never shed.
+// test-plan #X14. See change: add-context-breakdown-view (task 4.22).
+describe("context_breakdown frame class (X14)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  const breakdown = (sessionId: string, measuredAt: number) =>
+    ({
+      type: "context_breakdown",
+      sessionId,
+      measuredAt,
+      chars: { systemPrompt: 1, tools: 1, projectContext: 1, skills: 1 },
+      counts: { tools: 0, contextFiles: 0, skills: 0 },
+      tools: [],
+      contextFiles: [],
+      skills: [],
+      systemBlocks: [],
+    }) as unknown as ServerToBrowserMessage;
+
+  it("classes as state keyed per session; a saturated socket sheds the transcript frame only and gets the latest breakdown after drain", () => {
+    expect(frameClassOf(breakdown("S-A", 1))).toEqual({ cls: "state", key: "context_breakdown:S-A" });
+    expect(frameClassOf(breakdown("S-A", 1)).key).not.toBe(frameClassOf(breakdown("S-B", 1)).key);
+
+    const { gateway } = buildDebtGateway(["S-A"]);
+    const client = attachCapturedWs(gateway);
+    client.saturate();
+    const before = gateway.getDroppedFrameStats();
+
+    gateway.sendToClient(debtAsWs(client.ws), {
+      type: "event",
+      sessionId: "S-A",
+      seq: 1,
+      event: { eventType: "message_update", timestamp: 1, data: {} },
+    } as unknown as ServerToBrowserMessage);
+    gateway.sendToClient(debtAsWs(client.ws), breakdown("S-A", 1000));
+    gateway.sendToClient(debtAsWs(client.ws), breakdown("S-A", 2000));
+
+    const after = gateway.getDroppedFrameStats();
+    expect(after.total - before.total).toBe(1); // the transcript frame
+    expect(after.stalledSocketsTerminated).toBe(before.stalledSocketsTerminated);
+    expect(after.coalescedState - before.coalescedState).toBe(1); // 1000 superseded, not dropped
+
+    client.drain();
+    vi.advanceTimersByTime(250);
+    const got = client.framesOfType<{ measuredAt: number }>("context_breakdown");
+    expect(got.map((m) => m.measuredAt)).toEqual([2000]);
+  });
+});

@@ -205,6 +205,11 @@ export PI_TEST_PEERS="${PI_TEST_PEERS:-}"
 #   PI_E2E_SEED=1 PI_BROWSER_RELAY_FAKE=1 docker/test-up.sh -d --build
 export PI_BROWSER_RELAY_FAKE="${PI_BROWSER_RELAY_FAKE:-}"
 
+# Generic plugin-enable faucet (change: add-public-docs-animated-tutorials, D14): comma-separated
+# plugin manifest ids that test-entrypoint enables in config.json BEFORE boot. Requires PI_E2E_SEED=1.
+#   PI_E2E_SEED=1 PI_E2E_PLUGINS_ENABLED=goal,automation docker/test-up.sh -d --build
+export PI_E2E_PLUGINS_ENABLED="${PI_E2E_PLUGINS_ENABLED:-}"
+
 # Terminal-cap e2e faucet (change: harden-server-capability-bounds). Passed through
 # to the container (compose.test.yml -> test-entrypoint.sh), which seeds
 # `terminals.maxConcurrent` so tests/e2e/terminal-cap.spec.ts can hit the cap in two

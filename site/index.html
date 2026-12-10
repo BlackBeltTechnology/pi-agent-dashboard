@@ -209,23 +209,31 @@ nav a:hover{color:var(--text-primary)}
   .nav{gap:10px}
   .nav .btn{margin-left:0;padding:12px 14px;min-height:44px}
 }
-/* The header is a single row of five things; it runs out of room twice on the
-   way down. Shed in order of what the visitor can least afford to lose:
-   first the two LABELS (both buttons carry a recognised mark, so the glyph
-   still says where it goes), then the whole GitHub button (it is repeated in
-   the footer), then the in-page section links (every one of those destinations
-   is reachable by scrolling). Install and the theme toggle never leave.
-
-   Dropping a label before dropping a destination is the whole point of giving
-   GitHub an icon: an 87px button becomes a 40px one, which buys back more
-   width than deleting the link used to, and costs nothing. */
+/* The header is a single row: brand, in-page links, theme toggle, Docs,
+   Discord, GitHub, Install. .tt is flex-shrink:0 -- it is overflow:hidden, so
+   if it were allowed to shrink it would silently CLIP its own segments -- which
+   means the row must shed OTHER things as it narrows. Order, least missed
+   first: the Discord/GitHub labels (always; both carry a recognised mark),
+   GitHub (<=1180, repeated in the footer), the Docs label (<=1080), the
+   in-page links (<=940), the Discord button (<=480, also in the footer), the
+   wordmark (<=420). Docs, the theme toggle and Install never leave.
+   Every step is measured by `shoot.mjs --audit` (no .nav overflow, .tt at its
+   intrinsic width). */
 .nav{gap:clamp(14px,2.4vw,32px)}
 nav{gap:clamp(14px,1.9vw,26px)}
+/* Discord and GitHub are icon-only at EVERY width: the wrap caps at 1280px, and
+   with three labelled buttons the row does not fit even there. Docs is the one
+   labelled button (it is the link a visitor cannot recognise from a glyph) and
+   sheds its label at 1080px like the others used to. */
+.btn.ic:not([aria-label]) .lbl{display:none}
+.btn.ic:not([aria-label]){padding-inline:12px}
 @media(max-width:1080px){.btn.ic .lbl{display:none}.btn.ic{padding-inline:12px}}
-@media(max-width:860px){.nav a[href*="github.com"]{display:none}}
-@media(max-width:720px){.nav nav{display:none}}
+@media(max-width:1180px){.nav a[href*="github.com"]{display:none}}  /* repeated in the footer */
+@media(max-width:480px){.nav a[href*="discord.gg"]{display:none}}
+@media(max-width:940px){.nav nav{display:none}}  /* in-page links: the sections are one scroll away */
+@media(max-width:600px){.nav{gap:10px}}
 @media(max-width:420px){.brand{font-size:15px}}
-@media(max-width:360px){.wm{display:none}}  /* logo alone; the wordmark is the last thing that fits */
+@media(max-width:420px){.wm{display:none}}  /* logo alone; the wordmark is the last thing that fits */
 
 /* ---------------- buttons ---------------- */
 .btn{display:inline-flex;align-items:center;gap:8px;padding:11px 18px;border-radius:6px;
@@ -570,7 +578,7 @@ footer{border-top:1px solid var(--border);padding-block:30px}
 /* Three segments in one bordered box, divided by 1px rules rather than gaps:
    a radiogroup should read as ONE control with a selected segment, not as
    three buttons that happen to sit together. */
-.tt{display:inline-flex;align-items:center;border:1px solid var(--border);border-radius:6px;overflow:hidden}
+.tt{display:inline-flex;align-items:center;flex-shrink:0;border:1px solid var(--border);border-radius:6px;overflow:hidden}
 .tt button{background:transparent;border:0;border-left:1px solid var(--border);
   color:var(--text-tertiary);cursor:pointer;padding:8px 10px;display:inline-flex;line-height:0}
 .tt button:first-child{border-left:0}
@@ -647,6 +655,10 @@ footer{border-top:1px solid var(--border);padding-block:30px}
           <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
       </button>
     </div>
+    <a class="btn btn-ghost ic" href="https://pi-dashboard.dev/docs/" aria-label="Docs">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14Z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg>
+      <span class="lbl">Docs</span>
+    </a>
     <a class="btn btn-ghost ic" href="https://discord.gg/DrNebZ3pF5" target="_blank" rel="noopener">
       <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.317 4.369A19.79 19.79 0 0 0 15.446 3c-.21.375-.455.88-.624 1.28a18.27 18.27 0 0 0-5.644 0A12.6 12.6 0 0 0 8.548 3a19.74 19.74 0 0 0-4.874 1.372C.605 8.98-.232 13.475.186 17.905a19.9 19.9 0 0 0 6.026 3.05c.485-.66.917-1.362 1.29-2.1a12.9 12.9 0 0 1-2.03-.978c.17-.125.337-.256.498-.39a14.2 14.2 0 0 0 12.06 0c.163.135.33.266.5.39-.647.383-1.33.71-2.033.98a15.8 15.8 0 0 0 1.29 2.099 19.86 19.86 0 0 0 6.03-3.05c.49-5.138-.838-9.593-3.5-13.537ZM8.02 15.21c-1.182 0-2.152-1.086-2.152-2.42 0-1.332.95-2.42 2.152-2.42 1.21 0 2.18 1.096 2.16 2.42 0 1.334-.95 2.42-2.16 2.42Zm7.96 0c-1.183 0-2.152-1.086-2.152-2.42 0-1.332.95-2.42 2.152-2.42 1.21 0 2.18 1.096 2.16 2.42 0 1.334-.95 2.42-2.16 2.42Z"/></svg>
       <span class="lbl">Discord</span>

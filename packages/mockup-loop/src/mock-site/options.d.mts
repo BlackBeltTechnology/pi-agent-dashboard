@@ -14,6 +14,11 @@ export interface MockSiteUserOptions {
   config?: string;
   /** Extra keys `mock-capture` redacts. */
   redact?: string[];
+  /** Load budget per measured document for `mock-check` (default 700 requests / 3,000 ms). */
+  budget?: LoadBudget;
 }
+export interface LoadBudget { requests: number; ms: number }
+export declare const DEFAULT_BUDGET: Readonly<LoadBudget>;
+export declare function budgetOf(o: MockSiteUserOptions): LoadBudget;
 export declare function defineMockSite(o: MockSiteUserOptions): MockSiteUserOptions;
 export declare function validateOptions(o: unknown, file: string): MockSiteUserOptions;

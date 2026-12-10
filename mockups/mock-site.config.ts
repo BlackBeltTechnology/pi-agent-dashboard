@@ -27,6 +27,9 @@ export default defineMockSite({
     "@automation": pkg("automation-plugin/src"),
     "@atlas": pkg("skill-atlas-plugin/src"),
     "@gmail": pkg("gmail-plugin/src"),
+    // KB plugin sources (shipped FolderKbSection / KbSettingsPanel for the Current panes).
+    // See change: redesign-kb-folder-page-and-stale-resolver.
+    "@kb": pkg("kb-plugin/src"),
     "@sim": pkg("sim-plugin/src"),
     // Agent-teams shared contracts (types, snapshot, mail envelope) for typed fixtures; no production client code.
     "@teams": pkg("agent-teams-plugin/src"),

@@ -8,7 +8,8 @@ export type { DoctrineConfig, EmbedUnit, ForgeKind, FrontmatterConfig, GitConfig
 export { DEFAULTS, frontmatterConfigHash, indexOptionsFromConfig, indexOptionsHash, loadConfig, validateConfig } from "./config.js";
 export type { AgentsEntry, DoxInitPlan, DoxIssue, DoxLintResult } from "./dox.js";
 export { agentsChain, doxInit, doxLint, fallbackManifest, parseRowPaths, resolveRowPath } from "./dox.js";
-export { ackTargets, applyDecisions, buildWorkItems, parseRows, replaceRowPurpose } from "./dox-triage.js";
+export type { Decision, ResolveReport, ResolveRowRef, ResolveSkipReason } from "./dox-triage.js";
+export { ackTargets, applyDecisions, buildWorkItems, parseRows, replaceRowPurpose, resolveDecisions } from "./dox-triage.js";
 export type { EmbedReport, EmbedUnitsOpts, UnitRec } from "./embed.js";
 export { embedUnits, EmbedRunError, enumerateUnits } from "./embed.js";
 export type { EmbedFailureKind, EmbedItem, EmbedModality, Embedder, EmbedderHealth, EmbedRequest, EmbedResult, EmbedWindow, HttpEmbedderOpts, SidecarInfo } from "./embedder.js";
@@ -44,8 +45,16 @@ export { findMainCheckout, seedOptionsFromConfig } from "./seed.js";
 export type { KbSourceKind, ResolveCtx, ResolvedSource, SourceResolver } from "./sources.js";
 export { classifyRef, KbUntrustedSourceError, resolveAll, resolverFor, sourceIdentity } from "./sources.js";
 export { SCHEMA_VERSION, SqliteFtsStore } from "./sqlite-store.js";
-export type { AckRecord, StalenessFile } from "./staleness.js";
-export { readStaleness, STALENESS_VERSION, stalenessVersionOnDisk } from "./staleness.js";
+export type { AckRecord, StalenessFile, StalenessLockOptions } from "./staleness.js";
+export {
+  acquireStalenessLock,
+  readStaleness,
+  STALENESS_VERSION,
+  StalenessLockTimeoutError,
+  stalenessVersionOnDisk,
+  withStalenessLock,
+  writeStalenessFile,
+} from "./staleness.js";
 // The Access review surface (change: add-access-grants-and-review) needs the
 // trust store's revoke + displayable listing. Exported from the package ROOT
 // because kb's `exports` map exposes only "." — a `/trust.js` subpath import

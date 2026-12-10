@@ -1,0 +1,41 @@
+---
+title: "Create & manage worktrees"
+description: "Create a separate working copy of a repo for a branch, and tidy up old ones."
+---
+
+import Frame from '../../../components/Frame.astro';
+
+## What it does
+
+A worktree is a second working copy of the same repository, checked out on its own branch in its own folder. You can work on several branches side by side without them disturbing each other. The dashboard creates a worktree and starts a session in it in one step.
+
+<Frame name="worktree-spawn-dialog" alt="The Worktree Session dialog: agent choice, existing worktrees, and options to fork a new branch, check out an existing one or start from a pull request" />
+
+## Create a worktree session
+
+1. Press **New Worktree** on a git folder, or choose **New worktree…** under **Run location** on the folder home page.
+2. Pick the **Agent** and model for the new session.
+3. The list shows the worktrees that already exist. Choose one to start a session in it instead of creating another.
+4. Under **Create a new worktree**, pick **Fork to new branch**, **Check out existing branch** or **From a pull request**, and fill in the branch name or pull request.
+5. Check the **Path** where the worktree will be created.
+6. Press the **Create** button. The new session opens in the worktree.
+
+## Remove old worktrees
+
+<Frame name="manage-worktrees-dialog" alt="The Manage worktrees dialog listing the repository's worktrees with a filter box, Select all, Delete branch too and Prune options" />
+
+1. Open the folder's menu and choose **Manage worktrees**.
+2. Use the filter box to find a worktree. Each row shows its branch and folder.
+3. Press **Remove** on a row, or tick several rows and remove them together. Tick **Delete branch too** to remove the branches as well.
+4. If sessions are still running in a worktree, the dashboard lists them and asks you to end them first.
+5. **Prune stale registrations** clears leftovers of worktrees whose folder was deleted by hand. It applies to the whole repository.
+
+## On a worktree session
+
+A session that runs in a worktree has extra buttons on its card: **Push** sends the branch to origin, **Open PR** opens a pull request (the dashboard can suggest the title and description with AI), **Merge** merges the branch into its base after showing the changes, and **Close** removes the worktree.
+
+## Good to know
+
+- New worktrees start clean. Copy files such as `.env` and run your install steps yourself, or turn on the automatic setup step described next.
+- In **Settings**, the **Sessions** page can run a project's worktree setup step automatically after a worktree session is created. This only happens when that step is already trusted, and it is off by default.
+- Repositories with submodules show a note: submodules are not set up in the new worktree.

@@ -32,9 +32,10 @@ describe("kb-plugin manifest", () => {
     expect(v.client).toBeTruthy();
   });
 
-  it("declares the folder-section + worktree-card-section + KB settings overlay claims", () => {
+  it("declares the folder-section + worktree-card-section + KB overlay-redirect + folder-settings-page claims", () => {
     const v = validateManifest(manifest, "kb");
     expect(v.claims.map((c) => c.slot).sort()).toEqual([
+      "folder-settings-page",
       "shell-overlay-route",
       "sidebar-folder-section",
       "worktree-card-section",
@@ -48,5 +49,18 @@ describe("kb-plugin manifest", () => {
     // See change: kb-row-on-worktree-session-card.
     const worktreeSection = v.claims.find((c) => c.slot === "worktree-card-section");
     expect(worktreeSection?.component).toBe("FolderKbSection");
+  });
+
+  // See change: redesign-kb-folder-page-and-stale-resolver (design D1): the KB page is a Folder settings page;
+  // the overlay claim stays one release as a replace-redirect.
+  it("claims the Knowledge base folder-settings-page with a rail badge, and requires host API ^2.11.0", () => {
+    const v = validateManifest(manifest, "kb");
+    const page = v.claims.find((c) => c.slot === "folder-settings-page") as unknown as Record<string, string>;
+    expect(page.component).toBe("KbFolderPage");
+    expect(page.badgeComponent).toBe("KbPageBadge");
+    expect(page.label).toBe("Knowledge base");
+    expect(page.description).toBeTruthy();
+    expect(page.icon).toMatch(/^M/);
+    expect(manifest?.hostApi).toBe("^2.11.0");
   });
 });

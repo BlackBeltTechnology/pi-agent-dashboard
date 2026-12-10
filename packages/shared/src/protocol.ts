@@ -103,7 +103,15 @@ export type BridgeDiagnosticEvent =
    * rate-limited skipped / discarded / dropped-update counters. `detail` is
    * human text. See change: add-acp-session-driver (D5, D6).
    */
-  | "acp";
+  | "acp"
+  /**
+   * The bridge shortened or withheld an outbound frame over its 64 MiB frame
+   * cap. Aggregated per frame `type` / `eventType`; `detail` =
+   * `type=<t> eventType=<e|-> count=<n> bytes=<max|unserializable> stage=<1-5|-> sent=<n|withheld> cap=<cap>[ origin=<sessionId>]`
+   * (`origin` = the frame's own session when it differs from the routing session after a switch).
+   * See change: bound-bridge-event-payloads (D4).
+   */
+  | "frame_oversize";
 
 /**
  * Bridge -> server: how this bridge chose its endpoint, and every refusal to
@@ -499,6 +507,28 @@ export interface UsageRecordedMessage {
   model?: string;
   /** pi entry id the usage came from (diagnostics). */
   entryId?: string;
+}
+
+/**
+ * Bridge -> server -> browser: numbers-only breakdown of what fills the
+ * session's baseline context (system prompt, tools, AGENTS.md, skills).
+ * Sizes are JS string lengths (chars); the client shows `≈ceil(chars/4)`.
+ * No prompt/tool/skill text is ever carried. Top-level message (an older
+ * server ignores it). See change: add-context-breakdown-view (design D7).
+ */
+export interface ContextBreakdownMessage {
+  type: "context_breakdown";
+  sessionId: string;
+  /** Epoch ms. */
+  measuredAt: number;
+  model?: string;
+  chars: { systemPrompt: number; tools: number; projectContext: number; skills: number };
+  /** Unfolded totals. */
+  counts: { tools: number; contextFiles: number; skills: number };
+  tools: { name: string; kind: "builtin" | "sdk" | "extension" | "unknown"; package?: string; chars: number; folded?: true }[];
+  contextFiles: { path: string; chars: number; folded?: true }[];
+  skills: { name: string; chars: number; folded?: true }[];
+  systemBlocks: { label: string; kind: "content" | "section" | "other"; chars: number; folded?: true }[];
 }
 
 export interface FilesListMessage {
@@ -1278,6 +1308,7 @@ export type ExtensionToServerMessage =
   | BridgeDiagnosticMessage
   | TranscriptChunkMessage
   | UsageRecordedMessage
+  | ContextBreakdownMessage
   | BtwStateMessage
   | BtwDeltaMessage;
 

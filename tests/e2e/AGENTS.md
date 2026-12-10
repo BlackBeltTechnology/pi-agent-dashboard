@@ -15,7 +15,7 @@ One row per file.
 | `agent-path-gate.spec.ts` | → `agent-path-gate.spec.ts.AGENTS.md` |
 | `agent-secret-guards.spec.ts` | → `agent-secret-guards.spec.ts.AGENTS.md` |
 | `agent-teams-core.spec.ts` | L3 (add-agent-teams-core, test-plan… → see `agent-teams-core.spec.ts.AGENTS.md` |
-| `agent-teams-*.spec.ts` | Ten Team-UI specs (add-agent-teams-ui; written, not run) → see `agent-teams-ui.specs.AGENTS.md`; 3 templates-hooks specs → see `agent-teams-templates-hooks.specs.AGENTS.md`; `agent-teams-inproc.spec.ts` = S107–S111 in-process Team view (add-agent-teams-in-process) |
+| `agent-teams-*.spec.ts` | Team-UI → `agent-teams-ui.specs.AGENTS.md`; templates-hooks → `agent-teams-templates-hooks.specs.AGENTS.md`; `agent-teams-inproc.spec.ts` = S107–S111 |
 | `apply-fix-to-file.spec.ts` | → `apply-fix-to-file.spec.ts.AGENTS.md` |
 | `archive-service-sessions-on-end.spec.ts` | → `archive-service-sessions-on-end.spec.ts.AGENTS.md` |
 | `archived-attachment.spec.ts` | → `archived-attachment.spec.ts.AGENTS.md` |
@@ -52,8 +52,10 @@ One row per file.
 | `hermes-model-override.spec.ts` | → `hermes-model-override.spec.ts.AGENTS.md` |
 | `kb-settings-sources-search.spec.ts` | → `kb-settings-sources-search.spec.ts.AGENTS.md` |
 | `known-server-stale-name.spec.ts` | → `known-server-stale-name.spec.ts.AGENTS.md` |
-| `mock-site/` | Live-component mock site E2E (own config `playwright.mock-site.config.ts`, self-started site); see `mock-site/AGENTS.md`. See change: add-live-component-mock-site. |
+| `mock-site/` | Mock-site E2E (own config `playwright.mock-site.config.ts`) → see `mock-site/AGENTS.md`. |
 | `live-preview/` | Live-preview L3 suite (own config… → see `live-preview/.AGENTS.md` |
+| `package-providers-install.spec.ts` | → `package-providers-install.spec.ts.AGENTS.md` |
+| `package-providers.spec.ts` | → `package-providers.spec.ts.AGENTS.md` |
 | `pair-mode-request-access.spec.ts` | F7/F8 (variant harness… → see `pair-mode-request-access.spec.ts.AGENTS.md` |
 | `peer-shared-bridge.spec.ts` | → `peer-shared-bridge.spec.ts.AGENTS.md` |
 | `large-selection.spec.ts` | → `large-selection.spec.ts.AGENTS.md` |
@@ -210,6 +212,7 @@ One row per file.
 | `out-of-cwd-session-diffs.spec.ts` | → `out-of-cwd-session-diffs.spec.ts.AGENTS.md` |
 | `overlay-layering.spec.ts` | → `overlay-layering.spec.ts.AGENTS.md` |
 | `overlay-layout.spec.ts` | → `overlay-layout.spec.ts.AGENTS.md` |
+| `oversize-turn-end.spec.ts` | → `oversize-turn-end.spec.ts.AGENTS.md` |
 | `oversized-event-liveness.spec.ts` | → `oversized-event-liveness.spec.ts.AGENTS.md` |
 | `package-queue-visible.spec.ts` | → `package-queue-visible.spec.ts.AGENTS.md` |
 | `pairing-qr.spec.ts` | → `pairing-qr.spec.ts.AGENTS.md` |
@@ -217,7 +220,7 @@ One row per file.
 | `remote-access-wizard.spec.ts` | → `remote-access-wizard.spec.ts.AGENTS.md` |
 | `remote-browse-confinement.spec.ts` | → `remote-browse-confinement.spec.ts.AGENTS.md` |
 | `replay-live-tool-not-orphaned.spec.ts` | L3 restart mid-call |
-| `replay-live-tool-not-orphaned.backfill.spec.ts` | L3 #F15/#F16: tail-only `WINDOW` armed in… → see `replay-live-tool-not-orphaned.backfill.spec.ts.AGENTS.md` |
+| `replay-live-tool-not-orphaned.backfill.spec.ts` | → `replay-live-tool-not-orphaned.backfill.spec.ts.AGENTS.md` |
 | `retro-ux-plugin-settings-wave-2.spec.ts` | → `retro-ux-plugin-settings-wave-2.spec.ts.AGENTS.md` |
 | `runtime-extension-reload-convergence.spec.ts` | → `runtime-extension-reload-convergence.spec.ts.AGENTS.md` |
 | `runtime-updates-remote-local.spec.ts` | → `runtime-updates-remote-local.spec.ts.AGENTS.md` |
@@ -278,6 +281,7 @@ One row per file.
 | `settings-open-perf.spec.ts` | Opt-in (`PW_PERF=1`) budgets. #AP1… → see `settings-open-perf.spec.ts.AGENTS.md` |
 | `settings-phone.spec.ts` | L3 375×812. #AF9 (19.142): list = search… → see `settings-phone.spec.ts.AGENTS.md` |
 | `settings-shell.spec.ts` | L3 shell. #AF1 held config →… → see `settings-shell.spec.ts.AGENTS.md` |
+| `settings-window-size.spec.ts` | L3 Settings window viewport size. → see `settings-window-size.spec.ts.AGENTS.md` |
 | `severity-contrast.spec.ts` | → `severity-contrast.spec.ts.AGENTS.md` |
 | `settings-provider-auth-corrupt-authfile.spec.ts` | → `settings-provider-auth-corrupt-authfile.spec.ts.AGENTS.md` |
 | `sidebar-header-fit.spec.ts` | → `sidebar-header-fit.spec.ts.AGENTS.md` |

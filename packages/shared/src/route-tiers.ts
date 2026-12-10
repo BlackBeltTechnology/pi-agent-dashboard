@@ -173,6 +173,8 @@ export const ROUTE_TIERS: readonly RouteTierEntry[] = [
   // may fetch, so it sits at the same tier as the existing revoke (operate).
   { method: "GET", path: "/api/kb/search", tier: "observe" },
   { method: "GET", path: "/api/kb/sources", tier: "observe" },
+  // redesign-kb-folder-page-and-stale-resolver: counts-only stale triage is read-only; starting a resolver session is operate.
+  { method: "GET", path: "/api/kb/stale-summary", tier: "observe" },
   { method: "GET", path: "/api/kb/stats", tier: "observe" },
   // add-self-improvement-memory: SIM reads are observe; every write (events, link, dismiss, observe, config) is operate.
   { method: "GET", path: "/api/sim/config", tier: "observe" },
@@ -285,6 +287,9 @@ export const ROUTE_TIERS: readonly RouteTierEntry[] = [
   { method: "GET", path: "/api/provider-auth/providers", tier: "operate" },
   { method: "GET", path: "/api/provider-auth/radius/mcp", tier: "operate" },
   { method: "GET", path: "/api/provider-auth/status", tier: "operate" },
+  // Package-registered providers (no literal keys/headers; credential-adjacent). See change: package-registered-provider-loading.
+  { method: "GET", path: "/api/package-providers", tier: "operate" },
+  { method: "POST", path: "/api/package-providers/refresh", tier: "operate" },
   { method: "GET", path: "/api/providers", tier: "observe" },
   // See change: add-provider-advanced-settings (masked block; operate: it reveals header/URL structure).
   { method: "GET", path: "/api/provider-overrides/:provider", tier: "operate" },
@@ -396,6 +401,7 @@ export const ROUTE_TIERS: readonly RouteTierEntry[] = [
   { method: "POST", path: "/api/codegraph/sync", tier: "operate" },
   { method: "POST", path: "/api/kb/reindex", tier: "operate" },
   { method: "POST", path: "/api/kb/reindex/cancel", tier: "operate" },
+  { method: "POST", path: "/api/kb/resolve-stale", tier: "operate" },
   { method: "POST", path: "/api/kb/source-trust", tier: "operate" },
   { method: "POST", path: "/api/known-servers", tier: "operate" },
   { method: "POST", path: "/api/known-servers/accept-move", tier: "operate" },

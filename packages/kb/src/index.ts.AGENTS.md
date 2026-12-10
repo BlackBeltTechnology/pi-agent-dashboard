@@ -5,4 +5,4 @@ Public API barrel for @blackbelt-technology/pi-dashboard-kb. Exports `renderHits
 Exports the shared query-worker host (`queryWorkerHost`, `setQueryWorkerHost`, `QueryOutcome` + request types, `NeighborsRequest`, `GitSearchOptions`); singleton on a `globalThis` `Symbol.for` key. See change: context-manager-kernel.
 
 Exports type `NeighborsRead` (result of the worker `neighbors` `ref` variant). See change: context-manager-kernel (review r3 B6).
-Exports `GitCounts`, `GitCountsOptions` (git scope read-only state). See change: context-manager-kernel.
+Exports `GitCounts`, `GitCountsOptions` (git scope read-only state). See change: context-manager-kernel. Also exports `resolveDecisions` (+ `Decision`, `ResolveReport`, `ResolveRowRef`, `ResolveSkipReason`) and the staleness lock (`acquireStalenessLock`, `withStalenessLock`, `writeStalenessFile`, `StalenessLockTimeoutError`, `StalenessLockOptions`). See change: redesign-kb-folder-page-and-stale-resolver.

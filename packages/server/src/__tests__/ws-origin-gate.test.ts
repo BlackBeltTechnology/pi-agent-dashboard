@@ -209,7 +209,8 @@ describe("#E5 legitimate local clients are unaffected", () => {
         } catch {
           /* best-effort */
         }
-        resolve(out);
+        // Freeze the bootstrap frames: broadcasts landing after the snapshot (mDNS, package providers) are not bootstrap.
+        resolve(out ? [...out] : out);
       };
       ws.on("open", () => {
         const timer = setTimeout(() => finish(frames.length > 0 ? frames : null), 1500);

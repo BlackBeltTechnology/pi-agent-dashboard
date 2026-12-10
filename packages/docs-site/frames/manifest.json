@@ -1,0 +1,2950 @@
+{
+  "files": {
+    "add-folders-dialog/desktop-dark-1.html": "edfa84c3acb7fbc0affd08315446150b4f9023618a6b0551826755f478aea8d0",
+    "add-folders-dialog/desktop-light-1.html": "c824c350819a126f20e688cd4682a33888326cc1c9a2baa9d5a73ebce456e79e",
+    "addons-discover/desktop-dark-1.html": "27e46f119c43579b710e5ab857ce9de92b80cc60483e15d5efd17f7a37af73bf",
+    "addons-discover/desktop-light-1.html": "3f57bd49249f88d1175e59bb47f23c2aeb6d381afdd523eb6be02585cdf43ab7",
+    "addons-install-confirm/desktop-dark-1.html": "ffbdabc141d54f0e44bdb62b6469953eff9b2894cc7d4fd57356cc626b95a7c4",
+    "addons-install-confirm/desktop-light-1.html": "a656fa38f476693eb83af625461b0a5b06547adc2855bd5a26ddb3f257e2da44",
+    "addons-issues/desktop-dark-1.html": "c8c8238f67a659319501f3943658b261fffbbbf2b9fcd2076d97b23f11fab139",
+    "addons-issues/desktop-light-1.html": "984e562fefe5ef3eacdb8608ca69499b2baf0b7dc1f3f41c59421ad15df31b42",
+    "agent-teams-enable-dialog/desktop-dark-1.html": "57e4fdacebe957dd6aca7692662d508e5bd774d3f853d153a8287f9b258f7260",
+    "agent-teams-enable-dialog/desktop-light-1.html": "23a8c92a66bbf118442d5afd4f8da9899fcca4def1c44af61218f434d42fb6b3",
+    "agent-teams-start-dialog/desktop-dark-1.html": "bccf45aaf1555ff9edc58ffa9958080bc1f02d6b097ab1f9924b972411e75946",
+    "agent-teams-start-dialog/desktop-light-1.html": "f6bcf4730282c23dc76c6cabc87157fe551c937b15b5ed46ac53bba4a76c0de2",
+    "assets/0f1d5219934e96e8.ttf": "0f1d5219934e96e83b8db162d60b4d8c09b5de1e7d38031cbafe4a3c0f2889c9",
+    "assets/fonts/inter-latin-400-normal.woff2": "8909904ab6c872eb994093482a88a28eca2cd95912d7b6fecd72103b0dc07edc",
+    "assets/fonts/inter-latin-500-normal.woff2": "f3779f1efccc4bdcdf9c0a02ab95bf6bd092ed09c48c08cedc725889edd1d19f",
+    "assets/fonts/inter-latin-600-normal.woff2": "f9a06e79cd3a2a20951c0f0e28f66dd0e6d3fda73911d640a2125c8fcb78f21a",
+    "assets/fonts/jetbrains-mono-latin-400-normal.woff2": "14425ba9c695763c1547f48a206b7aa60350a33ae23de09f0407877f3fcd89eb",
+    "assets/fonts/jetbrains-mono-latin-500-normal.woff2": "cb182feeed4d798ff6961d3c79f7026279448fca0676438aaecb21f3fc39553a",
+    "assets/fonts/jetbrains-mono-latin-600-normal.woff2": "400c6bfda18d5d14acad1c15d6dcb9f8e13c015e7286317e0b9a482539bef147",
+    "automations/desktop-dark-1.html": "29d902abdd619b0a74a82f2cc18b586581335050003c8d3adf1715a6fb712527",
+    "automations/desktop-light-1.html": "92e2c565c9167bc58221a4554e50f6039aa65e8fc7e4e82142a46cd90f138dca",
+    "branch-switch-dialog/desktop-dark-1.html": "153097b48c015df1f40f78a1147f8395b8033017d6d0b78a106a982c0327c787",
+    "branch-switch-dialog/desktop-light-1.html": "dab051eeb3646fe725d11057dfbcf1cd9296ba6d4cbb974f1836487ba160011e",
+    "browser-relay-settings/desktop-dark-1.html": "2a7025ace6f8ab191377dee15b6098cb92012ced6c350af7562194029733a74e",
+    "browser-relay-settings/desktop-light-1.html": "ad90f0b8618d92a4935800f7f78535318adf16b6a5978411e0170f380cfd0a5d",
+    "bundled-tools-ask/desktop-dark-1.html": "143937c6728a12abe0a50b4013d345830821d51eaeb7fde43f8efc0f9d44d928",
+    "bundled-tools-ask/desktop-light-1.html": "d7b5dd8154971601514bd793fc9be3d8ca81a94863a232c6782edcfe89f926f7",
+    "chat-answer-question/desktop-dark-1.html": "ffede076cf388cdeaf3b13a11a30ee89f21b82e696a07104d389684a1e91df13",
+    "chat-answer-question/desktop-dark-2.html": "f8e84c348477b0b434a279ace1c4c487ae8ac7fcb4dea0ff09b248a125ce8237",
+    "chat-answer-question/desktop-dark-3.html": "df1dbfc479caea90d023de4b1ffb2ba338c0fa77f6850ad5c693e64264019867",
+    "chat-answer-question/desktop-dark-4.html": "5a17230b45e634fa77643781e8961580ac64c960acc871d56c521f6b5a346873",
+    "chat-answer-question/desktop-dark-5.html": "97e258e2011d8d272ca4257aaec16318164b2049901f19af2085b0b65a254dc2",
+    "chat-answer-question/desktop-light-1.html": "e0783eb2040cf542fecf34b8cf9703dcacb463e0b973af3142471b7d157bdac9",
+    "chat-answer-question/desktop-light-2.html": "35fb67844e8be7c6bdac769550c05d58323e4e34372c0fec6941eb67e55655e9",
+    "chat-answer-question/desktop-light-3.html": "068dfd0b14ab96bf88dd0e58374201d273daf13edfb6415739d04dc935c61172",
+    "chat-answer-question/desktop-light-4.html": "bf7ab038a3ec51e7f5eddaf7944b860527a1db721b5febdc99e2e88bd1c858a2",
+    "chat-answer-question/desktop-light-5.html": "02aebbb44689b4442e7d61c952e79381a5c062cfbb23b7fcef630acb54348dde",
+    "chat-gateway-settings/desktop-dark-1.html": "f5c4d1eec8f75fb58c2714c592d4b0c79e772c21fc9541ea2093d25c6630d701",
+    "chat-gateway-settings/desktop-light-1.html": "4cb9878d0c1cc5e97220f9fa577a0b3ee3d13d9bf8e35e784c2505a080953e68",
+    "chat-send-prompt/desktop-dark-1.html": "e7f4f3fc639b63195b53ca78058c72272d8b8692382917a5574b326655a6ae3b",
+    "chat-send-prompt/desktop-dark-2.html": "6b61a13840c41d05060dcd786e1d2e1342b381fc8073a5b560e36528c3ea13dd",
+    "chat-send-prompt/desktop-dark-3.html": "620c9295b7a388ad79b84c3c75017cf7211edef8b19c246c3e5008da8fd344ca",
+    "chat-send-prompt/desktop-dark-4.html": "d4d95f0b048695b21d1ad85483a6ce7f7ccb790eaa2e259bd4c8b995ea6bdcf5",
+    "chat-send-prompt/desktop-light-1.html": "dcb887a2868ae1c9b29b965d205381a597522b87762677953f13fe0ad84f863a",
+    "chat-send-prompt/desktop-light-2.html": "283fa431cbab82d7b6d7b22a2b5ee6d56e154b5d3abc61a75ef8626a39e9d9c6",
+    "chat-send-prompt/desktop-light-3.html": "d3eddc5b1964a0c85810cb7626ed70cbf51096672bc83a2732a44270ed5640cc",
+    "chat-send-prompt/desktop-light-4.html": "71217139c71abb5b8e601fc89dcf5bd5cdb53a36c50bd506ac1394c594533730",
+    "chat-slash-commands/desktop-dark-1.html": "311bfd2df3ce2ba9a1b43910e7a0cbcbbacc34717cb7c972658ae52a5534803c",
+    "chat-slash-commands/desktop-dark-2.html": "1e7e398e1b56e727922cac92f5ec20e9b7e7f6b6dda8773661b04bd786666b60",
+    "chat-slash-commands/desktop-dark-3.html": "9842d77f6a13997d2bb5bd6263069859d5a550d8997f1ce76a528911210e98b8",
+    "chat-slash-commands/desktop-dark-4.html": "d361f5c90cb1263035de05f5d9e7459265a0dcf04ef6d43914d98fd1a8bb7074",
+    "chat-slash-commands/desktop-light-1.html": "9840a308d16a8623cd562b207dc9b7450bc8bccd42b9957f90b9917227ac1861",
+    "chat-slash-commands/desktop-light-2.html": "40e62e81f62085d5d8803709a057b7fba14da02ab908590e43a4e796cd783c78",
+    "chat-slash-commands/desktop-light-3.html": "cd21747f9a401ec8bf7a5c6cf14c7f1c06a9ea5be2bf858385f058c39025ae23",
+    "chat-slash-commands/desktop-light-4.html": "1b6b96028f84e3a044e50b055e486158a8b03dac137e14d982b89d9efecd84cc",
+    "chat/desktop-dark-1.html": "dcafc53e10e201498b570f6a406c86875f6eb8638cb1c78067a50bc370dd86c7",
+    "chat/desktop-light-1.html": "530034b77bb8417b88126b59b3dbcfc9d4288efe0869567e1910192d0c50c791",
+    "code-graph-folder/desktop-dark-1.html": "a8d0d766c5b918191ba2054ce704bd58cbefa373436fe2079c3c8b96078afde0",
+    "code-graph-folder/desktop-light-1.html": "8fa076b204fb4385a96c22494f14ff0f06756d101c21b9e02e211277afb55361",
+    "code-graph-settings/desktop-dark-1.html": "3c7ffd13384231a4d78ddbed3811c29b17e4d74676334f7608dd8d87e00ad216",
+    "code-graph-settings/desktop-light-1.html": "1fc23b3e77cca0c26d1b83ada80f6a81ae91cf253f7acdb793e15ed4b0611fa6",
+    "commit-dialog/desktop-dark-1.html": "63f0a5d0e3ded278cd5a49c1020e35321735439ea33d0ffb3160bf0b891359a6",
+    "commit-dialog/desktop-light-1.html": "ed79509f17b1c48f21a79fa66b85d2c1bc3c093a39c2dd9aa9d35ba3743f1852",
+    "composer-history-recall/desktop-dark-1.html": "f57fae82145797e93db95755f753e29b0375e7e35bac2e725b75f6588598d929",
+    "composer-history-recall/desktop-light-1.html": "14efa18bf782a82ab18d246b582bcaa5ce825654275de4d08d9e12be3f2b3809",
+    "composer-plus-menu/desktop-dark-1.html": "7c61e3132c25a8aecf1ec8c7ffc48258d7b05935c5ec1ad801689c6c98752482",
+    "composer-plus-menu/desktop-light-1.html": "011186c02da5a914724bfcb2e3ae8ef74ab39ef707ef34969ad56f1be35b08cc",
+    "composer/desktop-dark-1.html": "5c0d917875eb24b34dc500e7bbe41c38bf6eb211bdbc6e1ee8280a864903335b",
+    "composer/desktop-light-1.html": "040af658999d74e22dbac53f99c20c4dac2f9a18d05c3f23df56c53fe76b2989",
+    "connect-provider/desktop-dark-1.html": "d486f13b75981205e7241ca12150ad920648bc9ce5ac1598ee559fe935cf19e0",
+    "connect-provider/desktop-light-1.html": "8959b533cfe454620530cccd7e8a9ed08ec4ec8be8f6afb22727ce8fb2100e26",
+    "connected-apps-apple/desktop-dark-1.html": "d53c07e66162696c644054362af2f8f8849cda6ede9228ddd46f5a6e17fb8270",
+    "connected-apps-apple/desktop-light-1.html": "90767feeffb8e426867db2b1eabbe9a7c2b1fcfb7a97b9f028e89551da655e81",
+    "connected-apps-craft/desktop-dark-1.html": "e0be42812ed7713727ae9044d74a8b1a03a7b87d25f21e4b2063d8e6df37bc2a",
+    "connected-apps-craft/desktop-light-1.html": "b4d9399387bbfbab296cffed4cfcbe00cfe05711420cb48b2208400895d21d8f",
+    "connected-apps-google/desktop-dark-1.html": "7987dbd50600f166a8da57501a91bbcdb19bf468ddb66a28b951f4e474b62829",
+    "connected-apps-google/desktop-light-1.html": "b6ce2fa41f69e7da078bc1cb3e129b8896bbd0c92970d0c933d8ef8ff16dab25",
+    "connected-apps-obs/desktop-dark-1.html": "4ba0a558aa9ae32655c589ede2ac42aa065f7f23c128275b5d1eaaeea7deafbd",
+    "connected-apps-obs/desktop-light-1.html": "30ae9edea7bf967c9e7eee8052739d6561db090c12c81979c0030bdce4866ed6",
+    "create-automation-form/desktop-dark-1.html": "70d03b9baf78330d601af298a4afb461a24b3ff40aba8d5827f4f0901b54178c",
+    "create-automation-form/desktop-light-1.html": "db2a82daa2f333965cae2318124b3fbbda5d17d9c81a631c6f75a3a402d5cd92",
+    "css/008b266997beb7cf.css": "008b266997beb7cfcfed61b08fac52825d050e151cef7df95b768dc72356d709",
+    "css/0a5780aaa05e60fb.css": "0a5780aaa05e60fb8ed5c5b6f47969e87d54eb0abd72808b3683932d8c68139d",
+    "css/15a93800b124628d.css": "15a93800b124628d384a6573ae360dd2f0072072d255c6a1b3ecf5145d9912fe",
+    "css/1c1595e77732c35d.css": "1c1595e77732c35d4b878ec4a40e2bde393f1f017a05461eae7bce42e7f44edf",
+    "css/1cc6f92b843cd85d.css": "1cc6f92b843cd85d97f83474d9fd8586a079382dbb3fe8f6ff36dc2d728067f4",
+    "css/286c66b0adda6e45.css": "286c66b0adda6e458d856308a50fc2ddacdea5f323eab6946ef227db8f000982",
+    "css/2ef7c9c7a74d5a7a.css": "2ef7c9c7a74d5a7a4b59eb59480cf9dc525cba964a9f97f143f1209ca41c140a",
+    "css/3946bfbb3b8b136d.css": "3946bfbb3b8b136dad351be53348706d2dcaaea29d999cf39a45d2a94a295002",
+    "css/3a7b0d0060b557b6.css": "3a7b0d0060b557b61ddf5f2beba6ef71edee378ea53025317acef24ec1c8c1f3",
+    "css/6cc691148f5bb290.css": "6cc691148f5bb2905195e2e21a2e9f130f2f9e168acd98698594d959f16f4241",
+    "css/7bbbf304776b925c.css": "7bbbf304776b925cad116d282e3a9ae87940c4bc78a135c516150eef596f5914",
+    "css/b71f06f58676ec1d.css": "b71f06f58676ec1d7cf532f49411d2adfcb899206bd7ca58b63b1e7e3d316bfa",
+    "css/c802ea3b07c38b5a.css": "c802ea3b07c38b5a5b5ea679d8165cbcf92104a0632691693a6220f7b73e7a92",
+    "css/c9b74f1d3410ce16.css": "c9b74f1d3410ce16588f7ddb640ba00e9f05cd45e147fa7e4ef96d6aeb1a58dd",
+    "css/ee60c84039b9de10.css": "ee60c84039b9de10c86b161f6fd4ef31aa7640ad274ed3fbb543fab2d81117e3",
+    "css/f31f767844652de0.css": "f31f767844652de03b0cc3883119912cd88ff4166a4fa13b6824a1ffb7503d45",
+    "css/fonts.f7477f944cfee72b.css": "f7477f944cfee72b8c0fd007273d74a995e37725b83684f49dce79662dd70c5d",
+    "diff-commit/desktop-dark-1.html": "63f0a5d0e3ded278cd5a49c1020e35321735439ea33d0ffb3160bf0b891359a6",
+    "diff-commit/desktop-light-1.html": "ed79509f17b1c48f21a79fa66b85d2c1bc3c093a39c2dd9aa9d35ba3743f1852",
+    "editor/desktop-dark-1.html": "98397c9389d3b6520346d1250094265e5fc97585428018b41612a83e8bb61129",
+    "editor/desktop-light-1.html": "87655c919f55c12cf1d70fabd5aee92a7e3fe426098665d39ac92e1141c7cf11",
+    "extensions-page/desktop-dark-1.html": "a9bf1357f5b8f2101eb609c50592651964875ab32cfd2345a66fc9768d098e1a",
+    "extensions-page/desktop-light-1.html": "35716c41a8af8b681864fd2156b2bc0e4ad3dd9713282f977c2fb55925abb08b",
+    "extras-settings/desktop-dark-1.html": "1f44b1d87e13384e1c958ba1fe87c01f7e7039d9224ed6cd0d7f3d2513d4083a",
+    "extras-settings/desktop-light-1.html": "dc09f1a757e2ab4fc49b28d417672b10bd5ca5aef597a9f93149d6ba307b80de",
+    "file-view/desktop-dark-1.html": "c6973738c8605fdeaece00d9c422ce7e3eca6565c24534b4dda00749dd134f20",
+    "file-view/desktop-light-1.html": "207c40139e6a0a042c0a415c60dd4452f93b8d66c5e586d0fa6efb4fc5bb7ba4",
+    "first-run-add-folder/desktop-dark-1.html": "594d110c090f361130a4676c3cb74d49a03e8586b68b6b13c464e616b91f50bb",
+    "first-run-add-folder/desktop-dark-2.html": "8ee4146d671eb45ffe709b7a898bd88015b2ad2e8982386f847ed94fe4c60c65",
+    "first-run-add-folder/desktop-dark-3.html": "700d8ce90b8724a47de3b835938d8aec1dd0ae3648bd4a1417a04e5d9671b525",
+    "first-run-add-folder/desktop-dark-4.html": "6e43c71a880ad64e08ed200289e6c58c692b289ce5a8269e1a18d9ff30cce793",
+    "first-run-add-folder/desktop-dark-5.html": "276b6e088305cae8a09b403ac01347f3fd04ef1cd60ed82c046f8dc449051b68",
+    "first-run-add-folder/desktop-light-1.html": "1f5948bfa62e2b4e2089ebd80f6a045dc666d1c15ddff5f3d3aaeb39ca572277",
+    "first-run-add-folder/desktop-light-2.html": "cc85f9f048f913344b97e6c9176434a9453ac42f2eda15b4808792d5ea99b8cf",
+    "first-run-add-folder/desktop-light-3.html": "4e686a14e0607e9076d2f0b1b5683317e61b8de3e40c08b18bff33360e8d88e7",
+    "first-run-add-folder/desktop-light-4.html": "8902fe03d692cdc83bb01cd0101b196607b2c4ce973bcce253f72c4c89327958",
+    "first-run-add-folder/desktop-light-5.html": "7c45e403eeb34e58eaabff65cfc7e810f4903ffd7c6f9339ae70eaed9184df05",
+    "first-run-pick-model/desktop-dark-1.html": "a0742240873d38a287b86e8d4b0eff557fa8094dbe83db597ad656eca11a95d4",
+    "first-run-pick-model/desktop-dark-2.html": "663835e8fd15bc8388ba161528f1fcb8c021a1f47286736a5b7da8ac2646365d",
+    "first-run-pick-model/desktop-dark-3.html": "224c53bcf0fb439bd72dcfab47e6373f64fbd4cd7fd17dddf89e0ad60d2c7d91",
+    "first-run-pick-model/desktop-dark-4.html": "758e03833b0d07431d1a83bfb5f6944368f440d5066ab5167dc6783498bbebe3",
+    "first-run-pick-model/desktop-light-1.html": "4fc7ff249c17d0453fa75a6429ab499350397eb59c969e6b06efc43fb883a06b",
+    "first-run-pick-model/desktop-light-2.html": "3be928a1ae0ccfcdf6de47911f12f6507da271131c578c320511d4536f305c31",
+    "first-run-pick-model/desktop-light-3.html": "02fa19876dcca75b8792f2d5e66744f688dab9f7505fb003bce6157e0284faa1",
+    "first-run-pick-model/desktop-light-4.html": "7f5e87240b3862e8dd93be1c9c58b05334c5297bad27a6cd905c436b25287e27",
+    "first-run-start-session/desktop-dark-1.html": "32145893f3dc8b3efc379bf58d882854ab34597a3c2ba15bf527d972de58f8de",
+    "first-run-start-session/desktop-dark-2.html": "32145893f3dc8b3efc379bf58d882854ab34597a3c2ba15bf527d972de58f8de",
+    "first-run-start-session/desktop-dark-3.html": "9898fc5c0e65f8350b8ebd857a60709d628fd8c30c9b3880126102883c1dc6f8",
+    "first-run-start-session/desktop-light-1.html": "215fd3c1d975c576ee3988cc08884db0656a25b9a76577ddcbef24fc63b3630c",
+    "first-run-start-session/desktop-light-2.html": "215fd3c1d975c576ee3988cc08884db0656a25b9a76577ddcbef24fc63b3630c",
+    "first-run-start-session/desktop-light-3.html": "71ea541d71b6de8d810e97382e52691dc300628738d0b14568b900208fd17c36",
+    "flow-settings/desktop-dark-1.html": "a58182d67b2d46b18cdcc4eab888e86140cf0174f8b46e8ac290a29337a919a0",
+    "flow-settings/desktop-light-1.html": "d0adc8ecda46957bc6d3d352a4f6153fbb9dcefc729c066d6018d70170d57f47",
+    "flow-subagent-settings-flows/desktop-dark-1.html": "aa2cf21acc6703f726775de7944ef1311fc238ae19512115032f8a96c10dd250",
+    "flow-subagent-settings-flows/desktop-light-1.html": "5e0c1d14d9edcf755f96b24dc9a5a77839e1b18306b6eb535da8858df6b2ab4e",
+    "flow-subagent-settings-subagents/desktop-dark-1.html": "b299a310e35d0db692039a49e9a75239cd3c19e46f13bd550089a1f72df7bcaa",
+    "flow-subagent-settings-subagents/desktop-light-1.html": "bf2ee2556d0544dc8950d8a75a7c7c52ce7f0da82e582a9ec6916be991ac5527",
+    "folder-home/desktop-dark-1.html": "558c5a5d80baab183ebd88a857cfa92db149ae56dbccb67773109f48af2eeb19",
+    "folder-home/desktop-light-1.html": "8af84b057b2472cde5260977007a3c742d907a42372f8ac9fd3ccf3a0277cb28",
+    "folder-tiles-create-menu/desktop-dark-1.html": "c084001820d1c7dbe74834c2f02c3e6fe684bd0d8b570abd1dd56e2730cec6d0",
+    "folder-tiles-create-menu/desktop-light-1.html": "a21db344562bd42f974da70ee1132b07a0fed0a6b58988d286963655c48b7c67",
+    "folder-tiles-overview/desktop-dark-1.html": "db9179444a3ac88a6fbb576bfbf883ecf10b226ff146fb4c5392344cf2f4108c",
+    "folder-tiles-overview/desktop-light-1.html": "e904257b296c4e353501e24952ccc3d2aeb2e5924047b1dbab51ebf2fc6ac131",
+    "git-branch/desktop-dark-1.html": "49328fd22a2b04940b315b75cff2c9a98fdfb21d2f39ab4019620d1155fe32c0",
+    "git-branch/desktop-light-1.html": "37a6489997ec81126921aa545a7cc261ef183a0abe09c59ed8ef20612f6d52f6",
+    "goal-details-new/desktop-dark-1.html": "c1232e713016d047039830bbdac166aad45f029892bce9fefd6dd5ed5b230429",
+    "goal-details-new/desktop-light-1.html": "9b085b7bc1d84c082e4cef954070c63a782c09d67646581fe5f4d0c7638d379a",
+    "goal-details-page/desktop-dark-1.html": "c1f01ba99adf09498493ecb9b9946f41302a60c19520d4217f7f77da787d0702",
+    "goal-details-page/desktop-light-1.html": "4dc50060ca4c226b6101f9e679d2988e9d1a92a5f15449ee1beb9d8af289117e",
+    "goals/desktop-dark-1.html": "339978fcc0e8eab00491c9dc742363cdd617d181152f5b50b06d51bdb4fb92cf",
+    "goals/desktop-light-1.html": "1c0b82d2d7dfab10674f01a6395596d5077f51d008f12c992a1a9408cc032a1b",
+    "google-connect-dialog/desktop-dark-1.html": "016b3a2ac67cf72e69d270bed7f28826604427b52a8d5bfdfb441aba8c127e85",
+    "google-connect-dialog/desktop-light-1.html": "5e6af315523223308ef5307c0cc349e74dc830456af06ed011621e52d357d070",
+    "grammar-check-composer/desktop-dark-1.html": "ac88dbdc60785d006a4dd536489020768259d1f35eb0a4c62c5861b0c3e88a1c",
+    "grammar-check-composer/desktop-light-1.html": "5816f24c0c10da98006a4698f2f61af5d4bbc0731b0391460b8dbed7456a6df2",
+    "grammar-check-settings/desktop-dark-1.html": "46bd73439745ec0f34ea2fcca42a0a3ac042afb93e7165ee20ee155fb8242293",
+    "grammar-check-settings/desktop-light-1.html": "9d95c67893affda3ac5edb78fbca0777fe3150b2fc9d532c00bac710de7b8801",
+    "kb-sources-git-form/desktop-dark-1.html": "e3de96ee22ba1f2deb71374417fb7c854626b3faea5295027a4670992489bd50",
+    "kb-sources-git-form/desktop-light-1.html": "a5856475b70d667886e2e4a918bba4afa0bfd5830e1bddfd811310cf44c68426",
+    "kb-sources-trust-dialog/desktop-dark-1.html": "4aafc6dda3368c14c4f5510eec1f0be67136c03aadeb9f7eb6e6fca8f0dc5a2c",
+    "kb-sources-trust-dialog/desktop-light-1.html": "75d0457d635d1d2b3bc18f108de341f218dea38f2a80b4a955fb2ace35431ca0",
+    "knowledge-base/desktop-dark-1.html": "22e2468306dca0578b32caa501766f601b93e1eeb601c2b9de0acefceedd1127",
+    "knowledge-base/desktop-light-1.html": "e07fae5ef8fe222be3cc8e2b9cbd1a1b398ae8b1446d1cfbb3f62da081ce0f4d",
+    "link-preview-card/desktop-dark-1.html": "fe522bad67df378f9e9aa332b7bc8145e749bcc92c0f1aa1e0b78115d72c0cd8",
+    "link-preview-card/desktop-light-1.html": "8ca7e152cec12798500b19b9f8046238bf112b487b2843d8548a96094201105c",
+    "manage-worktrees-dialog/desktop-dark-1.html": "482a04ec47f5ee659132207a6bc42910797eb02238ce6d7d4dc9480aab8815c0",
+    "manage-worktrees-dialog/desktop-light-1.html": "6d1b24a9f3a0435455f363b5f50412ea0dff87eaf7800d95fa552ab8440fd66e",
+    "mcp-servers-add/desktop-dark-1.html": "ceaffb641aea2832cd70618b341bf4feee96891ef55031d17fd163460e6d4b66",
+    "mcp-servers-add/desktop-light-1.html": "6781ba1de10a8354e3867bf64bb17bd533162dbb17a45756470a646e9a864470",
+    "mcp-servers-folder/desktop-dark-1.html": "71104af80e9905655e291d2032ffcf07d8aa9f4934f1e12dfb6644413348010f",
+    "mcp-servers-folder/desktop-light-1.html": "08d6b02db2ca747ab10db5a8857f2fd934bbd396616dad78ebfd13f412de6f72",
+    "memory-decisions-blackhole/desktop-dark-1.html": "3b1dd14f60a1e931d299d3b17d868ef070d5f916d18baa0d3d9164e541b35925",
+    "memory-decisions-blackhole/desktop-light-1.html": "7d08d2aae23500b3ef3a0dcb899dc554d5f6054facaafbfdb67874b492b5914e",
+    "memory-decisions-system-one/desktop-dark-1.html": "49e1c27b4dfb9e3035df11efc45138a787f26772f18ea2cb2d371b903d8f9f39",
+    "memory-decisions-system-one/desktop-light-1.html": "5ec394a307eacf911d2520a830a59e8e52b0302f1d3c13e04e91394c93959427",
+    "mobile-drawer/mobile-dark-1.html": "77bf46f021294637b9f8885a0761b682a3ee2c5b64727ddda1e15b9f6a72d67a",
+    "mobile-drawer/mobile-light-1.html": "103f6a7a63a00730e9dd8e03cc36113ab0ea77b4c224093f82f342179fc7dbd2",
+    "new-workspace-dialog/desktop-dark-1.html": "1cecaa0eaab833e76697f9c8acf6135511a84e3faf2a2dc68ef7e20449ad7072",
+    "new-workspace-dialog/desktop-light-1.html": "6c96a03b9f445df2dee8ad0e0f6fbab4349b08921cab58d648528df248de4e1a",
+    "openspec-archive/desktop-dark-1.html": "14fd635cbaff05b4847161715286b2e2f716e2ac1da9264d15a0710df0c24db9",
+    "openspec-archive/desktop-light-1.html": "ac368aeb1d40c3e4fc8b26502040ba14d4e6923ed128f91ba6d6a4cebd973800",
+    "openspec-archived-change/desktop-dark-1.html": "f60459614e8894b51d541cb296e4435e0127f2413ac19655c1d1b571d9260e23",
+    "openspec-archived-change/desktop-light-1.html": "3d5b4544d2fa13dcc783eaa89f3b715faa2a2124b5788e12b268f3e42780d315",
+    "openspec-change-page/desktop-dark-1.html": "3b25ced13821e968ccc2418d00aee26a26d815d5cacef8bffffdb751699f6c25",
+    "openspec-change-page/desktop-light-1.html": "eb5af8544b908c3a41020984e59cbc87f65686267af295f5e1539b14e7545e8f",
+    "openspec-change-reader/desktop-dark-1.html": "8686538d1cf43a6c6f4e11c70779430dffdcc774df7f7fcde9424da4881e1c66",
+    "openspec-change-reader/desktop-light-1.html": "78984e16b122383873aef06ba0ce25833401c33db29176a28b9eb916beb9bfa5",
+    "openspec-dependencies/desktop-dark-1.html": "c843e33447adb54aa74c998a54648400e491b86d0bbd32c1affe86d2608a7321",
+    "openspec-dependencies/desktop-light-1.html": "579bc0666f8a103f3aefbabc4e92f5fe36c86cfc239ada29608072619015d52d",
+    "openspec-new-proposal/desktop-dark-1.html": "4f03d771ce1e8d95fe30c966c3685446c17ee326a028f7caff44d27a8074858b",
+    "openspec-new-proposal/desktop-light-1.html": "f2cbb9edce8b5933d78ea687cdd9b71565975a70f24b4bd9e7f533399f726768",
+    "openspec-settings/desktop-dark-1.html": "6c8169d310c9c5c905e4186eadad83072ed92ac1bd4b8e9cbc8171064bc223f1",
+    "openspec-settings/desktop-light-1.html": "5b3633e7573840571bef6489ce83dbf9134fc4acac28b620f7f8af354eba599a",
+    "openspec-tasks/desktop-dark-1.html": "305154565ee18312020a096a146818142d2bbce7198827c98fe0d3ffd904206e",
+    "openspec-tasks/desktop-light-1.html": "4abd92cfca93beae83767002e4b2630a6a137a4b15476ea891e554ee0e812f25",
+    "openspec/desktop-dark-1.html": "b6ed0b86993c69957219971cadc94b8577e7caf11913a2f5d1a4ae3bdbb5bd00",
+    "openspec/desktop-light-1.html": "cd4c3fc51f60dd5efb637a5342abc6cb8e9e5fe86e43a3063ea6db98def39319",
+    "packages/desktop-dark-1.html": "76704f58e47a0cd4cb10e433d2ea7cf9a460a36458ca261c90d03ce606ce0b4a",
+    "packages/desktop-light-1.html": "843d990540b7346143e504c2184e426337b68be1834832ff4edfb41f43919cdc",
+    "path-picker-dialog/desktop-dark-1.html": "35dbc2e40b43615f912b8f626fec0665139bfa0472eef64694797abd7c38d03c",
+    "path-picker-dialog/desktop-light-1.html": "5a27336711e4025bf8255f9ae875150c81e28e65f780dd4ba377c3ab1ccff517",
+    "pi-resources/desktop-dark-1.html": "6f9df10ae9c82cbf5f47b1016c8eeb51d9c11830012d0799787ed262fe3e645a",
+    "pi-resources/desktop-light-1.html": "d0dfe0eacf384c6d2faf9c26134d3f2e3b9d631a5e49ac9192c788a1cfdfc9e0",
+    "remote-access-connect/desktop-dark-1.html": "38512cb6f677d083a590a1a431c97dac4a7d219b05a0e4bd98e2298648f949af",
+    "remote-access-connect/desktop-light-1.html": "912f16e111d5a472098f5fcf19b8f70ad6c787d8b31907da95c2a0ad8aef8b81",
+    "remote-access-device/desktop-dark-1.html": "4a230d639b7c7bd8766594c753072e0c1433ca7524d6d4f302a51922b689feeb",
+    "remote-access-device/desktop-light-1.html": "6b9c8542f221980190ee0ef8089251a70fb8afbb7baf6ed01d186cf3af81a665",
+    "remote-access-lan/desktop-dark-1.html": "a398fd80b258c51dc62975a3615097a878891bdafbc4a26442e6a04152a52fc9",
+    "remote-access-lan/desktop-light-1.html": "cb292f0fc16506f8a4612ddce2db76306afba81794ebe0ab9aa241374cfa3a4c",
+    "remote-access-landing/desktop-dark-1.html": "8c0e546af4576c9f38762a2e1b0c675f12dea1276e7a8f544aa309498fafbd9d",
+    "remote-access-landing/desktop-light-1.html": "3da3dd1ee0ed929b533a30cc19dedeff79200b629324c12d5c9903e9b31f1bc8",
+    "remote-access-share/desktop-dark-1.html": "0db5750b4ecad060178523015315fb1bf9b94c40e4c82db399fec63248163bf8",
+    "remote-access-share/desktop-light-1.html": "2edede158205a31b858672e8314071e0da3e128e759f977ced40c47bc9ba2635",
+    "resource-file-view/desktop-dark-1.html": "530a6bbdffc33d85eec6fba13c6efae05b143d0c0c0d1c31c3ce60991b25c98e",
+    "resource-file-view/desktop-light-1.html": "70d39a7b459e999482789755f1147d864a0c9540c494413017cc4a7b129c1ace",
+    "self-improvement-memory-problems/desktop-dark-1.html": "d49de3a1517a5f77a06e5fd349a4acefd225135b885ecd612b045da4df0bd6f0",
+    "self-improvement-memory-problems/desktop-light-1.html": "5c40c2a61a7793b651b50db1d9cfc153eb60360c6d560072da5971acf8d28a5b",
+    "self-improvement-memory-settings/desktop-dark-1.html": "669eed0cce7a1bee2cadc37582b664011eb1df073f05bc99280a4c4a172c277f",
+    "self-improvement-memory-settings/desktop-light-1.html": "a31e4dee0a523468caa144ecb2b7e7d3e1b3ef4be5ab60778b52ee923a2d8abe",
+    "server-menu/desktop-dark-1.html": "5123d613987bf2b359dfb2535c146652d5f7e64845ec7f9c04b0fc11016b6211",
+    "server-menu/desktop-light-1.html": "fe7d75612f529caa02e4eac71449d2422f1bf44cb61986409ff66302c05ff250",
+    "session-diff/desktop-dark-1.html": "6919ac8e12d759eec045a3594d90171893e2532b8b0110a3c1de14c68a1dcaa7",
+    "session-diff/desktop-light-1.html": "91ae6f12e0b683825dd5ffeca13baf152f598d1335a439a0d2908217b65655ca",
+    "session-editor/desktop-dark-1.html": "f968a61f394d7527ff0c975ee11d79fd4768b894582b7cb0601cb18d5333c50f",
+    "session-editor/desktop-light-1.html": "1f5a27021de1550edfe97b1c1e8223b0740418ee5bce8367df2d947a0065fa57",
+    "session-header-menu/desktop-dark-1.html": "3fddb241ca90a3dbee10ceeea3ea4d3b7f946edb9bb63b2e9a385f198900a334",
+    "session-header-menu/desktop-light-1.html": "647d9fb8bbe776d5a2f442791f3d9cb5d599aee7f9cb2b981a62b40a6cc01725",
+    "session-header-tags/desktop-dark-1.html": "e17f2e0e8b29ed857381d0f8aa722e747eb98a395c90a5f38a13f0b65225a3d5",
+    "session-header-tags/desktop-light-1.html": "15655e61ba7dbdea3a9287e0d577b9593e4334378c977d5b2486466198dbe4f0",
+    "session-list-mobile/mobile-dark-1.html": "77bf46f021294637b9f8885a0761b682a3ee2c5b64727ddda1e15b9f6a72d67a",
+    "session-list-mobile/mobile-light-1.html": "103f6a7a63a00730e9dd8e03cc36113ab0ea77b4c224093f82f342179fc7dbd2",
+    "session-new-menu/desktop-dark-1.html": "59ee51659a9c1982cabd7fdd31c1ab1efb9d7588d30b87f401ec2cd8ba054628",
+    "session-new-menu/desktop-light-1.html": "75c8b957e9631c818ab3d5cb33762c648a95286014747100343510f799621077",
+    "session-search/desktop-dark-1.html": "7e4388cbaab78371e67b1bc6aa491b07ba7a714abc2d58f54c61238b31484e24",
+    "session-search/desktop-light-1.html": "368c207db8dff8bfa49f5bebc1fd68603997096c901f8df878768d78ce02b092",
+    "sessions/desktop-dark-1.html": "3c5c4c1d4da6d9831df30fce4f9cd4351ba266cbae64ad6eee2c810996591c4a",
+    "sessions/desktop-light-1.html": "ad1b17be2978aabb46fde97131b59abd4762745efe11148da65696631c56f563",
+    "settings-api-proxy/desktop-dark-1.html": "5536584960c9fc5e75345f3e4884a23dc80e3407630339f646e8a59c475463df",
+    "settings-api-proxy/desktop-light-1.html": "9d5557299add22a05ac24b062e10c710ea4b225e0e6032d72187559c45c519ca",
+    "settings-developer/desktop-dark-1.html": "0f36665748b29d2c62f19d1ca14ecd80489b2b1961015418eb74f00024e9decd",
+    "settings-developer/desktop-light-1.html": "0f60f4272b250526be1026ba566ae58d0359463e7ba2593137a8f1f586920c2c",
+    "settings-devices/desktop-dark-1.html": "e1bc28eb9510e8c5ec3effbc80c7e7aac165c7bcd5c350821a90873c0ed53a28",
+    "settings-devices/desktop-light-1.html": "3dd9ef1aecdf1d59971d9c6bfb0a47a2c842fd9018b823596334e2ec31edd4d2",
+    "settings-folder-access/desktop-dark-1.html": "dc1509e898bd189fd97823d12d1d75a0d080bfb79547b3fef39922209c0b03a3",
+    "settings-folder-access/desktop-light-1.html": "ce47d0f113962f82cc6e096b2de93b857f78a1c092f12af86a211717378afe2d",
+    "settings-instructions/desktop-dark-1.html": "ad7ad7d16b9fe073e3de9dcc263be6067c8f385e8d6465e0cbc567bc3959b9a2",
+    "settings-instructions/desktop-light-1.html": "4447c400cf9cd70eaa2cf33ae446b78dd5352ea2df02cd9776d540bed83c28a8",
+    "settings-library/desktop-dark-1.html": "227d95cf6f7a59446afa108f3fcb3f5b429c6ce2fb6a565967729a720259408d",
+    "settings-library/desktop-light-1.html": "611e20c539d6cf4853de48e3c409d3c865094c21d25bcf0cedb82c13d206e1c9",
+    "settings-models/desktop-dark-1.html": "3219ff30844fbfbb40415ba9809dfa65a2ab3eafba73df37369f017cd779d2d7",
+    "settings-models/desktop-light-1.html": "414c755bcf451c88cf42596121889b407b5bf3e886f47ff071b71a728bd234ca",
+    "settings-other-dashboards/desktop-dark-1.html": "ffb4f1fb6b3de29ef115665713d4d2c7f880871a1f18dd624d58c01dc1cc9529",
+    "settings-other-dashboards/desktop-light-1.html": "7771ff0bcd7a0217d5fb41cace6d39c0d93339c8a8238674b85a809df877cf25",
+    "settings-pi-settings/desktop-dark-1.html": "3d42fdfe5d286206f0f5c31c20839f98c8a5dd6e8f42873e0cb0d6a4b67d5657",
+    "settings-pi-settings/desktop-light-1.html": "4e0e0258784cf75b50ad2969fcaf035f8073d040f92c44f74092bb703aa2674a",
+    "settings-plugin-context/desktop-dark-1.html": "f5466d1ee5263625ff74af26e04c7f5f669ee35d7179c9e9eceb635082fd197e",
+    "settings-plugin-context/desktop-light-1.html": "9449fc44e3c37f9fe475ca91fceef69209272a6483958ae49368cb8a931f7ee6",
+    "settings-plugin-cost/desktop-dark-1.html": "c87b38a8b95568f70f681a7d0afe7ec572022a1575009ad2325a5bb5918cd019",
+    "settings-plugin-cost/desktop-light-1.html": "b5523c2995a0d4a4ecd7dc058bcccb7f6c26874f58dcfc0507e599b487dbc256",
+    "settings-plugin-memory/desktop-dark-1.html": "67cb4c44dc613a0704c239920873f4e9ced7dac86f3a808194555967538380c4",
+    "settings-plugin-memory/desktop-light-1.html": "9edaee39724886fb60a5219dc84261c54a0761a86013ff1ae25c699aa3cfd695",
+    "settings-plugin-quota/desktop-dark-1.html": "0b483e71e85763dc21a2a38271bcadf0e829bf1b1bd54566ca964cc3c4a9ef1e",
+    "settings-plugin-quota/desktop-light-1.html": "c65750f22eefa321dcac2c7090dc6dd204e3d925941756e28926487c5f381225",
+    "settings-plugins/desktop-dark-1.html": "76704f58e47a0cd4cb10e433d2ea7cf9a460a36458ca261c90d03ce606ce0b4a",
+    "settings-plugins/desktop-light-1.html": "843d990540b7346143e504c2184e426337b68be1834832ff4edfb41f43919cdc",
+    "settings-provider-edit/desktop-dark-1.html": "9b3b5eb306ae8c475bdff9671fa87ef1b1d16f6f3473862d16f8ee6a6a8688b0",
+    "settings-provider-edit/desktop-light-1.html": "a118f5b5cde595f167996cda626b275c969c1be9a50f44195415189a83987cf5",
+    "settings-providers/desktop-dark-1.html": "75d888c299be0f2c5cbf63ece2db8ecd752420f2f0637d7b4a24636a186ca2d4",
+    "settings-providers/desktop-light-1.html": "d8a36b5d6b931608bc84b0fc3f88fc67981c70945f01e217314da430be4df390",
+    "settings-remote-access-advanced/desktop-dark-1.html": "c51a6d564b3d06f2cadb5fec34916469c61a854645f944b209a12e19bf0fe45f",
+    "settings-remote-access-advanced/desktop-light-1.html": "4e0c82e44eb38857140f8db4499565fe3e6536908009e4d98793f86b6a7152ac",
+    "settings-remote-access/desktop-dark-1.html": "feef06a2b5158f317f73feb56646b29a4e842cf931863b893df5c115ee8c17b1",
+    "settings-remote-access/desktop-light-1.html": "6374671ad116d2f03196cb5855327febf48665c634e97d8b1f2faec4c2d57c72",
+    "settings-retry/desktop-dark-1.html": "572fa8dbd2c43d5cf192ff41c8ed373b6e513f71de835deb051b96bd815f27dc",
+    "settings-retry/desktop-light-1.html": "3d18dbfa5acff4433de6e0c3bfc50bc23152f12f90631c30084ef66f5de685b1",
+    "settings-roles/desktop-dark-1.html": "3219ff30844fbfbb40415ba9809dfa65a2ab3eafba73df37369f017cd779d2d7",
+    "settings-roles/desktop-light-1.html": "414c755bcf451c88cf42596121889b407b5bf3e886f47ff071b71a728bd234ca",
+    "settings-runtimes/desktop-dark-1.html": "7519009f5fcc767e4fcfe0a747a9769e11dc1d8c2e1ccf4f57d3e7375f9a08ee",
+    "settings-runtimes/desktop-light-1.html": "be8d34d123f532dcd7d5a1f98d88e8e061acd799afdeeef4d78f5e3595cd79f0",
+    "settings-security-overview/desktop-dark-1.html": "d4506855b1ebf60fc2693c857283af3058bf7cb0e32fa0920afaf13ece4f3b80",
+    "settings-security-overview/desktop-light-1.html": "94084dfcdb3d3f994aa2d0faae15abd712f21baa3a9ea84d11a4e81884e1dc2c",
+    "settings-server/desktop-dark-1.html": "3ad91e7cf8a250043ee13648abcc7a5c7cd96ce53e4df6e10ffab2dc3a0565a7",
+    "settings-server/desktop-light-1.html": "64306f735791142479d12f8e3d575375040dcb826e719e0ff7e67baba516de5f",
+    "settings-services/desktop-dark-1.html": "ac22076c5b000cd2d5b567c2af1e4064cd55ca34bf84144ea7994a54ce13fb70",
+    "settings-services/desktop-light-1.html": "2b9fdd5407cb669699266c00a9e507858aa0d3778f36fe8880806371e12179a0",
+    "settings-sessions/desktop-dark-1.html": "5f7b5c870654b641951a143df1ea2ecb2cffe2f3b7a618566b79576ba6eab311",
+    "settings-sessions/desktop-light-1.html": "e924009ee4b92bb22d1a030348b7bf4adc18327e451231e7ccdcf6cc8a93a0b1",
+    "settings-vault/desktop-dark-1.html": "d61e6fc4a2415833dcd5d231627eaed650c639164ccf322eb7e0c3bd33fcd049",
+    "settings-vault/desktop-light-1.html": "c28d62d276ed8ef99fe53906aacc8bf1787c981992584fa567dd49657812732e",
+    "skill-atlas-entry/desktop-dark-1.html": "227d95cf6f7a59446afa108f3fcb3f5b429c6ce2fb6a565967729a720259408d",
+    "skill-atlas-entry/desktop-light-1.html": "611e20c539d6cf4853de48e3c409d3c865094c21d25bcf0cedb82c13d206e1c9",
+    "skill-atlas-folder/desktop-dark-1.html": "977c01325406e4f01d391068e793813ff1a5f4c11d98dfe627d78fa31b8a6e40",
+    "skill-atlas-folder/desktop-light-1.html": "fb2791a5976e92c8834f3f7138b97a392efd47bac7c4aba7713a6e3106b31e5b",
+    "skill-atlas-global/desktop-dark-1.html": "4ce6af31938f1c22963599fa509c6be1346dfeb701438de1439764f480255a57",
+    "skill-atlas-global/desktop-light-1.html": "425e95599e3bdf2fc0dedc7f8243d43bfd62b81cbc18a147d15648105d246ed3",
+    "skills-page/desktop-dark-1.html": "227d95cf6f7a59446afa108f3fcb3f5b429c6ce2fb6a565967729a720259408d",
+    "skills-page/desktop-light-1.html": "611e20c539d6cf4853de48e3c409d3c865094c21d25bcf0cedb82c13d206e1c9",
+    "specs-browser/desktop-dark-1.html": "f96ecf5cb57b662d341a131da4c7bcb99640bee6bf1c83ca4d7bae498d1a75a2",
+    "specs-browser/desktop-light-1.html": "e02f55511627ea6ddc3e9a34014c3b577c5e2331d627c681a9ccfaee6b1ae876",
+    "steer-vs-followup/desktop-dark-1.html": "874cd29cce0fecf02581e6422b43970b4c7c1d65c58d2c89835c3061328bb3c1",
+    "steer-vs-followup/desktop-light-1.html": "08a3cec776b014bf0dd6dbc836bcc5ebb86d70b8bc03eb2e5e591a52cd07c691",
+    "terminal/desktop-dark-1.html": "1c188ee146f53f6c9515fc3ac25160dec697c5df8c205075bab5689a220282e7",
+    "terminal/desktop-light-1.html": "8c69bd48a78365c91cf9d549c693997d02f879d1dd5e063126cc8dcc0fb3b6c1",
+    "theme-switch/desktop-dark-1.html": "7427d0e80dab453b1b8183995cde5b80cd1f217bd2038f36610199a52ba70fb9",
+    "theme-switch/desktop-light-1.html": "085feaab2e998d07d0b514c07ddd565a014c1394340f13c573fe15ea01e2d146",
+    "tool-call-group-open/desktop-dark-1.html": "e568852ba4be437ce5dccfee1576db4973406ac66e86f0d57712bee33c68b5eb",
+    "tool-call-group-open/desktop-light-1.html": "fe7982c97de57efaf2179e0e3d5d78d59d0478909e2f7fd3cc551e53a4bfac65",
+    "tunnel-qr/desktop-dark-1.html": "feef06a2b5158f317f73feb56646b29a4e842cf931863b893df5c115ee8c17b1",
+    "tunnel-qr/desktop-light-1.html": "6374671ad116d2f03196cb5855327febf48665c634e97d8b1f2faec4c2d57c72",
+    "tunnel-setup-page/desktop-dark-1.html": "db30d59da7902f32a07a7c902a08f9bc9c2413b709c584da8ab9e56e35e88f4d",
+    "tunnel-setup-page/desktop-light-1.html": "550aeefee096bc83a47e9cad9da0b2b8568d45ce762f528a744ec0fade3e5ec4",
+    "workspace-folders/desktop-dark-1.html": "58870d39c2fac9fbfa1dc35da0472ffc34dd6cf793ef8b05db965ac256b13758",
+    "workspace-folders/desktop-light-1.html": "46b7658b525c2893cacbea82483c55ae2899e8bdf9eaa1f2fa888eb1afb9999c",
+    "workspace-group-folders/desktop-dark-1.html": "f8f1b5048cfb6b78668b5a399d2f744ccfac5710f81741fcc628e73fc0499227",
+    "workspace-group-folders/desktop-dark-2.html": "a60b2784294ffa629a330fbb9356b6a5e379603c37d9cba0364ef8fc718ce360",
+    "workspace-group-folders/desktop-dark-3.html": "89f8b2971358778c1cb0823404a1bef3e178541ac45139123f11a634d5028311",
+    "workspace-group-folders/desktop-dark-4.html": "6bc4e2eaa47b4d466b52cee77581bcc44c26462305dbef6fbef1f193ce426bac",
+    "workspace-group-folders/desktop-dark-5.html": "098e2a9794accf13806102e49a0163c80329293a0bf023a7b38de8a2b36312d3",
+    "workspace-group-folders/desktop-dark-6.html": "e675541958775fe5d79dfee34ef57ebef2bf656ad9a22186b810beca35c31815",
+    "workspace-group-folders/desktop-light-1.html": "b42091ddc7ece65fdae12b14638d31e3295f65b80484846cb3d9525598b19ea3",
+    "workspace-group-folders/desktop-light-2.html": "8391ad5ecd96858efce2fb96f7397b131eb2b9cd43045a4de36321e93b61e424",
+    "workspace-group-folders/desktop-light-3.html": "90f6b4d78cca354058358fd9ad08ed8f14ba5094b9798cb705eec3569114646b",
+    "workspace-group-folders/desktop-light-4.html": "351799fe375bfd19d63f1c5a5a8a0dee1a54ba77391d3659f24e1701a61ae428",
+    "workspace-group-folders/desktop-light-5.html": "cf33152092259be3eed6f661dc279c377805e91c295c7e7c81655f306b66ae0b",
+    "workspace-group-folders/desktop-light-6.html": "98ebdff474ea71cb5705a983be5cee9f8029a41bd11e645e20aa68db9a4d9b34",
+    "workspace-open-folder-home/desktop-dark-1.html": "f8f1b5048cfb6b78668b5a399d2f744ccfac5710f81741fcc628e73fc0499227",
+    "workspace-open-folder-home/desktop-dark-2.html": "a45992f929219216f5ec1071ae33e4889f69a765b515f8a086813d2bc9297c0b",
+    "workspace-open-folder-home/desktop-dark-3.html": "a45992f929219216f5ec1071ae33e4889f69a765b515f8a086813d2bc9297c0b",
+    "workspace-open-folder-home/desktop-light-1.html": "b42091ddc7ece65fdae12b14638d31e3295f65b80484846cb3d9525598b19ea3",
+    "workspace-open-folder-home/desktop-light-2.html": "240e4f1e0aa08cb64e7fca09c98957d0df88ef380c20f0e9879d6a1dd3bcc80c",
+    "workspace-open-folder-home/desktop-light-3.html": "240e4f1e0aa08cb64e7fca09c98957d0df88ef380c20f0e9879d6a1dd3bcc80c",
+    "workspace-pin-folder/desktop-dark-1.html": "3a8786247a7cd562bb4213ca6f8e53e33cff6ba73a1a31db4c802c9fbd4904ed",
+    "workspace-pin-folder/desktop-dark-2.html": "406d364f67bc52bdfdfdafe4582955c9e6f5e73fbfa6482a1631500ac506ce93",
+    "workspace-pin-folder/desktop-dark-3.html": "8ac4062e071b57f9afa9360b799652058379e58b7aee20dca980126028d3618d",
+    "workspace-pin-folder/desktop-dark-4.html": "22532740dcc2cae22fe865bc76b7b9d4d67f768bc7e48793dab638ecc31f35f1",
+    "workspace-pin-folder/desktop-light-1.html": "db75589145af24125f34d59e851f09ae17ebad6e0b9b7ce8c365074666485444",
+    "workspace-pin-folder/desktop-light-2.html": "c5e8ef0031c281bfdc98adfe051f1daaebc2154705416e0c31e9519258a1758b",
+    "workspace-pin-folder/desktop-light-3.html": "c0ef70de9ac14f15094a7e6d389e3a6a209d7a27f4e02669d5e6a6b8fd328359",
+    "workspace-pin-folder/desktop-light-4.html": "e6362f237738dd2e5b1b6abb8be0424ef01688579139a8698aa1bbdf89b95f01",
+    "worktree-spawn-dialog/desktop-dark-1.html": "e82e5f8d45a8e862fde363ed224513419d96a33f39a66632902b9cdbe72d92a2",
+    "worktree-spawn-dialog/desktop-light-1.html": "058ca0ddf36fe6cdbf461aa4649203b74ca80fbe0148e3537b2e3d80c28521b6"
+  },
+  "targets": {
+    "add-folders-dialog": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 464,
+          "y": 104,
+          "w": 512,
+          "h": 691
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "add-folders-dialog/desktop-dark-1.html",
+              "light": "add-folders-dialog/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "addons-discover": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "addons-discover/desktop-dark-1.html",
+              "light": "addons-discover/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "addons-install-confirm": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 528,
+          "y": 332,
+          "w": 384,
+          "h": 237
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "addons-install-confirm/desktop-dark-1.html",
+              "light": "addons-install-confirm/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "addons-issues": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "addons-issues/desktop-dark-1.html",
+              "light": "addons-issues/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "agent-teams-enable-dialog": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 496,
+          "y": 321,
+          "w": 448,
+          "h": 258
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "agent-teams-enable-dialog/desktop-dark-1.html",
+              "light": "agent-teams-enable-dialog/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "agent-teams-start-dialog": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 496,
+          "y": 167,
+          "w": 448,
+          "h": 566
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "agent-teams-start-dialog/desktop-dark-1.html",
+              "light": "agent-teams-start-dialog/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "automations": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "automations/desktop-dark-1.html",
+              "light": "automations/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "branch-switch-dialog": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 528,
+          "y": 208,
+          "w": 384,
+          "h": 484
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "branch-switch-dialog/desktop-dark-1.html",
+              "light": "branch-switch-dialog/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "browser-relay-settings": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 457,
+          "y": 144,
+          "w": 696,
+          "h": 1235
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "browser-relay-settings/desktop-dark-1.html",
+              "light": "browser-relay-settings/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "bundled-tools-ask": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 512,
+          "y": 728,
+          "w": 882,
+          "h": 107
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "bundled-tools-ask/desktop-dark-1.html",
+              "light": "bundled-tools-ask/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "chat": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "chat/desktop-dark-1.html",
+              "light": "chat/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "chat-answer-question": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "chat-answer-question/desktop-dark-1.html",
+              "light": "chat-answer-question/desktop-light-1.html"
+            },
+            "caption": "Start a new session in your project folder",
+            "focus": {
+              "x": 15,
+              "y": 429,
+              "w": 190,
+              "h": 42
+            }
+          },
+          {
+            "files": {
+              "dark": "chat-answer-question/desktop-dark-2.html",
+              "light": "chat-answer-question/desktop-light-2.html"
+            },
+            "caption": "Send a request the agent needs more detail for",
+            "focus": {
+              "x": 523,
+              "y": 790,
+              "w": 860,
+              "h": 38
+            }
+          },
+          {
+            "files": {
+              "dark": "chat-answer-question/desktop-dark-3.html",
+              "light": "chat-answer-question/desktop-light-3.html"
+            },
+            "caption": "Press Send and wait for the question",
+            "focus": {
+              "x": 1339,
+              "y": 784,
+              "w": 44,
+              "h": 44
+            }
+          },
+          {
+            "files": {
+              "dark": "chat-answer-question/desktop-dark-4.html",
+              "light": "chat-answer-question/desktop-light-4.html"
+            },
+            "caption": "Pick your answer",
+            "focus": {
+              "x": 582,
+              "y": 241,
+              "w": 36,
+              "h": 20
+            }
+          },
+          {
+            "files": {
+              "dark": "chat-answer-question/desktop-dark-5.html",
+              "light": "chat-answer-question/desktop-light-5.html"
+            },
+            "caption": "The agent carries on with your answer."
+          }
+        ]
+      }
+    },
+    "chat-gateway-settings": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 457,
+          "y": 144,
+          "w": 696,
+          "h": 1262
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "chat-gateway-settings/desktop-dark-1.html",
+              "light": "chat-gateway-settings/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "chat-send-prompt": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "chat-send-prompt/desktop-dark-1.html",
+              "light": "chat-send-prompt/desktop-light-1.html"
+            },
+            "caption": "Start a new session in your project folder",
+            "focus": {
+              "x": 15,
+              "y": 429,
+              "w": 190,
+              "h": 42
+            }
+          },
+          {
+            "files": {
+              "dark": "chat-send-prompt/desktop-dark-2.html",
+              "light": "chat-send-prompt/desktop-light-2.html"
+            },
+            "caption": "Type your question in the message box",
+            "focus": {
+              "x": 523,
+              "y": 790,
+              "w": 860,
+              "h": 38
+            }
+          },
+          {
+            "files": {
+              "dark": "chat-send-prompt/desktop-dark-3.html",
+              "light": "chat-send-prompt/desktop-light-3.html"
+            },
+            "caption": "Press Send",
+            "focus": {
+              "x": 1339,
+              "y": 784,
+              "w": 44,
+              "h": 44
+            }
+          },
+          {
+            "files": {
+              "dark": "chat-send-prompt/desktop-dark-4.html",
+              "light": "chat-send-prompt/desktop-light-4.html"
+            },
+            "caption": "The agent's answer appears in the chat."
+          }
+        ]
+      }
+    },
+    "chat-slash-commands": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "chat-slash-commands/desktop-dark-1.html",
+              "light": "chat-slash-commands/desktop-light-1.html"
+            },
+            "caption": "Start a new session in your project folder",
+            "focus": {
+              "x": 15,
+              "y": 429,
+              "w": 190,
+              "h": 42
+            }
+          },
+          {
+            "files": {
+              "dark": "chat-slash-commands/desktop-dark-2.html",
+              "light": "chat-slash-commands/desktop-light-2.html"
+            },
+            "caption": "Type a slash to see the commands you can use",
+            "focus": {
+              "x": 523,
+              "y": 790,
+              "w": 860,
+              "h": 38
+            }
+          },
+          {
+            "files": {
+              "dark": "chat-slash-commands/desktop-dark-3.html",
+              "light": "chat-slash-commands/desktop-light-3.html"
+            },
+            "caption": "Keep typing to narrow the list",
+            "focus": {
+              "x": 512,
+              "y": 68,
+              "w": 882,
+              "h": 643
+            }
+          },
+          {
+            "files": {
+              "dark": "chat-slash-commands/desktop-dark-4.html",
+              "light": "chat-slash-commands/desktop-light-4.html"
+            },
+            "caption": "Press Enter to pick the highlighted command."
+          }
+        ]
+      }
+    },
+    "code-graph-folder": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "code-graph-folder/desktop-dark-1.html",
+              "light": "code-graph-folder/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "code-graph-settings": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "code-graph-settings/desktop-dark-1.html",
+              "light": "code-graph-settings/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "commit-dialog": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 464,
+          "y": 249,
+          "w": 512,
+          "h": 402
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "commit-dialog/desktop-dark-1.html",
+              "light": "commit-dialog/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "composer": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "composer/desktop-dark-1.html",
+              "light": "composer/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "composer-history-recall": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "composer-history-recall/desktop-dark-1.html",
+              "light": "composer-history-recall/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "composer-plus-menu": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "composer-plus-menu/desktop-dark-1.html",
+              "light": "composer-plus-menu/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "connect-provider": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "connect-provider/desktop-dark-1.html",
+              "light": "connect-provider/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "connected-apps-apple": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 457,
+          "y": 144,
+          "w": 696,
+          "h": 232
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "connected-apps-apple/desktop-dark-1.html",
+              "light": "connected-apps-apple/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "connected-apps-craft": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 457,
+          "y": 144,
+          "w": 696,
+          "h": 2741
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "connected-apps-craft/desktop-dark-1.html",
+              "light": "connected-apps-craft/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "connected-apps-google": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 457,
+          "y": 144,
+          "w": 696,
+          "h": 292
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "connected-apps-google/desktop-dark-1.html",
+              "light": "connected-apps-google/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "connected-apps-obs": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 457,
+          "y": 144,
+          "w": 696,
+          "h": 250
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "connected-apps-obs/desktop-dark-1.html",
+              "light": "connected-apps-obs/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "create-automation-form": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 49,
+          "y": 102,
+          "w": 1342,
+          "h": 812
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "create-automation-form/desktop-dark-1.html",
+              "light": "create-automation-form/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "diff-commit": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "diff-commit/desktop-dark-1.html",
+              "light": "diff-commit/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "editor": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "editor/desktop-dark-1.html",
+              "light": "editor/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "extensions-page": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "extensions-page/desktop-dark-1.html",
+              "light": "extensions-page/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "extras-settings": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 200,
+          "y": 70,
+          "w": 1040,
+          "h": 760
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "extras-settings/desktop-dark-1.html",
+              "light": "extras-settings/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "file-view": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "file-view/desktop-dark-1.html",
+              "light": "file-view/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "first-run-add-folder": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "first-run-add-folder/desktop-dark-1.html",
+              "light": "first-run-add-folder/desktop-light-1.html"
+            },
+            "caption": "Press Choose folder to pick the project you want to work on",
+            "focus": {
+              "x": 1088,
+              "y": 333,
+              "w": 125,
+              "h": 32
+            }
+          },
+          {
+            "files": {
+              "dark": "first-run-add-folder/desktop-dark-2.html",
+              "light": "first-run-add-folder/desktop-light-2.html"
+            },
+            "caption": "Type the folder's location, or browse to it",
+            "focus": {
+              "x": 485,
+              "y": 288,
+              "w": 470,
+              "h": 38
+            }
+          },
+          {
+            "files": {
+              "dark": "first-run-add-folder/desktop-dark-3.html",
+              "light": "first-run-add-folder/desktop-light-3.html"
+            },
+            "caption": "Press Select",
+            "focus": {
+              "x": 882,
+              "y": 618,
+              "w": 73,
+              "h": 38
+            }
+          },
+          {
+            "files": {
+              "dark": "first-run-add-folder/desktop-dark-4.html",
+              "light": "first-run-add-folder/desktop-light-4.html"
+            },
+            "caption": "Press Add folder",
+            "focus": {
+              "x": 727,
+              "y": 455,
+              "w": 90,
+              "h": 36
+            }
+          },
+          {
+            "files": {
+              "dark": "first-run-add-folder/desktop-dark-5.html",
+              "light": "first-run-add-folder/desktop-light-5.html"
+            },
+            "caption": "The folder is added as a working folder. Setup moves on to starting your first session."
+          }
+        ]
+      }
+    },
+    "first-run-pick-model": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "first-run-pick-model/desktop-dark-1.html",
+              "light": "first-run-pick-model/desktop-light-1.html"
+            },
+            "caption": "Open the model list to choose the model new sessions start with",
+            "focus": {
+              "x": 727,
+              "y": 373,
+              "w": 133,
+              "h": 32
+            }
+          },
+          {
+            "files": {
+              "dark": "first-run-pick-model/desktop-dark-2.html",
+              "light": "first-run-pick-model/desktop-light-2.html"
+            },
+            "caption": "Pick a model from the list",
+            "focus": {
+              "x": 728,
+              "y": 512,
+              "w": 318,
+              "h": 40
+            }
+          },
+          {
+            "files": {
+              "dark": "first-run-pick-model/desktop-dark-3.html",
+              "light": "first-run-pick-model/desktop-light-3.html"
+            },
+            "caption": "Press Continue",
+            "focus": {
+              "x": 1149,
+              "y": 478,
+              "w": 81,
+              "h": 36
+            }
+          },
+          {
+            "files": {
+              "dark": "first-run-pick-model/desktop-dark-4.html",
+              "light": "first-run-pick-model/desktop-light-4.html"
+            },
+            "caption": "Your default model is saved. The next step is choosing a project folder."
+          }
+        ]
+      }
+    },
+    "first-run-start-session": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "first-run-start-session/desktop-dark-1.html",
+              "light": "first-run-start-session/desktop-light-1.html"
+            },
+            "caption": "Check the summary: provider, default model and folder",
+            "focus": {
+              "x": 710,
+              "y": 316,
+              "w": 520,
+              "h": 378
+            }
+          },
+          {
+            "files": {
+              "dark": "first-run-start-session/desktop-dark-2.html",
+              "light": "first-run-start-session/desktop-light-2.html"
+            },
+            "caption": "Press Start your first session",
+            "focus": {
+              "x": 710,
+              "y": 710,
+              "w": 167,
+              "h": 36
+            }
+          },
+          {
+            "files": {
+              "dark": "first-run-start-session/desktop-dark-3.html",
+              "light": "first-run-start-session/desktop-light-3.html"
+            },
+            "caption": "Your first session is open and ready for your message."
+          }
+        ]
+      }
+    },
+    "flow-settings": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "flow-settings/desktop-dark-1.html",
+              "light": "flow-settings/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "flow-subagent-settings-flows": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "flow-subagent-settings-flows/desktop-dark-1.html",
+              "light": "flow-subagent-settings-flows/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "flow-subagent-settings-subagents": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "flow-subagent-settings-subagents/desktop-dark-1.html",
+              "light": "flow-subagent-settings-subagents/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "folder-home": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "folder-home/desktop-dark-1.html",
+              "light": "folder-home/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "folder-tiles-create-menu": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 236,
+          "y": 214,
+          "w": 226,
+          "h": 594
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "folder-tiles-create-menu/desktop-dark-1.html",
+              "light": "folder-tiles-create-menu/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "folder-tiles-overview": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 8,
+          "y": 407,
+          "w": 465,
+          "h": 982
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "folder-tiles-overview/desktop-dark-1.html",
+              "light": "folder-tiles-overview/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "git-branch": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "git-branch/desktop-dark-1.html",
+              "light": "git-branch/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "goal-details-new": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 0,
+          "y": 0,
+          "w": 1440,
+          "h": 900
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "goal-details-new/desktop-dark-1.html",
+              "light": "goal-details-new/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "goal-details-page": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "goal-details-page/desktop-dark-1.html",
+              "light": "goal-details-page/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "goals": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "goals/desktop-dark-1.html",
+              "light": "goals/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "google-connect-dialog": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 496,
+          "y": 192,
+          "w": 448,
+          "h": 516
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "google-connect-dialog/desktop-dark-1.html",
+              "light": "google-connect-dialog/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "grammar-check-composer": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "grammar-check-composer/desktop-dark-1.html",
+              "light": "grammar-check-composer/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "grammar-check-settings": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 457,
+          "y": 144,
+          "w": 696,
+          "h": 727
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "grammar-check-settings/desktop-dark-1.html",
+              "light": "grammar-check-settings/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "kb-sources-git-form": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "kb-sources-git-form/desktop-dark-1.html",
+              "light": "kb-sources-git-form/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "kb-sources-trust-dialog": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 496,
+          "y": 326,
+          "w": 448,
+          "h": 248
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "kb-sources-trust-dialog/desktop-dark-1.html",
+              "light": "kb-sources-trust-dialog/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "knowledge-base": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "knowledge-base/desktop-dark-1.html",
+              "light": "knowledge-base/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "link-preview-card": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "link-preview-card/desktop-dark-1.html",
+              "light": "link-preview-card/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "manage-worktrees-dialog": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 464,
+          "y": 318,
+          "w": 512,
+          "h": 265
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "manage-worktrees-dialog/desktop-dark-1.html",
+              "light": "manage-worktrees-dialog/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "mcp-servers-add": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "mcp-servers-add/desktop-dark-1.html",
+              "light": "mcp-servers-add/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "mcp-servers-folder": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "mcp-servers-folder/desktop-dark-1.html",
+              "light": "mcp-servers-folder/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "memory-decisions-blackhole": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 457,
+          "y": 144,
+          "w": 696,
+          "h": 232
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "memory-decisions-blackhole/desktop-dark-1.html",
+              "light": "memory-decisions-blackhole/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "memory-decisions-system-one": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 457,
+          "y": 144,
+          "w": 696,
+          "h": 1561
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "memory-decisions-system-one/desktop-dark-1.html",
+              "light": "memory-decisions-system-one/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "mobile-drawer": {
+      "mobile": {
+        "width": 390,
+        "height": 844,
+        "frames": [
+          {
+            "files": {
+              "dark": "mobile-drawer/mobile-dark-1.html",
+              "light": "mobile-drawer/mobile-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "new-workspace-dialog": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 496,
+          "y": 355,
+          "w": 448,
+          "h": 191
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "new-workspace-dialog/desktop-dark-1.html",
+              "light": "new-workspace-dialog/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "openspec": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 500,
+          "y": 0,
+          "w": 940,
+          "h": 900
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "openspec/desktop-dark-1.html",
+              "light": "openspec/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "openspec-archive": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 500,
+          "y": 0,
+          "w": 940,
+          "h": 900
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "openspec-archive/desktop-dark-1.html",
+              "light": "openspec-archive/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "openspec-archived-change": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "openspec-archived-change/desktop-dark-1.html",
+              "light": "openspec-archived-change/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "openspec-change-page": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "openspec-change-page/desktop-dark-1.html",
+              "light": "openspec-change-page/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "openspec-change-reader": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 36,
+          "y": 257,
+          "w": 1368,
+          "h": 387
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "openspec-change-reader/desktop-dark-1.html",
+              "light": "openspec-change-reader/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "openspec-dependencies": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 496,
+          "y": 330,
+          "w": 448,
+          "h": 240
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "openspec-dependencies/desktop-dark-1.html",
+              "light": "openspec-dependencies/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "openspec-new-proposal": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 555,
+          "y": 299,
+          "w": 330,
+          "h": 302
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "openspec-new-proposal/desktop-dark-1.html",
+              "light": "openspec-new-proposal/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "openspec-settings": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "openspec-settings/desktop-dark-1.html",
+              "light": "openspec-settings/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "openspec-tasks": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 440,
+          "y": 337,
+          "w": 560,
+          "h": 227
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "openspec-tasks/desktop-dark-1.html",
+              "light": "openspec-tasks/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "packages": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 200,
+          "y": 70,
+          "w": 1040,
+          "h": 760
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "packages/desktop-dark-1.html",
+              "light": "packages/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "path-picker-dialog": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 464,
+          "y": 223,
+          "w": 512,
+          "h": 454
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "path-picker-dialog/desktop-dark-1.html",
+              "light": "path-picker-dialog/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "pi-resources": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "pi-resources/desktop-dark-1.html",
+              "light": "pi-resources/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "remote-access-connect": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 464,
+          "y": 233,
+          "w": 512,
+          "h": 435
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "remote-access-connect/desktop-dark-1.html",
+              "light": "remote-access-connect/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "remote-access-device": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 464,
+          "y": 271,
+          "w": 512,
+          "h": 358
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "remote-access-device/desktop-dark-1.html",
+              "light": "remote-access-device/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "remote-access-lan": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 464,
+          "y": 208,
+          "w": 512,
+          "h": 484
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "remote-access-lan/desktop-dark-1.html",
+              "light": "remote-access-lan/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "remote-access-landing": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 464,
+          "y": 107,
+          "w": 512,
+          "h": 687
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "remote-access-landing/desktop-dark-1.html",
+              "light": "remote-access-landing/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "remote-access-share": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 464,
+          "y": 92,
+          "w": 512,
+          "h": 717
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "remote-access-share/desktop-dark-1.html",
+              "light": "remote-access-share/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "resource-file-view": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "resource-file-view/desktop-dark-1.html",
+              "light": "resource-file-view/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "self-improvement-memory-problems": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "self-improvement-memory-problems/desktop-dark-1.html",
+              "light": "self-improvement-memory-problems/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "self-improvement-memory-settings": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "self-improvement-memory-settings/desktop-dark-1.html",
+              "light": "self-improvement-memory-settings/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "server-menu": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "server-menu/desktop-dark-1.html",
+              "light": "server-menu/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "session-diff": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "session-diff/desktop-dark-1.html",
+              "light": "session-diff/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "session-editor": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "session-editor/desktop-dark-1.html",
+              "light": "session-editor/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "session-header-menu": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "session-header-menu/desktop-dark-1.html",
+              "light": "session-header-menu/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "session-header-tags": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "session-header-tags/desktop-dark-1.html",
+              "light": "session-header-tags/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "session-list-mobile": {
+      "mobile": {
+        "width": 390,
+        "height": 844,
+        "frames": [
+          {
+            "files": {
+              "dark": "session-list-mobile/mobile-dark-1.html",
+              "light": "session-list-mobile/mobile-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "session-new-menu": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "session-new-menu/desktop-dark-1.html",
+              "light": "session-new-menu/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "session-search": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "session-search/desktop-dark-1.html",
+              "light": "session-search/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "sessions": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "sessions/desktop-dark-1.html",
+              "light": "sessions/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "settings-api-proxy": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 425,
+          "y": 124,
+          "w": 814,
+          "h": 705
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "settings-api-proxy/desktop-dark-1.html",
+              "light": "settings-api-proxy/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "settings-developer": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 425,
+          "y": 124,
+          "w": 814,
+          "h": 705
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "settings-developer/desktop-dark-1.html",
+              "light": "settings-developer/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "settings-devices": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 425,
+          "y": 124,
+          "w": 814,
+          "h": 705
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "settings-devices/desktop-dark-1.html",
+              "light": "settings-devices/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "settings-folder-access": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 425,
+          "y": 124,
+          "w": 814,
+          "h": 705
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "settings-folder-access/desktop-dark-1.html",
+              "light": "settings-folder-access/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "settings-instructions": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 425,
+          "y": 124,
+          "w": 814,
+          "h": 705
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "settings-instructions/desktop-dark-1.html",
+              "light": "settings-instructions/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "settings-library": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 425,
+          "y": 124,
+          "w": 814,
+          "h": 705
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "settings-library/desktop-dark-1.html",
+              "light": "settings-library/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "settings-models": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 200,
+          "y": 70,
+          "w": 1040,
+          "h": 760
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "settings-models/desktop-dark-1.html",
+              "light": "settings-models/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "settings-other-dashboards": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 425,
+          "y": 124,
+          "w": 814,
+          "h": 705
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "settings-other-dashboards/desktop-dark-1.html",
+              "light": "settings-other-dashboards/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "settings-pi-settings": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 425,
+          "y": 124,
+          "w": 814,
+          "h": 705
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "settings-pi-settings/desktop-dark-1.html",
+              "light": "settings-pi-settings/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "settings-plugin-context": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 425,
+          "y": 124,
+          "w": 814,
+          "h": 705
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "settings-plugin-context/desktop-dark-1.html",
+              "light": "settings-plugin-context/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "settings-plugin-cost": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 425,
+          "y": 124,
+          "w": 814,
+          "h": 705
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "settings-plugin-cost/desktop-dark-1.html",
+              "light": "settings-plugin-cost/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "settings-plugin-memory": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 425,
+          "y": 124,
+          "w": 814,
+          "h": 705
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "settings-plugin-memory/desktop-dark-1.html",
+              "light": "settings-plugin-memory/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "settings-plugin-quota": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 425,
+          "y": 124,
+          "w": 814,
+          "h": 705
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "settings-plugin-quota/desktop-dark-1.html",
+              "light": "settings-plugin-quota/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "settings-plugins": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 425,
+          "y": 124,
+          "w": 814,
+          "h": 705
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "settings-plugins/desktop-dark-1.html",
+              "light": "settings-plugins/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "settings-provider-edit": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "settings-provider-edit/desktop-dark-1.html",
+              "light": "settings-provider-edit/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "settings-providers": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 200,
+          "y": 70,
+          "w": 1040,
+          "h": 760
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "settings-providers/desktop-dark-1.html",
+              "light": "settings-providers/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "settings-remote-access": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 425,
+          "y": 124,
+          "w": 814,
+          "h": 705
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "settings-remote-access/desktop-dark-1.html",
+              "light": "settings-remote-access/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "settings-remote-access-advanced": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 425,
+          "y": 124,
+          "w": 814,
+          "h": 705
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "settings-remote-access-advanced/desktop-dark-1.html",
+              "light": "settings-remote-access-advanced/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "settings-retry": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "settings-retry/desktop-dark-1.html",
+              "light": "settings-retry/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "settings-roles": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 425,
+          "y": 124,
+          "w": 814,
+          "h": 705
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "settings-roles/desktop-dark-1.html",
+              "light": "settings-roles/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "settings-runtimes": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 425,
+          "y": 124,
+          "w": 814,
+          "h": 705
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "settings-runtimes/desktop-dark-1.html",
+              "light": "settings-runtimes/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "settings-security-overview": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 425,
+          "y": 124,
+          "w": 814,
+          "h": 705
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "settings-security-overview/desktop-dark-1.html",
+              "light": "settings-security-overview/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "settings-server": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 425,
+          "y": 124,
+          "w": 814,
+          "h": 705
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "settings-server/desktop-dark-1.html",
+              "light": "settings-server/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "settings-services": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 425,
+          "y": 124,
+          "w": 814,
+          "h": 705
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "settings-services/desktop-dark-1.html",
+              "light": "settings-services/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "settings-sessions": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 425,
+          "y": 124,
+          "w": 814,
+          "h": 705
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "settings-sessions/desktop-dark-1.html",
+              "light": "settings-sessions/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "settings-vault": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 425,
+          "y": 124,
+          "w": 814,
+          "h": 705
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "settings-vault/desktop-dark-1.html",
+              "light": "settings-vault/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "skill-atlas-entry": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 469,
+          "y": 446,
+          "w": 672,
+          "h": 148
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "skill-atlas-entry/desktop-dark-1.html",
+              "light": "skill-atlas-entry/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "skill-atlas-folder": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "skill-atlas-folder/desktop-dark-1.html",
+              "light": "skill-atlas-folder/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "skill-atlas-global": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "skill-atlas-global/desktop-dark-1.html",
+              "light": "skill-atlas-global/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "skills-page": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "skills-page/desktop-dark-1.html",
+              "light": "skills-page/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "specs-browser": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 500,
+          "y": 0,
+          "w": 940,
+          "h": 900
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "specs-browser/desktop-dark-1.html",
+              "light": "specs-browser/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "steer-vs-followup": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "steer-vs-followup/desktop-dark-1.html",
+              "light": "steer-vs-followup/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "terminal": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "terminal/desktop-dark-1.html",
+              "light": "terminal/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "theme-switch": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "theme-switch/desktop-dark-1.html",
+              "light": "theme-switch/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "tool-call-group-open": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "tool-call-group-open/desktop-dark-1.html",
+              "light": "tool-call-group-open/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "tunnel-qr": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 200,
+          "y": 70,
+          "w": 1040,
+          "h": 760
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "tunnel-qr/desktop-dark-1.html",
+              "light": "tunnel-qr/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "tunnel-setup-page": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "tunnel-setup-page/desktop-dark-1.html",
+              "light": "tunnel-setup-page/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "workspace-folders": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "workspace-folders/desktop-dark-1.html",
+              "light": "workspace-folders/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "workspace-group-folders": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "workspace-group-folders/desktop-dark-1.html",
+              "light": "workspace-group-folders/desktop-light-1.html"
+            },
+            "caption": "Open the folder's menu",
+            "focus": {
+              "x": 440,
+              "y": 192,
+              "w": 22,
+              "h": 18
+            }
+          },
+          {
+            "files": {
+              "dark": "workspace-group-folders/desktop-dark-2.html",
+              "light": "workspace-group-folders/desktop-light-2.html"
+            },
+            "caption": "Choose Workspace in the menu",
+            "focus": {
+              "x": 245,
+              "y": 299,
+              "w": 97,
+              "h": 26
+            }
+          },
+          {
+            "files": {
+              "dark": "workspace-group-folders/desktop-dark-3.html",
+              "light": "workspace-group-folders/desktop-light-3.html"
+            },
+            "caption": "Pick New workspace",
+            "focus": {
+              "x": 151,
+              "y": 372,
+              "w": 190,
+              "h": 28
+            }
+          },
+          {
+            "files": {
+              "dark": "workspace-group-folders/desktop-dark-4.html",
+              "light": "workspace-group-folders/desktop-light-4.html"
+            },
+            "caption": "Give the workspace a name",
+            "focus": {
+              "x": 517,
+              "y": 420,
+              "w": 406,
+              "h": 38
+            }
+          },
+          {
+            "files": {
+              "dark": "workspace-group-folders/desktop-dark-5.html",
+              "light": "workspace-group-folders/desktop-light-5.html"
+            },
+            "caption": "Press Create",
+            "focus": {
+              "x": 861,
+              "y": 493,
+              "w": 62,
+              "h": 28
+            }
+          },
+          {
+            "files": {
+              "dark": "workspace-group-folders/desktop-dark-6.html",
+              "light": "workspace-group-folders/desktop-light-6.html"
+            },
+            "caption": "The folder now sits inside your new workspace. Drag folders to reorder them."
+          }
+        ]
+      }
+    },
+    "workspace-open-folder-home": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "workspace-open-folder-home/desktop-dark-1.html",
+              "light": "workspace-open-folder-home/desktop-light-1.html"
+            },
+            "caption": "Click the folder's name to open its home",
+            "focus": {
+              "x": 37,
+              "y": 189,
+              "w": 425,
+              "h": 24
+            }
+          },
+          {
+            "files": {
+              "dark": "workspace-open-folder-home/desktop-dark-2.html",
+              "light": "workspace-open-folder-home/desktop-light-2.html"
+            },
+            "caption": "See the folder's sessions, files and settings in one place",
+            "focus": {
+              "x": 500,
+              "y": 0,
+              "w": 940,
+              "h": 900
+            }
+          },
+          {
+            "files": {
+              "dark": "workspace-open-folder-home/desktop-dark-3.html",
+              "light": "workspace-open-folder-home/desktop-light-3.html"
+            },
+            "caption": "The folder home gathers everything about this project."
+          }
+        ]
+      }
+    },
+    "workspace-pin-folder": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "workspace-pin-folder/desktop-dark-1.html",
+              "light": "workspace-pin-folder/desktop-light-1.html"
+            },
+            "caption": "Press Add Folder",
+            "focus": {
+              "x": 8,
+              "y": 93,
+              "w": 465,
+              "h": 32
+            }
+          },
+          {
+            "files": {
+              "dark": "workspace-pin-folder/desktop-dark-2.html",
+              "light": "workspace-pin-folder/desktop-light-2.html"
+            },
+            "caption": "Type or browse to the folder you want to pin",
+            "focus": {
+              "x": 485,
+              "y": 169,
+              "w": 470,
+              "h": 38
+            }
+          },
+          {
+            "files": {
+              "dark": "workspace-pin-folder/desktop-dark-3.html",
+              "light": "workspace-pin-folder/desktop-light-3.html"
+            },
+            "caption": "Press the add button to pin it",
+            "focus": {
+              "x": 793,
+              "y": 739,
+              "w": 162,
+              "h": 36
+            }
+          },
+          {
+            "files": {
+              "dark": "workspace-pin-folder/desktop-dark-4.html",
+              "light": "workspace-pin-folder/desktop-light-4.html"
+            },
+            "caption": "The folder now appears in your list, ready for new sessions."
+          }
+        ]
+      }
+    },
+    "worktree-spawn-dialog": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 464,
+          "y": 145,
+          "w": 512,
+          "h": 611
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "worktree-spawn-dialog/desktop-dark-1.html",
+              "light": "worktree-spawn-dialog/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

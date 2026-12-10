@@ -1,0 +1,25 @@
+---
+title: "Let the agent use your browser"
+description: "Choose which Chrome the agent browses with, and watch what it does."
+---
+
+import Frame from '../../../components/Frame.astro';
+
+## What it does
+
+When a task needs a website, the agent can drive a Chrome browser for you. In **Browser Relay** settings you choose which browser it uses: a separate Chrome window only the agent uses, one of your own Chrome profiles (so it can use your existing logins), or a headless browser with no logins for public pages.
+
+<Frame name="browser-relay-settings" alt="The Browser Relay settings page, opened from Add-on settings, with the Default browser choices: dedicated agent profile, one of my Chrome profiles, and headless" />
+
+## How to use it
+
+1. Open **Settings** (the gear icon), find **Add-on settings** at the bottom of the left list and choose **Browser Relay**. Make sure the switch at the top of the page is on.
+2. Under **Agent browsing**, pick a **Default browser**. **Dedicated agent profile** is recommended: you sign in to your sites once and the agent keeps using that window.
+3. Under **If it is unavailable**, choose what happens when that browser cannot be used: **Ask me**, **Try the next browser**, or **Stop the task**.
+4. Set **Disconnect when idle** to close the agent's tabs after a while, and **Connections per Chrome profile** to allow one or several sessions at a time.
+5. While the agent browses, its tabs can be opened next to the chat so you can watch. If it needs you to sign in, finish the login there and press **Done**.
+
+## Good to know
+
+- **Relay connections** is a master switch: turn it off to block every Chrome profile at once while the plugin stays on.
+- Using one of your own Chrome profiles needs the Playwright extension installed in that profile, on the same computer as the dashboard.

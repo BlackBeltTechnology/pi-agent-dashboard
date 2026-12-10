@@ -16,6 +16,10 @@
     "packages/openspec-pipeline/src/vendored/**"
   ],
   "ignoreIssues": {
+    "packages/context-manager/src/blackhole/**": [
+      "exports",
+      "types"
+    ],
     "packages/server/src/pi/pi-resource-activation.ts": [
       "types"
     ]
@@ -220,6 +224,7 @@
     "packages/context-manager": {
       "entry": [
         "src/extension.ts",
+        "src/blackhole/index.ts",
         "src/index.ts",
         "eval/*.ts",
         "**/vitest.config.ts",
@@ -283,6 +288,14 @@
       "project": [
         "src/**/*.{ts,tsx}",
         "variants/**/src/**/*.{ts,tsx}"
+      ]
+    },
+    "tests/e2e/fixtures/pi-provider-fixture": {
+      "entry": [
+        "extension.js"
+      ],
+      "project": [
+        "*.js"
       ]
     },
     "packages/demo-plugin": {

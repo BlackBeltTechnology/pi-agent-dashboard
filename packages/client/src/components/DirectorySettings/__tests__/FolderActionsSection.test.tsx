@@ -3,7 +3,7 @@
  * Refresh folder, Index now. See change: redesign-settings-ux-and-onboarding (task 16.3; scenario 19.57 AE57).
  */
 import { type FolderMenuContribution, useFolderMenuItem, useFolderMenuRefresher } from "@blackbelt-technology/dashboard-plugin-runtime";
-import { CurrentPluginLayer, createFolderMenuStore, FolderMenuProvider } from "@blackbelt-technology/dashboard-plugin-runtime/host";
+import { CurrentPluginLayer, createFolderMenuStore, createSlotRegistry, FolderMenuProvider, PluginContextProvider } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { mdiDatabaseRefreshOutline } from "@mdi/js";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
@@ -141,5 +141,32 @@ describe("Folder section — Refresh folder and Index now (AE57)", () => {
   it("renders no Index now row when no maintenance contribution is registered", () => {
     mount(actions());
     expect(screen.queryByTestId("folder-row-kb-reindex")).toBeNull();
+  });
+});
+
+// See change: redesign-kb-folder-page-and-stale-resolver (task 2.5; test-plan #F9, L1 half).
+describe("Folder section — maintenance items with a home page", () => {
+  const item = (): FolderMenuContribution => ({ id: "kb-reindex", group: "maintenance", label: "Index now", icon: mdiDatabaseRefreshOutline, onSelect: vi.fn(), homePage: true });
+  function mountWith(claimed: boolean) {
+    const registry = createSlotRegistry();
+    if (claimed) registry.addClaim({ pluginId: "kb-plugin", priority: 100, slot: "folder-settings-page", label: "Knowledge base" });
+    return render(
+      <PluginContextProvider registry={registry}>
+        <FolderMenuProvider store={createFolderMenuStore()}>
+          <FolderActionsSection cwd={CWD} actions={actions()} />
+          <CurrentPluginLayer pluginId="kb-plugin"><Maintenance item={item()} /></CurrentPluginLayer>
+        </FolderMenuProvider>
+      </PluginContextProvider>,
+    );
+  }
+
+  it("omits a homePage item whose plugin has a folder page (the page renders the action)", () => {
+    mountWith(true);
+    expect(screen.queryByTestId("folder-maintenance-kb-reindex")).toBeNull();
+  });
+
+  it("keeps it when the plugin has no folder page (homePage ignored)", () => {
+    mountWith(false);
+    expect(screen.getByTestId("folder-maintenance-kb-reindex")).toBeTruthy();
   });
 });

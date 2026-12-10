@@ -29,7 +29,9 @@
 import { isUiTone, type UiTone } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/ui-primitives.js";
 import type React from "react";
 import { createContext, useContext, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
-import { useCurrentPluginId } from "./plugin-context.js";
+import { useCurrentPluginId, useSlotRegistryOrNull } from "./plugin-context.js";
+import { useSlotClaimsVersion } from "./slot-claims-invalidation.js";
+import type { SlotRegistry } from "./slot-registry.js";
 
 /** Host-owned verb taxonomy, in render order. Grouping is by verb, never by plugin. */
 export const FOLDER_MENU_GROUPS = ["workspace", "directory", "create", "open", "maintenance"] as const;
@@ -54,6 +56,13 @@ export interface FolderMenuContribution {
   disabled?: boolean;
   /** Semantic tone. Optional + presentational: an invalid value is neutralised, the item is never rejected. */
   tone?: UiTone;
+  /**
+   * The plugin's own Folder settings page renders this action. The host binds it to the contributing
+   * plugin's `folder-settings-page` claim (plugin id from context, never from the item) and omits the item
+   * from Folder settings' generic maintenance block; it is ignored when the plugin has no such claim.
+   * Does not change how the item renders in the menu. See change: redesign-kb-folder-page-and-stale-resolver.
+   */
+  homePage?: boolean;
 }
 
 /** A contribution plus the identity the registry stamped on it. */
@@ -85,7 +94,8 @@ export function isValidFolderMenuContribution(value: unknown): value is FolderMe
     typeof c.icon === "string" && c.icon.length > 0 &&
     typeof c.onSelect === "function" &&
     (c.badge === undefined || typeof c.badge === "string") &&
-    (c.disabled === undefined || typeof c.disabled === "boolean")
+    (c.disabled === undefined || typeof c.disabled === "boolean") &&
+    (c.homePage === undefined || typeof c.homePage === "boolean")
   );
 }
 
@@ -164,8 +174,8 @@ export function createFolderMenuStore(): FolderMenuStore {
       // plain-JS one) could smuggle back the arbitrary markup this change
       // exists to remove. "No ReactNode" has to hold at RUNTIME, not only in
       // the type system, exactly as `SlotPill.actions`'s removal does.
-      const { id, group, label, icon, onSelect, badge, disabled, tone } = contribution;
-      const entry: RegisteredFolderMenuItem = { id, group, label, icon, onSelect, badge, disabled, tone: isUiTone(tone) ? tone : undefined, pluginId };
+      const { id, group, label, icon, onSelect, badge, disabled, tone, homePage } = contribution;
+      const entry: RegisteredFolderMenuItem = { id, group, label, icon, onSelect, badge, disabled, tone: isUiTone(tone) ? tone : undefined, ...(typeof homePage === "boolean" ? { homePage } : {}), pluginId };
       s.items.set(key, entry);
       invalidate(s);
       return () => {
@@ -272,6 +282,7 @@ export function useFolderMenuItem(
   const badge = contribution?.badge;
   const disabled = contribution?.disabled;
   const tone = contribution?.tone;
+  const homePage = contribution?.homePage;
 
   useEffect(() => {
     if (!scope || !pluginId || id === undefined) return;
@@ -283,9 +294,10 @@ export function useFolderMenuItem(
       badge,
       disabled,
       tone,
+      homePage,
       onSelect: () => latest.current?.onSelect(),
     });
-  }, [store, scope, pluginId, id, group, label, icon, badge, disabled, tone]);
+  }, [store, scope, pluginId, id, group, label, icon, badge, disabled, tone, homePage]);
 }
 
 /**
@@ -317,6 +329,38 @@ export function useFolderMenuItems(scope: string): readonly RegisteredFolderMenu
     () => EMPTY_ITEMS,
   );
 }
+
+/** A registered item whose `homePage` is bound to its plugin's own `folder-settings-page` (absent when it has none). */
+export type ResolvedFolderMenuItem = Omit<RegisteredFolderMenuItem, "homePage"> & { homePage?: { pluginId: string } };
+
+/**
+ * Bind each `homePage: true` item to its contributing plugin's own `folder-settings-page` claim.
+ * The plugin id is the one the registry stamped from the plugin context; an item whose plugin has no
+ * (enabled) claim is treated as if `homePage` were absent. See change: redesign-kb-folder-page-and-stale-resolver.
+ */
+export function resolveFolderMenuHomePages(
+  items: readonly RegisteredFolderMenuItem[],
+  registry: Pick<SlotRegistry, "getClaims">,
+): ResolvedFolderMenuItem[] {
+  const withPage = new Set(registry.getClaims("folder-settings-page").map((c) => c.pluginId));
+  return items.map(({ homePage, ...rest }) => (homePage === true && withPage.has(rest.pluginId) ? { ...rest, homePage: { pluginId: rest.pluginId } } : rest));
+}
+
+/**
+ * Host read hook: the folder's contributed items with `homePage` bound to each plugin's own Folder settings
+ * page (see {@link resolveFolderMenuHomePages}). Re-resolves when plugin claims change.
+ */
+export function useResolvedFolderMenuItems(scope: string): readonly ResolvedFolderMenuItem[] {
+  const items = useFolderMenuItems(scope);
+  const version = useSlotClaimsVersion();
+  const registry = useSlotRegistryOrNull();
+  return useMemo(
+    () => (registry ? resolveFolderMenuHomePages(items, registry) : resolveFolderMenuHomePages(items, NO_CLAIMS)),
+    [items, registry, version],
+  );
+}
+
+const NO_CLAIMS: Pick<SlotRegistry, "getClaims"> = { getClaims: () => [] };
 
 /** Host hook returning a stable `(scope) => void` fan-out over registered refreshers. */
 export function useFolderMenuRefreshRunner(): (scope: string) => void {

@@ -42,7 +42,7 @@ import { autoStartServer } from "../server-auto-start.js";
 import { launchServer } from "../server-launcher.js";
 import { loadServerPins, notePinEndpoint, serverPinsPath } from "../server-pin-store.js";
 import { verifyDiscoveredCandidate } from "../server-proof-probe.js";
-import { handleSessionChange as _handleSessionChange, branchFingerprint, btwCapabilityField, consumeSpawnToken, filterByEnabledModels, isLive } from "../session-sync.js";
+import { createProviderChangePump, handleSessionChange as _handleSessionChange, branchFingerprint, btwCapabilityField, consumeSpawnToken, filterByEnabledModels, isLive } from "../session-sync.js";
 import { detectSessionSource } from "../source-detector.js";
 import type { SteeringMode } from "../steer-buffer.js";
 import { consumePendingReloadOnSessionStart, releaseBridgeOwnerOnShutdown, reloadCompletedFeedback } from "../terminal-reload.js";
@@ -994,6 +994,14 @@ export function registerSessionStart(inst: BridgeInstance): void {
     // See change: add-extension-ui-modal.
     subscribeUiInvalidate(inst.uiModulesBridgeCtx);
     refreshUiModules(inst.uiModulesBridgeCtx);
+
+    // Provider change pump: baseline what the register just sent, then push
+    // providers_list + models_list only on change (agent_end / 30 s idle).
+    // See change: package-registered-provider-loading (D7).
+    inst.providerPump?.stop();
+    inst.providerPump = createProviderChangePump(() => inst.syncBc());
+    inst.providerPump.baseline();
+    inst.providerPump.start();
   }));
 }
 
@@ -1103,12 +1111,18 @@ export function registerSessionShutdown(inst: BridgeInstance): void {
       clearInterval(inst.gitPollTimer);
       inst.gitPollTimer = null;
     }
+    inst.providerPump?.stop();
     drainDisposables(inst.shared);
     // Flush undrained entry usage BEFORE session_unregister (which ends the
     // session server-side), on every shutdown reason: quit, reload and
     // session replacement (new/resume/fork). See change: count-non-message-usage.
     sendShutdownUsageThenUnregister(
-      () => inst.drainUsage(ctx),
+      () => {
+        inst.drainUsage(ctx);
+        // Announce a compaction persisted on the last turn, then clear the
+        // per-session state. See change: context-manager-blackhole-fork (B10).
+        inst.flushCompactions(ctx, "shutdown");
+      },
       () => inst.connection.send({
         type: "session_unregister",
         sessionId: inst.sessionId,

@@ -1,0 +1,48 @@
+---
+title: "Add folders & build workspaces"
+description: "Pin the folders you work in and group them into named workspaces."
+---
+
+import Frame from '../../../components/Frame.astro';
+
+## What it does
+
+The session list is organised by project folder. You choose which folders appear there by adding them, and you can group related folders into named workspaces. Folders you add stay in the list, so you can start new sessions in them at any time.
+
+<Frame name="add-folders-dialog" alt="The Add folders dialog with a folder path typed in, the folder list below it, a Workspace choice and the Add button" />
+
+## How to use it
+
+1. Press **Add Folder** at the top of the session list. The **Add folders** dialog opens.
+2. Type a path into the box at the top, or click through the list below it. Double-click a folder to open it, click once to select it. Hold Ctrl (⌘ on a Mac) to select several folders at once. **New folder** creates a folder in the place you are looking at.
+3. The line under the list starts with **Adds:** and shows exactly what will be added.
+4. Optionally pick a **Workspace** for the new folders, or leave it on **None**.
+5. **Trust this folder** is off by default. Switch it on only if you want pi to start every extension and tool server it finds in that folder without asking first. Leave it off and pi asks before it starts anything.
+6. Press the **Add** button. It names the folder, for example **Add "openspec-board"**.
+
+## Build a workspace
+
+A workspace is a named group of folders, handy when one project spans several repositories.
+
+<Frame name="new-workspace-dialog" alt="The New Workspace dialog with the name Client work typed in" />
+
+1. Press **New Workspace** at the top of the session list, or open a folder's menu and choose **Workspace**, then **New workspace**.
+2. Type a name (up to 80 characters) and press **Create**.
+3. Add more folders by choosing **Workspace** in any folder's menu, or pick the workspace in the **Add folders** dialog.
+4. Drag folders by their handle to reorder them.
+5. To take a folder out again, open its menu and choose **Remove from workspace**. **Remove from sidebar** removes it from the list altogether.
+
+## Choosing a file instead of a folder
+
+The same kind of browser appears whenever a form asks for a file. For example, adding a Google Vertex AI provider in **Settings** has a **Browse…** button for the key file.
+
+<Frame name="path-picker-dialog" alt="The Choose the file dialog listing the folders of a project, with Show hidden and Only .json files options" />
+
+1. Type a path at the top or click through the list. **New folder** creates a folder where you are looking.
+2. Use **Show hidden** to include hidden files, and the file-type tick box (for example **Only .json files**) to show only the file type the form needs.
+3. Press **Select** to fill the form with your choice, or **Cancel** to leave it unchanged.
+
+## Good to know
+
+- Your home folder is never added by default.
+- A folder that is already in the list is marked **Already added**.

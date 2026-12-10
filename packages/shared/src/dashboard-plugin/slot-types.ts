@@ -31,6 +31,7 @@ export type SlotId =
   | "editor-pane-tab"
   | "editor-pane-file-handler"
   | "resource-page-section"
+  | "folder-settings-page"
   | "shell-headless"
   // React-or-descriptor slots
   | "session-card-memory"
@@ -189,6 +190,12 @@ export const SLOT_DEFINITIONS: Record<SlotId, SlotDefinition> = {
     description:
       "Section above the resource grid on the folder + global resource pages (Skills/Agents/Extensions/Prompts/Themes). Optional claim.resourceType restricts it to one page. Props { resourceType, scope: folder|global, cwd? }. See change: add-skill-atlas-screen.",
   },
+  "folder-settings-page": {
+    multiplicity: "many",
+    payloadTier: "react-only",
+    description:
+      "A plugin page in Folder settings, listed in the rail group \"Add-on settings\" and routed at /folder/:cwd/settings/addon/:pluginId. At most one claim per plugin; claim.label required, claim.description / claim.icon (mdi path) / claim.badgeComponent optional. component and badgeComponent receive { cwd }. See change: redesign-kb-folder-page-and-stale-resolver.",
+  },
   "shell-headless": {
     multiplicity: "many",
     payloadTier: "react-only",
@@ -333,6 +340,12 @@ const _editorPaneFileHandlerNever: _AssertEditorPaneFileHandlerNever = true;
 type _AssertResourcePageSectionNever = [SlotPredicateInput<"resource-page-section">] extends [never] ? true : never;
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 const _resourcePageSectionNever: _AssertResourcePageSectionNever = true;
+// `folder-settings-page` is predicate-irrelevant → `never` (one page per plugin, listed by claim).
+// See change: redesign-kb-folder-page-and-stale-resolver.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+type _AssertFolderSettingsPageNever = [SlotPredicateInput<"folder-settings-page">] extends [never] ? true : never;
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+const _folderSettingsPageNever: _AssertFolderSettingsPageNever = true;
 // `shell-headless` is predicate-irrelevant → `never` (always mounted; the
 // manifest validator rejects a gate on it). See change: fix-empty-status-subcard.
 // eslint-disable-next-line @typescript-eslint/no-unused-vars

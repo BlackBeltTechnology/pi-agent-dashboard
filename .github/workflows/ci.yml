@@ -156,6 +156,11 @@ jobs:
       # Trusted Types policy. See change: harden-client-sinks (D4).
       - name: Client sink guard
         run: node scripts/check-client-sinks.mjs
+      # Theme-token guard: client components paint with theme tokens only (no fallback
+      # literals, undeclared tokens or raw palette classes beyond the baseline).
+      # See change: add-context-breakdown-view (task 5.6 / 5.50).
+      - name: Theme token guard
+        run: node scripts/theme-token-guard.mjs
       # Completeness gate for the removed subagent fan-out admission gate: none
       # of its symbols may come back. `decideAdmission` is not listed: cwd-guard
       # owns an unrelated function of that name. The two allowlisted files are the

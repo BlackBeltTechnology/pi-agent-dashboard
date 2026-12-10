@@ -43,6 +43,39 @@ export interface KbStats {
   sourceCount?: number;
   /** Present only while a job runs and after its first batch commit (absent when idle / before the first commit). */
   progress?: KbReindexProgress;
+  /** Present only while a stale-row resolver runs for the folder; `sessionId` once its session registered.
+   *  See change: redesign-kb-folder-page-and-stale-resolver. */
+  resolver?: KbResolverState;
+}
+
+/** Live stale-row resolver state of a folder (`GET /api/kb/stats` `resolver`, `409` `running`). */
+interface KbResolverState {
+  running: boolean;
+  sessionId?: string;
+}
+
+/** Response of `GET /api/kb/stale-summary?cwd=`. `stale` counts every stale DOX row; `withDiff` those with a recorded
+ *  baseline (checkable); `agentsFiles` the AGENTS.md files holding those. See change: redesign-kb-folder-page-and-stale-resolver. */
+export interface KbStaleSummary {
+  stale: number;
+  withDiff: number;
+  noBaseline: number;
+  agentsFiles: number;
+  /** What `@fast` resolves to (`provider/id`), or `null` when the roles service is absent or the role unresolved. */
+  fastModel: string | null;
+  /** The pi-dashboard-subagents extension is installed; `null` when the host cannot tell. */
+  subagentsInstalled: boolean | null;
+  /** The subagents extension's raw `maxConcurrent` (default 4; `0` = unlimited). */
+  subagentLimit: number;
+  /** The running resolver (`sessionId` once known), else `null`. */
+  running: { sessionId?: string } | null;
+}
+
+/** `200` body of `POST /api/kb/resolve-stale?cwd=`. */
+export interface KbResolveStarted {
+  status: "started";
+  reservation: string;
+  name: string;
 }
 
 /** Result of a completed reindex walk — the registry's `done` record (from

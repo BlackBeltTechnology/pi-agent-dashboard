@@ -265,6 +265,11 @@ if [ "${PI_E2E_SEED:-}" = "1" ]; then
       // the config enables it BEFORE boot (the server entry seeds the fake at
       // activation). See docker/test-up.sh.
       if (relayFake === "1") cfg.plugins.browser = { enabled: true };
+      // Generic opt-in faucet: comma-separated plugin manifest ids enabled BEFORE boot
+      // (docs capture, change: add-public-docs-animated-tutorials D14). Unset => unchanged.
+      for (const id of (process.env.PI_E2E_PLUGINS_ENABLED || "").split(",").map((s) => s.trim()).filter(Boolean)) {
+        cfg.plugins[id] = { ...(cfg.plugins[id] || {}), enabled: true };
+      }
       // Chat-gateway TEAM CONTROLS (change: add-chat-gateway-team-controls,
       // task 10g). Seeded BEFORE boot for the same reason as the block above:
       // pi-state is a RAM-backed tmpfs, and the plugin reads teamControls at
@@ -728,6 +733,19 @@ FIXSRV
       echo "[test-entrypoint] PI_E2E_SEED: staged stub_fetch fixture → ${STUB_FETCH_EXT_DIR}"
     fi
     [ -e "${STUB_FETCH_EXT_DIR}/node_modules" ] || ln -sfn /app/node_modules "${STUB_FETCH_EXT_DIR}/node_modules"
+  fi
+
+  # --- Oversize-frame driver (change: bound-bridge-event-payloads, test-plan #F3):
+  # `spike_bloat` returns a 40 MiB text result so `turn_end` carries a huge
+  # boundary payload; the `spike-bloat` faux scenario calls it.
+  BLOAT_EXT_DIR="${PI_DIR}/agent/extensions/spike-bloat"
+  if [ -f "${FAUX_SRC}/spike-bloat.ext.ts" ]; then
+    if [ ! -f "${BLOAT_EXT_DIR}/index.ts" ]; then
+      mkdir -p "${BLOAT_EXT_DIR}"
+      cp "${FAUX_SRC}/spike-bloat.ext.ts" "${BLOAT_EXT_DIR}/index.ts"
+      echo "[test-entrypoint] PI_E2E_SEED: staged spike_bloat fixture → ${BLOAT_EXT_DIR}"
+    fi
+    [ -e "${BLOAT_EXT_DIR}/node_modules" ] || ln -sfn /app/node_modules "${BLOAT_EXT_DIR}/node_modules"
   fi
 
   # --- Fake subagents extension (change: add-agent-teams-in-process, task 2.7, decision B105) ---

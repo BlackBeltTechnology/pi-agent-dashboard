@@ -20,6 +20,8 @@
       "!openspec/changes/**/spikes/**",
       "!**/*.css",
       "!**/__tests__/fixtures/**",
+    "!packages/docs-site/frames/**",
+    "!packages/docs-site/.fixture-site/**",
       "!**/*.production.min.js",
       "!**/deck3d/fixtures/**/deck.html",
       "!presentations/**/deck.html",
@@ -81,6 +83,15 @@
     }
   },
   "overrides": [
+    {
+      "includes": ["packages/context-manager/src/blackhole/**"],
+      "linter": {
+        "rules": {
+          "suspicious": { "noExplicitAny": "off" },
+          "complexity": { "noExcessiveCognitiveComplexity": "off" }
+        }
+      }
+    },
     {
       "includes": [
         "packages/docs-site/**/*.astro"

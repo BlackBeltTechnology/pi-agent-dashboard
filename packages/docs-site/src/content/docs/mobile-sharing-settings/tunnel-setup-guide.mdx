@@ -1,0 +1,26 @@
+---
+title: "Set up internet sharing"
+description: "A step-by-step guide for installing and enabling the tunnel that makes your dashboard reachable from anywhere."
+---
+
+import Frame from '../../../components/Frame.astro';
+
+## What it does
+
+To open your dashboard from outside your home or office it needs a secure tunnel, and the default one is zrok. The setup guide page explains how to install zrok, sign up and enrol, check that it works and restart the dashboard so it connects. The instructions match the operating system of the computer that runs the dashboard (for example Homebrew on macOS).
+
+<Frame name="tunnel-setup-page" alt="The Gateway Setup page with numbered steps to install zrok, create an account and enrol, verify and restart the dashboard" />
+
+## How to use it
+
+1. Open this page when zrok is not installed yet: the tunnel entry offers it, or you can add `/tunnel-setup` to the end of your dashboard address.
+2. Run the commands shown, in order, on the computer that runs the dashboard.
+3. Sign up at myzrok.io to get your invite token, then enrol with it.
+4. Restart the dashboard server so it detects zrok.
+5. Back in [Remote access](../remote-access-dialog/), start **Share over the internet**, press **Refresh** and continue with the remaining steps (public address and **Connect**), then pair your phone with the QR code.
+
+## Good to know
+
+- Use the back arrow at the top left to return to where you came from.
+- The tunnel stays off until you choose to connect it.
+- Other providers (ngrok, tailscale, zerotier) are chosen in the Remote access dialog or under **Advanced** on the Remote access settings page (**Settings → Security & access → Remote access**).

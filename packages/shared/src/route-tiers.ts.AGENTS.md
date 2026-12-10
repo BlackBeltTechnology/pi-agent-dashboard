@@ -13,7 +13,7 @@
 
 Removes `GET /api/mcp-client/adapter`, `PUT /api/mcp-client/disabled`, `PUT /api/mcp-client/settings`; adds `GET /api/mcp-client/live` (operate), `PUT /api/mcp-client/servers/:name/enabled` (operate), `POST /api/mcp-client/servers/:name/convert` (operate). See change: migrate-mcp-to-pi-builtin. Adds `PUT /api/mcp-client/servers/:name/project-override` and `POST /api/mcp-client/servers/:name/convert-to-override` (both operate). See change: mcp-client-project-overrides.
 
-KB routes (observe: GET /api/kb/search, GET /api/kb/sources; operate: POST /api/kb/source-trust). See change: improve-kb-settings-sources-and-search.
+KB routes (observe: GET /api/kb/search, GET /api/kb/sources; operate: POST /api/kb/source-trust). See change: improve-kb-settings-sources-and-search. Adds `GET /api/kb/stale-summary` `observe`, `POST /api/kb/resolve-stale` `operate`. See change: redesign-kb-folder-page-and-stale-resolver.
 
 `/api/plugins/team/*` routes (19) tiered `operate`; MCP denylisted as per-user, owner-gated app API. See change: add-team-plugin.
 
@@ -88,3 +88,4 @@ improve-canvas-html-and-url-ux: `/api/live-server/:id/capability` now `observe` 
 
 - `GET`/`PUT /api/provider-overrides/:provider` rows (`operate`). See change: add-provider-advanced-settings.
 - No flows/subagents rows. Plugin registry: `registerPluginRouteTiers(id,rows)` (own prefix only, core row wins, unknown = `operate`), `unregisterPluginRouteTiers`, `clearPluginRouteTiers`, `isUnderPluginPrefix`, `pluginRoutePrefix`; `routeTier` / `hasRouteTier` consult it. See change: externalize-flows-and-subagents (phase 7).
+- `GET /api/package-providers` + `POST /api/package-providers/refresh` rows (`operate`; credential-adjacent key sources). See change: package-registered-provider-loading.

@@ -274,6 +274,32 @@ Bridge registers own `browser` tool. Replaces third-party `npm:pi-agent-browser`
 - Unit tests: `packages/extension/src/__tests__/message-update-coalescer.test.ts`, `packages/extension/src/__tests__/bridge-coalesced-chat-order.test.ts`.
 - E2E test: `tests/e2e/coalesced-streaming.spec.ts`.
 
+### Bridge boundary strip + frame cap (change: bound-bridge-event-payloads)
+
+**Boundary strip.** Copy, never mutate. `contextUsage` enrichment kept. Impl: `redactTurnEndBoundary`, `packages/extension/src/event-forwarder.ts`.
+- `turn_end` drops `context`, `entries`, `toolResults`.
+- `session_before_compact` drops `branchEntries`, `preparation.messagesToSummarize`, `preparation.turnPrefixMessages`.
+- `session_before_tree` drops `preparation.entriesToSummarize`.
+- `agent_before_settle` drops `context`, `entries`.
+
+**Frame cap.** `FRAME_CAP_BYTES` = 64 MiB UTF-8 (`packages/extension/src/frame-shortening.ts`). Below gateway `ws` default `maxPayload` 100 MiB. Enforced in `ConnectionManager.send()` / `sendIfOpen()` (`packages/extension/src/connection.ts`) before write or buffer.
+- Over-cap core `event_forward` → staged shortening:
+  1. images outside `message.content` → `data:""` + `imageTruncated:true`
+  2. strings >4000 chars outside → prefix + `…[<n> bytes truncated by bridge frame cap]`
+  3. `message.content` images
+  4. `message.content` text
+  5. arrays emptied
+- Still over → withheld.
+- Plugin `event_forward` (`pluginId`) + other frame types → withheld.
+- `transcript_chunk` → refused chunk `refused.cause:"frame_oversize"`.
+- `sendIfOpen` all-or-nothing.
+
+**Diagnostics.** Each shortened/withheld frame → aggregated `bridge_diagnostic` `frame_oversize`. Detail: `type=… eventType=… count=… bytes=… stage=… sent=… cap=…`. Sent only on open socket, after each re-register. Server logs `[bridge-transport] session=<id> frame_oversize: …`.
+
+**Gateway.** `handleConnection` (`packages/server/src/pi/pi-gateway.ts`) attaches per-connection `error` listener. Logs once `[gateway] frame rejected session=<id|transport> code=<err.code> reason=<err.message>`. No `uncaughtException`.
+
+See change: bound-bridge-event-payloads.
+
 ### Bridge Event Forwarding Exclusions (change: filter-system-role-message-forwarding)
 
 **Why.**
@@ -2877,6 +2903,34 @@ See change: add-roles-read-api.
 6. On server restart, the scanner restores `contextTokens`/`contextWindow` from `.meta.json`
 7. Client's event reducer stores `contextUsage` from `stats_update` events; `App.tsx` falls back to `session.contextTokens/contextWindow` for sessions without live reducer state
 8. When real data is unavailable (e.g., old sessions without persisted context data), `state-replay.ts` and `session-stats-reader.ts` use `inferContextWindow()` to estimate context window from the model name
+
+#### Context breakdown (change: add-context-breakdown-view)
+
+Separate from `contextUsage`. Per-category estimate of what fills context. Numbers and names only on wire. No item text.
+
+```mermaid
+flowchart LR
+  A["pi context_with_system"] --> B["bridge-handlers/context-breakdown.ts"]
+  B -->|"hash changed / session_start / model_select"| C["context_breakdown"]
+  C --> D["pi-gateway.ts: bind to socket session"]
+  D --> E["context-breakdown-relay.ts: breakdownRelay"]
+  E -->|"stats_update audience + replayTo"| F["client per-session store"]
+  F --> G["ContextRing popover"]
+  G -->|"Details"| H["ContextBreakdownDrawer / sheet"]
+```
+
+- Bridge: `bridge-handlers/context-breakdown.ts` registers `context_with_system`. Returns `undefined` (transcript unchanged). Excluded from `event_forward`.
+- Measure: `getCurrentSystemMessage(event.messages)` → `measureSystemMessage(...)` (`context-breakdown/measure.ts`). Context-file / skill items from latest `before_agent_start` `systemPromptOptions`. No system message → no emit.
+- Baseline hash = SHA-1 of `rendered + "\0" + JSON(tools)`. Emit on hash change and first measured request after `session_start` / `model_select`. `session_start` discards cached breakdown.
+- Re-send cached breakdown on registered connect (`session_register`, `/dashboard-connect` commit) when `sessionId` matches current session.
+- Wire: `context_breakdown` (`sessionId`, `measuredAt`, `model?`, `chars`, `counts`, `tools[]`, `contextFiles[]`, `skills[]`, `systemBlocks[]`).
+- Bounds: strings ≤ 200 chars. Lists 300 tools / 300 skills / 50 files / 50 blocks, `(+N more)` fold. Then fold until UTF-8 JSON ≤ 64 KiB.
+- Server `pi-gateway.ts`: handles frame before auto-claim. Accepts only if `connections.get(currentSessionId) === ws` and `msg.sessionId === currentSessionId`. Strict shape check + size check. Else drops frame. Never auto-claims.
+- Server `context-breakdown-relay.ts`: `breakdownRelay` side map (`set` / `replayTo` / `forget`). Not on `DashboardSession`. Not in snapshot, event store, or persisted. `forget` on session death and `onRemoved`.
+- Delivery: browsers receiving session `stats_update`. `frameClassOf` → `state` (not shed under back-pressure). `breakdownRelay.replayTo` on every attach path.
+- Client: `ContextRing` button → `ContextBreakdownPopover` (six rows, counts `≈`). `Details` → `ContextBreakdownDrawer` (desktop, ~420 px) or full-screen sheet (mobile). Cleared on `session_state_reset`.
+- Tokens: client-side `≈ceil(chars/4)`. Ring totals anchored on real `contextUsage`.
+- Limit: shows pi's effective prompt. Provider payload rewrites (`before_provider_request`, e.g. `claude-compat`) not reflected.
 
 ### Process Scan Cadence
 - One process-table snapshot per scan (`process-scanner.ts`): Unix `ps -A -o pid=,ppid=,pgid=,etime=,args=`; Windows `Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,CommandLine,CreationDate | ConvertTo-Json -Compress`. Capture + check + dead-PGID reap all read that one snapshot.
@@ -7164,6 +7218,48 @@ The Settings → Providers → LLM Providers card exposes a **Test** button that
 
 The endpoint resolves `$ENV_VAR` references and the `***` REDACTED sentinel (for already-saved entries, by `name`) server-side — the response never echoes the resolved api key. An 8 s timeout protects against hanging upstreams. The UI renders a green `✓ Connected · N models` pill on success or a red `✗ <status> — <error>` pill on failure; any edit to the card's fields clears the pill.
 
+### Package-registered providers
+
+See change: `package-registered-provider-loading`.
+
+**Load**
+- `PackageProviderLoader` (`packages/server/src/model-proxy/package-provider-loader.ts`) loads user-scope pi extensions in-process on the selected import pi.
+- Starts in background at startup. Never awaited. `/api/health` never waits.
+- Package list: `DefaultPackageManager.resolve(skip)` with `SettingsManager.create(neutralDir, agentDir, {projectTrusted:false})`.
+- Neutral dir `~/.pi/dashboard/package-providers/`. Nothing installed. Project settings never read.
+- Dropped: dashboard bridge (`@blackbelt-technology/pi-dashboard-extension`), `listManagedPackageOwnership` entries.
+- Group = one npm/git source, or one local/auto entry path.
+- One `discoverAndLoadExtensions(entries, neutralDir, neutralDir)` per group.
+- Budget 20 s per group (`PACKAGE_LOAD_BUDGET_MS`). Failed/timed-out group keeps last good registrations.
+- Reload policy: first run loads every enabled global extension once. Later runs reload only groups that registered a provider + new/changed/re-enabled groups.
+- Late registrations: group runtime `registerProvider`/`unregisterProvider`/`registerNativeProvider`/`registerVirtualModel` rebound to recorders → reconcile. Old runtime of reloaded group gets no-ops.
+- Native providers + virtual models skipped (sessions only).
+
+**Triggers**
+- Runs serialised: one in flight, one queued (coalesced).
+- Startup. Package op success (install/remove/update/move/reset). User-scope activation toggle.
+- `POST /api/package-providers/refresh` — ends with `runtime.refresh({allowNetwork:true})`.
+
+**Registry + guard**
+- `InternalRegistry` = only writer of runtime `registerProvider`/`unregisterProvider` (contract `model-proxy/package-provider-contract.ts`).
+- Desired map per reconcile: built-in blocks + custom projection first, then package registrations.
+- `builtinIds` snapshot taken at registry construction, before any package apply.
+- Name guard: built-in id / `providers.json` / `models.json` / name held by another package → `name_taken` (`ownerKind` builtin|providers_json|models_json|package).
+- First group to register a name keeps it while it keeps registering it. Owner released → package entry applied same pass.
+- `!` in apiKey / provider header / model header (also refreshed models) → `command_value`. Never registered, never executed.
+- Rejection (register throws, or `Provider "<id>":` in `runtime.getError()`) → last good config restored, warning `rejected`.
+
+**Listing**
+- `GET /api/package-providers` (operate tier, MCP-denylisted) + `package_providers_changed` broadcast. Never a literal key or header value.
+- D5: applied package provider counts `api_key` when `apiKey` resolves (`$NAME`, `${NAME}` all vars set, or literal) or auth.json holds credential (auth.json wins). Else `no-credential`.
+- Folder providers come from sessions: bridge catalogue kept per connection (`provider-catalogue-cache.ts`). Unknown ids show origin `session` with session cwd.
+- Bridge re-sends `providers_list` + `models_list` on registry change: fingerprint on `agent_end` + 30 s idle tick (`createProviderChangePump`, `packages/extension/src/session-sync.ts`).
+
+**Trust boundary**
+- Third-party package code runs in server process next to server secrets (credential data key, HTTP/WS servers). Accepted.
+- Project-scope + dashboard-owned extensions never load. Dashboard-owned names protected. No `!command` runs.
+- Synchronous factory work blocks event loop. Budget cannot interrupt.
+
 ### Key Files
 
 | File | Purpose |
@@ -7557,6 +7653,23 @@ User-set overrides live at `~/.pi/dashboard/tool-overrides.json`:
 ```
 
 The file is machine-local (deliberately separate from `config.json` so dotfile syncs don't follow paths across machines). Invalid overrides (path doesn't exist) are recorded as `invalid: <reason>` in `tried[]` and the registry falls through to the next strategy.
+
+### Server-side pi consumers
+
+See change: `package-registered-provider-loading`.
+
+- Every server-side pi use resolves via `ToolRegistry` tool `pi-coding-agent`.
+- No bare `@earendil-works/pi-coding-agent` import. No `require.resolve`.
+- Module loads: `getDefaultRegistry().resolveModule("pi-coding-agent")`.
+  - model runtime (`server-model-runtime.ts`)
+  - device-id reader (`provider-auth-adapter.ts` `loadPiDeviceId`)
+  - `getPiCore`
+  - package provider loader
+- Dir/version reads: `resolvePiPackageDir()` / `readPiPackageVersion()` in `packages/server/src/pi/pi-package-dir.ts`.
+  - package dir = two levels above resolved `dist/index.js`
+  - consumers: models validator, health `piVersion`, version skew, sign-in registry
+- `pi-coding-agent` override in `tool-overrides.json` re-points all of them to one install.
+- Override change needs server restart.
 
 ### Caching
 

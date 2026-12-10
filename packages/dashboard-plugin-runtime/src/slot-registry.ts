@@ -54,6 +54,15 @@ export interface ClaimEntry<S extends SlotId = SlotId> {
   fileHandler?: FileHandlerClaimMeta;
   /** Resource page a `resource-page-section` claim is restricted to. See change: add-skill-atlas-screen. */
   resourceType?: "skill" | "agent" | "extension" | "prompt" | "theme";
+  /** `folder-settings-page` claims: rail label + PageHeader title. See change: redesign-kb-folder-page-and-stale-resolver. */
+  label?: string;
+  /** `folder-settings-page` claims: PageHeader description. */
+  description?: string;
+  /** Exported badge component name for a `folder-settings-page` claim. */
+  badgeComponentName?: string;
+  /** The resolved `folder-settings-page` rail badge component (props `{ cwd }`), set at registration time. */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  BadgeComponent?: React.ComponentType<any>;
   /** Exported label component name for an `editor-pane-tab` claim. */
   labelComponentName?: string;
   /** The resolved `editor-pane-tab` label component (set at registration time). */
@@ -128,7 +137,7 @@ export interface ClaimEntry<S extends SlotId = SlotId> {
    * `summary` export. See change: externalize-flows-and-subagents (D3).
    */
   summary?(args: Record<string, unknown> | undefined): string;
-  /** `tool-renderer` claims: MDI path data for the collapsed-row icon. */
+  /** `tool-renderer` claims: MDI path data for the collapsed-row icon. `folder-settings-page` claims: the rail icon. */
   icon?: string;
   /** `tool-renderer` claims: `toolCalls` display-preference category of the claimed tool. */
   displayCategory?: string;

@@ -24,3 +24,7 @@ Session-end heal (change: move-subagents-to-plugin D3/D4). `sessionManager.onEnd
 Side thread (change: add-btw-side-thread). Bridge `btw_state` → `browserGateway.btwRelay.onState`, `btw_delta` → `onDelta` (early return, never stored as chat events); `onDisconnect` → `onBridgeLost` (10 s grace), `session_register` → `onBridgeBack`, session end → `forget`. Registration-time `send_prompt` (initial prompt, pending resume) goes through `sendPromptExplainingBtwRefusal` so a refused `/btw` gets a `command_feedback` explanation.
 
 Serve-tool announcement (R4): `canvas_server_declare` → `handleCanvasServerDeclare(sessionId, msg, {portRefusal: deps.previewPathBridge?.()?.reserve.portRefusal, declareServer: canvasAccumulator.declareServer})`, answered with `canvas_server_declare_result` via `piGateway.sendToSession`. Next to `preview_path_request`. See change: enable-remote-preview-origins-by-default.
+
+- `context_breakdown` → `browserGateway.breakdownRelay.set(sessionId,msg)` (gateway already validated); `breakdownRelay.forget` in `sessionManager.onUnregister` (beside `btwRelay.forget`) and `onRemoved`. See change: add-context-breakdown-view.
+
+Catalogue per connection (D6): `providers_list` → `setCatalogueForSession(sid, providers, {cwd: session cwd, connected})`; `models_list` → `setModelsForSession`; `onDisconnect` → `dropCatalogueForSession(sid, remaining)`, `invalidateCatalogue()` when none remain. See change: package-registered-provider-loading.

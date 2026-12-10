@@ -1,0 +1,43 @@
+---
+title: "Session screen, title menu & tags"
+description: "The bar above every chat: its name, tags, and the actions for this session."
+---
+
+import Frame from '../../../components/Frame.astro';
+
+## What it does
+
+Click a session in the list and its chat opens on the right. The bar at the top shows the session's name, its tags, how long it ran, how full the model's memory is, and buttons for what you can do next: **Resume**, **Fork**, switching between **Chat**, **Split** and **Editor**, and the **View** menu. Once any change has been made to files, a **Changed Files** button also appears there.
+
+## The title menu
+
+Click the session's name to open its menu.
+
+<Frame name="session-header-menu" alt="The session name in the top bar opened into a menu with Reveal in sidebar, Edit tags and Reload transcript" />
+
+- **Rename** (also the F2 key) gives the session a new name. It is offered while the session is running.
+- **Reveal in sidebar** scrolls the session list to this session's card and opens its folder if needed.
+- **Edit tags** opens the tag box right below the name.
+- **Reload transcript** fetches the whole conversation again. Use it when the chat looks out of date.
+
+## Tags
+
+Tags are short labels you put on a session, such as `release` or `bug`. They help you find related sessions later.
+
+<Frame name="session-header-tags" alt="The add-tag box under the session name, with the word release typed and a Create release suggestion below it" />
+
+## How to use it
+
+1. Click a session in the list.
+2. To add a tag, click **+ tag** under the name (or choose **Edit tags** in the title menu). Type a word and press Enter, or click the suggestion. Tags you already use elsewhere are suggested as you type.
+3. To remove a tag from this session, click the small cross on its chip.
+4. Once at least one session has a tag, a **Tags** row appears above the session list. Click the row to open it, then click a tag to show only the sessions that carry it. Click it again to switch the filter off, or use **Clear tags**.
+5. To take a tag away from every session at once, click the cross on its chip in the **Tags** row and confirm.
+
+## Good to know
+
+- Tags are saved in lowercase. A session can have up to 12 tags, and each tag can be up to 32 characters long.
+- A tag keeps the same colour everywhere, so you can recognise it at a glance.
+- Removing a tag from all sessions cannot be undone. The tag comes back if a session gets it again.
+- The **Phase** chips in the Tags row show where an OpenSpec change stands. You can filter by them, but you cannot edit them.
+- On a phone the bar shrinks to a single compact row.

@@ -92,7 +92,8 @@ import {
 import { ToolUpdateFilterRegistry } from "./tool-update-filter-registry.js";
 import { createTransportDiagnostics } from "./transport-diagnostics.js";
 import { refreshUiModules, type UiModulesBridgeCtx } from "./ui-modules.js";
-import { drainUsageAndSend, makeCacheWarmingDecisionHandler, UsageDrain, } from "./usage-drain.js";
+import { createContextBreakdownHandler } from "./bridge-handlers/context-breakdown.js";
+import { drainUsageAndSend, flushCompactionsAndSend, makeCacheWarmingDecisionHandler, UsageDrain, } from "./usage-drain.js";
 import { createVaultDelivery } from "./vault-delivery.js";
 import { createVaultForwardFilter } from "./vault-forwarder.js";
 import { createVaultRedaction } from "./vault-redaction.js";
@@ -217,6 +218,13 @@ function initBridge(pi: ExtensionAPI) {
     drainUsageAndSend(usageDrain, (ctx ?? inst.cachedCtx)?.sessionManager, (m) => inst.connection.send(m));
   }
   inst.drainUsage = drainUsage;
+  // Live announcement of compactions pi does not announce (boundary-persisted).
+  // See change: context-manager-blackhole-fork (B10).
+  inst.noteCompactionAnnounced = (id) => usageDrain.noteCompactionAnnounced(id);
+  inst.flushCompactions = (ctx, point) => {
+    if (!inst.sessionReady) return;
+    flushCompactionsAndSend(usageDrain, (ctx ?? inst.cachedCtx)?.sessionManager, inst.sessionId, point, (m) => inst.connection.send(m));
+  };
   // → inst.lastSessionFile (BridgeInstance field; unset until assigned)
   // → inst.lastSessionDir (BridgeInstance field; unset until assigned)
   // → inst.lastFirstMessage (BridgeInstance field; unset until assigned)
@@ -1838,6 +1846,8 @@ function initBridge(pi: ExtensionAPI) {
       if (inst.connection.isConnected) pluginLaneUp();
       inst.dashboardUrl = resolved.endpoint;
       inst.registeredInstanceId = expectInstanceId;
+      // Commit accepted: the target is now the registered connection (not on the provisional open).
+      contextBreakdown.onConnectionRegistered();
       console.error(`[dashboard] moved to ${describeConnectTarget(parsed)} (${expectInstanceId})`);
     },
   });
@@ -1895,6 +1905,7 @@ function initBridge(pi: ExtensionAPI) {
       gitTracker: polling.gitTracker ?? undefined,
       replayEntryTypes: () => inst.pluginForwardRegistry?.replayEntryTypes() ?? new Set<string>(),
       btwCapabilities: () => inst.btw?.capabilities(),
+      onEntriesReplayed: (entries) => usageDrain.noteCompactionsReplayed(entries),
     };
   }
   inst.syncBc = syncBc;
@@ -1920,8 +1931,20 @@ function initBridge(pi: ExtensionAPI) {
   }
   inst.applyBc = applyBc;
 
+  // Context breakdown observer (control event `context_with_system`, never
+  // `event_forward`). Re-sends its cached frame whenever the connection becomes
+  // the session's registered one. See change: add-context-breakdown-view.
+  const contextBreakdown = createContextBreakdownHandler({
+    getAllTools: () => (pi as any).getAllTools?.() ?? [],
+    send: (m) => inst.connection.send(m),
+    log: (msg, err) => console.error(msg, err),
+    homedir: os.homedir(),
+    getSessionId: () => inst.sessionId,
+    isActive: () => inst.isActive(),
+  });
+
   // Local wrappers that sync bc around extracted module calls
-  function sendStateSync(opts?: { liveTailOpen?: boolean }) { const bc = syncBc(); _sendStateSync(bc, opts); applyBc(bc); inst.connection.noteRegistered(); }
+  function sendStateSync(opts?: { liveTailOpen?: boolean }) { const bc = syncBc(); _sendStateSync(bc, opts); applyBc(bc); inst.connection.noteRegistered(); contextBreakdown.onConnectionRegistered(); }
   function replaySessionEntries(opts?: { liveTailOpen?: boolean }) { _replaySessionEntries(syncBc(), opts); }
   inst.replaySessionEntries = replaySessionEntries;
   function sendModelUpdateIfChanged() { const bc = syncBc(); _sendModelUpdateIfChanged(bc); applyBc(bc); }
@@ -2207,6 +2230,9 @@ function initBridge(pi: ExtensionAPI) {
   toolUpdateFilters.attach();
   pluginForwardRegistry.attach();
 
+  // Before registerSessionStart: its session_start discard must precede any re-send.
+  contextBreakdown.register(pi as any);
+
   registerSessionStart(inst);
 
   // session_switch and session_fork events removed in pi 0.65.0.
@@ -2255,6 +2281,7 @@ function initBridge(pi: ExtensionAPI) {
     s.hasUI = inst.cachedHasUI;
     if (inst.heartbeatTimer) { clearInterval(inst.heartbeatTimer); inst.heartbeatTimer = null; }
     if (inst.gitPollTimer) { clearInterval(inst.gitPollTimer); inst.gitPollTimer = null; }
+    inst.providerPump?.stop();
     drainDisposables(s);
 
     // Dev build & restart: rebuild client and stop server before reload

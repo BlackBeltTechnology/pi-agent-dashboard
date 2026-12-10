@@ -108,12 +108,6 @@ const ROUTES: OverlayRoute[] = [
     content: (p) => p.getByRole("heading").first(),
   },
   {
-    pattern: "/folder/:encodedCwd/kb",
-    url: `/folder/${CWD}/kb`,
-    overlay: "plugin-overlay",
-    content: (p) => p.getByTestId("kb-settings-page"),
-  },
-  {
     pattern: "/folder/:encodedCwd/automations",
     url: `/folder/${CWD}/automations`,
     overlay: "plugin-overlay",
@@ -137,6 +131,9 @@ const COVERED_ELSEWHERE: Record<string, string> = {
   "/session/:sessionId/subagent/:agentId": "subagent-detail-dialog.spec.ts",
   "/folder/:encodedCwd/goals/:goalId": "bus-client-goal-plugin-action.spec.ts",
   "/folder/:encodedCwd/automations/run/:sid": "automation-fanout.spec.ts",
+  // The KB overlay claim is a replace-redirect to Folder settings now; the page itself is no overlay.
+  // See change: redesign-kb-folder-page-and-stale-resolver.
+  "/folder/:encodedCwd/kb": "kb-folder-page.spec.ts",
 };
 
 // ── geometry probes ──────────────────────────────────────────────────────────
@@ -421,7 +418,6 @@ test.describe("overlay layout — no interactive element is occluded", () => {
               '[data-testid="preview-back"]',
               '[data-testid="preview-overlay-back"]',
               '[data-testid="directory-settings-back"]',
-              '[data-testid="kb-settings-back"]',
               '[data-testid="automation-board-back"]',
               '[data-testid="tunnel-guide-back"]',
               // Two surfaces (SettingsPanel, the goals board) label their back

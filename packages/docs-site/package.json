@@ -6,9 +6,11 @@
   "type": "module",
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build && node scripts/csp.mjs dist",
-    "check-shots": "node scripts/check-shots.mjs",
-    "capture": "node capture/run.mjs"
+    "build": "astro build && node scripts/copy-frames.mjs dist && node scripts/csp.mjs dist",
+    "check-frames": "node scripts/check-frames.mjs",
+    "check-inventory": "tsx scripts/check-inventory.mjs",
+    "capture": "node capture/run.mjs",
+    "capture:try": "node capture/try.mjs"
   },
   "dependencies": {
     "@astrojs/starlight": "^0.43.2",

@@ -12,6 +12,8 @@ Files in this directory. One row per source file.
 | `__tests__/btw-routing.test.ts` | Routing step 8b through the real command handler (E1–E5, E7–E9, E15, X13). See change: add-btw-side-thread. |
 | `__tests__/btw-seed-sizing.test.ts` | Context copy, safe cut, bounded size (E20–E28, E46–E50, X12). See change: add-btw-side-thread. |
 | `__tests__/claude-compat.test.ts` | Shared compat rewrite: #E1 guards, #E2 anchored match, #E3 idempotence, #E4 other contributions kept, #X3… → see `__tests__/claude-compat.test.ts.AGENTS.md` |
+| `__tests__/compaction-announce.budget.test.ts` | #P2 budget lane: `turn_start` peek + flush p95 < 0.5 ms on 2,000 entries, no new entry (1,000 events). See change: context-manager-blackhole-fork. |
+| `__tests__/compaction-announce.test.ts` | #E43–#E49: real forwarders + shutdown + `UsageDrain` + replay; synthesized `session_compact` before `turn_start` / `agent_settled` (and follow-up send) / `session_unregister`; announced-id dedupe (real event, peek+drain, reconnect replay, `/tree`); bridge.ts wiring pins. See change: context-manager-blackhole-fork. |
 | `__tests__/credential-guard-wiring.test.ts` | E48 default-on (no config import), E53 guard beats gate-off / grant / YOLO with 0 gate prompts, E54… → see `__tests__/credential-guard-wiring.test.ts.AGENTS.md` |
 | `__tests__/credential-guard.test.ts` | E49–E52, E55–E63, X15, X16: path tools × protected targets, symlink, grep dir rule, missing path = cwd,… → see `__tests__/credential-guard.test.ts.AGENTS.md` |
 | `__tests__/eventbus-rpc-probe-not-forwarded.test.ts` | Pins that RPC probe channels (`flow:list-flows`, `roles:*`, `model:resolve`, `ui:list-modules`…) never reach… → see `__tests__/eventbus-rpc-probe-not-forwarded.test.ts.AGENTS.md` |
@@ -24,7 +26,7 @@ Files in this directory. One row per source file.
 | `__tests__/project-access-skill-text.test.ts` | Registration (`pi.skills` + `files`) and text guards for the `project-access` skill and project-init Step 4c:… → see `__tests__/project-access-skill-text.test.ts.AGENTS.md` |
 | `__tests__/project-init-openspec-skill-text.test.ts` | Text guards over `packages/extension/.pi/skills/project-init/SKILL.md` Steps 3b/3c/6: config fail-closed +… → see `__tests__/project-init-openspec-skill-text.test.ts.AGENTS.md` |
 | `__tests__/project-trust.test.ts` | #E5 #E10–#E16 #E27 #P1 #X1–#X4 #X11: activation + mirror rules, lockless trust.json, identity, spawn token… → see `__tests__/project-trust.test.ts.AGENTS.md` |
-| `__tests__/session-sync.test.ts` | Spawn-token tests capture at activation (`captureSpawnTokenAtActivation`) before register. See change: mirror-dashboard-trust-to-pi. |
+| `__tests__/session-sync.test.ts` | Spawn-token tests capture at activation (`captureSpawnTokenAtActivation`) before register. See change: mirror-dashboard-trust-to-pi. Provider change pump tests (#E33): one push on change after 30 s, none when unchanged. See change: package-registered-provider-loading. |
 | `abort-latch.ts` | Pure class `AbortLatch`. Keeps user abort latched so provider backoff (5–60s) outliving 2s persistent-abort… → see `abort-latch.ts.AGENTS.md` |
 | `__tests__/typebox-nullable-array-validation.test.ts` | #E35 #E36: drives pi-ai `validateToolArguments` (pi-schema, pi 1.5) on the `ask_user` optional-array shape… → see `__tests__/typebox-nullable-array-validation.test.ts.AGENTS.md` |
 | `artifact-roots.ts` | Artifact-root allowlist for Fix B bridge image inlining. `resolveArtifactRoots({homedir,env,realpathSync})` →… → see `artifact-roots.ts.AGENTS.md` |
@@ -49,6 +51,7 @@ Files in this directory. One row per source file.
 | `btw-controller.ts` | Side-thread (`/btw`) controller: `createBtwController(deps)`, `btwOpDrawsAllowance`, `createBtwHandoffDelivery`. → see `btw-controller.ts.AGENTS.md` |
 | `btw-seed.ts` | Pure seed serializer + request sizing for the side thread: `serializeSeed`, `buildBtwRequest`. → see `btw-seed.ts.AGENTS.md` |
 | `canvas-tool.ts` | Registers the `canvas` tool (file/url/server declare; fire-and-forget). Guidelines: declare a loopback server you started (`kind:'server'`), never rely on a pasted `localhost` link when the user may be remote. See change: enable-remote-preview-origins-by-default. |
+| `context-breakdown/` | Pure measurement + wire bounds for the context breakdown view. → see `context-breakdown/AGENTS.md`. See change: add-context-breakdown-view. |
 | `default-model-apply.ts` | `applyDefaultModel(deps)` → pending model string or `null`. → see `default-model-apply.ts.AGENTS.md` |
 | `command-handler.ts` | Command routing: `!`/`!!` bash, `/compact`, slash commands. → see `command-handler.ts.AGENTS.md` |
 | `connect-target.ts` | `parseConnectTarget()` / `describeConnectTarget()` — parses the overloaded `/dashboard connect <target>`… → see `connect-target.ts.AGENTS.md` |
@@ -68,10 +71,11 @@ Files in this directory. One row per source file.
 | `git-tracker.ts` | Per-bridge git state: facts cache, HEAD-file branch, async status probe, watcher. → see `git-tracker.ts.AGENTS.md` |
 | `inbound-limits.ts` | Inbound bounds. `createInboundLimits({env?,now?,log?})` →… → see `inbound-limits.ts.AGENTS.md` |
 | `instance-verification.ts` | "Is this the dashboard I meant?" — the question no local credential answers (socket mode + local token are per-HOME, so every same-HOME inst. → see `instance-verification.ts.AGENTS.md` |
-| `event-forwarder.ts` | Map pi event objects to `event_forward` protocol messages. Exports `mapEventToProtocol`. → see `event-forwarder.ts.AGENTS.md` |
+| `event-forwarder.ts` | Map pi event objects to `event_forward` protocol messages. Exports `mapEventToProtocol`, boundary-payload redaction helpers. → see `event-forwarder.ts.AGENTS.md` |
 | `flow-event-wiring.ts` | Generic EventBus forwarding helpers (no channel map; core maps no plugin channel) + `dashboard:commands-changed` resend. → see `flow-event-wiring.ts.AGENTS.md` |
 | `followup-buffer.ts` | Bridge-owned follow-up buffer, extracted from `bridge.ts` so admission is testable + the byte ceiling… → see `followup-buffer.ts.AGENTS.md` |
 | `followup-drain.ts` | Pure follow-up drain gate sequence (`drainOneFollowup`): empty → pi-pending → idle → pop → emit → send → catch-and-drop. → see `followup-drain.ts.AGENTS.md` |
+| `frame-shortening.ts` | Bridge frame cap (64 MiB). Exports `FRAME_CAP_BYTES`, `TEXT_PREFIX_CHARS`, `exceedsCap(data)`, `shortenCoreFrame(frame, originalBytes)`. Pure copy-on-write staged shortening of over-cap core `event_forward`: outside-`message.content` images → long strings → content images → content text → arrays; `imageTruncated:true`; envelope untouched; ≤ 2 serializations; else `withhold`. See change: bound-bridge-event-payloads. |
 | `git-link-builder.ts` | Parse SSH/HTTPS remote URLs into branch + PR links. Exports `parseRemoteUrl`, `detectPlatform`,… → see `git-link-builder.ts.AGENTS.md` |
 | `commit-draft.ts` | Pure AI-draft fallback ladder (no pi-SDK coupling). Exports `draftCommitMessage(deps)` → `{message, source}`,… → see `commit-draft.ts.AGENTS.md` |
 | `commit-draft-agent.ts` | pi-SDK-coupled half of AI-draft. Exports `buildSessionContextText(ctx, maxChars)` (compacts… → see `commit-draft-agent.ts.AGENTS.md` |

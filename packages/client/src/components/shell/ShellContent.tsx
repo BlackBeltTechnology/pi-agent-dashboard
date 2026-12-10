@@ -42,6 +42,7 @@ const VALID_FOLDER_SETTINGS_PAGES = [
   "session-cards",
   "agent-instructions",
   "folder-access",
+  "addon",
   "instructions",
   "cards",
   "skills",

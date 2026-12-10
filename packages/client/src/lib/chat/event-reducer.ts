@@ -10,6 +10,7 @@ import { findCustomEntryProjector, findFinalizerForEventType, findPluginSessionR
 // @blackbelt-technology/dashboard-plugin-runtime to derive their own
 // state; useMessageHandler.ts mirrors every msg.event into the
 // per-session-events store the plugin runtime owns.
+import type { ContextBreakdownMessage } from "@blackbelt-technology/pi-dashboard-shared/protocol.js";
 import type { BtwStateSnapshot } from "@blackbelt-technology/pi-dashboard-shared/btw.js";
 import {
   type EventTypeOwner,
@@ -440,6 +441,8 @@ export interface SessionState {
   status: "idle" | "streaming" | "ended";
   turnStats: TurnStat[];
   contextUsage?: { tokens: number | null; contextWindow: number };
+  /** Latest context breakdown for the session (cleared by `session_state_reset`). See change: add-context-breakdown-view. */
+  contextBreakdown?: ContextBreakdownMessage;
   /**
    * Compaction metadata captured from the most recent `session_compact` (pi
    * 0.79.8/0.79.10+). Absent when pi carried none of the fields (legacy

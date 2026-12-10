@@ -14,6 +14,7 @@ function mockFetch(opts: {
   authStatus?: Array<{ authenticated: boolean }>;
   providersFails?: boolean;
   authStatusFails?: boolean;
+  packageProviders?: Array<{ id: string; storedCredential: boolean }>;
 }) {
   return vi.fn().mockImplementation((url: string) => {
     if (url.includes("/api/provider-auth/status")) {
@@ -21,6 +22,12 @@ function mockFetch(opts: {
       return Promise.resolve({
         ok: true,
         json: async () => opts.authStatus ?? [],
+      } as any);
+    }
+    if (url.includes("/api/package-providers")) {
+      return Promise.resolve({
+        ok: true,
+        json: async () => ({ state: "ready", failures: [], skipped: [], timedOut: [], providers: opts.packageProviders ?? [] }),
       } as any);
     }
     if (url.includes("/api/providers")) {
@@ -87,6 +94,23 @@ describe("useProvidersReady", () => {
     expect(result.current.ready).toBe(true);
   });
 
+  it("counts package providers holding a stored credential (task 8.16)", async () => {
+    global.fetch = mockFetch({
+      packageProviders: [{ id: "acme-llm", storedCredential: true }, { id: "b", storedCredential: false }],
+    }) as any;
+    const { result } = renderHook(() => useProvidersReady());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.ready).toBe(true);
+    expect(result.current.count).toBe(1);
+  });
+
+  it("is not ready when the package provider has no stored credential", async () => {
+    global.fetch = mockFetch({ packageProviders: [{ id: "acme-llm", storedCredential: false }] }) as any;
+    const { result } = renderHook(() => useProvidersReady());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.ready).toBe(false);
+  });
+
   it("returns ready=false when neither source has credentials", async () => {
     global.fetch = mockFetch({
       providers: { anthropic: { apiKey: "" } },
@@ -123,7 +147,7 @@ describe("useProvidersReady", () => {
         // first call returns empty, later calls return authenticated
         return Promise.resolve({
           ok: true,
-          json: async () => (call <= 2 ? [] : [{ authenticated: true }]),
+          json: async () => (call <= 3 ? [] : [{ authenticated: true }]),
         } as any);
       }
       return Promise.resolve({

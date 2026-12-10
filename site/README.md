@@ -84,8 +84,10 @@ flips, but only while the choice is still "system". Dark is signalled by the
 The design source the site is drawn from: the `field.js` physics lab, the
 screenshot/audit scripts, the hyperframes video projects, and reference
 captures. The product-shot pipeline (feature screenshots of the dashboard)
-moved to `packages/docs-site/capture/`; the hero video plates read its output
-(`video/hero2/prep-assets.mjs`). `build.mjs` copies from an **allowlist**, so
+moved to `packages/docs-site/capture/`, which now records HTML frames instead of
+PNGs. The hero video plates (`video/hero2/assets/`) are committed and no longer
+regenerated (`video/hero2/prep-assets.mjs` is a no-op: its PNG source tree is
+gone). `build.mjs` copies from an **allowlist**, so
 none of it can reach the artifact by accident, and `deploy-site.yml` excludes
 `site/design-scratch/**` from its path filter so iterating there never deploys.
 Heavy machine output (`out/`, `renders/`) is gitignored.
@@ -99,6 +101,14 @@ The end-user guide at `pi-dashboard.dev/docs/` is NOT built here. It is the
 Astro + Starlight package `packages/docs-site`, which `deploy-site.yml` builds
 and copies into `site/dist/docs/` after this build (like the shell at `/app/`).
 This page stays framework-free and `npm run build` here never touches it.
+
+The header carries a **Docs** icon link (`https://pi-dashboard.dev/docs/`, an absolute URL so
+`build.mjs` treats it as external and a clean checkout builds without a docs build) placed before
+Discord. Its label sheds like Discord's on narrow screens and the Discord icon hides below 480 px
+(Discord stays linked from the footer). `.tt` (the theme toggle) has `flex-shrink: 0`: it clips
+itself with `overflow: hidden`, so without it a crowded header squeezed it to a sliver.
+`shoot.mjs --audit` fails when `.tt` loses its intrinsic width or the Docs link is hidden.
+Contract: `packages/shared/src/__tests__/site-docs-link-contract.test.ts`.
 
 ## What the swap gave up
 

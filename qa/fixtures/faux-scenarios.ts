@@ -853,7 +853,44 @@ const openspecLock = (hold: boolean): Scenario => ({
   expect: { text: AGENT_TEAMS_OPENSPEC_LOCK_ACQUIRED },
 });
 
+/**
+ * Stale-row resolver script (change: redesign-kb-folder-page-and-stale-resolver; L2 qa/tests/12-kb-stale-resolver.sh).
+ * Stands in for the whole `dox-resolve-stale` conversation of a fixture repo with three stale rows `a.ts` `b.ts` `c.ts`
+ * (all in the root `AGENTS.md`, one batch): triage → plan → the "judges" answer (`a.ts` REWRITE, `b.ts` KEEP, `c.ts` a
+ * REWRITE with no purpose = malformed) through the planned result file → collect → resolve. Paths come from the
+ * server's environment (inherited by the spawned pi): `FAUX_KB_RESOLVE` = the skill's `kb-resolve.mjs`, `FAUX_KB_RUN` =
+ * a run directory. Factory steps, so the catalog stays importable where `process.env` is absent.
+ */
+export const KB_STALE_RESOLVER_DONE = "KB_STALE_RESOLVER_DONE";
+export const KB_STALE_RESOLVER_REWRITE = "Faux judge: a.ts now exports the answer.";
+const kbResolveBash = (subcommand: string, tail = ""): FauxResponseStep => () =>
+  fauxAssistantMessage(
+    [fauxToolCall("bash", { command: `node "$FAUX_KB_RESOLVE" ${subcommand} --dir "$FAUX_KB_RUN"${tail}` })],
+    { stopReason: "toolUse" },
+  );
+const KB_JUDGE_ANSWER = JSON.stringify([
+  { agentsFile: "AGENTS.md", row: "a.ts", verdict: "REWRITE", purpose: KB_STALE_RESOLVER_REWRITE },
+  { agentsFile: "AGENTS.md", row: "b.ts", verdict: "KEEP", note: "still accurate" },
+  { agentsFile: "AGENTS.md", row: "c.ts", verdict: "REWRITE" },
+]);
+const kbStaleResolver: Scenario = {
+  script: [
+    kbResolveBash("triage"),
+    kbResolveBash("plan"),
+    () =>
+      fauxAssistantMessage(
+        [fauxToolCall("bash", { command: `mkdir -p "$FAUX_KB_RUN/results" && printf '%s' '${KB_JUDGE_ANSWER}' > "$FAUX_KB_RUN/results/batch-01.json"` })],
+        { stopReason: "toolUse" },
+      ),
+    kbResolveBash("collect"),
+    kbResolveBash("resolve", " --write"),
+    fauxAssistantMessage([fauxText(KB_STALE_RESOLVER_DONE)]),
+  ],
+  expect: { text: KB_STALE_RESOLVER_DONE },
+};
+
 export const SCENARIOS: Record<string, Scenario> = {
+  "kb-stale-resolver": kbStaleResolver,
   ...Object.fromEntries(OPENSPEC_TASK_IDS.map((id) => [`agent-teams-openspec-ship-${id}`, openspecShip(id)])),
   ...Object.fromEntries(OPENSPEC_TASK_IDS.map((id) => [`agent-teams-openspec-complete-${id}`, openspecComplete(id)])),
   "agent-teams-openspec-lock-acquire": openspecLock(false),
@@ -863,6 +900,42 @@ export const SCENARIOS: Record<string, Scenario> = {
   "plain-text": {
     script: [fauxAssistantMessage([fauxText(PLAIN_TEXT_MARKER)])],
     expect: { text: PLAIN_TEXT_MARKER },
+  },
+
+  // End-user docs walks (change: add-public-docs-animated-tutorials, task 6.1). Settled
+  // end markers: the reply text for the chat walk, the answer echo for the question walk.
+  "docs-chat-reply": {
+    script: [
+      fauxAssistantMessage([
+        fauxText(
+          "This is a small TypeScript project for storing and formatting chat sessions.\n\n" +
+            "- **session-store.ts** reads and writes sessions on disk\n" +
+            "- **format.ts** turns dates and durations into readable text\n" +
+            "- the tests cover both",
+        ),
+      ]),
+    ],
+    expect: { text: "small TypeScript project" },
+  },
+  "docs-ask-question": {
+    script: [
+      fauxAssistantMessage(
+        [
+          fauxToolCall("ask_user", {
+            method: "select",
+            title: "Which test runner should I set up?",
+            options: ["Vitest", "Jest", "Node's built-in runner"],
+          }),
+        ],
+        { stopReason: "toolUse" },
+      ),
+      (context: FauxContext) => {
+        // The tool result reads `User responded: "<option>"`; show just the option.
+        const answer = /"([^"]*)"/.exec(lastToolResultText(context))?.[1] ?? lastToolResultText(context);
+        return fauxAssistantMessage([fauxText(`Got it, I'll set up the tests with ${answer}.`)]);
+      },
+    ],
+    expect: { text: "Got it, I'll set up the tests with" },
   },
 
   // Agent-teams lead scripts (change: add-agent-teams-core, L2 qa/tests/60 and L3
@@ -1442,6 +1515,15 @@ export const SCENARIOS: Record<string, Scenario> = {
 
   // ── Client tool-renderer matrix (one per registry entry + unknown) ──────
   "tool-read": toolScenario("read", { path: "src/example.ts" }),
+  // Huge tool result → (pre-fix) oversized turn_end frame + gateway rejection loop.
+  // Tool: qa/fixtures/spike-bloat.ext.ts. See change: bound-bridge-event-payloads (test-plan #F3).
+  "spike-bloat": {
+    script: [
+      fauxAssistantMessage([fauxToolCall("spike_bloat", {})], { stopReason: "toolUse" }),
+      fauxAssistantMessage([fauxText("spike bloat done")]),
+    ],
+    expect: { toolName: "spike_bloat" },
+  },
   // demo-plugin `demo_echo` (fixture bridge tool) — round-trips through the
   // private plugin request lane to the demo server's `demo/echo` handler.
   // Two-step terminate. See change: expose-plugin-credential-and-oauth-seams (X13).

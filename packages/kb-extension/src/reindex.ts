@@ -7,7 +7,7 @@
 // Job 2 (opt-in via doxEnforcement, default OFF): a write/edit to a non-md
 // source file nudges the nearest AGENTS.md row upkeep, once per path, deduped.
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import {
   type AckRecord,
@@ -25,11 +25,14 @@ import {
   runIndexAtomic,
   SqliteFtsStore,
   STALENESS_VERSION,
+  StalenessLockTimeoutError,
   seedOptionsFromConfig,
   sourceGateIsStale,
   stalenessVersionOnDisk,
   stampPass,
   stampSource,
+  withStalenessLock,
+  writeStalenessFile,
 } from "@blackbelt-technology/pi-dashboard-kb";
 
 /** Resolve a DOX row path relative to its AGENTS.md dir, with a project-root
@@ -137,13 +140,14 @@ function saveStaleness(cwd: string, map: Record<string, AckRecord>): void {
     return;
   }
   try {
-    mkdirSync(dirname(p), { recursive: true });
-    writeFileSync(p, `${JSON.stringify({ version: STALENESS_VERSION, files: map }, null, 2)}\n`);
+    writeStalenessFile(p, map);
   } catch { /* */ }
 }
 function fileSha(p: string): string {
   try { return createHash("sha256").update(readFileSync(p)).digest("hex"); } catch { return ""; }
 }
+
+const ACK_LOCK_WAIT_MS = 2000;
 
 /** Editing an AGENTS.md acknowledges its rows (clears their stale flags) —
  *  recording sha256 + stat baseline (v2) so query-time freshness can skip the read. */
@@ -151,6 +155,17 @@ export function acknowledgeRows(cwd: string, agentsFile: string): void {
   const abs = isAbsolute(agentsFile) ? agentsFile : resolve(cwd, agentsFile);
   if (!existsSync(abs)) return;
   const dir = dirname(abs);
+  // Whole load+save under the staleness lock, waiting at most 2 s; a held lock skips this ack
+  // (the rows stay stale, which is safe). See change: redesign-kb-folder-page-and-stale-resolver.
+  try {
+    withStalenessLock(stalenessPath(cwd), () => ackRows(cwd, abs, dir), { waitMs: ACK_LOCK_WAIT_MS });
+  } catch (e) {
+    // Any other failure keeps this function's no-throw contract (saveStaleness swallowed them too).
+    if (e instanceof StalenessLockTimeoutError) console.warn(`[kb] skipped ack of ${relative(cwd, abs)}: dox-staleness.json is locked`);
+  }
+}
+
+function ackRows(cwd: string, abs: string, dir: string): void {
   const map = loadStaleness(cwd);
   for (const rp of parseRowPaths(abs)) {
     // Rows are relative to their AGENTS.md dir; key staleness by cwd-relative path.

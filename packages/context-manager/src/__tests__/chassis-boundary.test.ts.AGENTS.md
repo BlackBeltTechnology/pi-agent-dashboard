@@ -1,0 +1,3 @@
+# chassis-boundary.test.ts — index
+
+Boundary hooks on the fake runner with the real kernel. E36: two `turn_end` consumers each append a draft → event entries + both in order. E37: first `agent_before_settle` consumer throws, second appends compaction draft → entries + draft, `continue` absent. E38: `continue` true, later false, then undefined → false. Consumers get a copy (a throwing consumer's own mutation does not leak); later consumer sees `continue` so far; load-time `registerConsumer` consumers merge with bound ones by `order`. E40: refused session (old package) with consumers on all nine B4 hooks → none called, each hook `[undefined]`; the same consumers run when active. Tasks 2.1, 2.2, 2.3, 2.5. See change: context-manager-blackhole-fork.

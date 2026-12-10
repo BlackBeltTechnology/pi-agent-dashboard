@@ -135,8 +135,12 @@ describe("catalogue availability across bridge disconnects", () => {
   it("one bridge remaining keeps the catalogue ready; only the LAST disconnect invalidates", async () => {
     const ws1 = await connectSession(piPort, "p1");
     const ws2 = await connectSession(piPort, "p2");
+    // Catalogues are held per connection (package-registered-provider-loading D6):
+    // the remaining bridge keeps the signal ready through its own push.
     ws1.send(JSON.stringify({ type: "providers_list", sessionId: "p1", providers: OPENROUTER_CATALOGUE }));
+    ws2.send(JSON.stringify({ type: "providers_list", sessionId: "p2", providers: OPENROUTER_CATALOGUE }));
     await waitFor(() => getLatestCatalogue().length > 0);
+    await wait(50);
 
     ws1.close();
     await wait(150);

@@ -1,0 +1,35 @@
+---
+title: "Flow & subagent settings"
+description: "Switch flow editing on, and decide how many subagents run at once and what they inherit."
+---
+
+import Frame from '../../../components/Frame.astro';
+
+## What it does
+
+Flows and subagents each have a small settings page. Open **Settings** (the gear icon at the top of the sidebar), scroll the left-hand list to the **Add-on settings** group at the bottom and choose the add-on.
+
+## Flows
+
+<Frame name="flow-subagent-settings-flows" alt="The Flows plugin settings page with an Edit mode switch" />
+
+1. Open **Settings**, then **Add-on settings → Flows**.
+2. Use the switch at the top right of the page to turn the flows feature on or off.
+3. Turn on **Edit mode** if you want the main session to be able to create and change flows and their agents. It is off by default.
+4. Open **Details** for more about the add-on, or **Advanced** for the finer options.
+
+Edit mode is saved for all your projects; a project can override it with its own setting.
+
+## Subagents
+
+<Frame name="flow-subagent-settings-subagents" alt="The Subagent Inspector settings page showing a Needs setup notice with a Set up Subagent Inspector button" />
+
+1. Open **Settings**, then **Add-on settings → Subagent Inspector**.
+2. If the page says **Needs setup**, press **Set up Subagent Inspector** to add the missing extension. The settings below appear once it is installed.
+3. **Share the parent conversation**: when on, each subagent starts with a compressed copy of the recent conversation; when off, it starts empty.
+4. **Max parallel subagents**: how many run at once while the others wait. Enter 0 for no limit.
+
+## Good to know
+
+- The bundled Explore helper uses the fast model role. If agents report "not configured yet", press **Open Model roles** and choose a model for it.
+- Changes to the parallel limit apply immediately, including to subagents already waiting.

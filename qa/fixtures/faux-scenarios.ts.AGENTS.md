@@ -63,3 +63,8 @@ See change: add-agent-teams-openspec — Adds `agent-teams-openspec-ship-<1..4>`
 - Adds `plugin-absent-transcript` (+ `PLUGIN_ABSENT_TAIL`, `PLUGIN_ABSENT_FLOW_EVENT_TYPE`): `Agent`, `AgentControl list`, `flow_run`, `flow_write` calls then two `flow-event` custom entries via `e2e_custom_entry`; used by `plugin-lane-absent.spec.ts` (F6/F7). See change: externalize-flows-and-subagents.
 
 - `first-token-latency` scenario: async factory sleeps `firstTokenLatencyMs()` (`FAUX_FIRST_TOKEN_MS`, default `FIRST_TOKEN_LATENCY_DEFAULT_MS`=1000) then streams `FIRST_TOKEN_LATENCY_TEXT`; fixed provider first-token latency for side-thread P1. See change: add-btw-side-thread.
+
+- Adds `docs-chat-reply` (markdown answer) and `docs-ask-question` (`ask_user` select "Which test runner should I set up?" then "Got it, I'll set up the tests with <option>.") for the docs-site walks. See change: add-public-docs-animated-tutorials.
+- Adds `kb-stale-resolver` (+ `KB_STALE_RESOLVER_DONE`, `KB_STALE_RESOLVER_REWRITE`): factory-step script running the `dox-resolve-stale` skill's `kb-resolve.mjs` (triage → plan → scripted judge answer → collect → resolve --write) via env `FAUX_KB_RESOLVE` / `FAUX_KB_RUN`; used by `qa/tests/12-kb-stale-resolver.sh`. See change: redesign-kb-folder-page-and-stale-resolver.
+
+Adds `spike-bloat` scenario: `spike_bloat` tool call → `spike bloat done` reply (tool `qa/fixtures/spike-bloat.ext.ts`). See change: bound-bridge-event-payloads (test-plan #F3).

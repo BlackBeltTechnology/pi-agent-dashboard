@@ -2,6 +2,7 @@
  * Pi Gateway - WebSocket server for bridge extension connections.
  */
 
+import { contextBreakdownWithinSize, isValidContextBreakdown } from "@blackbelt-technology/pi-dashboard-shared/context-breakdown.js";
 import type http from "node:http";
 import type { IncomingMessage } from "node:http";
 import type { KillFn } from "@blackbelt-technology/pi-dashboard-shared/platform/process.js";
@@ -143,8 +144,8 @@ export interface LocalGatewaySocket {
   close(): void;
   terminate(): void;
   ping(): void;
-  on(event: "message" | "close" | "pong", listener: (...args: any[]) => void): unknown;
-  off(event: "message" | "close" | "pong", listener: (...args: any[]) => void): unknown;
+  on(event: "message" | "close" | "pong" | "error", listener: (...args: any[]) => void): unknown;
+  off(event: "message" | "close" | "pong" | "error", listener: (...args: any[]) => void): unknown;
 }
 
 export interface PiGateway {
@@ -971,6 +972,18 @@ export function createPiGateway(
                 return;
               }
 
+            // Context breakdown: accepted only from the socket that currently
+            // owns the session it names; never auto-claims. Strict shape + size
+            // gate; a failing frame is dropped silently.
+            // See change: add-context-breakdown-view (D8).
+            if (msg.type === "context_breakdown") {
+              if (!currentSessionId || connections.get(currentSessionId) !== ws) return;
+              if (msg.sessionId !== currentSessionId) return;
+              if (!isValidContextBreakdown(msg) || !contextBreakdownWithinSize(msg)) return;
+              handleOwnedMessage(msg);
+              return;
+            }
+
             // Dispatched ahead of the auto-placeholder claim below: that branch
             // handles ANY named message from a socket holding no entry and then
             // returns, so it would swallow the commit frame outright.
@@ -1297,6 +1310,19 @@ export function createPiGateway(
             if (conn) onEvent?.(eventSessionId ?? currentSessionId ?? "", msg, conn);
             else onEvent?.(eventSessionId ?? currentSessionId ?? "", msg);
         }
+
+        // A frame `ws` rejects (over `maxPayload`, malformed) is emitted as an
+        // `error` on this socket; `ws` closes it itself. Without a listener the
+        // emit escapes as an `uncaughtException` naming no session. Log once,
+        // attributed. See change: bound-bridge-event-payloads (D3).
+        let rejectionLogged = false;
+        ws.on("error", (err: Error & { code?: string }) => {
+          if (rejectionLogged) return;
+          rejectionLogged = true;
+          console.error(
+            `[gateway] frame rejected session=${currentSessionId ?? connTransport} code=${err?.code ?? "unknown"} reason=${err?.message ?? String(err)}`,
+          );
+        });
 
         ws.on("close", () => {
           // Identity-scoped cleanup: only the socket that still OWNS the routing

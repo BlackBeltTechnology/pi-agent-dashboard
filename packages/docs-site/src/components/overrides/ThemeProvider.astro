@@ -2,7 +2,19 @@
 // Override of Starlight's ThemeProvider: the site's `pi-theme` choice
 // (system | light | dark, shared origin storage) wins over Starlight's own key,
 // resolved before first paint. See change: add-end-user-docs (Decision 2).
+// Starlight renders <html data-theme="dark"> statically, so without JS the docs theme is
+// always dark. Recorded frames (<Frame>/<Walk>) follow the reader's system theme instead:
+// the noscript sheet below re-reveals the system-matching frame.
+// See change: add-public-docs-animated-tutorials (design D1).
 ---
+<noscript>
+	<style is:inline>
+		@media (prefers-color-scheme: light) {
+			:root .frame-th-light { display: block; }
+			:root .frame-th-dark { display: none; }
+		}
+	</style>
+</noscript>
 <script is:inline>
 	(() => {
 		let stored = null;

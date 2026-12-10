@@ -1,0 +1,24 @@
+---
+title: "Link previews"
+description: "Open a link from the chat full-screen and choose whether to show the page inside the dashboard."
+---
+
+import Frame from '../../../components/Frame.astro';
+
+## What it does
+
+When the agent shares a web address, you can open it full-screen without leaving the dashboard. The dashboard does not load the page on its own: it first shows a small card with the address, and nothing is sent to that site until you choose.
+
+<Frame name="link-preview-card" alt="A full-screen card for https://example.com/docs with the buttons Check and embed and Open in browser" />
+
+## How to use it
+
+1. Click a link preview in the chat to open it.
+2. Click **Check and embed** to let the dashboard check whether the site allows being shown inside another page. If it does, the page appears right here.
+3. Click **Open in browser** (or the arrow at the top right) to open the address in a normal browser tab instead.
+4. Use the arrow at the top left to go back to your session.
+
+## Good to know
+
+- Many sites refuse to be shown inside other pages. In that case use **Open in browser**.
+- The check only sends the site's main address, not the full address you opened.

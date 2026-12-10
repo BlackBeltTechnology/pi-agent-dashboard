@@ -484,6 +484,15 @@ export function deterministicSerializePlugins(
           ...(c.labelComponent !== undefined ? { labelComponent: c.labelComponent } : {}),
           // resource-page-section page filter. See change: add-skill-atlas-screen.
           ...(c.resourceType !== undefined ? { resourceType: c.resourceType } : {}),
+          // folder-settings-page page metadata: any single-field edit must change the hash.
+          // See change: redesign-kb-folder-page-and-stale-resolver.
+          ...(c.slot === "folder-settings-page"
+            ? {
+                ...(c.description !== undefined ? { description: c.description } : {}),
+                ...(c.badgeComponent !== undefined ? { badgeComponent: c.badgeComponent } : {}),
+                ...(c.icon !== undefined ? { icon: c.icon } : {}),
+              }
+            : {}),
           // Lazy component module: a module-only edit must change the hash.
           // See change: lazy-plugin-claim-modules.
           ...(c.module !== undefined ? { module: c.module } : {}),

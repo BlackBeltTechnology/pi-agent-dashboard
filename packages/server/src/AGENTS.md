@@ -18,6 +18,7 @@ Files in this directory. One row per source file.
 | `__tests__/pairing-device-key-routes.test.ts` | `POST /api/pair/device-key` (E10) + operator revoked/restore/delete-now/companion routes (E14). See change: device-key-mutual-check. |
 | `__tests__/pairing-device-keys.test.ts` | Knock/redeem key + companion intake, bind on approve, discard on deny/expiry/lockout, uniqueness, `allowCompanion`, audit (E2, E6, E7, E9, E17, X16). See change: device-key-mutual-check. |
 | `__tests__/pairing-device-status.test.ts` | Challenge `deviceNonce`, device-status answers, uniform `unverified`, observe tier, credential boundary (E3, E12, E13, E17). See change: device-key-mutual-check. |
+| `__tests__/pi-runtime-selection-server.test.ts` | #E32 `pi-coding-agent` registry override → fixture pi 9.9.9: runtime handle, validator path, health/skew/sign-in versions follow it. See change: package-registered-provider-loading |
 | `__tests__/pi-trust-mirror-service.test.ts` | #E1 #E3 #E4 #E19 #E20 #E22 #E26 #X5–#X9: registry, snapshot content, ordering and fault behaviour. See change: mirror-dashboard-trust-to-pi. |
 | `__tests__/preferences-claude-compat-routes.test.ts` | #E11: Fastify inject + fake gateway; PATCH broadcasts one full snapshot per session, later register gets new value, non-boolean → 400 without broadcast. See change: retire-anthropic-messages-bridge. |
 | `__tests__/remote-bridge-ticket-origin.test.ts` | #E14: remote bridge on the real two-port topology. `createTestServer` + paired-device bearer;… → see `__tests__/remote-bridge-ticket-origin.test.ts.AGENTS.md` |
@@ -34,6 +35,7 @@ Files in this directory. One row per source file.
 | `commit-draft-relay.ts` | Correlates `POST /api/git/commit-draft` → bridge `git_commit_draft_result`. → see `commit-draft-relay.ts.AGENTS.md` |
 | `config-api.ts` | Config REST helpers: `readConfigRedacted` (redacts `auth.secret`/`providers[].clientSecret` + tunnel… → see `config-api.ts.AGENTS.md` |
 | `config-snapshot.ts` | mtime-gated snapshot of `config.json`: `getConfigSnapshot`, `live*` accessors, `getResolvedPreviewOrigins()`… → see `config-snapshot.ts.AGENTS.md` |
+| `context-breakdown-relay.ts` | Context-breakdown relay. `createBreakdownRelay({sendToSubscribers})`: `set` (cache latest per session + fan out), `replayTo`, `get`, `forget`. Side map; never on `DashboardSession`, never in event store/snapshot/persistence. See change: add-context-breakdown-view. |
 | `directory-service.ts` | Server-side directory-scoped ops. Exports `createDirectoryService`, `DirectoryService` interface,… → see… → see `directory-service.ts.AGENTS.md` |
 | `event-wiring.ts` | Wires pi-gateway events → browser-gateway + session manager. Exports `wireEvents`, `EventWiringDeps`. → see `event-wiring.ts.AGENTS.md` |
 | `__tests__/config-put-pairing.test.ts` | `PUT /api/config` rejects a non-boolean `pairing.acceptLanRequests` with 400; boolean deep-merges. See change: add-lan-knock-pairing. |

@@ -4,14 +4,14 @@ Files in this directory. One row per file. Topic docs + repo-root config (root c
 
 | File | Purpose |
 |------|---------|
-| `.gitattributes` | (repo root) `packages/docs-site/public/screenshots/**/*.png` → Git LFS (needs `git-lfs`). See change: add-end-user-docs |
+| `.gitattributes` | (repo root) `packages/docs-site/frames/**` → Git LFS (needs `git-lfs`). `frames/manifest.json` excluded. Old `public/screenshots` rule removed by same change. See change: add-end-user-docs; add-public-docs-animated-tutorials |
 | `CONTRIBUTING.md` | (repo root) Human-facing contribution guide. Spec-first 5-phase pipeline (EXPLORE→PLAN→BUILD→SHIP→CI). 6 Mermaid diagrams + PNGs, cross-ref docs/pipeline-map/. |
 | `acme-dns01-certs.md` | ACME DNS-01 domain cert guide. See change: add-acme-dns01-certs. |
 | `acp-sessions.md` | ACP agent sessions: `acpAgents`/`acp.*` config, pi-vs-ACP matrix, hosts A/B, replay. → see `acp-sessions.md.AGENTS.md` |
 | `agent-teams-in-process.md` | Agent Teams in-process teammate mode guide: choosing mode + precedence (`TeamCreate` > template >… → see `agent-teams-in-process.md.AGENTS.md` |
 | `agent-teams.md` | Agent Teams templates, hooks, plan approval, `/agent-team`, config, routes. → see `agent-teams.md.AGENTS.md` |
 | `architecture-notes/worker-offload-roadmap.md` | Worker offload roadmap. Main-loop CPU + sync-fs work → worker_threads. → see `architecture-notes/worker-offload-roadmap.md.AGENTS.md` |
-| `architecture.md` | Full architecture reference (bridge + server + client, data flow, protocols; subagent dock background roster rows). → see `architecture.md.AGENTS.md` |
+| `architecture.md` | Full architecture reference (bridge + server + client, data flow, protocols; subagent dock background roster rows; bridge boundary strip + 64 MiB frame cap). → see `architecture.md.AGENTS.md` |
 | `biome.json` | (repo root) Biome 2.5.1 config. formatter off. vcs defaultBranch develop. → see `biome.json.AGENTS.md` |
 | `blender-wasm.md` | Headless Blender via WASM. `packages/blender`, bin `pi-blender`, MCP `blender-wasm`. Node 24 JSPI. 5 tools. MEMFS sandbox. sha512 pin. See change: add-blender-wasm-mcp. |
 | `btw-side-thread.md` | `/btw` side thread guide. Commands (`/btw`, `:new`, `:clear`, `:inject`, `:summarize`), no tools, one-time… → see `btw-side-thread.md.AGENTS.md` |
@@ -24,13 +24,14 @@ Files in this directory. One row per file. Topic docs + repo-root config (root c
 | `code-quality.md` | Biome ratchet. Rules graduate one-way off→warn→error; cleanup lands first, severity flip second. CodeQL ratchet section. → see `code-quality.md.AGENTS.md` |
 | `codegraph-code-plane.md` | Code plane: CodeGraph federation (`codegraph-driver`/`-extension`/`-plugin`). Binary ladder, lifecycle, env knobs, diagram. See change: add-codegraph-code-plane. |
 | `codeql-baseline.json` | (repo root) CodeQL ratchet baseline; edit via `scripts/codeql-local.mjs`. → see `codeql-baseline.json.AGENTS.md` |
-| `context-manager.md` | Kernel. `PI_CONTEXT_MANAGER`/`context_manager.json` (off). States disabled/refused/active. → see `context-manager.md.AGENTS.md` |
+| `context-manager.md` | Kernel. `PI_CONTEXT_MANAGER`/`context_manager.json` (off). States disabled/refused/active. pi-blackhole fork (boundary compaction, `/context` subcommands). → see `context-manager.md.AGENTS.md` |
 | `context-mode-roi-report.md` | ROI analysis. context-mode MCP plugin vs kb extension. Verdict: trim not drop. → see `context-mode-roi-report.md.AGENTS.md` |
 | `context-mode-roi-report.pdf` | Rendered PDF of context-mode-roi-report.md. 13 pages. Built via document-converter facade (DOCX) + LibreOffice (DOCX→PDF). |
 | `craft-apps.md` | ArtCraft craft apps (13) headless via `pi-craft`. Provision `<CRAFT_HOME>/<app>/<v>/`;… → see `craft-apps.md.AGENTS.md` |
 | `craft-web-plugin.md` | ArtCraft web editors in editor pane. Provision, sandbox/CSP, shim v3, §14 spikes, §15 `craft_control` live… → see `craft-web-plugin.md.AGENTS.md` |
 | `credential-vault.md` | Hub `vault.json`: encrypted at rest (§12), bindings, grants, TLS trust gate. → see `credential-vault.md.AGENTS.md` |
 | `default-model-role-ref.md` | Settings `defaultModel` `@role[:level]` follows role. Resolve per use; pi mirror; re-mirror rule; unresolved fallback. See change: default-model-follows-role. |
+| `docs-site-recordings.md` | Public docs recorded frames + animated walks. Standalone script-free HTML frames in LFS `packages/docs-site/frames/`, walk schema + `manifest.json`, `planCapture` fresh harness per profile/walk, `scrubFrame` + `check-frames`, `check-inventory`, add-a-walk steps. See change: add-public-docs-animated-tutorials. |
 | `doctor-skill.md` | Modular doctor diagnostic skill. Router + 10 capability modules + _lib. → see `doctor-skill.md.AGENTS.md` |
 | `electron-bootstrap-flow.md` | Electron startup state machine. `app.whenReady()` → dashboard window. → see `electron-bootstrap-flow.md.AGENTS.md` |
 | `electron-build-methods.md` | 3 Electron build paths: local native (`npm run electron:build`), Docker cross-compile (--windows/--linux), CI publish.yml (tag push). Per-platform artifact/signing/node-pty matrix. |
@@ -57,6 +58,7 @@ Files in this directory. One row per file. Topic docs + repo-root config (root c
 | `knip-baseline.json` | (repo root) Knip dead-code baseline. Per-class debt counts, measured 2026-10-12. Debt ceiling, not target. → see `knip-baseline.json.AGENTS.md` |
 | `knip.json` | (repo root) Knip 6.32.2 whole-graph dead-code config. 75 workspaces. → see `knip.json.AGENTS.md` |
 | `lora-dataset-export.md` | On-demand LoRA dataset export. Skill → pipeline stage→module map, CLI flags, output files, record schema, invariants, known limits. See change: add-lora-dataset-export-skill. |
+| `local-ticket-cycle.md` | Design of openspec change `ticket-handler-cli`. `tix` CLI + lifecycle skill, `packages/ticket-cycle`. Key `<PREFIX>-<number>`. Moved from judo-ng. → see `local-ticket-cycle.md.AGENTS.md`. See change: ticket-handler-cli. |
 | `managed-services.md` | Managed services layer. `pi.tools` vs services; `services.json` / `services-run/<id>/` files; drivers… → see `managed-services.md.AGENTS.md` |
 | `migration/slot-pill-actions-to-folder-menu.md` | Plugin-author migration guide. `SlotPill.actions?: ReactNode` removed; replace with `useFolderMenuItem` +… → see `migration/slot-pill-actions-to-folder-menu.md.AGENTS.md` |
 | `models/` | AI-model catalog dir (AI Search channel, by function + hardware tier). Generated by `youtube-srt` skill; `picks.md` hand-curated. → see `models/AGENTS.md` |
@@ -154,7 +156,8 @@ Files in this directory. One row per file. Topic docs + repo-root config (root c
 | `skills-as-subagents.md` | Skill↔subagent bridge analysis. Wrap skill via thin `.pi/agents/<Name>.md` (model role, `inherit_context`,… → see `skills-as-subagents.md.AGENTS.md` |
 | `slash-command.md` | Bridge routes typed `/foo` chat text to pi handlers. `parseSendPrompt` + `bridge.ts::sessionPrompt` 11-step… → see `slash-command.md.AGENTS.md` See change: update-pi-core-1-0-adopt-apis. |
 | `system-one.md` | Shared decision registry. `@blackbelt-technology/pi-system-one` library (`predict` over… → see `system-one.md.AGENTS.md` |
-| `ticket-boardui.md` | Design of openspec change `add-ticket-boardui`. Read-only board plugin `packages/ticket-boardui-plugin`. → see `ticket-boardui.md.AGENTS.md` |
+| `ticket-boardui.md` | Design of openspec change `add-ticket-boardui`. Read-only board plugin `packages/ticket-boardui-plugin`. Ships before Jira cutover. Moved from judo-ng. → see `ticket-boardui.md.AGENTS.md`. See change: add-ticket-boardui. |
+| `ticket-common.md` | Design of `tickets/` data format. Layout `tickets/<KEY>/`, events = source of truth, `ticket_handling` T1–T9. Moved from judo-ng. → see `ticket-common.md.AGENTS.md`. See change: add-ticket-common-format, add-ticket-handling-tool. |
 | `ui-contract.md` | (repo root) Cross-screen design control plane. Single source of truth for visual consistency. → see `ui-contract.md.AGENTS.md` |
 | `untrusted-plugin-ui-gap.md` | Read-only gap analysis. Untrusted plugin UI via descriptor protocol vs React path. 53% claims blocked. → see `untrusted-plugin-ui-gap.md.AGENTS.md` |
 | `user-features.md` | End-user feature subset curated from features.md. → see `user-features.md.AGENTS.md` |

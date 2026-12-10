@@ -363,6 +363,16 @@ Different `HOME`:
 - Server → `not owned by this HOME`.
 - `pi-dashboard stop --force` kills it anyway. DANGEROUS: kills another user's/HOME's dashboard.
 
+## Session keeps showing "No messages yet" / resets on large image-heavy sessions
+
+Cause: bridge frame >100 MiB rejected by gateway → socket close → re-register → session wipe + replay loop.
+
+Diagnose: `grep -E "frame rejected|Max payload|frame_oversize" ~/.pi/dashboard/server.log`
+
+Fixed by boundary strip + 64 MiB bridge cap (`npm run reload` after update). See change: bound-bridge-event-payloads.
+
+Remaining big source: subagent results with `0` (unbounded) result limits in pi-dashboard-subagents → `frame_oversize` lines. Set finite limits.
+
 ## Why does `server.log` show `[home-lock] could not establish the rendezvous ... E_INSTANCE_UNRESPONSIVE`?
 
 File: `~/.pi/dashboard/server.log`.
@@ -4811,25 +4821,29 @@ Cross-refs:
 - .github/workflows/site-drift-check.yml
 - scripts/site-drift-decision.mjs
 
-## How do I regenerate the end-user docs screenshots?
+## How do I regenerate the end-user docs frames?
 
 `pnpm --filter ./packages/docs-site capture` (= `node capture/run.mjs`).
 
-- Boots DEDICATED docker harness from `packages/docs-site/capture/.harness/`.
+- Plans one FRESH dedicated docker harness per seed profile and per walk: `packages/docs-site/capture/plan.ts`.
 - Seeds synthetic fixtures only: `packages/docs-site/capture/fixtures/manifest.json`. Never host `~/.pi`.
-- Captures every `packages/docs-site/src/docs-registry.ts` target × dark/light × desktop/mobile.
-- Promotes only on full success into `packages/docs-site/public/screenshots/` + `packages/docs-site/src/shots-manifest.json`.
-- `CAPTURE_ONLY=a,b` = dev filter against live harness. Never promotes. Do not commit its output.
-- Screenshot PNGs = Git LFS (`.gitattributes`: `packages/docs-site/public/screenshots/**/*.png`). Install `git-lfs` before commit. Fetch: `git lfs pull --include "packages/docs-site/public/screenshots/**"`.
-- Budgets, `node scripts/check-shots.mjs` (cwd `packages/docs-site`, run in `deploy-site.yml`): 900 KB per image, 60 MB total. Over budget → build fails.
-- Hero plates `site/design-scratch/video/hero2/prep-assets.mjs` read `packages/docs-site/public/screenshots`.
+- Records every `packages/docs-site/src/docs-registry.ts` target as dark + light scrubbed script-free HTML frames (`capture/recorder.ts`). Walks = animated.
+- Promotes only after `check-frames` + secret scan pass. Targets: `packages/docs-site/frames/` + `frames/manifest.json`.
+- `CAPTURE_ONLY=a,b` narrows run. Never promotes. Do not commit its output.
+- `pnpm --filter ./packages/docs-site capture:try -- --port <p> name1,name2` records stills against running seeded harness (`capture/try.mjs`).
+- Frames = Git LFS (`.gitattributes`: `packages/docs-site/frames/**`; `manifest.json` excluded). Install `git-lfs` before commit. Fetch: `git lfs pull --include "packages/docs-site/frames/**"`.
+- `node scripts/check-frames.mjs` (cwd `packages/docs-site`) runs in `deploy-site.yml` after LFS pull, before docs build. Checks: integrity, denylist, CSP, budgets. Fail → build fails.
+- `pnpm --filter ./packages/docs-site check-inventory` reports uncovered screens/bullets. Never blocks.
+- Hero plates under `site/design-scratch/video/hero2/assets/` = committed. `prep-assets.mjs` = no-op.
 
 See change: add-end-user-docs.
 
 Cross-refs:
 - packages/docs-site/capture/run.mjs
+- packages/docs-site/capture/plan.ts
+- packages/docs-site/capture/recorder.ts
 - packages/docs-site/capture/capture.spec.ts
-- packages/docs-site/scripts/check-shots.mjs
+- packages/docs-site/scripts/check-frames.mjs
 - .github/workflows/deploy-site.yml
 
 ## Harness container vanished mid-run — who destroyed it, and what must I never run?

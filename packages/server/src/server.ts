@@ -2,7 +2,7 @@
  * Dashboard HTTP + WebSocket server.
  */
 
-import { readFileSync, realpathSync } from "node:fs";
+import { realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
@@ -143,7 +143,7 @@ import { createPluginCredentialStore } from "./auth/plugin-credential-store.js";
 import { createRepinEligibility, createRepinHook } from "./auth/plugin-repin.js";
 import { isServerTrusted } from "./auth/plugin-server-trust.js";
 import { bearerChannelOf, isProvenTls } from "./auth/proven-tls.js";
-import { setOAuthRegistryRuntimeSource } from "./auth/provider-auth-registry.js";
+import { setOAuthRegistryRuntimeSource, setPackageProviderIdsSource } from "./auth/provider-auth-registry.js";
 import { hasAnthropicCredential, readAuthJson } from "./auth/provider-auth-storage.js";
 import { countReloads, type RadiusMcpService } from "./auth/radius-mcp.js";
 import { createRouteTierGate } from "./auth/route-tier-gate.js";
@@ -305,6 +305,7 @@ import { CONTENTION_RATE_LIMIT } from "./pi/bridge-contention.js";
 import { loadHostProjectTrustService } from "./pi/host-project-trust.js";
 import { PiCoreChecker } from "./pi/pi-core-checker.js";
 import { PiCoreUpdater } from "./pi/pi-core-updater.js";
+import { readPiPackageVersion } from "./pi/pi-package-dir.js";
 import { createPiGateway, type GatewayConn } from "./pi/pi-gateway.js";
 import { listGlobalSkills } from "./pi/pi-resource-scanner.js";
 import { createPiDefaultRemirror, setActivePiDefaultRemirror } from "./pi-default-remirror.js";
@@ -351,6 +352,12 @@ import { registerModelProxyDiagnosticsRoutes } from "./routes/model-proxy-diagno
 import { registerModelProxyRefreshRoutes } from "./routes/model-proxy-refresh-routes.js";
 import { registerModelProxyRoutes } from "./routes/model-proxy-routes.js";
 import { registerModelsIntrospectionRoute } from "./routes/models-introspection-routes.js";
+import { registerPackageProvidersRoutes } from "./routes/package-providers-routes.js";
+import {
+  getPackageProviderLoader,
+  startPackageProviderLoad,
+} from "./model-proxy/package-provider-loader.js";
+import { packageProviderIds, watchSessionPackageProviders } from "./model-proxy/package-provider-ids.js";
 import { registerNavIntentRoutes } from "./routes/nav-intent-routes.js";
 import { registerNodeRuntimeRoutes } from "./routes/node-runtime-routes.js";
 import { registerOpenSpecGroupRoutes } from "./routes/openspec-group-routes.js";
@@ -637,27 +644,13 @@ export interface DashboardServer {
 
 
 /**
- * pi-coding-agent version as resolved from this server (its `exports` hide
- * package.json, so walk the resolution paths). Cached. See change:
- * electron-runtime-overlay-updates.
+ * pi-coding-agent version as resolved by the tool registry (the install the
+ * server loads). Cached. See changes: electron-runtime-overlay-updates,
+ * package-registered-provider-loading.
  */
 let piVersionCache: string | null | undefined;
 function resolvedPiVersion(): string | undefined {
-  if (piVersionCache === undefined) {
-    piVersionCache = null;
-    for (const dir of createRequire(import.meta.url).resolve.paths("@earendil-works/pi-coding-agent") ?? []) {
-      const file = path.join(dir, "@earendil-works", "pi-coding-agent", "package.json");
-      try {
-        const v = (JSON.parse(readFileSync(file, "utf8")) as { version?: unknown }).version;
-        if (typeof v === "string") {
-          piVersionCache = v;
-          break;
-        }
-      } catch {
-        // not in this node_modules — keep walking
-      }
-    }
-  }
+  if (piVersionCache === undefined) piVersionCache = readPiPackageVersion() ?? null;
   return piVersionCache ?? undefined;
 }
 
@@ -3603,6 +3596,7 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
         .listSessions()
         .map((e) => ({ sessionId: e.sessionId, cwd: e.cwd })),
     routeAdmission: fileRouteAdmission,
+    requestPackageLoad: () => void getPackageProviderLoader().requestRun({ trigger: "activation" }),
   });
   registerRecommendedRoutes(fastify, {
     packageManagerWrapper,
@@ -3717,6 +3711,28 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
     packageManagerWrapper.listInstalled("global"),
     packageManagerWrapper.listInstalled("local"),
   ]);
+
+  // Global package provider load: background, never awaited (startup and
+  // /api/health must not wait on third-party factories).
+  // See change: package-registered-provider-loading.
+  const packageProviderLoader = getPackageProviderLoader();
+  packageProviderLoader.setBroadcast((msg) => browserGateway.broadcastToAll(msg));
+  registerPackageProvidersRoutes(fastify, { loader: packageProviderLoader });
+  // Package provider ids (loader-owned + session-reported) for the provider-auth
+  // rows and the OAuth list; session-reported changes broadcast too (D6).
+  setPackageProviderIdsSource(packageProviderIds);
+  const stopSessionPackageWatch = watchSessionPackageProviders(
+    (msg) => browserGateway.broadcastToAll(msg),
+    () => packageProviderLoader.getStatus().state,
+  );
+  fastify.addHook("onClose", async () => {
+    stopSessionPackageWatch();
+    setPackageProviderIdsSource(undefined);
+  });
+  packageManagerWrapper.setLoadRequester(
+    (operationId) => void packageProviderLoader.requestRun({ trigger: "package_operation", operationIds: [operationId] }),
+  );
+  void startPackageProviderLoad(packageProviderLoader);
 
   // Live-server-preview routes + reverse proxy (main-origin /live/:id/*).
   registerLiveServerRoutes(fastify, liveServerManager, {

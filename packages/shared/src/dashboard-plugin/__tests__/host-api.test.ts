@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { isValidHostApiRange, PLUGIN_HOST_API_VERSION, satisfiesHostApi, satisfiesHostApiRange } from "../host-api.js";
 
 describe("PLUGIN_HOST_API_VERSION", () => {
-  it("is the current 2.10.0 contract", () => {
+  it("is the current 2.11.0 contract", () => {
     // 1.4.0: tool-renderer claim gains rowStatus / stop / stopLabel (change: subagent-queue-visibility).
     // 1.5.0: manifest field `replayEntryTypes` (change: update-flows-plugin).
     // 2.0.0: `useSessionSubagents` / `SubagentStateSnapshot` removed, `useSessionPluginState` and
@@ -21,7 +21,12 @@ describe("PLUGIN_HOST_API_VERSION", () => {
     // 2.10.0: `settings-section` claim field `placement` (addons | rail | embed); `ui:model-selector` gains
     //         optional `level` / `supportedLevels` / `onSelectLevel` / `clearLabel` / `onClear`
     //         (change: settings-plugin-page-placement-seam).
-    expect(PLUGIN_HOST_API_VERSION).toBe("2.10.0");
+    // 2.11.0: `folder-settings-page` slot (claim fields `description` / `badgeComponent`, slot props `{ cwd }`),
+    //         `useShellToast`, `folderSettingsHref` (./sdk), `SettingsHelpTip` / `SettingsOverflowMenu`,
+    //         `SettingsGroup` `collapsible` / `actions` / `help`, `SettingsItem` `icon`,
+    //         `SettingsDraftSource.saveLabel`, `FolderMenuContribution.homePage`, `ui:dialog` Cancel `autoFocus`
+    //         (change: redesign-kb-folder-page-and-stale-resolver).
+    expect(PLUGIN_HOST_API_VERSION).toBe("2.11.0");
   });
 });
 
@@ -82,7 +87,8 @@ describe("satisfiesHostApi", () => {
     expect(satisfiesHostApi("^2.8.0")).toBe(true);
     expect(satisfiesHostApi("^2.9.0")).toBe(true);
     expect(satisfiesHostApi("^2.10.0")).toBe(true);
-    expect(satisfiesHostApi("^2.11.0")).toBe(false);
+    expect(satisfiesHostApi("^2.11.0")).toBe(true);
+    expect(satisfiesHostApi("^2.12.0")).toBe(false);
     expect(satisfiesHostApi("^3.0.0")).toBe(false);
   });
 });

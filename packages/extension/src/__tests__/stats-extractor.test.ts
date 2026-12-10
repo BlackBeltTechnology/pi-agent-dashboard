@@ -89,4 +89,13 @@ describe("extractTurnStats", () => {
 
     expect(result?.contextUsage).toBeUndefined();
   });
+
+  // See change: bound-bridge-event-payloads (test-plan #E8).
+  it("context stats still update after boundary redaction (E8)", () => {
+    const redacted = { message: { role: "assistant", usage: { input: 10, output: 5, cost: { total: 0.01 } } } };
+    const result = extractTurnStats(redacted, { tokens: 46056, contextWindow: 1000000 });
+    expect(result?.tokensIn).toBe(10);
+    expect(result?.tokensOut).toBe(5);
+    expect(result?.contextUsage?.tokens).toBe(46056);
+  });
 });

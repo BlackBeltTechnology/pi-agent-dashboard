@@ -1,0 +1,51 @@
+---
+title: "Remote access"
+description: "See who can reach this computer and walk through sharing it over the internet, letting a phone in, opening it to your network or connecting to another machine."
+---
+
+import Frame from '../../../components/Frame.astro';
+
+## What it does
+
+The Remote access dialog answers one question: who can reach this dashboard right now? Its first screen lists three ways in — **This computer**, **Devices on my network** and **Internet** — each with a plain-word state such as On, Off, or "Listening, but requests are off". It also shows how many devices are paired and warns you when other networks are let in without signing in.
+
+<Frame name="remote-access-landing" alt="The Remote access dialog showing This computer On, Devices on my network listening but requests off, Internet off, and four task cards" />
+
+Below the status you pick one of four tasks. Each task is a short list of steps, and steps that are already done are shown collapsed with a tick, so you only deal with what is left.
+
+## How to use it
+
+1. Click the server name at the top right of the dashboard (for example **Local**) and, in the **Access** section of the menu, choose **Remote access**. You can also open **Settings → Security & access → Remote access** and press **Set up remote access**.
+2. Read the status rows, then pick a task card. The card tells you how many steps are left, or **Ready** when nothing is needed.
+3. Work through the highlighted step. Use **← All tasks** to go back to the status screen, or **Done** to close the dialog.
+
+### Share over the internet
+
+Gives the dashboard a public HTTPS address you can open from anywhere. The steps are: choose a provider (zrok, ngrok, tailscale or zerotier), install it, enable it, pick a public address, go online, and decide who may enter. If a connected provider is already in use, the dialog will not switch it behind your back.
+
+<Frame name="remote-access-share" alt="The Share over the internet task, step one: choose provider, with zrok, ngrok, tailscale and zerotier listed with their readiness" />
+
+### Let a phone or laptop in
+
+Pairs a new device. The dialog first asks where the device is — **On the same Wi-Fi** or **Anywhere** — unless an address that works is already available. It then shows a QR code and link to open on the device, and finally asks you to approve the device by typing the code it displays.
+
+<Frame name="remote-access-device" alt="The Let a phone or laptop in task asking whether the device is on the same Wi-Fi or anywhere" />
+
+### Allow devices on my network
+
+Lets phones and laptops on your Wi-Fi ask to connect. You make the dashboard listen on the network, switch on **Accept requests from devices on this network**, and check who may enter. You still approve every request with a code.
+
+<Frame name="remote-access-lan" alt="The Allow devices on my network task with Listen on network already set and the switch for accepting requests turned off" />
+
+### Connect to another machine
+
+Use another computer's dashboard from here: enter or pick its address, check it can be reached, ask that machine for access, then open it. Servers already saved are listed, and ones found on your network are marked as found there.
+
+<Frame name="remote-access-connect" alt="The Connect to another machine task asking for the address of the other machine" />
+
+## Good to know
+
+- Nothing changes until you press a button in a step. Closing the dialog leaves anything you did not confirm untouched.
+- Status is always written in words, not only colours.
+- If a step needs a restart of the dashboard, the dialog says so and picks up where you left off afterwards.
+- Under **Who may enter**, networks that skip sign-in are counted and linked to the Security & access settings — see [Security & access settings](../network-access-settings/).

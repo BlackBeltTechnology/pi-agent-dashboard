@@ -1,0 +1,30 @@
+---
+title: "Code graph"
+description: "A searchable map of your code that agents use to answer where things are defined and who calls them."
+---
+
+import Frame from '../../../components/Frame.astro';
+
+## What it does
+
+The code graph indexes your source code so agents can answer questions such as "where is this defined?" and "what breaks if I change it?" without reading every file. It depends on a separate program called CodeGraph, which has to be installed on the machine that runs the dashboard.
+
+If CodeGraph is not installed, nothing breaks: agents simply fall back to their normal search tools. That is what a new installation looks like:
+
+<Frame name="code-graph-folder" alt="The Code Graph page of a folder showing a binary absent badge, an Install CodeGraph in Settings button and disabled Sync now and Force reindex buttons" />
+
+## How to use it
+
+1. Click the **Code graph** tile of your folder. It says "not installed" until the tool is found.
+2. If the page shows **binary absent**, press **Install CodeGraph in Settings** (or **Manage in Settings →**).
+3. In **Settings → Add-on settings → Code Graph**, press **Install CodeGraph**, or install it yourself and press **Re-probe**.
+
+<Frame name="code-graph-settings" alt="The Code Graph settings page listing where the dashboard looks for the program, with the not found step highlighted" />
+
+4. Once the program is found, return to the folder's Code graph page. It shows how fresh the index is and lets you press **Sync now** for a quick update or **Force reindex** to rebuild it from scratch.
+
+## Good to know
+
+- The settings page lists the places the dashboard searches, in order, and highlights where it stopped. One program serves every folder on the machine.
+- The page also reminds you which tool answers what: the code graph for questions about code, the knowledge base for questions about documentation.
+- Telemetry of CodeGraph is switched off when the dashboard starts it.

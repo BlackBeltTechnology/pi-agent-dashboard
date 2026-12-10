@@ -7,7 +7,7 @@ import { join, relative, resolve } from "node:path";
 import { ANNOTATE_DISABLED, type AnnotateCandidate, type AnnotateEnv, type ModelPort, okfLint, runAnnotate, runOkf, runReview } from "./annotator.js";
 import { indexOptionsFromConfig, loadConfig, type ResolvedConfig, type ResolvedSource } from "./config.js";
 import { agentsChain, doxInit, doxLint, listEmptyPurposeRows } from "./dox.js";
-import { ackTargets, applyDecisions, buildWorkItems } from "./dox-triage.js";
+import { ackTargets, applyDecisions, buildWorkItems, type Decision, resolveDecisions } from "./dox-triage.js";
 import { embedUnits, EmbedRunError } from "./embed.js";
 import { embedderFromConfig, mediaRootsFromConfig } from "./embedder.js";
 import { evaluate, loadGolden } from "./eval.js";
@@ -267,6 +267,8 @@ Usage:
                                     (--source-rows also reports undocumented .ts/.tsx)
   kb dox triage [--json] [--limit N]  triage STALE rows vs the git diff since ack
               [--apply <d.json> [--write]] [--ack <targets.json>]
+  kb dox resolve --decisions <d.json> [--write] [--json]   apply judged KEEP/REWRITE decisions
+                                    transactionally (lint-guarded; locked ack of resolved targets)
   kb dox describe --list [--json] [--dir <path>]   list rows with an empty Purpose cell
   kb eval    --golden <file.json> [--limit N] [--doc-type ...] [--no-reindex]
              [--allow-zero] [--verbose] [--json]
@@ -365,6 +367,22 @@ function main() {
       console.log(`  with a recoverable diff : ${items.length - noBase.length}`);
       console.log(`  no baseline (needs eyes): ${noBase.length}`);
       for (const i of items) console.log(`  ${i.baselineFound ? "diff" : "????"}\t${i.agentsFile}\t${i.row}`);
+      return;
+    }
+    if (sub === "resolve") {
+      // Judged decisions → one transaction (validate, lint baseline, snapshot, apply, restore on regression,
+      // locked ack of fully resolved targets). See change: redesign-kb-folder-page-and-stale-resolver.
+      if (typeof flags.decisions !== "string") { console.error("usage: kb dox resolve --decisions <file> [--write] [--json] [--staleness-file <path>]"); process.exit(2); }
+      let decisions: unknown;
+      try { decisions = JSON.parse(readFileSync(flags.decisions, "utf8")); } catch (e) { console.error(`kb dox resolve: cannot read decisions: ${(e as Error).message}`); process.exit(2); }
+      if (!Array.isArray(decisions)) { console.error("kb dox resolve: decisions must be a JSON array"); process.exit(2); }
+      try {
+        const r = resolveDecisions({ cwd, decisions: decisions as Decision[], write: !!flags.write, stalenessFile: flags["staleness-file"] as string | undefined });
+        if (flags.json) { console.log(JSON.stringify(r, null, 2)); return; }
+        console.log(`${flags.write ? "resolved" : "dry-run"}: ${r.rewritten.length} rewritten, ${r.kept.length} kept, ${r.unchanged.length} unchanged, ${r.skipped.length} skipped, ${r.acked.length} acked`);
+        for (const s of r.skipped) console.log(`skipped\t${s.agentsFile}\t${s.row}\t${s.reason}`);
+        if (!flags.write) console.log("re-run with --write to apply");
+      } catch (e) { console.error(`kb dox resolve: ${(e as Error).message}`); process.exit(1); }
       return;
     }
     if (sub === "describe") {

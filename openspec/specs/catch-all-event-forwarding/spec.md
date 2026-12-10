@@ -9,10 +9,10 @@ Catch-all event forwarding from the bridge extension to the dashboard server. Th
 The bridge extension SHALL subscribe to all pi core event types defined in the extension API, with the exception of `context` and `before_provider_request` which are excluded due to payload size.
 
 The full subscription list SHALL include:
-- Already handled with enrichment: `agent_start`, `agent_end`, `turn_start`, `turn_end`, `message_start`, `message_update`, `message_end`, `tool_execution_start`, `tool_execution_update`, `tool_execution_end`, `session_compact`, `model_select`
-- New pass-through types: `tool_call`, `tool_result`, `user_bash`, `input`, `before_agent_start`, `resources_discover`, `session_before_switch`, `session_before_fork`, `session_before_compact`, `session_before_tree`, `session_tree`
+- Already handled with enrichment: `agent_start`, `agent_end`, `agent_settled`, `turn_start`, `turn_end`, `message_start`, `message_update`, `message_end`, `tool_execution_start`, `tool_execution_update`, `tool_execution_end`, `session_compact`, `model_select`, `thinking_level_select`
+- New pass-through types: `tool_call`, `tool_result`, `user_bash`, `input`, `before_agent_start`, `resources_discover`, `session_before_switch`, `session_before_fork`, `session_before_compact`, `session_before_tree`, `session_tree`, `session_compact_failed`, `ui_prompt_start`, `ui_prompt_end`, `agent_before_settle`
 
-Forwarding is otherwise 1:1 with subscription, with exactly FOUR scoped
+Forwarding is otherwise 1:1 with subscription, with exactly SIX scoped
 exceptions:
 
 1. **Plugin-declared tool-update filter (tool scoped).** A
@@ -43,11 +43,36 @@ exceptions:
    never dropped. This is
    admissible only because the replaced text is a secret that no consumer may
    derive state from. While no values are held, this exception SHALL NOT apply.
+5. **Boundary-payload redaction (field scoped).** These events SHALL be
+   forwarded as copies without the listed fields: `turn_end` without
+   `context`, `entries` and `toolResults`; `agent_before_settle` without
+   `context` and `entries`; `session_before_compact` without `branchEntries`,
+   `preparation.messagesToSummarize` and `preparation.turnPrefixMessages`;
+   `session_before_tree` without `preparation.entriesToSummarize`. Every other
+   field of these events SHALL be forwarded unchanged, and pi's own event
+   object SHALL NOT be mutated. This is admissible only because these fields
+   repeat session entries or messages the dashboard already receives through
+   their own events or the transcript, no dashboard consumer reads them, and on
+   a large session they alone exceed the gateway's frame limit.
+6. **Over-cap shortening (size scoped).** A frame whose serialized size
+   exceeds the bridge frame cap SHALL be handled as specified in
+   `bridge-frame-size-limit`: a core `event_forward` is shortened in fixed
+   stages on a copy that never mutates pi's event (image bytes and long
+   strings outside `message.content` first, `message.content` last, arrays
+   only at the final stage); any other over-cap frame is withheld (a
+   `transcript_chunk` is refused); each is reported. Held vault characters in
+   such a frame follow this exception, not exception 4. This is admissible
+   only because the gateway would otherwise reject the frame and close the
+   session's connection, losing that frame and every frame after it until
+   reconnect. Frames at or under the cap SHALL NOT be affected.
 
 No exception SHALL extend to any other event type, tool, message role, or field
-beyond those enumerated above. Each exception admits a payload that provably has no
-consumer. None of them may be read as licence to drop data from which a consumer
-derives state.
+beyond those enumerated above. Exceptions 1–5 each admit a payload that provably
+has no consumer; none of them may be read as licence to drop data from which a
+consumer derives state. Exception 6 is the only one that may alter data a
+consumer reads, and only on frames the gateway would otherwise reject. These
+exceptions qualify every bridge forwarding guarantee stated in other
+capabilities, including `bridge-extension`'s "All core events forwarded".
 
 #### Scenario: Known enriched events retain special handling
 - **WHEN** a `model_select` event fires
@@ -64,7 +89,7 @@ derives state.
 #### Scenario: Subagent progress ticks may be coalesced, nothing else may
 - **WHEN** `Agent` progress ticks arrive at the producer's rate
 - **THEN** the bridge SHALL forward every one of them, with only the subagents plugin's declared paths removed, and SHALL NOT coalesce them
-- **AND** every other subscribed event type SHALL still be forwarded 1:1, subject only to the system-role message exclusion, the compaction-entry redaction and vault value redaction
+- **AND** every other subscribed event type SHALL still be forwarded 1:1, subject only to the system-role message exclusion, the compaction-entry redaction, vault value redaction, boundary-payload redaction and over-cap shortening
 
 #### Scenario: Vault redaction delays but never drops streamed text
 - **WHEN** a session holds a vault value, and a tool streams output whose last update ends with the first half of that value
@@ -79,6 +104,30 @@ derives state.
 - **WHEN** a session holds no vault values
 - **THEN** every subscribed event is forwarded exactly as it would be without the vault
 
+#### Scenario: turn_end is forwarded without its boundary payload
+- **WHEN** pi emits a `turn_end` whose `context` holds 150 MiB of projected entries, with `entries` drafts and two `toolResults`
+- **THEN** the forwarded `turn_end` has no `context`, `entries` or `toolResults` field
+- **AND** it still carries `turnIndex`, `message`, `messageEntryId`, `toolResultEntryIds`, `continue`, `outcome` and `contextUsage` unchanged
+
+#### Scenario: Redaction never mutates pi's event
+- **WHEN** the bridge forwards a `turn_end` and another extension later reads the same event object
+- **THEN** that extension still sees `context`, `entries` and `toolResults`
+
+#### Scenario: session_before_compact is forwarded without branch arrays
+- **WHEN** pi emits `session_before_compact` with `branchEntries`, `preparation.messagesToSummarize` and `preparation.turnPrefixMessages`
+- **THEN** the forwarded event has none of those three fields
+- **AND** it still carries `reason`, `willRetry`, `customInstructions`, `preparation.firstKeptEntryId` and `preparation.tokensBefore`
+
+#### Scenario: session_before_tree is forwarded without entries to summarize
+- **WHEN** pi emits `session_before_tree` with `preparation.entriesToSummarize`
+- **THEN** the forwarded event has no `preparation.entriesToSummarize`
+- **AND** it still carries `preparation.targetId`, `preparation.oldLeafId` and `preparation.userWantsSummary`
+
+#### Scenario: agent_before_settle is forwarded without its boundary payload
+- **WHEN** pi emits `agent_before_settle` with `context` and `entries`
+- **THEN** the forwarded event has neither field
+- **AND** it still carries `continue` and `outcome`
+
 ### Requirement: Control events handled specially and not forwarded as event_forward
 The following pi core events have dedicated handlers in the bridge that produce their own protocol messages (e.g., `session_register`, disconnect). They SHALL NOT be forwarded as `event_forward` messages to avoid redundant data:
 
@@ -87,6 +136,7 @@ The following pi core events have dedicated handlers in the bridge that produce 
 - `session_fork` — same as `session_switch`: updates `sessionId`, sends `session_register`.
 - `session_shutdown` — triggers WebSocket disconnect and cleanup. No `event_forward` needed; the server detects disconnection via the WebSocket close.
 - `cache_warming_decision` — a usage drain point: the handler forwards newly recorded entry usage as `usage_recorded` messages (see `token-stats-pipeline`) and returns no decision override.
+- `context_with_system` — a measurement point: the handler derives the context breakdown and sends it as a `context_breakdown` message (see `context-breakdown-capture`), returns `undefined`, and never forwards the transcript.
 
 These events are fully handled by their dedicated `pi.on()` callbacks and are excluded from both the enriched and pass-through subscription lists.
 
@@ -101,6 +151,11 @@ These events are fully handled by their dedicated `pi.on()` callbacks and are ex
 #### Scenario: cache_warming_decision not forwarded as event_forward
 - **WHEN** a `cache_warming_decision` event fires
 - **THEN** the bridge SHALL drain entry usage via its dedicated callback and SHALL NOT send an `event_forward` message
+
+#### Scenario: context_with_system not forwarded as event_forward
+- **WHEN** a `context_with_system` event fires
+- **THEN** the bridge SHALL NOT send an `event_forward` for it
+- **AND** the handler SHALL return `undefined`
 
 ### Requirement: EventBus forwarding via per-channel subscription
 

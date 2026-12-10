@@ -74,7 +74,7 @@ function seedCooldown(obj: unknown): void {
 
 /** App variant with an injected capability (status-route matrix). */
 async function appWithCapability(
-  cap: (() => Promise<boolean>) | undefined,
+  cap: ((name?: string) => Promise<boolean>) | undefined,
 ): Promise<FastifyInstance> {
   const a = Fastify();
   registerBlackholeRoutes(a, {
@@ -118,6 +118,19 @@ describe("GET /api/plugins/blackhole/status", () => {
     const res = await app.inject({ method: "GET", url: "/api/plugins/blackhole/status" });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ installed: false });
+  });
+
+  it("registry holds ONLY the context-manager package → 200 { installed: true } (E53)", async () => {
+    const asked: string[] = [];
+    const a = await appWithCapability(async (name?: string) => {
+      asked.push(String(name));
+      return name === "@blackbelt-technology/pi-dashboard-context-manager";
+    });
+    const res = await a.inject({ method: "GET", url: "/api/plugins/blackhole/status" });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ installed: true });
+    expect(asked).toContain("@blackbelt-technology/pi-dashboard-context-manager");
+    await a.close();
   });
 
   it("capability rejection → 503, body is NOT { installed: false } (X3)", async () => {

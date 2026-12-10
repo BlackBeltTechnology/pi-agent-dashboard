@@ -8,3 +8,5 @@
 
 `ClaimEntry` gains `summary?(args)`, `icon?`, `displayCategory?` (tool-renderer presentation). See change: externalize-flows-and-subagents.
 - `PluginSummary` gains `cardSections` / `toolCallCategories`; `getCardSections()` / `getToolCallCategories()` (enabled plugins); `registerPlugin` syncs `setDeclaredCardSectionIds` (focus profile). See change: externalize-flows-and-subagents (phase 7).
+
+`ClaimEntry` gains `folder-settings-page` fields: `label`, `description`, `icon` (rail glyph), `badgeComponentName` + resolved `BadgeComponent` (props `{cwd}`). See change: redesign-kb-folder-page-and-stale-resolver.

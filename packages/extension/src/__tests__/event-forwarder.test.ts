@@ -1,5 +1,14 @@
-import { describe, it, expect } from "vitest";
-import { mapEventToProtocol, redactBeforeSettleContext, redactCompactionEntry } from "../event-forwarder.js";
+import { describe, it, expect, vi } from "vitest";
+import {
+  mapEventToProtocol,
+  redactBeforeSettleContext,
+  redactCompactionEntry,
+  redactSessionBeforeCompact,
+  redactSessionBeforeTree,
+  redactTurnEndBoundary,
+} from "../event-forwarder.js";
+import { registerEnrichedForwarders, registerPassThroughForwarders } from "../bridge-handlers/forwarders.js";
+import { createInstance } from "../bridge-handlers/instance.js";
 
 describe("mapEventToProtocol", () => {
   const sessionId = "test-session-1";
@@ -210,8 +219,93 @@ describe("redactBeforeSettleContext", () => {
       context: { contextMessages: [{ role: "user" }], llmMessages: [] },
     };
     const forwarded = redactBeforeSettleContext(event);
-    expect(forwarded).toEqual({ type: "agent_before_settle", entries: [], continue: false, outcome: "completed" });
+    expect(forwarded).toEqual({ type: "agent_before_settle", continue: false, outcome: "completed" });
     expect(event.context).toBeDefined();
+  });
+
+  // See change: bound-bridge-event-payloads (test-plan #E5).
+  it("drops `context` and `entries` drafts, keeps continue/outcome (E5)", () => {
+    const event = {
+      type: "agent_before_settle",
+      context: { contextMessages: [{ role: "user" }] },
+      entries: [1],
+      continue: true,
+      outcome: "completed",
+    };
+    const forwarded = redactBeforeSettleContext(event);
+    expect(forwarded).toEqual({ type: "agent_before_settle", continue: true, outcome: "completed" });
+    expect(event.entries).toEqual([1]);
+  });
+});
+
+/**
+ * Boundary-payload redaction for turn_end / session_before_compact /
+ * session_before_tree. See change: bound-bridge-event-payloads.
+ */
+describe("boundary-payload redaction (bound-bridge-event-payloads)", () => {
+  const turnEnd = () => ({
+    type: "turn_end",
+    turnIndex: 3,
+    message: { role: "assistant", content: [{ type: "text", text: "hi" }] },
+    messageEntryId: "m1",
+    toolResultEntryIds: ["t1", "t2"],
+    continue: false,
+    outcome: "completed",
+    context: { contextEntries: [{ id: "e" }], contextMessages: [{ role: "user" }], llmMessages: [{ role: "user" }] },
+    entries: [{ type: "custom" }],
+    toolResults: [{ role: "toolResult" }, { role: "toolResult" }],
+  });
+
+  it("turn_end is forwarded without its boundary payload (E1)", () => {
+    const input = turnEnd();
+    const out = redactTurnEndBoundary(input);
+    expect(out).not.toHaveProperty("context");
+    expect(out).not.toHaveProperty("entries");
+    expect(out).not.toHaveProperty("toolResults");
+    const { context: _c, entries: _e, toolResults: _t, ...rest } = input;
+    expect(out).toEqual(rest);
+  });
+
+  it("redaction never mutates pi's event (E2)", () => {
+    const input = turnEnd();
+    redactTurnEndBoundary(input);
+    expect(input.context).toBeDefined();
+    expect(input.entries).toHaveLength(1);
+    expect(input.toolResults).toHaveLength(2);
+  });
+
+  it("session_before_compact is forwarded without branch arrays (E3)", () => {
+    const input = {
+      type: "session_before_compact",
+      branchEntries: [1, 2, 3],
+      preparation: { messagesToSummarize: [1, 2], turnPrefixMessages: [1], firstKeptEntryId: "e9", tokensBefore: 1000 },
+      reason: "threshold",
+      willRetry: false,
+      customInstructions: "x",
+    };
+    const out = redactSessionBeforeCompact(input) as any;
+    expect(out).not.toHaveProperty("branchEntries");
+    expect(out.preparation).not.toHaveProperty("messagesToSummarize");
+    expect(out.preparation).not.toHaveProperty("turnPrefixMessages");
+    expect(out.reason).toBe("threshold");
+    expect(out.willRetry).toBe(false);
+    expect(out.customInstructions).toBe("x");
+    expect(out.preparation.firstKeptEntryId).toBe("e9");
+    expect(out.preparation.tokensBefore).toBe(1000);
+    expect(input.preparation.messagesToSummarize).toHaveLength(2);
+    expect(input.preparation.turnPrefixMessages).toHaveLength(1);
+    expect(input.branchEntries).toHaveLength(3);
+  });
+
+  it("session_before_tree is forwarded without entries to summarize (E4)", () => {
+    const input = {
+      type: "session_before_tree",
+      preparation: { entriesToSummarize: [1, 2], targetId: "t", oldLeafId: "o", userWantsSummary: true },
+    };
+    const out = redactSessionBeforeTree(input) as any;
+    expect(out.preparation).not.toHaveProperty("entriesToSummarize");
+    expect(out.preparation).toEqual({ targetId: "t", oldLeafId: "o", userWantsSummary: true });
+    expect(input.preparation.entriesToSummarize).toHaveLength(2);
   });
 });
 
@@ -241,5 +335,55 @@ describe("mapEventToProtocol — agent_settled.aborted (E18)", () => {
     const out = mapEventToProtocol("s1", { type: "agent_settled", aborted: true });
     expect(out.event.eventType).toBe("agent_settled");
     expect(out.event.data).toEqual({ type: "agent_settled", aborted: true });
+  });
+});
+
+/**
+ * Real forwarder subscription lists + fake pi. Control events are never
+ * `event_forward`ed; `model_select` keeps its thinkingLevel enrichment.
+ * test-plan #E41 #E41b. See change: add-context-breakdown-view.
+ */
+function makeForwarderRig() {
+  const handlers = new Map<string, (event: unknown, ctx: unknown) => unknown>();
+  const sent: any[] = [];
+  const pi = {
+    on: vi.fn((type: string, h: (event: unknown, ctx: unknown) => unknown) => { handlers.set(type, h); }),
+    getThinkingLevel: () => "high",
+  };
+  const inst = createInstance(pi as never, 1, { generation: 1, isAgentStreaming: false } as never, {
+    sessionId: "s1",
+    sessionReady: true,
+    safe: (fn: unknown) => fn,
+    coalescer: { flush: () => {}, messageStart: () => {} },
+    polling: {},
+    connection: { send: (m: unknown) => sent.push(m) },
+    setRegisteredTimeout: vi.fn(),
+    sendModelUpdateIfChanged: vi.fn(),
+  } as never);
+  registerEnrichedForwarders(inst);
+  registerPassThroughForwarders(inst);
+  const fire = async (type: string, event: Record<string, unknown> = {}) => {
+    await handlers.get(type)?.({ type, ...event }, {});
+  };
+  return { sent, fire, handlers };
+}
+
+describe("control events are not forwarded (#E41)", () => {
+  it("context_with_system, session_start, session_shutdown, cache_warming_decision → 0 event_forward", async () => {
+    const { sent, fire, handlers } = makeForwarderRig();
+    const control = ["context_with_system", "session_start", "session_shutdown", "cache_warming_decision"];
+    for (const t of control) await fire(t, { messages: [] });
+    expect(control.some((t) => handlers.has(t))).toBe(false);
+    expect(sent.filter((m) => m.type === "event_forward" && control.includes(m.event?.eventType))).toHaveLength(0);
+  });
+});
+
+describe("model_select enrichment preserved (#E41b)", () => {
+  it("exactly one event_forward carrying thinkingLevel", async () => {
+    const { sent, fire } = makeForwarderRig();
+    await fire("model_select", { model: { provider: "p", id: "m" } });
+    const fwd = sent.filter((m) => m.type === "event_forward" && m.event.eventType === "model_select");
+    expect(fwd).toHaveLength(1);
+    expect(fwd[0].event.data.thinkingLevel).toBe("high");
   });
 });
