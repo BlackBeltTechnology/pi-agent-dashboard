@@ -906,7 +906,7 @@ export function ProviderAuthSection({ onCredentialsChanged, addOnly, addRequest,
   if (addOnly) return addDialog;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-tour="providers-list">
       <Toast messages={messages} onDismiss={dismissToast} />
 
       {compatPrompt && (

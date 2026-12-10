@@ -2207,7 +2207,7 @@ export function SessionList({ sessions, selectedId, onSelect: onSelectProp, reve
     );
 
     return (
-      <div key={group.cwd} className="space-y-1">
+      <div key={group.cwd} className="space-y-1" data-tour="D-folder-group">
         {/* Folder-tab nub — a small tab peeking above the card's top-left
             corner so the directory card reads as a folder. Sits behind the
             bordered card (which paints on top, hiding the nub's lower edge)
@@ -2224,6 +2224,7 @@ export function SessionList({ sessions, selectedId, onSelect: onSelectProp, reve
           // positioned popover inside this card and would be clipped to the
           // card bounds. Nothing inside needs clipping (the tab nub is a
           // sibling, not a child).
+          data-tour="E-directory-card"
           className={`relative bg-[var(--bg-primary)] border border-[var(--border-subtle)] p-1.5 ${isCollapsed ? "rounded-[14px] shadow-[inset_0_1px_0_var(--elevation-rim),0_2px_4px_var(--shadow-card)]" : "pb-0 rounded-t-[14px] border-b-0 shadow-[inset_0_1px_0_var(--elevation-rim)]"}`}
           style={folderTint}
         >
@@ -2948,6 +2949,7 @@ export function SessionList({ sessions, selectedId, onSelect: onSelectProp, reve
           {...yoloAppBar}
           className={`relative flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-1.5 ${yoloAppBar.className ?? ""}`}
           data-testid="header-app-bar"
+          data-tour="A-header-bar"
         >
           {/* Focus-revealed link to Access while YOLO is live; out of flow. See change: fix-yolo-indicator-overflow. */}
           <YoloBarLink />
@@ -2989,7 +2991,7 @@ export function SessionList({ sessions, selectedId, onSelect: onSelectProp, reve
             </button>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5 px-3 py-1.5" data-testid="header-filter-bar">
+        <div className="flex flex-wrap items-center gap-1.5 px-3 py-1.5" data-testid="header-filter-bar" data-tour="B-filter-bar">
           <input
             ref={searchInputRef}
             type="search"
@@ -3255,7 +3257,7 @@ export function SessionList({ sessions, selectedId, onSelect: onSelectProp, reve
               item, above workspace tiers and pinned folder groups.
               See change: elevate-dashboard-add-buttons. */}
           {onOpenPinDialog && (
-            <li>
+            <li data-tour="C-add-actions">
               <DashboardSpawnButtons
                 onAddFolder={() => onOpenPinDialog?.()}
                 onNewWorkspace={onCreateWorkspace ? () => setNewWsOpen({ pendingFolder: null }) : undefined}

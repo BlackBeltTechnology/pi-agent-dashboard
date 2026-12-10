@@ -51,4 +51,4 @@ Relayed `gitBranchUrl` / `gitPrUrl` render via `SafeLink`; card action `openUrl`
 Session menu actions drop `openCardDefaults`; VIEW = `Card sections…` only. See change: card-sections-global-pointer.
 
 Git-row branch link bounded to icon + text: slot sizing on non-clipping wrapper span, link content-wide; free row space falls through to card click (select). See change: narrow-branch-link-hit-area.
-- FLOWS subcard replaced by `DeclaredSectionSubcards`: one subcard per manifest `cardSections` entry, gated by section visibility + the declaring plugin's claims in the declared slot (`PluginCardSectionSlot`). See change: externalize-flows-and-subagents (phase 7).
+- FLOWS subcard replaced by `DeclaredSectionSubcards`: one subcard per manifest `cardSections` entry, gated by section visibility + the declaring plugin's claims in the declared slot (`PluginCardSectionSlot`). See change: externalize-flows-and-subagents (phase 7). Tour anchors: F-session-card. Attribute only (list: `packages/welcome/src/tour-anchors.ts`, lint test). See change: add-welcome-tutorial.

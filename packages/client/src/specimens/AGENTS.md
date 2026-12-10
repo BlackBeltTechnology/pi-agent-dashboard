@@ -1,0 +1,27 @@
+# DOX — packages/client/src/specimens
+
+Live-specimen harness for the welcome tutorial (design D7). Workspace subpath export `@blackbelt-technology/pi-dashboard-web/specimens` (raw src, like `chat-embed`); consumed by `packages/welcome`. Plugin-owned components are NOT here: a plugin ships `src/specimens.tsx` (contract `dashboard-plugin-runtime/specimens`). Subdirs: `entries/` (renderers), `fixtures/` (typed data). One row per file.
+
+| File | Purpose |
+|------|---------|
+| `SpecimenProvider.tsx` | `SpecimenProvider({mode,themeName,lang,env,children})`: in-memory wouter router, `StaticThemeProvider`, client `I18nProvider` (waits for the non-en core catalog), `MobileProvider`, `PluginContextProvider` (mock WS store: `env.sessions`, `connected`, client `t`), lean `UiPrimitiveProvider` (model + thinking selectors only), optional `CurrentPluginLayer` + plugin catalog (`env.plugin`). Acquires `specimen-host` on first render, releases on unmount. No network, no real storage. See change: add-welcome-tutorial. |
+| `__tests__/specimen-content.test.tsx` | Content probes: provider list shows fixture providers; ask-user card shows question + options. See change: add-welcome-tutorial. |
+| `__tests__/specimen-infra.test.tsx` | `createMockApi` (method/path/regex/query match, 404 + `unhandled`), `specimen-host` (refcounted install/restore of fetch, storage, WebSocket; route-conflict warning), provider language (hu catalog, unknown → en), `lite-markdown` subset + no HTML injection. See change: add-welcome-tutorial. |
+| `__tests__/specimens.test.tsx` | Smoke: every client specimen × fixture renders via `defineSpecimen` load, real `fetch`/`Storage` never touched, no unhandled mock request (waits for `inflight` 0); fetch/storage restored after unmount. See change: add-welcome-tutorial. |
+| `define.tsx` | `defineSpecimen<F>(spec)` → erased registry entry (`fixtures`, `exclusive`, lazy `load`); wraps the component in `SpecimenProvider` per fixture env. `SpecimenRenderProps` (fixture + live mode/themeName/lang) = what the SDK `<Specimen>` passes. Types re-exported from the runtime contract. See change: add-welcome-tutorial. |
+| `entries/ask-user-card.tsx` | Renderer: pending `ask_user` card via `getInteractiveRenderer(method)`; answers are no-ops. See change: add-welcome-tutorial. |
+| `entries/composer.tsx` | Renderer: `CommandInput` with local draft/model/thinking state; send no-op. See change: add-welcome-tutorial. |
+| `entries/pairing-requests.tsx` | Renderer: Devices `PairingWaiting`; seeds module-global `pairingApprovalStore` (last mounted wins → exclusive). See change: add-welcome-tutorial. |
+| `entries/provider-list.tsx` | Renderer: Settings ▸ Providers "Connected" `Section` + `ProviderAuthSection inlineAdd={false}`. See change: add-welcome-tutorial. |
+| `entries/session-card.tsx` | Renderer: one `SessionCard` at sidebar width (340px); callbacks no-op. See change: add-welcome-tutorial. |
+| `fixtures/composer.ts` | `COMPOSER_FIXTURES` (`idle`, `streaming`) typed from shared `ModelInfo`/`CommandInfo`. See change: add-welcome-tutorial. |
+| `fixtures/pairing.ts` | `PAIRING_FIXTURES` (`qr-link`, `lan-request`) typed from `PendingPairing`; ages in minutes before render. See change: add-welcome-tutorial. |
+| `fixtures/project-init.ts` | `PROJECT_INIT_FIXTURES`: one `ask_user` fixture per project-init question (`profile`, `stack`, `dox`, `openspec`, `preview`, `overwrite`, `disciplines`, `dox-describe`). English by design (agent text). Excluded from `i18n-lint`. See change: add-welcome-tutorial. |
+| `fixtures/providers.ts` | `PROVIDER_FIXTURES` (`connected`, `empty`) typed from shared `ProviderAuthStatus` + client `ProviderHealth`. Fixed instants, no wall-clock expiry. See change: add-welcome-tutorial. |
+| `fixtures/sessions.ts` | `SESSION_CARD_FIXTURES` (`idle`, `working`, `unread`, `ended`) typed from shared `DashboardSession`; fixed `now`. See change: add-welcome-tutorial. |
+| `index.ts` | Public surface: `defineSpecimen`, `createMockApi`/`mockRoute`, `CLIENT_SPECIMENS`, `FALLBACK_TO_SHOT`, `SpecimenProvider`, `specimenNetworkLog`, contract types. See change: add-welcome-tutorial. |
+| `lite-markdown.tsx` | Stand-in for `MarkdownContent` + `InlineMarkdown` in the tutorial bundle ONLY (vite `swapModules`): paragraphs, bullets, bold/italic/code as React text, no HTML, links → label. Saves ~2.3 MB. Client build never loads it. See change: add-welcome-tutorial. |
+| `memory-storage.ts` | `installMemoryStorage(initial)`: swaps `window.localStorage`/`sessionStorage` for in-memory, returns undo. See change: add-welcome-tutorial. |
+| `mock-api.ts` | `createMockApi(routes)`: `fetch` over `MockRoute[]` (method, path/regex, query, status); unmatched → 404 + `unhandled`. Re-exports `mockRoute` + route types from `dashboard-plugin-runtime/specimens`. See change: add-welcome-tutorial. |
+| `registry.tsx` | `CLIENT_SPECIMENS` (ask-user, composer, pairing-requests, provider-list, session-card; `exclusive` where endpoints are id-less) + `FALLBACK_TO_SHOT` (directory-card, pairing-dialog: id + shot + reason). See change: add-welcome-tutorial. |
+| `specimen-host.ts` | Refcounted process-wide mocks: `acquireSpecimenHost(routes, lang)` installs mock `fetch` (union of mounted routes, first match wins, warns on conflicts), in-memory storage, throwing `WebSocket`; last release restores. `specimenNetworkLog()` → `calls`/`unhandled`/`inflight`. See change: add-welcome-tutorial. |

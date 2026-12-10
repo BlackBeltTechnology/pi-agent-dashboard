@@ -10,16 +10,19 @@
   },
   "dependencies": {
     "@blackbelt-technology/pi-dashboard-shared": "^0.12.1",
+    "@blackbelt-technology/pi-dashboard-web": "^0.12.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "^4.1.0",
     "@testing-library/react": "^16.1.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^4.3.4",
     "jsdom": "^25.0.1",
     "playwright": "^1.62.1",
+    "tailwindcss": "^4.1.0",
     "typescript": "^5.9.3",
     "vite": "^6.0.0",
     "vitest": "^4.0.0"

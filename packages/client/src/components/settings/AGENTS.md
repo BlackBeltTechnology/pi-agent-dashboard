@@ -50,7 +50,7 @@ Files in this directory. One row per source file. See change: fold-oversized-age
 | `RolePickNotice.tsx` | `RolePickNoticeCallout`: warning callout (icon, `role="status"`, keeps host `data-testid` + `data-kind`) for… → see `RolePickNotice.tsx.AGENTS.md` |
 | `SettingsPanel.tsx` | Settings SHELL: overlay header + breadcrumb, rail, Save bar, phone list; renders `pages/<id>` modules. → see `SettingsPanel.tsx.AGENTS.md` |
 | `ThemePicker.tsx` | Appearance dropdown: row-1 `HEADER_ICON_BTN` trigger (`mdiBrightness6`, testid `theme-picker-trigger`,… → see `ThemePicker.tsx.AGENTS.md` |
-| `ThemeProvider.tsx` | React context provider wrapping `useTheme` hook. Exports `ThemeProvider`, `useThemeContext` (throws outside provider). |
+| `ThemeProvider.tsx` | React context provider wrapping `useTheme` hook. Exports `ThemeProvider`, `useThemeContext` (throws outside provider). Adds `StaticThemeProvider({value})`: fixed `ThemeState`, no storage/`data-theme`/CSS-var side effects (welcome specimens: the frame owns the theme). |
 | `ThemeToggle.tsx` | Exports `ThemeToggle`. Segmented Light/System/Dark control (3-col grid, icon + visible label from… → see `ThemeToggle.tsx.AGENTS.md` |
 | `ThinkingLevelSelector.tsx` | Thinking-level picker. Optional prop `supportedLevels` filters `THINKING_LEVELS` to supported set (canonical… → see `ThinkingLevelSelector.tsx.AGENTS.md` |
 | `NodeRuntimeSection.tsx` | Settings → Developer Node family picker (mounted between `PiRuntimeSection` and `ToolsSection`). → see `NodeRuntimeSection.tsx.AGENTS.md` |

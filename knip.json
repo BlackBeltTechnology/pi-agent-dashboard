@@ -153,6 +153,8 @@
     "packages/client": {
       "entry": [
         "src/chat-embed/index.ts",
+        "src/specimens/index.ts",
+        "src/specimens/lite-markdown.tsx",
         "src/main.tsx",
         "src/test-support/*.ts",
         "src/host-shims/*.ts",

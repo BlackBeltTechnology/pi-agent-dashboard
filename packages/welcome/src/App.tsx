@@ -2,11 +2,14 @@
  * Tutorial shell: sticky chapter nav, theme-token layout, lazy chapter body, hash routing.
  * See change: add-welcome-tutorial (task 3.3).
  */
-import { Suspense, useEffect, useMemo, useRef } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef } from "react";
 import { visibleChapters } from "./chapters/registry";
 import { normalizeLang, useT } from "./i18n";
-import { useChapterRoute } from "./route";
+import { useChapterRoute, useGalleryRoute } from "./route";
 import { type SdkLabels, SdkLabelsProvider, useDashboardLang, useDashboardStatus, useDashboardTheme } from "./sdk";
+
+/** Hidden author/QA page (`#/specimens`): every specimen × fixture. Own chunk, evaluated only when opened. */
+const Gallery = lazy(() => import("./specimens/Gallery"));
 
 export function App() {
   const t = useT();
@@ -14,6 +17,7 @@ export function App() {
   const lang = useDashboardLang();
   const status = useDashboardStatus();
   const mainRef = useRef<HTMLElement>(null);
+  const gallery = useGalleryRoute();
 
   const chapters = visibleChapters(status);
   const [currentId, go] = useChapterRoute(chapters.map((c) => c.id));
@@ -78,7 +82,7 @@ export function App() {
         </nav>
         <main id="main" className="layout-main" tabIndex={-1} ref={mainRef}>
           <Suspense fallback={<p role="status">{t("chapter.loading")}</p>}>
-            <Chapter />
+            {gallery ? <Gallery /> : <Chapter />}
           </Suspense>
         </main>
       </div>

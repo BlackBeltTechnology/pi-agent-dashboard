@@ -23,6 +23,8 @@ interface DialogProps {
   icon?: string;
   size?: DialogSize;
   testId?: string;
+  /** `data-tour` anchor on the panel (welcome-tutorial capture target). Attribute only. See change: add-welcome-tutorial. */
+  tourAnchor?: string;
   /** Used for aria-label when no `title` is given. */
   ariaLabel?: string;
   /** Edge-to-edge body: drop the inner padding, clip overflow, and establish a
@@ -77,6 +79,7 @@ export function Dialog({
   icon,
   size = "md",
   testId,
+  tourAnchor,
   ariaLabel,
   flush = false,
   showClose = false,
@@ -129,6 +132,7 @@ export function Dialog({
           aria-label={!title ? ariaLabel : undefined}
           tabIndex={-1}
           data-testid={testId}
+          data-tour={tourAnchor}
           className={`relative w-full mx-4 ${panelSizeClassName ?? `${SIZE_MAX_W[size]} ${SIZE_MAX_H[size]}`} ${flush ? "overflow-hidden flex flex-col min-h-0" : "overflow-y-auto p-5 space-y-4"} bg-[var(--bg-secondary)] border border-[var(--border-secondary)] rounded-xl shadow-xl focus:outline-none`}
         >
           {/* Standard close affordance on every non-flush dialog (Escape +

@@ -105,6 +105,7 @@ export function ContextRing({
         title={tokensText(usage)}
         onClick={() => setOpen((v) => !v)}
         data-testid="context-ring"
+        data-tour="H-context-ring"
         data-context-ring-trigger=""
         className="inline-flex items-center gap-1.5 min-h-8 px-1.5 rounded-lg text-xs tabular-nums text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)]"
       >

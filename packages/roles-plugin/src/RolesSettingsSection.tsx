@@ -702,7 +702,7 @@ export function BuiltInRolesSettings() {
   // second `<section>`/`<h3>` here would double-header (design D1).
   // See change: plugin-settings-pages.
   return (
-    <div data-testid="roles-settings" className="space-y-3">
+    <div data-testid="roles-settings" data-tour="model-roles-page" className="space-y-3">
       {/* Calm unassigned note (no warning banner): an unassigned role simply uses
           the Default model. See change: redesign-settings-ux-and-onboarding. */}
       {!hasAnyAssigned && (

@@ -2,7 +2,8 @@
  * Welcome tutorial styles. EVERY colour is a dashboard theme token received over the bridge and
  * applied on :root by `useDashboardTheme` (same names as `client/src/lib/theme/themes.ts`
  * CSS_VAR_KEYS). The :root block below only holds the dashboard's base DARK values as fallbacks
- * for the moment before the first `theme` message. Tailwind is NOT available in the frame.
+ * for the moment before the first `theme` message. Tutorial prose is plain CSS here; the live specimens carry
+ * their own Tailwind stylesheet (`specimens.css`, scoped under `.specimen`).
  */
 :root {
   --bg-primary: #0a0a0a;

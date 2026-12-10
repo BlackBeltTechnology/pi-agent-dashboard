@@ -39,6 +39,7 @@ export {
   type SpecimenDef,
   type SpecimenProps,
   type SpecimenRegistry,
+  type SpecimenRenderProps,
 } from "./Specimen";
 export { createMemoryStorage, installStorageShim } from "./storage";
 export { applyThemeVars } from "./theme";

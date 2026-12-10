@@ -1,6 +1,8 @@
+import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { inlineSingleFile } from "./scripts/inline-single-file.mjs";
+import { forbiddenImports, specimenCss, stubLanguageCatalogs, swapModules } from "./scripts/specimen-build.mjs";
 import { aliases } from "./vite.aliases";
 
 /**
@@ -11,7 +13,17 @@ import { aliases } from "./vite.aliases";
  */
 export default defineConfig({
   base: "./",
-  plugins: [react({ include: [/\.[tj]sx?$/] }), inlineSingleFile()],
+  // Specimens (design D7): client/plugin components + their Tailwind stylesheet, minus the forbidden heavy
+  // imports and the other languages' catalogs. Order matters: `specimenCss` must precede tailwindcss.
+  plugins: [
+    forbiddenImports(),
+    stubLanguageCatalogs(),
+    swapModules(),
+    specimenCss(),
+    tailwindcss(),
+    react({ include: [/\.[tj]sx?$/] }),
+    inlineSingleFile(),
+  ],
   resolve: { alias: aliases, dedupe: ["react", "react-dom"] },
   define: { __WELCOME_LANG__: JSON.stringify("all") },
   build: {

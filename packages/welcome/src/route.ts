@@ -39,3 +39,14 @@ export function useChapterRoute(ids: readonly string[]): [string, (id: string) =
   const current = raw !== null && ids.includes(raw) ? raw : (ids[0] as string);
   return [current, go];
 }
+
+/** True while the hidden specimen gallery (`#/specimens`) is the current hash route. */
+export function useGalleryRoute(): boolean {
+  const [on, setOn] = useState(() => chapterFromHash(window.location.hash) === "specimens");
+  useEffect(() => {
+    const onHash = () => setOn(chapterFromHash(window.location.hash) === "specimens");
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+  return on;
+}

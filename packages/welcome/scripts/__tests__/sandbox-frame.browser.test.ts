@@ -6,6 +6,7 @@
  * ArrayBuffer transfer → blob URL in the frame → decoded `<img>` via the SDK `<Shot>`).
  *
  * Self-skips when no Chromium is installed (`npx playwright install chromium`).
+ * @structural-pin reads the built page + fixture sources as text to run them in a real browser frame; the assertions are on rendered behaviour, not on source text.
  * NOT covered (manual, task 6.2): a real tunnel with a paired-device bearer / the OAuth cookie,
  * and a dashboard running a strict (`enforce`) CSP / Trusted Types — see spikes.md.
  */
@@ -173,6 +174,40 @@ describe.skipIf(!hasChromium)("single-file page in sandbox=allow-scripts (real C
       await browser.close();
     }
   }, 60_000);
+
+  it("specimens render inside the opaque-origin frame: styled, themed, offline (task 0.2 / 5.3)", async () => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage();
+      const errors: string[] = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+      // Open the hidden gallery route (`#/specimens`) before the app script runs.
+      const { assetRequests } = await openParent(page, tutorialHtml.replace("<head>", "<head><script>location.hash='#/specimens'</script>"));
+      const frame = frameOf(page);
+      await frame.waitForSelector("[data-testid='specimen-gallery']");
+      await frame.waitForFunction(() => document.querySelectorAll(".specimen").length >= 25);
+      await frame.waitForFunction(() => !document.querySelector(".specimen-placeholder"));
+
+      // Tailwind utilities from the client sources were compiled into the single-file page: a card button is rounded + sized.
+      const button = frame.locator("[data-specimen='ask-user'] button").first();
+      expect(await button.evaluate((el) => getComputedStyle(el).borderRadius)).not.toBe("0px");
+      expect(await button.evaluate((el) => Number.parseFloat(getComputedStyle(el).minHeight))).toBeGreaterThanOrEqual(32);
+
+      // Tokens the bridge does not send (severity, tint) follow `data-theme` from the client stylesheet slice.
+      const warning = () => frame.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--severity-warning-fg").trim());
+      const dark = await warning();
+      await page.evaluate(() => window.__pushTheme("light"));
+      await frame.waitForFunction(() => document.documentElement.getAttribute("data-theme") === "light");
+      expect(await warning()).not.toBe(dark);
+
+      // Nothing but the (absent) shots was requested through the parent: no dashboard API traffic, no page errors.
+      expect(assetRequests.filter((r) => !r.path.startsWith("shots/"))).toEqual([]);
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  }, 90_000);
 
   it("a frame asking for a path outside the marker dir causes NO parent request", async () => {
     const browser = await chromium.launch();

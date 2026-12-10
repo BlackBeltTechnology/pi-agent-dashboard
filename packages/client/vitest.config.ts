@@ -71,6 +71,10 @@ export default defineConfig({
         __dirname,
         "../dashboard-plugin-runtime/src/sdk.ts",
       ),
+      "@blackbelt-technology/dashboard-plugin-runtime/specimens": path.resolve(
+        __dirname,
+        "../dashboard-plugin-runtime/src/specimens.ts",
+      ),
       "@blackbelt-technology/dashboard-plugin-runtime": path.resolve(
         __dirname,
         "../dashboard-plugin-runtime/src/index.ts",

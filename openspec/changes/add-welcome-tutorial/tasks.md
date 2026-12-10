@@ -1,7 +1,7 @@
 ## 0. Prerequisites & spikes
 
 - [ ] 0.1 Confirm `fix-trusted-network-tunnel-bypass` status; remote-access chapter stays hidden until it ships (feature check in status snapshot)
-- [ ] 0.2 Spike: render `FolderKbSection`, roles settings panel, `SessionCard`, an `ask_user` card standalone in an opaque-origin frame under a draft `SpecimenProvider`; record which components need refactoring or fall back to shots (update design D7)
+- [x] 0.2 Spike: render `FolderKbSection`, roles settings panel, `SessionCard`, an `ask_user` card standalone in an opaque-origin frame under a draft `SpecimenProvider`; record which components need refactoring or fall back to shots (update design D7) — verdicts, CSS approach, sizes in `spikes.md`; design D7 updated
 - [x] 0.3 Spike: single-file Vite React build set as `srcdoc` of a `sandbox="allow-scripts"` frame; `asset` verb round-trip (parent fetch → ArrayBuffer → frame blob URL) for a WebP shot; verify through a tunnel with a paired-device bearer and with the OAuth cookie, not only locally — local/real-browser half done, see `spikes.md`; the tunnel + OAuth-cookie + enforce-CSP half stays manual (6.2)
 
 ## 1. Folder home marker (server)
@@ -45,9 +45,9 @@
 
 ## 5. Capture + specimen builder
 
-- [ ] 5.1 Add `data-tour` anchors to shell/session/settings/plugin components referenced by anatomy + manifest
-- [ ] 5.2 `SpecimenProvider` (mock WS store, typed mock API, in-memory storage, theme, i18n); specimen fixtures typed from shared API types
-- [ ] 5.3 Specimens: provider list, Model roles rows, KB row + settings, session card, composer, directory card, pairing dialog, project-init `ask_user` cards
+- [x] 5.1 Add `data-tour` anchors to shell/session/settings/plugin components referenced by anatomy + manifest — ids in `packages/welcome/src/tour-anchors.ts` (A–L + 6 shot targets), lint test `src/__tests__/tour-anchors.test.ts`
+- [x] 5.2 `SpecimenProvider` (mock WS store, typed mock API, in-memory storage, theme, i18n); specimen fixtures typed from shared API types — `packages/client/src/specimens`; plugin contract `dashboard-plugin-runtime/specimens`
+- [x] 5.3 Specimens: provider list, Model roles rows, KB row + settings, session card, composer, directory card, pairing dialog, project-init `ask_user` cards — 8 specimen ids registered; directory card + pairing dialog are `fallbackToShot` (reasons in the registry; the inline pairing code-approval row ships as `pairing-requests`); gallery at `#/specimens`
 - [ ] 5.4 Shot manifest + fixture HOME (recorded pi session JSONL, git repo + worktree, enabled plugins, scratch root) on the docker test harness
 - [ ] 5.5 Playwright capture: `lang × {light,dark}`, frozen clock, animations off, masks, network stubs, WebP crops
 - [ ] 5.6 Lint gates: figure ids ↔ manifest, anchors exist, i18n parity, forbidden imports (monaco-editor, xterm, mermaid), per-chapter chunk size budget

@@ -19,6 +19,7 @@
   ],
   "exports": {
     "./chat-embed": "./src/chat-embed/index.ts",
+    "./specimens": "./src/specimens/index.ts",
     "./package.json": "./package.json"
   },
   "scripts": {

@@ -350,7 +350,7 @@ export function SessionHeader({ session, state, onRename, showBack, onBack, mobi
   // is a CSS container: below 760 px the meta line drops under the title and
   // labels collapse to icons. See change: reorganize-session-header.
   return (
-    <div className="@container relative z-popover border-b border-[var(--border-primary)] text-sm" onKeyDown={onHeaderKeyDown} data-testid="session-header">
+    <div className="@container relative z-popover border-b border-[var(--border-primary)] text-sm" onKeyDown={onHeaderKeyDown} data-testid="session-header" data-tour="G-session-header">
       <YoloSessionBar cwd={session.cwd} />
       <div className="flex items-center gap-3 px-4 py-2 min-h-12" data-testid="session-header-row">
         {/* Leading: back + title (menu button) + Reveal, with the meta line. */}

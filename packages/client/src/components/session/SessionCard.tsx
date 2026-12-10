@@ -1376,6 +1376,7 @@ export function SessionCard({
           : "border-[var(--border-subtle)] bg-[var(--bg-primary)]"
       } ${isHidden ? "opacity-40" : ""} ${session.closing ? "opacity-50" : ""} ${pulseClass}`}
       data-testid="session-card-desktop"
+      data-tour="F-session-card"
     >
       {/* Static `.card-glow-mask` wrappers carve the card interior out so the
           rotating glow shows only OUTSIDE the edge (no wash over content).

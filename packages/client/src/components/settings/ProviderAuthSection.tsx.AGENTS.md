@@ -4,4 +4,4 @@ Settings → Providers CONNECTED LIST (redesigned). Exports `ProviderAuthSection
 
 Subscription/auth row status is a `SettingsStatusPill tone="success"` ("Connected"), not a bare green span. See change: redesign-settings-ux-and-onboarding.
 
-Prop `packageProviderIds`: status rows with those ids are not listed as Connected (they list under From packages). See change: package-registered-provider-loading.
+Prop `packageProviderIds`: status rows with those ids are not listed as Connected (they list under From packages). See change: package-registered-provider-loading. Tour anchors: providers-list. Attribute only (list: `packages/welcome/src/tour-anchors.ts`, lint test). See change: add-welcome-tutorial.

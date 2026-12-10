@@ -9,7 +9,9 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { loadBuiltCatalogs } from "./i18n";
 import { createHomeClient, createWindowTransport, type HomeTransport, installStorageShim, setHomeClient } from "./sdk";
+import { registerBuiltInSpecimens } from "./specimens";
 import "./styles.css";
+import "./specimens.css";
 
 /** The real parent, or (dev server only) the mock parent for `?mock=1`. */
 async function pickTransport(): Promise<HomeTransport> {
@@ -24,6 +26,7 @@ async function pickTransport(): Promise<HomeTransport> {
 
 async function boot(): Promise<void> {
   installStorageShim();
+  registerBuiltInSpecimens();
   await loadBuiltCatalogs();
   const transport = await pickTransport();
   const initialLang = __WELCOME_LANG__ === "all" ? "en" : __WELCOME_LANG__;
