@@ -6,13 +6,13 @@ Test tasks are folded from `test-plan.md` (one task per manifest row). Each name
 
 Blocked by: none
 
-- [ ] 1.1 Implement `resolveSkills(cwd) → {enabled, pinned, hint, sources}` and `DEFAULT_PINNED` (design D7 list) in `CM/config.ts`: per-key layering env `PI_CONTEXT_MANAGER_SKILLS` → project → global → default, wrong types treated as absent with the existing warn-once machinery, invalid-JSON layers absent. Verify the group 1 tests pass with `npx vitest run --project context-manager config`.
-- [ ] 1.2 Test (test-plan #E1, seam `resolveSkills(cwd)`), file `CM/__tests__/config.test.ts` (extend; exemplar itself): global `{skills:{enabled:true,pinned:["a"]}}` + project `{skills:{pinned:["b"]}}` · `resolveSkills(cwd)` · `{enabled:true,pinned:["b"],hint:true}` with sources global / project / default.
-- [ ] 1.3 Test (test-plan #E2, seam `resolveSkills(cwd)`), file `CM/__tests__/config.test.ts`: global `skills.enabled:true` with `PI_CONTEXT_MANAGER_SKILLS` `0` / `1` / `false` / unset · `resolveSkills` · `enabled` false / true / false / true, source `env` for the set values.
-- [ ] 1.4 Test (test-plan #E5, seam `resolveSkills(cwd)`), file `CM/__tests__/config.test.ts`: project `skills.enabled:"yes"`, global `true`, two calls in one process · `resolveSkills` twice · `enabled` true both times and exactly one warning naming the project path and `skills.enabled`.
-- [ ] 1.5 Test (test-plan #E6, seam `resolveSkills(cwd)`), file `CM/__tests__/config.test.ts`: project `skills.pinned:"ship-it"`, then `[1]`, plus unknown `skills.foo:1` · `resolveSkills` · invalid `pinned` falls through with one warning each; `foo` logs nothing.
-- [ ] 1.6 Test (test-plan #X4, seam `resolveSkills(cwd)`), file `CM/__tests__/config.test.ts`: project file bytes `{bad`, global `skills.enabled:true` · `resolveSkills` · `enabled` true and no throw.
-- [ ] 1.7 Update the `config.ts` row in `CM/AGENTS.md` (`resolveSkills`, `DEFAULT_PINNED`, env var). Verify the row names both symbols.
+- [x] 1.1 Implement `resolveSkills(cwd) → {enabled, pinned, hint, sources}` and `DEFAULT_PINNED` (design D7 list) in `CM/config.ts`: per-key layering env `PI_CONTEXT_MANAGER_SKILLS` → project → global → default, wrong types treated as absent with the existing warn-once machinery, invalid-JSON layers absent. Verify the group 1 tests pass with `npx vitest run --project context-manager config`.
+- [x] 1.2 Test (test-plan #E1, seam `resolveSkills(cwd)`), file `CM/__tests__/config.test.ts` (extend; exemplar itself): global `{skills:{enabled:true,pinned:["a"]}}` + project `{skills:{pinned:["b"]}}` · `resolveSkills(cwd)` · `{enabled:true,pinned:["b"],hint:true}` with sources global / project / default.
+- [x] 1.3 Test (test-plan #E2, seam `resolveSkills(cwd)`), file `CM/__tests__/config.test.ts`: global `skills.enabled:true` with `PI_CONTEXT_MANAGER_SKILLS` `0` / `1` / `false` / unset · `resolveSkills` · `enabled` false / true / false / true, source `env` for the set values.
+- [x] 1.4 Test (test-plan #E5, seam `resolveSkills(cwd)`), file `CM/__tests__/config.test.ts`: project `skills.enabled:"yes"`, global `true`, two calls in one process · `resolveSkills` twice · `enabled` true both times and exactly one warning naming the project path and `skills.enabled`.
+- [x] 1.5 Test (test-plan #E6, seam `resolveSkills(cwd)`), file `CM/__tests__/config.test.ts`: project `skills.pinned:"ship-it"`, then `[1]`, plus unknown `skills.foo:1` · `resolveSkills` · invalid `pinned` falls through with one warning each; `foo` logs nothing.
+- [x] 1.6 Test (test-plan #X4, seam `resolveSkills(cwd)`), file `CM/__tests__/config.test.ts`: project file bytes `{bad`, global `skills.enabled:true` · `resolveSkills` · `enabled` true and no throw.
+- [x] 1.7 Update the `config.ts` row in `CM/AGENTS.md` (`resolveSkills`, `DEFAULT_PINNED`, env var). Verify the row names both symbols.
 
 ## 2. Skill ranker
 
