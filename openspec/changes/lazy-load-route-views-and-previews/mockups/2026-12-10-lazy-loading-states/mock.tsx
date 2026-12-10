@@ -6,7 +6,7 @@
 // client-utils, matching the LazySettingsPanel.tsx error/retry pattern.
 import { mdiAlertCircleOutline } from "@mdi/js";
 import { Icon } from "@mdi/react";
-import { Skeleton } from "@blackbelt-technology/pi-dashboard-client-utils";
+import { Skeleton } from "@blackbelt-technology/pi-dashboard-client-utils/Skeleton";
 import { Fix, Issue, type Mock } from "mock-site/kit";
 
 function RouteLoadingFallback({ label }: { label: string }) {
