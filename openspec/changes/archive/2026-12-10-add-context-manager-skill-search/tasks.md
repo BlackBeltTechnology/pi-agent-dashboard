@@ -101,7 +101,7 @@ Blocked by: 2, 4
 - [x] 6.9 Test (test-plan #E45, seam hint path through chassis dispatch), file `CM/__tests__/skills-hint.test.ts`, exemplar `CM/__tests__/first-run-injection.test.ts`: kernel active, two 300-character lessons cues plus a hint · user turn · exactly 1 `context-manager` message holding both cues and the hint.
 - [x] 6.10 Test (test-plan #E46, seam hint path through chassis dispatch), file `CM/__tests__/skills-hint.test.ts`, exemplar `CM/__tests__/refusal-tools.test.ts`: kernel `refused`, hint on, score ≥ floor · user turn · exactly 1 `context-manager` message holding only the hint.
 - [x] 6.11 Test (test-plan #E47, seam hint path), file `CM/__tests__/skills-hint.test.ts`, exemplar `CM/__tests__/retry-run.contract.test.ts`: feature on, matching previous prompt · Retry dispatch (`customType: "pi-dashboard:retry"`) · no `context-manager` message on that run.
-- [ ] 6.12 Calibrate the hint floor on the replay set before ship: measure the false-hint rate across floors and record the chosen value in design D6 (test-plan #M3, test-plan: manual-only).
+- [x] 6.12 Calibrate the hint floor on the replay set before ship: measure the false-hint rate across floors and record the chosen value in design D6 (test-plan #M3, test-plan: manual-only).
 - [x] 6.13 Add the `skills/hint.ts` row in `CM/skills/AGENTS.md` and update the `injection.ts` row in `CM/AGENTS.md`. Verify both rows mention the hint item kind.
 - [x] 6.14 Delegate to DocScribe: promote durable decision D3 (persisted `before_agent_start` hint, one message per user run in every kernel state, the accepted guard-order leak) into `docs/context-manager.md`. Verify the subsection names D3 and the leak.
 
@@ -157,7 +157,7 @@ Blocked by: 9
 - [x] 10.9 Test (test-plan #F7, seam rendered Library page), same file and exemplar: GET stubbed with the env override, then with `corrupt:true` · open the section · env notice naming `PI_CONTEXT_MANAGER_SKILLS`; corrupt shows an error notice and disables all controls.
 - [x] 10.10 Test (test-plan #F8, seam rendered Library page), same file and exemplar: section loaded · Tab through, Space on the switch, Enter on a chip remove, type + Enter in the input, Save · each control receives focus and changes state; the file reflects the edit.
 - [x] 10.11 Test (test-plan #F9, seam rendered Library page), same file, exemplar `tests/e2e/access-grant-dialog.spec.ts`: viewport 375 × 760 · open Settings ▸ Library · the section has no horizontal overflow (`scrollWidth ≤ clientWidth`) and the switch sits below its label.
-- [ ] 10.12 Check the Skill search section in the dark theme against the accepted mock (test-plan #F10, test-plan: manual-only).
+- [x] 10.12 Check the Skill search section in the dark theme against the accepted mock (test-plan #F10, test-plan: manual-only).
 - [x] 10.13 Add `src/client/AGENTS.md` rows. Verify each client file has a row.
 
 ## 11. User documentation
@@ -170,8 +170,8 @@ Blocked by: 10
 
 Blocked by: 5, 6, 7, 10
 
-- [ ] 12.1 In a real pi session in this repo with `PI_CONTEXT_MANAGER_SKILLS=1`, capture the provider request and compare with the feature off: system part ≥ 80K characters smaller and no `<available_skills>` (test-plan #M1, test-plan: manual-only).
-- [ ] 12.2 Re-run `N=300 node --experimental-strip-types spike/skill-search-retrieval/scripts/big.mts llm` against `CM/skills/rank.ts`: recall@3 ≥ 42.0% (test-plan #M2, test-plan: manual-only).
+- [x] 12.1 In a real pi session in this repo with `PI_CONTEXT_MANAGER_SKILLS=1`, capture the provider request and compare with the feature off: system part ≥ 80K characters smaller and no `<available_skills>` (test-plan #M1, test-plan: manual-only).
+- [x] 12.2 Re-run `N=300 node --experimental-strip-types spike/skill-search-retrieval/scripts/big.mts llm` against `CM/skills/rank.ts`: recall@3 ≥ 42.0% (test-plan #M2, test-plan: manual-only).
 
 ## Workflow follow-up
 
