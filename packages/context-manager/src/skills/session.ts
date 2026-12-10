@@ -18,13 +18,17 @@ export interface SkillsSession {
   settings: SkillsConfig;
   /** Options object of the session's latest run; `.skills` is read from it at call time. */
   options?: PromptOptionsLike;
+  /** Per-session body-snippet cache for the ranker (each path read once). */
+  snippets: Map<string, string>;
+  /** True once this session registered `skill_search` (lazily at the first event when `session_start` was not seen). */
+  toolRegistered: boolean;
 }
 
 const sessions = new WeakMap<object, SkillsSession>();
 
 /** (Re)start the session: settings resolved once for `cwd`. */
 export function startSession(sessionManager: object, cwd: string): SkillsSession {
-  const session: SkillsSession = { settings: resolveSkills(cwd) };
+  const session: SkillsSession = { settings: resolveSkills(cwd), snippets: new Map(), toolRegistered: false };
   sessions.set(sessionManager, session);
   return session;
 }

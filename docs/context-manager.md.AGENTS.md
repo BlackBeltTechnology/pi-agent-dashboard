@@ -4,6 +4,8 @@ Pull-only condensed map. Source: `docs/context-manager.md`.
 
 Kernel: `PI_CONTEXT_MANAGER`/`context_manager.json` flag (default off). States disabled/refused/active. Hook chassis, registry, pinned `context` section. `context_search`/`context_get`. `/context status` (read-only). Floor calibration (`eval/calibrate-floor.ts`). Lessons pass lock. See change: context-manager-kernel.
 
+Skill search (opt-in, `skills.enabled` / `PI_CONTEXT_MANAGER_SKILLS`): `## Skill search`. D1 lazy entry: `extension.ts` async factory, kernel graph loads only when kernel flag on. Load-cwd gate limitation. `skills` keys (`enabled`/`pinned`/`hint`), layered env→project→global→default. D2 render-time accessor on `sections.skills` (`skills/section.ts`), options-object binding, forced-prompt latch (`skills/latch.ts`). See change: add-context-manager-skill-search.
+
 Fork section (pi-blackhole v0.5.20, commit `72f1d646`, `packages/context-manager/src/blackhole/`):
 - Provenance: `FORK.md`, per-file headers, `NOTICE`.
 - Commands: `/context compact|memory [on|off|cleanup]|recall|export`, `--context-export`. `/blackhole configure|settings|changelog` dropped. `memory off|on` per-session, never writes config.

@@ -20,6 +20,61 @@ Resolution order (first layer that decides wins):
 - Warnings `[context-manager] …` print once per message per process.
 - Impl: `packages/context-manager/src/config.ts` `resolveEnabled(cwd)`.
 
+## Skill search
+
+Opt-in. Default off. Ranks skill catalogue per prompt. Impl: `packages/context-manager/src/skills/`. See change: add-context-manager-skill-search.
+
+### Lazy entry: skills-only mode never loads the kernel graph (D1)
+
+- Entry: `packages/context-manager/src/extension.ts`. Default export `contextManager(pi)`, async factory. Only export.
+- Static imports: `config.ts`, `skills/host.ts`. No kernel module at load.
+- Flags resolved for `process.cwd()` at load. Same as kernel flag.
+
+| Kernel flag | `skills.enabled` | Registers |
+|---|---|---|
+| on | any | `await import("./kernel.js")` → `createKernel({ blackhole: true })(pi)`. Chassis calls skills bodies. |
+| off | on | `skills/host.ts` `registerSkillsHost`: one `pi.on` per `SKILLS_HOOKS` + `/context` (`skills/status.ts` only). |
+| off | off | Nothing. |
+
+- `SKILLS_HOOKS` (`skills/bodies.ts`): `session_start`, `before_agent_start`, `turn_start`, `session_shutdown`.
+- Kernel on: chassis (`chassis.ts`, `gate()` path) runs skills bodies after `gate()` and kernel's own handler. Outside the gate, any state. Host passes state `disabled`.
+- `createKernel` lives in `src/kernel.ts`, body unchanged. Entry does not re-export it. Importers import `src/kernel.js`.
+- Limitation (documented, not fixed): project `<cwd>/.pi/dashboard/context_manager.json` enables feature only when pi starts in that project. Session in other cwd: state resolves per session, but package registered nothing at load.
+
+#### Config: `skills` keys
+
+- Env `PI_CONTEXT_MANAGER_SKILLS`: `1`/`true` on, `0`/`false` off. Other value ignored, warned once. Overrides `enabled` only.
+- `skills` object in `context_manager.json` (`<cwd>/.pi/dashboard/` → `~/.pi/dashboard/`):
+
+| Key | Type | Default |
+|---|---|---|
+| `enabled` | boolean | `false` |
+| `pinned` | string[] | `DEFAULT_PINNED` (`config.ts`) |
+| `hint` | boolean | `true` |
+
+- Layers per key: env (`enabled` only) → project → global → default. Impl `config.ts` `resolveSkills(cwd)`.
+- Wrong type = absent, warned once. Malformed JSON = absent.
+
+### Pinned block via render-time accessor; options-object binding (D2)
+
+- Impl: `skills/section.ts` `installSection`, `applies`, `piRendersSkills`, `renderBlock`. `SKILLS_MIN_CATALOGUE = 30`, `PINNED_DESC_MAX = 110`.
+- Bind: `skills/bodies.ts` `beforeAgentStart` sets `session.options = event.systemPromptOptions` (`skills/session.ts`).
+- Install: `installSection(opts, pinned)` defines `opts.sections.skills` only when value `undefined`. Else returns `false`, earlier writer kept, feature idle that run.
+- Accessor: `enumerable`, `configurable` getter/setter.
+- Getter: renders from LIVE `opts.skills` on each read. Later splice or reassign seen.
+- Getter `""` when `applies()` false (under 30 visible, or no reader). Empty string falsy: pi keeps own skills section (`system-prompt.js` `if (content)`).
+- Setter: replaces accessor with plain data property. Later writer wins.
+- pi spread: `normalizeBuildSystemPromptOptions` copies `sections` with `{ ...input.sections }` and `skills` with `.map`. Spread reads getter after all `before_agent_start` handlers.
+- Memo: one entry. Key = sha1 of `name`, `description`, `filePath` per visible skill, plus `pinned`. Applies check runs before memo.
+- Binding is options object, not `skills` array: pi copies array per turn, so reassigning guard leaves array ref stale. `skill_search` reads `.skills` at call time.
+- Eager strings rejected: under "context manager first" load order, string computed before guards filter. Hidden skills leak into block.
+- Seam: `__tests__/skills-section.contract.test.ts` runs real pi SDK. Fails if pi renders sections before handlers finish or renames `skills`.
+
+#### Forced-prompt latch
+
+- `skills/latch.ts` `logForcedOnce(sessionManager, line)`: one `[context-manager]` forced line per session. WeakSet keyed by `sessionManager`.
+- Callers: `injection.ts` (kernel), `skills/bodies.ts` (skills). Kernel runs first in kernel mode, so kernel text wins when it logs.
+
 ## Activation states
 
 Per session. Keyed by `ctx.sessionManager`. Impl: `src/state.ts`.

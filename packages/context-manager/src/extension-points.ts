@@ -40,6 +40,9 @@ const warned = new Set<string>();
 /** The kernel's own tool names (the two `contextToolDefinitions()` in tools.ts; a test pins that they agree): reserved. */
 export const KERNEL_TOOL_NAMES: readonly string[] = ["context_search", "context_get"];
 
+/** Tool names reserved by the skills feature (`skills/tool.ts` `SKILL_SEARCH`; a test pins that they agree). Consulted next to `KERNEL_TOOL_NAMES`, which stays unchanged. */
+export const SKILLS_TOOL_NAMES: readonly string[] = ["skill_search"];
+
 function refuse(kind: "tool" | "subcommand", name: string, incumbent: string, owner: string): false {
   const key = `${kind}:${name}:${owner}`;
   if (!warned.has(key)) {
@@ -61,6 +64,7 @@ function refuseName(name: string, owner: string): false {
 /** Register (or, for the same owner, replace) a consumer tool. `false` when the name is taken by another owner or the kernel. */
 export function registerTool(owner: string, def: ConsumerToolDefinition): boolean {
   if (KERNEL_TOOL_NAMES.includes(def.name)) return refuse("tool", def.name, KERNEL_OWNER, owner);
+  if (SKILLS_TOOL_NAMES.includes(def.name)) return refuse("tool", def.name, "the skills feature", owner);
   const held = tools.get(def.name);
   if (held && held.owner !== owner) return refuse("tool", def.name, held.owner, owner);
   tools.set(def.name, { owner, def });

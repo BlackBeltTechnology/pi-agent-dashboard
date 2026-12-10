@@ -5,7 +5,8 @@
 import type { ActivationState } from "../state.js";
 import { logForcedOnce } from "./latch.js";
 import { installSection } from "./section.js";
-import { type PromptOptionsLike, releaseSession, sessionOf, startSession } from "./session.js";
+import { type PromptOptionsLike, releaseSession, type SkillsSession, sessionOf, startSession } from "./session.js";
+import { SKILL_SEARCH, skillSearchDefinition, skillSearchParameters } from "./tool.js";
 
 export const SKILLS_HOOKS = ["session_start", "before_agent_start", "turn_start", "session_shutdown"] as const;
 export type SkillsHook = (typeof SKILLS_HOOKS)[number];
@@ -23,9 +24,37 @@ export type SkillsKernelState = ActivationState;
 export type SkillsBody = (event: Record<string, unknown>, ctx: SkillsCtx, kernelState: SkillsKernelState) => unknown | Promise<unknown>;
 export type SkillsBodies = Partial<Record<SkillsHook, SkillsBody>>;
 
+/** The slice of pi's `ExtensionAPI` the tool lifecycle uses. */
+interface ToolPi {
+  registerTool(def: unknown): void;
+  getAllTools(): { name: string; parameters?: unknown }[];
+  getActiveTools(): string[];
+  setActiveTools(names: string[]): void;
+}
+
+/**
+ * `skill_search` lifecycle (design D8), per session: enabled → registered once (pi activates it and enforces `--tools`
+ * allowlists; never widened here), including after resume/reload; off → a `skill_search` restored from the transcript is
+ * removed from the active set, only when present and not another extension's registration, so pending tools stay.
+ */
+function syncTool(pi: ToolPi, session: SkillsSession): void {
+  if (session.settings.enabled) {
+    if (session.toolRegistered) return;
+    pi.registerTool(skillSearchDefinition());
+    session.toolRegistered = true;
+    return;
+  }
+  const active = pi.getActiveTools();
+  if (!active.includes(SKILL_SEARCH)) return;
+  const registered = pi.getAllTools().find((t) => t.name === SKILL_SEARCH);
+  if (registered && registered.parameters !== skillSearchParameters) return; // another extension's tool of that name
+  pi.setActiveTools(active.filter((n) => n !== SKILL_SEARCH));
+}
+
 /** `before_agent_start`: bind the run's options object, then install the pinned-block accessor unless a prompt is forced or an earlier handler set the section. */
-function beforeAgentStart(event: Record<string, unknown>, ctx: SkillsCtx): void {
+function beforeAgentStart(pi: ToolPi, event: Record<string, unknown>, ctx: SkillsCtx): void {
   const session = sessionOf(ctx.sessionManager, ctx.cwd);
+  syncTool(pi, session); // lazy first event when `session_start` was not seen
   if (!session.settings.enabled) return;
   const opts = event.systemPromptOptions as PromptOptionsLike | undefined;
   if (!opts || typeof opts !== "object") return;
@@ -38,10 +67,11 @@ function beforeAgentStart(event: Record<string, unknown>, ctx: SkillsCtx): void 
 }
 
 /** The bodies for one pi instance. */
-export function createSkillsBodies(_pi: unknown, _loadCwd: string): SkillsBodies {
+export function createSkillsBodies(piApi: unknown, _loadCwd: string): SkillsBodies {
+  const pi = piApi as ToolPi;
   return {
-    session_start: (_event, ctx) => void startSession(ctx.sessionManager, ctx.cwd),
-    before_agent_start: (event, ctx) => beforeAgentStart(event, ctx),
+    session_start: (_event, ctx) => syncTool(pi, startSession(ctx.sessionManager, ctx.cwd)),
+    before_agent_start: (event, ctx) => beforeAgentStart(pi, event, ctx),
     session_shutdown: (_event, ctx) => releaseSession(ctx.sessionManager),
   };
 }

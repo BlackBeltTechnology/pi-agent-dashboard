@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from "vitest";
 import contextManager from "../extension.js";
 import { renderBlock, type SkillEntry } from "../skills/section.js";
-import { fauxAssistantMessage, type Harness, startHarness } from "./helpers/agent-session.js";
+import { fauxAssistantMessage, fauxToolCall, type Harness, startHarness } from "./helpers/agent-session.js";
 
 type Pi = { on: (event: string, fn: (e: Record<string, any>) => unknown) => void };
 type Factory = (pi: never) => void;
@@ -232,5 +232,36 @@ describe("pinned block on real pi", () => {
   it("renders an entry whose description is undefined (X5; pi itself rejects it earlier, so unit-level)", () => {
     const block = renderBlock([{ name: "ghost", filePath: "/nope/SKILL.md" } as SkillEntry], ["ghost"]);
     expect(block).toContain("- ghost:  (/nope/SKILL.md)");
+  });
+
+  it("skill_search in session B never returns session A's skills (E10, search part)", async () => {
+    writeGlobal({ enabled: true });
+    await session([seed(mk("alpha", 35)), contextManager]); // session A, same process
+    const B = await startHarness({
+      extensionFactories: [seed(mk("beta", 35)), contextManager] as never,
+      script: [fauxAssistantMessage([fauxToolCall("skill_search", { query: "alpha" }, { id: "t1" })]), fauxAssistantMessage("done")],
+    });
+    open.push(B);
+    await B.run("find alpha");
+    const results = B.toolResults().filter((r) => r.tool === "skill_search");
+    expect(results).toHaveLength(1);
+    expect(results[0]?.isError).toBe(false);
+    expect(results[0]?.text).not.toContain("alpha-");
+    expect(results[0]?.text).toContain("catalogue: 35 skills");
+  });
+
+  it("search and render complete in one turn over an entry with a missing file (X5, search part)", async () => {
+    writeGlobal({ enabled: true });
+    const cat: SkillEntry[] = [{ name: "ghost", description: "", filePath: "/does/not/exist/SKILL.md" }, ...mk("s", 40)];
+    const h = await startHarness({
+      extensionFactories: [seed(cat), contextManager] as never,
+      script: [fauxAssistantMessage([fauxToolCall("skill_search", { query: "ghost", load: true }, { id: "t2" })]), fauxAssistantMessage("done")],
+    });
+    open.push(h);
+    await h.run("go");
+    const res = h.toolResults().find((r) => r.tool === "skill_search");
+    expect(res?.isError).toBe(false);
+    expect(res?.text).toContain("Could not load /does/not/exist/SKILL.md");
+    expect(h.session.messages.at(-1)?.role).toBe("assistant");
   });
 });
