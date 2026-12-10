@@ -14,7 +14,7 @@ const PAGES = [
   "providers", "default-model", "model-proxy",
   "add-ons", "library", "services", "openspec",
   "appearance", "chat", "session-cards", "sessions", "agent-instructions",
-  "security-overview", "remote-access", "devices", "folder-access", "secrets",
+  "security-overview", "remote-access", "folder-access", "secrets",
   "pi", "server", "other-dashboards", "developer",
 ] as const;
 

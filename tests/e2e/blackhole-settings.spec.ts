@@ -291,9 +291,9 @@ test.describe("blackhole settings page (L3)", () => {
     await expect(body).toBeVisible({ timeout: 30_000 });
 
     await expect(body).not.toContainText(/restart/i);
-    await expect(page.getByTestId("blackhole-apply-note")).toContainText(
-      /pi-blackhole re-reads this file/i,
-    );
+    // settings-hotfix item 12: the apply note is a HelpTip beside the file path, not an info card.
+    await page.getByTestId("blackhole-apply-note").hover();
+    await expect(page.getByRole("tooltip")).toContainText(/pi-blackhole re-reads this file/i);
   });
 
   // ── Dirty / save / revert (test-plan #F8) ─────────────────────────────────

@@ -111,7 +111,7 @@ test.describe("Model roles promotion (L3)", () => {
   });
   // change: default-model-follows-role (test-plan #F9). A preset Load moves the
   // role default's resolution; the Settings hint follows, config keeps @role.
-  test("F9: loading another preset moves the default-model hint; config keeps @role", async ({ page }) => {
+  test("F9: loading another preset moves the Default model selector's role display; no follow hint; config keeps @role", async ({ page }) => {
     test.setTimeout(300_000);
     page.on("dialog", (d) => d.accept());
     const DROLE = "e2e-default";
@@ -175,11 +175,14 @@ test.describe("Model roles promotion (L3)", () => {
         }, { timeout: 15_000 })
         .toBe(PB);
 
-      await gotoSettings(page, "/settings/sessions");
-      const hint = page.getByTestId("default-model-follows");
-      await expect(hint).toBeVisible({ timeout: 20_000 });
-      await expect(hint).toContainText(PB);
-      await expect(hint).toContainText(b.slice(b.indexOf("/") + 1));
+      // settings-hotfix item 9: no follow hint; the Default model selector's role-ref display (role + the model it
+      // resolves to) is the only statement of what the role resolves to, and it moves with the preset.
+      await gotoSettings(page, "/settings/default-model");
+      const row = page.getByTestId("default-model");
+      await expect(row).toContainText(DROLE, { timeout: 20_000 });
+      await expect(row).toContainText(b.slice(b.indexOf("/") + 1), { timeout: 20_000 });
+      await expect(page.getByTestId("default-model-follows")).toHaveCount(0);
+      await expect(page.getByTestId("default-model-card")).not.toContainText(/Follows|Switching preset/);
       const cfg = (await (await page.request.get("/api/config")).json()) as { data?: { defaultModel?: string } };
       expect(cfg.data?.defaultModel).toBe(`@${DROLE}`);
     } finally {

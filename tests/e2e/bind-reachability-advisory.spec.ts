@@ -118,6 +118,12 @@ const ALL_INTERFACES: ReachabilityStub = {
 const advisory = (page: Page) => page.getByTestId("unreachable-trusted-networks-advisory");
 
 test.describe("bind-vs-trust reachability advisory", () => {
+  // The Remote access page re-fetches /api/config on its own; drain the merging route before teardown so an in-flight
+  // fetch does not surface as a "Test ended" / "Response has been disposed" failure.
+  test.afterEach(async ({ page }) => {
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  });
+
   // test-plan #F1
   test("shows the advisory naming the bind host and the unreachable entry", async ({ page }) => {
     await stubConfig(page, { reachability: LOOPBACK, bindHost: "127.0.0.1", bypassHosts: ["192.168.1.0/24"] });
