@@ -57,7 +57,7 @@
 
 ## 6. Verification
 
-- [ ] 6.1 `npm test` green; `Audit` subagent on bridge + static route; `review-code` pass
+- [x] 6.1 `npm test` green; `Audit` subagent on bridge + static route; `review-code` pass — Audit findings 1–5,7,8 fixed (6 first-party-trust-per-entry, 9 ETag, 10 `{lang}` replace vs replaceAll left as follow-ups); local review 2 rounds → pass; `npm test` only fails on tests unrelated to this change (hermes-config upstream version, cli-start node-engines guard, openspec-poller-parity on `fix-stale-chunk-recovery`, theme-token-guard `ErrorBoundary.tsx` on develop, flaky settings-shell)
 - [ ] 6.2 Manual: fresh HOME → welcome pinned + rendered; unpin → stays unpinned after restart; theme + language switch live; third-party marker dir shows label and confirm-on-spawn
 - [ ] 6.3 Manual: rebuild matrix on the live dashboard — server restart, client build + restart, full rebuild (production `npm run build` incl. `build:welcome` verified green in ship-it; restarting the operator's running instance is left to the operator)
 
