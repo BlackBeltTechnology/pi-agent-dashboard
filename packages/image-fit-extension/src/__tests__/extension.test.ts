@@ -711,4 +711,21 @@ describe("imageFitExtension context seam", () => {
     expect(out).toBe(messages);
     expect(await decodedMaxEdge((messages[0].content as any)[0].data)).toBeLessThanOrEqual(256);
   });
+  it("H7: history-only re-encode that is larger than the original and over maxBytes is discarded", async () => {
+    const old = await encodeB64(600, 600, JimpMime.png);
+    const recent1 = await encodeB64(100, 100, JimpMime.png);
+    const recent2 = await encodeB64(100, 100, JimpMime.png);
+    const bytes = estimateBytesFromBase64(old);
+    vi.spyOn(resize, "resizeBuffer").mockResolvedValue({ data: Buffer.alloc(bytes + 1000, 1) } as any);
+    const messages = [msg([imgBlock(old)]), msg([imgBlock(recent1)]), msg([imgBlock(recent2)])];
+
+    const out = await fitContextMessages(
+      messages,
+      { ...CONFIG, maxBytes: bytes + 10, historyMaxEdge: 512 },
+      new ContentCache(),
+    );
+    expect(out).toBeUndefined();
+    expect((messages[0].content as any)[0].data).toBe(old);
+    expect((messages[0].content as any)[0].mimeType).toBe("image/png");
+  });
 });

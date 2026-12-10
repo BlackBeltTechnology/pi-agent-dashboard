@@ -400,7 +400,9 @@ async function fitImageBlock(
   // Format-only compaction must never inflate an already-tiny image (e.g. a
   // small flat PNG icon whose JPEG is larger). Cache the no-op decision so
   // subsequent turns skip re-encoding.
-  if (!oversize && data.length >= bytes) {
+  // Likewise discard a re-encode that is no smaller than the original yet
+  // still over the byte cap (history-only edge shrink can inflate tiny inputs).
+  if ((!oversize && data.length >= bytes) || (data.length >= bytes && data.length > target.maxBytes)) {
     cache.set(key, { data: block.data, mimeType: block.mimeType });
     return null;
   }
