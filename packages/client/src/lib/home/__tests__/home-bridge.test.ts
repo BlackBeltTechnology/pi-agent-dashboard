@@ -145,6 +145,15 @@ describe("openDialog / applyRolePreset / refreshShots (first-party only)", () =>
     expect(handlers.openDialog).toHaveBeenCalledWith("pin");
     expect(handlers.applyRolePreset).toHaveBeenCalledWith({ coding: "a/b" });
     expect(handlers.refreshShots).toHaveBeenCalledTimes(1);
+    expect(handlers.refreshShots).toHaveBeenCalledWith(false);
+  });
+
+  it("refreshShots with {reset:true} dispatches a reset; a malformed payload is dropped", () => {
+    const { handlers, send } = setup();
+    send(msg("refreshShots", { reset: true }));
+    expect(handlers.refreshShots).toHaveBeenLastCalledWith(true);
+    send(msg("refreshShots", { reset: "yes" }));
+    expect(handlers.refreshShots).toHaveBeenCalledTimes(1);
   });
 
   it("other tier is refused with verb-not-allowed", () => {

@@ -51,12 +51,16 @@ describe("HomeClient", () => {
     client.openDialog("pairing-qr");
     client.applyRolePreset({ coding: "a/b" });
     client.refreshShots();
+    client.refreshShots({ reset: true });
+    client.refreshShots({ reset: false });
     expect(sent).toEqual([
       { type: "navigate", payload: { to: "/settings" } },
       { type: "spawn", payload: { prompt: "do it" } },
       { type: "spawn", payload: { prompt: "do it", cwd: "/tmp/p" } },
       { type: "openDialog", payload: { id: "pairing-qr" } },
       { type: "applyRolePreset", payload: { roles: { coding: "a/b" } } },
+      { type: "refreshShots" },
+      { type: "refreshShots", payload: { reset: true } },
       { type: "refreshShots" },
     ]);
   });

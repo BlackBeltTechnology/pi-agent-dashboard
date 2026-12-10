@@ -686,7 +686,7 @@
       "project": [
         "src/**/*.{ts,tsx}",
         "content/**/*.ts",
-        "capture/**/*.ts",
+        "capture/**/*.{ts,mjs}",
         "scripts/**/*.{mjs,ts,tsx}"
       ]
     },

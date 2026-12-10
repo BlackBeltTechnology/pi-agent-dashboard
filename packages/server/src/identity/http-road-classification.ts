@@ -49,6 +49,8 @@ const FAMILY_BY_SEGMENT: Readonly<Record<string, Family>> = {
   // folder home marker + its file route (`/api/folder-home`, `/api/home/:dirId/*`); change: add-welcome-tutorial
   "folder-home": "workspace",
   home: "workspace",
+  // tutorial screenshot refresh / reset (`/api/welcome-shots/*`); change: add-welcome-tutorial
+  "welcome-shots": "workspace",
   "pinned-dirs": "workspace",
   // openspec
   openspec: "openspec",

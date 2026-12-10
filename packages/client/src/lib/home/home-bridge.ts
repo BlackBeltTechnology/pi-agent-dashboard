@@ -41,8 +41,8 @@ export interface HomeBridgeHandlers {
   confirmSpawn(req: { prompt: string; cwd: string }): void;
   /** First-party only: prefill Model roles (unsaved). */
   applyRolePreset(roles: Record<string, string>): void;
-  /** First-party only. */
-  refreshShots(): void;
+  /** First-party only: re-capture the tutorial's screenshots, or (`reset`) restore the shipped ones. */
+  refreshShots(reset: boolean): void;
   /** Parent-authenticated fetch of a confined, already-validated relative path. */
   fetchAsset(path: string): Promise<HomeAssetFetchResult>;
 }
@@ -109,7 +109,7 @@ export function createHomeBridge(opts: HomeBridgeOptions): HomeBridge {
         handlers.applyRolePreset(m.payload.roles);
         return;
       case "refreshShots":
-        handlers.refreshShots();
+        handlers.refreshShots(m.payload?.reset === true);
         return;
       case "spawn": {
         const cwd = m.payload.cwd ?? dir;

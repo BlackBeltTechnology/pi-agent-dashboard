@@ -17,6 +17,7 @@ describe("frameEnvelope → shared parseHomeFrameMessage", () => {
     { type: "spawn", payload: { prompt: "hello", cwd: "/tmp/x" } },
     { type: "applyRolePreset", payload: { roles: { coding: "anthropic/claude-sonnet" } } },
     { type: "refreshShots" },
+    { type: "refreshShots", payload: { reset: true } },
     { type: "asset", id: "asset-1", payload: { path: "shots/en/dark/anatomy.webp" } },
   ];
 

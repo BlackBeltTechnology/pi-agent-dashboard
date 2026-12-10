@@ -37,7 +37,8 @@ export interface HomeClient {
   spawn(prompt: string, cwd?: string): void;
   openDialog(id: HomeDialogId): void;
   applyRolePreset(roles: Record<string, string>): void;
-  refreshShots(): void;
+  /** Re-capture the screenshots from the user's own server, or (`reset`) restore the shipped ones. The parent shows the outcome. */
+  refreshShots(opts?: { reset?: boolean }): void;
   /** Parent-fetched file inside the marker dir (relative path). Successes are cached per path. */
   fetchAsset(path: string): Promise<AssetResult>;
   dispose(): void;
@@ -111,7 +112,7 @@ export function createHomeClient(opts: HomeClientOptions): HomeClient {
     spawn: (prompt, cwd) => transport.send({ type: "spawn", payload: cwd === undefined ? { prompt } : { prompt, cwd } }),
     openDialog: (id) => transport.send({ type: "openDialog", payload: { id } }),
     applyRolePreset: (roles) => transport.send({ type: "applyRolePreset", payload: { roles } }),
-    refreshShots: () => transport.send({ type: "refreshShots" }),
+    refreshShots: (opts) => transport.send(opts?.reset ? { type: "refreshShots", payload: { reset: true } } : { type: "refreshShots" }),
     fetchAsset(path) {
       const hit = cache.get(path);
       if (hit) return hit;
@@ -148,4 +149,4 @@ export const navigate = (to: string): void => getHomeClient().navigate(to);
 export const spawn = (prompt: string, cwd?: string): void => getHomeClient().spawn(prompt, cwd);
 export const openDialog = (id: HomeDialogId): void => getHomeClient().openDialog(id);
 export const applyRolePreset = (roles: Record<string, string>): void => getHomeClient().applyRolePreset(roles);
-export const refreshShots = (): void => getHomeClient().refreshShots();
+export const refreshShots = (opts?: { reset?: boolean }): void => getHomeClient().refreshShots(opts);

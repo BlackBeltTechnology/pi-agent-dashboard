@@ -23,6 +23,15 @@ describe("parseHomeFrameMessage", () => {
     expect(r).toEqual({ ok: true, value: { type: "navigate", id: "n1", payload: { to: "/settings/providers" } } });
   });
 
+  it("refreshShots: payload is optional; {reset:true} asks for the shipped shots; anything else is refused", () => {
+    expect(parseHomeFrameMessage(env("refreshShots", { reset: true }))).toEqual({ ok: true, value: { type: "refreshShots", payload: { reset: true } } });
+    expect(parseHomeFrameMessage(env("refreshShots", { reset: false }))).toEqual({ ok: true, value: { type: "refreshShots" } });
+    expect(parseHomeFrameMessage(env("refreshShots", {}))).toEqual({ ok: true, value: { type: "refreshShots" } });
+    for (const bad of [{ reset: "yes" }, { reset: 1 }, { reset: true, lang: "hu" }, { lang: "hu" }, "reset", [true], null]) {
+      expect(parseHomeFrameMessage(env("refreshShots", bad)), JSON.stringify(bad)).toEqual({ ok: false, reason: "bad-schema" });
+    }
+  });
+
   it("accepts ready and refreshShots without payload", () => {
     expect(parseHomeFrameMessage(env("ready"))).toEqual({ ok: true, value: { type: "ready" } });
     expect(parseHomeFrameMessage(env("refreshShots"))).toEqual({ ok: true, value: { type: "refreshShots" } });

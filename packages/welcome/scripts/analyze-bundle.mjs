@@ -33,11 +33,67 @@ function groupOf(id) {
 }
 
 /**
+ * Per-chapter size as if each chapter were its own chunk (the shipped build folds them into one script, so no
+ * such chunk exists on disk): the rendered bytes of the modules reachable from the chapter module (static +
+ * dynamic imports) and from NO other entry point (the app entry or another chapter). Modules reachable from
+ * several entry points are shared, reported once under `shared`. Rendered length is pre-minification: compare
+ * chapters with each other and with the budget, not with the page.
+ *
+ * @param {{ moduleBytes: Record<string, number>, graph: Record<string, { imports: string[], dynamicImports: string[] }> }} analysis
+ * @param {{ entry: (id: string) => boolean, chapter: (id: string) => string | null }} match `entry` = the app entry module; `chapter` = chapter name of a chapter module, else null
+ * @returns {{ chapters: Record<string, { bytes: number, modules: number }>, sharedBytes: number }}
+ */
+export function chapterChunkSizes(analysis, match) {
+  const ids = Object.keys(analysis.graph);
+  /** Modules reachable from `root` along `edges(id)`. */
+  const closure = (root, edges) => {
+    const seen = new Set();
+    const stack = [root];
+    while (stack.length) {
+      const id = stack.pop();
+      if (seen.has(id) || !analysis.graph[id]) continue;
+      seen.add(id);
+      stack.push(...edges(analysis.graph[id]));
+    }
+    return seen;
+  };
+  const all = (node) => [...node.imports, ...node.dynamicImports];
+  const staticOnly = (node) => node.imports;
+
+  /** name → set of modules that entry point owns. The app entry counts only its STATIC closure: it reaches chapters through dynamic imports. */
+  const reachable = new Map();
+  for (const id of ids) {
+    if (match.entry(id)) reachable.set("(app)", closure(id, staticOnly));
+    const chapter = match.chapter(id);
+    if (chapter) reachable.set(chapter, closure(id, all));
+  }
+  const owners = new Map();
+  for (const [name, set] of reachable) for (const id of set) owners.set(id, [...(owners.get(id) ?? []), name]);
+
+  const chapters = {};
+  let sharedBytes = 0;
+  for (const [id, who] of owners) {
+    const bytes = analysis.moduleBytes[id] ?? 0;
+    if (who.length > 1 || who[0] === "(app)") sharedBytes += bytes;
+    else {
+      const c = (chapters[who[0]] ??= { bytes: 0, modules: 0 });
+      c.bytes += bytes;
+      c.modules += 1;
+    }
+  }
+  return { chapters, sharedBytes };
+}
+
+/**
  * @param {{ lang?: string }} [opts]
- * @returns {Promise<{ lang: string, scriptBytes: number, styleBytes: number, htmlBytes: number, moduleIds: string[], groups: Array<[string, number]>, forbiddenHits: Array<{source:string, importer:string}> }>}
+ * @returns {Promise<{ lang: string, scriptBytes: number, styleBytes: number, htmlBytes: number, moduleIds: string[], moduleBytes: Record<string, number>, graph: Record<string, { imports: string[], dynamicImports: string[] }>, groups: Array<[string, number]>, forbiddenHits: Array<{source:string, importer:string}> }>}
  */
 export async function analyzeBuild({ lang = "en" } = {}) {
-  const collected = { modules: /** @type {Record<string, number>} */ ({}), script: 0 };
+  const collected = {
+    modules: /** @type {Record<string, number>} */ ({}),
+    graph: /** @type {Record<string, { imports: string[], dynamicImports: string[] }>} */ ({}),
+    script: 0,
+  };
   const probe = {
     name: "welcome-analyze",
     generateBundle: {
@@ -46,7 +102,11 @@ export async function analyzeBuild({ lang = "en" } = {}) {
         for (const item of Object.values(bundle)) {
           if (item.type === "chunk") {
             collected.script += Buffer.byteLength(item.code);
-            for (const [id, m] of Object.entries(item.modules)) collected.modules[id] = (collected.modules[id] ?? 0) + m.renderedLength;
+            for (const [id, m] of Object.entries(item.modules)) {
+              collected.modules[id] = (collected.modules[id] ?? 0) + m.renderedLength;
+              const info = this.getModuleInfo(id);
+              collected.graph[id] = { imports: [...(info?.importedIds ?? [])], dynamicImports: [...(info?.dynamicallyImportedIds ?? [])] };
+            }
           }
         }
       },
@@ -82,6 +142,8 @@ export async function analyzeBuild({ lang = "en" } = {}) {
     styleBytes: [...String(html?.source ?? "").matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].reduce((n, m) => n + Buffer.byteLength(m[1] ?? ""), 0),
     htmlBytes: html ? Buffer.byteLength(String(html.source)) : 0,
     moduleIds: Object.keys(collected.modules),
+    moduleBytes: collected.modules,
+    graph: collected.graph,
     groups: [...sizes.entries()].sort((a, b) => b[1] - a[1]),
     forbiddenHits: forbidden.forbiddenHits,
   };

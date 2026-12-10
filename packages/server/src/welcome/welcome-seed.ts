@@ -83,8 +83,8 @@ function removeSwapLeftovers(parent: string, base: string): void {
   }
 }
 
-/** Put `tmp` at `target`; an existing `target` is parked at `old` first and restored if the rename fails. */
-function swapIn(tmp: string, target: string, old: string): void {
+/** Put `tmp` at `target`; an existing `target` is parked at `old` first and restored if the rename fails. Also used by `shot-refresh.ts` (reset). */
+export function swapIn(tmp: string, target: string, old: string): void {
   if (!existsSync(target)) {
     renameSync(tmp, target);
     return;

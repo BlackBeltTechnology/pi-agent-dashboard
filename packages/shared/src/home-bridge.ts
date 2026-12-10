@@ -44,7 +44,7 @@ export type HomeFrameMessage =
   | { type: "openDialog"; id?: string; payload: { id: HomeDialogId } }
   | { type: "spawn"; id?: string; payload: { prompt: string; cwd?: string } }
   | { type: "applyRolePreset"; id?: string; payload: { roles: Record<string, string> } }
-  | { type: "refreshShots"; id?: string }
+  | { type: "refreshShots"; id?: string; payload?: { reset: true } }
   | { type: "asset"; id?: string; payload: { path: string } };
 
 /** What a tier may do with a verb. `confirm` = allowed only after an explicit user confirmation. */
@@ -121,6 +121,15 @@ function parseApplyRolePreset(id: IdPart, payload: unknown): HomeParse<HomeFrame
   return { ok: true, value: { type: "applyRolePreset", ...id, payload: { roles } } };
 }
 
+/** No payload = refresh; `{ reset: true }` = restore the shipped screenshots instead. Anything else is refused. */
+function parseRefreshShots(id: IdPart, payload: unknown): HomeParse<HomeFrameMessage> {
+  if (payload === undefined) return { ok: true, value: { type: "refreshShots", ...id } };
+  if (!isRecord(payload) || Object.keys(payload).some((k) => k !== "reset")) return BAD_SCHEMA;
+  if (payload.reset === undefined || payload.reset === false) return { ok: true, value: { type: "refreshShots", ...id } };
+  if (payload.reset !== true) return BAD_SCHEMA;
+  return { ok: true, value: { type: "refreshShots", ...id, payload: { reset: true } } };
+}
+
 function parseAsset(id: IdPart, payload: unknown): HomeParse<HomeFrameMessage> {
   if (!isRecord(payload) || typeof payload.path !== "string") return BAD_SCHEMA;
   const path = validateHomeAssetPath(payload.path);
@@ -146,8 +155,9 @@ export function parseHomeFrameMessage(data: unknown): HomeParse<HomeFrameMessage
   const id: IdPart = data.id === undefined ? {} : { id: data.id as string };
   switch (type) {
     case "ready":
-    case "refreshShots":
       return { ok: true, value: { type, ...id } };
+    case "refreshShots":
+      return parseRefreshShots(id, data.payload);
     case "navigate":
       return parseNavigate(id, data.payload);
     case "openDialog":

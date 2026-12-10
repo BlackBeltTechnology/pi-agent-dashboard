@@ -14,6 +14,9 @@
  *    first-party frame only, the allowlisted `status` snapshot.
  *  - Other-tier frames carry a persistent "Content from <dir>" label; their `spawn` is
  *    confirmed by the user first.
+ *  - First-party `refreshShots` re-captures the tutorial's screenshots (or, with `reset`, restores the shipped
+ *    ones) through `POST /api/welcome-shots/*`, shows the outcome as a notice, and remounts the frame so the new
+ *    files are fetched.
  *
  * See change: add-welcome-tutorial (home-frame-bridge, directory-home-page specs).
  */
@@ -31,8 +34,10 @@ import { publishRolesPrefill } from "@blackbelt-technology/pi-dashboard-shared/r
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type HomeStatusInputs, useHomeStatus } from "../../hooks/useHomeStatus.js";
 import { fetchHomeFile } from "../../lib/api/folder-home-api.js";
+import { refreshWelcomeShots, resetWelcomeShots } from "../../lib/api/welcome-shots-api.js";
 import { createHomeBridge } from "../../lib/home/home-bridge.js";
 import { readHomeTheme, THEME_MUTATION_ATTRIBUTES } from "../../lib/home/home-theme.js";
+import { describeRefreshResult, describeResetResult } from "../../lib/home/welcome-shots-notice.js";
 import { useI18n } from "../../lib/i18n/i18n.js";
 import { useTrackedNavigate } from "../../lib/nav/useTrackedNavigate.js";
 import { encodeFolderPath } from "../../lib/util/folder-encoding.js";
@@ -55,8 +60,6 @@ export interface HomeFrameProps {
   onOpenPinDialog?: () => void;
   /** `openDialog {id:"pairing-qr"}` hook (App's remote-access dialog, which hosts QR pairing). */
   onOpenRemoteAccessDialog?: () => void;
-  /** `refreshShots` hook. Absent until the capture refresh task lands; the frame then gets a "not available" notice. */
-  onRefreshShots?: () => void;
   /** Dashboard-wide counts for the `status` snapshot. */
   statusInputs?: HomeStatusInputs;
   /** The entry (and its fallback) could not be loaded: render the directory home instead. */
@@ -130,7 +133,6 @@ export function HomeFrame({
   onSpawnSession,
   onOpenPinDialog,
   onOpenRemoteAccessDialog,
-  onRefreshShots,
   statusInputs = { pinnedCount: 0, sessionCount: 0 },
   onLoadFailed,
 }: HomeFrameProps) {
@@ -142,11 +144,14 @@ export function HomeFrame({
   const [status, setStatus] = useState<HomeStatusSnapshot | null>(null);
   const [confirm, setConfirm] = useState<{ prompt: string; cwd: string } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // Bumped after a screenshot refresh / reset: remounts the frame (a new frame starts with an empty asset cache).
+  const [frameNonce, setFrameNonce] = useState(0);
+  const shotsBusy = useRef(false);
   const tier = firstParty ? "first-party" : "other";
 
   // Latest props for the long-lived bridge handlers.
-  const latest = useRef({ onSpawnSession, onOpenPinDialog, onOpenRemoteAccessDialog, onRefreshShots, navigate, t });
-  latest.current = { onSpawnSession, onOpenPinDialog, onOpenRemoteAccessDialog, onRefreshShots, navigate, t };
+  const latest = useRef({ onSpawnSession, onOpenPinDialog, onOpenRemoteAccessDialog, navigate, t, language });
+  latest.current = { onSpawnSession, onOpenPinDialog, onOpenRemoteAccessDialog, navigate, t, language };
 
   const post = useCallback((msg: HomeParentMessage, transfer?: Transferable[]) => {
     const win = iframeRef.current?.contentWindow;
@@ -179,6 +184,36 @@ export function HomeFrame({
     };
   }, [dirId, cwd, entriesKey, onLoadFailed]);
 
+  // One refresh / reset at a time (the server enforces it too); the notice tells the user what happened.
+  const runShots = useCallback(async (reset: boolean): Promise<void> => {
+    if (shotsBusy.current) return;
+    shotsBusy.current = true;
+    const { t: tt, language: lang } = latest.current;
+    setNotice(
+      reset
+        ? tt("homeFrame.shots.resetting", undefined, "Restoring the shipped screenshots…")
+        : tt("homeFrame.shots.working", undefined, "Refreshing screenshots… this can take a minute or two."),
+    );
+    try {
+      let changed: boolean;
+      if (reset) {
+        const result = await resetWelcomeShots();
+        setNotice(describeResetResult(tt, result));
+        changed = result.ok;
+      } else {
+        const result = await refreshWelcomeShots(lang);
+        setNotice(describeRefreshResult(tt, result));
+        changed = result.ok && result.produced > 0;
+      }
+      if (changed) {
+        setReady(false);
+        setFrameNonce((n) => n + 1);
+      }
+    } finally {
+      shotsBusy.current = false;
+    }
+  }, []);
+
   const bridge = useMemo(
     () =>
       createHomeBridge({
@@ -208,15 +243,11 @@ export function HomeFrame({
             publishRolesPrefill(roles);
             latest.current.navigate("/settings/default-model");
           },
-          refreshShots: () => {
-            const l = latest.current;
-            if (l.onRefreshShots) l.onRefreshShots();
-            else setNotice(l.t("homeFrame.refreshUnavailable", undefined, "Refreshing screenshots is not available yet."));
-          },
+          refreshShots: (reset) => void runShots(reset),
           fetchAsset: (path) => fetchHomeFile(dirId, path, HOME_ASSET_MAX_BYTES),
         },
       }),
-    [cwd, dirId, tier, post],
+    [cwd, dirId, tier, post, runShots],
   );
 
   useEffect(() => {
@@ -268,6 +299,7 @@ export function HomeFrame({
         <div className="flex-1" aria-busy="true" data-testid="home-frame-loading" />
       ) : (
         <iframe
+          key={frameNonce}
           ref={iframeRef}
           data-testid="home-frame-iframe"
           title={t("homeFrame.title", { name }, `Home page of ${name}`)}

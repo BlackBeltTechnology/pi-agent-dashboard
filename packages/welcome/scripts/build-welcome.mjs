@@ -4,12 +4,15 @@
  * marker and `version.json`, written into `packages/server/welcome/` (the dir the server ships
  * and copies to `~/.pi/dashboard/welcome` at boot — see `server/src/welcome/welcome-seed.ts`).
  *
- * Owns ONLY `{lang}/index.html`, `.pi/home.json` and `version.json`; `shots/` (capture builder,
- * task 5.x) is never touched. `version` = `<package version>+<content hash>`, so any content
- * change makes the boot copy replace the installed tutorial.
+ * Owns ONLY `{lang}/index.html`, `.pi/home.json`, `capture/run.mjs` and `version.json`; `shots/`
+ * (the capture builder's output) is never touched. `version` = `<package version>+<content hash>`, so any
+ * content change makes the boot copy replace the installed tutorial. `shotManifestVersion` (from
+ * `capture/shots.manifest.ts`) lets the boot copy keep user-refreshed shots until the manifest changes (D6).
+ * `capture/run.mjs` is the capture builder bundled to one file: the server's "Refresh screenshots" runs it
+ * as a child process (`server/src/welcome/shot-refresh.ts`).
  *
  * Runs from the server's `build:welcome` script and the root `npm run build`.
- * See change: add-welcome-tutorial (tasks 3.1, 4.2).
+ * See change: add-welcome-tutorial (tasks 3.1, 4.2, 5.4, 5.8).
  */
 import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -46,8 +49,34 @@ async function buildLang(lang, tmpRoot) {
 }
 
 /**
+ * Bundle `capture/run.ts` to one ES module (node built-ins and `playwright` stay external: the runner
+ * resolves Playwright at run time, from wherever the user installed it).
+ * @returns {Promise<{ code: string, shotManifestVersion: number }>}
+ */
+async function buildRunner(tmpRoot) {
+  const outDir = path.join(tmpRoot, "capture");
+  await build({
+    root: pkgRoot,
+    configFile: false,
+    logLevel: "warn",
+    build: {
+      ssr: path.join(pkgRoot, "capture", "run.ts"),
+      outDir,
+      emptyOutDir: true,
+      minify: false,
+      target: "node22",
+      rollupOptions: { output: { format: "es", entryFileNames: "run.mjs" } },
+    },
+  });
+  const file = path.join(outDir, "run.mjs");
+  const mod = await import(pathToFileURL(file).href);
+  if (!Number.isInteger(mod.SHOT_MANIFEST_VERSION)) throw new Error("capture/run.mjs does not export an integer SHOT_MANIFEST_VERSION");
+  return { code: readFileSync(file, "utf8"), shotManifestVersion: mod.SHOT_MANIFEST_VERSION };
+}
+
+/**
  * @param {{ outDir?: string, langs?: string[] }} [opts]
- * @returns {Promise<{ version: string, outDir: string, langs: string[] }>}
+ * @returns {Promise<{ version: string, shotManifestVersion: number, outDir: string, langs: string[] }>}
  */
 export async function buildWelcome(opts = {}) {
   const outDir = opts.outDir ?? DEFAULT_OUT_DIR;
@@ -63,10 +92,14 @@ export async function buildWelcome(opts = {}) {
       mkdirSync(path.join(outDir, lang), { recursive: true });
       writeFileSync(path.join(outDir, lang, "index.html"), html);
     }
+    const runner = await buildRunner(tmpRoot);
+    hash.update("\u0000capture/run.mjs\u0000").update(runner.code);
+    mkdirSync(path.join(outDir, "capture"), { recursive: true });
+    writeFileSync(path.join(outDir, "capture", "run.mjs"), runner.code);
     const version = `${pkg.version}+${hash.digest("hex").slice(0, 12)}`;
     writeJson(path.join(outDir, ".pi", "home.json"), WELCOME_MARKER);
-    writeJson(path.join(outDir, "version.json"), { version });
-    return { version, outDir, langs };
+    writeJson(path.join(outDir, "version.json"), { version, shotManifestVersion: runner.shotManifestVersion });
+    return { version, shotManifestVersion: runner.shotManifestVersion, outDir, langs };
   } finally {
     rmSync(tmpRoot, { recursive: true, force: true });
   }

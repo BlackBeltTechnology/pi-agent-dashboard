@@ -1,5 +1,5 @@
 import { useT } from "../i18n";
-import { DashLink } from "../sdk";
+import { DashLink, refreshShots } from "../sdk";
 import { CodeBlock, Rich, Section } from "./kit";
 
 /** Symptom rows, in display order (`trouble.sym.<id>.what|fix`). */
@@ -79,6 +79,23 @@ export default function TroubleshootingChapter() {
         </div>
         <p>
           <DashLink to="/settings/add-ons">{t("trouble.sym.link")}</DashLink>
+        </p>
+      </Section>
+
+      <Section slug="shots" title={t("trouble.shots.heading")}>
+        <p>
+          <Rich text={t("trouble.shots.body")} />
+        </p>
+        <p>
+          <button type="button" className="action-button" onClick={() => refreshShots()}>
+            {t("trouble.shots.refresh")}
+          </button>{" "}
+          <button type="button" className="action-button" onClick={() => refreshShots({ reset: true })}>
+            {t("trouble.shots.reset")}
+          </button>
+        </p>
+        <p>
+          <Rich text={t("trouble.shots.note")} />
         </p>
       </Section>
 

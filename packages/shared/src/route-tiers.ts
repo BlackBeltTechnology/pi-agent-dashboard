@@ -586,6 +586,10 @@ export const ROUTE_TIERS: readonly RouteTierEntry[] = [
   { method: "POST", path: "/api/tunnel/block-events", tier: "operate" },
   { method: "POST", path: "/api/tunnel/enroll", tier: "operate" },
   { method: "POST", path: "/api/users", tier: "operate" },
+  // add-welcome-tutorial: the tutorial's "Refresh screenshots" spawns a browser-driven capture child process and
+  // writes into the welcome dir; "Reset" rewrites it. Both change state / run code: `operate`.
+  { method: "POST", path: "/api/welcome-shots/refresh", tier: "operate" },
+  { method: "POST", path: "/api/welcome-shots/reset", tier: "operate" },
   { method: "POST", path: "/api/users/:id/invites", tier: "operate" },
   { method: "POST", path: "/api/users/:id/revoke", tier: "operate" },
   { method: "POST", path: "/api/vault/accounts", tier: "operate" },

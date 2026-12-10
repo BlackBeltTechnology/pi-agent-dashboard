@@ -450,6 +450,11 @@ export const en = {
   "trouble.sym.missing.what": "A plugin's screen or folder tile is missing.",
   "trouble.sym.missing.fix": "The plugin is switched off. Turn it on in Settings ▸ Add-ons.",
   "trouble.sym.link": "Open Settings ▸ Add-ons",
+  "trouble.shots.heading": "Screenshots look out of date?",
+  "trouble.shots.body": "The pictures in this tutorial are screenshots shipped with the dashboard (English only). “Refresh screenshots” captures them again from your own server, in your language, light and dark. It needs Playwright with Chromium (`npx playwright install chromium`) and takes a minute or two; the new pictures show your own folders and sessions and stay on this machine. “Reset to shipped” puts the shipped ones back.",
+  "trouble.shots.refresh": "Refresh screenshots",
+  "trouble.shots.reset": "Reset to shipped",
+  "trouble.shots.note": "The result appears in the status line under this page. Without a browser driver nothing changes and the shipped pictures stay.",
   "trouble.faq.heading": "More help",
   "trouble.faq.body": "The repository's `docs/faq.md` answers these in depth: search it for the question. The end-user guide lives at `pi-dashboard.dev/docs`. Questions worth knowing:",
 } as const;

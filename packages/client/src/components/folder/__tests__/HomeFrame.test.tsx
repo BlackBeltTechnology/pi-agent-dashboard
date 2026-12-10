@@ -266,17 +266,87 @@ describe("first-party verbs", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1); // only the entry fetch: nothing was written
   });
 
-  it("refreshShots without a capture hook gives a user-visible 'not available' notice", async () => {
-    const { send, env } = await mount();
+});
+
+describe("refreshShots / reset (first-party)", () => {
+  const json = (data: unknown) => new Response(JSON.stringify({ success: true, data }), { status: 200, headers: { "content-type": "application/json" } });
+  const shotCalls = () => fetchMock.mock.calls.filter((c) => String(c[0]).startsWith("/api/welcome-shots/"));
+  const REFRESHED = { ok: true, lang: "en", produced: 12, skipped: 2, failed: 0, failures: [] };
+
+  it("refresh: POSTs the app language, reports the outcome and remounts the frame so new files load", async () => {
+    localStorage.setItem("pi-dashboard-language", "en");
+    const { send, env, iframe } = await mount();
+    fetchMock.mockImplementationOnce(async () => json(REFRESHED));
     send(env("refreshShots"));
-    expect((await screen.findByTestId("home-frame-notice")).textContent).toMatch(/not available/i);
+    await waitFor(() => expect(screen.getByTestId("home-frame-notice").textContent).toMatch(/12 updated, 2 skipped, 0 failed/));
+    expect(shotCalls()).toHaveLength(1);
+    expect(shotCalls()[0][0]).toBe("/api/welcome-shots/refresh");
+    expect(JSON.parse((shotCalls()[0][1] as RequestInit).body as string)).toEqual({ lang: "en" });
+    expect((shotCalls()[0][1] as RequestInit).method).toBe("POST");
+    await waitFor(() => expect((screen.getByTestId("home-frame-iframe") as HTMLIFrameElement) !== iframe).toBe(true));
   });
 
-  it("refreshShots calls the hook when provided", async () => {
-    const onRefreshShots = vi.fn();
-    const { send, env } = await mount({ onRefreshShots });
+  it("shows a working notice while the capture runs", async () => {
+    const { send, env } = await mount();
+    let release: (r: Response) => void = () => {};
+    fetchMock.mockImplementationOnce(() => new Promise<Response>((r) => (release = r)));
     send(env("refreshShots"));
-    expect(onRefreshShots).toHaveBeenCalledTimes(1);
+    expect((await screen.findByTestId("home-frame-notice")).textContent).toMatch(/refreshing screenshots/i);
+    release(json(REFRESHED));
+    await waitFor(() => expect(screen.getByTestId("home-frame-notice").textContent).toMatch(/refreshed/i));
+  });
+
+  it("without a browser driver: explains why, names the fix, keeps the frame (shipped figures stay)", async () => {
+    const { send, env, iframe } = await mount();
+    fetchMock.mockImplementationOnce(async () => json({ ok: false, code: "no-driver", agentBrowser: false, message: "Playwright is not installed" }));
+    send(env("refreshShots"));
+    await waitFor(() => expect(screen.getByTestId("home-frame-notice").textContent).toMatch(/no browser driver.*playwright install chromium.*shipped screenshots stay/i));
+    expect(screen.getByTestId("home-frame-iframe")).toBe(iframe);
+  });
+
+  it("agent-browser alone is named, but refreshing still needs Playwright", async () => {
+    const { send, env } = await mount();
+    fetchMock.mockImplementationOnce(async () => json({ ok: false, code: "no-driver", agentBrowser: true, message: "x" }));
+    send(env("refreshShots"));
+    await waitFor(() => expect(screen.getByTestId("home-frame-notice").textContent).toMatch(/agent-browser is installed.*needs Playwright/i));
+  });
+
+  it("no shot refreshed (all failed): says so and keeps the frame", async () => {
+    const { send, env, iframe } = await mount();
+    fetchMock.mockImplementationOnce(async () => json({ ...REFRESHED, produced: 0, skipped: 3, failed: 9 }));
+    send(env("refreshShots"));
+    await waitFor(() => expect(screen.getByTestId("home-frame-notice").textContent).toMatch(/no screenshot could be refreshed \(9 failed, 3 skipped\)/i));
+    expect(screen.getByTestId("home-frame-iframe")).toBe(iframe);
+  });
+
+  it("a network or server failure is a notice, never an exception", async () => {
+    const { send, env } = await mount();
+    fetchMock.mockImplementationOnce(async () => {
+      throw new Error("offline");
+    });
+    send(env("refreshShots"));
+    await waitFor(() => expect(screen.getByTestId("home-frame-notice").textContent).toMatch(/could not be refreshed: offline/i));
+  });
+
+  it("reset: POSTs /reset (payload {reset:true}), reports the restored files and remounts the frame", async () => {
+    const { send, env, iframe } = await mount();
+    fetchMock.mockImplementationOnce(async () => json({ ok: true, restored: true, files: 24 }));
+    send(env("refreshShots", { reset: true }));
+    await waitFor(() => expect(screen.getByTestId("home-frame-notice").textContent).toMatch(/shipped screenshots restored \(24 files\)/i));
+    expect(shotCalls().map((c) => c[0])).toEqual(["/api/welcome-shots/reset"]);
+    await waitFor(() => expect((screen.getByTestId("home-frame-iframe") as HTMLIFrameElement) !== iframe).toBe(true));
+  });
+
+  it("is single-flight: a second request while one runs does nothing", async () => {
+    const { send, env } = await mount();
+    let release: (r: Response) => void = () => {};
+    fetchMock.mockImplementationOnce(() => new Promise<Response>((r) => (release = r)));
+    send(env("refreshShots"));
+    send(env("refreshShots"));
+    send(env("refreshShots", { reset: true }));
+    await waitFor(() => expect(shotCalls()).toHaveLength(1));
+    release(json(REFRESHED));
+    await waitFor(() => expect(screen.getByTestId("home-frame-notice").textContent).toMatch(/refreshed/i));
   });
 });
 
@@ -308,13 +378,13 @@ describe("other-tier verbs", () => {
   it("refuses openDialog / applyRolePreset / refreshShots", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const onOpenPinDialog = vi.fn();
-    const onRefreshShots = vi.fn();
-    const { send, env } = await mount({ firstParty: false, onOpenPinDialog, onRefreshShots });
+    const { send, env } = await mount({ firstParty: false, onOpenPinDialog });
     send(env("openDialog", { id: "pin" }));
     send(env("applyRolePreset", { roles: { coding: "a/b" } }));
     send(env("refreshShots"));
+    send(env("refreshShots", { reset: true }));
     expect(onOpenPinDialog).not.toHaveBeenCalled();
-    expect(onRefreshShots).not.toHaveBeenCalled();
+    expect(fetchMock.mock.calls.some((c) => String(c[0]).startsWith("/api/welcome-shots/"))).toBe(false);
     expect(navigate).not.toHaveBeenCalled();
     expect(takeRolesPrefill()).toBeNull();
   });

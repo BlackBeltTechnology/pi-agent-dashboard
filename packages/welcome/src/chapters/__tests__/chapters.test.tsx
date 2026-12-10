@@ -530,6 +530,15 @@ describe("Use it from anywhere", () => {
 });
 
 describe("Troubleshooting", () => {
+  it("Refresh screenshots / Reset to shipped send the first-party bridge verb (reset only on the second)", () => {
+    show(TroubleshootingChapter);
+    fireEvent.click(screen.getByRole("button", { name: en["trouble.shots.refresh"] }));
+    expect(h.sent.at(-1)).toMatchObject({ type: "refreshShots" });
+    expect(h.sent.at(-1)).not.toHaveProperty("payload");
+    fireEvent.click(screen.getByRole("button", { name: en["trouble.shots.reset"] }));
+    expect(h.sent.at(-1)).toMatchObject({ type: "refreshShots", payload: { reset: true } });
+  });
+
   it("covers the health endpoint, the doctor surfaces and the daemon commands verbatim", () => {
     show(TroubleshootingChapter);
     expect(document.querySelectorAll("h1")).toHaveLength(1);

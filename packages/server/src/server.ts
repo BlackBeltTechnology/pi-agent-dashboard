@@ -392,6 +392,7 @@ import { registerSystemRoutes } from "./routes/system-routes.js";
 import { registerTlsRoutes } from "./routes/tls-routes.js";
 import { registerToolRoutes } from "./routes/tool-routes.js";
 import { registerUserRoutes } from "./routes/user-routes.js";
+import { registerWelcomeShotsRoutes } from "./routes/welcome-shots-routes.js";
 import {
   dispatchReload as dispatchReloadRaw,
   reloadTargetSessionIds,
@@ -3184,6 +3185,8 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
     }),
     isWelcomeDir: (cwd) => isWelcomeDir(cwd),
   });
+  // Tutorial "Refresh screenshots" / "Reset to shipped" (child-process capture against this server). See change: add-welcome-tutorial.
+  registerWelcomeShotsRoutes(fastify, { networkGuard, port: () => config.port });
   // Folder project identity (declared file + plugin marker rules). Rules come
   // only from plugins that are loaded + enabled + fixture-allowed, read per
   // request. See change: add-project-scoped-apps.

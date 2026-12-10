@@ -1,0 +1,109 @@
+name: CI Welcome Shots
+
+# Visual drift of the welcome tutorial's screenshots (change: add-welcome-tutorial, design D9, task 5.7).
+#
+# Boots a dedicated Docker test harness (the same one the docs-site capture uses), seeds the synthetic fixture HOME,
+# runs the welcome capture builder (`packages/welcome/capture/orchestrate.mjs`: lang `en`, light + dark) and
+# pixel-compares the result against the committed shipped shots (`packages/server/welcome/shots`, the baseline:
+# one source of truth, so CI compares exactly what users receive). Differences are GitHub WARNING annotations plus a
+# diff artifact. NON-BLOCKING by construction: the job is `continue-on-error`, the diff step exits 0 whatever the
+# drift, and no baseline committed yet (empty `shots/`) is a graceful no-op.
+#
+# Path filter: client UI (what the shots show) + the welcome package (manifest, builder, tutorial) + this file.
+#
+# Cold image build ≈ 6–8 min on a runner without a Docker layer cache; `timeout-minutes` is the whole budget.
+# TEST_COPY_MODE=1: GitHub-hosted runners refuse the entrypoint's overlay mount (see ci-e2e-browser.yml).
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [develop]
+    paths:
+      - "packages/client/**"
+      - "packages/welcome/**"
+      - ".github/workflows/ci-welcome-shots.yml"
+
+concurrency:
+  group: ci-welcome-shots-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  shots:
+    name: capture + diff (advisory)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # Advisory: a red capture must never block the PR.
+    continue-on-error: true
+    env:
+      OUT_DIR: ${{ github.workspace }}/welcome-shots-out
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Hermetic bundled Chromium: the capture builder and the diff both drive it.
+      - name: Install Playwright browsers
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Capture welcome screenshots
+        id: capture
+        run: >-
+          node packages/welcome/capture/orchestrate.mjs
+          --out "$OUT_DIR/shots" --langs en --summary "$OUT_DIR/capture-summary.json"
+        env:
+          CI: "1"
+          TEST_COPY_MODE: "1"
+
+      - name: Diff against the committed baseline
+        if: ${{ steps.capture.outcome == 'success' }}
+        run: >-
+          pnpm exec tsx packages/welcome/capture/diff.ts
+          --current "$OUT_DIR/shots" --baseline packages/server/welcome/shots
+          --diff-dir "$OUT_DIR/diff" --report "$OUT_DIR/drift-report.json"
+
+      - name: Job summary
+        if: ${{ always() }}
+        run: |
+          {
+            echo "### Welcome screenshots"
+            echo
+            echo "Advisory: drift is a warning, never a failure. Baseline = \`packages/server/welcome/shots\` (committed, \`en\`)."
+            for f in capture-summary.json drift-report.json; do
+              if [ -f "$OUT_DIR/$f" ]; then
+                echo
+                echo "<details><summary>$f</summary>"
+                echo
+                echo '```json'
+                head -c 20000 "$OUT_DIR/$f"
+                echo '```'
+                echo "</details>"
+              fi
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload shots + diff
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: welcome-shots
+          path: ${{ env.OUT_DIR }}
+          if-no-files-found: ignore
+          retention-days: 14
+
+      # orchestrate.mjs tears the harness down itself; this covers a cancelled / timed-out job.
+      - name: Tear down the harness
+        if: ${{ always() }}
+        run: |
+          if [ -d packages/welcome/capture/.harness ]; then
+            (cd packages/welcome/capture/.harness && ../../../../docker/test-down.sh) || true
+          fi
