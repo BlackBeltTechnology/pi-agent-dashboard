@@ -1,0 +1,109 @@
+{
+  "name": "@blackbelt-technology/pi-dashboard-skill-search-settings-plugin",
+  "version": "0.12.1",
+  "description": "Dashboard settings section for the context manager's search-only skills feature: a global switch, a pinned-skill picker and the hint toggle, persisted to ~/.pi/dashboard/context_manager.json without touching its other settings.",
+  "keywords": [
+    "pi-dashboard-plugin"
+  ],
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/BlackBeltTechnology/pi-agent-dashboard",
+    "directory": "packages/skill-search-settings-plugin"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/client/index.tsx",
+      "default": "./src/client/index.tsx"
+    },
+    "./client": {
+      "types": "./src/client/index.tsx",
+      "default": "./src/client/index.tsx"
+    },
+    "./server": {
+      "types": "./src/server/index.ts",
+      "default": "./src/server/index.ts"
+    }
+  },
+  "files": [
+    "src/",
+    "!**/AGENTS.md",
+    "!**/*.AGENTS.md",
+    "!**/__tests__",
+    "!**/*.test.ts",
+    "!**/*.test.tsx"
+  ],
+  "pi-dashboard-plugin": {
+    "id": "skill-search-settings",
+    "displayName": "Skill search",
+    "hostApi": "^2.10.0",
+    "i18nCatalog": "catalog",
+    "priority": 100,
+    "client": "./src/client/index.tsx",
+    "server": "./src/server/index.ts",
+    "claims": [
+      {
+        "slot": "settings-section",
+        "component": "SkillSearchSettings",
+        "module": "./src/client/SkillSearchSettings.tsx",
+        "placement": {
+          "kind": "embed",
+          "page": "library",
+          "title": "Skill search"
+        }
+      }
+    ],
+    "requires": {
+      "piExtensions": [
+        "@blackbelt-technology/pi-dashboard-context-manager"
+      ]
+    },
+    "routeTiers": [
+      {
+        "method": "GET",
+        "path": "/api/plugins/skill-search-settings/config",
+        "tier": "operate"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/plugins/skill-search-settings/config",
+        "tier": "operate"
+      }
+    ],
+    "mcpDenylist": [
+      {
+        "pattern": "/api/plugins/skill-search-settings/",
+        "reason": "global context manager config read/write behind the Settings ▸ Library section; UI-only"
+      }
+    ],
+    "searchEntries": [
+      {
+        "label": "Skill search",
+        "configKey": "skills.enabled",
+        "keywords": ["skills", "pinned", "hint", "context manager"]
+      }
+    ]
+  },
+  "peerDependencies": {
+    "fastify": "^5.0.0",
+    "react": ">=18.0.0",
+    "react-dom": ">=18.0.0",
+    "wouter": ">=3.0.0"
+  },
+  "dependencies": {
+    "@blackbelt-technology/dashboard-plugin-runtime": "^0.12.1",
+    "@blackbelt-technology/pi-dashboard-shared": "^0.12.1",
+    "@fastify/rate-limit": "^11.2.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "wouter": "^3.9.0"
+  }
+}
