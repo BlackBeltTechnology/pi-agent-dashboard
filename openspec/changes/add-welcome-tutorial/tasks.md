@@ -2,7 +2,7 @@
 
 - [ ] 0.1 Confirm `fix-trusted-network-tunnel-bypass` status; remote-access chapter stays hidden until it ships (feature check in status snapshot)
 - [ ] 0.2 Spike: render `FolderKbSection`, roles settings panel, `SessionCard`, an `ask_user` card standalone in an opaque-origin frame under a draft `SpecimenProvider`; record which components need refactoring or fall back to shots (update design D7)
-- [ ] 0.3 Spike: single-file Vite React build set as `srcdoc` of a `sandbox="allow-scripts"` frame; `asset` verb round-trip (parent fetch → ArrayBuffer → frame blob URL) for a WebP shot; verify through a tunnel with a paired-device bearer and with the OAuth cookie, not only locally
+- [x] 0.3 Spike: single-file Vite React build set as `srcdoc` of a `sandbox="allow-scripts"` frame; `asset` verb round-trip (parent fetch → ArrayBuffer → frame blob URL) for a WebP shot; verify through a tunnel with a paired-device bearer and with the OAuth cookie, not only locally — local/real-browser half done, see `spikes.md`; the tunnel + OAuth-cookie + enforce-CSP half stays manual (6.2)
 
 ## 1. Folder home marker (server)
 
@@ -21,9 +21,9 @@
 
 ## 3. Welcome package & SDK
 
-- [ ] 3.1 `packages/welcome` scaffold (Vite React, single-file output per language), register in workspace + add-new-plugin-package checklist items that apply
-- [ ] 3.2 Home SDK: `useDashboardTheme`, `useDashboardLang`, `useDashboardStatus`, `<DashLink>`, `spawn`, `<Pop>`, `<Shot>`, `<Specimen>`, in-memory storage, mock bridge (`?mock=1`)
-- [ ] 3.3 i18n catalog `en` (source), `hu`, `zh-CN`; key-parity test
+- [x] 3.1 `packages/welcome` scaffold (Vite React, single-file output per language), register in workspace + add-new-plugin-package checklist items that apply
+- [x] 3.2 Home SDK: `useDashboardTheme`, `useDashboardLang`, `useDashboardStatus`, `<DashLink>`, `spawn`, `<Pop>`, `<Shot>`, `<Specimen>`, in-memory storage, mock bridge (`?mock=1`)
+- [x] 3.3 i18n catalog `en` (source), `hu`, `zh-CN`; key-parity test
 - [ ] 3.4 Content: Welcome & Anatomy (A–L parts)
 - [ ] 3.5 Content: Connect a provider
 - [ ] 3.6 Content: Model roles — size classes, per-role hints, presets resolver (hard requirements, cost bands, family ≠ rule) with unit tests; link to Models ▸ Model roles when `promote-model-roles-settings` is present
@@ -38,7 +38,7 @@
 ## 4. Ship, copy, pin once (server)
 
 - [x] 4.1 Tests: first boot copy, upgrade overwrite, same-version no-op, user shots preserved unless manifest version changed, atomic replace
-- [ ] 4.2 `build:welcome` wired into the server package build; `version.json` — server half done (`packages/server/welcome/` shipped dir in `files`, `version.json` contract read by `syncWelcome`); the `build:welcome` script itself waits for `packages/welcome` (3.1)
+- [x] 4.2 `build:welcome` wired into the server package build; `version.json` — `packages/welcome/scripts/build-welcome.mjs` writes `{lang}/index.html` + `.pi/home.json` + `version.json` into `packages/server/welcome/` (gitignored build output); server `build:welcome` script + root `npm run build` call it; layout test in `packages/welcome/scripts/__tests__/build-welcome.test.ts`
 - [x] 4.3 Boot copy-on-version into `~/.pi/dashboard/welcome`
 - [x] 4.4 Tests + impl: `welcomeSeeded` one-time pin in `preferences-store.ts` (existing installs with `pinSeeded`, permanent unpin)
 - [x] 4.5 Exempt welcome dir from Initialize / OpenSpec-init offers

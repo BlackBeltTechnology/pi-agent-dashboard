@@ -668,6 +668,23 @@
         "src/**/*.{ts,tsx}"
       ]
     },
+    "packages/welcome": {
+      "entry": [
+        "src/main.tsx",
+        "src/sdk/index.ts",
+        "src/sdk/mock-bridge.ts",
+        "vite.config.ts",
+        "vite.aliases.ts",
+        "scripts/build-welcome.mjs",
+        "scripts/__tests__/fixtures/**/*.{ts,tsx,html}",
+        "**/vitest.config.ts",
+        "**/__tests__/**/*.test.{ts,tsx}"
+      ],
+      "project": [
+        "src/**/*.{ts,tsx}",
+        "scripts/**/*.{mjs,ts,tsx}"
+      ]
+    },
     "packages/agent-teams-plugin": {
       "entry": [
         "src/client/index.tsx",

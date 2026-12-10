@@ -1,0 +1,99 @@
+/**
+ * `<Specimen of fixture>`: a live dashboard component rendered from a named fixture (design D7).
+ * This is the INTERFACE + lazy slot only: `registerSpecimens` takes a registry whose entries
+ * `load()` the renderer lazily; real specimens (and their provider) land with change tasks 5.2/5.3.
+ * An unregistered id or fixture renders a labelled placeholder (never throws).
+ * See change: add-welcome-tutorial (task 3.2).
+ */
+import { Component, type ComponentType, type ErrorInfo, lazy, type ReactNode, Suspense } from "react";
+import { useSdkLabels } from "./labels";
+
+export interface SpecimenDef<F> {
+  /** Named fixtures, typed from the shared API types by the specimen author. */
+  fixtures: Readonly<Record<string, F>>;
+  /** Lazy slot: `() => import("./specimens/FolderKbSection")`. */
+  load: () => Promise<{ default: ComponentType<{ fixture: F }> }>;
+}
+
+/** Registry entry with the fixture type erased (one cast, in `defineSpecimen`). */
+export interface RegisteredSpecimen {
+  fixtures: Readonly<Record<string, unknown>>;
+  load: () => Promise<{ default: ComponentType<{ fixture: unknown }> }>;
+}
+export type SpecimenRegistry = Readonly<Record<string, RegisteredSpecimen>>;
+
+export function defineSpecimen<F>(def: SpecimenDef<F>): RegisteredSpecimen {
+  return def as unknown as RegisteredSpecimen;
+}
+
+let registry: SpecimenRegistry = {};
+const lazyCache = new Map<string, ComponentType<{ fixture: unknown }>>();
+
+export function registerSpecimens(next: SpecimenRegistry): void {
+  registry = { ...registry, ...next };
+  for (const id of Object.keys(next)) lazyCache.delete(id);
+}
+
+/** Test seam. */
+export function resetSpecimens(): void {
+  registry = {};
+  lazyCache.clear();
+}
+
+function hasSpecimen(id: string, fixture: string): boolean {
+  return Object.hasOwn(registry[id]?.fixtures ?? {}, fixture);
+}
+
+function lazyFor(id: string, def: RegisteredSpecimen): ComponentType<{ fixture: unknown }> {
+  let c = lazyCache.get(id);
+  if (!c) {
+    c = lazy(def.load);
+    lazyCache.set(id, c);
+  }
+  return c;
+}
+
+function Placeholder({ of, fixture }: SpecimenProps) {
+  const labels = useSdkLabels();
+  return (
+    <div className="specimen specimen-placeholder" role="note" data-specimen={of} data-fixture={fixture}>
+      {labels.specimenPlaceholder(of, fixture)}
+    </div>
+  );
+}
+
+class SpecimenBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.warn("[home-sdk] specimen failed to render", error, info.componentStack);
+  }
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
+
+export interface SpecimenProps {
+  /** Registry id of the specimen. */
+  of: string;
+  /** Fixture name within that specimen. */
+  fixture: string;
+}
+
+export function Specimen({ of, fixture }: SpecimenProps) {
+  const def = registry[of];
+  if (!def || !hasSpecimen(of, fixture)) return <Placeholder of={of} fixture={fixture} />;
+  const Lazy = lazyFor(of, def);
+  const fallback = <Placeholder of={of} fixture={fixture} />;
+  return (
+    <SpecimenBoundary fallback={fallback}>
+      <Suspense fallback={fallback}>
+        <div className="specimen" data-specimen={of} data-fixture={fixture}>
+          <Lazy fixture={def.fixtures[fixture]} />
+        </div>
+      </Suspense>
+    </SpecimenBoundary>
+  );
+}
