@@ -60,7 +60,7 @@ Blocked by: 1
 Blocked by: 2, 3, 4
 
 - [ ] 5.1 Run `set -o pipefail; npm test 2>&1 | tee /tmp/pi-test.log` and `npm run quality:changed`. Verify there are no failures and no new Biome findings.
-- [ ] 5.2 Run `mock-check 2026-12-10-enter-key-phone` and `mock-check 2026-12-10-enter-key-desktop` against the mock site and verify both exit 0.
+- [x] 5.2 Run `mock-check 2026-12-10-enter-key-phone` and `mock-check 2026-12-10-enter-key-desktop` against the mock site and verify both exit 0.
 - [x] 5.3 Run `tests/e2e/composer-enter-key.spec.ts` against the docker harness (`npm run test:e2e -- composer-enter-key`, port from `.pi-test-harness.json`) and verify it passes.
 - [ ] 5.4 Real-device pass in an isolated env (never :8000) on Android Gboard / Samsung and iOS Safari: Return mid-word and after a space → newline; `/rel` + Return picks `/reload`; Send beside Stop steers mid-turn; `/btw` Return → newline; Ctrl/Cmd+Enter with a hardware keyboard sends; desktop browser Return still sends (test-plan: manual-only, #F9).
 - [ ] 5.5 Visual check on a phone at 375 px while working with a draft: Stop and Send read as two distinct filled buttons with the extra gap, nothing clipped, the model chip truncates first (test-plan: manual-only, #F10).
