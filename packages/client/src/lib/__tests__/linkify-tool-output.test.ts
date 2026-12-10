@@ -301,6 +301,34 @@ describe("tokenize — negative cases", () => {
     const toks = tokenize("update to 1.2.3 today");
     expect(ofKind(toks, "file")).toHaveLength(0);
   });
+
+  it("never reads the tail of a relative path after a non-ASCII segment as root-absolute", () => {
+    const toks = tokenize("Ajánlatok/Offline Feladatlap kezelő mobil applikáció/Mobil_Feladatlap_Ajanlat.md");
+    expect(ofKind(toks, "file").filter((t) => t.kind === "file" && t.absolute)).toHaveLength(0);
+  });
+
+  it("links a relative path whose segments contain accented letters", () => {
+    const toks = tokenize("see applikáció/Mobil_Feladatlap_Ajanlat.md and kezelő/ügyfél.md");
+    expect(ofKind(toks, "file").map((t) => t.kind === "file" && [t.path, t.absolute ?? false])).toEqual([
+      ["applikáció/Mobil_Feladatlap_Ajanlat.md", false],
+      ["kezelő/ügyfél.md", false],
+    ]);
+  });
+
+  it("links an absolute path whose segments contain accented letters", () => {
+    const toks = tokenize("open /Users/róbert/Ajánlatok/terv.md now");
+    expect(ofKind(toks, "file").map((t) => t.kind === "file" && t.path)).toEqual(["/Users/róbert/Ajánlatok/terv.md"]);
+  });
+
+  it("does not absorb typographic quotes into a path", () => {
+    const toks = tokenize("see “docs/a.md”");
+    expect(ofKind(toks, "file").map((t) => t.kind === "file" && t.path)).toEqual(["docs/a.md"]);
+  });
+
+  it("never reads a slash glued to a word as a POSIX root", () => {
+    const toks = tokenize("see foo/é/bar.md and x/brand/marks.svg");
+    expect(ofKind(toks, "file").some((t) => t.kind === "file" && t.path.startsWith("/"))).toBe(false);
+  });
 });
 
 describe("tokenize — precedence and coverage", () => {

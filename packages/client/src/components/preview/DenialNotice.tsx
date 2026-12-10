@@ -75,7 +75,8 @@ export function DenialNotice({ result, url, path, onAsk, asked = false, multiReq
   const subject = result.kind === "denied" && result.subject ? result.subject : null;
   // Only a containment denial is about access; a plain refusal, a missing file
   // or a transport failure must not suggest a grant.
-  const showsSettings = result.kind === "denied";
+  // An allowed-but-missing file is not an access problem either.
+  const showsSettings = result.kind === "denied" && result.promptOutcome !== "allowed-but-missing";
 
   return (
     <div
@@ -169,6 +170,8 @@ function outcomeMessage(outcome: PromptOutcome, t: Translate): string {
       return t("preview.denial.grantFailed", undefined, "The answer was given but couldn't be saved.");
     case "allowed-but-refused":
       return t("preview.denial.allowedButRefused", undefined, "Access was allowed, but the file still couldn't be read.");
+    case "allowed-but-missing":
+      return t("preview.denial.allowedButMissing", undefined, "Access was allowed, but there is no file at this path.");
     case "unavailable":
       return t("preview.denial.unavailable", undefined, "Couldn't ask for access right now.");
   }
