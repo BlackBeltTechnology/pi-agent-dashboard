@@ -12,7 +12,7 @@
 // See change: context-manager-kernel (tasks 3.6, 5.6, 7.9, 8.5, 11.2, 13.11); context-manager-blackhole-fork (tasks 2.10, 5.9).
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { bindConsumers, type ChassisGate, type ChassisHook, type OwnHandlers, registerChassis } from "./chassis.js";
-import { resolveEnabled, resolveSkills } from "./config.js";
+import { resolveEnabled } from "./config.js";
 import { getSubcommand, type SubcommandContext, subcommandNames } from "./extension-points.js";
 import { createInjection, injectLate } from "./injection.js";
 import { installRegistry } from "./registry.js";
@@ -85,8 +85,10 @@ export function createKernel(options: KernelOptions = {}): (pi: ExtensionAPI) =>
       // A session that became refused (or never was active) may still hold lessons work and a worker handle: release it too (idempotent).
       if (!active) await lessonsOnShutdown({}, { sessionManager: sm } as KernelCtx);
     };
-    // Skills bodies (when `skills.enabled`): after the gate and the kernel's own handler, outside the gate, with the session's kernel state.
-    const skills = resolveSkills(options.loadCwd ?? process.cwd()).enabled ? createSkillsBodies(pi, options.loadCwd ?? process.cwd()) : undefined;
+    // Skills bodies: after the gate and the kernel's own handler, outside the gate, with the session's kernel state.
+    // Always created: every body gates on the SESSION's own settings, so a load-cwd `skills.enabled: false` cannot
+    // switch the feature off for sessions in other cwds whose config resolves on (the kernel is loaded here).
+    const skills = createSkillsBodies(pi, options.loadCwd ?? process.cwd());
     const after = skills
       ? (hook: ChassisHook, event: Record<string, unknown>, ctx: KernelCtx) => {
           if (!(SKILLS_HOOKS as readonly string[]).includes(hook)) return undefined;

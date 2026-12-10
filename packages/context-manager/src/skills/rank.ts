@@ -34,14 +34,13 @@ export const tokenize = (s: string): string[] => (s.toLowerCase().match(/[\p{L}\
 export function bodySnippet(filePath: string, cache: Map<string, string>): string {
   const cached = cache.get(filePath);
   if (cached !== undefined) return cached;
-  let snippet = "";
   try {
-    snippet = readFileSync(filePath, "utf8").replace(/^---[\s\S]*?\n---\s*/, "").slice(0, BODY_CHARS);
+    const snippet = readFileSync(filePath, "utf8").replace(/^---[\s\S]*?\n---\s*/, "").slice(0, BODY_CHARS);
+    cache.set(filePath, snippet);
+    return snippet;
   } catch {
-    // unreadable: rank on name and description only
+    return ""; // unreadable (maybe transient): rank on name and description only; not cached, so a later call can retry
   }
-  cache.set(filePath, snippet);
-  return snippet;
 }
 
 const countOf = (tokens: string[]): Map<string, number> => {

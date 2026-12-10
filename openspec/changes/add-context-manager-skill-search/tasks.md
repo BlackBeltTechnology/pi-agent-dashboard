@@ -64,7 +64,7 @@ Blocked by: 1, 3
 - [x] 4.19 Test (test-plan #E24, seam real pi + skills body, forced prompt), file `CM/__tests__/skills-forced.test.ts`, exemplar `CM/__tests__/pinned-forced.test.ts`: kernel `active` logs its verbatim forced line, feature on · two user turns · exactly 1 forced line in total, the kernel's text.
 - [x] 4.20 Add the `skills/section.ts` row in `CM/skills/AGENTS.md`. Verify it names the accessor and the step-aside rule.
 - [x] 4.21 Delegate to DocScribe: promote durable decision D2 (render-time `sections.skills` accessor, options-object binding, why eager strings leak) into `docs/context-manager.md`. Verify the skills subsection names D2.
-- [x] 4.22 Add a line to the `plan-pi-core-bump` skill checklist pointing at `CM/__tests__/skills-section.contract.test.ts` (the D2 accessor seam). Verify the line is present.
+- [x] 4.22 Add a line to the `plan-pi-core-bump` skill checklist pointing at `CM/__tests__/skills-section.contract.test.ts` (the D2 accessor seam). Verify the line is present. (The `plan-pi-core-bump` skill is a project-memory skill outside this repo: `~/.pi/agent/projects-memory/pi-agent-dashboard/skills/plan-pi-core-bump/SKILL.md`; the line is Verification item 5 there.)
 
 ## 5. skill_search tool
 
