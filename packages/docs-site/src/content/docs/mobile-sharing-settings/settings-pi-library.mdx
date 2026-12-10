@@ -26,9 +26,19 @@ Choose **Agent instructions** under *Workspace* to see your instruction files on
 
 ### Library
 
-Choose **Library** under *Extend*. Its tabs are **Skills**, **Agents**, **Prompts** and **Terminal themes**, each with a count. A tab lists what is available as rows with a filter box, a badge for the scope such as *global*, and a refresh icon that reloads the list. On the Skills tab you can switch a skill on or off, and **Open atlas** shows how your skills relate to each other. A tab with nothing installed says so.
+Choose **Library** under *Extend*. Its tabs are **Skills**, **Agents**, **Prompts** and **Terminal themes**, each with a count. A tab lists what is available as rows with a filter box, a badge for the scope such as *global*, and a refresh icon that reloads the list. On the Skills tab you can switch a skill on or off, tune **Skill search**, and **Open atlas** shows how your skills relate to each other. A tab with nothing installed says so.
 
 <Frame name="settings-library" alt="The Library page on the Skills tab with the skill atlas and the list of skills" />
+
+### Skill search
+
+With many skills installed, listing all of them in every message makes the prompt long. The **Skill search** section on the Skills tab keeps it short.
+
+- **Search-only skills** (off by default): pi lists only your pinned skills plus a pointer to the `skill_search` tool, and looks up the rest on demand. This saves tens of thousands of characters per message with around 190 skills. The trade-off: a fitting skill is picked somewhat less often.
+- **Suggest likely skills** (on by default): adds up to three skill names that match your message, as a hidden note.
+- **Pinned skills**: the skills that always stay in the list. Nine are pinned by default. Click a chip's × to unpin, or type a skill name and press Enter to pin a project skill (up to 50).
+
+Each setting shows a **Default** or **Changed** pill, and a reset puts it back to the default. Changes apply to new sessions. They are global; a project's `.pi/dashboard/context_manager.json` or the `PI_CONTEXT_MANAGER_SKILLS` environment variable overrides them, and the section tells you when that happens. The context manager extension must be installed.
 
 ## Good to know
 

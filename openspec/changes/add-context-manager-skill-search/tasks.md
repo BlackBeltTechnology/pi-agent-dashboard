@@ -103,7 +103,7 @@ Blocked by: 2, 4
 - [x] 6.11 Test (test-plan #E47, seam hint path), file `CM/__tests__/skills-hint.test.ts`, exemplar `CM/__tests__/retry-run.contract.test.ts`: feature on, matching previous prompt · Retry dispatch (`customType: "pi-dashboard:retry"`) · no `context-manager` message on that run.
 - [ ] 6.12 Calibrate the hint floor on the replay set before ship: measure the false-hint rate across floors and record the chosen value in design D6 (test-plan #M3, test-plan: manual-only).
 - [x] 6.13 Add the `skills/hint.ts` row in `CM/skills/AGENTS.md` and update the `injection.ts` row in `CM/AGENTS.md`. Verify both rows mention the hint item kind.
-- [ ] 6.14 Delegate to DocScribe: promote durable decision D3 (persisted `before_agent_start` hint, one message per user run in every kernel state, the accepted guard-order leak) into `docs/context-manager.md`. Verify the subsection names D3 and the leak.
+- [x] 6.14 Delegate to DocScribe: promote durable decision D3 (persisted `before_agent_start` hint, one message per user run in every kernel state, the accepted guard-order leak) into `docs/context-manager.md`. Verify the subsection names D3 and the leak.
 
 ## 7. Status and logging
 
@@ -164,7 +164,7 @@ Blocked by: 9
 
 Blocked by: 10
 
-- [ ] 11.1 Update `packages/docs-site/src/content/docs/mobile-sharing-settings/settings-pi-library.mdx` with the Skill search section (what search-only skills does, the trade-off, pins, hint, scope and precedence). Add or update its capture target with `covers` ids so frames are re-recorded via `capture`/`capture:try` into `packages/docs-site/frames/`; delegate the `docs/user-features.md` bullet to DocScribe and map it in `packages/docs-site/src/user-features-map.json`. Verify `pnpm --filter ./packages/docs-site build`, `check-frames` and `check-inventory` pass.
+- [x] 11.1 Update `packages/docs-site/src/content/docs/mobile-sharing-settings/settings-pi-library.mdx` with the Skill search section (what search-only skills does, the trade-off, pins, hint, scope and precedence). Add or update its capture target with `covers` ids so frames are re-recorded via `capture`/`capture:try` into `packages/docs-site/frames/`; delegate the `docs/user-features.md` bullet to DocScribe and map it in `packages/docs-site/src/user-features-map.json`. Verify `pnpm --filter ./packages/docs-site build`, `check-frames` and `check-inventory` pass. (Done without a new frame: the docker capture harness crash-looped, so the section is covered by the existing `settings-library` target; re-record it with a full `capture` run.)
 
 ## 12. End-to-end verification
 
