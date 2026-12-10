@@ -130,7 +130,7 @@ export function applyFocusOps(stored: FocusProfile | undefined, ops: readonly Fo
 }
 
 /** Same sections and the same effective list mode (an unset mode falls back to the saved one). */
-export function sameProfile(a: FocusProfile, b: FocusProfile, configuredListMode: FolderListMode): boolean {
+function sameProfile(a: FocusProfile, b: FocusProfile, configuredListMode: FolderListMode): boolean {
   const sa = a.sections ?? {};
   const sb = b.sections ?? {};
   const ka = Object.keys(sa);

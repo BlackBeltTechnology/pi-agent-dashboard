@@ -71,7 +71,7 @@ type Mode = "form" | "json";
 const stripBom = (s: string): string => (s.charCodeAt(0) === 0xfeff ? s.slice(1) : s);
 
 /** What the dashboard default would write to pi (mirrors the server's D1 rules). */
-export function deriveMirror(d: { defaultModel?: string; defaultThinkingLevel?: string }): {
+function deriveMirror(d: { defaultModel?: string; defaultThinkingLevel?: string }): {
   provider?: string;
   model?: string;
   level?: string;

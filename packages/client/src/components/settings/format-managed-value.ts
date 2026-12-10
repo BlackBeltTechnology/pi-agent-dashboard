@@ -9,7 +9,7 @@
 import { truncatePathMiddle } from "../../lib/util/truncate-path.js";
 
 /** Longest path shown whole, after `~` substitution. */
-export const MANAGED_PATH_MAX = 60;
+const MANAGED_PATH_MAX = 60;
 
 export interface ManagedEntry {
   label: string;

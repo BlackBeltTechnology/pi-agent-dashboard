@@ -95,7 +95,7 @@ function keySourceOf(
 }
 
 /** Type of the credential auth.json holds for an id (`oauth` / `api_key`); never the credential. */
-export function storedCredentialType(auth: Record<string, unknown>, id: string): PackageProviderAuthKind | undefined {
+function storedCredentialType(auth: Record<string, unknown>, id: string): PackageProviderAuthKind | undefined {
   if (!Object.prototype.hasOwnProperty.call(auth, id)) return undefined;
   const type = (auth[id] as { type?: unknown } | null)?.type;
   return type === "oauth" || type === "api_key" ? type : undefined;
@@ -105,7 +105,7 @@ export function storedCredentialType(auth: Record<string, unknown>, id: string):
  * Auth methods with a login the runtime offers for a provider: `oauth` then `api_key`, each
  * only when its `login` is a function. Reusable by the sign-in route to validate a requested method.
  */
-export function authMethods(provider: { auth?: unknown } | undefined): PackageProviderAuthMethod[] {
+function authMethods(provider: { auth?: unknown } | undefined): PackageProviderAuthMethod[] {
   const auth = provider?.auth as Record<string, { name?: unknown; login?: unknown } | undefined> | undefined;
   const out: PackageProviderAuthMethod[] = [];
   for (const [field, kind, fallback] of [
