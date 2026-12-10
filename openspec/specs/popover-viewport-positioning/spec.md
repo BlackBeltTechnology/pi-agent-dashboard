@@ -43,7 +43,8 @@ bounds: it expands to fit its content, is never shorter than the floor, and
 never exceeds the available space — with content scrolling inside the popover
 when it would exceed `maxHeight`.
 
-A consumer that applies only `maxHeight` silently loses its floor, so the
+A surface whose Floor cell reads "n/a" applies no floor by design. Any other
+consumer that applies only `maxHeight` silently loses its floor, so the
 complete set of consumer surfaces SHALL be enumerated — **10 surfaces resolving to
 9 hook call sites** (the launch-dialog row re-mounts two existing call sites
 rather than adding a new one):
@@ -57,7 +58,7 @@ rather than adding a new one):
 | 5 | `CommandInput` composer dropdown | own | 260 (filterable list) |
 | 6 | `CommandInput` attach (＋) menu (also the toolbar's fold host: delivery states and folded controls below 420 px) | own | 120 default |
 | 7 | `WorktreeActionsMenu` | own | 120 default |
-| 8 | `PackageRow` | own | 120 default |
+| 8 | `PackageRow` | own | n/a — a short action menu sized to its items; applies `maxHeight` only (no floor) |
 | 9 | OpenSpec launch-dialog run-config row ("Runs with") | re-mounts #1 + #2 | inherited from #1/#2 |
 | 10 | `CommandInput` delivery (`Steer ▾`) menu | own | n/a — horizontal axis only, applies no height bound (two fixed items) |
 
@@ -156,7 +157,7 @@ attached only while the popover is open.
   scroll extent
 
 #### Scenario: Short content is raised to the readable floor
-- **GIVEN** an open popover whose natural content height is below the configured
+- **GIVEN** an open popover of a surface that applies a floor, whose natural content height is below the configured
   floor, in a direction with more available space than the floor
 - **WHEN** it renders
 - **THEN** its rendered height equals the floor rather than the shorter content
@@ -248,3 +249,8 @@ attached only while the popover is open.
 - **GIVEN** a popover whose `open` state is false
 - **WHEN** the viewport is resized or scrolled
 - **THEN** the hook performs no measurement and attaches no resize/scroll listeners
+
+#### Scenario: Add-on row menu has no floor
+- **GIVEN** an Add-ons row whose ⋮ menu holds three items, opened with room below
+- **WHEN** the menu renders
+- **THEN** its height SHALL equal its content height, with no empty area below the last item

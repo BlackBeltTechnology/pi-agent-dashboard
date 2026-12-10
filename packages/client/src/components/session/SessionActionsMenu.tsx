@@ -48,6 +48,8 @@ interface Props {
   onOpenChange: (open: boolean, request?: SessionMenuOpenRequest) => void;
   /** Detached per-card container holding the action-bar slot output (D7). */
   pluginContainer?: HTMLElement | null;
+  /** Settings-preview outline ids (`actionbar-*`, space-separated) the trigger stands for. */
+  cardPart?: string;
 }
 
 function focusRegion(): void {
@@ -55,7 +57,7 @@ function focusRegion(): void {
   region?.focus({ preventScroll: true });
 }
 
-export function SessionActionsMenu({ session, groups, ctx, open, source, point, opener, cardRef, onOpenChange, pluginContainer }: Props) {
+export function SessionActionsMenu({ session, groups, ctx, open, source, point, opener, cardRef, onOpenChange, pluginContainer, cardPart }: Props) {
   const triggerRef = React.useRef<HTMLButtonElement>(null);
   const panelRef = React.useRef<HTMLDivElement>(null);
   const label = i18nT("sessionMenu.sessionActions", undefined, "Session actions");
@@ -96,6 +98,7 @@ export function SessionActionsMenu({ session, groups, ctx, open, source, point, 
         aria-label={label}
         title={label}
         data-testid={`session-actions-trigger-${session.id}`}
+        data-card-part={cardPart}
         onPointerEnter={prefetchSessionActionsPanel}
         onFocus={prefetchSessionActionsPanel}
         onClick={(e) => {

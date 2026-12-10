@@ -11,6 +11,7 @@ import { PageHeader, SCROLL_FADE_STYLE } from "./kit/index.js";
 import { PluginSettingsPage } from "./PluginSettingsPage.js";
 import { SETTINGS_PAGE_COMPONENTS } from "./pages/page-components.js";
 import { PageActionsSlot, SettingsPageProvider } from "./pages/page-context.js";
+import { SessionCardsDraftProvider } from "./pages/SessionCardsDraftProvider.js";
 import { findSettingsPage, groupOfPage } from "./pages/registry.js";
 import { changedSearchKeys } from "./search/changed-keys.js";
 import { SearchGuardDialog } from "./search/SearchGuardDialog.js";
@@ -222,7 +223,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
           {pageDef?.fullBleed ? (
             body
           ) : (
-            <div ref={c.settingsPaneRef} style={isPhone ? undefined : SCROLL_FADE_STYLE} className="flex-1 min-h-0 overflow-y-auto">
+            <div ref={c.settingsPaneRef} style={isPhone ? undefined : SCROLL_FADE_STYLE} className="flex-1 min-h-0 overflow-y-auto settings-scroll">
               {/* Desktop column widens with the viewport-sized window; phone keeps 760 so 761–767 px phones
                   are unchanged. See change: settings-window-viewport-size. */}
               <div className={`w-full ${isPhone ? "max-w-[760px]" : "max-w-[880px]"} px-8 pt-5 pb-14 [overflow-wrap:anywhere]`}>
@@ -256,6 +257,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
 
   return (
     <SettingsDraftProvider registry={c.draftRegistry}>
+      <SessionCardsDraftProvider>
       <SettingsPageProvider value={c}>
         {/* `min-h-0`, not `h-full`: the flush Dialog panel is a max-h-capped flex column with no
             definite height, so `h-full` resolves to `auto` and this root grows to content (clipping,
@@ -292,15 +294,17 @@ export function SettingsPanel(props: SettingsPanelProps) {
                   >
                     <Icon path={mdiArrowLeft} size={0.8} />
                   </button>
-                  <h1 className="text-lg font-bold text-[var(--text-primary)]">{t("common.settings", undefined, "Settings")}</h1>
-                  {groupLabel && (
-                    <nav aria-label={t("settings.breadcrumb", undefined, "Breadcrumb")} data-testid="settings-breadcrumb" className="flex items-center gap-1 text-[13px] text-[var(--text-secondary)]">
-                      <span aria-hidden>›</span>
-                      {groupLabel}
-                      <span aria-hidden>›</span>
-                      <span className="text-[var(--text-primary)] font-semibold">{pageTitle}</span>
-                    </nav>
-                  )}
+                  <div className="flex items-baseline gap-1.5">
+                    <h1 className="text-lg font-bold text-[var(--text-primary)]">{t("common.settings", undefined, "Settings")}</h1>
+                    {groupLabel && (
+                      <nav aria-label={t("settings.breadcrumb", undefined, "Breadcrumb")} data-testid="settings-breadcrumb" className="flex items-baseline gap-1.5 text-[13px] text-[var(--text-secondary)]">
+                        <span aria-hidden>›</span>
+                        {groupLabel}
+                        <span aria-hidden>›</span>
+                        <span className="text-[var(--text-primary)] font-semibold">{pageTitle}</span>
+                      </nav>
+                    )}
+                  </div>
                   <span className="ml-auto flex items-center">
                     {restartPill && (
                       <span
@@ -405,6 +409,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
           />
         )}
       </SettingsPageProvider>
+      </SessionCardsDraftProvider>
     </SettingsDraftProvider>
   );
 }

@@ -92,6 +92,13 @@ describe("DirectorySettings", () => {
     expect(screen.queryByText("Directory Settings")).toBeNull();
   });
 
+  // settings-fixes-r2 D12 (E40): themed thin scrollbars on the Folder rail and content scroller.
+  it("E40: the Folder rail and content scroller carry settings-scroll", () => {
+    renderAt("add-ons");
+    expect(screen.getByTestId("directory-settings-nav").parentElement?.className).toContain("settings-scroll");
+    expect(screen.getByTestId("directory-settings-content").className).toContain("settings-scroll");
+  });
+
   // The permanent YOLO bar is retired: Stop asking lives on Folder access with the folder fixed
   // (19.94). See change: redesign-settings-ux-and-onboarding (task 13.4).
   it("AE94: no Stop asking bar on any folder page", () => {

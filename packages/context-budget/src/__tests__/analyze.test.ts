@@ -33,6 +33,16 @@ describe("analyzePayload", () => {
     expect(b.toolsBytes).toBeGreaterThan(0);
   });
 
+  it("measures the pinned <skills> section as the skills catalogue when no <available_skills> block exists (E60)", () => {
+    const pinned = "<skills>\nThis session has 190 skills. Call `skill_search`.\nPinned skills:\n- ship-it: ship (/s/ship-it/SKILL.md)\n</skills>";
+    const system = ["Base prompt text.", pinned, "<project_context>AGENTS</project_context>"].join("\n");
+    const b = analyzePayload(payload({ system }));
+    const block = b.systemBlocks.find((x) => x.label === "skills-catalogue");
+    expect(block?.bytes).toBe(Buffer.byteLength(pinned));
+    expect(block?.bytes).toBeGreaterThan(0);
+    expect(b.systemBlocks.reduce((sum, x) => sum + x.bytes, 0)).toBe(b.systemBytes);
+  });
+
   it("attributes system-prompt blocks and leaves the remainder as 'other'", () => {
     const system = [
       "Base prompt text.",

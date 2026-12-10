@@ -1,0 +1,3 @@
+# frame-policy-routes.ts — index
+
+`registerFramePolicyRoutes(fastify,{networkGuard,corsOpts,ownOrigins,ownPorts,principalOf?,probe?})` — `POST /api/web/frame-policy {origin}` → `{verdict}` only (tier `control`). Requires an own browser `Origin` (loopback on own port or `ownOrigins`) else 400; 30/min/principal (429), ≤2 in flight/principal (429), ≤8 in flight (503), one `LookupGate` per registration, LRU 500/10 min keyed (principal, target, dashboard origin), `undetermined` never cached; logs host (ineligible: salted hash). Probe in `lib/frame-policy-probe.ts`. See change: rich-chat-links (D12).

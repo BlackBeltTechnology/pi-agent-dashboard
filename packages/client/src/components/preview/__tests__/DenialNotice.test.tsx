@@ -86,7 +86,7 @@ describe("#E33 outcomes are distinct", () => {
       texts.set(text, outcome);
       unmount();
     }
-    expect(texts.size).toBe(14);
+    expect(texts.size).toBe(15);
     const byOutcome = new Map([...texts].map(([text, o]) => [o, text]));
     expect(byOutcome.get("off")).not.toBe(byOutcome.get("not-enforced"));
     expect(byOutcome.get("busy")).not.toBe(byOutcome.get("throttled"));

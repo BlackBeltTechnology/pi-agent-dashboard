@@ -36,7 +36,7 @@ test.describe("remote access page (harness defaults)", () => {
     // Settings is itself the one dialog; the retired Remote access dialog must not open on top of it.
     await expect(page.getByRole("dialog")).toHaveCount(1);
     await expect(page.getByRole("dialog").getByTestId("remote-access-card-public-steps")).toBeVisible();
-    await page.getByTestId("remote-access-card-public-collapse").click();
+    await page.getByTestId("remote-access-card-public-toggle").click();
     await expect(page.getByTestId("remote-access-card-public-steps")).toHaveCount(0);
 
     await expect(page.getByTestId("remote-devices")).toBeVisible();

@@ -370,7 +370,7 @@ Welcome SHALL never be done and SHALL never gate resume. Each other step SHALL b
 - **THEN** the start page SHALL show setup again at the first required step not done
 
 ### Requirement: Get started in the Settings rail
-While setup is unfinished, the Settings rail and the phone Settings list (never Folder settings) SHALL show "Get started" with a "<k> of 3" pill; k counts done steps among Connect a model, Default model and Project folder, for every preset. It SHALL close Settings and open the start page at the next unfinished step, with progress kept. There SHALL be no separate "Continue setup" page. Get started SHALL disappear once setup is finished.
+While setup is unfinished and not skipped on this device, the Settings rail and the phone Settings list (never Folder settings) SHALL show "Get started" with a "<k> of 3" pill; k counts done steps among Connect a model, Default model and Project folder, for every preset. It SHALL close Settings and open the start page at the next unfinished step, with progress kept. There SHALL be no separate "Continue setup" page. While setup is skipped on this device, the same slot SHALL show "Run setup again", which SHALL clear the stored skip and open the setup at the next unfinished step. Neither entry SHALL show once setup is finished.
 
 #### Scenario: Resume from Settings
 - **GIVEN** "Only this computer" is saved and Connect a model is done
@@ -382,9 +382,15 @@ While setup is unfinished, the Settings rail and the phone Settings list (never 
 - **GIVEN** "This computer and my phone" is saved and Connect a model is done
 - **THEN** the rail SHALL show "Get started 1 of 3" (the six indicator steps do not change the count)
 
+#### Scenario: Run setup again after a skip
+- **GIVEN** setup is unfinished and was skipped on this device
+- **WHEN** the user activates "Run setup again" in the Settings rail or the phone Settings list
+- **THEN** the stored skip SHALL be cleared and the setup SHALL open at the next unfinished step
+- **AND** a later reload SHALL show the setup on the start page again
+
 #### Scenario: Hidden when done
 - **GIVEN** Connect a model, Default model and Project folder are done
-- **THEN** the rail SHALL NOT show Get started and the start page SHALL NOT show setup
+- **THEN** the rail SHALL show neither Get started nor Run setup again and the start page SHALL NOT show setup
 
 ### Requirement: First chat with a rejected key points to Providers
 When a chat request fails because the provider rejected the key (HTTP 401), the chat SHALL show a notice "This key was rejected" with a "Fix in Providers" action that opens Settings › Models › Providers, instead of the raw error body.

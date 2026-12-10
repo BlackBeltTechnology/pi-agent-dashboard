@@ -9,7 +9,8 @@ import { PhoneStep } from "./PhoneStep.js";
 import { ProviderStep } from "./ProviderStep.js";
 import { ReadyStep } from "./ReadyStep.js";
 import { SetupIndicator } from "./SetupIndicator.js";
-import { buildStepPlan, nextSetupStep, type SetupStepId } from "./setup-model.js";
+import { openingStep, readSetupMemory, writeSetupMemory } from "./setup-memory.js";
+import { buildStepPlan, type SetupStepId } from "./setup-model.js";
 import { QUIET_BTN } from "./setup-ui.js";
 import type { SetupState } from "./useSetupState.js";
 import { useTunnelActive } from "./useTunnelActive.js";
@@ -32,7 +33,7 @@ async function restartServer(): Promise<void> {
 
 /**
  * The first-run setup: one column, one step at a time, resumable. All step state is derived live from
- * existing state (nothing persisted). Rendered by the start page and at `/setup`.
+ * existing state; only skips + the last step are remembered per device (`setup-memory`, D18 settings-fixes-r2). Rendered by the start page and at `/setup`.
  * See change: redesign-settings-ux-and-onboarding (tasks 17.1-17.6; design A5).
  */
 export function SetupFlow({ state, initialStep, navigate }: {
@@ -45,7 +46,7 @@ export function SetupFlow({ state, initialStep, navigate }: {
   const { done, config } = state;
   const [step, setStep] = useState<SetupStepId | null>(null);
   const [preset, setPreset] = useState<PresetId>("local");
-  const [providerSkipped, setProviderSkipped] = useState(false);
+  const [providerSkipped, setProviderSkipped] = useState(() => readSetupMemory().providerSkipped);
   const [restart, setRestart] = useState<Restart>("none");
   const [signInNotice, setSignInNotice] = useState(false);
   const [pairedLabel, setPairedLabel] = useState<string | null>(null);
@@ -57,8 +58,19 @@ export function SetupFlow({ state, initialStep, navigate }: {
   useEffect(() => {
     if (step !== null || state.loading || !config) return;
     setPreset(presetFromConfig(config));
-    setStep(initialStep ?? nextSetupStep(done));
+    setStep(initialStep ?? openingStep(done, readSetupMemory()));
   }, [step, state.loading, config, done, initialStep]);
+
+  // Remember where the user is; a done provider step clears its skip (derived state wins).
+  useEffect(() => {
+    if (step !== null) writeSetupMemory({ lastStep: step });
+  }, [step]);
+  useEffect(() => {
+    if (done.provider && providerSkipped) {
+      setProviderSkipped(false);
+      writeSetupMemory({ providerSkipped: false });
+    }
+  }, [done.provider, providerSkipped]);
 
   const onPaired = useCallback((label: string) => setPairedLabel(label), []);
 
@@ -132,7 +144,7 @@ export function SetupFlow({ state, initialStep, navigate }: {
         anywhere={preset === "anywhere"}
         tunnelOn={tunnelOn}
         awaitingRestart={restart === "restarting"}
-        onPairLater={() => go("ready")}
+        onPairLater={() => { writeSetupMemory({ phoneSkipped: true }); go("ready"); }}
         onPaired={onPaired}
       />
     ),
@@ -162,7 +174,7 @@ export function SetupFlow({ state, initialStep, navigate }: {
               type="button"
               className={QUIET_BTN}
               data-testid="setup-skip"
-              onClick={() => { setProviderSkipped(true); go("folder"); }}
+              onClick={() => { setProviderSkipped(true); writeSetupMemory({ providerSkipped: true }); go("folder"); }}
             >
               Skip for now
             </button>

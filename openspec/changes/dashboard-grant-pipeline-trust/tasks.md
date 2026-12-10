@@ -1,0 +1,99 @@
+## 1. Pipeline trust core and CLI
+
+- [ ] 1.1 Add `src/trust-core.ts` in `packages/openspec-pipeline` re-exporting `resolveConfigIn` (root = `cwd` or nearest enclosing `.git` checkout root), `describeTrusted`, `findMainRootAsync` (async `execFile`, 5 s, fail closed `git_unavailable`), `isTrusted`, `recordTrust`, `trustFilePath`; add `exports` `"./trust-core.js": "./src/trust-core.ts"` and `"./package.json"`, keeping `bin`
+- [ ] 1.2 Make `recordTrust` atomic: re-read, unique temp `.<name>.<pid>.<rand>.tmp` (0600), `rename` with 3×50 ms EPERM/EBUSY retry, write through the realpath of a symlinked file
+- [ ] 1.3 Extend `src/ports.ts` `readDashboardFileConfig` to read `bindHost`; vendor `httpProofHeaders`, `canonicalBinding`, `localDialHost` from `packages/shared/src/local-credential-proof.ts` into `src/vendored/` and add it to `scripts/sync-vendored.mjs`
+- [ ] 1.4 Implement `trust --request` in `src/trust.ts`: no config value read; host `PI_DASHBOARD_HOST` → `bindHost` → default, dial `localDialHost`, local-proof header; POST create with `{ cwd, commandsHash, trustFile }`; poll `isTrusted` + `GET /api/pipeline-trust/requests/:id` every 2 s; exit 0 only when trusted, 4 on refusal / terminal state / 404 / 3 connection errors / 11 min; fallback text names `trust --grant`; usage and help text updated
+- [ ] 1.5 Test (L1, `packages/openspec-pipeline/src/__tests__/trust-request.test.ts`, exemplar `packages/openspec-pipeline/src/__tests__/openspec-deps-gate.test.ts`; seam: the `trust --request` CLI): config `dashboard.url = "http://evil.test"`, fetch spy · run `trust --request` · no fetch to evil.test, dial host is the address literal (test-plan #E24)
+- [ ] 1.6 Test (L1, `packages/openspec-pipeline/src/__tests__/trust-request.test.ts`, exemplar `openspec-deps-gate.test.ts`; seam: CLI): `PI_DASHBOARD_HOST` set/unset × `bindHost` `::1`/absent · run · dial host = env, else `[::1]`, else `127.0.0.1`, proof header present (test-plan #E25)
+- [ ] 1.7 Test (L1, `packages/openspec-pipeline/src/__tests__/trust-request.test.ts`, exemplar `openspec-deps-gate.test.ts`; seam: CLI): mocked dashboard sequences pending→trusted / denied / expired / superseded / 404 / no token / 11 min fake clock · run · exit 0 only for trusted, else 4 naming `trust --grant` (test-plan #E26)
+- [ ] 1.8 Test (L1, `packages/openspec-pipeline/src/__tests__/trust-request.test.ts`, exemplar `openspec-deps-gate.test.ts`; seam: CLI): server answers `other_trust_file` · run · exit 4, server pending count unchanged (test-plan #E27)
+- [ ] 1.9 Test (L1, `packages/openspec-pipeline/src/__tests__/trust-request.test.ts`, exemplar `openspec-deps-gate.test.ts`; seam: CLI): dashboard stops after create (connection refused) · wait loop · exit 4 after the 3rd consecutive error (test-plan #X2)
+- [ ] 1.10 Test (L1, `packages/openspec-pipeline/src/__tests__/trust-request.test.ts`, exemplar `openspec-deps-gate.test.ts`; seam: CLI): registry dropped by restart · poll · 404 → exit 4 (test-plan #X3)
+- [ ] 1.11 Test (L1, `packages/openspec-pipeline/src/__tests__/trust.test.ts`, exemplar same file; seam: CLI): non-TTY stdin · `trust --grant` · exit 4, file unchanged (test-plan #E28)
+- [ ] 1.12 Test (L1, `packages/openspec-pipeline/src/__tests__/trust-core.test.ts`, exemplar `packages/openspec-pipeline/src/__tests__/trust.test.ts`; seam: trust-core export): writer throws between temp write and rename · `loadTrust` · previous map intact, temp names unique per write (test-plan #X4)
+- [ ] 1.13 Test (L1, `packages/openspec-pipeline/src/__tests__/trust-core.test.ts`, exemplar `trust.test.ts`; seam: trust-core export): `rename` throws EPERM twice then succeeds; then 4 times · `recordTrust` · succeeds on the 3rd try; 4th consecutive EPERM rejects (test-plan #X5)
+- [ ] 1.14 Test (L1, `packages/openspec-pipeline/src/__tests__/trust-core.test.ts`, exemplar `trust.test.ts`; seam: trust-core export): import `@blackbelt-technology/pi-dashboard-openspec-pipeline/trust-core.js` · call `findMainRootAsync` with a git stub that hangs · resolves the source module; rejects `git_unavailable` with no fallback (test-plan #E35)
+- [ ] 1.15 Test (L1, `packages/openspec-pipeline/src/__tests__/vendored-drift.test.ts`, exemplar same file; seam: vendored drift): vendored proof helpers and the Electron writer copy · drift check · byte-equal to sources after the header line (test-plan #E36)
+
+## 2. Server registry and routes
+
+- [ ] 2.1 Add `@blackbelt-technology/pi-dashboard-openspec-pipeline` as a workspace dependency of `packages/server`
+- [ ] 2.2 Add `packages/server/src/access/pipeline-trust-registry.ts`: shared create path (admit → bounded resolve → mainRoot fail-closed → hash/lines), refusals, ladder (prompting toggle for HTTP only; approver = operator socket or live Electron boot parent), keys `projectRoot+hash` with supersede, HTTP 2 slots + rate limit 3/10 min, human 2 slots, TTL 10 min, terminal states kept 10 min, 2 s `isTrusted` observer, first-transition-wins; log create/settle/refusal with reason
+- [ ] 2.3 Add `packages/server/src/routes/pipeline-trust-routes.ts`: `POST /api/pipeline-trust/requests`, `GET /api/pipeline-trust/requests/:id` (`{ state }`), `GET /api/pipeline-trust/status`, `GET /api/pipeline-trust/native/pending`, `POST /api/pipeline-trust/requests/:id/native-result` (in-handler verified loopback proof, no forwarding headers); register in `server.ts`; add entries to `route-tiers.ts` and `http-road-classification.ts`
+- [ ] 2.4 Compute `nativeOnly` from `PI_DASHBOARD_ELECTRON_INSTANCE` + `computeBootParentAlive()` and expose it in the request payload
+- [ ] 2.5 Test (L1, `packages/server/src/access/__tests__/pipeline-trust-registry.test.ts`, exemplar `packages/server/src/access/__tests__/provisioning.test.ts`; seam: `PipelineTrustRegistry`): pending A (R,H1) · create R+H1 then R+H2 · same id first; then A `superseded`, B pending (test-plan #E8)
+- [ ] 2.6 Test (L1, `pipeline-trust-registry.test.ts`, exemplar `provisioning.test.ts`; seam: registry): 1–3 HTTP creates for distinct roots · create · 3rd refused slots-full (test-plan #E9)
+- [ ] 2.7 Test (L1, `pipeline-trust-registry.test.ts`, exemplar `provisioning.test.ts`; seam: registry): same root, fake clock · 4 HTTP creates within 10 min · 4th refused; accepted at 10 min + 1 ms (test-plan #E10)
+- [ ] 2.8 Test (L1, `pipeline-trust-registry.test.ts`, exemplar `provisioning.test.ts`; seam: registry): HTTP slots full · 3 human opens · 2 open, 3rd refused, HTTP usage unchanged (test-plan #E11)
+- [ ] 2.9 Test (L1, `pipeline-trust-registry.test.ts`, exemplar `provisioning.test.ts`; seam: registry): pending, fake clock · approve at 9:59.999 / 10:00.001 · first approved; second `expired`, file unchanged (test-plan #E12)
+- [ ] 2.10 Test (L1, `pipeline-trust-registry.test.ts`, exemplar `provisioning.test.ts`; seam: registry): request denied / expired / superseded · late approve · refused, state unchanged (test-plan #E17)
+- [ ] 2.11 Test (L1, `pipeline-trust-registry.test.ts`, exemplar `provisioning.test.ts`; seam: registry): kill switch / host gate `report` / no approver / prompting disabled × HTTP vs WS · create · reason returned; prompting-disabled refuses only HTTP (test-plan #E7)
+- [ ] 2.12 Test (L1, `pipeline-trust-registry.test.ts`, exemplar `provisioning.test.ts`; seam: registry): pending, trust written directly by `recordTrust` · advance 2 s · `approved`, `pipeline_trust_state` emitted (test-plan #X1)
+- [ ] 2.13 Test (L1, `pipeline-trust-registry.test.ts`, exemplar `provisioning.test.ts`; seam: registry): env set/unset × boot parent alive true/false · approve from capability socket · `native_only` only for set+alive (test-plan #E19)
+- [ ] 2.14 Test (L1, `packages/server/src/__tests__/pipeline-trust-routes.test.ts`, exemplar `packages/server/src/__tests__/access-provision-routes.test.ts`; seam: `/api/pipeline-trust/*` routes): untrusted `verify.test = "npm test"`, body adds `lines`/`reason` · POST create · payload has disk line, no injected text (test-plan #E1)
+- [ ] 2.15 Test (L1, `pipeline-trust-routes.test.ts`, exemplar `access-provision-routes.test.ts`; seam: routes): linked worktree with an edited config · create with worktree `cwd` · worktree hash; approval key under `mainRoot` (test-plan #E2)
+- [ ] 2.16 Test (L1, `pipeline-trust-routes.test.ts`, exemplar `access-provision-routes.test.ts`; seam: routes): admitted non-git `/tmp/a/b`, config only at `/tmp/a` · create · `no_config`, pending 0 (test-plan #E3)
+- [ ] 2.17 Test (L1, `pipeline-trust-routes.test.ts`, exemplar `access-provision-routes.test.ts`; seam: routes): repo config at root, `cwd = <repo>/packages/x` · create · `projectRoot` = repo root (test-plan #E4)
+- [ ] 2.18 Test (L1, `pipeline-trust-routes.test.ts`, exemplar `access-provision-routes.test.ts`; seam: routes): other trustFile / hash mismatch / already trusted / no config / invalid config / git timeout · create · matching codes, no request, no broadcast (test-plan #E5)
+- [ ] 2.19 Test (L1, `pipeline-trust-routes.test.ts`, exemplar `access-provision-routes.test.ts`; seam: routes): HOME via symlink · create with symlinked `trustFile` · accepted (test-plan #E6)
+- [ ] 2.20 Test (L1, `pipeline-trust-routes.test.ts`, exemplar `access-provision-routes.test.ts`; seam: routes): registered route table · enumerate `/api/pipeline-trust/*` · only `native-result` takes a decision and it cannot approve an untrusted hash (test-plan #E15)
+- [ ] 2.21 Test (L1, `pipeline-trust-routes.test.ts`, exemplar `access-provision-routes.test.ts`; seam: routes): loopback+proof / no proof / bearer / OAuth / trusted-network / forwarded header · native routes · only the first admitted (test-plan #E20)
+- [ ] 2.22 Test (L1, `pipeline-trust-routes.test.ts`, exemplar `access-provision-routes.test.ts`; seam: routes): pending, untrusted vs trusted hash · `native-result trusted` · stays pending vs `approved` (test-plan #E21)
+- [ ] 2.23 Test (L1, `pipeline-trust-routes.test.ts`, exemplar `access-provision-routes.test.ts`; seam: routes): folders with no / invalid / untrusted / trusted config · `GET status` · expected flags, spawn spy count 0 (test-plan #E22)
+- [ ] 2.24 Test (L1, `pipeline-trust-routes.test.ts`, exemplar `access-provision-routes.test.ts`; seam: routes): unadmitted / indeterminate `cwd` · status · refused / 503 `cwd-admission-unavailable`, admission released (test-plan #E23)
+- [ ] 2.25 Test (L1, `pipeline-trust-routes.test.ts`, exemplar `access-provision-routes.test.ts`; seam: routes): admission throws / indeterminate · HTTP create · 503, token released (test-plan #X7)
+- [ ] 2.26 Test (L1, `pipeline-trust-routes.test.ts`, exemplar `access-provision-routes.test.ts`; seam: routes): approved request · `trust --check` in main checkout and same-config worktree · both exit 0 (test-plan #E18)
+- [ ] 2.27 Test (L1, `pipeline-trust-routes.test.ts`, exemplar `access-provision-routes.test.ts`; seam: routes): git stub sleeping 30 s, 5 parallel status calls · status + concurrent `/api/health` · each `git_unavailable` ≤ 5.5 s, health ≤ 100 ms (test-plan #P1)
+
+## 3. WebSocket protocol
+
+- [ ] 3.1 Add `pipeline_trust_open`, `pipeline_trust_response`, `pipeline_trust_request`, `pipeline_trust_state`, `pipeline_trust_reply` to `packages/shared/src/browser-protocol.ts`; tiers in `ws-message-tiers.ts`; classification in `ws-road-classification.ts`, `ws-message-scope.ts`, and `frameClassOf` (`state`)
+- [ ] 3.2 Gateway handlers in `packages/server/src/pairing/browser-gateway.ts`: accept only `holdsLiveCapability` + operate; admission on open (WS reply code on refusal); approve order pending → ladder → `nativeOnly` → phrase → re-admit + re-resolve → `recordTrust`; broadcast only to capability operate sockets; pending snapshot on capability issue
+- [ ] 3.3 Test (L1, `packages/server/src/__tests__/browser-gateway-pipeline-trust.test.ts`, exemplar `packages/server/src/__tests__/browser-gateway-grant-channel.test.ts`; seam: gateway WS handlers): capability+operate / no capability / capability+observe sockets · approve with correct phrase · only the first records; others dropped, counter +1 (test-plan #E13)
+- [ ] 3.4 Test (L1, `browser-gateway-pipeline-trust.test.ts`, exemplar `browser-gateway-grant-channel.test.ts`; seam: gateway): phrases `trust 6af9130` / `trust 6af91300` / `trust 6af913000` / `Trust 6af91300` / empty · approve · only exact records; others reply `phrase` (test-plan #E14)
+- [ ] 3.5 Test (L1, `browser-gateway-pipeline-trust.test.ts`, exemplar `browser-gateway-grant-channel.test.ts`; seam: gateway): config edited after create · approve · reply `hash_mismatch`, file unchanged (test-plan #E16)
+- [ ] 3.6 Test (L1, `browser-gateway-pipeline-trust.test.ts`, exemplar `browser-gateway-grant-channel.test.ts`; seam: gateway): pending request, socket reconnects and is issued a capability · capability issue · snapshot sent to that socket only (test-plan #F5)
+- [ ] 3.7 Test (L1, `browser-gateway-pipeline-trust.test.ts`, exemplar `browser-gateway-grant-channel.test.ts`; seam: gateway): admission throws / indeterminate · WS open · reply code, token released (test-plan #X8)
+
+## 4. Client
+
+- [ ] 4.1 Add `PipelineTrustDialog` (project, full hash, every line, typed phrase, Deny/Escape/close = deny, `nativeOnly` state, refusal notices, Copy command) mounted beside the grant prompt host; close on `pipeline_trust_state`
+- [ ] 4.2 Add the "Pipeline config untrusted · Review & trust" line to the OpenSpec settings Folders list (`OpenSpecProfileSection.tsx`) from `GET /api/pipeline-trust/status`; the button sends `pipeline_trust_open`
+- [ ] 4.3 Test (L1, `packages/client/src/components/access-grant/__tests__/PipelineTrustDialog.test.tsx`, exemplar `packages/client/src/components/access-grant/__tests__/ProvisionPromptDialog.test.tsx`; seam: client RTL; remapped: L1 glob lists `*.test.ts`, client RTL tests are `*.test.tsx`): hash `6af91300…` · type `trust 6af9130` then `0`, then Deny / Escape / close · Trust disabled then enabled; each close path sends deny (test-plan #F1)
+- [ ] 4.4 Test (L1 remapped as 4.3, `PipelineTrustDialog.test.tsx`, exemplar `ProvisionPromptDialog.test.tsx`; seam: client RTL): `nativeOnly: true` · render · no input, no Trust, "Approve in the desktop app" (test-plan #F2)
+- [ ] 4.5 Test (L1 remapped as 4.3, `PipelineTrustDialog.test.tsx`, exemplar `ProvisionPromptDialog.test.tsx`; seam: client RTL): replies `hash_mismatch` / `expired` / `phrase` / `native_only` · receive · matching notice; mismatch offers Copy `openspec-pipeline trust --grant` (test-plan #F3)
+- [ ] 4.6 Test (L1 remapped as 4.3, `PipelineTrustDialog.test.tsx`, exemplar `ProvisionPromptDialog.test.tsx`; seam: client RTL): dialog for id X · `pipeline_trust_state approved` · dialog closes, folder row refetched trusted (test-plan #F4)
+- [ ] 4.7 Test (L3, `tests/e2e/pipeline-trust-settings.spec.ts`, exemplar `tests/e2e/folder-settings-addon-pages.spec.ts`; seam: client surface via harness): two folders, untrusted and trusted config · open Settings → OpenSpec · only the untrusted row shows the line; Review & trust opens the dialog (test-plan #F6)
+- [ ] 4.8 Manual: web dialog in dark and light themes and at phone width; long lines wrap, nothing clipped (test-plan: manual-only, #F8)
+
+## 5. Electron
+
+- [ ] 5.1 Add `"openspec-pipeline"` to `BUNDLED_WORKSPACE_PKGS` in `packages/electron/scripts/bundle-server.mjs` and strip `scripts.prepare` from bundled workspace manifests
+- [ ] 5.2 Add `packages/electron/src/lib/pipeline-trust-main.ts`: runs only for a launched (not attach) server; polls `native/pending` every 2 s with local proof; one approval per id; message box parented to the shown/re-created main window (project, full hash, 8 lines, "…and N more", Deny default/cancel, Show all, Trust); read-only Show all `BrowserWindow` (bundled static page, no preload, no IPC); one 120 s signal; on Trust re-read request state, then vendored `recordTrust`, then `native-result`; deny/timeout posts `denied`; vendored writer under `packages/electron/src/lib/vendored/` with drift entry
+- [ ] 5.3 Test (L1, `packages/electron/src/__tests__/pipeline-trust-main.test.ts`, exemplar `packages/electron/src/__tests__/update-dialogs.test.ts`; seam: Electron main module, injected dialog/BrowserWindow/fetch/timers): pending request · box → Show all → close → Trust · Show all has no preload and a `file:` page; box re-shown; `recordTrust` once after the state re-read (test-plan #E30)
+- [ ] 5.4 Test (L1, `pipeline-trust-main.test.ts`, exemplar `update-dialogs.test.ts`; seam: Electron main module): cancel id / Escape; 120 s with Show all open · approval · no write, `denied` posted, Show all closed (test-plan #E31)
+- [ ] 5.5 Test (L1, `pipeline-trust-main.test.ts`, exemplar `update-dialogs.test.ts`; seam: Electron main module): request expires / superseded / denied while the box is open · Trust · no write, no `trusted` result (test-plan #E32)
+- [ ] 5.6 Test (L1, `pipeline-trust-main.test.ts`, exemplar `update-dialogs.test.ts`; seam: Electron main module): same id in two polls · poll ×2 · `showMessageBox` called once (test-plan #E33)
+- [ ] 5.7 Test (L1, `pipeline-trust-main.test.ts`, exemplar `update-dialogs.test.ts`; seam: Electron main module): attach-mode launch · start module · no polling (test-plan #E34)
+- [ ] 5.8 Test (L1, `pipeline-trust-main.test.ts`, exemplar `update-dialogs.test.ts`; seam: Electron main module): launched server unreachable during poll · poll · no dialog, retried next poll, no throw (test-plan #X6)
+- [ ] 5.9 Test (L1, `packages/electron/src/__tests__/bundle-layout-static.test.ts`, exemplar same file; seam: `bundle-server.mjs`): fixture manifest with `scripts.prepare` · manifest rewrite step · `openspec-pipeline` included, `prepare` absent (test-plan #E37)
+- [ ] 5.10 Manual: macOS Electron app, 19-line config, agent runs `trust --request`; box shows project, full hash, 8 lines, "…and 11 more", Deny default; Show all readable and scrollable; Back returns to the box (test-plan: manual-only, #F7)
+
+## 6. Skills
+
+- [ ] 6.1 Update step 0 of `plan-proposal`, `ship-it`, `ship-change` SKILL.md: interactive → `CLI trust --request`, continue only on exit 0, otherwise STOP with the terminal instruction; headless unchanged (`SHIP_IT_BLOCKED.md`)
+- [ ] 6.2 Test (L1, `packages/openspec-pipeline/src/__tests__/skill-contract.test.ts`, exemplar same file; seam: skill-contract test): the three SKILL.md files · read step 0 · `trust --request` only in interactive runs, exit-0-only continue, headless keeps `SHIP_IT_BLOCKED.md` (test-plan #E29)
+
+## 7. User documentation
+
+- [ ] 7.1 Update `packages/docs-site/src/content/docs/openspec-packages/openspec-settings.mdx` (untrusted line, Review & trust) and add or update its capture target with `covers` ids for the new row
+- [ ] 7.2 Update `packages/docs-site/src/content/docs/chat/questions-approvals.mdx` (pipeline-trust dialog, desktop-app native box and Show all) and add a capture target for `PipelineTrustDialog` (or list the native box in `packages/docs-site/src/inventory-exclusions.json` with the reason "OS dialog")
+- [ ] 7.3 Re-record the affected screen renders via `capture` / `capture:try` into `packages/docs-site/frames/` (Docs: screens)
+- [ ] 7.4 Add the feature bullet to `docs/user-features.md` (via DocScribe) and map it in `packages/docs-site/src/user-features-map.json`
+- [ ] 7.5 Run `pnpm --filter ./packages/docs-site build`, `check-frames`, `check-inventory`
+
+## 8. Developer docs
+
+- [ ] 8.1 Promote the durable decisions D1–D5 (trust-core source export, admitted-checkout requests, WS-only web approval, `trust --request` contract, native-only Electron path) into `docs/openspec-pipeline.md` and `docs/architecture.md` via DocScribe
+- [ ] 8.2 Update `packages/openspec-pipeline/README.md` Trust section (`trust --request`), the implement-skill matrix row "openspec-pipeline trust core → restart the server", and AGENTS.md rows for new files

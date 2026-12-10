@@ -166,7 +166,9 @@ describe("UnifiedPackagesSection — visible queue (D9)", () => {
 		// 4. Both are visibly queued — not lost, not errored.
 		expect(packageQueue.getStateForSource(`pi-core:${DASH}`)).toBe("queued");
 		expect(packageQueue.getStateForSource(EXT_SRC)).toBe("queued");
-		expect(screen.getByTestId(`pi-core-row-${DASH}-queued`)).toBeTruthy();
+		// The queued state is the inline Update button reading "Queued" (the queued badge is retired — settings-fixes-r2 D8).
+		expect(screen.queryByTestId(`pi-core-row-${DASH}-queued`)).toBeNull();
+		expect(btn(`pi-core-row-${DASH}-update`).textContent).toContain("Queued");
 		expect(screen.getByTestId(`addon-queued-${FEATURE_ID}`)).toBeTruthy();
 		expect(screen.queryByText(/already in progress/i)).toBeNull();
 		// Only the running op has been POSTed.

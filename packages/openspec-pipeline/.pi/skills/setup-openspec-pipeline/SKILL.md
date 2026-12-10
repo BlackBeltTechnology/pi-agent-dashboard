@@ -51,6 +51,15 @@ questions), each pre-filled with the detected value:
 4. harness (docker) — enable only when `tools.docker` is true and the project has one
 5. review engines — local review model (`@review`) and remote engine (`coderabbit` | `none`)
 6. forge — `forge.kind` (`github` | `gitlab` | `none`; asked explicitly for an `other` remote) and merge strategy
+7. frontend — "Does this project have a UI?" When yes: enable `mockups.enabled`, ask the
+   mockup index file (`mockups.indexFile`) and the project's mockup-loop command (the
+   `mockups` section's command key). When no: `mockups.enabled: false`, nothing else asked.
+8. documentation — "Does this project have user-facing documentation?" It is optional.
+   When yes: ask the docs path (`docs.path`, a directory or glob, e.g. `docs/` or
+   `packages/docs-site/src/content/docs/`) and set `docs.enabled: true`; offer to seed
+   the matching `rules.proposal` / `rules.tasks` entries in `openspec/config.yaml`
+   (a `Docs:` line in `proposal.md`, a `User documentation` task group), shown as a diff
+   and written only on confirmation. When no: `docs.enabled: false`, no rules seeded.
 
 When `ask_user` is unavailable, use the chat fallback: print the same questions as
 one numbered list with the defaults and read the replies from the next message. Never

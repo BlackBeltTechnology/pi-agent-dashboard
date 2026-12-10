@@ -162,7 +162,12 @@ export function getPackageProviderIds(): ReadonlySet<string> {
   return packageIdsSource?.all() ?? new Set();
 }
 
-/** Drop loader-owned providers: a package's sign-in is never run by the dashboard (D5). */
+/**
+ * Drop loader-owned providers from the OAuth registry: package providers stay out of the
+ * sign-in registry (D5). The dashboard still runs a package's sign-in, but through its own
+ * route (`POST /api/package-providers/:id/sign-in`), never via this registry.
+ * See change: settings-fixes-r2 (D14).
+ */
 export function withoutPackageProviders(entries: OAuthRegistryEntry[]): OAuthRegistryEntry[] {
   const owned = packageIdsSource?.loaderOwned();
   return owned && owned.size > 0 ? entries.filter((e) => !owned.has(e.id)) : entries;

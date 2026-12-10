@@ -30,7 +30,8 @@
       "L2": { "glob": "qa/tests/*.{sh,ps1}", "cmd": null, "category": "L2" },
       "L3": { "glob": "tests/e2e/*.spec.ts", "cmd": "PW_E2E_USE_RUNNING=1 npm run test:e2e", "needsHarness": true, "category": "L3" },
       "electron": { "glob": ".github/workflows/{ci-electron,_electron-build}.yml", "cmd": null },
-      "ci": { "glob": ".github/workflows/ci.yml", "cmd": null }
+      "ci": { "glob": ".github/workflows/ci.yml", "cmd": null },
+      "android": { "glob": "packages/gemini-bridge-android/**/src/test/**/*Test.kt", "cmd": "cd packages/gemini-bridge-android && ./gradlew :core:test", "category": "L1" }
     }
   },
   "harness": {
@@ -102,6 +103,7 @@
     "indexFile": "mockups/AGENTS.md",
     "cli": "node packages/mockup-loop/src/mock-site/cli.mjs"
   },
+  "docs": { "enabled": true, "path": "packages/docs-site/src/content/docs/" },
   "dashboard": { "url": null },
   "interactive": { "minBriefChars": 240 },
   "defer": { "legacyKeywords": ["qa", "manual", "verify", "smoke", "e2e", "acceptance", "test by hand"] },

@@ -46,7 +46,7 @@ export function FolderSpawnButtons({
   onSpawnWorktree,
 }: Props) {
   return (
-    <div className={`grid grid-cols-1 gap-2 ${showWorktree ? "sm:grid-cols-2" : ""}`}>
+    <div data-card-part="folder-create" className={`grid grid-cols-1 gap-2 ${showWorktree ? "sm:grid-cols-2" : ""}`}>
       {/* Split button: agent choice (when ACP agents exist) + model · thinking chip.
           See changes: add-acp-session-driver (D16), add-spawn-model-choice (D7). */}
       <AgentSpawnPicker

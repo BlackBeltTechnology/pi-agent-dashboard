@@ -13,7 +13,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { detectLiveUpstream, startLiveLead } from "../../../agent-teams-plugin/src/__tests__/harness/subagents-live.js";
 import kbExtension from "../../../kb-extension/src/extension.js";
-import { createKernel } from "../extension.js";
+import { createKernel } from "../kernel.js";
 import { REGISTRY_KEY } from "../registry.js";
 import { getSessionState } from "../state.js";
 import { useKernelEnv } from "./helpers/chassis-fixtures.js";

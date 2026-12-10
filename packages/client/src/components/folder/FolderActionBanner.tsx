@@ -155,6 +155,7 @@ export function FolderActionBanner({
       <button
         type="button"
         data-testid={`folder-banner-chip-${cwd}`}
+        data-card-part="folder-banner"
         onClick={(e) => { e.stopPropagation(); setRevealed(true); }}
         className={`focus-ring mt-1 inline-flex min-h-[44px] md:min-h-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[12px] font-medium ${SEVERITY_CLASS[RUNG_SEVERITY[rung]]}`}
       >
@@ -172,6 +173,7 @@ export function FolderActionBanner({
       role="region"
       aria-label={label}
       data-testid={`folder-banner-${rung}-${cwd}`}
+      data-card-part="folder-banner"
       // stopPropagation: the banner sits inside the clickable folder header, which
       // navigates to the directory home; its own action must not collapse/navigate.
       onClick={(e) => e.stopPropagation()}

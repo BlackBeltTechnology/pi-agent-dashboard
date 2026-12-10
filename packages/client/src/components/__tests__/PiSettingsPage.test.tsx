@@ -11,7 +11,7 @@ import {
   SettingsDraftProvider,
   type SettingsDraftRegistry,
 } from "@blackbelt-technology/dashboard-plugin-runtime/host";
-import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type PiLegacyCredential, PiSettingsApiError, type PiSettingsReadResponse } from "../../lib/api/pi-settings-api.js";
 import { resolvedMirrorDefaults } from "../../lib/roles/useRolesSnapshot.js";
@@ -867,3 +867,44 @@ describe("PiSettingsPage", () => {
     });
   });
 });
+
+// Readable managed block. See change: settings-fixes-r2 (test-plan #F12, #E38).
+describe("managed pi settings block", () => {
+  const bridges = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`dashboard-p${i}`, `/Users/u/plugins/p${i}/bridge.ts`]));
+  const owners = Object.fromEntries(Object.entries(bridges).map(([k, v]) => [v, k]));
+
+  it("F12 each key on a nowrap line, 12 entries below, mirror expands, ids kept", async () => {
+    const r = await mount({ dashboardPluginBridges: bridges, _dashboardManagedPackages: owners }, {}, { homeDir: "/Users/u" });
+    const list = r.getByTestId("pi-settings-managed-list") as HTMLDetailsElement;
+    const keyLine = within(list).getByText("dashboardPluginBridges");
+    expect(keyLine.className).toContain("whitespace-nowrap");
+    const container = r.getByTestId("pi-settings-managed-dashboardPluginBridges");
+    expect(container.querySelectorAll("[data-managed-entry]")).toHaveLength(12);
+    expect(container.textContent).toContain("~/plugins/p0/bridge.ts");
+    const mirror = r.getByTestId("pi-settings-managed-_dashboardManagedPackages");
+    const details = mirror.querySelector("details") as HTMLDetailsElement;
+    expect(details.textContent).toContain("12");
+    expect(details.querySelectorAll("[data-managed-entry]")).toHaveLength(12);
+    expect(details.open).toBe(false);
+    fireEvent.click(details.querySelector("summary") as HTMLElement);
+  });
+
+  it("E38 Copy raw JSON stays enabled while the JSON pane blocks and copies full paths", async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    const r = await mount({ dashboardPluginBridges: { "dashboard-a": "/Users/u/plugins/a/bridge.ts" }, lastChangelogVersion: "1.0.0" }, {}, { homeDir: "/Users/u" });
+    fireEvent.click(r.getByTestId("pi-settings-mode-json"));
+    fireEvent.change(r.getByTestId("json-editor"), { target: { value: "{" } });
+    fireEvent.click(r.getByTestId("pi-settings-mode-form"));
+    expect(r.getByTestId("pi-settings-fix-json-first")).toBeTruthy();
+    const btn = r.getByTestId("pi-settings-managed-copy") as HTMLButtonElement;
+    expect(btn.disabled).toBe(false);
+    expect(btn.closest("fieldset")).toBeNull();
+    await act(async () => {
+      fireEvent.click(btn);
+    });
+    const copied = JSON.parse(String((writeText.mock.calls[0] as unknown[])[0]));
+    expect(copied).toEqual({ dashboardPluginBridges: { "dashboard-a": "/Users/u/plugins/a/bridge.ts" }, lastChangelogVersion: "1.0.0" });
+  });
+});
+

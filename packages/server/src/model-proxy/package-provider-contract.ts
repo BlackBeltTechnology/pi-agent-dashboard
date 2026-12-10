@@ -29,9 +29,28 @@ export interface PackageProviderConfig {
   [k: string]: unknown;
 }
 
+/**
+ * A complete pi `Provider` object a package registered with `pi.registerProvider(provider)`
+ * (shape-gated by the loader: `auth`, `getModels` and `streamSimple` present). Handed to the
+ * runtime as given, never copied.
+ */
+export interface NativeProviderLike {
+  id: string;
+  name?: string;
+  baseUrl?: string;
+  auth: { oauth?: { name?: string; login?: unknown }; apiKey?: { name?: string; login?: unknown } };
+  getModels(): readonly { id: string; name?: string }[];
+  streamSimple: (...args: never[]) => unknown;
+}
+
+/**
+ * One registration. `native` set = a complete provider object (kind `native`, `config` is an
+ * empty placeholder never read); otherwise a name + configuration registration.
+ */
 export interface PackageRegistration {
   name: string;
   config: PackageProviderConfig;
+  native?: NativeProviderLike;
 }
 
 /** One load group (one npm/git package source, or one `local` / `auto` entry path). */

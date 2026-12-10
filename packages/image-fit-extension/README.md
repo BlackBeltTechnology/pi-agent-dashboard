@@ -75,11 +75,26 @@ package required.
 | Long-edge pixels | 1568 | `PI_IMAGE_FIT_MAX_EDGE` |
 | Byte size | 4,194,304 (4 MiB) | `PI_IMAGE_FIT_MAX_BYTES` |
 | JPEG quality | 85 | `PI_IMAGE_FIT_QUALITY` |
+| Recent full-res images kept in context | 2 (`0` = disable) | `PI_IMAGE_FIT_KEEP_RECENT` |
+| Older history image long-edge pixels | 512 | `PI_IMAGE_FIT_HISTORY_MAX_EDGE` |
+| Older history image JPEG quality | 55 | `PI_IMAGE_FIT_HISTORY_QUALITY` |
 | Kill switch | off | `PI_IMAGE_FIT_DISABLE` |
 
 Resize triggers when **either** the byte size **or** the long edge
 exceeds its threshold. When both are at or below their thresholds, the
 extension is a no-op.
+
+### Historical image compaction
+
+Every turn resends the entire conversation history. In screenshot-heavy
+sessions, even 1568 px lossless PNGs accumulate to 10–20+ MB per request.
+When `PI_IMAGE_FIT_KEEP_RECENT` is positive (default `2`), the `context`
+seam keeps the newest `N` images at full resolution and compacts every older
+image in the outgoing payload into a small JPEG thumbnail
+(`PI_IMAGE_FIT_HISTORY_MAX_EDGE=512`, `PI_IMAGE_FIT_HISTORY_QUALITY=55`)
+cached in the in-memory `ContentCache` LRU. The on-disk session transcript
+is never modified, and already-tiny images are never inflated. Set
+`PI_IMAGE_FIT_KEEP_RECENT=0` to disable historical compaction.
 
 ## Environment variables
 

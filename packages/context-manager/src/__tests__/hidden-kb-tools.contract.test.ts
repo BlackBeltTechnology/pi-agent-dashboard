@@ -12,7 +12,7 @@
 import { Type } from "typebox";
 import { afterAll, describe, expect, it } from "vitest";
 import kbExtension from "../../../kb-extension/src/extension.js";
-import { createKernel } from "../extension.js";
+import { createKernel } from "../kernel.js";
 import { REGISTRY_KEY } from "../registry.js";
 import { fauxAssistantMessage, fauxToolCall, type Harness, startHarness } from "./helpers/agent-session.js";
 import { useKernelEnv } from "./helpers/chassis-fixtures.js";

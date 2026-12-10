@@ -495,7 +495,7 @@ The settings panel SHALL load current config via `GET /api/config` without block
 - **THEN** the Save bar SHALL show its error state with a Retry action
 
 ### Requirement: Settings panel displays configurable dashboard options
-Extend › Add-ons SHALL manage globally installed pi packages together with plugins and pi extensions: its Installed tab SHALL list them, its Browse tab SHALL search and install packages in global scope, a row with an update available SHALL show the "Update available" pill and offer "Update to <version>" in its ⋮ menu, and Uninstall SHALL live in the row's ⋮ menu and confirm before acting.
+Extend › Add-ons SHALL manage globally installed pi packages together with plugins and pi extensions: its Installed tab SHALL list them, its Browse tab SHALL search and install packages in global scope, a row with an update available SHALL show the "Update available" pill and an inline "Update" button (not a ⋮ menu item) on every Add-ons tab, and Uninstall SHALL live in the row's ⋮ menu and confirm before acting.
 
 #### Scenario: View global packages in settings
 - **WHEN** the user opens Extend › Add-ons
@@ -510,8 +510,20 @@ Extend › Add-ons SHALL manage globally installed pi packages together with plu
 - **THEN** the package is removed via `POST /api/packages/remove` with `scope: "global"`
 
 #### Scenario: Update from settings
-- **WHEN** the user picks "Update to 1.7.0" in the ⋮ menu of a package row showing "Update available"
+- **WHEN** the user activates the inline "Update" button of a package row showing "Update available"
 - **THEN** the package is updated via `POST /api/packages/update` with the package source and `scope: "global"`
+- **AND** the row's ⋮ menu SHALL NOT contain an Update item
+
+#### Scenario: Update button on the Updates tab
+- **GIVEN** pi (core agent) has an update available
+- **WHEN** the user opens the Updates tab
+- **THEN** the pi row SHALL show an inline "Update" button next to its status
+- **AND** while the update runs or waits the button SHALL read "Queued" or show a busy indicator and be disabled
+
+#### Scenario: What's new is inline
+- **GIVEN** a row with an update whose release notes are available
+- **WHEN** the row renders
+- **THEN** an inline "What's new" action SHALL render next to "Update" and SHALL NOT be a ⋮ menu item
 
 ### Requirement: Provider save refreshes available models
 When a custom provider is written from the Settings panel — through a single-provider create, update, or delete, or the retained whole-map write — the server SHALL broadcast a `credentials_updated` message to all connected pi sessions. This MUST cause the model registry to refresh and push updated `models_list` messages back to the dashboard client, keeping every session-scoped model selector current.
@@ -721,7 +733,7 @@ The panel SHALL persist changes via a single Save action that fans out to every 
 
 ### Requirement: Settings Save Bar
 
-Provider credentials, custom provider endpoints, every entity action (see "Entity actions apply at once and confirm destructive ones"), every action on the Services pages, the Session cards section switches (global and per folder), and the per-cwd OpenSpec Workflow Schema actions are NOT a Save Bar source: they commit on their own action and SHALL NOT contribute a draft, a baseline, or an unsaved-changes count.
+Provider credentials, custom provider endpoints, every entity action (see "Entity actions apply at once and confirm destructive ones"), every action on the Services pages, the Session cards switches in Folder settings, and the per-cwd OpenSpec Workflow Schema actions are NOT a Save Bar source: they commit on their own action and SHALL NOT contribute a draft, a baseline, or an unsaved-changes count.
 
 The Save Bar SHALL sit at the bottom of the content column, present only while the draft is dirty or a save result is showing. Its states SHALL be: **dirty** ("<n> unsaved change(s)" · Discard · Save), **saving**, **saved** ("Saved" with a check, then hidden after about 2 s), **restart** ("Saved." + what the restart applies + "Restart now"), and **error** ("Couldn't save. <reason>" · Discard · Retry). Save SHALL be interactive in the dirty state except while a field or editor holds invalid input; then Save SHALL be disabled and the bar SHALL name the problem field. Pages with unsaved edits SHALL be shown by the rail dirty dots (see "Per-page dirty indicators"); saving remains a single global fan-out.
 
@@ -781,6 +793,11 @@ The Save Bar SHALL sit at the bottom of the content column, present only while t
 #### Scenario: Invalid input disables Save
 - **WHEN** the Chat page's Large-file limit holds `5000`
 - **THEN** the Save Bar's Save SHALL be disabled and the bar SHALL name the invalid field
+
+#### Scenario: Global Session cards edits join the Save Bar
+- **WHEN** the user switches "Git row" off on the Normal tab and "Tags strip" to Show on the Focus mode tab of the global Session cards page
+- **THEN** the Save Bar SHALL show "2 unsaved changes" and the Session cards rail item SHALL show the dirty dot
+- **AND** Save SHALL write both, and Discard SHALL revert both
 
 ### Requirement: Per-page dirty indicators
 
@@ -2811,7 +2828,7 @@ Every retired Settings page id (each id in today's `SETTINGS_PAGE_ALIASES` and `
 - **THEN** the URL SHALL be replaced with `/settings/chat` and the Chat page SHALL render
 
 ### Requirement: Settings opens as a window over the dimmed dashboard
-On desktop the Settings panel SHALL render as a window centred over the dimmed dashboard, sized from the viewport and never smaller than the earlier 1040 × 760 window: its width SHALL be 85% of the viewport width, but at least 1040 px and at most 1360 px, and never wider than the viewport minus a 16 px gap on each side; its height SHALL be the smaller of 88% of the viewport height and 900 px. The window SHALL have rounded corners, a border and a shadow. The dashboard behind it SHALL stay visible through the scrim. The header SHALL NOT show an "Esc to close" hint (no `data-testid="settings-esc-hint"`); Esc and the back button still close the window. The header slot that held the hint SHALL hold the Dashboard restart pill while a restart is pending (see "Header shows a Dashboard restart pill while a restart is pending") and be empty otherwise. When the rail or the page scrolls, its bottom edge SHALL fade out instead of cutting a row.
+On desktop the Settings panel and Folder settings SHALL each render as a window centred over the dimmed dashboard, sized from the viewport and never smaller than the earlier 1040 × 760 window: its width SHALL be 85% of the viewport width, but at least 1040 px and at most 1360 px, and never wider than the viewport minus a 16 px gap on each side; its height SHALL be the smaller of 88% of the viewport height and 900 px. The window SHALL have rounded corners, a border and a shadow. The dashboard behind it SHALL stay visible through the scrim; neither window SHALL paint an opaque backdrop. The header SHALL NOT show an "Esc to close" hint (no `data-testid="settings-esc-hint"`); Esc and the back button still close the window. The header slot that held the hint SHALL hold the Dashboard restart pill while a restart is pending (see "Header shows a Dashboard restart pill while a restart is pending") and be empty otherwise. When the rail or the page scrolls, its bottom edge SHALL fade out instead of cutting a row.
 
 #### Scenario: Wide screen keeps the window size
 - **GIVEN** a 2560 × 1440 viewport
@@ -2848,7 +2865,12 @@ On desktop the Settings panel SHALL render as a window centred over the dimmed d
 - **WHEN** the user opens any Settings page on a desktop viewport
 - **THEN** the overlay header SHALL NOT show the text "Esc to close"
 - **AND** pressing Esc SHALL still close Settings
-- **AND** the header slot that held the hint SHALL show the Dashboard restart pill only while a restart is pending
+
+#### Scenario: Folder settings uses the same window
+- **GIVEN** a 1920 × 1080 viewport
+- **WHEN** the user opens Folder settings for `pi-agent-dashboard`
+- **THEN** the Folder settings window SHALL be 1360 px wide and 900 px tall, centred, with the same corners, border and shadow as Settings
+- **AND** the dashboard SHALL be visible, dimmed, around it, not blacked out
 
 ### Requirement: Every Settings page fits the window
 Every built-in Settings page SHALL fit the Settings window width: no element SHALL extend past the window's right edge and no page SHALL scroll sideways. The page content column SHALL be up to 880 px wide. Long names and paths SHALL wrap or truncate within their row.
@@ -2965,3 +2987,53 @@ While `defaultModel` is a role ref that does not resolve to a `provider/id` (unk
 - **GIVEN** `defaultModel` is `@validate` and `GET /api/roles` does not answer 2xx
 - **WHEN** the Default model & roles page renders
 - **THEN** the fallback notice SHALL NOT render
+
+### Requirement: Add-on row menu fits its items
+An Add-ons package row's ⋮ menu SHALL be only as tall as its items (up to the available space, then scrolling), with no empty area below the last item.
+
+#### Scenario: Short menu has no empty space
+- **GIVEN** a row whose ⋮ menu holds two items
+- **WHEN** the user opens the menu with room below the row
+- **THEN** the menu's bottom edge SHALL sit directly below its last item
+
+### Requirement: Settings header title and breadcrumb share a baseline
+The desktop Settings header SHALL align the "Settings" title and the breadcrumb on one text baseline, with equal spacing on both sides of every `›` separator, including the one after the title.
+
+#### Scenario: Breadcrumb aligns with the title
+- **WHEN** the user opens Security & access › Secrets on desktop
+- **THEN** the baselines of "Settings", "Security & access" and "Secrets" SHALL match
+- **AND** the gap between "Settings" and the first `›` SHALL equal the gap between "Security & access" and the next `›`
+
+### Requirement: Settings scrollbars are themed
+Scrollable areas inside the Settings and Folder settings windows (the rail and the page) SHALL use a thin scrollbar in theme colours, with no arrow buttons, in every theme.
+
+#### Scenario: Rail scrollbar has no arrow buttons
+- **GIVEN** a Settings rail taller than the window
+- **WHEN** the rail renders in any theme
+- **THEN** its scrollbar SHALL be thin, in theme colours, and SHALL show no arrow buttons
+
+### Requirement: Dashboard-managed pi settings are readable
+Pi settings' read-only "Managed by the dashboard" block SHALL show each key on its own line, never broken mid-word, with its value below it. An object value SHALL be listed one entry per row: the home folder shown as `~`, long paths shortened in the middle with the full value on hover, and keys that are JSON text shown parsed. An entry that only mirrors another listed entry SHALL be summarised as a count that expands.
+
+#### Scenario: Long key stays on one line
+- **WHEN** the block lists `dashboardPluginBridges` with a 12-entry map
+- **THEN** the key SHALL render on one line and its 12 entries SHALL render as 12 rows below it
+
+#### Scenario: JSON-text keys are parsed
+- **GIVEN** `extensionChangelogVersions` has a key `{"source":"npm:@blackbelt-technology/pi-flows","scope":"user"}` with value `0.10.0`
+- **WHEN** the block renders
+- **THEN** the row SHALL read `npm:@blackbelt-technology/pi-flows (user)` → `0.10.0` with no escaped quotes
+
+#### Scenario: Mirror summary expands
+- **GIVEN** `_dashboardManagedPackages` holds the swapped pairs of `dashboardPluginBridges`
+- **WHEN** the block renders
+- **THEN** `_dashboardManagedPackages` SHALL read as a count of its entries
+- **AND** activating the count SHALL list the entries
+
+### Requirement: Managed pi settings can be copied raw
+
+The "Managed by the dashboard" block SHALL offer `Copy raw JSON`, which copies the managed keys and their values as JSON with no shortening, parsing or summarising, and SHALL stay usable while the rest of the form is disabled.
+
+#### Scenario: Copy raw JSON
+- **WHEN** the user activates `Copy raw JSON`
+- **THEN** the clipboard SHALL hold a JSON object of the managed keys and their values, with full paths and JSON-text keys left as they are

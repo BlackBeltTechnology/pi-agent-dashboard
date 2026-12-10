@@ -646,7 +646,7 @@ grant would store its directory. To a caller that is authenticated or genuinely
 local, the body SHALL also carry a prompt outcome from a closed set
 (`cannot-ask`, `off`, `not-enforced`, `ineligible`, `busy`, `throttled`,
 `recently-answered`, `allowed-elsewhere`, `declined`, `unanswered`,
-`ungrantable`, `grant-failed`, `allowed-but-refused`, `unavailable`), carried
+`ungrantable`, `grant-failed`, `allowed-but-refused`, `allowed-but-missing`, `unavailable`), carried
 identically at sites that suspend requests and at sites that cannot, stating why
 the request was not admitted through a dialog. An ungrantable subject SHALL be
 reported as `ungrantable` at any site where the access-grant coordinator is
@@ -654,7 +654,10 @@ installed; otherwise a site that cannot suspend a request SHALL report
 `cannot-ask`. The predicate deciding disclosure SHALL be the
 one that governs the access block of the health endpoint, and it SHALL be
 evaluated at every site that returns a denial body carrying remedy fields,
-including sites that cannot suspend a request. A reason outside the known mapping SHALL be reported as
+including sites that cannot suspend a request. An allowing answer whose re-evaluation still refuses the read SHALL be reported as
+`allowed-but-missing` when the requested path does not exist and lies within the
+subject the operator allowed (compared in canonical form), and as
+`allowed-but-refused` otherwise. A reason outside the known mapping SHALL be reported as
 `unavailable`. Existing body fields SHALL keep their names.
 
 #### Scenario: A symlinked directory is named by its canonical path
@@ -722,6 +725,18 @@ including sites that cannot suspend a request. A reason outside the known mappin
 - **GIVEN** a caller that is neither authenticated nor genuinely local
 - **WHEN** a read is denied at any site that returns a denial body carrying remedy fields, including the session-file read
 - **THEN** the body SHALL NOT carry a prompt outcome
+
+#### Scenario: An allowed read of a missing file names its absence
+
+- **GIVEN** a genuinely local caller, an eligible read of a file that does not exist, and an operator who allows its directory
+- **WHEN** the re-evaluated read is still refused
+- **THEN** the body's prompt outcome SHALL be `allowed-but-missing`
+
+#### Scenario: An allowed read refused for another reason stays allowed-but-refused
+
+- **GIVEN** an eligible read whose subject is swapped for a symlink to an unallowed directory before the answer
+- **WHEN** the operator allows and the re-evaluated read is still refused
+- **THEN** the body's prompt outcome SHALL be `allowed-but-refused`
 
 ### Requirement: An agent path-gate verdict may create a grant bound to the gated path and its confirmation
 

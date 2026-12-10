@@ -21,8 +21,6 @@ vi.mock("../../git/git-api.js", async (orig) => ({
   fetchWorktreeInitStatus: vi.fn(async () => probe.status),
 }));
 
-const IDS = ["git", "flows", "openspec", "openspec-badge", "badge-goal", "process", "fx-selected-glow"];
-
 function wrap(prefs: CardSectionPrefs, extra: Record<string, unknown> = {}) {
   const send = vi.fn();
   const wrapper = ({ children }: { children: React.ReactNode }) => (
@@ -32,47 +30,11 @@ function wrap(prefs: CardSectionPrefs, extra: Record<string, unknown> = {}) {
 }
 
 describe("focus actions", () => {
-  it("saveCurrent snapshots the Focus-off global resolution (explicit, incl. parent-derived)", () => {
-    const { send, wrapper } = wrap(
-      { global: { git: false, flows: true, openspec: false }, focus: { enabled: true } },
-      { folderListMode: "classic" },
-    );
-    const { result } = renderHook(() => useFocusActions(), { wrapper });
-    result.current.saveCurrent(IDS);
-    const profile = send.mock.calls[0][0].profile;
-    expect(send.mock.calls[0][0].type).toBe("set_focus_profile");
-    expect(profile.sections).toMatchObject({ git: false, flows: true, "openspec-badge": false, process: true });
-    expect(profile.folderListMode).toBe("classic");
-  });
-
-  it("setRow edits only one key of a stored profile", () => {
-    const { send, wrapper } = wrap({ focus: { profile: { sections: { git: false, flows: false }, folderListMode: "accordion" } } });
-    const { result } = renderHook(() => useFocusActions(), { wrapper });
-    result.current.setRow("badge-automation", true, IDS);
-    expect(send.mock.calls[0][0].profile).toEqual({
-      sections: { git: false, flows: false, "badge-automation": true },
-      folderListMode: "accordion",
-    });
-    result.current.setRow("git", null, IDS);
-    expect(send.mock.calls[1][0].profile.sections).toEqual({ flows: false });
-  });
-
-  it("first edit copies the built-in profile", () => {
-    const { send, wrapper } = wrap({ focus: { enabled: true } });
-    const { result } = renderHook(() => ({ a: useFocusActions(), s: useFocusState() }), { wrapper });
-    expect(result.current.s).toMatchObject({ enabled: true, custom: false });
-    result.current.a.setRow("badge-goal", true, IDS);
-    const profile = send.mock.calls[0][0].profile;
-    expect(profile.sections).toMatchObject({ git: false, "openspec-badge": false, "fx-selected-glow": false, "badge-goal": true });
-    expect(profile.sections).not.toHaveProperty("process");
-    expect(profile.folderListMode).toBe("accordion");
-  });
-
-  it("setEnabled / reset send the right messages; canWrite follows connected", () => {
+  it("setEnabled / setProfile send the right messages; canWrite follows connected", () => {
     const { send, wrapper } = wrap({});
     const { result } = renderHook(() => useFocusActions(), { wrapper });
     result.current.setEnabled(true);
-    result.current.reset();
+    result.current.setProfile(null);
     expect(send.mock.calls).toEqual([[{ type: "set_focus_mode", enabled: true }], [{ type: "set_focus_profile", profile: null }]]);
     const off = renderHook(() => useFocusActions(), {
       wrapper: ({ children }) => (

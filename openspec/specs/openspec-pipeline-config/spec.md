@@ -23,6 +23,7 @@ identical by a test):
 - `review`: `local` (`enabled`, `model`, `agent`, `rubricPath`, `timeoutMs`, `maxRounds`), `planModels[]`, `remote` (`engine` `coderabbit|none`, `enabled`, `botLogins[]`);
 - `forge`: `kind` (`github|gitlab|none`), `cli`, `pr`, `mergeStrategy`, `deleteBranch`, `ciTools` (`listRuns`, `showFailedRun`);
 - `mockups`: `enabled`, `indexFile`, `cli`;
+- `docs`: `enabled`, `path`;
 - `dashboard`: `url`; `interactive`: `minBriefChars`; `defer`: `legacyKeywords[]`; `postShip`: `faqMine` (`envFlag`).
 
 A `tests.levels.<name>.category` is one of `L1|L2|L3|electron|ci` and defaults to

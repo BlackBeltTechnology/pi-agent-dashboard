@@ -7,7 +7,7 @@
 // See change: context-manager-kernel (task 7.5a).
 import { afterEach, describe, expect, it } from "vitest";
 import kbExtension from "../../../kb-extension/src/extension.js";
-import { createKernel } from "../extension.js";
+import { createKernel } from "../kernel.js";
 import { fauxAssistantMessage, type Harness, startHarness } from "./helpers/agent-session.js";
 import { useKernelEnv } from "./helpers/chassis-fixtures.js";
 
