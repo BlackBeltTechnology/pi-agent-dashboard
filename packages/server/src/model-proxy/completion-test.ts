@@ -61,6 +61,8 @@ const VETTED_FETCH_APIS: ReadonlySet<string> = new Set([
 ]);
 
 const BEDROCK_API = "bedrock-converse-stream";
+/** Azure's host comes from `AZURE_OPENAI_BASE_URL` / resource name before the catalogue, so it is never "the default host". */
+const AZURE_API = "azure-openai-responses";
 const CODEX_API = "openai-codex-responses";
 const TEST_PROMPT = "Reply with the single word OK.";
 const MAX_TOKENS = 16;
@@ -493,9 +495,14 @@ async function prepare(source: CompletionSource, id: string, requestedModel: str
 
   // 7. Egress allowlist (D1).
   const api = String(picked.model.api ?? "");
-  const defaultHost = builtin.has(provider) && !deps.readBlocks()[provider]?.baseUrl;
+  // A Base URL in `models.json` or on the credential itself (`auth.json[*].baseUrl`) overrides the catalogue default.
+  const authBaseUrl = (authJson[provider] as { baseUrl?: unknown } | undefined)?.baseUrl;
+  const defaultHost = builtin.has(provider) && !deps.readBlocks()[provider]?.baseUrl && !authBaseUrl;
   let guard = false;
   let transport: "sse" | undefined;
+  if (api === AZURE_API) {
+    return { kind: "answer", answer: answerOf("not-testable", provider, "Azure OpenAI's host is a per-resource setting outside the catalogue, so the dashboard doesn't test it.") };
+  }
   if (api === BEDROCK_API) {
     return { kind: "answer", answer: answerOf("not-testable", provider, "Amazon Bedrock requests can't be restricted to a vetted host, so the dashboard doesn't test them.") };
   }

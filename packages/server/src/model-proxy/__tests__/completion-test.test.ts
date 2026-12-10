@@ -45,6 +45,7 @@ const catalogue: Record<string, any[]> = {
   ],
   google: [model("google", "gemini-flash", { api: "google-generative-ai" })],
   "amazon-bedrock": [model("amazon-bedrock", "claude-bedrock", { api: "bedrock-converse-stream" })],
+  azure: [model("azure", "gpt-azure", { api: "azure-openai-responses" })],
   "openai-codex": [model("openai-codex", "gpt-5-codex", { api: "openai-codex-responses", baseUrl: "https://chatgpt.com/backend-api" })],
   vertex: [model("vertex", "gemini-vertex", { api: "google-vertex" })],
 };
@@ -383,6 +384,20 @@ describe("egress allowlist (D1)", () => {
     expect(streamFn).toHaveBeenCalledTimes(2);
     expect(typeof streamFn.mock.calls[1][2].fetch).toBe("function");
     expect(streamFn.mock.calls[1][2]).not.toHaveProperty("transport");
+  });
+
+  it("review B1: built-in azure (host set by env, not the catalogue) is not testable; no stream call", async () => {
+    state.auth = { azure: { type: "api_key", key: "az-key" } };
+    state.rows = [keyRow("azure")];
+    expect(await run("auth", "azure")).toMatchObject({ ok: false, outcome: "not-testable" });
+    expect(streamFn).not.toHaveBeenCalled();
+  });
+
+  it("review B1: an auth.json baseUrl on a built-in is an override — the call goes through the guarded fetch", async () => {
+    state.auth = { openai: { type: "api_key", key: "sk-openai", baseUrl: "https://elsewhere.example/v1" } as any };
+    state.rows = [keyRow("openai")];
+    expect(await run("auth", "openai")).toMatchObject({ ok: true });
+    expect(typeof streamFn.mock.calls[0][2].fetch).toBe("function");
   });
 
   it("a custom endpoint through an adapter outside the vetted list is not testable", async () => {
