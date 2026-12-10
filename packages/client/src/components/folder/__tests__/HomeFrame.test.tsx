@@ -379,7 +379,7 @@ describe("other-tier verbs", () => {
     send(env("spawn", { prompt: "swapped prompt" }));
     send(env("spawn", { prompt: "swapped again" }));
     expect(screen.getByTestId("home-frame-spawn-prompt").textContent).toBe("first prompt");
-    expect(warn.mock.calls.filter((c) => String(c[0]).includes("spawn")).length).toBe(1);
+    expect(warn.mock.calls.filter((c) => String(c[0]).includes("new-session request")).length).toBe(1);
     fireEvent.click(screen.getByRole("button", { name: /start session/i }));
     expect(p.onSpawnSession).toHaveBeenCalledTimes(1);
     expect(p.onSpawnSession).toHaveBeenCalledWith(CWD, undefined, { initialPrompt: "first prompt" });

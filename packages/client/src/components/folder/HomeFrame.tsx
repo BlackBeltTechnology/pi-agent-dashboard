@@ -266,7 +266,7 @@ export function HomeFrame({
             if (confirmRef.current) {
               if (!droppedSpawnLogged.current) {
                 droppedSpawnLogged.current = true;
-                console.warn(`[home-frame] dropped a spawn request from ${cwd}: a confirmation is already open`);
+                console.warn(`[home-frame] dropped a new-session request from ${cwd}: a confirmation is already open`);
               }
               return;
             }
