@@ -7,7 +7,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { mergeApiKeyCredential, readAuthJson } from "../auth/provider-auth-storage.js";
+import { mergeApiKeyCredential, readAuthJson, writeCredentialMergingEnv } from "../auth/provider-auth-storage.js";
 
 const authDir = path.join(os.homedir(), ".pi", "agent");
 const authPath = path.join(authDir, "auth.json");
@@ -126,5 +126,33 @@ describe("mergeApiKeyCredential (D3)", () => {
       code: "provider_auth.credential_type_conflict",
     });
     expect(fs.readFileSync(authPath, "utf-8")).toBe(before);
+  });
+});
+
+describe("writeCredentialMergingEnv validation (settings-fixes-r2)", () => {
+  const cred = (env: Record<string, string>) => ({ type: "api_key", key: "k", env }) as never;
+
+  it("refuses an invalid env name; nothing written", async () => {
+    const before = seed({ openai: { type: "api_key", key: "x" } });
+    await expect(writeCredentialMergingEnv("pkg-prov", cred({ "bad-name": "v" }))).rejects.toMatchObject({ code: "provider_auth.env_name_invalid" });
+    expect(fs.readFileSync(authPath, "utf-8")).toBe(before);
+  });
+
+  it("refuses an over-long value; nothing written", async () => {
+    const before = seed({ openai: { type: "api_key", key: "x" } });
+    await expect(writeCredentialMergingEnv("pkg-prov", cred({ A_B: "x".repeat(9000) }))).rejects.toMatchObject({ code: "provider_auth.env_value_too_long" });
+    expect(fs.readFileSync(authPath, "utf-8")).toBe(before);
+  });
+
+  it("refuses a merged env over the stored-vars cap; nothing written", async () => {
+    const many = Object.fromEntries(Array.from({ length: 65 }, (_, i) => [`V_${i}`, "1"]));
+    const before = seed({ openai: { type: "api_key", key: "x" } });
+    await expect(writeCredentialMergingEnv("pkg-prov", cred(many))).rejects.toMatchObject({ code: "provider_auth.env_too_many" });
+    expect(fs.readFileSync(authPath, "utf-8")).toBe(before);
+  });
+
+  it("accepts a valid env", async () => {
+    await writeCredentialMergingEnv("pkg-prov", cred({ GOOD_NAME: "v" }));
+    expect(plain(stored("pkg-prov"))).toMatchObject({ type: "api_key", env: { GOOD_NAME: "v" } });
   });
 });

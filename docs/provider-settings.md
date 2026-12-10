@@ -152,3 +152,51 @@ Readiness `piReady`:
 - Finds pi-ai dir by Node lookup from pi-coding-agent. Reads `dist/**/*.js` as text. Loads `dist/providers/*.js` by file URL.
 - Checks: env names by call site vs catalogue; `piLoginOption` vs pi login select ids; `envPassthrough` vs pi `resolve`; secret flags (`KEY`/`SECRET`/`TOKEN`/`PASSWORD` words; `file` fields never secret).
 - Fails on pi bump when catalogue stale. Fix catalogue, not test.
+
+## Package sign-in — `POST /api/package-providers/:id/sign-in {method}`
+
+- Source: `package-providers-routes.ts`. `method ∈ {"oauth","api_key"}`.
+- Gate: `id ∈ getAppliedPackageProviderIds()`. Excludes built-in, `name_taken`, `command_value`, session ids.
+- Gate: `resolveAuthJsonKey(id) === id`. `<oauthId>-api` cannot touch built-in key.
+- Gate: `runtime.getProvider(id).auth.oauth|apiKey` has `login` function. Else 400.
+- `auth.json` holds other credential type → 409. No cross-type replace.
+- Entry carries `storedCredentialType`. UI disables conflicting button, picks Sign out vs Remove key.
+- Runs `beginFlow({ provider, loginFlow, packageFlow: { owner, startTimeout: "soft" } })`. Same lifecycle as built-in flows.
+- Start answers at first step or after 15 s with flow running. No 504.
+- Cancel aborts, finishes record at once (`error: "Cancelled"`), discards later result. Package code keeps its callback port / poll until it settles.
+- `authUrl` / `links` must be `http(s)`. Client renders via `classifyUrl` / `SafeLink`.
+- Success: cancel check → id still applied by `owner` → non-empty key for `api_key` → locked `writeCredential` (merges stored `env`) → `notifyBridges` + loader refresh.
+- Status / input / cancel stay on `/api/provider-auth/flow/*`. Package providers stay out of OAuth registry.
+- Audit: `auditLine("provider-auth", "package_signin_start" | "package_signin_write", …)`. Never answers.
+- Prompt values (`text`, `secret`, `manual_code`) replaced with `•••` in flow display text. `secret` also scrubbed from URLs.
+- See change: settings-fixes-r2 (D14).
+
+## Native providers
+
+- `pi.registerProvider(provider: Provider)` applied. Loader keeps `natives: Map<id, Provider>`. Native wins over config for same id in a group.
+- `DesiredPackage.kind: "config" | "native"`. Cross-group first-holder rule (`name_taken`) unchanged.
+- Applied via `runtime.registerNativeProvider`, removed via `unregisterProvider`.
+- Shape gate: missing `auth`, `getModels` or `streamSimple` → skipped `native_invalid`.
+- Native key source: "stored credential" | "resolved by the package" (`runtime.hasConfiguredAuth(id)`) | "none".
+- Virtual models stay skipped.
+- See change: settings-fixes-r2 (D15).
+
+## Package author guide
+
+Dashboard sign-in buttons per `pi.registerProvider` form:
+
+| Form | Button |
+|---|---|
+| Config provider with `oauth` | Sign in with <name> |
+| Config provider with configured `apiKey` | API key method |
+| Native `Provider` with `auth.oauth` | OAuth method |
+| Native `Provider` with `auth.apiKey` | API-key method |
+
+- Only methods with a `login` get a button.
+- API-key method needs a `login`. No login → no button.
+- Prefer native auth for secret fields.
+- Form A `onPrompt({ type: "secret" })` works only through pi's untyped spread. Unofficial.
+- Localhost-callback logins cannot complete from remote browser.
+- Package console output outside secret-scrubbing guarantee.
+- Bundled copy of pi AI library unsupported for native providers. `Provider` carries no version, dashboard cannot detect.
+- `!command` keys never applied. No sign-in, even with `oauth`.

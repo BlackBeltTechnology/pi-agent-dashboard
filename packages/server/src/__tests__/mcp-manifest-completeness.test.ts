@@ -210,6 +210,8 @@ describe("E34 — package-provider routes are registered, operate-tier and denyl
   it.each([
     ["GET", "/api/package-providers"],
     ["POST", "/api/package-providers/refresh"],
+    // See change: settings-fixes-r2 (task 12.15, test-plan #E67): credential-writing sign-in route.
+    ["POST", "/api/package-providers/:id/sign-in"],
   ])("%s %s", (method, path) => {
     expect(apiRoutes().some((r) => r.method === method && r.path === path)).toBe(true);
     expect(ROUTE_TIERS.find((e) => e.method === method && e.path === path)?.tier).toBe("operate");

@@ -295,3 +295,61 @@ describe("PackageRow", () => {
 		expect(onMove).not.toHaveBeenCalled();
 	});
 });
+
+describe("PackageRow — inline actions in rowActionsInMenu mode (settings-fixes-r2 D8)", () => {
+	const base = {
+		displayName: "x",
+		source: "npm:x",
+		sourceType: "npm" as const,
+		currentVersion: "1.0.0",
+		latestVersion: "1.1.0",
+		updateAvailable: true,
+		rowActionsInMenu: true,
+		testId: "row",
+	};
+
+	// E27
+	it("shows inline Update / Queued / spinner and no queued badge or busy pill", () => {
+		const { rerender } = render(<PackageRow {...base} onUpdate={() => {}} />);
+		const idle = screen.getByTestId("row-update") as HTMLButtonElement;
+		expect(idle.textContent).toContain("Update");
+		expect(idle.disabled).toBe(false);
+
+		rerender(<PackageRow {...base} onUpdate={() => {}} queued />);
+		const queued = screen.getByTestId("row-update") as HTMLButtonElement;
+		expect(queued.textContent).toContain("Queued");
+		expect(queued.disabled).toBe(true);
+		expect(screen.queryByTestId("row-queued")).toBeNull();
+
+		rerender(<PackageRow {...base} onUpdate={() => {}} busy />);
+		const busy = screen.getByTestId("row-update") as HTMLButtonElement;
+		expect(busy.disabled).toBe(true);
+		expect(busy.querySelector("svg")).toBeTruthy();
+		expect(screen.queryByTestId("row-busy")).toBeNull();
+	});
+
+	// E28
+	it("keeps Update and What's new out of the ⋮ menu; What's new is inline and labelled", () => {
+		const onShow = vi.fn();
+		render(<PackageRow {...base} onUpdate={() => {}} whatsNewKind="info" onShowWhatsNew={onShow} />);
+		const inline = screen.getByTestId("row-whats-new");
+		expect(inline.textContent).toContain("What's new");
+		fireEvent.click(screen.getByTestId("row-menu"));
+		const menu = screen.getByTestId("row-menu").parentElement!.querySelector(":scope > div") as HTMLElement;
+		expect(menu.querySelector("[data-testid='row-update']")).toBeNull();
+		expect(menu.querySelector("[data-testid='row-whats-new']")).toBeNull();
+		expect(menu.textContent).not.toContain("What's new");
+		fireEvent.click(inline);
+		expect(onShow).toHaveBeenCalledOnce();
+	});
+
+	// E29
+	it("menu applies max-height and no min-height", () => {
+		render(<PackageRow {...base} onViewReadme={() => {}} onReset={() => {}} canUninstall onUninstall={() => {}} />);
+		fireEvent.click(screen.getByTestId("row-menu"));
+		const menu = screen.getByTestId("row-menu").parentElement!.querySelector(":scope > div") as HTMLElement;
+		expect(menu.style.maxHeight).not.toBe("");
+		expect(menu.style.minHeight).toBe("");
+	});
+});
+

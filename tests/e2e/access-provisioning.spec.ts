@@ -534,7 +534,7 @@ test.describe.serial("access provisioning (add-access-provisioning 5g)", () => {
       }
       expect(await trust()).toEqual(before);
 
-      await a.getByTestId("remote-access-card-public-collapse").click();
+      await a.getByTestId("remote-access-card-public-toggle").click();
       await expect(a.getByTestId("remote-access-card-public-steps")).toHaveCount(0);
       await dialog(a).getByTestId("provision-reject-all").click();
       await expect(dialog(a)).toHaveCount(0);

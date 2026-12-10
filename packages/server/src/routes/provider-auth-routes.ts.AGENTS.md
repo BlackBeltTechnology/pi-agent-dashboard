@@ -1,13 +1,3 @@
 # provider-auth-routes.ts — index
 
 Provider OAuth (delegated to pi-ai) + API-key auth. Exports `registerProviderAuthRoutes`. Routes: `POST .../start`, `GET|DELETE .../flow/:flowId`, `POST .../flow/:flowId/input`, plus `PUT .../api-key`, `DELETE .../:provider`. Awaits every credential write. → see `provider-auth-routes.ts.AGENTS.md` `GET /api/provider-auth/legacy-provider-ids` → `{legacyProviderIds}` (separate route; `/status` stays a bare array). See change: update-pi-core-1-1-adopt-apis.
-
-## harden-auth-credentials (B18)
-
-Audit lines `[provider-auth] <verb> … actor= ip=` after success: `key_set provider=` (PUT api-key), `removed provider=` (DELETE :provider), `oauth_start provider=` (POST start), `flow_input flow=<id8>` (value never logged), `radius_mcp written=` (POST radius/mcp, status 200 only). Via `auth/audit-log.ts`. Tests: `__tests__/provider-auth-audit.test.ts`. See change: harden-auth-credentials.
-
-`PUT /api/provider-auth/api-key` body `{provider, key?: string|null, env?: {set?, remove?}}`. `parseApiKeyBody` + `validateEnvPatch` (stateless, D4): codes `provider_auth.provider_required`, `nothing_to_save`, `key_empty`, `env_patch_conflict`, `env_name_invalid`, `env_value_invalid`, `env_name_reserved` (shared `validateEnvName`), `env_value_too_long` (name >128 / value >8192), 400 `{error, code, vars.name}`. Merge via `mergeApiKeyCredential` (under-lock codes `env_key_reference`, `env_too_many`, `nothing_to_save` → 400; cross-type → 409 unchanged). Audit `key_set`: key-only write keeps the exact old line; appends `key=removed|kept`, `envSet`/`envRemove` NAMES only. Vertex key (catalogue method `check`) → `startVertexKeyCheck` in background (never awaited); key removal / DELETE → `clearKeyCheck`. `notifyBridges()` after every write; response `{ok:true, row}` = fresh status row. `GET /api/provider-auth/detect?provider=` → `detectHost(catalogIdFor(id), deps.hostDetect)`, audit `host_detect`. `GET /api/provider-auth/key-file?path=` → `inspectKeyFile(path, deps.browseConfine(request))`, audit `key_file` outcome only. Deps: `browseConfine`, `hostDetect`, `keyCheck` (test seams). Tests: `__tests__/provider-auth-routes.env.test.ts`, `vertex-key-check.test.ts`, `provider-host-detect.test.ts`. See change: add-provider-env-config.
-
-- Vertex key check passes `readStoredBlock(authJsonKey).baseUrl` so it follows the effective endpoint. See change: add-provider-advanced-settings.
-
-Injected `oauthRegistry` also passes `withoutPackageProviders` (loader-owned ids never in `/providers` / `/handlers`). Status rows omit package providers via `getAuthStatus`. Tests: `__tests__/provider-auth-routes.packages.test.ts` (#E25-#E27). See change: package-registered-provider-loading.

@@ -18,7 +18,13 @@
  *   - a bounded signal on every resolution, and `ModelsError.cause` unwrap so
  *     the store's named coordination errors reach the caller (D2).
  *
- * See changes: add-dashboard-model-proxy, collapse-model-proxy-onto-modelruntime (D1, D2, D5).
+ *   - an APPLIED package provider with no stored/custom credential is not refused up front:
+ *     `runtime.getAuth` resolves it (pi's `$NAME` rules for a config provider, the provider's
+ *     own `resolve` for a native one), and returned headers / baseUrl reach the request. Only
+ *     ids the registry applied from a package qualify, so a built-in's ambient env key still
+ *     never makes it routable (settings-fixes-r2 D16).
+ *
+ * See changes: add-dashboard-model-proxy, collapse-model-proxy-onto-modelruntime (D1, D2, D5), settings-fixes-r2 (D16).
  */
 import { type AuthCredential, readAuthJson } from "../auth/provider-auth-storage.js";
 import { exitBarrier } from "../lifecycle/credential-exit-barrier.js";
@@ -80,6 +86,14 @@ function raceSignal<T>(promise: Promise<T>, signal: AbortSignal | undefined): Pr
   });
 }
 
+/** What one resolution yields for a request. */
+export interface ResolvedRequestAuth {
+  apiKey: string;
+  headers: Record<string, string>;
+  /** Endpoint the provider's auth returned (e.g. per-credential); apply to the request's model COPY. */
+  baseUrl?: string;
+}
+
 export class InternalAuthStorage {
   private runtime: RuntimeAuth;
   /**
@@ -89,13 +103,17 @@ export class InternalAuthStorage {
   private customProviderCreds: (() => Record<string, { type: "api_key"; key: string }>) | null;
   private resolutionTimeoutMs: number;
   /** One in-flight resolution per provider; joined by concurrent requests, never aborted by a caller. */
-  private flights = new Map<string, Promise<string>>();
+  private flights = new Map<string, Promise<{ apiKey: string; headers?: Record<string, string>; baseUrl?: string }>>();
+  /** Provider ids the registry applied from a package (read live). */
+  private appliedPackageIds: () => ReadonlySet<string>;
 
   constructor(
     runtime: RuntimeAuth,
     customProviderCreds?: () => Record<string, { type: "api_key"; key: string }>,
     resolutionTimeoutMs: number = AUTH_RESOLUTION_TIMEOUT_MS,
+    appliedPackageIds?: () => ReadonlySet<string>,
   ) {
+    this.appliedPackageIds = appliedPackageIds ?? (() => new Set());
     this.runtime = runtime;
     this.customProviderCreds = customProviderCreds ?? null;
     this.resolutionTimeoutMs = resolutionTimeoutMs;
@@ -109,20 +127,26 @@ export class InternalAuthStorage {
       .sort();
   }
 
-  async getApiKeyAndHeaders(
-    model: any,
-    signal?: AbortSignal,
-  ): Promise<{ apiKey: string; headers: Record<string, string> }> {
+  async getApiKeyAndHeaders(model: any, signal?: AbortSignal): Promise<ResolvedRequestAuth> {
     const provider: string = model.provider;
     let cred: AuthCredential | undefined = readAuthJson()[provider];
     if (!cred && this.customProviderCreds) cred = this.customProviderCreds()[provider];
-    if (!cred) throw new Error(`No credentials for provider "${provider}"`);
-    if (cred.type === "oauth" && !this.runtime.getProvider(provider)?.auth?.oauth) {
+    // No stored credential: only an applied package provider may resolve through the runtime
+    // (its `$NAME` key or its own `resolve`); anything else, built-ins included, is refused.
+    if (!cred && !this.appliedPackageIds().has(provider)) throw new Error(`No credentials for provider "${provider}"`);
+    if (cred?.type === "oauth" && !this.runtime.getProvider(provider)?.auth?.oauth) {
       throw new MissingOAuthCapabilityError(provider);
     }
 
-    const apiKey = await this.joinOrStart(model, provider, signal);
-    return { apiKey, headers: { ...(model.headers ?? {}) } };
+    const auth = await this.joinOrStart(model, provider, signal);
+    // Built-in providers are unchanged: their key only. Package providers also get the headers
+    // and endpoint their auth returned (D16).
+    if (!this.appliedPackageIds().has(provider)) return { apiKey: auth.apiKey, headers: { ...(model.headers ?? {}) } };
+    return {
+      apiKey: auth.apiKey,
+      headers: { ...(model.headers ?? {}), ...(auth.headers ?? {}) },
+      ...(auth.baseUrl ? { baseUrl: auth.baseUrl } : {}),
+    };
   }
 
   /**
@@ -133,14 +157,14 @@ export class InternalAuthStorage {
    * refresh with the same refresh token. Every caller waits only as long as its
    * OWN signal allows. See change: update-pi-core-1-1-adopt-apis.
    */
-  private joinOrStart(model: any, provider: string, signal: AbortSignal | undefined): Promise<string> {
+  private joinOrStart(model: any, provider: string, signal: AbortSignal | undefined) {
     // An already-cancelled request must not start (or join) any work.
     if (signal?.aborted) return Promise.reject(signal.reason);
     const flight = this.flights.get(provider) ?? this.start(model, provider);
     return raceSignal(flight, signal);
   }
 
-  private start(model: any, provider: string): Promise<string> {
+  private start(model: any, provider: string) {
     const promise = this.resolve(model);
     this.flights.set(provider, promise);
     const clear = () => {
@@ -150,7 +174,7 @@ export class InternalAuthStorage {
     return promise;
   }
 
-  private async resolve(model: any): Promise<string> {
+  private async resolve(model: any): Promise<{ apiKey: string; headers?: Record<string, string>; baseUrl?: string }> {
     const ceiling = AbortSignal.timeout(this.resolutionTimeoutMs);
     let result: Awaited<ReturnType<RuntimeAuth["getAuth"]>>;
     try {
@@ -162,6 +186,7 @@ export class InternalAuthStorage {
       throw unwrapRuntimeAuthError(err);
     }
     if (!result) throw new Error(`No credentials for provider "${model.provider}"`);
-    return result.auth.apiKey ?? "";
+    const { apiKey, headers, baseUrl } = result.auth;
+    return { apiKey: apiKey ?? "", ...(headers ? { headers } : {}), ...(baseUrl ? { baseUrl } : {}) };
   }
 }

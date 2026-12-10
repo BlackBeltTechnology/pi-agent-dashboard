@@ -57,6 +57,8 @@ The linkifier SHALL detect bare file paths (no `:line` suffix) when the path end
 
 The relative path grammar SHALL admit leading dot-directory segments (e.g. `.pi`, `.github`, `.config`) both as the leading segment when followed by a separator and as any interior segment, and SHALL admit one or more leading `../` parent-traversal segments. A relative path that begins with `..` MUST be detected as a relative file token (marked NOT absolute) and MUST NOT be re-captured as an absolute path by an interior `/`.
 
+A path segment SHALL admit, besides ASCII word characters, `.` and `-`, the letters of the Latin-1 Supplement, Latin Extended-A/B, Greek and Cyrillic blocks (e.g. `á`, `ő`, `ü`, `ж`), so a segment such as `applikáció` does not cut the path short. Typographic punctuation (e.g. `“` `”`) SHALL NOT be admitted into a segment.
+
 #### Scenario: relative path with separator
 - **WHEN** tool output contains `wrote packages/client/src/foo.ts`
 - **THEN** `packages/client/src/foo.ts` SHALL render as a clickable file link
@@ -103,6 +105,14 @@ The relative path grammar SHALL admit leading dot-directory segments (e.g. `.pi`
 - **WHEN** tool output contains `decide and/or skip`
 - **THEN** no file link SHALL be rendered for `and/or`
 
+#### Scenario: accented segment links the whole relative path
+- **WHEN** tool output contains `see applikáció/Mobil_Feladatlap_Ajanlat.md`
+- **THEN** `applikáció/Mobil_Feladatlap_Ajanlat.md` SHALL render as one clickable file link marked NOT absolute
+
+#### Scenario: typographic quotes stay outside the path
+- **WHEN** tool output contains `see “docs/a.md”`
+- **THEN** the file link SHALL have `path="docs/a.md"`
+
 ### Requirement: Token precedence and non-overlap
 
 When multiple patterns match overlapping ranges of the same input, the linkifier MUST pick exactly one match for each character span using this precedence: URL > path-with-line(-col) > path-with-extension. The output token stream MUST cover the input verbatim with no character duplicated or dropped.
@@ -125,6 +135,8 @@ The linkifier SHALL detect absolute file references and render them as clickable
 - `file://` and `file:///` URIs (e.g. `file:///Users/me/app.ts`), whose path payload SHALL be decoded to a native absolute path (percent-decoding applied) and the `file://` scheme removed before the token is emitted.
 - Windows drive-absolute paths (e.g. `C:\src\app.ts` or `C:/src/app.ts`).
 
+A POSIX absolute path SHALL be detected only where its leading `/` is not glued to a preceding word character (ASCII or non-ASCII), `.` or `-`; such a `/` is an interior separator, and the text after it MUST NOT be emitted as a root-absolute token.
+
 Each absolute file token MUST be marked absolute so downstream resolution skips the cwd join. The `file:` scheme MUST still be rejected for URL (anchor) detection; only its file-path payload is captured as a file token.
 
 #### Scenario: bare absolute POSIX path
@@ -145,6 +157,15 @@ Each absolute file token MUST be marked absolute so downstream resolution skips 
 - **WHEN** tool output contains `C:\src\app.ts:10`
 - **THEN** a clickable file link SHALL render with `path="C:\src\app.ts"`, `line=10`, marked absolute
 - **AND** the drive-letter colon SHALL NOT be parsed as a line separator
+
+#### Scenario: tail after an unlinkable segment is not read as root-absolute
+- **WHEN** tool output contains `Ajánlatok/Offline Feladatlap kezelő mobil applikáció/Mobil_Feladatlap_Ajanlat.md`
+- **THEN** no file link SHALL have `path="/Mobil_Feladatlap_Ajanlat.md"`
+- **AND** no file link derived from that text SHALL be marked absolute
+
+#### Scenario: accented absolute path
+- **WHEN** tool output contains `open /Users/róbert/Ajánlatok/terv.md now`
+- **THEN** `/Users/róbert/Ajánlatok/terv.md` SHALL render as one clickable file link marked absolute
 
 ### Requirement: Prose and inline-code linkification
 

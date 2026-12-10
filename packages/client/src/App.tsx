@@ -3678,7 +3678,8 @@ export default function App() {
             ) : null}
           </RouteBackedOverlay>
         )}
-        {/* Folder-scoped settings, same container contract as global settings.
+        {/* Folder-scoped settings, same container contract AND window frame as global
+            settings (`frame="window"`, dashboard visible behind the scrim).
             Suppressed from the live content region below (`!folderSettingsMatch`)
             so it is not rendered twice — the underlay supplies the launching
             folder from the frozen path. See change:
@@ -3697,7 +3698,7 @@ export default function App() {
             onDismiss={dismissOverlay}
             ariaLabel="Folder settings"
             testId="folder-settings-overlay"
-            opaqueBackdrop
+            frame="window"
           >
             <DirectorySettings
               cwd={folderSettingsCwd}

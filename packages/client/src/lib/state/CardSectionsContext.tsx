@@ -9,9 +9,7 @@
  */
 import type { BrowserToServerMessage } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
 import {
-  builtinProfileFor,
   type CardSectionPrefs,
-  captureFocusProfile,
   type FocusProfile,
   type FolderListMode,
   folderKeyForSession,
@@ -162,34 +160,18 @@ export function useFocusState(): FocusInfo {
 export interface FocusActions {
   canWrite: boolean;
   setEnabled(enabled: boolean): void;
-  /** Snapshot the Focus-off global setup as the focus profile. */
-  saveCurrent(offeredIds: readonly string[]): void;
-  /** Edit one profile row (`null` = Not set). First edit copies the built-in profile. */
-  setRow(id: string, value: boolean | null, offeredIds: readonly string[]): void;
-  setFolderListMode(mode: FolderListMode, offeredIds: readonly string[]): void;
-  reset(): void;
+  /** Write the whole profile (`null` = back to the built-in). */
+  setProfile(profile: FocusProfile | null): void;
 }
 
 export function useFocusActions(): FocusActions {
-  const { prefs, send, connected, folderListMode } = useContext(CardSectionsContext);
-  return useMemo(() => {
-    const current = (ids: readonly string[]): FocusProfile =>
-      prefs.focus?.profile ?? builtinProfileFor(ids);
-    return {
+  const { send, connected } = useContext(CardSectionsContext);
+  return useMemo(
+    () => ({
       canWrite: send !== undefined && connected !== false,
       setEnabled: (enabled) => send?.({ type: "set_focus_mode", enabled }),
-      saveCurrent: (ids) =>
-        send?.({ type: "set_focus_profile", profile: captureFocusProfile(prefs, ids, folderListMode ?? "classic") }),
-      setRow: (id, value, ids) => {
-        const base = current(ids);
-        const sections = { ...(base.sections ?? {}) };
-        if (value === null) delete sections[id];
-        else sections[id] = value;
-        send?.({ type: "set_focus_profile", profile: { ...base, sections } });
-      },
-      setFolderListMode: (mode, ids) =>
-        send?.({ type: "set_focus_profile", profile: { ...current(ids), folderListMode: mode } }),
-      reset: () => send?.({ type: "set_focus_profile", profile: null }),
-    };
-  }, [prefs, send, connected, folderListMode]);
+      setProfile: (profile) => send?.({ type: "set_focus_profile", profile }),
+    }),
+    [send, connected],
+  );
 }

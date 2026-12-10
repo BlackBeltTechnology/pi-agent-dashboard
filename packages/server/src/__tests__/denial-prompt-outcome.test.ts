@@ -292,6 +292,15 @@ describe("D5: promptOutcome, decided in the gate", () => {
     expect(res.json().promptOutcome).toBe("allowed-but-refused");
   });
 
+  it("#E12b an allow for a file that does not exist is allowed-but-missing", async () => {
+    const pending = raw(makeApp(), path.join(outside, "d", "missing.png"), { cap: capability });
+    const p = await nextPrompt();
+    await answer(p, "allow-once");
+    const res = await pending;
+    expect(res.statusCode).toBe(403);
+    expect(res.json().promptOutcome).toBe("allowed-but-missing");
+  });
+
   it("#E13 a holdless body keeps its keys and values, and carries the outcome", async () => {
     const res = await get(makeApp(), `/api/file/eml?${q(path.join(outside, "d", "x.eml"))}`);
     expect(res.statusCode).toBe(403);

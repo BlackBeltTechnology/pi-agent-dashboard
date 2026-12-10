@@ -141,6 +141,31 @@ describe("SettingsPanel", () => {
     expect(content.contains(navRail)).toBe(false);
   });
 
+  // settings-fixes-r2 D11 (E39): one baseline for the title and the breadcrumb, 6px both sides of every ›.
+  it("E39: h1 and breadcrumb share one items-baseline gap-1.5 group; the nav is gap-1.5 too", async () => {
+    global.fetch = mockFetchConfig();
+    setPath("/settings/secrets");
+    render(<SettingsPanel />);
+    const crumb = await screen.findByTestId("settings-breadcrumb");
+    const h1 = within(screen.getByTestId("settings-header")).getByRole("heading", { level: 1 });
+    expect(h1.parentElement).toBe(crumb.parentElement);
+    const group = h1.parentElement as HTMLElement;
+    expect(group.className).toContain("items-baseline");
+    expect(group.className).toContain("gap-1.5");
+    expect(crumb.className).toContain("gap-1.5");
+    expect(crumb.className).toContain("items-baseline");
+  });
+
+  // settings-fixes-r2 D12 (E40): themed thin scrollbars on every Settings scroller.
+  it("E40: the Settings rail and the page scroller carry settings-scroll", async () => {
+    global.fetch = mockFetchConfig();
+    render(<SettingsPanel />);
+    const rail = await screen.findByTestId("settings-nav-rail");
+    expect(rail.className).toContain("settings-scroll");
+    const pane = screen.getByTestId("settings-content").querySelector(".overflow-y-auto");
+    expect(pane?.className).toContain("settings-scroll");
+  });
+
   it("marks the active page with aria-current and switches content + URL", async () => {
     global.fetch = mockFetchConfig();
 

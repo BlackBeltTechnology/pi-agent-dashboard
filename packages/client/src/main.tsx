@@ -25,6 +25,7 @@ import { migrateLegacyDeviceBearer, startDeviceBearerRotation } from "./lib/pair
 import { createHostPrimitiveRegistry } from "./lib/plugins/host-primitives.js";
 import { installUnhandledRejectionReporter } from "./lib/report-error.js";
 import { installTrustedTypes } from "./lib/security/trusted-types.js";
+import { installStaleChunkRecovery } from "./lib/boot/stale-chunk.js";
 
 // `/pair` is a device-only landing; load it on demand so it stays off the
 // dashboard's cold-landing entry chunk (mdi-chunk-size gzip cap).
@@ -38,6 +39,9 @@ const PairLanding = React.lazy(() =>
 // escaping any startup path is observed rather than silently dropped.
 // See change: cleanup-client-plugin-promises (design D2).
 installUnhandledRejectionReporter();
+
+// Stale lazy chunk after a rebuild → one guarded reload instead of a white screen.
+installStaleChunkRecovery();
 
 // Trusted Types policies (named + exactly one `default`) before any other code
 // can reach an HTML / script sink. Idempotent; `bootClient` re-asserts it

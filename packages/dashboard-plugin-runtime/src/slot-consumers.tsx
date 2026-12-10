@@ -204,13 +204,33 @@ function renderIntent(
 
 // ── Slot consumers ────────────────────────────────────────────────────────────
 
+/**
+ * Optional host marker for a plugin's cell: wraps the cell in an `empty:hidden` box carrying
+ * `data-card-part=<id>` (the settings preview outlines it). Absent = no wrapper, today's markup.
+ * See change: settings-fixes-r2 (design D6).
+ */
+type CardPartOf = (pluginId: string) => string | undefined;
+function markPart(cardPart: CardPartOf | undefined, pluginId: string, key: string, node: React.ReactNode): React.ReactNode {
+  const part = cardPart?.(pluginId);
+  return part ? (
+    <div key={key} data-card-part={part} className="empty:hidden">
+      {node}
+    </div>
+  ) : (
+    node
+  );
+}
+
 export function SidebarFolderSectionSlot({
   folder,
   isPluginVisible,
+  cardPart,
 }: {
   folder: FolderDescriptor;
   /** Host per-plugin visibility filter; absent = render all. */
   isPluginVisible?: (pluginId: string) => boolean;
+  /** Marks each plugin cell with a `data-card-part` id (settings preview outline). */
+  cardPart?: CardPartOf;
 }) {
   // Re-evaluate folder predicates on a claims-version bump (async folder signals,
   // e.g. the project cache). BEFORE the registry-null guard: stable hook order.
@@ -225,7 +245,7 @@ export function SidebarFolderSectionSlot({
   return (
     <>
       {claims.map(c =>
-        renderClaim(c as Parameters<typeof renderClaim>[0], "sidebar-folder-section", { folder }),
+        markPart(cardPart, c.pluginId, `part:${c.pluginId}`, renderClaim(c as Parameters<typeof renderClaim>[0], "sidebar-folder-section", { folder })),
       )}
     </>
   );
@@ -257,10 +277,13 @@ export function WorktreeCardSectionSlot({ folder }: { folder: FolderDescriptor }
 export function SessionCardBadgeSlot({
   session,
   isPluginVisible,
+  cardPart,
 }: {
   session: DashboardSession;
   /** Host per-plugin visibility filter (legacy claims + intents); absent = render all. */
   isPluginVisible?: (pluginId: string) => boolean;
+  /** Marks each plugin cell with a `data-card-part` id (settings preview outline). */
+  cardPart?: CardPartOf;
 }) {
   useSlotClaimsVersion();
   const registry = useSlotRegistryOrNull();
@@ -276,10 +299,10 @@ export function SessionCardBadgeSlot({
   return (
     <>
       {legacyClaims.map((c) =>
-        renderClaim(c as Parameters<typeof renderClaim>[0], "session-card-badge", { session }),
+        markPart(cardPart, c.pluginId, `part:${c.pluginId}`, renderClaim(c as Parameters<typeof renderClaim>[0], "session-card-badge", { session })),
       )}
       {Array.from(intents.entries()).map(([pluginId, intent]) =>
-        renderIntent(pluginId, "session-card-badge", intent, session.id),
+        markPart(cardPart, pluginId, `part:intent:${pluginId}`, renderIntent(pluginId, "session-card-badge", intent, session.id)),
       )}
     </>
   );
