@@ -29,11 +29,11 @@
 - [x] 3.6 Content: Model roles — size classes, per-role hints, presets resolver (hard requirements, cost bands, family ≠ rule) with unit tests; link to Models ▸ Model roles when `promote-model-roles-settings` is present — pure resolver `packages/welcome/content/role-presets.ts` (+ `roles.ts` data), link `/settings/default-model` (Settings ▸ Models ▸ Default model & roles embeds the Roles section)
 - [x] 3.7 Content: Start your first project — folder creation, Initialize, each project-init question + what it writes
 - [x] 3.8 Content: Knowledge base & DOX (layers, knowledge_base.json, KB row states, `/folder/:cwd/kb`, `kb dox init`, dox-describe, read/write discipline, doctrine toggles)
-- [ ] 3.9 Content: Chat & controlling agents; Extensions & plugins (packages, plugin catalog, per-folder resources, MCP, write your own plugin)
-- [ ] 3.10 Content: Everyday features (editor, terminal, live preview, git/worktrees, automations, goals, flows, OpenSpec)
-- [ ] 3.11 Content: Use it from anywhere (paths, zrok install/enable/reserve, safety step with `trustedHasLoopback`, QR pairing + compare-code, copy-string pairing, devices, troubleshooting)
-- [ ] 3.12 Content: Troubleshooting (doctor, health, FAQ links)
-- [ ] 3.13 Plugin-gated sections render enable notice
+- [x] 3.9 Content: Chat & controlling agents; Extensions & plugins (packages, plugin catalog, per-folder resources, MCP, write your own plugin) — `chapters/chat.tsx` + `chapters/extensions.tsx` (one chapter id `extensions`); composer ×2, session-card ×4, ask-user specimens; shots `composer-status`, `session-header`
+- [x] 3.10 Content: Everyday features (editor, terminal, live preview, git/worktrees, automations, goals, flows, OpenSpec) — `chapters/everyday.tsx`; shots `editor-rail`, `automations-board`, `goals-board`, `flow-dashboard`, `openspec-board` (manifest entries best effort until 5.4)
+- [x] 3.11 Content: Use it from anywhere (paths, zrok install/enable/reserve, safety step with `trustedHasLoopback`, QR pairing + compare-code, copy-string pairing, devices, troubleshooting) — `chapters/remote.tsx` (hidden unless `features.remoteAccessSafe`); `pairing-requests` specimen + `pairing-dialog` shot; the loopback warning renders only when `trustedHasLoopback`
+- [x] 3.12 Content: Troubleshooting (doctor, health, FAQ links) — `chapters/troubleshooting.tsx`; no `pi-dashboard doctor` CLI exists, so the doctor section names the three real surfaces
+- [x] 3.13 Plugin-gated sections render enable notice — `PluginGate` in `chapters/kit.tsx`; manifest `requires` ↔ gate checked in `figures.test.ts`
 
 ## 4. Ship, copy, pin once (server)
 

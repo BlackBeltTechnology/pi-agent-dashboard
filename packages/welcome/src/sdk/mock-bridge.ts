@@ -75,7 +75,7 @@ export function mockStatus(remoteAccessSafe: boolean): HomeStatusSnapshot {
     providersConnected: 1,
     pinnedCount: 2,
     sessionCount: 3,
-    plugins: { "goal-plugin": true, "flows-plugin": false },
+    plugins: { goal: true, flows: false },
     tunnel: { status: "inactive", provider: "zrok" },
     pairedDevices: 0,
     authConfigured: false,

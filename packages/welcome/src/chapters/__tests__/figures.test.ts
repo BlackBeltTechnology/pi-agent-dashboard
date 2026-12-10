@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { SHOT_IDS, SHOT_MANIFEST_VERSION, SHOTS, tour } from "../../../capture/shots.manifest";
 import { fallbackToShot, SPECIMENS } from "../../specimens";
 import { TOUR_ANCHORS } from "../../tour-anchors";
+import { SESSION_CARD_STATES } from "../chat";
 import { INIT_QUESTIONS } from "../first-project";
 import { KB_ROW_STATES } from "../kb-dox";
 
@@ -16,7 +17,7 @@ const literalSpecimens = [...source.matchAll(/<Specimen\s+of="([^"]+)"\s+fixture
 
 describe("figures used by chapters", () => {
   it("finds the figures (guards the scan itself)", () => {
-    expect(shotIds.length).toBeGreaterThanOrEqual(4);
+    expect(shotIds.length).toBeGreaterThanOrEqual(12);
     expect(literalSpecimens.length).toBeGreaterThanOrEqual(3);
   });
 
@@ -32,10 +33,32 @@ describe("figures used by chapters", () => {
     const dynamic: (readonly [string, string])[] = [
       ...INIT_QUESTIONS.flatMap((q) => (q.specimen ? ([["ask-user", q.specimen]] as const) : [])),
       ...KB_ROW_STATES.map((s) => ["kb-row", s] as const),
+      ...SESSION_CARD_STATES.map((s) => ["session-card", s] as const),
     ];
     for (const [of, fixture] of [...literalSpecimens, ...dynamic]) {
       expect(Object.keys(SPECIMENS), of).toContain(of);
       expect(Object.keys(SPECIMENS[of as string]?.fixtures ?? {}), `${of}/${fixture}`).toContain(fixture);
+    }
+  });
+});
+
+describe("plugin-gated shots", () => {
+  const gated = SHOTS.filter((s) => s.requires);
+
+  it("finds the gated shots (guards the scan itself)", () => {
+    expect(gated.map((s) => s.requires).sort()).toEqual(["automation", "flows", "goal"]);
+  });
+
+  it("every shot that requires a plugin is rendered as <PluginGate id><Figure><Shot/></Figure></PluginGate> of that plugin", () => {
+    for (const s of gated) {
+      const re = new RegExp(`<PluginGate\\s+id="${s.requires}">\\s*<Figure[^>]*>\\s*<Shot\\s+id="${s.id}"`);
+      expect(source, `${s.id} needs <PluginGate id="${s.requires}">`).toMatch(re);
+    }
+  });
+
+  it("no gate wraps a shot of a plugin-less manifest entry", () => {
+    for (const s of SHOTS.filter((x) => !x.requires)) {
+      expect(source, s.id).not.toMatch(new RegExp(`<PluginGate[^>]*>\\s*<Figure[^>]*>\\s*<Shot\\s+id="${s.id}"`));
     }
   });
 });

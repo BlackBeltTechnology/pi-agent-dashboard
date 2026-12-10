@@ -9,7 +9,7 @@
  * Output: `shots/{lang}/{light|dark}/{id}.webp`. Bump `SHOT_MANIFEST_VERSION` whenever an id, route or
  * crop changes: the boot copy then replaces user-refreshed shots (design D6).
  *
- * See change: add-welcome-tutorial (tasks 3.4, 3.7, 5.4).
+ * See change: add-welcome-tutorial (tasks 3.4, 3.7, 3.9–3.11, 5.4).
  */
 import type { TourAnchorId } from "../src/tour-anchors";
 
@@ -83,6 +83,79 @@ export const SHOTS: readonly ShotEntry[] = [
     mask: [],
     mock: [],
     crop: "add-folder-dialog",
+  },
+  {
+    // Bar above the conversation: name, tags, run time, context ring, view buttons (chapter `chat`).
+    id: "session-header",
+    route: "/",
+    viewport: DESKTOP,
+    setup: [{ click: tour("F-session-card") }],
+    anchor: "G-session-header",
+    mask: [],
+    mock: [],
+    crop: "G-session-header",
+  },
+  {
+    // The strip above the composer is `hidden` while every lane is empty: 5.4 seeds a queued prompt + a changed file.
+    id: "composer-status",
+    route: "/",
+    viewport: DESKTOP,
+    setup: [{ click: tour("F-session-card") }],
+    anchor: "K-composer-status",
+    mask: [],
+    mock: [],
+    crop: "K-composer-status",
+  },
+  {
+    // Editor rail next to the chat (chapter `everyday`): file tree, Changes, tabs.
+    id: "editor-rail",
+    route: "/",
+    viewport: DESKTOP,
+    setup: [{ click: tour("F-session-card") }, { click: "text=Editor" }],
+    anchor: "J-editor-rail",
+    mask: [],
+    mock: [],
+    crop: "J-editor-rail",
+  },
+  {
+    // Folder tile → Goals board. Best effort: 5.4 swaps the tile click for the fixture folder's route.
+    id: "goals-board",
+    route: "/",
+    viewport: DESKTOP,
+    setup: [{ click: `${tour("D-folder-group")} >> text=Goals` }],
+    anchor: "D-folder-group",
+    mask: [],
+    mock: [],
+    requires: "goal",
+  },
+  {
+    id: "automations-board",
+    route: "/",
+    viewport: DESKTOP,
+    setup: [{ click: `${tour("D-folder-group")} >> text=Automations` }],
+    anchor: "D-folder-group",
+    mask: [],
+    mock: [],
+    requires: "automation",
+  },
+  {
+    id: "flow-dashboard",
+    route: "/",
+    viewport: DESKTOP,
+    setup: [{ click: tour("F-session-card") }],
+    anchor: "I-transcript",
+    mask: [],
+    mock: [],
+    requires: "flows",
+  },
+  {
+    id: "openspec-board",
+    route: "/",
+    viewport: DESKTOP,
+    setup: [{ click: `${tour("D-folder-group")} >> text=OpenSpec` }],
+    anchor: "D-folder-group",
+    mask: [],
+    mock: [],
   },
   {
     // `fallbackToShot` of the `pairing-dialog` specimen (modal; chapter 3.11).
