@@ -1,0 +1,18 @@
+# Changes that must ship before this one. Each entry: `- change: <name>` with an optional `reason: <why>`.
+blocked_by: []
+# Changes the dashboard may infer a dependency on that are NOT one (suppresses the inferred edge).
+not_blocked_by:
+  - change: settings-hotfix
+    reason: already shipped (#1301) and archived as 2026-12-10-settings-hotfix; the active dir is a stale leftover.
+  - change: package-registered-provider-loading
+    reason: already shipped (#1298) and archived as 2026-12-09-package-registered-provider-loading; the active dir is a stale leftover. This change builds on it.
+  - change: harden-http-auth-boundaries
+    reason: shares settings-panel but different requirements (Trusted Networks); no ordering.
+  - change: add-voice-assistant-dashboard-plugin
+    reason: shares settings-panel but different requirements (page-id registry); no ordering.
+# Changes that are related but impose no order.
+related:
+  - change: add-ticket-boardui
+    reason: also deltas session-card-section-visibility (plugin section filter hook); different requirements.
+  - change: add-vault-llm-delivery
+    reason: also deltas model-proxy-credential-routing and provider-auth-ui, and touches the request credential path (internal-auth-storage); different requirements, rebase whichever lands second.
