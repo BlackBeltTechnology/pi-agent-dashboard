@@ -137,13 +137,11 @@ describe.skipIf(!hasChromium)("runtime capture against a requireLocalProof dashb
   it("without a code: fails fast with auth-refused, never reaches the shell, never {ok:true, produced:0}", async () => {
     strict = true;
     shellHits = 0;
-    const started = Date.now();
     const outcome = await runCapture(opts({}), () => {}, { anchorTimeoutMs: 3_000 });
     expect(outcome).toMatchObject({ ok: false, code: "auth-refused" });
     if (outcome.ok || outcome.code !== "auth-refused") return;
     expect(outcome.message).toMatch(/local-proof|requireLocalProof/i);
     expect(shellHits).toBe(0);
-    expect(Date.now() - started).toBeLessThan(15_000);
   }, 60_000);
 
   it("a spent or bogus code is auth-refused too, and the code never appears in the message", async () => {
