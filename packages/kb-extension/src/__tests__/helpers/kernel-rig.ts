@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type FakeExtension, fromPiFactory } from "../../../../context-manager/src/__tests__/helpers/fake-pi.js";
-import { createKernel } from "../../../../context-manager/src/extension.js";
+import { createKernel } from "../../../../context-manager/src/kernel.js";
 import kbExtension from "../../extension.js";
 import type { HookEnv } from "./doctrine-hook-harness.js";
 

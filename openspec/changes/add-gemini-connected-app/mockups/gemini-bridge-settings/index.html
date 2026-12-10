@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pi Dashboard for Gemini: settings screens (static mockup)</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-add" viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></symbol>
+  <symbol id="i-ok" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></symbol>
+  <symbol id="i-err" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></symbol>
+  <symbol id="i-off" viewBox="0 0 24 24"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4c-1.48 0-2.85.43-4.01 1.17l1.46 1.46C10.21 6.23 11.08 6 12 6c3.04 0 5.5 2.46 5.5 5.5v.5H19c1.66 0 3 1.34 3 3 0 1.13-.64 2.11-1.56 2.62l1.45 1.45C23.16 18.16 24 16.68 24 15c0-2.64-2.05-4.78-4.65-4.96zM3 5.27l2.75 2.74C2.56 8.15 0 10.77 0 14c0 3.31 2.69 6 6 6h11.73l2 2L21 20.73 4.27 4 3 5.27zM7.73 10l8 8H6c-2.21 0-4-1.79-4-4s1.79-4 4-4h1.73z"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 14c1.66 0 2.99-1.34 2.99-3L15 5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.48 6-3.3 6-6.72h-1.7z"/></symbol>
+  <symbol id="i-dns" viewBox="0 0 24 24"><path d="M20 13H4c-.55 0-1 .45-1 1v6c0 .55.45 1 1 1h16c.55 0 1-.45 1-1v-6c0-.55-.45-1-1-1zM7 19c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zM20 3H4c-.55 0-1 .45-1 1v6c0 .55.45 1 1 1h16c.55 0 1-.45 1-1V4c0-.55-.45-1-1-1zM7 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z"/></symbol>
+  <symbol id="i-sync" viewBox="0 0 24 24"><path d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46C19.54 15.03 20 13.57 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74C4.46 8.97 4 10.43 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z"/></symbol>
+</svg>
+
+<header class="board-head">
+  <h1>Pi Dashboard for Gemini: settings</h1>
+  <div class="seg" role="group" aria-label="Theme">
+    <button type="button" data-theme-set="light" aria-pressed="true">Light</button>
+    <button type="button" data-theme-set="dark" aria-pressed="false">Dark</button>
+  </div>
+  <p>Static board (Android Compose screens, Material 3 approximation). Change <code>add-gemini-connected-app</code>. The app has no voice UI of its own: Gemini does the talking. These screens only manage server profiles.</p>
+</header>
+
+<main class="board">
+
+  <!-- 1. First run -->
+  <figure id="f1">
+    <figcaption><b>1 · First run.</b> No servers yet. Says what the app is for and what the user needs before adding a server.</figcaption>
+    <div class="phone">
+      <div class="statusbar" aria-hidden="true"><span>9:41</span><span>5G</span></div>
+      <div class="topbar"><h2>Pi Dashboard for Gemini</h2></div>
+      <div class="content">
+        <div class="empty">
+          <div class="art" aria-hidden="true"><svg class="i"><use href="#i-mic"/></svg></div>
+          <h3>Control your dashboards with Gemini</h3>
+          <p>Ask Gemini about open questions, answer them, or send a prompt to a running session.</p>
+          <ol class="steps">
+            <li>Make the dashboard reachable over <b>https</b> from this phone (for example Tailscale).</li>
+            <li>In the dashboard, open <b>Settings › Paired devices</b> and create a token with <b>Control</b> access.</li>
+            <li>Add the server here and paste the token.</li>
+          </ol>
+          <button class="btn btn-filled" type="button"><svg class="i" aria-hidden="true"><use href="#i-add"/></svg>Add server</button>
+        </div>
+      </div>
+    </div>
+  </figure>
+
+  <!-- 2. Server list -->
+  <figure id="f2">
+    <figcaption><b>2 · Servers.</b> Each row shows the result of the last connection check. The default server gets every command that does not name a server.</figcaption>
+    <div class="phone">
+      <div class="statusbar" aria-hidden="true"><span>9:41</span><span>5G</span></div>
+      <div class="topbar"><h2>Servers</h2><button class="icon-btn" type="button" aria-label="Check all servers"><svg class="i"><use href="#i-sync"/></svg></button></div>
+      <div class="content">
+        <ul class="list">
+          <li>
+            <div class="avatar" aria-hidden="true">L</div>
+            <div class="li-main">
+              <div class="li-title">laptop <span class="chip">Default</span></div>
+              <div class="li-sub">macbook.tail1a2b3c.ts.net</div>
+              <div class="status ok"><svg class="i" aria-hidden="true"><use href="#i-ok"/></svg>Connected · 4 sessions · 1 open question</div>
+            </div>
+            <button class="icon-btn" type="button" aria-label="More options for laptop"><svg class="i"><use href="#i-more"/></svg></button>
+          </li>
+          <li>
+            <div class="avatar" aria-hidden="true">I</div>
+            <div class="li-main">
+              <div class="li-title">imac</div>
+              <div class="li-sub">home-imac.tail1a2b3c.ts.net</div>
+              <div class="status bad"><svg class="i" aria-hidden="true"><use href="#i-err"/></svg>Token rejected. Create a new one.</div>
+            </div>
+            <button class="icon-btn" type="button" aria-label="More options for imac"><svg class="i"><use href="#i-more"/></svg></button>
+          </li>
+        </ul>
+        <div class="section-title">Try asking Gemini</div>
+        <div class="card">
+          <q>Are there open questions on my dashboard?</q>
+          <q>Answer question one with yes.</q>
+          <q>Tell the bosch session to run the tests.</q>
+          <q>Van nyitott kérdés az imacen?</q>
+        </div>
+      </div>
+      <button class="fab" type="button"><svg class="i" aria-hidden="true"><use href="#i-add"/></svg>Add server</button>
+    </div>
+  </figure>
+
+  <!-- 3. Add server, validation -->
+  <figure id="f3">
+    <figcaption><b>3 · Add server, http refused.</b> The address is checked as you type. Save stays off until every field is valid.</figcaption>
+    <div class="phone">
+      <div class="statusbar" aria-hidden="true"><span>9:41</span><span>5G</span></div>
+      <div class="topbar">
+        <button class="icon-btn" type="button" aria-label="Back"><svg class="i"><use href="#i-back"/></svg></button>
+        <h2>Add server</h2>
+      </div>
+      <div class="content">
+        <div class="field">
+          <label for="a-alias">Name</label>
+          <input id="a-alias" value="imac" aria-describedby="a-alias-s">
+          <div class="support" id="a-alias-s">Say this name to Gemini, e.g. “on the imac”.</div>
+        </div>
+        <div class="field error">
+          <label for="a-url">Server address</label>
+          <input id="a-url" value="http://192.168.16.21:8000" inputmode="url" aria-invalid="true" aria-describedby="a-url-s">
+          <div class="support" id="a-url-s"><svg class="i" aria-hidden="true" style="width:16px;height:16px"><use href="#i-err"/></svg>Use an https address, e.g. https://home-imac.tail1a2b3c.ts.net</div>
+        </div>
+        <div class="field has-trail">
+          <label for="a-token">Access token</label>
+          <input id="a-token" type="password" value="pdt_live_9f3c1e7a2b" aria-describedby="a-token-s" autocomplete="off">
+          <button class="icon-btn trail" type="button" aria-label="Show token" aria-pressed="false" data-reveal="a-token"><svg class="i"><use href="#i-eye"/></svg></button>
+          <div class="support" id="a-token-s">Create it in the dashboard: Settings › Paired devices, access Control.</div>
+        </div>
+        <div class="switch-row">
+          <span id="a-def-l">Default server<small>Used when you don’t name a server.</small></span>
+          <label class="switch"><input type="checkbox" role="switch" aria-labelledby="a-def-l"><span class="track"></span><span class="thumb"></span></label>
+        </div>
+        <div class="actions">
+          <button class="btn btn-outlined" type="button" disabled>Test connection</button>
+          <button class="btn btn-filled" type="button" disabled>Save</button>
+        </div>
+      </div>
+    </div>
+  </figure>
+
+  <!-- 4. Edit server, test results -->
+  <figure id="f4">
+    <figcaption><b>4 · Edit server, connection test.</b> The saved token is never shown again; it can only be replaced. Pick a result below:</figcaption>
+    <div class="seg" role="group" aria-label="Test result shown" style="margin-bottom:8px">
+      <button type="button" data-result="ok" aria-pressed="true">Connected</button>
+      <button type="button" data-result="rejected" aria-pressed="false">Rejected</button>
+      <button type="button" data-result="down" aria-pressed="false">Unreachable</button>
+    </div>
+    <div class="phone" style="height:712px">
+      <div class="statusbar" aria-hidden="true"><span>9:41</span><span>5G</span></div>
+      <div class="topbar">
+        <button class="icon-btn" type="button" aria-label="Back"><svg class="i"><use href="#i-back"/></svg></button>
+        <h2>laptop</h2>
+      </div>
+      <div class="content">
+        <div class="field">
+          <label for="e-url">Server address</label>
+          <input id="e-url" value="https://macbook.tail1a2b3c.ts.net" inputmode="url">
+        </div>
+        <div class="field">
+          <label for="e-token">Access token</label>
+          <input id="e-token" type="password" placeholder="Saved. Paste a new token to replace it" aria-describedby="e-token-s" autocomplete="off">
+          <div class="support" id="e-token-s">Stored encrypted on this phone. Lost the phone? Revoke it in the dashboard.</div>
+        </div>
+        <div class="switch-row">
+          <span id="e-def-l">Default server<small>Used when you don’t name a server.</small></span>
+          <label class="switch"><input type="checkbox" role="switch" checked aria-labelledby="e-def-l"><span class="track"></span><span class="thumb"></span></label>
+        </div>
+
+        <div class="result ok" role="status" data-result-panel="ok">
+          <svg class="i" aria-hidden="true"><use href="#i-ok"/></svg>
+          <div><b>Connected</b><p>4 live sessions, 1 open question.</p></div>
+        </div>
+        <div class="result bad" role="status" data-result-panel="rejected" hidden>
+          <svg class="i" aria-hidden="true"><use href="#i-err"/></svg>
+          <div><b>Token rejected</b><p>It was revoked or expired. Create a new Control token in Settings › Paired devices and paste it above.</p></div>
+        </div>
+        <div class="result bad" role="status" data-result-panel="down" hidden>
+          <svg class="i" aria-hidden="true"><use href="#i-off"/></svg>
+          <div><b>Can’t reach the server</b><p>No answer within 8 seconds. Is Tailscale on and is the dashboard running?</p></div>
+        </div>
+
+        <div class="actions">
+          <button class="btn btn-text" type="button" style="margin-right:auto">Delete</button>
+          <button class="btn btn-outlined" type="button"><svg class="i" aria-hidden="true"><use href="#i-sync"/></svg>Test</button>
+          <button class="btn btn-filled" type="button">Save</button>
+        </div>
+      </div>
+    </div>
+  </figure>
+
+</main>
+
+<script>
+  for (const b of document.querySelectorAll('[data-theme-set]')) {
+    b.addEventListener('click', () => {
+      document.documentElement.dataset.theme = b.dataset.themeSet;
+      for (const o of document.querySelectorAll('[data-theme-set]')) o.setAttribute('aria-pressed', String(o === b));
+    });
+  }
+  for (const b of document.querySelectorAll('[data-result]')) {
+    b.addEventListener('click', () => {
+      for (const o of document.querySelectorAll('[data-result]')) o.setAttribute('aria-pressed', String(o === b));
+      for (const p of document.querySelectorAll('[data-result-panel]')) p.hidden = p.dataset.resultPanel !== b.dataset.result;
+    });
+  }
+  for (const b of document.querySelectorAll('[data-reveal]')) {
+    b.addEventListener('click', () => {
+      const input = document.getElementById(b.dataset.reveal);
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      b.setAttribute('aria-pressed', String(show));
+      b.setAttribute('aria-label', show ? 'Hide token' : 'Show token');
+    });
+  }
+</script>
+</body>
+</html>

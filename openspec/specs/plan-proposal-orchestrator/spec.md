@@ -214,6 +214,38 @@ The step SHALL be idempotent: with no offerable rows it asks nothing and changes
 - **WHEN** `plan-proposal` reaches the step
 - **THEN** it asks nothing, moves nothing and runs no mockup command
 
+### Requirement: Frontend-affecting changes start a mockup or ask
+
+After mockup adoption and before doubt-review, `plan-proposal` SHALL judge from the change artifacts whether the change is frontend-affecting (names client/UI code, or a requirement describes something a user sees or clicks). For a frontend-affecting change that owns no mockup it SHALL ask ONE `ask_user` select: start a mockup now (needs `mockups.enabled`), adopt an existing mockup, or skip with a reason recorded in `proposal.md`. It SHALL NOT infer a decline.
+
+#### Scenario: UI change without a mockup
+- **GIVEN** a proposal whose requirements add a dialog and the change owns no `mockups/` entry
+- **WHEN** `plan-proposal` reaches the frontend-impact gate
+- **THEN** it asks start / adopt / skip and does not start doubt-review until answered
+
+#### Scenario: Server-only change
+- **GIVEN** a change that touches no UI code and describes no user-visible surface
+- **WHEN** the gate runs
+- **THEN** it asks nothing and reports "Frontend impact: none"
+
+#### Scenario: Skip is recorded
+- **WHEN** the user chooses skip
+- **THEN** `proposal.md` carries `Mockup: skipped - <reason>` under What Changes
+
+### Requirement: Documentation and project rules are gated before the boundary
+
+When `docs.enabled` is true and the change adds or alters user-visible behaviour, `plan-proposal` SHALL require a `Docs: <path under docs.path>` line (or `Docs: none - <reason>`) in `proposal.md` and a task per listed page in `tasks.md`, before committing at the boundary. It SHALL also verify that tasks and sections demanded by the project's OpenSpec `rules.proposal` / `rules.tasks` are present. With `docs.enabled` false it SHALL ask nothing about documentation.
+
+#### Scenario: Missing Docs line
+- **GIVEN** `docs.enabled` true and a user-visible change whose proposal has no `Docs:` line
+- **WHEN** the pre-boundary gate runs
+- **THEN** the line and its tasks are added before the commit
+
+#### Scenario: Docs disabled
+- **GIVEN** `docs.enabled` false
+- **WHEN** planning completes
+- **THEN** no documentation question or task is produced
+
 ### Requirement: Seams under test are confirmed during planning
 
 When the change's `design.md` contains a `## Seams under test` section,

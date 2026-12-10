@@ -57,6 +57,7 @@ Skills read it only via `openspec-pipeline config --json`, never directly. `{cha
 | `review` | `local` {`enabled` `true`, `model` `@review`, `agent` `CodeReviewer`, `rubricPath` (installed `eng-disciplines` `review-code`), `timeoutMs` `300000`, `maxRounds` `1\|2` (`2`; lowers the cap, never raises)}, `planModels[]` (`[]`), `remote` {`engine` `coderabbit\|none` (`none`), `enabled` (`engine==coderabbit`), `botLogins[]`} |
 | `forge` | `kind` `github\|gitlab\|none` (`github`), `cli` (`gh`/`glab`/`null`), `pr` (`kind!=none`; in-place `false`), `mergeStrategy` (`squash`), `deleteBranch` (`true`), `ciTools` {`listRuns`, `showFailedRun`} |
 | `mockups` | `enabled` (`false`), `indexFile`, `cli` (`null`) |
+| `docs` | `enabled` (`false`), `path` (`null`; end-user docs dir/glob a user-visible change must update) |
 | `dashboard` | `url` (`null`; auto-detected) |
 | `interactive` | `minBriefChars` (`240`) |
 | `defer` | `legacyKeywords[]` (`qa`, `manual`, `verify`, `smoke`, `e2e`, `acceptance`, `test by hand`) |

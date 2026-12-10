@@ -110,6 +110,7 @@ export interface ResolvedConfig {
     ciTools: { listRuns: string | null; showFailedRun: string | null };
   };
   mockups: { enabled: boolean; indexFile: string | null; cli: string | null };
+  docs: { enabled: boolean; path: string | null };
   dashboard: { url: string | null };
   interactive: { minBriefChars: number };
   defer: { legacyKeywords: string[] };
@@ -290,6 +291,7 @@ function applyDefaults(raw: Obj, projectRoot: string, home: string, errors: stri
   const rr = sub(review, "remote");
   const forge = sec("forge");
   const mock = sec("mockups");
+  const docs = sec("docs");
   const dflt = <T>(v: unknown, d: T): T => (v === undefined ? d : (v as T));
 
   const mode = dflt<ResolvedConfig["isolation"]["mode"]>(iso.mode, "worktree");
@@ -424,6 +426,7 @@ function applyDefaults(raw: Obj, projectRoot: string, home: string, errors: stri
       indexFile: dflt<string | null>(mock.indexFile, null),
       cli: dflt<string | null>(mock.cli, null),
     },
+    docs: { enabled: dflt(docs.enabled, false), path: dflt<string | null>(docs.path, null) },
     dashboard: { url: dflt<string | null>(sec("dashboard").url, null) },
     interactive: { minBriefChars: dflt(sec("interactive").minBriefChars, 240) },
     defer: { legacyKeywords: dflt(sec("defer").legacyKeywords, LEGACY_KEYWORDS) },

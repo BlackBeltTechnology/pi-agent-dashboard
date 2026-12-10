@@ -80,6 +80,9 @@
     },
     {
       "package": "skill-atlas-plugin"
+    },
+    {
+      "package": "skill-search-settings-plugin"
     }
   ],
   "exclude": {}

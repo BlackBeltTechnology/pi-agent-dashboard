@@ -126,6 +126,8 @@ const KEY_LIST = [
   "mockups.enabled",
   "mockups.indexFile",
   "mockups.cli",
+  "docs.enabled",
+  "docs.path",
   "dashboard.url",
   "interactive.minBriefChars",
   "defer.legacyKeywords",
@@ -180,7 +182,7 @@ describe("S11 shipped schema == key list", () => {
 
   it("every object level rejects one extra key (resolver), and none is accepted by the schema", () => {
     const levels = objectLevels(schema);
-    expect(levels.length).toBe(22);
+    expect(levels.length).toBe(23);
     for (const level of levels) {
       const extra = nest(level, { zzzExtra: 1 });
       const body = level === "" ? { version: 1, zzzExtra: 1 } : merge({ version: 1 }, extra);

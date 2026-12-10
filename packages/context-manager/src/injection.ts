@@ -26,6 +26,8 @@
 // See change: context-manager-kernel (task 7.9).
 import type { ChassisEvent } from "./chassis.js";
 import { getRegistry } from "./registry.js";
+import { HINT_ITEM_ID, hintFor } from "./skills/hint.js";
+import { logForcedOnce } from "./skills/latch.js";
 import type { KernelCtx } from "./state.js";
 
 const CONTEXT_SECTION = "context";
@@ -37,7 +39,7 @@ const CUE_MAX_CHARS = 600;
 interface MessageItem {
   /** Stable across sessions; `onboarding` once-per-session de-duplication keys on it. */
   id: string;
-  kind: "onboarding" | "cue";
+  kind: "onboarding" | "cue" | "hint";
   text: string;
   /** `cue` only: higher wins; default 0. */
   priority?: number;
@@ -105,9 +107,10 @@ interface Run {
   opts: OptionsLike;
   input: ProviderInput;
   providers: [string, InjectionProvider][];
+  /** The event's user prompt, for the skills hint. */
+  event: ChassisEvent;
 }
 
-const forcedLogged = new WeakSet<object>();
 const faulty = new WeakMap<object, Set<string>>();
 /** The `systemPromptOptions` objects whose run this handler has already handled. */
 const ran = new WeakSet<object>();
@@ -149,10 +152,7 @@ const pin = (run: Run): void => {
     return;
   }
   sections[CONTEXT_SECTION] = block;
-  if (run.opts.forceSystemPrompt !== undefined && !forcedLogged.has(run.ctx.sessionManager)) {
-    forcedLogged.add(run.ctx.sessionManager);
-    console.warn("[context-manager] prompt forced by an earlier handler; pinned section not delivered");
-  }
+  if (run.opts.forceSystemPrompt !== undefined) logForcedOnce(run.ctx.sessionManager, "[context-manager] prompt forced by an earlier handler; pinned section not delivered");
 };
 
 /** The run's one message: fresh `onboarding` items whole, then the cue items that fit. */
@@ -162,6 +162,9 @@ const message = (run: Run): { message: InjectionMessage } | undefined => {
   const delivered = onboarding.length ? deliveredIds(run.ctx.sessionManager) : new Set<string>();
   const fresh = onboarding.filter((i, at) => !delivered.has(i.id) && onboarding.findIndex((o) => o.id === i.id) === at);
   const chosen = [...fresh, ...pickCues(items.filter((i) => i.kind === "cue"))];
+  // Skills hint: its own item kind, outside the cue budget (<= 300 chars itself), omitted from a displayed message.
+  const hint = fresh.length === 0 ? hintFor(run.ctx.sessionManager, run.ctx.cwd, run.event) : undefined;
+  if (hint) chosen.push({ id: HINT_ITEM_ID, kind: "hint", text: hint });
   if (chosen.length === 0) return undefined;
   return {
     message: { customType: MESSAGE_TYPE, content: chosen.map((i) => i.text).join("\n\n"), display: fresh.length > 0, details: { ids: chosen.map((i) => i.id) } },
@@ -175,7 +178,7 @@ function runOf(event: ChassisEvent, ctx: KernelCtx, only?: string): { run: Run; 
   const slot = getRegistry()?.slots.get(ctx.sessionManager);
   const providers = Object.entries(slot?.providers ?? {}).filter(([owner]) => only === undefined || owner === only) as [string, InjectionProvider][];
   const input: ProviderInput = { cwd: typeof opts.cwd === "string" ? opts.cwd : ctx.cwd, contextFiles: opts.contextFiles, key: opts };
-  return { run: { ctx, opts, input, providers }, opts };
+  return { run: { ctx, opts, input, providers, event }, opts };
 }
 
 /**

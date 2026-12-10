@@ -38,6 +38,11 @@ configured, else `in-place`.
 - **WHEN** setup runs
 - **THEN** the recommended mode is `in-place` and `forge.kind` defaults to `none`
 
+#### Scenario: Frontend and documentation are asked in the same batch
+- **WHEN** setup runs
+- **THEN** the single `ask_user` batch also asks whether the project has a UI (yes enables `mockups.*` and asks the index file and mockup command) and whether it has optional user-facing documentation (yes sets `docs.enabled` and asks `docs.path`; no sets `docs.enabled` false and seeds nothing)
+- **AND** seeding the matching `rules` into `openspec/config.yaml` is offered as a diff and written only on confirmation
+
 ### Requirement: Setup writes the config and optional companions
 
 The skill SHALL write `.pi/openspec-pipeline.json` that the resolver accepts,

@@ -33,6 +33,7 @@
       "sim-plugin",
       "hermes-memory-plugin",
       "context-mode-settings-plugin",
+      "skill-search-settings-plugin",
       "grammar-plugin",
       "blackhole-plugin",
       "web-access-plugin",
