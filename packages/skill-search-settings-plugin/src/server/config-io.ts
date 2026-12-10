@@ -59,8 +59,10 @@ export function effectiveOf(file: FileState): Effective {
 }
 
 export class ConflictError extends Error {
-  constructor(readonly file: string) {
+  readonly file: string;
+  constructor(file: string) {
     super("conflict");
+    this.file = file;
   }
 }
 

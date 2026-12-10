@@ -84,7 +84,12 @@
       {
         "label": "Skill search",
         "configKey": "skills.enabled",
-        "keywords": ["skills", "pinned", "hint", "context manager"]
+        "keywords": [
+          "skills",
+          "pinned",
+          "hint",
+          "context manager"
+        ]
       }
     ]
   },
@@ -97,7 +102,9 @@
   "dependencies": {
     "@blackbelt-technology/dashboard-plugin-runtime": "^0.12.1",
     "@blackbelt-technology/pi-dashboard-shared": "^0.12.1",
-    "@fastify/rate-limit": "^11.2.0"
+    "@fastify/rate-limit": "^11.2.0",
+    "@mdi/js": "^7.4.47",
+    "@mdi/react": "^1.6.1"
   },
   "devDependencies": {
     "@types/react": "^19.0.0",

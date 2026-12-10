@@ -289,6 +289,7 @@ One row per file.
 | `sidebar-header-fit.spec.ts` | → `sidebar-header-fit.spec.ts.AGENTS.md` |
 | `sim-plugin.spec.ts` | → see `sim-plugin.spec.ts.AGENTS.md` |
 | `skill-atlas.spec.ts` | → `skill-atlas.spec.ts.AGENTS.md` |
+| `skill-search-settings.spec.ts` | → `skill-search-settings.spec.ts.AGENTS.md` |
 | `skill-provenance.spec.ts` | → `skill-provenance.spec.ts.AGENTS.md` |
 | `smoke.spec.ts` | → `smoke.spec.ts.AGENTS.md` |
 | `spawn-correlation-recovery.spec.ts` | → `spawn-correlation-recovery.spec.ts.AGENTS.md` |

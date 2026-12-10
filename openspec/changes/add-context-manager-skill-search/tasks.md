@@ -147,18 +147,18 @@ Blocked by: none
 Blocked by: 9
 
 - [x] 10.1 Finish the mockup loop for Settings ▸ Library ▸ Skill search: the mock `mockups/2026-12-10-skill-search-settings` and `mockups/ui-plan.md` exist (switch, hint switch, pinned chips with the APG combobox and free names, DEFAULT/Changed pills, scope / env / not-installed / corrupt / scan-failed states, phone). Load budget raised to 1,200 requests; accepted with `mock-decide` (`decision.json` `accepted`).
-- [ ] 10.2 Implement `src/client/` from the accepted mock: runtime field kit (`ToggleField`, `FieldShell`), `SettingsNotice`, the APG combobox, `useSettingsDraftSource` for the host Save bar, all strings in the plugin i18n catalog. Verify the group 10 tests pass and `npm run build` succeeds.
-- [ ] 10.3 Test (test-plan #F1, seam rendered Settings ▸ Library page), file `tests/e2e/skill-search-settings.spec.ts`, exemplar `tests/e2e/context-mode-settings.spec.ts`: plugin installed · open Settings ▸ Library (Skills tab) · a `Skill search` section is visible after the Skill Atlas section.
-- [ ] 10.4 Test (test-plan #F2, seam rendered Library page), same file and exemplar: global file without `skills` · open the section · switch Off with a Default pill and 9 built-in pin chips with a Default pill.
-- [ ] 10.5 Test (test-plan #F3, seam rendered Library page), same file and exemplar: file `{"enabled": false}` · toggle Search-only skills and click the host Save · Save bar gone, file holds `enabled:false` and `skills.enabled:true`, pill reads Changed after reload.
-- [ ] 10.6 Test (test-plan #F4, seam rendered Library page), same file and exemplar: the scan lacks `release-cut` · type `release-cut`, Enter, Save · a `release-cut` chip and the file's `skills.pinned` ends with it.
-- [ ] 10.7 Test (test-plan #F5, seam rendered Library page), same file and exemplar: picker input · type `Release_Notes`, then press Enter · no error while typing; after Enter an error naming the fix and no chip.
-- [ ] 10.8 Test (test-plan #F6, seam rendered Library page), same file and exemplar: GET stubbed with `contextManagerInstalled` false, then null · open the section · false shows the not-installed notice; null shows none.
-- [ ] 10.9 Test (test-plan #F7, seam rendered Library page), same file and exemplar: GET stubbed with the env override, then with `corrupt:true` · open the section · env notice naming `PI_CONTEXT_MANAGER_SKILLS`; corrupt shows an error notice and disables all controls.
-- [ ] 10.10 Test (test-plan #F8, seam rendered Library page), same file and exemplar: section loaded · Tab through, Space on the switch, Enter on a chip remove, type + Enter in the input, Save · each control receives focus and changes state; the file reflects the edit.
-- [ ] 10.11 Test (test-plan #F9, seam rendered Library page), same file, exemplar `tests/e2e/access-grant-dialog.spec.ts`: viewport 375 × 760 · open Settings ▸ Library · the section has no horizontal overflow (`scrollWidth ≤ clientWidth`) and the switch sits below its label.
+- [x] 10.2 Implement `src/client/` from the accepted mock: runtime field kit (`ToggleField`, `FieldShell`), `SettingsNotice`, the APG combobox, `useSettingsDraftSource` for the host Save bar, all strings in the plugin i18n catalog. Verify the group 10 tests pass and `npm run build` succeeds.
+- [x] 10.3 Test (test-plan #F1, seam rendered Settings ▸ Library page), file `tests/e2e/skill-search-settings.spec.ts`, exemplar `tests/e2e/context-mode-settings.spec.ts`: plugin installed · open Settings ▸ Library (Skills tab) · a `Skill search` section is visible after the Skill Atlas section.
+- [x] 10.4 Test (test-plan #F2, seam rendered Library page), same file and exemplar: global file without `skills` · open the section · switch Off with a Default pill and 9 built-in pin chips with a Default pill.
+- [x] 10.5 Test (test-plan #F3, seam rendered Library page), same file and exemplar: file `{"enabled": false}` · toggle Search-only skills and click the host Save · Save bar gone, file holds `enabled:false` and `skills.enabled:true`, pill reads Changed after reload.
+- [x] 10.6 Test (test-plan #F4, seam rendered Library page), same file and exemplar: the scan lacks `release-cut` · type `release-cut`, Enter, Save · a `release-cut` chip and the file's `skills.pinned` ends with it.
+- [x] 10.7 Test (test-plan #F5, seam rendered Library page), same file and exemplar: picker input · type `Release_Notes`, then press Enter · no error while typing; after Enter an error naming the fix and no chip.
+- [x] 10.8 Test (test-plan #F6, seam rendered Library page), same file and exemplar: GET stubbed with `contextManagerInstalled` false, then null · open the section · false shows the not-installed notice; null shows none.
+- [x] 10.9 Test (test-plan #F7, seam rendered Library page), same file and exemplar: GET stubbed with the env override, then with `corrupt:true` · open the section · env notice naming `PI_CONTEXT_MANAGER_SKILLS`; corrupt shows an error notice and disables all controls.
+- [x] 10.10 Test (test-plan #F8, seam rendered Library page), same file and exemplar: section loaded · Tab through, Space on the switch, Enter on a chip remove, type + Enter in the input, Save · each control receives focus and changes state; the file reflects the edit.
+- [x] 10.11 Test (test-plan #F9, seam rendered Library page), same file, exemplar `tests/e2e/access-grant-dialog.spec.ts`: viewport 375 × 760 · open Settings ▸ Library · the section has no horizontal overflow (`scrollWidth ≤ clientWidth`) and the switch sits below its label.
 - [ ] 10.12 Check the Skill search section in the dark theme against the accepted mock (test-plan #F10, test-plan: manual-only).
-- [ ] 10.13 Add `src/client/AGENTS.md` rows. Verify each client file has a row.
+- [x] 10.13 Add `src/client/AGENTS.md` rows. Verify each client file has a row.
 
 ## 11. User documentation
 

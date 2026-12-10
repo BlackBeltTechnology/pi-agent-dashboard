@@ -75,6 +75,29 @@ Opt-in. Default off. Ranks skill catalogue per prompt. Impl: `packages/context-m
 - `skills/latch.ts` `logForcedOnce(sessionManager, line)`: one `[context-manager]` forced line per session. WeakSet keyed by `sessionManager`.
 - Callers: `injection.ts` (kernel), `skills/bodies.ts` (skills). Kernel runs first in kernel mode, so kernel text wins when it logs.
 
+### Per-prompt hint: persisted `before_agent_start` item; guard-order leak accepted (D3)
+
+- Impl: `skills/hint.ts` `computeHint`, `hintFor`, `hintMessage`. Item id `skills-hint`. Test: `__tests__/skills-hint.test.ts` (E34, E40-E47).
+- Persisted `before_agent_start` message = cache-safe. Not `context` hook (collapses system patches). Not `context_with_system` (drops cached tail each run).
+- Computed at context manager `before_agent_start` handler time from `systemPromptOptions.skills` as it stands then.
+- Ranks name + description only. No SKILL.md body read. Skill removed by later guard never read.
+- Output: up to `HINT_MAX_NAMES` = 3 non-pinned names. No paths. `HINT_MAX_CHARS` = 300.
+- Floor `HINT_MIN_SCORE` = 6. Prompt `HINT_MIN_WORDS` = 6 words. Skip `/` prompts and `<skill name=` expansions.
+- Skip forced-prompt runs and non-`user` `messageType` (custom runs, e.g. Retry, get none).
+- Settings gate: `skills.enabled` and `skills.hint` both on.
+- One emitter per kernel state:
+  - `active`: kernel's single message built in `injection.ts` `message()`. Kind `hint`, outside 600-char cue budget.
+  - `disabled` / `refused` / skills-only: `skills/bodies.ts` returns `hintMessage()`.
+- Hidden only: skipped when run's message is displayed (`fresh` onboarding present). Never shown.
+- Impl deviation from design text: hint built in `injection.ts` `message()`, not a registry-slot message provider. Kernel's own handler runs before skills body, so slot provider would arrive too late.
+- Guard-order leak (accepted, user decision):
+  - Guard registered AFTER context manager → hint computed on pre-guard list.
+  - Hint may name a hidden skill (incl. extension-contributed skills in teammate sessions).
+  - Hint may be sent in a run the guard trims below step-aside size.
+  - `skill_search`, `load`, pinned block and counts stay post-guard.
+  - Pinned by E34 in `skills-hint.test.ts`: `release-cut` named, `skill_search` returns and loads nothing from it.
+- Guard registered BEFORE context manager → no leak. Hint sees filtered list.
+
 ## Activation states
 
 Per session. Keyed by `ctx.sessionManager`. Impl: `src/state.ts`.
