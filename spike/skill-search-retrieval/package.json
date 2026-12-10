@@ -5,6 +5,8 @@
   "description": "Research spike (add-context-manager-skill-search): retrieval evaluation scripts. Not published, not a workspace member.",
   "type": "module",
   "devDependencies": {
+    "@earendil-works/pi-ai": "^1.8.0",
+    "@earendil-works/pi-coding-agent": "^1.8.0",
     "@huggingface/transformers": "4.3.2"
   }
 }
