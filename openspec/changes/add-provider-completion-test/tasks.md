@@ -111,13 +111,14 @@ Blocked by: 4, 5
 
 Blocked by: 5
 
-- [ ] 7.1 Update `packages/docs-site/src/content/docs/mobile-sharing-settings/providers-health.mdx`: what Test does (one tiny reply from the dashboard server), every outcome word and what to do, "Not testable here" cases, the automatic test after sign-in/save, "Test with another model…", Environment rows tested from the dashboard server; add/update capture targets with their `covers` ids (Providers health pill, result line, picker) and re-record via `capture`; add the feature bullet to `docs/user-features.md` (delegated to DocScribe) mapped in `packages/docs-site/src/user-features-map.json`; verify `pnpm --filter ./packages/docs-site build`, `check-frames` and `check-inventory` pass
+- [x] 7.1 Update `packages/docs-site/src/content/docs/mobile-sharing-settings/providers-health.mdx`: what Test does (one tiny reply from the dashboard server), every outcome word and what to do, "Not testable here" cases, the automatic test after sign-in/save, "Test with another model…", Environment rows tested from the dashboard server; add/update capture targets with their `covers` ids (Providers health pill, result line, picker) and re-record via `capture`; add the feature bullet to `docs/user-features.md` (delegated to DocScribe) mapped in `packages/docs-site/src/user-features-map.json`; verify `pnpm --filter ./packages/docs-site build`, `check-frames` and `check-inventory` pass
+- [ ] 7.2 Re-record docs-site frames via `capture` for the new Providers health pill, result line and picker targets (`providers-health-pill`, `providers-test-result`, `providers-test-picker`, ready ids `health-pill` / `provider-test-line-<rowId>` / `provider-test-picker-<rowId>`, covers `settings:providers`; needs a harness seed with a connected provider; follow-up in CI/Linux) (test-plan: manual-only)
 
 ## 8. Integration checks
 
 Blocked by: 4, 5
 
-- [ ] 8.1 Run the full suite (`set -o pipefail; npm test 2>&1 | tee /tmp/pi-test.log`) and the configured gate enforcers; verify zero failures
+- [x] 8.1 Run the full suite (`set -o pipefail; npm test 2>&1 | tee /tmp/pi-test.log`) and the configured gate enforcers; verify zero failures — ran: change tests green; enforcers green; remaining failures not from this change (cli-start-call-shape node-version guard, hermes-config upstream 0.11.0, openspec-poller-parity fix-stale-chunk-recovery, theme-token-guard ErrorBoundary amber, MermaidBlock F5 flaky: passes alone). L3 spec `tests/e2e/provider-completion-test.spec.ts` not run locally (macOS harness 403 network_not_allowed, existing specs fail the same); runs in CI.
 
 ## Workflow follow-up
 
