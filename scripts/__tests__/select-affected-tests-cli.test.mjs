@@ -13,7 +13,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 
-import { loadData, renderSummary } from "../select-affected-tests.mjs";
+import { loadData, osPoolFlag, renderSummary } from "../select-affected-tests.mjs";
 import { assignment } from "../test-selection/assigned.mjs";
 import { checkResult } from "../test-selection/check-result.mjs";
 import { decide } from "../test-selection/decide.mjs";
@@ -160,10 +160,10 @@ describe("selection data must load, or the run is full (review B1)", () => {
     for (const [name, body] of Object.entries(files)) fs.writeFileSync(path.join(d, name), body);
     return d;
   }
-  const good = { "triggers.json": "{}", "covered-elsewhere.json": "[]", "slow-tier.json": "[]", "trigger-only.json": "[]" };
+  const good = { "triggers.json": "{}", "covered-elsewhere.json": "[]", "slow-tier.json": "[]", "trigger-only.json": "[]", "os-pool.json": "{}" };
 
   it("loads valid data, and a missing timings file is tolerated (it only balances shards)", () => {
-    expect(loadData(dataDir(good))).toEqual({ triggers: {}, coveredElsewhere: [], slowTier: [], triggerOnly: [] });
+    expect(loadData(dataDir(good))).toEqual({ triggers: {}, coveredElsewhere: [], slowTier: [], triggerOnly: [], osPool: {} });
   });
 
   it("X3: a missing trigger-only.json throws naming it, and the CLI falls back to full (fail open)", () => {
@@ -353,7 +353,8 @@ describe("ci-result expectation check (X8)", () => {
     "real-process": { result: "success" },
     "ci-scenarios": { result: "success" },
     "docker-plugin-load": { result: "success" },
-    "music-pytest": { result: "success" },
+    "unit-macos": { result: "skipped" },
+    "unit-windows": { result: "skipped" },
   };
 
   it("X8a: a failed select fails, naming it", () => {
@@ -652,6 +653,7 @@ describe("slow tier under --full (E18, E19, E21, X2, X3)", () => {
     fs.writeFileSync(path.join(dataDir, "covered-elsewhere.json"), "[]");
     fs.writeFileSync(path.join(dataDir, "slow-tier.json"), JSON.stringify(SLOW));
     fs.writeFileSync(path.join(dataDir, "trigger-only.json"), "[]");
+    fs.writeFileSync(path.join(dataDir, "os-pool.json"), JSON.stringify({ packages: [], alsoWhenChanged: [] }));
     return { d, base, dataDir };
   }
 
@@ -735,4 +737,162 @@ describe("slow tier under --full (E18, E19, E21, X2, X3)", () => {
     // Nothing was deselected as slow: with the data unusable the tier list is empty, so all three files run.
     expect(files(selection)).toEqual([FAST, ...SLOW].sort());
   }, 120_000);
+});
+
+// ---------------------------------------------------------------------------------------------
+// OS pool + environment-gated strictness (change: pool-satellite-ci-jobs, D4–D6;
+// test-plan #E5, #E8–#E10, #X3, #X4)
+// ---------------------------------------------------------------------------------------------
+
+/** A temp repo holding a small packages/blender test tree (two tests, one budget file). */
+function blenderRepo() {
+  const d = fixtureRepo();
+  const dir = path.join(d, "packages/blender/src/__tests__");
+  fs.mkdirSync(dir, { recursive: true });
+  for (const f of ["jobs.test.ts", "real-binary.test.ts", "real-binary.budget.test.ts"]) fs.writeFileSync(path.join(dir, f), "export {};\n");
+  fs.writeFileSync(path.join(d, "packages/blender/src/jobs.ts"), "export const j = 1;\n");
+  git(d, "add", "-A");
+  git(d, "commit", "-q", "-m", "blender");
+  return d;
+}
+const BLENDER_SCAN = ["packages/blender/src/__tests__/jobs.test.ts", "packages/blender/src/__tests__/real-binary.test.ts"];
+
+function runCliWithOutput(cwd, args, env = {}) {
+  const out = path.join(tmpDir("sel-out-"), "github-output");
+  fs.writeFileSync(out, "");
+  const r = runCli(cwd, args, { ...env, GITHUB_OUTPUT: out });
+  return { ...r, output: fs.readFileSync(out, "utf8") };
+}
+
+describe("OS pool when the selector cannot enumerate or read its data (E5, X3)", () => {
+  it("E5: an unenumerated selection fills osPool by filename scan, sets os_pool=true, and assigned.mjs lists exactly the pool", () => {
+    const d = blenderRepo();
+    const { selection, output, summary } = runCliWithOutput(d, ["--base", git(d, "rev-parse", "HEAD")], { SELECT_AFFECTED_TEST_THROW: "1" });
+    expect(selection.enumerated).toBe(false);
+    expect(selection.osPool).toEqual(BLENDER_SCAN);
+    expect(output).toContain("os_pool=true");
+    expect(summary).toContain("OS pool");
+    expect(assignment(selection, "os-pool")).toEqual({ files: BLENDER_SCAN, empty: false, enumerated: true });
+    const outTxt = path.join(d, "assigned.txt");
+    execFileSync(process.execPath, [ASSIGNED, path.join(d, "selection.json"), "os-pool", outTxt], { cwd: d, env: { ...process.env, GITHUB_OUTPUT: "" } });
+    expect(fs.readFileSync(outTxt, "utf8").trim().split("\n")).toEqual(BLENDER_SCAN);
+  });
+
+  it("X3: a malformed os-pool.json makes the run full naming it, os_pool=true, osPool = the scanned blender tests", () => {
+    const d = blenderRepo();
+    const dir = tmpDir("sel-data-os-");
+    for (const [n, b] of Object.entries({ "triggers.json": "{}", "covered-elsewhere.json": "[]", "slow-tier.json": "[]", "trigger-only.json": "[]", "os-pool.json": "{not json" })) {
+      fs.writeFileSync(path.join(dir, n), b);
+    }
+    const { selection, output } = runCliWithOutput(d, ["--base", git(d, "rev-parse", "HEAD")], { SELECT_AFFECTED_DATA_DIR: dir });
+    expect(selection.mode).toBe("full");
+    expect(selection.reason).toContain("os-pool.json");
+    expect(output).toContain("os_pool=true");
+    expect(selection.osPool).toEqual(BLENDER_SCAN);
+  });
+
+  it("os_pool is false only for an enumerated, data-healthy selection with an empty pool", () => {
+    expect(osPoolFlag({ enumerated: true, osPool: [] })).toBe(false);
+    expect(osPoolFlag({ enumerated: true, osPool: ["a"] })).toBe(true);
+    expect(osPoolFlag({ enumerated: false, osPool: [] })).toBe(true);
+    expect(osPoolFlag({ enumerated: true, osPool: [], osPoolForced: true })).toBe(true);
+  });
+});
+
+describe("ci-result treats the OS-pool jobs as conditional (E8)", () => {
+  const base = { mode: "affected", enumerated: true, shards: [["a"], [], [], []], realProcess: [], ciScenarios: false };
+  const needs = (macos, windows = macos) => ({
+    select: { result: "success" },
+    unit: { result: "success" },
+    "unit-macos": { result: macos },
+    "unit-windows": { result: windows },
+  });
+  const pool = ["b1", "b2", "b3"];
+
+  it("empty pool, both skipped → ok", () => {
+    expect(checkResult({ ...base, osPool: [] }, needs("skipped"))).toEqual({ ok: true, problems: [] });
+  });
+
+  it("pool of 3, unit-macos skipped → problem naming it", () => {
+    const r = checkResult({ ...base, osPool: pool }, needs("skipped", "success"));
+    expect(r.problems).toEqual(["unit-macos: skipped but the selection expected it to run"]);
+  });
+
+  it("pool of 3, unit-macos failed → problem naming it", () => {
+    expect(checkResult({ ...base, osPool: pool }, needs("failure", "success")).problems).toEqual(["unit-macos: failure"]);
+  });
+
+  it("unenumerated, skipped → problem naming unit-macos", () => {
+    const r = checkResult({ ...base, enumerated: false, osPool: [] }, needs("skipped"));
+    expect(r.ok).toBe(false);
+    expect(r.problems.join("\n")).toContain("unit-macos");
+  });
+});
+
+describe("os-pool job key (E10)", () => {
+  it("assignedFor maps os-pool to osPool; unenumerated still lists the files; an unknown key throws", () => {
+    expect(assignedFor({ osPool: ["a", "b"] }, "os-pool")).toEqual(["a", "b"]);
+    expect(assignment({ enumerated: false, osPool: ["a", "b"] }, "os-pool")).toEqual({ files: ["a", "b"], empty: false, enumerated: true });
+    expect(() => assignedFor({}, "unit-macos")).toThrow(/unknown job key/);
+  });
+
+  it("an unenumerated os-pool selection is still checked file by file (no fallback branch)", () => {
+    const real = "packages/blender/src/__tests__/jobs.test.ts";
+    const sel = { enumerated: false, osPool: [real], shards: [[], [], [], []] };
+    const r = verifyCli(sel, "os-pool", (d) => [{ name: path.join(d, "other.test.ts"), assertionResults: [{ status: "passed" }] }]);
+    expect(r.status).toBe(1);
+    expect(r.out).toContain(real);
+  });
+});
+
+describe("environment-gated files are strict in every lane (E9, X4, ported assert-blender-real-executed)", () => {
+  const RB = "packages/blender/src/__tests__/real-binary.test.ts";
+  const RL = "packages/blender/src/__tests__/real-lifecycle.test.ts";
+  const plain = "packages/p/src/__tests__/a.test.ts";
+  const entry = (d, f, statuses) => ({ name: path.join(d, f), assertionResults: statuses.map((status) => ({ status })) });
+
+  it("E9: env-gated real-binary.test.ts with 2 skipped cases in unit-2 fails naming it", () => {
+    const sel = { enumerated: true, shards: [[], [RB], [], []] };
+    const r = verifyCli(sel, "unit-2", (d) => [entry(d, RB, ["passed", "skipped", "skipped"])]);
+    expect(r.status).toBe(1);
+    expect(r.out).toContain("real-binary.test.ts");
+  });
+
+  it("E9: a non-gated file with one skip in unit-2 passes", () => {
+    const sel = { enumerated: true, shards: [[], [plain], [], []] };
+    expect(verifyCli(sel, "unit-2", (d) => [entry(d, plain, ["passed", "skipped"])]).status).toBe(0);
+  });
+
+  it("E9: a skip in the budget lane still fails", () => {
+    const f = "packages/x/src/__tests__/y.budget.test.ts";
+    expect(verifyCli({ enumerated: true, budgetFiles: [f] }, "budget", (d) => [entry(d, f, ["skipped"])]).status).toBe(1);
+  });
+
+  it("X4: os-pool report where real-lifecycle.test.ts executed 0 cases (JSPI unavailable) → exit 1 naming it", () => {
+    const sel = { enumerated: true, osPool: [RB, RL] };
+    const r = verifyCli(sel, "os-pool", (d) => [entry(d, RB, ["passed"]), entry(d, RL, [])]);
+    expect(r.status).toBe(1);
+    expect(r.out).toContain("real-lifecycle.test.ts (zero executed assertions)");
+  });
+
+  it("ported #E43: both real suites fully passed → exit 0", () => {
+    const sel = { enumerated: true, osPool: [RB, RL] };
+    expect(verifyCli(sel, "os-pool", (d) => [entry(d, RB, ["passed"]), entry(d, RL, ["passed", "passed"])]).status).toBe(0);
+  });
+
+  it("ported #E44: real-lifecycle with a skipped case, or all skipped → exit 1 naming it", () => {
+    const sel = { enumerated: true, osPool: [RB, RL] };
+    for (const statuses of [["passed", "passed", "passed", "skipped"], ["skipped", "skipped"]]) {
+      const r = verifyCli(sel, "os-pool", (d) => [entry(d, RB, ["passed"]), entry(d, RL, statuses)]);
+      expect(r.status).toBe(1);
+      expect(r.out).toContain("real-lifecycle.test.ts");
+    }
+  });
+
+  it("ported #E45: a missing real-binary entry → exit 1 naming it", () => {
+    const sel = { enumerated: true, osPool: [RB, RL] };
+    const r = verifyCli(sel, "os-pool", (d) => [entry(d, RL, ["passed"])]);
+    expect(r.status).toBe(1);
+    expect(r.out).toContain("real-binary.test.ts");
+  });
 });

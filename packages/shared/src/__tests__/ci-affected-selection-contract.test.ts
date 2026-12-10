@@ -20,8 +20,8 @@ const here = path.dirname(url.fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(here, "..", "..", "..", "..");
 const CI_TEXT = fs.readFileSync(path.join(REPO_ROOT, ".github", "workflows", "ci.yml"), "utf8");
 
-type Step = { name?: string; uses?: string; run?: string; if?: string; with?: Record<string, unknown>; id?: string };
-type Job = { needs?: string | string[]; if?: string; "continue-on-error"?: unknown; steps?: Step[]; strategy?: { matrix?: Record<string, unknown> }; outputs?: Record<string, string> };
+type Step = { name?: string; uses?: string; run?: string; if?: string; with?: Record<string, unknown>; id?: string; env?: Record<string, string> };
+type Job = { needs?: string | string[]; if?: string; "continue-on-error"?: unknown; steps?: Step[]; strategy?: { matrix?: Record<string, unknown> }; outputs?: Record<string, string>; "runs-on"?: string; "timeout-minutes"?: number; env?: Record<string, string>; defaults?: unknown };
 const CI = parseYaml(CI_TEXT) as {
   on: Record<string, unknown>;
   jobs: Record<string, Job>;
@@ -56,8 +56,8 @@ describe("ci.yml — select job", () => {
     expect(CI_TEXT).toMatch(/workflow_dispatch/);
   });
 
-  it("exposes mode, has_real_process and ci_scenarios as job outputs", () => {
-    expect(Object.keys(CI.jobs.select.outputs ?? {}).sort()).toEqual(["ci_scenarios", "has_real_process", "mode"]);
+  it("exposes mode, has_real_process, ci_scenarios and os_pool as job outputs", () => {
+    expect(Object.keys(CI.jobs.select.outputs ?? {}).sort()).toEqual(["ci_scenarios", "has_real_process", "mode", "os_pool"]);
   });
 
   it("the guards job keeps its name `ci`", () => {
@@ -99,7 +99,7 @@ describe("ci.yml — parallel, selector-driven test jobs (E30)", () => {
   it("no job runs an unfiltered `pnpm test` or a bare `test:ci-scenarios`", () => {
     expect(CODE).not.toMatch(/run:\s*pnpm test\s*$/m);
     expect(CODE).not.toMatch(/pnpm run test:ci-scenarios\s*$/m);
-    for (const j of ["ci", "docker-plugin-load", "music-pytest", "omni-pytest"]) expect(runs(j)).not.toMatch(/pnpm (run )?test\b/);
+    for (const j of ["ci", "docker-plugin-load", "unit-macos", "unit-windows"]) expect(runs(j)).not.toMatch(/pnpm (run )?test\b/);
   });
 
   it("shards run through test:parallel / test:real-process / test:ci-scenarios with the assigned files", () => {
@@ -240,8 +240,13 @@ describe("ci.yml — budget lane is nightly-only (E11, E108; change: stabilize-b
     expect(hits).toEqual([]);
   });
 
-  it("E11: ci-result still needs blender-real and ci-scenarios, and no job sets continue-on-error", () => {
-    expect(needsOf("ci-result")).toEqual(expect.arrayContaining(["blender-real", "ci-scenarios"]));
+  // change: pool-satellite-ci-jobs (test-plan #E14): the OS-pool jobs replace blender-real; the removed satellite jobs stay gone.
+  it("E11: ci-result needs unit-macos, unit-windows and ci-scenarios, and no job sets continue-on-error", () => {
+    expect(needsOf("ci-result")).toEqual(expect.arrayContaining(["unit-macos", "unit-windows", "ci-scenarios"]));
+    for (const gone of ["blender-real", "music-pytest", "omni-pytest"]) {
+      expect(Object.keys(CI.jobs)).not.toContain(gone);
+      expect(needsOf("ci-result")).not.toContain(gone);
+    }
     for (const [name, job] of Object.entries(CI.jobs)) expect(job, name).not.toHaveProperty("continue-on-error");
   });
 
@@ -346,5 +351,67 @@ describe("ci.yml — slow tier is opt-in per path (purge-low-signal-tests: E13, 
     expect(lane).toBeGreaterThanOrEqual(0);
     expect(slow).toBeGreaterThan(lane);
     expect(list[slow]).not.toHaveProperty("continue-on-error");
+  });
+});
+
+// change: pool-satellite-ci-jobs (test-plan #E14, #E15; design D3, D4)
+describe("ci.yml — macOS / Windows OS pool (E14)", () => {
+  for (const [job, os] of [["unit-macos", "macos-latest"], ["unit-windows", "windows-latest"]] as const) {
+    it(`${job}: gated at job level on select's os_pool, 45 min, no RUN_SLOW_TESTS, no default shell`, () => {
+      const j = CI.jobs[job];
+      expect(j, job).toBeDefined();
+      expect(needsOf(job)).toEqual(["select"]);
+      expect(j.if).toBe("needs.select.outputs.os_pool == 'true'");
+      expect(j["runs-on"]).toBe(os);
+      expect(j["timeout-minutes"]).toBe(45);
+      expect(j.env?.NODE_OPTIONS).toBe("--max-old-space-size=6144");
+      expect(j).not.toHaveProperty("defaults");
+      expect(JSON.stringify(j)).not.toMatch(/RUN_SLOW_TESTS/);
+      expect(JSON.stringify(j)).not.toMatch(/"shell"/);
+    });
+
+    it(`${job}: downloads test-selection, reads the os-pool assignment, runs vitest directly, verifies, uploads always`, () => {
+      const list = steps(job);
+      expect(list.find((s) => s.uses?.startsWith("actions/download-artifact@"))?.with?.name).toBe("test-selection");
+      expect(runs(job)).toContain("node scripts/test-selection/assigned.mjs selection.json os-pool assigned.txt");
+      const vitest = list.find((s) => /node_modules\/vitest\/vitest\.mjs/.test(s.run ?? ""));
+      expect(vitest?.run).toMatch(/'run','--project','@blackbelt-technology\/pi-dashboard-blender'/);
+      expect(vitest?.run).toContain("readFileSync('assigned.txt'");
+      expect(vitest?.env?.BLENDER_WASM_E2E).toBe("1");
+      expect(runs(job)).not.toMatch(/test:parallel/);
+      expect(runs(job)).toContain("verify-executed.mjs selection.json os-pool test-results/vitest.json");
+      const upload = list.find((s) => s.uses?.startsWith("actions/upload-artifact@"));
+      expect(upload?.if).toMatch(/always\(\)/);
+    });
+  }
+
+  it("the OS-pool manifest's packages match the --project the jobs run", () => {
+    const manifest = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "scripts/test-selection/os-pool.json"), "utf8"));
+    expect(manifest.packages).toEqual(["packages/blender"]);
+    const pkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "packages/blender/package.json"), "utf8"));
+    expect(pkg.name).toBe("@blackbelt-technology/pi-dashboard-blender");
+  });
+});
+
+describe("ci.yml — unit shards host the Blender real suites (E15, Blender half)", () => {
+  it("the pool step sets blender=true on a packages/blender/ file or an unenumerated selection", () => {
+    const pool = steps("unit").find((s) => s.id === "pool");
+    expect(pool?.if).toBe("steps.shard.outputs.empty != 'true'");
+    expect(pool?.run).toContain("grep -q '^packages/blender/' assigned.txt");
+    expect(pool?.run).toContain('echo "blender=true" >> "$GITHUB_OUTPUT"');
+    expect(pool?.run).toContain("UNENUMERATED=${{ steps.shard.outputs.enumerated != 'true' }}");
+  });
+
+  it("both Blender runtime cache steps are gated on the pool's blender flag", () => {
+    const list = steps("unit");
+    const locate = list.find((s) => s.name === "Locate the runtime cache");
+    expect(locate?.if).toBe("steps.pool.outputs.blender == 'true'");
+    expect(locate?.run).toContain("pi-blender-wasm-test-cache");
+    const cache = list.find((s) => s.uses?.startsWith("actions/cache@") && String(s.with?.key).startsWith("blender-wasm-"));
+    expect(cache?.if).toBe("steps.pool.outputs.blender == 'true'");
+  });
+
+  it("the vitest step sets BLENDER_WASM_E2E=1", () => {
+    expect(steps("unit").find((s) => s.name === "vitest (assigned files)")?.env?.BLENDER_WASM_E2E).toBe("1");
   });
 });

@@ -6,10 +6,8 @@ Vitest tests for `scripts/*.mjs`. One row per file. Split out of `scripts/AGENTS
 |------|---------|
 | `announce-release.test.mjs` | `announce-release.mjs` (#E7, #X11–#X16): stub `gh` on PATH logs argv, in-process HTTP stub as webhook counts requests; tag validation before gh, draft/prerelease/missing refused with 0 posts, unset secret skips, one POST with `allowed_mentions {parse: []}`, Discord 500 exits non-zero without leaking the token. See change: release-pipeline-followups-0-12. |
 | `anti-slop-suite-contract.test.mjs` | Static L1 contract over `packages/anti-slop` skill suite + dashboard adapter. → see `anti-slop-suite-contract.test.mjs.AGENTS.md` |
-| `assert-blender-real-executed.test.mjs` | Child-process tests on tmp vitest reports (#E43–#E45). See change: rehearse-runtime-asset-matrix. |
 | `assert-bundled-plugins-complete.test.mjs` | Vitest unit tests for packages/electron/scripts/assert-bun… → see `assert-bundled-plugins-complete.test.mjs.AGENTS.md` |
 | `assert-bundled-server-plugin-load.test.mjs` | Tests for the bundled-server plugin-load gate: |
-| `blender-real-gate.test.mjs` | `runGate` with recording git fake + tmp `GITHUB_OUTPUT` (#E39–#E42). See change: rehearse-runtime-asset-matrix. |
 | `budget-assertions.test.mjs` | Tests for the blocking budget guard (incl. the whole-tree strict wrapper). → see `budget-assertions.test.mjs.AGENTS.md` |
 | `budget-helper-wiring.test.mjs` | L-37 static contract: each D3 helper in `TARGETS` exists; blocking file + `.budget.` sibling both import it; neither re-declares a name it exports; `budgetOnly` lists budget files with no blocking caller. Rows: the 16 D3 named targets (servers, extension, client, scripts, agent-teams, untrusted-content-guard); implements design D3 / task 15.7. See change: migrate-budget-assertions |
 | `budget-lane.test.mjs` | `check-budget-lane.mjs` wrapper + fixtures. → see `budget-lane.test.mjs.AGENTS.md` |

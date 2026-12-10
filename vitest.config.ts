@@ -101,10 +101,12 @@ export default defineConfig({
       "packages/photocraft",
       "packages/video-production",
       // music-production (change: add-music-production-skills): skill-text and
-      // repo-wiring invariants. Its Python behaviour runs in ci.yml music-pytest.
+      // repo-wiring invariants. Its Python quick tier runs through src/__tests__/pytest-quick-tier.test.ts
+      // (change: pool-satellite-ci-jobs).
       "packages/music-production",
       // omni-embed (change: add-omni-embedding-retrieval): bin-shim + package-wiring
-      // invariants. Its Python sidecar behaviour runs in ci.yml omni-pytest.
+      // invariants. Its Python quick tier runs through src/__tests__/pytest-quick-tier.test.ts
+      // (change: pool-satellite-ci-jobs).
       "packages/omni-embed",
       // eng-disciplines (change: add-reverse-spec-for-rebuild): guard.mjs,
       // package wiring, skill self-containment and eval-fixture consistency.

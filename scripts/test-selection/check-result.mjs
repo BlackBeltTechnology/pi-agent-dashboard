@@ -8,7 +8,8 @@
  * cancelled, or when a job the selection EXPECTED to run did not succeed.
  * `skipped` counts as success only for a conditional test job the selection
  * did not expect: the unit matrix when every shard is empty, `real-process`
- * with no real-process files, `ci-scenarios` with the packaging flag off.
+ * with no real-process files, `ci-scenarios` with the packaging flag off,
+ * `unit-macos` / `unit-windows` with an empty OS pool (change: pool-satellite-ci-jobs D6).
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -18,10 +19,13 @@ import { fileURLToPath } from "node:url";
 export function expectedJobs(selection) {
   if (!selection) return {};
   const unenumerated = selection.enumerated === false;
+  const osPool = unenumerated || selection.osPoolForced === true || (selection.osPool ?? []).length > 0;
   return {
     unit: unenumerated || (selection.shards ?? []).some((s) => s.length > 0),
     "real-process": unenumerated || (selection.realProcess ?? []).length > 0,
     "ci-scenarios": Boolean(selection.ciScenarios),
+    "unit-macos": osPool,
+    "unit-windows": osPool,
   };
 }
 

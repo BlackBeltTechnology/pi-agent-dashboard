@@ -18,6 +18,10 @@
  * because it broke. If even test enumeration fails, `enumerated: false` tells
  * the workflow to fall back to `vitest --shard` over everything.
  *
+ * `osPool` (os-pool.json, change: pool-satellite-ci-jobs D4) feeds the `unit-macos` / `unit-windows` jobs.
+ * Output `os_pool` is true when it is non-empty, the selection is unenumerated, or the data failed to load;
+ * the last two fill it by a filename scan, so an OS-pool job never runs the whole suite.
+ *
  * Test hooks: SELECT_AFFECTED_TEST_THROW=1 throws before enumeration (test-plan X2);
  * SELECT_AFFECTED_GRAPH_THROW=1 fails the graph build only (purge-low-signal-tests X3);
  * SELECT_AFFECTED_DATA_DIR points the rule files at another directory.
@@ -32,6 +36,9 @@ import { resolveDiff } from "./test-selection/git-diff.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.join(HERE, "test-selection");
+/** OS-pool packages when `os-pool.json` itself cannot be read (spec: unreadable data never empties the pool). */
+export const FALLBACK_OS_POOL_PACKAGES = ["packages/blender"];
+const TEST_FILE_RE = /\.test\.(?:ts|tsx|mts|js|mjs)$/;
 
 function parseArgs(argv) {
   const args = { full: false, includeSlowTier: false, mergeBase: false, head: "HEAD", out: "selection.json", cwd: process.cwd() };
@@ -81,7 +88,25 @@ export function loadData(dir = DATA_DIR) {
     coveredElsewhere: strict("covered-elsewhere.json", "array"),
     slowTier: strict("slow-tier.json", "array"),
     triggerOnly: strict("trigger-only.json", "array"),
+    osPool: strict("os-pool.json", "object"),
   };
+}
+
+/**
+ * OS-pool files by filename scan of `git ls-files` (unenumerated / data-error fallback): every non-budget
+ * test file under the manifest packages. The packages come from `os-pool.json`, else the built-in fallback.
+ */
+export function scanOsPool(root = process.cwd(), dataDir = DATA_DIR) {
+  const packages = readJson(path.join(dataDir, "os-pool.json"), null)?.packages;
+  const pkgs = Array.isArray(packages) ? packages : FALLBACK_OS_POOL_PACKAGES;
+  try {
+    return execFileSync("git", ["ls-files", "-z", "--", ...pkgs], { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 })
+      .split("\0")
+      .filter((f) => f && TEST_FILE_RE.test(f) && !isBudgetFile(f))
+      .sort();
+  } catch {
+    return [];
+  }
 }
 
 /** Packaging-scenario files by plain source scan of the `scripts` project (no vitest needed). */
@@ -114,7 +139,7 @@ export function scanBudgetFiles(root = process.cwd()) {
 }
 
 /** Selection for when nothing could be enumerated: the workflow shards everything itself. */
-export function unenumeratedFull(reason, root = process.cwd()) {
+export function unenumeratedFull(reason, root = process.cwd(), dataDir = process.env.SELECT_AFFECTED_DATA_DIR || DATA_DIR) {
   return {
     mode: "full",
     reason,
@@ -127,6 +152,7 @@ export function unenumeratedFull(reason, root = process.cwd()) {
     ciScenarios: true,
     ciScenariosFiles: scanGatedFiles(root),
     budgetFiles: scanBudgetFiles(root),
+    osPool: scanOsPool(root, dataDir),
     counts: {},
     unmapped: [],
     leafErrors: [],
@@ -162,7 +188,7 @@ export function renderSummary(sel) {
     "",
     `**Reason:** ${sel.reason}`,
     "",
-    `Selected ${selectedCount} test file(s) · real-process ${sel.realProcess.length} · packaging scenarios ${sel.ciScenarios ? `on (${sel.ciScenariosFiles.length})` : "off"} · budget ${(sel.budgetFiles ?? []).length} · shard files ${sel.shards.map((s) => s.length).join("/")} · shard load (s) ${sel.shardLoads.join("/")}`,
+    `Selected ${selectedCount} test file(s) · real-process ${sel.realProcess.length} · packaging scenarios ${sel.ciScenarios ? `on (${sel.ciScenariosFiles.length})` : "off"} · budget ${(sel.budgetFiles ?? []).length} · OS pool ${(sel.osPool ?? []).length} · shard files ${sel.shards.map((s) => s.length).join("/")} · shard load (s) ${sel.shardLoads.join("/")}`,
     "",
     "| layer | files |",
     "|---|---|",
@@ -179,6 +205,9 @@ export function renderSummary(sel) {
     "### Open edges (computed dynamic import)",
     list(sel.openEdges),
     "",
+    "### OS pool (unit-macos, unit-windows)",
+    list(sel.osPool ?? []),
+    "",
     "### Slow-tier deselections",
     list(sel.slowTierDeselected),
     "",
@@ -186,6 +215,11 @@ export function renderSummary(sel) {
     list(sel.triggerOnlySkipped ?? []),
     "",
   ].join("\n");
+}
+
+/** The `os_pool` output: run the macOS / Windows pool jobs. */
+export function osPoolFlag(selection) {
+  return selection.enumerated === false || selection.osPoolForced === true || (selection.osPool ?? []).length > 0;
 }
 
 export async function main(argv = process.argv.slice(2)) {
@@ -245,6 +279,11 @@ export async function main(argv = process.argv.slice(2)) {
         timings: readJson(path.join(dataDir, "timings.json"), {}),
         budgetFiles: scanBudgetFiles(args.cwd),
       });
+      // Unreadable data never empties the OS pool: fill it from the filename scan.
+      if (dataError) {
+        selection.osPool = scanOsPool(args.cwd, dataDir);
+        selection.osPoolForced = true;
+      }
       selection.enumerated = true;
       selection.base = base;
       selection.graphMs = index.ms;
@@ -258,7 +297,7 @@ export async function main(argv = process.argv.slice(2)) {
     const hasRp = selection.enumerated === false || selection.realProcess.length > 0;
     fs.appendFileSync(
       process.env.GITHUB_OUTPUT,
-      `mode=${selection.mode}\nhas_real_process=${hasRp}\nci_scenarios=${selection.ciScenarios}\n`,
+      `mode=${selection.mode}\nhas_real_process=${hasRp}\nci_scenarios=${selection.ciScenarios}\nos_pool=${osPoolFlag(selection)}\n`,
     );
   }
   console.log(`[select-affected-tests] mode=${selection.mode} selected=${Object.keys(selection.selected).length} reason=${selection.reason}`);

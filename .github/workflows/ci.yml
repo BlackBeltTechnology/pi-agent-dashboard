@@ -3,7 +3,8 @@ name: CI
 # PR + develop-push safety net on Node 22, as parallel jobs (change:
 # speed-up-ci-affected-tests, D5): `ci` (guards, lint, typecheck, Biome, build)
 # runs beside `select`, whose affected-test selection drives `unit` (4 shards),
-# `real-process` and `ci-scenarios`; `ci-result` aggregates and checks the
+# `real-process`, `ci-scenarios` and the macOS / Windows OS pool (`unit-macos`,
+# `unit-windows`; change: pool-satellite-ci-jobs); `ci-result` aggregates and checks the
 # selection's expectations. Wall time = the slowest job, not the sum. The full
 # suite runs nightly (nightly-tests.yml), on `workflow_dispatch`, and on the
 # next push to a PR labelled `ci:full`.
@@ -45,6 +46,7 @@ jobs:
       mode: ${{ steps.select.outputs.mode }}
       has_real_process: ${{ steps.select.outputs.has_real_process }}
       ci_scenarios: ${{ steps.select.outputs.ci_scenarios }}
+      os_pool: ${{ steps.select.outputs.os_pool }}
     steps:
       # Full history for BOTH event kinds: a shallow clone has no merge-base
       # (PR) and no `before` commit (push), which would force every run full.
@@ -328,6 +330,40 @@ jobs:
             git fetch --no-tags --depth=1 origin "$BASE_SHA"
             echo "PLUGIN_BOUNDARY_BASE=${BASE_SHA}" >> "$GITHUB_ENV"
           fi
+      # Pooled satellites (change: pool-satellite-ci-jobs, D3): the Python toolchain only when this shard runs a
+      # `pytest-*.test.ts` wrapper, the Blender runtime cache only when it runs a `packages/blender/` test, both
+      # whenever the selection is unenumerated (the `--shard` fallback may run anything).
+      - name: Which pooled toolchains does this shard need?
+        id: pool
+        if: steps.shard.outputs.empty != 'true'
+        run: |
+          UNENUMERATED=${{ steps.shard.outputs.enumerated != 'true' }}
+          if [ "$UNENUMERATED" = "true" ] || grep -qE '/pytest-[^/]*\.test\.ts$' assigned.txt; then echo "pytest=true" >> "$GITHUB_OUTPUT"; fi
+          if [ "$UNENUMERATED" = "true" ] || grep -q '^packages/blender/' assigned.txt; then echo "blender=true" >> "$GITHUB_OUTPUT"; fi
+          node -e "const path=require('path'),os=require('os');require('fs').appendFileSync(process.env.GITHUB_OUTPUT,'uv_cache='+path.join(os.tmpdir(),'pi-uv-cache')+'\n')"
+      - if: steps.pool.outputs.pytest == 'true'
+        uses: astral-sh/setup-uv@v6
+      - name: Install ffmpeg (pytest wrappers)
+        if: steps.pool.outputs.pytest == 'true'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      # `run-pytest.ts` points UV_CACHE_DIR / UV_PYTHON_INSTALL_DIR under os.tmpdir()/pi-uv-cache (HOME is per-run).
+      - if: steps.pool.outputs.pytest == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.pool.outputs.uv_cache }}
+          key: pi-uv-${{ runner.os }}-${{ hashFiles('packages/music-production/requirements-core.txt', 'packages/omni-embed/requirements-core.txt') }}
+          restore-keys: pi-uv-${{ runner.os }}-
+      # Cache key = OS + the pin's sha512 integrity (read from the source of truth, hashed to a key-safe string).
+      - name: Locate the runtime cache
+        id: blender-cache
+        if: steps.pool.outputs.blender == 'true'
+        run: |
+          node -e "const fs=require('fs'),path=require('path'),os=require('os'),crypto=require('crypto');const m=/integrity:\s*\x22(sha512-[^\x22]+)\x22/.exec(fs.readFileSync('packages/blender/src/pin.ts','utf8'));if(!m){console.error('pin integrity not found');process.exit(1)}fs.appendFileSync(process.env.GITHUB_OUTPUT,'dir='+path.join(os.tmpdir(),'pi-blender-wasm-test-cache')+'\n'+'key='+crypto.createHash('sha256').update(m[1]).digest('hex').slice(0,16)+'\n')"
+      - if: steps.pool.outputs.blender == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.blender-cache.outputs.dir }}
+          key: blender-wasm-${{ runner.os }}-${{ steps.blender-cache.outputs.key }}
       - name: vitest (assigned files)
         if: steps.shard.outputs.empty != 'true'
         # The shard runs the slow tier: the selector already decided which slow files are assigned
@@ -335,9 +371,14 @@ jobs:
         # See change: purge-low-signal-tests (D5).
         # PLUGIN_BOUNDARY_STRICT: a develop push runs the plugin-boundary gate --strict; red while `fix` debt
         # remains, by design. See change: enforce-plugin-boundary-in-ci (D1).
+        # BLENDER_WASM_E2E / PI_PYTEST_REQUIRED: the Blender real suites run for real and a pytest wrapper fails
+        # (never skips) without its toolchain; both are inert unless such a file is assigned. Both files are
+        # strict in verify-executed (env-gated.json). See change: pool-satellite-ci-jobs (D3, D5).
         env:
           RUN_SLOW_TESTS: "1"
           PLUGIN_BOUNDARY_STRICT: ${{ github.event_name == 'push' && '1' || '' }}
+          BLENDER_WASM_E2E: "1"
+          PI_PYTEST_REQUIRED: "1"
         run: |
           if [ "${{ steps.shard.outputs.enumerated }}" = "true" ]; then
             mapfile -t FILES < assigned.txt
@@ -482,145 +523,130 @@ jobs:
           PI_BROWSER_RELAY_FAKE: "1"
         run: node scripts/verify-docker-plugin-load.mjs
 
-  # Quick-tier Python behaviour of the music-production skills plus the
-  # video-production footage-redaction script. The deep tier (essentia,
-  # beat_this, demucs, torch) is multi-GB and is NEVER installed here; those
-  # tests self-skip. See change: add-music-production-skills (D10).
-  music-pytest:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: astral-sh/setup-uv@v6
-
-      - name: Install ffmpeg
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
-
-      - name: Create the quick-tier venv
-        run: |
-          uv venv -p 3.14
-          uv pip install -r packages/music-production/requirements-core.txt pytest
-          # document-converter engine tests: python-docx + the cli import chain (no docling/torch)
-          uv pip install python-docx pypandoc Pillow PyYAML
-
-      - name: pytest (music-production + footage-redaction + document-converter engine)
-        run: .venv/bin/python -m pytest packages/music-production/tests packages/video-production/tests/redaction packages/document-converter/engine/tests
-
-  # Quick-tier Python behaviour of the omni-embed sidecar (fake embedding backend,
-  # vendored Ovis index/template fixtures). The deep tier (torch, transformers,
-  # the 11 GB weights) is NEVER installed here; real-model checks are manual-only.
-  # See change: add-omni-embedding-retrieval (D10).
-  omni-pytest:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: astral-sh/setup-uv@v6
-
-      - name: Create the quick-tier venv
-        run: |
-          uv venv -p 3.14
-          uv pip install -r packages/omni-embed/requirements-core.txt pytest
-
-      - name: pytest (omni-embed quick tier)
-        run: .venv/bin/python -m pytest packages/omni-embed/tests
-
-  # ── Blender WebAssembly real-runtime legs ──────────────────────────────────
-  # Change: add-blender-wasm-mcp (test-plan X25, task 5.4). The real suites of
-  # packages/blender boot the actual Blender WASM runtime, which needs Node 24
-  # (WebAssembly JSPI), so they cannot run in the Node 22 unit shards: there
-  # they are SKIPPED WITH A REASON (`describeReal`, helpers/runtime.ts) and the
-  # files still appear in the vitest report, so `verify-executed` passes.
-  # These legs run them for real on all three OSes with BLENDER_WASM_E2E=1
-  # (plus the package's unit suites). The 66 MB runtime tarball is cached per OS
-  # and pin integrity. The job only does work when the diff can affect the
-  # package (or on develop pushes / dispatch), and always reports success
-  # otherwise, so `ci-result` can need it unconditionally.
-  # See change: rehearse-runtime-asset-matrix (D3b): node-native steps, no `shell: bash`.
-  blender-real:
-    runs-on: ${{ matrix.os }}
+  # ── macOS / Windows OS pool ─────────────────────────────────────────────────
+  # Change: pool-satellite-ci-jobs (D4). Packages named in
+  # scripts/test-selection/os-pool.json (packages/blender) keep whole-package
+  # coverage on macOS and Windows: when the diff affects any test of one (or
+  # changes ci.yml), the selection's `osPool` lists every non-budget test of
+  # it. A job starts only when `select` says `os_pool == 'true'` — an
+  # unaffected run starts no macOS / Windows runner. Node-native steps only
+  # (no `shell: bash`, one command per `run:`; pwsh propagates only the last
+  # native exit code), direct vitest entry (never `test:parallel`, a POSIX
+  # script). `verify-executed os-pool` holds the real suites to the strict
+  # env-gated rule, so a JSPI-less runner never reads green.
+  unit-macos:
+    needs: select
+    if: needs.select.outputs.os_pool == 'true'
+    runs-on: macos-latest
     timeout-minutes: 45
     # `pnpm install` runs the `packages/client` prepare vite build, which
     # outgrew the default heap: OOM (exit 134) on macos-latest, run
     # 45771270289. Same ceiling as ci-gateway-platform.yml / _electron-build.yml.
     env:
       NODE_OPTIONS: --max-old-space-size=6144
-    permissions:
-      contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Does this run touch packages/blender?
-        id: gate
-        env:
-          EVENT: ${{ github.event_name }}
-          BASE_REF: ${{ github.base_ref }}
-        run: node scripts/blender-real-gate.mjs
-
-      - if: steps.gate.outputs.run == 'true'
-        uses: pnpm/action-setup@v4
-
-      - if: steps.gate.outputs.run == 'true'
-        uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 26
           cache: pnpm
-
-      - if: steps.gate.outputs.run == 'true'
-        run: pnpm install --frozen-lockfile
-
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          name: test-selection
+      - name: Read OS-pool assignment
+        id: files
+        run: node scripts/test-selection/assigned.mjs selection.json os-pool assigned.txt
       # Cache key = OS + the pin's sha512 integrity (read from the source of truth, hashed to a key-safe string).
       - name: Locate the runtime cache
         id: cache
-        if: steps.gate.outputs.run == 'true'
+        if: steps.files.outputs.empty != 'true'
         run: |
           node -e "const fs=require('fs'),path=require('path'),os=require('os'),crypto=require('crypto');const m=/integrity:\s*\x22(sha512-[^\x22]+)\x22/.exec(fs.readFileSync('packages/blender/src/pin.ts','utf8'));if(!m){console.error('pin integrity not found');process.exit(1)}fs.appendFileSync(process.env.GITHUB_OUTPUT,'dir='+path.join(os.tmpdir(),'pi-blender-wasm-test-cache')+'\n'+'key='+crypto.createHash('sha256').update(m[1]).digest('hex').slice(0,16)+'\n')"
-
-      - if: steps.gate.outputs.run == 'true'
+      - if: steps.files.outputs.empty != 'true'
         uses: actions/cache@v4
         with:
           path: ${{ steps.cache.outputs.dir }}
           key: blender-wasm-${{ runner.os }}-${{ steps.cache.outputs.key }}
-
-      # One command per `run:` (bash and pwsh): pwsh propagates only the last native command's exit code.
       - name: Create the isolated HOME for the vitest run
-        if: steps.gate.outputs.run == 'true'
+        if: steps.files.outputs.empty != 'true'
         env:
           PI_TEST_HOME: ${{ runner.temp }}/pi-test-home
         run: node -e "require('fs').mkdirSync(process.env.PI_TEST_HOME,{recursive:true})"
-
-      - name: vitest packages/blender (real runtime, BLENDER_WASM_E2E=1)
-        if: steps.gate.outputs.run == 'true'
+      # The assigned files are read by node (no shell array); --project per manifest package keeps its own config.
+      # Direct entry, no `npx`: under pwsh the `.bin` shim resolved `<workspace-parent>\vitest\vitest.mjs` (PR #1245).
+      - name: vitest (OS-pool files, BLENDER_WASM_E2E=1)
+        if: steps.files.outputs.empty != 'true'
         env:
           BLENDER_WASM_E2E: "1"
           HOME: ${{ runner.temp }}/pi-test-home
-        # Direct entry, no `npx`: under pwsh the `.bin` shim resolved
-        # `<workspace-parent>\vitest\vitest.mjs` (MODULE_NOT_FOUND, PR #1245).
-        run: node node_modules/vitest/vitest.mjs run --project @blackbelt-technology/pi-dashboard-blender
-
-      # `describeReal` skips (and vitest still passes) when the JSPI probe says `unavailable` — fail the leg
-      # instead of reporting green without having run Blender on this OS.
-      - name: Assert the real-runtime suites executed
-        if: steps.gate.outputs.run == 'true'
-        run: node scripts/assert-blender-real-executed.mjs
-
+        run: node -e "const fs=require('fs'),cp=require('child_process');const files=fs.readFileSync('assigned.txt','utf8').split('\n').filter(Boolean);const r=cp.spawnSync(process.execPath,['node_modules/vitest/vitest.mjs','run','--project','@blackbelt-technology/pi-dashboard-blender',...files],{stdio:'inherit'});process.exit(r.status===null?1:r.status)"
+      - name: Verify every assigned file executed
+        if: steps.files.outputs.empty != 'true'
+        run: node scripts/test-selection/verify-executed.mjs selection.json os-pool test-results/vitest.json
       - name: Upload vitest JSON report
-        if: always() && steps.gate.outputs.run == 'true'
+        if: always() && steps.files.outputs.empty != 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: vitest-report-blender-real-${{ matrix.os }}
+          name: vitest-report-unit-macos
+          path: test-results/vitest.json
+          retention-days: 14
+          if-no-files-found: warn
+
+  unit-windows:
+    needs: select
+    if: needs.select.outputs.os_pool == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      NODE_OPTIONS: --max-old-space-size=6144
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          name: test-selection
+      - name: Read OS-pool assignment
+        id: files
+        run: node scripts/test-selection/assigned.mjs selection.json os-pool assigned.txt
+      # Cache key = OS + the pin's sha512 integrity (read from the source of truth, hashed to a key-safe string).
+      - name: Locate the runtime cache
+        id: cache
+        if: steps.files.outputs.empty != 'true'
+        run: |
+          node -e "const fs=require('fs'),path=require('path'),os=require('os'),crypto=require('crypto');const m=/integrity:\s*\x22(sha512-[^\x22]+)\x22/.exec(fs.readFileSync('packages/blender/src/pin.ts','utf8'));if(!m){console.error('pin integrity not found');process.exit(1)}fs.appendFileSync(process.env.GITHUB_OUTPUT,'dir='+path.join(os.tmpdir(),'pi-blender-wasm-test-cache')+'\n'+'key='+crypto.createHash('sha256').update(m[1]).digest('hex').slice(0,16)+'\n')"
+      - if: steps.files.outputs.empty != 'true'
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.cache.outputs.dir }}
+          key: blender-wasm-${{ runner.os }}-${{ steps.cache.outputs.key }}
+      - name: Create the isolated HOME for the vitest run
+        if: steps.files.outputs.empty != 'true'
+        env:
+          PI_TEST_HOME: ${{ runner.temp }}/pi-test-home
+        run: node -e "require('fs').mkdirSync(process.env.PI_TEST_HOME,{recursive:true})"
+      # The assigned files are read by node (no shell array); --project per manifest package keeps its own config.
+      # Direct entry, no `npx`: under pwsh the `.bin` shim resolved `<workspace-parent>\vitest\vitest.mjs` (PR #1245).
+      - name: vitest (OS-pool files, BLENDER_WASM_E2E=1)
+        if: steps.files.outputs.empty != 'true'
+        env:
+          BLENDER_WASM_E2E: "1"
+          HOME: ${{ runner.temp }}/pi-test-home
+        run: node -e "const fs=require('fs'),cp=require('child_process');const files=fs.readFileSync('assigned.txt','utf8').split('\n').filter(Boolean);const r=cp.spawnSync(process.execPath,['node_modules/vitest/vitest.mjs','run','--project','@blackbelt-technology/pi-dashboard-blender',...files],{stdio:'inherit'});process.exit(r.status===null?1:r.status)"
+      - name: Verify every assigned file executed
+        if: steps.files.outputs.empty != 'true'
+        run: node scripts/test-selection/verify-executed.mjs selection.json os-pool test-results/vitest.json
+      - name: Upload vitest JSON report
+        if: always() && steps.files.outputs.empty != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: vitest-report-unit-windows
           path: test-results/vitest.json
           retention-days: 14
           if-no-files-found: warn
@@ -631,7 +657,7 @@ jobs:
   # selection EXPECTED to run was skipped. A skip counts as success only for a
   # test job the selection did not expect.
   ci-result:
-    needs: [select, ci, unit, real-process, ci-scenarios, docker-plugin-load, music-pytest, omni-pytest, blender-real]
+    needs: [select, ci, unit, real-process, ci-scenarios, docker-plugin-load, unit-macos, unit-windows]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

@@ -1,0 +1,8 @@
+[
+ "packages/blender/src/__tests__/real-binary.test.ts",
+ "packages/blender/src/__tests__/real-lifecycle.test.ts",
+ "packages/document-converter/src/__tests__/pytest-engine.test.ts",
+ "packages/music-production/src/__tests__/pytest-quick-tier.test.ts",
+ "packages/omni-embed/src/__tests__/pytest-quick-tier.test.ts",
+ "packages/video-production/src/__tests__/pytest-redaction.test.ts"
+]

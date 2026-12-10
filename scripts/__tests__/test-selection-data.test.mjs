@@ -16,7 +16,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-import { globToRegExp } from "../test-selection/decide.mjs";
+import { globToRegExp, isBudgetFile } from "../test-selection/decide.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const DATA = path.join(repoRoot, "scripts/test-selection");
@@ -68,6 +68,23 @@ describe("selection data files", () => {
       triggerOnly: read("trigger-only.json"),
     };
     expect(dataProblems(data, tracked)).toEqual([]);
+  });
+
+  // change: pool-satellite-ci-jobs (D5; test-plan #E11): the strict-per-file list must name real, non-budget files.
+  it("E11: every env-gated.json entry is an existing literal test path and not a budget file", () => {
+    const gated = read("env-gated.json");
+    expect(Array.isArray(gated)).toBe(true);
+    expect(gated.length).toBeGreaterThan(0);
+    const fileSet = new Set(tracked);
+    const bad = gated.filter((f) => typeof f !== "string" || /[*?{[]/.test(f) || !fileSet.has(f) || !TEST_RE.test(f) || isBudgetFile(f));
+    expect(bad).toEqual([]);
+  });
+
+  it("os-pool.json names existing packages and existing alsoWhenChanged files", () => {
+    const pool = read("os-pool.json");
+    expect(pool.packages.length).toBeGreaterThan(0);
+    for (const p of pool.packages) expect(tracked.some((f) => f.startsWith(`${p}/`)), p).toBe(true);
+    for (const f of pool.alsoWhenChanged) expect(tracked, f).toContain(f);
   });
 
   it("timings.json is a flat file → seconds map", () => {

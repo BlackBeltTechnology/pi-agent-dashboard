@@ -4,7 +4,8 @@ blocked_by: []
 not_blocked_by: []
 # Changes that are related but impose no order.
 related:
-  - change: ticket-handler-cli
-    reason: also adds a conditional step to the ci.yml `unit` job (task 5.8) and extends ci-affected-selection-contract.test.ts; expect a textual merge, not an ordering constraint.
-  - change: add-microservice-pattern-selection-skill
-    reason: also edits .github/workflows/ci.yml (task 4.4, `ci` job); textual overlap only.
+  # ticket-handler-cli: also adds a conditional step to the ci.yml `unit` job (task 5.8) and extends
+  #   ci-affected-selection-contract.test.ts; expect a textual merge, not an ordering constraint.
+  - ticket-handler-cli
+  # add-microservice-pattern-selection-skill: also edits .github/workflows/ci.yml (task 4.4, `ci` job); textual overlap only.
+  - add-microservice-pattern-selection-skill
