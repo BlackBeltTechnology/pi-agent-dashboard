@@ -1,0 +1,4 @@
+samples 726, distinct skills 109, projects 20, catalogue size median 190 (min 58 max 190)
+lexical all       n=726   @1 17.6%  @3 34.4%  pinned∪@3 64.3%
+lexical short<8w  n=432   @1 14.8%  @3 31.5%  pinned∪@3 66.2%
+lexical long>=8w  n=294   @1 21.8%  @3 38.8%  pinned∪@3 61.6%

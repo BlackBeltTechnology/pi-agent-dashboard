@@ -1,0 +1,12 @@
+catalogue 148 samples 393
+recall@1 17.6%
+recall@3 31.3%
+recall@5 35.4%
+th=2 fires 89%  top1-correct among fired 20%  top3-contains 35%
+th=4 fires 77%  top1-correct among fired 23%  top3-contains 40%
+th=6 fires 55%  top1-correct among fired 31%  top3-contains 51%
+th=8 fires 38%  top1-correct among fired 35%  top3-contains 58%
+th=10 fires 29%  top1-correct among fired 40%  top3-contains 64%
+th=12 fires 20%  top1-correct among fired 39%  top3-contains 65%
+th=15 fires 13%  top1-correct among fired 42%  top3-contains 64%
+pinned-share 63%  recall@3 incl. pinned 77.9%  (installed pinned: 9/13)

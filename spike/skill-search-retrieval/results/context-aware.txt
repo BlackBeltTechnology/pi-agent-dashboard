@@ -1,0 +1,23 @@
+== raw context
+variant                        all(n=393) @1/@3   short<8w(n=210) @1/@3   long>=8w(n=183) @1/@3
+prompt only                    17.6/31.3              11.0/21.4              25.1/42.6             
++prevUser 0.5                  16.8/32.8              11.4/25.2              23.0/41.5             
++prevUser 1.0                  15.8/31.0              11.4/24.3              20.8/38.8             
++prevAsst 0.5                  20.1/35.9              18.6/31.9              21.9/40.4             
++both 0.5/0.5                  17.6/37.4              14.8/34.8              20.8/40.4             
++both 1/0.5                    17.0/34.9              14.3/32.9              20.2/37.2             
+adaptive(short only) 1/0.5     19.3/37.4              14.3/32.9              25.1/42.6             
+adaptive(short only) 1/1       19.3/36.6              14.3/31.4              25.1/42.6             
+
+== skill name stripped from context (leak-free)
+variant                        all(n=393) @1/@3   short<8w(n=210) @1/@3   long>=8w(n=183) @1/@3
+prompt only                    17.6/31.3              11.0/21.4              25.1/42.6             
++prevUser 0.5                  16.5/32.8              11.0/25.2              23.0/41.5             
++prevUser 1.0                  15.5/31.0              11.0/24.3              20.8/38.8             
++prevAsst 0.5                  17.6/33.1              15.2/29.0              20.2/37.7             
++both 0.5/0.5                  15.3/33.8              11.9/30.5              19.1/37.7             
++both 1/0.5                    14.2/31.3              11.0/29.0              18.0/33.9             
+adaptive(short only) 1/0.5     17.6/35.4              11.0/29.0              25.1/42.6             
+adaptive(short only) 1/1       17.8/34.9              11.4/28.1              25.1/42.6             
+
+context literally names target skill: 12%
