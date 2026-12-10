@@ -30,6 +30,18 @@ export interface ProviderHealth {
   testedAt: number;
 }
 
+/**
+ * Completion-test types shared with the server (`POST /api/provider-auth/test`, `GET /api/provider-auth/test-models`).
+ * See change: add-provider-completion-test.
+ */
+export type {
+  CompletionHealth,
+  CompletionOutcome,
+  ProviderTestBody,
+  ProviderTestModelsResponse,
+  ProviderTestResponse,
+} from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
+
 export type RefreshProviderModelsResult =
   | { ok: true; health: ProviderHealth | null }
   | { ok: false; error: string };

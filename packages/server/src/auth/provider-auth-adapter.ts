@@ -556,6 +556,13 @@ export interface StartFlowParams {
   writeCredential: (provider: string, credential: OAuthCredential) => Promise<void>;
   /** Told to reload credentials once one is persisted. */
   notifyBridges: () => void;
+  /**
+   * Provider-aware companion of `notifyBridges`: called with the provider id once its credential is
+   * persisted, BEFORE the flow reports `complete` — so the first status read after completion already
+   * sees the row marked `testing`. Never throws into the flow.
+   * See change: add-provider-completion-test (D6).
+   */
+  onCredentialStored?: (provider: string) => void;
   openInBrowser?: (url: string) => void;
   /**
    * Stable installation id for `login(interaction, { getDeviceId })`. Defaults
@@ -698,6 +705,11 @@ export function startFlow(params: StartFlowParams): StartedFlow {
         return;
       }
       params.notifyBridges();
+      try {
+        params.onCredentialStored?.(flow.provider);
+      } catch (err) {
+        console.warn(`[provider-auth] post-sign-in hook failed: ${err instanceof Error ? err.message : String(err)}`);
+      }
       finish("complete");
     })
     .catch((err: unknown) => {

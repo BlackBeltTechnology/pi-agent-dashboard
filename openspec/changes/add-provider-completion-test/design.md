@@ -62,7 +62,10 @@ override, not a copy) and whose adapter is not `bedrock-converse-stream`; `opena
 `transport: "sse"`. (b) **vetted URL** — any other Base URL (custom endpoint, copy, override) whose adapter is in
 `VETTED_FETCH_APIS` (adapters verified to send every request through `options.fetch` over HTTP; the task-1.1
 spike fixes the list, starting from `openai-completions`, `openai-responses`, `anthropic-messages`,
-`google-generative-ai`) — then every request goes through `guardedFetch`. A copy authenticating with its base
+`google-generative-ai`; spike-confirmed, the SDK client of each is built with `options.fetch` and issues no
+request outside it) — then every request goes through `guardedFetch`. Spike exclusions (not added): `google-vertex`
+(ADC credential flow through google-auth-library, outside `fetch`), `azure-openai-responses` (host is a per-resource
+setting outside the catalogue), `mistral-conversations`, `pi-messages` (no `onResponse`; unneeded today). A copy authenticating with its base
 provider's key at its own Base URL is a pairing its configuration made, so it is allowed under (b).
 `guardedFetch` runs `vetProbeTarget` on each request URL at send time, uses `redirect: "manual"` and itself
 fails on any 3xx ("redirect refused"), records the last HTTP status, and records every outgoing header value
@@ -80,8 +83,17 @@ Choice: a new `getTestStreamFn()` in `registry-singleton.ts`, imported only by `
 `fetch`, `onResponse`, `maxRetries: 0`, `timeoutMs`, `transport`, `signal`, `headers`, `maxTokens` and, for env
 rows only, `apiKey`. `getStreamSimpleFn()` is unchanged.
 Rejected: widening `getStreamSimpleFn()` — would let a plugin pass a `fetch` that sees resolved credentials.
-Spike (task 1.1): confirm `ModelRuntime.streamSimple` passes these options through; anything dropped narrows
+Spike (task 1.1, done): confirm `ModelRuntime.streamSimple` passes these options through; anything dropped narrows
 `VETTED_FETCH_APIS` or turns the affected rows `not-testable` before apply.
+Findings: `streamSimple` → `prepareRequest` spreads every caller option except `transformHeaders` into the provider
+call (`apiKey` = `options.apiKey ?? resolved auth`; an explicit `apiKey` takes `resolveProviderAuth`'s override
+branch, ahead of any stored credential), so `fetch`, `onResponse`, `maxRetries`, `timeoutMs`, `transport` and
+`signal` reach pi-ai unchanged; pi-ai `buildBaseOptions` forwards them to the adapters. Nothing is dropped, so the
+list below stands. `onResponse` fires on error responses (via `retryProviderRequest`) and on success for
+`anthropic-messages`, `openai-codex-responses` and Azure; it is a fallback only, `guardedFetch`'s status wins.
+`maxRetries: 0` is honoured by every vetted adapter (SDK `maxRetries: 0` + `retryProviderRequest`; codex uses
+`maxRetries ?? default`, so an explicit 0 holds). `google-generative-ai` ignores `timeoutMs` — the 15 s
+`AbortSignal` bounds it.
 
 ### D3 — Target resolution and stage 0 (no token spent)
 
@@ -193,7 +205,8 @@ preHandler (new `ProviderAuthRouteDeps.networkGuard`, passed from `server.ts`) a
 - [OAuth refresh inside the runtime uses its own fetch] → same target and path as sessions and the proxy.
 - [Quota] → 16 tokens, no retries, cooldown, queue bound, 2 concurrent, 6/min/row, no periodic test.
 - [Probe 401 yellow vs completion 401 red] → deliberate (listing refused vs model unreachable); accepted mock.
-- [pi-ai logs upstream bodies itself] → task 1.1 checks pi-ai's logging; the dashboard's own log line is asserted.
+- [pi-ai logs upstream bodies itself] → task 1.1 checked: `pi-ai/dist` has no `console.*` outside its CLI / OAuth
+  helpers, so it logs neither bodies nor reply text; the dashboard's own log line is asserted.
 
 ## Migration Plan
 

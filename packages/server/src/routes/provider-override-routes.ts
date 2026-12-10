@@ -18,6 +18,7 @@ import { auditLine, auditPrefix, auditRequestFields } from "../auth/audit-log.js
 import { listModelsJsonProviderIds, readModelsJsonBlock, writeModelsJsonBlock } from "../auth/models-json-store.js";
 import { resolveAuthJsonKey } from "../auth/provider-auth-storage.js";
 import { type BlockRefusal, checkRawBodySize, maskBlock } from "../auth/provider-block-checks.js";
+import { invalidateCopiesOf, scheduleCompletionTest } from "../model-proxy/completion-test.js";
 import { packageProviderIds } from "../model-proxy/package-provider-ids.js";
 import { collectDashboardOrigins, isSelfPointing } from "../model-proxy/recursion-guard.js";
 import { getBuiltinProviderIds, refreshModelRegistry } from "../model-proxy/registry-singleton.js";
@@ -157,6 +158,14 @@ export function registerProviderOverrideRoutes(
           // The write succeeded; a registry refresh failure is surfaced by the registry's own errors.
         }
         piGateway?.broadcast({ type: "credentials_updated" });
+        // Completion test (D6): the override may change the Base URL or headers every row of this provider
+        // uses, so each row (OAuth, key, `-api` twin) is re-tested; its copies' results no longer hold.
+        // A row that does not exist answers 404 inside the test and does nothing.
+        invalidateCopiesOf(provider);
+        scheduleCompletionTest([
+          { source: "auth", id: provider },
+          { source: "auth", id: `${provider}-api` },
+        ]);
         log("ok");
         const ok: ProviderOverrideWriteOk = { success: true, block: maskBlock(result.block), revision: result.revision };
         return ok;

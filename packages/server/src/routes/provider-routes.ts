@@ -23,6 +23,12 @@ import { auditLine, auditPrefix, auditRequestFields } from "../auth/audit-log.js
 import { blockRevision, listModelsJsonProviderIds, readStoredBlock } from "../auth/models-json-store.js";
 import { tryReadAuthJson } from "../auth/provider-auth-storage.js";
 import { type BlockRefusal, classifyValue, maskBlock, prepareBlock } from "../auth/provider-block-checks.js";
+import {
+  completionMaps,
+  dropCompletionResults,
+  pruneCustomCompletion,
+  scheduleCompletionTest,
+} from "../model-proxy/completion-test.js";
 import { ValidatorMissingError, validateProviderBlocks } from "../model-proxy/pi-models-validator.js";
 import { collectDashboardOrigins, isSelfPointing } from "../model-proxy/recursion-guard.js";
 import { getBuiltinProviderIds, refreshModelRegistry } from "../model-proxy/registry-singleton.js";
@@ -365,7 +371,10 @@ export function registerProviderRoutes(fastify: FastifyInstance, deps: { network
       const providers = readProvidersRaw();
       // Cached health only — never re-probes on read. See change:
       // surface-provider-health-in-settings.
-      return { success: true, providers: redactProviders(providers), health: getAllProviderHealth() };
+      // `completion` / `testing`: sibling maps for custom names (the completion-test results kept in
+      // memory); `health` stays the probe's, untouched. See change: add-provider-completion-test (D8).
+      const { completion, testing } = completionMaps("custom");
+      return { success: true, providers: redactProviders(providers), health: getAllProviderHealth(), completion, testing };
     },
   );
 
@@ -473,6 +482,14 @@ export function registerProviderRoutes(fastify: FastifyInstance, deps: { network
       // renders the pill without a manual Test. Awaited (default) so the pill is
       // correct on the next read. See change: surface-provider-health-in-settings.
       retainProviderHealth(Object.keys(merged));
+      // Completion test (D6): added or changed entries only, marked `testing` before this response;
+      // names no longer present lose their result. Detached from the probe below.
+      pruneCustomCompletion(Object.keys(merged));
+      scheduleCompletionTest(
+        Object.entries(merged)
+          .filter(([name, entry]) => !Object.hasOwn(existing, name) || JSON.stringify(existing[name]) !== JSON.stringify(entry))
+          .map(([name]) => ({ source: "custom" as const, id: name })),
+      );
       await Promise.all(Object.entries(merged).map(([name, entry]) => probeAndCacheProvider(name, entry)));
 
       return { success: true };
@@ -651,6 +668,8 @@ export function registerProviderRoutes(fastify: FastifyInstance, deps: { network
           // (D3/task 4.4). The probe is fully DETACHED from the response (P1/P2):
           // an upstream that never answers must not delay the write.
           retainProviderHealth(Object.keys(existing));
+          // Completion test (D6): this entry, independent of the detached probe.
+          scheduleCompletionTest([{ source: "custom", id: name }]);
           void probeAndCacheProvider(name, entry).catch(() => {});
           return { success: true };
         };
@@ -727,6 +746,7 @@ export function registerProviderRoutes(fastify: FastifyInstance, deps: { network
       // Drop ONLY the deleted provider's pill; the cache is keyed by name, so
       // every other provider's cached health must survive (D3/task 4.4).
       deleteProviderHealth(name);
+      dropCompletionResults([{ source: "custom", id: name }]);
 
       return { success: true };
     },

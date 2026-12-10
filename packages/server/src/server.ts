@@ -3823,6 +3823,8 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
   registerProviderAuthRoutes(fastify, {
     piGateway,
     browserGateway,
+    // The completion-test routes spend provider quota with the server's credentials. See change: add-provider-completion-test (D9).
+    networkGuard,
     // Key-file inspection reads only inside the browse confinement a remote
     // request gets. See change: add-provider-env-config (D7).
     browseConfine: (request) =>
