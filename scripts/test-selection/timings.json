@@ -2160,5 +2160,22 @@
  "scripts/__tests__/z-layer-lint.test.mjs": 0.004,
  "tests/e2e/helpers/__tests__/evidence-path.test.ts": 0.03,
  "tests/e2e/helpers/__tests__/lifecycle.test.ts": 0.015,
- "tests/e2e/helpers/__tests__/playwright-config.test.ts": 0.357
+ "tests/e2e/helpers/__tests__/playwright-config.test.ts": 0.357,
+ "packages/document-converter/src/__tests__/pytest-engine.test.ts": 2.789,
+ "packages/blender/src/__tests__/mcp-register.test.ts": 0.027,
+ "packages/blender/src/__tests__/provision.test.ts": 1.283,
+ "packages/blender/src/__tests__/skills.test.ts": 0.029,
+ "packages/blender/src/__tests__/jobs.test.ts": 0.36,
+ "packages/blender/src/__tests__/packaging.test.ts": 1.607,
+ "packages/blender/src/__tests__/real-lifecycle.test.ts": 112.073,
+ "packages/blender/src/__tests__/workspace.test.ts": 0.265,
+ "packages/video-production/src/__tests__/pytest-redaction.test.ts": 18.354,
+ "packages/music-production/src/__tests__/pytest-quick-tier.test.ts": 71.065,
+ "packages/blender/src/__tests__/probe.test.ts": 0.008,
+ "packages/blender/src/__tests__/security.test.ts": 0.3,
+ "packages/omni-embed/src/__tests__/pytest-quick-tier.test.ts": 3.492,
+ "packages/blender/src/__tests__/cli.test.ts": 1.066,
+ "packages/blender/src/__tests__/mcp-server.test.ts": 2.555,
+ "packages/blender/src/__tests__/real-binary.test.ts": 14.897,
+ "packages/blender/src/__tests__/supervisor.test.ts": 6.053
 }

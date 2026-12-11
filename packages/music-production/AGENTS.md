@@ -23,7 +23,7 @@ Files in this package. One row per file. Python skill scripts + pytest; vitest f
 | `src/__tests__/no-personal-coupling.test.ts` | #E11: no `/Users/`, client or project names in the new skill trees + `lib/`. |
 | `src/__tests__/no-rip.test.ts` | #E10: no stream-ripping tool named under `.pi/` or `lib/`. |
 | `src/__tests__/package-wiring.test.ts` | #E36: `pi.skills` SKILL.md present, named scripts exist, `files` allowlist, root vitest project, lockfile importer. |
-| `src/__tests__/pytest-quick-tier.test.ts` | Pooled pytest wrapper: `pytestQuickTier` over `tests/` with `requirements-core.txt` + ffmpeg, `--ignore` `test_analysis_deep.py`; fails on any skip; skips (reason) without uv/ffmpeg unless `PI_PYTEST_REQUIRED=1`. Paths templated (selector literal scan). See change: pool-satellite-ci-jobs (D1). |
+| `src/__tests__/pytest-quick-tier.test.ts` | Pooled pytest wrapper: `it` + `pytestCase` over `tests/` with `requirements-core.txt` + ffmpeg, `--ignore` `test_analysis_deep.py`; fails on any skip; skips (reason) without uv/ffmpeg unless `PI_PYTEST_REQUIRED=1`. Paths templated (selector literal scan). See change: pool-satellite-ci-jobs (D1). |
 | `src/__tests__/requirements.test.ts` | #E9: both requirements files at root, `==` pins, `.*` only torch/torchaudio. |
 | `src/__tests__/skill-beat-sync.test.ts` | #E26: scene-grid lock + adapter + verification phrases. |
 | `src/__tests__/skill-music-analysis.test.ts` | #E12: sources, `volumedetect` gain rule, NC licence + commercial path, cache locations. |

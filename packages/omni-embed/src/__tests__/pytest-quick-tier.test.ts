@@ -5,16 +5,18 @@
  */
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { pytestQuickTier } from "@blackbelt-technology/pi-dashboard-shared/test-support/run-pytest.js";
-import { describe } from "vitest";
+import { PYTEST_TIMEOUT_MS, pytestCase } from "@blackbelt-technology/pi-dashboard-shared/test-support/run-pytest.js";
+import { describe, it } from "vitest";
 
 // Paths are templated: a plain string naming the tests dir would read as the ROOT tests dir to the
 // selector (decide.mjs extractLocations), which scans every quoted literal, comments included.
 const pkgRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 describe("omni-embed pytest quick tier", () => {
-  pytestQuickTier("quick-tier suites pass with no skipped test", {
-    testsDir: path.normalize(`${pkgRoot}/tests`),
-    requirements: path.join(pkgRoot, "requirements-core.txt"),
-  });
+  it("quick-tier suites pass with no skipped test", (ctx) =>
+    pytestCase(ctx, {
+      testsDir: path.normalize(`${pkgRoot}/tests`),
+      requirements: path.join(pkgRoot, "requirements-core.txt"),
+    }),
+  PYTEST_TIMEOUT_MS);
 });

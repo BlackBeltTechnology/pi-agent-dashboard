@@ -5,8 +5,8 @@
  */
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { pytestQuickTier } from "@blackbelt-technology/pi-dashboard-shared/test-support/run-pytest.js";
-import { describe } from "vitest";
+import { PYTEST_TIMEOUT_MS, pytestCase } from "@blackbelt-technology/pi-dashboard-shared/test-support/run-pytest.js";
+import { describe, it } from "vitest";
 
 const pkgRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 // Paths are templated: a plain string naming the tests dir would read as the ROOT tests dir to the
@@ -14,10 +14,12 @@ const pkgRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", ".
 const testsDir = path.normalize(`${pkgRoot}/tests`);
 
 describe("music-production pytest quick tier", () => {
-  pytestQuickTier("quick-tier suites pass with no skipped test", {
-    testsDir,
-    requirements: path.join(pkgRoot, "requirements-core.txt"),
-    ignore: [path.join(testsDir, "test_analysis_deep.py")],
-    ffmpeg: true,
-  });
+  it("quick-tier suites pass with no skipped test", (ctx) =>
+    pytestCase(ctx, {
+      testsDir,
+      requirements: path.join(pkgRoot, "requirements-core.txt"),
+      ignore: [path.join(testsDir, "test_analysis_deep.py")],
+      ffmpeg: true,
+    }),
+  PYTEST_TIMEOUT_MS);
 });

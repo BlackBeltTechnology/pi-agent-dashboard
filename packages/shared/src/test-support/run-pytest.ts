@@ -16,7 +16,6 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { it } from "vitest";
 import { execFileAsync } from "../platform/exec.js";
 
 /** Repo root: this file is `packages/shared/src/test-support/run-pytest.ts`. */
@@ -128,20 +127,15 @@ export async function runPytest(opts: PytestOptions): Promise<string> {
 }
 
 /**
- * Register one vitest case that runs the package's quick-tier pytest suites: skipped with a reason when the
- * toolchain is missing (failing instead under `PI_PYTEST_REQUIRED=1`).
+ * Body of one wrapper's vitest case: skips with a reason when the toolchain is missing (fails instead under
+ * `PI_PYTEST_REQUIRED=1`), else runs pytest. Takes the case context so this module stays free of a `vitest`
+ * import (`packages/shared` does not depend on it).
  */
-export function pytestQuickTier(title: string, opts: PytestOptions, timeout = PYTEST_TIMEOUT_MS): void {
-  it(
-    title,
-    async (ctx) => {
-      const skip = checkPytestToolchain(opts);
-      if (skip) {
-        ctx.skip(skip);
-        return;
-      }
-      await runPytest(opts);
-    },
-    timeout,
-  );
+export async function pytestCase(ctx: { skip: (note?: string) => void }, opts: PytestOptions): Promise<void> {
+  const skip = checkPytestToolchain(opts);
+  if (skip) {
+    ctx.skip(skip);
+    return;
+  }
+  await runPytest(opts);
 }
