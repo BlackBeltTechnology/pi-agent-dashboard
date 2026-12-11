@@ -112,7 +112,8 @@ async function tryRunAsync(argv: string[], cwd: string): Promise<string | undefi
  * True when a spawn failed because the resolved binary itself could not be
  * executed — `ENOENT` (missing) or `ENOTDIR` (a path component is not a
  * directory) with NO exit status. A real non-zero exit carries a numeric
- * `status`, so `status == null` separates the two. Callers map this to the
+ * `status` (sync) / numeric `code` (async `execFile`), so a string `code` with
+ * `status == null` separates the two. Callers map this to the
  * dedicated `git_not_found` / `gh_not_found` stable codes instead of the
  * generic empty-stderr `git_failed`.
  * See change: harden-server-request-surfaces.

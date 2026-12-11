@@ -217,6 +217,26 @@ describe.skipIf(!posix)("S4 — every /api/git/* route makes zero synchronous gi
     return { calls, restore: () => spies.forEach((s) => s.mockRestore()) };
   }
 
+  it("POST /api/git/worktree/init with a configured hook resolves the config root without a sync spawn", async () => {
+    // A repo WITH a worktree-init hook takes the `startWorktreeInit` path (config-root resolution →
+    // trust check); a hook-less repo returns before it. Untrusted → `init_untrusted`, nothing is run.
+    mkdirSync(join(repo, ".pi"), { recursive: true });
+    writeFileSync(
+      join(repo, ".pi", "settings.json"),
+      JSON.stringify({ worktreeInit: { gate: "test ! -d node_modules", run: { type: "script", command: ":" } } }),
+    );
+    const a = await boot();
+    const spy = spySync();
+    let res: Awaited<ReturnType<FastifyInstance["inject"]>>;
+    try {
+      res = await a.inject({ method: "POST", url: "/api/git/worktree/init", payload: { cwd: repo } });
+    } finally {
+      spy.restore();
+    }
+    expect(res.json()).toMatchObject({ success: false, code: "init_untrusted" });
+    expect(spy.calls).toEqual([]);
+  });
+
   it("every route issues 0 sync spawns; read/create/prune/remove keep their shapes", async () => {
     git(["checkout", "-b", "feat/x"], repo);
     writeFileSync(join(repo, "a.ts"), "x\n");
