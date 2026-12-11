@@ -3,17 +3,17 @@
  * `~/.pi/agent/sessions/` and reading `.meta.json` sidecars.
  * Falls back to `.jsonl` parsing for sessions without cached meta.
  */
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import { isAbsolute, join, sep } from "node:path";
 import type { ArchivedSessionSummary } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
 import { loadConfig } from "@blackbelt-technology/pi-dashboard-shared/config.js";
 import { resolvePiSessionsDir } from "@blackbelt-technology/pi-dashboard-shared/dashboard-paths.js";
 import { hasGitPathSegment } from "@blackbelt-technology/pi-dashboard-shared/platform/git.js";
 import { mergeSessionMeta, metaPath, readSessionMeta, type SessionMeta, writeSessionMeta } from "@blackbelt-technology/pi-dashboard-shared/session-meta.js";
-import { condenseForFirstMessage } from "@blackbelt-technology/pi-dashboard-shared/skill-block-parser.js";
 import type { DashboardSession, SessionSource } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { readServiceArchiveBackfillAt, stampServiceArchiveBackfill } from "../persistence/boot-state.js";
 import { readJsonlMtime } from "./derive-ended-at.js";
+import { readJsonlHeaderSync } from "./jsonl-header-reader.js";
 import { projectPluginRefs, sanitizePersistedBags } from "./plugin-refs.js";
 import { STATS_EXTRACTOR_VERSION } from "@blackbelt-technology/pi-dashboard-shared/usage-totals.js";
 import { extractSessionStats } from "./session-stats-reader.js";
@@ -572,43 +572,4 @@ export function bootScanAllSessions(sessionsDir?: string, opts: ScanOptions = {}
   const result = scanAllSessions(sessionsDir, { ...opts, archiveServiceSessionsOnEnd: enabled, legacyPass });
   if (legacyPass) stampServiceArchiveBackfill();
   return result;
-}
-
-/** Synchronous JSONL header reader (used during scan) */
-function readJsonlHeaderSync(filePath: string): { id: string; cwd: string; name?: string; firstMessage?: string } | null {
-  try {
-    const content = readFileSync(filePath, "utf-8");
-    let header: any = null;
-    let name: string | undefined;
-    let firstMessage: string | undefined;
-
-    for (const line of content.split("\n")) {
-      if (!line.trim()) continue;
-      try {
-        const entry = JSON.parse(line);
-        if (entry.type === "session" && entry.id) header = entry;
-        if (entry.type === "session_info" && entry.name) name = entry.name;
-        // See change: render-skill-invocations-collapsibly.
-        if (!firstMessage && entry.type === "message" && entry.message?.role === "user") {
-          const msg = entry.message;
-          if (typeof msg.content === "string") {
-            firstMessage = condenseForFirstMessage(msg.content, 200);
-          } else if (Array.isArray(msg.content)) {
-            for (const part of msg.content) {
-              if (part.type === "text" && part.text) {
-                firstMessage = condenseForFirstMessage(part.text, 200);
-                break;
-              }
-            }
-          }
-        }
-        if (header && firstMessage) break;
-      } catch { /* skip malformed lines */ }
-    }
-
-    if (!header) return null;
-    return { id: header.id, cwd: header.cwd ?? "", name, firstMessage };
-  } catch {
-    return null;
-  }
 }
