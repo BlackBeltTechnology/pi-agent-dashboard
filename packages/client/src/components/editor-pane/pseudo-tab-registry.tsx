@@ -24,7 +24,7 @@
  * See change: cleanup-import-cycles (D3).
  */
 
-import { type ComponentType } from "react";
+import type { ComponentType } from "react";
 import { lazyWithRetry } from "../primitives/LazyBoundary.js";
 import type { ViewerProps } from "./types.js";
 import UrlViewer from "./UrlViewer.js";
