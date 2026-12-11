@@ -65,6 +65,7 @@ One row per file.
 | `local-credential-proof-nat.spec.ts` | → `local-credential-proof-nat.spec.ts.AGENTS.md` |
 | `markup-repair.spec.ts` | → `markup-repair.spec.ts.AGENTS.md` |
 | `model-roles-promotion.spec.ts` | → `model-roles-promotion.spec.ts.AGENTS.md` |
+| `monaco-lazy-load.spec.ts` | → `monaco-lazy-load.spec.ts.AGENTS.md` |
 | `gmail-plugin.spec.ts` | → `gmail-plugin.spec.ts.AGENTS.md` |
 | `nav-intent-egress.spec.ts` | F4/F5… → see `nav-intent-egress.spec.ts.AGENTS.md` |
 | `notify-collapse.spec.ts` | → `notify-collapse.spec.ts.AGENTS.md` |
