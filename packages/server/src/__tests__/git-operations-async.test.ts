@@ -4,7 +4,8 @@
  * Covers test-plan S2–S4 of change `async-git-operations-on-http-routes`:
  *  S2 `binaryMissingAtAsync` / `guardMissingAsync` classification parity
  *  S3 redaction + failure mapping on non-zero exit / timeout
- *  S4 route paths issue zero synchronous git/gh subprocesses, shapes unchanged
+ *  S4 every `/api/git/*` route issues zero synchronous git/gh subprocesses; shapes unchanged on the
+ *     read/create/prune/remove routes
  *  (S1, the event-loop lag budget, lives in `git-operations-async.budget.test.ts` — budget lane.)
  *
  * See change: async-git-operations-on-http-routes.
@@ -192,7 +193,7 @@ describe.skipIf(!posix)("S3 — redaction and failure mapping on async failures"
   });
 });
 
-describe.skipIf(!posix)("S4 — route paths make zero synchronous git/gh subprocess calls", () => {
+describe.skipIf(!posix)("S4 — every /api/git/* route makes zero synchronous git/gh subprocess calls", () => {
   function spySync(): { calls: string[]; restore: () => void } {
     const calls: string[] = [];
     const wrap = (name: "execFileSync" | "spawnSync") => {
@@ -216,7 +217,7 @@ describe.skipIf(!posix)("S4 — route paths make zero synchronous git/gh subproc
     return { calls, restore: () => spies.forEach((s) => s.mockRestore()) };
   }
 
-  it("pr/suggest, create/prune/remove worktree and read routes keep their shapes with 0 sync spawns", async () => {
+  it("every route issues 0 sync spawns; read/create/prune/remove keep their shapes", async () => {
     git(["checkout", "-b", "feat/x"], repo);
     writeFileSync(join(repo, "a.ts"), "x\n");
     git(["add", "."], repo);
@@ -261,6 +262,38 @@ describe.skipIf(!posix)("S4 — route paths make zero synchronous git/gh subproc
 
       const pruned = await app.inject({ method: "POST", url: "/api/git/worktree/prune", payload: { cwd: repo } });
       expect(pruned.json()).toMatchObject({ success: true, data: { pruned: 0 } });
+
+      // A second worktree is the subject of the worktree-scoped routes. It is created inside the spy
+      // window on purpose: its `git worktree add` runs on the async route path too.
+      const target2 = join(wtParent, "wt2");
+      const created2 = await app.inject({
+        method: "POST",
+        url: "/api/git/worktree",
+        payload: { cwd: repo, base: "main", newBranch: "feat/async-s4b", path: target2 },
+      });
+      expect(created2.statusCode).toBe(200);
+      const wt2 = known(realpathSync(target2));
+
+      // Every remaining `/api/git/*` route this change converted to async spawns. Routes that need a
+      // remote or `gh` take their failure path here (no remote configured) — still an async spawn path.
+      // Status codes are not asserted: only that the route ran and spawned nothing synchronously.
+      await app.inject({ method: "POST", url: "/api/git/checkout", payload: { cwd: wt2, branch: "main", stash: false } });
+      await app.inject({ method: "POST", url: "/api/git/init", payload: { cwd: known(realpathSync(mkdtempSync(join(tmpdir(), "git-async-init-")))) } });
+      await app.inject({ method: "GET", url: `/api/git/changed-files?cwd=${encodeURIComponent(repo)}` });
+      await app.inject({ method: "POST", url: "/api/git/commit", payload: { cwd: repo, message: "s4", files: [] } });
+      await app.inject({ method: "POST", url: "/api/git/commit-draft", payload: { cwd: repo, diff: "" } });
+      await app.inject({ method: "GET", url: `/api/git/worktree/init-status?cwd=${encodeURIComponent(repo)}` });
+      await app.inject({ method: "GET", url: "/api/git/worktree/active-inits" });
+      await app.inject({ method: "POST", url: "/api/git/worktree/init", payload: { cwd: repo } });
+      await app.inject({ method: "POST", url: "/api/git/worktree/orphan-cleanup", payload: { cwd: repo, path: target2 } });
+      await app.inject({ method: "POST", url: "/api/git/worktree/remove-batch", payload: { items: [] } });
+      await app.inject({ method: "POST", url: "/api/git/worktree/merge", payload: { cwd: wt2 } });
+      await app.inject({ method: "POST", url: "/api/git/worktree/push", payload: { cwd: repo, setUpstream: true } });
+      await app.inject({ method: "POST", url: "/api/git/worktree/pr", payload: { cwd: wt2 } });
+      await app.inject({ method: "GET", url: `/api/git/pull-requests?cwd=${encodeURIComponent(repo)}` });
+      await app.inject({ method: "POST", url: "/api/git/worktree/from-pr", payload: { cwd: repo, prNumber: 1 } });
+      await app.inject({ method: "GET", url: `/api/git/worktree/diff-stat?cwd=${encodeURIComponent(wt2)}` });
+      await app.inject({ method: "POST", url: "/api/git/stash-pop", payload: { cwd: repo } });
 
       const removed = await app.inject({
         method: "POST",
