@@ -368,6 +368,14 @@ describe("cached load record location (E1, E4, E5)", () => {
     rmFixtureRoot(rootB);
   });
 
+  it("a mock dir that vanishes after discovery yields a problem string, not an exception", () => {
+    mk(`mockups/${A}/mock.tsx`);
+    const dir = mockDirOf(root);
+    writeLoadRecord(root, A, dir, passing);
+    fs.rmSync(dir, { recursive: true });
+    expect(loadRecordProblem(root, A, dir)).toBe("mock dir is unreadable");
+  });
+
   it("a bare project without node_modules/ gets the record created on demand (E5)", () => {
     mk(`mockups/${A}/mock.tsx`);
     expect(fs.existsSync(path.join(root, "node_modules"))).toBe(false);

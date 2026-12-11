@@ -105,6 +105,8 @@ export function loadRecordProblem(root, id, mockDir) {
   let rec;
   try { rec = JSON.parse(fs.readFileSync(file, "utf8")); } catch { return "load record is unreadable"; }
   if (rec?.pass !== true) return "load check failed";
-  if (rec.hash !== hashMockDir(mockDir).hash) return "load check is stale (the mock changed since)";
+  let current;
+  try { current = hashMockDir(mockDir).hash; } catch { return "mock dir is unreadable"; }
+  if (rec.hash !== current) return "load check is stale (the mock changed since)";
   return null;
 }

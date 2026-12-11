@@ -296,7 +296,11 @@ the same real shell around both panes; only the slot differs (fidelity R1).
   `hash` covers every file in the mock dir except `decision.json` — shared app code
   and `_*/` helpers are not covered, so the record is a snapshot of the check; atomic,
   never through a symlink at `.vite-mock-site`, `<rootId>`, `load` or `<id>.json`; a
-  moved mock keeps it within the same checkout, not across checkouts). A failed measurement writes nothing.
+  moved mock keeps it within the same checkout, not across checkouts. A symlink in
+  the mock dir counts by its target path, not its contents. A legacy
+  `<mockDir>/load.json` written by an older `mock-check` is ignored and no longer
+  git-ignored: delete it (a genuine data file named `load.json` has no
+  `budget` / `documents` / `hash` keys — keep that one) before `mock-decide move` or staging). A failed measurement writes nothing.
   `mock-check`, `mock-thumbs` and `mock-video` refuse a closed (decided) mock:
   `mock-decide reopen <id>` first.
   `mock-video <ref> [--out f.webm]` records one loop; default
