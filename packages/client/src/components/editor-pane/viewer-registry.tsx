@@ -25,7 +25,7 @@
  */
 
 import { fileKind } from "@blackbelt-technology/pi-dashboard-shared/file-kind.js";
-import { type ComponentProps, type ComponentType, Suspense } from "react";
+import { type ComponentType, Suspense } from "react";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { AudioPreview } from "../preview/AudioPreview.js";
 import { HtmlPreview } from "../preview/HtmlPreview.js";
@@ -41,10 +41,10 @@ import type { ViewerProps } from "./types.js";
 import type { OpenPathViewer } from "./viewer-kinds.js";
 
 // `lazyWithRetry`: the EditorPane tab-body boundary's Retry drops a failed chunk's memoized rejection.
-const MonacoBuffer = lazyWithRetry<ViewerProps>(() => import("./MonacoBuffer.js"));
+const MonacoBuffer = lazyWithRetry(() => import("./MonacoBuffer.js"));
 // Lazy like the four preview components that dynamically import PdfPreview — a
 // static import here would defeat their lazy boundary (dynamic-import warning).
-const PdfPreview = lazyWithRetry<ComponentProps<typeof import("../preview/PdfPreview.js").default>>(() => import("../preview/PdfPreview.js"));
+const PdfPreview = lazyWithRetry(() => import("../preview/PdfPreview.js"));
 
 /** Adapt the editor-pane `ViewerProps` to a `preview/*` file target. */
 const asTarget = ({ cwd, path }: ViewerProps) => ({ kind: "file" as const, cwd, path });

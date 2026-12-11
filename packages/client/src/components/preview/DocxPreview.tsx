@@ -9,17 +9,18 @@
  */
 
 import { OFFICE_SIZE_CAPS } from "@blackbelt-technology/pi-dashboard-shared/file-kind.js";
-import React, { lazy, Suspense, useEffect, useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import { usePreviewFetch } from "../../lib/access-grants/preview-provenance.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
-import { trustedSanitizedHtml } from "../../lib/security/trusted-types.js";
 import { logRejection } from "../../lib/report-error.js";
+import { trustedSanitizedHtml } from "../../lib/security/trusted-types.js";
 import { TooLargePreview } from "../editor-pane/TooLargePreview.js";
+import { lazyWithRetry } from "../primitives/LazyBoundary.js";
 import { FallbackPreview } from "./FallbackPreview.js";
 import { rawUrl, renderedPdfUrl, renderUrl } from "./raw-url.js";
 import { TruncationBanner } from "./TruncationBanner.js";
 
-const PdfPreview = lazy(() => import("./PdfPreview.js"));
+const PdfPreview = lazyWithRetry(() => import("./PdfPreview.js"));
 
 interface Props {
   target: { kind: "file"; cwd: string; path: string };
@@ -98,6 +99,7 @@ export function DocxPreview({ target }: Props) {
   }
 
   return (
+    // chunk marker: this testid literal is asserted unique + off the landing graph by mdi-chunk-size.test.ts (LAZY_SUBSYSTEMS) — keep.
     <div data-testid="docx-preview" className="flex flex-col h-full">
       {data.truncated ? (
         <TruncationBanner

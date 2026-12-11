@@ -18,6 +18,7 @@ export default function EditableSpreadsheetTab({ cwd, path }: ViewerProps) {
       path={path}
       testIdPrefix="csv"
       preview={
+        // chunk marker: this testid literal is asserted unique + off the landing graph by mdi-chunk-size.test.ts (LAZY_SUBSYSTEMS) — keep.
         <div data-testid="editable-spreadsheet-preview" className="h-full">
           <SpreadsheetPreview target={{ kind: "file", cwd, path }} />
         </div>

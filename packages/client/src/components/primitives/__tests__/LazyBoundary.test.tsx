@@ -4,7 +4,7 @@
  * See change: lazy-load-route-views-and-previews (test-plan #S4).
  */
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ChunkErrorBoundary,
   createLazyBoundary,
@@ -13,8 +13,17 @@ import {
   RouteSkeleton,
 } from "../LazyBoundary.js";
 
+/** The real browser rejection shape; the shared `ErrorBoundary` treats it as a stale-deploy chunk error. */
+const chunkError = () => new TypeError("Failed to fetch dynamically imported module: /assets/Chunk-abc123.js");
+
+beforeEach(() => {
+  // A spent stale-chunk reload cooldown: the boundary shows its retry card instead of auto-reloading.
+  sessionStorage.setItem("pi-dashboard:stale-chunk-reload-at", String(Date.now()));
+});
+
 afterEach(() => {
   cleanup();
+  sessionStorage.clear();
   vi.restoreAllMocks();
 });
 
@@ -41,7 +50,7 @@ describe("createLazyBoundary", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const load = vi
       .fn<() => Promise<{ default: typeof Loaded }>>()
-      .mockRejectedValueOnce(new Error("chunk 404"))
+      .mockRejectedValueOnce(chunkError())
       .mockResolvedValue({ default: Loaded });
     const Lazy = createLazyBoundary<{ label: string }>(load);
     render(
@@ -63,7 +72,7 @@ describe("createLazyBoundary", () => {
   it("offers a dismiss action in overlay mode", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const onClose = vi.fn();
-    const Lazy = createLazyBoundary<{ onClose: () => void }>(() => Promise.reject(new Error("x")), {
+    const Lazy = createLazyBoundary<{ onClose: () => void }>(() => Promise.reject(chunkError()), {
       fallback: null,
       overlay: true,
       dismiss: (p) => p.onClose(),
@@ -77,12 +86,12 @@ describe("createLazyBoundary", () => {
   it("does not refetch a loaded chunk when another lazy's Retry resets failed chunks", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const goodLoad = vi.fn(async () => ({ default: Loaded }));
-    const Good = lazyWithRetry<{ label: string }>(goodLoad);
+    const Good = lazyWithRetry(goodLoad);
     const badLoad = vi
       .fn<() => Promise<{ default: typeof Loaded }>>()
-      .mockRejectedValueOnce(new Error("boom"))
+      .mockRejectedValueOnce(chunkError())
       .mockResolvedValue({ default: () => <div data-testid="bad-ok">bad ok</div> });
-    const Bad = lazyWithRetry<{ label: string }>(badLoad);
+    const Bad = lazyWithRetry(badLoad);
     render(
       <ChunkErrorBoundary>
         <Good label="g" />
@@ -92,6 +101,24 @@ describe("createLazyBoundary", () => {
     fireEvent.click(await screen.findByTestId("lazy-chunk-retry"));
     await waitFor(() => expect(screen.getByTestId("bad-ok")).toBeTruthy());
     expect(goodLoad).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("stale-chunk auto-reload", () => {
+  it("reloads once on the first chunk failure (stale deploy) before the card is shown", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    sessionStorage.clear();
+    const reload = vi.fn();
+    const original = window.location;
+    Object.defineProperty(window, "location", { configurable: true, value: { ...original, reload } });
+    try {
+      const Lazy = createLazyBoundary<object>(() => Promise.reject(chunkError()));
+      render(<Lazy />);
+      await screen.findByRole("alert");
+      expect(reload).toHaveBeenCalledTimes(1);
+    } finally {
+      Object.defineProperty(window, "location", { configurable: true, value: original });
+    }
   });
 });
 

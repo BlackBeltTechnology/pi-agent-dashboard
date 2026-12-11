@@ -112,7 +112,8 @@ const lazyResets = new Set<() => void>();
  * the returned wrapper reads a module-level lazy that {@link resetFailedLazyChunks} swaps for a fresh
  * one — only when its load actually failed (a loaded chunk is never re-suspended).
  */
-export function lazyWithRetry<P extends object>(load: () => Promise<{ default: ComponentType<P> }>): ComponentType<P> {
+// biome-ignore lint/suspicious/noExplicitAny: same bound as `React.lazy` — the wrapper keeps the target's exact props type.
+export function lazyWithRetry<T extends ComponentType<any>>(load: () => Promise<{ default: T }>): T {
   let failed = false;
   const make = () =>
     lazy(() =>
@@ -120,16 +121,15 @@ export function lazyWithRetry<P extends object>(load: () => Promise<{ default: C
         failed = true;
         throw err;
       }),
-    ) as unknown as ComponentType<P>;
+    ) as unknown as ComponentType<Record<string, unknown>>;
   let Impl = make();
   lazyResets.add(() => {
     if (!failed) return;
     failed = false;
     Impl = make();
   });
-  return function LazyWithRetry(props: P) {
-    return <Impl {...props} />;
-  };
+  const LazyWithRetry = (props: Record<string, unknown>) => <Impl {...props} />;
+  return LazyWithRetry as unknown as T;
 }
 
 /** Drop the memoized rejection of every {@link lazyWithRetry} component whose chunk failed to load. */
@@ -149,7 +149,7 @@ export function ChunkErrorBoundary({ children, overlay, onDismiss }: { children:
     setAttempt((n) => n + 1);
   };
   return (
-    <ErrorBoundary key={attempt} fallback={<ChunkLoadErrorCard onRetry={retry} overlay={overlay} onDismiss={onDismiss} />}>
+    <ErrorBoundary key={attempt} fallbackForChunkErrors fallback={<ChunkLoadErrorCard onRetry={retry} overlay={overlay} onDismiss={onDismiss} />}>
       {children}
     </ErrorBoundary>
   );

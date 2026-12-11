@@ -12,13 +12,13 @@ import type { MarkupRepair } from "@blackbelt-technology/pi-dashboard-shared/mar
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePreviewFetch } from "../../lib/access-grants/preview-provenance.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
-import { trustedSanitizedHtml } from "../../lib/security/trusted-types.js";
 import { type AdocSegment, splitAdocDiagramSegments } from "../../lib/preview/adoc-diagram-splitter.js";
 import { hasAdocMath, renderAdocMath } from "../../lib/preview/adoc-math.js";
 import { loadMathEngine } from "../../lib/preview/math-engine.js";
 import { MermaidSourceContext } from "../../lib/preview/mermaid-source-context.js";
 import { useMermaidSource } from "../../lib/preview/use-mermaid-source.js";
 import { logRejection } from "../../lib/report-error.js";
+import { trustedSanitizedHtml } from "../../lib/security/trusted-types.js";
 import { DiagramPreview } from "./DiagramPreview.js";
 import { MarkupRepairBanner } from "./MarkupRepairBanner.js";
 import { MermaidBlock } from "./MermaidBlock.js";
@@ -146,6 +146,7 @@ export function AsciiDocPreview({ target }: Props) {
     {repairActive && (
       <MarkupRepairBanner repairs={repairs} viewOriginal={viewOriginal} onToggleOriginal={toggleOriginal} apply={repairApply} />
     )}
+    {/* chunk marker: this testid literal is asserted unique + off the landing graph by mdi-chunk-size.test.ts (LAZY_SUBSYSTEMS) — keep. */}
     <div data-testid="asciidoc-preview" className="asciidoc-body">
       {segments.map((seg, idx) => {
         if (seg.kind === "raw") {

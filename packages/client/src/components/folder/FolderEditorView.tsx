@@ -62,6 +62,7 @@ export function FolderEditorView({
       terminalsReady={terminalsReady}
       onFocusConsumed={onFocusConsumed}
     >
+      {/* chunk marker: this testid literal is asserted unique + off the landing graph by mdi-chunk-size.test.ts (LAZY_SUBSYSTEMS) — keep. */}
       <div data-testid="folder-editor-view" style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0, height: "100%" }}>
         <LazyEditorPane />
       </div>

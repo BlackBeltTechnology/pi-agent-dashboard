@@ -46,6 +46,7 @@ export default function MermaidViewer({ cwd, path }: ViewerProps) {
   if (code === null) return <div className="p-4 text-sm text-[var(--text-tertiary)]">Loading…</div>;
   return (
     <MermaidSourceContext.Provider value={mermaidSource}>
+      {/* chunk marker: this testid literal is asserted unique + off the landing graph by mdi-chunk-size.test.ts (LAZY_SUBSYSTEMS) — keep. */}
       <div data-testid="mermaid-viewer" className="h-full overflow-auto p-4">
         <MermaidBlock code={code} ordinal={0} />
       </div>

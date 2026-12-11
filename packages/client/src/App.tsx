@@ -228,8 +228,9 @@ const OpenSpecArtifactDialog = createLazyBoundary<ComponentProps<typeof import("
 const FolderEditorView = createLazyBoundary<ComponentProps<typeof import("./components/folder/FolderEditorView.js").FolderEditorView>>(() =>
   import("./components/folder/FolderEditorView.js").then((m) => ({ default: m.FolderEditorView })),
 );
-const ZrokInstallGuide = createLazyBoundary<ComponentProps<typeof import("./components/packages/ZrokInstallGuide.js").ZrokInstallGuide>>(() =>
-  import("./components/packages/ZrokInstallGuide.js").then((m) => ({ default: m.ZrokInstallGuide })),
+const ZrokInstallGuide = createLazyBoundary<ComponentProps<typeof import("./components/packages/ZrokInstallGuide.js").ZrokInstallGuide>>(
+  () => import("./components/packages/ZrokInstallGuide.js").then((m) => ({ default: m.ZrokInstallGuide })),
+  { fallback: <PaneSkeleton /> },
 );
 // Folder home (pre-session pane + starters + spawn choices): its own chunk, off the
 // entry gzip cap. See change: redesign-directory-home-split.
@@ -248,7 +249,7 @@ import { GenericExtensionDialog } from "./components/extension-ui/GenericExtensi
 import { ToastSlot } from "./components/extension-ui/ToastSlot.js";
 import { DialogPortal } from "./components/primitives/DialogPortal.js";
 import { ErrorBoundary } from "./components/primitives/ErrorBoundary.js";
-import { createLazyBoundary } from "./components/primitives/LazyBoundary.js";
+import { createLazyBoundary, PaneSkeleton } from "./components/primitives/LazyBoundary.js";
 import { SearchableSelectDialog, type SelectOption } from "./components/primitives/SearchableSelectDialog.js";
 import { SessionNotFound } from "./components/session/SessionNotFound.js";
 import { FirstLaunchDisplayModal, shouldShowFirstLaunch } from "./components/settings/FirstLaunchDisplayModal.js";
