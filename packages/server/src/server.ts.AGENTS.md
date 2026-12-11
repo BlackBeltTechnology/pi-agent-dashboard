@@ -9,3 +9,7 @@ Side thread (change: add-btw-side-thread). Plugin ctx `sendToSession` goes throu
 `resolvedPiVersion()` (health `piVersion`) reads `readPiPackageVersion()` from registry-resolved pi, cached. See change: package-registered-provider-loading.
 
 Wires `setPackageProviderIdsSource(packageProviderIds)` and `watchSessionPackageProviders(broadcastToAll, loader state)` next to `registerPackageProvidersRoutes`; both undone `onClose`. See change: package-registered-provider-loading (D6).
+
+## add-welcome-tutorial
+
+- Boot: `syncShippedWelcome()` BEFORE `createPreferencesStore(undefined, {welcomeDir: getWelcomeDir()})` so the one-time pin sees the dir. `registerFolderHomeRoutes` after grep routes; registry known set = pinned ∪ workspace folders; `isFirstParty` = `isFirstPartyWelcome`; rejections `console.warn` once per (dir, reason).

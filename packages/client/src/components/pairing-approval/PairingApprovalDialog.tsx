@@ -669,6 +669,7 @@ export function PairingApprovalDialog({
       icon={mdiCellphoneLink}
       size="md"
       testId="pairing-dialog"
+      tourAnchor="pairing-dialog"
     >
       <p className="text-sm text-[var(--text-secondary)]">
         {dialogSubtitle(knock)}

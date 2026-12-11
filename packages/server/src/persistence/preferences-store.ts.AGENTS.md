@@ -20,3 +20,7 @@ Focus mode + accordion: `cardSections.focus` loaded through `sanitizeFocusProfil
 
 `deps.customEventGroupDefaults` accepts a getter (`() => Record<string,boolean>`), read at each use; `getDisplayPrefs`/`setDisplayPrefs` seed gates of groups merged after load (plugin groups) with their default, never over a stored value. See change: externalize-flows-and-subagents.
 - `setDisplayPrefs` base `toolCalls` holds core keys only (no `agent`); stored plugin category keys pass through the merge untouched. See change: externalize-flows-and-subagents (phase 7).
+
+## add-welcome-tutorial
+
+- `welcomeSeeded?: boolean` pref + `deps.welcomeDir`. On load, flag unset AND dir exists → append (realpath) to `pinnedDirectories` (skip if already pinned), set flag, dirty-persist. Independent of `pinSeeded`: existing installs get it once. Flag never reset by server → unpin permanent. Dir missing → flag stays unset, next boot retries. Written only when `true`.

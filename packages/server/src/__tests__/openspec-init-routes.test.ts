@@ -28,6 +28,7 @@ import Fastify, { type FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CURRENT_PATCH, type WorkflowSchemaAction } from "../openspec/workflow-schema.js";
 import { registerOpenSpecRoutes } from "../routes/openspec-routes.js";
+import { getWelcomeDir } from "../welcome/welcome-seed.js";
 import {
   makeFakeCli,
   mkRepo,
@@ -586,6 +587,17 @@ describe("POST /api/openspec/workflow-schema (add-pi-spec-driven-schema)", () =>
       expect(res.statusCode).toBe(400);
       expect(JSON.parse(res.payload).code).toBe("opted_out");
       for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+      expect(fake.calls).toHaveLength(0);
+    });
+
+    it("welcome tutorial dir is refused as opted_out without an optOut entry (add-welcome-tutorial)", async () => {
+      const welcome = getWelcomeDir();
+      nodeFs.mkdirSync(welcome, { recursive: true });
+      roots.push(welcome);
+      const { fake } = await boot({ sessionCwds: [welcome] });
+      const res = await postWfs({ cwd: welcome, action: "enable" });
+      expect(res.statusCode).toBe(400);
+      expect(JSON.parse(res.payload).code).toBe("opted_out");
       expect(fake.calls).toHaveLength(0);
     });
 

@@ -124,6 +124,19 @@ describe("GET /api/git/worktree/init-status", () => {
     expect(res.json().data).toEqual({ hasHook: false, configured: true, checklist: expectedChecklist(["settings"]) });
   });
 
+  it("welcome tutorial dir is reported fully set up so no Initialize offer shows (add-welcome-tutorial)", async () => {
+    repo = join(getDashboardConfigDir(), "welcome");
+    mkdirSync(repo, { recursive: true });
+    known(repo);
+    const res = await app.inject({ method: "GET", url: `/api/git/worktree/init-status?cwd=${encodeURIComponent(repo)}` });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().data).toEqual({
+      hasHook: false,
+      configured: true,
+      checklist: ARTIFACT_IDS.map((id) => ({ id, present: true, required: id === "settings" })),
+    });
+  });
+
   it("hasHook:true responses carry NO configured field", async () => {
     const hook = scriptHook("test ! -d node_modules", ":");
     repo = makeHookRepo(hook);

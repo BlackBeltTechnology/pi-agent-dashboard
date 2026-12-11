@@ -12,4 +12,4 @@ Mounts `<PiBelowFloorWarning>` next to `pi <version>` (desktop) and as a row in 
 
 - Mounts `VaultBindingsChip` (desktop + mobile). See change: add-credential-vault.
 
-F2 (while header has focus, not in an input) opens `InlineRenameInput`; double-click rename + pencil retired; Enter/Escape return focus to the title button. `onSeekToCard` → Reveal icon button (`mdiDockLeft`, testid `session-header-seek-card`) + menu item. See change: reorganize-session-header.
+F2 (while header has focus, not in an input) opens `InlineRenameInput`; double-click rename + pencil retired; Enter/Escape return focus to the title button. `onSeekToCard` → Reveal icon button (`mdiDockLeft`, testid `session-header-seek-card`) + menu item. See change: reorganize-session-header. Tour anchors: G-session-header. Attribute only (list: `packages/welcome/src/tour-anchors.ts`, lint test). See change: add-welcome-tutorial.

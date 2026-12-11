@@ -71,6 +71,7 @@ import { type FolderCommandsResult, resolveFolderCommands } from "../pi/folder-c
 import { isWithinFolder, joinSkillProvenance, type SkillReporter, sessionCommandRegistry } from "../pi/session-skill-registry.js";
 import { safeRealpathSync } from "../resolve-path.js";
 import type { SessionManager } from "../session/memory-session-manager.js";
+import { isWelcomeDir } from "../welcome/welcome-seed.js";
 import type { NetworkGuard } from "./route-deps.js";
 
 /** Callback to broadcast an openspec_update after a successful toggle. */
@@ -142,6 +143,8 @@ function canonicalPath(cwd: string): string {
 
 /** Opt-out by exact `pathKey`, on the request spelling AND the canonical cwd (a symlink spelling cannot slip past). */
 function isOptedOut(cwd: string, canonCwd: string, optOutDirectories: readonly string[]): boolean {
+  // The welcome tutorial dir is never offered OpenSpec init. See change: add-welcome-tutorial.
+  if (isWelcomeDir(canonCwd) || isWelcomeDir(cwd)) return true;
   if (optOutDirectories.length === 0) return false;
   const platform = inferPlatform([cwd, canonCwd, ...optOutDirectories]);
   const keys = new Set(optOutDirectories.flatMap((d) => [pathKey(d, platform), pathKey(safeRealpathSync(d), platform)]));

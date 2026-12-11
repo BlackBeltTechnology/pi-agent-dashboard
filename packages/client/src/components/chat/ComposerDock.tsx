@@ -523,6 +523,7 @@ function ComposerDockInner({
       <div
         ref={rootRef}
         data-testid="composer-dock"
+        data-tour="K-composer-status"
         data-layout={compact ? "compact" : "rows"}
         hidden={allEmpty || undefined}
         data-footer-only={lanes.length === 0 ? "true" : undefined}

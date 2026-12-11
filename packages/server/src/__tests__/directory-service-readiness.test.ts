@@ -20,6 +20,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createDirectoryService, type DirectoryService } from "../directory-service.js";
 import { deriveOpenSpecReadiness, type ReadinessInputs } from "../openspec/readiness.js";
 import { type CliCall, CURRENT_PATCH } from "../openspec/workflow-schema.js";
+import { getWelcomeDir } from "../welcome/welcome-seed.js";
 import { makePrefs, makeSessionMgr, mkProject, mkTmpRoot } from "./helpers/directory-service-readiness-kit.js";
 
 // ── git-operations mock: resolveConfigRoot is faked (configurable per test);
@@ -528,6 +529,25 @@ describe("DirectoryService — getOrPollOpenSpec (fix-connect-snapshot-frame-los
           }
         }
       }
+    }
+  });
+
+  it("the welcome tutorial dir is OPTED_OUT without any optOutDirectories entry and is never polled (add-welcome-tutorial)", async () => {
+    const { runOpenSpecList } = await import("@blackbelt-technology/pi-dashboard-shared/openspec-poller.js");
+    (runOpenSpecList as any).mockClear();
+    const welcome = getWelcomeDir();
+    mkProject(welcome);
+    try {
+      service = createDirectoryService(makePrefs({ pinnedDirs: [welcome] }), makeSessionMgr(), {
+        ...DEFAULT_OPENSPEC_POLL,
+        optOutDirectories: [],
+      });
+      const out = service.getOrPollOpenSpec(welcome);
+      expect(out.poll).toBeUndefined();
+      expect(out.hit?.readiness).toEqual({ state: "OPTED_OUT" });
+      expect(runOpenSpecList).not.toHaveBeenCalled();
+    } finally {
+      fs.rmSync(welcome, { recursive: true, force: true });
     }
   });
 

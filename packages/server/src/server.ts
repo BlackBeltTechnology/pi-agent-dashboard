@@ -233,6 +233,7 @@ import {
   resolveStaticClientDir,
 } from "./lib/client-dist.js";
 import { readFileGuarded as guardedReadFile, runWithStateCaller } from "./lib/dashboard-state-guard.js";
+import { createFolderHomeRegistry } from "./lib/folder-home.js";
 import { collectRuleSources } from "./lib/folder-project.js";
 import { resolveFramePolicyTestSeam } from "./lib/frame-policy-test-seam.js";
 import { createIndexHtmlSender } from "./lib/index-html.js";
@@ -342,6 +343,7 @@ import { registerCspViolationRoutes } from "./routes/csp-violations-routes.js";
 import { registerCustomEventGroupsRoutes } from "./routes/custom-event-groups-routes.js";
 import { registerDoctorRoutes } from "./routes/doctor-routes.js";
 import { denialBody, gateFilePath, registerFileRoutes } from "./routes/file-routes.js";
+import { registerFolderHomeRoutes } from "./routes/folder-home-routes.js";
 import { registerFolderProjectRoutes } from "./routes/folder-project-routes.js";
 import { registerFramePolicyRoutes } from "./routes/frame-policy-routes.js";
 import { registerGitRoutes } from "./routes/git-routes.js";
@@ -459,6 +461,7 @@ import { createVaultProjects } from "./vault/vault-projects.js";
 import { createVaultManageGuard, registerVaultRoutes } from "./vault/vault-routes.js";
 import { createVaultStore } from "./vault/vault-store.js";
 import { createWatchFilesHandler, type WatchFilesMessage } from "./watch-files-handler.js";
+import { getWelcomeDir, isFirstPartyWelcome, isWelcomeDir, syncShippedWelcome } from "./welcome/welcome-seed.js";
 
 export interface ServerConfig {
   /**
@@ -766,7 +769,12 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
   // process (restart-to-apply, design D6); the resolver owns the memo +
   // quarantine over the matcher's worker thread (design D3).
 
+  // Copy the shipped welcome tutorial into ~/.pi/dashboard/welcome (version-gated, atomic) BEFORE the
+  // store loads, so the one-time welcome pin sees the directory. No-op without a built tutorial.
+  // See change: add-welcome-tutorial.
+  syncShippedWelcome();
   const preferencesStore = createPreferencesStore(undefined, {
+    welcomeDir: getWelcomeDir(),
     // A getter: plugin groups merge after this store exists (before `listen`).
     // See change: externalize-flows-and-subagents (D4).
     customEventGroupDefaults: () =>
@@ -3162,6 +3170,21 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
     },
   });
   registerGrepRoutes(fastify, { sessionManager, networkGuard, routeAdmission: fileRouteAdmission });
+  // Folder home marker (`.pi/home.json`) + its guarded file route. Known folders = pinned ∪ workspace
+  // folders only. See change: add-welcome-tutorial.
+  registerFolderHomeRoutes(fastify, {
+    networkGuard,
+    registry: createFolderHomeRegistry({
+      knownCwds: () => [
+        ...preferencesStore.getPinnedDirectories(),
+        ...preferencesStore.getWorkspaces().flatMap((w) => w.folders),
+      ],
+      isFirstParty: (cwd) => isFirstPartyWelcome(cwd),
+      onReject: (dir, reason) => console.warn(`[folder-home] ignoring marker in ${dir}: ${reason}`),
+    }),
+    isWelcomeDir: (cwd) => isWelcomeDir(cwd),
+  });
+  // Tutorial "Refresh screenshots" / "Reset to shipped" (child-process capture against this server). See change: add-welcome-tutorial.
   // Folder project identity (declared file + plugin marker rules). Rules come
   // only from plugins that are loaded + enabled + fixture-allowed, read per
   // request. See change: add-project-scoped-apps.

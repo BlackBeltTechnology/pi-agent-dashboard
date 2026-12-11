@@ -3080,6 +3080,10 @@ export default function App() {
         onWorktreeSpawnAbort={clearSpawningCwd}
         onWorktreeSpawned={(path) => void maybeAutoInitWorktreeOnSpawn(path)}
         onOpenSettings={(c) => navigate(buildFolderSettingsUrl(c))}
+        onOpenPinDialog={() => setPinDialogOpen(true)}
+        onOpenRemoteAccessDialog={() => openRemoteAccess(navigate, { scroll: "pair-a-device" })}
+        pinnedCount={pinnedDirectories.length}
+        totalSessionCount={allSessionsList.length}
       />
       </Suspense>
     );

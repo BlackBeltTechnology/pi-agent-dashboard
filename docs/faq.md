@@ -5328,3 +5328,122 @@ Everything works. Degradation:
 - Questions → chat + STOP; headless → `SHIP_IT_BLOCKED.md`.
 
 See `packages/openspec-pipeline/README.md` § No dashboard. See change: add-portable-openspec-pipeline.
+
+## How do I make a folder show a custom home page (`.pi/home.json`)?
+
+Place `<dir>/.pi/home.json` in the folder. Dashboard renders `entry` in the folder route instead of `DirectoryHomeView`.
+
+```json
+{ "v": 1, "entry": "{lang}/index.html", "fallback": "en", "showPrompt": false }
+```
+
+Fields:
+- `v` — required. Must be `1`. Other value → `unsupported-version`.
+- `entry` — required. Relative path, may contain `{lang}`. No absolute path, no `..`, no `\`, no NUL, max 256 chars.
+- `fallback` — optional. Language dir used when `{lang}` file missing. Matches `^[A-Za-z0-9][A-Za-z0-9_-]{0,15}$`.
+- `showPrompt` — optional bool. `true` keeps compact composer below frame.
+- Max marker size 8 KiB.
+
+`{lang}` = app language. Languages probed server-side: `en`, `hu`, `zh-CN`.
+
+Requirements:
+- Folder must be pinned or workspace folder. Else `GET /api/folder-home` → 403.
+- At least one candidate entry file must exist. Symlink escaping dir → `entry-escapes`.
+
+Fail open. Any rejection → `DirectoryHomeView` (today's behavior). Logged once per (dir, reason). Reasons: `malformed-json`, `bad-shape`, `unsupported-version`, `bad-entry`, `bad-fallback`, `marker-escapes`, `entry-escapes`, `entry-missing`, `too-large`, `unreadable`.
+
+Trust tiers:
+- First-party: dir is `~/.pi/dashboard/welcome` AND non-`shots/` files match shipped copy manifest. Verbs: `navigate`, `openDialog`, `spawn`, `applyRolePreset`, `refreshShots`, `asset`. Receives `status` snapshot.
+- Other (any other marker dir): persistent `Content from <dir>` label. `navigate`, `asset` allowed. `spawn` needs user confirm. `openDialog`, `applyRolePreset`, `refreshShots` refused. No `status`.
+
+See `docs/architecture.md` § Home frame + bridge protocol v1. See change: add-welcome-tutorial.
+
+## What is the welcome tutorial and where does it live?
+
+Built-in interactive tutorial. Marker home for `~/.pi/dashboard/welcome`. Only first-party marker dir.
+
+- Location: `~/.pi/dashboard/welcome` (`getWelcomeDir()`).
+- Shipped copy: `packages/server/welcome/` (build output, gitignored).
+- Contents: `version.json`, `.pi/home.json`, `{en,hu,zh-CN}/index.html` (single-file builds), `shots/**`, `capture/run.mjs`.
+- Languages: `en`, `hu`, `zh-CN`. Shipped screenshots: `en` only.
+- Chapters, in order: Welcome & Anatomy; Connect a provider; Model roles; Start your first project; Knowledge base & DOX; Chat & controlling agents; Extensions & plugins; Everyday features; Use it from anywhere (only when `features.remoteAccessSafe`); Troubleshooting.
+- Plugin-gated sections show enable notice when plugin disabled (`status.plugins`).
+
+See change: add-welcome-tutorial.
+
+## How is the welcome tutorial installed, updated, pinned and unpinned?
+
+Boot (`syncShippedWelcome`):
+- Copies shipped dir → `~/.pi/dashboard/welcome` when installed `version.json` absent or version differs.
+- Swap: tmp sibling + rename. Crash never leaves half-written dir.
+- `shots/` replaced with everything else. Nothing refreshes them at runtime.
+- Shipped dir missing (dev checkout before build) → silent no-op.
+- Same version → no rewrite.
+
+Pin (`welcomeSeeded` preference):
+- One-time pin on first boot after upgrade. Independent of `pinSeeded` (docker env seeding).
+- Unpin is permanent. Server never resets `welcomeSeeded`; no auto re-pin.
+- Re-pin: Add Folder → `~/.pi/dashboard/welcome` (manual).
+- Restore dir: delete `~/.pi/dashboard/welcome`, restart server. Boot recreates it from shipped copy.
+- Rollback: revert. Leftover dir is plain folder; `welcomeSeeded` ignored.
+
+See change: add-welcome-tutorial.
+
+## How do I build and run the welcome tutorial in dev?
+
+Build (also part of root `npm run build`):
+
+```bash
+npm run build:welcome -w @blackbelt-technology/pi-dashboard-server
+```
+
+Writes `packages/server/welcome/`. Does not touch `shots/`.
+
+Dev (mock parent, dev server only):
+
+```bash
+cd packages/welcome && npx vite
+# open /?mock=1[&mode=light][&lang=hu][&remote=1][&status=0][&missing=<substr>]
+# specimen gallery: /?mock=1#/specimens
+```
+
+Tests: `npx vitest run` in `packages/welcome`. Real-Chromium tests need `PLAYWRIGHT_BROWSERS_PATH`.
+
+See `packages/welcome/AGENTS.md`. See change: add-welcome-tutorial.
+
+## Can I refresh or reset the tutorial screenshots?
+
+No. Runtime "Refresh screenshots" / "Reset to shipped" removed. Shots ship with the dashboard (`en`, light + dark) and update with it.
+
+Why:
+- Shots come from the docs-site capture pipeline: seeded docker harness (wipes store, fixed fixture HOME). Cannot run against a user's own server.
+- Troubleshooting chapter no longer has the buttons. Routes `POST /api/welcome-shots/*` gone.
+- Bridge verb `refreshShots` stays in the protocol. First-party frame gets notice "not available" (`homeFrame.shots.unavailable`). No request, no change.
+- Bad shot: update the dashboard. Missing shot → placeholder figure.
+
+See change: add-welcome-tutorial.
+
+## How do I regenerate the welcome tutorial screenshots?
+
+Same pipeline as the end-user docs frames (see "How do I regenerate the end-user docs frames?"). Needs docker, ~8 min cold.
+
+```bash
+pnpm --filter ./packages/docs-site capture:welcome      # = node capture/run.mjs --set welcome
+CAPTURE_ONLY=anatomy,goals-board pnpm --filter ./packages/docs-site capture:welcome   # subset, staged only, never promoted
+```
+
+Flow:
+- Manifest: `packages/welcome/capture/shots.manifest.ts`. Entries are docs-site `ShotTarget`s with `still` (docs `Step`/`Loc` language, `name` = `<Shot id>`). Not in docs `REGISTRY`: no docs page, no HTML frames.
+- Harness: one boot, seed profile `default` (docs seed: synthetic sessions, `/fixtures/sample-git` + uncommitted changes, OpenSpec board, goals, automations, faux provider, all plugins enabled). `composer-status` spawns a live session from the folder tile.
+- Recorder: `capture.spec.ts` (`boot.set === "welcome"`). Fixed clock, reduced motion, light + dark from one state via colour-scheme flip, password inputs masked, element crop when `still.crop`. PNG → WebP in-page (`capture/webp.ts`).
+- Output: staged in `packages/docs-site/capture/.staging/stills/{light|dark}/{id}.webp`. `promoteStills` checks every id × theme exists, is WebP, ≤ 600 KiB, no extras; then replaces `packages/server/welcome/shots/en` atomically (`CAPTURE_STILLS_OUT` overrides). Failed shot → run fails, shipped dir untouched.
+- `npm run build:welcome` hashes `shots/` into `version.json`: new shots → boot copy replaces the installed tutorial.
+- Why WebP, not docs HTML frames: tutorial frame CSP is `default-src 'none'; img-src data: blob:`, no network. HTML frames need nested iframe + CSS/asset files; tutorial page budget is ~1 MB/language. Images via `asset` bridge → blob work.
+- Gates (blocking, `npm test`): `src/__tests__/lint-gates.test.ts` (ids ↔ chapters, anchors), `src/__tests__/shots-shipped.test.ts` (committed shots ↔ manifest).
+- No CI job. Manual run, commit the WebPs.
+
+See change: add-welcome-tutorial.
+
+`npm run screenshots` is unrelated. It runs `npm --prefix site run shots` (marketing-site driver).
+
+See change: add-welcome-tutorial.

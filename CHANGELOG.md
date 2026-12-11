@@ -12,6 +12,7 @@ see [`docs/release-process.md`](docs/release-process.md).
 
 ### Added
 
+- First-steps **welcome tutorial** (add-welcome-tutorial): a marker-driven folder home (`.pi/home.json`, opaque-origin sandboxed frame, versioned `postMessage` bridge, trust tiers) hosts a localized (en/hu/zh-CN), themed tutorial shipped in `packages/welcome` and pinned once (`welcomeSeeded`; unpin is permanent). Live specimens + screenshots recorded by the docs-site capture pipeline (`pnpm --filter ./packages/docs-site capture:welcome`: same seeded docker harness, light + dark WebP). Upgrade: restart the server (new `/api/folder-home`, `/api/home/:dirId/*` routes).
 - MCP editor: pi 1.8.0's `protocol` key (`auto` / `2026-07-28`) and `oauth.clientRegistration` (`auto` / `dcr` / `cimd`) render as selects; the pi-rule mirror follows pi 1.8.0's check order and messages, and a parity test against pi's published `mcp.schema.json` catches the next schema drift. (update-pi-core-1-8-adopt-apis)
 - The bridge now ships its own `browser` tool (agent-browser wrapper): one isolated browser per pi session (`--session pi-<hash>`), quote-aware arguments, own-only shutdown, CLI floor 0.41.2, one-shot start repair, relay/`file://` hints and a warning when `npm:pi-agent-browser` is still installed. Opt out with `PI_DASHBOARD_BROWSER_TOOL=off`.
 

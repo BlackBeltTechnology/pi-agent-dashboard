@@ -72,6 +72,8 @@ Files in this directory. One row per source file.
 | `enabled-models-match.ts` | `enabledModels` matching shared by the bridge extension and the pi settings scope editor:… → see `enabled-models-match.ts.AGENTS.md` |
 | `event-forward-declaration.ts` | Contract for plugin forward declarations. → see `event-forward-declaration.ts.AGENTS.md` |
 | `forbidden-subjects.ts` | Never-grantable subjects (moved from server). → see `forbidden-subjects.ts.AGENTS.md` |
+| `home-bridge.ts` | Home bridge protocol. → see `home-bridge.ts.AGENTS.md` |
+| `home-marker.ts` | Home marker types. → see `home-marker.ts.AGENTS.md` |
 | `instance-directory.ts` | `listLocalInstances()` / `resolveInstanceRef()` / `formatInstanceLine()` — enumerates `gateway-*.sock` under… → see `instance-directory.ts.AGENTS.md` |
 | `launcher-origin.ts` | Loopback-host-on-configured-port predicate `isLauncherOrigin`. → see `launcher-origin.ts.AGENTS.md` |
 | `live-server.ts` | Pure browser-safe live-server SSRF boundary. `validateLiveTarget({host,port,label})` — loopback-only… → see `live-server.ts.AGENTS.md` |
@@ -145,6 +147,7 @@ Files in this directory. One row per source file.
 | `role-name-validation.ts` | Shared role-name trust boundary. → see `role-name-validation.ts.AGENTS.md` |
 | `role-schema.ts` | Pure, `node:fs`-free role-schema core shared by every role… → see `role-schema.ts.AGENTS.md` |
 | `rendezvous.ts` | HOME-derived rendezvous record reader. → see `rendezvous.ts.AGENTS.md` |
+| `roles-prefill.ts` | Role preset mailbox. → see `roles-prefill.ts.AGENTS.md` |
 | `safe-local-path.ts` | `isSafeLocalPath(raw)`: the ONE same-origin request-path predicate (single leading `/`, no `//`/`\`, no… → see `safe-local-path.ts.AGENTS.md` |
 | `sanitize-profiles.ts` | DOMPurify profiles shared by server sanitizers + client `pi-sanitized-html`. → see `sanitize-profiles.ts.AGENTS.md` See change: harden-client-sinks. |
 | `secret-patterns.ts` | → see `secret-patterns.ts.AGENTS.md` |

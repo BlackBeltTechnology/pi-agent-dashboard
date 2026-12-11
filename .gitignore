@@ -43,6 +43,11 @@ packages/electron/.vite
 site/.astro/
 *.tsbuildinfo
 .worktrees/
+# Welcome tutorial build output (`npm run build:welcome`): per-language single-file pages, marker, version.
+# `packages/server/welcome/shots/` (docs-site `capture:welcome` output) is NOT ignored. See change: add-welcome-tutorial.
+packages/server/welcome/*/index.html
+packages/server/welcome/.pi/
+packages/server/welcome/version.json
 # Per-worktree test-harness state (ports + compose project). See change: parallelize-test-harness.
 .pi-test-harness.json
 # Staged runtime-delivery canary (docker/test-up.sh; removed by test-down.sh). See change: decouple-plugins-from-core.

@@ -635,6 +635,7 @@ export function EditorPane() {
               className="shrink-0 flex min-h-0 flex-col"
               style={{ width: railWidth }}
               data-testid="editor-rail"
+              data-tour="J-editor-rail"
               onKeyDown={(e) => {
                 // Escape closes Search only while focus is inside the rail.
                 if (e.key === "Escape" && searchShowing) {

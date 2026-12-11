@@ -127,6 +127,9 @@ export default defineConfig({
       "packages/app-kit",
       "packages/shell",
       "packages/docs-site",
+      // welcome (change: add-welcome-tutorial): Home SDK, i18n parity, chapter shell, build layout +
+      // real-Chromium sandbox spike (self-skips without chromium).
+      "packages/welcome",
       "packages/dashboard-plugin-runtime",
       "packages/automation-plugin",
       ...ifPresent("packages/flows-plugin"),

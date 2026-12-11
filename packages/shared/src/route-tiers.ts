@@ -148,6 +148,9 @@ export const ROUTE_TIERS: readonly RouteTierEntry[] = [
   { method: "GET", path: "/api/file/sheet", tier: "observe" },
   { method: "GET", path: "/api/file/tree", tier: "observe" },
   { method: "GET", path: "/api/folder/project", tier: "observe" },
+  // add-welcome-tutorial: marker read + the marker directory's files (the parent's authenticated fetch). Read-only.
+  { method: "GET", path: "/api/folder-home", tier: "observe" },
+  { method: "GET", path: "/api/home/:dirId/*", tier: "observe" },
   { method: "GET", path: "/api/folders/goals", tier: "observe" },
   { method: "GET", path: "/api/git/branches", tier: "observe" },
   { method: "GET", path: "/api/git/changed-files", tier: "observe" },

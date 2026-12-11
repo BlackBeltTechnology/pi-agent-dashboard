@@ -46,6 +46,9 @@ const FAMILY_BY_SEGMENT: Readonly<Record<string, Family>> = {
   browse: "workspace",
   // folder project identity (`GET /api/folder/project`); change: add-project-scoped-apps
   folder: "workspace",
+  // folder home marker + its file route (`/api/folder-home`, `/api/home/:dirId/*`); change: add-welcome-tutorial
+  "folder-home": "workspace",
+  home: "workspace",
   "pinned-dirs": "workspace",
   // openspec
   openspec: "openspec",

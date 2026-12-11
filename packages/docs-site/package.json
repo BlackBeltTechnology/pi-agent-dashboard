@@ -10,6 +10,7 @@
     "check-frames": "node scripts/check-frames.mjs",
     "check-inventory": "tsx scripts/check-inventory.mjs",
     "capture": "node capture/run.mjs",
+    "capture:welcome": "node capture/run.mjs --set welcome",
     "capture:try": "node capture/try.mjs"
   },
   "dependencies": {

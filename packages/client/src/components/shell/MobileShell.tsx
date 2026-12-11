@@ -48,6 +48,7 @@ export function MobileShell({ depth, listPanel, detailPanel, onBack }: Props) {
     <div
       ref={containerRef}
       data-testid="mobile-shell"
+      data-tour="mobile-shell"
       data-depth={depth}
       className="w-full flex-1 min-h-0 relative overflow-hidden bg-[var(--bg-primary)]"
     >

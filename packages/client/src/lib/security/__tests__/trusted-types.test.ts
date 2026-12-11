@@ -11,6 +11,7 @@ import {
   __resetTrustedTypesForTests,
   __shadowPurifyForTests,
   __shadowTotalsForTests,
+  assignHomeSrcDoc,
   flushViolations,
   installTrustedTypes,
   MAX_REPORT_KEYS,
@@ -114,6 +115,43 @@ describe("script URL allowlist (#E13)", () => {
     const v = verdicts(true);
     for (const k of ["sw", "mjs", "js", "fsRoot"]) expect(v[k], k).toEqual([true, true]);
     for (const k of ["api", "cdn", "fsEtc"]) expect(v[k], k).toEqual([false, false]);
+  });
+});
+
+describe("assignHomeSrcDoc (pi-home-frame policy)", () => {
+  const PAGE = '<!doctype html><script>window.x = 1</script><img src=x onerror=f()>';
+  const frame = (sandbox: string | null): HTMLIFrameElement => {
+    const f = document.createElement("iframe");
+    if (sandbox !== null) f.setAttribute("sandbox", sandbox);
+    return f;
+  };
+  it("wraps the Home page unsanitized (its own script must run), without a default-policy hit", () => {
+    setMeta("enforce");
+    const { policies } = install("enforce");
+    expect(policies.get("pi-home-frame")!.createHTML!(PAGE)).toBe(PAGE);
+    const before = __defaultHitCountForTests();
+    const f = frame("allow-scripts");
+    assignHomeSrcDoc(f, PAGE);
+    expect(f.srcdoc).toBe(PAGE);
+    expect(__defaultHitCountForTests()).toBe(before);
+  });
+  it("assigns the plain string where Trusted Types is unavailable", () => {
+    vi.stubGlobal("trustedTypes", undefined);
+    installTrustedTypes("report");
+    const f = frame("allow-scripts");
+    assignHomeSrcDoc(f, PAGE);
+    expect(f.srcdoc).toBe(PAGE);
+  });
+  it.each([[null], [""], ["allow-scripts allow-same-origin"], ["allow-same-origin"], ["allow-scripts allow-popups"], ["ALLOW-SCRIPTS"]])(
+    "refuses (throws, assigns nothing) unless the sandbox is exactly allow-scripts: %j",
+    (sandbox) => {
+      const f = frame(sandbox);
+      expect(() => assignHomeSrcDoc(f, PAGE)).toThrow(/sandbox/);
+      expect(f.hasAttribute("srcdoc")).toBe(false);
+    },
+  );
+  it("no longer exports the pass-through policy wrapper", () => {
+    expect("trustedHomeSrcDoc" in trustedTypesModule).toBe(false);
   });
 });
 

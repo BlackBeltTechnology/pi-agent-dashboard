@@ -180,6 +180,7 @@ export function AddFoldersDialog({
       title={i18nT("folders.addFolders", undefined, "Add folders")}
       size="lg"
       testId="add-folders-dialog"
+      tourAnchor="add-folder-dialog"
     >
       <div className="flex flex-col gap-3">
         <PathPicker

@@ -141,6 +141,9 @@ export const DENYLIST: readonly DenylistEntry[] = [
   { pattern: "/api/canvas-types", reason: "UI-only" },
   // add-project-scoped-apps: backs the client folder-project cache (claim predicates); not an LLM action.
   { pattern: "/api/folder/project", reason: "UI-only: folder project identity for claim predicates" },
+  // add-welcome-tutorial: client HomeFrame fetches (marker + the marker directory's files); not an LLM action.
+  { pattern: "/api/folder-home", reason: "UI-only: folder home marker read for the client home frame" },
+  { pattern: "/api/home/:dirId/*", reason: "UI-only: parent-authenticated file fetch for the home frame" },
   { pattern: "/api/diagram/render", reason: "UI-only" },
   { pattern: "/api/mermaid/repair", reason: "UI-only; one-click AI repair of a rendered diagram. See change: add-mermaid-ai-repair" },
   { pattern: "/api/csp-violations", reason: "browser telemetry channel (Trusted Types / CSP violation counters); not an agent tool. See change: harden-client-sinks" },

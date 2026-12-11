@@ -595,7 +595,7 @@ function KbFolderPageBody({ cwd }: { cwd: string }): React.ReactElement {
   );
 
   return (
-    <div data-testid="kb-settings-page">
+    <div data-testid="kb-settings-page" data-tour="kb-settings-page">
       {!isProject && (
         <SettingsGroup collapsible={false} title={t("settingsFileTitle", undefined, "Settings file")} testId="kb-section-bootstrap">
           <SettingsItem

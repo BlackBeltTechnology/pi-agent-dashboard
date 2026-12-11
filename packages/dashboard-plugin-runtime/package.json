@@ -49,6 +49,10 @@
       "types": "./src/manifest-validator.ts",
       "default": "./src/manifest-validator.ts"
     },
+    "./specimens": {
+      "types": "./src/specimens.ts",
+      "default": "./src/specimens.ts"
+    },
     "./test-support": {
       "types": "./src/test-support/index.ts",
       "default": "./src/test-support/index.ts"

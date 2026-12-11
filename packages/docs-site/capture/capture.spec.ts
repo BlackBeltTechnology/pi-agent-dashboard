@@ -8,6 +8,10 @@
  * Promotion into packages/docs-site/frames happens in run.mjs after every boot passed.
  * A target that cannot be reached writes no frame and fails the run (MISSING).
  *
+ * `boot.set === "welcome"` (`run.mjs --set welcome`): the targets are the welcome tutorial's shot manifest
+ * (`packages/welcome/capture/shots.manifest.ts`, `ShotTarget.still`); instead of HTML frames each target
+ * writes `<theme>/<id>.webp` into CAPTURE_STILLS (light + dark from one state, same colour-scheme flip).
+ *
  * Determinism: browser clock fixed to the seed anchor (page.clock.setFixedTime),
  * reducedMotion, animations disabled, caret hidden, scrollbars hidden.
  *
@@ -20,20 +24,25 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { type Browser, chromium, expect, type Locator, type Page, test } from "@playwright/test";
 import { dirtyMarkdown } from "../../../tests/e2e/helpers/index.js";
-import { FIXTURE_GIT, findTarget, type Loc, type ViewportId } from "../src/docs-registry.js";
+import { SHOTS as WELCOME_SHOTS } from "../../welcome/capture/shots.manifest.js";
+import { FIXTURE_GIT, findTarget, type Loc, type ShotTarget, type ViewportId } from "../src/docs-registry.js";
 import type { FrameManifest } from "../src/frames-manifest.js";
-import { compareInventory, type Driver, describeInventory, runTarget, type TargetResult } from "./lib.js";
+import { compareInventory, type Driver, describeInventory, resolveMocks, runTarget, stillPath, type TargetResult } from "./lib.js";
 import { expectedSessionIds } from "./plan.js";
 import { recordFrames } from "./recorder.js";
 import type { ScrubContext } from "./scrub.js";
+import { pngToWebp } from "./webp.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PW_E2E_PORT;
 const BASE = `http://localhost:${PORT}`;
 const STAGING = process.env.CAPTURE_STAGING ?? join(HERE, ".staging", "frames");
 const OUT = process.env.CAPTURE_OUT ?? join(HERE, "out");
+const STILLS = process.env.CAPTURE_STILLS ?? join(HERE, ".staging", "stills");
 
 interface BootFile {
+  /** Target set; default `docs` (the registry). */
+  set?: "docs" | "welcome";
   kind: "profile" | "walk";
   profile: string;
   targets: Array<{ name: string; viewports: ViewportId[]; mode: "still" | "walk" }>;
@@ -96,6 +105,45 @@ async function liveSessionIds(): Promise<string[]> {
   const body = await fetch(`${BASE}/api/sessions`).then((r) => r.json()).catch(() => ({}));
   const list = (Array.isArray(body.data) ? body.data : []) as Array<{ id?: string }>;
   return list.map((s) => s.id ?? "").filter(Boolean);
+}
+
+/** Blanked in every still (secrets never leave the page), on top of the shared grey. */
+const STILL_MASKS = ['input[type="password"]'];
+const STILL_THEMES = ["light", "dark"] as const;
+
+/** Light + dark WebP of the current state (colour-scheme flip, like `recordFrames`); returns the screenshot size. */
+async function recordStill(page: Page, req: { target: string; crop?: Loc }): Promise<{ width: number; height: number }> {
+  const region = req.crop ? locate(page, req.crop) : null;
+  if (region) await region.waitFor({ state: "visible", timeout: 8_000 });
+  const shot = (): Promise<Buffer> => {
+    const opts = { type: "png", animations: "disabled", caret: "hide", mask: STILL_MASKS.map((m) => page.locator(m)), maskColor: "#7a7a7a" } as const;
+    return region ? region.screenshot(opts) : page.screenshot(opts);
+  };
+  const scratch = await page.context().newPage();
+  try {
+    const pngs = {} as Record<(typeof STILL_THEMES)[number], Buffer>;
+    for (const theme of STILL_THEMES) {
+      await page.emulateMedia({ colorScheme: theme });
+      await page.waitForTimeout(500);
+      pngs[theme] = await shot();
+      const out = join(STILLS, stillPath(theme, req.target));
+      mkdirSync(dirname(out), { recursive: true });
+      writeFileSync(out, await pngToWebp(scratch, pngs[theme]));
+    }
+    if (pngs.light.equals(pngs.dark)) throw new Error("light and dark stills are identical: the colour-scheme flip did not reach the page");
+    // PNG IHDR: width at byte 16, height at byte 20 (big endian).
+    return { width: pngs.dark.readUInt32BE(16), height: pngs.dark.readUInt32BE(20) };
+  } finally {
+    await page.emulateMedia({ colorScheme: "dark" });
+    await scratch.close();
+  }
+}
+
+/** Stub the target's requests (`ShotTarget.still.mock`), `$now` tokens resolved to the fixture clock. */
+async function installMocks(page: Page, target: ShotTarget, anchor: number): Promise<void> {
+  for (const m of resolveMocks(target.still?.mock ?? [], anchor)) {
+    await page.route(m.url, (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(m.json) }));
+  }
 }
 
 function driver(page: Page, scrub: ScrubContext, fixtureIds: string[], safeCanvases: string[]): Driver {
@@ -162,6 +210,7 @@ function driver(page: Page, scrub: ScrubContext, fixtureIds: string[], safeCanva
         locate: (loc) => locate(page, loc),
       });
     },
+    recordStill: (req) => recordStill(page, req),
     isDeadRoute: () => page.getByText(/Pick a session on the left/i).first().isVisible().catch(() => false),
   };
 }
@@ -207,7 +256,7 @@ test("record this boot's registry targets", async () => {
   const browser: Browser = await chromium.launch({ headless: true });
   try {
     for (const bt of boot.targets) {
-      const target = findTarget(bt.name);
+      const target = boot.set === "welcome" ? WELCOME_SHOTS.find((t) => t.name === bt.name) : findTarget(bt.name);
       if (!target) throw new Error(`boot target ${bt.name} not in the registry`);
       for (const viewport of bt.viewports) {
         const vp = VIEWPORTS[viewport];
@@ -222,6 +271,7 @@ test("record this boot's registry targets", async () => {
         trace(`arming page ${target.name} ${viewport}`);
         await armPage(page, anchor);
         scrub.walkSessionIds = [];
+        await installMocks(page, target, anchor);
         const r = await runTarget(driver(page, scrub, manifestIds, target.safeCanvases ?? []), target, viewport, { stagingDir: STAGING });
         // A MISSING target leaves its last screen behind (gitignored capture/out/) so the cause is visible.
         if (r.status !== "ok") await page.screenshot({ path: join(OUT, `missing-${target.name}-${viewport}.png`) }).catch(() => {});

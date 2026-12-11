@@ -47,6 +47,7 @@ import {
 } from "@blackbelt-technology/pi-dashboard-extension/project-init/scaffold.js";
 import { checkoutRoots } from "@blackbelt-technology/pi-dashboard-shared/platform/git.js";
 import { CHECKOUT_ROOTS_TIMEOUT_MS } from "./git-worktree/git-operations.js";
+import { isWelcomeDir } from "./welcome/welcome-seed.js";
 
 /** Profile seeded for every project. User-shadowable via `~/.pi/project-profiles/coding`. */
 const SEED_PROFILE_NAME = "coding";
@@ -178,6 +179,9 @@ export function seedProjectDefaults(
 ): SeedOutcome {
   try {
     if (!autoSeedEnabled) return skip(null, "disabled");
+    // The welcome tutorial dir is shipped content, never an unconfigured project.
+    // See change: add-welcome-tutorial.
+    if (dir && isWelcomeDir(dir)) return skip(null, "welcome directory");
     const absDir = path.resolve(dir);
     const knownRoot = resolvedDirs.get(absDir);
     if (dir && !opts.force && knownRoot !== undefined) return skip(knownRoot, "already seeded");

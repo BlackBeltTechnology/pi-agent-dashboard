@@ -1082,6 +1082,7 @@ export function CommandInput({ commands: externalCommands, allowImageOnlySend = 
     <div
       ref={composerRef}
       data-testid="composer-root"
+      data-tour="L-composer"
       style={{ minHeight: `${CHAT_COMPOSER_BOUND}px` }}
       /* Height budget (fix-quota-widget-clipping, define-chat-pane-below-floor-allocation):
          the chat pane is `flex-col overflow-hidden`. Below the floor sum, height deficit is shared

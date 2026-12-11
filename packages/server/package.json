@@ -64,6 +64,7 @@
     "src/",
     "vendor/",
     "scripts/",
+    "welcome/",
     "runtime-lock.json",
     "!**/AGENTS.md",
     "!**/*.AGENTS.md",
@@ -72,7 +73,8 @@
     "!**/*.test.tsx"
   ],
   "scripts": {
-    "postinstall": "node scripts/fix-pty-permissions.cjs"
+    "postinstall": "node scripts/fix-pty-permissions.cjs",
+    "build:welcome": "node ../welcome/scripts/build-welcome.mjs"
   },
   "dependencies": {
     "@agentclientprotocol/sdk": "~1.8.0",

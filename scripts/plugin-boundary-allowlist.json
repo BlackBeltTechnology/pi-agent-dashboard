@@ -368,6 +368,13 @@
       "disposition": "fix"
     },
     {
+      "file": "packages/client/src/lib/home/home-status.ts",
+      "literal": "google",
+      "count": 1,
+      "reason": "\"google\" is the model vendor family (Gemini/Gemma) in modelFamily(), not the google plugin. See change: add-welcome-tutorial.",
+      "disposition": "keep"
+    },
+    {
       "file": "packages/client/src/lib/i18n/i18n-hu.ts",
       "literal": "grammar.accept",
       "count": 1,
@@ -1346,6 +1353,13 @@
       "count": 1,
       "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
       "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/home-bridge.ts",
+      "literal": "roles",
+      "count": 1,
+      "reason": "\"roles\" is the Home status snapshot field name (HOME_STATUS_FIELDS wire contract), not the roles plugin. See change: add-welcome-tutorial.",
+      "disposition": "keep"
     },
     {
       "file": "packages/shared/src/mcp/verb-tiers.generated.ts",
