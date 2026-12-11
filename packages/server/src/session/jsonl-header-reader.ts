@@ -22,7 +22,7 @@ export interface JsonlHeader {
 }
 
 export interface ReadJsonlHeaderOptions {
-  /** Bytes per `readSync` call. Default 64 KB. */
+  /** Bytes per `readSync` call. Default 64 KB. Test hook for forcing chunk boundaries — production callers omit it. */
   chunkSize?: number;
 }
 
@@ -104,7 +104,7 @@ function consumeChunk(scan: HeaderScan, leftover: string[], chunk: string): bool
  * Malformed lines are skipped. The fd is closed on every exit path.
  */
 export function readJsonlHeaderSync(filePath: string, opts: ReadJsonlHeaderOptions = {}): JsonlHeader | null {
-  const chunkSize = opts.chunkSize && opts.chunkSize > 0 ? opts.chunkSize : DEFAULT_CHUNK_SIZE;
+  const chunkSize = Number.isInteger(opts.chunkSize) && (opts.chunkSize as number) > 0 ? (opts.chunkSize as number) : DEFAULT_CHUNK_SIZE;
   let fd: number | null = null;
   try {
     fd = openSync(filePath, "r");
