@@ -416,8 +416,8 @@ function ThreadComposer({
   // Cmd/Ctrl+Return asks everywhere; a 229 line break is handled via native `beforeinput`.
   // See change: mobile-enter-newline (D1–D3, D7).
   const touch = useMediaQuery("(pointer: coarse)");
-  const noteKey = useLineBreakInput(inputRef, (source) => {
-    if (source !== "unidentified" || touch) return false;
+  const noteKey = useLineBreakInput(inputRef, (source, shift) => {
+    if (source !== "unidentified" || touch || shift) return false;
     ask();
     return true;
   });

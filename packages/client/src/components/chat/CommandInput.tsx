@@ -681,8 +681,8 @@ export function CommandInput({ commands: externalCommands, allowImageOnlySend = 
 
   // A Return that arrives only as a line-break input (229 / dictation): picks with the list open;
   // sends on desktop only after an unidentified keydown, never for a keydown-less one (D3).
-  const noteKey = useLineBreakInput(inputRef, (source) => {
-    const action = resolveReturn({ shift: false, alt: false, mod: false, composing: false, touch, listOpen: !!dropdownMode && !btwCommandComplete });
+  const noteKey = useLineBreakInput(inputRef, (source, shift) => {
+    const action = resolveReturn({ shift, alt: false, mod: false, composing: false, touch, listOpen: !!dropdownMode && !btwCommandComplete });
     if (action === "pick") pickSelected();
     else if (action === "send" && source === "unidentified") handleSend(deliveryMode === "queue" ? "followUp" : "steer");
     else return false;

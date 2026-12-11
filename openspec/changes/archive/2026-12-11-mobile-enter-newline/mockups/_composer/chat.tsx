@@ -4,9 +4,10 @@
 //  - `touch`: a capture-phase keydown shim stands in for the proposed touch rule: an unmodified Return
 //    does not reach CommandInput's send handler, so the browser (user-event in scripts) inserts the
 //    newline. With the /command list open the shim steps aside and Return still picks the item;
-//  - `midSend`: the mid-turn Send (every device) and the touch footer hint are portaled into the real
-//    composer DOM (after `stop-split`, at the start of `composer-footer`). Their classes copy
-//    CommandInput's Send button and footer hint verbatim.
+//  - `midSend`: the mid-turn Send is CommandInput's own `send-while-working` (shipped); Current panes
+//    (`midSend` off) hide it to show the pre-change composer;
+//  - the touch footer hint is portaled into the real composer DOM (start of `composer-footer`); its
+//    classes copy CommandInput's footer hint verbatim.
 // The reviewer's pane is not a touch device, so "touch" is a prop here, never `(pointer: coarse)`.
 
 import { CommandInput } from "@app/components/chat/CommandInput.tsx";
@@ -30,8 +31,6 @@ const COMMANDS: CommandInfo[] = [
 
 // ChatView user bubble classes (shipped).
 const USER_BUBBLE = "bg-blue-500/10 border border-blue-500/20 border-l-2 border-l-blue-400 rounded-xl shadow-md px-4 py-2";
-// CommandInput.tsx send-button classes (shipped), reused for the mid-turn Send.
-const SEND_BTN = "focus-ring flex-none flex items-center justify-center min-w-[44px] min-h-[44px] rounded-lg bg-[var(--text-primary)] text-[var(--bg-primary)] hover:opacity-90";
 const KBD = "font-mono text-[10px] text-[var(--text-secondary)]";
 
 export const textarea = "textarea";
@@ -94,21 +93,6 @@ function useSlot(root: RefObject<HTMLElement | null>, selector: string, where: "
     return () => { mo.disconnect(); el.remove(); };
   }, [root, selector, where]);
   return slot;
-}
-
-/** Proposed, every device: Send beside `[after turn | Stop]` while working, shown when the draft has text. */
-function MidTurnSend({ root, visible, onSend }: { root: RefObject<HTMLElement | null>; visible: boolean; onSend: () => void }) {
-  const slot = useSlot(root, '[data-testid="stop-split"]', "after");
-  if (!slot || !visible) return null;
-  return createPortal(
-    <Fix n={2} tip="Send steers while working">
-      {/* ml-1.5 on top of the toolbar's gap-1.5: keeps Send a clear step away from Stop (error prevention). */}
-      <button type="button" onClick={onSend} className={`${SEND_BTN} ml-1.5`} title="Send (steer)" aria-label="Send (steer)" data-testid="send-while-working">
-        <Icon path={mdiSendVariant} size={0.8} />
-      </button>
-    </Fix>,
-    slot,
-  );
 }
 
 /** Proposed, touch: the footer's first hint says what Return does now. Hides today's `⏎ send · ⇧⏎ newline ·`. */
@@ -186,11 +170,9 @@ export function Chat({ touch, working = false, initialDraft = "", ring, midSend 
   );
   return (
     <div ref={rootRef} onKeyDownCapture={onKeyDownCapture} data-mock-touch={touch ? "" : undefined}
-      className="grid h-full min-h-0">
+      data-mock-current={midSend ? undefined : ""} className="grid h-full min-h-0">
       {ring ? ring(column) : column}
-      {midSend && working ? (
-        <MidTurnSend root={rootRef} visible={draft.trim().length > 0} onSend={() => { send(draft.trim(), "steer"); setDraft(""); }} />
-      ) : null}
+      {midSend ? null : <style>{'[data-mock-current] [data-testid="send-while-working"]{display:none}'}</style>}
       {touch ? <TouchHint root={rootRef} /> : null}
     </div>
   );

@@ -64,7 +64,7 @@ A Return keydown that belongs to an in-progress text composition (reported as co
 - **THEN** a newline SHALL be inserted and nothing SHALL be sent
 
 ### Requirement: Return picks the open autocomplete item on every device
-While the `/command` or `@file` list is open, Return SHALL pick the highlighted item on every device. This SHALL also hold when the keyboard reports Return only as a line-break input (key code 229, delivered as `insertLineBreak`, `insertParagraph` or an `insertText` of `"\n"`): the line break SHALL be suppressed and the item picked. The existing exception stays: a complete side-thread command (`/btw`, `/btw:new`, …) sends instead of completing.
+While the `/command` or `@file` list is open, Return SHALL pick the highlighted item on every device. This SHALL also hold when the keyboard reports Return only as a line-break input (key code 229, delivered as `insertLineBreak`, `insertParagraph` or an `insertText` of `"\n"`): the line break SHALL be suppressed and the item picked. The existing exception stays: a complete side-thread command (`/btw`, `/btw:new`, …) is not completed; Return on it then follows the Return mode (sends on a fine pointer, inserts a newline on a coarse pointer, where Cmd/Ctrl+Enter sends).
 
 #### Scenario: Touch device picks a command on Return
 - **GIVEN** a coarse-pointer device

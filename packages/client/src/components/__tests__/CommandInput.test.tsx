@@ -2008,6 +2008,19 @@ describe("CommandInput — Return follows the input device (mobile-enter-newline
     expect(onSend).toHaveBeenCalledTimes(1);
   });
 
+  it("F2b: a Shift-held 229 line-break input stays a newline (no send, no pick)", () => {
+    mockPointer("fine");
+    const { textarea, onSend } = renderInput();
+    typed(textarea, "hi");
+    fireEvent.keyDown(textarea, { key: "Unidentified", keyCode: 229, shiftKey: true });
+    expect(fireBeforeInput(textarea, "insertLineBreak")).toBe(true);
+    typed(textarea, "/rel");
+    fireEvent.keyDown(textarea, { key: "Unidentified", keyCode: 229, shiftKey: true });
+    expect(fireBeforeInput(textarea, "insertLineBreak")).toBe(true);
+    expect(textarea.value).toBe("/rel");
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
   it("F3: a composing Return never sends or picks, on either pointer", () => {
     for (const kind of ["fine", "coarse"] as const) {
       mockPointer(kind);

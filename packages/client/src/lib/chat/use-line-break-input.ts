@@ -12,10 +12,11 @@ export type LineBreakSource = "unidentified" | "none";
 
 export function useLineBreakInput(
   inputRef: RefObject<HTMLTextAreaElement | null>,
-  /** Return `true` when handled; the line break is then prevented. */
-  onLineBreak: (source: LineBreakSource) => boolean,
-): (e: { key: string; keyCode: number }) => boolean {
+  /** Return `true` when handled; the line break is then prevented. `shift`: Shift held on the IME keydown. */
+  onLineBreak: (source: LineBreakSource, shift: boolean) => boolean,
+): (e: { key: string; keyCode: number; shiftKey: boolean }) => boolean {
   const lastKeyRef = useRef<"identified" | LineBreakSource>("none");
+  const shiftRef = useRef(false);
   const handlerRef = useRef(onLineBreak);
   handlerRef.current = onLineBreak;
 
@@ -27,7 +28,7 @@ export function useLineBreakInput(
       const last = lastKeyRef.current;
       lastKeyRef.current = "none";
       if (ie.isComposing || last === "identified" || !isLineBreakInput(ie)) return;
-      if (handlerRef.current(last)) ie.preventDefault();
+      if (handlerRef.current(last, last === "unidentified" && shiftRef.current)) ie.preventDefault();
     };
     const onInput = () => {
       lastKeyRef.current = "none";
@@ -41,8 +42,9 @@ export function useLineBreakInput(
   }, [inputRef]);
 
   /** Record a keydown; returns `true` for an IME key (key `Unidentified` or key code 229). */
-  return useCallback((e: { key: string; keyCode: number }) => {
+  return useCallback((e: { key: string; keyCode: number; shiftKey: boolean }) => {
     const ime = e.key === "Unidentified" || e.keyCode === 229;
+    shiftRef.current = e.shiftKey;
     lastKeyRef.current = ime ? "unidentified" : e.key === "Enter" ? "identified" : "none";
     return ime;
   }, []);

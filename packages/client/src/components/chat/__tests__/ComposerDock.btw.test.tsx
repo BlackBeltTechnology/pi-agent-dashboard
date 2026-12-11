@@ -418,4 +418,14 @@ describe("#E11 side-thread Return follows the input device", () => {
     expect(fireBeforeInput(sideInput(), "insertLineBreak")).toBe(false);
     expect(ctl.sent).toEqual([{ type: "btw_command", sessionId: "s1", op: "ask", text: "why?" }]);
   });
+
+  it("fine pointer: a Shift-held 229 line-break input stays a newline", () => {
+    mockPointer("fine");
+    const { ctl } = renderBtw({ initial: snap({ thread: thread([turn("t1")]) }), withComposer: true });
+    open();
+    fireEvent.change(sideInput(), { target: { value: "why?" } });
+    fireEvent.keyDown(sideInput(), { key: "Unidentified", keyCode: 229, shiftKey: true });
+    expect(fireBeforeInput(sideInput(), "insertLineBreak")).toBe(true);
+    expect(ctl.sent).toEqual([]);
+  });
 });
