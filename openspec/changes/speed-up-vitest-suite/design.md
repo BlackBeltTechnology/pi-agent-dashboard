@@ -8,7 +8,7 @@ See `proposal.md` — Why, and `docs/research/test-suite-performance.md` (measur
 
 **Goals:**
 - Switch `packages/client/vitest.config.ts` to `pool: "threads"` (keeping `isolate: true`) after making its `process.env`-mutating / process-spawning tests thread-safe.
-- Raise the local `PARALLEL_MAX_WORKERS` default in `vitest.workers.ts` from `"50%"` to `"75%"` while keeping CI at `"50%"` and supporting a validated `PI_VITEST_MAX_WORKERS` override.
+- Keep the `PARALLEL_MAX_WORKERS` default at `"50%"` and add a validated `PI_VITEST_MAX_WORKERS` override so operators can opt up (e.g. `"75%"`). Measured on 18 cores: full `npm test` forks@50% = 760s, threads@75% = 656s (-14%) but 2 of 3 runs showed extra timing-flaky failures in unrelated server/kb/agent-teams tests, so 75% is not the default.
 - Keep `scripts/__tests__/vitest-workers.test.mjs` and all budget/slow-tier/affected-selection invariants green.
 
 **Non-Goals:**
@@ -22,14 +22,15 @@ See `proposal.md` — Why, and `docs/research/test-suite-performance.md` (measur
    - Rationale: Under `pool: "threads"`, `process.env` is shared across worker threads even with `isolate: true`. The verified set of client tests mutating `process.env` (`ProviderAuthSection.test.tsx`, `ContextBreakdownDrawer.test.ts`, `SessionHeader.context-breakdown.test.ts`, `PairingApprovalDialog.test.tsx`, `trusted-types.test.ts`) or spawning child processes (`viewer-registry.test.tsx`, `YoloIndicators.test.tsx`, `client-env-split.test.ts`, `tailwind-source-coverage.test.ts`) will either be refactored to avoid mutating `process.env` or moved to `packages/client/vitest.node-tests.ts` (which runs under `pool: "forks"`).
 
 2. **Pure, dependency-free `resolveParallelMaxWorkers(env)` in `vitest.workers.ts`**
-   - Rationale: Keeps `vitest.workers.ts` zero-dependency and relative-path importable across all ~92 configs. Local default `"75%"` uses 12/16 cores without starving the OS or triggering real-process fork contention; `CI` stays `"50%"` so GitHub Actions runners retain existing memory headroom; `PI_VITEST_MAX_WORKERS` allows operators to opt into `"100%"` or a fixed integer.
+   - Rationale: Keeps `vitest.workers.ts` zero-dependency and relative-path importable across all ~92 configs. The default stays `"50%"` (no contention flakes, CI memory headroom unchanged); `PI_VITEST_MAX_WORKERS` allows operators to opt into `"75%"`, `"100%"` or a fixed integer. Every hardcoded `maxWorkers` literal in tracked vitest configs must import the target: the root runner refuses to group projects that disagree on `maxWorkers` under the same `sequence.groupOrder`.
 
 3. **Update `scripts/__tests__/vitest-workers.test.mjs` census assertions**
    - Rationale: The census guard verifies every parallel config imports `PARALLEL_MAX_WORKERS` from `vitest.workers.ts` and pins `budget.pool === "forks"`; extend it with unit tests for `resolveParallelMaxWorkers` (local, CI, valid override, invalid fallback).
 
 ## Risks / Trade-offs
 
-- [Risk] Raising local `PARALLEL_MAX_WORKERS` to `"75%"` increases fork count for `packages/server` and `packages/extension` too → Mitigation: real-process tests already run in a dedicated `maxWorkers: 2` phase (`vitest.real-process.config.ts`); run full `npm test` 3 consecutive times locally and confirm zero contention flakes.
+- [Risk] An operator opting into a higher `PI_VITEST_MAX_WORKERS` increases fork count for `packages/server` and `packages/extension` and can surface timing-flaky tests → Mitigation: default stays `"50%"`; the opt-in is documented as unsupported for gating runs.
+- [Risk] `process.env.TZ` mutation is process-global under threads → Mitigation: the two TZ-pinning client tests now build timestamps from local components instead.
 
 ## Migration Plan
 
