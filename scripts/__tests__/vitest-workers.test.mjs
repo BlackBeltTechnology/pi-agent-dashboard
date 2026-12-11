@@ -16,7 +16,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { configDefaults } from 'vitest/config';
-import { PARALLEL_MAX_WORKERS } from '../../vitest.workers';
+import { PARALLEL_MAX_WORKERS, resolveParallelMaxWorkers } from '../../vitest.workers';
 
 const REPO_ROOT = join(import.meta.dirname, '..', '..');
 
@@ -418,5 +418,73 @@ describe('package timeouts are untouched by the spread edits (L-28)', () => {
 
   it('the client testing-library asyncUtilTimeout stays 10000', () => {
     expect(readFileSync(join(REPO_ROOT, 'packages/client/src/test-support/virtualizer-jsdom.ts'), 'utf8')).toMatch(/configure\(\{\s*asyncUtilTimeout:\s*10_000\s*\}\)/);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// resolveParallelMaxWorkers + pool census. See change: speed-up-vitest-suite (test-plan S1, S3).
+// ---------------------------------------------------------------------------------------------
+
+describe('resolveParallelMaxWorkers (S1)', () => {
+  it.each([
+    ['default', {}, '50%'],
+    ['CI is the same default', { CI: 'true' }, '50%'],
+    ['opt up to 75%', { PI_VITEST_MAX_WORKERS: '75%' }, '75%'],
+    ['valid percent override', { PI_VITEST_MAX_WORKERS: '100%' }, '100%'],
+    ['valid integer override', { PI_VITEST_MAX_WORKERS: '8' }, 8],
+    ['override wins over CI', { CI: 'true', PI_VITEST_MAX_WORKERS: '4' }, 4],
+    ['1% lower bound', { PI_VITEST_MAX_WORKERS: '1%' }, '1%'],
+  ])('%s', (_label, env, expected) => {
+    expect(resolveParallelMaxWorkers(env)).toBe(expected);
+  });
+
+  it.each(['', '0', '-1', '150%', '0%', '101%', 'abc', '1.5', '8 ', '%'])('invalid override %j falls back to the default', (value) => {
+    expect(resolveParallelMaxWorkers({ PI_VITEST_MAX_WORKERS: value })).toBe('50%');
+  });
+
+  it('PARALLEL_MAX_WORKERS is bound to the resolver for the current environment', () => {
+    expect(PARALLEL_MAX_WORKERS).toBe(resolveParallelMaxWorkers(process.env));
+  });
+});
+
+describe('no tracked vitest config hardcodes a percentage target (S1)', () => {
+  // A literal "50%" next to a PI_VITEST_MAX_WORKERS-derived target makes the root runner refuse to group the projects
+  // ("different 'maxWorkers' but same 'sequence.groupOrder'"), so every tracked config must import the target.
+  it('no git-tracked vitest*.ts declares maxWorkers as a string literal', () => {
+    const tracked = execFileSync('git', ['ls-files', '**vitest*.config.ts', 'vitest*.ts'], { cwd: REPO_ROOT, encoding: 'utf8' })
+      .split('\n')
+      .filter((f) => f && existsSync(join(REPO_ROOT, f)));
+    const offenders = tracked.filter((f) => /maxWorkers:\s*['"]/.test(readFileSync(join(REPO_ROOT, f), 'utf8')));
+    expect(tracked.length).toBeGreaterThan(0);
+    expect(offenders).toEqual([]);
+  });
+});
+
+describe('pool census (S3)', () => {
+  const poolOf = (rel) => readFileSync(join(REPO_ROOT, rel), 'utf8').match(/pool:\s*['"](\w+)['"]/)?.[1];
+
+  it('only the client jsdom project runs on threads; every process/HOME-mutating project stays on forks', () => {
+    expect(poolOf('packages/client/vitest.config.ts')).toBe('threads');
+    for (const rel of [
+      'packages/server/vitest.config.ts',
+      'packages/extension/vitest.config.ts',
+      'packages/client/vitest.node.config.ts',
+      'packages/electron/vitest.budget.config.ts',
+    ]) {
+      expect(poolOf(rel), rel).toBe('forks');
+    }
+  });
+
+  it('every config that uses setup-home-perfile.ts stays on forks', () => {
+    const offenders = [];
+    for (const { pkg, path } of configs) {
+      const text = readFileSync(path, 'utf8');
+      if (text.includes('setup-home-perfile') && !/pool:\s*['"]forks['"]/.test(text)) offenders.push(pkg);
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  it('the client jsdom project keeps isolate: true (never set to false)', () => {
+    expect(readFileSync(join(REPO_ROOT, 'packages/client/vitest.config.ts'), 'utf8')).not.toMatch(/^\s*isolate:\s*false/m);
   });
 });

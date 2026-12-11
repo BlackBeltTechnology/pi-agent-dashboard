@@ -1,7 +1,8 @@
 /**
  * L1 — mock-site load budget: only open mocks are imported, the archive is never watched, `mock-check` measures every document
- * against a budget and writes `load.json`, and `mock-decide accept` needs a current passing record.
- * See change: mock-site-load-budget (test-plan #E1-#E12, #X1-#X3).
+ * against a budget and writes its record to the per-root build cache (`<root>/node_modules/.vite-mock-site/<rootId>/load/<id>.json`),
+ * and `mock-decide accept` needs a current passing record.
+ * See change: mock-site-load-budget (test-plan #E1-#E12, #X1-#X3), move-mock-load-record-to-cache (test-plan #E1-#E5, #X1-#X5).
  */
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -10,9 +11,11 @@ import { createServer, type ViteDevServer } from "vite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { run as decideRun } from "../mock-site/cli.mjs";
 import { main as headlessMain } from "../mock-site/headless.mjs";
-import { hashMockDir, writeLoadRecord } from "../mock-site/load-record.mjs";
+import { moveMockDir } from "../mock-site/discover.mjs";
+import { hashMockDir, loadRecordPath, loadRecordProblem, writeLoadRecord } from "../mock-site/load-record.mjs";
 import { budgetOf, DEFAULT_BUDGET, validateOptions } from "../mock-site/options.mjs";
 import { mockSite } from "../mock-site/plugin.mjs";
+import { cacheDirOf } from "../mock-site/root-id.mjs";
 import { rmFixtureRoot } from "./mock-site-fake-launcher";
 import { makeFixture } from "./mock-site-fixture";
 
@@ -26,7 +29,7 @@ const mk = (rel: string, body = "export default { title: 'T', category: 'C', fra
 const decide = (id: string, status: "accepted" | "rejected", note?: string) =>
   mk(`mockups/${id}/decision.json`, JSON.stringify({ status, by: "agent", ...(note ? { note } : {}), at: "2026-12-09T00:00:00Z" }));
 beforeEach(() => { root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "ms-load-"))); });
-afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
+afterEach(() => { rmFixtureRoot(root); });
 
 const loadHook = async (projectRoot: string) => {
   const p = mockSite({ projectRoot }) as any;
@@ -127,7 +130,7 @@ function deps(m: Record<string, Meas>, page: { problems?: string[]; isoPanes?: s
     thumbs: async (id: string) => { thumbed.push(id); return "thumb ok"; },
   };
 }
-const loadJson = () => path.join(root, `mockups/${ID}/load.json`);
+const loadJson = () => path.join(cacheDirOf(root), "load", `${ID}.json`);
 const readLoad = () => JSON.parse(fs.readFileSync(loadJson(), "utf8"));
 
 describe("mock-check load budget (E4, E5)", () => {
@@ -149,7 +152,7 @@ describe("mock-check load budget (E4, E5)", () => {
       if (code) expect(r.out).toContain("3001 ms > 3000");
     }
   });
-  it("load.json records budget, each document, pass, time and the mock-dir hash", async () => {
+  it("the load record records budget, each document, pass, time and the mock-dir hash", async () => {
     mk(`mockups/${ID}/parts.tsx`, "export const P = 1;\n");
     expect((await headlessMain("check", [ID], root, deps({}))).code).toBe(0);
     const rec = readLoad();
@@ -157,21 +160,23 @@ describe("mock-check load budget (E4, E5)", () => {
     expect(rec.documents).toEqual([{ doc: ID, requests: 10, ms: 100, pass: true }, { doc: `${ID}/1/proposed`, requests: 10, ms: 100, pass: true }]);
     expect(Number.isNaN(Date.parse(rec.at))).toBe(false);
     expect(rec.files).toEqual(["mock.tsx", "parts.tsx"]);
-    expect(fs.readdirSync(path.join(root, `mockups/${ID}`)).filter((f) => f.includes(".tmp-"))).toEqual([]);
+    expect(fs.readdirSync(path.join(root, `mockups/${ID}`)).sort()).toEqual(["mock.tsx", "parts.tsx"]);
   });
 });
 
 describe("load record hash scope (E9)", () => {
-  it("decision.json and load.json never change the hash; a file in the mock dir does", () => {
+  it("decision.json never changes the hash; any other file in the mock dir, a data file load.json included, does", () => {
     const dir = path.dirname(mk(`mockups/${ID}/mock.tsx`));
     mk(`mockups/${ID}/parts.tsx`, "a");
     const h = hashMockDir(dir).hash;
     expect(h).toMatch(/^[0-9a-f]{16}$/);
-    mk(`mockups/${ID}/load.json`, '{"at":"2026-12-09T00:00:00Z"}');
     mk(`mockups/${ID}/decision.json`, "{}");
     expect(hashMockDir(dir).hash).toBe(h);
+    mk(`mockups/${ID}/load.json`, '{"at":"2026-12-09T00:00:00Z"}');
+    const withData = hashMockDir(dir).hash;
+    expect(withData).not.toBe(h);
     mk(`mockups/${ID}/load.json`, '{"at":"2026-12-10T00:00:00Z"}');
-    expect(hashMockDir(dir).hash).toBe(h);
+    expect(hashMockDir(dir).hash).not.toBe(withData);
     mk(`mockups/${ID}/parts.tsx`, "b");
     expect(hashMockDir(dir).hash).not.toBe(h);
   });
@@ -206,8 +211,8 @@ describe("review follow-ups (PR #1300)", () => {
     const real = path.dirname(mk(`elsewhere/${ID}/mock.tsx`));
     fs.mkdirSync(path.join(root, "mockups"), { recursive: true });
     fs.symlinkSync(real, path.join(root, `mockups/${ID}`));
-    expect(() => writeLoadRecord(path.join(root, `mockups/${ID}`), { budget: DEFAULT_BUDGET, documents: [], pass: true })).toThrow(/symlink/);
-    expect(fs.existsSync(path.join(real, "load.json"))).toBe(false);
+    expect(() => writeLoadRecord(root, ID, path.join(root, `mockups/${ID}`), { budget: DEFAULT_BUDGET, documents: [], pass: true })).toThrow(/symlink/);
+    expect(fs.existsSync(loadJson())).toBe(false);
   });
 });
 
@@ -230,8 +235,9 @@ describe("closed mocks refused by headless commands (E11)", () => {
 
 describe("load phase failures (X1, X2, X3)", () => {
   beforeEach(() => { mk(`mockups/${ID}/mock.tsx`); });
-  it("a measurement that throws exits non-zero naming the pane; a previous load.json stays intact (X1)", async () => {
-    mk(`mockups/${ID}/load.json`, "PREVIOUS");
+  it("a measurement that throws exits non-zero naming the pane; a previous load record stays intact (X1)", async () => {
+    fs.mkdirSync(path.dirname(loadJson()), { recursive: true });
+    fs.writeFileSync(loadJson(), "PREVIOUS");
     const r = await headlessMain("check", [ID], root, deps({ [`${ID}/1/proposed`]: new Error("boom") }));
     expect(r.code).not.toBe(0);
     expect(r.out).toContain(`${ID}/1/proposed`);
@@ -239,7 +245,7 @@ describe("load phase failures (X1, X2, X3)", () => {
     expect(fs.readFileSync(loadJson(), "utf8")).toBe("PREVIOUS");
     expect(fs.readdirSync(path.dirname(loadJson())).filter((f) => f.includes(".tmp-"))).toEqual([]);
   });
-  it("a Locate problem within budget still writes a passing load.json and exits non-zero (X2)", async () => {
+  it("a Locate problem within budget still writes a passing load record and exits non-zero (X2)", async () => {
     const r = await headlessMain("check", [ID], root, deps({}, { problems: ["NO LOCATE"] }));
     expect(r.code).not.toBe(0);
     expect(r.out).toContain(`NO LOCATE ${ID}`);
@@ -255,9 +261,9 @@ describe("load phase failures (X1, X2, X3)", () => {
 });
 
 // ---- accept gate ----
-const passLoad = (dir: string) => writeLoadRecord(dir, { budget: DEFAULT_BUDGET, documents: [], pass: true });
+const passLoad = (dir: string, id = ID) => writeLoadRecord(root, id, dir, { budget: DEFAULT_BUDGET, documents: [], pass: true });
 
-describe("mock-decide accept needs a current passing load.json (E7, E8, E10, E12)", () => {
+describe("mock-decide accept needs a current passing load record (E7, E8, E10, E12)", () => {
   const decision = () => path.join(root, `mockups/${ID}/decision.json`);
   it("missing, pass:false and stale records refuse naming mock-check <id>; a current pass accepts (E7)", () => {
     const dir = path.dirname(mk(`mockups/${ID}/mock.tsx`));
@@ -270,7 +276,7 @@ describe("mock-decide accept needs a current passing load.json (E7, E8, E10, E12
       expect(fs.existsSync(decision())).toBe(false);
     };
     refuse(); // missing
-    writeLoadRecord(dir, { budget: DEFAULT_BUDGET, documents: [], pass: false });
+    writeLoadRecord(root, ID, dir, { budget: DEFAULT_BUDGET, documents: [], pass: false });
     refuse();
     passLoad(dir);
     mk(`mockups/${ID}/parts.tsx`, "b"); // stale
@@ -279,7 +285,7 @@ describe("mock-decide accept needs a current passing load.json (E7, E8, E10, E12
     expect(decideRun(["accept", ID], root)).toEqual({ code: 0, out: `accepted ${ID}` });
     expect(JSON.parse(fs.readFileSync(decision(), "utf8")).status).toBe("accepted");
   });
-  it("an unchanged mock dir moved to another mock root keeps its record (E8)", () => {
+  it("an unchanged mock dir moved to another mock root of the same checkout keeps its record (E8)", () => {
     const dir = path.dirname(mk(`mockups/${ID}/mock.tsx`));
     mk(`mockups/${ID}/parts.tsx`, "a");
     passLoad(dir);
@@ -289,9 +295,10 @@ describe("mock-decide accept needs a current passing load.json (E7, E8, E10, E12
     expect(decideRun(["accept", ID], root).code).toBe(0);
     expect(fs.existsSync(path.join(dest, "decision.json"))).toBe(true);
   });
-  it("a symlinked load.json: mock-check refuses to write through it, accept refuses, target untouched (E10)", async () => {
+  it("a symlinked load record: mock-check refuses to write through it, accept refuses, target untouched (E10)", async () => {
     mk(`mockups/${ID}/mock.tsx`);
     const outside = mk("outside.json", JSON.stringify({ pass: true }));
+    fs.mkdirSync(path.dirname(loadJson()), { recursive: true });
     fs.symlinkSync(outside, loadJson());
     const r = await headlessMain("check", [ID], root, deps({}));
     expect(r.code).not.toBe(0);
@@ -311,5 +318,157 @@ describe("mock-decide accept needs a current passing load.json (E7, E8, E10, E12
     expect(u.code).not.toBe(0);
     expect(u.out).toContain("2099-01-01-zz");
     expect(fs.existsSync(decision())).toBe(false);
+  });
+});
+
+// ---- per-root cached record (change: move-mock-load-record-to-cache) ----
+const A = "2026-12-01-a";
+const recordOf = (r: string, id = A) => path.join(cacheDirOf(r), "load", `${id}.json`);
+const passing = { budget: DEFAULT_BUDGET, documents: [], pass: true };
+const mockDirOf = (r: string, id = A) => path.dirname(path.join(r, `mockups/${id}/mock.tsx`));
+const mkIn = (r: string, rel: string, body = "export default { title: 'T', category: 'C', frames: [] };\n") => {
+  const p = path.join(r, rel);
+  fs.mkdirSync(path.dirname(p), { recursive: true });
+  fs.writeFileSync(p, body);
+  return p;
+};
+
+describe("cached load record location (E1, E4, E5)", () => {
+  it("mock-check writes the record into the per-root cache; the mock dir holds only mock.tsx (E1)", async () => {
+    mk(`openspec/changes/foo/mockups/${A}/mock.tsx`);
+    const d = { ...deps({}), inspect: async () => ({ checked: A, problems: [], panes: [], isoPanes: [`${A}/1/proposed`] }) };
+    const r = await headlessMain("check", [A], root, d);
+    expect(r.code).toBe(0);
+    const file = recordOf(root);
+    expect(fs.lstatSync(file).isFile()).toBe(true);
+    const mockDir = path.join(root, `openspec/changes/foo/mockups/${A}`);
+    expect(JSON.parse(fs.readFileSync(file, "utf8"))).toMatchObject({ pass: true, hash: hashMockDir(mockDir).hash });
+    expect(fs.readdirSync(mockDir)).toEqual(["mock.tsx"]);
+  });
+
+  it("two roots sharing one symlinked node_modules keep separate records; tearing one down leaves the other (E4)", () => {
+    const shared = path.join(root, "shared/node_modules");
+    fs.mkdirSync(shared, { recursive: true });
+    const mkRoot = (name: string, body: string) => {
+      const r = path.join(root, name);
+      mkIn(r, `mockups/${A}/mock.tsx`, body);
+      fs.symlinkSync(shared, path.join(r, "node_modules"), "dir");
+      return r;
+    };
+    const rootA = mkRoot("rootA", "// a\n");
+    const rootB = mkRoot("rootB", "// b\n");
+    writeLoadRecord(rootA, A, mockDirOf(rootA), passing);
+    writeLoadRecord(rootB, A, mockDirOf(rootB), passing);
+    expect(cacheDirOf(rootA)).not.toBe(cacheDirOf(rootB));
+    expect(loadRecordProblem(rootA, A, mockDirOf(rootA))).toBeNull();
+    expect(loadRecordProblem(rootB, A, mockDirOf(rootB))).toBeNull();
+    rmFixtureRoot(rootA);
+    expect(fs.existsSync(cacheDirOf(rootA))).toBe(false);
+    expect(loadRecordProblem(rootB, A, mockDirOf(rootB))).toBeNull();
+    rmFixtureRoot(rootB);
+  });
+
+  it("a mock dir that vanishes after discovery yields a problem string, not an exception", () => {
+    mk(`mockups/${A}/mock.tsx`);
+    const dir = mockDirOf(root);
+    writeLoadRecord(root, A, dir, passing);
+    fs.rmSync(dir, { recursive: true });
+    expect(loadRecordProblem(root, A, dir)).toBe("mock dir is unreadable");
+  });
+
+  it("a bare project without node_modules/ gets the record created on demand (E5)", () => {
+    mk(`mockups/${A}/mock.tsx`);
+    expect(fs.existsSync(path.join(root, "node_modules"))).toBe(false);
+    writeLoadRecord(root, A, mockDirOf(root), passing);
+    expect(fs.lstatSync(path.join(root, "node_modules/.vite-mock-site", path.basename(cacheDirOf(root)), "load", `${A}.json`)).isFile()).toBe(true);
+    expect(loadRecordProblem(root, A, mockDirOf(root))).toBeNull();
+  });
+});
+
+describe("invalid mock ids (X1)", () => {
+  it("loadRecordPath and writeLoadRecord throw and write nothing; loadRecordProblem returns a problem without throwing", () => {
+    mk(`mockups/${A}/mock.tsx`);
+    for (const bad of ["../escape", `${A}/nested`, "not-a-date-slug"]) {
+      expect(() => loadRecordPath(root, bad), bad).toThrow(/invalid mock id/);
+      expect(() => writeLoadRecord(root, bad, mockDirOf(root), passing), bad).toThrow(/invalid mock id/);
+      expect(typeof loadRecordProblem(root, bad, mockDirOf(root)), bad).toBe("string");
+    }
+    expect(fs.existsSync(path.join(root, "node_modules"))).toBe(false);
+    expect(fs.existsSync(path.join(path.dirname(cacheDirOf(root)), "escape.json"))).toBe(false);
+  });
+});
+
+/** The four cache segments a record path can be replaced by a symlink at: [label, path under root]. */
+const segments = (r: string): [string, string][] => {
+  const gen = path.join(r, "node_modules/.vite-mock-site");
+  const rid = cacheDirOf(r);
+  return [[".vite-mock-site", gen], ["<rootId>", rid], ["load", path.join(rid, "load")], ["<id>.json", recordOf(r)]];
+};
+/** Build a valid passing record, then replace the `i`-th segment by a symlink to an external copy of it. Returns the external target. */
+const symlinkSegment = (r: string, i: number): string => {
+  mk(`mockups/${A}/mock.tsx`);
+  writeLoadRecord(r, A, mockDirOf(r), passing);
+  const [, seg] = segments(r)[i];
+  const target = path.join(r, `external-${i}${i === 3 ? ".json" : ""}`);
+  fs.renameSync(seg, target);
+  fs.symlinkSync(target, seg);
+  return target;
+};
+const snapshot = (p: string): string => (fs.statSync(p).isDirectory() ? JSON.stringify(fs.readdirSync(p, { recursive: true })) : fs.readFileSync(p, "utf8"));
+
+describe("symlinked cache segments (X2, X3)", () => {
+  it.each([0, 1, 2, 3])("writeLoadRecord refuses a symlink at segment %i and leaves the external target untouched (X2)", (i) => {
+    const target = symlinkSegment(root, i);
+    const before = snapshot(target);
+    expect(() => writeLoadRecord(root, A, mockDirOf(root), { ...passing, pass: false })).toThrow(/symlink/);
+    expect(snapshot(target)).toBe(before);
+  });
+  it.each([0, 1, 2, 3])("mock-decide accept refuses a symlink at segment %i naming mock-check, writes no decision (X3)", (i) => {
+    const target = symlinkSegment(root, i);
+    const before = snapshot(target);
+    const r = decideRun(["accept", A], root);
+    expect(r.code).toBe(1);
+    expect(r.out).toContain(`mock-check ${A}`);
+    expect(r.out.split("\n")).toHaveLength(1);
+    expect(fs.existsSync(path.join(root, `mockups/${A}/decision.json`))).toBe(false);
+    expect(snapshot(target)).toBe(before);
+  });
+});
+
+describe("accept gate on the cached record (E2, E3, X4, X5)", () => {
+  const refused = () => {
+    const r = decideRun(["accept", A], root);
+    expect(r.code).toBe(1);
+    expect(r.out).toContain(`mock-check ${A}`);
+    expect(r.out.split("\n")).toHaveLength(1);
+    expect(fs.existsSync(path.join(root, "openspec/changes/foo/mockups", A, "decision.json"))).toBe(false);
+    expect(fs.existsSync(path.join(root, "mockups", A, "decision.json"))).toBe(false);
+  };
+  it("a mock moved to openspec/changes/<c>/mockups within the checkout keeps its record; accept writes decision.json (E2)", () => {
+    mk(`mockups/${A}/mock.tsx`);
+    writeLoadRecord(root, A, mockDirOf(root), passing);
+    const dest = path.join(root, "openspec/changes/foo/mockups", A);
+    expect(moveMockDir(mockDirOf(root), path.join(root, "openspec/changes/foo"))).toEqual({ ok: true, dest });
+    expect(decideRun(["accept", A], root)).toEqual({ code: 0, out: `accepted ${A}` });
+    expect(JSON.parse(fs.readFileSync(path.join(dest, "decision.json"), "utf8")).status).toBe("accepted");
+  });
+  it("editing a data file named load.json in the mock dir makes the record stale (E3)", () => {
+    mk(`mockups/${A}/mock.tsx`);
+    mk(`mockups/${A}/load.json`, '{"rows":1}');
+    writeLoadRecord(root, A, mockDirOf(root), passing);
+    mk(`mockups/${A}/load.json`, '{"rows":2}');
+    refused();
+  });
+  it.each([".vite-mock-site", "<rootId>", "load"])("a regular file in place of %s refuses cleanly, no ENOTDIR crash (X4)", (label) => {
+    mk(`mockups/${A}/mock.tsx`);
+    const seg = segments(root).find(([l]) => l === label)![1];
+    fs.mkdirSync(path.dirname(seg), { recursive: true });
+    fs.writeFileSync(seg, "not a dir");
+    refused();
+  });
+  it("a passing legacy <mockDir>/load.json is ignored (X5)", () => {
+    mk(`mockups/${A}/mock.tsx`);
+    mk(`mockups/${A}/load.json`, JSON.stringify({ pass: true, hash: "x" }));
+    refused();
   });
 });

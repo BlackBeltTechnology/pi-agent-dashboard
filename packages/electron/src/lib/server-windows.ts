@@ -48,6 +48,7 @@ import {
   startPairing,
 } from "./pairing-client.js";
 import { type CodePairingSession, startCodePairing } from "./pairing-code-client.js";
+import { createLoadRetry } from "./load-retry.js";
 import { isPermissionAllowed } from "./permissions.js";
 import {
   buildCandidates,
@@ -832,6 +833,17 @@ export function createServerWindows(deps: ServerWindowsDeps): ServerWindows {
       }
     });
     win.on("closed", () => detach(ow));
+
+    // A failed main-frame load (server restarting, network blip) would leave the window blank forever.
+    const loadRetry = createLoadRetry({
+      load: () => wc.loadURL(`${origin}/`).catch(() => {}),
+      isAlive: () => !ow.win.isDestroyed() && registry.get(fp) === ow,
+    });
+    wc.on("did-fail-load", (_e: unknown, errorCode: number, _desc: string, _url: string, isMainFrame: boolean) => {
+      loadRetry.onFailLoad(errorCode, isMainFrame);
+    });
+    wc.on("did-finish-load", () => loadRetry.onLoaded());
+    win.on("closed", () => loadRetry.dispose());
 
     wc.loadURL(`${origin}/`).catch(() => {});
   }

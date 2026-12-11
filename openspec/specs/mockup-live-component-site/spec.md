@@ -224,13 +224,15 @@ The package SHALL ship a `mock-decide` CLI with `list`, `accept <ref> [note]`,
 only `decision.json` inside a discovered mock directory looked up by id, and SHALL
 never follow a symlink. `<ref>` SHALL accept a mock id, any reference from the
 reference grammar, or a full site URL, reduced to its mock id. `accept` SHALL require the mock's
-`load.json` to be a regular file with `pass: true` whose hash matches the current content of
-the files it lists. Each of these SHALL exit non-zero with a one-line message and write nothing:
+load record at `<projectRoot>/node_modules/.vite-mock-site/<rootId>/load/<id>.json` to be a
+regular file (with no symlink at `.vite-mock-site`, `<rootId>`, `load`, or `<id>.json`) with
+`pass: true` whose hash matches the current content of the files in the mock directory.
+Each of these SHALL exit non-zero with a one-line message and write nothing:
 - `reject` without a note
 - a note over 500 characters
 - an unknown id
 - a refused write
-- `accept` without a current passing `load.json` (the message names `mock-check <id>`)
+- `accept` without a current passing load record (the message names `mock-check <id>`)
 
 The CLI SHALL work without the site running.
 
@@ -239,7 +241,7 @@ The CLI SHALL work without the site running.
 - **THEN** it exits non-zero and no file is written
 
 #### Scenario: Deep reference accepted
-- **GIVEN** the mock has a current passing `load.json`
+- **GIVEN** the mock has a current passing load record at `<projectRoot>/node_modules/.vite-mock-site/<rootId>/load/2026-11-03-session-pills.json`
 - **WHEN** the agent runs `mock-decide accept "http://localhost:5299/#2026-11-03-session-pills/1/proposed/2"`
 - **THEN** the page `2026-11-03-session-pills` is accepted
 
@@ -256,7 +258,7 @@ The CLI SHALL work without the site running.
 - **THEN** it exits non-zero and no file is written
 
 #### Scenario: Accept without a passing load check
-- **WHEN** the agent accepts a mock whose `load.json` is missing, stale or has `pass: false`
+- **WHEN** the agent accepts a mock whose cached load record is missing, stale, symlinked (at `.vite-mock-site`, `<rootId>`, `load`, or `<id>.json`), or has `pass: false`
 - **THEN** it exits non-zero naming `mock-check <id>`, and no file is written
 
 ### Requirement: Reference grammar

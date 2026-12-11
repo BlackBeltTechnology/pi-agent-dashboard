@@ -4116,7 +4116,7 @@ Converted tests poll via `waitFor` (10s `asyncUtilTimeout`; 5s margin under the 
 
 Deliberate timer yields opt out PER OCCURRENCE. Comment on line directly above awaited timer: `// fixed-tick-waits: opt-out — <reason>`. Never file-level waiver. Exemplar: `packages/client/src/components/__tests__/PairLanding.test.tsx` postJson mock yield.
 
-Worker target single source: `vitest.workers.ts` at repo root (`PARALLEL_MAX_WORKERS = "50%"`). Imported by all parallel vitest configs. 7 serial projects keep `maxWorkers: 1`: electron, image-fit-extension, kb-extension, mockup-loop, nano-banana, video-production, video-transcription.
+Worker target single source: `vitest.workers.ts` at repo root (`PARALLEL_MAX_WORKERS = resolveParallelMaxWorkers()`, default `"50%"`). Override: env `PI_VITEST_MAX_WORKERS` (positive int or `"1%"`–`"100%"`; malformed/empty → `"50%"`, no throw). `"75%"` not default (timing-flaky server/kb tests); opt-in only. Imported by all parallel vitest configs. Client jsdom project = `pool: "threads"` (~99s → ~60s); all other projects `pool: "forks"`. Client tests must not set `process.env.TZ` (process-global under threads). 7 serial projects keep `maxWorkers: 1`: electron, image-fit-extension, kb-extension, mockup-loop, nano-banana, video-production, video-transcription.
 
 Second root-cause class: real-process, wall-clock-budgeted tests. Server signal forwarding, log rotation, subprocess probes, advisory perf budgets. Plus isolated client `waitFor`-budget starvation. ~1 fires per loaded run. Green CI on same commit confirms the class, not a regression.
 

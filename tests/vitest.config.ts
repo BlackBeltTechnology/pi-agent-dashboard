@@ -1,4 +1,5 @@
 import { defineConfig } from "vitest/config";
+import { PARALLEL_MAX_WORKERS } from "../vitest.workers";
 
 /**
  * Vitest project for repo-root /tests.
@@ -17,6 +18,6 @@ export default defineConfig({
     include: ["e2e/helpers/__tests__/**/*.test.ts"],
     environment: "node",
     pool: "forks",
-    maxWorkers: "50%",
+    maxWorkers: PARALLEL_MAX_WORKERS,
   },
 });

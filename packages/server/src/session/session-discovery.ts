@@ -3,11 +3,11 @@
  * without requiring @earendil-works/pi-coding-agent.
  * Reads session JSONL files from ~/.pi/agent/sessions/<encoded-cwd>/.
  */
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { loadConfig } from "@blackbelt-technology/pi-dashboard-shared/config.js";
 import { piSessionDirForCwd } from "@blackbelt-technology/pi-dashboard-shared/dashboard-paths.js";
-import { condenseForFirstMessage } from "@blackbelt-technology/pi-dashboard-shared/skill-block-parser.js";
+import { readJsonlHeaderSync } from "./jsonl-header-reader.js";
 
 export interface DiscoveredSession {
   id: string;
@@ -18,72 +18,6 @@ export interface DiscoveredSession {
   firstMessage?: string;
   sessionFile: string;
   sessionDir: string;
-}
-
-/** Read the header and first user message from a JSONL session file */
-function readSessionHeader(filePath: string): {
-  id: string;
-  cwd: string;
-  name?: string;
-  firstMessage?: string;
-  timestamp: string;
-} | null {
-  try {
-    const content = readFileSync(filePath, "utf-8");
-    const lines = content.split("\n");
-
-    let header: any = null;
-    let name: string | undefined;
-    let firstMessage: string | undefined;
-
-    for (const line of lines) {
-      if (!line.trim()) continue;
-      try {
-        const entry = JSON.parse(line);
-        if (entry.type === "session" && entry.id) {
-          header = entry;
-        }
-        if (entry.type === "session_info" && entry.name) {
-          name = entry.name;
-        }
-        // Find first user message. Skill invocations are stored as a
-        // `<skill name=...>...</skill>\n\nargs` envelope (~264 chars for typical
-        // absolute paths) which is longer than the 200-char firstMessage budget,
-        // so a naive .slice(0, 200) cuts the wrapper in half. condenseForFirstMessage
-        // returns the condensed slash form (`/skill:name args`) when the input
-        // matches the envelope, falling back to the raw slice otherwise.
-        // See change: render-skill-invocations-collapsibly.
-        if (!firstMessage && entry.type === "message" && entry.message?.role === "user") {
-          const msg = entry.message;
-          if (typeof msg.content === "string") {
-            firstMessage = condenseForFirstMessage(msg.content, 200);
-          } else if (Array.isArray(msg.content)) {
-            for (const part of msg.content) {
-              if (part.type === "text" && part.text) {
-                firstMessage = condenseForFirstMessage(part.text, 200);
-                break;
-              }
-            }
-          }
-        }
-        // Stop scanning after finding what we need (optimization for large files)
-        if (header && firstMessage) break;
-      } catch {
-        // Skip malformed lines
-      }
-    }
-
-    if (!header) return null;
-    return {
-      id: header.id,
-      cwd: header.cwd ?? "",
-      name,
-      firstMessage,
-      timestamp: header.timestamp ?? new Date().toISOString(),
-    };
-  } catch {
-    return null;
-  }
 }
 
 /**
@@ -104,7 +38,7 @@ export function discoverSessionsForCwd(cwd: string): DiscoveredSession[] {
       const filePath = join(dir, file);
       try {
         const stat = statSync(filePath);
-        const header = readSessionHeader(filePath);
+        const header = readJsonlHeaderSync(filePath);
         if (!header) continue;
 
         sessions.push({
