@@ -43,15 +43,18 @@ Files in this directory. One row per source file. See change: fold-oversized-age
 | `PluginSettingsPage.tsx` | Host-owned chrome for `/settings/plugins/<id>`. Breadcrumb `plugin-page-back-to-index` (`tap-target`) ABOVE… → see `PluginSettingsPage.tsx.AGENTS.md` |
 | `ProviderAddDialog.tsx` | Add-provider dialog — PRESENTATION ONLY (D4): picker + per-`flowType` panes. → see `ProviderAddDialog.tsx.AGENTS.md` |
 | `ProviderEnvFields.tsx` | Settings pane for an api-key credential (Add dialog + row Edit), shipped components only. See change: add-provider-env-config. → see `ProviderEnvFields.tsx.AGENTS.md` Detecting state is a muted `role=status` line. See change: settings-hotfix. |
-| `ProviderHealthPill.tsx` | Health pill for custom-endpoint surfaces (dialog pane + row). → see `ProviderHealthPill.tsx.AGENTS.md` |
+| `ProviderHealthPill.tsx` | Health pill for every Connected row + dialog pane; completion registers via `derivePillView`/`pillWord`. See change: add-provider-completion-test. → see `ProviderHealthPill.tsx.AGENTS.md` |
 | `ProviderAuthSection.tsx` | Settings → Providers CONNECTED LIST (redesigned). Exports `ProviderAuthSection`, `customEndpointConfigured`. → see `ProviderAuthSection.tsx.AGENTS.md` Prop `packageProviderIds` hides status rows listed under From packages. See change: package-registered-provider-loading. |
+| `ProviderTestControls.tsx` | Row completion-test controls: `useRowCompletionTest` (single-flight run, merges answer with server result), `TestButton` (icon-only below `sm`, name "Test <name>"), `TestResultLine`, `TestModelPicker` (inline, no dialog). See change: add-provider-completion-test. |
+| `provider-completion-view.ts` | Pure view logic: `rowTestAffordance(row)` (ambient env → "Not testable here"), `completionLine`, `formatLatency`, `formatAge`. See change: add-provider-completion-test. |
+| `useFollowTesting.ts` | `useFollowTesting(testing, reread)`: re-read ~1.5 s while testing, give up at 50 s (`gaveUp`); never dispatches the credential-change event. See change: add-provider-completion-test. |
 | `PushNotificationsSection.tsx` | Settings ▸ Sessions ▸ Push notifications. `usePushSubscription` availability (non-ok vapid key → "Push not… → see `PushNotificationsSection.tsx.AGENTS.md` |
 | `RadiusMcpOffer.tsx` | Post-sign-in "Configure Radius MCP?" inline offer (`InlineMessage`, info). → see `RadiusMcpOffer.tsx.AGENTS.md` |
 | `RetrySettingsSection.tsx` | Editor for pi's OWN retry policy — ALL SEVEN fields (`retry.{enabled,maxRetries,baseDelayMs,maxAgentDelayMs}`… → see `RetrySettingsSection.tsx.AGENTS.md` |
 | `RolePickNotice.tsx` | `RolePickNoticeCallout`: warning callout (icon, `role="status"`, keeps host `data-testid` + `data-kind`) for… → see `RolePickNotice.tsx.AGENTS.md` |
 | `SettingsPanel.tsx` | Settings SHELL: overlay header + breadcrumb, rail, Save bar, phone list; renders `pages/<id>` modules. → see `SettingsPanel.tsx.AGENTS.md` |
 | `ThemePicker.tsx` | Appearance dropdown: row-1 `HEADER_ICON_BTN` trigger (`mdiBrightness6`, testid `theme-picker-trigger`,… → see `ThemePicker.tsx.AGENTS.md` |
-| `ThemeProvider.tsx` | React context provider wrapping `useTheme` hook. Exports `ThemeProvider`, `useThemeContext` (throws outside provider). |
+| `ThemeProvider.tsx` | React context provider wrapping `useTheme` hook. Exports `ThemeProvider`, `useThemeContext` (throws outside provider). Adds `StaticThemeProvider({value})`: fixed `ThemeState`, no storage/`data-theme`/CSS-var side effects (welcome specimens: the frame owns the theme). |
 | `ThemeToggle.tsx` | Exports `ThemeToggle`. Segmented Light/System/Dark control (3-col grid, icon + visible label from… → see `ThemeToggle.tsx.AGENTS.md` |
 | `ThinkingLevelSelector.tsx` | Thinking-level picker. Optional prop `supportedLevels` filters `THINKING_LEVELS` to supported set (canonical… → see `ThinkingLevelSelector.tsx.AGENTS.md` |
 | `NodeRuntimeSection.tsx` | Settings → Developer Node family picker (mounted between `PiRuntimeSection` and `ToolsSection`). → see `NodeRuntimeSection.tsx.AGENTS.md` |

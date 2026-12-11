@@ -153,6 +153,8 @@
     "packages/client": {
       "entry": [
         "src/chat-embed/index.ts",
+        "src/specimens/index.ts",
+        "src/specimens/lite-markdown.tsx",
         "src/main.tsx",
         "src/test-support/*.ts",
         "src/host-shims/*.ts",
@@ -677,6 +679,26 @@
       ],
       "project": [
         "src/**/*.{ts,tsx}"
+      ]
+    },
+    "packages/welcome": {
+      "entry": [
+        "src/main.tsx",
+        "src/sdk/index.ts",
+        "src/sdk/mock-bridge.ts",
+        "vite.config.ts",
+        "vite.aliases.ts",
+        "scripts/build-welcome.mjs",
+        "capture/shots.manifest.ts",
+        "scripts/__tests__/fixtures/**/*.{ts,tsx,html}",
+        "**/vitest.config.ts",
+        "**/__tests__/**/*.test.{ts,tsx}"
+      ],
+      "project": [
+        "src/**/*.{ts,tsx}",
+        "content/**/*.ts",
+        "capture/**/*.{ts,mjs}",
+        "scripts/**/*.{mjs,ts,tsx}"
       ]
     },
     "packages/agent-teams-plugin": {

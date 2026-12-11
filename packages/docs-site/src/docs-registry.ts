@@ -13,6 +13,7 @@ import { WAVE2 } from "./features/index.ts";
 // Value imports use the explicit `.ts` extension: `capture/run.mjs` loads this file under plain node.
 import { CARD, FIXTURE_GIT, folder, HEADER, openFirstSession } from "./features/shared.ts";
 import { framePath } from "./frames-manifest.ts";
+import type { Loc, SeedProfile, ShotTarget, Step, StillMock, ThemeId, ViewportId } from "./target-types.ts";
 
 export type Category =
   | "getting-started"
@@ -36,90 +37,10 @@ export const CATEGORIES: ReadonlyArray<{ id: Category; label: string }> = [
   { id: "mobile-sharing-settings", label: "Mobile, Sharing & Settings" },
 ];
 
-export type ViewportId = "desktop" | "mobile";
-export type ThemeId = "dark" | "light";
 const VIEWPORTS: readonly ViewportId[] = ["desktop", "mobile"];
 export const THEMES: readonly ThemeId[] = ["dark", "light"];
 
-export type Loc =
-  | { testid: string }
-  /** Escape hatch for surfaces without a testid (e.g. xterm). Playwright selector syntax. */
-  | { css: string }
-  | { text: string; regex?: boolean; within?: string }
-  /** First visible wins. */
-  | { anyOf: Loc[] };
-
-export type Step =
-  /** Route; placeholders `{fixtureGit}`, `{fixtureBoard}`, `{folder:<abs>:<sub>}`. */
-  | { goto: string }
-  | { click: Loc }
-  | { fill: Loc; text: string }
-  /** Focus + keyboard.type (e.g. xterm). */
-  | { type: Loc; text: string }
-  | { press: string }
-  /** Optional `timeout` (ms) for slow transitions such as a session spawn; default 8 s. */
-  | { waitFor: Loc; timeout?: number }
-  /** Element text matches `pattern` (regex source). */
-  | { waitForText: Loc; pattern: string }
-  /** Click `open` only when `ensureOpen` is not visible — never a blind toggle. */
-  | { ensureOpen: Loc; open: Loc }
-  | { scrollIntoView: Loc }
-  /** Fixed settle delay in ms for paint after an interaction. */
-  | { settle: number }
-  /** Idempotent: write a fixed marker into a tracked fixture file. */
-  | { dirty: string };
-
-/**
- * Seed state a harness boots into (design D3). `default` = today's 5 sessions;
- * `first-run*` start empty; `plugin:<id>` carries boot-time env for one plugin.
- */
-export type SeedProfile = "default" | "first-run" | "first-run-project" | `plugin:${string}`;
-
-/** One captioned step of a walk (design D2): record `target`, then run `do`. */
-interface WalkStep {
-  /** End-user caption; non-empty. Also rendered as a real `<li>`. */
-  caption: string;
-  /** The element the pointer moves to / the ring marks. */
-  target: Loc;
-  /** Interactions that perform the step; may be empty for an observation step. */
-  do: Step[];
-}
-
-/** Animated walkthrough declared on a `view` target (design D2). */
-interface Walk {
-  /** Harness profile; default `default`. */
-  seed?: SeedProfile;
-  steps: WalkStep[];
-  /** Caption of the final outcome frame; required. */
-  outcome: string;
-}
-
-export interface ShotTarget {
-  /** Unique across the registry; output filename stem. */
-  name: string;
-  kind: "view" | "component" | "dialog";
-  /** Page the target lives on (navigated first). */
-  route: string;
-  /** Required for component | dialog. */
-  testid?: string;
-  /** Required positive readiness — a dead route renders the empty shell. */
-  ready: Loc;
-  setup?: Step[];
-  /** Required for dialog; runs after setup. */
-  openVia?: Step[];
-  /** Default: both. */
-  viewports?: ViewportId[];
-  /** Animated walk; `view` targets only. See change: add-public-docs-animated-tutorials. */
-  walk?: Walk;
-  /** Harness profile for a still target (a walk's own `seed` wins); default `default`. */
-  seed?: SeedProfile;
-  /** Inventory ids this target covers (routes, dialogs, settings, plugin pages, commands). */
-  covers?: string[];
-  /** Package directory name of the plugin that owns the surface (`flows-plugin`, never bare `flows`). */
-  plugin?: string;
-  /** Canvas test ids safe to record as a `data:` image; every other canvas becomes a placeholder. */
-  safeCanvases?: string[];
-}
+export type { Loc, SeedProfile, ShotTarget, Step, StillMock, ThemeId, ViewportId };
 
 export interface FeatureNode {
   id: string;

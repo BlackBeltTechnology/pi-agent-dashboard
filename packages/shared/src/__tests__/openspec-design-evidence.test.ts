@@ -100,7 +100,7 @@ describe("evaluateLocalDesignSatisfaction", () => {
 
 // ── Real-fs probe tests (createFsDesignEvidenceProbe) ──────────────────────
 
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createFsDesignEvidenceProbe } from "../openspec-design-evidence.js";
@@ -116,6 +116,20 @@ describe("createFsDesignEvidenceProbe — R1", () => {
       writeFileSync(path.join(d, "design.md"), "");
       const probe = createFsDesignEvidenceProbe();
       expect(probe.hasDesignFile(d)).toBe(true);
+    } finally {
+      rmSync(d, { recursive: true, force: true });
+    }
+  });
+
+  it.skipIf(process.platform === "win32")("counts a design.md symlink to a regular file, not a dangling one", () => {
+    const d = tmpChangeDir();
+    try {
+      writeFileSync(path.join(d, "real.md"), "");
+      symlinkSync(path.join(d, "real.md"), path.join(d, "design.md"));
+      const probe = createFsDesignEvidenceProbe();
+      expect(probe.hasDesignFile(d)).toBe(true);
+      rmSync(path.join(d, "real.md"));
+      expect(probe.hasDesignFile(d)).toBe(false);
     } finally {
       rmSync(d, { recursive: true, force: true });
     }

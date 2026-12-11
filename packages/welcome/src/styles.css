@@ -1,0 +1,434 @@
+/*
+ * Welcome tutorial styles. EVERY colour is a dashboard theme token received over the bridge and
+ * applied on :root by `useDashboardTheme` (same names as `client/src/lib/theme/themes.ts`
+ * CSS_VAR_KEYS). The :root block below only holds the dashboard's base DARK values as fallbacks
+ * for the moment before the first `theme` message. Tutorial prose is plain CSS here; the live specimens carry
+ * their own Tailwind stylesheet (`specimens.css`, scoped under `.specimen`).
+ */
+:root {
+  --bg-primary: #0a0a0a;
+  --bg-secondary: #141414;
+  --bg-tertiary: #1e1e1e;
+  --bg-surface: #2a2a2a;
+  --bg-hover: rgba(255, 255, 255, 0.06);
+  --bg-code: #1a1a1a;
+  --text-primary: #e5e5e5;
+  --text-secondary: #b0b0b0;
+  --text-tertiary: #919191;
+  --text-muted: #585858;
+  --border-primary: #252525;
+  --border-secondary: #333333;
+  --border-subtle: rgba(255, 255, 255, 0.06);
+  --accent-blue: #3b82f6;
+  --link: #60a5fa;
+  --link-hover: #93bbfd;
+  --shadow-card: rgba(0, 0, 0, 0.4);
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--bg-primary);
+  color: var(--text-secondary);
+  font: 15px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans SC", sans-serif;
+}
+
+h1,
+h2,
+h3 {
+  color: var(--text-primary);
+  line-height: 1.25;
+}
+
+a {
+  color: var(--link);
+}
+
+a:hover {
+  color: var(--link-hover);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-blue);
+  outline-offset: 2px;
+}
+
+code,
+pre {
+  background: var(--bg-code);
+  border-radius: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+code {
+  padding: 0.1em 0.35em;
+}
+
+.skip-link {
+  position: absolute;
+  left: 0.5rem;
+  top: -4rem;
+  z-index: 10;
+  padding: 0.4rem 0.75rem;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border-radius: 4px;
+}
+
+.skip-link:focus {
+  top: 0.5rem;
+}
+
+/* Layout: a sticky top bar on narrow frames, a sticky side rail on wide ones. */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.layout-header {
+  padding: 1rem 1.25rem 0.5rem;
+}
+
+.layout-title {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.layout-subtitle {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-tertiary);
+}
+
+.layout-nav {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  overflow-x: auto;
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border-primary);
+}
+
+.layout-nav ol {
+  display: flex;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  list-style: none;
+}
+
+.layout-nav a {
+  display: block;
+  padding: 0.35rem 0.7rem;
+  border-radius: 6px;
+  color: var(--text-secondary);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.layout-nav a:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.layout-nav a[aria-current="page"] {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.layout-main {
+  min-width: 0;
+  padding: 1rem 1.25rem 4rem;
+  max-width: 52rem;
+}
+
+.layout-main:focus {
+  outline: none;
+}
+
+@media (min-width: 900px) {
+  .layout {
+    grid-template-columns: 16rem minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .layout-header {
+    grid-column: 1 / -1;
+    padding: 1.25rem 2rem 0.5rem;
+  }
+
+  .layout-nav {
+    top: 0;
+    align-self: start;
+    max-height: 100vh;
+    overflow: auto;
+    border-bottom: 0;
+    border-right: 1px solid var(--border-primary);
+    background: transparent;
+  }
+
+  .layout-nav ol {
+    flex-direction: column;
+    padding: 0.5rem 1rem;
+  }
+
+  .layout-nav a {
+    white-space: normal;
+  }
+
+  .layout-main {
+    padding: 1rem 2rem 4rem;
+  }
+}
+
+/* SDK components */
+.shot {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--border-secondary);
+  border-radius: 8px;
+  box-shadow: 0 2px 8px var(--shadow-card);
+}
+
+.shot-placeholder,
+.specimen-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 8rem;
+  padding: 1rem;
+  border: 1px dashed var(--border-secondary);
+  border-radius: 8px;
+  background: var(--bg-secondary);
+  color: var(--text-tertiary);
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+.pop-trigger,
+.pop-close {
+  padding: 0.25rem 0.6rem;
+  border: 1px solid var(--border-secondary);
+  border-radius: 6px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.pop-trigger:hover,
+.pop-close:hover {
+  background: var(--bg-hover);
+}
+
+.pop-panel {
+  max-width: min(28rem, 90vw);
+  padding: 1rem;
+  border: 1px solid var(--border-secondary);
+  border-radius: 8px;
+  background: var(--bg-tertiary);
+  color: var(--text-secondary);
+  box-shadow: 0 8px 24px var(--shadow-card);
+}
+
+.pop-panel::backdrop {
+  background: rgba(0, 0, 0, 0.35);
+}
+
+/* Chapter content (kit.tsx) */
+.chapter-section {
+  margin-top: 2rem;
+}
+
+.chapter-section h2 {
+  margin-bottom: 0.5rem;
+  font-size: 1.3rem;
+}
+
+.figure {
+  margin: 1rem 0;
+}
+
+.figure figcaption {
+  margin-top: 0.4rem;
+  font-size: 0.85rem;
+  color: var(--text-tertiary);
+}
+
+.callout {
+  margin: 1rem 0;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--border-secondary);
+  border-left: 4px solid var(--accent-blue);
+  border-radius: 6px;
+  background: var(--bg-secondary);
+}
+
+.callout-warn {
+  border-left-color: var(--accent-yellow, var(--accent-blue));
+}
+
+.codeblock {
+  margin: 0.75rem 0;
+  padding: 0.75rem 1rem;
+  overflow-x: auto;
+  border: 1px solid var(--border-primary);
+}
+
+.codeblock code {
+  padding: 0;
+  background: none;
+}
+
+.action-button {
+  padding: 0.35rem 0.9rem;
+  border: 1px solid var(--border-secondary);
+  border-radius: 6px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.action-button:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+
+.action-button:disabled {
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.part-letter {
+  display: inline-block;
+  min-width: 1.5em;
+  padding: 0 0.3em;
+  border-radius: 4px;
+  background: var(--accent-blue);
+  color: var(--bg-primary);
+  text-align: center;
+}
+
+.part-ref {
+  white-space: nowrap;
+}
+
+.parts-list,
+.toc-list {
+  padding-left: 0;
+  list-style: none;
+}
+
+.parts-list li,
+.toc-list li {
+  margin: 0.5rem 0;
+}
+
+.done-mark {
+  color: var(--text-tertiary);
+  font-size: 0.85rem;
+}
+
+.table-wrap {
+  margin: 0.75rem 0;
+  overflow-x: auto;
+}
+
+.table-wrap table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.table-wrap caption {
+  padding: 0.4rem 0;
+  color: var(--text-primary);
+  font-weight: 600;
+  text-align: left;
+}
+
+.table-wrap th,
+.table-wrap td {
+  padding: 0.4rem 0.6rem;
+  border-bottom: 1px solid var(--border-primary);
+  text-align: left;
+  vertical-align: top;
+}
+
+.question {
+  margin: 1.25rem 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border-primary);
+  border-radius: 8px;
+  background: var(--bg-secondary);
+}
+
+.question h3 {
+  margin-top: 0;
+}
+
+.preset-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: stretch;
+  margin: 0.75rem 0;
+}
+
+.preset-label {
+  flex-basis: 100%;
+  color: var(--text-tertiary);
+  font-size: 0.85rem;
+}
+
+.preset-option {
+  position: relative;
+  display: grid;
+  flex: 1 1 12rem;
+  gap: 0.15rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border-secondary);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.preset-option input {
+  position: absolute;
+  opacity: 0;
+}
+
+.preset-option:focus-within {
+  outline: 2px solid var(--accent-blue);
+  outline-offset: 2px;
+}
+
+.preset-selected {
+  border-color: var(--accent-blue);
+  background: var(--bg-surface);
+}
+
+.status-line {
+  color: var(--text-tertiary);
+  font-size: 0.9rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}

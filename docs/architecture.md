@@ -7264,6 +7264,54 @@ The Settings → Providers → LLM Providers card exposes a **Test** button that
 
 The endpoint resolves `$ENV_VAR` references and the `***` REDACTED sentinel (for already-saved entries, by `name`) server-side — the response never echoes the resolved api key. An 8 s timeout protects against hanging upstreams. The UI renders a green `✓ Connected · N models` pill on success or a red `✗ <status> — <error>` pill on failure; any edit to the card's fields clears the pill.
 
+### Provider completion test (change: add-provider-completion-test)
+
+Asks one model of a "Connected" row for a tiny reply. Proves credential works and model answers. Not a `/models` probe.
+
+**Modules**
+- `packages/server/src/model-proxy/completion-test.ts` — target resolution, egress allowlist, stage 0, model pick, outcome map, flight/queue/limits, supersede, result cache. Routes call only this module.
+- `packages/server/src/model-proxy/guarded-fetch.ts` — `createGuardedFetch()`. One instance per test call. Passed as `fetch` to the model runtime.
+- `packages/server/src/model-proxy/registry-singleton.ts` — `getTestStreamFn()` (D2, imported only by `completion-test.ts`). `registryIdle()` (D6). `getStreamSimpleFn()` unchanged.
+- `packages/server/src/routes/provider-auth-routes.ts` — `POST /api/provider-auth/test`, `GET /api/provider-auth/test-models`. Tier `operate`.
+
+**Four rules** (`completion-test.ts` header invariants)
+1. Credential goes only to a vetted host (D1). Else `not-testable`, no call.
+2. Reply text never inspected, returned, stored, logged. Completed stream = pass (D4).
+3. Env row: variable value used for that one call. Never added to registry, credential store, or proxy (D3).
+4. Result stored only while target `seq` unchanged. `testing` always clears (D7).
+
+**Egress allowlist (D1)**
+- (a) default host: built-in provider, Base URL equals catalogue default, not a copy, adapter ≠ `bedrock-converse-stream`. `openai-codex-responses` forced `transport: "sse"`.
+- (b) vetted URL: any other Base URL (custom, copy, override) with adapter in `VETTED_FETCH_APIS`. Every request through `guardedFetch`.
+- `VETTED_FETCH_APIS`: `openai-completions`, `openai-responses`, `anthropic-messages`, `google-generative-ai`.
+- Excluded: `google-vertex`, `azure-openai-responses`, `mistral-conversations`, `pi-messages`.
+- Else: `not-testable` with reason.
+
+**`guardedFetch` (per request, at send time)**
+- URL passes `vetProbeTarget()` (same check as `/models` probe). Refused → "target refused".
+- `redirect: "manual"`. Any 3xx → "redirect refused". Never followed.
+- Records last HTTP status. Records outgoing header values and URL query values as secrets.
+
+**Request (D4)**
+- One fixed prompt. `maxTokens: 16`, `maxRetries: 0`, `timeoutMs: 15000`, 15 s `AbortSignal`.
+- Pass = stream reaches `done`, `stopReason` ∉ {`error`, `aborted`}.
+
+**Outcome map (D4)**
+- Last status ≥ 400: 401/403 → `auth-rejected`; 404 → `model-unavailable`; 429 → `rate-limited`; else `failed`.
+- 3xx → `failed` ("redirect refused"). Refused target → `failed` ("target refused").
+- No status, or 2xx then stream error: abort → `timeout`; unknown-model → `model-unavailable`; else `failed`.
+- Error text → `redactErrorText(text, secrets[])` → 500-char cap.
+
+**Model pick (D5)**
+- Explicit `model` (must be candidate, else 400) → `@fast` role candidate → `parseRoleConfig` order → cheapest text model by `cost.input + cost.output`, stable on catalogue order.
+- Custom endpoints skip ids matching `/embed|rerank|whisper|tts|dall-e|moderation/i`.
+
+**Triggers (D6)**
+- `scheduleCompletionTest(targets)` marks `testing` synchronously, before triggering response. Never awaited.
+- Sign-in → OAuth row. Key save → key row. Override save → every row of provider. Custom single write → that entry. Whole-map write → added or changed entries (removed pruned).
+- No "Connected" row → nothing.
+- `refreshModelRegistry()` coalesces: one run at a time, one queued. Test awaits `registryIdle()`.
+
 ### Package-registered providers
 
 See change: `package-registered-provider-loading`.
@@ -8808,7 +8856,7 @@ See change: `add-dashboard-model-proxy`, `collapse-model-proxy-onto-modelruntime
 
 ## Test execution & isolation
 
-Vitest 4. Root `vitest.config.ts` lists projects under `test.projects`. Parallel projects carry `pool: "forks"` + `maxWorkers: PARALLEL_MAX_WORKERS` imported from repo-root `vitest.workers.ts` (`= "50%"` of logical cores; parallel; was `1`). Deliberately serial projects retain `maxWorkers: 1`. See change: `make-test-suite-deterministic`.
+Vitest 4. Root `vitest.config.ts` lists projects under `test.projects`. Parallel projects carry `pool: "forks"` + `maxWorkers: PARALLEL_MAX_WORKERS` imported from repo-root `vitest.workers.ts` (`= resolveParallelMaxWorkers()`, default `"50%"` of logical cores; override env `PI_VITEST_MAX_WORKERS`: positive int or `"1%"`–`"100%"`; malformed → `"50%"`; parallel; was `1`). Client jsdom project (`packages/client/vitest.config.ts`) uses `pool: "threads"` + `isolate: true` (~99s → ~60s); other projects stay `forks`. Threads hazard: client tests must not assign `process.env.TZ` (process-global under threads). Deliberately serial projects retain `maxWorkers: 1`. See change: `make-test-suite-deterministic`, `speed-up-vitest-suite`.
 
 Per-file HOME isolation via `setupFiles` → `packages/shared/src/test-support/setup-home-perfile.ts`. Fresh `mkdtemp` HOME per test file. `globalSetup` `setup-home.ts` tripwire kept.
 
@@ -10035,3 +10083,137 @@ Two policies, one sink, persisted counter. Default mode stays `report`; nothing 
 - E2E lanes: see `docs/faq.md` § "CSP enforce + OAuth real-gate E2E lanes".
 
 See change: harden-cors-and-csp-reporting (D8, D9, D10), fix-csp-report-delivery.
+
+## Home frame + bridge protocol v1
+
+Folder marker home: `<dir>/.pi/home.json` → custom page in opaque-origin frame. Bridge = postMessage contract between dashboard parent and frame. Change: add-welcome-tutorial (design D1–D5).
+
+### Components
+
+| Part | Location | Role |
+|---|---|---|
+| Marker schema + wire types | `packages/shared/src/home-marker.ts` | `HOME_MARKER_RELPATH`, `HOME_MARKER_LANGS`, `FolderHomeData`, `WelcomeVersionFile` |
+| Bridge protocol | `packages/shared/src/home-bridge.ts` | Envelope, verb list, `homeVerbAccess` tier table, `parseHomeFrameMessage`, `validateHomeAssetPath`, `isAllowedHomeNavigation`, `HOME_STATUS_FIELDS` |
+| Marker validator + registry | `packages/server/src/lib/folder-home.ts` | `readHomeMarker`, `createFolderHomeRegistry` (opaque `dirId`) |
+| Folder + file routes | `packages/server/src/routes/folder-home-routes.ts` | `GET /api/folder-home`, `GET\|HEAD /api/home/:dirId/*` |
+| Welcome copy + trust | `packages/server/src/welcome/welcome-seed.ts` | `syncShippedWelcome`, `isFirstPartyWelcome` |
+| Screenshot capture | `packages/welcome/capture/shots.manifest.ts` → `packages/docs-site/capture/run.mjs --set welcome` | docs-site harness records `shots/en/{light\|dark}/{id}.webp` into `packages/server/welcome/shots`; no runtime refresh |
+| Frame host | `packages/client/src/components/folder/HomeFrame.tsx` | Parent fetch → `srcdoc`, iframe, notices, remount on shot change |
+| Bridge dispatcher | `packages/client/src/lib/home/home-bridge.ts` (`createHomeBridge`) | Source check, schema, tier gate, handlers |
+| Status / theme push | `packages/client/src/lib/home/home-status.ts`, `home-theme.ts` | `status` snapshot, `theme` vars |
+| Frame-side SDK | `packages/welcome/src/main.tsx` | Sends `ready`, renders tutorial |
+
+### Delivery
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant P as Parent (HomeFrame)
+    participant S as Server
+    participant F as Frame (sandbox=allow-scripts, origin null)
+    P->>S: GET /api/folder-home?cwd (cookie or bearer)
+    S-->>P: {state:ok, dirId, marker, firstParty}
+    P->>S: GET /api/home/:dirId/{lang}/index.html
+    S-->>P: single-file HTML
+    P->>F: iframe srcdoc = entry HTML
+    F->>P: {pi:home, v:1, type:ready}
+    P->>F: theme, lang, status (first-party only)
+    F->>P: asset {path}
+    P->>S: GET /api/home/:dirId/{path} (parent credentials)
+    S-->>P: bytes
+    P->>F: assetResult {id, payload} (ArrayBuffer transfer)
+    F->>P: navigate / openDialog / spawn / applyRolePreset / refreshShots
+```
+
+- Parent fetches entry with own credentials. Frame never points at dashboard URL.
+- Frame cannot authenticate any request. Frame makes none.
+- Parent prepends `<meta http-equiv="Content-Security-Policy">` (`HOME_FRAME_CSP`, `withHomeFrameCsp`, `packages/client/src/lib/home/home-frame-csp.ts`): `default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline' blob:; img-src data: blob:; font-src data: blob:; media-src blob:; connect-src 'none'; form-action 'none'`. Frame reaches no network (no exfiltration).
+- srcdoc set via `assignHomeSrcDoc(frame, html)` (`packages/client/src/lib/security/trusted-types.ts`). Asserts sandbox === `allow-scripts`.
+- Frame creates blob URLs in own origin from `assetResult` buffers.
+
+### Envelope
+
+`{ pi: "home", v: 1, type, id?, payload }` both directions. `id` ≤ 128 chars, optional. Unknown `v` → dropped.
+
+Frame → parent verbs (`HOME_FRAME_VERBS`):
+
+| Verb | Payload | first-party | other |
+|---|---|---|---|
+| `ready` | none | allow | allow |
+| `navigate` | `{to}` — allowlisted route only | allow | allow |
+| `openDialog` | `{id}` — `pin`, `providers-add`, `pairing-qr`, `package-install` | allow | deny |
+| `spawn` | `{prompt, cwd?}` — prompt ≤ 8000 chars, no bidi/zero-width (U+200B–200F, U+202A–202E, U+2066–2069) → `bad-schema` | allow | confirm (one pending per frame; prompt shows fixed text + char/line count) |
+| `applyRolePreset` | `{roles}` — ≤ 32 entries, `name → provider/id[:level]` | allow | deny |
+| `refreshShots` | none or `{reset:true}` | allow (notice "not available", no effect) | deny |
+| `asset` | `{path}` — relative, inside marker dir | allow | allow |
+
+Parent → frame:
+- `theme` `{mode, name, vars}` — after `ready`, live on change.
+- `lang` `{lang}` — after `ready`, live on change.
+- `status` `{…}` — first-party only.
+- `assetResult` `{id, payload}` — reply to `asset`. `ok:true` carries `ArrayBuffer`; else `not-found` · `too-large` · `failed`.
+
+`navigate` allowlist (`isAllowedHomeNavigation`): `/`, `/settings`, `/settings/*`, `/folder/:self`, `/folder/:self/*`. `:self` = frame's own folder. Query string allowed. Fragment, scheme, `//`, `\`, `.`/`..` segment refused.
+
+`asset` path rules (`validateHomeAssetPath`): ≤ 512 chars, relative, no `%`, `?`, `#`, `\`, control chars, scheme, empty / `.` / `..` / `:` segment. Dot-prefixed segment (`.env`, `.git/…`, `.pi/home.json`) and `node_modules` segment refused.
+- Served set (`isHomeAssetServed`, `packages/shared/src/home-bridge.ts`): dir of each resolved entry (`{lang}/`, fallback dir) plus `shots/`. Else → 404. Server route `GET|HEAD /api/home/:dirId/*` applies same check.
+- In-flight cap `HOME_ASSET_MAX_IN_FLIGHT` = 4. FIFO queue `HOME_ASSET_MAX_QUEUED` = 32. Overflow dropped, logged once.
+- Marker entry with dot segment or `node_modules` → `bad-entry`.
+
+Size cap `HOME_ASSET_MAX_BYTES` = 8 MiB. Route cap `HOME_FILE_MAX_BYTES` = 20 MiB.
+
+Reject reasons (dropped, logged once per (dir, reason), never echoed to frame): `source-mismatch`, `bad-envelope`, `bad-version`, `unknown-verb`, `bad-schema`, `verb-not-allowed`, `bad-path`, `bad-route`, `bad-cwd`.
+
+### Status snapshot
+
+First-party only. Explicit allowlist, order = `HOME_STATUS_FIELDS`. Adding a field requires spec change.
+
+| Field | Shape |
+|---|---|
+| `providersConnected` | number |
+| `pinnedCount`, `sessionCount`, `pairedDevices` | number |
+| `plugins` | `{[id]: boolean}` |
+| `tunnel` | `{status, provider}` — no URL |
+| `authConfigured`, `trustedHasLoopback` | boolean |
+| `features` | `{remoteAccessSafe}` |
+| `models` | `[{id, family, input, reasoning, contextWindow, maxOutput, costIn, costOut}]` |
+| `roles` | `{[name]: ref}` |
+
+No URLs, tokens, credentials, filesystem paths.
+
+### Trust tiers
+
+- First-party: `cwd` = `~/.pi/dashboard/welcome` AND non-`shots/` files match shipped copy manifest (sha256 over `relpath \0 sha256(content) \n`). Extra files do not break trust.
+- Other: any other marker dir. Persistent `Content from <dir>` label. Verb access per table above.
+- Missing shipped dir → every dir is other.
+
+### Why `/api/home/:dirId/*`
+
+- Top-level `/home/*` sits outside `GUARD_JURISDICTION_PREFIXES` (`/api/`, `/v1/`, `/editor/`, `/live/`) in `localhost-guard.ts`. Would publish marker dirs over tunnel.
+- Frame subresource requests from origin `null` are cross-site. `SameSite=Lax` cookie not sent. Paired-device bearer lives in parent fetch wrapper, never in iframe loads.
+- Under `/api/`: namespace-coverage test covers it. No new unauthenticated surface.
+- `dirId` = opaque, `base64url(HMAC-SHA256(per-process secret, folder path))`. Stateless. Unpinned folder id stops resolving. Server restart invalidates ids; client refetches.
+- Path confinement: `lib/path-containment.ts` (realpath both sides). GET/HEAD only. No `Access-Control-Allow-Origin`.
+- Scriptable media types answered with `RAW_SANDBOX_CSP`. Direct navigation cannot run script in dashboard origin.
+
+### Security properties
+
+- Opaque origin: `sandbox="allow-scripts"` only. No `allow-same-origin`, `allow-top-navigation`, `allow-popups-to-escape-sandbox`.
+- No ambient authority: `Origin: null` untrusted by `/api/*` mutation gate. `localStorage` throws in frame. SDK uses in-memory storage.
+- No frame network: no module fetch, no `/ws`, no `/api/health` from frame.
+- Source check: `event.source === iframe.contentWindow` before any parse.
+- Schema: per-verb validator (`parseHomeFrameMessage`). Unknown verb, bad version, bad envelope → drop.
+- Tier allowlist: `homeVerbAccess(verb, tier)`.
+- Log once per (dir, reason). Server: `createFolderHomeRegistry.onReject`. Client: bridge reject log.
+- Routes: hash navigation only inside tutorial (`route.ts`). No History API in srcdoc.
+
+### Known limitation: CSP enforce
+
+- `srcdoc` document inherits embedder CSP.
+- Default `PI_DASHBOARD_CSP=report` (Report-Only). Inline tutorial script runs.
+- `PI_DASHBOARD_CSP=enforce` blocks srcdoc inline script (single-file build). No nonce injection in v1.
+- Frame meta CSP (`withHomeFrameCsp`) is additive: intersects with embedder CSP, cannot lift it. Under enforce, inline script stays blocked.
+- Nonce injection into srcdoc not shipped. Enforce-mode flip tracked by `enforce-strict-csp-default`.
+- Source: `openspec/changes/add-welcome-tutorial/spikes.md` § 0.3.
+
+See change: add-welcome-tutorial (D1–D8, folder-home-marker, home-frame-bridge specs).

@@ -1,0 +1,11 @@
+# Test Plan — `lazy-load-route-views-and-previews`
+
+Generated via `scenario-design` from `proposal.md`, `design.md`, `mockups/ui-plan.md`, and `specs/client-build-config/spec.md`.
+
+| ID | Class | Level | Disposition | Input | Trigger | Expected Observable Outcome |
+|---|---|---|---|---|---|---|
+| S1 | edge-case | L1 | automated | Built `packages/client/dist/` landing graph (`index.html` entry + `modulepreload` + transitive static imports) | Run `LAZY_SUBSYSTEMS` marker check in `mdi-chunk-size.test.ts` for `OpenSpecBoardView`, `ArchiveBrowserView`, `SpecsBrowserView`, `FolderEditorView`, and `EditorPane` | Zero landing-graph chunks contain any of those markers; each marker is present in at least one non-landing emitted chunk in `dist/assets/` |
+| S2 | edge-case | L1 | automated | Built `packages/client/dist/` landing graph | Run `LAZY_SUBSYSTEMS` marker check in `mdi-chunk-size.test.ts` for `AsciiDocPreview`, `DocxPreview`, `EmlPreview`, `PptxPreview`, `SpreadsheetPreview`, `EditableSpreadsheetTab`, `DiagramPreview`, and `MermaidViewer` | Zero landing-graph chunks contain any previewer marker; each marker is present in at least one non-landing emitted chunk in `dist/assets/` |
+| S3 | performance | L1 | automated | Production build (`npm run build`) | Inspect Rollup stdout/stderr and `assets/index-*.js.gz` byte size against ratcheted `INDEX_GZ_CAP_BYTES` | Zero `dynamic import will not move module into another chunk` or `Circular chunk` warnings; `index-*.js.gz` is strictly below the ratcheted `INDEX_GZ_CAP_BYTES` cap |
+| S4 | error-handling | L1 | automated | `LazyEditorPane` / lazy route wrapper / `EditorPane` viewer body with mocked rejecting dynamic `import()` | Render the lazy boundary, observe rejection, then resolve the mock on second call and click Retry (`data-testid="lazy-chunk-retry"` or `common.retry`) | Isolated `role="alert"` retry card renders without crashing sibling content; clicking Retry mints a fresh lazy import and renders the loaded component |
+| S5 | frontend-quirk | L3 | automated | Running dashboard with built client (`tests/e2e/`) | Load chat session on cold start, navigate to OpenSpec board, then open a `.docx`/`.adoc` or mermaid file in `EditorPane` | Async route and previewer chunks are fetched only upon navigation/open and render cleanly with zero uncaught console/page errors |

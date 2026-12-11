@@ -21,6 +21,9 @@
    fix-popout-scroll-height, fix-plugin-tailwind-source-scan). */
 @import "./generated/plugin-sources.css";
 
+/* @specimen-css:begin — utilities, theme tokens, .input, focus ring: inlined verbatim into the welcome tutorial's specimen
+   stylesheet (packages/welcome/scripts/specimen-css.mjs). Keep this region free of file-import, source-scan and layer-order at-rules.
+   See change: add-welcome-tutorial (task 5.2). */
 /* Shared font-size for code/diff payload inside tool-call renderers.
    See change: unify-tool-renderer-code-font-size. Keeps Read/Write/Edit/
    Bash/Generic payload at one size; non-payload chrome stays text-xs. */
@@ -413,6 +416,8 @@
   }
 }
 
+/* @specimen-css:end */
+
 html, body {
   overscroll-behavior: none;
 }
@@ -424,6 +429,7 @@ body {
   color: var(--text-secondary);
 }
 
+/* @specimen-css:begin — markdown content + session-card sweep; inlined into the welcome tutorial's specimen stylesheet */
 /* ── Markdown content styling ────────────────────────────────── */
 
 .markdown-content h1 { font-size: 1.5em; font-weight: 700; margin: 0.5em 0; }
@@ -557,6 +563,8 @@ body {
 }
 .prompt-edge-pulse { animation: prompt-edge-pulse 1.1s ease-in-out infinite; }
 .prompt-tick-in { animation: prompt-tick-in 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+/* @specimen-css:end */
 
 /* ── Tool-group liveness (change: enhance-tool-call-grouping) ──────────────────
    All GPU-cheap (transform / opacity / background-position only). A running

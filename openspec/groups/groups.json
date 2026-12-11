@@ -2,15 +2,15 @@
   "schemaVersion": 1,
   "groups": [
     {
-      "id": "queue",
-      "name": "Queue",
-      "color": "#ef4444",
+      "id": "performance-optimizations",
+      "name": "Performance Optimizations",
+      "color": "#06b6d4",
       "order": 0
     },
     {
-      "id": "unify-context-manager",
-      "name": "Unify Context Manager",
-      "color": "#06b6d4",
+      "id": "queue",
+      "name": "Queue",
+      "color": "#ef4444",
       "order": 1
     },
     {
@@ -158,8 +158,6 @@
     "add-release-video-pipeline": "media-video",
     "add-connector-layer": "connectors-oauth",
     "macos-notarization": "digital-singn",
-    "add-kb-semantic-annotation-plane": "unify-context-manager",
-    "add-lora-dataset-export-skill": "unify-context-manager",
     "harden-untrusted-content-ingestion": "ui",
     "harden-trust-and-credential-boundaries": "ui",
     "add-supervised-tool-approval": "ui",
@@ -170,7 +168,6 @@
     "add-google-oauth-provider": "connectors-oauth",
     "add-chat-gateway": "next-phase",
     "distill-hermes-memory-into-skills": "next-phase",
-    "add-codegraph-code-plane": "unify-context-manager",
     "fix-stacked-escape-closes-layers": "ui",
     "adopt-pnpm-for-dev-ci": "ui",
     "pdf-preview-continuous-scroll": "ui",
@@ -296,8 +293,6 @@
     "fix-browser-live-view-subscribe-and-reopen": "ui",
     "fix-editor-mtime-token-precision": "ui",
     "fix-terminal-session-dashboard-reload": "ui",
-    "context-manager-kernel": "unify-context-manager",
-    "context-manager-blackhole-fork": "unify-context-manager",
     "add-pi-video-gen-export": "ui",
     "add-music-production-skills": "ui",
     "add-gmail-plugin": "ui",
@@ -358,9 +353,6 @@
     "add-vault-llm-delivery": "vault",
     "absorb-service-secrets-into-vault": "vault",
     "streamline-first-run": "ui",
-    "unify-context-manager": "unify-context-manager",
-    "add-session-step-table": "unify-context-manager",
-    "add-omni-embedding-retrieval": "unify-context-manager",
     "openspec-board-spawn-no-focus": "ui",
     "add-project-scoped-apps": "ui",
     "add-photocraft-plugin": "ui",
@@ -500,20 +492,15 @@
     "ticket-handler-cli": "ticketing",
     "add-ticket-common-format": "ticketing",
     "add-ticket-boardui": "ticketing",
-    "fix-blackhole-plugin-session-fallback-default": "unify-context-manager",
     "add-workflow-schema-planning-rules-patch": "engineering-pipeline-pocock-adoption",
     "refine-eng-disciplines-from-pocock": "engineering-pipeline-pocock-adoption",
     "add-deepen-modules-and-domain-glossary-skills": "engineering-pipeline-pocock-adoption",
     "add-portable-openspec-pipeline": "engineering-pipeline-pocock-adoption",
-    "fix-electron-updater-packaging": "electrun-execution"
-  },
-  "changeOrder": {
-    "electrun-execution": [
-      "fix-electron-updater-packaging",
-      "add-bundle-immutable-health-flag",
-      "electron-platform-extraction",
-      "add-bundle-mode-marker",
-      "server-launch-smoke-suite"
-    ]
+    "fix-electron-updater-packaging": "electrun-execution",
+    "fix-monaco-eager-preload": "performance-optimizations",
+    "lazy-load-route-views-and-previews": "performance-optimizations",
+    "async-git-operations-on-http-routes": "performance-optimizations",
+    "chunked-jsonl-header-scan": "performance-optimizations",
+    "speed-up-vitest-suite": "performance-optimizations"
   }
 }

@@ -1,4 +1,5 @@
 import { defineConfig } from "vitest/config";
+import { PARALLEL_MAX_WORKERS } from "../../../../../vitest.workers";
 
 /**
  * Vitest project for the dashboard:update flow's code nodes + restart watcher
@@ -14,7 +15,7 @@ export default defineConfig({
     include: ["__tests__/**/*.test.ts"],
     environment: "node",
     pool: "forks",
-    maxWorkers: "50%",
+    maxWorkers: PARALLEL_MAX_WORKERS,
     testTimeout: 30_000,
   },
 });

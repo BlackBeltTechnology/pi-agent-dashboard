@@ -68,6 +68,16 @@ describe("ShellContent branch selection", () => {
     expect(screen.getByText(`home:${CWD}`)).toBeTruthy();
   });
 
+  // See change: add-welcome-tutorial (directory-home-page spec: "Deeper routes unaffected"):
+  // a marker home page is hosted by `renderFolderHome`, so deeper folder routes must never reach it.
+  it("keeps deeper folder routes off the folder home (a marker page there is unaffected)", () => {
+    for (const sub of ["editor", "openspec", "view?path=a.ts", "settings/add-ons"]) {
+      at(`/folder/${ENC}/${sub}`);
+      expect(screen.queryByText(`home:${CWD}`), sub).toBeNull();
+      cleanup();
+    }
+  });
+
   it("renders the session chat for /session/:id", () => {
     at("/session/known");
     expect(screen.getByText("session:known")).toBeTruthy();

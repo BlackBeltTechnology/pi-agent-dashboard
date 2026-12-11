@@ -7,7 +7,7 @@
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import type { FeatureNode, Loc, ShotTarget, Step, ThemeId, ViewportId } from "../src/docs-registry.js";
+import type { FeatureNode, Loc, ShotTarget, Step, StillMock, ThemeId, ViewportId } from "../src/docs-registry.js";
 import { type Box, type FrameEntry, type FrameManifest, sortFrameManifest, type ViewportEntry } from "../src/frames-manifest.ts";
 import type { Boot, CapturePlan } from "./plan.js";
 
@@ -52,6 +52,16 @@ export interface Driver {
   recordFrame(req: RecordRequest): Promise<RecordedFrame>;
   /** True when the shell rendered its empty state (dead route). */
   isDeadRoute(): Promise<boolean>;
+  /**
+   * Still targets only (`ShotTarget.still`): write the CURRENT page state as `<theme>/<target>.webp` light + dark
+   * (element screenshot when `req.crop`) and return the screenshot size.
+   */
+  recordStill?(req: StillRequest): Promise<{ width: number; height: number }>;
+}
+
+interface StillRequest {
+  target: string;
+  crop?: Loc;
 }
 
 export interface RecordRequest {
@@ -155,6 +165,11 @@ export async function runTarget(d: Driver, target: ShotTarget, viewport: Viewpor
   const written: string[] = [];
   try {
     await reachReady(d, target, timeoutMs);
+    if (target.still) {
+      if (!d.recordStill) throw new Error("driver cannot record stills");
+      const { width, height } = await d.recordStill({ target: target.name, ...(target.still.crop ? { crop: target.still.crop } : {}) });
+      return { status: "ok", entry: { width, height, frames: [] } };
+    }
     if (target.walk && viewport === "desktop") return { status: "ok", entry: await recordWalk(d, target, viewport, timeoutMs, written) };
     const rec = await d.recordFrame({ target: target.name, viewport, n: 1, ...(target.kind !== "view" ? { crop: { testid: target.testid! } } : {}) });
     written.push(...Object.values(rec.files));
@@ -165,6 +180,66 @@ export async function runTarget(d: Driver, target: ShotTarget, viewport: Viewpor
     const reason = (err as Error).message.replace(/\u001b\[[0-9;]*m/g, "").split("\n")[0].slice(0, 200);
     return { status: "missing", reason };
   }
+}
+
+// ── Stills (welcome tutorial set) ────────────────────────────────────────
+
+const NOW_TOKEN = /^\$now(?:\+(\d+))?$/;
+
+/** Deep-copy a mock body replacing `"$now"` / `"$now+<ms>"` strings with the fixture clock's epoch ms. */
+function resolveMockBody(value: unknown, nowMs: number): unknown {
+  if (typeof value === "string") {
+    const m = NOW_TOKEN.exec(value);
+    return m ? nowMs + Number(m[1] ?? 0) : value;
+  }
+  if (Array.isArray(value)) return value.map((v) => resolveMockBody(v, nowMs));
+  if (value !== null && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, resolveMockBody(v, nowMs)]));
+  return value;
+}
+
+export const resolveMocks = (mocks: readonly StillMock[], nowMs: number): StillMock[] => mocks.map((m) => ({ url: m.url, json: resolveMockBody(m.json, nowMs) }));
+
+/** Staged / shipped still path under the stills root: `<light|dark>/<id>.webp`. */
+export const stillPath = (theme: ThemeId, id: string): string => `${theme}/${id}.webp`;
+
+/** Largest accepted still: a bigger one means the capture grabbed something other than the intended crop. */
+const MAX_STILL_BYTES = 600 * 1024;
+
+const isWebp = (buf: Buffer): boolean => buf.length > 12 && buf.toString("ascii", 0, 4) === "RIFF" && buf.toString("ascii", 8, 12) === "WEBP";
+
+export interface PromoteStillsArgs {
+  stagingDir: string;
+  /** e.g. `packages/server/welcome/shots/en`; replaced atomically. */
+  outDir: string;
+  /** Every id the set must have produced, in both themes. */
+  ids: string[];
+}
+
+/** Problems of one staged still: missing, not a WebP, over budget. */
+function stillProblem(file: string, rel: string): string | null {
+  if (!existsSync(file)) return `${rel}: not produced`;
+  const buf = readFileSync(file);
+  if (!isWebp(buf)) return `${rel}: not a WebP`;
+  return buf.length > MAX_STILL_BYTES ? `${rel}: ${buf.length} bytes exceeds ${MAX_STILL_BYTES}` : null;
+}
+
+/** Promote the staged stills only when every id × theme exists, is a WebP and within the budget; otherwise leave `outDir` untouched. */
+export function promoteStills(a: PromoteStillsArgs): { promoted: boolean; errors: string[] } {
+  const expected = a.ids.flatMap((id) => (["light", "dark"] as const).map((theme) => stillPath(theme, id)));
+  const errors = expected.flatMap((rel) => stillProblem(join(a.stagingDir, rel), rel) ?? []);
+  const wanted = new Set(expected);
+  const staged = existsSync(a.stagingDir) ? listFiles(a.stagingDir) : [];
+  errors.push(...staged.filter((rel) => !wanted.has(rel)).map((rel) => `${rel}: unexpected file`));
+  if (errors.length) return { promoted: false, errors };
+  const next = `${a.outDir}.new-${process.pid}`;
+  const old = `${a.outDir}.old-${process.pid}`;
+  rmSync(next, { recursive: true, force: true });
+  mkdirSync(dirname(next), { recursive: true });
+  cpSync(a.stagingDir, next, { recursive: true });
+  if (existsSync(a.outDir)) renameSync(a.outDir, old);
+  renameSync(next, a.outDir);
+  rmSync(old, { recursive: true, force: true });
+  return { promoted: true, errors: [] };
 }
 
 // ── Session inventory ────────────────────────────────────────────────────

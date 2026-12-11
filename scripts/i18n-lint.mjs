@@ -94,8 +94,14 @@ function walk(dir) {
       // descriptions/results, mail envelopes, notices and error codes the lead
       // and teammates (LLMs) read; an agent contract, not UI copy. The client
       // subtree stays scanned. See change: add-agent-teams-core.
+      //
+      // client/src/specimens/fixtures: welcome-tutorial fixtures — the payloads a
+      // server / agent sends (an `ask_user` question's `message`, session names),
+      // i.e. data the real components render verbatim, never UI copy of their own.
+      // The specimen entries/provider next to them stay scanned.
+      // See change: add-welcome-tutorial (task 5.3).
       if (
-        /node_modules|__tests__|\.test\.|dist|templates|demo-plugin|dashboard-plugin-skill|mcp-server-plugin|keycloak-resolver-plugin\/src\/server|fixture-policy-plugin|browser-plugin\/src\/server|mcp-client-plugin\/src\/core|gmail-plugin\/src\/(server|bridge)|google-plugin\/src\/(server|bridge)|obs-studio-plugin\/src\/(core|bin|server)|agent-teams-plugin\/src\/(server|bridge)/.test(
+        /node_modules|__tests__|\.test\.|dist|templates|demo-plugin|dashboard-plugin-skill|mcp-server-plugin|keycloak-resolver-plugin\/src\/server|fixture-policy-plugin|browser-plugin\/src\/server|mcp-client-plugin\/src\/core|gmail-plugin\/src\/(server|bridge)|google-plugin\/src\/(server|bridge)|obs-studio-plugin\/src\/(core|bin|server)|agent-teams-plugin\/src\/(server|bridge)|client\/src\/specimens\/fixtures/.test(
           p,
         )
       )

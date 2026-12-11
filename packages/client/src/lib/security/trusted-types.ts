@@ -7,6 +7,9 @@
  *                          config (`shared/sanitize-profiles.ts`).
  *   - `pi-worker-url`      same-origin `/sw.js` or `/assets/<file>.m?js`
  *                          (+ dev-server worker paths in DEV builds).
+ *   - `pi-home-frame`      identity wrap of the Home tutorial page for the opaque-origin
+ *                          `sandbox="allow-scripts"` frame (the sandbox is the boundary; it is
+ *                          NOT sanitized: the page's own script must run). See change: add-welcome-tutorial.
  *
  * `default` — safety net for library internals only. Mode-aware: the server
  * states the mode in `<meta name="pi-trusted-types">`; a missing / unknown meta
@@ -65,6 +68,7 @@ interface TtFactory {
 
 const POLICY_SANITIZED_HTML = "pi-sanitized-html";
 const POLICY_WORKER_URL = "pi-worker-url";
+const POLICY_HOME_FRAME = "pi-home-frame";
 /** Private, parse-only policy that feeds the shadow sanitizer's inert parse (identity; same shape as DOMPurify's own). */
 const POLICY_SHADOW_PARSE = "pi-shadow-parse";
 
@@ -181,6 +185,7 @@ interface State {
   mode: TrustedTypesMode;
   sanitized?: TtPolicy;
   workerUrl?: TtPolicy;
+  homeFrame?: TtPolicy;
   /** Module-private parse-only policy for the shadow sanitizer; never exported, never applied to a sink. */
   shadowParse?: TtPolicy;
   installed: boolean;
@@ -387,6 +392,7 @@ export function installTrustedTypes(mode: TrustedTypesMode = readTrustedTypesMod
       return url;
     },
   });
+  state.homeFrame = tt.createPolicy(POLICY_HOME_FRAME, { createHTML: (s) => s });
   state.shadowParse = tt.createPolicy(POLICY_SHADOW_PARSE, { createHTML: (s) => s });
   tt.createPolicy("default", {
     createHTML: (s) => {
@@ -429,6 +435,22 @@ export function trustedSanitizedHtml(html: string, profile: SanitizeProfile): Tr
 export function trustedEmlSrcDoc(body: string, cidToBlob: ReadonlyMap<string, string>): TrustedHTML | string {
   if (state.sanitized) return state.sanitized.createHTML(body, "eml", cidToBlob);
   return emlSrcDoc(body, cidToBlob);
+}
+
+/**
+ * Assign `srcdoc` of the Home tutorial frame (`sandbox="allow-scripts"`, no `allow-same-origin`) through the
+ * `pi-home-frame` policy. The page is a parent-fetched, first-party or user-marker single-file build and is
+ * deliberately NOT sanitized (its inline script is the tutorial); the opaque-origin sandbox, the meta CSP the
+ * caller prepends and the postMessage bridge allowlist are the boundary. The policy is not exported as a
+ * generic wrapper: the assignment happens here, and only on a frame whose `sandbox` attribute is exactly
+ * `allow-scripts` (throws otherwise), so it cannot be reused for any other sink.
+ */
+export function assignHomeSrcDoc(frame: HTMLIFrameElement, html: string): void {
+  if (frame.getAttribute("sandbox") !== "allow-scripts") {
+    throw new TypeError("pi-home-frame: refused, the frame sandbox must be exactly allow-scripts");
+  }
+  // client-sinks: allow — pi-home-frame policy applied here; frame sandbox asserted to be exactly allow-scripts (opaque origin)
+  frame.srcdoc = (state.homeFrame ? state.homeFrame.createHTML(html) : html) as string;
 }
 
 /** Script URL for app-owned worker / service-worker registration. Throws when not allowlisted. */
@@ -585,6 +607,7 @@ export function __resetTrustedTypesForTests(): void {
   state.installed = false;
   state.sanitized = undefined;
   state.workerUrl = undefined;
+  state.homeFrame = undefined;
   state.shadowParse = undefined;
   pending.clear();
   for (const o of SHADOW_OUTCOMES) shadowTotals[o] = 0;

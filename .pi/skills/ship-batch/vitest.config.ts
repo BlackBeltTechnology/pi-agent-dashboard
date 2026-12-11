@@ -1,4 +1,5 @@
 import { defineConfig } from "vitest/config";
+import { PARALLEL_MAX_WORKERS } from "../../../vitest.workers";
 
 /**
  * Vitest project for the ship-batch skill (pure scheduler / outcome / lock /
@@ -12,7 +13,7 @@ export default defineConfig({
     include: ["scripts/__tests__/**/*.test.ts"],
     environment: "node",
     pool: "forks",
-    maxWorkers: "50%",
+    maxWorkers: PARALLEL_MAX_WORKERS,
     // Runner tests drive real git in mkdtemp repos.
     testTimeout: 30_000,
   },

@@ -55,17 +55,38 @@ function isEmptyValue(v: unknown): boolean {
   return v === null || v === undefined || v === "";
 }
 
-function nameList(key: string, v: unknown): { names: string[] } | { error: string } {
-  if (isEmptyValue(v)) return { names: [] };
-  if (!Array.isArray(v)) return { error: `\`${key}\` must be a list` };
-  const names: string[] = [];
-  for (const item of v) {
-    if (typeof item !== "string" || !KEBAB_ID_REGEX.test(item)) {
-      return { error: `\`${key}\` has an invalid change name: ${JSON.stringify(item)}` };
-    }
-    if (!names.includes(item)) names.push(item);
+/** One list entry: a bare name or the long form `{ change, reason? }` (valid in every list). */
+function parseEntry(key: string, item: unknown): DeclaredBlocker | { error: string } {
+  let change: unknown = item;
+  let reason: unknown;
+  if (item && typeof item === "object" && !Array.isArray(item)) {
+    const rec = item as Record<string, unknown>;
+    const unknownKey = Object.keys(rec).find((k) => k !== "change" && k !== "reason");
+    if (unknownKey) return { error: `\`${key}\` entry has unknown key \`${unknownKey}\`` };
+    change = rec.change;
+    reason = rec.reason;
+  } else if (typeof item !== "string") {
+    return { error: `\`${key}\` entries must be a name or { change, reason? }` };
   }
-  return { names };
+  if (typeof change !== "string" || !KEBAB_ID_REGEX.test(change)) {
+    return { error: `\`${key}\` has an invalid change name: ${JSON.stringify(change)}` };
+  }
+  if (reason === undefined || reason === null || reason === "") return { change };
+  if (typeof reason !== "string") return { error: "`reason` must be a string" };
+  if (reason.length > MAX_REASON_CHARS) return { error: `\`reason\` exceeds ${MAX_REASON_CHARS} characters` };
+  return { change, reason };
+}
+
+function entryList(key: string, v: unknown): { entries: DeclaredBlocker[] } | { error: string } {
+  if (isEmptyValue(v)) return { entries: [] };
+  if (!Array.isArray(v)) return { error: `\`${key}\` must be a list` };
+  const entries: DeclaredBlocker[] = [];
+  for (const item of v) {
+    const e = parseEntry(key, item);
+    if ("error" in e) return e;
+    if (!entries.some((x) => x.change === e.change)) entries.push(e);
+  }
+  return { entries };
 }
 
 /**
@@ -88,42 +109,17 @@ export function parseDependenciesFile(text: string): ParseResult {
   }
   const value = EMPTY_DECLARED();
 
-  const rawBlocked = obj.blocked_by;
-  if (!isEmptyValue(rawBlocked)) {
-    if (!Array.isArray(rawBlocked)) return fail("`blocked_by` must be a list");
-    for (const item of rawBlocked) {
-      let change: unknown;
-      let reason: unknown;
-      if (typeof item === "string") {
-        change = item;
-      } else if (item && typeof item === "object" && !Array.isArray(item)) {
-        const rec = item as Record<string, unknown>;
-        for (const k of Object.keys(rec)) {
-          if (k !== "change" && k !== "reason") return fail(`\`blocked_by\` entry has unknown key \`${k}\``);
-        }
-        change = rec.change;
-        reason = rec.reason;
-      } else {
-        return fail("`blocked_by` entries must be a name or { change, reason? }");
-      }
-      if (typeof change !== "string" || !KEBAB_ID_REGEX.test(change)) {
-        return fail(`\`blocked_by\` has an invalid change name: ${JSON.stringify(change)}`);
-      }
-      if (reason !== undefined && reason !== null) {
-        if (typeof reason !== "string") return fail("`reason` must be a string");
-        if (reason.length > MAX_REASON_CHARS) return fail(`\`reason\` exceeds ${MAX_REASON_CHARS} characters`);
-      }
-      if (value.blockedBy.some((b) => b.change === change)) continue;
-      value.blockedBy.push(typeof reason === "string" && reason !== "" ? { change, reason } : { change });
-    }
-  }
+  const blocked = entryList("blocked_by", obj.blocked_by);
+  if ("error" in blocked) return fail(blocked.error);
+  value.blockedBy = blocked.entries;
   for (const [key, target] of [
     ["not_blocked_by", "notBlockedBy"],
     ["related", "related"],
   ] as const) {
-    const r = nameList(key, obj[key]);
+    // These lists carry names only; a long-form entry's reason is validated, then dropped.
+    const r = entryList(key, obj[key]);
     if ("error" in r) return fail(r.error);
-    value[target] = r.names;
+    value[target] = r.entries.map((e) => e.change);
   }
   return { ok: true, value };
 }

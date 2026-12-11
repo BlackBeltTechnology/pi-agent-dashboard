@@ -29,6 +29,7 @@ import { RoleRef, type RoleRefLabels, SettingsHelpTip, useAllSessions, usePlugin
 import { UI_PRIMITIVE_KEYS } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/ui-primitives.js";
 import { isValidRoleName } from "@blackbelt-technology/pi-dashboard-shared/role-name-validation.js";
 import { THINKING_LEVELS } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
+import { ROLES_PREFILL_EVENT, takeRolesPrefill } from "@blackbelt-technology/pi-dashboard-shared/roles-prefill.js";
 import { mdiAlertOutline } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import type React from "react";
@@ -352,6 +353,33 @@ export function BuiltInRolesSettings() {
     });
     setCreated((c) => (c.some((x) => storedPresets.some((p) => p.name === x.name)) ? c.filter((x) => !storedPresets.some((p) => p.name === x.name)) : c));
   }, [rolesMap, storedPresets, activePreset]);
+
+  // Preset prefill from the home-frame bridge (`applyRolePreset`): stage the parked role → ref map as
+  // UNSAVED `pending` picks on the live-backed tab (in-use preset, else "Live roles"), exactly like manual
+  // picks (dirty marker, Save/Reload decide). Roles absent from the role list are ignored; while the roles
+  // have not loaded yet the preset stays parked.
+  // See change: add-welcome-tutorial (D10).
+  useEffect(() => {
+    const apply = () => {
+      const current = rolesMap;
+      if (Object.keys(current).length === 0) return;
+      const preset = takeRolesPrefill();
+      if (!preset) return;
+      setPendingByTab((all) => {
+        const next = { ...(all[defaultTab] ?? {}) };
+        for (const [role, ref] of Object.entries(preset)) {
+          if (!(role in current)) continue;
+          if (ref === current[role]) delete next[role];
+          else next[role] = ref;
+        }
+        return { ...all, [defaultTab]: next };
+      });
+      setSelectedTab(defaultTab);
+    };
+    apply();
+    window.addEventListener(ROLES_PREFILL_EVENT, apply);
+    return () => window.removeEventListener(ROLES_PREFILL_EVENT, apply);
+  }, [rolesMap, defaultTab]);
 
   const tabBaseMap = tabBase(viewTab);
   const dirtyRoles = computeDirtyRoles(tabBaseMap, pending);
@@ -706,7 +734,7 @@ export function BuiltInRolesSettings() {
   // second `<section>`/`<h3>` here would double-header (design D1).
   // See change: plugin-settings-pages.
   return (
-    <div data-testid="roles-settings" className="space-y-3">
+    <div data-testid="roles-settings" data-tour="model-roles-page" className="space-y-3">
       {/* Calm unassigned note (no warning banner): an unassigned role simply uses
           the Default model. See change: redesign-settings-ux-and-onboarding. */}
       {!hasAnyAssigned && (

@@ -36,7 +36,8 @@
  * The same file hosts the allowed-subpaths lint (#E33, `dashboard-plugin-loader`
  * "Plugins SHALL import from … only"): plugin production source may import the
  * runtime root, `./context` (deprecated), `./sdk`, `./server`, `./bridge`,
- * `./embedded-app`, `./manifest-validator`, `./vite-plugin`, `./test-support`;
+ * `./embedded-app`, `./manifest-validator`, `./vite-plugin`, `./test-support`,
+ * `./specimens` (welcome-tutorial specimen contract, see change: add-welcome-tutorial);
  * plugin TESTS may also import `./host`; nobody imports the client/server
  * packages directly.
  *
@@ -281,7 +282,7 @@ describe("useUiPrimitive calls", () => {
 // ── Allowed runtime subpaths (test-plan #E33) ───────────────────────────────
 
 const RUNTIME = "@blackbelt-technology/dashboard-plugin-runtime";
-const RUNTIME_ALLOWED = new Set(["", "context", "sdk", "server", "bridge", "embedded-app", "manifest-validator", "vite-plugin", "test-support"]);
+const RUNTIME_ALLOWED = new Set(["", "context", "sdk", "server", "bridge", "embedded-app", "manifest-validator", "vite-plugin", "test-support", "specimens"]);
 const SPECIFIER_RE = /(?:\bfrom\s+|\bimport\s*\(\s*|\bvi\.(?:do)?mock\s*\(\s*|\bimport\s+)["']([^"']+)["']/g;
 /** Direct imports of the client or server packages (`-client-utils` is a different package). */
 const FORBIDDEN_CORE_RE = /^@blackbelt-technology\/pi-dashboard-(?:client|web|server)(?:\/|$)/;
@@ -377,7 +378,7 @@ describe("allowed plugin subpaths (lint)", () => {
   });
 
   it("passes the runtime root and every allowed subpath", () => {
-    for (const sub of ["", "/sdk", "/server", "/bridge", "/embedded-app", "/manifest-validator", "/vite-plugin", "/test-support"]) {
+    for (const sub of ["", "/sdk", "/server", "/bridge", "/embedded-app", "/manifest-validator", "/vite-plugin", "/test-support", "/specimens"]) {
       expect(scanSubpaths(imp(`${RUNTIME}${sub}`), "a.tsx", false)).toEqual({ violations: [], deprecations: [] });
     }
   });

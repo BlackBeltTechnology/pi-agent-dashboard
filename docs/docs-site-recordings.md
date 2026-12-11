@@ -160,11 +160,25 @@ WalkStep = { caption: string; target: Loc; do: Step[] }
 9. In MDX use `<Walk name="<target>" alt="…" />` (or `<Frame>` for still). `alt` required.
 10. `check-frames`, `check-inventory`, docs build.
 
+## Welcome tutorial stills (`--set welcome`)
+
+Second target set, same pipeline. Owner: `packages/welcome/capture/shots.manifest.ts` (`ShotTarget` + `still`). Not in `REGISTRY`: no page, no HTML frames, no `frames/` change.
+
+- Run: `pnpm --filter ./packages/docs-site capture:welcome` (= `node capture/run.mjs --set welcome`; env `CAPTURE_SET=welcome`).
+- Plan: `planCapture` over a pseudo-feature. All entries seed `default` → one boot.
+- Recorder: `boot.set === "welcome"` → `recordStill`. Colour-scheme flip, light + dark; password inputs masked; `still.crop` = element screenshot; `still.mock` = `page.route` stubs (`$now` tokens = fixture clock). PNG → WebP in-page (`capture/webp.ts`). Identical light/dark bytes → target fails.
+- Stage: `capture/.staging/stills/{light|dark}/{id}.webp`.
+- Promote: `promoteStills` → `packages/server/welcome/shots/en` (`CAPTURE_STILLS_OUT`). All ids × themes present, WebP, ≤ 600 KiB, no extras; else dir untouched, exit 1. `CAPTURE_ONLY` never promotes.
+- Why not HTML frames in the tutorial: its frame CSP is `default-src 'none'; img-src data: blob:` (no nested frame source), page budget ~1 MB/language.
+- Drift: `validateTargetSet` in `docs-registry.test.ts` (test ids, plugin enablement). Anchors/ids: welcome `lint-gates.test.ts`, `shots-shipped.test.ts`.
+- Runtime refresh not possible: harness wipes its store, fixture folders exist only there.
+
 ## Commands
 
 ```bash
 pnpm --filter ./packages/docs-site capture                    # all boots, promote
 CAPTURE_ONLY=a,b pnpm --filter ./packages/docs-site capture   # narrow plan, stage only, no promote
+pnpm --filter ./packages/docs-site capture:welcome            # welcome tutorial WebP stills → packages/server/welcome/shots/en
 pnpm --filter ./packages/docs-site check-frames               # frames/ + manifest
 pnpm --filter ./packages/docs-site check-inventory            # report; exit 1 on gaps
 pnpm --filter ./packages/docs-site build                      # astro build && copy-frames && csp

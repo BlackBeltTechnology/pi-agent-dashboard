@@ -31,16 +31,6 @@ const CHANGE = "adopt-explore-mockups-into-changes";
 type Rules = Record<string, unknown>;
 const configRules = (): Rules => (parseYaml(read(CONFIG)) as { rules?: Rules }).rules ?? {};
 
-/** A rule is a one-element list holding a single string (openspec's rules shape). */
-function singleRule(rules: Rules, key: string): string {
-  const value = rules[key];
-  expect(Array.isArray(value), `rules.${key} must be a list`).toBe(true);
-  expect(value as unknown[]).toHaveLength(1);
-  const [text] = value as unknown[];
-  expect(typeof text).toBe("string");
-  return text as string;
-}
-
 // ── Pending-change row check (W6 / W7) ─────────────────────────────────────
 
 interface RowViolation {
@@ -113,7 +103,13 @@ describe("explore-mockup adoption wiring", () => {
   it("W1: config.yaml carries exactly rules.proposal + rules.tasks with the required tokens", () => {
     const rules = configRules();
     expect(Object.keys(rules).sort()).toEqual(["proposal", "tasks"]);
-    const proposal = singleRule(rules, "proposal");
+    // `proposal` also carries the end-user-docs rule (add-end-user-docs); the adoption rule stays first.
+    const proposalRules = rules.proposal;
+    expect(Array.isArray(proposalRules), "rules.proposal must be a list").toBe(true);
+    expect((proposalRules as unknown[]).length).toBeGreaterThanOrEqual(1);
+    const proposal = (proposalRules as unknown[])[0];
+    expect(typeof proposal).toBe("string");
+    if (typeof proposal !== "string") return;
     for (const token of [
       "Pending change",
       "ask_user",
@@ -181,8 +177,11 @@ describe("explore-mockup adoption wiring", () => {
     const i1b = steps.indexOf("1b");
     const i2 = steps.indexOf("2");
     expect(i1).toBeGreaterThanOrEqual(0);
+    // Step 1c (frontend-impact gate) sits between 1b and 2.
+    const i1c = steps.indexOf("1c");
     expect(i1b).toBe(i1 + 1);
-    expect(i2).toBe(i1b + 1);
+    expect(i1c).toBe(i1b + 1);
+    expect(i2).toBe(i1c + 1);
     expect(section(md, /^### 1\. /)).toContain("plan-proposal is driving this change");
     const step1b = section(md, /^### 1b\. /);
     for (const token of ["Pending change", "ask_user", "declined"]) expect(step1b).toContain(token);

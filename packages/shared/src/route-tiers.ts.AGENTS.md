@@ -89,3 +89,7 @@ improve-canvas-html-and-url-ux: `/api/live-server/:id/capability` now `observe` 
 - `GET`/`PUT /api/provider-overrides/:provider` rows (`operate`). See change: add-provider-advanced-settings.
 - No flows/subagents rows. Plugin registry: `registerPluginRouteTiers(id,rows)` (own prefix only, core row wins, unknown = `operate`), `unregisterPluginRouteTiers`, `clearPluginRouteTiers`, `isUnderPluginPrefix`, `pluginRoutePrefix`; `routeTier` / `hasRouteTier` consult it. See change: externalize-flows-and-subagents (phase 7).
 - `GET /api/package-providers` + `POST /api/package-providers/refresh` rows (`operate`; credential-adjacent key sources). See change: package-registered-provider-loading.
+
+## add-welcome-tutorial
+
+- `GET /api/folder-home` and `GET /api/home/:dirId/*` → `observe`. Wildcard pattern entry. Also denylisted (UI-only) in `mcp-server-plugin/.../tools.denylist.ts`; families `folder-home`/`home` → `workspace` in `server/src/identity/http-road-classification.ts`.

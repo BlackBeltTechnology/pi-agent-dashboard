@@ -338,8 +338,8 @@ describe("dual-source row identity (D6, F11)", () => {
     expect(badgeOf(authRow!)).toBe("Subscription");
     expect(customRow!.getAttribute("data-row-id")).toBe("anthropic");
     expect(badgeOf(customRow!)).toBe("Custom endpoint");
-    // Health pills are scoped to custom-endpoint rows only (D8, E17).
-    expect(authRow!.querySelector('[data-testid="health-pill"]')).toBeNull();
+    // Every connected row carries a health pill (add-provider-completion-test reverses D8's custom-only scope).
+    expect(authRow!.querySelector('[data-testid="health-pill"]')).toBeTruthy();
     expect(customRow!.querySelector('[data-testid="health-pill"]')).toBeTruthy();
   });
 });
@@ -439,7 +439,7 @@ describe("catalogue fallback (first run)", () => {
 // ── E17/F10 — health pills scoped to custom endpoints; pending reconcile ──
 
 describe("health pill scope and pending reconcile (E17, F10)", () => {
-  it("renders pills on custom-endpoint rows only", async () => {
+  it("renders a pill on every connected row (credential kinds included)", async () => {
     const script: FetchScript = {
       statusGets: 0,
       providersGets: 0,
@@ -455,10 +455,13 @@ describe("health pill scope and pending reconcile (E17, F10)", () => {
 
     await waitFor(() => expect(rows(c)).toHaveLength(4));
     const pills = c.container.querySelectorAll('[data-testid="health-pill"]');
-    expect(pills).toHaveLength(1);
-    expect(pills[0].closest('[data-testid="provider-row"]')!.getAttribute("data-row-source")).toBe("custom");
-    // No cached health yet → the neutral register.
-    expect(pills[0].getAttribute("data-state")).toBe("not-tested");
+    expect(pills).toHaveLength(4);
+    const stateOf = (id: string) => c.container.querySelector(`[data-row-id="${id}"] [data-testid="health-pill"]`)!.getAttribute("data-state");
+    // Nothing tested yet → the neutral register; an ambient row cannot be tested from the dashboard.
+    expect(stateOf("local-vllm")).toBe("not-tested");
+    expect(stateOf("anthropic")).toBe("not-tested");
+    expect(stateOf("openai")).toBe("not-tested");
+    expect(stateOf("vertex")).toBe("not-testable");
   });
 
   it("a custom-endpoint write shows a pending pill, then reconciles from exactly one health read ~2 s later (F10)", async () => {
@@ -791,7 +794,7 @@ describe("permanent-key expiry (E30)", () => {
     const { c } = await renderSection(script);
     const row = c.container.querySelector('[data-testid="provider-row"][data-row-id="openrouter"]');
     expect(row).toBeTruthy();
-    expect(row!.textContent).toContain("Connected");
+    expect(row!.textContent).toContain("Subscription");
     // A null expiry is a PERMANENT credential: no countdown and no "expired"
     // state — the explicit null guard never invokes relativeExpiry.
     expect(row!.textContent).not.toMatch(/expired/i);
@@ -948,7 +951,7 @@ describe("provider settings on rows (add-provider-env-config)", () => {
   const save = () => screen.getByRole("button", { name: /^save$/i }) as HTMLButtonElement;
   const type = (testId: string, value: string) => fireEvent.change(screen.getByTestId(testId), { target: { value } });
 
-  it("F3: a row pi cannot use shows one warning line naming what is missing; ready and passed rows show none; no pill", async () => {
+  it("F3: a row pi cannot use shows one warning line naming what is missing; ready and passed rows show none", async () => {
     const { c } = await renderRows([
       { ...vertexKey, id: "google-vertex", name: "A", method: "service-account", piReady: false, missing: ["GOOGLE_CLOUD_LOCATION"], maskedKey: undefined },
       { ...vertexKey, id: "p-b", name: "B", keyCheck: { state: "failed", status: 401, message: "API keys are not supported by this API" } },
@@ -961,7 +964,6 @@ describe("provider settings on rows (add-provider-env-config)", () => {
     expect(warn("p-b")).toMatch(/API keys are not supported by this API/);
     expect(warn("p-c")).toBeNull();
     expect(warn("p-d")).toMatch(/cannot use this setup/);
-    expect(c.container.querySelectorAll('[data-testid="health-pill"]')).toHaveLength(0);
   });
 
   it("the row summary shows the method and non-secret values, never a variable name or a secret", async () => {

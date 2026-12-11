@@ -30,13 +30,11 @@
  * retire-anthropic-messages-bridge.
  */
 
-import { SettingsStatusPill } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { catalogEntry } from "@blackbelt-technology/pi-dashboard-shared/provider-env-catalog.js";
-import type { LegacyProviderIdEntry, OAuthFlowStatus, ProviderAuthStatus } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
+import type { CompletionHealth, LegacyProviderIdEntry, OAuthFlowStatus, ProviderAuthStatus } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
 import { parseVertexBaseUrl } from "@blackbelt-technology/pi-dashboard-shared/vertex-regions.js";
 import {
   mdiAlert,
-  mdiCheck,
   mdiInformationOutline,
   mdiKey,
   mdiKeyPlus,
@@ -79,7 +77,10 @@ import {
   rowEnvWarning,
 } from "./ProviderEnvFields.js";
 import { derivePillView, type LiveTestResult, ProviderHealthPill } from "./ProviderHealthPill.js";
+import { TestButton, TestModelPicker, TestResultLine, useRowCompletionTest } from "./ProviderTestControls.js";
+import { rowTestAffordance } from "./provider-completion-view.js";
 import { fetchRadiusMcpOffer, RadiusMcpOffer, type RadiusMcpOfferInfo } from "./RadiusMcpOffer.js";
+import { useFollowTesting } from "./useFollowTesting.js";
 
 // ── Fetch helpers ────────────────────────────────────────────────────────────
 
@@ -154,7 +155,13 @@ interface ProviderListEntry {
 interface ProvidersPayload {
   providers: Record<string, ProviderListEntry>;
   health: Record<string, ProviderHealth>;
+  /** Last completion-test result per custom name (add-provider-completion-test); absent on an older server. */
+  completion: Record<string, CompletionHealth>;
+  /** Custom names with a completion test running or scheduled. */
+  testing: Record<string, boolean>;
 }
+
+const asRecord = <T,>(v: unknown): Record<string, T> => (v && typeof v === "object" ? (v as Record<string, T>) : {});
 
 async function fetchProviders(): Promise<ProvidersPayload> {
   const res = await fetch(`${getApiBase()}/api/providers`);
@@ -168,6 +175,8 @@ async function fetchProviders(): Promise<ProvidersPayload> {
   return {
     providers: data.providers,
     health: data.health && typeof data.health === "object" ? data.health : {},
+    completion: asRecord<CompletionHealth>(data.completion),
+    testing: asRecord<boolean>(data.testing),
   };
 }
 
@@ -293,7 +302,7 @@ function conflictMessage(body: any): string | null {
 /** The four badge kinds (D1). */
 type RowKind = "subscription" | "api-key" | "environment" | "custom-endpoint";
 
-function authRowKind(row: ProviderAuthStatus): RowKind {
+function authRowKind(row: ProviderAuthStatus): Exclude<RowKind, "custom-endpoint"> {
   if (row.flowType !== "api_key") return "subscription";
   // ONLY ambient or an environment-sourced credential earns Environment, and
   // only while no stored key takes precedence (stored beats ambient).
@@ -372,7 +381,7 @@ export function ProviderAuthSection({ onCredentialsChanged, addOnly, addRequest,
   // remain repairable from this state, and a failure of THIS source must not
   // hide custom-endpoint rows (X7). See change: fix-corrupt-auth-json-500.
   const [statusError, setStatusError] = useState<string | null>(null);
-  const [providers, setProviders] = useState<ProvidersPayload>({ providers: {}, health: {} });
+  const [providers, setProviders] = useState<ProvidersPayload>({ providers: {}, health: {}, completion: {}, testing: {} });
   // X8 — the inverse per-source degradation: a failed /api/providers read must
   // not hide credential rows.
   const [providersError, setProvidersError] = useState<string | null>(null);
@@ -849,7 +858,7 @@ export function ProviderAuthSection({ onCredentialsChanged, addOnly, addRequest,
         delete nextProviders[name];
         const nextHealth = { ...prev.health };
         delete nextHealth[name];
-        return { providers: nextProviders, health: nextHealth };
+        return { ...prev, providers: nextProviders, health: nextHealth };
       });
       handleChanged();
       showToast(i18nT("providers.customRemoved", undefined, "Provider removed"), "success");
@@ -859,6 +868,17 @@ export function ProviderAuthSection({ onCredentialsChanged, addOnly, addRequest,
   }, [handleChanged, showToast]);
 
   useEffect(() => { void refresh().catch(logRejection("ProviderAuthSection.refresh")); }, [refresh]);
+
+  // Follow a running completion test: re-read both sources (never dispatching the credential-change event)
+  // while either reports `testing`, bounded. See change: add-provider-completion-test (D8).
+  const followRead = useCallback(async () => {
+    await Promise.all([
+      fetchStatus().then(setStatuses).catch(() => {}),
+      refetchProviders(),
+    ]);
+  }, [refetchProviders]);
+  const anyTesting = statuses.some((s) => s.testing === true) || Object.values(providers.testing).some(Boolean);
+  const { gaveUp: followGaveUp } = useFollowTesting(anyTesting, followRead);
 
   if (loading) {
     return <div className="text-[var(--text-muted)] text-sm py-2">{i18nT("providers.loadingProviderStatus", undefined, "Loading provider status…")}</div>;
@@ -906,7 +926,7 @@ export function ProviderAuthSection({ onCredentialsChanged, addOnly, addRequest,
   if (addOnly) return addDialog;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-tour="providers-list">
       <Toast messages={messages} onDismiss={dismissToast} />
 
       {compatPrompt && (
@@ -1076,6 +1096,7 @@ export function ProviderAuthSection({ onCredentialsChanged, addOnly, addRequest,
               onCompatSaveFailed={p.id === "anthropic" ? showCompatSaveFailed : undefined}
               onEdit={() => setEditing({ source: "auth", id: p.id })}
               onRemoveKey={removeKey}
+              followGaveUp={followGaveUp}
             />
           ))}
           {customRows.map(({ name, entry }) => (
@@ -1085,6 +1106,9 @@ export function ProviderAuthSection({ onCredentialsChanged, addOnly, addRequest,
               entry={entry}
               baseName={entry.copyOf ? statuses.find((x) => x.id === entry.copyOf)?.name ?? entry.copyOf : undefined}
               health={providers.health[name]}
+              completion={providers.completion[name]}
+              serverTesting={providers.testing[name] === true}
+              followGaveUp={followGaveUp}
               pending={pendingHealth.has(name)}
               onRefreshModels={refreshProviderModels}
               onRefreshed={handleChanged}
@@ -1139,9 +1163,9 @@ export function ProviderAuthSection({ onCredentialsChanged, addOnly, addRequest,
 // ── Auth rows (subscription / api-key / environment) ─────────────────────────
 
 // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: one row = credential kinds + menu + confirm
-function AuthRow({ provider, kind, onChanged, showToast, onCompatSaveFailed, onEdit, onRemoveKey }: {
+function AuthRow({ provider, kind, onChanged, showToast, onCompatSaveFailed, onEdit, onRemoveKey, followGaveUp }: {
   provider: ProviderAuthStatus;
-  kind: RowKind;
+  kind: Exclude<RowKind, "custom-endpoint">;
   onChanged: () => void;
   showToast: (text: string, variant?: ToastVariant) => void;
   /** Present only on the `anthropic` row: shows the Claude subscription compat switch. */
@@ -1150,7 +1174,13 @@ function AuthRow({ provider, kind, onChanged, showToast, onCompatSaveFailed, onE
   onEdit: () => void;
   /** Key removal (a Vertex key also removes its Vertex-form endpoint). */
   onRemoveKey: (id: string, fallback: string) => Promise<void>;
+  /** The section stopped following a running test (50 s bound): show the last finished result. */
+  followGaveUp: boolean;
 }) {
+  const affordance = rowTestAffordance({ source: "auth", id: provider.id, name: provider.name, kind, envVar: provider.envVar });
+  const test = useRowCompletionTest({ source: "auth", id: provider.id, completion: provider.completion, serverTesting: provider.testing, gaveUp: followGaveUp });
+  const [picking, setPicking] = useState(false);
+  const view = affordance.test ? derivePillView({ completion: test.completion, completionTesting: test.testing }) : ({ kind: "not-testable" } as const);
   const envWarning = kind === "api-key" ? rowEnvWarning(provider) : null;
   const envSummary = kind === "api-key" ? rowEnvSummary(provider) : null;
 
@@ -1181,6 +1211,7 @@ function AuthRow({ provider, kind, onChanged, showToast, onCompatSaveFailed, onE
   const canRemove = kind === "api-key";
   const details = [provider.name, badgeLabel, provider.maskedKey, provider.envVar, provider.id].filter(Boolean).join(" · ");
   const menu: MenuAction[] = [
+    ...(affordance.test ? [{ label: i18nT("providers.test.anotherModel", undefined, "Test with another model…"), onSelect: () => setPicking(true) }] : []),
     { label: i18nT("providers.copyDetails", undefined, "Copy details"), onSelect: () => void copyText(details) },
     ...(isSignOut ? [{ label: i18nT("common.signOut", undefined, "Sign Out"), danger: true, onSelect: () => setConfirming(true) }] : []),
     ...(canRemove ? [{ label: i18nT("common.remove", undefined, "Remove"), danger: true, onSelect: () => setConfirming(true) }] : []),
@@ -1210,12 +1241,20 @@ function AuthRow({ provider, kind, onChanged, showToast, onCompatSaveFailed, onE
             {envSummary && <span data-testid="provider-env-summary">{provider.maskedKey ? ` · ${envSummary}` : ` · ${envSummary}`}</span>}
           </>
         )}
-        status={kind === "subscription" && provider.authenticated ? (
-          <SettingsStatusPill tone="success" icon={mdiCheck}>
-            {i18nT("connection.connected", undefined, "Connected")}
-          </SettingsStatusPill>
-        ) : undefined}        action={<EditButton onClick={onEdit} disabled={busy} />}
+        status={<ProviderHealthPill view={view} />}
+        action={(
+          <>
+            {affordance.test && <TestButton rowId={provider.id} name={provider.name} testing={test.testing} onClick={() => void test.run()} />}
+            <EditButton onClick={onEdit} disabled={busy} />
+          </>
+        )}
         menu={menu}
+      />
+      <TestResultLine
+        rowId={provider.id}
+        test={test}
+        fromServer={kind === "environment"}
+        notTestableText={affordance.test ? undefined : i18nT("providers.test.ambientLine", undefined, "Uses credentials from the dashboard server's environment, which cannot be tested from here.")}
       />
       {envWarning && (
         <div className="flex items-center gap-1 pl-[30px] text-xs text-[var(--severity-warning-fg)]" data-testid="provider-env-not-ready">
@@ -1228,6 +1267,15 @@ function AuthRow({ provider, kind, onChanged, showToast, onCompatSaveFailed, onE
           See change: retire-anthropic-messages-bridge. */}
       {onCompatSaveFailed && kind === "subscription" && provider.authenticated && (
         <ClaudeCompatRowControl onSaveFailed={onCompatSaveFailed} />
+      )}
+      {picking && affordance.test && (
+        <TestModelPicker
+          rowId={provider.id}
+          source="auth"
+          id={provider.id}
+          onRun={(model) => { setPicking(false); void test.run(model); }}
+          onCancel={() => setPicking(false)}
+        />
       )}
       {confirming && (
         <ConfirmDialog
@@ -1277,12 +1325,18 @@ function RefreshModelsButton({ refreshing, disabled, onClick }: { refreshing: bo
 // ── Custom-endpoint row ──────────────────────────────────────────────────────
 
 // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: one row = write state + health + menu
-function CustomEndpointRow({ name, entry, baseName, health, pending, onRefreshModels, onRefreshed, onEdit, onRemove, removePending }: {
+function CustomEndpointRow({ name, entry, baseName, health, completion, serverTesting, followGaveUp, pending, onRefreshModels, onRefreshed, onEdit, onRemove, removePending }: {
   name: string;
   entry: ProviderListEntry;
   /** Display name of a copy's base provider. */
   baseName?: string;
   health?: ProviderHealth;
+  /** Last completion-test result of this entry (GET /api/providers `completion[name]`). */
+  completion?: CompletionHealth;
+  /** GET /api/providers reports a completion test of this entry running or scheduled. */
+  serverTesting: boolean;
+  /** The section stopped following a running test (50 s bound). */
+  followGaveUp: boolean;
   /** A write just landed; its detached probe has not been reconciled yet. */
   pending: boolean;
   /** Re-fetch this provider's model list. See change: add-provider-models-refresh. */
@@ -1334,7 +1388,9 @@ function CustomEndpointRow({ name, entry, baseName, health, pending, onRefreshMo
     onRefreshed();
   };
 
-  const view = derivePillView({ testing: refreshing, live, pending, health });
+  const [picking, setPicking] = useState(false);
+  const test = useRowCompletionTest({ source: "custom", id: name, completion, serverTesting, gaveUp: followGaveUp });
+  const view = derivePillView({ testing: refreshing, live, pending, health, completion: test.completion, completionTesting: test.testing });
   const warning = entry.warning === "needs_key"
     ? i18nT("providers.copyWarning.needsKey", undefined, "Needs a key")
     : entry.warning === "command_key"
@@ -1348,6 +1404,7 @@ function CustomEndpointRow({ name, entry, baseName, health, pending, onRefreshMo
   const title = isCopy ? `${baseName ?? entry.copyOf} · ${copyName}` : name;
   const details = [title, entry.baseUrl, entry.api].filter(Boolean).join(" · ");
   const menu: MenuAction[] = [
+    { label: i18nT("providers.test.anotherModel", undefined, "Test with another model…"), onSelect: () => setPicking(true) },
     { label: i18nT("providers.copyDetails", undefined, "Copy details"), onSelect: () => void copyText(details) },
     { label: i18nT("common.remove", undefined, "Remove"), danger: true, onSelect: () => setConfirming(true) },
   ];
@@ -1364,15 +1421,17 @@ function CustomEndpointRow({ name, entry, baseName, health, pending, onRefreshMo
             {!isCopy && <> · <code className="font-mono">{entry.baseUrl}</code>{entry.api ? <> · {entry.api}</> : null}</>}
           </>
         )}
-        status={!isCopy ? <ProviderHealthPill view={view} /> : undefined}
+        status={<ProviderHealthPill view={view} />}
         action={(
           <>
             {!isCopy && <RefreshModelsButton refreshing={refreshing} disabled={removePending} onClick={() => void refreshModels()} />}
+            <TestButton rowId={name} name={title} testing={test.testing} onClick={() => void test.run()} />
             <EditButton onClick={onEdit} disabled={refreshing} />
           </>
         )}
         menu={menu}
       />
+      <TestResultLine rowId={name} test={test} fromServer={false} />
       {warning && (
         <div className="flex items-center gap-1 pl-[30px] text-xs text-[var(--severity-warning-fg)]" data-testid="provider-copy-warning">
           <Icon path={mdiAlert} size={0.45} />
@@ -1384,6 +1443,9 @@ function CustomEndpointRow({ name, entry, baseName, health, pending, onRefreshMo
           <Icon path={mdiAlert} size={0.45} />
           {error}
         </div>
+      )}
+      {picking && (
+        <TestModelPicker rowId={name} source="custom" id={name} onRun={(model) => { setPicking(false); void test.run(model); }} onCancel={() => setPicking(false)} />
       )}
       {confirming && (
         <ConfirmDialog

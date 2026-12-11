@@ -196,6 +196,7 @@ Start the local dashboard on demand and drive pi sessions from Claude Code. Glob
 ## Features
 
 **Sessions & chat**
+- **First-steps welcome tutorial** — a themed, localized (en/hu/zh-CN) tutorial pinned as a folder on first run: providers, model roles, your first project, KB & DOX, extensions, remote access. Renders in a sandboxed frame; see the FAQ ("welcome tutorial")
 - **Real-time session mirroring** — all active pi sessions with live streaming messages
 - **Bidirectional interaction** — send prompts and commands from the browser
 - **Session statistics** — token counts, costs, model info, thinking level, context usage bar

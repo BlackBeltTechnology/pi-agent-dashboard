@@ -4,6 +4,11 @@
       "file": "packages/shared/src/recommended-extensions.ts",
       "pattern": "dashboardPlugin:\\s*\"subagents\"",
       "reason": "Catalog data: the recommended-extensions row names which dashboard plugin accompanies the subagents package; it is a data row, not a code branch."
+    },
+    {
+      "file": "packages/welcome/src/chapters/everyday.tsx",
+      "pattern": "\"flows\"",
+      "reason": "Tutorial content: the Everyday chapter documents the flows feature; the literal is the section slug / PluginGate id (the plugin id as shown to the user), content data not a code branch into the plugin. See change: add-welcome-tutorial."
     }
   ]
 }

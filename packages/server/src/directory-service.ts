@@ -90,6 +90,7 @@ import {
   createSessionLoadWorkerPool,
   type SessionLoadWorkerPool,
 } from "./session/session-load-worker-pool.js";
+import { isWelcomeDir } from "./welcome/welcome-seed.js";
 
 // Re-export `effectiveMtimeOr` here to preserve the prior public symbol for
 // external importers. See change: offload-openspec-poll-to-worker.
@@ -607,6 +608,8 @@ export function createDirectoryService(
 
   /** cwd listed in `openspec.optOutDirectories` (pathKey-normalized match). */
   function isOptedOutCwd(cwd: string): boolean {
+    // The welcome tutorial dir is never offered OpenSpec init. See change: add-welcome-tutorial.
+    if (isWelcomeDir(cwd)) return true;
     if (cfg.optOutDirectories.length === 0) return false;
     const platform = inferPlatform([cwd, ...cfg.optOutDirectories]);
     const cwdKey = pathKey(cwd, platform);

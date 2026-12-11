@@ -217,6 +217,86 @@ describe("preferences-store", () => {
     });
   });
 
+  // ── One-time welcome pin (add-welcome-tutorial) ─────────────────────────
+  describe("welcomeSeeded one-time pin", () => {
+    let welcomeDir: string;
+    beforeEach(() => {
+      welcomeDir = path.join(tmpDir, "welcome");
+      fs.mkdirSync(welcomeDir);
+    });
+    const readFile = () => JSON.parse(fs.readFileSync(filePath, "utf-8"));
+
+    it("pins the welcome dir on a fresh install and persists welcomeSeeded", () => {
+      const store = createPreferencesStore(filePath, { welcomeDir });
+      expect(store.getPinnedDirectories()).toEqual([welcomeDir]);
+      vi.advanceTimersByTime(1000);
+      expect(readFile()).toMatchObject({ pinnedDirectories: [welcomeDir], welcomeSeeded: true, pinSeeded: true });
+      store.dispose();
+    });
+
+    it("appends once for an existing install that already has pinSeeded and user pins", () => {
+      fs.writeFileSync(filePath, JSON.stringify({ pinnedDirectories: [X_PATH], pinSeeded: true }));
+      const store = createPreferencesStore(filePath, { welcomeDir });
+      expect(store.getPinnedDirectories()).toEqual([X_PATH, welcomeDir]);
+      vi.advanceTimersByTime(1000);
+      expect(readFile().welcomeSeeded).toBe(true);
+      store.dispose();
+    });
+
+    it("is independent of PI_DASHBOARD_PIN_DIRS seeding (env pins + welcome)", () => {
+      const prev = process.env.PI_DASHBOARD_PIN_DIRS;
+      process.env.PI_DASHBOARD_PIN_DIRS = A_PATH;
+      try {
+        const store = createPreferencesStore(filePath, { welcomeDir });
+        expect(store.getPinnedDirectories()).toEqual([A_PATH, welcomeDir]);
+        store.dispose();
+      } finally {
+        if (prev === undefined) delete process.env.PI_DASHBOARD_PIN_DIRS;
+        else process.env.PI_DASHBOARD_PIN_DIRS = prev;
+      }
+    });
+
+    it("unpin is permanent: a restart or upgrade never re-pins", () => {
+      const first = createPreferencesStore(filePath, { welcomeDir });
+      first.unpinDirectory(welcomeDir);
+      first.flush();
+      first.dispose();
+      vi.advanceTimersByTime(1000);
+      const second = createPreferencesStore(filePath, { welcomeDir });
+      expect(second.getPinnedDirectories()).toEqual([]);
+      second.dispose();
+      expect(readFile().welcomeSeeded).toBe(true);
+    });
+
+    it("does not duplicate when the welcome dir is already pinned, and still sets the flag", () => {
+      fs.writeFileSync(filePath, JSON.stringify({ pinnedDirectories: [welcomeDir], pinSeeded: true }));
+      const store = createPreferencesStore(filePath, { welcomeDir });
+      expect(store.getPinnedDirectories()).toEqual([welcomeDir]);
+      vi.advanceTimersByTime(1000);
+      expect(readFile().welcomeSeeded).toBe(true);
+      store.dispose();
+    });
+
+    it("leaves the flag unset when the dir is missing so a later boot retries", () => {
+      const missing = path.join(tmpDir, "not-built-yet");
+      const store = createPreferencesStore(filePath, { welcomeDir: missing });
+      expect(store.getPinnedDirectories()).toEqual([]);
+      vi.advanceTimersByTime(1000);
+      expect(readFile().welcomeSeeded).toBeUndefined();
+      store.dispose();
+      fs.mkdirSync(missing);
+      const retry = createPreferencesStore(filePath, { welcomeDir: missing });
+      expect(retry.getPinnedDirectories()).toEqual([missing]);
+      retry.dispose();
+    });
+
+    it("without a welcomeDir dep nothing changes", () => {
+      const store = createPreferencesStore(filePath);
+      expect(store.getPinnedDirectories()).toEqual([]);
+      store.dispose();
+    });
+  });
+
   it("should not duplicate pinned directories", () => {
     const store = createPreferencesStore(filePath);
     store.pinDirectory("/a");

@@ -12,6 +12,7 @@
  */
 
 import { randomUUID } from "node:crypto";
+import fs from "node:fs";
 import path from "node:path";
 import type { Workspace } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
 import {
@@ -132,6 +133,13 @@ interface PreferencesData {
    * See change: docker-packaging.
    */
   pinSeeded?: boolean;
+  /**
+   * One-time welcome-tutorial pin marker. Set true when the welcome dir was
+   * appended to `pinnedDirectories` (or was already pinned). Independent of
+   * `pinSeeded` (existing installs get the pin once) and NEVER reset, so an
+   * unpin is permanent. See change: add-welcome-tutorial.
+   */
+  welcomeSeeded?: boolean;
   /**
    * User-curated live-server-preview allowlist (loopback dev-server targets).
    * Absent in legacy files → `[]`. See change: improve-content-editor (§6).
@@ -512,6 +520,12 @@ export function createPreferencesStore(
      * See change: seed-claude-compat-on-upgrade (design D1).
      */
     hasAnthropicCredential?: () => boolean | undefined;
+    /**
+     * The welcome-tutorial directory to pin ONCE (`welcomeSeeded`). Pinned only when it
+     * exists; a missing dir leaves the flag unset so a later boot retries.
+     * See change: add-welcome-tutorial.
+     */
+    welcomeDir?: string;
   } = {},
 ): PreferencesStore {
   // Read through a getter at each use: plugin groups merge after this store is
@@ -555,6 +569,15 @@ export function createPreferencesStore(
       }
     }
     pinSeeded = true;
+  }
+
+  // One-time welcome pin (add-welcome-tutorial): independent of `pinSeeded` so existing
+  // installs get it once; the flag is never reset, so an unpin sticks.
+  let welcomeSeeded: boolean = data.welcomeSeeded === true;
+  if (!welcomeSeeded && deps.welcomeDir && fs.existsSync(deps.welcomeDir)) {
+    const welcome = safeRealpathSync(normalizePath(deps.welcomeDir));
+    if (!pinnedDirectories.includes(welcome)) pinnedDirectories.push(welcome);
+    welcomeSeeded = true;
   }
 
   const rawWorkspaces = Array.isArray(data.workspaces) ? data.workspaces : [];
@@ -675,6 +698,7 @@ let dirty =
     claudeCompatSeeded ||
     expandedFolders.length !== rawExpanded.length ||
     data.pinSeeded !== true ||
+    (welcomeSeeded && data.welcomeSeeded !== true) ||
     pinnedDirectories.length !== rawPinned.length ||
     pinnedDirectories.some((p, i) => p !== rawPinned[i]) ||
     workspaces.length !== rawWorkspaces.length ||
@@ -722,7 +746,7 @@ let dirty =
       debounceTimer = null;
       if (dirty) {
         dirty = false;
-        writeJsonFile(filePath, { sessionOrder, pinnedDirectories, favoriteModels, workspaces, displayPrefs, openspecUpdateSignatures, autoInitWorktreeOnSpawn, autoNameSessions, claudeSubscriptionCompat, pinSeeded, liveServers, collapsedFolders, expandedFolders, defaultGroupBy, folderGroupBy, collapsedLanes, cardSections: cardSectionsForDisk() } satisfies PreferencesData);
+        writeJsonFile(filePath, { sessionOrder, pinnedDirectories, favoriteModels, workspaces, displayPrefs, openspecUpdateSignatures, autoInitWorktreeOnSpawn, autoNameSessions, claudeSubscriptionCompat, pinSeeded, welcomeSeeded: welcomeSeeded || undefined, liveServers, collapsedFolders, expandedFolders, defaultGroupBy, folderGroupBy, collapsedLanes, cardSections: cardSectionsForDisk() } satisfies PreferencesData);
       }
     }, DEBOUNCE_MS);
   }
@@ -734,7 +758,7 @@ let dirty =
     }
     if (dirty) {
       dirty = false;
-      writeJsonFile(filePath, { sessionOrder, pinnedDirectories, favoriteModels, workspaces, displayPrefs, openspecUpdateSignatures, autoInitWorktreeOnSpawn, autoNameSessions, claudeSubscriptionCompat, pinSeeded, liveServers, collapsedFolders, expandedFolders, defaultGroupBy, folderGroupBy, collapsedLanes, cardSections: cardSectionsForDisk() } satisfies PreferencesData);
+      writeJsonFile(filePath, { sessionOrder, pinnedDirectories, favoriteModels, workspaces, displayPrefs, openspecUpdateSignatures, autoInitWorktreeOnSpawn, autoNameSessions, claudeSubscriptionCompat, pinSeeded, welcomeSeeded: welcomeSeeded || undefined, liveServers, collapsedFolders, expandedFolders, defaultGroupBy, folderGroupBy, collapsedLanes, cardSections: cardSectionsForDisk() } satisfies PreferencesData);
     }
   }
 

@@ -233,6 +233,7 @@ import {
   resolveStaticClientDir,
 } from "./lib/client-dist.js";
 import { readFileGuarded as guardedReadFile, runWithStateCaller } from "./lib/dashboard-state-guard.js";
+import { createFolderHomeRegistry } from "./lib/folder-home.js";
 import { collectRuleSources } from "./lib/folder-project.js";
 import { resolveFramePolicyTestSeam } from "./lib/frame-policy-test-seam.js";
 import { createIndexHtmlSender } from "./lib/index-html.js";
@@ -268,6 +269,11 @@ import { startEventLoopSampler } from "./metrics/eventloop-sampler.js";
 import { createEventLoopSpikeMetrics } from "./metrics/eventloop-spike-metrics.js";
 import { createHydrationMetrics } from "./metrics/hydration-metrics.js";
 import { createModelProxyAuthGate } from "./model-proxy/auth-gate.js";
+import { packageProviderIds, watchSessionPackageProviders } from "./model-proxy/package-provider-ids.js";
+import {
+  getPackageProviderLoader,
+  startPackageProviderLoad,
+} from "./model-proxy/package-provider-loader.js";
 import { getModelRegistry, getStreamSimpleFn, refreshModelRegistry } from "./model-proxy/registry-singleton.js";
 import { getServerModelRuntime } from "./model-proxy/server-model-runtime.js";
 import { callPiAiStreamSimple } from "./model-proxy/streamer.js";
@@ -305,8 +311,8 @@ import { CONTENTION_RATE_LIMIT } from "./pi/bridge-contention.js";
 import { loadHostProjectTrustService } from "./pi/host-project-trust.js";
 import { PiCoreChecker } from "./pi/pi-core-checker.js";
 import { PiCoreUpdater } from "./pi/pi-core-updater.js";
-import { readPiPackageVersion } from "./pi/pi-package-dir.js";
 import { createPiGateway, type GatewayConn } from "./pi/pi-gateway.js";
+import { readPiPackageVersion } from "./pi/pi-package-dir.js";
 import { listGlobalSkills } from "./pi/pi-resource-scanner.js";
 import { createPiDefaultRemirror, setActivePiDefaultRemirror } from "./pi-default-remirror.js";
 import { createPluginEventAppender } from "./plugin-append-event.js";
@@ -337,6 +343,7 @@ import { registerCspViolationRoutes } from "./routes/csp-violations-routes.js";
 import { registerCustomEventGroupsRoutes } from "./routes/custom-event-groups-routes.js";
 import { registerDoctorRoutes } from "./routes/doctor-routes.js";
 import { denialBody, gateFilePath, registerFileRoutes } from "./routes/file-routes.js";
+import { registerFolderHomeRoutes } from "./routes/folder-home-routes.js";
 import { registerFolderProjectRoutes } from "./routes/folder-project-routes.js";
 import { registerFramePolicyRoutes } from "./routes/frame-policy-routes.js";
 import { registerGitRoutes } from "./routes/git-routes.js";
@@ -352,17 +359,12 @@ import { registerModelProxyDiagnosticsRoutes } from "./routes/model-proxy-diagno
 import { registerModelProxyRefreshRoutes } from "./routes/model-proxy-refresh-routes.js";
 import { registerModelProxyRoutes } from "./routes/model-proxy-routes.js";
 import { registerModelsIntrospectionRoute } from "./routes/models-introspection-routes.js";
-import { registerPackageProvidersRoutes } from "./routes/package-providers-routes.js";
-import {
-  getPackageProviderLoader,
-  startPackageProviderLoad,
-} from "./model-proxy/package-provider-loader.js";
-import { packageProviderIds, watchSessionPackageProviders } from "./model-proxy/package-provider-ids.js";
 import { registerNavIntentRoutes } from "./routes/nav-intent-routes.js";
 import { registerNodeRuntimeRoutes } from "./routes/node-runtime-routes.js";
 import { registerOpenSpecGroupRoutes } from "./routes/openspec-group-routes.js";
 import { registerOpenSpecRoutes } from "./routes/openspec-routes.js";
 import { registerPackageHealthRoutes } from "./routes/package-health-routes.js";
+import { registerPackageProvidersRoutes } from "./routes/package-providers-routes.js";
 import { registerPackageRoutes } from "./routes/package-routes.js";
 import { PUBLIC_PAIRING_PREFIXES, registerPairingRoutes } from "./routes/pairing-routes.js";
 import { registerPiChangelogRoutes } from "./routes/pi-changelog-routes.js";
@@ -459,6 +461,7 @@ import { createVaultProjects } from "./vault/vault-projects.js";
 import { createVaultManageGuard, registerVaultRoutes } from "./vault/vault-routes.js";
 import { createVaultStore } from "./vault/vault-store.js";
 import { createWatchFilesHandler, type WatchFilesMessage } from "./watch-files-handler.js";
+import { getWelcomeDir, isFirstPartyWelcome, isWelcomeDir, syncShippedWelcome } from "./welcome/welcome-seed.js";
 
 export interface ServerConfig {
   /**
@@ -766,7 +769,12 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
   // process (restart-to-apply, design D6); the resolver owns the memo +
   // quarantine over the matcher's worker thread (design D3).
 
+  // Copy the shipped welcome tutorial into ~/.pi/dashboard/welcome (version-gated, atomic) BEFORE the
+  // store loads, so the one-time welcome pin sees the directory. No-op without a built tutorial.
+  // See change: add-welcome-tutorial.
+  syncShippedWelcome();
   const preferencesStore = createPreferencesStore(undefined, {
+    welcomeDir: getWelcomeDir(),
     // A getter: plugin groups merge after this store exists (before `listen`).
     // See change: externalize-flows-and-subagents (D4).
     customEventGroupDefaults: () =>
@@ -3162,6 +3170,21 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
     },
   });
   registerGrepRoutes(fastify, { sessionManager, networkGuard, routeAdmission: fileRouteAdmission });
+  // Folder home marker (`.pi/home.json`) + its guarded file route. Known folders = pinned ∪ workspace
+  // folders only. See change: add-welcome-tutorial.
+  registerFolderHomeRoutes(fastify, {
+    networkGuard,
+    registry: createFolderHomeRegistry({
+      knownCwds: () => [
+        ...preferencesStore.getPinnedDirectories(),
+        ...preferencesStore.getWorkspaces().flatMap((w) => w.folders),
+      ],
+      isFirstParty: (cwd) => isFirstPartyWelcome(cwd),
+      onReject: (dir, reason) => console.warn(`[folder-home] ignoring marker in ${dir}: ${reason}`),
+    }),
+    isWelcomeDir: (cwd) => isWelcomeDir(cwd),
+  });
+  // Tutorial "Refresh screenshots" / "Reset to shipped" (child-process capture against this server). See change: add-welcome-tutorial.
   // Folder project identity (declared file + plugin marker rules). Rules come
   // only from plugins that are loaded + enabled + fixture-allowed, read per
   // request. See change: add-project-scoped-apps.
@@ -3823,6 +3846,8 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
   registerProviderAuthRoutes(fastify, {
     piGateway,
     browserGateway,
+    // The completion-test routes spend provider quota with the server's credentials. See change: add-provider-completion-test (D9).
+    networkGuard,
     // Key-file inspection reads only inside the browse confinement a remote
     // request gets. See change: add-provider-env-config (D7).
     browseConfine: (request) =>

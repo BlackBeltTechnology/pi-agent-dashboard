@@ -8,6 +8,15 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   return <ThemeContext.Provider value={theme}>{children}</ThemeContext.Provider>;
 }
 
+/**
+ * Provide a fixed `ThemeState` without `useTheme`'s side effects (storage reads, `data-theme` / CSS-var writes).
+ * For hosts that own the real theme (welcome-tutorial specimens: the dashboard parent pushes it over the bridge).
+ * See change: add-welcome-tutorial (task 5.2).
+ */
+export function StaticThemeProvider({ value, children }: { value: ThemeState; children: ReactNode }) {
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+}
+
 export function useThemeContext(): ThemeState {
   const ctx = useContext(ThemeContext);
   if (!ctx) throw new Error("useThemeContext must be used within ThemeProvider");

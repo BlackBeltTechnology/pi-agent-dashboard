@@ -19,7 +19,11 @@ import {
   providerMethods,
   validateEnvName,
 } from "@blackbelt-technology/pi-dashboard-shared/provider-env-catalog.js";
-import type { CatalogueReadyResponse, LegacyProviderIdsResponse } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
+import type {
+  CatalogueReadyResponse,
+  LegacyProviderIdsResponse,
+  ProviderTestBody,
+} from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
 import type { FastifyInstance } from "fastify";
 import { auditLine, auditPrefix, auditRequestFields } from "../auth/audit-log.js";
 import { beginFlow, isPluginFlow } from "../auth/begin-flow.js";
@@ -37,7 +41,7 @@ import {
   getOAuthRegistry,
   type OAuthRegistryEntry,
 } from "../auth/provider-auth-handlers.js";
-import { oauthRegistryReady, withoutPackageProviders } from "../auth/provider-auth-registry.js";
+import { getPackageProviderIds, oauthRegistryReady, withoutPackageProviders } from "../auth/provider-auth-registry.js";
 import {
   type ApiKeyPatch,
   CredentialTypeConflictError,
@@ -67,14 +71,31 @@ import {
 import { scanLegacyProviderIds } from "../auth/scan-legacy-provider-ids.js";
 import { clearKeyCheck, type KeyCheckDeps, startVertexKeyCheck } from "../auth/vertex-key-check.js";
 import type { BrowseRoots } from "../lib/browse-roots.js";
+import {
+  CompletionTestHttpError,
+  decorateWithCompletion,
+  dropCompletionResults,
+  invalidateCopiesOf,
+  listTestModels,
+  runCompletionTest,
+  scheduleCompletionTest,
+} from "../model-proxy/completion-test.js";
 import { refreshModelRegistry } from "../model-proxy/registry-singleton.js";
 import { isCatalogueReady } from "../package/provider-catalogue-cache.js";
 import type { BrowserGateway } from "../pairing/browser-gateway.js";
 import type { PiGateway } from "../pi/pi-gateway.js";
+import type { NetworkGuard } from "./route-deps.js";
 
 export interface ProviderAuthRouteDeps {
   piGateway: PiGateway;
   browserGateway: BrowserGateway;
+  /**
+   * `preHandler` of the completion-test routes (`POST /api/provider-auth/test`,
+   * `GET /api/provider-auth/test-models`): they spend provider quota with the server's credentials.
+   * Production always passes it; absent → unguarded (route tests).
+   * See change: add-provider-completion-test (D9).
+   */
+  networkGuard?: NetworkGuard;
   /**
    * Registry override. Production reads the bootstrap-built registry; tests
    * inject a scripted set so no real provider flow is ever started.
@@ -271,7 +292,45 @@ export function registerProviderAuthRoutes(
         piGateway.sendToSession(sid, { type: "request_providers", sessionId: sid });
       }
     }
-    return await getAuthStatus();
+    // Cached completion results only — never tests on read. See change: add-provider-completion-test (D8).
+    return decorateWithCompletion(await getAuthStatus());
+  });
+
+  // ── Completion test (D9): one tiny reply from a Connected row, through the dashboard's own model
+  // runtime. The body is read for `source`, `id` and `model` ONLY — no URL, key or header ever comes
+  // from the request. See change: add-provider-completion-test.
+  const testGuard = deps.networkGuard ? { preHandler: deps.networkGuard } : {};
+  const isSource = (v: unknown): v is ProviderTestBody["source"] => v === "auth" || v === "custom";
+
+  fastify.post<{ Body: unknown }>("/api/provider-auth/test", testGuard, async (request, reply) => {
+    await registryReady;
+    const body = request.body;
+    const raw = isPlainObject(body) ? body : {};
+    if (!isSource(raw.source) || typeof raw.id !== "string" || !raw.id || (raw.model !== undefined && typeof raw.model !== "string")) {
+      return reply.code(400).send({ error: "source (auth|custom) and id are required" });
+    }
+    try {
+      return await runCompletionTest({ source: raw.source, id: raw.id, ...(raw.model ? { model: raw.model } : {}) });
+    } catch (err) {
+      if (err instanceof CompletionTestHttpError) return reply.code(err.status).send({ error: err.message });
+      request.log.error(err, "Provider completion test failed");
+      return reply.code(500).send({ error: "Provider test failed" });
+    }
+  });
+
+  fastify.get<{ Querystring: { source?: string; id?: string } }>("/api/provider-auth/test-models", testGuard, async (request, reply) => {
+    await registryReady;
+    const { source, id } = request.query ?? {};
+    if (!isSource(source) || typeof id !== "string" || !id) {
+      return reply.code(400).send({ error: "source (auth|custom) and id are required" });
+    }
+    try {
+      return await listTestModels(source, id);
+    } catch (err) {
+      if (err instanceof CompletionTestHttpError) return reply.code(err.status).send({ error: err.message });
+      request.log.error(err, "Provider test model list failed");
+      return reply.code(500).send({ error: "Provider test model list failed" });
+    }
   });
 
   // Catalogue availability (D5): lets the client distinguish "no api-key
@@ -323,6 +382,9 @@ export function registerProviderAuthRoutes(
           typeof body.enterpriseDomain === "string" ? [body.enterpriseDomain] : [],
         writeCredential,
         notifyBridges,
+        // The OAuth row (row id = provider id) is marked `testing` and tested once, after the sign-in.
+        // See change: add-provider-completion-test (D6).
+        onCredentialStored: (id) => scheduleCompletionTest([{ source: "auth", id }]),
       });
       if (!result.ok) {
         if (result.code === "start_timeout") {
@@ -446,9 +508,17 @@ export function registerProviderAuthRoutes(
           clearKeyCheck(authJsonKey);
         }
         notifyBridges();
+        // Completion test (D6): a removal drops the row's result; a save marks the row `testing` NOW (so the
+        // row returned below carries it) and tests it once. The copies of the base provider no longer hold.
+        // Package providers have no Connected row: nothing to test. See change: add-provider-completion-test.
+        if (!getPackageProviderIds().has(authJsonKey)) {
+          if (patch.key === null) dropCompletionResults([{ source: "auth", id: provider }]);
+          else scheduleCompletionTest([{ source: "auth", id: provider }]);
+          invalidateCopiesOf(authJsonKey);
+        }
         // The write succeeded: a failing status build must not turn it into a 500.
         try {
-          const rows = await getAuthStatus();
+          const rows = decorateWithCompletion(await getAuthStatus());
           const row = rows.find((r) => r.id === provider) ?? rows.find((r) => r.flowType === "api_key" && resolveAuthJsonKey(r.id) === authJsonKey);
           return row ? { ok: true, row } : { ok: true };
         } catch (err) {
@@ -512,6 +582,9 @@ export function registerProviderAuthRoutes(
         return reply.code(500).send({ error: err.message || "Failed to remove credential" });
       }
       notifyBridges();
+      // The credential is gone: its result (and its copies') no longer describes anything.
+      dropCompletionResults([{ source: "auth", id: request.params.provider }]);
+      invalidateCopiesOf(resolveAuthJsonKey(request.params.provider));
       return { ok: true };
     },
   );

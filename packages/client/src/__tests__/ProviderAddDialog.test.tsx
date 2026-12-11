@@ -1035,7 +1035,7 @@ describe("provider settings pane in the Add dialog", () => {
     expect(env.puts).toHaveLength(0);
   });
 
-  it("F1: a refused Vertex key converges to the pane notice with the bind-or-Gemini guidance, and a warning line on the row — no pill", async () => {
+  it("F1: a refused Vertex key converges to the pane notice with the bind-or-Gemini guidance, and a warning line on the row, beside its completion pill", async () => {
     const script = newScript([vertexRow]);
     const stored = (keyCheck: any) => ({ ...vertexRow, authenticated: true, configured: true, source: "stored", maskedKey: "AI…xyz", method: "api-key", keyCheck });
     let reads = 0;
@@ -1072,6 +1072,7 @@ describe("provider settings pane in the Add dialog", () => {
 
     const row = c.container.querySelector('[data-testid="provider-row"][data-row-id="google-vertex"]')!;
     expect(row.querySelector('[data-testid="provider-env-not-ready"]')?.textContent).toMatch(/API keys are not supported/);
-    expect(row.querySelector('[data-testid="health-pill"]')).toBeNull();
+    // Every connected row carries the completion pill (add-provider-completion-test); never tested here.
+    expect(row.querySelector('[data-testid="health-pill"]')?.textContent?.trim()).toBe("Not tested");
   });
 });

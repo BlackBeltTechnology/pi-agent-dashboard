@@ -1,0 +1,112 @@
+/*
+ * Specimen stylesheet (compiled by Tailwind v4 via @tailwindcss/vite, see vite.config.ts).
+ *
+ * Only `theme` + `utilities` are imported — NO global Preflight, so the tutorial's own prose styles
+ * (styles.css) are untouched; a scoped reset for `.specimen` follows instead. `source(none)` turns
+ * automatic source detection off: the utility set is exactly what the `@source` paths below use, which
+ * keeps the stylesheet small (measured in spikes.md). A test (scripts/__tests__/specimen-bundle.test.ts)
+ * fails when a specimen's module graph leaves these paths.
+ *
+ * Theme tokens + custom `@utility` blocks come from the client's index.css (`@specimen-css` regions),
+ * spliced in at the `@client-slice` mark below by scripts/specimen-build.mjs; the `@plugin-sources` mark becomes one
+ * `@source` per package that ships `src/specimens.tsx` (plugin-contributed specimens, same discovery as the JS glob —
+ * no plugin is named here, see the plugin boundary).
+ */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+
+@source "../../client/src/specimens";
+@source "../../client/src/lib";
+@source "../../client/src/hooks";
+@source "../../client/src/components/AgentSelect.tsx";
+@source "../../client/src/components/chat";
+@source "../../client/src/components/folder";
+@source "../../client/src/components/interactive-renderers";
+@source "../../client/src/components/openspec";
+@source "../../client/src/components/preview";
+@source "../../client/src/components/primitives";
+@source "../../client/src/components/session";
+@source "../../client/src/components/settings";
+@source "../../client/src/components/spawn";
+@source "../../client/src/components/split";
+@source "../../client/src/components/tags";
+@source "../../client/src/components/terminal";
+@source "../../client/src/components/workspace";
+@source "../../client/src/components/worktree";
+@source "../../client-utils/src";
+@source "../../dashboard-plugin-runtime/src";
+/* @plugin-sources */
+
+/* Scoped Preflight subset: what dashboard components assume (Tailwind resets them globally). Layered, so any utility wins. */
+@layer base {
+  .specimen *,
+  .specimen *::before,
+  .specimen *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    border: 0 solid;
+  }
+  .specimen h1,
+  .specimen h2,
+  .specimen h3,
+  .specimen h4,
+  .specimen h5,
+  .specimen h6 {
+    font-size: inherit;
+    font-weight: inherit;
+  }
+  .specimen a {
+    color: inherit;
+    text-decoration: inherit;
+  }
+  .specimen ol,
+  .specimen ul,
+  .specimen menu {
+    list-style: none;
+  }
+  .specimen img,
+  .specimen svg,
+  .specimen video,
+  .specimen canvas {
+    display: block;
+    vertical-align: middle;
+  }
+  .specimen img,
+  .specimen video {
+    max-width: 100%;
+    height: auto;
+  }
+  .specimen button,
+  .specimen input,
+  .specimen select,
+  .specimen optgroup,
+  .specimen textarea {
+    font: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+    border-radius: 0;
+    background-color: transparent;
+    opacity: 1;
+  }
+  .specimen textarea {
+    resize: vertical;
+  }
+  .specimen :disabled {
+    cursor: default;
+  }
+  .specimen table {
+    border-collapse: collapse;
+    border-color: inherit;
+    text-indent: 0;
+  }
+  .specimen {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", "Noto Sans SC", sans-serif;
+    line-height: 1.5;
+    color: var(--text-secondary);
+    text-align: left;
+  }
+}
+
+/* @client-slice */

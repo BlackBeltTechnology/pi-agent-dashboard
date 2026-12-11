@@ -337,11 +337,13 @@ export function resolveProbeApiKey(args: {
 
 // -- Helpers --------------------------------------------------------------
 
-function redactErrorText(text: string, apiKey: string): string {
-  // Belt-and-braces: never let the resolved api key leak back to the caller.
+export function redactErrorText(text: string, secrets: string | readonly string[]): string {
+  // Belt-and-braces: never let a resolved secret leak back to the caller. Longest first, so a
+  // secret that contains another is removed whole.
   let out = text;
-  if (apiKey && out.includes(apiKey)) {
-    out = out.split(apiKey).join("[REDACTED]");
+  const list = typeof secrets === "string" ? [secrets] : [...secrets].sort((a, b) => b.length - a.length);
+  for (const secret of list) {
+    if (secret && out.includes(secret)) out = out.split(secret).join("[REDACTED]");
   }
   // The SUBMITTED key is not the only credential that can appear here. This
   // text is cached into ProviderHealth, which the spec requires to carry no

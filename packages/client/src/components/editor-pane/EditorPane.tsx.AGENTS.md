@@ -16,4 +16,4 @@ Unsaved guard: `closeTabAt` asks `confirmLeave([unsavedKey(sessionId,path)])` fi
 
 `source:<abs>` tabs (`isSourceTabPath`): viewer props use the real file (`sourceTabFile`) + `readOnly:true`; no baseline/change-detection gate, no `fileViewerKey`, not a context-menu "file tab". Tab `htmlMode` is passed to the viewer (`ViewerProps.htmlMode`). See change: rich-chat-links (D10).
 
-`viewerProps` passes `opener: activeTab.opener` so a `url:` tab reaches `UrlViewer` → `WebPagePreview` (operator-click runs the frame probe; anything else shows the card). See change: rich-chat-links (D11).
+`viewerProps` passes `opener: activeTab.opener` so a `url:` tab reaches `UrlViewer` → `WebPagePreview` (operator-click runs the frame probe; anything else shows the card). See change: rich-chat-links (D11). Tour anchors: J-editor-rail. Attribute only (list: `packages/welcome/src/tour-anchors.ts`, lint test). See change: add-welcome-tutorial.

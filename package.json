@@ -38,6 +38,7 @@
     "packages/server/src/",
     "packages/server/vendor/",
     "packages/server/scripts/",
+    "packages/server/welcome/",
     "packages/server/package.json",
     "packages/server/tsconfig.json",
     "packages/shared/src/",
@@ -67,7 +68,7 @@
   "scripts": {
     "postinstall": "node scripts/maybe-patch-package.cjs && node scripts/fix-pty-permissions.cjs",
     "dev": "npm run dev --workspace=@blackbelt-technology/pi-dashboard-web",
-    "build": "npm run build --workspace=@blackbelt-technology/pi-dashboard-web && npm run build:app --workspace=@blackbelt-technology/pi-dashboard-team-plugin",
+    "build": "npm run build --workspace=@blackbelt-technology/pi-dashboard-web && npm run build:app --workspace=@blackbelt-technology/pi-dashboard-team-plugin && npm run build:welcome --workspace=@blackbelt-technology/pi-dashboard-server",
     "test": "node scripts/check-subagent-boundary.mjs && node scripts/check-flows-boundary.mjs && npm run test:parallel && npm run test:real-process",
     "test:parallel": "SLOW_ARGS=$(node scripts/slow-tier-args.mjs) && HOME=$(mktemp -d -t pi-test-XXXXXX) NODE_OPTIONS=\"--no-experimental-webstorage --localstorage-file=$(mktemp -t pi-test-ls-XXXXXX)\" vitest run $SLOW_ARGS",
     "test:slow": "FILES=$(node scripts/slow-tier-args.mjs --list) && RUN_SLOW_TESTS=1 HOME=$(mktemp -d -t pi-test-XXXXXX) NODE_OPTIONS=\"--no-experimental-webstorage --localstorage-file=$(mktemp -t pi-test-ls-XXXXXX)\" vitest run $FILES",

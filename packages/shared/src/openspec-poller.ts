@@ -185,7 +185,13 @@ export function deriveArtifactStatus(
   probes: { design: DesignEvidenceProbe; specs: SpecsEvidenceProbe },
 ): { artifacts: Array<{ id: string; status: string }>; isComplete: boolean } {
   const proposalDone = existsSync(path.join(changeDir, "proposal.md"));
-  const designDone = evaluateLocalDesignSatisfaction(changeDir, probes.design);
+  const schemaName = readChangeSchema(changeDir);
+  // pi-spec-driven authors design explicitly: done iff a design file exists, never inferred from
+  // tasks checkboxes (the CLI keys it on the file alone).
+  const designDone =
+    schemaName === "pi-spec-driven"
+      ? probes.design.hasDesignFile(changeDir)
+      : evaluateLocalDesignSatisfaction(changeDir, probes.design);
   // A change whose .openspec.yaml declares `skip_specs: true` has NO specs
   // artifact by declaration — the raw CLI emits it as `skipped` and it
   // satisfies planning completeness without a specs dir. Keying on the specs

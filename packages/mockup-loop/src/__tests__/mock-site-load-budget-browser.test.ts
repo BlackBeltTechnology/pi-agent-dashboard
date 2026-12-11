@@ -10,6 +10,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { launchChromium } from "../mock-site/browser.mjs";
 import { run as decideRun } from "../mock-site/cli.mjs";
 import { main as headlessMain } from "../mock-site/headless.mjs";
+import { loadRecordPath } from "../mock-site/load-record.mjs";
 import { resetMockSites, sites, startMockSite, stopMockSite } from "../mock-site-serve.js";
 import { freePort, rmFixtureRoot } from "./mock-site-fake-launcher";
 import { makeServableFixture } from "./mock-site-fixture";
@@ -176,7 +177,7 @@ describe("open-only mock site in a real page", () => {
 });
 
 describe("mock-check measures each document (P1, P2)", () => {
-  const record = (root: string, rel: string) => JSON.parse(fs.readFileSync(path.join(root, rel, "load.json"), "utf8"));
+  const record = (root: string, id: string) => JSON.parse(fs.readFileSync(loadRecordPath(root, id), "utf8"));
 
   it("P1 a phone frame's two panes are measured as their own documents; the page count excludes their requests", async (ctx) => {
     if (!browser) return ctx.skip();
@@ -184,7 +185,7 @@ describe("mock-check measures each document (P1, P2)", () => {
     const url = await serve(root);
     const r = await headlessMain("check", [A, "--url", url, "--no-thumbs"], root);
     expect(r.out).toContain(`NO LOCATE ${A}`); // a Locate problem does not stop the load phase
-    const rec = record(root, `mockups/${A}`);
+    const rec = record(root, A);
     expect(rec.documents.map((d: { doc: string }) => d.doc)).toEqual([A, `${A}/1/current`, `${A}/1/proposed`]);
     for (const d of rec.documents) expect(d.requests, d.doc).toBeGreaterThan(0);
     // The same page counted across ALL frames (main + pane iframes) is larger than the recorded page count.
@@ -204,7 +205,7 @@ describe("mock-check measures each document (P1, P2)", () => {
     const root = fixture({ [`mockups/${A}`]: plain("TITLE_A") });
     const url = await serve(root);
     await headlessMain("check", [A, "--url", url, "--no-thumbs"], root);
-    const rec = record(root, `mockups/${A}`);
+    const rec = record(root, A);
     expect(rec.documents.map((d: { doc: string }) => d.doc)).toEqual([A]);
     expect(rec.pass).toBe(true);
     expect(rec.budget).toEqual({ requests: 700, ms: 3000 });

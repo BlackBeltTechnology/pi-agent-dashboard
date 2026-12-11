@@ -6,7 +6,7 @@ change: add-team-plugin, add-team-skill-access.
 
 | File | Purpose |
 |------|---------|
-| `fake-llm.ts` | Local OpenAI-compatible fake provider recording every agent-turn request (system prompt, user texts, tool names/results). Scripted replies: text, tool call, or `{text, delayMs}` holding the SSE response so a turn stays streaming (revocation window). See change: add-team-plugin, add-team-skill-access. |
+| `fake-llm.ts` | Local OpenAI-compatible fake provider recording every agent-turn request (system prompt, user texts, tool names/results). Scripted replies: text, tool call, or `{text, delayMs}` holding the SSE response so a turn stays streaming (revocation window). See change: add-team-plugin, add-team-skill-access. Completion-test extras (opt-in): `completions` records every chat-completions request (model, token cap, bearer), `GET /v1/models` lists `models`, `reject` answers a status echoing the bearer key, `completionDelayMs`; run as a script (`node fake-llm.ts --port N`) it serves `/_control/state\|config` on port N+1. See change: add-provider-completion-test. |
 | `leaky-extension.ts` | `installLeakyExtension(home, skillMd)` — writes a user-dir pi extension emitting `resources_discover` for `skillMd`; the leak vector the team guard's prompt filter must close. See change: add-team-skill-access. |
 | `static-app.ts` | Static-app boot helper for standalone team-app specs. See change: add-team-plugin. |
 | `team-app.spec.ts` | Standalone-mode team app E2E. Spawned team pi runs with `--no-mcp`: asserts keeper env `PI_KEEPER_PI_ARGS` (pi rewrites its own process title; never dump full keeper env, holds secrets). See change: add-team-plugin, spawn-scope-no-mcp. |

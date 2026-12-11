@@ -199,7 +199,7 @@ function checkPlace(t: ShotTarget, where: string, tokens: string[], ids: SourceI
   }
 }
 
-function checkDrift(t: ShotTarget, ctx: ValidateContext, errors: string[]): void {
+function checkDrift(t: ShotTarget, ctx: Pick<ValidateContext, "sourceIds" | "presentPlugins">, errors: string[]): void {
   if (!ctx.sourceIds) return;
   if (t.plugin && ctx.presentPlugins && !ctx.presentPlugins.has(t.plugin)) return;
   const ids = ctx.sourceIds;
@@ -207,6 +207,7 @@ function checkDrift(t: ShotTarget, ctx: ValidateContext, errors: string[]): void
   checkPlace(t, "ready", locTokens(t.ready), ids, errors);
   checkPlace(t, "setup", stepsTokens(t.setup), ids, errors);
   checkPlace(t, "openVia", stepsTokens(t.openVia), ids, errors);
+  checkPlace(t, "still.crop", t.still?.crop ? locTokens(t.still.crop) : [], ids, errors);
   (t.walk?.steps ?? []).forEach((s, i) => {
     checkPlace(t, `walk step ${i + 1}`, [...locTokens(s.target), ...stepsTokens(s.do)], ids, errors);
   });
@@ -257,6 +258,26 @@ export function validateRegistry(registry: FeatureNode[], ctx: ValidateContext):
   for (const node of registry) visit(node);
   checkPlugins(registry, ctx, errors);
   checkPages(registry, ctx.pages, errors);
+  return errors;
+}
+
+/**
+ * Shape + drift check of a target set that lives OUTSIDE the registry (the welcome tutorial's stills,
+ * `packages/welcome/capture/shots.manifest.ts`): unique names, the same test-id drift rule, and the plugin
+ * enablement rule; no feature / spec / page rules. Returns violations; empty = valid.
+ */
+export function validateTargetSet(targets: ShotTarget[], ctx: Pick<ValidateContext, "sourceIds" | "presentPlugins" | "plugins">): string[] {
+  const errors: string[] = [];
+  const seen = new Set<string>();
+  const enabled = new Set((ctx.plugins?.enable ?? []).map((e) => e.package));
+  for (const t of targets) {
+    if (seen.has(t.name)) errors.push(`duplicate target name ${t.name}`);
+    seen.add(t.name);
+    if (t.kind !== "view" && !t.testid) errors.push(`target ${t.name}: ${t.kind} requires testid`);
+    if (t.kind === "dialog" && !t.openVia?.length) errors.push(`target ${t.name}: dialog requires openVia`);
+    if (t.plugin && ctx.plugins && !enabled.has(t.plugin)) errors.push(`target ${t.name}: plugin ${t.plugin} is not enabled in plugins.json`);
+    checkDrift(t, ctx, errors);
+  }
   return errors;
 }
 
