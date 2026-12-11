@@ -118,7 +118,6 @@ allowBuilds:
   phantomjs-prebuilt: false
   protobufjs: true
   sharp: true
-  pi-blackhole: set this to true or false
 
 minimumReleaseAgeExclude:
   - '@earendil-works/pi-agent-core@1.8.0'

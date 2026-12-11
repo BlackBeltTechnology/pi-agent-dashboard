@@ -112,7 +112,7 @@ describe("lazy feature bootstrap — cold-landing preload guard (D5)", () => {
  * module (editor-pane setup), not the `monaco` manual chunk, so it is excluded.
  */
 const MONACO_JS_RE = /^monaco-(?!setup-)[^./]+\.js$/;
-const MONACO_CSS_RE = /^monaco-[^./]+\.css$/;
+const MONACO_CSS_RE = /^monaco-(?!setup-)[^./]+\.css$/;
 
 /** Entry + modulepreload chunks, closed over STATIC relative imports only. */
 function landingGraph(html: string): Set<string> {
@@ -155,5 +155,13 @@ describe("monaco chunk is off the cold landing (fix-monaco-eager-preload)", () =
     expect(graph.size, "landing graph is empty — traversal is vacuous").toBeGreaterThan(0);
     const offenders = [...graph].filter((f) => MONACO_JS_RE.test(f));
     expect(offenders, `monaco chunk is in the landing graph: ${offenders.join(", ")}`).toEqual([]);
+    // Positive backstop: monaco must still be reached from a chunk OUTSIDE the
+    // landing graph (the lazy boundary: MonacoBuffer / MarkdownEditor / ...), else
+    // the closure check above could pass vacuously.
+    const importerRe = /(?:\bimport|\bfrom)\s*\(?\s*["']\.\/monaco-(?!setup-)[^"'./]+\.js["']/;
+    const lazyImporters = readdirSync(assetsDir).filter(
+      (f) => f.endsWith(".js") && !graph.has(f) && importerRe.test(readFileSync(path.join(assetsDir, f), "utf8")),
+    );
+    expect(lazyImporters.length, "no lazy chunk outside the landing graph imports monaco-*.js").toBeGreaterThan(0);
   });
 });
