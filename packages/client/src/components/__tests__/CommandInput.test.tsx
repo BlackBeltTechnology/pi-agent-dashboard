@@ -2132,6 +2132,17 @@ describe("CommandInput — Send beside Stop while working (mobile-enter-newline)
     }
   });
 
+  it("E14b: a Stop on one session does not hide the Send on the next working session", () => {
+    const onAbort = vi.fn();
+    const { container, textarea, rerender, onSend } = renderInput({ sessionId: "A", sessionStatus: "streaming", onAbort });
+    fireEvent.change(textarea, { target: { value: "hi" } });
+    fireEvent.click(container.querySelector('[data-testid="stop-button"]')!);
+    expect(midSend(container)).toBeNull();
+    rerender(<CommandInput commands={commands} onSend={onSend} sessionId="B" sessionStatus="streaming" onAbort={onAbort} />);
+    fireEvent.change(textarea, { target: { value: "for B" } });
+    expect(midSend(container)).not.toBeNull();
+  });
+
   it("E15: no second Send when Stop cannot render or while idle-pending", () => {
     const noStop = renderInput({ sessionStatus: "streaming" });
     fireEvent.change(noStop.textarea, { target: { value: "hi" } });

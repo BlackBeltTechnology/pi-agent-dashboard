@@ -1518,6 +1518,8 @@ export const zhCNCatalog: Record<string, string> = {
   "command.previewDescription": "在会话内预览文件或 URL",
   "command.reloadDescription": "重新加载扩展、技能、提示词和主题",
   "command.send": "发送",
+  "command.sendQueue": "发送（排队）",
+  "command.sendSteer": "发送（引导）",
   "command.stop": "停止",
   "grammar.checking": "正在检查语法…",
   "grammar.corrections": "更正",

@@ -448,6 +448,7 @@ export function CommandInput({ commands: externalCommands, allowImageOnlySend = 
   // must not inherit the previous session's optimistic pill state.
   useEffect(() => {
     setStopAfterTurnRequested(false);
+    setAbortRequested(false);
   }, [sessionId]);
 
   // Reset history-navigation state whenever the session changes.
