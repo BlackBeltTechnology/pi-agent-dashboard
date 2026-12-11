@@ -66,16 +66,17 @@ function firstUserText(content: unknown): string | undefined {
  */
 function applyLine(scan: HeaderScan, line: string): boolean {
   if (!line.trim()) return false;
-  let entry: LineEntry | null;
+  // One boundary for parse AND extraction: a malformed entry (bad JSON, or e.g. non-string
+  // `text` content that makes the skill-block parser throw) costs only its own line.
   try {
-    entry = JSON.parse(line) as LineEntry | null;
+    const entry = JSON.parse(line) as LineEntry | null;
+    if (entry?.type === "session" && entry.id) scan.header = entry as SessionEntry;
+    if (entry?.type === "session_info" && entry.name) scan.name = entry.name;
+    if (!scan.firstMessage && entry?.type === "message" && entry.message?.role === "user") {
+      scan.firstMessage = firstUserText(entry.message.content);
+    }
   } catch {
     return false;
-  }
-  if (entry?.type === "session" && entry.id) scan.header = entry as SessionEntry;
-  if (entry?.type === "session_info" && entry.name) scan.name = entry.name;
-  if (!scan.firstMessage && entry?.type === "message" && entry.message?.role === "user") {
-    scan.firstMessage = firstUserText(entry.message.content);
   }
   return !!(scan.header && scan.firstMessage);
 }

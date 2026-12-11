@@ -112,6 +112,12 @@ describe("readJsonlHeaderSync", () => {
     expect(readJsonlHeaderSync(p)).toMatchObject({ id: "sess-1", firstMessage: "ok" });
   });
 
+  it("S4: a line whose extraction throws (non-string text content) is skipped, not fatal", () => {
+    const bad = { type: "message", message: { role: "user", content: [{ type: "text", text: 42 }] } };
+    const p = write("badtext.jsonl", jl(HEADER, bad, userMsg("after bad")));
+    expect(readJsonlHeaderSync(p)).toMatchObject({ id: "sess-1", firstMessage: "after bad" });
+  });
+
   it("S4: missing session header returns null and closes the fd", () => {
     const p = write("nohdr.jsonl", jl(userMsg("hi")));
     expect(readJsonlHeaderSync(p)).toBeNull();
