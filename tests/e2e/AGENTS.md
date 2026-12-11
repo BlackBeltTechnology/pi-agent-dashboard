@@ -65,6 +65,7 @@ One row per file.
 | `local-credential-proof-nat.spec.ts` | → `local-credential-proof-nat.spec.ts.AGENTS.md` |
 | `markup-repair.spec.ts` | → `markup-repair.spec.ts.AGENTS.md` |
 | `model-roles-promotion.spec.ts` | → `model-roles-promotion.spec.ts.AGENTS.md` |
+| `monaco-lazy-load.spec.ts` | → `monaco-lazy-load.spec.ts.AGENTS.md` |
 | `gmail-plugin.spec.ts` | → `gmail-plugin.spec.ts.AGENTS.md` |
 | `nav-intent-egress.spec.ts` | F4/F5… → see `nav-intent-egress.spec.ts.AGENTS.md` |
 | `notify-collapse.spec.ts` | → `notify-collapse.spec.ts.AGENTS.md` |
@@ -88,7 +89,7 @@ One row per file.
 | `access-grants-revoke.spec.ts` | → `access-grants-revoke.spec.ts.AGENTS.md` |
 | `access-provisioning.spec.ts` | → `access-provisioning.spec.ts.AGENTS.md` |
 | `add-folder-file-manager.spec.ts` | → `add-folder-file-manager.spec.ts.AGENTS.md` |
-| `access-grant-dialog.spec.ts` | → `access-grant-dialog.spec.ts.AGENTS.md`… → see `access-grant-dialog.spec.ts.AGENTS.md` |
+| `access-grant-dialog.spec.ts` | → `access-grant-dialog.spec.ts.AGENTS.md` |
 | `archive-fold.spec.ts` | → `archive-fold.spec.ts.AGENTS.md` |
 | `pin-does-not-resurrect-archived.spec.ts` | → `pin-does-not-resurrect-archived.spec.ts.AGENTS.md` |
 | `asciidoc-preview.spec.ts` | → `asciidoc-preview.spec.ts.AGENTS.md` |
