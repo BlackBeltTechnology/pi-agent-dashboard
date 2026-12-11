@@ -449,6 +449,7 @@ export function CommandInput({ commands: externalCommands, allowImageOnlySend = 
   useEffect(() => {
     setStopAfterTurnRequested(false);
     setAbortRequested(false);
+    setStopState("idle");
   }, [sessionId]);
 
   // Reset history-navigation state whenever the session changes.
