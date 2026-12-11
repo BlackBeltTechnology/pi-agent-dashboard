@@ -72,9 +72,9 @@ export function writeLoadRecord(root, id, mockDir, r) {
   const file = loadRecordPath(root, id);
   if (fs.lstatSync(mockDir, { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error(`refusing symlink: ${mockDir}`);
   assertNoCacheSymlinks(root, file);
+  const rec = { ...r, at: new Date().toISOString(), ...hashMockDir(mockDir) };
   fs.mkdirSync(loadDir(root), { recursive: true });
   assertNoCacheSymlinks(root, file);
-  const rec = { ...r, at: new Date().toISOString(), ...hashMockDir(mockDir) };
   const tmp = path.join(loadDir(root), `.${id}.json.tmp-${process.pid}-${++seq}`);
   try {
     fs.writeFileSync(tmp, JSON.stringify(rec, null, 2) + "\n", { flag: "wx" });

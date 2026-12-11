@@ -11,7 +11,7 @@
 // The pane page (`?pane=<id>/<frame>/<side>&mkLoops=N`) runs the script and
 // publishes `window.__mkHealth = { completed, failed, errors }`.
 // `mock-check <mock-id>` also measures load: the page and every isolated pane document against the
-// budget (requests + ms, warm), written to `<mockDir>/load.json`; a closed (decided) mock is refused
+// budget (requests + ms, warm), written to the per-root cache `node_modules/.vite-mock-site/<rootId>/load/<id>.json`; a closed (decided) mock is refused
 // by check / thumbs / video.
 // See change: add-mock-site-exact-env (design D4, D7), add-mock-locate-frame (D8), mock-site-load-budget (D4).
 
@@ -211,7 +211,7 @@ async function readBudget(root) {
 }
 
 /**
- * Load phase of `mock-check <mock-id>`: the page and every isolated pane document against the budget, then `load.json`.
+ * Load phase of `mock-check <mock-id>`: the page and every isolated pane document against the budget, then the cached load record.
  * A failed measurement writes nothing (exit 1 naming the document).
  * @param {{ id: string, url: string, root: string, isoPanes: string[] }} o @param {Measure | undefined} measure
  * @returns {Promise<{ code: number, out: string }>}

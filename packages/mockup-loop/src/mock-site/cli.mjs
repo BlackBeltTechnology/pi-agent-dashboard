@@ -3,7 +3,7 @@
 // mock-decide — the agent's accept/reject for live-component mocks: the ONLY
 // writer of `decision.json` (`by: "agent"`; the site shows it read-only). Works
 // without the site running. See change: add-live-component-mock-site (D4),
-// add-mock-site-exact-env (D6), mock-site-load-budget (accept needs a passing load.json).
+// add-mock-site-exact-env (D6), mock-site-load-budget (accept needs a passing cached load record).
 //   mock-decide list
 //   mock-decide accept <ref> [note]
 //   mock-decide reject <ref> <note>        (a reason is required)

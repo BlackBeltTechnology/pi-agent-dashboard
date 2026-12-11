@@ -11,6 +11,7 @@ import { createServer, type ViteDevServer } from "vite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { run as decideRun } from "../mock-site/cli.mjs";
 import { main as headlessMain } from "../mock-site/headless.mjs";
+import { moveMockDir } from "../mock-site/discover.mjs";
 import { hashMockDir, loadRecordPath, loadRecordProblem, writeLoadRecord } from "../mock-site/load-record.mjs";
 import { budgetOf, DEFAULT_BUDGET, validateOptions } from "../mock-site/options.mjs";
 import { mockSite } from "../mock-site/plugin.mjs";
@@ -439,8 +440,7 @@ describe("accept gate on the cached record (E2, E3, X4, X5)", () => {
     mk(`mockups/${A}/mock.tsx`);
     writeLoadRecord(root, A, mockDirOf(root), passing);
     const dest = path.join(root, "openspec/changes/foo/mockups", A);
-    fs.mkdirSync(path.dirname(dest), { recursive: true });
-    fs.renameSync(mockDirOf(root), dest);
+    expect(moveMockDir(mockDirOf(root), path.join(root, "openspec/changes/foo"))).toEqual({ ok: true, dest });
     expect(decideRun(["accept", A], root)).toEqual({ code: 0, out: `accepted ${A}` });
     expect(JSON.parse(fs.readFileSync(path.join(dest, "decision.json"), "utf8")).status).toBe("accepted");
   });

@@ -331,7 +331,7 @@ discussing a mock: "reject `#2026-11-03-x/1/proposed/2`: label too long".
   `mock-decide reopen <ref>`. `<ref>` may be an id, any `#ref`, or a full URL.
   A note over 500 characters, an unknown id or a refused write (symlink) exits
   non-zero with one line and writes nothing. `accept` also needs a current
-  passing `load.json` (regular file, `pass: true`, hash matching the mock dir);
+  passing cached load record (`<projectRoot>/node_modules/.vite-mock-site/<rootId>/load/<id>.json`: regular file, `pass: true`, hash matching the mock dir);
   else it exits non-zero naming `mock-check <id>`.
 - `decision.json` = `{ status: "accepted"|"rejected", by: "agent", note?, at }`
   (legacy `by: "user"` files are still read). Any `decision.json` change reloads
