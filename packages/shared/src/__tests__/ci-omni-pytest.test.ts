@@ -2,6 +2,8 @@
  * Repo-lint (#E15, Python half): the omni-embed sidecar's quick-tier pytest runs as a pooled vitest wrapper
  * (not an `omni-pytest` job) and never installs the torch / transformers deep tier.
  * See change: pool-satellite-ci-jobs (D1); formerly add-omni-embedding-retrieval D10.
+ *
+ * @structural-pin the wrapper's install arguments (quick-tier requirements, no deep tier) are the contract; they live only as source literals
  */
 import fs from "node:fs";
 import path from "node:path";

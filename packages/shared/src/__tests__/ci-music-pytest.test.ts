@@ -4,6 +4,8 @@
  * shards, not in a `music-pytest` job. A shard installs uv + ffmpeg (and restores the uv cache) only when it
  * runs a `pytest-*.test.ts` wrapper or the selection is unenumerated, and requires the toolchain
  * (`PI_PYTEST_REQUIRED=1`). See change: pool-satellite-ci-jobs (D1, D3); formerly add-music-production-skills D10.
+ *
+ * @structural-pin the wrappers' install arguments (requirements file, deep-tier ignore) are the contract; they live only as source literals
  */
 import fs from "node:fs";
 import path from "node:path";

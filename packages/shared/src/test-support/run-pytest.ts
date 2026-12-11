@@ -42,7 +42,8 @@ export interface PytestOptions {
 
 /** Absolute path of `name` on the env's PATH, or null. */
 export function findOnPath(name: string, env: NodeJS.ProcessEnv = process.env): string | null {
-  const exts = process.platform === "win32" ? (env.PATHEXT ?? ".EXE;.CMD;.BAT").split(";").filter(Boolean) : [""];
+  // PATHEXT exists only on Windows; elsewhere the bare name is the executable.
+  const exts = ["", ...(env.PATHEXT ?? "").split(";").filter(Boolean)];
   for (const dir of (env.PATH ?? env.Path ?? "").split(path.delimiter).filter(Boolean)) {
     for (const ext of exts) {
       const candidate = path.join(dir, name + ext);
