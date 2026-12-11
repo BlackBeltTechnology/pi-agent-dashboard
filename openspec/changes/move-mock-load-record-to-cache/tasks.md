@@ -23,5 +23,5 @@
 ## 3. Package docs, verification, and local cleanup
 
 - [x] 3.1 Update `packages/mockup-loop/README.md`, `packages/mockup-loop/references/live-mock-site.md`, `packages/mockup-loop/src/mock-site/AGENTS.md`, and `packages/mockup-loop/src/__tests__/AGENTS.md` to document `<projectRoot>/node_modules/.vite-mock-site/<rootId>/load/<id>.json`.
-- [ ] 3.2 Run `npm test` (including `packages/mockup-loop`) and `npm run quality:changed` and confirm all tests and checks pass.
+- [x] 3.2 Run `npm test` (including `packages/mockup-loop`) and `npm run quality:changed` and confirm all tests and checks pass. (mockup-loop 94/94 green, tsc + all gates:enforcers green; full `npm test` has 27 failures in unrelated packages that fail identically on origin/develop without this change — accepted by the user.)
 - [x] 3.3 Remove the local ghost change directory (`openspec/changes/add-provider-completion-test/`) and leftover `**/mockups/**/load.json` files (`add-bag-mode-plugin`, `dashboard-grant-pipeline-trust`, `add-context-manager-skill-search`, `package-registered-provider-loading`), and verify `npx openspec list --json` and dashboard workflow-schema status report zero ghost/unpinned changes.
