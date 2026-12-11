@@ -256,3 +256,35 @@ describe("review fixes (package-provider-setup)", () => {
     expect(screen.queryByTestId("package-remove-credential")).toBeNull();
   });
 });
+
+describe("sign-in poll ownership (review)", () => {
+  it("#F27 (review) a late poll answer of a cancelled flow does not fail its replacement on the same row", async () => {
+    const K8new = { ...K8, setUp: false, storedCredential: false, storedCredentialType: undefined };
+    let releaseF1!: (v: unknown) => void;
+    const f1Poll = new Promise((r) => { releaseF1 = r; });
+    let started = 0;
+    const pending = (flowId: string) => ({ flowId, provider: "oauth-only", status: "pending", pending: { kind: "text", message: `Answer ${flowId}` } });
+    global.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      const u = String(url);
+      const method = init?.method ?? "GET";
+      const reply = (body: unknown, status = 200) => ({ ok: status < 400, status, json: async () => body }) as never;
+      if (method === "POST" && u.includes("/sign-in")) return reply(pending(++started === 1 ? "f1" : "f2"));
+      if (method === "GET" && u.includes("/flow/f1")) return (await f1Poll) as never; // in flight across cancel + restart
+      if (method === "GET" && u.includes("/flow/f2")) return reply(pending("f2"));
+      return reply({});
+    }) as never;
+    openNeedsSetup(K8new);
+    fireEvent.click(await screen.findByTestId("dialog-sign-in"));
+    expect(await screen.findByText("Answer f1")).toBeTruthy();
+    // let f1's first poll start (and hang)
+    await waitFor(() => expect((global.fetch as unknown as { mock: { calls: unknown[][] } }).mock.calls.some(([u]) => String(u).includes("/flow/f1"))).toBe(true), { timeout: 4_000 });
+    fireEvent.click(screen.getByTestId("dialog-cancel"));
+    fireEvent.click(await screen.findByTestId("dialog-sign-in"));
+    expect(await screen.findByText("Answer f2")).toBeTruthy();
+    // f1's poll now answers "cancelled": it must be discarded
+    releaseF1({ ok: true, status: 200, json: async () => ({ flowId: "f1", provider: "oauth-only", status: "error", error: "Cancelled" }) });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByTestId("dialog-flow-error")).toBeNull();
+    expect(screen.getByText("Answer f2")).toBeTruthy();
+  }, 10_000);
+});

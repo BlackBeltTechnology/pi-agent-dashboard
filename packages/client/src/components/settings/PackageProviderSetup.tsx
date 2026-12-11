@@ -148,12 +148,15 @@ export function PackageProviderSetup({ entry, mode, onClose, onChanged }: {
     if (mounted.current) setFlows((p) => ({ ...p, [rowId]: { phase: "waiting", status } }));
     let failures = 0;
     stopTimer(rowId);
-    timers.current.set(rowId, setInterval(async () => {
-      if (!timers.current.has(rowId)) return;
+    // This flow's own timer: a late response from a replaced (cancelled) flow on the same row must not touch the
+    // new flow's state or stop its poll.
+    const handle: ReturnType<typeof setInterval> = setInterval(async () => {
+      const live = () => timers.current.get(rowId) === handle;
+      if (!live()) return;
       try {
         const res = await fetch(`${getApiBase()}/api/provider-auth/flow/${encodeURIComponent(flowId)}`);
         const next = (await res.json().catch(() => null)) as (OAuthFlowStatus & { error?: string }) | null;
-        if (!timers.current.has(rowId)) return;
+        if (!live()) return;
         if (res.status === 404 || !next) {
           failFlow(rowId, next?.error ?? i18nT("packageProviders.signInExpired", undefined, "The sign-in expired."));
           return;
@@ -169,10 +172,12 @@ export function PackageProviderSetup({ entry, mode, onClose, onChanged }: {
           failFlow(rowId, next.error ?? i18nT("packageProviders.signInExpired", undefined, "The sign-in expired."));
         }
       } catch {
+        if (!live()) return;
         failures += 1;
         if (failures >= POLL_MAX_FAILURES) failFlow(rowId, i18nT("packageProviders.signInLost", undefined, "Lost contact with the dashboard while signing in."));
       }
-    }, POLL_MS));
+    }, POLL_MS);
+    timers.current.set(rowId, handle);
   }, [entry.id, mode, rows, failFlow, stopTimer, succeeded]);
 
   const sendInput = useCallback(async (flowId: string, value: string): Promise<void> => {
