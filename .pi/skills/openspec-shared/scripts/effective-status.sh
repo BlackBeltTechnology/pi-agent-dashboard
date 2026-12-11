@@ -52,7 +52,7 @@ if [ -d "$CHANGE_DIR" ]; then
     case "$base" in
       design*.md) satisfied=1; break ;;
     esac
-  done < <(find "$CHANGE_DIR" -maxdepth 1 -type f -name '*.md' 2>/dev/null)
+  done < <(find -L "$CHANGE_DIR" -maxdepth 1 -type f -name '*.md' 2>/dev/null)  # -L: a link to a regular file counts (as the CLI's statSync); dangling does not
 fi
 
 # R2: design/ subdir with at least one *.md.

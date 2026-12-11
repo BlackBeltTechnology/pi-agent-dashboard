@@ -31,3 +31,7 @@ See `proposal.md` — Why. Both `packages/server/src/session/session-discovery.t
 ## Migration Plan
 
 Internal server refactor in `packages/server/src/session/`. Rollback is reverting the commit and restarting the server (`restart-server.ts`).
+
+## Benchmark
+
+Synthetic ~5.2 MB `.jsonl` (header + first user message in the first bytes, 5200 filler lines), mean of 200 warm-cache runs: old `readFileSync` + `split("\n")` ≈ 1.53 ms/call (reads the full 5.2 MB); new `readJsonlHeaderSync` ≈ 0.02 ms/call (one 64 KB `readSync`, ≤65 536 bytes — asserted by test S1). Cold-disk / many-file scans widen the gap further, since I/O drops from full-file to one chunk.

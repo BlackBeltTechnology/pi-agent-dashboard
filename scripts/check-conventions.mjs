@@ -30,6 +30,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+/** `git ls-files *.md` outgrew the 1 MiB execFileSync default (tracked prompt stories); lift the cap. */
+const GIT_MAX_BUFFER = 64 * 1024 * 1024;
+
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 /** Box-drawing chars used to draw diagrams. */
@@ -251,12 +254,12 @@ export function templateGateViolations(touched) {
 // --- CLI -------------------------------------------------------------------
 
 function listMarkdown() {
-  const out = execFileSync("git", ["ls-files", "*.md"], { cwd: ROOT, encoding: "utf8" });
+  const out = execFileSync("git", ["ls-files", "*.md"], { cwd: ROOT, encoding: "utf8", maxBuffer: GIT_MAX_BUFFER });
   return out.split("\n").filter(Boolean);
 }
 
 function listShellTests() {
-  const out = execFileSync("git", ["ls-files", "qa/tests/*.sh"], { cwd: ROOT, encoding: "utf8" });
+  const out = execFileSync("git", ["ls-files", "qa/tests/*.sh"], { cwd: ROOT, encoding: "utf8", maxBuffer: GIT_MAX_BUFFER });
   return out.split("\n").filter(Boolean);
 }
 
