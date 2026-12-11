@@ -1323,6 +1323,35 @@ describe("argv migration — caller values stay single argv elements", () => {
     expect(s.shellCalls).toEqual([]);
   });
 
+  // review (PR #1321): the internal push must target the branch captured for `--head`, even when a
+  // concurrent checkout moves HEAD between the capture and the push (the async code yields there).
+  it("createPullRequest pushes the branch it captured, not whatever HEAD is by the time it pushes", async () => {
+    const wt = await addWorktree({ cwd: repo, base: "main", newBranch: "feat/a" });
+    expect(wt.ok, JSON.stringify(wt)).toBe(true);
+    if (!wt.ok) return;
+    git("branch side main", repo);
+    const ghPath = "/usr/local/bin/gh"; // fake absolute path — never executed
+    const real = platformExec.execFileAsync;
+    let switched = false;
+    const spy = vi.spyOn(platformExec, "execFileAsync").mockImplementation((async (file: any, args: any, opts: any) => {
+      if (file === ghPath) return { stdout: "https://github.com/acme/repo/pull/9\n", stderr: "" };
+      const out = await (real as any)(file, args, opts);
+      if (!switched && file === "git" && args?.[0] === "rev-parse" && args?.[1] === "--abbrev-ref" && args?.[2] === "HEAD") {
+        switched = true;
+        git("checkout side", wt.path); // a concurrent /api/git/checkout lands right after the capture
+      }
+      return out;
+    }) as any);
+    try {
+      const result = await createPullRequest({ cwd: wt.path, ghPath, title: "t", body: "b" });
+      expect(result.ok, JSON.stringify(result)).toBe(true);
+    } finally { spy.mockRestore(); }
+    expect(switched).toBe(true);
+    const remoteRefs = git("ls-remote --heads origin", repo);
+    expect(remoteRefs).toContain("refs/heads/feat/a");
+    expect(remoteRefs).not.toContain("refs/heads/side");
+  });
+
   // test-plan #E29 — tasks 3.5: the remaining migrated sites carry argv shape.
   it("pushBranch passes the branch as ONE argv element", async () => {
     const wt = await addWorktree({ cwd: repo, base: "main", newBranch: "feat/push&co" });

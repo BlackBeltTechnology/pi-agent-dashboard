@@ -1943,9 +1943,14 @@ async function worktreeDiffStatImpl(opts: {
 async function pushBranchImpl(opts: {
   cwd: string;
   setUpstream?: boolean;
+  /** Branch already captured by the caller (`createPullRequest`): pushed as-is, HEAD is NOT re-read. */
+  branch?: string;
 }): Promise<LifecycleSuccess<{ pushed: true }> | LifecycleFailure<PushCode>> {
   const { cwd, setUpstream = true } = opts;
-  const branch = await tryRunStrictAsync(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd);
+  if (opts.branch !== undefined && !isValidRefArg(opts.branch)) {
+    return { ok: false, code: "git_failed", stderr: "invalid branch" };
+  }
+  const branch = opts.branch ?? (await tryRunStrictAsync(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd));
   if (!branch || branch === "HEAD") {
     return { ok: false, code: "git_failed", stderr: "detached HEAD" };
   }
@@ -1985,7 +1990,8 @@ async function createPullRequestImpl(opts: {
   const upstream = await tryRunStrictAsync(["git", "rev-parse", "--abbrev-ref", `${branch}@{upstream}`], cwd);
   let pushed = false;
   if (!upstream) {
-    const pushResult = await pushBranch({ cwd, setUpstream: true });
+    // Push the branch captured above (`--head` uses it too): the async probes yield, so HEAD may have moved.
+    const pushResult = await pushBranch({ cwd, setUpstream: true, branch });
     if (!pushResult.ok) return pushResult;
     pushed = true;
   }
