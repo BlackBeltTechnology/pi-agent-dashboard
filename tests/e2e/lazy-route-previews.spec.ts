@@ -93,7 +93,7 @@ test.describe("lazy route views and previewers", () => {
 
     // Navigate to the OpenSpec board: its chunk is fetched now and the board renders.
     await navigateInApp(page, `/folder/${encodeFolder(FIXTURE_GIT)}/openspec`);
-    await expect(page.getByTestId("board-back")).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId("openspec-board")).toBeVisible({ timeout: 20_000 });
     const afterBoard = await scripts.all();
     expect(afterBoard.some((r) => r.body.includes(BOARD_MARKER))).toBe(true);
     // The board is not the editor: the pane and the previewer are still not downloaded.
