@@ -14,7 +14,7 @@
 import { fileKind } from "@blackbelt-technology/pi-dashboard-shared/file-kind.js";
 import { mdiContentSave, mdiEyeOutline, mdiPencilOutline } from "@mdi/js";
 import { Icon } from "@mdi/react";
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { eligibleFetch, usePreviewFetch } from "../../lib/access-grants/preview-provenance.js";
 import { getApiBase } from "../../lib/api/api-context.js";
 import { useI18n } from "../../lib/i18n/i18n.js";
@@ -23,12 +23,13 @@ import { DenialNotice } from "../preview/DenialNotice.js";
 import { type DenialFailure, denialFetch } from "../preview/denial-fetch.js";
 import { MarkdownContent } from "../preview/MarkdownContent.js";
 import { dirname } from "../preview/resolve-local-image-src.js";
+import { lazyWithRetry } from "../primitives/LazyBoundary.js";
 import { useTrackedFileWrite } from "../split/tracked-file-write.js";
 import { ChangedOnDiskBanner } from "./ChangedOnDiskBanner.js";
 import type { ViewerProps } from "./types.js";
 import { useUnsavedBuffer } from "./use-unsaved-buffer.js";
 
-const MarkdownEditor = lazy(() =>
+const MarkdownEditor = lazyWithRetry(() =>
   import("./MarkdownEditor.js").then((m) => ({ default: m.MarkdownEditor })),
 );
 

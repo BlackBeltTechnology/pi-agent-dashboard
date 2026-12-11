@@ -24,7 +24,7 @@ import {
 } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import type React from "react";
-import { lazy, Suspense } from "react";
+import { Suspense } from "react";
 import { useLocation } from "wouter";
 import { usePreviewOpener } from "../../lib/access-grants/preview-provenance.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
@@ -33,24 +33,20 @@ import { mintNavIntent, withNavIntent } from "../../lib/nav/nav-intent.js";
 import { SafeLink } from "../../lib/nav/safe-navigation.js";
 import { dispatchPreview, type RendererKind } from "../../lib/preview/preview-dispatch.js";
 import { encodeFolderPath } from "../../lib/util/folder-encoding.js";
-import { AsciiDocPreview } from "./AsciiDocPreview.js";
+import { lazyWithRetry } from "../primitives/LazyBoundary.js";
 import { AudioPreview } from "./AudioPreview.js";
-import { DiagramPreview } from "./DiagramPreview.js";
-import { DocxPreview } from "./DocxPreview.js";
-import { EmlPreview } from "./EmlPreview.js";
 import { FallbackPreview } from "./FallbackPreview.js";
 import { HtmlPreview } from "./HtmlPreview.js";
 import { ImagePreview } from "./ImagePreview.js";
+import { AsciiDocPreview, DiagramPreview, DocxPreview, EmlPreview, PptxPreview, SpreadsheetPreview } from "./lazy-previewers.js";
 import { MarkdownPreview } from "./MarkdownPreview.js";
-import { PptxPreview } from "./PptxPreview.js";
-import { SpreadsheetPreview } from "./SpreadsheetPreview.js";
 import { VideoPreview } from "./VideoPreview.js";
 import { WebPagePreview } from "./WebPagePreview.js";
 import { YouTubePreview } from "./YouTubePreview.js";
 
 // Lazy-load pdfjs only when a PDF preview actually mounts. Keeps pdfjs
 // out of the main bundle. See change: render-file-previews (D6).
-const PdfPreview = lazy(() => import("./PdfPreview.js"));
+const PdfPreview = lazyWithRetry(() => import("./PdfPreview.js"));
 
 interface Props {
   target: ViewTarget;

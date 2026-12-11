@@ -26,6 +26,7 @@ import { stripTermId } from "../../lib/layout/use-terminal-pane-tabs.js";
 import { copyText } from "../../lib/util/clipboard.js";
 import { useTreeVisible } from "../../lib/util/tree-visible.js";
 import { ErrorBoundary } from "../primitives/ErrorBoundary.js";
+import { ChunkErrorBoundary } from "../primitives/LazyBoundary.js";
 import { SplitDivider } from "../split/SplitDivider.js";
 import { useSplitWorkspace } from "../split/SplitWorkspaceContext.js";
 import { TerminalLimitNotice } from "../terminal/TerminalLimitNotice.js";
@@ -369,7 +370,12 @@ export function EditorPane() {
             <div className="p-4 text-sm text-[var(--text-tertiary)]">{t("editor.loadingViewer", undefined, "Loading viewer…")}</div>
           ) : (
             <FileModeOffersContext.Provider value={modeOffers}>
-              <CappedViewer key={viewerKey} viewer={viewer} {...viewerProps} />
+              {/* Tab-body-scoped boundary: a failed viewer chunk shows a Retry card here, not a blank
+                  pane or a crashed app; the tab bar, sibling tabs and chat stay interactive.
+                  See change: lazy-load-route-views-and-previews. */}
+              <ChunkErrorBoundary key={viewerKey}>
+                <CappedViewer viewer={viewer} {...viewerProps} />
+              </ChunkErrorBoundary>
             </FileModeOffersContext.Provider>
           )}
         </Suspense>

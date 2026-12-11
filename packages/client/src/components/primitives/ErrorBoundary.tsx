@@ -1,6 +1,6 @@
 import React, { Component, type ReactNode } from "react";
-import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { isChunkLoadError, reloadOnceForStaleChunk } from "../../lib/boot/stale-chunk.js";
+import { t as i18nT } from "../../lib/i18n/i18n.js";
 
 interface Props {
   children: ReactNode;
@@ -11,6 +11,13 @@ interface Props {
    * markdown token). Omit for the previous sticky behavior.
    */
   resetKey?: unknown;
+  /**
+   * Render `fallback` for chunk-load errors too, instead of the stale-version "Reload" strip. The
+   * one-shot guarded auto-reload still fires first (a stale deploy recovers itself); once it is spent
+   * (cooldown) the caller's own retry surface shows. For lazy boundaries with a Retry card.
+   * See change: lazy-load-route-views-and-previews.
+   */
+  fallbackForChunkErrors?: boolean;
 }
 
 interface State {
@@ -43,7 +50,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
   render() {
     if (this.state.hasError) {
-      if (isChunkLoadError(this.state.error)) {
+      if (isChunkLoadError(this.state.error) && !(this.props.fallbackForChunkErrors && this.props.fallback)) {
         return (
           <div className="p-2 text-xs text-[var(--severity-warning-fg)] bg-[var(--severity-warning-bg)] rounded border border-[var(--severity-warning-border)] flex items-center gap-2">
             <span>{i18nT("status.newVersionAvailable", undefined, "A new version is available.")}</span>

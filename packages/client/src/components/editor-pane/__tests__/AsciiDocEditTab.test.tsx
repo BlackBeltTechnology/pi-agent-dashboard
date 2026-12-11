@@ -61,9 +61,9 @@ function renderAdoc() {
 }
 
 describe("asciidoc viewer — Preview/Edit", () => {
-  it("defaults to the rendered preview inside a scroll container", () => {
+  it("defaults to the rendered preview inside a scroll container", async () => {
     renderAdoc();
-    const rendered = screen.getByTestId("adoc-rendered");
+    const rendered = await screen.findByTestId("adoc-rendered");
     expect(rendered.closest(".overflow-auto")).not.toBeNull();
     expect(screen.queryByTestId("monaco-textarea")).toBeNull();
   });

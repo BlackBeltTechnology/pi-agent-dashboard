@@ -218,7 +218,12 @@ const MDI_MARKER = "mdiZodiacAquarius";
 // the zh-CN/hu catalog (33 keys, ~2.7 KB gz; the shell merges plugin catalogs eagerly) -> 674,955 B locally, 1,163 B
 // over the old cap. 659 KiB (674,816 B) would still be 139 B short; 660 KiB (675,840 B) leaves ~0.9 KB. Smallest KiB
 // step that clears it; needs owner approval like every raise; not a general raise.
-const INDEX_GZ_CAP_BYTES = 660 * 1024;
+//
+// lazy-load-route-views-and-previews (2026-12-11): 660 -> 616 KiB (ratchet DOWN). The OpenSpec board / archive /
+// specs views, `FolderEditorView`, `OpenSpecArtifactDialog`, `ZrokInstallGuide`, `EditorPane` and the six rich
+// previewers (+ `EditableSpreadsheetTab`, `MermaidViewer`) are now `React.lazy` chunks, so they leave the entry.
+// Measured 629,176 B (614.4 KiB) locally; 616 KiB (630,784 B) leaves ~1.6 KB for CI's compressor variance.
+const INDEX_GZ_CAP_BYTES = 616 * 1024;
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.resolve(here, "../../dist");
@@ -342,6 +347,74 @@ const LAZY_SUBSYSTEMS: ReadonlyArray<{
     marker: "flow-dag-graph",
     owners: ["client/FlowGraph.tsx"],
     root: path.resolve(here, "../../../flows-plugin/src"),
+  },
+  // Route-only views, `EditorPane` and the specialized rich previewers: each is a `React.lazy` boundary
+  // (App.tsx / `LazyEditorPane` / `preview/lazy-previewers.tsx`), so none may be in the landing graph.
+  // See change: lazy-load-route-views-and-previews (test-plan #S1, #S2).
+  {
+    name: "openspec board view (route view)",
+    marker: "board-add-group",
+    owners: ["components/openspec/OpenSpecBoardView.tsx"],
+  },
+  {
+    name: "openspec archive browser (route view)",
+    marker: "archive-attached-sessions",
+    owners: ["components/openspec/ArchiveBrowserView.tsx"],
+  },
+  {
+    name: "openspec specs browser (route view)",
+    marker: "specs-browser-combobox",
+    owners: ["components/openspec/SpecsBrowserView.tsx"],
+  },
+  {
+    name: "folder editor view (route view)",
+    marker: "folder-editor-view",
+    owners: ["components/folder/FolderEditorView.tsx"],
+  },
+  {
+    name: "editor pane",
+    marker: "editor-pane-cwd-pending",
+    owners: ["components/editor-pane/EditorPane.tsx"],
+  },
+  {
+    name: "asciidoc previewer",
+    marker: "asciidoc-preview",
+    owners: ["components/preview/AsciiDocPreview.tsx"],
+  },
+  {
+    name: "docx previewer",
+    marker: "docx-preview",
+    owners: ["components/preview/DocxPreview.tsx"],
+  },
+  {
+    name: "eml previewer",
+    marker: "eml-header-toggle",
+    owners: ["components/preview/EmlPreview.tsx"],
+  },
+  {
+    name: "pptx previewer",
+    marker: "pptx-render-slides",
+    owners: ["components/preview/PptxPreview.tsx"],
+  },
+  {
+    name: "spreadsheet previewer",
+    marker: "sheet-tabs",
+    owners: ["components/preview/SpreadsheetPreview.tsx"],
+  },
+  {
+    name: "editable spreadsheet tab",
+    marker: "editable-spreadsheet-preview",
+    owners: ["components/editor-pane/EditableSpreadsheetTab.tsx"],
+  },
+  {
+    name: "diagram previewer",
+    marker: "diagram-svg-container",
+    owners: ["components/preview/DiagramPreview.tsx"],
+  },
+  {
+    name: "mermaid viewer",
+    marker: "mermaid-viewer",
+    owners: ["components/editor-pane/MermaidViewer.tsx"],
   },
 ];
 
