@@ -14,6 +14,8 @@
  *
  * See change: add-btw-side-thread (design D4–D8; specs composer-dock, btw-side-thread).
  */
+
+import { useMediaQuery } from "@blackbelt-technology/pi-dashboard-client-utils/useMediaQuery";
 import type {
   BtwHandoffDraft,
   BtwHandoffMode,
@@ -23,6 +25,8 @@ import type {
 import { mdiAlertCircleOutline, mdiChatQuestionOutline, mdiClose, mdiSendVariant, mdiStop, mdiSync } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import { type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { resolveReturn } from "../../lib/chat/enter-key.js";
+import { useLineBreakInput } from "../../lib/chat/use-line-break-input.js";
 import { t } from "../../lib/i18n/i18n.js";
 import { formatRelativeTime } from "../../lib/util/format.js";
 import { type DockLane, dockLaneLabel } from "./composer-dock-model.js";
@@ -408,13 +412,25 @@ function ThreadComposer({
     onAsk(question);
     onText("");
   };
+  // Same Return rule as the main composer: desktop Return asks, touch Return inserts a newline,
+  // Cmd/Ctrl+Return asks everywhere; a 229 line break is handled via native `beforeinput`.
+  // See change: mobile-enter-newline (D1–D3, D7).
+  const touch = useMediaQuery("(pointer: coarse)");
+  const noteKey = useLineBreakInput(inputRef, (source, shift) => {
+    if (source !== "unidentified" || touch || shift) return false;
+    ask();
+    return true;
+  });
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    const imeKey = noteKey(e);
     if (e.altKey && (e.code === "Slash" || e.key === "/")) {
       e.preventDefault();
       onFocusMain();
       return;
     }
-    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+    if (e.key !== "Enter") return;
+    const action = resolveReturn({ shift: e.shiftKey, alt: e.altKey, mod: e.ctrlKey || e.metaKey, composing: imeKey || e.nativeEvent.isComposing, touch, listOpen: false });
+    if (action === "send" || action === "followUp") {
       e.preventDefault();
       ask();
     }
@@ -434,6 +450,7 @@ function ThreadComposer({
           disabled={disabled}
           onChange={(e) => onText(e.target.value)}
           onKeyDown={onKeyDown}
+          enterKeyHint={touch ? "enter" : "send"}
           placeholder={
             disabled
               ? t("dock.btw.composerAnswering", undefined, "Answering…")

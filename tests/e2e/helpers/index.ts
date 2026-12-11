@@ -46,6 +46,8 @@ export const TESTIDS = {
   folderSpawnSessionBtn: "folder-spawn-session-btn", // sidebar "New Session"
   // Composer send button (faux round-trip specs drive a prompt through it).
   sendButton: "send-button",
+  // Mid-turn Send beside Stop (working + sendable draft). See change: mobile-enter-newline.
+  sendWhileWorking: "send-while-working",
   // Session-header "Reload transcript" title-menu item (SessionTitleMenu.tsx).
   // Drives the durable replay-cache purge the reset-path specs assert against.
   // It only exists while the title menu is open — use `reloadTranscript(page)`.

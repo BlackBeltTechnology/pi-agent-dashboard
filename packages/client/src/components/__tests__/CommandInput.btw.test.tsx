@@ -5,9 +5,10 @@
  * See change: add-btw-side-thread.
  */
 import { cleanup, fireEvent, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { inFlight, lane, laneToggle, renderBtw, snap, thread, turn } from "../chat/__tests__/btw-harness.js";
 import { makeSession } from "../chat/__tests__/dock-harness.js";
+import { mockPointer } from "./pointer-mock.js";
 
 afterEach(() => cleanup());
 
@@ -170,5 +171,29 @@ describe("stop from the lane never reaches the main abort", () => {
     });
     fireEvent.click(screen.getByTestId("btw-lane-stop"));
     expect(ctl.sent.map((m) => m.type)).toEqual(["btw_command"]);
+  });
+});
+
+// See change: mobile-enter-newline (test-plan #E9). The complete side-thread command exception
+// keeps its desktop behaviour (Return sends it); on a touch device Return never sends, so the
+// send gesture there is Cmd/Ctrl+Return (or the Send button).
+describe("#E9 complete /btw command on Return, by pointer", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("fine pointer: Return sends /btw:clear (unchanged)", () => {
+    mockPointer("fine");
+    const { ctl } = renderBtw({ initial: snap({ thread: thread([turn("t1")]) }), withComposer: true });
+    send("/btw:clear");
+    expect(ctl.sent).toEqual([{ type: "btw_command", sessionId: "s1", op: "clear" }]);
+  });
+
+  it("coarse pointer: Return does not send /btw:clear; Ctrl+Return does", () => {
+    mockPointer("coarse");
+    const { ctl } = renderBtw({ initial: snap({ thread: thread([turn("t1")]) }), withComposer: true });
+    type("/btw:clear");
+    expect(enter()).toBe(true);
+    expect(ctl.sent).toEqual([]);
+    fireEvent.keyDown(mainInput(), { key: "Enter", ctrlKey: true });
+    expect(ctl.sent).toEqual([{ type: "btw_command", sessionId: "s1", op: "clear" }]);
   });
 });

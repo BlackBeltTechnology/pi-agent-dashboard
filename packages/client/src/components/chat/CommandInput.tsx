@@ -1,5 +1,6 @@
 import { ComposerPanelSlot } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import { LayerPortal } from "@blackbelt-technology/pi-dashboard-client-utils/LayerPortal";
+import { useMediaQuery } from "@blackbelt-technology/pi-dashboard-client-utils/useMediaQuery";
 import { parseBtwCommand } from "@blackbelt-technology/pi-dashboard-shared/btw.js";
 import type { ProviderRefreshError } from "@blackbelt-technology/pi-dashboard-shared/protocol.js";
 import type { CommandInfo, FileEntry, ImageContent, ModelInfo, ViewTarget } from "@blackbelt-technology/pi-dashboard-shared/types.js";
@@ -9,7 +10,9 @@ import React, { type ReactNode, useCallback, useEffect, useMemo, useRef, useStat
 import { useImagePaste } from "../../hooks/useImagePaste.js";
 import { LIST_POPOVER_MIN_HEIGHT, usePopoverFlip } from "../../hooks/usePopoverFlip.js";
 import { isComposerWorking } from "../../lib/chat/composer-liveness.js";
+import { resolveReturn } from "../../lib/chat/enter-key.js";
 import type { ChatMessage, PendingPrompt } from "../../lib/chat/event-reducer.js";
+import { useLineBreakInput } from "../../lib/chat/use-line-break-input.js";
 import { workingStatusLabel } from "../../lib/chat/working-status.js";
 import { useI18n } from "../../lib/i18n/i18n.js";
 import {
@@ -425,6 +428,15 @@ export function CommandInput({ commands: externalCommands, allowImageOnlySend = 
     if (!isWorking) setStopState("idle");
   }, [isWorking]);
 
+  // Return rule by primary pointer: desktop Return sends, touch Return inserts a newline.
+  // `abortRequested` hides the mid-turn Send once Stop was clicked, also when no
+  // `onForceKill` moves `stopState` to `aborting`. See change: mobile-enter-newline (D2, D4).
+  const touch = useMediaQuery("(pointer: coarse)");
+  const [abortRequested, setAbortRequested] = useState(false);
+  useEffect(() => {
+    if (!isWorking) setAbortRequested(false);
+  }, [isWorking]);
+
   // Graceful stop-after-turn optimistic pill. Cleared once the session is no
   // longer streaming (next agent_end / session_removed flips status).
   // See change: adopt-pi-071-072-073-features.
@@ -436,6 +448,8 @@ export function CommandInput({ commands: externalCommands, allowImageOnlySend = 
   // must not inherit the previous session's optimistic pill state.
   useEffect(() => {
     setStopAfterTurnRequested(false);
+    setAbortRequested(false);
+    setStopState("idle");
   }, [sessionId]);
 
   // Reset history-navigation state whenever the session changes.
@@ -665,6 +679,39 @@ export function CommandInput({ commands: externalCommands, allowImageOnlySend = 
     });
   };
 
+  // A Return that arrives only as a line-break input (229 / dictation): picks with the list open;
+  // sends on desktop only after an unidentified keydown, never for a keydown-less one (D3).
+  const noteKey = useLineBreakInput(inputRef, (source, shift) => {
+    const action = resolveReturn({ shift, alt: false, mod: false, composing: false, touch, listOpen: !!dropdownMode && !btwCommandComplete });
+    if (action === "pick") pickSelected();
+    else if (action === "send" && source === "unidentified") handleSend(deliveryMode === "queue" ? "followUp" : "steer");
+    else return false;
+    return true;
+  });
+
+  // Pick the highlighted dropdown item (Tab, Return, or a line-break input with the list open).
+  const pickSelected = () => {
+    if (dropdownMode === "command") {
+      const cmd = filteredCommands[selectedIndex];
+      if (cmd) selectCommand(cmd);
+      return;
+    }
+    if (dropdownMode !== "file") return;
+    // Combined index: files first, URLs after.
+    const file = selectedIndex < fileItems.length ? fileItems[selectedIndex] : undefined;
+    if (file) return selectFile(file);
+    const url = urlItems[selectedIndex - fileItems.length];
+    if (url) selectUrl(url);
+  };
+
+  // A complete side-thread command (`/btw`, `/btw:new`, …) takes no required argument: Return
+  // sends it instead of completing it again. Tab still completes. See change: add-btw-side-thread.
+  const btwCommandComplete =
+    dropdownMode === "command" &&
+    btw?.available === true &&
+    parseBtwCommand(text.trim()) !== null &&
+    filteredCommands.some((c) => text.trim() === `/${c.name}`);
+
   const localizedCommandDescription = (cmd: CommandInfo) => {
     if (cmd.source !== "builtin") return cmd.description;
     switch (cmd.name) {
@@ -742,6 +789,10 @@ export function CommandInput({ commands: externalCommands, allowImageOnlySend = 
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
+      // Return during an IME composition (isComposing / key code 229) never sends or picks;
+      // the resulting input decides (D3). See change: mobile-enter-newline.
+      const imeKey = noteKey(e);
+      if (e.key === "Enter" && (imeKey || e.nativeEvent.isComposing)) return;
       // `Alt+/`: toggle focus to the side-thread composer (opens the lane when needed).
       // `e.code` because Option+/ types "÷" on macOS. See change: add-btw-side-thread (D7).
       if (btw?.available && e.altKey && !e.ctrlKey && !e.metaKey && (e.code === "Slash" || e.key === "/")) {
@@ -773,29 +824,10 @@ export function CommandInput({ commands: externalCommands, allowImageOnlySend = 
           });
           return;
         }
-        // A complete side-thread command (`/btw`, `/btw:new`, …) takes no required argument: Enter
-        // sends it instead of completing it again. Tab still completes. See change: add-btw-side-thread.
-        const sendsBtwCommand =
-          e.key === "Enter" &&
-          dropdownMode === "command" &&
-          btw?.available === true &&
-          parseBtwCommand(text.trim()) !== null &&
-          filteredCommands.some((c) => text.trim() === `/${c.name}`);
+        const sendsBtwCommand = e.key === "Enter" && btwCommandComplete;
         if (!sendsBtwCommand && (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey))) {
           e.preventDefault();
-          if (dropdownMode === "command") {
-            const cmd = filteredCommands[selectedIndex];
-            if (cmd) selectCommand(cmd);
-          } else if (dropdownMode === "file") {
-            // Combined index: files first, URLs after.
-            if (selectedIndex < fileItems.length) {
-              const file = fileItems[selectedIndex];
-              if (file) selectFile(file);
-            } else {
-              const url = urlItems[selectedIndex - fileItems.length];
-              if (url) selectUrl(url);
-            }
-          }
+          pickSelected();
           return;
         }
         if (e.key === "Escape") {
@@ -885,21 +917,23 @@ export function CommandInput({ commands: externalCommands, allowImageOnlySend = 
         }
       }
 
-      if (e.key === "Enter" && !e.shiftKey) {
-        e.preventDefault();
-        // Alt+Enter / Option+Enter = followUp always. Plain Enter follows the
-        // visible Steer|Queue control (Queue = followUp, Steer = steer).
-        // Mirrors pi's TUI keyboard contract. See change: add-steering-message,
-        // redesign-prompt-input.
-        const delivery = e.altKey || deliveryMode === "queue" ? "followUp" : "steer";
-        handleSend(delivery);
+      if (e.key === "Enter") {
+        // Alt+Enter / Option+Enter = followUp always. The send gesture (plain Enter on
+        // desktop, Cmd/Ctrl+Enter everywhere) follows the visible Steer|Queue control.
+        // On touch a plain Enter inserts a newline. Mirrors pi's TUI keyboard contract.
+        // See change: add-steering-message, redesign-prompt-input, mobile-enter-newline.
+        const action = resolveReturn({ shift: e.shiftKey, alt: e.altKey, mod: e.ctrlKey || e.metaKey, composing: false, touch, listOpen: false });
+        if (action === "send" || action === "followUp") {
+          e.preventDefault();
+          handleSend(action === "followUp" || deliveryMode === "queue" ? "followUp" : "steer");
+        }
       }
     },
     // Note: `selectCommand` / `selectFile` are intentionally omitted — they
     // are plain closures (see comment at their definition) and recomputed
     // every render anyway, so listing them would only cause unnecessary
     // handler-identity churn without affecting correctness.
-    [dropdownMode, dropdownLength, filteredCommands, fileItems, urlItems, selectedIndex, handleSend, setText, text, pendingPrompt, onCancelPending, historyIndex, historyList, pendingImages, deliveryMode, btw]
+    [dropdownMode, dropdownLength, filteredCommands, fileItems, urlItems, selectedIndex, handleSend, setText, text, pendingPrompt, onCancelPending, historyIndex, historyList, pendingImages, deliveryMode, btw, touch, btwCommandComplete, noteKey]
   );
 
   // Close the ＋ popover on outside click.
@@ -998,6 +1032,7 @@ export function CommandInput({ commands: externalCommands, allowImageOnlySend = 
             onCancelPending?.();
           } else {
             onAbort?.();
+            setAbortRequested(true);
             if (onForceKill) setStopState("aborting");
           }
         }}
@@ -1066,6 +1101,27 @@ export function CommandInput({ commands: externalCommands, allowImageOnlySend = 
         {actionButton}
       </>
     );
+
+  // Mid-turn Send: a visible, clickable backup to Return beside Stop, on every device, while
+  // working with a sendable draft. Hidden once Stop escalates or was clicked. See change:
+  // mobile-enter-newline (D4).
+  const draftSendable = !!text.trim() || (allowImageOnlySend && pendingImages.length > 0);
+  const showMidTurnSend = isWorking && canStop && !pendingIdle && stopState === "idle" && !abortRequested && draftSendable;
+  const midTurnSendLabel = deliveryMode === "queue" ? t("command.sendQueue", undefined, "Send (queue)") : t("command.sendSteer", undefined, "Send (steer)");
+  const midTurnSend = showMidTurnSend ? (
+    <button
+      type="button"
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={() => handleSend(deliveryMode === "queue" ? "followUp" : "steer")}
+      disabled={disabled}
+      className="focus-ring flex-none ml-1.5 flex items-center justify-center min-w-[44px] min-h-[44px] rounded-lg bg-[var(--text-primary)] text-[var(--bg-primary)] hover:opacity-90"
+      title={midTurnSendLabel}
+      aria-label={midTurnSendLabel}
+      data-testid="send-while-working"
+    >
+      <Icon path={mdiSendVariant} size={0.8} />
+    </button>
+  ) : null;
 
   // Working-status word (moved from StatusBar): visible from 40rem, visually
   // hidden (sr-only, still in the a11y tree) below; the shape stays visible.
@@ -1255,6 +1311,7 @@ export function CommandInput({ commands: externalCommands, allowImageOnlySend = 
             setText(e.target.value);
           }}
           onKeyDown={handleKeyDown}
+          enterKeyHint={touch ? "enter" : "send"}
           onPaste={handlePaste}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
@@ -1439,8 +1496,9 @@ export function CommandInput({ commands: externalCommands, allowImageOnlySend = 
 
           {rolePick.notice && <RolePickNoticeCallout notice={rolePick.notice} testId="role-pick-notice" />}
 
-          {/* Action cluster: the toolbar's trailing end, logic unchanged. */}
+          {/* Action cluster: the toolbar's trailing end; mid-turn Send after Stop. */}
           {actionCluster}
+          {midTurnSend}
         </div>
       </div>
 
@@ -1459,9 +1517,19 @@ export function CommandInput({ commands: externalCommands, allowImageOnlySend = 
           className="flex items-center flex-wrap gap-x-1 gap-y-0.5 px-1 pt-2 text-[11px] text-[var(--text-muted)]"
           data-testid="composer-footer"
         >
-          <span><kbd className="font-mono text-[10px] text-[var(--text-secondary)]">⏎</kbd> {t("command.hintSend", undefined, "send")}</span>
-          <span className="opacity-50 mx-1">·</span>
-          <span><kbd className="font-mono text-[10px] text-[var(--text-secondary)]">⇧⏎</kbd> {t("command.hintNewline", undefined, "newline")}</span>
+          {touch ? (
+            <>
+              <span><kbd className="font-mono text-[10px] text-[var(--text-secondary)]">⏎</kbd> {t("command.hintNewline", undefined, "newline")}</span>
+              <span className="opacity-50 mx-1">·</span>
+              <span className="inline-flex items-center gap-0.5"><span data-testid="composer-footer-send-glyph" className="inline-flex text-[var(--text-secondary)]"><Icon path={mdiSendVariant} size={0.45} /></span> {t("command.hintSend", undefined, "send")}</span>
+            </>
+          ) : (
+            <>
+              <span><kbd className="font-mono text-[10px] text-[var(--text-secondary)]">⏎</kbd> {t("command.hintSend", undefined, "send")}</span>
+              <span className="opacity-50 mx-1">·</span>
+              <span><kbd className="font-mono text-[10px] text-[var(--text-secondary)]">⇧⏎</kbd> {t("command.hintNewline", undefined, "newline")}</span>
+            </>
+          )}
           <span className="opacity-50 mx-1">·</span>
           <span><kbd className="font-mono text-[10px] text-[var(--text-secondary)]">/</kbd> {t("command.hintCommands", undefined, "commands")}</span>
           <span className="opacity-50 mx-1">·</span>

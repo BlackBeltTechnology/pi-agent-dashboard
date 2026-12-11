@@ -1,0 +1,3 @@
+# composer-enter-key.spec.ts — index
+
+L3: Return in main composer follows primary pointer. Touch context (`hasTouch` + `isMobile` → `(pointer: coarse)`): #F6 Return inserts newline, Send button sends one two-line prompt; #F8 (touch) tapping `send-while-working` beside Stop steers mid-turn, Stop stays. Desktop: #F7 Return sends at once, also in narrow window; #F8 (desktop) `send-while-working` appears only with draft text, click and Return both steer. Streaming turn via faux `[[faux:steer-hold-stream]]` (as `steer-cancel.spec.ts`). Testid `sendWhileWorking` in `helpers/index.ts` TESTIDS. See change: mobile-enter-newline.

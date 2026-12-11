@@ -952,6 +952,8 @@ export const huCatalog: Record<string, string> = {
   "command.queue": "Sorba állítás",
   "command.reloadDescription": "Leírás újratöltése",
   "command.send": "Küldés",
+  "command.sendQueue": "Küldés (sorba állítás)",
+  "command.sendSteer": "Küldés (irányítás)",
   "command.steer": "Irányítás",
   "command.stop": "Leállítás",
   "command.stopAfterTurn": "Leállítás a kör után – fejezd be ezt a kört, majd tiszta leállás",
