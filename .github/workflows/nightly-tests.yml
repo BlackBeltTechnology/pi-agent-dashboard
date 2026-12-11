@@ -93,6 +93,40 @@ jobs:
       - name: Assert the built client exists (bundle-budget tests need it)
         if: steps.shard.outputs.empty != 'true'
         run: test -f packages/client/dist/index.html || { echo "::error::packages/client/dist/index.html missing — bundle-budget tests would pass vacuously"; exit 1; }
+      # Pooled satellites, same gating as ci.yml `unit` (change: pool-satellite-ci-jobs, D3/D7): the Python toolchain only when this shard runs a
+      # `pytest-*.test.ts` wrapper, the Blender runtime cache only when it runs a `packages/blender/` test, both
+      # whenever the selection is unenumerated (the `--shard` fallback may run anything).
+      - name: Which pooled toolchains does this shard need?
+        id: pool
+        if: steps.shard.outputs.empty != 'true'
+        run: |
+          UNENUMERATED=${{ steps.shard.outputs.enumerated != 'true' }}
+          if [ "$UNENUMERATED" = "true" ] || grep -qE '/pytest-[^/]*\.test\.ts$' assigned.txt; then echo "pytest=true" >> "$GITHUB_OUTPUT"; fi
+          if [ "$UNENUMERATED" = "true" ] || grep -q '^packages/blender/' assigned.txt; then echo "blender=true" >> "$GITHUB_OUTPUT"; fi
+          node -e "const path=require('path'),os=require('os');require('fs').appendFileSync(process.env.GITHUB_OUTPUT,'uv_cache='+path.join(os.tmpdir(),'pi-uv-cache')+'\n')"
+      - if: steps.pool.outputs.pytest == 'true'
+        uses: astral-sh/setup-uv@v6
+      - name: Install ffmpeg (pytest wrappers)
+        if: steps.pool.outputs.pytest == 'true'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      # `run-pytest.ts` points UV_CACHE_DIR / UV_PYTHON_INSTALL_DIR under os.tmpdir()/pi-uv-cache (HOME is per-run).
+      - if: steps.pool.outputs.pytest == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.pool.outputs.uv_cache }}
+          key: pi-uv-${{ runner.os }}-${{ hashFiles('packages/music-production/requirements-core.txt', 'packages/omni-embed/requirements-core.txt') }}
+          restore-keys: pi-uv-${{ runner.os }}-
+      # Cache key = OS + the pin's sha512 integrity (read from the source of truth, hashed to a key-safe string).
+      - name: Locate the runtime cache
+        id: blender-cache
+        if: steps.pool.outputs.blender == 'true'
+        run: |
+          node -e "const fs=require('fs'),path=require('path'),os=require('os'),crypto=require('crypto');const m=/integrity:\s*\x22(sha512-[^\x22]+)\x22/.exec(fs.readFileSync('packages/blender/src/pin.ts','utf8'));if(!m){console.error('pin integrity not found');process.exit(1)}fs.appendFileSync(process.env.GITHUB_OUTPUT,'dir='+path.join(os.tmpdir(),'pi-blender-wasm-test-cache')+'\n'+'key='+crypto.createHash('sha256').update(m[1]).digest('hex').slice(0,16)+'\n')"
+      - if: steps.pool.outputs.blender == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.blender-cache.outputs.dir }}
+          key: blender-wasm-${{ runner.os }}-${{ steps.blender-cache.outputs.key }}
       - name: vitest (assigned files)
         if: steps.shard.outputs.empty != 'true'
         # The shard runs the slow tier: the selector already decided which slow files are assigned
@@ -100,9 +134,13 @@ jobs:
         # See change: purge-low-signal-tests (D5).
         # PLUGIN_BOUNDARY_STRICT: the plugin-boundary gate runs --strict; red while `fix` debt remains, by
         # design. See change: enforce-plugin-boundary-in-ci (D1).
+        # BLENDER_WASM_E2E / PI_PYTEST_REQUIRED: the Blender real suites and the pytest wrappers run for real
+        # (change: pool-satellite-ci-jobs, D7). No macOS / Windows lane here.
         env:
           RUN_SLOW_TESTS: "1"
           PLUGIN_BOUNDARY_STRICT: "1"
+          BLENDER_WASM_E2E: "1"
+          PI_PYTEST_REQUIRED: "1"
         run: |
           if [ "${{ steps.shard.outputs.enumerated }}" = "true" ]; then
             mapfile -t FILES < assigned.txt
@@ -229,7 +267,7 @@ jobs:
         run: npx playwright install chromium --with-deps
       - name: Assert the built client exists (bundle-budget tests need it)
         run: test -f packages/client/dist/index.html || { echo "::error::packages/client/dist/index.html missing — bundle-budget tests would pass vacuously"; exit 1; }
-      # Same runtime cache as ci.yml `blender-real`: key = OS + the pin's sha512 integrity.
+      # Same runtime cache as the ci.yml / nightly unit shards: key = OS + the pin's sha512 integrity.
       - name: Locate the blender runtime cache
         id: blender-cache
         run: |

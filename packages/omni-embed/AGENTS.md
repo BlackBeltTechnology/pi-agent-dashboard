@@ -35,9 +35,10 @@ Contracts (change: add-omni-embedding-retrieval, design D2/D3):
 | `lib/omni_embed/weights.py` | `model_dir`, `require_local` (→ `WeightsMissing` naming `pi-omni-embed pull`), `pull`, `snapshot_download` wrapper, `select_thinker_keys`, `strip_thinker_prefix`, `shards_for`. |
 | `package.json` | `@blackbelt-technology/pi-dashboard-omni-embed`, bin `pi-omni-embed`, files ship `bin/ lib/ pyproject.toml uv.lock requirements-*.txt`. |
 | `pyproject.toml` | uv project, `package = false`. Quick deps `jinja2==3.1.6`; extra `deep` = torch 2.11 + transformers 5.3.0 + safetensors, hf_hub, numpy, pillow, pymupdf. |
-| `requirements-core.txt` | Quick tier exact pins (CI `omni-pytest` installs this + pytest). |
+| `requirements-core.txt` | Quick tier exact pins (the `pytest-quick-tier.test.ts` wrapper installs this + pytest via uv). |
 | `requirements-deep.txt` | Deep tier, mirrors extra `deep`. Never installed in CI. |
 | `src/__tests__/package-wiring.test.ts` | Bin declared + executable, files list, pins match pyproject, deep tier absent from quick, root vitest project + lockfile importer. |
+| `src/__tests__/pytest-quick-tier.test.ts` | Pooled pytest wrapper: `it` + `pytestCase` over `tests/` with `requirements-core.txt` (`--no-project`: pyproject/uv.lock untouched); fails on any skip. See change: pool-satellite-ci-jobs (D1). |
 | `src/__tests__/shim.test.ts` | #X9: PATH without uv → exit ≠0 + install step + stub python never ran; `--help` without uv; argv passed to uv; deep extra rules. |
 | `tests/conftest.py` | `make_server` factory (real loopback sidecar + `FakeBackend`), `Client`, `write_wav`, `home` (isolated `OMNI_EMBED_HOME`), `opens` spy, `model_index` (real Ovis index). |
 | `tests/fixtures/chat_template.jinja` | Vendored REAL `model/chat_template.jinja` of ATH-MaaS/Ovis-Omni-Embedding-3B (rev 9726d1ad). |

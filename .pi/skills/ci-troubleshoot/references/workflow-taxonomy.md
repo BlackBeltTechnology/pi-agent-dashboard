@@ -6,7 +6,7 @@
 
 | Workflow | Trigger | Purpose | Mutates releases? |
 |---|---|---|---|
-| `ci.yml` | Push and pull request to `develop`, manual (always full) | Parallel jobs: `select` (affected-test selection) → `unit` ×4 / `real-process` / `ci-scenarios`, beside `ci` (guards, lint, type checks, build), `docker-plugin-load`, `music-pytest`; `ci-result` aggregates | No |
+| `ci.yml` | Push and pull request to `develop`, manual (always full) | Parallel jobs: `select` (affected-test selection) → `unit` ×4 (incl. the pooled `pytest-*.test.ts` wrappers and the Blender real suites) / `real-process` / `ci-scenarios` / `unit-macos` + `unit-windows` (OS pool, only when `select` sets `os_pool`), beside `ci` (guards, lint, type checks, build), `docker-plugin-load`; `ci-result` aggregates | No |
 | `deploy-site.yml` | `site/**`/`packages/shell/**` push to develop, manual dispatch (release redeploy arrives via `publish.yml` `site-redeploy` dispatch — a `release:` trigger can never start a run) | Build and deploy GitHub Pages (site + shell at `/app/`) | Site only |
 | `ci-e2e-electron.yml` | Path-filtered pull request, manual | Native Electron Playwright checks on Linux and Windows | No |
 | `ci-electron.yml` | Manual | Build selected Electron installer matrix legs | No |

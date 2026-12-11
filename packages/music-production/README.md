@@ -59,5 +59,5 @@ atomic writes, argv-only ffmpeg, verified model fetch) live in `lib/musiclib.py`
 ## Tests
 
 - `pytest packages/music-production/tests` — quick-tier behaviour on synthetic audio
-  (CI job `music-pytest`); deep-tier tests self-skip without `requirements-mir.txt`.
+  (vitest wrapper `src/__tests__/pytest-quick-tier.test.ts`, pooled into the CI unit shards); deep-tier tests self-skip without `requirements-mir.txt`.
 - `npx vitest run --project packages/music-production` — skill-text and wiring invariants.

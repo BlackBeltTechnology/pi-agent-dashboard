@@ -17,6 +17,10 @@
  * every other layer still selects them. A listed file no other layer selects
  * is reported in `triggerOnlySkipped`. See change: enforce-plugin-boundary-in-ci (D7).
  *
+ * OS pool (`os-pool.json`, change: pool-satellite-ci-jobs D4): when any test of a manifest package is
+ * selected, or an `alsoWhenChanged` file changed, `osPool` holds every test of that package except budget,
+ * packaging-scenario, real-process and slow-tier-removed files. It runs on macOS + Windows besides the shards.
+ *
  * Deselection happens for exactly three reasons: the graph proves a test
  * unaffected, the file is on the slow-tier manifest, or it is trigger-only and
  * only the always-run layer would pick it. Every other kind of
@@ -163,8 +167,9 @@ export function assignShards(files, timings, shardCount = SHARD_COUNT) {
  * @param {boolean} [input.includeSlowTier] keep every slow-tier file (nightly, workflow_dispatch)
  * @param {object} input.index              { tests, openModules, globalInputs, leafErrors }
  *   tests[path] = { deps: string[], phase: "parallel"|"real-process", locations: string[], gated: boolean }
- * @param {object} input.data               { triggers, coveredElsewhere, slowTier, triggerOnly? }
- *                                          (`triggerOnly` defaults to [] so inline data and the fail-open default work)
+ * @param {object} input.data               { triggers, coveredElsewhere, slowTier, triggerOnly?, osPool? }
+ *                                          (`triggerOnly` defaults to [] and `osPool` to no packages, so inline
+ *                                          data and the fail-open default work)
  * @param {Record<string, number>} input.timings
  * @param {number} [input.shardCount]
  * @param {string[]} [input.budgetFiles]    git-tracked budget files (filename scan; never from the index)
@@ -260,6 +265,7 @@ export function decide({ changed, forceFull = null, failureForced = false, inclu
   }
   // Slow tier: applied LAST, over every layer and in both modes; a file stays only when it is edited,
   // `includeSlowTier` is set, or a selector failure forced the full run (fail open).
+  const slowRemoved = (t) => !includeSlowTier && !failureForced && slowTier.has(t) && !changedSet.has(t);
   if (!includeSlowTier && !failureForced) {
     for (const t of Object.keys(selected).sort()) {
       if (slowTier.has(t) && !changedSet.has(t)) {
@@ -276,6 +282,16 @@ export function decide({ changed, forceFull = null, failureForced = false, inclu
   const realProcess = sel.filter((t) => tests[t].phase === "real-process" && !tests[t].gated && !isBudgetFile(t));
   const parallel = sel.filter((t) => tests[t].phase !== "real-process" && !tests[t].gated && !isBudgetFile(t));
   const shardResult = assignShards(parallel, timings, shardCount);
+
+  // OS pool: whole-package coverage on macOS + Windows for every triggered manifest package.
+  const poolable = (t) => !isBudgetFile(t) && !tests[t].gated && tests[t].phase !== "real-process";
+  const osManifest = data.osPool ?? {};
+  const alsoHit = (osManifest.alsoWhenChanged ?? []).some((f) => changedSet.has(f));
+  const osPool = [];
+  for (const pkg of osManifest.packages ?? []) {
+    if (!alsoHit && !sel.some((t) => within(t, pkg) && poolable(t))) continue;
+    for (const t of allTests) if (within(t, pkg) && poolable(t) && !slowRemoved(t)) osPool.push(t);
+  }
 
   const counts = { global: globalHits.length };
   for (const layer of LAYERS) counts[COUNT_KEY[layer]] = 0;
@@ -297,6 +313,7 @@ export function decide({ changed, forceFull = null, failureForced = false, inclu
     ciScenarios,
     ciScenariosFiles: ciScenarios ? gatedAll : [],
     budgetFiles: [...budgetFiles].sort(),
+    osPool: [...new Set(osPool)].sort(),
     counts,
     unmapped,
     leafErrors: index.leafErrors ?? [],

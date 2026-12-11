@@ -96,8 +96,8 @@
  *   - intent: whether an allow-listed deadline is really a liveness deadline
  *     (and whether its file is a real-process file, trade-off T-A12) is a
  *     review question;
- *   - tests outside vitest: Playwright (`tests/e2e/`), `music-pytest`,
- *     `scripts/*.sh`.
+ *   - tests outside vitest: Playwright (`tests/e2e/`), the pytest suites the
+ *     `pytest-*.test.ts` wrappers run, `scripts/*.sh`.
  *
  * See change: migrate-budget-assertions (design D4, D5, D6).
  * See change: stabilize-blocking-test-lanes (design D4, D5).

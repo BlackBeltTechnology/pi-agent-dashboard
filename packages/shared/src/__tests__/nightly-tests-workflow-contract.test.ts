@@ -568,3 +568,31 @@ describe("nightly-tests.yml — the nightly runs the whole slow tier (purge-low-
     }
   });
 });
+
+// change: pool-satellite-ci-jobs (test-plan #E17, design D7): the ubuntu unit lanes run the pooled pytest
+// wrappers and the Blender real suites for real; the nightly gains no macOS / Windows lane.
+describe("nightly-tests.yml — pooled satellites in the unit lanes (E17)", () => {
+  const nightly = parseYaml(fs.readFileSync(FILE, "utf8")) as Workflow;
+  const unit = nightly.jobs.unit.steps ?? [];
+
+  it("the unit lanes have uv, ffmpeg and the uv cache behind the pool's pytest flag", () => {
+    expect(unit.find((s) => s.uses?.startsWith("astral-sh/setup-uv@"))?.if).toBe("steps.pool.outputs.pytest == 'true'");
+    expect(unit.find((s) => /apt-get install[^\n]*ffmpeg/.test(s.run ?? ""))?.if).toBe("steps.pool.outputs.pytest == 'true'");
+    expect(unit.find((s) => String(s.with?.key ?? "").startsWith("pi-uv-"))?.if).toBe("steps.pool.outputs.pytest == 'true'");
+  });
+
+  it("the unit lanes have both Blender runtime cache steps behind the pool's blender flag", () => {
+    expect(unit.find((s) => s.name === "Locate the runtime cache")?.if).toBe("steps.pool.outputs.blender == 'true'");
+    expect(unit.find((s) => String(s.with?.key ?? "").startsWith("blender-wasm-"))?.if).toBe("steps.pool.outputs.blender == 'true'");
+  });
+
+  it("the unit vitest step sets BLENDER_WASM_E2E=1 and PI_PYTEST_REQUIRED=1", () => {
+    const step = unit.find((s) => s.name === "vitest (assigned files)");
+    expect(step?.env?.BLENDER_WASM_E2E).toBe("1");
+    expect(step?.env?.PI_PYTEST_REQUIRED).toBe("1");
+  });
+
+  it("no nightly job runs on macOS or Windows", () => {
+    for (const [name, job] of Object.entries(nightly.jobs)) expect(String(job["runs-on"]), name).not.toMatch(/macos|windows/i);
+  });
+});

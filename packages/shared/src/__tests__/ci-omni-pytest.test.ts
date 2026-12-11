@@ -1,50 +1,37 @@
 /**
- * Repo-lint (#X-ci): `ci.yml` runs the quick-tier Python suite of the omni-embed
- * sidecar in an `omni-pytest` job, and never installs the torch/transformers deep
- * tier there. Mirrors `ci-music-pytest.test.ts`.
- * See change: add-omni-embedding-retrieval.
+ * Repo-lint (#E15, Python half): the omni-embed sidecar's quick-tier pytest runs as a pooled vitest wrapper
+ * (not an `omni-pytest` job) and never installs the torch / transformers deep tier.
+ * See change: pool-satellite-ci-jobs (D1); formerly add-omni-embedding-retrieval D10.
+ *
+ * @structural-pin the wrapper's install arguments (quick-tier requirements, no deep tier) are the contract; they live only as source literals
  */
 import fs from "node:fs";
 import path from "node:path";
 import url from "node:url";
 import { describe, expect, it } from "vitest";
+import { parse as parseYaml } from "yaml";
 
 const here = path.dirname(url.fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(here, "..", "..", "..", "..");
-const CI = fs.readFileSync(path.join(REPO_ROOT, ".github", "workflows", "ci.yml"), "utf8");
+const CI = parseYaml(fs.readFileSync(path.join(REPO_ROOT, ".github", "workflows", "ci.yml"), "utf8")) as { jobs: Record<string, unknown> };
+const WRAPPER = path.join(REPO_ROOT, "packages/omni-embed/src/__tests__/pytest-quick-tier.test.ts");
 
-/** The `omni-pytest:` job block (to the next top-level job or EOF). */
-function job(): string {
-  const start = CI.search(/^ {2}omni-pytest:\s*$/m);
-  expect(start, "ci.yml must define an omni-pytest job").toBeGreaterThan(-1);
-  const rest = CI.slice(start + 1);
-  const next = rest.search(/^ {2}[A-Za-z0-9_-]+:\s*$/m);
-  return next === -1 ? CI.slice(start) : CI.slice(start, start + 1 + next);
-}
-
-describe("ci.yml — omni-pytest job", () => {
-  it("is parsed as a job with steps", () => {
-    const j = job();
-    expect(j).toMatch(/^ {4}runs-on:\s*\S+/m);
-    expect(j).toMatch(/^ {4}steps:\s*$/m);
+describe("omni-embed quick tier — pooled wrapper", () => {
+  it("there is no omni-pytest job any more", () => {
+    expect(CI.jobs).not.toHaveProperty("omni-pytest");
   });
 
-  it("installs uv and the quick-tier requirements", () => {
-    const j = job();
-    expect(j).toMatch(/uses:\s*astral-sh\/setup-uv@/);
-    expect(j).toMatch(/uv venv -p 3\.14/);
-    expect(j).toMatch(/uv pip install -r packages\/omni-embed\/requirements-core\.txt pytest/);
-  });
-
-  it("runs pytest on the omni-embed suite", () => {
-    expect(job()).toMatch(/pytest[^\n]*packages\/omni-embed\/tests/);
+  it("the wrapper exists and installs the quick-tier requirements through the shared helper", () => {
+    const src = fs.readFileSync(WRAPPER, "utf8");
+    expect(src).toContain("test-support/run-pytest.js");
+    expect(src).toContain('"requirements-core.txt"');
   });
 
   it("never installs the deep tier", () => {
-    const j = job();
-    expect(j).not.toMatch(/requirements-deep/);
-    expect(j).not.toMatch(/\btorch\b/);
-    expect(j).not.toMatch(/transformers/);
-    expect(j).not.toMatch(/--extra\s+deep/);
+    const src = fs.readFileSync(WRAPPER, "utf8");
+    expect(src).not.toMatch(/requirements-deep/);
+    // Install arguments are string literals; the doc comment may name the deep tier in prose.
+    expect(src).not.toMatch(/["'`](torch|transformers)\b/);
+    expect(src).not.toMatch(/--extra\s+deep|["'`]deep["'`]/);
   });
 });

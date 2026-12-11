@@ -15,7 +15,10 @@ It SHALL run these jobs in parallel:
 - a sharded unit-test job over the selected parallel-phase files, with chromium installed so browser-driving suites do not self-skip;
 - a real-process job over the selected real-process files;
 - a packaging-scenarios job when the selection requires it;
-- the existing Docker plugin-load and Python jobs.
+- a macOS and a Windows pool job over the selector's OS pool, each started only when that pool is non-empty;
+- the existing Docker plugin-load job.
+
+Python quick-tier suites SHALL run inside the unit-test job as selected test files, not as separate jobs.
 
 A shard or job with nothing selected SHALL skip its test steps and succeed.
 
@@ -160,8 +163,8 @@ The repository SHALL contain an automated test (`packages/shared/src/__tests__/n
 - **THEN** `npm test` SHALL pass without warnings related to the bash-on-Windows invariant
 
 #### Scenario: Test ignores `ci.yml` steps that don't match a Windows matrix
-- **WHEN** the CI workflow runs on `ubuntu-latest` only (no Windows matrix)
-- **THEN** its `shell: bash` steps are NOT flagged because they are unreachable on Windows by definition
+- **WHEN** a `ci.yml` job runs on `ubuntu-latest` only (no Windows matrix)
+- **THEN** that job's `shell: bash` steps are NOT flagged because they are unreachable on Windows by definition
 
 #### Scenario: A flow-style Windows matrix entry is scanned
 - **WHEN** a job in a scanned workflow declares flow-style matrix entries including `{ os: windows-latest, platform: win32, arch: x64 }` and one of its steps carries `shell: bash` without an `if:` that excludes Windows
@@ -187,8 +190,8 @@ The repository SHALL contain an automated test (`packages/shared/src/__tests__/n
 - **WHEN** a step whose effective shell is bash and that is reachable on the win32 leg is added to `.github/workflows/_runtime-asset.yml`
 - **THEN** `npm test` SHALL fail naming `_runtime-asset.yml`
 
-#### Scenario: blender-real runs without bash on Windows
-- **WHEN** the repo-lint scans `ci.yml` `blender-real`
+#### Scenario: unit-windows runs without bash on Windows
+- **WHEN** the repo-lint scans `ci.yml` `unit-windows`, the Windows pool job that replaced `blender-real`
 - **THEN** it SHALL pass, because the job has no bash default and every step is node-native
 
 ### Requirement: Prerelease versions publish to `next` dist-tag with `prerelease: true` Release
