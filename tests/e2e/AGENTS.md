@@ -89,7 +89,7 @@ One row per file.
 | `access-grants-revoke.spec.ts` | → `access-grants-revoke.spec.ts.AGENTS.md` |
 | `access-provisioning.spec.ts` | → `access-provisioning.spec.ts.AGENTS.md` |
 | `add-folder-file-manager.spec.ts` | → `add-folder-file-manager.spec.ts.AGENTS.md` |
-| `access-grant-dialog.spec.ts` | → `access-grant-dialog.spec.ts.AGENTS.md`… → see `access-grant-dialog.spec.ts.AGENTS.md` |
+| `access-grant-dialog.spec.ts` | → `access-grant-dialog.spec.ts.AGENTS.md` |
 | `archive-fold.spec.ts` | → `archive-fold.spec.ts.AGENTS.md` |
 | `pin-does-not-resurrect-archived.spec.ts` | → `pin-does-not-resurrect-archived.spec.ts.AGENTS.md` |
 | `asciidoc-preview.spec.ts` | → `asciidoc-preview.spec.ts.AGENTS.md` |
