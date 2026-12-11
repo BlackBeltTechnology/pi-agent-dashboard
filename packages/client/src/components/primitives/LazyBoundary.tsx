@@ -11,7 +11,7 @@
 import { Skeleton } from "@blackbelt-technology/pi-dashboard-client-utils/Skeleton";
 import { mdiAlertCircleOutline } from "@mdi/js";
 import { Icon } from "@mdi/react";
-import { type ComponentType, lazy, type ReactNode, Suspense, useState } from "react";
+import { type ComponentType, lazy, type ReactNode, Suspense, useEffect, useRef, useState } from "react";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { ErrorBoundary } from "./ErrorBoundary.js";
 
@@ -25,10 +25,17 @@ export interface LazyBoundaryOptions<P> {
 }
 
 function ChunkLoadErrorCard({ onRetry, onDismiss, overlay }: { onRetry: () => void; onDismiss?: () => void; overlay?: boolean }) {
+  const retryRef = useRef<HTMLButtonElement>(null);
+  // The overlay layer stands in for a dialog that never mounted: take focus so the keyboard user is not
+  // left behind it, and let Escape dismiss like the dialog would.
+  useEffect(() => {
+    if (overlay) retryRef.current?.focus();
+  }, [overlay]);
   return (
     <div
       role="alert"
       data-testid="lazy-chunk-error"
+      onKeyDown={overlay && onDismiss ? (e) => e.key === "Escape" && onDismiss() : undefined}
       className={
         overlay
           ? "fixed inset-0 z-dialog flex items-center justify-center bg-black/40 p-6"
@@ -49,12 +56,23 @@ function ChunkLoadErrorCard({ onRetry, onDismiss, overlay }: { onRetry: () => vo
         </p>
         <div className="mt-3 flex items-center justify-center gap-2">
           <button
+            ref={retryRef}
             type="button"
             data-testid="lazy-chunk-retry"
             onClick={onRetry}
             className="focus-ring inline-flex min-h-[36px] items-center rounded-md bg-[var(--accent-solid)] px-3 text-[13px] font-semibold text-white hover:opacity-90"
           >
             {i18nT("common.retry", undefined, "Retry")}
+          </button>
+          {/* Retry re-runs the same import URL, which a browser may answer from its failed-module cache; a
+              page reload is the recovery that always works. */}
+          <button
+            type="button"
+            data-testid="lazy-chunk-reload"
+            onClick={() => window.location.reload()}
+            className="focus-ring inline-flex min-h-[36px] items-center rounded-md border border-[var(--border-secondary)] px-3 text-[13px] text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)]"
+          >
+            {i18nT("status.reload", undefined, "Reload")}
           </button>
           {onDismiss && (
             <button

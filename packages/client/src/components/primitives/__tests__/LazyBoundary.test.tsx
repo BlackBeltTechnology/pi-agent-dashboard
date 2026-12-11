@@ -83,6 +83,22 @@ describe("createLazyBoundary", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it("overlay mode takes focus, dismisses on Escape, and offers a page Reload", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const onClose = vi.fn();
+    const Lazy = createLazyBoundary<{ onClose: () => void }>(() => Promise.reject(chunkError()), {
+      fallback: null,
+      overlay: true,
+      dismiss: (p) => p.onClose(),
+    });
+    render(<Lazy onClose={onClose} />);
+    const retry = await screen.findByTestId("lazy-chunk-retry");
+    expect(document.activeElement).toBe(retry);
+    expect(screen.getByTestId("lazy-chunk-reload")).toBeTruthy();
+    fireEvent.keyDown(retry, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it("does not refetch a loaded chunk when another lazy's Retry resets failed chunks", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const goodLoad = vi.fn(async () => ({ default: Loaded }));

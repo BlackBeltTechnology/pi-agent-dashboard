@@ -22,9 +22,9 @@ import { DASHBOARD_PORT } from "./lifecycle.js";
 
 const BOARD_MARKER = "board-add-group"; // OpenSpecBoardView
 const EDITOR_PANE_MARKER = "editor-pane-cwd-pending"; // EditorPane
-const MERMAID_MARKER = "mermaid-viewer"; // MermaidViewer (a specialized previewer)
+const ASCIIDOC_MARKER = "asciidoc-preview"; // AsciiDocPreview (a specialized previewer)
 
-const FIXTURE_FILE = "lazy-previewer-e2e.mmd";
+const FIXTURE_FILE = "lazy-previewer-e2e.adoc";
 
 function containerName(): string {
   return execSync(`docker ps --filter publish=${DASHBOARD_PORT} --format '{{.Names}}'`, { encoding: "utf8" })
@@ -64,7 +64,7 @@ const encodeFolder = (cwd: string): string => encodeURIComponent(cwd);
 test.describe("lazy route views and previewers", () => {
   test.beforeAll(() => {
     inContainer(
-      `require("node:fs").writeFileSync(${JSON.stringify(`${FIXTURE_GIT}/${FIXTURE_FILE}`)}, "graph TD\\n  A-->B\\n");`,
+      `require("node:fs").writeFileSync(${JSON.stringify(`${FIXTURE_GIT}/${FIXTURE_FILE}`)}, "= Lazy previewer\\n\\nHello.\\n");`,
     );
   });
 
@@ -84,7 +84,7 @@ test.describe("lazy route views and previewers", () => {
     await gotoDashboard(page);
     await page.waitForLoadState("networkidle");
     const cold = await scripts.all();
-    for (const marker of [BOARD_MARKER, MERMAID_MARKER]) {
+    for (const marker of [BOARD_MARKER, ASCIIDOC_MARKER]) {
       expect(
         cold.filter((r) => r.body.includes(marker)).map((r) => r.url),
         `cold landing downloaded a chunk carrying "${marker}"`,
@@ -97,14 +97,21 @@ test.describe("lazy route views and previewers", () => {
     const afterBoard = await scripts.all();
     expect(afterBoard.some((r) => r.body.includes(BOARD_MARKER))).toBe(true);
     // The board is not the editor: the pane and the previewer are still not downloaded.
-    expect(afterBoard.some((r) => r.body.includes(MERMAID_MARKER))).toBe(false);
+    expect(afterBoard.some((r) => r.body.includes(ASCIIDOC_MARKER))).toBe(false);
 
-    // Open a specialized previewer file in the EditorPane: pane + previewer chunks load on open.
+    // Folder editor route: `EditorPane` (behind `LazyEditorPane`) is fetched now, not before.
+    await navigateInApp(page, `/folder/${encodeFolder(FIXTURE_GIT)}/editor`);
+    await expect(page.getByTestId("editor-pane-body")).toBeVisible({ timeout: 30_000 });
+    const afterPane = await scripts.all();
+    expect(afterPane.some((r) => r.body.includes(EDITOR_PANE_MARKER))).toBe(true);
+    // ...and the pane alone does not pull a rich previewer.
+    expect(afterPane.some((r) => r.body.includes(ASCIIDOC_MARKER))).toBe(false);
+
+    // Open a specialized previewer file (preview overlay route): its chunk loads on open and renders.
     await navigateInApp(page, `/folder/${encodeFolder(FIXTURE_GIT)}/view?path=${encodeURIComponent(FIXTURE_FILE)}`);
-    await expect(page.getByTestId("mermaid-viewer")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("asciidoc-preview")).toBeVisible({ timeout: 30_000 });
     const afterOpen = await scripts.all();
-    expect(afterOpen.some((r) => r.body.includes(EDITOR_PANE_MARKER))).toBe(true);
-    expect(afterOpen.some((r) => r.body.includes(MERMAID_MARKER))).toBe(true);
+    expect(afterOpen.some((r) => r.body.includes(ASCIIDOC_MARKER))).toBe(true);
 
     // No retry card (chunk-load failure) and no uncaught page error across the whole journey.
     await expect(page.getByTestId("lazy-chunk-error")).toHaveCount(0);
