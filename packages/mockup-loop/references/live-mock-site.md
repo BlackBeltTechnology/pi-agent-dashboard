@@ -290,11 +290,17 @@ the same real shell around both panes; only the slot differs (fidelity R1).
   counting that document's own HTTP requests (not its iframes', no WebSocket) and
   the ms to its last request start. Over budget (default 700 requests / 3,000 ms
   per document; `budget: { requests, ms }` in the options file) prints
-  `<doc>: <n> requests > <budget>` and exits 1. It writes `<mockDir>/load.json`
-  (`{ budget, documents, pass, at, hash, files }`; `hash` covers every file in the
-  mock dir except `decision.json` / `load.json` — shared app code and `_*/`
-  helpers are not covered, so the record is a snapshot of the check; git-ignored,
-  atomic, never through a symlink). A failed measurement writes nothing.
+  `<doc>: <n> requests > <budget>` and exits 1. It writes
+  `<projectRoot>/node_modules/.vite-mock-site/<rootId>/load/<id>.json` (the per-root
+  build cache, never the mock dir; `{ budget, documents, pass, at, hash, files }`;
+  `hash` covers every file in the mock dir except `decision.json` — shared app code
+  and `_*/` helpers are not covered, so the record is a snapshot of the check; atomic,
+  never through a symlink at `.vite-mock-site`, `<rootId>`, `load` or `<id>.json`; a
+  moved mock keeps it within the same checkout, not across checkouts. A symlink in
+  the mock dir counts by its target path, not its contents. A legacy
+  `<mockDir>/load.json` written by an older `mock-check` is ignored and no longer
+  git-ignored: delete it (a genuine data file named `load.json` has no
+  `budget` / `documents` / `hash` keys — keep that one) before `mock-decide move` or staging). A failed measurement writes nothing.
   `mock-check`, `mock-thumbs` and `mock-video` refuse a closed (decided) mock:
   `mock-decide reopen <id>` first.
   `mock-video <ref> [--out f.webm]` records one loop; default
@@ -329,7 +335,7 @@ discussing a mock: "reject `#2026-11-03-x/1/proposed/2`: label too long".
   `mock-decide reopen <ref>`. `<ref>` may be an id, any `#ref`, or a full URL.
   A note over 500 characters, an unknown id or a refused write (symlink) exits
   non-zero with one line and writes nothing. `accept` also needs a current
-  passing `load.json` (regular file, `pass: true`, hash matching the mock dir);
+  passing cached load record (`<projectRoot>/node_modules/.vite-mock-site/<rootId>/load/<id>.json`: regular file, `pass: true`, hash matching the mock dir);
   else it exits non-zero naming `mock-check <id>`.
 - `decision.json` = `{ status: "accepted"|"rejected", by: "agent", note?, at }`
   (legacy `by: "user"` files are still read). Any `decision.json` change reloads
