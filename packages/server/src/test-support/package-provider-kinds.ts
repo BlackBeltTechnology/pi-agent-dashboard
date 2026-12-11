@@ -13,15 +13,23 @@ import os from "node:os";
 import path from "node:path";
 import Fastify, { type FastifyInstance } from "fastify";
 import { tryReadAuthJson } from "../auth/provider-auth-storage.js";
-import { createRealRuntime } from "../__tests__/helpers/pi-models-fixture.js";
+import { DashboardCredentialStore } from "../auth/dashboard-credential-store.js";
 import { InternalRegistry } from "../model-proxy/internal-registry.js";
 import { type PackageProvidersRouteDeps, registerPackageProvidersRoutes } from "../routes/package-providers-routes.js";
-import type { ServerModelRuntime } from "../model-proxy/server-model-runtime.js";
+import { runtimeCreateOptions, type ServerModelRuntime } from "../model-proxy/server-model-runtime.js";
 import { refreshPackageModels } from "../model-proxy/package-provider-loader.js";
 import { type FakePiPackage, makeFakeLoader } from "./fake-pi-extensions.js";
 import { KINDS, type KindId } from "./fake-provider-registrations.js";
 
 export const KINDS_SOURCE = "npm:@test/pi-provider-kinds";
+
+/** A REAL pi `ModelRuntime` with the server's exact create options (no network, dashboard credential store). */
+async function createRealRuntime(): Promise<ServerModelRuntime> {
+  const { ModelRuntime } = (await import("@earendil-works/pi-coding-agent")) as unknown as {
+    ModelRuntime: { create(options: unknown): Promise<unknown> };
+  };
+  return (await ModelRuntime.create(runtimeCreateOptions(new DashboardCredentialStore()) as never)) as ServerModelRuntime;
+}
 
 export const authPath = () => path.join(os.homedir(), ".pi", "agent", "auth.json");
 export const readAuthFile = (): string => (fs.existsSync(authPath()) ? fs.readFileSync(authPath(), "utf-8") : "");
