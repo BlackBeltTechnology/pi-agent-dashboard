@@ -51,6 +51,6 @@ export default defineMockSite({
     // Proposed ticket board (mock-only app code shared by the add-ticket-boardui mocks; helper dir, not a mock).
     "@ticket-board": path.join(__dirname, "..", "openspec", "changes", "add-ticket-boardui", "mockups", "_board"),
     // Shared composer harness for the mobile-enter-newline phone + desktop mocks (helper dir, not a mock).
-    "@enter-key": path.join(__dirname, "..", "openspec", "changes", "mobile-enter-newline", "mockups", "_composer"),
+    "@enter-key": path.join(__dirname, "..", "openspec", "changes", "archive", "2026-12-11-mobile-enter-newline", "mockups", "_composer"),
   },
 });
