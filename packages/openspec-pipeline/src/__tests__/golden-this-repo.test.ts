@@ -50,6 +50,7 @@ describe("S46 this repo's resolved config", () => {
       L3: { glob: "tests/e2e/*.spec.ts", cmd: "PW_E2E_USE_RUNNING=1 npm run test:e2e", needsHarness: true, category: "L3" },
       electron: { glob: ".github/workflows/{ci-electron,_electron-build}.yml", cmd: null, needsHarness: false, category: "electron" },
       ci: { glob: ".github/workflows/ci.yml", cmd: null, needsHarness: false, category: "ci" },
+      android: { glob: "packages/gemini-bridge-android/**/src/test/**/*Test.kt", cmd: "cd packages/gemini-bridge-android && ./gradlew :core:test", needsHarness: false, category: "L1" },
     });
     expect(c.harness).toEqual({
       enabled: true,

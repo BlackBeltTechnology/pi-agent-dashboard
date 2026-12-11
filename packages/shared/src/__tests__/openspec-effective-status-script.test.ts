@@ -15,7 +15,7 @@
  * See change: fix-openspec-design-detection.
  */
 import { describe, expect, it } from "vitest";
-import { mkdtempSync, mkdirSync, writeFileSync, chmodSync, rmSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
@@ -91,6 +91,22 @@ describe("effective-status.sh — parity with evaluateLocalDesignSatisfaction", 
       writeOpenspecStub(h.binDir, BASE_STATUS);
       const out = runWrapper(h.root, h.binDir, h.changeName) as any;
       expect(out.artifacts.find((a: any) => a.id === "design").status).toBe("done");
+    } finally {
+      rmSync(h.root, { recursive: true, force: true });
+    }
+  });
+
+  it.skipIf(process.platform === "win32")("R1: split-design symlink to a regular file → promoted; dangling symlink → stays ready", () => {
+    const h = setupHarness();
+    try {
+      writeFileSync(path.join(h.changeDir, "notes.txt"), "");
+      symlinkSync(path.join(h.changeDir, "notes.txt"), path.join(h.changeDir, "design-rendering.md"));
+      writeOpenspecStub(h.binDir, BASE_STATUS);
+      const linked = runWrapper(h.root, h.binDir, h.changeName) as any;
+      expect(linked.artifacts.find((a: any) => a.id === "design").status).toBe("done");
+      rmSync(path.join(h.changeDir, "notes.txt"));
+      const dangling = runWrapper(h.root, h.binDir, h.changeName) as any;
+      expect(dangling.artifacts.find((a: any) => a.id === "design").status).toBe("ready");
     } finally {
       rmSync(h.root, { recursive: true, force: true });
     }

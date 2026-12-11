@@ -7,9 +7,9 @@ This capability covers running the vitest suite in parallel across worker forks 
 ## Requirements
 
 ### Requirement: Test files execute in parallel across worker forks
-The vitest suite SHALL run test files concurrently across multiple worker forks (`maxWorkers > 1`, target `"50%"` of logical cores) rather than one serial worker per project. Parallelism SHALL be enabled per project only after that project's shared-state hazards (filesystem HOME, ports, localStorage) are isolated. The full run SHALL remain green and non-flaky (verified by 3 consecutive passing runs) at each enabled step.
+The vitest suite SHALL run test files concurrently across multiple workers (`maxWorkers > 1`) rather than one serial worker per project: worker forks (`pool: "forks"`) for server, extension, node, and `setup-home-perfile.ts` projects, and worker threads (`pool: "threads"`, `isolate: true`) for `packages/client` jsdom tests after isolating `process.env`-mutating and process-spawning tests. Parallelism SHALL be enabled per project only after that project's shared-state hazards (filesystem HOME, ports, localStorage, and for threads `process.env`) are isolated. The full run SHALL remain green and non-flaky (verified by 3 consecutive passing runs) at each enabled step.
 
-The parallel worker target SHALL be declared in exactly one module and imported by every vitest config that runs in parallel AND declares a worker setting, rather than duplicated as a literal per package. A project that deliberately runs serially SHALL state `maxWorkers: 1` explicitly and SHALL NOT import the module; the module carries the parallel default, not a mandate on every config. A config that declares NO worker setting (`dashboard-plugin-skill` at adoption) is exempt from the import mandate — vitest's unset default (`numCpus-1`) differs from the target, so adopting there would change its effective count. The module SHALL be positioned so that adopting it introduces no new `package.json` dependency edge for any package. The target value SHALL NOT be derived from observed machine load: a vitest config is evaluated before workers fork, so a load reading taken there cannot observe run-induced contention.
+The parallel worker target SHALL be declared in exactly one dependency-free module (`vitest.workers.ts`) and imported by every vitest config that runs in parallel AND declares a worker setting, rather than duplicated as a literal per package. The target SHALL default to `"50%"` of logical cores and SHALL accept a validated `PI_VITEST_MAX_WORKERS` override (positive integer or `"1%"`–`"100%"`), falling back safely to the default when unset, empty, or malformed. A project that deliberately runs serially SHALL state `maxWorkers: 1` explicitly and SHALL NOT import the module; the module carries the parallel default, not a mandate on every config. A config that declares NO worker setting (`dashboard-plugin-skill` at adoption) is exempt from the import mandate — vitest's unset default (`numCpus-1`) differs from the target, so adopting there would change its effective count. The module SHALL be positioned so that adopting it introduces no new `package.json` dependency edge for any package. The target value SHALL NOT be derived from observed machine load: a vitest config is evaluated before workers fork, so a load reading taken there cannot observe run-induced contention.
 
 #### Scenario: Pure projects run parallel
 - **WHEN** `npm test` runs the `shared`, `extension`, `client-utils`, plugin, and `scripts` projects
@@ -42,6 +42,17 @@ The parallel worker target SHALL be declared in exactly one module and imported 
 - **WHEN** the suite runs before and after the shared module is adopted
 - **THEN** every project's effective worker count SHALL be identical
 - **AND** CI's worker count SHALL be unchanged
+
+#### Scenario: Client jsdom project passes deterministically under worker threads
+- **WHEN** `packages/client` runs with `pool: "threads"` and `isolate: true`
+- **THEN** all client jsdom tests SHALL pass across 3 consecutive runs with zero `process.env` race or thread-safety failures
+- **AND** `packages/server`, `packages/extension`, `packages/client/vitest.node.config.ts`, and `setup-home-perfile.ts` projects SHALL retain `pool: "forks"`
+
+#### Scenario: Worker target defaults to 50% and validates env override
+- **WHEN** `resolveParallelMaxWorkers(env)` is evaluated
+- **THEN** with `{}` or `{ CI: "true" }` it SHALL return `"50%"`
+- **AND** with `{ PI_VITEST_MAX_WORKERS: "100%" }` or `{ PI_VITEST_MAX_WORKERS: "8" }` it SHALL return `"100%"` or `8`
+- **AND** with invalid values (`""`, `"0"`, `"-1"`, `"150%"`, `"abc"`) it SHALL fall back to `"50%"` without throwing
 
 ### Requirement: Each test file gets an isolated HOME
 A per-file setup hook (`setupFiles`, executed inside each worker fork before the test file's imports) SHALL assign `process.env.HOME` to a unique temporary directory and pre-create `.pi/agent/sessions` and `.pi/dashboard` within it. The existing `globalSetup` tripwire (throws when `HOME` equals the real user home) SHALL remain as a second-line guard.
@@ -764,6 +775,7 @@ A time or memory bound that a capability spec states as a performance requiremen
 - **WHEN** a capability spec states 20 s and a test asserts 31.5 s for the same operation
 - **THEN** the case SHALL move with its existing threshold
 - **AND** the mismatch SHALL be recorded as a follow-up, not corrected in the move
+
 ### Requirement: The default local lane runs no slow-tier file
 `test:parallel` SHALL pass every entry of `scripts/test-selection/slow-tier.json` to vitest as a command-line `--exclude`, relative to the entry's owning project directory, unless `RUN_SLOW_TESTS === "1"`. The argument list SHALL come from `scripts/slow-tier-args.mjs`, which SHALL validate the manifest before reading the switch and SHALL exit non-zero on a missing or invalid manifest; `test:parallel` SHALL then fail without running vitest. Vitest configs SHALL NOT exclude slow-tier files.
 

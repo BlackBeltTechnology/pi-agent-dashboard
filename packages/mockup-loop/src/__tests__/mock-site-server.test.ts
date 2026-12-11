@@ -16,6 +16,7 @@ import { isLanSafeVite, mockSite } from "../mock-site/plugin.mjs";
 import { resolveLauncher } from "../mock-site/env.mjs";
 import { writeLoadRecord } from "../mock-site/load-record.mjs";
 import { DEFAULT_BUDGET } from "../mock-site/options.mjs";
+import { rmFixtureRoot } from "./mock-site-fake-launcher";
 import { makeFixture } from "./mock-site-fixture";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -60,7 +61,7 @@ describe("mock-site plugin HTTP (E5-E13; read-only since add-mock-site-exact-env
   let root: string; let server: ViteDevServer; let port: number;
   const file = () => path.join(root, "mockups/2026-11-03-a/decision.json");
   beforeAll(async () => { root = makeFixture(); ({ server, port } = await start(root)); }, 15_000);
-  afterAll(async () => { await stop(server); fs.rmSync(root, { recursive: true, force: true }); }, 15_000);
+  afterAll(async () => { await stop(server); rmFixtureRoot(root); }, 15_000);
 
   it("binds 127.0.0.1 by default (E13)", () => {
     expect((server.httpServer!.address() as { address: string }).address).toBe("127.0.0.1");
@@ -84,7 +85,7 @@ describe("mock-site plugin HTTP (E5-E13; read-only since add-mock-site-exact-env
     expect(fs.existsSync(file())).toBe(false);
   });
   it("CLI writes reach the marker; concurrent CLI writes leave one valid decision, no temp files (X4)", async () => {
-    writeLoadRecord(path.dirname(file()), { budget: DEFAULT_BUDGET, documents: [], pass: true }); // accept needs a passing load check
+    writeLoadRecord(root, "2026-11-03-a", path.dirname(file()), { budget: DEFAULT_BUDGET, documents: [], pass: true }); // accept needs a passing load check
     const clis = Array.from({ length: 6 }, (_, i) => new Promise<void>((r) => { const c = spawn(process.execPath, [CLI, i % 2 ? "accept" : "reject", "2026-11-03-a", "n"], { cwd: path.join(root, "mockups") }); c.on("exit", () => r()); }));
     await Promise.all(clis);
     expect(["accepted", "rejected"]).toContain(JSON.parse(fs.readFileSync(file(), "utf8")).status);
@@ -140,13 +141,13 @@ describe("LAN mode (E11)", () => {
 describe("mock-decide CLI (E16, E17)", () => {
   let root: string;
   beforeAll(() => { root = makeFixture(); });
-  afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
+  afterAll(() => rmFixtureRoot(root));
   const cli = (args: string[], cwd = path.join(root, "mockups")) => spawnSync(process.execPath, [CLI, ...args], { cwd, encoding: "utf8" });
   const dfile = () => path.join(root, "mockups/2026-11-03-a/decision.json");
 
   it("list / accept / reject / reopen / unknown (E16)", () => {
     expect(cli(["list"]).status).toBe(0);
-    writeLoadRecord(path.dirname(dfile()), { budget: DEFAULT_BUDGET, documents: [], pass: true }); // accept needs a passing load check
+    writeLoadRecord(root, "2026-11-03-a", path.dirname(dfile()), { budget: DEFAULT_BUDGET, documents: [], pass: true }); // accept needs a passing load check
     const a = cli(["accept", "http://localhost:5299/#2026-11-03-a/1/proposed/2", "ok"]);
     expect(a.status).toBe(0);
     expect(JSON.parse(fs.readFileSync(dfile(), "utf8"))).toMatchObject({ status: "accepted", by: "agent", note: "ok" });

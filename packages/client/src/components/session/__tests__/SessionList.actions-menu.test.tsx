@@ -193,5 +193,5 @@ describe("hover strip through the list's document listener", () => {
       }
     }
     expect(commits - before).toBe(0);
-  });
+  }, 60_000); // renders 50 cards; the 15 s default overruns on a loaded CI runner
 });

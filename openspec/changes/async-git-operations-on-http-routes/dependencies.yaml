@@ -4,5 +4,4 @@ blocked_by: []
 not_blocked_by: []
 # Changes that are related but impose no order.
 related:
-  - change: extract-git-as-plugin
-    reason: Both touch packages/server/src/git-worktree/git-operations.ts and git-routes.ts.
+  - extract-git-as-plugin  # Both touch packages/server/src/git-worktree/git-operations.ts and git-routes.ts.

@@ -199,7 +199,7 @@ function checkPlace(t: ShotTarget, where: string, tokens: string[], ids: SourceI
   }
 }
 
-function checkDrift(t: ShotTarget, ctx: ValidateContext, errors: string[]): void {
+function checkDrift(t: ShotTarget, ctx: Pick<ValidateContext, "sourceIds" | "presentPlugins">, errors: string[]): void {
   if (!ctx.sourceIds) return;
   if (t.plugin && ctx.presentPlugins && !ctx.presentPlugins.has(t.plugin)) return;
   const ids = ctx.sourceIds;

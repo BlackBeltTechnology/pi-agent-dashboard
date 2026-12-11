@@ -11,7 +11,7 @@
 // The pane page (`?pane=<id>/<frame>/<side>&mkLoops=N`) runs the script and
 // publishes `window.__mkHealth = { completed, failed, errors }`.
 // `mock-check <mock-id>` also measures load: the page and every isolated pane document against the
-// budget (requests + ms, warm), written to `<mockDir>/load.json`; a closed (decided) mock is refused
+// budget (requests + ms, warm), written to the per-root cache `node_modules/.vite-mock-site/<rootId>/load/<id>.json`; a closed (decided) mock is refused
 // by check / thumbs / video.
 // See change: add-mock-site-exact-env (design D4, D7), add-mock-locate-frame (D8), mock-site-load-budget (D4).
 
@@ -211,7 +211,7 @@ async function readBudget(root) {
 }
 
 /**
- * Load phase of `mock-check <mock-id>`: the page and every isolated pane document against the budget, then `load.json`.
+ * Load phase of `mock-check <mock-id>`: the page and every isolated pane document against the budget, then the cached load record.
  * A failed measurement writes nothing (exit 1 naming the document).
  * @param {{ id: string, url: string, root: string, isoPanes: string[] }} o @param {Measure | undefined} measure
  * @returns {Promise<{ code: number, out: string }>}
@@ -244,7 +244,7 @@ async function loadPhase(o, measure) {
   if (hashMockDir(mock.dir).hash !== measured) return { code: 1, out: `load: ${o.id} changed during the check; nothing written, re-run mock-check ${o.id}` };
   const pass = documents.every((d) => d.pass);
   const lines = documents.map((d) => `${d.doc}: ${d.requests} requests${d.requests > budget.requests ? ` > ${budget.requests}` : ""}, ${d.ms} ms${d.ms > budget.ms ? ` > ${budget.ms}` : ""}`);
-  try { writeLoadRecord(mock.dir, { budget, documents, pass }); } catch (e) { return { code: 1, out: `load: cannot write load.json for ${o.id}: ${String(/** @type {Error} */ (e).message).split("\n")[0]}` }; }
+  try { writeLoadRecord(o.root, o.id, mock.dir, { budget, documents, pass }); } catch (e) { return { code: 1, out: `load: cannot write load record for ${o.id}: ${String(/** @type {Error} */ (e).message).split("\n")[0]}` }; }
   return { code: pass ? 0 : 1, out: `load (budget ${budget.requests} requests / ${budget.ms} ms per document):\n${lines.join("\n")}${pass ? "" : `\nload over budget: slim the mock, then re-run mock-check ${o.id}`}` };
 }
 
