@@ -4,7 +4,7 @@
  * pre-listed next to the key, reserved variables, and variables for a signed-in provider.
  * See change: package-provider-setup (D3).
  */
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PackageProviderSetup } from "../components/settings/PackageProviderSetup.js";
 import { PackageProvidersSection } from "../components/settings/PackageProvidersSection.js";
@@ -282,8 +282,17 @@ describe("sign-in poll ownership (review)", () => {
     fireEvent.click(await screen.findByTestId("dialog-sign-in"));
     expect(await screen.findByText("Answer f2")).toBeTruthy();
     // f1's poll now answers "cancelled": it must be discarded
-    releaseF1({ ok: true, status: 200, json: async () => ({ flowId: "f1", provider: "oauth-only", status: "error", error: "Cancelled" }) });
-    await new Promise((r) => setTimeout(r, 50));
+    let consumed = false;
+    releaseF1({
+      ok: true,
+      status: 200,
+      json: async () => {
+        consumed = true;
+        return { flowId: "f1", provider: "oauth-only", status: "error", error: "Cancelled" };
+      },
+    });
+    await waitFor(() => expect(consumed).toBe(true));
+    await act(async () => {}); // let the stale poll finish its turn
     expect(screen.queryByTestId("dialog-flow-error")).toBeNull();
     expect(screen.getByText("Answer f2")).toBeTruthy();
   }, 10_000);
