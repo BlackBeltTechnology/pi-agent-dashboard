@@ -119,6 +119,15 @@ export default defineConfig({
         entryFileNames: (chunk: { name: string }) =>
           chunk.name.startsWith("host/") ? "[name].js" : "assets/[name]-[hash].js",
         manualChunks(id: string) {
+          // Vite's synthetic `\0vite/preload-helper.js` (the `__vite__preload`
+          // wrapper every dynamic `import()` goes through) has no node_modules
+          // path, so left unassigned Rollup co-locates it with its heaviest
+          // importer — the `monaco` chunk — which turns `monaco` into a STATIC
+          // dependency of `index` and every chunk with a dynamic import (~1 MB
+          // gz eagerly fetched). Pin it into `react-vendor`: an eager leaf chunk
+          // with no outgoing imports, so no circular-chunk warning is possible.
+          // See change: fix-monaco-eager-preload.
+          if (id.includes("vite/preload-helper")) return "react-vendor";
           const chunks: Record<string, string[]> = {
             "react-vendor": ["react", "react-dom"],
             // react-syntax-highlighter is folded into `markdown` (not a

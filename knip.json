@@ -300,6 +300,14 @@
         "*.js"
       ]
     },
+    "tests/e2e/fixtures/pi-provider-kinds": {
+      "entry": [
+        "extension.js"
+      ],
+      "project": [
+        "*.js"
+      ]
+    },
     "packages/demo-plugin": {
       "entry": [
         "src/client.tsx",

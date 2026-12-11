@@ -13,7 +13,7 @@
 import { isLoopbackUrl } from "@blackbelt-technology/pi-dashboard-shared/live-server.js";
 import { useEffect, useRef } from "react";
 import { useCanvasTier } from "../../hooks/useCanvasTier.js";
-import { EditorPane } from "../editor-pane/EditorPane.js";
+import { LazyEditorPane } from "../editor-pane/LazyEditorPane.js";
 import { SplitWorkspace } from "./SplitWorkspace.js";
 import { useSplitWorkspace } from "./SplitWorkspaceContext.js";
 
@@ -30,7 +30,7 @@ export function SessionSplitView({ chat }: { chat: React.ReactNode }) {
       onRatioChange={(ratio) => updateSplit({ ratio })}
       onModeChange={(mode) => updateSplit({ mode })}
       chat={chat}
-      editor={<EditorPane />}
+      editor={<LazyEditorPane />}
       replaceChat={tier === "tablet" && split.mode !== "closed"}
     />
   );

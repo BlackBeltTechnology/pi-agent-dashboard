@@ -24,15 +24,16 @@
  * See change: cleanup-import-cycles (D3).
  */
 
-import { type ComponentType, lazy } from "react";
+import type { ComponentType } from "react";
+import { lazyWithRetry } from "../primitives/LazyBoundary.js";
 import type { ViewerProps } from "./types.js";
 import UrlViewer from "./UrlViewer.js";
 import type { RegistryPseudoTabViewer } from "./viewer-kinds.js";
 
-const DiffViewer = lazy(() => import("./DiffViewer.js"));
+const DiffViewer = lazyWithRetry(() => import("./DiffViewer.js"));
 // The live preview viewer (capability lifecycle, address bar, egress banner, picker) is off the cold landing.
 // See change: improve-canvas-html-and-url-ux.
-const LiveServerViewer = lazy(() => import("./LiveServerViewer.js"));
+const LiveServerViewer = lazyWithRetry(() => import("./LiveServerViewer.js"));
 
 /**
  * `terminal` viewer placeholder. A `term:<id>` tab's real xterm mount lives in

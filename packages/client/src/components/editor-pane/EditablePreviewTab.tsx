@@ -14,15 +14,16 @@
  */
 import { mdiContentSave, mdiEyeOutline, mdiPencilOutline } from "@mdi/js";
 import { Icon } from "@mdi/react";
-import { lazy, type ReactNode, Suspense, useCallback, useEffect, useState } from "react";
+import { type ReactNode, Suspense, useCallback, useEffect, useState } from "react";
 import { usePreviewFetch } from "../../lib/access-grants/preview-provenance.js";
 import { getApiBase } from "../../lib/api/api-context.js";
 import { useI18n } from "../../lib/i18n/i18n.js";
+import { lazyWithRetry } from "../primitives/LazyBoundary.js";
 import { useTrackedFileWrite } from "../split/tracked-file-write.js";
 import { ChangedOnDiskBanner } from "./ChangedOnDiskBanner.js";
 import { useUnsavedBuffer } from "./use-unsaved-buffer.js";
 
-const MarkdownEditor = lazy(() =>
+const MarkdownEditor = lazyWithRetry(() =>
   import("./MarkdownEditor.js").then((m) => ({ default: m.MarkdownEditor })),
 );
 

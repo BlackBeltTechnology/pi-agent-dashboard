@@ -124,15 +124,15 @@ export interface ProviderAuthRouteDeps {
   keyCheck?: Omit<KeyCheckDeps, "log">;
 }
 
-type ParsedBody =
+export type ParsedBody =
   | { ok: true; provider: string; patch: ApiKeyPatch }
   | { ok: false; error: { code: string; vars?: Record<string, string> } };
 
 const isPlainObject = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v === "object" && !Array.isArray(v);
 
-/** Shape + stateless checks of the PUT body (D3/D4). */
-function parseApiKeyBody(body: unknown): ParsedBody {
+/** Shape + stateless checks of the PUT body (D3/D4). Reused by the package credential route. */
+export function parseApiKeyBody(body: unknown): ParsedBody {
   const bad = (code: string, vars?: Record<string, string>): ParsedBody => ({ ok: false, error: { code, ...(vars ? { vars } : {}) } });
   if (!isPlainObject(body) || typeof body.provider !== "string" || !body.provider) return bad("provider_auth.provider_required");
   // A prototype name as an auth.json key would set the object's prototype instead of an entry.
@@ -170,8 +170,8 @@ function parseApiKeyBody(body: unknown): ParsedBody {
   return { ok: true, provider: body.provider, patch };
 }
 
-/** Name/value rules (D4) against the provider's catalogue. `null` = valid. */
-function validateEnvPatch(
+/** Name/value rules (D4) against the provider's catalogue. `null` = valid. Reused by the package credential route. */
+export function validateEnvPatch(
   providerId: string,
   env: ApiKeyPatch["env"],
 ): { code: string; vars?: Record<string, string> } | null {

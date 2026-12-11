@@ -15,6 +15,12 @@
  * them. A substring test would false-fail on the split.
  *
  * See change: add-lazy-terminal-diff-bootstrap (test-plan E1–E4, design D5).
+ *
+ * The `monaco` chunk (JS + CSS) gets the same guard plus a transitive
+ * static-import check: a manual chunk that also hosts Vite's `preload-helper`
+ * becomes a static dependency of the entry and every dynamic-import chunk even
+ * when `index.html` carries no explicit preload for it.
+ * See change: fix-monaco-eager-preload (test-plan S1–S3).
  */
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -98,5 +104,64 @@ describe("lazy feature bootstrap — cold-landing preload guard (D5)", () => {
     const gitDiffChunks = readdirSync(assetsDir).filter((f) => /^diff-.*\.js$/.test(f));
     expect(gitDiffChunks.length, "expected a diff-*.js (git-diff-view) chunk").toBeGreaterThan(0);
     expect(jsdiff.some((f) => gitDiffChunks.includes(f)), "jsdiff must not be a diff-* chunk").toBe(false);
+  });
+});
+
+/**
+ * Anchored Monaco chunk matcher. `monaco-setup-<hash>.js` is a separate lazy
+ * module (editor-pane setup), not the `monaco` manual chunk, so it is excluded.
+ */
+const MONACO_JS_RE = /^monaco-(?!setup-)[^./]+\.js$/;
+const MONACO_CSS_RE = /^monaco-(?!setup-)[^./]+\.css$/;
+
+/** Entry + modulepreload chunks, closed over STATIC relative imports only. */
+function landingGraph(html: string): Set<string> {
+  const roots = [
+    ...collect(html, /<script[^>]+type="module"[^>]+src="([^"]+)"/gi),
+    ...collect(html, /<link[^>]+rel="modulepreload"[^>]+href="([^"]+)"/gi),
+  ].map(basenameOf);
+  const seen = new Set<string>();
+  const queue = [...roots];
+  while (queue.length > 0) {
+    const file = queue.shift() as string;
+    if (seen.has(file)) continue;
+    const full = path.join(assetsDir, file);
+    if (!existsSync(full)) continue;
+    seen.add(file);
+    const src = readFileSync(full, "utf8");
+    // `import"./x.js"` / `from"./x.js"` are static; dynamic `import("./x.js")` is a lazy boundary.
+    for (const m of src.matchAll(/(?:\bimport|\bfrom)\s*["']\.\/([^"']+\.js)["']/g)) queue.push(m[1]);
+  }
+  return seen;
+}
+
+describe("monaco chunk is off the cold landing (fix-monaco-eager-preload)", () => {
+  it("S1: landing document preloads no monaco JS and stylesheet-links no monaco CSS; both still emit", () => {
+    const html = readIndexHtml();
+    if (!html || !existsSync(assetsDir)) return; // no build output — CI builds first (S3)
+    const preloads = collect(html, /<link[^>]+rel="modulepreload"[^>]+href="([^"]+)"/gi).map(basenameOf);
+    const sheets = collect(html, /<link[^>]+rel="stylesheet"[^>]+href="([^"]+)"/gi).map(basenameOf);
+    expect(preloads.filter((b) => MONACO_JS_RE.test(b)), "monaco JS modulepreloaded by the landing document").toEqual([]);
+    expect(sheets.filter((b) => MONACO_CSS_RE.test(b)), "monaco CSS linked by the landing document").toEqual([]);
+    const assets = readdirSync(assetsDir);
+    expect(assets.some((f) => MONACO_JS_RE.test(f)), "missing emitted monaco-*.js — the guard would pass vacuously").toBe(true);
+    expect(assets.some((f) => MONACO_CSS_RE.test(f)), "missing emitted monaco-*.css — the guard would pass vacuously").toBe(true);
+  });
+
+  it("S2: no chunk in the landing static-import closure references monaco-*.js", () => {
+    const html = readIndexHtml();
+    if (!html || !existsSync(assetsDir)) return;
+    const graph = landingGraph(html);
+    expect(graph.size, "landing graph is empty — traversal is vacuous").toBeGreaterThan(0);
+    const offenders = [...graph].filter((f) => MONACO_JS_RE.test(f));
+    expect(offenders, `monaco chunk is in the landing graph: ${offenders.join(", ")}`).toEqual([]);
+    // Positive backstop: monaco must still be reached from a chunk OUTSIDE the
+    // landing graph (the lazy boundary: MonacoBuffer / MarkdownEditor / ...), else
+    // the closure check above could pass vacuously.
+    const importerRe = /(?:\bimport|\bfrom)\s*\(?\s*["']\.\/monaco-(?!setup-)[^"'./]+\.js["']/;
+    const lazyImporters = readdirSync(assetsDir).filter(
+      (f) => f.endsWith(".js") && !graph.has(f) && importerRe.test(readFileSync(path.join(assetsDir, f), "utf8")),
+    );
+    expect(lazyImporters.length, "no lazy chunk outside the landing graph imports monaco-*.js").toBeGreaterThan(0);
   });
 });

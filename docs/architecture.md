@@ -7349,6 +7349,44 @@ See change: `package-registered-provider-loading`.
 - Folder providers come from sessions: bridge catalogue kept per connection (`provider-catalogue-cache.ts`). Unknown ids show origin `session` with session cwd.
 - Bridge re-sends `providers_list` + `models_list` on registry change: fingerprint on `agent_end` + 30 s idle tick (`createProviderChangePump`, `packages/extension/src/session-sync.ts`).
 
+**Setup decisions (D1, D2, D3, D6)**
+
+D1 — inputs from pi's own contract. No dashboard manifest.
+- Sources: login prompts + `$NAME`/`${NAME}` variables in key, provider headers, model headers.
+- `envNames` in `packages/server/src/auth/provider-block-checks.ts` extracts names.
+- Entry `inputs`: `[{name, from: key|header|modelHeader, set, reserved}]`.
+- `setUp` = pi `hasConfiguredAuth` ∧ every header/model-header input set.
+- API-key method `form`: `key` | `prompts`.
+
+D2 — one gated credential route `GET|PUT|DELETE /api/package-providers/:id/credential` (`packages/server/src/routes/package-providers-routes.ts`).
+- Gate: applied by its package ∧ `resolveAuthJsonKey(id)===id`. Re-checked before the write.
+- Write: `writePackageCredential` in `auth/provider-auth-storage.ts`.
+- Key + variables saved together. Pi ignores host `$NAME` key once a credential exists.
+- `form: key` refuses variables without a key → `provider_auth.package_key_required`.
+- OAuth credential takes variables only. Nothing stored → `package_no_credential`.
+- Mask marker keeps stored values.
+- After write: availability refresh, no network, bounded 5 s, then `notifyBridges`.
+- Audit: `package_credential_write` | `package_credential_remove`.
+- Operate tier. MCP-denylisted.
+- `GET /api/package-providers/:id/registration` = masked, allowlisted JSON view (D5).
+
+D3 — package providers reuse built-in Add/Edit dialog as client-side twin rows.
+- Rows: `<id>` sign-in, `<id>-api` API key.
+- `packageForm: prompts` rows open the sign-in pane.
+- Not added to `/api/provider-auth/status`.
+- `DetailsDialog` removed.
+- `useProvidersReady` counts `setUp`.
+
+D6 — shared flow view `OAuthFlowView` no longer spins on questions.
+- Prompt shows field + Continue + Cancel.
+- One status line `dialog-flow-status`. Spinner only while waiting (auth URL, device code, progress).
+- Info message: no spinner.
+- Optional prompt (`allowEmpty` → `pending.optional`) submittable empty.
+- `messageKind`: `progress` | `info`. Absent = progress.
+- Message cleared at next prompt (D7).
+
+See change: `package-provider-setup`.
+
 **Trust boundary**
 - Third-party package code runs in server process next to server secrets (credential data key, HTTP/WS servers). Accepted.
 - Project-scope + dashboard-owned extensions never load. Dashboard-owned names protected. No `!command` runs.

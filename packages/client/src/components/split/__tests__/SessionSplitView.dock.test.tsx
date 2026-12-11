@@ -32,29 +32,29 @@ function renderWorkspace(mode: "closed" | "split" | "full") {
 }
 
 describe("composer dock with a replacing canvas (F16)", () => {
-  it("mobile (767 px) with an open preview: the dock is inside the hidden chat pane, the preview is shown", () => {
+  it("mobile (767 px) with an open preview: the dock is inside the hidden chat pane, the preview is shown", async () => {
     tier = "mobile";
     renderWorkspace("full");
     const pane = screen.getByTestId("split-chat-pane");
     expect(pane.classList.contains("hidden")).toBe(true);
     expect(pane.contains(screen.getByTestId("composer-dock"))).toBe(true);
-    expect(screen.getByTestId("preview-canvas")).toBeTruthy();
+    expect(await screen.findByTestId("preview-canvas")).toBeTruthy();
   });
 
-  it("tablet with an open preview: the chat pane, and so the dock, is not mounted", () => {
+  it("tablet with an open preview: the chat pane, and so the dock, is not mounted", async () => {
     tier = "tablet";
     renderWorkspace("split");
     expect(screen.queryByTestId("composer-dock")).toBeNull();
     expect(screen.queryByTestId("split-chat-pane")).toBeNull();
-    expect(screen.getByTestId("preview-canvas")).toBeTruthy();
+    expect(await screen.findByTestId("preview-canvas")).toBeTruthy();
   });
 
-  it("desktop with an open canvas: the dock stays visible beside it", () => {
+  it("desktop with an open canvas: the dock stays visible beside it", async () => {
     tier = "desktop";
     renderWorkspace("split");
     const pane = screen.getByTestId("split-chat-pane");
     expect(pane.classList.contains("hidden")).toBe(false);
     expect(pane.contains(screen.getByTestId("composer-dock"))).toBe(true);
-    expect(screen.getByTestId("preview-canvas")).toBeTruthy();
+    expect(await screen.findByTestId("preview-canvas")).toBeTruthy();
   });
 });

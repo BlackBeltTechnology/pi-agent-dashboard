@@ -13,15 +13,16 @@
  * `?allowRemote=1` (browser fetches, server never does — no SSRF, design D3).
  * See change: add-eml-preview.
  */
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePreviewFetch } from "../../lib/access-grants/preview-provenance.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { logRejection } from "../../lib/report-error.js";
 import { trustedEmlSrcDoc } from "../../lib/security/trusted-types.js";
+import { lazyWithRetry } from "../primitives/LazyBoundary.js";
 import { ImagePreview } from "./ImagePreview.js";
 import { emlAttachmentUrl, emlUrl } from "./raw-url.js";
 
-const PdfPreview = lazy(() => import("./PdfPreview.js"));
+const PdfPreview = lazyWithRetry(() => import("./PdfPreview.js"));
 
 interface FileTarget {
   kind: "file";

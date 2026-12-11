@@ -111,6 +111,7 @@ Files in this directory. One row per source file.
 | `openspec-specs-evidence.ts` | Local-evidence override for OpenSpec `specs` artifact. `evaluateLocalSpecsSatisfaction(changeDir, probe)` =… → see `openspec-specs-evidence.ts.AGENTS.md` |
 | `openspec-status-all.ts` | Pure `status --all` helpers (no fs/spawn; worker-safe). `parseJsonOrNull`, `classifyStatusAll(raw)` →… → see `openspec-status-all.ts.AGENTS.md` |
 | `operate-required.ts` | Wire types for the `operate_required` 403: `OperateRemedy`, `OPERATE_REMEDY_ORDER`, `OperateRequiredReason`,… → see `operate-required.ts.AGENTS.md` |
+| `package-providers.ts` | → see `package-providers.ts.AGENTS.md` |
 | `pairing-knock-client.ts` | Native LAN-knock client: `ProveFn`, `proveExpected`, `sendKnock`, `knockServerWith`, `knockRequestBody` → see `pairing-knock-client.ts.AGENTS.md` |
 | `pairing-knock.ts` | Knock vocabulary shared by server + client: `KNOCK_REFUSALS`, `KnockRefusal`, `PairingProvenance`,… → see `pairing-knock.ts.AGENTS.md` |
 | `pairing-refusal.ts` | Pairing-approval 401 wire types (`PairingRefusalBody`, `PAIRING_REMEDY_ORDER`). → see `pairing-refusal.ts.AGENTS.md` |

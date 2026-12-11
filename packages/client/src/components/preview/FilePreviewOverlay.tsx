@@ -12,16 +12,11 @@ import { getSyntaxTheme } from "../../lib/theme/syntax-theme.js";
 import { DialogPortal } from "../primitives/DialogPortal.js";
 import { useThemeContext } from "../settings/ThemeProvider.js";
 import { detectLanguage } from "../tool-renderers/lang-detect.js";
-import { AsciiDocPreview } from "./AsciiDocPreview.js";
 import { DenialNotice } from "./DenialNotice.js";
-import { DiagramPreview } from "./DiagramPreview.js";
-import { DocxPreview } from "./DocxPreview.js";
 import { classifyResponse, type DenialFailure } from "./denial-fetch.js";
-import { EmlPreview } from "./EmlPreview.js";
+import { AsciiDocPreview, DiagramPreview, DocxPreview, EmlPreview, PptxPreview, SpreadsheetPreview } from "./lazy-previewers.js";
 import { MarkdownContent } from "./MarkdownContent.js";
-import { PptxPreview } from "./PptxPreview.js";
 import { dirname } from "./resolve-local-image-src.js";
-import { SpreadsheetPreview } from "./SpreadsheetPreview.js";
 import { isSameOriginApiBase, useBlobImage } from "./use-blob-image.js";
 
 /** DOM id of the scroll target line inside the highlighted code view. */

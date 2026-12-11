@@ -40,7 +40,7 @@ pi-omni-embed pull          # ~11 GB into ~/.pi/omni-embed/hf — the ONLY comma
 
 ## Tiers
 
-- **Quick tier** (`requirements-core.txt`, CI `omni-pytest`): no torch, no weights. `pytest packages/omni-embed/tests`.
+- **Quick tier** (`requirements-core.txt`, vitest wrapper `src/__tests__/pytest-quick-tier.test.ts` in the CI unit shards): no torch, no weights. `pytest packages/omni-embed/tests`.
 - **Deep tier** (`requirements-deep.txt` / `uv run --extra deep`): torch 2.11 + transformers 5.3. Used by `serve`, `pull`, `validate` against the real model. Never installed in CI.
 
 `validate` needs a suite file you provide (public benchmark tasks are not bundled):

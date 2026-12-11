@@ -2,7 +2,7 @@ import { inferPlatform, pathKey } from "@blackbelt-technology/pi-dashboard-share
 import type { OpenSpecArtifact } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { mdiAccessPointNetwork, mdiDownload } from "@mdi/js";
 import type React from "react";
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type ComponentProps, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Redirect, Route, Switch, useLocation, useRoute, useSearch, useSearchParams } from "wouter";
 import { useHistoryState } from "wouter/use-browser-location";
 import { GrantPromptHost } from "./components/access-grant/GrantPromptHost.js";
@@ -20,18 +20,12 @@ import type { DirectorySettingsPage } from "./components/DirectorySettings/Direc
 import { buildFolderSettingsActions } from "./components/DirectorySettings/folder-actions.js";
 import { LazyDirectorySettings as DirectorySettings } from "./components/DirectorySettings/LazyDirectorySettings.js";
 import { SessionDiffProvider } from "./components/diff/SessionDiffContext.js";
-import { FolderEditorView } from "./components/folder/FolderEditorView.js";
 import { FolderSplitProvider } from "./components/folder/FolderSplitProvider.js";
-import { ArchiveBrowserView } from "./components/openspec/ArchiveBrowserView.js";
-import { OpenSpecArtifactDialog } from "./components/openspec/OpenSpecArtifactDialog.js";
-import { OpenSpecBoardView } from "./components/openspec/OpenSpecBoardView.js";
-import { SpecsBrowserView } from "./components/openspec/SpecsBrowserView.js";
 import { RouteBackedOverlay } from "./components/overlay/RouteBackedOverlay.js";
 import { InstallBanner } from "./components/packages/InstallBanner.js";
 import { PiUpdateBadge } from "./components/packages/PiUpdateBadge.js";
 import { PluginStalenessBanner } from "./components/packages/PluginStalenessBanner.js";
 import { RuntimePluginReloadNotice } from "./components/packages/RuntimePluginReloadNotice.js";
-import { ZrokInstallGuide } from "./components/packages/ZrokInstallGuide.js";
 // Flow components are no longer imported by the shell. They render
 // exclusively via plugin slot claims (content-header-sticky,
 // content-view, content-inline-footer, command-route). See change:
@@ -41,8 +35,6 @@ import { PreviewOverlayView } from "./components/preview/PreviewOverlayView.js";
 import { Toast, useToast } from "./components/primitives/Toast.js";
 import { AcpEndedCallout } from "./components/session/AcpEndedCallout.js";
 import { FileAccessToastHost } from "./components/session/FileAccessToastHost.js";
-import { PluginToastHost } from "./components/shell/PluginToastHost.js";
-import { showPluginToast } from "./lib/plugins/plugin-toast.js";
 import { MissingRequiredBanner } from "./components/session/MissingRequiredBanner.js";
 import { RecoveryOfferHost } from "./components/session/RecoveryOfferHost.js";
 import { SessionBanner } from "./components/session/SessionBanner.js";
@@ -56,6 +48,7 @@ import { LazySettingsPanel as SettingsPanel } from "./components/settings/LazySe
 import { LandingPage } from "./components/shell/LandingPage.js";
 import { HamburgerButton, MobileOverlay } from "./components/shell/MobileOverlay.js";
 import { MobileShell } from "./components/shell/MobileShell.js";
+import { PluginToastHost } from "./components/shell/PluginToastHost.js";
 import { ResizableSidebar } from "./components/shell/ResizableSidebar.js";
 import { SessionContentGate } from "./components/shell/SessionContentGate.js";
 import { type SessionRouteView, ShellContent, type ShellContentRenderers } from "./components/shell/ShellContent.js";
@@ -82,7 +75,6 @@ import { useOpenSpecReader } from "./hooks/useOpenSpecReader.js";
 import { type OpenSpecGetInflight, useOpenSpecReconcile } from "./hooks/useOpenSpecReconcile.js";
 import { usePiResourceFileFetch } from "./hooks/usePiResourceFileFetch.js";
 import { useRemoteAccessIndicator } from "./hooks/useRemoteAccessIndicator.js";
-import { openRemoteAccess, restoreOpenerFocus } from "./lib/remote-access/open-request.js";
 import { useSidebarState } from "./hooks/useSidebarState.js";
 import { useStaleToolReconcile } from "./hooks/useStaleToolReconcile.js";
 import { useWebSocket } from "./hooks/useWebSocket.js";
@@ -145,8 +137,10 @@ import { useArchiveEntries } from "./lib/openspec/useAttachmentResolution.js";
 import { dispatchPluginMessage } from "./lib/package/plugins-api.js";
 import { appendWsTicket, getApiBearer, isDevicePaired, mintWsTicket, onDeviceBearerNotice } from "./lib/pairing/device-auth.js";
 import { createEmbeddedAppShell } from "./lib/plugins/embedded-app-shell.js";
+import { showPluginToast } from "./lib/plugins/plugin-toast.js";
 import { hydrateEditorLimitsConfig } from "./lib/preview/editor-limits-config.js";
 import { hydrateMermaidRepairConfig } from "./lib/preview/mermaid-repair-config.js";
+import { openRemoteAccess, restoreOpenerFocus } from "./lib/remote-access/open-request.js";
 import { reachabilityStore } from "./lib/remote-access/reachability-store.js";
 import { buildHistoryPhaseMap, hasChatContent } from "./lib/replay/history-load-phase.js";
 import { extractUserPromptHistory } from "./lib/replay/message-history.js";
@@ -215,6 +209,29 @@ const UnsavedChangesHost = lazy(() =>
 const FileDiffView = lazy(() =>
   import("./components/diff/FileDiffView.js").then((m) => ({ default: m.FileDiffView })),
 );
+// Route-only views: each its own chunk, fetched on first navigation — never on the cold landing
+// (mdi-chunk-size LAZY_SUBSYSTEMS). One shared boundary per view; the lazy target is never statically
+// imported here. See change: lazy-load-route-views-and-previews.
+const OpenSpecBoardView = createLazyBoundary<ComponentProps<typeof import("./components/openspec/OpenSpecBoardView.js").OpenSpecBoardView>>(() =>
+  import("./components/openspec/OpenSpecBoardView.js").then((m) => ({ default: m.OpenSpecBoardView })),
+);
+const ArchiveBrowserView = createLazyBoundary<ComponentProps<typeof import("./components/openspec/ArchiveBrowserView.js").ArchiveBrowserView>>(() =>
+  import("./components/openspec/ArchiveBrowserView.js").then((m) => ({ default: m.ArchiveBrowserView })),
+);
+const SpecsBrowserView = createLazyBoundary<ComponentProps<typeof import("./components/openspec/SpecsBrowserView.js").SpecsBrowserView>>(() =>
+  import("./components/openspec/SpecsBrowserView.js").then((m) => ({ default: m.SpecsBrowserView })),
+);
+const OpenSpecArtifactDialog = createLazyBoundary<ComponentProps<typeof import("./components/openspec/OpenSpecArtifactDialog.js").OpenSpecArtifactDialog>>(
+  () => import("./components/openspec/OpenSpecArtifactDialog.js").then((m) => ({ default: m.OpenSpecArtifactDialog })),
+  { fallback: null, overlay: true, dismiss: (p) => p.onClose() },
+);
+const FolderEditorView = createLazyBoundary<ComponentProps<typeof import("./components/folder/FolderEditorView.js").FolderEditorView>>(() =>
+  import("./components/folder/FolderEditorView.js").then((m) => ({ default: m.FolderEditorView })),
+);
+const ZrokInstallGuide = createLazyBoundary<ComponentProps<typeof import("./components/packages/ZrokInstallGuide.js").ZrokInstallGuide>>(
+  () => import("./components/packages/ZrokInstallGuide.js").then((m) => ({ default: m.ZrokInstallGuide })),
+  { fallback: <PaneSkeleton /> },
+);
 // Folder home (pre-session pane + starters + spawn choices): its own chunk, off the
 // entry gzip cap. See change: redesign-directory-home-split.
 const FolderHomeContainer = lazy(() =>
@@ -232,6 +249,7 @@ import { GenericExtensionDialog } from "./components/extension-ui/GenericExtensi
 import { ToastSlot } from "./components/extension-ui/ToastSlot.js";
 import { DialogPortal } from "./components/primitives/DialogPortal.js";
 import { ErrorBoundary } from "./components/primitives/ErrorBoundary.js";
+import { createLazyBoundary, PaneSkeleton } from "./components/primitives/LazyBoundary.js";
 import { SearchableSelectDialog, type SelectOption } from "./components/primitives/SearchableSelectDialog.js";
 import { SessionNotFound } from "./components/session/SessionNotFound.js";
 import { FirstLaunchDisplayModal, shouldShowFirstLaunch } from "./components/settings/FirstLaunchDisplayModal.js";

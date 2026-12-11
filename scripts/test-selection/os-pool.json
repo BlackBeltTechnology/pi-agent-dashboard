@@ -1,0 +1,4 @@
+{
+ "packages": ["packages/blender"],
+ "alsoWhenChanged": [".github/workflows/ci.yml"]
+}

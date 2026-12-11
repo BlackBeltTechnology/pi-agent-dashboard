@@ -38,8 +38,10 @@ export interface NativeProviderLike {
   id: string;
   name?: string;
   baseUrl?: string;
+  /** Provider headers; `$NAME` references are inputs (package-provider-setup D1). */
+  headers?: Record<string, string>;
   auth: { oauth?: { name?: string; login?: unknown }; apiKey?: { name?: string; login?: unknown } };
-  getModels(): readonly { id: string; name?: string }[];
+  getModels(): readonly { id: string; name?: string; headers?: Record<string, string>; [k: string]: unknown }[];
   streamSimple: (...args: never[]) => unknown;
 }
 

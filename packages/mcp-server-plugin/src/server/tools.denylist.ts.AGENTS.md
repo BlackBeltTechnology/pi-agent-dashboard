@@ -8,3 +8,4 @@ Denies verbs `prompt_response` + `extension_ui_response` and route `/api/session
 ## add-welcome-tutorial
 
 - Denylist `/api/folder-home` and `/api/home/:dirId/*` (UI-only: home frame marker read + file fetch).
+- Denylists `/api/package-providers/:id/registration` and `/api/package-providers/:id/credential`. See change: package-provider-setup.

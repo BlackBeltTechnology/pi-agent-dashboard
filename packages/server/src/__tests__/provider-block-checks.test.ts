@@ -5,11 +5,35 @@
  */
 import { ENV_MASK_MARKER as M } from "@blackbelt-technology/pi-dashboard-shared/provider-overrides.js";
 import { describe, expect, it } from "vitest";
-import { checkRawBodySize, classifyValue, maskBlock, prepareBlock } from "../auth/provider-block-checks.js";
+import { checkRawBodySize, classifyValue, envNames, maskBlock, prepareBlock } from "../auth/provider-block-checks.js";
 
 const never = () => false;
 const prep = (incoming: unknown, stored?: Record<string, unknown>, prefix: "provider_overrides" | "providers" = "provider_overrides", sp = never) =>
   prepareBlock({ incoming, stored, prefix, isSelfPointing: sp });
+
+// #E1 — variables a value references, by pi's rules (ported fixture table; pi's module is not importable).
+// See change: package-provider-setup (D1).
+describe("envNames (#E1)", () => {
+  it.each([
+    ["$A", ["A"]],
+    ["${A}", ["A"]],
+    ["x-$A-y", ["A"]],
+    ["$A$B", ["A", "B"]],
+    ["$$A", []],
+    ["$!A", []],
+    ["!cmd $A", []],
+    ["plain", []],
+    ["$", []],
+    ["${}", []],
+    ["$1A", []],
+    ["$A-$A", ["A"]],
+    // Prototype names are variables too (review: a plain-object env resolved them as set).
+    ["$toString", ["toString"]],
+    ["${constructor}", ["constructor"]],
+  ])("#E1 envNames(%j) → %j", (value, names) => {
+    expect(envNames(value)).toEqual(names);
+  });
+});
 
 describe("classifyValue", () => {
   it.each([

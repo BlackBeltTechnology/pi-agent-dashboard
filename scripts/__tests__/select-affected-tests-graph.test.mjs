@@ -104,4 +104,38 @@ describe("graph builder on the current tree", () => {
     const server = decide({ changed: ["packages/server/src/server.ts"], index, data });
     expect(wrappers.filter((w) => !(w in server.selected))).toEqual([]);
   });
+
+  // change: pool-satellite-ci-jobs (test-plan #E6, #E7, D1/D2): a pytest wrapper is selected by its package's
+  // fallback for a .py-only diff, never by the always-run layer, and never for another package.
+  describe("pytest wrappers (E6, E7)", () => {
+    const WRAPPERS = {
+      music: "packages/music-production/src/__tests__/pytest-quick-tier.test.ts",
+      omni: "packages/omni-embed/src/__tests__/pytest-quick-tier.test.ts",
+      video: "packages/video-production/src/__tests__/pytest-redaction.test.ts",
+      docconv: "packages/document-converter/src/__tests__/pytest-engine.test.ts",
+    };
+    const read = (f) => JSON.parse(fs.readFileSync(path.join(repoRoot, "scripts/test-selection", f), "utf8"));
+    const data = () => ({ triggers: read("triggers.json"), coveredElsewhere: read("covered-elsewhere.json"), slowTier: read("slow-tier.json"), triggerOnly: read("trigger-only.json"), osPool: read("os-pool.json") });
+
+    it("every wrapper reaches an in-repo module (so the always-run layer skips it)", () => {
+      for (const w of Object.values(WRAPPERS)) expect(index.tests[w]?.deps.length, w).toBeGreaterThan(0);
+    });
+
+    it("E6: a music-production .py diff selects the music wrapper only", () => {
+      const sel = decide({ changed: ["packages/music-production/.pi/skills/music-edit-to-length/scripts/edit_music.py"], index, data: data() });
+      expect(sel.mode).toBe("affected");
+      expect(sel.shards.flat()).toContain(WRAPPERS.music);
+      expect([WRAPPERS.omni, WRAPPERS.video, WRAPPERS.docconv].filter((w) => w in sel.selected)).toEqual([]);
+    });
+
+    it("E7: a footage-redaction script diff selects the redaction wrapper", () => {
+      const sel = decide({ changed: ["packages/video-production/.pi/skills/footage-redaction/scripts/redact.py"], index, data: data() });
+      expect(sel.shards.flat()).toContain(WRAPPERS.video);
+    });
+
+    it("a docs-only diff selects no wrapper", () => {
+      const sel = decide({ changed: ["docs/ci.md"], index, data: data() });
+      expect(Object.values(WRAPPERS).filter((w) => w in sel.selected)).toEqual([]);
+    });
+  });
 });

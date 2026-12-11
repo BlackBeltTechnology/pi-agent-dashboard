@@ -1057,7 +1057,8 @@ export type OAuthFlowPending =
       expiresInSeconds?: number;
     }
   | { kind: "manual_code"; message: string; placeholder?: string }
-  | { kind: "text"; message: string; placeholder?: string }
+  /** `optional`: the login marked the prompt `allowEmpty` — an empty answer may be sent. See change: package-provider-setup (D7). */
+  | { kind: "text"; message: string; placeholder?: string; optional?: true }
   /** Masked answer (API key, token). See change: settings-fixes-r2 (D17). */
   | { kind: "secret"; message: string; placeholder?: string }
   | {
@@ -1082,6 +1083,12 @@ export interface OAuthFlowStatus {
   /** `info` links; render only through `SafeLink`. */
   links?: { url: string; label?: string }[];
   message?: string;
+  /**
+   * Kind of `message`: `progress` (the login is working — show a spinner) or `info` (no spinner).
+   * Absent (plugin flows, older servers) → treat as progress. Cleared with `message` at the next prompt.
+   * See change: package-provider-setup (D7).
+   */
+  messageKind?: "progress" | "info";
   pending?: OAuthFlowPending;
   error?: string;
 }

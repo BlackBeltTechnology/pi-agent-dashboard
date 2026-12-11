@@ -93,3 +93,4 @@ improve-canvas-html-and-url-ux: `/api/live-server/:id/capability` now `observe` 
 ## add-welcome-tutorial
 
 - `GET /api/folder-home` and `GET /api/home/:dirId/*` → `observe`. Wildcard pattern entry. Also denylisted (UI-only) in `mcp-server-plugin/.../tools.denylist.ts`; families `folder-home`/`home` → `workspace` in `server/src/identity/http-road-classification.ts`.
+- `GET /api/package-providers/:id/registration`, `GET|PUT|DELETE /api/package-providers/:id/credential` → `operate`. See change: package-provider-setup.

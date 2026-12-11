@@ -17,7 +17,8 @@ flowchart TD
   rp["real-process — gated by has_real_process"]
   sc["ci-scenarios — gated by ci_scenarios"]
   dp["docker-plugin-load"]
-  mp["music-pytest"]
+  um["unit-macos — if os_pool"]
+  uw["unit-windows — if os_pool"]
   res["ci-result — aggregate"]
   select --> u1
   select --> u2
@@ -25,6 +26,8 @@ flowchart TD
   select --> u4
   select --> rp
   select --> sc
+  select -->|os_pool| um
+  select -->|os_pool| uw
   ci --> res
   u1 --> res
   u2 --> res
@@ -33,7 +36,8 @@ flowchart TD
   rp --> res
   sc --> res
   dp --> res
-  mp --> res
+  um --> res
+  uw --> res
 ```
 
 Jobs:
@@ -47,10 +51,52 @@ Jobs:
 - `real-process` — phase `packages/server/vitest.real-process.config.ts`. Own runner — never concurrent with unit shards. `maxWorkers` 2 + one CI retry from config.
 - `ci-scenarios` — packaging scenarios, `RUN_CI_SCENARIOS=1`. Gated files only, never whole `scripts` project. `npm pack` / `npm publish --dry-run` CPU spike starves 5s-timeout tests → held out. Runs `pnpm run test:ci-scenarios <files>`. Gated files in this job: `scripts/__tests__/coverage-report.test.mjs`, `shared-heavy-files.test.mjs`, `client-isolate-gate.test.mjs` (`RUN_CI_SCENARIOS=1`).
 - `docker-plugin-load` — boots image, asserts browser plugin loads (`scripts/verify-docker-plugin-load.mjs`). Required check, every PR + develop push.
-- `music-pytest` — quick-tier pytest: `packages/music-production/tests` + `packages/video-production/tests/redaction`. Deep tier (essentia, beat_this, demucs, torch) self-skips.
+- `unit-macos` / `unit-windows` — OS pool. Job-level `if: needs.select.outputs.os_pool == 'true'`, 45 min. Node-native steps only, no composite action. Runs `assigned.mjs … os-pool` files via `node node_modules/vitest/vitest.mjs run --project <manifest pkg>`, then `verify-executed os-pool`. Uploads `vitest-report-unit-<os>` (always). Pool source: `scripts/test-selection/os-pool.json` (see Durable decisions D4).
+- Pytest quick tiers run inside `unit` shards as vitest wrappers (see Durable decisions D1). No standalone pytest job.
+- `unit` toolchain gating (D3): `pool` step sets `pytest=true` when assigned names `pytest-*.test.ts` or selection unenumerated → `setup-uv`, apt `ffmpeg`, `actions/cache` `pi-uv-*`. `blender=true` when assigned names `packages/blender/` or unenumerated → Blender runtime cache. vitest env: `BLENDER_WASM_E2E=1`, `PI_PYTEST_REQUIRED=1`.
 - `ci-result` — aggregate. `needs` all above. Runs `scripts/test-selection/check-result.mjs`.
 
 Baseline before change (runs 36753089286, 36474511507): 44–50 min wall. Serial `pnpm test` 28–33 min. `test:ci-scenarios` 11–12 min. Full suite 32.3 file-min.
+
+## Durable decisions
+
+### D1 — One pytest wrapper per owning package
+
+Wrapper files (vitest, run in unit shards):
+- `packages/music-production/src/__tests__/pytest-quick-tier.test.ts` — `requirements-core.txt` + ffmpeg; ignores `tests/test_analysis_deep.py`.
+- `packages/video-production/src/__tests__/pytest-redaction.test.ts` — stdlib + ffmpeg.
+- `packages/document-converter/src/__tests__/pytest-engine.test.ts` — inline `--with python-docx pypandoc Pillow PyYAML`.
+- `packages/omni-embed/src/__tests__/pytest-quick-tier.test.ts` — `requirements-core.txt`.
+
+Each wrapper calls shared helper D2. Command: `uv run --no-project --python 3.14 --with pytest … pytest -q -rs -p no:cacheprovider <abs tests dir> --ignore=<abs deep path>`, cwd repo root, env `PYTHONDONTWRITEBYTECODE=1`.
+- Timeout: uv `SIGKILL`ed at run timeout (default 10 min − 15 s). No pytest child outlives the vitest test.
+Build paths with `path.join(pkgRoot, …)`. Never `../` string literals: `decide.mjs extractLocations` strips leading `../`, which turns `"../../tests"` into root `tests/`.
+Nothing written to tree, by three guards:
+- `--no-project`: package `pyproject.toml` / `uv.lock` (`omni-embed`) not read.
+- `-p no:cacheprovider`: no `.pytest_cache`.
+- `PYTHONDONTWRITEBYTECODE=1`: no `__pycache__`.
+
+### D2 — Shared helper
+
+`packages/shared/src/test-support/run-pytest.ts`. Not under `scripts/test-selection/` (global input → full run on every edit).
+- Checks `uv`. `ffmpeg` + `ffprobe` too when asked (music + redaction suites skip without either).
+- Missing toolchain → skip with reason. `PI_PYTEST_REQUIRED=1` → fail.
+- Fails on non-zero exit or any `SKIPPED` line.
+- `UV_CACHE_DIR`, `UV_PYTHON_INSTALL_DIR` → `os.tmpdir()/pi-uv-cache`. Stable across `test:parallel` `HOME` swaps. CI caches via `actions/cache`.
+
+### D4 — OS pool fed by package manifest
+
+- `scripts/test-selection/os-pool.json`: `{"packages":["packages/blender"],"alsoWhenChanged":[".github/workflows/ci.yml"]}`.
+- `decide()` → `osPool`: every non-budget, non-slow-tier-removed test of a triggered manifest package. Whole-package coverage.
+- Unenumerated or `loadData()` failure → filename-scan pool.
+- `select` output `os_pool`: true when pool non-empty, unenumerated, or data failed.
+- Jobs `unit-macos`, `unit-windows` (see Overview).
+- `assigned.mjs … os-pool` throws when pool required (`enumerated: false` or `osPoolForced`) and filename scan finds no files. Fail closed: never green empty pool job.
+- Rejected: in-job gate (still pays runner start); matrix job (job-level `if` cannot read `matrix`); real suites only (drops macOS/Windows unit coverage of package).
+
+### D5 — Strict executed-check
+
+`scripts/test-selection/env-gated.json`: literal per-file list. Zero assertions or any skipped → fail. Covers 4 wrappers + `packages/blender/src/__tests__/real-binary.test.ts`, `real-lifecycle.test.ts`. Applies in every lane, incl. unenumerated `--shard` fallback: env-gated files in that shard's vitest report held to strict rule.
 
 ## Selection layers
 

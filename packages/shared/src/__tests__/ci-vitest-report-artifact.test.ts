@@ -37,6 +37,9 @@ describe("ci.yml — vitest JSON report artifact per job and shard", () => {
     ["unit", /^vitest-report-unit-\$\{\{\s*matrix\.shard\s*\}\}$/, /test-results\/vitest\.json/],
     ["real-process", /^vitest-report-real-process$/, /test-results\/vitest-real-process\.json/],
     ["ci-scenarios", /^vitest-report-ci-scenarios$/, /test-results\/vitest\.json/],
+    // change: pool-satellite-ci-jobs (test-plan #E16): the macOS / Windows OS-pool jobs.
+    ["unit-macos", /^vitest-report-unit-macos$/, /test-results\/vitest\.json/],
+    ["unit-windows", /^vitest-report-unit-windows$/, /test-results\/vitest\.json/],
   ] as const;
 
   for (const [job, name, file] of cases) {

@@ -25,30 +25,26 @@
  */
 
 import { fileKind } from "@blackbelt-technology/pi-dashboard-shared/file-kind.js";
-import { type ComponentType, lazy, Suspense } from "react";
+import { type ComponentType, Suspense } from "react";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
-import { AsciiDocPreview } from "../preview/AsciiDocPreview.js";
 import { AudioPreview } from "../preview/AudioPreview.js";
-import { DiagramPreview } from "../preview/DiagramPreview.js";
-import { DocxPreview } from "../preview/DocxPreview.js";
-import { EmlPreview } from "../preview/EmlPreview.js";
 import { HtmlPreview } from "../preview/HtmlPreview.js";
 import { ImagePreview } from "../preview/ImagePreview.js";
-import { PptxPreview } from "../preview/PptxPreview.js";
-import { SpreadsheetPreview } from "../preview/SpreadsheetPreview.js";
+import { AsciiDocPreview, DiagramPreview, DocxPreview, EmlPreview, PptxPreview, SpreadsheetPreview } from "../preview/lazy-previewers.js";
 import { VideoPreview } from "../preview/VideoPreview.js";
+import { lazyWithRetry } from "../primitives/LazyBoundary.js";
 import BinaryWarn from "./BinaryWarn.js";
 import { EditablePreviewTab } from "./EditablePreviewTab.js";
-import EditableSpreadsheetTab from "./EditableSpreadsheetTab.js";
+import { EditableSpreadsheetTab, MermaidViewer } from "./lazy-viewers.js";
 import MarkdownViewer from "./MarkdownViewer.js";
-import MermaidViewer from "./MermaidViewer.js";
 import type { ViewerProps } from "./types.js";
 import type { OpenPathViewer } from "./viewer-kinds.js";
 
-const MonacoBuffer = lazy(() => import("./MonacoBuffer.js"));
+// `lazyWithRetry`: the EditorPane tab-body boundary's Retry drops a failed chunk's memoized rejection.
+const MonacoBuffer = lazyWithRetry(() => import("./MonacoBuffer.js"));
 // Lazy like the four preview components that dynamically import PdfPreview — a
 // static import here would defeat their lazy boundary (dynamic-import warning).
-const PdfPreview = lazy(() => import("../preview/PdfPreview.js"));
+const PdfPreview = lazyWithRetry(() => import("../preview/PdfPreview.js"));
 
 /** Adapt the editor-pane `ViewerProps` to a `preview/*` file target. */
 const asTarget = ({ cwd, path }: ViewerProps) => ({ kind: "file" as const, cwd, path });

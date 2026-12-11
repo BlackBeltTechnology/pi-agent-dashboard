@@ -238,8 +238,10 @@ Registration:
 - `packaging.test.ts`: `npm pack` list + install tarball + `pi-blender status` without tsx.
 - Perf budget P1–P3: warm boot ≤ 15 s, `blender_scene` ≤ 2 s, host RSS ≤ 2.5 GB.
 - Lives in `real-binary.budget.test.ts`. Functional cases stay in `real-binary.test.ts`.
-- Runs only in nightly `budget` job, `ubuntu-latest`. Not on macOS or Windows (`blender-real` runs functional suites only).
-- CI (`.github/workflows/ci.yml` job `blender-real`): Node 24 matrix ubuntu/macos/windows. `BLENDER_WASM_E2E=1`. Cache keyed by OS + pin integrity. Runs only when diff touches `packages/blender`, `packages/shared`, ci.yml, lockfile.
+- Runs only in nightly `budget` job, `ubuntu-latest`. Not on macOS or Windows.
+- Real suites run in ubuntu `unit` shards (`BLENDER_WASM_E2E=1`) and in `unit-macos` / `unit-windows` OS pool (`scripts/test-selection/os-pool.json`). OS pool runs when diff reaches `packages/blender` or `.github/workflows/ci.yml`.
+- Runtime cache keyed by OS + pin integrity.
+- Strict env-gated executed-check (`scripts/test-selection/env-gated.json`) replaces the former assert script: zero assertions or any skipped → fail.
 - Main CI Node 22: fakes + `jspi-gate` only.
 - Crash trigger: `os.abort()`.
 

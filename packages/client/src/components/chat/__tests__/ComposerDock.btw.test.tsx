@@ -7,7 +7,8 @@
  */
 import { createSlotRegistry, PluginContextProvider } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { fireBeforeInput, mockPointer } from "../../__tests__/pointer-mock.js";
 import { useBtwLane } from "../BtwLane.js";
 import { ComposerDock } from "../ComposerDock.js";
 import { useDockAccordion } from "../composer-dock-model.js";
@@ -375,5 +376,56 @@ describe("lane body layout contract (D7: composer and notices stay visible)", ()
     expect(screen.getByTestId("btw-composer").closest('[data-testid="btw-transcript"]')).toBeNull();
     expect(body.parentElement?.className).toContain("max-h-[min(32rem,60vh)]");
     expect(body.parentElement?.className).toContain("overflow-hidden");
+  });
+});
+
+// See change: mobile-enter-newline (test-plan #E11; seam: BtwLane via ComposerDock).
+describe("#E11 side-thread Return follows the input device", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const sideInput = () => screen.getByTestId("btw-input") as HTMLTextAreaElement;
+
+  it("coarse pointer: Return inserts a newline and does not ask; Ctrl+Return asks", () => {
+    mockPointer("coarse");
+    const { ctl } = renderBtw({ initial: snap({ thread: thread([turn("t1")]) }), withComposer: true });
+    open();
+    fireEvent.change(sideInput(), { target: { value: "why?" } });
+    expect(fireEvent.keyDown(sideInput(), { key: "Enter" })).toBe(true);
+    expect(ctl.sent).toEqual([]);
+    fireEvent.keyDown(sideInput(), { key: "Enter", ctrlKey: true });
+    expect(ctl.sent).toEqual([{ type: "btw_command", sessionId: "s1", op: "ask", text: "why?" }]);
+    expect(sideInput().getAttribute("enterkeyhint")).toBe("enter");
+  });
+
+  it("fine pointer: Return asks (unchanged), Shift+Return does not", () => {
+    mockPointer("fine");
+    const { ctl } = renderBtw({ initial: snap({ thread: thread([turn("t1")]) }), withComposer: true });
+    open();
+    fireEvent.change(sideInput(), { target: { value: "why?" } });
+    fireEvent.keyDown(sideInput(), { key: "Enter", shiftKey: true });
+    expect(fireBeforeInput(sideInput(), "insertLineBreak")).toBe(true);
+    expect(ctl.sent).toEqual([]);
+    fireEvent.keyDown(sideInput(), { key: "Enter" });
+    expect(ctl.sent).toEqual([{ type: "btw_command", sessionId: "s1", op: "ask", text: "why?" }]);
+    expect(sideInput().getAttribute("enterkeyhint")).toBe("send");
+  });
+
+  it("fine pointer: a 229 Return delivered as a line-break input asks", () => {
+    mockPointer("fine");
+    const { ctl } = renderBtw({ initial: snap({ thread: thread([turn("t1")]) }), withComposer: true });
+    open();
+    fireEvent.change(sideInput(), { target: { value: "why?" } });
+    fireEvent.keyDown(sideInput(), { key: "Unidentified", keyCode: 229 });
+    expect(fireBeforeInput(sideInput(), "insertLineBreak")).toBe(false);
+    expect(ctl.sent).toEqual([{ type: "btw_command", sessionId: "s1", op: "ask", text: "why?" }]);
+  });
+
+  it("fine pointer: a Shift-held 229 line-break input stays a newline", () => {
+    mockPointer("fine");
+    const { ctl } = renderBtw({ initial: snap({ thread: thread([turn("t1")]) }), withComposer: true });
+    open();
+    fireEvent.change(sideInput(), { target: { value: "why?" } });
+    fireEvent.keyDown(sideInput(), { key: "Unidentified", keyCode: 229, shiftKey: true });
+    expect(fireBeforeInput(sideInput(), "insertLineBreak")).toBe(true);
+    expect(ctl.sent).toEqual([]);
   });
 });

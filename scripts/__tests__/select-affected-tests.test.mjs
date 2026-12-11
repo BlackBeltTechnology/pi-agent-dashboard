@@ -641,3 +641,50 @@ describe("budget lane routing (E13–E16, change: stabilize-blocking-test-lanes 
     expect(fallback.budgetFiles).toEqual([budget]);
   });
 });
+
+// ---------------------------------------------------------------------------------------------
+// OS pool (change: pool-satellite-ci-jobs, design D4; test-plan #E1–#E5)
+// ---------------------------------------------------------------------------------------------
+
+describe("OS pool: whole-package coverage on macOS + Windows (pool-satellite-ci-jobs E1–E4)", () => {
+  const B = "packages/blender/src/__tests__";
+  const tests = {
+    [`${B}/jobs.test.ts`]: t(["packages/blender/src/jobs.ts"]),
+    [`${B}/real-binary.test.ts`]: t(["packages/blender/src/runtime.ts"]),
+    [`${B}/real-lifecycle.test.ts`]: t(["packages/blender/src/supervisor.ts"]),
+    [`${B}/real-binary.budget.test.ts`]: t(["packages/blender/src/runtime.ts"]),
+    "packages/p/src/__tests__/a.test.ts": t(["packages/p/src/a.ts"]),
+  };
+  const osPool = { packages: ["packages/blender"], alsoWhenChanged: [".github/workflows/ci.yml"] };
+  const nonBudget = [`${B}/jobs.test.ts`, `${B}/real-binary.test.ts`, `${B}/real-lifecycle.test.ts`];
+
+  it("E1: a diff reaching one blender test pools every non-budget blender test; the reached file still shards", () => {
+    const sel = run({ changed: ["packages/blender/src/jobs.ts"], tests, data: { osPool } });
+    expect(sel.osPool).toEqual(nonBudget);
+    expect(sel.shards.flat()).toContain(`${B}/jobs.test.ts`);
+    expect(sel.shards.flat()).not.toContain(`${B}/real-binary.test.ts`);
+  });
+
+  it("E2: a ci.yml-only diff pools every non-budget blender test", () => {
+    const sel = run({ changed: [".github/workflows/ci.yml"], tests, data: { osPool } });
+    expect(sel.mode).toBe("affected");
+    expect(sel.osPool).toEqual(nonBudget);
+  });
+
+  it("E3: an unrelated diff leaves the pool empty and selects no pytest wrapper", () => {
+    const withWrapper = { ...tests, "packages/music-production/src/__tests__/pytest-quick-tier.test.ts": t(["packages/shared/src/test-support/run-pytest.ts"]) };
+    const sel = run({ changed: ["docs/ci.md"], tests: withWrapper, data: { osPool } });
+    expect(sel.osPool).toEqual([]);
+    expect(sel.shards.flat().filter((f) => /\/pytest-[^/]*\.test\.ts$/.test(f))).toEqual([]);
+  });
+
+  it("E4: full mode without --include-slow-tier excludes the slow-tier and budget files from the pool", () => {
+    const sel = run({ changed: [], tests, forceFull: "--full requested", data: { osPool, slowTier: [`${B}/real-lifecycle.test.ts`] } });
+    expect(sel.mode).toBe("full");
+    expect(sel.osPool).toEqual([`${B}/jobs.test.ts`, `${B}/real-binary.test.ts`]);
+  });
+
+  it("no manifest (inline data) → empty pool", () => {
+    expect(run({ changed: ["packages/blender/src/jobs.ts"], tests }).osPool).toEqual([]);
+  });
+});

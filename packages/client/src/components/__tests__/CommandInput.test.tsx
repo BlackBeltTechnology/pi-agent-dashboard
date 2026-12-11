@@ -3,6 +3,7 @@ import { act, fireEvent, render } from "@testing-library/react";
 import React from "react";
 import { describe, expect, it, vi } from "vitest";
 import { CommandInput, shouldWalkFileQuery } from "../chat/CommandInput.js";
+import { fireBeforeInput, mockPointer } from "./pointer-mock.js";
 
 describe("shouldWalkFileQuery (min-3-char guard)", () => {
   it("fires for a bare @ (empty query, top-level listing)", () => {
@@ -1875,5 +1876,296 @@ describe("image-only send (fix-input-state-consistency)", () => {
     fireEvent.click(btn);
     fireEvent.keyDown(textarea, { key: "Enter" });
     expect(onSend).not.toHaveBeenCalled();
+  });
+});
+
+// ─── mobile-enter-newline: Return follows the input device; Send beside Stop ───
+// See change: mobile-enter-newline (test-plan.md; seam: CommandInput).
+describe("CommandInput — Return follows the input device (mobile-enter-newline)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const typed = (textarea: HTMLTextAreaElement, value: string) => fireEvent.change(textarea, { target: { value } });
+
+  it("E2: coarse pointer — Enter inserts a newline and does not send", () => {
+    mockPointer("coarse");
+    const { textarea, onSend } = renderInput();
+    typed(textarea, "Run the client tests");
+    expect(fireEvent.keyDown(textarea, { key: "Enter" })).toBe(true);
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it("E3: fine pointer — Enter sends steer", () => {
+    mockPointer("fine");
+    const { textarea, onSend } = renderInput();
+    typed(textarea, "hi");
+    expect(fireEvent.keyDown(textarea, { key: "Enter" })).toBe(false);
+    expect(onSend).toHaveBeenCalledWith("hi", undefined, "steer");
+    expect(onSend).toHaveBeenCalledTimes(1);
+  });
+
+  it("E4: Queue routes the send gesture to followUp on both pointers", () => {
+    for (const kind of ["fine", "coarse"] as const) {
+      mockPointer(kind);
+      const { textarea, onSend, getByTestId } = renderInput();
+      typed(textarea, "hi");
+      chooseDelivery(getByTestId, "queue");
+      fireEvent.keyDown(textarea, kind === "fine" ? { key: "Enter" } : { key: "Enter", ctrlKey: true });
+      expect(onSend).toHaveBeenCalledWith("hi", undefined, "followUp");
+      cleanup();
+    }
+  });
+
+  it("E5: coarse pointer — Ctrl+Enter and Cmd+Enter send steer", () => {
+    mockPointer("coarse");
+    for (const mod of [{ ctrlKey: true }, { metaKey: true }]) {
+      const { textarea, onSend } = renderInput();
+      typed(textarea, "hi");
+      fireEvent.keyDown(textarea, { key: "Enter", ...mod });
+      expect(onSend).toHaveBeenCalledWith("hi", undefined, "steer");
+      expect(onSend).toHaveBeenCalledTimes(1);
+      cleanup();
+    }
+  });
+
+  it("E6: Shift+Enter followed by its line-break input never sends or picks", () => {
+    for (const kind of ["fine", "coarse"] as const) {
+      mockPointer(kind);
+      const a = renderInput();
+      typed(a.textarea, "hi");
+      expect(fireEvent.keyDown(a.textarea, { key: "Enter", shiftKey: true })).toBe(true);
+      expect(fireBeforeInput(a.textarea, "insertLineBreak")).toBe(true);
+      expect(a.onSend).not.toHaveBeenCalled();
+      cleanup();
+      const b = renderInput();
+      typed(b.textarea, "/rel");
+      expect(getDropdownItems()).toContain("/reload");
+      fireEvent.keyDown(b.textarea, { key: "Enter", shiftKey: true });
+      expect(fireBeforeInput(b.textarea, "insertLineBreak")).toBe(true);
+      expect(b.textarea.value).toBe("/rel");
+      expect(b.onSend).not.toHaveBeenCalled();
+      cleanup();
+    }
+  });
+
+  it("E7: coarse pointer — Enter picks the highlighted command", () => {
+    mockPointer("coarse");
+    const { textarea, onSend } = renderInput();
+    typed(textarea, "/rel");
+    expect(fireEvent.keyDown(textarea, { key: "Enter" })).toBe(false);
+    expect(textarea.value).toBe("/reload ");
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it("E8: coarse pointer — Ctrl+Enter with the list open picks, not sends", () => {
+    mockPointer("coarse");
+    const { textarea, onSend } = renderInput();
+    typed(textarea, "/rel");
+    fireEvent.keyDown(textarea, { key: "Enter", ctrlKey: true });
+    expect(textarea.value).toBe("/reload ");
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it("E10: footer hint and enterKeyHint follow the pointer", () => {
+    mockPointer("coarse");
+    const touch = renderInput();
+    fireEvent.focus(touch.textarea);
+    const tf = touch.container.querySelector('[data-testid="composer-footer"]')!.textContent ?? "";
+    expect(tf).toContain("newline");
+    expect(tf).toContain("send");
+    expect(tf).not.toContain("⇧⏎");
+    expect(touch.container.querySelector('[data-testid="composer-footer-send-glyph"]')).not.toBeNull();
+    expect(touch.textarea.getAttribute("enterkeyhint")).toBe("enter");
+    cleanup();
+    mockPointer("fine");
+    const desk = renderInput();
+    fireEvent.focus(desk.textarea);
+    const df = desk.container.querySelector('[data-testid="composer-footer"]')!.textContent ?? "";
+    expect(df).toContain("⏎ send");
+    expect(df).toContain("⇧⏎ newline");
+    expect(desk.textarea.getAttribute("enterkeyhint")).toBe("send");
+  });
+
+  it("F1: coarse — a 229 Return arriving as a line-break input picks the item", () => {
+    mockPointer("coarse");
+    for (const [inputType, data] of [["insertLineBreak", null], ["insertParagraph", null], ["insertText", "\n"]] as const) {
+      const { textarea, onSend } = renderInput();
+      typed(textarea, "/rel");
+      fireEvent.keyDown(textarea, { key: "Unidentified", keyCode: 229 });
+      expect(fireBeforeInput(textarea, inputType, { data })).toBe(false);
+      expect(textarea.value).toBe("/reload ");
+      expect(onSend).not.toHaveBeenCalled();
+      cleanup();
+    }
+  });
+
+  it("F2: fine — a 229 Return arriving as a line-break input sends", () => {
+    mockPointer("fine");
+    const { textarea, onSend } = renderInput();
+    typed(textarea, "hi");
+    fireEvent.keyDown(textarea, { key: "Unidentified", keyCode: 229 });
+    expect(fireBeforeInput(textarea, "insertLineBreak")).toBe(false);
+    expect(onSend).toHaveBeenCalledWith("hi", undefined, "steer");
+    expect(onSend).toHaveBeenCalledTimes(1);
+  });
+
+  it("F2b: a Shift-held 229 line-break input stays a newline (no send, no pick)", () => {
+    mockPointer("fine");
+    const { textarea, onSend } = renderInput();
+    typed(textarea, "hi");
+    fireEvent.keyDown(textarea, { key: "Unidentified", keyCode: 229, shiftKey: true });
+    expect(fireBeforeInput(textarea, "insertLineBreak")).toBe(true);
+    typed(textarea, "/rel");
+    fireEvent.keyDown(textarea, { key: "Unidentified", keyCode: 229, shiftKey: true });
+    expect(fireBeforeInput(textarea, "insertLineBreak")).toBe(true);
+    expect(textarea.value).toBe("/rel");
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it("F3: a composing Return never sends or picks, on either pointer", () => {
+    for (const kind of ["fine", "coarse"] as const) {
+      mockPointer(kind);
+      const { textarea, onSend } = renderInput();
+      typed(textarea, "ni");
+      expect(fireEvent.keyDown(textarea, { key: "Enter", isComposing: true })).toBe(true);
+      expect(fireEvent.keyDown(textarea, { key: "Enter", keyCode: 229 })).toBe(true);
+      expect(fireBeforeInput(textarea, "insertLineBreak", { isComposing: true })).toBe(true);
+      expect(onSend).not.toHaveBeenCalled();
+      cleanup();
+    }
+  });
+
+  it("F4: an identified Enter is handled once, a stray line-break input is ignored", () => {
+    mockPointer("fine");
+    const { textarea, onSend } = renderInput();
+    typed(textarea, "hi");
+    fireEvent.keyDown(textarea, { key: "Enter" });
+    fireBeforeInput(textarea, "insertLineBreak");
+    expect(onSend).toHaveBeenCalledTimes(1);
+  });
+
+  it("F5: a keydown-less line break (dictation) never sends, but picks with the list open", () => {
+    mockPointer("fine");
+    const a = renderInput();
+    typed(a.textarea, "hi");
+    fireEvent.input(a.textarea);
+    expect(fireBeforeInput(a.textarea, "insertText", { data: "\n" })).toBe(true);
+    expect(a.onSend).not.toHaveBeenCalled();
+    cleanup();
+    const b = renderInput();
+    typed(b.textarea, "/rel");
+    fireEvent.input(b.textarea);
+    expect(fireBeforeInput(b.textarea, "insertText", { data: "\n" })).toBe(false);
+    expect(b.textarea.value).toBe("/reload ");
+  });
+
+  it("X1: without matchMedia the composer behaves as desktop (Enter sends)", () => {
+    vi.stubGlobal("matchMedia", undefined);
+    const { textarea, onSend } = renderInput();
+    typed(textarea, "hi");
+    fireEvent.keyDown(textarea, { key: "Enter" });
+    expect(onSend).toHaveBeenCalledWith("hi", undefined, "steer");
+  });
+});
+
+describe("CommandInput — Send beside Stop while working (mobile-enter-newline)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const img = [{ type: "image" as const, data: "AAA", mimeType: "image/png" }];
+  const midSend = (c: HTMLElement) => c.querySelector('[data-testid="send-while-working"]');
+
+  it("E12: renders after Stop only with a sendable draft, on both pointers", () => {
+    for (const kind of ["fine", "coarse"] as const) {
+      mockPointer(kind);
+      const empty = renderInput({ sessionStatus: "streaming", onAbort: vi.fn() });
+      expect(midSend(empty.container)).toBeNull();
+      fireEvent.change(empty.textarea, { target: { value: "hi" } });
+      const btn = midSend(empty.container);
+      expect(btn).not.toBeNull();
+      expect(btn!.previousElementSibling?.getAttribute("data-testid") === "stop-split" || btn!.previousElementSibling?.getAttribute("data-testid") === "stop-button").toBe(true);
+      expect(empty.container.querySelector('[data-testid="send-button"]')).toBeNull();
+      cleanup();
+      const imageOnly = renderInput({ sessionStatus: "streaming", onAbort: vi.fn(), images: img, onImagesChange: vi.fn() });
+      expect(midSend(imageOnly.container)).not.toBeNull();
+      cleanup();
+      const imageBlocked = renderInput({ sessionStatus: "streaming", onAbort: vi.fn(), images: img, onImagesChange: vi.fn(), allowImageOnlySend: false });
+      expect(midSend(imageBlocked.container)).toBeNull();
+      cleanup();
+    }
+  });
+
+  it("E12b: sits right after the stop button inside the Stop options layout", () => {
+    const { container, textarea } = renderInput({ sessionStatus: "streaming", onAbort: vi.fn(), onStopAfterTurn: vi.fn() });
+    fireEvent.change(textarea, { target: { value: "hi" } });
+    expect(midSend(container)!.previousElementSibling?.getAttribute("data-testid")).toBe("stop-split");
+  });
+
+  it("E13: click sends per the Steer/Queue control, clears the draft, keeps Stop", () => {
+    for (const kind of ["fine", "coarse"] as const) {
+      mockPointer(kind);
+      const onAbort = vi.fn();
+      const { container, textarea, onSend, getByTestId } = renderInput({ sessionStatus: "streaming", onAbort });
+      fireEvent.change(textarea, { target: { value: "Also add the AGENTS.md row" } });
+      fireEvent.click(midSend(container)!);
+      expect(onSend).toHaveBeenLastCalledWith("Also add the AGENTS.md row", undefined, "steer");
+      expect(textarea.value).toBe("");
+      expect(container.querySelector('[data-testid="stop-button"]')).not.toBeNull();
+      expect(onAbort).not.toHaveBeenCalled();
+      fireEvent.change(textarea, { target: { value: "later" } });
+      chooseDelivery(getByTestId, "queue");
+      fireEvent.click(midSend(container)!);
+      expect(onSend).toHaveBeenLastCalledWith("later", undefined, "followUp");
+      cleanup();
+    }
+  });
+
+  it("E13b: fine pointer — Return still steers while the button is visible", () => {
+    mockPointer("fine");
+    const { container, textarea, onSend } = renderInput({ sessionStatus: "streaming", onAbort: vi.fn() });
+    fireEvent.change(textarea, { target: { value: "Then run quality:changed" } });
+    expect(midSend(container)).not.toBeNull();
+    fireEvent.keyDown(textarea, { key: "Enter" });
+    expect(onSend).toHaveBeenCalledWith("Then run quality:changed", undefined, "steer");
+  });
+
+  it("E13c: the button has a distinct accessible name per delivery", () => {
+    const { container, textarea, getByTestId } = renderInput({ sessionStatus: "streaming", onAbort: vi.fn() });
+    fireEvent.change(textarea, { target: { value: "hi" } });
+    expect(midSend(container)!.getAttribute("aria-label")).toBe("Send (steer)");
+    chooseDelivery(getByTestId, "queue");
+    expect(midSend(container)!.getAttribute("aria-label")).toBe("Send (queue)");
+  });
+
+  it("E14: disappears once Stop is clicked, with or without force-kill", () => {
+    for (const onForceKill of [vi.fn(), undefined]) {
+      const { container, textarea } = renderInput({ sessionStatus: "streaming", onAbort: vi.fn(), onForceKill });
+      fireEvent.change(textarea, { target: { value: "hi" } });
+      expect(midSend(container)).not.toBeNull();
+      fireEvent.click(container.querySelector('[data-testid="stop-button"]')!);
+      expect(midSend(container)).toBeNull();
+      cleanup();
+    }
+  });
+
+  it("E14b: a Stop on one session does not hide the Send on the next working session, with or without force-kill", () => {
+    for (const onForceKill of [undefined, vi.fn()]) {
+      const onAbort = vi.fn();
+      const { container, textarea, rerender, onSend } = renderInput({ sessionId: "A", sessionStatus: "streaming", onAbort, onForceKill });
+      fireEvent.change(textarea, { target: { value: "hi" } });
+      fireEvent.click(container.querySelector('[data-testid="stop-button"]')!);
+      expect(midSend(container)).toBeNull();
+      rerender(<CommandInput commands={commands} onSend={onSend} sessionId="B" sessionStatus="streaming" onAbort={onAbort} onForceKill={onForceKill} />);
+      fireEvent.change(textarea, { target: { value: "for B" } });
+      expect(midSend(container)).not.toBeNull();
+      cleanup();
+    }
+  });
+
+  it("E15: no second Send when Stop cannot render or while idle-pending", () => {
+    const noStop = renderInput({ sessionStatus: "streaming" });
+    fireEvent.change(noStop.textarea, { target: { value: "hi" } });
+    expect(noStop.container.querySelectorAll('[data-testid="send-button"]').length).toBe(1);
+    expect(midSend(noStop.container)).toBeNull();
+    cleanup();
+    const pending = renderInput({ sessionStatus: "idle", pendingPrompt: "sending", onCancelPending: vi.fn(), draft: "hi", onDraftChange: vi.fn() });
+    expect(midSend(pending.container)).toBeNull();
   });
 });

@@ -69,8 +69,10 @@ export interface OAuthFlow {
   cancelled: boolean;
   /** Sticky: set by the first `auth_url` notify, never cleared. */
   authUrl?: string;
-  /** Last `progress` / `info` text. */
+  /** Last `progress` / `info` text; cleared when the login asks its next prompt. */
   message?: string;
+  /** Kind of `message`. See change: package-provider-setup (D7). */
+  messageKind?: "progress" | "info";
   /** Sticky `auth_url.instructions`. See change: settings-fixes-r2 (D17). */
   authInstructions?: string;
   /** Last `info` links. */
@@ -224,7 +226,10 @@ export function toFlowStatus(flow: OAuthFlow): OAuthFlowStatus {
   }
   const links = visibleLinks(flow);
   if (links !== undefined) status.links = links;
-  if (flow.message !== undefined) status.message = scrubDisplay(flow, flow.message);
+  if (flow.message !== undefined) {
+    status.message = scrubDisplay(flow, flow.message);
+    if (flow.messageKind !== undefined) status.messageKind = flow.messageKind;
+  }
   // `pending` describes what the client must render or ANSWER next; a
   // non-pending flow has no next step, and a `device_code` pending is
   // render-only, so neither is withheld here.
@@ -297,9 +302,12 @@ function toPending(prompt: LoginPrompt): OAuthFlowPending {
             placeholder: prompt.placeholder,
           };
     case "text":
-      return prompt.placeholder === undefined
-        ? { kind: "text", message: prompt.message }
-        : { kind: "text", message: prompt.message, placeholder: prompt.placeholder };
+      return {
+        kind: "text",
+        message: prompt.message,
+        ...(prompt.placeholder === undefined ? {} : { placeholder: prompt.placeholder }),
+        ...(prompt.allowEmpty === true ? { optional: true as const } : {}),
+      };
     case "select":
       return {
         kind: "select",
@@ -399,6 +407,7 @@ function createFlowInteraction(flow: OAuthFlow, hooks: InteractionHooks): LoginI
     // progress / info: message only — deliberately NOT a first step, so a
     // leading `progress` cannot end `/start`'s wait with nothing to render.
     flow.message = event.message;
+    flow.messageKind = event.type;
     if (event.type === "info" && event.links !== undefined) {
       flow.links = event.links.map((l) => (l.label === undefined ? { url: l.url } : { url: l.url, label: l.label }));
     }
@@ -421,6 +430,9 @@ function createFlowInteraction(flow: OAuthFlow, hooks: InteractionHooks): LoginI
 
     const pending = toPending(p);
     const promptSignal = p.signal;
+    // A prompt supersedes the last progress / info message (D7).
+    flow.message = undefined;
+    flow.messageKind = undefined;
 
     return new Promise<string>((resolve, reject) => {
       let done = false;

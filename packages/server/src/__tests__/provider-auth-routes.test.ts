@@ -147,9 +147,10 @@ describe("POST /start — first step per provider (E4)", () => {
     const body = JSON.parse(res.payload);
     expect(body.pending.kind).toBe("manual_code");
     expect(body.authUrl).toContain("openrouter.ai/auth");
-    // The progress text is recorded as `message`, which proves it was consumed
-    // without being mistaken for a renderable step.
-    expect(body.message).toBe("Waiting for authorization");
+    // The progress was consumed without being mistaken for a renderable step (the pending
+    // manual_code above); the prompt that followed cleared its message (package-provider-setup D7).
+    expect(body.message).toBeUndefined();
+    expect(body.messageKind).toBeUndefined();
   });
 
   it("openai-codex → select with both methods and no authUrl yet", async () => {

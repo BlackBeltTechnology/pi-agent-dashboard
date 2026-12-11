@@ -220,7 +220,9 @@ ARG PI_DASHBOARD_FIXTURE_PLUGINS=""
 # pnpm re-resolves the full platform optional-dep tree from pnpm-lock.yaml
 # (so the npm/cli#4828 lockfile-nuke hack — which dropped
 # @rollup/rollup-linux-x64-gnu on the linux build — is no longer needed).
-RUN pnpm install --frozen-lockfile \
+# The client `vite build` (run by pnpm's prepare) outgrows Node's ~2 GB default heap in the container.
+RUN export NODE_OPTIONS=--max-old-space-size=4096 \
+ && pnpm install --frozen-lockfile \
  # The Linux keyring binding statically links libdbus (AFL-2.1 OR GPL-2.0-or-later);
  # its LICENSE.third-party.md ships in node_modules and nothing below prunes it.
  # Fail the build if it is ever missing. See change: encrypt-credentials-at-rest (D5).

@@ -32,6 +32,7 @@ One row per file.
 | `codegraph-surfaces.spec.ts` | L3 F1–F4: global vs folder Code Graph… → see `codegraph-surfaces.spec.ts.AGENTS.md` |
 | `composer-dock-collapse.spec.ts` | → `composer-dock-collapse.spec.ts.AGENTS.md` |
 | `composer-dock.spec.ts` | L3 composer dock (synthetic bridge)… → see `composer-dock.spec.ts.AGENTS.md` |
+| `composer-enter-key.spec.ts` | → `composer-enter-key.spec.ts.AGENTS.md` |
 | `composer-liveness-reload.spec.ts` | → `composer-liveness-reload.spec.ts.AGENTS.md` |
 | `composer-session-strip.spec.ts` | → `composer-session-strip.spec.ts.AGENTS.md` |
 | `context-mode-settings.spec.ts` | → `context-mode-settings.spec.ts.AGENTS.md` |
@@ -65,6 +66,7 @@ One row per file.
 | `local-credential-proof-nat.spec.ts` | → `local-credential-proof-nat.spec.ts.AGENTS.md` |
 | `markup-repair.spec.ts` | → `markup-repair.spec.ts.AGENTS.md` |
 | `model-roles-promotion.spec.ts` | → `model-roles-promotion.spec.ts.AGENTS.md` |
+| `monaco-lazy-load.spec.ts` | → `monaco-lazy-load.spec.ts.AGENTS.md` |
 | `gmail-plugin.spec.ts` | → `gmail-plugin.spec.ts.AGENTS.md` |
 | `nav-intent-egress.spec.ts` | F4/F5… → see `nav-intent-egress.spec.ts.AGENTS.md` |
 | `notify-collapse.spec.ts` | → `notify-collapse.spec.ts.AGENTS.md` |
@@ -88,7 +90,7 @@ One row per file.
 | `access-grants-revoke.spec.ts` | → `access-grants-revoke.spec.ts.AGENTS.md` |
 | `access-provisioning.spec.ts` | → `access-provisioning.spec.ts.AGENTS.md` |
 | `add-folder-file-manager.spec.ts` | → `add-folder-file-manager.spec.ts.AGENTS.md` |
-| `access-grant-dialog.spec.ts` | → `access-grant-dialog.spec.ts.AGENTS.md`… → see `access-grant-dialog.spec.ts.AGENTS.md` |
+| `access-grant-dialog.spec.ts` | → `access-grant-dialog.spec.ts.AGENTS.md` |
 | `archive-fold.spec.ts` | → `archive-fold.spec.ts.AGENTS.md` |
 | `pin-does-not-resurrect-archived.spec.ts` | → `pin-does-not-resurrect-archived.spec.ts.AGENTS.md` |
 | `asciidoc-preview.spec.ts` | → `asciidoc-preview.spec.ts.AGENTS.md` |
@@ -113,7 +115,7 @@ One row per file.
 | `browser-relay.spec.ts` | → `browser-relay.spec.ts.AGENTS.md` |
 | `bus-client-goal-plugin-action.spec.ts` | → `bus-client-goal-plugin-action.spec.ts.AGENTS.md` |
 | `chat-attachment-two-phase.spec.ts` | → `chat-attachment-two-phase.spec.ts.AGENTS.md` |
-| `chat-image-only-send.spec.ts` | #1136: directory home still needs text… → see `chat-image-only-send.spec.ts.AGENTS.md` |
+| `chat-image-only-send.spec.ts` | → `chat-image-only-send.spec.ts.AGENTS.md` |
 | `chat-pane-below-floor-allocation.spec.ts` | → `chat-pane-below-floor-allocation.spec.ts.AGENTS.md` |
 | `chat-render-fx.spec.ts` | → `chat-render-fx.spec.ts.AGENTS.md` |
 | `chat-render-perf.spec.ts` | → `chat-render-perf.spec.ts.AGENTS.md` |
@@ -327,7 +329,7 @@ One row per file.
 | `tool-output-links.spec.ts` | → `tool-output-links.spec.ts.AGENTS.md` |
 | `tool-output-selection.spec.ts` | → `tool-output-selection.spec.ts.AGENTS.md` |
 | `trust-mode-pair.spec.ts` | → `trust-mode-pair.spec.ts.AGENTS.md` |
-| `trusted-types-budget.spec.ts` | F3: report-mode budget over core routes… → see `trusted-types-budget.spec.ts.AGENTS.md` |
+| `trusted-types-budget.spec.ts` | → `trusted-types-budget.spec.ts.AGENTS.md` |
 | `trusted-types-config.spec.ts` | → `trusted-types-config.spec.ts.AGENTS.md` |
 | `trusted-types-enforce.spec.ts` | X6… → see `trusted-types-enforce.spec.ts.AGENTS.md` |
 | `trusted-types-perf.spec.ts` | → `trusted-types-perf.spec.ts.AGENTS.md` |

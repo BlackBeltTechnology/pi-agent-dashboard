@@ -54,5 +54,8 @@
   ],
   "scripts": {
     "test": "vitest run"
+  },
+  "devDependencies": {
+    "@blackbelt-technology/pi-dashboard-shared": "^0.12.1"
   }
 }
