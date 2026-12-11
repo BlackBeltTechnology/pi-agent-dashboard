@@ -4,5 +4,4 @@ blocked_by: []
 not_blocked_by: []
 # Changes that are related but impose no order.
 related:
-  - change: lazy-load-route-views-and-previews
-    reason: Both reduce initial client bundle transfer and parse cost.
+  - lazy-load-route-views-and-previews  # Both reduce initial client bundle transfer and parse cost.
