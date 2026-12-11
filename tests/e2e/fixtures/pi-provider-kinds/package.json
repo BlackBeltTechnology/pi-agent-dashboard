@@ -1,0 +1,7 @@
+{
+  "name": "e2e-pi-provider-kinds",
+  "version": "1.0.0",
+  "description": "E2E fixture: a pi package registering one provider per registration kind (package-provider-setup test plan K1-K18; dead base URLs, no network).",
+  "keywords": ["pi-package"],
+  "pi": { "extensions": ["./extension.js"] }
+}

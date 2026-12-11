@@ -50,8 +50,8 @@ export function useProvidersReady(): ProvidersReadyState {
       .then((res) => (res.ok ? res.json() : null))
       .catch(() => null);
 
-    // 3. `/api/package-providers` — package providers holding a stored credential.
-    // See change: package-registered-provider-loading (task 8.16).
+    // 3. `/api/package-providers` — package providers that are set up (`setUp`, not merely a stored credential).
+    // See change: package-registered-provider-loading (task 8.16); package-provider-setup (D4).
     const packageP = fetch(`${base}/api/package-providers`)
       .then((res) => (res.ok ? res.json() : null))
       .catch(() => null);
@@ -73,8 +73,8 @@ export function useProvidersReady(): ProvidersReadyState {
           ).length;
         }
         if (Array.isArray(packageData?.providers)) {
-          count += (packageData.providers as Array<{ storedCredential?: boolean }>).filter(
-            (p) => p?.storedCredential === true,
+          count += (packageData.providers as Array<{ setUp?: boolean }>).filter(
+            (p) => p?.setUp === true,
           ).length;
         }
         const anthropicAuthenticated = Array.isArray(authStatusData)

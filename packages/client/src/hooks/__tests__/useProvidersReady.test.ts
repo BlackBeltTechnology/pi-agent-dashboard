@@ -14,7 +14,7 @@ function mockFetch(opts: {
   authStatus?: Array<{ authenticated: boolean }>;
   providersFails?: boolean;
   authStatusFails?: boolean;
-  packageProviders?: Array<{ id: string; storedCredential: boolean }>;
+  packageProviders?: Array<{ id: string; storedCredential: boolean; setUp?: boolean }>;
 }) {
   return vi.fn().mockImplementation((url: string) => {
     if (url.includes("/api/provider-auth/status")) {
@@ -94,9 +94,9 @@ describe("useProvidersReady", () => {
     expect(result.current.ready).toBe(true);
   });
 
-  it("counts package providers holding a stored credential (task 8.16)", async () => {
+  it("counts package providers that are set up (task 8.16; package-provider-setup: setUp, not storedCredential)", async () => {
     global.fetch = mockFetch({
-      packageProviders: [{ id: "acme-llm", storedCredential: true }, { id: "b", storedCredential: false }],
+      packageProviders: [{ id: "acme-llm", storedCredential: true, setUp: true }, { id: "b", storedCredential: false, setUp: false }],
     }) as any;
     const { result } = renderHook(() => useProvidersReady());
     await waitFor(() => expect(result.current.loading).toBe(false));
@@ -104,11 +104,25 @@ describe("useProvidersReady", () => {
     expect(result.current.count).toBe(1);
   });
 
-  it("is not ready when the package provider has no stored credential", async () => {
-    global.fetch = mockFetch({ packageProviders: [{ id: "acme-llm", storedCredential: false }] }) as any;
+  it("is not ready when the package provider is not set up", async () => {
+    global.fetch = mockFetch({ packageProviders: [{ id: "acme-llm", storedCredential: false, setUp: false }] }) as any;
     const { result } = renderHook(() => useProvidersReady());
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.ready).toBe(false);
+  });
+
+  it("#E51 package rows count per setUp: stored+setUp true, stored+not set up false, host-set+setUp true", async () => {
+    const ready = async (row: { storedCredential: boolean; setUp: boolean }) => {
+      global.fetch = mockFetch({ packageProviders: [{ id: "p", ...row }] }) as any;
+      const { result, unmount } = renderHook(() => useProvidersReady());
+      await waitFor(() => expect(result.current.loading).toBe(false));
+      const out = { ready: result.current.ready, count: result.current.count };
+      unmount();
+      return out;
+    };
+    expect(await ready({ storedCredential: true, setUp: true })).toEqual({ ready: true, count: 1 });
+    expect(await ready({ storedCredential: true, setUp: false })).toEqual({ ready: false, count: 0 });
+    expect(await ready({ storedCredential: false, setUp: true })).toEqual({ ready: true, count: 1 });
   });
 
   it("returns ready=false when neither source has credentials", async () => {

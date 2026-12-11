@@ -30,6 +30,7 @@ import { SearchableSelectDialog, type SelectOption } from "../primitives/Searcha
 import { OAuthFlowView } from "./OAuthFlowView.js";
 import { PaneShell } from "./PaneShell.js";
 import { type ApiKeySaveBody, type ApiKeySaveFailure, type EnvDraft, KeyCheckFailedNotice, ProviderEnvFields } from "./ProviderEnvFields.js";
+import { type PackageAuthRow, isPackageRow } from "./package-provider-rows.js";
 import { derivePillView, ProviderHealthPill } from "./ProviderHealthPill.js";
 
 /** API types a custom endpoint can speak (moved from the deleted LlmProviderCard). */
@@ -85,6 +86,10 @@ export function buildPickerEntries(statuses: ProviderAuthStatus[]): PickerEntry[
   return statuses
     .filter((row) => !isConfiguredRow(row))
     .map((row) => {
+      // A package twin row carries its own verdict (the stored credential type), so a not-set-up provider's rows
+      // stay listed. See change: package-provider-setup (D3).
+      const packageReason = (row as PackageAuthRow).suppressedReason;
+      if (packageReason) return { row, suppressed: true, reason: packageReason };
       if (row.flowType === "api_key") {
         const siblingId = row.id.replace(/-api$/, "");
         const sibling = siblingId !== row.id ? byId.get(siblingId) : undefined;
@@ -142,6 +147,8 @@ interface Props {
   /** Returns the inline failure, or null on success. */
   onSaveApiKey: (id: string, body: ApiKeySaveBody) => Promise<ApiKeySaveFailure | null>;
   onSaveCustomEndpoint: (input: CustomEndpointInput) => Promise<string | null>;
+  /** Package provider setup: the picker lists only the given rows, without the pinned Custom endpoint entry. */
+  hideCustomEndpoint?: boolean;
 }
 
 export function ProviderAddDialog({
@@ -155,6 +162,7 @@ export function ProviderAddDialog({
   onCancelFlow,
   onSaveApiKey,
   onSaveCustomEndpoint,
+  hideCustomEndpoint,
 }: Props) {
   if (providerId === undefined) return null;
   const selected = providerId !== null ? statuses.find((s) => s.id === providerId) ?? null : null;
@@ -174,7 +182,7 @@ export function ProviderAddDialog({
           onSaveApiKey={onSaveApiKey}
         />
       ) : (
-        <ProviderPicker statuses={statuses} onClose={onClose} onSelect={(id) => onSelectProvider(id)} />
+        <ProviderPicker statuses={statuses} hideCustomEndpoint={hideCustomEndpoint} onClose={onClose} onSelect={(id) => onSelectProvider(id)} />
       )}
     </div>
   );
@@ -182,8 +190,9 @@ export function ProviderAddDialog({
 
 // ── Picker ───────────────────────────────────────────────────────────────────
 
-function ProviderPicker({ statuses, onClose, onSelect }: {
+function ProviderPicker({ statuses, hideCustomEndpoint, onClose, onSelect }: {
   statuses: ProviderAuthStatus[];
+  hideCustomEndpoint?: boolean;
   onClose: () => void;
   onSelect: (id: string) => void;
 }) {
@@ -208,7 +217,7 @@ function ProviderPicker({ statuses, onClose, onSelect }: {
     disabledReason: e.reason,
   }));
   // The pinned entry is offered with or without a catalogue, under any search.
-  options.push({
+  if (!hideCustomEndpoint) options.push({
     value: CUSTOM_ENDPOINT_ID,
     label: i18nT("providers.customEndpointEntry", undefined, "Custom endpoint…"),
     description: i18nT("providers.customEndpointSubtitle", undefined, "Any OpenAI- or Anthropic-compatible base URL"),
@@ -238,7 +247,8 @@ function ProviderPane({ provider, flows, onClose, onBack, onStartFlow, onSendInp
   onCancelFlow: (id: string, flowId: string) => void;
   onSaveApiKey: (id: string, body: ApiKeySaveBody) => Promise<ApiKeySaveFailure | null>;
 }) {
-  if (provider.flowType === "api_key") {
+  // An API-key row whose provider asks its own questions runs in the sign-in pane (it still reads "API key").
+  if (provider.flowType === "api_key" && (provider as PackageAuthRow).packageForm !== "prompts") {
     return <ApiKeyPane provider={provider} onClose={onClose} onBack={onBack} onSave={onSaveApiKey} />;
   }
   return (
@@ -271,7 +281,8 @@ function ApiKeyPane({ provider, onClose, onBack, onSave }: {
     mounted.current = true;
     return () => { mounted.current = false; };
   }, []);
-  const catalogued = catalogEntry(provider.id) !== undefined;
+  const pkg = isPackageRow(provider) && !provider.pkg.generic ? provider.pkg : undefined;
+  const catalogued = !pkg && catalogEntry(provider.id) !== undefined;
 
   const submit = async () => {
     if (!draft) return;
@@ -302,7 +313,8 @@ function ApiKeyPane({ provider, onClose, onBack, onSave }: {
       }
     >
       <ProviderEnvFields
-        providerId={provider.id}
+        providerId={pkg?.entryId ?? provider.id}
+        packageEnv={pkg ? { mode: "key", inputs: pkg.inputs } : undefined}
         refusal={refusal}
         onChange={(d) => { setDraft(d); setKeyRequired(false); setFailure(null); }}
       />
@@ -311,7 +323,7 @@ function ApiKeyPane({ provider, onClose, onBack, onSave }: {
           {i18nT("providers.keyRequired", undefined, "An API key is required.")}
         </div>
       )}
-      {!catalogued && provider.envVar && (
+      {!catalogued && !pkg && provider.envVar && (
         <div className="mt-2 text-[11px] text-[var(--text-muted)]">
           {i18nT(
             "providers.envVarHint",
@@ -377,7 +389,9 @@ function SignInPane({ provider, flow, onBack, onClose, onStart, onSendInput, onC
       {!flow && (
         <>
           <p className="text-xs text-[var(--text-secondary)]">
-            {i18nT("providers.authCodePaneBody", undefined, "A browser window will open to complete the sign-in. This dialog can be closed — the sign-in finishes in the background.")}
+            {(provider as PackageAuthRow).packageForm === "prompts"
+              ? i18nT("providers.packagePromptsBody", { name: provider.name }, `Answer a few questions to set up ${provider.name}. Keep this dialog open while you answer the questions.`)
+              : i18nT("providers.authCodePaneBody", undefined, "A browser window will open to complete the sign-in. This dialog can be closed — the sign-in finishes in the background.")}
           </p>
           <button type="button" data-testid="dialog-sign-in" onClick={() => onStart()}
             className="mt-3 px-3 py-1.5 text-xs rounded bg-blue-600 hover:bg-blue-500 text-white font-medium">

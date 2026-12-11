@@ -40,6 +40,25 @@ export interface PackageProviderAuthMethod {
   kind: PackageProviderAuthKind;
   /** Display name (`Acme`, `API key`). */
   name: string;
+  /**
+   * `api_key` only. `key`: pi built the login from the registration (it asks for the key; variables are
+   * saved with it). `prompts`: a login the provider wrote, which asks its own questions.
+   * See change: package-provider-setup (D4).
+   */
+  form?: "key" | "prompts";
+}
+
+/** Where a registration references a variable (`$NAME` / `${NAME}`). */
+export type PackageProviderInputSource = "key" | "header" | "modelHeader";
+
+/** A variable a package provider's registration references. See change: package-provider-setup (D1). */
+export interface PackageProviderInput {
+  name: string;
+  from: PackageProviderInputSource;
+  /** Key variable: set in the server env or a key is stored. Other variables: server env or the stored credential's `env`. */
+  set: boolean;
+  /** The name is reserved: it cannot be stored as a provider variable (set it on the host). */
+  reserved: boolean;
 }
 
 export interface PackageProviderModel {
@@ -85,7 +104,57 @@ export interface PackageProviderEntry {
   hasOAuth?: boolean;
   /** True when the provider implements `refreshModels`. */
   canRefresh?: boolean;
+  /** Variables the registration references (global entries without a warning). See change: package-provider-setup (D1). */
+  inputs?: PackageProviderInput[];
+  /**
+   * Set up: global — pi's auth check passes and every header / model-header input is set; session — the
+   * session counts it configured. Absent on entries with a warning. See change: package-provider-setup (D4).
+   */
+  setUp?: boolean;
 }
+
+/**
+ * `GET /api/package-providers/:id/registration` — allowlisted, masked view of what the package registered.
+ * Key / header values: a single `$NAME` reference as given, anything else the mask marker; functions `"ƒ"`.
+ * See change: package-provider-setup (D5).
+ */
+export interface PackageProviderRegistrationView {
+  id: string;
+  name?: string;
+  baseUrl?: string;
+  api?: string;
+  apiKey?: string;
+  authHeader?: boolean;
+  headers?: Record<string, string>;
+  auth?: { oauth?: { name?: string; login: boolean }; apiKey?: { name?: string; login: boolean } };
+  oauth?: Record<string, string>;
+  [field: string]: unknown;
+}
+
+/**
+ * `GET /api/package-providers/:id/credential` — the stored credential, masked: `key` and every `env`
+ * value are the mask marker; an OAuth credential carries no token. `{}` when nothing is stored.
+ */
+export interface PackageProviderCredentialView {
+  type?: PackageProviderAuthKind;
+  key?: string;
+  env?: Record<string, string>;
+}
+
+/**
+ * `PUT /api/package-providers/:id/credential` body. `key`: string = replace (the mask marker keeps the
+ * stored key), `null` = remove, absent = keep. `env.set` values equal to the mask marker keep the stored value.
+ */
+export interface PackageProviderCredentialPatch {
+  key?: string | null;
+  env?: { set?: Record<string, string>; remove?: string[] };
+}
+
+/** Refusal codes of the package credential route (besides the generic `provider_auth.env_*` ones). */
+export const PACKAGE_KEY_REQUIRED = "provider_auth.package_key_required";
+export const PACKAGE_NO_CREDENTIAL = "provider_auth.package_no_credential";
+/** A variable named like the key's own variable (`$NAME` of the key): pi reads the key only from the stored key. */
+export const PACKAGE_KEY_VARIABLE = "provider_auth.package_key_variable";
 
 export interface PackageLoadFailure {
   /** Package source / group label. */

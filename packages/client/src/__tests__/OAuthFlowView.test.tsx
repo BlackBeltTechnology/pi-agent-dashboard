@@ -121,3 +121,122 @@ describe("OAuthFlowView — secret, instructions, links (F13, X11; settings-fixe
     expect(container.querySelector("b")).toBeNull();
   });
 });
+
+/** See change: package-provider-setup (D6, D7). */
+describe("OAuthFlowView — questions do not spin (package-provider-setup)", () => {
+  const prompts: Array<[string, Partial<FlowStatus>]> = [
+    ["text", { pending: { kind: "text", message: "Server URL" } }],
+    ["secret", { pending: { kind: "secret", message: "API key" } }],
+    ["manual_code", { pending: { kind: "manual_code", message: "Paste the code" } }],
+    ["select", { pending: { kind: "select", message: "Region", options: [{ id: "eu", label: "Europe" }] } }],
+  ];
+
+  it("#F16 prompts: field/options + Continue + Cancel, no spinner, no 'Waiting for authorization…'", () => {
+    for (const [kind, over] of prompts) {
+      const { container } = renderStatus(over);
+      expect(screen.getByTestId("dialog-flow-waiting"), kind).toBeTruthy();
+      expect(screen.getByTestId("dialog-cancel"), kind).toBeTruthy();
+      if (kind === "select") expect(screen.getByTestId("dialog-option-eu")).toBeTruthy();
+      else {
+        expect(screen.getByTestId("dialog-input-field")).toBeTruthy();
+        expect(screen.getByTestId("dialog-input-submit").textContent).toBe("Continue");
+      }
+      expect(screen.queryByTestId("dialog-flow-status"), kind).toBeNull();
+      expect(container.querySelector(".animate-spin"), kind).toBeNull();
+      expect(container.textContent).not.toContain("Waiting for authorization");
+      cleanup();
+    }
+  });
+
+  it("#F16 authUrl only, device_code and progress: one status line with a spinner; info: no spinner", () => {
+    let r = renderStatus({ authUrl: "https://a.example/auth" });
+    expect(screen.getAllByTestId("dialog-flow-status")).toHaveLength(1);
+    expect(r.container.querySelector(".animate-spin")).toBeTruthy();
+    expect(screen.getByTestId("dialog-flow-waiting")).toBeTruthy();
+    cleanup();
+    r = renderStatus({ pending: { kind: "device_code", userCode: "WDJB", verificationUri: "https://a.example/d", expiresInSeconds: 900 } });
+    expect(screen.getAllByTestId("dialog-flow-status")).toHaveLength(1);
+    expect(r.container.querySelector(".animate-spin")).toBeTruthy();
+    cleanup();
+    r = renderStatus({ message: "Checking the organisation…", messageKind: "progress" });
+    expect(screen.getByTestId("dialog-flow-status").textContent).toContain("Checking the organisation…");
+    expect(r.container.querySelector(".animate-spin")).toBeTruthy();
+    cleanup();
+    r = renderStatus({ message: "You need a key first.", messageKind: "info", links: [{ url: "https://a.example/keys", label: "Create a key" }] });
+    expect(screen.getByText("You need a key first.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Create a key" })).toBeTruthy();
+    expect(screen.getByTestId("dialog-flow-waiting")).toBeTruthy();
+    expect(r.container.querySelector(".animate-spin")).toBeNull();
+    expect(screen.queryByTestId("dialog-flow-status")).toBeNull();
+  });
+
+  it("#F17 optional text prompt: hint shown, Continue with an empty field posts '' once", async () => {
+    const onSendInput = vi.fn(async () => {});
+    render(
+      <OAuthFlowView
+        flow={{ phase: "waiting", status: { flowId: "f1", provider: "p", status: "pending", pending: { kind: "text", message: "Organisation", optional: true } } }}
+        onSendInput={onSendInput}
+        onCancel={() => {}}
+      />,
+    );
+    expect(screen.getByText("Optional. Leave empty to skip.")).toBeTruthy();
+    const btn = screen.getByTestId("dialog-input-submit") as HTMLButtonElement;
+    expect(btn.disabled).toBe(false);
+    fireEvent.click(btn);
+    await waitFor(() => expect(onSendInput).toHaveBeenCalledTimes(1));
+    expect(onSendInput).toHaveBeenCalledWith("f1", "");
+  });
+
+  it("#F18 required text prompt: Continue is disabled when empty and nothing is sent", () => {
+    const onSendInput = vi.fn(async () => {});
+    render(
+      <OAuthFlowView
+        flow={{ phase: "waiting", status: { flowId: "f1", provider: "p", status: "pending", pending: { kind: "text", message: "Server" } } }}
+        onSendInput={onSendInput}
+        onCancel={() => {}}
+      />,
+    );
+    const btn = screen.getByTestId("dialog-input-submit") as HTMLButtonElement;
+    expect(btn.disabled).toBe(true);
+    fireEvent.click(btn);
+    fireEvent.keyDown(screen.getByTestId("dialog-input-field"), { key: "Enter" });
+    expect(onSendInput).not.toHaveBeenCalled();
+    expect(screen.queryByText("Optional. Leave empty to skip.")).toBeNull();
+  });
+
+  it("#F19 a message without messageKind, via ui:oauth-flow, is a progress status line with a spinner", () => {
+    const { container } = render(
+      withUiPrimitiveProvider(
+        { "ui:oauth-flow": OAuthFlowView },
+        <PluginSlot
+          flow={{ phase: "waiting", status: { flowId: "f1", provider: "plugin:demo:k", status: "pending", message: "Working" } }}
+          onSendInput={async () => {}}
+          onCancel={() => {}}
+        />,
+      ),
+    );
+    expect(screen.getByTestId("dialog-flow-status").textContent).toContain("Working");
+    expect(container.querySelector(".animate-spin")).toBeTruthy();
+  });
+
+  it("#F16 (review) device code with a progress message: the single status line shows the message", () => {
+    const { container } = renderStatus({
+      pending: { kind: "device_code", userCode: "WDJB", verificationUri: "https://a.example/d", expiresInSeconds: 900 },
+      message: "Polling for approval…", messageKind: "progress",
+    });
+    expect(screen.getAllByTestId("dialog-flow-status")).toHaveLength(1);
+    expect(screen.getByTestId("dialog-flow-status").textContent).toContain("Polling for approval…");
+    expect(screen.getByTestId("dialog-flow-status").textContent).not.toContain("Waiting for authorization");
+    expect(container.querySelectorAll(".animate-spin")).toHaveLength(1);
+  });
+
+  it("#F16 (review) authUrl + info message: no spinner line; the info is a polite live region", () => {
+    const { container } = renderStatus({ authUrl: "https://a.example/auth", message: "Sign in as admin.", messageKind: "info" });
+    expect(screen.queryByTestId("dialog-flow-status")).toBeNull();
+    expect(container.querySelector(".animate-spin")).toBeNull();
+    const info = screen.getByTestId("dialog-flow-info");
+    expect(info.textContent).toBe("Sign in as admin.");
+    expect(info.getAttribute("role")).toBe("status");
+    expect(info.getAttribute("aria-live")).toBe("polite");
+  });
+});

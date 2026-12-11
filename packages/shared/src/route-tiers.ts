@@ -297,6 +297,12 @@ export const ROUTE_TIERS: readonly RouteTierEntry[] = [
   { method: "POST", path: "/api/package-providers/refresh", tier: "operate" },
   // Same tier as PUT /api/provider-auth/api-key (credential-writing). See change: settings-fixes-r2 (D14).
   { method: "POST", path: "/api/package-providers/:id/sign-in", tier: "operate" },
+  // Registration view: tier of GET /api/package-providers; credential verbs: tier of PUT /api/provider-auth/api-key.
+  // See change: package-provider-setup (D2, D5).
+  { method: "GET", path: "/api/package-providers/:id/registration", tier: "operate" },
+  { method: "GET", path: "/api/package-providers/:id/credential", tier: "operate" },
+  { method: "PUT", path: "/api/package-providers/:id/credential", tier: "operate" },
+  { method: "DELETE", path: "/api/package-providers/:id/credential", tier: "operate" },
   { method: "GET", path: "/api/providers", tier: "observe" },
   // See change: add-provider-advanced-settings (masked block; operate: it reveals header/URL structure).
   { method: "GET", path: "/api/provider-overrides/:provider", tier: "operate" },

@@ -9,7 +9,8 @@ import { gotoDashboard, installFrameInjector, openProvidersSettings, providerSta
  * `GET /api/package-providers` is staged with `page.route` and served from a mutable list, so a
  * scenario flips server state and then pushes the `package_providers_changed` frame into the page's
  * shell WebSocket (`installFrameInjector`) — what the real server broadcasts. The section, the
- * Details dialog and the Settings shell run for real. The server halves are L1.
+ * setup dialog and the Settings shell run for real. The server halves are L1.
+ * The read-only Details dialog was replaced by Needs setup / Edit (change: package-provider-setup).
  */
 
 const models = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `model-${i + 1}`, name: `Model ${i + 1}` }));
@@ -27,6 +28,7 @@ function acme(patch: Partial<PackageProviderEntry> = {}): PackageProviderEntry {
     lastGoodAt: "2026-01-01T10:42:00.000Z",
     storedCredential: false,
     canRefresh: true,
+    setUp: true,
     ...patch,
   };
 }
@@ -40,6 +42,7 @@ function folderProvider(): PackageProviderEntry {
     models: models(3),
     keySource: "ACME_KEY",
     storedCredential: false,
+    setUp: true,
   };
 }
 
@@ -115,61 +118,39 @@ test.describe("package-registered-provider-loading — Providers page (L3)", () 
     await expect(page.getByTestId("package-providers-timeout")).toContainText("npm:@slow/pkg");
   });
 
-  // ── F3 — read-only Details ────────────────────────────────────────────────
-  test("F3: Details lists every model, never a key; Sign out for stored; Add key PUTs; /login hint without sign-in", async ({ page }) => {
-    const statusPuts: unknown[] = [];
-    let signedOut = false;
+  // ── F3 — not set up: Needs setup opens the built-in dialog (package-provider-setup D3) ──
+  test("F3: a not-set-up row shows Not set up + Needs setup; the API-key pane saves through the package credential route", async ({ page }) => {
+    const puts: Array<{ url: string; body: unknown }> = [];
     routeProviderData(page, { statuses: [] });
     routePackages(
       page,
       list([
-        acme({ id: "env-llm", displayName: "Env LLM" }),
-        acme({ id: "stored-llm", displayName: "Stored LLM", keySource: "stored credential", storedCredential: true, hasOAuth: true }),
-        acme({ id: "keyless-llm", displayName: "Keyless LLM", keySource: "none" }),
-        acme({ id: "oauth-llm", displayName: "OAuth LLM", keySource: "none", hasOAuth: true }),
+        acme({
+          id: "env-llm",
+          displayName: "Env LLM",
+          setUp: false,
+          canRefresh: false,
+          inputs: [{ name: "ACME_API_KEY", from: "key", set: false, reserved: false }],
+          authMethods: [{ kind: "api_key", name: "API key", form: "key" }],
+        }),
       ]),
     );
-    await page.route("**/api/provider-auth/api-key", (route) => {
-      statusPuts.push({ method: route.request().method(), body: route.request().postDataJSON() });
-      return route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
-    });
-    await page.route("**/api/provider-auth/stored-llm", (route) => {
-      if (route.request().method() !== "DELETE") return route.fallback();
-      signedOut = true;
-      return route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
+    await page.route("**/api/package-providers/env-llm/credential", (route) => {
+      puts.push({ url: route.request().url(), body: route.request().postDataJSON() });
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true }) });
     });
     await openProvidersSettings(page);
 
-    // Env-keyed: every model, the env var name, no Save, no literal key.
-    await pkgRow(page, "env-llm").getByTestId("package-provider-details").click();
-    const dialog = page.getByTestId("package-provider-dialog");
-    await expect(dialog.getByTestId("package-provider-models").locator("tbody tr")).toHaveCount(12);
-    await expect(dialog.getByTestId("package-provider-facts")).toContainText("ACME_API_KEY");
-    await expect(page.getByRole("button", { name: /^save/i })).toHaveCount(0);
-    await expect(dialog.getByTestId("package-provider-key-input")).toHaveCount(0);
-    await page.getByTestId("pane-back").click();
-
-    // Stored OAuth: Sign out, /login hint, no sign-in button.
-    await pkgRow(page, "stored-llm").getByTestId("package-provider-details").click();
-    await expect(page.getByTestId("package-provider-login-hint")).toContainText("/login stored-llm");
-    await expect(page.getByRole("button", { name: /sign in/i })).toHaveCount(0);
-    await page.getByTestId("package-provider-remove-credential").click();
-    await expect.poll(() => signedOut).toBe(true);
-    await page.getByTestId("pane-back").click().catch(() => undefined);
-
-    // Keyless: Add key sends the PUT; the literal key only travels in the request.
-    await pkgRow(page, "keyless-llm").getByTestId("package-provider-details").click();
-    await page.getByTestId("package-provider-key-input").fill("sk-secret");
-    await page.getByTestId("package-provider-add-key-button").click();
-    await expect.poll(() => statusPuts.length).toBe(1);
-    expect(statusPuts[0]).toEqual({ method: "PUT", body: { provider: "keyless-llm", key: "sk-secret" } });
-    await expect(page.getByTestId("package-provider-key-input")).toHaveValue("");
-    await page.getByTestId("pane-back").click();
-
-    // OAuth-capable without a credential: hint, no sign-in button.
-    await pkgRow(page, "oauth-llm").getByTestId("package-provider-details").click();
-    await expect(page.getByTestId("package-provider-login-hint")).toContainText("/login oauth-llm");
-    await expect(page.getByRole("button", { name: /sign in/i })).toHaveCount(0);
+    const row = pkgRow(page, "env-llm");
+    await expect(row.getByTestId("package-provider-pill")).toContainText("Not set up");
+    await expect(row.getByTestId("package-provider-needs")).toContainText("ACME_API_KEY");
+    await expect(row.getByTestId("package-provider-refresh")).toHaveCount(0);
+    await row.getByTestId("package-provider-needs-setup").click();
+    // Single method: its API-key pane opens directly.
+    await page.getByTestId("env-api-key").fill("sk-secret");
+    await page.getByTestId("dialog-submit").click();
+    await expect.poll(() => puts.length).toBe(1);
+    expect(puts[0].body).toEqual({ key: "sk-secret" });
   });
 
   // ── F4 — Refresh models ───────────────────────────────────────────────────
@@ -198,8 +179,6 @@ test.describe("package-registered-provider-loading — Providers page (L3)", () 
     frames.send(changed());
     await expect(row.getByTestId("package-provider-pill")).toContainText("Refresh failed");
     await expect(row.getByTestId("package-provider-refresh-error")).toContainText("401 from 127.0.0.1:8480");
-    await row.getByTestId("package-provider-details").click();
-    await expect(page.getByTestId("package-provider-models").locator("tbody tr")).toHaveCount(14);
   });
 
   // ── F5 — name_taken / command_value ───────────────────────────────────────
@@ -271,7 +250,8 @@ test.describe("package-registered-provider-loading — landing page (L3)", () =>
   /** The start page with no folders, so only the provider step can count as done. */
   async function stubLanding(page: Page, storedCredential: boolean) {
     routeProviderData(page, { statuses: [] });
-    routePackages(page, list([acme({ keySource: storedCredential ? "stored credential" : "none", storedCredential })]));
+    // Readiness counts `setUp` (package-provider-setup D3), not the stored credential alone.
+    routePackages(page, list([acme({ keySource: storedCredential ? "stored credential" : "none", storedCredential, setUp: storedCredential })]));
     await page.route("**/api/models*", (route) =>
       route.fulfill({
         status: 200,

@@ -5,3 +5,5 @@ Polls `/api/providers` + `/api/provider-auth/status`, returns `ProvidersReadySta
 Additive `anthropicAuthenticated: boolean | null` from `/api/provider-auth/status` (`id==="anthropic"`); `null` when the read failed or was non-array. Feeds `usePeerAutoInstallReset` (reset only on true→false between successful reads) and Landing's peer-state gate. See change: streamline-first-run.
 
 Also reads `GET /api/package-providers`; entries with `storedCredential: true` add to `count`. See change: package-registered-provider-loading.
+
+Package providers count when `setUp === true` (not `storedCredential`). See change: package-provider-setup.

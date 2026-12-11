@@ -19,3 +19,4 @@ Known-servers types carry `routes`, `scheme?`, `fingerprint?`; `RemoveKnownServe
 See change: add-spawn-model-choice. `SpawnSessionRequest` gains `model?`, `thinkingLevel?`, `initialPrompt?` (also MCP `spawn_session` input); `RestSpawnSessionRequest = SpawnSessionRequest & {attachProposal?}` (REST only).
 
 `ProviderKeyCheck.state` gains `not_checked` (key check skipped for a non-Vertex `baseUrl`). See change: add-provider-advanced-settings.
+- `OAuthFlowPending` text kind `optional?: true`; `OAuthFlowStatus.messageKind?` (`progress` | `info`, absent = progress). See change: package-provider-setup (D7).

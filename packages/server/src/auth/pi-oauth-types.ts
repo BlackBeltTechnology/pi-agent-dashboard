@@ -35,7 +35,8 @@ interface LoginSelectOption {
  * `signal`, which cancels the whole login.
  */
 export type LoginPrompt = { signal?: AbortSignal } & (
-  | { type: "text"; message: string; placeholder?: string }
+  /** `allowEmpty`: pi's legacy `onPrompt` spreads it through; an empty answer may be sent. See change: package-provider-setup (D7). */
+  | { type: "text"; message: string; placeholder?: string; allowEmpty?: boolean }
   | { type: "secret"; message: string; placeholder?: string }
   | { type: "select"; message: string; options: readonly LoginSelectOption[] }
   | { type: "manual_code"; message: string; placeholder?: string }

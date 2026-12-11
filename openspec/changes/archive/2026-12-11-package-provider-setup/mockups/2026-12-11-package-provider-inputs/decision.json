@@ -1,0 +1,6 @@
+{
+  "status": "accepted",
+  "by": "agent",
+  "note": "User approved 2026-12-11: reuse real ProviderAddDialog (twin rows) + ProviderEnvFields + JsonPane; list all package providers with Needs setup; shared OAuthFlowView spinner fix; scope env vars + login prompts, no overrides.",
+  "at": "2026-12-11T10:24:59.333Z"
+}
