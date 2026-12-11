@@ -836,6 +836,22 @@ describe("os-pool job key (E10)", () => {
     expect(() => assignedFor({}, "unit-macos")).toThrow(/unknown job key/);
   });
 
+  it("a required OS pool (unenumerated or data error) whose scan found nothing fails instead of reading green", () => {
+    expect(() => assignment({ enumerated: false, osPool: [] }, "os-pool")).toThrow(/os-pool/);
+    expect(() => assignment({ enumerated: true, osPoolForced: true, osPool: [] }, "os-pool")).toThrow(/os-pool/);
+    expect(assignment({ enumerated: true, osPool: [] }, "os-pool")).toEqual({ files: [], empty: true, enumerated: true });
+  });
+
+  it("the unenumerated --shard fallback still holds env-gated files in its report to the strict rule", () => {
+    const RB = "packages/blender/src/__tests__/real-binary.test.ts";
+    const sel = { enumerated: false, shards: [[], [], [], []] };
+    const skipped = verifyCli(sel, "unit-1", (d) => [{ name: path.join(d, RB), assertionResults: [{ status: "skipped" }] }]);
+    expect(skipped.status).toBe(1);
+    expect(skipped.out).toContain("real-binary.test.ts");
+    const plain = verifyCli(sel, "unit-1", (d) => [{ name: path.join(d, "a.test.ts"), assertionResults: [{ status: "skipped" }] }]);
+    expect(plain.status).toBe(0);
+  });
+
   it("an unenumerated os-pool selection is still checked file by file (no fallback branch)", () => {
     const real = "packages/blender/src/__tests__/jobs.test.ts";
     const sel = { enumerated: false, osPool: [real], shards: [[], [], [], []] };

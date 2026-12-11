@@ -22,6 +22,11 @@ export function assignment(selection, jobKey) {
   const scanned = jobKey === "ci-scenarios" || jobKey === "budget" || jobKey === "os-pool";
   if (selection.enumerated === false && !scanned) return { files: [], empty: false, enumerated: false };
   const files = assignedFor(selection, jobKey);
+  // A required OS pool (unenumerated or unreadable data) whose filename scan found nothing must fail, never read
+  // as an empty, green pool job (change: pool-satellite-ci-jobs).
+  if (jobKey === "os-pool" && files.length === 0 && (selection.enumerated === false || selection.osPoolForced === true)) {
+    throw new Error("os-pool: the OS pool is required (selection unenumerated or data unreadable) but its filename scan found no files");
+  }
   return { files, empty: files.length === 0, enumerated: true };
 }
 

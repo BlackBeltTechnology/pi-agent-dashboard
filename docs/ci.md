@@ -68,14 +68,18 @@ Wrapper files (vitest, run in unit shards):
 - `packages/document-converter/src/__tests__/pytest-engine.test.ts` — inline `--with python-docx pypandoc Pillow PyYAML`.
 - `packages/omni-embed/src/__tests__/pytest-quick-tier.test.ts` — `requirements-core.txt`.
 
-Each wrapper calls shared helper D2. Command: `uv run --no-project --python 3.14 --with pytest … pytest -q -rs <abs tests dir> --ignore=<abs deep path>`, cwd repo root, 10 min per-test timeout.
+Each wrapper calls shared helper D2. Command: `uv run --no-project --python 3.14 --with pytest … pytest -q -rs -p no:cacheprovider <abs tests dir> --ignore=<abs deep path>`, cwd repo root, env `PYTHONDONTWRITEBYTECODE=1`.
+- Timeout: uv `SIGKILL`ed at run timeout (default 10 min − 15 s). No pytest child outlives the vitest test.
 Build paths with `path.join(pkgRoot, …)`. Never `../` string literals: `decide.mjs extractLocations` strips leading `../`, which turns `"../../tests"` into root `tests/`.
-`--no-project` keeps `omni-embed` `pyproject.toml`/`uv.lock` out of play. Nothing written to tree.
+Nothing written to tree, by three guards:
+- `--no-project`: package `pyproject.toml` / `uv.lock` (`omni-embed`) not read.
+- `-p no:cacheprovider`: no `.pytest_cache`.
+- `PYTHONDONTWRITEBYTECODE=1`: no `__pycache__`.
 
 ### D2 — Shared helper
 
 `packages/shared/src/test-support/run-pytest.ts`. Not under `scripts/test-selection/` (global input → full run on every edit).
-- Checks `uv`, ffmpeg when asked.
+- Checks `uv`. `ffmpeg` + `ffprobe` too when asked (music + redaction suites skip without either).
 - Missing toolchain → skip with reason. `PI_PYTEST_REQUIRED=1` → fail.
 - Fails on non-zero exit or any `SKIPPED` line.
 - `UV_CACHE_DIR`, `UV_PYTHON_INSTALL_DIR` → `os.tmpdir()/pi-uv-cache`. Stable across `test:parallel` `HOME` swaps. CI caches via `actions/cache`.
@@ -87,11 +91,12 @@ Build paths with `path.join(pkgRoot, …)`. Never `../` string literals: `decide
 - Unenumerated or `loadData()` failure → filename-scan pool.
 - `select` output `os_pool`: true when pool non-empty, unenumerated, or data failed.
 - Jobs `unit-macos`, `unit-windows` (see Overview).
+- `assigned.mjs … os-pool` throws when pool required (`enumerated: false` or `osPoolForced`) and filename scan finds no files. Fail closed: never green empty pool job.
 - Rejected: in-job gate (still pays runner start); matrix job (job-level `if` cannot read `matrix`); real suites only (drops macOS/Windows unit coverage of package).
 
 ### D5 — Strict executed-check
 
-`scripts/test-selection/env-gated.json`: literal per-file list. Zero assertions or any skipped → fail. Covers 4 wrappers + `packages/blender/src/__tests__/real-binary.test.ts`, `real-lifecycle.test.ts`. Applies in every lane.
+`scripts/test-selection/env-gated.json`: literal per-file list. Zero assertions or any skipped → fail. Covers 4 wrappers + `packages/blender/src/__tests__/real-binary.test.ts`, `real-lifecycle.test.ts`. Applies in every lane, incl. unenumerated `--shard` fallback: env-gated files in that shard's vitest report held to strict rule.
 
 ## Selection layers
 

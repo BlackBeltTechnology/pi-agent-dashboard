@@ -88,8 +88,17 @@ function main([selectionPath, jobKey, reportPath]) {
     // prove vitest ran something and reported it (review B4).
     const n = report?.testResults?.length ?? 0;
     console.log(`[verify-executed] ${jobKey}: fallback sharding (selection not enumerated); report lists ${n} file(s)`);
-    if (n === 0) console.log(`::error::${jobKey}: fallback run produced no vitest report entries`);
-    return n > 0 ? 0 : 1;
+    if (n === 0) {
+      console.log(`::error::${jobKey}: fallback run produced no vitest report entries`);
+      return 1;
+    }
+    // The env-gated files this fallback run did execute are still held to the strict rule.
+    const root = process.cwd();
+    const ran = new Set(report.testResults.map((t) => path.relative(root, t.name).split(path.sep).join("/")));
+    const gated = loadEnvGated().filter((f) => ran.has(f));
+    const g = verifyExecuted(gated, report, root, { strictFiles: gated });
+    if (!g.ok) console.log(`::error::${jobKey}: ${g.weak.map((w) => `${w.file} (${w.reason})`).join(", ")}`);
+    return g.ok ? 0 : 1;
   }
   const r = verifyExecuted(assigned, report, process.cwd(), { strict: jobKey === "budget", strictFiles: loadEnvGated() });
   console.log(`[verify-executed] ${jobKey}: ${r.message}`);

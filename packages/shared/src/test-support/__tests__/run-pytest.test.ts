@@ -42,6 +42,12 @@ describe("toolchain check (E12)", () => {
     expect(checkPytestToolchain({ ffmpeg: false, env: { PATH: bin } })).toBeNull();
   });
 
+  it.skipIf(!posix)("ffprobe absent while ffmpeg is present → skip reason naming ffprobe (the suites need both)", () => {
+    const bin = fakeBin({ uv: "exit 0", ffmpeg: "exit 0" });
+    expect(checkPytestToolchain({ ffmpeg: true, env: { PATH: bin } })).toMatch(/ffprobe/);
+    expect(checkPytestToolchain({ ffmpeg: true, env: { PATH: fakeBin({ uv: "exit 0", ffmpeg: "exit 0", ffprobe: "exit 0" }) } })).toBeNull();
+  });
+
   it.skipIf(!posix)("ffmpeg absent when requested, PI_PYTEST_REQUIRED=1 → throws naming ffmpeg", () => {
     const bin = fakeBin({ uv: "exit 0" });
     expect(() => checkPytestToolchain({ ffmpeg: true, env: { PATH: bin, PI_PYTEST_REQUIRED: "1" } })).toThrow(/ffmpeg/);
@@ -53,7 +59,7 @@ describe.skipIf(!posix)("runPytest through a fake uv", () => {
     const rec = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "pi-fake-rec-")), "rec");
     dirs.push(path.dirname(rec));
     const bin = fakeBin({
-      uv: `printf '%s\\n' "$@" > "${rec}.argv"; printf '%s\\n%s\\n' "$UV_CACHE_DIR" "$UV_PYTHON_INSTALL_DIR" > "${rec}.env"; pwd > "${rec}.cwd"; echo "3 passed"`,
+      uv: `printf '%s\\n' "$@" > "${rec}.argv"; printf '%s\\n%s\\n%s\\n' "$UV_CACHE_DIR" "$UV_PYTHON_INSTALL_DIR" "$PYTHONDONTWRITEBYTECODE" > "${rec}.env"; pwd > "${rec}.cwd"; echo "3 passed"`,
     });
     const pkg = path.join(REPO_ROOT, "packages", "music-production");
     const testsDir = path.join(pkg, "tests");
@@ -63,6 +69,8 @@ describe.skipIf(!posix)("runPytest through a fake uv", () => {
 
     const argv = fs.readFileSync(`${rec}.argv`, "utf8").trim().split("\n");
     expect(argv.slice(0, 6)).toEqual(["run", "--no-project", "--python", "3.14", "--with", "pytest"]);
+    // Nothing is written into the tree: no .pytest_cache (cache plugin off), no __pycache__ (env below).
+    expect(argv.join(" ")).toContain("-p no:cacheprovider");
     expect(argv).toContain("--with-requirements");
     expect(argv[argv.indexOf("--with-requirements") + 1]).toBe(requirements);
     expect(argv).toContain(testsDir);
@@ -70,7 +78,8 @@ describe.skipIf(!posix)("runPytest through a fake uv", () => {
     for (const a of [requirements, testsDir, deep]) expect(path.isAbsolute(a)).toBe(true);
 
     const cache = path.join(os.tmpdir(), "pi-uv-cache");
-    const [uvCache, uvPython] = fs.readFileSync(`${rec}.env`, "utf8").trim().split("\n");
+    const [uvCache, uvPython, noBytecode] = fs.readFileSync(`${rec}.env`, "utf8").trim().split("\n");
+    expect(noBytecode).toBe("1");
     expect(uvCache.startsWith(cache)).toBe(true);
     expect(uvPython.startsWith(cache)).toBe(true);
     expect(fs.realpathSync(fs.readFileSync(`${rec}.cwd`, "utf8").trim())).toBe(fs.realpathSync(REPO_ROOT));
@@ -84,6 +93,13 @@ describe.skipIf(!posix)("runPytest through a fake uv", () => {
   it("X2: exit 0 with a SKIPPED summary line throws naming it", async () => {
     const bin = fakeBin({ uv: `echo "SKIPPED [1] tests/test_edit.py:138: ffmpeg not found"; echo "3 passed, 1 skipped"; exit 0` });
     await expect(runPytest({ testsDir: "/abs/tests", env: { PATH: bin } })).rejects.toThrow("tests/test_edit.py:138");
+  });
+
+  it("a stalled uv is killed at the run timeout, not left behind by the vitest timeout", async () => {
+    const bin = fakeBin({ uv: "exec /bin/sleep 30" });
+    const t0 = Date.now();
+    await expect(runPytest({ testsDir: "/abs/tests", env: { PATH: bin }, timeoutMs: 500 })).rejects.toThrow(/timed out/);
+    expect(Date.now() - t0).toBeLessThan(10_000);
   });
 
   it("a clean run resolves with the output", async () => {

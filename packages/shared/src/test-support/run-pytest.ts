@@ -5,7 +5,10 @@
  * pytest -q -rs <abs tests dir> [--ignore=<abs deep-tier path>…]`, run from the repo root. `--no-project` keeps a
  * package's own `pyproject.toml` / `uv.lock` out of play, so nothing is written into the tree.
  *
- * Toolchain: a missing `uv` (or `ffmpeg`, when asked) skips with a reason naming it — unless
+ * Nothing is written into the tree: the pytest cache plugin is off (`-p no:cacheprovider`) and
+ * `PYTHONDONTWRITEBYTECODE=1` stops `__pycache__`.
+ *
+ * Toolchain: a missing `uv` (or `ffmpeg` / `ffprobe`, when asked) skips with a reason naming it — unless
  * `PI_PYTEST_REQUIRED=1` (set by the CI unit shards), where it throws. A pytest failure throws, and so does any
  * `SKIPPED` line in the `-rs` summary: a skipped quick-tier test must never read as green.
  *
@@ -33,8 +36,10 @@ export interface PytestOptions {
   with?: string[];
   /** Absolute deep-tier paths to deselect (`--ignore=`). */
   ignore?: string[];
-  /** The suite needs `ffmpeg` on PATH. */
+  /** The suite needs `ffmpeg` and `ffprobe` on PATH (the suites skip without either). */
   ffmpeg?: boolean;
+  /** Kill uv after this long (default just under the wrapper's vitest timeout, so no child outlives the test). */
+  timeoutMs?: number;
   /** Environment to read PATH / PI_PYTEST_REQUIRED from and to pass to uv (default `process.env`). */
   env?: NodeJS.ProcessEnv;
 }
@@ -61,7 +66,7 @@ export function findOnPath(name: string, env: NodeJS.ProcessEnv = process.env): 
  */
 export function checkPytestToolchain(opts: Pick<PytestOptions, "ffmpeg" | "env">): string | null {
   const env = opts.env ?? process.env;
-  const missing = ["uv", ...(opts.ffmpeg ? ["ffmpeg"] : [])].filter((tool) => !findOnPath(tool, env));
+  const missing = ["uv", ...(opts.ffmpeg ? ["ffmpeg", "ffprobe"] : [])].filter((tool) => !findOnPath(tool, env));
   if (missing.length === 0) return null;
   const reason = `${missing.join(" and ")} not found on PATH`;
   if (env.PI_PYTEST_REQUIRED === "1") throw new Error(`pytest toolchain required (PI_PYTEST_REQUIRED=1): ${reason}`);
@@ -85,6 +90,8 @@ export function pytestCommand(opts: PytestOptions): { args: string[]; cwd: strin
     "pytest",
     "-q",
     "-rs",
+    "-p",
+    "no:cacheprovider",
     opts.testsDir,
     ...(opts.ignore ?? []).map((p) => `--ignore=${p}`),
   ];
@@ -93,6 +100,7 @@ export function pytestCommand(opts: PytestOptions): { args: string[]; cwd: strin
     ...(opts.env ?? process.env),
     UV_CACHE_DIR: path.join(cache, "cache"),
     UV_PYTHON_INSTALL_DIR: path.join(cache, "python"),
+    PYTHONDONTWRITEBYTECODE: "1",
   };
   return { args, cwd: REPO_ROOT, env };
 }
@@ -111,13 +119,15 @@ export async function runPytest(opts: PytestOptions): Promise<string> {
   const uv = findOnPath("uv", env);
   if (!uv) throw new Error("uv not found on PATH");
   const { args, cwd, env: runEnv } = pytestCommand(opts);
+  const timeout = opts.timeoutMs ?? PYTEST_TIMEOUT_MS - 15_000;
   let output: string;
   try {
-    const r = await execFileAsync(uv, args, { cwd, env: runEnv, maxBuffer: 64 * 1024 * 1024 });
+    const r = await execFileAsync(uv, args, { cwd, env: runEnv, maxBuffer: 64 * 1024 * 1024, timeout, killSignal: "SIGKILL" });
     output = `${r.stdout}${r.stderr}`;
   } catch (e) {
-    const err = e as { stdout?: string; stderr?: string; code?: number | string };
+    const err = e as { stdout?: string; stderr?: string; code?: number | string; killed?: boolean };
     const out = `${err.stdout ?? ""}${err.stderr ?? ""}`;
+    if (err.killed) throw new Error(`pytest timed out after ${timeout} ms and was killed:\n${out.split(/\r?\n/).slice(-40).join("\n")}`);
     const failed = out.split(/\r?\n/).filter((l) => /^(FAILED|ERROR)\b/.test(l.trim()));
     throw new Error(`pytest exited ${err.code ?? "non-zero"}:\n${[...failed, "--- tail ---", ...out.split(/\r?\n/).slice(-40)].join("\n")}`);
   }
