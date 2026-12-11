@@ -45,7 +45,7 @@ export class ErrorBoundary extends Component<Props, State> {
     if (this.state.hasError) {
       if (isChunkLoadError(this.state.error)) {
         return (
-          <div className="p-2 text-xs text-amber-400 bg-amber-500/10 rounded border border-amber-500/20 flex items-center gap-2">
+          <div className="p-2 text-xs text-[var(--severity-warning-fg)] bg-[var(--severity-warning-bg)] rounded border border-[var(--severity-warning-border)] flex items-center gap-2">
             <span>{i18nT("status.newVersionAvailable", undefined, "A new version is available.")}</span>
             <button type="button" className="underline" onClick={() => window.location.reload()}>
               {i18nT("status.reload", undefined, "Reload")}
