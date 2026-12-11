@@ -3,7 +3,7 @@
 // mock-decide — the agent's accept/reject for live-component mocks: the ONLY
 // writer of `decision.json` (`by: "agent"`; the site shows it read-only). Works
 // without the site running. See change: add-live-component-mock-site (D4),
-// add-mock-site-exact-env (D6), mock-site-load-budget (accept needs a passing load.json).
+// add-mock-site-exact-env (D6), mock-site-load-budget (accept needs a passing cached load record).
 //   mock-decide list
 //   mock-decide accept <ref> [note]
 //   mock-decide reject <ref> <note>        (a reason is required)
@@ -82,8 +82,8 @@ export function run(argv, cwd = process.cwd()) {
   if (cmd === "reject" && !note) return { code: 2, out: "reject needs a reason: mock-decide reject <ref> \"why\"" };
   if ([...note].length > NOTE_MAX) return { code: 2, out: `note over ${NOTE_MAX} characters (${[...note].length}); shorten it` };
   const status = cmd === "accept" ? "accepted" : cmd === "reject" ? "rejected" : "open";
-  // Accept gate: a current passing `load.json` (change: mock-site-load-budget, D5).
-  const load = cmd === "accept" ? loadRecordProblem(mock.dir) : null;
+  // Accept gate: a current passing cached load record (changes: mock-site-load-budget D5, move-mock-load-record-to-cache).
+  const load = cmd === "accept" ? loadRecordProblem(root, id, mock.dir) : null;
   if (load) return { code: 1, out: `cannot accept ${id}: ${load}; run: mock-check ${id}` };
   try {
     writeDecision(mock, { status, by: "agent", ...(note ? { note } : {}) });

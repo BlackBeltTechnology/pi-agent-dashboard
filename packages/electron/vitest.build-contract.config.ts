@@ -1,4 +1,5 @@
 import { defineConfig } from "vitest/config";
+import { PARALLEL_MAX_WORKERS } from "../../vitest.workers";
 
 /**
  * Second vitest project for packages/electron, scoped to the BUILD-CONTRACT
@@ -92,9 +93,9 @@ export default defineConfig({
 		// group two projects that disagree on maxWorkers under the same
 		// sequence.groupOrder (see packages/kb-extension/vitest.config.ts, which
 		// takes the other escape hatch). These tests are pure and fast, so the
-		// shared "50%" group is the right home — unlike this package's OTHER
+		// shared `PARALLEL_MAX_WORKERS` group is the right home — unlike this package's OTHER
 		// config, which needs maxWorkers: 1.
-		maxWorkers: "50%",
+		maxWorkers: PARALLEL_MAX_WORKERS,
 		globalSetup: ["@blackbelt-technology/pi-dashboard-shared/test-support/setup-home.ts"],
 	},
 });

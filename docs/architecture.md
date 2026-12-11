@@ -8856,7 +8856,7 @@ See change: `add-dashboard-model-proxy`, `collapse-model-proxy-onto-modelruntime
 
 ## Test execution & isolation
 
-Vitest 4. Root `vitest.config.ts` lists projects under `test.projects`. Parallel projects carry `pool: "forks"` + `maxWorkers: PARALLEL_MAX_WORKERS` imported from repo-root `vitest.workers.ts` (`= "50%"` of logical cores; parallel; was `1`). Deliberately serial projects retain `maxWorkers: 1`. See change: `make-test-suite-deterministic`.
+Vitest 4. Root `vitest.config.ts` lists projects under `test.projects`. Parallel projects carry `pool: "forks"` + `maxWorkers: PARALLEL_MAX_WORKERS` imported from repo-root `vitest.workers.ts` (`= resolveParallelMaxWorkers()`, default `"50%"` of logical cores; override env `PI_VITEST_MAX_WORKERS`: positive int or `"1%"`–`"100%"`; malformed → `"50%"`; parallel; was `1`). Client jsdom project (`packages/client/vitest.config.ts`) uses `pool: "threads"` + `isolate: true` (~99s → ~60s); other projects stay `forks`. Threads hazard: client tests must not assign `process.env.TZ` (process-global under threads). Deliberately serial projects retain `maxWorkers: 1`. See change: `make-test-suite-deterministic`, `speed-up-vitest-suite`.
 
 Per-file HOME isolation via `setupFiles` → `packages/shared/src/test-support/setup-home-perfile.ts`. Fresh `mkdtemp` HOME per test file. `globalSetup` `setup-home.ts` tripwire kept.
 

@@ -258,7 +258,7 @@ describe("mock-decide limits (E9, E10, 4.2, 4.3)", () => {
   const setup = () => { mk("mockups/2026-11-03-a/mock.tsx"); return path.join(root, "mockups/2026-11-03-a/decision.json"); };
   it("500-character note accepted, 501 refused with nothing written (E9)", () => {
     const file = setup();
-    writeLoadRecord(path.dirname(file), { budget: DEFAULT_BUDGET, documents: [], pass: true }); // accept needs a passing load check
+    writeLoadRecord(root, "2026-11-03-a", path.dirname(file), { budget: DEFAULT_BUDGET, documents: [], pass: true }); // accept needs a passing load check
     expect(decideRun(["accept", "2026-11-03-a", "n".repeat(500)], root).code).toBe(0);
     const before = fs.readFileSync(file, "utf8");
     const r = decideRun(["accept", "2026-11-03-a", "n".repeat(501)], root);

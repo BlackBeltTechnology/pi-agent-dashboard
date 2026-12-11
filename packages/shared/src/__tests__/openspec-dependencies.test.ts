@@ -81,6 +81,16 @@ describe("parseDependenciesFile", () => {
     expect(parseDependenciesFile("blocked_by: [a\n").ok).toBe(false);
   });
 
+  it("related / not_blocked_by accept the { change, reason? } long form (reason dropped)", () => {
+    const r = parseDependenciesFile(
+      "related:\n  - change: rel-a\n    reason: shared files\n  - rel-b\nnot_blocked_by:\n  - change: nb-a\n",
+    );
+    expect(r).toEqual({ ok: true, value: { blockedBy: [], notBlockedBy: ["nb-a"], related: ["rel-a", "rel-b"] } });
+    expect(parseDependenciesFile("related:\n  - change: Bad_Name\n").ok).toBe(false);
+    expect(parseDependenciesFile("related:\n  - change: a\n    why: x\n").ok).toBe(false);
+    expect(parseDependenciesFile(`related:\n  - change: a\n    reason: ${"x".repeat(501)}\n`).ok).toBe(false);
+  });
+
   it("serializer output cannot inject keys through a reason", () => {
     const text = serializeDependencies({
       blockedBy: [{ change: "a", reason: "x\nnot_blocked_by: [a]" }],

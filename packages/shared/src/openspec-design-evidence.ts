@@ -81,6 +81,14 @@ const DESIGN_FILE_RE = /^design.*\.md$/;
 const SCHEMA_LINE_RE = /^schema:\s*["']?([^\s"'#]+)["']?\s*(?:#.*)?$/m;
 const CHECKBOX_RE = /^\s*-\s+\[[ xX]\]\s/m;
 
+function isRegularFileFollowingLinks(p: string): boolean {
+  try {
+    return statSync(p).isFile();
+  } catch {
+    return false;
+  }
+}
+
 /** Production probe — backed by the real filesystem. Sync, defensive. */
 export function createFsDesignEvidenceProbe(): DesignEvidenceProbe {
   return {
@@ -88,7 +96,10 @@ export function createFsDesignEvidenceProbe(): DesignEvidenceProbe {
       try {
         const entries = readdirSync(changeDir, { withFileTypes: true });
         for (const e of entries) {
-          if (e.isFile() && DESIGN_FILE_RE.test(e.name)) return true;
+          if (!DESIGN_FILE_RE.test(e.name)) continue;
+          if (e.isFile()) return true;
+          // The CLI follows symlinks (statSync): a link to a regular file counts, a dangling one does not.
+          if (e.isSymbolicLink() && isRegularFileFollowingLinks(path.join(changeDir, e.name))) return true;
         }
         return false;
       } catch {

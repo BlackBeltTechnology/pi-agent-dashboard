@@ -9,8 +9,8 @@ import { makeBreakdown, skillList, toolList, USAGE } from "../../lib/__tests__/c
 import { ContextBreakdownDrawer } from "../session/ContextBreakdownDrawer.js";
 import { ContextRing } from "../session/ContextRing.js";
 
-// Footer asserts a local wall-clock time; pin the zone so it does not depend on the host (test-plan #F9/#F20).
-process.env.TZ = "UTC";
+// Footer asserts a local wall-clock time: timestamps are built from LOCAL components (not Date.UTC), so the
+// expectation is host-zone independent without mutating process.env.TZ, which is not thread-safe (test-plan #F9/#F20).
 
 afterEach(cleanup);
 
@@ -119,10 +119,10 @@ describe("ContextBreakdownDrawer tables", () => {
   });
 
   it("F20 a newer breakdown re-renders the open drawer", () => {
-    const first = makeBreakdown({ measuredAt: Date.UTC(2026, 11, 8, 12, 41), tools: toolList(45) });
+    const first = makeBreakdown({ measuredAt: new Date(2026, 11, 8, 12, 41).getTime(), tools: toolList(45) });
     const view = render(harness(first));
     expect(within(drawer()).getByText("Estimated from the last measured request (12:41).")).toBeTruthy();
-    view.rerender(harness(makeBreakdown({ measuredAt: Date.UTC(2026, 11, 8, 12, 45), counts: { tools: 46, contextFiles: 3, skills: 130 }, tools: toolList(46) })));
+    view.rerender(harness(makeBreakdown({ measuredAt: new Date(2026, 11, 8, 12, 45).getTime(), counts: { tools: 46, contextFiles: 3, skills: 130 }, tools: toolList(46) })));
     expect(drawer()).toBeTruthy();
     expect(items("tools")).toHaveLength(10);
     expect(within(section("tools")).getByRole("button", { name: "Show all (46)" })).toBeTruthy();
