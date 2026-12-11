@@ -1,11 +1,11 @@
 /**
  * `/api/git/*` routes run `git` / `gh` off the event loop.
  *
- * Covers test-plan S1–S4 of change `async-git-operations-on-http-routes`:
- *  S1 event-loop responsiveness during a slow git subprocess
+ * Covers test-plan S2–S4 of change `async-git-operations-on-http-routes`:
  *  S2 `binaryMissingAtAsync` / `guardMissingAsync` classification parity
  *  S3 redaction + failure mapping on non-zero exit / timeout
  *  S4 route paths issue zero synchronous git/gh subprocesses, shapes unchanged
+ *  (S1, the event-loop lag budget, lives in `git-operations-async.budget.test.ts` — budget lane.)
  *
  * See change: async-git-operations-on-http-routes.
  */
@@ -25,7 +25,6 @@ import {
   worktreeDiffStat,
 } from "../git-worktree/git-operations.js";
 import { registerGitRoutes } from "../routes/git-routes.js";
-import { startLagMonitor } from "../test-support/event-loop-lag.js";
 
 const posix = process.platform !== "win32";
 
@@ -191,30 +190,6 @@ describe.skipIf(!posix)("S3 — redaction and failure mapping on async failures"
     expect(res.json().code).toBeTruthy();
     expect(JSON.stringify(res.json())).not.toContain(TOKEN);
   });
-});
-
-describe.skipIf(!posix)("S1 — event loop stays responsive during a slow git subprocess", () => {
-  it("max timer delay <50 ms and /api/health answers before a 300 ms git call finishes", async () => {
-    // `git branch` (listBranches) is the slow subprocess; everything else passes straight through.
-    const shim = installGitShim(`if [ "$1" = "branch" ]; then sleep 0.3; fi`);
-    restorePath = shim.restore;
-    const a = await boot();
-    const lag = startLagMonitor(10);
-    let routeDone = false;
-    const route = a
-      .inject({ method: "GET", url: `/api/git/branches?cwd=${encodeURIComponent(repo)}` })
-      .then((r) => { routeDone = true; return r; });
-    await sleep(120); // the route is inside its first slow `git branch`
-    const health = await a.inject({ method: "GET", url: "/api/health" });
-    const doneWhenHealthReturned = routeDone;
-    const res = await route;
-    const maxLag = lag.stop();
-    expect(health.statusCode).toBe(200);
-    expect(doneWhenHealthReturned).toBe(false);
-    expect(res.statusCode).toBe(200);
-    expect(res.json().success).toBe(true);
-    expect(maxLag).toBeLessThan(50);
-  }, 20_000);
 });
 
 describe.skipIf(!posix)("S4 — route paths make zero synchronous git/gh subprocess calls", () => {
