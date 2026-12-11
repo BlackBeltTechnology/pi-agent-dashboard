@@ -144,6 +144,12 @@ describe("package provider kinds (real pi runtime)", () => {
     expect(e.setUp).toBeUndefined();
   });
 
+  it("#E23 K16 the list shows the base URL without credentials or query (same rule as the registration view)", async () => {
+    const { byId, raw } = await list(["K16"]);
+    expect(byId.leaky.baseUrl).toBe("https://api.leaky.example/v1");
+    for (const leak of ["pw@", "key=abc", "sk-leak-1", "s3cr3t"]) expect(raw).not.toContain(leak);
+  });
+
   it("#E16 K17 bare: pi-built key method, no inputs, not set up", async () => {
     const { byId } = await list(["K17"]);
     expect(byId.bare).toMatchObject({ authMethods: keyForm, inputs: [], setUp: false });

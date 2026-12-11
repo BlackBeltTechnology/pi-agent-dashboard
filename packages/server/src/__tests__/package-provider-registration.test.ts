@@ -44,6 +44,27 @@ describe("GET /api/package-providers/:id/registration", () => {
     expect(body.apiKey).toBe(MASK);
   });
 
+  it("#E23 a raw '/' in URL credentials cannot escape the userinfo strip (masked whole)", async () => {
+    const { registerPackageProvidersRoutes } = await import("../routes/package-providers-routes.js");
+    const Fastify = (await import("fastify")).default;
+    const OWNER = "npm:@acme/slash";
+    const app = Fastify();
+    registerPackageProvidersRoutes(app, {
+      loader: {
+        getGroups: () => [{ groupId: OWNER, label: OWNER, registrations: [{ name: "slash", config: { baseUrl: "https://u:p/w@api.x.example/v1" } }] }],
+        getStatus: () => ({ state: "ready", failures: [], skipped: [], timedOut: [] }),
+        getApplyStates: async () => [{ name: "slash", groupId: OWNER, applied: true }],
+        requestRun: async () => {},
+      },
+      readAuth: () => ({}),
+      runtime: async () => undefined,
+    });
+    const res = await app.inject({ method: "GET", url: "/api/package-providers/slash/registration" });
+    await app.close();
+    expect(res.body).not.toContain("p/w");
+    expect(JSON.parse(res.body).baseUrl).toBe(MASK);
+  });
+
   it("#E24 K4 command key (not applied on the server) → 404", async () => {
     expect((await registration(["K4"], "cmd-key")).status).toBe(404);
   });

@@ -191,7 +191,8 @@ function inputsOf(
 function shownBaseUrl(url: string): string {
   if (SINGLE_REF.test(url)) return url;
   const m = /^([a-z][a-z0-9+.-]*:\/\/)(?:[^/?#]*@)?([^?#]*)/i.exec(url);
-  return m ? `${m[1]}${m[2]}` : ENV_MASK_MARKER;
+  // An `@` left after the strip means credentials the pattern could not delimit (e.g. a raw `/` in them).
+  return m && !m[2].includes("@") ? `${m[1]}${m[2]}` : ENV_MASK_MARKER;
 }
 
 const FN = "ƒ";
@@ -321,7 +322,7 @@ function toEntry(
     ...(storedType ? { storedCredentialType: storedType } : {}),
   };
   const baseUrl = native ? native.baseUrl : config.baseUrl;
-  if (typeof baseUrl === "string") entry.baseUrl = baseUrl;
+  if (typeof baseUrl === "string") entry.baseUrl = shownBaseUrl(baseUrl); // never URL credentials / query
   if (!native && typeof config.api === "string") entry.api = config.api;
   if (state?.warning) entry.warning = state.warning;
   if (state?.warning?.kind === "name_taken" && state.warning.ownerKind === "package") entry.owner = state.warning.owner;
