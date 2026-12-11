@@ -11,8 +11,8 @@ import { ContextBreakdownDrawer } from "../session/ContextBreakdownDrawer.js";
 import { SessionHeader } from "../session/SessionHeader.js";
 import { SplitWorkspaceProvider } from "../split/SplitWorkspaceContext.js";
 
-// Footer asserts a local wall-clock time; pin the zone so it does not depend on the host (test-plan #F9/#F20).
-process.env.TZ = "UTC";
+// Footer asserts a local wall-clock time: timestamps are built from LOCAL components (not Date.UTC), so the
+// expectation is host-zone independent without mutating process.env.TZ, which is not thread-safe (test-plan #F9/#F20).
 
 vi.mock("../../hooks/useMobile.js", () => ({ useMobile: () => false }));
 
@@ -36,14 +36,14 @@ function App({ measuredAt, showContextRing = true }: { measuredAt: number; showC
 
 describe("SessionHeader + context breakdown (desktop)", () => {
   it("E63 the contextUsageBar preference hides the ring button", () => {
-    render(createElement(App, { measuredAt: Date.UTC(2026, 11, 8, 12, 41), showContextRing: false }));
+    render(createElement(App, { measuredAt: new Date(2026, 11, 8, 12, 41).getTime(), showContextRing: false }));
     expect(screen.queryByRole("button", { name: /show breakdown/ })).toBeNull();
   });
 
   it.each([
-    [Date.UTC(2026, 11, 8, 12, 41), "12:41"],
-    [Date.UTC(2026, 11, 8, 9, 5), "09:05"],
-    [Date.UTC(2026, 11, 8, 13, 5), "13:05"],
+    [new Date(2026, 11, 8, 12, 41).getTime(), "12:41"],
+    [new Date(2026, 11, 8, 9, 5).getTime(), "09:05"],
+    [new Date(2026, 11, 8, 13, 5).getTime(), "13:05"],
   ])("F9 Details closes the popover and opens a non-modal drawer; chat stays; footer %#", (measuredAt, hhmm) => {
     render(createElement(App, { measuredAt }));
     fireEvent.click(screen.getByRole("button", { name: /show breakdown/ }));

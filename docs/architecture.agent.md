@@ -242,7 +242,7 @@ Single rich-output surface; 3 consumers wrap one core (`packages/electron/src/li
 - System prompt — `callPiAiStreamSimple` (`model-proxy/streamer.ts`) maps `system` → pi-ai `Context.systemPrompt`. Stateless per request; caps 16 server / 4 per key / 4 per provider, released once. Test `model-proxy-parallel-isolation.test.ts`. See change: fix-model-proxy-stream-lifecycle.
 
 ## Test execution & isolation
-Vitest 4. Root `vitest.config.ts` `test.projects`. Parallel projects `pool:"forks"` `maxWorkers: PARALLEL_MAX_WORKERS` from repo-root `vitest.workers.ts` (`= "50%"`; was `1`). Serial `maxWorkers: 1`. Per-file HOME isolation via `setup-home-perfile.ts` mkdtemp.
+Vitest 4. Root `vitest.config.ts` `test.projects`. Parallel projects `pool:"forks"` (client jsdom: `pool:"threads"` `isolate:true`) `maxWorkers: PARALLEL_MAX_WORKERS` from repo-root `vitest.workers.ts` (`= resolveParallelMaxWorkers()`; default `"50%"`; env `PI_VITEST_MAX_WORKERS` override; was `1`). Serial `maxWorkers: 1`. Per-file HOME isolation via `setup-home-perfile.ts` mkdtemp.
 
 ## Electron Auto-Update
 `packages/electron/src/lib/app-updater.ts` wraps `electron-updater`. `initAutoUpdater()` 60s initial + 24h interval. Skipped in dev.

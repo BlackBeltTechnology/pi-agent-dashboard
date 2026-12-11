@@ -9,7 +9,7 @@ export default defineConfig({
     // Pure tests run under node in the sibling project (vitest.node.config.ts); never in both.
     exclude: [...configDefaults.exclude, ...NODE_ENV_TESTS, ...BUDGET_TEST_EXCLUDE],
     environment: "jsdom",
-    pool: "forks",
+    pool: "threads",
     maxWorkers: PARALLEL_MAX_WORKERS,
     // isolate gate (change: test-trust-audit): `isolate` stays at its default `true`. Measured on
     // 639 files: isolated 48s wall, 0 failing; `--no-isolate` 170-220s wall and 65-72 failing files
