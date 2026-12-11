@@ -343,7 +343,7 @@ Every package with a budget file SHALL be collected by a project of the root vit
 
 #### Scenario: Blocking jobs keep blocking
 - **WHEN** PR CI computes `ci-result`
-- **THEN** `ci-result` SHALL still need `blender-real` and `ci-scenarios`, and neither job SHALL be `continue-on-error`
+- **THEN** `ci-result` SHALL still need `unit-macos`, `unit-windows` and `ci-scenarios`, and none of these jobs SHALL be `continue-on-error`
 
 ### Requirement: A blocking lane check refuses a budget file outside the budget lane
 A blocking check SHALL fail the `ci` job of PR CI and `npm test` when a vitest command of `npm test`, run without `RUN_BUDGET_TESTS`, collects a budget file, or when a tracked budget file is in no project of the root vitest config (the projects `npm run test:budget` runs) that excludes it with the budget entry, judged from the resolved project configs without setting `RUN_BUDGET_TESTS`. The check SHALL be separate from the blocking budget-assertion guard.
@@ -764,6 +764,7 @@ A time or memory bound that a capability spec states as a performance requiremen
 - **WHEN** a capability spec states 20 s and a test asserts 31.5 s for the same operation
 - **THEN** the case SHALL move with its existing threshold
 - **AND** the mismatch SHALL be recorded as a follow-up, not corrected in the move
+
 ### Requirement: The default local lane runs no slow-tier file
 `test:parallel` SHALL pass every entry of `scripts/test-selection/slow-tier.json` to vitest as a command-line `--exclude`, relative to the entry's owning project directory, unless `RUN_SLOW_TESTS === "1"`. The argument list SHALL come from `scripts/slow-tier-args.mjs`, which SHALL validate the manifest before reading the switch and SHALL exit non-zero on a missing or invalid manifest; `test:parallel` SHALL then fail without running vitest. Vitest configs SHALL NOT exclude slow-tier files.
 
