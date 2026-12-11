@@ -14,7 +14,7 @@
 import type { UiOAuthFlowViewProps } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/ui-primitives.js";
 import { mdiContentCopy, mdiLoading } from "@mdi/js";
 import { Icon } from "@mdi/react";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { openExternalUrl, SafeLink } from "../../lib/nav/safe-navigation.js";
 import { copyText } from "../../lib/util/clipboard.js";
@@ -99,9 +99,10 @@ export function OAuthFlowView({ flow, onSendInput, onCancel }: UiOAuthFlowViewPr
     }
   };
 
+  const optional = pending?.kind === "text" && pending.optional === true;
   const submitInput = async () => {
     const value = inputValue.trim();
-    if (!flowId || !value || submitting) return;
+    if (!flowId || (!value && !optional) || submitting) return;
     setSubmitting(true);
     try {
       await onSendInput(flowId, value);
@@ -114,12 +115,36 @@ export function OAuthFlowView({ flow, onSendInput, onCancel }: UiOAuthFlowViewPr
 
   if (!waiting) return null;
 
+  const isPrompt = pending?.kind === "manual_code" || pending?.kind === "text" || pending?.kind === "secret" || pending?.kind === "select";
+  const isInfo = status?.messageKind === "info";
+  // A question never spins. Waiting states (browser, device code, progress, starting) get ONE status line.
+  const statusLine = (text: string) => (
+    <div className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)]" role="status" aria-live="polite" data-testid="dialog-flow-status">
+      <Icon path={mdiLoading} size={0.5} className="animate-spin" aria-hidden />
+      {text}
+    </div>
+  );
+  const cancelButton = flowId ? (
+    <button type="button" data-testid="dialog-cancel" onClick={() => onCancel(flowId)}
+      className="px-3 py-1.5 text-xs rounded bg-[var(--bg-tertiary)] hover:bg-[var(--bg-surface)] text-[var(--text-secondary)] border border-[var(--border-secondary)]">
+      {i18nT("common.cancel", undefined, "Cancel")}
+    </button>
+  ) : null;
+  let waitingLine: ReactNode = null;
+  if (pending?.kind === "device_code") {
+    waitingLine = statusLine(i18nT("providers.deviceWaiting", undefined, "Waiting for authorization… you can close this dialog — the sign-in will finish in the background."));
+  } else if (!isPrompt) {
+    if (status?.message && !isInfo) waitingLine = statusLine(status.message);
+    else if (status?.authUrl || (!status?.message && !(status?.links && status.links.length > 0))) {
+      waitingLine = statusLine(i18nT("status.waitingForAuthorization", undefined, "Waiting for authorization…"));
+    }
+  }
+
   return (
     <div className="space-y-2" data-testid="dialog-flow-waiting">
-      <div className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
-        <Icon path={mdiLoading} size={0.5} className="animate-spin" />
-        {i18nT("status.waitingForAuthorization", undefined, "Waiting for authorization…")}
-      </div>
+      {status?.message && isInfo && (
+        <div className="text-xs text-[var(--text-secondary)] whitespace-pre-wrap" data-testid="dialog-flow-info">{status.message}</div>
+      )}
       {/* The link renders in EVERY pending state whenever the server has
           an authUrl — pop-up blockers and remote browsers need it. */}
       {status?.authUrl && (
@@ -165,10 +190,6 @@ export function OAuthFlowView({ flow, onSendInput, onCancel }: UiOAuthFlowViewPr
               {i18nT("providers.deviceCodeExpiresIn", { time: formatCountdown(deviceRemaining) }, `Code expires in ${formatCountdown(deviceRemaining)}`)}
             </div>
           )}
-          <div className="flex items-center gap-1.5 mt-2 text-xs text-[var(--text-muted)]">
-            <Icon path={mdiLoading} size={0.45} className="animate-spin" />
-            {i18nT("providers.deviceWaiting", undefined, "Waiting for authorization… you can close this dialog — the sign-in will finish in the background.")}
-          </div>
         </div>
       )}
       {(pending?.kind === "manual_code" || pending?.kind === "text" || pending?.kind === "secret") && (
@@ -188,10 +209,11 @@ export function OAuthFlowView({ flow, onSendInput, onCancel }: UiOAuthFlowViewPr
             autoComplete="off"
             className="w-full px-2 py-1.5 text-xs rounded bg-[var(--bg-secondary)] border border-[var(--border-secondary)] font-mono disabled:opacity-50"
           />
-          <button type="button" data-testid="dialog-input-submit" onClick={() => void submitInput()} disabled={submitting}
-            className="mt-2 px-3 py-1.5 text-xs rounded bg-blue-600 hover:bg-blue-500 text-white font-medium disabled:opacity-50">
-            {i18nT("providers.flowInputSubmit", undefined, "Submit")}
-          </button>
+          {optional && (
+            <div className="mt-1 text-[11px] text-[var(--text-muted)]" data-testid="dialog-input-optional">
+              {i18nT("providers.flowInputOptional", undefined, "Optional. Leave empty to skip.")}
+            </div>
+          )}
         </div>
       )}
       {pending?.kind === "select" && (
@@ -208,13 +230,18 @@ export function OAuthFlowView({ flow, onSendInput, onCancel }: UiOAuthFlowViewPr
           </div>
         </div>
       )}
-      {/* Cancel is first-class in every pending state. */}
-      {flowId && (
-        <button type="button" data-testid="dialog-cancel" onClick={() => onCancel(flowId)}
-          className="px-3 py-1.5 text-xs rounded bg-[var(--bg-tertiary)] hover:bg-[var(--bg-surface)] text-[var(--text-secondary)] border border-[var(--border-secondary)]">
-          {i18nT("common.cancel", undefined, "Cancel")}
-        </button>
-      )}
+      {waitingLine}
+      {/* Cancel is first-class in every pending state; next to Continue on a text step. */}
+      <div className="flex gap-2">
+        {(pending?.kind === "manual_code" || pending?.kind === "text" || pending?.kind === "secret") && (
+          <button type="button" data-testid="dialog-input-submit" onClick={() => void submitInput()}
+            disabled={submitting || (!optional && inputValue.trim() === "")}
+            className="px-3 py-1.5 text-xs rounded bg-blue-600 hover:bg-blue-500 text-white font-medium disabled:opacity-50">
+            {i18nT("providers.flowInputContinue", undefined, "Continue")}
+          </button>
+        )}
+        {cancelButton}
+      </div>
     </div>
   );
 }

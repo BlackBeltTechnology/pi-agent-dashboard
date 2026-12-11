@@ -83,7 +83,16 @@ test.describe("redesign-providers-settings-page — Add-provider flow (L3)", () 
     const picker = await openAddPicker(page);
     await picker.getByRole("option", { name: /^Anthropic/ }).click();
     await page.getByTestId("dialog-sign-in").click();
-    await expect(page.getByTestId("dialog-flow-waiting")).toBeVisible();
+    const flowView = page.getByTestId("dialog-flow-waiting");
+    await expect(flowView).toBeVisible();
+    // #F30 a prompt step: auth link + paste field + Continue + Cancel, no spinner, no status line
+    // (package-provider-setup D6).
+    await expect(flowView.getByRole("link", { name: "https://example.com/oauth/authorize" })).toBeVisible();
+    await expect(flowView.getByTestId("dialog-input-field")).toBeVisible();
+    await expect(flowView.getByTestId("dialog-input-submit")).toHaveText(/Continue/);
+    await expect(flowView.getByTestId("dialog-cancel")).toBeVisible();
+    await expect(flowView.locator(".animate-spin")).toHaveCount(0);
+    await expect(flowView.getByTestId("dialog-flow-status")).toHaveCount(0);
 
     // Dismiss the dialog WHILE the section polls the flow.
     await page.keyboard.press("Escape");

@@ -23,6 +23,7 @@ import {
   providerMethods,
   validateEnvName,
 } from "@blackbelt-technology/pi-dashboard-shared/provider-env-catalog.js";
+import type { PackageProviderInput } from "@blackbelt-technology/pi-dashboard-shared/package-providers.js";
 import type { KeyFileInfo, ProviderAuthStatus, ProviderHostDetect } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getApiBase } from "../../lib/api/api-context.js";
@@ -78,6 +79,15 @@ export interface ApiKeySaveFailure {
   keyCheck?: boolean;
 }
 
+/**
+ * A package provider's pane (package-provider-setup D2, D3). `key`: the key and the variables the registration
+ * references are saved together (the key is required). `variables`: a signed-in credential — variables only.
+ */
+export interface PackageEnvConfig {
+  mode: "key" | "variables";
+  inputs: readonly PackageProviderInput[];
+}
+
 /** A server refusal naming a variable, rendered next to the Advanced text area. */
 export interface EnvRefusal {
   code: string;
@@ -111,6 +121,12 @@ export function refusalMessage(code: string | undefined, name?: string): string 
       return i18nT("err.provider_auth.env_value_too_long", vars, "{name} is too long.");
     case "provider_auth.env_key_reference":
       return i18nT("err.provider_auth.env_key_reference", vars, "The API key refers to {name}; keep that variable or change the key.");
+    case "provider_auth.package_key_required":
+      return i18nT("err.provider_auth.package_key_required", undefined, "Enter the API key too — a package provider's key and variables are saved together.");
+    case "provider_auth.package_no_credential":
+      return i18nT("err.provider_auth.package_no_credential", undefined, "Sign in first — variables are added to an existing sign-in.");
+    case "provider_auth.package_key_variable":
+      return i18nT("err.provider_auth.package_key_variable", vars, "{name} is this provider's key variable. Enter the key in the key field instead.");
     default:
       return null;
   }
@@ -149,7 +165,7 @@ interface AdvancedParse {
   error: string | null;
 }
 
-function parseAdvanced(providerId: string, text: string, storedSecrets: ReadonlySet<string>): AdvancedParse {
+function parseAdvanced(providerId: string, text: string, storedSecrets: ReadonlySet<string>, skipEmpty = false): AdvancedParse {
   const set: Record<string, string> = {};
   const names = new Set<string>();
   const errors: string[] = [];
@@ -168,6 +184,8 @@ function parseAdvanced(providerId: string, text: string, storedSecrets: Readonly
       continue;
     }
     const value = line.slice(eq + 1);
+    // A pre-listed package variable left empty is not set (and not sent).
+    if (skipEmpty && value.trim() === "") continue;
     names.add(name);
     if (value === ENV_MASK_MARKER && storedSecrets.has(name)) continue;
     set[name] = value;
@@ -177,13 +195,15 @@ function parseAdvanced(providerId: string, text: string, storedSecrets: Readonly
 
 // ── Component ────────────────────────────────────────────────────────────────
 
-export function ProviderEnvFields({ providerId, stored, refusal, onChange, endpoint }: {
+export function ProviderEnvFields({ providerId, stored, refusal, onChange, endpoint, packageEnv }: {
   providerId: string;
   /** The stored row, for an Edit; absent on Add. */
   stored?: ProviderAuthStatus;
   refusal?: EnvRefusal | null;
   onChange: (draft: EnvDraft) => void;
   endpoint?: EnvEndpointBinding;
+  /** Package provider: pre-lists the referenced variables and applies the key-with-variables rule. */
+  packageEnv?: PackageEnvConfig;
 }) {
   const isEdit = stored !== undefined;
   const catalogued = catalogEntry(providerId) !== undefined;
@@ -280,12 +300,23 @@ export function ProviderEnvFields({ providerId, stored, refusal, onChange, endpo
     () => (stored?.env ?? []).filter((e) => !managedAtMount.current?.has(e.name)),
     [stored],
   );
-  const [advancedText, setAdvancedText] = useState(() =>
-    advancedInitial.map((e) => `${e.name}=${e.secret ? ENV_MASK_MARKER : (e.value ?? "")}`).join("\n"),
-  );
-  const [advancedOpen, setAdvancedOpen] = useState(false);
+  // Keyed by content, not identity: callers rebuild the config object on every render.
+  const hasPackage = packageEnv !== undefined;
+  const pkgKeyMode = packageEnv?.mode === "key";
+  const pkgSig = JSON.stringify(packageEnv?.inputs ?? []);
+  const pkgInputs = useMemo<PackageProviderInput[]>(() => JSON.parse(pkgSig), [pkgSig]);
+  const pkgVariables = useMemo(() => pkgInputs.filter((i) => !i.reserved && i.from !== "key"), [pkgInputs]);
+  const pkgReserved = useMemo(() => pkgInputs.filter((i) => i.reserved), [pkgInputs]);
+  const pkgHostKey = pkgInputs.find((i) => i.from === "key" && !i.reserved);
+  const [advancedText, setAdvancedText] = useState(() => {
+    const lines = advancedInitial.map((e) => `${e.name}=${e.secret ? ENV_MASK_MARKER : (e.value ?? "")}`);
+    const have = new Set(advancedInitial.map((e) => e.name));
+    for (const v of pkgVariables) if (!have.has(v.name) && !(stored?.env ?? []).some((e) => e.name === v.name)) lines.push(`${v.name}=`);
+    return lines.join("\n");
+  });
+  const [advancedOpen, setAdvancedOpen] = useState(hasPackage);
   const advancedActive = method.envPassthrough;
-  const advanced = useMemo(() => parseAdvanced(providerId, advancedText, storedSecrets), [providerId, advancedText, storedSecrets]);
+  const advanced = useMemo(() => parseAdvanced(providerId, advancedText, storedSecrets, hasPackage), [providerId, advancedText, storedSecrets, hasPackage]);
   const refusalKey = refusal?.name !== undefined && advancedActive ? `${refusal.code}:${refusal.name}` : "";
   useEffect(() => {
     if (refusalKey) setAdvancedOpen(true);
@@ -346,7 +377,8 @@ export function ProviderEnvFields({ providerId, stored, refusal, onChange, endpo
       ? { ...(key !== undefined ? { key } : {}), ...(hasEnv ? { env } : bareChain ? { env: {} } : {}) }
       : null;
 
-    const keyOk = method.key !== "required" || typedKey !== "" || (isEdit && storedHasKey);
+    const keyRequired = hasPackage ? pkgKeyMode : method.key === "required";
+    const keyOk = !keyRequired || typedKey !== "" || (isEdit && storedHasKey);
     const fileOk = !inspectField || info?.ok === true;
     const chainOk = method.id !== "credential-chain" || isEdit || !!found?.chain;
     const adcOk = !method.fields.some((f) => f.source === "adc") || keepStored || !!adc;
@@ -359,10 +391,10 @@ export function ProviderEnvFields({ providerId, stored, refusal, onChange, endpo
       adcOk &&
       advanced.error === null &&
       (isEdit ? changed : true) &&
-      (catalogued || isEdit ? keyOk : true);
+      (catalogued || isEdit || hasPackage ? keyOk : true);
     const endpointBad = endpointActive && endpointInvalid;
     return { ready: ready && !endpointBad, keyMissing: !keyOk, body, method: method.id, endpointInvalid: endpointBad };
-  }, [endpointActive, endpointInvalid, want, advanced, advancedActive, advancedInitial, storedValues, apiKey, method, storedHasKey, isEdit, inspectField, info, found, keepStored, adc, catalogued, storedMethodId, stored, allMethods]);
+  }, [endpointActive, endpointInvalid, want, advanced, advancedActive, advancedInitial, storedValues, apiKey, method, storedHasKey, isEdit, inspectField, info, found, keepStored, adc, catalogued, storedMethodId, stored, allMethods, hasPackage, pkgKeyMode]);
 
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
@@ -424,12 +456,37 @@ export function ProviderEnvFields({ providerId, stored, refusal, onChange, endpo
           options={visible.map((m) => ({ value: m.id, label: methodLabel(m) }))} />
       ) : null}
 
-      {method.key !== "none" ? (
+      {(hasPackage ? pkgKeyMode : method.key !== "none") ? (
         <TextField label={i18nT("gateway.apiKey", undefined, "API Key")} hint={null} type="password" mono autoComplete="off"
           placeholder={isEdit && storedHasKey ? i18nT("providerEnv.keyReplace", undefined, "Paste a new key to replace the stored one") : "sk-…"}
           value={apiKey} onChange={setApiKey} testIds={{ control: "env-api-key" }} />
       ) : null}
 
+      {hasPackage && pkgKeyMode ? (
+        <div className="space-y-1 text-[11px] text-[var(--text-muted)]" data-testid="env-package-note">
+          <p>{i18nT("providerEnv.package.savedTogether", undefined, "The key and the variables below are saved together.")}</p>
+          {pkgHostKey ? (
+            <p data-testid="env-package-hostkey">
+              {i18nT("providerEnv.package.hostKey", { name: pkgHostKey.name }, "The key is otherwise read from {name} on the dashboard host. A key saved here is stored with the variables and used instead.")}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+      {pkgKeyMode && draft.keyMissing && Object.keys(advanced.set).length > 0 ? (
+        <div className="text-xs text-[var(--severity-error-fg)]" data-testid="env-key-required">
+          {i18nT("providerEnv.package.keyRequired", undefined, "An API key is required — it is saved together with the variables.")}
+        </div>
+      ) : null}
+      {pkgReserved.length > 0 ? (
+        <div className="text-[11px] text-[var(--text-muted)]" data-testid="env-package-reserved">
+          {pkgReserved.map((i) => (
+            <p key={i.name}>
+              <code className="font-mono">{i.name}</code>{" "}
+              {i18nT("providerEnv.package.reserved", undefined, "is reserved — set it on the dashboard host.")}
+            </p>
+          ))}
+        </div>
+      ) : null}
       {endpointActive && endpoint ? (
         <VertexEndpointFields baseUrl={endpoint.baseUrl} readOnly={endpoint.readOnly} onChange={endpoint.onChange} onInvalidChange={setEndpointInvalid} />
       ) : null}
@@ -496,8 +553,10 @@ export function ProviderEnvFields({ providerId, stored, refusal, onChange, endpo
       {advancedActive ? (
         <details open={advancedOpen} onToggle={(e) => setAdvancedOpen(e.currentTarget.open)} data-testid="env-advanced">
           <summary className="cursor-pointer text-[11px] text-[var(--text-muted)]">{i18nT("providerEnv.advanced", undefined, "Advanced")}</summary>
-          <TextAreaField label={i18nT("providerEnv.extraVariables", undefined, "Extra variables")} mono
-            hint={i18nT("providerEnv.advancedHint", undefined, "One NAME=value per line. Values are stored in auth.json; a masked value is kept unless you edit it.")}
+          <TextAreaField label={hasPackage ? i18nT("providerEnv.package.variables", undefined, "Variables") : i18nT("providerEnv.extraVariables", undefined, "Extra variables")} mono
+            hint={hasPackage
+              ? i18nT("providerEnv.package.variablesHint", undefined, "Variables this package reads. One NAME=value per line; empty ones are skipped. Values are stored in auth.json; a masked value is kept unless you edit it.")
+              : i18nT("providerEnv.advancedHint", undefined, "One NAME=value per line. Values are stored in auth.json; a masked value is kept unless you edit it.")}
             value={advancedText} onChange={setAdvancedText} error={advancedError} testIds={{ control: "env-advanced-input", error: "env-advanced-error" }} />
         </details>
       ) : null}

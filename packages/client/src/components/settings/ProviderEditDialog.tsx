@@ -55,6 +55,8 @@ import {
   KeyCheckFailedNotice,
   ProviderEnvFields,
 } from "./ProviderEnvFields.js";
+import { PackageProviderJson } from "./PackageProviderJson.js";
+import { isPackageRow, type PackageRowInfo } from "./package-provider-rows.js";
 import { derivePillView, type LiveTestResult, ProviderHealthPill } from "./ProviderHealthPill.js";
 import {
   addModel,
@@ -121,12 +123,16 @@ interface Props {
   /** A block-only write landed: refetch the catalogue and dispatch the credential-change hint. */
   onBlockSaved: () => void;
   onTest: typeof testProvider;
+  /** Package provider: a JSON-pane credential write landed (the host dispatches the hint and re-reads the list). */
+  onPackageChanged?: () => void;
 }
 
 export function ProviderEditDialog(props: Props) {
-  const { target, flow, baseName, onClose, onStartFlow, onSendInput, onCancelFlow, onSignOut, onSaveApiKey, onSaveEntry, onBlockSaved, onTest } = props;
+  const { target, flow, baseName, onClose, onStartFlow, onSendInput, onCancelFlow, onSignOut, onSaveApiKey, onSaveEntry, onBlockSaved, onTest, onPackageChanged } = props;
   const isAuth = target.source === "auth";
   const id = isAuth ? target.row.id : target.name;
+  /** Package provider row (twin row of the package-provider-setup mapping): no override block, its own JSON view. */
+  const pkg: PackageRowInfo | undefined = isAuth && isPackageRow(target.row) ? target.row.pkg : undefined;
   const [loadedName, setLoadedName] = useState<string | undefined>(undefined);
   const copyLabel = target.source === "custom" ? target.entry.displayName || loadedName || slugName(target.name, target.entry.copyOf ?? "") : "";
   const displayName = isAuth ? target.row.name : target.entry.copyOf ? `${baseName ?? target.entry.copyOf} · ${copyLabel}` : target.name;
@@ -155,6 +161,7 @@ export function ProviderEditDialog(props: Props) {
   const catalogue = useMemo(() => allModels.filter((m) => m.provider === runtimeId), [allModels, runtimeId]);
 
   useEffect(() => {
+    if (pkg) return;
     let live = true;
     void (async () => {
       const r = isAuth ? await getProviderOverride(id) : await getProviderEntry(id);
@@ -175,7 +182,7 @@ export function ProviderEditDialog(props: Props) {
       if (live && c.status === "ok") setAllModels(c.models.map((m) => ({ provider: m.provider, id: m.id, reasoning: m.reasoning, vision: m.vision, contextWindow: m.contextWindow })));
     });
     return () => { live = false; };
-  }, [id, isAuth]);
+  }, [id, isAuth, pkg]);
 
   const blockWritable = loaded?.writable === true;
   const readOnly = !blockWritable;
@@ -259,7 +266,7 @@ export function ProviderEditDialog(props: Props) {
   const entryChanged = entry ? baseUrl !== (entry.baseUrl ?? "") || apiKey !== (entry.apiKey ?? "") || api !== (entry.api || API_TYPE_OPTIONS[0].value) : false;
 
   const catalogMethods = isAuth ? catalogEntry(target.row.id)?.methods : undefined;
-  const useEnvFields = isAuth && (target.kind === "api-key" || catalogMethods !== undefined);
+  const useEnvFields = isAuth && !pkg && (target.kind === "api-key" || catalogMethods !== undefined);
   const vertexBase = copyOfId !== undefined && (catalogEntry(copyOfId)?.methods ?? []).some((m) => m.fields.some((f) => f.endpoint));
 
   const credBody = draft?.ready && draft.body ? draft.body : null;
@@ -493,6 +500,7 @@ export function ProviderEditDialog(props: Props) {
               onSendInput={onSendInput}
               onCancelFlow={(flowId) => onCancelFlow(id, flowId)}
               onSignOut={() => onSignOut(id)}
+              pkg={pkg}
             />
           ) : isCustom ? (
             <div className="space-y-3" data-testid="custom-endpoint-edit">
@@ -548,6 +556,16 @@ export function ProviderEditDialog(props: Props) {
             </div>
           ) : null}
 
+          {pkg ? (
+            pkg.generic ? null : (
+              <details>
+                <summary className="cursor-pointer text-[11px] text-[var(--text-muted)]">{i18nT("providerEnv.advanced", undefined, "Advanced")}</summary>
+                <div className="mt-1" data-testid="advanced-rows">
+                  <PaneLink label={i18nT("packageProviders.viewJson", undefined, "View as JSON")} testId="open-json" onClick={() => setPane({ at: "json" })} />
+                </div>
+              </details>
+            )
+          ) : (
           <details>
             <summary className="cursor-pointer text-[11px] text-[var(--text-muted)]">{i18nT("providerEnv.advanced", undefined, "Advanced")}</summary>
             <div className="mt-1" data-testid="advanced-rows" data-loaded={loaded ? "1" : "0"}>
@@ -562,6 +580,7 @@ export function ProviderEditDialog(props: Props) {
               ) : null}
             </div>
           </details>
+          )}
         </div>
 
         {pane.at === "endpoint" ? (
@@ -578,7 +597,10 @@ export function ProviderEditDialog(props: Props) {
             onVision={(v) => editBlock((b) => patchModel(b, pane.id, { input: v ? ["text", "image"] : ["text"] }))}
             readOnly={readOnly} reason={loaded?.reason} />
         ) : null}
-        {pane.at === "json" ? (
+        {pane.at === "json" && pkg ? (
+          <PackageProviderJson entryId={pkg.entryId} onSaved={() => onPackageChanged?.()} />
+        ) : null}
+        {pane.at === "json" && !pkg ? (
           <JsonPane text={jsonText ?? JSON.stringify(block, null, 2)} onText={onJson} error={jsonError} readOnly={readOnly} reason={loaded?.reason}
             label={isAuth ? "models.json" : "providers.json"} />
         ) : null}
@@ -609,7 +631,7 @@ function slugName(copyIdValue: string, base: string): string {
 
 // ── Main pane of a built-in / models.json-only provider ──────────────────────
 
-function AuthMain({ target, flow, useEnvFields, blockBaseUrl, readOnly, refusal, onDraft, onBaseUrl, onStartFlow, onSendInput, onCancelFlow, onSignOut }: {
+function AuthMain({ target, flow, useEnvFields, blockBaseUrl, readOnly, refusal, onDraft, onBaseUrl, onStartFlow, onSendInput, onCancelFlow, onSignOut, pkg }: {
   target: Extract<EditTarget, { source: "auth" }>;
   flow?: AddDialogFlowState;
   useEnvFields: boolean;
@@ -622,8 +644,10 @@ function AuthMain({ target, flow, useEnvFields, blockBaseUrl, readOnly, refusal,
   onSendInput: (flowId: string, value: string) => Promise<void>;
   onCancelFlow: (flowId: string) => void;
   onSignOut: () => void;
+  pkg?: PackageRowInfo;
 }) {
   const { row, kind } = target;
+  const pkgVariables = pkg?.inputs.some((i) => !i.reserved && i.from !== "key") ?? false;
   if (kind === "subscription") {
     return (
       <div className="space-y-3" data-testid="edit-subscription">
@@ -655,6 +679,30 @@ function AuthMain({ target, flow, useEnvFields, blockBaseUrl, readOnly, refusal,
             </button>
           </div>
         )}
+        {pkg && pkgVariables ? (
+          <ProviderEnvFields providerId={pkg.entryId} stored={row} refusal={refusal} onChange={onDraft}
+            packageEnv={{ mode: "variables", inputs: pkg.inputs }} />
+        ) : null}
+      </div>
+    );
+  }
+  if (pkg) {
+    if (!pkg.method) {
+      return (
+        <p className="text-xs text-[var(--text-secondary)]" data-testid="edit-package-managed">
+          {i18nT("packageProviders.managedByPackage", undefined, "The package manages this provider's access. Its registration is under Advanced.")}
+        </p>
+      );
+    }
+    return (
+      <div className="space-y-3" data-testid="provider-edit">
+        <ProviderEnvFields providerId={pkg.entryId} stored={row} refusal={refusal} onChange={onDraft}
+          packageEnv={{ mode: (row as { packageForm?: string }).packageForm === "prompts" ? "variables" : "key", inputs: pkg.inputs }} />
+        {row.maskedKey || (row.env?.length ?? 0) > 0 ? (
+          <button type="button" className={PANE_BUTTON} data-testid="package-remove-credential" onClick={onSignOut}>
+            {i18nT("packageProviders.removeKey", undefined, "Remove key")}
+          </button>
+        ) : null}
       </div>
     );
   }

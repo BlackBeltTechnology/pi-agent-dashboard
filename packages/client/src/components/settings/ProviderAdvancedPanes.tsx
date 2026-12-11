@@ -41,6 +41,8 @@ function readOnlyReasonText(reason: string | undefined): string {
       return i18nT("providerAdvanced.readOnly.legacyShape", undefined, "models.json uses an older layout without a providers section.");
     case "provider_overrides.invalid_before":
       return i18nT("providerAdvanced.readOnly.invalidBefore", undefined, "models.json already fails pi's checks. Fix it by hand first.");
+    case "package_credential_empty":
+      return i18nT("packageProviders.json.credentialEmpty", undefined, "Nothing is saved for this provider yet.");
     default:
       return i18nT("providerAdvanced.readOnly.generic", { reason: reason ?? "" }, `These settings can't be edited here (${reason ?? ""}).`);
   }
@@ -154,21 +156,29 @@ export function ModelPane({ settings, effective, texts, onText, errors, onReason
 
 // ── JSON ─────────────────────────────────────────────────────────────────────
 
-export function JsonPane({ text, onText, error, readOnly, reason, label }: {
+/**
+ * `testId` / `hint` let two panes live in one dialog (package registration + credential): the root id is
+ * `testId` (default `pane-json`), the control `<id base>-text` and the error `<id base>-error`.
+ * See change: package-provider-setup (D5).
+ */
+export function JsonPane({ text, onText, error, readOnly, reason, label, testId, hint }: {
   text: string;
   onText: (v: string) => void;
   error: string | null;
   readOnly: boolean;
   reason?: string;
   label: string;
+  testId?: string;
+  hint?: string;
 }) {
+  const base = testId ?? "json";
   return (
-    <div data-testid="pane-json" className="space-y-3">
+    <div data-testid={testId ?? "pane-json"} className="space-y-3">
       {readOnly ? <ReadOnlyNotice reason={reason} /> : null}
       <TextAreaField label={label}
-        hint={i18nT("providerAdvanced.json.hint", undefined, "Every other setting pi supports.")}
+        hint={hint ?? i18nT("providerAdvanced.json.hint", undefined, "Every other setting pi supports.")}
         mono rows={12} value={text} onChange={onText} disabled={readOnly} error={error}
-        testIds={{ control: "json-text", error: "json-error" }} />
+        testIds={{ control: `${base}-text`, error: `${base}-error` }} />
     </div>
   );
 }

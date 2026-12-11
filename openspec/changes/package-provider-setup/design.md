@@ -127,6 +127,10 @@ provider's rows as `statuses` (sibling detection then stays within the pair, als
 single method opens with `providerId` preselected. Every package write dispatches `provider-auth-event` on its
 success branch; `useProvidersReady` counts package entries with `setUp: true`.
 
+Implementation note (ship-it): a package row with a stored credential that is not set up (e.g. signed in by OAuth while
+a header variable is unset) shows Edit next to Needs setup, so its variables can be added (OAuth variables are
+edited only in the Edit dialog); its needs line names only the unset inputs.
+
 Rejected: (a) server-side twin rows in `/api/provider-auth/status` — breaks the registry separation and the
 Connected count; (b) keeping `DetailsDialog` — a second UI for the same job.
 
@@ -189,12 +193,27 @@ The reported model-proxy row is reproduced on the Docker harness before any fix.
   add a `provider-auth-bridge` delta, since that changes the payload;
 - it is a user's own `models.json` provider pointing at the proxy → not a package provider bug; recorded.
 
+Spike finding (task 1.1, ship-it run 2026-12-11): **not reproduced; no protocol delta needed.**
+- Docker harness (`docker/test-up.sh -d --build`, `PI_E2E_SEED=1`), a `providers.json` custom endpoint `proxy-llm`
+  (`PATCH /api/providers/proxy-llm`, base URL `http://127.0.0.1:8000/v1` = the dashboard model proxy), a live session
+  spawned in `/fixtures/sample-git`, 30 s for its catalogue push. `GET /api/package-providers` body:
+  `providers: [{ id: "faux", origin: "package", source: "/home/pi/.pi/agent/extensions/faux-provider/index.ts", models: 2 }]`
+  — no `proxy-llm` row (the bridge marks it `custom`; `package-provider-ids.ts` drops `custom` reports).
+- The developer's local dashboard: `providers: [{ id: "keyconnect", origin: "package" }]` only.
+- The one non-package-looking row seen is `faux`: an auto-discovered global extension (`~/.pi/agent/extensions/*`),
+  correctly a package provider (the loader loads `auto` entry paths). A user extension under
+  `~/.pi/agent/extensions/` that registers a provider pointing at the proxy shows the same way, by design.
+- Provenance rule kept as specified (a `custom` report is excluded whatever its id), pinned by test #E19.
+
 ### D9. Fake registrations: one fixture per kind, shared by unit and e2e tests
 
 `packages/server/src/test-support/fake-provider-registrations.ts` (new) defines one registration per kind (the
 test plan's kind table). L1 tests feed it through `fake-pi-extensions.ts` into a real pi runtime. The e2e fixture
 package `tests/e2e/fixtures/pi-provider-kinds/` (new) registers the same kinds from one extension (dead base URLs),
 installed by absolute path like `pi-provider-fixture`, so the browser suite sees real server classification.
+Implementation note (ship-it): the e2e package registers K15 under the built-in name `openai` (a `kind-` prefix could
+never collide with a built-in), and F27 sets K8's header variable from Edit after the OAuth sign-in, since `setUp`
+requires every header input (D4).
 
 ## Seams under test
 

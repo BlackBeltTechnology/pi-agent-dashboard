@@ -1076,3 +1076,33 @@ describe("provider settings pane in the Add dialog", () => {
     expect(row.querySelector('[data-testid="health-pill"]')?.textContent?.trim()).toBe("Not tested");
   });
 });
+
+// ── package-provider-setup — shared flow view (D6) ───────────────────────────
+
+describe("sign-in pane steps (package-provider-setup)", () => {
+  it("#F22 an Anthropic manual_code step shows the paste field, Continue, Cancel and the auth link — no spinner", async () => {
+    const script: Script = {
+      statuses: [{ id: "anthropic", name: "Anthropic", flowType: "auth_code", authenticated: false, configured: false }],
+      startPost: async () => ({
+        ok: true,
+        json: async () => ({ ...DEFAULT_START, pending: { kind: "manual_code", message: "Paste the code or link" } }),
+      }) as any,
+      flowGet: async () => ({
+        ok: true,
+        json: async () => ({ ...DEFAULT_START, status: "pending", pending: { kind: "manual_code", message: "Paste the code or link" } }),
+      }) as any,
+      calls: { put: 0, patch: 0, start: 0, status: 0 },
+    };
+    await renderSection(script);
+    await openPicker();
+    fireEvent.click(await within(screen.getByRole("dialog")).findByText("Anthropic"));
+    fireEvent.click(await screen.findByTestId("dialog-sign-in"));
+    await screen.findByTestId("dialog-input-field");
+    const pane = dialog();
+    expect(pane.getByTestId("dialog-input-submit").textContent).toBe("Continue");
+    expect(pane.getByTestId("dialog-cancel")).toBeTruthy();
+    expect(pane.getByRole("link", { name: /example\.test\/oauth/ })).toBeTruthy();
+    expect(screen.getByTestId("dialog-flow-waiting").querySelector(".animate-spin")).toBeNull();
+    expect(screen.queryByText(/Waiting for authorization/)).toBeNull();
+  });
+});

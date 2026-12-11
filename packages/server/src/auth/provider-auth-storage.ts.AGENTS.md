@@ -13,3 +13,4 @@ Reads/writes `~/.pi/agent/auth.json` for pi provider credentials via `proper-loc
 `writeCredentialMergingEnv(provider, credential)` — locked write keeping stored `env` (result env wins per name); used by package sign-in. See change: settings-fixes-r2 (D14).
 
 - `writeCredentialMergingEnv` validates merged env (name/value validators, `ENV_MAX_VARS_STORED` cap) → `EnvWriteError`, nothing written. See change: settings-fixes-r2.
+- `writePackageCredential(provider, patch, {keyRequired, oauthOnly})` — package credential patch under the lock: mask keeps stored key / env value; stored OAuth takes env only (key → `CredentialTypeConflictError`); refusals `PACKAGE_KEY_REQUIRED` (first), `PACKAGE_NO_CREDENTIAL`, `nothing_to_save`, `env_too_many`. `writeCredentialWith` attempted type may be a function of the stored entry. See change: package-provider-setup (D2).

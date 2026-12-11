@@ -49,6 +49,30 @@ describe("provider-override routes", () => {
   });
 });
 
+// See change: package-provider-setup (test-plan #X5).
+describe("package provider registration / credential routes", () => {
+  it("#X5 are tiered like their siblings, denylisted and absent from the MCP tools", async () => {
+    const { hasRouteTier } = await import("@blackbelt-technology/pi-dashboard-shared/route-tiers.js");
+    const { isDenylisted } = await import("../tools.denylist.js");
+    const routes: Array<[string, string]> = [
+      ["GET", "/api/package-providers/:id/registration"],
+      ["GET", "/api/package-providers/:id/credential"],
+      ["PUT", "/api/package-providers/:id/credential"],
+      ["DELETE", "/api/package-providers/:id/credential"],
+    ];
+    for (const [method, path] of routes) {
+      expect(hasRouteTier(method, path), `${method} ${path}`).toBe(true);
+      const [sm, sp] = path.endsWith("registration") ? ["GET", "/api/package-providers"] : ["PUT", "/api/provider-auth/api-key"];
+      expect(routeTier(method, path)).toBe(routeTier(sm, sp));
+      expect(isDenylisted(path), path).toBe(true);
+    }
+    const exposed = [...MANIFEST, ...GENERATED_TOOLS].filter(
+      (row) => row.bind.kind === "rest" && /\/api\/package-providers\/:id\/(registration|credential)/.test(row.bind.path),
+    );
+    expect(exposed).toEqual([]);
+  });
+});
+
 describe("E14 — annotation and tier invariants", () => {
   it("every observe tool is read-only", () => {
     for (const t of GENERATED_TOOLS.filter((t) => t.tier === "observe")) {

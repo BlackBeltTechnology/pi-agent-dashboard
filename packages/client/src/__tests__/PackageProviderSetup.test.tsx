@@ -1,0 +1,178 @@
+/**
+ * Package providers in the built-in Add / Edit dialogs (twin rows): picker rows, single-method direct pane, native
+ * prompts in the sign-in pane, stored-type suppression, writes through the package credential route, variables
+ * pre-listed next to the key, reserved variables, and variables for a signed-in provider.
+ * See change: package-provider-setup (D3).
+ */
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { PackageProvidersSection } from "../components/settings/PackageProvidersSection.js";
+import type { PackageProvidersApi } from "../hooks/usePackageProviders.js";
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+const base = { origin: "package" as const, source: "npm:kinds", models: [{ id: "m1" }], keySource: "none", storedCredential: false, setUp: false, canRefresh: true };
+const keyMethod = { kind: "api_key" as const, name: "API key", form: "key" as const };
+const oauthMethod = { kind: "oauth" as const, name: "Acme" };
+const input = (name: string, from: "key" | "header" | "modelHeader", set = false, reserved = false) => ({ name, from, set, reserved });
+
+const K2 = { ...base, id: "kind-env-key", displayName: "Env Key", inputs: [input("KIND_ENV_KEY", "key")], authMethods: [keyMethod] };
+const K9 = { ...base, id: "kind-oauth-key", displayName: "OAuth Key", inputs: [], authMethods: [oauthMethod, keyMethod] };
+const K10 = { ...base, id: "kind-native-prompts", displayName: "Native Prompts", inputs: [], authMethods: [{ kind: "api_key" as const, name: "API key", form: "prompts" as const }] };
+const K18 = { ...base, id: "foo-api", displayName: "Foo", inputs: [], authMethods: [oauthMethod, keyMethod] };
+const K6 = {
+  ...base, id: "kind-vars", displayName: "Vars", authMethods: [keyMethod],
+  inputs: [input("VARS_KEY", "key", true), input("VARS_TEAM", "header"), input("VARS_TIER", "modelHeader")],
+};
+const K8 = {
+  ...base, id: "oauth-only", displayName: "OAuth Only", setUp: true, storedCredential: true, storedCredentialType: "oauth" as const,
+  inputs: [input("OAUTH_ORG", "header")], authMethods: [oauthMethod],
+};
+
+function apiOf(...entries: object[]): PackageProvidersApi {
+  return {
+    data: { state: "ready", failures: [], skipped: [], timedOut: [], providers: entries as never[] },
+    refreshing: new Set(),
+    refetch: vi.fn().mockResolvedValue(undefined),
+    refreshModels: vi.fn().mockResolvedValue(undefined),
+  };
+}
+
+type Call = { url: string; method: string; body?: unknown };
+/** Route-matching fetch mock; every call is recorded. */
+function mockFetch(routes: Record<string, (call: Call) => unknown> = {}) {
+  const calls: Call[] = [];
+  global.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    const call: Call = { url: String(url), method: init?.method ?? "GET", body: init?.body ? JSON.parse(String(init.body)) : undefined };
+    calls.push(call);
+    for (const [key, fn] of Object.entries(routes)) {
+      const [m, frag] = key.split(" ");
+      if (m === call.method && call.url.includes(frag)) {
+        const out = fn(call) as { status?: number; body?: unknown } | undefined;
+        const status = out?.status ?? 200;
+        return { ok: status < 400, status, json: async () => out?.body ?? {} } as never;
+      }
+    }
+    return { ok: true, status: 200, json: async () => ({}) } as never;
+  }) as never;
+  return calls;
+}
+
+const openNeedsSetup = (entry: object) => {
+  render(<PackageProvidersSection api={apiOf(entry)} />);
+  fireEvent.click(screen.getByTestId("package-provider-needs-setup"));
+};
+const options = () => screen.getAllByRole("option");
+const dlg = () => within(screen.getByRole("dialog"));
+
+describe("Needs setup → built-in Add dialog (package-provider-setup)", () => {
+  it("#F2 two methods become exactly two twin rows; no Custom endpoint, no other provider", () => {
+    mockFetch();
+    openNeedsSetup(K9);
+    expect(options()).toHaveLength(2);
+    expect(dlg().getByText("OAuth Key")).toBeTruthy();
+    expect(dlg().getByText("OAuth Key (API key)")).toBeTruthy();
+    expect(dlg().queryByText(/Custom endpoint/)).toBeNull();
+  });
+
+  it("#F3 a single key method opens the API-key pane directly with a password field", () => {
+    mockFetch();
+    openNeedsSetup(K2);
+    expect(screen.queryByRole("option")).toBeNull();
+    expect((screen.getByTestId("env-api-key") as HTMLInputElement).type).toBe("password");
+  });
+
+  it("#F4 a native API-key login labelled as an API key runs its own prompts in the sign-in pane", async () => {
+    mockFetch({
+      "POST /sign-in": () => ({ body: { flowId: "f1", provider: "kind-native-prompts", status: "pending", pending: { kind: "text", message: "Server URL" } } }),
+    });
+    // two methods: the picker labels the prompts method as an API key
+    openNeedsSetup({ ...K10, authMethods: [oauthMethod, K10.authMethods[0]] });
+    const apiRow = screen.getByText("Native Prompts (API key)").closest('[role="option"]') as HTMLElement;
+    expect(apiRow.textContent).toContain("API key");
+    fireEvent.click(apiRow);
+    fireEvent.click(await screen.findByTestId("dialog-sign-in"));
+    expect(await screen.findByLabelText("Server URL")).toBeTruthy();
+    expect(screen.queryByTestId("env-api-key")).toBeNull();
+    expect(screen.queryByTestId("dialog-flow-status")).toBeNull();
+  });
+
+  it("#F5 a stored API key rules the OAuth row out; a stored sign-in rules the API-key row out", () => {
+    mockFetch();
+    openNeedsSetup({ ...K9, storedCredential: true, storedCredentialType: "api_key" });
+    const oauth = dlg().getByText("OAuth Key").closest('[role="option"]') as HTMLElement;
+    expect(oauth.getAttribute("aria-disabled")).toBe("true");
+    expect(oauth.getAttribute("title")).toMatch(/remove.*first/i);
+    expect((dlg().getByText("OAuth Key (API key)").closest('[role="option"]') as HTMLElement).getAttribute("aria-disabled")).not.toBe("true");
+    cleanup();
+    openNeedsSetup({ ...K9, storedCredential: true, storedCredentialType: "oauth" });
+    const api = dlg().getByText("OAuth Key (API key)").closest('[role="option"]') as HTMLElement;
+    expect(api.getAttribute("aria-disabled")).toBe("true");
+    expect(api.getAttribute("title")).toMatch(/sign out first/i);
+  });
+
+  it("#F6 the API-key row of foo-api saves under foo-api through the package credential route only", async () => {
+    const calls = mockFetch();
+    openNeedsSetup(K18);
+    fireEvent.click(screen.getByText("Foo (API key)").closest('[role="option"]') as HTMLElement);
+    fireEvent.change(await screen.findByTestId("env-api-key"), { target: { value: "k" } });
+    fireEvent.click(screen.getByTestId("dialog-submit"));
+    await waitFor(() => expect(calls.filter((c) => c.method === "PUT")).toHaveLength(1));
+    const put = calls.find((c) => c.method === "PUT") as Call;
+    expect(put.url).toContain("/api/package-providers/foo-api/credential");
+    expect(put.body).toEqual({ key: "k" });
+    expect(calls.some((c) => c.url.includes("/api/provider-auth/api-key"))).toBe(false);
+  });
+});
+
+describe("API-key pane of a package provider (package-provider-setup)", () => {
+  const textarea = () => screen.getByTestId("env-advanced-input") as HTMLTextAreaElement;
+
+  it("#F7 pre-lists the referenced variables, names the host key and says they are saved together", () => {
+    mockFetch();
+    openNeedsSetup(K6);
+    expect(textarea().value).toContain("VARS_TEAM=");
+    expect(textarea().value).toContain("VARS_TIER=");
+    expect(textarea().value).not.toContain("VARS_KEY");
+    expect(screen.getByTestId("env-package-hostkey").textContent).toContain("VARS_KEY");
+    expect(screen.getByTestId("env-package-note").textContent).toMatch(/saved together/i);
+  });
+
+  it("#F8 variables without a key: Save stays disabled and the message says the key is required", () => {
+    mockFetch();
+    openNeedsSetup(K6);
+    fireEvent.change(textarea(), { target: { value: "VARS_TEAM=a\nVARS_TIER=" } });
+    expect((screen.getByTestId("dialog-submit") as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByTestId("env-key-required").textContent).toMatch(/API key is required/i);
+    fireEvent.change(screen.getByTestId("env-api-key"), { target: { value: "k1" } });
+    expect((screen.getByTestId("dialog-submit") as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.queryByTestId("env-key-required")).toBeNull();
+  });
+
+  it("#F9 a reserved variable is shown as reserved with no input", () => {
+    mockFetch();
+    openNeedsSetup({ ...K6, inputs: [...K6.inputs, input("NODE_EXTRA_CA_CERTS", "header", false, true)] });
+    expect(screen.getByTestId("env-package-reserved").textContent).toContain("NODE_EXTRA_CA_CERTS");
+    expect(textarea().value).not.toContain("NODE_EXTRA_CA_CERTS");
+    expect(screen.queryByTestId("env-field-NODE_EXTRA_CA_CERTS")).toBeNull();
+  });
+
+  it("#F10 Edit on a signed-in OAuth-only provider adds its variables with PUT {env:{set}}", async () => {
+    const calls = mockFetch({ "GET /credential": () => ({ body: { type: "oauth" } }) });
+    render(<PackageProvidersSection api={apiOf(K8)} />);
+    fireEvent.click(screen.getByTestId("package-provider-edit"));
+    const area = (await screen.findByTestId("env-advanced-input")) as HTMLTextAreaElement;
+    expect(area.value).toContain("OAUTH_ORG=");
+    expect(screen.queryByTestId("env-api-key")).toBeNull();
+    fireEvent.change(area, { target: { value: "OAUTH_ORG=o" } });
+    fireEvent.click(screen.getByTestId("dialog-submit"));
+    await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
+    const put = calls.find((c) => c.method === "PUT") as Call;
+    expect(put.url).toContain("/api/package-providers/oauth-only/credential");
+    expect(put.body).toEqual({ env: { set: { OAUTH_ORG: "o" } } });
+    expect(within(document.body).queryByText(/PUT/)).toBeNull();
+  });
+});

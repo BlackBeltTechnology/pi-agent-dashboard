@@ -27,6 +27,11 @@ import type {
   ProviderEnvVarStatus,
   ProviderKeyCheck,
 } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
+import {
+  PACKAGE_KEY_REQUIRED,
+  PACKAGE_NO_CREDENTIAL,
+} from "@blackbelt-technology/pi-dashboard-shared/package-providers.js";
+import { ENV_MASK_MARKER } from "@blackbelt-technology/pi-dashboard-shared/provider-overrides.js";
 import type { ProviderInfo } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { getLatestCatalogue, isCatalogueReady } from "../package/provider-catalogue-cache.js";
 import { readProvidersFromDisk } from "../package/provider-probe.js";
@@ -316,7 +321,8 @@ export async function writeCredential(provider: string, credential: AuthCredenti
  */
 async function writeCredentialWith(
   provider: string,
-  attemptedType: AuthCredential["type"],
+  /** The type being written; a function decides it from the stored entry (inside the lock). */
+  attempted: AuthCredential["type"] | ((stored: AuthCredential | undefined) => AuthCredential["type"]),
   transform: (stored: AuthCredential | undefined) => AuthCredential,
 ): Promise<AuthCredential> {
   return withLock((): AuthCredential => {
@@ -329,6 +335,7 @@ async function writeCredentialWith(
     // writes (api-key overwrite, OAuth token refresh) are unaffected.
     // See change: redesign-providers-settings-page (D2).
     const stored = Object.hasOwn(data, provider) ? data[provider] : undefined;
+    const attemptedType = typeof attempted === "function" ? attempted(stored) : attempted;
     if (stored && stored.type !== attemptedType) {
       throw new CredentialTypeConflictError(provider, stored.type, attemptedType);
     }
@@ -436,6 +443,64 @@ export async function mergeApiKeyCredential(
     return next;
   });
   return { credential: credential as ApiKeyCredential, keyChanged };
+}
+
+/** Rules of a package provider's credential write. See change: package-provider-setup (D2). */
+export interface PackageCredentialRules {
+  /** pi built the provider's API-key login (`form: key`): a result without a key is refused. */
+  keyRequired: boolean;
+  /** The provider offers no API-key method but OAuth: with nothing stored, a write is refused. */
+  oauthOnly: boolean;
+}
+
+/**
+ * Patch a package provider's stored credential under the lock (D2). The mask marker as the key or a
+ * variable value keeps the stored value. A stored OAuth credential takes variables only (tokens kept);
+ * a `key` for it is a type conflict (409). Refusals (`EnvWriteError`): `package_key_required` (first),
+ * `package_no_credential`, `nothing_to_save`, `env_too_many`. The caller validated names / values.
+ */
+export async function writePackageCredential(
+  provider: string,
+  patch: ApiKeyPatch,
+  rules: PackageCredentialRules,
+): Promise<AuthCredential> {
+  const keepMasked = (value: string, stored: string | undefined) => (value === ENV_MASK_MARKER ? stored : value);
+  const patchEnv = (storedEnv: Record<string, string> | undefined): Record<string, string> => {
+    const env: Record<string, string> = Object.create(null);
+    for (const [n, v] of Object.entries(storedEnv ?? {})) env[n] = v;
+    for (const n of patch.env?.remove ?? []) delete env[n];
+    for (const [n, v] of Object.entries(patch.env?.set ?? {})) {
+      const next = keepMasked(v, storedEnv?.[n]);
+      if (next === undefined) delete env[n];
+      else env[n] = next;
+    }
+    if (Object.keys(env).length > ENV_MAX_VARS_STORED) throw new EnvWriteError("provider_auth.env_too_many");
+    return env;
+  };
+  return writeCredentialWith(
+    provider,
+    // A key (value or null) is always an api-key write; variables alone follow the stored type.
+    (stored) => (patch.key === undefined && stored?.type === "oauth" ? "oauth" : "api_key"),
+    (stored) => {
+      if (stored?.type === "oauth") {
+        const env = patchEnv(stored.env as Record<string, string> | undefined);
+        const next: OAuthCredential = { ...stored };
+        delete next.env;
+        if (Object.keys(env).length > 0) next.env = env;
+        return next;
+      }
+      const storedKey = (stored as ApiKeyCredential | undefined)?.key;
+      const nextKey = patch.key === undefined ? storedKey : patch.key === null ? undefined : keepMasked(patch.key, storedKey);
+      const env = patchEnv((stored as ApiKeyCredential | undefined)?.env);
+      if (rules.keyRequired && !nextKey) throw new EnvWriteError(PACKAGE_KEY_REQUIRED);
+      if (!stored && rules.oauthOnly) throw new EnvWriteError(PACKAGE_NO_CREDENTIAL);
+      if (!nextKey && Object.keys(env).length === 0) throw new EnvWriteError("provider_auth.nothing_to_save");
+      const next: ApiKeyCredential = { type: "api_key" };
+      if (nextKey !== undefined) next.key = nextKey;
+      if (Object.keys(env).length > 0) next.env = env;
+      return next;
+    },
+  );
 }
 
 /**

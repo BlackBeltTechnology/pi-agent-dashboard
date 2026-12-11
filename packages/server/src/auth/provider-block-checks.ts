@@ -45,6 +45,16 @@ export function classifyValue(value: string): ValueClass {
   return referenced ? "reference" : "literal";
 }
 
+/**
+ * Variable names a config value references as `$NAME` / `${NAME}`, by pi's rules (`$$` / `$!` escapes, a
+ * leading `!command` references nothing, invalid names are literal). Deduplicated, in order.
+ * See change: package-provider-setup (D1).
+ */
+export function envNames(value: string): string[] {
+  const r = resolveBlockValue(value, {});
+  return r.kind === "unset" ? [...new Set(r.names)] : [];
+}
+
 const isRec = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const own = (o: object, k: string): boolean => Object.hasOwn(o, k);
 

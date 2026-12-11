@@ -163,7 +163,7 @@ describe("GET /api/package-providers", () => {
     const byId = Object.fromEntries(body.providers.map((p) => [p.id, p]));
     expect(byId["both-llm"].authMethods).toEqual([
       { kind: "oauth", name: "Acme" },
-      { kind: "api_key", name: "API key" },
+      { kind: "api_key", name: "API key", form: "key" }, // pi built it (package-provider-setup D4)
     ]);
     expect(byId["both-llm"].storedCredentialType).toBe("api_key");
     expect(byId["oauth-llm"].authMethods).toEqual([{ kind: "oauth", name: "Only" }]);
@@ -650,5 +650,76 @@ describe("POST /api/package-providers/:id/sign-in", () => {
     expect(audit.some((l) => /package_signin_start .*provider=b .*method=api_key .*outcome=ok .*actor=.* ip=/.test(l))).toBe(true);
     expect(audit.some((l) => /package_signin_write .*provider=b .*method=api_key .*outcome=written/.test(l))).toBe(true);
     expect(lines.join("\n")).not.toContain("sk-never-log-me");
+  });
+});
+
+// ── Package sign-in on the real pi runtime (package-provider-setup D2, D4; #E45–#E47, #X6) ──
+describe("package sign-in per kind (real pi runtime)", () => {
+  let h: import("../test-support/package-provider-kinds.js").KindsHarness | undefined;
+  afterEach(async () => {
+    abortAllFlows();
+    await h?.close();
+    h = undefined;
+  });
+  const kindsHarness = () => import("../test-support/package-provider-kinds.js");
+  const signIn = async (id: string, method: string) =>
+    JSON.parse((await h!.app.inject({ method: "POST", url: `/api/package-providers/${id}/sign-in`, payload: { method } })).body);
+  const answer = (flowId: string, v: string) => getFlow(flowId)?.resolveInput?.(v);
+
+  it("#E45 K12 native login returning variables only is stored", async () => {
+    const { loadKinds, clearAuth, readAuthFile } = await kindsHarness();
+    clearAuth();
+    h = await loadKinds(["K12"]);
+    const { flowId } = await signIn("native-env-only", "api_key");
+    answer(flowId, "eu");
+    await getFlow(flowId)?.settled;
+    expect(getFlow(flowId)?.status).toBe("complete");
+    expect(JSON.parse(readAuthFile())["native-env-only"]).toEqual({ type: "api_key", env: { NE_REGION: "eu" } });
+  });
+
+  it("#E46 K2 pi-built key login answered empty: flow error, auth.json unchanged", async () => {
+    const { loadKinds, seedAuth, readAuthFile } = await kindsHarness();
+    seedAuth({ other: { type: "api_key", key: "o" } });
+    const before = readAuthFile();
+    h = await loadKinds(["K2"]);
+    const { flowId } = await signIn("env-key", "api_key");
+    const flow = getFlow(flowId)!;
+    answer(flowId, "");
+    await flow.settled;
+    expect(flow.status).toBe("error");
+    expect(readAuthFile()).toBe(before);
+  });
+
+  it("#E47 K9 OAuth sign-in completes: the next list reports it set up (no load run)", async () => {
+    const { loadKinds, clearAuth } = await kindsHarness();
+    clearAuth();
+    h = await loadKinds(["K9"]);
+    const list = async () =>
+      (JSON.parse((await h!.app.inject({ method: "GET", url: "/api/package-providers" })).body) as PackageProvidersResponse).providers[0];
+    expect((await list()).setUp).toBe(false);
+    const { flowId } = await signIn("oauth-key", "oauth");
+    answer(flowId, "srv");
+    await getFlow(flowId)?.settled;
+    expect(getFlow(flowId)?.status).toBe("complete");
+    expect((await list()).setUp).toBe(true);
+  });
+
+  it("#X6 a refresh that never settles: the flow still completes (bounded wait) with the credential stored", async () => {
+    // Injected bound (production default 5 s); an unbounded wait would leave the flow pending.
+    const { loadKinds, clearAuth, readAuthFile } = await kindsHarness();
+    clearAuth();
+    let real!: import("../test-support/package-provider-kinds.js").KindsHarness["runtime"];
+    const refresh = vi.fn(() => new Promise<never>(() => {}));
+    h = await loadKinds(["K9"], {
+      availabilityWaitMs: 50,
+      runtime: async () => ({ getProvider: (id: string) => real.getProvider(id), hasConfiguredAuth: (id: string) => real.hasConfiguredAuth!(id), refresh }) as never,
+    });
+    real = h.runtime;
+    const { flowId } = await signIn("oauth-key", "oauth");
+    answer(flowId, "srv");
+    await getFlow(flowId)?.settled;
+    expect(getFlow(flowId)?.status).toBe("complete");
+    expect(refresh).toHaveBeenCalledWith(expect.objectContaining({ allowNetwork: false, providers: ["oauth-key"] }));
+    expect(JSON.parse(readAuthFile())["oauth-key"]).toMatchObject({ type: "oauth", access: "acc-tok" });
   });
 });

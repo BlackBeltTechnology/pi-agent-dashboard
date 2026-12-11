@@ -16,6 +16,28 @@ Choose **Add provider** to connect a new one. Sign in with one click where the p
 
 <Frame name="settings-models" alt="Choosing models for each role" />
 
+## Providers from packages
+
+A pi package can add its own provider. These are listed under **From packages**, each with the package that adds it.
+
+- A provider that is ready shows its model count, **Edit** and **Refresh models**.
+- A provider that still needs a key or a variable shows **Not set up** and what it needs. Choose **Needs setup** to set it up. It is not offered in model pickers or roles until it is set up.
+- A provider the dashboard has no way to set up names what to set on the host instead.
+- A provider that cannot run here shows why, for example a name another provider already uses.
+
+**Needs setup** opens the same dialog as **Add provider**, with only that provider's ways to sign in:
+
+- **Sign in** runs the package's own sign-in. Each question shows a field with **Continue** and **Cancel**. A question marked optional can be left empty.
+- **API key** asks for the key. When the provider's settings use variables (for example a team name sent as a header), they are listed under the key. The key and the variables are saved together: once you save a key in the dashboard, a key set on the host is no longer used, so the dialog asks for the key too.
+- Some providers ask their own questions for the API key, such as a server address. These open as steps, like a sign-in.
+
+In a provider's **Edit** dialog, **JSON** shows two panes:
+
+- What the package registers. Read only. Keys and header values are hidden unless they only name a variable, such as `$ACME_TEAM`.
+- What is saved for the provider. Values are hidden. Change a value or delete a line, then save. A hidden value you leave as it is stays saved. A sign-in shows its variables only, never its tokens.
+
+During any sign-in, a spinner shows only while the dashboard waits, for example for the browser or a device code. A question never shows a spinner.
+
 ## What Test does
 
 A connected provider can show **Connected** and still fail in a session: an expired subscription, a retired model, or a quota limit only appears when a real request runs. **Test** sends one tiny reply request from the dashboard server to a model of that provider. It asks for a single word and allows 16 output tokens. The request uses a little of your quota.

@@ -623,7 +623,9 @@ describe("settings-fixes-r2: secret prompts, scrubbing, links, package flows (D1
 
     const status = toFlowStatus(started.flow);
     const json = JSON.stringify(status);
-    expect(status.message).toBe("using ••• with •••");
+    // The info message is cleared by the next prompt (package-provider-setup D7); its scrubbing is
+    // asserted while it is shown in "X5b" below.
+    expect(status.message).toBeUndefined();
     expect(status.authInstructions).toBe("key •••");
     expect(status.pending).toMatchObject({ kind: "text", message: "Confirm ••• / •••?" });
     // secret never in any URL; the secret-bearing link and URL are dropped
@@ -631,6 +633,25 @@ describe("settings-fixes-r2: secret prompts, scrubbing, links, package flows (D1
     expect(status.authUrl).toBe("https://srv.local/b");
     expect(json).not.toContain(SECRET);
     expect(openInBrowser).not.toHaveBeenCalledWith(expect.stringContaining(SECRET));
+  });
+
+  it("X5b: package flow scrubs submitted text/secret from a shown info message", async () => {
+    const fake = createFakeOAuthFlow([
+      { kind: "prompt", prompt: { type: "text", message: "Server?" } },
+      { kind: "prompt", prompt: { type: "secret", message: "Key?" } },
+      { kind: "notify", event: (ctx) => ({ type: "info", message: `using ${ctx.answers[0]} with ${ctx.answers[1]}` }) },
+      { kind: "hang" },
+    ]);
+    const { started } = start(fake, { packageOwner: "pkg:acme" });
+    started.flow.resolveInput?.("srv.local");
+    await flush();
+    started.flow.resolveInput?.(SECRET);
+    await flush();
+    await flush();
+    const status = toFlowStatus(started.flow);
+    expect(status.message).toBe("using ••• with •••");
+    expect(status.messageKind).toBe("info");
+    expect(JSON.stringify(status)).not.toContain(SECRET);
   });
 
   it("X6: a non-web authUrl from a package flow is not opened and fails the flow naming the scheme", async () => {
@@ -769,5 +790,88 @@ describe("settings-fixes-r2: secret prompts, scrubbing, links, package flows (D1
       await vi.advanceTimersByTimeAsync(1_500);
       expect(toFlowStatus(r.flow).pending).toMatchObject({ kind: "text", message: "Server?" });
     });
+  });
+});
+
+// ── Optional prompts and message kind (package-provider-setup D7; test-plan #E48–#E50) ──
+describe("optional prompts and message kind", () => {
+  it("#E48 an allowEmpty prompt is reported optional (real pi composition of K8); one without it is not", async () => {
+    const { loadKinds } = await import("../test-support/package-provider-kinds.js");
+    const h = await loadKinds(["K8"]);
+    try {
+      const res = await h.app.inject({ method: "POST", url: "/api/package-providers/oauth-only/sign-in", payload: { method: "oauth" } });
+      const { flowId } = JSON.parse(res.body);
+      expect(toFlowStatus(getFlow(flowId)!).pending).toMatchObject({ kind: "select" });
+      getFlow(flowId)!.resolveInput!("eu");
+      await vi.waitFor(() => expect(getFlow(flowId)!.pending?.kind).toBe("text"));
+      expect(toFlowStatus(getFlow(flowId)!).pending).toEqual({ kind: "text", message: "Organisation", optional: true });
+    } finally {
+      await h.close();
+    }
+    const plain = createFakeOAuthFlow([{ kind: "prompt", prompt: { type: "text", message: "Server address" } }] as FakeStep[]);
+    const { started } = start(plain);
+    await vi.waitFor(() => expect(started.flow.pending?.kind).toBe("text"));
+    expect(toFlowStatus(started.flow).pending).toEqual({ kind: "text", message: "Server address" });
+  });
+
+  it("#E49 progress is marked and cleared at the next prompt; info is marked info", async () => {
+    let next!: () => void;
+    const gate = new Promise<void>((r) => { next = r; });
+    const progress = {
+      name: "P",
+      login: async (i: any) => {
+        i.notify({ type: "progress", message: "Checking…" });
+        await gate;
+        await i.prompt({ type: "text", message: "Code" });
+        return { type: "oauth", access: "a", refresh: "r", expires: Date.now() + 3_600_000 } as never;
+      },
+    };
+    const { started } = start(progress as never, { provider: "p-llm" });
+    await vi.waitFor(() => expect(started.flow.message).toBe("Checking…"));
+    expect(toFlowStatus(started.flow)).toMatchObject({ message: "Checking…", messageKind: "progress" });
+    next();
+    await vi.waitFor(() => expect(started.flow.pending?.kind).toBe("text"));
+    const atPrompt = toFlowStatus(started.flow);
+    expect(atPrompt.message).toBeUndefined();
+    expect(atPrompt.messageKind).toBeUndefined();
+
+    const info = {
+      name: "I",
+      login: async (i: any) => {
+        i.notify({ type: "info", message: "Open the portal", links: [{ url: "https://portal.example/x", label: "Portal" }] });
+        await new Promise(() => {}); // stays pending
+        return {} as never;
+      },
+    };
+    const second = start(info as never, { provider: "i-llm" });
+    await vi.waitFor(() => expect(second.started.flow.message).toBe("Open the portal"));
+    expect(toFlowStatus(second.started.flow)).toMatchObject({ messageKind: "info", links: [{ url: "https://portal.example/x" }] });
+  });
+
+  it("#E50 an empty answer posted to the flow input route reaches the login", async () => {
+    const { loadKinds } = await import("../test-support/package-provider-kinds.js");
+    const { oauthOnlyAnswers } = await import("../test-support/fake-provider-registrations.js");
+    const { registerProviderAuthRoutes } = await import("../routes/provider-auth-routes.js");
+    oauthOnlyAnswers.length = 0;
+    const h = await loadKinds(["K8"], {}, (app) =>
+      registerProviderAuthRoutes(app, {
+        piGateway: { broadcast: vi.fn(), sendToSession: vi.fn(), getConnectedSessionIds: () => [] } as never,
+        browserGateway: { broadcastToAll: vi.fn() } as never,
+        oauthRegistry: [],
+        oauthReady: Promise.resolve(),
+      }),
+    );
+    try {
+      const { flowId } = JSON.parse(
+        (await h.app.inject({ method: "POST", url: "/api/package-providers/oauth-only/sign-in", payload: { method: "oauth" } })).body,
+      );
+      const input = (value: string) => h.app.inject({ method: "POST", url: `/api/provider-auth/flow/${flowId}/input`, payload: { value } });
+      expect((await input("eu")).statusCode).toBe(202);
+      await vi.waitFor(() => expect(getFlow(flowId)?.pending).toMatchObject({ kind: "text", optional: true }));
+      expect((await input("")).statusCode).toBe(202);
+      await vi.waitFor(() => expect(oauthOnlyAnswers).toEqual(["eu", ""]));
+    } finally {
+      await h.close();
+    }
   });
 });
