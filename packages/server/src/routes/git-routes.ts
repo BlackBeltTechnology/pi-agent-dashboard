@@ -19,6 +19,7 @@ import { getPiTrustMirror } from "../access/pi-trust-mirror-service.js";
 import {
   addWorktree,
   addWorktreeFromPr,
+  assertCheckoutRefs,
   CHECKOUT_ROOTS_TIMEOUT_MS,
   checkoutBranch,
   classifyWorktreeRemoval,
@@ -341,10 +342,14 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
         return { success: false, code: "cwd_and_branch_required", error: "cwd and branch required" } satisfies ApiResponse;
       }
       if (!isValidRefArg(branch)) return invalidRef(reply, "branch");
+      // Several git calls (stash, checkout) of up to 15 s each; and serialized with worktree create /
+      // merge / remove so it cannot switch the main checkout under a merge's `checkout <base>`.
+      disableSocketTimeoutForRequest(request, reply);
       const admitted = await admitGitCwd(cwd, reply);
       if (!admitted.ok) return admitted.body;
       try {
-        const result = await checkoutBranch(admitted.cwd, branch, stash ?? false);
+        assertCheckoutRefs(branch); // before the lock key: resolving it spawns git
+        const result = await withRepoLock(await repoLockKeyAsync(admitted.cwd), () => checkoutBranch(admitted.cwd, branch, stash ?? false));
         if (!result.success) {
           reply.code(409);
           return result;
@@ -1078,6 +1083,7 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
     "/api/git/worktree/push",
     { preHandler: networkGuard },
     async (request, reply) => {
+      disableSocketTimeoutForRequest(request, reply);
       const body = request.body ?? {};
       const validated = await validateCwd(body.cwd, reply);
       if (!validated.ok) return validated.body;
@@ -1107,6 +1113,7 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
     "/api/git/worktree/pr",
     { preHandler: networkGuard },
     async (request, reply) => {
+      disableSocketTimeoutForRequest(request, reply);
       const body = request.body ?? {};
       const validated = await validateCwd(body.cwd, reply);
       if (!validated.ok) return validated.body;
@@ -1209,6 +1216,7 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
     "/api/git/pull-requests",
     { preHandler: networkGuard },
     async (request, reply) => {
+      disableSocketTimeoutForRequest(request, reply);
       const validated = await validateCwd(request.query.cwd, reply);
       if (!validated.ok) return validated.body;
       const ghResolved = getDefaultRegistry().resolve("gh");
@@ -1313,10 +1321,11 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
         reply.code(400);
         return { success: false, code: "cwd_required", error: "cwd required" } satisfies ApiResponse;
       }
+      disableSocketTimeoutForRequest(request, reply);
       const admitted = await admitGitCwd(cwd, reply);
       if (!admitted.ok) return admitted.body;
       try {
-        const result = await stashPop(admitted.cwd);
+        const result = await withRepoLock(await repoLockKeyAsync(admitted.cwd), () => stashPop(admitted.cwd));
         return { success: true, data: result } satisfies ApiResponse;
       } catch (err: any) {
         return { success: false, code: "stash_pop_failed", error: redactErr(err, "stash pop failed", admitted.cwd) } satisfies ApiResponse;

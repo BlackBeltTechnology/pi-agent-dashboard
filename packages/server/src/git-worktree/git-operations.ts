@@ -568,6 +568,19 @@ export interface CheckoutDirty {
 }
 
 /**
+ * Pure ref validation for `checkoutBranch` (no git process): `branch` and the local name derived from it
+ * by stripping the remote prefix must both be safe positional arguments. Exported so the route can run it
+ * BEFORE taking the repository lock (computing the lock key spawns git).
+ */
+export function assertCheckoutRefs(branch: string): void {
+  assertRefArg(branch, "branch");
+  if (branch.includes("/")) {
+    // The derived name reaches `git checkout [-b] <localName>`: validate it too (`origin/-x`, `origin/`).
+    assertRefArg(branch.replace(/^[^/]+\//, ""), "local branch name");
+  }
+}
+
+/**
  * Checkout a branch. Returns dirty info if working tree is dirty and stash=false.
  * Throws `InvalidRefError` (before ANY git process starts) when `branch`, or the local name
  * derived from it by stripping the remote prefix, is not a safe positional git argument.
@@ -578,12 +591,10 @@ export async function checkoutBranch(
   branch: string,
   stash: boolean
 ): Promise<CheckoutResult | CheckoutDirty> {
-  assertRefArg(branch, "branch");
+  assertCheckoutRefs(branch);
   // Check if this is a remote branch that needs a local tracking branch
   const isRemote = branch.includes("/");
   const localName = isRemote ? branch.replace(/^[^/]+\//, "") : branch;
-  // The derived name reaches `git checkout [-b] <localName>`: validate it too (`origin/-x`, `origin/`).
-  if (isRemote) assertRefArg(localName, "local branch name");
 
   // Already on this branch?
   const headRef = await tryRunAsync(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd);

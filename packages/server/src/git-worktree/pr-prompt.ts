@@ -32,16 +32,26 @@ async function git(args: string[], cwd: string): Promise<string> {
 export async function buildPrPromptAsync(opts: { cwd: string; baseHint?: string }): Promise<LifecycleSuccess<PrPromptData> | LifecycleFailure<PrPromptCode>> {
   const { cwd, baseHint } = opts;
   try {
-    const branch = await git(["rev-parse", "--abbrev-ref", "HEAD"], cwd);
+    // One snapshot: the async probes yield, so a concurrent checkout can move HEAD between them. Read
+    // branch / sha / branch and retry until the branch is stable; every range below then uses the
+    // immutable sha, never the moving `HEAD`.
+    let branch = "";
+    let headSha = "";
+    for (let attempt = 0; ; attempt++) {
+      branch = await git(["rev-parse", "--abbrev-ref", "HEAD"], cwd);
+      headSha = await git(["rev-parse", "HEAD"], cwd);
+      if ((await git(["rev-parse", "--abbrev-ref", "HEAD"], cwd)) === branch) break;
+      if (attempt >= 2) return { ok: false, code: "git_failed", stderr: "HEAD changed while building the prompt" };
+    }
     if (!branch || branch === "HEAD") return { ok: false, code: "git_failed", stderr: "detached HEAD" };
     const remoteBase = await resolveRemoteBaseAsync(cwd, baseHint);
     const base = remoteBase ? `origin/${remoteBase}` : await resolveDefaultBaseAsync(cwd, baseHint);
     if (!base) return { ok: false, code: "base_not_found" };
 
-    const commitCount = Number.parseInt(await git(["rev-list", "--count", `${base}..HEAD`], cwd), 10);
+    const commitCount = Number.parseInt(await git(["rev-list", "--count", `${base}..${headSha}`], cwd), 10);
     if (!Number.isFinite(commitCount) || commitCount <= 0) return { ok: false, code: "nothing_to_summarize" };
 
-    const log = await git(["log", `--max-count=${PR_PROMPT_MAX_COMMITS}`, "--format=%s%x1f%b%x1e", `${base}..HEAD`], cwd);
+    const log = await git(["log", `--max-count=${PR_PROMPT_MAX_COMMITS}`, "--format=%s%x1f%b%x1e", `${base}..${headSha}`], cwd);
     const commits = log
       .split("\x1e")
       .map((rec) => rec.trim())
@@ -54,7 +64,7 @@ export async function buildPrPromptAsync(opts: { cwd: string; baseHint?: string 
         return b ? `- ${subject.trim()}\n  ${b.replace(/\n/g, "\n  ")}` : `- ${subject.trim()}`;
       });
 
-    const statLines = (await git(["diff", "--stat=120", `${base}...HEAD`], cwd)).split("\n").filter((l) => l.length > 0);
+    const statLines = (await git(["diff", "--stat=120", `${base}...${headSha}`], cwd)).split("\n").filter((l) => l.length > 0);
     const summaryLine = statLines.length > 0 ? statLines[statLines.length - 1] : "";
     const files = statLines.slice(0, -1);
     const shownFiles = files.slice(0, PR_PROMPT_MAX_STAT_LINES);
