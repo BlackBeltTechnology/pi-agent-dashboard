@@ -37,7 +37,7 @@ This registers:
 - **Command** `/mockup-loop` — print the loop and point at the skill.
 - **Bins** `mock-decide` (records a page decision; the only writer), `mock-capture`
   (HTTP traffic → redacted fixtures), `mock-check` (headless script loops, a
-  per-document load budget written to `load.json` — `accept` requires it to pass —
+  per-document load budget written to `<projectRoot>/node_modules/.vite-mock-site/<rootId>/load/<id>.json` — `accept` requires it to pass —
   then the Play thumbnails; `--no-thumbs`, `--strict-thumbs`), `mock-thumbs <mock-id>`
   (Play-placeholder thumbnails), `mock-video` (one loop to `.webm`).
 

@@ -290,11 +290,13 @@ the same real shell around both panes; only the slot differs (fidelity R1).
   counting that document's own HTTP requests (not its iframes', no WebSocket) and
   the ms to its last request start. Over budget (default 700 requests / 3,000 ms
   per document; `budget: { requests, ms }` in the options file) prints
-  `<doc>: <n> requests > <budget>` and exits 1. It writes `<mockDir>/load.json`
-  (`{ budget, documents, pass, at, hash, files }`; `hash` covers every file in the
-  mock dir except `decision.json` / `load.json` — shared app code and `_*/`
-  helpers are not covered, so the record is a snapshot of the check; git-ignored,
-  atomic, never through a symlink). A failed measurement writes nothing.
+  `<doc>: <n> requests > <budget>` and exits 1. It writes
+  `<projectRoot>/node_modules/.vite-mock-site/<rootId>/load/<id>.json` (the per-root
+  build cache, never the mock dir; `{ budget, documents, pass, at, hash, files }`;
+  `hash` covers every file in the mock dir except `decision.json` — shared app code
+  and `_*/` helpers are not covered, so the record is a snapshot of the check; atomic,
+  never through a symlink at `.vite-mock-site`, `<rootId>`, `load` or `<id>.json`; a
+  moved mock keeps it within the same checkout, not across checkouts). A failed measurement writes nothing.
   `mock-check`, `mock-thumbs` and `mock-video` refuse a closed (decided) mock:
   `mock-decide reopen <id>` first.
   `mock-video <ref> [--out f.webm]` records one loop; default
