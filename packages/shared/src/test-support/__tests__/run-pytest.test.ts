@@ -96,10 +96,9 @@ describe.skipIf(!posix)("runPytest through a fake uv", () => {
   });
 
   it("a stalled uv is killed at the run timeout, not left behind by the vitest timeout", async () => {
+    // "timed out … killed" is only produced when execFile killed the child (err.killed), so no clock bound is needed.
     const bin = fakeBin({ uv: "exec /bin/sleep 30" });
-    const t0 = Date.now();
-    await expect(runPytest({ testsDir: "/abs/tests", env: { PATH: bin }, timeoutMs: 500 })).rejects.toThrow(/timed out/);
-    expect(Date.now() - t0).toBeLessThan(10_000);
+    await expect(runPytest({ testsDir: "/abs/tests", env: { PATH: bin }, timeoutMs: 500 })).rejects.toThrow(/timed out after 500 ms and was killed/);
   });
 
   it("a clean run resolves with the output", async () => {
