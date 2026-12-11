@@ -7,7 +7,7 @@
  * See change: add-plugin-spawn-worktree (D4).
  */
 import { safeRealpathSync } from "../resolve-path.js";
-import { resolveCommonDirAbs } from "./git-operations.js";
+import { resolveCommonDirAbs, resolveCommonDirAbsAsync } from "./git-operations.js";
 
 const tails = new Map<string, Promise<unknown>>();
 const depths = new Map<string, number>();
@@ -20,6 +20,12 @@ export function repoLockDepth(key: string): number {
 /** Lock key for the repository containing `cwd` (falls back to `cwd` when it has no resolvable common dir). */
 export function repoLockKey(cwd: string): string {
   const common = resolveCommonDirAbs(cwd);
+  return safeRealpathSync(common ?? cwd);
+}
+
+/** Async twin of `repoLockKey` for route handlers — resolves the common dir off the event loop. */
+export async function repoLockKeyAsync(cwd: string): Promise<string> {
+  const common = await resolveCommonDirAbsAsync(cwd);
   return safeRealpathSync(common ?? cwd);
 }
 

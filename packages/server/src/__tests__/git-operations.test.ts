@@ -151,8 +151,8 @@ describe("git-operations", () => {
   });
 
   describe("listBranches", () => {
-    it("lists the current branch", () => {
-      const info = listBranches(repo);
+    it("lists the current branch", async () => {
+      const info = await listBranches(repo);
       expect(info.detached).toBe(false);
       expect(info.branches.length).toBeGreaterThanOrEqual(1);
       const current = info.branches.find((b) => b.isCurrent);
@@ -160,20 +160,20 @@ describe("git-operations", () => {
       expect(current!.name).toBe(info.current);
     });
 
-    it("lists multiple local branches", () => {
+    it("lists multiple local branches", async () => {
       git("checkout -b feature-a", repo);
       git("checkout -b feature-b", repo);
-      const info = listBranches(repo);
+      const info = await listBranches(repo);
       const names = info.branches.map((b) => b.name);
       expect(names).toContain("feature-a");
       expect(names).toContain("feature-b");
     });
 
-    it("handles empty repo (no commits)", () => {
+    it("handles empty repo (no commits)", async () => {
       const emptyRepo = mkdtempSync(join(tmpdir(), "git-empty-"));
       try {
         git("init", emptyRepo);
-        const info = listBranches(emptyRepo);
+        const info = await listBranches(emptyRepo);
         expect(info.detached).toBe(false);
         expect(info.branches).toEqual([]);
         expect(info.current).toBeTruthy(); // default branch name
@@ -182,15 +182,15 @@ describe("git-operations", () => {
       }
     });
 
-    it("detects detached HEAD", () => {
+    it("detects detached HEAD", async () => {
       const sha = execSync("git rev-parse HEAD", { cwd: repo, encoding: "utf-8" }).trim();
       git(`checkout ${sha}`, repo);
-      const info = listBranches(repo);
+      const info = await listBranches(repo);
       expect(info.detached).toBe(true);
       expect(info.current).toMatch(/^[0-9a-f]+$/);
     });
 
-    it("lists remote branches", () => {
+    it("lists remote branches", async () => {
       // Create a "remote" by cloning
       const clone = mkdtempSync(join(tmpdir(), "git-ops-clone-"));
       try {
@@ -204,7 +204,7 @@ describe("git-operations", () => {
 
         // Fetch in clone
         git("fetch origin", clone);
-        const info = listBranches(clone);
+        const info = await listBranches(clone);
         const remotes = info.branches.filter((b) => b.isRemote);
         const remoteNames = remotes.map((b) => b.name);
         expect(remoteNames.some((n) => n.includes("remote-only"))).toBe(true);
@@ -213,11 +213,11 @@ describe("git-operations", () => {
       }
     });
 
-    it("excludes origin/HEAD from remote branches", () => {
+    it("excludes origin/HEAD from remote branches", async () => {
       const clone = mkdtempSync(join(tmpdir(), "git-ops-clone-"));
       try {
         execSync(`git clone ${repo} ${clone}`, { stdio: "pipe" });
-        const info = listBranches(clone);
+        const info = await listBranches(clone);
         const remoteNames = info.branches.filter((b) => b.isRemote).map((b) => b.name);
         expect(remoteNames.every((n) => !n.endsWith("/HEAD"))).toBe(true);
       } finally {
@@ -227,7 +227,7 @@ describe("git-operations", () => {
   });
 
   describe("listBranches parsing (fix-codeql-small-findings #E14)", () => {
-    it("local names are exact (no %(HEAD) padding) and remote HEAD is skipped", () => {
+    it("local names are exact (no %(HEAD) padding) and remote HEAD is skipped", async () => {
       const remote = mkdtempSync(join(tmpdir(), "git-ops-remote-"));
       try {
         git("checkout -b feature/x", repo);
@@ -239,7 +239,7 @@ describe("git-operations", () => {
         git("fetch origin", repo);
         git("remote set-head origin main", repo);
         git("branch -D only-remote", repo);
-        const info = listBranches(repo);
+        const info = await listBranches(repo);
         const local = info.branches.filter((b) => !b.isRemote);
         expect(local.map((b) => b.name).sort()).toEqual(["feature/x", "main"]);
         expect(local.filter((b) => b.isCurrent).map((b) => b.name)).toEqual(["main"]);
@@ -253,20 +253,20 @@ describe("git-operations", () => {
   });
 
   describe("checkoutBranch", () => {
-    it("checks out a local branch on clean repo", () => {
+    it("checks out a local branch on clean repo", async () => {
       git("checkout -b feature-x", repo);
       git("checkout main", repo);
-      const result = checkoutBranch(repo, "feature-x", false);
+      const result = await checkoutBranch(repo, "feature-x", false);
       expect(result.success).toBe(true);
       const head = execSync("git rev-parse --abbrev-ref HEAD", { cwd: repo, encoding: "utf-8" }).trim();
       expect(head).toBe("feature-x");
     });
 
-    it("returns dirty when working tree is dirty and stash=false", () => {
+    it("returns dirty when working tree is dirty and stash=false", async () => {
       git("checkout -b feature-y", repo);
       git("checkout main", repo);
       writeFileSync(join(repo, "README.md"), "dirty");
-      const result = checkoutBranch(repo, "feature-y", false);
+      const result = await checkoutBranch(repo, "feature-y", false);
       expect(result.success).toBe(false);
       if (!result.success) {
         expect(result.dirty).toBe(true);
@@ -274,11 +274,11 @@ describe("git-operations", () => {
       }
     });
 
-    it("stashes and checks out when stash=true", () => {
+    it("stashes and checks out when stash=true", async () => {
       git("checkout -b feature-z", repo);
       git("checkout main", repo);
       writeFileSync(join(repo, "README.md"), "dirty");
-      const result = checkoutBranch(repo, "feature-z", true);
+      const result = await checkoutBranch(repo, "feature-z", true);
       expect(result.success).toBe(true);
       if (result.success) {
         expect(result.stashed).toBe(true);
@@ -287,12 +287,12 @@ describe("git-operations", () => {
       expect(head).toBe("feature-z");
     });
 
-    it("returns success when already on target branch", () => {
-      const result = checkoutBranch(repo, "main", false);
+    it("returns success when already on target branch", async () => {
+      const result = await checkoutBranch(repo, "main", false);
       expect(result.success).toBe(true);
     });
 
-    it("creates local tracking branch for remote branch", () => {
+    it("creates local tracking branch for remote branch", async () => {
       // Create remote-only branch
       git("checkout -b only-remote", repo);
       writeFileSync(join(repo, "r.txt"), "data");
@@ -303,7 +303,7 @@ describe("git-operations", () => {
       const clone = mkdtempSync(join(tmpdir(), "git-ops-clone-"));
       try {
         execSync(`git clone ${repo} ${clone}`, { stdio: "pipe" });
-        const result = checkoutBranch(clone, "origin/only-remote", false);
+        const result = await checkoutBranch(clone, "origin/only-remote", false);
         expect(result.success).toBe(true);
         const head = execSync("git rev-parse --abbrev-ref HEAD", { cwd: clone, encoding: "utf-8" }).trim();
         expect(head).toBe("only-remote");
@@ -314,18 +314,18 @@ describe("git-operations", () => {
   });
 
   describe("gitInit", () => {
-    it("initializes a new git repo", () => {
+    it("initializes a new git repo", async () => {
       const dir = mkdtempSync(join(tmpdir(), "git-init-"));
       try {
-        gitInit(dir);
+        await gitInit(dir);
         expect(isGitRepo(dir)).toBe(true);
       } finally {
         rmSync(dir, { recursive: true, force: true });
       }
     });
 
-    it("throws if already a git repo", () => {
-      expect(() => gitInit(repo)).toThrow("already a git repository");
+    it("throws if already a git repo", async () => {
+      await expect(gitInit(repo)).rejects.toThrow("already a git repository");
     });
   });
 
@@ -469,25 +469,25 @@ describe("git-operations", () => {
   });
 
   describe("stashPop", () => {
-    it("pops stash cleanly", () => {
+    it("pops stash cleanly", async () => {
       writeFileSync(join(repo, "README.md"), "stashed-content");
       git("stash push -u", repo);
-      const result = stashPop(repo);
+      const result = await stashPop(repo);
       expect(result.conflicts).toBe(false);
     });
 
-    it("throws when no stash entries", () => {
-      expect(() => stashPop(repo)).toThrow("no stash entries");
+    it("throws when no stash entries", async () => {
+      await expect(stashPop(repo)).rejects.toThrow("no stash entries");
     });
 
-    it("detects conflicts on stash pop", () => {
+    it("detects conflicts on stash pop", async () => {
       // Create a stash, then modify same file on current branch
       writeFileSync(join(repo, "README.md"), "stash-version");
       git("stash push -u", repo);
       writeFileSync(join(repo, "README.md"), "branch-version");
       git("add .", repo);
       git("commit -m conflict", repo);
-      const result = stashPop(repo);
+      const result = await stashPop(repo);
       expect(result.conflicts).toBe(true);
     });
   });
@@ -653,11 +653,16 @@ describe("checkoutBranch derived local name (SE6)", () => {
     repo = makeRepo();
     calls = [];
     const real = platformExec.execFileSync;
+    const realAsync = platformExec.execFileAsync;
     const realSync = platformExec.spawnSync;
     spies = [
       vi.spyOn(platformExec, "execFileSync").mockImplementation(((file: any, args: any, opts: any) => {
         if (file === "git") calls.push([...(args ?? [])]);
         return (real as any)(file, args, opts);
+      }) as any),
+      vi.spyOn(platformExec, "execFileAsync").mockImplementation(((file: any, args: any, opts: any) => {
+        if (file === "git") calls.push([...(args ?? [])]);
+        return (realAsync as any)(file, args, opts);
       }) as any),
       vi.spyOn(platformExec, "spawnSync").mockImplementation(((file: any, args: any, opts: any) => {
         if (file === "git") calls.push([...(args ?? [])]);
@@ -670,19 +675,19 @@ describe("checkoutBranch derived local name (SE6)", () => {
     rmSync(repo, { recursive: true, force: true });
   });
 
-  it("origin/-x, origin/--orphan=x, origin/ -> InvalidRefError before any git spawn", () => {
+  it("origin/-x, origin/--orphan=x, origin/ -> InvalidRefError before any git spawn", async () => {
     for (const bad of ["origin/-x", "origin/--orphan=x", "origin/"]) {
-      expect(() => checkoutBranch(repo, bad, false)).toThrow(InvalidRefError);
+      await expect(checkoutBranch(repo, bad, false)).rejects.toThrow(InvalidRefError);
     }
     expect(calls).toEqual([]);
   });
 
-  it("direct option-like branch refused before any git spawn", () => {
-    expect(() => checkoutBranch(repo, "--orphan=x", false)).toThrow(InvalidRefError);
+  it("direct option-like branch refused before any git spawn", async () => {
+    await expect(checkoutBranch(repo, "--orphan=x", false)).rejects.toThrow(InvalidRefError);
     expect(calls).toEqual([]);
   });
 
-  it("origin/feature/a-b strips only the remote prefix: checkout -b feature/a-b origin/feature/a-b", () => {
+  it("origin/feature/a-b strips only the remote prefix: checkout -b feature/a-b origin/feature/a-b", async () => {
     const remote = mkdtempSync(join(tmpdir(), "git-ops-remote-"));
     try {
       git("checkout -b feature/a-b", repo);
@@ -692,7 +697,7 @@ describe("checkoutBranch derived local name (SE6)", () => {
       git("checkout main", repo);
       execSync(`git clone ${repo} ${remote}`, { stdio: "pipe" });
       calls.length = 0;
-      const result = checkoutBranch(remote, "origin/feature/a-b", false);
+      const result = await checkoutBranch(remote, "origin/feature/a-b", false);
       expect(result.success).toBe(true);
       expect(calls).toContainEqual(["checkout", "-b", "feature/a-b", "origin/feature/a-b"]);
     } finally {
@@ -700,12 +705,12 @@ describe("checkoutBranch derived local name (SE6)", () => {
     }
   });
 
-  it("origin/main is accepted (existing local main -> plain checkout of the derived name)", () => {
+  it("origin/main is accepted (existing local main -> plain checkout of the derived name)", async () => {
     const clone = mkdtempSync(join(tmpdir(), "git-ops-clone2-"));
     try {
       execSync(`git clone ${repo} ${clone}`, { stdio: "pipe" });
       git("checkout -b side", clone);
-      const result = checkoutBranch(clone, "origin/main", false);
+      const result = await checkoutBranch(clone, "origin/main", false);
       expect(result.success).toBe(true);
     } finally {
       rmSync(clone, { recursive: true, force: true });

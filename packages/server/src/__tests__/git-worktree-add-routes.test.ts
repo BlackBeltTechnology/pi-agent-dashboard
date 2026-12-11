@@ -109,7 +109,7 @@ describe("async worktree routes", () => {
       const r = repo();
       const wt = linked(r, "x4-merge");
       slowCreate(800);
-      vi.spyOn(gitOps, "pruneWorktrees").mockImplementation(() => {
+      vi.spyOn(gitOps, "pruneWorktreesAsync").mockImplementation(() => {
         events.push("prune-called");
         return { ok: true, data: { pruned: 0 } } as any;
       });

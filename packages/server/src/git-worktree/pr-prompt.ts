@@ -4,8 +4,8 @@
  * reuses `createPullRequest`'s resolver (remote base first, local fallback).
  * See change: add-ai-pr-description.
  */
-import { execFileSync } from "@blackbelt-technology/pi-dashboard-shared/platform/exec.js";
-import { resolveDefaultBase, resolveRemoteBase, type LifecycleFailure, type LifecycleSuccess } from "./git-operations.js";
+import { execFileAsync } from "@blackbelt-technology/pi-dashboard-shared/platform/exec.js";
+import { type LifecycleFailure, type LifecycleSuccess, resolveDefaultBaseAsync, resolveRemoteBaseAsync } from "./git-operations.js";
 
 export const PR_PROMPT_MAX_COMMITS = 30;
 export const PR_PROMPT_MAX_STAT_LINES = 60;
@@ -23,23 +23,25 @@ export interface PrPromptData {
   commitCount: number;
 }
 
-function git(args: string[], cwd: string): string {
-  return execFileSync("git", args, { cwd, encoding: "utf-8", stdio: ["pipe", "pipe", "pipe"], timeout: GIT_TIMEOUT }).trim();
+async function git(args: string[], cwd: string): Promise<string> {
+  const { stdout } = await execFileAsync("git", args, { cwd, encoding: "utf-8", timeout: GIT_TIMEOUT });
+  return String(stdout).trim();
 }
 
-export function buildPrPrompt(opts: { cwd: string; baseHint?: string }): LifecycleSuccess<PrPromptData> | LifecycleFailure<PrPromptCode> {
+/** Async (event-loop-safe) PR prompt builder — every git probe runs off the loop. See change: async-git-operations-on-http-routes. */
+export async function buildPrPromptAsync(opts: { cwd: string; baseHint?: string }): Promise<LifecycleSuccess<PrPromptData> | LifecycleFailure<PrPromptCode>> {
   const { cwd, baseHint } = opts;
   try {
-    const branch = git(["rev-parse", "--abbrev-ref", "HEAD"], cwd);
+    const branch = await git(["rev-parse", "--abbrev-ref", "HEAD"], cwd);
     if (!branch || branch === "HEAD") return { ok: false, code: "git_failed", stderr: "detached HEAD" };
-    const remoteBase = resolveRemoteBase(cwd, baseHint);
-    const base = remoteBase ? `origin/${remoteBase}` : resolveDefaultBase(cwd, baseHint);
+    const remoteBase = await resolveRemoteBaseAsync(cwd, baseHint);
+    const base = remoteBase ? `origin/${remoteBase}` : await resolveDefaultBaseAsync(cwd, baseHint);
     if (!base) return { ok: false, code: "base_not_found" };
 
-    const commitCount = Number.parseInt(git(["rev-list", "--count", `${base}..HEAD`], cwd), 10);
+    const commitCount = Number.parseInt(await git(["rev-list", "--count", `${base}..HEAD`], cwd), 10);
     if (!Number.isFinite(commitCount) || commitCount <= 0) return { ok: false, code: "nothing_to_summarize" };
 
-    const log = git(["log", `--max-count=${PR_PROMPT_MAX_COMMITS}`, "--format=%s%x1f%b%x1e", `${base}..HEAD`], cwd);
+    const log = await git(["log", `--max-count=${PR_PROMPT_MAX_COMMITS}`, "--format=%s%x1f%b%x1e", `${base}..HEAD`], cwd);
     const commits = log
       .split("\x1e")
       .map((rec) => rec.trim())
@@ -52,7 +54,7 @@ export function buildPrPrompt(opts: { cwd: string; baseHint?: string }): Lifecyc
         return b ? `- ${subject.trim()}\n  ${b.replace(/\n/g, "\n  ")}` : `- ${subject.trim()}`;
       });
 
-    const statLines = git(["diff", "--stat=120", `${base}...HEAD`], cwd).split("\n").filter((l) => l.length > 0);
+    const statLines = (await git(["diff", "--stat=120", `${base}...HEAD`], cwd)).split("\n").filter((l) => l.length > 0);
     const summaryLine = statLines.length > 0 ? statLines[statLines.length - 1] : "";
     const files = statLines.slice(0, -1);
     const shownFiles = files.slice(0, PR_PROMPT_MAX_STAT_LINES);

@@ -27,7 +27,7 @@ import {
   pushBranch,
   removeWorktree,
   resolveDefaultBase,
-  resolveRemoteBase,
+  resolveRemoteBaseAsync,
   sweepResidualWorktreeDir,
   worktreeDiffStat,
 } from "../git-worktree/git-operations.js";
@@ -67,7 +67,7 @@ describe("removeWorktree", () => {
     const add = await addWorktree({ cwd: repo, base: "main", newBranch: "feat/clean" });
     expect(add.ok).toBe(true);
     if (!add.ok) return;
-    const result = removeWorktree({ cwd: add.path });
+    const result = await removeWorktree({ cwd: add.path });
     expect(result.ok).toBe(true);
     expect(existsSync(add.path)).toBe(false);
   });
@@ -76,18 +76,18 @@ describe("removeWorktree", () => {
     const add = await addWorktree({ cwd: repo, base: "main", newBranch: "feat/dirty" });
     if (!add.ok) return;
     writeFileSync(join(add.path, "untracked.txt"), "stuff");
-    const refused = removeWorktree({ cwd: add.path });
+    const refused = await removeWorktree({ cwd: add.path });
     expect(refused.ok).toBe(false);
     if (refused.ok) return;
     expect(refused.code).toBe("dirty_worktree");
 
-    const forced = removeWorktree({ cwd: add.path, force: true });
+    const forced = await removeWorktree({ cwd: add.path, force: true });
     expect(forced.ok).toBe(true);
   });
 
-  it("returns not_a_worktree on a non-repo path", () => {
+  it("returns not_a_worktree on a non-repo path", async () => {
     const tmp = known(realpathSync(mkdtempSync(join(tmpdir(), "not-a-repo-"))));
-    const result = removeWorktree({ cwd: tmp });
+    const result = await removeWorktree({ cwd: tmp });
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.code).toBe("not_a_worktree");
@@ -100,7 +100,7 @@ describe("removeWorktree", () => {
     const a = await addWorktree({ cwd: repo, base: "main", newBranch: "feat/a" });
     const b = await addWorktree({ cwd: repo, base: "main", newBranch: "feat/b" });
     if (!a.ok || !b.ok) return;
-    const result = removeWorktree({ cwd: a.path });
+    const result = await removeWorktree({ cwd: a.path });
     expect(result.ok).toBe(true);
   });
 
@@ -109,7 +109,7 @@ describe("removeWorktree", () => {
     const add = await addWorktree({ cwd: repo, base: "main", newBranch: "feat/husk" });
     if (!add.ok) return;
     // A kb husk that survives git remove (e.g. recreated mid-removal) must be swept.
-    const result = removeWorktree({ cwd: add.path });
+    const result = await removeWorktree({ cwd: add.path });
     expect(result.ok).toBe(true);
     expect(existsSync(add.path)).toBe(false);
     expect(existsSync(join(add.path, ".pi"))).toBe(false);
@@ -127,7 +127,7 @@ describe("removeWorktree", () => {
     // Instead, exercise the end-to-end path: remove normally, then re-seed a
     // husk and confirm the standalone sweep helper clears it (integration of
     // the guard is covered below).
-    const result = removeWorktree({ cwd: add.path });
+    const result = await removeWorktree({ cwd: add.path });
     expect(result.ok).toBe(true);
     // Re-create a husk at the freed path and sweep via the exported helper.
     mkdirSync(join(add.path, ".pi", "dashboard", "kb"), { recursive: true });
@@ -214,27 +214,27 @@ describe("resolveRemoteBase", () => {
     rmSync(bare, { recursive: true, force: true });
   });
 
-  it("returns the bare name when hint exists on origin", () => {
-    expect(resolveRemoteBase(repo, "main")).toBe("main");
+  it("returns the bare name when hint exists on origin", async () => {
+    expect(await resolveRemoteBaseAsync(repo, "main")).toBe("main");
   });
 
-  it("strips origin/ prefix from a fully-qualified hint", () => {
-    expect(resolveRemoteBase(repo, "origin/main")).toBe("main");
+  it("strips origin/ prefix from a fully-qualified hint", async () => {
+    expect(await resolveRemoteBaseAsync(repo, "origin/main")).toBe("main");
   });
 
-  it("falls back to origin/main when hint is a local-only branch", () => {
+  it("falls back to origin/main when hint is a local-only branch", async () => {
     git("checkout -b feature/local-only", repo);
-    expect(resolveRemoteBase(repo, "feature/local-only")).toBe("main");
+    expect(await resolveRemoteBaseAsync(repo, "feature/local-only")).toBe("main");
   });
 
-  it("returns null when no fallback exists on origin and hint not on origin", () => {
+  it("returns null when no fallback exists on origin and hint not on origin", async () => {
     // Push a non-fallback branch; remove main from origin so no fallback matches.
     git("checkout -b feat", repo);
     git("push origin feat", repo);
     git("push origin --delete main", repo);
     git("remote prune origin", repo);
     // Hint that doesn't exist on origin: should fall through fallbacks and find nothing.
-    expect(resolveRemoteBase(repo, "never-pushed")).toBeNull();
+    expect(await resolveRemoteBaseAsync(repo, "never-pushed")).toBeNull();
   });
 });
 
@@ -270,7 +270,7 @@ describe("mergeWorktree", () => {
     if (!add.ok) return;
     writeFileSync(join(add.path, "f.txt"), "hello\n");
     git("add . && git -c user.email=t@t.com -c user.name=T commit -m feat", add.path);
-    const result = mergeWorktree({ cwd: add.path });
+    const result = await mergeWorktree({ cwd: add.path });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.data?.mergeSha).toMatch(/^[0-9a-f]{4,}$/);
@@ -283,8 +283,8 @@ describe("mergeWorktree", () => {
     writeFileSync(join(add.path, "f.txt"), "hi\n");
     git("add . && git -c user.email=t@t.com -c user.name=T commit -m feat", add.path);
     // Remove the worktree first so the branch can be deleted (-d requires the branch not be checked out anywhere).
-    removeWorktree({ cwd: add.path });
-    const result = mergeWorktree({ cwd: repo, baseHint: "main", deleteBranch: true });
+    await removeWorktree({ cwd: add.path });
+    const result = await mergeWorktree({ cwd: repo, baseHint: "main", deleteBranch: true });
     // The worktree's cwd is now the main repo (post-remove). The merge
     // call should noop-base ("nothing to merge"); branch isn't deletable here.
     // This test pins shape only — full delete flow exercised via route test.
@@ -295,7 +295,7 @@ describe("mergeWorktree", () => {
     const add = await addWorktree({ cwd: repo, base: "main", newBranch: "feat/dm" });
     if (!add.ok) return;
     writeFileSync(join(repo, "scratch.txt"), "wip\n");
-    const result = mergeWorktree({ cwd: add.path });
+    const result = await mergeWorktree({ cwd: add.path });
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.code).toBe("dirty_main");
@@ -309,7 +309,7 @@ describe("mergeWorktree", () => {
     git("add . && git -c user.email=t@t.com -c user.name=T commit -m branch", add.path);
     writeFileSync(join(repo, "README.md"), "main version\n");
     git("add . && git -c user.email=t@t.com -c user.name=T commit -m main", repo);
-    const result = mergeWorktree({ cwd: add.path });
+    const result = await mergeWorktree({ cwd: add.path });
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.code).toBe("merge_conflict");
@@ -318,13 +318,13 @@ describe("mergeWorktree", () => {
     expect(status.trim()).toBe("");
   });
 
-  it("returns base_not_found when no base resolves", () => {
+  it("returns base_not_found when no base resolves", async () => {
     const empty = known(realpathSync(mkdtempSync(join(tmpdir(), "empty-"))));
     git("-c init.defaultBranch=foo init", empty);
     writeFileSync(join(empty, "x.txt"), "x");
     git("add . && git -c user.email=t@t.com -c user.name=T commit -m c", empty);
     git("checkout -b bar", empty);
-    const result = mergeWorktree({ cwd: empty });
+    const result = await mergeWorktree({ cwd: empty });
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.code).toBe("base_not_found");
@@ -340,7 +340,7 @@ describe("worktreeDiffStat", () => {
   it("returns 0/0/0 when branch == base", async () => {
     const add = await addWorktree({ cwd: repo, base: "main", newBranch: "feat/empty" });
     if (!add.ok) return;
-    const result = worktreeDiffStat({ cwd: add.path });
+    const result = await worktreeDiffStat({ cwd: add.path });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.data?.filesChanged).toBe(0);
@@ -351,7 +351,7 @@ describe("worktreeDiffStat", () => {
     if (!add.ok) return;
     writeFileSync(join(add.path, "a.txt"), "hello\nworld\n");
     git("add . && git -c user.email=t@t.com -c user.name=T commit -m add", add.path);
-    const result = worktreeDiffStat({ cwd: add.path });
+    const result = await worktreeDiffStat({ cwd: add.path });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.data?.filesChanged).toBeGreaterThan(0);
@@ -372,16 +372,16 @@ describe("pushBranch", () => {
     rmSync(bareRemote, { recursive: true, force: true });
   });
 
-  it("returns no_remote when origin missing", () => {
-    const result = pushBranch({ cwd: repo });
+  it("returns no_remote when origin missing", async () => {
+    const result = await pushBranch({ cwd: repo });
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.code).toBe("no_remote");
   });
 
-  it("pushes successfully when origin is configured", () => {
+  it("pushes successfully when origin is configured", async () => {
     git(`remote add origin ${bareRemote}`, repo);
-    const result = pushBranch({ cwd: repo });
+    const result = await pushBranch({ cwd: repo });
     expect(result.ok).toBe(true);
   });
 });
@@ -407,7 +407,7 @@ describe("removeWorktree({ deleteBranch: true })", () => {
     if (!merged.ok) return;
     expect(branchExists("feat/merged")).toBe(true);
 
-    const mergedResult = removeWorktree({ cwd: merged.path, deleteBranch: true });
+    const mergedResult = await removeWorktree({ cwd: merged.path, deleteBranch: true });
     expect(mergedResult.ok).toBe(true);
     if (!mergedResult.ok) return;
     // `data` is optional on LifecycleSuccess — assert it is present rather
@@ -424,7 +424,7 @@ describe("removeWorktree({ deleteBranch: true })", () => {
     git("add .", unmerged.path);
     git("commit -m work", unmerged.path);
 
-    const unmergedResult = removeWorktree({ cwd: unmerged.path, deleteBranch: true });
+    const unmergedResult = await removeWorktree({ cwd: unmerged.path, deleteBranch: true });
     // Removal still succeeds — only the branch delete is refused.
     expect(unmergedResult.ok).toBe(true);
     if (!unmergedResult.ok) return;
@@ -447,7 +447,7 @@ describe("removeWorktree({ deleteBranch: true })", () => {
       if (!add.ok) return;
       // The op is synchronous: an abandoned caller cannot interrupt it, so the
       // delete is observably complete with no rollback.
-      const result = removeWorktree({ cwd: add.path, deleteBranch: true });
+      const result = await removeWorktree({ cwd: add.path, deleteBranch: true });
       expect(result.ok).toBe(true);
       if (!result.ok) return;
       expect(result.data).toBeDefined();
@@ -486,8 +486,19 @@ describe("removeWorktree({ deleteBranch: true })", () => {
       calls.push(`${String(file)} ${(args ?? []).join(" ")}`);
       return realExecFile(file, args, opts);
     }) as any);
+    // The async route path runs through `execFileAsync` — watch it too, or the
+    // assertion below would be blind to the async surface.
+    const realExecFileAsync = platformExec.execFileAsync;
+    const asyncSpy = vi.spyOn(platformExec, "execFileAsync").mockImplementation(((
+      file: any,
+      args: any,
+      opts: any,
+    ) => {
+      calls.push(`${String(file)} ${(args ?? []).join(" ")}`);
+      return realExecFileAsync(file, args, opts);
+    }) as any);
     try {
-      const result = removeWorktree({ cwd: detached.path, deleteBranch: true });
+      const result = await removeWorktree({ cwd: detached.path, deleteBranch: true });
       expect(result.ok).toBe(true);
       if (!result.ok) return;
       expect(result.data).toBeDefined();
@@ -497,6 +508,7 @@ describe("removeWorktree({ deleteBranch: true })", () => {
     } finally {
       spy.mockRestore();
       fileSpy.mockRestore();
+      asyncSpy.mockRestore();
     }
     // Guard against the spy itself going blind: it must have observed SOMETHING.
     expect(calls.length).toBeGreaterThan(0);
@@ -530,13 +542,23 @@ describe("removeWorktree({ deleteBranch: true })", () => {
       argvCalls.push([String(file), (args ?? []) as string[]]);
       return realExecFile(file, args, opts);
     }) as any);
+    const realExecFileAsync = platformExec.execFileAsync;
+    const asyncSpy = vi.spyOn(platformExec, "execFileAsync").mockImplementation(((
+      file: any,
+      args: any,
+      opts: any,
+    ) => {
+      argvCalls.push([String(file), (args ?? []) as string[]]);
+      return realExecFileAsync(file, args, opts);
+    }) as any);
     try {
-      const result = removeWorktree({ cwd: add.path, deleteBranch: true });
+      const result = await removeWorktree({ cwd: add.path, deleteBranch: true });
       expect(result.ok).toBe(true);
       expect(result.ok && result.data?.branchDeleted).toBe(true);
     } finally {
       spy.mockRestore();
       fileSpy.mockRestore();
+      asyncSpy.mockRestore();
     }
 
     // The delete ran in ARGV form, with the branch as its own element — so no
@@ -559,7 +581,7 @@ describe("removeWorktree shell safety", () => {
 
   // The batch endpoint accepts up to 50 caller-supplied paths per request, so
   // the removal path must never build a shell string out of one.
-  it("passes the worktree path as an argv element, never through a shell", () => {
+  it("passes the worktree path as an argv element, never through a shell", async () => {
     const dir = join(repo, "wt&pwned");
     git(`worktree add ${JSON.stringify(dir)} -b feat/amp`, repo);
     expect(existsSync(dir)).toBe(true);
@@ -578,12 +600,20 @@ describe("removeWorktree shell safety", () => {
       argvCalls.push([String(f), (a ?? []) as string[]]);
       return realExecFile(f, a, o);
     }) as any);
+    const realExecFileAsync = platformExec.execFileAsync;
+    const asyncSpy = vi.spyOn(platformExec, "execFileAsync").mockImplementation(((
+      f: any, a: any, o: any,
+    ) => {
+      argvCalls.push([String(f), (a ?? []) as string[]]);
+      return realExecFileAsync(f, a, o);
+    }) as any);
     try {
-      const result = removeWorktree({ cwd: dir });
+      const result = await removeWorktree({ cwd: dir });
       expect(result.ok).toBe(true);
     } finally {
       spy.mockRestore();
       fileSpy.mockRestore();
+      asyncSpy.mockRestore();
     }
 
     const removeCall = argvCalls.find(([f, a]) => f === "git" && a[0] === "worktree" && a[1] === "remove");
@@ -735,7 +765,7 @@ describe("POST /api/git/worktree/remove — tri-state guard (D3)", () => {
     // A linked worktree whose working-tree probe yields nothing while
     // `core.worktree` still resolves a main checkout. Injected at the resolver
     // seam: real git cannot produce this state on demand.
-    vi.spyOn(sharedGit2, "checkoutRoots").mockReturnValue({
+    vi.spyOn(sharedGit2, "checkoutRootsAsync").mockResolvedValue({
       thisCheckout: null,
       isLinkedWorktree: true,
       mainCheckout: fx.normal,
@@ -823,7 +853,7 @@ describe("lifecycle endpoints — unresolvable main checkout (D2)", () => {
   });
 
   it("X6: a dead probe refuses every endpoint with its OWN code — nothing created or deleted", async () => {
-    vi.spyOn(sharedGit2, "checkoutRoots").mockReturnValue(null);
+    vi.spyOn(sharedGit2, "checkoutRootsAsync").mockResolvedValue(null);
     const markerFile = join(fx.worktree, "marker.txt");
     writeFileSync(markerFile, "intact\n");
     const target = join(fx.normal, ".worktrees", "x6-orphan");
@@ -885,7 +915,7 @@ describe("POST /api/git/worktree/remove-batch — configurable cap (E26–E29)",
     Array.from({ length: n }, () => ({ cwd }));
 
   it("E26: an unset config keeps today's cap — 50 accepted, 51 rejected", async () => {
-    vi.spyOn(sharedGit2, "checkoutRoots").mockReturnValue(null);
+    vi.spyOn(sharedGit2, "checkoutRootsAsync").mockResolvedValue(null);
     const app = await makeRouteAppWithCap();
     const ok = await app.inject({
       method: "POST",
@@ -905,7 +935,7 @@ describe("POST /api/git/worktree/remove-batch — configurable cap (E26–E29)",
   });
 
   it("E27: a configured cap is honoured at its boundary — no git command for the rejected batch", async () => {
-    const spy = vi.spyOn(sharedGit2, "checkoutRoots").mockReturnValue(null);
+    const spy = vi.spyOn(sharedGit2, "checkoutRootsAsync").mockResolvedValue(null);
     const app = await makeRouteAppWithCap(10);
     const ok = await app.inject({
       method: "POST",
@@ -933,7 +963,7 @@ describe("POST /api/git/worktree/remove-batch — configurable cap (E26–E29)",
     ['"many"', "many"],
     ["null", null],
   ])("E28: cap %s falls back to the default (neither all-rejected nor unbounded)", async (_name, cap) => {
-    vi.spyOn(sharedGit2, "checkoutRoots").mockReturnValue(null);
+    vi.spyOn(sharedGit2, "checkoutRootsAsync").mockResolvedValue(null);
     const app = await makeRouteAppWithCap(cap as number);
     const atDefault = await app.inject({
       method: "POST",
@@ -951,7 +981,7 @@ describe("POST /api/git/worktree/remove-batch — configurable cap (E26–E29)",
   });
 
   it("E29: the rejection message names the EFFECTIVE cap, not a hardcoded 50", async () => {
-    vi.spyOn(sharedGit2, "checkoutRoots").mockReturnValue(null);
+    vi.spyOn(sharedGit2, "checkoutRootsAsync").mockResolvedValue(null);
     const app = await makeRouteAppWithCap(10);
     const res = await app.inject({
       method: "POST",
@@ -995,7 +1025,7 @@ describe("resolver invocation count (D7)", () => {
     expect(w.ok).toBe(true);
     if (!w.ok) return;
     const wPath = rp2(w.path);
-    const spy = vi.spyOn(sharedGit2, "checkoutRoots");
+    const spy = vi.spyOn(sharedGit2, "checkoutRootsAsync");
     const res = await app.inject({ method: "POST", url: "/api/git/worktree/remove", payload: { cwd: wPath } });
     expect(res.statusCode).toBe(200);
     // Admission derives through the ASYNC classified resolver, never this one: only the operation's own calls count.
@@ -1008,7 +1038,7 @@ describe("resolver invocation count (D7)", () => {
     const c = await addWorktree({ cwd: fx.normal, base: "main", newBranch: "feat/p1c" });
     for (const r of [a, b, c]) expect(r.ok).toBe(true);
     if (!a.ok || !b.ok || !c.ok) return;
-    const spy = vi.spyOn(sharedGit2, "checkoutRoots");
+    const spy = vi.spyOn(sharedGit2, "checkoutRootsAsync");
     // Single remove: classify (1) + threaded mainPath into removeWorktree (0)
     // — a second internal resolution would make this 2.
     await app.inject({ method: "POST", url: "/api/git/worktree/remove", payload: { cwd: rp2(a.path) } });
@@ -1067,6 +1097,9 @@ function spyBothExecSurfaces(hooks: {
 } = {}) {
   const argvCalls: SpawnCall[] = [];
   const shellCalls: string[] = [];
+  // While > 0, spawns are still delegated but NOT recorded (see `untracked`).
+  let muted = 0;
+  const record = (c: SpawnCall) => { if (muted === 0) argvCalls.push(c); };
   const realFile = platformExec.execFileSync;
   const realSync = platformExec.execSync;
   const realSpawn = platformExec.spawn;
@@ -1078,7 +1111,7 @@ function spyBothExecSurfaces(hooks: {
   const spawnSpy = vi.spyOn(platformExec, "spawn").mockImplementation(((file: any, args: any, opts: any) => {
     const f = String(file);
     const a = ((args ?? []) as unknown[]).map(String);
-    argvCalls.push({ file: f, args: a, opts, bounded: true });
+    record({ file: f, args: a, opts, bounded: true });
     const thrown = hooks.fileThrow?.(f, a);
     const fake = thrown === undefined ? hooks.fileFake?.(f, a) : undefined;
     if (thrown === undefined && fake === undefined) return realSpawn(file, args, opts);
@@ -1106,12 +1139,38 @@ function spyBothExecSurfaces(hooks: {
   const fileSpy = vi.spyOn(platformExec, "execFileSync").mockImplementation(((file: any, args: any, opts: any) => {
     const f = String(file);
     const a = ((args ?? []) as unknown[]).map(String);
-    argvCalls.push({ file: f, args: a, opts });
+    record({ file: f, args: a, opts });
     const thrown = hooks.fileThrow?.(f, a);
     if (thrown !== undefined) throw thrown;
     const fake = hooks.fileFake?.(f, a);
     if (fake !== undefined) return fake;
     return realFile(file, args, opts);
+  }) as any);
+  // The HTTP-route operations run git/gh through `execFileAsync` (resolves
+  // `{stdout, stderr}`, rejects with an Error carrying `.stdout/.stderr/.code` —
+  // the numeric exit code in `.code`, never `.status`; a missing binary has
+  // `.code === "ENOENT"|"ENOTDIR"` and no exit status). The same hooks drive it,
+  // so every assertion stays falsifiable on the async surface.
+  // See change: async-git-operations-on-http-routes.
+  const realFileAsync = platformExec.execFileAsync;
+  const asyncSpy = vi.spyOn(platformExec, "execFileAsync").mockImplementation(((file: any, args: any, opts: any) => {
+    const f = String(file);
+    const a = ((args ?? []) as unknown[]).map(String);
+    record({ file: f, args: a, opts });
+    const thrown = hooks.fileThrow?.(f, a) as
+      | { message?: string; status?: number | null; code?: unknown; stdout?: string; stderr?: string }
+      | undefined;
+    if (thrown !== undefined) {
+      const err = Object.assign(new Error(thrown.message ?? "Command failed"), {
+        stdout: thrown.stdout ?? "",
+        stderr: thrown.stderr ?? "",
+        code: typeof thrown.status === "number" ? thrown.status : thrown.code,
+      });
+      return Promise.reject(err);
+    }
+    const fake = hooks.fileFake?.(f, a);
+    if (fake !== undefined) return Promise.resolve({ stdout: fake, stderr: "" });
+    return realFileAsync(file, args, opts);
   }) as any);
   const syncSpy = vi.spyOn(platformExec, "execSync").mockImplementation(((cmd: any, opts: any) => {
     shellCalls.push(String(cmd));
@@ -1122,7 +1181,15 @@ function spyBothExecSurfaces(hooks: {
   return {
     argvCalls,
     shellCalls,
-    restore: () => { fileSpy.mockRestore(); syncSpy.mockRestore(); spawnSpy.mockRestore(); },
+    /**
+     * Run `fn` with recording paused. For a call into ANOTHER layer (the shared
+     * checkout-root resolver) whose own spawns are not what the test asserts on.
+     */
+    untracked: async <T>(fn: () => Promise<T>): Promise<T> => {
+      muted++;
+      try { return await fn(); } finally { muted--; }
+    },
+    restore: () => { fileSpy.mockRestore(); asyncSpy.mockRestore(); syncSpy.mockRestore(); spawnSpy.mockRestore(); },
   };
 }
 
@@ -1200,7 +1267,7 @@ describe("argv migration — caller values stay single argv elements", () => {
           : undefined,
     });
     try {
-      const result = mergeWorktree({ cwd: wt.path });
+      const result = await mergeWorktree({ cwd: wt.path });
       expect(result.ok).toBe(false);
     } finally { s.restore(); }
     const mergeCall = s.argvCalls.find((c) => c.file === "git" && c.args[0] === "merge" && c.args[1] === "--no-ff");
@@ -1225,7 +1292,7 @@ describe("argv migration — caller values stay single argv elements", () => {
             : undefined,
     });
     try {
-      const result = worktreeDiffStat({ cwd: wt.path, baseHint: spacedBase });
+      const result = await worktreeDiffStat({ cwd: wt.path, baseHint: spacedBase });
       expect(result.ok, JSON.stringify(result)).toBe(true);
       if (result.ok) expect(result.data?.base).toBe(spacedBase);
     } finally { s.restore(); }
@@ -1244,7 +1311,7 @@ describe("argv migration — caller values stay single argv elements", () => {
       fileFake: (file) => (file === ghPath ? "https://github.com/acme/repo/pull/5\n" : undefined),
     });
     try {
-      const result = createPullRequest({ cwd: wt.path, ghPath, title, body: "body" });
+      const result = await createPullRequest({ cwd: wt.path, ghPath, title, body: "body" });
       expect(result.ok, JSON.stringify(result)).toBe(true);
     } finally { s.restore(); }
     const ghCall = s.argvCalls.find((c) => c.file === ghPath);
@@ -1263,7 +1330,7 @@ describe("argv migration — caller values stay single argv elements", () => {
     if (!wt.ok) return;
     const s = spyBothExecSurfaces();
     try {
-      const result = pushBranch({ cwd: wt.path });
+      const result = await pushBranch({ cwd: wt.path });
       expect(result.ok, JSON.stringify(result)).toBe(true);
     } finally { s.restore(); }
     const pushCall = s.argvCalls.find((c) => c.file === "git" && c.args[0] === "push");
@@ -1295,13 +1362,13 @@ describe("argv migration — caller values stay single argv elements", () => {
     expect(s.shellCalls).toEqual([]);
   });
 
-  it("listPullRequests spawns the injected gh path in argv form", () => {
+  it("listPullRequests spawns the injected gh path in argv form", async () => {
     const ghPath = "/usr/local/bin/gh";
     const s = spyBothExecSurfaces({
       fileFake: (file) => (file === ghPath ? "[]" : undefined),
     });
     try {
-      const result = listPullRequests({ cwd: repo, ghPath });
+      const result = await listPullRequests({ cwd: repo, ghPath });
       expect(result.ok, JSON.stringify(result)).toBe(true);
     } finally { s.restore(); }
     const ghCall = s.argvCalls.find((c) => c.file === ghPath);
@@ -1336,6 +1403,21 @@ describe("argv migration — caller values stay single argv elements", () => {
     const ghPath = "/usr/local/bin/gh";
     const originalPlatform = process.platform;
     Object.defineProperty(process, "platform", { value: "win32", configurable: true });
+    // The shared checkout-root resolver (`resolveMainPathAsync` -> `checkoutRootsAsync`)
+    // is a different layer with its own win32 coverage: it spawns an absolute,
+    // extension-less git path that a FAKED win32 platform would wrap in cmd.exe —
+    // an artefact of the fake, not of the migrated ops. Run it on the real
+    // platform and keep its probes out of the recorded argv. (The old sync
+    // resolver spawned through an unspied surface, so it never showed up here.)
+    const realRoots = sharedGit2.checkoutRootsAsync;
+    const rootsSpy = vi.spyOn(sharedGit2, "checkoutRootsAsync").mockImplementation(async (input) => {
+      Object.defineProperty(process, "platform", { value: originalPlatform, configurable: true });
+      try {
+        return await s.untracked(() => realRoots(input));
+      } finally {
+        Object.defineProperty(process, "platform", { value: "win32", configurable: true });
+      }
+    });
     const s = spyBothExecSurfaces({
       fileFake: (file, args) =>
         file === ghPath ? "https://github.com/acme/repo/pull/5\n"
@@ -1349,13 +1431,14 @@ describe("argv migration — caller values stay single argv elements", () => {
     try {
       // Every migrated git/gh op runs once, exactly as on a POSIX host: argv in.
       await addWorktree({ cwd: repo, base: "main", newBranch: "feat/win32b" });
-      mergeWorktree({ cwd: wt.path });
-      worktreeDiffStat({ cwd: wt.path });
-      pushBranch({ cwd: wt.path });
-      createPullRequest({ cwd: wt.path, ghPath, title: 't "$(x)"', body: "b" });
-      listPullRequests({ cwd: repo, ghPath });
+      await mergeWorktree({ cwd: wt.path });
+      await worktreeDiffStat({ cwd: wt.path });
+      await pushBranch({ cwd: wt.path });
+      await createPullRequest({ cwd: wt.path, ghPath, title: 't "$(x)"', body: "b" });
+      await listPullRequests({ cwd: repo, ghPath });
       await addWorktreeFromPr({ cwd: repo, prNumber: 8 });
     } finally {
+      rootsSpy.mockRestore();
       s.restore();
       Object.defineProperty(process, "platform", { value: originalPlatform, configurable: true });
     }
@@ -1383,9 +1466,9 @@ describe("argv migration — caller values stay single argv elements", () => {
         : undefined,
     });
     try {
-      pushBranch({ cwd: wt.path });
-      createPullRequest({ cwd: wt.path, ghPath, title: "t", body: "b" });
-      listPullRequests({ cwd: repo, ghPath });
+      await pushBranch({ cwd: wt.path });
+      await createPullRequest({ cwd: wt.path, ghPath, title: "t", body: "b" });
+      await listPullRequests({ cwd: repo, ghPath });
       await addWorktreeFromPr({ cwd: repo, prNumber: 9 });
       await addWorktree({ cwd: repo, base: "main", newBranch: "feat/envprobe2" });
     } finally { s.restore(); }
@@ -1439,7 +1522,7 @@ describe("argv migration — caller values stay single argv elements", () => {
       syncThrow: (cmd) => (cmd.replace(/'/g, "").includes("git merge --no-ff") ? conflict : undefined),
     });
     try {
-      const r2 = mergeWorktree({ cwd: wt.path });
+      const r2 = await mergeWorktree({ cwd: wt.path });
       expect(r2.ok).toBe(false);
       if (!r2.ok) expect(r2.code).toBe("merge_conflict");
     } finally { s2.restore(); }
@@ -1460,7 +1543,7 @@ describe("argv migration — caller values stay single argv elements", () => {
         file === "git" && args[0] === "merge" && args[1] === "--no-ff" ? stdoutConflict : undefined,
     });
     try {
-      const r = mergeWorktree({ cwd: wt.path });
+      const r = await mergeWorktree({ cwd: wt.path });
       expect(r.ok).toBe(false);
       if (!r.ok) expect(r.code).toBe("merge_conflict");
     } finally { s.restore(); }
@@ -1494,7 +1577,7 @@ describe("argv migration — caller values stay single argv elements", () => {
       if (!wt.ok) return;
       const s = spyBothExecSurfaces({ fileThrow: missingOn((a) => a[0] === "checkout") });
       try {
-        const r = mergeWorktree({ cwd: wt.path }) as any;
+        const r = await mergeWorktree({ cwd: wt.path }) as any;
         expect(r.ok).toBe(false);
         expect(r.code).toBe("git_not_found");
       } finally { s.restore(); }
@@ -1506,7 +1589,7 @@ describe("argv migration — caller values stay single argv elements", () => {
       if (!wt.ok) return;
       const s = spyBothExecSurfaces({ fileThrow: missingOn((a) => a[0] === "merge" && a[1] === "--no-ff") });
       try {
-        const r = mergeWorktree({ cwd: wt.path }) as any;
+        const r = await mergeWorktree({ cwd: wt.path }) as any;
         expect(r.ok).toBe(false);
         expect(r.code).toBe("git_not_found");
       } finally { s.restore(); }
@@ -1518,7 +1601,7 @@ describe("argv migration — caller values stay single argv elements", () => {
       if (!wt.ok) return;
       const s = spyBothExecSurfaces({ fileThrow: missingOn((a) => a[0] === "diff") });
       try {
-        const r = worktreeDiffStat({ cwd: wt.path }) as any;
+        const r = await worktreeDiffStat({ cwd: wt.path }) as any;
         expect(r.ok).toBe(false);
         expect(r.code).toBe("git_not_found");
       } finally { s.restore(); }
@@ -1528,7 +1611,7 @@ describe("argv migration — caller values stay single argv elements", () => {
       const wt = await makeTrackingWorktree("feat/lm4");
       const s = spyBothExecSurfaces({ fileThrow: missingOn((a) => a[0] === "push") });
       try {
-        const r = pushBranch({ cwd: wt.path }) as any;
+        const r = await pushBranch({ cwd: wt.path }) as any;
         expect(r.ok).toBe(false);
         expect(r.code).toBe("git_not_found");
       } finally { s.restore(); }
@@ -1538,18 +1621,18 @@ describe("argv migration — caller values stay single argv elements", () => {
       const wt = await makeTrackingWorktree("feat/lm5");
       const s = spyBothExecSurfaces({ fileThrow: missingOn(() => true) });
       try {
-        const r = createPullRequest({ cwd: wt.path, ghPath: process.execPath, title: "t" }) as any;
+        const r = await createPullRequest({ cwd: wt.path, ghPath: process.execPath, title: "t" }) as any;
         expect(r.ok).toBe(false);
         expect(r.code).toBe("git_not_found");
       } finally { s.restore(); }
     });
 
-    it("listPullRequests: missing gh reports gh_not_found, not git_failed", () => {
+    it("listPullRequests: missing gh reports gh_not_found, not git_failed", async () => {
       const s = spyBothExecSurfaces({
         fileThrow: (file) => (file === "/nonexistent/gh" ? spawnMissingError("gh") : undefined),
       });
       try {
-        const r = listPullRequests({ cwd: repo, ghPath: "/nonexistent/gh" }) as any;
+        const r = await listPullRequests({ cwd: repo, ghPath: "/nonexistent/gh" }) as any;
         expect(r.ok).toBe(false);
         expect(r.code).toBe("gh_not_found");
       } finally { s.restore(); }
@@ -1574,7 +1657,7 @@ describe("argv migration — caller values stay single argv elements", () => {
       if (!wt.ok) return;
       const s = spyBothExecSurfaces({ fileThrow: vanishAt((a) => a[0] === "status" && a[1] === "--porcelain") });
       try {
-        const r = mergeWorktree({ cwd: wt.path }) as any;
+        const r = await mergeWorktree({ cwd: wt.path }) as any;
         expect(r.ok).toBe(false);
         expect(r.code).toBe("git_not_found");
       } finally { s.restore(); }
@@ -1598,7 +1681,7 @@ describe("argv migration — caller values stay single argv elements", () => {
       const wt = await makeTrackingWorktree("feat/lv3");
       const s = spyBothExecSurfaces({ fileThrow: vanishAt((a) => a[0] === "remote" && a[1] === "get-url") });
       try {
-        const r = pushBranch({ cwd: wt.path }) as any;
+        const r = await pushBranch({ cwd: wt.path }) as any;
         expect(r.ok).toBe(false);
         expect(r.code).toBe("git_not_found");
       } finally { s.restore(); }
@@ -1608,7 +1691,7 @@ describe("argv migration — caller values stay single argv elements", () => {
       const wt = await makeTrackingWorktree("feat/lv4");
       const s = spyBothExecSurfaces({ fileThrow: vanishAt((a) => a[0] === "rev-parse" && a.includes("--verify")) });
       try {
-        const r = createPullRequest({ cwd: wt.path, ghPath: process.execPath, title: "t" }) as any;
+        const r = await createPullRequest({ cwd: wt.path, ghPath: process.execPath, title: "t" }) as any;
         expect(r.ok).toBe(false);
         expect(r.code).toBe("git_not_found");
       } finally { s.restore(); }
@@ -1632,7 +1715,7 @@ describe("argv migration — caller values stay single argv elements", () => {
       if (!wt.ok) return;
       const s = spyBothExecSurfaces({ fileThrow: oneShotAt((a) => a[0] === "status" && a[1] === "--porcelain") });
       try {
-        const r = mergeWorktree({ cwd: wt.path }) as any;
+        const r = await mergeWorktree({ cwd: wt.path }) as any;
         expect(r.ok).toBe(false);
         expect(r.code).toBe("git_not_found");
         // Never proceeded to checkout / merge on an unverified checkout.
@@ -1652,7 +1735,7 @@ describe("argv migration — caller values stay single argv elements", () => {
             : undefined,
       });
       try {
-        const r = mergeWorktree({ cwd: wt.path }) as any;
+        const r = await mergeWorktree({ cwd: wt.path }) as any;
         expect(r.ok).toBe(false);
         expect(r.code).toBe("git_failed");
         expect(s.argvCalls.some((c) => c.args[0] === "checkout" || c.args[0] === "merge")).toBe(false);
@@ -1677,7 +1760,7 @@ describe("argv migration — caller values stay single argv elements", () => {
       const wt = await makeTrackingWorktree("feat/os3");
       const s = spyBothExecSurfaces({ fileThrow: oneShotAt((a) => a[0] === "remote" && a[1] === "get-url") });
       try {
-        const r = pushBranch({ cwd: wt.path }) as any;
+        const r = await pushBranch({ cwd: wt.path }) as any;
         expect(r.ok).toBe(false);
         expect(r.code).toBe("git_not_found");
       } finally { s.restore(); }
@@ -1687,7 +1770,7 @@ describe("argv migration — caller values stay single argv elements", () => {
       const wt = await makeTrackingWorktree("feat/os4");
       const s = spyBothExecSurfaces({ fileThrow: oneShotAt((a) => a[0] === "rev-parse" && a.includes("--verify")) });
       try {
-        const r = createPullRequest({ cwd: wt.path, ghPath: process.execPath, title: "t" }) as any;
+        const r = await createPullRequest({ cwd: wt.path, ghPath: process.execPath, title: "t" }) as any;
         expect(r.ok).toBe(false);
         expect(r.code).toBe("git_not_found");
       } finally { s.restore(); }
@@ -1697,7 +1780,7 @@ describe("argv migration — caller values stay single argv elements", () => {
       // No origin refs in this plain repo and no develop/main/master base for a
       // fabricated hint: resolveRemoteBase finds nothing and PR creation refuses.
       const wt = await makeTrackingWorktree("feat/os5");
-      const r = createPullRequest({ cwd: wt.path, ghPath: process.execPath, title: "t", baseHint: "no-such-base" }) as any;
+      const r = await createPullRequest({ cwd: wt.path, ghPath: process.execPath, title: "t", baseHint: "no-such-base" }) as any;
       expect(r.code).not.toBe("git_not_found");
     });
 
@@ -1807,7 +1890,7 @@ describe("argv migration — caller values stay single argv elements", () => {
       fileThrow: (file) => (file === ghPath ? spawnMissingError(ghPath) : undefined),
     });
     try {
-      const r = createPullRequest({ cwd: wt.path, ghPath, title: "t", body: "b" });
+      const r = await createPullRequest({ cwd: wt.path, ghPath, title: "t", body: "b" });
       expect(r.ok).toBe(false);
       if (!r.ok) expect(r.code).toBe("gh_not_found");
     } finally { s.restore(); }

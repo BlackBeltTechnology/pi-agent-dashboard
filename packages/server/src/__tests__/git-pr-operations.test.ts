@@ -28,7 +28,7 @@ function makeRepo(): string {
 // ── listPullRequests ────────────────────────────────────────────────────
 
 describe("listPullRequests", () => {
-  it("parses a valid gh pr list JSON response", () => {
+  it("parses a valid gh pr list JSON response", async () => {
     // We can't call real `gh` in a fixture repo, so we mock via a script
     // that outputs canned JSON.
     const dir = mkdtempSync(join(tmpdir(), "gh-mock-"));
@@ -69,7 +69,7 @@ describe("listPullRequests", () => {
 
     const cwd = makeRepo();
     try {
-      const result = listPullRequests({ cwd, ghPath: mockGh });
+      const result = await listPullRequests({ cwd, ghPath: mockGh });
       expect(result.ok).toBe(true);
       if (!result.ok) return;
       expect(result.data).toHaveLength(3);
@@ -93,14 +93,14 @@ describe("listPullRequests", () => {
     }
   });
 
-  it("returns gh_not_authed on auth failure", () => {
+  it("returns gh_not_authed on auth failure", async () => {
     const dir = mkdtempSync(join(tmpdir(), "gh-mock-"));
     const mockGh = join(dir, "gh");
     writeFileSync(mockGh, `#!/bin/sh\necho "gh auth login required" >&2; exit 1`, { mode: 0o755 });
 
     const cwd = makeRepo();
     try {
-      const result = listPullRequests({ cwd, ghPath: mockGh });
+      const result = await listPullRequests({ cwd, ghPath: mockGh });
       expect(result.ok).toBe(false);
       if (result.ok) return;
       expect(result.code).toBe("gh_not_authed");
@@ -110,14 +110,14 @@ describe("listPullRequests", () => {
     }
   });
 
-  it("returns git_failed on malformed JSON", () => {
+  it("returns git_failed on malformed JSON", async () => {
     const dir = mkdtempSync(join(tmpdir(), "gh-mock-"));
     const mockGh = join(dir, "gh");
     writeFileSync(mockGh, `#!/bin/sh\necho "not json"`, { mode: 0o755 });
 
     const cwd = makeRepo();
     try {
-      const result = listPullRequests({ cwd, ghPath: mockGh });
+      const result = await listPullRequests({ cwd, ghPath: mockGh });
       expect(result.ok).toBe(false);
       if (result.ok) return;
       expect(result.code).toBe("git_failed");
@@ -127,14 +127,14 @@ describe("listPullRequests", () => {
     }
   });
 
-  it("returns empty array when no PRs", () => {
+  it("returns empty array when no PRs", async () => {
     const dir = mkdtempSync(join(tmpdir(), "gh-mock-"));
     const mockGh = join(dir, "gh");
     writeFileSync(mockGh, `#!/bin/sh\necho '[]'`, { mode: 0o755 });
 
     const cwd = makeRepo();
     try {
-      const result = listPullRequests({ cwd, ghPath: mockGh });
+      const result = await listPullRequests({ cwd, ghPath: mockGh });
       expect(result.ok).toBe(true);
       if (!result.ok) return;
       expect(result.data).toHaveLength(0);
@@ -144,7 +144,7 @@ describe("listPullRequests", () => {
     }
   });
 
-  it("collapses failing check rollup correctly", () => {
+  it("collapses failing check rollup correctly", async () => {
     const dir = mkdtempSync(join(tmpdir(), "gh-mock-"));
     const mockGh = join(dir, "gh");
     const prs = JSON.stringify([{
@@ -164,7 +164,7 @@ describe("listPullRequests", () => {
 
     const cwd = makeRepo();
     try {
-      const result = listPullRequests({ cwd, ghPath: mockGh });
+      const result = await listPullRequests({ cwd, ghPath: mockGh });
       expect(result.ok).toBe(true);
       if (!result.ok) return;
       expect(result.data[0]!.checkRollup).toBe("failing");

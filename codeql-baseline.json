@@ -460,14 +460,14 @@
       "file": "packages/server/src/git-worktree/git-operations.ts",
       "lineHash": "a20438526fb1dbce:1",
       "count": 1,
-      "reason": "github-dismissed (#92, won't fix): operator-authz: gate: realRootWithSep packages/server/src/git-worktree/git-operations.ts:1784; control POST /api/git/worktree/orphan-cleanup: lexical (:1749) and realpath containment in repo root; registered worktrees and .git refused"
+      "reason": "github-dismissed (#92, won't fix): operator-authz: gate: realRootWithSep packages/server/src/git-worktree/git-operations.ts:2201; control POST /api/git/worktree/orphan-cleanup: lexical (:2167) and realpath containment in repo root; registered worktrees and .git refused"
     },
     {
       "ruleId": "js/path-injection",
       "file": "packages/server/src/git-worktree/git-operations.ts",
       "lineHash": "d6277b65f3d1b6f1:1",
       "count": 1,
-      "reason": "github-dismissed (#94, won't fix): operator-authz: gate: realRootWithSep packages/server/src/git-worktree/git-operations.ts:1784; control POST /api/git/worktree/orphan-cleanup: lexical (:1749) and realpath containment in repo root; registered worktrees and .git refused"
+      "reason": "github-dismissed (#94, won't fix): operator-authz: gate: realRootWithSep packages/server/src/git-worktree/git-operations.ts:2201; control POST /api/git/worktree/orphan-cleanup: lexical (:2167) and realpath containment in repo root; registered worktrees and .git refused"
     },
     {
       "ruleId": "js/path-injection",
@@ -481,7 +481,7 @@
       "file": "packages/server/src/git-worktree/git-operations.ts",
       "lineHash": "ec77555d97374540:1",
       "count": 1,
-      "reason": "github-dismissed (#96, won't fix): operator-authz: gate: realRootWithSep packages/server/src/git-worktree/git-operations.ts:1784; control POST /api/git/worktree/orphan-cleanup: lexical (:1749) and realpath containment in repo root; registered worktrees and .git refused"
+      "reason": "github-dismissed (#96, won't fix): operator-authz: gate: realRootWithSep packages/server/src/git-worktree/git-operations.ts:2201; control POST /api/git/worktree/orphan-cleanup: lexical (:2167) and realpath containment in repo root; registered worktrees and .git refused"
     },
     {
       "ruleId": "js/path-injection",

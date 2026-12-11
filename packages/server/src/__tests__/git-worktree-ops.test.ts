@@ -20,7 +20,7 @@ import {
   restoreEnv,
 } from "@blackbelt-technology/pi-dashboard-shared/test-support/git-fixtures.js";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { addWorktree, addWorktreeFromPr, listWorktrees, orphanCleanup, readHead, removeWorktree, resolveMainPath } from "../git-worktree/git-operations.js";
+import { addWorktree, addWorktreeFromPr, listWorktrees, orphanCleanup, readHead, removeWorktree, resolveMainPath, resolveMainPathAsync } from "../git-worktree/git-operations.js";
 import { parsePorcelainWorktrees } from "../git-worktree/git-worktree.js";
 
 function git(cmd: string, cwd: string): string {
@@ -482,21 +482,21 @@ describe("orphanCleanup — resolved anchor + realpath containment (D6)", () => 
     return dir;
   };
 
-  it("E23: cwd inside the submodule cleans an orphan INSIDE the submodule working tree", () => {
+  it("E23: cwd inside the submodule cleans an orphan INSIDE the submodule working tree", async () => {
     const orphan = makeOrphan(fx.submodule, "orphan-e23");
-    const result = orphanCleanup({ cwd: fx.submodule, path: orphan });
+    const result = await orphanCleanup({ cwd: fx.submodule, path: orphan });
     expect(result.ok).toBe(true);
     expect(existsSync(orphan)).toBe(false);
   });
 
-  it("E24: an orphan under the MAIN checkout is cleanable from a linked worktree", () => {
+  it("E24: an orphan under the MAIN checkout is cleanable from a linked worktree", async () => {
     const orphan = makeOrphan(fx.normal, "orphan-e24");
-    const result = orphanCleanup({ cwd: fx.worktree, path: orphan });
+    const result = await orphanCleanup({ cwd: fx.worktree, path: orphan });
     expect(result.ok).toBe(true);
     expect(existsSync(orphan)).toBe(false);
   });
 
-  it("X1: a symlink escape refuses outside_repo — neither link nor target deleted", () => {
+  it("X1: a symlink escape refuses outside_repo — neither link nor target deleted", async () => {
     const outside = mkdtempSync(join(tmpdir(), "orphan-outside-"));
     const outsideTarget = join(outside, "victim");
     mkdirSync(outsideTarget, { recursive: true });
@@ -504,7 +504,7 @@ describe("orphanCleanup — resolved anchor + realpath containment (D6)", () => 
     const link = join(fx.normal, "orphan-x1");
     symlinkSync(outsideTarget, link, "dir");
     try {
-      const result = orphanCleanup({ cwd: fx.normal, path: link });
+      const result = await orphanCleanup({ cwd: fx.normal, path: link });
       expect(result.ok).toBe(false);
       if (result.ok) return;
       expect(result.error).toBe("outside_repo");
@@ -517,21 +517,21 @@ describe("orphanCleanup — resolved anchor + realpath containment (D6)", () => 
     }
   });
 
-  it("X2: a missing path refuses not_a_directory — no unhandled ENOENT", () => {
+  it("X2: a missing path refuses not_a_directory — no unhandled ENOENT", async () => {
     const missing = join(fx.normal, "does-not-exist");
-    const result = orphanCleanup({ cwd: fx.normal, path: missing });
+    const result = await orphanCleanup({ cwd: fx.normal, path: missing });
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.error).toBe("not_a_directory");
   });
 
-  it("X3: an unreadable (EACCES) symlink resolution refuses fs_failed — never a pass", () => {
+  it("X3: an unreadable (EACCES) symlink resolution refuses fs_failed — never a pass", async () => {
     const orphan = makeOrphan(fx.normal, "orphan-x3");
     const realSpy = vi.spyOn(nodeFs, "realpathSync").mockImplementation(() => {
       throw Object.assign(new Error("permission denied"), { code: "EACCES" });
     });
     try {
-      const result = orphanCleanup({ cwd: fx.normal, path: orphan });
+      const result = await orphanCleanup({ cwd: fx.normal, path: orphan });
       expect(result.ok).toBe(false);
       if (result.ok) return;
       expect(result.error).toBe("fs_failed");
@@ -542,7 +542,7 @@ describe("orphanCleanup — resolved anchor + realpath containment (D6)", () => 
     }
   });
 
-  it("X4: the target deleted between the existence check and realpath refuses not_a_directory", () => {
+  it("X4: the target deleted between the existence check and realpath refuses not_a_directory", async () => {
     const orphan = makeOrphan(fx.normal, "orphan-x4");
     // Simulate the TOCTOU window: statSync (iii) saw the dir, realpath (iv)
     // finds it gone. A real race cannot be staged deterministically — inject
@@ -551,7 +551,7 @@ describe("orphanCleanup — resolved anchor + realpath containment (D6)", () => 
       throw Object.assign(new Error("no such file"), { code: "ENOENT" });
     });
     try {
-      const result = orphanCleanup({ cwd: fx.normal, path: orphan });
+      const result = await orphanCleanup({ cwd: fx.normal, path: orphan });
       expect(result.ok).toBe(false);
       if (result.ok) return;
       expect(result.error).toBe("not_a_directory");
@@ -561,13 +561,13 @@ describe("orphanCleanup — resolved anchor + realpath containment (D6)", () => 
     }
   });
 
-  it("X5: cwd inside a bare repo (or worktree of one) refuses outside_repo — nothing deleted", () => {
+  it("X5: cwd inside a bare repo (or worktree of one) refuses outside_repo — nothing deleted", async () => {
     const orphan = makeOrphan(fx.bare, "orphan-x5");
-    const fromBare = orphanCleanup({ cwd: fx.bare, path: orphan });
+    const fromBare = await orphanCleanup({ cwd: fx.bare, path: orphan });
     expect(fromBare.ok).toBe(false);
     if (!fromBare.ok) expect(fromBare.error).toBe("outside_repo");
     expect(existsSync(orphan)).toBe(true);
-    const fromWorktree = orphanCleanup({ cwd: fx.bareWorktree, path: orphan });
+    const fromWorktree = await orphanCleanup({ cwd: fx.bareWorktree, path: orphan });
     expect(fromWorktree.ok).toBe(false);
     if (!fromWorktree.ok) expect(fromWorktree.error).toBe("outside_repo");
     expect(existsSync(orphan)).toBe(true);
@@ -583,13 +583,13 @@ describe("orphanCleanup — resolved anchor + realpath containment (D6)", () => 
     expect(add.ok).toBe(true);
     if (!add.ok) return;
     try {
-      const result = orphanCleanup({ cwd: fx.normal, path: add.path });
+      const result = await orphanCleanup({ cwd: fx.normal, path: add.path });
       expect(result.ok).toBe(false);
       if (result.ok) return;
       expect(result.error).toBe("not_orphan");
       expect(existsSync(add.path)).toBe(true);
     } finally {
-      removeWorktree({ cwd: add.path, force: true });
+      await removeWorktree({ cwd: add.path, force: true });
     }
   });
 });
@@ -608,6 +608,21 @@ describe("resolveMainPath — probe budget (P3)", () => {
       const result = resolveMainPath(repo);
       expect(result).toBeNull();
       expect(spy).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.restoreAllMocks();
+      rmSync(repo, { recursive: true, force: true });
+    }
+  });
+
+  it("async twin: makes ONE async resolver call and maps a failed result to null", async () => {
+    const repo = makeRepo();
+    try {
+      const sharedGit = await import("@blackbelt-technology/pi-dashboard-shared/platform/git.js");
+      const spy = vi.spyOn(sharedGit, "checkoutRootsAsync").mockResolvedValue(null);
+      const result = await resolveMainPathAsync(repo);
+      expect(result).toBeNull();
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(spy.mock.calls[0]?.[0]).toMatchObject({ cwd: repo, timeout: 400 });
     } finally {
       vi.restoreAllMocks();
       rmSync(repo, { recursive: true, force: true });
