@@ -17,7 +17,11 @@ export default function EditableSpreadsheetTab({ cwd, path }: ViewerProps) {
       cwd={cwd}
       path={path}
       testIdPrefix="csv"
-      preview={<SpreadsheetPreview target={{ kind: "file", cwd, path }} />}
+      preview={
+        <div data-testid="editable-spreadsheet-preview" className="h-full">
+          <SpreadsheetPreview target={{ kind: "file", cwd, path }} />
+        </div>
+      }
     />
   );
 }

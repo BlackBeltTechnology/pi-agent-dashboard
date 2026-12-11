@@ -54,6 +54,7 @@ One row per file.
 | `known-server-stale-name.spec.ts` | → `known-server-stale-name.spec.ts.AGENTS.md` |
 | `mock-site/` | Mock-site E2E (own config `playwright.mock-site.config.ts`) → see `mock-site/AGENTS.md`. |
 | `live-preview/` | Live-preview L3 suite (own config… → see `live-preview/.AGENTS.md` |
+| `lazy-route-previews.spec.ts` | L3: cold load does not download the OpenSpec board / previewer chunks; in-app nav to the board and opening a `.mmd` in `EditorPane` fetch them on demand with zero page errors (test-plan #S5). See change: lazy-load-route-views-and-previews. |
 | `package-providers-install.spec.ts` | → `package-providers-install.spec.ts.AGENTS.md` |
 | `package-providers.spec.ts` | → `package-providers.spec.ts.AGENTS.md` |
 | `pair-mode-request-access.spec.ts` | F7/F8 (variant harness… → see `pair-mode-request-access.spec.ts.AGENTS.md` |

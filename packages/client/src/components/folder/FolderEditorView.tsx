@@ -18,7 +18,7 @@
  */
 
 import type { TerminalSession } from "@blackbelt-technology/pi-dashboard-shared/terminal-types.js";
-import { EditorPane } from "../editor-pane/EditorPane.js";
+import { LazyEditorPane } from "../editor-pane/LazyEditorPane.js";
 import { FolderSplitProvider } from "./FolderSplitProvider.js";
 
 interface Props {
@@ -62,8 +62,8 @@ export function FolderEditorView({
       terminalsReady={terminalsReady}
       onFocusConsumed={onFocusConsumed}
     >
-      <div style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0, height: "100%" }}>
-        <EditorPane />
+      <div data-testid="folder-editor-view" style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0, height: "100%" }}>
+        <LazyEditorPane />
       </div>
     </FolderSplitProvider>
   );

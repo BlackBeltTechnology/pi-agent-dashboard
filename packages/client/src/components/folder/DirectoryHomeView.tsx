@@ -33,7 +33,7 @@ import { PopoverBoundaryProvider } from "../../lib/state/PopoverBoundaryContext.
 import { AgentSelect } from "../AgentSelect.js";
 import { CommandInput } from "../chat/CommandInput.js";
 import { ComposerDock } from "../chat/ComposerDock.js";
-import { EditorPane } from "../editor-pane/EditorPane.js";
+import { LazyEditorPane } from "../editor-pane/LazyEditorPane.js";
 import { LayoutModeSwitch } from "../split/LayoutModeSwitch.js";
 import { SplitWorkspace } from "../split/SplitWorkspace.js";
 import { useOptionalSplitWorkspace } from "../split/SplitWorkspaceContext.js";
@@ -343,7 +343,7 @@ export function DirectoryHomeView({
           onRatioChange={(ratio) => split.updateSplit({ ratio })}
           onModeChange={(mode) => split.updateSplit({ mode })}
           chat={pane}
-          editor={<EditorPane />}
+          editor={<LazyEditorPane />}
         />
       ) : (
         pane

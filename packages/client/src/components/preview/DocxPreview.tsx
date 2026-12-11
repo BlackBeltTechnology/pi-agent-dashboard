@@ -98,7 +98,7 @@ export function DocxPreview({ target }: Props) {
   }
 
   return (
-    <div className="flex flex-col h-full">
+    <div data-testid="docx-preview" className="flex flex-col h-full">
       {data.truncated ? (
         <TruncationBanner
           message={

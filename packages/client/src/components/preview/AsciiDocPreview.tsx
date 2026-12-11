@@ -146,7 +146,7 @@ export function AsciiDocPreview({ target }: Props) {
     {repairActive && (
       <MarkupRepairBanner repairs={repairs} viewOriginal={viewOriginal} onToggleOriginal={toggleOriginal} apply={repairApply} />
     )}
-    <div className="asciidoc-body">
+    <div data-testid="asciidoc-preview" className="asciidoc-body">
       {segments.map((seg, idx) => {
         if (seg.kind === "raw") {
           return (
