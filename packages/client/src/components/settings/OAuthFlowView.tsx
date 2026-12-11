@@ -132,10 +132,14 @@ export function OAuthFlowView({ flow, onSendInput, onCancel }: UiOAuthFlowViewPr
   ) : null;
   let waitingLine: ReactNode = null;
   if (pending?.kind === "device_code") {
-    waitingLine = statusLine(i18nT("providers.deviceWaiting", undefined, "Waiting for authorization… you can close this dialog — the sign-in will finish in the background."));
+    waitingLine = statusLine(
+      status?.message && !isInfo
+        ? status.message
+        : i18nT("providers.deviceWaiting", undefined, "Waiting for authorization… you can close this dialog — the sign-in will finish in the background."),
+    );
   } else if (!isPrompt) {
     if (status?.message && !isInfo) waitingLine = statusLine(status.message);
-    else if (status?.authUrl || (!status?.message && !(status?.links && status.links.length > 0))) {
+    else if (!status?.message && (status?.authUrl || !(status?.links && status.links.length > 0))) {
       waitingLine = statusLine(i18nT("status.waitingForAuthorization", undefined, "Waiting for authorization…"));
     }
   }
@@ -143,7 +147,7 @@ export function OAuthFlowView({ flow, onSendInput, onCancel }: UiOAuthFlowViewPr
   return (
     <div className="space-y-2" data-testid="dialog-flow-waiting">
       {status?.message && isInfo && (
-        <div className="text-xs text-[var(--text-secondary)] whitespace-pre-wrap" data-testid="dialog-flow-info">{status.message}</div>
+        <div className="text-xs text-[var(--text-secondary)] whitespace-pre-wrap" role="status" aria-live="polite" data-testid="dialog-flow-info">{status.message}</div>
       )}
       {/* The link renders in EVERY pending state whenever the server has
           an authUrl — pop-up blockers and remote browsers need it. */}

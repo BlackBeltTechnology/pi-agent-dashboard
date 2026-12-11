@@ -35,21 +35,25 @@ function parseText(text: string): Parsed {
 }
 
 /** The patch that turns the masked read into the edited text; `null` when nothing changed. Exported for tests. */
-function credentialPatch(orig: PackageProviderCredentialView, next: Record<string, unknown>): PackageProviderCredentialPatch | null {
+function credentialPatch(orig: PackageProviderCredentialView, next: Record<string, unknown>): PackageProviderCredentialPatch | null | "invalid" {
   const patch: PackageProviderCredentialPatch = {};
   // A sign-in credential's key / tokens are not editable here: variables only.
   if (orig.type !== "oauth") {
     const hadKey = orig.key !== undefined;
     const key = next.key;
+    if (key !== undefined && key !== null && typeof key !== "string") return "invalid";
     if (typeof key === "string") {
       if (!(hadKey && key === ENV_MASK_MARKER)) patch.key = key;
     } else if (hadKey) patch.key = null;
   }
   const origEnv = orig.env ?? {};
-  const nextEnv = next.env && typeof next.env === "object" && !Array.isArray(next.env) ? (next.env as Record<string, unknown>) : {};
+  // An absent / null `env` means every variable was deleted; any other non-object is invalid.
+  if (next.env !== undefined && next.env !== null && (typeof next.env !== "object" || Array.isArray(next.env))) return "invalid";
+  const nextEnv = (next.env ?? {}) as Record<string, unknown>;
   const set: Record<string, string> = {};
   for (const [name, value] of Object.entries(nextEnv)) {
-    const text = typeof value === "string" ? value : String(value);
+    if (typeof value !== "string") return "invalid";
+    const text = value;
     if (name in origEnv && text === ENV_MASK_MARKER) continue;
     set[name] = text;
   }
@@ -100,6 +104,10 @@ export function PackageProviderJson({ entryId, onSaved }: { entryId: string; onS
     }
     setParseError(null);
     const patch = credentialPatch(credential, parsed.value);
+    if (patch === "invalid") {
+      setParseError(i18nT("packageProviders.json.invalidValues", undefined, "The key and every variable value must be a string, and env must be an object."));
+      return;
+    }
     if (!patch) {
       setSaveError(refusalMessage("provider_auth.nothing_to_save"));
       return;
@@ -108,13 +116,14 @@ export function PackageProviderJson({ entryId, onSaved }: { entryId: string; onS
     setSaveError(null);
     const result = await putPackageCredential(entryId, patch);
     if (!mounted.current) return;
-    setBusy(false);
     if (!result.ok) {
+      setBusy(false);
       setSaveError(result.failure.message);
       return;
     }
     onSaved();
     await loadCredential();
+    if (mounted.current) setBusy(false);
   };
 
   return (
@@ -139,6 +148,7 @@ export function PackageProviderJson({ entryId, onSaved }: { entryId: string; onS
         onText={(v) => { setText(v); setParseError(null); setSaveError(null); }}
         error={parseError}
         readOnly={!stored}
+        disabled={busy}
         reason="package_credential_empty"
       />
       {stored ? (

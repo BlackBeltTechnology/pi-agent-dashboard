@@ -184,9 +184,9 @@ function parseAdvanced(providerId: string, text: string, storedSecrets: Readonly
       continue;
     }
     const value = line.slice(eq + 1);
+    names.add(name); // recorded first: a retained blank line is "still present", never a removal
     // A pre-listed package variable left empty is not set (and not sent).
     if (skipEmpty && value.trim() === "") continue;
-    names.add(name);
     if (value === ENV_MASK_MARKER && storedSecrets.has(name)) continue;
     set[name] = value;
   }

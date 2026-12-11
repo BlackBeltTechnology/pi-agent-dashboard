@@ -208,6 +208,21 @@ describe("GET /api/package-providers", () => {
     });
   });
 
+  it("#E7 (review) a key variable also read by a header: a stored key does not set the header use", async () => {
+    const { loader } = fakeLoader(
+      [group([{ name: "same-llm", config: { apiKey: "$SAME_KEY", headers: { "X-Api-Key": "$SAME_KEY" } } }])],
+      [{ name: "same-llm", groupId: "npm:@acme/pi-provider", applied: true }],
+    );
+    const runtime = async () => ({ getProvider: () => undefined, hasConfiguredAuth: () => true }) as never;
+    const stored = { "same-llm": { type: "api_key", key: "k" } };
+    const unset = (await get(loader, stored, { runtime, env: {} })).body.providers[0];
+    expect(unset.inputs).toEqual([{ name: "SAME_KEY", from: "key", set: false, reserved: false }]);
+    expect(unset.setUp).toBe(false);
+    const hostSet = (await get(loader, stored, { runtime, env: { SAME_KEY: "h" } })).body.providers[0];
+    expect(hostSet.inputs?.[0].set).toBe(true);
+    expect(hostSet.setUp).toBe(true);
+  });
+
   it("POST /api/package-providers/refresh answers 202 and queues a refresh run", async () => {
     const { loader, requestRun } = fakeLoader([]);
     const app = Fastify();

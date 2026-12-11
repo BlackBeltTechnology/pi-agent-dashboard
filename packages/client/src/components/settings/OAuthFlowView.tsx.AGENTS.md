@@ -5,3 +5,5 @@ Generic OAuth flow body extracted from `SignInPane`: authUrl link, device code +
 `secret` pending → `type=password autocomplete=off` input. Renders `status.authInstructions` as plain text and `status.links` via `SafeLink`. See change: settings-fixes-r2 (D17).
 
 D6/D7: a question (`text`/`secret`/`manual_code`/`select`) shows field/options + Continue (`providers.flowInputContinue`, disabled when empty unless `pending.optional`) + Cancel side by side, no spinner. Waiting states (authUrl w/o prompt, device_code, progress `message`, starting) → ONE `dialog-flow-status` line with spinner; `messageKind:"info"` message shows without spinner; absent kind = progress. Optional text prompt shows hint "Optional. Leave empty to skip." and posts `""`. Root `dialog-flow-waiting` + `dialog-input-*`/`dialog-cancel`/`dialog-option-*`/`dialog-flow-links` ids kept. See change: package-provider-setup.
+
+Review: device_code shows progress message in the single status line; authUrl+info message → no spinner line; `dialog-flow-info` is role=status aria-live=polite. See change: package-provider-setup (review)

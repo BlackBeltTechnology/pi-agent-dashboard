@@ -23,13 +23,21 @@ import {
 } from "../test-support/package-provider-kinds.js";
 
 let h: KindsHarness | undefined;
+/** Variables these kinds reference: cleared per test so an inherited value cannot change readiness. */
+const ENV_NAMES = ["VARS_KEY", "VARS_TEAM", "VARS_TIER", "OAUTH_ORG", "OK_KEY", "FOO_API_KEY", "NE_REGION"];
+let savedEnv: Record<string, string | undefined> = {};
 beforeEach(() => {
   clearAuth();
-  delete process.env.VARS_KEY;
+  savedEnv = Object.fromEntries(ENV_NAMES.map((n) => [n, process.env[n]]));
+  for (const n of ENV_NAMES) delete process.env[n];
 });
 afterEach(async () => {
   await h?.close();
   h = undefined;
+  for (const [n, v] of Object.entries(savedEnv)) {
+    if (v === undefined) delete process.env[n];
+    else process.env[n] = v;
+  }
   fs.chmodSync(path.dirname(authPath()), 0o700);
   clearAuth();
   vi.restoreAllMocks();

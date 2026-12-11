@@ -6,6 +6,7 @@
  */
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { PackageProviderSetup } from "../components/settings/PackageProviderSetup.js";
 import { PackageProvidersSection } from "../components/settings/PackageProvidersSection.js";
 import type { PackageProvidersApi } from "../hooks/usePackageProviders.js";
 
@@ -174,5 +175,84 @@ describe("API-key pane of a package provider (package-provider-setup)", () => {
     expect(put.url).toContain("/api/package-providers/oauth-only/credential");
     expect(put.body).toEqual({ env: { set: { OAUTH_ORG: "o" } } });
     expect(within(document.body).queryByText(/PUT/)).toBeNull();
+  });
+});
+
+describe("review fixes (package-provider-setup)", () => {
+  it("#F6 (review) a refused flow-input POST re-enables the prompt for a retry", async () => {
+    mockFetch({
+      "POST /sign-in": () => ({ body: { flowId: "f1", provider: "kind-native-prompts", status: "pending", pending: { kind: "text", message: "Server URL" } } }),
+      "POST /input": () => ({ status: 500, body: { error: "boom" } }),
+    });
+    openNeedsSetup(K10);
+    fireEvent.click(await screen.findByTestId("dialog-sign-in"));
+    const field = (await screen.findByLabelText("Server URL")) as HTMLInputElement;
+    fireEvent.change(field, { target: { value: "https://x" } });
+    fireEvent.click(screen.getByTestId("dialog-input-submit"));
+    await waitFor(() => expect((screen.getByTestId("dialog-input-field") as HTMLInputElement).disabled).toBe(false));
+    expect((screen.getByTestId("dialog-input-field") as HTMLInputElement).value).toBe("https://x");
+  });
+
+  it("#F6 (review) a save resolving after its host unmounted does not close a replacement dialog, but still refetches", async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => { release = r; });
+    global.fetch = vi.fn(async (_u: string, init?: RequestInit) => {
+      if (init?.method === "PUT") await gate;
+      return { ok: true, status: 200, json: async () => ({}) } as never;
+    }) as never;
+    const onClose = vi.fn();
+    const onChanged = vi.fn();
+    const { unmount } = render(<PackageProviderSetup entry={K2 as never} mode="add" onClose={onClose} onChanged={onChanged} />);
+    fireEvent.change(await screen.findByTestId("env-api-key"), { target: { value: "k" } });
+    fireEvent.click(screen.getByTestId("dialog-submit"));
+    await waitFor(() => expect((global.fetch as unknown as { mock: { calls: unknown[][] } }).mock.calls.some((c) => (c[1] as RequestInit | undefined)?.method === "PUT")).toBe(true));
+    unmount();
+    release();
+    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("#F6 (review) after a JSON save the masked credential is read again for the main pane", async () => {
+    let cred: object = { type: "api_key", key: "••••••••", env: { VARS_TEAM: "••••••••" } };
+    const calls = mockFetch({
+      "GET /credential": () => ({ body: cred }),
+      "GET /registration": () => ({ body: { id: "kind-vars", name: "Vars" } }),
+      "PUT /credential": () => { cred = { type: "api_key", key: "••••••••" }; return { body: { ok: true } }; },
+    });
+    render(<PackageProviderSetup entry={{ ...K6, storedCredential: true, storedCredentialType: "api_key", setUp: true } as never} mode="edit" onClose={() => {}} onChanged={() => {}} />);
+    fireEvent.click(await screen.findByTestId("open-json"));
+    const area = (await screen.findByTestId("pane-json-credential-text")) as HTMLTextAreaElement;
+    await waitFor(() => expect(area.value).toContain("VARS_TEAM"));
+    fireEvent.change(area, { target: { value: JSON.stringify({ type: "api_key", key: "••••••••" }) } });
+    fireEvent.click(screen.getByTestId("package-json-save"));
+    await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
+    // setup(1) + json(1) before the save; json reload + setup refresh after
+    await waitFor(() => expect(calls.filter((c) => c.method === "GET" && c.url.endsWith("/credential")).length).toBeGreaterThanOrEqual(4));
+  });
+
+  it("#F6 (review) a retained blank assignment for a stored variable is kept, not removed", async () => {
+    const calls = mockFetch({ "GET /credential": () => ({ body: { type: "oauth", env: { OAUTH_ORG: "••••••••" } } }) });
+    render(<PackageProvidersSection api={apiOf(K8)} />);
+    fireEvent.click(screen.getByTestId("package-provider-edit"));
+    const area = (await screen.findByTestId("env-advanced-input")) as HTMLTextAreaElement;
+    await waitFor(() => expect(area.value).toContain("OAUTH_ORG"));
+    fireEvent.change(area, { target: { value: "OAUTH_ORG=\nOAUTH_NEW=n" } });
+    fireEvent.click(screen.getByTestId("dialog-submit"));
+    await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
+    expect((calls.find((c) => c.method === "PUT") as Call).body).toEqual({ env: { set: { OAUTH_NEW: "n" } } });
+  });
+
+  it("#F6 (review) a session-reported provider with a stored credential keeps Remove key (generic DELETE); none stored hides it", async () => {
+    const session = { ...base, id: "sess-prov", displayName: "Sess", origin: "session" as const, source: "session", setUp: true, storedCredential: true, inputs: [], authMethods: undefined };
+    const calls = mockFetch();
+    render(<PackageProvidersSection api={apiOf(session)} />);
+    fireEvent.click(screen.getByTestId("package-provider-edit"));
+    fireEvent.click(await screen.findByTestId("package-remove-credential"));
+    await waitFor(() => expect(calls.some((c) => c.method === "DELETE" && c.url.endsWith("/api/provider-auth/sess-prov"))).toBe(true));
+    cleanup();
+    render(<PackageProvidersSection api={apiOf({ ...session, storedCredential: false })} />);
+    fireEvent.click(screen.getByTestId("package-provider-edit"));
+    await screen.findByTestId("provider-edit");
+    expect(screen.queryByTestId("package-remove-credential")).toBeNull();
   });
 });

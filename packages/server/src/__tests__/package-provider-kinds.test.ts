@@ -10,7 +10,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { KindId } from "../test-support/fake-provider-registrations.js";
 import { clearAuth, type KindsHarness, loadKinds, seedAuth } from "../test-support/package-provider-kinds.js";
 
-const ENV_NAMES = ["KIND_SET_KEY", "VARS_KEY", "MEDIA_KEY", "KIND_ENV_KEY", "RF_KEY"];
+/** Every variable the fake kinds reference: cleared per test so an inherited value cannot mark one set. */
+const ENV_NAMES = [
+  "KIND_SET_KEY", "KIND_ENV_KEY", "VARS_KEY", "VARS_TEAM", "VARS_TIER", "TMPL_KEY", "TMPL_T", "OAUTH_ORG", "OK_KEY",
+  "MEDIA_KEY", "RF_KEY", "RF_TIER", "OPENAI_KIND_KEY", "FOO_API_KEY", "LATE_KEY",
+];
 let saved: Record<string, string | undefined>;
 let h: KindsHarness | undefined;
 

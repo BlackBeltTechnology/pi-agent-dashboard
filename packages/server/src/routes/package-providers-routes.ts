@@ -151,13 +151,17 @@ function authMethods(provider: { auth?: unknown } | undefined, native: boolean):
 const SINGLE_REF = /^\$(?:[A-Za-z_][A-Za-z0-9_]*|\{[A-Za-z_][A-Za-z0-9_]*\})$/;
 const shownValue = (v: unknown): string => (typeof v === "string" && SINGLE_REF.test(v) ? v : ENV_MASK_MARKER);
 
-/** Inputs a registration, as loaded, references (key → headers → model headers; first place per name wins). */
+/**
+ * Inputs a registration, as loaded, references (key → headers → model headers; first place per name wins), and
+ * the names any header or model header reads. A key variable a header also reads is judged as a header variable
+ * (a stored key does not set the header use).
+ */
 function inputsOf(
   id: string,
   config: PackageProviderConfig,
   native: NativeProviderLike | undefined,
   isSet: (name: string, from: PackageProviderInputSource) => boolean,
-): PackageProviderInput[] {
+): { inputs: PackageProviderInput[]; headerNames: ReadonlySet<string> } {
   const refs: Array<[string, PackageProviderInputSource]> = [];
   const add = (value: unknown, from: PackageProviderInputSource) => {
     if (typeof value === "string") for (const name of envNames(value)) refs.push([name, from]);
@@ -177,22 +181,25 @@ function inputsOf(
     for (const v of headersOf(config.headers)) add(v, "header");
     for (const m of config.models ?? []) for (const v of headersOf(m?.headers)) add(v, "modelHeader");
   }
+  const headerNames = new Set(refs.filter(([, from]) => from !== "key").map(([name]) => name));
   const seen = new Set<string>();
-  const out: PackageProviderInput[] = [];
+  const inputs: PackageProviderInput[] = [];
   for (const [name, from] of refs) {
     if (seen.has(name)) continue;
     seen.add(name);
-    out.push({ name, from, set: isSet(name, from), reserved: validateEnvName(id, name) === "provider_auth.env_name_reserved" });
+    const set = isSet(name, headerNames.has(name) ? "header" : from);
+    inputs.push({ name, from, set, reserved: validateEnvName(id, name) === "provider_auth.env_name_reserved" });
   }
-  return out;
+  return { inputs, headerNames };
 }
 
 /** Base URL without user information, query or fragment; a `$NAME` reference as given; else masked. */
 function shownBaseUrl(url: string): string {
   if (SINGLE_REF.test(url)) return url;
   const m = /^([a-z][a-z0-9+.-]*:\/\/)(?:[^/?#]*@)?([^?#]*)/i.exec(url);
-  // An `@` left after the strip means credentials the pattern could not delimit (e.g. a raw `/` in them).
-  return m && !m[2].includes("@") ? `${m[1]}${m[2]}` : ENV_MASK_MARKER;
+  // An `@` anywhere after a stripped userinfo means credentials the pattern could not delimit (a raw `/`, `?` or `#`
+  // in them): mask the whole value. (A legitimate `@` in a query is masked too — the safe side.)
+  return m && !`${m[2]}${url.slice(m[0].length)}`.includes("@") ? `${m[1]}${m[2]}` : ENV_MASK_MARKER;
 }
 
 const FN = "ƒ";
@@ -337,14 +344,16 @@ function toEntry(
   const envSet = (n: string) => typeof ctx.env[n] === "string" && ctx.env[n] !== "";
   const storedEnvSet = (n: string) => typeof stored?.env?.[n] === "string" && stored.env[n] !== "";
   const storedKey = typeof stored?.key === "string" && stored.key !== "";
-  entry.inputs = inputsOf(name, config, native, (n, from) => envSet(n) || (from === "key" ? storedKey : storedEnvSet(n)));
+  const { inputs, headerNames } = inputsOf(name, config, native, (n, from) => envSet(n) || (from === "key" ? storedKey : storedEnvSet(n)));
+  entry.inputs = inputs;
   let configured = false;
   try {
     configured = ctx.runtime?.hasConfiguredAuth?.(name) === true;
   } catch {
     // provider threw while checking: not set up
   }
-  entry.setUp = configured && entry.inputs.every((i) => i.from === "key" || i.set);
+  // pi's auth check covers a pure key variable; every variable a header reads must be set itself.
+  entry.setUp = configured && inputs.every((i) => (i.from === "key" && !headerNames.has(i.name)) || i.set);
   return entry;
 }
 

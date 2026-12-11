@@ -105,7 +105,8 @@ export function PackageProviderSetup({ entry, mode, onClose, onChanged }: {
   const succeeded = useCallback(() => {
     window.dispatchEvent(new CustomEvent(PROVIDER_AUTH_EVENT));
     onChanged();
-    onClose();
+    // A save resolving after its dialog closed must not close a replacement dialog.
+    if (mounted.current) onClose();
   }, [onChanged, onClose]);
 
   const failFlow = useCallback((rowId: string, error: string) => {
@@ -175,11 +176,12 @@ export function PackageProviderSetup({ entry, mode, onClose, onChanged }: {
   }, [entry.id, mode, rows, failFlow, stopTimer, succeeded]);
 
   const sendInput = useCallback(async (flowId: string, value: string): Promise<void> => {
-    await fetch(`${getApiBase()}/api/provider-auth/flow/${encodeURIComponent(flowId)}/input`, {
+    const res = await fetch(`${getApiBase()}/api/provider-auth/flow/${encodeURIComponent(flowId)}/input`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ value }),
     });
+    if (!res.ok) throw new Error(`flow input ${res.status}`);
   }, []);
 
   const cancelFlow = useCallback(async (rowId: string, flowId: string) => {
@@ -268,6 +270,8 @@ export function PackageProviderSetup({ entry, mode, onClose, onChanged }: {
         onPackageChanged={() => {
           window.dispatchEvent(new CustomEvent(PROVIDER_AUTH_EVENT));
           onChanged();
+          // The JSON save changed the stored variables: refresh the masked credential behind the main pane.
+          void getPackageCredential(entry.id).then((c) => { if (mounted.current) setCredential(c); });
         }}
       />
     </>

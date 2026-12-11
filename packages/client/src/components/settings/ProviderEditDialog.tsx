@@ -698,7 +698,7 @@ function AuthMain({ target, flow, useEnvFields, blockBaseUrl, readOnly, refusal,
       <div className="space-y-3" data-testid="provider-edit">
         <ProviderEnvFields providerId={pkg.entryId} stored={row} refusal={refusal} onChange={onDraft}
           packageEnv={{ mode: (row as { packageForm?: string }).packageForm === "prompts" ? "variables" : "key", inputs: pkg.inputs }} />
-        {row.maskedKey || (row.env?.length ?? 0) > 0 ? (
+        {row.maskedKey || (row.env?.length ?? 0) > 0 || pkg.storedCredential ? (
           <button type="button" className={PANE_BUTTON} data-testid="package-remove-credential" onClick={onSignOut}>
             {i18nT("packageProviders.removeKey", undefined, "Remove key")}
           </button>

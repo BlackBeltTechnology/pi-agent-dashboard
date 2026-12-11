@@ -51,7 +51,8 @@ export function classifyValue(value: string): ValueClass {
  * See change: package-provider-setup (D1).
  */
 export function envNames(value: string): string[] {
-  const r = resolveBlockValue(value, {});
+  // Null prototype: `$toString` must read as unset, not as the inherited Object.prototype member.
+  const r = resolveBlockValue(value, Object.create(null) as NodeJS.ProcessEnv);
   return r.kind === "unset" ? [...new Set(r.names)] : [];
 }
 

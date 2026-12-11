@@ -44,25 +44,35 @@ describe("GET /api/package-providers/:id/registration", () => {
     expect(body.apiKey).toBe(MASK);
   });
 
-  it("#E23 a raw '/' in URL credentials cannot escape the userinfo strip (masked whole)", async () => {
+  it("#E23 URL credentials the strip cannot delimit (raw '/', '?', '#') mask the whole URL", async () => {
     const { registerPackageProvidersRoutes } = await import("../routes/package-providers-routes.js");
     const Fastify = (await import("fastify")).default;
     const OWNER = "npm:@acme/slash";
     const app = Fastify();
     registerPackageProvidersRoutes(app, {
       loader: {
-        getGroups: () => [{ groupId: OWNER, label: OWNER, registrations: [{ name: "slash", config: { baseUrl: "https://u:p/w@api.x.example/v1" } }] }],
+        getGroups: () => [{
+          groupId: OWNER,
+          label: OWNER,
+          registrations: [
+            { name: "slash", config: { baseUrl: "https://u:p/w@api.x.example/v1" } },
+            { name: "query", config: { baseUrl: "https://user:pa?ss@host.example/v1" } },
+            { name: "hash", config: { baseUrl: "https://user:pa#ss@host.example/v1" } },
+          ],
+        }],
         getStatus: () => ({ state: "ready", failures: [], skipped: [], timedOut: [] }),
-        getApplyStates: async () => [{ name: "slash", groupId: OWNER, applied: true }],
+        getApplyStates: async () => ["slash", "query", "hash"].map((name) => ({ name, groupId: OWNER, applied: true })),
         requestRun: async () => {},
       },
       readAuth: () => ({}),
       runtime: async () => undefined,
     });
-    const res = await app.inject({ method: "GET", url: "/api/package-providers/slash/registration" });
+    for (const [id, leak] of [["slash", "p/w"], ["query", "pa"], ["hash", "pa"]]) {
+      const res = await app.inject({ method: "GET", url: `/api/package-providers/${id}/registration` });
+      expect(res.body, id).not.toContain(leak);
+      expect(JSON.parse(res.body).baseUrl, id).toBe(MASK);
+    }
     await app.close();
-    expect(res.body).not.toContain("p/w");
-    expect(JSON.parse(res.body).baseUrl).toBe(MASK);
   });
 
   it("#E24 K4 command key (not applied on the server) → 404", async () => {

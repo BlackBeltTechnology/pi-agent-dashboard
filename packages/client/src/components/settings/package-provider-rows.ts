@@ -26,6 +26,8 @@ export interface PackageRowInfo {
   inputs: PackageProviderInput[];
   /** Session-reported entry: writes go to the generic key route, no package routes. */
   generic?: boolean;
+  /** Edit row: the entry has a stored credential (a session-reported provider shows no masked view of it). */
+  storedCredential?: boolean;
 }
 
 export type PackageAuthRow = ProviderAuthStatus & {
@@ -99,7 +101,7 @@ export function editRow(entry: PackageProviderEntry, cred: PackageProviderCreden
     envVar: keyInput(entry)?.name,
     ...(cred?.key ? { maskedKey: cred.key } : {}),
     packageForm: apiMethod?.form ?? "key",
-    pkg: { entryId: entry.id, method: generic || apiMethod ? "api_key" : undefined, inputs, generic },
+    pkg: { entryId: entry.id, method: generic || apiMethod ? "api_key" : undefined, inputs, generic, ...(generic && entry.storedCredential ? { storedCredential: true } : {}) },
   };
 }
 

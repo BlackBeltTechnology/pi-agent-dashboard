@@ -218,4 +218,25 @@ describe("OAuthFlowView — questions do not spin (package-provider-setup)", () 
     expect(screen.getByTestId("dialog-flow-status").textContent).toContain("Working");
     expect(container.querySelector(".animate-spin")).toBeTruthy();
   });
+
+  it("#F16 (review) device code with a progress message: the single status line shows the message", () => {
+    const { container } = renderStatus({
+      pending: { kind: "device_code", userCode: "WDJB", verificationUri: "https://a.example/d", expiresInSeconds: 900 },
+      message: "Polling for approval…", messageKind: "progress",
+    });
+    expect(screen.getAllByTestId("dialog-flow-status")).toHaveLength(1);
+    expect(screen.getByTestId("dialog-flow-status").textContent).toContain("Polling for approval…");
+    expect(screen.getByTestId("dialog-flow-status").textContent).not.toContain("Waiting for authorization");
+    expect(container.querySelectorAll(".animate-spin")).toHaveLength(1);
+  });
+
+  it("#F16 (review) authUrl + info message: no spinner line; the info is a polite live region", () => {
+    const { container } = renderStatus({ authUrl: "https://a.example/auth", message: "Sign in as admin.", messageKind: "info" });
+    expect(screen.queryByTestId("dialog-flow-status")).toBeNull();
+    expect(container.querySelector(".animate-spin")).toBeNull();
+    const info = screen.getByTestId("dialog-flow-info");
+    expect(info.textContent).toBe("Sign in as admin.");
+    expect(info.getAttribute("role")).toBe("status");
+    expect(info.getAttribute("aria-live")).toBe("polite");
+  });
 });

@@ -161,11 +161,13 @@ export function ModelPane({ settings, effective, texts, onText, errors, onReason
  * `testId` (default `pane-json`), the control `<id base>-text` and the error `<id base>-error`.
  * See change: package-provider-setup (D5).
  */
-export function JsonPane({ text, onText, error, readOnly, reason, label, testId, hint }: {
+export function JsonPane({ text, onText, error, readOnly, disabled, reason, label, testId, hint }: {
   text: string;
   onText: (v: string) => void;
   error: string | null;
   readOnly: boolean;
+  /** Temporarily non-editable (e.g. a save is pending) without the read-only notice. */
+  disabled?: boolean;
   reason?: string;
   label: string;
   testId?: string;
@@ -177,7 +179,7 @@ export function JsonPane({ text, onText, error, readOnly, reason, label, testId,
       {readOnly ? <ReadOnlyNotice reason={reason} /> : null}
       <TextAreaField label={label}
         hint={hint ?? i18nT("providerAdvanced.json.hint", undefined, "Every other setting pi supports.")}
-        mono rows={12} value={text} onChange={onText} disabled={readOnly} error={error}
+        mono rows={12} value={text} onChange={onText} disabled={readOnly || disabled} error={error}
         testIds={{ control: `${base}-text`, error: `${base}-error` }} />
     </div>
   );

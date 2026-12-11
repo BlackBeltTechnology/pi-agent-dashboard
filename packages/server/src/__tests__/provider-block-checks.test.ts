@@ -27,6 +27,9 @@ describe("envNames (#E1)", () => {
     ["${}", []],
     ["$1A", []],
     ["$A-$A", ["A"]],
+    // Prototype names are variables too (review: a plain-object env resolved them as set).
+    ["$toString", ["toString"]],
+    ["${constructor}", ["constructor"]],
   ])("#E1 envNames(%j) → %j", (value, names) => {
     expect(envNames(value)).toEqual(names);
   });

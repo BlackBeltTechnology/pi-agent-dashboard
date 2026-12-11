@@ -133,4 +133,41 @@ describe("package provider JSON view (package-provider-setup)", () => {
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
     expect((calls.find((c) => c.method === "PUT") as Call).body).toEqual({ env: { set: { OAUTH_ORG: "z" } } });
   });
+
+  it("#F12 (review) a non-string variable value / non-object env is refused inline, nothing is sent", async () => {
+    const calls = mockFetch();
+    renderJson();
+    await waitFor(() => expect(credText().value).toContain("VARS_TEAM"));
+    setCred({ type: "api_key", key: MASK, env: { VARS_TEAM: 5, VARS_TIER: MASK } });
+    fireEvent.click(screen.getByTestId("package-json-save"));
+    expect((await screen.findByTestId("pane-json-credential-error")).textContent).toMatch(/must be a string/i);
+    setCred({ type: "api_key", key: MASK, env: ["x"] });
+    fireEvent.click(screen.getByTestId("package-json-save"));
+    expect((await screen.findByTestId("pane-json-credential-error")).textContent).toMatch(/must be a string/i);
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
+    // an env removed on purpose is still a removal of every variable
+    setCred({ type: "api_key", key: MASK });
+    fireEvent.click(screen.getByTestId("package-json-save"));
+    await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
+    expect((calls.find((c) => c.method === "PUT") as Call).body).toEqual({ env: { remove: ["VARS_TEAM", "VARS_TIER"] } });
+  });
+
+  it("#F12 (review) the credential editor is disabled while the PUT is pending", async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => { release = r; });
+    global.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      const u = String(url);
+      const method = init?.method ?? "GET";
+      if (method === "PUT") await gate;
+      const body = u.endsWith("/registration") ? REGISTRATION : u.endsWith("/credential") && method === "GET" ? CREDENTIAL : { ok: true };
+      return { ok: true, status: 200, json: async () => body } as never;
+    }) as never;
+    renderJson();
+    await waitFor(() => expect(credText().value).toContain("VARS_TEAM"));
+    setCred({ type: "api_key", key: MASK, env: { VARS_TEAM: "b", VARS_TIER: MASK } });
+    fireEvent.click(screen.getByTestId("package-json-save"));
+    await waitFor(() => expect(credText().disabled).toBe(true));
+    release();
+    await waitFor(() => expect(credText().disabled).toBe(false));
+  });
 });

@@ -34,7 +34,21 @@ test.describe("package provider kinds — Settings ▸ Providers (L3)", () => {
     for (const id of ["kind-vars", "kind-oauth-only", "kind-native-prompts"]) {
       await request.delete(`/api/package-providers/${id}/credential`).catch(() => {});
     }
-    await request.post("/api/packages/remove", { data: { source: SOURCE, scope: "global" } }).catch(() => {});
+    test.setTimeout(240_000);
+    const rm = await request.post("/api/packages/remove", { data: { source: SOURCE, scope: "global" } }).catch(() => undefined);
+    // The remove answers 202 before the operation ends: wait until the providers are gone so the next suite's
+    // package operation does not meet a busy package manager (409).
+    if (rm?.status() === 202) {
+      await expect
+        .poll(
+          async () =>
+            ((await (await request.get("/api/package-providers")).json()) as { providers: Array<{ id: string }> }).providers.some((p) =>
+              p.id.startsWith("kind-"),
+            ),
+          { timeout: 200_000, intervals: [1_000] },
+        )
+        .toBe(false);
+    }
   });
 
   const row = (page: Page, id: string) => page.locator(`[data-testid="package-provider-row"][data-row-id="${id}"]`);

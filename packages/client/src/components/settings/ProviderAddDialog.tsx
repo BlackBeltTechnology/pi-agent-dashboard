@@ -390,7 +390,7 @@ function SignInPane({ provider, flow, onBack, onClose, onStart, onSendInput, onC
         <>
           <p className="text-xs text-[var(--text-secondary)]">
             {(provider as PackageAuthRow).packageForm === "prompts"
-              ? i18nT("providers.packagePromptsBody", { name: provider.name }, `Answer a few questions to set up ${provider.name}. This dialog can be closed — the setup finishes in the background.`)
+              ? i18nT("providers.packagePromptsBody", { name: provider.name }, `Answer a few questions to set up ${provider.name}. Keep this dialog open while you answer the questions.`)
               : i18nT("providers.authCodePaneBody", undefined, "A browser window will open to complete the sign-in. This dialog can be closed — the sign-in finishes in the background.")}
           </p>
           <button type="button" data-testid="dialog-sign-in" onClick={() => onStart()}
