@@ -1,9 +1,9 @@
 # AI model catalog
 
-Source: [AI Search](https://www.youtube.com/@theAIsearch) weekly AI-news videos, 2026-04-05 → 2026-10-04, 57 videos.
+Sources: [AI Search](https://www.youtube.com/@theAIsearch), [WorldofAI](https://www.youtube.com/@intheworldofai) AI-news videos, 2026-04-05 → 2026-12-11, 307 videos.
 Built by the `youtube-srt` skill (`packages/video-transcription/.pi/skills/youtube-srt/`): auto-captions → per-video LLM extraction → `build-catalog.py`.
 
-589 models · 302 open-weights · 297 local-runnable.
+1338 models · 520 open-weights · 497 local-runnable.
 
 Caveats: auto-caption ASR → names may be misheard; specs = as claimed in the video, unverified; a model seen in several videos keeps its latest stated facts.
 
@@ -13,24 +13,24 @@ Caveats: auto-caption ASR → names may be misheard; specs = as claimed in the v
 
 | Category | Models | Open | Local |
 |---|---|---|---|
-| [LLMs (general chat / reasoning)](llm.md) | 94 | 55 | 51 |
-| [Coding models & agents](coding.md) | 16 | 9 | 9 |
-| [Multimodal / omni models](multimodal-omni.md) | 30 | 18 | 13 |
-| [Image generation](image-gen.md) | 50 | 29 | 29 |
-| [Image editing](image-edit.md) | 20 | 12 | 13 |
-| [Video generation](video-gen.md) | 48 | 22 | 23 |
-| [Video editing](video-edit.md) | 21 | 16 | 15 |
-| [Music generation](music.md) | 17 | 12 | 12 |
-| [Text-to-speech & voice cloning](tts-voice.md) | 17 | 11 | 11 |
-| [Speech recognition](asr-speech.md) | 10 | 6 | 6 |
-| [Realtime voice assistants](realtime-voice.md) | 11 | 0 | 0 |
-| [3D generation](3d.md) | 45 | 32 | 31 |
-| [World models & interactive worlds](world-model.md) | 41 | 29 | 26 |
-| [Avatars & lip-sync](avatar-lipsync.md) | 9 | 4 | 4 |
-| [Agents & AI tools](agent.md) | 52 | 12 | 19 |
-| [Robotics](robotics.md) | 70 | 14 | 15 |
-| [Science & medical](science-medical.md) | 21 | 7 | 6 |
-| [Other](embedding-other.md) | 17 | 14 | 14 |
+| [LLMs (general chat / reasoning)](llm.md) | 378 | 127 | 107 |
+| [Coding models & agents](coding.md) | 86 | 21 | 21 |
+| [Multimodal / omni models](multimodal-omni.md) | 51 | 34 | 27 |
+| [Image generation](image-gen.md) | 95 | 42 | 42 |
+| [Image editing](image-edit.md) | 34 | 20 | 19 |
+| [Video generation](video-gen.md) | 85 | 30 | 30 |
+| [Video editing](video-edit.md) | 31 | 22 | 22 |
+| [Music generation](music.md) | 19 | 12 | 12 |
+| [Text-to-speech & voice cloning](tts-voice.md) | 26 | 17 | 17 |
+| [Speech recognition](asr-speech.md) | 18 | 9 | 8 |
+| [Realtime voice assistants](realtime-voice.md) | 36 | 4 | 4 |
+| [3D generation](3d.md) | 73 | 51 | 50 |
+| [World models & interactive worlds](world-model.md) | 61 | 39 | 37 |
+| [Avatars & lip-sync](avatar-lipsync.md) | 11 | 5 | 5 |
+| [Agents & AI tools](agent.md) | 151 | 28 | 37 |
+| [Robotics](robotics.md) | 113 | 23 | 24 |
+| [Science & medical](science-medical.md) | 40 | 16 | 15 |
+| [Other](embedding-other.md) | 30 | 20 | 20 |
 
 ## By hardware
 
@@ -45,6 +45,7 @@ Caveats: auto-caption ASR → names may be misheard; specs = as claimed in the v
 ```bash
 S=packages/video-transcription/.pi/skills/youtube-srt/scripts
 $S/yt-srt.sh -s now-6months "https://www.youtube.com/@theAIsearch"   # fetch new transcripts
+$S/yt-srt.sh -s now-6months "https://www.youtube.com/@intheworldofai"   # fetch new transcripts
 # run extraction subagents (see SKILL.md) → <out>/extract/*.jsonl
-python3 $S/build-catalog.py ~/Documents/Media/youtube/theAIsearch/extract docs/models
+python3 $S/build-catalog.py ~/Documents/Media/youtube/theAIsearch/extract ~/Documents/Media/youtube/intheworldofai/extract docs/models --source "AI Search=https://www.youtube.com/@theAIsearch" --source "WorldofAI=https://www.youtube.com/@intheworldofai"
 ```

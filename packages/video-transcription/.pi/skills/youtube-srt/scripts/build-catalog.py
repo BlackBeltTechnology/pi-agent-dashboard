@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """build-catalog.py — render a model catalog (Markdown) from extraction JSONL.
 
-Usage: build-catalog.py EXTRACT_DIR OUT_DIR [--source "Channel name"] [--channel-url URL]
+Usage: build-catalog.py EXTRACT_DIR [EXTRACT_DIR ...] OUT_DIR [--source "Name=URL" ...]
   EXTRACT_DIR  dir holding *.jsonl records (schema: see SKILL.md "Extraction schema")
   OUT_DIR      e.g. docs/models — writes README.md, <category>.md, local-hardware.md, models.jsonl
 Stdlib only. Deterministic: same input → same output.
@@ -211,7 +211,7 @@ def render_readme(models, by_cat, meta, n_videos):
     lines = [
         "# AI model catalog",
         "",
-        f"Source: [{meta['source']}]({meta['channel_url']}) weekly AI-news videos, {meta['span']}, {n_videos} videos.",
+        f"Sources: {meta['source_links']} AI-news videos, {meta['span']}, {n_videos} videos.",
         "Built by the `youtube-srt` skill (`packages/video-transcription/.pi/skills/youtube-srt/`): "
         "auto-captions → per-video LLM extraction → `build-catalog.py`.",
         "",
@@ -246,9 +246,11 @@ def render_readme(models, by_cat, meta, n_videos):
         "",
         "```bash",
         "S=packages/video-transcription/.pi/skills/youtube-srt/scripts",
-        f"$S/yt-srt.sh -s now-6months \"{meta['channel_url']}\"   # fetch new transcripts",
+        *[f"$S/yt-srt.sh -s now-6months \"{url}\"   # fetch new transcripts" for _, url in meta['channels']],
         "# run extraction subagents (see SKILL.md) → <out>/extract/*.jsonl",
-        f"python3 $S/build-catalog.py ~/Documents/Media/youtube/theAIsearch/extract docs/models",
+        "python3 $S/build-catalog.py " + " ".join(
+            f"~/Documents/Media/youtube/{url.rsplit('@', 1)[-1]}/extract" for _, url in meta['channels'])
+        + " docs/models " + " ".join(f'--source "{n}={u}"' for n, u in meta['channels']),
         "```",
     ]
     return "\n".join(lines) + "\n"
@@ -256,27 +258,32 @@ def render_readme(models, by_cat, meta, n_videos):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("extract_dir")
-    ap.add_argument("out_dir")
-    ap.add_argument("--source", default="AI Search")
-    ap.add_argument("--channel-url", default="https://www.youtube.com/@theAIsearch")
+    ap.add_argument("paths", nargs="+", help="EXTRACT_DIR [EXTRACT_DIR ...] OUT_DIR")
+    ap.add_argument("--source", action="append", metavar="NAME=URL",
+                    help="channel credited in the docs; repeat per extract dir")
     a = ap.parse_args()
+    if len(a.paths) < 2:
+        ap.error("need at least one EXTRACT_DIR and an OUT_DIR")
+    extract_dirs, a.out_dir = a.paths[:-1], a.paths[-1]
+    channels = [tuple(s.split("=", 1)) for s in (a.source or ["AI Search=https://www.youtube.com/@theAIsearch"])]
 
-    records = []
-    for f in sorted(glob.glob(os.path.join(a.extract_dir, "*.jsonl"))):
-        with open(f, encoding="utf-8") as fh:
-            records += [json.loads(l) for l in fh if l.strip()]
-    titles = {}
-    index = os.path.join(os.path.dirname(os.path.abspath(a.extract_dir)), "index.tsv")
-    if os.path.exists(index):
-        for l in open(index, encoding="utf-8"):
-            p = l.rstrip("\n").split("\t")
-            if len(p) >= 5:
-                titles[p[0]] = p[4]
+    records, titles = [], {}
+    for d in extract_dirs:
+        for f in sorted(glob.glob(os.path.join(d, "*.jsonl"))):
+            with open(f, encoding="utf-8") as fh:
+                records += [json.loads(l) for l in fh if l.strip()]
+        index = os.path.join(os.path.dirname(os.path.abspath(d)), "index.tsv")
+        if os.path.exists(index):
+            for l in open(index, encoding="utf-8"):
+                p = l.rstrip("\n").split("\t")
+                if len(p) >= 5:
+                    titles[p[0]] = p[4]
 
     models = merge(records)
     dates = sorted(r.get("video_date") for r in records if r.get("video_date"))
-    meta = {"source": a.source, "channel_url": a.channel_url, "span": f"{dates[0]} → {dates[-1]}" if dates else "n/a"}
+    meta = {"source": " + ".join(n for n, _ in channels), "channels": channels,
+            "source_links": ", ".join(f"[{n}]({u})" for n, u in channels),
+            "span": f"{dates[0]} → {dates[-1]}" if dates else "n/a"}
     by_cat = defaultdict(list)
     for m in models:
         by_cat[m["category"]].append(m)
