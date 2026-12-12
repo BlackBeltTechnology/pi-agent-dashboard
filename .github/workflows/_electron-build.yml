@@ -658,6 +658,11 @@ jobs:
             else
               echo "::warning::Signed but no notarytool credentials; skipping DMG notarisation"
             fi
+            # 4. Fail-closed verification of the signed bundle (any non-zero fails the job).
+            codesign --verify --deep --strict --verbose=2 "$APP_PATH"
+            if [ ${#NOTARY_ARGS[@]} -gt 0 ]; then
+              spctl -a -t exec -vvv "$APP_PATH" 2>&1 | tee /dev/stderr | grep -q "Notarized Developer ID"
+            fi
           fi
 
       # ── Linux: Forge make (.deb) → electron-builder AppImage + metadata ──
