@@ -36,10 +36,10 @@ function makeRepo(): string {
   return dir;
 }
 
-/** Records every git spawn made through the platform exec wrapper (all four entry points). */
+/** Records every git spawn made through the platform exec wrapper (all five entry points). */
 function spyGitSpawns(): { calls: string[][]; restore: () => void } {
   const calls: string[][] = [];
-  const wrap = (name: "execFileSync" | "spawnSync" | "spawn") => {
+  const wrap = (name: "execFileSync" | "execFileAsync" | "spawnSync" | "spawn") => {
     const real = platformExec[name] as (...a: any[]) => unknown;
     return vi.spyOn(platformExec, name).mockImplementation(((file: any, args: any, ...rest: any[]) => {
       if (file === "git" || String(file).endsWith("/git")) calls.push([...(args ?? [])]);
@@ -49,6 +49,7 @@ function spyGitSpawns(): { calls: string[][]; restore: () => void } {
   const realExecSync = platformExec.execSync as (...a: any[]) => unknown;
   const spies = [
     wrap("execFileSync"),
+    wrap("execFileAsync"),
     wrap("spawnSync"),
     wrap("spawn"),
     vi.spyOn(platformExec, "execSync").mockImplementation(((cmd: any, ...rest: any[]) => {

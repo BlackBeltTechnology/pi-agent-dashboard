@@ -5,3 +5,7 @@ REST routes: git branches, checkout, init, stash-pop. Adds `GET /api/git/head`, 
 ## add-welcome-tutorial
 
 - `GET /api/git/worktree/init-status` for the welcome dir returns `{hasHook:false, configured:true, checklist: all artifacts present}` before any probe → no Initialize banner/offer.
+
+
+Async git (change: async-git-operations-on-http-routes): every handler awaits the async `git-operations` API (`isGitRepoAsync`, `readHeadAsync`, `resolveConfigRootAsync`, `listWorktreesAsync`, `pruneWorktreesAsync`, `checkoutRootsAsync` in `classifyRemoval`, `repoLockKeyAsync`, `buildPrPromptAsync`); zero sync git/gh subprocess on any `/api/git/*` path. HTTP statuses, codes and `redact` handling unchanged.
+Review follow-ups (PR #1321): `/api/git/checkout` and `/api/git/stash-pop` run under `withRepoLock(repoLockKeyAsync)` (cannot interleave with merge/create/remove); `assertCheckoutRefs(branch)` runs BEFORE the lock key (resolving it spawns git); checkout / stash-pop / push / pr / pull-requests call `disableSocketTimeoutForRequest`. `buildPrPromptAsync` takes one branch/sha snapshot and uses the immutable sha for every range.

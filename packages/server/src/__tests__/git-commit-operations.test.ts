@@ -38,28 +38,28 @@ describe("getGitStatus", () => {
   beforeEach(() => { repo = makeRepo(); });
   afterEach(() => rmSync(repo, { recursive: true, force: true }));
 
-  it("clean tree → all zeros", () => {
-    expect(getGitStatus(repo)).toEqual({
+  it("clean tree → all zeros", async () => {
+    expect(await getGitStatus(repo)).toEqual({
       dirtyCount: 0, staged: 0, unstaged: 0, untracked: 0, ahead: 0, behind: 0,
     });
   });
 
-  it("counts staged, unstaged and untracked", () => {
+  it("counts staged, unstaged and untracked", async () => {
     writeFileSync(join(repo, "README.md"), "changed\n"); // unstaged
     writeFileSync(join(repo, "staged.ts"), "x\n");
     git("add staged.ts", repo); // staged (new file)
     writeFileSync(join(repo, "untracked.ts"), "y\n"); // untracked
-    const s = getGitStatus(repo);
+    const s = await getGitStatus(repo);
     expect(s?.dirtyCount).toBe(3);
     expect(s?.staged).toBe(1);
     expect(s?.unstaged).toBe(1);
     expect(s?.untracked).toBe(1);
   });
 
-  it("non-repo → undefined", () => {
+  it("non-repo → undefined", async () => {
     const plain = mkdtempSync(join(tmpdir(), "plain-"));
     try {
-      expect(getGitStatus(plain)).toBeUndefined();
+      expect(await getGitStatus(plain)).toBeUndefined();
     } finally {
       rmSync(plain, { recursive: true, force: true });
     }
@@ -95,7 +95,7 @@ describe("commitFiles", () => {
     expect(res.commitHash).toMatch(/^[0-9a-f]{40}$/);
     expect(res.subject).toBe("add a only");
     // b.ts remains untracked
-    const s = getGitStatus(repo);
+    const s = await getGitStatus(repo);
     expect(s?.untracked).toBe(1);
     expect(s?.dirtyCount).toBe(1);
   });

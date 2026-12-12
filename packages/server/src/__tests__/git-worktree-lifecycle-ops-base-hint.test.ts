@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as platformExec from "@blackbelt-technology/pi-dashboard-shared/platform/exec.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { addWorktree, mergeWorktree, resolveDefaultBase, resolveRemoteBase, worktreeDiffStat } from "../git-worktree/git-operations.js";
+import { addWorktree, mergeWorktree, resolveDefaultBase, resolveDefaultBaseAsync, resolveRemoteBaseAsync, worktreeDiffStat } from "../git-worktree/git-operations.js";
 
 function git(cmd: string, cwd: string): string {
   return execSync(`git ${cmd}`, { cwd, stdio: ["pipe", "pipe", "pipe"], encoding: "utf-8" }).trim();
@@ -37,7 +37,12 @@ describe("stored base hint is re-validated at use (SE9)", () => {
     argvs = [];
     const realExecFile = platformExec.execFileSync as (...a: any[]) => unknown;
     const realSpawnSync = platformExec.spawnSync as (...a: any[]) => unknown;
+    const realExecFileAsync = platformExec.execFileAsync as (...a: any[]) => Promise<unknown>;
     spies = [
+      vi.spyOn(platformExec, "execFileAsync").mockImplementation(((file: any, args: any, opts: any) => {
+        if (file === "git") argvs.push([...(args ?? [])]);
+        return realExecFileAsync(file, args, opts);
+      }) as any),
       vi.spyOn(platformExec, "execFileSync").mockImplementation(((file: any, args: any, opts: any) => {
         if (file === "git") argvs.push([...(args ?? [])]);
         return realExecFile(file, args, opts);
@@ -60,7 +65,7 @@ describe("stored base hint is re-validated at use (SE9)", () => {
     expect(wt.ok).toBe(true);
     if (!wt.ok) return;
     argvs.length = 0;
-    const result = worktreeDiffStat({ cwd: wt.path, baseHint: hint });
+    const result = await worktreeDiffStat({ cwd: wt.path, baseHint: hint });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.data?.base).toBe("main");
@@ -75,21 +80,23 @@ describe("stored base hint is re-validated at use (SE9)", () => {
     writeFileSync(join(wt.path, "a.txt"), "a\n");
     git("add . && git commit -m a", wt.path);
     argvs.length = 0;
-    const result = mergeWorktree({ cwd: wt.path, baseHint: hint });
+    const result = await mergeWorktree({ cwd: wt.path, baseHint: hint });
     expect(result.ok).toBe(true);
     expect(everyArgv()).not.toContain(hint);
     expect(argvs.some((a) => a[0] === "checkout" && a[1] === "main")).toBe(true);
   });
 
-  it("resolveDefaultBase / resolveRemoteBase never verify an option-like hint", () => {
+  it("resolveDefaultBase / resolveDefaultBaseAsync / resolveRemoteBaseAsync never verify an option-like hint", async () => {
     expect(resolveDefaultBase(repo, "-x")).toBe("main");
-    resolveRemoteBase(repo, "--x");
+    expect(await resolveDefaultBaseAsync(repo, "-x")).toBe("main");
+    await resolveRemoteBaseAsync(repo, "--x");
     expect(everyArgv()).not.toContain("-x");
     expect(everyArgv().some((a) => a.includes("--x"))).toBe(false);
   });
 
-  it("a valid hint is still honoured", () => {
+  it("a valid hint is still honoured", async () => {
     git("branch develop", repo);
     expect(resolveDefaultBase(repo, "develop")).toBe("develop");
+    expect(await resolveDefaultBaseAsync(repo, "develop")).toBe("develop");
   });
 });

@@ -109,7 +109,7 @@ describe("async worktree routes", () => {
       const r = repo();
       const wt = linked(r, "x4-merge");
       slowCreate(800);
-      vi.spyOn(gitOps, "pruneWorktrees").mockImplementation(() => {
+      vi.spyOn(gitOps, "pruneWorktreesAsync").mockImplementation(() => {
         events.push("prune-called");
         return { ok: true, data: { pruned: 0 } } as any;
       });
@@ -132,6 +132,30 @@ describe("async worktree routes", () => {
       expect(rest.map((x) => x.json().success)).toEqual([true, true, true]);
       expect(events[0]).toBe("create-done");
       expect(events.slice(1).sort()).toEqual(["from-pr-called", "merge-called", "prune-called"]);
+    });
+
+    it("X10: checkout and stash-pop take the repository lock (cannot interleave with an in-flight create/merge)", async () => {
+      const app = await makeApp();
+      const r = repo();
+      slowCreate(800);
+      vi.spyOn(gitOps, "checkoutBranch").mockImplementation(async () => {
+        events.push("checkout-called");
+        return { success: true } as any;
+      });
+      vi.spyOn(gitOps, "stashPop").mockImplementation(async () => {
+        events.push("stash-pop-called");
+        return { conflicts: false } as any;
+      });
+      const created = createReq(app, r, "x10");
+      await sleep(100);
+      const rest = await Promise.all([
+        app.inject({ method: "POST", url: "/api/git/checkout", payload: { cwd: r, branch: "main" } }),
+        app.inject({ method: "POST", url: "/api/git/stash-pop", payload: { cwd: r } }),
+      ]);
+      await created;
+      expect(rest.map((x) => x.json().success)).toEqual([true, true]);
+      expect(events[0]).toBe("create-done");
+      expect(events.slice(1).sort()).toEqual(["checkout-called", "stash-pop-called"]);
     });
 
     it("X8: remove-batch admission budget excludes lock waits", async () => {
@@ -245,7 +269,7 @@ describe("async worktree routes", () => {
     });
 
     // @structural-pin app.inject cannot observe the raw socket: whether each handler overrides the per-socket timeout is only visible in the route source
-    it("X7: every mutating route and /init calls disableSocketTimeoutForRequest", () => {
+    it("X7: every mutating / networked git route and /init calls disableSocketTimeoutForRequest", () => {
       const src = readFileSync(fileURLToPath(new URL("../routes/git-routes.ts", import.meta.url)), "utf-8");
       const routes = [
         "/api/git/worktree",
@@ -256,6 +280,12 @@ describe("async worktree routes", () => {
         "/api/git/worktree/prune",
         "/api/git/worktree/merge",
         "/api/git/worktree/init",
+        // Convert-to-async routes whose git calls (15 s each) can outlast the 10 s connection timeout.
+        "/api/git/checkout",
+        "/api/git/stash-pop",
+        "/api/git/worktree/push",
+        "/api/git/worktree/pr",
+        "/api/git/pull-requests",
       ];
       for (const route of routes) {
         const at = src.indexOf(`"${route}",\n`);

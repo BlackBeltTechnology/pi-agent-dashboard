@@ -12,11 +12,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
 import { collapseCheckRollup } from "@blackbelt-technology/pi-dashboard-shared/platform/check-rollup.js";
-import { type ChildProcess, execFileSync, spawn, spawnSync } from "@blackbelt-technology/pi-dashboard-shared/platform/exec.js";
+import { type ChildProcess, execFileAsync, execFileSync, spawn, spawnSync } from "@blackbelt-technology/pi-dashboard-shared/platform/exec.js";
 import {
   checkoutRoots,
+  checkoutRootsAsync,
   type GitCheckoutRoots,
-  gitStatusV2,
+  gitStatusV2Async,
   hasGitPathSegment,
 } from "@blackbelt-technology/pi-dashboard-shared/platform/git.js";
 import { samePath } from "@blackbelt-technology/pi-dashboard-shared/platform/paths.js";
@@ -78,10 +79,41 @@ function tryRun(argv: string[], cwd: string): string | undefined {
 }
 
 /**
+ * Async twin of `execFileSync`: raw (untrimmed) stdout, rejects on failure with
+ * an error carrying `stdout` / `stderr` (the `platform/exec` `execFileAsync`
+ * contract). Argv form, never a shell; `windowsHide` comes from the wrapper.
+ * See change: async-git-operations-on-http-routes.
+ */
+async function execRaw(file: string, args: readonly string[], cwd: string, env?: NodeJS.ProcessEnv): Promise<string> {
+  const { stdout } = await execFileAsync(file, args, {
+    cwd,
+    encoding: "utf-8",
+    timeout: GIT_TIMEOUT,
+    ...(env ? { env } : {}),
+  });
+  return String(stdout);
+}
+
+/** Async twin of `run`: trimmed stdout, throws on failure. */
+async function runAsync(argv: string[], cwd: string): Promise<string> {
+  return (await execRaw(argv[0], argv.slice(1), cwd)).trim();
+}
+
+/** Async twin of `tryRun`: trimmed stdout or `undefined` on failure. */
+async function tryRunAsync(argv: string[], cwd: string): Promise<string | undefined> {
+  try {
+    return await runAsync(argv, cwd);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * True when a spawn failed because the resolved binary itself could not be
  * executed — `ENOENT` (missing) or `ENOTDIR` (a path component is not a
  * directory) with NO exit status. A real non-zero exit carries a numeric
- * `status`, so `status == null` separates the two. Callers map this to the
+ * `status` (sync) / numeric `code` (async `execFile`), so a string `code` with
+ * `status == null` separates the two. Callers map this to the
  * dedicated `git_not_found` / `gh_not_found` stable codes instead of the
  * generic empty-stderr `git_failed`.
  * See change: harden-server-request-surfaces.
@@ -115,22 +147,38 @@ function binaryMissingAt(err: unknown, cwd: string): boolean {
 }
 
 /**
+ * Async twin of `binaryMissingAt`: the same `--version` probe run from the
+ * server's own cwd, so a nonexistent / non-directory `cwd` (also `ENOENT` /
+ * `ENOTDIR`, no exit status) is never mistaken for a missing binary.
+ * See change: async-git-operations-on-http-routes.
+ */
+export async function binaryMissingAtAsync(err: unknown, cwd: string): Promise<boolean> {
+  if (!isBinaryMissing(err)) return false;
+  try {
+    await runAsync(["git", "-C", cwd, "--version"], process.cwd());
+    return true; // git ran and entered cwd: the earlier failure was the binary
+  } catch (probeErr) {
+    return isBinaryMissing(probeErr);
+  }
+}
+
+/**
  * Probe for a missing `git` binary, independent of any caller-supplied `cwd`
- * (so a nonexistent `cwd` cannot masquerade as a missing binary). `tryRun`
+ * (so a nonexistent `cwd` cannot masquerade as a missing binary). `tryRunAsync`
  * collapses every failure to `undefined`, so an entry point whose first probe
  * came back empty calls this BEFORE returning a generic code.
  */
-function gitBinaryMissing(): boolean {
+async function gitBinaryMissingAsync(): Promise<boolean> {
   try {
-    run(["git", "--version"], process.cwd());
+    await runAsync(["git", "--version"], process.cwd());
     return false;
   } catch (err) {
     return isBinaryMissing(err);
   }
 }
 
-/** Thrown by `tryRunStrict` when a probe could not even start `git`. */
-class GitMissingError extends Error {
+/** Thrown by `tryRunStrict` / `tryRunStrictAsync` when a probe could not even start `git`. */
+export class GitMissingError extends Error {
   constructor() {
     super("git binary not found");
   }
@@ -153,10 +201,26 @@ function tryRunStrict(argv: string[], cwd: string): string | undefined {
   }
 }
 
-/** Run a lifecycle body; map `GitMissingError` to the stable `git_not_found`. */
-function guardMissing<R>(fn: () => R): R | { ok: false; code: "git_not_found" } {
+/** Async twin of `tryRunStrict` (a missing binary throws `GitMissingError`). */
+export async function tryRunStrictAsync(argv: string[], cwd: string): Promise<string | undefined> {
   try {
-    return fn();
+    return await runAsync(argv, cwd);
+  } catch (err) {
+    if (await binaryMissingAtAsync(err, cwd)) throw new GitMissingError();
+    return undefined;
+  }
+}
+
+/** The stable failure `guardMissingAsync` maps a missing `git` binary to. */
+export type GitNotFoundFailure = { ok: false; code: "git_not_found"; stderr?: string };
+
+/**
+ * Async twin of `guardMissing`: awaits the body and maps a `GitMissingError`
+ * rejection to the stable `git_not_found` instead of leaking it.
+ */
+export async function guardMissingAsync<R>(fn: () => Promise<R>): Promise<R | GitNotFoundFailure> {
+  try {
+    return await fn();
   } catch (err) {
     if (err instanceof GitMissingError) return { ok: false, code: "git_not_found" };
     throw err;
@@ -166,6 +230,18 @@ function guardMissing<R>(fn: () => R): R | { ok: false; code: "git_not_found" } 
 /** Check if cwd is inside a git work tree. */
 export function isGitRepo(cwd: string): boolean {
   return tryRun(["git", "rev-parse", "--is-inside-work-tree"], cwd) === "true";
+}
+
+/** Async twin of `isGitRepo`. */
+export async function isGitRepoAsync(cwd: string): Promise<boolean> {
+  return (await tryRunAsync(["git", "rev-parse", "--is-inside-work-tree"], cwd)) === "true";
+}
+
+function parsePorcelainPaths(output: string): string[] {
+  return output
+    .split("\n")
+    .filter((line) => line.length > 0)
+    .map((line) => line.slice(3)); // strip 2 status chars + space
 }
 
 /** Get list of dirty files from git status --porcelain. */
@@ -181,10 +257,18 @@ export function getDirtyFiles(cwd: string): string[] {
   } catch {
     return [];
   }
-  return output
-    .split("\n")
-    .filter((line) => line.length > 0)
-    .map((line) => line.slice(3)); // strip 2 status chars + space
+  return parsePorcelainPaths(output);
+}
+
+/** Async twin of `getDirtyFiles`. */
+export async function getDirtyFilesAsync(cwd: string): Promise<string[]> {
+  let output: string;
+  try {
+    output = await execRaw("git", ["status", "--porcelain"], cwd);
+  } catch {
+    return [];
+  }
+  return parsePorcelainPaths(output);
 }
 
 /**
@@ -194,8 +278,8 @@ export function getDirtyFiles(cwd: string): string[] {
  * (git missing, not a repo, timeout). See change:
  * add-session-uncommitted-indicator-and-commit.
  */
-export function getGitStatus(cwd: string): GitStatus | undefined {
-  const res = gitStatusV2({ cwd });
+export async function getGitStatus(cwd: string): Promise<GitStatus | undefined> {
+  const res = await gitStatusV2Async({ cwd });
   return res.ok ? res.value : undefined;
 }
 
@@ -320,7 +404,7 @@ export async function commitFiles(opts: {
   files: string[];
 }): Promise<GitCommitResult> {
   const { cwd, message, files } = opts;
-  if (!self.isGitRepo(cwd)) throw new GitCommitError("not-a-repo", "cwd is not a git repository");
+  if (!(await self.isGitRepoAsync(cwd))) throw new GitCommitError("not-a-repo", "cwd is not a git repository");
   if (files.length === 0) throw new GitCommitError("no-files", "no files selected");
   if (message.trim().length === 0) throw new GitCommitError("empty-message", "commit message is empty");
 
@@ -410,14 +494,14 @@ export interface BranchInfo {
 }
 
 /** List all local and remote branches sorted by most recent commit. */
-export function listBranches(cwd: string): BranchInfo {
+export async function listBranches(cwd: string): Promise<BranchInfo> {
   // Detect current branch / detached HEAD
-  const headRef = tryRun(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd);
+  const headRef = await tryRunAsync(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd);
 
   // Empty repo (no commits yet)
   if (!headRef) {
     // Try to read the default branch name from HEAD
-    const symbolic = tryRun(["git", "symbolic-ref", "--short", "HEAD"], cwd);
+    const symbolic = await tryRunAsync(["git", "symbolic-ref", "--short", "HEAD"], cwd);
     return {
       current: symbolic ?? "main",
       detached: false,
@@ -426,16 +510,16 @@ export function listBranches(cwd: string): BranchInfo {
   }
   const detached = headRef === "HEAD";
   const current = detached
-    ? run(["git", "rev-parse", "--short", "HEAD"], cwd)
+    ? await runAsync(["git", "rev-parse", "--short", "HEAD"], cwd)
     : headRef;
 
   // List all branches with committer date sorting
   const format = "%(refname:short)%(HEAD)";
-  const rawLocal = tryRun(
+  const rawLocal = await tryRunAsync(
     ["git", "branch", "--sort=-committerdate", `--format=${format}`],
     cwd
   ) ?? "";
-  const rawRemote = tryRun(
+  const rawRemote = await tryRunAsync(
     ["git", "branch", "-r", "--sort=-committerdate", `--format=${format}`],
     cwd
   ) ?? "";
@@ -484,28 +568,39 @@ export interface CheckoutDirty {
 }
 
 /**
+ * Pure ref validation for `checkoutBranch` (no git process): `branch` and the local name derived from it
+ * by stripping the remote prefix must both be safe positional arguments. Exported so the route can run it
+ * BEFORE taking the repository lock (computing the lock key spawns git).
+ */
+export function assertCheckoutRefs(branch: string): void {
+  assertRefArg(branch, "branch");
+  if (branch.includes("/")) {
+    // The derived name reaches `git checkout [-b] <localName>`: validate it too (`origin/-x`, `origin/`).
+    assertRefArg(branch.replace(/^[^/]+\//, ""), "local branch name");
+  }
+}
+
+/**
  * Checkout a branch. Returns dirty info if working tree is dirty and stash=false.
  * Throws `InvalidRefError` (before ANY git process starts) when `branch`, or the local name
  * derived from it by stripping the remote prefix, is not a safe positional git argument.
  * See change: harden-git-terminal-plugin-boundaries (B1r).
  */
-export function checkoutBranch(
+export async function checkoutBranch(
   cwd: string,
   branch: string,
   stash: boolean
-): CheckoutResult | CheckoutDirty {
-  assertRefArg(branch, "branch");
+): Promise<CheckoutResult | CheckoutDirty> {
+  assertCheckoutRefs(branch);
   // Check if this is a remote branch that needs a local tracking branch
   const isRemote = branch.includes("/");
   const localName = isRemote ? branch.replace(/^[^/]+\//, "") : branch;
-  // The derived name reaches `git checkout [-b] <localName>`: validate it too (`origin/-x`, `origin/`).
-  if (isRemote) assertRefArg(localName, "local branch name");
 
   // Already on this branch?
-  const headRef = tryRun(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd);
+  const headRef = await tryRunAsync(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd);
   if (headRef === branch) return { success: true };
 
-  const dirtyFiles = getDirtyFiles(cwd);
+  const dirtyFiles = await getDirtyFilesAsync(cwd);
 
   if (dirtyFiles.length > 0 && !stash) {
     return { success: false, dirty: true, files: dirtyFiles };
@@ -513,32 +608,32 @@ export function checkoutBranch(
 
   let stashed = false;
   if (dirtyFiles.length > 0 && stash) {
-    run(["git", "stash", "push", "-u", "-m", "pi-dashboard-auto-stash"], cwd);
+    await runAsync(["git", "stash", "push", "-u", "-m", "pi-dashboard-auto-stash"], cwd);
     stashed = true;
   }
 
   if (isRemote) {
     // Check if local branch exists
-    const localExists = tryRun(["git", "rev-parse", "--verify", `refs/heads/${localName}`], cwd);
+    const localExists = await tryRunAsync(["git", "rev-parse", "--verify", `refs/heads/${localName}`], cwd);
     if (!localExists) {
-      run(["git", "checkout", "-b", localName, branch], cwd);
+      await runAsync(["git", "checkout", "-b", localName, branch], cwd);
       return { success: true, stashed };
     }
     // Local branch exists, just checkout
-    run(["git", "checkout", localName], cwd);
+    await runAsync(["git", "checkout", localName], cwd);
     return { success: true, stashed };
   }
 
-  run(["git", "checkout", branch], cwd);
+  await runAsync(["git", "checkout", branch], cwd);
   return { success: true, stashed };
 }
 
 /** Initialize a git repository. Throws if already a git repo. */
-export function gitInit(cwd: string): void {
-  if (isGitRepo(cwd)) {
+export async function gitInit(cwd: string): Promise<void> {
+  if (await isGitRepoAsync(cwd)) {
     throw new Error("already a git repository");
   }
-  run(["git", "init"], cwd);
+  await runAsync(["git", "init"], cwd);
 }
 
 export interface StashPopResult {
@@ -628,6 +723,22 @@ export function readHead(cwd: string): HeadInfo {
 }
 
 /**
+ * Async twin of `readHead` (full shape incl. `hasSubmodules`) for the route
+ * path — every git probe runs off the event loop.
+ * See change: async-git-operations-on-http-routes.
+ */
+export async function readHeadAsync(cwd: string): Promise<HeadInfo> {
+  const symbolic = await tryRunAsync(["git", "symbolic-ref", "--quiet", "--short", "HEAD"], cwd);
+  const sha = (await tryRunAsync(["git", "rev-parse", "--short", "HEAD"], cwd)) ?? null;
+  const topLevel = await tryRunAsync(["git", "rev-parse", "--show-toplevel"], cwd);
+  const hasSubmodules = topLevel ? fs.existsSync(path.join(topLevel, ".gitmodules")) : false;
+  if (symbolic) {
+    return { branch: symbolic, detached: false, sha, hasSubmodules };
+  }
+  return { branch: null, detached: sha !== null, sha, hasSubmodules };
+}
+
+/**
  * Resolve the directory containing this checkout's git `HEAD` file, worktree-
  * aware. For a main checkout returns `<cwd>/.git`; for a linked worktree
  * (whose `.git` is a file) returns the per-worktree gitdir
@@ -656,14 +767,30 @@ export function listWorktrees(cwd: string, opts?: { mainPath?: string | null }):
   // record main. When no main resolves (bare hub), NO entry is main.
   const mainPath = opts && "mainPath" in opts ? opts.mainPath : resolveMainPath(cwd);
   const stdout = run(["git", "worktree", "list", "--porcelain"], cwd);
-  // `exists` reports whether the registration still has a directory on disk.
-  // One `statSync` per entry; the cost is noise next to the git spawn above.
-  // See change: manage-worktrees-filter-cleanup.
+  return toWorktreeEntries(stdout, mainPath);
+}
+
+/**
+ * `exists` reports whether the registration still has a directory on disk.
+ * One `statSync` per entry; the cost is noise next to the git spawn.
+ * See change: manage-worktrees-filter-cleanup.
+ */
+function toWorktreeEntries(stdout: string, mainPath: string | null | undefined): WorktreeEntry[] {
   return parsePorcelainWorktrees(stdout).map((entry) => ({
     ...entry,
     isMain: mainPath != null && samePath(entry.path, mainPath),
     exists: fs.existsSync(entry.path),
   }));
+}
+
+/**
+ * Async twin of `listWorktrees` (same `opts.mainPath` threading, D7) for the
+ * route path. See change: async-git-operations-on-http-routes.
+ */
+export async function listWorktreesAsync(cwd: string, opts?: { mainPath?: string | null }): Promise<WorktreeEntry[]> {
+  const mainPath = opts && "mainPath" in opts ? opts.mainPath : await self.resolveMainPathAsync(cwd);
+  const stdout = await runAsync(["git", "worktree", "list", "--porcelain"], cwd);
+  return toWorktreeEntries(stdout, mainPath);
 }
 
 /**
@@ -690,14 +817,40 @@ export function pruneWorktrees(
     if (res.status !== 0) {
       return { ok: false, code: "git_failed", stderr: String(res.stderr ?? "") };
     }
-    const pruned = `${String(res.stdout ?? "")}\n${String(res.stderr ?? "")}`
-      .split(/\r?\n/)
-      .filter((l) => /^Removing /.test(l.trim())).length;
+    const pruned = countPruned(String(res.stdout ?? ""), String(res.stderr ?? ""));
     return { ok: true, data: { pruned } };
   } catch (err: any) {
     const stderr = String(err?.stderr ?? err?.message ?? "");
     return { ok: false, code: "git_failed", stderr };
   }
+}
+
+/** Async twin of `pruneWorktrees` for the route path. */
+export async function pruneWorktreesAsync(
+  cwd: string,
+): Promise<LifecycleSuccess<{ pruned: number }> | LifecycleFailure<"not_a_worktree" | "git_failed">> {
+  const mainPath = await self.resolveMainPathAsync(cwd);
+  if (!mainPath) return { ok: false, code: "not_a_worktree" };
+  try {
+    // `--verbose` writes its "Removing <name>: <reason>" lines to STDERR, so
+    // both streams are captured and scanned (no `2>&1`, which needs a shell).
+    const { stdout, stderr } = await execFileAsync("git", ["worktree", "prune", "--verbose"], {
+      cwd: mainPath,
+      encoding: "utf-8",
+      timeout: GIT_TIMEOUT,
+    });
+    return { ok: true, data: { pruned: countPruned(String(stdout ?? ""), String(stderr ?? "")) } };
+  } catch (err) {
+    const e = err as { stderr?: unknown; message?: unknown } | null;
+    const stderr = String(e?.stderr ?? e?.message ?? "");
+    return { ok: false, code: "git_failed", stderr };
+  }
+}
+
+function countPruned(stdout: string, stderr: string): number {
+  return `${stdout}\n${stderr}`
+    .split(/\r?\n/)
+    .filter((l) => /^Removing /.test(l.trim())).length;
 }
 
 export type AddWorktreeError =
@@ -902,12 +1055,13 @@ interface AddSnapshot {
  * `true` when `ref` exists OR the probe could not tell (timeout, spawn failure): only a CONFIRMED
  * absence (`show-ref --quiet` exits 1) allows a timeout cleanup to delete a ref it did not prove it created.
  */
-function refPreexisted(cwd: string, ref: string): boolean {
+async function refPreexisted(cwd: string, ref: string): Promise<boolean> {
   try {
-    run(["git", "show-ref", "--verify", "--quiet", ref], cwd);
+    await runAsync(["git", "show-ref", "--verify", "--quiet", ref], cwd);
     return true;
   } catch (err) {
-    return (err as { status?: unknown } | null)?.status !== 1;
+    // Async `execFile` reports a non-zero exit as a numeric `code` (no `status`).
+    return (err as { code?: unknown } | null)?.code !== 1;
   }
 }
 
@@ -917,12 +1071,12 @@ function refPreexisted(cwd: string, ref: string): boolean {
  * target is left in place (git accepts it); only a timeout removes it, since nothing
  * but this request's checkout can be inside it. `target` is absolute (resolved against `cwd`).
  */
-function takeAddSnapshot(
+async function takeAddSnapshot(
   cwd: string,
   target: string,
   branch?: { name: string; startRef: string },
-): AddSnapshot {
-  const commonDir = resolveCommonDirAbs(cwd);
+): Promise<AddSnapshot> {
+  const commonDir = await resolveCommonDirAbsAsync(cwd);
   let adminBefore = new Set<string>();
   if (commonDir) {
     try { adminBefore = new Set(fs.readdirSync(path.join(commonDir, "worktrees"))); } catch { /* none yet */ }
@@ -931,10 +1085,10 @@ function takeAddSnapshot(
   try { targetIsSymlink = fs.lstatSync(target).isSymbolicLink(); } catch { /* absent */ }
   let branchInfo: AddSnapshot["branch"];
   if (branch) {
-    const preexisted = refPreexisted(cwd, `refs/heads/${branch.name}`);
+    const preexisted = await refPreexisted(cwd, `refs/heads/${branch.name}`);
     const startCommit = preexisted
       ? undefined
-      : tryRun(["git", "rev-parse", "--verify", `${branch.startRef}^{commit}`], cwd);
+      : await tryRunAsync(["git", "rev-parse", "--verify", `${branch.startRef}^{commit}`], cwd);
     branchInfo = { name: branch.name, preexisted, startCommit };
   }
   return { commonDir, adminBefore, targetIsSymlink, branch: branchInfo };
@@ -1056,9 +1210,9 @@ export async function addWorktree(
   // path in one call: the condition is wider than the old `isGitRepo` +
   // `--git-common-dir` pair (a bare hub, a worktree of one, an unresolved
   // probe now refuse too) but the `not_a_repo` code is preserved.
-  const repoRoot = resolveMainPath(cwd);
+  const repoRoot = await resolveMainPathAsync(cwd);
   if (!repoRoot) {
-    return gitBinaryMissing()
+    return (await gitBinaryMissingAsync())
       ? { ok: false, error: "git_not_found", message: "git binary not found" }
       : { ok: false, error: "not_a_repo", message: "not a git repository" };
   }
@@ -1071,7 +1225,7 @@ export async function addWorktree(
   //    tracking branch, so the bare name is required to get the intended
   //    checkout. See change: worktree-checkout-existing-branch.
   const baseIsLocalBranch =
-    checkoutMode && tryRun(["git", "show-ref", "--verify", `refs/heads/${base}`], cwd) !== undefined;
+    checkoutMode && (await tryRunAsync(["git", "show-ref", "--verify", `refs/heads/${base}`], cwd)) !== undefined;
   const resolvedBranch = checkoutMode
     ? resolveCheckoutLocalName(base, baseIsLocalBranch)
     : newBranch;
@@ -1105,7 +1259,7 @@ export async function addWorktree(
       try { return fs.readdirSync(targetAbs).length === 0; } catch { return false; }
     })();
     if (!isEmpty) {
-      const orphanLikely = computeOrphanLikely(cwd, worktreePath, repoRoot);
+      const orphanLikely = await computeOrphanLikely(cwd, worktreePath, repoRoot);
       return {
         ok: false,
         error: "path_exists",
@@ -1122,14 +1276,14 @@ export async function addWorktree(
   if (force) args.push("--force");
   if (!checkoutMode) args.push("-b", newBranch);
   args.push(worktreePath, checkoutMode ? checkoutCommitish : base);
-  const snapshot = takeAddSnapshot(cwd, targetAbs, { name: resolvedBranch, startRef: base });
+  const snapshot = await takeAddSnapshot(cwd, targetAbs, { name: resolvedBranch, startRef: base });
   const added = await runBoundedWorktreeAdd({ cwd, args, target: targetAbs, snapshot, internal });
   if (!added.ok) {
     const { res } = added;
     if (added.timeoutMessage) {
       return { ok: false, error: "git_failed", message: added.timeoutMessage, stderr: res.stderr || undefined };
     }
-    if (res.spawnError && binaryMissingAt(res.spawnError, cwd)) {
+    if (res.spawnError && await binaryMissingAtAsync(res.spawnError, cwd)) {
       // The resolved git binary could not be executed at all.
       return { ok: false, error: "git_not_found", message: "git binary not found", stderr: String(res.spawnError.message ?? "") };
     }
@@ -1153,7 +1307,7 @@ export async function addWorktree(
       return { ok: false, error: "base_not_found", message: `base ref not found: ${base}`, stderr };
     }
     if (/'.*' already exists/i.test(stderr)) {
-      const orphanLikely = computeOrphanLikely(cwd, worktreePath, repoRoot);
+      const orphanLikely = await computeOrphanLikely(cwd, worktreePath, repoRoot);
       return { ok: false, error: "path_exists", message: `target path already exists: ${worktreePath}`, stderr, orphanLikely };
     }
     return { ok: false, error: "git_failed", message: "git worktree add failed", stderr };
@@ -1170,7 +1324,7 @@ export async function addWorktree(
     // Non-fatal on null (spec, create step 5: the exclude-write SHALL NOT
     // fail the request) — the worktree already exists on disk; a failure
     // here must not strand an unreported orphan registration.
-    const commonDir = resolveCommonDirAbs(cwd);
+    const commonDir = await resolveCommonDirAbsAsync(cwd);
     if (!commonDir) {
       console.error("[git-worktree] unable to resolve git common-dir; skipping .git/info/exclude housekeeping");
     } else {
@@ -1315,6 +1469,13 @@ export function resolveCommonDirAbs(cwd: string): string | null {
   return path.isAbsolute(raw) ? raw : path.resolve(cwd, raw);
 }
 
+/** Async twin of `resolveCommonDirAbs` (route path: `repoLockKeyAsync`, add snapshots). */
+export async function resolveCommonDirAbsAsync(cwd: string): Promise<string | null> {
+  const raw = await tryRunAsync(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd);
+  if (!raw) return null;
+  return path.isAbsolute(raw) ? raw : path.resolve(cwd, raw);
+}
+
 /**
  * Request-budget timeout for checkout-root resolution. A request-path guard
  * must not inherit the recipes' batch-job budget (15s per probe) — on a hung
@@ -1349,6 +1510,15 @@ export function resolveMainPath(cwd: string): string | null {
   return main;
 }
 
+/** Async twin of `resolveMainPath` (same `.git`-segment rejection) for the route path. */
+export async function resolveMainPathAsync(cwd: string): Promise<string | null> {
+  const roots = await checkoutRootsAsync({ cwd, timeout: CHECKOUT_ROOTS_TIMEOUT_MS });
+  const main = roots?.mainCheckout ?? null;
+  if (main === null) return null;
+  if (hasGitPathSegment(main)) return null;
+  return main;
+}
+
 /**
  * Resolve the directory that holds config (`.pi/settings.json`) for `cwd`,
  * without assuming git. Used only by the worktree init-status / init routes
@@ -1370,6 +1540,13 @@ export function resolveConfigRoot(cwd: string): string | null {
   // `isGitRepo` is false inside a bare repo, so it could adopt
   // `<bare>/.pi/settings.json`). A null RESULT means not a repository.
   const roots = checkoutRoots({ cwd, timeout: CHECKOUT_ROOTS_TIMEOUT_MS });
+  if (roots) return roots.mainCheckout;
+  return fs.existsSync(path.join(cwd, ".pi", "settings.json")) ? cwd : null;
+}
+
+/** Async twin of `resolveConfigRoot` for the init-status / init routes. */
+export async function resolveConfigRootAsync(cwd: string): Promise<string | null> {
+  const roots = await checkoutRootsAsync({ cwd, timeout: CHECKOUT_ROOTS_TIMEOUT_MS });
   if (roots) return roots.mainCheckout;
   return fs.existsSync(path.join(cwd, ".pi", "settings.json")) ? cwd : null;
 }
@@ -1469,7 +1646,7 @@ export function sweepResidualWorktreeDir(mainPath: string, cwd: string): boolean
  * hard-guarded to the parent repo's `.worktrees/` subtree. Never runs on a
  * git failure. See change: sweep-worktree-residual-on-remove.
  */
-export function removeWorktree(opts: {
+export async function removeWorktree(opts: {
   cwd: string;
   force?: boolean;
   /** Also `git branch -d <branch>` after a successful removal (never `-D`). */
@@ -1483,14 +1660,15 @@ export function removeWorktree(opts: {
    * truthful ones.
    */
   mainPath?: string;
-}):
+}): Promise<
   | LifecycleSuccess<{ removed: true; branchDeleted: boolean; branchDeleteCode?: BranchDeleteCode }>
-  | LifecycleFailure<RemoveCode> {
+  | LifecycleFailure<RemoveCode>
+> {
   const { cwd, force, deleteBranch } = opts;
-  const mainPath = opts.mainPath ?? resolveMainPath(cwd);
+  const mainPath = opts.mainPath ?? await resolveMainPathAsync(cwd);
   if (!mainPath) return { ok: false, code: "not_a_worktree" };
   // Capture the branch BEFORE removal — it is unrecoverable afterwards.
-  const branch = deleteBranch ? branchOfWorktree(mainPath, cwd) : null;
+  const branch = deleteBranch ? await branchOfWorktree(mainPath, cwd) : null;
   const args = ["worktree", "remove"];
   if (force) args.push("--force");
   args.push(cwd);
@@ -1498,12 +1676,7 @@ export function removeWorktree(opts: {
     // ARGV form, never a shell string. `cwd` is caller-supplied (and the batch
     // endpoint accepts up to 50 of them per request) — a path containing `&`
     // must never be re-parsed by a shell interpreter on any platform.
-    execFileSync("git", args, {
-      cwd: mainPath,
-      encoding: "utf-8",
-      stdio: ["pipe", "pipe", "pipe"],
-      timeout: GIT_TIMEOUT,
-    });
+    await execRaw("git", args, mainPath);
   } catch (err: any) {
     const stderr = String(err?.stderr ?? err?.message ?? "");
     return { ok: false, code: mapRemoveStderr(stderr), stderr };
@@ -1518,12 +1691,7 @@ export function removeWorktree(opts: {
   try {
     // ARGV form, never a shell string: a valid branch name containing `&`
     // must never reach a shell interpreter on any platform.
-    execFileSync("git", ["branch", "-d", branch], {
-      cwd: mainPath,
-      encoding: "utf-8",
-      stdio: ["pipe", "pipe", "pipe"],
-      timeout: GIT_TIMEOUT,
-    });
+    await execRaw("git", ["branch", "-d", branch], mainPath);
   } catch (err: any) {
     const stderr = String(err?.stderr ?? err?.message ?? "");
     return {
@@ -1538,15 +1706,10 @@ export function removeWorktree(opts: {
  * Branch checked out in the worktree at `cwd`, per the main worktree's
  * porcelain registration. `null` for detached / bare / unregistered entries.
  */
-function branchOfWorktree(mainPath: string, cwd: string): string | null {
+async function branchOfWorktree(mainPath: string, cwd: string): Promise<string | null> {
   try {
     // ARGV form, no shell — nothing here needs one.
-    const stdout = execFileSync("git", ["worktree", "list", "--porcelain"], {
-      cwd: mainPath,
-      encoding: "utf-8",
-      stdio: ["pipe", "pipe", "pipe"],
-      timeout: GIT_TIMEOUT,
-    });
+    const stdout = await execRaw("git", ["worktree", "list", "--porcelain"], mainPath);
     const target = path.resolve(cwd);
     for (const entry of parsePorcelainWorktrees(String(stdout))) {
       if (path.resolve(entry.path) === target) return entry.branch;
@@ -1590,6 +1753,30 @@ function resolveDefaultBaseStrict(cwd: string, hint?: string): string | null {
   return null;
 }
 
+/** Async twin of `resolveDefaultBase` for the route path. */
+export async function resolveDefaultBaseAsync(cwd: string, hint?: string): Promise<string | null> {
+  try {
+    return await resolveDefaultBaseStrictAsync(cwd, hint);
+  } catch (err) {
+    if (err instanceof GitMissingError) return null;
+    throw err;
+  }
+}
+
+/** Async `resolveDefaultBaseStrict`: throws `GitMissingError` instead of swallowing a missing binary. */
+async function resolveDefaultBaseStrictAsync(cwd: string, hint?: string): Promise<string | null> {
+  if (isValidRefArg(hint) && (await tryRunStrictAsync(["git", "rev-parse", "--verify", hint], cwd))) return hint;
+  for (const name of BASE_FALLBACKS) {
+    if (await tryRunStrictAsync(["git", "rev-parse", "--verify", `refs/heads/${name}`], cwd)) return name;
+  }
+  for (const name of BASE_FALLBACKS) {
+    if (await tryRunStrictAsync(["git", "rev-parse", "--verify", `refs/remotes/origin/${name}`], cwd)) {
+      return `origin/${name}`;
+    }
+  }
+  return null;
+}
+
 /**
  * Resolve the PR base for `gh pr create`. Differs from `resolveDefaultBase`
  * in two ways:
@@ -1603,27 +1790,24 @@ function resolveDefaultBaseStrict(cwd: string, hint?: string): string | null {
  *
  * See change: add-worktree-lifecycle-actions.
  */
-export function resolveRemoteBase(
-  cwd: string,
-  hint?: string,
-): string | null {
+export async function resolveRemoteBaseAsync(cwd: string, hint?: string): Promise<string | null> {
   try {
-    return resolveRemoteBaseStrict(cwd, hint);
+    return await resolveRemoteBaseStrictAsync(cwd, hint);
   } catch (err) {
     if (err instanceof GitMissingError) return null;
     throw err;
   }
 }
 
-/** `resolveRemoteBase` that throws `GitMissingError` instead of swallowing a missing binary. */
-function resolveRemoteBaseStrict(cwd: string, hint?: string): string | null {
+/** Async `resolveRemoteBaseStrict`: throws `GitMissingError` instead of swallowing a missing binary. */
+async function resolveRemoteBaseStrictAsync(cwd: string, hint?: string): Promise<string | null> {
   const stripOrigin = (n: string) => n.replace(/^origin\//, "");
   const hintBare = isValidRefArg(hint) ? stripOrigin(hint) : undefined;
-  if (isValidRefArg(hintBare) && tryRunStrict(["git", "rev-parse", "--verify", `refs/remotes/origin/${hintBare}`], cwd)) {
+  if (isValidRefArg(hintBare) && (await tryRunStrictAsync(["git", "rev-parse", "--verify", `refs/remotes/origin/${hintBare}`], cwd))) {
     return hintBare;
   }
   for (const name of BASE_FALLBACKS) {
-    if (tryRunStrict(["git", "rev-parse", "--verify", `refs/remotes/origin/${name}`], cwd)) {
+    if (await tryRunStrictAsync(["git", "rev-parse", "--verify", `refs/remotes/origin/${name}`], cwd)) {
       return name;
     }
   }
@@ -1640,29 +1824,29 @@ function resolveRemoteBaseStrict(cwd: string, hint?: string): string | null {
  *   3. `git merge --no-ff <branch>`
  *   4. Optional `git branch -d <branch>`
  */
-function mergeWorktreeImpl(opts: {
+async function mergeWorktreeImpl(opts: {
   cwd: string;
   baseHint?: string;
   deleteBranch?: boolean;
-}): LifecycleSuccess<{ mergeSha: string; branchDeleted: boolean }> | LifecycleFailure<MergeCode | "dirty_main"> {
+}): Promise<LifecycleSuccess<{ mergeSha: string; branchDeleted: boolean }> | LifecycleFailure<MergeCode | "dirty_main">> {
   const { cwd, baseHint, deleteBranch } = opts;
-  const mainPath = resolveMainPath(cwd);
+  const mainPath = await resolveMainPathAsync(cwd);
   // D2: an unresolvable checkout is a REFUSAL (4xx), not a server error —
   // the old `git_failed` mapped to HTTP 500.
   if (!mainPath) {
-    return gitBinaryMissing()
+    return (await gitBinaryMissingAsync())
       ? { ok: false, code: "git_not_found" }
       : { ok: false, code: "not_a_worktree" };
   }
-  const branch = tryRunStrict(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd);
+  const branch = await tryRunStrictAsync(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd);
   if (!branch || branch === "HEAD") {
     return { ok: false, code: "git_failed", stderr: "worktree is in a detached HEAD state" };
   }
-  const base = resolveDefaultBaseStrict(mainPath, baseHint);
+  const base = await resolveDefaultBaseStrictAsync(mainPath, baseHint);
   if (!base) return { ok: false, code: "base_not_found" };
 
   // 1. Main must be clean.
-  const porcelain = tryRunStrict(["git", "status", "--porcelain"], mainPath);
+  const porcelain = await tryRunStrictAsync(["git", "status", "--porcelain"], mainPath);
   // Fail closed: an UNREADABLE status is not a clean checkout.
   if (porcelain === undefined) {
     return { ok: false, code: "git_failed", stderr: "could not read the main checkout status" };
@@ -1673,28 +1857,18 @@ function mergeWorktreeImpl(opts: {
 
   // 2. Checkout base in main.
   try {
-    execFileSync("git", ["checkout", base], {
-      cwd: mainPath,
-      encoding: "utf-8",
-      stdio: ["pipe", "pipe", "pipe"],
-      timeout: GIT_TIMEOUT,
-    });
+    await execRaw("git", ["checkout", base], mainPath);
   } catch (err: any) {
-    if (binaryMissingAt(err, mainPath)) return { ok: false, code: "git_not_found", stderr: String(err?.message ?? "") };
+    if (await binaryMissingAtAsync(err, mainPath)) return { ok: false, code: "git_not_found", stderr: String(err?.message ?? "") };
     const stderr = String(err?.stderr ?? err?.message ?? "");
     return { ok: false, code: mapMergeStderr(stderr), stderr };
   }
 
   // 3. Merge --no-ff.
   try {
-    execFileSync("git", ["merge", "--no-ff", branch], {
-      cwd: mainPath,
-      encoding: "utf-8",
-      stdio: ["pipe", "pipe", "pipe"],
-      timeout: GIT_TIMEOUT,
-    });
+    await execRaw("git", ["merge", "--no-ff", branch], mainPath);
   } catch (err: any) {
-    if (binaryMissingAt(err, mainPath)) return { ok: false, code: "git_not_found", stderr: String(err?.message ?? "") };
+    if (await binaryMissingAtAsync(err, mainPath)) return { ok: false, code: "git_not_found", stderr: String(err?.message ?? "") };
     // git writes conflict notices to BOTH stdout ("CONFLICT (content)...")
     // AND stderr ("Automatic merge failed..."). Concatenate so the mapper
     // sees all of it; empty strings are harmless.
@@ -1705,22 +1879,17 @@ function mergeWorktreeImpl(opts: {
     const code = mapMergeStderr(stderrRaw);
     if (code === "merge_conflict") {
       // Best-effort abort to leave main on `base` in a clean state.
-      tryRun(["git", "merge", "--abort"], mainPath);
+      await tryRunAsync(["git", "merge", "--abort"], mainPath);
     }
     return { ok: false, code, stderr: stderrRaw };
   }
 
-  const mergeSha = tryRun(["git", "rev-parse", "--short", "HEAD"], mainPath) ?? "";
+  const mergeSha = await tryRunAsync(["git", "rev-parse", "--short", "HEAD"], mainPath) ?? "";
 
   let branchDeleted = false;
   if (deleteBranch) {
     try {
-      execFileSync("git", ["branch", "-d", branch], {
-        cwd: mainPath,
-        encoding: "utf-8",
-        stdio: ["pipe", "pipe", "pipe"],
-        timeout: GIT_TIMEOUT,
-      });
+      await execRaw("git", ["branch", "-d", branch], mainPath);
       branchDeleted = true;
     } catch {
       // Refuse to escalate to -D — the spec explicitly forbids it.
@@ -1735,30 +1904,26 @@ function mergeWorktreeImpl(opts: {
  * Five-line `git diff --stat <base>..<branch>` plus shortstat numbers,
  * for the merge confirm dialog.
  */
-function worktreeDiffStatImpl(opts: {
+async function worktreeDiffStatImpl(opts: {
   cwd: string;
   baseHint?: string;
-}): LifecycleSuccess<{ summary: string; filesChanged: number; insertions: number; deletions: number; base: string; branch: string }> | LifecycleFailure<MergeCode> {
+}): Promise<LifecycleSuccess<{ summary: string; filesChanged: number; insertions: number; deletions: number; base: string; branch: string }> | LifecycleFailure<MergeCode>> {
   const { cwd, baseHint } = opts;
-  const mainPath = resolveMainPath(cwd);
+  const mainPath = await resolveMainPathAsync(cwd);
   if (!mainPath) {
-    return gitBinaryMissing()
+    return (await gitBinaryMissingAsync())
       ? { ok: false, code: "git_not_found" }
       : { ok: false, code: "not_a_worktree" };
   }
-  const branch = tryRunStrict(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd);
+  const branch = await tryRunStrictAsync(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd);
   if (!branch || branch === "HEAD") return { ok: false, code: "git_failed" };
-  const base = resolveDefaultBaseStrict(mainPath, baseHint);
+  const base = await resolveDefaultBaseStrictAsync(mainPath, baseHint);
   if (!base) return { ok: false, code: "base_not_found" };
   let stat: string;
   try {
-    stat = execFileSync(
-      "git",
-      ["diff", "--stat", `${base}..${branch}`],
-      { cwd, encoding: "utf-8", stdio: ["pipe", "pipe", "pipe"], timeout: GIT_TIMEOUT },
-    );
+    stat = await execRaw("git", ["diff", "--stat", `${base}..${branch}`], cwd);
   } catch (err: any) {
-    if (binaryMissingAt(err, cwd)) return { ok: false, code: "git_not_found", stderr: String(err?.message ?? "") };
+    if (await binaryMissingAtAsync(err, cwd)) return { ok: false, code: "git_not_found", stderr: String(err?.message ?? "") };
     const stderr = String(err?.stderr ?? err?.message ?? "");
     return { ok: false, code: mapMergeStderr(stderr), stderr };
   }
@@ -1775,31 +1940,30 @@ function worktreeDiffStatImpl(opts: {
 /**
  * `git push [-u] origin <branch>` from the worktree.
  */
-function pushBranchImpl(opts: {
+async function pushBranchImpl(opts: {
   cwd: string;
   setUpstream?: boolean;
-}): LifecycleSuccess<{ pushed: true }> | LifecycleFailure<PushCode> {
+  /** Branch already captured by the caller (`createPullRequest`): pushed as-is, HEAD is NOT re-read. */
+  branch?: string;
+}): Promise<LifecycleSuccess<{ pushed: true }> | LifecycleFailure<PushCode>> {
   const { cwd, setUpstream = true } = opts;
-  const branch = tryRunStrict(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd);
+  if (opts.branch !== undefined && !isValidRefArg(opts.branch)) {
+    return { ok: false, code: "git_failed", stderr: "invalid branch" };
+  }
+  const branch = opts.branch ?? (await tryRunStrictAsync(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd));
   if (!branch || branch === "HEAD") {
     return { ok: false, code: "git_failed", stderr: "detached HEAD" };
   }
   // Detect missing remote up-front for a clean error.
-  const remoteExists = tryRunStrict(["git", "remote", "get-url", "origin"], cwd);
+  const remoteExists = await tryRunStrictAsync(["git", "remote", "get-url", "origin"], cwd);
   if (!remoteExists) return { ok: false, code: "no_remote" };
   const args = ["push"];
   if (setUpstream) args.push("-u");
   args.push("origin", branch);
   try {
-    execFileSync("git", args, {
-      cwd,
-      encoding: "utf-8",
-      stdio: ["pipe", "pipe", "pipe"],
-      timeout: GIT_TIMEOUT,
-      env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
-    });
+    await execRaw("git", args, cwd, { ...process.env, GIT_TERMINAL_PROMPT: "0" });
   } catch (err: any) {
-    if (binaryMissingAt(err, cwd)) return { ok: false, code: "git_not_found", stderr: String(err?.message ?? "") };
+    if (await binaryMissingAtAsync(err, cwd)) return { ok: false, code: "git_not_found", stderr: String(err?.message ?? "") };
     const stderr = String(err?.stderr ?? err?.message ?? "");
     return { ok: false, code: mapPushStderr(stderr), stderr };
   }
@@ -1811,22 +1975,23 @@ function pushBranchImpl(opts: {
  * no upstream, push first. Caller is expected to have resolved `gh`
  * via the tool registry (we accept the path here).
  */
-function createPullRequestImpl(opts: {
+async function createPullRequestImpl(opts: {
   cwd: string;
   ghPath: string;
   title?: string;
   body?: string;
   baseHint?: string;
-}): LifecycleSuccess<{ url: string; pushed: boolean }> | LifecycleFailure<PrCode | PushCode | "pushed_but_pr_failed" | "gh_not_found"> {
+}): Promise<LifecycleSuccess<{ url: string; pushed: boolean }> | LifecycleFailure<PrCode | PushCode | "pushed_but_pr_failed" | "gh_not_found">> {
   const { cwd, ghPath, title, body, baseHint } = opts;
-  const branch = tryRunStrict(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd);
+  const branch = await tryRunStrictAsync(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd);
   if (!branch || branch === "HEAD") {
     return { ok: false, code: "git_failed", stderr: "detached HEAD" };
   }
-  const upstream = tryRunStrict(["git", "rev-parse", "--abbrev-ref", `${branch}@{upstream}`], cwd);
+  const upstream = await tryRunStrictAsync(["git", "rev-parse", "--abbrev-ref", `${branch}@{upstream}`], cwd);
   let pushed = false;
   if (!upstream) {
-    const pushResult = pushBranch({ cwd, setUpstream: true });
+    // Push the branch captured above (`--head` uses it too): the async probes yield, so HEAD may have moved.
+    const pushResult = await pushBranch({ cwd, setUpstream: true, branch });
     if (!pushResult.ok) return pushResult;
     pushed = true;
   }
@@ -1839,7 +2004,7 @@ function createPullRequestImpl(opts: {
   // branch (it diffs origin/<base>..<head> to populate --fill or to
   // validate the PR). Falls back to `origin/{develop,main,master}` when
   // the session's `gitWorktreeBase` hint is a local-only branch.
-  const base = resolveRemoteBaseStrict(cwd, baseHint);
+  const base = await resolveRemoteBaseStrictAsync(cwd, baseHint);
   if (!base) return { ok: false, code: "base_not_found", stderr: `no base branch found on origin (tried hint=${baseHint ?? "<none>"} + ${BASE_FALLBACKS.join("|")})` };
   const args = [ghPath, "pr", "create", "--base", base, "--head", branch];
   // Derive an explicit title when none supplied. Using `--fill` requires
@@ -1848,22 +2013,16 @@ function createPullRequestImpl(opts: {
   // explodes with "could not compute title or body defaults: failed to
   // run git: fatal: ambiguous argument ...". Falling back to the latest
   // commit subject (or branch name) side-steps the dependency on origin.
-  const resolvedTitle = title ?? deriveDefaultPrTitle(cwd, branch);
+  const resolvedTitle = title ?? (await deriveDefaultPrTitle(cwd, branch));
   args.push("--title", resolvedTitle);
   args.push("--body", body ?? "");
   let stdout: string;
   try {
     // args[0] is the caller-injected absolute gh path — never the bare "gh",
     // never a shell string.
-    stdout = execFileSync(args[0], args.slice(1), {
-      cwd,
-      encoding: "utf-8",
-      stdio: ["pipe", "pipe", "pipe"],
-      timeout: GIT_TIMEOUT,
-      env: { ...process.env, GH_PROMPT_DISABLED: "1" },
-    });
+    stdout = await execRaw(args[0], args.slice(1), cwd, { ...process.env, GH_PROMPT_DISABLED: "1" });
   } catch (err: any) {
-    if (binaryMissingAt(err, cwd)) {
+    if (await binaryMissingAtAsync(err, cwd)) {
       // The resolved gh binary could not be executed at all — the dedicated
       // code beats the stderr mapper (specific cause wins).
       return { ok: false, code: "gh_not_found", stderr: String(err?.message ?? "") };
@@ -1893,22 +2052,22 @@ function createPullRequestImpl(opts: {
  * latest commit subject on `branch`; falls back to the branch name.
  * Trimmed and truncated to 72 chars (conventional PR title limit).
  */
-function deriveDefaultPrTitle(cwd: string, branch: string): string {
-  const subject = tryRun(["git", "log", "-1", "--format=%s", branch], cwd);
+async function deriveDefaultPrTitle(cwd: string, branch: string): Promise<string> {
+  const subject = await tryRunAsync(["git", "log", "-1", "--format=%s", branch], cwd);
   const candidate = (subject && subject.length > 0) ? subject : branch;
   return candidate.slice(0, 72);
 }
 
 /** Pop the most recent stash. */
-export function stashPop(cwd: string): StashPopResult {
+export async function stashPop(cwd: string): Promise<StashPopResult> {
   // Check if there are stash entries
-  const stashList = tryRun(["git", "stash", "list"], cwd);
+  const stashList = await tryRunAsync(["git", "stash", "list"], cwd);
   if (!stashList) {
     throw new Error("no stash entries");
   }
 
   try {
-    run(["git", "stash", "pop"], cwd);
+    await runAsync(["git", "stash", "pop"], cwd);
     return { conflicts: false };
   } catch (err: any) {
     // git stash pop exits non-zero on conflicts but still applies
@@ -1932,11 +2091,11 @@ export function stashPop(cwd: string): StashPopResult {
  *
  * See change: openspec-worktree-spawn-button.
  */
-function computeOrphanLikely(cwd: string, worktreePath: string, mainPath?: string | null): boolean {
+async function computeOrphanLikely(cwd: string, worktreePath: string, mainPath?: string | null): Promise<boolean> {
   try {
     // D7: the caller has already resolved this cwd — thread the anchor so
     // this request never resolves the same cwd twice.
-    const list = listWorktrees(cwd, { mainPath });
+    const list = await listWorktreesAsync(cwd, { mainPath });
     return isOrphanWorktreePath({
       path: worktreePath,
       worktreeList: list,
@@ -1997,9 +2156,9 @@ export interface OrphanCleanupOptions {
  *
  * See change: openspec-worktree-spawn-button.
  */
-export function orphanCleanup(
+export async function orphanCleanup(
   opts: OrphanCleanupOptions,
-): OrphanCleanupSuccess | OrphanCleanupFailure {
+): Promise<OrphanCleanupSuccess | OrphanCleanupFailure> {
   const { cwd } = opts;
   const targetPath = opts.path;
   const maxFiles = opts.maxFiles ?? 20;
@@ -2012,7 +2171,7 @@ export function orphanCleanup(
 
   // ── (i) Resolve the anchor: the RESOLVED main checkout (D6) — an orphan
   // can be cleaned from any worktree of the repo. `null` is a refusal.
-  const repoRoot = resolveMainPath(cwd);
+  const repoRoot = await resolveMainPathAsync(cwd);
   if (!repoRoot) {
     return { ok: false, error: "outside_repo", message: "cwd is not inside a git repository" };
   }
@@ -2073,7 +2232,7 @@ export function orphanCleanup(
   try {
     // D7: the anchor is already resolved — thread it so this request does
     // not resolve the same cwd a second time.
-    const list = listWorktrees(cwd, { mainPath: repoRoot });
+    const list = await listWorktreesAsync(cwd, { mainPath: repoRoot });
     isOrphan = isOrphanWorktreePath({
       path: realTarget,
       worktreeList: list,
@@ -2163,10 +2322,10 @@ export interface ListPrFailure {
  * List open pull requests for the repo at `cwd` via `gh pr list`.
  * Returns typed `PullRequestInfo[]` with a collapsed `checkRollup`.
  */
-export function listPullRequests(opts: {
+export async function listPullRequests(opts: {
   cwd: string;
   ghPath: string;
-}): ListPrSuccess | ListPrFailure {
+}): Promise<ListPrSuccess | ListPrFailure> {
   const { cwd, ghPath } = opts;
   const args = [
     ghPath,
@@ -2177,15 +2336,9 @@ export function listPullRequests(opts: {
   let stdout: string;
   try {
     // args[0] is the caller-injected absolute gh path — never a shell string.
-    stdout = execFileSync(args[0], args.slice(1), {
-      cwd,
-      encoding: "utf-8",
-      stdio: ["pipe", "pipe", "pipe"],
-      timeout: GIT_TIMEOUT,
-      env: { ...process.env, GH_PROMPT_DISABLED: "1" },
-    });
+    stdout = await execRaw(args[0], args.slice(1), cwd, { ...process.env, GH_PROMPT_DISABLED: "1" });
   } catch (err: any) {
-    if (binaryMissingAt(err, cwd)) return { ok: false, code: "gh_not_found", stderr: String(err?.message ?? "") };
+    if (await binaryMissingAtAsync(err, cwd)) return { ok: false, code: "gh_not_found", stderr: String(err?.message ?? "") };
     const stderr = [err?.stderr, err?.stdout, err?.message]
       .map((v) => (v == null ? "" : String(v)))
       .filter((s) => s.length > 0)
@@ -2272,9 +2425,9 @@ export async function addWorktreeFromPr(
   // D2: one resolution proves repo-ness and anchors the derived path. The
   // refusal happens BEFORE any fetch — an unresolvable checkout never
   // touches the network.
-  const repoRoot = resolveMainPath(cwd);
+  const repoRoot = await resolveMainPathAsync(cwd);
   if (!repoRoot) {
-    return gitBinaryMissing()
+    return (await gitBinaryMissingAsync())
       ? { ok: false, error: "git_not_found", message: "git binary not found" }
       : { ok: false, error: "not_a_repo", message: "not a git repository" };
   }
@@ -2292,7 +2445,7 @@ export async function addWorktreeFromPr(
   // Step 1: Fetch the PR head ref — async + bounded (15 s). ARGV form — no shell;
   // env suppresses prompts. `prRefPreexisted` is recorded BEFORE the fetch so a
   // timeout removes only a ref this request created (an existing one is a cache).
-  const prRefPreexisted = refPreexisted(cwd, localRef);
+  const prRefPreexisted = await refPreexisted(cwd, localRef);
   const fetched = await runGitBounded(["fetch", "--", "origin", `refs/pull/${pr}/head:${localRef}`], {
     cwd,
     budgetMs: GIT_TIMEOUT,
@@ -2311,7 +2464,7 @@ export async function addWorktreeFromPr(
   }
   if (fetched.code !== 0 || fetched.signal !== null || fetched.spawnError) {
     const stderr = fetched.stderr || String(fetched.spawnError?.message ?? "");
-    if (fetched.spawnError && binaryMissingAt(fetched.spawnError, cwd)) {
+    if (fetched.spawnError && await binaryMissingAtAsync(fetched.spawnError, cwd)) {
       return { ok: false, error: "git_not_found", message: "git binary not found", stderr };
     }
     if (/couldn.t find remote ref|no such ref/i.test(stderr)) {
@@ -2330,7 +2483,7 @@ export async function addWorktreeFromPr(
       try { return fs.readdirSync(targetAbs).length === 0; } catch { return false; }
     })();
     if (!isEmpty) {
-      const orphanLikely = computeOrphanLikely(cwd, worktreePath, repoRoot);
+      const orphanLikely = await computeOrphanLikely(cwd, worktreePath, repoRoot);
       return {
         ok: false,
         error: "path_exists",
@@ -2342,7 +2495,7 @@ export async function addWorktreeFromPr(
 
   // Step 3: Create the worktree (async, bounded; same cleanup as `addWorktree`).
   const addArgs = ["worktree", "add", "-b", localBranch, worktreePath, localRef];
-  const snapshot = takeAddSnapshot(cwd, targetAbs, { name: localBranch, startRef: localRef });
+  const snapshot = await takeAddSnapshot(cwd, targetAbs, { name: localBranch, startRef: localRef });
   const added = await runBoundedWorktreeAdd({
     cwd,
     args: addArgs,
@@ -2356,7 +2509,7 @@ export async function addWorktreeFromPr(
     if (added.timeoutMessage) {
       return { ok: false, error: "git_failed", message: added.timeoutMessage, stderr: res.stderr || undefined };
     }
-    if (res.spawnError && binaryMissingAt(res.spawnError, cwd)) {
+    if (res.spawnError && await binaryMissingAtAsync(res.spawnError, cwd)) {
       return { ok: false, error: "git_not_found", message: "git binary not found", stderr: String(res.spawnError.message ?? "") };
     }
     const stderr = res.stderr || String(res.spawnError?.message ?? "");
@@ -2367,7 +2520,7 @@ export async function addWorktreeFromPr(
       return { ok: false, error: "branch_exists", message: `branch "${localBranch}" already exists`, stderr };
     }
     if (/'.*' already exists/i.test(stderr)) {
-      const orphanLikely = computeOrphanLikely(cwd, worktreePath, repoRoot);
+      const orphanLikely = await computeOrphanLikely(cwd, worktreePath, repoRoot);
       return { ok: false, error: "path_exists", message: `target path already exists: ${worktreePath}`, stderr, orphanLikely };
     }
     return { ok: false, error: "git_failed", message: "git worktree add failed", stderr };
@@ -2375,7 +2528,7 @@ export async function addWorktreeFromPr(
 
   // Housekeeping: append .worktrees/ to .git/info/exclude (same as addWorktree).
   if (!opts.path) {
-    const commonDir = resolveCommonDirAbs(cwd);
+    const commonDir = await resolveCommonDirAbsAsync(cwd);
     if (commonDir) {
       const excludePath = path.join(commonDir, "info", "exclude");
       try {
@@ -2405,24 +2558,24 @@ export async function addWorktreeFromPr(
 
 export function mergeWorktree(
   opts: Parameters<typeof mergeWorktreeImpl>[0],
-): ReturnType<typeof mergeWorktreeImpl> {
-  return guardMissing(() => mergeWorktreeImpl(opts));
+): Promise<Awaited<ReturnType<typeof mergeWorktreeImpl>> | GitNotFoundFailure> {
+  return guardMissingAsync(() => mergeWorktreeImpl(opts));
 }
 
 export function worktreeDiffStat(
   opts: Parameters<typeof worktreeDiffStatImpl>[0],
-): ReturnType<typeof worktreeDiffStatImpl> {
-  return guardMissing(() => worktreeDiffStatImpl(opts));
+): Promise<Awaited<ReturnType<typeof worktreeDiffStatImpl>> | GitNotFoundFailure> {
+  return guardMissingAsync(() => worktreeDiffStatImpl(opts));
 }
 
 export function pushBranch(
   opts: Parameters<typeof pushBranchImpl>[0],
-): ReturnType<typeof pushBranchImpl> {
-  return guardMissing(() => pushBranchImpl(opts));
+): Promise<Awaited<ReturnType<typeof pushBranchImpl>> | GitNotFoundFailure> {
+  return guardMissingAsync(() => pushBranchImpl(opts));
 }
 
 export function createPullRequest(
   opts: Parameters<typeof createPullRequestImpl>[0],
-): ReturnType<typeof createPullRequestImpl> {
-  return guardMissing(() => createPullRequestImpl(opts));
+): Promise<Awaited<ReturnType<typeof createPullRequestImpl>> | GitNotFoundFailure> {
+  return guardMissingAsync(() => createPullRequestImpl(opts));
 }

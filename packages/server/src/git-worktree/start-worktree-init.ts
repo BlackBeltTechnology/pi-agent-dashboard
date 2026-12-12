@@ -9,7 +9,7 @@
  *
  * See change: generalize-worktree-init-hook, add-plugin-spawn-worktree (design D6).
  */
-import { resolveConfigRoot } from "./git-operations.js";
+import { resolveConfigRootAsync } from "./git-operations.js";
 import { redactGitText } from "./redact-git-text.js";
 import {
   evaluateGate,
@@ -78,7 +78,7 @@ export type StartWorktreeInitResult =
 export async function startWorktreeInit(cwd: string, opts: StartWorktreeInitOptions = {}): Promise<StartWorktreeInitResult> {
   const { registry, requestId, skipIfRunning } = opts;
   const redact = (text: unknown) => redactGitText(text, { root: cwd });
-  const configRoot = resolveConfigRoot(cwd);
+  const configRoot = await resolveConfigRootAsync(cwd);
   if (!configRoot) return { status: "no_hook" };
   const hook = readInitHook(configRoot);
   if (!hook) return { status: "no_hook" };

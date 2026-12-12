@@ -150,7 +150,7 @@ describe("SE15 — worktree init failure: hint and stderr redacted after mapping
 describe("SE16 — redaction root is the operation's own checkout, captured at operation time", () => {
   it("worktree op failure: stderr names <worktree>/x.ts → x.ts (not absolute, not proj-wt/x.ts)", async () => {
     const wt = linkedWorktree();
-    vi.spyOn(gitOps, "removeWorktree").mockReturnValue({ ok: false, code: "git_failed", stderr: `fatal: ${wt}/x.ts is locked` } as any);
+    vi.spyOn(gitOps, "removeWorktree").mockResolvedValue({ ok: false, code: "git_failed", stderr: `fatal: ${wt}/x.ts is locked` } as any);
     const res = await post("/api/git/worktree/remove", { cwd: wt });
     expect(res.json().stderr).toBe("fatal: x.ts is locked");
   });
@@ -168,7 +168,7 @@ describe("SE16 — redaction root is the operation's own checkout, captured at o
 
   it("a sibling path that merely shares the root prefix is not relativized", async () => {
     const wt = linkedWorktree();
-    vi.spyOn(gitOps, "removeWorktree").mockReturnValue({ ok: false, code: "git_failed", stderr: `see ${wt}-other/x.ts` } as any);
+    vi.spyOn(gitOps, "removeWorktree").mockResolvedValue({ ok: false, code: "git_failed", stderr: `see ${wt}-other/x.ts` } as any);
     const res = await post("/api/git/worktree/remove", { cwd: wt });
     expect(res.json().stderr).toBe("see <path>");
   });
@@ -217,12 +217,12 @@ describe("SE17 — canary in every failure branch never reaches a response", () 
     },
     {
       name: "head (err.message)",
-      run: async () => (vi.spyOn(gitOps, "readHead").mockImplementation(() => { throw canaryErr(); }), get(`/api/git/head?cwd=${encodeURIComponent(repo)}`)),
+      run: async () => (vi.spyOn(gitOps, "readHeadAsync").mockImplementation(() => { throw canaryErr(); }), get(`/api/git/head?cwd=${encodeURIComponent(repo)}`)),
       code: "git_failed",
     },
     {
       name: "worktrees (err.message)",
-      run: async () => (vi.spyOn(gitOps, "listWorktrees").mockImplementation(() => { throw canaryErr(); }), get(`/api/git/worktrees?cwd=${encodeURIComponent(repo)}`)),
+      run: async () => (vi.spyOn(gitOps, "listWorktreesAsync").mockImplementation(() => { throw canaryErr(); }), get(`/api/git/worktrees?cwd=${encodeURIComponent(repo)}`)),
       code: "git_failed",
     },
     {
@@ -237,7 +237,7 @@ describe("SE17 — canary in every failure branch never reaches a response", () 
     },
     {
       name: "orphan-cleanup (result.message)",
-      run: async () => (vi.spyOn(gitOps, "orphanCleanup").mockReturnValue({ ok: false, error: "fs_failed", message: `m ${CANARY}` }), post("/api/git/worktree/orphan-cleanup", { cwd: repo, path: join(repo, "o") })),
+      run: async () => (vi.spyOn(gitOps, "orphanCleanup").mockResolvedValue({ ok: false, error: "fs_failed", message: `m ${CANARY}` }), post("/api/git/worktree/orphan-cleanup", { cwd: repo, path: join(repo, "o") })),
       code: "fs_failed",
     },
     {
@@ -249,7 +249,7 @@ describe("SE17 — canary in every failure branch never reaches a response", () 
       name: "remove (stderr)",
       run: async () => {
         const wt = linkedWorktree();
-        vi.spyOn(gitOps, "removeWorktree").mockReturnValue({ ok: false, code: "git_failed", stderr: `s ${CANARY}` } as any);
+        vi.spyOn(gitOps, "removeWorktree").mockResolvedValue({ ok: false, code: "git_failed", stderr: `s ${CANARY}` } as any);
         return post("/api/git/worktree/remove", { cwd: wt });
       },
       code: "git_failed",
@@ -258,26 +258,26 @@ describe("SE17 — canary in every failure branch never reaches a response", () 
       name: "remove-batch (stderr)",
       run: async () => {
         const wt = linkedWorktree();
-        vi.spyOn(gitOps, "removeWorktree").mockReturnValue({ ok: false, code: "git_failed", stderr: `s ${CANARY}` } as any);
+        vi.spyOn(gitOps, "removeWorktree").mockResolvedValue({ ok: false, code: "git_failed", stderr: `s ${CANARY}` } as any);
         return post("/api/git/worktree/remove-batch", { items: [{ cwd: wt }] });
       },
       code: "git_failed",
     },
     {
       name: "merge (stderr)",
-      run: async () => (vi.spyOn(gitOps, "mergeWorktree").mockReturnValue({ ok: false, code: "git_failed", stderr: `s ${CANARY}` } as any), post("/api/git/worktree/merge", { cwd: repo })),
+      run: async () => (vi.spyOn(gitOps, "mergeWorktree").mockResolvedValue({ ok: false, code: "git_failed", stderr: `s ${CANARY}` } as any), post("/api/git/worktree/merge", { cwd: repo })),
       code: "git_failed",
     },
     {
       name: "push (stderr)",
-      run: async () => (vi.spyOn(gitOps, "pushBranch").mockReturnValue({ ok: false, code: "git_failed", stderr: `s ${CANARY}` } as any), post("/api/git/worktree/push", { cwd: repo })),
+      run: async () => (vi.spyOn(gitOps, "pushBranch").mockResolvedValue({ ok: false, code: "git_failed", stderr: `s ${CANARY}` } as any), post("/api/git/worktree/push", { cwd: repo })),
       code: "git_failed",
     },
     {
       name: "pr (stderr)",
       run: async () => {
         ghOk();
-        vi.spyOn(gitOps, "createPullRequest").mockReturnValue({ ok: false, code: "git_failed", stderr: `s ${CANARY}` } as any);
+        vi.spyOn(gitOps, "createPullRequest").mockResolvedValue({ ok: false, code: "git_failed", stderr: `s ${CANARY}` } as any);
         return post("/api/git/worktree/pr", { cwd: repo });
       },
       code: "git_failed",
@@ -286,14 +286,14 @@ describe("SE17 — canary in every failure branch never reaches a response", () 
       name: "pull-requests (stderr)",
       run: async () => {
         ghOk();
-        vi.spyOn(gitOps, "listPullRequests").mockReturnValue({ ok: false, code: "git_failed", stderr: `s ${CANARY}` } as any);
+        vi.spyOn(gitOps, "listPullRequests").mockResolvedValue({ ok: false, code: "git_failed", stderr: `s ${CANARY}` } as any);
         return get(`/api/git/pull-requests?cwd=${encodeURIComponent(repo)}`);
       },
       code: "git_failed",
     },
     {
       name: "diff-stat (stderr)",
-      run: async () => (vi.spyOn(gitOps, "worktreeDiffStat").mockReturnValue({ ok: false, code: "git_failed", stderr: `s ${CANARY}` } as any), get(`/api/git/worktree/diff-stat?cwd=${encodeURIComponent(repo)}`)),
+      run: async () => (vi.spyOn(gitOps, "worktreeDiffStat").mockResolvedValue({ ok: false, code: "git_failed", stderr: `s ${CANARY}` } as any), get(`/api/git/worktree/diff-stat?cwd=${encodeURIComponent(repo)}`)),
       code: "git_failed",
     },
   ];

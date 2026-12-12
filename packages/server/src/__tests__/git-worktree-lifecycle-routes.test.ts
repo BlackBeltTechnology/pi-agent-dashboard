@@ -673,7 +673,7 @@ describe("POST /api/git/worktree/remove-batch — cwd admission", () => {
     const repo = makeGitRepo();
     const link = join(tmpDir("adm-b-"), "L");
     symlinkSync(repo, link);
-    const classify = vi.spyOn(sharedGitPlatform, "checkoutRoots");
+    const classify = vi.spyOn(sharedGitPlatform, "checkoutRootsAsync");
     const app = await appWith([repo, link]);
     const res = await batch(app, [{ cwd: repo }, { cwd: link }]);
     expect(res.json().data.results.map((r: { code: string }) => r.code)).toEqual(["is_main_worktree", "is_main_worktree"]);

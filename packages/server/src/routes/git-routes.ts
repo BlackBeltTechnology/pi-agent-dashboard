@@ -11,7 +11,7 @@ import {
   admissionAllows,
   releaseAdmission,
 } from "@blackbelt-technology/pi-dashboard-shared/cwd-guard.js";
-import { checkoutRoots } from "@blackbelt-technology/pi-dashboard-shared/platform/git.js";
+import { checkoutRootsAsync } from "@blackbelt-technology/pi-dashboard-shared/platform/git.js";
 import { getDefaultRegistry } from "@blackbelt-technology/pi-dashboard-shared/tool-registry/index.js";
 import type { ApiResponse } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
@@ -19,6 +19,7 @@ import { getPiTrustMirror } from "../access/pi-trust-mirror-service.js";
 import {
   addWorktree,
   addWorktreeFromPr,
+  assertCheckoutRefs,
   CHECKOUT_ROOTS_TIMEOUT_MS,
   checkoutBranch,
   classifyWorktreeRemoval,
@@ -28,25 +29,25 @@ import {
   getChangedFiles,
   getGitStatus,
   gitInit,
-  isGitRepo,
+  isGitRepoAsync,
   listBranches,
   listPullRequests,
-  listWorktrees,
+  listWorktreesAsync,
   mergeWorktree,
   orphanCleanup,
-  pruneWorktrees,
+  pruneWorktreesAsync,
   pushBranch,
-  readHead,
+  readHeadAsync,
   removeWorktree,
-  resolveConfigRoot,
+  resolveConfigRootAsync,
   stashPop,
   type WorktreeRemovalVerdict,
   worktreeDiffStat,
 } from "../git-worktree/git-operations.js";
-import { buildPrPrompt } from "../git-worktree/pr-prompt.js";
+import { buildPrPromptAsync } from "../git-worktree/pr-prompt.js";
 import { gitErrorText, redactGitText } from "../git-worktree/redact-git-text.js";
 import { INVALID_REF_CODE, InvalidRefError, isMissingArg, isValidRefArg } from "../git-worktree/ref-arg.js";
-import { repoLockKey, withRepoLock } from "../git-worktree/repo-lock.js";
+import { repoLockKeyAsync, withRepoLock } from "../git-worktree/repo-lock.js";
 import { evaluateGateCached, startWorktreeInit } from "../git-worktree/start-worktree-init.js";
 import { hookDefHash, readInitHook } from "../git-worktree/worktree-init.js";
 import type { WorktreeInitRegistry } from "../git-worktree/worktree-init-registry.js";
@@ -317,11 +318,11 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
       }
       const admitted = await admitGitCwd(cwd, reply);
       if (!admitted.ok) return admitted.body;
-      if (!isGitRepo(admitted.cwd)) {
+      if (!(await isGitRepoAsync(admitted.cwd))) {
         return { success: false, code: "not_a_repo", error: "not a git repository" } satisfies ApiResponse;
       }
       try {
-        const data = listBranches(admitted.cwd);
+        const data = await listBranches(admitted.cwd);
         return { success: true, data } satisfies ApiResponse;
       } catch (err: any) {
         return { success: false, code: "list_branches_failed", error: redactErr(err, "failed to list branches", admitted.cwd) } satisfies ApiResponse;
@@ -341,10 +342,14 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
         return { success: false, code: "cwd_and_branch_required", error: "cwd and branch required" } satisfies ApiResponse;
       }
       if (!isValidRefArg(branch)) return invalidRef(reply, "branch");
+      // Several git calls (stash, checkout) of up to 15 s each; and serialized with worktree create /
+      // merge / remove so it cannot switch the main checkout under a merge's `checkout <base>`.
+      disableSocketTimeoutForRequest(request, reply);
       const admitted = await admitGitCwd(cwd, reply);
       if (!admitted.ok) return admitted.body;
       try {
-        const result = checkoutBranch(admitted.cwd, branch, stash ?? false);
+        assertCheckoutRefs(branch); // before the lock key: resolving it spawns git
+        const result = await withRepoLock(await repoLockKeyAsync(admitted.cwd), () => checkoutBranch(admitted.cwd, branch, stash ?? false));
         if (!result.success) {
           reply.code(409);
           return result;
@@ -369,7 +374,7 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
       const admitted = await admitGitCwd(cwd, reply);
       if (!admitted.ok) return admitted.body;
       try {
-        gitInit(admitted.cwd);
+        await gitInit(admitted.cwd);
         return { success: true } satisfies ApiResponse;
       } catch (err: any) {
         return { success: false, code: "git_init_failed", error: redactErr(err, "init failed", admitted.cwd) } satisfies ApiResponse;
@@ -387,10 +392,10 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
     async (request, reply) => {
       const validated = await validateCwd(request.query.cwd, reply);
       if (!validated.ok) return validated.body;
-      if (!isGitRepo(validated.cwd)) {
+      if (!(await isGitRepoAsync(validated.cwd))) {
         return { success: false, code: "not_a_repo", error: "not a git repository" } satisfies ApiResponse;
       }
-      const status = getGitStatus(validated.cwd);
+      const status = await getGitStatus(validated.cwd);
       if (!status) {
         return { success: false, code: "git_failed", error: "failed to read git status" } satisfies ApiResponse;
       }
@@ -405,7 +410,7 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
     async (request, reply) => {
       const validated = await validateCwd(request.query.cwd, reply);
       if (!validated.ok) return validated.body;
-      if (!isGitRepo(validated.cwd)) {
+      if (!(await isGitRepoAsync(validated.cwd))) {
         return { success: false, code: "not_a_repo", error: "not a git repository" } satisfies ApiResponse;
       }
       try {
@@ -435,7 +440,7 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
         const result = await commitFiles({ cwd: validated.cwd, message, files });
         // Broadcast fresh status to sessions sharing this cwd.
         if (sessionManager && browserGateway) {
-          const fresh = getGitStatus(validated.cwd);
+          const fresh = await getGitStatus(validated.cwd);
           if (fresh) {
             for (const s of sessionManager.listAll()) {
               if (safeRealpathSync(s.cwd) === validated.cwd) {
@@ -508,11 +513,11 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
     async (request, reply) => {
       const validated = await validateCwd(request.query.cwd, reply);
       if (!validated.ok) return validated.body;
-      if (!isGitRepo(validated.cwd)) {
+      if (!(await isGitRepoAsync(validated.cwd))) {
         return { success: false, code: "not_a_repo", error: "not a git repository" } satisfies ApiResponse;
       }
       try {
-        const head = readHead(validated.cwd);
+        const head = await readHeadAsync(validated.cwd);
         return { success: true, data: head } satisfies ApiResponse;
       } catch (err: any) {
         return { success: false, code: "git_failed", error: redactErr(err, "failed to read HEAD", validated.cwd) } satisfies ApiResponse;
@@ -526,11 +531,11 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
     async (request, reply) => {
       const validated = await validateCwd(request.query.cwd, reply);
       if (!validated.ok) return validated.body;
-      if (!isGitRepo(validated.cwd)) {
+      if (!(await isGitRepoAsync(validated.cwd))) {
         return { success: false, code: "not_a_repo", error: "not a git repository" } satisfies ApiResponse;
       }
       try {
-        const worktrees = listWorktrees(validated.cwd);
+        const worktrees = await listWorktreesAsync(validated.cwd);
         return { success: true, data: { worktrees } } satisfies ApiResponse;
       } catch (err: any) {
         return { success: false, code: "git_failed", error: redactErr(err, "failed to list worktrees", validated.cwd) } satisfies ApiResponse;
@@ -557,7 +562,7 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
       // Config root without a git assumption: a non-git dir with
       // `.pi/settings.json` resolves to itself so its declared hook is read.
       // See change: support-non-git-init-hook.
-      const configRoot = resolveConfigRoot(validated.cwd);
+      const configRoot = await resolveConfigRootAsync(validated.cwd);
       // Per-artifact checklist (change: add-folder-action-banner). Computed on
       // every branch; `undefined` (probe threw) omits the field to fail open.
       const checklist = buildSetupChecklist(configRoot);
@@ -619,7 +624,7 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
       // Config root without a git assumption; a `null` root means an
       // unconfigured non-git dir — reuse the existing no-hook envelope, not
       // `not_a_repo`. See change: support-non-git-init-hook.
-      const configRoot = resolveConfigRoot(validated.cwd);
+      const configRoot = await resolveConfigRootAsync(validated.cwd);
       if (!configRoot) {
         return { success: true, data: { ran: false, skippedReason: "no_hook" } } satisfies ApiResponse;
       }
@@ -723,7 +728,7 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
         path: typeof body.path === "string" && body.path.length > 0 ? body.path : undefined,
         force: body.force === true,
       };
-      const result = await withRepoLock(repoLockKey(validated.cwd), () => addWorktree(addArgs));
+      const result = await withRepoLock(await repoLockKeyAsync(validated.cwd), () => addWorktree(addArgs));
       if (!result.ok) {
         const httpStatus =
           result.error === "branch_in_use" || result.error === "branch_exists" || result.error === "path_exists"
@@ -768,7 +773,7 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
         return { success: false, code: "cwd_invalid", error: "path required" } satisfies ApiResponse;
       }
       const orphanPath = body.path;
-      const result = await withRepoLock(repoLockKey(validated.cwd), () => orphanCleanup({ cwd: validated.cwd, path: orphanPath }));
+      const result = await withRepoLock(await repoLockKeyAsync(validated.cwd), () => orphanCleanup({ cwd: validated.cwd, path: orphanPath }));
       if (!result.ok) {
         // 409 for state conflicts the client surfaces inline (registered
         // worktree, looks-like-worktree, size/file caps); 400 for input
@@ -804,11 +809,11 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
    * with `main_checkout_unresolved` — a truthful reason, not the false "this
    * is the main worktree".
    */
-  function classifyRemoval(cwd: string): {
+  async function classifyRemoval(cwd: string): Promise<{
     verdict: WorktreeRemovalVerdict;
     mainPath?: string;
-  } {
-    const roots = checkoutRoots({ cwd, timeout: CHECKOUT_ROOTS_TIMEOUT_MS });
+  }> {
+    const roots = await checkoutRootsAsync({ cwd, timeout: CHECKOUT_ROOTS_TIMEOUT_MS });
     const verdict = classifyWorktreeRemoval(roots);
     return verdict === "removable" && roots?.mainCheckout ? { verdict, mainPath: roots.mainCheckout } : { verdict };
   }
@@ -838,8 +843,8 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
       if (!validated.ok) return validated.body;
       // Removing the main worktree — or one whose main checkout cannot be
       // resolved — is a clean rejection, not a 500 from git (D3).
-      return withRepoLock(repoLockKey(validated.cwd), async () => {
-        const { verdict, mainPath } = classifyRemoval(validated.cwd);
+      return withRepoLock(await repoLockKeyAsync(validated.cwd), async () => {
+        const { verdict, mainPath } = await classifyRemoval(validated.cwd);
         if (verdict !== "removable") {
           reply.code(400);
           return {
@@ -862,7 +867,7 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
             } satisfies ApiResponse;
           }
         }
-        const result = removeWorktree({ cwd: validated.cwd, force, deleteBranch, mainPath });
+        const result = await removeWorktree({ cwd: validated.cwd, force, deleteBranch, mainPath });
         // Trace every call so failed clicks leave a breadcrumb in
         // ~/.pi/dashboard/server.log (the request itself is not
         // otherwise logged by fastify in default config).
@@ -981,10 +986,10 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
         // check sessions, remove, release. Never two locks held at once, so
         // concurrent batches over [A,B] and [B,A] cannot deadlock.
         for (const { index, cwd, item } of admitted) {
-          results[index] = await withRepoLock(repoLockKey(cwd), async (): Promise<Record<string, unknown>> => {
+          results[index] = await withRepoLock(await repoLockKeyAsync(cwd), async (): Promise<Record<string, unknown>> => {
             let classification = classificationMemo.get(cwd);
             if (!classification) {
-              classification = classifyRemoval(cwd);
+              classification = await classifyRemoval(cwd);
               classificationMemo.set(cwd, classification);
             }
             const { verdict, mainPath } = classification;
@@ -1002,7 +1007,7 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
                 return { cwd, ok: false, code: "active_sessions", sessionIds: activeIds };
               }
             }
-            const result = removeWorktree({
+            const result = await removeWorktree({
               cwd,
               force,
               deleteBranch: item.deleteBranch === true,
@@ -1029,7 +1034,7 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
       disableSocketTimeoutForRequest(request, reply);
       const validated = await validateCwd((request.body ?? {}).cwd, reply);
       if (!validated.ok) return validated.body;
-      const result = await withRepoLock(repoLockKey(validated.cwd), () => pruneWorktrees(validated.cwd));
+      const result = await withRepoLock(await repoLockKeyAsync(validated.cwd), () => pruneWorktreesAsync(validated.cwd));
       if (!result.ok) {
         reply.code(result.code === "not_a_worktree" ? 400 : 500);
         return { success: false, code: result.code, error: result.code } satisfies ApiResponse;
@@ -1049,7 +1054,7 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
       const baseHint = sessionManager
         ? sessionManager.listAll().find((s) => s.cwd === validated.cwd)?.gitWorktreeBase
         : undefined;
-      const result = await withRepoLock(repoLockKey(validated.cwd), () =>
+      const result = await withRepoLock(await repoLockKeyAsync(validated.cwd), () =>
         mergeWorktree({
           cwd: validated.cwd,
           baseHint,
@@ -1078,10 +1083,11 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
     "/api/git/worktree/push",
     { preHandler: networkGuard },
     async (request, reply) => {
+      disableSocketTimeoutForRequest(request, reply);
       const body = request.body ?? {};
       const validated = await validateCwd(body.cwd, reply);
       if (!validated.ok) return validated.body;
-      const result = pushBranch({
+      const result = await pushBranch({
         cwd: validated.cwd,
         setUpstream: body.setUpstream !== false,
       });
@@ -1107,6 +1113,7 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
     "/api/git/worktree/pr",
     { preHandler: networkGuard },
     async (request, reply) => {
+      disableSocketTimeoutForRequest(request, reply);
       const body = request.body ?? {};
       const validated = await validateCwd(body.cwd, reply);
       if (!validated.ok) return validated.body;
@@ -1122,7 +1129,7 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
       const baseHint = sessionManager
         ? sessionManager.listAll().find((s) => s.cwd === validated.cwd)?.gitWorktreeBase
         : undefined;
-      const result = createPullRequest({
+      const result = await createPullRequest({
         cwd: validated.cwd,
         ghPath: ghResolved.path,
         title: body.title,
@@ -1168,7 +1175,7 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
       const baseHint = sessionManager
         ? sessionManager.listAll().find((s) => s.cwd === validated.cwd)?.gitWorktreeBase
         : undefined;
-      const built = buildPrPrompt({ cwd: validated.cwd, baseHint });
+      const built = await buildPrPromptAsync({ cwd: validated.cwd, baseHint });
       if (!built.ok || !built.data) {
         return built.ok === false && built.code === "nothing_to_summarize"
           ? unavailable("nothing_to_summarize", "nothing-to-summarize")
@@ -1209,6 +1216,7 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
     "/api/git/pull-requests",
     { preHandler: networkGuard },
     async (request, reply) => {
+      disableSocketTimeoutForRequest(request, reply);
       const validated = await validateCwd(request.query.cwd, reply);
       if (!validated.ok) return validated.body;
       const ghResolved = getDefaultRegistry().resolve("gh");
@@ -1216,7 +1224,7 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
         reply.code(400);
         return { success: false, code: "gh_not_found", error: "gh_not_found" } satisfies ApiResponse;
       }
-      const result = listPullRequests({ cwd: validated.cwd, ghPath: ghResolved.path });
+      const result = await listPullRequests({ cwd: validated.cwd, ghPath: ghResolved.path });
       if (!result.ok) {
         const status =
           result.code === "gh_not_authed" ? 401
@@ -1250,7 +1258,7 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
         return { success: false, code: "cwd_invalid", error: "prNumber required (positive integer)" } satisfies ApiResponse;
       }
       const pathArg = isValidRefArg(body.path) ? body.path : undefined;
-      const result = await withRepoLock(repoLockKey(validated.cwd), () =>
+      const result = await withRepoLock(await repoLockKeyAsync(validated.cwd), () =>
         addWorktreeFromPr({
           cwd: validated.cwd,
           prNumber: body.prNumber as number,
@@ -1289,7 +1297,7 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
       const baseHint = sessionManager
         ? sessionManager.listAll().find((s) => s.cwd === validated.cwd)?.gitWorktreeBase
         : undefined;
-      const result = worktreeDiffStat({ cwd: validated.cwd, baseHint });
+      const result = await worktreeDiffStat({ cwd: validated.cwd, baseHint });
       if (!result.ok) {
         const status = result.code === "base_not_found" || result.code === "not_a_worktree" ? 400 : 500;
         reply.code(status);
@@ -1313,10 +1321,11 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
         reply.code(400);
         return { success: false, code: "cwd_required", error: "cwd required" } satisfies ApiResponse;
       }
+      disableSocketTimeoutForRequest(request, reply);
       const admitted = await admitGitCwd(cwd, reply);
       if (!admitted.ok) return admitted.body;
       try {
-        const result = stashPop(admitted.cwd);
+        const result = await withRepoLock(await repoLockKeyAsync(admitted.cwd), () => stashPop(admitted.cwd));
         return { success: true, data: result } satisfies ApiResponse;
       } catch (err: any) {
         return { success: false, code: "stash_pop_failed", error: redactErr(err, "stash pop failed", admitted.cwd) } satisfies ApiResponse;
