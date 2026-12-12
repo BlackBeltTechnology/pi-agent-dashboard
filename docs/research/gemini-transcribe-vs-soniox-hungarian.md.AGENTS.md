@@ -1,0 +1,3 @@
+# research/gemini-transcribe-vs-soniox-hungarian.md — index
+
+Measurement spike (2026-12-11). `gemini-transcribe-1` + `gemini-transcribe-live-1` vs Soniox `stt-async-v6` + `stt-rt-v6` on Hungarian meeting clips (3 × 10 min, no ground truth → agreement metrics). Batch: text ~tie (83% word / 90% char agreement), Gemini better diarization (96.6% vs 86.1% on 4-spk) but ≤15-min cap. Live: Gemini finalises only at VAD end-of-speech → p50 final 9–25 s vs Soniox 3.5–4.3 s, lost ~14% words on continuous talk; no diarization/timestamps. Verdict: keep Soniox default. API notes for Interactions + Live WS + Soniox rt WS. Scripts in `research/gemini-transcribe-vs-soniox-hungarian/` (`compare.ts`, `live.ts`); no meeting data committed. No impl.
