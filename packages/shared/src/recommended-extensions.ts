@@ -689,6 +689,76 @@ export const RECOMMENDED_EXTENSIONS: readonly RecommendedExtension[] = [
 		],
 	},
 	{
+		id: "@blackbelt-technology/pi-dashboard-codegraph-extension",
+		source: "npm:@blackbelt-technology/pi-dashboard-codegraph-extension",
+		displayName: "pi-dashboard-codegraph-extension",
+		fallbackDescription:
+			"Pi-side half of the codegraph plugin: registers the codegraph_explore " +
+			"tool (code-structure / who-calls / blast-radius via the local CodeGraph " +
+			"CLI), a lazy background cold-start init and a debounced source-write " +
+			"sync hook. No-op when the codegraph binary is absent.",
+		status: "optional",
+		unlocks: [
+			"codegraph_explore tool (symbol graph, callers/callees, blast radius)",
+		],
+	},
+	{
+		id: "@blackbelt-technology/pi-dashboard-context-manager",
+		source: "npm:@blackbelt-technology/pi-dashboard-context-manager",
+		displayName: "pi-dashboard-context-manager",
+		fallbackDescription:
+			"Context manager kernel: a flag-gated pi extension that owns the hook " +
+			"chassis, the shared registry and the pinned system-prompt block for " +
+			"dashboard context extensions.",
+		status: "optional",
+		unlocks: [
+			"Shared hook chassis + pinned system-prompt block for context extensions",
+		],
+	},
+	{
+		id: "@blackbelt-technology/pi-dashboard-omni-embed",
+		source: "npm:@blackbelt-technology/pi-dashboard-omni-embed",
+		displayName: "pi-dashboard-omni-embed",
+		fallbackDescription:
+			"Local omni-modal embedding sidecar for the dashboard knowledge base: a " +
+			"uv-managed Python service (loopback, bearer token) serving " +
+			"Ovis-Omni-Embedding-3B vectors. Exposes the pi-omni-embed CLI. Uses uv " +
+			"and ffmpeg.",
+		status: "optional",
+		unlocks: [
+			"pi-omni-embed CLI (serve, pull, validate, doctor)",
+			"Omni-modal (audio/video/image) embeddings for the knowledge base",
+		],
+	},
+	{
+		id: "@blackbelt-technology/pi-dashboard-openspec-pipeline",
+		source: "npm:@blackbelt-technology/pi-dashboard-openspec-pipeline",
+		displayName: "pi-dashboard-openspec-pipeline",
+		fallbackDescription:
+			"Portable OpenSpec pipeline: plan-proposal, ship-it and ship-change " +
+			"orchestrator skills driven by .pi/openspec-pipeline.json, a setup " +
+			"wizard and the openspec-pipeline CLI. Works in worktree, branch or " +
+			"in-place isolation, with or without the dashboard.",
+		status: "optional",
+		unlocks: [
+			"plan-proposal / ship-it / ship-change / setup-openspec-pipeline skills",
+			"openspec-pipeline CLI",
+		],
+	},
+	{
+		id: "@blackbelt-technology/pi-dashboard-skap",
+		source: "npm:@blackbelt-technology/pi-dashboard-skap",
+		displayName: "pi-dashboard-skap",
+		fallbackDescription:
+			"Code-first game assets with the skap CLI: three.js *.asset.js, PNG " +
+			"preview renders, triangle budget checks, GLB/STL/module export and " +
+			"hand-off to Blender.",
+		status: "optional",
+		unlocks: [
+			"skap skill (code-first game assets, GLB/STL export)",
+		],
+	},
+	{
 		// Pi-side half (obs-studio skill + pi-obs CLI) of the bundled obs-studio
 		// dashboard plugin; Electron ships the plugin, pi needs the package.
 		id: "@blackbelt-technology/pi-dashboard-obs-studio-plugin",
