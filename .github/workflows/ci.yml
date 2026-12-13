@@ -308,11 +308,6 @@ jobs:
       # budget tests need (they return early without it — see the assertion).
       - if: steps.shard.outputs.empty != 'true'
         run: pnpm install --frozen-lockfile
-      # deck3d browser rows (mermaid harvest, check, snapshot) are opt-in behind
-      # `describe.skipIf(!chromiumAvailable())`. Install chromium so they run.
-      - name: Install chromium (deck3d browser tests)
-        if: steps.shard.outputs.empty != 'true'
-        run: npx playwright install chromium --with-deps
       - name: Assert the built client exists (bundle-budget tests need it)
         if: steps.shard.outputs.empty != 'true'
         run: test -f packages/client/dist/index.html || { echo "::error::packages/client/dist/index.html missing — bundle-budget tests would pass vacuously"; exit 1; }
@@ -340,7 +335,13 @@ jobs:
           UNENUMERATED=${{ steps.shard.outputs.enumerated != 'true' }}
           if [ "$UNENUMERATED" = "true" ] || grep -qE '/pytest-[^/]*\.test\.ts$' assigned.txt; then echo "pytest=true" >> "$GITHUB_OUTPUT"; fi
           if [ "$UNENUMERATED" = "true" ] || grep -q '^packages/blender/' assigned.txt; then echo "blender=true" >> "$GITHUB_OUTPUT"; fi
+          if [ "$UNENUMERATED" = "true" ] || grep -qE '^packages/(deck3d|mockup-loop|browser-plugin|docs-site|welcome)/' assigned.txt; then echo "chromium=true" >> "$GITHUB_OUTPUT"; fi
           node -e "const path=require('path'),os=require('os');require('fs').appendFileSync(process.env.GITHUB_OUTPUT,'uv_cache='+path.join(os.tmpdir(),'pi-uv-cache')+'\n')"
+      # deck3d browser rows (mermaid harvest, check, snapshot) are opt-in behind
+      # `describe.skipIf(!chromiumAvailable())`. Install chromium only on shards that need it.
+      - name: Install chromium (deck3d browser tests)
+        if: steps.pool.outputs.chromium == 'true'
+        run: npx playwright install chromium --with-deps
       - if: steps.pool.outputs.pytest == 'true'
         uses: astral-sh/setup-uv@v6
       - name: Install ffmpeg (pytest wrappers)

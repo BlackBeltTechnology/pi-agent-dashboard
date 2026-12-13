@@ -41,7 +41,7 @@ export const FALLBACK_OS_POOL_PACKAGES = ["packages/blender"];
 const TEST_FILE_RE = /\.test\.(?:ts|tsx|mts|js|mjs)$/;
 
 function parseArgs(argv) {
-  const args = { full: false, includeSlowTier: false, mergeBase: false, head: "HEAD", out: "selection.json", cwd: process.cwd() };
+  const args = { full: false, includeSlowTier: false, mergeBase: false, head: "HEAD", out: "selection.json", cwd: process.cwd(), shards: SHARD_COUNT };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--full") args.full = true;
@@ -52,6 +52,11 @@ function parseArgs(argv) {
     else if (a === "--out") args.out = argv[++i];
     else if (a === "--reason") args.reason = argv[++i];
     else if (a === "--cwd") args.cwd = path.resolve(argv[++i]);
+    else if (a === "--shards") {
+      const n = Number(argv[++i]);
+      if (!Number.isInteger(n) || n < 1) throw new Error(`--shards must be a positive integer, got ${argv[i]}`);
+      args.shards = n;
+    }
     else throw new Error(`unknown argument ${a}`);
   }
   return args;
@@ -139,15 +144,15 @@ export function scanBudgetFiles(root = process.cwd()) {
 }
 
 /** Selection for when nothing could be enumerated: the workflow shards everything itself. */
-export function unenumeratedFull(reason, root = process.cwd(), dataDir = process.env.SELECT_AFFECTED_DATA_DIR || DATA_DIR) {
+export function unenumeratedFull(reason, root = process.cwd(), dataDir = process.env.SELECT_AFFECTED_DATA_DIR || DATA_DIR, shardCount = SHARD_COUNT) {
   return {
     mode: "full",
     reason,
     enumerated: false,
     changed: [],
     selected: {},
-    shards: Array.from({ length: SHARD_COUNT }, () => []),
-    shardLoads: Array(SHARD_COUNT).fill(0),
+    shards: Array.from({ length: shardCount }, () => []),
+    shardLoads: Array(shardCount).fill(0),
     realProcess: [],
     ciScenarios: true,
     ciScenariosFiles: scanGatedFiles(root),
@@ -277,6 +282,7 @@ export async function main(argv = process.argv.slice(2)) {
         index,
         data,
         timings: readJson(path.join(dataDir, "timings.json"), {}),
+        shardCount: args.shards,
         budgetFiles: scanBudgetFiles(args.cwd),
       });
       // Unreadable data never empties the OS pool: fill it from the filename scan.
@@ -288,7 +294,7 @@ export async function main(argv = process.argv.slice(2)) {
       selection.base = base;
       selection.graphMs = index.ms;
     } catch (e) {
-      selection = unenumeratedFull(`selector error: ${String(e?.message ?? e).split("\n")[0]}`, args.cwd);
+      selection = unenumeratedFull(`selector error: ${String(e?.message ?? e).split("\n")[0]}`, args.cwd, undefined, args.shards);
     }
   }
   fs.writeFileSync(path.resolve(args.cwd, args.out), `${JSON.stringify(selection, null, 1)}\n`);

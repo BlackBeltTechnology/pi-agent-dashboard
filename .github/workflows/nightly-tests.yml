@@ -48,7 +48,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Select the full suite
         id: select
-        run: node scripts/select-affected-tests.mjs --full --include-slow-tier --reason "nightly ${{ github.event_name }}" --out selection.json
+        run: node scripts/select-affected-tests.mjs --full --include-slow-tier --shards 8 --reason "nightly ${{ github.event_name }}" --out selection.json
       - name: Upload test selection
         if: always()
         uses: actions/upload-artifact@v4
@@ -66,7 +66,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -86,16 +86,12 @@ jobs:
       # budget tests need (they return early without it — see the assertion).
       - if: steps.shard.outputs.empty != 'true'
         run: pnpm install --frozen-lockfile
-      # deck3d browser rows self-skip without chromium.
-      - name: Install chromium
-        if: steps.shard.outputs.empty != 'true'
-        run: npx playwright install chromium --with-deps
       - name: Assert the built client exists (bundle-budget tests need it)
         if: steps.shard.outputs.empty != 'true'
         run: test -f packages/client/dist/index.html || { echo "::error::packages/client/dist/index.html missing — bundle-budget tests would pass vacuously"; exit 1; }
       # Pooled satellites, same gating as ci.yml `unit` (change: pool-satellite-ci-jobs, D3/D7): the Python toolchain only when this shard runs a
-      # `pytest-*.test.ts` wrapper, the Blender runtime cache only when it runs a `packages/blender/` test, both
-      # whenever the selection is unenumerated (the `--shard` fallback may run anything).
+      # `pytest-*.test.ts` wrapper, the Blender runtime cache only when it runs a `packages/blender/` test, Chromium only when it runs a
+      # browser-driving package test, all whenever the selection is unenumerated (the `--shard` fallback may run anything).
       - name: Which pooled toolchains does this shard need?
         id: pool
         if: steps.shard.outputs.empty != 'true'
@@ -103,7 +99,12 @@ jobs:
           UNENUMERATED=${{ steps.shard.outputs.enumerated != 'true' }}
           if [ "$UNENUMERATED" = "true" ] || grep -qE '/pytest-[^/]*\.test\.ts$' assigned.txt; then echo "pytest=true" >> "$GITHUB_OUTPUT"; fi
           if [ "$UNENUMERATED" = "true" ] || grep -q '^packages/blender/' assigned.txt; then echo "blender=true" >> "$GITHUB_OUTPUT"; fi
+          if [ "$UNENUMERATED" = "true" ] || grep -qE '^packages/(deck3d|mockup-loop|browser-plugin|docs-site|welcome)/' assigned.txt; then echo "chromium=true" >> "$GITHUB_OUTPUT"; fi
           node -e "const path=require('path'),os=require('os');require('fs').appendFileSync(process.env.GITHUB_OUTPUT,'uv_cache='+path.join(os.tmpdir(),'pi-uv-cache')+'\n')"
+      # deck3d / browser-driving rows self-skip without chromium; install only on shards that need it.
+      - name: Install chromium
+        if: steps.pool.outputs.chromium == 'true'
+        run: npx playwright install chromium --with-deps
       - if: steps.pool.outputs.pytest == 'true'
         uses: astral-sh/setup-uv@v6
       - name: Install ffmpeg (pytest wrappers)
@@ -146,7 +147,7 @@ jobs:
             mapfile -t FILES < assigned.txt
             pnpm run test:parallel "${FILES[@]}"
           else
-            pnpm run test:parallel --shard=${{ matrix.shard }}/4
+            pnpm run test:parallel --shard=${{ matrix.shard }}/8
           fi
       - name: Verify every assigned file executed
         if: steps.shard.outputs.empty != 'true'
