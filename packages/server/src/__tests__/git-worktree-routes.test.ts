@@ -7,7 +7,7 @@
  */
 
 import { execSync } from "node:child_process";
-import fs, { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import fs, { cpSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { isAdmissionLive } from "@blackbelt-technology/pi-dashboard-shared/cwd-guard.js";
@@ -38,14 +38,24 @@ function git(cmd: string, cwd: string) {
   execSync(`git ${cmd}`, { cwd, stdio: ["pipe", "pipe", "pipe"] });
 }
 
+let _templateRepo: string | undefined;
+afterAll(() => {
+  if (_templateRepo) rmSync(_templateRepo, { recursive: true, force: true });
+});
+
 function makeRepo(): string {
+  if (!_templateRepo) {
+    const tpl = realpathSync(mkdtempSync(join(tmpdir(), "git-wt-routes-tpl-")));
+    git("-c init.defaultBranch=main init", tpl);
+    git("config user.email test@test.com", tpl);
+    git("config user.name Test", tpl);
+    writeFileSync(join(tpl, "README.md"), "init");
+    git("add .", tpl);
+    git("commit -m init", tpl);
+    _templateRepo = tpl;
+  }
   const dir = known(realpathSync(mkdtempSync(join(tmpdir(), "git-wt-routes-"))));
-  git("-c init.defaultBranch=main init", dir);
-  git("config user.email test@test.com", dir);
-  git("config user.name Test", dir);
-  writeFileSync(join(dir, "README.md"), "init");
-  git("add .", dir);
-  git("commit -m init", dir);
+  cpSync(_templateRepo, dir, { recursive: true });
   return dir;
 }
 

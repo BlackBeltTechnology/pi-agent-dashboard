@@ -10,7 +10,7 @@
  */
 
 import { execSync } from "node:child_process";
-import nodeFs, { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import nodeFs, { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -27,17 +27,27 @@ function git(cmd: string, cwd: string): string {
   return execSync(`git ${cmd}`, { cwd, stdio: ["pipe", "pipe", "pipe"], encoding: "utf-8" }).trim();
 }
 
+let _templateRepo: string | undefined;
+afterAll(() => {
+  if (_templateRepo) rmSync(_templateRepo, { recursive: true, force: true });
+});
+
 function makeRepo(): string {
   // realpathSync to dereference `/tmp` → `/private/tmp` on macOS so paths
   // returned by `git rev-parse --git-common-dir` (which itself realpaths)
   // match what the test expects to compare against.
+  if (!_templateRepo) {
+    const tpl = realpathSync(mkdtempSync(join(tmpdir(), "git-wt-test-tpl-")));
+    git("-c init.defaultBranch=main init", tpl);
+    git("config user.email test@test.com", tpl);
+    git("config user.name Test", tpl);
+    writeFileSync(join(tpl, "README.md"), "init");
+    git("add .", tpl);
+    git("commit -m init", tpl);
+    _templateRepo = tpl;
+  }
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "git-wt-test-")));
-  git("-c init.defaultBranch=main init", dir);
-  git("config user.email test@test.com", dir);
-  git("config user.name Test", dir);
-  writeFileSync(join(dir, "README.md"), "init");
-  git("add .", dir);
-  git("commit -m init", dir);
+  cpSync(_templateRepo, dir, { recursive: true });
   return dir;
 }
 
