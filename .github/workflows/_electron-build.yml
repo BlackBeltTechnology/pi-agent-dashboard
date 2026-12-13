@@ -559,7 +559,9 @@ jobs:
         run: |
           set -euo pipefail
           # Secret not provided (PR/dev build) → leave unsigned.
-          [ -n "${CSC_LINK:-}" ] || { echo "No CSC_LINK; skipping signing keychain"; exit 0; }
+          if [ -z "${CSC_LINK:-}" ] || [ -z "${CSC_KEY_PASSWORD:-}" ]; then
+            echo "No CSC_LINK/CSC_KEY_PASSWORD; skipping signing keychain"; exit 0
+          fi
           KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
           KEYCHAIN_PW=$(uuidgen)
           echo "$CSC_LINK" | base64 --decode > "$RUNNER_TEMP/cert.p12"
@@ -655,6 +657,11 @@ jobs:
               NOTARY_ARGS=(--apple-id "$APPLE_ID" --password "$APPLE_ID_PASSWORD" --team-id "$APPLE_TEAM_ID")
             fi
             if [ ${#NOTARY_ARGS[@]} -gt 0 ]; then
+              # Preflight BEFORE the slow notarytool submit: merge-latest-yml.py
+              # --refresh needs PyYAML, which macOS runner images may lack.
+              python3 -c 'import yaml' 2>/dev/null \
+                || python3 -m pip install --quiet --break-system-packages pyyaml
+              python3 -c 'import yaml'
               DMG=$(find out/make -maxdepth 2 -name '*.dmg' | head -1)
               [ -n "$DMG" ] || { echo "::error::DMG not found under out/make/"; exit 1; }
               codesign --force --sign "$APPLE_IDENTITY" --timestamp "$DMG"

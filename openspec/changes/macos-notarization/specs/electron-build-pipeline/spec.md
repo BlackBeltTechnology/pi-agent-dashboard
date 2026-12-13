@@ -33,7 +33,7 @@ The publish pipeline SHALL import the Developer-ID Application certificate from 
 - **GIVEN** the workflow triggers on a pre-release tag (e.g. `v1.2.3-rc.1`)
 - **WHEN** a signing secret is unset
 - **THEN** the workflow SHALL emit a `::warning::` and SHALL produce an unsigned DMG
-- **AND** the draft release SHALL mark that DMG as not-update-eligible
+- **AND** the unsigned DMG SHALL stay isolated from stable users by channel (prerelease tags are hidden from the stable updater)
 
 #### Scenario: Temporary keychain is discarded
 

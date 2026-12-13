@@ -16,7 +16,7 @@ Usage:
       Re-hash <file> (size + base64 sha512) into its files[] entry (matched by
       basename) and, when the root `path` names it, the root sha512. For an
       installer mutated after electron-builder wrote the yml (DMG codesign +
-      staple). See change: macos-notarization.
+      staple). Blockmaps are NOT refreshed (unused by MacUpdater, skipped by --verify). See change: macos-notarization.
   merge-latest-yml.py --verify <yml> --version <v> [--platform win|mac] <dir> [<dir> ...]
       Exit 1 (one `::error::` line per problem). `--platform` defaults to win.
       win: the merged `latest.yml` lists exactly the `PI-Dashboard-Setup-*.exe`
@@ -343,8 +343,14 @@ def main_refresh(args):
     if not os.path.isfile(file_path):
         print(f"::error::{file_path}: no such file")
         return 1
+    if not os.path.isfile(yml_path):
+        print(f"::error::{yml_path}: no such file")
+        return 1
     with open(yml_path) as fh:
         doc = yaml.safe_load(fh)
+    if not isinstance(doc, dict):
+        print(f"::error::{yml_path}: not a YAML mapping")
+        return 1
     entries = [fe for fe in (doc.get("files") or []) if isinstance(fe, dict) and fe.get("url") == name]
     if len(entries) != 1:
         print(f"::error::{yml_path}: expected exactly one files[] entry for {name}, found {len(entries)}")
