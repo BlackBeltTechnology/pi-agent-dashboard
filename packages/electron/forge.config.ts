@@ -10,6 +10,24 @@ import { createAfterCopyExtraResources } from "./scripts/relativize-extra-resour
 // fileURLToPath handles Windows drive-letter paths correctly (new URL().pathname gives /C:/... which is invalid)
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
+/**
+ * notarytool credentials from env. API key wins over Apple ID. Returns
+ * undefined when none are set (sign only, no notarisation).
+ */
+function notarizeCredentials() {
+  const { APPLE_API_KEY, APPLE_API_KEY_ID, APPLE_API_ISSUER, APPLE_ID, APPLE_ID_PASSWORD, APPLE_TEAM_ID } =
+    process.env;
+  if (APPLE_API_KEY && APPLE_API_KEY_ID && APPLE_API_ISSUER) {
+    return { appleApiKey: APPLE_API_KEY, appleApiKeyId: APPLE_API_KEY_ID, appleApiIssuer: APPLE_API_ISSUER };
+  }
+  if (APPLE_ID && APPLE_ID_PASSWORD && APPLE_TEAM_ID) {
+    return { appleId: APPLE_ID, appleIdPassword: APPLE_ID_PASSWORD, teamId: APPLE_TEAM_ID };
+  }
+  return undefined;
+}
+
+const notarize = notarizeCredentials();
+
 // Only include bundled Node.js if it exists (CI downloads it; local builds skip it)
 const bundledNodePath = path.resolve(__dirname, "resources/node");
 const extraResource = fs.existsSync(bundledNodePath) ? [bundledNodePath] : [];
@@ -148,12 +166,22 @@ const config: ForgeConfig = {
       // ship as regular npm deps of the bundled server tree at
       // resources/server/node_modules/; no runtime cache extraction.
     ],
-    // macOS signing + notarisation are owned by the `macos-notarization`
-    // change (split per fix-electron-auto-update-pipeline D4). That change
-    // re-adds osxSign/osxNotarize here with the CI keychain wiring and the
-    // current @electron/osx-sign option shape. The previous inline block was
-    // dead (no APPLE_IDENTITY set in any workflow) and broke `tsc` after a
-    // dependency bump, so it is removed here rather than carried broken.
+    // macOS signing + notarisation (change: macos-notarization). Gated on
+    // APPLE_IDENTITY so local/PR builds without a cert stay unsigned.
+    // Credentials for notarytool: App Store Connect API key (preferred) OR
+    // Apple ID + app-specific password.
+    ...(process.env.APPLE_IDENTITY
+      ? {
+          osxSign: {
+            identity: process.env.APPLE_IDENTITY,
+            optionsForFile: () => ({
+              hardenedRuntime: true,
+              entitlements: path.resolve(__dirname, "entitlements.plist"),
+            }),
+          },
+          ...(notarize ? { osxNotarize: notarize } : {}),
+        }
+      : {}),
   },
   makers: [
     // macOS DMG + Linux AppImage are produced by electron-builder (config:
