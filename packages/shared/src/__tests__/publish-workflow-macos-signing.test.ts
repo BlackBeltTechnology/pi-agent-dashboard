@@ -55,7 +55,7 @@ describe("macOS signing contract", () => {
       pos("electron-forge package"),
       pos("electron-builder --mac"),
       pos("stapler staple"),
-      pos("merge-latest-yml.py --refresh"),
+      run.lastIndexOf("merge-latest-yml.py --refresh"),
       run.lastIndexOf("codesign --verify --deep --strict --verbose=2"),
     ];
     expect(order.every((p) => p > -1)).toBe(true);
