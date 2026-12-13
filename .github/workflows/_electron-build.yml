@@ -94,6 +94,31 @@ on:
         type: boolean
         required: false
         default: false
+    # macOS signing + notarisation (change: macos-notarization). All optional:
+    # without them the macOS legs build unsigned. Notarisation uses the ASC API
+    # key (preferred) OR Apple ID + app-specific password.
+    secrets:
+      CSC_LINK:
+        description: base64 of the Developer ID Application .p12
+        required: false
+      CSC_KEY_PASSWORD:
+        required: false
+      APPLE_IDENTITY:
+        description: "Cert common name (Developer ID Application, TEAMID)"
+        required: false
+      APPLE_API_KEY_P8:
+        description: Contents of the App Store Connect AuthKey_XXXX.p8
+        required: false
+      APPLE_API_KEY_ID:
+        required: false
+      APPLE_API_ISSUER:
+        required: false
+      APPLE_ID:
+        required: false
+      APPLE_APP_SPECIFIC_PASSWORD:
+        required: false
+      APPLE_TEAM_ID:
+        required: false
 
 # Least-privilege default: jobs that need more declare it at job level.
 # Pinned by packages/shared/src/__tests__/workflow-token-cache-contract.test.ts.
@@ -526,6 +551,30 @@ jobs:
       # for the universal build, (2) electron-builder tags the DMG by host arch
       # (no arm64/x64 basename collision), (3) the .app keeps its Developer-ID
       # signature through the DMG wrap.
+      - name: Import macOS signing certificate
+        if: matrix.platform == 'darwin'
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          # Secret not provided (PR/dev build) → leave unsigned.
+          if [ -z "${CSC_LINK:-}" ] || [ -z "${CSC_KEY_PASSWORD:-}" ]; then
+            echo "No CSC_LINK/CSC_KEY_PASSWORD; skipping signing keychain"; exit 0
+          fi
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+          KEYCHAIN_PW=$(uuidgen)
+          echo "$CSC_LINK" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$KEYCHAIN_PW" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PW" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/cert.p12" -k "$KEYCHAIN" -P "$CSC_KEY_PASSWORD" \
+            -T /usr/bin/codesign -T /usr/bin/security
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PW" "$KEYCHAIN" >/dev/null
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          rm -f "$RUNNER_TEMP/cert.p12"
+          echo "SIGNING_KEYCHAIN=$KEYCHAIN" >> "$GITHUB_ENV"
+
       - name: Make Electron distributables (macOS)
         if: matrix.platform == 'darwin'
         # MACOSX_DEPLOYMENT_TARGET pins Mach-O minos for every binary the build
@@ -537,9 +586,27 @@ jobs:
         # See change: upgrade-electron-runtime.
         env:
           MACOSX_DEPLOYMENT_TARGET: "13.0"
+          APPLE_IDENTITY: ${{ secrets.APPLE_IDENTITY }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_ID_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           set -euo pipefail
           cd packages/electron
+          # No signing keychain (fork PR / dev build / CSC_LINK unset) → build
+          # unsigned rather than letting osxSign fail on a missing identity.
+          if [ -z "${SIGNING_KEYCHAIN:-}" ]; then
+            unset APPLE_IDENTITY
+            echo "::warning::macOS build is unsigned (no signing keychain: CSC_LINK/CSC_KEY_PASSWORD not provided)"
+          fi
+          # notarytool wants the API key as a file path.
+          if [ -n "${APPLE_API_KEY_P8:-}" ]; then
+            printf '%s' "$APPLE_API_KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"
+            export APPLE_API_KEY="$RUNNER_TEMP/AuthKey.p8"
+          fi
           # 1. Package (+ sign + notarize) the universal .app via Forge.
           ../../node_modules/.bin/electron-forge package --arch=${{ matrix.arch }} --platform=darwin
           # electron-builder --mac --prepackaged expects the .app PATH (not its
@@ -566,6 +633,7 @@ jobs:
           #    auto-discovery. `--mac` names no target: electron-builder.yml
           #    mac.target [dmg, zip] is the single source of truth (a CLI target
           #    would override it and drop the ZIP). See change: add-macos-update-zip.
+          # (macos-notarization: Forge is the single signing point; electron-builder must not re-sign.)
           export CSC_IDENTITY_AUTO_DISCOVERY=false
           # Tag the DMG/ZIP basenames by host arch so the arm64 + x64 legs don't
           # collide on upload (softprops dedups by basename); MacUpdater routes
@@ -575,6 +643,45 @@ jobs:
             --config electron-builder.yml \
             -c.mac.artifactName='PI-Dashboard-${version}-${{ matrix.arch }}.${ext}' \
             --publish never
+          # 3. Notarise + staple the DMG so first launch works offline (the .app
+          #    inside was already notarised + stapled by Forge). Only when we
+          #    signed AND have notarytool credentials. Signing/stapling rewrites
+          #    the DMG after electron-builder hashed it into latest-mac.yml, so
+          #    the entry is re-hashed below (merge-latest-yml.py --refresh);
+          #    publish.yml's --verify checks every files[] hash.
+          if [ -n "${APPLE_IDENTITY:-}" ]; then
+            NOTARY_ARGS=()
+            if [ -n "${APPLE_API_KEY:-}" ] && [ -n "${APPLE_API_KEY_ID:-}" ] && [ -n "${APPLE_API_ISSUER:-}" ]; then
+              NOTARY_ARGS=(--key "$APPLE_API_KEY" --key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER")
+            elif [ -n "${APPLE_ID:-}" ] && [ -n "${APPLE_ID_PASSWORD:-}" ] && [ -n "${APPLE_TEAM_ID:-}" ]; then
+              NOTARY_ARGS=(--apple-id "$APPLE_ID" --password "$APPLE_ID_PASSWORD" --team-id "$APPLE_TEAM_ID")
+            fi
+            if [ ${#NOTARY_ARGS[@]} -gt 0 ]; then
+              # Preflight BEFORE the slow notarytool submit: merge-latest-yml.py
+              # --refresh needs PyYAML, which macOS runner images may lack.
+              python3 -c 'import yaml' 2>/dev/null \
+                || python3 -m pip install --quiet --break-system-packages pyyaml
+              python3 -c 'import yaml'
+              DMG=$(find out/make -maxdepth 2 -name '*.dmg' | head -1)
+              [ -n "$DMG" ] || { echo "::error::DMG not found under out/make/"; exit 1; }
+              codesign --force --sign "$APPLE_IDENTITY" --timestamp "$DMG"
+              xcrun notarytool submit "$DMG" "${NOTARY_ARGS[@]}" --wait
+              xcrun stapler staple "$DMG"
+              xcrun stapler validate "$DMG"
+              python3 ../../scripts/merge-latest-yml.py --refresh out/make/latest-mac.yml "$DMG"
+              xcrun stapler validate "$APP_PATH"
+              spctl --assess --type open --context context:primary-signature -v "$DMG"
+            else
+              echo "::warning::Signed but no notarytool credentials; skipping DMG notarisation"
+            fi
+            # 4. Fail-closed verification of the signed bundle (any non-zero fails the job).
+            codesign --verify --deep --strict --verbose=2 "$APP_PATH"
+            if [ ${#NOTARY_ARGS[@]} -gt 0 ]; then
+              SPCTL_OUT=$(spctl -a -t exec -vvv "$APP_PATH" 2>&1) || { echo "$SPCTL_OUT" >&2; exit 1; }
+              echo "$SPCTL_OUT" >&2
+              grep -q "Notarized Developer ID" <<<"$SPCTL_OUT"
+            fi
+          fi
 
       # ── Linux: Forge make (.deb) → electron-builder AppImage + metadata ──
       - name: Make Electron distributables (Linux)
@@ -616,11 +723,14 @@ jobs:
         # be signed with DLV. See change: encrypt-credentials-at-rest (D5, E90).
         if: matrix.platform == 'darwin'
         shell: bash
-        # APPLE_IDENTITY is not wired into this reusable workflow yet (no secret is
-        # declared under workflow_call); the macos-notarization change adds it, which
-        # flips the smoke from advisory to blocking with no edit here.
+        # macos-notarization: APPLE_IDENTITY is passed only when the signing
+        # keychain exists (signed build) → the smoke is blocking there,
+        # advisory on unsigned builds.
+        env:
+          APPLE_IDENTITY_SECRET: ${{ secrets.APPLE_IDENTITY }}
         run: |
           set -euo pipefail
+          if [ -n "${SIGNING_KEYCHAIN:-}" ]; then export APPLE_IDENTITY="$APPLE_IDENTITY_SECRET"; fi
           cd packages/electron
           APP_PATH=$(find out -maxdepth 2 -name '*.app' -type d | head -1)
           if [ -z "$APP_PATH" ]; then

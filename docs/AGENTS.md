@@ -11,7 +11,7 @@ Files in this directory. One row per file. Topic docs + repo-root config (root c
 | `agent-teams-in-process.md` | Agent Teams in-process teammate mode guide: choosing mode + precedence (`TeamCreate` > template >… → see `agent-teams-in-process.md.AGENTS.md` |
 | `agent-teams.md` | Agent Teams templates, hooks, plan approval, `/agent-team`, config, routes. → see `agent-teams.md.AGENTS.md` |
 | `architecture-notes/worker-offload-roadmap.md` | Worker offload roadmap. Main-loop CPU + sync-fs work → worker_threads. → see `architecture-notes/worker-offload-roadmap.md.AGENTS.md` |
-| `architecture.md` | Full architecture reference (bridge + server + client, data flow, protocols; home frame + bridge protocol v1 (`.pi/home.json`, `/api/home/:dirId/*`, See change: add-welcome-tutorial); subagent dock background roster rows; bridge boundary strip + 64 MiB frame cap). → see `architecture.md.AGENTS.md` |
+| `architecture.md` | Full architecture reference (bridge + server + client, data flow, protocols; home frame + bridge protocol v1… → see `architecture.md.AGENTS.md` |
 | `biome.json` | (root) Biome 2.5.1 config. formatter off. vcs defaultBranch develop. → see `biome.json.AGENTS.md` |
 | `blender-wasm.md` | Headless Blender via WASM. `packages/blender`, bin `pi-blender`, MCP `blender-wasm`. Node 24 JSPI. 5 tools. MEMFS sandbox. sha512 pin. See change: add-blender-wasm-mcp. |
 | `btw-side-thread.md` | `/btw` side thread guide. Commands (`/btw`, `:new`, `:clear`, `:inject`, `:summarize`), no tools, one-time… → see `btw-side-thread.md.AGENTS.md` |
@@ -31,7 +31,7 @@ Files in this directory. One row per file. Topic docs + repo-root config (root c
 | `craft-web-plugin.md` | ArtCraft web editors in editor pane. Provision, sandbox/CSP, shim v3, §14 spikes, §15 `craft_control` live… → see `craft-web-plugin.md.AGENTS.md` |
 | `credential-vault.md` | Hub `vault.json`: encrypted at rest (§12), bindings, grants, TLS trust gate. → see `credential-vault.md.AGENTS.md` |
 | `default-model-role-ref.md` | Settings `defaultModel` `@role[:level]` follows role. Resolve per use; pi mirror; re-mirror rule; unresolved fallback. See change: default-model-follows-role. |
-| `docs-site-recordings.md` | Recorded frames + animated walks. Script-free HTML frames in LFS `packages/docs-site/frames/`. Walk schema + `manifest.json`. `planCapture` fresh harness per profile/walk. `scrubFrame`, `check-frames`, `check-inventory`. Add-a-walk steps. See change: add-public-docs-animated-tutorials. |
+| `docs-site-recordings.md` | Recorded frames + animated walks. Script-free HTML frames in LFS `packages/docs-site/frames/`. → see `docs-site-recordings.md.AGENTS.md` |
 | `doctor-skill.md` | Modular doctor diagnostic skill. Router + 10 capability modules + _lib. → see `doctor-skill.md.AGENTS.md` |
 | `electron-bootstrap-flow.md` | Electron startup state machine. `app.whenReady()` → dashboard window. → see `electron-bootstrap-flow.md.AGENTS.md` |
 | `electron-build-methods.md` | 3 Electron build paths: local native (`npm run electron:build`), Docker cross-compile (--windows/--linux), CI publish.yml (tag push). Per-platform artifact/signing/node-pty matrix. |
@@ -40,7 +40,7 @@ Files in this directory. One row per file. Topic docs + repo-root config (root c
 | `electron-session.md` | Implementation session log. 21 phases. Branding/icons, packaging (NSIS/AppImage), `__dirname`/tsx saga, dead… → see `electron-session.md.AGENTS.md` |
 | `embedding-chat-view.md` | Subpath export `@blackbelt-technology/pi-dashboard-web/chat-embed` mounts live chat in sibling workspace. → see `embedding-chat-view.md.AGENTS.md` |
 | `examples/c4-example.md` | C4-model diagram example. Mermaid fenced blocks: `C4Context`, `C4Container`. → see `examples/c4-example.md.AGENTS.md` |
-| `faq.md` | Recurring how-to + troubleshooting Q&A. Folder marker `.pi/home.json`, welcome tutorial, no runtime screenshot refresh, docs-site `capture:welcome` (See change: add-welcome-tutorial). macOS "finds update, won't install" entry (ZIP + signing + `Update… → see `faq.md.AGENTS.md` |
+| `faq.md` | Recurring how-to + troubleshooting Q&A. Folder marker `.pi/home.json`, welcome tutorial, no runtime… → see `faq.md.AGENTS.md` |
 | `features.md` | Full feature catalog. 562 capabilities. Derived from README.md + openspec/specs/. Categorized by surface. → see `features.md.AGENTS.md` |
 | `heap-limits.md` | V8 heap reference. Config keys `sessionHeap` (`maxOldSpaceMb` 512, `initialOldSpaceMb`, `maxSemiSpaceMb`) +… → see `heap-limits.md.AGENTS.md` |
 | `grammar-checker.md` | User + dev feature doc. LLM grammar + spelling + style check for composer + OpenSpec Explore/New Change…… → see `grammar-checker.md.AGENTS.md` |
@@ -58,7 +58,7 @@ Files in this directory. One row per file. Topic docs + repo-root config (root c
 | `knip-baseline.json` | (root) Knip dead-code baseline. Per-class debt counts, measured 2026-10-12. Debt ceiling, not target. → see `knip-baseline.json.AGENTS.md` |
 | `knip.json` | (root) Knip 6.32.2 whole-graph dead-code config. 75 workspaces. → see `knip.json.AGENTS.md` |
 | `lora-dataset-export.md` | On-demand LoRA dataset export. Skill → pipeline stage→module map, CLI flags, output files, record schema, invariants, known limits. See change: add-lora-dataset-export-skill. |
-| `local-ticket-cycle.md` | Design: change `ticket-handler-cli`. `tix` CLI + lifecycle skill, `packages/ticket-cycle`. Key `<PREFIX>-<number>`. Moved judo-ng. → see `local-ticket-cycle.md.AGENTS.md`. See change: ticket-handler-cli. |
+| `local-ticket-cycle.md` | Design: change `ticket-handler-cli`. `tix` CLI + lifecycle skill, `packages/ticket-cycle`. → see `local-ticket-cycle.md.AGENTS.md` |
 | `managed-services.md` | Managed services layer. `pi.tools` vs services; `services.json` / `services-run/<id>/` files; drivers… → see `managed-services.md.AGENTS.md` |
 | `migration/slot-pill-actions-to-folder-menu.md` | Plugin-author migration. `SlotPill.actions?: ReactNode` removed; replace with `useFolderMenuItem` +… → see `migration/slot-pill-actions-to-folder-menu.md.AGENTS.md` |
 | `models/` | AI-model catalog dir (AI Search channel, by function + hardware tier). Generated by `youtube-srt` skill; `picks.md` hand-curated. → see `models/AGENTS.md` |
@@ -102,10 +102,12 @@ Files in this directory. One row per file. Topic docs + repo-root config (root c
 | `research/dmd-phased-dmd-video-distillation.md` | DMD / DMD2 / Phased DMD (arXiv 2510.27684, CVPR 2026) few-step distillation of video diffusion… → see `research/dmd-phased-dmd-video-distillation.md.AGENTS.md` |
 | `research/flux-3-video-production.md` | Research + plan only. FLUX 3 as optional `--backend flux3` i2v + keyframe backend for `video-production`. → see `research/flux-3-video-production.md.AGENTS.md` |
 | `research/gae-geometry-native-autoencoder-skill.md` | Research + skill plan. TencentARC GAE (arXiv 2609.24981) → proposed `gae-world-gen` skill. Plan only. → see `research/gae-geometry-native-autoencoder-skill.md.AGENTS.md` |
+| `research/gemini-transcribe-vs-soniox-hungarian.md` | Measurement spike (2026-12-11). Gemini Transcribe 1 / Live 1 vs Soniox v6 on Hungarian meetings. → see `research/gemini-transcribe-vs-soniox-hungarian.md.AGENTS.md` |
 | `research/grammar-backend-architecture.md` | ADR. Composer "writing" backend: LanguageTool (Java, ~25 ms, offline, deterministic,… → see `research/grammar-backend-architecture.md.AGENTS.md` |
 | `research/headroom-pi-integration.md` | Maps Headroom (local context-compression layer, shrinks tool outputs/logs/RAG before LLM,… → see `research/headroom-pi-integration.md.AGENTS.md` |
 | `research/hermes-memory-pressure-kb-archive.md` | Decrease pi-hermes-memory pressure + keep most-relevant entries via a kb-indexed cold… → see `research/hermes-memory-pressure-kb-archive.md.AGENTS.md` |
 | `research/ideogram-4.5-video-production.md` | Research + integration plan. Ideogram 4.5 (2026-09-30, precise multi-turn image edit + T2I, hosted API) →… → see `research/ideogram-4.5-video-production.md.AGENTS.md` |
+| `research/ideogram-4.6-local-imagegen.md` | Research + feasibility spike + plan (2026-12-11). Ideogram 4.6 open-weight edit + T2I run locally as… → see `research/ideogram-4.6-local-imagegen.md.AGENTS.md` |
 | `research/inspatio-world-1.5-video-production.md` | Research + skill plan. InSpatio-World 1.5 (arXiv 2604.07209, camera-controllable 4D world model) → see `research/inspatio-world-1.5-video-production.md.AGENTS.md` |
 | `research/kb-search-retrieval-quality-investigation.md` | Diagnose `kb_search` "sometimes similar, but unrelevant records" — feeds openspec… → see `research/kb-search-retrieval-quality-investigation.md.AGENTS.md` |
 | `research/kb-search-system-one-rerank.md` | No impl. System One `Choice`/`Noul` rerank + lane router for `kb_search`; union design… → see `research/kb-search-system-one-rerank.md.AGENTS.md` |
@@ -136,7 +138,7 @@ Files in this directory. One row per file. Topic docs + repo-root config (root c
 | `research/session-derived-taste-learning.md` | Taste-learning vs CommandCode. Verdict: DO NOT BUILD. → see `research/session-derived-taste-learning.md.AGENTS.md` |
 | `research/session-guideline-fast-vs-research-ab.md` | A/B test — @fast vs @research model for SessionGuideline subagent. N=1 input session 019f8680. → see `research/session-guideline-fast-vs-research-ab.md.AGENTS.md` |
 | `research/site-3d-background-field.md` | Ribbon vs fleet. Extruded ribbons read 3D; lean+Z-stagger sells depth; shared scene, no stacked canvases; opacity cap 0.58/0.42. A11y + session-hazard lessons. |
-| `research/skill-search-retrieval.md` | On-demand skill retrieval: `skill_search` replaces `<available_skills>` index. −40% request (−88K chars/turn); −3 @1 / −8 @3 recall. Embeddings rejected. → see `research/skill-search-retrieval.md.AGENTS.md` |
+| `research/skill-search-retrieval.md` | On-demand skill retrieval: `skill_search` replaces `<available_skills>` index. → see `research/skill-search-retrieval.md.AGENTS.md` |
 | `research/sub1b-stt-diarization-benchmark.md` | Sub-1B open-source STT+diarization benchmark. 4 engines: MOSS-Transcribe-Diarize 0.9B Q5_K GGUF ~1x RT local… → see `research/sub1b-stt-diarization-benchmark.md.AGENTS.md` |
 | `research/test-suite-performance.md` | WHY `npm test` takes 12 min: 728.81s wall / 1456 files, 3547 worker-s ÷ 8 workers… → see `research/test-suite-performance.md.AGENTS.md` |
 | `research/t3code-feature-adaptation.md` | t3code (multi-provider web GUI wrapping Codex/Claude/Cursor/OpenCode) → pi-dashboard… → see `research/t3code-feature-adaptation.md.AGENTS.md` |
@@ -157,8 +159,8 @@ Files in this directory. One row per file. Topic docs + repo-root config (root c
 | `skills-as-subagents.md` | Skill↔subagent bridge analysis. Wrap skill via thin `.pi/agents/<Name>.md` (model role, `inherit_context`,… → see `skills-as-subagents.md.AGENTS.md` |
 | `slash-command.md` | Bridge routes typed `/foo` chat text to pi handlers. `parseSendPrompt` + `bridge.ts::sessionPrompt` 11-step… → see `slash-command.md.AGENTS.md` See change: update-pi-core-1-0-adopt-apis. |
 | `system-one.md` | Shared decision registry. `@blackbelt-technology/pi-system-one` library (`predict` over… → see `system-one.md.AGENTS.md` |
-| `ticket-boardui.md` | Design: change `add-ticket-boardui`. Read-only board plugin `packages/ticket-boardui-plugin`. Ships before Jira cutover. Moved judo-ng. → see `ticket-boardui.md.AGENTS.md`. See change: add-ticket-boardui. |
-| `ticket-common.md` | Design: `tickets/` data format. Layout `tickets/<KEY>/`, events = source of truth, `ticket_handling` T1–T9. Moved judo-ng. → see `ticket-common.md.AGENTS.md`. See change: add-ticket-common-format, add-ticket-handling-tool. |
+| `ticket-boardui.md` | Design: change `add-ticket-boardui`. Read-only board plugin `packages/ticket-boardui-plugin`. → see `ticket-boardui.md.AGENTS.md` |
+| `ticket-common.md` | Design: `tickets/` data format. Layout `tickets/<KEY>/`, events = source of truth, `ticket_handling` T1–T9. → see `ticket-common.md.AGENTS.md` |
 | `ui-contract.md` | (root) Cross-screen design control plane. Single source of truth for visual consistency. → see `ui-contract.md.AGENTS.md` |
 | `untrusted-plugin-ui-gap.md` | Read-only gap analysis. Untrusted plugin UI via descriptor protocol vs React path. 53% claims blocked. → see `untrusted-plugin-ui-gap.md.AGENTS.md` |
 | `user-features.md` | End-user feature subset curated from features.md. → see `user-features.md.AGENTS.md` |

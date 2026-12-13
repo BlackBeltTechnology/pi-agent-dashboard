@@ -605,3 +605,56 @@ describe.skipIf(!havePyyaml)("--verify --platform mac: merged latest-mac.yml mat
     expect(errs(r)).toMatch(/ZIP/);
   });
 });
+
+describe.skipIf(!havePyyaml)("--refresh (macos-notarization: DMG mutated after electron-builder)", () => {
+  function setup() {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mly-refresh-"));
+    const dmg = path.join(dir, "PI-Dashboard-0.7.1-arm64.dmg");
+    const zip = path.join(dir, "PI-Dashboard-0.7.1-arm64.zip");
+    fs.writeFileSync(dmg, "original-dmg");
+    fs.writeFileSync(zip, "zip-bytes");
+    const b64 = (f) => crypto.createHash("sha512").update(fs.readFileSync(f)).digest("base64");
+    const yml = path.join(dir, "latest-mac.yml");
+    fs.writeFileSync(
+      yml,
+      [
+        "version: 0.7.1",
+        "files:",
+        "  - url: PI-Dashboard-0.7.1-arm64.dmg",
+        `    sha512: ${b64(dmg)}`,
+        `    size: ${fs.statSync(dmg).size}`,
+        "  - url: PI-Dashboard-0.7.1-arm64.zip",
+        `    sha512: ${b64(zip)}`,
+        `    size: ${fs.statSync(zip).size}`,
+        "path: PI-Dashboard-0.7.1-arm64.dmg",
+        `sha512: ${b64(dmg)}`,
+        "minimumSystemVersion: 13.0.0",
+        "",
+      ].join("\n"),
+    );
+    return { dir, dmg, zip, yml };
+  }
+  const run = (args) => spawnSync("python3", [SCRIPT, ...args], { encoding: "utf8" });
+
+  it("a stapled DMG fails --verify until refreshed, then passes (ZIP entry untouched)", () => {
+    const { dir, dmg, zip, yml } = setup();
+    fs.appendFileSync(dmg, "stapled-ticket");
+    const before = run(["--verify", yml, "--version", "0.7.1", "--platform", "mac", dir]);
+    expect(before.status).toBe(1);
+    expect(before.stdout).toContain("sha512 does not match");
+
+    const r = run(["--refresh", yml, dmg]);
+    expect(r.status).toBe(0);
+    const after = run(["--verify", yml, "--version", "0.7.1", "--platform", "mac", dir]);
+    expect(after.stdout + after.stderr).toContain("verified");
+    expect(after.status).toBe(0);
+    expect(fs.existsSync(zip)).toBe(true);
+  });
+
+  it("refuses a file with no files[] entry", () => {
+    const { dir, yml } = setup();
+    const stray = path.join(dir, "PI-Dashboard-0.7.1-x64.dmg");
+    fs.writeFileSync(stray, "x");
+    expect(run(["--refresh", yml, stray]).status).toBe(1);
+  });
+});

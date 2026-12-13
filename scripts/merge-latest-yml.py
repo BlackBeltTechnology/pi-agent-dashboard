@@ -12,6 +12,11 @@ Usage:
   merge-latest-yml.py <file> [<file> ...]
       The FIRST path is rewritten with the merged document; the remaining ones
       are deleted, so only the merged file uploads. A single path is a no-op.
+  merge-latest-yml.py --refresh <yml> <file>
+      Re-hash <file> (size + base64 sha512) into its files[] entry (matched by
+      basename) and, when the root `path` names it, the root sha512. For an
+      installer mutated after electron-builder wrote the yml (DMG codesign +
+      staple). Blockmaps are NOT refreshed (unused by MacUpdater, skipped by --verify). See change: macos-notarization.
   merge-latest-yml.py --verify <yml> --version <v> [--platform win|mac] <dir> [<dir> ...]
       Exit 1 (one `::error::` line per problem). `--platform` defaults to win.
       win: the merged `latest.yml` lists exactly the `PI-Dashboard-Setup-*.exe`
@@ -329,8 +334,42 @@ def main_verify(args):
     return 0
 
 
+def main_refresh(args):
+    if len(args) != 2:
+        print("::error::usage: merge-latest-yml.py --refresh <yml> <file>")
+        return 1
+    yml_path, file_path = args
+    name = os.path.basename(file_path)
+    if not os.path.isfile(file_path):
+        print(f"::error::{file_path}: no such file")
+        return 1
+    if not os.path.isfile(yml_path):
+        print(f"::error::{yml_path}: no such file")
+        return 1
+    with open(yml_path) as fh:
+        doc = yaml.safe_load(fh)
+    if not isinstance(doc, dict):
+        print(f"::error::{yml_path}: not a YAML mapping")
+        return 1
+    entries = [fe for fe in (doc.get("files") or []) if isinstance(fe, dict) and fe.get("url") == name]
+    if len(entries) != 1:
+        print(f"::error::{yml_path}: expected exactly one files[] entry for {name}, found {len(entries)}")
+        return 1
+    digest = sha512_b64(file_path)
+    entries[0]["sha512"] = digest
+    entries[0]["size"] = os.path.getsize(file_path)
+    if doc.get("path") == name:
+        doc["sha512"] = digest
+    with open(yml_path, "w") as fh:
+        yaml.safe_dump(doc, fh, sort_keys=False)
+    print(f"refreshed {name} in {yml_path}")
+    return 0
+
+
 def main(argv):
     args = argv[1:]
+    if args and args[0] == "--refresh":
+        return main_refresh(args[1:])
     if args and args[0] == "--verify":
         return main_verify(args[1:])
     paths = args

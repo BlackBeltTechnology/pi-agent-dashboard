@@ -61,6 +61,8 @@ export interface DashboardPageProps {
   landing?: ReactNode;
   /** Context usage for the header ring (omitted = no ring, as an unmeasured session). See change: add-context-breakdown-view. */
   contextUsage?: ContextUsageValue;
+  /** Sidebar header row content (right-aligned status group, e.g. the question-stack pill). See change: add-review-rows-to-question-stack. */
+  sidebarHeader?: ReactNode;
 }
 
 const noop = () => {};
@@ -87,7 +89,7 @@ export function DashboardPage(props: DashboardPageProps) {
   );
 }
 
-function PageBody({ sessions, open, part, phone, folderSection, overlay, bare, landing: landingOverride, contextUsage }: DashboardPageProps) {
+function PageBody({ sessions, open, part, phone, folderSection, overlay, bare, landing: landingOverride, contextUsage, sidebarHeader }: DashboardPageProps) {
   const [sel, setSelState] = useState<string | undefined>(open);
   const [, navigate] = useLocation();
   const [overlayOpen] = useRoute(overlay?.path ?? "/__no-overlay__");
@@ -103,6 +105,11 @@ function PageBody({ sessions, open, part, phone, folderSection, overlay, bare, l
     <SessionCard key={s.id} session={s} selectedId={sel} onSelect={setSel} now={LOCATE_NOW} showGitInfo={false} isHidden={false} onArchive={noop} allSessions={sessions} />
   );
   const folders = [...new Set(sessions.map((s) => s.cwd))];
+  const headerRow = sidebarHeader ? (
+    <div data-testid="header-app-bar" className="relative flex items-center justify-end gap-1 border-b border-[var(--border-secondary)] px-2 py-1.5">
+      {sidebarHeader}
+    </div>
+  ) : null;
   const overlayPart = overlay ? (
     <Switch>
       <Route path={overlay.path}>{overlay.part}</Route>
@@ -127,6 +134,7 @@ function PageBody({ sessions, open, part, phone, folderSection, overlay, bare, l
         onBack={() => setSel(undefined)}
         listPanel={
           <div className="flex flex-col gap-3 p-3">
+            {headerRow}
             {folders.map((cwd) => (
               <section key={cwd} aria-label={folderName(cwd)}>
                 <div className="px-2 pb-1 font-mono text-xs font-semibold text-[var(--text-secondary)]">{folderName(cwd)}</div>
@@ -143,6 +151,7 @@ function PageBody({ sessions, open, part, phone, folderSection, overlay, bare, l
     <div className="flex h-full">
       <ResizableSidebar sidebar={SIDEBAR}>
         <div className="flex h-full w-[280px] flex-col gap-3 overflow-y-auto p-2" data-testid="locate-sidebar">
+          {headerRow}
           {folders.map((cwd) => (
             <section key={cwd} aria-label={folderName(cwd)}>
               <div className="px-2 pb-1 font-mono text-xs font-semibold text-[var(--text-secondary)]">{folderName(cwd)}</div>

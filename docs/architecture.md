@@ -8920,6 +8920,8 @@ Manual trigger: app menu "Check for Updates…" → `checkForUpdatesNow()` → `
 
 Signing requirement: Squirrel.Mac needs Developer-ID signature + notarisation. Unsigned mac update rejected at apply. macOS signing stays in Forge (`CSC_IDENTITY_AUTO_DISCOVERY=false`).
 
+Signing gate: `osxSign` runs only when `APPLE_IDENTITY` set; `osxNotarize` only when notary creds set. Stapling changes DMG only, ZIP (MacUpdater payload) untouched. Full secrets, CI flow, rollback: [release-process.md § macOS code signing & notarisation](release-process.md#macos-code-signing--notarisation).
+
 Publish-channel contract: electron-builder writes `app-update.yml` into package from `publish: github`. `latest.yml`/`latest-mac.yml`/`latest-linux.yml` metadata attached to release. Runtime feed + build feed agree by construction. `build-config-parity.test.ts` asserts publish stream parity across forge.config.ts + electron-builder.yml + electron-builder-nsis.json.
 
 Draft-vs-published gate: production tags `vX.Y.Z` publish so electron-updater `/releases/latest` resolves them. Pre-release tags `-rc.N` stay drafts → invisible to stable channel. publish.yml metadata-presence assertion fails release when installer ships without its `latest*.yml`.

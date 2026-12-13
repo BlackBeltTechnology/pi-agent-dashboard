@@ -86,6 +86,45 @@ jobs:
           echo "tag=$tag"                     >> "$GITHUB_OUTPUT"
           echo "is_prerelease=$is_prerelease" >> "$GITHUB_OUTPUT"
 
+      # macOS signing secrets guard (change: macos-notarization D3). Runs in
+      # `resolve` so a stable release fails BEFORE anything is published to npm.
+      # Prereleases only warn (unsigned DMGs are acceptable for rc builds).
+      - name: Check macOS signing secrets
+        shell: bash
+        env:
+          IS_PRERELEASE: ${{ steps.resolve.outputs.is_prerelease }}
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_IDENTITY: ${{ secrets.APPLE_IDENTITY }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -uo pipefail
+          missing=()
+          sign_ok=true
+          for v in CSC_LINK CSC_KEY_PASSWORD APPLE_IDENTITY; do
+            [ -n "${!v}" ] || { missing+=("$v"); sign_ok=false; }
+          done
+          # Notarytool credentials: API key trio OR Apple ID trio.
+          if ! { [ -n "$APPLE_API_KEY_P8" ] && [ -n "$APPLE_API_KEY_ID" ] && [ -n "$APPLE_API_ISSUER" ]; } \
+             && ! { [ -n "$APPLE_ID" ] && [ -n "$APPLE_APP_SPECIFIC_PASSWORD" ] && [ -n "$APPLE_TEAM_ID" ]; }; then
+            missing+=("notary credentials (APPLE_API_KEY_P8+APPLE_API_KEY_ID+APPLE_API_ISSUER, or APPLE_ID+APPLE_APP_SPECIFIC_PASSWORD+APPLE_TEAM_ID)")
+          fi
+          if [ ${#missing[@]} -gt 0 ]; then
+            msg="Missing macOS signing secret(s): ${missing[*]}"
+            if [ "$IS_PRERELEASE" = "true" ]; then
+              if [ "$sign_ok" = "true" ]; then outcome="signed but NOT notarised"; else outcome="unsigned"; fi
+              echo "::warning::$msg (prerelease: macOS build will be $outcome)"
+            else
+              echo "::error::$msg"
+              exit 1
+            fi
+          fi
+
   # ── release-gate: ci-checks (lint+test+build) ─────────────────────────────
   # The full unit suite except the budget lane (`pnpm test` does not collect
   # `*.budget.test.*` unless `RUN_BUDGET_TESTS=1`; change
@@ -597,6 +636,7 @@ jobs:
     # server's `npm install` resolves @blackbelt-technology/* from npm).
     # See packages/shared/src/__tests__/publish-workflow-contract.test.ts.
     uses: ./.github/workflows/_electron-build.yml
+    secrets: inherit
     with:
       version: ${{ needs.resolve.outputs.version }}
       ref:     ${{ needs.resolve.outputs.tag }}

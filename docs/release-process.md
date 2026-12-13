@@ -342,6 +342,58 @@ Runs `node scripts/announce-release.mjs`:
 - Not deduplicated. Check `#releases` before re-running.
 - Token `contents: read`.
 
+## macOS code signing & notarisation
+
+Signing runs in `electron-forge package` (`packages/electron/forge.config.ts`).
+
+- `osxSign` (`hardenedRuntime`, `packages/electron/entitlements.plist`) gated on env `APPLE_IDENTITY`.
+- `osxNotarize` added only when notary creds present.
+- electron-builder does NOT re-sign (`CSC_IDENTITY_AUTO_DISCOVERY=false`).
+
+Notary creds (pick one):
+
+- App Store Connect API key (preferred): `APPLE_API_KEY_P8` → written to file, path exported as `APPLE_API_KEY`; plus `APPLE_API_KEY_ID`, `APPLE_API_ISSUER`.
+- Apple ID: `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` (→ `APPLE_ID_PASSWORD`), `APPLE_TEAM_ID`.
+- API key requires Account Holder to enable App Store Connect API access. Admin cannot.
+
+GitHub secrets (all optional on `_electron-build.yml`):
+
+- `CSC_LINK` — base64 `.p12`.
+- `CSC_KEY_PASSWORD`.
+- `APPLE_IDENTITY` — cert CN `Developer ID Application: … (TEAMID)`.
+- Notary creds above.
+
+CI flow (`_electron-build.yml`):
+
+1. Step "Import macOS signing certificate": temp keychain in `$RUNNER_TEMP`. Skips without `CSC_LINK`.
+2. Make step: `forge package` → electron-builder DMG + ZIP.
+3. DMG: `codesign` → `notarytool submit --wait` → `stapler staple` → `stapler validate`.
+4. Verify: `codesign --verify --deep --strict` + `spctl -a -t exec` must print `Notarized Developer ID`.
+
+Stapling rewrites DMG after `latest-mac.yml` hashed it. MacUpdater applies ZIP, so update path unaffected.
+
+`publish.yml`:
+
+- electron job `secrets: inherit`.
+- `resolve` step "Check macOS signing secrets": stable tag + missing secret → error before npm publish.
+- prerelease + missing `CSC_LINK`/`CSC_KEY_PASSWORD`/`APPLE_IDENTITY` → `::warning::`, unsigned build (`_electron-build.yml` drops `APPLE_IDENTITY` when no signing keychain).
+- prerelease + signing secrets present, notary creds incomplete → `::warning::`, signed but NOT notarised build (Forge `osxSign` runs, `osxNotarize` + DMG notarise skipped).
+
+Local identity: Team ID `J48AK8FRS9`. Cert valid 2026-12-11 → 2028-01-10 (renew before expiry). Issued by Account Holder. Files live in `~/Documents/Config/BlackBelt/apple-signing` (private, never commit).
+
+Failure modes:
+
+- App-specific password rotated or 2FA expired → notary auth fails. Regenerate secret.
+- notarytool rate limit / Apple queue delay → retry job.
+- Cert expiry → sign fails. Renew, re-export `.p12`, update `CSC_LINK` + `CSC_KEY_PASSWORD`.
+- Missing secret on stable tag → publish blocked by guard.
+
+Rollback:
+
+- Revert signing commit, or unset `APPLE_IDENTITY` secret → unsigned build.
+- Unsigned build allowed on prerelease only. Stable tags fail guard until guard removed.
+- Unsigned build cannot apply auto-update (Squirrel.Mac/MacUpdater requires signed + notarised app).
+
 ## Rollback: bad auto-update release
 
 Production tags `vX.Y.Z` publish immediately, not draft.
