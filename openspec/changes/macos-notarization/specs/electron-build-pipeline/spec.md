@@ -19,12 +19,12 @@ Every macOS DMG produced on a production tag SHALL contain a Developer-ID-signed
 
 ### Requirement: CI provisions a signing keychain and guards production tags
 
-The publish pipeline SHALL import the Developer-ID Application certificate from the `CSC_LINK` / `CSC_KEY_PASSWORD` secrets into a temporary keychain on the macOS runners, expose `APPLE_IDENTITY` / `APPLE_ID` / `APPLE_APP_SPECIFIC_PASSWORD` / `APPLE_TEAM_ID` to the signing step, and SHALL fail fast on any production tag when a required signing secret is missing.
+The publish pipeline SHALL import the Developer-ID Application certificate from the `CSC_LINK` / `CSC_KEY_PASSWORD` secrets into a temporary keychain on the macOS runners, expose `APPLE_IDENTITY` plus notarytool credentials — either the App Store Connect API key (`APPLE_API_KEY_P8` / `APPLE_API_KEY_ID` / `APPLE_API_ISSUER`) or Apple ID (`APPLE_ID` / `APPLE_APP_SPECIFIC_PASSWORD` / `APPLE_TEAM_ID`) — to the signing step, re-hash the DMG into `latest-mac.yml` after stapling, and SHALL fail fast on any production tag when a required signing secret is missing.
 
 #### Scenario: Missing signing secret on a production tag fails the workflow
 
 - **GIVEN** the workflow triggers on a tag matching `^v\d+\.\d+\.\d+$`
-- **WHEN** any of `CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` is unset or empty
+- **WHEN** any of `CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_IDENTITY` is unset or empty, or neither complete notary credential set (API-key trio, Apple-ID trio) is present
 - **THEN** the workflow SHALL exit non-zero before producing any macOS artifact
 - **AND** the failure message SHALL name the missing secret(s)
 

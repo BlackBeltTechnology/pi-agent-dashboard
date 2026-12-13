@@ -55,11 +55,16 @@ describe("macOS signing contract", () => {
       pos("electron-forge package"),
       pos("electron-builder --mac"),
       pos("stapler staple"),
+      pos("merge-latest-yml.py --refresh"),
       run.lastIndexOf("codesign --verify --deep --strict --verbose=2"),
     ];
     expect(order.every((p) => p > -1)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(run).toContain("CSC_IDENTITY_AUTO_DISCOVERY=false");
+    // DMG is notarised from electron-builder's output dir, and the unsigned
+    // path (no signing keychain) drops APPLE_IDENTITY.
+    expect(run).toContain("find out/make");
+    expect(run).toContain("unset APPLE_IDENTITY");
   });
 
   it("declares every signing secret as an optional workflow_call secret", () => {

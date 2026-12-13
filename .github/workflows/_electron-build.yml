@@ -594,6 +594,12 @@ jobs:
         run: |
           set -euo pipefail
           cd packages/electron
+          # No signing keychain (fork PR / dev build / CSC_LINK unset) → build
+          # unsigned rather than letting osxSign fail on a missing identity.
+          if [ -z "${SIGNING_KEYCHAIN:-}" ]; then
+            unset APPLE_IDENTITY
+            echo "::warning::macOS build is unsigned (no signing keychain: CSC_LINK not provided)"
+          fi
           # notarytool wants the API key as a file path.
           if [ -n "${APPLE_API_KEY_P8:-}" ]; then
             printf '%s' "$APPLE_API_KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"
@@ -625,6 +631,7 @@ jobs:
           #    auto-discovery. `--mac` names no target: electron-builder.yml
           #    mac.target [dmg, zip] is the single source of truth (a CLI target
           #    would override it and drop the ZIP). See change: add-macos-update-zip.
+          # (macos-notarization: Forge is the single signing point; electron-builder must not re-sign.)
           export CSC_IDENTITY_AUTO_DISCOVERY=false
           # Tag the DMG/ZIP basenames by host arch so the arm64 + x64 legs don't
           # collide on upload (softprops dedups by basename); MacUpdater routes
@@ -636,9 +643,10 @@ jobs:
             --publish never
           # 3. Notarise + staple the DMG so first launch works offline (the .app
           #    inside was already notarised + stapled by Forge). Only when we
-          #    signed AND have notarytool credentials. Note: stapling rewrites
-          #    the DMG after latest-mac.yml hashed it; MacUpdater installs the
-          #    ZIP (not the DMG), so the update path is unaffected.
+          #    signed AND have notarytool credentials. Signing/stapling rewrites
+          #    the DMG after electron-builder hashed it into latest-mac.yml, so
+          #    the entry is re-hashed below (merge-latest-yml.py --refresh);
+          #    publish.yml's --verify checks every files[] hash.
           if [ -n "${APPLE_IDENTITY:-}" ]; then
             NOTARY_ARGS=()
             if [ -n "${APPLE_API_KEY:-}" ] && [ -n "${APPLE_API_KEY_ID:-}" ] && [ -n "${APPLE_API_ISSUER:-}" ]; then
@@ -647,12 +655,13 @@ jobs:
               NOTARY_ARGS=(--apple-id "$APPLE_ID" --password "$APPLE_ID_PASSWORD" --team-id "$APPLE_TEAM_ID")
             fi
             if [ ${#NOTARY_ARGS[@]} -gt 0 ]; then
-              DMG=$(find dist -maxdepth 2 -name '*.dmg' | head -1)
-              [ -n "$DMG" ] || { echo "::error::DMG not found under dist/"; exit 1; }
+              DMG=$(find out/make -maxdepth 2 -name '*.dmg' | head -1)
+              [ -n "$DMG" ] || { echo "::error::DMG not found under out/make/"; exit 1; }
               codesign --force --sign "$APPLE_IDENTITY" --timestamp "$DMG"
               xcrun notarytool submit "$DMG" "${NOTARY_ARGS[@]}" --wait
               xcrun stapler staple "$DMG"
               xcrun stapler validate "$DMG"
+              python3 ../../scripts/merge-latest-yml.py --refresh out/make/latest-mac.yml "$DMG"
               xcrun stapler validate "$APP_PATH"
               spctl --assess --type open --context context:primary-signature -v "$DMG"
             else
@@ -661,7 +670,9 @@ jobs:
             # 4. Fail-closed verification of the signed bundle (any non-zero fails the job).
             codesign --verify --deep --strict --verbose=2 "$APP_PATH"
             if [ ${#NOTARY_ARGS[@]} -gt 0 ]; then
-              spctl -a -t exec -vvv "$APP_PATH" 2>&1 | tee /dev/stderr | grep -q "Notarized Developer ID"
+              SPCTL_OUT=$(spctl -a -t exec -vvv "$APP_PATH" 2>&1) || { echo "$SPCTL_OUT" >&2; exit 1; }
+              echo "$SPCTL_OUT" >&2
+              grep -q "Notarized Developer ID" <<<"$SPCTL_OUT"
             fi
           fi
 

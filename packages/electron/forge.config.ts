@@ -26,6 +26,8 @@ function notarizeCredentials() {
   return undefined;
 }
 
+const notarize = notarizeCredentials();
+
 // Only include bundled Node.js if it exists (CI downloads it; local builds skip it)
 const bundledNodePath = path.resolve(__dirname, "resources/node");
 const extraResource = fs.existsSync(bundledNodePath) ? [bundledNodePath] : [];
@@ -177,7 +179,7 @@ const config: ForgeConfig = {
               entitlements: path.resolve(__dirname, "entitlements.plist"),
             }),
           },
-          ...(notarizeCredentials() ? { osxNotarize: notarizeCredentials() } : {}),
+          ...(notarize ? { osxNotarize: notarize } : {}),
         }
       : {}),
   },
