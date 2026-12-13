@@ -54,7 +54,7 @@ security list-keychains -d user -s "$KEYCHAIN" login.keychain-db
 
 ### D3: Production-tag guard; pre-release tags may ship unsigned
 
-**Decision:** A guard step computes whether the tag matches `^v\d+\.\d+\.\d+$` (production). On production, if any of `CSC_LINK`/`CSC_KEY_PASSWORD`/`APPLE_ID`/`APPLE_APP_SPECIFIC_PASSWORD`/`APPLE_TEAM_ID` is empty, the workflow exits non-zero **before** building any macOS artifact, naming the missing secret(s). On pre-release tags (`-rc.N` etc.), missing secrets emit a `::warning::` and the build proceeds unsigned (marked not-update-eligible).
+**Decision:** A guard step computes whether the tag matches `^v\d+\.\d+\.\d+$` (production). On production, if any of `CSC_LINK`/`CSC_KEY_PASSWORD`/`APPLE_IDENTITY` is empty or neither notary set (API key `APPLE_API_KEY_P8`/`APPLE_API_KEY_ID`/`APPLE_API_ISSUER`, or `APPLE_ID`/`APPLE_APP_SPECIFIC_PASSWORD`/`APPLE_TEAM_ID`) is complete, the workflow exits non-zero **before** building any macOS artifact, naming the missing secret(s). On pre-release tags (`-rc.N` etc.), missing secrets emit a `::warning::` and the build proceeds unsigned (isolated from stable users by the prerelease channel).
 
 **Why:** Shipping an unsigned production DMG bricks the update channel for every existing macOS install (Squirrel.Mac rejects unsigned), and re-exposes the Gatekeeper block. Pre-releases are for staging and are invisible to stable updater clients, so unsigned is tolerable there. This mirrors the `ci-cd-pipeline` requirement already added by `fix-electron-auto-update-pipeline` and the `windows-authenticode-signing` fork-safe gate.
 

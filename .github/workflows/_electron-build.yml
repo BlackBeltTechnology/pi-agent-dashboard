@@ -600,7 +600,7 @@ jobs:
           # unsigned rather than letting osxSign fail on a missing identity.
           if [ -z "${SIGNING_KEYCHAIN:-}" ]; then
             unset APPLE_IDENTITY
-            echo "::warning::macOS build is unsigned (no signing keychain: CSC_LINK not provided)"
+            echo "::warning::macOS build is unsigned (no signing keychain: CSC_LINK/CSC_KEY_PASSWORD not provided)"
           fi
           # notarytool wants the API key as a file path.
           if [ -n "${APPLE_API_KEY_P8:-}" ]; then
@@ -723,11 +723,14 @@ jobs:
         # be signed with DLV. See change: encrypt-credentials-at-rest (D5, E90).
         if: matrix.platform == 'darwin'
         shell: bash
-        # APPLE_IDENTITY is not wired into this reusable workflow yet (no secret is
-        # declared under workflow_call); the macos-notarization change adds it, which
-        # flips the smoke from advisory to blocking with no edit here.
+        # macos-notarization: APPLE_IDENTITY is passed only when the signing
+        # keychain exists (signed build) → the smoke is blocking there,
+        # advisory on unsigned builds.
+        env:
+          APPLE_IDENTITY_SECRET: ${{ secrets.APPLE_IDENTITY }}
         run: |
           set -euo pipefail
+          if [ -n "${SIGNING_KEYCHAIN:-}" ]; then export APPLE_IDENTITY="$APPLE_IDENTITY_SECRET"; fi
           cd packages/electron
           APP_PATH=$(find out -maxdepth 2 -name '*.app' -type d | head -1)
           if [ -z "$APP_PATH" ]; then
