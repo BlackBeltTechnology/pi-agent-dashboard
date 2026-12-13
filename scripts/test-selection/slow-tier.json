@@ -31,7 +31,6 @@
   "packages/server/src/identity/__tests__/identity-d20-smoke.test.ts",
   "scripts/__tests__/async-semantics-guards.test.mjs",
   "scripts/__tests__/async-semantics-mutation.test.mjs",
-  "scripts/__tests__/biome-undeclared-dependencies.test.mjs",
   "scripts/__tests__/check-plugin-boundary.test.mjs",
   "scripts/__tests__/claude-plugin-ensure-dashboard.test.mjs",
   "scripts/__tests__/codeql-local-cli.test.mjs",
