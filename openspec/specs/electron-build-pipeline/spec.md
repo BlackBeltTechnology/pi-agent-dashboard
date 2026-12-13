@@ -665,7 +665,7 @@ The Electron build SHALL configure `publish: { provider: 'github', owner: 'black
 
 ### Requirement: macOS build is Developer-ID-signed and notarised
 
-Every macOS DMG produced by the publish pipeline SHALL be code-signed with a Developer ID Application certificate AND notarised by Apple's notarisation service before being uploaded to a GitHub Release. Squirrel.Mac (the macOS arm of `electron-updater`) refuses to apply unsigned updates; this requirement is the gate.
+Every macOS DMG produced by the publish pipeline for a production release SHALL be code-signed with a Developer ID Application certificate AND notarised by Apple's notarisation service before being uploaded to a GitHub Release. Squirrel.Mac (the macOS arm of `electron-updater`) refuses to apply unsigned updates; this requirement is the gate.
 
 #### Scenario: DMG stapled with notarisation ticket
 
@@ -675,7 +675,7 @@ Every macOS DMG produced by the publish pipeline SHALL be code-signed with a Dev
 
 #### Scenario: Missing signing secrets fails the build
 
-- **GIVEN** any of `CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` is missing in CI
+- **GIVEN** any of `CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_IDENTITY` is missing in CI, or neither complete notary credential set (`APPLE_API_KEY_P8`/`APPLE_API_KEY_ID`/`APPLE_API_ISSUER`, or `APPLE_ID`/`APPLE_APP_SPECIFIC_PASSWORD`/`APPLE_TEAM_ID`) is present
 - **WHEN** the macOS build step runs on a production tag (matching `^v\d+\.\d+\.\d+$`)
 - **THEN** the build step SHALL exit non-zero and fail the workflow
 

@@ -376,7 +376,8 @@ Stapling rewrites DMG after `latest-mac.yml` hashed it. MacUpdater applies ZIP, 
 
 - electron job `secrets: inherit`.
 - `resolve` step "Check macOS signing secrets": stable tag + missing secret → error before npm publish.
-- prerelease tag + missing secret → `::warning::` (unsigned build).
+- prerelease + missing `CSC_LINK`/`CSC_KEY_PASSWORD`/`APPLE_IDENTITY` → `::warning::`, unsigned build (`_electron-build.yml` drops `APPLE_IDENTITY` when no signing keychain).
+- prerelease + signing secrets present, notary creds incomplete → `::warning::`, signed but NOT notarised build (Forge `osxSign` runs, `osxNotarize` + DMG notarise skipped).
 
 Local identity: Team ID `J48AK8FRS9`. Cert valid 2026-12-11 → 2028-01-10 (renew before expiry). Issued by Account Holder. Files live in `~/Documents/Config/BlackBelt/apple-signing` (private, never commit).
 

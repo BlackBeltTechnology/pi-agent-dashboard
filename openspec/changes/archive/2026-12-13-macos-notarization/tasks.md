@@ -6,7 +6,7 @@
 - [x] Create a **Developer ID Application** certificate in the Apple Developer portal; export it + private key as a password-protected `.p12`
 - [x] Create an **app-specific password** for the Apple ID used by notarytool (appleid.apple.com → Sign-In and Security) (test-plan: manual-only) — deferred to post-merge verification
 - [x] Note the **Team ID** (10-char) from the Apple Developer account
-- [x] Add the five repo secrets: `CSC_LINK` (`base64 -i cert.p12`), `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` (test-plan: manual-only) — deferred to post-merge verification
+- [x] Add the repo secrets: `CSC_LINK` (`base64 -i cert.p12`), `CSC_KEY_PASSWORD`, `APPLE_IDENTITY` (cert common name), plus either `APPLE_API_KEY_P8`/`APPLE_API_KEY_ID`/`APPLE_API_ISSUER` or `APPLE_ID`/`APPLE_APP_SPECIFIC_PASSWORD`/`APPLE_TEAM_ID` (test-plan: manual-only) — deferred to post-merge verification
 
 ## Implementation
 
