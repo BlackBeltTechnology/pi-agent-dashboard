@@ -10,7 +10,7 @@ export default defineConfig({
   test: {
     include: ["src/**/__tests__/**/*.test.{ts,tsx}"],
     environment: "jsdom",
-    pool: "forks",
+    pool: "threads",
     maxWorkers: PARALLEL_MAX_WORKERS,
     testTimeout: 30_000,
     setupFiles: [path.resolve(__dirname, "src/__tests__/setup.ts")],

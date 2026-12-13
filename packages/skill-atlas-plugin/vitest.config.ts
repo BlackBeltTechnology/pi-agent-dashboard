@@ -10,7 +10,7 @@ export default defineConfig({
     // Budget files run only in the nightly lane (RUN_BUDGET_TESTS=1); see vitest.workers.ts, design.md D1.
     exclude: [...configDefaults.exclude, ...BUDGET_TEST_EXCLUDE],
     environment: "jsdom",
-    pool: "forks",
+    pool: "threads",
     maxWorkers: PARALLEL_MAX_WORKERS,
     globalSetup: ["@blackbelt-technology/pi-dashboard-shared/test-support/setup-home.ts"],
   },

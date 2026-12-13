@@ -9,7 +9,7 @@ export default defineConfig({
     include: ["src/**/__tests__/**/*.test.{ts,tsx}"],
     exclude: [...configDefaults.exclude, ...BUDGET_TEST_EXCLUDE],
     environment: "jsdom",
-    pool: "forks",
+    pool: "threads",
     maxWorkers: PARALLEL_MAX_WORKERS,
     testTimeout: 30_000,
     globalSetup: ["@blackbelt-technology/pi-dashboard-shared/test-support/setup-home.ts"],

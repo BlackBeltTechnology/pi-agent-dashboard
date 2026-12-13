@@ -68,7 +68,11 @@ afterEach(async () => {
   const needsDrain = drainPending;
   cleanup();
   drainPending = false;
-  if (vi.isFakeTimers() || !needsDrain) return;
+  if (vi.isFakeTimers()) {
+    vi.useRealTimers();
+    return;
+  }
+  if (!needsDrain) return;
   await new Promise((resolve) => setTimeout(resolve, 160));
 });
 

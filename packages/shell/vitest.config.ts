@@ -5,7 +5,7 @@ export default defineConfig({
   test: {
     include: ["src/**/*.test.{ts,tsx}"],
     environment: "jsdom",
-    pool: "forks",
+    pool: "threads",
     maxWorkers: PARALLEL_MAX_WORKERS,
   },
 });
