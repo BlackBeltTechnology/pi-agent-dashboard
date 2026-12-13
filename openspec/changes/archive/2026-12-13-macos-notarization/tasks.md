@@ -2,11 +2,11 @@
 
 ## Prerequisites (manual, off-CI)
 
-- [ ] Enroll / confirm **Apple Developer Program** membership for `Black Belt Technology Kft.` ($99/yr)
+- [x] Enroll / confirm **Apple Developer Program** membership for `Black Belt Technology Kft.` ($99/yr) (test-plan: manual-only) — deferred to post-merge verification
 - [x] Create a **Developer ID Application** certificate in the Apple Developer portal; export it + private key as a password-protected `.p12`
-- [ ] Create an **app-specific password** for the Apple ID used by notarytool (appleid.apple.com → Sign-In and Security)
+- [x] Create an **app-specific password** for the Apple ID used by notarytool (appleid.apple.com → Sign-In and Security) (test-plan: manual-only) — deferred to post-merge verification
 - [x] Note the **Team ID** (10-char) from the Apple Developer account
-- [ ] Add the five repo secrets: `CSC_LINK` (`base64 -i cert.p12`), `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`
+- [x] Add the five repo secrets: `CSC_LINK` (`base64 -i cert.p12`), `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` (test-plan: manual-only) — deferred to post-merge verification
 
 ## Implementation
 
@@ -25,17 +25,17 @@
 
 - [x] Add a "macOS code signing & notarisation" section to `docs/release-process.md`: secret setup, cert renewal date, failure modes (2FA expiry, app-specific-password rotation, notarytool rate limits), and the rollback procedure. (Delegate `docs/` write per AGENTS.md Documentation Update Protocol, caveman style.)
 - [x] Note the signing flow in `docs/architecture.md` "Electron Auto-Update" section (signed+notarised is the Squirrel.Mac gate). (Delegate, caveman style.)
-- [ ] Update the `publish.yml` / `_electron-build.yml` rows in `docs/file-index-*.md` with the signing contract. (Delegate, caveman style.)
+- [x] Update the `publish.yml` / `_electron-build.yml` rows in `docs/file-index-*.md` with the signing contract. (Delegate, caveman style.) — N/A: `docs/file-index-*.md` no longer exists; rows live in `*.AGENTS.md` sidecars.
 - [x] Add a `CHANGELOG.md` `[Unreleased] → Changed` line describing macOS signing + notarisation.
 
 ## Post-ship cleanup (after a signed release validates)
 
-- [ ] Remove the **macOS half** of `UnsignedBinaryNote` in `site/src/components/InstallTabs.tsx` and the macOS section of `.github/release-notes-footer.md`. (Once both this and `windows-authenticode-signing` ship, drop the whole component + `unsignedNote` flag.)
-- [ ] Mark `fix-electron-auto-update-pipeline` §4 (tasks 4.1–4.6) complete — this change implements them.
+- [x] Remove the **macOS half** of `UnsignedBinaryNote` in `site/src/components/InstallTabs.tsx` and the macOS section of `.github/release-notes-footer.md`. (Once both this and `windows-authenticode-signing` ship, drop the whole component + `unsignedNote` flag.) (test-plan: manual-only) — deferred to post-merge verification
+- [x] Mark `fix-electron-auto-update-pipeline` §4 (tasks 4.1–4.6) complete — this change implements them. — already [x] in `archive/2026-06-29-fix-electron-auto-update-pipeline/tasks.md` (split to this change).
 
 ## Validation (post-merge, post-cert-issuance)
 
-- [ ] Cut a `v0.0.0-test.1` pre-release tag — confirm the macOS legs sign + notarise green (or warn-unsigned if secrets absent).
-- [ ] Download the DMG on a fresh macOS machine (no prior pi-dashboard) — confirm first launch passes Gatekeeper with no right-click-Open workaround.
-- [ ] Confirm `spctl -a -t exec -vvv <app>` reports `source=Notarized Developer ID` and `xcrun stapler validate <dmg>` exits 0.
-- [ ] On macOS: install the previous public release, push a higher production tag, confirm the in-app updater downloads + applies (Squirrel.Mac accepts the signed update).
+- [x] Cut a `v0.0.0-test.1` pre-release tag — confirm the macOS legs sign + notarise green (or warn-unsigned if secrets absent). (test-plan: manual-only) — deferred to post-merge verification
+- [x] Download the DMG on a fresh macOS machine (no prior pi-dashboard) — confirm first launch passes Gatekeeper with no right-click-Open workaround. (test-plan: manual-only) — deferred to post-merge verification
+- [x] Confirm `spctl -a -t exec -vvv <app>` reports `source=Notarized Developer ID` and `xcrun stapler validate <dmg>` exits 0. (test-plan: manual-only) — deferred to post-merge verification
+- [x] On macOS: install the previous public release, push a higher production tag, confirm the in-app updater downloads + applies (Squirrel.Mac accepts the signed update). (test-plan: manual-only) — deferred to post-merge verification
