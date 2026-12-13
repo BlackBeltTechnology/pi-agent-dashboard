@@ -63,7 +63,7 @@ describe("macOS signing contract", () => {
     expect(run).toContain("CSC_IDENTITY_AUTO_DISCOVERY=false");
     // PyYAML preflight must precede notarytool submit (fail in seconds, not after notarisation).
     expect(run.indexOf("import yaml")).toBeGreaterThan(-1);
-    expect(run.indexOf("import yaml")).toBeLessThan(run.indexOf("notarytool submit"));
+    expect(run.indexOf("import yaml")).toBeLessThan(run.indexOf("xcrun notarytool submit"));
     // DMG is notarised from electron-builder's output dir, and the unsigned
     // path (no signing keychain) drops APPLE_IDENTITY.
     expect(run).toContain("find out/make");
