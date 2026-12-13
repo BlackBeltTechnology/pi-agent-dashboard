@@ -38,66 +38,75 @@ afterEach(async () => {
 });
 
 describe("keychain deadline (real timers)", () => {
-  it("P1: a hung keychain resolves keychain_timeout at 10 s while the event loop stays free", async () => {
+  const TEST_DEADLINE_MS = 250;
+
+  it("P1: a hung keychain resolves keychain_timeout at deadline while the event loop stays free", async () => {
     writeEnvelopeFile("vault", { a: 1 }, KEY_1);
     let ticks = 0;
-    const interval = setInterval(() => { ticks++; }, 100);
+    const interval = setInterval(() => { ticks++; }, 20);
     let resolved = false;
-    let resolvedAt9900: boolean | undefined;
+    let resolvedEarly: boolean | undefined;
     const t0 = Date.now();
-    const check = setTimeout(() => { resolvedAt9900 = resolved; }, 9900);
-    const p = initCredentialKey({ env: {}, ...stub({ default: { mode: "hang" } }), workerFactory: workers.factory });
+    const check = setTimeout(() => { resolvedEarly = resolved; }, TEST_DEADLINE_MS - 50);
+    const p = initCredentialKey({
+      env: {},
+      ...stub({ default: { mode: "hang" } }),
+      workerFactory: workers.factory,
+      deadlineMs: TEST_DEADLINE_MS,
+    });
     void p.then(() => { resolved = true; }).catch(() => { resolved = true; });
     await p;
     const elapsed = Date.now() - t0;
     clearInterval(interval);
     clearTimeout(check);
-    expect(elapsed).toBeGreaterThanOrEqual(10_000);
-    // The `<= 10_300` upper bound lives in `credential-key-deadline.budget.test.ts`.
-    expect(resolvedAt9900).toBe(false);
+    expect(elapsed).toBeGreaterThanOrEqual(TEST_DEADLINE_MS - 15);
+    expect(resolvedEarly).toBe(false);
     expect(getCredentialKeyState()).toMatchObject({ state: "unavailable", reason: "keychain_timeout" });
-    expect(ticks).toBeGreaterThanOrEqual(95);
-  }, 30_000);
+    expect(ticks).toBeGreaterThanOrEqual(6);
+  }, 10_000);
 
   it("P2: an answer just inside the deadline is accepted", async () => {
     writeEnvelopeFile("vault", { a: 1 }, KEY_1);
-    // A LARGER production deadline gives the 9.5 s answer margin on a loaded host; the timed
-    // `<= 9800` copy at the default 10 s deadline lives in `credential-key-deadline.budget.test.ts`.
     await initCredentialKey({
       env: {},
-      ...stub({ default: { mode: "answer", value: b64(KEY_1), delayMs: 9500 } }),
+      ...stub({ default: { mode: "answer", value: b64(KEY_1), delayMs: 120 } }),
       workerFactory: workers.factory,
-      deadlineMs: 30_000,
+      deadlineMs: 1_500,
     });
     expect(getCredentialKeyState()).toMatchObject({ state: "ready", source: "keychain" });
-  }, 30_000);
+  }, 10_000);
 
   it.each([
     ["A: the read hangs", { read: { mode: "hang" } }],
     ["B: the read is empty and the creation hangs", { read: { mode: "answer", value: null }, create: { mode: "hang" } }],
-  ])("P3: startup stays inside one 10 s total deadline — %s", async (_n, scripts) => {
+  ])("P3: startup stays inside one total deadline — %s", async (_n, scripts) => {
     writePlain("vault", { accounts: [] });
     const t0 = Date.now();
-    await initCredentialKey({ env: {}, ...stub(scripts), workerFactory: workers.factory });
+    await initCredentialKey({
+      env: {},
+      ...stub(scripts),
+      workerFactory: workers.factory,
+      deadlineMs: TEST_DEADLINE_MS,
+    });
     const elapsed = Date.now() - t0;
-    expect(elapsed).toBeGreaterThanOrEqual(10_000);
-    // "one total deadline, not 20 s" (`<= 10_300`) is asserted in `credential-key-deadline.budget.test.ts`.
+    expect(elapsed).toBeGreaterThanOrEqual(TEST_DEADLINE_MS - 15);
     expect(getCredentialKeyState()).toMatchObject({ state: "unavailable", reason: "keychain_timeout" });
     expect(getCredentialCodec("vault").unavailableReason()).toBe("keychain_timeout");
-  }, 30_000);
+  }, 10_000);
 
   it("X4: a late answer is ignored — no second keychain job, so no second prompt", async () => {
     writeEnvelopeFile("vault", { a: 1 }, KEY_1);
     await initCredentialKey({
       env: {},
-      ...stub({ default: { mode: "answer", value: b64(KEY_1), delayMs: 10_500 } }),
+      ...stub({ default: { mode: "answer", value: b64(KEY_1), delayMs: TEST_DEADLINE_MS + 100 } }),
       workerFactory: workers.factory,
+      deadlineMs: TEST_DEADLINE_MS,
     });
     expect(getCredentialKeyState()).toMatchObject({ state: "unavailable", reason: "keychain_timeout" });
-    await sleep(1000); // the stub answers during this window
+    await sleep(200); // the stub answers during this window
     await expect(writeVia("vault", { n: 1 })).rejects.toMatchObject({ reason: "keychain_timeout" });
     await expect(writeVia("plugin-credentials", { n: 2 })).rejects.toMatchObject({ reason: "keychain_timeout" });
     expect(getCredentialKeyState()).toMatchObject({ state: "unavailable", reason: "keychain_timeout" });
     expect(workers.count).toBe(1);
-  }, 30_000);
+  }, 10_000);
 });

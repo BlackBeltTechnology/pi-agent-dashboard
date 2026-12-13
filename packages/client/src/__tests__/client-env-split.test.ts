@@ -67,15 +67,10 @@ describe("client env split", () => {
   // L-15 / L-16: budget files (`*.budget.test.*`, nightly lane only) inherit their source file's project.
   // See change: migrate-budget-assertions (D3, D9, tasks 7.2 / 7.5).
   const BUDGET_FILES = [
-    "src/components/__tests__/RetrySettingsSection.budget.test.tsx",
-    "src/components/settings/search/__tests__/settings-search.budget.test.ts",
-    "src/components/tool-renderers/__tests__/LinkifiedText.budget.test.tsx",
     "src/lib/__tests__/chat-virtual-rows.budget.test.ts",
     "src/lib/__tests__/extract-urls.budget.test.ts",
     "src/lib/__tests__/linkify-tool-output.budget.test.ts",
-    "src/lib/__tests__/session-status-visuals.budget.test.ts",
     "src/lib/__tests__/sidebar-dnd.budget.test.ts",
-    "src/lib/chat/__tests__/history-gap-trigger.budget.test.ts",
     "src/lib/preview/__tests__/mermaid-repair.budget.test.ts",
   ];
   /** The blocking source a budget file was split from; the whole-file MOVE of the linkify perf file has none (it is itself listed). */
