@@ -41,12 +41,14 @@
     ".pi/skills/",
     "agents/",
     "dist/",
+    "src/",
     "schema/",
     "README.md",
     "NOTICE",
     "!**/AGENTS.md",
     "!**/*.AGENTS.md",
-    "!dist/__tests__"
+    "!dist/__tests__",
+    "!src/__tests__"
   ],
   "scripts": {
     "build": "node ../../scripts/tsc7.mjs -p tsconfig.json",

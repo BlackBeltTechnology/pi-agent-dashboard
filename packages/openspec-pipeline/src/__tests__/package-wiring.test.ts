@@ -33,6 +33,31 @@ describe("S1 package manifest", () => {
     expect(pkg.files).toEqual(expect.arrayContaining(["agents/", "dist/"]));
   });
 
+  // The server imports `exports["./trust-core.js"]` from the installed package (runtime overlay, npm install);
+  // a target outside `files` is absent from the tarball and the import fails at server start.
+  // See change: dashboard-grant-pipeline-trust (D1).
+  it("ships every file the exports map points at (files[] covers each target and does not negate it)", () => {
+    const files = pkg.files as string[];
+    const shipped = files.filter((f) => !f.startsWith("!"));
+    const negated = files.filter((f) => f.startsWith("!")).map((f) => f.slice(1));
+    const covers = (pat: string, target: string): boolean => {
+      const p = pat.replace(/^\.\//, "");
+      return p.endsWith("/") ? target.startsWith(p) : target === p;
+    };
+    const targets = Object.entries(pkg.exports as Record<string, string>)
+      .filter(([key]) => key !== "./package.json")
+      .map(([, t]) => t.replace(/^\.\//, ""));
+    expect(targets.length, "guard against a vacuous check").toBeGreaterThan(0);
+    for (const t of targets) {
+      expect(shipped.some((f) => covers(f, t)), `${t} is not covered by files[]`).toBe(true);
+      expect(negated.some((f) => covers(f, t)), `${t} is negated by files[]`).toBe(false);
+    }
+  });
+
+  it("does not ship the unit tests under src/", () => {
+    expect(pkg.files).toContain("!src/__tests__");
+  });
+
   it("declares yaml as its (only) runtime dependency", () => {
     expect(Object.keys(pkg.dependencies)).toEqual(["yaml"]);
   });
