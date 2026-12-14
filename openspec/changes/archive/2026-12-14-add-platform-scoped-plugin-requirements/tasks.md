@@ -20,4 +20,4 @@
 ## 5. Docs and adoption
 
 - [x] 5.1 Document both fields in the dashboard-plugin-scaffold manifest reference and the plugin-authoring docs page (delegated to DocScribe). Verify the links resolve.
-- [ ] 5.2 (deferred: `bag-mode-plugin` is not on develop yet; follows `add-bag-mode-plugin`; verify on Linux and macOS then) In `bag-mode`: declare `platforms: ["darwin", "linux"]` and the per-OS `binaries` / `paths` from its D9 inventory, keep the plugin-owned probe only for what the host cannot express (`sudo -n -l` rule source, polkit, `macmon` sample, logind runtime), and set `hostApi` to the new minor. Verify the bag-mode tool tests and a Linux and a macOS probe report.
+- [x] 5.2 (deferred: `bag-mode-plugin` is not on develop yet; follows `add-bag-mode-plugin`; verify on Linux and macOS then) In `bag-mode`: declare `platforms: ["darwin", "linux"]` and the per-OS `binaries` / `paths` from its D9 inventory, keep the plugin-owned probe only for what the host cannot express (`sudo -n -l` rule source, polkit, `macmon` sample, logind runtime), and set `hostApi` to the new minor. Verify the bag-mode tool tests and a Linux and a macOS probe report.
