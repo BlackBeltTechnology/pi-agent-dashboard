@@ -1418,6 +1418,11 @@ export function createBrowserGateway(
         status: session.status,
         currentTool: session.currentTool ?? null,
         hostPressure: session.hostPressure ?? null,
+        // `JSON.stringify` drops `undefined`, so reason/time appear only when set.
+        // See change: add-review-rows-to-question-stack.
+        unread: session.unread ?? false,
+        ...(session.unreadReason !== undefined ? { unreadReason: session.unreadReason } : {}),
+        ...(session.unreadAt !== undefined ? { unreadAt: session.unreadAt } : {}),
       },
     };
   }

@@ -86,6 +86,10 @@ export interface SessionMeta {
    * See change: session-card-unread-stripes.
    */
   unread?: boolean;
+  /** Mirrors `DashboardSession.unreadReason` (server-managed; ignored while not unread). See change: add-review-rows-to-question-stack. */
+  unreadReason?: "turn_end" | "crash" | "input";
+  /** Mirrors `DashboardSession.unreadAt` (server-managed; ignored while not unread). */
+  unreadAt?: number;
   startedAt?: number;
   endedAt?: number;
   firstMessage?: string;

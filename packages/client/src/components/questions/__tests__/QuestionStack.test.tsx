@@ -3,15 +3,18 @@
  * #F1 dialog half, #F6 panel half, #F9). See change: add-pending-question-stack.
  */
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { Router } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
 import { QuestionStackStore } from "../../../lib/questions/question-store.js";
 import { QuestionStack } from "../QuestionStack.js";
+import { warmQuestionPanel } from "./panel-warmup.js";
 import { detail, mockReducedMotion, NOW, row, rows, session } from "./question-fixtures.js";
 
 let store: QuestionStackStore;
 const fetchMock = vi.fn();
+
+beforeAll(warmQuestionPanel);
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
@@ -73,8 +76,10 @@ describe("pill (E17)", () => {
   it("uses theme tokens only (no raw colours)", () => {
     renderStack();
     publish(rows(1));
+    // The purple tint lives on the question segment; the frame is neutral.
     const cls = screen.getByTestId("question-pill").className;
-    expect(cls).toContain("--tint-purple-");
+    expect(screen.getByTestId("pill-questions").className).toContain("--tint-purple-");
+    expect(cls).toContain("--border-secondary");
     expect(cls).not.toMatch(/#[0-9a-f]{3,6}|rgb\(|text-(red|blue|purple)-\d/i);
   });
 });
@@ -93,14 +98,14 @@ describe("panel list (E16)", () => {
     else expect(screen.queryByTestId("question-more")).toBeNull();
   });
 
-  it("expanding shows all rows in a list capped at 60vh", () => {
+  it("expanding shows all rows inside the panel's 60vh scroll area", () => {
     renderStack();
     publish(rows(8));
     openPanel();
-    expect(screen.getByTestId("question-list").style.maxHeight).toBe("");
+    expect(screen.getByTestId("question-scroll").style.maxHeight).toBe("60vh");
     fireEvent.click(screen.getByTestId("question-more"));
     expect(screen.getAllByTestId(/^question-row-/)).toHaveLength(8);
-    expect(screen.getByTestId("question-list").style.maxHeight).toBe("60vh");
+    expect(screen.getByTestId("question-scroll").style.maxHeight).toBe("60vh");
     expect(screen.queryByTestId("question-more")).toBeNull();
   });
 

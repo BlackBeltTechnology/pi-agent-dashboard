@@ -174,6 +174,18 @@ See change: add-acp-session-driver.
 - **Persistence**: the bit lives in `.meta.json` (`SessionMeta.unread`). `server.ts onChange` writes it on every session update; `session-scanner.ts::sessionFromMeta` restores it on cold start. The cold-start "force `status = ended`" override at `server.ts:273-279` is intentionally non-destructive on `unread` — a session that was unread when the server stopped is still unread when it starts back up, even before its bridge reattaches.
 - **Render precedence** (`SessionCard.tsx::getCardPulseClass`): `ask_user` (purple) > `streaming || resuming` (yellow) > `unread` (cyan) > none. Streaming with `unread: true` shows yellow stripes; when streaming ends with the session still unviewed, the trigger fires, the card flips to cyan. The `card-unread-pulse` CSS class reuses the `card-working-stripes-scroll` and `card-working-opacity-pulse` keyframes verbatim — only the stripe and tint colors change to cool cyan (`rgba(34, 211, 238, 0.18)` and `rgba(34, 211, 238, 0.07)`). Cyan was selected to occupy its own corner of the dashboard palette (distant from yellow, purple, green, red). Reduced-motion users see a static cyan-tinted background, matching the working-pulse arm. Cyan now theme token `--status-unread` (dark `#22d3ee`, light `#0891b2`) in `index.css`; `.card-stripes-unread` uses `color-mix` of it (change: session-list-group-by).
 
+**Review reason + time** (change: add-review-rows-to-question-stack):
+- `stampUnreadIfTriggered` (`packages/server/src/event-wiring.ts`) stamps `unreadReason` + `unreadAt` (ms) on EVERY unviewed unread trigger, not only the edge.
+- Broadcast: `{unread: true, unreadReason, unreadAt}` on edge; `{unreadReason, unreadAt}` on refresh.
+- `classifyUnreadReason(eventType, after, payload)` (`packages/server/src/session/event-status-extraction.ts`) → `"crash" | "input" | "turn_end"`.
+  - `crash`: `agent_end` with `payload.error`, or last assistant message `stopReason: "error"` (scan back past `toolResult`).
+  - `input`: `after.currentTool === "ask_user"`.
+  - else `turn_end`.
+- Persist in `.meta.json` (`sessionToMeta` / `sessionFromMeta`). `register()` carries `unread`/`unreadReason`/`unreadAt` over. `buildReconcileFrame` includes all three.
+- `session_view` clears `unread` only. Reason/time ignored while `unread !== true`.
+- Client: `deriveReviewEntries` (`packages/client/src/lib/questions/review-entries.ts`) builds "To review" rows from session fields. No client-side crash detection.
+- Live arrivals: `reviewArrivals` store (`packages/client/src/lib/questions/`) rings the split pill. Server switch clears it and calls `questionStore.reset()`.
+
 **Attention routing & status semantics** (change: improve-dashboard-attention-routing):
 - **Semantic status tokens.** `--status-needs-you` / `--status-working` / `--status-idle` / `--status-error` derive per-theme from accents (`var(--accent-purple/yellow/green/red)`). `themes.ts::statusVars` + `withStatus` merge into every theme dark+light; `index.css` `:root` defines base fallback. Session visuals reference tokens only — no raw palette literals.
 - **Needs-you precedence.** `error > ask_user(chat-routed) > resuming/retry > working(streaming) > active/idle > ended`. Applied uniformly across left-gutter dot (`deriveDotColorWithFlags`), rail (`deriveRailBgColor`), icon tint (`deriveIconStatusColor`, converts `bg-[var(...)]`→`text-[var(...)]`). All in `session-status-visuals.ts`. `flags.hasWidgetBarPrompt` excludes widget-bar ask_user from needs-you so only chat-routed prompts escalate (`isChatRoutedAskUser`).
