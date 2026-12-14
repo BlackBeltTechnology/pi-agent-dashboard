@@ -1,6 +1,6 @@
 ---
 name: skap
-description: Game-ready 3D assets as plain three.js files (`*.asset.js`) with the skap CLI (github.com/prometheion/skap) - agent writes code, renders PNG views, checks triangle/material budgets, exports GLB (metres, clips, skins, LODs), STL for printing (manifold-3d) or a three.js module; optional live viewer with param sliders and pinned notes. Use for "make a low-poly prop/character/game asset", "skap", "*.asset.js", "three.js asset with params", "GLB with LODs and animation clips", "triangle budget check", "printable STL part", "no Blender UI needed", or to prototype/rig a stylised asset in code and then hand the GLB to Blender (materials, lighting, render) or a game engine.
+description: 'Code-first 3D game assets as three.js *.asset.js modules via the skap CLI: render PNG views, check triangle/material budgets, export GLB (clips, skins, LODs), printable STL (manifold-3d), or three.js. Use for "skap", "*.asset.js", "low-poly prop/character/game asset", "three.js asset with params", "GLB with LODs/clips", "triangle budget check", "printable STL", or "no Blender UI".'
 ---
 
 # skap — code-first game assets (three.js) with a render/check/export loop
