@@ -37,6 +37,7 @@ Research dossiers + explore-only spikes. One row per file. Per-file detail in `<
 | `mira-scene-deck3d.md` | Explore-only. Mira-Scene (arXiv 2609.23796) single-image→3D scene for deck3d… → see `mira-scene-deck3d.md.AGENTS.md` |
 | `mobile-app-bubblewrap-vs-capacitor.md` | Explore-only. Mobile app: Bubblewrap vs Capacitor; verdict native Kotlin host. → see `mobile-app-bubblewrap-vs-capacitor.md.AGENTS.md` |
 | `native-rewrite-go-rust-candidates.md` | No impl. Go/Rust rewrite candidates. Verdict: not yet — bottleneck spawn/IO/polling, not CPU. → see `native-rewrite-go-rust-candidates.md.AGENTS.md` |
+| `needle-desktop-control.md` | Explore → OpenSpec `desktop-tape-replayer`. Needle 2/3 as intent router for agent-desktop (eval 75/82, held-out pending); desktape port = rewrite over Cua Driver MCP. → see `research/needle-desktop-control.md.AGENTS.md` |
 | `neutral-shell-deploy-and-pairing-durability.md` | Explore-only. Test shell pi-dashboard.dev/app/: no release needed… → see `neutral-shell-deploy-and-pairing-durability.md.AGENTS.md` |
 | `oci-cwd-delegation.md` | No impl. OCI image from CWD (crane/oras/umoci/buildah,… → see `oci-cwd-delegation.md.AGENTS.md` |
 | `omp-agent-parallel-support.md` | No impl. Parallel pi+omp agents, per-session selectable, both… → see `omp-agent-parallel-support.md.AGENTS.md` |
