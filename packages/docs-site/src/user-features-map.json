@@ -57,6 +57,7 @@
   "Stop a runaway agent: soft abort → force kill, session preserved for resume": "start-stop-sessions",
   "Rename sessions, auto-naming, tags, hide/show cards, drag-to-reorder, search & filter": "session-header",
   "\"Needs you\" rollup — see at a glance which sessions are waiting on your answer": "questions-approvals",
+  "Notification center: \"Needs you\" (open questions) and \"To review\" (finished, crashed or prompt-closed sessions you have not opened, with age; opening the session clears it). Split pill shows both counts": "questions-approvals",
   "Full markdown: syntax highlighting, Mermaid diagrams, LaTeX math, tables": "rich-rendering",
   "Images: paste from clipboard, inline screenshots/tool results, click-to-lightbox": "images",
   "Slash-command autocomplete, `@file` autocomplete, `!`/`!!` shell commands, inline terminal": "composer-shortcuts",

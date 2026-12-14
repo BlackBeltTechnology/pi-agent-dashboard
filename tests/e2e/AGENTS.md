@@ -225,6 +225,7 @@ One row per file.
 | `replay-live-tool-not-orphaned.spec.ts` | L3 restart mid-call |
 | `replay-live-tool-not-orphaned.backfill.spec.ts` | → `replay-live-tool-not-orphaned.backfill.spec.ts.AGENTS.md` |
 | `retro-ux-plugin-settings-wave-2.spec.ts` | → `retro-ux-plugin-settings-wave-2.spec.ts.AGENTS.md` |
+| `review-rows.spec.ts` | → `review-rows.spec.ts.AGENTS.md` |
 | `runtime-extension-reload-convergence.spec.ts` | → `runtime-extension-reload-convergence.spec.ts.AGENTS.md` |
 | `runtime-updates-remote-local.spec.ts` | → `runtime-updates-remote-local.spec.ts.AGENTS.md` |
 | `security-pair-link.spec.ts` | → `security-pair-link.spec.ts.AGENTS.md` |

@@ -32,6 +32,7 @@ import { dispatchInitEvent } from "../lib/git/worktree-init-bus.js";
 import { t } from "../lib/i18n/i18n.js";
 import { notifyExposureChanged } from "../lib/live-preview/exposure-store.js";
 import { setQuestions } from "../lib/questions/question-store.js";
+import { reviewArrivals } from "../lib/questions/review-arrivals.js";
 import { clearLoadingHistory, HYDRATE_CEILING_MS, rearmLoadingHistory } from "../lib/replay/loading-history.js";
 import type { ReplayPersister } from "../lib/replay/replay-persist.js";
 import { removeLookupOnly } from "../lib/session/lookup-merge.js";
@@ -669,6 +670,20 @@ export function useMessageHandler(
       }
 
       case "session_updated":
+        // Live unread edge / refresh on a LOADED session → pending "review
+        // arrival". Read the prior row BEFORE the updater and record OUTSIDE
+        // it (updaters must stay pure under StrictMode). Snapshots, paging and
+        // lookups never reach this branch. See change: add-review-rows-to-question-stack (D5).
+        {
+          const updates = msg.updates as Partial<DashboardSession>;
+          const prior = sessionsRef?.current.get(msg.sessionId);
+          if (prior) {
+            if (updates.unread === false) reviewArrivals.drop(msg.sessionId);
+            else if (updates.unreadAt !== undefined && updates.unreadAt !== prior.unreadAt) {
+              reviewArrivals.record(msg.sessionId, updates.unreadAt);
+            }
+          }
+        }
         setSessions((prev) => {
           const next = new Map(prev);
           const existing = next.get(msg.sessionId);
@@ -751,6 +766,7 @@ export function useMessageHandler(
         break;
 
       case "session_removed":
+        reviewArrivals.drop(msg.sessionId);
         setSessions((prev) => {
           const next = new Map(prev);
           const existing = next.get(msg.sessionId);

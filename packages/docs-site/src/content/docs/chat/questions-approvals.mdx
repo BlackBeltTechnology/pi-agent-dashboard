@@ -7,14 +7,19 @@ description: "When an agent needs an answer, a permission or a password from you
 
 Agents sometimes cannot go on without you. They may ask a question, need access to a folder, or run a command that wants your sudo password. The dashboard shows each request where you will see it, even when you are looking at another session, and nothing is decided for you. Closing a request without answering never says yes.
 
-## "Needs you" in the top bar
+## "Needs you" and "To review" in the top bar
 
-When at least one question is open, a purple button appears at the top of the session list, for example **2 open questions**. It disappears again when nothing is waiting.
+A button at the top of the session list collects everything that wants your attention. It has up to two parts: a purple part with the number of open questions, for example **2**, and a blue part with the number of sessions waiting for you to look at them, for example **5**. A part with nothing in it is left out, and the whole button disappears when nothing is waiting.
 
-1. Click the button to open the **Needs you** list. The newest question comes first. Each row names the session, shows the start of the question and how long ago it was asked. If more than five are open, click **+N more**.
-2. Click a row. If the session is on screen, you go to it and see the question in the chat. If not, the question opens in a window on the spot (**Answer here**).
-3. In that window, read the **Summary** of what the agent is asking and, under **Context**, the agent's last message and its latest steps. Click **Summarize** if no summary has been written yet.
-4. Pick your answer: press a button, tick items in a list, or type a reply. Press **Later** to close the window and answer another time, or **Open session** to continue in the chat.
+1. Click the button to open the list. **Needs you** comes first: the newest question on top. Each row names the session, shows the start of the question and how long ago it was asked.
+2. Below it, **To review** lists sessions that finished (or stopped) while you were not looking at them. Each row names the session and says what happened: **Turn finished**, **Crashed** (in red, with an icon) or **Prompt closed**, plus how long ago. Newest first.
+3. If more than five rows are in a part, click **+N more**. Both parts share one scrolling area, so a long list never runs off the screen.
+4. Click a row in **To review** to open that session. Opening it, from this list, from its card or on another device, marks it as seen and the row disappears everywhere. There is no separate dismiss button.
+5. Click a row in **Needs you**. If the session is on screen, you go to it and see the question in the chat. If not, the question opens in a window on the spot (**Answer here**).
+6. In that window, read the **Summary** of what the agent is asking and, under **Context**, the agent's last message and its latest steps. Click **Summarize** if no summary has been written yet.
+7. Pick your answer: press a button, tick items in a list, or type a reply. Press **Later** to close the window and answer another time, or **Open session** to continue in the chat.
+
+A session that is still working, retrying, waiting for your answer or hidden is not listed under **To review** until it settles. The button gives a short glow when a new question arrives or a session you can see finishes, but not when the page loads.
 
 If someone else answers first, the window says "Already answered" and its fields are locked. Pressing Esc closes the window without answering.
 
@@ -50,4 +55,4 @@ If the dashboard keeps the password for a while, a **Forget sudo password** butt
 ## Good to know
 
 - Requests wait in line. A small note such as "2 more waiting" shows how many are behind the one you see.
-- The question button works across all your sessions, including ones that are hidden or running in the background.
+- The button works across all your sessions: questions from hidden or background sessions are listed under **Needs you**, while **To review** only lists sessions you can see on the board.
