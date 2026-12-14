@@ -40,6 +40,18 @@ None. `ticket-common-format` (from `add-ticket-common-format`, not yet archived)
 - `performance-optimization`: `show` / `list` / `validate` carry latency budgets (design D17) measured on generated judo-ng-sized fixtures.
 - `doubt-driven-review`: key renumbering in `tix resolve` and the CI commit to the default branch are cross-boundary and hard to undo. Both get reviewed before they stand.
 
+## Shipping
+
+Shipped as one batch with the `ship-batch` skill over the board group **Ticketing** (`ticketing`), which holds exactly the four ticket changes. Order comes from the `dependencies.yaml` `blocked_by` edges, not the group's column order: wave 1 `add-ticket-common-format` → wave 2 `ticket-handler-cli` → wave 3 `add-ticket-handling-tool` + `add-ticket-boardui`. This change: wave 2, after `add-ticket-common-format` (declared `blocked_by`). A blocker that ends unshipped makes the runner skip its dependents.
+
+```bash
+npx tsx .pi/skills/ship-batch/scripts/ship-batch.ts --group ticketing --dry-run   # must list the waits above
+nohup npx tsx .pi/skills/ship-batch/scripts/ship-batch.ts --group ticketing > /tmp/ship-batch-ticketing.log 2>&1 &
+npx tsx .pi/skills/ship-batch/scripts/ship-batch.ts --status --group ticketing
+```
+
+Before launch: clean `develop` (no conflict or staged foreign work), dashboard reachable with `spawnStrategy: "headless"`, init hook trusted. Questions from the `ship-it` sessions go to the dashboard's question stack; the runner never answers them.
+
 ## Impact
 
 - `packages/ticket-cycle/`: `bin/tix.mjs` + `bin` entry, `src/cli/**` (one `exec.ts` carrying the repo's `ban:child_process-ok` marker), `templates/github-workflow.yml`, tests, `AGENTS.md`, `README.md`, and the lifecycle sections of `.pi/skills/ticket-cycle/` (format detail moves to `references/` per skill-creator). Package scaffold, build and publish wiring come from `add-ticket-common-format`.

@@ -302,6 +302,7 @@ describe("discoverProviderModels — degradation at the discovery layer", () => 
     expect(hybrid.contextWindow).toBe(200_000); // anthropic-messages floor
     expect(hybrid.maxTokens).toBe(64_000);
     expect(hybrid.metadataSource).toBe("fallback"); // weakest adopted tier
+    expect(hybrid.contextWindowDefaulted).toBe(true); // the 200k floor is a guess
 
     const bare = models.find((m) => m.id === "bare-model")!;
     expect(bare).toMatchObject({
@@ -327,6 +328,7 @@ describe("discoverProviderModels — degradation at the discovery layer", () => 
       maxTokens: 128_000,
       reasoning: true,
       metadataSource: "endpoint",
+      contextWindowDefaulted: false, // advertised, so a fact
     });
   });
 });

@@ -270,7 +270,7 @@
       "disposition": "fix"
     },
     {
-      "file": "packages/client/src/components/questions/QuestionStack.tsx",
+      "file": "packages/client/src/components/questions/QuestionPanel.tsx",
       "literal": "chat-gateway",
       "count": 1,
       "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",

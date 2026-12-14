@@ -8,3 +8,5 @@
 `deterministicSerializePlugins` also hashes `folder-settings-page` `description` / `badgeComponent` / `icon` (spread only for that slot, so other plugins' hashes keep). See change: redesign-kb-folder-page-and-stale-resolver.
 
 - add-plugin-capability-routes: `ServerLoadDeps.onActivationFailed?(pluginId)` fires in the activation `catch` (boot AND `refreshPluginDiscovery` hot-load) after the loader's own teardown; a throw is logged, never aborts the load. The server wires it to `capabilityRegistry.releasePlugin`.
+
+`loadServerEntries` passes a failed server-entry import's message through `explainPluginLoadError` (`load-error-hint.ts`) before logging/recording it in the status store: an unlinked first-party workspace package gets a `pnpm install` / reinstall hint. See change: codegraph-project-config-wizard.

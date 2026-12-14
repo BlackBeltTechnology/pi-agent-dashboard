@@ -62,6 +62,8 @@ export async function discoverProviderModels(
     api,
     baseUrl,
     contextWindow: advertised.contextWindow ?? floor.contextWindow,
+    // The per-api floor is a guess, not a fact. See change: authoritative-context-window (D5).
+    contextWindowDefaulted: advertised.contextWindow === undefined,
     maxTokens: advertised.maxTokens ?? floor.maxTokens,
     reasoning: advertised.reasoning ?? false,
     input: advertised.input ?? ["text"],

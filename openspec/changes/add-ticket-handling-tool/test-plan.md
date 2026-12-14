@@ -1,6 +1,6 @@
 # Test Plan — add-ticket-handling-tool
 
-Stage: design   Generated: 2026-12-03
+Stage: apply (tasks.md folded 2026-12-03)   Generated: 2026-12-03
 
 Gap decisions (asked twice, both times cancelled; filled with the conservative option and recorded in `design.md` D4/D10):
 abort/timeout result ≤ 500 ms; full-corpus eval = manual post-merge.

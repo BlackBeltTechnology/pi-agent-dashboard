@@ -4,6 +4,14 @@ import path from "node:path";
 import type { ServerToBrowserMessage } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
 import type { DashboardEvent } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// Settled-registry windows for the replay-window tests (null = unsettled, the default).
+const settledWindows = vi.hoisted(() => ({ map: null as Map<string, { contextWindow: number; defaulted: boolean }> | null }));
+vi.mock("../model-proxy/settled-model-windows.js", () => ({
+  getSettledModelWindows: () => settledWindows.map,
+  setSettledModelWindows: () => {},
+}));
+
 import type { BrowserHandlerContext } from "../browser-handlers/handler-context.js";
 import { handleSubscribe, replaySessionAssets, sendEventBatches } from "../browser-handlers/subscription-handler.js";
 import { createDirectoryService, type DirectoryService, type LoadResult } from "../directory-service.js";
@@ -248,6 +256,66 @@ describe("handleSubscribe — stale lastSeq detection", () => {
 
     expect(loadSessionEvents).toHaveBeenCalledTimes(1);
     expect(loadSessionEvents).toHaveBeenCalledWith("s-ctx", "/sessions/s-ctx.jsonl", 1_000_000);
+  });
+
+  describe("replay window is derived from the session (authoritative-context-window)", () => {
+    const M = "anthropic/claude-opus-4";
+    const M1 = "openai/old";
+    const restoreEnded = (ctx: BrowserHandlerContext, extra: Record<string, unknown>) =>
+      ctx.sessionManager.restore({
+        id: "s-w", cwd: "/test", source: "tui", status: "ended", startedAt: 1000, endedAt: 2000,
+        tokensIn: 0, tokensOut: 0, cost: 0, sessionFile: "/sessions/s-w.jsonl", sessionDir: "/sessions", hidden: false,
+        ...extra,
+      } as any);
+    const knownWindowFor = async (extra: Record<string, unknown>, events: unknown[] = []) => {
+      const loadSessionEvents = vi.fn(async () => ({ success: true, events }));
+      const ctx = createMockContext({ directoryService: { loadSessionEvents } as any });
+      // Install the registry snapshot only AFTER restore: restore() normalizes a loaded window
+      // with the same precedence, which would otherwise hide a regression in knownContextWindow.
+      const snapshot = settledWindows.map;
+      settledWindows.map = null;
+      restoreEnded(ctx, extra);
+      settledWindows.map = snapshot;
+      handleSubscribe({ type: "subscribe", sessionId: "s-w" }, new Set<string>(), ctx);
+      await new Promise((r) => setTimeout(r, 20));
+      return { arg: (loadSessionEvents.mock.calls[0] as unknown[] | undefined)?.[2], ctx };
+    };
+
+    afterEach(() => {
+      settledWindows.map = null;
+    });
+
+    it("E18: forwards by precedence — bound non-heuristic, registry, other-model never, undefined", async () => {
+      settledWindows.map = new Map([
+        [M, { contextWindow: 1_000_000, defaulted: false }],
+        ["anthropic/claude-sonnet-4", { contextWindow: 200_000, defaulted: false }],
+      ]);
+      // bridge 1M @ current model
+      expect((await knownWindowFor({ model: M, contextWindow: 1_000_000, contextWindowSource: "bridge", contextWindowModel: M })).arg).toBe(1_000_000);
+      // heuristic 200k @ current model, registry knows 1M → registry
+      expect((await knownWindowFor({ model: M, contextWindow: 200_000, contextWindowSource: "heuristic", contextWindowModel: M })).arg).toBe(1_000_000);
+      // bridge 1M bound to another model while the current one is registry 200k → 200k, never the stale 1M
+      expect(
+        (await knownWindowFor({ model: "anthropic/claude-sonnet-4", contextWindow: 1_000_000, contextWindowSource: "bridge", contextWindowModel: M1 })).arg,
+      ).toBe(200_000);
+      // nothing stored, registry knows it
+      expect((await knownWindowFor({ model: M })).arg).toBe(1_000_000);
+      // nothing stored and the registry does not know the model
+      settledWindows.map = null;
+      expect((await knownWindowFor({ model: M })).arg).toBeUndefined();
+    });
+
+    it("E19: replayed windows are not written back; tokens and cost still update", async () => {
+      settledWindows.map = new Map([[M, { contextWindow: 1_000_000, defaulted: false }]]);
+      const events = [
+        { eventType: "stats_update", timestamp: 1, data: { tokensIn: 7, tokensOut: 3, cost: 0.25, contextUsage: { tokens: 50_000, contextWindow: 200_000 } } },
+      ];
+      const { ctx } = await knownWindowFor({ model: M, contextWindow: 1_000_000, contextWindowSource: "registry", contextWindowModel: M }, events);
+      expect(ctx.sessionManager.get("s-w")).toMatchObject({
+        tokensIn: 7, tokensOut: 3, cost: 0.25,
+        contextWindow: 1_000_000, contextWindowSource: "registry", contextWindowModel: M,
+      });
+    });
   });
 
   it("does full replay when lastSeq is 0", async () => {

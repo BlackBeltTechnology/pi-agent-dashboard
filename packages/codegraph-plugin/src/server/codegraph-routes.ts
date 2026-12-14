@@ -10,28 +10,56 @@
  *     POST /api/codegraph/init?cwd=           → 202 { status:"running", jobId, kind } | 409 { error: "binary-unavailable" | "folder-missing" }
  *     POST /api/codegraph/sync?cwd=           → same ack (incremental)
  *     POST /api/codegraph/index?cwd=          → same ack (force reindex)
+ *     GET  /api/codegraph/config?cwd=         → 200 { exists, exclude, include, deprioritize } | 422 { error } (unusable file)
+ *     GET  /api/codegraph/config/preset?cwd=  → 200 { id, label, exclude, include, deprioritize } (marker-based; PUT-able unchanged)
+ *     POST /api/codegraph/config/scan?cwd=    → 200 { rows, total, truncated, source } | 400 { error: "invalid", issues }   (body: the lists)
+ *     PUT  /api/codegraph/config?cwd=         → 200 { saved, created, rebuildMustWait, lockHolder? } | 400 | 403 | 409 exists | 422 | 500
+ *                                               (writes the file ONLY — never starts a job; start the index with POST init)
  *
  * All spawning goes through the injected driver (it owns binary resolution, argv-only spawns and per-cwd writer
  * serialization); this module never touches `node:child_process`. Long runs are jobs in the registry — the client
  * polls `/status`. Errors are lowercase machine codes. Registered inside an ENCAPSULATED, rate-limited scope
  * (CodeQL js/missing-rate-limiting).
  *
- * See change: add-codegraph-code-plane (tasks 5.1, 5.2, 6.5).
+ * See change: add-codegraph-code-plane (tasks 5.1, 5.2, 6.5); codegraph-project-config-wizard (tasks 2.2, 2.2a).
  */
 import { statSync } from "node:fs";
-import type { Driver, IndexStatus, ResolveOutcome } from "@blackbelt-technology/pi-dashboard-codegraph-driver";
+import {
+  type ConfigEdit,
+  type Driver,
+  type IndexStatus,
+  inspectLock,
+  latestFailure,
+  latestSuccessAt,
+  type ReadConfigResult,
+  type RecordEntry,
+  type ResolveOutcome,
+  readConfig,
+  readRecord,
+  resolvePreset,
+  scanProject,
+  type WriteConfigResult,
+  writeConfig,
+} from "@blackbelt-technology/pi-dashboard-codegraph-driver";
 import { type Admission, type AdmitCwdOptions, admissionAllows, admitCwd, releaseAdmission } from "@blackbelt-technology/pi-dashboard-shared/cwd-guard.js";
 import rateLimit from "@fastify/rate-limit";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import type {
   CodegraphBinaryState,
+  CodegraphConfigError,
+  CodegraphConfigResponse,
+  CodegraphConfigSaveResponse,
   CodegraphIndexSummary,
   CodegraphInstallResponse,
   CodegraphJobAck,
   CodegraphJobKind,
+  CodegraphLastFailure,
+  CodegraphLockHolder,
+  CodegraphPresetResponse,
+  CodegraphScanResponse,
   CodegraphStatus,
 } from "../shared/codegraph-plugin-types.js";
-import type { CodegraphJobRegistry } from "./job-registry.js";
+import type { CodegraphJobRegistry, JobState } from "./job-registry.js";
 
 export interface CodegraphRouteDeps {
   driver: Driver;
@@ -134,13 +162,39 @@ function jobFields(registry: CodegraphJobRegistry, cwd: string) {
   };
 }
 
+/** The LIVE lock holder in the folder's own CodeGraph directory (a stale or absent lock is not a holder). */
+function liveLockHolder(cwd: string): CodegraphLockHolder | undefined {
+  const lock = inspectLock(cwd);
+  if (lock.state !== "live") return undefined;
+  return { kind: lock.holder, ...(lock.pid !== undefined ? { pid: lock.pid } : {}) };
+}
+
+/** The config + lock half of a folder's status (cheap, local reads only; never spawns). */
+async function configFields(cwd: string): Promise<{ hasConfig: boolean; lockHolder?: CodegraphLockHolder }> {
+  const [config, lockHolder] = await Promise.all([readConfig(cwd), Promise.resolve(liveLockHolder(cwd))]);
+  return { hasConfig: config.kind !== "missing", ...(lockHolder ? { lockHolder } : {}) };
+}
+
+/** The latest CURRENT failure from the shared record (any process) as the wire shape; absent once a success or `lastIndexed` is newer. */
+function failureFields(entries: RecordEntry[], lastIndexed: string | null): { lastFailure?: CodegraphLastFailure } {
+  const f = latestFailure(entries, lastIndexed);
+  if (!f) return {};
+  const { at, op, code, exitCode, stderr, reason } = f;
+  return { lastFailure: { at, ...(op ? { op } : {}), ...(code ? { code } : {}), ...(exitCode !== undefined ? { exitCode } : {}), ...(stderr ? { stderr } : {}), ...(reason ? { reason } : {}) } };
+}
+
 async function buildStatus(deps: CodegraphRouteDeps, cwd: string): Promise<CodegraphStatus> {
-  const base = jobFields(deps.registry, cwd);
   // Side-effect free: a removed folder is reported, never spawned against.
-  if (!folderExists(cwd)) return { ...base, folderMissing: true, index: null };
+  if (!folderExists(cwd)) return { ...jobFields(deps.registry, cwd), folderMissing: true, index: null };
+  const extra = await configFields(cwd);
   const status = await deps.driver.status(cwd);
-  if (status.kind === "ok") return { ...base, folderMissing: false, index: toIndexSummary(status.value) };
-  return { ...base, folderMissing: false, index: null, indexError: status.kind === "unavailable" ? "unavailable" : status.code };
+  // A build that succeeded in another process (newer `success` record entry or `lastIndexed`) clears the registry's stale in-memory error.
+  const lastIndexed = status.kind === "ok" ? status.value.lastIndexed : null;
+  const entries = readRecord(cwd);
+  deps.registry.reconcile(cwd, latestSuccessAt(entries), lastIndexed);
+  const base = { ...jobFields(deps.registry, cwd), ...failureFields(entries, lastIndexed) };
+  if (status.kind === "ok") return { ...base, ...extra, folderMissing: false, index: toIndexSummary(status.value) };
+  return { ...base, ...extra, folderMissing: false, index: null, indexError: status.kind === "unavailable" ? "unavailable" : status.code };
 }
 
 /** Preconditions for starting a job; a job already running coalesces (202) before any precondition, like kb. */
@@ -150,16 +204,91 @@ async function jobPrecondition(deps: CodegraphRouteDeps, cwd: string): Promise<"
   return (await deps.driver.resolve()).kind === "ok" ? undefined : "binary-unavailable";
 }
 
+/**
+ * Log a failed job that the driver did NOT already log: a driver writer failure is logged once by its `onFailure`
+ * (server/index.ts), so only the registry's own codes (`binary-unavailable`, `job-failed`) are logged here.
+ */
+function logJobFailure(deps: CodegraphRouteDeps, cwd: string, kind: CodegraphJobKind, state: JobState): void {
+  if (state.status === "error" && (state.error === "binary-unavailable" || state.error === "job-failed")) deps.logger?.error(`[codegraph-plugin] ${kind} failed for ${cwd}: ${state.error}`);
+}
+
 function startJob(deps: CodegraphRouteDeps, cwd: string, kind: CodegraphJobKind): CodegraphJobAck {
   const { registry, driver } = deps;
   if (!registry.isRunning(cwd)) {
     // `start`'s promise never rejects; the continuation only records a failed job in the log.
-    void registry.start(cwd, kind, () => driver[kind](cwd)).promise.then((state) => {
-      if (state.status === "error") deps.logger?.error(`[codegraph-plugin] ${kind} failed for ${cwd}: ${state.error}`);
-    });
+    void registry.start(cwd, kind, () => driver[kind](cwd)).promise.then((state) => logJobFailure(deps, cwd, kind, state));
   }
   return { status: "running", jobId: registry.jobId(cwd) ?? "codegraph", kind: registry.get(cwd)?.kind ?? kind };
 }
+
+/** A config save arrived while a job runs: queue exactly ONE follow-up `init` behind it instead of coalescing onto it. */
+function queueInitAfterSave(deps: CodegraphRouteDeps, cwd: string): CodegraphJobAck {
+  const { registry, driver } = deps;
+  registry.queueFollowUp(cwd, "init", () => driver.init(cwd), (state) => logJobFailure(deps, cwd, "init", state));
+  return { status: "running", jobId: registry.jobId(cwd) ?? "codegraph", kind: "init", queued: true };
+}
+
+// ── project config (codegraph.json) ──────────────────────────────────────────────────────────
+
+const EMPTY_LISTS = { exclude: [], include: [], deprioritize: [] };
+
+/** HTTP status of a refused config write/read. `exists` is 409 (spec); an unusable existing file is 422. */
+const CONFIG_ERROR_STATUS: Record<CodegraphConfigError["error"], number> = {
+  invalid: 400,
+  "bad-root": 400,
+  "path-escape": 403,
+  exists: 409,
+  symlink: 422,
+  refused: 422,
+  "invalid-json": 422,
+  io: 500,
+};
+
+function sendConfigError(reply: FastifyReply, body: CodegraphConfigError): CodegraphConfigError {
+  reply.code(CONFIG_ERROR_STATUS[body.error]);
+  return body;
+}
+
+function readFailure(read: Exclude<ReadConfigResult, { kind: "ok" | "missing" }>): CodegraphConfigError {
+  if (read.kind === "refused") return { error: read.reason === "symlink" ? "symlink" : "refused", message: `codegraph.json cannot be used (${read.reason})` };
+  if (read.kind === "invalid-json") return { error: "invalid-json", message: read.message };
+  return { error: "io", message: read.message };
+}
+
+function writeFailure(result: Extract<WriteConfigResult, { ok: false }>): CodegraphConfigError {
+  return result.code === "invalid"
+    ? { error: "invalid", message: result.issues.map((i) => `${i.field}: ${i.message}`).join("; "), issues: result.issues }
+    : { error: result.code, message: result.message };
+}
+
+/** A JSON-object body (absent = `{}`); anything else is a 400. */
+function objectBody(body: unknown): Record<string, unknown> | undefined {
+  if (body === undefined || body === null) return {};
+  return typeof body === "object" && !Array.isArray(body) ? (body as Record<string, unknown>) : undefined;
+}
+
+/** The pattern lists of a scan body, or the 400 naming the first bad field. */
+function scanLists(body: Record<string, unknown> | undefined): ConfigEdit | CodegraphConfigError {
+  if (!body) return NOT_AN_OBJECT;
+  const lists: ConfigEdit = {};
+  for (const field of ["exclude", "include", "deprioritize"] as const) {
+    const v = body[field];
+    if (v === undefined) continue;
+    if (!Array.isArray(v) || !v.every((x) => typeof x === "string")) {
+      return { error: "invalid", message: `${field}: must be an array of strings`, issues: [{ field, message: "must be an array of strings" }] };
+    }
+    lists[field] = v as string[];
+  }
+  return lists;
+}
+
+/** A long-lived owner (an MCP server) fails every rebuild: the file is saved, the rebuild must wait for it to stop. */
+function saveResponse(created: boolean, holder: CodegraphLockHolder | undefined): CodegraphConfigSaveResponse {
+  const rebuildMustWait = holder?.kind === "long-lived";
+  return { saved: true, created, rebuildMustWait, ...(rebuildMustWait && holder ? { lockHolder: holder } : {}) };
+}
+
+const NOT_AN_OBJECT: CodegraphConfigError = { error: "invalid", message: "(root): must be an object", issues: [{ field: "(root)", message: "must be an object" }] };
 
 export function mountCodegraphRoutes(fastify: FastifyInstance, deps: CodegraphRouteDeps): void {
   const { driver } = deps;
@@ -201,6 +330,81 @@ export function mountCodegraphRoutes(fastify: FastifyInstance, deps: CodegraphRo
       return buildStatus(deps, cwd);
     });
 
+    // ── FOLDER: project config (codegraph.json) ─────────────────
+    // Admission is inlined per handler (the `admissionAllows` guard is the modelled path-injection barrier).
+    scope.get<{ Querystring: { cwd?: string } }>("/api/codegraph/config", async (req, reply) => {
+      const { cwd } = req.query;
+      const admission = await admit(deps, reply, cwd);
+      if (!admissionAllows(admission, cwd)) {
+        denyCwd(reply, cwd, admission);
+        return;
+      }
+      if (!folderExists(cwd)) {
+        reply.code(409);
+        return { error: "folder-missing" };
+      }
+      const read = await readConfig(cwd);
+      if (read.kind === "missing") return { exists: false, ...EMPTY_LISTS } satisfies CodegraphConfigResponse;
+      if (read.kind !== "ok") return sendConfigError(reply, readFailure(read));
+      return { exists: true, ...read.lists } satisfies CodegraphConfigResponse;
+    });
+
+    scope.get<{ Querystring: { cwd?: string } }>("/api/codegraph/config/preset", async (req, reply) => {
+      const { cwd } = req.query;
+      const admission = await admit(deps, reply, cwd);
+      if (!admissionAllows(admission, cwd)) {
+        denyCwd(reply, cwd, admission);
+        return;
+      }
+      if (!folderExists(cwd)) {
+        reply.code(409);
+        return { error: "folder-missing" };
+      }
+      const preset: CodegraphPresetResponse = await resolvePreset(cwd);
+      return preset;
+    });
+
+    scope.post<{ Querystring: { cwd?: string }; Body: unknown }>("/api/codegraph/config/scan", async (req, reply) => {
+      const { cwd } = req.query;
+      const admission = await admit(deps, reply, cwd);
+      if (!admissionAllows(admission, cwd)) {
+        denyCwd(reply, cwd, admission);
+        return;
+      }
+      if (!folderExists(cwd)) {
+        reply.code(409);
+        return { error: "folder-missing" };
+      }
+      const lists = scanLists(objectBody(req.body));
+      if ("error" in lists) return sendConfigError(reply, lists);
+      const result = await scanProject(cwd, lists);
+      if (!result.ok) return sendConfigError(reply, { error: "invalid", message: result.issues.map((i) => `${i.field}: ${i.message}`).join("; "), issues: result.issues });
+      const { rows, total, truncated, source } = result;
+      return { rows, total, truncated, source } satisfies CodegraphScanResponse;
+    });
+
+    // PUT writes the file ONLY. It never starts a job: the caller starts the index with POST init.
+    scope.put<{ Querystring: { cwd?: string }; Body: unknown }>("/api/codegraph/config", async (req, reply) => {
+      const { cwd } = req.query;
+      const admission = await admit(deps, reply, cwd);
+      if (!admissionAllows(admission, cwd)) {
+        denyCwd(reply, cwd, admission);
+        return;
+      }
+      if (!folderExists(cwd)) {
+        reply.code(409);
+        return { error: "folder-missing" };
+      }
+      const body = objectBody(req.body);
+      if (!body) return sendConfigError(reply, NOT_AN_OBJECT);
+      // A preset returned by GET config/preset is PUT back unchanged: its `id` / `label` are not config keys.
+      const { overwrite, id: _id, label: _label, ...edit } = body;
+      const result = await writeConfig(cwd, edit as ConfigEdit, { overwrite: overwrite === true, within: cwd });
+      if (!result.ok) return sendConfigError(reply, writeFailure(result));
+      deps.registry.noteConfigSaved(cwd); // a job running now read the OLD config: the next POST init queues a follow-up
+      return saveResponse(result.created, liveLockHolder(cwd));
+    });
+
     // ── FOLDER: POST init | sync | index (background jobs) ───────
     for (const { kind, path } of JOB_KINDS) {
       scope.post<{ Querystring: { cwd?: string } }>(path, async (req, reply) => {
@@ -215,7 +419,8 @@ export function mountCodegraphRoutes(fastify: FastifyInstance, deps: CodegraphRo
           reply.code(409);
           return { error: refused };
         }
-        const ack = startJob(deps, cwd, kind);
+        // A config saved while a job runs: that job read the old config, so queue ONE follow-up `init` (never coalesce).
+        const ack = kind === "init" && deps.registry.takeConfigSaved(cwd) ? queueInitAfterSave(deps, cwd) : startJob(deps, cwd, kind);
         reply.code(202);
         return ack;
       });

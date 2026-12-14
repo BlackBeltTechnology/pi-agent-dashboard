@@ -174,6 +174,18 @@ See change: add-acp-session-driver.
 - **Persistence**: the bit lives in `.meta.json` (`SessionMeta.unread`). `server.ts onChange` writes it on every session update; `session-scanner.ts::sessionFromMeta` restores it on cold start. The cold-start "force `status = ended`" override at `server.ts:273-279` is intentionally non-destructive on `unread` — a session that was unread when the server stopped is still unread when it starts back up, even before its bridge reattaches.
 - **Render precedence** (`SessionCard.tsx::getCardPulseClass`): `ask_user` (purple) > `streaming || resuming` (yellow) > `unread` (cyan) > none. Streaming with `unread: true` shows yellow stripes; when streaming ends with the session still unviewed, the trigger fires, the card flips to cyan. The `card-unread-pulse` CSS class reuses the `card-working-stripes-scroll` and `card-working-opacity-pulse` keyframes verbatim — only the stripe and tint colors change to cool cyan (`rgba(34, 211, 238, 0.18)` and `rgba(34, 211, 238, 0.07)`). Cyan was selected to occupy its own corner of the dashboard palette (distant from yellow, purple, green, red). Reduced-motion users see a static cyan-tinted background, matching the working-pulse arm. Cyan now theme token `--status-unread` (dark `#22d3ee`, light `#0891b2`) in `index.css`; `.card-stripes-unread` uses `color-mix` of it (change: session-list-group-by).
 
+**Review reason + time** (change: add-review-rows-to-question-stack):
+- `stampUnreadIfTriggered` (`packages/server/src/event-wiring.ts`) stamps `unreadReason` + `unreadAt` (ms) on EVERY unviewed unread trigger, not only the edge.
+- Broadcast: `{unread: true, unreadReason, unreadAt}` on edge; `{unreadReason, unreadAt}` on refresh.
+- `classifyUnreadReason(eventType, after, payload)` (`packages/server/src/session/event-status-extraction.ts`) → `"crash" | "input" | "turn_end"`.
+  - `crash`: `agent_end` with `payload.error`, or last assistant message `stopReason: "error"` (scan back past `toolResult`).
+  - `input`: `after.currentTool === "ask_user"`.
+  - else `turn_end`.
+- Persist in `.meta.json` (`sessionToMeta` / `sessionFromMeta`). `register()` carries `unread`/`unreadReason`/`unreadAt` over. `buildReconcileFrame` includes all three.
+- `session_view` clears `unread` only. Reason/time ignored while `unread !== true`.
+- Client: `deriveReviewEntries` (`packages/client/src/lib/questions/review-entries.ts`) builds "To review" rows from session fields. No client-side crash detection.
+- Live arrivals: `reviewArrivals` store (`packages/client/src/lib/questions/`) rings the split pill. Server switch clears it and calls `questionStore.reset()`.
+
 **Attention routing & status semantics** (change: improve-dashboard-attention-routing):
 - **Semantic status tokens.** `--status-needs-you` / `--status-working` / `--status-idle` / `--status-error` derive per-theme from accents (`var(--accent-purple/yellow/green/red)`). `themes.ts::statusVars` + `withStatus` merge into every theme dark+light; `index.css` `:root` defines base fallback. Session visuals reference tokens only — no raw palette literals.
 - **Needs-you precedence.** `error > ask_user(chat-routed) > resuming/retry > working(streaming) > active/idle > ended`. Applied uniformly across left-gutter dot (`deriveDotColorWithFlags`), rail (`deriveRailBgColor`), icon tint (`deriveIconStatusColor`, converts `bg-[var(...)]`→`text-[var(...)]`). All in `session-status-visuals.ts`. `flags.hasWidgetBarPrompt` excludes widget-bar ask_user from needs-you so only chat-routed prompts escalate (`isChatRoutedAskUser`).
@@ -2941,14 +2953,115 @@ See change: fix-auto-naming-reasoning-model.
 See change: add-roles-read-api.
 
 ### Context Usage Tracking
-1. On each `turn_end`, the bridge calls pi's `ctx.getContextUsage()` API to get real-time context usage (tokens used + actual context window from the provider)
-2. Bridge enriches the `turn_end` event with this `contextUsage` data before forwarding to the server
-3. Server extracts `contextUsage` from the event data and passes it to `extractTurnStats()`, which includes it in the synthesized `stats_update` event
-4. Server updates `session.contextTokens` and `session.contextWindow` and broadcasts to browsers
-5. The `onChange` handler persists these values to `.meta.json` (debounced 1s)
-6. On server restart, the scanner restores `contextTokens`/`contextWindow` from `.meta.json`
-7. Client's event reducer stores `contextUsage` from `stats_update` events; `App.tsx` falls back to `session.contextTokens/contextWindow` for sessions without live reducer state
-8. When real data is unavailable (e.g., old sessions without persisted context data), `state-replay.ts` and `session-stats-reader.ts` use `inferContextWindow()` to estimate context window from the model name
+
+Two values per session: tokens (numerator) and window (denominator). Window = authoritative, tiered, model-bound.
+
+```mermaid
+flowchart LR
+  B["bridge resolveBridgeContextWindow"] -->|"contextWindow: register / model_update / turn_end"| N["normalizeWindow"]
+  R["registry settled snapshot"] --> D
+  H["inferContextWindow heuristic"] --> D
+  N --> D["decideContextWindow rank 3 > 2 > 1 + model binding"]
+  D -->|"changed only"| S["session.contextWindow + source + model; persist; session_updated"]
+  S --> C["client buildContextUsageMap denominator"]
+```
+
+#### Tokens (unchanged path)
+
+1. On each `turn_end`, bridge calls `ctx.getContextUsage()` → `contextUsage` (`bridge-handlers/forwarders.ts:288`).
+2. Server `accumulateUsage` (`event-wiring.ts`) → `session.contextTokens`; synthesizes `stats_update`.
+3. `onChange` persists `.meta.json` (debounced 1s).
+4. Client reducer stores `contextUsage` from `stats_update`. `lib/context-usage.ts` prefers reducer state over `session.contextTokens`.
+
+#### Window precedence (per session, highest first)
+
+1. `bridge` (rank 3). `resolveBridgeContextWindow(ctx)` in `packages/extension/src/context-window.ts`. First positive finite of: `ctx.getContextUsage?.()?.contextWindow` → `ctx.modelRegistry?.find?.(p,id)?.contextWindow` → `ctx.model?.contextWindow`. Exceptions caught → `undefined`. Live `turn_end` also supplies a window.
+2. `registry` (rank 2). Server model registry, settled snapshot only. Skips synthesized windows marked `contextWindowDefaulted`.
+3. `heuristic` (rank 1). `inferContextWindow(model)` in `packages/shared/src/context-window-heuristic.ts`. 200k default.
+
+#### Session fields
+
+- `contextWindow`: number.
+- `contextWindowSource`: `bridge` | `registry` | `heuristic`.
+- `contextWindowModel`: model binding (`provider/id`).
+- Window bound to `contextWindowModel`. Value bound to other model than `session.model` = stale → re-resolved.
+- Untagged legacy window ranks as `registry` (2).
+- Legacy meta bound to `meta.model` on load (`normalizeLoadedWindow`).
+- Decision (`decideContextWindow(stored, candidate, model)`): new fields, or `null` on no-op. Candidate wins when: nothing stored; stored bound to other model; or different value and `rank ≥ stored rank`.
+
+#### Wire
+
+- Optional `contextWindow` on `session_register` (non-provisional) and `model_update`. Provisional register carries no model → no window.
+- Bridge dedup state `lastContextWindow` (next to `lastModel`).
+- Bridge replay (`replaySessionEntries`, `session-sync.ts`) resolves from `bc.cachedCtx`, passes result as `knownContextWindow`.
+- Bridge sends pi effective window even when pi derived it from provider default. Pi compacts against that value.
+
+#### Server
+
+- `packages/server/src/session/context-window.ts`:
+  - `normalizeWindow(x)`: positive safe int ≤ 100_000_000, else `undefined`. Validates untrusted wire input.
+  - `registryWindow(model)`: `undefined` until registry settled. Then sync lookup in settled snapshot by `${provider}/${id}`.
+  - `resolveFallback(model)`: registry, else heuristic, with source. `model` undefined → nothing stored.
+  - `decideContextWindow`, `reconcileWindow`, `knownContextWindow`, `normalizeLoadedWindow`.
+- `reconcileSessionWindow(sessionId, liveWindow?)` in `event-wiring.ts`:
+  - Reads session's current `model`, whoever wrote it.
+  - Applies bridge candidate; else `resolveFallback` when binding stale or empty.
+  - Runs after: register, `model_update`, `model_select`, non-replayed `turn_end`.
+  - Persists on change only. Returns window fields; caller adds them to `session_updated`.
+- Replayed `turn_end` never sets window.
+- Synthesized `stats_update.contextUsage.contextWindow` = validated live value, else resolved window. `contextUsage` omitted when neither exists.
+- Model writers (`pi-gateway.ts`, `memory-session-manager.ts`) unchanged. Binding compares `contextWindowModel` to `model`, so write order does not matter.
+
+#### Registry tier
+
+- `model-proxy/registry-singleton.ts` `onRegistrySettled(cb)` (returns unsubscribe):
+  - Fires only after `registryIdle()`.
+  - Re-awaits `registryIdle()` after each `refreshModelRegistry` / `reconcilePackageProviders`. No partial snapshot published.
+  - `disposeModelRegistry` bumps generation counter, clears listeners. Late settles dropped.
+- `model-proxy/settled-model-windows.ts`: settled snapshot. `registryWindow` reads only this.
+- `session/context-window-settle.ts`: settle pass upgrades non-bridge in-memory sessions. Persists and broadcasts changes only.
+- Deferred background `getModelRegistry()` ~2s after boot. Failure logged, not fatal.
+- Synthesized windows set `contextWindowDefaulted: true`: `internal-registry.ts`, `models-block-apply.ts`, `custom-provider-discovery.ts` (per-API floor). Internal field, not in `/api/models`.
+- Configured `contextWindow` override clears flag (`applyModelOverride`).
+
+#### Replay
+
+- Server `knownContextWindow` for replay (`loadSessionEvents`, `readRetainedTranscript`):
+  1. stored window, if bound to `session.model` and not `heuristic`
+  2. else `registryWindow(session.model)`
+  3. else same-model heuristic stored value
+  4. else `undefined` (bridge replay falls back to heuristic)
+- Stale other-model window never forwarded.
+- Replay-derived windows never written back. `subscription-handler.ts` drops `contextWindow` from `extractStatsFromEvents` before `sessionManager.update`. Tokens and cost still applied.
+- `exitReplay` broadcast (`event-wiring.ts`) includes current window fields.
+
+#### Load paths
+
+- Scanner, seed (`seed-discovered-history.ts`), unarchive (`session-archive.ts`), `sessionManager.restore` (boot): bind legacy values, use registry before heuristic.
+- Scanner: `normalizeLoadedWindow` on raw meta before re-extract merge.
+- Serializers (`session-to-meta.ts`, `sessionFromMeta`, `migrate-persistence.ts`) copy all three fields verbatim.
+
+#### Client
+
+- `lib/context-usage.ts` `buildContextUsageMap`: positive `session.contextWindow` = denominator for both tiers.
+- Tokens still prefer reducer state.
+- Model switch or correction renders on `session_updated`.
+
+#### Heuristic
+
+- `inferContextWindow(model?: string)` in `packages/shared/src/context-window-heuristic.ts`.
+- Applies `state-replay.ts` rule set to id part: text after first `/` when prefix is known provider; else whole string.
+- Missing model → 200k default.
+- Old copies deleted.
+
+#### Compatibility
+
+- Protocol and meta fields additive. No data migration. Legacy binding in memory on load; persisted on next save.
+- Old bridge + new server: registry and heuristic tiers + settle pass.
+- New bridge + old server: `contextWindow` field ignored.
+- Rollback = revert. Old code ignores extra meta fields; `contextWindow` stays valid number.
+
+See change: authoritative-context-window.
 
 #### Context breakdown (change: add-context-breakdown-view)
 

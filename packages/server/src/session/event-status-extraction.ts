@@ -302,3 +302,37 @@ export function isUnreadTrigger(
 
   return false;
 }
+
+/** Why a session became unread. See change: add-review-rows-to-question-stack. */
+export type UnreadReason = "turn_end" | "crash" | "input";
+
+/** True when the LAST assistant message (past trailing `toolResult` etc.) ended with `stopReason: "error"`. */
+function lastAssistantErrored(messages: unknown): boolean {
+  if (!Array.isArray(messages)) return false;
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i] as { role?: unknown; stopReason?: unknown } | null | undefined;
+    if (m?.role === "assistant") return m.stopReason === "error";
+  }
+  return false;
+}
+
+/**
+ * Pure classifier for the reason stamped next to `unread`.
+ *
+ * `crash`: `agent_end` whose (object) payload has a truthy `error`, or whose
+ * LAST assistant message — scanning backward past trailing non-assistant
+ * entries such as `toolResult` — has `stopReason: "error"`.
+ * `input`: `currentTool` is `ask_user` after the event. Else `turn_end`.
+ * Payload is untrusted: anything non-object is not a crash.
+ */
+export function classifyUnreadReason(
+  eventType: string,
+  after: UnreadTriggerSnapshot,
+  payload?: unknown,
+): UnreadReason {
+  if (eventType === "agent_end" && typeof payload === "object" && payload !== null) {
+    const data = payload as { error?: unknown; messages?: unknown };
+    if (data.error || lastAssistantErrored(data.messages)) return "crash";
+  }
+  return after.currentTool === "ask_user" ? "input" : "turn_end";
+}

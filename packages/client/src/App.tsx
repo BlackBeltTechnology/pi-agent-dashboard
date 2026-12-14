@@ -140,6 +140,8 @@ import { createEmbeddedAppShell } from "./lib/plugins/embedded-app-shell.js";
 import { showPluginToast } from "./lib/plugins/plugin-toast.js";
 import { hydrateEditorLimitsConfig } from "./lib/preview/editor-limits-config.js";
 import { hydrateMermaidRepairConfig } from "./lib/preview/mermaid-repair-config.js";
+import { questionStore } from "./lib/questions/question-store.js";
+import { reviewArrivals } from "./lib/questions/review-arrivals.js";
 import { openRemoteAccess, restoreOpenerFocus } from "./lib/remote-access/open-request.js";
 import { reachabilityStore } from "./lib/remote-access/reachability-store.js";
 import { buildHistoryPhaseMap, hasChatContent } from "./lib/replay/history-load-phase.js";
@@ -1130,6 +1132,11 @@ export default function App() {
           // Pending sudo prompts / cache metadata belong to server A; they must
           // not render (or answer) through server B's socket. Subscribers stay.
           resetSudoCredentialBusForServerSwitch();
+          // The next server's first `questions_update` is a baseline (never rings)
+          // and server A's pending review arrivals must not outlive it.
+          // See change: add-review-rows-to-question-stack.
+          questionStore.reset();
+          reviewArrivals.reset();
         },
         setWsUrl,
         persistLastServer: (h, p) => {

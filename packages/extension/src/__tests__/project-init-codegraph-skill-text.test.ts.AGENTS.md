@@ -1,0 +1,3 @@
+# __tests__/project-init-codegraph-skill-text.test.ts — index
+
+Text guards over `packages/extension/.pi/skills/project-init/SKILL.md` Step 3c preview + Step 6c: placement table (E20: root/non-git apply, subdirectory/linked worktree skip), coding-only + never gap-fill + preview listing with no extra question (X19), `pi-dashboard api --port` with `?cwd=$CWD_ENC` on every call and preset→PUT (no overwrite)→init order, notes table for binary missing / dashboard unreachable / plugin disabled / 403 / 409 (409 keeps file, still starts init), never fails scaffold (X18). See change: codegraph-project-config-wizard.

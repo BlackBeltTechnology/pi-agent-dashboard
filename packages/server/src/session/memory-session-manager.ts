@@ -6,6 +6,7 @@
 import { pathKey } from "@blackbelt-technology/pi-dashboard-shared/session-group-path.js";
 import type { ClosedReason, DashboardSession, SessionSource, SessionStatus } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { emptyUsageTotals, STATS_EXTRACTOR_VERSION, type UsageTotals } from "@blackbelt-technology/pi-dashboard-shared/usage-totals.js";
+import { normalizeLoadedWindow } from "./context-window.js";
 import { deriveEndedAt, type EndedAtDeriver } from "./derive-ended-at.js";
 import { sanitizePidNamespace } from "./pid-target.js";
 import { projectPluginRefs } from "./plugin-refs.js";
@@ -408,6 +409,12 @@ export function createMemorySessionManager(
           // See change: fix-large-session-resume-replay (D3).
           pendingReplaceProposal: existing.pendingReplaceProposal,
           rejectedReplaceProposals: existing.rejectedReplaceProposals,
+          // Unread stays unread until viewed: `register()` rebuilds from this
+          // allowlist, so omit these and a bridge reconnect wipes the bit, the
+          // reason and the time. See change: add-review-rows-to-question-stack.
+          unread: existing.unread,
+          unreadReason: existing.unreadReason,
+          unreadAt: existing.unreadAt,
           // Preserve user-owned tags across a bridge reattach (not polled, set via
           // dashboard UI). Without this the reattach onChange save wipes them from
           // disk. See change: fix-tags-lost-on-bridge-reattach.
@@ -436,6 +443,10 @@ export function createMemorySessionManager(
           // Preserve context usage until bridge sends fresh data
           contextTokens: existing.contextTokens,
           contextWindow: existing.contextWindow,
+          // The window's tier and model binding travel with it, so a model change at
+          // register is detected as stale and re-resolved (change: authoritative-context-window).
+          contextWindowSource: existing.contextWindowSource,
+          contextWindowModel: existing.contextWindowModel,
           // Preserve resolved worktree parentage across a SAME-cwd reattach
           // (server restart / bridge reconnect / resume). A different cwd
           // starts unresolved and the bridge re-reports it. Without this, the
@@ -532,6 +543,10 @@ export function createMemorySessionManager(
 
     restore(session: DashboardSession): void {
       ensureEndedAt(session);
+      // Bind a legacy window to its model and apply the settled registry window, so a session
+      // restored after settle (boot, unarchive, seeded history) is right immediately.
+      // See change: authoritative-context-window (design D3).
+      normalizeLoadedWindow(session);
       sessions.set(session.id, session);
     },
 

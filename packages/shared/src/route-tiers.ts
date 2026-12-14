@@ -170,6 +170,9 @@ export const ROUTE_TIERS: readonly RouteTierEntry[] = [
   // add-codegraph-code-plane: binary resolution (host-global) + per-worktree index status are read-only.
   { method: "GET", path: "/api/codegraph/binary", tier: "observe" },
   { method: "GET", path: "/api/codegraph/status", tier: "observe" },
+  // codegraph-project-config-wizard: reading codegraph.json and the marker-based preset is read-only.
+  { method: "GET", path: "/api/codegraph/config", tier: "observe" },
+  { method: "GET", path: "/api/codegraph/config/preset", tier: "observe" },
   { method: "GET", path: "/api/kb/config", tier: "observe" },
   // improve-kb-settings-sources-and-search: read-only test search + per-source status
   // mirror /api/kb/config and /stats (observe); the trust GRANT widens what the server
@@ -412,6 +415,9 @@ export const ROUTE_TIERS: readonly RouteTierEntry[] = [
   { method: "POST", path: "/api/codegraph/index", tier: "operate" },
   { method: "POST", path: "/api/codegraph/init", tier: "operate" },
   { method: "POST", path: "/api/codegraph/sync", tier: "operate" },
+  // codegraph-project-config-wizard: the dry scan walks the project; PUT writes <root>/codegraph.json (never starts a job).
+  { method: "POST", path: "/api/codegraph/config/scan", tier: "operate" },
+  { method: "PUT", path: "/api/codegraph/config", tier: "operate" },
   { method: "POST", path: "/api/kb/reindex", tier: "operate" },
   { method: "POST", path: "/api/kb/reindex/cancel", tier: "operate" },
   { method: "POST", path: "/api/kb/resolve-stale", tier: "operate" },

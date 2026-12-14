@@ -53,7 +53,8 @@ A card SHALL carry key, title, status, type, priority, assignee, `rank`, `create
 - **THEN** the card for `T-1` SHALL carry `status: "in-progress"`, `rank: 2000` and `commentCount: 3`
 
 ### Requirement: Board payload is bounded
-By default `/board` SHALL return tickets not in a `done`-category state plus tickets in the first `done`-category state whose `resolved` UTC date is on or after today's UTC date minus 14 days. A done ticket with an empty `resolved` SHALL count as older. `closed=1` SHALL add the rest. `keys=K1,K2,…` SHALL return only the current cards for those keys, regardless of the done window and `closed`, and SHALL list requested keys that no longer exist in `removedKeys`. A requested key that exists but yields no card SHALL be listed in that response's `diagnostics` (or reflected by `formatTooNew` when its format is newer).
+
+By default `/board` SHALL return tickets not in a `done`-category state plus tickets in the first `done`-category state whose `resolved` UTC date is on or after today's UTC date minus 14 days. A done ticket with an empty `resolved` SHALL count as older. `closed=1` SHALL add the rest.
 
 #### Scenario: Old closed tickets left out
 - **WHEN** a ticket in `done` was resolved 30 days ago
@@ -67,6 +68,10 @@ By default `/board` SHALL return tickets not in a `done`-category state plus tic
 - **WHEN** a ticket in `done` has an empty `resolved`
 - **THEN** it SHALL be absent from `/board` and present in `/board?closed=1`
 
+### Requirement: Partial refetch by key
+
+`/board?keys=K1,K2,…` SHALL return only the current cards for those keys, regardless of the done window and `closed`, and SHALL list requested keys that no longer exist in `removedKeys`. A requested key that exists but yields no card SHALL be listed in that response's `diagnostics` (or reflected by `formatTooNew` when its format is newer).
+
 #### Scenario: Partial refetch
 - **WHEN** `/board?keys=T-1` is requested
 - **THEN** the response SHALL hold exactly the card for `T-1`
@@ -76,7 +81,8 @@ By default `/board` SHALL return tickets not in a `done`-category state plus tic
 - **THEN** the response SHALL hold no card and `removedKeys` SHALL be `["T-2"]`
 
 ### Requirement: Broken input is reported, not fatal
-A ticket that yields no card — a file that cannot be read (e.g. `EACCES`), frontmatter that fails to parse or fails its closed schema, a skipped symlink or out-of-tree path, or a `status` not in `workflow.states` — SHALL appear in `diagnostics` with its key and a plain-text message, never file content. Warnings that still produce a card SHALL NOT be listed. Entries of `tickets/` whose names are not ticket keys (e.g. `.schema/`, `config.yaml`) SHALL be ignored, not listed. At most 200 diagnostics SHALL be returned, with `diagnosticsTotal` carrying the full count. When `config.yaml` is not valid YAML, or is valid YAML failing its known schema version, `/board` SHALL answer 200 with `configError` and no cards; unparsable YAML SHALL take precedence over `formatTooNew`, since the version cannot be read.
+
+A ticket that yields no card (unreadable file, e.g. `EACCES`; frontmatter that fails to parse or its closed schema; a skipped symlink or out-of-tree path; a `status` not in `workflow.states`) SHALL appear in `diagnostics` with its key and a plain-text message, never file content. Warnings that still yield a card, and `tickets/` entries not named as ticket keys (`.schema/`, `config.yaml`), SHALL NOT be listed. At most 200 diagnostics SHALL be returned, with the full count in `diagnosticsTotal`.
 
 #### Scenario: Unreadable ticket file
 - **WHEN** `T-4/ticket.md` exists but reading it fails with `EACCES`
@@ -90,13 +96,17 @@ A ticket that yields no card — a file that cannot be read (e.g. `EACCES`), fro
 - **WHEN** 500 tickets have malformed frontmatter
 - **THEN** `diagnostics` SHALL hold 200 entries and `diagnosticsTotal` SHALL be 500
 
-#### Scenario: Config failing its schema
-- **WHEN** `tickets/config.yaml` is valid YAML declaring `config@1` with an unknown top-level key
-- **THEN** `/board` SHALL answer 200 with `configError` set and an empty card list
-
 #### Scenario: Broken ticket does not break the board
 - **WHEN** one ticket's `ticket.md` frontmatter is malformed
 - **THEN** the response SHALL be 200, that key SHALL be in `diagnostics`, and all other tickets SHALL be present
+
+### Requirement: Config errors
+
+When `config.yaml` is not valid YAML, or is valid YAML failing its known schema version, `/board` SHALL answer 200 with `configError` and no cards. Unparsable YAML SHALL take precedence over `formatTooNew`, since the version cannot be read.
+
+#### Scenario: Config failing its schema
+- **WHEN** `tickets/config.yaml` is valid YAML declaring `config@1` with an unknown top-level key
+- **THEN** `/board` SHALL answer 200 with `configError` set and an empty card list
 
 #### Scenario: Broken config
 - **WHEN** `tickets/config.yaml` is not valid YAML
@@ -114,7 +124,16 @@ The index SHALL `lstat` `tickets/`, every ticket folder and every file it reads,
 - **THEN** the response SHALL be 404 `unreadable_ticket` and no subprocess SHALL be spawned
 
 ### Requirement: Ticket detail through `tix show`
-`GET /api/plugins/ticket-boardui/ticket?cwd=&key=` SHALL answer 404 `not_a_ticket_repo` when `isTicketRepo` would be false (also when `tix` reports `not-a-ticket-repo`), validate `key` against `^[A-Z][A-Z0-9]*-[0-9]+$`, build the folder's index when none exists, answer 404 `unknown-key` for a key with no ticket folder, 404 `unreadable_ticket` with the plain-text diagnostic for a key listed in `diagnostics`, 404 `format_too_new` for a ticket in a newer format, and otherwise run `tix show <key> --json --root <cwd>`, validate the result against `cli-schemas/show@1`, and return it with the card fields, a `schemaValid` flag and, when available, the cached `tix --version` result. A `tix` `unknown-key` error SHALL answer 404 with that code. Any other `tix` error envelope, a non-zero exit without an envelope, or output that is not JSON SHALL answer 200 with the card fields and `detailError: "tix_failed"`, carrying `tixCode` when `tix` reported one.
+
+`GET /api/plugins/ticket-boardui/ticket?cwd=&key=` SHALL validate `key` against `^[A-Z][A-Z0-9]*-[0-9]+$`, build the folder's index when none exists, run `tix show <key> --json --root <cwd>`, validate the result against `cli-schemas/show@1`, and return it with the card fields, a `schemaValid` flag and, when available, the cached `tix --version` result.
+
+#### Scenario: Invalid key
+- **WHEN** `key=../../etc` is requested
+- **THEN** the response SHALL be 400 `invalid_key` and no subprocess SHALL be spawned
+
+### Requirement: Ticket detail errors
+
+`/ticket` SHALL answer 404 with `not_a_ticket_repo` (`isTicketRepo` false, or reported by `tix`), `unknown-key` (no folder, or reported by `tix`), `unreadable_ticket` (key in `diagnostics`, with its message) or `format_too_new`. Any other `tix` error envelope, a non-zero exit without an envelope, or non-JSON output SHALL answer 200 with the card fields and `detailError: "tix_failed"`, carrying `tixCode` when `tix` reported one.
 
 #### Scenario: Other tix error
 - **WHEN** `tix show T-1 --json` fails with `error.code: "validation-failed"`
@@ -124,16 +143,13 @@ The index SHALL `lstat` `tickets/`, every ticket folder and every file it reads,
 - **WHEN** `tix show` exits non-zero and prints no JSON
 - **THEN** the response SHALL be 200 with the card fields and `detailError: "tix_failed"` without `tixCode`
 
-#### Scenario: Invalid key
-- **WHEN** `key=../../etc` is requested
-- **THEN** the response SHALL be 400 `invalid_key` and no subprocess SHALL be spawned
-
 #### Scenario: Unknown key
 - **WHEN** `tix show T-999 --json` reports `unknown-key`
 - **THEN** the response SHALL be 404 carrying `code: "unknown-key"`
 
 ### Requirement: `tix` is run safely
-`tix` SHALL be the CLI bundled with `@blackbelt-technology/pi-dashboard-ticket-cycle` (`bin/tix.mjs`), resolved once from the package root (found through the package's main export, since it exports no `./bin/*`) and run as `[process.execPath, <bin/tix.mjs>, …]` with `ELECTRON_RUN_AS_NODE=1` set when the server runs on the Electron binary; a `tix` from `PATH` or from the opened folder SHALL never run. It SHALL run asynchronously without a shell on every platform, with the user's home as working directory and without any `TIX_*` environment variable. The plugin manifest SHALL NOT declare `requires.binaries`.
+
+`tix` SHALL be the CLI bundled with `@blackbelt-technology/pi-dashboard-ticket-cycle` (`bin/tix.mjs`), resolved once from the package root (found through the package's main export, since it exports no `./bin/*`); a `tix` from `PATH` or from the opened folder SHALL never run. The plugin manifest SHALL NOT declare `requires.binaries`.
 
 #### Scenario: No tix on PATH
 - **WHEN** no `tix` is on the server host's `PATH`
@@ -142,6 +158,10 @@ The index SHALL `lstat` `tickets/`, every ticket folder and every file it reads,
 #### Scenario: Committed shim ignored
 - **WHEN** the opened folder contains an executable `tix` or `tix.cmd` at its root
 - **THEN** it SHALL NOT be executed
+
+### Requirement: `tix` process options
+
+`tix` SHALL run as `[process.execPath, <bin/tix.mjs>, …]`, with `ELECTRON_RUN_AS_NODE=1` set when the server runs on the Electron binary, asynchronously and without a shell on every platform, with the user's home as working directory and without any `TIX_*` environment variable.
 
 #### Scenario: Server stays responsive
 - **WHEN** a `tix show` call takes 5 s
@@ -176,19 +196,24 @@ A partial description SHALL be cut at the last line break before 16,000 characte
 - **THEN** the description SHALL end with a closing fence, the latest 20 comments SHALL be included, and the long one SHALL be cut before 4,000 characters with `shortened: true`
 
 ### Requirement: Live updates
-The server SHALL watch `<cwd>/tickets/` recursively for every folder with an index that holds a watch slot (see "Watch count is capped"), re-parse only the tickets whose files changed after a trailing 250 ms debounce (restarted by each event, flushed at the latest 750 ms after the window's first event), ignore `.lock` and temp files, and broadcast one `{type: "ticket_board_changed", cwd, keys}` message per debounce window carrying no ticket content. A change to `config.yaml` or any other file not inside a ticket folder (except `.lock` and `*.tix-tmp`), an event without a filename, or more than 200 changed keys in one window, SHALL rebuild the index and broadcast `keys: "*"`.
+
+The server SHALL watch `<cwd>/tickets/` recursively for every folder with an index that holds a watch slot (see "Watch count is capped"), re-parse only the tickets whose files changed after a trailing 250 ms debounce (restarted by each event, flushed at the latest 750 ms after the window's first event), ignore `.lock` and temp files, and broadcast one `{type: "ticket_board_changed", cwd, keys}` message per debounce window carrying no ticket content.
 
 #### Scenario: CLI change reaches the board
 - **WHEN** `tix move T-1 in-review` runs in a watched folder
 - **THEN** within 1 s one `ticket_board_changed` message with `keys` containing `T-1` SHALL be broadcast and `/board?keys=T-1` SHALL show `T-1` in `in-review`
 
-#### Scenario: Pull of many tickets
-- **WHEN** a `git pull` changes 50 ticket folders with all writes landing within 250 ms of each other and within 750 ms overall
-- **THEN** exactly one `ticket_board_changed` message SHALL be broadcast, carrying all 50 keys
-
 #### Scenario: Continuous writes
 - **WHEN** ticket files change every 100 ms for 3 s
 - **THEN** the first `ticket_board_changed` message SHALL be broadcast within 1 s of the first change
+
+### Requirement: Full rebuild on broad changes
+
+A change to `config.yaml` or any other file not inside a ticket folder (except `.lock` and `*.tix-tmp`), a watcher event without a filename, or more than 200 changed keys in one debounce window, SHALL rebuild the index and broadcast `keys: "*"`.
+
+#### Scenario: Pull of many tickets
+- **WHEN** a `git pull` changes 50 ticket folders with all writes landing within 250 ms of each other and within 750 ms overall
+- **THEN** exactly one `ticket_board_changed` message SHALL be broadcast, carrying all 50 keys
 
 #### Scenario: Change outside a ticket folder
 - **WHEN** a file directly under `tickets/` other than `.lock` and `*.tix-tmp` changes, or the watcher reports an event without a filename
@@ -225,15 +250,8 @@ While a folder's index is in use (a `/board`, `/ticket` or `/header` request wit
 - **THEN** its index SHALL be dropped and its watcher closed
 
 ### Requirement: Index work stays off the request path
-Index builds and re-scans SHALL parse in a worker thread, and at most one build or re-scan SHALL run server-wide at a time. The debounced re-parse of changed keys SHALL NOT wait for that queue. When the worker crashes or throws during a build, `/board` SHALL answer 503 `index_unavailable` and the next request SHALL start a new build; a failed re-scan SHALL keep the existing index. Each parse SHALL record the ticket's change sequence number (incremented per watcher event for that key) at its start, and a result with a lower sequence number than the stored card SHALL be discarded.
 
-#### Scenario: Worker crash during a build
-- **WHEN** the worker thread exits with an error during a folder's first build
-- **THEN** `/board` SHALL answer 503 `index_unavailable`, and the next `/board` request SHALL start a new build and answer 200 once it succeeds
-
-#### Scenario: Stale re-scan result
-- **WHEN** a re-scan read `T-1` before a later change to `T-1` was re-parsed and stored
-- **THEN** the re-scan's older `T-1` card SHALL NOT replace the stored card
+Index builds and re-scans SHALL parse in a worker thread, and at most one build or re-scan SHALL run server-wide at a time. The debounced re-parse of changed keys SHALL NOT wait for that queue.
 
 #### Scenario: Change during another folder's build
 - **WHEN** a single ticket changes in a watched folder while another folder's first index build runs
@@ -242,6 +260,18 @@ Index builds and re-scans SHALL parse in a worker thread, and at most one build 
 #### Scenario: Build does not block
 - **WHEN** the first index build of a 6,322-ticket tree runs
 - **THEN** an unrelated dashboard request SHALL be answered within 100 ms
+
+### Requirement: Index failures and stale results
+
+When the worker crashes or throws during a build, `/board` SHALL answer 503 `index_unavailable` and the next request SHALL start a new build; a failed re-scan SHALL keep the existing index. Each parse SHALL record the ticket's change sequence number (incremented per watcher event for that key) at its start, and a result with a lower sequence number than the stored card SHALL be discarded.
+
+#### Scenario: Worker crash during a build
+- **WHEN** the worker thread exits with an error during a folder's first build
+- **THEN** `/board` SHALL answer 503 `index_unavailable`, and the next `/board` request SHALL start a new build and answer 200 once it succeeds
+
+#### Scenario: Stale re-scan result
+- **WHEN** a re-scan read `T-1` before a later change to `T-1` was re-parsed and stored
+- **THEN** the re-scan's older `T-1` card SHALL NOT replace the stored card
 
 ### Requirement: Background work stays admitted
 The watch, re-parses, re-scans and broadcasts for a folder SHALL re-check that the folder is admitted before touching it; a refused folder SHALL have its index dropped and its watcher closed. Indexes SHALL be keyed by the folder's canonical real path.
@@ -281,7 +311,8 @@ When `config.yaml`, the frontmatter binding or any ticket file declares a schema
 - **THEN** `/board` SHALL carry `formatTooNew: true` and `diagnostics` SHALL NOT list every ticket
 
 ### Requirement: Git header state
-`GET /api/plugins/ticket-boardui/header?cwd=` SHALL answer 404 `not_a_ticket_repo` when `isTicketRepo` would be false, and otherwise SHALL return the current branch (a short commit id for a detached `HEAD`), the keys of tickets with uncommitted changes under `tickets/`, `liveUpdates`, and, when `origin/HEAD` resolves, whether it has commits touching `tickets/` that `HEAD` lacks, from local refs only. `liveUpdates` SHALL be reported once the folder's index exists. When git is missing, fails or times out, the response SHALL be 200 with the branch, uncommitted keys and newer-changes flag omitted, as for a folder outside git. Uncommitted keys SHALL include files in new untracked ticket folders. The plugin SHALL NOT fetch.
+
+`GET /api/plugins/ticket-boardui/header?cwd=` SHALL answer 404 `not_a_ticket_repo` when `isTicketRepo` would be false, and otherwise SHALL return the current branch (short commit id if detached), the keys of tickets with uncommitted changes under `tickets/` (including new untracked ticket folders), `liveUpdates` once the folder's index exists, and, when `origin/HEAD` resolves, whether it has commits touching `tickets/` that `HEAD` lacks, from local refs only; the plugin SHALL NOT fetch.
 
 #### Scenario: New ticket not yet committed
 - **WHEN** `tix new` created the untracked folder `tickets/T-9/`
@@ -294,6 +325,10 @@ When `config.yaml`, the frontmatter binding or any ticket file declares a schema
 #### Scenario: No remote default branch
 - **WHEN** `origin/HEAD` is unset
 - **THEN** the header response SHALL omit the newer-changes flag and still return 200
+
+### Requirement: Git header without git
+
+When git is missing, fails or times out, `/header` SHALL answer 200 with the branch, uncommitted keys and newer-changes flag omitted, as for a folder outside git.
 
 #### Scenario: Git times out
 - **WHEN** a git call of `/header` exceeds the git timeout

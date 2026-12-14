@@ -12,7 +12,7 @@
  */
 import path from "node:path";
 
-export type WriterKind = "init" | "sync" | "index" | "unlock";
+export type WriterKind = "init" | "sync" | "index" | "unlock" | "heal";
 
 interface Lane {
   tail: Promise<unknown>;

@@ -175,6 +175,12 @@ export interface SessionRegisterMessage {
    */
   capabilities?: SessionCapabilities;
   model?: string;
+  /**
+   * The model's real context window as pi reports it. Only sent beside `model`
+   * (never on the provisional register). Untrusted; the server validates it.
+   * See change: authoritative-context-window.
+   */
+  contextWindow?: number;
   thinkingLevel?: string;
   sessionFile?: string;
   sessionDir?: string;
@@ -726,6 +732,12 @@ export interface ModelUpdateMessage {
   type: "model_update";
   sessionId: string;
   model: string;
+  /**
+   * The model's real context window as pi reports it (positive finite number).
+   * Absent on old bridges and when pi has no valid value. Untrusted: the server
+   * validates it. See change: authoritative-context-window.
+   */
+  contextWindow?: number;
   thinkingLevel?: string;
 }
 

@@ -301,6 +301,18 @@ export interface DashboardSession {
    * See change: session-card-unread-stripes.
    */
   unread?: boolean;
+  /**
+   * Why the session became unread, stamped with every unviewed trigger.
+   * Server-managed; bridges SHALL NOT send. Ignore while `unread !== true`.
+   * See change: add-review-rows-to-question-stack.
+   */
+  unreadReason?: "turn_end" | "crash" | "input";
+  /**
+   * Epoch ms of the latest unviewed trigger. Server-managed; bridges SHALL NOT
+   * send. Ignore while `unread !== true`.
+   * See change: add-review-rows-to-question-stack.
+   */
+  unreadAt?: number;
   tokensIn?: number;
   tokensOut?: number;
   cacheRead?: number;
@@ -438,6 +450,10 @@ export interface DashboardSession {
   processDrawerCollapsed?: boolean;
   contextTokens?: number | null;
   contextWindow?: number;
+  /** Which tier produced `contextWindow` (bridge/live > registry > heuristic). */
+  contextWindowSource?: "bridge" | "registry" | "heuristic";
+  /** The model `contextWindow` applies to; a different current model makes it stale. */
+  contextWindowModel?: string;
   sessionFile?: string;
   sessionDir?: string;
   hidden?: boolean;

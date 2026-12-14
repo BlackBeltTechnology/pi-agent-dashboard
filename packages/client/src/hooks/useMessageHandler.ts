@@ -32,6 +32,7 @@ import { dispatchInitEvent } from "../lib/git/worktree-init-bus.js";
 import { t } from "../lib/i18n/i18n.js";
 import { notifyExposureChanged } from "../lib/live-preview/exposure-store.js";
 import { setQuestions } from "../lib/questions/question-store.js";
+import { reviewArrivals } from "../lib/questions/review-arrivals.js";
 import { clearLoadingHistory, HYDRATE_CEILING_MS, rearmLoadingHistory } from "../lib/replay/loading-history.js";
 import type { ReplayPersister } from "../lib/replay/replay-persist.js";
 import { removeLookupOnly } from "../lib/session/lookup-merge.js";
@@ -669,6 +670,24 @@ export function useMessageHandler(
       }
 
       case "session_updated":
+        // Live unread edge / refresh on a LOADED session → pending "review
+        // arrival". Read the prior row BEFORE the updater and record OUTSIDE
+        // it (updaters must stay pure under StrictMode). Snapshots, paging and
+        // lookups never reach this branch. See change: add-review-rows-to-question-stack (D5).
+        {
+          const updates = msg.updates as Partial<DashboardSession>;
+          const prior = sessionsRef?.current.get(msg.sessionId);
+          if (prior) {
+            if (updates.unread === false) reviewArrivals.drop(msg.sessionId);
+            else if (typeof updates.unreadAt === "number" && Number.isFinite(updates.unreadAt)) {
+              // The unread edge (even with an equal ms stamp), or a refresh of an
+              // already-unread session; never a stale stamp on a read session.
+              const edge = updates.unread === true && !prior.unread;
+              const refresh = (updates.unread === true || prior.unread === true) && updates.unreadAt !== prior.unreadAt;
+              if (edge || refresh) reviewArrivals.record(msg.sessionId, updates.unreadAt);
+            }
+          }
+        }
         setSessions((prev) => {
           const next = new Map(prev);
           const existing = next.get(msg.sessionId);
@@ -751,6 +770,7 @@ export function useMessageHandler(
         break;
 
       case "session_removed":
+        reviewArrivals.drop(msg.sessionId);
         setSessions((prev) => {
           const next = new Map(prev);
           const existing = next.get(msg.sessionId);
@@ -808,6 +828,7 @@ export function useMessageHandler(
         break;
 
       case "session_archived":
+        reviewArrivals.drop(msg.sessionId);
         // archive-sessions-lazy-load: DELETE the id (distinct from
         // `session_removed`, which keeps the row as ended — the archived
         // session left the live set entirely and lives in the folder fold).
@@ -1879,6 +1900,9 @@ export function useMessageHandler(
         // “Show N ended” divider after a reconnect.
         // See change: fix-stale-sessions-on-reconnect.
         setSessions(new Map(msg.sessions.map((s) => [s.id, s])));
+        // A (re)connect is a LOAD: pending live arrivals must not ring against it.
+        // See change: add-review-rows-to-question-stack.
+        reviewArrivals.reset();
         setLookupOnlyIds?.((prev) => (prev.size === 0 ? prev : new Set()));
         setSessionOrderMap(new Map(Object.entries(msg.orders)));
         // D4/D9: endedTotals replaced wholesale; pages are void after a

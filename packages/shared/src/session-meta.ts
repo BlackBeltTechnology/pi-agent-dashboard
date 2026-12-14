@@ -86,6 +86,10 @@ export interface SessionMeta {
    * See change: session-card-unread-stripes.
    */
   unread?: boolean;
+  /** Mirrors `DashboardSession.unreadReason` (server-managed; ignored while not unread). See change: add-review-rows-to-question-stack. */
+  unreadReason?: "turn_end" | "crash" | "input";
+  /** Mirrors `DashboardSession.unreadAt` (server-managed; ignored while not unread). */
+  unreadAt?: number;
   startedAt?: number;
   endedAt?: number;
   firstMessage?: string;
@@ -100,6 +104,10 @@ export interface SessionMeta {
   cost?: number;
   contextTokens?: number;
   contextWindow?: number;
+  /** Tier that produced `contextWindow`. Absent on legacy meta (ranks as registry). */
+  contextWindowSource?: "bridge" | "registry" | "heuristic";
+  /** Model `contextWindow` applies to. Absent on legacy meta (bound to `model` on load). */
+  contextWindowModel?: string;
 
   /**
    * Base ref used to create this session's git worktree. Set ONLY when

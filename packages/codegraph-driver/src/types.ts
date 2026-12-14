@@ -40,7 +40,9 @@ export type ErrorCode =
   | "spawn-failed"
   | "invalid-query"
   | "malformed-output"
-  | "lock-held";
+  | "lock-held"
+  /** A live writer elsewhere holds the index: waited out (short-lived) or skipped (long-lived). Not a failure. */
+  | "busy";
 
 export interface DriverOk<T> {
   kind: "ok";
@@ -57,11 +59,16 @@ export interface DriverError {
   reason: string;
   exitCode?: number | null;
   stderr?: string;
+  /** `busy` only: the lock holder's pid and kind. */
+  pid?: number;
+  holder?: "short-lived" | "long-lived";
 }
 export type DriverResult<T> = DriverOk<T> | DriverUnavailable | DriverError;
 
 export interface IndexStatus {
   initialized: boolean;
+  /** The project root the CLI reports. `status` walks up to an initialized ANCESTOR, so this may differ from the folder asked about. */
+  projectPath?: string;
   /** `initialized` AND `index.state === "complete"` AND no rebuild running. The ONLY readiness truth. */
   ready: boolean;
   rebuildInProgress: boolean;

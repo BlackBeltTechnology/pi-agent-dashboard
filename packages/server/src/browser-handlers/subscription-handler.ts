@@ -18,6 +18,7 @@ import { createAttachmentResolver } from "../attachments/attachment-resolver.js"
 import type { StoredEvent } from "../persistence/memory-event-store.js";
 import { pluginIntentCache } from "../plugin-intent-cache.js";
 import { getPluginPolicyRegistry } from "../plugin-policy-registry.js";
+import { knownContextWindow } from "../session/context-window.js";
 import { extractStatsFromEvents } from "../session/event-status-extraction.js";
 import { findBackfillOpenToolCalls } from "../session/open-tool-calls.js";
 import { compactEventsForReplay } from "../session/replay-compaction.js";
@@ -1117,7 +1118,7 @@ export function handleSubscribe(
               ctx.remoteTranscriptStore as NonNullable<typeof ctx.remoteTranscriptStore>,
               directoryService,
               msg.sessionId,
-              session?.contextWindow,
+              knownContextWindow(session),
             ).then((read) => {
               // A cancel takes the silent exit the local path takes — the
               // `error === "cancelled"` branch below — rather than being folded
@@ -1127,7 +1128,7 @@ export function handleSubscribe(
               retainedState = read.state;
               return { success: true, events: read.events, entryCount: read.entryCount, leafEntryId: read.leafEntryId };
             })
-          : directoryService.loadSessionEvents(msg.sessionId, sessionFile as string, session?.contextWindow);
+          : directoryService.loadSessionEvents(msg.sessionId, sessionFile as string, knownContextWindow(session));
       loaded.then(async (result) => {
         stopHeartbeat();
         if (superseded()) {
@@ -1174,7 +1175,10 @@ export function handleSubscribe(
                 : undefined,
             );
           }
-          const statsUpdates = extractStatsFromEvents(result.events);
+          // Replayed windows are derived, never facts: tokens and cost apply, the window (and its
+          // source/binding) is left to the register/registry paths.
+          // See change: authoritative-context-window (design D6).
+          const { contextWindow: _replayedWindow, ...statsUpdates } = extractStatsFromEvents(result.events) ?? {};
           const metaUpdates: Record<string, unknown> = {
             dataUnavailable: false,
             ...statsUpdates,

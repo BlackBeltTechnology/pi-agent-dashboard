@@ -32,6 +32,8 @@ interface OldSession {
   cost?: number;
   contextTokens?: number;
   contextWindow?: number;
+  contextWindowSource?: "bridge" | "registry" | "heuristic";
+  contextWindowModel?: string;
   firstMessage?: string;
   hidden?: boolean;
   attachedProposal?: string | null;
@@ -115,6 +117,8 @@ export function runMigration(paths?: MigrationPaths): MigrationResult {
       cost: session.cost,
       contextTokens: session.contextTokens,
       contextWindow: session.contextWindow,
+      contextWindowSource: session.contextWindowSource,
+      contextWindowModel: session.contextWindowModel,
       firstMessage: session.firstMessage,
       cachedAt: Date.now(),
     };
