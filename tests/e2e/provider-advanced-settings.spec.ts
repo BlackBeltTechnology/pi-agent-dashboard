@@ -175,7 +175,9 @@ test.describe("add-provider-advanced-settings — provider dialog (L3)", () => {
       await expect(dialog.getByTestId("pane-main")).toBeVisible();
       await expect(input).toBeHidden();
     } finally {
-      await dropCredential(page, "openai");
+      // The API-key twin row: `openai` alone addresses the OAuth row and is refused (409) for an API-key credential.
+      const res = await page.request.delete("/api/provider-auth/openai-api");
+      expect(res.ok(), `cleanup openai-api: ${res.status()}`).toBe(true);
     }
   });
 
