@@ -35,8 +35,12 @@ test.describe("notification center — To review", () => {
 
     const res = await page.request.post(`/api/session/${idB}/prompt`, { data: { text: "[[faux:plain-text]] go" } });
     expect(res.ok(), `prompt rejected: ${res.status()}`).toBeTruthy();
-    // B settled while unviewed → page 1's pill carries a review segment.
+    // B settled while unviewed → page 1's pill carries a review segment, and B's own
+    // row is listed (other unread sessions left on the shared harness must not satisfy this).
     await expect(page.getByTestId("pill-review")).toBeVisible({ timeout: 90_000 });
+    await openPanelOf(page);
+    await expect(page.getByTestId(`review-row-${idB}`)).toBeVisible({ timeout: 90_000 });
+    await page.keyboard.press("Escape");
 
     const ctx2 = await browser.newContext({ baseURL: BASE_URL });
     const page2 = await ctx2.newPage();
@@ -62,6 +66,9 @@ test.describe("notification center — To review", () => {
     const res = await page.request.post(`/api/session/${idB}/prompt`, { data: { text: "[[faux:model-error]] go" } });
     expect(res.ok(), `prompt rejected: ${res.status()}`).toBeTruthy();
     await expect(page.getByTestId("pill-review")).toBeVisible({ timeout: 90_000 });
+    await openPanelOf(page);
+    await expect(page.getByTestId(`review-row-${idB}`)).toBeVisible({ timeout: 90_000 });
+    await page.keyboard.press("Escape");
 
     // A fresh browser: it only ever sees B through session fields, never its chat.
     const ctx2 = await browser.newContext({ baseURL: BASE_URL });

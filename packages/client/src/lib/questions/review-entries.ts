@@ -44,6 +44,11 @@ function isReviewCandidate(s: DashboardSession, { questionSessionIds, retrySessi
   return true;
 }
 
+/** First finite number: malformed persisted metadata must never render as "NaN". */
+function firstFinite(...times: Array<number | undefined>): number | undefined {
+  return times.find((t) => typeof t === "number" && Number.isFinite(t));
+}
+
 /** Newest first; entries without a time sort last. */
 export function deriveReviewEntries(sessions: readonly DashboardSession[], opts: ReviewEntryOptions): ReviewEntry[] {
   const entries: ReviewEntry[] = [];
@@ -55,7 +60,7 @@ export function deriveReviewEntries(sessions: readonly DashboardSession[], opts:
       label: getSessionDisplayName(s),
       ...(change ? { changeName: change } : {}),
       reason: s.unreadReason && REASONS.has(s.unreadReason) ? s.unreadReason : "turn_end",
-      at: s.unreadAt ?? s.lastSettledAt ?? s.lastActivityAt,
+      at: firstFinite(s.unreadAt, s.lastSettledAt, s.lastActivityAt),
     });
   }
   // Two missing times compare equal (a bare `-Infinity - -Infinity` is NaN).

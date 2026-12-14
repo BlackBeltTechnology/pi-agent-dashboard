@@ -104,7 +104,9 @@ function useArrivalPulse(
     // The first frame (even a non-empty one) is the baseline, not an arrival.
     const newQuestion = hasNewQuestion(previous, rows, loaded);
     const newReview = markNewReviewArrivals(rung.current, entries, pending);
-    if ((newQuestion || newReview) && !prefersReducedMotion()) setPulse((p) => p + 1);
+    // The mount baseline marks what is already listed but never rings: a remount
+    // (sidebar expand, mobile overlay) must not replay old arrivals.
+    if (previous !== null && (newQuestion || newReview) && !prefersReducedMotion()) setPulse((p) => p + 1);
   }, [rows, loaded, entries, pending]);
 
   useEffect(() => {

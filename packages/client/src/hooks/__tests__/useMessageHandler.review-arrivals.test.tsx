@@ -80,6 +80,34 @@ describe("session_updated → reviewArrivals", () => {
     expect(reviewArrivals.getSnapshot().size).toBe(0);
   });
 
+  it("B2: a sessions_snapshot (reconnect load) clears every pending arrival", () => {
+    const { dispatch } = setup();
+    dispatch(updated("s1", { unread: true, unreadAt: 1000 }));
+    dispatch({ type: "sessions_snapshot", sessions: [], orders: {} });
+    expect(reviewArrivals.getSnapshot().size).toBe(0);
+  });
+
+  it("B2: archiving the session drops its entry", () => {
+    const { dispatch } = setup();
+    dispatch(updated("s1", { unread: true, unreadAt: 1000 }));
+    dispatch({ type: "session_archived", sessionId: "s1" });
+    expect(reviewArrivals.getSnapshot().size).toBe(0);
+  });
+
+  it("same-millisecond re-unread edge is recorded (unread flips false→true with an equal unreadAt)", () => {
+    const { dispatch } = setup();
+    dispatch(updated("s1", { unread: true, unreadAt: 1000 }));
+    dispatch(updated("s1", { unread: false }));
+    dispatch(updated("s1", { unread: true, unreadAt: 1000 }));
+    expect(reviewArrivals.getSnapshot().get("s1")).toBe(1000);
+  });
+
+  it("a stale refresh carrying only unreadAt for an already-read session records nothing", () => {
+    const { dispatch } = setup();
+    dispatch(updated("s1", { unreadAt: 4242 }));
+    expect(reviewArrivals.getSnapshot().size).toBe(0);
+  });
+
   it("removal drops the entry", () => {
     const { dispatch } = setup();
     dispatch(updated("s1", { unread: true, unreadAt: 1000 }));

@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { readSessionMeta, writeSessionMeta } from "@blackbelt-technology/pi-dashboard-shared/session-meta.js";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { createMemorySessionManager } from "../session/memory-session-manager.js";
 import { sessionFromMeta } from "../session/session-scanner.js";
 import { sessionToMeta } from "../session/session-to-meta.js";
@@ -13,8 +13,14 @@ import { sessionToMeta } from "../session/session-to-meta.js";
  * See change: add-review-rows-to-question-stack (test-plan #E5, #E6).
  */
 describe("unread reason/time persistence", () => {
+  const dirs: string[] = [];
+  afterEach(() => {
+    for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true });
+  });
+
   it("E5: round-trips unread, unreadReason and unreadAt through meta and scanner restore", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "unread-reason-"));
+    dirs.push(dir);
     const sessionFile = path.join(dir, "2026-01-01T00-00-00-000Z_sess-a.jsonl");
     fs.writeFileSync(sessionFile, "");
 

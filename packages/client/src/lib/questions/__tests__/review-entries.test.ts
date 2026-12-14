@@ -87,3 +87,13 @@ describe("label, reason, time (E9)", () => {
     expect(out[0].reason).toBe("turn_end");
   });
 });
+
+describe("malformed persisted time", () => {
+  it("a non-finite unreadAt falls through to the next finite timestamp — never NaN", () => {
+    const out = deriveReviewEntries([s("n1", { unreadAt: Number.NaN, lastSettledAt: 200 }), s("n2", { unreadAt: Number.NaN })], none);
+    const by = new Map(out.map((e) => [e.sessionId, e.at]));
+    expect(by.get("n1")).toBe(200);
+    expect(by.get("n2")).toBeUndefined();
+  });
+});
+

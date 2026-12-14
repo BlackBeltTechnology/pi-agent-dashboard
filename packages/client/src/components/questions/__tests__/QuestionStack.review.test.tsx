@@ -325,6 +325,32 @@ describe("arrival ring (F1–F5)", () => {
     expect(ringing()).toBe(false);
   });
 
+  it("B1: remounting with an already-listed pending arrival baselines it — no replayed ring", () => {
+    const a = unread("A");
+    act(() => arrivals.record("A", NOW)); // arrived minutes ago; kept until read/removed
+    const first = mount({ sessions: [a] });
+    publish([]);
+    expect(ringing()).toBe(false);
+    first.unmount(); // e.g. the sidebar collapses / the mobile overlay closes
+    mount({ sessions: [a] });
+    publish([]);
+    expect(ringing()).toBe(false);
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(ringing()).toBe(false);
+  });
+
+  it("B1: a still-unlisted pending arrival at mount (retrying) still rings once it settles", () => {
+    const a = unread("A");
+    act(() => arrivals.record("A", NOW));
+    const view = mount({ sessions: [a, unread("keep")], retry: new Set(["A"]) });
+    publish([]);
+    expect(ringing()).toBe(false);
+    act(() => view.again({ sessions: [a, unread("keep")], retry: new Set() }));
+    expect(ringing()).toBe(true);
+  });
+
   it("a refresh of an already-listed entry (new unreadAt) rings again", () => {
     const a = unread("A");
     const view = mount({ sessions: [a] });
