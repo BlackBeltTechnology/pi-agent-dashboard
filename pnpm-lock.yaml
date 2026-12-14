@@ -1737,6 +1737,9 @@ importers:
       '@blackbelt-technology/pi-dashboard-mcp-core':
         specifier: ^0.12.1
         version: link:../mcp-core
+      '@blackbelt-technology/pi-dashboard-openspec-pipeline':
+        specifier: ^0.12.1
+        version: link:../openspec-pipeline
       '@blackbelt-technology/pi-dashboard-shared':
         specifier: ^0.12.1
         version: link:../shared

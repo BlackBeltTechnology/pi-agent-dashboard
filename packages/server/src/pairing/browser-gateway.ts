@@ -156,6 +156,14 @@ export function frameClassOf(
     case "provision_request":
     case "provision_dismiss":
       return { cls: "state", key: `provision:${msg.requestId}` };
+    // A pipeline-trust request and its terminal state share ONE key per request, so a
+    // state frame supersedes a still-queued request; neither is shed. The reply is per
+    // asking socket, keyed by its correlation id. See change: dashboard-grant-pipeline-trust.
+    case "pipeline_trust_request":
+    case "pipeline_trust_state":
+      return { cls: "state", key: `pipeline_trust:${msg.id}` };
+    case "pipeline_trust_reply":
+      return { cls: "state", key: `pipeline_trust_reply:${msg.clientRequestId ?? msg.id ?? ""}` };
     // The reply to a rejected archive click: coalesces per session (latest
     // wins) and is never shed — a shed one is a click with no feedback.
     // See change: fix-orphaned-ended-session-archive.

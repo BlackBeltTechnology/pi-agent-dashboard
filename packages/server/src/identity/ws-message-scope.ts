@@ -108,6 +108,8 @@ export const NON_SESSION_MESSAGES: ReadonlySet<string> = new Set([
   "openspec_get",
   "openspec_refresh",
   "pin_directory",
+  "pipeline_trust_open",
+  "pipeline_trust_response",
   "plugin_action",
   "plugin_config_write",
   "provision_response",

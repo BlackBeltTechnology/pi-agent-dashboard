@@ -70,3 +70,5 @@ See change: add-spawn-model-choice. `SpawnResultBrowserMessage.choiceWarning?` �
 - `BtwCommandBrowserMessage` (BrowserToServer `btw_command`), `BtwStateBrowserMessage` / `BtwDeltaBrowserMessage` (ServerToBrowser, aliases of protocol.ts shapes). See change: add-btw-side-thread.
 
 Directory-index row (moved here from `AGENTS.md`): Server↔Browser WebSocket message contracts: `ServerToBrowserMessage`/`BrowserToServerMessage` unions + payload types.
+
+- Pipeline-trust frames (change: dashboard-grant-pipeline-trust): browser→server `PipelineTrustOpenMessage {cwd, clientRequestId}`, `PipelineTrustResponseMessage {id, decision approve|deny, phrase}`; server→browser `PipelineTrustRequestMessage` (= `PipelineTrustRequestPayload {id, projectRoot, mainRoot, commandsHash, lines[], createdAt, expiresAt, nativeOnly}`), `PipelineTrustStateMessage {id, state: PipelineTrustTerminalState}`, `PipelineTrustReplyMessage {clientRequestId?, id?, ok, code?: PipelineTrustCode}`. Types `PipelineTrustState`, `PipelineTrustTerminalState`, `PipelineTrustCode`. Server-derived fields only.

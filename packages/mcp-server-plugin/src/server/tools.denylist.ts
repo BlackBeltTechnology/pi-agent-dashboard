@@ -222,6 +222,11 @@ export const DENYLIST: readonly DenylistEntry[] = [
   { pattern: "openspec_get", reason: "not-advertised: UI-only, transport, or bridge-internal verb" },
   { pattern: "openspec_refresh", reason: "not-advertised: UI-only, transport, or bridge-internal verb" },
   { pattern: "pin_directory", reason: "not-advertised: UI-only, transport, or bridge-internal verb" },
+  // An operator's open / answer for a pipeline-trust request (change:
+  // dashboard-grant-pipeline-trust). Never an MCP tool, or an agent could approve
+  // the config trust it asked for.
+  { pattern: "pipeline_trust_open", reason: "operator-only pipeline-trust surface; self-approval risk" },
+  { pattern: "pipeline_trust_response", reason: "operator-only answer to a pipeline-trust request; self-approval risk" },
   { pattern: "plugin_action", reason: "not-advertised: UI-only, transport, or bridge-internal verb" },
   { pattern: "plugin_config_write", reason: "not-advertised: UI-only, transport, or bridge-internal verb" },
   { pattern: "promote_followup_entry", reason: "not-advertised: UI-only, transport, or bridge-internal verb" },

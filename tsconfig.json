@@ -5,6 +5,10 @@
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "outDir": "dist",
     "rootDir": ".",
+    // The server imports the pipeline package's trust core from source (`exports["./trust-core.js"]`),
+    // whose relative imports end in `.ts` (it is compiled with `rewriteRelativeImportExtensions`).
+    // Type-check only (`--noEmit`), so the flag is legal here. See change: dashboard-grant-pipeline-trust (D1).
+    "allowImportingTsExtensions": true,
     // `paths` replaces (never merges with) the base's map, so the base entries
     // are repeated. app-kit ships dist-only exports; the runtime's
     // `./embedded-app` imports its React half from source.

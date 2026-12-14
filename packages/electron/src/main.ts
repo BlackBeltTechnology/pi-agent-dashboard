@@ -78,7 +78,7 @@ log(`execPath=${process.execPath}`);
 import { getFirstRunMarkerPath } from "@blackbelt-technology/pi-dashboard-shared/dashboard-paths.js";
 // Disable GPU acceleration in VMs (prevents white screen on VMware/VirtualBox).
 import { isVirtualMachine } from "@blackbelt-technology/pi-dashboard-shared/platform/commands.js";
-import { loadWithLocalProof, mainWindowAllowedOrigin, navigateToServer } from "./lib/local-proof-bootstrap.js";
+import { loadWithLocalProof, localApiBase, localProofHeaders, mainWindowAllowedOrigin, navigateToServer } from "./lib/local-proof-bootstrap.js";
 import { installDefaultSessionPermissions } from "./lib/permissions.js";
 
 const isVM = isVirtualMachine();
@@ -106,8 +106,10 @@ import {
   PinnedSourceUnavailableError,
   parsePreferOverride,
 } from "./lib/launch-source.js";
+import { type PipelineTrustHandle, startPipelineTrustMain } from "./lib/pipeline-trust-main.js";
 import { installQuitGuard } from "./lib/quit-guard.js";
 import { normalizeRemoteUrl, probeRemote } from "./lib/remote-probe.js";
+import { getRendererHtmlPath } from "./lib/renderer-paths.js";
 import type { SwitchResult } from "./lib/runtime-overlay.js";
 import {
   type RuntimeSwitchContext,
@@ -134,6 +136,7 @@ import { createTray, destroyTray, type TrayOwnership } from "./lib/tray.js";
 import { startUpdateChecker } from "./lib/update-checker.js";
 import { showUpdateFailureDialog } from "./lib/update-dialogs.js";
 import { notifyUpdatesAvailable } from "./lib/update-notifier.js";
+import { recordTrust } from "./lib/vendored/trust-store.js";
 import { loadWindowState, saveWindowState } from "./lib/window-state.js";
 import { addDismissedVersionSkew, readDismissedVersionSkews, readModeFile } from "./lib/wizard-state.js";
 import {
@@ -578,6 +581,37 @@ function ensureServerWindows(): void {
   }
 }
 
+let pipelineTrust: PipelineTrustHandle | null = null;
+
+/**
+ * Native approval of pipeline-trust requests, for the server THIS app launched only (never attach: the
+ * web dialog applies there). Trust is written here, in main, with the vendored writer; no IPC channel
+ * reaches it. See change: dashboard-grant-pipeline-trust (D5).
+ */
+function startNativePipelineTrust(): void {
+  if (pipelineTrust) return;
+  pipelineTrust = startPipelineTrustMain<BrowserWindow>({
+    launched: true,
+    getBaseUrl: () => localApiBase(loadMinimalConfig()),
+    proofHeaders: (method, url) => localProofHeaders(method, url),
+    fetch,
+    // The box is parented to the shown (or re-created) main window.
+    getParentWindow: () => {
+      const win =
+        mainWindow && !mainWindow.isDestroyed() ? mainWindow : createMainWindow(`http://localhost:${loadMinimalConfig().port}`);
+      if (win.isMinimized()) win.restore();
+      win.show();
+      win.focus();
+      return win;
+    },
+    dialog: { showMessageBox: (parent, options) => dialog.showMessageBox(parent, options) },
+    createViewerWindow: (options) => new BrowserWindow(options),
+    viewerPagePath: () => getRendererHtmlPath("pipeline-trust-lines.html"),
+    recordTrust,
+    log,
+  });
+}
+
 let browserHost: BrowserHost | null = null;
 
 /**
@@ -722,6 +756,7 @@ async function quit(): Promise<void> {
   cleanupAutoUpdater?.();
   serverWindowsHandle?.dispose();
   browserHost?.dispose();
+  pipelineTrust?.stop();
   await stopServerIfNeeded();
   destroyTray();
   app.quit();
@@ -895,6 +930,7 @@ async function main(): Promise<void> {
     log(`[launch-source] spawned server pid=${launched.pid}`);
     setSpawnedPid(launched.pid);
     startRuntimeActivationWatcher(runtimeCtx);
+    startNativePipelineTrust(); // launched server only; the attach branch above never starts it
 
     // ── State: health-wait → done ────────────────────────────────────────────
     // (`launchDashboardServer` inside `spawnFromSource` already waits for the

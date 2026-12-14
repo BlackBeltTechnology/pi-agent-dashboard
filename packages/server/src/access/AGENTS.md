@@ -27,6 +27,7 @@ Files in this directory. One row per source file.
 | `pending-grant-registry.ts` | The pending access-request registry (design D4/D8/D9/D11, tasks 4.1-4.4 + 2b.6). → see `pending-grant-registry.ts.AGENTS.md` |
 | `pi-trust-live.ts` | Live trust entries (server lifetime): session worktree-init trust, session grants, YOLO roots. `createPiTrustLiveProvider`: `reconcile`, `enumerate`, `covering`, `isStillLive`, `setChoice` (memory only). Identity recorded at creation. See change: mirror-dashboard-trust-live-remote. |
 | `pi-trust-mirror-service.ts` | Server side of the dashboard-trust → pi mirror. `createPiTrustMirrorService(deps)`: durable registry over… → see `pi-trust-mirror-service.ts.AGENTS.md` |
+| `pipeline-trust-registry.ts` | `PipelineTrustRegistry`: transport-free openspec-pipeline trust requests (keys, supersede, HTTP/human slots, TTL, ladder, 2 s observer, native-only, D3 approve). → see `pipeline-trust-registry.ts.AGENTS.md` |
 | `planes.ts` | The four registered planes (tasks 5.2-5.4): `createFilesystemPlane` (held, YOLO-eligible,… → see `planes.ts.AGENTS.md` |
 | `preview-egress-store.ts` | `~/.pi/dashboard/preview-egress.json` `{[projectKey]: origins[]}` (env `PI_PREVIEW_EGRESS_STORE`). Reads stat-cached, tolerant, never rewrite. Writes `addPreviewEgressGrant`/`revokePreviewEgressGrant` under `locked-json-file`. `projectEgressGrants`, `listPreviewEgressRows`. See change: improve-canvas-html-and-url-ux. |
 | `prompt-channel.ts` | Per-connection prompt capabilities (design D1/D1a/D2, tasks 3.1/3.3/3.4). → see `prompt-channel.ts.AGENTS.md` |
