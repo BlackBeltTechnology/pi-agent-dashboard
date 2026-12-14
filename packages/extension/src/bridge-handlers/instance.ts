@@ -165,6 +165,8 @@ export interface BridgeInstance {
   cachedModelRegistry: any | undefined;
   cachedCtx: any | undefined;
   lastModel: string | undefined;
+  /** Window last sent beside `lastModel` (dedup state). See change: authoritative-context-window. */
+  lastContextWindow?: number;
   lastThinkingLevel: string | undefined;
   dashboardSpawned: boolean;
   activationCwd: string;

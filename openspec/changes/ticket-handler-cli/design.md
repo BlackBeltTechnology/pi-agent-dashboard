@@ -242,7 +242,7 @@ Derivation is folder-only (format D5), so no folder other than the touched ones 
 ### D11. `edit`, parents and links
 - **Field flags:**
   - `--title`, `--type`, `--priority`, `--rank`: `--rank ""` clears; a negative or non-integer rank, or one above 9007199254740991 (the format's maximum), is `usage`.
-  - `--parent K|""`: not a field flag; it writes the `parent`/`child` `link` / `unlink` events on the child, the old parent and the new parent; `parent` is derived from them, so no `edit` event lists it. Like a field flag it suppresses editor mode, and it may be combined with field flags in one command (one transaction, one `edit` event for the field flags). A self-parent or a cycle is `usage`.
+  - `--parent K|""`: not a field flag; it writes the `parent`/`child` `link` / `unlink` events on the child, the old parent and the new parent; `parent` is derived from them, so no `edit` event lists it. Like a field flag it suppresses editor mode, and it may be combined with field flags in one command (one transaction, one `edit` event for the field flags). A self-parent, `K` already being `KEY`'s folded parent (nothing to change), or a cycle is `usage`: from the new parent, follow `parent` one ticket at a time; reaching `KEY` is a cycle; stop at a ticket without a local parent, a missing folder or a revisit (a cycle left by a merge, which the format accepts). A `tix` write rule only, not a format rule.
   - List flags replace the list, with `--add-*` / `--remove-*` variants.
   - `--body-file F|-` replaces the description.
   - One `edit` event lists the changed keys, using `description` for the body.

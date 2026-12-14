@@ -66,6 +66,8 @@ export function sessionToMeta(session: DashboardSession): SessionMeta {
     statsExtractorVersion: session.statsExtractorVersion,
     contextTokens: session.contextTokens ?? undefined,
     contextWindow: session.contextWindow,
+    contextWindowSource: session.contextWindowSource,
+    contextWindowModel: session.contextWindowModel,
     firstMessage: session.firstMessage,
     // Persist unread bit so it survives server restart.
     // See change: session-card-unread-stripes.

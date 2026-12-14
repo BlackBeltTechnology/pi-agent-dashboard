@@ -490,7 +490,8 @@ describe("event-wiring: current model is not historical model state", () => {
     const { sessionManager, broadcast, event } = makeRig();
     event("model_select", historicalSelection);
     expect(sessionManager.get(SID)).toMatchObject({ model: BONSAI, thinkingLevel: "low" });
-    expect(broadcast).toHaveBeenCalledWith(SID, { model: BONSAI, thinkingLevel: "low" });
+    // The broadcast also carries the re-resolved window (authoritative-context-window).
+    expect(broadcast).toHaveBeenCalledWith(SID, expect.objectContaining({ model: BONSAI, thinkingLevel: "low" }));
   });
 });
 

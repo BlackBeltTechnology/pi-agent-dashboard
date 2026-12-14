@@ -52,6 +52,7 @@ import { getPluginPolicyRegistry } from "./plugin-policy-registry.js";
 import { buildPreferencesUpdate } from "./preferences-relay.js";
 import { scheduleProjectSeed } from "./project-seed.js";
 import { routeReloadFeedback } from "./rpc-keeper/dispatch-reload.js";
+import { normalizeWindow, reconcileWindow, type WindowFields, windowFieldsOf } from "./session/context-window.js";
 import {
   customEventTypeOfEvent,
   isGroupableCustomEvent,
@@ -1029,6 +1030,8 @@ export function wireEvents(deps: EventWiringDeps): void {
           // live session metadata over the transcript.
           model: session.model,
           thinkingLevel: session.thinkingLevel,
+          // The same live selection may also have re-resolved the window (D3).
+          ...windowFieldsOf(session),
           openspecPhase: null,
           openspecChange: null,
         });
@@ -1106,6 +1109,25 @@ export function wireEvents(deps: EventWiringDeps): void {
   const LAST_ACTIVITY_BROADCAST_INTERVAL_MS = 30_000;
 
   /**
+   * THE one write path for a session's context window. Called after every register,
+   * `model_update`, `model_select` and non-replayed `turn_end`. It reads the session's
+   * CURRENT model (whoever wrote it first), applies a validated bridge/live window as
+   * a bridge-tier candidate, and otherwise re-resolves a stale or empty binding from the
+   * registry then the name heuristic. Persists only on change and returns the current
+   * window fields so the caller can add them to its `session_updated` broadcast.
+   * See change: authoritative-context-window (design D3).
+   */
+  function reconcileSessionWindow(sessionId: string, liveWindow?: unknown): { fields: WindowFields; changed: boolean } {
+    const session = sessionManager.get(sessionId);
+    const stored = windowFieldsOf(session);
+    const next = session ? reconcileWindow(stored, session.model, liveWindow) : null;
+    if (!next) return { fields: stored, changed: false };
+    // Persisted by the session manager's change hook (`sessionToMeta`).
+    sessionManager.update(sessionId, next);
+    return { fields: next, changed: true };
+  }
+
+  /**
    * One accumulator for every live usage source (assistant `turn_end`,
    * tool-result `message_end`, bridge-drained `usage_recorded`): adds all five
    * totals to the session record, then synthesizes a `stats_update` (stored +
@@ -1122,11 +1144,19 @@ export function wireEvents(deps: EventWiringDeps): void {
       cacheWrite: (session?.cacheWrite ?? 0) + (stats.turnUsage?.cacheWrite ?? 0),
       cost: (session?.cost ?? 0) + stats.cost,
     };
+    // The window is NOT copied from the event: a live value is validated and reconciled
+    // below; a replayed `turn_end` (ACP reconnect) never sets it. Tokens still apply.
     if (stats.contextUsage) {
       statsUpdates.contextTokens = stats.contextUsage.tokens;
-      statsUpdates.contextWindow = stats.contextUsage.contextWindow;
     }
     sessionManager.update(sessionId, statsUpdates);
+    let resolvedWindow: number | undefined;
+    if (stats.contextUsage) {
+      const live = replayedForward ? undefined : normalizeWindow(stats.contextUsage.contextWindow);
+      const { fields } = reconcileSessionWindow(sessionId, live);
+      Object.assign(statsUpdates, fields);
+      resolvedWindow = live ?? fields.contextWindow;
+    }
 
     // Synthesize a stats_update event for client replay compatibility
     const statsEvent = {
@@ -1138,7 +1168,11 @@ export function wireEvents(deps: EventWiringDeps): void {
         tokensOut: stats.tokensOut,
         cost: stats.cost,
         turnUsage: stats.turnUsage,
-        ...(usageKind ? {} : { contextUsage: stats.contextUsage }),
+        // The validated live window, else the resolved one; no window → no gauge
+        // (never a malformed or heuristic-only guess from the wire).
+        ...(usageKind || !stats.contextUsage || resolvedWindow === undefined
+          ? {}
+          : { contextUsage: { tokens: stats.contextUsage.tokens, contextWindow: resolvedWindow } }),
       },
     };
     const statsSeq = eventStore.insertEvent(sessionId, statsEvent);
@@ -1350,6 +1384,9 @@ export function wireEvents(deps: EventWiringDeps): void {
         const updates = extractSessionUpdates(msg.event, false, msg.replay === true);
         if (updates) {
           sessionManager.update(sessionId, updates as Partial<DashboardSession>);
+          // A live model_select inside the skip window still re-resolves the window;
+          // the replay-exit broadcast publishes it. See change: authoritative-context-window.
+          if (updates.model !== undefined) reconcileSessionWindow(sessionId);
         }
         // Skip insert + broadcast — events are already in store
         // Still need to continue to the rest of the handler for openspec/stats
@@ -1452,10 +1489,13 @@ export function wireEvents(deps: EventWiringDeps): void {
       const updates = extractSessionUpdates(msg.event, hasPendingPrompt, msg.replay === true);
       if (updates) {
         sessionManager.update(sessionId, updates as Partial<DashboardSession>);
+        // A model_select changes the window's model binding: re-resolve and publish it
+        // with the same broadcast. See change: authoritative-context-window.
+        const windowFields = updates.model !== undefined ? reconcileSessionWindow(sessionId).fields : {};
         // During replay, accumulate in sessionManager but don't broadcast
         // to avoid rapid status flickers on the session card
         if (!replayed) {
-          browserGateway.broadcastSessionUpdated(sessionId, updates);
+          browserGateway.broadcastSessionUpdated(sessionId, { ...updates, ...windowFields });
         }
       }
 
@@ -1834,6 +1874,14 @@ export function wireEvents(deps: EventWiringDeps): void {
       // both defeat the auto-hide heuristic and wipe a manual hide on reattach.
       // See change: auto-hide-headless-worker-sessions.
       sessionManager.update(sessionId, { dataUnavailable: false });
+
+      // The register carries the model (and, from a new bridge, its real window): reconcile
+      // the window against it, whoever wrote `model` first. Provisional registers carry no model.
+      // See change: authoritative-context-window.
+      if (!msg.provisional && msg.model) {
+        const { fields, changed } = reconcileSessionWindow(sessionId, msg.contextWindow);
+        if (changed) browserGateway.broadcastSessionUpdated(sessionId, fields);
+      }
 
       // Apply + persist the tri-state git-repo signal carried on register.
       // Register is the authority (arrival-independent, no git_info_update
@@ -2581,7 +2629,11 @@ export function wireEvents(deps: EventWiringDeps): void {
         modelUpdates.thinkingLevel = msg.thinkingLevel;
       }
       sessionManager.update(sessionId, modelUpdates);
-      browserGateway.broadcastSessionUpdated(sessionId, modelUpdates);
+      // `model` is bound to the window: re-resolve it (the bridge value wins, else the
+      // registry, else the heuristic) and publish it in the same broadcast.
+      // See change: authoritative-context-window.
+      const { fields: windowFields } = reconcileSessionWindow(sessionId, msg.contextWindow);
+      browserGateway.broadcastSessionUpdated(sessionId, { ...modelUpdates, ...windowFields });
     }
 
     // Legacy extension_ui_request/dismiss removed — replaced by PromptBus protocol.

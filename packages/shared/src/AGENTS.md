@@ -6,7 +6,7 @@ Files in this directory. One row per source file.
 |------|---------|
 | `__tests__/codeql-anchor-contract.test.ts` | Static contract on the CodeQL analysis anchor (#E19–#E25). → see `__tests__/codeql-anchor-contract.test.ts.AGENTS.md` |
 | `__tests__/codeql-baseline-gates.test.ts` | `operator-authz` reasons cite their bounding gate (#E1–#E16, #E32). → see `__tests__/codeql-baseline-gates.test.ts.AGENTS.md` |
-| `__tests__/codeql-workflow-contract.test.ts` | Static contract for `.github/workflows/codeql.yml` (#E1): matrix `actions`/`javascript-typescript`/`python`,… → see `__tests__/codeql-workflow-contract.test.ts.AGENTS.md` |
+| `__tests__/codeql-workflow-contract.test.ts` | Static contract for `.github/workflows/codeql.yml` (#E1)… → see `__tests__/codeql-workflow-contract.test.ts.AGENTS.md` |
 | `__tests__/config-auto-seed.test.ts` | `autoSeedProjects` loader — default… → see `__tests__/config-auto-seed.test.ts.AGENTS.md` |
 | `__tests__/config-pairing.test.ts` | #E1: `pairing.acceptLanRequests` loader… → see `__tests__/config-pairing.test.ts.AGENTS.md` |
 | `__tests__/client-build-deps-runtime.test.ts` | Repo-lint (#E6): client `package.json` declares `vite`, `@vitejs/plugin-react`, `@tailwindcss/vite`,… → see `__tests__/client-build-deps-runtime.test.ts.AGENTS.md` |
@@ -24,7 +24,7 @@ Files in this directory. One row per source file.
 | `__tests__/project-root.test.ts` | `hasProjectRootMarker`: `.git` dir/file + `.pi` true; plain/missing false. See change: add-access-provisioning. |
 | `__tests__/session-ui-path.test.ts` | #E1: plain id with none/diff/editor view; `a/b c` percent-encoded. See change: add-session-ui-deep-links-for-agents. |
 | `__tests__/tool-path-resolve.test.ts` | #E24: containment (sibling prefix, equality, probe-free exact hit, fold only when probe says, win32), D6… → see `__tests__/tool-path-resolve.test.ts.AGENTS.md` |
-| `__tests__/ship-it-codeql-wiring.test.ts` | Static wiring guard (#E30): `ship-it` step 4.4 lists the CodeQL baseline-diff check; step 4.4b sits between… → see `__tests__/ship-it-codeql-wiring.test.ts.AGENTS.md` |
+| `__tests__/ship-it-codeql-wiring.test.ts` | Static wiring guard (#E30): `ship-it` steps 4.4/4.4b CodeQL wiring… → see `__tests__/ship-it-codeql-wiring.test.ts.AGENTS.md` |
 | `__tests__/test-collection-completeness.test.ts` | Every test-bearing `packages/*` collected by root projects or excluded with a reason (E28). → see `__tests__/test-collection-completeness.test.ts.AGENTS.md` |
 | `__tests__/e2e-browser-workflow-contract.test.ts` | Repo-lint contract for… → see `__tests__/e2e-browser-workflow-contract.test.ts.AGENTS.md` |
 | `__tests__/e2e-fixme-guard.test.ts` | Repo-lint: conditional `test.fixme` must link an issue… → see `__tests__/e2e-fixme-guard.test.ts.AGENTS.md` |
@@ -37,7 +37,7 @@ Files in this directory. One row per source file.
 | `__tests__/real-process-project-guard.test.ts` | Repo-lint for the real-process vitest phase. → see `__tests__/real-process-project-guard.test.ts.AGENTS.md` |
 | `__tests__/node-cap-single-source.test.ts` | Repo-lint (#E5): engines-cap arithmetic lives only in `node-version.ts`. → see `__tests__/node-cap-single-source.test.ts.AGENTS.md` |
 | `__tests__/smoke-node-matrix.test.ts` | Repo-lint (#E8): `_smoke.yml` `standalone-install-smoke-linux` matrix majors equal the SUPPORTED set… → see `__tests__/smoke-node-matrix.test.ts.AGENTS.md` |
-| `__tests__/site-deploy-workflow-contract.test.ts` | Static contracts: deploy-site.yml + sync-release-version.yml triggers/push targets, shell composition, CNAME… → see `__tests__/site-deploy-workflow-contract.test.ts.AGENTS.md`
+| `__tests__/site-deploy-workflow-contract.test.ts` | Static contracts: deploy-site.yml + sync-release-version.yml… → see `__tests__/site-deploy-workflow-contract.test.ts.AGENTS.md`
 | `__tests__/site-design-tokens-contract.test.ts` | #E11… → see `__tests__/site-design-tokens-contract.test.ts.AGENTS.md` |
 | `__tests__/site-seo-contract.test.ts` | E1–E23 `site/` SEO pins → see `__tests__/site-seo-contract.test.ts.AGENTS.md` |
 | `__tests__/spec-collateral-wiring.test.ts` | Repo-lint for spec-collateral wiring (X6, W1–W5). → see `__tests__/spec-collateral-wiring.test.ts.AGENTS.md` |
@@ -57,6 +57,7 @@ Files in this directory. One row per source file.
 | `changelog-types.ts` | `ChangelogBullet` / `Release` / `Response` types for parsed CHANGELOG.md responses. See change: pi-update-whats-new-panel. |
 | `config.ts` | Dashboard config loader: `loadConfig()`/`ensureConfig()` read `~/.pi/dashboard/config.json` via… → see `config.ts.AGENTS.md` |
 | `containment-guard.ts` | `containmentAllows(decision, resolved)`: sync, strict-equality path-bound predicate over the branded… → see `containment-guard.ts.AGENTS.md` |
+| `context-window-heuristic.ts` | `inferContextWindow(model?)`: last-resort window guess. See change: authoritative-context-window. |
 | `credential-detect.ts` | Detects configured LLM-provider credential. `hasAnyProviderCredential(homeDir?)` OR-merges… → see `credential-detect.ts.AGENTS.md` |
 | `credential-encryption.ts` | Import-free leaf: keychain + data-key constants. → see `credential-encryption.ts.AGENTS.md` |
 | `cwd-guard.ts` | Plugin cwd guard: `isAllowedCwd`, async `admitCwd`. → see `cwd-guard.ts.AGENTS.md` |

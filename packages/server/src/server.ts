@@ -408,6 +408,7 @@ import { servicesPaths } from "./services/paths.js";
 import { registerServiceRoutes } from "./services/routes.js";
 import { ServiceManager } from "./services/service-manager.js";
 import { createArchiveSweeper } from "./session/archive-sweeper.js";
+import { startContextWindowSettlePass } from "./session/context-window-settle.js";
 import { CustomEventGroupMatcher } from "./session/custom-event-group-matcher.js";
 import { CustomEventGroupResolver } from "./session/custom-event-group-resolver.js";
 import { deriveEndedAt } from "./session/derive-ended-at.js";
@@ -948,6 +949,9 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
   // Latched at the top of `stop()`: the plugin spawn hook refuses a launch that resumes after it
   // (its child would escape the shutdown sweeps). See change: add-plugin-spawn-worktree.
   let serverStopping = false;
+  // Cancels the deferred registry build + the settle-pass subscription (set in `_startCore`).
+  // See change: authoritative-context-window.
+  let stopContextWindowSettlePass: (() => void) | undefined;
 
   // Restore sessions from per-session .meta.json files (scans ~/.pi/agent/sessions/)
   const scanStartedAt = Date.now();
@@ -4215,8 +4219,9 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
   // A missing hashed `/assets/*` file is a real 404, never the SPA shell: serving HTML for a JS chunk
   // yields a MIME error and lets stale tabs cache garbage. The client's stale-chunk recovery reloads on it.
   const replyIfAssetNotFound = (request: FastifyRequest, reply: FastifyReply): FastifyReply | undefined => {
-    const p = request.url.split(/[?#]/, 1)[0];
-    if (!p.startsWith("/assets/")) return undefined;
+    // Canonicalise like `replyIfApiNotFound`: an encoded spelling (`/%61ssets/x.js`) is the same asset path.
+    const target = parseGuardTarget(request.url);
+    if (!target || !(target.raw.startsWith("/assets/") || target.resolved.startsWith("/assets/"))) return undefined;
     return reply.code(404).header("Cache-Control", "no-store").type("text/plain; charset=utf-8").send("Not found");
   };
 
@@ -5704,6 +5709,14 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
           },
         );
 
+      // Upgrade lower-tier context windows once the model registry settles, and build
+      // the registry in the background so that happens without a UI open. A failed
+      // build is logged and never fatal. See change: authoritative-context-window (D4).
+      stopContextWindowSettlePass = startContextWindowSettlePass({
+        sessionManager,
+        broadcastSessionUpdated: (id, updates) => browserGateway.broadcastSessionUpdated(id, updates),
+      });
+
       // Auto-register plugin bridge entries
       const discoveredPlugins = discoverPlugins();
       // A fixture bridge left in settings.json by an earlier opt-in run must
@@ -5890,6 +5903,7 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
     // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: legacy server wiring, grandfathered; decompose in a dedicated refactor, not piecemeal
     async stop(opts: { exitIntent?: ExitIntent } = {}) {
       serverStopping = true;
+      stopContextWindowSettlePass?.();
       // Committal: refuse new credential work (an OAuth refresh spends a
       // single-use token) while teardown runs; waited for below.
       // See change: settle-server-credential-writes-on-exit.

@@ -18,6 +18,7 @@ import { hasExplicitModelArg, shouldApplyDefaultModel } from "../bridge-default-
 import { drainDisposables } from "../bridge-polling.js";
 import { registerCanvasTool } from "../canvas-tool.js";
 import { buildUserMessageContent } from "../command-handler.js";
+import { contextWindowField } from "../context-window.js";
 import { DashboardDefaultAdapter } from "../dashboard-default-adapter.js";
 import { decideRetarget } from "../endpoint-resolution.js";
 import { mapEventToProtocol } from "../event-forwarder.js";
@@ -42,7 +43,7 @@ import { autoStartServer } from "../server-auto-start.js";
 import { launchServer } from "../server-launcher.js";
 import { loadServerPins, notePinEndpoint, serverPinsPath } from "../server-pin-store.js";
 import { verifyDiscoveredCandidate } from "../server-proof-probe.js";
-import { createProviderChangePump, handleSessionChange as _handleSessionChange, branchFingerprint, btwCapabilityField, consumeSpawnToken, filterByEnabledModels, isLive } from "../session-sync.js";
+import { handleSessionChange as _handleSessionChange, branchFingerprint, btwCapabilityField, consumeSpawnToken, createProviderChangePump, filterByEnabledModels, isLive } from "../session-sync.js";
 import { detectSessionSource } from "../source-detector.js";
 import type { SteeringMode } from "../steer-buffer.js";
 import { consumePendingReloadOnSessionStart, releaseBridgeOwnerOnShutdown, reloadCompletedFeedback } from "../terminal-reload.js";
@@ -568,7 +569,11 @@ export function registerSessionStart(inst: BridgeInstance): void {
     inst.lastSessionName = pi.getSessionName() ?? "";
     const initialModel = getCurrentModelString(inst.syncBc());
     const initialThinkingLevel = (pi as any).getThinkingLevel?.() ?? undefined;
+    // The model's real window beside the model (the incoming ctx is cached above).
+    // See change: authoritative-context-window.
+    const initialWindowField = contextWindowField(ctx, initialModel);
     inst.lastModel = initialModel;
+    inst.lastContextWindow = initialWindowField.contextWindow;
     inst.lastThinkingLevel = initialThinkingLevel;
 
     // Include eventCount (+ leaf id, liveTailOpen) so server can skip event wipe
@@ -595,6 +600,7 @@ export function registerSessionStart(inst: BridgeInstance): void {
       name: inst.lastSessionName || undefined,
       source: detectSessionSource(inst.cachedHasUI, sessionFile),
       model: initialModel,
+      ...initialWindowField,
       thinkingLevel: initialThinkingLevel,
       sessionFile,
       sessionDir,

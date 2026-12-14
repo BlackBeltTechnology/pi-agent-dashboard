@@ -49,19 +49,24 @@ The board SHALL be switched off per folder only through the existing card-sectio
 - **THEN** the page SHALL show the off notice and a control opening judo-ng's Session cards settings, and no `/board` request SHALL be made
 
 ### Requirement: Columns from the workflow
-The board SHALL render one column per `workflow.states` entry in configured order. Column headers SHALL use `workflow.labels.<state>` when configured, else the state key. The first `done`-category state SHALL show only tickets whose `resolved` UTC date is on or after today's UTC date minus 14 days; a done ticket with an empty `resolved` counts as older. One "Show closed" toggle SHALL request `closed=1` and reveal both the older done tickets and every later `done`-category state. The plugin SHALL contain no project-specific state, type, relation or field names.
+
+The board SHALL render one column per `workflow.states` entry in configured order. Column headers SHALL use `workflow.labels.<state>` when configured, else the state key. The plugin SHALL contain no project-specific state, type, relation or field names.
 
 #### Scenario: Configured order
 - **WHEN** `config.yaml` lists states `todo, in-progress, in-review, blocked, done, cancelled`
 - **THEN** the visible columns SHALL be those states in that order without `cancelled`, and "Show closed" SHALL add `cancelled` last
 
-#### Scenario: Old done tickets
-- **WHEN** a ticket in `done` has `resolved` 30 days ago
-- **THEN** it SHALL be hidden by default and shown in the done column with "Show closed" on
-
 #### Scenario: Labels configured
 - **WHEN** `workflow.labels` maps `in-review` to `Ready For Test`
 - **THEN** the `in-review` column header SHALL read "Ready For Test"
+
+### Requirement: Closed tickets window
+
+The first `done`-category column SHALL show only tickets whose `resolved` UTC date is on or after today's UTC date minus 14 days; a done ticket with an empty `resolved` counts as older. One "Show closed" toggle SHALL request `closed=1` and reveal both the older done tickets and every later `done`-category state.
+
+#### Scenario: Old done tickets
+- **WHEN** a ticket in `done` has `resolved` 30 days ago
+- **THEN** it SHALL be hidden by default and shown in the done column with "Show closed" on
 
 ### Requirement: Card content and order
 Each card SHALL show key, title, type and priority badges, the assignee name, the parent key, a relation count, up to 3 `referenced_modules` chips plus a count, up to 3 label chips plus a count, and the comment count. Cards in a column SHALL be ordered by ascending `rank`, then `created`, then key in the format core's key order, with unranked cards after ranked ones.
@@ -93,7 +98,16 @@ The priority badge on cards and in the detail panel's Priority field SHALL be to
 - **THEN** `blocker` and `critical` badges SHALL use the error tone, `major` warning, `moderate` and `minor` info, and `trivial` neutral
 
 ### Requirement: Read-only interaction
-The board SHALL offer no control that changes a ticket: cards are not draggable and no move, claim, comment, reorder, create or edit action exists. The detail panel SHALL show a "Commands" block with the `tix` commands for the ticket (`tix move <KEY> <state>`, `tix claim <KEY>`, `tix note <KEY> "<text>"`, `tix edit <KEY>`, where `<text>` and `<reason>` are placeholders to replace), each with a copy button and no run button. Only commands `tix` accepts for the ticket's current status SHALL be offered: `tix move` only to states reachable by a configured `workflow.transitions` edge from that status, with `--reason "<reason>"` when the target state has no outgoing transitions, and `tix claim` only while the status is `workflow.initial`, the ticket is unassigned and the workflow has exactly one start state. A `move` command SHALL be offered only for states matching `^[a-z][a-z0-9_-]*$`.
+
+The board SHALL offer no control that changes a ticket: cards are not draggable and no move, claim, comment, reorder, create or edit action exists. The detail panel SHALL show a "Commands" block with the `tix` commands for the ticket (`tix move <KEY> <state>`, `tix claim <KEY>`, `tix note <KEY> "<text>"`, `tix edit <KEY>`, where `<text>` and `<reason>` are placeholders to replace), each with a copy button and no run button.
+
+#### Scenario: No mutation request
+- **WHEN** a user opens the board, filters, opens a detail panel and copies a command
+- **THEN** the client SHALL have sent only `GET` requests to `/api/plugins/ticket-boardui/`
+
+### Requirement: Offered commands follow the workflow
+
+Only commands `tix` accepts for the ticket's current status SHALL be offered: `tix move` only to states reachable by a configured `workflow.transitions` edge from that status and matching `^[a-z][a-z0-9_-]*$`, with `--reason "<reason>"` when the target state has no outgoing transitions; `tix claim` only while the status is `workflow.initial`, the ticket is unassigned and the workflow has exactly one start state.
 
 #### Scenario: Terminal move carries a reason
 - **WHEN** a `todo` ticket can move to `cancelled` and `cancelled` has no outgoing transitions
@@ -114,10 +128,6 @@ The board SHALL offer no control that changes a ticket: cards are not draggable 
 #### Scenario: Unsafe state name
 - **WHEN** `config.yaml` defines a state `done; rm -rf ~`
 - **THEN** no `tix move` command for that state SHALL be offered
-
-#### Scenario: No mutation request
-- **WHEN** a user opens the board, filters, opens a detail panel and copies a command
-- **THEN** the client SHALL have sent only `GET` requests to `/api/plugins/ticket-boardui/`
 
 ### Requirement: Filters in the URL
 The filter bar SHALL filter by text (key or title), status, assignee, component, module, type, priority and label. Filter state SHALL live in the URL query. There SHALL be no "Mine" shortcut in v1.
@@ -227,7 +237,8 @@ When `/board` returns `diagnostics`, the top bar SHALL show "N tickets could not
 - **THEN** the top bar SHALL read "1 ticket could not be read" and its list SHALL show `T-2` with `invalid frontmatter`
 
 ### Requirement: Live board
-The client SHALL refetch the affected cards with `/board?keys=` when it receives `ticket_board_changed` for its folder (the whole board for `keys: "*"`), drop the cards listed in `removedKeys` and the cards whose keys the refetch lists in `diagnostics`, and refetch the whole board when the refetch carries `formatTooNew`, lists a key in `diagnostics`, or returns a card for a key on the read-error list (so the banner, the list and N stay exact), and refetch the open detail panel when its key is affected, without a page reload and without losing filter, scroll or open-panel state. While open, it SHALL refresh `/header` every 60 s.
+
+The client SHALL refetch the affected cards with `/board?keys=` when it receives `ticket_board_changed` for its folder (the whole board for `keys: "*"`), and refetch the open detail panel when its key is affected, without a page reload and without losing filter, scroll or open-panel state. While open, it SHALL refresh `/header` every 60 s.
 
 #### Scenario: Terminal move shows up
 - **WHEN** `tix move T-1 in-review` runs while the board is open
@@ -236,6 +247,10 @@ The client SHALL refetch the affected cards with `/board?keys=` when it receives
 #### Scenario: Open panel follows its ticket
 - **WHEN** the detail panel of `T-1` is open and `tix note T-1 "x"` runs
 - **THEN** the panel SHALL refetch `/ticket?key=T-1` within 1 s and stay open
+
+### Requirement: Live board drops and repairs cards
+
+After a key refetch the client SHALL drop the cards listed in `removedKeys` and the cards whose keys it lists in `diagnostics`, and SHALL refetch the whole board when it carries `formatTooNew`, lists a key in `diagnostics`, or returns a card for a key on the read-error list, so the banner, the list and N stay exact.
 
 #### Scenario: Deleted ticket leaves the board
 - **WHEN** a refetch answers with `removedKeys: ["T-2"]`

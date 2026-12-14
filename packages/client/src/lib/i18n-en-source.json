@@ -567,6 +567,8 @@
   "session.renameSession": "Rename session",
   "terminal.renameTerminal": "Rename terminal",
   "status.renderError": "Render error:",
+  "status.newVersionAvailable": "A new version is available.",
+  "status.reload": "Reload",
   "common.reopen": "Reopen",
   "session.reopenSessionsAfterShutdown": "Reopen sessions after shutdown",
   "openspec.replaceAttachedProposal": "Replace attached proposal?",
