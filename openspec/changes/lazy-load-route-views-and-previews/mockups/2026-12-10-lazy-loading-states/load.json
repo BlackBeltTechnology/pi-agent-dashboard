@@ -1,0 +1,20 @@
+{
+  "budget": {
+    "requests": 1200,
+    "ms": 3000
+  },
+  "documents": [
+    {
+      "doc": "2026-12-10-lazy-loading-states",
+      "requests": 1086,
+      "ms": 1394,
+      "pass": true
+    }
+  ],
+  "pass": true,
+  "at": "2026-12-11T00:14:49.572Z",
+  "hash": "ec140cb15b79b1ea",
+  "files": [
+    "mock.tsx"
+  ]
+}
