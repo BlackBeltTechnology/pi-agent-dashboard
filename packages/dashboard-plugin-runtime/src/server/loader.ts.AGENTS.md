@@ -6,3 +6,5 @@
 - `loadServerEntries` registers a plugin's `routeTiers` / `mcpDenylist` with the shared registries BEFORE its server entry runs; every pass starts clean; failed or disabled plugin keeps none. See change: externalize-flows-and-subagents (phase 7).
 
 `deterministicSerializePlugins` also hashes `folder-settings-page` `description` / `badgeComponent` / `icon` (spread only for that slot, so other plugins' hashes keep). See change: redesign-kb-folder-page-and-stale-resolver.
+
+`loadServerEntries` passes a failed server-entry import's message through `explainPluginLoadError` (`load-error-hint.ts`) before logging/recording it in the status store: an unlinked first-party workspace package gets a `pnpm install` / reinstall hint. See change: codegraph-project-config-wizard.

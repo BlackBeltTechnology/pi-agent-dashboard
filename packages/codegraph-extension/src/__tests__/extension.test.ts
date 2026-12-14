@@ -4,10 +4,12 @@ import { describe, expect, it, vi } from "vitest";
 const driverMock = vi.hoisted(() => ({
   sync: vi.fn(async () => ({ kind: "ok", value: undefined })),
   explore: vi.fn(async () => ({ kind: "ok", value: "SYMBOLS" })),
+  options: undefined as { onFailure?: (e: Record<string, unknown>) => void } | undefined,
 }));
 
 vi.mock("@blackbelt-technology/pi-dashboard-codegraph-driver", () => ({
-  createDriver: () => ({
+  createDriver: (options?: { onFailure?: (e: Record<string, unknown>) => void }) => ({
+    ...((driverMock.options = options), {}),
     resolve: async () => ({ kind: "ok", binary: {}, rejected: [] }),
     status: async () => ({ kind: "ok", value: { ready: true, initialized: true, pendingTotal: 0, rebuildInProgress: false } }),
     init: async () => ({ kind: "ok", value: undefined }),
@@ -64,5 +66,23 @@ describe("codegraph extension", () => {
     await vi.advanceTimersByTimeAsync(5_000);
     expect(driverMock.sync).not.toHaveBeenCalled();
     vi.useRealTimers();
+  });
+
+  it("every writer failure is logged once with cwd, op, code, exit code and the stderr tail (the extension process owns its own log)", () => {
+    const err = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    load();
+    const onFailure = driverMock.options?.onFailure;
+    expect(onFailure).toBeTypeOf("function");
+    // `.codegraph/` absent: the driver still reports the failure (it merely skips the record file).
+    onFailure?.({ type: "failure", at: "now", cwd: "/no/such/project", op: "sync", code: "exit-nonzero", exitCode: 3, stderr: "a\nb\nc\nd\nboom" });
+    expect(err).toHaveBeenCalledTimes(1);
+    const line = String(err.mock.calls[0]?.[0]);
+    expect(line).toContain("/no/such/project");
+    expect(line).toContain("sync");
+    expect(line).toContain("exit-nonzero");
+    expect(line).toContain("exit 3");
+    expect(line).toContain("boom");
+    expect(line).not.toContain("a | b");
+    err.mockRestore();
   });
 });

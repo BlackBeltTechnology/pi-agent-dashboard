@@ -29,7 +29,8 @@ One row per file.
 | `chat-gateway-guard-readiness.spec.ts` | → `chat-gateway-guard-readiness.spec.ts.AGENTS.md` |
 | `chat-motion.spec.ts` | → `chat-motion.spec.ts.AGENTS.md` |
 | `claude-subscription-compat.spec.ts` | → `claude-subscription-compat.spec.ts.AGENTS.md` |
-| `codegraph-surfaces.spec.ts` | L3 F1–F4: global vs folder Code Graph… → see `codegraph-surfaces.spec.ts.AGENTS.md` |
+| `codegraph-surfaces.spec.ts` | → `codegraph-surfaces.spec.ts.AGENTS.md` |
+| `codegraph-wizard.spec.ts` | → `codegraph-wizard.spec.ts.AGENTS.md` |
 | `composer-dock-collapse.spec.ts` | → `composer-dock-collapse.spec.ts.AGENTS.md` |
 | `composer-dock.spec.ts` | L3 composer dock (synthetic bridge)… → see `composer-dock.spec.ts.AGENTS.md` |
 | `composer-enter-key.spec.ts` | → `composer-enter-key.spec.ts.AGENTS.md` |
@@ -79,7 +80,7 @@ One row per file.
 | `plugin-oauth-flow.spec.ts` | → `plugin-oauth-flow.spec.ts.AGENTS.md` |
 | `preview-denial-remedy.spec.ts` | → `preview-denial-remedy.spec.ts.AGENTS.md` |
 | `provider-advanced-settings.spec.ts` | → `provider-advanced-settings.spec.ts.AGENTS.md` |
-| `provider-completion-test.spec.ts` | L3 provider completion test (#F1–#F5). → see `provider-completion-test.spec.ts.AGENTS.md` |
+| `provider-completion-test.spec.ts` | → `provider-completion-test.spec.ts.AGENTS.md` |
 | `provider-env-config.spec.ts` | L3 provider settings vs real server (F5… → see `provider-env-config.spec.ts.AGENTS.md` |
 | `provider-models-refresh.spec.ts` | → `provider-models-refresh.spec.ts.AGENTS.md` |
 | `push-webhook-settings.spec.ts` | → `push-webhook-settings.spec.ts.AGENTS.md` |
