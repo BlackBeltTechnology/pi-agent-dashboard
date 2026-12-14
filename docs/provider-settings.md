@@ -1,14 +1,22 @@
 # Provider settings (Settings → Providers)
 
 Sign-in pane for API-key providers. Stores pi's `env` next to the key. Host detection fills values.
-See change: add-provider-env-config.
+See change: add-provider-env-config, merge-provider-env-into-advanced.
 
 ## Pane
 
 - Add (`ProviderAddDialog`) + row Edit (`AuthRow`) share one pane.
 - Dropdown `Sign in with` picks method. Pane shows only that method's inputs.
 - No variable names outside Advanced.
-- Advanced = `<details>` + text area. One `NAME=value` per line. Every api-key Add/Edit where pi passes `env`.
+- Add dialog → inline collapsed Advanced (`<details data-testid="env-advanced">`).
+- Edit dialog → Advanced → Variables pane (row `open-variables`, pane `pane-variables`, title `<provider> - Variables`, Back → main).
+- Edit dialog has exactly one Advanced.
+- Row order: Endpoint, Models, Variables, Edit as JSON, Add another `<provider>`.
+- Package provider Edit: Variables, View as JSON.
+- Session-reported (generic) package: Advanced holds Variables only.
+- Row meta: `none` / `<N> set` / `check`. `check` = error tone via `PaneLink` `metaTone: "error"` on parse error or variable refusal.
+- One `NAME=value` per line. Every api-key Add/Edit where pi passes `env`.
+- See change: merge-provider-env-into-advanced.
 - Add stays disabled until required inputs complete.
 - Secret hint: pi stores value in `auth.json`.
 - Region = select. Vertex default `global`.
@@ -25,6 +33,25 @@ flowchart LR
   W --> V["Vertex key check"]
   J --> C["checkAuth"] --> S["status row"]
 ```
+
+### Portal-hosted variables editor (merge-provider-env-into-advanced D1)
+
+- `ProviderEnvFields` prop `variablesHost?: { target: HTMLElement | null; onMeta(m: VariablesMeta) }`.
+- `VariablesMeta = { active, count, invalid, refused }`.
+- With host: no inline `<details>`.
+- With host: same `TextAreaField` (`env-advanced-input` / `env-advanced-error`) via `createPortal` into `target`.
+- `ProviderEditDialog` keeps `<div data-testid="pane-variables">` always mounted. Hidden unless pane = variables.
+- Element reaches state via callback ref (`useState` setter). Plain `useRef` never re-renders → `target` stays null.
+- `onMeta` edge-triggered. Last meta kept in ref. New host object per render → no re-report.
+- Unmount → reports `{ active:false, count:0, invalid:false, refused:false }`.
+- `count` = parsed `set` entries + kept masked lines.
+- Blank package lines skipped (not counted). Blank built-in `NAME=` counts.
+- Refusal (D3): save response with env refusal naming a variable (`provider_auth.env_*` + `vars.name`) while editor active → dialog switches to Variables pane. Every time. Event-driven, not meta edge.
+- Read-only block (D4): Variables stay editable, written via `PUT /api/provider-auth/api-key`. Endpoint / Models / JSON read-only.
+- Rejected: lifting state into dialog (duplicates `parseAdvanced` / `storedSecrets` / package pre-listing).
+- Rejected: second `ProviderEnvFields` mount (diverging state, two drafts).
+- Package Edit note: `providerEnv.package.savedTogetherAdvanced`.
+- See change: merge-provider-env-into-advanced (D1, D3, D4).
 
 ## Host detection — `GET /api/provider-auth/detect?provider=`
 

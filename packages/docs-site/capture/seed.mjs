@@ -208,15 +208,5 @@ sh(`cd ${FIX} && printf '\\n## Development\\n\\nRun \`npm test\` before pushing.
 console.log("==> restarting the server process");
 await restartServer();
 
-// An API-key provider with one extra variable, so the Edit dialog's Advanced shows its Variables row
-// (target settings-provider-edit-variables). Fake key; never used for a model call.
-// See change: merge-provider-env-into-advanced (task 4.1).
-console.log("==> API-key provider (OpenAI) with OPENAI_ORG_ID");
-const keyed = await fetch(`http://127.0.0.1:${PORT}/api/provider-auth/api-key`, {
-  method: "PUT", headers: { "content-type": "application/json" },
-  body: JSON.stringify({ provider: "openai", key: "sk-docs-fake-key", env: { set: { OPENAI_ORG_ID: "org-docs" } } }),
-}).then((r) => r.ok).catch(() => false);
-if (!keyed) throw new Error("seed: could not seed the OpenAI API key (PUT /api/provider-auth/api-key)");
-
 writeAnchor();
 console.log("seed complete");
