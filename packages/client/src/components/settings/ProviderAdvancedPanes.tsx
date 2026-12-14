@@ -16,13 +16,17 @@ import { t as i18nT } from "../../lib/i18n/i18n.js";
 export const PANE_BUTTON =
   "px-3 py-1.5 text-xs rounded bg-[var(--bg-tertiary)] hover:bg-[var(--bg-surface)] text-[var(--text-secondary)] border border-[var(--border-secondary)] disabled:opacity-50";
 
-/** One row that opens a pane: label left, short summary right, chevron. */
-export function PaneLink({ label, meta, onClick, testId }: { label: string; meta?: string; onClick: () => void; testId?: string }) {
+/**
+ * One row that opens a pane: label left, short summary right, chevron. `metaTone: "error"` shows the
+ * summary in the error colour (a hidden pane has a problem). See change: merge-provider-env-into-advanced (D2).
+ */
+export function PaneLink({ label, meta, metaTone, onClick, testId }: { label: string; meta?: string; metaTone?: "error"; onClick: () => void; testId?: string }) {
   return (
     <button type="button" onClick={onClick} data-testid={testId}
       className="flex w-full min-h-[40px] items-center gap-2 border-t border-[var(--border-secondary)] text-left text-xs first:border-t-0 hover:text-[var(--text-primary)]">
       <span className="min-w-0 truncate font-medium text-[var(--text-primary)]">{label}</span>
-      <span className="ml-auto truncate text-[var(--text-muted)]">{meta}</span>
+      <span data-testid={testId ? `${testId}-meta` : undefined} data-tone={metaTone}
+        className={`ml-auto truncate ${metaTone === "error" ? "text-[var(--severity-error-fg)]" : "text-[var(--text-muted)]"}`}>{meta}</span>
       <Icon path={mdiChevronRight} size={0.6} className="shrink-0 text-[var(--text-muted)]" />
     </button>
   );

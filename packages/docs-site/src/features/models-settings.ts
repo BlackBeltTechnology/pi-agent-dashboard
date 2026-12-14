@@ -39,6 +39,17 @@ export const FEATURES: FeatureNode[] = [
         setup: [{ click: { css: '[data-testid="provider-row"] button:has-text("Edit")' } }, { waitFor: { testid: "pane-main" } }, { settle: 600 }],
         viewports: ["desktop"], covers: ["dialog:ProviderEditDialog"],
       },
+      {
+        // The one Advanced of an API-key provider's Edit dialog, with the Variables row (change: merge-provider-env-into-advanced).
+        name: "settings-provider-edit-variables", kind: "view", route: "/settings/providers", ready: { testid: "add-provider-button" },
+        setup: [
+          { click: { css: '[data-testid="provider-row"][data-row-id="openai-api"] button:has-text("Edit")' } },
+          { waitFor: { css: '[data-testid="advanced-rows"][data-loaded="1"]' } },
+          { click: { css: '[data-testid="provider-edit-dialog"] summary:has-text("Advanced")' } },
+          { waitFor: { testid: "open-variables" } }, { settle: 600 },
+        ],
+        viewports: ["desktop"], covers: ["dialog:ProviderEditDialog"],
+      },
       page("settings-api-proxy", "/settings/model-proxy", []),
     ],
   },

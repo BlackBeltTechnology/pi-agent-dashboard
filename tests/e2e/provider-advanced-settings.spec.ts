@@ -6,8 +6,9 @@ import { openProvidersSettings } from "./helpers/index.js";
 /**
  * L3 browser behaviour for provider Advanced settings against the REAL server
  * in the docker harness (no `page.route` staging): Vertex Project/Region
- * (#F01), pane navigation (#F02), a commented `models.json` (#F10) and a
- * custom endpoint's header saved in `providers.json` (#F11).
+ * (#F01), pane navigation (#F02), a commented `models.json` (#F10), a
+ * custom endpoint's header saved in `providers.json` (#F11) and the single
+ * Advanced with its Variables pane (#F5, merge-provider-env-into-advanced).
  *
  * Seeding (all through the REAL API or `docker exec`, undone in `finally`):
  *  - a Google Vertex API-key connection and an OpenAI key connection via
@@ -33,8 +34,8 @@ function agentDir(): string {
   return inContainer('printf %s "${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}"');
 }
 
-async function putKey(page: Page, provider: string, key: string): Promise<void> {
-  const res = await page.request.put("/api/provider-auth/api-key", { data: { provider, key } });
+async function putKey(page: Page, provider: string, key: string, env?: Record<string, string>): Promise<void> {
+  const res = await page.request.put("/api/provider-auth/api-key", { data: { provider, key, ...(env ? { env: { set: env } } : {}) } });
   expect(res.ok(), `seed ${provider} key: ${res.status()}`).toBe(true);
 }
 
@@ -153,6 +154,27 @@ test.describe("add-provider-advanced-settings — provider dialog (L3)", () => {
     } finally {
       await dropCredential(page, "openai");
       inContainer(hadFile ? `mv '${backup}' '${file}'` : `rm -f '${file}'`);
+    }
+  });
+
+  // ── F5 — one Advanced; variables live in its Variables pane ─────────────
+  // See change: merge-provider-env-into-advanced (test-plan #F5).
+  test("F5: the Edit dialog has one Advanced; Variables opens the variables editor and Back returns", async ({ page }) => {
+    await putKey(page, "openai", "sk-e2e-fake-openai", { OPENAI_ORG_ID: "org-e2e" });
+    try {
+      const dialog = await openEdit(page, "openai-api");
+      await expect(dialog.locator("summary", { hasText: "Advanced" })).toHaveCount(1);
+      await openAdvanced(dialog);
+      await dialog.getByTestId("open-variables").click();
+      const input = dialog.getByTestId("env-advanced-input");
+      await expect(input).toBeVisible();
+      await expect(input).toHaveValue("OPENAI_ORG_ID=org-e2e");
+      await expect(dialog.getByText("OpenAI (API Key) - Variables")).toBeVisible();
+      await dialog.getByTestId("pane-back").click();
+      await expect(dialog.getByTestId("pane-main")).toBeVisible();
+      await expect(input).toBeHidden();
+    } finally {
+      await dropCredential(page, "openai");
     }
   });
 

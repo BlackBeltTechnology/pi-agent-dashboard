@@ -163,9 +163,14 @@ test.describe("package provider kinds — Settings ▸ Providers (L3)", () => {
     await expect(row(page, "kind-oauth-only").getByTestId("package-provider-needs")).not.toContainText("sign-in");
     expect((await (await page.request.get("/api/package-providers/kind-oauth-only/credential")).json()).type).toBe("oauth");
     await row(page, "kind-oauth-only").getByTestId("package-provider-edit").click();
+    // The variables live under the Edit dialog's Advanced → Variables (merge-provider-env-into-advanced #F6).
+    await dialog(page).locator("details").filter({ has: page.getByTestId("open-variables") }).locator("summary").click();
+    await dialog(page).getByTestId("open-variables").click();
     await dialog(page).getByTestId("env-advanced-input").fill("OAUTH_ORG=o");
+    await dialog(page).getByTestId("pane-back").click();
     await dialog(page).getByTestId("dialog-submit").click();
     await expect(row(page, "kind-oauth-only").getByTestId("package-provider-pill")).toContainText(/\d+ models?/, { timeout: 15_000 });
+    expect(Object.keys((await (await page.request.get("/api/package-providers/kind-oauth-only/credential")).json()).env ?? {})).toContain("OAUTH_ORG");
   });
 
   test("#F28 native prompts end to end: URL + key stored; the URL variable is listed masked", async ({ page }) => {

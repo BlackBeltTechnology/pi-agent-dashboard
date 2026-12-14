@@ -404,6 +404,90 @@ describe("no variable names outside Advanced (E34)", () => {
   });
 });
 
+// ── Variables hosted in the Edit dialog's Advanced (merge-provider-env-into-advanced D1, D2) ──
+
+describe("variablesHost (E1, E2, E4, E5, E6)", () => {
+  const OPENAI = { maskedKey: "sk-…abc", env: [{ name: "OPENAI_ORG_ID", value: "org-platform" }] };
+  const VARS_INPUTS = [
+    { name: "VARS_KEY", from: "key" as const, set: true, reserved: false },
+    { name: "VARS_TEAM", from: "header" as const, set: false, reserved: false },
+    { name: "VARS_TIER", from: "modelHeader" as const, set: false, reserved: false },
+  ];
+  const row = (id: string, stored: Partial<ProviderAuthStatus>) =>
+    ({ id, name: id, flowType: "api_key", authenticated: true, configured: true, source: "stored", ...stored }) as ProviderAuthStatus;
+  const lastMeta = (onMeta: ReturnType<typeof vi.fn>) => onMeta.mock.calls.at(-1)?.[0];
+
+  it("#E1 without a host the inline Advanced stays, collapsed, holding the stored variable", async () => {
+    stubHost({ detect: {} });
+    mount("openai-api", OPENAI);
+    const details = (await screen.findByTestId("env-advanced")) as HTMLDetailsElement;
+    expect(details.open).toBe(false);
+    expect((screen.getByTestId("env-advanced-input") as HTMLTextAreaElement).value).toBe("OPENAI_ORG_ID=org-platform");
+  });
+
+  it("#E2 with a host the editor is portalled into the target and no inline Advanced renders", async () => {
+    stubHost({ detect: {} });
+    const target = document.createElement("div");
+    document.body.appendChild(target);
+    const onMeta = vi.fn();
+    render(<ProviderEnvFields providerId="openai-api" stored={row("openai-api", OPENAI)} onChange={() => {}} variablesHost={{ target, onMeta }} />);
+    await screen.findByTestId("env-advanced-input");
+    expect(screen.queryByTestId("env-advanced")).toBeNull();
+    expect(target.contains(screen.getByTestId("env-advanced-input"))).toBe(true);
+    expect(lastMeta(onMeta)).toEqual({ active: true, count: 1, invalid: false, refused: false });
+    target.remove();
+  });
+
+  it("#E4 the count is what would be stored: kept masked names, blank built-in lines, not blank package lines", async () => {
+    stubHost({ detect: {} });
+    const target = document.createElement("div");
+    document.body.appendChild(target);
+    const onMeta = vi.fn();
+    // (a) built-in, a stored masked secret
+    const a = render(<ProviderEnvFields providerId="openai-api" stored={row("openai-api", { maskedKey: "sk-…abc", env: [{ name: "MY_TOKEN", secret: true }] })}
+      onChange={() => {}} variablesHost={{ target, onMeta }} />);
+    await screen.findByTestId("env-advanced-input");
+    expect(lastMeta(onMeta).count).toBe(1);
+    // (b) the masked line kept plus a blank built-in assignment
+    fireEvent.change(screen.getByTestId("env-advanced-input"), { target: { value: `MY_TOKEN=${ENV_MASK_MARKER}\nFOO=` } });
+    expect(lastMeta(onMeta).count).toBe(2);
+    a.unmount();
+    // (c) package, pre-listed variables, nothing stored
+    const onMetaPkg = vi.fn();
+    render(<ProviderEnvFields providerId="vars" onChange={() => {}} packageEnv={{ mode: "key", inputs: VARS_INPUTS }} variablesHost={{ target, onMeta: onMetaPkg }} />);
+    await screen.findByTestId("env-advanced-input");
+    expect(lastMeta(onMetaPkg).count).toBe(0);
+    // (d) one package variable typed
+    fireEvent.change(screen.getByTestId("env-advanced-input"), { target: { value: "VARS_TEAM=platform\nVARS_TIER=" } });
+    expect(lastMeta(onMetaPkg).count).toBe(1);
+    target.remove();
+  });
+
+  it("#E5 a new host object on every render does not re-report an unchanged meta", async () => {
+    stubHost({ detect: {} });
+    const target = document.createElement("div");
+    const onMeta = vi.fn();
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const el = () => <ProviderEnvFields providerId="openai-api" stored={row("openai-api", OPENAI)} onChange={() => {}} variablesHost={{ target, onMeta }} />;
+    const c = render(el());
+    await waitFor(() => expect(onMeta).toHaveBeenCalled());
+    for (let i = 0; i < 5; i++) c.rerender(el());
+    expect(onMeta).toHaveBeenCalledTimes(1);
+    expect(errors.mock.calls.some((c2) => String(c2[0]).includes("Maximum update depth"))).toBe(false);
+    errors.mockRestore();
+  });
+
+  it("#E6 unmounting reports the editor inactive", async () => {
+    stubHost({ detect: {} });
+    const target = document.createElement("div");
+    const onMeta = vi.fn();
+    const c = render(<ProviderEnvFields providerId="openai-api" stored={row("openai-api", OPENAI)} onChange={() => {}} variablesHost={{ target, onMeta }} />);
+    await waitFor(() => expect(lastMeta(onMeta)?.active).toBe(true));
+    c.unmount();
+    expect(lastMeta(onMeta)).toEqual({ active: false, count: 0, invalid: false, refused: false });
+  });
+});
+
 describe("cleanup", () => {
   it("unmounting mid-detect does not set state afterwards", async () => {
     let resolve!: (v: unknown) => void;
