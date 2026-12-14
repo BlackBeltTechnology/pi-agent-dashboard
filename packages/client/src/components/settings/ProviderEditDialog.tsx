@@ -271,10 +271,13 @@ export function ProviderEditDialog(props: Props) {
   const [varsEl, setVarsEl] = useState<HTMLElement | null>(null);
   const [varsMeta, setVarsMeta] = useState<VariablesMeta>({ active: false, count: 0, invalid: false, refused: false });
   const variablesHost = useMemo<VariablesHost>(() => ({ target: varsEl, onMeta: setVarsMeta }), [varsEl]);
+  // Read when the save answers, not when it started: the method may change while the request is in flight.
+  const varsActive = useRef(false);
+  varsActive.current = varsMeta.active;
   /** A save answered with a variable refusal: show it where the variable is typed (D3). */
   const failCredential = (f: ApiKeySaveFailure) => {
     setFailure({ message: f.message, code: f.code, name: f.name, keyCheck: f.keyCheck });
-    if (isVariableRefusal(f.code, f.name) && varsMeta.active) setPane({ at: "variables" });
+    if (isVariableRefusal(f.code, f.name) && varsActive.current) setPane({ at: "variables" });
   };
 
   const entry = target.source === "custom" ? target.entry : undefined;

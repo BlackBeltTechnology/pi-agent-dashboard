@@ -187,8 +187,8 @@ function fieldLabel(f: EnvField): string {
 interface AdvancedParse {
   /** Names to write (untouched masked lines excluded). */
   set: Record<string, string>;
-  /** Untouched masked lines: the stored secret is kept. */
-  kept: number;
+  /** Names of untouched masked lines: the stored secret is kept. */
+  kept: Set<string>;
   /** Every name still present in the text. */
   names: Set<string>;
   error: string | null;
@@ -198,7 +198,7 @@ function parseAdvanced(providerId: string, text: string, storedSecrets: Readonly
   const set: Record<string, string> = {};
   const names = new Set<string>();
   const errors: string[] = [];
-  let kept = 0;
+  const kept = new Set<string>();
   for (const raw of text.split("\n")) {
     const line = raw.replace(/\r$/, "");
     if (line.trim() === "") continue;
@@ -218,7 +218,7 @@ function parseAdvanced(providerId: string, text: string, storedSecrets: Readonly
     // A pre-listed package variable left empty is not set (and not sent).
     if (skipEmpty && value.trim() === "") continue;
     if (value === ENV_MASK_MARKER && storedSecrets.has(name)) {
-      kept++;
+      kept.add(name);
       continue;
     }
     set[name] = value;
@@ -442,7 +442,8 @@ export function ProviderEnvFields({ providerId, stored, refusal, onChange, endpo
   onMetaRef.current = variablesHost?.onMeta;
   const lastMeta = useRef<VariablesMeta>(INACTIVE_META);
   const metaActive = advancedActive && found !== null;
-  const metaCount = metaActive ? Object.keys(advanced.set).length + advanced.kept : 0;
+  // Each name once: a masked line plus an edited line of the same name store one variable.
+  const metaCount = metaActive ? new Set([...Object.keys(advanced.set), ...advanced.kept]).size : 0;
   const metaInvalid = metaActive && advanced.error !== null;
   const metaRefused = metaActive && refusalKey !== "";
   useEffect(() => {

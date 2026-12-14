@@ -451,6 +451,9 @@ describe("variablesHost (E1, E2, E4, E5, E6)", () => {
     // (b) the masked line kept plus a blank built-in assignment
     fireEvent.change(screen.getByTestId("env-advanced-input"), { target: { value: `MY_TOKEN=${ENV_MASK_MARKER}\nFOO=` } });
     expect(lastMeta(onMeta).count).toBe(2);
+    // (b') a name repeated (masked + edited) is one variable (CodeRabbit #1331)
+    fireEvent.change(screen.getByTestId("env-advanced-input"), { target: { value: `MY_TOKEN=${ENV_MASK_MARKER}\nMY_TOKEN=new` } });
+    expect(lastMeta(onMeta).count).toBe(1);
     a.unmount();
     // (c) package, pre-listed variables, nothing stored
     const onMetaPkg = vi.fn();

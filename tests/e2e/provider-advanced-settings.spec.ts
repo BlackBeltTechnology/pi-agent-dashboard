@@ -168,7 +168,8 @@ test.describe("add-provider-advanced-settings — provider dialog (L3)", () => {
       await dialog.getByTestId("open-variables").click();
       const input = dialog.getByTestId("env-advanced-input");
       await expect(input).toBeVisible();
-      await expect(input).toHaveValue("OPENAI_ORG_ID=org-e2e");
+      // OPENAI_ORG_ID is uncatalogued, so the server returns it as a secret (masked).
+      await expect(input).toHaveValue(`OPENAI_ORG_ID=${MASK}`);
       await expect(dialog.getByText("OpenAI (API Key) - Variables")).toBeVisible();
       await dialog.getByTestId("pane-back").click();
       await expect(dialog.getByTestId("pane-main")).toBeVisible();
