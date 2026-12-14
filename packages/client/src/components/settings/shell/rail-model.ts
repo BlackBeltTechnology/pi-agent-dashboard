@@ -50,11 +50,14 @@ export interface RailModel {
 interface PluginRowLike {
   id: string;
   displayName: string;
-  status?: { error?: string; loaded?: boolean; enabled?: boolean } | null;
+  status?: { error?: string; loaded?: boolean; enabled?: boolean; unsupportedPlatform?: boolean } | null;
 }
 
 /** Health dot for a plugin entry. */
-function pluginNavHealth(st: { error?: string; loaded?: boolean } | null | undefined): { cls: string; label: string } {
+function pluginNavHealth(
+  st: { error?: string; loaded?: boolean; unsupportedPlatform?: boolean } | null | undefined,
+): { cls: string; label: string } {
+  if (st?.unsupportedPlatform) return { cls: "bg-[var(--text-muted)]", label: "not available" };
   if (st?.error) return { cls: "bg-[var(--severity-error-fg)]", label: "error" };
   if (st?.loaded === false) return { cls: "bg-[var(--severity-warning-fg)]", label: "not loaded" };
   return { cls: "bg-[var(--severity-success-fg)]", label: "loaded" };

@@ -315,6 +315,16 @@ export interface PluginClaim {
  *
  * See change: add-plugin-activation-ui (Layer 1.5).
  */
+/**
+ * Operating systems a plugin can name in `requires.platforms` and the manifest
+ * `platforms` list (the values of Node's `process.platform` the dashboard supports).
+ * See change: add-platform-scoped-plugin-requirements.
+ */
+export type PluginPlatform = "darwin" | "linux" | "win32";
+
+/** Per-OS requirement entry: the same lists as `PluginRequirements`, minus `platforms`. */
+export type PlatformRequirements = Omit<PluginRequirements, "platforms">;
+
 export interface PluginRequirements {
   /** pi extension package identifiers (matched via the same logic
       RECOMMENDED_EXTENSIONS uses: name / id / source / displayName). */
@@ -344,6 +354,14 @@ export interface PluginRequirements {
    * See change: add-apple-tools-imcp-plugin.
    */
   paths?: string[];
+  /**
+   * Per-OS requirements. The probe uses the union of the lists above and the
+   * running OS's entry (de-duplicated by name); other OSes' entries are never
+   * probed or reported. A key other than `darwin` / `linux` / `win32`, or a
+   * nested `platforms`, is a validation error.
+   * See change: add-platform-scoped-plugin-requirements.
+   */
+  platforms?: Partial<Record<PluginPlatform, PlatformRequirements>>;
 }
 
 /**
@@ -504,6 +522,13 @@ export interface PluginManifest {
    * See change: add-plugin-activation-ui (Layer 1.5).
    */
   requires?: PluginRequirements;
+  /**
+   * Operating systems the plugin supports (non-empty, no duplicates). On a host
+   * whose OS is not listed the loader skips the server entry and claims, does
+   * not probe `requires`, and reports `PluginStatus.unsupportedPlatform`.
+   * Omitted = every OS. See change: add-platform-scoped-plugin-requirements.
+   */
+  platforms?: PluginPlatform[];
   /**
    * Env-style vault binding names this plugin reads through `ctx.vault`. A name
    * is readable only after the user approves the declaration in Settings; a

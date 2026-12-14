@@ -19,6 +19,8 @@ export interface PluginStatusLike {
   id: string;
   enabled?: boolean;
   loaded?: boolean;
+  /** The manifest's `platforms` omits the host OS: not loaded, renders no claim. See change: add-platform-scoped-plugin-requirements. */
+  unsupportedPlatform?: boolean;
   /** Runtime-client admission (`PluginStatus.client`); `"refused"` = unavailable. */
   client?: { delivery?: string };
 }
@@ -43,7 +45,7 @@ let snapshot: PluginAvailabilitySnapshot = makeSnapshot(null);
 const listeners = new Set<() => void>();
 
 function isAvailable(p: PluginStatusLike): boolean {
-  return p.enabled !== false && p.loaded !== false && p.client?.delivery !== "refused";
+  return p.enabled !== false && p.loaded !== false && p.unsupportedPlatform !== true && p.client?.delivery !== "refused";
 }
 
 /** Replace the status table from a fresh `/api/health.plugins[]` read. */

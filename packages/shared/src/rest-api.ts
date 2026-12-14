@@ -1829,6 +1829,10 @@ export interface AddonPluginPart {
   hasSettings: boolean;
   missingRequirements: string[];
   dependsOn: string[];
+  /** The manifest's `platforms` omits the host OS (not loaded, no error). See change: add-platform-scoped-plugin-requirements. */
+  unsupportedPlatform?: boolean;
+  /** Host OS (`process.platform`); set only with `unsupportedPlatform`. */
+  hostPlatform?: string;
 }
 
 /** A package a feature references but does not own (claimed by another feature). */

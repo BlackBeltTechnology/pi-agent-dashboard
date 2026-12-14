@@ -116,6 +116,23 @@ describe("E76 admission and one refusal reason per condition", () => {
     expect(reg.resolveClient(row("ext"))).toMatchObject({ refusedReason: "disabled" });
   });
 
+  // Review B2 (add-platform-scoped-plugin-requirements): a client-only plugin has no server entry to gate on,
+  // so the manifest `platforms` list decides admission.
+  it("a client-only plugin whose `platforms` omits the host OS is refused `disabled` and never admitted", () => {
+    const other = (["darwin", "linux", "win32"] as const).find((o) => o !== process.platform) ?? "darwin";
+    mk("ext", { platforms: [other] });
+    const reg = registry({ declared: ["flows"] });
+    expect(reg.resolveClient(row("ext"))).toMatchObject({ delivery: "refused", refusedReason: "disabled" });
+    expect(reg.getAdmittedRuntimePlugins().map((p) => p.id)).not.toContain("ext");
+  });
+
+  it("a client-only plugin whose `platforms` lists the host OS is unaffected", () => {
+    mk("ext", { platforms: [process.platform] });
+    const base = registry({ declared: ["flows"] });
+    const reg = registry({ declared: ["flows"], trust: [pin(base, "ext")] });
+    expect(reg.resolveClient(row("ext"))).toMatchObject({ delivery: "runtime" });
+  });
+
   it("a client-less plugin keeps no runtime client status", () => {
     mk("headless", { client: undefined, clientBundle: undefined });
     expect(registry({ declared: ["flows"] }).resolveClient(row("headless"))).toBeUndefined();

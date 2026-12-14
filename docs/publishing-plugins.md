@@ -185,6 +185,40 @@ Package `@blackbelt-technology/dashboard-plugin-runtime`. Layers:
 - Required for `pi-package` plugins and any `clientBundle` plugin. Missing = incompatible. Optional elsewhere.
 - Keywords: add `pi-dashboard-plugin` to package `keywords` so npm search + Packages tab find it.
 
+## Per-OS requirements and supported platforms
+
+Host API `2.13.0`+. Both fields optional, additive. Older hosts ignore them.
+
+- `requires.platforms?: { darwin?, linux?, win32? }`. Value = `PluginRequirements` minus `platforms` (`piExtensions`, `piExtensionVersions`, `binaries`, `services`, `paths`).
+- Probe: base lists ∪ running-OS entry, de-duped by name (`mergeRequirementsForPlatform`, `runRequirementProbesFor` in `packages/dashboard-plugin-runtime/src/server/requirement-probes.ts`). Other OS entries never probed or reported.
+- `PluginRequirementReport` / `missingRequirements` shape unchanged. Needs chips + Needs-setup card unchanged.
+- Validator (`packages/dashboard-plugin-runtime/src/manifest-validator.ts`) rejects:
+  - key outside `darwin|linux|win32` (error names `requires.platforms.<key>`)
+  - nested `platforms` in OS entry
+  - `piExtensionVersions` range differing between base and OS entry
+  - each OS entry gets same checks as base `requires`
+- `platforms?: ("darwin"|"linux"|"win32")[]`: non-empty, no duplicates.
+- Host OS not listed → `loader.ts` (`isUnsupportedPlatform`) skips server entry + claims. No requirement probes. Status: `unsupportedPlatform: true`, `hostPlatform`, `loaded: false`, no `error`.
+- Settings page: "Not available on <OS>". No Needs-setup card, no "Failed to load" pill. Add-ons row: same pill.
+- Dependents of unsupported plugin list it in `missingDeps`.
+- Plugin using either field → `hostApi` `^2.13.0`+. Keep own OS guard until `hostApi` pins 2.13.0.
+- Out of scope: CPU arch. Checks host cannot express (e.g. `sudo -n -l` rule source, polkit) stay in plugin-owned probe.
+
+```jsonc
+{
+  "platforms": ["darwin", "linux"],
+  "requires": {
+    "binaries": ["git"],
+    "platforms": {
+      "darwin": { "binaries": ["pmset"] },
+      "linux": { "binaries": ["systemd-inhibit", "loginctl"] }
+    }
+  }
+}
+```
+
+Field reference: [`manifest-schema.md`](../packages/dashboard-plugin-skill/.pi/skills/dashboard-plugin-scaffold/references/manifest-schema.md) "Requirements and supported platforms".
+
 ## CSS contract
 
 - Utilities-only Tailwind v4. No preflight. No `:root` theme redeclare.
