@@ -39,6 +39,18 @@ None. (`ticket-common-format` from `add-ticket-common-format` is consumed, not m
 - `security-hardening` — filter values and the query are agent-supplied (validated per field type); ticket text is untrusted (imported public Jira content) and is returned to the model as data.
 - `observability-instrumentation` — new tool path: freshness outcome, candidate counts and truncation are surfaced in the result details.
 
+## Shipping
+
+Shipped as one batch with the `ship-batch` skill over the board group **Ticketing** (`ticketing`), which holds exactly the four ticket changes. Order comes from the `dependencies.yaml` `blocked_by` edges, not the group's column order: wave 1 `add-ticket-common-format` → wave 2 `ticket-handler-cli` → wave 3 `add-ticket-handling-tool` + `add-ticket-boardui`. This change: wave 3, after `add-ticket-common-format` and `ticket-handler-cli` (declared `blocked_by`); may run alongside `add-ticket-boardui`. A blocker that ends unshipped makes the runner skip its dependents.
+
+```bash
+npx tsx .pi/skills/ship-batch/scripts/ship-batch.ts --group ticketing --dry-run   # must list the waits above
+nohup npx tsx .pi/skills/ship-batch/scripts/ship-batch.ts --group ticketing > /tmp/ship-batch-ticketing.log 2>&1 &
+npx tsx .pi/skills/ship-batch/scripts/ship-batch.ts --status --group ticketing
+```
+
+Before launch: clean `develop` (no conflict or staged foreign work), dashboard reachable with `spawnStrategy: "headless"`, init hook trusted. Questions from the `ship-it` sessions go to the dashboard's question stack; the runner never answers them.
+
 ## Impact
 
 - New `packages/ticket-cycle-extension/` (extension entry, `ticket_handling` registration, `ticket_search` module, `tickets/config.yaml` reader with schema check via `yaml` + ajv, tests, fixtures, eval script, `AGENTS.md`, README); release wiring (`publish.yml` `PACKAGES`, root vitest `projects`).

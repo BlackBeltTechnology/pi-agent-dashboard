@@ -12,7 +12,7 @@ import { useMemo, useSyncExternalStore } from "react";
 import type { CodegraphJobKind } from "../shared/codegraph-plugin-types.js";
 import { EMPTY_STATUS_SNAPSHOT, getStatusStore, type StatusSnapshot } from "./codegraph-store.js";
 
-export { MAX_POLL_MISSES, POLL_MS, resetCodegraphStores } from "./codegraph-store.js";
+export { LONG_LIVED_POLL_MS, MAX_POLL_MISSES, POLL_MS, resetCodegraphStores } from "./codegraph-store.js";
 
 export interface UseCodegraphStatsResult extends StatusSnapshot {
   run: (kind: CodegraphJobKind) => void;

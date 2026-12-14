@@ -35,6 +35,18 @@ None. kb, kb-extension and `kb_search` are unchanged.
 - `doubt-driven-review` — the schemas are an irreversible public contract (tickets cannot be regenerated after cutover); the `@1` key sets are reviewed before they stand.
 - `performance-optimization` — the tree check runs in CI over the whole judo-ng tree; budget: full check of ~6,320 tickets (LFS pointers only, no smudged hashing) ≤ 60 s on a CI runner.
 
+## Shipping
+
+Shipped as one batch with the `ship-batch` skill over the board group **Ticketing** (`ticketing`), which holds exactly the four ticket changes. Order comes from the `dependencies.yaml` `blocked_by` edges, not the group's column order: wave 1 `add-ticket-common-format` → wave 2 `ticket-handler-cli` → wave 3 `add-ticket-handling-tool` + `add-ticket-boardui`. This change: wave 1, first; nothing in the group waits on anything else. A blocker that ends unshipped makes the runner skip its dependents.
+
+```bash
+npx tsx .pi/skills/ship-batch/scripts/ship-batch.ts --group ticketing --dry-run   # must list the waits above
+nohup npx tsx .pi/skills/ship-batch/scripts/ship-batch.ts --group ticketing > /tmp/ship-batch-ticketing.log 2>&1 &
+npx tsx .pi/skills/ship-batch/scripts/ship-batch.ts --status --group ticketing
+```
+
+Before launch: clean `develop` (no conflict or staged foreign work), dashboard reachable with `spawnStrategy: "headless"`, init hook trusted. Questions from the `ship-it` sessions go to the dashboard's question stack; the runner never answers them.
+
 ## Impact
 
 - New package `packages/ticket-cycle/` (`package.json`, `schemas/`, `templates/`, `src/format/` → `dist/`, `.pi/skills/ticket-cycle/` format section, `AGENTS.md`, tests). Root `package.json` `build` script gains the package. Release wiring: published manually only (`npm publish` by a maintainer, every version), not in `.github/workflows/publish.yml` `PACKAGES` and no npm trusted publisher; `publish-allowlist-complete.test.ts` gains a manual-publish exemption for it; tarball hygiene (`files` with `.pi/skills/`, `!**/AGENTS.md`, `license`, README). Not a root meta-package dependency.

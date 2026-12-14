@@ -10,7 +10,7 @@
  */
 
 import type { ServerPluginContext } from "@blackbelt-technology/dashboard-plugin-runtime/server";
-import { createDriver, type Driver } from "@blackbelt-technology/pi-dashboard-codegraph-driver";
+import { createDriver, type Driver, type RecordEntry } from "@blackbelt-technology/pi-dashboard-codegraph-driver";
 import type { AdmitCwdOptions, IndeterminateInfo } from "@blackbelt-technology/pi-dashboard-shared/cwd-guard.js";
 import { mountCodegraphRoutes } from "./codegraph-routes.js";
 import { CodegraphJobRegistry } from "./job-registry.js";
@@ -36,7 +36,12 @@ export function registerWithDriver(ctx: ServerPluginContext, driver: Driver): vo
 }
 
 async function registerPlugin(ctx: ServerPluginContext): Promise<void> {
-  registerWithDriver(ctx, createDriver());
+  // One log line per failed writer: cwd, operation, code, exit code and the stderr tail (the shared failure record carries the same entry).
+  const onFailure = (e: RecordEntry): void =>
+    ctx.logger.error(
+      `[codegraph-plugin] ${e.op ?? "writer"} failed for ${e.cwd}: ${e.code ?? "error"}${e.exitCode != null ? ` (exit ${e.exitCode})` : ""}${e.stderr ? ` — ${e.stderr.trim().split("\n").slice(-3).join(" | ")}` : ""}`,
+    );
+  registerWithDriver(ctx, createDriver({ onFailure }));
 }
 
 export default registerPlugin;

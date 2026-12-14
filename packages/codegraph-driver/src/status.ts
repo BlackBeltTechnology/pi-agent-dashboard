@@ -9,6 +9,10 @@ import type { IndexStatus } from "./types.js";
 
 const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
 
+/** The CLI reports the project root `status` resolved to (an initialized ANCESTOR when the folder itself is not). */
+const projectPathOf = (r: Record<string, unknown>): { projectPath?: string } =>
+  typeof r.projectPath === "string" && r.projectPath ? { projectPath: r.projectPath } : {};
+
 /** Parse the CLI's status JSON; `undefined` for anything that is not a status object. */
 export function parseStatus(text: string): IndexStatus | undefined {
   let raw: unknown;
@@ -28,6 +32,7 @@ export function parseStatus(text: string): IndexStatus | undefined {
   const wm = r.worktreeMismatch as { worktreeRoot?: unknown; indexRoot?: unknown } | null | undefined;
   return {
     initialized: r.initialized,
+    ...projectPathOf(r),
     ready: r.initialized && state === "complete" && !rebuildInProgress,
     rebuildInProgress,
     state,
