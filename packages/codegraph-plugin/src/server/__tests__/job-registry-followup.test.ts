@@ -117,3 +117,31 @@ describe("CodegraphJobRegistry follow-up queue (X13)", () => {
     expect(reg.takeConfigSaved("/a")).toBe(false);
   });
 });
+
+describe("CodegraphJobRegistry cwd key normalisation", () => {
+  it("a trailing-slash cwd and the bare cwd address the same job, follow-up and config-saved flag", async () => {
+    const reg = new CodegraphJobRegistry();
+    const gate = deferred<DriverResult<void>>();
+    const first = reg.start("/repo", "sync", () => gate.promise);
+    expect(reg.isRunning("/repo/")).toBe(true);
+    expect(reg.start("/repo/", "init", async () => ok()).coalesced).toBe(true);
+    reg.noteConfigSaved("/repo/"); // PUT config?cwd=/repo/
+    let inits = 0;
+    expect(
+      reg.queueFollowUp("/repo/", "init", async () => {
+        inits++;
+        return ok();
+      }),
+    ).toBe("queued");
+    expect(reg.hasFollowUp("/repo")).toBe(true);
+    expect(reg.takeConfigSaved("/repo")).toBe(true); // POST init?cwd=/repo
+    reg.noteConfigSaved("/repo/");
+    gate.resolve(ok());
+    await first.promise;
+    await tick();
+    expect(inits).toBe(1);
+    expect(reg.get("/repo/")).toMatchObject({ kind: "init", status: "done" });
+    expect(reg.statusFor("/repo/")).toBe("idle");
+    expect(reg.takeConfigSaved("/repo")).toBe(false); // cleared on settle under either spelling
+  });
+});

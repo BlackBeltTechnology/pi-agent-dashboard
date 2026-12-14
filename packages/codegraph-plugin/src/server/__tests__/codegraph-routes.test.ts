@@ -293,10 +293,10 @@ describe("FOLDER scope — init / sync / index jobs (5.2)", () => {
     expect(body).toMatchObject({ jobStatus: "error", lastError: "lock-held", lastErrorDetail: "locked by another process", indexing: false });
   });
 
-  it("a busy job (live writer elsewhere) reports lastError busy and is NOT logged as a failure; a real failure is", async () => {
+  it("a busy job (live writer elsewhere) reports lastError busy and is NOT logged; a driver failure is not re-logged by the route (the driver's onFailure owns it) but a thrown job is", async () => {
     const dir = folder();
     const logged: string[] = [];
-    const driver = fakeDriver({ init: async () => ({ kind: "error", code: "busy", reason: "CodeGraph is busy: another writer (pid 9) still holds the index lock.", pid: 9, holder: "short-lived" }), index: async () => ({ kind: "error", code: "exit-nonzero", reason: "boom" }) });
+    const driver = fakeDriver({ init: async () => ({ kind: "error", code: "busy", reason: "CodeGraph is busy: another writer (pid 9) still holds the index lock.", pid: 9, holder: "short-lived" }), index: async () => ({ kind: "error", code: "exit-nonzero", reason: "boom" }), sync: async () => { throw new Error("kaboom"); } });
     const app = Fastify();
     apps.push(app);
     mountCodegraphRoutes(app, { driver, knownCwds: () => [dir], registry: new CodegraphJobRegistry(), logger: { error: (m) => logged.push(m) } });
@@ -306,6 +306,9 @@ describe("FOLDER scope — init / sync / index jobs (5.2)", () => {
     expect(body).toMatchObject({ jobStatus: "error", lastError: "busy" });
     expect(logged).toEqual([]);
     await app.inject({ method: "POST", url: q("/api/codegraph/index", dir) });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(logged).toEqual([]); // driver writer failure: logged once by the driver's onFailure, never here
+    await app.inject({ method: "POST", url: q("/api/codegraph/sync", dir) });
     await new Promise((r) => setTimeout(r, 20));
     expect(logged).toHaveLength(1);
   });

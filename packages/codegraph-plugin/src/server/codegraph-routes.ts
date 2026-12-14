@@ -204,9 +204,12 @@ async function jobPrecondition(deps: CodegraphRouteDeps, cwd: string): Promise<"
   return (await deps.driver.resolve()).kind === "ok" ? undefined : "binary-unavailable";
 }
 
-/** Log a failed job. `busy` = a live writer elsewhere holds the index (waited out or skipped): not a failure. */
+/**
+ * Log a failed job that the driver did NOT already log: a driver writer failure is logged once by its `onFailure`
+ * (server/index.ts), so only the registry's own codes (`binary-unavailable`, `job-failed`) are logged here.
+ */
 function logJobFailure(deps: CodegraphRouteDeps, cwd: string, kind: CodegraphJobKind, state: JobState): void {
-  if (state.status === "error" && state.error !== "busy") deps.logger?.error(`[codegraph-plugin] ${kind} failed for ${cwd}: ${state.error}`);
+  if (state.status === "error" && (state.error === "binary-unavailable" || state.error === "job-failed")) deps.logger?.error(`[codegraph-plugin] ${kind} failed for ${cwd}: ${state.error}`);
 }
 
 function startJob(deps: CodegraphRouteDeps, cwd: string, kind: CodegraphJobKind): CodegraphJobAck {

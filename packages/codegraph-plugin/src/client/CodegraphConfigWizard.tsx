@@ -45,7 +45,12 @@ export interface CodegraphConfigWizardProps {
   onSaved: (result: CodegraphConfigSaveResponse) => void;
 }
 
-export function CodegraphConfigWizard({ cwd, onClose, onSaved }: CodegraphConfigWizardProps): React.ReactElement {
+/** Keyed by `cwd`: a folder change remounts, so `written`/`scannedOnce` and the loaded/scan/error state never leak across folders. */
+export function CodegraphConfigWizard(props: CodegraphConfigWizardProps): React.ReactElement {
+  return <CodegraphConfigWizardBody key={props.cwd} {...props} />;
+}
+
+function CodegraphConfigWizardBody({ cwd, onClose, onSaved }: CodegraphConfigWizardProps): React.ReactElement {
   const t = useT();
   const uid = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -220,7 +225,8 @@ function PresetStep({ uid, loaded, choice, onPick, t }: { uid: string; loaded: E
   const options: Array<{ id: Exclude<Choice, "custom">; label: string }> = [
     ...(loaded.config.exists ? [{ id: "current" as const, label: t("wizardPresetCurrent", undefined, "Current codegraph.json") }] : []),
     { id: "detected", label: loaded.preset.label },
-    { id: "empty", label: t("wizardPresetEmpty", undefined, "Empty") },
+    // A detected `empty` preset IS the empty choice: no second, duplicate "Empty" radio.
+    ...(loaded.preset.id === "empty" ? [] : [{ id: "empty" as const, label: t("wizardPresetEmpty", undefined, "Empty") }]),
   ];
   return (
     <div className={SEC}>

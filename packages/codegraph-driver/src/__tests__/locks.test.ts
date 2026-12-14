@@ -115,6 +115,13 @@ describe("inspectLock over the three locks (task 5.1)", () => {
     expect(inspectLock(cwd, () => true)).toMatchObject({ state: "live", holder: "long-lived", mode: "mystery" });
   });
 
+  it("a valid JSON pid file lacking a `mode` string keeps its pid and classifies as long-lived", () => {
+    const cwd = tmp();
+    writeFileSync(path.join(dirOf(cwd), "writer.pid"), `${JSON.stringify({ pid: 9, startedAt: 1 })}\n`);
+    expect(inspectLock(cwd, (p) => p === 9)).toMatchObject({ state: "live", pid: 9, holder: "long-lived", file: "writer.pid" });
+    expect(inspectLock(cwd, () => false)).toMatchObject({ state: "stale", pid: 9 });
+  });
+
   it("an empty/garbled JSON lock inside the grace window is live with no pid; outside it, stale", () => {
     const cwd = tmp();
     writeFileSync(path.join(dirOf(cwd), "writer.pid"), "{not json");

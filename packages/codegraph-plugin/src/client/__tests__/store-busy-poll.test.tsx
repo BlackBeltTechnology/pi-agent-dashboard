@@ -90,4 +90,28 @@ describe("polling a folder held by another process", () => {
     await waitFor(() => expect(getByTestId("probe").dataset.acting).toBe("false"));
     expect(f.mock.calls.filter((c) => (c[1] as RequestInit | undefined)?.method === "POST")).toHaveLength(1);
   });
+
+  it("Retry still posts when another process is rebuilding: busy (short-lived holder) outranks rebuildInProgress", async () => {
+    const f = serve(() => status({ ...SHORT, index: { ...READY, rebuildInProgress: true } }));
+    let run!: (k: "index") => void;
+    const { getByTestId } = render(<Probe onRun={(r) => (run = r as typeof run)} />);
+    await waitFor(() => expect(getByTestId("probe").dataset.holder).toBe("short-lived"));
+    act(() => run("index"));
+    await waitFor(() => expect(f.mock.calls.filter((c) => (c[1] as RequestInit | undefined)?.method === "POST")).toHaveLength(1));
+  });
+
+  it("run is still dropped while our own job is indexing, or for an unattributed rebuild (no holder)", async () => {
+    for (const s of [status({ indexing: true }), status({ index: { ...READY, rebuildInProgress: true } })]) {
+      resetCodegraphStores();
+      const f = serve(() => s);
+      let run!: (k: "index") => void;
+      const { getByTestId, unmount } = render(<Probe onRun={(r) => (run = r as typeof run)} />);
+      await waitFor(() => expect(f.mock.calls.some((c) => String(c[0]).startsWith("/api/codegraph/status"))).toBe(true));
+      await waitFor(() => expect(getByTestId("probe")).toBeTruthy());
+      await act(async () => void (await new Promise((r) => setTimeout(r, 20))));
+      act(() => run("index"));
+      expect(f.mock.calls.filter((c) => (c[1] as RequestInit | undefined)?.method === "POST")).toHaveLength(0);
+      unmount();
+    }
+  });
 });

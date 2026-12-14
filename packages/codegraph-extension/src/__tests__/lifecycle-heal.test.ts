@@ -134,6 +134,19 @@ describe("gate routes corruption to heal (6.2a)", () => {
     expect(calls.heal).toBe(2);
   });
 
+  it.each(["no-own-db", "not-corrupt"])("a `%s` skip spends the heal: the next explore returns the error outcome, not `building` forever", async (skipped) => {
+    // An uninitialized subfolder under a corrupt initialized ancestor: status walks up and reports corruption,
+    // but the folder owns no database, so heal refuses. Rescheduling it every explore would never converge.
+    const { d, calls } = fakeDriver(() => MALFORMED, SKIPPED(skipped));
+    const lc = createLifecycle(d);
+    expect((await lc.explore(CWD, "q")).kind).toBe("building");
+    await settle();
+    const again = await lc.explore(CWD, "q");
+    expect(again.kind).toBe("error");
+    expect(again.details.healScheduled).toBeUndefined();
+    expect(calls.heal).toBe(1);
+  });
+
   it("a driver without `heal` keeps today's behaviour (error / init)", async () => {
     const { d } = fakeDriver(() => MALFORMED);
     expect((await createLifecycle(d).explore(CWD, "q")).kind).toBe("error");

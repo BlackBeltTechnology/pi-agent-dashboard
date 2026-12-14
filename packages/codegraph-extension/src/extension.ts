@@ -23,7 +23,14 @@ const envInt = (v: string | undefined, fallback: number): number => {
 };
 
 export default function codegraphExtension(pi: ExtensionAPI): void {
-  const driver = createDriver({ queryTimeoutMs: envInt(process.env.CODEGRAPH_QUERY_TIMEOUT_MS, 10_000) });
+  const driver = createDriver({
+    queryTimeoutMs: envInt(process.env.CODEGRAPH_QUERY_TIMEOUT_MS, 10_000),
+    // The driver logs nothing itself: one line per failed writer (cwd, op, code, exit code, stderr tail) in this process too.
+    onFailure: (e) =>
+      console.error(
+        `[codegraph-extension] ${e.op ?? "writer"} failed for ${e.cwd}: ${e.code ?? "error"}${e.exitCode != null ? ` (exit ${e.exitCode})` : ""}${e.stderr ? ` — ${e.stderr.trim().split("\n").slice(-3).join(" | ")}` : ""}`,
+      ),
+  });
   const lifecycle = createLifecycle(driver, {
     debounceMs: envInt(process.env.CODEGRAPH_SYNC_DEBOUNCE_MS, DEFAULT_DEBOUNCE_MS),
     reconcileBudgetMs: envInt(process.env.CODEGRAPH_RECONCILE_BUDGET_MS, DEFAULT_RECONCILE_BUDGET_MS),

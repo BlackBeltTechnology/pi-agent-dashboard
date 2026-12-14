@@ -7,6 +7,7 @@
  *
  * See change: add-codegraph-code-plane (task 5.2).
  */
+import path from "node:path";
 import type { DriverResult } from "@blackbelt-technology/pi-dashboard-codegraph-driver";
 import type { CodegraphJobKind, CodegraphJobStatus } from "../shared/codegraph-plugin-types.js";
 
@@ -30,6 +31,9 @@ interface FollowUp {
   onSettled?: (state: JobState) => void;
 }
 
+/** Registry key: same normalisation as WriterQueue / lifecycle, so `/repo/` and `/repo` are one folder. */
+const key = (cwd: string): string => path.resolve(cwd);
+
 export class CodegraphJobRegistry {
   private jobs = new Map<string, JobState>();
   private inflight = new Map<string, Promise<JobState>>();
@@ -39,26 +43,31 @@ export class CodegraphJobRegistry {
   /** A config save arrived while a job was in flight (that job read the old config). Cleared when the job settles. */
   private configSaved = new Set<string>();
 
-  isRunning(cwd: string): boolean {
+  isRunning(rawCwd: string): boolean {
+    const cwd = key(rawCwd);
     return this.inflight.has(cwd);
   }
 
-  jobId(cwd: string): string | undefined {
+  jobId(rawCwd: string): string | undefined {
+    const cwd = key(rawCwd);
     return this.ids.get(cwd);
   }
 
   /** True while a follow-up job is queued behind the in-flight job. */
-  hasFollowUp(cwd: string): boolean {
+  hasFollowUp(rawCwd: string): boolean {
+    const cwd = key(rawCwd);
     return this.followUps.has(cwd);
   }
 
   /** Record that the folder's config was saved. Only meaningful while a job runs (it read the old config). */
-  noteConfigSaved(cwd: string): void {
+  noteConfigSaved(rawCwd: string): void {
+    const cwd = key(rawCwd);
     if (this.inflight.has(cwd)) this.configSaved.add(cwd);
   }
 
   /** True once per save during a running job: consumes the flag. */
-  takeConfigSaved(cwd: string): boolean {
+  takeConfigSaved(rawCwd: string): boolean {
+    const cwd = key(rawCwd);
     return this.configSaved.delete(cwd);
   }
 
@@ -66,7 +75,8 @@ export class CodegraphJobRegistry {
    * Queue exactly ONE follow-up job behind the in-flight job for `cwd` (instead of coalescing onto it). It starts the
    * moment the in-flight job settles, whatever its outcome. `not-running` → nothing queued; the caller starts the job.
    */
-  queueFollowUp(cwd: string, kind: CodegraphJobKind, fn: () => Promise<DriverResult<void>>, onSettled?: (state: JobState) => void): "queued" | "already-queued" | "not-running" {
+  queueFollowUp(rawCwd: string, kind: CodegraphJobKind, fn: () => Promise<DriverResult<void>>, onSettled?: (state: JobState) => void): "queued" | "already-queued" | "not-running" {
+    const cwd = key(rawCwd);
     if (!this.inflight.has(cwd)) return "not-running";
     if (this.followUps.has(cwd)) return "already-queued";
     this.followUps.set(cwd, { kind, fn, onSettled });
@@ -74,12 +84,14 @@ export class CodegraphJobRegistry {
   }
 
   /** Last/current job state for `cwd` (undefined = never run). */
-  get(cwd: string): JobState | undefined {
+  get(rawCwd: string): JobState | undefined {
+    const cwd = key(rawCwd);
     return this.jobs.get(cwd);
   }
 
   /** A completed job → idle; a failed last job → error (until a later success clears it). */
-  statusFor(cwd: string): CodegraphJobStatus {
+  statusFor(rawCwd: string): CodegraphJobStatus {
+    const cwd = key(rawCwd);
     if (this.inflight.has(cwd)) return "running";
     return this.jobs.get(cwd)?.status === "error" ? "error" : "idle";
   }
@@ -89,7 +101,8 @@ export class CodegraphJobRegistry {
    * newer `lastIndexed`, ISO strings). A running job and a job that has not failed are untouched. Returns true when cleared.
    * See change: codegraph-project-config-wizard (task 6.1, test-plan X11).
    */
-  reconcile(cwd: string, ...successAt: Array<string | null | undefined>): boolean {
+  reconcile(rawCwd: string, ...successAt: Array<string | null | undefined>): boolean {
+    const cwd = key(rawCwd);
     const job = this.jobs.get(cwd);
     if (job?.status !== "error" || job.finishedAt === undefined || this.inflight.has(cwd)) return false;
     const newest = Math.max(...successAt.map((t) => (t ? Date.parse(t) : Number.NaN)).filter(Number.isFinite));
@@ -103,7 +116,8 @@ export class CodegraphJobRegistry {
    * Start `fn` for `cwd`, or join the running job. `running` is set SYNCHRONOUSLY, so a concurrent second call
    * observes it. The returned promise never rejects — a failure is recorded in the job state.
    */
-  start(cwd: string, kind: CodegraphJobKind, fn: () => Promise<DriverResult<void>>): { coalesced: boolean; promise: Promise<JobState> } {
+  start(rawCwd: string, kind: CodegraphJobKind, fn: () => Promise<DriverResult<void>>): { coalesced: boolean; promise: Promise<JobState> } {
+    const cwd = key(rawCwd);
     const existing = this.inflight.get(cwd);
     if (existing) return { coalesced: true, promise: existing };
 

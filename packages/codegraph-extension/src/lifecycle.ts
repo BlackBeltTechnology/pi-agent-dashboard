@@ -100,13 +100,13 @@ interface Entry extends CwdState {
   healSpent: boolean;
 }
 
-/** Fold a heal outcome into the cwd's state: healed clears failures; a refusal other than a live lock spends the one heal. */
+/** Fold a heal outcome into the cwd's state: healed clears failures; a refusal other than a live lock (`no-own-db`, `not-corrupt`, `already-attempted`) spends the one heal. */
 function applyHealResult(e: Entry, r: Awaited<ReturnType<NonNullable<LifecycleDriver["heal"]>>>, at: number): void {
   if (r.kind === "ok") {
     if (r.value.healed) {
       e.failures = 0;
       e.lastError = undefined;
-    } else if (r.value.skipped === "already-attempted") e.healSpent = true;
+    } else if (r.value.skipped !== "live-lock") e.healSpent = true;
     return;
   }
   if (r.kind !== "error" || r.code === "lock-held" || r.code === "busy") return;
@@ -168,7 +168,7 @@ export function createLifecycle(driver: LifecycleDriver, options: LifecycleOptio
       });
   };
 
-  /** Start the background heal once per cwd (never awaited by a tool call); a refusal other than a live lock spends it. */
+  /** Start the background heal once per cwd (never awaited by a tool call); any refusal except a live lock spends it. */
   const startHeal = (cwd: string, e: Entry, heal: NonNullable<LifecycleDriver["heal"]>): void => {
     e.healRunning = true;
     void heal(cwd)

@@ -64,7 +64,8 @@ function parseLockBody(file: LockFileName, text: string): { pid?: number; mode?:
   }
   try {
     const parsed = JSON.parse(text.trim()) as { pid?: unknown; mode?: unknown };
-    return validPid(parsed.pid) && typeof parsed.mode === "string" ? { pid: parsed.pid, mode: parsed.mode } : {};
+    if (!validPid(parsed.pid)) return {};
+    return typeof parsed.mode === "string" ? { pid: parsed.pid, mode: parsed.mode } : { pid: parsed.pid }; // no mode → unknown → long-lived
   } catch {
     return {};
   }

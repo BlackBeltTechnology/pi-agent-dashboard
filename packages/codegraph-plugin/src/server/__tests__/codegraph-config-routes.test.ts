@@ -198,6 +198,28 @@ describe("POST config/scan", () => {
   });
 });
 
+describe("POST config/scan pattern bounds (B1)", () => {
+  it("an over-cap list or an over-long pattern → 400 invalid naming the field", async () => {
+    const dir = folder();
+    const { app } = build(fakeDriver(), [dir]);
+    const many = await app.inject({ method: "POST", url: q(SCAN, dir), payload: { exclude: Array.from({ length: 1001 }, (_, i) => `d${i}/`) } });
+    expect(many.statusCode).toBe(400);
+    expect(many.json()).toMatchObject({ error: "invalid", issues: [{ field: "exclude" }] });
+    const long = await app.inject({ method: "POST", url: q(SCAN, dir), payload: { include: ["a".repeat(501)] } });
+    expect(long.statusCode).toBe(400);
+    expect(long.json()).toMatchObject({ error: "invalid", issues: [{ field: "include" }] });
+  });
+
+  it("a pathological glob answers promptly (no backtracking)", async () => {
+    const dir = folder();
+    writeFileSync(join(dir, `${"a".repeat(40)}c`), "x");
+    const { app } = build(fakeDriver(), [dir]);
+    const res = await app.inject({ method: "POST", url: q(SCAN, dir), payload: { exclude: [`${"*a".repeat(25)}b`] } });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ total: 1 });
+  }, 5_000); // the per-test timeout is the bound (no wall-clock assertion)
+});
+
 describe("PUT config", () => {
   it("creates codegraph.json at the repo root, answers saved/created, and starts NO job", async () => {
     const dir = folder();

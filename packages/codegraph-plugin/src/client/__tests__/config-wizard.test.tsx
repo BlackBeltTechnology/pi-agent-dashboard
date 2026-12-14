@@ -47,6 +47,7 @@ interface Fake {
   order: string[];
   initStatus: number;
   scanFails: boolean;
+  preset: typeof PRESET | { id: "empty"; label: string; exclude: string[]; include: string[]; deprioritize: string[] };
 }
 /** Fake server for the scan route: counts per top folder, 0 for an excluded one. */
 function scanResponse(f: Fake, init?: RequestInit): Response {
@@ -72,7 +73,7 @@ function route(f: Fake, url: string, init?: RequestInit): Response {
     case "GET /api/codegraph/config":
       return resp(f.config);
     case "GET /api/codegraph/config/preset":
-      return resp(PRESET);
+      return resp(f.preset);
     case "POST /api/codegraph/config/scan":
       return scanResponse(f, init);
     case "PUT /api/codegraph/config": {
@@ -99,6 +100,7 @@ function fake(over: Partial<Fake> = {}): Fake {
     order: [],
     initStatus: 202,
     scanFails: false,
+    preset: PRESET,
     ...over,
   };
   (globalThis as { fetch?: unknown }).fetch = vi.fn(async (url: string, init?: RequestInit) => route(f, url, init));
@@ -106,13 +108,16 @@ function fake(over: Partial<Fake> = {}): Fake {
 }
 
 function renderIn(ui: React.ReactElement, hook?: ReturnType<typeof memoryLocation>["hook"], searchHook?: ReturnType<typeof memoryLocation>["searchHook"]) {
-  return render(
+  const menu = createFolderMenuStore();
+  const wrap = (inner: React.ReactElement) => (
     <Router hook={hook} searchHook={searchHook}>
-      <FolderMenuProvider store={createFolderMenuStore()}>
-        <CurrentPluginLayer pluginId="codegraph">{ui}</CurrentPluginLayer>
+      <FolderMenuProvider store={menu}>
+        <CurrentPluginLayer pluginId="codegraph">{inner}</CurrentPluginLayer>
       </FolderMenuProvider>
-    </Router>,
+    </Router>
   );
+  const r = render(wrap(ui));
+  return { ...r, rerenderIn: (next: React.ReactElement) => r.rerender(wrap(next)) };
 }
 const wizard = (onSaved = vi.fn(), onClose = vi.fn()) => ({ onSaved, onClose, ui: <CodegraphConfigWizard cwd={cwd} onSaved={onSaved} onClose={onClose} /> });
 
@@ -245,6 +250,34 @@ describe("CodegraphConfigWizard", () => {
     fireEvent.click(getByTestId("codegraph-wizard-save"));
     await waitFor(() => expect(f.puts.length).toBe(2));
     expect(f.puts[1]).toMatchObject({ overwrite: true });
+  });
+
+  it("a detected preset of id `empty` renders ONE Empty radio, checked", async () => {
+    fake({ preset: { id: "empty", label: "Empty", exclude: [], include: [], deprioritize: [] } });
+    const { ui } = wizard();
+    const { findAllByRole } = renderIn(ui);
+    const radios = (await findAllByRole("radio", { name: "Empty" })) as HTMLInputElement[];
+    expect(radios).toHaveLength(1);
+    expect(radios[0].checked).toBe(true);
+  });
+
+  it("changing cwd while mounted resets the wizard: no forced overwrite or stale error from the previous folder", async () => {
+    const f = fake({ initStatus: 409 });
+    const onSaved = vi.fn();
+    const onClose = vi.fn();
+    const a = <CodegraphConfigWizard cwd="/repo/a" onSaved={onSaved} onClose={onClose} />;
+    const b = <CodegraphConfigWizard cwd="/repo/b" onSaved={onSaved} onClose={onClose} />;
+    const { findByRole, findByTestId, getByTestId, queryByTestId, rerenderIn } = renderIn(a);
+    await findByRole("radio", { name: "Monorepo" });
+    fireEvent.click(getByTestId("codegraph-wizard-save"));
+    await findByTestId("codegraph-wizard-error"); // saved in A (file written), index start failed
+    rerenderIn(b);
+    await waitFor(() => expect((globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.some((c) => String(c[0]).includes("config?cwd=%2Frepo%2Fb"))).toBe(true));
+    await findByRole("radio", { name: "Monorepo" });
+    expect(queryByTestId("codegraph-wizard-error")).toBeNull();
+    fireEvent.click(getByTestId("codegraph-wizard-save"));
+    await waitFor(() => expect(f.puts.length).toBe(2));
+    expect(f.puts[1]).toMatchObject({ overwrite: false });
   });
 
   it("Cancel and Escape close without writing anything", async () => {

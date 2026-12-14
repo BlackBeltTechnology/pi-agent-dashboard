@@ -6,6 +6,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import { MAX_PATTERN_LENGTH, MAX_PATTERNS_PER_LIST } from "../codegraph-config.js";
 import { createIgnoreMatcher, type GitRunner, patternIssue, type ScanRow, scanProject } from "../codegraph-scan.js";
 import { tmp } from "./fake-codegraph.js";
 
@@ -263,5 +264,54 @@ describe("createIgnoreMatcher (gitignore-style)", () => {
 
   it("an empty pattern list matches nothing", () => {
     expect(m([])("anything/at/all.ts", false)).toBe(false);
+  });
+});
+
+describe("adversarial patterns (B1): bounded, non-backtracking matching", () => {
+  const m = (patterns: string[]) => createIgnoreMatcher(patterns);
+
+  it("a pathological 51-char star pattern completes in linear time (was ~93 s of event-loop block)", () => {
+    const evil = `${"*a".repeat(25)}b`;
+    expect(evil).toHaveLength(51);
+    const ig = m([evil]);
+    expect(ig(`${"a".repeat(40)}c`, false)).toBe(false);
+    expect(ig(`${"a".repeat(40)}b`, false)).toBe(true);
+  }, 5_000); // the per-test timeout is the bound (no wall-clock assertion); the backtracking matcher needs tens of seconds
+
+  it("a long run of `**` / `*` tokens over a long path also stays fast", () => {
+    const ig = m([`${"**/".repeat(100)}x`, `${"*".repeat(200)}y`]);
+    expect(ig(`${"a/".repeat(500)}z`, false)).toBe(false);
+    expect(ig(`${"a/".repeat(500)}x`, false)).toBe(true);
+  }, 5_000);
+
+  it("scanProject rejects a list over the cap and an over-long pattern, before anything runs", async () => {
+    const runGit = vi.fn<GitRunner>(async () => ({ kind: "done", stdout: "", truncated: false }));
+    const tooMany = await scanProject(tmp("cg-cap-"), { exclude: Array.from({ length: MAX_PATTERNS_PER_LIST + 1 }, (_, i) => `d${i}/`), runGit });
+    expect(tooMany.ok).toBe(false);
+    if (!tooMany.ok) expect(tooMany.issues).toEqual([{ field: "exclude", message: `has more than ${MAX_PATTERNS_PER_LIST} entries` }]);
+    const tooLong = await scanProject(tmp("cg-cap-"), { deprioritize: ["a".repeat(MAX_PATTERN_LENGTH + 1)], runGit });
+    expect(tooLong.ok).toBe(false);
+    if (!tooLong.ok) expect(tooLong.issues[0]).toMatchObject({ field: "deprioritize", message: expect.stringContaining(`${MAX_PATTERN_LENGTH} characters`) });
+    expect(patternIssue("a".repeat(MAX_PATTERN_LENGTH))).toBeUndefined();
+    expect(runGit).not.toHaveBeenCalled();
+    const atCap = await scanProject(tmp("cg-cap-"), { include: Array.from({ length: MAX_PATTERNS_PER_LIST }, (_, i) => `d${i}/`), runGit });
+    expect(atCap.ok).toBe(true); // exactly at the cap is fine
+  });
+
+  it("matcher semantics kept: `**` forms, classes, escapes, `?` never crosses `/`", () => {
+    expect(m(["**"])("a/b/c.ts", false)).toBe(true);
+    expect(m(["**/x"])("x", false)).toBe(true);
+    expect(m(["**/x"])("a/b/x", false)).toBe(true);
+    expect(m(["a/**/z"])("a/b/c/z", false)).toBe(true);
+    expect(m(["a/**/z"])("a/bz", false)).toBe(false);
+    expect(m(["a**b/x"])("axxb/x", false)).toBe(true);
+    expect(m(["a**b/x"])("ax/xb/x", false)).toBe(false); // mid-segment `**` is a plain `*`
+    expect(m(["/a/*/c"])("a/b/c", false)).toBe(true);
+    expect(m(["/a/*/c"])("a/b/d/c", false)).toBe(false);
+    expect(m(["f[!0-9].ts"])("fx.ts", false)).toBe(true);
+    expect(m(["f[!0-9].ts"])("f1.ts", false)).toBe(false);
+    expect(m(["a\\*b"])("a*b", false)).toBe(true);
+    expect(m(["a\\*b"])("axb", false)).toBe(false);
+    expect(m(["a[b"])("a[b", false)).toBe(true); // unclosed `[` is literal
   });
 });

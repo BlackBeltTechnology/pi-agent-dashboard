@@ -212,9 +212,14 @@ export class StatusStore extends Store<StatusSnapshot> {
     this.timer = setTimeout(this.refetch, delay);
   }
 
-  /** Start init / sync / index. The server answers 202 at once; the poll then follows the running job. */
+  /**
+   * Start init / sync / index. The server answers 202 at once; the poll then follows the running job.
+   * Dropped only for our own in-flight job or a rebuild nobody is attributed to: a short-/long-lived holder's rebuild is the
+   * `busy`/`owned` state, whose Retry must stay usable (see `deriveRowState`).
+   */
   run = async (kind: CodegraphJobKind): Promise<void> => {
-    if (this.snap.acting || isIndexing(this.snap.status)) return;
+    const s = this.snap.status;
+    if (this.snap.acting || s?.indexing === true || (!s?.lockHolder && s?.index?.rebuildInProgress === true)) return;
     this.set({ acting: true, actionError: null });
     try {
       await startCodegraphJob(this.cwd, kind);
