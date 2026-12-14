@@ -464,23 +464,13 @@
     "add-bag-mode-plugin": "next-phase",
     "add-platform-scoped-plugin-requirements": "queue",
     "add-gemini-connected-app": "next-phase",
-    "add-public-docs-animated-tutorials": "queue",
-    "fix-stale-chunk-recovery": "queue",
-    "dashboard-grant-pipeline-trust": "queue",
-    "authoritative-context-window": "queue",
-    "add-review-rows-to-question-stack": "queue",
-    "codegraph-project-config-wizard": "queue"
+    "dashboard-grant-pipeline-trust": "queue"
   },
   "changeOrder": {
     "queue": [
-      "codegraph-project-config-wizard",
-      "add-review-rows-to-question-stack",
       "add-platform-scoped-plugin-requirements",
       "add-plugin-capability-routes",
-      "add-public-docs-animated-tutorials",
-      "authoritative-context-window",
-      "dashboard-grant-pipeline-trust",
-      "fix-stale-chunk-recovery"
+      "dashboard-grant-pipeline-trust"
     ],
     "next-phase": [
       "add-bag-mode-plugin",
