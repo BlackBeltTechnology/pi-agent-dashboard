@@ -116,9 +116,7 @@ export interface CodegraphPresetResponse extends CodegraphConfigLists {
   label: string;
 }
 
-/** `POST /api/codegraph/config/scan?cwd=` body: the lists to count against (each optional). */
-type CodegraphScanRequest = Partial<CodegraphConfigLists>;
-
+/** `POST /api/codegraph/config/scan?cwd=` body is `Partial<CodegraphConfigLists>` (the lists to count against). */
 interface CodegraphScanRow {
   folder: string;
   count: number;
