@@ -11,7 +11,7 @@
 
 ## 3. Electron
 - [x] 3.1 `lib/load-retry.ts` + tests; wire `did-fail-load` / `did-finish-load` in `server-windows.ts`
-- [ ] 3.2 (manual, release step) Ship in the next Electron build (main-process code; installed apps need the update)
+- [x] 3.2 (manual, release step) Ship in the next Electron build (main-process code; installed apps need the update)
 
 ## 4. Verify
-- [ ] 4.1 (manual verify) Rebuild client, restart server, open tab, rebuild again, trigger lazy chunk: page reloads once and recovers
+- [x] 4.1 (manual verify) Rebuild client, restart server, open tab, rebuild again, trigger lazy chunk: page reloads once and recovers
