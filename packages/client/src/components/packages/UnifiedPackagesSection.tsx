@@ -311,7 +311,7 @@ export function UnifiedPackagesSection() {
 		() => catalog.features.flatMap((f) => f.packages.filter((p) => p.entryOff).map((p) => p.source)),
 		[catalog.features],
 	);
-	const needsSetup = (f: AddonFeature) => (f.plugin?.missingRequirements.length ?? 0) > 0;
+	const needsSetup = (f: AddonFeature) => !f.plugin?.unsupportedPlatform && (f.plugin?.missingRequirements.length ?? 0) > 0;
 	const shown = useMemo(
 		() =>
 			filterFeatures(rowFeatures, filter).filter(

@@ -16,7 +16,9 @@ function useEmbeddedPlugins(page: string) {
   const sections: EmbeddedSection[] = placements.embed.get(page) ?? [];
   return sections.flatMap((s) => {
     const row = pluginRows.find((r) => r.id === s.pluginId);
-    return row ? [{ section: s, row, on: row.status?.enabled !== false }] : [];
+    return row
+      ? [{ section: s, row, on: row.status?.enabled !== false, unsupported: row.status?.unsupportedPlatform === true }]
+      : [];
   });
 }
 
@@ -53,12 +55,12 @@ function EmbeddedSectionView({ id, title }: { id: string; title: string }) {
   );
 }
 
-/** One titled section per ENABLED embedded plugin, in placement order. */
+/** One titled section per ENABLED embedded plugin on a supported OS, in placement order. */
 export function EmbeddedPluginSections({ page }: { page: string }) {
   const embedded = useEmbeddedPlugins(page);
   return (
     <>
-      {embedded.filter((e) => e.on).map(({ section, row }) => (
+      {embedded.filter((e) => e.on && !e.unsupported).map(({ section, row }) => (
         <EmbeddedSectionView key={row.id} id={row.id} title={section.title} />
       ))}
     </>

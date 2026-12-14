@@ -16,6 +16,7 @@ import path from "node:path";
 import {
   discoverPlugins,
   getPluginStatusStore,
+  mergeRequirementsForPlatform,
   resolvePluginEnabled,
 } from "@blackbelt-technology/dashboard-plugin-runtime/server";
 import type { ServerToBrowserMessage } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
@@ -129,13 +130,14 @@ function gatherPlugins(deps: AddonsDeps): CatalogPluginInput[] {
       displayName: m.displayName,
       packageName: p.packageName,
       ...(p.bridgeEntryPath ? { bridgeEntryPath: p.bridgeEntryPath } : {}),
-      requiresPiExtensions: m.requires?.piExtensions ?? [],
+      requiresPiExtensions: mergeRequirementsForPlatform(m.requires, process.platform).piExtensions ?? [],
       dependsOn: m.dependsOn ?? [],
       enabled: resolvePluginEnabled(configPlugins[m.id], m.defaultEnabled),
       loaded: status?.loaded ?? false,
       ...(status?.error ? { error: status.error } : {}),
       hasSettings: m.claims.some((c) => c.slot === "settings-section"),
       missingRequirements: status?.missingRequirements ?? [],
+      ...(status?.unsupportedPlatform ? { unsupportedPlatform: true, hostPlatform: status.hostPlatform } : {}),
     };
   });
 }

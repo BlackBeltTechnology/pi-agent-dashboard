@@ -54,6 +54,17 @@ async function open(p: string) {
 }
 
 describe("placement embed (settings-plugin-page-placement-seam)", () => {
+  // Review B1 (add-platform-scoped-plugin-requirements): an embedded plugin on an unsupported OS renders no section.
+  it("EM-unsupported: no section for a plugin whose manifest platforms omit the host OS; the switch stays", async () => {
+    const p = plugin("budgetx", "Budget X", { kind: "embed", page: "default-model", title: "Budgets" });
+    plugins = [{ ...p, status: { ...p.status, loaded: false, unsupportedPlatform: true, hostPlatform: "win32" } }];
+    await open("/settings/default-model");
+    const advanced = await screen.findByTestId("settings-advanced");
+    expect(screen.queryByTestId("embedded-plugin-budgetx")).toBeNull();
+    act(() => within(advanced).getByRole("button", { name: /Advanced/ }).click());
+    expect(within(advanced).getByText("Budget X add-on")).toBeTruthy();
+  });
+
   it("EM1: renders a titled section on the host page, a host switch under Advanced, and no rail entry", async () => {
     plugins = [plugin("budgetx", "Budget X", { kind: "embed", page: "default-model", title: "Budgets" })];
     await open("/settings/default-model");

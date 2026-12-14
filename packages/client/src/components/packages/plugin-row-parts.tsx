@@ -52,6 +52,13 @@ export function StatusPill({ row }: { row: PluginRow }) {
       </SettingsStatusPill>
     );
   }
+  if (status.unsupportedPlatform) {
+    return (
+      <SettingsStatusPill tone="neutral" status="disabled">
+        {i18nT("packages.pillNotAvailable", undefined, "Not available")}
+      </SettingsStatusPill>
+    );
+  }
   if (status.error) {
     return (
       <SettingsStatusPill tone="error" status="error">

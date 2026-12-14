@@ -113,6 +113,14 @@ export interface PluginStatus {
   hostApi?: PluginHostApiStatus;
   /** Client delivery; `refused` + `host-api` when the host API gate refused the plugin. */
   client?: PluginClientStatus;
+  /**
+   * True when the manifest's `platforms` does not list the host OS: the server entry
+   * and claims are skipped, requirements are not probed, and there is no `error`.
+   * Absent otherwise. See change: add-platform-scoped-plugin-requirements.
+   */
+  unsupportedPlatform?: boolean;
+  /** The host OS (`process.platform`); set only with `unsupportedPlatform`, for the "Not available on <OS>" copy. */
+  hostPlatform?: string;
   /** `serveApp` mount outcome; `refused` when the host refused the mount. */
   serveApp?: "mounted" | "refused";
   /**

@@ -44,6 +44,8 @@ export interface CatalogPluginInput {
   error?: string;
   hasSettings: boolean;
   missingRequirements: string[];
+  unsupportedPlatform?: boolean;
+  hostPlatform?: string;
 }
 
 export interface CatalogPackageInput {
@@ -206,6 +208,7 @@ function toPluginPart(p: CatalogPluginInput): AddonPluginPart {
     hasSettings: p.hasSettings,
     missingRequirements: p.missingRequirements,
     dependsOn: p.dependsOn,
+    ...(p.unsupportedPlatform ? { unsupportedPlatform: true, hostPlatform: p.hostPlatform } : {}),
   };
 }
 
