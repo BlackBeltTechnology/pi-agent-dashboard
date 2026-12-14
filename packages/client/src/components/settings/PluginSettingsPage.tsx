@@ -25,7 +25,7 @@
  * Wave 2 (retro-ux-plugin-settings-wave-2, design D5): breadcrumb back link
  * above the card, `role="switch"` "Enabled" control, status pill ONLY when
  * unhealthy (words: Off / Not loaded / Failed to load / Needs setup / Status
- * unknown), `SettingsNotice` severity banners, `grid gap-3` body wrapper, and
+ * unknown / Not available), `SettingsNotice` severity banners, `grid gap-3` body wrapper, and
  * slot claims shown only behind the per-browser "Show plugin internals"
  * Developer preference.
  *
@@ -42,6 +42,7 @@ import { useState } from "react";
 import type { PluginToggle } from "../../hooks/usePluginToggle.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import type { PluginRow } from "../../lib/package/plugins-api.js";
+import { platformLabel } from "../../lib/plugin-platform-label.js";
 import type { SettingsPromotion } from "../../lib/settings-promotions.js";
 import { useShowPluginInternals } from "../../lib/state/plugin-internals-pref.js";
 import { CopyableErrorBlock, MissingRequirementsBlock } from "../packages/plugin-row-parts.js";
@@ -72,14 +73,16 @@ const CONTROL_OR_FORMAT = /[\p{Cc}\p{Cf}]/gu;
  * Header pill: rendered only when the plugin is NOT healthy (a healthy, enabled,
  * loaded plugin with every requirement met shows none). Explicit health check —
  * the activation-index `StatusPill` alone reads "enabled" despite unmet
- * requirements. Precedence: unknown → error → off → not loaded → needs setup.
+ * requirements. Precedence: unknown → unsupported OS → error → off → not loaded → needs setup.
  * See change: promote-model-roles-settings (design D5), retro-ux-plugin-settings-wave-2 (A3).
  */
 function PluginHealthPill({ row }: { row: PluginRow }) {
   const st = row.status;
   let pill: { tone: "neutral" | "warning" | "error"; word: string } | null = null;
   if (!st) pill = { tone: "neutral", word: i18nT("packages.pillStatusUnknown", undefined, "Status unknown") };
-  else if (st.error) pill = { tone: "error", word: i18nT("packages.pillFailedToLoad", undefined, "Failed to load") };
+  else if (st.unsupportedPlatform) {
+    pill = { tone: "neutral", word: i18nT("packages.pillNotAvailable", undefined, "Not available") };
+  } else if (st.error) pill = { tone: "error", word: i18nT("packages.pillFailedToLoad", undefined, "Failed to load") };
   else if (!st.enabled) pill = { tone: "neutral", word: i18nT("packages.pillOff", undefined, "Off") };
   else if (!st.loaded) pill = { tone: "warning", word: i18nT("packages.pillNotLoaded", undefined, "Not loaded") };
   else if ((st.missingRequirements?.length ?? 0) > 0) {
@@ -174,6 +177,103 @@ function ReadyNote({ row, name }: { row: PluginRow; name: string }) {
     <SettingsNotice tone="success" testId="ready-note">
       {i18nT("packages.installedAndRunning", { name }, `${name} is installed and running.`)}
     </SettingsNotice>
+  );
+}
+
+/** "Plugin changes take effect after a server restart" banner with its Restart now action. */
+function RestartRequiredNotice({ toggle }: { toggle: PluginToggle }) {
+  return (
+    <SettingsNotice
+      tone="warning"
+      testId="plugin-page-restart-required"
+      actions={
+        <button
+          type="button"
+          onClick={toggle.handleRestart}
+          disabled={toggle.restarting}
+          className={NOTICE_BTN}
+          data-testid="plugin-page-restart-now-btn"
+        >
+          {toggle.restarting ? "Restarting…" : "Restart now"}
+        </button>
+      }
+    >
+      {i18nT(
+        "packages.pluginChangesTakeEffectAfterA",
+        undefined,
+        "Plugin changes take effect after a server restart.",
+      )}
+    </SettingsNotice>
+  );
+}
+
+/**
+ * The page body below the chrome: the unsupported-OS notice, the Needs-setup card, the plugin's own settings, or the
+ * disabled notice that replaces them. See change: add-platform-scoped-plugin-requirements (D3).
+ */
+function PluginPageBody({
+  row,
+  title,
+  isEnabled,
+  isToggling,
+  onEnable,
+}: {
+  row: PluginRow;
+  title: string;
+  isEnabled: boolean;
+  isToggling: boolean;
+  onEnable: () => void;
+}) {
+  if (row.status?.unsupportedPlatform) {
+    // Host OS not in the manifest's `platforms`: nothing loaded, nothing to set up. A plain card, not an
+    // info-tone notice (Settings shows none; see settings-no-info-notices).
+    const os = platformLabel(row.status.hostPlatform);
+    return (
+      <div
+        data-testid="plugin-page-unsupported-notice"
+        className="rounded-lg border border-[var(--border-secondary)] bg-[var(--bg-secondary)] p-4 text-[13px] font-semibold text-[var(--text-primary)]"
+      >
+        {i18nT("packages.pluginNotAvailableOn", { os }, `Not available on ${os}`)}
+      </div>
+    );
+  }
+  if (!isEnabled) {
+    return (
+      <SettingsNotice
+        tone="info"
+        testId="plugin-page-disabled-notice"
+        actions={
+          <button
+            type="button"
+            onClick={onEnable}
+            disabled={isToggling}
+            className={NOTICE_BTN}
+            data-testid="plugin-page-reenable-btn"
+          >
+            {i18nT("common.enable", undefined, "Enable")}
+          </button>
+        }
+      >
+        {i18nT(
+          "packages.pluginDisabledNoSettings",
+          undefined,
+          "This plugin is disabled. Its settings are not available until you enable it.",
+        )}
+      </SettingsNotice>
+    );
+  }
+  if ((row.status?.missingRequirements?.length ?? 0) > 0 && !row.status?.error) {
+    return <NeedsSetupCard row={row} name={title} />;
+  }
+  return (
+    <>
+      <ReadyNote row={row} name={title} />
+      <div className="grid grid-cols-1 gap-3" data-testid={`plugin-page-body-${row.id}`}>
+        <PluginSettingsPageProvider pluginId={row.id}>
+          <SettingsSectionByPluginSlot pluginId={row.id} />
+        </PluginSettingsPageProvider>
+      </div>
+    </>
   );
 }
 
@@ -277,65 +377,15 @@ export function PluginSettingsPage({
           the SERVER's runtime snapshot, which only catches up on restart. So a
           just-enabled plugin renders chrome with an empty body until then — say
           so, rather than leaving the user staring at nothing. */}
-      {toggle.restartRequired && (
-        <SettingsNotice
-          tone="warning"
-          testId="plugin-page-restart-required"
-          actions={
-            <button
-              type="button"
-              onClick={toggle.handleRestart}
-              disabled={toggle.restarting}
-              className={NOTICE_BTN}
-              data-testid="plugin-page-restart-now-btn"
-            >
-              {toggle.restarting ? "Restarting…" : "Restart now"}
-            </button>
-          }
-        >
-          {i18nT(
-            "packages.pluginChangesTakeEffectAfterA",
-            undefined,
-            "Plugin changes take effect after a server restart.",
-          )}
-        </SettingsNotice>
-      )}
+      {toggle.restartRequired && <RestartRequiredNotice toggle={toggle} />}
 
-      {/* ── Plugin body, or the disabled notice that replaces it ── */}
-      {isEnabled && (row.status?.missingRequirements?.length ?? 0) > 0 && !row.status?.error ? (
-        <NeedsSetupCard row={row} name={title} />
-      ) : isEnabled ? (
-        <>
-          <ReadyNote row={row} name={title} />
-          <div className="grid grid-cols-1 gap-3" data-testid={`plugin-page-body-${row.id}`}>
-            <PluginSettingsPageProvider pluginId={row.id}>
-              <SettingsSectionByPluginSlot pluginId={row.id} />
-            </PluginSettingsPageProvider>
-          </div>
-        </>
-      ) : (
-        <SettingsNotice
-          tone="info"
-          testId="plugin-page-disabled-notice"
-          actions={
-            <button
-              type="button"
-              onClick={() => requestToggle(true)}
-              disabled={toggle.isToggling(row.id)}
-              className={NOTICE_BTN}
-              data-testid="plugin-page-reenable-btn"
-            >
-              {i18nT("common.enable", undefined, "Enable")}
-            </button>
-          }
-        >
-          {i18nT(
-            "packages.pluginDisabledNoSettings",
-            undefined,
-            "This plugin is disabled. Its settings are not available until you enable it.",
-          )}
-        </SettingsNotice>
-      )}
+      <PluginPageBody
+        row={row}
+        title={title}
+        isEnabled={isEnabled}
+        isToggling={toggle.isToggling(row.id)}
+        onEnable={() => requestToggle(true)}
+      />
     </div>
   );
 }

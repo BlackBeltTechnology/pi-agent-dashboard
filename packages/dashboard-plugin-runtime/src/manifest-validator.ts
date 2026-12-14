@@ -20,12 +20,14 @@ import {
 } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/file-handler.js";
 import { isValidHostApiRange } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/host-api.js";
 import type {
+  PlatformRequirements,
   PluginCardSection,
   PluginClaim,
   PluginEventGroup,
   PluginManifest,
   PluginMcpDenylistEntry,
   PluginMcpTool,
+  PluginPlatform,
   PluginRequirements,
   PluginRouteTier,
   PluginSearchEntry,
@@ -738,6 +740,128 @@ function validateClaim(claim: unknown, pluginId: string, index: number, ownCateg
   };
 }
 
+const PLUGIN_PLATFORMS: readonly PluginPlatform[] = ["darwin", "linux", "win32"];
+
+function isPluginPlatform(v: unknown): v is PluginPlatform {
+  return typeof v === "string" && (PLUGIN_PLATFORMS as readonly string[]).includes(v);
+}
+
+/** A `requires` string-list field: array of unique, non-blank strings. */
+function validateRequiresList(pluginId: string, at: string, field: string, arr: unknown): string[] {
+  if (!Array.isArray(arr)) {
+    throw new ManifestValidationError(pluginId, `${at}.${field} must be a string array if provided`);
+  }
+  const seen = new Set<string>();
+  for (let i = 0; i < arr.length; i++) {
+    const v = arr[i];
+    if (typeof v !== "string" || v.trim() === "") {
+      throw new ManifestValidationError(
+        pluginId,
+        `${at}.${field}[${i}] must be a non-empty, non-whitespace string`,
+      );
+    }
+    if (seen.has(v)) {
+      throw new ManifestValidationError(pluginId, `${at}.${field} contains duplicate entry "${v}"`);
+    }
+    seen.add(v);
+  }
+  return [...arr] as string[];
+}
+
+/** `requires.piExtensionVersions`: name → valid semver range. */
+function validateRequiresVersions(pluginId: string, at: string, versions: unknown): Record<string, string> {
+  if (!versions || typeof versions !== "object" || Array.isArray(versions)) {
+    throw new ManifestValidationError(
+      pluginId,
+      `${at}.piExtensionVersions must be an object of name → semver range if provided`,
+    );
+  }
+  const map: Record<string, string> = {};
+  for (const [name, range] of Object.entries(versions as Record<string, unknown>)) {
+    if (name.trim() === "") {
+      throw new ManifestValidationError(pluginId, `${at}.piExtensionVersions has an empty name`);
+    }
+    if (!isValidVersionRange(range)) {
+      throw new ManifestValidationError(
+        pluginId,
+        `${at}.piExtensionVersions["${name}"] must be a valid semver range`,
+      );
+    }
+    map[name] = range;
+  }
+  return map;
+}
+
+/**
+ * `requires.platforms`: OS key → per-OS requirements. A key outside the three OSes, and a
+ * `piExtensionVersions` range that differs from the base's, are errors (design D1).
+ * See change: add-platform-scoped-plugin-requirements.
+ */
+function validateRequiresPlatforms(
+  pluginId: string,
+  at: string,
+  raw: unknown,
+  base: PluginRequirements,
+): Partial<Record<PluginPlatform, PlatformRequirements>> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    throw new ManifestValidationError(pluginId, `${at}.platforms must be an object keyed by OS if provided`);
+  }
+  const perOs: Partial<Record<PluginPlatform, PlatformRequirements>> = {};
+  for (const [key, entry] of Object.entries(raw as Record<string, unknown>)) {
+    if (!isPluginPlatform(key)) {
+      throw new ManifestValidationError(
+        pluginId,
+        `${at}.platforms.${key} is not a known OS (expected ${PLUGIN_PLATFORMS.join(", ")})`,
+      );
+    }
+    const validated = validateRequires(pluginId, entry, `${at}.platforms.${key}`, false);
+    for (const [name, range] of Object.entries(validated.piExtensionVersions ?? {})) {
+      const baseRange = base.piExtensionVersions?.[name];
+      if (baseRange !== undefined && baseRange !== range) {
+        throw new ManifestValidationError(
+          pluginId,
+          `${at}.platforms.${key}.piExtensionVersions["${name}"] conflicts with ${at}.piExtensionVersions["${name}"]`,
+        );
+      }
+    }
+    perOs[key] = validated;
+  }
+  return perOs;
+}
+
+/**
+ * Validate one `requires` object (the manifest base, or a `platforms.<os>` entry).
+ * `allowPlatforms` is true only for the base: an OS entry may not nest `platforms`.
+ * `at` is the dotted path used in error messages.
+ * See change: add-platform-scoped-plugin-requirements.
+ */
+function validateRequires(
+  pluginId: string,
+  raw: unknown,
+  at: string,
+  allowPlatforms: boolean,
+): PluginRequirements {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    throw new ManifestValidationError(pluginId, `${at} must be an object if provided`);
+  }
+  const r = raw as Record<string, unknown>;
+  const out: PluginRequirements = {};
+  for (const field of ["piExtensions", "binaries", "services", "paths"] as const) {
+    if (r[field] !== undefined) out[field] = validateRequiresList(pluginId, at, field, r[field]);
+  }
+  if (r.piExtensionVersions !== undefined) {
+    out.piExtensionVersions = validateRequiresVersions(pluginId, at, r.piExtensionVersions);
+  }
+  if (r.platforms !== undefined) {
+    if (!allowPlatforms) {
+      throw new ManifestValidationError(pluginId, `${at}.platforms is not allowed inside a per-OS entry`);
+    }
+    const perOs = validateRequiresPlatforms(pluginId, at, r.platforms, out);
+    if (Object.keys(perOs).length > 0) out.platforms = perOs;
+  }
+  return out;
+}
+
 /**
  * Validate a raw pi-dashboard-plugin manifest object.
  * Throws ManifestValidationError for any violation.
@@ -779,65 +903,31 @@ export function validateManifest(raw: unknown, fallbackId = "unknown"): PluginMa
   // requires: optional declarative requirements (see change: add-plugin-activation-ui).
   let requires: PluginRequirements | undefined;
   if (m.requires !== undefined) {
-    if (!m.requires || typeof m.requires !== "object" || Array.isArray(m.requires)) {
-      throw new ManifestValidationError(pluginId, "manifest.requires must be an object if provided");
-    }
-    const r = m.requires as Record<string, unknown>;
-    const out: PluginRequirements = {};
-    for (const field of ["piExtensions", "binaries", "services", "paths"] as const) {
-      const arr = r[field];
-      if (arr === undefined) continue;
-      if (!Array.isArray(arr)) {
-        throw new ManifestValidationError(
-          pluginId,
-          `manifest.requires.${field} must be a string array if provided`,
-        );
-      }
-      const seen = new Set<string>();
-      const normalised: string[] = [];
-      for (let i = 0; i < arr.length; i++) {
-        const v = arr[i];
-        if (typeof v !== "string" || v.trim() === "") {
-          throw new ManifestValidationError(
-            pluginId,
-            `manifest.requires.${field}[${i}] must be a non-empty, non-whitespace string`,
-          );
-        }
-        if (seen.has(v)) {
-          throw new ManifestValidationError(
-            pluginId,
-            `manifest.requires.${field} contains duplicate entry "${v}"`,
-          );
-        }
-        seen.add(v);
-        normalised.push(v);
-      }
-      out[field] = normalised;
-    }
-    const versions = r.piExtensionVersions;
-    if (versions !== undefined) {
-      if (!versions || typeof versions !== "object" || Array.isArray(versions)) {
-        throw new ManifestValidationError(
-          pluginId,
-          "manifest.requires.piExtensionVersions must be an object of name → semver range if provided",
-        );
-      }
-      const map: Record<string, string> = {};
-      for (const [name, range] of Object.entries(versions as Record<string, unknown>)) {
-        if (name.trim() === "") {
-          throw new ManifestValidationError(pluginId, "manifest.requires.piExtensionVersions has an empty name");
-        }
-        if (!isValidVersionRange(range)) {
-          throw new ManifestValidationError(
-            pluginId,
-            `manifest.requires.piExtensionVersions["${name}"] must be a valid semver range`,
-          );
-        }
-        map[name] = range;
-      }
-      out.piExtensionVersions = map;
-    }
+    const out = validateRequires(pluginId, m.requires, "manifest.requires", true);
     if (Object.keys(out).length > 0) requires = out;
+  }
+
+  // platforms: optional supported-OS list. See change: add-platform-scoped-plugin-requirements.
+  let platforms: PluginPlatform[] | undefined;
+  if (m.platforms !== undefined) {
+    if (!Array.isArray(m.platforms) || m.platforms.length === 0) {
+      throw new ManifestValidationError(pluginId, "manifest.platforms must be a non-empty array if provided");
+    }
+    const seen = new Set<string>();
+    for (let i = 0; i < m.platforms.length; i++) {
+      const v = m.platforms[i];
+      if (!isPluginPlatform(v)) {
+        throw new ManifestValidationError(
+          pluginId,
+          `manifest.platforms[${i}] must be one of ${PLUGIN_PLATFORMS.join(", ")}`,
+        );
+      }
+      if (seen.has(v)) {
+        throw new ManifestValidationError(pluginId, `manifest.platforms contains duplicate entry "${v}"`);
+      }
+      seen.add(v);
+    }
+    platforms = [...(m.platforms as PluginPlatform[])];
   }
 
   // dependsOn: optional string array. Reject self-reference + duplicates +
@@ -1055,6 +1145,7 @@ export function validateManifest(raw: unknown, fallbackId = "unknown"): PluginMa
     ...(typeof m.i18nCatalog === "string" ? { i18nCatalog: m.i18nCatalog } : {}),
     ...(m.fixture === true ? { fixture: true } : {}),
     ...(requires ? { requires } : {}),
+    ...(platforms ? { platforms } : {}),
     ...(dependsOn ? { dependsOn } : {}),
     ...(vaultBindings ? { vaultBindings } : {}),
 

@@ -20,6 +20,7 @@ import { Icon } from "@mdi/react";
 import { useEffect, useId, useRef, useState } from "react";
 import { isLocalSourceFeature, originBadgeLabel, partLocalDescription } from "../../lib/addons/addon-feature-helpers.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
+import { platformLabel } from "../../lib/plugin-platform-label.js";
 import { ConfirmDialog, HelpTip } from "../settings/kit/index.js";
 import { rowAnchorId } from "./AddonToggleConfirm.js";
 
@@ -111,7 +112,12 @@ export function AddonFeatureRow(props: AddonFeatureRowProps) {
 								{i18nT("addons.localSource", undefined, "Local source")}
 							</span>
 						)}
-						{(f.plugin?.missingRequirements.length ?? 0) > 0 && (
+						{f.plugin?.unsupportedPlatform && (
+							<span className={PILL_INFO} data-testid={`addon-unsupported-${f.id}`}>
+								{i18nT("addons.notAvailableOn", { os: platformLabel(f.plugin.hostPlatform) }, `Not available on ${platformLabel(f.plugin.hostPlatform)}`)}
+							</span>
+						)}
+						{!f.plugin?.unsupportedPlatform && (f.plugin?.missingRequirements.length ?? 0) > 0 && (
 							<span className={PILL_WARN} data-testid={`addon-needs-setup-${f.id}`}>
 								{i18nT("addons.needsSetup", undefined, "Needs setup")}
 							</span>
@@ -397,11 +403,13 @@ function FeaturePanels({
 							<span className="text-[10px] text-[var(--text-muted)]">
 								{f.plugin.error
 									? f.plugin.error
-									: f.plugin.enabled
-										? f.plugin.loaded
-											? i18nT("addons.panel.statusLoaded", undefined, "loaded")
-											: i18nT("addons.panel.statusEnabled", undefined, "enabled")
-										: i18nT("addons.panel.statusDisabled", undefined, "disabled")}
+									: f.plugin.unsupportedPlatform
+										? i18nT("addons.notAvailableOn", { os: platformLabel(f.plugin.hostPlatform) }, `Not available on ${platformLabel(f.plugin.hostPlatform)}`)
+										: f.plugin.enabled
+											? f.plugin.loaded
+												? i18nT("addons.panel.statusLoaded", undefined, "loaded")
+												: i18nT("addons.panel.statusEnabled", undefined, "enabled")
+											: i18nT("addons.panel.statusDisabled", undefined, "disabled")}
 							</span>
 						</div>
 						{f.plugin.missingRequirements.length > 0 && (
