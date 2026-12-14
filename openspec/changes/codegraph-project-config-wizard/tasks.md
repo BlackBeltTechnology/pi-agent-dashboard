@@ -109,8 +109,8 @@ Blocked by: 5
 
 Blocked by: 1, 2, 3, 4, 5, 6
 
-- [ ] 7.1 Update `packages/docs-site/src/content/docs/openspec-packages/code-graph.mdx` (wizard, `codegraph.json`, states); keep `docs-registry.test.ts` green
-- [ ] 7.2 Delegate `docs/codegraph-code-plane.md` update to DocScribe
+- [x] 7.1 Update `packages/docs-site/src/content/docs/openspec-packages/code-graph.mdx` (wizard, `codegraph.json`, states); keep `docs-registry.test.ts` green
+- [x] 7.2 Delegate `docs/codegraph-code-plane.md` update to DocScribe
 - [ ] 7.3 Run quality ratchet and full tests, then restart server and rebuild client
 - [ ] 7.4 Archive the change after the project's review requirements are satisfied
 - [ ] 7.5 Verify the archived result
