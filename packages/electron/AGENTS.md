@@ -23,6 +23,7 @@ Files in this directory. One row per source file.
 | `scripts/docker-make.sh` | Docker cross-build driver (linux/win32): `bundle-server.mjs --source-only`, in-container `npm install`,… → see `scripts/docker-make.sh.AGENTS.md` |
 | `scripts/bundle-watch-paths.mjs` | Prints the bundle freshness watch set, one repo-relative path per line: `packages/<dir>/src` + `package.json`… → see `scripts/bundle-watch-paths.mjs.AGENTS.md` |
 | `scripts/lib/ensure-bundled-bash-exe.mjs` | `ensureBundledBashExe(gitDir)`: copies `usr/bin/sh.exe` → `usr/bin/bash.exe` (pi `getShellConfig` resolves… → see `scripts/lib/ensure-bundled-bash-exe.mjs.AGENTS.md` |
+| `scripts/lib/bundled-manifest.mjs` | `rewriteBundledManifest(pkgJson)`: pure; drops `devDependencies` + `scripts.prepare` (empty `scripts` removed) for bundled workspace manifests in `bundle-server.mjs`. See change: dashboard-grant-pipeline-trust. |
 | `scripts/lib/prune-bundle.mjs` | Shared bundle prune (used by `bundle-server.mjs`, `docker-make.sh --finalize`). → see `scripts/lib/prune-bundle.mjs.AGENTS.md` |
 | `scripts/lib/release-lock.mjs` | Plain-Node release-lock helpers: `parseReleaseLockArgs`, `readBundledWorkspaceDirs`/`readBundledWorkspaces`,… → see `scripts/lib/release-lock.mjs.AGENTS.md` |
 | `scripts/codesign-strict-check.sh` | darwin guard: `ditto`-copies the packaged `.app`, ad-hoc signs the COPY (`codesign --force --deep --sign -`),… → see `scripts/codesign-strict-check.sh.AGENTS.md` |

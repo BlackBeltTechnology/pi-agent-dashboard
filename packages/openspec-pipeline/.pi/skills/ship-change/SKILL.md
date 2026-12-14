@@ -68,7 +68,13 @@ Use the printed object for every setting below (`git.*`, `isolation.*`,
   run `CLI trust --grant` in a terminal. Run nothing.
 
 **1b. Trust check — before the first `exec`.** `CLI trust --check` → exit 0 means the
-config's commands are trusted; exit 4 → stop (nothing runs).
+config's commands are trusted; exit 4 → nothing runs until trusted:
+- **Interactive** runs: `CLI trust --request` (it asks the human to approve the exact
+  commands being trusted) and continue only on exit 0. Any other exit code, or a
+  killed / timed-out command → STOP and tell the human to run `CLI trust --grant`
+  in a terminal.
+- **Headless** runs never call `CLI trust --request`: STOP and tell the human to run
+  `CLI trust --grant` in a terminal.
 
 **1c. Name the change + mode.** Resolve the change name from the checkout
 (`isolation.worktreePrefix` + `<change>` in a worktree directory name; the

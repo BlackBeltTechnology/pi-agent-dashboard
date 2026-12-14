@@ -25,6 +25,10 @@
   "bin": {
     "openspec-pipeline": "./dist/cli.js"
   },
+  "exports": {
+    "./trust-core.js": "./src/trust-core.ts",
+    "./package.json": "./package.json"
+  },
   "pi": {
     "skills": [
       ".pi/skills/plan-proposal",

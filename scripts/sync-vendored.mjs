@@ -19,8 +19,9 @@
  *   openspec-dependencies.ts  ← shared/src/openspec-dependencies.ts (`./types.js` → `./dependency-types.ts`)
  *   dependency-types.ts       ← the dependency-edge types block of shared/src/types.ts
  *   worktree-init-hook.ts     ← shared/src/worktree-init-hook.ts (hookDefHash)
+ *   local-credential-proof.ts ← shared/src/local-credential-proof.ts (`httpProofHeaders`, `canonicalBinding`, `localDialHost` for `trust --request`)
  *
- * See change: add-portable-openspec-pipeline (design D2, D7).
+ * See change: add-portable-openspec-pipeline (design D2, D7); dashboard-grant-pipeline-trust (D4).
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
@@ -62,6 +63,10 @@ function generate(srcDir) {
     "worktree-init-hook.ts": {
       source: "packages/shared/src/worktree-init-hook.ts",
       text: header("packages/shared/src/worktree-init-hook.ts") + read("worktree-init-hook.ts"),
+    },
+    "local-credential-proof.ts": {
+      source: "packages/shared/src/local-credential-proof.ts",
+      text: header("packages/shared/src/local-credential-proof.ts") + read("local-credential-proof.ts"),
     },
   };
 }

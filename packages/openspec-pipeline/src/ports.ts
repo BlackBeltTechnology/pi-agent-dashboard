@@ -15,18 +15,22 @@ const DEFAULT_GATEWAY_PORT = 9999;
 export interface DashboardFileConfig {
   port?: number;
   piPort?: number;
+  /** Server bind address (an IP literal or `localhost`); `trust --request` derives the dial host from it. */
+  bindHost?: string;
 }
 
-/** `port` / `piPort` from `~/.pi/dashboard/config.json`; `{}` when absent or unreadable. */
+/** `port` / `piPort` / `bindHost` from `~/.pi/dashboard/config.json`; `{}` when absent or unreadable. */
 export function readDashboardFileConfig(home: string = os.homedir()): DashboardFileConfig {
   try {
     const raw = JSON.parse(fs.readFileSync(path.join(home, ".pi", "dashboard", "config.json"), "utf8")) as {
       port?: unknown;
       piPort?: unknown;
+      bindHost?: unknown;
     };
     return {
       ...(typeof raw.port === "number" ? { port: raw.port } : {}),
       ...(typeof raw.piPort === "number" ? { piPort: raw.piPort } : {}),
+      ...(typeof raw.bindHost === "string" && raw.bindHost.trim() ? { bindHost: raw.bindHost.trim() } : {}),
     };
   } catch {
     return {};

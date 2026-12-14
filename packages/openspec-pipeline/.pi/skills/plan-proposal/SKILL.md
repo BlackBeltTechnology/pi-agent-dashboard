@@ -84,9 +84,14 @@ object for the base branch (`git.baseBranch`), the isolation mode
   — for a missing file — tell the user to run the `setup-openspec-pipeline`
   skill. Create no artifact.
 - **Exit 0** → once, run `CLI trust --check`. A non-zero exit means the config's
-  executable values are not trusted on this machine: STOP and tell the user to
-  run `CLI trust --grant` in a terminal (a human-only step), then re-invoke. No
-  config-derived command runs before the check passes.
+  executable values are not trusted on this machine. No config-derived command
+  runs before the check passes.
+  - **Interactive** runs: on exit 4 run `CLI trust --request` (it asks the human
+    to approve the exact commands being trusted) and continue only on exit 0.
+    Any other exit code, or a killed / timed-out command → STOP and tell the user
+    to run `CLI trust --grant` in a terminal (a human-only step), then re-invoke.
+  - **Headless** runs never call `CLI trust --request`: STOP and tell the user to
+    run `CLI trust --grant` in a terminal, then re-invoke.
 - Every command taken from config runs as `CLI exec <configKey>` (for example
   `CLI exec gates.specCollateral --change <change>`); never paste a config string
   into a shell yourself.

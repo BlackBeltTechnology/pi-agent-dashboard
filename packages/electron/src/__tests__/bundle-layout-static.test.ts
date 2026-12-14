@@ -100,3 +100,35 @@ describe("no reader of the removed server/packages copy (E16)", () => {
     expect(hits).toEqual([]);
   });
 });
+
+/**
+ * E37 (dashboard-grant-pipeline-trust, D1 Electron): `openspec-pipeline` ships in
+ * the bundle, and its `scripts.prepare` (calls `../../scripts/tsc7.mjs`, absent
+ * from the bundle) is stripped from bundled workspace manifests.
+ */
+describe("bundled workspace manifest rewrite (E37)", () => {
+  const repoRoot = path.resolve(electronRoot, "..", "..");
+
+  it("openspec-pipeline is among BUNDLED_WORKSPACE_PKGS", async () => {
+    // @ts-expect-error — plain .mjs module, no type declarations by design.
+    const { readBundledWorkspaceDirs } = await import("../../scripts/lib/release-lock.mjs");
+    expect(readBundledWorkspaceDirs(repoRoot)).toContain("openspec-pipeline");
+  });
+
+  it("strips scripts.prepare and devDependencies, keeps other scripts", async () => {
+    // @ts-expect-error — plain .mjs module, no type declarations by design.
+    const { rewriteBundledManifest } = await import("../../scripts/lib/bundled-manifest.mjs");
+    const out = rewriteBundledManifest({
+      name: "fixture",
+      scripts: { prepare: "node ../../scripts/tsc7.mjs", build: "tsc" },
+      devDependencies: { vitest: "^1" },
+    });
+    expect(out.scripts).toEqual({ build: "tsc" });
+    expect(out.scripts).not.toHaveProperty("prepare");
+    expect(out).not.toHaveProperty("devDependencies");
+  });
+
+  it("bundle-server.mjs routes each bundled manifest through the helper", () => {
+    expect(read("scripts", "bundle-server.mjs")).toContain("rewriteBundledManifest(");
+  });
+});
