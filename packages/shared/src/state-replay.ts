@@ -12,6 +12,7 @@ import {
   foldBtwEntries,
   toBtwThreadView,
 } from "./btw.js";
+import { inferContextWindow } from "./context-window-heuristic.js";
 import type { EventForwardMessage } from "./protocol.js";
 import { drainableEntryUsage, type EntryUsage, usageToTotals } from "./usage-totals.js";
 
@@ -391,16 +392,4 @@ function makeNonTurnStats(sessionId: string, ts: number, u: EntryUsage): EventFo
 
 function tryParseJson(s: string): Record<string, unknown> {
   try { return JSON.parse(s); } catch { return {}; }
-}
-
-/** Infer context window size from model ID */
-function inferContextWindow(modelId: string): number {
-  const id = modelId.toLowerCase();
-  if (id.includes("claude") && (id.includes("opus") || id.includes("sonnet") || id.includes("haiku"))) return 200_000;
-  if (id.includes("gpt-4o")) return 128_000;
-  if (id.includes("gpt-4")) return 128_000;
-  if (id.includes("o1") || id.includes("o3") || id.includes("o4")) return 200_000;
-  if (id.includes("gemini")) return 1_000_000;
-  if (id.includes("deepseek")) return 128_000;
-  return 200_000; // safe default
 }

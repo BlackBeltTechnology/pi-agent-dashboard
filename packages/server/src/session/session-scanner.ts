@@ -12,6 +12,7 @@ import { hasGitPathSegment } from "@blackbelt-technology/pi-dashboard-shared/pla
 import { mergeSessionMeta, metaPath, readSessionMeta, type SessionMeta, writeSessionMeta } from "@blackbelt-technology/pi-dashboard-shared/session-meta.js";
 import type { DashboardSession, SessionSource } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { readServiceArchiveBackfillAt, stampServiceArchiveBackfill } from "../persistence/boot-state.js";
+import { decideContextWindow, firstExtractWindow, normalizeLoadedWindow, resolveFallback } from "./context-window.js";
 import { readJsonlMtime } from "./derive-ended-at.js";
 import { readJsonlHeaderSync } from "./jsonl-header-reader.js";
 import { projectPluginRefs, sanitizePersistedBags } from "./plugin-refs.js";
@@ -210,6 +211,8 @@ export function sessionFromMeta(
     statsExtractorVersion: meta.statsExtractorVersion,
     contextTokens: meta.contextTokens,
     contextWindow: meta.contextWindow,
+    contextWindowSource: meta.contextWindowSource,
+    contextWindowModel: meta.contextWindowModel,
     sessionFile,
     sessionDir,
     hidden: meta.hidden ?? false,
@@ -414,8 +417,11 @@ export function scanAllSessions(sessionsDir?: string, opts: ScanOptions = {}): S
       const sessionDir = cwdPath;
       const startedAt = extractTimestamp(jsonlFile);
 
-      // Try reading .meta.json
-      const meta = readSessionMeta(sessionFile);
+      // Try reading .meta.json. A legacy window is bound to its model and, when the registry
+      // has settled, upgraded BEFORE any re-extract merge.
+      // See change: authoritative-context-window (design D3).
+      const rawMeta = readSessionMeta(sessionFile);
+      const meta = rawMeta ? normalizeLoadedWindow(rawMeta) : rawMeta;
 
       if (meta && meta.cwd) {
         // Boot archive decision, BEFORE any stats extraction or cache-freshness
@@ -491,15 +497,14 @@ export function scanAllSessions(sessionsDir?: string, opts: ScanOptions = {}): S
         // Stale cache — re-extract stats and merge
         const stats = extractSessionStats(sessionFile);
         if (stats) {
-          // Pi's JSONL has no turn_end/contextUsage events, so stats.contextWindow
-          // is always inferContextWindow(model) — a hardcoded heuristic that pins
-          // any Claude model to 200k and ignores 1M Sonnet variants. The persisted
-          // meta.contextWindow came from a real live `turn_end` event, so it's
-          // authoritative; only fall back to the inferred value when the model
-          // changed (persisted value no longer applies) or none was persisted.
+          // Pi's JSONL has no turn_end/contextUsage events, so `stats.contextWindow` is only the
+          // name heuristic. The persisted window survives unless the model changed (it is bound to
+          // its model) or a candidate of equal-or-higher rank differs: the settled registry beats a
+          // heuristic or untagged value, never a bridge value of the same model.
+          // See change: authoritative-context-window (design D3).
           const effectiveModel = stats.model ?? meta.model;
-          const preserveContextWindow =
-            meta.contextWindow !== undefined && effectiveModel === meta.model;
+          const candidate = resolveFallback(effectiveModel);
+          const decided = candidate ? decideContextWindow(meta, candidate, effectiveModel) : null;
           const updated: SessionMeta = {
             ...meta,
             model: stats.model ?? meta.model,
@@ -511,7 +516,7 @@ export function scanAllSessions(sessionsDir?: string, opts: ScanOptions = {}): S
             cost: stats.cost,
             statsExtractorVersion: STATS_EXTRACTOR_VERSION,
             contextTokens: stats.lastTotalTokens,
-            contextWindow: preserveContextWindow ? meta.contextWindow : stats.contextWindow,
+            ...(decided ?? {}),
             cachedAt: Date.now(),
           };
           writeSessionMeta(sessionFile, updated);
@@ -549,7 +554,8 @@ export function scanAllSessions(sessionsDir?: string, opts: ScanOptions = {}): S
           cost: stats.cost,
           statsExtractorVersion: STATS_EXTRACTOR_VERSION,
           contextTokens: stats.lastTotalTokens,
-          contextWindow: stats.contextWindow,
+          // The registry when it knows the model, else the heuristic. See change: authoritative-context-window.
+          ...(firstExtractWindow(stats.model) ?? {}),
         } : {}),
         cachedAt: Date.now(),
       };

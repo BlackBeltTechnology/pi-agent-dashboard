@@ -27,6 +27,8 @@ export interface BridgeContext {
   cachedModelRegistry: any;
   cachedHasUI: boolean | undefined;
   lastModel: string | undefined;
+  /** Context window last sent beside `lastModel` (dedup state; see change: authoritative-context-window). */
+  lastContextWindow?: number;
   lastThinkingLevel: string | undefined;
   lastSessionFile: string | undefined;
   lastSessionDir: string | undefined;

@@ -15,6 +15,7 @@
 import { existsSync } from "node:fs";
 import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { metaPath } from "@blackbelt-technology/pi-dashboard-shared/session-meta.js";
+import { firstExtractWindow } from "./context-window.js";
 import { deriveEndedAt } from "./derive-ended-at.js";
 import type { SessionManager } from "./memory-session-manager.js";
 import type { SessionArchive } from "./session-archive.js";
@@ -41,14 +42,12 @@ export function seedDiscoveredHistory(
     if (hist.sessionFile && existsSync(metaPath(hist.sessionFile))) continue;
 
     let contextTokens: number | undefined;
-    let contextWindow: number | undefined;
     let model: string | undefined;
     if (hist.sessionFile) {
       try {
         const stats = extractSessionStats(hist.sessionFile);
         if (stats) {
           contextTokens = stats.lastTotalTokens;
-          contextWindow = stats.contextWindow;
           model = stats.model;
         }
       } catch { /* ignore */ }
@@ -76,7 +75,9 @@ export function seedDiscoveredHistory(
       dataUnavailable: true,
       model,
       contextTokens,
-      contextWindow,
+      // Registry when it already knows the model, else the heuristic (routed through the decision
+      // module; `restore` also normalizes). See change: authoritative-context-window.
+      ...(firstExtractWindow(model) ?? {}),
     });
     const session = sessionManager.get(hist.id);
     if (session) seeded.push(session);

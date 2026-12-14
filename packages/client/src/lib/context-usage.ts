@@ -14,10 +14,17 @@ interface SessionLike {
 
 /**
  * Build the per-session context-usage map consumed by both the session card
- * and the content header. Two-tier: live event-reducer value wins; otherwise
- * fall back to server-persisted contextTokens + contextWindow so a session
- * shows usage even before a live turn event arrives this connection.
- * See change: align-content-header-context-usage.
+ * and the content header. Two-tier for TOKENS: the live event-reducer value wins;
+ * otherwise fall back to server-persisted contextTokens so a session shows usage
+ * even before a live turn event arrives this connection.
+ *
+ * The WINDOW (the denominator) is the session's server-resolved `contextWindow`
+ * whenever it is a positive number, for both tiers: it is bound to the current
+ * model, so a model switch or a register correction shows immediately, while the
+ * reducer's event-derived window can be a stale heuristic. A missing or non-positive
+ * session window falls back to the reducer's value (tier one) or omits the session
+ * (tier two).
+ * See changes: align-content-header-context-usage, authoritative-context-window (D7).
  */
 export function buildContextUsageMap(
   sessionStates: Map<string, StateLike>,
@@ -29,8 +36,10 @@ export function buildContextUsageMap(
   // ContextUsageBar can render its badge. See change: adopt-pi-074-080-features.
   for (const [id, state] of sessionStates) {
     if (state.contextUsage) {
+      const sessionWindow = sessions.get(id)?.contextWindow;
       map.set(id, {
         ...state.contextUsage,
+        ...(typeof sessionWindow === "number" && sessionWindow > 0 ? { contextWindow: sessionWindow } : {}),
         ...(state.compaction ? { compaction: state.compaction } : {}),
       });
     }

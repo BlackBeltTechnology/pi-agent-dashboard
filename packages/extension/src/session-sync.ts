@@ -13,6 +13,7 @@ import { replayEntriesAsEvents } from "@blackbelt-technology/pi-dashboard-shared
 import type { UsageTotals } from "@blackbelt-technology/pi-dashboard-shared/usage-totals.js";
 import type { BridgeContext } from "./bridge-context.js";
 import { extractFirstMessage, filterHiddenCommands, getCurrentModelString, safeCwd } from "./bridge-context.js";
+import { contextWindowField, ctxModelString, resolveBridgeContextWindow } from "./context-window.js";
 import { bridgeExtensionIdentity } from "./extension-identity.js";
 import { buildProviderCatalogue, toModelInfo } from "./provider-register.js";
 import { detectSessionSource } from "./source-detector.js";
@@ -124,7 +125,11 @@ export function sendStateSync(
 ): void {
   const model = getCurrentModelString(bc);
   const thinkingLevel = (bc.pi as any).getThinkingLevel?.() ?? undefined;
+  // The model's real window beside the model, read from the same ctx.
+  // See change: authoritative-context-window.
+  const windowField = contextWindowField(bc.cachedCtx, model);
   bc.lastModel = model;
+  bc.lastContextWindow = windowField.contextWindow;
   bc.lastThinkingLevel = thinkingLevel;
 
   const sessionFile = bc.lastSessionFile ?? bc.cachedCtx?.sessionManager?.getSessionFile?.() ?? undefined;
@@ -169,6 +174,7 @@ export function sendStateSync(
     name: bc.pi.getSessionName() ?? undefined,
     source: detectSessionSource(bc.cachedHasUI, sessionFile),
     model,
+    ...windowField,
     thinkingLevel,
     sessionFile,
     sessionDir,
@@ -251,7 +257,10 @@ export function replaySessionEntries(bc: BridgeContext, opts?: { liveTailOpen?: 
     if (!entries || entries.length === 0) return;
     // `btwEntries` = ALL session entries: the side thread is session-scoped, not
     // branch-scoped (design D3). See change: add-btw-side-thread.
-    const events = replayEntriesAsEvents(bc.sessionId, entries, undefined, {
+    // The authoritative window for the SAME ctx the entries come from, so replayed
+    // `stats_update` never falls back to the name heuristic (200k for every Claude).
+    // See change: authoritative-context-window (design D1/D2).
+    const events = replayEntriesAsEvents(bc.sessionId, entries, resolveBridgeContextWindow(bc.cachedCtx), {
       ...opts,
       replayEntryTypes: bc.replayEntryTypes?.(),
       btwEntries: bc.cachedCtx?.sessionManager?.getEntries?.(),
@@ -292,7 +301,12 @@ export function handleSessionChange(
   bc.lastGitWorktreeJson = undefined;
   bc.lastGitStatusJson = undefined;
   bc.lastSessionName = bc.pi.getSessionName() ?? "";
-  bc.lastModel = getCurrentModelString(bc);
+  // Model + window come from the INCOMING ctx (bc.cachedCtx is still the outgoing
+  // one here), so a register never pairs M2 with M1's window.
+  // See change: authoritative-context-window (design D1).
+  bc.lastModel = ctxModelString(ctx) ?? getCurrentModelString(bc);
+  const windowField = contextWindowField(ctx, bc.lastModel);
+  bc.lastContextWindow = windowField.contextWindow;
   bc.lastThinkingLevel = (bc.pi as any).getThinkingLevel?.() ?? undefined;
 
   // Include eventCount for consistency (session switch/fork changes sessionId,
@@ -318,6 +332,7 @@ export function handleSessionChange(
     name: bc.lastSessionName || undefined,
     source: detectSessionSource(bc.cachedHasUI, bc.lastSessionFile),
     model: bc.lastModel,
+    ...windowField,
     thinkingLevel: bc.lastThinkingLevel,
     sessionFile: bc.lastSessionFile,
     sessionDir: bc.lastSessionDir,

@@ -5,9 +5,10 @@
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { isPiCodingAgentName } from "@blackbelt-technology/pi-dashboard-shared/pi-installs/candidates.js";
+import type { GitStatus } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import type { BridgeContext } from "./bridge-context.js";
 import { getCurrentModelString } from "./bridge-context.js";
-import type { GitStatus } from "@blackbelt-technology/pi-dashboard-shared/types.js";
+import { contextWindowField } from "./context-window.js";
 import type { GitInfo } from "./vcs-info.js";
 
 /**
@@ -16,14 +17,19 @@ import type { GitInfo } from "./vcs-info.js";
 export function sendModelUpdateIfChanged(bc: BridgeContext): void {
   const model = getCurrentModelString(bc);
   const thinkingLevel = (bc.pi as any).getThinkingLevel?.() ?? undefined;
-  if (model === bc.lastModel && thinkingLevel === bc.lastThinkingLevel) return;
+  // A window-only change (pi's registry refreshed) is a change too, so the next
+  // tick re-sends it. See change: authoritative-context-window (design D2).
+  const windowField = contextWindowField(bc.cachedCtx, model);
+  if (model === bc.lastModel && thinkingLevel === bc.lastThinkingLevel && windowField.contextWindow === bc.lastContextWindow) return;
   bc.lastModel = model;
+  bc.lastContextWindow = windowField.contextWindow;
   bc.lastThinkingLevel = thinkingLevel;
   if (model) {
     bc.connection.send({
       type: "model_update",
       sessionId: bc.sessionId,
       model,
+      ...windowField,
       thinkingLevel,
     });
   }

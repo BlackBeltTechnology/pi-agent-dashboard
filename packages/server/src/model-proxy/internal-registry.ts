@@ -64,6 +64,12 @@ export interface CustomModelEntry {
   api?: string;
   baseUrl?: string;
   contextWindow?: number;
+  /**
+   * True when `contextWindow` was SYNTHESIZED (a floor/default, not a configured or
+   * advertised value). Internal: never projected to `/api/models`. A defaulted window
+   * never feeds a session's context window. See change: authoritative-context-window (D5).
+   */
+  contextWindowDefaulted?: boolean;
   maxTokens?: number;
   reasoning?: boolean;
   /** Native per-model thinking-level override table (pi 0.72+). See change: honor-native-models-json-metadata. */
@@ -629,6 +635,14 @@ export class InternalRegistry implements PackageProviderRegistry {
         input: caps?.input ?? routing?.input ?? ["text"],
         cost: caps?.cost ?? routing?.cost ?? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
         contextWindow: caps?.contextWindow ?? routing?.contextWindow ?? 128000,
+        // Per field: native value → not defaulted; else the discovery entry's own marker;
+        // else this 128000 is synthesized. See change: authoritative-context-window (D5).
+        contextWindowDefaulted:
+          caps?.contextWindow != null
+            ? false
+            : routing?.contextWindow != null
+              ? (routing.contextWindowDefaulted ?? false)
+              : true,
         maxTokens: caps?.maxTokens ?? routing?.maxTokens ?? 8192,
         // oauthCompatible is a ROUTING field: from discovery when the model was
         // discovered, else the native-only entry's own value (default true).
