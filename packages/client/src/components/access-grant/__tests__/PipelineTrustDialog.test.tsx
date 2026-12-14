@@ -294,6 +294,20 @@ describe("folder row line (4.2)", () => {
     expect(screen.getByTestId("row").textContent).toBe("");
   });
 
+  it("keeps the dialog open when the server's ok reply to an open arrives after its request", async () => {
+    stubStatus(status({}));
+    const c = makeClient();
+    render(<PipelineTrustHost store={c.store} />);
+    renderRow(c);
+    fireEvent.click(await screen.findByTestId("pipeline-review-/w/app"));
+    const [opened] = c.sent;
+    if (opened.type !== "pipeline_trust_open") throw new Error("expected pipeline_trust_open");
+    // Server order: the request frame, then the reply that echoes the open (clientRequestId AND the request id).
+    c.deliver(request());
+    c.deliver({ type: "pipeline_trust_reply", clientRequestId: opened.clientRequestId, id: "X", ok: true });
+    expect(screen.getByTestId("pipeline-trust-dialog")).toBeTruthy();
+  });
+
   it("names a refused open next to the row", async () => {
     stubStatus(status({}));
     const c = makeClient();

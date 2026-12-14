@@ -85,7 +85,9 @@ export class PipelineTrustStore {
     if (clientRequestId !== undefined && !ok) {
       this.set({ openRefusals: { ...this.snapshot.openRefusals, [clientRequestId]: code } });
     }
-    if (id === undefined) return;
+    // An ok reply to an OPEN echoes the new request's id after its `pipeline_trust_request` frame: the
+    // request must stay queued (its dialog is what the open asked for). Only a RESPONSE reply settles it.
+    if (id === undefined || clientRequestId !== undefined) return;
     if (ok) {
       this.set({ queue: this.snapshot.queue.filter((r) => r.id !== id), refusals: without(this.snapshot.refusals, id) });
     } else if (this.snapshot.queue.some((r) => r.id === id)) {

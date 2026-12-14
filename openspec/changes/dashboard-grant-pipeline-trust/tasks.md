@@ -64,7 +64,7 @@
 - [x] 4.4 Test (L1 remapped as 4.3, `PipelineTrustDialog.test.tsx`, exemplar `ProvisionPromptDialog.test.tsx`; seam: client RTL): `nativeOnly: true` · render · no input, no Trust, "Approve in the desktop app" (test-plan #F2)
 - [x] 4.5 Test (L1 remapped as 4.3, `PipelineTrustDialog.test.tsx`, exemplar `ProvisionPromptDialog.test.tsx`; seam: client RTL): replies `hash_mismatch` / `expired` / `phrase` / `native_only` · receive · matching notice; mismatch offers Copy `openspec-pipeline trust --grant` (test-plan #F3)
 - [x] 4.6 Test (L1 remapped as 4.3, `PipelineTrustDialog.test.tsx`, exemplar `ProvisionPromptDialog.test.tsx`; seam: client RTL): dialog for id X · `pipeline_trust_state approved` · dialog closes, folder row refetched trusted (test-plan #F4)
-- [ ] 4.7 Test (L3, `tests/e2e/pipeline-trust-settings.spec.ts`, exemplar `tests/e2e/folder-settings-addon-pages.spec.ts`; seam: client surface via harness): two folders, untrusted and trusted config · open Settings → OpenSpec · only the untrusted row shows the line; Review & trust opens the dialog (test-plan #F6)
+- [x] 4.7 Test (L3, `tests/e2e/pipeline-trust-settings.spec.ts`, exemplar `tests/e2e/folder-settings-addon-pages.spec.ts`; seam: client surface via harness): two folders, untrusted and trusted config · open Settings → OpenSpec · only the untrusted row shows the line; Review & trust opens the dialog (test-plan #F6)
 - [ ] 4.8 Manual: web dialog in dark and light themes and at phone width; long lines wrap, nothing clipped (test-plan: manual-only, #F8)
 
 ## 5. Electron

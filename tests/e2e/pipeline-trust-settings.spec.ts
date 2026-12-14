@@ -32,10 +32,14 @@ function inContainer(cmd: string): void {
   execFileSync("docker", ["exec", resolveContainer(), "sh", "-c", cmd], { encoding: "utf8" });
 }
 
-/** A git folder whose pipeline config differs per folder and per run (unique hash). */
+/**
+ * A git folder whose pipeline config differs per folder and per run (unique hash). The empty `openspec/`
+ * dir makes the folder OpenSpec-initialized: update-status (the Folders list source) excludes any directory
+ * without `<cwd>/openspec/`.
+ */
 function seedFolder(dir: string, token: string): void {
   const config = JSON.stringify({ version: 1, verify: { test: `echo ${token}` } });
-  inContainer(`rm -rf ${dir} && mkdir -p ${dir}/.pi && git init -q ${dir} && printf '%s' '${config}' > ${dir}/.pi/openspec-pipeline.json`);
+  inContainer(`rm -rf ${dir} && mkdir -p ${dir}/.pi ${dir}/openspec && git init -q ${dir} && printf '%s' '${config}' > ${dir}/.pi/openspec-pipeline.json`);
 }
 
 test.describe("Settings › OpenSpec — pipeline trust per folder", () => {
