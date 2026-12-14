@@ -104,6 +104,10 @@ export interface SessionMeta {
   cost?: number;
   contextTokens?: number;
   contextWindow?: number;
+  /** Tier that produced `contextWindow`. Absent on legacy meta (ranks as registry). */
+  contextWindowSource?: "bridge" | "registry" | "heuristic";
+  /** Model `contextWindow` applies to. Absent on legacy meta (bound to `model` on load). */
+  contextWindowModel?: string;
 
   /**
    * Base ref used to create this session's git worktree. Set ONLY when

@@ -553,3 +553,66 @@ describe("provider change pump (test-plan #E33)", () => {
     vi.useRealTimers();
   });
 });
+
+// ── authoritative-context-window: the bridge reports pi's real window ──
+
+describe("bridge reports the model's context window", () => {
+  const withWindow = (id: string, contextWindow: number | undefined) => ({
+    model: { provider: "anthropic", id },
+    getContextUsage: () => (contextWindow === undefined ? undefined : { contextWindow }),
+    sessionManager: {
+      getSessionFile: () => "/path/to/session.json",
+      getSessionDir: () => "/path/to/session",
+      getBranch: () => [],
+      getEntries: () => [],
+    },
+  });
+
+  it("E2: sendStateSync's session_register carries model and contextWindow", () => {
+    const bc = createMockBridgeContext({ cachedCtx: withWindow("claude-opus-4", 1_000_000) } as any);
+    sendStateSync(bc);
+    const reg = (bc as any)._sent.find((m: any) => m.type === "session_register");
+    expect(reg.model).toBe("anthropic/claude-opus-4");
+    expect(reg.contextWindow).toBe(1_000_000);
+    expect(bc.lastContextWindow).toBe(1_000_000);
+  });
+
+  it("E2: the key is absent when there is no valid window", () => {
+    const bc = createMockBridgeContext({ cachedCtx: withWindow("claude-opus-4", undefined) } as any);
+    sendStateSync(bc);
+    const reg = (bc as any)._sent.find((m: any) => m.type === "session_register");
+    expect(reg.model).toBe("anthropic/claude-opus-4");
+    expect("contextWindow" in reg).toBe(false);
+  });
+
+  it("E5: handleSessionChange pairs the INCOMING ctx's model with its own window", () => {
+    const bc = createMockBridgeContext({ cachedCtx: withWindow("m1", 200_000) } as any);
+    const incoming = {
+      ...withWindow("m2", 1_000_000),
+      cwd: "/proj",
+      sessionManager: { getSessionId: () => "s2", getSessionFile: () => "/f", getSessionDir: () => "/d", getBranch: () => [], getEntries: () => [] },
+    };
+    handleSessionChange(bc, incoming as any);
+    const reg = (bc as any)._sent.find((m: any) => m.type === "session_register");
+    expect(reg.model).toBe("anthropic/m2");
+    expect(reg.contextWindow).toBe(1_000_000);
+    expect(bc.lastContextWindow).toBe(1_000_000);
+  });
+
+  it("E4: replaySessionEntries passes the resolved window so stats_update never carries the 200k heuristic", () => {
+    const assistant = (id: string, totalTokens: number) => ({
+      type: "message",
+      id,
+      timestamp: "2026-10-13T10:00:01.000Z",
+      message: { role: "assistant", content: [{ type: "text", text: "hi" }], usage: { input: 10, output: 5, totalTokens, cost: { total: 0.01 } } },
+    });
+    const branch = [assistant("a1", 50_000), assistant("a2", 60_000)];
+    const bc = createMockBridgeContext({
+      cachedCtx: { ...withWindow("claude-opus-4", 1_000_000), sessionManager: { getBranch: () => branch } },
+    } as any);
+    replaySessionEntries(bc);
+    const stats = (bc as any)._sent.filter((m: any) => m.type === "event_forward" && m.event.eventType === "stats_update");
+    expect(stats).toHaveLength(2);
+    for (const s of stats) expect(s.event.data.contextUsage.contextWindow).toBe(1_000_000);
+  });
+});

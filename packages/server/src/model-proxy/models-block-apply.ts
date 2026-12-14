@@ -189,6 +189,8 @@ function applyModelOverride(model: Rec, o: Rec): Rec {
       : model.cost,
     promptCache: o.promptCache ? { ...model.promptCache, ...o.promptCache } : model.promptCache,
     contextWindow: o.contextWindow ?? model.contextWindow,
+    // A configured window clears the synthesis marker. See change: authoritative-context-window (D5).
+    ...(o.contextWindow !== undefined ? { contextWindowDefaulted: false } : {}),
     maxTokens: o.maxTokens ?? model.maxTokens,
     samplingParams: o.samplingParams ? { ...model.samplingParams, ...o.samplingParams } : model.samplingParams,
     samplingParamsByThinkingLevel: mergeSamplingByLevel(model.samplingParamsByThinkingLevel, o.samplingParamsByThinkingLevel),
@@ -223,6 +225,8 @@ function modelFromJson(providerId: string, def: Rec, block: Rec, defaults: Rec |
     cost: def.cost ?? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
     promptCache: def.promptCache,
     contextWindow: def.contextWindow ?? 128000,
+    // Marks a SYNTHESIZED window (never a fact). See change: authoritative-context-window (D5).
+    contextWindowDefaulted: def.contextWindow === undefined,
     maxTokens: def.maxTokens ?? 16384,
     samplingParams: def.samplingParams,
     samplingParamsByThinkingLevel: def.samplingParamsByThinkingLevel,

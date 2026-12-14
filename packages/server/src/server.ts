@@ -408,6 +408,7 @@ import { servicesPaths } from "./services/paths.js";
 import { registerServiceRoutes } from "./services/routes.js";
 import { ServiceManager } from "./services/service-manager.js";
 import { createArchiveSweeper } from "./session/archive-sweeper.js";
+import { startContextWindowSettlePass } from "./session/context-window-settle.js";
 import { CustomEventGroupMatcher } from "./session/custom-event-group-matcher.js";
 import { CustomEventGroupResolver } from "./session/custom-event-group-resolver.js";
 import { deriveEndedAt } from "./session/derive-ended-at.js";
@@ -948,6 +949,9 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
   // Latched at the top of `stop()`: the plugin spawn hook refuses a launch that resumes after it
   // (its child would escape the shutdown sweeps). See change: add-plugin-spawn-worktree.
   let serverStopping = false;
+  // Cancels the deferred registry build + the settle-pass subscription (set in `_startCore`).
+  // See change: authoritative-context-window.
+  let stopContextWindowSettlePass: (() => void) | undefined;
 
   // Restore sessions from per-session .meta.json files (scans ~/.pi/agent/sessions/)
   const scanStartedAt = Date.now();
@@ -5704,6 +5708,14 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
           },
         );
 
+      // Upgrade lower-tier context windows once the model registry settles, and build
+      // the registry in the background so that happens without a UI open. A failed
+      // build is logged and never fatal. See change: authoritative-context-window (D4).
+      stopContextWindowSettlePass = startContextWindowSettlePass({
+        sessionManager,
+        broadcastSessionUpdated: (id, updates) => browserGateway.broadcastSessionUpdated(id, updates),
+      });
+
       // Auto-register plugin bridge entries
       const discoveredPlugins = discoverPlugins();
       // A fixture bridge left in settings.json by an earlier opt-in run must
@@ -5890,6 +5902,7 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
     // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: legacy server wiring, grandfathered; decompose in a dedicated refactor, not piecemeal
     async stop(opts: { exitIntent?: ExitIntent } = {}) {
       serverStopping = true;
+      stopContextWindowSettlePass?.();
       // Committal: refuse new credential work (an OAuth refresh spends a
       // single-use token) while teardown runs; waited for below.
       // See change: settle-server-credential-writes-on-exit.

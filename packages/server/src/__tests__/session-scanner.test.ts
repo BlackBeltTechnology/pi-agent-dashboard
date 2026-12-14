@@ -8,6 +8,13 @@ import { _resetBootStateForTests, readServiceArchiveBackfillAt } from "../persis
 import { bootScanAllSessions, scanAllSessions } from "../session/session-scanner.js";
 import { extractSessionStats } from "../session/session-stats-reader.js";
 
+// Settled-registry windows for the window-tier tests (null = unsettled, the default).
+const settledWindows = vi.hoisted(() => ({ map: null as Map<string, { contextWindow: number; defaulted: boolean }> | null }));
+vi.mock("../model-proxy/settled-model-windows.js", () => ({
+  getSettledModelWindows: () => settledWindows.map,
+  setSettledModelWindows: () => {},
+}));
+
 // Mock extractSessionStats to avoid needing real JSONL content with usage data
 vi.mock("../session/session-stats-reader.js", () => ({
   extractSessionStats: vi.fn(() => ({
@@ -266,6 +273,69 @@ describe("session-scanner", () => {
     // Mock returns model=anthropic/claude-..., contextWindow=200000 → adopt it
     expect(result.sessions[0].model).toBe("anthropic/claude-sonnet-4-20250514");
     expect(result.sessions[0].contextWindow).toBe(200_000);
+  });
+
+  describe("context window tiers (authoritative-context-window)", () => {
+    // The mocked extractSessionStats reports this model (and the heuristic 200k).
+    const M = "anthropic/claude-sonnet-4-20250514";
+    const setup = (id: string, meta?: Record<string, unknown>) => {
+      const dir = createSessionDir("--test-cwd--");
+      const sf = createJsonl(dir, `2026-03-30T21-39-43-034Z_${id}.jsonl`, { id, cwd: "/w" });
+      if (meta) writeSessionMeta(sf, { cwd: "/w", cachedAt: 1000, ...meta } as any); // stale → re-extract
+      fs.utimesSync(sf, new Date(), new Date());
+      return sf;
+    };
+    afterEach(() => {
+      settledWindows.map = null;
+    });
+
+    it("E20: a stale re-extract preserves a bridge window of the same model", () => {
+      const sf = setup("e20", { model: M, contextWindow: 1_000_000, contextWindowSource: "bridge", contextWindowModel: M });
+      const result = scanAllSessions(tmpDir);
+      expect(result.sessions[0]).toMatchObject({ contextWindow: 1_000_000, contextWindowSource: "bridge", contextWindowModel: M });
+      expect(JSON.parse(fs.readFileSync(metaPath(sf), "utf-8")).contextWindow).toBe(1_000_000);
+    });
+
+    it("E21: a legacy untagged value survives an unsettled re-extract and is bound to its model", () => {
+      const sf = setup("e21", { model: M, contextWindow: 1_000_000 });
+      const result = scanAllSessions(tmpDir);
+      expect(result.sessions[0]).toMatchObject({ contextWindow: 1_000_000, contextWindowModel: M });
+      expect(JSON.parse(fs.readFileSync(metaPath(sf), "utf-8")).contextWindowModel).toBe(M);
+    });
+
+    it("E22: a model change adopts the inferred window for the new model", () => {
+      setup("e22", { model: "openai/gpt-4o", contextWindow: 128_000, contextWindowSource: "bridge", contextWindowModel: "openai/gpt-4o" });
+      const result = scanAllSessions(tmpDir);
+      expect(result.sessions[0]).toMatchObject({
+        model: M, contextWindow: 200_000, contextWindowSource: "heuristic", contextWindowModel: M,
+      });
+    });
+
+    it("E23: a first extract uses the settled registry when it knows the model, else the heuristic", () => {
+      settledWindows.map = new Map([[M, { contextWindow: 1_000_000, defaulted: false }]]);
+      setup("e23a");
+      expect(scanAllSessions(tmpDir).sessions[0]).toMatchObject({ contextWindow: 1_000_000, contextWindowSource: "registry" });
+
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+      fs.mkdirSync(tmpDir, { recursive: true });
+      settledWindows.map = null;
+      setup("e23b");
+      expect(scanAllSessions(tmpDir).sessions[0]).toMatchObject({ contextWindow: 200_000, contextWindowSource: "heuristic" });
+    });
+
+    it("E24: a heuristic-marked value is upgraded to the settled registry window", () => {
+      settledWindows.map = new Map([[M, { contextWindow: 1_000_000, defaulted: false }]]);
+      setup("e24", { model: M, contextWindow: 200_000, contextWindowSource: "heuristic", contextWindowModel: M });
+      expect(scanAllSessions(tmpDir).sessions[0]).toMatchObject({ contextWindow: 1_000_000, contextWindowSource: "registry" });
+    });
+
+    it("a cache-fresh sidecar is also upgraded in memory when the registry has settled", () => {
+      settledWindows.map = new Map([[M, { contextWindow: 1_000_000, defaulted: false }]]);
+      const dir = createSessionDir("--test-cwd--");
+      const sf = createJsonl(dir, "2026-03-30T21-39-43-034Z_fresh.jsonl", { id: "fresh", cwd: "/w" });
+      writeSessionMeta(sf, { cwd: "/w", model: M, contextWindow: 200_000, contextWindowSource: "heuristic", contextWindowModel: M, statsExtractorVersion: STATS_EXTRACTOR_VERSION, cachedAt: Date.now() + 10_000 } as any);
+      expect(scanAllSessions(tmpDir).sessions[0]).toMatchObject({ contextWindow: 1_000_000, contextWindowSource: "registry" });
+    });
   });
 
   it("reconstructs gitWorktree from persisted mainPath + name", () => {

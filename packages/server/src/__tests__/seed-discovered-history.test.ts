@@ -8,8 +8,16 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { metaPath } from "@blackbelt-technology/pi-dashboard-shared/session-meta.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { metaPath, writeSessionMeta } from "@blackbelt-technology/pi-dashboard-shared/session-meta.js";
+import { createSessionArchive } from "../session/session-archive.js";
+// Settled-registry windows (null = unsettled).
+const settledWindows = vi.hoisted(() => ({ map: null as Map<string, { contextWindow: number; defaulted: boolean }> | null }));
+vi.mock("../model-proxy/settled-model-windows.js", () => ({
+  getSettledModelWindows: () => settledWindows.map,
+  setSettledModelWindows: () => {},
+}));
+
 import { createMemorySessionManager } from "../session/memory-session-manager.js";
 import { seedDiscoveredHistory } from "../session/seed-discovered-history.js";
 import type { DiscoveredSession } from "../session/session-discovery.js";
@@ -77,5 +85,56 @@ describe("seedDiscoveredHistory — guard decision table (E3)", () => {
 
     expect(seedDiscoveredHistory([d], { sessionManager, sessionArchive: undefined })).toEqual([]);
     expect(sessionManager.get("d")).toBeUndefined();
+  });
+});
+
+describe("sessions loaded after the registry settled are resolved on load (X4)", () => {
+  const M = "anthropic/claude-opus-4";
+  let dir: string;
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "seed-window-"));
+    settledWindows.map = new Map([[M, { contextWindow: 1_000_000, defaulted: false }]]);
+  });
+  afterEach(() => {
+    settledWindows.map = null;
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("unarchive of a heuristic-200k meta and a seeded discovered history both hold 1M source registry immediately", () => {
+    const sessionManager = createMemorySessionManager();
+    const archive = createSessionArchive({
+      sessionManager,
+      metaPersistence: { flush: () => {} },
+      getPinnedDirs: () => [],
+      platform: "linux",
+      now: () => 5000,
+      deleteEvents: () => {},
+    });
+
+    // Archived row with a sidecar carrying the heuristic window written before the registry settled.
+    const archivedFile = path.join(dir, "2026-01-01T00-00-00-000Z_arch.jsonl");
+    fs.writeFileSync(archivedFile, `${JSON.stringify({ type: "session", id: "arch", cwd: "/w" })}\n`);
+    writeSessionMeta(archivedFile, {
+      cwd: "/w", model: M, status: "ended", startedAt: 1000, endedAt: 2000, archived: true, archivedAt: 3000,
+      contextWindow: 200_000, contextWindowSource: "heuristic", contextWindowModel: M,
+    } as any);
+    archive.seed([{ id: "arch", cwd: "/w", groupPath: "/w", endedAt: 2000, archivedAt: 3000, sessionFile: archivedFile }]);
+    expect(archive.unarchiveSession("arch").ok).toBe(true);
+    expect(sessionManager.get("arch")).toMatchObject({ contextWindow: 1_000_000, contextWindowSource: "registry", contextWindowModel: M });
+
+    // Seeded discovered history whose transcript's model is M.
+    const histFile = path.join(dir, "2026-01-01T00-00-00-000Z_hist.jsonl");
+    fs.writeFileSync(
+      histFile,
+      `${[
+        JSON.stringify({ type: "session", id: "hist", cwd: "/w" }),
+        JSON.stringify({ type: "model_change", provider: "anthropic", modelId: "claude-opus-4" }),
+      ].join("\n")}\n`,
+    );
+    const [seeded] = seedDiscoveredHistory(
+      [{ id: "hist", cwd: "/w", startedAt: 1000, modifiedAt: 2000, sessionFile: histFile, sessionDir: dir }],
+      { sessionManager, sessionArchive: { has: () => false } },
+    );
+    expect(seeded).toMatchObject({ model: M, contextWindow: 1_000_000, contextWindowSource: "registry", contextWindowModel: M });
   });
 });

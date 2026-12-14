@@ -20,6 +20,7 @@ import {
   literalConfigValue,
 } from "../internal-registry.js";
 import type { RuntimeProviderConfig } from "../server-model-runtime.js";
+import { getSettledModelWindows } from "../settled-model-windows.js";
 
 interface Call {
   op: "register" | "unregister";
@@ -375,6 +376,91 @@ describe("only runtime options reach streamSimple (CodeRabbit)", () => {
     } finally {
       _setRuntimeModuleLoaderForTests(null);
       singleton.disposeModelRegistry();
+    }
+  });
+});
+
+// ── authoritative-context-window: the registry's settle hook (D4) ──
+describe("onRegistrySettled / settled snapshot", () => {
+  const model = {
+    id: "claude-x", name: "x", provider: "anthropic", api: "anthropic-messages", baseUrl: "https://a",
+    reasoning: false, input: ["text"], cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+    contextWindow: 1_000_000, maxTokens: 8192,
+  };
+  const runtime = () => ({
+    getProviders: () => [{ id: "anthropic" }],
+    getModels: (p?: string) => (!p || p === "anthropic" ? [model] : []),
+    getProvider: () => ({ id: "anthropic" }),
+    getAuth: vi.fn(async () => ({ auth: { apiKey: "k" } })),
+    streamSimple: vi.fn(() => (async function* () {})()),
+    registerProvider: vi.fn(),
+    unregisterProvider: vi.fn(),
+    checkAuth: vi.fn(async () => undefined),
+  });
+  const tick = () => new Promise((r) => setTimeout(r, 15));
+
+  async function setup() {
+    const singleton = await import("../registry-singleton.js");
+    const { _setRuntimeModuleLoaderForTests } = await import("../server-model-runtime.js");
+    _setRuntimeModuleLoaderForTests(async () => ({ ModelRuntime: { create: async () => runtime() } }));
+    singleton.disposeModelRegistry();
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    // Discovery stays pending until released: the registry is built but not settled.
+    vi.spyOn(InternalRegistry.prototype, "discover").mockImplementation(async () => { await gate; });
+    return { singleton, release, done: () => { _setRuntimeModuleLoaderForTests(null); singleton.disposeModelRegistry(); } };
+  }
+
+  it("X2: reconcilePackageProviders resolving early publishes no snapshot and fires no callback until idle", async () => {
+    const { singleton, release, done } = await setup();
+    try {
+      const cb = vi.fn();
+      singleton.onRegistrySettled(cb);
+      await singleton.getModelRegistry();
+      await singleton.reconcilePackageProviders(); // resolves while discovery is pending
+      await tick();
+      expect(getSettledModelWindows()).toBeNull();
+      expect(cb).not.toHaveBeenCalled();
+
+      release();
+      await tick();
+      expect(cb).toHaveBeenCalledTimes(1);
+      expect(getSettledModelWindows()?.get("anthropic/claude-x")).toEqual({ contextWindow: 1_000_000, defaulted: false });
+    } finally {
+      done();
+    }
+  });
+
+  it("X3: dispose while a settle is pending → the listener is never invoked and no snapshot appears", async () => {
+    const { singleton, release, done } = await setup();
+    try {
+      const cb = vi.fn();
+      singleton.onRegistrySettled(cb);
+      await singleton.getModelRegistry();
+      singleton.disposeModelRegistry();
+      release();
+      await tick();
+      expect(cb).not.toHaveBeenCalled();
+      expect(getSettledModelWindows()).toBeNull();
+    } finally {
+      done();
+    }
+  });
+
+  it("a refresh re-settles: the callback fires again with a fresh snapshot", async () => {
+    const { singleton, release, done } = await setup();
+    try {
+      release();
+      const cb = vi.fn();
+      await singleton.getModelRegistry();
+      await singleton.registryIdle();
+      await tick();
+      singleton.onRegistrySettled(cb);
+      await singleton.refreshModelRegistry();
+      await tick();
+      expect(cb).toHaveBeenCalledTimes(1);
+    } finally {
+      done();
     }
   });
 });

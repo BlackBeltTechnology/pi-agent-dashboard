@@ -162,6 +162,34 @@ describe("hybrid apply — fake runtime", () => {
     expect(byId.get("added")).toMatchObject({ baseUrl: "https://own/v1" });
   });
 
+  it("E9: a synthesized window carries contextWindowDefaulted; a configured one clears it", async () => {
+    const state = {
+      blocks: {
+        // models[] entry without a window → synthesized 128000; one with a window is a fact.
+        "corp-llm": {
+          baseUrl: "https://corp/v1", api: "openai-completions", apiKey: "k",
+          models: [{ id: "no-window" }, { id: "has-window", contextWindow: 64000 }],
+        },
+        // built-in model whose window an override supplies.
+        openai: { modelOverrides: { "gpt-x": { contextWindow: 300000 } } },
+      } as Record<string, ProviderBlock>,
+      auth: {},
+    };
+    const { registry } = makeRegistry(state);
+    // Discovery (injected) of a custom provider with no advertised window: the floor is marked by discovery.
+    (registry as any).deps.discoverCustomProviders = async () => [
+      { id: "disc", provider: "proxy", api: "anthropic-messages", baseUrl: "https://p/v1", contextWindow: 200000, contextWindowDefaulted: true, metadataSource: "fallback" },
+      { id: "disc-adv", provider: "proxy", api: "anthropic-messages", baseUrl: "https://p/v1", contextWindow: 1000000, contextWindowDefaulted: false, metadataSource: "endpoint" },
+    ];
+    await registry.refresh();
+    const byKey = new Map(registry.getAll().map((m) => [`${m.provider}/${m.id}`, m]));
+    expect(byKey.get("corp-llm/no-window")).toMatchObject({ contextWindow: 128000, contextWindowDefaulted: true });
+    expect(byKey.get("corp-llm/has-window")).toMatchObject({ contextWindow: 64000, contextWindowDefaulted: false });
+    expect(byKey.get("openai/gpt-x")).toMatchObject({ contextWindow: 300000, contextWindowDefaulted: false });
+    expect(byKey.get("proxy/disc")).toMatchObject({ contextWindow: 200000, contextWindowDefaulted: true });
+    expect(byKey.get("proxy/disc-adv")).toMatchObject({ contextWindow: 1000000, contextWindowDefaulted: false });
+  });
+
   it("E09: a Radius block keeps the built-in endpoint; GET /api/models holds no headers or apiKey", async () => {
     const { registry, calls } = makeRegistry({
       blocks: { openai: { baseUrl: "https://radius.example/v1", oauth: "radius", headers: { "X-Proxy-Token": "secret" }, apiKey: "sk-secret-block" } },
@@ -304,7 +332,8 @@ describe("hybrid apply — real pi runtime", () => {
       await registry.refresh();
 
       const strip = (m: any) => {
-        const { oauthCompatible: _o, headers: _h, ...rest } = m;
+        // `contextWindowDefaulted` is a dashboard-internal marker pi does not have.
+        const { oauthCompatible: _o, headers: _h, contextWindowDefaulted: _d, ...rest } = m;
         return JSON.parse(JSON.stringify(rest));
       };
       const piModels: any[] = piRuntime.getModels("openai");
