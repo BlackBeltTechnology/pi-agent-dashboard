@@ -9,7 +9,7 @@ TBD - created by archiving change add-plugin-capability-routes. Update Purpose a
 `ServerPluginContext` SHALL offer `registerCapabilityRoute({ prefix, verify })`, returning an unregister handle.
 - The prefix SHALL start literally with `/api/plugins/<pluginId>/` of the registering plugin and end with `/`, with every segment matching `[a-z0-9-]+`.
 - A plugin id not matching `^[a-z0-9-]+$`, a foreign prefix, or a prefix nested in or containing an already registered prefix SHALL throw at registration.
-- Registration SHALL take effect only for a **trusted** plugin: its package directory name is in `packages/server/package.json#piDashboard.bundledPlugins`, or its manifest id is in config `auth.capabilityRoutePlugins`. Any other plugin SHALL receive an inert handle and one warning. Manifest `priority` SHALL NOT confer this trust. A config whose `auth` holds only `capabilityRoutePlugins` SHALL keep that list.
+- Registration SHALL take effect only for a **trusted** plugin: its package directory name is in `packages/server/package.json#piDashboard.bundledPlugins`, or its manifest id is in config `auth.capabilityRoutePlugins` or `auth.trustedPlugins` (the same decision `serveApp` uses). Any other plugin SHALL receive an inert handle and one warning. Manifest `priority` SHALL NOT confer this trust. A config whose `auth` holds only `capabilityRoutePlugins` SHALL keep that list.
 - Registrations SHALL be tracked per plugin and removed on disable, teardown or failed activation. A later activation MAY register again.
 
 #### Scenario: Foreign namespace refused
@@ -25,7 +25,7 @@ TBD - created by archiving change add-plugin-capability-routes. Update Purpose a
 - **THEN** the second registration throws
 
 #### Scenario: Priority does not confer trust
-- **WHEN** a plugin not in `bundledPlugins` or `auth.capabilityRoutePlugins` declares `priority: 1` and registers a prefix
+- **WHEN** a plugin not in `bundledPlugins`, `auth.capabilityRoutePlugins` or `auth.trustedPlugins` declares `priority: 1` and registers a prefix
 - **THEN** it receives an inert handle and an anonymous GET under that prefix is denied
 
 #### Scenario: Disable removes the prefix

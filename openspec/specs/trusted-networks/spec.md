@@ -535,7 +535,7 @@ the SPA handler.
 
 #### Scenario: /apps mounts are enumerated, not ignored
 - **WHEN** the coverage test encounters a `/apps/*` route
-- **THEN** it SHALL pass only if the route was mounted through `serveApp`
+- **THEN** it SHALL pass only if the route was mounted through `serveApp`, or is one of the explicitly enumerated legacy static public exceptions (`/apps/team`, `/apps/team/*` and the listed `/apps/obs` routes accepted through `STATIC_PUBLIC`)
 
 ### Requirement: Model-proxy second port stays loopback-bound or guarded
 The optional model-proxy second-port Fastify instance SHALL bind to loopback
