@@ -270,7 +270,12 @@ describe("handleSubscribe — stale lastSeq detection", () => {
     const knownWindowFor = async (extra: Record<string, unknown>, events: unknown[] = []) => {
       const loadSessionEvents = vi.fn(async () => ({ success: true, events }));
       const ctx = createMockContext({ directoryService: { loadSessionEvents } as any });
+      // Install the registry snapshot only AFTER restore: restore() normalizes a loaded window
+      // with the same precedence, which would otherwise hide a regression in knownContextWindow.
+      const snapshot = settledWindows.map;
+      settledWindows.map = null;
       restoreEnded(ctx, extra);
+      settledWindows.map = snapshot;
       handleSubscribe({ type: "subscribe", sessionId: "s-w" }, new Set<string>(), ctx);
       await new Promise((r) => setTimeout(r, 20));
       return { arg: (loadSessionEvents.mock.calls[0] as unknown[] | undefined)?.[2], ctx };

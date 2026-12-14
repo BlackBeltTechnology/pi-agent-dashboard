@@ -638,9 +638,9 @@ export class InternalRegistry implements PackageProviderRegistry {
         // Per field: native value → not defaulted; else the discovery entry's own marker;
         // else this 128000 is synthesized. See change: authoritative-context-window (D5).
         contextWindowDefaulted:
-          caps?.contextWindow !== undefined
+          caps?.contextWindow != null
             ? false
-            : routing?.contextWindow !== undefined
+            : routing?.contextWindow != null
               ? (routing.contextWindowDefaulted ?? false)
               : true,
         maxTokens: caps?.maxTokens ?? routing?.maxTokens ?? 8192,

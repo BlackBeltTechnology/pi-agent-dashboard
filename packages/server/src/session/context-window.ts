@@ -61,9 +61,9 @@ export function resolveFallback(model: string | undefined): WindowCandidate | un
 
 const RANK: Record<ContextWindowSource, number> = { bridge: 3, registry: 2, heuristic: 1 };
 
-/** Rank of a stored value's tier; an untagged (legacy) value ranks as registry. */
+/** Rank of a stored value's tier; an untagged or unsupported (hand-edited sidecar) source ranks as registry. */
 function sourceRank(source: ContextWindowSource | undefined): number {
-  return source ? RANK[source] : RANK.registry;
+  return (source && RANK[source]) || RANK.registry;
 }
 
 /**

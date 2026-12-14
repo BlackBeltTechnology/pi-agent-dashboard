@@ -97,6 +97,14 @@ describe("decideContextWindow (E7)", () => {
       contextWindowSource: "registry",
     });
   });
+
+  it("an unsupported persisted source (hand-edited sidecar) ranks as registry, so valid reports still apply", () => {
+    const bogus = { contextWindow: 1_000_000, contextWindowSource: "bogus" as any, contextWindowModel: M };
+    expect(decideContextWindow(bogus, candidates["registry 500k"], M)).toMatchObject({ contextWindow: 500_000 });
+    expect(decideContextWindow(bogus, { contextWindow: 500_000, contextWindowSource: "bridge" }, M)).toMatchObject({
+      contextWindowSource: "bridge",
+    });
+  });
 });
 
 describe("registryWindow / resolveFallback (E8)", () => {
