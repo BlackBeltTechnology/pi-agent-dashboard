@@ -5,11 +5,12 @@
  */
 import { MobileProvider } from "@blackbelt-technology/pi-dashboard-client-utils/useMobile";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { Router } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
 import { QuestionStackStore } from "../../../lib/questions/question-store.js";
 import { QuestionStack } from "../QuestionStack.js";
+import { warmQuestionPanel } from "./panel-warmup.js";
 import { detail, row, rows, session } from "./question-fixtures.js";
 
 function mockMedia(mobile: boolean) {
@@ -28,6 +29,8 @@ function mockMedia(mobile: boolean) {
 }
 
 let store: QuestionStackStore;
+beforeAll(warmQuestionPanel);
+
 beforeEach(() => {
   store = new QuestionStackStore();
   vi.stubGlobal("fetch", async () => ({ ok: true, status: 200, json: async () => ({ success: true, data: detail({ id: "q1" }) }) }));

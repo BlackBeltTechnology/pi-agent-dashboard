@@ -2988,7 +2988,7 @@ export function SessionList({ sessions, selectedId, onSelect: onSelectProp, reve
           {/* Status group: wraps under the left group instead of clipping. */}
           <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1">
             {/* Open-questions pill + panel; absent at 0. See change: add-pending-question-stack. */}
-            <QuestionStack sessions={sessions} onOpenSession={openQuestionSession} />
+            <QuestionStack sessions={sessions} onOpenSession={openQuestionSession} retrySessionIds={retrySessionIds} />
             {headerExtra}
             <button
               onClick={() => navigate("/settings")}

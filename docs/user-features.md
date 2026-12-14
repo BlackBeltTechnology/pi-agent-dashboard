@@ -14,6 +14,7 @@ Rendered end-user guide: https://pi-dashboard.dev/docs/ (source `packages/docs-s
 - Stop a runaway agent: soft abort → force kill, session preserved for resume
 - Rename sessions, auto-naming, tags, hide/show cards, drag-to-reorder, search & filter
 - "Needs you" rollup — see at a glance which sessions are waiting on your answer
+- Notification center: "Needs you" (open questions) and "To review" (finished, crashed or prompt-closed sessions you have not opened, with age; opening the session clears it). Split pill shows both counts
 
 ## Chat experience
 

@@ -485,3 +485,46 @@ describe("registry debt teardown releases entries AND the timer (X2)", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 });
+
+// ── unread reason/time ride the reconcile frame (review-rows #E7) ─────────
+// See change: add-review-rows-to-question-stack.
+
+describe("shed session_updated reconciles unread + reason/time (review-rows E7)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout", "Date"] });
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("(a) an unread session's frame carries unread:true, unreadReason and unreadAt", () => {
+    const { gateway, manager } = buildDebtGateway(["s1"]);
+    const client = attachCapturedWs(gateway);
+    client.saturate();
+    manager.update("s1", { unread: true, unreadReason: "crash", unreadAt: 4242 });
+    gateway.broadcastSessionUpdated("s1", { unread: true, unreadReason: "crash", unreadAt: 4242 });
+    client.drain();
+    vi.advanceTimersByTime(250);
+
+    const delivered = client.statusFrames();
+    expect(delivered).toHaveLength(1);
+    expect(delivered[0].updates).toMatchObject({ unread: true, unreadReason: "crash", unreadAt: 4242 });
+  });
+
+  it("(b) a session with unread undefined reconciles to unread:false with no reason/time keys", () => {
+    const { gateway } = buildDebtGateway(["s1"]);
+    const client = attachCapturedWs(gateway);
+    client.saturate();
+    gateway.broadcastSessionUpdated("s1", { status: "idle" });
+    client.drain();
+    vi.advanceTimersByTime(250);
+
+    const delivered = client.statusFrames();
+    expect(delivered).toHaveLength(1);
+    expect(delivered[0].updates.unread).toBe(false);
+    expect("unreadReason" in delivered[0].updates).toBe(false);
+    expect("unreadAt" in delivered[0].updates).toBe(false);
+  });
+});

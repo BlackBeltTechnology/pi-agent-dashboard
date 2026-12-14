@@ -37,7 +37,7 @@ Files in this directory. One row per source file.
 | `config-snapshot.ts` | mtime-gated snapshot of `config.json`: `getConfigSnapshot`, `live*` accessors, `getResolvedPreviewOrigins()`… → see `config-snapshot.ts.AGENTS.md` |
 | `context-breakdown-relay.ts` | Context-breakdown relay. `createBreakdownRelay({sendToSubscribers})`: `set` (cache latest per session + fan out), `replayTo`, `get`, `forget`. Side map; never on `DashboardSession`, never in event store/snapshot/persistence. See change: add-context-breakdown-view. |
 | `directory-service.ts` | Server-side directory-scoped ops. Exports `createDirectoryService`, `DirectoryService` interface,… → see… → see `directory-service.ts.AGENTS.md` |
-| `event-wiring.ts` | Wires pi-gateway events → browser-gateway + session manager. Exports `wireEvents`, `EventWiringDeps`. → see `event-wiring.ts.AGENTS.md` |
+| `event-wiring.ts` | Wires pi-gateway events → browser-gateway + session manager. Exports `wireEvents`, `EventWiringDeps`. `stampUnreadIfTriggered` also stamps `unreadReason`+`unreadAt`. See change: add-review-rows-to-question-stack. → see `event-wiring.ts.AGENTS.md` |
 | `__tests__/config-put-pairing.test.ts` | `PUT /api/config` rejects a non-boolean `pairing.acceptLanRequests` with 400; boolean deep-merges. See change: add-lan-knock-pairing. |
 | `__tests__/pair-request-route.test.ts` | `POST /api/pair/request` L1 (#E2–#E23, #X1, #X2): public prefix, 415 on non-JSON, socket peer not `request.ip`, every refusal reason. See change: add-lan-knock-pairing. |
 | `__tests__/api-origin-gate.test.ts` | Mutating-REST Origin gate L1 (#E12-#E17, #X3). Drives the REAL `createMutationOriginGate` hook on stub routes… → see `__tests__/api-origin-gate.test.ts.AGENTS.md` |

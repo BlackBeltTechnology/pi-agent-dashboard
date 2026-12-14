@@ -40,11 +40,59 @@ describe("event-wiring → push fan-out", () => {
     event("s2", "agent_start");
     const broadcast = vi.spyOn(browserGateway, "broadcastSessionUpdated");
     event("s2", "agent_end"); // streaming → idle
+    // MODIFIED event-wiring scenario: no `unread` key (not an edge), but the
+    // reason/time refresh is broadcast. See change: add-review-rows-to-question-stack.
     const unreadBroadcasts = broadcast.mock.calls.filter((c) => (c[1] as any)?.unread !== undefined);
     expect(unreadBroadcasts).toHaveLength(0);
     expect(fanoutCalls).toHaveLength(1);
     expect(fanoutCalls[0][1].unreadEdge).toBe(false);
     expect(fanoutCalls[0][1].after.status).toBe("idle");
+  });
+
+  it("edge: one broadcast {unread, unreadReason:turn_end, unreadAt} and fanout unreadEdge:true (review-rows #E2)", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(1_765_533_600_000);
+    const { sessionManager, browserGateway, fanoutCalls, event, register } = makeRig();
+    register("a1");
+    event("a1", "agent_start");
+    const broadcast = vi.spyOn(browserGateway, "broadcastSessionUpdated");
+    event("a1", "agent_end"); // streaming → idle
+    expect(broadcast.mock.calls.filter((c) => c[0] === "a1" && (c[1] as any)?.unread !== undefined)).toHaveLength(1);
+    expect(broadcast).toHaveBeenCalledWith("a1", { unread: true, unreadReason: "turn_end", unreadAt: 1_765_533_600_000 });
+    expect(sessionManager.get("a1")).toMatchObject({ unread: true, unreadReason: "turn_end", unreadAt: 1_765_533_600_000 });
+    expect(fanoutCalls).toHaveLength(1);
+    expect(fanoutCalls[0][1].unreadEdge).toBe(true);
+  });
+
+  it("already-unread: next turn end refreshes reason/time with NO unread key (review-rows #E3)", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(1_000);
+    const { sessionManager, browserGateway, fanoutCalls, event, register } = makeRig();
+    register("a2");
+    sessionManager.update("a2", { unread: true, unreadReason: "input", unreadAt: 500 } as any);
+    event("a2", "agent_start");
+    vi.setSystemTime(9_000);
+    const broadcast = vi.spyOn(browserGateway, "broadcastSessionUpdated");
+    event("a2", "agent_end");
+    const calls = broadcast.mock.calls.filter((c) => c[0] === "a2" && (c[1] as any)?.unreadAt !== undefined);
+    expect(calls).toHaveLength(1);
+    expect(calls[0][1]).toEqual({ unreadReason: "turn_end", unreadAt: 9_000 });
+    expect(sessionManager.get("a2")).toMatchObject({ unread: true, unreadReason: "turn_end", unreadAt: 9_000 });
+    expect(fanoutCalls).toHaveLength(1);
+    expect(fanoutCalls[0][1].unreadEdge).toBe(false);
+  });
+
+  it("viewed session → no reason/time change, no broadcast, no fanout (review-rows #E4)", () => {
+    const { sessionManager, browserGateway, fanoutCalls, event, register } = makeRig();
+    register("a3");
+    event("a3", "agent_start");
+    browserGateway.viewedSessionTracker.view("a3", {} as any);
+    const broadcast = vi.spyOn(browserGateway, "broadcastSessionUpdated");
+    event("a3", "agent_end");
+    expect(broadcast.mock.calls.filter((c) => (c[1] as any)?.unreadAt !== undefined || (c[1] as any)?.unread !== undefined)).toHaveLength(0);
+    expect(sessionManager.get("a3")?.unreadReason).toBeUndefined();
+    expect(sessionManager.get("a3")?.unreadAt).toBeUndefined();
+    expect(fanoutCalls).toHaveLength(0);
   });
 
   it("viewed session → no fanout, unread stays false (test-plan #E3)", () => {

@@ -408,6 +408,12 @@ export function createMemorySessionManager(
           // See change: fix-large-session-resume-replay (D3).
           pendingReplaceProposal: existing.pendingReplaceProposal,
           rejectedReplaceProposals: existing.rejectedReplaceProposals,
+          // Unread stays unread until viewed: `register()` rebuilds from this
+          // allowlist, so omit these and a bridge reconnect wipes the bit, the
+          // reason and the time. See change: add-review-rows-to-question-stack.
+          unread: existing.unread,
+          unreadReason: existing.unreadReason,
+          unreadAt: existing.unreadAt,
           // Preserve user-owned tags across a bridge reattach (not polled, set via
           // dashboard UI). Without this the reattach onChange save wipes them from
           // disk. See change: fix-tags-lost-on-bridge-reattach.

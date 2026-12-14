@@ -223,6 +223,9 @@ export function sessionFromMeta(
     // Restore unread bit from .meta.json so it survives server restart.
     // See change: session-card-unread-stripes.
     unread: meta.unread,
+    // See change: add-review-rows-to-question-stack.
+    unreadReason: meta.unreadReason,
+    unreadAt: meta.unreadAt,
     // Restore the tri-state git-repo signal from .meta.json so an ended/cold
     // session in a git repo keeps a truthy signal across server restarts
     // without a live bridge — the +Worktree button gate hides only on
