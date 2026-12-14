@@ -299,6 +299,10 @@ describe("import map on every HTML path", () => {
     expect(miss.headers["cache-control"]).toBe("no-store");
     expect(miss.body).not.toContain("<html");
     expect(mapBlocks(miss.body)).toHaveLength(0);
+    // An encoded spelling of the same path is canonicalised first (like the /api guard), never the shell.
+    const encoded = await rawGetWith(port, "/%61ssets/gone-0123.js", {});
+    expect(encoded.status).toBe(404);
+    expect(encoded.body).not.toContain("<html");
     // The HTML shell is unaffected.
     const spa = await rawGetWith(port, "/session/x", {});
     expect(spa.status).toBe(200);
