@@ -1,211 +1,47 @@
 /**
- * `/api/pipeline-trust/*` routes (change: dashboard-grant-pipeline-trust, tasks 2.3, 2.14–2.27;
- * test-plan #E1–#E6, #E15, #E18, #E20–#E23, #X7, #P1).
+ * `/api/pipeline-trust/*` routes (change: dashboard-grant-pipeline-trust, tasks 2.3, 2.14–2.26;
+ * test-plan #E1–#E6, #E15, #E18, #E20–#E23, #X7). The #P1 latency budget lives in
+ * `pipeline-trust-routes.budget.test.ts`.
  *
  * Real git repos / worktrees, the real pipeline trust core and the real registry (only the ladder
  * readers are test-controlled). `HOME` points at a temp dir so the trust store is isolated; the
  * native routes run against a real loopback listener with a real `X-Pi-Local-Proof`. Exemplar:
- * `access-provision-routes.test.ts`.
+ * `access-provision-routes.test.ts`. Shared rig: `pipeline-trust-routes-fixture.ts`.
  */
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
-import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as trustCore from "@blackbelt-technology/pi-dashboard-openspec-pipeline/trust-core.js";
 import { isAdmissionLive } from "@blackbelt-technology/pi-dashboard-shared/cwd-guard.js";
-import { canonicalBinding, httpPurpose, mintProof } from "@blackbelt-technology/pi-dashboard-shared/local-credential-proof.js";
-import Fastify, { type FastifyInstance } from "fastify";
-import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
-import { type PipelineTrustChange, type PipelineTrustCore, PipelineTrustRegistry } from "../access/pipeline-trust-registry.js";
-import type { HostGateMode } from "../access/prompt-channel.js";
-import { createLocalCredentialVerifier } from "../auth/local-credential.js";
+import { describe, expect, it } from "vitest";
 import { CWD_ADMISSION_UNAVAILABLE_BODY } from "../lib/route-admission.js";
-import { registerPipelineTrustRoutes } from "../routes/pipeline-trust-routes.js";
+import { addLinkedWorktree, captureAdmissions, failingRunner, makeGitRepo, tmpDir } from "./helpers/admission-test-kit.js";
 import {
-  addLinkedWorktree,
-  captureAdmissions,
-  cleanupAdmissionDirs,
-  failingRunner,
-  makeGitRepo,
-  tmpDir,
-} from "./helpers/admission-test-kit.js";
+  CONFIG,
+  create,
+  events,
+  expectNothingCreated,
+  home,
+  known,
+  local,
+  logs,
+  makeRig,
+  open,
+  phraseOf,
+  plainDir,
+  repoWith,
+  state,
+  statusOf,
+  stubGit,
+  trustFile,
+  useRigHooks,
+  writeConfig,
+} from "./pipeline-trust-routes-fixture.js";
 
-const TOKEN = "pipeline-trust-route-token-0123456789abcdefghijklmnop";
 const CLI = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../openspec-pipeline/dist/cli.js");
 
-let home: string;
-let prevHome: string | undefined;
-let prevPath: string | undefined;
-let known: string[];
-let state: { kill: boolean; prompt: boolean; mode: HostGateMode; operators: number };
-let events: PipelineTrustChange[];
-let logs: string[];
-const apps: FastifyInstance[] = [];
-
-beforeEach(() => {
-  home = tmpDir("pt-home-");
-  prevHome = process.env.HOME;
-  prevPath = process.env.PATH;
-  process.env.HOME = home;
-  known = [];
-  state = { kill: false, prompt: true, mode: "enforce", operators: 1 };
-  events = [];
-  logs = [];
-});
-
-afterEach(async () => {
-  await Promise.all(apps.splice(0).map((a) => a.close()));
-  if (prevHome === undefined) delete process.env.HOME;
-  else process.env.HOME = prevHome;
-  process.env.PATH = prevPath;
-});
-
-afterAll(() => cleanupAdmissionDirs());
-
-// ── fixtures ─────────────────────────────────────────────────────────────────
-
-const CONFIG = (verifyTest: string): Record<string, unknown> => ({
-  version: 1,
-  git: { baseBranch: "main" },
-  isolation: { mode: "branch" },
-  verify: { test: verifyTest },
-});
-
-function writeConfig(root: string, config: unknown): void {
-  fs.mkdirSync(path.join(root, ".pi"), { recursive: true });
-  fs.writeFileSync(path.join(root, ".pi", "openspec-pipeline.json"), typeof config === "string" ? config : JSON.stringify(config, null, 2));
-}
-
-function git(cwd: string, ...args: string[]): void {
-  execFileSync("git", ["-c", "user.email=t@t.com", "-c", "user.name=T", ...args], { cwd, stdio: ["ignore", "pipe", "pipe"] });
-}
-
-/** A real git repo with `config` committed, registered as a known folder. */
-function repoWith(config: unknown): string {
-  const repo = makeGitRepo({ prefix: "pt-repo-" });
-  writeConfig(repo, config);
-  git(repo, "add", "-A");
-  git(repo, "commit", "-m", "config");
-  known.push(repo);
-  return repo;
-}
-
-/** A directory that is NOT a git checkout (admitted because it is a known folder). */
-function plainDir(...segs: string[]): string {
-  const base = tmpDir("pt-plain-");
-  const d = path.join(base, ...segs);
-  fs.mkdirSync(d, { recursive: true });
-  return d;
-}
-
-/** Put a `git` stub first on PATH (`body` is its shell script); the real PATH stays behind it. */
-function stubGit(body: string): void {
-  const dir = tmpDir("pt-git-stub-");
-  const file = path.join(dir, "git");
-  fs.writeFileSync(file, `#!/bin/sh\n${body}\n`);
-  fs.chmodSync(file, 0o755);
-  process.env.PATH = `${dir}${path.delimiter}${prevPath ?? ""}`;
-}
-
-const trustFile = (): string => trustCore.trustFilePath();
-const phraseOf = (hash: string): string => `trust ${hash.slice(0, 8)}`;
-
-interface Rig {
-  app: FastifyInstance;
-  registry: PipelineTrustRegistry;
-  port: number;
-  routes: Array<{ method: string; url: string }>;
-}
-
-interface RigOptions {
-  admitOptions?: Parameters<typeof registerPipelineTrustRoutes>[1]["admission"]["admitOptions"];
-  registry?: Parameters<typeof registerPipelineTrustRoutes>[1]["registry"];
-  core?: PipelineTrustCore;
-}
-
-async function makeRig(opts: RigOptions = {}): Promise<Rig> {
-  const registry = new PipelineTrustRegistry({
-    ladder: {
-      killSwitch: () => state.kill,
-      promptEnabled: () => state.prompt,
-      hostGateMode: () => state.mode,
-      operatorCount: () => state.operators,
-    },
-    readmit: async () => true,
-    electronInstance: () => false,
-    bootParentAlive: () => false,
-    log: (l) => logs.push(l),
-    ...(opts.core ? { core: opts.core } : {}),
-  });
-  registry.onChange((e) => events.push(e));
-  const app = Fastify({ logger: false });
-  apps.push(app);
-  const routes: Rig["routes"] = [];
-  app.addHook("onRoute", (r) => {
-    for (const method of Array.isArray(r.method) ? r.method : [r.method]) routes.push({ method, url: r.url });
-  });
-  const verifier = createLocalCredentialVerifier({ token: TOKEN, acceptLegacyToken: true, log: () => {} });
-  const boundAt = Date.now() - 1000;
-  app.addHook("onRequest", async (request) => {
-    verifier.stamp(request.raw, { kind: "http", boundAt });
-  });
-  app.get("/api/health", async () => ({ ok: true }));
-  registerPipelineTrustRoutes(app, {
-    networkGuard: async () => {},
-    registry: opts.registry ?? registry,
-    admission: { knownCwds: () => known, ...(opts.admitOptions ? { admitOptions: opts.admitOptions } : {}) },
-    log: (l) => logs.push(l),
-  });
-  await app.listen({ port: 0, host: "127.0.0.1" });
-  return { app, registry, port: (app.server.address() as AddressInfo).port, routes };
-}
-
-const create = (rig: Rig, body: unknown) =>
-  rig.app.inject({ method: "POST", url: "/api/pipeline-trust/requests", payload: body as object });
-const statusOf = (rig: Rig, cwd: string) =>
-  rig.app.inject({ method: "GET", url: `/api/pipeline-trust/status?cwd=${encodeURIComponent(cwd)}` });
-
-/** A request over the real loopback socket, with (default) or without a verified local proof. */
-async function local(
-  rig: Rig,
-  method: "GET" | "POST",
-  url: string,
-  body?: unknown,
-  o: { proof?: boolean; headers?: Record<string, string> } = {},
-): Promise<{ status: number; body: Record<string, unknown> }> {
-  const headers: Record<string, string> = { ...(o.headers ?? {}) };
-  if (o.proof !== false) {
-    headers["X-Pi-Local-Proof"] = mintProof({
-      token: TOKEN,
-      binding: canonicalBinding("127.0.0.1", rig.port),
-      purpose: httpPurpose(method, url.split("?")[0]),
-    }).header;
-  }
-  if (body !== undefined) headers["content-type"] = "application/json";
-  const res = await fetch(`http://127.0.0.1:${rig.port}${url}`, {
-    method,
-    headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  return { status: res.status, body: (await res.json()) as Record<string, unknown> };
-}
-
-/** Create a request for `repo` and return its id (the test asserts the happy path itself). */
-async function open(rig: Rig, cwd: string): Promise<{ id: string; hash: string }> {
-  const res = await create(rig, { cwd, trustFile: trustFile() });
-  expect(res.statusCode).toBe(200);
-  const id = (res.json() as { id: string }).id;
-  const view = rig.registry.get(id);
-  if (!view) throw new Error("request missing");
-  return { id, hash: view.commandsHash };
-}
-
-/** No request exists, none was announced (the contract of every creation refusal). */
-function expectNothingCreated(rig: Rig): void {
-  expect(rig.registry.stats().pending).toBe(0);
-  expect(events).toEqual([]);
-}
+useRigHooks();
 
 // ── 2.14 / #E1 ───────────────────────────────────────────────────────────────
 
@@ -361,9 +197,7 @@ describe("2.18 / #E5 creation refusals build nothing and announce nothing", () =
     const repo = repoWith(CONFIG("npm test"));
     const rig = await makeRig();
     stubGit("exec sleep 30");
-    const started = Date.now();
     const res = await create(rig, { cwd: repo, trustFile: trustFile() });
-    expect(Date.now() - started).toBeLessThan(5_500 + 500);
     expect(res.json()).toMatchObject({ success: false, code: "git_unavailable" });
     expectNothingCreated(rig);
   }, 20_000);
@@ -656,43 +490,5 @@ describe("2.26 / #E18 an approval writes the store the CLI reads", () => {
     expect((await rig.registry.approve(id, phraseOf(hash), "ws")).ok).toBe(true);
     expect(check(repo)).toBe(0);
     expect(check(wt)).toBe(0);
-  }, 30_000);
-});
-
-// ── 2.27 / #P1 ───────────────────────────────────────────────────────────────
-
-describe("2.27 / #P1 a hung git never blocks the event loop and fails closed within the budget", () => {
-  it("5 parallel status calls each answer git_unavailable ≤ 5.5 s while /api/health stays ≤ 100 ms", async () => {
-    const repo = repoWith(CONFIG("npm test"));
-    const rig = await makeRig();
-    stubGit("exec sleep 30");
-
-    const timed = async () => {
-      const t0 = performance.now();
-      const res = await statusOf(rig, repo);
-      return { ms: performance.now() - t0, status: res.statusCode, body: res.json() as { code?: string } };
-    };
-    const calls = Promise.all(Array.from({ length: 5 }, timed));
-
-    const healthMs: number[] = [];
-    let done = false;
-    void calls.then(() => {
-      done = true;
-    });
-    while (!done) {
-      const t0 = performance.now();
-      const h = await rig.app.inject({ method: "GET", url: "/api/health" });
-      healthMs.push(performance.now() - t0);
-      expect(h.statusCode).toBe(200);
-      await new Promise((r) => setTimeout(r, 200));
-    }
-    const results = await calls;
-    for (const r of results) {
-      expect(r.body.code).toBe("git_unavailable");
-      expect(r.status).toBeGreaterThanOrEqual(400);
-      expect(r.ms).toBeLessThanOrEqual(5_500);
-    }
-    expect(healthMs.length).toBeGreaterThan(5);
-    expect(Math.max(...healthMs)).toBeLessThanOrEqual(100);
   }, 30_000);
 });

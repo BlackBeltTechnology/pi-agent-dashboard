@@ -15,7 +15,7 @@ One row per file.
 | `agent-path-gate.spec.ts` | → `agent-path-gate.spec.ts.AGENTS.md` |
 | `agent-secret-guards.spec.ts` | → `agent-secret-guards.spec.ts.AGENTS.md` |
 | `agent-teams-core.spec.ts` | L3 (add-agent-teams-core, test-plan… → see `agent-teams-core.spec.ts.AGENTS.md` |
-| `agent-teams-*.spec.ts` | Team-UI → `agent-teams-ui.specs.AGENTS.md`; templates-hooks → `agent-teams-templates-hooks.specs.AGENTS.md`; `agent-teams-inproc.spec.ts` = S107–S111 |
+| `agent-teams-*.spec.ts` | → `agent-teams.specs.AGENTS.md` |
 | `apply-fix-to-file.spec.ts` | → `apply-fix-to-file.spec.ts.AGENTS.md` |
 | `archive-service-sessions-on-end.spec.ts` | → `archive-service-sessions-on-end.spec.ts.AGENTS.md` |
 | `archived-attachment.spec.ts` | → `archived-attachment.spec.ts.AGENTS.md` |
@@ -113,7 +113,7 @@ One row per file.
 | `blackhole-session-pipeline.spec.ts` | → `blackhole-session-pipeline.spec.ts.AGENTS.md` |
 | `bridge-contention-health.spec.ts` | → `bridge-contention-health.spec.ts.AGENTS.md` |
 | `bridge-inbound-bounds.spec.ts` | → `bridge-inbound-bounds.spec.ts.AGENTS.md` |
-| `btw-side-thread-*.spec.ts` | L3 `/btw`: P1, F16–F24; glue `helpers/btw-side-thread.ts`. See change: add-btw-side-thread. |
+| `btw-side-thread-*.spec.ts` | → `btw-side-thread.specs.AGENTS.md` |
 | `browser-relay.spec.ts` | → `browser-relay.spec.ts.AGENTS.md` |
 | `bus-client-goal-plugin-action.spec.ts` | → `bus-client-goal-plugin-action.spec.ts.AGENTS.md` |
 | `chat-attachment-two-phase.spec.ts` | → `chat-attachment-two-phase.spec.ts.AGENTS.md` |
@@ -221,7 +221,7 @@ One row per file.
 | `oversized-event-liveness.spec.ts` | → `oversized-event-liveness.spec.ts.AGENTS.md` |
 | `package-queue-visible.spec.ts` | → `package-queue-visible.spec.ts.AGENTS.md` |
 | `pairing-qr.spec.ts` | → `pairing-qr.spec.ts.AGENTS.md` |
-| `raw-active-content-sandbox.spec.ts` | L3 raw SVG/HTML sandbox CSP. See change: harden-raw-svg-responses. |
+| `raw-active-content-sandbox.spec.ts` | → `raw-active-content-sandbox.spec.ts.AGENTS.md` |
 | `remote-access-wizard.spec.ts` | → `remote-access-wizard.spec.ts.AGENTS.md` |
 | `remote-browse-confinement.spec.ts` | → `remote-browse-confinement.spec.ts.AGENTS.md` |
 | `replay-live-tool-not-orphaned.spec.ts` | L3 restart mid-call |

@@ -178,7 +178,7 @@ export function PipelineTrustDialog({ request, queued, refusal, onAnswer, onDism
 }
 
 /** The refusal copy: what happened (nothing was trusted) and the next step. Never echoes server text. */
-export function PipelineTrustNotice({ code, phrase }: { code: PipelineTrustCode; phrase: string }) {
+function PipelineTrustNotice({ code, phrase }: { code: PipelineTrustCode; phrase: string }) {
   if (code === "native_only") {
     return (
       <SettingsNotice tone="info">

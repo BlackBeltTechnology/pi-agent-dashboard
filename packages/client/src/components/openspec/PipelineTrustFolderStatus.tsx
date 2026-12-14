@@ -24,7 +24,7 @@ import { type PipelineTrustStore, pipelineTrustStore } from "../../lib/pipeline-
 import { logRejection } from "../../lib/report-error.js";
 import { BTN } from "../settings/kit/index.js";
 
-export interface PipelineTrustFolderParts {
+interface PipelineTrustFolderParts {
   /** "Pipeline config untrusted" status pill, or `null`. */
   pill: ReactNode;
   /** "Review & trust" button, or `null`. */

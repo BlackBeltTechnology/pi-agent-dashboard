@@ -41,7 +41,7 @@ import {
 } from "./pipeline-trust-registry.js";
 
 /** The slice of `BrowserGateway` the wiring needs. */
-export interface PipelineTrustGatewayPort {
+interface PipelineTrustGatewayPort {
   holdsLiveCapability(ws: WebSocket): boolean;
   isOperatorSocket(ws: WebSocket): boolean;
   operatorSocketCount(): number;

@@ -35,7 +35,7 @@ import { admitRouteCwd, type RouteAdmissionDeps, sendAdmissionUnavailable } from
 import type { NetworkGuard } from "./route-deps.js";
 
 /** The registry surface the routes use (a narrow port, so the routes never reach `approve` / `deny`). */
-export type PipelineTrustRoutePort = Pick<PipelineTrustRegistry, "create" | "get" | "status" | "nativePending" | "markNativeResult">;
+type PipelineTrustRoutePort = Pick<PipelineTrustRegistry, "create" | "get" | "status" | "nativePending" | "markNativeResult">;
 
 export interface PipelineTrustRouteDeps {
   networkGuard: NetworkGuard;

@@ -55,12 +55,12 @@ import type { HostGateMode } from "./prompt-channel.js";
 
 export const PIPELINE_TRUST_TTL_MS = 10 * 60_000;
 /** How long a terminal request stays readable (`GET /requests/:id`). */
-export const PIPELINE_TRUST_ENDED_KEEP_MS = 10 * 60_000;
+const PIPELINE_TRUST_ENDED_KEEP_MS = 10 * 60_000;
 export const PIPELINE_TRUST_HTTP_SLOTS = 2;
-export const PIPELINE_TRUST_HUMAN_SLOTS = 2;
+const PIPELINE_TRUST_HUMAN_SLOTS = 2;
 export const PIPELINE_TRUST_RATE_MAX = 3;
 export const PIPELINE_TRUST_RATE_WINDOW_MS = 10 * 60_000;
-export const PIPELINE_TRUST_OBSERVE_MS = 2_000;
+const PIPELINE_TRUST_OBSERVE_MS = 2_000;
 
 // ── types ────────────────────────────────────────────────────────────────────
 

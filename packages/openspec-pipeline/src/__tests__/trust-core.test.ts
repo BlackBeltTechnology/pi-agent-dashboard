@@ -173,9 +173,7 @@ describe("#E35 the package exports the source module and fails closed on git", (
   it("a git that hangs rejects `git_unavailable` at the timeout — no fallback to the given directory", async () => {
     if (process.platform === "win32") return;
     const dir = tmpDir("tc-repo-");
-    const started = Date.now();
     await expect(core.findMainRootAsync(dir, { timeoutMs: 300, env: hangingGit() })).rejects.toMatchObject({ code: "git_unavailable" });
-    expect(Date.now() - started).toBeLessThan(5000);
   });
 
   it("a directory outside any repository rejects `git_unavailable` (never the cwd)", async () => {

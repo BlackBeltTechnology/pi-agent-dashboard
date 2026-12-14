@@ -29,7 +29,7 @@ export interface PendingTrustRequest {
   expiresAt: number | string;
 }
 
-export type NativeResult = "trusted" | "denied";
+type NativeResult = "trusted" | "denied";
 
 /** Anything the message box can be parented to (a real `BrowserWindow` satisfies it). */
 export interface ParentWindow {
@@ -69,7 +69,7 @@ export interface ViewerWindow {
   };
 }
 
-export interface PipelineTrustTimers {
+interface PipelineTrustTimers {
   setTimeout(fn: () => void, ms: number): unknown;
   clearTimeout(handle: unknown): void;
 }
@@ -103,7 +103,7 @@ export interface PipelineTrustHandle {
 
 export const POLL_INTERVAL_MS = 2_000;
 export const APPROVAL_TIMEOUT_MS = 120_000;
-export const BOX_LINE_COUNT = 8;
+const BOX_LINE_COUNT = 8;
 const REQUEST_TIMEOUT_MS = 5_000;
 const MAX_BOX_LINE_CHARS = 240;
 const REQUEST_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
@@ -171,7 +171,7 @@ export function buildBoxOptions(req: PendingTrustRequest, signal: AbortSignal): 
 }
 
 /** `file:` URL of the bundled page; the data rides in the query and is rendered with `textContent` only. */
-export function buildViewerUrl(pagePath: string, req: PendingTrustRequest): string {
+function buildViewerUrl(pagePath: string, req: PendingTrustRequest): string {
   const url = pathToFileURL(pagePath);
   url.search = new URLSearchParams({
     data: JSON.stringify({ project: req.projectRoot, commandsHash: req.commandsHash, lines: req.lines }),
