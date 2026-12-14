@@ -33,7 +33,7 @@ export interface ReviewEntryOptions {
 const REASONS: ReadonlySet<string> = new Set(["turn_end", "crash", "input"]);
 
 /** True when the session belongs in "To review" (see module comment). */
-export function isReviewCandidate(s: DashboardSession, { questionSessionIds, retrySessionIds }: ReviewEntryOptions): boolean {
+function isReviewCandidate(s: DashboardSession, { questionSessionIds, retrySessionIds }: ReviewEntryOptions): boolean {
   if (s.unread !== true || s.status === "ended") return false;
   if (filterSessions([s], false, false).length !== 1) return false;
   if (s.status === "streaming" || s.resuming || s.compacting) return false;
