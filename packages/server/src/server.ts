@@ -69,6 +69,7 @@ import { createCorsPlane, createCwdPlane, createFilesystemPlane, createNetworkPl
 import { projectEgressGrants } from "./access/preview-egress-store.js";
 import { promptChannelCount } from "./access/prompt-channel.js";
 import { createDefaultProvisioningGrantStore } from "./access/provisioning.js";
+import { installPipelineTrust } from "./access/pipeline-trust-wiring.js";
 import { installProvisioning } from "./access/provisioning-wiring.js";
 import { clearRefusal, isRefused, listRefusals, recordRefusal } from "./access/refusal-ledger.js";
 import { sourceChannel } from "./access/source-channel.js";
@@ -373,6 +374,7 @@ import { registerPiRetryRoutes } from "./routes/pi-retry-routes.js";
 import { registerPiRuntimeRoutes } from "./routes/pi-runtime-routes.js";
 import { registerPiSettingsRoutes } from "./routes/pi-settings-routes.js";
 import { registerPiTrustQueryRoutes } from "./routes/pi-trust-query-routes.js";
+import { registerPipelineTrustRoutes } from "./routes/pipeline-trust-routes.js";
 import { registerPluginActivationRoutes, setPluginsEnabled } from "./routes/plugin-activation-routes.js";
 import { registerPluginConfigRoutes } from "./routes/plugin-config-routes.js";
 import { registerPluginRuntimeClientRoutes } from "./routes/plugin-runtime-client-routes.js";
@@ -2466,6 +2468,24 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
     },
   });
   browserGateway.registerHandler("provision_response", provisioning.onResponse);
+  // openspec-pipeline trust requests (change: dashboard-grant-pipeline-trust): the registry wired to the
+  // operator sockets, admitting cwds against the same known set as the git / openspec routes. The two
+  // WS handlers (`pipelineTrust.onOpen` / `onResponse`) are registered by the gateway side (task 3.2).
+  const pipelineTrustAdmission: RouteAdmissionDeps = {
+    knownCwds: knownFolderCwds,
+    admitOptions: { onIndeterminate: cwdAdmissionLogger },
+  };
+  const pipelineTrust = installPipelineTrust({
+    gateway: browserGateway,
+    admission: pipelineTrustAdmission,
+    deps: {
+      ladder: {
+        killSwitch: () => isGrantPromptKilled(),
+        promptEnabled: () => loadConfig().accessGrants?.promptEnabled === true,
+        hostGateMode: () => resolveHostGateMode(process.env.PI_DASHBOARD_HOST_GATE, liveHostGateMode()).mode,
+      },
+    },
+  });
   // REST refusals whose only fault is missing local proof: one bounded line per (route, reason) per window.
   // See change: close-container-loopback-impersonation (D6).
   const localProofRefusalLog = createLocalProofRefusalLogger();
@@ -3215,6 +3235,9 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
     writeConfigPartial,
     provisioning: { registry: provisioning.registry, announce: provisioning.announce },
   });
+  // openspec-pipeline trust requests: create / poll / status + the two verified-proof native routes.
+  // No route settles a request (approval is the WS). See change: dashboard-grant-pipeline-trust.
+  registerPipelineTrustRoutes(fastify, { networkGuard, registry: pipelineTrust.registry, admission: pipelineTrustAdmission });
   // Pending-question stack REST roads (list/detail/answer/summarize); the answer
   // claim is shared with the browser `prompt_response` road.
   // See change: add-pending-question-stack (D8, D9).
@@ -5979,6 +6002,7 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
       }
       pendingForkRegistry.dispose();
       pairingManager.dispose();
+      pipelineTrust.dispose();
       stopDeviceExpirySweep();
       vaultDelivery.dispose();
       sudoCredential.dispose();

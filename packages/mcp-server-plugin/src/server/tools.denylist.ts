@@ -112,6 +112,9 @@ export const DENYLIST: readonly DenylistEntry[] = [
   { pattern: "/api/session/:id/vault-bindings", reason: "vault binding state for the session view; UI-only" },
   { pattern: "/api/ws-ticket", reason: "transport credential" },
   { pattern: "/api/pi-trust/query", reason: "bridge-to-server trust query at project_trust; authenticated by the bridge's own credential, not an agent action" },
+  // dashboard-grant-pipeline-trust: the request create / poll / status and the two verified-proof native routes.
+  // An agent must never be able to ask for, or shape, the human trust approval it needs (self-approval risk).
+  { pattern: "/api/pipeline-trust/", reason: "openspec-pipeline trust requests + native approval routes; operator-only, self-approval risk (change: dashboard-grant-pipeline-trust)" },
   { pattern: "/api/local-proof", reason: "mints a one-time local-proof bootstrap code; host-local credential" },
   { pattern: "/api/device-session", reason: "exchanges the device bearer for an httpOnly cookie; browser credential plumbing" },
   { pattern: "/api/paired-devices/rotate", reason: "browser device-bearer rotation; bearer-only credential plumbing (change: harden-auth-credentials)" },

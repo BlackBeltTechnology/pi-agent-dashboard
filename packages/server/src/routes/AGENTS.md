@@ -46,6 +46,7 @@ Files in this directory. One row per source file.
 | `pi-runtime-routes.ts` | Fastify plugin: `GET /api/pi/installs` (every discoverable pi install + per-consumer `usedBy`,… → see `pi-runtime-routes.ts.AGENTS.md` |
 | `node-runtime-routes.ts` | Node family discovery + selection. `GET /api/node/installs` (enumerateNodeCandidates with live env +… → see `node-runtime-routes.ts.AGENTS.md` |
 | `pi-trust-query-routes.ts` | `POST /api/pi-trust/query`: verified local proof (loopback, no forwarding, endpoint-bound) or operate device;… → see `pi-trust-query-routes.ts.AGENTS.md` |
+| `pipeline-trust-routes.ts` | `registerPipelineTrustRoutes`: `POST /api/pipeline-trust/requests`, `GET …/requests/:id` (`{state}`), `GET …/status`, `GET …/native/pending`, `POST …/requests/:id/native-result`. No route settles. → see `pipeline-trust-routes.ts.AGENTS.md` |
 | `plugin-activation-routes.ts` | REST routes: `GET /api/plugins` (returns `PluginStatus[]` with `displayName`, `requirements`,… → see… → see `plugin-activation-routes.ts.AGENTS.md` |
 | `plugin-config-routes.ts` | Plugin partial config write. Exports `registerPluginConfigRoutes`. → see `plugin-config-routes.ts.AGENTS.md` |
 | `plugin-runtime-client-routes.ts` | `registerPluginRuntimeClientRoutes(fastify,{networkGuard,broadcast,localTrust?,refreshDiscovery?,log?,repoRoot… → see `plugin-runtime-client-routes.ts.AGENTS.md` |

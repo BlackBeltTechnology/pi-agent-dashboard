@@ -73,6 +73,7 @@ One row per file.
 | `notify-collapse.spec.ts` | → `notify-collapse.spec.ts.AGENTS.md` |
 | `owned-event-group-row.spec.ts` | → see `owned-event-group-row.spec.ts.AGENTS.md` |
 | `pi-settings-editor.spec.ts` | L3 pi settings #F13/#F14 |
+| `pipeline-trust-settings.spec.ts` | → `pipeline-trust-settings.spec.ts.AGENTS.md` |
 | `plugin-embedded-app.spec.ts` | → `plugin-embedded-app.spec.ts.AGENTS.md` |
 | `plugin-lane-absent.spec.ts` | L3 absent lane… → see `plugin-lane-absent.spec.ts.AGENTS.md` |
 | `plugin-lane-presence-ui.spec.ts` | → `plugin-lane-presence-ui.spec.ts.AGENTS.md` |
