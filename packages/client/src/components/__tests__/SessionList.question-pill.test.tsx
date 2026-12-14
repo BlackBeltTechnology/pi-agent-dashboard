@@ -5,12 +5,13 @@
 import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type React from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { Router } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
 import { yoloStatus } from "../../lib/access-grants/yolo-status.js";
 import { questionStore } from "../../lib/questions/question-store.js";
 import { installFakeYoloServer, scopedSession, view } from "../access-grant/__tests__/yolo-test-server.js";
+import { warmQuestionPanel } from "../questions/__tests__/panel-warmup.js";
 import { row, rows } from "../questions/__tests__/question-fixtures.js";
 import { SessionList } from "../session/SessionList.js";
 import { ThemeProvider } from "../settings/ThemeProvider.js";
@@ -24,6 +25,9 @@ function TestRouter({ children }: { children: React.ReactNode }) {
 const NOW = Date.now();
 const mk = (id: string, over: Partial<DashboardSession> = {}) =>
   ({ id, cwd: "/repo", source: "tui", status: "active", startedAt: NOW, tokensIn: 0, tokensOut: 0, cost: 0, name: `Name ${id}`, ...over }) as DashboardSession;
+
+// QuestionPanel is a lazy chunk: resolve it once so `fireEvent.click(pill)` renders the panel synchronously.
+beforeAll(warmQuestionPanel);
 
 beforeEach(() => {
   Object.defineProperty(window, "matchMedia", {
@@ -72,7 +76,8 @@ describe("sidebar header row 1 — open-questions pill (E17)", () => {
     const pill = screen.getByTestId("question-pill");
     expect(row1.contains(pill)).toBe(true);
     expect(pill.getAttribute("aria-label")).toBe("3 open questions");
-    expect(ids(row1).filter((id) => id !== "question-pill")).toEqual(before);
+    // The pill's own segments (`pill-questions` / `pill-review`) are part of the pill, not extra controls.
+    expect(ids(row1).filter((id) => id !== "question-pill" && !id.startsWith("pill-"))).toEqual(before);
   });
 
   it("is the first control of the right group when YOLO is active (YOLO adds no row-1 control)", () => {

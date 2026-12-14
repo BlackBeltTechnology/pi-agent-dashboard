@@ -3,15 +3,18 @@
  * #F1 dialog half, #F6 panel half, #F9). See change: add-pending-question-stack.
  */
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { Router } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
 import { QuestionStackStore } from "../../../lib/questions/question-store.js";
 import { QuestionStack } from "../QuestionStack.js";
+import { warmQuestionPanel } from "./panel-warmup.js";
 import { detail, mockReducedMotion, NOW, row, rows, session } from "./question-fixtures.js";
 
 let store: QuestionStackStore;
 const fetchMock = vi.fn();
+
+beforeAll(warmQuestionPanel);
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout", "setInterval", "clearInterval"] });

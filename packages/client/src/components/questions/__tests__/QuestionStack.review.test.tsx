@@ -5,16 +5,19 @@
 import { MobileProvider } from "@blackbelt-technology/pi-dashboard-client-utils/useMobile";
 import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 import { Router } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
 import { QuestionStackStore } from "../../../lib/questions/question-store.js";
 import { ReviewArrivalStore } from "../../../lib/questions/review-arrivals.js";
 import { QuestionStack } from "../QuestionStack.js";
+import { warmQuestionPanel } from "./panel-warmup.js";
 import { mockReducedMotion, NOW, row, rows, session } from "./question-fixtures.js";
 
 let store: QuestionStackStore;
 let arrivals: ReviewArrivalStore;
+
+beforeAll(warmQuestionPanel);
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
