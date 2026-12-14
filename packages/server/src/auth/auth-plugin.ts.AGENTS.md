@@ -21,3 +21,7 @@ Public IdP in open enrolment ⇒ login REFUSED: `/auth/login` (single refused pr
 ## plugin-oauth-return (add-google-connect)
 
 onRequest skips GET requests whose target (raw AND dot-resolved) is in `PUBLIC_PLUGIN_CALLBACK_PATHS` — the consenting browser may have no dashboard session. Every other method/path stays gated.
+
+## capability-routes (add-plugin-capability-routes)
+
+onRequest skips a request carrying the capability stamp (`capabilityStampOf`), alongside the `serveApp` mount skip. The verifier is never called here.

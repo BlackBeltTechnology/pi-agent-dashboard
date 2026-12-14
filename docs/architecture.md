@@ -1570,7 +1570,7 @@ flowchart TD
 | `workspace` / `bundled` / `installed` server entry | loads (as before) | n/a |
 | `pi-package` server entry + bridge | DENIED (`server-untrusted`) | local `POST /api/plugins/:id/trust {server:true}` |
 | Runtime client (`clientBundle`) | refused (`untrusted`) | local `POST /api/plugins/:id/trust {sha256}`, pinned to content hash |
-| `serveApp` mount | trusted if bundled ∨ in `auth.trustedPlugins` ∨ in legacy `auth.capabilityRoutePlugins` | edit list; restart-effective |
+| `serveApp` mount, `registerCapabilityRoute`, `requestPrincipal` | trusted if bundled ∨ in `auth.trustedPlugins` ∨ in `auth.capabilityRoutePlugins` (`string[]`, default `[]`) | edit list; read at activation, restart-effective |
 | `local-detected` | never loaded | install globally |
 
 - `isServeAppTrusted` (`packages/server/src/auth/serve-app-host.ts`): bundled = source ∈ {`workspace`,`bundled`,`installed`} + realpath containment + basename in `piDashboard.bundledPlugins`. Basename alone no longer trusts. `pi-package` + `local-detected` never bundled.
@@ -4193,13 +4193,84 @@ Both honor same matching logic. Both work independently of whether `auth.provide
 
 **Layer 2: Auth Plugin (`onRequest` hook)** — Only registered when `auth` is configured. Skips loopback, trusted networks, `/auth/*`, `/api/health`, and `bypassUrls`. Validates JWT cookie for all other requests. Tags valid requests with `request.isAuthenticated = true`.
 
-**Execution order** (root `onRequest` hooks run in registration order): auth plugin (when configured) → model-proxy auth gate (when proxy enabled) → universal network guard LAST → route `preHandler` (per-route guards, defense-in-depth) → handler. Auth and proxy gates tag the request before the universal guard reads the pass conditions.
+**Execution order** (root `onRequest` hooks run in registration order): host gate → capability stamp (`createCapabilityStamper`, see **Capability routes**) → auth plugin (when configured) → model-proxy auth gate (when proxy enabled) → universal network guard LAST → route `preHandler` (per-route guards, defense-in-depth) → handler. Auth and proxy gates tag the request before the universal guard reads the pass conditions.
 
 **WebSocket upgrades** follow the same admission logic: loopback/genuine-local → trusted network → local-IPC token → JWT cookie validation.
 
 **Zrok tunnel** connections appear as `127.0.0.1` (zrok proxies to localhost) but carry proxy-forwarding headers, so they are NOT genuine-local. A zrok peer passes only when in `trustedNetworks` or authenticated.
 
 **`GET /api/network-interfaces`** returns detected non-internal IPv4 interfaces with computed CIDRs. Used by the Settings UI "Add Local Network" button. This endpoint uses the legacy `localhostGuard` (localhost-only, not network-guard-aware) since it exposes machine network topology.
+
+#### Capability routes (change: add-plugin-capability-routes)
+
+Trusted plugin admits token-bearing anonymous `GET`/`HEAD` under own `/api/plugins/<id>/…/` prefix. API guardrail against accidents. **Not** boundary against malicious in-process plugin.
+
+**Stamp hook.** `createCapabilityStamper` (`packages/server/src/auth/capability-routes.ts`). ONE root `onRequest` hook. Registered right after host gate, before every other admission check.
+- Per request, GET/HEAD only. Raw AND dot-resolved target both under one registered prefix (`parseGuardTarget`). Calls that prefix's verifier exactly once.
+- Verifier throw or non-`true` = refusal.
+- Accept: `request.capability = {pluginId, prefix}`.
+- Any request under registered prefix: `request.capabilityScope = {prefix, refused}` (`packages/server/src/auth/capability-stamp.ts`).
+- Host gate runs first. Tunnel origin not live in host gate never reaches stamp.
+
+```mermaid
+flowchart TD
+    REQ["request"] --> HG["host gate"]
+    HG --> ST{"GET/HEAD under registered prefix?"}
+    ST -- no --> ADM["auth plugin + remaining admission"]
+    ST -- yes --> V["verifier called once"]
+    V -- "true" --> OK["request.capability stamped"]
+    V -- "throw / non-true" --> NO["capabilityScope.refused = true"]
+    OK --> ADM
+    NO --> ADM
+```
+
+**Stamp readers.** Five checks read stamp only. Never call verifier.
+- Identity floor: `identityFloorAllows({capabilityAdmitted})`.
+- Auth plugin `onRequest`: skips stamped request.
+- Universal network guard: fourth public-exception term, `isInNamespacePublicException`.
+- Per-route `ctx.networkGuard`: pass condition.
+- Identity road gate: skips host-policy branch. Session roads stay owner-gated.
+- Refused request: continues to each check's normal pass conditions and normal denial.
+
+**Logging.**
+- Admit: `debug`.
+- Reject: one `[capability] reject prefix=… count=N` warn per prefix per 60 s (trailing edge). Never header or query values.
+- Guard denial under registered prefix: logs prefix only.
+- Verifier-refused GET/HEAD: not recorded in denial ring buffer. No trust-network prompt.
+
+**Trust.** Shared by `registerCapabilityRoute`, `requestPrincipal`, `serveApp`. Trusted if any:
+- plugin package dir in `packages/server/package.json#piDashboard.bundledPlugins` (path-contained);
+- manifest id in `auth.trustedPlugins`;
+- manifest id in `auth.capabilityRoutePlugins: string[]` (default `[]`).
+
+Read at plugin activation. Restart-effective. `manifest.priority` is NOT trust. Untrusted: inert handle + one warning.
+
+**Lifecycle.** Registrations tracked per plugin. Swept on:
+- runtime disable: `onPluginsDisabled` (`routes/plugin-activation-routes.ts`);
+- loader disable;
+- failed activation: `capabilityRegistry.releaseUnloaded` after load.
+
+Later activation may register again.
+
+**`/apps/<appId>/` mounts (`serveApp`).** Outside guard jurisdiction: static, extension-allowlisted, no data.
+- Auth plugin skips mounts via `getAppMountRegistry().isMountPath`.
+- Namespace-coverage test passes only registered mounts (prefix match).
+- CSP: mount's enforced `Content-Security-Policy` kept in every mode. Report mode also adds baseline `Content-Security-Policy-Report-Only`. Off mode: mount sets own.
+
+See change: add-plugin-capability-routes.
+
+#### Plugin-context network APIs (`ServerPluginContext`)
+
+Implementation: `packages/dashboard-plugin-runtime/src/server/server-context.ts`.
+
+| Member | Signature | Behaviour |
+|---|---|---|
+| `registerCapabilityRoute` | `({prefix, verify})` → unregister handle | Trusted only. `prefix`: literal `/api/plugins/<ownId>/` start, trailing `/`, `[a-z0-9-]+` segments. Foreign / look-alike / nested / containing prefix throws. `verify(request): boolean` sync, pure, cheap, header-only, no reply access. |
+| `requestPrincipal` | `(request)` → `{kind:"principal",iss,sub,name?}` \| `{kind:"local-operator"}` \| `null` | Trusted only (untrusted ⇒ `null`). `local-operator` = D23 break-glass, or identity inert + genuinely-local / host-only-token request. OAuth session cookie = admission, not identity: remote cookie user in single-user mode ⇒ `null`. |
+| `serveApp` | `({dir, csp, appId?, crossOriginFrame?, extraTypes?})` | Trusted only. Mounts `/apps/<appId>/`. `dir` realpath in package root or `dataDir`. `csp`: string or `(request) => string`. |
+| `dataDir` | `~/.pi/dashboard/plugin-data/<pluginId>/` | Mode `0700`. Created on first access. |
+
+See change: add-plugin-capability-routes.
 
 ### Trust and Credential Boundaries (change: harden-trust-and-credential-boundaries)
 

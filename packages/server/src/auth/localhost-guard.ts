@@ -11,6 +11,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { redactCapability } from "../live-server/capability-redact.js";
 import { blockEvents } from "../tunnel/tunnel-block-events.js";
 import { isBypassed } from "./bypass-urls.js";
+import { capabilityScopeOf, capabilityStampOf } from "./capability-stamp.js";
 import { hasLocalCredential } from "./local-credential.js";
 import { hasLocalProof, type LocalTrustContext } from "./local-proof.js";
 import { isLoopback, isLoopbackRange } from "./loopback.js";
@@ -367,16 +368,22 @@ export function setNetworkDenialObserver(observer: ((request: FastifyRequest) =>
 }
 
 function sendNetworkDenied(request: FastifyRequest, reply: FastifyReply, localTrust?: LocalTrustContext): void {
+  // A GET/HEAD the capability verifier refused is not a network-policy event: it never enters the denial
+  // ring buffer and never raises a trust-network prompt (a probing share-link guess must not be able to
+  // prompt the operator). See change: add-plugin-capability-routes (D3).
+  const capabilityRefused = capabilityScopeOf(request)?.refused === true;
   // The recorded IP is the SOCKET PEER (`request.ip`) only — never a forwarding
   // header; a proxy-terminated peer is flagged non-trustable. See change: add-tunnel-providers.
-  try {
-    blockEvents.record(request.ip, {
-      proxied: hasProxyForwardingHeaders(request.headers as Record<string, unknown>),
-      // Additive context: which origin the denied request named, if any. It is
-      // NOT a dedupe key. See change: add-access-grants-and-review.
-      origin: readRequestOrigin(request.headers),
-    });
-  } catch { /* recording is best-effort, never blocks the denial */ }
+  if (!capabilityRefused) {
+    try {
+      blockEvents.record(request.ip, {
+        proxied: hasProxyForwardingHeaders(request.headers as Record<string, unknown>),
+        // Additive context: which origin the denied request named, if any. It is
+        // NOT a dedupe key. See change: add-access-grants-and-review.
+        origin: readRequestOrigin(request.headers),
+      });
+    } catch { /* recording is best-effort, never blocks the denial */ }
+  }
   // No grant prompt for a relayed-loopback peer: "trust 127.0.0.1?" would name
   // the tunnel agent, and the resulting entry is inert under isTrustedSource
   // (grant->deny loop). See change: fix-trusted-network-tunnel-bypass (D4).
@@ -384,7 +391,7 @@ function sendNetworkDenied(request: FastifyRequest, reply: FastifyReply, localTr
   // and an unproven local caller must not be able to raise an operator prompt.
   // See change: close-container-loopback-impersonation (D3, D8).
   const proofNeeded = needsLocalProof(request as unknown as { ip: string; headers: unknown; isAuthenticated?: boolean }, localTrust);
-  if (!proofNeeded && !isRelayedLoopback(request.ip, request.headers as Record<string, unknown>)) {
+  if (!capabilityRefused && !proofNeeded && !isRelayedLoopback(request.ip, request.headers as Record<string, unknown>)) {
     try {
       networkDenialObserver?.(request);
     } catch { /* observing is best-effort, never blocks the denial */ }
@@ -518,6 +525,10 @@ export function createNetworkGuard(
     request: FastifyRequest,
     reply: FastifyReply,
   ): Promise<void> {
+    // A request the capability hook accepted passes, so a plugin route attaching `ctx.networkGuard` agrees
+    // with the universal hook. Read from the stamp; the verifier is never called here.
+    // See change: add-plugin-capability-routes (D1).
+    if (capabilityStampOf(request)) return;
     if (hasNetworkPassCondition(request, { readTrusted, localToken: opts?.localToken, localTrust: opts?.localTrust })) return;
     sendNetworkDenied(request, reply, opts?.localTrust);
   };
@@ -766,6 +777,31 @@ function defaultLogDenial(entry: GuardDenialLogEntry): void {
 }
 
 /**
+ * Is this request one of the in-namespace public exceptions? Each fixed exception must hold on BOTH views
+ * of the target (see the smuggling note in `createNetworkGuardHook`); the capability stamp is a fourth term.
+ */
+function isInNamespacePublicException(
+  request: FastifyRequest,
+  target: GuardTarget,
+  opts: Pick<NetworkGuardHookOptions, "getBypassUrls" | "getPairingPrefixes">,
+): boolean {
+  // HEAD is admitted alongside GET: Fastify auto-exposes HEAD for a GET route.
+  const methodAllowsHealth = request.method === "GET" || request.method === "HEAD";
+  const pairingPrefixes = opts.getPairingPrefixes?.() ?? [];
+  const bypassUrls = opts.getBypassUrls?.() ?? [];
+  const isPublicInNamespace = (path: string): boolean =>
+    (PUBLIC_IN_NAMESPACE_PATHS.has(path) && methodAllowsHealth) ||
+    (PUBLIC_PLUGIN_CALLBACK_PATHS.has(path) && methodAllowsHealth) ||
+    pairingPrefixes.some((prefix) => path.startsWith(prefix)) ||
+    isBypassed(path, bypassUrls);
+  if (isPublicInNamespace(target.raw) && isPublicInNamespace(target.resolved)) return true;
+  // A GET/HEAD the capability hook accepted (a trusted plugin's verifier said yes under its own prefix;
+  // the stamp already required BOTH views under that prefix). The verifier is never called here.
+  // See change: add-plugin-capability-routes (D1).
+  return capabilityStampOf(request) !== null;
+}
+
+/**
  * The universal network guard, in `onRequest` form.
  *
  * Registered ONCE at the root, LAST, and unconditionally (see `server.ts`) so
@@ -843,24 +879,17 @@ export function createNetworkGuardHook(opts: NetworkGuardHookOptions) {
     // Requiring both costs nothing legitimate: a clean client sends raw ==
     // resolved, and a dotted request from a GENUINE-LOCAL or trusted caller still
     // passes through the pass conditions below.
-    // HEAD is admitted alongside GET: Fastify auto-exposes HEAD for a GET route.
-    const methodAllowsHealth = request.method === "GET" || request.method === "HEAD";
-    const pairingPrefixes = opts.getPairingPrefixes?.() ?? [];
-    const bypassUrls = opts.getBypassUrls?.() ?? [];
-    const isPublicInNamespace = (path: string): boolean =>
-      (PUBLIC_IN_NAMESPACE_PATHS.has(path) && methodAllowsHealth) ||
-      (PUBLIC_PLUGIN_CALLBACK_PATHS.has(path) && methodAllowsHealth) ||
-      pairingPrefixes.some((prefix) => path.startsWith(prefix)) ||
-      isBypassed(path, bypassUrls);
-    if (isPublicInNamespace(target.raw) && isPublicInNamespace(target.resolved)) return;
+    if (isInNamespacePublicException(request, target, opts)) return;
 
     // ── Pass conditions (shared with the per-route guard) ──
     if (hasNetworkPassCondition(request, { readTrusted, localToken: opts.localToken, localTrust: opts.localTrust })) return;
 
     // The logged path is the RAW (decoded) one: it is what the caller actually
     // sent, so a probe is recorded faithfully. Detail is bounded + sanitized.
+    // Under a registered capability prefix only the PREFIX is logged: a credential a plugin wrongly put in
+    // the path must never reach the log. See change: add-plugin-capability-routes (D3).
     emitDenial(
-      target.raw,
+      capabilityScopeOf(request)?.prefix ?? target.raw,
       request.ip,
       CAPABILITY_PATH.test(target.raw) ? GUARD_DENY_REASON.capabilityUnvalidated : GUARD_DENY_REASON.noPassCondition,
     );

@@ -60,6 +60,8 @@ function makeFakeContext(): ServerPluginContext {
     registerWsRoute: () => {},
     serveApp: () => {},
     dataDir: "",
+    registerCapabilityRoute: () => () => {},
+    requestPrincipal: () => null,
     logger: { info: () => {}, warn: () => {}, error: () => {} },
   };
 }

@@ -786,6 +786,28 @@ export type OnShutdownFn = (fn: () => void) => () => void;
 export type PluginNetworkGuard = (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
 
 /**
+ * A capability prefix a TRUSTED plugin registers in its own namespace (`ctx.registerCapabilityRoute`).
+ * `verify` is synchronous, pure and cheap (a header read plus a lookup), has no reply access, and runs once
+ * per GET/HEAD under the prefix; a throw or any non-`true` result refuses. Keep credentials in headers.
+ * See change: add-plugin-capability-routes (D2, D3).
+ */
+export interface CapabilityRouteRegistration {
+  /** `/api/plugins/<pluginId>/…/`: own namespace, trailing slash, `[a-z0-9-]+` segments. */
+  prefix: string;
+  verify: (request: FastifyRequest) => boolean;
+}
+
+/**
+ * Who is asking, as `ctx.requestPrincipal(request)` reports it. `local-operator` is the D23 local operator
+ * (or, with identity inert, a genuinely local caller); `null` is "nobody the host can name" (including
+ * every call from an untrusted plugin, and a remote cookie-authenticated user in single-user mode).
+ */
+export type PluginRequestPrincipal =
+  | { kind: "principal"; iss: string; sub: string; name?: string }
+  | { kind: "local-operator" }
+  | null;
+
+/**
  * Typed failure of a spawn that carried a `worktree` block. The spawn started
  * no session and queued no intent. `admission_unavailable` is retryable.
  * See change: add-plugin-spawn-worktree.
@@ -1482,6 +1504,21 @@ export interface ServerPluginContext {
    */
   readonly dataDir: string;
   /**
+   * Admit token-bearing anonymous GET/HEAD requests under `prefix`, a path in THIS plugin's own namespace
+   * (`/api/plugins/<id>/…/`). Effective only for TRUSTED plugins (bundled, `auth.trustedPlugins` or
+   * `auth.capabilityRoutePlugins`): an untrusted call returns an inert handle and warns once. Throws on a
+   * foreign or malformed prefix, or one nested in / containing a registered prefix. Registrations are
+   * removed on disable, teardown or failed activation; a later activation may register again. Returns an
+   * unregister handle. See change: add-plugin-capability-routes (D1-D3).
+   */
+  registerCapabilityRoute(reg: CapabilityRouteRegistration): () => void;
+  /**
+   * Who is asking: the resolved principal, the D23 local operator (or a genuinely local caller while
+   * identity is inert), else `null`. Trusted plugins only; an untrusted plugin always gets `null`. The
+   * OAuth session cookie is admission, not identity. See change: add-plugin-capability-routes (D4).
+   */
+  requestPrincipal(request: unknown): PluginRequestPrincipal;
+  /**
    * Register a principal resolver for the identity plane. Host-trust-gated
    * (bundled `keycloak-resolver` or a plugin named in
    * `identity.trustedResolverPlugins`); an untrusted plugin receives a no-op
@@ -1632,6 +1669,10 @@ export interface ServerContextDeps {
    * See change: add-plugin-capability-routes (D5).
    */
   serveApp?: (opts: ServeAppOptions, env: { dataDir: string }) => void;
+  /** Host-bound `registerCapabilityRoute` (trust gate + registry). Absent hosts give plugins a call that throws. */
+  registerCapabilityRoute?: (reg: CapabilityRouteRegistration) => () => void;
+  /** Host-bound `requestPrincipal` (trust gate + identity reads). Absent hosts answer `null`. */
+  requestPrincipal?: (request: unknown) => PluginRequestPrincipal;
   /** Override of the per-plugin data directory root resolution (tests). Default `~/.pi/dashboard/plugin-data/<id>`. */
   pluginDataDir?: (pluginId: string) => string;
   /** Installed-extension probe (optional). See change: add-blackhole-session-pipeline. */
@@ -1804,6 +1845,11 @@ export function createServerPluginContext(
     get dataDir(): string {
       return resolveDataDir();
     },
+    registerCapabilityRoute: (reg) => {
+      if (!deps.registerCapabilityRoute) throw new Error(`[plugin:${pluginId}] registerCapabilityRoute is not available on this host`);
+      return deps.registerCapabilityRoute(reg);
+    },
+    requestPrincipal: (request) => deps.requestPrincipal?.(request) ?? null,
     ...(deps.registerPrincipalResolver
       ? { registerPrincipalResolver: deps.registerPrincipalResolver }
       : {}),
