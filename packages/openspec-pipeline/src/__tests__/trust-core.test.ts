@@ -3,6 +3,8 @@
  * the package-name import path and the fail-closed async `findMainRootAsync` (#E35), plus the
  * bounded `resolveConfigIn` the server builds requests with.
  * See change: dashboard-grant-pipeline-trust (test-plan #X4, #X5, #E35; design D1, D2, D9).
+ *
+ * @structural-pin reads source text on purpose: the vendored copies and the package export map are structural contracts checked against their sources
  */
 import fs from "node:fs";
 import { createRequire } from "node:module";

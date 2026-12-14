@@ -14,7 +14,7 @@
 - [x] 1.12 Test (L1, `packages/openspec-pipeline/src/__tests__/trust-core.test.ts`, exemplar `packages/openspec-pipeline/src/__tests__/trust.test.ts`; seam: trust-core export): writer throws between temp write and rename · `loadTrust` · previous map intact, temp names unique per write (test-plan #X4)
 - [x] 1.13 Test (L1, `packages/openspec-pipeline/src/__tests__/trust-core.test.ts`, exemplar `trust.test.ts`; seam: trust-core export): `rename` throws EPERM twice then succeeds; then 4 times · `recordTrust` · succeeds on the 3rd try; 4th consecutive EPERM rejects (test-plan #X5)
 - [x] 1.14 Test (L1, `packages/openspec-pipeline/src/__tests__/trust-core.test.ts`, exemplar `trust.test.ts`; seam: trust-core export): import `@blackbelt-technology/pi-dashboard-openspec-pipeline/trust-core.js` · call `findMainRootAsync` with a git stub that hangs · resolves the source module; rejects `git_unavailable` with no fallback (test-plan #E35)
-- [ ] 1.15 Test (L1, `packages/openspec-pipeline/src/__tests__/vendored-drift.test.ts`, exemplar same file; seam: vendored drift): vendored proof helpers and the Electron writer copy · drift check · byte-equal to sources after the header line (test-plan #E36)
+- [x] 1.15 Test (L1, `packages/openspec-pipeline/src/__tests__/vendored-drift.test.ts`, exemplar same file; seam: vendored drift): vendored proof helpers and the Electron writer copy · drift check · byte-equal to sources after the header line (test-plan #E36)
 
 ## 2. Server registry and routes
 
@@ -90,10 +90,10 @@
 - [x] 7.1 Update `packages/docs-site/src/content/docs/openspec-packages/openspec-settings.mdx` (untrusted line, Review & trust) and add or update its capture target with `covers` ids for the new row
 - [ ] 7.2 Update `packages/docs-site/src/content/docs/chat/questions-approvals.mdx` (pipeline-trust dialog, desktop-app native box and Show all) and add a capture target for `PipelineTrustDialog` (or list the native box in `packages/docs-site/src/inventory-exclusions.json` with the reason "OS dialog")
 - [ ] 7.3 Re-record the affected screen renders via `capture` / `capture:try` into `packages/docs-site/frames/` (Docs: screens)
-- [ ] 7.4 Add the feature bullet to `docs/user-features.md` (via DocScribe) and map it in `packages/docs-site/src/user-features-map.json`
+- [x] 7.4 Add the feature bullet to `docs/user-features.md` (via DocScribe) and map it in `packages/docs-site/src/user-features-map.json`
 - [ ] 7.5 Run `pnpm --filter ./packages/docs-site build`, `check-frames`, `check-inventory`
 
 ## 8. Developer docs
 
-- [ ] 8.1 Promote the durable decisions D1–D5 (trust-core source export, admitted-checkout requests, WS-only web approval, `trust --request` contract, native-only Electron path) into `docs/openspec-pipeline.md` and `docs/architecture.md` via DocScribe
+- [x] 8.1 Promote the durable decisions D1–D5 (trust-core source export, admitted-checkout requests, WS-only web approval, `trust --request` contract, native-only Electron path) into `docs/openspec-pipeline.md` and `docs/architecture.md` via DocScribe
 - [x] 8.2 Update `packages/openspec-pipeline/README.md` Trust section (`trust --request`), the implement-skill matrix row "openspec-pipeline trust core → restart the server", and AGENTS.md rows for new files

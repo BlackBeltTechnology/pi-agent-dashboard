@@ -5,6 +5,8 @@
  * See change: add-portable-openspec-pipeline (test-plan #S5, design D2/D7);
  * dashboard-grant-pipeline-trust (test-plan #E36: the local-proof helpers `trust --request` dials with, and
  * the trust-store writer Electron main carries under `packages/electron/src/lib/vendored/`).
+ *
+ * @structural-pin reads source text on purpose: the vendored copies and the package export map are structural contracts checked against their sources
  */
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
