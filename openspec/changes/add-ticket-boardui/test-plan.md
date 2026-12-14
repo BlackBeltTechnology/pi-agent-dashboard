@@ -112,11 +112,10 @@ Plugin test homes (new package): server `packages/ticket-boardui-plugin/src/serv
 | F19 | ui: Filters in the URL | convergence | L3 | automated | harness board | open `?module=judo-tatami&priority=high`, reload | after reload both filters shown active; only matching cards visible |
 | F20 | ui: Read-only interaction | invariant | L3 | automated | harness board, network log | open board, filter, open a panel, copy a command | every request to `/api/plugins/ticket-boardui/` is `GET`; no draggable card (`draggable` absent) |
 | F21 | ui: Responsive and accessible | threshold (contrast) | L3 | automated | harness board with cards, banner, read-error list, panel | run the contrast check in dark and light | no WCAG 2.2 AA contrast violation |
-| F22 | design D13: mockup loop | visual/subjective | — | manual-only | approved live-component mocks | human compares the implemented board with the mocks at 375/768/1440, dark and light | [judgment: matches the approved mocks] |
+| F22 | design D13: mockup loop | visual/subjective | — | manual-only | approved live-component mocks, incl. the 2026-12-08 `ticket-board-off`, `ticket-status-filter`, `ticket-tag-colours` and `ticket-too-large-partial` | human compares the implemented board with the mocks at 375/768/1440, dark and light | [judgment: matches the approved mocks] |
 | F23 | ui: Partial detail | EP | L1 | automated | `detail_too_large` response with `partial`: description 15,979 of 29,116, comments 2 of 2, 5 omitted sections; second response with comments 20 of 25 | render the detail panel | warning first, before the card fields, naming what is and is not shown, with a copy button for `tix show T-1`; "first 15,979 of 29,116 characters"; second: "latest 20 of 25"; history, OpenSpec changes, pull requests, commits and attachments named as not shown |
-| F24 | api: Too-large detail is partial; ui: Partial detail | convergence | L3 | automated | harness folder with real ticket `JNG-3541` (32,195-char description, from `~/projects/jira-ticket-blob`) converted to ticket format; fake over-cap `tix` through the runner's resolution seam | open the `JNG-3541` panel | warning first; description cut before 16,000 characters with its "first N of 32,195 characters" label; omitted sections named; copy button holds `tix show JNG-3541` |
 | F25 | ui: Off per folder | state-transition | L3 | automated | harness ticket folder; Directory Settings › Session cards | set "Tickets pill" to Hide; check sidebar, folder menu and `/folder/<enc>/tickets`; set it back to Show | hidden: no Tickets entry, no "Open ticket board", off notice with the Session cards button, no `/board` request; shown again: entry and board return without a reload |
-| F26 | ui: Status tones; Priority tones; Status filter | visual snapshot | L3 | automated | harness board seeded to match the accepted mocks `2026-12-08-ticket-tag-colours` and `2026-12-08-ticket-status-filter`; baselines captured from those mocks on the mock site | render the board and open the status filter at 1440 px, dark and light | Playwright `toHaveScreenshot` within threshold of the mock baseline for each view |
+| F26 | ui: Status tones; Priority tones | threshold (contrast) | L3 | automated | harness board with every status category, a `workflow.tones` override and all priority bands; open panel | `captureStates` across the 3 themes at 768 and 1440 px | status pills, column top rules and priority badges each meet contrast ≥ 4.5; every priority badge shows its chevron |
 
 ### Error-handling
 
@@ -136,15 +135,13 @@ Plugin test homes (new package): server `packages/ticket-boardui-plugin/src/serv
 
 ## Coverage summary
 
-- Requirements covered: 54/54 (api 29, ui 24, session-card-section-visibility 1; recounted 2026-12-14 after splitting 10 over-long requirements and adding E44–E50, F23–F26 for the 8 requirements the 2026-12-08 mockup fold added)
-- Scenarios by class: edge 50 · perf 8 · frontend 26 · error 9
-- Scenarios by level: L1 80 · L2 0 · L3 11
-- Scenarios by disposition: automated 91 · manual-only 2
+- Requirements covered: 54/54 (api 29, ui 24, session-card-section-visibility 1; recounted 2026-12-14 after splitting 10 over-long requirements and adding E44–E50, F23, F25, F26 for the 8 requirements the 2026-12-08 mockup fold added)
+- Scenarios by class: edge 50 · perf 8 · frontend 25 · error 9
+- Scenarios by level: L1 80 · L2 0 · L3 10
+- Scenarios by disposition: automated 90 · manual-only 2
 
 ## New infra needed
 
 - **Ticket-tree fixture generator** (`packages/ticket-boardui-plugin/src/__tests__/fixtures/generate-tree.ts`): writes a `tickets/` tree of N tickets (default 6,322, 1,000 open) with the judo-ng workflow, realistic keys/people/modules, and injectable broken, newer-format, symlinked, unreadable and non-key entries. Used by E5, E8–E16, P1–P7, F18.
 - **Fake `tix` stub** (`packages/ticket-boardui-plugin/src/__tests__/fixtures/fake-tix.mjs`): a scriptable `bin/tix.mjs` substitute (delay, exit code, stdout size, envelope, grandchild spawn) injected through the runner's resolution seam. Used by E18–E21, P5, F12, X1–X4.
 - **Docker harness ticket folder**: a workspace folder with `tickets/config.yaml` and a seeded tree (incl. a 1,000-ticket column for F18) plus the bundled `tix` from the plugin's dependency, for `tests/e2e/ticket-boardui.spec.ts`.
-- **Real oversized ticket** (`tests/e2e/fixtures/tickets/JNG-3541/`): `JNG-3541` from the JNG Jira snapshot `~/projects/jira-ticket-blob/issues/JNG-3541.json` (32,195-char description), converted from ADF to the ticket format and committed. No JNG ticket reaches the 16 MiB `tix show` cap, so F24 pairs it with the fake `tix` stub mounted in the harness through the runner's resolution seam; L1 rows use the stub only. Used by F24.
-- **Mock baselines** (`tests/e2e/__screenshots__/ticket-boardui/`): screenshots of the accepted mocks `2026-12-08-ticket-tag-colours` and `2026-12-08-ticket-status-filter` captured from the mock site at 1440 px, dark and light; first `toHaveScreenshot` use in `tests/e2e/`. Used by F26.
