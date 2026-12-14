@@ -35,7 +35,7 @@
 ## 5. Discipline checkpoints
 
 - [x] 5.1 `security-hardening` pass: smuggling corpus, method restriction, verifier failure, trust list, log hygiene, `serveApp` confinement.
-- [ ] 5.2 `review-code` before commit.
+- [x] 5.2 `review-code` before commit.
 
 ## 6. Tests (folded from test-plan.md)
 
