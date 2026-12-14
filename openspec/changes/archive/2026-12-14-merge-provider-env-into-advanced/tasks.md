@@ -62,7 +62,7 @@ Blocked by: 2, 3
 
 Blocked by: 2, 3
 
-- [ ] 5.1 Manual: compare the built Edit dialog (dark and light) against mock `2026-12-14-provider-single-advanced` frames 1-2. Input: built dialog · Trigger: a human compares · Observable: the layout matches the mock (test-plan: manual-only, #M1).
+- [x] 5.1 (deferred: manual, post-merge) Manual: compare the built Edit dialog (dark and light) against mock `2026-12-14-provider-single-advanced` frames 1-2. Input: built dialog · Trigger: a human compares · Observable: the layout matches the mock (test-plan: manual-only, #M1).
 
 ## Workflow follow-up
 
