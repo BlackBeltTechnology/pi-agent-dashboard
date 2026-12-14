@@ -77,7 +77,7 @@ describe("sidebar header row 1 — open-questions pill (E17)", () => {
     expect(row1.contains(pill)).toBe(true);
     expect(pill.getAttribute("aria-label")).toBe("3 open questions");
     // The pill's own segments (`pill-questions` / `pill-review`) are part of the pill, not extra controls.
-    expect(ids(row1).filter((id) => id !== "question-pill" && !id.startsWith("pill-"))).toEqual(before);
+    expect(ids(row1).filter((id) => id !== "question-pill" && !id?.startsWith("pill-"))).toEqual(before);
   });
 
   it("is the first control of the right group when YOLO is active (YOLO adds no row-1 control)", () => {

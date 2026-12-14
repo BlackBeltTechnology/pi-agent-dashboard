@@ -679,7 +679,7 @@ export function useMessageHandler(
           const prior = sessionsRef?.current.get(msg.sessionId);
           if (prior) {
             if (updates.unread === false) reviewArrivals.drop(msg.sessionId);
-            else if (updates.unreadAt !== undefined) {
+            else if (typeof updates.unreadAt === "number" && Number.isFinite(updates.unreadAt)) {
               // The unread edge (even with an equal ms stamp), or a refresh of an
               // already-unread session; never a stale stamp on a read session.
               const edge = updates.unread === true && !prior.unread;
