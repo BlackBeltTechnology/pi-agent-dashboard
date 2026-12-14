@@ -38,91 +38,97 @@
       "order": 5
     },
     {
+      "id": "ticketing-two-way-sync",
+      "name": "Ticketing — two-way sync",
+      "color": "#14b8a6",
+      "order": 6
+    },
+    {
       "id": "ui",
       "name": "Current",
       "color": "#22c55e",
-      "order": 6
+      "order": 7
     },
     {
       "id": "future",
       "name": "Future",
       "color": "#f97316",
-      "order": 7
+      "order": 8
     },
     {
       "id": "artcraft-craft-apps",
       "name": "ArtCraft Craft Apps",
-      "order": 8
+      "order": 9
     },
     {
       "id": "project-workflows",
       "name": "Project Workflows",
       "color": "#14b8a6",
-      "order": 9
+      "order": 10
     },
     {
       "id": "vault",
       "name": "Vault",
       "color": "#f97316",
-      "order": 10
+      "order": 11
     },
     {
       "id": "copilot-assistant",
       "name": "Copilot / Assistant",
-      "order": 11
+      "order": 12
     },
     {
       "id": "customer-web-chat",
       "name": "Customer Web Chat",
-      "order": 12
+      "order": 13
     },
     {
       "id": "ui-extensions",
       "name": "UI Extensions",
       "color": "#eab308",
-      "order": 13
+      "order": 14
     },
     {
       "id": "discord-gateway",
       "name": "Discord Gateway",
       "color": "#5865f2",
-      "order": 14
+      "order": 15
     },
     {
       "id": "digital-singn",
       "name": "Digital Sign",
       "color": "#3b82f6",
-      "order": 15
+      "order": 16
     },
     {
       "id": "connectors-oauth",
       "name": "Connectors & OAuth",
       "color": "#f59e0b",
-      "order": 16
+      "order": 17
     },
     {
       "id": "session-insight",
       "name": "Session Insight & Time-travel",
       "color": "#8b5cf6",
-      "order": 17
+      "order": 18
     },
     {
       "id": "onboarding-docs",
       "name": "Onboarding & Docs",
       "color": "#10b981",
-      "order": 18
+      "order": 19
     },
     {
       "id": "media-video",
       "name": "Media / Video",
       "color": "#ec4899",
-      "order": 19
+      "order": 20
     },
     {
       "id": "runtime-shell",
       "name": "Runtime & Shell",
       "color": "#64748b",
-      "order": 20
+      "order": 21
     }
   ],
   "assignments": {
@@ -464,7 +470,11 @@
     "add-bag-mode-plugin": "next-phase",
     "add-platform-scoped-plugin-requirements": "queue",
     "add-gemini-connected-app": "next-phase",
-    "dashboard-grant-pipeline-trust": "queue"
+    "dashboard-grant-pipeline-trust": "queue",
+    "add-ticket-common-format-two-way-sync": "ticketing-two-way-sync",
+    "add-ticket-handling-tool-two-way-sync": "ticketing-two-way-sync",
+    "ticket-handler-cli-two-way-sync": "ticketing-two-way-sync",
+    "add-ticket-boardui-two-way-sync": "ticketing-two-way-sync"
   },
   "changeOrder": {
     "queue": [
@@ -482,6 +492,12 @@
       "track-pi-anthropic-tool-removal-fix",
       "ab-test-rlm-delegation-claim",
       "worktree-init-confirm-over-ws"
+    ],
+    "ticketing-two-way-sync": [
+      "add-ticket-common-format-two-way-sync",
+      "add-ticket-handling-tool-two-way-sync",
+      "ticket-handler-cli-two-way-sync",
+      "add-ticket-boardui-two-way-sync"
     ]
   }
 }
