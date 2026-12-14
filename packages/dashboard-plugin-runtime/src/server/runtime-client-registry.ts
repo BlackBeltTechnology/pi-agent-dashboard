@@ -24,7 +24,7 @@ import type {
 import { type ContentHasher, createContentHasher } from "./client-content-hash.js";
 import { isBundledPlugin } from "./client-registry-set.js";
 import { isWithin, realFileWithin } from "./confined-static.js";
-import type { DiscoveredPlugin } from "./loader.js";
+import { type DiscoveredPlugin, isUnsupportedPlatform } from "./loader.js";
 
 /** Reason order when several conditions fail (first wins). */
 export const REFUSAL_PRECEDENCE: readonly PluginClientRefusedReason[] = [
@@ -133,9 +133,14 @@ export function createRuntimeClientRegistry(deps: RuntimeClientDeps): RuntimeCli
     });
   }
 
-  /** Disabled in config, or its server entry is not loaded (failed, refused, or re-enabled before a restart). */
+  /**
+   * Disabled in config, not supported on this OS (manifest `platforms`: a client-only plugin has no server entry
+   * to gate on), or its server entry is not loaded (failed, refused, or re-enabled before a restart).
+   * See change: add-platform-scoped-plugin-requirements.
+   */
   function notActive(p: DiscoveredPlugin): boolean {
     if (!deps.isEnabled(p.manifest.id)) return true;
+    if (isUnsupportedPlatform(p.manifest)) return true;
     return Boolean(p.serverEntryPath) && deps.getStoredStatus(p.manifest.id)?.loaded !== true;
   }
 

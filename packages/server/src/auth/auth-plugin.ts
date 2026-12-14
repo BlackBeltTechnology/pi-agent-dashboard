@@ -36,6 +36,7 @@ import {
 } from "./auth.js";
 import { auditLine } from "./audit-log.js";
 import { isBypassed } from "./bypass-urls.js";
+import { capabilityStampOf } from "./capability-stamp.js";
 import { CSP_REPORT_POLICIES, cspReportPath } from "./csp-report-paths.js";
 import { hasLocalCredential } from "./local-credential.js";
 import type { LocalTrustContext } from "./local-proof.js";
@@ -704,6 +705,11 @@ export async function registerAuthPlugin(
     // against the mount registry (exact ids), never a loose `/apps/` prefix.
     // See change: add-plugin-capability-routes (D5).
     if (getAppMountRegistry().isMountPath(request.url)) return;
+
+    // Skip a request the capability hook accepted (a trusted plugin's verifier said yes for this GET/HEAD
+    // under its own prefix). Read from the stamp; the verifier is never called here.
+    // See change: add-plugin-capability-routes (D1).
+    if (capabilityStampOf(request)) return;
 
     // Skip configured bypass URL prefixes
     if (isBypassed(request.url, authState.bypassUrls)) return;

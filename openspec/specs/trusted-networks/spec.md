@@ -23,7 +23,7 @@ The config module SHALL support a top-level `trustedNetworks` field of type `str
 - **THEN** `resolvedTrustedNetworks` SHALL be an empty array
 
 ### Requirement: Network guard factory
-The `localhost-guard` module SHALL export a `createNetworkGuard(trustedNetworks: string[] | (() => string[]))` function that returns a Fastify preHandler. The returned handler SHALL allow requests that satisfy any of: (a) genuinely local — loopback peer (`127.0.0.1`, `::1`, `::ffff:127.0.0.1`) **and** no proxy-forwarding header, (b) a valid local-IPC token, (c) `request.isAuthenticated` is `true` (set by the auth `onRequest` hooks), or (d) **only when the effective trust mode is `"legacy"`**, `isTrustedSource(ip, headers, trustedNetworks)` is `true`. Condition (c) SHALL be evaluated before (d).
+The `localhost-guard` module SHALL export a `createNetworkGuard(trustedNetworks: string[] | (() => string[]))` function that returns a Fastify preHandler. The returned handler SHALL allow requests that satisfy any of: (a) genuinely local — loopback peer (`127.0.0.1`, `::1`, `::ffff:127.0.0.1`) **and** no proxy-forwarding header, (b) a valid local-IPC token, (c) `request.isAuthenticated` is `true` (set by the auth `onRequest` hooks), or (d) **only when the effective trust mode is `"legacy"`**, `isTrustedSource(ip, headers, trustedNetworks)` is `true`, or (e) the request carries an accepted plugin capability stamp (see `plugin-capability-routes`). Condition (c) SHALL be evaluated before (d).
 
 All other requests SHALL receive a **403 with a self-describing JSON body** of the shape `{ success: false, error: "network_not_allowed", reason: string, hint: string }`:
 - `error` SHALL be the machine-readable literal `"network_not_allowed"`, so clients can branch on policy-denial vs transport failure.
@@ -56,6 +56,10 @@ When `requireLocalProof` is in effect (the default: absent or `true`), the genui
 #### Scenario: Authenticated request allowed
 - **WHEN** `request.isAuthenticated` is `true`
 - **THEN** the guard SHALL allow the request and SHALL NOT emit the `network_not_allowed` body
+
+#### Scenario: Capability-stamped request allowed
+- **WHEN** an unauthenticated remote request carries an accepted capability stamp
+- **THEN** the guard SHALL allow it, so a plugin route attaching `ctx.networkGuard` agrees with the universal hook
 
 ### Requirement: Network guard threaded to all protected routes
 The network guard SHALL be enforced as a single universal Fastify `onRequest`
@@ -356,8 +360,10 @@ When `requireLocalProof` is in effect (the default: absent or `true`), the genui
 The guard SHALL act only on requests within its jurisdiction namespaces (`/api/*`,
 `/v1/*`, `/editor/*`, `/live/*`, `/preview/*`). Within `/api`, the guard SHALL allow these
 in-namespace public exceptions without a pass condition: `GET /api/health`, the
-`PUBLIC_PAIRING_PREFIXES` paths, and configured `auth.bypassUrls` prefixes. All
-other in-jurisdiction requests SHALL require a pass condition (loopback /
+`PUBLIC_PAIRING_PREFIXES` paths, configured `auth.bypassUrls` prefixes, and a request
+the capability hook stamped as accepted (a GET or HEAD under a plugin capability
+prefix whose verifier accepted it; see `plugin-capability-routes`). All other
+in-jurisdiction requests SHALL require a pass condition (loopback /
 genuine-local, local-IPC token, `isAuthenticated`, or — in `"legacy"` trust mode
 only — a trusted-network IP).
 
@@ -392,6 +398,10 @@ only — a trusted-network IP).
 #### Scenario: preview namespace has no public exception
 - **WHEN** an unauthenticated, untrusted request arrives at `/preview/x/` with no live capability
 - **THEN** the guard SHALL NOT allow it as a public exception
+
+#### Scenario: capability prefix admits only a verified GET
+- **WHEN** an unauthenticated, untrusted request arrives at a registered plugin capability prefix
+- **THEN** the guard SHALL allow it only if the capability hook stamped it as accepted, and SHALL deny it otherwise
 
 ### Requirement: Guard jurisdiction and exceptions are evaluated on BOTH views of the target
 The guard SHALL derive two views of every request target and SHALL use BOTH:
@@ -504,7 +514,7 @@ prefixes cannot silently bypass the guard.
 
 The independently-authenticated set SHALL contain `/mcp` (which authenticates
 in-handler via the paired-device token registry and deliberately does not trust
-`request.isAuthenticated`). The static-allow set SHALL contain `/sw.js`. Adding a
+`request.isAuthenticated`). The static-allow set SHALL contain `/sw.js` and the `/apps/<appId>/` mounts made through `serveApp` (static, extension-allowlisted, no data). Adding a
 namespace to either set SHALL be an explicit code change, not an implicit
 fall-through. No client-side SPA route SHALL live under a guarded namespace,
 since an unmatched in-jurisdiction path is denied rather than falling through to
@@ -522,6 +532,10 @@ the SPA handler.
 #### Scenario: no SPA route under a guarded namespace
 - **WHEN** the client route table is enumerated
 - **THEN** no client-side route SHALL start with `/api/`, `/v1/`, `/editor/`, `/live/`, or `/preview/`
+
+#### Scenario: /apps mounts are enumerated, not ignored
+- **WHEN** the coverage test encounters a `/apps/*` route
+- **THEN** it SHALL pass only if the route was mounted through `serveApp`, or is one of the explicitly enumerated legacy static public exceptions (`/apps/team`, `/apps/team/*` and the listed `/apps/obs` routes accepted through `STATIC_PUBLIC`)
 
 ### Requirement: Model-proxy second port stays loopback-bound or guarded
 The optional model-proxy second-port Fastify instance SHALL bind to loopback

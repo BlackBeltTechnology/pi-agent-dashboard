@@ -6,5 +6,8 @@
 - `loadServerEntries` registers a plugin's `routeTiers` / `mcpDenylist` with the shared registries BEFORE its server entry runs; every pass starts clean; failed or disabled plugin keeps none. See change: externalize-flows-and-subagents (phase 7).
 
 `deterministicSerializePlugins` also hashes `folder-settings-page` `description` / `badgeComponent` / `icon` (spread only for that slot, so other plugins' hashes keep). See change: redesign-kb-folder-page-and-stale-resolver.
+- `isUnsupportedPlatform(manifest)`: manifest `platforms` omits `process.platform`. `loadServerEntries` then skips the server entry + claims (after the hostApi gate, before the enabled check), sets `unsupportedPlatform: true` + `hostPlatform`, `loaded: false`, no `error`; `refreshRequirementProbesFor` skips the plugin (no probes, no report). Dependents see it as a missing dep. See change: add-platform-scoped-plugin-requirements.
+
+- add-plugin-capability-routes: `ServerLoadDeps.onActivationFailed?(pluginId)` fires in the activation `catch` (boot AND `refreshPluginDiscovery` hot-load) after the loader's own teardown; a throw is logged, never aborts the load. The server wires it to `capabilityRegistry.releasePlugin`.
 
 `loadServerEntries` passes a failed server-entry import's message through `explainPluginLoadError` (`load-error-hint.ts`) before logging/recording it in the status store: an unlinked first-party workspace package gets a `pnpm install` / reinstall hint. See change: codegraph-project-config-wizard.

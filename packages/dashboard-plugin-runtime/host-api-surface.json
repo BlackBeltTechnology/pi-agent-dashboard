@@ -1,5 +1,5 @@
 {
-  "version": "2.12.0",
+  "version": "2.13.0",
   "publicExports": [
     "AutomationActionEditorSlot",
     "ComposerContextGroup",
@@ -303,10 +303,11 @@
     "id": "string",
     "mcpDenylist": "?undefined | { pattern: string; reason: string }[]",
     "mcpTools": "?undefined | { annotations: { destructiveHint: boolean; readOnlyHint: boolean }; description: string; method: \"DELETE\" | \"GET\" | \"PATCH\" | \"POST\" | \"PUT\"; name: string; path: string }[]",
+    "platforms": "?\"darwin\" | \"linux\" | \"win32\"[] | undefined",
     "priority": "?number | undefined",
     "projectTypes": "?undefined | { markers: string[]; type: string }[]",
     "replayEntryTypes": "?string[] | undefined",
-    "requires": "?undefined | { binaries?: string[] | undefined; paths?: string[] | undefined; piExtensions?: string[] | undefined; piExtensionVersions?: Record<string, string> | undefined; services?: string[] | undefined }",
+    "requires": "?undefined | { binaries?: string[] | undefined; paths?: string[] | undefined; piExtensions?: string[] | undefined; piExtensionVersions?: Record<string, string> | undefined; platforms?: Partial<Record<PluginPlatform, PlatformRequirements>> | undefined; services?: string[] | undefined }",
     "routeTiers": "?undefined | { method: string; path: string; tier: \"control\" | \"observe\" | \"operate\" }[]",
     "searchEntries": "?undefined | { configKey?: string | undefined; keywords?: string[] | undefined; label: string }[]",
     "server": "?string | undefined",

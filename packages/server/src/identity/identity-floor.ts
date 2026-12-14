@@ -33,8 +33,14 @@ export function identityFloorAllows(input: {
   method: string;
   hasPrincipal: boolean;
   hasLocalToken: boolean;
+  /**
+   * The capability hook accepted this GET/HEAD (a trusted plugin's verifier said yes under its own
+   * prefix). A share link is a credential scoped by its plugin, in the same class as the pairing code
+   * (design D6). Read from the stamp; never re-evaluated here.
+   */
+  capabilityAdmitted?: boolean;
 }): boolean {
-  if (!input.enforced || input.hasPrincipal || input.hasLocalToken) return true;
+  if (!input.enforced || input.hasPrincipal || input.hasLocalToken || input.capabilityAdmitted === true) return true;
   const target = parseGuardTarget(input.path);
   if (!target) return false;
   if (!governed(target.raw) && !governed(target.resolved)) return true;

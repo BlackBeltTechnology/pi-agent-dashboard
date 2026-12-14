@@ -30,8 +30,19 @@ interface PluginManifest {
   bridge?: string;               // optional path to pi-extension entry (package-relative)
   configSchema?: string;         // optional path to JSON Schema 7 file (package-relative)
   fixture?: boolean;             // if true, excluded from production builds
+  requires?: PluginRequirements; // environment the plugin needs; probed by the host (see "Requirements and supported platforms")
+  platforms?: ("darwin" | "linux" | "win32")[]; // OSes the plugin supports; omitted = all (host API 2.13.0+)
   claims: PluginClaim[];
 }
+
+interface PluginRequirements {
+  piExtensions?: string[];                    // pi extension packages
+  piExtensionVersions?: Record<string, string>; // name → semver range
+  binaries?: string[];                        // resolved on PATH
+  services?: string[];                        // closed registry; "model-proxy" only
+  paths?: string[];                           // absolute paths that must exist; may be one `${configKey}`
+  platforms?: { darwin?: PlatformRequirements; linux?: PlatformRequirements; win32?: PlatformRequirements };
+}                                             // PlatformRequirements = PluginRequirements without `platforms`
 
 interface PluginClaim {
   slot: SlotId;                  // must match a known slot id
@@ -49,6 +60,29 @@ interface PluginClaim {
   predicate?: string;            // optional name of an exported predicate function
 }
 ```
+
+### Requirements and supported platforms (`requires`, `platforms`)
+
+Host API 2.13.0 adds per-OS requirements and a supported-OS list. Both are optional and additive; a plugin that uses them sets `hostApi` to `^2.13.0` or newer.
+
+```json
+{
+  "platforms": ["darwin", "linux"],
+  "requires": {
+    "binaries": ["git"],
+    "platforms": {
+      "darwin": { "binaries": ["pmset"], "paths": ["/etc/sudoers.d/pi-my-plugin"] },
+      "linux": { "binaries": ["systemd-inhibit", "loginctl"] }
+    }
+  }
+}
+```
+
+- **`requires.platforms.<os>`** — keys are `darwin`, `linux`, `win32` only. The probe checks the base lists plus the running OS's entry (union, de-duplicated by name). Other OSes' entries are never probed or reported, so Needs chips and the Needs-setup card show the running OS's items only.
+- **Validation** — an unknown OS key, a nested `platforms` inside an OS entry, or a `piExtensionVersions` key whose range differs between the base and an OS entry is rejected (`ManifestValidationError`). Each OS entry gets the same checks as a base `requires`.
+- **`platforms`** — non-empty, no duplicates. On a host OS not listed, the loader skips the server entry and claims, does not probe `requires`, and reports `unsupportedPlatform: true` (not a load error). The plugin page says "Not available on <OS>"; the Add-ons row is marked the same way.
+- **Older hosts** ignore both fields and load the plugin on every OS; keep a plugin-side OS guard until `hostApi` pins 2.13.0.
+- **Out of scope** — CPU architecture (arm64 vs x64). Items the host cannot express (a `sudo -n -l` rule source, a polkit check) stay in the plugin's own probe.
 
 ### Lazy claim modules (`module`)
 

@@ -60,6 +60,8 @@ function makeFakeContext(): ServerPluginContext {
     registerWsRoute: () => {},
     serveApp: () => {},
     dataDir: "",
+    registerCapabilityRoute: () => () => {},
+    requestPrincipal: () => null,
     logger: { info: () => {}, warn: () => {}, error: () => {} },
   };
 }
@@ -239,6 +241,35 @@ describe("loadServerEntries", () => {
     expect(badStatus?.loaded).toBe(false);
     expect(badStatus?.error).toBeTruthy();
     expect(goodStatus?.loaded).toBe(true);
+  });
+
+  // add-plugin-capability-routes: a failed activation (boot OR a hot-load via `refreshPluginDiscovery`) must reach
+  // host registries the loader does not own (capability prefixes), so the failed plugin stops admitting at once.
+  it("reports a failed activation to onActivationFailed, and only a failed one", async () => {
+    writePlugin("bad-activation", { id: "bad-activation", displayName: "Bad", server: "./nonexistent-server.mjs", claims: [] });
+    writePlugin("ok-client-only", { id: "ok-client-only", displayName: "Ok", claims: [] });
+    const failed: string[] = [];
+    await loadServerEntries({
+      createContext: () => makeFakeContext(),
+      isEnabled: () => true,
+      repoRoot: tmpDir,
+      onActivationFailed: (id) => failed.push(id),
+    });
+    expect(failed).toEqual(["bad-activation"]);
+  });
+
+  it("a throwing onActivationFailed never aborts the load of the others", async () => {
+    writePlugin("bad-activation-2", { id: "bad-activation-2", displayName: "Bad", server: "./nonexistent-server.mjs", claims: [] });
+    writePlugin("good-after", { id: "good-after", displayName: "Good", claims: [] });
+    await loadServerEntries({
+      createContext: () => makeFakeContext(),
+      isEnabled: () => true,
+      repoRoot: tmpDir,
+      onActivationFailed: () => {
+        throw new Error("listener bug");
+      },
+    });
+    expect(getPluginStatusStore().getStatus("good-after")?.loaded).toBe(true);
   });
 });
 

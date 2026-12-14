@@ -21,6 +21,7 @@
  */
 import type { Principal } from "@blackbelt-technology/pi-dashboard-shared/identity.js";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { capabilityStampOf } from "../auth/capability-stamp.js";
 import type { HostPolicy } from "./host-access.js";
 import { classifyHttpRoad } from "./http-road-classification.js";
 import { canAccessSession, isLocalOperator, sessionPrincipalOf } from "./session-access.js";
@@ -56,7 +57,9 @@ export function createIdentityRoadGate(deps: IdentityRoadGateDeps) {
       return;
     }
 
-    // Non-session (or unclassified) road — the optional host policy.
+    // Non-session (or unclassified) road — the optional host policy. A stamped capability GET skips it:
+    // the share link is the credential, scoped by its plugin (design D6).
+    if (capabilityStampOf(request)) return;
     if (!deps.policy.hasPolicy()) return;
     if (isLocalOperator(principal)) return;
     if (!principal) {

@@ -68,9 +68,11 @@ export function usePluginEnabledSet(registry: SlotRegistry): PluginEnabledSetSta
         const buildTimeIds = new Set(
           registry.getAllPluginsForActivationUi().map((p) => p.id),
         );
+        // A plugin on an unsupported OS stays `enabled` (the user's toggle) but renders no claim,
+        // so it leaves the set like a disabled one. See change: add-platform-scoped-plugin-requirements.
         const explicitlyDisabled = new Set(
           plugins
-            .filter((p) => p.enabled === false)
+            .filter((p) => p.enabled === false || p.unsupportedPlatform === true)
             .map((p) => p.id),
         );
         const enabled = new Set<string>();
@@ -80,7 +82,7 @@ export function usePluginEnabledSet(registry: SlotRegistry): PluginEnabledSetSta
         // Also include server-known plugins not in build-time registry,
         // unless explicitly disabled (handles future external plugins).
         for (const p of plugins) {
-          if (p.enabled !== false) enabled.add(p.id);
+          if (p.enabled !== false && p.unsupportedPlatform !== true) enabled.add(p.id);
         }
         registry.setEnabledSet(enabled);
         // Session reducer slices/finalizers follow the SAME enabled set as claims;

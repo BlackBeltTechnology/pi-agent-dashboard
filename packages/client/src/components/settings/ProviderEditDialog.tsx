@@ -15,6 +15,10 @@
  * an in-flight "Sign in again".
  *
  * See change: add-provider-advanced-settings (D1, D2, D5, D7).
+ * One Advanced only: the variables editor of `ProviderEnvFields` is portalled
+ * into an always-mounted Variables pane (row "Variables" in Advanced); a
+ * variable refusal on Save navigates there.
+ * See change: merge-provider-env-into-advanced (D1–D4).
  */
 
 import { SelectField, SettingsFacts, TextField } from "@blackbelt-technology/dashboard-plugin-runtime";
@@ -54,6 +58,8 @@ import {
   type EnvDraft,
   KeyCheckFailedNotice,
   ProviderEnvFields,
+  type VariablesHost,
+  type VariablesMeta,
 } from "./ProviderEnvFields.js";
 import { PackageProviderJson } from "./PackageProviderJson.js";
 import { isPackageRow, type PackageRowInfo } from "./package-provider-rows.js";
@@ -92,7 +98,11 @@ function copyOffered(row: ProviderAuthStatus): boolean {
 
 const SAVE_BUTTON = "px-3 py-1.5 text-xs rounded bg-[var(--accent-blue)] hover:opacity-90 text-white font-medium disabled:opacity-50";
 
-type Pane = { at: "main" } | { at: "endpoint" } | { at: "models" } | { at: "model"; id: string } | { at: "json" } | { at: "copy" };
+type Pane = { at: "main" } | { at: "endpoint" } | { at: "models" } | { at: "model"; id: string } | { at: "variables" } | { at: "json" } | { at: "copy" };
+
+/** An env refusal names a variable: shown under the variables field, not in the dialog error. */
+const isVariableRefusal = (code: string | undefined, name: string | undefined): name is string =>
+  !!code?.startsWith("provider_auth.env_") && name !== undefined;
 
 interface Failure {
   code?: string;
@@ -254,7 +264,21 @@ export function ProviderEditDialog(props: Props) {
   const [draft, setDraft] = useState<EnvDraft | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [busy, setBusy] = useState(false);
-  const refusal = failure?.code?.startsWith("provider_auth.env_") && failure.name !== undefined ? { code: failure.code, name: failure.name } : null;
+  const refusal = failure?.code && isVariableRefusal(failure.code, failure.name) ? { code: failure.code, name: failure.name } : null;
+
+  // ── Variables pane (the hosted variables editor) ───────────────────────────
+  // Callback ref into state: a plain useRef never re-renders, so the portal target would stay null.
+  const [varsEl, setVarsEl] = useState<HTMLElement | null>(null);
+  const [varsMeta, setVarsMeta] = useState<VariablesMeta>({ active: false, count: 0, invalid: false, refused: false });
+  const variablesHost = useMemo<VariablesHost>(() => ({ target: varsEl, onMeta: setVarsMeta }), [varsEl]);
+  // Read when the save answers, not when it started: the method may change while the request is in flight.
+  const varsActive = useRef(false);
+  varsActive.current = varsMeta.active;
+  /** A save answered with a variable refusal: show it where the variable is typed (D3). */
+  const failCredential = (f: ApiKeySaveFailure) => {
+    setFailure({ message: f.message, code: f.code, name: f.name, keyCheck: f.keyCheck });
+    if (isVariableRefusal(f.code, f.name) && varsActive.current) setPane({ at: "variables" });
+  };
 
   const entry = target.source === "custom" ? target.entry : undefined;
   const [baseUrl, setBaseUrlField] = useState(entry?.baseUrl ?? "");
@@ -296,7 +320,7 @@ export function ProviderEditDialog(props: Props) {
     if (!mounted.current) return;
     if (f) {
       setBusy(false);
-      setFailure({ message: f.message, code: f.code, name: f.name, keyCheck: f.keyCheck });
+      failCredential(f);
       return;
     }
     finishOk();
@@ -343,13 +367,13 @@ export function ProviderEditDialog(props: Props) {
           } else restoreFailure = back;
         }
         setBusy(false);
-        setFailure(restoreFailure
-          ? {
-              code: f.code,
-              message: i18nT("providerAdvanced.restoreFailed", { credential: f.message, restore: restoreFailure.error }, `Saving the key failed (${f.message}) and the previous endpoint could not be restored (${restoreFailure.error}).`),
-              urlInEffect: block.baseUrl ?? "",
-            }
-          : { code: f.code, name: f.name, message: f.message });
+        if (restoreFailure) {
+          setFailure({
+            code: f.code,
+            message: i18nT("providerAdvanced.restoreFailed", { credential: f.message, restore: restoreFailure.error }, `Saving the key failed (${f.message}) and the previous endpoint could not be restored (${restoreFailure.error}).`),
+            urlInEffect: block.baseUrl ?? "",
+          });
+        } else failCredential({ code: f.code, name: f.name, message: f.message });
         return;
       }
       finishOk();
@@ -448,6 +472,7 @@ export function ProviderEditDialog(props: Props) {
     p.at === "endpoint" ? i18nT("providerAdvanced.endpoint.title", undefined, "Endpoint")
       : p.at === "models" ? i18nT("providerAdvanced.models.title", undefined, "Models")
         : p.at === "model" ? p.id
+          : p.at === "variables" ? i18nT("providerAdvanced.variables.title", undefined, "Variables")
           : p.at === "json" ? i18nT("providerAdvanced.json.title", undefined, "JSON")
             : p.at === "copy" ? i18nT("providerAdvanced.copy.title", { name: isAuth ? target.row.name : "" }, `Add another ${isAuth ? target.row.name : ""}`)
               : "";
@@ -465,6 +490,13 @@ export function ProviderEditDialog(props: Props) {
   };
 
   const showCopyRow = isAuth && copyOffered(target.row);
+  const variablesRow = varsMeta.active ? (
+    <PaneLink label={i18nT("providerAdvanced.variables.title", undefined, "Variables")} testId="open-variables" onClick={() => setPane({ at: "variables" })}
+      metaTone={varsMeta.invalid || varsMeta.refused ? "error" : undefined}
+      meta={varsMeta.invalid || varsMeta.refused ? i18nT("providerAdvanced.variables.check", undefined, "check")
+        : varsMeta.count === 0 ? i18nT("providerAdvanced.variables.none", undefined, "none")
+          : i18nT("providerAdvanced.variables.set", { count: varsMeta.count }, `${varsMeta.count} set`)} />
+  ) : null;
   const draftError = errors[0] ?? null;
   const offerKeyOnly = failure?.step === "block" && credBody !== null && draft?.method === "api-key" && blockDirty;
 
@@ -501,6 +533,7 @@ export function ProviderEditDialog(props: Props) {
               onCancelFlow={(flowId) => onCancelFlow(id, flowId)}
               onSignOut={() => onSignOut(id)}
               pkg={pkg}
+              variablesHost={variablesHost}
             />
           ) : isCustom ? (
             <div className="space-y-3" data-testid="custom-endpoint-edit">
@@ -557,11 +590,14 @@ export function ProviderEditDialog(props: Props) {
           ) : null}
 
           {pkg ? (
-            pkg.generic ? null : (
+            pkg.generic && !varsMeta.active ? null : (
               <details>
                 <summary className="cursor-pointer text-[11px] text-[var(--text-muted)]">{i18nT("providerEnv.advanced", undefined, "Advanced")}</summary>
                 <div className="mt-1" data-testid="advanced-rows">
-                  <PaneLink label={i18nT("packageProviders.viewJson", undefined, "View as JSON")} testId="open-json" onClick={() => setPane({ at: "json" })} />
+                  {variablesRow}
+                  {pkg.generic ? null : (
+                    <PaneLink label={i18nT("packageProviders.viewJson", undefined, "View as JSON")} testId="open-json" onClick={() => setPane({ at: "json" })} />
+                  )}
                 </div>
               </details>
             )
@@ -574,6 +610,7 @@ export function ProviderEditDialog(props: Props) {
               <PaneLink label={i18nT("providerAdvanced.endpoint.title", undefined, "Endpoint")} testId="open-endpoint" onClick={() => setPane({ at: "endpoint" })}
                 meta={blockDirty && (block.baseUrl !== baseline.block.baseUrl || headersText !== null) ? i18nT("providerAdvanced.changed", undefined, "changed") : i18nT("providerAdvanced.piDefault", undefined, "pi default")} />
               <PaneLink label={i18nT("providerAdvanced.models.title", undefined, "Models")} testId="open-models" onClick={() => setPane({ at: "models" })} meta={String(modelIds.length)} />
+              {variablesRow}
               <PaneLink label={i18nT("providerAdvanced.json.edit", undefined, "Edit as JSON")} testId="open-json" onClick={() => setPane({ at: "json" })} />
               {showCopyRow ? (
                 <PaneLink label={i18nT("providerAdvanced.copy.row", { name: target.row.name }, `Add another ${target.row.name}`)} testId="open-copy" onClick={() => setPane({ at: "copy" })} />
@@ -582,6 +619,9 @@ export function ProviderEditDialog(props: Props) {
           </details>
           )}
         </div>
+
+        {/* Variables pane: always mounted (hidden) so the portalled editor keeps its state (D1). */}
+        <div hidden={pane.at !== "variables"} ref={setVarsEl} className="space-y-3" data-testid="pane-variables" />
 
         {pane.at === "endpoint" ? (
           <EndpointPane showUrl={!isCustom} url={block.baseUrl ?? ""} onUrl={(v) => setBaseUrl(v.trim() === "" ? undefined : v)}
@@ -631,7 +671,7 @@ function slugName(copyIdValue: string, base: string): string {
 
 // ── Main pane of a built-in / models.json-only provider ──────────────────────
 
-function AuthMain({ target, flow, useEnvFields, blockBaseUrl, readOnly, refusal, onDraft, onBaseUrl, onStartFlow, onSendInput, onCancelFlow, onSignOut, pkg }: {
+function AuthMain({ target, flow, useEnvFields, blockBaseUrl, readOnly, refusal, onDraft, onBaseUrl, onStartFlow, onSendInput, onCancelFlow, onSignOut, pkg, variablesHost }: {
   target: Extract<EditTarget, { source: "auth" }>;
   flow?: AddDialogFlowState;
   useEnvFields: boolean;
@@ -645,6 +685,8 @@ function AuthMain({ target, flow, useEnvFields, blockBaseUrl, readOnly, refusal,
   onCancelFlow: (flowId: string) => void;
   onSignOut: () => void;
   pkg?: PackageRowInfo;
+  /** The dialog's Variables pane: every `ProviderEnvFields` mount renders its variables there. */
+  variablesHost: VariablesHost;
 }) {
   const { row, kind } = target;
   const pkgVariables = pkg?.inputs.some((i) => !i.reserved && i.from !== "key") ?? false;
@@ -681,7 +723,7 @@ function AuthMain({ target, flow, useEnvFields, blockBaseUrl, readOnly, refusal,
         )}
         {pkg && pkgVariables ? (
           <ProviderEnvFields providerId={pkg.entryId} stored={row} refusal={refusal} onChange={onDraft}
-            packageEnv={{ mode: "variables", inputs: pkg.inputs }} />
+            packageEnv={{ mode: "variables", inputs: pkg.inputs }} variablesHost={variablesHost} />
         ) : null}
       </div>
     );
@@ -697,7 +739,8 @@ function AuthMain({ target, flow, useEnvFields, blockBaseUrl, readOnly, refusal,
     return (
       <div className="space-y-3" data-testid="provider-edit">
         <ProviderEnvFields providerId={pkg.entryId} stored={row} refusal={refusal} onChange={onDraft}
-          packageEnv={{ mode: (row as { packageForm?: string }).packageForm === "prompts" ? "variables" : "key", inputs: pkg.inputs }} />
+          packageEnv={{ mode: (row as { packageForm?: string }).packageForm === "prompts" ? "variables" : "key", inputs: pkg.inputs }}
+          variablesHost={variablesHost} />
         {row.maskedKey || (row.env?.length ?? 0) > 0 || pkg.storedCredential ? (
           <button type="button" className={PANE_BUTTON} data-testid="package-remove-credential" onClick={onSignOut}>
             {i18nT("packageProviders.removeKey", undefined, "Remove key")}
@@ -710,7 +753,7 @@ function AuthMain({ target, flow, useEnvFields, blockBaseUrl, readOnly, refusal,
     return (
       <div data-testid="provider-edit">
         <ProviderEnvFields providerId={row.id} stored={row} refusal={refusal} onChange={onDraft}
-          endpoint={{ baseUrl: blockBaseUrl, readOnly, onChange: onBaseUrl }} />
+          endpoint={{ baseUrl: blockBaseUrl, readOnly, onChange: onBaseUrl }} variablesHost={variablesHost} />
       </div>
     );
   }

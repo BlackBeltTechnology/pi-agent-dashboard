@@ -111,34 +111,47 @@ function readTrustedIds(): readonly string[] {
   return readTrustedPlugins().map((e) => e.id);
 }
 
-export interface HostServeAppDeps {
-  fastify: FastifyInstance;
+export interface HostPluginTrustDeps {
   plugin: ServeAppTrustInput;
   /** Live read of the legacy `auth.capabilityRoutePlugins` (read when the plugin activates). */
   readConfiguredIds: () => readonly string[];
   /** Live read of `auth.trustedPlugins` ids; defaults to the config. */
   readTrustedIds?: () => readonly string[];
-  /** Records the mount outcome; defaults to `PluginStatus.serveApp` in the status store. */
-  recordOutcome?: (pluginId: string, state: "mounted" | "refused") => void;
   /** Overridable for tests; defaults to the server package's bundled list. */
   bundledDirs?: ReadonlySet<string>;
   /** Overridable for tests; real roots a bundled plugin must sit directly under. */
   bundledRoots?: readonly string[];
 }
 
-/** The `deps.serveApp` binding for one plugin: trust-gate, then mount. */
-export function createHostServeApp(deps: HostServeAppDeps): (opts: ServeAppOptions, env: { dataDir: string }) => void {
-  const { plugin } = deps;
-  const record = deps.recordOutcome ?? ((id, state) => getPluginStatusStore().recordServeApp(id, state));
-  let warned = false;
-  return (opts, env) => {
-    const trusted = isServeAppTrusted(plugin, {
+/**
+ * The ONE trust decision of the plugin-facing host APIs (`serveApp`, `registerCapabilityRoute`,
+ * `requestPrincipal`): a thunk that reads the lists each time it is called.
+ * See change: add-plugin-capability-routes (D2).
+ */
+export function createPluginTrustCheck(deps: HostPluginTrustDeps): () => boolean {
+  return () =>
+    isServeAppTrusted(deps.plugin, {
       bundledDirs: deps.bundledDirs ?? readBundledPluginDirs(),
       configuredIds: deps.readConfiguredIds(),
       trustedIds: (deps.readTrustedIds ?? readTrustedIds)(),
       bundledRoots: deps.bundledRoots,
     });
-    if (!trusted) {
+}
+
+export interface HostServeAppDeps extends HostPluginTrustDeps {
+  fastify: FastifyInstance;
+  /** Records the mount outcome; defaults to `PluginStatus.serveApp` in the status store. */
+  recordOutcome?: (pluginId: string, state: "mounted" | "refused") => void;
+}
+
+/** The `deps.serveApp` binding for one plugin: trust-gate, then mount. */
+export function createHostServeApp(deps: HostServeAppDeps): (opts: ServeAppOptions, env: { dataDir: string }) => void {
+  const { plugin } = deps;
+  const record = deps.recordOutcome ?? ((id, state) => getPluginStatusStore().recordServeApp(id, state));
+  const isTrusted = createPluginTrustCheck(deps);
+  let warned = false;
+  return (opts, env) => {
+    if (!isTrusted()) {
       record(plugin.manifestId, "refused");
       if (!warned) {
         warned = true;

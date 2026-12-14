@@ -35,6 +35,10 @@ export interface PluginRowStatus {
   restartRequired?: boolean;
   /** Client delivery; `refused` + `refusedReason` explains a refusal. */
   client?: PluginClientStatus;
+  /** The manifest's `platforms` omits the host OS: not loaded, no error. See change: add-platform-scoped-plugin-requirements. */
+  unsupportedPlatform?: boolean;
+  /** Host OS (`process.platform`), set with `unsupportedPlatform`. */
+  hostPlatform?: string;
 }
 
 export interface PluginRow {

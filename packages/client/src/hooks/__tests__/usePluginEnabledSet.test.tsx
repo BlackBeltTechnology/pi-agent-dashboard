@@ -14,7 +14,7 @@ vi.mock("@blackbelt-technology/dashboard-plugin-runtime/host", async (orig) => (
   clearFolderProjects,
 }));
 
-let plugins: Array<{ id: string; enabled?: boolean; loaded?: boolean }>;
+let plugins: Array<{ id: string; enabled?: boolean; loaded?: boolean; unsupportedPlatform?: boolean }>;
 
 beforeEach(() => {
   clearFolderProjects.mockClear();
@@ -174,5 +174,23 @@ describe("usePluginEnabledSet → enable filter default-allow + recompute trigge
       window.dispatchEvent(new CustomEvent("plugins-changed", { detail: { plugins: [] } }));
     });
     expect(setEnabledSet.mock.calls.length).toBe(base + 2);
+  });
+});
+
+// Review B1 (add-platform-scoped-plugin-requirements): an unsupported-OS plugin stays `enabled` (the user's
+// toggle) but renders no claim, so it must not be in the slot registry's enabled set.
+describe("usePluginEnabledSet → unsupported platform", () => {
+  it("drops an unsupportedPlatform plugin from the enabled set while a supported one stays", async () => {
+    plugins = [
+      { id: "mac-only", enabled: true, loaded: false, unsupportedPlatform: true },
+      { id: "fine", enabled: true, loaded: true },
+    ];
+    const registry = createSlotRegistry();
+    const setEnabledSet = vi.spyOn(registry, "setEnabledSet");
+    renderHook(() => usePluginEnabledSet(registry));
+    await waitFor(() => expect(setEnabledSet).toHaveBeenCalled());
+    const enabled = setEnabledSet.mock.calls.at(-1)?.[0] as ReadonlySet<string>;
+    expect(enabled.has("mac-only")).toBe(false);
+    expect(enabled.has("fine")).toBe(true);
   });
 });

@@ -81,6 +81,12 @@ export interface RequirementProbeDeps {
   configSchemaKeys?: readonly string[];
   /** Injectable existence check for `paths` probes (tests inject; defaults to fs.existsSync). */
   pathExists?: (p: string) => boolean;
+  /**
+   * OS whose `requires.platforms` entry is merged in (default `process.platform`).
+   * Injectable so tests probe every OS on one host.
+   * See change: add-platform-scoped-plugin-requirements (D2).
+   */
+  platform?: string;
 }
 
 /** A `paths` entry may be exactly one `${configKey}` placeholder. */
@@ -249,6 +255,33 @@ export async function probeService(
   return { name, ...(await fn(deps)) };
 }
 
+const union = (a: string[] | undefined, b: string[] | undefined): string[] | undefined =>
+  a || b ? [...new Set([...(a ?? []), ...(b ?? [])])] : undefined;
+
+/**
+ * Effective requirements on `platform`: the base lists unioned (de-duplicated, order
+ * kept) with `platforms[platform]`. Other OSes' entries are dropped, so they are never
+ * probed or reported. Pure; never executes or expands a declared path.
+ * See change: add-platform-scoped-plugin-requirements (D1).
+ */
+export function mergeRequirementsForPlatform(
+  requires: PluginRequirements | undefined,
+  platform: string,
+): Omit<PluginRequirements, "platforms"> {
+  const { platforms, ...base } = requires ?? {};
+  const entry = platforms?.[platform as keyof typeof platforms];
+  if (!entry) return base;
+  const merged: Omit<PluginRequirements, "platforms"> = { ...base };
+  for (const field of ["piExtensions", "binaries", "services", "paths"] as const) {
+    const u = union(base[field], entry[field]);
+    if (u) merged[field] = u;
+  }
+  if (base.piExtensionVersions || entry.piExtensionVersions) {
+    merged.piExtensionVersions = { ...base.piExtensionVersions, ...entry.piExtensionVersions };
+  }
+  return merged;
+}
+
 /**
  * Probe a bare `PluginRequirements` (no manifest wrapper). Used by the
  * recommended-extensions enricher, which carries `requires` directly on each
@@ -259,7 +292,7 @@ export async function runRequirementProbesFor(
   requires: PluginRequirements | undefined,
   deps: RequirementProbeDeps,
 ): Promise<PluginRequirementReport> {
-  const req: PluginRequirements = requires ?? {};
+  const req = mergeRequirementsForPlatform(requires, deps.platform ?? process.platform);
   const piExtNames = req.piExtensions ?? [];
   const binNames = req.binaries ?? [];
   const svcNames = req.services ?? [];

@@ -2,11 +2,14 @@
  * Tests for requirement-probes (probePiExtension / probeBinary / probeService /
  * runRequirementProbes / TTL cache). See change: add-plugin-activation-ui.
  */
+
+import type { PluginRequirements } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/manifest-types.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as srv from "../server/index.js";
 import {
   clearRequirementCache,
   getCachedReport,
+  mergeRequirementsForPlatform,
   missingFromReport,
   probeBinary,
   probePath,
@@ -423,5 +426,81 @@ describe("piExtensionVersions (E37)", () => {
       listInstalled: async () => [{ name: NAME, installedPath: dir }],
     });
     expect(missingFromReport(report)).toEqual([`${NAME} >=0.7.0`]);
+  });
+});
+
+// See change: add-platform-scoped-plugin-requirements (design D1, D2).
+describe("per-OS requirements (platforms)", () => {
+  const requires = {
+    binaries: ["git"],
+    platforms: {
+      darwin: { binaries: ["pmset"], paths: ["/etc/sudoers.d/pi-bag-mode"] },
+      linux: { binaries: ["git", "loginctl", "systemd-inhibit"] },
+      win32: { binaries: ["pwsh"] },
+    },
+  };
+  const toolRegistry = { resolve: () => ({ ok: false }) };
+  const run = (platform: "darwin" | "linux" | "win32", r: PluginRequirements = requires) =>
+    runRequirementProbesFor(r, { toolRegistry, pathExists: () => false, platform });
+
+  it("only the running OS entry is probed and reported", async () => {
+    const report = await run("linux");
+    expect(report.binaries.map((b) => b.name)).toEqual(["git", "loginctl", "systemd-inhibit"]);
+    expect(report.paths).toEqual([]);
+    const missing = missingFromReport(report);
+    expect(missing).not.toContain("pmset");
+    expect(missing).not.toContain("pwsh");
+  });
+
+  it("darwin probes its binaries and paths, never the linux tools", async () => {
+    const report = await run("darwin");
+    expect(report.binaries.map((b) => b.name)).toEqual(["git", "pmset"]);
+    expect(report.paths.map((p) => p.name)).toEqual(["/etc/sudoers.d/pi-bag-mode"]);
+    expect(missingFromReport(report)).not.toContain("systemd-inhibit");
+  });
+
+  it("win32 merges base and win32 only", async () => {
+    expect((await run("win32")).binaries.map((b) => b.name)).toEqual(["git", "pwsh"]);
+  });
+
+  it("base and OS lists are unioned and de-duplicated by name", async () => {
+    const report = await run("linux");
+    expect(report.binaries.filter((b) => b.name === "git")).toHaveLength(1);
+  });
+
+  it("an OS with no entry gets the base lists only", async () => {
+    const report = await run("linux", { binaries: ["git"], platforms: { darwin: { binaries: ["pmset"] } } });
+    expect(report.binaries.map((b) => b.name)).toEqual(["git"]);
+  });
+
+  it("a manifest without platforms reports exactly what it did before", async () => {
+    const base = { piExtensions: ["a"], binaries: ["zrok"], services: ["model-proxy"], paths: ["/x"] };
+    const deps = { toolRegistry, pathExists: () => false, listInstalled: async () => [], isModelProxyEnabled: () => true };
+    const withPlatform = await runRequirementProbesFor(base, { ...deps, platform: "darwin" });
+    const without = await runRequirementProbesFor(base, deps);
+    expect(withPlatform).toEqual(without);
+    expect(without.binaries.map((b) => b.name)).toEqual(["zrok"]);
+  });
+
+  it("piExtensionVersions merge by key", async () => {
+    const report = await runRequirementProbesFor(
+      { piExtensionVersions: { a: ">=1.0.0" }, platforms: { linux: { piExtensionVersions: { b: ">=2.0.0" } } } },
+      { listInstalled: async () => [{ name: "a" }, { name: "b" }], readInstalledVersion: async () => "0.1.0", platform: "linux" },
+    );
+    expect(missingFromReport(report)).toEqual(expect.arrayContaining(["a >=1.0.0", "b >=2.0.0"]));
+  });
+
+  it("defaults to process.platform when deps.platform is absent", async () => {
+    const report = await runRequirementProbesFor(
+      { platforms: { [process.platform]: { binaries: ["only-here"] }, other: { binaries: ["nope"] } } as never },
+      { toolRegistry },
+    );
+    expect(report.binaries.map((b) => b.name)).toEqual(["only-here"]);
+  });
+
+  it("mergeRequirementsForPlatform returns a platforms-free result", () => {
+    const merged = mergeRequirementsForPlatform(requires, "linux");
+    expect(merged).not.toHaveProperty("platforms");
+    expect(merged.binaries).toEqual(["git", "loginctl", "systemd-inhibit"]);
   });
 });

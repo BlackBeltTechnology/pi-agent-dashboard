@@ -90,6 +90,110 @@ describe("manifest validator — requires", () => {
   });
 });
 
+describe("manifest validator — requires.platforms and manifest platforms", () => {
+  // See change: add-platform-scoped-plugin-requirements.
+  it("accepts valid nested per-OS entries", () => {
+    const m = validateManifest({
+      ...base,
+      requires: {
+        binaries: ["git"],
+        platforms: {
+          darwin: { binaries: ["pmset"], paths: ["/etc/sudoers.d/pi-bag-mode"] },
+          linux: { binaries: ["systemd-inhibit", "loginctl"] },
+        },
+      },
+    });
+    expect(m.requires).toEqual({
+      binaries: ["git"],
+      platforms: {
+        darwin: { binaries: ["pmset"], paths: ["/etc/sudoers.d/pi-bag-mode"] },
+        linux: { binaries: ["systemd-inhibit", "loginctl"] },
+      },
+    });
+  });
+
+  it("accepts a requires made only of platforms", () => {
+    const m = validateManifest({ ...base, requires: { platforms: { win32: { binaries: ["pwsh"] } } } });
+    expect(m.requires?.platforms?.win32).toEqual({ binaries: ["pwsh"] });
+  });
+
+  it("rejects an unknown OS key naming requires.platforms.<key>", () => {
+    expect(() =>
+      validateManifest({ ...base, requires: { platforms: { macos: { binaries: ["pmset"] } } } }),
+    ).toThrow(/requires\.platforms\.macos/);
+    expect(() =>
+      validateManifest({ ...base, requires: { platforms: { macos: { binaries: ["pmset"] } } } }),
+    ).toThrow(ManifestValidationError);
+  });
+
+  it("rejects a nested platforms inside an OS entry", () => {
+    expect(() =>
+      validateManifest({
+        ...base,
+        requires: { platforms: { linux: { platforms: { linux: { binaries: ["x"] } } } } },
+      }),
+    ).toThrow(ManifestValidationError);
+  });
+
+  it("rejects a non-object platforms and a non-object OS entry", () => {
+    expect(() => validateManifest({ ...base, requires: { platforms: [] } })).toThrow(ManifestValidationError);
+    expect(() => validateManifest({ ...base, requires: { platforms: "linux" } })).toThrow(ManifestValidationError);
+    expect(() => validateManifest({ ...base, requires: { platforms: { linux: "x" } } })).toThrow(
+      ManifestValidationError,
+    );
+  });
+
+  it("applies the same per-field checks to an OS entry", () => {
+    expect(() =>
+      validateManifest({ ...base, requires: { platforms: { linux: { binaries: [""] } } } }),
+    ).toThrow(ManifestValidationError);
+    expect(() =>
+      validateManifest({ ...base, requires: { platforms: { linux: { binaries: ["a", "a"] } } } }),
+    ).toThrow(/duplicate/);
+    expect(() =>
+      validateManifest({ ...base, requires: { platforms: { linux: { piExtensionVersions: { a: "nope" } } } } }),
+    ).toThrow(ManifestValidationError);
+  });
+
+  it("rejects a piExtensionVersions key whose range differs between base and an OS entry", () => {
+    expect(() =>
+      validateManifest({
+        ...base,
+        requires: {
+          piExtensionVersions: { a: ">=1.0.0" },
+          platforms: { linux: { piExtensionVersions: { a: ">=2.0.0" } } },
+        },
+      }),
+    ).toThrow(/piExtensionVersions/);
+  });
+
+  it("accepts the same piExtensionVersions range in base and an OS entry", () => {
+    const m = validateManifest({
+      ...base,
+      requires: {
+        piExtensionVersions: { a: ">=1.0.0" },
+        platforms: { linux: { piExtensionVersions: { a: ">=1.0.0" } } },
+      },
+    });
+    expect(m.requires?.platforms?.linux?.piExtensionVersions).toEqual({ a: ">=1.0.0" });
+  });
+
+  it("accepts a manifest platforms array", () => {
+    expect(validateManifest({ ...base, platforms: ["darwin", "linux"] }).platforms).toEqual(["darwin", "linux"]);
+  });
+
+  it("rejects an empty, duplicate, unknown or non-array manifest platforms", () => {
+    expect(() => validateManifest({ ...base, platforms: [] })).toThrow(ManifestValidationError);
+    expect(() => validateManifest({ ...base, platforms: ["linux", "linux"] })).toThrow(/duplicate/);
+    expect(() => validateManifest({ ...base, platforms: ["macos"] })).toThrow(/platforms/);
+    expect(() => validateManifest({ ...base, platforms: "linux" })).toThrow(ManifestValidationError);
+  });
+
+  it("leaves platforms undefined when omitted", () => {
+    expect(validateManifest(base).platforms).toBeUndefined();
+  });
+});
+
 describe("manifest validator — dependsOn", () => {
   it("accepts manifests without dependsOn", () => {
     expect(validateManifest(base).dependsOn).toBeUndefined();

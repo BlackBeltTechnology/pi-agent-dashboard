@@ -172,6 +172,32 @@ function teardownDisabledWsRoutes(
   for (const flip of flips) registry.teardownPlugin(flip.id);
 }
 
+const pluginsDisabledListeners = new Set<(ids: readonly string[]) => void>();
+
+/**
+ * Subscribe to plugins disabled at runtime (the toggle, including cascade). Lets a registry the plugin
+ * loader does not know about (capability prefixes) drop a disabled plugin's registrations without a restart.
+ * Returns the unsubscribe. See change: add-plugin-capability-routes (D2).
+ */
+export function onPluginsDisabled(listener: (ids: readonly string[]) => void): () => void {
+  pluginsDisabledListeners.add(listener);
+  return () => {
+    pluginsDisabledListeners.delete(listener);
+  };
+}
+
+function notifyPluginsDisabled(enabled: boolean, flips: Array<{ id: string; enabled: boolean }>): void {
+  if (enabled) return;
+  const ids = flips.filter((f) => !f.enabled).map((f) => f.id);
+  for (const listener of pluginsDisabledListeners) {
+    try {
+      listener(ids);
+    } catch (err) {
+      console.error("[plugins] disable listener failed:", err);
+    }
+  }
+}
+
 export interface SetPluginsEnabledDeps {
   broadcast: (msg: ServerToBrowserMessage) => void;
   repoRoot?: string;
@@ -228,6 +254,7 @@ export function setPluginsEnabled(
   const flagged = flagNeverLoadedReenables(flips);
   broadcastToggleUpdates(broadcast, mergedPerId, repoRoot);
   teardownDisabledWsRoutes(enabled, flips);
+  notifyPluginsDisabled(enabled, flips);
   broadcastPluginsChanged(broadcast);
 
   const rollback = () => {

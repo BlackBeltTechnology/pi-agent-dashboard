@@ -269,6 +269,113 @@ describe("refusals and read-only panes (F08, F09)", () => {
   });
 });
 
+// ── One Advanced with a Variables pane (merge-provider-env-into-advanced) ────────────
+
+describe("Variables under the dialog's Advanced (E3, E7–E9, F1–F4, X1)", () => {
+  const SPLIT = { ...OPENAI, id: "openai-api", name: "OpenAI (API Key)", env: [{ name: "OPENAI_ORG_ID", value: "org-platform" }] };
+  const splitWorld = (o: Partial<World> = {}) => world({ statuses: [SPLIT], overrides: { "openai-api": { provider: "openai", ...o.overrides?.["openai-api"] } }, ...o });
+  const vars = () => screen.getByTestId("env-advanced-input") as HTMLTextAreaElement;
+  const summaries = () => screen.getAllByText("Advanced").filter((el) => el.tagName === "SUMMARY");
+  const rowIds = () => Array.from(screen.getByTestId("advanced-rows").querySelectorAll("button[data-testid^='open-']")).map((el) => el.getAttribute("data-testid"));
+
+  it("#E3 the editor lives in pane-variables and the row counts the stored variable", async () => {
+    await open(splitWorld(), "openai-api");
+    await waitFor(() => expect(screen.getByTestId("pane-variables").contains(vars())).toBe(true));
+    expect(vars().value).toBe("OPENAI_ORG_ID=org-platform");
+    expect(screen.getByTestId("open-variables").textContent).toContain("1 set");
+  });
+
+  it("#E7 exactly one Advanced with rows Endpoint, Models, Variables, Edit as JSON, Add another", async () => {
+    await open(splitWorld(), "openai-api");
+    await screen.findByTestId("open-variables");
+    expect(summaries()).toHaveLength(1);
+    expect(rowIds()).toEqual(["open-endpoint", "open-models", "open-variables", "open-json", "open-copy"]);
+    expect(screen.getByTestId("open-variables").textContent).toContain("1 set");
+    expect(screen.getByTestId("open-copy").textContent).toContain("Add another OpenAI (API Key)");
+  });
+
+  it("#E8 Vertex on the API-key method has no Variables row and one Advanced", async () => {
+    await open(world({ statuses: [VERTEX] }), "google-vertex");
+    await screen.findByTestId("env-fields");
+    expect(screen.queryByTestId("open-variables")).toBeNull();
+    expect(rowIds()).toEqual(["open-endpoint", "open-models", "open-json", "open-copy"]);
+    expect(screen.getByTestId("open-copy").textContent).toContain("Add another Google Vertex AI");
+    expect(summaries()).toHaveLength(1);
+  });
+
+  it("#E9 a signed-in subscription has one Advanced and no Variables row", async () => {
+    const ANTHROPIC = { id: "anthropic", name: "Anthropic (Claude Pro/Max)", flowType: "auth_code", authenticated: true, configured: true, subscription: true, source: "stored" };
+    await open(world({ statuses: [ANTHROPIC] }), "anthropic");
+    expect(summaries()).toHaveLength(1);
+    expect(screen.queryByTestId("open-variables")).toBeNull();
+  });
+
+  it("#F1 Variables opens its own pane; Back returns with the row recounted and Save enabled", async () => {
+    await open(splitWorld(), "openai-api");
+    fireEvent.click(await screen.findByTestId("open-variables"));
+    expect(screen.getByText("OpenAI (API Key) - Variables")).toBeTruthy();
+    expect(screen.getByTestId("pane-variables").hidden).toBe(false);
+    expect(screen.getByTestId("pane-main").hidden).toBe(true);
+    type("env-advanced-input", "OPENAI_ORG_ID=org-platform\nOPENAI_PROJECT_ID=proj_dashboard");
+    click("pane-back");
+    expect(screen.getByTestId("pane-main").hidden).toBe(false);
+    expect(screen.getByTestId("pane-variables").hidden).toBe(true);
+    expect(screen.getByTestId("open-variables").textContent).toContain("2 set");
+    await waitFor(() => expect(save().disabled).toBe(false));
+  });
+
+  it("#F2 Save sends only the added variable in one api-key PUT", async () => {
+    const w = splitWorld();
+    await open(w, "openai-api");
+    fireEvent.click(await screen.findByTestId("open-variables"));
+    type("env-advanced-input", "OPENAI_ORG_ID=org-platform\nOPENAI_PROJECT_ID=proj_dashboard");
+    click("pane-back");
+    await waitFor(() => expect(save().disabled).toBe(false));
+    fireEvent.click(save());
+    await waitFor(() => expect(keyPuts(w)).toHaveLength(1));
+    expect(keyPuts(w)[0].body.env).toEqual({ set: { OPENAI_PROJECT_ID: "proj_dashboard" } });
+    expect(puts(w)).toHaveLength(0);
+  });
+
+  it("#F3 a masked secret left untouched is kept; only the edited variable is sent", async () => {
+    const w = world({ statuses: [{ ...SPLIT, env: [{ name: "MY_TOKEN", secret: true }, { name: "FOO", value: "a" }] }], overrides: { "openai-api": { provider: "openai" } } });
+    await open(w, "openai-api");
+    fireEvent.click(await screen.findByTestId("open-variables"));
+    expect(vars().value).toContain("MY_TOKEN=•");
+    type("env-advanced-input", vars().value.replace("FOO=a", "FOO=b"));
+    click("pane-back");
+    await waitFor(() => expect(save().disabled).toBe(false));
+    fireEvent.click(save());
+    await waitFor(() => expect(keyPuts(w)).toHaveLength(1));
+    expect(keyPuts(w)[0].body.env).toEqual({ set: { FOO: "b" } });
+  });
+
+  it("#F4 a read-only block does not lock Variables; Endpoint stays read-only with its reason", async () => {
+    await open(splitWorld({ overrides: { "openai-api": { provider: "openai", writable: false, reason: "provider_overrides.has_comments" } } }), "openai-api");
+    fireEvent.click(await screen.findByTestId("open-variables"));
+    expect(vars().readOnly).toBe(false);
+    expect(vars().disabled).toBe(false);
+    type("env-advanced-input", "X=1");
+    expect(vars().value).toBe("X=1");
+    click("pane-back");
+    click("open-endpoint");
+    expect((screen.getByTestId("endpoint-url") as HTMLInputElement).disabled).toBe(true);
+    expect(within(screen.getByTestId("pane-endpoint")).getByTestId("advanced-read-only").textContent).toMatch(/comments/i);
+  });
+
+  it("#X1 a parse error marks the row 'check' in the error tone and disables Save", async () => {
+    await open(splitWorld(), "openai-api");
+    fireEvent.click(await screen.findByTestId("open-variables"));
+    type("env-advanced-input", "1BAD=x");
+    expect(screen.getByTestId("env-advanced-error").textContent).toContain("1BAD");
+    click("pane-back");
+    const meta = screen.getByTestId("open-variables-meta");
+    expect(meta.textContent).toBe("check");
+    expect(meta.getAttribute("data-tone")).toBe("error");
+    expect(save().disabled).toBe(true);
+  });
+});
+
 // ── F12 / E53 — copies ───────────────────────────────────────────────────────
 
 describe("copies (F12, E53)", () => {

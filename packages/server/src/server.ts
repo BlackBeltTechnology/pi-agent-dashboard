@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { monitorEventLoopDelay } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
-import { createGatedProviderAuth, createIsPiExtensionInstalled, createPluginServiceRegistry, createPluginSessionManager, createServerPluginContext, discoverPlugins, fixtureEntryAllowed, getFileValidatorPool, getFileValidatorRegistry, getLoadedPluginEventGroups, getPluginStatusStore, getWsRouteRegistry, loadServerEntries, pluginServerAllowed, redactPluginConfigForClient, refreshRequirementProbesFor, registerPluginAssetsRoute, resolvePluginEnabled, type ServerLoadDeps, setDeclaredBundledPluginIds } from "@blackbelt-technology/dashboard-plugin-runtime/server";
+import { createGatedProviderAuth, createIsPiExtensionInstalled, createPluginServiceRegistry, createPluginSessionManager, createServerPluginContext, discoverPlugins, fixtureEntryAllowed, getFileValidatorPool, getFileValidatorRegistry, getLoadedPluginEventGroups, getPluginStatusStore, getWsRouteRegistry, isUnsupportedPlatform, loadServerEntries, pluginServerAllowed, redactPluginConfigForClient, refreshRequirementProbesFor, registerPluginAssetsRoute, resolvePluginEnabled, type ServerLoadDeps, setDeclaredBundledPluginIds } from "@blackbelt-technology/dashboard-plugin-runtime/server";
 import {
   createMcpClientConfigService,
   createRealConfigIO,
@@ -90,6 +90,8 @@ import {
   initBindReachability,
 } from "./auth/bind-reachability-service.js";
 import { createTicketRefusalLog, decideBridgeTicketMint } from "./auth/bridge-ticket-eligibility.js";
+import { createCapabilityRegistry, createCapabilityStamper, createHostCapabilityRoute } from "./auth/capability-routes.js";
+import { capabilityStampOf } from "./auth/capability-stamp.js";
 import {
   CORS_ALLOWED_METHODS,
   type CorsOriginOptions,
@@ -149,7 +151,7 @@ import { hasAnthropicCredential, readAuthJson } from "./auth/provider-auth-stora
 import { countReloads, type RadiusMcpService } from "./auth/radius-mcp.js";
 import { createRouteTierGate } from "./auth/route-tier-gate.js";
 import { RotationError, rotateSecretsOnce } from "./auth/secret-rotation.js";
-import { createHostServeApp } from "./auth/serve-app-host.js";
+import { createHostServeApp, createPluginTrustCheck } from "./auth/serve-app-host.js";
 import { mintSpawnToken } from "./auth/spawn-token.js";
 import { admissionTrustedNetworks, effectiveTrustMode } from "./auth/trust-mode.js";
 import { decideBootTrustMode } from "./auth/trust-mode-boot.js";
@@ -218,6 +220,7 @@ import { identityMe } from "./identity/identity-me.js";
 import { IdentityRegistrationTracker, releaseFailedIdentityRegistrations } from "./identity/identity-registration-tracker.js";
 import { createIdentityRoadGate } from "./identity/identity-road-gate.js";
 import { createPluginIdentity } from "./identity/plugin-identity.js";
+import { createPluginRequestPrincipal } from "./identity/plugin-request-principal.js";
 import { PolicyRegistry } from "./identity/policy-registry.js";
 import { registerResolverHook } from "./identity/resolver-hook.js";
 import { ResolverRegistry } from "./identity/resolver-registry.js";
@@ -375,7 +378,7 @@ import { registerPiRuntimeRoutes } from "./routes/pi-runtime-routes.js";
 import { registerPiSettingsRoutes } from "./routes/pi-settings-routes.js";
 import { registerPiTrustQueryRoutes } from "./routes/pi-trust-query-routes.js";
 import { registerPipelineTrustRoutes } from "./routes/pipeline-trust-routes.js";
-import { registerPluginActivationRoutes, setPluginsEnabled } from "./routes/plugin-activation-routes.js";
+import { onPluginsDisabled, registerPluginActivationRoutes, setPluginsEnabled } from "./routes/plugin-activation-routes.js";
 import { registerPluginConfigRoutes } from "./routes/plugin-config-routes.js";
 import { registerPluginRuntimeClientRoutes } from "./routes/plugin-runtime-client-routes.js";
 import { registerPreferencesAutoNameRoutes } from "./routes/preferences-auto-name-routes.js";
@@ -2524,6 +2527,20 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
   // Origin at all). Report-only default; `PI_DASHBOARD_HOST_GATE=enforce`
   // or `hostGate.mode` flips it. See change: add-host-allowlist-admission (D1).
   fastify.addHook("onRequest", createHostGate(getHostGateCtx, hostGateState, () => config.port));
+  // Plugin capability routes: ONE evaluation per request, right after the host gate and before every other
+  // admission check. A trusted plugin's verifier runs once for a GET/HEAD under its own registered prefix and
+  // the outcome is stamped on the request (`request.capability`); the identity floor, auth plugin, universal
+  // and per-route network guards and the identity road gate read only that stamp.
+  // See change: add-plugin-capability-routes (D1).
+  const capabilityRegistry = createCapabilityRegistry();
+  const capabilityStamper = createCapabilityStamper(capabilityRegistry);
+  fastify.addHook("onRequest", capabilityStamper.hook);
+  fastify.addHook("onClose", async () => capabilityStamper.flush());
+  // A plugin disabled at runtime stops admitting at once (its registrations are swept, not left to a restart).
+  const stopCapabilityDisableSweep = onPluginsDisabled((ids) => {
+    for (const id of ids) capabilityRegistry.releasePlugin(id);
+  });
+  fastify.addHook("onClose", async () => stopCapabilityDisableSweep());
   // Duplicate `pi_dash_*` cookie names → self-healing 400, directly after the host gate and before the CORS
   // observer / `@fastify/cors`, so the refusal carries no ACAO and precedes every origin gate. previewApp is exempt
   // by construction (own Fastify instance). See change: serve-live-previews-on-capability-origin (D10).
@@ -2793,7 +2810,7 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
     const enforced = identityEnforced();
     const hasPrincipal = (request as { principal?: unknown }).principal != null;
     const hasLocalToken = hasLocalCredential(request.headers);
-    const allowed = identityFloorAllows({ enforced, path: request.url, method: request.method, hasPrincipal, hasLocalToken });
+    const allowed = identityFloorAllows({ enforced, path: request.url, method: request.method, hasPrincipal, hasLocalToken, capabilityAdmitted: capabilityStampOf(request) !== null });
     if (!allowed) return reply.code(401).send({ success: false, error: "sign_in_required" });
     // D23 break-glass (local-token part): the host-only token with no
     // signed-in principal acts as the local operator on session roads.
@@ -3366,7 +3383,9 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
       const sets = computeReplayEntryTypes(
         discoverPlugins().map((p) => ({
           replayEntryTypes: p.manifest.replayEntryTypes,
-          enabled: resolvePluginEnabled(
+          // Not loaded on an unsupported OS, so its entry types are not replayed either.
+          // See change: add-platform-scoped-plugin-requirements.
+          enabled: !isUnsupportedPlatform(p.manifest) && resolvePluginEnabled(
             getPluginConfigFromFile(config, p.manifest.id) as Record<string, unknown>,
             p.manifest.defaultEnabled,
           ),
@@ -4547,6 +4566,11 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
         const pluginLoadDeps: ServerLoadDeps = {
           // pi-package server entries stay refused until the operator grants server trust (D12, R9).
           isServerTrusted,
+          // A failed activation (boot OR a post-boot hot-load) drops the plugin's capability prefixes at once.
+          // See change: add-plugin-capability-routes (D2).
+          onActivationFailed: (pluginId) => {
+            capabilityRegistry.releasePlugin(pluginId);
+          },
           isEnabled: (pluginId) => {
             const cfg = loadConfig();
             const pluginCfg = getPluginConfigFromFile(cfg, pluginId) as Record<string, unknown>;
@@ -4906,6 +4930,19 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
                 plugin: { packageDir: plugin.packageDir, manifestId: plugin.manifest.id, source: plugin.source },
                 readConfiguredIds: () => loadConfig().auth?.capabilityRoutePlugins ?? [],
               }),
+              // `ctx.registerCapabilityRoute` / `ctx.requestPrincipal`: the same trust decision as `serveApp`
+              // (bundled plugin dir, `auth.trustedPlugins` or `auth.capabilityRoutePlugins`), read when the
+              // plugin activates. See change: add-plugin-capability-routes (D2, D4).
+              ...(() => {
+                const pluginTrust = createPluginTrustCheck({
+                  plugin: { packageDir: plugin.packageDir, manifestId: plugin.manifest.id, source: plugin.source },
+                  readConfiguredIds: () => loadConfig().auth?.capabilityRoutePlugins ?? [],
+                });
+                return {
+                  registerCapabilityRoute: createHostCapabilityRoute({ registry: capabilityRegistry, pluginId: plugin.manifest.id, isTrusted: pluginTrust }),
+                  requestPrincipal: createPluginRequestPrincipal({ isTrusted: pluginTrust(), isEnforced: identityEnforced, localTrust }),
+                };
+              })(),
               // Emit a configured pi event into a session (relayed as a
               // `plugin_emit_event` control message; the in-session bridge
               // re-emits it on pi.events). Same trust gate as abortSession.
@@ -5520,6 +5557,9 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
       // config never aborts boot: it stays inert and says why.
       {
         releaseFailedIdentityRegistrations(identityRegistrations, (pid) => getPluginStatusStore().getStatus(pid)?.loaded === true);
+        // Same for capability prefixes: a plugin that registered one and then failed (or was loader-disabled)
+        // must not keep admitting. See change: add-plugin-capability-routes (D2).
+        capabilityRegistry.releaseUnloaded((pid) => getPluginStatusStore().getStatus(pid)?.loaded === true);
         const idCfg = loadConfig();
         const input = {
           resolverActive: resolverRegistry.hasActiveResolver(),
@@ -5772,7 +5812,9 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
         .map(p => ({
           pluginId: p.manifest.id,
           bridgePath: p.bridgeEntryPath!,
-          enabled: resolvePluginEnabled(
+          // A plugin on an unsupported OS (manifest `platforms`) keeps no bridge registered.
+          // See change: add-platform-scoped-plugin-requirements.
+          enabled: !isUnsupportedPlatform(p.manifest) && resolvePluginEnabled(
             getPluginConfigFromFile(loadConfig(), p.manifest.id) as Record<string, unknown>,
             p.manifest.defaultEnabled,
           ),

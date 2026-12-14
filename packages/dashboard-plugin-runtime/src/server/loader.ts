@@ -578,6 +578,13 @@ export interface ServerLoadDeps {
   onlyIds?: ReadonlySet<string>;
   /** Extra discovery dirs + options forwarded to `discoverPlugins` (test seam; production derives its roots). */
   discovery?: { extraSearchDirs?: readonly DiscoverySearchDir[] } & DiscoveryOptions;
+  /**
+   * Called when a plugin's server-entry activation FAILED (boot or a `refreshPluginDiscovery` hot-load), after the
+   * loader's own teardown. Lets the host drop registrations the loader does not own (capability prefixes) so a
+   * failed plugin stops admitting at once. A throw is logged and never aborts the load.
+   * See change: add-plugin-capability-routes (D2).
+   */
+  onActivationFailed?: (pluginId: string) => void;
 }
 
 /** `discoverPlugins` as the loader deps describe it (shared by the boot pass and refresh). */
@@ -699,6 +706,15 @@ function unregisterManifestDeclarations(id: string): void {
   unregisterPluginMcpDenylist(id);
 }
 
+/**
+ * True when the manifest declares `platforms` and the host OS is not listed.
+ * See change: add-platform-scoped-plugin-requirements.
+ */
+export function isUnsupportedPlatform(manifest: Pick<PluginManifest, "platforms">): boolean {
+  const platforms: readonly string[] | undefined = manifest.platforms;
+  return platforms !== undefined && !platforms.includes(process.platform);
+}
+
 /** Forget load snapshots (tests). */
 export function clearLoadedSnapshots(): void {
   _loadedSnapshots.clear();
@@ -775,6 +791,31 @@ export async function loadServerEntries(deps: ServerLoadDeps): Promise<void> {
         dependents,
       });
       console.error(`[plugin-loader] Refusing plugin "${manifest.id}" — ${plugin.hostApiRefusal}`);
+      continue;
+    }
+
+    // ---- Unsupported platform: the manifest lists other OSes only. Not a failure and not
+    // probed; the status flag lets the UI say "Not available on <OS>". Runs before the
+    // enabled check so a toggled-off plugin on the wrong OS is still flagged.
+    // See change: add-platform-scoped-plugin-requirements (D3).
+    if (isUnsupportedPlatform(manifest)) {
+      getWsRouteRegistry().teardownPlugin(manifest.id);
+      getFileValidatorRegistry().unregisterPlugin(manifest.id);
+      store.setStatus({
+        id: manifest.id,
+        displayName: manifest.displayName,
+        enabled,
+        loaded: false,
+        claims: manifest.claims.length,
+        ...discoveryFields(plugin),
+        unsupportedPlatform: true,
+        hostPlatform: process.platform,
+        dependsOn,
+        dependents,
+      });
+      console.info(
+        `[plugin-loader] Skipping plugin "${manifest.id}" — unsupported platform ${process.platform} (supports ${manifest.platforms?.join(", ")})`,
+      );
       continue;
     }
 
@@ -927,6 +968,11 @@ export async function loadServerEntries(deps: ServerLoadDeps): Promise<void> {
       getWsRouteRegistry().teardownPlugin(manifest.id);
       getFileValidatorRegistry().unregisterPlugin(manifest.id);
       unregisterManifestDeclarations(manifest.id);
+      try {
+        deps.onActivationFailed?.(manifest.id);
+      } catch (hookErr) {
+        console.error(`[plugin-loader] onActivationFailed for "${manifest.id}" threw:`, hookErr);
+      }
       const msg = explainPluginLoadError(e instanceof Error ? e.message : String(e));
       store.setStatus({
         id: manifest.id,
@@ -1013,6 +1059,8 @@ export async function refreshRequirementProbesFor(
   await Promise.all(
     plugins.map(async (plugin) => {
       const { manifest } = plugin;
+      // An unsupported-platform plugin's requirements are neither probed nor reported.
+      if (isUnsupportedPlatform(manifest)) return;
       try {
         // Resolve the per-plugin config a `requires.paths` ${configKey}
         // placeholder interpolates: schema defaults overlaid with stored
