@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isUnreadTrigger } from "../session/event-status-extraction.js";
+import { classifyUnreadReason, isUnreadTrigger } from "../session/event-status-extraction.js";
 
 /**
  * Unread-trigger classifier for `session.unread` flipping to true.
@@ -218,5 +218,57 @@ describe("isUnreadTrigger — restored ask_user state (test-plan #F3)", () => {
         { status: "streaming", currentTool: "ask_user" },
       ),
     ).toBe(false);
+  });
+});
+
+/**
+ * Reason classifier stamped next to `unread`.
+ * See change: add-review-rows-to-question-stack (test-plan #E1).
+ */
+describe("classifyUnreadReason", () => {
+  const idle = { status: "idle" as const, currentTool: null };
+  it("(a) last assistant stopReason:error behind a trailing toolResult → crash", () => {
+    expect(
+      classifyUnreadReason("agent_end", idle, {
+        messages: [
+          { role: "user" },
+          { role: "assistant", stopReason: "error" },
+          { role: "toolResult" },
+        ],
+      }),
+    ).toBe("crash");
+  });
+  it("(b) payload.error → crash", () => {
+    expect(classifyUnreadReason("agent_end", idle, { error: "boom" })).toBe("crash");
+  });
+  it("(c) last assistant stopReason:stop → turn_end", () => {
+    expect(
+      classifyUnreadReason("agent_end", idle, {
+        messages: [{ role: "assistant", stopReason: "stop" }],
+      }),
+    ).toBe("turn_end");
+  });
+  it("(d) prompt_request with undefined payload and currentTool ask_user → input", () => {
+    expect(
+      classifyUnreadReason("prompt_request", { status: "streaming", currentTool: "ask_user" }, undefined),
+    ).toBe("input");
+  });
+  it("(e) non-object payload → turn_end, no throw", () => {
+    expect(classifyUnreadReason("agent_end", idle, "x")).toBe("turn_end");
+  });
+  it("(f) no assistant entry → turn_end", () => {
+    expect(
+      classifyUnreadReason("agent_end", idle, { messages: [{ role: "user" }, { role: "toolResult" }] }),
+    ).toBe("turn_end");
+  });
+  it("an earlier errored assistant followed by a clean assistant → turn_end", () => {
+    expect(
+      classifyUnreadReason("agent_end", idle, {
+        messages: [
+          { role: "assistant", stopReason: "error" },
+          { role: "assistant", stopReason: "stop" },
+        ],
+      }),
+    ).toBe("turn_end");
   });
 });

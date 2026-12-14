@@ -58,7 +58,7 @@ import {
   stampEventGroup,
 } from "./session/custom-event-group-annotation.js";
 import type { UnreadTriggerSnapshot } from "./session/event-status-extraction.js";
-import { extractSessionUpdates, isActivityEvent, isUnreadTrigger, reconcileAgentLiveness } from "./session/event-status-extraction.js";
+import { classifyUnreadReason, extractSessionUpdates, isActivityEvent, isUnreadTrigger, reconcileAgentLiveness } from "./session/event-status-extraction.js";
 import { createReplayState, decideSkipWipe, type ReplayState, validLeafEntryId } from "./session/hydration-state.js";
 import { createInFlightToolCalls, type InFlightToolCalls } from "./session/in-flight-tool-calls.js";
 import type { SessionManager } from "./session/memory-session-manager.js";
@@ -904,9 +904,14 @@ export function wireEvents(deps: EventWiringDeps): void {
     if (viewedSessionTracker.isViewedByAnyone(sessionId)) return;
     const session = sessionManager.get(sessionId);
     const unreadEdge = !!session && !session.unread;
-    if (unreadEdge) {
-      sessionManager.update(sessionId, { unread: true });
-      browserGateway.broadcastSessionUpdated(sessionId, { unread: true });
+    if (session) {
+      // Reason + time ride along with EVERY qualifying unviewed trigger; one
+      // broadcast either way. See change: add-review-rows-to-question-stack (D1).
+      const unreadReason = classifyUnreadReason(eventType, after, payload);
+      const unreadAt = Date.now();
+      const updates = unreadEdge ? { unread: true, unreadReason, unreadAt } : { unreadReason, unreadAt };
+      sessionManager.update(sessionId, updates);
+      browserGateway.broadcastSessionUpdated(sessionId, updates);
     }
     // Single push hook: fire-and-forget, the dispatcher applies the hybrid
     // cadence. See change: add-server-push-notifications (Decision 10).

@@ -70,6 +70,9 @@ export function sessionToMeta(session: DashboardSession): SessionMeta {
     // Persist unread bit so it survives server restart.
     // See change: session-card-unread-stripes.
     unread: session.unread,
+    // See change: add-review-rows-to-question-stack.
+    unreadReason: session.unreadReason,
+    unreadAt: session.unreadAt,
     // Persist the worktree base ref so the WORKSPACE-subcard pill can
     // render `created from <base>` after restart. The field is only set
     // when a session was spawned via the dashboard's worktree dialog.
