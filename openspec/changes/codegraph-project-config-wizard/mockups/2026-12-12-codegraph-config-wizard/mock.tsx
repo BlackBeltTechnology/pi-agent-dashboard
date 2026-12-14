@@ -65,9 +65,9 @@ function Wizard({ state }: { state: "edit" | "saving" }) {
       </div>
       <div className={SEC}>
         <div className={SEC_H}>2 · What gets indexed</div>
-        <Fix n={2} tip="Dry-scan counts update as you edit" block>
+        <Fix n={2} tip="Approximate dry-scan counts update as you edit" block>
           <table className="w-full text-xs">
-            <thead><tr className="text-left text-[var(--text-secondary)]"><th className="font-medium">Folder</th><th className="font-medium text-right">Files</th><th className="font-medium text-right">Status</th></tr></thead>
+            <thead><tr className="text-left text-[var(--text-secondary)]"><th className="font-medium">Folder</th><th className="font-medium text-right">Files (approx.)</th><th className="font-medium text-right">Status</th></tr></thead>
             <tbody>
               {rows.map(([f, n, on]) => (
                 <tr key={f} className="border-t border-[var(--border-subtle)] text-[var(--text-primary)]">

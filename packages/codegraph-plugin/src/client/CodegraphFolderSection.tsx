@@ -11,7 +11,11 @@
  * Every state is a WORD (never colour alone); the card button's accessible name tracks the state and also lives on a
  * wrapping span's `title` because a disabled button swallows the mouse events a tooltip needs.
  *
- * See change: add-codegraph-code-plane (task 5.5; ui-plan surfaces 2–3).
+ * The "set up" hint (an unconfigured project, `hasConfig === false`) is a SEPARATE control next to the pill — never inside
+ * it (the pill root is a button) — and opens the wizard at `/folder/:cwd/codegraph?setup=1`. `busy` / `owned` (another
+ * CodeGraph process holds the index) are worded states carrying the holder's pid.
+ *
+ * See change: add-codegraph-code-plane (task 5.5; ui-plan surfaces 2–3); codegraph-project-config-wizard (task 3.2).
  */
 import { SlotPill, useFolderMenuItem, useT } from "@blackbelt-technology/dashboard-plugin-runtime";
 import type { FolderDescriptor, SlotPlacement } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/slot-props.js";
@@ -20,8 +24,9 @@ import { Icon } from "@mdi/react";
 import type React from "react";
 import { useCallback, useMemo } from "react";
 import { useLocation } from "wouter";
-import { CODEGRAPH_SETTINGS_PATH, codegraphFolderUrl } from "./codegraph-api.js";
-import { actionFor, deriveRowState, type FolderAction, type RowState } from "./row-state.js";
+import type { CodegraphStatus } from "../shared/codegraph-plugin-types.js";
+import { CODEGRAPH_SETTINGS_PATH, codegraphFolderUrl, codegraphSetupUrl } from "./codegraph-api.js";
+import { actionFor, deriveRowState, type FolderAction, type RowState, showSetupHint } from "./row-state.js";
 import { useCodegraphBinary } from "./useCodegraphBinary.js";
 import { useCodegraphStats } from "./useCodegraphStats.js";
 
@@ -54,8 +59,16 @@ function StateWord({ children }: { children: React.ReactNode }): React.ReactElem
   return <span className={`min-w-0 truncate ${UNIT}`}>{children}</span>;
 }
 
-function Cells({ state, symbols, files, pending, t }: { state: RowState; symbols: number; files: number; pending: number; t: T }): React.ReactElement {
+function Cells({ state, symbols, files, pending, pid, t }: { state: RowState; symbols: number; files: number; pending: number; pid: number | undefined; t: T }): React.ReactElement {
   switch (state) {
+    case "busy":
+    case "owned":
+      return (
+        <>
+          <StateWord>{state === "busy" ? t("labelBusyShort", undefined, "busy") : t("labelOwnedShort", undefined, "other process")}</StateWord>
+          {pid !== undefined && <span className={`shrink-0 tabular-nums ${UNIT}`}>pid {pid}</span>}
+        </>
+      );
     case "loading":
       return <StateWord>{t("labelLoadingShort", undefined, "loading…")}</StateWord>;
     case "denied":
@@ -106,8 +119,12 @@ function Cells({ state, symbols, files, pending, t }: { state: RowState; symbols
   }
 }
 
-function pillTitle(state: RowState, symbols: number, pending: number, t: T): string {
+function pillTitle(state: RowState, symbols: number, pending: number, failure: CodegraphStatus["lastFailure"], t: T): string {
   switch (state) {
+    case "busy":
+      return t("titleBusy", undefined, "Another CodeGraph process is writing the index — open Code graph");
+    case "owned":
+      return t("titleOwned", undefined, "Another CodeGraph process owns the index — open Code graph");
     case "not-installed":
       return t("titleNotInstalled", undefined, "CodeGraph is not installed on this host — open Code graph to see how");
     case "not-indexed":
@@ -115,7 +132,7 @@ function pillTitle(state: RowState, symbols: number, pending: number, t: T): str
     case "indexing":
       return t("titleIndexing", undefined, "Indexing… — open Code graph");
     case "error":
-      return t("titleError", undefined, "Index failed — open Code graph");
+      return failure?.code ? t("titleErrorCause", { cause: [failure.op, failure.code].filter(Boolean).join(" ") }, `Index failed (${[failure.op, failure.code].filter(Boolean).join(" ")}) — open Code graph`) : t("titleError", undefined, "Index failed — open Code graph");
     case "denied":
       return t("titleDenied", undefined, "Folder not admitted — pin it to enable Code graph");
     case "missing":
@@ -143,6 +160,7 @@ export function CodegraphFolderSection({ folder, placement = "sidebar" }: { fold
   const symbols = status?.index?.nodeCount ?? 0;
   const files = status?.index?.fileCount ?? 0;
   const pending = status?.index?.pendingTotal ?? 0;
+  const hint = showSetupHint(state, status);
 
   const runAction = useCallback(() => {
     if (disabled) return;
@@ -176,7 +194,7 @@ export function CodegraphFolderSection({ folder, placement = "sidebar" }: { fold
       data-testid="folder-codegraph-section"
       data-state={state}
       onClick={(e) => e.stopPropagation()}
-      className={placement === "card" ? "flex items-center gap-1.5 min-w-0 [&>[role=button]]:flex-1 [&>[role=button]]:min-w-0" : "min-w-0"}
+      className={placement === "card" || hint ? "flex items-center gap-1.5 min-w-0 [&>[role=button]]:flex-1 [&>[role=button]]:min-w-0" : "min-w-0"}
     >
       <SlotPill
         surface={placement === "card" ? "flat" : "raised"}
@@ -184,13 +202,29 @@ export function CodegraphFolderSection({ folder, placement = "sidebar" }: { fold
         accent="teal"
         label={t("labelCodegraphShort", undefined, "Code graph")}
         activateTestId="folder-codegraph-open"
-        activateTitle={pillTitle(state, symbols, pending, t)}
+        activateTitle={pillTitle(state, symbols, pending, status?.lastFailure, t)}
         onActivate={() => navigate(codegraphFolderUrl(cwd))}
       >
         <span data-testid="folder-codegraph-count" className="flex items-baseline gap-1.5 min-w-0">
-          <Cells state={state} symbols={symbols} files={files} pending={pending} t={t} />
+          <Cells state={state} symbols={symbols} files={files} pending={pending} pid={status?.lockHolder?.pid} t={t} />
         </span>
       </SlotPill>
+      {hint && (
+        // A sibling of the pill, never inside it: the pill root is a role=button.
+        <button
+          type="button"
+          data-testid="folder-codegraph-setup-hint"
+          title={t("hintSetupTitle", undefined, "Choose what the code graph indexes")}
+          aria-label={t("hintSetupAria", undefined, "Set up Code graph")}
+          onClick={(e) => {
+            e.stopPropagation();
+            navigate(codegraphSetupUrl(cwd));
+          }}
+          className="focus-ring shrink-0 inline-flex items-center rounded-full border px-2 h-11 sm:h-6 text-[11px] font-semibold whitespace-nowrap cursor-pointer border-[var(--severity-info-border)] bg-[var(--severity-info-bg)] text-[var(--severity-info-fg)] hover:brightness-95"
+        >
+          {t("hintSetup", undefined, "Set up")}
+        </button>
+      )}
       {placement === "card" && (
         // The wrapper carries the tooltip: a disabled <button> swallows mouse events.
         <span title={label} className="shrink-0 flex items-center">

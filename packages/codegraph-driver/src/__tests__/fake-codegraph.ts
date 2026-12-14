@@ -19,6 +19,8 @@ export interface FakeConfig {
   /** Milliseconds each writer command sleeps while printing a progress line every `progressEveryMs`. */
   /** Writers fail with a lock error until `unlock` has been invoked once. */
   failUntilUnlocked?: boolean;
+  /** Writers (not `unlock`) fail with a lock error while any lock file exists in `<cwd>/.codegraph/`. */
+  failWhileLockFile?: boolean;
   writerSleepMs?: number;
   progressEveryMs?: number;
   /** Milliseconds `explore` sleeps before answering. */
@@ -54,6 +56,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   }
   if (["init", "sync", "index", "unlock"].includes(cmd)) {
     const flag = path.join(__dirname, "unlocked");
+    const lockFiles = ["codegraph.lock", "writer.pid", "rebuild.pid"].map((f) => path.join(process.cwd(), ".codegraph", f));
+    if (cmd !== "unlock" && cfg.failWhileLockFile && lockFiles.some((f) => fs.existsSync(f))) {
+      console.error("CodeGraph database is locked by another process (PID 99999999).");
+      process.exit(1);
+    }
     if (cmd === "unlock") fs.writeFileSync(flag, "1");
     else if (cfg.failUntilUnlocked && !fs.existsSync(flag)) {
       console.error("CodeGraph database is locked by another process (PID 99999999).");

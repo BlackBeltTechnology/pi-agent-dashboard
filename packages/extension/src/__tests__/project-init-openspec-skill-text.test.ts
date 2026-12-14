@@ -164,7 +164,7 @@ describe("project-init SKILL.md — embedded opt-out one-liner", () => {
  * See change: add-portable-openspec-pipeline (test-plan #S131).
  */
 describe("project-init SKILL.md — Step 6b pipeline setup offer (S131)", () => {
-  const STEP_6B = section("## Step 6b", "## Step 7");
+  const STEP_6B = section("## Step 6b", "## Step 6c");
   const flat6b = STEP_6B.replace(/\s+/g, " ");
 
   it("offers setup-openspec-pipeline only for coding + openspec/ present + config absent, via one opt-in ask_user confirm", () => {

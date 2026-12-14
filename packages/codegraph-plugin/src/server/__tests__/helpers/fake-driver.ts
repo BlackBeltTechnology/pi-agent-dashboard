@@ -58,6 +58,7 @@ export function fakeDriver(over: Partial<Driver> = {}): FakeDriver {
     install: async (): Promise<InstallResult> => ({ ok: true, binary: BINARY }),
     invalidate: () => {},
     writerBusy: () => false,
+    heal: async () => ({ kind: "ok", value: { healed: false, skipped: "not-corrupt" } }),
     ...over,
   };
   const fake = {} as Record<string, unknown>;

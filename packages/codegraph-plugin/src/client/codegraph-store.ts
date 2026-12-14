@@ -8,12 +8,14 @@
  * snapshot and ONE poll loop. After an install the folder stores refetch on their own (they watch the binary
  * store), so every surface converges without a manual reload.
  *
- * See change: add-codegraph-code-plane (tasks 5.3, 6.5).
+ * See change: add-codegraph-code-plane (tasks 5.3, 6.5); codegraph-project-config-wizard (task 3.2: busy/owned polling).
  */
 import type { CodegraphBinaryState, CodegraphJobKind, CodegraphStatus } from "../shared/codegraph-plugin-types.js";
 import { CodegraphApiError, fetchCodegraphBinary, fetchCodegraphStatus, installCodegraph, startCodegraphJob } from "./codegraph-api.js";
 
 export const POLL_MS = 1000;
+/** A LONG-lived CodeGraph process owns the index: it will not finish soon, so the folder is polled slowly. */
+export const LONG_LIVED_POLL_MS = 60_000;
 /** Consecutive failed polls tolerated before the error surfaces (a lone transient miss is invisible). */
 export const MAX_POLL_MISSES = 3;
 
@@ -127,6 +129,12 @@ export const EMPTY_STATUS_SNAPSHOT: StatusSnapshot = { status: null, loading: tr
 
 const isIndexing = (s: CodegraphStatus | null): boolean => s?.indexing === true || s?.index?.rebuildInProgress === true;
 
+/** Next poll delay for a snapshot, or null when nothing is in flight: working/short-lived busy → 1 s, long-lived owner → 60 s. */
+function pollDelay(s: CodegraphStatus | null): number | null {
+  if (isIndexing(s) || s?.lockHolder?.kind === "short-lived") return POLL_MS;
+  return s?.lockHolder?.kind === "long-lived" ? LONG_LIVED_POLL_MS : null;
+}
+
 export class StatusStore extends Store<StatusSnapshot> {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private ac: AbortController | null = null;
@@ -199,8 +207,9 @@ export class StatusStore extends Store<StatusSnapshot> {
   };
 
   private schedule(force = false): void {
-    if (!force && !isIndexing(this.snap.status)) return;
-    this.timer = setTimeout(this.refetch, POLL_MS);
+    const delay = force ? POLL_MS : pollDelay(this.snap.status);
+    if (delay === null) return;
+    this.timer = setTimeout(this.refetch, delay);
   }
 
   /** Start init / sync / index. The server answers 202 at once; the poll then follows the running job. */
