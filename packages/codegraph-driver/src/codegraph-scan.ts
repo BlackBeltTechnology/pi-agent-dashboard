@@ -21,8 +21,8 @@ import type { ConfigIssue } from "./codegraph-config.js";
 import { CODEGRAPH_BUILTIN_SKIP_DIRS } from "./codegraph-presets.js";
 import { run } from "./spawn.js";
 
-export const SCAN_MAX_ENTRIES = 100_000;
-export const SCAN_MAX_MS = 5_000;
+const SCAN_MAX_ENTRIES = 100_000;
+const SCAN_MAX_MS = 5_000;
 
 // ───────────────────────────── patterns ─────────────────────────────
 
@@ -159,7 +159,7 @@ function acceptablePath(rel: string): boolean {
 
 // ───────────────────────────── git ─────────────────────────────
 
-export type GitOutcome = { kind: "done"; stdout: string; truncated: boolean } | { kind: "timeout" } | { kind: "failed" };
+type GitOutcome = { kind: "done"; stdout: string; truncated: boolean } | { kind: "timeout" } | { kind: "failed" };
 /** Test seam: runs `git <args>` in `cwd`, bounded by `timeoutMs`. Default goes through `spawn.ts`. */
 export type GitRunner = (args: string[], cwd: string, timeoutMs: number) => Promise<GitOutcome>;
 

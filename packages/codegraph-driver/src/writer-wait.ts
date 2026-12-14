@@ -22,7 +22,7 @@ export interface WaitClock {
   sleep(ms: number): Promise<void>;
 }
 
-export const realClock: WaitClock = {
+const realClock: WaitClock = {
   now: () => Date.now(),
   sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 };

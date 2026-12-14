@@ -20,7 +20,7 @@ export const FAILURE_RECORD_FILE = "failure-record.jsonl";
 /** Rotate when an append would take the file past this size (64 KiB). */
 export const FAILURE_RECORD_MAX_BYTES = 65_536;
 /** Stderr tail kept per entry — keeps a line well inside what one `O_APPEND` write keeps atomic. */
-export const MAX_STDERR_CHARS = 800;
+const MAX_STDERR_CHARS = 800;
 const MAX_FIELD_CHARS = 400;
 
 export type RecordEntryType = "failure" | "success" | "heal-attempt" | "busy-timeout";

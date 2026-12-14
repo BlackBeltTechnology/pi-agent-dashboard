@@ -8,7 +8,7 @@ import path from "node:path";
 import { createDriver } from "@blackbelt-technology/pi-dashboard-codegraph-driver";
 import { describe, expect, it } from "vitest";
 import { makeFake, statusJson, tmp } from "../../../codegraph-driver/src/__tests__/fake-codegraph.js";
-import { createLifecycle, DEFAULT_RECONCILE_BUDGET_MS } from "../lifecycle.js";
+import { createLifecycle } from "../lifecycle.js";
 
 const posix = process.platform !== "win32";
 
@@ -32,13 +32,11 @@ describe.skipIf(!posix)("P1: reconcile never waits on a live lock", () => {
     const driver = createDriver({ resolve: { env: { PATH: "" }, override: bin, npmPrefix: async () => undefined }, lockWait: { clock } });
     const lc = createLifecycle(driver, { now: () => wall });
 
-    const t0 = Date.now();
     const r = await lc.explore(cwd, "f1");
-    const elapsed = Date.now() - t0;
 
     expect(r.kind).toBe("result"); // the existing index is served
     expect(r.details.stale).toBe(true);
-    expect(elapsed).toBeLessThan(DEFAULT_RECONCILE_BUDGET_MS);
+    // Latency is bounded structurally, not by wall clock (a wall-clock ceiling is a budget assertion, kept out of blocking lanes): no backoff sleep, one spawn.
     expect(sleeps).toEqual([]);
     const verbs = readFileSync(log, "utf8").trim().split("\n").map((l) => (JSON.parse(l) as { args: string[] }).args[0]);
     expect(verbs.filter((v) => v === "sync")).toHaveLength(1);
