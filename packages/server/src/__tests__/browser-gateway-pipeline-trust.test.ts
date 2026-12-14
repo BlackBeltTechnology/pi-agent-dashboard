@@ -17,7 +17,7 @@ import type { PipelineTrustCore } from "../access/pipeline-trust-registry.js";
 import { type InstalledPipelineTrust, installPipelineTrust } from "../access/pipeline-trust-wiring.js";
 import { createBrowserGateway } from "../pairing/browser-gateway.js";
 import { createMemoryEventStore } from "../persistence/memory-event-store.js";
-import { type PiGateway } from "../pi/pi-gateway.js";
+import type { PiGateway } from "../pi/pi-gateway.js";
 import { createMemorySessionManager } from "../session/memory-session-manager.js";
 import { captureAdmissions, failingRunner } from "./helpers/admission-test-kit.js";
 

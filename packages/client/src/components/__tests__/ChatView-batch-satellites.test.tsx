@@ -4,7 +4,7 @@
 import { type ChatImage, type ChatMessage, createInitialState, type SessionState } from "../../lib/chat/event-reducer.js";
 import { ChatView } from "../chat/ChatView.js";
 import { ThemeProvider } from "../settings/ThemeProvider.js";
-import { type ToolContext } from "../tool-renderers/index.js";
+import type { ToolContext } from "../tool-renderers/index.js";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";

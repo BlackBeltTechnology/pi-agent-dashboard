@@ -15,8 +15,8 @@ import {
   copyFileSync,
   mkdirSync,
   mkdtempSync,
-  readFileSync,
   readdirSync,
+  readFileSync,
   rmSync,
   symlinkSync,
 } from "node:fs";
@@ -108,7 +108,7 @@ afterAll(() => {
   } catch {
     // best effort
   }
-});
+}, 60_000);
 
 describe("nightly-verdaccio-publish standalone (real run)", () => {
   it(

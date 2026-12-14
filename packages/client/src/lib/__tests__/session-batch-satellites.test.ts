@@ -4,7 +4,7 @@
 import { getSessionDisplayName } from "../session/session-display-name.js";
 import { sortSessionsByOrder } from "../session/session-grouping.js";
 import { hasMovedAway, isRemoteOrigin } from "../session/session-origin-view.js";
-import { type DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
+import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { describe, expect, it } from "vitest";
 
 describe("session-display-name", () => {

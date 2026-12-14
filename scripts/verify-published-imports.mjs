@@ -106,6 +106,15 @@ export const ALLOWLIST = [
     reason:
       "Declared in the nested .pi/skills/openforms-mui/tools/package.json (a self-contained Vite library) and installed at runtime by scripts/ensure-openforms-deps.mjs; the workspace-root manifest deliberately omits it.",
   })),
+  // skap ships example `.asset.js` templates under `.pi/skills/skap/assets/` that are
+  // executed inside the external Skap runtime provisioned by `scripts/setup_skap.sh`,
+  // not imported by Node or dashboard runtime code.
+  ...["three", "manifold-3d", "three-bvh-csg", "skap"].map((specifier) => ({
+    workspace: "packages/skap",
+    specifier,
+    reason:
+      "Example .pi/skills/skap/assets/*.asset.js templates executed inside the external Skap runtime provisioned by scripts/setup_skap.sh; not imported by the npm package itself.",
+  })),
 ];
 
 const finding = (severity, rule, workspace, file, specifier, message) => ({

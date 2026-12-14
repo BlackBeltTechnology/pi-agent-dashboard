@@ -85,72 +85,7 @@ Files in this directory. One row per file. Topic docs + repo-root config (root c
 | `provider-settings.md` | Providers env pane: detect, key-file, env PUT, masking, piReady. Package sign-in, native providers, author guide. See change: add-provider-env-config, settings-fixes-r2 |
 | `publishing-plugins.md` | Publish plugin package to npm. Lockstep versioning, OIDC Trusted Publisher, erasable plugin TS. → see `publishing-plugins.md.AGENTS.md` |
 | `release-process.md` | Cut release how-to. Promote CHANGELOG `[Unreleased]` → versioned, bump + tag; CI publishes npm + Electron +… → see `release-process.md.AGENTS.md` |
-| `research/agent-bash-sandboxing.md` | Explore-only. Isolates arbitrary-bash file/dir access (path-gate: read/write/edit… → see `research/agent-bash-sandboxing.md.AGENTS.md` |
-| `research/agent0-self-evolving-loop-adaptation.md` | Explore-only. Agent0 (arXiv 2511.16043) → pi-dashboard. → see `research/agent0-self-evolving-loop-adaptation.md.AGENTS.md` |
-| `research/anti-slop-prose-multilingual.md` | No impl. AI-prose tell linter for YouTube, en+hu; two-layer universal+locale override model; new… → see `research/anti-slop-prose-multilingual.md.AGENTS.md` |
-| `research/arex-deep-research-models.md` | No impl. AREX models (`AREX-Turbo`/`AREX-Base`/`AREX-2`), Apache-2.0, XML tool calls; register via `models.json`. → see `research/arex-deep-research-models.md.AGENTS.md` |
-| `research/astabrief-local-report-generation.md` | No impl. AstaBrief-8B (Ai2, Apache-2.0): excerpts → cited report, one pass; not agent. → see `research/astabrief-local-report-generation.md.AGENTS.md` |
-| `research/auto-trigger-plan-proposal.md` | Auto-trigger `plan-proposal` on `proposal.md` draft. Explore-only. → see `research/auto-trigger-plan-proposal.md.AGENTS.md` |
-| `research/bridge-transport-and-identity.md` | No impl. P2P vs WebSocket for bridge↔server. → see `research/bridge-transport-and-identity.md.AGENTS.md` |
-| `research/browser-probe-and-ship-traps.md` | Method half of 2026-08-26/27 marketing-site session: headless-browser probes verify… → see `research/browser-probe-and-ship-traps.md.AGENTS.md` |
-| `research/browser-provider-registry.md` | Explore-only. Verdict: named-browsers registry, NOT Chrome extension;… → see `research/browser-provider-registry.md.AGENTS.md` |
-| `research/browser-relay-playwright-extension.md` | Explore-only. Verdict: reuse MS Playwright Extension… → see `research/browser-relay-playwright-extension.md.AGENTS.md` |
-| `research/cactus-whistle-hungarian.md` | → see `research/cactus-whistle-hungarian.md.AGENTS.md` |
-| `research/clm-system-one.md` | CLM as System One backend. Wire `/v1/systemone`, `http` kind. → see `research/clm-system-one.md.AGENTS.md` |
-| `research/containerized-spawn.md` | No impl. Container spawn (docker/podman) for pi: A whole-pi-in-container vs B tool delegation… → see `research/containerized-spawn.md.AGENTS.md` |
-| `research/context-injection-ab-test.md` | A/B non-inferiority experiment: pi context injections. Harness `scripts/ab-context/`. → see `research/context-injection-ab-test.md.AGENTS.md` |
-| `research/dmd-phased-dmd-video-distillation.md` | DMD / DMD2 / Phased DMD (arXiv 2510.27684, CVPR 2026) few-step distillation of video diffusion… → see `research/dmd-phased-dmd-video-distillation.md.AGENTS.md` |
-| `research/flux-3-video-production.md` | Research + plan only. FLUX 3 as optional `--backend flux3` i2v + keyframe backend for `video-production`. → see `research/flux-3-video-production.md.AGENTS.md` |
-| `research/gae-geometry-native-autoencoder-skill.md` | Research + skill plan. TencentARC GAE (arXiv 2609.24981) → proposed `gae-world-gen` skill. Plan only. → see `research/gae-geometry-native-autoencoder-skill.md.AGENTS.md` |
-| `research/gemini-transcribe-vs-soniox-hungarian.md` | Measurement spike (2026-12-11). Gemini Transcribe 1 / Live 1 vs Soniox v6 on Hungarian meetings. Batch text ~tie, Gemini better diarization (≤15-min cap); Live finalises only at VAD end → 9–25 s p50 final vs Soniox 3.5–4.3 s. Keep Soniox default. No impl. → see `research/gemini-transcribe-vs-soniox-hungarian.md.AGENTS.md` |
-| `research/grammar-backend-architecture.md` | ADR. Composer "writing" backend: LanguageTool (Java, ~25 ms, offline, deterministic,… → see `research/grammar-backend-architecture.md.AGENTS.md` |
-| `research/headroom-pi-integration.md` | Maps Headroom (local context-compression layer, shrinks tool outputs/logs/RAG before LLM,… → see `research/headroom-pi-integration.md.AGENTS.md` |
-| `research/hermes-memory-pressure-kb-archive.md` | Decrease pi-hermes-memory pressure + keep most-relevant entries via a kb-indexed cold… → see `research/hermes-memory-pressure-kb-archive.md.AGENTS.md` |
-| `research/ideogram-4.5-video-production.md` | Research + integration plan. Ideogram 4.5 (2026-09-30, precise multi-turn image edit + T2I, hosted API) →… → see `research/ideogram-4.5-video-production.md.AGENTS.md` |
-| `research/ideogram-4.6-local-imagegen.md` | Research + feasibility spike + plan (2026-12-11). Ideogram 4.6 open-weight edit + T2I run locally as pluggable image provider beside nano-banana (Gemini default). Mac M-series fp8 viable single-image only (warm 70 s, cold 190 s, 39.6 GB peak); CUDA/ROCm/Windows untested. Plan: `packages/imagegen`, FastAPI resident sidecar on 127.0.0.1, Gemini stays default. No impl. → see `research/ideogram-4.6-local-imagegen.md.AGENTS.md` |
-| `research/inspatio-world-1.5-video-production.md` | Research + skill plan. InSpatio-World 1.5 (arXiv 2604.07209, camera-controllable 4D world model) → see `research/inspatio-world-1.5-video-production.md.AGENTS.md` |
-| `research/kb-search-retrieval-quality-investigation.md` | Diagnose `kb_search` "sometimes similar, but unrelevant records" — feeds openspec… → see `research/kb-search-retrieval-quality-investigation.md.AGENTS.md` |
-| `research/kb-search-system-one-rerank.md` | No impl. System One `Choice`/`Noul` rerank + lane router for `kb_search`; union design… → see `research/kb-search-system-one-rerank.md.AGENTS.md` |
-| `research/lora-dataset-from-pi-logs.md` | Research doc. Turns repo pi session JSONL logs into SFT dataset for LoRA adaptation of ~1T-param base model;… → see `research/lora-dataset-from-pi-logs.md.AGENTS.md` |
-| `research/marketing-site-static-rewrite.md` | Impl record. `site/` dropped Astro 5 + Tailwind + Preact + MDX for one hand-written static page. → see `research/marketing-site-static-rewrite.md.AGENTS.md` |
-| `research/ming-image-design-skill.md` | Local-runnable Ming image/design model → pi `ming-design` skill; web + slides consumers. → see `research/ming-image-design-skill.md.AGENTS.md` |
-| `research/mira-scene-deck3d.md` | Explore-only. Mira-Scene (arXiv 2609.23796) single-image→3D scene for deck3d… → see `research/mira-scene-deck3d.md.AGENTS.md` |
-| `research/mobile-app-bubblewrap-vs-capacitor.md` | Explore-only. Mobile app: Bubblewrap vs Capacitor; verdict native Kotlin host. → see `research/mobile-app-bubblewrap-vs-capacitor.md.AGENTS.md` |
-| `research/native-rewrite-go-rust-candidates.md` | No impl. Go/Rust rewrite candidates. Verdict: not yet — bottleneck spawn/IO/polling, not CPU. → see `research/native-rewrite-go-rust-candidates.md.AGENTS.md` |
-| `research/neutral-shell-deploy-and-pairing-durability.md` | Explore-only. Test shell pi-dashboard.dev/app/: no release needed… → see `research/neutral-shell-deploy-and-pairing-durability.md.AGENTS.md` |
-| `research/oci-cwd-delegation.md` | No impl. OCI image from CWD (crane/oras/umoci/buildah,… → see `research/oci-cwd-delegation.md.AGENTS.md` |
-| `research/omp-agent-parallel-support.md` | No impl. Parallel pi+omp agents, per-session selectable, both… → see `research/omp-agent-parallel-support.md.AGENTS.md` |
-| `research/openspec-apply-checkbox-granularity.md` | No impl. OpenSpec apply batches `tasks.md` ticks per phase. → see `research/openspec-apply-checkbox-granularity.md.AGENTS.md` |
-| `research/oh-my-pi-feature-adaptation.md` | omp (oh-my-pi, pi-mono fork) → pi-dashboard feature adaptation. → see `research/oh-my-pi-feature-adaptation.md.AGENTS.md` |
-| `research/ovis-omni-embedding-kb-eval.md` | Local feasibility of `ATH-MaaS/Ovis-Omni-Embedding-3B` (omni embedding, not chat) + 3-question kb retrieval eval plan. → see `research/ovis-omni-embedding-kb-eval.md.AGENTS.md` |
-| `research/pami-text-to-hoi-motion.md` | → see `research/pami-text-to-hoi-motion.md.AGENTS.md` |
-| `research/phonon-2-hungarian-asr-eval.md` | Phonon-2 (Fermion Research, English-only QAT compression of `parakeet-tdt-0.6b-v3`) for Hungarian… → see `research/phonon-2-hungarian-asr-eval.md.AGENTS.md` |
-| `research/pi-bolt-aot-runtime-spike.md` | No impl. Pi-Bolt (AOT pi v1.3.0 fork): opt-in, not default; 5 integration breaks; server NOT via AOT. → see `research/pi-bolt-aot-runtime-spike.md.AGENTS.md` |
-| `research/pixelumm-video-production.md` | NVIDIA PixelUMM (arXiv 2609.38597, encoder-free pixel-space UMM, 15.2B, Qwen3-8B MoT) ×… → see `research/pixelumm-video-production.md.AGENTS.md` |
-| `research/point2part-mesh-part-editor.md` | No impl. Point2Part (arXiv 2609.38180, CMU) point-prompted 3D part partition → 3D mesh editor… → see `research/point2part-mesh-part-editor.md.AGENTS.md` |
-| `research/querymt-agent-backend.md` | No impl. Can query.mt (`qmtcode`) replace pi under dashboard?… → see `research/querymt-agent-backend.md.AGENTS.md` |
-| `research/qwen-audio-and-omni-models.md` | Qwen cloud audio/omni landscape + measured transcription test. → see `research/qwen-audio-and-omni-models.md.AGENTS.md` |
-| `research/reverse-engineering-for-rebuild.md` | Web research: code→spec→clean-room rebuild (MirrorCode, AgentModernize, Reversa,… → see `research/reverse-engineering-for-rebuild.md.AGENTS.md` |
-| `research/reverse-engineering-gap-analysis.md` | Gap matrix: `reverse-spec-from-code` vs greenfield vs rebuild target; nobody verifies… → see `research/reverse-engineering-gap-analysis.md.AGENTS.md` |
-| `research/reverse-spec-from-code-session.md` | Method playbook. HOW `reverse-spec-from-code` skill + 102-spec backfill built in one pi session. → see `research/reverse-spec-from-code-session.md.AGENTS.md` |
-| `research/reverse-spec-from-code.md` | `reverse-spec-from-code` skill prompt tuning + generator-model-loss experiment. → see `research/reverse-spec-from-code.md.AGENTS.md` |
-| `research/self-improvement-memory-adaptation.md` | Research snapshot; follow-up change `add-self-improvement-memory` (design.md authoritative). → see `research/self-improvement-memory-adaptation.md.AGENTS.md` |
-| `research/session-derived-taste-learning.md` | Taste-learning vs CommandCode. Verdict: DO NOT BUILD. → see `research/session-derived-taste-learning.md.AGENTS.md` |
-| `research/session-guideline-fast-vs-research-ab.md` | A/B test — @fast vs @research model for SessionGuideline subagent. N=1 input session 019f8680. → see `research/session-guideline-fast-vs-research-ab.md.AGENTS.md` |
-| `research/site-3d-background-field.md` | Ribbon vs fleet. Extruded ribbons read 3D; lean+Z-stagger sells depth; shared scene, no stacked canvases; opacity cap 0.58/0.42. A11y + session-hazard lessons. |
-| `research/skill-search-retrieval.md` | On-demand skill retrieval: `skill_search` replaces `<available_skills>` index. −40% request (−88K chars/turn); −3 @1 / −8 @3 recall. Embeddings rejected. → see `research/skill-search-retrieval.md.AGENTS.md` |
-| `research/sub1b-stt-diarization-benchmark.md` | Sub-1B open-source STT+diarization benchmark. 4 engines: MOSS-Transcribe-Diarize 0.9B Q5_K GGUF ~1x RT local… → see `research/sub1b-stt-diarization-benchmark.md.AGENTS.md` |
-| `research/test-suite-performance.md` | WHY `npm test` takes 12 min: 728.81s wall / 1456 files, 3547 worker-s ÷ 8 workers… → see `research/test-suite-performance.md.AGENTS.md` |
-| `research/t3code-feature-adaptation.md` | t3code (multi-provider web GUI wrapping Codex/Claude/Cursor/OpenCode) → pi-dashboard… → see `research/t3code-feature-adaptation.md.AGENTS.md` |
-| `research/trusted-types-enforce-results.md` | Research results 2026-10-22. Trusted Types `enforce` run: X6/F1/F2/F3/F6/P1 0 violations; EML `srcDoc`… → see `research/trusted-types-enforce-results.md.AGENTS.md` |
-| `research/trusted-types-spike.md` | Spike, no impl. Trusted Types vs client XSS: partial (string DOM sinks, 11 sites); OIDC `javascript:` bug Phase 0. → see `research/trusted-types-spike.md.AGENTS.md` |
-| `research/typesafe-system-one-decision-points.md` | No impl. TypeSafe `jev` (System One) `Choice`/`Score`/`Noul`… → see `research/typesafe-system-one-decision-points.md.AGENTS.md` |
-| `research/understand-anything-integration.md` | Adapt Egonex-AI/Understand-Anything (MIT; turns any codebase/docs into interactive… → see `research/understand-anything-integration.md.AGENTS.md` |
-| `research/unified-context-manager-exploration.md` | Explore-only. Status: exploration in progress; supersedes… → see `research/unified-context-manager-exploration.md.AGENTS.md` |
-| `research/user-browser-in-editor-view.md` | Explore-mode research record. `user_browser` tool: agent drives browser, page renders in dashboard editor… → see `research/user-browser-in-editor-view.md.AGENTS.md` |
-| `research/video-upscaling-dossier.md` | Research, verified 2026-10-04 (§12 log). Low-res draft → one-step refine for video-production: SoL-Refiner… → see `research/video-upscaling-dossier.md.AGENTS.md` |
-| `research/voice-personality-intent-inference.md` | Voice → personality / affect / purchase intent literature + method taxonomy. → see `research/voice-personality-intent-inference.md.AGENTS.md` |
-| `research/webgl-field-and-glass-bands.md` | Impl record. pi-dashboard.dev visual system: `site/field.js` WebGL slab field + `site/index.html`… → see `research/webgl-field-and-glass-bands.md.AGENTS.md` |
+| `research/` | Research dossiers + explore-only spikes. Per-file rows → see `research/AGENTS.md` |
 | `runtime-plugin-clients.md` | Runtime-delivered plugin clients: import map, `/host/*` shims, trustedPlugins pin. → see `runtime-plugin-clients.md.AGENTS.md` |
 | `security-map.md` | Security audit: trust boundaries, gate chain, tool-call guards, findings. → see `security-map.md.AGENTS.md` |
 | `service-bootstrap.md` | 3 starters (Electron/Bridge/Standalone) × 2 surfaces (GUI/shell). Tool resolution (pi, openspec, node, tsx, bridge). `DASHBOARD_STARTER` env, `launchSource` on `/api/health`. |

@@ -5,9 +5,6 @@ import { join } from "node:path";
 import { afterEach, beforeEach } from "vitest";
 import { SqliteFtsStore } from "../../sqlite-store.js";
 
-/** Max event-loop delay (ms) the walk may cause (kb-indexing-pipeline K1). */
-export const MAX_LAG_MS = 250;
-
 /** Registers beforeEach/afterEach that make `<d>/docs` and an initialised store at `<d>/.kb.db`. */
 export function useWalkFixture(): { readonly d: string; readonly store: SqliteFtsStore } {
   let d = "";

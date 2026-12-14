@@ -65,11 +65,11 @@ import { GrantCoordinator } from "./access/grant-coordinator.js";
 import { ensureGrantStoreId } from "./access/grant-store-id.js";
 import { createPiTrustLiveProvider } from "./access/pi-trust-live.js";
 import { createPiTrustMirrorService, setPiTrustMirror } from "./access/pi-trust-mirror-service.js";
+import { installPipelineTrust } from "./access/pipeline-trust-wiring.js";
 import { createCorsPlane, createCwdPlane, createFilesystemPlane, createNetworkPlane, createPreviewEgressPlane } from "./access/planes.js";
 import { projectEgressGrants } from "./access/preview-egress-store.js";
 import { promptChannelCount } from "./access/prompt-channel.js";
 import { createDefaultProvisioningGrantStore } from "./access/provisioning.js";
-import { installPipelineTrust } from "./access/pipeline-trust-wiring.js";
 import { installProvisioning } from "./access/provisioning-wiring.js";
 import { clearRefusal, isRefused, listRefusals, recordRefusal } from "./access/refusal-ledger.js";
 import { sourceChannel } from "./access/source-channel.js";
@@ -3812,7 +3812,9 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
   packageManagerWrapper.setLoadRequester(
     (operationId) => void packageProviderLoader.requestRun({ trigger: "package_operation", operationIds: [operationId] }),
   );
-  void startPackageProviderLoad(packageProviderLoader);
+  void startPackageProviderLoad(packageProviderLoader).catch((err) => {
+    fastify.log.warn({ err }, "package-provider startup load failed");
+  });
 
   // Live-server-preview routes + reverse proxy (main-origin /live/:id/*).
   registerLiveServerRoutes(fastify, liveServerManager, {

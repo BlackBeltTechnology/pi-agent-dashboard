@@ -91,6 +91,8 @@ jobs:
       # pnpm-lock.yaml, so the npm/cli#4828 OS-split clean-install fallback is
       # gone — one cross-platform install step.
       - name: Install dependencies
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
         run: pnpm install --frozen-lockfile
 
       # Package the app for this OS (bundled Node skipped when absent; the E2E
@@ -163,6 +165,8 @@ jobs:
           cache: pnpm
 
       - name: Install dependencies
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
         run: pnpm install --frozen-lockfile
 
       - name: Download bundled Node.js binary

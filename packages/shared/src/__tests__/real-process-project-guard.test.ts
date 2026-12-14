@@ -333,14 +333,12 @@ describe("server budget files and the real-process guard (E32)", () => {
     for (const rel of budgetFilesUnder(path.join(SERVER_DIR, "src"))) expect(listed, rel).not.toContain(rel);
   });
 
-  it("no server budget file is a real-process test (L-25); pi-gateway-socket-transport.budget keeps no `spawn` import", () => {
+  it("no server budget file is a real-process test (L-25)", () => {
     const offenders = budgetFilesUnder(path.join(SERVER_DIR, "src")).filter((rel) => {
       const source = fs.readFileSync(path.join(SERVER_DIR, rel), "utf-8");
       return isRealProcessTest(source) && !hasOptOut(source);
     });
     expect(offenders).toEqual([]);
-    const gateway = path.join(SERVER_DIR, "src", "__tests__", "pi-gateway-socket-transport.budget.test.ts");
-    expect(isRealProcessTest(fs.readFileSync(gateway, "utf-8"))).toBe(false);
   });
 
   it("the lane check counts every present server budget file in the lane (exit 0)", () => {

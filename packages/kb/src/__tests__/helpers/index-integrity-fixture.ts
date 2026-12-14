@@ -2,7 +2,6 @@
 // See change: migrate-budget-assertions (B-kb-11).
 import { mkdirSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { indexSource } from "../../indexer.js";
 import { SqliteFtsStore } from "../../sqlite-store.js";
 
 export const PAD = "Body text comfortably longer than the hundred character minimum so the chunk stays its own chunk in the index. ";
@@ -31,5 +30,3 @@ export function bigCorpus(dir: string): void {
     putFile(dir, `g${i % 20}/f${i}.md`, `# Doc ${i}\n\n${PAD}\n\n${heads}`);
   }
 }
-
-export const runIndex = (s: SqliteFtsStore, dir: string, force = false) => indexSource(s, { root: "docs", dir }, { force });

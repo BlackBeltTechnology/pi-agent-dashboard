@@ -181,7 +181,7 @@ function scheduleSettle(): void {
   }
   settleInFlight = true;
   const gen = settleGeneration;
-  void runSettle(gen).then(() => {
+  const settling = runSettle(gen).then(() => {
     if (gen !== settleGeneration) return;
     settleInFlight = false;
     // A refresh requested from inside a listener arrived after the last idle wait.
@@ -190,6 +190,7 @@ function scheduleSettle(): void {
       scheduleSettle();
     }
   });
+  void settling.catch((err) => console.error("[model-proxy] settle error:", err));
 }
 
 export function getModelRegistry(): Promise<InternalRegistry> {

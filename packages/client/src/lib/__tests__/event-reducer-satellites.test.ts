@@ -5,7 +5,7 @@ import { disableFixturePlugin, FIXTURE_PLUGIN_ID, FIXTURE_TOOL, fixtureOf, regis
 import { createInitialState, finalizeBackfillSegment, hasLaterAssistantInference, reduceEvent, seedRunningToolCall, type SessionState, TOOL_STOPPED_SENTINEL_BODY } from "../chat/event-reducer.js";
 import { registerCustomEntryProjector, setSessionReducerEnabledSet } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import { __resetSessionReducersForTests, fixtureToolRowFinalizer } from "@blackbelt-technology/dashboard-plugin-runtime/test-support";
-import { type DashboardEvent } from "@blackbelt-technology/pi-dashboard-shared/types.js";
+import type { DashboardEvent } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

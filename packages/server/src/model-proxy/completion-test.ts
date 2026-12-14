@@ -677,7 +677,7 @@ function startJob(job: Job): void {
   s.running = job;
   runningCount += 1;
   syncTesting(job.key);
-  void performCall(job.plan).then((response) => {
+  const jobRun = performCall(job.plan).then((response) => {
     s.running = undefined;
     runningCount -= 1;
     store(job.key, job.seq, response);
@@ -689,6 +689,7 @@ function startJob(job: Job): void {
     syncTesting(job.key);
     pump();
   });
+  void jobRun.catch((err) => console.error("[completion-test] unexpected job error:", err));
 }
 
 /** Start waiting jobs, oldest first, while a slot is free and their target is idle. */

@@ -2,7 +2,7 @@
  * Consolidated event tiny satellite tests (merged from 10 files).
  */
 import { createInitialState, EVICTED_SENTINEL_BODY, reduceEvent, type SessionState, synthesizeEvictedEnd, truncateOutputForDisplay } from "../chat/event-reducer.js";
-import { type DashboardEvent } from "@blackbelt-technology/pi-dashboard-shared/types.js";
+import type { DashboardEvent } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { describe, expect, it } from "vitest";
 
 describe("event-reducer-empty-actionable-notice", () => {

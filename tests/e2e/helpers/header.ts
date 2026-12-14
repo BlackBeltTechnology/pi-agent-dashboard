@@ -12,7 +12,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 export const HEADER_ICON_BUTTON_IDS = ["discord-btn", "theme-picker-trigger", "focus-toggle-btn", "settings-btn", "filter-funnel-btn"] as const;
 
 /** The visible connection chip (desktop sidebar; `.first()` tolerates the mobile overlay copy). */
-export const connectionChip = (page: Page): Locator => page.locator('[data-testid="connection-chip"]:visible').first();
+const connectionChip = (page: Page): Locator => page.locator('[data-testid="connection-chip"]:visible').first();
 
 /** Open the connection menu (server list + Access group); returns the menu locator. */
 export async function openConnectionMenu(page: Page): Promise<Locator> {

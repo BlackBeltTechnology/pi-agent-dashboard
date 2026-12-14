@@ -9,7 +9,7 @@ import type {
   ServerToBrowserMessage,
 } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { clearGrantChannel, getGrantChannel } from "../../../lib/access-grants/grant-channel.js";
 import { GrantPromptStore } from "../../../lib/access-grants/grant-prompt-store.js";
 import { GrantPromptHost } from "../GrantPromptHost.js";
@@ -63,6 +63,16 @@ function mount(
   );
 }
 
+// Warm the React.lazy chunk for GrantPromptDialog once so synchronous assertions
+// (including the vi.useFakeTimers expiry test) render without a first-import race.
+beforeAll(async () => {
+  const c = makeClient();
+  const v = mount(c);
+  c.deliver(request("warm"));
+  await screen.findByTestId("grant-dialog");
+  v.unmount();
+  clearGrantChannel();
+});
 beforeEach(() => clearGrantChannel());
 afterEach(() => {
   cleanup();

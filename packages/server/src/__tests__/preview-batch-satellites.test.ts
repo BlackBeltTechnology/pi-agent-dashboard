@@ -18,7 +18,7 @@ import { createTestServer, type TestServerHandle } from "../test-support/test-se
 import { HOST, INVALID, makeConfigWriter, SEPARATE, SHARED, sharedWarnings } from "./helpers/preview-origins-churn-kit.js";
 import { parsePreviewOrigins, resolvePreviewOrigins } from "@blackbelt-technology/pi-dashboard-shared/preview-origins.js";
 import Fastify from "fastify";
-import { type FastifyInstance } from "fastify";
+import type { FastifyInstance } from "fastify";
 import fs from "node:fs";
 import http from "node:http";
 import net from "node:net";

@@ -1,37 +1,37 @@
 /**
  * Consolidated browser-gateway satellite tests (merged from 14 files to eliminate per-file fork startup overhead).
  */
+
+import { EventEmitter } from "node:events";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import type { ServerToBrowserMessage } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
+import { readSessionMeta, writeSessionMeta } from "@blackbelt-technology/pi-dashboard-shared/session-meta.js";
+import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { WebSocket, type WebSocket as WsSocket } from "ws";
 import { __resetAccessGrants, listGrants } from "../access/access-grants.js";
 import { __resetPromptChannels, releasePromptChannel, resolvePromptChannel } from "../access/prompt-channel.js";
-import { installProvisioning } from "../access/provisioning-wiring.js";
 import { createDefaultProvisioningGrantStore, PROVISION_TTL_MS } from "../access/provisioning.js";
+import { installProvisioning } from "../access/provisioning-wiring.js";
 import { wireEvents } from "../event-wiring.js";
 import { type BrowserGateway, createBrowserGateway } from "../pairing/browser-gateway.js";
 import { createPendingForkRegistry } from "../pending/pending-fork-registry.js";
 import { createMemoryEventStore } from "../persistence/memory-event-store.js";
 import { createMetaPersistence } from "../persistence/meta-persistence.js";
-import { type PreferencesStore } from "../persistence/preferences-store.js";
-import { type PiGateway } from "../pi/pi-gateway.js";
+import type { PreferencesStore } from "../persistence/preferences-store.js";
+import type { PiGateway } from "../pi/pi-gateway.js";
 import { createMemorySessionManager } from "../session/memory-session-manager.js";
 import { applyReattachPolicy } from "../session/reattach-placement.js";
 import { createSessionArchive } from "../session/session-archive.js";
 import { createSessionOrderManager, type SessionOrderManager } from "../session/session-order-manager.js";
-import { type TerminalManager } from "../terminal/terminal-manager.js";
+import type { TerminalManager } from "../terminal/terminal-manager.js";
 import { makeFakeWs, makeStubPiGateway } from "./helpers/browser-gateway-fakes.js";
 import { createDrainingWs, type DrainingWs } from "./helpers/draining-ws.js";
-import { buildLoadGatewayEx, flushAsync, makeFakeDirectoryService, makeStubPiGateway, seedReplayEvents, seedSessions } from "./helpers/load-fixtures.js";
+import { buildLoadGatewayEx, flushAsync, makeFakeDirectoryService, seedReplayEvents, seedSessions } from "./helpers/load-fixtures.js";
 import { type RealBrowserWsHarness, startRealBrowserWs, until } from "./helpers/real-browser-ws.js";
 import { attachCapturedWs, buildDebtGateway } from "./helpers/status-debt-fixtures.js";
-import { type ServerToBrowserMessage } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
-import { readSessionMeta, writeSessionMeta } from "@blackbelt-technology/pi-dashboard-shared/session-meta.js";
-import { type DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
-import { EventEmitter } from "node:events";
-import * as fs from "node:fs";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { WebSocket, type WebSocket as WsSocket } from "ws";
 
 describe("browser-gateway-broadcast-owner-filter", () => {
 /**

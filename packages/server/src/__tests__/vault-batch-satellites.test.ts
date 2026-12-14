@@ -16,7 +16,7 @@ import { filePath, KEY_1, KEY_2, logSink, resetCredentialFiles, sha256, stubKeyc
 import { keylessVaultCodec, testVaultCodec } from "./helpers/vault-test-codec.js";
 import { normalizeOrigin, resolveSessionProject } from "@blackbelt-technology/pi-dashboard-shared/vault-project-key.js";
 import Fastify from "fastify";
-import { type FastifyInstance } from "fastify";
+import type { FastifyInstance } from "fastify";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";

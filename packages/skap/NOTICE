@@ -1,0 +1,8 @@
+@blackbelt-technology/pi-dashboard-skap
+Copyright (c) BlackBelt Technology
+
+This product is licensed under the MIT License (see package "license" field).
+
+Third-party: .pi/skills/skap/assets/*.asset.js and references/skap-agent-guide.md are copied unmodified
+from https://github.com/prometheion/skap (Apache-2.0; licence in references/skap-LICENSE-Apache-2.0.txt).
+The skap CLI itself is not vendored: scripts/setup_skap.sh clones it at use time.

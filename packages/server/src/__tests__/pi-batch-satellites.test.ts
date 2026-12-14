@@ -1,17 +1,32 @@
 /**
  * Consolidated pi tiny satellite tests (merged from 12 files).
  */
-import { createHttpLiveQuery } from "../../../extension/src/project-trust-live.js";
+
+import fs, { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import os, { tmpdir } from "node:os";
+import path, { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { getDashboardConfigDir } from "@blackbelt-technology/pi-dashboard-shared/dashboard-paths.js";
+import { BRIDGE_PURPOSE, canonicalBinding, LOCAL_PROOF_HEADER, mintProof } from "@blackbelt-technology/pi-dashboard-shared/local-credential-proof.js";
+import { PI_MANAGED_SETTINGS_KEYS } from "@blackbelt-technology/pi-dashboard-shared/pi-settings-keys.js";
+import { PI_SETTINGS_BLOCKS, PI_SETTINGS_SCHEMA, type PiSettingDef } from "@blackbelt-technology/pi-dashboard-shared/pi-settings-schema.js";
+import { readPiTrustMirrorSnapshot } from "@blackbelt-technology/pi-dashboard-shared/pi-trust-mirror-snapshot.js";
+import { trustResourceManifest } from "@blackbelt-technology/pi-dashboard-shared/pi-trust-resource-digest.js";
+import { hookDefHash } from "@blackbelt-technology/pi-dashboard-shared/worktree-init-hook.js";
+import Fastify, { type FastifyInstance } from "fastify";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { WebSocket } from "ws";
 import { decideBridgeProjectTrust, type ProjectTrustDeps } from "../../../extension/src/project-trust.js";
+import { createHttpLiveQuery } from "../../../extension/src/project-trust-live.js";
 import { LocalBridgeSocket } from "../acp-bridge/local-bridge-socket.js";
 import { createLocalCredentialVerifier } from "../auth/local-credential.js";
 import { WsTicketStore } from "../auth/ws-ticket.js";
 import { _resetChangelogCache, invalidateChangelogCache } from "../changelog/changelog-parser.js";
 import { __resetSessionTrust, recordTrust } from "../git-worktree/worktree-init-trust.js";
 import { PairedDeviceRegistry } from "../pairing/paired-devices.js";
-import { applyPiSettingsPatch, readPiSettings } from "../pi-agent-settings.js";
 import { createPiGateway, type PiGateway } from "../pi/pi-gateway.js";
 import { getPiCore } from "../pi/pi-resource-activation.js";
+import { applyPiSettingsPatch, readPiSettings } from "../pi-agent-settings.js";
 import { registerPiChangelogRoutes } from "../routes/pi-changelog-routes.js";
 import { createMemorySessionManager } from "../session/memory-session-manager.js";
 import { originOf } from "../session/session-origin.js";
@@ -24,24 +39,6 @@ import { createGrant, dirSubject } from "../vault/vault-grants.js";
 import { createVaultStore } from "../vault/vault-store.js";
 import { dialUds, opened } from "./helpers/gateway-uds-kit.js";
 import { testVaultCodec } from "./helpers/vault-test-codec.js";
-import { getDashboardConfigDir } from "@blackbelt-technology/pi-dashboard-shared/dashboard-paths.js";
-import { BRIDGE_PURPOSE, canonicalBinding, LOCAL_PROOF_HEADER, mintProof } from "@blackbelt-technology/pi-dashboard-shared/local-credential-proof.js";
-import { PI_MANAGED_SETTINGS_KEYS } from "@blackbelt-technology/pi-dashboard-shared/pi-settings-keys.js";
-import { PI_SETTINGS_BLOCKS, PI_SETTINGS_SCHEMA, type PiSettingDef } from "@blackbelt-technology/pi-dashboard-shared/pi-settings-schema.js";
-import { readPiTrustMirrorSnapshot } from "@blackbelt-technology/pi-dashboard-shared/pi-trust-mirror-snapshot.js";
-import { trustResourceManifest } from "@blackbelt-technology/pi-dashboard-shared/pi-trust-resource-digest.js";
-import { hookDefHash } from "@blackbelt-technology/pi-dashboard-shared/worktree-init-hook.js";
-import Fastify from "fastify";
-import { type FastifyInstance } from "fastify";
-import fs from "node:fs";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import os from "node:os";
-import { tmpdir } from "node:os";
-import path from "node:path";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { WebSocket } from "ws";
 
 describe("pi-agent-settings-pi-parity", () => {
 /**
@@ -229,9 +226,6 @@ describe("pi-changelog integration", () => {
     // is honoured, the second response still has the original releases.
     const dir = path.join(tmpHome, ".pi-dashboard", "node_modules", FIXTURE_PKG);
     fs.writeFileSync(path.join(dir, "CHANGELOG.md"), "# Empty\n");
-    // Restore mtime explicitly so the cache key (mtimeMs) is unchanged.
-    const origStat = JSON.parse(r1.body);
-    void origStat;
     // We can't easily restore exact mtime; instead just check that
     // either the cache held OR a fresh parse correctly reflects the new
     // content. Both are valid behaviours per spec.

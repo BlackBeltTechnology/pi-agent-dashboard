@@ -1,0 +1,37 @@
+{
+  "name": "@blackbelt-technology/pi-dashboard-skap",
+  "version": "0.12.1",
+  "description": "Pi skill: code-first game assets with the skap CLI - three.js *.asset.js, PNG preview renders, triangle budget checks, GLB/STL/module export, hand-off to Blender",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/BlackBeltTechnology/pi-agent-dashboard",
+    "directory": "packages/skap"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": [
+    "pi-package",
+    "pi-skill",
+    "3d",
+    "three.js",
+    "glb",
+    "game-assets",
+    "skap",
+    "pi-dashboard"
+  ],
+  "pi": {
+    "skills": [
+      ".pi/skills/skap"
+    ]
+  },
+  "files": [
+    ".pi/skills/",
+    "README.md",
+    "NOTICE",
+    "!**/AGENTS.md",
+    "!**/*.AGENTS.md"
+  ]
+}

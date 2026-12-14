@@ -154,7 +154,7 @@ describe("nightly-tests.yml", () => {
     expect(unit).toMatch(/packages\/client\/dist\/index\.html/);
     expect(unit).toMatch(/pnpm run test:parallel/);
     expect(unit).toMatch(/verify-executed\.mjs selection\.json "?unit-/);
-    expect(wf.jobs.unit.strategy?.matrix?.shard as number[] | undefined).toHaveLength(4);
+    expect(wf.jobs.unit.strategy?.matrix?.shard as number[] | undefined).toHaveLength(8);
   });
 
   it("every vitest job verifies execution and uploads a per-job report", () => {
@@ -552,7 +552,7 @@ describe("nightly-tests.yml — the nightly runs the whole slow tier (purge-low-
     expect(step, "unit shard has a `vitest (assigned files)` step").toBeDefined();
     expect(step?.env?.["RUN_SLOW_TESTS"]).toBe("1");
     expect(step?.run).toContain('"${FILES[@]}"');
-    expect(step?.run).toContain("--shard=${{ matrix.shard }}/4");
+    expect(step?.run).toContain("--shard=${{ matrix.shard }}/8");
   });
 
   // change: enforce-plugin-boundary-in-ci (test-plan E28, design D1)

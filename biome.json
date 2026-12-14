@@ -26,6 +26,7 @@
       "!**/deck3d/fixtures/**/deck.html",
       "!presentations/**/deck.html",
       "!packages/pi-forms-bpmn/.pi/skills/**/assets/**",
+      "!packages/skap/.pi/skills/**/assets/**",
       "!packages/eng-disciplines/.pi/skills/reverse-spec-for-rebuild/eval/**",
       "!packages/openspec-pipeline/src/vendored/**",
       "!packages/electron/src/lib/vendored/**",

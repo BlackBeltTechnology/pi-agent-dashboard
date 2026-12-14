@@ -4,12 +4,13 @@
  * `other` block; `counts` stay unfolded. Limits come from shared.
  * See change: add-context-breakdown-view (design D7).
  */
-import type { ContextBreakdownMessage } from "@blackbelt-technology/pi-dashboard-shared/protocol.js";
+
 import {
   CONTEXT_BREAKDOWN_CAPS,
   CONTEXT_BREAKDOWN_MAX_BYTES,
   CONTEXT_BREAKDOWN_MAX_STRING,
 } from "@blackbelt-technology/pi-dashboard-shared/context-breakdown.js";
+import type { ContextBreakdownMessage } from "@blackbelt-technology/pi-dashboard-shared/protocol.js";
 
 /** Truncate to ≤ 200 chars, keeping the first 199 and appending `…`. */
 export function boundString(s: string): string {
@@ -48,17 +49,16 @@ function foldEntry(key: ListKey, n: number, chars: number): Entry {
   }
 }
 
-function boundEntryStrings(key: ListKey, e: Entry): Entry {
+function boundEntryStrings(e: Entry): Entry {
   const out: Entry = { ...e };
   for (const f of ["name", "package", "path", "label"]) {
     if (typeof out[f] === "string") out[f] = boundString(out[f] as string);
   }
-  void key;
   return out;
 }
 
 function makeState(key: ListKey, raw: Entry[]): ListState {
-  const entries = raw.map((e) => boundEntryStrings(key, e));
+  const entries = raw.map((e) => boundEntryStrings(e));
   const bytes = entries.map(byteLen);
   const order = entries
     .map((_, i) => i)

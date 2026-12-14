@@ -73,8 +73,3 @@ export function writeProjectConfig(cwd: string, cfg: unknown): void {
   mkdirSync(join(cwd, ".pi", "dashboard"), { recursive: true });
   writeFileSync(join(cwd, ".pi", "dashboard", "knowledge_base.json"), JSON.stringify(cfg));
 }
-
-export function writeGlobalConfig(home: string, cfg: unknown): void {
-  mkdirSync(join(home, ".pi", "dashboard"), { recursive: true });
-  writeFileSync(join(home, ".pi", "dashboard", "knowledge_base.json"), JSON.stringify(cfg));
-}

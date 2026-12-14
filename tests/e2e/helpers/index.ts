@@ -807,4 +807,4 @@ export async function openAddPicker(page: Page): Promise<Locator> {
 }
 
 
-export { connectionChip, openAppearance, openConnectionMenu, setSearch } from "./header.js";
+export { openAppearance, openConnectionMenu, setSearch } from "./header.js";

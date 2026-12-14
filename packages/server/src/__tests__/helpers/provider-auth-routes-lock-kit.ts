@@ -19,12 +19,6 @@ const HOLD_OPTIONS = { stale: 10_000, realpath: false } as const;
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
-/** Ascending p95 (nearest-rank) of a latency sample. */
-export function p95(samples: number[]): number {
-  const sorted = [...samples].sort((a, b) => a - b);
-  return sorted[Math.max(0, Math.ceil(sorted.length * 0.95) - 1)];
-}
-
 export async function holdLock(ms: number): Promise<() => Promise<void>> {
   const release = await lockfile.lock(AUTH_PATH, HOLD_OPTIONS);
   const acquired = Date.now();

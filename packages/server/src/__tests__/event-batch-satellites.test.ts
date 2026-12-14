@@ -13,7 +13,7 @@ import { createMemorySessionManager } from "../session/memory-session-manager.js
 import { proofWebSocket } from "../test-support/local-credential-stamp.js";
 import { makeFakeDirectoryService } from "./helpers/load-fixtures.js";
 import { readSessionMeta } from "@blackbelt-technology/pi-dashboard-shared/session-meta.js";
-import { type DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
+import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";

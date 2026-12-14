@@ -22,9 +22,10 @@ describe("2.27 / #P1 a hung git never blocks the event loop and fails closed wit
 
     const healthMs: number[] = [];
     let done = false;
-    void calls.then(() => {
+    const settled = calls.finally(() => {
       done = true;
     });
+    void settled.catch(() => {});
     while (!done) {
       const t0 = performance.now();
       const h = await rig.app.inject({ method: "GET", url: "/api/health" });

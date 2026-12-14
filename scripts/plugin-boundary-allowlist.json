@@ -1440,6 +1440,13 @@
     },
     {
       "file": "packages/shared/src/recommended-extensions.ts",
+      "literal": "codegraph_explore tool (symbol graph, callers/callees, blast radius)",
+      "count": 1,
+      "reason": "Recommended-extension catalog data (codegraph_explore tool description).",
+      "disposition": "keep"
+    },
+    {
+      "file": "packages/shared/src/recommended-extensions.ts",
       "literal": "cost-estimator",
       "count": 1,
       "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",

@@ -1,6 +1,15 @@
 /**
  * Consolidated event-wiring unit tests (merged from 11 tiny satellite files to eliminate per-file fork startup overhead).
  */
+
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { mergeSessionMeta, readSessionMeta } from "@blackbelt-technology/pi-dashboard-shared/session-meta.js";
+import { replayEntriesAsEvents } from "@blackbelt-technology/pi-dashboard-shared/state-replay.js";
+import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { WebSocket } from "ws";
 import { __resetRefusalLedger, isRefused } from "../access/refusal-ledger.js";
 import { wireEvents } from "../event-wiring.js";
 import { createBrowserGateway } from "../pairing/browser-gateway.js";
@@ -14,15 +23,6 @@ import { createMemorySessionManager } from "../session/memory-session-manager.js
 import { createSessionArchive } from "../session/session-archive.js";
 import { proofFetch } from "../test-support/local-credential-stamp.js";
 import { makeFakeDirectoryService } from "./helpers/load-fixtures.js";
-import { mergeSessionMeta, readSessionMeta } from "@blackbelt-technology/pi-dashboard-shared/session-meta.js";
-import { replayEntriesAsEvents } from "@blackbelt-technology/pi-dashboard-shared/state-replay.js";
-import { type DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
-import * as fs from "node:fs";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { WebSocket } from "ws";
 
 describe("event-wiring-agent-yolo", () => {
 /**

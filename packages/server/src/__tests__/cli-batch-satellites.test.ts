@@ -2,10 +2,10 @@
  * Consolidated cli tiny satellite tests (merged from 4 files).
  */
 import { classifyArgv, cmdApi, cmdForeground, cmdRestart, cmdTokenCreate } from "../cli.js";
-import { type PortClassification } from "../lifecycle/classify-dashboard-port.js";
-import { type ServerConfig } from "../server.js";
+import type { PortClassification } from "../lifecycle/classify-dashboard-port.js";
+import type { ServerConfig } from "../server.js";
 import http from "node:http";
-import { type AddressInfo } from "node:net";
+import type { AddressInfo } from "node:net";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 describe("cli-api", () => {

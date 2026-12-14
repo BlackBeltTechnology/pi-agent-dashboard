@@ -7,7 +7,7 @@ import { connect, deferred, flush, MockWebSocket, reports } from "./helpers/conn
 import { mkdtempSync } from "node:fs";
 import http from "node:http";
 import net from "node:net";
-import { type AddressInfo } from "node:net";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

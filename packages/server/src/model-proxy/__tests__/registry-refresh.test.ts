@@ -147,8 +147,8 @@ describe("refreshModelRegistry coalescing (X8)", () => {
       if (++runs === 1) await gate.promise;
       await original.call(this);
     });
-    void singleton.refreshModelRegistry();
-    void singleton.refreshModelRegistry();
+    void singleton.refreshModelRegistry().catch((err) => console.error("[registry-refresh.test]", err));
+    void singleton.refreshModelRegistry().catch((err) => console.error("[registry-refresh.test]", err));
     let idle = false;
     const idlePromise = singleton.registryIdle().then(() => {
       idle = true;

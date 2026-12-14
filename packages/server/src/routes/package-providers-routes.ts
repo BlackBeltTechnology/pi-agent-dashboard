@@ -48,7 +48,6 @@ import type { FastifyInstance } from "fastify";
 import { auditLine, auditPrefix, auditRequestFields } from "../auth/audit-log.js";
 import { beginFlow } from "../auth/begin-flow.js";
 import { pendingFlowsFor, toFlowStatus } from "../auth/provider-auth-adapter.js";
-import { envNames } from "../auth/provider-block-checks.js";
 import {
   type AuthCredential,
   CredentialTypeConflictError,
@@ -60,6 +59,7 @@ import {
   writeCredentialMergingEnv,
   writePackageCredential,
 } from "../auth/provider-auth-storage.js";
+import { envNames } from "../auth/provider-block-checks.js";
 import type {
   NativeProviderLike,
   PackageProviderApplyState,
@@ -717,8 +717,10 @@ export function registerPackageProvidersRoutes(fastify: FastifyInstance, deps: P
     },
   );
 
-  fastify.post("/api/package-providers/refresh", async (_request, reply) => {
-    void deps.loader.requestRun({ trigger: "refresh", refresh: true });
+  fastify.post("/api/package-providers/refresh", async (request, reply) => {
+    void deps.loader.requestRun({ trigger: "refresh", refresh: true }).catch((err) => {
+      request.log.warn({ err }, "package-provider refresh failed");
+    });
     const body: PackageProvidersRefreshAccepted = { queued: true };
     return reply.code(202).send(body);
   });

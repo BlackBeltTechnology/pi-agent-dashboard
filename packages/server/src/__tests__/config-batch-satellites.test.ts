@@ -7,7 +7,7 @@ import { registerSystemRoutes } from "../routes/system-routes.js";
 import { loadConfig } from "@blackbelt-technology/pi-dashboard-shared/config.js";
 import { augmentEnvWithGitSource, getActiveGitSource, invalidateGitSourceCache, setWindowsBashSourceSetting, setWindowsGitSourceSetting } from "@blackbelt-technology/pi-dashboard-shared/platform/git-source.js";
 import Fastify from "fastify";
-import { type FastifyInstance } from "fastify";
+import type { FastifyInstance } from "fastify";
 import fs from "node:fs";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";

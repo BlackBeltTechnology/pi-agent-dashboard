@@ -115,8 +115,3 @@ export async function burst(base: string, worktrees: string[]): Promise<BurstRes
   hist.disable();
   return { p99Ms: hist.percentile(99) / 1e6, healthMs, statuses };
 }
-
-export const p99 = (xs: number[]): number => {
-  const sorted = [...xs].sort((a, b) => a - b);
-  return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.99))] ?? 0;
-};

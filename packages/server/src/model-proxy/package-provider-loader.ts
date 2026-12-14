@@ -29,9 +29,9 @@ import { listManagedPackageOwnership } from "@blackbelt-technology/pi-dashboard-
 import { getDefaultRegistry } from "@blackbelt-technology/pi-dashboard-shared/tool-registry/index.js";
 import { AGENT_DIR } from "../pi/pi-resource-activation.js";
 import type {
+  NativeProviderLike,
   PackageGroupSnapshot,
   PackageProviderApplyState,
-  NativeProviderLike,
   PackageProviderConfig,
   PackageProviderSource,
   PackageRegistration,
@@ -352,7 +352,9 @@ export class PackageProviderLoader implements PackageProviderSource {
         const n = this.next;
         if (n) {
           this.next = null;
-          void this.start(n.req).then(n.resolve);
+          void this.start(n.req)
+            .then(n.resolve)
+            .catch((err) => console.error("[package-provider-loader] queued run failed:", err));
         }
       });
     this.current = p;

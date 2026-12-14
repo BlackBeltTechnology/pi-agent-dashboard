@@ -7,7 +7,7 @@ import { registerPreferencesClaudeCompatRoutes } from "../routes/preferences-cla
 import { registerPreferencesDisplayRoutes } from "../routes/preferences-display-routes.js";
 import { DISPLAY_PRESETS, type DisplayPrefs } from "@blackbelt-technology/pi-dashboard-shared/display-prefs.js";
 import Fastify from "fastify";
-import { type FastifyInstance } from "fastify";
+import type { FastifyInstance } from "fastify";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";

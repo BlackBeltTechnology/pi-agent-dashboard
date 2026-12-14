@@ -18,12 +18,17 @@ import type {
   GrantRequestMessage,
   ServerToBrowserMessage,
 } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from "react";
 import { fetchAccessPrompts } from "../../lib/access-grants/access-prompts-api.js";
 import { clearGrantChannel, setGrantChannel } from "../../lib/access-grants/grant-channel.js";
 import { type GrantPromptStore, grantPromptStore } from "../../lib/access-grants/grant-prompt-store.js";
 import { notifyAccessGrantsChanged } from "../../lib/chat/link-resolution-store.js";
-import { GrantPromptDialog } from "./GrantPromptDialog.js";
+
+// Grant dialog + FileGrantDialog + YoloActivation stay off the cold landing entry chunk (mdi-chunk-size cap);
+// the host stays eager so WS `grant_channel`/`grant_request` frames are never missed on connect.
+const GrantPromptDialog = lazy(() =>
+  import("./GrantPromptDialog.js").then((m) => ({ default: m.GrantPromptDialog })),
+);
 
 export interface GrantPromptHostProps {
   onMessage(handler: (msg: ServerToBrowserMessage) => void): () => void;
@@ -136,33 +141,35 @@ export function GrantPromptHost({
   if (!current) return null;
 
   return (
-    <GrantPromptDialog
-      key={group.map((g) => g.promptId).join("|")}
-      prompt={current}
-      joined={group.slice(1)}
-      sessionFolder={sessionFolderFor?.(current)}
-      now={now}
-      queued={queue.length - group.length}
-      onAnswer={(verdict, subject, piTrust) => {
-        // Each joined denial is answered on its own (never widening: the server re-checks every
-        // answer against that entry's own offered rungs; an uncovered one stays pending).
-        for (const p of group) {
-          // allow-always writes the chosen rung: a joined denial whose own ladder lacks it stays queued
-          // (the server would leave it pending too) and re-prompts as its own prompt.
-          if (skipsRung(p, current, verdict, subject)) continue;
-          if (!store.claim(p.promptId)) continue;
-          const own = p === current || verdict === "allow-always" ? subject : p.subject;
-          send({
-            type: "grant_response",
-            promptId: p.promptId,
-            plane: p.plane,
-            subject: own,
-            verdict,
-            ...(piTrust === undefined ? {} : { piTrust }),
-          });
-        }
-        notifyAccessGrantsChanged(); // transcript links re-resolve against the new grants (rich-chat-links D2)
-      }}
-    />
+    <Suspense fallback={null}>
+      <GrantPromptDialog
+        key={group.map((g) => g.promptId).join("|")}
+        prompt={current}
+        joined={group.slice(1)}
+        sessionFolder={sessionFolderFor?.(current)}
+        now={now}
+        queued={queue.length - group.length}
+        onAnswer={(verdict, subject, piTrust) => {
+          // Each joined denial is answered on its own (never widening: the server re-checks every
+          // answer against that entry's own offered rungs; an uncovered one stays pending).
+          for (const p of group) {
+            // allow-always writes the chosen rung: a joined denial whose own ladder lacks it stays queued
+            // (the server would leave it pending too) and re-prompts as its own prompt.
+            if (skipsRung(p, current, verdict, subject)) continue;
+            if (!store.claim(p.promptId)) continue;
+            const own = p === current || verdict === "allow-always" ? subject : p.subject;
+            send({
+              type: "grant_response",
+              promptId: p.promptId,
+              plane: p.plane,
+              subject: own,
+              verdict,
+              ...(piTrust === undefined ? {} : { piTrust }),
+            });
+          }
+          notifyAccessGrantsChanged(); // transcript links re-resolve against the new grants (rich-chat-links D2)
+        }}
+      />
+    </Suspense>
   );
 }

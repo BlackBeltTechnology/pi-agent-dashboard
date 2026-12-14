@@ -20,15 +20,6 @@ export async function expandWayIn(page: Page, way: "wifi" | "mesh" | "public"): 
   await expect(page.getByTestId(`remote-access-card-${way}-steps`)).toBeVisible({ timeout: 15_000 });
 }
 
-export async function openAddressStep(page: Page): Promise<void> {
-  await openRemoteAccess(page);
-  await expandWayIn(page, "public");
-  const body = page.getByTestId("remote-access-card-public-step-address-body");
-  const row = page.getByTestId("remote-access-card-public-step-address");
-  if (!(await body.isVisible().catch(() => false))) await row.getByRole("button").first().click();
-  await expect(body).toBeVisible({ timeout: 15_000 });
-}
-
 /** Remote access › Advanced — the provider readiness board and Make-primary (the Gateway page is gone). */
 export async function openGatewayPage(page: Page): Promise<void> {
   await openRemoteAccess(page);

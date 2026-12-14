@@ -11,6 +11,7 @@
     "examples/**",
     "**/__tests__/fixtures/**",
     "packages/pi-forms-bpmn/.pi/skills/**",
+    "packages/skap/.pi/skills/**",
     "packages/browser-plugin/src/server/relay/vendor/**",
     "packages/server/vendor/**",
     "packages/openspec-pipeline/src/vendored/**"
