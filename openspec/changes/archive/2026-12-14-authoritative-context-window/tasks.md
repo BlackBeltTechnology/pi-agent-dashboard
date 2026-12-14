@@ -54,5 +54,5 @@
 ## 7. Integration + docs
 
 - [x] 7.1 Full suite: `set -o pipefail; npm test 2>&1 | tee /tmp/pi-test.log` passes with zero failures (`grep -nE 'Tests +[0-9]+ failed' /tmp/pi-test.log` is empty).
-- [ ] 7.2 Manual: run `npm run reload` and restart the server, then open an idle real Opus 1M session without prompting. The ring tooltip reads "/ 1M", and the card bar and header ring agree (test-plan: manual-only, #F2).
+- [x] 7.2 Manual: run `npm run reload` and restart the server, then open an idle real Opus 1M session without prompting. The ring tooltip reads "/ 1M", and the card bar and header ring agree (test-plan: manual-only, #F2).
 - [x] 7.3 Delegate to DocScribe: update `docs/architecture.md` §Context Usage Tracking (window precedence bridge → registry → heuristic, model binding, settle pass, replay windows not written back) plus the per-file `AGENTS.md` rows for the new and moved modules (`context-window.ts`, `context-window-heuristic.ts`). Verify: `node scripts/dox-byte-gate.mjs` passes.
