@@ -69,7 +69,7 @@ loopback skip apply.
 - **THEN** the auth module SHALL NOT skip authentication for it
 
 #### Scenario: External HTTP request without cookie
-- **WHEN** an HTTP request arrives from a non-loopback IP with no auth cookie and the URL does not match any `bypassUrls` entry
+- **WHEN** an HTTP request arrives from a non-loopback IP with no auth cookie, the URL does not match any `bypassUrls` entry or registered plugin app mount, and the request carries no accepted capability stamp
 - **THEN** the server SHALL redirect to `/auth/login` (for HTML requests) or return 401 (for API/JSON requests)
 
 #### Scenario: External WebSocket upgrade without cookie
@@ -83,6 +83,10 @@ loopback skip apply.
 #### Scenario: bypassHosts match in pair mode requires sign-in
 - **WHEN** the effective trust mode is `"pair"`, `auth.bypassHosts` contains `"10.0.0.0/8"`, and an HTML request arrives from `10.0.0.5` with no auth cookie
 - **THEN** the server SHALL redirect to `/auth/login`
+
+#### Scenario: Plugin app mount and capability request without cookie
+- **WHEN** a non-loopback request with no auth cookie targets a registered `/apps/<appId>/` mount, or carries an accepted capability stamp
+- **THEN** the request SHALL proceed without authentication
 
 ### Requirement: OAuth login flow
 The auth module SHALL implement the OAuth2 authorization code flow. The `/auth/login` route SHALL display a provider picker page listing all configured providers. If only one provider is configured, it SHALL auto-redirect to that provider's authorize URL, except for a caller that is genuinely local but neither locally trusted nor authenticated: that caller SHALL get the picker page with the `pi-dashboard open` local-proof remedy (see `trust-and-credential-boundaries` "A refused local browser is told how to authorize itself"). Every redirect to a provider's authorize URL SHALL set a short-lived, httpOnly, `SameSite=Lax` state cookie carrying an HMAC-signed copy of the `state` nonce (signing key domain-separated from the session-JWT key). A `return` value SHALL be reduced to a same-origin relative path (else `/`) before it is encoded into `state`, and the multi-provider picker SHALL propagate it to each provider link.

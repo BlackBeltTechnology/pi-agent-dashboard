@@ -23,7 +23,7 @@ import { isServerTrusted } from "../auth/plugin-server-trust.js";
 import { grantClientTrust, grantServerTrust, readTrustedPlugins } from "../auth/plugin-trust-store.js";
 import { createPluginDiscoveryWiring } from "../plugin-discovery-wiring.js";
 import { getRuntimeClientRegistry, installRuntimeClientRegistry, logRuntimeAdmissions, resetRuntimeClientRegistry } from "../plugin-runtime-clients.js";
-import { registerPluginActivationRoutes, setPluginsEnabled } from "../routes/plugin-activation-routes.js";
+import { onPluginsDisabled, registerPluginActivationRoutes, setPluginsEnabled } from "../routes/plugin-activation-routes.js";
 import { registerPluginRuntimeClientRoutes } from "../routes/plugin-runtime-client-routes.js";
 import { toHealthPlugins } from "../routes/system-routes.js";
 
@@ -395,6 +395,22 @@ describe("setPluginsEnabled (shared by the hub toggle)", () => {
     expect(cfg.plugins["spe-rb-b"].enabled).toBe(true);
     expect(broadcasts).toHaveLength(6); // (2 updates + 1 plugins_changed) on toggle, again on rollback
     expect(broadcasts.filter((m) => (m as { type: string }).type === "plugins_changed")).toHaveLength(2);
+  });
+
+  // add-plugin-capability-routes #X5: a plugin disabled at runtime loses its capability prefixes at once.
+  it("notifies disable listeners with the cascade of disabled ids; an enable and a dry run notify nobody; unsubscribe works", () => {
+    const repoRoot = pair("spe-ntf");
+    const seen: string[][] = [];
+    const off = onPluginsDisabled((ids) => seen.push([...ids]));
+    setPluginsEnabled("spe-ntf-a", false, { broadcast: () => {}, repoRoot }, { dryRun: true });
+    expect(seen).toEqual([]);
+    setPluginsEnabled("spe-ntf-a", false, { broadcast: () => {}, repoRoot });
+    expect(seen).toEqual([["spe-ntf-a", "spe-ntf-b"]]);
+    setPluginsEnabled("spe-ntf-a", true, { broadcast: () => {}, repoRoot });
+    expect(seen).toHaveLength(1);
+    off();
+    setPluginsEnabled("spe-ntf-a", false, { broadcast: () => {}, repoRoot });
+    expect(seen).toHaveLength(1);
   });
 
   it("unknown id → 404 result, blockers → 409 result", () => {

@@ -48,7 +48,7 @@ _none (no UI in this change)_
 | X3 | path redaction | EP | L1 | automated | GET `/api/plugins/x/s/abc123secret` with no/invalid token | guard denial | denial line names `/api/plugins/x/s/`; captured logs contain no `abc123secret` |
 | X4 | no trust prompt | fault-injection | L1 | automated | LAN peer `192.168.1.50` (no forwarding headers), invalid token under prefix | GET | ring buffer unchanged; denial observer not called |
 | X5 | disable sweeps | state-transition | L1 | automated | trusted plugin registered prefix; activation then disable (and a failed activation) | anonymous GET with a token the verifier accepts | denied after disable and after failed activation; re-activation can register again |
-| X6 | end-to-end over the guard | fault-injection (untrusted network) | L3 | automated | docker harness, fixture trusted plugin registering `/api/plugins/fixture/s/` with a static token, request from a non-trusted client with `X-Forwarded-For` | browser `fetch` of `/api/plugins/fixture/s/ping` with and without the header, and `/apps/fixture/` | with header 200; without 403 `network_not_allowed`; `/apps/fixture/` loads |
+| X6 | end-to-end over the guard | fault-injection (untrusted network) | L3 | manual-only | docker harness, fixture trusted plugin registering `/api/plugins/fixture/s/` with a static token, request from a non-trusted client with `X-Forwarded-For` | browser `fetch` of `/api/plugins/fixture/s/ping` with and without the header, and `/apps/fixture/` | with header 200; without 403 `network_not_allowed`; `/apps/fixture/` loads |
 
 ---
 
@@ -57,7 +57,7 @@ _none (no UI in this change)_
 - Requirements covered: 12/12 (plugin-capability-routes 6, trusted-networks 3, baseline-csp 1, oauth-authentication 1, + logging/redaction via D3)
 - Scenarios by class: edge 16 · perf 1 · frontend 0 · error 6
 - Scenarios by level: L1 22 · L2 0 · L3 1
-- Scenarios by disposition: automated 23 · manual-only 0
+- Scenarios by disposition: automated 22 · manual-only 1 (X6: no Docker on the implementing machine; deferred to a human with the docker harness, decision recorded in ship-it)
 
 ## New infra needed
 
