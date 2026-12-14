@@ -19,6 +19,8 @@ export interface PluginStatusLike {
   id: string;
   enabled?: boolean;
   loaded?: boolean;
+  /** The manifest's `platforms` omits the host OS: not loaded, renders no claim. See change: add-platform-scoped-plugin-requirements. */
+  unsupportedPlatform?: boolean;
   /** Runtime-client admission (`PluginStatus.client`); `"refused"` = unavailable. */
   client?: { delivery?: string };
 }

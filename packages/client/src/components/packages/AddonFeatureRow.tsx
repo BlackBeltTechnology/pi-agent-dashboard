@@ -412,7 +412,7 @@ function FeaturePanels({
 											: i18nT("addons.panel.statusDisabled", undefined, "disabled")}
 							</span>
 						</div>
-						{f.plugin.missingRequirements.length > 0 && (
+						{!f.plugin.unsupportedPlatform && f.plugin.missingRequirements.length > 0 && (
 							<div className="text-amber-400 text-[10px]">
 								{i18nT("addons.panel.missing", { names: f.plugin.missingRequirements.join(", ") }, `Missing: ${f.plugin.missingRequirements.join(", ")}`)}
 							</div>
