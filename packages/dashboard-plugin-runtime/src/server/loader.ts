@@ -33,6 +33,7 @@ import { type ClientLayout, evaluateClientLayout } from "./client-layout.js";
 import { getFileValidatorRegistry } from "./file-validator-registry.js";
 import { fixtureEntryAllowed } from "./fixture-gate.js";
 import { evaluateHostApi } from "./host-api-gate.js";
+import { explainPluginLoadError } from "./load-error-hint.js";
 import { createPluginStatusStore, type PluginStatusStore } from "./plugin-status-store.js";
 import {
   missingFromReport,
@@ -960,7 +961,7 @@ export async function loadServerEntries(deps: ServerLoadDeps): Promise<void> {
       getWsRouteRegistry().teardownPlugin(manifest.id);
       getFileValidatorRegistry().unregisterPlugin(manifest.id);
       unregisterManifestDeclarations(manifest.id);
-      const msg = e instanceof Error ? e.message : String(e);
+      const msg = explainPluginLoadError(e instanceof Error ? e.message : String(e));
       store.setStatus({
         id: manifest.id,
         displayName: manifest.displayName,

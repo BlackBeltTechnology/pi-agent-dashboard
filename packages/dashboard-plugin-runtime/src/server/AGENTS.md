@@ -20,6 +20,7 @@ Files in this directory. One row per source file.
 | `fixture-gate.ts` | `FIXTURE_PLUGINS_ENV` (`PI_DASHBOARD_FIXTURE_PLUGINS`), `fixturePluginsEnabled(env?)` (exactly `"1"`),… → see `fixture-gate.ts.AGENTS.md` |
 | `index.ts` | Server-side barrel for `@blackbelt-technology/dashboard-plugin-runtime/server`. → see `index.ts.AGENTS.md` |
 | `installed-probe.ts` | `createIsPiExtensionInstalled({listGlobal, listLocal, now?, ttlMs?})` — host factory for the… → see `installed-probe.ts.AGENTS.md` |
+| `load-error-hint.ts` | `explainPluginLoadError(msg)` — appends a `pnpm install` / reinstall hint to a bare `Cannot find package|module '@blackbelt-technology/…'` plugin-load failure (unlinked first-party workspace package); other messages unchanged. Used by `loader.ts`. See change: codegraph-project-config-wizard. |
 | `loader.ts` | `discoverPlugins` + `loadServerEntries` (failure-isolated) + `getPluginStatusStore`. → see `loader.ts.AGENTS.md` |
 | `local-scope-detector.ts` | `createLocalScopeDetector({listCwds, listProjectPackageDirs?})` → `{rerun(): boolean}`: project-scope… → see `local-scope-detector.ts.AGENTS.md` |
 | `host-api-gate.ts` | Pure `evaluateHostApi({source, range, hasClientBundle})` → `{status, refuse, warn, reason}`. → see `host-api-gate.ts.AGENTS.md` |

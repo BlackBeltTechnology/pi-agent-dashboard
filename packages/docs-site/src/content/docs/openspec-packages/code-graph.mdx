@@ -23,6 +23,26 @@ If CodeGraph is not installed, nothing breaks: agents simply fall back to their 
 
 4. Once the program is found, return to the folder's Code graph page. It shows how fresh the index is and lets you press **Sync now** for a quick update or **Force reindex** to rebuild it from scratch.
 
+## Choose what the graph contains
+
+A folder without a `codegraph.json` is indexed with CodeGraph's defaults (it already skips files your `.gitignore` ignores). To decide what belongs in the graph, press **Set up** next to the state pill on the folder's Code graph page, or **Reconfigure** when the folder is already configured.
+
+1. Pick a starting point. The wizard proposes **Monorepo**, **Node/TS**, **Python** or **Empty** from files it finds in the folder. A starting point only lists conventional noise folders that actually exist.
+2. Review the per-folder file counts. They are **approximate**: they come from a quick scan and the exact numbers appear after indexing.
+3. Edit the **exclude**, **include** and **deprioritize** lists, then press **Save**. Saving writes `codegraph.json` at the folder root and starts the index.
+
+Things to know about the file:
+
+- It is a normal file in your repository, so you can review and commit it. Keys the wizard does not edit (for example `extensions` or `webRoot`) are kept exactly as they are.
+- If another CodeGraph process (for example an agent's long-running one) owns the index, the save only writes the file and the page tells you to rebuild once that process stops.
+- A new project created with the **project-init** skill (coding profile) gets the file and a first index automatically. If CodeGraph is missing or the dashboard is unreachable the skill just notes it and carries on.
+
+## States you may see
+
+- **Busy** – another process is writing the index. The dashboard waits a short while and the page converges to the normal state; **Retry** stays available.
+- **Owned by another process** – a long-running CodeGraph process holds the index. The page names its process id and checks again about once a minute.
+- **Index failed** – shows the cause (for example the last lines CodeGraph printed). A damaged index is rebuilt automatically once; if that fails the previous files are restored and the failure stays visible until a later build succeeds.
+
 ## Good to know
 
 - The settings page lists the places the dashboard searches, in order, and highlights where it stopped. One program serves every folder on the machine.

@@ -287,6 +287,27 @@ describe("import map on every HTML path", () => {
     // Real assets are still served statically.
     expect((await rawGetWith(port, "/assets/index-abc.js", {})).status).toBe(200);
   });
+
+  it("stale-chunk: hashed /assets/* is immutable-cached; a missing one is a real 404, never the SPA shell", async () => {
+    const port = prodServer.httpPort()!;
+    const hit = await rawGetWith(port, "/assets/index-abc.js", {});
+    expect(hit.status).toBe(200);
+    expect(hit.headers["cache-control"]).toBe("public, max-age=31536000, immutable");
+    const miss = await rawGetWith(port, "/assets/gone-0123.js", {});
+    expect(miss.status).toBe(404);
+    expect(miss.headers["content-type"]).toContain("text/plain");
+    expect(miss.headers["cache-control"]).toBe("no-store");
+    expect(miss.body).not.toContain("<html");
+    expect(mapBlocks(miss.body)).toHaveLength(0);
+    // An encoded spelling of the same path is canonicalised first (like the /api guard), never the shell.
+    const encoded = await rawGetWith(port, "/%61ssets/gone-0123.js", {});
+    expect(encoded.status).toBe(404);
+    expect(encoded.body).not.toContain("<html");
+    // The HTML shell is unaffected.
+    const spa = await rawGetWith(port, "/session/x", {});
+    expect(spa.status).toBe(200);
+    expect(spa.headers["cache-control"]).toBe(NO_STORE);
+  });
 });
 
 /** True when none of the dev-probe ports answers (a real Vite on this machine would defeat the "Vite down" cases). */
@@ -323,6 +344,20 @@ describe("dev mode keeps Vite in front of the HTML (E74)", () => {
         expect(res.body, p).toContain("fixture-page");
         expect(mapBlocks(res.body), p).toHaveLength(1);
       }
+    } finally {
+      await devServer.stop();
+    }
+  });
+
+  it("stale-chunk, Vite down: a missing /assets/* is a real 404, not the production HTML", async (ctx) => {
+    if (!(await vitePortsFree())) return ctx.skip();
+    const devServer = await createServer({ ...serverConfig, dev: true });
+    await devServer.start();
+    try {
+      const res = await rawGetWith(devServer.httpPort()!, "/assets/gone-0123.js", {});
+      expect(res.status).toBe(404);
+      expect(res.headers["content-type"]).toContain("text/plain");
+      expect(res.body).not.toContain("<html");
     } finally {
       await devServer.stop();
     }

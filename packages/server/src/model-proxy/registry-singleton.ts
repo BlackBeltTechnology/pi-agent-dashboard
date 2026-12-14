@@ -29,6 +29,7 @@ import {
   getServerModelRuntime,
   type ServerModelRuntime,
 } from "./server-model-runtime.js";
+import { type SettledModelWindow, setSettledModelWindows } from "./settled-model-windows.js";
 
 let cachedRegistry: InternalRegistry | null = null;
 let cachedRuntime: ServerModelRuntime | null = null;
@@ -115,6 +116,82 @@ let initSettled: Promise<void> | null = null;
 let refreshRun: Promise<void> | null = null;
 let refreshQueued: Promise<void> | null = null;
 
+// ── Settle hook + settled snapshot (the store lives in `settled-model-windows.ts`) ──
+// `getModelRegistry()` resolves before custom-provider discovery finishes, so a model's window read
+// from it can be partial. `registryIdle()` is the settled point; the snapshot is taken only
+// there, so no partial view is ever published. See change: authoritative-context-window (D4).
+
+/** Bumped by dispose: a settle that finishes after it is dropped. */
+let settleGeneration = 0;
+let settleInFlight = false;
+let settleDirty = false;
+const settleListeners = new Set<() => void>();
+
+/**
+ * Run `cb` every time the registry settles (build, refresh or reconcile finished, discovery done),
+ * after the snapshot was refreshed. Returns an unsubscribe. Listeners are cleared on dispose.
+ */
+export function onRegistrySettled(cb: () => void): () => void {
+  settleListeners.add(cb);
+  return () => {
+    settleListeners.delete(cb);
+  };
+}
+
+function takeSettledSnapshot(registry: InternalRegistry): Map<string, SettledModelWindow> {
+  const out = new Map<string, SettledModelWindow>();
+  for (const m of registry.getAll()) {
+    if (typeof m?.provider !== "string" || typeof m?.id !== "string") continue;
+    if (typeof m.contextWindow !== "number") continue;
+    out.set(`${m.provider}/${m.id}`, { contextWindow: m.contextWindow, defaulted: m.contextWindowDefaulted === true });
+  }
+  return out;
+}
+
+/** Publish the snapshot and tell the listeners (each guarded: one failing listener never blocks the rest). */
+function publishSettled(registry: InternalRegistry): void {
+  setSettledModelWindows(takeSettledSnapshot(registry));
+  for (const cb of [...settleListeners]) {
+    try {
+      cb();
+    } catch (err) {
+      console.warn(`[model-proxy] registry settle listener failed: ${(err as Error)?.message ?? err}`);
+    }
+  }
+}
+
+/** Wait for idle (again while a request arrived meanwhile), then publish unless disposed. Never rejects. */
+async function runSettle(gen: number): Promise<void> {
+  try {
+    do {
+      settleDirty = false;
+      await registryIdle();
+    } while (settleDirty && gen === settleGeneration);
+    if (gen === settleGeneration && cachedRegistry) publishSettled(cachedRegistry);
+  } catch {
+    // build failed: nothing settled; a later refresh retries.
+  }
+}
+
+/** Coalesced: one wait in flight; a request during it makes it wait for idle once more. */
+function scheduleSettle(): void {
+  if (settleInFlight) {
+    settleDirty = true;
+    return;
+  }
+  settleInFlight = true;
+  const gen = settleGeneration;
+  void runSettle(gen).then(() => {
+    if (gen !== settleGeneration) return;
+    settleInFlight = false;
+    // A refresh requested from inside a listener arrived after the last idle wait.
+    if (settleDirty) {
+      settleDirty = false;
+      scheduleSettle();
+    }
+  });
+}
+
 export function getModelRegistry(): Promise<InternalRegistry> {
   if (cachedRegistry) return Promise.resolve(cachedRegistry);
   pendingRegistry ??= initModelRegistry().finally(() => {
@@ -158,6 +235,7 @@ async function initModelRegistry(): Promise<InternalRegistry> {
       );
     await blocksReady;
     lastError = null;
+    scheduleSettle();
     return cachedRegistry;
   } catch (err) {
     lastError = (err as Error).message;
@@ -174,13 +252,18 @@ async function initModelRegistry(): Promise<InternalRegistry> {
 export function refreshModelRegistry(): Promise<void> {
   const registry = cachedRegistry;
   if (!registry) return Promise.resolve();
-  if (!refreshRun) return startRefreshRun(registry);
+  if (!refreshRun) {
+    const run = startRefreshRun(registry);
+    scheduleSettle();
+    return run;
+  }
   refreshQueued ??= refreshRun
     .catch(() => {})
     .then(() => {
       refreshQueued = null;
       return startRefreshRun(cachedRegistry ?? registry);
     });
+  scheduleSettle();
   return refreshQueued;
 }
 
@@ -219,6 +302,7 @@ export function setPackageProviderSource(src: PackageProviderSource | null): voi
 /** Build the registry if needed, then reconcile package registrations onto the runtime. */
 export async function reconcilePackageProviders(): Promise<void> {
   (await getModelRegistry()).reconcilePackages();
+  scheduleSettle();
 }
 
 /** Per-name package apply outcome of the current registry; `[]` when it is not built. */
@@ -242,6 +326,11 @@ export async function getBuiltinProviderIds(): Promise<ReadonlySet<string>> {
 }
 
 export function disposeModelRegistry(): void {
+  settleGeneration++;
+  settleInFlight = false;
+  settleDirty = false;
+  setSettledModelWindows(null);
+  settleListeners.clear();
   cachedRegistry = null;
   pendingRegistry = null;
   cachedRuntime = null;

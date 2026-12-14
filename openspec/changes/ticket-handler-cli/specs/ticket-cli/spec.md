@@ -470,11 +470,19 @@ A `--theme` that is no `comment_themes` theme SHALL fail with `unknown-value` an
 
 ### Requirement: Reparenting
 
-`tix edit KEY --parent <K>` SHALL write the `parent`/`child` `link` / `unlink` events on the child, the old parent and the new parent, and re-derive `parent`; `--parent ""` SHALL unlink them. No `edit` event SHALL list `parent`. A self-parent or a cycle SHALL fail with `usage`.
+`tix edit KEY --parent <K>` SHALL write the `parent`/`child` `link` / `unlink` events on the child, the old parent and the new parent, and re-derive `parent`; `--parent ""` SHALL unlink them. No `edit` event SHALL list `parent`. A self-parent, `K` already `KEY`'s parent, or a cycle SHALL fail with `usage`. Cycle check: follow `K`'s `parent` one ticket at a time; reaching `KEY` is a cycle; a revisit, missing folder or no local parent ends it. A `tix` rule only.
 
 #### Scenario: Parent cycle rejected
 - **WHEN** `T-2` has parent `T-1` and `tix edit T-1 --parent T-2` runs
 - **THEN** it SHALL fail with `usage` and write nothing
+
+#### Scenario: Same parent rejected
+- **WHEN** `T-2` has parent `T-1` and `tix edit T-2 --parent T-1` runs
+- **THEN** it SHALL fail with `usage` and write nothing
+
+#### Scenario: Existing cycle elsewhere
+- **WHEN** a merge left `T-7` and `T-8` parents of each other and `tix edit T-1 --parent T-7` runs
+- **THEN** the walk SHALL stop at the revisit and the command SHALL succeed
 
 #### Scenario: Clear the parent
 - **WHEN** `tix edit T-2 --parent ""` runs and `T-2` has parent `T-1`

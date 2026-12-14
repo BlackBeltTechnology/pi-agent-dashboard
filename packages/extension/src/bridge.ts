@@ -1892,7 +1892,7 @@ function initBridge(pi: ExtensionAPI) {
     return {
       pi, connection: inst.connection, sessionId: inst.sessionId, attachedChange: inst.attachedChange,
       cachedCtx: inst.cachedCtx, cachedModelRegistry: inst.cachedModelRegistry, cachedHasUI: inst.cachedHasUI,
-      lastModel: inst.lastModel, lastThinkingLevel: inst.lastThinkingLevel,
+      lastModel: inst.lastModel, lastContextWindow: inst.lastContextWindow, lastThinkingLevel: inst.lastThinkingLevel,
       lastSessionFile: inst.lastSessionFile, lastSessionDir: inst.lastSessionDir, lastFirstMessage: inst.lastFirstMessage,
       lastGitBranch, lastGitPrJson, lastSessionName: inst.lastSessionName,
       lastGitWorktreeJson,
@@ -1917,6 +1917,7 @@ function initBridge(pi: ExtensionAPI) {
     inst.cachedModelRegistry = bc.cachedModelRegistry;
     inst.cachedHasUI = bc.cachedHasUI;
     inst.lastModel = bc.lastModel;
+    inst.lastContextWindow = bc.lastContextWindow;
     inst.lastThinkingLevel = bc.lastThinkingLevel;
     inst.lastSessionFile = bc.lastSessionFile;
     inst.lastSessionDir = bc.lastSessionDir;

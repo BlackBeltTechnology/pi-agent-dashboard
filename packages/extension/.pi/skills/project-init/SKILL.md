@@ -227,6 +227,16 @@ Then name, last, the separate opt-in question of Step 4c — NOT a file write:
   dashboard operator approves line by line (via the `project-access` skill). Writes
   nothing itself; declining, a refusal or no answer never fails the init.
 
+When the chosen profile is `coding` AND the Step 6c gates hold (interactive run,
+placement applies), ALSO name, as the very last item — NOT a file write you ask
+about — the CodeGraph step of Step 6c: writes `./codegraph.json` from the preset
+the dashboard resolves for this folder (`PUT /api/codegraph/config`, never
+overwriting an existing file), then starts the folder's index job
+(`POST /api/codegraph/init`). This is listed for transparency only: there is no
+separate question for it, and confirming this preview is the confirmation. Omit
+it for any other profile, in gap-fill (unattended) mode, and when the placement
+skips it.
+
 **Idempotency:** before writing, check whether `./AGENTS.md` or
 `./.pi/settings.json` already exist. If they do, ask before overwriting — never
 clobber silently.
@@ -450,6 +460,72 @@ package is not installed (the `setup-openspec-pipeline` skill is not listed), re
 that as a note — point at installing
 `@blackbelt-technology/pi-dashboard-openspec-pipeline` — and do NOT fail the
 scaffold.
+
+## Step 6c — Configure and index CodeGraph (coding profile only; no question)
+
+Runs after Step 6b, once the scaffold is written. It writes the project's
+`./codegraph.json` from the preset the dashboard resolves and starts the folder's
+index job, through the dashboard's codegraph routes (this skill cannot import the
+driver). It adds **no question**: the Step 3c preview that listed it was the
+confirmation. Run it only when ALL of these hold:
+
+1. the selected profile is `coding` (for any other profile no `codegraph.json` is written and no index job is started);
+2. the run is interactive — never run in gap-fill (unattended) mode;
+3. the placement below applies.
+
+**Placement** — the same probes as Step 3b's git placement (fail closed): inside a
+git repository means `git -C "$TARGET" rev-parse --is-inside-work-tree` succeeds.
+
+| target | probe | verdict |
+|---|---|---|
+| repository root | `realpath "$(git -C "$TARGET" rev-parse --show-toplevel)"` equals `realpath "$TARGET"`, and `--git-dir` equals `--git-common-dir` (after `realpath`) | applies |
+| non-git directory | `--is-inside-work-tree` fails | applies |
+| repository subdirectory | `--show-toplevel` differs from `$TARGET` | skip |
+| linked worktree | `--git-dir` and `--git-common-dir` differ after `realpath` | skip |
+
+A skip (including placement that cannot be determined, e.g. git < 2.31 lacking
+`--path-format=absolute`) is skipped with a note naming the reason and pointing at
+the Code graph panel, where the same setup is available later. Never ask.
+
+**Calls.** Use `pi-dashboard api` with `--port` and URL-encode `TARGET` into
+`?cwd=` on **every** call (the codegraph routes take the folder only in the query;
+the JSON body carries data only). `PORT` is `port` from
+`~/.pi/dashboard/config.json` (default `8000`):
+
+```bash
+CWD_ENC=$(node -e 'console.log(encodeURIComponent(process.argv[1]))' "$TARGET")
+pi-dashboard api GET "/api/codegraph/config/preset?cwd=$CWD_ENC" --port "${PORT:-8000}"
+pi-dashboard api PUT "/api/codegraph/config?cwd=$CWD_ENC" --port "${PORT:-8000}" --data '<the preset JSON returned by the GET, unchanged>'
+pi-dashboard api POST "/api/codegraph/init?cwd=$CWD_ENC" --port "${PORT:-8000}"
+```
+
+1. `GET …/config/preset` resolves the preset from marker files (Monorepo, Node/TS, Python or empty).
+2. `PUT …/config` writes `codegraph.json` from it **without `overwrite`** — PUT writes the file only and never starts a job. This skill never sends `overwrite` and never overwrites an existing `codegraph.json`; it also never writes `codegraph.json` itself.
+3. Then `POST …/init` starts the folder's existing `init` job (the dashboard picks `init` or `index` from the folder's status). Init reports the job started, not completed; the Code graph panel shows progress and any failure.
+
+**Outcomes — each is a note in the summary; none fails the scaffold:**
+
+| outcome | what happens |
+|---|---|
+| binary missing (the `codegraph` binary does not resolve; `POST …/init` answers 409 `binary-unavailable`) | note it; the Code graph panel keeps its install blocker and the retry becomes available after installation |
+| dashboard unreachable (no response, connection refused, or the `pi-dashboard` CLI missing) | skip the whole step with a note that the Code graph panel can configure it later |
+| plugin disabled (the codegraph routes answer 404) | note it; enabling the codegraph plugin and using the Code graph panel configures it later |
+| 403 (`cwd-not-allowed`, the folder is not admitted) | note it; the scaffold stands |
+| 409 `exists` (from PUT: `codegraph.json` already exists) | note it; the file is kept unchanged and the step still starts the `init` job with `POST …/init` |
+
+Any other non-2xx answer or a failing index job is reported as a note too — show
+the error, finish the init, and do NOT error the scaffold: it is already written.
+
+**Admission for a freshly created directory.** The codegraph routes admit a `cwd`
+that is in the dashboard's known-folder set (session cwds ∪ pinned dirs; a linked
+worktree is admitted through its main checkout). This skill runs as a session whose
+**session cwd is `TARGET`**, so a directory created just before `project-init` is
+already known and is admitted; the 403 row only occurs when the session is not
+connected to the dashboard.
+
+**Idempotent re-run:** an existing `codegraph.json` is never overwritten (the 409
+row); the index job is simply started again and `init` is a no-op rebuild safe to
+repeat.
 
 ## Step 7 — Done
 

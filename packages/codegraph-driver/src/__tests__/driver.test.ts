@@ -194,13 +194,14 @@ describe.skipIf(!posix)("stale writer lock (E15, task 2.11)", () => {
     const cwd = tmp();
     expect(inspectLock(cwd)).toEqual({ state: "none" });
     writeLock(cwd, 4242);
-    expect(inspectLock(cwd, () => false)).toEqual({ state: "stale", pid: 4242 });
-    expect(inspectLock(cwd, () => true)).toEqual({ state: "live", pid: 4242 });
+    expect(inspectLock(cwd, () => false)).toEqual({ state: "stale", pid: 4242, files: ["codegraph.lock"] });
+    expect(inspectLock(cwd, () => true)).toEqual({ state: "live", pid: 4242, holder: "short-lived", file: "codegraph.lock" });
   });
 
   it("a writer that hits a lock left by a dead pid unlocks and retries once, then succeeds", async () => {
     const { driver, cwd, calls } = setup({ failUntilUnlocked: true });
     writeLock(cwd, 99999999); // surely dead
+    writeFileSync(path.join(cwd, ".codegraph", "codegraph.db"), "x"); // an initialized folder: `unlock` is allowed only then
     expect((await driver.sync(cwd)).kind).toBe("ok");
     expect(calls().map((c) => c.args[0])).toEqual(["sync", "unlock", "sync"]);
   });

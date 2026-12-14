@@ -10,34 +10,26 @@
  * A11y: the claim renders its own exit (`flush` dialogs suppress the built-in ✕); real buttons and a real link; the
  * settled word + job errors are `aria-live` / `role=alert`; every state is a word, never colour alone.
  *
- * See change: add-codegraph-code-plane (tasks 5.4, 6.5; ui-plan surface 1).
+ * `busy` / `owned` (another CodeGraph process holds the index) read as a worded notice with Retry; a recorded failure shows
+ * its operation, code and stderr tail; "Set up" / "Reconfigure" opens the config wizard (also via `?setup=1`).
+ *
+ * See change: add-codegraph-code-plane (tasks 5.4, 6.5; ui-plan surface 1); codegraph-project-config-wizard (tasks 3.2, 3.4).
  */
 import { SafeLink, useT } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { mdiArrowLeft } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import type React from "react";
-import { useLocation } from "wouter";
-import type { CodegraphBinaryState, CodegraphIndexSummary, CodegraphStatus } from "../shared/codegraph-plugin-types.js";
-import { CODEGRAPH_SETTINGS_PATH } from "./codegraph-api.js";
-import { deriveRowState, type RowState } from "./row-state.js";
+import { useEffect, useRef, useState } from "react";
+import { useLocation, useSearch } from "wouter";
+import type { CodegraphBinaryState, CodegraphConfigSaveResponse, CodegraphIndexSummary, CodegraphJobKind, CodegraphLockHolder, CodegraphStatus } from "../shared/codegraph-plugin-types.js";
+import { CodegraphConfigWizard } from "./CodegraphConfigWizard.js";
+import { CODEGRAPH_SETTINGS_PATH, codegraphFolderUrl } from "./codegraph-api.js";
+import { BTN, BTN_PRIMARY, PILL, SEC, SEC_H, TONE } from "./codegraph-ui.js";
+import { actionFor, deriveRowState, type RowState } from "./row-state.js";
 import { useCodegraphBinary } from "./useCodegraphBinary.js";
 import { useCodegraphStats } from "./useCodegraphStats.js";
 
 type T = ReturnType<typeof useT>;
-
-const BTN =
-  "focus-ring inline-flex items-center gap-1.5 rounded-md border px-3 h-8 text-xs font-medium border-[var(--border-secondary)] bg-[var(--bg-tertiary)] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer";
-const BTN_PRIMARY = "focus-ring inline-flex items-center gap-1.5 rounded-md border px-3 h-8 text-xs font-medium tint-action-blue disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer";
-const PILL = "inline-flex items-center gap-1 rounded-full border px-2 py-px text-[11px] font-semibold whitespace-nowrap";
-const TONE = {
-  ok: "border-[var(--severity-success-border)] bg-[var(--severity-success-bg)] text-[var(--severity-success-fg)]",
-  warn: "border-[var(--severity-warning-border)] bg-[var(--severity-warning-bg)] text-[var(--severity-warning-fg)]",
-  info: "border-[var(--severity-info-border)] bg-[var(--severity-info-bg)] text-[var(--severity-info-fg)]",
-  neutral: "border-[var(--severity-neutral-border)] bg-[var(--severity-neutral-bg)] text-[var(--severity-neutral-fg)]",
-} as const;
-
-const SEC = "px-4 py-3 border-b border-[var(--border-subtle)]";
-const SEC_H = "text-[11px] font-semibold uppercase tracking-wide text-[var(--text-secondary)] mb-2";
 
 function Shell({ cwd, onBack, children }: { cwd: string; onBack: () => void; children: React.ReactNode }): React.ReactElement {
   const t = useT();
@@ -81,6 +73,8 @@ function freshnessPill(state: RowState, t: T): React.ReactElement {
     stale: [t("freshStale", undefined, "stale"), "warn"],
     "not-indexed": [t("freshNotIndexed", undefined, "not indexed"), "warn"],
     indexing: [t("freshBuilding", undefined, "building"), "info"],
+    busy: [t("freshBusy", undefined, "busy"), "info"],
+    owned: [t("freshOwned", undefined, "owned elsewhere"), "info"],
     error: [t("freshFailed", undefined, "index failed"), "warn"],
   };
   const hit = map[state];
@@ -123,6 +117,10 @@ function settledWord(state: RowState, index: CodegraphIndexSummary | null, t: T)
       return t("settledNoIndex", undefined, "no index in this worktree");
     case "indexing":
       return t("settledWorking", undefined, "working…");
+    case "busy":
+      return t("settledBusy", undefined, "waiting for another process");
+    case "owned":
+      return t("settledOwned", undefined, "owned by another process");
     case "denied":
       return t("labelNotAllowedShort", undefined, "not allowed");
     case "error":
@@ -144,7 +142,8 @@ const PRIMARY_ACTION: Partial<Record<RowState, FooterFlags["primary"]>> = { "not
 
 /** Which folder actions are offered/enabled. Blocked (no binary) keeps them visible but disabled. */
 function footerFlags(state: RowState, index: CodegraphIndexSummary | null, busy: boolean): FooterFlags {
-  const open = state !== "not-installed" && !busy;
+  // busy/owned: another process holds the index, so only Retry (offered separately) is live.
+  const open = state !== "not-installed" && state !== "busy" && state !== "owned" && !busy;
   const initialized = index?.initialized === true;
   const failedBeforeIndex = state === "error" && !initialized;
   const failedAfterIndex = state === "error" && initialized;
@@ -208,7 +207,20 @@ function Blocker({ t }: { t: T }): React.ReactElement {
   );
 }
 
-function IndexSection({ state, index, t }: { state: RowState; index: CodegraphIndexSummary | null; t: T }): React.ReactElement {
+/** The worded detail of a folder another process holds (never colour alone; `role=status` so the change is announced). */
+function LockNotice({ state, holder, t }: { state: RowState; holder: CodegraphLockHolder | undefined; t: T }): React.ReactElement | null {
+  if (state !== "busy" && state !== "owned") return null;
+  const pid = holder?.pid ?? "?";
+  return (
+    <p role="status" className="m-0 mb-2 text-xs text-[var(--text-secondary)]" data-testid="codegraph-lock-notice">
+      {state === "busy"
+        ? t("busyNote", { pid }, `Another CodeGraph process (pid ${pid}) is writing this index. Waiting for it to finish.`)
+        : t("ownedNote", { pid }, `Another CodeGraph process (pid ${pid}) owns this index. A rebuild must wait until it stops.`)}
+    </p>
+  );
+}
+
+function IndexSection({ state, index, holder, t }: { state: RowState; index: CodegraphIndexSummary | null; holder: CodegraphLockHolder | undefined; t: T }): React.ReactElement {
   const files = index?.fileCount ?? 0;
   const symbols = index?.nodeCount ?? 0;
   let body: React.ReactElement;
@@ -234,8 +246,20 @@ function IndexSection({ state, index, t }: { state: RowState; index: CodegraphIn
   return (
     <div className={SEC} data-testid="codegraph-index-section">
       <div className={SEC_H}>{t("sectionIndex", undefined, "Index · this worktree")}</div>
+      <LockNotice state={state} holder={holder} t={t} />
       {body}
     </div>
+  );
+}
+
+/** The recorded cause of a failed build (any process): operation, code, exit code and the stderr tail. */
+function FailureDetail({ failure, t }: { failure: NonNullable<CodegraphStatus["lastFailure"]>; t: T }): React.ReactElement {
+  const head = [failure.op, failure.code, failure.exitCode != null ? t("failureExit", { code: failure.exitCode }, `exit ${failure.exitCode}`) : null].filter(Boolean).join(" · ");
+  return (
+    <span className="block mt-1 text-[11px] text-[var(--text-secondary)]" data-testid="codegraph-last-failure">
+      <span className="block font-mono">{head}</span>
+      {failure.stderr || failure.reason ? <span className="block mt-0.5 font-mono whitespace-pre-wrap break-words">{(failure.stderr ?? failure.reason ?? "").slice(-600)}</span> : null}
+    </span>
   );
 }
 
@@ -261,15 +285,102 @@ function Guidance({ t }: { t: T }): React.ReactElement {
 function errorMessage(i: { actionError: string | null; state: RowState; status: CodegraphStatus | null; error: string | null }, t: T): string | null {
   if (i.actionError) return t("errActionFailed", { code: i.actionError }, `Could not start: ${i.actionError}`);
   if (i.state !== "error") return null;
-  const code = i.status?.lastError ?? i.status?.indexError ?? i.error ?? "unknown";
+  const code = i.status?.lastFailure?.code ?? i.status?.lastError ?? i.status?.indexError ?? i.error ?? "unknown";
   return t("errJobFailed", { code }, `Last run failed: ${code}`);
+}
+
+interface FooterProps {
+  state: RowState;
+  status: CodegraphStatus | null;
+  flags: FooterFlags;
+  blocked: boolean;
+  acting: boolean;
+  wizardAllowed: boolean;
+  trigger: React.RefObject<HTMLButtonElement | null>;
+  onSetup: () => void;
+  run: (kind: CodegraphJobKind) => void;
+  t: T;
+}
+
+/** The folder's own actions (disabled, not removed, when blocked), Retry while another process holds the index, the wizard trigger and a settled word. */
+function Footer({ state, status, flags, blocked, acting, wizardAllowed, trigger, onSetup, run, t }: FooterProps): React.ReactElement {
+  const retry = state === "busy" || state === "owned" ? actionFor(state, status) : null;
+  return (
+    <div className="mt-auto px-4 py-3 bg-[var(--bg-secondary)] flex flex-wrap items-center gap-2">
+      {flags.showInit ? (
+        <button type="button" className={BTN_PRIMARY} data-testid="codegraph-init" disabled={!flags.initEnabled} onClick={() => run("init")}>
+          {state === "indexing" ? t("initializing", undefined, "Initializing…") : t("actionInitialize", undefined, "Initialize index")}
+        </button>
+      ) : (
+        <button type="button" className={flags.primary === "sync" ? BTN_PRIMARY : BTN} data-testid="codegraph-sync-now" disabled={!flags.syncEnabled} onClick={() => run("sync")}>
+          {t("actionSyncNow", undefined, "Sync now")}
+        </button>
+      )}
+      <button type="button" className={flags.primary === "index" ? BTN_PRIMARY : BTN} data-testid="codegraph-reindex-now" disabled={!flags.reindexEnabled} onClick={() => run("index")}>
+        {t("actionForceReindex", undefined, "Force reindex")}
+      </button>
+      {retry?.kind === "job" && (
+        <button type="button" className={BTN_PRIMARY} data-testid="codegraph-retry" disabled={acting} onClick={() => run(retry.job)}>
+          {t("actionRetry", undefined, "Retry")}
+        </button>
+      )}
+      {wizardAllowed && (
+        <button type="button" ref={trigger} className={BTN} data-testid="codegraph-setup-open" onClick={onSetup}>
+          {status?.hasConfig ? t("actionReconfigure", undefined, "Reconfigure") : t("actionSetUp", undefined, "Set up")}
+        </button>
+      )}
+      {blocked && <span className="text-[11px] text-[var(--text-secondary)]">{t("noBinaryFooter", undefined, "no binary on this host — install it in Settings")}</span>}
+      <span className="ml-auto text-xs text-[var(--text-secondary)]" aria-live="polite" data-testid="codegraph-settled">
+        {settledWord(state, status?.index ?? null, t)}
+      </span>
+    </div>
+  );
+}
+
+/** Wizard open/close state: opens from `?setup=1` (the row's hint) or the footer button; closing drops the param and refocuses the trigger. */
+function useSetupWizard(cwd: string, refetch: () => void) {
+  const [, navigate] = useLocation();
+  const setupRequested = new URLSearchParams(useSearch()).get("setup") === "1";
+  const [open, setOpen] = useState(setupRequested);
+  const [saved, setSaved] = useState<CodegraphConfigSaveResponse | null>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (setupRequested) setOpen(true);
+  }, [setupRequested]);
+  useEffect(() => {
+    if (wasOpen.current && !open) trigger.current?.focus();
+    wasOpen.current = open;
+  }, [open]);
+  const close = (): void => {
+    setOpen(false);
+    if (setupRequested) navigate(codegraphFolderUrl(cwd), { replace: true });
+  };
+  return {
+    open,
+    saved,
+    trigger,
+    show: (): void => {
+      setSaved(null);
+      setOpen(true);
+    },
+    close,
+    // Only a long-lived owner leaves something to tell the user (no job started); otherwise the row state is the feedback.
+    onSaved: (result: CodegraphConfigSaveResponse): void => {
+      setSaved(result.rebuildMustWait ? result : null);
+      close();
+      refetch();
+    },
+  };
 }
 
 export function CodegraphFolderPanel({ cwd, onBack }: { cwd: string; onBack: () => void }): React.ReactElement {
   const t = useT();
   const bin = useCodegraphBinary();
-  const { status, loading, error, denied, acting, actionError, run } = useCodegraphStats(cwd);
+  const { status, loading, error, denied, acting, actionError, run, refetch } = useCodegraphStats(cwd);
   const state = deriveRowState({ binary: bin.binary, binaryError: bin.error, status, denied, statusError: error });
+
+  const wiz = useSetupWizard(cwd, refetch);
 
   if (loading && !status && !bin.binary) {
     return (
@@ -285,38 +396,38 @@ export function CodegraphFolderPanel({ cwd, onBack }: { cwd: string; onBack: () 
   const index = status?.index ?? null;
   const flags = footerFlags(state, index, state === "indexing" || acting);
   const errorText = blocked ? null : errorMessage({ actionError, state, status, error }, t);
+  // The wizard is offered only for a folder-axis state: never without a binary (the blocker stays the only content).
+  const wizardAllowed = state !== "denied" && state !== "not-installed" && state !== "loading" && state !== "missing";
+
+  if (wiz.open && wizardAllowed) {
+    return (
+      <Shell cwd={cwd} onBack={onBack}>
+        <StatusStrip bin={bin.binary} state={state} index={index} t={t} />
+        <BinaryLine bin={bin.binary} t={t} />
+        <CodegraphConfigWizard cwd={cwd} onClose={wiz.close} onSaved={wiz.onSaved} />
+      </Shell>
+    );
+  }
 
   return (
     <Shell cwd={cwd} onBack={onBack}>
       <StatusStrip bin={bin.binary} state={state} index={index} t={t} />
       <BinaryLine bin={bin.binary} t={t} />
-      {blocked ? <Blocker t={t} /> : <IndexSection state={state} index={index} t={t} />}
+      {wiz.saved && (
+        <div role="status" className="px-4 py-2 text-xs border-b border-[var(--border-subtle)] text-[var(--text-primary)]" data-testid="codegraph-config-saved">
+          {t("savedMustWait", { pid: wiz.saved.lockHolder?.pid ?? "?" }, `codegraph.json saved. The index was not rebuilt: another CodeGraph process (pid ${wiz.saved.lockHolder?.pid ?? "?"}) owns it. Rebuild after it stops.`)}
+        </div>
+      )}
+      {blocked ? <Blocker t={t} /> : <IndexSection state={state} index={index} holder={status?.lockHolder} t={t} />}
       {errorText && (
         <div role="alert" className="px-4 py-2 text-xs border-b border-[var(--border-subtle)] text-[var(--severity-error-fg)]" data-testid="codegraph-error">
           {errorText}
+          {status?.lastFailure ? <FailureDetail failure={status.lastFailure} t={t} /> : null}
           {status?.lastErrorDetail ? <span className="block mt-1 font-mono text-[11px] text-[var(--text-secondary)]">{status.lastErrorDetail}</span> : null}
         </div>
       )}
       <Guidance t={t} />
-      {/* Footer: the folder's own actions (disabled, not removed, when blocked) + a settled word. */}
-      <div className="mt-auto px-4 py-3 bg-[var(--bg-secondary)] flex flex-wrap items-center gap-2">
-        {flags.showInit ? (
-          <button type="button" className={BTN_PRIMARY} data-testid="codegraph-init" disabled={!flags.initEnabled} onClick={() => run("init")}>
-            {state === "indexing" ? t("initializing", undefined, "Initializing…") : t("actionInitialize", undefined, "Initialize index")}
-          </button>
-        ) : (
-          <button type="button" className={flags.primary === "sync" ? BTN_PRIMARY : BTN} data-testid="codegraph-sync-now" disabled={!flags.syncEnabled} onClick={() => run("sync")}>
-            {t("actionSyncNow", undefined, "Sync now")}
-          </button>
-        )}
-        <button type="button" className={flags.primary === "index" ? BTN_PRIMARY : BTN} data-testid="codegraph-reindex-now" disabled={!flags.reindexEnabled} onClick={() => run("index")}>
-          {t("actionForceReindex", undefined, "Force reindex")}
-        </button>
-        {blocked && <span className="text-[11px] text-[var(--text-secondary)]">{t("noBinaryFooter", undefined, "no binary on this host — install it in Settings")}</span>}
-        <span className="ml-auto text-xs text-[var(--text-secondary)]" aria-live="polite" data-testid="codegraph-settled">
-          {settledWord(state, index, t)}
-        </span>
-      </div>
+      <Footer state={state} status={status} flags={flags} blocked={blocked} acting={acting} wizardAllowed={wizardAllowed} trigger={wiz.trigger} onSetup={wiz.show} run={run} t={t} />
     </Shell>
   );
 }

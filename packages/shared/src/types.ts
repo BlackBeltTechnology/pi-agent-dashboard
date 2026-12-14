@@ -450,6 +450,10 @@ export interface DashboardSession {
   processDrawerCollapsed?: boolean;
   contextTokens?: number | null;
   contextWindow?: number;
+  /** Which tier produced `contextWindow` (bridge/live > registry > heuristic). */
+  contextWindowSource?: "bridge" | "registry" | "heuristic";
+  /** The model `contextWindow` applies to; a different current model makes it stale. */
+  contextWindowModel?: string;
   sessionFile?: string;
   sessionDir?: string;
   hidden?: boolean;

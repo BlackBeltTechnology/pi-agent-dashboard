@@ -3,6 +3,7 @@
  * Used to populate session card data after server restart.
  */
 import { readFileSync, existsSync } from "node:fs";
+import { inferContextWindow } from "@blackbelt-technology/pi-dashboard-shared/context-window-heuristic.js";
 import { addUsageTotals, entryUsage, usageToTotals } from "@blackbelt-technology/pi-dashboard-shared/usage-totals.js";
 
 export interface SessionStats {
@@ -81,16 +82,4 @@ export function extractSessionStats(filePath: string): SessionStats | null {
   } catch {
     return null;
   }
-}
-
-/** Infer context window size from model string (provider/id format) */
-function inferContextWindow(model: string): number {
-  const id = model.toLowerCase();
-  if (id.includes("claude")) return 200_000;
-  if (id.includes("gpt-4o")) return 128_000;
-  if (id.includes("gpt-4")) return 128_000;
-  if (id.includes("o1") || id.includes("o3") || id.includes("o4")) return 200_000;
-  if (id.includes("gemini")) return 1_000_000;
-  if (id.includes("deepseek")) return 128_000;
-  return 200_000;
 }
