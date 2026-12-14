@@ -154,7 +154,7 @@ Marker order, first match wins:
   - Bound expired → `busy` (`code: busy`, holder pid). Records `busy-timeout`. Not a failure. Not latched.
 - Live long-lived holder → immediate `busy` (`holder: long-lived`). No wait. Row: `owned by another CodeGraph process (pid N)`.
 - Foreground (`reconcile`, explore `sync`): one attempt. Never waits. Serves existing index.
-- Init choice: `init <cwd> --yes` when folder's own status project path = folder. Else `index`. (`status` walks up to ancestor; `index` does not.)
+- Init choice: folder's own index initialized (status project path = folder) → `index`. Else → `init <cwd> --yes`. (`status` walks up to ancestor; bare `index` fails on uninitialized folder.)
 
 ## Self-heal
 
