@@ -70,6 +70,32 @@ export interface BrowserHostConsentRow {
 
 export type Unsubscribe = () => void;
 
+/** Profile id under which an Electron operator host offers its embedded browser. */
+export const EMBEDDED_BROWSER_PROFILE = "electron-embedded";
+
+/** Controls on the Electron embedded browser (change: add-electron-local-agent-browser). */
+export type BrowserHostEmbeddedAction = "popOut" | "dock";
+/** A rectangle in the main window's CSS pixels, from `getBoundingClientRect`. */
+export interface BrowserHostRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+export interface BrowserHostEmbeddedPlaceRequest {
+  /** Tab id of the pane (the relay tab id, equal to the embedded host's tab id). */
+  tabId: number;
+  /** Where the pane area is; `null` returns the native view to its hidden window. */
+  rect: BrowserHostRect | null;
+}
+export interface BrowserHostEmbeddedResult {
+  ok: boolean;
+  /** Why not: `no-embedded-link`, `invalid`, `failed`. */
+  reason?: string;
+  /** Whether the embedded browser window is now shown (after `popOut` / `dock`). */
+  poppedOut?: boolean;
+}
+
 export interface BrowserHostBridge {
   identity(): Promise<BrowserHostIdentity>;
   /** Refuses (rejects) unless `serverId` equals the target's fetched `/api/health` `instanceId`. */
@@ -86,6 +112,10 @@ export interface BrowserHostBridge {
   setToken(profileDirectory: string, token: string | null): Promise<void>;
   listConsents(): Promise<BrowserHostConsentRow[]>;
   revokeConsent(key: string): Promise<void>;
+  /** Show the embedded browser in its own window, or hide (dock) it again. */
+  embedded(action: BrowserHostEmbeddedAction): Promise<BrowserHostEmbeddedResult>;
+  /** Show the embedded tab natively over `rect` of this window, or take it back (`rect: null`). */
+  embeddedPlace(req: BrowserHostEmbeddedPlaceRequest): Promise<BrowserHostEmbeddedResult>;
 }
 
 /** IPC channel names, shared by preload and main. */
@@ -104,4 +134,6 @@ export const BROWSER_HOST_CHANNELS = {
   setToken: "browser-host:set-token",
   listConsents: "browser-host:list-consents",
   revokeConsent: "browser-host:revoke-consent",
+  embedded: "browser-host:embedded",
+  embeddedPlace: "browser-host:embedded-place",
 } as const;

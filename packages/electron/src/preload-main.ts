@@ -143,6 +143,8 @@ const browserHost: BrowserHostBridge = {
   setToken: (profileDirectory, token) => ipcRenderer.invoke(CH.setToken, profileDirectory, token),
   listConsents: () => ipcRenderer.invoke(CH.listConsents),
   revokeConsent: (key) => ipcRenderer.invoke(CH.revokeConsent, key),
+  embedded: (action) => ipcRenderer.invoke(CH.embedded, action),
+  embeddedPlace: (req) => ipcRenderer.invoke(CH.embeddedPlace, { tabId: req?.tabId, rect: req?.rect ?? null }),
 };
 
 const localOrigin = localOriginFromArgv();

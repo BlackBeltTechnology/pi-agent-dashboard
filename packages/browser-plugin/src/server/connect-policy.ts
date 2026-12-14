@@ -16,6 +16,7 @@ import {
   type ConnectOutcome,
   type ConnectPolicyDeps,
   DEDICATED_TARGET,
+  ELECTRON_TARGET,
   HEADLESS_TARGET,
   type OnUnavailable,
   type ProfileView,
@@ -47,6 +48,7 @@ function profileReason(profiles: ProfileView[], target: string): string | undefi
 function availability(deps: ConnectPolicyDeps, profiles: ProfileView[], target: string): string | undefined {
   if (target === HEADLESS_TARGET) return undefined;
   if (target === DEDICATED_TARGET) return dedicatedReason(deps);
+  if (target === ELECTRON_TARGET) return deps.electronHost?.() ? undefined : "no-electron-host";
   if (target.startsWith("@")) return "unknown-target";
   return profileReason(profiles, target);
 }
@@ -62,6 +64,7 @@ function dedicatedReason(deps: ConnectPolicyDeps): string | undefined {
 function labelOf(profiles: ProfileView[], target: string): string {
   if (target === DEDICATED_TARGET) return "Dedicated browser";
   if (target === HEADLESS_TARGET) return "Headless browser";
+  if (target === ELECTRON_TARGET) return "Electron embedded browser";
   return profiles.find((p) => p.profileDirectory === target)?.label ?? target;
 }
 
@@ -78,6 +81,10 @@ async function attempt(deps: ConnectPolicyDeps, profiles: ProfileView[], target:
       // Held by this very session: close it so a fresh instance (and cdpUrl) can be issued.
       if (st.instanceId !== undefined) await deps.disconnect(st.instanceId);
       out = await deps.connectDedicated({ holder: deps.sessionId });
+    } else if (target === ELECTRON_TARGET) {
+      const host = deps.electronHost?.();
+      if (!host || !deps.connectElectron) return { ok: false, reason: "no-electron-host" };
+      out = await deps.connectElectron(host.hostId);
     } else {
       out = await deps.connectProfile(target);
     }
@@ -88,7 +95,9 @@ async function attempt(deps: ConnectPolicyDeps, profiles: ProfileView[], target:
       result:
         target === DEDICATED_TARGET
           ? { browser: "dedicated", instanceId: out.instanceId, cdpUrl: out.cdpUrl, liveView, attempts }
-          : { browser: "profile", profileDirectory: target, instanceId: out.instanceId, cdpUrl: out.cdpUrl, liveView, attempts },
+          : target === ELECTRON_TARGET
+            ? { browser: "electron", instanceId: out.instanceId, cdpUrl: out.cdpUrl, liveView, attempts }
+            : { browser: "profile", profileDirectory: target, instanceId: out.instanceId, cdpUrl: out.cdpUrl, liveView, attempts },
     };
   } catch (err) {
     return { ok: false, reason: `error:${(err as Error).message}`.slice(0, 80) };

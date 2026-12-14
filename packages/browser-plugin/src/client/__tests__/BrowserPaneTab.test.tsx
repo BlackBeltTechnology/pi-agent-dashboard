@@ -27,14 +27,14 @@ interface TabSpec {
 	agentEmulation?: boolean;
 }
 
-function status(tabs: TabSpec[], instanceId = "i1", host = "dashboard"): BrowserRelayStatusMessage {
+function status(tabs: TabSpec[], instanceId = "i1", host = "dashboard", profileDirectory = "OSS"): BrowserRelayStatusMessage {
 	return {
 		type: "browser_relay_status",
 		auditSeq: 0,
 		instances: [
 			{
 				instanceId,
-				profileDirectory: "OSS",
+				profileDirectory,
 				host,
 				state: "connected",
 				tabs: tabs.map((tab) => ({
@@ -766,5 +766,81 @@ describe("operator local frames (#E55 #E56 #F2)", () => {
 		act(() => setOperatorHostId(FAKE_HOST_ID));
 		await act(async () => {});
 		expect(subs(r.send)).toEqual([]);
+	});
+});
+
+describe("embedded browser controls + system browser (add-electron-local-agent-browser)", () => {
+	it("Open in system browser opens the tab URL without opener, for any browser", async () => {
+		const open = vi.fn();
+		vi.stubGlobal("open", open);
+		const r = mount();
+		emitStatus(r, status([{ tabId: 1, url: "https://example.test/p" }]));
+		await waitFor(() => expect((r.getByTestId("browser-pane-open-external") as HTMLButtonElement).disabled).toBe(false));
+		fireEvent.click(r.getByTestId("browser-pane-open-external"));
+		expect(open).toHaveBeenCalledWith("https://example.test/p", "_blank", "noopener,noreferrer");
+		expect(r.queryByTestId("browser-pane-pop")).toBeNull();
+	});
+
+	it("Open in system browser is disabled for non-http(s) URLs", async () => {
+		const open = vi.fn();
+		vi.stubGlobal("open", open);
+		const r = mount();
+		emitStatus(r, status([{ tabId: 1, url: "about:blank" }]));
+		await waitFor(() => expect((r.getByTestId("browser-pane-open-external") as HTMLButtonElement).disabled).toBe(true));
+		fireEvent.click(r.getByTestId("browser-pane-open-external"));
+		expect(open).not.toHaveBeenCalled();
+	});
+
+	it("Pop out / Dock toggle drives browserHost.embedded for the embedded profile on the local host", async () => {
+		const host = makeFakeBrowserHost();
+		installBrowserHost(host);
+		setOperatorHostId(FAKE_HOST_ID);
+		const r = mount();
+		emitStatus(r, status([{ tabId: 1 }], "i1", FAKE_HOST_ID, "electron-embedded"));
+		const btn = await waitFor(() => r.getByTestId("browser-pane-pop"));
+		fireEvent.click(btn);
+		await waitFor(() => expect(host.embedded).toHaveBeenCalledWith("popOut"));
+		await waitFor(() => expect(r.getByTestId("browser-pane-pop").getAttribute("aria-pressed")).toBe("true"));
+		fireEvent.click(r.getByTestId("browser-pane-pop"));
+		await waitFor(() => expect(host.embedded).toHaveBeenLastCalledWith("dock"));
+	});
+
+	it("no Pop out for a Chrome profile on the local host, nor for the embedded profile on another host", async () => {
+		const host = makeFakeBrowserHost();
+		installBrowserHost(host);
+		setOperatorHostId(FAKE_HOST_ID);
+		const r = mount();
+		emitStatus(r, status([{ tabId: 1 }], "i1", FAKE_HOST_ID, "Default"));
+		await waitFor(() => expect(r.queryByTestId("browser-pane-open-external")).not.toBeNull());
+		expect(r.queryByTestId("browser-pane-pop")).toBeNull();
+		emitStatus(r, status([{ tabId: 1 }], "i1", "dashboard", "electron-embedded"));
+		await waitFor(() => expect(r.queryByTestId("browser-pane-open-external")).not.toBeNull());
+		expect(r.queryByTestId("browser-pane-pop")).toBeNull();
+	});
+
+	it("native placement: embedded tab places its view over the frame area, then releases on dock/unmount", async () => {
+		const host = makeFakeBrowserHost();
+		installBrowserHost(host);
+		setOperatorHostId(FAKE_HOST_ID);
+		vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(rect(640, 480));
+		const r = mount();
+		emitStatus(r, status([{ tabId: 1 }], "i1", FAKE_HOST_ID, "electron-embedded"));
+		await waitFor(() => expect(host.embeddedPlace).toHaveBeenCalledWith({ tabId: 1, rect: { x: 0, y: 0, width: 640, height: 480 } }));
+		// Pop out hands the view back to its own window.
+		fireEvent.click(await waitFor(() => r.getByTestId("browser-pane-pop")));
+		await waitFor(() => expect(host.embeddedPlace).toHaveBeenLastCalledWith({ tabId: 1, rect: null }));
+		r.unmount();
+	});
+
+	it("no native placement for a Chrome profile or a dashboard-host instance", async () => {
+		const host = makeFakeBrowserHost();
+		installBrowserHost(host);
+		setOperatorHostId(FAKE_HOST_ID);
+		vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(rect(640, 480));
+		const r = mount();
+		emitStatus(r, status([{ tabId: 1 }], "i1", FAKE_HOST_ID, "Default"));
+		await waitFor(() => expect(r.queryByTestId("browser-pane-open-external")).not.toBeNull());
+		await new Promise((res) => setTimeout(res, 50));
+		expect(host.embeddedPlace).not.toHaveBeenCalled();
 	});
 });

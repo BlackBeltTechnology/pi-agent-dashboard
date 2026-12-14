@@ -1,0 +1,66 @@
+## ADDED Requirements
+
+### Requirement: Embedded browser target
+Electron main SHALL host an agent browser as `WebContentsView`s in a dedicated `persist:` partition and SHALL register it with the server as an operator host advertising kind `embedded`. `browser_connect {target:"@electron"}` SHALL connect to it.
+
+#### Scenario: Connect to embedded browser
+- **WHEN** the agent calls `browser_connect {target:"@electron"}` and an embedded host is registered
+- **THEN** a relay instance SHALL be returned whose CDP is served by the host and `agent-browser` snapshot/click/screenshot SHALL work
+
+#### Scenario: No embedded host
+- **WHEN** no embedded host is registered
+- **THEN** the connect SHALL fail with reason `no-electron-host` and the existing `onUnavailable` policy SHALL apply
+
+### Requirement: Single debugger owner and target emulation
+Main SHALL be the only `webContents.debugger` client of each view. It SHALL emulate `Target.getTargets`, `Target.createTarget`, `Target.attachToTarget`, `Target.closeTarget`, `Target.createBrowserContext` and `Target.disposeBrowserContext` over views and partitions, forward all other allowed commands to the owning view, and answer unsupported commands with a CDP error `-32000 "Not supported"`.
+
+#### Scenario: New tab
+- **WHEN** the agent calls `Target.createTarget {url}` or a page calls `window.open`
+- **THEN** a new view SHALL be created in the same partition, reported as a `page` target, and `window.open` SHALL not create a native window
+
+#### Scenario: Internal targets hidden
+- **WHEN** DevTools is open on a view
+- **THEN** `Target.getTargets` SHALL NOT list the `devtools://` target or any dashboard window
+
+#### Scenario: Second client
+- **WHEN** another component attempts to attach to a view's debugger
+- **THEN** it SHALL be refused; fan-out SHALL happen only through the bridge
+
+### Requirement: Hosting rule
+When the Electron window is connected to a local server, `@electron` SHALL be the default target and the view SHALL render natively in the browser pane. When connected to a remote server, the default SHALL remain the server's browser and `@electron` SHALL be selectable explicitly.
+
+#### Scenario: Local server
+- **WHEN** Electron runs against a loopback server and the agent calls `browser_connect` without a target
+- **THEN** the embedded browser SHALL be used and shown natively in the pane
+
+#### Scenario: Remote server
+- **WHEN** Electron runs against a non-loopback server
+- **THEN** `browser_connect` without a target SHALL use the server's configured default and the pane SHALL use the screencast viewer
+
+### Requirement: Pop-out and dock
+The pane toolbar SHALL offer Pop out, which moves the view into its own `BrowserWindow` without reload, and Dock, which moves it back. The page state, the debugger attach and any screencast SHALL continue across moves. Closing the popped window SHALL dock the view back.
+
+#### Scenario: Pop out preserves state
+- **WHEN** the user pops out a loaded view
+- **THEN** no navigation SHALL occur, page JS state SHALL be unchanged and agent CDP commands SHALL keep working
+
+### Requirement: Open in system browser
+The pane toolbar SHALL offer Open in system browser, which opens the view's current URL via `shell.openExternal` only when its scheme is `http:` or `https:`. It SHALL NOT transfer cookies or session state.
+
+#### Scenario: Non-http URL
+- **WHEN** the current URL is `file:` or `javascript:`
+- **THEN** the button SHALL be disabled and no external open SHALL occur
+
+### Requirement: Isolation and hardening
+Views SHALL use `sandbox:true`, `contextIsolation:true`, `nodeIntegration:false`, no `<webview>`, no preload exposing dashboard IPC, a partition separate from the default session, and a user agent without the `Electron/` token. Navigation SHALL be limited to http, https and about.
+
+#### Scenario: Dashboard IPC unreachable
+- **WHEN** a page in the embedded view inspects `window`
+- **THEN** `window.piDashboard` SHALL be undefined
+
+### Requirement: Audit
+The bridge SHALL record attach, create-target, navigate, pop-out, dock and open-external events in the browser audit trail with host id and view id.
+
+#### Scenario: Audit entry
+- **WHEN** the agent navigates the embedded browser
+- **THEN** an audit entry of kind `navigate` with the host id SHALL exist
