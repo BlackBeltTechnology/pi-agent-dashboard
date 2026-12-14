@@ -4215,8 +4215,9 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
   // A missing hashed `/assets/*` file is a real 404, never the SPA shell: serving HTML for a JS chunk
   // yields a MIME error and lets stale tabs cache garbage. The client's stale-chunk recovery reloads on it.
   const replyIfAssetNotFound = (request: FastifyRequest, reply: FastifyReply): FastifyReply | undefined => {
-    const p = request.url.split(/[?#]/, 1)[0];
-    if (!p.startsWith("/assets/")) return undefined;
+    // Canonicalise like `replyIfApiNotFound`: an encoded spelling (`/%61ssets/x.js`) is the same asset path.
+    const target = parseGuardTarget(request.url);
+    if (!target || !(target.raw.startsWith("/assets/") || target.resolved.startsWith("/assets/"))) return undefined;
     return reply.code(404).header("Cache-Control", "no-store").type("text/plain; charset=utf-8").send("Not found");
   };
 

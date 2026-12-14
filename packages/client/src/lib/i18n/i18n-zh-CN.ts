@@ -1302,6 +1302,8 @@ export const zhCNCatalog: Record<string, string> = {
   "status.rateLimitedRetry": "已限速 — 重试",
   "status.rateLimitedRetryingAttempt": "已限速 — 正在重试…（第",
   "status.renderError": "渲染错误：",
+  "status.newVersionAvailable": "有新版本可用。",
+  "status.reload": "重新加载",
   "status.retryDetection": "重新检测",
   "status.retrying": "。正在重试…",
   "status.revoked": "已吊销",

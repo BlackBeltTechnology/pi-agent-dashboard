@@ -2601,6 +2601,8 @@ export const huCatalog: Record<string, string> = {
   "status.rateLimitedRetryingAttempt": "Újrapróbálkozás sebességkorlát miatt",
   "status.refreshOpenSpec": "OpenSpec-adatok frissítése",
   "status.renderError": "Megjelenítési hiba:",
+  "status.newVersionAvailable": "Új verzió érhető el.",
+  "status.reload": "Újratöltés",
   "status.retryDetection": "Újrapróbálkozás észlelése",
   "status.retrying": ". Újrapróbálkozás…",
   "status.retryingAttempt": "újrapróbálkozás…",
