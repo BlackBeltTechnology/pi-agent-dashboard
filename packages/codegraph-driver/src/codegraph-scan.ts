@@ -152,15 +152,36 @@ function matchTokens(tokens: readonly Token[], text: string): boolean {
   return cur[n] === 1;
 }
 
+/** Linear-time trims (a `/\/+$/` regex is quadratic on long runs of `/`, caller-supplied here). */
+function trimLeadingSlashes(s: string): string {
+  let i = 0;
+  while (i < s.length && s[i] === "/") i++;
+  return s.slice(i);
+}
+
+function trimTrailingSlashes(s: string): string {
+  let end = s.length;
+  while (end > 0 && s[end - 1] === "/") end--;
+  return s.slice(0, end);
+}
+
+/** gitignore: trailing spaces are ignored unless escaped with a backslash. */
+function trimTrailingSpaces(s: string): string {
+  let end = s.length;
+  while (end > 0 && /\s/.test(s[end - 1] as string)) end--;
+  if (end < s.length && end > 0 && s[end - 1] === "\\") end++; // keep one escaped whitespace char, as `(?<!\\)\s+$` did
+  return s.slice(0, end);
+}
+
 function compilePattern(raw: string): CompiledPattern | undefined {
-  let p = raw.replace(/(?<!\\)\s+$/, "");
+  let p = trimTrailingSpaces(raw);
   if (p === "" || p.startsWith("#")) return undefined;
   const negate = p.startsWith("!");
   if (negate) p = p.slice(1);
   const dirOnly = p.endsWith("/");
-  p = p.replace(/\/+$/, "");
+  p = trimTrailingSlashes(p);
   const leadingSlash = p.startsWith("/");
-  p = p.replace(/^\/+/, "");
+  p = trimLeadingSlashes(p);
   if (p === "") return undefined;
   const anchored = leadingSlash || p.includes("/");
   try {
@@ -294,7 +315,7 @@ function folderPatterns(patterns: readonly string[]): FolderPattern[] {
   for (const raw of patterns) {
     const trimmed = raw.trim();
     if (trimmed.startsWith("!") || trimmed.startsWith("#")) continue;
-    const folder = trimmed.replace(/^\/+/, "").replace(/\/+$/, "");
+    const folder = trimTrailingSlashes(trimLeadingSlashes(trimmed));
     if (folder === "" || /[*?[\\]/.test(folder) || folder.split("/").some((s) => s === "" || s === "." || s === "..")) continue;
     if (folder.split("/").some(isBuiltinSkipDir)) continue; // never counted, so no row
     const explicit = trimmed.endsWith("/");

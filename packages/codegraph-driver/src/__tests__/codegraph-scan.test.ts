@@ -270,6 +270,14 @@ describe("createIgnoreMatcher (gitignore-style)", () => {
 describe("adversarial patterns (B1): bounded, non-backtracking matching", () => {
   const m = (patterns: string[]) => createIgnoreMatcher(patterns);
 
+  it("long runs of `/` and trailing whitespace in a pattern are trimmed in linear time (CodeQL js/polynomial-redos)", () => {
+    const slashes = `a${"/".repeat(200_000)}x`; // a quadratic `/\/+$/` trim would take minutes on this
+    const spaces = `a${" ".repeat(200_000)}x`;
+    const ig = m([slashes, spaces, `${"/".repeat(200_000)}`]);
+    expect(ig("a/x", false)).toBe(false);
+    expect(m([`dist${"/".repeat(200_000)}`])("dist", true)).toBe(true); // trailing slashes collapse to a dir-only pattern
+  }, 5_000);
+
   it("a pathological 51-char star pattern completes in linear time (was ~93 s of event-loop block)", () => {
     const evil = `${"*a".repeat(25)}b`;
     expect(evil).toHaveLength(51);
