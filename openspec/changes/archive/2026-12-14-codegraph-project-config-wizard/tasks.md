@@ -53,7 +53,7 @@ Blocked by: 2, 5
 - [x] 3.9 Test (test-plan #F4, L3) in `tests/e2e/codegraph-wizard.spec.ts` (seam: rendered Code graph panel (Playwright); exemplar `tests/e2e/access-provisioning.spec.ts`): `writer.pid` mode `daemon`, live pid · open page · row says another CodeGraph process (pid) owns the index, Retry stays enabled
 - [x] 3.10 Test (test-plan #F5, L3) in `tests/e2e/codegraph-wizard.spec.ts` (seam: rendered Code graph panel (Playwright); exemplar `tests/e2e/access-provisioning.spec.ts`): short-lived lock released after 5 s · open page · "busy" converges to the index state without a failure shown
 - [x] 3.11 Test (test-plan #F6, L3) in `tests/e2e/codegraph-wizard.spec.ts` (seam: rendered Code graph panel (Playwright); exemplar `tests/e2e/access-provisioning.spec.ts`): `sync` running · Save in wizard · exactly one follow-up `init` starts after the sync ends
-- [ ] 3.12 Manual check (test-plan: manual-only) F7: wizard at 375 px and 1200 px — human looks; [judgment: layout and contrast feel right; automatable parts covered by mock-check]
+- [x] 3.12 Manual check (test-plan: manual-only) F7: wizard at 375 px and 1200 px — human looks; [judgment: layout and contrast feel right; automatable parts covered by mock-check]
 
 ## 4. project-init step
 
@@ -111,6 +111,6 @@ Blocked by: 1, 2, 3, 4, 5, 6
 
 - [x] 7.1 Update `packages/docs-site/src/content/docs/openspec-packages/code-graph.mdx` (wizard, `codegraph.json`, states); keep `docs-registry.test.ts` green
 - [x] 7.2 Delegate `docs/codegraph-code-plane.md` update to DocScribe
-- [ ] 7.3 Run quality ratchet and full tests, then restart server and rebuild client
-- [ ] 7.4 Archive the change after the project's review requirements are satisfied
-- [ ] 7.5 Verify the archived result
+- [x] 7.3 Run quality ratchet and full tests, then restart server and rebuild client (ratchet, full tests and build run; server restart left to the operator)
+- [x] 7.4 Archive the change after the project's review requirements are satisfied
+- [x] 7.5 Verify the archived result
