@@ -1462,6 +1462,9 @@ export type ServerToBrowserMessage =
   | GrantDismissMessage
   | ProvisionRequestMessage
   | ProvisionDismissMessage
+  | PipelineTrustRequestMessage
+  | PipelineTrustStateMessage
+  | PipelineTrustReplyMessage
   | PairPendingChangedMessage
   | ServicesChangedMessage;
 
@@ -2455,6 +2458,8 @@ export type BrowserToServerMessage =
   | BrowserHostExtCloseMessage
   | GrantResponseBrowserMessage
   | ProvisionResponseMessage
+  | PipelineTrustOpenMessage
+  | PipelineTrustResponseMessage
   | WatchFilesBrowserMessage;
 
 /**
@@ -3085,6 +3090,106 @@ export interface ProvisionDismissMessage {
   type: "provision_dismiss";
   requestId: string;
   reason: "settled" | "expired" | "dismissed";
+}
+
+// ── pipeline trust (change: dashboard-grant-pipeline-trust, design D2/D3) ────
+
+/** Lifecycle of a pipeline-trust request; every state but `pending` is terminal (first transition wins). */
+export type PipelineTrustState = "pending" | "approved" | "denied" | "expired" | "superseded";
+
+/** A terminal {@link PipelineTrustState}. */
+export type PipelineTrustTerminalState = Exclude<PipelineTrustState, "pending">;
+
+/**
+ * Why a pipeline-trust create / open / approve was refused. Create refusals build no request;
+ * approve refusals leave the request as it was (the first terminal transition wins).
+ */
+export type PipelineTrustCode =
+  // creation
+  | "other_trust_file"
+  | "hash_mismatch"
+  | "already_trusted"
+  | "no_config"
+  | "config_invalid"
+  | "git_unavailable"
+  | "cwd_not_admitted"
+  | "cwd_admission_unavailable"
+  | "invalid_request"
+  // eligibility ladder (create and approve)
+  | "disabled"
+  | "report_mode"
+  | "no_operator"
+  | "prompting_disabled"
+  // bounds (create)
+  | "slots_full"
+  | "rate_limited"
+  // approve / settle
+  | "not_found"
+  | "not_pending"
+  | "expired"
+  | "native_only"
+  | "phrase"
+  | "write_failed"
+  // native result (`trusted` while the hash is not in the store)
+  | "not_trusted";
+
+/**
+ * What the operator is shown for one pipeline-trust request. Every field is derived by the server
+ * from disk (config, git) — never from requester-supplied text.
+ */
+export interface PipelineTrustRequestPayload {
+  id: string;
+  /** Checkout root holding the config (the admitted `cwd` or its enclosing git root). */
+  projectRoot: string;
+  /** Repository main worktree root: the trust key's path half. */
+  mainRoot: string;
+  /** Full `commandsHash`; the typed phrase is `trust <first 8 hex>`. */
+  commandsHash: string;
+  /** Every trusted `key = value` line (`describeTrusted`). */
+  lines: string[];
+  createdAt: number;
+  /** Epoch ms after which the request expires. */
+  expiresAt: number;
+  /** The desktop app is the only approver (server launched by a live Electron app). */
+  nativeOnly: boolean;
+}
+
+/** Browser → server (capability-holding operate socket): open a request for `cwd` ("Review & trust"). */
+export interface PipelineTrustOpenMessage {
+  type: "pipeline_trust_open";
+  cwd: string;
+  /** Echoed in the `pipeline_trust_reply`. */
+  clientRequestId: string;
+}
+
+/** Browser → server (capability-holding operate socket): the operator's answer; `phrase` is `trust <hash8>`. */
+export interface PipelineTrustResponseMessage {
+  type: "pipeline_trust_response";
+  id: string;
+  decision: "approve" | "deny";
+  phrase: string;
+}
+
+/** Server → browser (capability-holding operate sockets): a pending request to show. */
+export interface PipelineTrustRequestMessage extends PipelineTrustRequestPayload {
+  type: "pipeline_trust_request";
+}
+
+/** Server → browser: the request reached a terminal state — close its dialog. */
+export interface PipelineTrustStateMessage {
+  type: "pipeline_trust_state";
+  id: string;
+  state: PipelineTrustTerminalState;
+}
+
+/** Server → browser (to the asking socket): the answer to an open (`clientRequestId`) or a response (`id`). */
+export interface PipelineTrustReplyMessage {
+  type: "pipeline_trust_reply";
+  clientRequestId?: string;
+  id?: string;
+  ok: boolean;
+  /** Present when `ok` is false. */
+  code?: PipelineTrustCode;
 }
 
 /**

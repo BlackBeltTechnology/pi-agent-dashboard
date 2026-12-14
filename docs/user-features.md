@@ -80,6 +80,7 @@ Rendered end-user guide: https://pi-dashboard.dev/docs/ (source `packages/docs-s
 
 - Browse changes, specs and archive; kanban-style board
 - Tick tasks off from the UI, attach a proposal to a session, launch explore/new-change dialogs
+- Approve OpenSpec pipeline trust from the dashboard or the desktop app, without a terminal
 
 ## Access from anywhere
 

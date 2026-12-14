@@ -25,6 +25,10 @@
   "bin": {
     "openspec-pipeline": "./dist/cli.js"
   },
+  "exports": {
+    "./trust-core.js": "./src/trust-core.ts",
+    "./package.json": "./package.json"
+  },
   "pi": {
     "skills": [
       ".pi/skills/plan-proposal",
@@ -37,12 +41,14 @@
     ".pi/skills/",
     "agents/",
     "dist/",
+    "src/",
     "schema/",
     "README.md",
     "NOTICE",
     "!**/AGENTS.md",
     "!**/*.AGENTS.md",
-    "!dist/__tests__"
+    "!dist/__tests__",
+    "!src/__tests__"
   ],
   "scripts": {
     "build": "node ../../scripts/tsc7.mjs -p tsconfig.json",

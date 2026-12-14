@@ -99,6 +99,12 @@ Config holds shell commands, so a pulled config must not run unreviewed.
 - `openspec-pipeline trust --check` prints `{trusted,mainRoot,commandsHash}`; exit 0 trusted, 4 not.
 - `openspec-pipeline trust --grant` is **human TTY only**: it needs an interactive stdin and stdout,
   prints every command being trusted and wants a typed `trust <hash8>`. Non-interactive (an agent's `bash`) → exit 4, nothing granted.
+- `openspec-pipeline trust --request` asks a **human** to approve the current hash in the local dashboard (or the desktop app's
+  native dialog) and waits, up to 11 minutes. Interactive skill runs call it when `trust --check` fails. Exit **0** only once the
+  hash is trusted; exit **4** for every other outcome (denied, expired, dashboard unreachable or refused), with the terminal
+  fallback on stderr. It never writes the trust store itself, and it finds the dashboard from `PI_DASHBOARD_HOST` and
+  `~/.pi/dashboard/config.json` only, never from the config's untrusted `dashboard.url`. Headless runs never call it.
+- When `--request` exits 4, the fallback is unchanged: run `trust --grant` in a terminal. It stays TTY-only.
 - Skills run config commands only through `openspec-pipeline exec <configKey>`, which re-checks trust first.
 
 Exit codes: **4** = untrusted (stderr `exec: untrusted`), never anything else. **3** = config file missing (`config`).

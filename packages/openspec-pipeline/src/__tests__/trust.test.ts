@@ -313,3 +313,29 @@ describe("S44 exec exit-code mapping", () => {
     expect(fs.existsSync(path.join(p.root, "ran.txt"))).toBe(false);
   });
 });
+
+describe("#E28 trust --grant stays TTY-only (dashboard approval did not open a second human-less path)", () => {
+  it("piped stdin that even types the phrase → exit 4, trust file byte-identical", () => {
+    const p = repo(withVerify("npm test"));
+    const { commandsHash } = resolved(p);
+    fs.mkdirSync(path.dirname(trustFile(p.home)), { recursive: true });
+    fs.writeFileSync(trustFile(p.home), '{"keep":true}');
+    const r = runCli(["trust", "--grant"], { cwd: p.root, env: { ...process.env, HOME: p.home }, input: `trust ${commandsHash.slice(0, 8)}\n` });
+    expect(r.status).toBe(4);
+    expect(r.stderr).toContain("human in a terminal");
+    expect(fs.readFileSync(trustFile(p.home), "utf8")).toBe('{"keep":true}');
+  });
+
+  it("`trust --request` is not a grant either: with no dashboard it exits 4 and writes nothing", () => {
+    const p = repo(withVerify("npm test"));
+    const r = runCli(["trust", "--request"], {
+      cwd: p.root,
+      env: { ...process.env, HOME: p.home, PI_DASHBOARD_PORT: "1" },
+      input: "",
+      timeout: 60000,
+    });
+    expect(r.status).toBe(4);
+    expect(r.stderr).toContain("trust --grant");
+    expect(fs.existsSync(trustFile(p.home))).toBe(false);
+  });
+});

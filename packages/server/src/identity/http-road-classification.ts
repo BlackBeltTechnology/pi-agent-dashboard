@@ -99,6 +99,8 @@ const FAMILY_BY_SEGMENT: Readonly<Record<string, Family>> = {
   access: "access",
   auth: "access",
   "paired-devices": "access",
+  // openspec-pipeline trust requests + the native approval routes (change: dashboard-grant-pipeline-trust)
+  "pipeline-trust": "access",
   // user directory + passkey invites (change: add-passkey-user-auth)
   users: "access",
   "host-gate": "access",

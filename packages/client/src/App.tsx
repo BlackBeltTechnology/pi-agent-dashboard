@@ -136,6 +136,7 @@ import { computeRenderedCwds } from "./lib/openspec/rendered-cwds.js";
 import { useArchiveEntries } from "./lib/openspec/useAttachmentResolution.js";
 import { dispatchPluginMessage } from "./lib/package/plugins-api.js";
 import { appendWsTicket, getApiBearer, isDevicePaired, mintWsTicket, onDeviceBearerNotice } from "./lib/pairing/device-auth.js";
+import { pipelineTrustStore } from "./lib/pipeline-trust/pipeline-trust-store.js";
 import { createEmbeddedAppShell } from "./lib/plugins/embedded-app-shell.js";
 import { showPluginToast } from "./lib/plugins/plugin-toast.js";
 import { hydrateEditorLimitsConfig } from "./lib/preview/editor-limits-config.js";
@@ -194,6 +195,11 @@ const RuntimeUpdateBadge = lazy(() =>
 // See change: add-access-provisioning.
 const ProvisionPromptHost = lazy(() =>
   import("./components/access-grant/ProvisionPromptHost.js").then((m) => ({ default: m.ProvisionPromptHost })),
+);
+// Pipeline-trust approval dialog: own chunk like the provisioning host; its store is wired eagerly below.
+// See change: dashboard-grant-pipeline-trust.
+const PipelineTrustHost = lazy(() =>
+  import("./components/access-grant/PipelineTrustHost.js").then((m) => ({ default: m.PipelineTrustHost })),
 );
 const PairingApprovalHost = lazy(() =>
   import("./components/pairing-approval/PairingApprovalHost.js").then((m) => ({ default: m.PairingApprovalHost })),
@@ -1337,6 +1343,14 @@ export default function App() {
   useEffect(() => {
     return onMessage(handleMessage);
   }, [onMessage, handleMessage]);
+
+  // Pipeline-trust frames feed a tiny eager store (a snapshot sent before the lazy host chunk
+  // loads is kept); a closed socket drops its requests, the next connect re-sends them.
+  // See change: dashboard-grant-pipeline-trust.
+  useEffect(() => pipelineTrustStore.connect(onMessage, send), [onMessage, send]);
+  useEffect(() => {
+    if (ws === null) pipelineTrustStore.clear();
+  }, [ws]);
 
   // Stale running-tool reconcile: heal a tool card whose terminal
   // `tool_execution_end` was dropped on the WS hop, via the independent HTTP
@@ -3285,6 +3299,12 @@ export default function App() {
       <ProvisionPromptHost onMessage={onMessage} send={send} ws={ws} />
     </Suspense>
   );
+  // Pipeline-trust approval dialog, beside the provisioning host. See change: dashboard-grant-pipeline-trust.
+  const pipelineTrustHost = (
+    <Suspense fallback={null}>
+      <PipelineTrustHost />
+    </Suspense>
+  );
   // Pairing approval dialog: mounted beside the grant host in BOTH returns.
   // See change: add-pairing-approval-dialog.
   const pairingApprovalHost = (
@@ -3476,6 +3496,7 @@ export default function App() {
         {firstLaunchModal}
         {grantPromptHost}
         {provisionPromptHost}
+        {pipelineTrustHost}
         {pairingApprovalHost}
         <MobileShell
           depth={mobileDepth}
@@ -3534,6 +3555,7 @@ export default function App() {
       {firstLaunchModal}
       {grantPromptHost}
       {provisionPromptHost}
+      {pipelineTrustHost}
       {pairingApprovalHost}
       {/* Concurrent worktree-init stack — fixed overlay, mounted in both shells
           (mobile branch above) so desktop also surfaces it. See change:

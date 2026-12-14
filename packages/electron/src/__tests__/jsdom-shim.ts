@@ -18,5 +18,5 @@ export interface DomInstance {
 
 export const JSDOM: new (
   html?: string,
-  options?: { runScripts?: "dangerously" | "outside-only"; pretendToBeVisual?: boolean; beforeParse?: (window: DomWindow) => void },
+  options?: { url?: string; runScripts?: "dangerously" | "outside-only"; pretendToBeVisual?: boolean; beforeParse?: (window: DomWindow) => void },
 ) => DomInstance = UntypedJSDOM;

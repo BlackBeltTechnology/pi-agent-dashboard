@@ -112,6 +112,9 @@ export const DENYLIST: readonly DenylistEntry[] = [
   { pattern: "/api/session/:id/vault-bindings", reason: "vault binding state for the session view; UI-only" },
   { pattern: "/api/ws-ticket", reason: "transport credential" },
   { pattern: "/api/pi-trust/query", reason: "bridge-to-server trust query at project_trust; authenticated by the bridge's own credential, not an agent action" },
+  // dashboard-grant-pipeline-trust: the request create / poll / status and the two verified-proof native routes.
+  // An agent must never be able to ask for, or shape, the human trust approval it needs (self-approval risk).
+  { pattern: "/api/pipeline-trust/", reason: "openspec-pipeline trust requests + native approval routes; operator-only, self-approval risk (change: dashboard-grant-pipeline-trust)" },
   { pattern: "/api/local-proof", reason: "mints a one-time local-proof bootstrap code; host-local credential" },
   { pattern: "/api/device-session", reason: "exchanges the device bearer for an httpOnly cookie; browser credential plumbing" },
   { pattern: "/api/paired-devices/rotate", reason: "browser device-bearer rotation; bearer-only credential plumbing (change: harden-auth-credentials)" },
@@ -222,6 +225,11 @@ export const DENYLIST: readonly DenylistEntry[] = [
   { pattern: "openspec_get", reason: "not-advertised: UI-only, transport, or bridge-internal verb" },
   { pattern: "openspec_refresh", reason: "not-advertised: UI-only, transport, or bridge-internal verb" },
   { pattern: "pin_directory", reason: "not-advertised: UI-only, transport, or bridge-internal verb" },
+  // An operator's open / answer for a pipeline-trust request (change:
+  // dashboard-grant-pipeline-trust). Never an MCP tool, or an agent could approve
+  // the config trust it asked for.
+  { pattern: "pipeline_trust_open", reason: "operator-only pipeline-trust surface; self-approval risk" },
+  { pattern: "pipeline_trust_response", reason: "operator-only answer to a pipeline-trust request; self-approval risk" },
   { pattern: "plugin_action", reason: "not-advertised: UI-only, transport, or bridge-internal verb" },
   { pattern: "plugin_config_write", reason: "not-advertised: UI-only, transport, or bridge-internal verb" },
   { pattern: "promote_followup_entry", reason: "not-advertised: UI-only, transport, or bridge-internal verb" },

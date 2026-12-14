@@ -3,6 +3,8 @@ title: "Questions & approvals"
 description: "When an agent needs an answer, a permission or a password from you, it asks, and the dashboard tells you."
 ---
 
+import Frame from '../../../components/Frame.astro';
+
 ## What it does
 
 Agents sometimes cannot go on without you. They may ask a question, need access to a folder, or run a command that wants your sudo password. The dashboard shows each request where you will see it, even when you are looking at another session, and nothing is decided for you. Closing a request without answering never says yes.
@@ -41,6 +43,27 @@ A project can ask for all the folders it needs in one go. The window **Allow fol
 2. Press **Approve selected** to allow just those. Press **Reject all** to allow none.
 
 The project name shown is only what the requester claims, and a request expires after a few minutes. Dismissing rejects every folder.
+
+## When the pipeline asks to trust its commands
+
+The OpenSpec pipeline reads a config file in your project (`.pi/openspec-pipeline.json`) that lists the commands it runs for you, such as test and build commands. Because a pulled or edited config could run anything, the pipeline does not run it until you approve that exact config. When it needs approval, a window titled **Trust pipeline commands?** opens. You can also open it yourself from **Settings → OpenSpec**, where a folder in the **Folders** list shows **Pipeline config untrusted** and a **Review & trust** button.
+
+1. Read the **Project** and the **Config hash**. Under the hash, the window lists every command and value the pipeline will be allowed to run. The dashboard reads this list from the file on disk, not from the agent's message.
+2. To approve, type the phrase shown above the box, `trust` followed by the first 8 characters of the hash, exactly as written. **Trust** stays disabled until it matches.
+3. Press **Trust** to approve, or **Deny** to refuse. Closing the window, pressing Esc or clicking outside it also denies.
+
+<Frame name="pipeline-trust-dialog" alt="The pipeline trust window for the sample-git folder, showing the project path, the config hash, the list of commands and values the pipeline would run, the phrase box and the Deny and Trust buttons" />
+
+If the config changed since the request was made, or the request ran out (it waits 10 minutes), nothing is trusted. The window says so and offers **Copy command**, which copies `openspec-pipeline trust --grant` for you to run in a terminal. That terminal command still works at any time: it asks you to type the same phrase and only works in a real terminal.
+
+### With the desktop app
+
+While the desktop app is running the dashboard server it started, the web window cannot approve. It says **Approve in the desktop app** and has no phrase box and no **Trust** button, so a browser tab cannot approve on your behalf. The desktop app shows its own system window, **Trust pipeline config**, with the project, the full hash and the first few commands, followed by "…and N more" when the list is longer.
+
+1. Press **Show all** to open a read-only window with every command and value. Closing it takes you back to the system window.
+2. Press **Trust** to approve. **Deny** is the default button, so pressing Enter or Esc refuses. If you do nothing for two minutes the request is denied.
+
+Closing the web window in this state only hides it. The desktop app still decides. If you use the dashboard from a browser against a server the desktop app did not start, you get the normal window described above.
 
 ## When a command wants your password
 

@@ -77,6 +77,19 @@ export const FEATURES: FeatureNode[] = [
     id: "questions-approvals", title: "Questions & approvals", category: "chat",
     specs: ["pending-question-stack", "access-grant-dialog", "access-provisioning", "sudo-credential-prompt"],
     blurb: "When an agent needs an answer, a permission or a password from you, it asks, and the dashboard tells you.",
-    shots: [],
+    shots: [
+      {
+        // Opened from the OpenSpec settings Folders row ("Review & trust") of the seeded sample-git folder, whose pipeline config is untrusted.
+        name: "pipeline-trust-dialog", kind: "dialog", route: "/settings/openspec", testid: "pipeline-trust-dialog",
+        ready: { testid: "settings-content" },
+        openVia: [
+          { waitFor: { testid: "pipeline-review-/fixtures/sample-git" } },
+          { click: { testid: "pipeline-review-/fixtures/sample-git" } },
+          { waitFor: { testid: "pipeline-trust-dialog" } },
+          { settle: 600 },
+        ],
+        viewports: ["desktop"], covers: ["dialog:PipelineTrustDialog"],
+      },
+    ],
   },
 ];

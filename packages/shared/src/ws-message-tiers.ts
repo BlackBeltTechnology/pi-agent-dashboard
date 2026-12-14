@@ -121,6 +121,8 @@ export const WS_MESSAGE_TIERS: Readonly<Record<string, Tier>> = {
   kill_process: "operate",
   kill_terminal: "operate",
   open_inline_terminal: "operate",
+  pipeline_trust_open: "operate",
+  pipeline_trust_response: "operate",
   plugin_action: "operate",
   plugin_config_write: "operate",
   provision_response: "operate",

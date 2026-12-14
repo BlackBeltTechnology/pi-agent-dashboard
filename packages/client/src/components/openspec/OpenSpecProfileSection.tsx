@@ -32,6 +32,7 @@ import {
   setOfferInitialization,
 } from "../../lib/openspec/openspec-config-api.js";
 import { logRejection } from "../../lib/report-error.js";
+import { PipelineTrustFolderStatus } from "./PipelineTrustFolderStatus.js";
 
 type Profile = OpenSpecConfig["profile"];
 type LoadStatus = "loading" | "ready" | "error";
@@ -365,8 +366,9 @@ export function OpenSpecProfileSection() {
         {pollSettings !== null && folderRows.map((f) => {
           const optedOut = pollSettings.optOutDirectories.includes(f.cwd);
           return (
+            <PipelineTrustFolderStatus key={f.cwd} cwd={f.cwd}>
+              {(trust) => (
             <div
-              key={f.cwd}
               data-testid={`folder-row-${f.cwd}`}
               className="flex min-h-[44px] items-center gap-3 border-b border-[var(--border-secondary)] px-3 py-1.5 last:border-0"
             >
@@ -379,11 +381,14 @@ export function OpenSpecProfileSection() {
                       {i18nT("openspec.notSetUp", undefined, "Not set up")}
                     </span>
                   )}
+                  {trust.pill}
                 </span>
                 <span className="block truncate text-[12px] text-[var(--text-secondary)]">
                   in {parentOf(f.cwd)}{f.status && f.status !== "unknown" ? ` · ${STATUS_LABEL[f.status]}` : ""}
                 </span>
+                {trust.notice}
               </span>
+              {trust.review}
               <button
                 type="button"
                 role="switch"
@@ -403,6 +408,8 @@ export function OpenSpecProfileSection() {
                 />
               </button>
             </div>
+              )}
+            </PipelineTrustFolderStatus>
           );
         })}
       </div>

@@ -141,6 +141,8 @@ export const FEATURES: FeatureNode[] = [
     shots: [
       {
         name: "openspec-settings", kind: "view", route: "/settings/openspec", ready: { testid: "settings-content" },
+        // The seeded sample-git folder carries an untrusted pipeline config, so its row shows "Pipeline config untrusted" + "Review & trust".
+        setup: [{ waitFor: { testid: "pipeline-untrusted-/fixtures/sample-git" } }, { settle: 400 }],
         viewports: ["desktop"], covers: ["settings:openspec"],
       },
     ],

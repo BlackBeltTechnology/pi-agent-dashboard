@@ -603,6 +603,27 @@ describe("S107 missing config and untrusted config", () => {
   });
 });
 
+describe("E29 trust step: interactive `trust --request`, exit-0-only continue, headless unchanged", () => {
+  it.each(["plan-proposal", "ship-it", "ship-change"] as const)("%s: interactive runs `trust --request`; continue only on exit 0; else STOP with the terminal instruction", (name) => {
+    const t = flat(readSkill(name));
+    expect(t, "names --request").toMatch(/Interactive[^]{0,300}trust --request/);
+    expect(t, "continue only on exit 0").toMatch(/trust --request`?[^]{0,300}continue only on exit 0/i);
+    expect(t, "any other exit / killed → STOP + terminal instruction").toMatch(
+      /any other exit[^]{0,80}killed[^]{0,200}STOP[^]{0,200}trust --grant`? in a terminal/i,
+    );
+  });
+
+  it.each(["plan-proposal", "ship-it", "ship-change"] as const)("%s: headless runs never call `trust --request`", (name) => {
+    const t = flat(readSkill(name));
+    expect(t).toMatch(/Headless[^]{0,200}never (?:call|run)s? `?(?:CLI |cli )?trust --request/i);
+  });
+
+  it("ship-it: the headless trust path still writes SHIP_IT_BLOCKED.md and runs nothing else", () => {
+    const s = flat(stepSection(SKILL, "1"));
+    expect(s).toMatch(/Exit 4 = untrusted\*\*:[^]{0,80}\*\*Headless\*\* → write `[^`]*SHIP_IT_BLOCKED\.md`[^]{0,260}\*\*run nothing else\*\*/);
+  });
+});
+
 describe("S108 each mode reference names its steps", () => {
   const ref = (m: string) => fs.readFileSync(path.join(skillDir("ship-it"), "references", `${m}.md`), "utf8");
   const bareForgeCmd = /\b(?:gh|glab)\s+(?:pr|mr|api|auth|run|ci|repo)\b/;

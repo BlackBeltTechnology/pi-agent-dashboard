@@ -93,6 +93,7 @@ improve-canvas-html-and-url-ux: `/api/live-server/:id/capability` now `observe` 
 ## add-welcome-tutorial
 
 - `GET /api/folder-home` and `GET /api/home/:dirId/*` → `observe`. Wildcard pattern entry. Also denylisted (UI-only) in `mcp-server-plugin/.../tools.denylist.ts`; families `folder-home`/`home` → `workspace` in `server/src/identity/http-road-classification.ts`.
+- `/api/pipeline-trust/*`: `GET requests/:id` → `observe` (answers only `{state}`); `GET status`, `GET native/pending`, `POST requests`, `POST requests/:id/native-result` → `operate`. Denylisted from MCP. See change: dashboard-grant-pipeline-trust.
 - `GET /api/package-providers/:id/registration`, `GET|PUT|DELETE /api/package-providers/:id/credential` → `operate`. See change: package-provider-setup.
 
 `/api/codegraph/config*`: `GET /api/codegraph/config` + `GET /api/codegraph/config/preset` → `observe`; `POST /api/codegraph/config/scan` (project walk) + `PUT /api/codegraph/config` (writes `<root>/codegraph.json`, never starts a job) → `operate`. See change: codegraph-project-config-wizard.

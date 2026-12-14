@@ -217,6 +217,12 @@ export const ROUTE_TIERS: readonly RouteTierEntry[] = [
   { method: "GET", path: "/api/paired-devices", tier: "operate" },
   // device-key-mutual-check (D6, D8): the held (revoked) list names devices that no longer have access.
   { method: "GET", path: "/api/paired-devices/revoked", tier: "operate" },
+  // dashboard-grant-pipeline-trust: the status and native reads are operate; the request poll
+  // answers only `{ state }` (observe). The two native routes also demand a verified local proof
+  // in the handler, and no route settles a request (approval is the WebSocket).
+  { method: "GET", path: "/api/pipeline-trust/native/pending", tier: "operate" },
+  { method: "GET", path: "/api/pipeline-trust/requests/:id", tier: "observe" },
+  { method: "GET", path: "/api/pipeline-trust/status", tier: "operate" },
   { method: "GET", path: "/api/pi-core/changelog", tier: "observe" },
   { method: "GET", path: "/api/pi-core/versions", tier: "observe" },
   // Agent teams read snapshots (see change: add-agent-teams-core).
@@ -466,6 +472,8 @@ export const ROUTE_TIERS: readonly RouteTierEntry[] = [
   { method: "POST", path: "/api/packages/move", tier: "operate" },
   { method: "POST", path: "/api/packages/remove", tier: "operate" },
   // pi-settings-full-coverage: moves a plain-text API key into auth.json (a credential write).
+  { method: "POST", path: "/api/pipeline-trust/requests", tier: "operate" },
+  { method: "POST", path: "/api/pipeline-trust/requests/:id/native-result", tier: "operate" },
   { method: "POST", path: "/api/pi-settings/legacy-credentials", tier: "operate" },
   { method: "POST", path: "/api/pi-settings/sync-defaults", tier: "operate" },
   { method: "POST", path: "/api/packages/reset-to-npm", tier: "operate" },

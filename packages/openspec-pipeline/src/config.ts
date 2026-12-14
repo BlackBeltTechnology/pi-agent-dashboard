@@ -549,8 +549,25 @@ export function findProjectRoot(cwd: string): string | null {
   }
 }
 
+/**
+ * Bounded variant of {@link findProjectRoot} for callers that take `cwd` from a requester (the
+ * dashboard's trust requests): the config must sit in `cwd` itself or in the nearest enclosing git
+ * checkout root. A config above a non-git folder — or in a directory between `cwd` and the checkout
+ * root — is not found. See change: dashboard-grant-pipeline-trust (D2).
+ */
+export function findCheckoutProjectRoot(cwd: string): string | null {
+  const start = path.resolve(cwd);
+  if (fs.existsSync(path.join(start, CONFIG_REL))) return start;
+  for (let dir = start; ; dir = path.dirname(dir)) {
+    if (fs.existsSync(path.join(dir, ".git"))) return fs.existsSync(path.join(dir, CONFIG_REL)) ? dir : null;
+    if (path.dirname(dir) === dir) return null;
+  }
+}
+
 export interface ResolveOptions {
   cwd?: string;
+  /** Look for the config only in `cwd` or its enclosing git checkout root (see `findCheckoutProjectRoot`). */
+  bounded?: boolean;
   /** HOME for the user-scope eng-disciplines lookup (default `$HOME`). */
   home?: string;
   change?: string;
@@ -559,7 +576,7 @@ export interface ResolveOptions {
 export function resolveConfig(opts: ResolveOptions = {}): Resolved {
   const cwd = opts.cwd ?? process.cwd();
   const home = opts.home ?? process.env.HOME ?? os.homedir();
-  const root = findProjectRoot(cwd);
+  const root = opts.bounded ? findCheckoutProjectRoot(cwd) : findProjectRoot(cwd);
   if (!root) {
     throw new ConfigError([`${CONFIG_REL} not found (searched from ${cwd}) — run the setup-openspec-pipeline skill to create it`], 3);
   }
@@ -587,6 +604,11 @@ export function resolveConfig(opts: ResolveOptions = {}): Resolved {
     out.expanded = expandConfig(resolved, opts.change, cwd);
   }
   return out;
+}
+
+/** `resolveConfig` bounded to the checkout of `cwd` (the trust core's entry; throws `ConfigError`). */
+export function resolveConfigIn(cwd: string, opts: Omit<ResolveOptions, "cwd" | "bounded"> = {}): Resolved {
+  return resolveConfig({ ...opts, cwd, bounded: true });
 }
 
 // ---------------------------------------------------------------- CLI

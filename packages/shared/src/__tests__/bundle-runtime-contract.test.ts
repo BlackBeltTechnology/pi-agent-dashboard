@@ -92,6 +92,9 @@ describe("bundled server ships the pi runtime (E10)", () => {
       // See change: edit-office-in-pane-with-craft-web.
       "craft-apps",
       "nano-banana",
+      // trust-core source export the server imports for the pipeline-trust approval path.
+      // See change: dashboard-grant-pipeline-trust (D1).
+      "openspec-pipeline",
     ]);
   });
 
@@ -99,7 +102,8 @@ describe("bundled server ships the pi runtime (E10)", () => {
   // crashes in #loadPeerSet ("reading 'edgesOut'") on mcp-client-plugin's vitest.
   it("strips devDependencies from bundled workspace package.json copies before npm install", () => {
     const code = stripComments(bundleSrc);
-    const strip = code.search(/delete\s+\w+\.devDependencies/);
+    // The strip lives in `rewriteBundledManifest` (devDependencies + scripts.prepare); the call must precede install.
+    const strip = code.search(/delete\s+\w+\.devDependencies|rewriteBundledManifest\(/);
     const install = code.indexOf('"install", "--omit=dev"');
     expect(strip).toBeGreaterThan(-1);
     expect(install).toBeGreaterThan(strip);

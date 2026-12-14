@@ -92,9 +92,12 @@ gate).
    `commandsHash` is trusted on this machine). **Exit 4 = untrusted**:
    - **Headless** → write `<cfg.openspec.changesDir>/<change>/SHIP_IT_BLOCKED.md`
      naming the untrusted `commandsHash` and that a human must run
-     `trust --grant` in a terminal; **run nothing else**, exit non-zero.
-   - **Interactive** → tell the human to run `trust --grant` in a terminal (the
-     grant is human-only and prints the exact commands being trusted); stop.
+     `trust --grant` in a terminal; **run nothing else**, exit non-zero. A
+     headless run never calls `cli trust --request`.
+   - **Interactive** → run `cli trust --request` (it asks the human to approve the
+     exact commands being trusted) and continue only on exit 0. Any other exit
+     code, or a killed / timed-out command → STOP and tell the human to run
+     `trust --grant` in a terminal (the terminal grant stays the fallback).
 3. **Enter the isolation.** `cli isolate enter [--change <change>] [--mode <mode>]`.
    The change name comes from the worktree directory name or `--change`
    (`worktree`), from `--change` or the current branch matched against

@@ -54,6 +54,7 @@ import {
 } from "../../shared/src/runtime-overlay/materialize-plugins.mjs";
 // GO/NO-GO for the OS-keychain binding (pure; fixture-tested). See change: encrypt-credentials-at-rest (D5, E88).
 import { checkKeyringBundle, codesignVerify } from "./assert-keyring-bundle.mjs";
+import { rewriteBundledManifest } from "./lib/bundled-manifest.mjs";
 import { dropWorkspaceCopies, pruneBundle } from "./lib/prune-bundle.mjs";
 import {
   auditInstalledTree,
@@ -159,6 +160,7 @@ const BUNDLED_WORKSPACE_PKGS = [
   "system-one", // system-one-plugin
   "craft-apps", // craft-web-plugin (provisionWeb)
   "nano-banana", // craft-apps
+  "openspec-pipeline", // server (ship-it/plan-proposal skills + CLI); its `prepare` is stripped below
 ];
 for (const pkg of BUNDLED_WORKSPACE_PKGS) {
   cpSync(
@@ -169,10 +171,10 @@ for (const pkg of BUNDLED_WORKSPACE_PKGS) {
   // The install below is --omit=dev, but npm 10's arborist still resolves
   // workspace devDependencies and crashes in #loadPeerSet ("Cannot read
   // properties of null (reading 'edgesOut')") on mcp-client-plugin's vitest.
-  // Dev deps never ship, so drop them from the bundled copy.
+  // Dev deps never ship, so drop them from the bundled copy. `scripts.prepare`
+  // goes too (openspec-pipeline's calls ../../scripts/tsc7.mjs, absent here).
   const pkgJsonPath = path.join(SERVER_BUNDLE, "packages", pkg, "package.json");
-  const pkgJson = JSON.parse(readFileSync(pkgJsonPath, "utf8"));
-  delete pkgJson.devDependencies;
+  const pkgJson = rewriteBundledManifest(JSON.parse(readFileSync(pkgJsonPath, "utf8")));
   writeFileSync(pkgJsonPath, `${JSON.stringify(pkgJson, null, 2)}\n`);
 }
 

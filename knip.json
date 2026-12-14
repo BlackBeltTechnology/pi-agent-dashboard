@@ -16,6 +16,9 @@
     "packages/openspec-pipeline/src/vendored/**"
   ],
   "ignoreIssues": {
+    "packages/electron/src/lib/vendored/trust-store.ts": [
+      "exports"
+    ],
     "packages/context-manager/src/blackhole/**": [
       "exports",
       "types"

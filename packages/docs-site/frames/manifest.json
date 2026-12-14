@@ -90,11 +90,13 @@
     "css/2ef7c9c7a74d5a7a.css": "2ef7c9c7a74d5a7a4b59eb59480cf9dc525cba964a9f97f143f1209ca41c140a",
     "css/3946bfbb3b8b136d.css": "3946bfbb3b8b136dad351be53348706d2dcaaea29d999cf39a45d2a94a295002",
     "css/3a7b0d0060b557b6.css": "3a7b0d0060b557b61ddf5f2beba6ef71edee378ea53025317acef24ec1c8c1f3",
+    "css/614f84f3aea14cc0.css": "614f84f3aea14cc0e25d3e4d318b4f41194566f78c4b3c7c922f35ee470a3c68",
     "css/6cc691148f5bb290.css": "6cc691148f5bb2905195e2e21a2e9f130f2f9e168acd98698594d959f16f4241",
     "css/7bbbf304776b925c.css": "7bbbf304776b925cad116d282e3a9ae87940c4bc78a135c516150eef596f5914",
     "css/b71f06f58676ec1d.css": "b71f06f58676ec1d7cf532f49411d2adfcb899206bd7ca58b63b1e7e3d316bfa",
     "css/c802ea3b07c38b5a.css": "c802ea3b07c38b5a5b5ea679d8165cbcf92104a0632691693a6220f7b73e7a92",
     "css/c9b74f1d3410ce16.css": "c9b74f1d3410ce16588f7ddb640ba00e9f05cd45e147fa7e4ef96d6aeb1a58dd",
+    "css/def976583c6337db.css": "def976583c6337db4451c80df4be7b0aaca62ddfc52965bdbf328f32ce0eb471",
     "css/ee60c84039b9de10.css": "ee60c84039b9de10c86b161f6fd4ef31aa7640ad274ed3fbb543fab2d81117e3",
     "css/f31f767844652de0.css": "f31f767844652de03b0cc3883119912cd88ff4166a4fa13b6824a1ffb7503d45",
     "css/fonts.f7477f944cfee72b.css": "f7477f944cfee72b8c0fd007273d74a995e37725b83684f49dce79662dd70c5d",
@@ -192,8 +194,8 @@
     "openspec-dependencies/desktop-light-1.html": "579bc0666f8a103f3aefbabc4e92f5fe36c86cfc239ada29608072619015d52d",
     "openspec-new-proposal/desktop-dark-1.html": "4f03d771ce1e8d95fe30c966c3685446c17ee326a028f7caff44d27a8074858b",
     "openspec-new-proposal/desktop-light-1.html": "f2cbb9edce8b5933d78ea687cdd9b71565975a70f24b4bd9e7f533399f726768",
-    "openspec-settings/desktop-dark-1.html": "6c8169d310c9c5c905e4186eadad83072ed92ac1bd4b8e9cbc8171064bc223f1",
-    "openspec-settings/desktop-light-1.html": "5b3633e7573840571bef6489ce83dbf9134fc4acac28b620f7f8af354eba599a",
+    "openspec-settings/desktop-dark-1.html": "2c6f4158cafc156ca66aa026bbe2ee207a30ac37f51a4110e2ff7cbf81b1cc21",
+    "openspec-settings/desktop-light-1.html": "f12ead05b7a9b24216fe760ea0a02faf4d6405197e0f00bcabb096f409a5cde1",
     "openspec-tasks/desktop-dark-1.html": "305154565ee18312020a096a146818142d2bbce7198827c98fe0d3ffd904206e",
     "openspec-tasks/desktop-light-1.html": "4abd92cfca93beae83767002e4b2630a6a137a4b15476ea891e554ee0e812f25",
     "openspec/desktop-dark-1.html": "b6ed0b86993c69957219971cadc94b8577e7caf11913a2f5d1a4ae3bdbb5bd00",
@@ -204,6 +206,8 @@
     "path-picker-dialog/desktop-light-1.html": "5a27336711e4025bf8255f9ae875150c81e28e65f780dd4ba377c3ab1ccff517",
     "pi-resources/desktop-dark-1.html": "6f9df10ae9c82cbf5f47b1016c8eeb51d9c11830012d0799787ed262fe3e645a",
     "pi-resources/desktop-light-1.html": "d0dfe0eacf384c6d2faf9c26134d3f2e3b9d631a5e49ac9192c788a1cfdfc9e0",
+    "pipeline-trust-dialog/desktop-dark-1.html": "f37a2abe302f746993df985c2dc8a76f135fd3734a1b2a1d250c783ee0189c24",
+    "pipeline-trust-dialog/desktop-light-1.html": "2ccaacf7c97b3dc49da2310e0e34061d1bad2015ab6f4692f485c2a2660cd678",
     "remote-access-connect/desktop-dark-1.html": "38512cb6f677d083a590a1a431c97dac4a7d219b05a0e4bd98e2298648f949af",
     "remote-access-connect/desktop-light-1.html": "912f16e111d5a472098f5fcf19b8f70ad6c787d8b31907da95c2a0ad8aef8b81",
     "remote-access-device/desktop-dark-1.html": "4a230d639b7c7bd8766594c753072e0c1433ca7524d6d4f302a51922b689feeb",
@@ -1784,6 +1788,26 @@
             "files": {
               "dark": "pi-resources/desktop-dark-1.html",
               "light": "pi-resources/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "pipeline-trust-dialog": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 464,
+          "y": 178,
+          "w": 512,
+          "h": 544
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "pipeline-trust-dialog/desktop-dark-1.html",
+              "light": "pipeline-trust-dialog/desktop-light-1.html"
             }
           }
         ]
