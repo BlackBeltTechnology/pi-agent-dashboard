@@ -577,6 +577,13 @@ export interface ServerLoadDeps {
   onlyIds?: ReadonlySet<string>;
   /** Extra discovery dirs + options forwarded to `discoverPlugins` (test seam; production derives its roots). */
   discovery?: { extraSearchDirs?: readonly DiscoverySearchDir[] } & DiscoveryOptions;
+  /**
+   * Called when a plugin's server-entry activation FAILED (boot or a `refreshPluginDiscovery` hot-load), after the
+   * loader's own teardown. Lets the host drop registrations the loader does not own (capability prefixes) so a
+   * failed plugin stops admitting at once. A throw is logged and never aborts the load.
+   * See change: add-plugin-capability-routes (D2).
+   */
+  onActivationFailed?: (pluginId: string) => void;
 }
 
 /** `discoverPlugins` as the loader deps describe it (shared by the boot pass and refresh). */
@@ -926,6 +933,11 @@ export async function loadServerEntries(deps: ServerLoadDeps): Promise<void> {
       getWsRouteRegistry().teardownPlugin(manifest.id);
       getFileValidatorRegistry().unregisterPlugin(manifest.id);
       unregisterManifestDeclarations(manifest.id);
+      try {
+        deps.onActivationFailed?.(manifest.id);
+      } catch (hookErr) {
+        console.error(`[plugin-loader] onActivationFailed for "${manifest.id}" threw:`, hookErr);
+      }
       const msg = e instanceof Error ? e.message : String(e);
       store.setStatus({
         id: manifest.id,

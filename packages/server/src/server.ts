@@ -4532,6 +4532,11 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
         const pluginLoadDeps: ServerLoadDeps = {
           // pi-package server entries stay refused until the operator grants server trust (D12, R9).
           isServerTrusted,
+          // A failed activation (boot OR a post-boot hot-load) drops the plugin's capability prefixes at once.
+          // See change: add-plugin-capability-routes (D2).
+          onActivationFailed: (pluginId) => {
+            capabilityRegistry.releasePlugin(pluginId);
+          },
           isEnabled: (pluginId) => {
             const cfg = loadConfig();
             const pluginCfg = getPluginConfigFromFile(cfg, pluginId) as Record<string, unknown>;

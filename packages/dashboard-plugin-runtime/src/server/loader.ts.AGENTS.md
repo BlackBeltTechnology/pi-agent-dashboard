@@ -6,3 +6,5 @@
 - `loadServerEntries` registers a plugin's `routeTiers` / `mcpDenylist` with the shared registries BEFORE its server entry runs; every pass starts clean; failed or disabled plugin keeps none. See change: externalize-flows-and-subagents (phase 7).
 
 `deterministicSerializePlugins` also hashes `folder-settings-page` `description` / `badgeComponent` / `icon` (spread only for that slot, so other plugins' hashes keep). See change: redesign-kb-folder-page-and-stale-resolver.
+
+- add-plugin-capability-routes: `ServerLoadDeps.onActivationFailed?(pluginId)` fires in the activation `catch` (boot AND `refreshPluginDiscovery` hot-load) after the loader's own teardown; a throw is logged, never aborts the load. The server wires it to `capabilityRegistry.releasePlugin`.

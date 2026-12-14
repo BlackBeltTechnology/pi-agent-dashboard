@@ -6,6 +6,12 @@ import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
+import {
+  clearDiscoveryCache,
+  clearStatusStore,
+  loadServerEntries,
+  type ServerPluginContext,
+} from "@blackbelt-technology/dashboard-plugin-runtime/server";
 import Fastify, { type FastifyInstance, type FastifyRequest } from "fastify";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { registerAuthPlugin } from "../auth/auth-plugin.js";
@@ -20,6 +26,7 @@ import {
 import { createPluginTrustCheck } from "../auth/serve-app-host.js";
 import { identityFloorAllows } from "../identity/identity-floor.js";
 import { createIdentityRoadGate } from "../identity/identity-road-gate.js";
+import { onPluginsDisabled, setPluginsEnabled } from "../routes/plugin-activation-routes.js";
 import { type TrustModeHome, useTrustModeHome } from "../test-support/trust-mode-home.js";
 import { blockEvents } from "../tunnel/tunnel-block-events.js";
 
@@ -151,6 +158,102 @@ describe("capability sweep (#X5)", () => {
     expect(reg.releaseUnloaded((id) => id !== "y")).toEqual(["y"]);
     expect(reg.list()).toEqual([]);
     expect(() => reg.register("x", { prefix: PREFIX, verify: () => true })).not.toThrow();
+  });
+});
+
+// ── Sweep, driven through the REAL loader and a real HTTP admission (X5; review r1 B1) ──
+describe("capability prefixes are swept on a failed activation (boot or hot-load) and on a runtime disable (X5)", () => {
+  let repoRoot: string;
+  beforeEach(() => {
+    repoRoot = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "cap-sweep-")));
+    clearDiscoveryCache();
+    clearStatusStore();
+  });
+  afterEach(() => {
+    clearDiscoveryCache();
+    clearStatusStore();
+    fs.rmSync(repoRoot, { recursive: true, force: true });
+  });
+
+  function writePlugin(id: string, serverBody: string): void {
+    const dir = path.join(repoRoot, "packages", id);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, "package.json"),
+      JSON.stringify({ name: `@test/${id}`, version: "0.0.0", "pi-dashboard-plugin": { id, displayName: id, claims: [], server: "./server.mjs" } }),
+    );
+    fs.writeFileSync(path.join(dir, "server.mjs"), serverBody);
+  }
+
+  const register = (id: string) =>
+    `export default async (ctx) => { ctx.registerCapabilityRoute({ prefix: "/api/plugins/${id}/s/", verify: (r) => r.headers["x-share"] === "${TOKEN}" }); };`;
+
+  async function appFor(registry: ReturnType<typeof createCapabilityRegistry>): Promise<FastifyInstance> {
+    const app = Fastify();
+    app.addHook("onRequest", createCapabilityStamper(registry, { warn: () => {} }).hook);
+    app.addHook("onRequest", createNetworkGuardHook({ trustedNetworks: [], logDenial: () => {} }));
+    app.get("/api/plugins/:id/s/*", async () => ({ ok: true }));
+    await app.ready();
+    return app;
+  }
+
+  const get = (app: FastifyInstance, id: string) =>
+    app.inject({ method: "GET", url: `/api/plugins/${id}/s/ping`, remoteAddress: REMOTE, headers: { "x-forwarded-for": REMOTE, "x-share": TOKEN } });
+
+  it("a plugin that registers then throws loses its prefix through onActivationFailed; a healthy one keeps its own", async () => {
+    writePlugin("good", register("good"));
+    writePlugin(
+      "bad",
+      `export default async (ctx) => { ctx.registerCapabilityRoute({ prefix: "/api/plugins/bad/s/", verify: () => true }); throw new Error("boom"); };`,
+    );
+    const registry = createCapabilityRegistry();
+    await loadServerEntries({
+      createContext: (plugin) =>
+        ({
+          registerCapabilityRoute: createHostCapabilityRoute({ registry, pluginId: plugin.manifest.id, isTrusted: () => true }),
+        }) as unknown as ServerPluginContext,
+      isEnabled: () => true,
+      repoRoot,
+      onActivationFailed: (id) => {
+        registry.releasePlugin(id);
+      },
+    });
+    const app = await appFor(registry);
+    expect((await get(app, "good")).statusCode).toBe(200);
+    expect((await get(app, "bad")).statusCode).toBe(403);
+    expect(registry.list().map((e) => e.pluginId)).toEqual(["good"]);
+    await app.close();
+  });
+
+  it("a runtime disable (setPluginsEnabled -> onPluginsDisabled) denies the next verified GET", async () => {
+    const registry = createCapabilityRegistry();
+    registry.register("x", { prefix: PREFIX, verify: goodToken });
+    const off = onPluginsDisabled((ids) => {
+      for (const id of ids) registry.releasePlugin(id);
+    });
+    const app = Fastify();
+    app.addHook("onRequest", createCapabilityStamper(registry, { warn: () => {} }).hook);
+    app.addHook("onRequest", createNetworkGuardHook({ trustedNetworks: [], logDenial: () => {} }));
+    app.get(`${PREFIX}*`, async () => ({ ok: true }));
+    await app.ready();
+    const hit = () => app.inject({ method: "GET", url: `${PREFIX}ping`, remoteAddress: REMOTE, headers: { "x-forwarded-for": REMOTE, "x-share": TOKEN } });
+    expect((await hit()).statusCode).toBe(200);
+    // Drive the real toggle against a throw-away repo root holding plugin `x`.
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "cap-sweep-home-"));
+    const prevHome = process.env.HOME;
+    process.env.HOME = home;
+    try {
+      writePlugin("x", register("x"));
+      const res = setPluginsEnabled("x", false, { broadcast: () => {}, repoRoot });
+      expect(res.ok).toBe(true);
+    } finally {
+      if (prevHome !== undefined) process.env.HOME = prevHome;
+      else delete process.env.HOME;
+      fs.rmSync(home, { recursive: true, force: true });
+      off();
+    }
+    expect((await hit()).statusCode).toBe(403);
+    await app.close();
   });
 });
 
