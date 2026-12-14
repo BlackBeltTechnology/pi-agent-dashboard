@@ -88,10 +88,10 @@
 ## 7. User documentation
 
 - [x] 7.1 Update `packages/docs-site/src/content/docs/openspec-packages/openspec-settings.mdx` (untrusted line, Review & trust) and add or update its capture target with `covers` ids for the new row
-- [ ] 7.2 Update `packages/docs-site/src/content/docs/chat/questions-approvals.mdx` (pipeline-trust dialog, desktop-app native box and Show all) and add a capture target for `PipelineTrustDialog` (or list the native box in `packages/docs-site/src/inventory-exclusions.json` with the reason "OS dialog")
-- [ ] 7.3 Re-record the affected screen renders via `capture` / `capture:try` into `packages/docs-site/frames/` (Docs: screens)
+- [x] 7.2 Update `packages/docs-site/src/content/docs/chat/questions-approvals.mdx` (pipeline-trust dialog, desktop-app native box and Show all) and add a capture target for `PipelineTrustDialog` (or list the native box in `packages/docs-site/src/inventory-exclusions.json` with the reason "OS dialog")
+- [x] 7.3 Re-record the affected screen renders via `capture` / `capture:try` into `packages/docs-site/frames/` (Docs: screens)
 - [x] 7.4 Add the feature bullet to `docs/user-features.md` (via DocScribe) and map it in `packages/docs-site/src/user-features-map.json`
-- [ ] 7.5 Run `pnpm --filter ./packages/docs-site build`, `check-frames`, `check-inventory`
+- [x] 7.5 Run `pnpm --filter ./packages/docs-site build`, `check-frames`, `check-inventory`
 
 ## 8. Developer docs
 

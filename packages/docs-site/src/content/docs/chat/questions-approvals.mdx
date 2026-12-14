@@ -3,6 +3,8 @@ title: "Questions & approvals"
 description: "When an agent needs an answer, a permission or a password from you, it asks, and the dashboard tells you."
 ---
 
+import Frame from '../../../components/Frame.astro';
+
 ## What it does
 
 Agents sometimes cannot go on without you. They may ask a question, need access to a folder, or run a command that wants your sudo password. The dashboard shows each request where you will see it, even when you are looking at another session, and nothing is decided for you. Closing a request without answering never says yes.
@@ -49,6 +51,8 @@ The OpenSpec pipeline reads a config file in your project (`.pi/openspec-pipelin
 1. Read the **Project** and the **Config hash**. Under the hash, the window lists every command and value the pipeline will be allowed to run. The dashboard reads this list from the file on disk, not from the agent's message.
 2. To approve, type the phrase shown above the box, `trust` followed by the first 8 characters of the hash, exactly as written. **Trust** stays disabled until it matches.
 3. Press **Trust** to approve, or **Deny** to refuse. Closing the window, pressing Esc or clicking outside it also denies.
+
+<Frame name="pipeline-trust-dialog" alt="The pipeline trust window for the sample-git folder, showing the project path, the config hash, the list of commands and values the pipeline would run, the phrase box and the Deny and Trust buttons" />
 
 If the config changed since the request was made, or the request ran out (it waits 10 minutes), nothing is trusted. The window says so and offers **Copy command**, which copies `openspec-pipeline trust --grant` for you to run in a terminal. That terminal command still works at any time: it asks you to type the same phrase and only works in a real terminal.
 
