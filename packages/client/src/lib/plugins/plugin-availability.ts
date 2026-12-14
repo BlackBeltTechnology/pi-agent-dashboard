@@ -45,7 +45,7 @@ let snapshot: PluginAvailabilitySnapshot = makeSnapshot(null);
 const listeners = new Set<() => void>();
 
 function isAvailable(p: PluginStatusLike): boolean {
-  return p.enabled !== false && p.loaded !== false && p.client?.delivery !== "refused";
+  return p.enabled !== false && p.loaded !== false && p.unsupportedPlatform !== true && p.client?.delivery !== "refused";
 }
 
 /** Replace the status table from a fresh `/api/health.plugins[]` read. */

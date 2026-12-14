@@ -3335,7 +3335,9 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
       const sets = computeReplayEntryTypes(
         discoverPlugins().map((p) => ({
           replayEntryTypes: p.manifest.replayEntryTypes,
-          enabled: resolvePluginEnabled(
+          // Not loaded on an unsupported OS, so its entry types are not replayed either.
+          // See change: add-platform-scoped-plugin-requirements.
+          enabled: !isUnsupportedPlatform(p.manifest) && resolvePluginEnabled(
             getPluginConfigFromFile(config, p.manifest.id) as Record<string, unknown>,
             p.manifest.defaultEnabled,
           ),
