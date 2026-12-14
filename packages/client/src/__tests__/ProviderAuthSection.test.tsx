@@ -1018,8 +1018,11 @@ describe("provider settings on rows (add-provider-env-config)", () => {
     const puts: any[] = [];
     await renderRows([bedrock], { puts });
     fireEvent.click(screen.getByText("Edit"));
-    await screen.findByTestId("env-advanced");
-    expect((screen.getByTestId("env-advanced-input") as HTMLTextAreaElement).value).toMatch(/AWS_SECRET_ACCESS_KEY=•+\nMY_TOKEN=•+/);
+    // The variables live in the dialog's Advanced → Variables pane (merge-provider-env-into-advanced).
+    fireEvent.click(await screen.findByTestId("open-variables"));
+    expect(screen.getByTestId("pane-variables").hidden).toBe(false);
+    expect((within(screen.getByTestId("pane-variables")).getByTestId("env-advanced-input") as HTMLTextAreaElement).value).toMatch(/AWS_SECRET_ACCESS_KEY=•+\nMY_TOKEN=•+/);
+    fireEvent.click(screen.getByTestId("pane-back"));
     type("env-field-AWS_REGION", "eu-west-1");
     await waitFor(() => expect(save().disabled).toBe(false));
     fireEvent.click(save());
@@ -1035,7 +1038,7 @@ describe("provider settings on rows (add-provider-env-config)", () => {
       holdStatus: () => held,
     });
     fireEvent.click(screen.getByText("Edit"));
-    await screen.findByTestId("env-advanced");
+    await screen.findByTestId("open-variables");
     type("env-field-AWS_REGION", "eu-west-1");
     await waitFor(() => expect(save().disabled).toBe(false));
     fireEvent.click(save());
@@ -1051,18 +1054,30 @@ describe("provider settings on rows (add-provider-env-config)", () => {
     const puts: any[] = [];
     const { c } = await renderRows([bedrock], { puts, putAnswer: answer });
     fireEvent.click(screen.getByText("Edit"));
-    await screen.findByTestId("env-advanced");
+    // #X2: Advanced → Variables → type → Back → Save; the refusal navigates back to the Variables pane.
+    fireEvent.click(await screen.findByTestId("open-variables"));
     fireEvent.change(screen.getByTestId("env-advanced-input"), { target: { value: "NODE_OPTIONS=--inspect" } });
+    fireEvent.click(screen.getByTestId("pane-back"));
+    expect(screen.getByTestId("pane-variables").hidden).toBe(true);
     await waitFor(() => expect(save().disabled).toBe(false));
     fireEvent.click(save());
     await waitFor(() => expect(puts).toHaveLength(1));
     expect(puts[0].env.set).toEqual({ NODE_OPTIONS: "--inspect" });
     const err = await screen.findByTestId("env-advanced-error");
     expect(err.textContent).toBe("NODE_OPTIONS is reserved and cannot be set here.");
-    await waitFor(() => expect((screen.getByTestId("env-advanced") as HTMLDetailsElement).open, screen.getByTestId("env-advanced").outerHTML.slice(0, 200)).toBe(true));
+    await waitFor(() => expect(screen.getByTestId("pane-variables").hidden).toBe(false));
+    expect(screen.getByTestId("open-variables-meta").textContent).toBe("check");
     // Still editing: the dialog did not close as saved.
     expect(screen.getByRole("dialog")).toBeTruthy();
     expect(screen.getByTestId("provider-edit")).toBeTruthy();
+
+    // #X3: the same refusal on a re-save with no edits navigates again.
+    fireEvent.click(screen.getByTestId("pane-back"));
+    expect(screen.getByTestId("pane-variables").hidden).toBe(true);
+    await waitFor(() => expect(save().disabled).toBe(false));
+    fireEvent.click(save());
+    await waitFor(() => expect(puts).toHaveLength(2));
+    await waitFor(() => expect(screen.getByTestId("pane-variables").hidden).toBe(false));
   });
 
   it("a 409 credential-type conflict renders the remove-first message in the Edit pane", async () => {

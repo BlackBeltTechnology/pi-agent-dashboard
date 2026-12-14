@@ -11,6 +11,9 @@
  * body holding only what changed) through `onChange`; the owner sends it.
  *
  * See change: add-provider-env-config (D1, D3, D6, D7, D10).
+ * With `variablesHost` (the Edit dialog) the variables editor is portalled
+ * into the dialog's Variables pane instead of an inline Advanced.
+ * See change: merge-provider-env-into-advanced (D1, D2).
  */
 
 import { SelectField, SettingsCopyButton, SettingsFacts, SettingsNotice, TextAreaField, TextField } from "@blackbelt-technology/dashboard-plugin-runtime";
@@ -26,6 +29,7 @@ import {
 import type { PackageProviderInput } from "@blackbelt-technology/pi-dashboard-shared/package-providers.js";
 import type { KeyFileInfo, ProviderAuthStatus, ProviderHostDetect } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { getApiBase } from "../../lib/api/api-context.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { PathPickerDialog } from "../primitives/PathPickerDialog.js";
@@ -86,6 +90,29 @@ export interface ApiKeySaveFailure {
 export interface PackageEnvConfig {
   mode: "key" | "variables";
   inputs: readonly PackageProviderInput[];
+}
+
+/** What the hosted variables editor reports to its host (the Variables row of the dialog's Advanced). */
+export interface VariablesMeta {
+  /** The chosen method takes variables: the editor is rendered. */
+  active: boolean;
+  /** Variables that would be stored (kept masked names included; blank package lines excluded). */
+  count: number;
+  /** The text does not parse. */
+  invalid: boolean;
+  /** A server refusal names a variable. */
+  refused: boolean;
+}
+
+const INACTIVE_META: VariablesMeta = { active: false, count: 0, invalid: false, refused: false };
+
+/**
+ * Host the variables editor elsewhere: no inline Advanced; the editor is portalled into `target` and
+ * `onMeta` fires only when a meta field changes (and inactive on unmount). See change: merge-provider-env-into-advanced (D1).
+ */
+export interface VariablesHost {
+  target: HTMLElement | null;
+  onMeta: (m: VariablesMeta) => void;
 }
 
 /** A server refusal naming a variable, rendered next to the Advanced text area. */
@@ -160,6 +187,8 @@ function fieldLabel(f: EnvField): string {
 interface AdvancedParse {
   /** Names to write (untouched masked lines excluded). */
   set: Record<string, string>;
+  /** Names of untouched masked lines: the stored secret is kept. */
+  kept: Set<string>;
   /** Every name still present in the text. */
   names: Set<string>;
   error: string | null;
@@ -169,6 +198,7 @@ function parseAdvanced(providerId: string, text: string, storedSecrets: Readonly
   const set: Record<string, string> = {};
   const names = new Set<string>();
   const errors: string[] = [];
+  const kept = new Set<string>();
   for (const raw of text.split("\n")) {
     const line = raw.replace(/\r$/, "");
     if (line.trim() === "") continue;
@@ -187,15 +217,18 @@ function parseAdvanced(providerId: string, text: string, storedSecrets: Readonly
     names.add(name); // recorded first: a retained blank line is "still present", never a removal
     // A pre-listed package variable left empty is not set (and not sent).
     if (skipEmpty && value.trim() === "") continue;
-    if (value === ENV_MASK_MARKER && storedSecrets.has(name)) continue;
+    if (value === ENV_MASK_MARKER && storedSecrets.has(name)) {
+      kept.add(name);
+      continue;
+    }
     set[name] = value;
   }
-  return { set, names, error: errors.length > 0 ? errors.join(" ") : null };
+  return { set, kept, names, error: errors.length > 0 ? errors.join(" ") : null };
 }
 
 // ── Component ────────────────────────────────────────────────────────────────
 
-export function ProviderEnvFields({ providerId, stored, refusal, onChange, endpoint, packageEnv }: {
+export function ProviderEnvFields({ providerId, stored, refusal, onChange, endpoint, packageEnv, variablesHost }: {
   providerId: string;
   /** The stored row, for an Edit; absent on Add. */
   stored?: ProviderAuthStatus;
@@ -204,6 +237,8 @@ export function ProviderEnvFields({ providerId, stored, refusal, onChange, endpo
   endpoint?: EnvEndpointBinding;
   /** Package provider: pre-lists the referenced variables and applies the key-with-variables rule. */
   packageEnv?: PackageEnvConfig;
+  /** Edit dialog: render the variables editor in the host's pane, not in an inline Advanced. */
+  variablesHost?: VariablesHost;
 }) {
   const isEdit = stored !== undefined;
   const catalogued = catalogEntry(providerId) !== undefined;
@@ -402,6 +437,28 @@ export function ProviderEnvFields({ providerId, stored, refusal, onChange, endpo
     onChangeRef.current(draft);
   }, [draft]);
 
+  // ── Hosted editor meta (edge-triggered; inactive on unmount) ───────────────
+  const onMetaRef = useRef(variablesHost?.onMeta);
+  onMetaRef.current = variablesHost?.onMeta;
+  const lastMeta = useRef<VariablesMeta>(INACTIVE_META);
+  const metaActive = advancedActive && found !== null;
+  // Each name once: a masked line plus an edited line of the same name store one variable.
+  const metaCount = metaActive ? new Set([...Object.keys(advanced.set), ...advanced.kept]).size : 0;
+  const metaInvalid = metaActive && advanced.error !== null;
+  const metaRefused = metaActive && refusalKey !== "";
+  useEffect(() => {
+    const m = { active: metaActive, count: metaCount, invalid: metaInvalid, refused: metaRefused };
+    const p = lastMeta.current;
+    if (p.active === m.active && p.count === m.count && p.invalid === m.invalid && p.refused === m.refused) return;
+    lastMeta.current = m;
+    onMetaRef.current?.(m);
+  }, [metaActive, metaCount, metaInvalid, metaRefused]);
+  useEffect(() => () => {
+    if (lastMeta.current === INACTIVE_META) return;
+    lastMeta.current = INACTIVE_META;
+    onMetaRef.current?.(INACTIVE_META);
+  }, []);
+
   // ── Render ─────────────────────────────────────────────────────────────
   if (found === null) {
     return (
@@ -447,6 +504,13 @@ export function ProviderEnvFields({ providerId, stored, refusal, onChange, endpo
   const profileField = method.fields.find((f) => f.source === "awsProfile");
   const pickingField = picking ? method.fields.find((f) => f.name === picking) : undefined;
   const advancedError = parseError(advanced.error, refusal, advancedActive);
+  const variablesEditor = (
+    <TextAreaField label={hasPackage ? i18nT("providerEnv.package.variables", undefined, "Variables") : i18nT("providerEnv.extraVariables", undefined, "Extra variables")} mono
+      hint={hasPackage
+        ? i18nT("providerEnv.package.variablesHint", undefined, "Variables this package reads. One NAME=value per line; empty ones are skipped. Values are stored in auth.json; a masked value is kept unless you edit it.")
+        : i18nT("providerEnv.advancedHint", undefined, "One NAME=value per line. Values are stored in auth.json; a masked value is kept unless you edit it.")}
+      value={advancedText} onChange={setAdvancedText} error={advancedError} testIds={{ control: "env-advanced-input", error: "env-advanced-error" }} />
+  );
 
   return (
     <div className="space-y-3" data-testid="env-fields">
@@ -464,7 +528,9 @@ export function ProviderEnvFields({ providerId, stored, refusal, onChange, endpo
 
       {hasPackage && pkgKeyMode ? (
         <div className="space-y-1 text-[11px] text-[var(--text-muted)]" data-testid="env-package-note">
-          <p>{i18nT("providerEnv.package.savedTogether", undefined, "The key and the variables below are saved together.")}</p>
+          <p>{variablesHost
+            ? i18nT("providerEnv.package.savedTogetherAdvanced", undefined, "The key and the variables under Advanced → Variables are saved together.")
+            : i18nT("providerEnv.package.savedTogether", undefined, "The key and the variables below are saved together.")}</p>
           {pkgHostKey ? (
             <p data-testid="env-package-hostkey">
               {i18nT("providerEnv.package.hostKey", { name: pkgHostKey.name }, "The key is otherwise read from {name} on the dashboard host. A key saved here is stored with the variables and used instead.")}
@@ -550,14 +616,12 @@ export function ProviderEnvFields({ providerId, stored, refusal, onChange, endpo
 
       {method.fields.map(renderField)}
 
-      {advancedActive ? (
+      {advancedActive && variablesHost ? (
+        variablesHost.target ? createPortal(variablesEditor, variablesHost.target) : null
+      ) : advancedActive ? (
         <details open={advancedOpen} onToggle={(e) => setAdvancedOpen(e.currentTarget.open)} data-testid="env-advanced">
           <summary className="cursor-pointer text-[11px] text-[var(--text-muted)]">{i18nT("providerEnv.advanced", undefined, "Advanced")}</summary>
-          <TextAreaField label={hasPackage ? i18nT("providerEnv.package.variables", undefined, "Variables") : i18nT("providerEnv.extraVariables", undefined, "Extra variables")} mono
-            hint={hasPackage
-              ? i18nT("providerEnv.package.variablesHint", undefined, "Variables this package reads. One NAME=value per line; empty ones are skipped. Values are stored in auth.json; a masked value is kept unless you edit it.")
-              : i18nT("providerEnv.advancedHint", undefined, "One NAME=value per line. Values are stored in auth.json; a masked value is kept unless you edit it.")}
-            value={advancedText} onChange={setAdvancedText} error={advancedError} testIds={{ control: "env-advanced-input", error: "env-advanced-error" }} />
+          {variablesEditor}
         </details>
       ) : null}
 

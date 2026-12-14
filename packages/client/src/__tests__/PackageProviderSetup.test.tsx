@@ -257,6 +257,69 @@ describe("review fixes (package-provider-setup)", () => {
   });
 });
 
+// ── Package variables under the Edit dialog's Advanced (merge-provider-env-into-advanced D5) ──
+
+describe("package Edit: Variables under the one Advanced (E10–E13, X4)", () => {
+  const summaries = () => Array.from(document.querySelectorAll("summary")).filter((el) => el.textContent === "Advanced");
+  const rowIds = () => Array.from(screen.getByTestId("advanced-rows").querySelectorAll("button[data-testid^='open-']")).map((el) => el.getAttribute("data-testid"));
+  const K6_KEYED = { ...K6, storedCredential: true, storedCredentialType: "api_key" as const, setUp: true };
+  const editK6 = (entry: object = K6_KEYED, cred: object = { type: "api_key", key: "••••••••" }) => {
+    mockFetch({ "GET /credential": () => ({ body: cred }) });
+    render(<PackageProviderSetup entry={entry as never} mode="edit" onClose={() => {}} onChanged={() => {}} />);
+  };
+
+  it("#E10 a keyed package has one collapsed Advanced: Variables, then View as JSON", async () => {
+    editK6();
+    await screen.findByTestId("open-variables");
+    expect(summaries()).toHaveLength(1);
+    expect((summaries()[0].parentElement as HTMLDetailsElement).open).toBe(false);
+    expect(rowIds()).toEqual(["open-variables", "open-json"]);
+  });
+
+  it("#E11 a session-reported package's Advanced holds only Variables", async () => {
+    const session = { ...base, id: "sess-prov", displayName: "Sess", origin: "session" as const, source: "session", setUp: true, storedCredential: true, inputs: [], authMethods: undefined };
+    mockFetch();
+    render(<PackageProvidersSection api={apiOf(session)} />);
+    fireEvent.click(screen.getByTestId("package-provider-edit"));
+    await screen.findByTestId("open-variables");
+    expect(rowIds()).toEqual(["open-variables"]);
+    expect(summaries()).toHaveLength(1);
+  });
+
+  // test-plan #E12 read "zero Advanced (as today)"; today a non-generic package already has one Advanced
+  // (View as JSON) and keeps it unchanged — the invariant is "never more than one", no Variables row.
+  it("#E12 a signed-in sign-in-only package without referenced variables gets no Variables row (Advanced unchanged)", async () => {
+    mockFetch({ "GET /credential": () => ({ body: { type: "oauth" } }) });
+    render(<PackageProvidersSection api={apiOf({ ...K8, inputs: [] })} />);
+    fireEvent.click(screen.getByTestId("package-provider-edit"));
+    await screen.findByTestId("provider-edit-dialog");
+    expect(summaries().length).toBeLessThanOrEqual(1);
+    expect(rowIds()).toEqual(["open-json"]);
+    expect(screen.queryByTestId("open-variables")).toBeNull();
+  });
+
+  it("#E13 the Edit note points at Advanced → Variables; the Add note still says below", async () => {
+    editK6();
+    const note = await screen.findByTestId("env-package-note");
+    expect(note.textContent).toContain("under Advanced → Variables");
+    expect(note.textContent).not.toContain("below");
+    cleanup();
+    mockFetch();
+    openNeedsSetup(K6);
+    expect(screen.getByTestId("env-package-note").textContent).toContain("below");
+  });
+
+  it("#X4 variables typed with no key stored: Save disabled and key-required shown in the main pane", async () => {
+    editK6({ ...K6, setUp: true, storedCredential: false }, {});
+    fireEvent.click(await screen.findByTestId("open-variables"));
+    fireEvent.change(screen.getByTestId("env-advanced-input"), { target: { value: "VARS_TEAM=platform\nVARS_TIER=" } });
+    fireEvent.click(screen.getByTestId("pane-back"));
+    expect((screen.getByTestId("dialog-submit") as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByTestId("pane-main").contains(screen.getByTestId("env-key-required"))).toBe(true);
+    expect(screen.getByTestId("pane-main").hidden).toBe(false);
+  });
+});
+
 describe("sign-in poll ownership (review)", () => {
   it("#F27 (review) a late poll answer of a cancelled flow does not fail its replacement on the same row", async () => {
     const K8new = { ...K8, setUp: false, storedCredential: false, storedCredentialType: undefined };
