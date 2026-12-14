@@ -18,8 +18,8 @@
  *   to a socket that was just issued a prompt capability (a reloaded tab gets its dialog back).
  * - `readmit` (registry dep) re-admits a stored `projectRoot` through the same admission guard.
  *
- * Kept out of `server.ts` so the same wiring is exercised against a real gateway. The gateway's own
- * registration of the two handlers (tasks 3.2/3.3) is NOT done here: see `InstalledPipelineTrust`.
+ * Kept out of `server.ts` so the same wiring is exercised against a real gateway. `server.ts` registers
+ * the two handlers (literal `registerHandler` calls) and `setCapabilitySnapshot(snapshot)`: see `InstalledPipelineTrust`.
  */
 
 import type {
@@ -63,9 +63,9 @@ export interface InstallPipelineTrustOptions {
 export interface InstalledPipelineTrust {
   registry: PipelineTrustRegistry;
   /**
-   * The `pipeline_trust_open` handler. NOT registered by this module: the gateway side (task 3.2)
-   * registers it (`registerHandler("pipeline_trust_open", pipelineTrust.onOpen)` in `server.ts`, or a
-   * native gateway case). The ws tier (`operate`) and classification already exist (task 3.1).
+   * The `pipeline_trust_open` handler. NOT registered by this module: `server.ts` registers it
+   * (`registerHandler("pipeline_trust_open", pipelineTrust.onOpen)`; the bus-client verb-completeness test
+   * scans that literal call). The ws tier (`operate`) and classification exist (task 3.1).
    */
   onOpen(msg: PipelineTrustOpenMessage, ws: WebSocket): void;
   /** The `pipeline_trust_response` handler; registered by the gateway side like `onOpen`. */

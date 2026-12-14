@@ -17,10 +17,12 @@ The dashboard keeps an eye on your project folders for OpenSpec changes so the b
 2. **Watch OpenSpec changes** turns the whole feature on or off. When off, the dashboard stops checking folders and session cards show no OpenSpec phase or progress.
 3. **Workflow buttons** chooses which buttons appear on session cards and in the message box: **Core** (propose, explore, apply, archive), **Expanded** (adds new, continue, ff, verify, sync, bulk-archive and onboard) or **Custom** to pick them one by one.
 4. Under **Folders**, switch OpenSpec off for a single folder. **Offer OpenSpec initialization** shows a one-line offer on folders that do not use OpenSpec yet, and **Update all projects** refreshes the OpenSpec files in every folder that needs it.
-5. Open **Advanced** for the fine tuning: **Check every** (seconds between checks, 5 to 3600), **Spread checks out** (a random wait so many folders are not scanned at the same moment), **Checks at the same time** (how many sessions OpenSpec may start at once, 1 to 16) and **Skip unchanged changes** (re-read only what changed, or always re-read everything).
-6. Click **Save** when the save bar appears.
+5. If a folder has an OpenSpec pipeline config that you have not approved yet, its row shows **Pipeline config untrusted** and a **Review & trust** button. The pipeline config lists commands that the OpenSpec pipeline (the plan and ship workflows) runs on your machine, so it waits for your approval. Click **Review & trust** to see the project, the config hash and every command, then approve or deny. The label and the button disappear once the config is trusted. The full steps are on the [Questions & approvals](../../chat/questions-approvals/) page.
+6. Open **Advanced** for the fine tuning: **Check every** (seconds between checks, 5 to 3600), **Spread checks out** (a random wait so many folders are not scanned at the same moment), **Checks at the same time** (how many sessions OpenSpec may start at once, 1 to 16) and **Skip unchanged changes** (re-read only what changed, or always re-read everything).
+7. Click **Save** when the save bar appears.
 
 ## Good to know
 
 - The workflow buttons choice controls which buttons appear on session cards and in the message box.
+- Editing the pipeline config, or pulling a change to it, makes the folder ask for approval again. Nothing runs from a config you have not approved.
 - The defaults suit most projects; change them only if the board feels slow to update or too busy.

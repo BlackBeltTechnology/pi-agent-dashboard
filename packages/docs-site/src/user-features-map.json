@@ -19,6 +19,7 @@
   "Bundled skills: `/dashboard:*` commands, browser automation, doctor, project-init": "skills-extensions-pages",
   "Browse changes, specs and archive; kanban-style board": "openspec",
   "Tick tasks off from the UI, attach a proposal to a session, launch explore/new-change dialogs": "openspec-change-reader",
+  "Approve OpenSpec pipeline trust from the dashboard or the desktop app, without a terminal": "openspec",
   "Convert PDF/DOCX/PPTX/XLSX/HTML to markdown and summarize them": "bundled-tools",
   "Transcribe meeting recordings to speaker-labelled subtitles": "bundled-tools",
   "Generate images (Gemini) and video storyboards (Veo)": "bundled-tools",

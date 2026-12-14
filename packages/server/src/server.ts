@@ -2470,7 +2470,7 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
   browserGateway.registerHandler("provision_response", provisioning.onResponse);
   // openspec-pipeline trust requests (change: dashboard-grant-pipeline-trust): the registry wired to the
   // operator sockets, admitting cwds against the same known set as the git / openspec routes. The two
-  // WS handlers (`pipelineTrust.onOpen` / `onResponse`) are registered by the gateway side (task 3.2).
+  // WS handlers are registered below (literal calls: the bus-client verb-completeness test scans them).
   const pipelineTrustAdmission: RouteAdmissionDeps = {
     knownCwds: knownFolderCwds,
     admitOptions: { onIndeterminate: cwdAdmissionLogger },
@@ -2486,6 +2486,10 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
       },
     },
   });
+  browserGateway.registerHandler("pipeline_trust_open", pipelineTrust.onOpen);
+  browserGateway.registerHandler("pipeline_trust_response", pipelineTrust.onResponse);
+  // A socket issued a prompt capability (a reloaded tab) gets the pending requests back: that socket only.
+  browserGateway.setCapabilitySnapshot(pipelineTrust.snapshot);
   // REST refusals whose only fault is missing local proof: one bounded line per (route, reason) per window.
   // See change: close-container-loopback-impersonation (D6).
   const localProofRefusalLog = createLocalProofRefusalLogger();

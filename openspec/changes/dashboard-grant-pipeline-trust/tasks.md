@@ -49,12 +49,12 @@
 ## 3. WebSocket protocol
 
 - [x] 3.1 Add `pipeline_trust_open`, `pipeline_trust_response`, `pipeline_trust_request`, `pipeline_trust_state`, `pipeline_trust_reply` to `packages/shared/src/browser-protocol.ts`; tiers in `ws-message-tiers.ts`; classification in `ws-road-classification.ts`, `ws-message-scope.ts`, and `frameClassOf` (`state`)
-- [ ] 3.2 Gateway handlers in `packages/server/src/pairing/browser-gateway.ts`: accept only `holdsLiveCapability` + operate; admission on open (WS reply code on refusal); approve order pending → ladder → `nativeOnly` → phrase → re-admit + re-resolve → `recordTrust`; broadcast only to capability operate sockets; pending snapshot on capability issue
-- [ ] 3.3 Test (L1, `packages/server/src/__tests__/browser-gateway-pipeline-trust.test.ts`, exemplar `packages/server/src/__tests__/browser-gateway-grant-channel.test.ts`; seam: gateway WS handlers): capability+operate / no capability / capability+observe sockets · approve with correct phrase · only the first records; others dropped, counter +1 (test-plan #E13)
-- [ ] 3.4 Test (L1, `browser-gateway-pipeline-trust.test.ts`, exemplar `browser-gateway-grant-channel.test.ts`; seam: gateway): phrases `trust 6af9130` / `trust 6af91300` / `trust 6af913000` / `Trust 6af91300` / empty · approve · only exact records; others reply `phrase` (test-plan #E14)
-- [ ] 3.5 Test (L1, `browser-gateway-pipeline-trust.test.ts`, exemplar `browser-gateway-grant-channel.test.ts`; seam: gateway): config edited after create · approve · reply `hash_mismatch`, file unchanged (test-plan #E16)
-- [ ] 3.6 Test (L1, `browser-gateway-pipeline-trust.test.ts`, exemplar `browser-gateway-grant-channel.test.ts`; seam: gateway): pending request, socket reconnects and is issued a capability · capability issue · snapshot sent to that socket only (test-plan #F5)
-- [ ] 3.7 Test (L1, `browser-gateway-pipeline-trust.test.ts`, exemplar `browser-gateway-grant-channel.test.ts`; seam: gateway): admission throws / indeterminate · WS open · reply code, token released (test-plan #X8)
+- [x] 3.2 Gateway handlers in `packages/server/src/pairing/browser-gateway.ts`: accept only `holdsLiveCapability` + operate; admission on open (WS reply code on refusal); approve order pending → ladder → `nativeOnly` → phrase → re-admit + re-resolve → `recordTrust`; broadcast only to capability operate sockets; pending snapshot on capability issue
+- [x] 3.3 Test (L1, `packages/server/src/__tests__/browser-gateway-pipeline-trust.test.ts`, exemplar `packages/server/src/__tests__/browser-gateway-grant-channel.test.ts`; seam: gateway WS handlers): capability+operate / no capability / capability+observe sockets · approve with correct phrase · only the first records; others dropped, counter +1 (test-plan #E13)
+- [x] 3.4 Test (L1, `browser-gateway-pipeline-trust.test.ts`, exemplar `browser-gateway-grant-channel.test.ts`; seam: gateway): phrases `trust 6af9130` / `trust 6af91300` / `trust 6af913000` / `Trust 6af91300` / empty · approve · only exact records; others reply `phrase` (test-plan #E14)
+- [x] 3.5 Test (L1, `browser-gateway-pipeline-trust.test.ts`, exemplar `browser-gateway-grant-channel.test.ts`; seam: gateway): config edited after create · approve · reply `hash_mismatch`, file unchanged (test-plan #E16)
+- [x] 3.6 Test (L1, `browser-gateway-pipeline-trust.test.ts`, exemplar `browser-gateway-grant-channel.test.ts`; seam: gateway): pending request, socket reconnects and is issued a capability · capability issue · snapshot sent to that socket only (test-plan #F5)
+- [x] 3.7 Test (L1, `browser-gateway-pipeline-trust.test.ts`, exemplar `browser-gateway-grant-channel.test.ts`; seam: gateway): admission throws / indeterminate · WS open · reply code, token released (test-plan #X8)
 
 ## 4. Client
 
@@ -87,7 +87,7 @@
 
 ## 7. User documentation
 
-- [ ] 7.1 Update `packages/docs-site/src/content/docs/openspec-packages/openspec-settings.mdx` (untrusted line, Review & trust) and add or update its capture target with `covers` ids for the new row
+- [x] 7.1 Update `packages/docs-site/src/content/docs/openspec-packages/openspec-settings.mdx` (untrusted line, Review & trust) and add or update its capture target with `covers` ids for the new row
 - [ ] 7.2 Update `packages/docs-site/src/content/docs/chat/questions-approvals.mdx` (pipeline-trust dialog, desktop-app native box and Show all) and add a capture target for `PipelineTrustDialog` (or list the native box in `packages/docs-site/src/inventory-exclusions.json` with the reason "OS dialog")
 - [ ] 7.3 Re-record the affected screen renders via `capture` / `capture:try` into `packages/docs-site/frames/` (Docs: screens)
 - [ ] 7.4 Add the feature bullet to `docs/user-features.md` (via DocScribe) and map it in `packages/docs-site/src/user-features-map.json`
@@ -96,4 +96,4 @@
 ## 8. Developer docs
 
 - [ ] 8.1 Promote the durable decisions D1–D5 (trust-core source export, admitted-checkout requests, WS-only web approval, `trust --request` contract, native-only Electron path) into `docs/openspec-pipeline.md` and `docs/architecture.md` via DocScribe
-- [ ] 8.2 Update `packages/openspec-pipeline/README.md` Trust section (`trust --request`), the implement-skill matrix row "openspec-pipeline trust core → restart the server", and AGENTS.md rows for new files
+- [x] 8.2 Update `packages/openspec-pipeline/README.md` Trust section (`trust --request`), the implement-skill matrix row "openspec-pipeline trust core → restart the server", and AGENTS.md rows for new files

@@ -526,6 +526,13 @@ export interface BrowserGateway {
    */
   setPromptCapabilityPolicy(policy: ((headers: UpgradeHeaders) => boolean) | null): void;
   /**
+   * Install the provider of frames a socket is sent right after it is issued a prompt capability, if it
+   * is then an operator socket (capability AND operate tier): the pending pipeline-trust requests, so a
+   * reloaded tab gets its dialog back. Sent to that socket only; `null` (the default) sends nothing.
+   * See change: dashboard-grant-pipeline-trust (task 3.2).
+   */
+  setCapabilitySnapshot(provider: (() => ServerToBrowserMessage[]) | null): void;
+  /**
    * Whether THIS socket was issued a prompt capability that is still live (design
    * D3 of add-access-provisioning). Per socket: another socket's capability never
    * counts. Backed by a `WeakMap<WebSocket, grantSocketId>` filled at issuance and
@@ -1949,6 +1956,8 @@ export function createBrowserGateway(
   // Decides prompt-capability issuance per connection; null = never issue.
   // See change: add-access-grant-dialog.
   let promptCapabilityPolicy: ((headers: UpgradeHeaders) => boolean) | null = null;
+  // Frames sent to a socket just issued a capability, when it is an operator (see `setCapabilitySnapshot`).
+  let capabilitySnapshot: (() => ServerToBrowserMessage[]) | null = null;
 
   // socket → the id its prompt capability was issued under (D3 of add-access-provisioning).
   // Filled at issuance, cleared on release; liveness is the table in `prompt-channel.ts`.
@@ -2114,6 +2123,14 @@ export function createBrowserGateway(
     if (issueCapability) {
       sendTo(ws, { type: "grant_channel", capability: issuePromptChannel(grantSocketId) });
       capabilitySocketIds.set(ws, grantSocketId);
+      // A reloaded tab gets its pending dialogs back: this socket only, never a broadcast.
+      if (capabilitySnapshot && isOperatorSocket(ws)) {
+        try {
+          for (const frame of capabilitySnapshot()) sendTo(ws, frame);
+        } catch (err) {
+          console.error(`[browser-gw] capability snapshot failed: ${(err as Error)?.message ?? err}`);
+        }
+      }
     }
 
     // Current open questions for this recipient (full replacement; sent even when
@@ -3111,6 +3128,10 @@ export function createBrowserGateway(
 
     setPromptCapabilityPolicy(policy: ((headers: UpgradeHeaders) => boolean) | null): void {
       promptCapabilityPolicy = policy;
+    },
+
+    setCapabilitySnapshot(provider: (() => ServerToBrowserMessage[]) | null): void {
+      capabilitySnapshot = provider;
     },
 
     setTestForceShed(enabled: boolean): boolean {

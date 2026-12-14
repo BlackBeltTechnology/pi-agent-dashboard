@@ -106,6 +106,7 @@ If client changes don't appear in dev mode → check that Vite is actually runni
 | Edited `src/server/` → ran `npm run build` | Server doesn't need build. Just `npx tsx .pi/skills/implement/scripts/restart-server.ts`. |
 | Edited `src/extension/` → restarted server | Bridge code lives in pi sessions, not server. Need `npm run reload`. |
 | Edited `src/client/` in dev mode → ran `npm run build && restart` | Vite HMR was already reloading it. The build was wasted. |
+| Edited the openspec-pipeline trust core (`packages/openspec-pipeline/src/trust-core.ts`, `trust-store.ts`, `trust.ts`) → rebuilt the client, or did nothing | The server imports the trust core as TypeScript source (the package's `./trust-core.js` export), so restart the server. The skills run the CLI from the package's `dist/`, so `trust --request` / `--grant` changes also need `pnpm --filter ./packages/openspec-pipeline build`. Electron main bundles its own copy: rebuild the desktop app to pick it up. |
 | Edited `src/shared/` → only restarted server | Shared types may also be imported by extension and client. Reload + rebuild if those import paths are affected. |
 | Multi-component change → forgot one component | Use `npx tsx .pi/skills/implement/scripts/full-rebuild.ts` — does all three in correct order. |
 

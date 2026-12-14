@@ -10,6 +10,7 @@ Package `packages/openspec-pipeline` (`@blackbelt-technology/pi-dashboard-opensp
 - 1 JSON Schema `schema/openspec-pipeline.v1.json`. Generated from `src/schema.ts` `toJsonSchema()`. Drift test.
 - Runtime dep `yaml` only. No workspace import. Skills never use `npx`. Skill runs `node "<skill dir>/../../../dist/cli.js"`.
 - Depends on `eng-disciplines` (`review-code` = default review rubric).
+- Source export `./trust-core.js` → `src/trust-core.ts`. Server + Electron bundle consume source, not `dist/`. See Trust request.
 
 ## Flow
 
@@ -69,6 +70,68 @@ sequenceDiagram
 - Headless untrusted → `SHIP_IT_BLOCKED.md`, nothing runs.
 - Impl: `src/trust.ts`, `src/exec.ts` (re-exports `execMain`).
 
+## Trust request (change: dashboard-grant-pipeline-trust)
+
+See change: dashboard-grant-pipeline-trust.
+
+Human approval without terminal. Same store, key, and hash as `trust --grant`.
+
+```mermaid
+sequenceDiagram
+  participant Sk as skill step 0
+  participant CLI as trust --request
+  participant S as dashboard server
+  participant H as human
+  Sk->>CLI: trust --check exit 4
+  CLI->>S: POST /api/pipeline-trust/requests + X-Pi-Local-Proof
+  alt refused or already trusted
+    S-->>CLI: refusal code, no request created
+  else pending
+    S-->>CLI: request id
+    loop every 2 s, max 11 min
+      CLI->>CLI: isTrusted on local store
+      CLI->>S: GET /api/pipeline-trust/requests/id
+      S-->>CLI: state only
+    end
+    H->>S: native-result or pipeline_trust_response
+    S->>S: recordTrust
+  end
+  CLI-->>Sk: exit 0 trusted, else exit 4
+```
+
+- Files: `src/trust-core.ts` (source export), `src/trust-store.ts` (atomic writer), `src/trust.ts` (`--request` mode).
+- Entry points: CLI `trust --request`; web `PipelineTrustDialog` over WS; Electron native box (`packages/electron/src/lib/pipeline-trust-main.ts`).
+- D1 trust core: `exports["./trust-core.js"]` + `./package.json`. Server imports under jiti, typechecks from source. No `dist/` build, no second tsconfig.
+- D1 exports: `resolveConfigIn`, `describeTrusted`, `findMainRootAsync`, `isTrusted`, `recordTrust`, `trustFilePath`.
+- D1 fail closed: `findMainRootAsync` = async `execFile`, 5 s timeout. Timeout or error → `git_unavailable`. Never falls back to `projectRoot`.
+- D1 bundle: `BUNDLED_WORKSPACE_PKGS` += `openspec-pipeline`. `bundle-server.mjs` strips `scripts.prepare` from bundled workspace manifests.
+- D1 skew: separately installed CLI → `hash_mismatch` at create → terminal fallback.
+- D2 admitted checkout: `POST /api/pipeline-trust/requests {cwd, commandsHash?, trustFile}` (tier `operate`, local proof) and WS `pipeline_trust_open {cwd, clientRequestId}` share one create path.
+- D2 create: `admitRouteCwd` (`indeterminate` → 503 `cwd-admission-unavailable`; `releaseAdmission` in `finally`) → `resolveConfigIn(canonCwd)` → `projectRoot` must equal `canonCwd` or nearest `.git` ancestor (worktrees included), else `no_config` → `mainRoot` (fail closed), hash, lines.
+- D2 refusals (no request created): `other_trust_file`, `hash_mismatch`, `already_trusted`, `no_config`, `config_invalid`, `git_unavailable`. Ladder: kill switch, host gate `enforce`, approver present (operator socket or live Electron boot parent). HTTP also requires prompting enabled.
+- D2 keys: `projectRoot + commandsHash`. Same key → same pending id. New hash, same root → supersedes older.
+- D2 bounds: HTTP ≤2 pending, 3 creates / 10 min per `projectRoot`. WS ≤2 more pending, no rate limit. TTL 10 min. Terminal states kept 10 min. Memory only. Stored `projectRoot` re-admitted before settle.
+- D3 web approval WS-only: browser → `pipeline_trust_open`, `pipeline_trust_response {id, decision, phrase}`. Tier `operate`. Accepted only from `holdsLiveCapability(ws)` sockets.
+- D3 server → browser: `pipeline_trust_request {…, nativeOnly}`, `pipeline_trust_state {id, state}` (`approved|denied|expired|superseded`), `pipeline_trust_reply {clientRequestId|id, ok, code?}`. Pending snapshot sent on capability issue.
+- D3 approve order: pending → ladder → not `nativeOnly` → `phrase === "trust " + hash.slice(0,8)` → re-admit + re-resolve (`hash_mismatch` on change) → `recordTrust(mainRoot, hash)`.
+- D3 no HTTP route settles. First terminal transition wins.
+- D4 `trust --request` contract: exit 0 = trusted. Exit 4 = everything else (no dashboard, refusal, terminal non-approved state, 404, 3 consecutive connection errors, 11 min deadline).
+- D4 discovery: never reads `dashboard.url`. Host: `PI_DASHBOARD_HOST` → `bindHost` (`~/.pi/dashboard/config.json`) → default. Port: `resolveDashboardPorts`. Dial `localDialHost(host)` (address literal). Proof `X-Pi-Local-Proof` minted from `~/.pi/dashboard/local/token` via vendored `src/vendored/local-credential-proof.ts`.
+- D4 wait: poll local `isTrusted()` + `GET /api/pipeline-trust/requests/:id` (tier `observe`, `{state}` only) every 2 s. Killed CLI → request expires by TTL; dialog shows requester + time.
+- D5 native-only: `nativeOnly` = `PI_DASHBOARD_ELECTRON_INSTANCE` set AND `computeBootParentAlive()` true. Fails closed from boot. Server outliving app → web dialog. Electron attach mode → web dialog.
+- D5 native routes: `GET /api/pipeline-trust/native/pending`; `POST /api/pipeline-trust/requests/:id/native-result {result: "trusted"|"denied"}`. Require verified local proof, loopback peer, no forwarding headers. Bearer, OAuth, trusted-network refused.
+- D5 native-result never writes trust. `trusted` accepted only if `isTrusted` already holds. `denied` only ends request.
+- D5 native box (main process): polls pending every 2 s, ≤1 approval per id. Values from main's own launched server. `dialog.showMessageBox(parent, …)`: project, full hash, first 8 lines + "…and N more". Buttons: Deny (default + cancel), Show all, Trust. One 120 s `signal` per approval.
+- D5 Show all: read-only main-owned `BrowserWindow`. No preload, no IPC, no dashboard origin. Lines rendered into bundled static page. Close re-shows box.
+- D5 Trust: re-read state (still pending, same hash) → vendored `recordTrust` (`packages/electron/src/lib/vendored/trust-store.ts`, drift-tested) → post `native-result`. Stale or mismatch → no write. Deny or timeout → `denied`.
+- D5 rejected: renderer-initiated review; attach-mode lease (deadlocks); native approve route (any local-proof holder could call it).
+- D6 trust written elsewhere: registry checks `isTrusted` every 2 s. Trusted hash → `approved` + `pipeline_trust_state`.
+- D7 status: `GET /api/pipeline-trust/status?cwd=` (tier `operate`; admitted; bounded resolve; fail-closed git; no config command runs) → `{hasConfig, valid, trusted, projectRoot, mainRoot}`. OpenSpec settings Folders row "Pipeline config untrusted · Review & trust" → `pipeline_trust_open`.
+- D8 skills step 0: interactive: `trust --check` exit 4 → `trust --request`. Only exit 0 continues. Other exit or killed → STOP with terminal instruction. Headless: never calls `--request`; keeps `SHIP_IT_BLOCKED.md`.
+- D9 atomic write: re-read map → unique temp `.<name>.<pid>.<rand>.tmp` (0600, same dir) → `rename`. Windows `EPERM`/`EBUSY` retry 3×50 ms. Symlinked path → `realpath`. Concurrent writers may lose update; terminal re-grant recovers.
+- Non-goals: hash or trust-key change; session-scoped trust; remote trust-file write; worktree-init confirm (`worktree-init-confirm-over-ws`).
+- Risk: same-user process forges browser provenance, drives tab or terminal, or writes file → non-goal. Second non-Electron dashboard on same HOME can approve same hash (trust is per user).
+
 ## Isolation
 
 `src/isolate.ts`: `isolate enter|integrate|finish --change <c> [--mode <m>]`. Entry record `<gitDir>/ship-it/<c>/entry.json` = `{change,mode,branch,planningRef,startRef}`.
@@ -122,6 +185,7 @@ Ports: `src/ports.ts` `resolveDashboardPorts` (env > `~/.pi/dashboard/config.jso
 - `src/vendored/*` generated copy of `openspec-dependencies` helpers, types, `hookDefHash`. Header names generator.
 - Regenerate: `node scripts/sync-vendored.mjs` (repo root; `--check` = drift). Drift test `vendored-drift.test.ts` fails when stale.
 - `src/ports.ts` + `src/model-ref.ts` hand-written replacements for `packages/shared` imports.
+- `src/vendored/local-credential-proof.ts` ← `packages/shared/src/local-credential-proof.ts` (`trust --request` proof). `packages/electron/src/lib/vendored/trust-store.ts` ← `src/trust-store.ts` (native approve writer). See change: dashboard-grant-pipeline-trust.
 
 ## Wizard
 

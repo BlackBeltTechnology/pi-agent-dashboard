@@ -16,7 +16,7 @@ The skill exists because both halves are easy to get wrong:
 ```mermaid
 flowchart TD
   A["Did you edit code?"] --> B["src/extension/"]
-  A --> C["src/server/ or src/shared/"]
+  A --> C["src/server/, src/shared/ or<br/>openspec-pipeline trust core (src/trust-core.ts)"]
   A --> D["src/client/ (dev mode)"]
   A --> E["src/client/ (prod mode)"]
   A --> F["Multi-component / openspec"]

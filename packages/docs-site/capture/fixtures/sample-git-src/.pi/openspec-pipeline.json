@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "git": { "baseBranch": "main" },
+  "isolation": { "mode": "branch" },
+  "tests": { "levels": { "unit": { "glob": "src/**/*.test.ts", "cmd": "npm test" } } },
+  "verify": { "test": "npm test", "build": "npm run build" }
+}

@@ -12,6 +12,6 @@
 - `onOpen(msg, ws)` (`pipeline_trust_open`): drop (count) without live capability / operate tier; validate; admit cwd; `create({origin:"ws"})`; reply `pipeline_trust_reply {clientRequestId, id?, ok, code?}` to `ws` only. Repeat open of pending re-sends the request to `ws`. Admission throw / indeterminate → `cwd_admission_unavailable`; token released.
 - `onResponse(msg, ws)` (`pipeline_trust_response`): same drop rule; `deny` → `registry.deny`; `approve` → `registry.approve` (D3 order); reply `{id, ok, code?}` to `ws`.
 - `snapshot()` → pending requests as `pipeline_trust_request[]` for a socket just issued a capability.
-- NOT registered here: `server.ts` / gateway registers `onOpen` / `onResponse` (tasks 3.2–3.7).
+- NOT registered here: `server.ts` registers `onOpen` / `onResponse` (literal `registerHandler` calls; bus-client verb-completeness scans them) and `browserGateway.setCapabilitySnapshot(snapshot)`. Gateway tests: `__tests__/browser-gateway-pipeline-trust.test.ts`.
 
 See change: dashboard-grant-pipeline-trust.

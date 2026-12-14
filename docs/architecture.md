@@ -8536,6 +8536,52 @@ MCP tools: `get_openspec_dependencies`, `openspec_dependencies`.
 - Additive. No migration.
 - Rollback: revert commit. Leftover `dependencies.yaml` files inert.
 
+## OpenSpec pipeline trust approval (change: dashboard-grant-pipeline-trust)
+
+See change: dashboard-grant-pipeline-trust. Decisions D1–D9: [openspec-pipeline.md](openspec-pipeline.md#trust-request-change-dashboard-grant-pipeline-trust).
+
+One trust store (`~/.pi/openspec-pipeline-trust.json`), three approval entry points. Server owns pending state (memory only).
+
+```mermaid
+flowchart LR
+  subgraph Pipe["openspec-pipeline"]
+    CLI["trust --request"]
+    Core["trust-core.ts source export"]
+  end
+  subgraph Srv["Dashboard Server"]
+    Routes["/api/pipeline-trust/*"]
+    Reg["PipelineTrustRegistry"]
+    GW["browser-gateway WS"]
+  end
+  subgraph Web["Web Client"]
+    Dlg["PipelineTrustDialog"]
+  end
+  subgraph Elec["Electron main"]
+    Box["native box"]
+    VW["vendored trust-store"]
+  end
+  Store[("trust store")]
+  CLI -->|POST and poll| Routes
+  Core -->|imported under jiti| Reg
+  Routes --> Reg
+  Reg <-->|pipeline_trust WS| GW
+  GW <--> Dlg
+  Box -->|native-pending and native-result| Routes
+  Box --> VW
+  VW -->|trusted on Trust| Store
+  Reg -->|recordTrust on web approve| Store
+  CLI -->|isTrusted poll| Store
+```
+
+- Admission: only admitted checkout (`admitRouteCwd`) creates a request. Dialog shows server-recomputed fields only. Requester text never shown.
+- Web path: WS only (`pipeline_trust_*`). Approve needs live capability, operate tier, typed phrase `trust <hash8>`. No HTTP route settles.
+- Electron path: `nativeOnly` = `PI_DASHBOARD_ELECTRON_INSTANCE` set AND boot parent alive (`computeBootParentAlive()`). Web approve refused while `nativeOnly`. Native routes need verified loopback proof. `native-result` never writes trust.
+- Electron main reads only its launched server. Renderer not on the approval path. Trust writes use vendored `trust-store.ts`, never the pipeline package.
+- CLI contract: `trust --request` exit 0 trusted, else 4. Host from `PI_DASHBOARD_HOST` → `bindHost` → default. Never reads `dashboard.url`.
+- Bundle: `openspec-pipeline` in `BUNDLED_WORKSPACE_PKGS`; `prepare` stripped from bundled manifest.
+- Server imports pipeline source under jiti. Edit to trust core → server restart.
+- Rejected: requester-named CLI path; server re-implementation of trust core; built `dist/` export; renderer-initiated Electron review; attach-mode lease; native approve route.
+
 ## Electron Server Lifecycle
 
 Paired remote dashboards open in per-server Electron windows (own origin, device cookie): see [electron-server-windows.md](./electron-server-windows.md).

@@ -69,3 +69,5 @@ Side thread (change: add-btw-side-thread). Owns the `BtwRelay` (`gateway.btwRela
 - `BrowserGateway.breakdownRelay`; `frameClassOf`: `context_breakdown` = `state`, key `context_breakdown:<sessionId>`; `replayStoreToSubscribers` replays it after `btwRelay`. See change: add-context-breakdown-view.
 
 `role_set.preset` / `role_preset_save.fromPreset` forwarded unchanged to the bridge; absent stays absent. See change: settings-hotfix (D3).
+
+`setCapabilitySnapshot(provider)`: frames sent to a socket right after it is issued a prompt capability, only when it is then an operator socket (capability + operate tier); that socket only, never a broadcast; provider throw logged, not fatal. `server.ts` passes `pipelineTrust.snapshot` (reloaded tab gets pending `pipeline_trust_request`s). `pipeline_trust_open` / `pipeline_trust_response` handlers are registered in `server.ts`, not here. See change: dashboard-grant-pipeline-trust.
