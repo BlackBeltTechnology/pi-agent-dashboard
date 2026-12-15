@@ -119,6 +119,7 @@ export const SETTINGS_PAGE_ALIASES: Readonly<Record<string, string>> = {
   devices: "remote-access",
   advanced: "developer",
   packages: "add-ons",
+  addons: "add-ons",
   extensions: "add-ons",
   plugins: "add-ons",
   runtimes: `services/${SERVICES_RUNTIMES_TAB}`,

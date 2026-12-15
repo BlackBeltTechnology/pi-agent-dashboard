@@ -6,12 +6,11 @@ import type { FastifyInstance } from "fastify";
 import Fastify from "fastify";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  AlreadyAtDestinationError,
   InvalidMoveRequestError,
   InvalidResetRequestError,
-  PackageOperationBusyError,
   UnsupportedSourceForDestinationError,
 } from "../package/package-manager-wrapper.js";
+import { createMutationOriginGate } from "../auth/mutation-origin-gate.js";
 import { registerPackageRoutes } from "../routes/package-routes.js";
 
 // Bridge registry readers (dashboardManaged flag). Default: empty registry.
@@ -44,9 +43,9 @@ import { fetchReadme, PackageNotFoundError, searchPackages } from "../package/np
 
 function createMockWrapper() {
   return {
-    run: vi.fn().mockResolvedValue("op-123"),
-    move: vi.fn().mockResolvedValue("move-456"),
-    reset: vi.fn().mockResolvedValue("reset-789"),
+    run: vi.fn().mockResolvedValue({ operationId: "op-123", position: 0 }),
+    move: vi.fn().mockResolvedValue({ operationId: "move-456", position: 0 }),
+    reset: vi.fn().mockResolvedValue({ operationId: "reset-789", position: 0 }),
     listInstalled: vi.fn().mockReturnValue([{ source: "npm:pi-doom", scope: "user", filtered: false }]),
     checkUpdates: vi.fn().mockResolvedValue([]),
     isBusy: vi.fn().mockReturnValue(false),
@@ -223,7 +222,7 @@ describe("package-routes", () => {
       });
       expect(res.statusCode).toBe(202);
       const body = JSON.parse(res.body);
-      expect(body.data.operationId).toBe("op-123");
+      expect(body.data).toEqual({ operationId: "op-123", position: 0 });
     });
 
     it("returns 400 without source", async () => {
@@ -234,15 +233,70 @@ describe("package-routes", () => {
       });
       expect(res.statusCode).toBe(400);
     });
+  });
 
-    it("returns 409 when busy", async () => {
-      wrapper.run.mockRejectedValueOnce(new PackageOperationBusyError());
+  describe("queued install", () => {
+    it("answers 202 with the job id when another operation is running (no 409)", async () => {
+      wrapper.run.mockResolvedValueOnce({ operationId: "op-q", position: 1 });
       const res = await app.inject({
         method: "POST",
         url: "/api/packages/install",
         payload: { source: "npm:test", scope: "global" },
       });
-      expect(res.statusCode).toBe(409);
+      expect(res.statusCode).toBe(202);
+      expect(JSON.parse(res.body).data.operationId).toBe("op-q");
+    });
+  });
+
+  describe("queue routes", () => {
+    const UUID = "3f2b8c1e-8a9d-4c5e-9d7a-1b2c3d4e5f60";
+    it("GET /api/packages/queue returns the queue state", async () => {
+      const state = { running: { id: "a", kind: "package", label: "install x", position: 0 }, queued: [] };
+      wrapper.queueState = vi.fn().mockReturnValue(state);
+      const res = await app.inject({ method: "GET", url: "/api/packages/queue" });
+      expect(res.statusCode).toBe(200);
+      expect(JSON.parse(res.body)).toEqual({ success: true, data: state });
+    });
+
+    it("DELETE cancels a queued job", async () => {
+      wrapper.cancel = vi.fn().mockReturnValue({ ok: true });
+      const res = await app.inject({ method: "DELETE", url: `/api/packages/queue/${UUID}` });
+      expect(res.statusCode).toBe(200);
+      expect(wrapper.cancel).toHaveBeenCalledWith(UUID);
+    });
+
+    it.each([
+      ["running", 409],
+      ["not_cancellable", 409],
+      ["not_found", 404],
+    ])("DELETE answers %s → %i", async (code, status) => {
+      wrapper.cancel = vi.fn().mockReturnValue({ ok: false, code });
+      const res = await app.inject({ method: "DELETE", url: `/api/packages/queue/${UUID}` });
+      expect(res.statusCode).toBe(status);
+      expect(JSON.parse(res.body).code).toBe(code);
+    });
+
+    it("DELETE from an untrusted origin is refused by the mutation origin gate (handler never runs)", async () => {
+      const gated = Fastify({ logger: false });
+      gated.addHook("onRequest", createMutationOriginGate(() => ({ configuredOrigins: [], trustedNetworks: [] })));
+      wrapper.cancel = vi.fn();
+      registerPackageRoutes(gated, { packageManagerWrapper: wrapper });
+      await gated.ready();
+      const res = await gated.inject({
+        method: "DELETE",
+        url: `/api/packages/queue/${UUID}`,
+        headers: { origin: "http://attacker.example" },
+      });
+      expect(res.statusCode).toBe(403);
+      expect(wrapper.cancel).not.toHaveBeenCalled();
+      await gated.close();
+    });
+
+    it("DELETE rejects a malformed job id before touching the queue", async () => {
+      wrapper.cancel = vi.fn();
+      const res = await app.inject({ method: "DELETE", url: "/api/packages/queue/..%2F..%2Fetc" });
+      expect(res.statusCode).toBe(400);
+      expect(wrapper.cancel).not.toHaveBeenCalled();
     });
   });
 
@@ -301,9 +355,14 @@ describe("package-routes", () => {
       expect(res.statusCode).toBe(202);
       const body = JSON.parse(res.body);
       expect(body.success).toBe(true);
-      expect(body.data.resetId).toBe("reset-789");
-      expect(body.data.publishedSource).toBe("npm:pi-web-access");
-      expect(body.data.phases).toEqual(["install", "remove"]);
+      // test-plan #E11: shape kept, queue fields added
+      expect(body.data).toEqual({
+        resetId: "reset-789",
+        publishedSource: "npm:pi-web-access",
+        phases: ["install", "remove"],
+        operationId: "reset-789",
+        position: 0,
+      });
       expect(wrapper.reset).toHaveBeenCalledWith({
         source: "/home/dev/pi-web-access",
         publishedSource: "npm:pi-web-access",
@@ -350,20 +409,6 @@ describe("package-routes", () => {
       expect(wrapper.reset).not.toHaveBeenCalled();
     });
 
-    it("returns 409 operation_in_flight when a package op is already running", async () => {
-      wrapper.listInstalled.mockReturnValueOnce([
-        { source: "/home/dev/pi-web-access", scope: "user", filtered: false },
-      ]);
-      wrapper.reset.mockRejectedValueOnce(new PackageOperationBusyError());
-      const res = await app.inject({
-        method: "POST",
-        url: "/api/packages/reset-to-npm",
-        payload: { source: "/home/dev/pi-web-access", scope: "global" },
-      });
-      expect(res.statusCode).toBe(409);
-      expect(JSON.parse(res.body).code).toBe("operation_in_flight");
-    });
-
     it("returns 400 invalid_request from InvalidResetRequestError", async () => {
       wrapper.listInstalled.mockReturnValueOnce([
         { source: "/home/dev/pi-web-access", scope: "user", filtered: false },
@@ -389,8 +434,12 @@ describe("package-routes", () => {
       expect(res.statusCode).toBe(202);
       const body = JSON.parse(res.body);
       expect(body.success).toBe(true);
-      expect(body.data.moveId).toBe("move-456");
-      expect(body.data.phases).toEqual(["install", "remove"]);
+      expect(body.data).toEqual({
+        moveId: "move-456",
+        phases: ["install", "remove"],
+        operationId: "move-456",
+        position: 0,
+      });
       expect(wrapper.move).toHaveBeenCalledWith({
         entry: "npm:pi-doom",
         fromScope: "global",
@@ -449,28 +498,6 @@ describe("package-routes", () => {
       });
       expect(res.statusCode).toBe(400);
       expect(JSON.parse(res.body).code).toBe("unsupported_source_for_destination");
-    });
-
-    it("returns 409 already_at_destination", async () => {
-      wrapper.move = vi.fn().mockRejectedValue(new AlreadyAtDestinationError("npm:foo", "global"));
-      const res = await app.inject({
-        method: "POST",
-        url: "/api/packages/move",
-        payload: { entry: "npm:foo", fromScope: "local", fromCwd: "/p", toScope: "global" },
-      });
-      expect(res.statusCode).toBe(409);
-      expect(JSON.parse(res.body).code).toBe("already_at_destination");
-    });
-
-    it("returns 409 operation_in_flight", async () => {
-      wrapper.move = vi.fn().mockRejectedValue(new PackageOperationBusyError());
-      const res = await app.inject({
-        method: "POST",
-        url: "/api/packages/move",
-        payload: { entry: "npm:foo", fromScope: "global", toScope: "local", toCwd: "/p" },
-      });
-      expect(res.statusCode).toBe(409);
-      expect(JSON.parse(res.body).code).toBe("operation_in_flight");
     });
   });
 });

@@ -111,53 +111,48 @@ afterEach(() => {
 });
 
 describe("UnifiedPackagesSection — cross-domain queueing", () => {
-	it("queues an extension op behind a running pi-core update instead of 409ing", async () => {
-		let resolveCore!: (r: Response) => void;
-		const corePromise = new Promise<Response>((res) => {
-			resolveCore = res;
-		});
+	it("an extension op behind a running pi-core update is POSTed and shows queued (the server orders it)", async () => {
 		const calls: string[] = [];
 		const fetchMock = vi.fn(async (url: string) => {
 			calls.push(url);
-			if (url === "/api/pi-core/update") return corePromise;
-			if (url === "/api/packages/check-updates") {
-				return jsonResponse({ success: true, data: [{ source: EXT_SRC }] });
-			}
-			return jsonResponse({ success: true, data: { operationId: "op-ext" } });
+			if (url === "/api/pi-core/update") return new Promise<Response>(() => {});
+			if (url === "/api/packages/check-updates") return jsonResponse({ success: true, data: [{ source: EXT_SRC }] });
+			return jsonResponse({ success: true, data: { operationId: "op-ext", position: 1 } }, 202);
 		});
 		vi.stubGlobal("fetch", fetchMock);
 
 		render(<UnifiedPackagesSection />);
-
-		// The auto check-updates pass makes the extension row offer Update.
 		const extTestId = `addon-update-${FEATURE_ID}`;
 		await waitFor(() => expect(screen.getByTestId(extTestId)).toBeTruthy());
 
-		// 1. Start the pi-core update — its POST stays pending.
 		openRowMenu(`pi-core-row-${PI}`);
 		await act(async () => {
 			fireEvent.click(screen.getByTestId(`pi-core-row-${PI}-update`));
 			await flush();
 		});
+		await act(async () => {
+			window.dispatchEvent(new CustomEvent("pi-package-event", {
+				detail: { type: "package_queue_state", running: { id: "job-core", kind: "exclusive", label: "pi-core update", source: `pi-core:${PI}`, position: 0 }, queued: [] },
+			}));
+			await flush();
+		});
 		expect(packageQueue.getRunning()?.source).toBe(`pi-core:${PI}`);
 
-		// 2. Fire the extension op while pi-core holds the slot.
 		await act(async () => {
 			fireEvent.click(screen.getByTestId(extTestId));
 			await flush();
 		});
-
-		// 3. It queues — no POST, no error.
+		// POSTed at once; no error, shown queued.
+		expect(calls.filter((u) => u === "/api/packages/update")).toHaveLength(1);
 		expect(packageQueue.getStateForSource(EXT_SRC)).toBe("queued");
-		expect(calls.filter((u) => u.startsWith("/api/packages/update"))).toHaveLength(0);
 
-		// 4. Pi-core finishes → the extension op drains automatically.
+		// The server starts it after pi-core: the frame moves it to running.
 		await act(async () => {
-			resolveCore(jsonResponse({ success: true, data: { results: [{ name: PI, success: true }] } }));
+			window.dispatchEvent(new CustomEvent("pi-package-event", {
+				detail: { type: "package_queue_state", running: { id: "op-ext", kind: "package", action: "update", source: EXT_SRC, label: "update", position: 0 }, queued: [] },
+			}));
 			await flush();
 		});
-
 		expect(packageQueue.getStateForSource(EXT_SRC)).toBe("running");
-		expect(calls).toContain("/api/packages/update");
 	});
 });

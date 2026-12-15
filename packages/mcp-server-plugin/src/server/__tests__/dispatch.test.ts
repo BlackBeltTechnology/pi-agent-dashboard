@@ -812,11 +812,11 @@ describe("E44 — tools/list never advertises the answer tools (D2)", () => {
     for (const n of ANSWER_TOOLS) expect(names).not.toContain(n);
   });
 
-  it("the operate list is exactly the manifest (158 rows) and stays within the size bounds", async () => {
+  it("the operate list is exactly the manifest (160 rows) and stays within the size bounds", async () => {
     const r = await dispatchRpc(req("tools/list"), MODERN, callerAt("operate"), deps());
     const names = toolNames(r);
     expect(names).toHaveLength(GENERATED_TOOLS.length);
-    expect(names).toHaveLength(158);
+    expect(names).toHaveLength(160);
     expect(names.length).toBeGreaterThan(100);
     expect(names.length).toBeLessThan(200);
   });

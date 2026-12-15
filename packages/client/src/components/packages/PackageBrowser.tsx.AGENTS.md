@@ -1,7 +1,5 @@
-# PackageBrowser.tsx — index
 
-Main package management surface. Exports `PackageBrowser`. Props: `scope`, `cwd`, `onViewReadme`, `onConfirmInstall`, `showInstalledSection`. Composes `RecommendedExtensions` + installed `PackageRow` list + URL install input + npm search (`usePackageSearch`) + type-filter pills + `PackageCard` grid. Source-keyed `installedInfo` map detects cross-scope installs. Checks updates via `/api/packages/check-updates`. Installed rows here are non-recommended only → never source overrides (no `override` pill). See change: flag-package-source-overrides.
 
-## addons-hub-declutter
+## rework-addons-browse-tab
 
-New prop `hideGlobalInstalledRecommended` → `RecommendedExtensions.hideGlobalInstalled`. Installed section skips `dashboardManaged` rows. Listens for `ADDONS_NPM_SEARCH_EVENT` → sets search query + focuses input. See change: addons-hub-declutter.
+Browse layout (accepted variant A) from the settings kit (`Section`, `ItemRow`, `BTN`, `CONTROL`). Pinned search (`package-search-input`) over recommended AND npm (`mergeBrowse`; recommended first; type from `dashboardPlugin`; downloads from the npm hit), type chips All + 5 (`type-chip-*`), no-query view = compact `RecommendedExtensions` + "Popular on npm" (`PackageCard` rows). One-line `queue-summary` ("Installing <name> · N queued") + success-tone `queue-drain-notice` (no info-tone notice; static guard). URL install = folded `<form>` (`url-install-toggle`, `package-url-input`); `onConfirmInstall(source, pkg?, { onConfirmed })`: the field clears only on confirm. Owns `useRecommendedExtensions`. See change: rework-addons-browse-tab.

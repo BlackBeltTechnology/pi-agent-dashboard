@@ -6,6 +6,12 @@ import {
   listManagedBridges,
   listManagedPackageOwnership,
 } from "@blackbelt-technology/pi-dashboard-shared/plugin-bridge-register.js";
+import type {
+  PackageMoveResponse,
+  PackageOperationResponse,
+  PackageQueueResponse,
+  PackageResetResponse,
+} from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
 import type { ApiResponse } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import type { FastifyInstance } from "fastify";
 import type { LocalTrustContext } from "../auth/local-proof.js";
@@ -21,13 +27,14 @@ import {
 import { fetchPackageMeta, fetchReadme, PackageNotFoundError, searchPackages } from "../package/npm-search-proxy.js";
 import type { PackageEntry, PackageManagerWrapper } from "../package/package-manager-wrapper.js";
 import {
-  AlreadyAtDestinationError,
   InvalidMoveRequestError,
   InvalidResetRequestError,
-  PackageOperationBusyError,
   UnsupportedSourceForDestinationError,
 } from "../package/package-manager-wrapper.js";
 import { parseSourceKind } from "../package/package-source-helpers.js";
+
+/** Queue job ids are UUIDs (`crypto.randomUUID()`). */
+const JOB_ID_RE = /^[0-9a-f-]{8,64}$/i;
 
 /** npm-name lookup used for published-variant resolution. Cached in npm-search-proxy. */
 const lookupNpm = (name: string) => fetchPackageMeta(name);
@@ -71,6 +78,25 @@ export function registerPackageRoutes(
 ) {
   const { packageManagerWrapper } = deps;
   const routeAdmission: RouteAdmissionDeps = deps.routeAdmission ?? {};
+
+  // ── Queue ───────────────────────────────────────────────────────
+
+  fastify.get("/api/packages/queue", async () => {
+    return { success: true, data: packageManagerWrapper.queueState() } satisfies ApiResponse<PackageQueueResponse>;
+  });
+
+  // Job ids are server-minted UUIDs: validate the format, never use it as a path.
+  fastify.delete<{ Params: { id: string } }>("/api/packages/queue/:id", async (request, reply) => {
+    const { id } = request.params;
+    if (!JOB_ID_RE.test(id)) {
+      reply.code(400);
+      return { success: false, error: "invalid job id" } satisfies ApiResponse;
+    }
+    const res = packageManagerWrapper.cancel(id);
+    if (res.ok) return { success: true } satisfies ApiResponse;
+    reply.code(res.code === "not_found" ? 404 : 409);
+    return { success: false, error: res.code === "not_found" ? "job not found" : `job is ${res.code}`, code: res.code } as ApiResponse & { code: string };
+  });
 
   // ── Search npm packages ─────────────────────────────────────────
 
@@ -154,19 +180,15 @@ export function registerPackageRoutes(
       if (!admitted.ok) return sendCwdFailure(reply, admitted.failure);
       const cwd = admitted.cwd;
       try {
-        const operationId = await packageManagerWrapper.run({
+        const queued = await packageManagerWrapper.run({
           action: "install",
           source,
           scope: effectiveScope,
           cwd,
         });
         reply.code(202);
-        return { success: true, data: { operationId } } satisfies ApiResponse;
+        return { success: true, data: queued } satisfies ApiResponse<PackageOperationResponse>;
       } catch (err: any) {
-        if (err instanceof PackageOperationBusyError) {
-          reply.code(409);
-          return { success: false, error: err.message } satisfies ApiResponse;
-        }
         return { success: false, error: err.message } satisfies ApiResponse;
       }
     },
@@ -187,19 +209,15 @@ export function registerPackageRoutes(
       if (!admitted.ok) return sendCwdFailure(reply, admitted.failure);
       const cwd = admitted.cwd;
       try {
-        const operationId = await packageManagerWrapper.run({
+        const queued = await packageManagerWrapper.run({
           action: "remove",
           source,
           scope: effectiveScope,
           cwd,
         });
         reply.code(202);
-        return { success: true, data: { operationId } } satisfies ApiResponse;
+        return { success: true, data: queued } satisfies ApiResponse<PackageOperationResponse>;
       } catch (err: any) {
-        if (err instanceof PackageOperationBusyError) {
-          reply.code(409);
-          return { success: false, error: err.message } satisfies ApiResponse;
-        }
         return { success: false, error: err.message } satisfies ApiResponse;
       }
     },
@@ -216,22 +234,18 @@ export function registerPackageRoutes(
       if (!admitted.ok) return sendCwdFailure(reply, admitted.failure);
       const cwd = admitted.cwd;
       try {
-        const operationId = await packageManagerWrapper.run({
+        const queued = await packageManagerWrapper.run({
           action: "update",
           source: source ?? "",
           scope: effectiveScope,
           cwd,
         });
         if (deps.repinEligibility && isLocallyTrusted({ ip: request.ip, headers: request.headers as Record<string, unknown> }, deps.localTrust)) {
-          deps.repinEligibility.mark(operationId);
+          deps.repinEligibility.mark(queued.operationId);
         }
         reply.code(202);
-        return { success: true, data: { operationId } } satisfies ApiResponse;
+        return { success: true, data: queued } satisfies ApiResponse<PackageOperationResponse>;
       } catch (err: any) {
-        if (err instanceof PackageOperationBusyError) {
-          reply.code(409);
-          return { success: false, error: err.message } satisfies ApiResponse;
-        }
         return { success: false, error: err.message } satisfies ApiResponse;
       }
     },
@@ -283,7 +297,7 @@ export function registerPackageRoutes(
     const toCwd = to.ok ? to.cwd : undefined;
 
     try {
-      const moveId = await packageManagerWrapper.move({
+      const queued = await packageManagerWrapper.move({
         entry: entry as PackageEntry,
         fromScope,
         fromCwd,
@@ -296,7 +310,10 @@ export function registerPackageRoutes(
         ? ["settings-edit" as const]
         : ["install" as const, "remove" as const];
       reply.code(202);
-      return { success: true, data: { moveId, phases } } satisfies ApiResponse;
+      return {
+        success: true,
+        data: { moveId: queued.operationId, phases, ...queued },
+      } satisfies ApiResponse<PackageMoveResponse>;
     } catch (err: any) {
       if (err instanceof InvalidMoveRequestError) {
         reply.code(400);
@@ -305,14 +322,6 @@ export function registerPackageRoutes(
       if (err instanceof UnsupportedSourceForDestinationError) {
         reply.code(400);
         return { success: false, error: err.message, code: "unsupported_source_for_destination" } as any;
-      }
-      if (err instanceof AlreadyAtDestinationError) {
-        reply.code(409);
-        return { success: false, error: err.message, code: "already_at_destination" } as any;
-      }
-      if (err instanceof PackageOperationBusyError) {
-        reply.code(409);
-        return { success: false, error: err.message, code: "operation_in_flight" } as any;
       }
       reply.code(500);
       return { success: false, error: err?.message ?? String(err) } satisfies ApiResponse;
@@ -354,7 +363,7 @@ export function registerPackageRoutes(
           reply.code(400);
           return { success: false, error: "no published variant resolves for this source" } satisfies ApiResponse;
         }
-        const resetId = await packageManagerWrapper.reset({
+        const queued = await packageManagerWrapper.reset({
           source,
           publishedSource: variant.source,
           scope,
@@ -363,16 +372,12 @@ export function registerPackageRoutes(
         reply.code(202);
         return {
           success: true,
-          data: { resetId, publishedSource: variant.source, phases: ["install", "remove"] as const },
-        } satisfies ApiResponse;
+          data: { resetId: queued.operationId, publishedSource: variant.source, phases: ["install", "remove"] as const, ...queued },
+        } satisfies ApiResponse<PackageResetResponse>;
       } catch (err: any) {
         if (err instanceof InvalidResetRequestError) {
           reply.code(400);
           return { success: false, error: err.message, code: "invalid_request" } as any;
-        }
-        if (err instanceof PackageOperationBusyError) {
-          reply.code(409);
-          return { success: false, error: err.message, code: "operation_in_flight" } as any;
         }
         reply.code(500);
         return { success: false, error: err?.message ?? String(err) } satisfies ApiResponse;

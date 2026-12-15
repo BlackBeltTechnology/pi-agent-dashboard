@@ -1,7 +1,6 @@
 import type { PiCorePackage, PiCoreStatus } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
 import Fastify, { type FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PackageOperationBusyError } from "../package/package-manager-wrapper.js";
 import { registerPiCoreRoutes } from "../routes/pi-core-routes.js";
 
 function makePkg(name: string, updateAvailable = false): PiCorePackage {
@@ -105,16 +104,18 @@ describe("pi-core-routes", () => {
 		});
 	});
 
-	it("POST /api/pi-core/update does not call onUpdateComplete on busy-error", async () => {
+	it("POST /api/pi-core/update does not call onUpdateComplete when the update rejects", async () => {
 		checker.getStatus.mockResolvedValue({
 			packages: [makePkg("pi-web-access", true)],
 			updatesAvailable: 1,
 			lastChecked: new Date().toISOString(),
 		});
-		updater.update.mockRejectedValue(new PackageOperationBusyError());
+		updater.update.mockRejectedValue(new Error("boom"));
 
 		const res = await app.inject({ method: "POST", url: "/api/pi-core/update", payload: {} });
-		expect(res.statusCode).toBe(409);
+		expect(res.statusCode).toBe(200);
+		expect(res.json().success).toBe(false);
+		expect(updater.update.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
 		expect(onUpdateComplete).not.toHaveBeenCalled();
 	});
 
@@ -151,20 +152,6 @@ describe("pi-core-routes", () => {
 		const body = res.json() as any;
 		expect(body.success).toBe(false);
 		expect(body.error).toMatch(/not-a-real-package/);
-	});
-
-	it("POST /api/pi-core/update returns 409 when busy", async () => {
-		checker.getStatus.mockResolvedValue({
-			packages: [makePkg("pi-web-access", true)],
-			updatesAvailable: 1,
-			lastChecked: new Date().toISOString(),
-		});
-		updater.update.mockRejectedValue(new PackageOperationBusyError());
-
-		const res = await app.inject({ method: "POST", url: "/api/pi-core/update", payload: {} });
-		expect(res.statusCode).toBe(409);
-		const body = res.json() as any;
-		expect(body.success).toBe(false);
 	});
 
 	it("POST /api/pi-core/update returns empty result when nothing to update", async () => {

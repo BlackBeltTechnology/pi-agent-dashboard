@@ -1,7 +1,7 @@
 /**
- * Add-ons → Discover tab: the recommended panel (with Install all missing), npm
- * search, type filter and install-from-source, plus the install-confirm and
- * README dialogs. Moved here from the Settings panel's "Browse Packages" block.
+ * Add-ons → Browse tab: the `PackageBrowser` layout (pinned search over recommended and npm,
+ * type chips, compact Recommended, folded URL install), plus the install-confirm and README
+ * dialogs this tab owns. The field of a URL install clears only once the user confirms.
  *
  * `hubOffSources` are global package sources the hub turned off (all-empty
  * filter form): their recommended card is not repeated because the Installed tab
@@ -13,7 +13,6 @@ import type { NpmPackageResult } from "@blackbelt-technology/pi-dashboard-shared
 import { useState } from "react";
 import { useInstalledPackages } from "../../hooks/useInstalledPackages.js";
 import { usePackageOperations } from "../../hooks/usePackageOperations.js";
-import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { PackageBrowser } from "./PackageBrowser.js";
 import { PackageInstallConfirmDialog } from "./PackageInstallConfirmDialog.js";
 import { PackageReadmeDialog } from "./PackageReadmeDialog.js";
@@ -21,24 +20,22 @@ import { PackageReadmeDialog } from "./PackageReadmeDialog.js";
 export function AddonsDiscoverTab({ hubOffSources = [] }: { hubOffSources?: readonly string[] }) {
 	const installed = useInstalledPackages("global");
 	const operations = usePackageOperations("global", undefined, installed.refresh);
-	const [confirmInstall, setConfirmInstall] = useState<{ source: string; pkg?: NpmPackageResult } | null>(null);
+	const [confirmInstall, setConfirmInstall] = useState<{ source: string; pkg?: NpmPackageResult; onConfirmed?: () => void } | null>(null);
 	const [readmePkg, setReadmePkg] = useState<NpmPackageResult | null>(null);
 
 	const doInstall = () => {
 		if (!confirmInstall) return;
 		operations.install(confirmInstall.source);
+		confirmInstall.onConfirmed?.();
 		setConfirmInstall(null);
 	};
 
 	return (
 		<div data-testid="addons-discover-tab">
-			<h3 className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wide mb-1.5">
-				{i18nT("common.browsePackages", undefined, "Browse Packages")}
-			</h3>
 			<PackageBrowser
 				scope="global"
 				onViewReadme={setReadmePkg}
-				onConfirmInstall={(source, pkg) => setConfirmInstall({ source, pkg })}
+				onConfirmInstall={(source, pkg, opts) => setConfirmInstall({ source, pkg, onConfirmed: opts?.onConfirmed })}
 				showInstalledSection={false}
 				hideGlobalInstalledRecommended
 				hubOffSources={hubOffSources}

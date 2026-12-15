@@ -2,7 +2,8 @@ import type { Socket } from "node:net";
 import Fastify, { type FastifyInstance } from "fastify";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Hold, Resolution } from "../grant-coordinator.js";
-import { awaitHold } from "../hold-request.js";
+import { PackageManagerWrapper } from "../../package/package-manager-wrapper.js";
+import { awaitHold, holdRequestSignal } from "../hold-request.js";
 
 /**
  * Transport for a held request, against a REAL HTTP server (change:
@@ -113,5 +114,40 @@ describe("an unheld denial passes straight through", () => {
     );
     expect(r).toEqual({ kind: "deny", reason: "report-mode" });
     expect(socket.setTimeout).not.toHaveBeenCalled();
+  });
+});
+
+// change: rework-addons-browse-tab — requests that wait on the package queue
+describe("holdRequestSignal (queued exclusive request)", () => {
+  it("a client disconnect while queued removes the job (fn never runs)", async () => {
+    const wrapper = new PackageManagerWrapper();
+    let release!: () => void;
+    const running = wrapper.runExclusive(
+      () =>
+        new Promise<void>((r) => {
+          release = r;
+        }),
+    );
+    const fn = vi.fn(async () => "ran");
+    app = Fastify({ connectionTimeout: CONNECTION_TIMEOUT_MS });
+    app.post("/q", async (request, reply) => {
+      const hold = holdRequestSignal(request, reply);
+      return wrapper
+        .runExclusive(fn, { label: "x", signal: hold.signal })
+        .catch((e: Error) => e.message)
+        .finally(hold.release);
+    });
+    await app.listen({ port: 0, host: "127.0.0.1" });
+    const addr = app.server.address();
+    const port = typeof addr === "object" && addr ? addr.port : 0;
+    const ctl = new AbortController();
+    const req = fetch(`http://127.0.0.1:${port}/q`, { method: "POST", signal: ctl.signal }).catch(() => undefined);
+    await vi.waitFor(() => expect(wrapper.queueState().queued).toHaveLength(1));
+    ctl.abort();
+    await req;
+    await vi.waitFor(() => expect(wrapper.queueState().queued).toHaveLength(0));
+    release();
+    await running;
+    expect(fn).not.toHaveBeenCalled();
   });
 });

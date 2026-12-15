@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
-import { expect, test } from "./fixtures.js";
+import { expect, type Page, test } from "./fixtures.js";
 import { resolveContainer } from "./helpers/container-proc.js";
-import { byTestId, ensureFixtureGitGroup, FIXTURE_GIT, gotoDashboard } from "./helpers/index.js";
+import { byTestId, ensureFixtureGitGroup, FIXTURE_GIT, gotoDashboard, spawnFreshGitSession } from "./helpers/index.js";
 
 /**
  * Add-ons hub (change: addons-hub-declutter).
@@ -69,9 +69,9 @@ test.describe("Add-ons hub", () => {
     await page.getByTestId("addons-tab-discover").click();
     await page.getByTestId("package-browser").waitFor({ state: "visible", timeout: 30_000 });
     const cardIds = await page
-      .locator("[data-testid^='rec-remove-']")
-      .evaluateAll((els) => els.map((e) => (e.getAttribute("data-testid") ?? "").replace("rec-remove-", "")));
-    // A card with a Remove action is an installed entry; installed-globally ones must not be cards.
+      .locator("[data-testid^='rec-row-'][data-state='done']")
+      .evaluateAll((els) => els.map((e) => (e.getAttribute("data-testid") ?? "").replace("rec-row-", "")));
+    // A recommended row in the done state is an installed entry; installed-globally ones must not be listed.
     // (Folder-only installs legitimately keep a card, hence the harness has none.)
     expect(cardIds.filter((id) => rowNames.some((src) => src.includes(id)))).toEqual([]);
   });
@@ -206,5 +206,130 @@ test.describe("Add-ons hub", () => {
     expect(cat.features.filter((f) => f.folderState === "off-here")).toHaveLength(0);
     // ...and the folder's settings file is byte-for-byte what it was before the round trip.
     expect(folderSettingsFile()).toBe(original);
+  });
+  // See change: rework-addons-browse-tab (test-plan #F5, #F6, #F7, #X15). Need the harness with PI_E2E_SEED=1.
+  const SEEDED = "[data-testid^='rec-install-']:not([data-testid='rec-install-suggested']):not([data-testid='rec-install-all-missing'])";
+
+  async function openBrowse(page: Page): Promise<void> {
+    await gotoDashboard(page);
+    await page.goto("/settings/add-ons?tab=discover");
+    await page.getByTestId("package-browser").waitFor({ state: "visible", timeout: 30_000 });
+  }
+
+  /** The ids of the first `n` recommended rows that still offer Install. */
+  async function firstInstallable(page: Page, n: number): Promise<string[]> {
+    await expect(page.locator(SEEDED).nth(n - 1)).toBeVisible({ timeout: 30_000 });
+    const ids = await page.locator(SEEDED).evaluateAll((els) => els.map((e) => (e.getAttribute("data-testid") ?? "").replace("rec-install-", "")));
+    return ids.slice(0, n);
+  }
+
+  const rowState = (page: Page, id: string) => page.getByTestId(`rec-row-${id}`);
+
+  test("F5: two tabs see the same install queue", async ({ page, browser }) => {
+    test.setTimeout(240_000);
+    const ctxB = await browser.newContext({ baseURL: test.info().project.use.baseURL });
+    const pageB = await ctxB.newPage();
+    try {
+      await openBrowse(page);
+      await openBrowse(pageB);
+      const [first, second] = await firstInstallable(page, 2);
+
+      await page.getByTestId(`rec-install-${first}`).click();
+      await page.getByTestId(`rec-install-${second}`).click();
+      await expect(rowState(page, first)).toHaveAttribute("data-state", "running", { timeout: 15_000 });
+      await expect(rowState(page, second)).toHaveAttribute("data-state", "queued", { timeout: 15_000 });
+      // The mirrored queue reaches the other tab within 2 s.
+      await expect(rowState(pageB, first)).toHaveAttribute("data-state", "running", { timeout: 2_000 });
+      await expect(rowState(pageB, second)).toHaveAttribute("data-state", "queued", { timeout: 2_000 });
+
+      for (const p of [page, pageB]) {
+        await expect(rowState(p, first)).toHaveAttribute("data-state", "done", { timeout: 180_000 });
+        await expect(rowState(p, second)).toHaveAttribute("data-state", "done", { timeout: 180_000 });
+      }
+    } finally {
+      await ctxB.close();
+    }
+  });
+
+  test("F6: cancelling a queued install in one tab clears it in both; only one install runs", async ({ page, browser }) => {
+    test.setTimeout(240_000);
+    const ctxB = await browser.newContext({ baseURL: test.info().project.use.baseURL });
+    const pageB = await ctxB.newPage();
+    try {
+      await openBrowse(page);
+      await openBrowse(pageB);
+      const [first, second] = await firstInstallable(page, 2);
+      const before = ((await (await page.request.get("/api/packages/installed")).json()) as { data?: unknown[] }).data?.length ?? 0;
+
+      await page.getByTestId(`rec-install-${first}`).click();
+      await page.getByTestId(`rec-install-${second}`).click();
+      await expect(rowState(pageB, second)).toHaveAttribute("data-state", "queued", { timeout: 5_000 });
+
+      await rowState(pageB, second).getByTestId("install-action-cancel").click();
+      for (const p of [page, pageB]) {
+        await expect(rowState(p, second)).toHaveAttribute("data-state", "idle", { timeout: 5_000 });
+        await expect(p.getByTestId(`rec-install-${second}`)).toBeVisible();
+      }
+      await expect(rowState(page, first)).toHaveAttribute("data-state", "done", { timeout: 180_000 });
+      const after = ((await (await page.request.get("/api/packages/installed")).json()) as { data?: unknown[] }).data?.length ?? 0;
+      expect(after - before).toBe(1);
+    } finally {
+      await ctxB.close();
+    }
+  });
+
+  test("F7: the search box stays pinned while the settings content scrolls", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openBrowse(page);
+    await page.getByTestId("rec-show-all").click();
+    const search = page.getByTestId("package-search-input");
+    await expect(search).toBeVisible();
+    await page.getByTestId("settingsContent").evaluate((el) => {
+      for (let n: HTMLElement | null = el as HTMLElement; n; n = n.parentElement) {
+        if (n.scrollHeight > n.clientHeight + 50) n.scrollTop = n.scrollHeight;
+      }
+    });
+    // The tab bar's bottom edge is the lower bound; the pinned search sits within 120 px below it.
+    const tabs = await page.getByTestId("addons-tabs").boundingBox();
+    const tabsBottom = tabs ? tabs.y + tabs.height : 0;
+    const top = (await search.boundingBox())?.y ?? -1;
+    expect(top).toBeGreaterThanOrEqual(tabsBottom);
+    expect(top).toBeLessThan(tabsBottom + 120);
+  });
+
+  test("X15: two installs back to back reload a running session once", async ({ page }) => {
+    test.setTimeout(300_000);
+    const seen: Array<{ status: string }> = [];
+    let sessionId: string | undefined;
+    page.on("websocket", (ws) => {
+      ws.on("framereceived", ({ payload }) => {
+        if (typeof payload !== "string" || !payload.includes("/reload")) return;
+        try {
+          const node = JSON.parse(payload) as { type?: string; sessionId?: string; event?: { eventType?: string; data?: { command?: string; status?: string } } };
+          const d = node.event?.data;
+          if (node.type === "event" && node.event?.eventType === "command_feedback" && d?.command === "/reload" && (d.status === "completed" || d.status === "error") && node.sessionId === sessionId) {
+            seen.push({ status: d.status });
+          }
+        } catch {
+          /* non-JSON frame */
+        }
+      });
+    });
+    await gotoDashboard(page);
+    const card = await spawnFreshGitSession(page);
+    sessionId = (await card.getAttribute("data-session-id")) ?? undefined;
+    expect(sessionId).toBeTruthy();
+
+    await page.goto("/settings/add-ons?tab=discover");
+    await page.getByTestId("package-browser").waitFor({ state: "visible", timeout: 30_000 });
+    const [first, second] = await firstInstallable(page, 2);
+    await page.getByTestId(`rec-install-${first}`).click();
+    await page.getByTestId(`rec-install-${second}`).click();
+    await expect(rowState(page, first)).toHaveAttribute("data-state", "done", { timeout: 180_000 });
+    await expect(rowState(page, second)).toHaveAttribute("data-state", "done", { timeout: 180_000 });
+
+    await expect.poll(() => seen.length, { timeout: 90_000, message: "the queue drain reloads the session" }).toBeGreaterThanOrEqual(1);
+    await page.waitForTimeout(5_000); // settle: a second reload would land here
+    expect(seen.map((f) => f.status)).toEqual(["completed"]);
   });
 });

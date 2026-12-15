@@ -1,156 +1,161 @@
 /**
- * Cross-component integration test for the package install queue.
- *
- * Mounts a minimal harness with two consumers of `usePackageOperations`
- * and verifies that:
- *   1. A click in one consumer is observed by the other (shared queue
- *      state across components).
- *   2. A second click while a first op is running results in `queued`
- *      status, and the original spinner survives.
- *   3. Dispatching the first op's `package_operation_complete` advances
- *      the FIFO and the second op POSTs.
- *   4. Unmounting the consumer that initiated an op does NOT stop or
- *      orphan the operation \u2014 completion still arrives and the
- *      `onComplete` (refresh) callback fires.
+ * Cross-component integration of the package queue MIRROR (fake WS frames + fake fetch).
+ * See change: rework-addons-browse-tab (tests 6.9, 6.10, 6.12, 6.13, 6.14; test-plan #F1, #F2, #F4, #P1, #X12).
  */
+import { act, cleanup, render } from "@testing-library/react";
 import React, { useEffect } from "react";
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { render, cleanup, act } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { usePackageOperations } from "../../hooks/usePackageOperations.js";
 import { packageQueue } from "../../lib/package/package-queue.js";
+import { applyPackageCleanup } from "../../lib/package/package-health-api.js";
+import { postAddonToggle } from "../../lib/addons/addons-api.js";
 
-// Tiny consumer that exposes its statusFor to the test via callbacks.
-function Consumer({
-  source,
-  onStatus,
-  onMount,
-  onComplete,
-}: {
-  source: string;
-  onStatus: (s: string) => void;
-  onMount: (api: { install: (s: string) => void }) => void;
-  onComplete?: () => void;
-}) {
-  const ops = usePackageOperations("global", undefined, onComplete);
-  useEffect(() => {
-    onMount({ install: ops.install });
-    return packageQueue.subscribe(() => onStatus(ops.statusFor(source)));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  return <div data-source={source}>{ops.statusFor(source)}</div>;
+type Api = ReturnType<typeof usePackageOperations>;
+
+function Consumer({ onApi }: { onApi: (api: Api) => void }) {
+	const ops = usePackageOperations("global");
+	useEffect(() => onApi(ops));
+	return (
+		<div>
+			<span data-testid="status-a">{ops.statusFor("npm:a")}</span>
+			<span data-testid="summary">{ops.operation.status === "running" ? `Installing ${ops.operation.source} · ${ops.queueDepth} queued` : ""}</span>
+		</div>
+	);
 }
 
-function dispatchComplete(opId: string, source: string, success = true) {
-  window.dispatchEvent(
-    new CustomEvent("pi-package-event", {
-      detail: {
-        type: "package_operation_complete",
-        operationId: opId,
-        action: "install",
-        source,
-        scope: "global",
-        success,
-      },
-    }),
-  );
-}
+const job = (id: string, source: string, action = "install") => ({ id, kind: "package", action, source, label: `${action} ${source}`, position: 0 });
+const frame = (running: unknown, queued: unknown[] = []) =>
+	window.dispatchEvent(new CustomEvent("pi-package-event", { detail: { type: "package_queue_state", running, queued } }));
+const complete = (operationId: string, source: string, success = true) =>
+	window.dispatchEvent(new CustomEvent("pi-package-event", { detail: { type: "package_operation_complete", operationId, action: "install", source, scope: "global", success } }));
+const json = (payload: unknown, status = 200) => new Response(JSON.stringify(payload), { status, headers: { "Content-Type": "application/json" } });
+const flush = async () => {
+	for (let i = 0; i < 50; i++) await Promise.resolve();
+};
 
-async function flush() {
-  for (let i = 0; i < 50; i++) await Promise.resolve();
-}
+let api!: Api;
+const mount = () => render(<Consumer onApi={(a) => { api = a; }} />);
 
-beforeEach(() => {
-  packageQueue.__resetForTests();
-  let n = 1;
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async () =>
-      new Response(JSON.stringify({ success: true, data: { operationId: `op-${n++}` } }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      }),
-    ),
-  );
-});
+beforeEach(() => packageQueue.__resetForTests());
 afterEach(() => {
-  cleanup();
-  vi.restoreAllMocks();
+	cleanup();
+	vi.restoreAllMocks();
+	vi.unstubAllGlobals();
 });
 
-describe("package-queue cross-component integration", () => {
-  it("two consumers share queue state; A keeps spinner while B is queued; completion advances", async () => {
-    const stateA: string[] = [];
-    const stateB: string[] = [];
-    const apis: Array<{ install: (s: string) => void }> = [];
+describe("package queue mirror — integration", () => {
+	it("F1: frames that arrive before the 202 win; the row ends success and never returns to queued", async () => {
+		let release!: (r: Response) => void;
+		vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((r) => { release = r; })));
+		const { getByTestId } = mount();
+		await act(async () => {
+			api.install("npm:a");
+			await flush();
+		});
+		expect(getByTestId("status-a").textContent).toBe("queued");
+		await act(async () => {
+			frame(job("op-1", "npm:a"));
+			complete("op-1", "npm:a");
+			frame(null);
+			await flush();
+		});
+		expect(getByTestId("status-a").textContent).toBe("success");
+		await act(async () => {
+			release(json({ success: true, data: { operationId: "op-1", position: 0 } }, 202));
+			await flush();
+		});
+		expect(getByTestId("status-a").textContent).toBe("success");
+	});
 
-    render(
-      <>
-        <Consumer source="src:A" onStatus={(s) => stateA.push(s)} onMount={(a) => apis.push(a)} />
-        <Consumer source="src:B" onStatus={(s) => stateB.push(s)} onMount={(a) => apis.push(a)} />
-      </>,
-    );
+	it("F2: a reconnect with an empty server queue settles queued and running rows to idle", async () => {
+		const { getByTestId } = mount();
+		await act(async () => {
+			frame(job("op-b", "npm:b"), [job("op-a", "npm:a")]);
+			await flush();
+		});
+		expect(getByTestId("status-a").textContent).toBe("queued");
+		expect(api.runningSource).toBe("npm:b");
+		vi.stubGlobal("fetch", vi.fn(async () => json({ success: true, data: { running: null, queued: [] } })));
+		await act(async () => {
+			window.dispatchEvent(new Event("pi-ws-open"));
+			await flush();
+		});
+		expect(getByTestId("status-a").textContent).toBe("idle");
+		expect(api.statusFor("npm:b")).toBe("idle");
+		expect(api.queueDepth).toBe(0);
+	});
 
-    const [apiA, apiB] = apis;
-    expect(apiA && apiB).toBeTruthy();
+	it("F4: cancel(source, action) DELETEs the remove job's id only; the update stays queued", async () => {
+		const fetchMock = vi.fn(async () => json({ success: true }));
+		vi.stubGlobal("fetch", fetchMock);
+		mount();
+		await act(async () => {
+			frame(job("run", "npm:x"), [job("u1", "npm:foo", "update"), job("r1", "npm:foo", "remove")]);
+			await flush();
+		});
+		await act(async () => {
+			await api.cancel("npm:foo", "remove");
+		});
+		const calls = fetchMock.mock.calls as unknown as Array<[string, RequestInit]>;
+		expect(calls).toHaveLength(1);
+		expect(calls[0][0]).toBe("/api/packages/queue/r1");
+		expect(calls[0][1].method).toBe("DELETE");
+		expect(api.statusFor("npm:foo")).toBe("queued");
+		expect(packageQueue.getSourceOp("npm:foo")?.action).toBeDefined();
+	});
 
-    // Click Install on A from consumer A.
-    await act(async () => {
-      apiA.install("src:A");
-      await flush();
-    });
-    expect(packageQueue.getStateForSource("src:A")).toBe("running");
-    expect(stateA.at(-1)).toBe("running");
-    // Consumer B sees the same state because both subscribe to the singleton.
-    expect(stateB.at(-1)).toBe("idle");
+	it("P1: 76 frames over 38 jobs: the summary follows every frame, well inside 500 ms each", async () => {
+		const names = Array.from({ length: 38 }, (_, i) => `npm:p${i}`);
+		const jobs = names.map((s, i) => job(`j${i}`, s));
+		const { getByTestId } = mount();
+		const t0 = performance.now();
+		let slowest = 0;
+		for (let i = 0; i < jobs.length; i++) {
+			// start frame (job i running, the rest queued), then finish frame (job i done, i+1 running).
+			for (const [running, queued] of [
+				[jobs[i], jobs.slice(i + 1)],
+				[jobs[i + 1] ?? null, jobs.slice(i + 2)],
+			] as const) {
+				const f0 = performance.now();
+				await act(async () => {
+					frame(running, [...queued]);
+					await flush();
+				});
+				slowest = Math.max(slowest, performance.now() - f0);
+				const expected = running ? `Installing ${running.source} · ${queued.length} queued` : "";
+				expect(getByTestId("summary").textContent).toBe(expected);
+			}
+		}
+		expect(slowest).toBeLessThan(500);
+		expect(performance.now() - t0).toBeLessThan(38 * 2 * 500);
+		expect(api.isAnyRunning).toBe(false);
+	});
+});
 
-    // Click Install on B from consumer B while A is still running.
-    await act(async () => {
-      apiB.install("src:B");
-      await flush();
-    });
-    expect(packageQueue.getStateForSource("src:A")).toBe("running"); // spinner survives
-    expect(packageQueue.getStateForSource("src:B")).toBe("queued");
+describe("dropped held requests (X12)", () => {
+	it("pi-core: a network error shows no error text and re-reads versions once", async () => {
+		const seen: string[] = [];
+		const h = (e: Event) => seen.push((e as CustomEvent).detail?.type);
+		window.addEventListener("pi-core-event", h);
+		vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
+		mount();
+		await act(async () => {
+			api.coreUpdate("@earendil-works/pi-coding-agent");
+			await flush();
+		});
+		window.removeEventListener("pi-core-event", h);
+		expect(api.statusFor("pi-core:@earendil-works/pi-coding-agent")).toBe("idle");
+		expect(api.messageFor("pi-core:@earendil-works/pi-coding-agent")).toBe("");
+		expect(seen.filter((t) => t === "pi_core_refresh_needed")).toHaveLength(1);
+	});
 
-    // Complete A.
-    await act(async () => {
-      dispatchComplete("op-1", "src:A");
-      await flush();
-    });
-    expect(packageQueue.getStateForSource("src:A")).toBe("success");
-    expect(packageQueue.getStateForSource("src:B")).toBe("running");
-  });
+	it("toggle: the API wrapper rejects on a network error (callers refresh instead of showing it)", async () => {
+		vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
+		await expect(postAddonToggle("plugin:x", { enabled: true })).rejects.toThrow();
+	});
 
-  it("unmount does not orphan a running op; completion still drives onComplete", async () => {
-    const onComplete = vi.fn();
-    const apis: Array<{ install: (s: string) => void }> = [];
-
-    const { unmount } = render(
-      <Consumer
-        source="src:X"
-        onStatus={() => {}}
-        onMount={(a) => apis.push(a)}
-        onComplete={onComplete}
-      />,
-    );
-
-    await act(async () => {
-      apis[0].install("src:X");
-      await flush();
-    });
-    expect(packageQueue.getStateForSource("src:X")).toBe("running");
-
-    // Unmount the initiator. The op is still running on the server.
-    unmount();
-
-    // Completion arrives \u2014 queue still processes it.
-    await act(async () => {
-      dispatchComplete("op-1", "src:X");
-      await flush();
-    });
-    expect(packageQueue.getStateForSource("src:X")).toBe("success");
-    // onComplete subscription was torn down with the unmount, so it should
-    // NOT have been called for this op (this is by design \u2014 the surviving
-    // consumer still listens).
-    expect(onComplete).not.toHaveBeenCalled();
-  });
+	it("cleanup: the API wrapper rejects on a network error (the tab refreshes, no error banner)", async () => {
+		vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
+		await expect(applyPackageCleanup(["npm:x"])).rejects.toThrow("Failed to fetch");
+	});
 });

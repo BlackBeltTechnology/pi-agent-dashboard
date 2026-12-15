@@ -54,7 +54,7 @@ interface Props {
 }
 
 type FolderTab = "loads" | "discover";
-type InstallRequest = { source: string; pkg?: NpmPackageResult; scope: "global" | "local" };
+type InstallRequest = { source: string; pkg?: NpmPackageResult; scope: "global" | "local"; onConfirmed?: () => void };
 
 /** Recommended entries that are installed globally but off in this folder. */
 function offHereRecommended(features: readonly AddonFeature[]): Array<{ name: string; feature: AddonFeature }> {
@@ -121,11 +121,15 @@ export function PackagesPage({ cwd }: Props) {
 	const { settingsError } = addons.folder;
 
 	const doInstall = () => {
-		if (confirmInstall) operations.install(confirmInstall.source, confirmInstall.scope);
+		if (confirmInstall) {
+			operations.install(confirmInstall.source, confirmInstall.scope);
+			confirmInstall.onConfirmed?.();
+		}
 		setConfirmInstall(null);
 	};
 	// The folder surface defaults to LOCAL scope; the dialog exposes a radio to switch to global.
-	const askInstall = (source: string, pkg?: NpmPackageResult) => setConfirmInstall({ source, pkg, scope: "local" });
+	const askInstall = (source: string, pkg?: NpmPackageResult, opts?: { onConfirmed: () => void }) =>
+		setConfirmInstall({ source, pkg, scope: "local", onConfirmed: opts?.onConfirmed });
 
 	return (
 		<div className="p-3" data-testid="directory-settings-packages">

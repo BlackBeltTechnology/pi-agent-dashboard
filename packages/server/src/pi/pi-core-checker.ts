@@ -13,8 +13,9 @@
  *   1. Global npm (`npm list -g --depth=0 --json`)
  *   2. Managed install (`~/.pi-dashboard/node_modules/`) — Electron path
  *
- * Version fetch reuses `fetchPackageMeta()` from the npm-search proxy.
- * Results are cached for 5 minutes.
+ * Version fetch reuses `fetchPackageMeta()` from the npm-search proxy; the pi
+ * row reads its latest from the pi release feed first (same source as
+ * `pi update`), falling back to npm. Results are cached for 5 minutes.
  */
 import { execFile } from "node:child_process"; // ban:child_process-ok pi-core check uses execFile + promisify for `npm list -g --json` output capture; refactoring to platform/spawn's Recipe engine is tracked tech debt
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -32,6 +33,11 @@ const NPM_LIST_TIMEOUT_MS = 30_000;
 /** ~/.pi-dashboard/ — Electron managed install dir */
 const MANAGED_DIR = path.join(os.homedir(), ".pi-dashboard");
 const MANAGED_NODE_MODULES = path.join(MANAGED_DIR, "node_modules");
+
+/** pi's own release feed; the source `pi update` targets. */
+const PI_LATEST_VERSION_URL = "https://pi.dev/api/latest-version";
+const PI_FEED_TIMEOUT_MS = 10_000;
+const PI_PACKAGE_NAME = "@earendil-works/pi-coding-agent";
 
 /** Known core packages (not extensions). Order matters for display. */
 export const CORE_PACKAGE_NAMES: readonly string[] = [
@@ -90,6 +96,8 @@ export interface PiCoreCheckerOptions {
 	fetchLatest?: (packageName: string) => Promise<string | null>;
 	/** Override managed directory (for tests). */
 	managedDir?: string;
+	/** Inject fetch for the pi.dev release feed (for tests). */
+	fetchFeed?: typeof fetch;
 }
 
 /** Default npm runner uses execFile for safety. */
@@ -111,8 +119,10 @@ export class PiCoreChecker {
 	private readonly npmList: NpmListRunner;
 	private readonly fetchLatest: (packageName: string) => Promise<string | null>;
 	private readonly managedNodeModules: string;
+	private readonly fetchFeed: typeof fetch;
 
 	constructor(opts: PiCoreCheckerOptions = {}) {
+		this.fetchFeed = opts.fetchFeed ?? fetch;
 		this.npmList = opts.npmList ?? defaultNpmList;
 		this.fetchLatest = opts.fetchLatest ?? defaultFetchLatest;
 		this.managedNodeModules = opts.managedDir
@@ -154,7 +164,8 @@ export class PiCoreChecker {
 			entries.map(async ([name, info]) => {
 				let latest: string | null = null;
 				try {
-					latest = await this.fetchLatest(name);
+					if (name === PI_PACKAGE_NAME) latest = await this.fetchPiFeedVersion();
+					latest ??= await this.fetchLatest(name);
 				} catch {
 					latest = null;
 				}
@@ -191,6 +202,22 @@ export class PiCoreChecker {
 		};
 		this.cache = { at: now, data: status };
 		return status;
+	}
+
+	/** Latest pi release from pi.dev; null when offline, unreachable or malformed (caller falls back to npm). */
+	private async fetchPiFeedVersion(): Promise<string | null> {
+		if (process.env.PI_OFFLINE) return null;
+		try {
+			const res = await this.fetchFeed(PI_LATEST_VERSION_URL, {
+				headers: { accept: "application/json" },
+				signal: AbortSignal.timeout(PI_FEED_TIMEOUT_MS),
+			});
+			if (!res.ok) return null;
+			const data = (await res.json()) as { version?: unknown };
+			return typeof data.version === "string" && data.version.trim() ? data.version.trim() : null;
+		} catch {
+			return null;
+		}
 	}
 
 	/** Discover pi-ecosystem packages installed via `npm -g`. */

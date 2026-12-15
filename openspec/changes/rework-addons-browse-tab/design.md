@@ -284,6 +284,26 @@ Add `addons: "add-ons"` to `SETTINGS_PAGE_ALIASES`.
 1. Land the server queue, protocol, route tiers and client mirror together. A mirror without the queue loses ordering; a queue without the mirror keeps 409 handling that never fires.
 2. Rollback: revert. There is no persisted state.
 
+## Contract review (task 4.6, `doubt-driven-review`)
+
+Self-review of the REST and WS contract diff (shared types, routes, route tiers, MCP) before merge into the branch. Outcome: **accepted, three findings fixed, two residual risks recorded**.
+
+| Doubt | Check | Result |
+|---|---|---|
+| Does any in-repo caller still parse the busy 409? | `rg` for `PackageOperationBusyError` and busy-409 catches in addons, pi-core, package-health routes, `server.ts` | None left in server routes. The class stays exported in the wrapper (unused, never thrown). The client queue still has its 409 retry until group 6 removes it; harmless, the server no longer answers it. |
+| Is `sessionsReloaded` read anywhere on `package_operation_complete`? | `rg` in client and server | One client read (`package-queue.ts` success message): removed. `pi_core_update_complete` keeps its field (unchanged by design). |
+| Does `package_operation_complete` stay wire-compatible for composite ops? | `moveId`, `partialSuccess`, `diagnostics` still forwarded; `cancelled` and `code` added only when set | Yes. `code` (e.g. `already_at_destination`) was already on `OperationResult` but not on the wire type: now typed and sent. |
+| Is the cancel route a new write surface? | Tier `operate` (same as install), mutation origin gate covers `DELETE`; id validated by `JOB_ID_RE`, never used as a path; `GET` is `observe` | Tested: untrusted origin → 403, malformed id → 400. |
+| Do waiting routes leak a lock while queued? | Toggle takes the hub lock inside the exclusive job; abort drops the queued job | Tested (folder toggle and catalog answer while a global toggle waits; disconnect removes the job). |
+| Is the `as any` broadcast cast gone? | `package_reload_settled` now `satisfies PackageReloadSettledMessage`; queue frames `satisfies` their message types | Yes. |
+
+Findings fixed during the review:
+1. `package_operation_complete` omitted `code` on the wire although the wrapper sets it: added to the shared type and broadcast.
+2. The runtime-update exclusive job had no label (would show as "exclusive" in the queue mirror): labelled `runtime update`.
+3. The `/api/pi-core/update` key was not passed: now `pi-core:<sorted names>` so identical requests join (spec "pi-core job joins").
+
+Residual risks (accepted): (a) external scripts that parse the busy 409 or `sessionsReloaded` break; the CHANGELOG carries BREAKING notes. (b) A queued `cleanup` or toggle request can outlive a proxy idle timeout; the client treats a dropped request as "unknown: refreshing".
+
 ## Seams under test
 
 - `PackageManagerWrapper` public API (`run`, `move`, `reset`, `runExclusive`, `queueState`, `cancel`, `onQueueChange`):

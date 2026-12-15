@@ -36,7 +36,7 @@ test.describe("recommended extensions — local install matched by package.json 
     // The recommended list loads async (server enrich reads the seeded
     // package.json off disk), so allow the same generous timeout the sibling
     // requires-probe spec uses. Wait on the panel's own header control.
-    await expect(page.getByTestId("rec-install-all-missing")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("rec-section")).toBeVisible({ timeout: 30_000 });
 
     // Recommended once (change: addons-hub-declutter): an entry installed
     // globally AND active in pi renders only as an installed row — there is no

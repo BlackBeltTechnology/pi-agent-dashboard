@@ -71,9 +71,7 @@ describe("usePackageOperations — coreUpdate", () => {
     expect(url).toBe("/api/pi-core/update");
     expect(JSON.parse(init.body as string)).toEqual({ packages: [PI] });
 
-    expect(api.runningSource).toBe(PI_SRC);
-    expect(api.statusFor(PI_SRC)).toBe("running");
-    expect(api.isAnyRunning).toBe(true);
+    expect(api.statusFor(PI_SRC)).toBe("queued");
 
     await act(async () => {
       settle();
@@ -82,7 +80,6 @@ describe("usePackageOperations — coreUpdate", () => {
 
     expect(api.runningSource).toBeNull();
     expect(api.statusFor(PI_SRC)).toBe("success");
-    expect(api.isAnyRunning).toBe(false);
   });
 
   it("surfaces a failed result as an error keyed by the prefixed source", async () => {
@@ -108,11 +105,7 @@ describe("usePackageOperations — coreUpdate", () => {
     expect(api.messageFor(PI_SRC)).toBe("boom");
   });
 
-  it("E16: Update All fan-out over the 2 core packages — no upstream pi-model-proxy source", async () => {
-    // See change: remove-pi-model-proxy-upstream-references.
-    // Earendil pi + the dashboard are the sole pi-core names (see change:
-    // drop-mariozechner-pi-fork); the upstream proxy is no longer one, so its
-    // source never enqueues.
+  it("E16: coreUpdate with several names is ONE POST carrying every name", async () => {
     const { fetchMock } = makeDeferredFetchMock({ success: true, data: { results: [] } });
     vi.stubGlobal("fetch", fetchMock);
 
@@ -124,16 +117,50 @@ describe("usePackageOperations — coreUpdate", () => {
       "@blackbelt-technology/pi-agent-dashboard",
     ];
     await act(async () => {
-      coreNames.forEach((n) => api.coreUpdate(n));
+      api.coreUpdate(coreNames);
       await flush();
     });
 
-    for (const n of coreNames) {
-      const status = api.statusFor(`pi-core:${n}`);
-      expect(status === "running" || status === "queued").toBe(true);
-    }
+    for (const n of coreNames) expect(api.statusFor(`pi-core:${n}`)).toBe("queued");
     expect(api.statusFor("pi-core:@blackbelt-technology/pi-model-proxy")).toBe("idle");
-    // Only the first op POSTs; the other waits in the queue.
     expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).toEqual({ packages: coreNames });
+  });
+
+  // test-plan #F3: the progress line is the row's message, and survives unmount/remount.
+  it("F3: progress frames set the row message; a remounted component shows the same line", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
+    let api!: Api;
+    const { unmount } = render(<Harness onRender={(a) => { api = a; }} />);
+    await act(async () => {
+      api.install("npm:a");
+      await flush();
+    });
+    await act(async () => {
+      window.dispatchEvent(new CustomEvent("pi-package-event", {
+        detail: { type: "package_queue_state", running: { id: "op-a", kind: "package", action: "install", source: "npm:a", label: "install npm:a", position: 0 }, queued: [] },
+      }));
+      window.dispatchEvent(new CustomEvent("pi-package-event", {
+        detail: { type: "package_progress", operationId: "op-a", event: { type: "progress", action: "install", source: "npm:a", message: "added 12 packages" } },
+      }));
+      await flush();
+    });
+    expect(api.messageFor("npm:a")).toBe("added 12 packages");
+    unmount();
+    render(<Harness onRender={(a) => { api = a; }} />);
+    expect(api.messageFor("npm:a")).toBe("added 12 packages");
+    expect(api.operation.message).toBe("added 12 packages");
+
+    // pi-core: the progress frame is the core row's message too.
+    await act(async () => {
+      api.coreUpdate(PI);
+      window.dispatchEvent(new CustomEvent("pi-package-event", {
+        detail: { type: "package_queue_state", running: { id: "c", kind: "exclusive", label: "pi-core update", source: `pi-core:${PI}`, position: 0 }, queued: [] },
+      }));
+      window.dispatchEvent(new CustomEvent("pi-core-event", { detail: { type: "pi_core_update_progress", name: PI, phase: "output", message: "added 12 packages" } }));
+      await flush();
+    });
+    expect(api.messageFor(PI_SRC)).toBe("added 12 packages");
   });
 });

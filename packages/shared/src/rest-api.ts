@@ -12,6 +12,7 @@ import type {
 
 export type { ApiResponse } from "./types.js";
 
+import type { PackageQueueJob } from "./browser-protocol.js";
 import type { EnrichedRecommendedExtension } from "./recommended-extensions.js";
 
 export type { EnrichedRecommendedExtension } from "./recommended-extensions.js";
@@ -1173,10 +1174,43 @@ export interface PackageOperationRequest {
   cwd?: string;
 }
 
-/** Response returned immediately (202) when an operation starts. */
+/** Response returned immediately (202) when an operation is queued. */
 export interface PackageOperationResponse {
   operationId: string;
+  /** Jobs ahead of this one (running job included); 0 = starts at once. */
+  position: number;
+  /** Set when an identical queued/running job already existed (its id is returned). */
+  deduped?: true;
 }
+
+/** 202 body of POST /api/packages/move. */
+export interface PackageMoveResponse {
+  moveId: string;
+  phases: Array<"install" | "remove" | "settings-edit">;
+  operationId: string;
+  position: number;
+  deduped?: true;
+}
+
+/** 202 body of POST /api/packages/reset-to-npm. */
+export interface PackageResetResponse {
+  resetId: string;
+  publishedSource: string;
+  phases: Array<"install" | "remove">;
+  operationId: string;
+  position: number;
+  deduped?: true;
+}
+
+/** Response of GET /api/packages/queue. */
+export interface PackageQueueResponse {
+  running: PackageQueueJob | null;
+  queued: PackageQueueJob[];
+}
+export type PackageQueueApiResponse = ApiResponse<PackageQueueResponse>;
+
+/** Failure of DELETE /api/packages/queue/:id: 409 `running` | `not_cancellable`, 404 `not_found`. */
+export type PackageQueueCancelCode = "running" | "not_cancellable" | "not_found";
 
 export type PackageOperationApiResponse = ApiResponse<PackageOperationResponse>;
 

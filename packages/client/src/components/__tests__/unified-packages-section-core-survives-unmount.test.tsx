@@ -111,7 +111,7 @@ describe("UnifiedPackagesSection — pi-core update survives unmount", () => {
 		const bodyPromise = new Promise<Response>((res) => {
 			resolveBody = res;
 		});
-		vi.stubGlobal("fetch", vi.fn(async () => bodyPromise));
+		vi.stubGlobal("fetch", vi.fn(async (url: string) => (url === "/api/pi-core/update" ? bodyPromise : url === "/api/packages/health" ? jsonResponse({ success: true, data: { entries: [], summary: { ok: 0, staleNpm: 0, missingPath: 0, duplicateGroups: [] } } }) : url === "/api/packages/check-updates" ? jsonResponse({ success: true, data: [] }) : new Promise<Response>(() => {}))));
 
 		const { rerender } = render(<Toggle mounted={true} />);
 
@@ -129,7 +129,7 @@ describe("UnifiedPackagesSection — pi-core update survives unmount", () => {
 		).toBe(true);
 		expect(screen.queryByTestId(`pi-core-row-${PI}-busy`)).toBeNull();
 		expect(updateItem(`pi-core-row-${PI}`).querySelector("svg")).toBeTruthy();
-		expect(packageQueue.getRunning()?.source).toBe(`pi-core:${PI}`);
+		expect(packageQueue.getStateForSource(`pi-core:${PI}`)).toBe("queued");
 
 		// Navigate away…
 		await act(async () => {
@@ -165,7 +165,10 @@ describe("UnifiedPackagesSection — pi-core update survives unmount", () => {
 			resolveBody(jsonResponse({ success: true, data: { results: [{ name: PI, success: true }] } }));
 			await flush();
 		});
-		expect(packageQueue.getRunning()).toBeNull();
+		expect(packageQueue.getStateForSource(`pi-core:${PI}`)).toBe("success");
+		await act(async () => {
+			await new Promise((r) => setTimeout(r, 3100));
+		});
 		expect(
 			updateItem(`pi-core-row-${PI}`).disabled,
 		).toBe(false);
@@ -190,6 +193,9 @@ describe("UnifiedPackagesSection — pi-core update survives unmount", () => {
 		});
 
 		await act(async () => {
+			window.dispatchEvent(new CustomEvent("pi-package-event", {
+				detail: { type: "package_queue_state", running: { id: "job-core", kind: "exclusive", label: "pi-core update", source: `pi-core:${PI}`, position: 0 }, queued: [] },
+			}));
 			window.dispatchEvent(
 				new CustomEvent("pi-core-event", {
 					detail: {

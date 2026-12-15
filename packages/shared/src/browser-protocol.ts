@@ -1009,6 +1009,39 @@ export interface WorktreeInitFailedMessage {
   stderr: string;
 }
 
+/** One job in the server package queue. See change: rework-addons-browse-tab. */
+export interface PackageQueueJob {
+  id: string;
+  kind: "package" | "exclusive";
+  action?: "install" | "remove" | "update" | "move" | "reset";
+  source?: string;
+  label: string;
+  /** Jobs ahead of this one (the running job counts; 0 = running). */
+  position: number;
+}
+
+/** Authoritative queue snapshot; sent on every enqueue, start, finish and cancel. */
+export interface PackageQueueStateMessage {
+  type: "package_queue_state";
+  running: PackageQueueJob | null;
+  queued: PackageQueueJob[];
+}
+
+/** Sent once after each package drain reload. */
+export interface PackageQueueDrainedMessage {
+  type: "package_queue_drained";
+  reloaded: number;
+  deferred: number;
+  failed: number;
+}
+
+/** A deferred session's reload landed or timed out. */
+export interface PackageReloadSettledMessage {
+  type: "package_reload_settled";
+  sessionId: string;
+  outcome: "reloaded" | "failed";
+}
+
 /** Sent when a package operation finishes (success or failure). */
 export interface PackageOperationCompleteMessage {
   type: "package_operation_complete";
@@ -1020,8 +1053,10 @@ export interface PackageOperationCompleteMessage {
   scope: "global" | "local";
   success: boolean;
   error?: string;
-  /** Number of sessions reloaded (only on success). */
-  sessionsReloaded?: number;
+  /** Set when a queued package job was cancelled before it ran (`success` is false). */
+  cancelled?: boolean;
+  /** Machine-readable failure code (e.g. `already_at_destination`). */
+  code?: string;
   /** Set on a composite move OR reset op when install succeeded but remove
    * failed. Move: the package now exists in BOTH scopes. Reset: the published
    * spec installed but the local/git entry is still registered. Either way the
@@ -1415,6 +1450,9 @@ export type ServerToBrowserMessage =
   | SessionStateResetMessage
   | PackageProgressMessage
   | PackageOperationCompleteMessage
+  | PackageQueueStateMessage
+  | PackageQueueDrainedMessage
+  | PackageReloadSettledMessage
   | PackageProvidersChangedMessage
   | PiCoreUpdateProgressMessage
   | PiCoreUpdateCompleteMessage
