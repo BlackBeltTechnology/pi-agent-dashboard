@@ -21,7 +21,7 @@ import {
 } from "@blackbelt-technology/pi-dashboard-shared/plugin-route-cwd.js";
 import { parse as parseYaml } from "yaml";
 
-export type FlowInputType = "string" | "number" | "boolean" | "object" | "array";
+type FlowInputType = "string" | "number" | "boolean" | "object" | "array";
 const VALID_TYPES: readonly FlowInputType[] = ["string", "number", "boolean", "object", "array"];
 
 export interface FlowInputField {

@@ -41,7 +41,7 @@ export const DOCK_DIFF_SETTLE_MS = 1000;
 /** A request slower than this doubles the window (task 4.3, p95 budget). */
 export const DOCK_DIFF_SLOW_MS = 300;
 /** Ceiling of the back-off window. */
-export const DOCK_DIFF_MAX_WINDOW_MS = 30_000;
+const DOCK_DIFF_MAX_WINDOW_MS = 30_000;
 /** Server cap on owned files (`MAX_FILES`, `packages/server/src/session/session-diff.ts`). */
 export const DOCK_DIFF_SERVER_CAP = 200;
 

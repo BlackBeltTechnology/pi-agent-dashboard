@@ -104,7 +104,7 @@ const YIELD_EVERY = 100;
  *  cannot bound a blocked turn. One file's chunk + write stays the minimum unit — the check runs
  *  between files, never inside one. Same idiom as `WALK_YIELD_MAX_MS`.
  *  See change: throttle-kb-reindex (D2). */
-export const INDEX_BATCH_MAX_MS = 50;
+const INDEX_BATCH_MAX_MS = 50;
 const yieldToEventLoop = (): Promise<void> => new Promise<void>((r) => setImmediate(r));
 /** Directory entries (walk) / directories (gitignore pre-scan) processed between
  *  event-loop yields. One constant for both traversals. Bounds deep and broad

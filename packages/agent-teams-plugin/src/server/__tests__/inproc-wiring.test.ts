@@ -8,7 +8,7 @@ import Fastify from "fastify";
 import { afterEach, describe, expect, it } from "vitest";
 import { createFakeUiHost } from "../../__tests__/harness/fake-ui-host.js";
 import { createFakeRuntimeHost } from "../../__tests__/harness/index.js";
-import { registerPlugin } from "../index.js";
+import registerPlugin from "../index.js";
 
 const cleanups: Array<() => Promise<void> | void> = [];
 afterEach(async () => {

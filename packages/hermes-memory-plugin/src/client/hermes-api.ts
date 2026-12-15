@@ -10,7 +10,7 @@
  */
 
 /** Per-field effective view returned by GET. */
-export interface FieldView {
+interface FieldView {
   value: unknown;
   default: unknown;
   isDefault: boolean;

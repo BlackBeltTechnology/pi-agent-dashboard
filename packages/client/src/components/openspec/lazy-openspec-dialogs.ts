@@ -7,7 +7,10 @@
  */
 import { lazy } from "react";
 
-/** Module loaders — exported so the split mapping is testable. */
+/**
+ * Module loaders — exported so the split mapping is testable.
+ * @public Read by its test through `vi.importActual`, which Knip cannot trace.
+ */
 export const openspecDialogLoaders = {
   AttachChangePicker: () => import("./AttachChangePicker.js").then((m) => ({ default: m.AttachChangePicker })),
   DependenciesDialog: () => import("./DependenciesDialog.js").then((m) => ({ default: m.DependenciesDialog })),

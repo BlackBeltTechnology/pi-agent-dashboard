@@ -31,7 +31,7 @@ export interface ReaderSamples {
 }
 
 /** Hits `/search` + `/stats` in turn while `running()`; records latency, failures and the observed counts. */
-export async function sampleReaders(app: FastifyInstance, cwd: string, running: () => boolean): Promise<ReaderSamples> {
+async function sampleReaders(app: FastifyInstance, cwd: string, running: () => boolean): Promise<ReaderSamples> {
   const q = encodeURIComponent(cwd);
   const out: ReaderSamples = { calls: 0, times: [], searchTimes: [], statsTimes: [], errors: [], files: [], chunks: [] };
   while (running()) {

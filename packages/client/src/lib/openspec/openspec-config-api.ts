@@ -16,7 +16,7 @@ import {
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { getApiBase } from "../api/api-context.js";
 
-export async function fetchOpenSpecConfig(cwd: string, signal?: AbortSignal): Promise<OpenSpecConfig> {
+async function fetchOpenSpecConfig(cwd: string, signal?: AbortSignal): Promise<OpenSpecConfig> {
   const res = await fetch(
     `${getApiBase()}/api/openspec/config?cwd=${encodeURIComponent(cwd)}`,
     { signal },
@@ -273,6 +273,6 @@ export function useOpenSpecConfig(cwd: string | undefined): OpenSpecConfig {
 }
 
 /** Reset the module-scope cache. Used by tests. */
-export function __resetOpenSpecConfigCache(): void {
+function __resetOpenSpecConfigCache(): void {
   configCache.clear();
 }

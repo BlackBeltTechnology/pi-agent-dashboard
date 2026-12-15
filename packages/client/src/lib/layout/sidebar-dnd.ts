@@ -33,7 +33,7 @@ export const PINNED_TIER_MIN_HEIGHT_PX = 64;
  * `pinned-group` deliberately excludes `pinned-tier` — it is already
  * ejected, so the eject zone would be a dead target for it. See design D3.
  */
-export const DRAG_TARGETS: Record<string, readonly string[]> = {
+const DRAG_TARGETS: Record<string, readonly string[]> = {
   session: ["session"],
   workspace: ["workspace"],
   "workspace-folder": [

@@ -26,7 +26,7 @@ vi.mock("../env.js", () => ({ createInstallerEnv, BREW_TIMEOUT_MS: 1 }));
 type Handler = (msg: unknown) => unknown;
 
 async function setup(): Promise<{ handler: Handler; ctx: any }> {
-  const { registerPlugin } = await import("../server/index.js");
+  const { default: registerPlugin } = await import("../server/index.js");
   let handler: Handler | undefined;
   const ctx = {
     logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },

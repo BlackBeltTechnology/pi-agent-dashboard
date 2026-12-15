@@ -13,8 +13,8 @@
 import { tagColor } from "@blackbelt-technology/pi-dashboard-shared/tags.js";
 import type React from "react";
 
-export type TagChipVariant = "user" | "exec" | "filter";
-export type TagChipTone = "user" | "exec";
+type TagChipVariant = "user" | "exec" | "filter";
+type TagChipTone = "user" | "exec";
 
 interface TagChipProps {
   /** Tag value (user tag or phase name). Already normalized for user tags. */

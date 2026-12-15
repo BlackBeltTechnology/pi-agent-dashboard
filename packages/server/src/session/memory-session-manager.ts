@@ -45,7 +45,7 @@ export function stripNotifyLog(session: DashboardSession): DashboardSession {
 }
 
 /** Wire shape of `buildSnapshot` — the connect `sessions_snapshot` payload body. */
-export interface SnapshotResult {
+interface SnapshotResult {
   /** Windowed rows, `notifyLog`-stripped. */
   sessions: DashboardSession[];
   /** groupKey → persisted order filtered to the window (non-empty entries only). */
@@ -62,7 +62,7 @@ export interface SnapshotResult {
  * because the end happened earlier and was only detected now.
  * See change: fix-ended-session-missing-endedat.
  */
-export interface UnregisterOptions {
+interface UnregisterOptions {
   /** Default `true` — preserves the observed-ending `Date.now()` stamp. */
   witnessed?: boolean;
   /**
@@ -81,7 +81,7 @@ export interface UnregisterOptions {
   endSource?: "bridge_unregister";
 }
 
-export interface RegisterSessionParams {
+interface RegisterSessionParams {
   id: string;
   cwd: string;
   /**
@@ -183,7 +183,7 @@ export function normalizeUsageSeed(raw: unknown): UsageTotals | undefined {
   return out;
 }
 
-export interface OnChangeContext {
+interface OnChangeContext {
   /**
    * Set when `onChange` is fired from `register(...)` and the inbound
    * params carried a `registerReason`. Undefined for `update`/`unregister`

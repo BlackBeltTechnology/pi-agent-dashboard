@@ -147,7 +147,7 @@ function sameIds(a: readonly string[], b: readonly string[]): boolean {
   return b.every((id) => set.has(id));
 }
 
-export interface LatchVerdict {
+interface LatchVerdict {
   armed: boolean;
   consecutiveFailures: number;
   message: string;
@@ -227,7 +227,7 @@ export function createLatch(threshold: number = LATCH_FAILURE_THRESHOLD): Latch 
   };
 }
 
-export type GateAction = "run" | "skip" | "fail";
+type GateAction = "run" | "skip" | "fail";
 
 export interface GateDecision {
   action: GateAction;

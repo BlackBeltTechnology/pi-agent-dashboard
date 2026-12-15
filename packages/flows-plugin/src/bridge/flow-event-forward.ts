@@ -27,7 +27,7 @@ const run = (as: string): EventForwardChannelSpec => ({ as, delivery: "stream", 
 const live = (as: string): EventForwardChannelSpec => ({ as, delivery: "live" });
 
 /** Plugin-owned session entry recording one dismissed run (`{ runId }`). */
-export const FLOW_RUN_CLOSE_ENTRY = "flow-run-close";
+const FLOW_RUN_CLOSE_ENTRY = "flow-run-close";
 
 /** pi-flows bus channel → forwarded dashboard event type + delivery. */
 export const FLOW_RUN_CHANNELS: Readonly<Record<string, EventForwardChannelSpec>> = Object.freeze({
@@ -84,7 +84,7 @@ interface PiAppendEntry {
  * No runId → nothing persisted (legacy live-only clear-all). Never throws.
  * See change: persist-flow-run-close (D1).
  */
-export function persistRunDismissal(pi: PiAppendEntry, data: unknown): void {
+function persistRunDismissal(pi: PiAppendEntry, data: unknown): void {
   const runId = (data as { runId?: unknown } | null | undefined)?.runId;
   if (typeof runId !== "string" || runId === "" || typeof pi.appendEntry !== "function") return;
   try {

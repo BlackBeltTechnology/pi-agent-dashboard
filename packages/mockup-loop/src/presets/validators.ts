@@ -16,7 +16,7 @@ import * as path from "node:path";
 import type { DesignSystemPreset } from "./registry.js";
 import { rubricPath } from "./contract.js";
 
-export type LayerStatus = "pass" | "fail" | "skipped";
+type LayerStatus = "pass" | "fail" | "skipped";
 
 export interface LayerResult {
   layer: "L1" | "L2" | "L3" | "L4";
@@ -51,7 +51,7 @@ export interface ValidateResult {
  * name plus common Windows extensions. Checking `.exe`/`.cmd`/`.bat` on POSIX
  * is harmless (those files don't exist), so no platform branch is needed.
  */
-export function isToolAvailable(name: string): boolean {
+function isToolAvailable(name: string): boolean {
   const dirs = (process.env.PATH ?? "").split(path.delimiter).filter(Boolean);
   const candidates = [name, `${name}.exe`, `${name}.cmd`, `${name}.bat`];
   for (const dir of dirs) {
@@ -201,7 +201,7 @@ export function runL2(_preset: DesignSystemPreset, dir?: string): LayerResult {
 
 // ── L3: named-system auditor (shell-out-if-present) ─────────────────────────
 
-export function runL3(preset: DesignSystemPreset): LayerResult {
+function runL3(preset: DesignSystemPreset): LayerResult {
   const spec = preset.validators.find((v) => v.layer === "L3");
   if (!spec) {
     return { layer: "L3", tool: "(none)", status: "skipped", gate: false, messages: ["No named-system auditor for this system."] };

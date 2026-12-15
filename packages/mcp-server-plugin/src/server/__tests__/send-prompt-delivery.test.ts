@@ -10,7 +10,7 @@ import { join } from "node:path";
 import type { ServerPluginContext } from "@blackbelt-technology/dashboard-plugin-runtime/server";
 import Fastify from "fastify";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { registerPlugin } from "../index.js";
+import registerPlugin from "../index.js";
 import { META_VERSION_KEY } from "../protocol.js";
 
 const V = "2026-07-28";

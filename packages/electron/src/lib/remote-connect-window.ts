@@ -62,7 +62,6 @@ function getHtmlPath(): string {
 // so main.ts can back the `dashboard:probe-server` IPC handler without importing
 // this window/IPC module. Re-exported here for back-compat with existing
 // callers. See change: fix-remote-connect-cors-gates.
-export { normalizeRemoteUrl, probeRemote, type RemoteProbeResult };
 
 /** Restart the app so startup re-reads the mode setting. */
 function relaunch(): void {
@@ -70,7 +69,7 @@ function relaunch(): void {
   app.quit();
 }
 
-export interface RemoteConnectState {
+interface RemoteConnectState {
   mode: WizardMode;
   remoteUrl?: string;
   recent: RecentRemote[];

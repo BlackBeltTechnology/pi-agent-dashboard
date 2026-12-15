@@ -21,7 +21,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ServerPluginContext } from "@blackbelt-technology/dashboard-plugin-runtime/server";
 import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
-import { registerPlugin } from "../index.js";
+import registerPlugin from "../index.js";
 
 /** Controllable fake ServerPluginContext with vi.fn() seams + captured subs. */
 function makeFakeCtx(opts: { knownCwds: string[] }) {

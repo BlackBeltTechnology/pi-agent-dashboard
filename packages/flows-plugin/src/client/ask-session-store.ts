@@ -38,7 +38,7 @@ export interface AskSnapshot {
   readonly phase: ReadonlyMap<string, Phase>;
 }
 
-export type AskNote = "unread" | "sent" | "no-confirmation";
+type AskNote = "unread" | "sent" | "no-confirmation";
 export interface AskView {
   note: AskNote;
   disabled: boolean;

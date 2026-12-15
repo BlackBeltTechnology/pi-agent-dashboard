@@ -55,7 +55,7 @@ interface StatusReadout {
   appPresent: boolean;
 }
 
-export async function registerPlugin(ctx: ServerPluginContext): Promise<void> {
+async function registerPlugin(ctx: ServerPluginContext): Promise<void> {
   ctx.logger.info("apple-tools server entry activated");
 
   const consumed = ctx.consume<McpClientConfigService>(MCP_CLIENT_CONFIG_SERVICE_KEY);

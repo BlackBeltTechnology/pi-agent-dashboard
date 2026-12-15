@@ -41,7 +41,7 @@ export function hashMockDir(dir) {
 }
 
 /** `<root>/node_modules/.vite-mock-site/<rootId>/load/` — the load records of one root. @param {string} root */
-export function loadDir(root) {
+function loadDir(root) {
   return path.join(cacheDirOf(root), "load");
 }
 

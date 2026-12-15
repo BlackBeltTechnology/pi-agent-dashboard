@@ -54,7 +54,7 @@ export const CORE_RESERVED_REF_KEYS: ReadonlySet<string> = new Set([
 ]);
 
 /** Generic lifecycle declaration; core reads only these booleans. */
-export interface PluginSessionLifecycle {
+interface PluginSessionLifecycle {
   recover?: boolean;
   finalizeOnSocketClose?: boolean;
   /** Hide the owned session on first register. See change: hide-chat-gateway-sessions. */
@@ -72,7 +72,7 @@ export interface PluginSessionCloseDeclaration {
 }
 
 /** Minimum accepted `close.idle.afterMs`. */
-export const MIN_CLOSE_IDLE_MS = 1000;
+const MIN_CLOSE_IDLE_MS = 1000;
 
 /**
  * Validate a plugin's `close` block. `undefined` ⇒ absent; `null` ⇒ invalid
@@ -95,7 +95,7 @@ export function normalizeCloseDeclaration(
 }
 
 /** A resolved ownership record handed back on register. */
-export interface ResolvedPluginRef {
+interface ResolvedPluginRef {
   /** Sanitized identity keys safe to merge onto the session. */
   ref: Record<string, unknown>;
   /** Owning plugin/feature id (used to route the owner-notify). */
@@ -121,7 +121,7 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
  * merge (possibly empty). Never throws. `warnOnce` is expected to de-duplicate
  * per key across calls.
  */
-export function sanitizePluginRef(
+function sanitizePluginRef(
   ref: unknown,
   ownerId: string,
   keyOwners: Map<string, string>,

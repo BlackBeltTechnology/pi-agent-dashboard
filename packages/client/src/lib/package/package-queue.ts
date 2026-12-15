@@ -50,12 +50,12 @@ import { getApiBase } from "../api/api-context.js";
 import { t as i18nT } from "../i18n/i18n.js";
 
 export type PackageScope = "global" | "local";
-export type PackageAction = "install" | "remove" | "update";
+type PackageAction = "install" | "remove" | "update";
 export type PackageOperationStatus = "idle" | "queued" | "running" | "success" | "error";
-export type PackageOpKind = "extension" | "pi-core";
+type PackageOpKind = "extension" | "pi-core";
 
 /** Source-key prefix for pi-core ops. Convention, not the dispatch key. */
-export const PI_CORE_SOURCE_PREFIX = "pi-core:";
+const PI_CORE_SOURCE_PREFIX = "pi-core:";
 
 /** Build the queue source key for a pi-core package's full scoped npm name. */
 export function piCoreSource(name: string): string {

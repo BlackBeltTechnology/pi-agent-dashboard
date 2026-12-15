@@ -43,7 +43,7 @@ export interface NpmSearchOptions {
   type?: string;
 }
 
-export interface NpmPackageSearchResult {
+interface NpmPackageSearchResult {
   name: string;
   description?: string;
   version: string;

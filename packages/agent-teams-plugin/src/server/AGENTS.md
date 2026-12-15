@@ -4,7 +4,7 @@ Files in this directory. One row per source file.
 
 | File | Purpose |
 |------|---------|
-| `index.ts` | SERVER entry. `registerPlugin(ctx)` (also default export) calls `createTeamsRuntime(ctx)`, mounts the REST… → see `index.ts.AGENTS.md` |
+| `index.ts` | SERVER entry. default export `registerPlugin(ctx)` calls `createTeamsRuntime(ctx)`, mounts the REST… → see `index.ts.AGENTS.md` |
 | `access.ts` | Owner rule: `createAccess(identity)` → `canViewTeam`/`canControlTeam` (same predicate; identity absent/not… → see `access.ts.AGENTS.md` |
 | `args.ts` | Op arg parsing. Own-prop reads, string sanitise, code-point length check, over-limit → `invalid_args`. Truncates only `result`/`finalText` (`truncateWithMarker`). |
 | `epoch.ts` | `mintEpoch()` (16 hex, random, per plugin start) and `PROCESS_EPOCH` (route default). First half of the snapshot ETag. See change: add-agent-teams-ui. |

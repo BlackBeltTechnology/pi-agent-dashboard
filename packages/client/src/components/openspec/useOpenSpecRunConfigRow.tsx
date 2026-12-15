@@ -27,7 +27,7 @@ import { RolePickNoticeCallout } from "../settings/RolePickNotice.js";
 import { ThinkingLevelSelector } from "../settings/ThinkingLevelSelector.js";
 
 /** Default window (ms) to wait for the session to confirm the model change. */
-export const RUN_CONFIG_CONFIRM_TIMEOUT_MS = 8_000;
+const RUN_CONFIG_CONFIRM_TIMEOUT_MS = 8_000;
 
 interface PendingSend {
   /** Chosen model label we're waiting for, or undefined when model unchanged. */

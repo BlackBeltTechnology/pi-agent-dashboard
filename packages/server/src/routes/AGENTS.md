@@ -61,7 +61,7 @@ Files in this directory. One row per source file.
 | `push-routes.ts` | `registerPushRoutes(fastify, {getPush})`. `/api/push/vapid-public-key` (observe), `GET/POST… → see `push-routes.ts.AGENTS.md` |
 | `resource-activation-routes.ts` | pi-resource ACTIVATION routes (enable/disable), distinct from install/uninstall. → see `resource-activation-routes.ts.AGENTS.md` |
 | `recommended-routes.ts` | Curated recommended-extensions list enriched with npm/GitHub meta, install scope, activeInPi,… → see `recommended-routes.ts.AGENTS.md` |
-| `route-deps.ts` | Shared route dependency types. Exports `NetworkGuard` type, `RouteDeps` interface wiring `SessionManager`,… → see `route-deps.ts.AGENTS.md` |
+| `route-deps.ts` | Shared route dependency types. Exports only `NetworkGuard` type. → see `route-deps.ts.AGENTS.md` |
 | `runtime-routes.ts` | `registerRuntimeRoutes(fastify, deps)`… → see `runtime-routes.ts.AGENTS.md` |
 | `session-routes.ts` | Session REST routes. Exports `registerSessionRoutes`. Endpoints: `GET /api/sessions`, `GET… → see `session-routes.ts.AGENTS.md` |
 | `system-routes.ts` | REST routes: config, health, shutdown, tunnel. External-editor endpoints `/api/editors`,… → see… → see `system-routes.ts.AGENTS.md` |

@@ -28,7 +28,7 @@ import {
 } from "../model-proxy/convert/index.js";
 import { logRequest, type RequestLogEntry } from "../model-proxy/request-log.js";
 
-export interface ModelProxyRouteDeps {
+interface ModelProxyRouteDeps {
   getConfig: () => ModelProxyConfig;
   /** Resolve the model registry. Returns null when pi-ai is unavailable. */
   getRegistry: () => Promise<ModelProxyRegistry | null>;
@@ -38,7 +38,7 @@ export interface ModelProxyRouteDeps {
  * A registry model as the routes see it. pi-ai's `Model` is runtime-resolved,
  * so only the fields the routes read are declared.
  */
-export interface ProxyModel {
+interface ProxyModel {
   id: string;
   provider: string;
   baseUrl?: string;
@@ -50,7 +50,7 @@ export interface ProxyModel {
 }
 
 /** Minimal interface for the model registry consumed by route handlers. */
-export interface ModelProxyRegistry {
+interface ModelProxyRegistry {
   getAvailable(): Promise<ProxyModel[]>;
   find(provider: string, modelId: string): Promise<ProxyModel | null>;
   /**
@@ -119,14 +119,14 @@ interface ProxyFinalMessage {
 }
 
 /** A pi-ai stream event; converters read the rest of its shape. */
-export interface ProxyStreamEvent {
+interface ProxyStreamEvent {
   type: string;
   message?: ProxyFinalMessage;
   error?: { errorMessage?: string };
 }
 
 /** Options the routes hand to `streamSimple` (adapted to pi-ai in server.ts). */
-export interface ProxyStreamOpts {
+interface ProxyStreamOpts {
   model: ProxyModel;
   messages: unknown[];
   system?: string;
@@ -139,7 +139,7 @@ export interface ProxyStreamOpts {
 }
 
 /** Minimal interface for pi-ai's streamSimple. */
-export type StreamSimpleFn = (opts: ProxyStreamOpts) => AsyncIterable<ProxyStreamEvent>;
+type StreamSimpleFn = (opts: ProxyStreamOpts) => AsyncIterable<ProxyStreamEvent>;
 
 const concurrency = new ConcurrencyTracker();
 

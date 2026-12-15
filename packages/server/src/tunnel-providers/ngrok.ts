@@ -27,7 +27,7 @@ const ngrokResolver = new ToolResolver({ processExecPath: process.execPath, useL
 let ngrokAvailable: boolean | null = null;
 let ngrokBinaryPath: string | null = null;
 
-export function detectNgrokBinary(): boolean {
+function detectNgrokBinary(): boolean {
   if (ngrokAvailable !== null) return ngrokAvailable;
   ngrokBinaryPath = ngrokResolver.which("ngrok");
   ngrokAvailable = ngrokBinaryPath !== null;

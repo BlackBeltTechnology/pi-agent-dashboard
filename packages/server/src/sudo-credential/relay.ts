@@ -43,7 +43,7 @@ import {
 } from "@blackbelt-technology/pi-dashboard-shared/sudo-credential.js";
 
 /** An opaque browser socket: the relay only compares identity and hands it back to the seam. */
-export type SudoSocket = object;
+type SudoSocket = object;
 
 /** The browser gateway's side of the relay. */
 export interface SudoBrowserSeam {
@@ -68,7 +68,7 @@ export interface SudoCredentialRelayDeps {
 }
 
 /** Browser → server frames the relay consumes. */
-export type SudoBrowserMessage =
+type SudoBrowserMessage =
   | SudoCredentialResponseBrowserMessage
   | SudoCredentialCancelBrowserMessage
   | SudoCredentialForgetBrowserMessage

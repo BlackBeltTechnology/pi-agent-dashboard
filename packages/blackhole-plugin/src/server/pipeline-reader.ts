@@ -86,7 +86,7 @@ interface PinnedCooldownEntry {
 
 // ── Readers (all quiet-degrading) ───────────────────────────────────────────
 
-export interface WorkerCursorView {
+interface WorkerCursorView {
   /** Verbatim entry hash from the file, when present. */
   entryId: string | null;
   /** Verbatim cursor state ("recorded" | "not_due" | "empty" | "skipped" | …). */
@@ -95,7 +95,7 @@ export interface WorkerCursorView {
   entry: number | null;
 }
 
-export interface WorkerPipelineView {
+interface WorkerPipelineView {
   /** Primary model as `provider/id` from the global config (chain head), when known. */
   model: string | null;
   /** Active cooldown entry for the primary model, when cooling. */

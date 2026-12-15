@@ -11,7 +11,7 @@ import type { FlowState } from "../types.js";
 import type { FlowCatalogEntry } from "../flow-catalog-contract.js";
 import { isFlowEvent, reduceFlowEvent } from "../flow-reducer.js";
 
-export interface FlowsSessionServerState {
+interface FlowsSessionServerState {
   /** Available flows for this session (the plugin flow catalog). */
   flows: FlowCatalogEntry[];
   /** True once a `flow_catalog` arrived for this session. See change:

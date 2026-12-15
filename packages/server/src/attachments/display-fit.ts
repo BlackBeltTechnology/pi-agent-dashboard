@@ -31,7 +31,7 @@ import { isFittableImageMime } from "./image-mime.js";
 export const DISPLAY_MAX_EDGE = 768;
 
 /** JPEG quality for re-encoded derivatives. Measured max output 212 KB at q75. */
-export const DISPLAY_JPEG_QUALITY = 75;
+const DISPLAY_JPEG_QUALITY = 75;
 
 /**
  * Hard byte budget for a derivative's base64 payload.

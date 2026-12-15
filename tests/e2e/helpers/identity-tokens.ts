@@ -16,7 +16,7 @@
  */
 
 /** Seeded fixture users → their stable `sub` (the identity-plane ownership key). */
-export const FIXTURE_USERS = {
+const FIXTURE_USERS = {
   anna: { sub: "user-anna" },
   bela: { sub: "user-bela" },
 } as const;
@@ -27,7 +27,7 @@ export type FixtureUser = keyof typeof FIXTURE_USERS;
  * Base URL of the harness fake OIDC issuer (host-mapped port). The E2E harness
  * publishes the in-container issuer port and exports it as PW_IDENTITY_ISSUER_URL.
  */
-export function fakeIssuerBaseUrl(): string {
+function fakeIssuerBaseUrl(): string {
   const port = process.env.PW_IDENTITY_ISSUER_PORT ?? "18090";
   return process.env.PW_IDENTITY_ISSUER_URL ?? `http://localhost:${port}`;
 }
@@ -50,9 +50,4 @@ export async function mintToken(user: FixtureUser): Promise<string> {
   const json = (await res.json()) as { access_token?: string };
   if (!json.access_token) throw new Error(`mintToken(${user}) returned no access_token`);
   return json.access_token;
-}
-
-/** Authorization header for a fixture user's bearer token. */
-export async function bearerHeader(user: FixtureUser): Promise<{ Authorization: string }> {
-  return { Authorization: `Bearer ${await mintToken(user)}` };
 }

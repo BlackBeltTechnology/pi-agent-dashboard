@@ -50,7 +50,7 @@ export const MAX_IP_AUTH_FAILURES = 100;
 export const AUTH_FAILURE_WINDOW_MS = 60_000;
 
 /** How long a throttled source stays throttled. */
-export const AUTH_LOCKOUT_MS = 60_000;
+const AUTH_LOCKOUT_MS = 60_000;
 
 /**
  * Hard cap on tracked sources. Prevents the limiter from becoming a memory

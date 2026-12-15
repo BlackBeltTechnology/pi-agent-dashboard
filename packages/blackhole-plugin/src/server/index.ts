@@ -294,7 +294,7 @@ export function registerBlackholeRoutes(
   }
 }
 
-export async function registerPlugin(ctx: ServerPluginContext): Promise<void> {
+async function registerPlugin(ctx: ServerPluginContext): Promise<void> {
   ctx.logger.info("blackhole-plugin server entry activated");
   const getRoles = () => ctx.consume<RolesBindingsLike>("roles.bindings");
   registerBlackholeRoutes(ctx.fastify, {

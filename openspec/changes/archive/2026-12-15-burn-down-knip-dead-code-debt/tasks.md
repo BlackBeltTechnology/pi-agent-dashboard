@@ -1,0 +1,50 @@
+# Tasks — Burn Down Knip Dead-Code Debt
+
+## 1. Phase 1 — Unblock the Knip Ratchet (`files` 3 → 0, `exports` 242 → ≤231)
+
+- [x] 1.1 Add `**/.pi/skills/**/assets/**` to `ignore` in `knip.json` so non-runtime skill assets at repo root or package scope are excluded from dead-file detection; verify existing tracked assets under `packages/eng-disciplines/.pi/skills/**/assets/**` do not alter usage tracking.
+- [x] 1.2 Add ci test in `scripts/__tests__/knip-scan.test.mjs` (exemplar: `scripts/__tests__/knip-scan.test.mjs`, wired via `.github/workflows/ci.yml`): `knip.json` with `**/.pi/skills/**/assets/**` in `ignore` and JS/TS files under `.pi/skills/**/assets/**` or `packages/*/.pi/skills/**/assets/**` · `RUN_CI_SCENARIOS=1 npx vitest run scripts/__tests__/knip-scan.test.mjs` · zero `files` findings match `**/.pi/skills/**/assets/**` while `.pi/skills/**/scripts/**` remains outside that ignore (test-plan #E4).
+- [x] 1.3 Add L1 test in `scripts/__tests__/knip-config.test.mjs` (exemplar: `scripts/__tests__/knip-config.test.mjs`): updated `knip.json` after adding `**/.pi/skills/**/assets/**` to `ignore` · `node scripts/knip-config.mjs` and `scripts/__tests__/knip-config.test.mjs` · exits 0 with zero missing manifest entries (test-plan #E8).
+- [x] 1.4 Update `scripts/__tests__/knip-harness.test.mjs` (`#H1`) so it asserts `Array.isArray(report?.issues)` on both parsed JSON reports and asserts `unusedFiles` set equality (`container === host`) without requiring `host.size > 0` (Design D5).
+- [x] 1.5 Add L1 test in `scripts/__tests__/knip-harness.test.mjs` (exemplar: `scripts/__tests__/knip-harness.test.mjs`): host and container Knip JSON reports both returning `{"issues":[]}` (0 unused files) · `#H1` parity assertion helper · passes with `Array.isArray(report?.issues) === true` and `[] === []` without failing on `host.size === 0` (test-plan #X1).
+- [x] 1.6 Add L1 test in `scripts/__tests__/knip-harness.test.mjs` (exemplar: `scripts/__tests__/knip-harness.test.mjs`): malformed/empty container JSON `{}` (missing `issues` array) · `#H1` report-shape guard · fails loudly on `Array.isArray(report?.issues)` instead of silently treating `{}` as `[]` (test-plan #X2).
+- [x] 1.7 Audit and resolve the ≥11 newly-added unused exports since commit `8a0b0a203` (un-export module-private helpers/constants or delete truly dead symbols per Design D1).
+- [x] 1.8 Verify Phase 1 gate: `node scripts/knip-config.mjs`, `node scripts/tsc7.mjs --noEmit`, `npm test`, and `npm run knip:ratchet` all exit 0.
+
+## 2. Phase 2 — Zero Out Duplicate Exports (`duplicates` 12 → 0)
+
+- [x] 2.1 Convert all 12 plugin server entry modules (`packages/{blackhole,keycloak-resolver,automation,flows,fixture-policy,hermes-memory,mcp-server,roles,goal,kb,agent-teams}-plugin/src/server/index.ts` and `packages/apple-tools/src/server/index.ts`) to a single default export (`export default function registerPlugin`) and update every test file importing `{ registerPlugin }` (including `packages/flows-plugin/src/__tests__/flows-run-finalizes-on-forwarded-completion.test.ts` and `packages/agent-teams-plugin/src/server/__tests__/{inproc-wiring,register-plugin}.test.ts`) to default import.
+- [x] 2.2 Add L1 contract test in `packages/shared/src/__tests__/knip-workflow-contract.test.ts` (exemplar: `packages/shared/src/__tests__/knip-workflow-contract.test.ts`): all workspace packages declaring `pi-dashboard-plugin.server` in `package.json` · static export-shape check plus `loadServerEntries` test · every server entry exposes a default export function, zero server entries emit a duplicate named `export [async] function registerPlugin` or `/** @alias */ export default registerPlugin`, and `loadServerEntries` loads via `mod.default(ctx)` (test-plan #E5).
+- [x] 2.3 In `packages/flows-plugin/src/client/FlowInputWiring.tsx`, keep `FlowInputWiringClaim` (preserving `package.json` and `packages/client/src/generated/plugin-registry.tsx`), drop the duplicate `export` on `FlowInputWiring`, and update `packages/flows-plugin/src/__tests__/FlowInputWiring.test.tsx` to import `FlowInputWiringClaim`.
+- [x] 2.4 Update L1 test `packages/flows-plugin/src/__tests__/FlowInputWiring.test.tsx` (exemplar: `packages/flows-plugin/src/__tests__/FlowInputWiring.test.tsx`): `FlowInputWiring.tsx` exporting `FlowInputWiringClaim` only · `FlowInputWiring.test.tsx` plus `node scripts/tsc7.mjs --noEmit` · test passes importing `FlowInputWiringClaim`, `packages/client/src/generated/plugin-registry.tsx` type-checks cleanly, and Knip reports 0 `duplicates` in `FlowInputWiring.tsx` (test-plan #E6).
+- [x] 2.5 Lower `knip-baseline.json` `counts.duplicates` from `12` to `0` (and update `counts.exports` if reduced) and verify `node scripts/tsc7.mjs --noEmit`, `npm test`, and `npm run knip:ratchet` exit 0.
+
+## 3. Phase 3A — Burn Down Smaller Packages, Plugins, and Test Helpers
+
+- [x] 3.1 Resolve all unused exports and types in `packages/electron` (27 findings) and `packages/kb` (26 findings) using Design D1 (un-export, delete dead code, or root dynamic entries).
+- [x] 3.2 Resolve all unused exports and types in `tests/` (20 findings), `packages/video-transcription` (18 findings), and `packages/mockup-loop` (16 findings).
+- [x] 3.3 Resolve all remaining unused exports and types across the 24 smaller packages and plugins (~86 findings: `mcp-server-plugin`, `kb-plugin`, `blackhole-plugin`, `automation-plugin`, `flows-plugin`, `goal-plugin`, `hermes-memory-plugin`, `apple-tools`, `keycloak-resolver-plugin`, `roles-plugin`, `agent-teams-plugin`, `grammar-plugin`, `image-fit-extension`, `dashboard-plugin-runtime`, `subagents-plugin`, `quota-plugin`, `dashboard-plugin-skill`, `mcp-client-plugin`, `obs-studio-plugin`, `kb-extension`, `document-converter`, `shell`, `fixture-policy-plugin`).
+- [x] 3.4 Lower `knip-baseline.json` to the new measured counts and verify `node scripts/tsc7.mjs --noEmit`, `npm test`, `npm run build`, and `npm run knip:ratchet` exit 0.
+
+## 4. Phase 3B — Burn Down `packages/client` (109 findings)
+
+- [x] 4.1 Resolve all 56 unused exports in `packages/client/src/` using Design D1 (un-export module-private constants/helpers or delete dead code; check `mockups/` aliases before removing exports).
+- [x] 4.2 Resolve all 53 unused types in `packages/client/src/` (including hotspots `lib/git/git-api.ts`, `lib/package/packages-api.ts`, `lib/package/plugins-api.ts`, `hooks/useResourceActivation.ts`, `components/tool-renderers/parse-ctx-result.ts`).
+- [x] 4.3 Lower `knip-baseline.json` to the new measured counts and verify `node scripts/tsc7.mjs --noEmit`, `npm run build`, `npm test`, and `npm run knip:ratchet` exit 0.
+
+## 5. Phase 3C — Burn Down `packages/server` (132 findings) & Lock Zero Baseline
+
+- [x] 5.1 Resolve all 68 unused exports in `packages/server/src/` (including hotspots `session/session-diff.ts`, `routes/frame-policy-routes.ts`, `persistence/memory-event-store.ts`, `lib/mention-fuzzy-index.ts`) using Design D1.
+- [x] 5.2 Resolve all 64 unused types in `packages/server/src/` (including hotspots `routes/model-proxy-routes.ts`, `session/memory-session-manager.ts`, `plugin-policy-registry.ts`, `embed-lifecycle/visitor-session-registry.ts`).
+- [x] 5.3 Lower `knip-baseline.json` to `{ "files": 0, "exports": 0, "types": 0, "duplicates": 0, "enumMembers": 0 }` and update its `_comment` and `measuredAt`.
+- [x] 5.4 Add L1 test in `scripts/__tests__/knip-ratchet.test.mjs` (exemplar: `scripts/__tests__/knip-ratchet.test.mjs`): zero baseline `{files:0, exports:0, types:0, duplicates:0, enumMembers:0}` and zero current counts · `ratchetDecision(baseline, current)` · returns `{ ok: true, missingBaseline: false, missingClasses: [], violations: [] }` (test-plan #E1).
+- [x] 5.5 Add L1 test in `scripts/__tests__/knip-ratchet.test.mjs` (exemplar: `scripts/__tests__/knip-ratchet.test.mjs`): zero baseline and `current` with `1` in one gated class (each of `files`, `exports`, `types`, `duplicates`, `enumMembers` tested individually) · `ratchetDecision(baseline, current)` · returns `{ ok: false, violations: [{ class, baseline: 0, current: 1, delta: 1 }] }` for every class (test-plan #E2).
+- [x] 5.6 Add L1 test in `scripts/__tests__/knip-ratchet.test.mjs` (exemplar: `scripts/__tests__/knip-ratchet.test.mjs`): `previous` baseline all `0` and `next` raising one class to `1` or deleting one class key · `baselineIncreases(previous, next)` · returns raised/removed entry naming that class and `--check-baseline-diff` exits non-zero (test-plan #E3).
+- [x] 5.7 Verify ci live workspace scan in `scripts/__tests__/knip-scan.test.mjs` (exemplar: `scripts/__tests__/knip-scan.test.mjs`, wired via `.github/workflows/ci.yml`): full workspace with `knip-baseline.json` at `0/0/0/0/0` · `npm run knip:ratchet` and `RUN_CI_SCENARIOS=1 npx vitest run scripts/__tests__/knip-scan.test.mjs` · exits 0 printing `files 0/0, exports 0/0, types 0/0, duplicates 0/0, enumMembers 0/0` and 0 dependency-class findings (test-plan #E7).
+- [x] 5.8 Verify ci scan-time budget in `scripts/__tests__/knip-scan.budget.test.mjs` (exemplar: `scripts/__tests__/knip-scan.budget.test.mjs`, wired via `.github/workflows/nightly-tests.yml`): full workspace after adding `**/.pi/skills/**/assets/**` ignore and zeroing debt · `scripts/__tests__/knip-scan.budget.test.mjs` · elapsed wall time `< 30_000 ms` (test-plan #P1).
+- [x] 5.9 Run full verification: `node scripts/knip-config.mjs`, `npm run knip:ratchet`, `node scripts/knip-ratchet.mjs --check-baseline-diff`, `RUN_CI_SCENARIOS=1 npx vitest run scripts/__tests__/knip-scan.test.mjs`, `node scripts/tsc7.mjs --noEmit`, `npm run build`, and `npm test`.
+
+## 6. Durable Decision Promotion & Code Review
+
+- [x] 6.1 Delegate to `DocScribe`: promote Design D1 (the ordered un-export / delete / root classification rule for Knip findings) and the zero-debt baseline milestone into `docs/code-quality.md` (and refresh `docs/knip-baseline.json.AGENTS.md`).
+- [x] 6.2 Run `npm run quality:changed` and review the full diff (`review-code` discipline) to confirm no Biome regressions or broken public exports.

@@ -59,7 +59,7 @@ function deriveEnvVar(
 }
 
 /** True when the runtime offers the surface the fallback needs. */
-export function isRuntimeCatalogueSource(rt: unknown): rt is RuntimeCatalogueSource {
+function isRuntimeCatalogueSource(rt: unknown): rt is RuntimeCatalogueSource {
   const r = rt as Partial<RuntimeCatalogueSource> | null | undefined;
   return typeof r?.getProviders === "function" && typeof r?.checkAuth === "function";
 }

@@ -26,10 +26,6 @@ export function setCachedGitStatus(cwd: string, status: GitStatus) {
   notify(cwd);
 }
 
-export function getCachedGitStatus(cwd: string): GitStatus | undefined {
-  return cache.get(cwd);
-}
-
 /** Fetch fresh status and update the cache. Best-effort (null → no update). */
 export async function refreshGitStatus(cwd: string): Promise<void> {
   const s = await fetchGitStatus(cwd);

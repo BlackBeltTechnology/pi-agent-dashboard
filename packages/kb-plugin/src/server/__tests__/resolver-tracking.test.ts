@@ -18,7 +18,7 @@ vi.mock("../triage-runner.js", async (orig) => {
   return { ...real, defaultTriageRunner: () => ({ run: triage.run, shutdown: async () => {}, liveCount: () => 0 }) };
 });
 
-import { registerPlugin } from "../index.js";
+import registerPlugin from "../index.js";
 import { cleanup as harnessCleanup, makeFolder } from "./helpers/kb-routes-harness.js";
 import { buildStaleApp, type StaleApp } from "./helpers/stale-harness.js";
 

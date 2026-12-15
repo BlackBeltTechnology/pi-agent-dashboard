@@ -16,7 +16,7 @@
  * See change: adopt-server-driven-intent-rendering.
  */
 
-export interface PluginActionMessage {
+interface PluginActionMessage {
   type: "plugin_action";
   pluginId: string;
   sessionId: string | null;

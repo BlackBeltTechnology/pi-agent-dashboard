@@ -21,7 +21,6 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { groupTokens, renderSegments, type Token } from "./srt.js";
 
 export const EU_BASE_URL = "https://api.eu.assemblyai.com";
-export const US_BASE_URL = "https://api.assemblyai.com";
 
 const POLL_INTERVAL_MS = 3000;
 /** ~90 min at the 3 s poll interval; long meetings transcribe well inside it. */
@@ -29,16 +28,16 @@ const DEFAULT_MAX_POLL_ATTEMPTS = 1800;
 const MAX_RETRIES = 4;
 
 /** Ordered model fallback: flagship first, 99-language model as the fallback. */
-export const DEFAULT_SPEECH_MODELS = ["universal-3-5-pro", "universal-2"];
+const DEFAULT_SPEECH_MODELS = ["universal-3-5-pro", "universal-2"];
 
-export interface AssemblyAIWord {
+interface AssemblyAIWord {
   text?: string;
   start?: number;
   end?: number;
   speaker?: string;
 }
 
-export interface AssemblyAIUtterance {
+interface AssemblyAIUtterance {
   speaker?: string;
   text?: string;
   start?: number;
@@ -88,7 +87,7 @@ export function speakerLabel(raw: string | undefined): string {
  * first word of a turn carries no leading space, later words carry one. Falls
  * back to the flat `words[]` array when diarization returned no utterances.
  */
-export function transcriptToTokens(transcript: AssemblyAITranscript): Token[] {
+function transcriptToTokens(transcript: AssemblyAITranscript): Token[] {
   const tokens: Token[] = [];
 
   const pushWords = (words: AssemblyAIWord[], turnSpeaker?: string) => {

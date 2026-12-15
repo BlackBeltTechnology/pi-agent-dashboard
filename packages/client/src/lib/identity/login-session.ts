@@ -52,7 +52,7 @@ export function getLoginSession(): LoginSessionState {
   return state;
 }
 
-export function subscribeLoginSession(listener: () => void): () => void {
+function subscribeLoginSession(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }

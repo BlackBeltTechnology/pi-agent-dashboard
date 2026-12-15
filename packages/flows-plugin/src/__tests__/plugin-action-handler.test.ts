@@ -6,7 +6,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { askThrottleSize, resetAskThrottle } from "../server/flow-control.js";
-import { registerPlugin } from "../server/index.js";
+import registerPlugin from "../server/index.js";
 
 beforeEach(() => resetAskThrottle());
 

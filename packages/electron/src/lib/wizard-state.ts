@@ -16,7 +16,6 @@ import { hasAnyProviderCredential } from "@blackbelt-technology/pi-dashboard-sha
 function getManagedDir() { return path.join(os.homedir(), ".pi-dashboard"); }
 function getSettingsFile() { return path.join(getManagedDir(), "dashboard-settings.json"); }
 function getLegacyModeFile() { return path.join(getManagedDir(), "mode.json"); }
-function getRecommendedStateFile() { return path.join(getManagedDir(), "recommended.json"); }
 
 /** MRU cap for the recent-servers list. */
 const RECENT_REMOTES_CAP = 8;
@@ -41,9 +40,6 @@ export interface DashboardSettings {
   /** MRU list of remote dashboards the user has connected to (cap 8). */
   recentRemotes?: RecentRemote[];
 }
-
-/** @deprecated Renamed to {@link DashboardSettings}. Alias kept for compat. */
-export type ModeConfig = DashboardSettings;
 
 /**
  * Read the raw settings object. Migrates a legacy `mode.json` to
@@ -74,12 +70,6 @@ function readRawSettings(): DashboardSettings | null {
 function writeRawSettings(settings: DashboardSettings): void {
   mkdirSync(getManagedDir(), { recursive: true });
   writeFileSync(getSettingsFile(), JSON.stringify(settings, null, 2) + "\n");
-}
-
-export interface RecommendedWizardState {
-  /** Recommended-extension ids the user explicitly skipped during the wizard. */
-  skippedRecommended: string[];
-  completedAt?: string;
 }
 
 /** Check if the dashboard settings file has been written yet. */
@@ -148,42 +138,6 @@ export function removeRecentRemote(url: string): RecentRemote[] {
  */
 export function isApiKeyConfigured(): boolean {
   return hasAnyProviderCredential();
-}
-
-// ── Recommended extensions wizard state ─────────────────────────
-
-/** Read persisted recommended-extensions wizard state, or defaults. */
-export function readRecommendedWizardState(): RecommendedWizardState {
-  try {
-    if (!existsSync(getRecommendedStateFile())) return { skippedRecommended: [] };
-    const data = JSON.parse(readFileSync(getRecommendedStateFile(), "utf-8"));
-    const skipped = Array.isArray(data?.skippedRecommended)
-      ? (data.skippedRecommended as unknown[]).filter((s): s is string => typeof s === "string")
-      : [];
-    return { skippedRecommended: skipped, completedAt: data?.completedAt };
-  } catch { /* corrupt file */ }
-  return { skippedRecommended: [] };
-}
-
-/**
- * Persist the recommended-extensions wizard state.
- *
- * `skippedRecommended` is the list of manifest ids the user chose NOT to
- * install and which should suppress future wizard nagging. The list is
- * replaced on each write (not merged).
- */
-export function writeRecommendedWizardState(state: RecommendedWizardState): void {
-  mkdirSync(getManagedDir(), { recursive: true });
-  const payload: RecommendedWizardState = {
-    skippedRecommended: [...state.skippedRecommended],
-    completedAt: state.completedAt ?? new Date().toISOString(),
-  };
-  writeFileSync(getRecommendedStateFile(), JSON.stringify(payload, null, 2) + "\n");
-}
-
-/** True when the wizard has already run its recommended-extensions step. */
-export function isRecommendedWizardCompleted(): boolean {
-  return existsSync(getRecommendedStateFile());
 }
 
 // ── Version-skew dismissals ─────────────────────────────────────────────────

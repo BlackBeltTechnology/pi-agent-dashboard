@@ -67,5 +67,5 @@ export async function requestAccessHref(
  * See change: group-servers-by-identity (D8, test-plan #E7, #E8).
  */
 
-export type { PairAction, PairActionInput } from "@blackbelt-technology/pi-dashboard-shared/server-routes.js";
+export type { PairActionInput } from "@blackbelt-technology/pi-dashboard-shared/server-routes.js";
 export { buildRequestPageUrl, pairAction } from "@blackbelt-technology/pi-dashboard-shared/server-routes.js";

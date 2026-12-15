@@ -24,7 +24,7 @@ interface PendingPrompt {
   enqueuedAt: number;
 }
 
-export const PENDING_INITIAL_PROMPT_TTL_MS = 60_000;
+const PENDING_INITIAL_PROMPT_TTL_MS = 60_000;
 export const PENDING_INITIAL_PROMPT_QUEUE_CAP = 8;
 
 export interface PendingInitialPromptRegistry {

@@ -47,7 +47,7 @@ const INNER_CODE_KEY = 'code[class*="language-"]';
  *
  * See change: strip-token-backgrounds-in-code-blocks.
  */
-export function stripTokenBackgrounds(style: SyntaxStyle): SyntaxStyle {
+function stripTokenBackgrounds(style: SyntaxStyle): SyntaxStyle {
   const out: SyntaxStyle = {};
   for (const [selector, props] of Object.entries(style)) {
     if (selector.includes(".token") || selector === INNER_CODE_KEY) {

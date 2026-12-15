@@ -9,7 +9,7 @@ import * as path from "node:path";
 import { extractChunk, getDurationSeconds, type Runner } from "./ffmpeg.js";
 
 /** 4.5 h default; safely under the 5 h Soniox limit to absorb re-encode drift. */
-export const DEFAULT_CHUNK_SECONDS = 16200;
+const DEFAULT_CHUNK_SECONDS = 16200;
 
 const TS_RE =
   /(\d{2}):(\d{2}):(\d{2}),(\d{3})\s*-->\s*(\d{2}):(\d{2}):(\d{2}),(\d{3})/;

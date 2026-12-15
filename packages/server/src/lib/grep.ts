@@ -136,7 +136,7 @@ export function parseRipgrepJson(stdout: string, cwd: string): GrepMatch[] {
 }
 
 /** Run a content search via `rg`. Resolves `[]` on "no matches" (exit 1). */
-export async function grepWithRipgrep(
+async function grepWithRipgrep(
   rgPath: string,
   cwd: string,
   query: string,

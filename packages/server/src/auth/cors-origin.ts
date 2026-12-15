@@ -119,7 +119,7 @@ function safely<T>(read: (() => T) | undefined, fallback: T): T {
  * must show those as non-revocable rather than offer a revoke that cannot take
  * effect. See change: add-access-grants-and-review (task 5.2).
  */
-export type CorsAllowanceKind =
+type CorsAllowanceKind =
   | "same-origin"
   | "opaque"
   | "loopback"

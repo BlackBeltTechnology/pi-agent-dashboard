@@ -45,7 +45,7 @@ const DISPLAY_NAMES: Readonly<Record<string, string>> = {
 	"@blackbelt-technology/pi-agent-dashboard": "pi-dashboard",
 };
 
-export interface PiCorePackage {
+interface PiCorePackage {
 	name: string;
 	displayName: string;
 	currentVersion: string;

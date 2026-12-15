@@ -13,7 +13,6 @@
  */
 import type { Tier } from "@blackbelt-technology/pi-dashboard-shared/tiers.js";
 import { rank } from "@blackbelt-technology/pi-dashboard-shared/tiers.js";
-import type { McpCaller } from "./tokens.js";
 
 /** Every member of `ServerPluginContext`, as of the 23-member interface. */
 export const ALL_CONTEXT_MEMBERS = [
@@ -114,7 +113,7 @@ export interface ToolLike {
  * Filter to the tools a caller's tier may see (D2). `rank` is shared with the
  * REST route gate, so the two surfaces agree by construction.
  */
-export function filterToolsForTier<T extends ToolLike>(tools: readonly T[], tier: Tier): T[] {
+function filterToolsForTier<T extends ToolLike>(tools: readonly T[], tier: Tier): T[] {
   return tools.filter((t) => rank(t.tier) <= rank(tier));
 }
 
@@ -180,4 +179,3 @@ export function assertContextPartitionTotal(
 }
 
 /** Re-exported for handler signatures that need the resolved caller. */
-export type { McpCaller };

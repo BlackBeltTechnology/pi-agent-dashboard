@@ -170,7 +170,7 @@ export interface KbHit {
 }
 
 /** A pluggable reranker: rescoring BM25 top-k. Default = none (no-op). */
-export type Reranker = (query: string, candidates: KbHit[]) => Promise<KbHit[]> | KbHit[];
+type Reranker = (query: string, candidates: KbHit[]) => Promise<KbHit[]> | KbHit[];
 
 /** Structured frontmatter facet filter (add-kb-frontmatter-structural-indexing).
  *  Values are always parameter-bound. `type` selects the range column for

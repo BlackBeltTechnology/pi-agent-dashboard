@@ -88,6 +88,17 @@ describe.skipIf(!CI_SCENARIOS)("live knip scan", () => {
     expect(offenders.map((o) => o.file)).toEqual([]);
   });
 
+  it("#E4 reports no unused file under a skill assets dir", () => {
+    // knip.json ignores **/.pi/skills/**/assets/** (change: burn-down-knip-dead-code-debt).
+    const assetDir = /(^|\/)\.pi\/skills\/(.+\/)?assets\//;
+    expect([...unusedFiles].filter((f) => assetDir.test(f))).toEqual([]);
+  });
+
+  it("#E7 reports zero findings in every gated class", () => {
+    const counts = countIssues(report);
+    for (const cls of GATED_CLASSES) expect(counts[cls], cls).toBe(0);
+  });
+
   it("reports a count for every gated class", () => {
     const counts = countIssues(report);
     for (const cls of GATED_CLASSES) expect(typeof counts[cls]).toBe("number");

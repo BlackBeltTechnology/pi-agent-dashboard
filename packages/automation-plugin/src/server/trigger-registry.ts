@@ -102,7 +102,7 @@ export function categoryForOnKind(kind: string): string {
  * Adding a real handler = registering the kind; its category lights up with no
  * client change. Wiring an event = flipping its `baseStatus` to `enabled`.
  */
-export interface TaxonomyEvent {
+interface TaxonomyEvent {
   event: string;
   label: string;
   /** Baseline status when the parent category is enabled. Default `planned`. */

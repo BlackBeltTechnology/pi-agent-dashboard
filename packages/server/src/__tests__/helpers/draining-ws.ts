@@ -26,7 +26,7 @@
 import { EventEmitter } from "node:events";
 
 /** A single recorded `send` on the socket. */
-export interface SentRecord {
+interface SentRecord {
   /** Monotonic per-socket sequence number (send order). */
   seq: number;
   /** Virtual clock time (ms) at which the frame was enqueued. */

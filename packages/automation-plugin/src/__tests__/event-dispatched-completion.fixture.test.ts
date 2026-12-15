@@ -23,7 +23,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { registerPlugin } from "../server/index.js";
+import registerPlugin from "../server/index.js";
 import { drainRunStore, listRuns, readChildRuns } from "../server/run-store.js";
 
 const ENGINE_INIT_WAIT_MS = 1400;

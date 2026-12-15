@@ -17,8 +17,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { type FakeOidcIssuer, startFakeOidcIssuer } from "../../../packages/shared/src/test-support/fake-oidc-issuer.js";
 import { type MatrixState, SCENARIOS, type Scenario } from "./scenarios.js";
 
-export const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-export const STATE_PATH = path.join(REPO_ROOT, "test-results", "identity-matrix", "state.json");
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+const STATE_PATH = path.join(REPO_ROOT, "test-results", "identity-matrix", "state.json");
 /** The login-plane plugin under test (same-origin plugin frontend: sign-in, callback, app, logout). */
 const LOGIN_PLUGIN_SRC = path.join(REPO_ROOT, "spike", "identity-login-plane");
 const LOGIN_PLUGIN_ID = "identity-login-plane";

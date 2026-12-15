@@ -13,7 +13,7 @@ import { gotoDashboard, pinDirectory } from "./index.js";
 
 /** Fixture OpenSpec project; 64 `board-card-NN` changes generated at boot. */
 export const BOARD_FIXTURE = "/fixtures/openspec-board";
-export const BOARD_URL = `/folder/${Buffer.from(BOARD_FIXTURE).toString("base64url")}/openspec`;
+const BOARD_URL = `/folder/${Buffer.from(BOARD_FIXTURE).toString("base64url")}/openspec`;
 export const UNGROUPED = "__ungrouped__";
 
 /** `board-card-01` … — the generated fixture change names. */
@@ -25,7 +25,7 @@ export function column(page: Page, colKey: string): Locator {
 export function columnBody(page: Page, colKey: string): Locator {
   return page.getByTestId(`board-column-body-${colKey}`);
 }
-export function columnHead(page: Page, colKey: string): Locator {
+function columnHead(page: Page, colKey: string): Locator {
   return page.getByTestId(`board-column-head-${colKey}`);
 }
 export function rail(page: Page, colKey: string): Locator {
@@ -281,9 +281,4 @@ export async function columnKeys(page: Page): Promise<string[]> {
     .evaluateAll((n) =>
       n.map((e) => (e as HTMLElement).dataset.testid!.replace("board-column-body-", "")),
     );
-}
-
-/** Read the slot the board currently resolves for `colKey`, or null. */
-export async function resolvedSlot(page: Page, colKey: string): Promise<string | null> {
-  return columnBody(page, colKey).getAttribute("data-drop-slot");
 }

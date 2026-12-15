@@ -37,7 +37,6 @@ import {
   runSharedChecks,
   safeCheck,
   safeExec,
-  formatDoctorReportMarkdown as sharedFormatDoctorReportMarkdown,
   stampSectionsAndSuggestions,
 } from "@blackbelt-technology/pi-dashboard-shared/doctor-core.js";
 // resolveOfflinePackages + installManagedNode imports removed under change:
@@ -51,10 +50,7 @@ import { getBundledCliPath } from "./launch-source.js";
 import { pickNodeForServer } from "./pick-node.js";
 import { isApiKeyConfigured } from "./wizard-state.js";
 
-export type { DoctorCheck, DoctorReport, DoctorStatus } from "@blackbelt-technology/pi-dashboard-shared/doctor-core.js";
-
-/** Re-export the shared markdown formatter so app-menu/doctor-window can consume it. */
-export const formatDoctorReportMarkdown = sharedFormatDoctorReportMarkdown;
+export type { DoctorCheck, DoctorReport } from "@blackbelt-technology/pi-dashboard-shared/doctor-core.js";
 
 /** Get version from a package.json path. */
 function getPkgVersion(pkgJsonPath: string): string | null {
@@ -91,7 +87,7 @@ export function bundledServerInfo(
  * `<resourcesPath>/node/` and is the only runtime. The legacy
  * `~/.pi-dashboard/node/` install path is gone.
  */
-export async function checkManagedNodeRuntime(opts?: {
+async function checkManagedNodeRuntime(opts?: {
   bundledNodeBinary?: string | null;
 }): Promise<DoctorCheck> {
   const bundledNodeBinary = opts?.bundledNodeBinary ?? getBundledNodePath();

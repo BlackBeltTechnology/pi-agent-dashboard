@@ -7,12 +7,12 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 
-export const VIDEO_EXTENSIONS = new Set([".mkv", ".mp4", ".mov"]);
-export const AUDIO_EXTENSIONS = new Set([".m4a", ".mp3"]);
-export const ALL_EXTENSIONS = new Set([...VIDEO_EXTENSIONS, ...AUDIO_EXTENSIONS]);
+const VIDEO_EXTENSIONS = new Set([".mkv", ".mp4", ".mov"]);
+const AUDIO_EXTENSIONS = new Set([".m4a", ".mp3"]);
+const ALL_EXTENSIONS = new Set([...VIDEO_EXTENSIONS, ...AUDIO_EXTENSIONS]);
 
 /** Default scan target when no argument is given. */
-export function defaultTargetDir(): string {
+function defaultTargetDir(): string {
   return path.join(os.homedir(), "Movies");
 }
 
@@ -21,7 +21,7 @@ export function isVideo(file: string): boolean {
 }
 
 /** Default sibling-subtitle suffix (Soniox backend). */
-export const DEFAULT_SRT_SUFFIX = ".srt";
+const DEFAULT_SRT_SUFFIX = ".srt";
 
 /**
  * Sibling subtitle path derived from the original file's stem. `suffix` lets a

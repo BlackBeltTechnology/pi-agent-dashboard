@@ -33,7 +33,7 @@ export interface RenderActionsInput {
  * (set up by the shell via plugin-action-bridge) when clicked. This keeps
  * the data wire pure JSON.
  */
-export interface RenderedActionItem {
+interface RenderedActionItem {
   label: string;
   tooltip?: string;
   icon?: string;

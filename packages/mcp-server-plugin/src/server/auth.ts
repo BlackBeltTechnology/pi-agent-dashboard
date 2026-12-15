@@ -56,7 +56,7 @@ export interface AuthDeps {
  * trimmed beyond the single delimiting space, so a token with stray whitespace
  * simply fails to match a stored hash rather than being silently repaired.
  */
-export function parseBearer(header: string | string[] | undefined): string | null {
+function parseBearer(header: string | string[] | undefined): string | null {
   // A repeated Authorization header is ambiguous — refuse rather than pick.
   if (typeof header !== "string") return null;
   if (header.length < BEARER_PREFIX.length) return null;

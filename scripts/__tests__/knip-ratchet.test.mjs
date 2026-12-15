@@ -148,9 +148,44 @@ describe("baselineIncreases", () => {
   });
 });
 
+describe("zero-debt ceiling (change: burn-down-knip-dead-code-debt)", () => {
+  const ZERO = baseOf({});
+
+  it("#E1 passes when every class is at a zero ceiling", () => {
+    expect(ratchetDecision(ZERO, { ...ZERO.counts })).toEqual({
+      ok: true,
+      missingBaseline: false,
+      missingClasses: [],
+      violations: [],
+    });
+  });
+
+  it.each(GATED_CLASSES)("#E2 a single %s finding over a zero ceiling fails", (cls) => {
+    const d = ratchetDecision(ZERO, { ...ZERO.counts, [cls]: 1 });
+    expect(d.ok).toBe(false);
+    expect(d.violations).toEqual([{ class: cls, baseline: 0, current: 1, delta: 1 }]);
+  });
+
+  it.each(GATED_CLASSES)("#E3 raising %s off zero is rejected", (cls) => {
+    expect(baselineIncreases(ZERO, baseOf({ [cls]: 1 }))).toEqual([{ class: cls, from: 0, to: 1 }]);
+  });
+
+  it.each(GATED_CLASSES)("#E3 deleting %s from a zero baseline is rejected", (cls) => {
+    const next = baseOf({});
+    delete next.counts[cls];
+    expect(baselineIncreases(ZERO, next)).toEqual([{ class: cls, from: 0, to: null, removed: true }]);
+  });
+});
+
 describe("the committed baseline", () => {
   it("records a number for every gated class", () => {
     for (const cls of GATED_CLASSES) expect(typeof committed.counts[cls]).toBe("number");
+  });
+
+  it("holds every gated class at zero", () => {
+    // Lowered to zero by burn-down-knip-dead-code-debt; --check-baseline-diff
+    // rejects any raise, so this pins the milestone.
+    for (const cls of GATED_CLASSES) expect(committed.counts[cls], cls).toBe(0);
   });
 
   it("#R6 requires no network — the enforcer imports only node builtins", () => {

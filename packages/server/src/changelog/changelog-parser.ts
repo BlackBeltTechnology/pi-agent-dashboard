@@ -192,7 +192,7 @@ function extractIssues(text: string): { num: number; url: string }[] {
 
 const CACHE_TTL_MS = 60_000;
 
-export type ChangelogSource = "local" | "remote";
+type ChangelogSource = "local" | "remote";
 
 interface CacheEntry {
   /** Result of parsing the file/text. */

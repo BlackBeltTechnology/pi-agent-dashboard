@@ -54,7 +54,7 @@ export function dashboardMcpUrl(port: number): string {
   return `http://127.0.0.1:${port}/mcp`;
 }
 
-export async function registerPlugin(ctx: ServerPluginContext): Promise<void> {
+async function registerPlugin(ctx: ServerPluginContext): Promise<void> {
   ctx.logger.info("mcp-server plugin server entry activated");
 
   // Fail loudly at load rather than advertising a tool that cannot be called.

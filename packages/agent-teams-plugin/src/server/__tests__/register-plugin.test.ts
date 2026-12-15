@@ -12,7 +12,7 @@ import { createFakeUiHost } from "../../__tests__/harness/fake-ui-host.js";
 import { createFakeRuntimeHost } from "../../__tests__/harness/index.js";
 import { canViewTeam, ownerKeyOf } from "../access.js";
 import { extensionPoints } from "../extension-points.js";
-import { registerPlugin } from "../index.js";
+import registerPlugin from "../index.js";
 
 const cleanups: Array<() => Promise<void> | void> = [];
 afterEach(async () => {

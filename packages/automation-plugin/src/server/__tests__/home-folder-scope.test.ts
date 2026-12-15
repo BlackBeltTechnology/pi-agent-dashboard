@@ -6,7 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { registerPlugin } from "../index.js";
+import registerPlugin from "../index.js";
 
 const YAML = `on: { kind: schedule, cron: "* * * * *" }
 action: { kind: prompt, prompt: ./prompt.md }

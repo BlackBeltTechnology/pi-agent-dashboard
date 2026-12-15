@@ -89,7 +89,6 @@ function deriveMirror(d: { defaultModel?: string; defaultThinkingLevel?: string 
   return out;
 }
 
-export type { PiSettingsJsonEditorProps };
 
 type SaveRequest =
   | { mode: "form"; patch: PiSettingsPatch; baseEtag: string }

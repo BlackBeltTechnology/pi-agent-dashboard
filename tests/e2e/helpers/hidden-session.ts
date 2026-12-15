@@ -31,7 +31,7 @@ import type { APIRequestContext } from "@playwright/test";
 import { resolveContainer } from "./container-proc.js";
 
 /** Dedicated cwd: its own folder group would otherwise perturb other specs (it is hidden, so it never shows). */
-export const HIDDEN_SESSION_CWD = "/tmp/e2e-hidden-question-session";
+const HIDDEN_SESSION_CWD = "/tmp/e2e-hidden-question-session";
 
 interface SessionRow {
   id: string;

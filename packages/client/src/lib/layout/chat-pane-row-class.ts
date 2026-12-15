@@ -9,8 +9,6 @@
  * See change: define-chat-pane-below-floor-allocation.
  */
 
-export type ChatPaneRowClass = "shrinkable" | "fixed";
-
 export interface ShrinkableRowSpec {
   rowClass: "shrinkable";
   /** Declared floor / flex-basis (px). */
@@ -21,7 +19,7 @@ export interface ShrinkableRowSpec {
   weight: number;
 }
 
-export interface FixedRowSpec {
+interface FixedRowSpec {
   rowClass: "fixed";
   /** Content-determined height. */
   bound: "content";
@@ -75,8 +73,8 @@ export const CHAT_HEADER_WEIGHT = 2;
  * its bound. App picks the key by state. See change: add-composer-dock (D10).
  */
 export const YOLO_FOOTER_HEIGHT = 32;
-export const DOCK_LANE_HEADER_FLOOR = 41;
-export const DOCK_WEIGHT = 1;
+const DOCK_LANE_HEADER_FLOOR = 41;
+const DOCK_WEIGHT = 1;
 /**
  * Height of the collapsed dock's one-line summary bar (also its phone tap target).
  * See change: composer-dock-collapse-and-file-open (D2, D5).

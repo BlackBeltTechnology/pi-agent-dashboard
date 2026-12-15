@@ -19,7 +19,7 @@
 import { t as i18nT } from "../i18n/i18n.js";
 import type { PackageScope } from "../package/packages-api.js";
 
-export type MovePhase = "running" | "success" | "error" | "partial-success";
+type MovePhase = "running" | "success" | "error" | "partial-success";
 
 export interface MoveState {
 	moveId: string;

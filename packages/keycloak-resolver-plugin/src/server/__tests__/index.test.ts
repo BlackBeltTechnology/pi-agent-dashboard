@@ -1,7 +1,7 @@
 import type { ServerPluginContext } from "@blackbelt-technology/dashboard-plugin-runtime/server";
 import type { PrincipalResolverFn } from "@blackbelt-technology/pi-dashboard-shared/identity.js";
 import { describe, expect, it, vi } from "vitest";
-import { registerPlugin } from "../index.js";
+import registerPlugin from "../index.js";
 
 function context(config: Record<string, unknown>) {
   const registered: Array<{

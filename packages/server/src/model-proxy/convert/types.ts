@@ -23,7 +23,7 @@ export interface OpenAIContentPart {
   image_url?: { url: string };
 }
 
-export interface OpenAIToolCall {
+interface OpenAIToolCall {
   id: string;
   type: "function";
   function: { name: string; arguments: string };

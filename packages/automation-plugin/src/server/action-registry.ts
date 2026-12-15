@@ -26,7 +26,7 @@ import { BUILTIN_ACTION_ALIASES } from "../shared/automation-types.js";
 export const MAX_PER_SOURCE = 12;
 
 /** Server-side payload field — `enum` options resolve per cwd. */
-export interface ActionFieldSpec {
+interface ActionFieldSpec {
   key: string;
   label: string;
   type: "string" | "multiline" | "text" | "enum";
@@ -48,7 +48,7 @@ export interface ActionCompletion {
 }
 
 /** Event an action emits into the run session (via emitEventToSession). */
-export interface ActionEvent {
+interface ActionEvent {
   eventType: string;
   data?: Record<string, unknown>;
   /**

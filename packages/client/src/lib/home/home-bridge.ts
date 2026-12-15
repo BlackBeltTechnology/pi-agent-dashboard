@@ -25,7 +25,7 @@ import {
   parseHomeFrameMessage,
 } from "@blackbelt-technology/pi-dashboard-shared/home-bridge.js";
 
-export type HomeAssetFetchResult =
+type HomeAssetFetchResult =
   | { ok: true; buffer: ArrayBuffer; contentType: string }
   | { ok: false; error: "not-found" | "too-large" | "failed" };
 

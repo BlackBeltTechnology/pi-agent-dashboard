@@ -46,7 +46,7 @@ export interface SessionLoadWorkerPoolOptions {
 }
 
 /** Returned from `load()` so the caller can `cancel(jobId)` before it resolves. */
-export interface SessionLoadDispatch {
+interface SessionLoadDispatch {
   jobId: number;
   /** Always resolves — never rejects. Resolves `{success:false,error:"cancelled"}` if cancelled. */
   result: Promise<SessionLoadResult>;

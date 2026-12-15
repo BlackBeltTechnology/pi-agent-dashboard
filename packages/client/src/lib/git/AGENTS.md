@@ -10,5 +10,5 @@ Files in this directory. One row per source file. See change: fold-oversized-age
 | `git-api.ts` | Client git/worktree API helpers for BranchPicker + WorktreeSpawnDialog. → see `git-api.ts.AGENTS.md` |
 | `git-status-cache.ts` | Per-cwd git-status cache for the on-demand delivery half. → see `git-status-cache.ts.AGENTS.md` |
 | `merge-primary.ts` | Exports `isMergePrimary(MergePrimaryInput)`, `MergePrimaryInput`, `isPrStatusStale(checkedAt, now?)`. True iff worktree ∧ open ∧ ¬draft ∧ checks ∈ {passing,none} ∧ checkedAt ≤ 15 min ∧ ¬working ∧ (no change ∨ COMPLETE). See change: redesign-composer-session-strip. |
-| `worktree-init-bus.ts` | Module-singleton bus for `worktree_init_*` events. `subscribeInit(requestId,listener)` (legacy) +… → see `worktree-init-bus.ts.AGENTS.md` |
+| `worktree-init-bus.ts` | Module-singleton bus for `worktree_init_*` events. `subscribeInitByCwd(cwd,listener)` only subscribe API +… → see `worktree-init-bus.ts.AGENTS.md` |
 | `worktree-init-store.ts` | cwd-keyed client run store (`useSyncExternalStore`). Single source for the friendly feedback surfaces… → see `worktree-init-store.ts.AGENTS.md` |

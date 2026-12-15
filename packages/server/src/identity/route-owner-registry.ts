@@ -22,7 +22,7 @@ export interface RouteOwnerRegistry {
   ownerOf(url: string): string | undefined;
 }
 
-export function createRouteOwnerRegistry(): RouteOwnerRegistry {
+function createRouteOwnerRegistry(): RouteOwnerRegistry {
   const owners = new Map<string, string>();
   let active: string | undefined;
   return {

@@ -23,10 +23,8 @@ export const GROUP_PALETTE: readonly PaletteEntry[] = [
   { id: "orange", label: "Orange", cssVar: "var(--accent-orange)", hex: "#f97316" },
 ] as const;
 
-export type GroupColor = (typeof GROUP_PALETTE)[number]["id"];
-
 /** Resolve a stored color string to a palette entry. Falls back to blue. */
-export function resolvePaletteEntry(color?: string | null): PaletteEntry {
+function resolvePaletteEntry(color?: string | null): PaletteEntry {
   if (!color) return GROUP_PALETTE[0];
   const entry = GROUP_PALETTE.find((p) => p.hex === color || p.id === color);
   return entry ?? GROUP_PALETTE[0];

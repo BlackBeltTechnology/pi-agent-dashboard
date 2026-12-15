@@ -22,7 +22,7 @@ import {
 import { SonioxClient } from "./soniox.js";
 
 /** Instantiate the transcription client for one resolved backend target. */
-export function makeService(target: BackendTarget, cfg: Config): TranscribeService {
+function makeService(target: BackendTarget, cfg: Config): TranscribeService {
   if (target.backend === "assemblyai") {
     return new AssemblyAIClient({
       apiKey: target.apiKey,
@@ -190,7 +190,7 @@ async function processFile(
   return "already";
 }
 
-export const defaultDeps: RunDeps = {
+const defaultDeps: RunDeps = {
   loadConfig: () => loadConfig(),
   isFfmpegAvailable: () => isFfmpegAvailable(),
   makeService: (target, cfg) => makeService(target, cfg),

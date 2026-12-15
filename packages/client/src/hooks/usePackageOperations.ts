@@ -41,7 +41,7 @@ import {
 
 export type { PackageOperationStatus } from "../lib/package/package-queue.js";
 
-export interface OperationState {
+interface OperationState {
   operationId: string | null;
   status: "idle" | "running" | "success" | "error";
   message: string;

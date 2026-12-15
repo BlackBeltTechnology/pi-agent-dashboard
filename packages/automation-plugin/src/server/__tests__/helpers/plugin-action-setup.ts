@@ -5,7 +5,7 @@
  * See change: migrate-budget-assertions (B-automation-04).
  */
 import { vi } from "vitest";
-import { registerPlugin } from "../../index.js";
+import registerPlugin from "../../index.js";
 
 export type Handler = (msg: unknown) => void;
 

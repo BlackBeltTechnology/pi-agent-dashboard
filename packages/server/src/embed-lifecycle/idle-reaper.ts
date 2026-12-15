@@ -37,7 +37,7 @@ import { createReclaimGiveUpTracker, type ReclaimGiveUpTracker } from "./reclaim
 import { isEphemeral } from "./session-lifecycle-policy.js";
 
 /** CPU% at or below which a pi tree counts as "~0 CPU" for phantom detection. */
-export const CPU_IDLE_THRESHOLD = 1;
+const CPU_IDLE_THRESHOLD = 1;
 
 export interface ReaperDeps {
   /** Live config read each sweep (so an operator toggle takes effect). */
@@ -108,7 +108,7 @@ export const CLOSER_TIMEOUT_MS = 1000;
 export const CLOSER_SWEEP_BUDGET_MS = 5000;
 
 /** Governed = a plugin declared an idle close policy for the session. */
-export function isPluginGoverned(s: Pick<DashboardSession, "closePolicy">): boolean {
+function isPluginGoverned(s: Pick<DashboardSession, "closePolicy">): boolean {
   return typeof s.closePolicy?.idleAfterMs === "number";
 }
 

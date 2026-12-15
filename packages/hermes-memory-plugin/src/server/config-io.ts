@@ -36,7 +36,7 @@ import {
   LEGACY_CONSOLIDATION_TIMEOUT_MS,
 } from "../shared/hermes-config.js";
 
-export interface FieldView {
+interface FieldView {
   value: unknown;
   default: unknown;
   isDefault: boolean;

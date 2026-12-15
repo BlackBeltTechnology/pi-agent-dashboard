@@ -42,7 +42,7 @@ import { WorktreeInitScriptPrompt } from "./WorktreeInitScriptPrompt.js";
  * Exported so the tier-0 `FolderActionBanner` can decide which rung applies
  * without duplicating the predicate. See change: add-folder-action-banner.
  */
-export function shouldShowWorktreeInitButton(status: WorktreeInitStatus | null): boolean {
+function shouldShowWorktreeInitButton(status: WorktreeInitStatus | null): boolean {
   return !!status && status.hasHook === true && (status.trusted === false || status.needsInit === true);
 }
 

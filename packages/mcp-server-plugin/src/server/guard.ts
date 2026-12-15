@@ -26,8 +26,6 @@ import type { McpCaller } from "./tokens.js";
  */
 export const SESSION_TARGETING_TOOLS = ["send_prompt", "abort"] as const;
 
-export type SessionTargetingTool = (typeof SESSION_TARGETING_TOOLS)[number];
-
 export type SelfTargetVerdict =
   | { allowed: true }
   | {

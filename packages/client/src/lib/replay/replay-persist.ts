@@ -23,7 +23,7 @@ import { type CachedEvent, type ReplayCache, replayCache } from "./replay-cache.
 
 /** Where a batch came from. `replay` answers this tab's own subscribe and is
  *  therefore authoritative; `live` is an unsolicited broadcast fan-out. */
-export type RecordOrigin = "live" | "replay";
+type RecordOrigin = "live" | "replay";
 
 export interface ReplayPersister {
   /** Append events (dedup by seq) and schedule a debounced persist. */

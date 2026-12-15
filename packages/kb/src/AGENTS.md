@@ -41,7 +41,7 @@ Files in this directory. One row per source file.
 | `kb-emit.ts` | kb-plane emission: typed-edge declarations of one file, zero-LLM. → see `kb-emit.ts.AGENTS.md` |
 | `kb-write.ts` | Byte-preserving frontmatter writers for the annotation plane. → see `kb-write.ts.AGENTS.md` |
 | `migrate-file-index.ts` | One-time migration core. Re-homes `docs/file-index-<area>.md` purposes into per-dir `AGENTS.md` tree. → see `migrate-file-index.ts.AGENTS.md` |
-| `migrate-runner.ts` | Big-bang resumable runner for file-index → AGENTS.md migration (one-time; source splits since deleted). → see `migrate-runner.ts.AGENTS.md` |
+| `migrate-runner.ts` | Pure helpers left from one-time file-index → AGENTS.md migration (runner half deleted). → see `migrate-runner.ts.AGENTS.md` |
 | `media.ts` | `kb embed --media` core. `embedMedia` (mediaRoots check, dir scan), `embedMediaFiles` (unchanged-file skip by… → see `media.ts.AGENTS.md` |
 | `net-guard.ts` | SSRF guard (D2/D3/B12), zero deps. `isNonPublicAddress` (net.BlockList + every IPv6-embedded IPv4 form,… → see `net-guard.ts.AGENTS.md` |
 | `node-sqlite.d.ts` | Ambient shim `declare module "node:sqlite"` (DatabaseSync + StatementSync surface used by `sqlite-store.ts`). → see `node-sqlite.d.ts.AGENTS.md` |

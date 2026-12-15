@@ -12,7 +12,7 @@ import { djb2, type SessionDiffCache } from "./session-diff-cache.js";
 const MAX_MESSAGE_LENGTH = 120;
 
 /** Byte cap above which a tool-detected new file gets no synthetic text diff. */
-export const SYNTHETIC_DIFF_MAX_BYTES = 256 * 1024;
+const SYNTHETIC_DIFF_MAX_BYTES = 256 * 1024;
 /**
  * Byte cap on a tracked file's batched content diff. A tracked change whose
  * unified-diff chunk exceeds this is listed with numstat counts but no text
@@ -133,7 +133,7 @@ export function extractFileChanges(events: DashboardEvent[], cwd: string): FileD
  * reliably re-derives `outOfCwd` downstream (in-cwd keys are always relative).
  * See change: opt-in-out-of-cwd-session-diffs.
  */
-export function resolvePathKey(rawPath: string, cwd: string): { key: string; outOfCwd: boolean } {
+function resolvePathKey(rawPath: string, cwd: string): { key: string; outOfCwd: boolean } {
   const absPath = isAbsolute(rawPath) ? rawPath : resolve(cwd, rawPath);
   const rel = relative(cwd, absPath);
   if (rel.startsWith("..") || isAbsolute(rel)) {
@@ -306,7 +306,7 @@ interface Attribution {
  * are never probed). Last-writer-wins by timestamp. Values are redacted +
  * length-capped so `/api/session-diff` never leaks secret shapes.
  */
-export function parseBashArtifacts(
+function parseBashArtifacts(
   events: DashboardEvent[],
   cwd: string,
 ): Map<string, Attribution> {
@@ -396,7 +396,7 @@ function safeMtime(absPath: string): number | undefined {
 }
 
 /** True if the file is binary by extension or NUL-sniff (first 8 KB). */
-export function isBinaryFile(absPath: string): boolean {
+function isBinaryFile(absPath: string): boolean {
   if (BINARY_EXTS.has(extname(absPath).toLowerCase())) return true;
   try {
     const buf = readFileSync(absPath);
@@ -485,7 +485,7 @@ function isBinaryDiffChunk(chunk: string): boolean {
  * chunks are surfaced with numstat counts only (no `gitDiff`). See change:
  * fix-session-diff-eventloop-block.
  */
-export function isRenderableTrackedDiff(chunk: string): boolean {
+function isRenderableTrackedDiff(chunk: string): boolean {
   if (chunk.length > TRACKED_DIFF_MAX_BYTES) return false;
   if (isBinaryDiffChunk(chunk)) return false;
   return chunk.trim().length > 0;
@@ -548,7 +548,7 @@ function flattenString(s: string): string {
 }
 
 /** Run the async git spawns ONCE, producing a reusable `GitEnrichmentContext`. */
-export async function buildGitEnrichmentContext(
+async function buildGitEnrichmentContext(
   cwd: string,
   opts?: { untracked?: Set<string> },
 ): Promise<GitEnrichmentContext> {
@@ -576,6 +576,9 @@ export async function buildGitEnrichmentContext(
 /**
  * Enrich a file list from a pre-built `GitEnrichmentContext` (pure/sync — no git
  * spawns). Totals are computed over THIS list only (owned totals stay owned).
+ *
+ * @public Also imported by fixtures/session-diff-retention.fixture.ts (a child
+ * process; Knip ignores __tests__/fixtures/**).
  */
 export function enrichFilesWithContext(
   cwd: string,
@@ -665,36 +668,6 @@ export async function enrichWithGitDiff(
   const ctx = await buildGitEnrichmentContext(cwd, opts);
   const { enrichedFiles, totalAdditions, totalDeletions } = enrichFilesWithContext(cwd, files, ctx);
   return { enrichedFiles, isGitRepo: ctx.isGitRepo, totalAdditions, totalDeletions };
-}
-
-// ── Unified dispatcher ──────────────────────────────────────────────────
-
-interface VcsEnrichmentResult {
-  enrichedFiles: FileDiffEntry[];
-  isGitRepo: boolean;
-  vcsKind?: "git";
-  diffBase?: string;
-  baseLabel?: string;
-  totalAdditions?: number;
-  totalDeletions?: number;
-}
-
-/**
- * Dispatcher over git diff enrichment. Wraps `enrichWithGitDiff` and
- * annotates the response with `vcsKind`/`diffBase`/`baseLabel` (optional
- * fields older clients ignore).
- */
-export async function enrichWithVcsDiff(
-  cwd: string,
-  files: FileDiffEntry[],
-): Promise<VcsEnrichmentResult> {
-  const result = await enrichWithGitDiff(cwd, files);
-  return {
-    ...result,
-    vcsKind: result.isGitRepo ? "git" : undefined,
-    diffBase: result.isGitRepo ? "HEAD" : undefined,
-    baseLabel: result.isGitRepo ? "HEAD" : undefined,
-  };
 }
 
 // ── Full session-diff orchestrator (detect + attribute + own + compose) ─────

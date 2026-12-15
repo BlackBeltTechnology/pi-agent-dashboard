@@ -23,7 +23,7 @@
  */
 import { inferPlatform, pathKey } from "@blackbelt-technology/pi-dashboard-shared/session-group-path.js";
 
-export type WorktreeUnavailableReason = "not-a-git-repo" | "worktrees-disabled";
+type WorktreeUnavailableReason = "not-a-git-repo" | "worktrees-disabled";
 
 export interface WorktreeAvailability {
   available: boolean;

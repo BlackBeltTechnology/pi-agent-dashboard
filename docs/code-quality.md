@@ -303,14 +303,37 @@ is a property of the whole graph. Split deliberate.
 
 ### Baseline
 
-Measured 2026-08-13. Files 10, exports 227, types 189, duplicates 11,
-enumMembers 0. Total 437. Runtime ~8s whole-workspace.
+Zero-debt. Measured 2026-12-15. Files 0, exports 0, types 0, duplicates 0,
+enumMembers 0. Ceiling 0 every gated class. Runtime ~8s whole-workspace.
+Any new unused export/type/file/duplicate/enum member fails `npm run knip:ratchet`.
+Batch history (`burn-down-knip-dead-code-debt`, baseline lowered per batch):
+- batch 1 (phases 1+2+3A, outside `packages/client` + `packages/server`): exports 231→123, types 189→117, duplicates 12→0.
+- batch 2 (`packages/client`): exports 123→67, types 117→64.
+- batch 3 (`packages/server`): exports 67→0, types 64→0.
+
+### Resolving a finding (D1)
+
+Apply in order, first match wins:
+1. Dynamic/external caller Knip cannot see → keep export; root in `knip.json` or tag symbol `@public` with one-line reason.
+2. Referenced only in own file → remove `export` keyword.
+3. Zero references after un-export (Biome `noUnusedVariables` / tsc) → delete symbol + orphaned imports/helpers.
+
+Rejected: bulk `@public`, `ignoreExportsUsedInFile` (hides public-API leakage).
+
+`@public` exceptions (Knip honours JSDoc `@public`):
+- `buildWinLinuxMenuTemplate` — `packages/electron/src/lib/app-menu.ts`; read via mocked dynamic import in test.
+- `openspecDialogLoaders`, `worktreeDialogLoaders`, `sessionMenuLoaders` — client lazy loader maps; read via `vi.importActual`.
+- `enrichFilesWithContext` — `packages/server/src/session/session-diff.ts`; imported by fixture under `__tests__/fixtures/**` (ignored by `knip.json`).
 
 ### Entry points derived, not declared
 
 `scripts/knip-config.mjs` derives entries from manifests:
 `pi-dashboard-plugin.{client,server,bridge}`, `pi.extensions`. Knip reads
 `bin`/`main`/`exports` natively. Deliberately not re-declared.
+
+Plugin server entries (`packages/*-plugin/src/server/index.ts`, `packages/apple-tools/src/server/index.ts`) = default export `registerPlugin` only. No named `registerPlugin`. Loader `loadServerEntries` calls `mod.default(ctx)`.
+
+Ignore: `**/.pi/skills/**/assets/**` (skill assets = data, not modules). `.pi/skills/**/scripts/**` stays scanned.
 
 ### WHY rooting matters
 

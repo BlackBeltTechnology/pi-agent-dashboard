@@ -578,7 +578,7 @@ export function applySpawnRuntimeToPiArgv(
  * Escape a string for safe use inside a POSIX shell command.
  * Used by buildTmuxCommand for tmux/wsl-tmux argv construction.
  */
-export function shellEscape(s: string): string {
+function shellEscape(s: string): string {
   if (/^[a-zA-Z0-9_./:=@-]+$/.test(s)) return s;
   return `'${s.replace(/'/g, "'\\''")}'`;
 }

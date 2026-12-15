@@ -45,7 +45,7 @@ export class GoalNotFoundError extends Error {
 
 // ── Public surface ───────────────────────────────────────────────
 
-export interface GoalCreateBody {
+interface GoalCreateBody {
   objective: string;
   criteria?: GoalCriterion[];
   budget?: GoalBudget;
@@ -54,7 +54,7 @@ export interface GoalCreateBody {
   autoRespawn?: boolean;
 }
 
-export interface GoalUpdateBody {
+interface GoalUpdateBody {
   objective?: string;
   criteria?: GoalCriterion[];
   status?: GoalRecordStatus;
@@ -68,7 +68,7 @@ export interface GoalUpdateBody {
  *  `generation` and writes the terminal status + reason in ONE store write so
  *  the death handler (which re-reads) sees the terminal state before deciding
  *  to respawn. See change: add-goal-session-supervisor (S6/C2h). */
-export interface GoalFinalizeBody {
+interface GoalFinalizeBody {
   status: GoalRecordStatus;
   statusReason?: string;
   /** Clear the in-flight spawn record (terminal states have no pending spawn). */
@@ -79,7 +79,7 @@ export interface GoalFinalizeBody {
  *  owns the cumulative increment so it stays atomic under the write mutex and
  *  survives restart (delta added onto the durable `totalTurnsUsed`).
  *  See change: persist-goal-status-and-progress. */
-export interface GoalStatusProjection {
+interface GoalStatusProjection {
   /** Mapped durable status (active→pursuing, paused→paused, done→achieved, cleared→cleared). */
   status: GoalRecordStatus;
   /** Latest `turnsUsed` observed → `lastKnownTurnsUsed`. */

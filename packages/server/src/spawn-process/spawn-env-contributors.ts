@@ -45,7 +45,7 @@ export function setSpawnEnvPluginEnabledCheck(fn: ((pluginId: string) => boolean
 }
 
 /** Trust gate shared with the plugin `spawnSession` hook: manifest priority <= 100 (policy, not a sandbox). */
-export function isTrustedSpawnEnvPlugin(manifest: { priority?: number }): boolean {
+function isTrustedSpawnEnvPlugin(manifest: { priority?: number }): boolean {
   return (manifest.priority ?? 1000) <= 100;
 }
 

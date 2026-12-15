@@ -107,7 +107,7 @@ let engineRef: Engine | null = null;
  *  (publish/collect). See change: decouple-automation-action-registry. */
 let collectRegistry: (() => ActionRegistry) | null = null;
 
-export async function registerPlugin(ctx: ServerPluginContext): Promise<void> {
+async function registerPlugin(ctx: ServerPluginContext): Promise<void> {
   ctx.logger.info("automation-plugin server entry activated");
   // Publish automation's OWN built-in actions (core.prompt/core.skill) for
   // collection — built-ins are peers, not privileged. Any plugin publishes

@@ -72,7 +72,7 @@ export interface PreviewPoolDeps {
   now?: () => number;
 }
 
-export type PoolAllocation =
+type PoolAllocation =
   | { ok: true; port: number; origin: string; originHost: string }
   | { ok: false; reason: "disabled" | "principal-cap" | "exhausted" };
 

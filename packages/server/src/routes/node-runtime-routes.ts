@@ -38,7 +38,7 @@ export interface NodeRuntimeRoutesDeps {
 }
 
 /** Live enumeration inputs (injectable for tests). */
-export function nodeEnumerationEnv(
+function nodeEnumerationEnv(
 	over?: NodeRuntimeRoutesDeps["enumerateEnv"],
 ): { resourcesPath?: string; homedir: string } {
 	return {

@@ -7,7 +7,7 @@
  * impostor reusing a URL is rejected.
  */
 
-export interface ApiResponse<T = unknown> {
+interface ApiResponse<T = unknown> {
   success: boolean;
   data?: T;
   error?: string;

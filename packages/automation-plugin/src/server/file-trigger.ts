@@ -20,7 +20,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import type { TriggerType, Disposable, ArmDeps, FireContext } from "./trigger-registry.js";
 
-export type FileEvent = "created" | "changed" | "deleted";
+type FileEvent = "created" | "changed" | "deleted";
 const VALID_EVENTS: readonly FileEvent[] = ["created", "changed", "deleted"];
 
 export interface FileConfig {

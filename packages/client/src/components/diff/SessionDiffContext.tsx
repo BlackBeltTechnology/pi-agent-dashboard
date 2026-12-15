@@ -61,10 +61,3 @@ export function SessionDiffProvider({
 export function useOptionalSessionDiff(): SessionDiffContextValue | null {
   return useContext(SessionDiffContext);
 }
-
-/** Access the shared session diff. Throws outside the provider. */
-export function useSessionDiffContext(): SessionDiffContextValue {
-  const ctx = useContext(SessionDiffContext);
-  if (!ctx) throw new Error("useSessionDiffContext must be used within a SessionDiffProvider");
-  return ctx;
-}

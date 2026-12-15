@@ -31,7 +31,6 @@ export interface PackageHealthPanelProps {
 }
 
 // The count lives in the api module so `lib/addons/addon-issues-store.ts` can use it without importing a component.
-export { countHealthIssues };
 
 function initialDrops(entries: PackageHealthReport[]): Set<string> {
 	return new Set(entries.filter((e) => e.duplicateGroupId && e.status === "missing-path").map((e) => e.source));

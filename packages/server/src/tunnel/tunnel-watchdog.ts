@@ -36,7 +36,7 @@ export interface TunnelWatchdogConfig {
   probeTimeoutMs: number;
 }
 
-export const DEFAULT_TUNNEL_WATCHDOG_CONFIG: TunnelWatchdogConfig = {
+const DEFAULT_TUNNEL_WATCHDOG_CONFIG: TunnelWatchdogConfig = {
   enabled: true,
   intervalMs: 60_000,
   failureThreshold: 2,

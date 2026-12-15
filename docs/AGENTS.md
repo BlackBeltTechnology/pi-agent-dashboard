@@ -55,7 +55,7 @@ Files in this directory. One row per file. Topic docs + repo-root config (root c
 | `kb-freshness.md` | kb freshness budget (`KB_FRESHNESS_BUDGET_MS`). See change: bound-kb-search-freshness. |
 | `kb-git-scope.md` | kb `git` scope (`scope:"git"`): commits/PRs/issues, `git.*` config, request budget, lease, credentials, rollback. See change: add-kb-git-forge-scope. |
 | `kb-read-discipline.md` | Trust verdicts on `kb_search` agents hits (FRESH/STALE/MOVED/GONE/UNVERIFIED, cap 8, ack sidecar v2) + search… → see `kb-read-discipline.md.AGENTS.md` |
-| `knip-baseline.json` | (root) Knip dead-code baseline. Per-class debt counts, measured 2026-10-12. Debt ceiling, not target. → see `knip-baseline.json.AGENTS.md` |
+| `knip-baseline.json` | (root) Knip dead-code zero-debt baseline (all classes 0), measured 2026-12-15. Debt ceiling, not target. → see `knip-baseline.json.AGENTS.md` |
 | `knip.json` | (root) Knip 6.32.2 whole-graph dead-code config. 75 workspaces. → see `knip.json.AGENTS.md` |
 | `lora-dataset-export.md` | On-demand LoRA dataset export. Skill → pipeline stage→module map, CLI flags, output files, record schema, invariants, known limits. See change: add-lora-dataset-export-skill. |
 | `local-ticket-cycle.md` | Design: change `ticket-handler-cli`. `tix` CLI + lifecycle skill, `packages/ticket-cycle`. Key `<PREFIX>-<number>`. Moved judo-ng. → see `local-ticket-cycle.md.AGENTS.md`. See change: ticket-handler-cli. |

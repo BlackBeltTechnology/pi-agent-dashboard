@@ -15,7 +15,7 @@ export type Concurrency = "skip" | "queue" | "parallel";
  *  event *category*); the remaining fields are kind-specific (e.g. `cron` for
  *  `schedule`). For multi-type categories, `events` lists the selected event
  *  types (e.g. `openspec` → [`change.archived`, `change.validated`]). */
-export interface AutomationTrigger {
+interface AutomationTrigger {
   kind: string;
   /** Selected event types for multi-type categories. Absent for `scheduled`. */
   events?: string[];

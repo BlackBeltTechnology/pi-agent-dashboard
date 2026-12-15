@@ -6,7 +6,7 @@
  * Per-child heap guidance figure (MB) below which the session ceiling and the
  * subagent concurrency limit are a risky pairing.
  */
-export const SUBAGENT_HEAP_GUIDANCE_MB = 100;
+const SUBAGENT_HEAP_GUIDANCE_MB = 100;
 
 /**
  * Subagents run IN-PROCESS and share the parent's single V8 heap, so the

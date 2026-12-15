@@ -8,11 +8,11 @@
  * malformed body must never become a `500` (E17).
  */
 
-export const JSONRPC_VERSION = "2.0";
+const JSONRPC_VERSION = "2.0";
 
 /** Standard JSON-RPC 2.0 error codes. */
 export const RPC_PARSE_ERROR = -32700;
-export const RPC_INVALID_REQUEST = -32600;
+const RPC_INVALID_REQUEST = -32600;
 export const RPC_METHOD_NOT_FOUND = -32601;
 export const RPC_INVALID_PARAMS = -32602;
 export const RPC_INTERNAL_ERROR = -32603;
@@ -28,13 +28,13 @@ export interface RpcRequest {
   params?: unknown;
 }
 
-export interface RpcErrorBody {
+interface RpcErrorBody {
   jsonrpc: string;
   id: RpcId;
   error: { code: number; message: string; data?: { type?: string; [k: string]: unknown } };
 }
 
-export interface RpcResultBody {
+interface RpcResultBody {
   jsonrpc: string;
   id: RpcId;
   result: unknown;

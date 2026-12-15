@@ -57,7 +57,7 @@ import { DialogPortal } from "../primitives/DialogPortal.js";
 // The taxonomy lives in the plugin runtime so the plugin-facing contribution
 // type and the host renderer cannot drift apart; re-exported here because every
 // existing host call site imports it from this module.
-export { FOLDER_MENU_GROUPS, type FolderMenuGroup };
+export { type FolderMenuGroup };
 
 /**
  * Resolved per RENDER, not once at module init: a language switch re-renders the

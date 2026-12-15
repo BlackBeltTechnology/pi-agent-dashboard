@@ -48,7 +48,7 @@ function isIpLiteral(host: string): boolean {
  * Mirrors the server's own refusal rules so no request is made for a target
  * the server would refuse.
  */
-export function frameEligibleOrigin(rawUrl: string): string | null {
+function frameEligibleOrigin(rawUrl: string): string | null {
   let u: URL;
   try {
     u = new URL(rawUrl);

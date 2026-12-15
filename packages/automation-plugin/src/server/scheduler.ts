@@ -17,7 +17,7 @@
 import type { DiscoveredAutomation } from "../shared/automation-types.js";
 import type { ArmDeps, Disposable, FireContext, TriggerRegistry } from "./trigger-registry.js";
 
-export type OnFire = (automation: DiscoveredAutomation, ctx: FireContext) => void;
+type OnFire = (automation: DiscoveredAutomation, ctx: FireContext) => void;
 
 /** Node's `setTimeout` delay is a 32-bit signed int; delays above this overflow. */
 export const MAX_DELAY = 2_147_483_647; // 2^31 − 1 ms ≈ 24.855 days

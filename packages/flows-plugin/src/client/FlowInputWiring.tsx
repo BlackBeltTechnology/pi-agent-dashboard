@@ -76,7 +76,7 @@ function isUnbound(v: unknown): boolean {
   return v === undefined || v === null || v === "";
 }
 
-export function FlowInputWiring({ payload, onChange, cwd }: FlowInputWiringProps): React.ReactElement | null {
+function FlowInputWiring({ payload, onChange, cwd }: FlowInputWiringProps): React.ReactElement | null {
   const t = useT();
   const flow = typeof payload.flow === "string" ? payload.flow : "";
   const [fields, setFields] = useState<FlowInputField[]>([]);
