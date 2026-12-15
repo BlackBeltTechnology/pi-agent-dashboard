@@ -111,7 +111,7 @@ interface Ctx {
 }
 
 /** Maximum candidates reported for an ambiguous mention. */
-export const MAX_CANDIDATES = 10;
+const MAX_CANDIDATES = 10;
 
 /** Server-derived `~/.pi` containment anchor. Read at call time (fake-HOME safe). */
 function homePiAnchor(): string {

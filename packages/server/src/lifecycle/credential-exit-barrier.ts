@@ -33,7 +33,7 @@ export class ServerStoppingError extends Error {
   }
 }
 
-export interface SettleResult {
+interface SettleResult {
   /** The budget elapsed before every write settled. */
   timedOut: boolean;
   passes: number;

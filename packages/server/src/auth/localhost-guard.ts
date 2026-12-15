@@ -213,7 +213,7 @@ export function isBypassedHost(sourceIp: string, bypassHosts: string[]): boolean
  * relaying someone else's request. Never trusted by a network entry.
  * See change: fix-trusted-network-tunnel-bypass (D1, D4).
  */
-export function isRelayedLoopback(ip: string, headers: HeaderBag): boolean {
+function isRelayedLoopback(ip: string, headers: HeaderBag): boolean {
   return isLoopbackRange(ip) && hasProxyForwardingHeaders(headers);
 }
 

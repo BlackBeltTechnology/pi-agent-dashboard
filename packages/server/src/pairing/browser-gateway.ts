@@ -713,7 +713,7 @@ export interface BrowserGateway {
 }
 
 /** Default browser keepalive ping interval. See change: harden-ios-safari-memory-and-ws-diagnostics. */
-export const DEFAULT_BROWSER_PING_INTERVAL_MS = 30_000;
+const DEFAULT_BROWSER_PING_INTERVAL_MS = 30_000;
 
 /** Per-socket close-diagnostics + keepalive state (design D2/D3). */
 interface SocketDiag {

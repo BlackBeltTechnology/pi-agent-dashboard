@@ -94,6 +94,11 @@ describe.skipIf(!CI_SCENARIOS)("live knip scan", () => {
     expect([...unusedFiles].filter((f) => assetDir.test(f))).toEqual([]);
   });
 
+  it("#E7 reports zero findings in every gated class", () => {
+    const counts = countIssues(report);
+    for (const cls of GATED_CLASSES) expect(counts[cls], cls).toBe(0);
+  });
+
   it("reports a count for every gated class", () => {
     const counts = countIssues(report);
     for (const cls of GATED_CLASSES) expect(typeof counts[cls]).toBe("number");

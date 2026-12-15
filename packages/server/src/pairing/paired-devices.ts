@@ -214,7 +214,7 @@ export interface KeyLookup {
   companion?: DeviceCompanion;
 }
 
-export function defaultRegistryPath(): string {
+function defaultRegistryPath(): string {
   return path.join(os.homedir(), ".pi", "dashboard", REGISTRY_FILENAME);
 }
 

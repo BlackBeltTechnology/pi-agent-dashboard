@@ -19,7 +19,7 @@ import { type CatalogueReport, getCatalogueReports, onCatalogueChange } from "..
 import type { InternalRegistry } from "./internal-registry.js";
 import { peekModelRegistry } from "./registry-singleton.js";
 
-export type PackageProviderRegistryView = Pick<InternalRegistry, "getAppliedPackageProviderIds" | "knownProviderLookup">;
+type PackageProviderRegistryView = Pick<InternalRegistry, "getAppliedPackageProviderIds" | "knownProviderLookup">;
 
 export interface PackageProviderIdsDeps {
   /** Built registry or `null`. Default: `peekModelRegistry()` (never builds it). */

@@ -4,7 +4,7 @@
  */
 import type WebSocket from "ws";
 
-export interface PendingLoad {
+interface PendingLoad {
   sessionId: string;
   requestedAt: number;
   browsers: Set<WebSocket>;

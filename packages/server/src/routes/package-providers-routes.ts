@@ -72,7 +72,7 @@ import type { CatalogueReport } from "../package/provider-catalogue-cache.js";
 import { parseApiKeyBody, validateEnvPatch } from "./provider-auth-routes.js";
 
 /** The runtime slice the list reads (sync, no cache of our own). */
-export type PackageProvidersRuntime = Partial<Pick<ServerModelRuntime, "hasConfiguredAuth">> &
+type PackageProvidersRuntime = Partial<Pick<ServerModelRuntime, "hasConfiguredAuth">> &
   Pick<ServerModelRuntime, "getProvider"> & {
     /** pi `ModelRuntime.refresh`; used to refresh one provider after a sign-in. */
     refresh?: (opts: { allowNetwork: boolean; providers?: readonly string[]; force?: boolean }) => Promise<unknown>;
@@ -428,7 +428,7 @@ async function buildPackageProvidersResponse(
 }
 
 /** Cap on package logins per provider id that are still running (hung past cancel). */
-export const MAX_UNSETTLED_LOGINS_PER_PROVIDER = 3;
+const MAX_UNSETTLED_LOGINS_PER_PROVIDER = 3;
 
 export function registerPackageProvidersRoutes(fastify: FastifyInstance, deps: PackageProvidersRouteDeps): void {
   const readAuth = deps.readAuth ?? (() => (tryReadAuthJson() ?? {}) as Record<string, unknown>);

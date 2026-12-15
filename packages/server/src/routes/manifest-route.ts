@@ -111,7 +111,7 @@ export function buildManifestBody(
  *
  * Synchronous + cached — manifest content is immutable per server build.
  */
-export function loadStaticManifest(clientDir: string): Record<string, unknown> {
+function loadStaticManifest(clientDir: string): Record<string, unknown> {
   if (!clientDir) return {};
   try {
     const manifestPath = path.join(clientDir, "manifest.json");

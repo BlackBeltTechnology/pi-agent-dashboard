@@ -16,9 +16,9 @@ import { createServer, type DashboardServer, type ServerConfig } from "../../ser
 import { proofWebSocket } from "../../test-support/local-credential-stamp.js";
 import { b64, KEY_1, logSink, resetCredentialFiles, writeKeyFile } from "./credential-key-kit.js";
 
-export type Frame = Record<string, any> & { type: string };
+type Frame = Record<string, any> & { type: string };
 
-export interface Peer {
+interface Peer {
   ws: WebSocket;
   frames: Frame[];
   send(msg: Record<string, unknown>): void;

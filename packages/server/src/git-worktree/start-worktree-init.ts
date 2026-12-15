@@ -32,7 +32,7 @@ import { isTrusted } from "./worktree-init-trust.js";
  */
 const GATE_CACHE_TTL_MS = 30 * 1000;
 const gateCache = new Map<string, { hash: string; needsInit: boolean; evaluatedAt: number }>();
-export function invalidateGateCache(checkoutPath: string): void {
+function invalidateGateCache(checkoutPath: string): void {
   gateCache.delete(checkoutPath);
 }
 export async function evaluateGateCached(checkoutPath: string, hook: WorktreeInitHook): Promise<GateResult> {

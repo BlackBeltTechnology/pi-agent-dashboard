@@ -173,4 +173,3 @@ export function registerPiChangelogRoutes(
 }
 
 // Re-export for tests that need to bypass the cache.
-export { parseChangelog };

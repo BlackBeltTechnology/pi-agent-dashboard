@@ -98,7 +98,7 @@ export function lockOwnedPid(meta: LockMetadata | null, port: number): number | 
 }
 
 /** The instance-id half of ownership proof: the health reply carries this HOME's id. */
-export function healthMatchesInstance(
+function healthMatchesInstance(
   health: { pid?: unknown; instanceId?: unknown } | null,
   localInstanceId: string | null,
 ): health is { pid: number; instanceId: string } {

@@ -265,7 +265,7 @@ export const EMPTY_TRIM_STATS: TrimStats = {
   pinOverflow: 0,
 };
 
-export interface CollapseProbe {
+interface CollapseProbe {
   /** Buffer entries examined by the most recent insert's predecessor lookup. */
   lastEntriesExamined: number;
   /** High-water mark of `lastEntriesExamined` over the store's lifetime. */
@@ -336,7 +336,7 @@ export const DEFAULT_MAX_CACHED_SESSIONS = 32;
 // lifecycle + inner tool-call/result event into the PARENT session buffer, so a
 // single subagent-heavy turn can emit thousands of events and blow the old cap,
 // trimming the start of the chat. See change: preserve-chat-head-on-event-trim.
-export const DEFAULT_MAX_EVENTS_PER_SESSION = 20000;
+const DEFAULT_MAX_EVENTS_PER_SESSION = 20000;
 
 /**
  * Finite measurement cap used when the per-event ceiling is DISABLED (`0`).
@@ -348,10 +348,10 @@ export const DEFAULT_MAX_EVENTS_PER_SESSION = 20000;
 export const MEASURE_CEILING_FALLBACK = 16 * 1024 * 1024;
 
 /** Hard cap on the per-session byte-trim slack (5 % of the budget, max 4 MiB). */
-export const BYTE_TRIM_SLACK_MAX = 4 * 1024 * 1024;
+const BYTE_TRIM_SLACK_MAX = 4 * 1024 * 1024;
 
 /** Hard cap on the global byte-trim slack (5 % of the budget, max 64 MiB). */
-export const GLOBAL_TRIM_SLACK_MAX = 64 * 1024 * 1024;
+const GLOBAL_TRIM_SLACK_MAX = 64 * 1024 * 1024;
 
 /**
  * Hysteresis margin for the per-session byte bound: 5 % of the budget, capped

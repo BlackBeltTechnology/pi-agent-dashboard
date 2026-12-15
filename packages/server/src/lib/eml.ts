@@ -23,7 +23,7 @@ import { loadPurify } from "./purify.js";
 export const EML_SIZE_CAP = 25 * 1024 * 1024;
 
 /** Metadata for one attachment part — bytes are NOT included. */
-export interface EmlAttachmentMeta {
+interface EmlAttachmentMeta {
   index: number;
   filename: string;
   mimeType: string;
@@ -32,7 +32,7 @@ export interface EmlAttachmentMeta {
   isInline: boolean;
 }
 
-export interface EmlHeaders {
+interface EmlHeaders {
   from: string;
   to: string;
   cc: string;
@@ -61,7 +61,7 @@ function cacheKey(absPath: string, stat: Stats): string {
 }
 
 /** Wrapper around `simpleParser` so tests can count invocations. */
-export async function parseEmlBuffer(buf: Buffer): Promise<ParsedMail> {
+async function parseEmlBuffer(buf: Buffer): Promise<ParsedMail> {
   return simpleParser(buf);
 }
 

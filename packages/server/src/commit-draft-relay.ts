@@ -14,7 +14,7 @@
 import { randomUUID } from "node:crypto";
 import type { GitCommitDraftResultMessage } from "@blackbelt-technology/pi-dashboard-shared/protocol.js";
 
-export interface CommitDraftResult {
+interface CommitDraftResult {
   message: string;
   source: "fork-subagent" | "diff-only" | "stub";
 }

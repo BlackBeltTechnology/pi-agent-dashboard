@@ -28,7 +28,7 @@ const DEFAULT_TTL_MS = 15 * 60 * 1000; // long enough for slow installs
 const DEFAULT_TERMINAL_TTL_MS = 60 * 1000; // retention for done/failed run state
 
 /** Server-authoritative per-cwd run state. */
-export interface RunState {
+interface RunState {
   phase: "running" | "done" | "failed";
   startedAt: number;
   /** Drives the ghost preview. */
@@ -42,7 +42,7 @@ export interface RunState {
 }
 
 /** Public snapshot shape returned by `getActiveRuns()` / the endpoint. */
-export interface ActiveRun {
+interface ActiveRun {
   cwd: string;
   phase: "running" | "done" | "failed";
   startedAt: number;

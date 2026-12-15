@@ -26,7 +26,7 @@ import { safeRealpath, within } from "./path-containment.js";
 
 // Mirrors the client's IMAGE_EXTS (FilePreviewOverlay.tsx). Extensions WITHOUT
 // the leading dot. Layer ③ serves ONLY these from an artifact root.
-export const IMAGE_EXTS = new Set(["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "ico"]);
+const IMAGE_EXTS = new Set(["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "ico"]);
 
 let cached: string[] | null = null;
 
@@ -35,7 +35,7 @@ let cached: string[] | null = null;
  * is a syscall and the raw route is hot). Entries whose realpath throws
  * (missing dir) are dropped.
  */
-export function artifactRoots(): string[] {
+function artifactRoots(): string[] {
   if (cached) return cached;
   const candidates = [
     path.join(os.homedir(), ".agent-browser", "tmp"),

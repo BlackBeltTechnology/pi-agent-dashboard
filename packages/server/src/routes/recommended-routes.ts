@@ -37,13 +37,12 @@ import {
 import type { EnrichedRecommendedExtension } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
 import {
 	parseSourceKey,
-	type SourceKey,
 	sourcesMatch,
 } from "@blackbelt-technology/pi-dashboard-shared/source-matching.js";
 import type { ApiResponse } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import type { FastifyInstance } from "fastify";
 
-export { parseSourceKey, type SourceKey, sourcesMatch };
+export { parseSourceKey, sourcesMatch };
 
 import {
 	missingFromReport,
@@ -146,7 +145,7 @@ type ParsedPkg = Record<string, unknown> | undefined;
  * parsed at most once for the lifetime of the returned function (one request).
  * Swallows all errors, yielding undefined — callers fail closed.
  */
-export function createPkgReader(): (dir: string | undefined) => ParsedPkg {
+function createPkgReader(): (dir: string | undefined) => ParsedPkg {
 	const cache = new Map<string, ParsedPkg>();
 	return (dir) => {
 		if (!dir) return undefined;

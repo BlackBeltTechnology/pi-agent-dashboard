@@ -17,7 +17,7 @@ import { normalizeNotifyLevel } from "@blackbelt-technology/pi-dashboard-shared/
 import type { NotifyLogEntry } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 
 /** Max retained notifications per session. Oldest evicted first. */
-export const NOTIFY_LOG_CAP = 50;
+const NOTIFY_LOG_CAP = 50;
 
 /** Silent-loss counters for the cap. Mirrors the `storeTrim` health surface. */
 export interface NotifyLogStats {

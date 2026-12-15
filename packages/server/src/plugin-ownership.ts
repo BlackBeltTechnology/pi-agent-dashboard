@@ -43,7 +43,7 @@ export function buildPluginOwnership(plugins: readonly OwnershipPluginLike[]): P
   return { type: "plugin_ownership", eventTypes: { ...eventTypes }, toolClaims: { ...toolClaims } };
 }
 
-export interface PluginOwnershipStats {
+interface PluginOwnershipStats {
   /** `event_forward` of an owned type rejected for a missing / wrong `pluginId` stamp. */
   rejectedMisstamped: number;
 }

@@ -92,7 +92,7 @@ export interface ToggleRequest {
   packageSource?: string;
 }
 
-export interface ToggleFailure {
+interface ToggleFailure {
   ok: false;
   status: number;
   error: string;

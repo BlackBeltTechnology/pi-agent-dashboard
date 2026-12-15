@@ -56,7 +56,7 @@ export interface ProbeResult {
 
 export const PROBE_DEADLINE_MS = 5000;
 /** Total requests, the first included: A → B → C is the last connect, a redirect out of C is refused. */
-export const MAX_PROBE_REQUESTS = 3;
+const MAX_PROBE_REQUESTS = 3;
 const MAX_HEADER_BYTES = 64 * 1024;
 const USER_AGENT = "pi-dashboard-frame-probe/1";
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
@@ -67,7 +67,7 @@ const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
  * lookup as outstanding until it actually SETTLES (not until the deadline), and refuses a new one
  * beyond `max` — kept below the pool size so file I/O and other DNS are never starved.
  */
-export const MAX_OUTSTANDING_LOOKUPS = 3;
+const MAX_OUTSTANDING_LOOKUPS = 3;
 
 export interface LookupGate {
   /** A one-shot release, or null when `max` lookups are already outstanding. */

@@ -23,10 +23,10 @@ import { execFileAsync } from "@blackbelt-technology/pi-dashboard-shared/platfor
 
 export const MAX_ENTRIES = 200_000;
 export const MAX_BUFFER_BYTES = 64 * 1024 * 1024;
-export const GIT_TIMEOUT_MS = 3000;
+const GIT_TIMEOUT_MS = 3000;
 export const TTL_MS = 60_000;
 /** Roots (and root lookups) kept per cache; least recently used is evicted beyond this. */
-export const MAX_CACHED_ROOTS = 16;
+const MAX_CACHED_ROOTS = 16;
 /**
  * `git` runs inside a repo we do not trust, and a repo's own config can name a program to run
  * (`core.fsmonitor`). Command-line `-c` outranks every config file, so these always win; the
@@ -34,7 +34,7 @@ export const MAX_CACHED_ROOTS = 16;
  */
 const GIT_HARDENING_ARGS = ["-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false"] as const;
 /** Matches handed to the resolver per lookup (its per-mention stat budget). */
-export const MAX_MATCHES = 25;
+const MAX_MATCHES = 25;
 
 export type ExecFileLike = (
   file: string,
