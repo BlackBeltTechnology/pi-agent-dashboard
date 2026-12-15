@@ -27,7 +27,7 @@ export function FolderAddonPage({ cwd, pluginId }: { cwd: string; pluginId: stri
 function UnavailablePage({ cwd }: { cwd: string }) {
   const first = FOLDER_SETTINGS_PAGES[0];
   return (
-    <div className="flex-1 min-h-0 overflow-y-auto settings-scroll" data-testid="folder-addon-unavailable">
+    <div className="flex-1 min-h-0 overflow-y-auto settings-scroll p-4 md:p-6" data-testid="folder-addon-unavailable">
       <p className="text-sm text-[var(--text-primary)]">{i18nT("folders.addonPageUnavailable", undefined, "This page isn't available for this folder")}</p>
       <Link
         href={buildFolderSettingsUrl(cwd, first.id)}

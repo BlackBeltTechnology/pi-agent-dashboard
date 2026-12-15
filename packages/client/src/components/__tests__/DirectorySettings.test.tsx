@@ -110,6 +110,11 @@ describe("DirectorySettings", () => {
     expect((screen.getByTestId("directory-settings-content").firstElementChild as HTMLElement).className).not.toContain("max-w-[1120px]");
   });
 
+  it("B1: the unavailable add-on page keeps its padding", () => {
+    renderAt("addon", "nope");
+    expect(screen.getByTestId("folder-addon-unavailable").className).toContain("p-4 md:p-6");
+  });
+
   // The permanent YOLO bar is retired: Stop asking lives on Folder access with the folder fixed
   // (19.94). See change: redesign-settings-ux-and-onboarding (task 13.4).
   it("AE94: no Stop asking bar on any folder page", () => {
