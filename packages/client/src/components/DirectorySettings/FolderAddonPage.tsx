@@ -16,6 +16,7 @@ import { useOverlayDismissGuard } from "../overlay/overlay-dismiss-guard.js";
 import { FOLDER_SETTINGS_PAGES } from "../settings/pages/folder-registry.js";
 import { SAVED_VISIBLE_MS, type SaveOutcome } from "../settings/settings-controller.js";
 import { SaveBar } from "../settings/shell/SaveBar.js";
+import { FOLDER_PAGE_COLUMN } from "./folder-page-column.js";
 
 export function FolderAddonPage({ cwd, pluginId }: { cwd: string; pluginId: string | null }) {
   const claim = useFolderSettingsPages().find((c) => c.pluginId === pluginId);
@@ -26,7 +27,7 @@ export function FolderAddonPage({ cwd, pluginId }: { cwd: string; pluginId: stri
 function UnavailablePage({ cwd }: { cwd: string }) {
   const first = FOLDER_SETTINGS_PAGES[0];
   return (
-    <div className="flex-1 min-h-0 overflow-y-auto settings-scroll p-4 md:p-6" data-testid="folder-addon-unavailable">
+    <div className="flex-1 min-h-0 overflow-y-auto settings-scroll" data-testid="folder-addon-unavailable">
       <p className="text-sm text-[var(--text-primary)]">{i18nT("folders.addonPageUnavailable", undefined, "This page isn't available for this folder")}</p>
       <Link
         href={buildFolderSettingsUrl(cwd, first.id)}
@@ -100,8 +101,8 @@ function AddonFrame({ cwd, pluginId, label, description }: { cwd: string; plugin
 
   return (
     <>
-      <div className="flex-1 min-h-0 overflow-y-auto settings-scroll p-4 md:p-6" data-testid={`folder-addon-page-${pluginId}`}>
-        <div className="max-w-3xl">
+      <div className="flex-1 min-h-0 overflow-y-auto settings-scroll" data-testid={`folder-addon-page-${pluginId}`}>
+        <div className={FOLDER_PAGE_COLUMN}>
           <header className="pb-4" data-testid="folder-settings-page-header">
             <h2 className="text-lg font-semibold text-[var(--text-primary)]">{label}</h2>
             {description && <p className="mt-0.5 text-[13px] text-[var(--text-secondary)]">{description}</p>}
