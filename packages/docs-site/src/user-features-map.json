@@ -1,5 +1,6 @@
 {
   "Discover dashboards on your network automatically (mDNS), switch servers from the header": "switch-servers",
+  "Header server icon shows where the dashboard runs: laptop = this computer (also when opened by its own network address), server icon = elsewhere (incl. a Docker container behind localhost)": "switch-servers",
   "Share securely over the internet with a zrok tunnel + QR code": "remote-access-dialog",
   "Remote access dialog (toolbar): status landing for This computer, Devices on my network, Internet; four task wizards (Share over the internet, Let a phone or laptop in, Allow devices on my network, Connect to another machine) skip already-set steps": "remote-access-dialog",
   "Connect to another machine from the Remote access dialog": "remote-access-dialog",
@@ -68,6 +69,7 @@
   "Group sessions by project folder; pin folders, build workspaces, drag to reorder": "add-folders-workspaces",
   "4 themes, light/dark, MDI icons": "settings-themes",
   "Mobile-friendly: swipe drawer, touch targets, install as a PWA": "mobile-pwa",
+  "Installed app (PWA, iPhone/iPad home screen) hides the install banner and the \"plugins were updated, Refresh\" message": "mobile-pwa",
   "English + Simplified Chinese UI": "settings-dashboard",
   "Monaco code editor inside the dashboard, side-by-side with chat": "editor",
   "File browser, diff viewer, markdown preview with search and zoomable diagrams": "open-files-and-changes",

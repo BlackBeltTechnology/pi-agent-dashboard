@@ -35,3 +35,5 @@ Sessions started in your terminal can follow you. Type these in the pi terminal 
 ## Good to know
 
 - Servers are matched by their identity, so renaming or re-addressing a server does not create a duplicate.
+- The icon in front of the server name tells you where that dashboard runs. A laptop means it runs on this computer, and a server icon means it runs somewhere else. The dashboard decides this from how your browser actually reached it, not from the address you typed. Opening your own computer by its network address (for example `192.168.1.5`) still shows the laptop. A dashboard inside a Docker container reached through `localhost` shows the server icon and its address instead of **Local**.
+- Right after the page loads, the icon briefly shows the server icon until the dashboard has answered. This is only a display hint; it never changes who is allowed to connect.
