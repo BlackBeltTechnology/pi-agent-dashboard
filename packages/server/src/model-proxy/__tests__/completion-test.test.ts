@@ -561,7 +561,7 @@ describe("decision and image models on custom endpoints", () => {
     for (const m of [undefined, "typesafe/jev-1.13"]) {
       const a = await run("custom", "judge", m);
       expect(a).toMatchObject({ ok: false, outcome: "not-testable" });
-      expect(a.message ?? a.reason ?? JSON.stringify(a)).toMatch(/Decision and image models/);
+      expect(a.reason ?? "").toMatch(/Decision and image models/);
     }
     expect(streamFn).not.toHaveBeenCalled();
   });
