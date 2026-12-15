@@ -11,7 +11,7 @@ Blocked by: none
 - [x] 1.5 In the same file. Seam: rendered `ModelSelector` with merged level chip (`level` + `onSelectLevel`). spaceBelow 272, above larger · open · `style.bottom` set, so the threshold doesn't depend on which fixed parts render (test-plan #F1).
 - [x] 1.6 Add `MODEL_PANEL_CHROME_MAX = 282` and `MODEL_PANEL_FLIP_THRESHOLD = MODEL_PANEL_CHROME_MAX + LIST_POPOVER_MIN_HEIGHT` (= 542) to `packages/client/src/components/settings/ModelSelector.tsx` and pass it as `threshold` to its `usePopoverFlip` call. Export the constant for the tests. The hook stays untouched. Verify 1.2–1.5 pass.
 - [x] 1.7 Add a default-threshold guard to `packages/client/src/hooks/__tests__/usePopoverFlip.test.ts` (seam: `usePopoverFlip` hook). No `threshold`, spaceBelow 280, spaceAbove 600 · open=true · `flipUp === false` (test-plan #E6). Verify it passes unchanged (guards other consumers).
-- [ ] 1.8 Manual check (test-plan: manual-only, #F2): Settings → Roles, lower role row with about 300px below, viewport about 1000px tall, at desktop and 375px widths. Verify the panel opens upward and the model list shows ≥ 3 rows.
+- [x] 1.8 Manual check (test-plan: manual-only, #F2): Settings → Roles, lower role row with about 300px below, viewport about 1000px tall, at desktop and 375px widths. Verify the panel opens upward and the model list shows ≥ 3 rows.
 - [x] 1.9 Update `packages/client/src/components/settings/ModelSelector.tsx.AGENTS.md` with the threshold constant and `See change: fix-model-selector-flip-threshold`. Add the `ModelSelector.flip.test.tsx` row to the `components/__tests__` AGENTS.md. Verify `npm test` is green and `npm run quality:changed` is clean.
 
 ## Workflow follow-up
