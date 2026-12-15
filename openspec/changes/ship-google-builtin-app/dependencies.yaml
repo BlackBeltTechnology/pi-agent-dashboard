@@ -1,0 +1,6 @@
+blocked_by: []
+not_blocked_by:
+  - change: batch-google-product-changes
+    reason: "Touches google-plugin account products, not the built-in client constants, disclosure or lease errors."
+related:
+  - add-google-drive-picker   # split out of this change; blocked by it
