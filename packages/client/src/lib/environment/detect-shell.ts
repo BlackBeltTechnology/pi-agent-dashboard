@@ -6,8 +6,8 @@
  * See change: add-client-environment-detection (design D2, D6).
  */
 
-export type Shell = "electron" | "pwa" | "browser";
-export type PwaMode = "standalone" | "window-controls-overlay" | "minimal-ui" | "ios-standalone";
+type Shell = "electron" | "pwa" | "browser";
+type PwaMode = "standalone" | "window-controls-overlay" | "minimal-ui" | "ios-standalone";
 
 export interface ShellInfo {
   shell: Shell;

@@ -8,7 +8,7 @@
 import type { ClientLocality } from "@blackbelt-technology/pi-dashboard-shared/client-locality.js";
 
 export type ServerLocality = "same-host" | "other-host" | "unknown";
-export type LocalityBasis = "server-peer" | "electron-owned" | "origin" | "none";
+type LocalityBasis = "server-peer" | "electron-owned" | "origin" | "none";
 
 /** State of the `/api/health` read for the current server. `locality` undefined = field absent (older server). */
 export type HealthRead = { kind: "pending" } | { kind: "failed" } | { kind: "ok"; locality: ClientLocality | undefined };
@@ -21,7 +21,7 @@ export interface LocalityVerdict {
 const UNKNOWN: LocalityVerdict = { serverLocality: "unknown", localityBasis: "none" };
 
 /** `localhost`, `127.0.0.0/8`, `::1` (bracketed or not). */
-export function isLoopbackHostname(hostname: string): boolean {
+function isLoopbackHostname(hostname: string): boolean {
   const h = hostname.toLowerCase().replace(/^\[|\]$/g, "");
   return h === "localhost" || h === "::1" || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(h);
 }
