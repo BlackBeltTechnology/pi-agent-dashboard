@@ -179,9 +179,18 @@ export async function startExisting(h: Harness): Promise<string> {
   return (r.json() as { runId: string }).runId;
 }
 
-/** Fake-timer helpers (`vi.useFakeTimers` must be active). */
+/** Fake-timer helpers (`vi.useFakeTimers` must be active with real `setImmediate`). */
 export async function advanceUntil(pred: () => boolean, maxMs: number, stepMs = 250): Promise<void> {
   const { vi } = await import("vitest");
+  // Yield to libuv's I/O poll phase between fake-timer ticks so async fs/promises
+  // calls (e.g. captureClient's readdir) settle instead of being starved until
+  // stepLimitMs fires.
+  const yieldIo = () => new Promise<void>((r) => setImmediate(r));
+  await yieldIo();
   await vi.advanceTimersByTimeAsync(0);
-  for (let t = 0; t < maxMs && !pred(); t += stepMs) await vi.advanceTimersByTimeAsync(stepMs);
+  await yieldIo();
+  for (let t = 0; t < maxMs && !pred(); t += stepMs) {
+    await vi.advanceTimersByTimeAsync(stepMs);
+    await yieldIo();
+  }
 }
