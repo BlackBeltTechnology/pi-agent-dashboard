@@ -93,12 +93,21 @@ export const FEATURES: FeatureNode[] = [
     blurb: "Add folders, git repositories or web addresses to the index, and approve remote ones before they are fetched.",
     shots: [
       {
+        // The add form lives in the page's "Add source" dialog (redesign-kb-folder-page-and-stale-resolver).
         name: "kb-sources-git-form", kind: "view", route: folder("kb"), ready: { testid: "kb-source-add-form" },
-        setup: [{ click: { testid: "kb-source-kind-git" } }, { settle: 400 }], viewports: ["desktop"], plugin: "kb-plugin",
+        setup: [
+          { click: { testid: "kb-source-add-open" } },
+          { waitFor: { testid: "kb-source-add-dialog" } },
+          { click: { testid: "kb-source-kind-git" } },
+          { settle: 400 },
+        ],
+        viewports: ["desktop"], plugin: "kb-plugin",
       },
       {
         name: "kb-sources-trust-dialog", kind: "dialog", route: folder("kb"), testid: "kb-trust-dialog", ready: { testid: "kb-settings-page" },
         openVia: [
+          { click: { testid: "kb-source-add-open" } },
+          { waitFor: { testid: "kb-source-add-dialog" } },
           { click: { testid: "kb-source-kind-git" } },
           { fill: { testid: "kb-source-input" }, text: "https://github.com/example/docs.git" },
           { click: { testid: "kb-source-add" } },

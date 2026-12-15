@@ -100,7 +100,8 @@ export const REGISTRY: FeatureNode[] = [
     blurb: "A short guided setup the first time you open the dashboard.",
     shots: [
       {
-        name: "first-run-pick-model", kind: "view", route: "/", ready: { testid: "setup-model" }, viewports: ["desktop"], covers: ["route:/setup"],
+        // Deep link: the seeded welcome folder + default model make `/` land on Ready (add-welcome-tutorial).
+        name: "first-run-pick-model", kind: "view", route: "/?setup=model", ready: { testid: "setup-model" }, viewports: ["desktop"], covers: ["route:/setup"],
         walk: {
           seed: "first-run",
           steps: [
@@ -581,7 +582,7 @@ export const REGISTRY: FeatureNode[] = [
     specs: ["qr-code-dialog", "zrok-tunnel", "zrok-install-guide", "trusted-networks"],
     blurb: "Reach your dashboard from anywhere and pair a phone with a QR code.",
     shots: [
-      { name: "tunnel-qr", kind: "component", route: "/settings/remote-access", testid: "settings-overlay", ready: { text: "Set up remote access" }, viewports: ["desktop"] },
+      { name: "tunnel-qr", kind: "component", route: "/settings/remote-access", testid: "settings-overlay", ready: { testid: "remote-strip" }, viewports: ["desktop"] },
     ],
   },
   {

@@ -76,6 +76,34 @@ describe("runTarget (X1)", () => {
     expect(d.recs.at(-1)).toMatchObject({ target: "dlg", n: 1, crop: { testid: "d" } });
   });
 
+  // A target that leaves server state behind (a pending request whose modal would cover every later
+  // target in the same boot) undoes it after recording. See change: add-client-environment-detection.
+  it("runs cleanup after a successful record; a failing cleanup keeps the frame", async () => {
+    const clicks: string[] = [];
+    const d = fakeDriver({
+      click: async (loc) => {
+        clicks.push(JSON.stringify(loc));
+        if (JSON.stringify(loc).includes("boom")) throw new Error("gone");
+      },
+    });
+    const dialog: ShotTarget = {
+      name: "dlg", kind: "dialog", route: "/", testid: "d", ready: { testid: "x" },
+      openVia: [{ click: { testid: "o" } }], cleanup: [{ click: { testid: "close" } }],
+    };
+    const ok = await runTarget(d, dialog, "desktop", { stagingDir: d.stage });
+    expect(ok.status).toBe("ok");
+    expect(clicks).toEqual(['{"testid":"o"}', '{"testid":"close"}']);
+    const failing = await runTarget(d, { ...dialog, cleanup: [{ click: { testid: "boom" } }] }, "desktop", { stagingDir: d.stage });
+    expect(failing.status).toBe("ok");
+  });
+
+  it("does not run cleanup for a target that went MISSING", async () => {
+    const clicks: string[] = [];
+    const d = fakeDriver({ waitVisible: async () => { throw new Error("t/o"); }, click: async (loc) => { clicks.push(JSON.stringify(loc)); } });
+    await runTarget(d, { ...target, cleanup: [{ click: { testid: "close" } }] }, "desktop", { stagingDir: d.stage, timeoutMs: 10 });
+    expect(clicks).toEqual([]);
+  });
+
   it("resolves folder placeholders", () => {
     expect(resolveRoute("{folder:/fixtures/sample-git:editor}")).toBe(
       `/folder/${Buffer.from("/fixtures/sample-git").toString("base64url")}/editor`);
