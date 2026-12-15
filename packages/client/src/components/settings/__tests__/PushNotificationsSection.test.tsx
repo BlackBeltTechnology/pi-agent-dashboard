@@ -139,6 +139,22 @@ describe("PushNotificationsSection", () => {
     await screen.findByText(/install to home screen/i);
   });
 
+  // See change: add-client-environment-detection (test-plan #E11).
+  it("iOS home-screen app (navigator.standalone), no matchMedia → no install hint", async () => {
+    setUserAgent("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148");
+    const savedMatchMedia = window.matchMedia;
+    (window as unknown as { matchMedia?: unknown }).matchMedia = undefined;
+    Object.defineProperty(navigator, "standalone", { value: true, configurable: true });
+    try {
+      render(<PushNotificationsSection />);
+      await waitFor(() => expect(fetch).toHaveBeenCalled());
+      expect(screen.queryByText(/install to home screen/i)).toBeNull();
+    } finally {
+      Object.defineProperty(navigator, "standalone", { value: undefined, configurable: true });
+      window.matchMedia = savedMatchMedia;
+    }
+  });
+
   it("lists tokens by display only, with unregister and Send Test", async () => {
     fx.tokens = [
       { tokenId: "a", transport: "webhook", display: "nanoMuse (http://192.168.1.20:8787)", registeredAt: 1, lastUsedAt: 1, consecutiveFailures: 2 },

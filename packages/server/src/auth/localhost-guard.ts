@@ -7,6 +7,7 @@ import fs from "node:fs";
 import { isIPv4, isIPv6 } from "node:net";
 import os from "node:os";
 import path from "node:path";
+import type { ClientLocalityBasis } from "@blackbelt-technology/pi-dashboard-shared/client-locality.js";
 import { GENERIC_NETWORK_DENIED_HINT, NETWORK_NOT_ALLOWED } from "@blackbelt-technology/pi-dashboard-shared/network-denial-signal.js";
 import { routeTier } from "@blackbelt-technology/pi-dashboard-shared/route-tiers.js";
 import type { FastifyReply, FastifyRequest } from "fastify";
@@ -1204,6 +1205,58 @@ export function createLanInterfaceProvider(opts: {
     at = now();
     return cached;
   };
+}
+
+/**
+ * Interface provider for {@link clientLocality}: EVERY non-internal address (no bind-host filter — the
+ * TLS listener may bind another host than `config.host`). A separate instance from the knock provider so
+ * the two caches stay decoupled. See change: add-client-environment-detection (design D4).
+ */
+export function createLocalityInterfaceProvider(opts: {
+  read?: () => ReturnType<typeof os.networkInterfaces>;
+  now?: () => number;
+} = {}): () => LanInterface[] {
+  return createLanInterfaceProvider({ read: opts.read, now: opts.now });
+}
+
+/** `Host` names a loopback host: `localhost` or a loopback-RANGE literal (brackets / port stripped). */
+function isLoopbackRangeHost(host: string | undefined): boolean {
+  if (!host) return false;
+  let name = host.trim().toLowerCase();
+  if (name.startsWith("[")) {
+    const end = name.indexOf("]");
+    if (end < 0) return false;
+    name = name.slice(1, end);
+  } else {
+    const colon = name.lastIndexOf(":");
+    if (colon >= 0 && name.indexOf(":") === colon && /^\d+$/.test(name.slice(colon + 1))) name = name.slice(0, colon);
+  }
+  return name === "localhost" || isLoopbackRange(name);
+}
+
+/**
+ * Is the requesting connection on the server's own machine? A UX hint for `/api/health` `clientLocality`
+ * — NEVER an admission input (`isLocallyTrusted` stays the one admission predicate). Only downgrades on
+ * relay signals: the extended forwarding list, or a loopback peer whose `Host` is not loopback.
+ * Never throws on a missing / unparsable peer. See change: add-client-environment-detection (design D4).
+ */
+export function clientLocality(
+  input: { ip: string | undefined; headers: HeaderBag },
+  ownAddresses: () => readonly LanInterface[],
+): { sameHost: boolean; basis: ClientLocalityBasis } {
+  if (hasProxyForwardingHeaders(input.headers, { extended: true })) return { sameHost: false, basis: "forwarded" };
+  const ip = input.ip ?? "";
+  if (isLoopbackRange(ip.split("%")[0])) {
+    const host = input.headers?.host;
+    return isLoopbackRangeHost(typeof host === "string" ? host : undefined)
+      ? { sameHost: true, basis: "loopback-peer" }
+      : { sameHost: false, basis: "other-peer" };
+  }
+  const peer = parseIpAddress(ip)?.text;
+  if (peer !== undefined && ownAddresses().some((iface) => parseIpAddress(iface.address)?.text === peer)) {
+    return { sameHost: true, basis: "own-interface" };
+  }
+  return { sameHost: false, basis: "other-peer" };
 }
 
 /** Legacy localhost-only guard. Prefer createNetworkGuard() for new code. */
