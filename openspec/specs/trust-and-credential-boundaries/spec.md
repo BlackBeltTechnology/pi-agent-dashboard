@@ -243,7 +243,7 @@ device credential, and never valid on core sockets (`/ws`, `/ws/terminal/*`,
 Notwithstanding the sentence "Access-posture disclosure keeps its existing
 predicate" in "Opt-in local proof for loopback trust", the access-posture
 disclosure predicate (the caller is authenticated or genuinely local) SHALL keep
-governing every disclosure of access posture, unchanged, with exactly two
+governing every disclosure of access posture, unchanged, with exactly three
 recorded exceptions.
 
 First: the `request-access` remedy of an `operate_required` refusal
@@ -261,7 +261,14 @@ caller already observes from the WebSocket upgrade and from guarded routes. It i
 weaker than the first exception in one respect, recorded here: those observations
 are recorded as block events, while the health verdict is not.
 
-Neither exception's content SHALL disclose `pairing.acceptLanRequests`, pending
+Third: the `sameHost` boolean of `clientLocality` on `GET /api/health`
+("Health reports the caller's own locality" in `client-environment-detection`)
+SHALL be disclosed to any caller. This exception SHALL be limited to whether the
+caller's own connection originates on the server's machine, which that caller
+already knows; its `basis` (forwarded / loopback-peer / own-interface /
+other-peer) SHALL keep the predicate and be withheld otherwise.
+
+No exception's content SHALL disclose `pairing.acceptLanRequests`, pending
 knocks, knock limits or cooldowns, the host-gate mode, the trust mode,
 trusted-network entries, interface addresses or subnets, or any other posture.
 The presence of the second exception's field reveals only whether the caller
@@ -294,6 +301,12 @@ exception SHALL be recorded by modifying this requirement.
 - **GIVEN** a remote caller with no credential, once in `pair` mode and once in `legacy` mode with a trusted list covering it
 - **WHEN** it requests `/api/health` in each mode
 - **THEN** the field SHALL be present in `pair` and absent in `legacy`, matching whether its per-route-guarded requests are admitted
+
+#### Scenario: Locality boolean carries no posture
+
+- **GIVEN** a remote caller with no credential, once direct and once through a reverse proxy
+- **WHEN** it requests `/api/health`
+- **THEN** both bodies SHALL carry `clientLocality` equal to `{ sameHost: false }`, with no `basis`, address or interface
 
 ### Requirement: A refused local browser is told how to authorize itself
 When `requireLocalProof` is in effect, `/api/health` SHALL report `localProof` only to a caller that is genuinely local (loopback, no forwarding header), unauthenticated (no session, device bearer or device cookie), and without valid local proof: `"expired"` when it presents a local-proof cookie signed for this port whose 12 h idle window has passed, else `"required"`. It SHALL omit the field for every other caller, decided by the same predicate that produces the `local_proof_required` refusal.

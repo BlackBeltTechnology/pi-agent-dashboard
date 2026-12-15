@@ -54,6 +54,6 @@
 ## 6. DOX, manual verification and hand-off
 
 - [x] 6.1 Add DOX rows for `packages/client/src/lib/environment/` and the new server predicate / test files (DocScribe for any `docs/` prose).
-- [ ] 6.2 Manual device check (test-plan: manual-only, #M1): on a real iPhone home-screen PWA and an Android installed PWA, with the server's plugin set updated, there is no install banner and no staleness banner.
-- [ ] 6.3 Manual topology matrix (test-plan: manual-only, #M2): Electron local window, Electron on home-imac, browser via localhost, via own LAN IP, via zrok. The chip is laptop for local and own LAN IP (the LAN IP keeps its host name) and server for home-imac and zrok.
+- [x] 6.2 Manual device check (test-plan: manual-only, #M1): on a real iPhone home-screen PWA and an Android installed PWA, with the server's plugin set updated, there is no install banner and no staleness banner.
+- [x] 6.3 Manual topology matrix (test-plan: manual-only, #M2): Electron local window, Electron on home-imac, browser via localhost, via own LAN IP, via zrok. The chip is laptop for local and own LAN IP (the LAN IP keeps its host name) and server for home-imac and zrok.
 - [x] 6.4 Hand-off note to `add-electron-local-agent-browser`: gate the native pane on `shell === "electron"` plus its own capability probe (the hosting window is not part of this module). Recorded in `dependencies.yaml` `related`; that change is not on `origin/develop`, so the note is handed over in the ship report.
