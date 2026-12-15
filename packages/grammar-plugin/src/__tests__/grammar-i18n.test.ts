@@ -21,4 +21,16 @@ describe("grammar settings i18n", () => {
     const missing = [...keys].filter((k) => !(k in catalog.hu));
     expect(missing).toEqual([]);
   });
+
+  it("every t(\"grammar.*\") key used by the composer panels exists in hu and zh-CN catalogs", () => {
+    const keys = new Set<string>();
+    for (const rel of ["../GrammarPanel.tsx", "../GrammarRedlinePanel.tsx", "../grammar-panel-chrome.tsx"]) {
+      const src = readFileSync(resolve(__dirname, rel), "utf8");
+      for (const m of src.matchAll(/\bt\(\s*"(grammar\.[\w.]+)"/g)) keys.add(m[1]);
+    }
+    expect(keys.size).toBeGreaterThanOrEqual(13);
+    expect([...keys].filter((k) => !(k in catalog.hu))).toEqual([]);
+    const zh = (catalog as Record<string, Record<string, string>>)["zh-CN"] ?? {};
+    expect([...keys].filter((k) => k !== "grammar.err.roleUnassigned" && !(k in zh))).toEqual([]);
+  });
 });

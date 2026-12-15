@@ -16,7 +16,7 @@ import type {
   GrammarErrorCode,
   GrammarHealth,
   GrammarSuggestion,
-} from "@blackbelt-technology/pi-dashboard-shared/grammar-types.js";
+} from "./grammar-types.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 export type GrammarStatus = "idle" | "checking" | "done" | "error";

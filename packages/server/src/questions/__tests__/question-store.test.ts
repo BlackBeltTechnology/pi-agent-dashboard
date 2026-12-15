@@ -111,7 +111,7 @@ describe("question store", () => {
 
   describe("rows + detail", () => {
     it("builds a light row (no context bodies) with origin markers", () => {
-      const { store } = make({ describe: (sid: string) => ({ label: "My session", changeName: "add-x", chatGateway: sid === "chat" }) });
+      const { store } = make({ describe: (sid: string) => ({ label: "My session", changeName: "add-x", ...(sid === "chat" ? { pluginOrigin: "chat-gateway" } : {}) }) });
       const long = "Q".repeat(300);
       store.onTracked("s1", promptMsg("s1", "p1", { question: long }));
       store.onTracked("s1", promptMsg("s1", "p2", { metadata: { kind: "agent-path-gate" } }));

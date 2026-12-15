@@ -3,8 +3,10 @@
  * Supports loopback, trusted networks (CIDR/wildcard/exact), and authenticated users.
  */
 
+import fs from "node:fs";
 import { isIPv4, isIPv6 } from "node:net";
 import os from "node:os";
+import path from "node:path";
 import { GENERIC_NETWORK_DENIED_HINT, NETWORK_NOT_ALLOWED } from "@blackbelt-technology/pi-dashboard-shared/network-denial-signal.js";
 import { routeTier } from "@blackbelt-technology/pi-dashboard-shared/route-tiers.js";
 import type { FastifyReply, FastifyRequest } from "fastify";
@@ -557,16 +559,64 @@ const PUBLIC_IN_NAMESPACE_PATHS: ReadonlySet<string> = new Set([
   "/api/identity/login-config",
 ]);
 
+const publicPluginCallbackPaths = new Set<string>();
+
+function isValidCallbackSubpath(subpath: string): boolean {
+  if (!subpath.startsWith("/") || subpath.length < 2) return false;
+  if (subpath.includes("..") || subpath.includes("*") || subpath.includes("?") || subpath.includes("#")) return false;
+  return true;
+}
+
+/**
+ * Register manifest-declared exact GET-only public callback paths for a plugin
+ * under `/api/plugins/<pluginId><subpath>`. Malformed entries are ignored.
+ */
+export function registerPublicPluginCallbackPaths(pluginId: string, subpaths: readonly string[] | undefined): void {
+  if (!pluginId || !Array.isArray(subpaths)) return;
+  for (const sub of subpaths) {
+    if (typeof sub === "string" && isValidCallbackSubpath(sub)) {
+      publicPluginCallbackPaths.add(`/api/plugins/${pluginId}${sub}`);
+    }
+  }
+}
+
+/** Seed from workspace `packages/*\/package.json` manifests (silent no-op outside a monorepo). */
+function seedWorkspacePublicPluginCallbacks(): void {
+  try {
+    const packagesDir = path.resolve(import.meta.dirname, "..", "..", "..");
+    if (!fs.existsSync(packagesDir)) return;
+    for (const entry of fs.readdirSync(packagesDir, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      const pkgPath = path.join(packagesDir, entry.name, "package.json");
+      if (!fs.existsSync(pkgPath)) continue;
+      try {
+        const raw = JSON.parse(fs.readFileSync(pkgPath, "utf8")) as {
+          "pi-dashboard-plugin"?: { id?: unknown; publicCallbackPaths?: unknown };
+        };
+        const manifest = raw["pi-dashboard-plugin"];
+        if (typeof manifest?.id === "string" && Array.isArray(manifest.publicCallbackPaths)) {
+          registerPublicPluginCallbackPaths(manifest.id, manifest.publicCallbackPaths as string[]);
+        }
+      } catch {
+        // Ignore unreadable or non-plugin manifests.
+      }
+    }
+  } catch {
+    // Non-workspace install: server boot registers discovered plugins via registerPublicPluginCallbackPaths.
+  }
+}
+
+seedWorkspacePublicPluginCallbacks();
+
 /**
  * Plugin OAuth return endpoints reachable WITHOUT a dashboard session, network pass condition or signed-in
- * principal (GET only). The browser that completes a Google consent may be the system browser or another
+ * principal (GET only). The browser that completes an OAuth consent may be the system browser or another
  * device with no dashboard cookie. The route accepts a code only for a pending sign-in whose unguessable
  * `state` this dashboard issued (one-shot, 300 s) — the state is the credential, exactly like the login
- * `/auth/callback/*`. Exact paths only; no prefix match. See change: add-google-connect (D12b).
+ * `/auth/callback/*`. Exact paths only; no prefix match. Populated from plugin manifests'
+ * `publicCallbackPaths` (core names no plugin path). See change: add-google-connect (D12b).
  */
-export const PUBLIC_PLUGIN_CALLBACK_PATHS: ReadonlySet<string> = new Set([
-  "/api/plugins/google/oauth/remote-callback",
-]);
+export const PUBLIC_PLUGIN_CALLBACK_PATHS: ReadonlySet<string> = publicPluginCallbackPaths;
 
 /**
  * Resolve `.` / `..` segments (RFC 3986 "remove_dot_segments") in an already

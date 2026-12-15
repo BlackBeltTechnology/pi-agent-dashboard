@@ -1,4 +1,4 @@
-import type { GrammarSuggestion } from "@blackbelt-technology/pi-dashboard-shared/grammar-types.js";
+import type { GrammarSuggestion } from "../grammar-types.js";
 import { describe, expect, it } from "vitest";
 import { buildRedlineSegments } from "../grammar-redline.js";
 

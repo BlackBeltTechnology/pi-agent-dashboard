@@ -13,7 +13,7 @@ import type {
   GrammarCheckResult,
   GrammarErrorCode,
   GrammarHealth,
-} from "@blackbelt-technology/pi-dashboard-shared/grammar-types.js";
+} from "../grammar-types.js";
 import { readRoleConfigFromDisk } from "@blackbelt-technology/pi-dashboard-shared/role-config-disk.js";
 import { type ResolvedModelRef, resolveModelRef } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
 import type { GrammarConfig } from "../grammar-config.js";

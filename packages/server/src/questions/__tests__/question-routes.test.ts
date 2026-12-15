@@ -363,7 +363,7 @@ describe("question REST roads", () => {
   });
 
   it("chat-gateway session prompts are answerable under the same rules (test-plan #E12)", async () => {
-    const { store } = makeStore({ describe: () => ({ label: "discord", chatGateway: true }) });
+    const { store } = makeStore({ describe: () => ({ label: "discord", pluginOrigin: "chat-gateway" }) });
     store.onTracked("s1", promptMsg("s1", "p1"));
     const id = idOf(store);
     expect(store.listRows()[0].origin).toBe("chat-gateway");

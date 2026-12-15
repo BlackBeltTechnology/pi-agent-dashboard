@@ -5,7 +5,7 @@
  * `parseGrammarConfig` stays the clamp/validation authority the server route +
  * settings UI both use. See change: make-grammar-fully-plugin-contained.
  */
-import type { GrammarCorrectionView } from "@blackbelt-technology/pi-dashboard-shared/grammar-types.js";
+import type { GrammarCorrectionView } from "./grammar-types.js";
 import { parseModelRef } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
 
 /**

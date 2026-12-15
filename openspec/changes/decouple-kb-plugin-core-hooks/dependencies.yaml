@@ -1,0 +1,5 @@
+blocked_by: []
+not_blocked_by: []
+related:
+  - change: extract-git-as-plugin
+    reason: Both touch git-routes.ts / git-api.ts; no strict ordering required.

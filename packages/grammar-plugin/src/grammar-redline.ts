@@ -14,7 +14,7 @@
  * whole `original` via the hook. See change: add-grammar-compact-view.
  */
 
-import type { GrammarSuggestion } from "@blackbelt-technology/pi-dashboard-shared/grammar-types.js";
+import type { GrammarSuggestion } from "./grammar-types.js";
 
 export type RedlineSegment<T extends GrammarSuggestion = GrammarSuggestion> =
   | { type: "unchanged"; text: string }

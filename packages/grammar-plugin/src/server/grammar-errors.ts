@@ -3,7 +3,7 @@
  * service/route can map `code` → HTTP status without leaking provider bodies.
  * See change: add-composer-grammar-check.
  */
-import type { GrammarErrorCode } from "@blackbelt-technology/pi-dashboard-shared/grammar-types.js";
+import type { GrammarErrorCode } from "../grammar-types.js";
 
 export class GrammarBackendError extends Error {
   readonly code: GrammarErrorCode;

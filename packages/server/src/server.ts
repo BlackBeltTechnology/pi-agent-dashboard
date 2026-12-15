@@ -133,6 +133,7 @@ import {
   needsLocalProof,
   noteTrustedList,
   parseGuardTarget,
+  registerPublicPluginCallbackPaths,
   setLocalProofRefusalObserver,
   setNetworkDenialObserver,
 } from "./auth/localhost-guard.js";
@@ -3375,6 +3376,9 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
   // short-TTL cache so a toggle lands without a per-load disk scan.
   // See change: update-flows-plugin (D3, G5).
   {
+    for (const p of discoverPlugins()) {
+      registerPublicPluginCallbackPaths(p.manifest.id, p.manifest.publicCallbackPaths);
+    }
     let cached: { at: number; sets: ReturnType<typeof computeReplayEntryTypes> } | undefined;
     setReplayEntryTypesProvider(() => {
       const now = Date.now();

@@ -15,7 +15,7 @@ import type {
   GrammarCheckResult,
   GrammarErrorCode,
   GrammarHealth,
-} from "@blackbelt-technology/pi-dashboard-shared/grammar-types.js";
+} from "../grammar-types.js";
 import type { ApiResponse } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { GrammarConfig } from "../grammar-config.js";

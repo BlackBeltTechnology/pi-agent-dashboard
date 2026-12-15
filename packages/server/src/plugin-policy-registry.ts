@@ -112,6 +112,8 @@ export interface PluginPolicyRegistry {
   deferOwnerOf(event: DashboardEvent, sessionId: string): string | undefined;
   /** Bounded deferred copy from the owner's delivery policy; a throw returns `event`. */
   projectDeferred(event: DashboardEvent): DashboardEvent;
+  /** State-class coalescing key for a plugin-owned browser frame; a throw yields undefined. */
+  stateFrameKeyOf(msg: Record<string, unknown>): string | undefined;
   registerReplayCarry(pluginId: string, handler: ReplayCarryHandler): () => void;
   /** True when at least one replay-carry handler is registered. */
   hasReplayCarry(): boolean;
@@ -271,6 +273,18 @@ export function createPluginPolicyRegistry(): PluginPolicyRegistry {
     },
     deferKeyOf(event, sessionId) {
       return deferResolve(event, sessionId)?.key;
+    },
+    stateFrameKeyOf(msg) {
+      for (const policy of deliveryPolicies.values()) {
+        if (!policy.stateFrameKeyOf) continue;
+        try {
+          const key = policy.stateFrameKeyOf(msg);
+          if (typeof key === "string" && key.length > 0) return key;
+        } catch {
+          // A failing plugin policy never crashes frame classification.
+        }
+      }
+      return undefined;
     },
     deferOwnerOf(event, sessionId) {
       return deferResolve(event, sessionId)?.owner;

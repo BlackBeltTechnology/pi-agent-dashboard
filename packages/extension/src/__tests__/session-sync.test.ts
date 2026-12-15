@@ -278,7 +278,7 @@ describe("D3 re-mint on every re-register (wire-mcp-session-token)", () => {
     expect(sent[mintIdx]).toMatchObject({
       type: "plugin_pi_message",
       sessionId: "sess-123",
-      pluginId: "mcp-server",
+      pluginId: "dashboard-bridge",
       messageType: "mcp/mint-token",
     });
   });

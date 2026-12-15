@@ -223,7 +223,7 @@ export function sendStateSync(
   bc.connection.send({
     type: "plugin_pi_message",
     sessionId: bc.sessionId,
-    pluginId: "mcp-server",
+    pluginId: "dashboard-bridge",
     messageType: "mcp/mint-token",
     payload: {},
   });
@@ -386,7 +386,7 @@ export function handleSessionChange(
   bc.connection.send({
     type: "plugin_pi_message",
     sessionId: bc.sessionId,
-    pluginId: "mcp-server",
+    pluginId: "dashboard-bridge",
     messageType: "mcp/mint-token",
     payload: {},
   });

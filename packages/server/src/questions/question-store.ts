@@ -48,8 +48,8 @@ type RemovalReason = "cleared" | "reconciled" | "session-ended" | "dismissed" | 
 export interface SessionDescriptor {
   label: string;
   changeName?: string;
-  /** Session belongs to the chat-gateway plugin. */
-  chatGateway?: boolean;
+  /** Plugin-supplied external origin kind (e.g. from `session.pluginRefs[*].kind`). */
+  pluginOrigin?: string;
 }
 
 export interface QuestionChange {
@@ -189,7 +189,7 @@ export function createQuestionStore(deps: QuestionStoreDeps): QuestionStore {
   function originOf(msg: Record<string, unknown>, session: SessionDescriptor | undefined): QuestionOrigin | undefined {
     const meta = (msg.prompt as { metadata?: { kind?: unknown } } | undefined)?.metadata;
     if (typeof meta?.kind === "string" && FILE_ACCESS_KINDS.includes(meta.kind)) return "file";
-    if (session?.chatGateway) return "chat-gateway";
+    if (session?.pluginOrigin) return session.pluginOrigin;
     if (msg.placement === "widget-bar") return "widget-bar";
     return undefined;
   }

@@ -1,4 +1,4 @@
-import type { GrammarCheckResult, GrammarHealth } from "@blackbelt-technology/pi-dashboard-shared/grammar-types.js";
+import type { GrammarCheckResult, GrammarHealth } from "../grammar-types.js";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useGrammarCheck } from "../useGrammarCheck.js";

@@ -1,0 +1,5 @@
+blocked_by: []
+not_blocked_by: []
+related:
+  - change: add-plugin-isolation-and-public-routes
+    reason: Both touch plugin HTTP route security classification; no ordering required.

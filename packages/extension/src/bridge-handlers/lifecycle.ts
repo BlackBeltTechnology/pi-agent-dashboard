@@ -667,7 +667,7 @@ export function registerSessionStart(inst: BridgeInstance): void {
     inst.connection.send({
       type: "plugin_pi_message",
       sessionId: inst.sessionId,
-      pluginId: "mcp-server",
+      pluginId: "dashboard-bridge",
       messageType: "mcp/mint-token",
       payload: {},
     });

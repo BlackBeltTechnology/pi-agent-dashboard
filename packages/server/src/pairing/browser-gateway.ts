@@ -100,14 +100,13 @@ export function buildOpenSpecConnectSnapshot(
  */
 export function frameClassOf(
   msg: ServerToBrowserMessage,
+  registry: PluginPolicyRegistry = getPluginPolicyRegistry(),
 ): { cls: "state" | "transcript"; key: string } {
-  // Flows-plugin agent pin (a plugin frame, outside the core union): state,
-  // never shed — a shed one is a `flow_open` that never shows. Keyed per
-  // request, so a later pin never coalesces over a queued one (each is acked).
-  // See change: add-flow-open-tool.
-  const plugin = msg as { type: string; sessionId?: unknown; requestId?: unknown };
-  if (plugin.type === "flows_open") {
-    return { cls: "state", key: `flows_open:${String(plugin.sessionId)}:${String(plugin.requestId)}` };
+  // Plugin-declared state frames (registered via `ctx.registerDeliveryPolicy({ stateFrameKeyOf })`):
+  // never shed under backpressure, keyed by the plugin's own coalescing key. Core names no plugin frame.
+  const pluginStateKey = registry.stateFrameKeyOf(msg as unknown as Record<string, unknown>);
+  if (pluginStateKey !== undefined) {
+    return { cls: "state", key: pluginStateKey };
   }
   switch (msg.type) {
     case "sessions_snapshot":

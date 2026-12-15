@@ -27,11 +27,13 @@ export interface QuestionStackDeps {
 function describeSessionFor(session: DashboardSession | undefined, sessionId: string): SessionDescriptor {
   if (!session) return { label: sessionId };
   const change = session.openspecChange ?? session.attachedProposal;
-  const chatGateway = Object.values(session.pluginRefs ?? {}).some((ref) => ref?.kind === "chat-gateway");
+  const pluginOrigin = Object.values(session.pluginRefs ?? {}).find(
+    (ref): ref is { kind: string } => typeof ref?.kind === "string" && ref.kind.length > 0,
+  )?.kind;
   return {
     label: session.name || (session.cwd ? path.basename(session.cwd) : "") || sessionId,
     ...(change ? { changeName: change } : {}),
-    ...(chatGateway ? { chatGateway: true } : {}),
+    ...(pluginOrigin ? { pluginOrigin } : {}),
   };
 }
 

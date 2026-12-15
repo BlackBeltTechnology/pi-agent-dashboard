@@ -99,6 +99,8 @@ export interface PluginStorePolicy {
 export interface PluginDeliveryPolicy {
   deferKey?(event: DashboardEvent, sessionId: string): string | undefined;
   project?(event: DashboardEvent): DashboardEvent;
+  /** State-class coalescing key for a non-core plugin browser frame, else undefined. */
+  stateFrameKeyOf?(msg: Record<string, unknown>): string | undefined;
 }
 
 /** Outcome of `ctx.appendEvent`. A refusal never throws. */

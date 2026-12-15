@@ -9,7 +9,7 @@ import type { useT } from "@blackbelt-technology/dashboard-plugin-runtime";
 import type {
   GrammarErrorCode,
   GrammarIssueKind,
-} from "@blackbelt-technology/pi-dashboard-shared/grammar-types.js";
+} from "./grammar-types.js";
 import { mdiClose } from "@mdi/js";
 import Icon from "@mdi/react";
 

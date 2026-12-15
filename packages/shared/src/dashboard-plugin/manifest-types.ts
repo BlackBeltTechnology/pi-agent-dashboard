@@ -589,6 +589,13 @@ export interface PluginManifest {
    */
   replayEntryTypes?: string[];
   /**
+   * Exact GET-only OAuth/return callback subpaths under `/api/plugins/<id>`
+   * reachable without a dashboard session or network pass (the route's own
+   * one-shot `state` parameter is the credential). Exact paths only: must start
+   * with `/`, no `..`, no wildcards, no query/fragment.
+   */
+  publicCallbackPaths?: string[];
+  /**
    * Custom event groups this plugin contributes (same fields as a shipped group).
    * Merged into `custom-event-groups.json` only in a server process where this
    * plugin's server entry loaded; patterns are capped at 256 chars and must

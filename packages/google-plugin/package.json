@@ -49,6 +49,7 @@
     "client": "./src/client/index.tsx",
     "server": "./src/server/index.ts",
     "bridge": "./src/bridge/index.ts",
+    "publicCallbackPaths": ["/oauth/remote-callback"],
     "claims": [
       {
         "slot": "settings-section",

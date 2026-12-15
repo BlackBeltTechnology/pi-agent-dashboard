@@ -700,10 +700,15 @@ describe("collapsed-folder frames (X7)", () => {
     });
   });
 
-  it("X10: flows_open is state-class, keyed per session + request — never shed, never coalesced (add-flow-open-tool)", () => {
+  it("X10: plugin-registered state frames are state-class, keyed per session + request — never shed, never coalesced (add-flow-open-tool)", () => {
+    const registry = createPluginPolicyRegistry();
+    registry.registerDeliveryPolicy("flows", {
+      stateFrameKeyOf: (msg) =>
+        msg.type === "flows_open" ? `flows_open:${String(msg.sessionId)}:${String(msg.requestId)}` : undefined,
+    });
     const m = (requestId: string) => ({ type: "flows_open", sessionId: "S", requestId }) as unknown as ServerToBrowserMessage;
-    expect(frameClassOf(m("r1"))).toEqual({ cls: "state", key: "flows_open:S:r1" });
-    expect(frameClassOf(m("r2")).key).not.toBe(frameClassOf(m("r1")).key);
+    expect(frameClassOf(m("r1"), registry)).toEqual({ cls: "state", key: "flows_open:S:r1" });
+    expect(frameClassOf(m("r2"), registry).key).not.toBe(frameClassOf(m("r1"), registry).key);
   });
 
   it("F4: services_changed is state-class, key services_changed — coalesced, never shed (add-services-settings-ui)", () => {

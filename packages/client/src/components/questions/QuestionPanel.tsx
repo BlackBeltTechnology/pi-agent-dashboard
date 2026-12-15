@@ -32,14 +32,22 @@ import { formatRelativeTime } from "../../lib/util/format.js";
 
 const VISIBLE_ROWS = 5;
 
-const ORIGIN: Record<QuestionOrigin, { icon: string; key: string; en: string }> = {
+const CORE_ORIGINS: Record<"file" | "widget-bar", { icon: string; key: string; en: string }> = {
   file: { icon: mdiShieldAlertOutline, key: "questions.origin.file", en: "File access" },
-  "chat-gateway": { icon: mdiForumOutline, key: "questions.origin.chatGateway", en: "Chat gateway" },
   "widget-bar": { icon: mdiViewDashboardOutline, key: "questions.origin.widgetBar", en: "Flow slot" },
 };
 
+function originBadgeMeta(origin: QuestionOrigin): { icon: string; key: string; en: string } {
+  if (origin === "file") return CORE_ORIGINS.file;
+  if (origin === "widget-bar") return CORE_ORIGINS["widget-bar"];
+  const camel = origin.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
+  const words = origin.replace(/-/g, " ");
+  const en = words.length > 0 ? words[0]!.toUpperCase() + words.slice(1) : origin;
+  return { icon: mdiForumOutline, key: `questions.origin.${camel}`, en };
+}
+
 function OriginBadge({ origin }: { origin: QuestionOrigin }) {
-  const o = ORIGIN[origin];
+  const o = originBadgeMeta(origin);
   const tone =
     origin === "file"
       ? "border-[var(--severity-warning-border)] bg-[var(--severity-warning-bg)] text-[var(--severity-warning-fg)]"

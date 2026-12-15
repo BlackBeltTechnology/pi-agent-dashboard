@@ -18,7 +18,7 @@ import type {
   GrammarCheckResult,
   GrammarIssueKind,
   GrammarSuggestion,
-} from "@blackbelt-technology/pi-dashboard-shared/grammar-types.js";
+} from "../../grammar-types.js";
 import { withTimeoutSignal } from "../abort.js";
 import { GrammarBackendError } from "../grammar-errors.js";
 

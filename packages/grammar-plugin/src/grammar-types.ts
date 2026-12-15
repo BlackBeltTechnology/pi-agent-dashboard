@@ -16,7 +16,7 @@
  * one-member type because `GrammarCheckResult.backend` is on the wire and
  * clients/tests read it. Always `"llm"`.
  */
-export type GrammarBackendKind = "llm";
+type GrammarBackendKind = "llm";
 
 /**
  * Which presentation the composer corrections panel uses: the default inline
@@ -54,12 +54,6 @@ export interface GrammarCheckResult {
   language: string;
   /** True when the input exceeded `maxChars` and was clipped before checking. */
   truncated: boolean;
-}
-
-/** Request body for `POST /api/grammar/check`. */
-export interface GrammarCheckRequest {
-  text: string;
-  language?: string;
 }
 
 /**

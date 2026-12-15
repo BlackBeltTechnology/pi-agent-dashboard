@@ -6,7 +6,7 @@
  * `grammar-routes.test.ts`. See: grammar LLM "no issues despite a clear error" bugfix + edge-case hardening.
  */
 
-import type { GrammarCheckResult } from "@blackbelt-technology/pi-dashboard-shared/grammar-types.js";
+import type { GrammarCheckResult } from "../grammar-types.js";
 import Fastify from "fastify";
 import { describe, expect, it, vi } from "vitest";
 import type { GrammarConfig } from "../grammar-config.js";

@@ -4,7 +4,7 @@
  * See change: add-grammar-compact-view.
  */
 
-import type { GrammarCorrectionView } from "@blackbelt-technology/pi-dashboard-shared/grammar-types.js";
+import type { GrammarCorrectionView } from "../grammar-types.js";
 import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GrammarComposerPanel } from "../GrammarComposerPanel.js";

@@ -224,8 +224,8 @@
       "file": "packages/client/src/components/connectivity/KnownServersSection.tsx",
       "literal": "browser",
       "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Web browser client kind (PairClient \"electron\" | \"browser\"), not browser-plugin.",
+      "disposition": "keep"
     },
     {
       "file": "packages/client/src/components/connectivity/OtherDashboards.tsx",
@@ -238,22 +238,22 @@
       "file": "packages/client/src/components/connectivity/ServerCard.tsx",
       "literal": "browser",
       "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Web browser client kind (PairClient \"electron\" | \"browser\"), not browser-plugin.",
+      "disposition": "keep"
     },
     {
       "file": "packages/client/src/components/connectivity/ServerSelector.tsx",
       "literal": "browser",
       "count": 2,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Web browser client kind (PairClient \"electron\" | \"browser\"), not browser-plugin.",
+      "disposition": "keep"
     },
     {
       "file": "packages/client/src/components/connectivity/use-pair-action.ts",
       "literal": "browser",
       "count": 2,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Web browser client kind (PairClient \"electron\" | \"browser\"), not browser-plugin.",
+      "disposition": "keep"
     },
     {
       "file": "packages/client/src/components/DirectorySettings/FolderActionsSection.tsx",
@@ -266,15 +266,8 @@
       "file": "packages/client/src/components/packages/AddonsExplainer.tsx",
       "literal": "goal",
       "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/client/src/components/questions/QuestionPanel.tsx",
-      "literal": "chat-gateway",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Static UI explainer card example referencing recommended addon catalog.",
+      "disposition": "keep"
     },
     {
       "file": "packages/client/src/components/session/SessionCard.tsx",
@@ -294,15 +287,15 @@
       "file": "packages/client/src/components/settings/ProviderAddDialog.tsx",
       "literal": "google-generative-ai",
       "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Core LLM provider id (Gemini API), not google-plugin.",
+      "disposition": "keep"
     },
     {
       "file": "packages/client/src/components/settings/ProviderAddDialog.tsx",
       "literal": "google-vertex",
       "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Core LLM provider id (Vertex AI), not google-plugin.",
+      "disposition": "keep"
     },
     {
       "file": "packages/client/src/components/setup/setup-providers.ts",
@@ -336,15 +329,15 @@
       "file": "packages/client/src/hooks/useWebSocket.ts",
       "literal": "browser",
       "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Core browser WebSocket ticket scope (\"browser\"), not browser-plugin.",
+      "disposition": "keep"
     },
     {
       "file": "packages/client/src/lib/chat/classify-link.ts",
       "literal": "google",
       "count": 3,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "URL link-pill icon category for Google Docs/Drive links, not google-plugin.",
+      "disposition": "keep"
     },
     {
       "file": "packages/client/src/lib/chat/tool-summary.ts",
@@ -357,8 +350,8 @@
       "file": "packages/client/src/lib/gateway/gateway-setup.ts",
       "literal": "browser-auth",
       "count": 2,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Daemon setup step kind (\"browser-auth\" opens an OAuth URL), not browser-plugin.",
+      "disposition": "keep"
     },
     {
       "file": "packages/client/src/lib/git/git-api.ts",
@@ -375,200 +368,18 @@
       "disposition": "keep"
     },
     {
-      "file": "packages/client/src/lib/i18n/i18n-hu.ts",
-      "literal": "grammar.accept",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/client/src/lib/i18n/i18n-hu.ts",
-      "literal": "grammar.applyAll",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/client/src/lib/i18n/i18n-hu.ts",
-      "literal": "grammar.checking",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/client/src/lib/i18n/i18n-hu.ts",
-      "literal": "grammar.corrections",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/client/src/lib/i18n/i18n-hu.ts",
-      "literal": "grammar.dismiss",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/client/src/lib/i18n/i18n-hu.ts",
-      "literal": "grammar.err.badResponse",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/client/src/lib/i18n/i18n-hu.ts",
-      "literal": "grammar.err.generic",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/client/src/lib/i18n/i18n-hu.ts",
-      "literal": "grammar.err.timeout",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/client/src/lib/i18n/i18n-hu.ts",
-      "literal": "grammar.err.unconfigured",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/client/src/lib/i18n/i18n-hu.ts",
-      "literal": "grammar.err.unreachable",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/client/src/lib/i18n/i18n-hu.ts",
-      "literal": "grammar.noIssues",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/client/src/lib/i18n/i18n-hu.ts",
-      "literal": "grammar.staleHint",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/client/src/lib/i18n/i18n-hu.ts",
-      "literal": "grammar.truncated",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/client/src/lib/i18n/i18n-zh-CN.ts",
-      "literal": "grammar.accept",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/client/src/lib/i18n/i18n-zh-CN.ts",
-      "literal": "grammar.applyAll",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/client/src/lib/i18n/i18n-zh-CN.ts",
-      "literal": "grammar.checking",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/client/src/lib/i18n/i18n-zh-CN.ts",
-      "literal": "grammar.corrections",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/client/src/lib/i18n/i18n-zh-CN.ts",
-      "literal": "grammar.dismiss",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/client/src/lib/i18n/i18n-zh-CN.ts",
-      "literal": "grammar.err.badResponse",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/client/src/lib/i18n/i18n-zh-CN.ts",
-      "literal": "grammar.err.generic",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/client/src/lib/i18n/i18n-zh-CN.ts",
-      "literal": "grammar.err.timeout",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/client/src/lib/i18n/i18n-zh-CN.ts",
-      "literal": "grammar.err.unconfigured",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/client/src/lib/i18n/i18n-zh-CN.ts",
-      "literal": "grammar.err.unreachable",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/client/src/lib/i18n/i18n-zh-CN.ts",
-      "literal": "grammar.noIssues",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/client/src/lib/i18n/i18n-zh-CN.ts",
-      "literal": "grammar.staleHint",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/client/src/lib/i18n/i18n-zh-CN.ts",
-      "literal": "grammar.truncated",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
       "file": "packages/client/src/lib/pairing/device-auth.ts",
       "literal": "browser",
       "count": 5,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Device-bearer holder kind (holder: \"browser\" vs Electron keyring), not browser-plugin.",
+      "disposition": "keep"
     },
     {
       "file": "packages/client/src/lib/plugins/embedded-app-shell.ts",
       "literal": "browser",
       "count": 2,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Core browser WebSocket ticket scope (\"browser\"), not browser-plugin.",
+      "disposition": "keep"
     },
     {
       "file": "packages/client/src/lib/roles/useRolePick.ts",
@@ -595,8 +406,8 @@
       "file": "packages/client/src/lib/server-list-model.ts",
       "literal": "browser",
       "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Web browser client kind (PairClient \"electron\" | \"browser\"), not browser-plugin.",
+      "disposition": "keep"
     },
     {
       "file": "packages/client/src/lib/session/card-section-meta.ts",
@@ -623,8 +434,8 @@
       "file": "packages/extension/src/bridge-handlers/dispatch.ts",
       "literal": "browser",
       "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Core /btw command origin (\"browser\" | \"prompt\"), not browser-plugin.",
+      "disposition": "keep"
     },
     {
       "file": "packages/extension/src/bridge-handlers/dispatch.ts",
@@ -677,13 +488,6 @@
     },
     {
       "file": "packages/extension/src/bridge-handlers/lifecycle.ts",
-      "literal": "mcp-server",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/extension/src/bridge-handlers/lifecycle.ts",
       "literal": "roles_list",
       "count": 1,
       "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
@@ -697,39 +501,32 @@
       "disposition": "fix"
     },
     {
-      "file": "packages/extension/src/bridge.ts",
-      "literal": "mcp-server",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
       "file": "packages/extension/src/browser-tool.ts",
       "literal": "browser",
       "count": 2,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Core built-in pi browser tool wrapping agent-browser CLI, not browser-plugin.",
+      "disposition": "keep"
     },
     {
       "file": "packages/extension/src/btw-controller.ts",
       "literal": "browser",
       "count": 3,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Core /btw command origin (\"browser\" | \"prompt\"), not browser-plugin.",
+      "disposition": "keep"
     },
     {
       "file": "packages/extension/src/command-handler.ts",
       "literal": "team: skill file left the granted root",
       "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Error message prefix (\"team: ...\"), not team-plugin.",
+      "disposition": "keep"
     },
     {
       "file": "packages/extension/src/command-handler.ts",
       "literal": "team: skill file too large",
       "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Error message prefix (\"team: ...\"), not team-plugin.",
+      "disposition": "keep"
     },
     {
       "file": "packages/extension/src/default-model-apply.ts",
@@ -742,29 +539,29 @@
       "file": "packages/extension/src/project-init/dox-kb-config.ts",
       "literal": "kb",
       "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "DOX profile scaffold writing knowledge_base.json doctrine setting.",
+      "disposition": "keep"
     },
     {
       "file": "packages/extension/src/provider-register.ts",
       "literal": "google",
       "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Core LLM provider alias (Gemini / Vertex), not google-plugin.",
+      "disposition": "keep"
     },
     {
       "file": "packages/extension/src/provider-register.ts",
       "literal": "google-generative-ai",
       "count": 2,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Core LLM provider id (Gemini API), not google-plugin.",
+      "disposition": "keep"
     },
     {
       "file": "packages/extension/src/provider-register.ts",
       "literal": "google-vertex",
       "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Core LLM provider id (Vertex AI), not google-plugin.",
+      "disposition": "keep"
     },
     {
       "file": "packages/extension/src/role-manager.ts",
@@ -809,39 +606,25 @@
       "disposition": "fix"
     },
     {
-      "file": "packages/extension/src/session-sync.ts",
-      "literal": "mcp-server",
-      "count": 2,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
       "file": "packages/server/src/auth/auth.ts",
       "literal": "google",
       "count": 2,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/server/src/auth/localhost-guard.ts",
-      "literal": "/api/plugins/google/oauth/remote-callback",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Core dashboard OIDC login provider key (accounts.google.com), not google-plugin.",
+      "disposition": "keep"
     },
     {
       "file": "packages/server/src/auth/provider-host-detect.ts",
       "literal": "google-vertex",
       "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Core LLM provider host-credential detection (Vertex AI), not google-plugin.",
+      "disposition": "keep"
     },
     {
       "file": "packages/server/src/auth/ws-ticket.ts",
       "literal": "browser",
       "count": 2,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Core WebSocket route scope (\"browser\"), not browser-plugin.",
+      "disposition": "keep"
     },
     {
       "file": "packages/server/src/browser-handlers/spawn-choice.ts",
@@ -861,8 +644,8 @@
       "file": "packages/server/src/identity/resolver-registry.ts",
       "literal": "keycloak-resolver",
       "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Bundled default identity resolver trust grant per identity-resolver spec.",
+      "disposition": "keep"
     },
     {
       "file": "packages/server/src/identity/ws-message-scope.ts",
@@ -938,50 +721,36 @@
       "file": "packages/server/src/model-proxy/completion-test.ts",
       "literal": "google-generative-ai",
       "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Core LLM provider id in model-proxy completion test, not google-plugin.",
+      "disposition": "keep"
     },
     {
       "file": "packages/server/src/model-proxy/custom-provider-discovery.ts",
       "literal": "google-generative-ai",
       "count": 2,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Core LLM provider id in model-proxy discovery, not google-plugin.",
+      "disposition": "keep"
     },
     {
       "file": "packages/server/src/package/provider-probe.ts",
       "literal": "google-generative-ai",
       "count": 2,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/server/src/pairing/browser-gateway.ts",
-      "literal": "flows_open",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/server/src/pairing/browser-gateway.ts",
-      "literal": "flows_open:",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Core LLM provider id in package provider probe, not google-plugin.",
+      "disposition": "keep"
     },
     {
       "file": "packages/server/src/pairing/paired-devices.ts",
       "literal": "browser",
       "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Device-bearer holder kind (holder: \"browser\"), not browser-plugin.",
+      "disposition": "keep"
     },
     {
       "file": "packages/server/src/pairing/pairing.ts",
       "literal": "browser",
       "count": 3,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Device-bearer holder kind (holder: \"browser\"), not browser-plugin.",
+      "disposition": "keep"
     },
     {
       "file": "packages/server/src/pi-agent-settings.ts",
@@ -994,8 +763,8 @@
       "file": "packages/server/src/pi/bridge-upgrade-auth.ts",
       "literal": "browser-origin",
       "count": 2,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "WebSocket upgrade refusal cause (\"browser-origin\"), not browser-plugin.",
+      "disposition": "keep"
     },
     {
       "file": "packages/server/src/plugin-event-seam.ts",
@@ -1007,20 +776,6 @@
     {
       "file": "packages/server/src/plugin-event-seam.ts",
       "literal": "automation.action.",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/server/src/questions/question-stack.ts",
-      "literal": "chat-gateway",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/server/src/questions/question-store.ts",
-      "literal": "chat-gateway",
       "count": 1,
       "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
       "disposition": "fix"
@@ -1043,8 +798,8 @@
       "file": "packages/server/src/routes/pairing-routes.ts",
       "literal": "browser",
       "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Device-bearer holder kind (holder: \"browser\"), not browser-plugin.",
+      "disposition": "keep"
     },
     {
       "file": "packages/server/src/server.ts",
@@ -1057,22 +812,22 @@
       "file": "packages/server/src/server.ts",
       "literal": "browser",
       "count": 2,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Core WebSocket upgrade route scope (\"browser\"), not browser-plugin.",
+      "disposition": "keep"
     },
     {
       "file": "packages/server/src/vault/vault-import.ts",
       "literal": "system-one",
       "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Well-known system-one credential import directory, not system-one plugin.",
+      "disposition": "keep"
     },
     {
       "file": "packages/server/src/vault/vault-import.ts",
       "literal": "system-one-auth",
       "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Vault import source id for system-one credentials, not system-one plugin.",
+      "disposition": "keep"
     },
     {
       "file": "packages/shared/src/browser-host-ipc.ts",
@@ -1316,8 +1071,8 @@
       "file": "packages/shared/src/chrome-profiles.ts",
       "literal": "google-chrome",
       "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Linux Chrome binary/config directory name (google-chrome), not google-plugin.",
+      "disposition": "keep"
     },
     {
       "file": "packages/shared/src/dashboard-plugin/slot-props.ts",
@@ -1337,22 +1092,8 @@
       "file": "packages/shared/src/forbidden-subjects.ts",
       "literal": "google-chrome",
       "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/shared/src/grammar-types.ts",
-      "literal": "grammar",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/shared/src/grammar-types.ts",
-      "literal": "grammar_disabled",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "OS browser profile path blocked by path-gate (google-chrome), not google-plugin.",
+      "disposition": "keep"
     },
     {
       "file": "packages/shared/src/home-bridge.ts",
@@ -1365,8 +1106,8 @@
       "file": "packages/shared/src/mcp/verb-tiers.generated.ts",
       "literal": "flows_control",
       "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Generated MCP verb-tier table entry.",
+      "disposition": "keep"
     },
     {
       "file": "packages/shared/src/protocol.ts",
@@ -1386,57 +1127,50 @@
       "file": "packages/shared/src/provider-env-catalog.ts",
       "literal": "google-vertex",
       "count": 2,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/shared/src/question-types.ts",
-      "literal": "chat-gateway",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Core LLM provider env catalog entry (Vertex AI), not google-plugin.",
+      "disposition": "keep"
     },
     {
       "file": "packages/shared/src/recommended-extensions.ts",
       "literal": "@blackbelt-technology/pi-dashboard-apple-tools",
       "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Recommended-extension catalog data (optional addon metadata).",
+      "disposition": "keep"
     },
     {
       "file": "packages/shared/src/recommended-extensions.ts",
       "literal": "@blackbelt-technology/pi-dashboard-cost-estimator",
       "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Recommended-extension catalog data (optional addon metadata).",
+      "disposition": "keep"
     },
     {
       "file": "packages/shared/src/recommended-extensions.ts",
       "literal": "@blackbelt-technology/pi-dashboard-craft-web-plugin",
       "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Recommended-extension catalog data (optional addon metadata).",
+      "disposition": "keep"
     },
     {
       "file": "packages/shared/src/recommended-extensions.ts",
       "literal": "@blackbelt-technology/pi-dashboard-mcp-client-plugin",
       "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Recommended-extension catalog data (optional addon metadata).",
+      "disposition": "keep"
     },
     {
       "file": "packages/shared/src/recommended-extensions.ts",
       "literal": "@blackbelt-technology/pi-dashboard-obs-studio-plugin",
       "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Recommended-extension catalog data (optional addon metadata).",
+      "disposition": "keep"
     },
     {
       "file": "packages/shared/src/recommended-extensions.ts",
       "literal": "apple-tools",
       "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Recommended-extension catalog data (optional addon metadata).",
+      "disposition": "keep"
     },
     {
       "file": "packages/shared/src/recommended-extensions.ts",
@@ -1449,71 +1183,71 @@
       "file": "packages/shared/src/recommended-extensions.ts",
       "literal": "cost-estimator",
       "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Recommended-extension catalog data (optional addon metadata).",
+      "disposition": "keep"
     },
     {
       "file": "packages/shared/src/recommended-extensions.ts",
       "literal": "craft-web",
       "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Recommended-extension catalog data (optional addon metadata).",
+      "disposition": "keep"
     },
     {
       "file": "packages/shared/src/recommended-extensions.ts",
       "literal": "kb_get",
       "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Recommended-extension catalog data (optional addon metadata).",
+      "disposition": "keep"
     },
     {
       "file": "packages/shared/src/recommended-extensions.ts",
       "literal": "kb_neighbors",
       "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Recommended-extension catalog data (optional addon metadata).",
+      "disposition": "keep"
     },
     {
       "file": "packages/shared/src/recommended-extensions.ts",
       "literal": "kb_search",
       "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Recommended-extension catalog data (optional addon metadata).",
+      "disposition": "keep"
     },
     {
       "file": "packages/shared/src/recommended-extensions.ts",
       "literal": "kb_search / kb_neighbors / kb_get (FTS5 knowledge base over repo markdown)",
       "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Recommended-extension catalog data (optional addon metadata).",
+      "disposition": "keep"
     },
     {
       "file": "packages/shared/src/recommended-extensions.ts",
       "literal": "mcp-client",
       "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Recommended-extension catalog data (optional addon metadata).",
+      "disposition": "keep"
     },
     {
       "file": "packages/shared/src/recommended-extensions.ts",
       "literal": "obs-studio",
       "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Recommended-extension catalog data (optional addon metadata).",
+      "disposition": "keep"
     },
     {
       "file": "packages/shared/src/recommended-extensions.ts",
       "literal": "sim",
       "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Recommended-extension catalog data (optional addon metadata).",
+      "disposition": "keep"
     },
     {
       "file": "packages/shared/src/recommended-extensions.ts",
       "literal": "subagents",
       "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Recommended-extension catalog data (optional addon metadata).",
+      "disposition": "keep"
     },
     {
       "file": "packages/shared/src/role-schema.ts",
@@ -2114,8 +1848,8 @@
       "file": "packages/shared/src/server-routes.ts",
       "literal": "browser",
       "count": 2,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
+      "reason": "Core PairClient union (\"browser\" | \"electron\"), not browser-plugin.",
+      "disposition": "keep"
     },
     {
       "file": "packages/shared/src/session-meta.ts",

@@ -10,7 +10,7 @@
  */
 
 import { useT } from "@blackbelt-technology/dashboard-plugin-runtime";
-import type { GrammarErrorCode } from "@blackbelt-technology/pi-dashboard-shared/grammar-types.js";
+import type { GrammarErrorCode } from "./grammar-types.js";
 import { mdiCheck, mdiClose, mdiSpellcheck } from "@mdi/js";
 import Icon from "@mdi/react";
 import {

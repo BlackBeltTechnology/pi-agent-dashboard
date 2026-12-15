@@ -1,0 +1,5 @@
+blocked_by: []
+not_blocked_by: []
+related:
+  - change: add-electron-local-agent-browser
+    reason: Both modify packages/shared/src/browser-host-ipc.ts, packages/electron/src/lib/browser-host/*, and packages/browser-plugin/src/*; land after add-electron-local-agent-browser to avoid conflicts.

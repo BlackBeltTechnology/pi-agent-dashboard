@@ -8,8 +8,8 @@ import type { BatchQuestion, InteractiveMethod } from "./protocol.js";
 /** Brief lifecycle: provided by the agent, generated on demand, or not available. */
 export type BriefStatus = "provided" | "pending" | "ready" | "failed" | "unavailable";
 
-/** Who/what raised the question — drives the origin marker in the stack. */
-export type QuestionOrigin = "file" | "chat-gateway" | "widget-bar";
+/** Who/what raised the question — core origins plus any plugin-supplied ref kind. */
+export type QuestionOrigin = "file" | "widget-bar" | (string & {});
 
 /** How the brief was produced (labelled in the dialog). */
 export type BriefLabel = "provided" | "generated" | "generated-limited";

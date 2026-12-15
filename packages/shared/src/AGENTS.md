@@ -82,7 +82,6 @@ Files in this directory. One row per source file.
 | `preview-origins.ts` | `liveServer.previewOrigins` parse+validate. → see `preview-origins.ts.AGENTS.md` |
 | `file-kind.ts` | Pure browser-safe viewer classifier. → see `file-kind.ts.AGENTS.md` |
 | `git-worktree-helpers.ts` | Pure worktree helpers shared by server + client. `slugifyBranch(branch)` → fs-safe slug; `localNameOf(ref)`… → see `git-worktree-helpers.ts.AGENTS.md` |
-| `grammar-types.ts` | Wire contract for composer grammar/spell check (client↔server).… → see `grammar-types.ts.AGENTS.md` |
 | `heap-flags.ts` | V8 heap flag plumbing (pure strings): `maxOldSpaceFlag`, `buildSessionHeapArgs`, `HEAP_FLAG_MARKER_ENV`. → see `heap-flags.ts.AGENTS.md` |
 | `heap-limits.ts` | BROWSER-SAFE V8 heap types, defaults, subagent + server-heap/store-budget coupling guards… → see `heap-limits.ts.AGENTS.md` |
 | `host-admission.ts` | Browser-safe host-admission primitives shared by the server gate and the Settings editor.… → see `host-admission.ts.AGENTS.md` |
