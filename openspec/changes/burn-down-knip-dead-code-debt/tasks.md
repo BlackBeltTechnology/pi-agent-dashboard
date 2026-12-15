@@ -46,5 +46,5 @@
 
 ## 6. Durable Decision Promotion & Code Review
 
-- [ ] 6.1 Delegate to `DocScribe`: promote Design D1 (the ordered un-export / delete / root classification rule for Knip findings) and the zero-debt baseline milestone into `docs/code-quality.md` (and refresh `docs/knip-baseline.json.AGENTS.md`).
+- [x] 6.1 Delegate to `DocScribe`: promote Design D1 (the ordered un-export / delete / root classification rule for Knip findings) and the zero-debt baseline milestone into `docs/code-quality.md` (and refresh `docs/knip-baseline.json.AGENTS.md`).
 - [ ] 6.2 Run `npm run quality:changed` and review the full diff (`review-code` discipline) to confirm no Biome regressions or broken public exports.
