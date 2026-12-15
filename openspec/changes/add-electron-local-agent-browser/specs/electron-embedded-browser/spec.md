@@ -50,8 +50,12 @@ The embedded browser SHALL be an explicitly selectable browser, on a par with th
 - **THEN** `@electron` SHALL connect that machine's embedded browser after the operator's consent
 
 #### Scenario: Native in the pane
-- **WHEN** the embedded browser's tab is open in a pane of the Electron window that hosts it
-- **THEN** the view SHALL render natively over the pane; in any other client the pane SHALL use the screencast viewer
+- **WHEN** the embedded browser's tab is open in a pane and `useClientEnvironment()` reports `shell: "electron"` with the page on the hosting window's local origin
+- **THEN** the view SHALL render natively over the pane and Pop out / Dock SHALL be offered
+
+#### Scenario: Any other client
+- **WHEN** the client is a browser tab, an installed PWA, or an Electron document on a remote origin
+- **THEN** the pane SHALL use the screencast viewer and SHALL NOT offer Pop out / Dock
 
 ### Requirement: Pop-out and dock
 The pane toolbar SHALL offer Pop out, which moves the view into its own `BrowserWindow` without reload, and Dock, which moves it back. The page state, the debugger attach and any screencast SHALL continue across moves. Closing the popped window SHALL dock the view back.

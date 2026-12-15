@@ -15,6 +15,7 @@
 - [ ] 3.3 `resolveBinary` accepts `chrome-headless-shell`
 
 ## 4. Client
+- [ ] 4.00 (blocked by `add-client-environment-detection`) Gate native placement and Pop out / Dock in `BrowserPaneTab` on `useClientEnvironment()` (`shell === "electron"`, `electronOriginLocal`) instead of the private check; keep the registered-host identity check
 - [ ] 4.0 Settings: "Electron embedded browser" option in the Agent browsing Default browser selector (`AgentBrowsingGroup.tsx`), unavailable hint when no Electron host is online; `settings.ts` already allowlists `@electron`; i18n zh-CN/hu
 - [x] 4.1 Pop out / Dock + Open in system browser buttons, i18n zh-CN/hu; native pane mode: pane measures its frame area and calls `browserHost.embeddedPlace({tabId, rect|null})`; main re-parents the `WebContentsView` into the main window (zoom-scaled DIPs) or back. Known limits: native view draws above HTML overlays/menus; screencast still runs for local viewers
 

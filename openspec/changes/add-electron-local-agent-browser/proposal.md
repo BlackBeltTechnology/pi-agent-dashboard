@@ -38,6 +38,10 @@ A live spike on 2026-10-22 (Electron 44.9.0 / Chrome 152, macOS, scratch app in 
 - `browser-tool`: `browser_connect` accepts `@electron`.
 - `browser-plugin-settings`: Default browser selector gains "Electron embedded browser" (shown when an Electron host is online, kept selectable and marked unavailable otherwise).
 
+## Dependencies
+
+- **blocked_by `add-client-environment-detection`.** The pane-side behaviour (native view over the pane, Pop out / Dock, which buttons appear) decides by *where the client runs and where its server is*. That decision comes from the shared `useClientEnvironment()` (`shell`, `electronOriginLocal`, `serverLocality`), not from per-feature checks. The host, relay and `@electron` target parts do not need it.
+
 ## Impact
 
 - `packages/electron/src/lib/` (new embedded-browser module, preload IPC), `packages/browser-plugin/src/{server,client}`, `packages/shared` (protocol types), `docs/`.
