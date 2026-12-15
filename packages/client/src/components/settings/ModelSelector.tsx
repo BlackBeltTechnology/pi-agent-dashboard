@@ -6,6 +6,15 @@ import { mdiAlertOutline, mdiBrain, mdiCheck, mdiChevronDown, mdiCog, mdiEye, md
 import { Icon } from "@mdi/react";
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { LIST_POPOVER_MIN_HEIGHT, usePopoverFlip } from "../../hooks/usePopoverFlip.js";
+
+/**
+ * Upper bound of the panel's fixed parts (header, filters, level tabs),
+ * measured in a real browser: 191px desktop, 238px below `sm`, +44px for the
+ * role tabs → 282px. See change: fix-model-selector-flip-threshold.
+ */
+const MODEL_PANEL_CHROME_MAX = 282;
+/** Below-space under which the panel flips up: chrome plus a usable list. */
+export const MODEL_PANEL_FLIP_THRESHOLD = MODEL_PANEL_CHROME_MAX + LIST_POPOVER_MIN_HEIGHT;
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { useModelConfigOptional } from "../../lib/state/ModelConfigContext.js";
 import { usePopoverBoundary } from "../../lib/state/PopoverBoundaryContext.js";
@@ -987,6 +996,7 @@ export function ModelSelector({ current, models, onSelect, onRefresh, refreshErr
     // generous floor rather than collapsing to a sliver.
     // See change: fix-popover-pane-bounded-height.
     minPopoverHeight: LIST_POPOVER_MIN_HEIGHT,
+    threshold: MODEL_PANEL_FLIP_THRESHOLD,
   });
 
   const { favSet, toggle: effectiveToggle, favoritesEnabled } = useFavoritesSource(favorites, onToggleFavorite);

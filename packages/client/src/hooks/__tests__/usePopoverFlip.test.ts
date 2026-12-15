@@ -144,6 +144,13 @@ describe("usePopoverFlip", () => {
     expect(result.current.maxHeight).toBe(862);
   });
 
+  it("keeps the 200px default threshold when no override is passed", () => {
+    // spaceBelow = 1000 - 720 - 8 = 272 (>= 200), spaceAbove larger. See change: fix-model-selector-flip-threshold.
+    const ref = makeRef(690, 720);
+    const { result } = renderHook(() => usePopoverFlip(ref, { open: true }));
+    expect(result.current.flipUp).toBe(false);
+  });
+
   it("flips up when below-space is short and above-space is larger", () => {
     const ref = makeRef(900, 930); // trigger near the bottom edge
     const { result } = renderHook(() => usePopoverFlip(ref, { open: true }));
