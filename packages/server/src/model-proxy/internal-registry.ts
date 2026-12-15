@@ -43,7 +43,7 @@ import type { RuntimeProviderConfig, ServerModelRuntime } from "./server-model-r
  */
 export type RuntimeCatalogue = Pick<ServerModelRuntime, "getProviders" | "getModels"> &
   Partial<
-    Pick<ServerModelRuntime, "registerProvider" | "unregisterProvider" | "getError" | "registerNativeProvider" | "hasConfiguredAuth">
+    Pick<ServerModelRuntime, "registerProvider" | "unregisterProvider" | "getAllModels" | "getError" | "registerNativeProvider" | "hasConfiguredAuth">
   >;
 
 export interface CustomProviderEntry {
@@ -242,6 +242,7 @@ export class InternalRegistry implements PackageProviderRegistry {
   private deps: InternalRegistryDeps;
   private cachedModels: any[] | null = null;
   private cachedAllModels: any[] | null = null;
+  private cachedKinds: { chat: Set<string>; nonChat: Set<string> } | null = null;
   /** Custom-provider models discovered from providers.json (Approach C). */
   private discoveredCustomModels: CustomModelEntry[] = [];
   /** Provider ids the runtime ships before any projection — the built-in set. */
@@ -284,6 +285,33 @@ export class InternalRegistry implements PackageProviderRegistry {
     this.builtinIds = new Set(runtime.getProviders().map((p) => p.id));
   }
 
+  /**
+   * Model ids pi's built-in catalogue knows as chat vs decision/image-only models.
+   * Read-only; other model types are ignored. See change: fix-completion-test-model-types.
+   */
+  getCatalogueModelKinds(): { chat: ReadonlySet<string>; nonChat: ReadonlySet<string> } {
+    if (this.cachedKinds) return this.cachedKinds;
+    const chat = new Set<string>();
+    const nonChat = new Set<string>();
+    if (typeof this.runtime.getAllModels === "function") {
+      for (const provider of this.builtinIds) {
+        let list: readonly any[] = [];
+        try {
+          list = this.runtime.getAllModels(provider);
+        } catch {
+          // Provider may not have models registered
+        }
+        for (const m of list) {
+          const type = m?.type;
+          if (type === "classifier" || type === "image") nonChat.add(String(m.id));
+          else if (type === undefined || type === "chat") chat.add(String(m.id));
+        }
+      }
+    }
+    this.cachedKinds = { chat, nonChat };
+    return this.cachedKinds;
+  }
+
   /** Provider ids pi ships before any projection (the built-in set). */
   getBuiltinIds(): ReadonlySet<string> {
     return this.builtinIds;
@@ -297,6 +325,7 @@ export class InternalRegistry implements PackageProviderRegistry {
   reconcilePackages(): void {
     this.cachedModels = null;
     this.cachedAllModels = null;
+    this.cachedKinds = null;
     this.getAllModels();
   }
 
@@ -376,6 +405,7 @@ export class InternalRegistry implements PackageProviderRegistry {
   async refresh(): Promise<void> {
     this.cachedModels = null;
     this.cachedAllModels = null;
+    this.cachedKinds = null;
     await this.loadBlocks();
     await this.discover();
     // Re-project eagerly so a removed custom provider / field leaves the
@@ -393,6 +423,7 @@ export class InternalRegistry implements PackageProviderRegistry {
     this.blocks = {};
     this.cachedModels = null;
     this.cachedAllModels = null;
+    this.cachedKinds = null;
     if (!this.deps.readBlocks) return;
     let raw: Record<string, ProviderBlock>;
     try {
@@ -517,6 +548,7 @@ export class InternalRegistry implements PackageProviderRegistry {
     }
     this.cachedModels = null;
     this.cachedAllModels = null;
+    this.cachedKinds = null;
   }
 
   /** All models regardless of auth state (diagnostics). */

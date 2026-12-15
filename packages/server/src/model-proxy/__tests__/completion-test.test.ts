@@ -102,7 +102,10 @@ let missingOAuth: string[];
 const fakeRuntime = () => ({
   getProviders: () => Object.keys(catalogue).map((id) => ({ id })),
   getModels: (provider?: string) => (provider ? (catalogue[provider] ?? []) : Object.values(catalogue).flat()),
+  getAllModels: (provider?: string) => (provider ? (kindsCatalogue[provider] ?? catalogue[provider] ?? []) : []),
 });
+/** Extra typed catalogue entries (classifier/image) the registry reads through getAllModels. */
+let kindsCatalogue: Record<string, any[]> = {};
 const fakeAuthStorage: any = {
   getApiKeyAndHeaders: async () => ({ apiKey: "x", headers: {} }),
   getMissingOAuthProviders: () => missingOAuth,
@@ -490,6 +493,88 @@ describe("model selection (E9)", () => {
     state.rows = [envRow("openai", { envVar: "OPENAI_API_KEY" })];
     state.env = { OPENAI_API_KEY: "sk-env-1" };
     expect((await run("auth", "openai")).model).toBe("gpt-4o-mini");
+  });
+});
+
+describe("decision and image models on custom endpoints", () => {
+  beforeEach(() => {
+    kindsCatalogue = {
+      openrouter: [
+        model("openrouter", "glm-5.3"),
+        model("openrouter", "typesafe/jev-1.13", { type: "classifier" }),
+        model("openrouter", "jev-1.13", { type: "classifier" }),
+        model("openrouter", "jev-1.13-free", { type: "classifier" }),
+        model("openrouter", "flux-3-image", { type: "image" }),
+        model("openrouter", "gpt-5.4-image-2", { type: "image" }),
+        model("openrouter", "google/gemini-3-pro-image", { type: "chat" }),
+        model("openrouter", "google/gemini-3-pro-image", { type: "image" }),
+        model("openrouter", "gemini-3-pro-image", { type: "image" }),
+        model("openrouter", "glm-5.3"),
+      ],
+    };
+    catalogue.openrouter = kindsCatalogue.openrouter;
+  });
+  afterEach(() => {
+    kindsCatalogue = {};
+    delete catalogue.openrouter;
+  });
+
+  async function mk(name: string, ids: string[], extra: Record<string, unknown> = {}) {
+    addCustom(name, `https://${name}.example/v1`, ids, extra);
+    await rebuild();
+    registry = new (registry.constructor as any)(fakeRuntime(), fakeAuthStorage, (registry as any).deps);
+    await registry.discover();
+    ct._setCompletionDepsForTests({ getRegistry: async () => registry });
+  }
+
+  it("E1: auto pick skips a decision model", async () => {
+    await mk("proxy", ["openrouter/typesafe/jev-1.13", "glm/glm-5.3"]);
+    const a = await run("custom", "proxy");
+    expect(a.model).toBe("glm/glm-5.3");
+    expect(streamFn).toHaveBeenCalledTimes(1);
+  });
+
+  it("E2/E11: picker omits decision models", async () => {
+    await mk("proxy", ["openrouter/typesafe/jev-1.13", "oc/jev-1.13-free", "glm/glm-5.3"]);
+    const p = await ct.listTestModels("custom", "proxy");
+    expect(p.models).toEqual(["glm/glm-5.3"]);
+    expect(p.auto?.model).toBe("glm/glm-5.3");
+  });
+
+  it("E3: a model the catalogue knows as chat and image stays listed", async () => {
+    await mk("proxy", ["openrouter/google/gemini-3-pro-image"]);
+    expect((await ct.listTestModels("custom", "proxy")).models).toEqual(["openrouter/google/gemini-3-pro-image"]);
+  });
+
+  it("E6: naming a decision model is a 400 with no call", async () => {
+    await mk("proxy", ["openrouter/typesafe/jev-1.13", "glm/glm-5.3"]);
+    await expect(run("custom", "proxy", "openrouter/typesafe/jev-1.13")).rejects.toMatchObject({ status: 400 });
+    expect(streamFn).not.toHaveBeenCalled();
+  });
+
+  it("E7/E8: only decision/image models answers not-testable, even with an explicit model", async () => {
+    await mk("judge", ["typesafe/jev-1.13", "cloudflare/clef"]);
+    kindsCatalogue.openrouter.push(model("openrouter", "clef", { type: "image" }));
+    registry = new (registry.constructor as any)(fakeRuntime(), fakeAuthStorage, (registry as any).deps);
+    await registry.discover();
+    ct._setCompletionDepsForTests({ getRegistry: async () => registry });
+    for (const m of [undefined, "typesafe/jev-1.13"]) {
+      const a = await run("custom", "judge", m);
+      expect(a).toMatchObject({ ok: false, outcome: "not-testable" });
+      expect(a.message ?? a.reason ?? JSON.stringify(a)).toMatch(/Decision and image models/);
+    }
+    expect(streamFn).not.toHaveBeenCalled();
+  });
+
+  it("E9: only image models answers not-testable", async () => {
+    await mk("painter", ["flux-3-image", "gpt-5.4-image-2"]);
+    expect(await run("custom", "painter")).toMatchObject({ ok: false, outcome: "not-testable" });
+    expect(streamFn).not.toHaveBeenCalled();
+  });
+
+  it("E10: only an embedding model stays not-usable", async () => {
+    await mk("emb2", ["text-embedding-3-small"]);
+    expect(await run("custom", "emb2")).toMatchObject({ outcome: "not-usable" });
   });
 });
 
@@ -1048,6 +1133,7 @@ describe("runtime readiness", () => {
       getAllAnnotated: () => registry.getAllAnnotated().map((a) => (loaded ? a : { ...a, excludedReason: "no-credential" as const })),
       getMissingOAuthProviders: () => registry.getMissingOAuthProviders(),
       getBuiltinIds: () => registry.getBuiltinIds(),
+      getCatalogueModelKinds: () => registry.getCatalogueModelKinds(),
     };
     ct._setCompletionDepsForTests({ getRegistry: async () => stale as never });
     const refresh = deferred();
