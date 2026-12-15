@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { afterEach, describe, it, expect, beforeEach, vi } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 import { useInstallPrompt } from "../useInstallPrompt.js";
 
@@ -107,5 +107,45 @@ describe("useInstallPrompt", () => {
     const { result } = renderHook(() => useInstallPrompt());
     expect(result.current.isIOS).toBe(false);
     expect(result.current.isInstalled).toBe(true);
+  });
+
+  // See change: add-client-environment-detection (test-plan #E10): installed = detectShell().shell === "pwa".
+  describe("shared shell detection (test-plan #E10)", () => {
+    const IOS = "Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15";
+    const DESKTOP = "Mozilla/5.0 (X11; Linux x86_64) Chrome/120.0.0.0";
+    const setUa = (ua: string) => Object.defineProperty(navigator, "userAgent", { value: ua, configurable: true });
+    const onlyMode = (mode: string | null) =>
+      vi.spyOn(window, "matchMedia").mockImplementation((q: string) => ({ matches: mode !== null && q === `(display-mode: ${mode})` }) as MediaQueryList);
+    const setStandalone = (v: boolean | undefined) => Object.defineProperty(navigator, "standalone", { value: v, configurable: true });
+    afterEach(() => setStandalone(undefined));
+
+    it("(a) window-controls-overlay is installed", () => {
+      setUa(DESKTOP);
+      onlyMode("window-controls-overlay");
+      const { result } = renderHook(() => useInstallPrompt());
+      expect(result.current.isInstalled).toBe(true);
+    });
+    it("(b) iOS home-screen app via navigator.standalone is installed, not offered the iOS hint", () => {
+      setUa(IOS);
+      onlyMode(null);
+      setStandalone(true);
+      const { result } = renderHook(() => useInstallPrompt());
+      expect(result.current.isInstalled).toBe(true);
+      expect(result.current.isIOS).toBe(false);
+    });
+    it("(c) iOS Safari tab is not installed and is iOS", () => {
+      setUa(IOS);
+      onlyMode(null);
+      const { result } = renderHook(() => useInstallPrompt());
+      expect(result.current.isInstalled).toBe(false);
+      expect(result.current.isIOS).toBe(true);
+    });
+    it("(d) desktop tab is neither", () => {
+      setUa(DESKTOP);
+      onlyMode(null);
+      const { result } = renderHook(() => useInstallPrompt());
+      expect(result.current.isInstalled).toBe(false);
+      expect(result.current.isIOS).toBe(false);
+    });
   });
 });

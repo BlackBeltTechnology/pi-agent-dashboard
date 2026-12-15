@@ -233,12 +233,29 @@ The Appearance dropdown, the connection menu and the filter funnel SHALL each mo
 - **THEN** the menu SHALL close, keyboard focus SHALL be on the connection chip, and the browser install prompt SHALL be requested
 
 ### Requirement: Connection chip surfaces state that needs attention
-The connection chip SHALL lead with a server-kind glyph: a laptop when the current server is the local dashboard (the dashboard's "Local" entry, or a loopback current host) and a networked server otherwise. An `aria-hidden` status dot coloured by connection state SHALL sit on the glyph as a corner badge. When disconnected, the glyph SHALL switch to its crossed-out ("off") form in the red on-surface text colour, a shape cue at every header width, and the badge SHALL NOT cover the glyph's slash; with the sidebar header at least 480 px wide the chip SHALL also show the text "Offline". Below a 400 px header the chip SHALL show no server name and no chevron and SHALL be at least 32 px wide and tall; at 400 px and wider it SHALL show the server name and a chevron. It SHALL show a distinct-shape glyph per remote-access attention state (internet, partial, failed) and a count badge when devices await pairing approval. Its accessible name SHALL state server, connection and remote-access state.
+The connection chip SHALL lead with a server-kind glyph: a laptop when `useClientEnvironment()` reports `serverLocality: "same-host"` for the current server, and a networked server for `other-host` and for `unknown` (the less-privileged variant, shown until the locality verdict arrives). When the current entry is the seeded local entry, the chip's visible name SHALL be "Local" only while the verdict is `same-host` and the current host otherwise; any other entry keeps its name (saved label or host). An `aria-hidden` status dot coloured by connection state SHALL sit on the glyph as a corner badge. When disconnected, the glyph SHALL switch to its crossed-out ("off") form in the red on-surface text colour, a shape cue at every header width, and the badge SHALL NOT cover the glyph's slash; with the sidebar header at least 480 px wide the chip SHALL also show the text "Offline". Below a 400 px header the chip SHALL show no server name and no chevron and SHALL be at least 32 px wide and tall; at 400 px and wider it SHALL show the server name and a chevron. It SHALL show a distinct-shape glyph per remote-access attention state (internet, partial, failed) and a count badge when devices await pairing approval. Its accessible name SHALL state server, connection and remote-access state.
 
 #### Scenario: Glyph names the server kind
-- **WHEN** the dashboard is served from `localhost`, then from `127.0.0.1`, then the current server is a remote server
+- **WHEN** the dashboard is served from `localhost`, then from `127.0.0.1`, each with verdict `same-host`, then the current server is a remote server with verdict `other-host`
 - **THEN** the chip's leading glyph SHALL be the laptop glyph, the laptop glyph, then the networked-server glyph, each with a status-dot badge in the connected colour
 - **AND** on `127.0.0.1` the chip's visible name SHALL be unchanged from today
+
+#### Scenario: Own LAN address shows the laptop
+- **WHEN** a browser opens the dashboard by this machine's own LAN address and the server reports `clientLocality.sameHost: true`
+- **THEN** the chip's leading glyph SHALL be the laptop glyph
+
+#### Scenario: Container behind localhost shows the server glyph
+- **WHEN** the page is served from `localhost` but the server reports `clientLocality.sameHost: false` (a Docker port-map peer)
+- **THEN** the chip's leading glyph SHALL be the networked-server glyph and its visible name SHALL be `localhost`, not "Local"
+
+#### Scenario: Unknown locality shows the less-privileged glyph
+- **GIVEN** the page is served from `localhost` (seeded local entry)
+- **WHEN** the chip renders before the locality verdict is known
+- **THEN** its leading glyph SHALL be the networked-server glyph with `localhost` as its name, and it SHALL switch to the laptop glyph and "Local" once the verdict is `same-host`
+
+#### Scenario: Saved label survives
+- **WHEN** the current server is not the seeded local entry, has a saved label, and the verdict is `other-host` or `unknown`
+- **THEN** the chip's visible name SHALL be the saved label
 
 #### Scenario: Disconnected is not colour-only
 - **WHEN** the dashboard loses its server connection

@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
+import { detectShell } from "../lib/environment/detect-shell.js";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<{ outcome: "accepted" | "dismissed" }>;
@@ -15,8 +16,9 @@ export interface InstallPromptState {
   prompt: () => Promise<void>;
 }
 
+/** Installed = any installed display mode or iOS `navigator.standalone` (shared detection). See change: add-client-environment-detection. */
 function detectStandalone(): boolean {
-  return window.matchMedia("(display-mode: standalone)").matches;
+  return detectShell().shell === "pwa";
 }
 
 function detectIOS(): boolean {

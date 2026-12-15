@@ -75,6 +75,12 @@ export interface ShotTarget {
   setup?: Step[];
   /** Required for dialog; runs after setup. */
   openVia?: Step[];
+  /**
+   * Best-effort steps run after a successful record, to undo server state the target created (e.g. close
+   * a dialog that holds a pending server request, so its modal does not cover the boot's later targets).
+   * A failing cleanup never fails the target. See change: add-client-environment-detection.
+   */
+  cleanup?: Step[];
   /** Default: both. */
   viewports?: ViewportId[];
   /** Animated walk; `view` targets only. See change: add-public-docs-animated-tutorials. */

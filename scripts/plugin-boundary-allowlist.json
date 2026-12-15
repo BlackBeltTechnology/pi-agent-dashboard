@@ -347,6 +347,13 @@
       "disposition": "fix"
     },
     {
+      "file": "packages/client/src/lib/environment/detect-shell.ts",
+      "literal": "browser",
+      "count": 3,
+      "reason": "\"browser\" is the hosting-shell kind (electron | pwa | browser), not the browser plugin. See change: add-client-environment-detection.",
+      "disposition": "keep"
+    },
+    {
       "file": "packages/client/src/lib/gateway/gateway-setup.ts",
       "literal": "browser-auth",
       "count": 2,

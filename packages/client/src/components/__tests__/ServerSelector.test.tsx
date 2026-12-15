@@ -3,6 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { listKnownServers, probeKnownServer } from "../../lib/api/known-servers-api.js";
 import { ServerSelector } from "../connectivity/ServerSelector.js";
 
+// The own-server locality read belongs to the shared environment module (not a probe of this menu).
+// See change: add-client-environment-detection.
+vi.mock("../../lib/environment/useClientEnvironment.js", () => ({
+  useClientEnvironment: () => ({ shell: "browser", serverLocality: "unknown", localityBasis: "none" }),
+}));
 vi.mock("../../lib/api/known-servers-api.js", () => ({
   listKnownServers: vi.fn(async () => [
     { host: "my-pc", port: 8000, label: "my-pc" },

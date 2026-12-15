@@ -20,7 +20,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.js";
 import { contrastFailures, contrastRatio, elementColors, measureText, nonTextFailures, ownBackground, resolveColor, setThemeMode, sizeFailures } from "./helpers/computed-contrast.js";
 import { HEADER_ICON_BUTTON_IDS } from "./helpers/header.js";
-import { gotoDashboard, openAppearance, openConnectionMenu } from "./helpers/index.js";
+import { gotoDashboard, openAppearance, openConnectionMenu, stubClientLocality } from "./helpers/index.js";
 import { DASHBOARD_PORT } from "./lifecycle.js";
 
 const WIDTH_KEY = "dashboard:sidebar-width";
@@ -74,6 +74,9 @@ const LONG_NAME_ORIGIN = `http://${LONG_NAME_HOST}:${DASHBOARD_PORT}/`;
 
 /** Common state: connected, update available, no question, no waiting device, "Local" server (or a long label with `longName`). */
 async function installCommonState(page: Page, opts: { updates?: number; longName?: boolean } = {}): Promise<void> {
+  // The harness is a port-mapped container (server-reported other-host); these fit cases assume the
+  // local dashboard's 5-character "Local" chip. See change: add-client-environment-detection.
+  await stubClientLocality(page, { sameHost: true, basis: "loopback-peer" });
   await page.route("**/api/pi-core/versions*", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, data: { updatesAvailable: opts.updates ?? 3 } }) }),
   );

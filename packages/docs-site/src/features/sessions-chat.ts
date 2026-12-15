@@ -88,6 +88,8 @@ export const FEATURES: FeatureNode[] = [
           { waitFor: { testid: "pipeline-trust-dialog" } },
           { settle: 600 },
         ],
+        // Deny the request: left pending, its modal would cover every later target of this boot.
+        cleanup: [{ click: { testid: "pipeline-trust-deny" } }, { settle: 300 }],
         viewports: ["desktop"], covers: ["dialog:PipelineTrustDialog"],
       },
     ],

@@ -207,6 +207,7 @@ function checkDrift(t: ShotTarget, ctx: Pick<ValidateContext, "sourceIds" | "pre
   checkPlace(t, "ready", locTokens(t.ready), ids, errors);
   checkPlace(t, "setup", stepsTokens(t.setup), ids, errors);
   checkPlace(t, "openVia", stepsTokens(t.openVia), ids, errors);
+  checkPlace(t, "cleanup", stepsTokens(t.cleanup), ids, errors);
   checkPlace(t, "still.crop", t.still?.crop ? locTokens(t.still.crop) : [], ids, errors);
   (t.walk?.steps ?? []).forEach((s, i) => {
     checkPlace(t, `walk step ${i + 1}`, [...locTokens(s.target), ...stepsTokens(s.do)], ids, errors);

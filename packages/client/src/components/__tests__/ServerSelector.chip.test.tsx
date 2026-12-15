@@ -9,6 +9,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { listKnownServers } from "../../lib/api/known-servers-api.js";
 import { type AccessItem, currentServerKind, ServerSelector } from "../connectivity/ServerSelector.js";
 
+// The chip's server kind follows the locality verdict (see change: add-client-environment-detection).
+const env = vi.hoisted(() => ({ serverLocality: "same-host" as "same-host" | "other-host" | "unknown" }));
+vi.mock("../../lib/environment/useClientEnvironment.js", () => ({
+  useClientEnvironment: () => ({ shell: "browser", serverLocality: env.serverLocality, localityBasis: "server-peer" }),
+}));
+
 vi.mock("../../lib/api/known-servers-api.js", () => ({
   listKnownServers: vi.fn(async () => []),
   probeKnownServer: vi.fn(async () => null),
@@ -16,6 +22,7 @@ vi.mock("../../lib/api/known-servers-api.js", () => ({
 }));
 
 beforeEach(() => {
+  env.serverLocality = "same-host";
   (globalThis as any).fetch = vi.fn(() => Promise.resolve({ ok: true, json: async () => ({ ok: true }) } as Response));
 });
 afterEach(() => {
@@ -102,25 +109,21 @@ describe("connection chip", () => {
     expect(chip().getAttribute("aria-label")).toContain(label);
   });
 
-  it("E9: currentServerKind decision table", () => {
-    expect(currentServerKind({ isLocal: true }, "anything")).toBe("local");
-    expect(currentServerKind({ isLocal: false }, "my-pc")).toBe("remote");
-    // `buildServerEntries` appends a bracketed `[::1]` current host as isLocal:false; the loopback host still wins.
-    expect(currentServerKind({ isLocal: false }, "[::1]")).toBe("local");
-    expect(currentServerKind(undefined, "127.0.0.1")).toBe("local");
-    expect(currentServerKind(undefined, "[::1]")).toBe("local");
-    expect(currentServerKind(undefined, "192.168.1.5")).toBe("remote");
-    expect(currentServerKind(undefined, "localhost")).toBe("local");
+  it("E9: currentServerKind decision table — the locality verdict, unknown is the less-privileged remote", () => {
+    expect(currentServerKind("same-host")).toBe("local");
+    expect(currentServerKind("other-host")).toBe("remote");
+    expect(currentServerKind("unknown")).toBe("remote");
   });
 
   it("E10: glyph names the server kind and the offline state; the dot badge is aria-hidden", () => {
     const cases = [
-      { host: "localhost", connected: true, kind: "local", d: mdiLaptop },
-      { host: "my-pc", connected: true, kind: "remote", d: mdiServerNetwork },
-      { host: "localhost", connected: false, kind: "local", d: mdiLaptopOff },
-      { host: "my-pc", connected: false, kind: "remote", d: mdiServerNetworkOff },
+      { host: "localhost", locality: "same-host", connected: true, kind: "local", d: mdiLaptop },
+      { host: "my-pc", locality: "other-host", connected: true, kind: "remote", d: mdiServerNetwork },
+      { host: "localhost", locality: "same-host", connected: false, kind: "local", d: mdiLaptopOff },
+      { host: "my-pc", locality: "other-host", connected: false, kind: "remote", d: mdiServerNetworkOff },
     ] as const;
     for (const c of cases) {
+      env.serverLocality = c.locality;
       const { unmount } = render(<ServerSelector currentHost={c.host} currentPort={8000} connected={c.connected} onSwitch={() => {}} />);
       const glyph = screen.getByTestId("connection-chip-glyph");
       expect(glyph.getAttribute("data-kind")).toBe(c.kind);
@@ -144,10 +147,33 @@ describe("connection chip", () => {
   });
 
   it("X2: an unresolved non-loopback current host renders as remote with its address", () => {
+    env.serverLocality = "other-host";
     render(<ServerSelector currentHost="10.0.0.9" currentPort={8000} connected onSwitch={() => {}} />);
     expect(screen.getByTestId("connection-chip-glyph").getAttribute("data-kind")).toBe("remote");
     expect(within(chip()).getByText("10.0.0.9")).toBeTruthy();
   });
+});
+
+describe("connection chip follows the locality verdict (test-plan #E12)", () => {
+  const rows: Array<[string, string | null, "same-host" | "other-host" | "unknown", "local" | "remote", string]> = [
+    ["localhost", null, "same-host", "local", "Local"],
+    ["localhost", null, "other-host", "remote", "localhost"],
+    ["localhost", null, "unknown", "remote", "localhost"],
+    ["192.168.1.5", null, "same-host", "local", "192.168.1.5"],
+    ["home-imac.local", "Studio", "other-host", "remote", "Studio"],
+    ["home-imac.local", "Studio", "unknown", "remote", "Studio"],
+    ["127.0.0.1", null, "same-host", "local", "127.0.0.1"],
+  ];
+  for (const [host, label, locality, kind, name] of rows) {
+    it(`${host}${label ? ` (${label})` : ""} + ${locality} → ${kind} "${name}"`, async () => {
+      env.serverLocality = locality;
+      vi.mocked(listKnownServers).mockResolvedValue((label ? [known(host, label)] : []) as never);
+      render(<ServerSelector currentHost={host} currentPort={8000} connected onSwitch={() => {}} />);
+      await act(async () => {});
+      expect(screen.getByTestId("connection-chip-glyph").getAttribute("data-kind")).toBe(kind);
+      expect(within(chip()).getByText(name)).toBeTruthy();
+    });
+  }
 });
 
 describe("Access group", () => {

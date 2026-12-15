@@ -30,6 +30,7 @@ Rendered end-user guide: https://pi-dashboard.dev/docs/ (source `packages/docs-s
 - Group sessions by project folder; pin folders, build workspaces, drag to reorder
 - 4 themes, light/dark, MDI icons
 - Mobile-friendly: swipe drawer, touch targets, install as a PWA
+- Installed app (PWA, iPhone/iPad home screen) hides the install banner and the "plugins were updated, Refresh" message
 - English + Simplified Chinese UI
 
 ## Built-in editor, files, terminal
@@ -86,6 +87,7 @@ Rendered end-user guide: https://pi-dashboard.dev/docs/ (source `packages/docs-s
 ## Access from anywhere
 
 - Discover dashboards on your network automatically (mDNS), switch servers from the header
+- Header server icon shows where the dashboard runs: laptop = this computer (also when opened by its own network address), server icon = elsewhere (incl. a bridge-networked Docker container behind localhost)
 - Share securely over the internet with a zrok tunnel + QR code
 - Remote access dialog (toolbar): status landing for This computer, Devices on my network, Internet; four task wizards (Share over the internet, Let a phone or laptop in, Allow devices on my network, Connect to another machine) skip already-set steps
 - Connect to another machine from the Remote access dialog

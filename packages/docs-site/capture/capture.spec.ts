@@ -183,7 +183,10 @@ function driver(page: Page, scrub: ScrubContext, fixtureIds: string[], safeCanva
       return locate(page, loc).waitFor({ state: "visible", timeout });
     },
     isVisible: (loc) => locate(page, loc).isVisible().catch(() => false),
-    click: (loc) => locate(page, loc).click({ timeout: 8_000 }),
+    click: (loc) => {
+      trace(`click ${JSON.stringify(loc)}`);
+      return locate(page, loc).click({ timeout: 8_000 });
+    },
     fill: (loc, text) => locate(page, loc).fill(text, { timeout: 8_000 }),
     type: async (loc, text) => {
       await locate(page, loc).click({ timeout: 8_000 });

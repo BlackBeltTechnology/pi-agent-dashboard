@@ -78,6 +78,10 @@ const CENSUS: Record<string, string[]> = {
     "Dismiss button hides the banner and records sessionStorage",
     "does not render when dismissed in sessionStorage",
     "renders nothing when /api/health response is malformed",
+    // Added by change: add-client-environment-detection (test-plan #E13): an installed PWA ignores staleness.
+    "standalone PWA: no banner despite a hash mismatch",
+    "iOS home-screen app: no banner despite a hash mismatch",
+    "browser tab: banner still shown on a hash mismatch",
   ],
   "components/__tests__/UnifiedPackagesSection.auto-check.test.tsx": [
     "fires /api/packages/check-updates once after installed list loads",
