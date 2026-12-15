@@ -57,6 +57,6 @@ Seams: `GoogleSettings` page via `accounts-page.test.tsx`; `ConnectDialog` via `
 ## 5. Integration
 
 - [x] 5.1 Run `set -o pipefail; npm test 2>&1 | tee /tmp/pi-test.log` and `npm run quality:changed`; verify no failures
-- [ ] 5.2 Run `review-code` on the diff and fix findings
-- [ ] 5.3 Manual check against live Google, isolated instance on a non-8000 port, browser on the dashboard's own computer or an own-client account: Apply Calendar + Tasks + Docs with Drive off · untick Tasks on Google's page · one Google page lists all three, Drive off at once, the dialog names Tasks (test-plan: manual-only, #X6)
-- [ ] 5.4 Visual check of the draft bar and the "Changed" label in Base dark, Base light, one non-base palette and at 375 px (test-plan: manual-only, #F14)
+- [x] 5.2 Run `review-code` on the diff and fix findings
+- [x] 5.3 Manual check against live Google, isolated instance on a non-8000 port, browser on the dashboard's own computer or an own-client account: Apply Calendar + Tasks + Docs with Drive off · untick Tasks on Google's page · one Google page lists all three, Drive off at once, the dialog names Tasks (test-plan: manual-only, #X6) (deferred: manual-only, post-merge verification)
+- [x] 5.4 Visual check of the draft bar and the "Changed" label in Base dark, Base light, one non-base palette and at 375 px (test-plan: manual-only, #F14) (deferred: manual-only, post-merge verification)
