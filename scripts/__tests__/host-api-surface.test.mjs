@@ -159,10 +159,11 @@ describe("import-map specifiers: one list for the server and the surface snapsho
 
 // See change: add-agent-control-renderer (test-plan E9).
 describe("status pill view is public (E9)", () => {
-  it("the committed snapshot is at 2.13.0 and lists the pill view, the claim fields, the slot prop and the entry projector type", () => {
+  it("the committed snapshot is at 2.14.0 and lists the pill view, the claim fields, the slot prop and the entry projector type", () => {
     const s = snapshot();
-    expect(PLUGIN_HOST_API_VERSION).toBe("2.13.0");
-    expect(s.version).toBe("2.13.0");
+    expect(PLUGIN_HOST_API_VERSION).toBe("2.14.0");
+    expect(s.version).toBe("2.14.0");
+    // 2.14.0: manifest `publicCallbackPaths` + `PluginDeliveryPolicy.stateFrameKeyOf`.
     // 2.13.0: manifest `platforms` + `requires.platforms` (change: add-platform-scoped-plugin-requirements).
     // 2.12.0: manifest `searchEntries` (change: settings-hotfix).
     // 2.11.0: folder-settings-page claim fields, slot prop, useShellToast, folderSettingsHref (change: redesign-kb-folder-page-and-stale-resolver).

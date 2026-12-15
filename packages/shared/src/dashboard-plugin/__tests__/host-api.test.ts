@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { isValidHostApiRange, PLUGIN_HOST_API_VERSION, satisfiesHostApi, satisfiesHostApiRange } from "../host-api.js";
 
 describe("PLUGIN_HOST_API_VERSION", () => {
-  it("is the current 2.13.0 contract", () => {
+  it("is the current 2.14.0 contract", () => {
     // 1.4.0: tool-renderer claim gains rowStatus / stop / stopLabel (change: subagent-queue-visibility).
     // 1.5.0: manifest field `replayEntryTypes` (change: update-flows-plugin).
     // 2.0.0: `useSessionSubagents` / `SubagentStateSnapshot` removed, `useSessionPluginState` and
@@ -28,7 +28,8 @@ describe("PLUGIN_HOST_API_VERSION", () => {
     //         (change: redesign-kb-folder-page-and-stale-resolver).
     // 2.12.0: manifest `searchEntries` (Settings search entries; change: settings-hotfix).
     // 2.13.0: manifest `platforms` + `requires.platforms` (change: add-platform-scoped-plugin-requirements).
-    expect(PLUGIN_HOST_API_VERSION).toBe("2.13.0");
+    // 2.14.0: manifest `publicCallbackPaths` + `PluginDeliveryPolicy.stateFrameKeyOf`.
+    expect(PLUGIN_HOST_API_VERSION).toBe("2.14.0");
   });
 });
 
@@ -92,7 +93,8 @@ describe("satisfiesHostApi", () => {
     expect(satisfiesHostApi("^2.11.0")).toBe(true);
     expect(satisfiesHostApi("^2.12.0")).toBe(true);
     expect(satisfiesHostApi("^2.13.0")).toBe(true);
-    expect(satisfiesHostApi("^2.14.0")).toBe(false);
+    expect(satisfiesHostApi("^2.14.0")).toBe(true);
+    expect(satisfiesHostApi("^2.15.0")).toBe(false);
     expect(satisfiesHostApi("^3.0.0")).toBe(false);
   });
 });

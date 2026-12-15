@@ -260,7 +260,7 @@ export async function registerPlugin(ctx: ServerPluginContext): Promise<void> {
   // broadcasts CAN be emitted via `publishSessionFlowActions(sessionId)`
   // when something triggers a state change. End-to-end coherence will
   // become observable once the event-subscription hookup lands.
-  ctx.registerDeliveryPolicy({
+  ctx.registerDeliveryPolicy?.({
     stateFrameKeyOf: (msg) =>
       msg.type === "flows_open"
         ? `flows_open:${String(msg.sessionId)}:${String(msg.requestId)}`

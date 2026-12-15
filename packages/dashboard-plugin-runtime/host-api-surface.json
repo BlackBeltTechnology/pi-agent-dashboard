@@ -1,5 +1,5 @@
 {
-  "version": "2.13.0",
+  "version": "2.14.0",
   "publicExports": [
     "AutomationActionEditorSlot",
     "ComposerContextGroup",
@@ -306,6 +306,7 @@
     "platforms": "?\"darwin\" | \"linux\" | \"win32\"[] | undefined",
     "priority": "?number | undefined",
     "projectTypes": "?undefined | { markers: string[]; type: string }[]",
+    "publicCallbackPaths": "?string[] | undefined",
     "replayEntryTypes": "?string[] | undefined",
     "requires": "?undefined | { binaries?: string[] | undefined; paths?: string[] | undefined; piExtensions?: string[] | undefined; piExtensionVersions?: Record<string, string> | undefined; platforms?: Partial<Record<PluginPlatform, PlatformRequirements>> | undefined; services?: string[] | undefined }",
     "routeTiers": "?undefined | { method: string; path: string; tier: \"control\" | \"observe\" | \"operate\" }[]",

@@ -38,8 +38,8 @@ describe("evaluateHostApi — decision table", () => {
   });
 
   it("a range that is newer than the host by a minor is incompatible", () => {
-    // One minor newer than host 2.13.0 (2.13.0: manifest `platforms` + `requires.platforms`, add-platform-scoped-plugin-requirements; 2.12.0: manifest `searchEntries`, settings-hotfix; 2.11.0: `folder-settings-page` slot + kit parts, redesign-kb-folder-page-and-stale-resolver; 2.10.0: settings-section `placement`, settings-plugin-page-placement-seam; earlier history: 2.1.0 (add-provider-env-config: `ui:path-picker` mode/accept; adopt-flow-parent-mailbox: `ui:agent-card` accent). Then 2.2.0: add-agent-control-renderer; 2.3.0: externalize-flows-and-subagents tool-renderer claim fields; 2.4.0: manifest `eventGroups`; 2.5.0: host-state UI primitives; 2.6.0: plugin-utilities CSS layer; 2.7.0: manifest routeTiers/mcpDenylist/cardSections/toolCallCategories; 2.8.0: manifest mcpTools).
-    expect(evaluateHostApi({ ...base, source: "installed", range: "^2.14.0" }).status?.compatible).toBe(false);
+    // One minor newer than host 2.14.0 (2.14.0: manifest `publicCallbackPaths` + `PluginDeliveryPolicy.stateFrameKeyOf`; 2.13.0: manifest `platforms` + `requires.platforms`, add-platform-scoped-plugin-requirements; 2.12.0: manifest `searchEntries`, settings-hotfix; 2.11.0: `folder-settings-page` slot + kit parts, redesign-kb-folder-page-and-stale-resolver; 2.10.0: settings-section `placement`, settings-plugin-page-placement-seam; earlier history: 2.1.0 (add-provider-env-config: `ui:path-picker` mode/accept; adopt-flow-parent-mailbox: `ui:agent-card` accent). Then 2.2.0: add-agent-control-renderer; 2.3.0: externalize-flows-and-subagents tool-renderer claim fields; 2.4.0: manifest `eventGroups`; 2.5.0: host-state UI primitives; 2.6.0: plugin-utilities CSS layer; 2.7.0: manifest routeTiers/mcpDenylist/cardSections/toolCallCategories; 2.8.0: manifest mcpTools).
+    expect(evaluateHostApi({ ...base, source: "installed", range: "^2.15.0" }).status?.compatible).toBe(false);
   });
 
   it("workspace / bundled with an unsatisfied range: warn, never refuse", () => {
@@ -201,8 +201,8 @@ describe("host API surface manifest (2.11.0 additions)", () => {
   };
 
   it("bumps the minor version, in step with PLUGIN_HOST_API_VERSION", () => {
-    // 2.13.0 (add-platform-scoped-plugin-requirements: manifest `platforms`) builds on 2.12.0 (`searchEntries`) and these 2.11.0 additions.
-    expect(snapshot.version).toBe("2.13.0");
+    // 2.14.0 (manifest `publicCallbackPaths` + `PluginDeliveryPolicy.stateFrameKeyOf`) builds on 2.13.0 (`platforms`) and 2.12.0 (`searchEntries`).
+    expect(snapshot.version).toBe("2.14.0");
     expect(PLUGIN_HOST_API_VERSION).toBe(snapshot.version);
   });
 
