@@ -218,8 +218,9 @@ export function RecommendedExtensions({
   if (recommended.length === 0) return null;
 
   // An on-disk-but-inactive global entry has no installed row, so it keeps its Activate row.
+  // A row with a queue state (running / done / error) stays until the sticky state clears, so the install finishes visibly.
   const rows = hideGlobalInstalled
-    ? recommended.filter((e) => !(e.installed.scope === "global" && (e.activeInPi || isHubOff(e))))
+    ? recommended.filter((e) => ops.statusFor(e.source) !== "idle" || !(e.installed.scope === "global" && (e.activeInPi || isHubOff(e))))
     : recommended;
   const compact = rows.length > limit;
   const visible = compact && !showAll ? rows.slice(0, limit) : rows;

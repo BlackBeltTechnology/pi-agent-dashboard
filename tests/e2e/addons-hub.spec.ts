@@ -45,19 +45,13 @@ test.describe("Add-ons hub", () => {
     await expect(page.getByText("index.ts", { exact: true })).toHaveCount(0);
   });
 
-  test("explainer is closed on first load, stays open after opening + reload; no recommended entry is both row and card", async ({ page }) => {
+  test("the explainer is retired (kind chips carry the glossary); no recommended entry is both row and card", async ({ page }) => {
     await gotoDashboard(page);
     await page.goto("/settings/add-ons");
-    const toggle = page.getByTestId("addons-explainer-toggle");
-    await expect(toggle).toHaveAttribute("aria-expanded", "false", { timeout: 30_000 });
+    // See change: rework-addons-browse-tab — no standalone explainer, no header link.
+    await expect(page.getByTestId("addons-filter")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("addons-explainer-toggle")).toHaveCount(0);
     await expect(page.getByTestId("addons-explainer-link")).toHaveCount(0);
-    await toggle.click();
-    await expect(toggle).toHaveAttribute("aria-expanded", "true");
-
-    await page.reload();
-    await expect(page.getByTestId("addons-explainer-toggle")).toHaveAttribute("aria-expanded", "true", { timeout: 30_000 });
-    await page.getByTestId("addons-explainer-toggle").click();
-    await expect(page.getByTestId("addons-explainer-toggle")).toHaveAttribute("aria-expanded", "false");
 
     // Recommended once: an entry with an installed row has no card in the Discover tab.
     await page.getByTestId("addons-tab-installed").waitFor({ state: "visible", timeout: 30_000 });
@@ -284,7 +278,7 @@ test.describe("Add-ons hub", () => {
     await page.getByTestId("rec-show-all").click();
     const search = page.getByTestId("package-search-input");
     await expect(search).toBeVisible();
-    await page.getByTestId("settingsContent").evaluate((el) => {
+    await page.getByTestId("settings-content").evaluate((el) => {
       for (let n: HTMLElement | null = el as HTMLElement; n; n = n.parentElement) {
         if (n.scrollHeight > n.clientHeight + 50) n.scrollTop = n.scrollHeight;
       }
@@ -301,15 +295,25 @@ test.describe("Add-ons hub", () => {
     test.setTimeout(300_000);
     const seen: Array<{ status: string }> = [];
     let sessionId: string | undefined;
+    // Live `command_feedback` frames can be wrapped (batches), so walk each frame like terminal-reload-inprocess.spec.ts.
+    type Frame = { type?: string; sessionId?: string; event?: { eventType?: string; data?: { command?: string; status?: string } } };
+    const visit = (node: unknown): void => {
+      if (!node || typeof node !== "object") return;
+      if (!Array.isArray(node)) {
+        const f = node as Frame;
+        const d = f.event?.data;
+        if (f.type === "event" && f.event?.eventType === "command_feedback" && d?.command === "/reload" && (d.status === "completed" || d.status === "error")) {
+          if (f.sessionId === sessionId) seen.push({ status: d.status });
+          return;
+        }
+      }
+      for (const v of Object.values(node)) visit(v);
+    };
     page.on("websocket", (ws) => {
       ws.on("framereceived", ({ payload }) => {
         if (typeof payload !== "string" || !payload.includes("/reload")) return;
         try {
-          const node = JSON.parse(payload) as { type?: string; sessionId?: string; event?: { eventType?: string; data?: { command?: string; status?: string } } };
-          const d = node.event?.data;
-          if (node.type === "event" && node.event?.eventType === "command_feedback" && d?.command === "/reload" && (d.status === "completed" || d.status === "error") && node.sessionId === sessionId) {
-            seen.push({ status: d.status });
-          }
+          visit(JSON.parse(payload));
         } catch {
           /* non-JSON frame */
         }
@@ -320,7 +324,12 @@ test.describe("Add-ons hub", () => {
     sessionId = (await card.getAttribute("data-session-id")) ?? undefined;
     expect(sessionId).toBeTruthy();
 
-    await page.goto("/settings/add-ons?tab=discover");
+    // Stay on the SPA: a full page load would drop the browser's subscription to the session,
+    // and the live /reload feedback is only sent to subscribers.
+    await card.click();
+    await page.getByTestId("settings-btn").click();
+    await page.getByTestId("nav-add-ons").click();
+    await page.getByTestId("addons-tab-discover").click();
     await page.getByTestId("package-browser").waitFor({ state: "visible", timeout: 30_000 });
     const [first, second] = await firstInstallable(page, 2);
     await page.getByTestId(`rec-install-${first}`).click();

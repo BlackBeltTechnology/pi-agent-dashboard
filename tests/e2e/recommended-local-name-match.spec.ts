@@ -31,6 +31,12 @@ test.describe("recommended extensions — local install matched by package.json 
     if (await packagesNav.isVisible().catch(() => false)) {
       await packagesNav.click();
     }
+
+    // The installed row lives on the Installed tab (the default); the recommended list on Browse.
+    // See change: rework-addons-browse-tab.
+    const row = page.locator("[data-testid^='addon-row-']").filter({ hasText: "image-fit-extension" }).first();
+    await expect(row).toBeVisible({ timeout: 30_000 });
+    await page.getByTestId("addons-tab-discover").click();
     await page.getByTestId("package-browser").waitFor({ state: "visible", timeout: 15_000 });
 
     // The recommended list loads async (server enrich reads the seeded
@@ -43,8 +49,6 @@ test.describe("recommended extensions — local install matched by package.json 
     // card for it any more, in ANY state. The row (a recommended match, so it
     // sits in the Recommended Extensions sub-group) proves the name fallback
     // still resolved the local checkout.
-    const row = page.getByTestId("pkg-row--fixtures-local-pkg-image-fit-extension");
-    await expect(row).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId(`rec-remove-${ENTRY_ID}`)).toHaveCount(0);
 
     // The bug the original change fixed: the entry rendered as Install (treated
