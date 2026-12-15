@@ -21,7 +21,7 @@ export interface BrowseEntry {
 	npm?: NpmPackageResult;
 }
 
-export function recToEntry(rec: EnrichedRecommendedExtension, weekly?: number): BrowseEntry {
+function recToEntry(rec: EnrichedRecommendedExtension, weekly?: number): BrowseEntry {
 	return {
 		source: rec.source,
 		name: rec.displayName,
@@ -32,7 +32,7 @@ export function recToEntry(rec: EnrichedRecommendedExtension, weekly?: number): 
 	};
 }
 
-export function npmToEntry(pkg: NpmPackageResult): BrowseEntry {
+function npmToEntry(pkg: NpmPackageResult): BrowseEntry {
 	return {
 		source: `npm:${pkg.name}`,
 		name: pkg.name,
@@ -53,7 +53,7 @@ const recMatches = (rec: EnrichedRecommendedExtension, q: string) =>
 	[rec.displayName, rec.id, rec.source, rec.description, rec.fallbackDescription].some((s) => s?.toLowerCase().includes(q));
 
 /** The npm name of an `npm:` source (version suffix dropped), else null. */
-export function npmNameOfSource(source: string): string | null {
+function npmNameOfSource(source: string): string | null {
 	if (!source.startsWith("npm:")) return null;
 	const spec = source.slice(4);
 	const at = spec.lastIndexOf("@");

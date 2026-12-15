@@ -1105,7 +1105,7 @@ export function translatePathSource(args: {
   return rel;
 }
 
-export class AlreadyAtDestinationError extends Error {
+class AlreadyAtDestinationError extends Error {
   public source: string;
   public destScope: PackageScope;
 
@@ -1139,7 +1139,7 @@ export class UnsupportedSourceForDestinationError extends Error {
 }
 
 /** @deprecated Never thrown since the queue replaced the busy lock; kept for route/test imports. */
-export class PackageOperationBusyError extends Error {
+class PackageOperationBusyError extends Error {
   constructor() {
     super("A package operation is already in progress");
     this.name = "PackageOperationBusyError";

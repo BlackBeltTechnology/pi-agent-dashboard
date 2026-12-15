@@ -25,7 +25,7 @@ import type { Hold, Resolution } from "./grant-coordinator.js";
  * once the response flushes) and call `onAbort` when the client goes away before
  * the response finished. Returns a cleanup that removes the close listener.
  */
-export function holdTransport(
+function holdTransport(
   request: Pick<FastifyRequest, "raw">,
   reply: Pick<FastifyReply, "raw">,
   onAbort: () => void,

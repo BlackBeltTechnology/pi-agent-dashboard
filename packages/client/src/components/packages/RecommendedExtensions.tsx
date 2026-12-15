@@ -29,7 +29,7 @@ import { InstallAction, type InstallActionState } from "./InstallAction.js";
 import { PartChip } from "./PartChip.js";
 
 /** Rows shown before "Show all N". */
-export const RECOMMENDED_COMPACT_ROWS = 6;
+const RECOMMENDED_COMPACT_ROWS = 6;
 
 type Ops = ReturnType<typeof usePackageOperations>;
 

@@ -31,7 +31,7 @@ export interface DeferredReloaderOptions {
   onGiveUp?: (sessionId: string, reason: "timeout" | "ended") => void;
 }
 
-export interface ScheduleOptions {
+interface ScheduleOptions {
   /** First attempt delay (default `retryMs`). */
   delayMs?: number;
   /** Re-checked at each tick; false drops the attempt silently (superseded). */

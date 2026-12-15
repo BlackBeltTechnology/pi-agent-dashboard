@@ -73,13 +73,13 @@ interface SourceOp {
 }
 
 /** Notice after a drain: counts of sessions reloaded now, after their turn and failed. */
-export interface DrainNotice {
+interface DrainNotice {
   reloaded: number;
   deferred: number;
   failed: number;
 }
 
-export interface QueueView {
+interface QueueView {
   running: PackageQueueJob | null;
   queuedCount: number;
 }
