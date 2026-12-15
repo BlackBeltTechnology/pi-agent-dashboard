@@ -1,3 +1,5 @@
 blocked_by: []
 not_blocked_by: []
-related: []
+related:
+  - change: add-cua-driver-backend
+  - change: add-desktop-intent-router
