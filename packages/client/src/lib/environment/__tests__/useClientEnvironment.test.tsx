@@ -7,7 +7,7 @@ import { act, render, renderHook, waitFor } from "@testing-library/react";
 import { type ReactNode, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiContext } from "../../api/api-context.js";
-import { __resetLocalityStoreForTests, noteConnected } from "../locality-store.js";
+import { __resetLocalityStoreForTests, LOCALITY_READ_TIMEOUT_MS, noteConnected } from "../locality-store.js";
 import { useClientEnvironment } from "../useClientEnvironment.js";
 
 const A = "http://localhost:8000";
@@ -72,13 +72,45 @@ describe("useClientEnvironment", () => {
   it("F3 reconnect keeps the last verdict while re-reading; a failed re-read clears it", async () => {
     const { result } = renderHook(() => useClientEnvironment(), { wrapper: wrapper(A) });
     await act(async () => calls[0].resolve(SAME));
-    act(() => noteConnected()); // first connect after a good read: no extra read
-    expect(calls).toHaveLength(1);
-    act(() => noteConnected()); // a real reconnect
+    act(() => noteConnected()); // every connect re-reads (spec: "repeated on every dashboard WebSocket reconnect")
     expect(calls).toHaveLength(2);
     expect(result.current.serverLocality).toBe("same-host");
     await act(async () => calls[1].reject(new Error("reset")));
     expect(result.current.serverLocality).toBe("unknown");
+  });
+
+  it("F3b a connect during an in-flight read supersedes it; the late answer is ignored", async () => {
+    const { result } = renderHook(() => useClientEnvironment(), { wrapper: wrapper(A) });
+    act(() => noteConnected());
+    expect(calls).toHaveLength(2);
+    await act(async () => calls[1].resolve(SAME));
+    expect(result.current.serverLocality).toBe("same-host");
+    await act(async () => calls[0].resolve({ clientLocality: { sameHost: false } }));
+    expect(result.current.serverLocality).toBe("same-host");
+  });
+
+  it("F3c a stalled read times out to unknown and a later connect re-reads", async () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(() => useClientEnvironment(), { wrapper: wrapper(A) });
+    await act(async () => {
+      vi.advanceTimersByTime(LOCALITY_READ_TIMEOUT_MS + 1);
+    });
+    expect(result.current).toMatchObject({ serverLocality: "unknown", localityBasis: "none" });
+    act(() => noteConnected());
+    expect(calls).toHaveLength(2);
+    await act(async () => calls[1].resolve(SAME));
+    expect(result.current.serverLocality).toBe("same-host");
+  });
+
+  it("X3 only a 200 counts, and a malformed field is a failed read (no old-server fallback)", async () => {
+    const first = renderHook(() => useClientEnvironment(), { wrapper: wrapper(A) });
+    await act(async () => calls[0].resolve({}, 202));
+    expect(first.result.current).toMatchObject({ serverLocality: "unknown", localityBasis: "none" });
+    first.unmount();
+    __resetLocalityStoreForTests();
+    const second = renderHook(() => useClientEnvironment(), { wrapper: wrapper(A) });
+    await act(async () => calls[1].resolve({ clientLocality: { sameHost: "false" } }));
+    expect(second.result.current).toMatchObject({ serverLocality: "unknown", localityBasis: "none" });
   });
 
   it("F4 a server switch resets to unknown, even back to an origin answered before", async () => {

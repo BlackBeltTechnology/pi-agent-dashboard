@@ -2,10 +2,12 @@
  * Module store for the current server's `/api/health` locality read (read via `useSyncExternalStore`).
  * Holds ONE read, for the current origin only:
  * - an origin change resets it to pending and reads again (no reuse of an earlier answer);
- * - `noteConnected()` (App, on every WebSocket connect) re-reads, keeping the last answer meanwhile —
- *   except the first connect after a successful read of this origin (nothing new to learn);
+ * - `noteConnected()` (App, on every WebSocket connect) re-reads, keeping the last answer meanwhile;
+ *   a newer read supersedes an in-flight one (its late answer is ignored);
+ * - only a `200` counts; a present-but-malformed `clientLocality` is a failed read (only an ABSENT
+ *   field means "older server"); a read that does not settle within `LOCALITY_READ_TIMEOUT_MS` fails;
  * - a failure sets `failed` (= unknown) and is never cached;
- * - one in-flight read at a time, shared by every consumer.
+ * - consumers mounting together share the one read of their origin.
  * See change: add-client-environment-detection (design D7).
  */
 import { parseClientLocality } from "@blackbelt-technology/pi-dashboard-shared/client-locality.js";
@@ -16,12 +18,14 @@ interface State {
   read: HealthRead;
 }
 
+/** Deadline for one health read (fetch + body); a stalled read must not pin the last verdict. */
+export const LOCALITY_READ_TIMEOUT_MS = 10_000;
+
 const PENDING: HealthRead = { kind: "pending" };
+const FAILED: HealthRead = { kind: "failed" };
 
 let state: State = { origin: null, read: PENDING };
-let inFlight = false;
 let seq = 0;
-let connectedSinceOrigin = false;
 const listeners = new Set<() => void>();
 
 function set(next: State): void {
@@ -32,19 +36,29 @@ function set(next: State): void {
 async function fetchLocality(origin: string): Promise<HealthRead> {
   try {
     const res = await fetch(`${origin}/api/health`);
-    if (!res.ok) return { kind: "failed" };
-    return { kind: "ok", locality: parseClientLocality(await res.json()) };
+    if (res.status !== 200) return FAILED;
+    const body = (await res.json()) as unknown;
+    const present = typeof body === "object" && body !== null && "clientLocality" in body;
+    const locality = parseClientLocality(body);
+    if (present && !locality) return FAILED;
+    return { kind: "ok", locality };
   } catch {
-    return { kind: "failed" };
+    return FAILED;
   }
+}
+
+function withDeadline(read: Promise<HealthRead>): Promise<HealthRead> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<HealthRead>((resolve) => {
+    timer = setTimeout(() => resolve(FAILED), LOCALITY_READ_TIMEOUT_MS);
+  });
+  return Promise.race([read, deadline]).finally(() => clearTimeout(timer));
 }
 
 function startRead(origin: string): void {
   const mine = ++seq;
-  inFlight = true;
-  void fetchLocality(origin).then((read) => {
+  void withDeadline(fetchLocality(origin)).then((read) => {
     if (mine !== seq) return; // superseded by an origin change or a newer read
-    inFlight = false;
     if (state.origin === origin) set({ origin, read });
   });
 }
@@ -52,19 +66,14 @@ function startRead(origin: string): void {
 /** Make `origin` the current server; reads it when it changed. */
 export function ensureOrigin(origin: string): void {
   if (state.origin === origin) return;
-  connectedSinceOrigin = false;
   set({ origin, read: PENDING });
   startRead(origin);
 }
 
 /** The dashboard WebSocket (re)connected: re-read the current server's locality. */
 export function noteConnected(): void {
-  const { origin, read } = state;
-  if (origin === null || inFlight) return;
-  const first = !connectedSinceOrigin;
-  connectedSinceOrigin = true;
-  if (first && read.kind === "ok") return;
-  startRead(origin);
+  if (state.origin === null) return;
+  startRead(state.origin);
 }
 
 export function subscribeLocality(listener: () => void): () => void {
@@ -78,8 +87,6 @@ export function getLocalitySnapshot(): State {
 
 export function __resetLocalityStoreForTests(): void {
   state = { origin: null, read: PENDING };
-  inFlight = false;
   seq++;
-  connectedSinceOrigin = false;
   listeners.clear();
 }
