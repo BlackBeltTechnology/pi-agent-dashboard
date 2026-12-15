@@ -368,3 +368,57 @@ describe("ambient environment keys do not change the listed catalogue (E9)", () 
     }
   });
 });
+
+describe("InternalRegistry.getCatalogueModelKinds", () => {
+  const withAll = (builtins: Record<string, any[]>, counter?: { n: number }): RuntimeCatalogue => ({
+    ...makePiAi(builtins),
+    getAllModels: (p?: string) => {
+      if (counter) counter.n++;
+      return p ? (builtins[p] ?? []) : Object.values(builtins).flat();
+    },
+  });
+  const build = (rt: RuntimeCatalogue) =>
+    new InternalRegistry(rt, {} as any, { readProviders: () => ({}), readModels: () => [], readAuth: () => ({}) });
+
+  it("E12: splits chat from decision/image models; custom entries are ignored", () => {
+    const reg = build(
+      withAll({
+        openrouter: [
+          { id: "glm-x", provider: "openrouter" },
+          { id: "typesafe/jev-1.13", provider: "openrouter", type: "classifier" },
+          { id: "flux-3-image", provider: "openrouter", type: "image" },
+          { id: "google/gemini-3-pro-image", provider: "openrouter", type: "chat" },
+          { id: "google/gemini-3-pro-image", provider: "openrouter", type: "image" },
+        ],
+      }),
+    );
+    const { chat, nonChat } = reg.getCatalogueModelKinds();
+    expect([...chat].sort()).toEqual(["glm-x", "google/gemini-3-pro-image"]);
+    expect(nonChat.has("typesafe/jev-1.13")).toBe(true);
+    expect(nonChat.has("flux-3-image")).toBe(true);
+    expect(chat.has("judge")).toBe(false);
+  });
+
+  it("E13: other model types are in neither set", () => {
+    const reg = build(withAll({ p: [{ id: "voice", provider: "p", type: "speech" }] }));
+    const { chat, nonChat } = reg.getCatalogueModelKinds();
+    expect(chat.has("voice") || nonChat.has("voice")).toBe(false);
+  });
+
+  it("X1: a runtime without getAllModels yields empty sets", () => {
+    const { chat, nonChat } = build(makePiAi({ p: [{ id: "a", provider: "p" }] })).getCatalogueModelKinds();
+    expect(chat.size + nonChat.size).toBe(0);
+  });
+
+  it("X2: cached until refresh()", async () => {
+    const counter = { n: 0 };
+    const reg = build(withAll({ p: [{ id: "a", provider: "p" }] }, counter));
+    reg.getCatalogueModelKinds();
+    reg.getCatalogueModelKinds();
+    const before = counter.n;
+    await reg.refresh();
+    reg.getCatalogueModelKinds();
+    expect(before).toBe(1);
+    expect(counter.n).toBe(2);
+  });
+});

@@ -107,7 +107,7 @@ export class CompletionTestHttpError extends Error {
 }
 
 /** The registry slice the module reads. */
-type CompletionRegistry = Pick<InternalRegistry, "getAllAnnotated" | "getMissingOAuthProviders" | "getBuiltinIds">;
+type CompletionRegistry = Pick<InternalRegistry, "getAllAnnotated" | "getMissingOAuthProviders" | "getBuiltinIds" | "getCatalogueModelKinds">;
 
 type ProviderEntries = ReturnType<typeof readProvidersFromDisk>;
 
@@ -470,15 +470,35 @@ async function prepare(source: CompletionSource, id: string, requestedModel: str
   }
 
   // 5. Candidates: env rows ignore the credential annotation (the test key stands in for it).
+  const kinds = source === "custom" && !providers[id]?.copyOf ? registry.getCatalogueModelKinds() : undefined;
+  const nonChatOnly = (modelId: string): boolean => {
+    if (!kinds) return false;
+    const parts = modelId.split("/");
+    for (let i = 0; i < parts.length; i++) {
+      const suffix = parts.slice(i).join("/");
+      if (kinds.chat.has(suffix)) return false;
+      if (kinds.nonChat.has(suffix)) return true;
+    }
+    return false;
+  };
+  let droppedNonChat = false;
   const candidates: Candidate[] = registry
     .getAllAnnotated()
     .filter(({ model, excludedReason }) => {
       if (model.provider !== provider) return false;
       if (kind === "env" ? excludedReason === "command_value" : excludedReason !== null) return false;
       if (!isTextModel(model)) return false;
-      return builtin.has(provider) || !NON_CHAT_MODEL.test(String(model.id));
+      if (!builtin.has(provider) && NON_CHAT_MODEL.test(String(model.id))) return false;
+      if (nonChatOnly(String(model.id))) {
+        droppedNonChat = true;
+        return false;
+      }
+      return true;
     })
     .map(({ model }) => ({ model }));
+  if (candidates.length === 0 && droppedNonChat) {
+    return { kind: "answer", answer: answerOf("not-testable", provider, "Decision and image models are not tested, and this endpoint has no other chat model to test.") };
+  }
   if (candidates.length === 0) {
     return { kind: "answer", answer: answerOf("not-usable", provider, "No usable text model is available for this row.") };
   }

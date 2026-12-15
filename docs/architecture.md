@@ -7489,6 +7489,7 @@ Asks one model of a "Connected" row for a tiny reply. Proves credential works an
 **Model pick (D5)**
 - Explicit `model` (must be candidate, else 400) → `@fast` role candidate → `parseRoleConfig` order → cheapest text model by `cost.input + cost.output`, stable on catalogue order.
 - Custom endpoints skip ids matching `/embed|rerank|whisper|tts|dall-e|moderation/i`.
+- Discovered custom endpoints also drop ids whose longest catalogue-known suffix is `nonChat` only (`InternalRegistry.getCatalogueModelKinds()`: `classifier`/`image`). All dropped for that reason → `not-testable` (decision/image only), before explicit-model validation. See change: fix-completion-test-model-types.
 
 **Triggers (D6)**
 - `scheduleCompletionTest(targets)` marks `testing` synchronously, before triggering response. Never awaited.
