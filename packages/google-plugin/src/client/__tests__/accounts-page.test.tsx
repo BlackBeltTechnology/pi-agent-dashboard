@@ -3,6 +3,7 @@
  * L1 tests for the Settings → Google accounts page: summary + product table, the one primary button, status pills,
  * accessible names, disabled-with-reason controls, the access-model statement, Drive levels, partial grants, disconnect.
  * See change: add-google-connect (test-plan #A16 #A17 #A106 #B61–#B64 #B70 #B74 #B97 #B100–#B102 #B104, #C42, #GB10).
+ * Drafts + Apply: see change batch-google-product-changes (test-plan #F1–#F10, #X3–#X5).
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -282,21 +283,24 @@ describe("#B97 the section paints with theme tokens only", () => {
 });
 
 describe("account actions", () => {
-  it("lowering a level posts it and refreshes without a dialog", async () => {
+  it("lowering a level waits for Apply, then posts it and refreshes without a dialog", async () => {
     const api = await load(state({ accounts: [acct({ email: "a@x.com", products: { gmail: { level: "send" } } })] }), {
       "POST /api/plugins/google/accounts/sub-a/products": () => ({ ok: true, applied: true, account: acct({ email: "a@x.com" }) }),
     });
     expand(rows()[0] as HTMLElement);
     fireEvent.change(screen.getByLabelText("Gmail level for a@x.com"), { target: { value: "readonly" } });
+    expect(api.calls("POST /api/plugins/google/accounts/sub-a/products")).toEqual([]);
+    fireEvent.click(screen.getByTestId("google-draft-apply"));
     await waitFor(() => expect(api.calls("POST /api/plugins/google/accounts/sub-a/products")).toEqual([{ products: { gmail: { level: "readonly" } } }]));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
-  it("turning a product off posts null", async () => {
+  it("turning a product off posts null on Apply", async () => {
     const api = await load(state({ accounts: [acct({ email: "a@x.com" })] }), {
       "POST /api/plugins/google/accounts/sub-a/products": () => ({ ok: true, applied: true, account: acct({ email: "a@x.com", products: {} }) }),
     });
     expand(rows()[0] as HTMLElement);
     fireEvent.change(screen.getByLabelText("Gmail level for a@x.com"), { target: { value: "off" } });
+    fireEvent.click(screen.getByTestId("google-draft-apply"));
     await waitFor(() => expect(api.calls("POST /api/plugins/google/accounts/sub-a/products")).toEqual([{ products: { gmail: null } }]));
   });
   it("saves an alias with PATCH", async () => {
@@ -315,4 +319,168 @@ describe("account actions", () => {
   });
 });
 
-void flowRoutes;
+// ── batch-google-product-changes: drafts, the Apply bar, one POST per Apply ─────────────────────────────────────
+describe("drafts and Apply (batch-google-product-changes)", () => {
+  const POST_A = "POST /api/plugins/google/accounts/sub-a/products";
+  const applied = () => ({ ok: true, applied: true, account: acct({ email: "a@x.com" }) });
+  const row = (email = "a@x.com") => rows().find((r) => r.dataset.email === email) as HTMLElement;
+  const set = (product: string, value: string, email = "a@x.com") =>
+    fireEvent.change(within(row(email)).getByLabelText(`${product} level for ${email}`), { target: { value } });
+  const select = (product: string, email = "a@x.com") => within(row(email)).getByLabelText(`${product} level for ${email}`) as HTMLSelectElement;
+  const bar = (email = "a@x.com") => within(row(email)).queryByTestId("google-draft-bar");
+  const three = () => {
+    set("Calendar", "read");
+    set("Drive", "files");
+    set("Docs", "read");
+  };
+
+  it("#F1 three edits wait for Apply, then exactly one POST carries all three", async () => {
+    const api = await load(state({ accounts: [acct({ email: "a@x.com" })] }), { [POST_A]: applied });
+    expand(row());
+    three();
+    expect(api.calls(POST_A)).toHaveLength(0);
+    fireEvent.click(within(row()).getByTestId("google-draft-apply"));
+    await waitFor(() => expect(api.calls(POST_A)).toEqual([{ products: { calendar: { level: "read" }, drive: { level: "files" }, docs: { level: "read" } } }]));
+  });
+
+  it("#F2 changed rows say Changed and the bar counts them", async () => {
+    await load(state({ accounts: [acct({ email: "a@x.com" })] }));
+    expand(row());
+    three();
+    for (const p of ["calendar", "drive", "docs"]) expect(within(row()).getByTestId(`google-product-row-${p}`).textContent).toContain("Changed");
+    expect(within(row()).getByTestId("google-product-row-gmail").textContent).not.toContain("Changed");
+    expect(bar()?.textContent).toContain("3 changes not applied");
+    expect(within(row()).getByTestId("google-account-summary").textContent).toContain("Changes not applied");
+  });
+
+  it("#F3 Discard shows the stored values again, no bar, no POST", async () => {
+    const api = await load(state({ accounts: [acct({ email: "a@x.com" })] }));
+    expand(row());
+    set("Calendar", "read");
+    set("Drive", "files");
+    fireEvent.click(within(row()).getByTestId("google-draft-discard"));
+    expect(select("Calendar").value).toBe("off");
+    expect(select("Drive").value).toBe("off");
+    expect(bar()).toBeNull();
+    expect(api.calls(POST_A)).toHaveLength(0);
+  });
+
+  it("#F4 collapsing the card drops the draft", async () => {
+    const api = await load(state({ accounts: [acct({ email: "a@x.com" })] }));
+    expand(row());
+    set("Calendar", "read");
+    expand(row());
+    expand(row());
+    expect(select("Calendar").value).toBe("off");
+    expect(bar()).toBeNull();
+    expect(api.calls(POST_A)).toHaveLength(0);
+  });
+
+  it("reverting an edit by hand clears it", async () => {
+    await load(state({ accounts: [acct({ email: "a@x.com" })] }));
+    expand(row());
+    set("Calendar", "read");
+    set("Calendar", "off");
+    expect(bar()).toBeNull();
+  });
+
+  it.each([
+    ["A: Calendar read", { gmail: { level: "send" } }, () => set("Calendar", "read"), true],
+    ["B: Gmail send → readonly only", { gmail: { level: "send" } }, () => set("Gmail", "readonly"), false],
+    ["C: filters on", { gmail: { level: "send" } }, () => fireEvent.click(within(row()).getByLabelText("Gmail filters for a@x.com")), true],
+  ] as const)("#F5 sign-in hint, draft %s → %s", async (_n, products, edit, hint) => {
+    await load(state({ accounts: [acct({ email: "a@x.com", products })] }));
+    expand(row());
+    edit();
+    expect(bar()).not.toBeNull();
+    expect(!!within(row()).queryByTestId("google-draft-hint")).toBe(hint);
+  });
+
+  it("#F6 Apply and Discard names carry the email and are unique", async () => {
+    await load(state({ accounts: [acct({ email: "a@x.com" }), acct({ email: "b@x.com" })] }));
+    expand(row("a@x.com"));
+    expand(row("b@x.com"));
+    set("Calendar", "read", "a@x.com");
+    set("Calendar", "read", "b@x.com");
+    const names = [...screen.getAllByTestId("google-draft-apply"), ...screen.getAllByTestId("google-draft-discard")].map((b) => computeAccessibleName(b));
+    expect(names).toEqual(["Apply changes for a@x.com", "Apply changes for b@x.com", "Discard changes for a@x.com", "Discard changes for b@x.com"]);
+    expect(new Set(names).size).toBe(4);
+  });
+
+  it("#F7 two accounts and no draft: exactly one primary button in the section", async () => {
+    await load(state({ accounts: [acct({ email: "a@x.com" }), acct({ email: "b@x.com" })] }));
+    expand(row("a@x.com"));
+    expand(row("b@x.com"));
+    const section = screen.getByTestId("google-settings");
+    expect(section.querySelectorAll("button.bg-\\[var\\(--accent-solid\\)\\]").length).toBe(1);
+  });
+
+  it("#F8 Try again is disabled while a draft exists and points at a visible reason", async () => {
+    await load(state({ accounts: [acct({ email: "a@x.com", missing: ["drive"] })] }));
+    expand(row());
+    set("Calendar", "read");
+    const retry = screen.getByRole("button", { name: "Try again for Drive on a@x.com" }) as HTMLButtonElement;
+    expect(retry.disabled).toBe(true);
+    const reason = document.getElementById(retry.getAttribute("aria-describedby") ?? "");
+    expect(visible(reason)).toBe(true);
+    expect(reason?.textContent).toContain("Apply or discard");
+  });
+
+  it("#F9 a started consent refreshes the page and clears the draft", async () => {
+    const api = await load(state({ accounts: [acct({ email: "a@x.com" })] }), {
+      [POST_A]: () => ({ ok: true, flowId: "f1", path: "local", client: "builtin" }),
+      ...flowRoutes(),
+    });
+    expand(row());
+    set("Calendar", "read");
+    const gets = api.calls(`GET ${STATE_URL}`).length;
+    fireEvent.click(within(row()).getByTestId("google-draft-apply"));
+    await waitFor(() => expect(api.calls(`GET ${STATE_URL}`).length).toBeGreaterThan(gets));
+    await waitFor(() => expect(bar()).toBeNull());
+  });
+
+  it("#F10 disconnect drops the draft of that account", async () => {
+    await load(state({ accounts: [acct({ email: "a@x.com" })] }), { "DELETE /api/plugins/google/accounts/sub-a": () => ({ ok: true, removed: true, remoteRevoked: null }) });
+    expand(row());
+    set("Calendar", "read");
+    fireEvent.click(within(row()).getByTestId("google-account-disconnect"));
+    fireEvent.click(await screen.findByTestId("google-disconnect-confirm"));
+    await waitFor(() => expect(bar()).toBeNull());
+    expect(select("Calendar").value).toBe("off");
+  });
+
+  it("#X3 a refused Apply (local_browser_required) keeps the draft", async () => {
+    await load(state({ browser: "remote", accounts: [acct({ email: "a@x.com" })] }), { [POST_A]: () => json({ error: "local_browser_required" }, 409) });
+    expand(row());
+    set("Calendar", "read");
+    fireEvent.click(within(row()).getByTestId("google-draft-apply"));
+    await screen.findByTestId("google-local-required");
+    expect(select("Calendar").value).toBe("read");
+    expect(bar()).not.toBeNull();
+  });
+
+  it("#X4 the dialog's own POST after disclosure_required clears the draft", async () => {
+    let n = 0;
+    const api = await load(state({ disclosure: { version: 1, accepted: false }, accounts: [acct({ email: "a@x.com" })] }), {
+      [POST_A]: () => (n++ === 0 ? json({ error: "disclosure_required" }, 409) : applied()),
+      "PUT /api/plugins/google/disclosure": () => ({ ok: true }),
+    });
+    expand(row());
+    set("Calendar", "read");
+    fireEvent.click(within(row()).getByTestId("google-draft-apply"));
+    fireEvent.click(await screen.findByTestId("google-continue"));
+    await waitFor(() => expect(api.calls(POST_A)).toHaveLength(2));
+    await waitFor(() => expect(bar()).toBeNull());
+    expect(within(row()).queryByText("Changed")).toBeNull();
+  });
+
+  it("#X5 consent_in_progress keeps the draft and shows the error", async () => {
+    await load(state({ accounts: [acct({ email: "a@x.com" })] }), { [POST_A]: () => json({ error: "consent_in_progress" }, 409) });
+    expand(row());
+    set("Calendar", "read");
+    fireEvent.click(within(row()).getByTestId("google-draft-apply"));
+    await screen.findByTestId("google-action-error");
+    expect(bar()).not.toBeNull();
+    expect(select("Calendar").value).toBe("read");
+  });
+});

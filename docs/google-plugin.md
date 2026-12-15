@@ -155,11 +155,20 @@ Triggered by `POST accounts/:sub/products` (raise / new product not covered) or 
 - Runs on account's OWN client: `builtin` → local browser only (`local_browser_required`); `builtin-remote` → return page; own → by type.
 - `prompt=consent`, `login_hint=<email>`.
 - Scopes = UNION(granted, required). No `include_granted_scopes` (D6).
-- Lowering product level or turning off → no consent (applies at once).
-- Raise covered by `grant.scopes` → applies at once.
+- `ConnectService.changeProducts` (`packages/google-plugin/src/server/connect.ts`) splits one wish into at-once part `now` + ONE consent for the rest.
+- `now` = offs; sets covered by grant with `grant.status === "ok"`; non-raising sets (level not higher AND no option turned on), any grant status.
+- Option turned on (off→on, e.g. Gmail `filters` → `gmail.settings.basic`) always needs coverage, even with lowered level.
+- No consented part → `now` applied, response `Applied`.
+- Consented part → preflight first (`consent_in_progress`, client of account, `gateClient` incl. `disclosure_required`); refusal writes nothing.
+- `now` written right before `oauth.startFlow`; `startFlow` throws → `now` rolled back.
+- Cancelled consent keeps `now`. Offs never required of the reply (persist reads post-`now` products).
+- Consent still requests UNION(granted, required); scopes not trimmed.
+- Client (`AccountCard` draft + Apply) sends whole draft as ONE `POST accounts/:sub/products`; API shape unchanged.
 - Concurrent consent for same account → `409 consent_in_progress`.
 - Reply missing scopes account relies on → nothing changes (`scope_missing`). Reply covers new level only → that level applies.
 - Consent with `missing` products → `scope_missing`; previous level stays.
+
+See change: batch-google-product-changes.
 
 ### Client gate (`gateClient`)
 

@@ -3,13 +3,17 @@
  * access table, the access-model statement, alias, Sign in again and Disconnect (confirm dialog with the
  * opt-in "Also remove access at Google"). Disabled controls always point at a visible reason
  * (`aria-describedby`), never `title` only. See change: add-google-connect.
+ * Access edits go into a per-account DRAFT (owned by `GoogleSettings`): changed rows say "Changed", an action bar
+ * offers Discard / Apply, and Apply sends the whole draft as ONE product change. Collapsing drops the draft.
+ * See change: batch-google-product-changes.
  */
 import { SafeLink, SettingsNotice, SettingsStatusPill, SettingsTable, useT, useUiPrimitive } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { useId, useState } from "react";
 import { Disclosure } from "./Disclosure.js";
+import { type Draft, editDraft, effective, hasRaise } from "./draft.js";
 import { levelChoices, lowestLevel, PRODUCT_NAME, PRODUCT_WHAT, PRODUCTS, type Product, productNames } from "./products.js";
 import type { AccountSummary, GoogleState } from "./types.js";
-import { api, btn, muted, selectCls } from "./ui.js";
+import { api, btn, muted, primaryBtn, selectCls } from "./ui.js";
 
 /** `null` turns the product off; otherwise the wished level (+ options kept from the stored selection). */
 export type ProductWish = { level: string; options?: Record<string, boolean> } | null;
@@ -20,7 +24,11 @@ const REMOTE_GMAIL_REASON = "needs the dashboard's own computer, or organisation
 export interface AccountCardProps {
   acct: AccountSummary;
   state: GoogleState;
-  onChange: (acct: AccountSummary, wish: Partial<Record<Product, ProductWish>>) => void;
+  /** Send one product change (Apply, or "Try again" on a product Google did not allow). */
+  onChange: (acct: AccountSummary, wish: Partial<Record<Product, ProductWish>>) => Promise<void>;
+  /** Pending access edits of this account (empty = none). */
+  draft: Draft;
+  onDraft: (next: Draft) => void;
   onReauth: (acct: AccountSummary) => void;
   onRefresh: () => void;
   /** `revoke` = the user asked to remove access at Google too; `remoteRevoked` = Google answered (`null` = not asked). */
@@ -64,7 +72,43 @@ function DisconnectDialog({ email, onCancel, onConfirm }: { email: string; onCan
   );
 }
 
-export function AccountCard({ acct, state, onChange, onReauth, onRefresh, onDisconnected, onError }: AccountCardProps) {
+/** Pending access edits: count, sign-in hint, Discard / Apply (both named with the email). */
+function DraftBar(p: {
+  id: string;
+  email: string;
+  count: number;
+  tryAgainBlocked: boolean;
+  raise: boolean;
+  working: boolean;
+  onDiscard: () => void;
+  onApply: () => void;
+}) {
+  const t = useT();
+  const { email } = p;
+  return (
+    <div data-testid="google-draft-bar" className="flex flex-wrap items-center gap-2 rounded-md border border-[var(--accent)] bg-[var(--bg-tertiary)] px-3 py-2">
+      <span id={p.id} role="status" className="flex min-w-0 flex-1 flex-col">
+        <span className="text-xs font-semibold text-[var(--text-primary)]">
+          {p.count === 1 ? t("draftOne", undefined, "1 change not applied") : t("draftMany", { n: p.count }, `${p.count} changes not applied`)}
+          {p.tryAgainBlocked && ` · ${t("draftTryAgainReason", undefined, "Apply or discard your changes first to try again.")}`}
+        </span>
+        {p.raise && (
+          <span className={muted} data-testid="google-draft-hint">
+            {t("draftHint", undefined, "Google may ask you to sign in once to allow all new access together.")}
+          </span>
+        )}
+      </span>
+      <button type="button" className={btn} data-testid="google-draft-discard" aria-label={t("draftDiscardFor", { email }, `Discard changes for ${email}`)} disabled={p.working} onClick={p.onDiscard}>
+        {t("draftDiscard", undefined, "Discard")}
+      </button>
+      <button type="button" className={primaryBtn} data-testid="google-draft-apply" aria-label={t("draftApplyFor", { email }, `Apply changes for ${email}`)} disabled={p.working} onClick={p.onApply}>
+        {t("draftApply", undefined, "Apply")}
+      </button>
+    </div>
+  );
+}
+
+export function AccountCard({ acct, state, onChange, draft, onDraft, onReauth, onRefresh, onDisconnected, onError }: AccountCardProps) {
   const t = useT();
   const [confirming, setConfirming] = useState(false);
   const [working, setWorking] = useState(false);
@@ -73,13 +117,18 @@ export function AccountCard({ acct, state, onChange, onReauth, onRefresh, onDisc
   const busyId = `${ids}-busy`;
   const driveId = `${ids}-drive`;
   const gmailId = `${ids}-gmail`;
+  const draftId = `${ids}-draft`;
+  const pending = Object.keys(draft) as Product[];
+  const eff = (p: Product) => effective(acct, draft, p);
 
   const builtin = acct.client === "builtin" || acct.client === "builtin-remote";
   const clientLabel = acct.client.startsWith("own:") ? state.clients.find((c) => c.ref === acct.client)?.label : undefined;
   // A same-computer (built-in local) account can only be changed from the dashboard's own computer.
   const needsLocal = state.browser === "remote" && acct.client === "builtin";
   const names = productNames(acct.products);
-  const summary = names.length ? names.join(" · ") : t("noProducts", undefined, "No products on");
+  const summary =
+    (names.length ? names.join(" · ") : t("noProducts", undefined, "No products on")) +
+    (pending.length ? ` · ${t("draftNotApplied", undefined, "Changes not applied")}` : "");
   const subtitle = clientLabel ? `${summary} · ${t("viaOrg", { name: clientLabel }, `organisation sign-in: ${clientLabel}`)}` : summary;
   const reauth = acct.status === "reauth_required";
   const email = acct.email;
@@ -88,13 +137,21 @@ export function AccountCard({ acct, state, onChange, onReauth, onRefresh, onDisc
   const remoteGmailReason = t("remoteGmailReason", undefined, REMOTE_GMAIL_REASON);
 
   const choose = (product: Product, value: string) => {
-    const cur = acct.products[product];
+    const cur = eff(product);
     const wish: ProductWish = value === "off" ? null : cur?.options ? { level: value, options: cur.options } : { level: value };
-    onChange(acct, { [product]: wish });
+    onDraft(editDraft(acct, draft, product, wish));
   };
   const toggleOption = (product: Product, name: string, on: boolean) => {
-    const cur = acct.products[product];
-    if (cur) onChange(acct, { [product]: { level: cur.level, options: { ...cur.options, [name]: on } } });
+    const cur = eff(product);
+    if (cur) onDraft(editDraft(acct, draft, product, { level: cur.level, options: { ...cur.options, [name]: on } }));
+  };
+  const apply = async () => {
+    setWorking(true);
+    try {
+      await onChange(acct, draft);
+    } finally {
+      setWorking(false);
+    }
   };
 
   const describedBy = (product: Product, level: string | null): string | undefined => {
@@ -106,7 +163,7 @@ export function AccountCard({ acct, state, onChange, onReauth, onRefresh, onDisc
   };
 
   const control = (product: Product) => {
-    const cur = acct.products[product];
+    const cur = eff(product);
     const label = `${PRODUCT_NAME[product]} level for ${email}`;
     const reasonId = describedBy(product, null);
     return (
@@ -136,19 +193,27 @@ export function AccountCard({ acct, state, onChange, onReauth, onRefresh, onDisc
     key: p,
     testId: `google-product-row-${p}`,
     cells: [
-      <span key="n" className="flex flex-col">
-        <span className="font-semibold">{PRODUCT_NAME[p]}</span>
+      <span key="n" className="flex flex-col" data-pending={p in draft ? "true" : undefined}>
+        <span className="flex flex-wrap items-center gap-1.5 font-semibold">
+          {p in draft && <span aria-hidden="true" className="inline-block h-2 w-2 shrink-0 rounded-full bg-[var(--accent-solid)]" />}
+          {PRODUCT_NAME[p]}
+          {p in draft && (
+            <span data-testid={`google-draft-badge-${p}`} className="rounded-full border border-[var(--accent)] px-1.5 text-[11px] font-semibold text-[var(--accent-text)]">
+              {t("draftChanged", undefined, "Changed")}
+            </span>
+          )}
+        </span>
         <span className="text-[11px] text-[var(--text-secondary)]">{PRODUCT_WHAT[p]}</span>
       </span>,
       <span key="c" className="flex flex-col gap-1">
         {control(p)}
-        {p === "gmail" && acct.products.gmail && (
+        {p === "gmail" && eff("gmail") && (
           <label className={`${muted} flex items-center gap-1`}>
             <input
               type="checkbox"
               className="focus-ring"
               aria-label={t("filtersFor", { email }, `Gmail filters for ${email}`)}
-              checked={acct.products.gmail.options?.filters === true}
+              checked={eff("gmail")?.options?.filters === true}
               disabled={working}
               onChange={(e) => toggleOption("gmail", "filters", e.target.checked)}
             />
@@ -166,9 +231,9 @@ export function AccountCard({ acct, state, onChange, onReauth, onRefresh, onDisc
               type="button"
               className={btn}
               aria-label={t("retryProduct", { product: PRODUCT_NAME[p], email }, `Try again for ${PRODUCT_NAME[p]} on ${email}`)}
-              disabled={working}
-              aria-describedby={working ? busyId : undefined}
-              onClick={() => onChange(acct, { [p]: { level: lowestLevel(p) } })}
+              disabled={working || pending.length > 0}
+              aria-describedby={working ? busyId : pending.length > 0 ? draftId : undefined}
+              onClick={() => void onChange(acct, { [p]: { level: lowestLevel(p) } })}
             >
               {t("tryAgain", undefined, "Try again")}
             </button>
@@ -209,6 +274,9 @@ export function AccountCard({ acct, state, onChange, onReauth, onRefresh, onDisc
     <div data-testid="google-account-row" data-email={email} data-sub={acct.sub}>
       <Disclosure
         toggleTestId="google-account-toggle"
+        onToggle={(open) => {
+          if (!open) onDraft({});
+        }}
         header={
           <>
             <span className="min-w-0 flex-1">
@@ -236,6 +304,18 @@ export function AccountCard({ acct, state, onChange, onReauth, onRefresh, onDisc
           columns={[t("colProduct", undefined, "Google product"), t("colAccess", undefined, "Agent may"), t("colStatus", undefined, "Status")]}
           rows={rows}
         />
+        {pending.length > 0 && (
+          <DraftBar
+            id={draftId}
+            email={email}
+            count={pending.length}
+            tryAgainBlocked={missing.size > 0}
+            raise={hasRaise(acct, draft)}
+            working={working}
+            onDiscard={() => onDraft({})}
+            onApply={() => void apply()}
+          />
+        )}
         {builtin && (
           <p id={driveId} className={`${muted} m-0`} data-testid="google-drive-note">
             {t(

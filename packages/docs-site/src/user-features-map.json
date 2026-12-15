@@ -16,6 +16,7 @@
   "Browse, search, install, update, remove pi packages from the UI (global or per-project)": "addons-discover",
   "Curated \"recommended extensions\" list": "addons-discover",
   "Extensions can add their own dashboard screens and settings panels": "plugin-settings",
+  "Connect several Google accounts, choose products per account, apply several access changes with one sign-in": "google-connect-dialog",
   "Bundled skills: `/dashboard:*` commands, browser automation, doctor, project-init": "skills-extensions-pages",
   "Browse changes, specs and archive; kanban-style board": "openspec",
   "Tick tasks off from the UI, attach a proposal to a session, launch explore/new-change dialogs": "openspec-change-reader",

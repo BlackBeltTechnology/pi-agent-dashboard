@@ -2,6 +2,9 @@
  * Settings → Google accounts: the accounts list (one card per account), the one primary
  * "Connect a Google account" button, and the collapsed "Advanced: organisation sign-in". Account changes that
  * need Google's consent, "Sign in again" and a new connect share one dialog. See change: add-google-connect.
+ * Pending access edits (drafts) live here, keyed by account `sub`: cleared when a change for that account is accepted
+ * (from the card or from the dialog), on Discard / collapse, and on disconnect. A refused change keeps the draft.
+ * See change: batch-google-product-changes.
  */
 import { SettingsNotice, useT } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { useCallback, useEffect, useState } from "react";
@@ -25,6 +28,16 @@ export function GoogleSettings() {
   const [addOpen, setAddOpen] = useState(false);
   const [orgDomain, setOrgDomain] = useState<string | undefined>();
   const [audience, setAudience] = useState<Audience | null>(null);
+  const [drafts, setDrafts] = useState<Record<string, Wish>>({});
+  const setDraft = useCallback((sub: string, next: Wish) => {
+    setDrafts((d) => {
+      const out = { ...d };
+      if (Object.keys(next).length > 0) out[sub] = next;
+      else delete out[sub];
+      return out;
+    });
+  }, []);
+  const dropDraft = useCallback((sub: string) => setDraft(sub, {}), [setDraft]);
 
   const refresh = useCallback(async (): Promise<GoogleState | null> => {
     try {
@@ -61,8 +74,10 @@ export function GoogleSettings() {
     const next: ConnectIntent = { kind: "change", account, wish };
     try {
       const r = await api<Started | { applied: true }>(`/accounts/${encodeURIComponent(account.sub)}/products`, { method: "POST", body: JSON.stringify({ products: wish }) });
+      dropDraft(account.sub);
+      // A started consent already applied the at-once part: refresh so the card shows it while the dialog waits.
       if ("flowId" in r) setIntent({ ...next, started: r });
-      else await refresh();
+      await refresh();
     } catch (err) {
       refusal(err, next);
     }
@@ -128,10 +143,13 @@ export function GoogleSettings() {
             key={a.sub}
             acct={a}
             state={state}
-            onChange={(acct, wish) => void changeProducts(acct, wish)}
+            onChange={changeProducts}
+            draft={drafts[a.sub] ?? {}}
+            onDraft={(next) => setDraft(a.sub, next)}
             onReauth={(acct) => void reauth(acct)}
             onRefresh={() => void refresh()}
             onDisconnected={(email, revoke, remoteRevoked) => {
+              dropDraft(a.sub);
               setFlash(revoke && remoteRevoked === false ? { kind: "revoke-failed", email } : null);
               void refresh();
             }}
@@ -163,6 +181,7 @@ export function GoogleSettings() {
           audience={audience}
           onClose={() => setIntent(null)}
           onRefresh={refresh}
+          onAccepted={dropDraft}
           onSetupOrg={(domain) => {
             setOrgDomain(domain);
             setOrgOpen(true);

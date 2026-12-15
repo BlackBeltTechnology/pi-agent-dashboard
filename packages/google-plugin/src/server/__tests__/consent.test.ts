@@ -277,3 +277,120 @@ describe("A101–A105 — partial grants on a new connect", () => {
     expect(await h.store.get("s1")).toMatchObject({ alias: "work", products: { gmail: { level: "readonly" } }, missing: ["calendar"] });
   });
 });
+
+// ── batch-google-product-changes: at-once edits vs one consent (test-plan E4–E8, X1, X2) ─────────────────────
+describe("E4 — which edits of a batch apply at once and which need the consent", () => {
+  const send = [SCOPE.gmailModify];
+  type Want = "now" | "consent";
+  // name, account, wish, outcome with grant ok, outcome with grant reauth_required
+  const cases: Array<[string, Parameters<typeof account>[2], Record<string, unknown>, Want, Want]> = [
+    ["off", { scopes: [...gmail, ...cal], products: { gmail: { level: "readonly" }, calendar: { level: "read" } } }, { calendar: null }, "now", "now"],
+    ["covered set", { scopes: [...gmail, ...cal] }, { calendar: { level: "read" } }, "now", "consent"],
+    ["lowering without option", { scopes: send, products: { gmail: { level: "send" } } }, { gmail: { level: "readonly" } }, "now", "now"],
+    ["lowering + filters on (uncovered)", { scopes: send, products: { gmail: { level: "send" } } }, { gmail: { level: "readonly", options: { filters: true } } }, "consent", "consent"],
+    [
+      "same-level filters off",
+      { scopes: [...send, SCOPE.gmailSettingsBasic], products: { gmail: { level: "send", options: { filters: true } } } },
+      { gmail: { level: "send", options: { filters: false } } },
+      "now",
+      "now",
+    ],
+  ];
+
+  for (const [name, over, wish, ok, reauth] of cases) {
+    for (const [status, want] of [["ok", ok], ["reauth_required", reauth]] as const) {
+      it(`${name} · grant ${status} → ${want}`, async () => {
+        const h = await accepted(makeHarness({ initial: gmailAcct({ ...over, status }) }));
+        const r = await h.connect.changeProducts("s1", wish, "local");
+        if (want === "now") {
+          expect(r).toMatchObject({ ok: true, applied: true });
+          expect(h.started).toHaveLength(0);
+        } else {
+          expect(r).toMatchObject({ ok: true, flowId: "flow-1" });
+          expect(h.started).toHaveLength(1);
+        }
+      });
+    }
+  }
+
+  it("lowering + filters on stores no option without the settings scope (no consent bypass)", async () => {
+    const h = await accepted(makeHarness({ initial: gmailAcct({ scopes: [SCOPE.gmailModify], products: { gmail: { level: "send" } } }) }));
+    await h.connect.changeProducts("s1", { gmail: { level: "readonly", options: { filters: true } } }, "local");
+    expect((await h.store.get("s1"))?.products.gmail).toEqual({ level: "send" });
+  });
+});
+
+describe("E5 — an off travelling with a raise is applied at once and never blocks the reply", () => {
+  it("Drive off before Google answers; after: Calendar on, Drive off, no scope_missing", async () => {
+    const h = await accepted(
+      makeHarness({
+        initial: gmailAcct({ scopes: [...gmail, SCOPE.driveFile], products: { gmail: { level: "readonly" }, drive: { level: "files" } } }),
+        google: { scope: [...gmail, ...cal] },
+      }),
+    );
+    expect(await h.connect.changeProducts("s1", { drive: null, calendar: { level: "read" } }, "local")).toMatchObject({ ok: true, flowId: "flow-1" });
+    expect((await h.store.get("s1"))?.products.drive).toBeUndefined();
+    await expect(h.runFlow()).resolves.toBeTruthy();
+    const a = await h.store.get("s1");
+    expect(a?.products).toEqual({ gmail: { level: "readonly" }, calendar: { level: "read" } });
+    expect(a?.missing ?? []).toEqual([]);
+  });
+});
+
+describe("E6 — several products, one consent", () => {
+  it("one startFlow; the request asks for every new product plus the granted Gmail scope", async () => {
+    const all = [...gmail, ...cal, SCOPE.driveFile, SCOPE.documentsReadonly];
+    const h = await accepted(makeHarness({ initial: gmailAcct(), google: { scope: all } }));
+    await h.connect.changeProducts("s1", { calendar: { level: "read" }, drive: { level: "files" }, docs: { level: "read" } }, "local");
+    expect(h.oauth.startFlow).toHaveBeenCalledTimes(1);
+    const scope = (await h.runFlow()).url.searchParams.get("scope")?.split(" ") ?? [];
+    expect(scope).toEqual(expect.arrayContaining(all));
+  });
+});
+
+describe("E7 — a cancelled consent keeps the at-once part", () => {
+  it("Gmail lowered to readonly stays; Calendar stays off", async () => {
+    const h = await accepted(makeHarness({ initial: gmailAcct({ scopes: [SCOPE.gmailModify], products: { gmail: { level: "send" } } }) }));
+    expect(await h.connect.changeProducts("s1", { gmail: { level: "readonly" }, calendar: { level: "read" } }, "local")).toMatchObject({ ok: true, flowId: "flow-1" });
+    await expect(h.runFlow(0, { deliver: "paste", pasteText: (s) => `http://127.0.0.1:5555/?error=access_denied&state=${s}` })).rejects.toMatchObject({ code: "access_denied" });
+    const a = await h.store.get("s1");
+    expect(a?.products.gmail).toEqual({ level: "readonly" });
+    expect(a?.products.calendar).toBeUndefined();
+  });
+});
+
+describe("E8 — a mixed reply is stored per product", () => {
+  it("Calendar granted, Drive not: Calendar on, missing = [drive], Drive keeps its previous selection", async () => {
+    const h = await accepted(makeHarness({ initial: gmailAcct(), google: { scope: [...gmail, ...cal] } }));
+    await h.connect.changeProducts("s1", { calendar: { level: "read" }, drive: { level: "files" } }, "local");
+    await expect(h.runFlow()).rejects.toMatchObject({ code: "scope_missing" });
+    const a = await h.store.get("s1");
+    expect(a?.products.calendar).toEqual({ level: "read" });
+    expect(a?.products.drive).toBeUndefined();
+    expect(a?.missing).toEqual(["drive"]);
+  });
+});
+
+describe("X1 / X2 — a change refused before or while starting the consent writes nothing", () => {
+  const driveAcct = () => gmailAcct({ scopes: [...gmail, SCOPE.driveFile], products: { gmail: { level: "readonly" }, drive: { level: "files" } } });
+
+  it("X1: remote browser on the built-in local app → 409 local_browser_required, Drive still on, no flow", async () => {
+    const h = await accepted(makeHarness({ initial: driveAcct() }));
+    expect(await h.connect.changeProducts("s1", { drive: null, calendar: { level: "read" } }, "remote")).toMatchObject({ ok: false, status: 409, error: "local_browser_required" });
+    expect((await h.store.get("s1"))?.products.drive).toEqual({ level: "files" });
+    expect(h.oauth.startFlow).not.toHaveBeenCalled();
+  });
+
+  it("X1: disclosure not accepted → 409 disclosure_required, Drive still on", async () => {
+    const h = makeHarness({ initial: driveAcct() });
+    expect(await h.connect.changeProducts("s1", { drive: null, calendar: { level: "read" } }, "local")).toMatchObject({ ok: false, error: "disclosure_required" });
+    expect((await h.store.get("s1"))?.products.drive).toEqual({ level: "files" });
+  });
+
+  it("X2: startFlow throws → refusal, the at-once part is rolled back", async () => {
+    const h = await accepted(makeHarness({ initial: driveAcct() }));
+    h.oauth.startFlow.mockRejectedValueOnce(Object.assign(new Error("boom"), { code: "flow_failed" }));
+    expect(await h.connect.changeProducts("s1", { drive: null, calendar: { level: "read" } }, "local")).toMatchObject({ ok: false, error: "flow_failed" });
+    expect((await h.store.get("s1"))?.products).toEqual({ gmail: { level: "readonly" }, drive: { level: "files" } });
+  });
+});
