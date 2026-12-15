@@ -308,10 +308,18 @@ export async function stubClientLocality(
   hold?: Promise<void>,
 ): Promise<void> {
   await page.route("**/api/health", async (route) => {
-    const res = await route.fetch();
-    const body = (await res.json()) as Record<string, unknown>;
-    if (hold !== undefined) await hold;
-    await route.fulfill({ response: res, json: { ...body, clientLocality } });
+    // The Node-side fetch does not see Chromium's `--host-resolver-rules` aliases (e.g. `*.local` specs):
+    // fetch the same listener through `localhost`.
+    const url = new URL(route.request().url());
+    url.hostname = "localhost";
+    try {
+      const res = await route.fetch({ url: url.toString() });
+      const body = (await res.json()) as Record<string, unknown>;
+      if (hold !== undefined) await hold;
+      await route.fulfill({ response: res, json: { ...body, clientLocality } });
+    } catch {
+      // The page closed while the request was in flight (test ended): nothing left to answer.
+    }
   });
 }
 
