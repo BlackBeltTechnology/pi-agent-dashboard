@@ -3,7 +3,7 @@
 ## 0. External prerequisites (operator, blocking) — kit: `openspec/changes/archive/2026-11-24-add-google-connect/google-verification/README.md` (archived history; maintain submitted texts outside it)
 
 - [ ] 0.1 Phase 0 — Cloud Identity on `pi-dashboard.dev`, GCP org with ≥2 Owners, `support@pi-dashboard.dev`, Search Console domain property
-- [ ] 0.2 Phase 1 — GCP projects `pi-dashboard` (Desktop client; Gmail + Calendar + `drive.file` + Docs/Sheets/Slides/Tasks/Contacts scopes, never `drive.readonly`/`drive`) and `pi-dashboard-remote` (Web client, redirect `https://pi-dashboard.dev/oauth/return.html`, no JS origins, no restricted scopes); enable on `pi-dashboard` Gmail, Calendar, Drive, Docs, Sheets, Slides, Tasks, People APIs and on `pi-dashboard-remote` the same minus Gmail (the kit's API bullet is stale); no Picker API key yet (`add-google-drive-picker`); branding; Audience=Testing
+- [x] 0.2 Phase 1 — GCP projects `pi-dashboard` (Desktop client; Gmail + Calendar + `drive.file` + Docs/Sheets/Slides/Tasks/Contacts scopes, never `drive.readonly`/`drive`) and `pi-dashboard-remote` (Web client, redirect `https://pi-dashboard.dev/oauth/return.html`, no JS origins, no restricted scopes); enable on `pi-dashboard` Gmail, Calendar, Drive, Docs, Sheets, Slides, Tasks, People APIs and on `pi-dashboard-remote` the same minus Gmail (the kit's API bullet is stale); no Picker API key yet (`add-google-drive-picker`); branding; Audience=Testing
 - [ ] 0.3 Legal review of the privacy policy and terms (entity, dates, analytics, GDPR/CCPA, licence, liability, governing law); keep the submitted texts in the operator's verification folder, not in the archived kit
 - [ ] 0.3b Phase 2 — homepage Limited Use block + policy links on `pi-dashboard.dev`, reachable without login
 - [ ] 0.4 Phase 3 — brand verification approved
@@ -13,12 +13,12 @@
 
 ## 1. Legal pages (D8) — one commit, after 0.3
 
-- [ ] 1.1 Put the reviewed text into `site/privacy.html` and `site/terms.html`; qualify §2 Drive scopes, correct §5 (Settings → Google accounts → Disconnect, optional removal at Google) and §6 (assessment only if Google requires it)
-- [ ] 1.2 In the same commit: `site/build.mjs --strict` fails on a `[[…]]` placeholder in `privacy.html` / `terms.html` only; plain build keeps warning; `.github/workflows/deploy-site.yml` runs the strict build; republish and confirm the live pages
-- [ ] 1.3 L1 test `packages/shared/src/__tests__/site-legal-placeholders.test.ts` (exemplar `packages/shared/src/__tests__/site-seo-contract.test.ts`): temp `site/` copy with `[[YYYY-MM-DD]]` in `privacy.html` · `node site/build.mjs --strict` · exit ≠ 0, stderr names `privacy.html`, nothing in `dist/` (test-plan #E19)
-- [ ] 1.4 L1 test (same file): same temp copy · `node site/build.mjs` without flag · exit 0 with a warning naming `privacy.html` (test-plan #E20)
-- [ ] 1.5 L1 test (same file): clean policy pages + JS literal `[[1,2]]` in `index.html` · `node site/build.mjs --strict` · exit 0 (test-plan #E21)
-- [ ] 1.6 L1 test (same file): `.github/workflows/deploy-site.yml` · parse the build step · command includes `--strict` (test-plan #E22)
+- [x] 1.1 Put the reviewed text into `site/privacy.html` and `site/terms.html`; qualify §2 Drive scopes, correct §5 (Settings → Google accounts → Disconnect, optional removal at Google) and §6 (assessment only if Google requires it)
+- [x] 1.2 In the same commit: `site/build.mjs --strict` fails on a `[[…]]` placeholder in `privacy.html` / `terms.html` only; plain build keeps warning; `.github/workflows/deploy-site.yml` runs the strict build; republish and confirm the live pages
+- [x] 1.3 L1 test `packages/shared/src/__tests__/site-legal-placeholders.test.ts` (exemplar `packages/shared/src/__tests__/site-seo-contract.test.ts`): temp `site/` copy with `[[YYYY-MM-DD]]` in `privacy.html` · `node site/build.mjs --strict` · exit ≠ 0, stderr names `privacy.html`, nothing in `dist/` (test-plan #E19)
+- [x] 1.4 L1 test (same file): same temp copy · `node site/build.mjs` without flag · exit 0 with a warning naming `privacy.html` (test-plan #E20)
+- [x] 1.5 L1 test (same file): clean policy pages + JS literal `[[1,2]]` in `index.html` · `node site/build.mjs --strict` · exit 0 (test-plan #E21)
+- [x] 1.6 L1 test (same file): `.github/workflows/deploy-site.yml` · parse the build step · command includes `--strict` (test-plan #E22)
 - [ ] 1.7 Manual: read the republished `https://pi-dashboard.dev/privacy.html` and `/terms.html` — text matches the legal review, §2/§5/§6 corrected, no `[[` (test-plan: manual-only, #F3)
 
 ## 2. Release guard and built-in offer (D2, D3)

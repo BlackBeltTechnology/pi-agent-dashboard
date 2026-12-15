@@ -53,9 +53,9 @@ footer a{margin-right:1rem}
 <main>
 <nav><a href="/">← pi-dashboard.dev</a></nav>
 <h1>Privacy Policy — pi-dashboard</h1>
-<p class="meta">Effective date: [[YYYY-MM-DD]]<br>
-Operator: [[legal entity name, address, country]] (“we”, “us”).<br>
-Contact: <a href="mailto:privacy@pi-dashboard.dev">privacy@pi-dashboard.dev</a></p>
+<p class="meta">Effective date: 2026-12-16<br>
+Operator and data controller: BlackBelt Technology Zrt., Ganz utca 16, 3rd floor, 1027 Budapest, Hungary; company registration number 01-10-141113 (“we”, “us”).<br>
+Contact: <a href="mailto:support@pi-dashboard.dev">support@pi-dashboard.dev</a></p>
 
 <h2>1. What pi-dashboard is</h2>
 <p>pi-dashboard is open-source software that you install and run yourself (desktop app, npm package or Docker image). It lets you monitor and control AI coding-agent sessions and, if you choose, connect your Google account so the agent can work with the Google products you turn on (Gmail, Calendar, Drive, Docs, Sheets, Slides, Tasks, Contacts).</p>
@@ -72,17 +72,17 @@ Contact: <a href="mailto:privacy@pi-dashboard.dev">privacy@pi-dashboard.dev</a><
 <tr><td><code>gmail.modify</code></td><td>Change labels, archive, trash</td><td>Organizing mail you confirm</td></tr>
 <tr><td><code>gmail.settings.basic</code></td><td>Read and manage filters (opt-in)</td><td>Filter tools, only if you enable filters</td></tr>
 <tr><td><code>calendar.readonly</code> / <code>calendar.events</code></td><td>Read / change events</td><td>Calendar questions; events you confirm</td></tr>
-<tr><td><code>drive.file</code> / <code>drive.readonly</code> / <code>drive</code></td><td>App-created files / read all / change all</td><td>Finding, exporting and uploading files you ask for</td></tr>
+<tr><td><code>drive.file</code></td><td>Only Drive files the app creates or that you open with it</td><td>Uploading and working with files the agent creates for you</td></tr>
 <tr><td><code>documents</code>, <code>spreadsheets</code>, <code>presentations</code> (and <code>.readonly</code>)</td><td>Read / edit Docs, Sheets, Slides</td><td>Reading and editing documents you point to</td></tr>
 <tr><td><code>tasks</code> (and <code>.readonly</code>)</td><td>Read / change tasks</td><td>Task tools</td></tr>
 <tr><td><code>contacts</code> (and <code>.readonly</code>)</td><td>Read / change contacts</td><td>Looking up and saving contacts</td></tr>
 </tbody></table></div>
-<p>Each product is off until you turn it on for an account, at a permission level you choose. Write actions require your confirmation in the dashboard.</p>
+<p>Each product is off until you turn it on for an account, at a permission level you choose. Write actions require your confirmation in the dashboard. The built-in pi-dashboard.dev sign-in never requests access to all of your Drive (<code>drive.readonly</code> or <code>drive</code>); those levels are available only when you connect with your own organisation’s Google OAuth client, which is governed by your organisation, not by us.</p>
 
 <h2>3. How the data is used, stored and shared</h2>
 <ul>
 <li><strong>Stored</strong>: OAuth refresh/access tokens in the pi-dashboard credential store on your machine. Content the agent reads may appear in your local session history files on that machine.</li>
-<li><strong>Shared with your AI model provider</strong>: when you ask the agent to work with a Google product, the content it reads is sent to the AI model provider <em>you configured</em> (for example [[Anthropic, OpenAI, Google, a local model]]) to produce the answer. This happens only as part of the feature you invoked. That provider’s own terms and privacy policy apply.</li>
+<li><strong>Shared with your AI model provider</strong>: when you ask the agent to work with a Google product, the content it reads is sent to the AI model provider <em>you configured</em> (for example Anthropic, OpenAI, Google, or a model running on your own computer) to produce the answer. This happens only as part of the feature you invoked. That provider’s own terms and privacy policy apply.</li>
 <li><strong>Not shared with us</strong>: pi-dashboard.dev and its operators never receive your tokens, messages, files or account data.</li>
 <li><strong>Never</strong>: sold; used for advertising; used to train or improve generalized AI/ML models; transferred to data brokers.</li>
 </ul>
@@ -92,22 +92,22 @@ Contact: <a href="mailto:privacy@pi-dashboard.dev">privacy@pi-dashboard.dev</a><
 
 <h2>5. Retention and deletion</h2>
 <ul>
-<li>Disconnect an account in Settings → Google → Revoke: the token is revoked at Google and deleted locally.</li>
+<li>Disconnect an account in Settings → Google accounts → Disconnect: its tokens are deleted from your dashboard. Tick “Also remove access at Google” in the same dialog to revoke the app’s access at Google as well.</li>
 <li>You can also revoke access at <a href="https://myaccount.google.com/permissions">https://myaccount.google.com/permissions</a>.</li>
 <li>Local session history is kept until you delete it; deleting the session files removes any message content stored in them.</li>
 </ul>
 
 <h2>6. Security</h2>
-<p>Tokens are held server-side in your dashboard and never sent to the browser UI or logged. Sign-in uses OAuth 2.0 with PKCE. The software undergoes an independent security assessment as required by Google for restricted scopes.</p>
+<p>Tokens are held by your dashboard’s server process, are not sent to the browser UI and are never logged. Sign-in uses OAuth 2.0 with PKCE. If Google requires an independent security assessment for the restricted Gmail permissions, the software undergoes it.</p>
 
 <h2>7. Website</h2>
-<p>pi-dashboard.dev is a static website. [[State whether any analytics/cookies are used; if none: “It sets no cookies and uses no analytics.”]] Hosting provider: [[GitHub Pages]].</p>
+<p>pi-dashboard.dev is a static website. It sets no cookies and uses no analytics. It is hosted on GitHub Pages (GitHub, Inc.), which may log visitors’ IP addresses and requested URLs for security and operation; see the <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub privacy statement</a>.</p>
 
 <h2>8. Children</h2>
-<p>Not directed to children under 13 [[or 16 in the EEA]].</p>
+<p>pi-dashboard and the built-in Google sign-in are not directed to children under 16.</p>
 
 <h2>9. Your rights</h2>
-<p>[[GDPR/CCPA section as applicable: access, deletion, objection; note that we hold no Google user data, so requests concerning it are fulfilled by revoking access and deleting local files.]]</p>
+<p>We hold no Google user data and no account data about you: your tokens and content stay on the machines you run. Requests concerning Google data are therefore fulfilled by you, by disconnecting the account (§5) and deleting local files. For personal data we may process (e-mails you send to us; hosting logs processed by GitHub), you have the rights given by the EU General Data Protection Regulation (GDPR) and other applicable law, including access, rectification, erasure, restriction, objection and data portability. Write to <a href="mailto:support@pi-dashboard.dev">support@pi-dashboard.dev</a>. You may also lodge a complaint with the Hungarian National Authority for Data Protection and Freedom of Information (NAIH, <a href="https://naih.hu">naih.hu</a>) or the data protection authority where you live.</p>
 
 <h2>10. Changes</h2>
 <p>We will post changes here and update the effective date. If changes affect how Google user data is used, the dashboard will ask you to accept the updated disclosure before connecting again.</p>
