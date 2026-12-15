@@ -63,7 +63,7 @@ export interface RuntimeListingEntry {
   routes: Array<{ pattern: string; depth: 1 | 2; parentPath?: string }>;
 }
 
-export type RuntimeLoaderStatus = "idle" | "ready" | "remote-server" | "no-import-map";
+type RuntimeLoaderStatus = "idle" | "ready" | "remote-server" | "no-import-map";
 
 export interface RuntimeLoaderState {
   status: RuntimeLoaderStatus;

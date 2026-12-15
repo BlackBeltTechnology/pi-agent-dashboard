@@ -19,7 +19,6 @@ import { getApiBase } from "./api-context.js";
 import { fetchJson, fetchJsonResponse } from "./fetch-json.js";
 
 export type {
-  InstallHints,
   PlatformInstallHint,
   Resolution,
   ToolListEntry,

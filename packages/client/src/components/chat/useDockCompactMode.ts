@@ -17,7 +17,7 @@
 import { useEffect, useRef, useState } from "react";
 
 /** 32.5rem: 520 px at the default root font size. */
-export const DOCK_COMPACT_REM = 32.5;
+const DOCK_COMPACT_REM = 32.5;
 
 function rootFontPx(): number {
   const px = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);

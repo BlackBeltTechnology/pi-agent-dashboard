@@ -71,7 +71,7 @@ const waitLabel = (ms: number) => { const w = showWait(ms); return `${w.text} ${
  * An entry in `unit` as integer ms, rounding half up in exact decimal arithmetic (no float truncation).
  * `s` takes at most 3 decimals; NaN for anything that is not a non-negative decimal or is out of range.
  */
-export function parseWait(text: string, unit: WaitUnit): number {
+function parseWait(text: string, unit: WaitUnit): number {
   const m = /^(\d*)(?:\.(\d+))?$/.exec(text.trim());
   if (!m || (m[1] === "" && m[2] === undefined)) return Number.NaN;
   const frac = m[2] ?? "";

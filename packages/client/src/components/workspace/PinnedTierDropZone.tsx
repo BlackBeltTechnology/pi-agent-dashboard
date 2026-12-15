@@ -15,7 +15,7 @@ import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { dropIndicatorProps, PINNED_TIER_MIN_HEIGHT_PX } from "../../lib/layout/sidebar-dnd.js";
 
 /** Sentinel droppable id — namespaced so it cannot collide with a folder cwd or a `ws:` id. */
-export const PINNED_TIER_DROP_ID = "__pinned_tier__";
+const PINNED_TIER_DROP_ID = "__pinned_tier__";
 
 export function PinnedTierDropZone() {
   const { setNodeRef, isOver } = useDroppable({

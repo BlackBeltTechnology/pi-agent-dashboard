@@ -62,7 +62,7 @@ function ringTooltipText(phase: Exclude<HistoryLoadPhase, "idle">, startedAt: nu
  * edge; change these three together.
  * See change: compact-session-card-header (D2).
  */
-export const DESKTOP_CHIP_WIDTH_CLASS = "w-4";
+const DESKTOP_CHIP_WIDTH_CLASS = "w-4";
 export const TITLE_ROW_GAP_CLASS = "gap-2";
 export const SESSION_TEXT_COLUMN_CLASS = "ml-6";
 

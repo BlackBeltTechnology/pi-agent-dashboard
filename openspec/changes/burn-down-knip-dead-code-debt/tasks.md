@@ -28,9 +28,9 @@
 
 ## 4. Phase 3B — Burn Down `packages/client` (109 findings)
 
-- [ ] 4.1 Resolve all 56 unused exports in `packages/client/src/` using Design D1 (un-export module-private constants/helpers or delete dead code; check `mockups/` aliases before removing exports).
-- [ ] 4.2 Resolve all 53 unused types in `packages/client/src/` (including hotspots `lib/git/git-api.ts`, `lib/package/packages-api.ts`, `lib/package/plugins-api.ts`, `hooks/useResourceActivation.ts`, `components/tool-renderers/parse-ctx-result.ts`).
-- [ ] 4.3 Lower `knip-baseline.json` to the new measured counts and verify `node scripts/tsc7.mjs --noEmit`, `npm run build`, `npm test`, and `npm run knip:ratchet` exit 0.
+- [x] 4.1 Resolve all 56 unused exports in `packages/client/src/` using Design D1 (un-export module-private constants/helpers or delete dead code; check `mockups/` aliases before removing exports).
+- [x] 4.2 Resolve all 53 unused types in `packages/client/src/` (including hotspots `lib/git/git-api.ts`, `lib/package/packages-api.ts`, `lib/package/plugins-api.ts`, `hooks/useResourceActivation.ts`, `components/tool-renderers/parse-ctx-result.ts`).
+- [x] 4.3 Lower `knip-baseline.json` to the new measured counts and verify `node scripts/tsc7.mjs --noEmit`, `npm run build`, `npm test`, and `npm run knip:ratchet` exit 0.
 
 ## 5. Phase 3C — Burn Down `packages/server` (132 findings) & Lock Zero Baseline
 

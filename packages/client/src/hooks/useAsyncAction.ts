@@ -36,7 +36,7 @@ export interface UseAsyncActionOptions<T> {
   stillWorkingToast?: string;
 }
 
-export interface AsyncActionBinding {
+interface AsyncActionBinding {
   onClick: () => void;
   disabled: boolean;
 }

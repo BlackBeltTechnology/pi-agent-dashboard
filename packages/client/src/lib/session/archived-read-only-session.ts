@@ -11,7 +11,7 @@ import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared
  * Synthesize a header-only `DashboardSession` from an archived summary row. It
  * must NEVER be written back into the live `sessions` Map.
  */
-export function archivedSummaryToSession(item: ArchivedSessionSummary): DashboardSession {
+function archivedSummaryToSession(item: ArchivedSessionSummary): DashboardSession {
   return {
     id: item.id,
     cwd: item.cwd,

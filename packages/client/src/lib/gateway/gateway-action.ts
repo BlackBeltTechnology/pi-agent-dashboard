@@ -194,7 +194,7 @@ export function buildGatewayRemovePatch(
   return patch;
 }
 
-export type GatewayStatus = "ok" | "incomplete" | "conflicting" | "ineligible";
+type GatewayStatus = "ok" | "incomplete" | "conflicting" | "ineligible";
 
 export interface GatewayStatusResult {
   status: GatewayStatus;
@@ -204,7 +204,7 @@ export interface GatewayStatusResult {
   conflictHolder?: string;
 }
 
-export interface GatewayWroteDelta {
+interface GatewayWroteDelta {
   publicBaseUrls?: string[];
   corsAllowedOrigins?: string[];
   authRedirectBaseUrl?: string;

@@ -36,7 +36,7 @@ export interface CachedEvent {
   event: DashboardEvent;
 }
 
-export interface ReplayCacheEntry {
+interface ReplayCacheEntry {
   sessionId: string;
   schemaVersion: number;
   /** Server this entry was written against (`host:port`). An entry is only ever
@@ -88,7 +88,7 @@ export function deriveServerKey(wsUrl: string): string {
   }
 }
 
-export interface ReplayCachePut {
+interface ReplayCachePut {
   maxSeq: number;
   payload: CachedEvent[];
 }

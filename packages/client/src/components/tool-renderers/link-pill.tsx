@@ -11,10 +11,10 @@ export const PILL_BASE =
   "[code_&]:border-0 [code_&]:bg-transparent [code_&]:px-0 [code_&]:mx-0 [code_&]:text-[1em]";
 
 /** A transcript web link: same tokens as a found file link; the `<a>` itself is the pill. */
-export const WEB_PILL = `${PILL_BASE} border-[var(--border-secondary)] bg-[var(--bg-secondary)] text-[var(--link)] hover:border-[var(--link)]`;
+const WEB_PILL = `${PILL_BASE} border-[var(--border-secondary)] bg-[var(--bg-secondary)] text-[var(--link)] hover:border-[var(--link)]`;
 
 /** Web link label: truncates at the END so scheme + host stay visible (file links truncate at the start instead). */
-export function WebLinkLabel({ children }: { children: React.ReactNode }) {
+function WebLinkLabel({ children }: { children: React.ReactNode }) {
   return (
     <span data-web-link-label="" className="truncate min-w-0">
       {children}

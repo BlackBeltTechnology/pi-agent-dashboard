@@ -41,7 +41,7 @@ const HOST_MARK = "\u0001";
 /** Server bound on the device label (UTF-8 bytes, `MAX_DEVICE_LABEL_BYTES`). */
 const MAX_NAME_BYTES = 64;
 /** D5: the success state stays visible, then closes on its own. */
-export const SUCCESS_AUTO_CLOSE_MS = 4000;
+const SUCCESS_AUTO_CLOSE_MS = 4000;
 
 type Phase = "form" | "locked" | "expired" | "success";
 
@@ -72,7 +72,7 @@ export interface PairingApprovalDialogProps {
 }
 
 /** Keep digits only (max 8), grouped 4+4 for reading (Miller chunking). */
-export function formatCode(raw: string): string {
+function formatCode(raw: string): string {
   const d = raw.replace(/\D/g, "").slice(0, CODE_DIGITS);
   return d.length > 4 ? `${d.slice(0, 4)} ${d.slice(4)}` : d;
 }

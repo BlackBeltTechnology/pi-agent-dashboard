@@ -19,7 +19,7 @@ import { translationsOf } from "./i18n/i18n.js";
 const EMBED_PAGE_ALLOWLIST: ReadonlySet<string> = new Set(["default-model", "library"]);
 
 /** Groups a plugin may be promoted into. `resources`: see change add-skill-atlas-screen. */
-export const PROMOTION_GROUP_ALLOWLIST: ReadonlySet<string> = new Set(["models", "resources"]);
+const PROMOTION_GROUP_ALLOWLIST: ReadonlySet<string> = new Set(["models", "resources"]);
 
 const DEFAULT_ORDER = 1000;
 

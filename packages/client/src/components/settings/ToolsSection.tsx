@@ -442,7 +442,7 @@ function InstallDropdown({
  * `npm-global`, and `bare-import`.
  * See change: fix-node-resolution-under-electron (task 5.1).
  */
-export function SourceBadge({ source }: { source: Resolution["source"] }) {
+function SourceBadge({ source }: { source: Resolution["source"] }) {
   if (!source) {
     return (
       <span className="text-[var(--text-secondary)] flex-shrink-0 w-24 truncate">—</span>

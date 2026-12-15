@@ -9,7 +9,7 @@
  * folder any pane is open for, so a cwd match would never render it.
  * See change: harden-server-capability-bounds (D3), harden-git-terminal-plugin-boundaries (D14).
  */
-export interface TerminalLimitNotice {
+interface TerminalLimitNotice {
   kind: "limit";
   scope: "global" | "owner";
   limit: number;
@@ -17,7 +17,7 @@ export interface TerminalLimitNotice {
   inline: boolean;
 }
 
-export interface TerminalErrorNotice {
+interface TerminalErrorNotice {
   kind: "error";
   code: "cwd_not_admitted" | "cwd_admission_unavailable" | "session_not_found";
   /** Server-authored refusal text, rendered verbatim. */

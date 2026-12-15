@@ -48,31 +48,6 @@ export function dispatchInitEvent(ev: WorktreeInitEvent): void {
 }
 
 /**
- * Listen for events with this `requestId`. Returns an `unsubscribe` cleanup.
- * Sends `worktree_init_subscribe` to the server on first subscribe
- * and `worktree_init_unsubscribe` on last unsubscribe.
- */
-export function subscribeInit(requestId: string, listener: Listener): () => void {
-  let set = byRequestId.get(requestId);
-  if (!set) {
-    set = new Set();
-    byRequestId.set(requestId, set);
-    // First listener for this requestId — tell the server we want events.
-    injectedSender?.({ type: "worktree_init_subscribe", requestId });
-  }
-  set.add(listener);
-  return () => {
-    const s = byRequestId.get(requestId);
-    if (!s) return;
-    s.delete(listener);
-    if (s.size === 0) {
-      byRequestId.delete(requestId);
-      injectedSender?.({ type: "worktree_init_unsubscribe", requestId });
-    }
-  };
-}
-
-/**
  * Listen for events addressed by the run's stable `cwd`. Sends
  * `worktree_init_subscribe { cwd }` on first subscribe (so the server delivers
  * this run's events to this ws even after a refresh) and

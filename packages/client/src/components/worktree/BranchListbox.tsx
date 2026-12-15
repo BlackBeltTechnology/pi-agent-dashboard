@@ -14,7 +14,7 @@ import type React from "react";
 import { useEffect, useMemo, useRef } from "react";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 
-export type DisplayItem =
+type DisplayItem =
   | { type: "branch"; branch: GitBranchEntry }
   | { type: "separator" };
 

@@ -24,7 +24,7 @@ import {
   toggleResource,
 } from "../lib/api/resources-api.js";
 
-export interface PendingReload {
+interface PendingReload {
   scope: ResourceScope;
   cwd?: string;
   count: number;
@@ -32,7 +32,7 @@ export interface PendingReload {
 
 /** A toggle failure the user must see. `kind` distinguishes a server refusal
  *  from a request that never reached the server. */
-export interface ToggleError {
+interface ToggleError {
   filePath: string;
   message: string;
   kind: "server" | "network";
@@ -53,7 +53,7 @@ function toTrustPrompt(
   };
 }
 
-export interface TrustPrompt {
+interface TrustPrompt {
   cwd: string;
   message: string;
   options: ResourceTrustOption[];

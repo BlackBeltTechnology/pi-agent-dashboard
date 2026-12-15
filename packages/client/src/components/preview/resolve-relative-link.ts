@@ -21,7 +21,7 @@ const UNSAFE = /[\\\u0000-\u001f]/; // a backslash or a control character
 const LINE_FRAGMENT = /^L(\d+)(?:-L?\d+)?$/;
 
 /** True for an href that is a relative path (not a fragment, root-relative, protocol-relative or any scheme). */
-export function isRelativeHref(href: string): boolean {
+function isRelativeHref(href: string): boolean {
   return href !== "" && !href.startsWith("#") && !href.startsWith("/") && !SCHEME.test(href);
 }
 

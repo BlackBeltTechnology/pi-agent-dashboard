@@ -30,7 +30,7 @@ function normalize(p: unknown): HostPlatform | null {
 }
 
 /** Best-effort browser-side fallback when the health probe misses. */
-export function browserPlatformFallback(): HostPlatform | null {
+function browserPlatformFallback(): HostPlatform | null {
   const nav = navigator as Navigator & {
     userAgentData?: { platform?: string };
   };

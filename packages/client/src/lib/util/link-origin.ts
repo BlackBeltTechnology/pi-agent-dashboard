@@ -29,7 +29,7 @@ function under(p: string, base: string): boolean {
  * drive) are returned unchanged. Good enough for the link tooltip — the
  * server still does the authoritative `path.resolve` for actual reads.
  */
-export function resolveAgainstCwd(cwd: string | undefined, p: string): string {
+function resolveAgainstCwd(cwd: string | undefined, p: string): string {
   if (!cwd) return p;
   if (p.startsWith("/")) return p;
   if (/^[A-Za-z]:[\\/]/.test(p)) return p; // Windows drive-absolute

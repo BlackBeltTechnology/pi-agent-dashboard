@@ -10,7 +10,7 @@ import type {
 } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/plugin-status.js";
 import { getApiBase } from "../api/api-context.js";
 
-export interface PluginRequirementReport {
+interface PluginRequirementReport {
   piExtensions: { name: string; satisfied: boolean; warning?: string }[];
   binaries: { name: string; satisfied: boolean; resolvedPath?: string }[];
   services: { name: string; satisfied: boolean; error?: string }[];
@@ -18,7 +18,7 @@ export interface PluginRequirementReport {
   paths: { name: string; satisfied: boolean }[];
 }
 
-export interface PluginRowStatus {
+interface PluginRowStatus {
   id: string;
   displayName: string;
   enabled: boolean;
@@ -88,10 +88,6 @@ export interface TogglePluginResult {
     enable?: string[];
     disable?: string[];
   };
-}
-
-export interface TogglePluginBlocked {
-  blockers: string[];
 }
 
 export class TogglePluginBlockedError extends Error {

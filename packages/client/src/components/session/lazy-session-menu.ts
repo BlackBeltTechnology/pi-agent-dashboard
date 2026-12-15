@@ -10,7 +10,10 @@
  */
 import { lazy } from "react";
 
-/** Module loaders — exported so the split mapping is testable. */
+/**
+ * Module loaders — exported so the split mapping is testable.
+ * @public Read by its test through `vi.importActual`, which Knip cannot trace.
+ */
 export const sessionMenuLoaders = {
   SessionActionsPanel: () => import("./SessionActionsPanel.js").then((m) => ({ default: m.SessionActionsPanel })),
   SessionCardDialogs: () => import("./SessionCardDialogs.js").then((m) => ({ default: m.SessionCardDialogs })),

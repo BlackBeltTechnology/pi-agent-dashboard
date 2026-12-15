@@ -1,4 +1,4 @@
-import type { OpenSpecArtifact, OpenSpecChange } from "@blackbelt-technology/pi-dashboard-shared/types.js";
+import type { OpenSpecArtifact } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import React from "react";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 
@@ -20,7 +20,7 @@ export function artifactLetter(id: string): string {
   return LETTER_MAP[id] ?? id.charAt(0).toUpperCase();
 }
 
-export function statusColor(status: string): string {
+function statusColor(status: string): string {
   if (status === "done") return "text-[var(--accent-green-text)]";
   if (status === "ready") return "text-[var(--accent-yellow-text)]";
   return "text-[var(--text-secondary)]";
@@ -77,10 +77,4 @@ export function ArtifactLettersButton({
       ))}
     </button>
   );
-}
-
-export function allArtifactsDone(artifacts: OpenSpecChange["artifacts"]): boolean {
-  // `skipped` (skip_specs change) satisfies — mirrors the CLI's isPlanningComplete.
-  // See change: dispatch-provider-auth-event.
-  return artifacts.length > 0 && artifacts.every((a) => a.status === "done" || a.status === "skipped");
 }

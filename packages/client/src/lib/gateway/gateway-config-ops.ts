@@ -105,10 +105,8 @@ export type { BindReachability, TrustSuggestion } from "@blackbelt-technology/pi
 export {
   collectTrustedEntries,
   dedupeInterfaceOffers,
-  isLoopbackOnlyEntry,
   isValidTrustEntry,
   pendingEffectiveHost,
   trustEntryCovers,
   unreachableTrustedEntries,
-  wellKnownContainingRange,
 } from "@blackbelt-technology/pi-dashboard-shared/bind-reachability.js";

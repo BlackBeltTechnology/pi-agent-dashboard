@@ -82,7 +82,7 @@ export function computeReorder(
 // scroll-live droppable rects in.
 
 /** Vertical extent of one rendered card, in the same space as the pointer Y. */
-export type CardRect = { top: number; bottom: number };
+type CardRect = { top: number; bottom: number };
 
 /** Rendered card name → its scroll-live vertical extent. */
 export type CardRectMap = Map<string, CardRect>;

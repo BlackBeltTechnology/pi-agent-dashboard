@@ -19,7 +19,7 @@ export interface IntentPreview {
   previews: string[];
 }
 
-export interface BatchSummary {
+interface BatchSummary {
   commands: number;
   lines: number;
   size: string;
@@ -28,7 +28,7 @@ export interface BatchSummary {
 }
 
 /** A `- <label> (<size>)` row under `## Indexed Sections`. */
-export interface SectionRow {
+interface SectionRow {
   label: string;
   size?: string;
 }
@@ -48,7 +48,7 @@ export interface QueryBlock {
  * sentence leaves them all undefined and the renderer falls back to `message`.
  * See change: repair-tool-error-surfaces (design.md → D2b).
  */
-export interface CtxExecutionShape {
+interface CtxExecutionShape {
   /** prose preceding the first recognised part, so no text is ever dropped */
   preamble?: string;
   /** the fenced block's contents, verbatim */
@@ -108,7 +108,7 @@ function parseError(text: string): Extract<CtxResult, { kind: "error" }> {
  * it unconditionally. Never throws: every part is matched independently and a
  * partial body simply yields fewer fields.
  */
-export function parseExecutionShape(text: string): CtxExecutionShape {
+function parseExecutionShape(text: string): CtxExecutionShape {
   const out: CtxExecutionShape = {};
   const fence = text.match(/^```(\w*)[ \t]*\n([\s\S]*?)\n?^```[ \t]*$/m);
   if (fence) {
