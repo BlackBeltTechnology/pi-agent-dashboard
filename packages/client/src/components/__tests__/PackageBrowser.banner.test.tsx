@@ -3,7 +3,6 @@
  * See change: rework-addons-browse-tab (test 8.17; test-plan #F9).
  */
 import { act, cleanup, render, screen } from "@testing-library/react";
-import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { packageQueue } from "../../lib/package/package-queue.js";
 import { PackageBrowser } from "../packages/PackageBrowser.js";

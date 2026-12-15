@@ -12,15 +12,15 @@
  * See change: rework-addons-browse-tab (D6, D7, D8).
  */
 
+import { SettingsStatusPill } from "@blackbelt-technology/dashboard-plugin-runtime";
 import type {
   EnrichedRecommendedExtension,
   RecommendedExtensionStatus,
 } from "@blackbelt-technology/pi-dashboard-shared/recommended-extensions.js";
 import { sourcesMatch } from "@blackbelt-technology/pi-dashboard-shared/source-matching.js";
-import { SettingsStatusPill } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { mdiChevronDown, mdiChevronRight, mdiLoading, mdiPackageVariantClosed, mdiStar } from "@mdi/js";
 import { Icon } from "@mdi/react";
-import React, { useCallback, useState } from "react";
+import { useCallback, useState } from "react";
 import { usePackageOperations } from "../../hooks/usePackageOperations.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { fmtWeekly } from "../../lib/package/browse-entries.js";

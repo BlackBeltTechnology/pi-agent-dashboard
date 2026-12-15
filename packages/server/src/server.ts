@@ -152,7 +152,7 @@ import type { OAuthLoginFlow } from "./auth/pi-oauth-types.js";
 import { createPluginCredentialStore } from "./auth/plugin-credential-store.js";
 import { createRepinEligibility, createRepinHook } from "./auth/plugin-repin.js";
 import { isServerTrusted } from "./auth/plugin-server-trust.js";
-import { bearerChannelOf, isProvenTls } from "./auth/proven-tls.js";
+import { bearerChannelOf, } from "./auth/proven-tls.js";
 import { setOAuthRegistryRuntimeSource, setPackageProviderIdsSource } from "./auth/provider-auth-registry.js";
 import { hasAnthropicCredential, readAuthJson } from "./auth/provider-auth-storage.js";
 import { countReloads, type RadiusMcpService } from "./auth/radius-mcp.js";
@@ -5049,7 +5049,7 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
                   rawConfig = JSON.parse(raw);
                 } catch { /* start fresh */ }
                 rawConfig.plugins = { ...(rawConfig.plugins as Record<string, unknown> ?? {}), [id]: merged };
-                const fs = (await import('node:fs')).default;
+                const _fs = (await import('node:fs')).default;
                 writeConfigFileSecure(CONFIG_FILE, `${JSON.stringify(rawConfig, null, 2)}\n`);
                 browserGateway.broadcast({
                   type: 'plugin_config_update',

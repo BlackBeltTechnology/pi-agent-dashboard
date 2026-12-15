@@ -3,7 +3,6 @@
  * Failed + Retry. See change: rework-addons-browse-tab (tests 7.3, 7.4; test-plan #E22, #X13).
  */
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { usePackageOperations } from "../../hooks/usePackageOperations.js";
 import { packageQueue } from "../../lib/package/package-queue.js";

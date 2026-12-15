@@ -15,7 +15,7 @@
  *
  * See change: rework-addons-browse-tab (D4, tasks 3.2-3.3).
  */
-import { isReloadArmed, isReloadBusy, type DispatchReloadOptions, type ReloadOutcome } from "../rpc-keeper/dispatch-reload.js";
+import { type DispatchReloadOptions, isReloadArmed, isReloadBusy, type ReloadOutcome } from "../rpc-keeper/dispatch-reload.js";
 import { createDeferredReloader, type DeferredOutcome } from "./deferred-reloader.js";
 
 export interface PackageDrainReloadDeps {

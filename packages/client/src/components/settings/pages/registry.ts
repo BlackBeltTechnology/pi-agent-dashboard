@@ -94,7 +94,6 @@ export const DEFAULT_SETTINGS_PAGE: SettingsPageId = "providers";
 
 /** Library tabs (`/settings/library/<tab>`); an unknown tab opens Skills. */
 export const LIBRARY_TABS = ["skills", "agents", "prompts", "themes"] as const;
-type LibraryTab = (typeof LIBRARY_TABS)[number];
 
 /** `/settings/services/runtimes` selects the Runtimes tab (the sub-segment is otherwise a service id). */
 export const SERVICES_RUNTIMES_TAB = "runtimes";

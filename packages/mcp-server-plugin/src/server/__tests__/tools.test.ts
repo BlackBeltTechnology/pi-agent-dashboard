@@ -4,18 +4,18 @@
  */
 import { describe, expect, it } from "vitest";
 import { GENERATED_TOOLS } from "../generated/tools.js";
-import { MANIFEST } from "../tools.manifest.js";
 import {
   ALL_CONTEXT_MEMBERS,
   ALLOWLISTED_CONTEXT_MEMBERS,
   assertContextPartitionTotal,
   checkToolCompleteness,
   DENIED_CONTEXT_MEMBERS,
-  findTool,
   FORBIDDEN_VERB_NAMES,
+  findTool,
   INTERNAL_ONLY_CONTEXT_MEMBERS,
   listTools,
 } from "../tools.js";
+import { MANIFEST } from "../tools.manifest.js";
 
 const resolverFor = (names: readonly string[]) => (name: string) =>
   names.includes(name) ? () => undefined : undefined;

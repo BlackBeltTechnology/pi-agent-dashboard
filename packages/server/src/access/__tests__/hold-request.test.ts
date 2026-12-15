@@ -1,8 +1,8 @@
 import type { Socket } from "node:net";
 import Fastify, { type FastifyInstance } from "fastify";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Hold, Resolution } from "../grant-coordinator.js";
 import { PackageManagerWrapper } from "../../package/package-manager-wrapper.js";
+import type { Hold, Resolution } from "../grant-coordinator.js";
 import { awaitHold, holdRequestSignal } from "../hold-request.js";
 
 /**

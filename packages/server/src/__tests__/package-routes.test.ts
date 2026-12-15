@@ -5,12 +5,12 @@
 import type { FastifyInstance } from "fastify";
 import Fastify from "fastify";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createMutationOriginGate } from "../auth/mutation-origin-gate.js";
 import {
   InvalidMoveRequestError,
   InvalidResetRequestError,
   UnsupportedSourceForDestinationError,
 } from "../package/package-manager-wrapper.js";
-import { createMutationOriginGate } from "../auth/mutation-origin-gate.js";
 import { registerPackageRoutes } from "../routes/package-routes.js";
 
 // Bridge registry readers (dashboardManaged flag). Default: empty registry.

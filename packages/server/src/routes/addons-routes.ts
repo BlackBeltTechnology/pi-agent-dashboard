@@ -23,6 +23,7 @@ import path from "node:path";
 import { admitCwd, releaseAdmission } from "@blackbelt-technology/pi-dashboard-shared/cwd-guard.js";
 import type { AddonToggleRequest } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
 import type { FastifyInstance, FastifyReply } from "fastify";
+import { holdRequestSignal } from "../access/hold-request.js";
 import { readRestoreStore } from "../addons/addon-toggle-restore.js";
 import { folderToggle, gatherFolderCatalog } from "../addons/addons-folder-service.js";
 import {
@@ -34,7 +35,6 @@ import {
   planToggle,
   settingsPathOf,
 } from "../addons/addons-service.js";
-import { holdRequestSignal } from "../access/hold-request.js";
 import { ADDONS_HUB_LOCK_KEY, PLUGIN_CONFIG_LOCK_KEY, withSettingsWriteLock } from "../pi/settings-write-lock.js";
 import type { NetworkGuard } from "./route-deps.js";
 

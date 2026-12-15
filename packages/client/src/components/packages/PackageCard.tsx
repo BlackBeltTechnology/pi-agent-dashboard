@@ -4,8 +4,9 @@
  * install control (`InstallAction`). Update / check-update / uninstall live in the ⋮ menu.
  * See change: rework-addons-browse-tab (D6, D7).
  */
-import type { NpmPackageResult } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
+
 import { SettingsStatusPill } from "@blackbelt-technology/dashboard-plugin-runtime";
+import type { NpmPackageResult } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
 import { mdiPackageVariantClosed } from "@mdi/js";
 import type { PackageOperationStatus } from "../../hooks/usePackageOperations.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";

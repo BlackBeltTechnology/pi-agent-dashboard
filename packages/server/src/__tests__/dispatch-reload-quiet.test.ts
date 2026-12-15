@@ -4,13 +4,13 @@
  * See change: rework-addons-browse-tab (test-plan #X2).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createDeferredReloader } from "../runtime-overlay/deferred-reloader.js";
 import {
   _resetForwardedReloads,
   type DispatchReloadContext,
   dispatchReload,
   isReloadBusy,
 } from "../rpc-keeper/dispatch-reload.js";
+import { createDeferredReloader } from "../runtime-overlay/deferred-reloader.js";
 
 function ctxWith(session: { status: string; compacting?: boolean }) {
   const feedback: Array<{ command: string; status: string; message?: string }> = [];
@@ -60,7 +60,7 @@ describe("dispatchReload quietRefusal", () => {
     let reads = 0;
     h.ctx.getSession = () => (++reads === 1 ? { status: "streaming" } : { status: "idle" });
     const settled: Array<[string, string]> = [];
-    let busyAtCheck = false; // drain's isReloadBusy check said idle
+    const busyAtCheck = false; // drain's isReloadBusy check said idle
     const reloader = createDeferredReloader({
       reload: (sid) => dispatchReload(sid, h.ctx, { quietRefusal: true }),
       isBusy: () => busyAtCheck,

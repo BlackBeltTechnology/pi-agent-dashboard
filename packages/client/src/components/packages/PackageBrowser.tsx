@@ -6,12 +6,14 @@
  *
  * See change: rework-addons-browse-tab (D5-D9).
  */
+
+import { SettingsNotice } from "@blackbelt-technology/dashboard-plugin-runtime";
 import type { EnrichedRecommendedExtension } from "@blackbelt-technology/pi-dashboard-shared/recommended-extensions.js";
 import type { NpmPackageResult } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
-import { SettingsNotice } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { mdiChevronDown, mdiChevronRight, mdiLink, mdiLoading, mdiMagnify, mdiPackageVariantClosed } from "@mdi/js";
 import { Icon } from "@mdi/react";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type React from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useInstalledPackages } from "../../hooks/useInstalledPackages.js";
 import { usePackageOperations } from "../../hooks/usePackageOperations.js";
 import { usePackageSearch } from "../../hooks/usePackageSearch.js";

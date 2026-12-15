@@ -16,8 +16,7 @@ import type {
 	InstalledPackage,
 	PiCoreStatus,
 } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import React from "react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { packageQueue } from "../../lib/package/package-queue.js";
 import { UnifiedPackagesSection } from "../packages/UnifiedPackagesSection.js";
@@ -166,12 +165,10 @@ describe("UnifiedPackagesSection — pi-core update survives unmount", () => {
 			await flush();
 		});
 		expect(packageQueue.getStateForSource(`pi-core:${PI}`)).toBe("success");
-		await act(async () => {
-			await new Promise((r) => setTimeout(r, 3100));
-		});
-		expect(
-			updateItem(`pi-core-row-${PI}`).disabled,
-		).toBe(false);
+		await waitFor(
+			() => expect(updateItem(`pi-core-row-${PI}`).disabled).toBe(false),
+			{ timeout: 5000 },
+		);
 		expect(screen.queryByTestId(`pi-core-row-${PI}-busy`)).toBeNull();
 	});
 

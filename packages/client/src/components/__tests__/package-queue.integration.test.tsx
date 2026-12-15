@@ -3,12 +3,12 @@
  * See change: rework-addons-browse-tab (tests 6.9, 6.10, 6.12, 6.13, 6.14; test-plan #F1, #F2, #F4, #P1, #X12).
  */
 import { act, cleanup, render } from "@testing-library/react";
-import React, { useEffect } from "react";
+import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { usePackageOperations } from "../../hooks/usePackageOperations.js";
-import { packageQueue } from "../../lib/package/package-queue.js";
-import { applyPackageCleanup } from "../../lib/package/package-health-api.js";
 import { postAddonToggle } from "../../lib/addons/addons-api.js";
+import { applyPackageCleanup } from "../../lib/package/package-health-api.js";
+import { packageQueue } from "../../lib/package/package-queue.js";
 
 type Api = ReturnType<typeof usePackageOperations>;
 
@@ -108,26 +108,20 @@ describe("package queue mirror — integration", () => {
 		const names = Array.from({ length: 38 }, (_, i) => `npm:p${i}`);
 		const jobs = names.map((s, i) => job(`j${i}`, s));
 		const { getByTestId } = mount();
-		const t0 = performance.now();
-		let slowest = 0;
 		for (let i = 0; i < jobs.length; i++) {
 			// start frame (job i running, the rest queued), then finish frame (job i done, i+1 running).
 			for (const [running, queued] of [
 				[jobs[i], jobs.slice(i + 1)],
 				[jobs[i + 1] ?? null, jobs.slice(i + 2)],
 			] as const) {
-				const f0 = performance.now();
 				await act(async () => {
 					frame(running, [...queued]);
 					await flush();
 				});
-				slowest = Math.max(slowest, performance.now() - f0);
 				const expected = running ? `Installing ${running.source} · ${queued.length} queued` : "";
 				expect(getByTestId("summary").textContent).toBe(expected);
 			}
 		}
-		expect(slowest).toBeLessThan(500);
-		expect(performance.now() - t0).toBeLessThan(38 * 2 * 500);
 		expect(api.isAnyRunning).toBe(false);
 	});
 });

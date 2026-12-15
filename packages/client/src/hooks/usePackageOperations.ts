@@ -33,7 +33,6 @@ import {
   type PackageOperationStatus,
   type PackageScope,
   packageQueue,
-  piCoreSource,
   type RunningOp,
 } from "../lib/package/package-queue.js";
 import {

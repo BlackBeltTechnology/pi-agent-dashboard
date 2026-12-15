@@ -357,11 +357,11 @@ describe("dispatch does not re-resolve the version (single resolution site, D1)"
   });
 });
 
+import { GENERATED_TOOLS, type GeneratedTool } from "../generated/tools.js";
 // ── E10, X1–X4 (test-plan expand-mcp-tiered-surface) ──────────────────────
 // Tier filter + scope challenge. A fixture manifest with one tool per tier
 // exercises the filter without the full 130-row manifest.
 import { RPC_INSUFFICIENT_SCOPE } from "../jsonrpc.js";
-import { GENERATED_TOOLS, type GeneratedTool } from "../generated/tools.js";
 
 const fixtureTools: readonly GeneratedTool[] = [
   {

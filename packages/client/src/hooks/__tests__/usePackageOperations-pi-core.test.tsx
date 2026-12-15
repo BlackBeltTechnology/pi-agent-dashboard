@@ -4,7 +4,6 @@
  * See change: unify-pi-core-into-package-queue.
  */
 import { act, cleanup, render } from "@testing-library/react";
-import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { packageQueue } from "../../lib/package/package-queue.js";
 import { usePackageOperations } from "../usePackageOperations.js";

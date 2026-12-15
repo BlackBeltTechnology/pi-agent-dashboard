@@ -11,13 +11,13 @@ import type {
 	PiCoreStatus,
 } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { packageQueue } from "../../lib/package/package-queue.js";
 
 const piCoreJob = (names: string[]) => ({ id: "job-core", kind: "exclusive", label: "pi-core update", source: `pi-core:${names.join(",")}`, position: 0 });
 const queueFrame = (running: unknown, queued: unknown[] = []) =>
 	window.dispatchEvent(new CustomEvent("pi-package-event", { detail: { type: "package_queue_state", running, queued } }));
+
 import { UnifiedPackagesSection } from "../packages/UnifiedPackagesSection.js";
 import { feature, part } from "./addons-feature-fixtures.js";
 

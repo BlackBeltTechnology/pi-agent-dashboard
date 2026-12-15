@@ -12,7 +12,7 @@
  * See change: reset-override-to-npm, addons-hub-declutter (test-plan E14, E15).
  */
 
-import { cleanup, fireEvent, render, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PackageRow } from "../components/packages/PackageRow.js";
 

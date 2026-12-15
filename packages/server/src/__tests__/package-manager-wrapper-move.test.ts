@@ -8,10 +8,8 @@ import {
 } from "@blackbelt-technology/pi-dashboard-shared/tool-registry/index.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-	AlreadyAtDestinationError,
 	InvalidMoveRequestError,
 	PackageManagerWrapper,
-	UnsupportedSourceForDestinationError,
 } from "../package/package-manager-wrapper.js";
 
 // ──────────────────────────────────────────────────────────────────

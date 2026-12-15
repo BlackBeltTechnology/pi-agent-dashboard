@@ -14,14 +14,14 @@
  * See change: fix-pi-core-update-cross-minor.
  */
 import { spawn } from "node:child_process"; // ban:child_process-ok npm-update streams stdout/stderr via pipe for progress events; refactor to platform/spawn Recipe is tracked tech debt
-import path from "node:path";
-import os from "node:os";
 import { existsSync, readFileSync } from "node:fs";
-import type { PiCorePackage, PiCoreUpdateResult } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
-import { getDefaultRegistry } from "@blackbelt-technology/pi-dashboard-shared/tool-registry/index.js";
+import os from "node:os";
+import path from "node:path";
+import type { LaunchSource } from "@blackbelt-technology/pi-dashboard-shared/dashboard-starter.js";
 import { normalizeEnvPathKey } from "@blackbelt-technology/pi-dashboard-shared/platform/env-path-key.js";
 import { prependManagedNodeToPath } from "@blackbelt-technology/pi-dashboard-shared/platform/managed-node-path.js";
-import type { LaunchSource } from "@blackbelt-technology/pi-dashboard-shared/dashboard-starter.js";
+import type { PiCorePackage, PiCoreUpdateResult } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
+import { getDefaultRegistry } from "@blackbelt-technology/pi-dashboard-shared/tool-registry/index.js";
 import type { PackageManagerWrapper } from "../package/package-manager-wrapper.js";
 import { resolvePiPackageDir } from "./pi-package-dir.js";
 
@@ -238,7 +238,7 @@ function classifyPiUpdate(
 		// With a user command pi re-checked `pi --version` itself: trust the line.
 		if (userCommand) return "updated";
 		const target = updatedLine[1] ?? withTarget?.[1];
-		// pi prints "Updated" after the child exits 0 without re-checking on its npm/pnpm path.
+		// pi prints "Updated" after the child exits 0 without re-checking on its npm path.
 		return target && after === target && after !== before ? "updated" : "failed";
 	}
 	if (/already up to date/i.test(text)) return "up-to-date";

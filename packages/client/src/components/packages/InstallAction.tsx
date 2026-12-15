@@ -3,9 +3,10 @@
  * progress line / Installed + Manage / Failed + Retry. Used by the Browse rows (`PackageCard`).
  * See change: rework-addons-browse-tab (D6).
  */
+
+import { SettingsStatusPill } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { mdiCheck, mdiLoading } from "@mdi/js";
 import { Icon } from "@mdi/react";
-import { SettingsStatusPill } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { BTN } from "../settings/kit/index.js";
 
