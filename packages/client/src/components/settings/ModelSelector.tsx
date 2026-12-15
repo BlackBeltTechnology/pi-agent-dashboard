@@ -11,6 +11,15 @@ import { useModelConfigOptional } from "../../lib/state/ModelConfigContext.js";
 import { usePopoverBoundary } from "../../lib/state/PopoverBoundaryContext.js";
 import { thinkingLevelsFor } from "./ThinkingLevelSelector.js";
 
+/**
+ * Upper bound of the panel's fixed parts (header, filters, level tabs),
+ * measured in a real browser: 191px desktop, 238px below `sm`, +44px for the
+ * role tabs → 282px. See change: fix-model-selector-flip-threshold.
+ */
+const MODEL_PANEL_CHROME_MAX = 282;
+/** Below-space under which the panel flips up: chrome plus a usable list. */
+export const MODEL_PANEL_FLIP_THRESHOLD = MODEL_PANEL_CHROME_MAX + LIST_POPOVER_MIN_HEIGHT;
+
 // Per-browser view-state persistence (NOT favorites — those persist server-side).
 // See change: enrich-model-selector-capabilities-favorites.
 const PROVIDER_FILTER_KEY = "modelselector.providerFilter";
@@ -987,6 +996,7 @@ export function ModelSelector({ current, models, onSelect, onRefresh, refreshErr
     // generous floor rather than collapsing to a sliver.
     // See change: fix-popover-pane-bounded-height.
     minPopoverHeight: LIST_POPOVER_MIN_HEIGHT,
+    threshold: MODEL_PANEL_FLIP_THRESHOLD,
   });
 
   const { favSet, toggle: effectiveToggle, favoritesEnabled } = useFavoritesSource(favorites, onToggleFavorite);

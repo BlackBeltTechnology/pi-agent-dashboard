@@ -52,6 +52,8 @@ export interface ServerModelRuntime {
   getProviders(): readonly RuntimeProvider[];
   getProvider(providerId: string): RuntimeProvider | undefined;
   getModels(providerId?: string): readonly any[];
+  /** Every model type (chat, classifier, image, ...). Optional: fakes may omit it. */
+  getAllModels?(providerId?: string): readonly any[];
   getAuth(model: any, overrides?: { signal?: AbortSignal }): Promise<RuntimeAuthResult | undefined>;
   streamSimple(model: any, context: any, options?: any): AsyncIterable<any>;
   registerProvider(providerId: string, config: RuntimeProviderConfig): void;

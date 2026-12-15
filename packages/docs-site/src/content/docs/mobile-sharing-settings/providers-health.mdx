@@ -70,6 +70,7 @@ The dashboard does not send these credentials, so it cannot test them:
 - Amazon Bedrock rows.
 - An overridden ChatGPT subscription host.
 - An Environment row without a variable name. Its credential is ambient, and the server cannot read it.
+- A custom endpoint whose only models are decision or image models.
 
 Other rows are tested from the dashboard server. An Environment row is tested with the value of its variable, for that one call only. The value is not saved.
 
@@ -85,7 +86,7 @@ The row shows **Testing…** straight away. The response that saved the change d
 
 ## Test with another model
 
-To test a different model, open the row's test picker and choose **Test with another model…**. Pick a model, or keep **Automatic** to let the dashboard choose. Then run the test. On custom endpoints, embedding, reranking, speech, image and moderation models are not offered.
+To test a different model, open the row's test picker and choose **Test with another model…**. Pick a model, or keep **Automatic** to let the dashboard choose. Then run the test. On custom endpoints, embedding, reranking, speech, image, decision and moderation models are not offered.
 
 ## How to use it
 
