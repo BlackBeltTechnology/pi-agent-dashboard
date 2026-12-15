@@ -32,7 +32,7 @@ import { FIXTURE_GIT } from "./index.js";
 import { resolveContainer } from "./container-proc.js";
 
 /** Frame as the server forwarded it to the bridge, stamped on arrival (host clock). */
-export interface BridgeFrame {
+interface BridgeFrame {
   type: string;
   at: number;
   [key: string]: unknown;
@@ -156,7 +156,7 @@ export async function connectSudoBridge(
 }
 
 /** A `sudo_credential_*` frame the page sent or received. Never read `password` outside a leak assertion. */
-export interface PageSudoFrame {
+interface PageSudoFrame {
   type: string;
   sessionId?: string;
   callId?: string;

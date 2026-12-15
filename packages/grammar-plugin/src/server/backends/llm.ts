@@ -30,7 +30,7 @@ const KIND_LABELS: Record<GrammarIssueKind, string> = {
 };
 
 /** Build the short `"2 spelling · 1 grammar"` summary from the suggestions. */
-export function summarize(suggestions: GrammarSuggestion[]): string {
+function summarize(suggestions: GrammarSuggestion[]): string {
   if (suggestions.length === 0) return "No issues found";
   const counts = new Map<GrammarIssueKind, number>();
   for (const s of suggestions) counts.set(s.kind, (counts.get(s.kind) ?? 0) + 1);

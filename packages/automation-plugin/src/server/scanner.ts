@@ -15,12 +15,12 @@ import { parseAutomationYaml } from "./automation-schema.js";
 import type { AutomationScope, DiscoveredAutomation } from "../shared/automation-types.js";
 
 /** The `.pi/automation/` subdir holding `<name>/automation.yaml` dirs. */
-export function automationRootFor(scopeBase: string): string {
+function automationRootFor(scopeBase: string): string {
   return path.join(scopeBase, ".pi", "automation");
 }
 
 /** Scan a single scope base directory (`<repo>` or `~`). */
-export function scanScope(
+function scanScope(
   scopeBase: string,
   scope: AutomationScope,
   knownKinds: ReadonlySet<string>,

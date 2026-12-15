@@ -33,4 +33,3 @@ export const DOCTOR_IPC_CHANNELS = [
   "doctor:copy",
   "doctor:open-managed-dir",
 ] as const;
-export type DoctorIpcChannel = (typeof DOCTOR_IPC_CHANNELS)[number];

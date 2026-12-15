@@ -98,10 +98,3 @@ export function hasBundledNode(
 ): boolean {
   return !!bundledNodeDir && exists(bundledBinary(bundledNodeDir, platform));
 }
-
-/**
- * Build the bundledNodeDir path from the app resources path.
- */
-export function bundledNodeDirFromResources(resourcesPath: string): string {
-  return path.join(resourcesPath, "node");
-}

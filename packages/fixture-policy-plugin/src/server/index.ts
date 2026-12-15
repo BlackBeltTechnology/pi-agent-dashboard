@@ -13,7 +13,7 @@ import type { ServerPluginContext } from "@blackbelt-technology/dashboard-plugin
 import { parseFixturePolicyConfig } from "./config.js";
 import { createFixturePolicy } from "./policy.js";
 
-export async function registerPlugin(ctx: ServerPluginContext): Promise<void> {
+async function registerPlugin(ctx: ServerPluginContext): Promise<void> {
   const config = parseFixturePolicyConfig(ctx.getPluginConfig());
   if (!config.enabled) {
     ctx.logger.info("fixture-policy disabled; no policy registered");

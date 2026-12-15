@@ -149,7 +149,7 @@ const FILE_TABLE_HEADER = /^\|\s*File\s*\|\s*Purpose\s*\|\s*$/;
 const TABLE_DELIMITER = /^\|(?:\s*:?-+:?\s*\|)+$/;
 const ROW_PATH = /^\|\s*`([^`]+)`\s*\|/;
 
-export interface DoxRow {
+interface DoxRow {
   path: string; // the backticked row path (relative to its AGENTS.md dir)
   line: string; // the raw line
   lineIndex: number; // index into text.split("\n") — the --fix prune key
@@ -373,7 +373,7 @@ export function listEmptyPurposeRows(opts: { cwd: string; dir?: string }): Empty
 }
 
 /** Source-file walk (delta ①②), exported for the file-index migration. */
-export function sourceFiles(cwd: string, ignore?: GitignoreMatcher): string[] {
+function sourceFiles(cwd: string, ignore?: GitignoreMatcher): string[] {
   return walkSource(cwd, [], ignore);
 }
 

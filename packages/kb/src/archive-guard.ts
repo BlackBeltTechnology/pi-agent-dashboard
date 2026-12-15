@@ -11,8 +11,8 @@ import { promisify } from "node:util";
 
 export type ArchiveKind = "tar" | "zip";
 export interface ArchiveLimits { maxEntries?: number; maxExpandedBytes?: number }
-export const DEFAULT_MAX_ENTRIES = 50_000;
-export const DEFAULT_MAX_EXPANDED_BYTES = 256 * 1024 * 1024;
+const DEFAULT_MAX_ENTRIES = 50_000;
+const DEFAULT_MAX_EXPANDED_BYTES = 256 * 1024 * 1024;
 
 const execFileAsync = promisify(execFile);
 /** Per-call bound: a hung tar/unzip must not pin a reindex job forever. */

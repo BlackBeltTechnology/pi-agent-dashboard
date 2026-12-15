@@ -13,7 +13,7 @@ import type { ServerPluginContext } from "@blackbelt-technology/dashboard-plugin
 import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import Fastify from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { registerPlugin } from "../index.js";
+import registerPlugin from "../index.js";
 import { type ListSessionsArgs, listSessions } from "../list-sessions.js";
 
 interface CtxHandle {

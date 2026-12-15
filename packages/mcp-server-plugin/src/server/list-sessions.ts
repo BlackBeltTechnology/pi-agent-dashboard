@@ -22,13 +22,13 @@ import type {
 } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 
 /** Default page size when the caller passes no `limit` (design D1). */
-export const DEFAULT_LIMIT = 25;
+const DEFAULT_LIMIT = 25;
 
 /** Hard maximum a caller cannot raise (design D1). */
-export const MAX_LIMIT = 200;
+const MAX_LIMIT = 200;
 
 /** The accepted `status` filter values — mirrors `SessionStatus`. */
-export const SESSION_STATUSES: readonly SessionStatus[] = [
+const SESSION_STATUSES: readonly SessionStatus[] = [
   "active",
   "idle",
   "streaming",
@@ -52,7 +52,7 @@ export interface ListSessionsPage {
 }
 
 /** The recency sort key, matching the server snapshot and the client card badge. */
-export function sessionSortKey(session: DashboardSession): number {
+function sessionSortKey(session: DashboardSession): number {
   return session.endedAt ?? session.lastActivityAt ?? session.startedAt;
 }
 

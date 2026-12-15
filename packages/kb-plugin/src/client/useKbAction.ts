@@ -56,7 +56,7 @@ function deriveSectionState(i: {
 }
 
 /** The ONE KB action, by kind. */
-export type KbActionKind = "pin" | "missing" | "configure" | "retry" | "busy" | "index" | "reindex";
+type KbActionKind = "pin" | "missing" | "configure" | "retry" | "busy" | "index" | "reindex";
 
 function actionKindFor(state: KbSectionState, busy: boolean, sourceCount: number | undefined): KbActionKind {
   if (state === "denied" || state === "pinning") return "pin";

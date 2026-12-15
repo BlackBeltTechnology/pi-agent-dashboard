@@ -17,7 +17,6 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import type { DoctorReport } from "@blackbelt-technology/pi-dashboard-shared/doctor-core.js";
 import { app, BrowserWindow, clipboard, ipcMain, shell } from "electron";
 import { runDoctor } from "./doctor.js";
-import { DOCTOR_IPC_CHANNELS } from "./doctor-bridge-contract.js";
 import { MANAGED_DIR } from "./managed-paths.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -201,11 +200,7 @@ export function openDoctorWindow(): BrowserWindow {
   return doctorWindow;
 }
 
-/** Exported for the channel-name-drift lint test. */
-export const REGISTERED_DOCTOR_CHANNELS: readonly string[] = DOCTOR_IPC_CHANNELS;
-
 // Re-export a marker so test harness can ensure the module loaded.
-export { ipcMain as _ipcMain };
 
 // Silence unused-import warnings for `app` (kept available for future use).
 void app;

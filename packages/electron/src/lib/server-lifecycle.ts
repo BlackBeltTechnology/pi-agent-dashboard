@@ -498,7 +498,7 @@ export type LaunchOutcome =
   | { kind: "started"; url: string }
   | { kind: "failed"; reason: string; logTail: string };
 
-export type LaunchStatus =
+type LaunchStatus =
   | { phase: "starting" }
   | { phase: "shutting-down-existing" }
   | { phase: "spawning" }

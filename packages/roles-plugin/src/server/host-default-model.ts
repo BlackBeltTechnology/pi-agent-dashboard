@@ -15,8 +15,8 @@ import type { UsageEntry } from "./role-bindings.js";
 
 type Consume = <T>(key: string) => T | undefined;
 
-export const DEFAULT_MODEL_USAGE_OWNER = "dashboard.defaultModel";
-export const DEFAULT_MODEL_USAGE_LABEL = "Default model (new sessions)";
+const DEFAULT_MODEL_USAGE_OWNER = "dashboard.defaultModel";
+const DEFAULT_MODEL_USAGE_LABEL = "Default model (new sessions)";
 
 export function remirrorPiDefaults(consume: Consume, warn: (msg: string) => void = () => {}): void {
   const remirror = consume<() => Promise<void> | void>("host.remirrorPiDefaults");

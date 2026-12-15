@@ -12,7 +12,7 @@
 import { KB_BLOCK_MAX_BYTES, parseKbBlock } from "./kb-block.js";
 import type { KbBlockResult } from "./types.js";
 
-export type FmScalar = string | number | boolean;
+type FmScalar = string | number | boolean;
 export type FmValue = FmScalar | string[];
 
 export interface ParsedFrontmatter {

@@ -22,7 +22,7 @@ import { matchesEventTypePattern } from "@blackbelt-technology/pi-dashboard-shar
 import type { DashboardEvent } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 
 /** Event shape a slice or finalizer reads (structurally the shell's `DashboardEvent`). */
-export type SessionEventLike = DashboardEvent;
+type SessionEventLike = DashboardEvent;
 
 /**
  * A plugin's contribution to the session event reducer.

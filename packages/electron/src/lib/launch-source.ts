@@ -52,7 +52,7 @@ export type { LaunchSource, SourceKind };
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
-export const VALID_SOURCE_KINDS: ReadonlySet<SourceKind> = new Set<SourceKind>([
+const VALID_SOURCE_KINDS: ReadonlySet<SourceKind> = new Set<SourceKind>([
   "attach",
   "devMonorepo",
   "bundled",
@@ -134,7 +134,7 @@ export function parsePreferOverride(
 
 // ── Probe interfaces ──────────────────────────────────────────────────────────
 
-export interface HealthProbeResult {
+interface HealthProbeResult {
   running: boolean;
   starter?: DashboardStarter;
   url?: string;

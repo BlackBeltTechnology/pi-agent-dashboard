@@ -27,7 +27,7 @@ function expandHome(input: string): string {
  * Resolve the agent root: `PI_CODING_AGENT_DIR` (trimmed, `~`-expanded,
  * resolved) when set, else `<home>/.pi/agent`.
  */
-export function resolveAgentRoot(env: Record<string, string | undefined> = process.env): string {
+function resolveAgentRoot(env: Record<string, string | undefined> = process.env): string {
   const configured = env.PI_CODING_AGENT_DIR?.trim();
   return configured ? path.resolve(expandHome(configured)) : path.join(os.homedir(), ".pi", "agent");
 }

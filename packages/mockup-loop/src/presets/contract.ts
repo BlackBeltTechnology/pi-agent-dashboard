@@ -18,10 +18,10 @@ import { getPreset } from "./registry.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 /** Package-root `presets-data/` (src/presets/ → ../../presets-data). */
-export const PRESETS_DATA_DIR = path.resolve(HERE, "..", "..", "presets-data");
+const PRESETS_DATA_DIR = path.resolve(HERE, "..", "..", "presets-data");
 
 /** A DTCG token node: leaf carries `$value`; groups nest further nodes. */
-export interface DtcgNode {
+interface DtcgNode {
   $value?: unknown;
   $type?: string;
   $description?: string;
@@ -32,7 +32,7 @@ export interface DtcgContract {
   [key: string]: DtcgNode | unknown;
 }
 
-export function contractPath(id: string): string {
+function contractPath(id: string): string {
   return path.join(PRESETS_DATA_DIR, id, "contract.tokens.json");
 }
 
@@ -81,7 +81,7 @@ export function loadContract(id: string): DtcgContract {
 }
 
 /** Upstream token source per preset, used by `refreshContract`. */
-export const UPSTREAM_SOURCES: Record<string, string | null> = {
+const UPSTREAM_SOURCES: Record<string, string | null> = {
   shadcn: "https://ui.shadcn.com (CSS variables → DTCG)",
   mui: "@mui/material default theme (createTheme() → DTCG)",
   "material-3": "Material 3 --md-sys-* design tokens",

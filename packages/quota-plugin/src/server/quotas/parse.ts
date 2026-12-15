@@ -14,7 +14,7 @@ const HOUR = 3600;
 const DAY = 24 * HOUR;
 
 /** Percent of `used` against `limit`, clamped, 0 when the limit is unusable. */
-export function safePercent(used: number, limit: number): number {
+function safePercent(used: number, limit: number): number {
   if (!Number.isFinite(used) || !Number.isFinite(limit) || limit <= 0) return 0;
   return Math.max(0, Math.min(100, (used / limit) * 100));
 }

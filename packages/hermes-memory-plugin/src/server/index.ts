@@ -94,7 +94,7 @@ export function registerHermesRoutes(
   });
 }
 
-export async function registerPlugin(ctx: ServerPluginContext): Promise<void> {
+async function registerPlugin(ctx: ServerPluginContext): Promise<void> {
   ctx.logger.info("hermes-memory-plugin server entry activated");
   registerHermesRoutes(ctx.fastify, { logger: ctx.logger });
 }

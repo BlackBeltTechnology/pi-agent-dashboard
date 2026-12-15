@@ -7,9 +7,9 @@
  * Shared by global-setup (to boot) and the specs (to assert) — keep it data only.
  */
 
-export type ResolverMode = "on" | "off" | "dead";
-export type LoginPluginMode = "none" | "good" | "broken";
-export type Extra = "none" | "bogus-provider" | "github-provider" | "absent-policy" | "login-unconfigured";
+type ResolverMode = "on" | "off" | "dead";
+type LoginPluginMode = "none" | "good" | "broken";
+type Extra = "none" | "bogus-provider" | "github-provider" | "absent-policy" | "login-unconfigured";
 
 export interface Scenario {
   id: string;

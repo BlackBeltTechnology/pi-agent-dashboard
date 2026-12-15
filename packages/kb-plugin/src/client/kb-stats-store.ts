@@ -43,7 +43,7 @@ export const POLL_MS = 1000;
 /** Poll cadence while a stale-row resolver runs (`/stats` `resolver.running`). See change: redesign-kb-folder-page-and-stale-resolver (D8). */
 export const RESOLVER_POLL_MS = 5000;
 /** Consecutive `/stats` failures tolerated before giving up + surfacing `error`. */
-export const MAX_POLL_MISSES = 3;
+const MAX_POLL_MISSES = 3;
 /**
  * Bounded guard after which an unacknowledged optimistic `pending` clears (and
  * refetches, when still observed) so a job that settled before the first poll

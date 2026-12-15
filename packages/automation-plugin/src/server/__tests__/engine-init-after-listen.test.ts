@@ -6,7 +6,7 @@
  * never receive their prompt, and stay `running` forever).
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { registerPlugin } from "../index.js";
+import registerPlugin from "../index.js";
 
 afterEach(() => {
   vi.useRealTimers();

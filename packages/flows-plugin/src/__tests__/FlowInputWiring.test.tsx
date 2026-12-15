@@ -6,7 +6,7 @@
 import React, { useState } from "react";
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { render, cleanup, fireEvent, waitFor } from "@testing-library/react";
-import { FlowInputWiring } from "../client/FlowInputWiring.js";
+import { FlowInputWiringClaim } from "../client/FlowInputWiring.js";
 
 const INPUTS: Record<string, Array<{ name: string; type: string; required: boolean }>> = {
   "ns:a": [
@@ -38,7 +38,7 @@ function Harness({ startFlow }: { startFlow: string }) {
       <button data-testid="switch-b" onClick={() => setPayload((p) => ({ ...p, flow: "ns:b" }))}>
         switch
       </button>
-      <FlowInputWiring payload={payload} onChange={setPayload} cwd="/repo" />
+      <FlowInputWiringClaim payload={payload} onChange={setPayload} cwd="/repo" />
       <pre data-testid="payload">{JSON.stringify(payload)}</pre>
     </div>
   );

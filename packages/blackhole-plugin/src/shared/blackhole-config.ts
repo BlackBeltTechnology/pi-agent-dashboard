@@ -176,13 +176,6 @@ export const DEFAULTS: Partial<BlackholeConfig> = {
   agentMaxTurns: 16,
 };
 
-/** The per-worker chains this surface edits, in render order. */
-export const WORKER_CHAINS = [
-  { worker: "observer", primaryKey: "observerModel", fallbackKey: "observerFallbackModels" },
-  { worker: "reflector", primaryKey: "reflectorModel", fallbackKey: "reflectorFallbackModels" },
-  { worker: "dropper", primaryKey: "dropperModel", fallbackKey: "dropperFallbackModels" },
-] as const;
-
 export interface ValidationError {
   field: string;
   message: string;

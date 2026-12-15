@@ -13,7 +13,7 @@ export class Rewind extends Error {
   }
 }
 
-export type GateState =
+type GateState =
   | { kind: "playing" }
   | { kind: "held"; k: number }
   | { kind: "running"; k: number; q: number }
@@ -21,7 +21,7 @@ export type GateState =
   | { kind: "stopped" };
 
 /** What the shell sees (`mkGate`): running and rewinding are both `busy`. */
-export type GateView = "playing" | "held" | "busy" | "stopped";
+type GateView = "playing" | "held" | "busy" | "stopped";
 
 export interface StepGate {
   readonly state: GateState;

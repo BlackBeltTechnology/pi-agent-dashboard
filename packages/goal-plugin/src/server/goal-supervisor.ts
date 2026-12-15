@@ -47,7 +47,7 @@ export const POISON_K = 2;
 export const BREAKER_COUNT = 3;
 export const BREAKER_WINDOW_MS = 5 * 60_000;
 /** Exponential backoff between respawns (ms), indexed by consecutive-no-progress. */
-export const RESPAWN_BACKOFF_MS = [5_000, 15_000, 45_000] as const;
+const RESPAWN_BACKOFF_MS = [5_000, 15_000, 45_000] as const;
 
 // ── Injected dependencies (keeps the module pure + unit-testable) ───────────
 

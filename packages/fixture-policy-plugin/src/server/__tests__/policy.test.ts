@@ -1,7 +1,7 @@
 import type { Principal } from "@blackbelt-technology/pi-dashboard-shared/identity.js";
 import { describe, expect, it, vi } from "vitest";
 import { parseFixturePolicyConfig } from "../config.js";
-import { registerPlugin } from "../index.js";
+import registerPlugin from "../index.js";
 import { createFixturePolicy } from "../policy.js";
 
 const ISS = "https://kc.example/realms/app";

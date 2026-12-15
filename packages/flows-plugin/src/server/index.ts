@@ -74,7 +74,7 @@ export const FLOWS_STORE_POLICY: PluginStorePolicy = {
 /**
  * Plugin entrypoint called by the dashboard plugin loader at boot.
  */
-export async function registerPlugin(ctx: ServerPluginContext): Promise<void> {
+async function registerPlugin(ctx: ServerPluginContext): Promise<void> {
   const { logger, broadcastToSubscribers, registerBrowserHandler, emitEventToSession, sendToSession } = ctx;
   logger.info("flows-plugin server entry activated (server-driven intents)");
   ctx.registerStorePolicy?.(FLOWS_STORE_POLICY);

@@ -154,6 +154,17 @@ describe("the committed knip.json", () => {
     }
   });
 
+  it("#E8 ignores skill assets at any depth, but never skill scripts", () => {
+    // Skill assets (templates, CAD/geometry fixtures) are data, not modules;
+    // skill scripts stay scanned. See change: burn-down-knip-dead-code-debt.
+    expect(config.ignore).toContain("**/.pi/skills/**/assets/**");
+    const assets = globToRegExp("**/.pi/skills/**/assets/**");
+    expect(assets.test(".pi/skills/foo/assets/a.js")).toBe(true);
+    expect(assets.test("packages/skap/.pi/skills/skap/assets/x.asset.js")).toBe(true);
+    expect(assets.test(".pi/skills/foo/scripts/run.ts")).toBe(false);
+    expect(assets.test("packages/x/.pi/skills/foo/scripts/run.mjs")).toBe(false);
+  });
+
   it("#D1 records the owning engine in the config comment", () => {
     expect(readFileSync(join(REPO_ROOT, "scripts/knip-ratchet.mjs"), "utf8")).toMatch(/noUndeclaredDependencies/);
   });

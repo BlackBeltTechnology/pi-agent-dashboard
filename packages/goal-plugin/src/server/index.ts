@@ -109,7 +109,7 @@ const GOAL_DRIVER_SCOPE = {
   extensionConfig: { "pi-dashboard": { askUserPromptTimeoutSeconds: "0" } },
 } as const;
 
-export async function registerPlugin(ctx: ServerPluginContext): Promise<void> {
+async function registerPlugin(ctx: ServerPluginContext): Promise<void> {
   const { logger, broadcastToSubscribers, registerPiHandler, registerBrowserHandler, sendToSession } = ctx;
   const commandTier = probeGoalCommandSurface(detectGoalCommandSurface());
   logger.info(`goal-plugin server entry activated (command tier: ${commandTier})`);

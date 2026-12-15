@@ -29,9 +29,9 @@ import {
 } from "./staleness.js";
 
 /** History window scanned for a blob matching the acked hash. */
-export const DEFAULT_DEPTH = 60;
+const DEFAULT_DEPTH = 60;
 /** Per-item diff budget. Keeps a @fast subagent's context small and cheap. */
-export const DIFF_CAP = 6000;
+const DIFF_CAP = 6000;
 
 export interface DoxRow {
   line: number;

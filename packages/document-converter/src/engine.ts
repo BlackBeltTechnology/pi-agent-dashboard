@@ -42,7 +42,7 @@ interface EngineErrResponse {
 type EngineResponse = EngineOkResponse | EngineErrResponse;
 
 /** Low-level process result. */
-export interface RunnerResult {
+interface RunnerResult {
   stdout: string;
   stderr: string;
   exitCode: number;
