@@ -2,7 +2,9 @@
  * The one connect dialog: connect a new account (product checkboxes read-only to start, data-use disclosure for
  * the built-in app, "Sign in with" only when an organisation client exists), then wait for Google (paste fallback
  * folded away), then the result. The same dialog carries a product change that needs consent and "Sign in again".
- * See change: add-google-connect.
+ * See change: add-google-connect. A change ticks current + raised products (not offs); a `scope_missing` reply that
+ * still granted a raised product reports the products Google did not allow (mixed reply), not "Nothing was changed".
+ * See change: batch-google-product-changes.
  */
 import { oauthFlowClient, openExternalUrl, SafeLink, SettingsNotice, useT, useUiPrimitive } from "@blackbelt-technology/dashboard-plugin-runtime";
 import type React from "react";
@@ -12,6 +14,7 @@ import type { Audience } from "../shared/auto-setup.js";
 import { showUnverifiedNotice } from "./auto-setup.js";
 import { errorText } from "./connect-errors.js";
 import { Disclosure } from "./Disclosure.js";
+import { matchesWish, raisedProducts } from "./draft.js";
 import { isEmail, normalizeEmail } from "../shared/setup.js";
 import { UNVERIFIED_HINT_EN } from "./wizard.js";
 import { emailDomain, lowestLevel, PRODUCT_NAME, PRODUCTS, type Product, productNames } from "./products.js";
@@ -58,6 +61,8 @@ export interface ConnectDialogProps {
   audience?: Audience | null;
   /** Reload `GET state`; resolves the fresh state (or `null` when it failed). */
   onRefresh: () => Promise<GoogleState | null>;
+  /** The server accepted a product change this dialog sent for account `sub` (applied, or a sign-in started). */
+  onAccepted?: (sub: string) => void;
   /** "Set up organisation sign-in": close and open Advanced with the add form, domain prefilled. */
   onSetupOrg: (domain?: string) => void;
 }
@@ -103,7 +108,7 @@ function resultAccount(intent: ConnectIntent, before: Set<string>, next: GoogleS
   return next.accounts.find((a) => !before.has(a.sub)) ?? undefined;
 }
 
-export function ConnectDialog({ intent, state, audience = null, onClose, onRefresh, onSetupOrg }: ConnectDialogProps) {
+export function ConnectDialog({ intent, state, audience = null, onClose, onRefresh, onAccepted, onSetupOrg }: ConnectDialogProps) {
   const t = useT();
   const Dialog = useUiPrimitive("ui:dialog");
   const OAuthFlow = useUiPrimitive("ui:oauth-flow");
@@ -138,7 +143,7 @@ export function ConnectDialog({ intent, state, audience = null, onClose, onRefre
   const emailKnown = account?.email ?? (isEmail(normalizeEmail(workEmail)) ? normalizeEmail(workEmail) : undefined);
 
   const picks: Product[] = locked
-    ? PRODUCTS.filter((p) => account?.products[p] || (intent.kind === "change" && intent.wish[p]))
+    ? PRODUCTS.filter((p) => (intent.kind === "change" && p in intent.wish ? !!intent.wish[p] : !!account?.products[p]))
     : picked.filter((p) => !(p === "gmail" && gmailBlocked));
   const noClientOffered = intent.kind === "new" && !showSignInWith && !builtinRef;
   const clientMissing = showSignInWith && !clientChoice;
@@ -166,6 +171,16 @@ export function ConnectDialog({ intent, state, audience = null, onClose, onRefre
     async (code: string | null, client?: ClientRef) => {
       if (reported.current) return;
       if (code) {
+        if (code === "scope_missing" && intent.kind === "change") {
+          // Mixed vs narrower reply, decided from the raised products only (the at-once part never counts).
+          const acct = resultAccount(intent, before.current, await onRefresh());
+          const raised = raisedProducts(intent.account, intent.wish);
+          const granted = raised.some((p) => matchesWish(intent.wish[p], acct?.products[p]));
+          const missing = (acct?.missing ?? []).filter((p) => raised.includes(p));
+          if (acct && granted && missing.length > 0) setStage({ s: "done", account: acct, missing });
+          else setStage({ s: "error", code, client, retry: "restart" });
+          return;
+        }
         setStage({ s: "error", code, client, retry: intent.kind === "new" ? "choose" : "restart" });
         void onRefresh();
         return;
@@ -202,6 +217,7 @@ export function ConnectDialog({ intent, state, audience = null, onClose, onRefre
         if (needsAccept) await api("/disclosure", { method: "PUT" });
         const r = intent.kind !== "new" && intent.started && !consumed ? intent.started : await startFor(override);
         setConsumed(true);
+        if (intent.kind === "change") onAccepted?.(intent.account.sub);
         if ("applied" in r) {
           await finish(null);
           return;
@@ -222,7 +238,7 @@ export function ConnectDialog({ intent, state, audience = null, onClose, onRefre
         setStage({ s: "choose" });
       }
     },
-    [attach, consumed, finish, intent, needsAccept, startFor],
+    [attach, consumed, finish, intent, needsAccept, onAccepted, startFor],
   );
 
   // A flow the server already started (sign in again): go straight to waiting.
@@ -368,7 +384,7 @@ export function ConnectDialog({ intent, state, audience = null, onClose, onRefre
           {account
             ? intent.kind === "reauth"
               ? t("reauthIntro", undefined, "Google needs you to sign in again for this account.")
-              : t("changeIntro", undefined, "Google needs your OK for the new access. Products already on stay on; turning one off happens in the account table.")
+              : t("changeIntro", undefined, "Google needs your OK for the new access. Products already on stay on.")
             : t("connectIntro", undefined, "You'll pick the account on Google's page. What may the agent use?")}
         </p>
         {products}

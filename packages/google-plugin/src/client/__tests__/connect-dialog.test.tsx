@@ -4,6 +4,7 @@
  * return-path wording, waiting + paste fallback, results/errors, product change / Sign in again reuse, Workspace
  * blocks, dialog a11y. Fetch is scriptable; `ui:dialog` is the real host Dialog. See change: add-google-connect
  * (test-plan #A12 #A47 #A49 #A51 #A52 #A54–#A57 #A60–#A64 #A107–#A110 #B49–#B55 #B58 #B64–#B69 #B115 #B120, #GA11 #GA16 #GB11).
+ * Changes go through the card's Apply; ticks without offs and the mixed reply: see change batch-google-product-changes (#F11 #F12).
  */
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -424,6 +425,7 @@ describe("#A107 – #A110 / #GA16 product changes reuse the dialog", () => {
     const p = await page(state({ clients: [semmi], accounts: [robson] }), { [changeUrl]: route });
     fireEvent.click(within(screen.getByTestId("google-account-row")).getByTestId("google-account-toggle"));
     fireEvent.change(screen.getByLabelText("Slides level for robson@semmi.se"), { target: { value: "read" } });
+    fireEvent.click(screen.getByTestId("google-draft-apply"));
     return p;
   };
   const consent = { ok: true, flowId: "f1", path: "local", client: "own:semmi" };
@@ -443,12 +445,14 @@ describe("#A107 – #A110 / #GA16 product changes reuse the dialog", () => {
     expect(api.calls(changeUrl)).toHaveLength(1);
   });
 
-  it("#A108 scopes already covered or a lowered level apply inline without any dialog", async () => {
+  it("#A108 scopes already covered or a lowered level apply on Apply without any dialog", async () => {
     const { api } = await setSlides(() => ({ ok: true, applied: true, account: robson }));
     await waitFor(() => expect(api.calls(changeUrl)).toHaveLength(1));
     await waitFor(() => expect(api.calls(`GET ${STATE_URL}`).length).toBeGreaterThan(1));
     expect(screen.queryByRole("dialog")).toBeNull();
     fireEvent.change(screen.getByLabelText("Gmail level for robson@semmi.se"), { target: { value: "off" } });
+    expect(api.calls(changeUrl)).toHaveLength(1);
+    fireEvent.click(screen.getByTestId("google-draft-apply"));
     await waitFor(() => expect(api.calls(changeUrl)).toHaveLength(2));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
@@ -466,18 +470,21 @@ describe("#A107 – #A110 / #GA16 product changes reuse the dialog", () => {
     expect(api.calls(changeUrl)).toEqual([{ products: { slides: { level: "read" } } }]);
   });
 
-  it("#A110 / #B120 a local account changed from another computer: the dialog says to use the dashboard's own computer; no Continue, no popup, account unchanged", async () => {
+  it("#A110 / #B120 a local account changed from another computer: the dialog says to use the dashboard's own computer; no Continue, no popup, draft kept", async () => {
     const p = await page(state({ browser: "remote", builtin: { available: true, ref: "builtin-remote" }, accounts: [acct({ email: "robson@semmi.se" })] }), {
       [changeUrl]: () => json({ error: "local_browser_required" }, 409),
     });
     fireEvent.click(within(screen.getByTestId("google-account-row")).getByTestId("google-account-toggle"));
     fireEvent.change(screen.getByLabelText("Slides level for robson@semmi.se"), { target: { value: "read" } });
+    fireEvent.click(screen.getByTestId("google-draft-apply"));
     const note = await screen.findByTestId("google-local-required");
     expect(note.textContent).toMatch(/open the dashboard on its own computer to change Google access/);
     expect(screen.queryByTestId("google-continue")).toBeNull();
     expect(openSpy).not.toHaveBeenCalled();
     expect(p.api.calls(changeUrl)).toHaveLength(1);
-    expect((within(screen.getByTestId("google-account-row")).getByLabelText("Slides level for robson@semmi.se") as HTMLSelectElement).value).toBe("off");
+    // The refused change is kept as a draft (nothing was stored): the select still shows it, the bar is still there.
+    expect((within(screen.getByTestId("google-account-row")).getByLabelText("Slides level for robson@semmi.se") as HTMLSelectElement).value).toBe("read");
+    expect(screen.getByTestId("google-draft-bar")).toBeTruthy();
   });
 
   it("a narrower reply for an existing account says nothing was changed and offers Try again", async () => {
@@ -492,6 +499,56 @@ describe("#A107 – #A110 / #GA16 product changes reuse the dialog", () => {
     const err = await screen.findByTestId("google-connect-error", {}, wait);
     expect(err.textContent).toMatch(/Nothing was changed for robson@semmi\.se/);
     expect(screen.getByTestId("google-retry")).toBeTruthy();
+  });
+});
+
+describe("#F11 / #F12 change dialog: ticks without offs, mixed vs narrower reply (batch-google-product-changes)", () => {
+  const semmi = client({ id: "semmi", label: "Semmi", accounts: 1 });
+  const changeUrl = "POST /api/plugins/google/accounts/sub-robson/products";
+  const consent = { ok: true, flowId: "f1", path: "local", client: "own:semmi" };
+  const robson = (products: ReturnType<typeof acct>["products"], over: Partial<ReturnType<typeof acct>> = {}) =>
+    acct({ email: "robson@semmi.se", client: "own:semmi", products, ...over });
+  const edit = async (a: ReturnType<typeof acct>, edits: Array<[string, string]>, flow?: unknown[]) => {
+    const p = await page(state({ clients: [semmi], accounts: [a] }), { [changeUrl]: () => consent, ...(flow ? flowRoutes(flow) : {}) });
+    fireEvent.click(within(screen.getByTestId("google-account-row")).getByTestId("google-account-toggle"));
+    for (const [product, value] of edits) fireEvent.change(screen.getByLabelText(`${product} level for robson@semmi.se`), { target: { value } });
+    fireEvent.click(screen.getByTestId("google-draft-apply"));
+    return { ...p, dlg: await screen.findByRole("dialog") };
+  };
+  const tick = (dlg: HTMLElement, p: string) => (within(dlg).getByTestId(`google-product-check-${p}`) as HTMLInputElement).checked;
+
+  it("#F11 Slides + Sheets raised: both ticked; the intro does not send offs to the table", async () => {
+    const { dlg } = await edit(robson({ gmail: { level: "readonly" } }), [["Slides", "read"], ["Sheets", "read"]]);
+    expect(tick(dlg, "slides")).toBe(true);
+    expect(tick(dlg, "sheets")).toBe(true);
+    expect(dlg.textContent).not.toMatch(/turning one off/i);
+    expect(dlg.textContent).not.toMatch(/account table/i);
+  });
+
+  it("#F11 Drive off + Slides raised: Drive is not ticked", async () => {
+    const { dlg, api } = await edit(robson({ gmail: { level: "readonly" }, drive: { level: "files" } }), [["Drive", "off"], ["Slides", "read"]]);
+    expect(api.calls(changeUrl)).toEqual([{ products: { drive: null, slides: { level: "read" } } }]);
+    expect(tick(dlg, "drive")).toBe(false);
+    expect(tick(dlg, "slides")).toBe(true);
+    expect(tick(dlg, "gmail")).toBe(true);
+  });
+
+  const scopeMissing = [pendingStatus, { flowId: "f1", provider: "google", status: "error", error: "scope_missing" }];
+
+  it("#F12a mixed reply: Calendar granted, Drive not → result names Drive, not 'Nothing was changed'", async () => {
+    const { box } = await edit(robson({ gmail: { level: "readonly" } }), [["Calendar", "read"], ["Drive", "files"]], scopeMissing);
+    box.state = state({ clients: [semmi], accounts: [robson({ gmail: { level: "readonly" }, calendar: { level: "read" } }, { missing: ["drive"] })] });
+    fireEvent.click(cont());
+    expect((await screen.findByTestId("google-connect-missing", {}, wait)).textContent).toMatch(/Google did not allow Drive/);
+    expect(dialog().textContent).not.toMatch(/Nothing was changed/);
+  });
+
+  it("#F12b narrower reply: only the off applied, nothing raised stored → 'Nothing was changed'", async () => {
+    const { box } = await edit(robson({ gmail: { level: "readonly" }, drive: { level: "files" } }), [["Drive", "off"], ["Calendar", "read"]], scopeMissing);
+    box.state = state({ clients: [semmi], accounts: [robson({ gmail: { level: "readonly" } }, { missing: ["calendar"] })] });
+    fireEvent.click(cont());
+    expect((await screen.findByTestId("google-connect-error", {}, wait)).textContent).toMatch(/Nothing was changed for robson@semmi\.se/);
+    expect(screen.queryByTestId("google-connect-missing")).toBeNull();
   });
 });
 

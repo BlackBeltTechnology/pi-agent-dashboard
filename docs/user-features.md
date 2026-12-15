@@ -74,6 +74,7 @@ Rendered end-user guide: https://pi-dashboard.dev/docs/ (source `packages/docs-s
 - Browse, search, install, update, remove pi packages from the UI (global or per-project)
 - Curated "recommended extensions" list
 - Extensions can add their own dashboard screens and settings panels
+- Connect several Google accounts, choose products per account, apply several access changes with one sign-in
 - Bundled skills: `/dashboard:*` commands, browser automation, doctor, project-init
 
 ## OpenSpec workflow

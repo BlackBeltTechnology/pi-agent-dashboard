@@ -106,21 +106,33 @@ function parseWish(wish: Record<string, unknown>): Wish | Refusal {
   return { off, set };
 }
 
-/** The product map after the wish, and whether any raise needs Google (lowering never does). */
-function mergeWish(acct: Account, wish: Wish): { merged: Selection; needsConsent: boolean } {
+/** True when `next` turns on an option `prev` did not have on. */
+function turnsOptionOn(prev: ProductSelection | undefined, next: ProductSelection): boolean {
+  return Object.entries(next.options ?? {}).some(([k, on]) => on && !prev?.options?.[k as keyof typeof prev.options]);
+}
+
+/**
+ * Split the wish into edits that need no new permission (`now`) and the rest (`consented`).
+ * `now` = offs, sets a valid grant covers, and non-raising sets (level not higher AND no option turned on).
+ * An option turned on always needs coverage, whatever the level does. `merged` = the product map after both.
+ */
+function mergeWish(acct: Account, wish: Wish): { merged: Selection; now: Selection; consented: Selection } {
   const merged: Selection = { ...acct.products };
   for (const p of wish.off) delete merged[p];
-  let needsConsent = false;
+  const now: Selection = {};
+  const consented: Selection = {};
   for (const p of PRODUCTS) {
     const sel = wish.set[p];
     if (!sel) continue;
     const prev = acct.products[p];
-    const lowering = !!prev && levelRank(p, sel.level) < levelRank(p, prev.level);
     const withOpts: ProductSelection = sel.options || !prev?.options ? sel : { ...sel, options: prev.options };
     merged[p] = withOpts;
-    if (!lowering && (acct.grant.status !== "ok" || !coversProduct(acct.grant.scopes, p, withOpts))) needsConsent = true;
+    const covered = acct.grant.status === "ok" && coversProduct(acct.grant.scopes, p, withOpts);
+    const nonRaising = !!prev && levelRank(p, sel.level) <= levelRank(p, prev.level) && !turnsOptionOn(prev, withOpts);
+    if (covered || nonRaising) now[p] = withOpts;
+    else consented[p] = withOpts;
   }
-  return { merged, needsConsent };
+  return { merged, now, consented };
 }
 
 /** Fold what Google granted into the product map: covered products turn on, the rest are `missing`. */
@@ -134,6 +146,12 @@ function applyGranted(granted: readonly string[], wanted: Selection, base: Accou
     else missing.push(p);
   }
   return { products, missing };
+}
+
+/** Edits of a product change that need no consent: written right before Google opens, undone if it cannot open. */
+interface AtOnce {
+  apply(): Promise<unknown>;
+  rollback(): Promise<void>;
 }
 
 export class ConnectService {
@@ -202,9 +220,11 @@ export class ConnectService {
   // ── product changes / sign in again for an existing account ───────────────
 
   /**
-   * Apply a product map change. `wish[product] = null` turns a product off; a selection sets it. Lowering and
-   * turning off never re-consent; a raise (or a new product) applies at once when the grant already covers it,
-   * else one consent on the account's own client for the UNION of granted + required scopes.
+   * Apply a product map change. `wish[product] = null` turns a product off; a selection sets it. Offs, non-raising
+   * sets and sets a valid grant covers apply at once; the rest needs ONE consent on the account's own client for the
+   * UNION of granted + required scopes. With a consent, the preflight runs first (a refusal writes nothing) and the
+   * at-once part is written right before Google opens, so a cancelled consent keeps it. See change:
+   * batch-google-product-changes.
    */
   async changeProducts(
     sub: string,
@@ -215,11 +235,22 @@ export class ConnectService {
     if (!acct) return refuse(404, "not_found");
     const parsed = parseWish(wish);
     if ("error" in parsed) return parsed;
-    const { merged, needsConsent } = mergeWish(acct, parsed);
-    if (needsConsent) return this.consent(acct, merged, browser);
-    let next = acct;
-    for (const p of parsed.off) next = await this.deps.store.setProduct(sub, p, undefined);
-    for (const p of PRODUCTS) if (parsed.set[p]) next = await this.deps.store.setProduct(sub, p, merged[p] as ProductSelection);
+    const { merged, now, consented } = mergeWish(acct, parsed);
+    const applyNow = async (): Promise<Account> => {
+      let next = acct;
+      for (const p of parsed.off) next = await this.deps.store.setProduct(sub, p, undefined);
+      for (const p of PRODUCTS) if (now[p]) next = await this.deps.store.setProduct(sub, p, now[p]);
+      return next;
+    };
+    if (Object.keys(consented).length > 0) {
+      // Preflight runs before anything is written; `now` is written right before Google opens (rolled back on a throw).
+      const touched = [...parsed.off, ...PRODUCTS.filter((p) => now[p])];
+      const rollback = async () => {
+        for (const p of touched) await this.deps.store.setProduct(sub, p, acct.products[p]);
+      };
+      return this.consent(acct, merged, browser, { apply: applyNow, rollback });
+    }
+    const next = await applyNow();
     this.deps.logger.info(`[google] products applied products=${productList(merged)}`);
     return { ok: true, applied: true, account: summarize(next) };
   }
@@ -231,7 +262,7 @@ export class ConnectService {
     return this.consent(acct, acct.products, browser);
   }
 
-  private async consent(acct: Account, wanted: Selection, browser: Browser): Promise<Started | Refusal> {
+  private async consent(acct: Account, wanted: Selection, browser: Browser, atOnce?: AtOnce): Promise<Started | Refusal> {
     if (this.consents.has(acct.sub)) return refuse(409, "consent_in_progress");
     const client = await this.clientOf(acct, browser);
     if (isRefusal(client)) return client;
@@ -247,6 +278,7 @@ export class ConnectService {
       browser,
       mode: "consent",
       expect: acct,
+      atOnce,
     });
   }
 
@@ -305,6 +337,7 @@ export class ConnectService {
     browser: Browser;
     mode: "connect" | "consent";
     expect?: Account;
+    atOnce?: AtOnce;
   }): Promise<Started | Refusal> {
     const { deps } = this;
     if (!deps.oauth) return refuse(501, "oauth_unavailable");
@@ -345,7 +378,12 @@ export class ConnectService {
         }
       },
     };
+    let applied = false;
     try {
+      if (o.atOnce) {
+        applied = true; // set first: a partial write is rolled back too (the rollback restores every touched product)
+        await o.atOnce.apply();
+      }
       const { flowId } = await deps.oauth.startFlow({
         key: o.key,
         loginFlow,
@@ -361,6 +399,14 @@ export class ConnectService {
       });
       return { ok: true, flowId, path, client: o.client.ref };
     } catch (err) {
+      if (applied) {
+        // A failing rollback must not skip `finish`: it alone releases the account's consent lock.
+        try {
+          await o.atOnce?.rollback();
+        } catch (rbErr) {
+          deps.logger.warn(`[google] products rollback failed code=${logCode(rbErr)}`);
+        }
+      }
       finish(logCode(err), "warn");
       const code = (err as { code?: unknown } | null)?.code;
       return refuse(502, typeof code === "string" && /^[a-z_]{1,64}$/.test(code) ? code : "internal_error");
