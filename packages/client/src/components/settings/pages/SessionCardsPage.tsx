@@ -11,9 +11,8 @@
 import { SettingsStatusPill } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { cardSectionFolderKey, countFolderOverrides, getFolderOverride, resolveCardSectionVisible } from "@blackbelt-technology/pi-dashboard-shared/card-sections.js";
 import type { GroupByMode } from "@blackbelt-technology/pi-dashboard-shared/session-group-by.js";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useSearch } from "wouter";
-import { useMediaQuery } from "../../../hooks/useMediaQuery.js";
 import { t as i18nT } from "../../../lib/i18n/i18n.js";
 import { type CardSectionMeta, useOfferedCardSections } from "../../../lib/session/card-section-meta.js";
 import { inferPlatform, pathKey } from "../../../lib/session/session-grouping.js";
@@ -35,6 +34,14 @@ function rowIdOf(el: Element | null): string | null {
   const id = el?.closest('[data-testid^="card-row-"], [data-testid^="focus-row-"]')?.getAttribute("data-testid");
   return id ? id.replace(/^(card|focus)-row-/, "") : null;
 }
+
+/**
+ * Container tiers of the page's own content width. The JS constants must match the LITERAL Tailwind classes
+ * below (`@[780px]:` / `@[1000px]:`); Tailwind only emits classes whose text it scans, so they are never built from these.
+ * See change: fix-session-cards-layout-width (design D1).
+ */
+export const CARDS_MEDIUM_PX = 780;
+export const CARDS_WIDE_PX = 1000;
 
 export function SessionCardsPage() {
   const folder = useFolderScope();
@@ -68,7 +75,41 @@ export function SessionCardsPage() {
   useEffect(() => {
     setFocused(rowIdOf(rowsRef.current?.contains(document.activeElement) ? document.activeElement : null));
   }, [prefs]);
-  const wide = useMediaQuery("(min-width: 1024px)");
+  const pageRef = useRef<HTMLDivElement>(null);
+  const [wide, setWide] = useState(false);
+  // Layout follows the page's own width (it lives in two hosts), read before first paint, then observed.
+  // Also publishes the `.settings-scroll` height as `--cards-scroll-h` to cap the sticky preview.
+  useLayoutEffect(() => {
+    const el = pageRef.current;
+    if (!el) return;
+    const scroller = el.closest<HTMLElement>(".settings-scroll");
+    let frame = 0;
+    let width = el.getBoundingClientRect().width;
+    const evaluate = () => {
+      frame = 0;
+      if (width <= 0) return;
+      setWide(width >= CARDS_MEDIUM_PX);
+    };
+    const writeHeight = () => {
+      el.style.setProperty("--cards-scroll-h", scroller ? `${scroller.clientHeight}px` : "70dvh");
+    };
+    evaluate();
+    writeHeight();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.target === el) width = entry.contentRect.width;
+        else writeHeight();
+      }
+      if (frame === 0) frame = requestAnimationFrame(evaluate);
+    });
+    observer.observe(el);
+    if (scroller) observer.observe(scroller);
+    return () => {
+      observer.disconnect();
+      if (frame !== 0) cancelAnimationFrame(frame);
+    };
+  }, []);
   const [confirmReset, setConfirmReset] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(true);
   // Tabs exist only on the global page inside the Settings panel (the draft store); Folder settings ignores `view`.
@@ -94,10 +135,10 @@ export function SessionCardsPage() {
       : <GlobalCardRow key={m.id} m={m} entries={m.globalOnly ? [] : differs(m)} draft={draft} onHover={onHover(m.id)} />;
 
   return (
-    <div data-testid="cards-page">
-      <div data-testid="cards-layout" className="lg:grid lg:grid-cols-[minmax(0,1fr)_372px] lg:items-start lg:gap-6">
-      <div data-testid="cards-preview-col" className="mb-4 lg:order-2 lg:sticky lg:top-0 lg:mb-0">
-        <div className="lg:[zoom:0.78]">
+    <div data-testid="cards-page" ref={pageRef} className="@container w-full">
+      <div data-testid="cards-layout" className="@[780px]:grid @[780px]:grid-cols-[minmax(0,1fr)_372px] @[1000px]:grid-cols-[minmax(0,1fr)_480px] @[780px]:items-start @[780px]:gap-6">
+      <div data-testid="cards-preview-col" className="mb-4 @[780px]:order-2 @[780px]:sticky @[780px]:top-0 @[780px]:mb-0 @[780px]:bg-[var(--bg-primary)] @[780px]:z-10 @[780px]:self-start @[780px]:overflow-y-auto @[780px]:max-h-[var(--cards-scroll-h)]">
+        <div className="@[780px]:[zoom:0.78] @[1000px]:[zoom:1]">
           <SessionCardsPreview
             prefs={previewPrefs}
             label={folder ? `As in ${folder.name}` : tab === "focus" ? "Focus mode" : "Global"}
@@ -106,7 +147,7 @@ export function SessionCardsPage() {
           />
         </div>
       </div>
-      <div className="min-w-0 lg:order-1">
+      <div className="min-w-0 @[780px]:order-1">
       {!folder && draft && (
         <div role="tablist" aria-label={i18nT("sessionCards.viewTabs", undefined, "Session cards view")} data-testid="cards-tabs" className="mb-4 inline-flex rounded-lg border border-[var(--border-secondary)] p-0.5">
           {(["normal", "focus"] as const).map((id) => (

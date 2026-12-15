@@ -10488,3 +10488,23 @@ No URLs, tokens, credentials, filesystem paths.
 - Source: `openspec/changes/add-welcome-tutorial/spikes.md` § 0.3.
 
 See change: add-welcome-tutorial (D1–D8, folder-home-marker, home-frame-bridge specs).
+
+## Session cards container-tier layout (fix-session-cards-layout-width)
+
+Page `SessionCardsPage` renders in 2 hosts: Settings (880px column) and Folder settings (pane). Viewport breakpoints wrong in one → layout follows own width.
+
+- `cards-page` carries `@container w-full`. Tailwind v4 size container.
+- Tier <780px: block layout. Preview stacked above rows, collapsible ("Live preview", `aria-expanded`).
+- Tier `@[780px]:`: grid `minmax(0,1fr)_372px`, preview `order-2` sticky, inner `zoom:0.78`. No collapse control.
+- Tier `@[1000px]:`: grid `minmax(0,1fr)_480px`, inner `zoom:1`. 480 ≈ 372 / 0.78.
+- Rows column ≥ preview width in both side-by-side tiers.
+- Literal-class rule: Tailwind emits only classes whose text it scans. Never build `@[…px]:` strings from constants.
+- `CARDS_MEDIUM_PX = 780`, `CARDS_WIDE_PX = 1000` in `SessionCardsPage.tsx` mirror the literals. Unit test asserts the class string contains `@[${CARDS_MEDIUM_PX}px]:grid`.
+- `wide` = content width ≥ `CARDS_MEDIUM_PX`. Read in `useLayoutEffect` (first paint agrees with CSS), then `ResizeObserver`. 0-width reports ignored. rAF coalesced.
+- Preview column: opaque `bg-[var(--bg-primary)]`, `z-10`, `self-start`, `overflow-y-auto`, `max-h-[var(--cards-scroll-h,70dvh)]`.
+- `--cards-scroll-h` = nearest `.settings-scroll` `clientHeight`, set inline on `cards-page`. Set to `70dvh` when no scroller. Class is `max-h-[var(--cards-scroll-h)]` (theme-token-guard forbids inline var fallbacks).
+
+Folder settings column: `FOLDER_PAGE_COLUMN` (`DirectorySettings/folder-page-column.ts`) = `w-full max-w-[1120px] p-4 md:p-6`.
+- Padding inside the cap → same content box on every page.
+- Used by `DirectorySettings.tsx` non-full-bleed branch and `FolderAddonPage.tsx` inner div.
+- Agent instructions stays full-bleed. Global Settings 880px column unchanged.

@@ -99,6 +99,22 @@ describe("DirectorySettings", () => {
     expect(screen.getByTestId("directory-settings-content").className).toContain("settings-scroll");
   });
 
+  // fix-session-cards-layout-width E6
+  it("E6: core pages share the 1120px column; Agent instructions stays full-bleed", () => {
+    const { unmount } = renderAt("session-cards");
+    const col = screen.getByTestId("directory-settings-content").firstElementChild as HTMLElement;
+    expect(col.className).toContain("max-w-[1120px]");
+    expect(col.className).toContain("p-4 md:p-6");
+    unmount();
+    renderAt("agent-instructions");
+    expect((screen.getByTestId("directory-settings-content").firstElementChild as HTMLElement).className).not.toContain("max-w-[1120px]");
+  });
+
+  it("B1: the unavailable add-on page keeps its padding", () => {
+    renderAt("addon", "nope");
+    expect(screen.getByTestId("folder-addon-unavailable").className).toContain("p-4 md:p-6");
+  });
+
   // The permanent YOLO bar is retired: Stop asking lives on Folder access with the folder fixed
   // (19.94). See change: redesign-settings-ux-and-onboarding (task 13.4).
   it("AE94: no Stop asking bar on any folder page", () => {
