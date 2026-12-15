@@ -7,7 +7,7 @@
  * See change: batch-google-product-changes.
  */
 import { SettingsNotice, useT } from "@blackbelt-technology/dashboard-plugin-runtime";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Audience } from "../shared/auto-setup.js";
 import { AccountCard, RevokeFailedNotice } from "./AccountCard.js";
 import { ConnectDialog, type ConnectIntent, type Started, type Wish } from "./ConnectDialog.js";
@@ -39,14 +39,19 @@ export function GoogleSettings() {
   }, []);
   const dropDraft = useCallback((sub: string) => setDraft(sub, {}), [setDraft]);
 
+  // Overlapping refreshes (card Apply, dialog accept, flow end) commit only the latest request's answer.
+  const refreshSeq = useRef(0);
   const refresh = useCallback(async (): Promise<GoogleState | null> => {
+    const seq = ++refreshSeq.current;
     try {
       const next = await api<GoogleState>("/state");
-      setState(next);
-      setLoadError(null);
+      if (seq === refreshSeq.current) {
+        setState(next);
+        setLoadError(null);
+      }
       return next;
     } catch (err) {
-      setLoadError((err as Error).message);
+      if (seq === refreshSeq.current) setLoadError((err as Error).message);
       return null;
     }
   }, []);

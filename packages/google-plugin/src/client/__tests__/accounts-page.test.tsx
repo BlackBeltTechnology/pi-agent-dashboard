@@ -548,6 +548,36 @@ describe("drafts and Apply (batch-google-product-changes)", () => {
     expect(bar()).toBeNull();
   });
 
+  it("an older /state answer that arrives last does not overwrite a newer one", async () => {
+    const a = acct({ email: "a@x.com" });
+    const b = acct({ email: "b@x.com" });
+    let gets = 0;
+    let releaseStale: () => void = () => {};
+    mockApi({
+      [`GET ${STATE_URL}`]: () => {
+        gets++;
+        if (gets === 1) return state({ accounts: [a, b] });
+        if (gets === 2) return new Promise((r) => (releaseStale = () => r(json(state({ accounts: [a, b] })))));
+        return state({ accounts: [a, { ...b, alias: "work" }] });
+      },
+      [POST_A]: applied,
+      "PATCH /api/plugins/google/accounts/sub-b": () => ({ ok: true }),
+    });
+    renderSettings();
+    await screen.findByTestId("google-connect");
+    expand(row("a@x.com"));
+    set("Calendar", "read", "a@x.com");
+    fireEvent.click(within(row("a@x.com")).getByTestId("google-draft-apply"));
+    await waitFor(() => expect(gets).toBe(2));
+    expand(row("b@x.com"));
+    fireEvent.change(within(row("b@x.com")).getByLabelText("Alias for b@x.com"), { target: { value: "work" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save alias for b@x.com" }));
+    await waitFor(() => expect(row("b@x.com").textContent).toContain("work · b@x.com"));
+    releaseStale();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(row("b@x.com").textContent).toContain("work · b@x.com");
+  });
+
   it("#X5 consent_in_progress keeps the draft and shows the error", async () => {
     await load(state({ accounts: [acct({ email: "a@x.com" })] }), { [POST_A]: () => json({ error: "consent_in_progress" }, 409) });
     expand(row());
