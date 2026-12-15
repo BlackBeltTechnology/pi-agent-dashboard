@@ -101,7 +101,7 @@ Files in this directory. One row per source file.
 | `mdns-discovery.ts` | mDNS `_pi-dashboard._tcp` advertise + discover. Identity-derived names `pi-dashboard-<id12>-<port>`, TXT… → see `mdns-discovery.ts.AGENTS.md` |
 | `models-json-reader.ts` | ONE shared pure reader for user-authored `~/.pi/agent/models.json`, consumed by BOTH registry paths… → see `models-json-reader.ts.AGENTS.md` |
 | `nav-intent.ts` | Navigation-intent wire types + `navIntentRequestFor(view)`. See change: harden-client-sinks. |
-| `client-locality.ts` | `/api/health` `clientLocality` contract: `ClientLocalityBasis`, `ClientLocality {sameHost, basis?}`, `HealthClientLocalityField`, tolerant `parseClientLocality(health)` (absent/malformed ⇒ `undefined` = older server). UX hint only, never admission. See change: add-client-environment-detection. |
+| `client-locality.ts` | `/api/health` `clientLocality` contract + `parseClientLocality` → see `client-locality.ts.AGENTS.md` |
 | `network-denial-signal.ts` | `NETWORK_NOT_ALLOWED`, `GENERIC_NETWORK_DENIED_HINT`, `HealthNetworkAccessField`: generic 403 body constants… → see `network-denial-signal.ts.AGENTS.md` |
 | `node-version.ts` | Single source of Node-version floors (`MIN_SERVER_NODE` 26.0.0, `MIN_PI_SPAWN_NODE` 22.19.0) + predicates… → see `node-version.ts.AGENTS.md` |
 | `notify.ts` | `normalizeNotifyLevel(level)` — maps an unrecognized notify level to `"info"`. → see `notify.ts.AGENTS.md` |
