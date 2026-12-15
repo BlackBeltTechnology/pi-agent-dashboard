@@ -10501,7 +10501,7 @@ Page `SessionCardsPage` renders in 2 hosts: Settings (880px column) and Folder s
 - `CARDS_MEDIUM_PX = 780`, `CARDS_WIDE_PX = 1000` in `SessionCardsPage.tsx` mirror the literals. Unit test asserts the class string contains `@[${CARDS_MEDIUM_PX}px]:grid`.
 - `wide` = content width ≥ `CARDS_MEDIUM_PX`. Read in `useLayoutEffect` (first paint agrees with CSS), then `ResizeObserver`. 0-width reports ignored. rAF coalesced.
 - Preview column: opaque `bg-[var(--bg-primary)]`, `z-10`, `self-start`, `overflow-y-auto`, `max-h-[var(--cards-scroll-h,70dvh)]`.
-- `--cards-scroll-h` = nearest `.settings-scroll` `clientHeight`, set inline on `cards-page`. Fallback 70dvh when no scroller.
+- `--cards-scroll-h` = nearest `.settings-scroll` `clientHeight`, set inline on `cards-page`. Set to `70dvh` when no scroller. Class is `max-h-[var(--cards-scroll-h)]` (theme-token-guard forbids inline var fallbacks).
 
 Folder settings column: `FOLDER_PAGE_COLUMN` (`DirectorySettings/folder-page-column.ts`) = `w-full max-w-[1120px] p-4 md:p-6`.
 - Padding inside the cap → same content box on every page.

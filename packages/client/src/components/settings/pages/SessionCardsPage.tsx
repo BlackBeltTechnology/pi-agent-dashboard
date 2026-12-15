@@ -91,7 +91,7 @@ export function SessionCardsPage() {
       setWide(width >= CARDS_MEDIUM_PX);
     };
     const writeHeight = () => {
-      if (scroller) el.style.setProperty("--cards-scroll-h", `${scroller.clientHeight}px`);
+      el.style.setProperty("--cards-scroll-h", scroller ? `${scroller.clientHeight}px` : "70dvh");
     };
     evaluate();
     writeHeight();
@@ -137,7 +137,7 @@ export function SessionCardsPage() {
   return (
     <div data-testid="cards-page" ref={pageRef} className="@container w-full">
       <div data-testid="cards-layout" className="@[780px]:grid @[780px]:grid-cols-[minmax(0,1fr)_372px] @[1000px]:grid-cols-[minmax(0,1fr)_480px] @[780px]:items-start @[780px]:gap-6">
-      <div data-testid="cards-preview-col" className="mb-4 @[780px]:order-2 @[780px]:sticky @[780px]:top-0 @[780px]:mb-0 @[780px]:bg-[var(--bg-primary)] @[780px]:z-10 @[780px]:self-start @[780px]:overflow-y-auto @[780px]:max-h-[var(--cards-scroll-h,70dvh)]">
+      <div data-testid="cards-preview-col" className="mb-4 @[780px]:order-2 @[780px]:sticky @[780px]:top-0 @[780px]:mb-0 @[780px]:bg-[var(--bg-primary)] @[780px]:z-10 @[780px]:self-start @[780px]:overflow-y-auto @[780px]:max-h-[var(--cards-scroll-h)]">
         <div className="@[780px]:[zoom:0.78] @[1000px]:[zoom:1]">
           <SessionCardsPreview
             prefs={previewPrefs}

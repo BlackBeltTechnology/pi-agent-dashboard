@@ -66,7 +66,7 @@ function resizeTo(target: "page" | "scroller", value: number) {
 const REPO = "/work/pi-agent-dashboard";
 
 type Folder = { cwd: string; name: string; onSetFolderGroupBy?: (p: string, m: string | null) => void; groupByPrefs?: unknown };
-type MountOpts = { registry?: ReturnType<typeof createSlotRegistry>; pluginNames?: Record<string, string>; canWrite?: boolean; folderListMode?: "classic" | "accordion" };
+type MountOpts = { noScroller?: boolean; registry?: ReturnType<typeof createSlotRegistry>; pluginNames?: Record<string, string>; canWrite?: boolean; folderListMode?: "classic" | "accordion" };
 type Source = { id: string; page?: string; isDirty: boolean; commit: () => Promise<void>; reset: () => void };
 
 /** Fake Settings Save-bar registry: records every registered draft source by id. */
@@ -100,7 +100,7 @@ function mount(prefs: CardSectionPrefs, folder?: Folder, path = "/settings/sessi
       </Router>
     );
   };
-  const utils = render(tree(prefs), { container: document.body.appendChild(Object.assign(document.createElement("div"), { className: "settings-scroll" })) });
+  const utils = render(tree(prefs), { container: document.body.appendChild(Object.assign(document.createElement("div"), { className: opts.noScroller ? "" : "settings-scroll" })) });
   /** Deliver a new `card_sections_updated` snapshot. */
   const setPrefs = (next: CardSectionPrefs) => utils.rerender(tree(next));
   return { ...utils, send, loc, setPrefs, sources };
@@ -301,6 +301,13 @@ describe("Session cards page — live preview (#C3)", () => {
     expect(screen.getByTestId("cards-page").style.getPropertyValue("--cards-scroll-h")).toBe("650px");
     resizeTo("scroller", 500);
     expect(screen.getByTestId("cards-page").style.getPropertyValue("--cards-scroll-h")).toBe("500px");
+  });
+
+  it("X1: no .settings-scroll ancestor sets 70dvh and does not throw", () => {
+    pageWidth = 1100;
+    mount({ global: {}, folders: {} }, undefined, "/settings/session-cards", { noScroller: true });
+    expect(screen.getByTestId("cards-page").style.getPropertyValue("--cards-scroll-h")).toBe("70dvh");
+    expect(screen.getByTestId("cards-preview-col").className).toContain("@[780px]:max-h-[var(--cards-scroll-h)]");
   });
 
   it("F2: the first committed render already agrees with the measured width", () => {
