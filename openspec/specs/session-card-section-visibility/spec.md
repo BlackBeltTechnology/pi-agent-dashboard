@@ -280,7 +280,12 @@ The session card tags strip SHALL render only user tags; the OpenSpec phase SHAL
 
 ### Requirement: Session cards page shows a live preview
 
-The Session cards page SHALL show a "Live preview" beside the rows, at a smaller scale than a real card, in Settings and in Folder settings, staying in view while the rows scroll on wide screens. On a narrow window the preview SHALL sit above the rows in a collapsible "Live preview" section. It SHALL render the real folder card with one live session card plus ended sessions (so the folder's ended-sessions part shows), filled with example data, labelled "Global · example data" (Normal tab), "Focus mode · example data" (Focus mode tab) or "As in <folder> · example data" (Folder settings). The preview SHALL follow the visibility of the selected tab including unsaved draft changes: the Normal tab and the Folder settings page with Focus treated as off, the Focus mode tab with Focus treated as on using the tab's profile draft and the Normal tab's draft for rows that follow Normal. It SHALL update on every change and SHALL NOT be interactive.
+The Session cards page SHALL show a "Live preview" in Settings and in Folder settings, laid out by the width the page itself gets (not by the window width):
+- **wide page** (1000 px and wider): the preview SHALL sit beside the rows at full card scale;
+- **medium page** (780 px up to but excluding 1000 px): the preview SHALL sit beside the rows at a smaller scale than a real card;
+- **narrow page** (below 780 px): the preview SHALL sit above the rows in a collapsible "Live preview" section.
+
+When the preview sits beside the rows, the rows column SHALL be at least as wide as the preview column, the preview SHALL never sit beside the rows while the page is narrower than 780 px, and the collapse control SHALL never show while the page is 780 px or wider. Beside the rows the preview SHALL stay in view while the rows scroll, SHALL have an opaque background, SHALL never be taller than the visible scroll area (its own content scrolls instead), and SHALL NOT cover any row, label, help icon or switch at any page width. It SHALL render the real folder card with one live session card plus ended sessions (so the folder's ended-sessions part shows), filled with example data, labelled "Global · example data" (Normal tab), "Focus mode · example data" (Focus mode tab) or "As in <folder> · example data" (Folder settings). The preview SHALL follow the visibility of the selected tab including unsaved draft changes: the Normal tab and the Folder settings page with Focus treated as off, the Focus mode tab with Focus treated as on using the tab's profile draft and the Normal tab's draft for rows that follow Normal. It SHALL update on every change and SHALL NOT be interactive.
 
 #### Scenario: Preview follows a switch
 
@@ -307,17 +312,49 @@ The Session cards page SHALL show a "Live preview" beside the rows, at a smaller
 - **THEN** the preview SHALL render the built-in-minimal card with the tags strip, labelled "Focus mode · example data"
 - **AND** the sidebar SHALL NOT change
 
+#### Scenario: Wide folder page shows a full-size preview
+
+- **GIVEN** a 1600 px window with Folder settings open on Session cards (page about 1072 px wide)
+- **WHEN** the page renders
+- **THEN** the preview SHALL sit beside the rows at full card scale
+- **AND** the rows column SHALL be at least as wide as the preview column
+
 #### Scenario: Preview sits beside the rows
 
-- **GIVEN** a wide window
-- **WHEN** the global Session cards page renders
-- **THEN** the preview SHALL render beside the rows, not above them, narrower than the rows column
+- **GIVEN** the global Session cards page in the 880 px Settings column (page about 816 px wide)
+- **WHEN** the page renders
+- **THEN** the preview SHALL sit beside the rows at a smaller scale than a real card
+
+#### Scenario: Narrow page stacks the preview whatever the window width
+
+- **GIVEN** a window wider than 1024 px whose Session cards page is under 780 px wide
+- **WHEN** the page renders
+- **THEN** the preview SHALL sit above the rows in a collapsible "Live preview" section
+
+#### Scenario: Settings at a 1024 px window stacks the preview
+
+- **GIVEN** a 1024 px window with Settings › Session cards open (page about 702 px wide)
+- **WHEN** the page renders
+- **THEN** the preview SHALL sit above the rows in a collapsible "Live preview" section
+
+#### Scenario: Collapsed preview reappears when the page widens
+
+- **GIVEN** a narrow page with "Live preview" collapsed
+- **WHEN** the page widens to 780 px or more
+- **THEN** the preview SHALL be shown beside the rows with no collapse control
 
 #### Scenario: Preview collapses on a narrow window
 
-- **GIVEN** a narrow window
+- **GIVEN** a narrow page (below 780 px, whatever the window width)
 - **WHEN** the user collapses "Live preview"
 - **THEN** the preview SHALL be hidden and the rows SHALL stay visible
+
+#### Scenario: Preview never covers a row (#1326)
+
+- **GIVEN** the Session cards page at a window width of 900, 1023, 1024, 1060 or 1600 px, in Settings or in Folder settings
+- **WHEN** the user scrolls each row switch into view in turn, down to the last row
+- **THEN** no row switch SHALL have the preview as the topmost element at its own centre point
+- **AND** the preview SHALL be no taller than the visible scroll area
 
 ### Requirement: Session cards page groups and plain names
 

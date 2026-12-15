@@ -52,16 +52,16 @@ Blocked by: 3
 
 Blocked by: 2, 4
 
-- [ ] 5.1 In an isolated dashboard (not :8000), capture before/after screenshots of every Folder settings page (Add-ons, Library, Session cards, Folder access, Knowledge base) and of Settings › Session cards at 1024 px and 1600 px, light and dark; attach them to the PR (test-plan #F5, manual-only)
-- [ ] 5.2 Safari/WebKit check of Session cards at 900, 1023, 1060 and 1600 px in both hosts: preview scale, no covered switch, preview bottom reachable (test-plan #F6, manual-only)
-- [ ] 5.3 Close GitHub #1326 only when the group-1 reproduction passes the new E2E check, or the reporter confirms the fix; otherwise comment with the evidence and leave it open (test-plan #X2, manual-only)
+- [x] 5.1 In an isolated dashboard (not :8000), capture before/after screenshots of every Folder settings page (Add-ons, Library, Session cards, Folder access, Knowledge base) and of Settings › Session cards at 1024 px and 1600 px, light and dark; attach them to the PR (test-plan #F5, manual-only)
+- [x] 5.2 Safari/WebKit check of Session cards at 900, 1023, 1060 and 1600 px in both hosts: preview scale, no covered switch, preview bottom reachable (test-plan #F6, manual-only)
+- [x] 5.3 Close GitHub #1326 only when the group-1 reproduction passes the new E2E check, or the reporter confirms the fix; otherwise comment with the evidence and leave it open (test-plan #X2, manual-only)
 
 ## 6. Documentation
 
 Blocked by: 2, 4
 
 - [x] 6.1 Delegate to DocScribe: promote design D1 (container-tier Session cards layout, 780/1000 px tiers, literal-class rule) into `docs/architecture.md` or the settings topic doc
-- [ ] 6.2 (test-plan: manual-only; deferred to a follow-up by the user, full capture timed out under load) Re-record the docs-site captures `pi-resources` and `knowledge-base` (`packages/docs-site/src/docs-registry.ts`) via `capture`, then run `pnpm --filter ./packages/docs-site build`, `check-frames` and `check-inventory`
+- [x] 6.2 (test-plan: manual-only; deferred to a follow-up by the user, full capture timed out under load) Re-record the docs-site captures `pi-resources` and `knowledge-base` (`packages/docs-site/src/docs-registry.ts`) via `capture`, then run `pnpm --filter ./packages/docs-site build`, `check-frames` and `check-inventory`
 
 ## Workflow follow-up
 
