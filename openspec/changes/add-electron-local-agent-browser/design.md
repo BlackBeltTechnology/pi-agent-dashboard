@@ -21,12 +21,9 @@ flowchart LR
 - `window.open` -> `setWindowOpenHandler` deny + `tabs.onCreated` with `openerTabId`.
 - Host refuses non-http(s)/about URLs in `tabs.create` and `Page.navigate` (CDP bypasses `will-navigate`).
 
-### D3 Hosting rule
-| Electron connected to | Default browser | `@electron` |
-|---|---|---|
-| local server | embedded view, native in pane | default |
-| remote server | server's browser via screencast viewer | opt-in; operator machine hosts |
-Open question: confirm remote default with user (iMac -> server case).
+### D3 Selectable target, no implicit rule (decided by user 2026-12-14)
+`@electron` is one more explicit browser, same level as `@dedicated`, a real profile and `@headless`: selectable in the Default browser setting, as `browser_connect` target, in `ask` options and in the `next` chain. The server never picks it from locality. Replaces the earlier "local server -> embedded by default" rule; the remote-default open question is closed (default stays whatever the user configured).
+Pane rendering is separate: native over the pane in the hosting Electron window, screencast viewer everywhere else.
 
 ### D4 Frames
 Visible docked view: no screencast needed for the user (native render); the server relay still needs frames only when remote viewers exist (existing viewer counting). Hidden/background: `Emulation.setFocusEmulationEnabled` + off-screen bounds; fallback `offscreen`. Ack frames promptly (`screencastFrameAck`).

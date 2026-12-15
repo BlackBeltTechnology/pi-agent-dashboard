@@ -10,11 +10,12 @@
 - [x] 2.5 Preload `browserHost.embedded(action)` (shared contract + trusted-sender gated)
 
 ## 3. Server / plugin
-- [x] 3.1 `@electron` target in `connect-policy` (+ settings allowlist, tool description) and `no-electron-host`; hosting rule (local-server default) NOT yet
+- [x] 3.1 `@electron` target in `connect-policy` (+ settings allowlist, tool description) and `no-electron-host`; no implicit hosting rule (explicit selection only, per user decision)
 - [ ] 3.2 Audit kinds; log tags
 - [ ] 3.3 `resolveBinary` accepts `chrome-headless-shell`
 
 ## 4. Client
+- [ ] 4.0 Settings: "Electron embedded browser" option in the Agent browsing Default browser selector (`AgentBrowsingGroup.tsx`), unavailable hint when no Electron host is online; `settings.ts` already allowlists `@electron`; i18n zh-CN/hu
 - [x] 4.1 Pop out / Dock + Open in system browser buttons, i18n zh-CN/hu; native pane mode: pane measures its frame area and calls `browserHost.embeddedPlace({tabId, rect|null})`; main re-parents the `WebContentsView` into the main window (zoom-scaled DIPs) or back. Known limits: native view draws above HTML overlays/menus; screencast still runs for local viewers
 
 ## 5. Docs & QA

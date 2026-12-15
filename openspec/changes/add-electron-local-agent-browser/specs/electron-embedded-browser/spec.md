@@ -26,16 +26,32 @@ Main SHALL be the only `webContents.debugger` client of each view. It SHALL emul
 - **WHEN** another component attempts to attach to a view's debugger
 - **THEN** it SHALL be refused; fan-out SHALL happen only through the bridge
 
-### Requirement: Hosting rule
-When the Electron window is connected to a local server, `@electron` SHALL be the default target and the view SHALL render natively in the browser pane. When connected to a remote server, the default SHALL remain the server's browser and `@electron` SHALL be selectable explicitly.
+### Requirement: Selectable browser target
+The embedded browser SHALL be an explicitly selectable browser, on a par with the dedicated browser, a real Chrome profile and the headless browser, offered as `@electron`. The server SHALL NOT select it implicitly from where the Electron window runs; without an explicit choice the configured default applies unchanged.
 
-#### Scenario: Local server
-- **WHEN** Electron runs against a loopback server and the agent calls `browser_connect` without a target
-- **THEN** the embedded browser SHALL be used and shown natively in the pane
+#### Scenario: Offered everywhere a browser is chosen
+- **WHEN** the user opens the Default browser setting, or the agent calls `browser_connect`
+- **THEN** `@electron` SHALL be accepted as `target` and `defaultBrowser`, listed in `ask` options, and walked in the `onUnavailable: next` chain
 
-#### Scenario: Remote server
-- **WHEN** Electron runs against a non-loopback server
-- **THEN** `browser_connect` without a target SHALL use the server's configured default and the pane SHALL use the screencast viewer
+#### Scenario: Chosen as default
+- **WHEN** the user selects "Electron embedded browser" as the Default browser and the agent calls `browser_connect` without a target
+- **THEN** the embedded browser SHALL be connected
+
+#### Scenario: Not chosen implicitly
+- **WHEN** an Electron window is connected to a loopback server and `defaultBrowser` is `@dedicated`
+- **THEN** `browser_connect` without a target SHALL use the dedicated browser
+
+#### Scenario: Unavailable
+- **WHEN** `@electron` is selected but no Electron host offering it is online
+- **THEN** it SHALL be listed as unavailable with reason `no-electron-host` and the `onUnavailable` policy SHALL apply
+
+#### Scenario: Remote Electron
+- **WHEN** the Electron app runs on another machine than the server and registered as an operator host
+- **THEN** `@electron` SHALL connect that machine's embedded browser after the operator's consent
+
+#### Scenario: Native in the pane
+- **WHEN** the embedded browser's tab is open in a pane of the Electron window that hosts it
+- **THEN** the view SHALL render natively over the pane; in any other client the pane SHALL use the screencast viewer
 
 ### Requirement: Pop-out and dock
 The pane toolbar SHALL offer Pop out, which moves the view into its own `BrowserWindow` without reload, and Dock, which moves it back. The page state, the debugger attach and any screencast SHALL continue across moves. Closing the popped window SHALL dock the view back.

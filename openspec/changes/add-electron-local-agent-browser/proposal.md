@@ -17,7 +17,7 @@ A live spike on 2026-10-22 (Electron 44.9.0 / Chrome 152, macOS, scratch app in 
 
 - **Embedded browser host (Electron main).** A new `@electron` browser target: a `WebContentsView` in a dedicated `persist:` partition, owned by Electron main, driven through `webContents.debugger`. Main is the single debugger owner and fans CDP out to the server over the existing operator link (`browser-operator-host`), so `agent-browser` / `browser_connect` see an ordinary relay instance.
 - **Target emulation.** Main maps `Target.createTarget` to a new view, `window.open` to a new tab (via `setWindowOpenHandler`), `Target.createBrowserContext` to a partition, and denies what it cannot emulate with an explicit CDP error. The existing deny-list applies.
-- **Hosting rule.** Electron on a *local* server (spawned by Electron or reached on loopback) shows the view natively in the editor pane. Electron on a *remote* server uses the server's own browser by default, rendered through the existing screencast viewer; `@electron` stays selectable and then the *operator's* machine hosts the browser.
+- **Selectable target.** The embedded browser (`@electron`) is an explicit choice like the dedicated, real-Chrome and headless browsers: in the Default browser setting, as `browser_connect` target, in `ask` options and the `next` chain. No implicit selection by server locality. Local Electron shows it natively in the pane; other clients get the screencast viewer; a remote Electron hosts it on the operator machine after consent.
 - **Pop-out / dock.** A pane toolbar button re-parents the view into its own native window and back, without reload. The pane shows a "popped out - dock" placeholder meanwhile.
 - **Open in system browser.** A toolbar button calls `shell.openExternal` with the current URL (http/https only). It is labelled as "open URL"; it does not move the session or cookies.
 - **Hidden / background mode.** Frames are produced via focus emulation on an off-screen-positioned view, or `offscreen` rendering where docking is not needed.
@@ -36,6 +36,7 @@ A live spike on 2026-10-22 (Electron 44.9.0 / Chrome 152, macOS, scratch app in 
 - `browser-pane-tab`: pop-out, dock, open-in-system-browser toolbar actions; native-view placeholder.
 - `dedicated-agent-browser`: `resolveBinary` may return `chrome-headless-shell`.
 - `browser-tool`: `browser_connect` accepts `@electron`.
+- `browser-plugin-settings`: Default browser selector gains "Electron embedded browser" (shown when an Electron host is online, kept selectable and marked unavailable otherwise).
 
 ## Impact
 
