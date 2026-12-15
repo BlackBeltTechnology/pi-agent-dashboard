@@ -2,7 +2,7 @@
  * `resolveLocality` evidence order. See change: add-client-environment-detection (test-plan #E9; design D3).
  */
 import { describe, expect, it } from "vitest";
-import { type HealthRead, resolveLocality } from "../locality.js";
+import { type HealthRead, normaliseOrigin, resolveLocality } from "../locality.js";
 
 const ok = (sameHost?: boolean): HealthRead => ({ kind: "ok", locality: sameHost === undefined ? undefined : { sameHost } });
 const PAGE = "http://localhost:8000";
@@ -32,3 +32,21 @@ describe("resolveLocality evidence order (test-plan #E9)", () => {
     }
   });
 });
+
+describe("normaliseOrigin", () => {
+  it("maps an empty API base to the page origin", () => {
+    expect(normaliseOrigin("", PAGE)).toBe(PAGE);
+  });
+  it("reduces an API base to its origin (trailing slashes, path) without a backtracking regex", () => {
+    expect(normaliseOrigin(`${REMOTE}///`, PAGE)).toBe(REMOTE);
+    expect(normaliseOrigin(`${REMOTE}/base/`, PAGE)).toBe(REMOTE);
+    const many = `${REMOTE}${"/".repeat(50_000)}x`;
+    const t = performance.now();
+    expect(normaliseOrigin(many, PAGE)).toBe(REMOTE);
+    expect(performance.now() - t).toBeLessThan(200);
+  });
+  it("keeps an unparsable API base unchanged", () => {
+    expect(normaliseOrigin("not a url", PAGE)).toBe("not a url");
+  });
+});
+

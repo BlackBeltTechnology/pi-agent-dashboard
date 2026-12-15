@@ -26,9 +26,14 @@ function isLoopbackHostname(hostname: string): boolean {
   return h === "localhost" || h === "::1" || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(h);
 }
 
-/** The API base as an origin (`""` = the page origin). */
+/** The API base as an origin (`""` = the page origin). `URL` parsing, not a regex (no backtracking on long input). */
 export function normaliseOrigin(apiBase: string, pageOrigin: string): string {
-  return apiBase === "" ? pageOrigin : apiBase.replace(/\/+$/, "");
+  if (apiBase === "") return pageOrigin;
+  try {
+    return new URL(apiBase).origin;
+  } catch {
+    return apiBase;
+  }
 }
 
 export function resolveLocality(input: {
