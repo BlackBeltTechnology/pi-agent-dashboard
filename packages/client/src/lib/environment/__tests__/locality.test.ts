@@ -37,13 +37,10 @@ describe("normaliseOrigin", () => {
   it("maps an empty API base to the page origin", () => {
     expect(normaliseOrigin("", PAGE)).toBe(PAGE);
   });
-  it("reduces an API base to its origin (trailing slashes, path) without a backtracking regex", () => {
+  it("reduces an API base to its origin (trailing slashes, path) (budget: locality.budget.test.ts)", () => {
     expect(normaliseOrigin(`${REMOTE}///`, PAGE)).toBe(REMOTE);
     expect(normaliseOrigin(`${REMOTE}/base/`, PAGE)).toBe(REMOTE);
-    const many = `${REMOTE}${"/".repeat(50_000)}x`;
-    const t = performance.now();
-    expect(normaliseOrigin(many, PAGE)).toBe(REMOTE);
-    expect(performance.now() - t).toBeLessThan(200);
+    expect(normaliseOrigin(`${REMOTE}${"/".repeat(50_000)}x`, PAGE)).toBe(REMOTE);
   });
   it("keeps an unparsable API base unchanged", () => {
     expect(normaliseOrigin("not a url", PAGE)).toBe("not a url");
