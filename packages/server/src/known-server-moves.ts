@@ -35,7 +35,7 @@ const MOVE_MAX_CHALLENGES = 4;
 /** A suggestion not re-verified for this long is withdrawn. */
 const MOVE_SUGGESTION_TTL_MS = 10 * 60_000;
 
-export interface MoveTarget {
+interface MoveTarget {
   host: string;
   port: number;
 }

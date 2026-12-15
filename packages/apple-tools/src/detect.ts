@@ -21,7 +21,7 @@ export const IMCP_DOWNLOAD_URL = "https://github.com/mattt/iMCP/releases/latest"
 export const IMCP_BREW_CASK = "mattt/tap/iMCP";
 
 /** Parse a dotted version string into numeric components; null if unparseable. */
-export function parseVersion(raw: string | null | undefined): number[] | null {
+function parseVersion(raw: string | null | undefined): number[] | null {
   if (typeof raw !== "string") return null;
   const trimmed = raw.trim();
   if (trimmed === "") return null;
@@ -38,7 +38,7 @@ export function parseVersion(raw: string | null | undefined): number[] | null {
  * Numeric (not lexical) version compare. Returns <0, 0, or >0.
  * Guards against the `"15.10" < "15.3"` string-compare bug.
  */
-export function compareVersions(a: number[], b: number[]): number {
+function compareVersions(a: number[], b: number[]): number {
   const len = Math.max(a.length, b.length);
   for (let i = 0; i < len; i++) {
     const x = a[i] ?? 0;
@@ -60,7 +60,7 @@ export function meetsMinimum(version: string, min: string = MIN_MACOS): boolean 
  * The standard, ordered install locations for the imcp-server binary (an
  * operator override is consulted before these, see {@link discoverServer}).
  */
-export function candidatePaths(homedir: string): string[] {
+function candidatePaths(homedir: string): string[] {
   return [`/Applications/${IMCP_RELATIVE}`, `${homedir}/Applications/${IMCP_RELATIVE}`];
 }
 

@@ -13,8 +13,4 @@
  *
  * See change: harvest-bootstrap-survivor-fixes (cherry-pick 3).
  */
-export type {
-  DashboardStatus,
-  DashboardCheckOpts,
-} from "@blackbelt-technology/pi-dashboard-shared/server-identity.js";
 export { isDashboardRunning } from "@blackbelt-technology/pi-dashboard-shared/server-identity.js";

@@ -23,7 +23,7 @@ export type LaunchSourceEffective =
   | "bridge-orphaned";
 
 /** Grace window (ms) that absorbs the restart→bridge-reconnect race. */
-export const BRIDGE_ORPHAN_GRACE_MS = 30_000;
+const BRIDGE_ORPHAN_GRACE_MS = 30_000;
 
 export function computeEffectiveLaunchSource(params: {
   raw: LaunchSource;

@@ -42,7 +42,7 @@ vi.mock("@blackbelt-technology/pi-dashboard-kb", () => ({
 type Handler = (msg: unknown) => void;
 
 async function setup() {
-  const { registerPlugin } = await import("../index.js");
+  const { default: registerPlugin } = await import("../index.js");
   let handler: Handler | undefined;
   const ctx = {
     logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },

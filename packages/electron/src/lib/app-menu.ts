@@ -177,6 +177,9 @@ function runtimeSubmenu(): MenuItemConstructorOptions {
  * Help) instead of a flat row. Pure — builds a fresh template each call and
  * never touches `Menu`, so the structure is unit-testable.
  * `isDev` defaults to `isDevMode()`. See change: electron-menu-submenus.
+ *
+ * @public Consumed by app-menu.test.ts through a mocked dynamic `import()`
+ * wrapper that Knip cannot trace.
  */
 export function buildWinLinuxMenuTemplate(opts: { isDev?: boolean } = {}): MenuItemConstructorOptions[] {
   const isDev = opts.isDev ?? isDevMode();

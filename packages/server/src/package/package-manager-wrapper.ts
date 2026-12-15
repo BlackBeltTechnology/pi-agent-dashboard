@@ -168,7 +168,7 @@ export function createSafePackageManagerClass(
   };
 }
 
-export interface ProgressEvent {
+interface ProgressEvent {
   type: "start" | "progress" | "complete" | "error";
   action: "install" | "remove" | "update" | "clone" | "pull";
   source: string;
@@ -208,16 +208,10 @@ async function loadPiPackageManager(registry: ToolRegistry = getDefaultRegistry(
   return module;
 }
 
-/** Debug helper: expose the raw Resolution for diagnostic surfaces. */
-export function diagnosePiPackageManager(registry: ToolRegistry = getDefaultRegistry()): Resolution {
-  return registry.resolve("pi-coding-agent");
-}
-
 /** Re-export so route handlers can `instanceof`-check for the rich error. */
-export { ModuleResolutionError };
 
 export type PackageScope = "global" | "local";
-export type PackageAction = "install" | "remove" | "update" | "move" | "reset";
+type PackageAction = "install" | "remove" | "update" | "move" | "reset";
 
 export interface OperationRequest {
   action: "install" | "remove" | "update";

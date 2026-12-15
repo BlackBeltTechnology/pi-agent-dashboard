@@ -18,7 +18,7 @@ export interface PackageJson {
 }
 
 /** Manifest fields holding a package-relative path. */
-export const MANIFEST_PATH_FIELDS = ["client", "clientBundle", "clientStyles", "server", "bridge", "configSchema"] as const;
+const MANIFEST_PATH_FIELDS = ["client", "clientBundle", "clientStyles", "server", "bridge", "configSchema"] as const;
 
 /** Every manifest path value, keyed by field. */
 export function manifestPaths(pkg: PackageJson): Array<[string, string]> {

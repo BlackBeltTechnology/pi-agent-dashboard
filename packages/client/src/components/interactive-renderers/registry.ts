@@ -18,11 +18,6 @@ const renderers = new Map<string, InteractiveRenderer>([
   ["batch", BatchRenderer],
 ]);
 
-/** Register a custom interactive renderer for a method */
-export function registerInteractiveRenderer(method: string, renderer: InteractiveRenderer): void {
-  renderers.set(method, renderer);
-}
-
 /** Get the renderer for an interactive UI method, falling back to GenericInteractiveRenderer */
 export function getInteractiveRenderer(method: string): InteractiveRenderer {
   return renderers.get(method) ?? GenericInteractiveRenderer;

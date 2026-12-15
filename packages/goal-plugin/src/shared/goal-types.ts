@@ -10,7 +10,7 @@
  */
 
 /** Stable goal lifecycle status surfaced in the dashboard. */
-export type GoalStatus = "active" | "paused" | "done" | "cleared";
+type GoalStatus = "active" | "paused" | "done" | "cleared";
 
 /** Clean per-session snapshot the chip + control read. */
 export interface GoalStatusSnapshot {

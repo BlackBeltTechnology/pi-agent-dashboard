@@ -151,7 +151,7 @@ export function lazyWithRetry<T extends ComponentType<any>>(load: () => Promise<
 }
 
 /** Drop the memoized rejection of every {@link lazyWithRetry} component whose chunk failed to load. */
-export function resetFailedLazyChunks(): void {
+function resetFailedLazyChunks(): void {
   for (const reset of lazyResets) reset();
 }
 

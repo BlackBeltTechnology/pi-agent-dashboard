@@ -21,9 +21,9 @@
 import { ApiHttpError } from "../api/fetch-json.js";
 import { type BatchMentionResult, resolveFileMentionsBatch } from "../api/resolve-mention-api.js";
 
-export const MAX_BATCH_ITEMS = 200;
-export const MAX_FIELD_CHARS = 1024;
-export const CACHE_TTL_MS = 60_000;
+const MAX_BATCH_ITEMS = 200;
+const MAX_FIELD_CHARS = 1024;
+const CACHE_TTL_MS = 60_000;
 const FLUSH_DEBOUNCE_MS = 250;
 const FLUSH_MAX_WAIT_MS = 1000;
 const FLUSH_MIN_INTERVAL_MS = 1000;

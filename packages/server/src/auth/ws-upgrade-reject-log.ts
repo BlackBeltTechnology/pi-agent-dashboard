@@ -15,7 +15,7 @@
  */
 import { forwardingHeaderNamesPresent } from "./localhost-guard.js";
 
-export interface WsUpgradeRejection {
+interface WsUpgradeRejection {
   status: number;
   scope: string;
   remoteAddress: string | undefined;

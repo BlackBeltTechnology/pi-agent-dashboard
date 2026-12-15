@@ -142,7 +142,7 @@ function walkTurns(
   }
 }
 
-export interface TurnFileSummary {
+interface TurnFileSummary {
   path: string;
   additions: number;
   deletions: number;

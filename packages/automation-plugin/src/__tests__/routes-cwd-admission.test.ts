@@ -14,7 +14,7 @@ import * as guard from "@blackbelt-technology/pi-dashboard-shared/cwd-guard.js";
 import { type GitProbeRunner, realpathAsync } from "@blackbelt-technology/pi-dashboard-shared/platform/git.js";
 import Fastify, { type FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from "vitest";
-import { registerPlugin } from "../server/index.js";
+import registerPlugin from "../server/index.js";
 import { type AutomationRouteHooks, mountAutomationRoutes } from "../server/routes.js";
 import { drainRunStore, finishRun, startRun } from "../server/run-store.js";
 

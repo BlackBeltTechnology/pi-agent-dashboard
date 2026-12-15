@@ -59,8 +59,8 @@ export interface RestartParams {
 }
 
 /** Health-poll deadline (ms) for the post-spawn /api/health wait. */
-export const RESTART_HEALTH_DEADLINE_PROD_MS = 15_000;
-export const RESTART_HEALTH_DEADLINE_DEV_MS = 60_000;
+const RESTART_HEALTH_DEADLINE_PROD_MS = 15_000;
+const RESTART_HEALTH_DEADLINE_DEV_MS = 60_000;
 
 /**
  * Build the JS source (to run via `node -e`) that performs the restart

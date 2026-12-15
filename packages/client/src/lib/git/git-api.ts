@@ -158,7 +158,7 @@ export interface WorktreeEntry {
   exists?: boolean;
 }
 
-export interface CreateWorktreeOk {
+interface CreateWorktreeOk {
   ok: true;
   path: string;
   branch: string;
@@ -344,7 +344,7 @@ export async function setAutoNameSessionsPref(value: boolean): Promise<boolean> 
   return json?.autoNameSessions !== false;
 }
 
-export interface WorktreeInitRanOk {
+interface WorktreeInitRanOk {
   ok: true;
   ran: boolean;
   durationMs?: number;
@@ -352,14 +352,14 @@ export interface WorktreeInitRanOk {
 }
 
 /** Untrusted: server returned the hook def + hash awaiting confirmation. */
-export interface WorktreeInitUntrusted {
+interface WorktreeInitUntrusted {
   ok: false;
   untrusted: true;
   hook: WorktreeInitHook;
   hash: string;
 }
 
-export interface WorktreeInitError {
+interface WorktreeInitError {
   ok: false;
   untrusted?: false;
   code: string;
@@ -414,11 +414,11 @@ export async function fetchActiveInits(): Promise<ActiveWorktreeInit[]> {
   }
 }
 
-export interface OrphanCleanupOk {
+interface OrphanCleanupOk {
   ok: true;
 }
 
-export interface OrphanCleanupError {
+interface OrphanCleanupError {
   ok: false;
   code: string;
   error: string;
@@ -479,8 +479,8 @@ export async function cleanupOrphanWorktreePath(params: {
 // ── Worktree lifecycle endpoints ─────────────────────────────────────────
 // See change: add-worktree-lifecycle-actions.
 
-export interface LifecycleSuccess<T = unknown> { ok: true; data?: T; }
-export interface LifecycleFailure { ok: false; code: string; error: string; stderr?: string; data?: { sessionIds?: string[] }; }
+interface LifecycleSuccess<T = unknown> { ok: true; data?: T; }
+interface LifecycleFailure { ok: false; code: string; error: string; stderr?: string; data?: { sessionIds?: string[] }; }
 export type LifecycleResult<T = unknown> = LifecycleSuccess<T> | LifecycleFailure;
 
 async function postLifecycle<T = unknown>(

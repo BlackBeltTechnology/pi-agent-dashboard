@@ -28,7 +28,7 @@ export type LocalitySession = Pick<DashboardSession, "cwd" | "gitWorktree" | "is
  * when the session is definitively not a git repo (a non-git session never
  * receives a `git_info_update` at all, so the flag would never flip).
  */
-export function isWorktreeResolved(session: LocalitySession): boolean {
+function isWorktreeResolved(session: LocalitySession): boolean {
   return session.gitWorktreeReported === true || session.isGitRepo === false;
 }
 

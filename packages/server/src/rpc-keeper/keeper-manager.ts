@@ -105,7 +105,7 @@ interface KeeperLogFileStat {
   isLaunchLog: boolean;
 }
 
-export interface KeeperLogSweepResult {
+interface KeeperLogSweepResult {
   scanned: number;
   reclaimedFiles: number;
   reclaimedBytes: number;
@@ -153,7 +153,7 @@ export const DEFAULT_KEEPER_LOG_STATS_TTL_MS = 60_000;
  * stderr and accumulate one per spawn (10k+ observed), turning every stats
  * rescan into a 10k-stat walk. Unlink only when empty AND untouched this long.
  */
-export const DEFAULT_LAUNCH_LOG_PRUNE_AGE_MS = 7 * 24 * 60 * 60_000;
+const DEFAULT_LAUNCH_LOG_PRUNE_AGE_MS = 7 * 24 * 60 * 60_000;
 
 // ── Public types ─────────────────────────────────────────────────────────────
 
@@ -169,7 +169,7 @@ export interface KeeperSpawnResult {
   error?: string;
 }
 
-export interface KeeperEntry {
+interface KeeperEntry {
   sessionId: string;
   keeperPid: number;
   sockPath: string;

@@ -24,7 +24,7 @@ import { useCallback, useMemo, useSyncExternalStore } from "react";
 import type { KbStats } from "../shared/kb-plugin-types.js";
 import { EMPTY_SNAPSHOT, getKbStatsStore } from "./kb-stats-store.js";
 
-export { MAX_POLL_MISSES, PIN_GUARD_MS, POLL_MS, REINDEX_GUARD_MS, resetKbStatsStores } from "./kb-stats-store.js";
+export { PIN_GUARD_MS, REINDEX_GUARD_MS, resetKbStatsStores } from "./kb-stats-store.js";
 
 export interface UseKbStatsResult {
   stats: KbStats | null;

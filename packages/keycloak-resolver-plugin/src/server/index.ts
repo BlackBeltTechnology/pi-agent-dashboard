@@ -17,7 +17,7 @@ import { JtiReplayCache } from "./dpop.js";
 import { JwksSource } from "./jwks.js";
 import { createKeycloakResolver } from "./resolver.js";
 
-export async function registerPlugin(ctx: ServerPluginContext): Promise<void> {
+async function registerPlugin(ctx: ServerPluginContext): Promise<void> {
   const config = parseKeycloakResolverConfig(ctx.getPluginConfig());
   if (!config.enabled) {
     ctx.logger.info("keycloak-resolver disabled; no resolver registered");

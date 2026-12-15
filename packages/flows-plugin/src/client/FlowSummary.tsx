@@ -13,7 +13,7 @@ import { mdiAlertCircle, mdiCheckCircle, mdiChevronDown, mdiChevronRight, mdiCir
 import { Icon } from "@mdi/react";
 import { type ReactNode, useState } from "react";
 
-export const statusConfig: Record<string, { icon: ReactNode; label: string; color: string }> = {
+const statusConfig: Record<string, { icon: ReactNode; label: string; color: string }> = {
   success: { icon: <Icon path={mdiCheckCircle} size={0.55} />, label: "complete", color: "text-green-400" },
   error: { icon: <Icon path={mdiAlertCircle} size={0.55} />, label: "failed", color: "text-red-400" },
   aborted: { icon: <Icon path={mdiStopCircle} size={0.55} />, label: "aborted", color: "text-orange-400" },
@@ -99,7 +99,7 @@ export function FlowSummarySections({
  * Mirrors the ToolCallStep chevron idiom; failed steps auto-expand.
  * See change: expandable-flow-summary-rows.
  */
-export function FlowSummaryRow({ agent }: { agent: FlowAgentState }) {
+function FlowSummaryRow({ agent }: { agent: FlowAgentState }) {
   const MarkdownContent = useUiPrimitive(UI_PRIMITIVE_KEYS.markdownContent);
   const fileCount = agent.files?.length ?? 0;
   const outputs = agent.typedOutputs

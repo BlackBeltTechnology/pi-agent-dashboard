@@ -43,7 +43,7 @@ async function admitActionCwd(
   return cwd ? admitCwd(cwd, knownCwds, options) : { kind: "refuse" };
 }
 
-export async function registerPlugin(ctx: ServerPluginContext): Promise<void> {
+async function registerPlugin(ctx: ServerPluginContext): Promise<void> {
   ctx.logger.info("kb-plugin server entry activated");
   const registry = new KbJobRegistry();
 

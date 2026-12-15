@@ -7,7 +7,7 @@ import type { ImageContent } from "@blackbelt-technology/pi-dashboard-shared/typ
 
 const EXPIRY_MS = 30_000;
 
-export interface PendingResumeEntry {
+interface PendingResumeEntry {
   text: string;
   images?: ImageContent[];
   oldSessionId: string;

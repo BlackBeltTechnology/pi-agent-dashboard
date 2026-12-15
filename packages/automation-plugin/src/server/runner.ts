@@ -20,7 +20,7 @@ import type { DiscoveredAutomation } from "../shared/automation-types.js";
 import { automationKey } from "./scheduler.js";
 import type { FireContext } from "./trigger-registry.js";
 
-export interface StartedRun {
+interface StartedRun {
   runId: string;
 }
 

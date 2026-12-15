@@ -30,7 +30,7 @@ type Level = "info" | "warning";
 export const STATUS_KEY = "pi-image-fit";
 
 /** Upper bound on load-time messages held before the first ctx. */
-export const MAX_HELD = 50;
+const MAX_HELD = 50;
 
 /**
  * How long a resize report stays in the footer before the sink takes it down.

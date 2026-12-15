@@ -1143,13 +1143,6 @@ export function toDisplayString(value: unknown): string {
   return String(value);
 }
 
-export function truncateLines(text: string | unknown, maxLines: number): string {
-  const str = toDisplayString(text);
-  const lines = str.split("\n");
-  if (lines.length <= maxLines) return str;
-  return lines.slice(0, maxLines).join("\n");
-}
-
 /**
  * Extract the display body for a custom row from unknown payload content
  * (design D4 of render-inline-reasoning-and-custom-entries).
@@ -1769,7 +1762,7 @@ function reduceNestedToolEvent(next: SessionState, event: DashboardEvent, writeT
 }
 
 /** Most recent payloads kept per owned-event group row; the count keeps growing. */
-export const OWNED_GROUP_PAYLOAD_CAP = 50;
+const OWNED_GROUP_PAYLOAD_CAP = 50;
 
 function ownedGroupRow(
   ownerId: string,

@@ -9,7 +9,7 @@
 /** Mock id = directory name: `<yyyy-mm-dd>-<slug>`. */
 export const MOCK_ID_RE = /^\d{4}-\d{2}-\d{2}-[a-z0-9-]+$/;
 /** Ring number segment (a ref segment, so no `/`). */
-export const RING_RE = /^[A-Za-z0-9-]+$/;
+const RING_RE = /^[A-Za-z0-9-]+$/;
 /** Step segment: `step-<k>`, k 1-based. Reserved: a ring `n` never starts with `step-`. */
 const STEP_RE = /^step-[1-9]\d*$/;
 /** Locate frame segments (not counted as frames). */

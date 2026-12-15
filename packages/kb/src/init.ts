@@ -25,13 +25,13 @@ export interface InitResult {
 }
 
 /** Build the config object to be written, with documented defaults. */
-export function buildInitConfig(sources: SourceConfig[] = []): KbConfig {
+function buildInitConfig(sources: SourceConfig[] = []): KbConfig {
   return { ...DEFAULTS, sources };
 }
 
 /** Render a human-readable, commented JSON-ish config. JSON has no comments,
  *  so we emit valid JSON with defaults and return a separate doc string. */
-export function renderConfig(c: KbConfig): string {
+function renderConfig(c: KbConfig): string {
   return JSON.stringify(c, null, 2);
 }
 

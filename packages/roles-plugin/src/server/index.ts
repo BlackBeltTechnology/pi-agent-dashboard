@@ -21,7 +21,7 @@ import { createRoleBindings } from "./role-bindings.js";
 import { startRoleWatcher } from "./role-watcher.js";
 import { mountRolesRoutes } from "./roles-routes.js";
 
-export async function registerPlugin(ctx: ServerPluginContext): Promise<void> {
+async function registerPlugin(ctx: ServerPluginContext): Promise<void> {
   ctx.logger.info("roles-plugin server entry activated");
 
   // `roles.bindings` service: provided synchronously during registration (never

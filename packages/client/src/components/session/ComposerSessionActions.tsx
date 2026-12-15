@@ -90,7 +90,7 @@ export function useOpenSpecAttachment(session: DashboardSession | undefined, cha
 }
 
 /** Readiness gate of the OpenSpec lane. See change: add-openspec-init-affordances (D6/D7). */
-export function isOpenSpecLaneVisible(input: {
+function isOpenSpecLaneVisible(input: {
   isEnded: boolean;
   showTrace: boolean;
   openspecReadiness?: OpenSpecReadiness;

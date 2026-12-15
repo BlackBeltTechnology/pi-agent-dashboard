@@ -250,7 +250,7 @@ function getNpmGlobalRoot(): string | null {
 }
 
 /** Visible for testing — reset cached npm root */
-export function _resetNpmRootCache() {
+function _resetNpmRootCache() {
   cachedNpmGlobalRoot = null;
 }
 

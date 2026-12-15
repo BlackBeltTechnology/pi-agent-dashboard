@@ -27,7 +27,7 @@ import type { KbReindexResult } from "../shared/kb-plugin-types.js";
 import { errMsg, type ReindexCoreHooks, type ReindexCoreInput, runReindexCore } from "./reindex-core.js";
 
 /** Grace between the `cancel` message and `terminate()`. */
-export const REINDEX_CANCEL_GRACE_MS = 5000;
+const REINDEX_CANCEL_GRACE_MS = 5000;
 const KILL_SWITCH = "PI_DASHBOARD_KB_REINDEX_WORKER";
 
 /** The slice of `worker_threads.Worker` the runner uses (tests inject an EventEmitter stand-in). */
@@ -66,7 +66,7 @@ export interface ReindexRunner {
 export function abortError(message = "reindex cancelled"): Error {
   return Object.assign(new Error(message), { name: "AbortError" });
 }
-export const isAbortError = (e: unknown): boolean => e instanceof Error && e.name === "AbortError";
+const isAbortError = (e: unknown): boolean => e instanceof Error && e.name === "AbortError";
 
 /** A worker that died after `ready` (crash / OOM / unexpected exit). */
 class WorkerCrash extends Error {

@@ -10,6 +10,8 @@
  * DETECTS a regression. The job that PREVENTS one is the ship-it enforcer.
  *
  * See change: add-knip-dead-code-oracle.
+ *
+ * @structural-pin #E5 asserts the export SHAPE of plugin server entries and the loader's `mod.default(ctx)` call; the declaration text is the contract Knip's `duplicates` class reads
  */
 
 import fs from "node:fs";
@@ -86,5 +88,46 @@ describe("#X2/#X3 nightly.yml runs the ratchet", () => {
     const knipJob = yaml.slice(yaml.indexOf("\n  knip:"));
     const jobBody = knipJob.slice(0, knipJob.indexOf("\n  electron:"));
     expect(jobBody).not.toMatch(/continue-on-error:\s*true/);
+  });
+});
+
+describe("#E5 plugin server entries expose a single default export", () => {
+  // loadServerEntries calls `mod.default(ctx)` only; a named `registerPlugin`
+  // export beside the default is a Knip `duplicates` finding with no caller.
+  // Set-based over every workspace manifest, so a new plugin is covered too.
+  // See change: burn-down-knip-dead-code-debt.
+  const pkgsDir = path.join(REPO_ROOT, "packages");
+  const entries = fs
+    .readdirSync(pkgsDir)
+    .map((dir) => path.join(pkgsDir, dir, "package.json"))
+    .filter((p) => fs.existsSync(p))
+    .flatMap((p) => {
+      const server = JSON.parse(fs.readFileSync(p, "utf8"))["pi-dashboard-plugin"]?.server;
+      return typeof server === "string" ? [path.join(path.dirname(p), server)] : [];
+    });
+
+  it("finds the plugin server entries", () => {
+    expect(entries.length).toBeGreaterThanOrEqual(12);
+  });
+
+  it("every entry has a default export and no duplicate named registerPlugin", () => {
+    const offenders: string[] = [];
+    for (const file of entries) {
+      const src = fs.readFileSync(file, "utf8");
+      const rel = path.relative(REPO_ROOT, file);
+      if (!/^export default\b/m.test(src)) offenders.push(`${rel}: no default export`);
+      if (/^export (async )?function registerPlugin\b/m.test(src)) offenders.push(`${rel}: named registerPlugin export`);
+      if (/@alias\s*\*\/\s*\nexport default registerPlugin/.test(src)) offenders.push(`${rel}: @alias-suppressed duplicate`);
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  it("loadServerEntries loads via mod.default(ctx), never a named registerPlugin", () => {
+    const loader = fs.readFileSync(
+      path.join(REPO_ROOT, "packages", "dashboard-plugin-runtime", "src", "server", "loader.ts"),
+      "utf8",
+    );
+    expect(loader).toMatch(/await mod\.default\(ctx\)/);
+    expect(loader).not.toMatch(/mod\.registerPlugin/);
   });
 });

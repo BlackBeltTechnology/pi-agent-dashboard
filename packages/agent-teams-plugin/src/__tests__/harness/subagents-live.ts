@@ -21,7 +21,7 @@ import { createDoubleBus } from "./subagents-double.js";
 type Any = any;
 
 // pi-ai / the SDK re-export with `.ts` extensions (unresolvable under `moduleResolution: bundler`): read the runtime off an `any` view.
-export const piAi = piAiModule as unknown as Any;
+const piAi = piAiModule as unknown as Any;
 const sdk = piCodingModule as unknown as Any;
 
 const PACKAGE = "@blackbelt-technology/pi-dashboard-subagents";
@@ -77,7 +77,7 @@ export interface LiveLeadOptions {
   extensionFactories?: Array<(pi: Any) => void>;
 }
 
-export interface Heard {
+interface Heard {
   channel: string;
   data: any;
 }

@@ -43,7 +43,7 @@ function applyMode(resolved: ResolvedTheme) {
 }
 
 /** Apply theme CSS variables. For "base", remove inline overrides so CSS takes over. */
-export function applyThemeVars(themeName: string, resolved: ResolvedTheme) {
+function applyThemeVars(themeName: string, resolved: ResolvedTheme) {
   if (typeof document === "undefined") return;
   const el = document.documentElement;
 

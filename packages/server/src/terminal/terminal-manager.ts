@@ -37,7 +37,7 @@ import {
  * `terminalId` the client reducer keys on). Overridable per manager.
  * See change: preserve-inline-terminal-transcript.
  */
-export const DEFAULT_TRANSCRIPT_CAP_BYTES = Math.floor(DEFAULT_MAX_EVENT_DATA_SIZE * 0.75);
+const DEFAULT_TRANSCRIPT_CAP_BYTES = Math.floor(DEFAULT_MAX_EVENT_DATA_SIZE * 0.75);
 
 /**
  * Derive the transcript byte budget from the event-store ceiling (75 %) and
@@ -206,7 +206,7 @@ interface TerminalEntry {
 }
 
 /** Retained transcript of a dead ephemeral terminal. */
-export interface TranscriptTombstone {
+interface TranscriptTombstone {
   transcript: string;
   sawInput: boolean;
 }

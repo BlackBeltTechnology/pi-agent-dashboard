@@ -20,11 +20,11 @@
 import type { EmbedLifecycleConfig } from "@blackbelt-technology/pi-dashboard-shared/config.js";
 import { composeIdentityKey, type IdentityKeyParts } from "./identity-key.js";
 
-export interface AcquireRequest extends IdentityKeyParts {}
+interface AcquireRequest extends IdentityKeyParts {}
 
-export type AcquireReason = "live" | "resumed" | "spawned";
+type AcquireReason = "live" | "resumed" | "spawned";
 
-export interface AcquireResult {
+interface AcquireResult {
   sessionId: string;
   reason: AcquireReason;
 }

@@ -18,16 +18,16 @@ const DEFAULT_CONCURRENCY = 8;
 const MAX_CONCURRENCY = 100;
 
 export type Backend = "soniox" | "assemblyai";
-export const DEFAULT_BACKEND: Backend = "soniox";
+const DEFAULT_BACKEND: Backend = "soniox";
 /** Selector value that runs every backend against each file. */
-export const ALL_BACKENDS: Backend[] = ["soniox", "assemblyai"];
+const ALL_BACKENDS: Backend[] = ["soniox", "assemblyai"];
 
 /**
  * Per-backend defaults. Chunk hours sit safely under each provider's hard
  * per-request duration cap (Soniox 5 h; AssemblyAI 10 h). The AssemblyAI SRT
  * lands on a distinct suffix so it can sit beside the Soniox one for A/B.
  */
-export const BACKENDS: Record<
+const BACKENDS: Record<
   Backend,
   { keyVar: string; chunkHours: number; srtSuffix: string }
 > = {
@@ -135,12 +135,6 @@ function parseConcurrency(raw: string | undefined, fallback: number): number {
   const n = Number.parseInt(raw, 10);
   if (!Number.isFinite(n) || n < 1) return fallback;
   return Math.min(n, MAX_CONCURRENCY);
-}
-
-/** Resolve a backend selector, falling back to `soniox` on an unknown value. */
-export function parseBackend(raw: string | undefined): Backend {
-  const value = raw?.trim().toLowerCase();
-  return value && value in BACKENDS ? (value as Backend) : DEFAULT_BACKEND;
 }
 
 /**

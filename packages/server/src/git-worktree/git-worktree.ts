@@ -17,8 +17,6 @@ export {
   localNameOf,
   resolveCheckoutLocalName,
   resolveDefaultBase,
-  type ResolveDefaultBaseInput,
-  type ResolveDefaultBaseResult,
 } from "@blackbelt-technology/pi-dashboard-shared/git-worktree-helpers.js";
 
 // ── porcelain parser ───────────────────────────────────────────────────────

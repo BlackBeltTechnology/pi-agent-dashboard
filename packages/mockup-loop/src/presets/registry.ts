@@ -9,12 +9,12 @@
  * v1: shadcn, mui, material-3, fluent-2, apple-hig.
  */
 
-export type Platform = "web" | "ios";
+type Platform = "web" | "ios";
 
 /** Where a preset's token contract comes from. */
-export type ContractSource = "imported-tokens" | "rule-pack";
+type ContractSource = "imported-tokens" | "rule-pack";
 
-export type ValidatorLayer = "L1" | "L2" | "L3" | "L4";
+type ValidatorLayer = "L1" | "L2" | "L3" | "L4";
 
 /**
  * One validator wired into a preset.
@@ -22,7 +22,7 @@ export type ValidatorLayer = "L1" | "L2" | "L3" | "L4";
  * - `bundled` — a hard dependency shipped with the package vs an optional
  *               tool resolved at runtime (skipped + noted when absent).
  */
-export interface ValidatorSpec {
+interface ValidatorSpec {
   layer: ValidatorLayer;
   tool: string;
   gate: boolean;
@@ -50,7 +50,7 @@ const L2_FLOOR: ValidatorSpec = {
   bundled: true,
 };
 
-export const PRESETS: DesignSystemPreset[] = [
+const PRESETS: DesignSystemPreset[] = [
   {
     id: "shadcn",
     label: "shadcn/ui + Tailwind",

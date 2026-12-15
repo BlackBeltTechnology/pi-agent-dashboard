@@ -7,7 +7,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // Repo root = two levels up from tests/e2e/.
 export const REPO_ROOT = path.resolve(__dirname, "..", "..");
-export const DOCKER_DIR = path.join(REPO_ROOT, "docker");
+const DOCKER_DIR = path.join(REPO_ROOT, "docker");
 export const TEST_UP = path.join(DOCKER_DIR, "test-up.sh");
 export const TEST_DOWN = path.join(DOCKER_DIR, "test-down.sh");
 

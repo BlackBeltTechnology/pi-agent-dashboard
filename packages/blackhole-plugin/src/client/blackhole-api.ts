@@ -16,7 +16,7 @@
 
 import type { ModelInfo } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 
-export interface FieldView {
+interface FieldView {
   value: unknown;
   default: unknown;
   isDefault: boolean;
@@ -34,7 +34,7 @@ export interface ConfigOk {
   roleBindings?: Array<{ field: string; ref: string; status: "ok" | "detached" | "dangling" }>;
 }
 
-export interface ConfigParseError {
+interface ConfigParseError {
   status: "parse-error";
   filePath: string;
   message: string;

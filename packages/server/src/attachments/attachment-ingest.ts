@@ -98,7 +98,7 @@ function entersTwoPhase(b: unknown): b is { type: string; data: string; mimeType
  * there is exactly ONE producer (below), and the stored string is the one that
  * was hashed.
  */
-export function attachmentIdFor(base64: string): string {
+function attachmentIdFor(base64: string): string {
   return createHash("sha256").update(base64, "utf8").digest("hex");
 }
 

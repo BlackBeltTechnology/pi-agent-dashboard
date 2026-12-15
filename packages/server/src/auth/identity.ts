@@ -27,7 +27,7 @@ export interface ServerIdentity {
 }
 
 /** Default identity file path: `~/.pi/dashboard/identity.key`. */
-export function defaultIdentityPath(): string {
+function defaultIdentityPath(): string {
   return path.join(os.homedir(), ".pi", "dashboard", IDENTITY_FILENAME);
 }
 

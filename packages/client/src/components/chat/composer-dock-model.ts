@@ -14,7 +14,7 @@ import { t } from "../../lib/i18n/i18n.js";
 export type DockLaneKey = "processes" | "changes" | "openspec" | "queue" | "btw" | "context";
 
 /** Fixed lane order, top to bottom. */
-export const DOCK_LANE_ORDER: readonly DockLaneKey[] = ["processes", "changes", "openspec", "queue", "btw", "context"];
+const DOCK_LANE_ORDER: readonly DockLaneKey[] = ["processes", "changes", "openspec", "queue", "btw", "context"];
 
 export interface DockLane {
   key: DockLaneKey;

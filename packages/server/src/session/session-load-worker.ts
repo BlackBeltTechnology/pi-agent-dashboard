@@ -64,7 +64,7 @@ export interface SessionLoadRequest {
   hiddenEntryTypes?: string[];
 }
 
-export interface LoadedEvent {
+interface LoadedEvent {
   eventType: string;
   timestamp: number;
   data: Record<string, unknown>;

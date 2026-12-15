@@ -18,7 +18,7 @@
 
 import { diffWordsWithSpace } from "diff";
 
-export type DiffSegmentType = "equal" | "delete" | "insert";
+type DiffSegmentType = "equal" | "delete" | "insert";
 
 export interface DiffSegment {
   value: string;

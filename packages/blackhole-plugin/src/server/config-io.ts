@@ -22,13 +22,13 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { DEFAULTS, KNOWN_KEYS } from "../shared/blackhole-config.js";
 
-export interface FieldView {
+interface FieldView {
   value: unknown;
   default: unknown;
   isDefault: boolean;
 }
 
-export interface ConfigOk {
+interface ConfigOk {
   status: "ok";
   filePath: string;
   /** False when the file does not exist — every field reads its default. */
@@ -38,7 +38,7 @@ export interface ConfigOk {
   unmanagedKeys: string[];
 }
 
-export interface ConfigParseError {
+interface ConfigParseError {
   status: "parse-error";
   filePath: string;
   /** The parser's own message, surfaced verbatim to the recovery UI. */
@@ -166,7 +166,7 @@ export function saveConfig(filePath: string, managed: Record<string, unknown>): 
  * Write pretty (2-space) JSON atomically: temp file in the SAME directory, then
  * `fs.rename`. A failed write (ENOSPC / EACCES) leaves no temp file behind.
  */
-export function writeAtomic(filePath: string, obj: Record<string, unknown>): void {
+function writeAtomic(filePath: string, obj: Record<string, unknown>): void {
   const dir = path.dirname(filePath);
   fs.mkdirSync(dir, { recursive: true });
   const tmp = path.join(dir, `.${path.basename(filePath)}.${process.pid}.${Date.now()}.tmp`);

@@ -22,7 +22,7 @@ import type { FileLinkRenderer, ToolContext } from "./types.js";
  * The production file-mention renderer. Exported so `ChatView` can merge it as
  * a default into an externally-supplied `ToolContext` without rebuilding one.
  */
-export const defaultFileLink: FileLinkRenderer = ({ path, line, col, absolute, context, children }) => (
+const defaultFileLink: FileLinkRenderer = ({ path, line, col, absolute, context, children }) => (
   <FileLink path={path} line={line} col={col} absolute={absolute} context={context}>
     {children}
   </FileLink>

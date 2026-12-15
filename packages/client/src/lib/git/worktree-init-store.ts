@@ -22,7 +22,7 @@ import type { ActiveWorktreeInit } from "@blackbelt-technology/pi-dashboard-shar
 import { useSyncExternalStore } from "react";
 import { subscribeInitByCwd, type WorktreeInitEvent } from "./worktree-init-bus.js";
 
-export type InitPhase = "running" | "done" | "failed";
+type InitPhase = "running" | "done" | "failed";
 
 export interface ClientInitRun {
   cwd: string;

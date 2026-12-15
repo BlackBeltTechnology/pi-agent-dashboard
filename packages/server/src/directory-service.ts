@@ -94,11 +94,9 @@ import { isWelcomeDir } from "./welcome/welcome-seed.js";
 
 // Re-export `effectiveMtimeOr` here to preserve the prior public symbol for
 // external importers. See change: offload-openspec-poll-to-worker.
-export { effectiveMtimeOr } from "./openspec/openspec-poll-fs-helpers.js";
 
 import type { DiscoveredSession } from "./session/session-discovery.js";
 
-export type { DiscoveredSession } from "./session/session-discovery.js";
 
 export interface LoadResult {
   success: boolean;
@@ -110,7 +108,7 @@ export interface LoadResult {
   leafEntryId?: string;
 }
 
-export interface DirectoryAddedResult {
+interface DirectoryAddedResult {
   sessions: DiscoveredSession[];
   openspecData: OpenSpecData;
 }
@@ -316,7 +314,7 @@ export interface DirectoryService {
 
 // ── Jitter ─────────────────────────────────────────────────────────
 // 32-bit FNV-1a hash — cheap, stable, well-distributed for short strings.
-export function fnv1a32(s: string): number {
+function fnv1a32(s: string): number {
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) {
     h ^= s.charCodeAt(i);

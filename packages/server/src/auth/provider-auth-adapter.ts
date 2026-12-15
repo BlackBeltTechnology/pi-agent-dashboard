@@ -529,7 +529,7 @@ function recordSubmitted(flow: OAuthFlow, value: string): void {
  * redirect URL carrying one). Status responses must never echo that input, so
  * such an error is replaced whole — no partial redaction.
  */
-export function withholdEchoedInput(error: string, submitted: readonly string[]): string {
+function withholdEchoedInput(error: string, submitted: readonly string[]): string {
   return submitted.some((f) => quotes(error, f)) ? WITHHELD_ERROR_MESSAGE : error;
 }
 

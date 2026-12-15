@@ -22,7 +22,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { registerPlugin } from "../../../automation-plugin/src/server/index.js";
+import registerPlugin from "../../../automation-plugin/src/server/index.js";
 import { drainRunStore, listRuns, readChildRuns } from "../../../automation-plugin/src/server/run-store.js";
 import { FLOW_RUN_CHANNELS } from "../bridge/flow-event-forward.js";
 import { flowsActionContributions } from "../server/automation-actions.js";

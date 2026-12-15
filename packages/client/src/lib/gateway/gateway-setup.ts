@@ -17,7 +17,7 @@
 import type { GatewayProviderId } from "./gateway-providers.js";
 import { t } from "../i18n/i18n.js";
 
-export type SetupStepKind = "install" | "auth-token" | "activate" | "browser-auth" | "external";
+type SetupStepKind = "install" | "auth-token" | "activate" | "browser-auth" | "external";
 
 export interface SetupStep {
   kind: SetupStepKind;

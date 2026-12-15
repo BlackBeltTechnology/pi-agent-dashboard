@@ -33,7 +33,7 @@ import {
  * via `HeadlessPidRegistryOptions.keeperManager` to avoid a circular dep at
  * module load. See change: add-rpc-stdin-dispatch-with-keeper-sidecar (Phase 6).
  */
-export interface KeeperWriter {
+interface KeeperWriter {
   /**
    * `piPid` is optional and present only when the keeper's pi-PID sidecar named
    * a live process. Kept optional so structurally-compatible test fakes stay
@@ -50,7 +50,7 @@ const DEFAULT_PID_FILE = path.join(os.homedir(), ".pi", "dashboard", "headless-p
 /** Max age before an orphan is killed (7 days) */
 const MAX_ORPHAN_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
-export interface HeadlessEntry {
+interface HeadlessEntry {
   pid: number;
   cwd: string;
   process: ChildProcess;

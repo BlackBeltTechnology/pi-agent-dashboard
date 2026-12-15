@@ -11,7 +11,7 @@
 import { useEffect, useState } from "react";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 
-export function formatDuration(ms: number): string {
+function formatDuration(ms: number): string {
   const seconds = Math.floor(ms / 1000);
   const minutes = Math.floor(seconds / 60);
   const hours = Math.floor(minutes / 60);

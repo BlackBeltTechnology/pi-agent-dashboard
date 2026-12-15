@@ -9,5 +9,6 @@ All dependency classes `off` — `noUndeclaredDependencies` in `biome.json` owns
 Root workspace `entry` += `tests/e2e/*/global-{setup,teardown}.ts`. Roots `playwright.identity.config.ts` / `playwright.identity-matrix.config.ts` globalSetup/globalTeardown. Reason: knip playwright plugin parses only default `playwright.config.ts`.
 Root workspace `entry` += `.pi/skills/ship-batch/scripts/__tests__/signal-child.ts`. Reason: `runner.test.ts` spawns by path string (`node --import tsx signal-child.ts`) — no import edge; unrooted, knip reported unused file, `files` class 4 > baseline 3. See change: narrow-branch-link-hit-area.
 Root workspace `ignore` += `packages/deck3d/fixtures/**`. Fixture generators `build-deck.mjs` / `build-overrides.mjs` + local fx `fx/closing-mark.js`. Follows `docker/fixtures/**` precedent.
+Root `ignore` += `**/.pi/skills/**/assets/**`. Reason: skill assets = data, not modules; Knip reported them as unused files. `.pi/skills/**/scripts/**` stays scanned. See change: burn-down-knip-dead-code-debt.
 Hand-added entries not checked by `scripts/knip-config.mjs` (manifest-derived only).
 See change: close-e2e-tooling-followups.

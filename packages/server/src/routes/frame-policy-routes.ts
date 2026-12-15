@@ -20,11 +20,11 @@ import { createLookupGate, type ProbeDeps, type ProbeVerdict, probeFramePolicy }
 import { createWindowLimiter } from "../lib/resolve-mentions-batch.js";
 import type { NetworkGuard } from "./route-deps.js";
 
-export const FRAME_POLICY_RATE_PER_MINUTE = 30;
-export const FRAME_POLICY_MAX_CONCURRENT = 8;
-export const FRAME_POLICY_MAX_PER_PRINCIPAL = 2;
-export const FRAME_POLICY_CACHE_ENTRIES = 500;
-export const FRAME_POLICY_CACHE_TTL_MS = 10 * 60_000;
+const FRAME_POLICY_RATE_PER_MINUTE = 30;
+const FRAME_POLICY_MAX_CONCURRENT = 8;
+const FRAME_POLICY_MAX_PER_PRINCIPAL = 2;
+const FRAME_POLICY_CACHE_ENTRIES = 500;
+const FRAME_POLICY_CACHE_TTL_MS = 10 * 60_000;
 const BODY_LIMIT = 2 * 1024;
 const MAX_ORIGIN_CHARS = 512;
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);

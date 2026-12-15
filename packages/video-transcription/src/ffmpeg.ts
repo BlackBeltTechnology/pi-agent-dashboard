@@ -45,7 +45,7 @@ const defaultRunner: Runner = async (file, args) => {
  * Resolve a media path to absolute (against the spawn cwd = `process.cwd()`) so it is
  * never parsed as an ffmpeg/ffprobe option, even when its name starts with `-`.
  */
-export function absMediaPath(p: string): string {
+function absMediaPath(p: string): string {
   return path.resolve(p);
 }
 

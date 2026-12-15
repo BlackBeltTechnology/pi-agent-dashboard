@@ -74,7 +74,7 @@ export interface McpRouteDeps extends AuthDeps, DispatchDeps {
  * advertised capability matches reality — advertising `listen: true` for a
  * method that always errors is worse than advertising `false`.
  */
-export function hasStreaming(deps: McpRouteDeps): boolean {
+function hasStreaming(deps: McpRouteDeps): boolean {
   return deps.streaming !== undefined;
 }
 

@@ -20,7 +20,7 @@ import { createUiBridge } from "./ui-bridge.js";
 import { createUiCounters } from "./ui-counters.js";
 import { createUserActions } from "./user-actions.js";
 
-export async function registerPlugin(ctx: ServerPluginContext): Promise<void> {
+async function registerPlugin(ctx: ServerPluginContext): Promise<void> {
   // Registers mode `in-process` + lane `agent-teams/inproc`; the mode fails closed (`mode_unavailable`) until the upstream capability handshake succeeds.
   const runtime = createTeamsRuntime(ctx, { inProcess: true });
   ctx.onShutdown(() => runtime.dispose());
@@ -60,5 +60,4 @@ export async function registerPlugin(ctx: ServerPluginContext): Promise<void> {
   });
 }
 
-/** @alias */
 export default registerPlugin;

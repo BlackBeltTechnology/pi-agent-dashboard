@@ -20,7 +20,7 @@ import { createHash } from "node:crypto";
 import { calculateJwkThumbprint, decodeProtectedHeader, EmbeddedJWK, jwtVerify } from "jose";
 
 /** Default DPoP proof freshness window (seconds). */
-export const DEFAULT_DPOP_WINDOW_SECONDS = 300;
+const DEFAULT_DPOP_WINDOW_SECONDS = 300;
 
 /** base64url(SHA-256(input)) — used for the `ath` access-token hash. */
 export function base64UrlSha256(input: string): string {
@@ -76,7 +76,7 @@ export interface DpopValidationInput {
   now?: number;
 }
 
-export class DpopError extends Error {
+class DpopError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "DpopError";

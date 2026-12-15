@@ -28,7 +28,7 @@ export interface FakeBrowser extends EventEmitter {
   sessionTier?: () => "observe" | "control" | "operate" | null;
 }
 
-export function makeBrowser(opts: { principal?: { iss: string; sub: string }; tier?: "observe" | "control" | "operate" } = {}): FakeBrowser {
+function makeBrowser(opts: { principal?: { iss: string; sub: string }; tier?: "observe" | "control" | "operate" } = {}): FakeBrowser {
   const ws = new EventEmitter() as FakeBrowser;
   ws.send = vi.fn();
   ws.close = vi.fn();

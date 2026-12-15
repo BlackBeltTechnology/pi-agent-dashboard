@@ -28,7 +28,7 @@ export interface ClassifiedProcessEntry extends RawProcessEntry {
 }
 
 /** Per-pid session info used to name `sub-session` rows. */
-export interface PidIndexEntry {
+interface PidIndexEntry {
   sessionId: string;
   name?: string;
   model?: string;

@@ -29,15 +29,8 @@ export function parseFileIndex(text: string): Map<string, IndexRow> {
   return out;
 }
 
-/** Merge many split files (already read to text) into one index. */
-export function mergeIndex(texts: string[]): Map<string, IndexRow> {
-  const merged = new Map<string, IndexRow>();
-  for (const t of texts) for (const [k, v] of parseFileIndex(t)) merged.set(k, v);
-  return merged;
-}
-
-export type FileStatus = "hit" | "miss";
-export interface FileEntry {
+type FileStatus = "hit" | "miss";
+interface FileEntry {
   rel: string; // repo-relative source path
   base: string; // basename (row key in its AGENTS.md)
   status: FileStatus;
@@ -112,10 +105,4 @@ export function validateAuthored(plan: DirPlan, authored: AuthoredRow[]): Valida
     if (!plan.files.some((f) => f.base === base)) errors.push(`unexpected row for ${base}`);
   }
   return { ok: errors.length === 0, errors };
-}
-
-/** Build final rows for a plan given authored purposes (used after validation). */
-export function finalRows(plan: DirPlan, authored: AuthoredRow[]): string[] {
-  const byBase = new Map(authored.map((a) => [a.base, a.purpose]));
-  return byBaseAlpha(plan.files).map((f) => rowFor(f.base, byBase.get(f.base) ?? f.purpose ?? ""));
 }

@@ -15,7 +15,7 @@
 import type { FastifyInstance } from "fastify";
 
 /** Model fields the introspection route reads. Extra registry fields are ignored. */
-export interface RegistryModel {
+interface RegistryModel {
   id: string;
   provider: string;
   /** Human-friendly label; passed through when non-empty. */
@@ -39,7 +39,7 @@ export interface RegistryModel {
 type ExcludedReason = null | "no-credential" | "oauth-incompatible" | "command_value";
 
 /** Minimal registry surface consumed by the introspection route. */
-export interface ModelsIntrospectionRegistry {
+interface ModelsIntrospectionRegistry {
   getAvailable(): Promise<RegistryModel[]>;
   getAllAnnotated(): Array<{ model: RegistryModel; excludedReason: ExcludedReason }>;
 }

@@ -8,7 +8,6 @@ import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { CopyButton } from "../primitives/CopyButton.js";
 import { InlineMessage } from "../primitives/InlineMessage.js";
 
-export type { BannerState } from "../../lib/chat/event-reducer.js";
 
 interface Props {
   state: BannerState;

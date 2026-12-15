@@ -36,7 +36,7 @@ export type HomeFileResult =
   | { ok: false; error: "not-found" | "too-large" | "failed" };
 
 /** URL of a file under a marker dir; each segment encoded separately. `relPath` must already be validated. */
-export function homeFileUrl(dirId: string, relPath: string): string {
+function homeFileUrl(dirId: string, relPath: string): string {
   const encoded = relPath.split("/").map(encodeURIComponent).join("/");
   return `${getApiBase()}/api/home/${encodeURIComponent(dirId)}/${encoded}`;
 }

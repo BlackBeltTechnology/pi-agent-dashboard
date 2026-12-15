@@ -23,13 +23,13 @@ export interface MoveArgs {
 	toCwd?: string;
 }
 
-export interface MoveSuccessResponse {
+interface MoveSuccessResponse {
 	ok: true;
 	moveId: string;
 	phases: Array<"install" | "remove" | "settings-edit">;
 }
 
-export interface MoveErrorResponse {
+interface MoveErrorResponse {
 	ok: false;
 	status: number;
 	/** Server-supplied stable code for UI branching (e.g. "already_at_destination"). */
@@ -86,14 +86,14 @@ export interface ResetToNpmArgs {
 	cwd?: string;
 }
 
-export interface ResetSuccessResponse {
+interface ResetSuccessResponse {
 	ok: true;
 	resetId: string;
 	/** The published spec the server resolved and is installing. */
 	publishedSource: string;
 }
 
-export interface ResetErrorResponse {
+interface ResetErrorResponse {
 	ok: false;
 	status: number;
 	code?: "invalid_request" | "operation_in_flight" | "internal_error";

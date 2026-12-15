@@ -98,7 +98,7 @@ export function isAtRest(s: Pick<LifecycleSignals, "lastSettledAt" | "lastRunSta
 }
 
 /** Post-spawn/resume grace window — exempts a session before it settles (D12). */
-export function isWithinGraceWindow(
+function isWithinGraceWindow(
   s: Pick<LifecycleSignals, "activatedAt">,
   t: Pick<LifecycleThresholds, "graceWindowMs">,
   now: number,
@@ -117,7 +117,7 @@ function idleThreshold(s: LifecycleSignals, t: LifecycleThresholds): number {
 }
 
 /** In scope for reaping: ephemeral, plugin-governed, or close-requested. */
-export function isReapable(s: Pick<LifecycleSignals, "lifecyclePolicy" | "governed" | "closeRequested">): boolean {
+function isReapable(s: Pick<LifecycleSignals, "lifecyclePolicy" | "governed" | "closeRequested">): boolean {
   return isEphemeral(s) || s.governed === true || s.closeRequested === true;
 }
 

@@ -13,7 +13,6 @@ import { fetchJson, fetchJsonResponse } from "./fetch-json.js";
 
 export type {
   PiRetryPolicy,
-  PiRetryProviderPolicy,
 } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
 
 /** pi's own defaults — shown until the user opts in. `provider.timeoutMs` absent = SDK default. */

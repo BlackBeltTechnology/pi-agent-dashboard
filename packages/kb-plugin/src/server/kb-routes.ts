@@ -95,7 +95,7 @@ export interface KbRouteDeps {
 }
 
 /** Absolute project config path for a folder (mirrors kb `projectConfigPath`). */
-export function projectConfigPath(cwd: string): string {
+function projectConfigPath(cwd: string): string {
   return join(cwd, ".pi", "dashboard", "knowledge_base.json");
 }
 
@@ -324,7 +324,7 @@ async function reindexAllSteps(cwd: string, log: JobLog | undefined, opts: Reind
 
 /** Start (or coalesce onto) the registry job that reindexes `cwd`: wires the registry's cancel signal and progress sink,
  *  and a vanished folder cancels the job. The single start path for the REST route, the config-save chain and `plugin_action`. */
-export function startReindexJob(registry: KbJobRegistry, cwd: string, log: JobLog, runner?: ReindexRunner) {
+function startReindexJob(registry: KbJobRegistry, cwd: string, log: JobLog, runner?: ReindexRunner) {
   return registry.start(cwd, (ctx) => reindexAll(cwd, log, { signal: ctx.signal, onProgress: ctx.progress, runner, onFolderGone: () => registry.cancel(cwd) }));
 }
 

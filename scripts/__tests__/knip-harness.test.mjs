@@ -72,11 +72,32 @@ function execInHarness(command) {
   });
 }
 
-/** Files Knip reports as unused, as a set, from a `--reporter json` payload. */
+/**
+ * Files Knip reports as unused, as a set, from a `--reporter json` payload.
+ * Throws on a payload without an `issues` array: an errored scan masked by
+ * `|| true` (empty stdout, `{}`) must fail loudly, never read as "no findings".
+ */
 function unusedFiles(raw) {
-  const issues = JSON.parse(raw).issues ?? [];
-  return new Set(issues.filter((e) => (e.files ?? []).length > 0).map((e) => e.file));
+  const report = JSON.parse(raw || "null");
+  if (!Array.isArray(report?.issues)) {
+    throw new Error(`knip JSON report has no issues array: ${String(raw).slice(0, 200)}`);
+  }
+  return new Set(report.issues.filter((e) => (e.files ?? []).length > 0).map((e) => e.file));
 }
+
+describe("#H1 report-shape guard (pure)", () => {
+  it("X1: two empty reports compare equal ([] === [])", () => {
+    const host = unusedFiles('{"issues":[]}');
+    const container = unusedFiles('{"issues":[]}');
+    expect(host.size).toBe(0);
+    expect([...container].sort()).toEqual([...host].sort());
+  });
+
+  it("X2: a report without an issues array fails loudly instead of reading as []", () => {
+    expect(() => unusedFiles("{}")).toThrow(/no issues array/);
+    expect(() => unusedFiles("")).toThrow(/no issues array/);
+  });
+});
 
 function scanHost() {
   try {
@@ -105,12 +126,10 @@ describe.skipIf(!HARNESS_UP)("#H1 knip inside the harness", () => {
   it("reports exactly the same unused files as the host", () => {
     // Set equality both ways: an extra finding means a tree is missing from the
     // image, a missing finding means the image carries something the host does
-    // not. Sorted for a readable diff on failure.
+    // not. Sorted for a readable diff on failure. Empty-set parity is valid now
+    // that the committed `files` ceiling is 0; a masked scan error cannot pose as
+    // an empty set because `unusedFiles` rejects a report without `issues`.
     expect([...container].sort()).toEqual([...host].sort());
-  });
-
-  it("finds a non-empty result, so the comparison is not two empty sets", () => {
-    expect(host.size).toBeGreaterThan(0);
   });
 
   // Explicit timeouts: each of these shells a whole-workspace scan into the

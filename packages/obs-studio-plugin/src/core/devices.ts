@@ -221,7 +221,7 @@ export function parseDisplays(stdout: string): Display[] {
 }
 
 /** How long a flipped display is held so OBS tears down and restarts the capture stream. */
-export const CAPTURE_REFRESH_HOLD_MS = 1500;
+const CAPTURE_REFRESH_HOLD_MS = 1500;
 
 export interface CaptureRefreshResult {
   refreshed: Array<{ input: string; via: "flip" | "reapply" }>;

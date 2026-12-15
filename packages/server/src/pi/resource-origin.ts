@@ -28,7 +28,7 @@ import * as path from "node:path";
 import type { ResolvedPaths } from "./pi-resource-activation.js";
 
 /** Which pi-standard write form applies to a resource. */
-export type OriginKind = "project-loose" | "agents-loose" | "global-loose" | "package";
+type OriginKind = "project-loose" | "agents-loose" | "global-loose" | "package";
 
 export interface ResourceOrigin {
   kind: OriginKind;

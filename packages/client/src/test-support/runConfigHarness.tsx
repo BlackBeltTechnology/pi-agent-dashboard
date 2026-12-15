@@ -13,7 +13,7 @@ import {
   type ModelConfigValue,
 } from "../lib/state/ModelConfigContext.js";
 
-export function makeModels(labels: string[]): ModelInfo[] {
+function makeModels(labels: string[]): ModelInfo[] {
   return labels.map((label) => {
     const slash = label.indexOf("/");
     return { provider: label.slice(0, slash), id: label.slice(slash + 1) } as ModelInfo;

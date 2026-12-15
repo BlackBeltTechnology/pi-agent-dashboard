@@ -77,7 +77,7 @@ export function projectPluginRefs(bags: unknown): Record<string, unknown> {
  * the new bags, or `null` when the result would not be JSON-plain / would
  * exceed the per-plugin bound (caller drops the write for this plugin).
  */
-export function mergePluginRefBag(
+function mergePluginRefBag(
   bags: PluginRefBags | undefined,
   ownerId: string,
   sanitized: Record<string, unknown>,

@@ -25,7 +25,7 @@ import {
 import type { DashboardEvent } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 
 /** What a plugin owns: manifest `eventTypes` patterns and claimed tool names. */
-export interface PluginOwnership {
+interface PluginOwnership {
   eventTypes: readonly string[];
   tools: readonly string[];
 }
@@ -77,13 +77,13 @@ const CARRY_MAX_BYTES = 2 * 1024 * 1024;
 const CARRY_DEADLINE_MS = 200;
 
 /** One plugin's bounded, ownership-filtered carry for a windowed subscribe. */
-export interface ReplayCarryFrame {
+interface ReplayCarryFrame {
   pluginId: string;
   events: ReplayCarryEvent[];
 }
 
 /** Cumulative carry counters, exposed in `/api/health`. */
-export interface ReplayCarryStats {
+interface ReplayCarryStats {
   /** Events dropped because the plugin does not own their type. */
   refused: number;
   /** Owned events dropped by the 2000-event / 2 MiB bound. */

@@ -160,7 +160,7 @@ function stringifyErr(err: unknown): string {
 // ---------------------------------------------------------------------------
 
 /** Default cache byte budget: ~64 MiB of resized image bytes. */
-export const DEFAULT_CONTENT_CACHE_BUDGET = 64 * 1024 * 1024;
+const DEFAULT_CONTENT_CACHE_BUDGET = 64 * 1024 * 1024;
 
 export interface ContentEntry {
   /** base64-encoded resized image bytes. */

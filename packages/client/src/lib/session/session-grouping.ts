@@ -8,7 +8,6 @@ import {
   pathKey,
   resolveSessionGroupPath,
 } from "@blackbelt-technology/pi-dashboard-shared/session-group-path.js";
-import type { TerminalSession } from "@blackbelt-technology/pi-dashboard-shared/terminal-types.js";
 import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 
 // `inferPlatform`, `pathKey`, and `resolveSessionGroupPath` now live in
@@ -54,21 +53,6 @@ export function sortSessionsByOrder(sessions: DashboardSession[], order?: string
   }
   ordered.sort((a, b) => orderIndex.get(a.id)! - orderIndex.get(b.id)!);
   unordered.sort((a, b) => b.startedAt - a.startedAt);
-  return [...ordered, ...unordered];
-}
-
-/** Get unified order of session + terminal IDs for a group. */
-export function getUnifiedOrder(sessions: DashboardSession[], terminals: TerminalSession[], order?: string[]): string[] {
-  const allIds = new Set([...sessions.map((s) => s.id), ...terminals.map((t) => t.id)]);
-  if (!order || order.length === 0) {
-    // Default: terminals first (newest first), then sessions (newest first)
-    return [
-      ...terminals.sort((a, b) => b.createdAt - a.createdAt).map((t) => t.id),
-      ...sessions.sort((a, b) => b.startedAt - a.startedAt).map((s) => s.id),
-    ];
-  }
-  const ordered = order.filter((id) => allIds.has(id));
-  const unordered = [...allIds].filter((id) => !new Set(ordered).has(id));
   return [...ordered, ...unordered];
 }
 
