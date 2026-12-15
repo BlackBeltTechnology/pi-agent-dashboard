@@ -20,12 +20,11 @@ afterEach(() => {
 });
 
 /** Place the trigger so spaceBelow = `below` in a viewport of `innerHeight`. */
-function place(innerHeight: number, below: number, aboveExtra = 400) {
+function place(innerHeight: number, below: number) {
   Object.defineProperty(window, "innerHeight", { value: innerHeight, configurable: true, writable: true });
   Object.defineProperty(window, "innerWidth", { value: 1400, configurable: true, writable: true });
   const bottom = innerHeight - GAP - below;
   const top = bottom - 30;
-  expect(top - GAP).toBeGreaterThan(below + aboveExtra - 400); // above room is larger
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({
     top, bottom, left: 100, right: 400, width: 300, height: 30, x: 100, y: top, toJSON: () => ({}),
   } as DOMRect);

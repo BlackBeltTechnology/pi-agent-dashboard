@@ -6,6 +6,10 @@ import { mdiAlertOutline, mdiBrain, mdiCheck, mdiChevronDown, mdiCog, mdiEye, md
 import { Icon } from "@mdi/react";
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { LIST_POPOVER_MIN_HEIGHT, usePopoverFlip } from "../../hooks/usePopoverFlip.js";
+import { t as i18nT } from "../../lib/i18n/i18n.js";
+import { useModelConfigOptional } from "../../lib/state/ModelConfigContext.js";
+import { usePopoverBoundary } from "../../lib/state/PopoverBoundaryContext.js";
+import { thinkingLevelsFor } from "./ThinkingLevelSelector.js";
 
 /**
  * Upper bound of the panel's fixed parts (header, filters, level tabs),
@@ -15,10 +19,6 @@ import { LIST_POPOVER_MIN_HEIGHT, usePopoverFlip } from "../../hooks/usePopoverF
 const MODEL_PANEL_CHROME_MAX = 282;
 /** Below-space under which the panel flips up: chrome plus a usable list. */
 export const MODEL_PANEL_FLIP_THRESHOLD = MODEL_PANEL_CHROME_MAX + LIST_POPOVER_MIN_HEIGHT;
-import { t as i18nT } from "../../lib/i18n/i18n.js";
-import { useModelConfigOptional } from "../../lib/state/ModelConfigContext.js";
-import { usePopoverBoundary } from "../../lib/state/PopoverBoundaryContext.js";
-import { thinkingLevelsFor } from "./ThinkingLevelSelector.js";
 
 // Per-browser view-state persistence (NOT favorites — those persist server-side).
 // See change: enrich-model-selector-capabilities-favorites.
