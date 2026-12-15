@@ -142,7 +142,7 @@ WalkStep = { caption: string; target: Loc; do: Step[] }
 
 ## Drift check (D13)
 
-- `registry-validate` walks every `Loc` (recurses `anyOf`) in targets, `ready`, `setup`/`openVia`/`do`, walk targets.
+- `registry-validate` walks every `Loc` (recurses `anyOf`) in targets, `ready`, `setup`/`openVia`/`do`, `cleanup`, walk targets.
 - Extracts test-id tokens: `testid`, `within`, `css` `[data-testid=…]`.
 - Each token must match `data-testid=` or `testId=` prop value (literal or template prefix) in non-test `packages/*/src/**`.
 - Default vitest lane.
@@ -159,6 +159,14 @@ WalkStep = { caption: string; target: Loc; do: Step[] }
 8. Full `capture` → promotes to `frames/`. Commit frames (LFS) + `manifest.json`.
 9. In MDX use `<Walk name="<target>" alt="…" />` (or `<Frame>` for still). `alt` required.
 10. `check-frames`, `check-inventory`, docs build.
+
+### `cleanup` (`ShotTarget.cleanup?: Step[]`)
+
+- Type: `packages/docs-site/src/target-types.ts`. Run by `runTarget` (`packages/docs-site/capture/lib.ts`) after successful record (stills + walks).
+- Best-effort. Undoes server state target created so later targets of same boot not broken.
+- Example: `pipeline-trust-dialog` clicks `pipeline-trust-deny`. Pending pipeline-trust request else re-opens modal on every page, blocks later clicks.
+- Cleanup fail → frame kept, target stays ok, one stderr line `capture: cleanup of <target> failed: …`.
+- Not run for MISSING target.
 
 ## Welcome tutorial stills (`--set welcome`)
 
