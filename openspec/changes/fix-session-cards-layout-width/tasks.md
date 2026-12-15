@@ -61,7 +61,7 @@ Blocked by: 2, 4
 Blocked by: 2, 4
 
 - [x] 6.1 Delegate to DocScribe: promote design D1 (container-tier Session cards layout, 780/1000 px tiers, literal-class rule) into `docs/architecture.md` or the settings topic doc
-- [ ] 6.2 Re-record the docs-site captures `pi-resources` and `knowledge-base` (`packages/docs-site/src/docs-registry.ts`) via `capture`, then run `pnpm --filter ./packages/docs-site build`, `check-frames` and `check-inventory`
+- [ ] 6.2 (test-plan: manual-only; deferred to a follow-up by the user, full capture timed out under load) Re-record the docs-site captures `pi-resources` and `knowledge-base` (`packages/docs-site/src/docs-registry.ts`) via `capture`, then run `pnpm --filter ./packages/docs-site build`, `check-frames` and `check-inventory`
 
 ## Workflow follow-up
 
