@@ -21,8 +21,9 @@ direction so the popover stays within the viewport.
 
 The default direction SHALL be downward (below the trigger). The hook SHALL
 choose upward (above the trigger) when the space below the trigger is smaller
-than the lesser of the popover's needed height and a 200px threshold, AND the
-space above the trigger is larger than the space below.
+than the lesser of the popover's needed height and a flip threshold, AND the
+space above the trigger is larger than the space below. The threshold SHALL
+default to 200px; a consumer MAY override it (column Threshold below).
 
 The hook SHALL return a `maxHeight` equal to the available space in the chosen
 direction. The available space SHALL be an absolute upper bound: `maxHeight`
@@ -49,18 +50,18 @@ complete set of consumer surfaces SHALL be enumerated — **10 surfaces resolvin
 9 hook call sites** (the launch-dialog row re-mounts two existing call sites
 rather than adding a new one):
 
-| # | Surface | Hook call site | Floor |
-|---|---|---|---|
-| 1 | `ModelSelector` (also the composer's merged model · thinking chip, with the thinking levels inside the same popover) | own | 260 (filterable list) |
-| 2 | `ThinkingLevelSelector` | own | 120 default |
-| 3 | `ThemePicker` | own | 120 default |
-| 4 | `ChatViewMenu` | own | 120 default (content always exceeds it) |
-| 5 | `CommandInput` composer dropdown | own | 260 (filterable list) |
-| 6 | `CommandInput` attach (＋) menu (also the toolbar's fold host: delivery states and folded controls below 420 px) | own | 120 default |
-| 7 | `WorktreeActionsMenu` | own | 120 default |
-| 8 | `PackageRow` | own | n/a — a short action menu sized to its items; applies `maxHeight` only (no floor) |
-| 9 | OpenSpec launch-dialog run-config row ("Runs with") | re-mounts #1 + #2 | inherited from #1/#2 |
-| 10 | `CommandInput` delivery (`Steer ▾`) menu | own | n/a — horizontal axis only, applies no height bound (two fixed items) |
+| # | Surface | Hook call site | Floor | Threshold |
+|---|---|---|---|---|
+| 1 | `ModelSelector` (also the composer's merged model · thinking chip, with the thinking levels inside the same popover) | own | 260 (filterable list) | chrome + list floor (≈542) |
+| 2 | `ThinkingLevelSelector` | own | 120 default | 200 default |
+| 3 | `ThemePicker` | own | 120 default | 200 default |
+| 4 | `ChatViewMenu` | own | 120 default (content always exceeds it) | ∞ (always toward the larger side) |
+| 5 | `CommandInput` composer dropdown | own | 260 (filterable list) | 200 default |
+| 6 | `CommandInput` attach (＋) menu (also the toolbar's fold host: delivery states and folded controls below 420 px) | own | 120 default | 200 default |
+| 7 | `WorktreeActionsMenu` | own | 120 default | 200 default |
+| 8 | `PackageRow` | own | n/a — a short action menu sized to its items; applies `maxHeight` only (no floor) | 200 default |
+| 9 | OpenSpec launch-dialog run-config row ("Runs with") | re-mounts #1 + #2 | inherited from #1/#2 | inherited from #1/#2 |
+| 10 | `CommandInput` delivery (`Steer ▾`) menu | own | n/a — horizontal axis only, applies no height bound (two fixed items) | n/a — horizontal axis only |
 
 Surface 9 inherits both bounds because the floor opt-in lives INSIDE each
 consumer component rather than at its mount site; a new host therefore cannot
@@ -254,3 +255,24 @@ attached only while the popover is open.
 - **GIVEN** an Add-ons row whose ⋮ menu holds three items, opened with room below
 - **WHEN** the menu renders
 - **THEN** its height SHALL equal its content height, with no empty area below the last item
+
+#### Scenario: Model selector flips when below-space holds only its chrome
+- **GIVEN** a model selector trigger with about 280px below it and more space above
+- **WHEN** the dropdown opens
+- **THEN** it renders above the trigger
+
+#### Scenario: Model selector stays downward when below-space holds chrome plus list
+- **GIVEN** a model selector trigger with more space below than its fixed chrome plus the 260px list floor
+- **WHEN** the dropdown opens
+- **THEN** it renders below the trigger
+
+#### Scenario: Model selector stays downward when above has no more room
+- **GIVEN** a model selector trigger with about 280px below and less space above
+- **WHEN** the dropdown opens
+- **THEN** it renders below the trigger, clamped to the space below
+
+#### Scenario: A popover without a threshold override keeps the 200px default
+- **GIVEN** a popover that passes no flip threshold
+- **AND** its trigger has about 280px below it and more space above
+- **WHEN** it opens
+- **THEN** it renders below the trigger
