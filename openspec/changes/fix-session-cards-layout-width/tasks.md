@@ -4,7 +4,7 @@
 
 Blocked by: none
 
-- [ ] 1.1 Using `systematic-debugging`, try the reporter's setup on the docker harness: window about 1023 px, settings rail visible, preview stacked, Settings › Workspace › Session cards, scrolled to the bottom. Record whether any row switch centre is covered (`elementFromPoint`) and the computed `position` and `zoom` of `cards-preview-col`. Write the result and evidence under "#1326 reproduction" in `design.md`.
+- [x] 1.1 Using `systematic-debugging`, try the reporter's setup on the docker harness: window about 1023 px, settings rail visible, preview stacked, Settings › Workspace › Session cards, scrolled to the bottom. Record whether any row switch centre is covered (`elementFromPoint`) and the computed `position` and `zoom` of `cards-preview-col`. Write the result and evidence under "#1326 reproduction" in `design.md`.
 
 ## 2. Folder settings column fills the pane
 
@@ -60,7 +60,7 @@ Blocked by: 2, 4
 
 Blocked by: 2, 4
 
-- [ ] 6.1 Delegate to DocScribe: promote design D1 (container-tier Session cards layout, 780/1000 px tiers, literal-class rule) into `docs/architecture.md` or the settings topic doc
+- [x] 6.1 Delegate to DocScribe: promote design D1 (container-tier Session cards layout, 780/1000 px tiers, literal-class rule) into `docs/architecture.md` or the settings topic doc
 - [ ] 6.2 Re-record the docs-site captures `pi-resources` and `knowledge-base` (`packages/docs-site/src/docs-registry.ts`) via `capture`, then run `pnpm --filter ./packages/docs-site build`, `check-frames` and `check-inventory`
 
 ## Workflow follow-up

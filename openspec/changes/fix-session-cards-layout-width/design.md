@@ -74,3 +74,7 @@ Agent instructions keeps its full-bleed branch. The global Settings 880 px colum
 - [The settings hosts are 2 now; a third host without `.settings-scroll`] → the `70dvh` fallback cap.
 - [Wider text-form pages put labels and controls further apart] → capped at 1120 px; the UI check reviews Folder access at 1600 px.
 - [Docs-site captures of the folder Add-ons and Knowledge base pages change] → re-recorded in this change.
+
+## #1326 reproduction
+
+Docker harness (pinned ports), Chromium, after this change: `tests/e2e/folder-settings-session-cards.spec.ts` "F3/F4" scrolls to the last `card-row-*` at windows 900, 1023, 1024, 1060 and 1600 px (height 800) in Settings and Folder settings. `elementFromPoint` at every row switch centre never lands inside `cards-preview-col`. At 1600 px the preview is `position: sticky`, opaque, and no taller than the `.settings-scroll` `clientHeight`. 7/7 specs in the file pass. The reporter's state did not reproduce before the change either (see Context), so #1326 is left open pending reporter confirmation (task 5.3).
