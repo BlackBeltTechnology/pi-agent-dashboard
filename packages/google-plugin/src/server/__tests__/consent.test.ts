@@ -3,7 +3,7 @@
  * real login flow and a fake Google (test-plan A84–A99, A101–A105). Complements `connect.test.ts`.
  * See change: add-google-connect.
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { account, makeHarness, OWN_BB, ownClient, TEST_ENDPOINTS } from "../../__tests__/fakes.js";
 import { PRODUCTS, SCOPE } from "../../shared/products.js";
 import { createLeaseHandler } from "../lease.js";
@@ -392,5 +392,14 @@ describe("X1 / X2 — a change refused before or while starting the consent writ
     h.oauth.startFlow.mockRejectedValueOnce(Object.assign(new Error("boom"), { code: "flow_failed" }));
     expect(await h.connect.changeProducts("s1", { drive: null, calendar: { level: "read" } }, "local")).toMatchObject({ ok: false, error: "flow_failed" });
     expect((await h.store.get("s1"))?.products).toEqual({ gmail: { level: "readonly" }, drive: { level: "files" } });
+  });
+
+  it("X2b: the at-once write AND its rollback fail → refusal returned, the account is not left locked", async () => {
+    const h = await accepted(makeHarness({ initial: driveAcct() }));
+    const spy = vi.spyOn(h.store, "setProduct").mockRejectedValue(new Error("store down"));
+    expect(await h.connect.changeProducts("s1", { drive: null, calendar: { level: "read" } }, "local")).toMatchObject({ ok: false, status: 502 });
+    expect(h.logger.lines.some((l) => /rollback failed/.test(l))).toBe(true);
+    spy.mockRestore();
+    expect(await h.connect.changeProducts("s1", { calendar: { level: "read" } }, "local")).toMatchObject({ ok: true, flowId: "flow-1" });
   });
 });

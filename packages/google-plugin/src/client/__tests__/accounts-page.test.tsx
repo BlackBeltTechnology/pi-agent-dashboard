@@ -469,9 +469,83 @@ describe("drafts and Apply (batch-google-product-changes)", () => {
     set("Calendar", "read");
     fireEvent.click(within(row()).getByTestId("google-draft-apply"));
     fireEvent.click(await screen.findByTestId("google-continue"));
+    const gets = api.calls(`GET ${STATE_URL}`).length;
     await waitFor(() => expect(api.calls(POST_A)).toHaveLength(2));
     await waitFor(() => expect(bar()).toBeNull());
     expect(within(row()).queryByText("Changed")).toBeNull();
+    await waitFor(() => expect(api.calls(`GET ${STATE_URL}`).length).toBeGreaterThan(gets));
+  });
+
+  it("Off then the stored level again clears the draft and keeps the stored Gmail options", async () => {
+    await load(state({ accounts: [acct({ email: "a@x.com", products: { gmail: { level: "send", options: { filters: true } } } })] }));
+    expand(row());
+    set("Gmail", "off");
+    set("Gmail", "send");
+    expect(bar()).toBeNull();
+    expect((within(row()).getByLabelText("Gmail filters for a@x.com") as HTMLInputElement).checked).toBe(true);
+  });
+
+  it("while Apply is in flight every control is disabled and points at the visible Working… text", async () => {
+    let release: (v: unknown) => void = () => {};
+    await load(state({ accounts: [acct({ email: "a@x.com" })] }), { [POST_A]: () => new Promise((r) => (release = r)) });
+    expand(row());
+    set("Calendar", "read");
+    fireEvent.click(within(row()).getByTestId("google-draft-apply"));
+    for (const el of [within(row()).getByTestId("google-draft-apply"), within(row()).getByTestId("google-draft-discard"), select("Drive")]) {
+      await waitFor(() => expect((el as HTMLButtonElement).disabled).toBe(true));
+      expect(document.getElementById(el.getAttribute("aria-describedby") ?? "")?.textContent).toMatch(/Working/);
+    }
+    release(applied());
+    await waitFor(() => expect(bar()).toBeNull());
+  });
+
+  it("Try again runs under the card's working state: edits cannot start while its POST is in flight", async () => {
+    let release: (v: unknown) => void = () => {};
+    const api = await load(state({ accounts: [acct({ email: "a@x.com", missing: ["drive"] })] }), { [POST_A]: () => new Promise((r) => (release = r)) });
+    expand(row());
+    fireEvent.click(screen.getByRole("button", { name: "Try again for Drive on a@x.com" }));
+    await waitFor(() => expect(select("Calendar").disabled).toBe(true));
+    release(applied());
+    await waitFor(() => expect(select("Calendar").disabled).toBe(false));
+    expect(api.calls(POST_A)).toEqual([{ products: { drive: { level: "files" } } }]);
+  });
+
+  it("a failing background refresh after a started consent keeps the page and the dialog", async () => {
+    let gets = 0;
+    const s = state({ accounts: [acct({ email: "a@x.com" })] });
+    mockApi({
+      [`GET ${STATE_URL}`]: () => (gets++ === 0 ? s : json({ error: "boom" }, 500)),
+      [POST_A]: () => ({ ok: true, flowId: "f1", path: "local", client: "builtin" }),
+      ...flowRoutes(),
+    });
+    renderSettings();
+    await screen.findByTestId("google-connect");
+    expand(row());
+    set("Calendar", "read");
+    fireEvent.click(within(row()).getByTestId("google-draft-apply"));
+    await waitFor(() => expect(gets).toBeGreaterThan(1));
+    expect(screen.queryByTestId("google-load-error")).toBeNull();
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(screen.getByTestId("google-settings")).toBeTruthy();
+  });
+
+  it("#X4 a consent the dialog starts refreshes the card so the at-once part shows while Google waits", async () => {
+    let n = 0;
+    const api = await load(state({ disclosure: { version: 1, accepted: false }, accounts: [acct({ email: "a@x.com" })] }), {
+      [POST_A]: () => (n++ === 0 ? json({ error: "disclosure_required" }, 409) : { ok: true, flowId: "f1", path: "local", client: "builtin" }),
+      "PUT /api/plugins/google/disclosure": () => ({ ok: true }),
+      ...flowRoutes(),
+    });
+    expand(row());
+    set("Calendar", "read");
+    fireEvent.click(within(row()).getByTestId("google-draft-apply"));
+    const continueBtn = await screen.findByTestId("google-continue");
+    const gets = api.calls(`GET ${STATE_URL}`).length;
+    fireEvent.click(continueBtn);
+    await screen.findByTestId("google-waiting", {}, { timeout: 4000 });
+    expect(api.calls(POST_A)).toHaveLength(2);
+    await waitFor(() => expect(api.calls(`GET ${STATE_URL}`).length).toBeGreaterThan(gets));
+    expect(bar()).toBeNull();
   });
 
   it("#X5 consent_in_progress keeps the draft and shows the error", async () => {

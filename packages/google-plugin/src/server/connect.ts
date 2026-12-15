@@ -399,7 +399,14 @@ export class ConnectService {
       });
       return { ok: true, flowId, path, client: o.client.ref };
     } catch (err) {
-      if (applied) await o.atOnce?.rollback();
+      if (applied) {
+        // A failing rollback must not skip `finish`: it alone releases the account's consent lock.
+        try {
+          await o.atOnce?.rollback();
+        } catch (rbErr) {
+          deps.logger.warn(`[google] products rollback failed code=${logCode(rbErr)}`);
+        }
+      }
       finish(logCode(err), "warn");
       const code = (err as { code?: unknown } | null)?.code;
       return refuse(502, typeof code === "string" && /^[a-z_]{1,64}$/.test(code) ? code : "internal_error");

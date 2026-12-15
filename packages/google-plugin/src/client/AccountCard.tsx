@@ -79,7 +79,8 @@ function DraftBar(p: {
   count: number;
   tryAgainBlocked: boolean;
   raise: boolean;
-  working: boolean;
+  /** Set while a change is in flight: both buttons are disabled and point at the visible "Working…" text. */
+  busyId?: string;
   onDiscard: () => void;
   onApply: () => void;
 }) {
@@ -98,10 +99,10 @@ function DraftBar(p: {
           </span>
         )}
       </span>
-      <button type="button" className={btn} data-testid="google-draft-discard" aria-label={t("draftDiscardFor", { email }, `Discard changes for ${email}`)} disabled={p.working} onClick={p.onDiscard}>
+      <button type="button" className={btn} data-testid="google-draft-discard" aria-label={t("draftDiscardFor", { email }, `Discard changes for ${email}`)} disabled={!!p.busyId} aria-describedby={p.busyId} onClick={p.onDiscard}>
         {t("draftDiscard", undefined, "Discard")}
       </button>
-      <button type="button" className={primaryBtn} data-testid="google-draft-apply" aria-label={t("draftApplyFor", { email }, `Apply changes for ${email}`)} disabled={p.working} onClick={p.onApply}>
+      <button type="button" className={primaryBtn} data-testid="google-draft-apply" aria-label={t("draftApplyFor", { email }, `Apply changes for ${email}`)} disabled={!!p.busyId} aria-describedby={p.busyId} onClick={p.onApply}>
         {t("draftApply", undefined, "Apply")}
       </button>
     </div>
@@ -137,7 +138,8 @@ export function AccountCard({ acct, state, onChange, draft, onDraft, onReauth, o
   const remoteGmailReason = t("remoteGmailReason", undefined, REMOTE_GMAIL_REASON);
 
   const choose = (product: Product, value: string) => {
-    const cur = eff(product);
+    // A product drafted off and turned on again keeps its stored options (as the server would).
+    const cur = eff(product) ?? acct.products[product];
     const wish: ProductWish = value === "off" ? null : cur?.options ? { level: value, options: cur.options } : { level: value };
     onDraft(editDraft(acct, draft, product, wish));
   };
@@ -145,10 +147,11 @@ export function AccountCard({ acct, state, onChange, draft, onDraft, onReauth, o
     const cur = eff(product);
     if (cur) onDraft(editDraft(acct, draft, product, { level: cur.level, options: { ...cur.options, [name]: on } }));
   };
-  const apply = async () => {
+  // Apply and Try again both send under `working`: every control is disabled until the POST answers.
+  const send = async (wish: Draft) => {
     setWorking(true);
     try {
-      await onChange(acct, draft);
+      await onChange(acct, wish);
     } finally {
       setWorking(false);
     }
@@ -215,6 +218,7 @@ export function AccountCard({ acct, state, onChange, draft, onDraft, onReauth, o
               aria-label={t("filtersFor", { email }, `Gmail filters for ${email}`)}
               checked={eff("gmail")?.options?.filters === true}
               disabled={working}
+              aria-describedby={working ? busyId : undefined}
               onChange={(e) => toggleOption("gmail", "filters", e.target.checked)}
             />
             {t("filtersLabel", undefined, "Also manage Gmail filters")}
@@ -233,7 +237,7 @@ export function AccountCard({ acct, state, onChange, draft, onDraft, onReauth, o
               aria-label={t("retryProduct", { product: PRODUCT_NAME[p], email }, `Try again for ${PRODUCT_NAME[p]} on ${email}`)}
               disabled={working || pending.length > 0}
               aria-describedby={working ? busyId : pending.length > 0 ? draftId : undefined}
-              onClick={() => void onChange(acct, { [p]: { level: lowestLevel(p) } })}
+              onClick={() => void send({ [p]: { level: lowestLevel(p) } })}
             >
               {t("tryAgain", undefined, "Try again")}
             </button>
@@ -311,9 +315,9 @@ export function AccountCard({ acct, state, onChange, draft, onDraft, onReauth, o
             count={pending.length}
             tryAgainBlocked={missing.size > 0}
             raise={hasRaise(acct, draft)}
-            working={working}
+            busyId={working ? busyId : undefined}
             onDiscard={() => onDraft({})}
-            onApply={() => void apply()}
+            onApply={() => void send(draft)}
           />
         )}
         {builtin && (

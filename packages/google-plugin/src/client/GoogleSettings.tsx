@@ -98,7 +98,8 @@ export function GoogleSettings() {
     }
   };
 
-  if (loadError) {
+  // A failed background refresh keeps the last loaded page (and an open dialog); only a first load shows the error.
+  if (loadError && !state) {
     return (
       <SettingsNotice tone="error" testId="google-load-error">
         {loadError}
@@ -181,7 +182,10 @@ export function GoogleSettings() {
           audience={audience}
           onClose={() => setIntent(null)}
           onRefresh={refresh}
-          onAccepted={dropDraft}
+          onAccepted={(sub) => {
+            dropDraft(sub);
+            void refresh(); // the at-once part is already stored: show it while Google waits
+          }}
           onSetupOrg={(domain) => {
             setOrgDomain(domain);
             setOrgOpen(true);
