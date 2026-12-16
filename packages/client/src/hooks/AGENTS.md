@@ -49,13 +49,13 @@ Files in this directory. One row per source file.
 | `useOpenSpecActions.ts` | OpenSpec action callbacks. `handleOpenSpecRefresh`/`handleBulkArchive` send WS… → see `useOpenSpecActions.ts.AGENTS.md` |
 | `useOpenSpecReader.ts` | Fetches OpenSpec change artifact content. `activeTab` derives from URL `initialArtifact` (single source of… → see `useOpenSpecReader.ts.AGENTS.md` |
 | `useOpenSpecReconcile.ts` | New. Reconciliation pull (D7): sends one `openspec_get` per rendered cwd with no settled OpenSpec entry and no in-flight request; 15 s per-cwd timeout; clears in-flight on socket open. See change: fix-connect-snapshot-frame-loss. |
-| `usePackageOperations.ts` | Subscriber over singleton `packageQueue`. Returns `operation`, `install`/`remove`/`update` (enqueue),… → see `usePackageOperations.ts.AGENTS.md` |
+| `usePackageOperations.ts` | Subscriber over the server-queue mirror `packageQueue`. Returns `operation`, `install`/`remove`/`update`, `coreUpdate(names)` (one POST), `cancel(source, action?)`, `move`/`resetToNpm` (queued via `trackPost`), `statusFor`, `messageFor`, `queueDepth`, `drainNotice`, `runningSource`, `isAnyRunning`. → see `usePackageOperations.ts.AGENTS.md` |
 | `usePackageSearch.ts` | Debounced npm package search via `GET /api/packages/search?q=&type=`. → see `usePackageSearch.ts.AGENTS.md` |
 | `usePendingPromptTimeout.ts` | Calls `onTimeout` after 30s if `hasPendingPrompt` stays true and `paused` is false. → see `usePendingPromptTimeout.ts.AGENTS.md` |
 | `usePersistedBoolean.ts` | Exports `usePersistedBoolean(key)` → `[boolean|null, set]`. localStorage tri-state flag (null = never chosen); storage failure degrades to memory. See change: addons-hub-declutter. |
 | `usePiChangelog.ts` | Lazy hook (enabled gate). Refetches on `pi_core_update_complete` WS event for matching `pkg`. Never throws. See change: pi-update-whats-new-panel. |
 | `usePiCompatibility.ts` | NEW. Fetches `/api/health` on mount + every 60s (instance-scoped: invoke ONCE per panel, pass fields down). → see `usePiCompatibility.ts.AGENTS.md` |
-| `usePiCoreVersions.ts` | Fetches `GET /api/pi-core/versions` into `status: PiCoreStatus` with `isLoading`/`error`/`refresh(force?)`. Polls every 30 min. Force-refreshes on `pi-core-event` `pi_core_update_complete`. |
+| `usePiCoreVersions.ts` | Fetches `GET /api/pi-core/versions` into `status: PiCoreStatus` with `isLoading`/`error`/`refresh(force?)`. Polls every 30 min. Force-refreshes on `pi-core-event` `pi_core_update_complete`. Also refetches on `pi_core_refresh_needed` (dropped held pi-core POST). See change: rework-addons-browse-tab. |
 | `usePiResourceFileFetch.ts` | Fetches `GET /api/pi-resource-file?path=` into `{ content, isLoading, error }`. → see `usePiResourceFileFetch.ts.AGENTS.md` |
 | `usePiResources.ts` | Fetches `GET /api/pi-resources?cwd=&refresh=` into `data: PiResourcesResult` with… → see `usePiResources.ts.AGENTS.md` |
 | `usePreviewExposure.ts` | `usePreviewExposure()`: `GET /api/live-server/policy`, re-read on WS push; fails closed (exposed) when unknown; exposes `{ready,exposed,epoch,promptingEnabled,refresh}`. See change: improve-canvas-html-and-url-ux. |
@@ -83,7 +83,7 @@ Files in this directory. One row per source file.
 | `useTheme.ts` | Theme mode + named-theme state. Reads `dashboard:theme`/`dashboard:theme-name` from `localStorage`, resolves… → see `useTheme.ts.AGENTS.md` |
 | `useToolFullResult.ts` | NEW. Fetch hook `useToolFullResult(sessionId, toolCallId) → { result?, error?, loading, fetchFull }`. → see `useToolFullResult.ts.AGENTS.md` |
 | `useViewDispatcher.ts` | Sends `session_view`/`session_unview` on `viewedSessionId` transitions, re-sends `session_view` on every WebSocket (re)connect into `connected`. Exports `useViewDispatcher`, `UseViewDispatcherDeps`. |
-| `useWebSocket.ts` | WebSocket lifecycle: connects `url`, parses `ServerToBrowserMessage`, exposes `send`/`onMessage`/`status`/`ws`… → see `useWebSocket.ts.AGENTS.md` |
+| `useWebSocket.ts` | WebSocket lifecycle: connects `url`, parses `ServerToBrowserMessage`, exposes `send`/`onMessage`/`status`/`ws`… → see `useWebSocket.ts.AGENTS.md` Dispatches window `pi-ws-open` on every open (package-queue mirror resync). See change: rework-addons-browse-tab. |
 | `useZoomPan.ts` | Re-export shim. Forwards `@blackbelt-technology/pi-dashboard-client-utils/useZoomPan` (moved in `complete-flows-plugin-migration` Layer 0). |
 | `useAcpAgents.ts` | Configured ACP agents `{id,name}` from `GET /api/acp/agents`; module-cached; empty on failure. `useAcpAgents()`. See change: add-acp-session-driver. |
 | `useAgentAwareSpawn.ts` | Wraps a `handleSpawnSession` callback to add the folder's REMEMBERED agent when none given (board / landing spawns). See change: add-acp-session-driver. Pi effective agent + no caller `model`/`thinkingLevel` → fills `getEffectiveSpawnChoice(cwd)`; remembered ACP agent wins (no model). See change: add-spawn-model-choice. |

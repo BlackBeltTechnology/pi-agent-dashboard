@@ -162,7 +162,7 @@ describe("E17 dashboard-initiated update re-pins a pinned plugin", () => {
     });
     const app = Fastify();
     registerPackageRoutes(app, {
-      packageManagerWrapper: { run: async () => "op-1" } as never,
+      packageManagerWrapper: { run: async () => ({ operationId: "op-1", position: 0 }) } as never,
       repinEligibility: eligibility,
     });
     if (remoteAddress) {

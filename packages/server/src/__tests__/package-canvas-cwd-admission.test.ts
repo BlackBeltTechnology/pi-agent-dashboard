@@ -46,9 +46,9 @@ const UNAVAILABLE = {
 
 function makeWrapper() {
   return {
-    run: vi.fn().mockResolvedValue("op-1"),
-    move: vi.fn().mockResolvedValue("move-1"),
-    reset: vi.fn().mockResolvedValue("reset-1"),
+    run: vi.fn().mockResolvedValue({ operationId: "op-1", position: 0 }),
+    move: vi.fn().mockResolvedValue({ operationId: "move-1", position: 0 }),
+    reset: vi.fn().mockResolvedValue({ operationId: "reset-1", position: 0 }),
     listInstalled: vi.fn().mockResolvedValue([]),
     checkUpdates: vi.fn().mockResolvedValue([]),
     isBusy: vi.fn().mockReturnValue(false),

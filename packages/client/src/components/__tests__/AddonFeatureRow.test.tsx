@@ -5,6 +5,8 @@
 import type { AddonFeature } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { packageQueue } from "../../lib/package/package-queue.js";
+import { AddonFeatureRow } from "../packages/AddonFeatureRow.js";
 import { UnifiedPackagesSection } from "../packages/UnifiedPackagesSection.js";
 import { feature, goalFeature, part, plugin } from "./addons-feature-fixtures.js";
 
@@ -161,5 +163,58 @@ describe("Installed tab feature rows", () => {
 		fireEvent.click(banner.getByRole("button", { name: /clean/i }));
 		expect(mockRemove).toHaveBeenCalledTimes(1);
 		expect(mockRemove).toHaveBeenCalledWith("npm:@a/two");
+	});
+});
+
+// test-plan #E24 — Move and Reset queue on the server; nothing is locked by another job.
+describe("AddonFeatureRow: no locked controls (rework-addons-browse-tab 6.6)", () => {
+	const LOCAL = "/repo/local-two";
+	const feat = () =>
+		feature("plugin:multi", {
+			displayName: "Multi",
+			packages: [part(LOCAL, { packageName: "local-two", publishedVariantSource: "npm:local-two", publishedVariantVersion: "2.0.0" })],
+		});
+	const frame = (running: unknown) =>
+		window.dispatchEvent(new CustomEvent("pi-package-event", { detail: { type: "package_queue_state", running, queued: [] } }));
+	const renderRow = (onMove = vi.fn()) => {
+		const onResetToPublished = vi.fn((source: string) =>
+			void packageQueue.trackPost(source, "reset", async () => ({ ok: true, resetId: "r-1" }), (r) => r.resetId),
+		);
+		render(
+			<AddonFeatureRow
+				feature={feat()}
+				updates={new Set()}
+				statusFor={(src) => packageQueue.getStateForSource(src)}
+				toggling={false}
+				onToggle={vi.fn()}
+				onUpdate={vi.fn()}
+				onUninstall={vi.fn()}
+				onMove={onMove}
+				onResetToPublished={onResetToPublished}
+				featureName={(id) => id}
+			/>,
+		);
+		return { onMove, onResetToPublished };
+	};
+	beforeEach(() => packageQueue.__resetForTests());
+
+	it.each([
+		["a running pi-core job", { id: "j1", kind: "exclusive", label: "pi-core update", source: "pi-core:@earendil-works/pi-coding-agent", position: 0 }],
+		["a running package install", { id: "j2", kind: "package", action: "install", source: "npm:other", label: "install npm:other", position: 0 }],
+	])("Move and Reset to published stay enabled behind %s, and Reset marks the part Queued", async (_n, running) => {
+		frame(running);
+		const { onMove, onResetToPublished } = renderRow();
+		fireEvent.click(screen.getByTestId("addon-menu-plugin:multi"));
+		const move = screen.getByTestId("addon-move-plugin:multi") as HTMLButtonElement;
+		const reset = screen.getByTestId("addon-reset-plugin:multi") as HTMLButtonElement;
+		expect(move.disabled).toBe(false);
+		expect(reset.disabled).toBe(false);
+		fireEvent.click(move);
+		expect(onMove).toHaveBeenCalledWith(LOCAL);
+		fireEvent.click(screen.getByTestId("addon-menu-plugin:multi"));
+		fireEvent.click(screen.getByTestId("addon-reset-plugin:multi"));
+		fireEvent.click(screen.getByTestId("addon-reset-accept-plugin:multi"));
+		expect(onResetToPublished).toHaveBeenCalledWith(LOCAL);
+		await waitFor(() => expect(packageQueue.getStateForSource(LOCAL)).toBe("queued"));
 	});
 });

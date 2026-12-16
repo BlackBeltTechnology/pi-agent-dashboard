@@ -20,14 +20,16 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { Hold, Resolution } from "./grant-coordinator.js";
 
-/** Wait out a hold, keeping the connection alive and releasing it on abort. */
-export async function awaitHold(
+/**
+ * Transport shared by every suspended request: lift the socket timeout (restored
+ * once the response flushes) and call `onAbort` when the client goes away before
+ * the response finished. Returns a cleanup that removes the close listener.
+ */
+function holdTransport(
   request: Pick<FastifyRequest, "raw">,
   reply: Pick<FastifyReply, "raw">,
-  hold: Hold,
-): Promise<Resolution> {
-  if (!hold.held) return hold.result;
-
+  onAbort: () => void,
+): () => void {
   const socket = request.raw.socket;
   const prevTimeout = typeof socket?.timeout === "number" ? socket.timeout : undefined;
   socket?.setTimeout?.(0);
@@ -36,14 +38,38 @@ export async function awaitHold(
       if (socket && !socket.destroyed) socket.setTimeout(prevTimeout);
     });
   }
-
   const onClose = (): void => {
-    if (!reply.raw.writableFinished) hold.abort();
+    if (!reply.raw.writableFinished) onAbort();
   };
   reply.raw.once("close", onClose);
+  return () => reply.raw.removeListener("close", onClose);
+}
+
+/**
+ * For routes that wait on the package queue: lifts the socket timeout and returns
+ * a signal that aborts when the client disconnects (drops a still-queued job).
+ * Call `release()` in a `finally`. See change: rework-addons-browse-tab.
+ */
+export function holdRequestSignal(
+  request: Pick<FastifyRequest, "raw">,
+  reply: Pick<FastifyReply, "raw">,
+): { signal: AbortSignal; release: () => void } {
+  const ctl = new AbortController();
+  const release = holdTransport(request, reply, () => ctl.abort());
+  return { signal: ctl.signal, release };
+}
+
+/** Wait out a hold, keeping the connection alive and releasing it on abort. */
+export async function awaitHold(
+  request: Pick<FastifyRequest, "raw">,
+  reply: Pick<FastifyReply, "raw">,
+  hold: Hold,
+): Promise<Resolution> {
+  if (!hold.held) return hold.result;
+  const release = holdTransport(request, reply, () => hold.abort());
   try {
     return await hold.result;
   } finally {
-    reply.raw.removeListener("close", onClose);
+    release();
   }
 }

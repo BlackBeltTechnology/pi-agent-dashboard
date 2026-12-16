@@ -114,11 +114,11 @@ describe("PackageManagerWrapper.reset()", () => {
 		currentState.globalPackages = ["/home/dev/pi-web-access"];
 
 		const completions: any[] = [];
-		const reloadFn = vi.fn().mockResolvedValue(3);
+		const reloadFn = vi.fn().mockResolvedValue({ reloaded: 3, deferred: 0, failed: 0 });
 		wrapper.setCompleteListener((r) => completions.push(r));
 		wrapper.setReloadSessions(reloadFn);
 
-		const resetId = await wrapper.reset({
+		const { operationId: resetId } = await wrapper.reset({
 			source: "/home/dev/pi-web-access",
 			publishedSource: "npm:pi-web-access",
 			scope: "global",
@@ -137,12 +137,11 @@ describe("PackageManagerWrapper.reset()", () => {
 		// Only npm remains.
 		expect(currentState.globalPackages).toEqual(["npm:pi-web-access"]);
 
-		expect(reloadFn).toHaveBeenCalledOnce();
+		await vi.waitFor(() => expect(reloadFn).toHaveBeenCalledOnce());
 		expect(completions).toHaveLength(1);
 		expect(completions[0].action).toBe("reset");
 		expect(completions[0].success).toBe(true);
 		expect(completions[0].moveId).toBe(resetId);
-		expect(completions[0].sessionsReloaded).toBe(3);
 	});
 
 	it("install failure leaves the local entry intact and reports failure", async () => {

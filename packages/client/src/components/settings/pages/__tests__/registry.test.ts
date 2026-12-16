@@ -58,6 +58,7 @@ describe("19.3 AE3 canonical and legacy settings URLs", () => {
     ["devices", undefined, "/settings/remote-access"],
     ["advanced", undefined, "/settings/developer"],
     ["packages", undefined, "/settings/add-ons"],
+    ["addons", undefined, "/settings/add-ons"],
     ["extensions", undefined, "/settings/add-ons"],
     ["plugins", undefined, "/settings/add-ons"],
     ["runtimes", undefined, "/settings/services/runtimes"],
@@ -84,6 +85,13 @@ describe("19.3 AE3 canonical and legacy settings URLs", () => {
     expect(resolveSettingsRoute("library", "agents")).toEqual({ page: "library", sub: "agents" });
     expect(resolveSettingsRoute("library", "bogus")).toEqual({ page: "library", sub: null });
     expect(resolveSettingsRoute("library")).toEqual({ page: "library", sub: null });
+  });
+});
+
+describe("addons alias (rework-addons-browse-tab #E27)", () => {
+  it("/settings/addons redirects to the Add-ons page", () => {
+    expect(SETTINGS_PAGE_ALIASES.addons).toBe("add-ons");
+    expect(resolveSettingsRoute("addons")).toEqual({ page: "add-ons", sub: null });
   });
 });
 

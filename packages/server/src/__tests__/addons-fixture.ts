@@ -11,7 +11,6 @@ import os from "node:os";
 import path from "node:path";
 import { clearDiscoveryCache, clearStatusStore } from "@blackbelt-technology/dashboard-plugin-runtime/server";
 import Fastify, { type FastifyInstance } from "fastify";
-import { PackageOperationBusyError } from "../package/package-manager-wrapper.js";
 import { registerAddonsRoutes } from "../routes/addons-routes.js";
 import { registerPluginActivationRoutes, setPluginsEnabled } from "../routes/plugin-activation-routes.js";
 
@@ -33,6 +32,8 @@ export interface PluginSpec {
 }
 
 export interface AppOptions {
+  /** Fastify `connectionTimeout` (socket idle timeout); default Fastify's. */
+  connectionTimeout?: number;
   knownDirs?: string[];
   /** The shared known-folder set (sessions ∪ pins ∪ workspace folders); preferred over `knownDirs` when set. */
   knownCwds?: string[];
@@ -57,7 +58,18 @@ export class AddonsEnv {
   readonly folders: string[] = [];
   readonly logs = { info: [] as string[], warn: [] as string[], error: [] as string[] };
   readonly broadcasts: unknown[] = [];
-  busy = false;
+  /** A running package job: exclusive jobs wait for it (the real queue is FIFO, never busy 409). */
+  private gate: Promise<void> = Promise.resolve();
+  /** Make the queue busy until the returned function is called (a running install). */
+  holdQueue(): () => void {
+    let release!: () => void;
+    const prev = this.gate;
+    this.gate = new Promise<void>((r) => {
+      release = r;
+    }).then(() => undefined);
+    void prev;
+    return release;
+  }
   app?: FastifyInstance;
   private originalHome: string | undefined;
   private pluginConfig: Record<string, { enabled: boolean }> = {};
@@ -175,20 +187,19 @@ export class AddonsEnv {
   }
 
   async makeApp(opts: AppOptions = {}): Promise<FastifyInstance> {
-    const app = Fastify({ logger: false, maxParamLength: 1024 }); // mirrors server.ts
+    const app = Fastify({ logger: false, maxParamLength: 1024, ...(opts.connectionTimeout !== undefined ? { connectionTimeout: opts.connectionTimeout } : {}) }); // mirrors server.ts
     const logs = this.logs;
     registerAddonsRoutes(app, {
       networkGuard: async () => undefined,
       packageManagerWrapper: {
         listInstalled: async () => this.rows as never,
         runExclusive: async (fn) => {
-          if (this.busy) throw new PackageOperationBusyError();
-          this.busy = true;
-          try {
-            return await fn();
-          } finally {
-            this.busy = false;
+          while (true) {
+            const g = this.gate;
+            await g;
+            if (g === this.gate) break;
           }
+          return fn();
         },
       },
       broadcast: (m) => this.broadcasts.push(m),

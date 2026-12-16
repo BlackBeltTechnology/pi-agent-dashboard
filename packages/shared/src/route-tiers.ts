@@ -29,6 +29,7 @@ export interface RouteTierEntry {
  */
 export const ROUTE_TIERS: readonly RouteTierEntry[] = [
   { method: "DELETE", path: "/api/access/bypass-hosts", tier: "operate" },
+  { method: "DELETE", path: "/api/packages/queue/:id", tier: "operate" },
   { method: "DELETE", path: "/api/browser/operator-hosts/:hostId", tier: "operate" },
   { method: "DELETE", path: "/api/access/cors-origin", tier: "operate" },
   { method: "DELETE", path: "/api/access/grants", tier: "operate" },
@@ -208,6 +209,7 @@ export const ROUTE_TIERS: readonly RouteTierEntry[] = [
   { method: "GET", path: "/api/addons/catalog", tier: "observe" },
   { method: "GET", path: "/api/packages/health", tier: "observe" },
   { method: "GET", path: "/api/packages/installed", tier: "observe" },
+  { method: "GET", path: "/api/packages/queue", tier: "observe" },
   { method: "GET", path: "/api/packages/readme", tier: "observe" },
   { method: "GET", path: "/api/packages/recommended", tier: "observe" },
   { method: "GET", path: "/api/packages/search", tier: "observe" },
