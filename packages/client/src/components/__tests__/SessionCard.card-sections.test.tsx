@@ -177,7 +177,8 @@ describe("SessionCard desktop gating", () => {
     renderCard({}, { session: { gitWorktree: { mainPath: CWD, name: "wt" } as never, cwd: `${CWD}/.worktrees/wt` } });
     const wrapper = screen.getByTestId("worktree-card-section-gap");
     const tokens = wrapper.className.split(/\s+/);
-    for (const t of ["mt-2.5", "flex", "flex-col", "gap-2.5"]) expect(tokens).toContain(t);
+    // `empty:hidden`: a slot with no claims renders nothing, so the wrapper must not leave a blank gap.
+    for (const t of ["mt-2.5", "flex", "flex-col", "gap-2.5", "empty:hidden"]) expect(tokens).toContain(t);
     expect(tokens).not.toContain("mt-1.5");
     cleanup();
     renderCard({});

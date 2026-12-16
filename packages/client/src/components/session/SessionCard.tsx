@@ -1704,7 +1704,7 @@ export function SessionCard({
           See change: kb-row-on-worktree-session-card.
           See change: fix-slot-pill-legend-and-stale-overflow. */}
       {showWorktreeSection && session.gitWorktree && (
-        <div data-card-part={worktreePart} className="mt-2.5 flex flex-col gap-2.5" data-testid="worktree-card-section-gap">
+        <div data-card-part={worktreePart} className="mt-2.5 flex flex-col gap-2.5 empty:hidden" data-testid="worktree-card-section-gap">
           <WorktreeCardSectionSlot folder={{ cwd: session.cwd }} />
         </div>
       )}

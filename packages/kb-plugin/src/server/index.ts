@@ -46,8 +46,6 @@ async function admitActionCwd(
 
 async function registerPlugin(ctx: ServerPluginContext): Promise<void> {
   ctx.logger.info("kb-plugin server entry activated");
-  // Generic core hooks: the setup-checklist config file and the read-only trust listing.
-  provideCoreHooks(ctx.provide);
   const registry = new KbJobRegistry();
 
   const hostKnown = ctx.consume<() => string[]>(HOST_KNOWN_FOLDERS);
@@ -182,6 +180,9 @@ async function registerPlugin(ctx: ServerPluginContext): Promise<void> {
       ctx.logger.error(`kb plugin_action failed: ${err instanceof Error ? err.message : String(err)}`),
     );
   });
+  // Generic core hooks (setup-checklist config file, read-only trust listing). Published LAST: the loader never
+  // removes service entries, so a registration that threw above must leave nothing behind.
+  provideCoreHooks(ctx.provide);
 }
 
 export default registerPlugin;

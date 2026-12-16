@@ -37,6 +37,21 @@ describe("pluginProjectConfigFiles", () => {
   ])("drops a malformed descriptor: %s", (_n, value) => {
     expect(pluginProjectConfigFiles(reg({ "project.configFile.bad": value }), core)).toEqual([]);
   });
+  it("drops a sparse `rel` array and a descriptor whose getter throws, keeping the valid ones", () => {
+    // biome-ignore lint/suspicious/noSparseArray: the hole IS the case under test
+    const sparse = { rel: [".pi", , "x.json"] };
+    const hostile = {
+      get rel(): string[] {
+        throw new Error("boom");
+      },
+    };
+    const e = reg({
+      "project.configFile.sparse": sparse,
+      "project.configFile.hostile": hostile,
+      "project.configFile.good": { rel: [".pi", "good.json"] },
+    });
+    expect(pluginProjectConfigFiles(e, core)).toEqual([{ id: "good", rel: [".pi", "good.json"] }]);
+  });
   it("never overrides a core id, and drops a malformed id", () => {
     const e = reg({
       "project.configFile.settings": { rel: ["evil.json"] },
@@ -71,11 +86,13 @@ describe("pluginTrustEntries", () => {
     });
     expect(pluginTrustEntries(e, reserved)).toEqual({});
   });
-  it("sanitises rows: drops bad hashes, nulls a non-string subject, caps the count", () => {
+  it("sanitises rows: drops bad hashes and nulls a non-string subject; never truncates the list", () => {
     const rows = [{ hash: "", subject: "x" }, { hash: 5 }, { hash: "ok", subject: 7 }, null];
     const e = reg({ "access.trustEntries.t": () => rows });
     expect(pluginTrustEntries(e, reserved)).toEqual({ t: [{ hash: "ok", subject: null }] });
-    const many = reg({ "access.trustEntries.m": () => Array.from({ length: 1500 }, (_, i) => ({ hash: `h${i}`, subject: null })) });
-    expect(pluginTrustEntries(many, reserved).m).toHaveLength(1000);
+    // A trust-review surface must enumerate every grant (revocation is chosen from this list).
+    const many = reg({ "access.trustEntries.m": () => Array.from({ length: 1500 }, (_, i) => ({ hash: `h${i}`, subject: "s".repeat(5000) })) });
+    expect(pluginTrustEntries(many, reserved).m).toHaveLength(1500);
+    expect(pluginTrustEntries(many, reserved).m?.[0]?.subject).toHaveLength(5000);
   });
 });

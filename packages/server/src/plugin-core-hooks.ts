@@ -20,13 +20,26 @@ const CONFIG_FILE_ID_RE = /^[a-z][a-z0-9-]{0,31}$/;
 const SEGMENT_RE = /^(?!\.{1,2}$)[A-Za-z0-9._-]{1,128}$/;
 /** Unlike config ids, a trust field is a camelCase snapshot key the client reads verbatim (e.g. `kbTrust`). */
 const TRUST_FIELD_RE = /^[a-z][A-Za-z0-9]{0,31}$/;
-const MAX_TRUST_ENTRIES = 1000;
-const MAX_HASH = 128;
-const MAX_SUBJECT = 4096;
 
 export interface PluginProjectConfigFile {
   id: string;
   rel: string[];
+}
+
+/** One validated descriptor, or `null` when it is malformed (or reading it throws). */
+function readDescriptor(key: string, value: ProjectConfigFileDescriptor | undefined): PluginProjectConfigFile | null {
+  try {
+    const id = key.slice(PROJECT_CONFIG_FILE_KEY_PREFIX.length);
+    if (!CONFIG_FILE_ID_RE.test(id)) return null;
+    const raw = value?.rel;
+    if (!Array.isArray(raw) || raw.length === 0 || raw.length > 8) return null;
+    // `Array.from` densifies a sparse array (holes → undefined), which the segment check then rejects.
+    const rel: unknown[] = Array.from(raw);
+    if (!rel.every((seg) => typeof seg === "string" && SEGMENT_RE.test(seg))) return null;
+    return { id, rel: rel as string[] };
+  } catch {
+    return null; // a hostile getter / proxy: skip this contribution, keep the rest
+  }
 }
 
 /** Plugin-contributed project config files, ordered by key. `reservedIds` (core's) are never overridden. */
@@ -37,27 +50,27 @@ export function pluginProjectConfigFiles(
   if (!entries) return [];
   const seen = new Set<string>(reservedIds);
   const out: PluginProjectConfigFile[] = [];
-  for (const e of entries<ProjectConfigFileDescriptor>(PROJECT_CONFIG_FILE_KEY_PREFIX).sort((a, b) => a.key.localeCompare(b.key))) {
-    const id = e.key.slice(PROJECT_CONFIG_FILE_KEY_PREFIX.length);
-    const rel = e.value?.rel;
-    if (!CONFIG_FILE_ID_RE.test(id) || seen.has(id)) continue;
-    if (!Array.isArray(rel) || rel.length === 0 || rel.length > 8) continue;
-    if (!rel.every((s) => typeof s === "string" && SEGMENT_RE.test(s))) continue;
-    seen.add(id);
-    out.push({ id, rel: [...rel] });
+  for (const e of entries<ProjectConfigFileDescriptor>(PROJECT_CONFIG_FILE_KEY_PREFIX).sort((x, y) => x.key.localeCompare(y.key))) {
+    const d = readDescriptor(e.key, e.value);
+    if (!d || seen.has(d.id)) continue;
+    seen.add(d.id);
+    out.push(d);
   }
   return out;
 }
 
+/**
+ * Keeps EVERY well-formed row: this is a trust-review surface (a user revokes from what it lists), so nothing is
+ * capped or truncated; a non-string subject becomes `null` (the row is shown by its hash).
+ */
 function sanitizeTrustEntries(raw: unknown): TrustEntry[] {
   if (!Array.isArray(raw)) return [];
   const out: TrustEntry[] = [];
   for (const r of raw) {
-    if (out.length >= MAX_TRUST_ENTRIES) break;
     const hash = (r as TrustEntry | null)?.hash;
     const subject = (r as TrustEntry | null)?.subject;
-    if (typeof hash !== "string" || hash.length === 0 || hash.length > MAX_HASH) continue;
-    out.push({ hash, subject: typeof subject === "string" && subject.length <= MAX_SUBJECT ? subject : null });
+    if (typeof hash !== "string" || hash.length === 0) continue;
+    out.push({ hash, subject: typeof subject === "string" ? subject : null });
   }
   return out;
 }

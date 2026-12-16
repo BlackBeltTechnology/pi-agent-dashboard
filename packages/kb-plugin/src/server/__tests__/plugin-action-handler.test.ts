@@ -223,3 +223,35 @@ describe("kb plugin_action handler", () => {
     });
   });
 });
+
+// See change: decouple-kb-plugin-core-hooks: the loader never removes service entries, so hooks are published last.
+describe("kb core-hook publication", () => {
+  it("publishes both hooks after a successful registration, and none when registration throws", async () => {
+    const { default: registerPlugin } = await import("../index.js");
+    const mk = (addHook: () => void) => {
+      const provide = vi.fn();
+      const ctx = {
+        logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+        consume: vi.fn(() => () => ["/w/repo"]),
+        provide,
+        sessionManager: { listAll: () => [] },
+        fastify: { addHook },
+        onSessionResolved: () => () => {},
+        onEvent: () => () => {},
+        onSessionEnded: () => () => {},
+        sendToSession: vi.fn(),
+        spawnSession: vi.fn(),
+        registerBrowserHandler: vi.fn(),
+      } as unknown as Parameters<typeof registerPlugin>[0];
+      return { ctx, provide };
+    };
+    const ok = mk(() => {});
+    await registerPlugin(ok.ctx);
+    expect(ok.provide.mock.calls.map((c) => c[0]).sort()).toEqual(["access.trustEntries.kbTrust", "project.configFile.kb"]);
+    const bad = mk(() => {
+      throw new Error("route registration rejected");
+    });
+    await expect(registerPlugin(bad.ctx)).rejects.toThrow("route registration rejected");
+    expect(bad.provide).not.toHaveBeenCalled();
+  });
+});
