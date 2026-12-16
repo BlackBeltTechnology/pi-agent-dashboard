@@ -223,7 +223,15 @@ const MDI_MARKER = "mdiZodiacAquarius";
 // specs views, `FolderEditorView`, `OpenSpecArtifactDialog`, `ZrokInstallGuide`, `EditorPane` and the six rich
 // previewers (+ `EditableSpreadsheetTab`, `MermaidViewer`) are now `React.lazy` chunks, so they leave the entry.
 // Measured 629,176 B (614.4 KiB) locally; 616 KiB (630,784 B) leaves ~1.6 KB for CI's compressor variance.
-const INDEX_GZ_CAP_BYTES = 616 * 1024;
+//
+// decouple-kb-plugin-core-hooks (2026-12-16): 616 -> 617 KiB. Size win first: nothing eager was added in core (the
+// kb card section, `kb_search` summary and trust/config hooks all left it). Unavoidable: the kb plugin's manifest
+// entries (`cardSections`, a summary-only `tool-renderer` claim) now sit in the eager generated registry, and the
+// `kb_search` icon path is emitted twice by the generator (manifest copy + claim copy), ~330 B of the delta.
+// 629,681 B on the base tree -> 630,148 B locally (+467 B); 631,090 B on CI, 306 B over the old cap (develop had
+// only ~160 B CI headroom). 617 KiB (631,808 B) leaves ~720 B for CI's compressor variance. Smallest KiB step with
+// headroom; owner-approved raise; not a general raise.
+const INDEX_GZ_CAP_BYTES = 617 * 1024;
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.resolve(here, "../../dist");
