@@ -252,7 +252,7 @@ import type { CardSectionPrefs } from "@blackbelt-technology/pi-dashboard-shared
 import type { ProviderRefreshError } from "@blackbelt-technology/pi-dashboard-shared/protocol.js";
 import type { GroupByPrefs } from "@blackbelt-technology/pi-dashboard-shared/session-group-by.js";
 import type { TerminalSession } from "@blackbelt-technology/pi-dashboard-shared/terminal-types.js";
-import type { CommandInfo, DashboardSession, FileEntry, ImageContent, ModelInfo, OpenSpecData, OpenSpecGroup, RoleInfo, SteerEntryView } from "@blackbelt-technology/pi-dashboard-shared/types.js";
+import type { CommandInfo, DashboardSession, FileEntry, ImageContent, ModelInfo, OpenSpecData, OpenSpecGroup, SteerEntryView } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { GenericExtensionDialog } from "./components/extension-ui/GenericExtensionDialog.js";
 import { ToastSlot } from "./components/extension-ui/ToastSlot.js";
 import { DialogPortal } from "./components/primitives/DialogPortal.js";
@@ -833,11 +833,6 @@ export default function App() {
   // the model dropdown's footer notice.
   // See change: upgrade-model-selector-primitives.
   const [modelRefreshErrorsMap, setModelRefreshErrorsMap] = useState<Map<string, ProviderRefreshError[]>>(new Map());
-  // Write-only: the last reader (StatusBar's deprecated `roles` prop) was
-  // removed in `redesign-prompt-input`; roles UI lives in the roles settings
-  // plugin. `setRolesMap` still consumes server role events. Full excision of
-  // this state chain (incl. useMessageHandler) is a separate cleanup.
-  const [, setRolesMap] = useState<Map<string, RoleInfo>>(new Map());
   const [spawnResult, setSpawnResult] = useState<{ success: boolean; message: string } | null>(null);
   const [spawnErrors, setSpawnErrors] = useState<Map<string, import("./hooks/useMessageHandler.js").SpawnErrorDetail>>(new Map());
   const [resumeErrors, setResumeErrors] = useState<Map<string, string>>(new Map());
@@ -1306,7 +1301,7 @@ export default function App() {
   }, [send, historyGaps]);
 
   const handleMessage = useMessageHandler(
-    { setSessions, setSessionStates, setSessionCommands, setFileResults, setChangedOnDisk, setOpenspecMap, setFolderGitMap, setOpenspecGroupsMap, setModelsMap, setModelRefreshErrorsMap, setRolesMap, setSpawnResult, setSessionOrderMap, setPinnedDirectories, setCollapsedFolders, setExpandedFolders, setCardSections, setGroupByPrefs, setFavoriteModels, setWorkspaces, setTerminals, setDiscoveredServers, setSpawnErrors, setResumeErrors, setDisplayPrefs, setLoadingHistory, setReplayInFlight, setCanvasMap, setHistoryGaps, setHistorySpliceRev, setEndedTotalsMap, setArchivedCountMap, setPathKeyPlatform, setPagedCount, setPageReplyGen, setPageExhausted, setSnapshotGeneration, setLookupOnlyIds },
+    { setSessions, setSessionStates, setSessionCommands, setFileResults, setChangedOnDisk, setOpenspecMap, setFolderGitMap, setOpenspecGroupsMap, setModelsMap, setModelRefreshErrorsMap, setSpawnResult, setSessionOrderMap, setPinnedDirectories, setCollapsedFolders, setExpandedFolders, setCardSections, setGroupByPrefs, setFavoriteModels, setWorkspaces, setTerminals, setDiscoveredServers, setSpawnErrors, setResumeErrors, setDisplayPrefs, setLoadingHistory, setReplayInFlight, setCanvasMap, setHistoryGaps, setHistorySpliceRev, setEndedTotalsMap, setArchivedCountMap, setPathKeyPlatform, setPagedCount, setPageReplyGen, setPageExhausted, setSnapshotGeneration, setLookupOnlyIds },
     { send, navigate, clearSpawningCwd, spawningCwdsRef, subscribedRef, pendingTerminalCwdRef, lastCreatedTerminalIdRef, maxSeqMapRef, selectedSessionIdRef, pendingSpawnsRef, onSpawnFailed, cwdVisibilityInputsRef, loadingHistoryTimersRef, replayInFlightTimersRef, replayPersister: replayPersisterRef.current, showToast, sessionsRef, openspecGetInflightRef, endedTotalsMap, markHistoryLoadFailed, clearHistoryLoadFailed },
   );
 
@@ -1610,11 +1605,12 @@ export default function App() {
     navigate,
   });
 
-  // Request global roles once on connect, using any available session id
-  // as a routing target (the bridge handler doesn't actually scope by it).
-  // Without this the Settings → Roles panel stays empty until something else
-  // (a `roles:set`, `session_start`, etc.) triggers a `roles_list`.
-  // See change: fix-pi-flows-end-to-end (Group 5 — global roles).
+  // Request global models once on connect, using any available session id as a
+  // routing target (the bridge handler doesn't actually scope by it). Without
+  // this the model selectors stay empty until something else (`session_start`,
+  // etc.) triggers a `models_list`. Roles are requested by the roles plugin
+  // itself when its settings surface mounts.
+  // See change: fix-pi-flows-end-to-end (Group 5 — global models).
   const globalRefreshRequestedRef = useRef(false);
   useEffect(() => {
     if (status !== "connected" || globalRefreshRequestedRef.current) return;
@@ -1622,7 +1618,7 @@ export default function App() {
     // bridge handler runs in pi; ended sessions have no live WS). Status
     // values: "active" | "idle" | "streaming" — anything but "ended".
     let liveSession: string | undefined;
-    // Prefer a pi session: roles are pi-only and an ACP session refuses them.
+    // Prefer a pi session: an ACP session refuses pi-only requests.
     // See change: add-acp-session-driver.
     for (const [id, s] of sessions) {
       if (s.status === "ended") continue;
@@ -1631,12 +1627,11 @@ export default function App() {
     }
     if (!liveSession) return;
     globalRefreshRequestedRef.current = true;
-    // Both roles and models are GLOBAL in pi-flows / pi-coding-agent. The
-    // bridge re-emits them on session_start, but on a fresh dashboard load
-    // (no new pi sessions starting) the client has no copy. Pull both via
-    // any live session id; the handlers in the bridge use a local sessionId
-    // closure and don't actually scope by it.
-    send({ type: "request_roles", sessionId: liveSession });
+    // Models are GLOBAL in pi-coding-agent. The bridge re-emits them on
+    // session_start, but on a fresh dashboard load (no new pi sessions
+    // starting) the client has no copy. Pull them via any live session id;
+    // the handler in the bridge uses a local sessionId closure and doesn't
+    // actually scope by it.
     send({ type: "request_models", sessionId: liveSession });
   }, [status, sessions, send]);
 

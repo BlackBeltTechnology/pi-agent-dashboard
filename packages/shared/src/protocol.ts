@@ -752,21 +752,6 @@ export interface FirstMessageUpdateMessage {
   firstMessage: string;
 }
 
-export interface RolesListMessage {
-  type: "roles_list";
-  sessionId: string;
-  roles: Record<string, string>;
-  presets: Array<{ name: string; roles: Record<string, string> }>;
-  activePreset: string | null;
-  /**
-   * Built-in (seeded default) role names, sourced server-side from
-   * DEFAULT_ROLE_NAMES. The client classifies a role as custom iff its name
-   * ∉ builtinRoleNames. Additive; older clients ignore it.
-   * See change: add-custom-roles-ui (design D2).
-   */
-  builtinRoleNames?: string[];
-}
-
 export interface ExtensionUiDismissMessage {
   type: "extension_ui_dismiss";
   sessionId: string;
@@ -1298,7 +1283,6 @@ export type ExtensionToServerMessage =
   | PathGateRefusalMessage
   | ReplayCompleteMessage
   | FirstMessageUpdateMessage
-  | RolesListMessage
   | SpawnNewSessionMessage
   | ProcessListMessage
   | UiModulesListMessage

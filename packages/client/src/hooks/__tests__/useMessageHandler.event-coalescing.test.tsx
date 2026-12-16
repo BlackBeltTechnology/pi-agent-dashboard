@@ -146,7 +146,6 @@ function makeStatefulHandler(initial: {
       setOpenspecGroupsMap: vi.fn(),
       setModelsMap: vi.fn(),
       setModelRefreshErrorsMap: vi.fn(),
-      setRolesMap: vi.fn(),
       setSpawnResult: vi.fn(),
       setSessionOrderMap: orders.set,
       setPinnedDirectories: vi.fn(),

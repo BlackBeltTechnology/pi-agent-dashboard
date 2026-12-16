@@ -5,9 +5,9 @@
  * harness). Gate/render agreement + malformed frames: fix-empty-status-subcard #E2, #X3.
  */
 
-import type { BrowserRelayStatusMessage } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
 import { act, cleanup, fireEvent, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { BrowserRelayStatusMessage } from "../../protocol.js";
 
 const navigate = vi.fn();
 vi.mock("wouter", () => ({ useLocation: () => ["/", navigate] }));

@@ -24,11 +24,13 @@ test.describe("untrusted-content guard posture (L3)", () => {
     await page.getByTestId("addons-tab-discover").click();
     await page.getByTestId("package-browser").waitFor({ state: "visible", timeout: 15_000 });
 
+    // The compact Recommended list shows six rows, so find the entry through the pinned search.
+    await page.getByTestId("package-search-input").fill("untrusted-content");
     const install = page.getByTestId(`rec-install-${ID}`);
     await expect(install).toBeVisible({ timeout: 30_000 });
 
     // The card that owns the install button names the entry and carries the "Suggested" pill.
-    const card = page.locator("div.rounded-lg").filter({ has: install }).first();
+    const card = page.getByTestId(`rec-row-${ID}`);
     await expect(card).toContainText("pi-untrusted-content-guard");
     await expect(card).toContainText("Suggested");
     await expect(card).not.toContainText("Optional");

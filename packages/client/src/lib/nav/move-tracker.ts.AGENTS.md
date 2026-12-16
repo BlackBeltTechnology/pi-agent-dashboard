@@ -1,8 +1,5 @@
-# move-tracker.ts — index
-
-In-flight package-move state tracker, keyed by `moveId`. Exports `MovePhase`, `MoveState`, `moveTracker` singleton. Listens for `package_operation_complete` WS event; advances phase `running`→`success`|`error`|`partial-success`; auto-clears success after 3s; keeps partial-success visible for user cleanup. Decoupled from `package-queue` (moveId-keyed, partial-success semantics). See change: unify-package-management-ui.
 
 
-## reset-override-to-npm
+## rework-addons-browse-tab
 
-`MoveState.kind?: "move"|"reset"` (default move). reset-to-npm reuses the exact moveId-keyed + partial-success machinery; only running/success copy differs (`Resetting\u2026`/`Reset complete`). `register()` accepts `kind`. See change: reset-override-to-npm.
+Unchanged. Move / reset now ride the server queue; the row Queued state comes from `packageQueue.trackPost`. The tracker still registers `moveId` after the 202 and owns partial-success. A cancelled composite (`cancelled: true`, `moveId` set) lands as an error state. See change: rework-addons-browse-tab.

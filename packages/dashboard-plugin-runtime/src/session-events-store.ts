@@ -14,8 +14,14 @@
  * publishes (returned snapshot is the same reference until a new event
  * is appended).
  *
- * See change: pluginize-flows-via-registry.
+ * Memory: when an assistant `message_end` is published, that message's
+ * superseded text snapshots are dropped (`collapseSnapshotRuns`), so the array
+ * is replaced rather than extended. Consumers tracking progress by array
+ * length must detect a replaced prefix.
+ *
+ * See change: pluginize-flows-via-registry, bound-client-session-memory.
  */
+import { collapseSnapshotRuns } from "@blackbelt-technology/pi-dashboard-shared/collapse-snapshot-runs.js";
 import type { DashboardEvent } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 
 const events = new Map<string, readonly DashboardEvent[]>();
@@ -31,8 +37,20 @@ const EMPTY_EVENTS: readonly DashboardEvent[] = Object.freeze([]);
  */
 export function publishSessionEvent(sessionId: string, event: DashboardEvent): void {
   const current = events.get(sessionId) ?? EMPTY_EVENTS;
-  events.set(sessionId, Object.freeze([...current, event]));
+  events.set(sessionId, appendCollapsed(current, [event]));
   notify(sessionId);
+}
+
+const identity = (e: DashboardEvent): DashboardEvent => e;
+
+/** Append, then collapse the snapshot runs of any assistant `message_end` among
+ *  the appended events. Returns a new frozen array. */
+function appendCollapsed(
+  current: readonly DashboardEvent[],
+  appended: readonly DashboardEvent[],
+): readonly DashboardEvent[] {
+  const next = [...current, ...appended];
+  return Object.freeze(collapseSnapshotRuns(next, identity, current.length));
 }
 
 /**
@@ -46,7 +64,7 @@ export function publishSessionEvent(sessionId: string, event: DashboardEvent): v
 export function publishSessionEvents(sessionId: string, newEvents: readonly DashboardEvent[]): void {
   if (newEvents.length === 0) return;
   const current = events.get(sessionId) ?? EMPTY_EVENTS;
-  events.set(sessionId, Object.freeze([...current, ...newEvents]));
+  events.set(sessionId, appendCollapsed(current, newEvents));
   notify(sessionId);
 }
 

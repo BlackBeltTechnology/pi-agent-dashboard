@@ -241,7 +241,7 @@ describe("preload-main: browserHost only on the local dashboard origin", () => {
   it("connect forwards only the contract fields; channels are the shared names", async () => {
     const api = await loadWith("http://localhost:8000", "http://localhost:8000");
     const { ipcRenderer } = await import("electron");
-    const { BROWSER_HOST_CHANNELS: CH } = await import("@blackbelt-technology/pi-dashboard-shared/browser-host-ipc.js");
+    const { BROWSER_HOST_CHANNELS: CH } = await import("../lib/browser-host/contract.js");
     const bh = api.browserHost as Record<string, (...a: unknown[]) => unknown>;
     await bh.connect!({ requestId: "R", linkId: "L", instanceId: "I", profileDirectory: "Default", serverLabel: "s", token: "leak", guid: "leak" });
     expect(ipcRenderer.invoke).toHaveBeenCalledWith(CH.connect, { requestId: "R", linkId: "L", instanceId: "I", profileDirectory: "Default", serverLabel: "s" });

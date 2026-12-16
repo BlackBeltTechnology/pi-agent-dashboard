@@ -29,14 +29,34 @@ vi.mock("../../hooks/useInstalledPackages.js", () => ({
 	useInstalledPackages: () => ({ packages: [], isLoading: false, error: null, refresh: vi.fn() }),
 }));
 // Discover embeds the package browser; a stub exposes its install callback.
-vi.mock("../packages/PackageBrowser.js", () => ({
-	PackageBrowser: (p: { onConfirmInstall?: (s: string) => void; hideGlobalInstalledRecommended?: boolean }) => (
-		<div data-testid="browser-stub" data-hide-installed={String(p.hideGlobalInstalledRecommended)}>
-			<button type="button" onClick={() => p.onConfirmInstall?.("npm:r1")}>
-				install-r1
-			</button>
-		</div>
-	),
+// Set by the layout test (#E28) to render the real browser instead of the stub.
+let realBrowser = false;
+vi.mock("../packages/PackageBrowser.js", async (importActual) => {
+	const actual = await importActual<typeof import("../packages/PackageBrowser.js")>();
+	return {
+		PackageBrowser: (p: Parameters<typeof actual.PackageBrowser>[0]) =>
+			realBrowser ? (
+				<actual.PackageBrowser {...p} />
+			) : (
+				<div data-testid="browser-stub" data-hide-installed={String(p.hideGlobalInstalledRecommended)}>
+					<button type="button" onClick={() => p.onConfirmInstall?.("npm:r1")}>
+						install-r1
+					</button>
+				</div>
+			),
+	};
+});
+vi.mock("../../hooks/usePackageSearch.js", () => ({
+	usePackageSearch: () => ({ query: "", setQuery: vi.fn(), typeFilter: null, setTypeFilter: vi.fn(), packages: [], isLoading: false, error: null }),
+}));
+vi.mock("../../hooks/useRecommendedExtensions.js", () => ({
+	useRecommendedExtensions: () => ({
+		recommended: Array.from({ length: 8 }, (_, i) => ({
+			id: `r${i}`, source: `npm:r${i}`, displayName: `r${i}`, fallbackDescription: "", description: "d", status: "optional",
+			unlocks: [], activeInPi: false, installed: { scope: null },
+		})),
+		isLoading: false, error: null, refresh: vi.fn(),
+	}),
 }));
 
 const mk = (id: string, name: string, folderState: AddonFeature["folderState"], extra: Partial<AddonFeature> = {}): AddonFeature => ({
@@ -103,6 +123,7 @@ beforeEach(() => {
 });
 afterEach(() => {
 	cleanup();
+	realBrowser = false;
 	vi.unstubAllGlobals();
 });
 
@@ -483,5 +504,23 @@ describe("folder Add-ons page — Discover", () => {
 		fireEvent.click(screen.getByTestId("folder-discover-turn-on-pkg:npm:pi-web-access"));
 		await waitFor(() => expect(togglePosts()).toHaveLength(1));
 		expect(JSON.parse(String(togglePosts()[0][1].body))).toEqual({ scope: "local", cwd: CWD, enabled: true });
+	});
+});
+
+describe("folder Add-ons page — same Browse layout (#E28)", () => {
+	it("the pinned search input is the first control, Recommended is compact and the URL install is folded", async () => {
+		realBrowser = true;
+		render(<PackagesPage cwd={CWD} />);
+		fireEvent.click(await screen.findByTestId("folder-addons-tab-discover"));
+		const panel = screen.getByTestId("folder-addons-discover");
+		const first = panel.querySelector("button, input, select, textarea, a[href]") as HTMLElement;
+		expect(first.getAttribute("data-testid")).toBe("package-search-input");
+		// compact Recommended: 6 of 8 rows and "Show all 8"
+		expect(panel.querySelectorAll('[data-testid^="rec-row-"]')).toHaveLength(6);
+		expect(screen.getByTestId("rec-show-all").textContent).toContain("Show all 8");
+		// URL install is present but folded (no input until opened); no "Browse Packages" heading
+		expect(screen.getByTestId("url-install-toggle").getAttribute("aria-expanded")).toBe("false");
+		expect(screen.queryByTestId("package-url-input")).toBeNull();
+		expect(screen.queryByText("Browse Packages")).toBeNull();
 	});
 });
