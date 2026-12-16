@@ -12,7 +12,7 @@
  * See change: wire-local-review-gate.
  */
 import { describe, expect, it } from "vitest";
-import { byteArmIssues } from "../dox-byte-gate.mjs";
+import { byteArmIssues, captureStdout } from "../dox-byte-gate.mjs";
 
 const overBytes = {
   kind: "over-threshold",
@@ -62,5 +62,18 @@ describe("byteArmIssues", () => {
     expect(byteArmIssues({ issues: [] })).toHaveLength(0);
     expect(byteArmIssues({})).toHaveLength(0);
     expect(byteArmIssues(null)).toHaveLength(0);
+  });
+});
+
+// A CLI that writes a large report and then calls process.exit(1) loses
+// everything past the 64 KB pipe buffer when its stdout is a pipe (the
+// `kb dox lint --json` report outgrew it). Capture goes through a file.
+// See change: bound-client-session-memory.
+describe("captureStdout", () => {
+  it("captures a >64 KB report from a process that exits non-zero right after writing", () => {
+    const script = 'process.stdout.write(JSON.stringify({ issues: Array.from({ length: 4000 }, (_, i) => ({ kind: "missing", agentsFile: "x".repeat(40) + i })) })); process.exit(1);';
+    const out = captureStdout(`"${process.execPath}" -e '${script}'`);
+    expect(out.length).toBeGreaterThan(65536);
+    expect(JSON.parse(out).issues).toHaveLength(4000);
   });
 });

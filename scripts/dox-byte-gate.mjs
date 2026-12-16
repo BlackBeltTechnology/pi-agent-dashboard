@@ -19,6 +19,33 @@
  * See change: wire-local-review-gate.
  */
 import { execSync } from "node:child_process";
+import { closeSync, mkdtempSync, openSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+/**
+ * Run `cmd` with stdout redirected to a temp FILE and return what it wrote,
+ * whatever its exit code. A pipe is not enough: a CLI that calls process.exit()
+ * right after a large write loses everything past the 64 KB pipe buffer (the
+ * `kb dox lint --json` report outgrew it). File writes are synchronous.
+ * See change: bound-client-session-memory.
+ */
+export function captureStdout(cmd) {
+  const dir = mkdtempSync(join(tmpdir(), "dox-byte-gate-"));
+  const file = join(dir, "out.json");
+  const fd = openSync(file, "w");
+  try {
+    try {
+      execSync(cmd, { stdio: ["ignore", fd, "ignore"] });
+    } catch {
+      // Non-zero exit is expected (any lint issue); the report is in the file.
+    }
+    return readFileSync(file, "utf8");
+  } finally {
+    closeSync(fd);
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
 
 /** The gating subset of a `kb dox lint --json` report. */
 export function byteArmIssues(report) {
@@ -28,15 +55,10 @@ export function byteArmIssues(report) {
 }
 
 function main() {
-  let raw;
-  try {
-    // `kb dox lint` exits non-zero whenever ANY issue exists, so a non-zero exit
-    // here is expected and carries a valid report on stdout. Only a missing
-    // command or unparseable output is a real failure.
-    raw = execSync("npx kb dox lint --json", { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
-  } catch (err) {
-    raw = err.stdout ?? "";
-  }
+  // `kb dox lint` exits non-zero whenever ANY issue exists, so a non-zero exit
+  // here is expected and carries a valid report on stdout. Only a missing
+  // command or unparseable output is a real failure.
+  const raw = captureStdout("npx kb dox lint --json");
 
   let report;
   try {
