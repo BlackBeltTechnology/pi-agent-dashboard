@@ -10,6 +10,7 @@
  */
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { readWorkspaceDeclarations } from "@blackbelt-technology/dashboard-plugin-runtime/server";
 import {
   ALLOWLISTED_CONTEXT_MEMBERS,
   DENYLIST,
@@ -17,7 +18,6 @@ import {
   isDenylisted,
   MANIFEST,
 } from "@blackbelt-technology/pi-dashboard-mcp-server-plugin/manifest";
-import { readWorkspaceDeclarations } from "@blackbelt-technology/dashboard-plugin-runtime/server";
 import {
   hasRouteTier,
   ROUTE_TIERS,
