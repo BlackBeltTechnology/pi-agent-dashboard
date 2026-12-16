@@ -585,8 +585,11 @@ function generateRegistryContent(entries: PluginEntry[], repoRoot: string): stri
 
   for (const entry of entries) {
     const { manifest } = entry;
+    // `routeTiers` is server-only (the tier gate reads it from the loaded plugin): keep it out of the client
+    // bundle so moving core route-tier rows into manifests does not grow the entry chunk.
+    const { routeTiers: _serverOnlyRouteTiers, ...clientManifest } = manifest;
     lines.push("  {");
-    lines.push(`    manifest: ${JSON.stringify(manifest, null, 4).split("\n").join("\n    ")},`);
+    lines.push(`    manifest: ${JSON.stringify(clientManifest, null, 4).split("\n").join("\n    ")},`);
     lines.push("    claims: [");
     for (const claim of manifest.claims) {
       const lazySpec = lazySpecs.get(claim);

@@ -177,63 +177,6 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
             "agent-teams:team_closed",
             "agent-teams:changed",
             "agent-teams:inproc"
-        ],
-        "routeTiers": [
-            {
-                "method": "DELETE",
-                "path": "/api/plugins/agent-teams/hook-trust",
-                "tier": "operate"
-            },
-            {
-                "method": "POST",
-                "path": "/api/plugins/agent-teams/hook-trust",
-                "tier": "operate"
-            },
-            {
-                "method": "POST",
-                "path": "/api/plugins/agent-teams/openspec-relaunch",
-                "tier": "operate"
-            },
-            {
-                "method": "GET",
-                "path": "/api/plugins/agent-teams/teams",
-                "tier": "observe"
-            },
-            {
-                "method": "GET",
-                "path": "/api/plugins/agent-teams/teams/:id",
-                "tier": "observe"
-            },
-            {
-                "method": "POST",
-                "path": "/api/plugins/agent-teams/teams/:id/members/:name/plan-decision",
-                "tier": "operate"
-            },
-            {
-                "method": "POST",
-                "path": "/api/plugins/agent-teams/teams/:id/members/:name/stop",
-                "tier": "control"
-            },
-            {
-                "method": "GET",
-                "path": "/api/plugins/agent-teams/teams/:id/plans",
-                "tier": "observe"
-            },
-            {
-                "method": "POST",
-                "path": "/api/plugins/agent-teams/teams/:id/shutdown",
-                "tier": "control"
-            },
-            {
-                "method": "POST",
-                "path": "/api/plugins/agent-teams/teams/start",
-                "tier": "operate"
-            },
-            {
-                "method": "GET",
-                "path": "/api/plugins/agent-teams/templates",
-                "tier": "observe"
-            }
         ]
     },
     claims: [
@@ -340,69 +283,7 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
         "bridge": "./src/bridge/index.ts",
         "configSchema": "./src/configSchema.json",
         "i18nCatalog": "catalog",
-        "emits": [],
-        "routeTiers": [
-            {
-                "method": "DELETE",
-                "path": "/api/plugins/automation",
-                "tier": "control"
-            },
-            {
-                "method": "GET",
-                "path": "/api/plugins/automation/actions",
-                "tier": "observe"
-            },
-            {
-                "method": "POST",
-                "path": "/api/plugins/automation/create",
-                "tier": "control"
-            },
-            {
-                "method": "GET",
-                "path": "/api/plugins/automation/definition",
-                "tier": "observe"
-            },
-            {
-                "method": "GET",
-                "path": "/api/plugins/automation/git-capable",
-                "tier": "observe"
-            },
-            {
-                "method": "GET",
-                "path": "/api/plugins/automation/list",
-                "tier": "observe"
-            },
-            {
-                "method": "GET",
-                "path": "/api/plugins/automation/result",
-                "tier": "observe"
-            },
-            {
-                "method": "POST",
-                "path": "/api/plugins/automation/run",
-                "tier": "control"
-            },
-            {
-                "method": "GET",
-                "path": "/api/plugins/automation/runs",
-                "tier": "observe"
-            },
-            {
-                "method": "POST",
-                "path": "/api/plugins/automation/stop",
-                "tier": "control"
-            },
-            {
-                "method": "GET",
-                "path": "/api/plugins/automation/trigger-kinds",
-                "tier": "observe"
-            },
-            {
-                "method": "POST",
-                "path": "/api/plugins/automation/update",
-                "tier": "control"
-            }
-        ]
+        "emits": []
     },
     claims: [
       { pluginId: "automation", priority: 100, slot: "sidebar-folder-section", Component: FolderAutomationSection },
@@ -459,18 +340,6 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
                 "context-mode"
             ]
         },
-        "routeTiers": [
-            {
-                "method": "GET",
-                "path": "/api/plugins/context-mode-settings/config",
-                "tier": "operate"
-            },
-            {
-                "method": "PUT",
-                "path": "/api/plugins/context-mode-settings/config",
-                "tier": "operate"
-            }
-        ],
         "searchEntries": [
             {
                 "label": "Search window (ms)",
@@ -633,43 +502,6 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
                 "default": true
             }
         ],
-        "routeTiers": [
-            {
-                "method": "GET",
-                "path": "/api/plugins/flows/file",
-                "tier": "observe"
-            },
-            {
-                "method": "GET",
-                "path": "/api/plugins/flows/files",
-                "tier": "observe"
-            },
-            {
-                "method": "GET",
-                "path": "/api/plugins/flows/flow-inputs",
-                "tier": "observe"
-            },
-            {
-                "method": "GET",
-                "path": "/api/plugins/flows/edit-mode-default",
-                "tier": "observe"
-            },
-            {
-                "method": "GET",
-                "path": "/api/plugins/flows/edit-mode-state",
-                "tier": "observe"
-            },
-            {
-                "method": "POST",
-                "path": "/api/plugins/flows/control",
-                "tier": "operate"
-            },
-            {
-                "method": "PUT",
-                "path": "/api/plugins/flows/edit-mode-default",
-                "tier": "operate"
-            }
-        ],
         "mcpDenylist": [
             {
                 "pattern": "/api/plugins/flows/",
@@ -823,18 +655,6 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
                 "pi-hermes-memory"
             ]
         },
-        "routeTiers": [
-            {
-                "method": "GET",
-                "path": "/api/plugins/hermes-memory/config",
-                "tier": "operate"
-            },
-            {
-                "method": "PUT",
-                "path": "/api/plugins/hermes-memory/config",
-                "tier": "operate"
-            }
-        ],
         "searchEntries": [
             {
                 "label": "Memory mode",
@@ -1026,14 +846,7 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
         ],
         "client": "./src/client/index.tsx",
         "server": "./src/server/index.ts",
-        "i18nCatalog": "catalog",
-        "routeTiers": [
-            {
-                "method": "GET",
-                "path": "/api/plugins/skill-atlas/graph",
-                "tier": "observe"
-            }
-        ]
+        "i18nCatalog": "catalog"
     },
     claims: [
       { pluginId: "skill-atlas", priority: 100, slot: "resource-page-section", resourceType: "skill", Component: SkillAtlasSection },
@@ -1069,18 +882,6 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
                 "@blackbelt-technology/pi-dashboard-context-manager"
             ]
         },
-        "routeTiers": [
-            {
-                "method": "GET",
-                "path": "/api/plugins/skill-search-settings/config",
-                "tier": "operate"
-            },
-            {
-                "method": "PUT",
-                "path": "/api/plugins/skill-search-settings/config",
-                "tier": "operate"
-            }
-        ],
         "mcpDenylist": [
             {
                 "pattern": "/api/plugins/skill-search-settings/",
@@ -1207,18 +1008,6 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
                 "default": false
             }
         ],
-        "routeTiers": [
-            {
-                "method": "GET",
-                "path": "/api/plugins/subagents/limits",
-                "tier": "observe"
-            },
-            {
-                "method": "POST",
-                "path": "/api/plugins/subagents/stop",
-                "tier": "operate"
-            }
-        ],
         "mcpDenylist": [
             {
                 "pattern": "/api/plugins/subagents/",
@@ -1281,139 +1070,7 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
         "client": "./src/client/index.tsx",
         "server": "./src/server/index.ts",
         "configSchema": "./src/configSchema.json",
-        "i18nCatalog": "catalog",
-        "routeTiers": [
-            {
-                "method": "GET",
-                "path": "/api/plugins/team/agents",
-                "tier": "operate"
-            },
-            {
-                "method": "GET",
-                "path": "/api/plugins/team/agents/:key/conversations",
-                "tier": "operate"
-            },
-            {
-                "method": "POST",
-                "path": "/api/plugins/team/agents/:key/conversations",
-                "tier": "operate"
-            },
-            {
-                "method": "DELETE",
-                "path": "/api/plugins/team/agents/:key/conversations/:c",
-                "tier": "operate"
-            },
-            {
-                "method": "PATCH",
-                "path": "/api/plugins/team/agents/:key/conversations/:c",
-                "tier": "operate"
-            },
-            {
-                "method": "GET",
-                "path": "/api/plugins/team/agents/:key/conversations/:c/history",
-                "tier": "operate"
-            },
-            {
-                "method": "POST",
-                "path": "/api/plugins/team/agents/:key/conversations/:c/restart",
-                "tier": "operate"
-            },
-            {
-                "method": "POST",
-                "path": "/api/plugins/team/agents/:key/conversations/:c/session",
-                "tier": "operate"
-            },
-            {
-                "method": "GET",
-                "path": "/api/plugins/team/me",
-                "tier": "operate"
-            },
-            {
-                "method": "GET",
-                "path": "/api/plugins/team/personas",
-                "tier": "operate"
-            },
-            {
-                "method": "POST",
-                "path": "/api/plugins/team/personas",
-                "tier": "operate"
-            },
-            {
-                "method": "DELETE",
-                "path": "/api/plugins/team/personas/:key",
-                "tier": "operate"
-            },
-            {
-                "method": "PUT",
-                "path": "/api/plugins/team/personas/:key",
-                "tier": "operate"
-            },
-            {
-                "method": "POST",
-                "path": "/api/plugins/team/personas/:key/fork",
-                "tier": "operate"
-            },
-            {
-                "method": "GET",
-                "path": "/api/plugins/team/projects",
-                "tier": "operate"
-            },
-            {
-                "method": "POST",
-                "path": "/api/plugins/team/projects",
-                "tier": "operate"
-            },
-            {
-                "method": "DELETE",
-                "path": "/api/plugins/team/projects/:id",
-                "tier": "operate"
-            },
-            {
-                "method": "PATCH",
-                "path": "/api/plugins/team/projects/:id",
-                "tier": "operate"
-            },
-            {
-                "method": "POST",
-                "path": "/api/plugins/team/projects/match",
-                "tier": "operate"
-            },
-            {
-                "method": "GET",
-                "path": "/api/plugins/team/skills",
-                "tier": "operate"
-            },
-            {
-                "method": "POST",
-                "path": "/api/plugins/team/skills",
-                "tier": "operate"
-            },
-            {
-                "method": "DELETE",
-                "path": "/api/plugins/team/skills/:name",
-                "tier": "operate"
-            },
-            {
-                "method": "PATCH",
-                "path": "/api/plugins/team/skills/:name",
-                "tier": "operate"
-            },
-            {
-                "method": "POST",
-                "path": "/api/plugins/team/skills/:name/impact",
-                "tier": "operate"
-            },
-            {
-                "method": "GET",
-                "path": "/api/plugins/team/skills/available",
-                "tier": "operate"
-            },
-            {
-                "method": "GET",
-                "path": "/api/plugins/team/users",
-                "tier": "operate"
-            }
-        ]
+        "i18nCatalog": "catalog"
     },
     claims: [
       { pluginId: "team", priority: 100, slot: "sidebar-folder-section", Component: FolderTeamSection },
@@ -1542,34 +1199,7 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
             "piExtensions": [
                 "pi-blackhole"
             ]
-        },
-        "routeTiers": [
-            {
-                "method": "POST",
-                "path": "/api/plugins/blackhole/bindings/reattach",
-                "tier": "operate"
-            },
-            {
-                "method": "GET",
-                "path": "/api/plugins/blackhole/config",
-                "tier": "operate"
-            },
-            {
-                "method": "PUT",
-                "path": "/api/plugins/blackhole/config",
-                "tier": "operate"
-            },
-            {
-                "method": "GET",
-                "path": "/api/plugins/blackhole/session/:id",
-                "tier": "observe"
-            },
-            {
-                "method": "GET",
-                "path": "/api/plugins/blackhole/status",
-                "tier": "observe"
-            }
-        ]
+        }
     },
     claims: [
       { pluginId: "blackhole", priority: 200, slot: "settings-section", tab: "general", Component: lazyClaim(() => import("../../../blackhole-plugin/src/client/BlackholeSettings"), "BlackholeSettings") },
@@ -1596,99 +1226,7 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
         "client": "./src/client/index.tsx",
         "server": "./src/server/index.ts",
         "bridge": "./src/bridge/index.ts",
-        "i18nCatalog": "catalog",
-        "routeTiers": [
-            {
-                "method": "POST",
-                "path": "/api/plugins/google/accounts",
-                "tier": "operate"
-            },
-            {
-                "method": "DELETE",
-                "path": "/api/plugins/google/accounts/:sub",
-                "tier": "operate"
-            },
-            {
-                "method": "PATCH",
-                "path": "/api/plugins/google/accounts/:sub",
-                "tier": "operate"
-            },
-            {
-                "method": "POST",
-                "path": "/api/plugins/google/accounts/:sub/products",
-                "tier": "operate"
-            },
-            {
-                "method": "POST",
-                "path": "/api/plugins/google/accounts/:sub/reauth",
-                "tier": "operate"
-            },
-            {
-                "method": "PUT",
-                "path": "/api/plugins/google/clients",
-                "tier": "operate"
-            },
-            {
-                "method": "DELETE",
-                "path": "/api/plugins/google/clients/:id",
-                "tier": "operate"
-            },
-            {
-                "method": "PATCH",
-                "path": "/api/plugins/google/clients/:id",
-                "tier": "operate"
-            },
-            {
-                "method": "PUT",
-                "path": "/api/plugins/google/disclosure",
-                "tier": "operate"
-            },
-            {
-                "method": "GET",
-                "path": "/api/plugins/google/oauth/callback",
-                "tier": "operate"
-            },
-            {
-                "method": "GET",
-                "path": "/api/plugins/google/oauth/remote-callback",
-                "tier": "operate"
-            },
-            {
-                "method": "POST",
-                "path": "/api/plugins/google/picker-token",
-                "tier": "operate"
-            },
-            {
-                "method": "POST",
-                "path": "/api/plugins/google/setup/run",
-                "tier": "operate"
-            },
-            {
-                "method": "DELETE",
-                "path": "/api/plugins/google/setup/run/:id",
-                "tier": "operate"
-            },
-            {
-                "method": "GET",
-                "path": "/api/plugins/google/setup/run/:id",
-                "tier": "operate"
-            },
-            {
-                "method": "POST",
-                "path": "/api/plugins/google/setup/run/:id/continue",
-                "tier": "operate"
-            },
-            {
-                "method": "POST",
-                "path": "/api/plugins/google/setup/run/:id/takeover",
-                "tier": "operate"
-            },
-            {
-                "method": "GET",
-                "path": "/api/plugins/google/state",
-                "tier": "operate"
-            }
-        ]
+        "i18nCatalog": "catalog"
     },
     claims: [
       { pluginId: "google", priority: 200, slot: "settings-section", tab: "general", Component: GoogleSettings },
@@ -1733,84 +1271,7 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
         "server": "./src/server/index.ts",
         "bridge": "./src/bridge/index.ts",
         "configSchema": "./src/configSchema.json",
-        "i18nCatalog": "catalog",
-        "routeTiers": [
-            {
-                "method": "GET",
-                "path": "/api/plugins/gmail/accounts",
-                "tier": "operate"
-            },
-            {
-                "method": "POST",
-                "path": "/api/plugins/gmail/accounts",
-                "tier": "operate"
-            },
-            {
-                "method": "DELETE",
-                "path": "/api/plugins/gmail/accounts/:sub",
-                "tier": "operate"
-            },
-            {
-                "method": "PATCH",
-                "path": "/api/plugins/gmail/accounts/:sub",
-                "tier": "operate"
-            },
-            {
-                "method": "POST",
-                "path": "/api/plugins/gmail/accounts/:sub/filters",
-                "tier": "operate"
-            },
-            {
-                "method": "POST",
-                "path": "/api/plugins/gmail/accounts/:sub/level",
-                "tier": "operate"
-            },
-            {
-                "method": "POST",
-                "path": "/api/plugins/gmail/accounts/:sub/reauth",
-                "tier": "operate"
-            },
-            {
-                "method": "PUT",
-                "path": "/api/plugins/gmail/client",
-                "tier": "operate"
-            },
-            {
-                "method": "PUT",
-                "path": "/api/plugins/gmail/setup",
-                "tier": "operate"
-            },
-            {
-                "method": "POST",
-                "path": "/api/plugins/gmail/setup/run",
-                "tier": "operate"
-            },
-            {
-                "method": "DELETE",
-                "path": "/api/plugins/gmail/setup/run/:id",
-                "tier": "operate"
-            },
-            {
-                "method": "GET",
-                "path": "/api/plugins/gmail/setup/run/:id",
-                "tier": "operate"
-            },
-            {
-                "method": "POST",
-                "path": "/api/plugins/gmail/setup/run/:id/continue",
-                "tier": "operate"
-            },
-            {
-                "method": "POST",
-                "path": "/api/plugins/gmail/setup/run/:id/takeover",
-                "tier": "operate"
-            },
-            {
-                "method": "GET",
-                "path": "/api/plugins/gmail/state",
-                "tier": "operate"
-            }
-        ]
+        "i18nCatalog": "catalog"
     },
     claims: [
       { pluginId: "gmail", priority: 210, slot: "settings-section", tab: "general", Component: GmailSettings },
@@ -1839,39 +1300,7 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
         ],
         "client": "./src/client/index.tsx",
         "server": "./src/server/index.ts",
-        "i18nCatalog": "catalog",
-        "routeTiers": [
-            {
-                "method": "POST",
-                "path": "/api/plugins/obs-studio/:service/record",
-                "tier": "operate"
-            },
-            {
-                "method": "POST",
-                "path": "/api/plugins/obs-studio/:service/scene",
-                "tier": "operate"
-            },
-            {
-                "method": "GET",
-                "path": "/api/plugins/obs-studio/:service/screenshot",
-                "tier": "operate"
-            },
-            {
-                "method": "GET",
-                "path": "/api/plugins/obs-studio/:service/status",
-                "tier": "observe"
-            },
-            {
-                "method": "POST",
-                "path": "/api/plugins/obs-studio/:service/virtualcam",
-                "tier": "operate"
-            },
-            {
-                "method": "GET",
-                "path": "/api/plugins/obs-studio/instances",
-                "tier": "observe"
-            }
-        ]
+        "i18nCatalog": "catalog"
     },
     claims: [
       { pluginId: "obs-studio", priority: 215, slot: "settings-section", tab: "general", Component: ObsSettings },
@@ -2165,29 +1594,7 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
         "bridge": "./src/bridge/index.ts",
         "configSchema": "./configSchema.json",
         "defaultEnabled": false,
-        "i18nCatalog": "catalog",
-        "routeTiers": [
-            {
-                "method": "POST",
-                "path": "/api/plugins/craft-web/csp-report",
-                "tier": "control"
-            },
-            {
-                "method": "POST",
-                "path": "/api/plugins/craft-web/prepare/:app",
-                "tier": "control"
-            },
-            {
-                "method": "GET",
-                "path": "/api/plugins/craft-web/status",
-                "tier": "observe"
-            },
-            {
-                "method": "POST",
-                "path": "/api/plugins/craft-web/telemetry",
-                "tier": "control"
-            }
-        ]
+        "i18nCatalog": "catalog"
     },
     claims: [
       { pluginId: "craft-web", priority: 400, slot: "editor-pane-file-handler", fileHandler: {"id":"wordcraft","extensions":[".docx"],"mode":"edit","label":"Edit in WordCraft","keepAlive":{"max":3},"maxBytes":41943040,"firstOverwriteNotice":"Saves are re-rendered by WordCraft's own writer; formatting of unsupported features may change. A copy is the safe way to compare.","copySuffix":"wordcraft","validator":true}, Component: lazyClaim(() => import("../../../craft-web-plugin/src/client/handlers"), "WordCraftHandler") },
