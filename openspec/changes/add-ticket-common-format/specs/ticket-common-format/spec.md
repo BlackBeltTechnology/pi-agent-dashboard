@@ -26,7 +26,7 @@ The package root SHALL export: `parseFrontmatter`, `emitFrontmatter`, `parseEven
 
 ### Requirement: Format helper exports
 
-The package root SHALL also export `compareKeys`, `compareIds`, `compareStrings`, `slug`, `sanitizeFileName`, `matchThemes(text, comment_themes)`, `getSchema(kind, version)` for the bundled schema registry, and the `RULES` constant (the diagnostic rule catalogue, holding exactly the ids of `schemas/rules@1.json`).
+The package root SHALL also export `compareKeys`, `compareIds`, `compareStrings`, `slug`, `sanitizeFileName`, `matchThemes(text, comment_themes)`, `stateRank(config, state)` ("State order and backward moves"), `getSchema(kind, version)` for the bundled schema registry, and the `RULES` constant (the diagnostic rule catalogue, holding exactly the ids of `schemas/rules@1.json`).
 
 #### Scenario: Helper exports present
 - **WHEN** the package root is imported
@@ -45,11 +45,11 @@ The package root SHALL also export `compareKeys`, `compareIds`, `compareStrings`
 Choosing the checked tree and the bases SHALL be the caller's job (`tix validate`, CI); the format core SHALL receive them only as read adapters (see "Tree check API"). With a comparison base, the checked tree SHALL be the tree that would land (the PR head merged into the base tip) and the comparison base SHALL be the base tip.
 
 #### Scenario: Stale move found in the merged tree
-- **WHEN** develop gained `todo → cancelled` at 10:00 after the branch was cut, the branch adds `todo → in-progress` at 11:00, and the merged tree is checked against the develop tip
+- **WHEN** develop gained `todo → not-planned` at 10:00 after the branch was cut, the branch adds `todo → in-progress` at 11:00, and the merged tree is checked against the develop tip
 - **THEN** validation SHALL report a `move-from-stale` error
 
 #### Scenario: Develop event is not new
-- **WHEN** develop gained `todo → cancelled` at 10:00, the branch adds `todo → in-progress` at 09:00, and the merged tree is checked against the develop tip
+- **WHEN** develop gained `todo → not-planned` at 10:00, the branch adds `todo → in-progress` at 09:00, and the merged tree is checked against the develop tip
 - **THEN** no error SHALL be reported for either move
 
 ### Requirement: Merge base semantics
@@ -221,7 +221,7 @@ An imported folder SHALL be a folder with no `create` event or whose `create` ca
 - **THEN** validation SHALL report an error
 
 #### Scenario: Import-shaped folder passes
-- **WHEN** no comparison base is given and a folder holds a `create` with `"src": "jira"`, `status: in-review`, followed by `src` moves `in-review → todo` and `todo → in-progress`, none of them a configured transition
+- **WHEN** no comparison base is given and a folder holds a `create` with `"src": "jira"`, `status: in-review`, followed by `src` moves `in-review → todo` and `todo → in-progress`
 - **THEN** validation SHALL report no error for these events
 
 #### Scenario: Source on a non-move event in a created folder
@@ -350,7 +350,7 @@ An event `actor` SHALL be a person display name, a configured bot name, or a ses
 
 ### Requirement: Unparseable event lines
 
-An `events.jsonl` line that does not parse SHALL be reported with its line number; the remaining lines of that file SHALL still be checked, and the checks that need the folder's fold (derived agreement, transitions, `from`) SHALL be skipped for that folder.
+An `events.jsonl` line that does not parse SHALL be reported with its line number; the remaining lines of that file SHALL still be checked, and the checks that need the folder's fold (derived agreement, move checks, `from`) SHALL be skipped for that folder.
 
 #### Scenario: Unparseable line
 - **WHEN** a line is not valid JSON
@@ -389,7 +389,7 @@ With a comparison base, every line of the base's `events.jsonl` SHALL be present
 - **THEN** validation SHALL report no error for `AAAAAA` and an error naming the re-serialised line
 
 #### Scenario: Deleted base event
-- **WHEN** the base holds `todo → cancelled` with id `AAAAAA` and the branch removes that line
+- **WHEN** the base holds `todo → not-planned` with id `AAAAAA` and the branch removes that line
 - **THEN** validation SHALL report an error naming `AAAAAA`
 
 ### Requirement: Event id collisions
@@ -453,7 +453,7 @@ A folder SHALL have at most one `create`, carrying only `status`, which SHALL NO
 - **THEN** validation SHALL report an error
 
 #### Scenario: Create outside the initial state
-- **WHEN** a new `create` without `src` carries `status: in-progress` and `workflow.initial` is `todo`
+- **WHEN** a new `create` without `src` carries `status: in-progress` and `workflow.initial` is `backlog`
 - **THEN** validation SHALL report an error
 
 #### Scenario: Imported create in any state
@@ -461,11 +461,11 @@ A folder SHALL have at most one `create`, carrying only `status`, which SHALL NO
 - **THEN** validation SHALL report no error for it
 
 #### Scenario: Create in a done-category state
-- **WHEN** a `create` with `"src": "jira"` carries `status: cancelled`, a `done`-category state
+- **WHEN** a `create` with `"src": "jira"` carries `status: not-planned`, a `done`-category state
 - **THEN** validation SHALL report an error, since `resolution` and `resolved` come only from a `move`
 
 #### Scenario: Initial state changed while a branch is open
-- **WHEN** the base changes `workflow.initial` from `todo` to `triage` and a branch's new `create` without `src` carries `todo`
+- **WHEN** the base changes `workflow.initial` from `backlog` to `triage` and a branch's new `create` without `src` carries `backlog`
 - **THEN** validation of the merged tree against the base SHALL report no error for that `create`
 
 ### Requirement: Event versions are disjoint
@@ -520,8 +520,8 @@ The fold SHALL map every state and relation name through the recorded renames fi
 - **WHEN** a ticket moved to `done` on 2026-11-20 and to `todo` on 2026-11-22
 - **THEN** `resolved` SHALL be empty and `status_category` SHALL be `todo`
 
-#### Scenario: Done to cancelled
-- **WHEN** a `done` ticket (resolution `Fixed`) moves to `cancelled` with resolution `Duplicate`
+#### Scenario: Done to not-planned
+- **WHEN** a `done` ticket (resolution `Fixed`) moves to `not-planned` with resolution `Duplicate`
 - **THEN** `resolution` SHALL be `Duplicate` and `resolved` SHALL keep the date of entering `done`
 
 #### Scenario: History through a retired done state
@@ -550,7 +550,7 @@ Links SHALL fold as a set keyed by `(direction, target)` for relations (directio
 
 ### Requirement: Union of valid branches
 
-The union (by event `id`) of two valid branches' events SHALL fold to a valid state; the merged tree SHALL be valid after re-derivation (`regenerate`), which the merging producer runs. Conflicts in derived files SHALL be resolved by regeneration, never by hand. Cases listed in "Merges not covered" are exempt from this guarantee. Terminality SHALL be a per-`move` transition property only.
+The union (by event `id`) of two valid branches' events SHALL fold to a valid state; the merged tree SHALL be valid after re-derivation (`regenerate`), which the merging producer runs. Conflicts in derived files SHALL be resolved by regeneration, never by hand. Cases listed in "Merges not covered" are exempt from this guarantee.
 
 #### Scenario: Union of two valid branches stays valid
 - **WHEN** branch A appends `todo → in-progress` and branch B appends `todo → in-progress` with a different id, and the files are unioned by id
@@ -584,37 +584,37 @@ A comment block SHALL span its heading line through its last non-blank line; the
 - **WHEN** a comment block's body is followed by blank lines and the next block's heading
 - **THEN** the block SHALL span its heading line through its last non-blank line, and the renderer SHALL emit one blank line between the blocks
 
-### Requirement: Per-event workflow transitions
+### Requirement: Per-event workflow moves
 
-In a folder that is not imported, a `move` SHALL be valid only when `from → to`, after mapping renamed names to their targets, is a configured transition, independent of the other events except the folder's `create`, which decides whether the folder is imported (exempt: "Same-status resolution change"). In an imported folder every `move`, with or without `src`, SHALL be exempt from this check and from the retired-transition check, so later corrections may jump to any configured state.
+There SHALL be no transition graph. A `move` SHALL be valid when its `from` and `to`, after mapping renamed names to their targets, are configured states, independent of the other events, in any folder, imported or not (retired names: "Retired states"; same status: "Same-status resolution change"). Any active state MAY follow any other; no format diagnostic exists for a move between two configured states. A backward move ("State order and backward moves") SHALL NOT be reported.
 
-#### Scenario: Invalid local transition
-- **WHEN** a `move` without `src` has `from: todo, to: done` and no such transition exists
-- **THEN** validation SHALL report an error
+#### Scenario: Any-to-any move is valid
+- **WHEN** a `move` without `src` has `from: backlog, to: done`, then another `from: done, to: in-progress`, in a folder whose `create` has no `src`
+- **THEN** validation SHALL report no error for either move
 
-#### Scenario: Imported move exempt
-- **WHEN** the same move carries `"src": "jira"` in a folder without a `create` event whose `ticket.md` carries `imported_from`
-- **THEN** validation SHALL NOT report a transition error
+#### Scenario: Move to an unknown state
+- **WHEN** a `move` without `src` has `from: todo, to: wip` and `wip` is no configured, renamed or retired state
+- **THEN** validation SHALL report `name-unknown`
 
-#### Scenario: Correction along a retired transition
-- **WHEN** `workflow.retired_transitions` lists `{from: todo, to: done, since: 2027-05-10T12:00:00Z}` and an imported folder gains a new `move` from `todo` to `done` dated `2027-06-01T09:00:00Z`
-- **THEN** validation SHALL report no transition error for it
+#### Scenario: Imported move
+- **WHEN** a move `from: todo, to: done` carries `"src": "jira"` in a folder without a `create` event whose `ticket.md` carries `imported_from`
+- **THEN** validation SHALL report no error for it
 
 #### Scenario: Correction in an imported folder
-- **WHEN** an imported folder on the base folds to the terminal `cancelled`, and a branch adds a `move` without `src` from `cancelled` to `in-review`, which no transition allows
-- **THEN** validation SHALL report no transition error, while the same move in a folder whose `create` has no `src` SHALL be an error
+- **WHEN** an imported folder on the base folds to `not-planned`, and a branch adds a `move` without `src` from `not-planned` to `in-review`
+- **THEN** validation SHALL report no error, and the same move in a folder whose `create` has no `src` SHALL also be valid
 
 ### Requirement: Move starts from the folded status
 
 With a comparison base, a new `move` (its `id` absent from the base's file) SHALL be an error when its `from` differs from the folded status just before it in fold order, both compared after rename mapping, unless its `to` equals that folded status and its `resolution` equals the folded one (a no-op). A `move` with `src` in an imported folder SHALL be exempt. Without a comparison base this check SHALL NOT run. It overrides "Union of valid branches": such a union MAY be invalid.
 
 #### Scenario: Stale move after a cancel
-- **WHEN** the base holds `todo → cancelled` at `10:00` and the branch adds a `move` `from: todo, to: in-progress` at `11:00`
-- **THEN** validation SHALL report an error naming the folded status `cancelled`
+- **WHEN** the base holds `todo → not-planned` at `10:00` and the branch adds a `move` `from: todo, to: in-progress` at `11:00`
+- **THEN** validation SHALL report an error naming the folded status `not-planned`
 
 #### Scenario: Earlier move stays valid
-- **WHEN** the base holds `todo → cancelled` at `10:00` and the branch adds a `move` `from: todo, to: in-progress` at `09:00`
-- **THEN** validation SHALL report no error for the new move, and the folded `status` SHALL be `cancelled`
+- **WHEN** the base holds `todo → not-planned` at `10:00` and the branch adds a `move` `from: todo, to: in-progress` at `09:00`
+- **THEN** validation SHALL report no error for the new move, and the folded `status` SHALL be `not-planned`
 
 #### Scenario: Duplicate move is a no-op
 - **WHEN** the base holds `todo → in-progress` and the branch adds another `todo → in-progress` with a later `ts` and a different `id`
@@ -628,17 +628,17 @@ With a comparison base, a new `move` (its `id` absent from the base's file) SHAL
 - **WHEN** the base folds to `in-review`, `workflow.renamed` maps `in-review` to `review`, and the branch adds a `move` `from: review, to: done`
 - **THEN** validation SHALL report no `from` error
 
-### Requirement: Retired transitions
+### Requirement: Retired states
 
-A move dated before the `since` of a `workflow.retired_transitions` entry SHALL be valid when it uses that transition, and a move dated before a retired state's `since` SHALL be valid when its `from` or `to` is that state; names SHALL be compared after rename mapping. A transition both configured and listed as retired SHALL be a `config.yaml` error. A `move` matching several rules SHALL get one diagnostic per rule, except no `transition-invalid` beside `transition-retired` or `name-retired`.
+A move dated before a retired state's `since` SHALL be valid when its `from` or `to` is that state; names SHALL be compared after rename mapping. A `move` matching several rules SHALL get one diagnostic per rule.
 
-#### Scenario: Old move through a retired transition
-- **WHEN** `workflow.retired_transitions` lists `{from: todo, to: done, since: 2027-05-10T12:00:00Z}` and a `move` without `src` from `todo` to `done` is dated `2027-01-03T09:00:00Z`
-- **THEN** validation SHALL NOT report a transition error, while the same move dated `2027-06-01T09:00:00Z` and new against the base SHALL be an error
+#### Scenario: Old move into a retired state
+- **WHEN** `workflow.retired` lists `blocked` since `2027-05-10T12:00:00Z` and a `move` without `src` `in-progress → blocked` is dated `2027-01-03T09:00:00Z`
+- **THEN** validation SHALL report no error for it
 
 #### Scenario: Move into a retired state after since
-- **WHEN** `workflow.retired` lists `blocked` since `2027-05-10T12:00:00Z` (its transitions removed) and a new `move` `in-progress → blocked` is dated `2027-05-11T09:00:00Z`
-- **THEN** validation SHALL report exactly one diagnostic for it, `name-retired`, and no `transition-invalid`
+- **WHEN** `workflow.retired` lists `blocked` since `2027-05-10T12:00:00Z` and a new `move` `in-progress → blocked` is dated `2027-05-11T09:00:00Z`
+- **THEN** validation SHALL report exactly one diagnostic for it, `name-retired`
 
 
 ### Requirement: Derived files agree with their folder
@@ -1091,7 +1091,7 @@ Every relation SHALL appear as a frontmatter key in `relations.md` and as a body
 
 ### Requirement: Configuration file
 
-`config.yaml` SHALL validate against `ticket/config@1` and define the workflow (states, initial, transitions, category map onto `todo | in-progress | done`, optional `labels`), resolutions, types, priorities (ordered highest first), relation pairs, `comment_themes`, `modules`, `people`, `bots` and `search_weights`; it SHALL hold no attachment configuration. Status, type, priority, resolution and relation keys used in tickets SHALL be values defined there.
+`config.yaml` SHALL validate against `ticket/config@1` and define the workflow (ordered states, initial, start, ready, category map onto `todo | in-progress | done`, optional `labels`; no transition graph), resolutions, types, priorities (ordered highest first), relation pairs, `comment_themes`, `modules`, `people`, `bots` and `search_weights`; it SHALL hold no attachment configuration. Status, type, priority, resolution and relation keys used in tickets SHALL be values defined there.
 
 #### Scenario: Unknown status
 - **WHEN** `ticket.md` says `status: wip` and `wip` is no state
@@ -1101,6 +1101,10 @@ Every relation SHALL appear as a frontmatter key in `relations.md` and as a body
 - **WHEN** `config.yaml` defines a relation named `status`
 - **THEN** `config.yaml` validation SHALL report an error
 
+#### Scenario: Config with transitions rejected
+- **WHEN** `config.yaml` carries `workflow.transitions` or `workflow.retired_transitions`
+- **THEN** `config.yaml` validation SHALL report `schema-unknown-key`
+
 ### Requirement: Initial state
 
 `workflow.initial` SHALL be an active state outside the `done` category.
@@ -1108,6 +1112,54 @@ Every relation SHALL appear as a frontmatter key in `relations.md` and as a body
 #### Scenario: Initial state in a done category
 - **WHEN** `config.yaml` sets `workflow.initial` to a `done`-category or retired state
 - **THEN** `config.yaml` validation SHALL report an error
+
+### Requirement: Start and ready states
+
+`config@1` SHALL require `workflow.start`, an active state of category `in-progress`, and `workflow.ready`, an active state of category `todo`; any other value SHALL be a `config.yaml` error. Retiring `workflow.initial`, `workflow.start` or `workflow.ready` SHALL therefore be an error; a rename of one SHALL update the key. `tix claim` moves to `workflow.start`, `tix next` picks from `workflow.ready` (`ticket-handler-cli`).
+
+#### Scenario: Start state in the wrong category
+- **WHEN** `config.yaml` sets `workflow.start` to a `todo`-category, `done`-category, retired or unknown state
+- **THEN** `config.yaml` validation SHALL report an error
+
+#### Scenario: Ready state in the wrong category
+- **WHEN** `config.yaml` sets `workflow.ready` to an `in-progress`-category, `done`-category, retired or unknown state
+- **THEN** `config.yaml` validation SHALL report an error
+
+#### Scenario: Start or ready missing
+- **WHEN** `config.yaml` omits `workflow.start` or `workflow.ready`
+- **THEN** `config.yaml` validation SHALL report `schema-missing-key`
+
+### Requirement: Template workflow
+
+The template `templates/config.yaml` SHALL set `workflow.states` to `backlog`, `todo`, `in-progress`, `in-review`, `done`, `not-planned`, `duplicate` in this order; `workflow.category` backlog, todo → `todo`, in-progress, in-review → `in-progress`, done, not-planned, duplicate → `done`; `workflow.initial: backlog`, `workflow.start: in-progress`, `workflow.ready: todo`.
+
+#### Scenario: Template config is valid
+- **WHEN** the packed `templates/config.yaml` is validated against `config@1`
+- **THEN** validation SHALL report no diagnostic, and `workflow.states`, `initial`, `start`, `ready` and `category` SHALL equal the values of this requirement
+
+### Requirement: Template labels, relations and resolutions
+
+The template `templates/config.yaml` SHALL set `workflow.labels` to Backlog, Todo, In progress, In review, Done, Not planned, Duplicate. Its relations SHALL include the pairs `blocks`/`is_blocked_by` and `duplicates`/`is_duplicated_by`; blocking SHALL be a relation (plus an optional `blocked` label), not a state. Its `resolutions` SHALL hold no entry that merely duplicates a state.
+
+#### Scenario: Template labels and relations
+- **WHEN** the packed `templates/config.yaml` is read
+- **THEN** `workflow.labels` SHALL map the seven states to these display names, `relations` SHALL hold `duplicates`/`is_duplicated_by`, and `resolutions` SHALL hold no `Duplicate` or won't-do entry
+
+### Requirement: State order and backward moves
+
+`stateRank(config, state)` SHALL return the index of `state` in `workflow.states`, except that every `done`-category state SHALL get the rank of the first `done`-category state; it SHALL be pure. A move SHALL be backward when `stateRank(to) < stateRank(from)`. Backward SHALL NOT be a validation diagnostic: the tree check, `tix validate`, `tix resolve` and `src` moves SHALL never report it; producers MAY warn at write time (`ticket-handler-cli`).
+
+#### Scenario: Template ranks
+- **WHEN** `stateRank` runs over the template config
+- **THEN** `backlog`, `todo`, `in-progress`, `in-review` SHALL rank 0, 1, 2, 3, and `done`, `not-planned`, `duplicate` SHALL all rank 4
+
+#### Scenario: Backward and forward moves
+- **WHEN** moves `in-review → in-progress`, `done → todo`, `todo → backlog`, `not-planned → in-progress`, `done → not-planned` and `not-planned → duplicate` are ranked with the template config
+- **THEN** the first four SHALL be backward and the last two SHALL NOT
+
+#### Scenario: Backward move is no diagnostic
+- **WHEN** a folder holds a valid `move` `done → todo`
+- **THEN** the tree check SHALL report no diagnostic for it
 
 ### Requirement: Reserved relation names
 
@@ -1123,7 +1175,7 @@ A relation name or inverse SHALL match `^[a-z][a-z0-9_]*$`, SHALL NOT be `parent
 
 ### Requirement: Configuration changes
 
-A change to `config.yaml` SHALL be accompanied by regeneration of every affected folder in the same PR; the tree check SHALL report every resulting derived-value mismatch. Rendering SHALL NOT depend on the order of entries in `config.yaml`. A used state, transition or relation name removed without a record SHALL be `config-name-removed` with a comparison base whose `config.yaml` had it, else `name-unknown`.
+A change to `config.yaml` SHALL be accompanied by regeneration of every affected folder in the same PR; the tree check SHALL report every resulting derived-value mismatch. Rendering SHALL NOT depend on the order of entries in `config.yaml`. A used state or relation name removed without a record SHALL be `config-name-removed` with a comparison base whose `config.yaml` had it, else `name-unknown`.
 
 #### Scenario: Relation pairs reordered
 - **WHEN** only the order of `relations` entries in `config.yaml` changes
@@ -1163,14 +1215,14 @@ With a comparison base, a `config.yaml` edit (the tree's `config.yaml` against t
 
 ### Requirement: Recorded renames and retirements
 
-A state, transition, relation direction or resolution an event names SHALL be renamed or retired, never deleted (else "Removed resolutions"). `config@1` SHALL admit optional `*_renamed` maps (old → `{to, since}`: `workflow.renamed`, `relations_renamed`, `resolutions_renamed`), `workflow.retired` (state → `{since, category}`), `resolutions_retired` (→ `{since}`), `relations_retired` (→ `{inverse, since}`) and `workflow.retired_transitions` (`[{from, to, since}]`); the template omits them.
+A state, relation direction or resolution an event names SHALL be renamed or retired, never deleted (else "Removed resolutions"). `config@1` SHALL admit optional `*_renamed` maps (old → `{to, since}`: `workflow.renamed`, `relations_renamed`, `resolutions_renamed`), `workflow.retired` (state → `{since, category}`), `resolutions_retired` (→ `{since}`), and `relations_retired` (→ `{inverse, since}`); the template omits them.
 
 #### Scenario: Old events survive a rename
 - **WHEN** `workflow.renamed` maps `in-review` to `{to: review, since: 2027-03-01T12:00:00Z}` and a `move` dated `2027-03-01T08:00:00Z` has `to: in-review`
 - **THEN** validation SHALL report no error for that event
 
 #### Scenario: Resolution rename
-- **WHEN** `resolutions_renamed` maps `Wont fix` to `{to: Won't do, since: 2027-03-01T12:00:00Z}` and an older `move` into `cancelled` carries `resolution: Wont fix`
+- **WHEN** `resolutions_renamed` maps `Wont fix` to `{to: Won't do, since: 2027-03-01T12:00:00Z}` and an older `move` into `not-planned` carries `resolution: Wont fix`
 - **THEN** the event SHALL be valid and `ticket.md` SHALL carry `resolution: Won't do`
 
 #### Scenario: Relation rename
@@ -1186,7 +1238,7 @@ A state, transition, relation direction or resolution an event names SHALL be re
 - **THEN** `config.yaml` validation SHALL report a `schema-missing-key` error
 
 #### Scenario: Old event with a retired resolution
-- **WHEN** `resolutions_retired` maps `Duplicate` to `{since: 2027-05-10T12:00:00Z}`, a `move` into `cancelled` dated `2027-05-01T09:00:00Z` carries `resolution: Duplicate`, and a later same-status move set `Won't do`
+- **WHEN** `resolutions_retired` maps `Duplicate` to `{since: 2027-05-10T12:00:00Z}`, a `move` into `not-planned` dated `2027-05-01T09:00:00Z` carries `resolution: Duplicate`, and a later same-status move set `Won't do`
 - **THEN** validation SHALL report no error and no warning for that ticket
 
 ### Requirement: Rename and retirement since
@@ -1226,12 +1278,12 @@ Every state, relation direction and resolution name in an event SHALL be active,
 - **THEN** validation SHALL report an error naming `review`
 
 #### Scenario: Resolution used after its retirement
-- **WHEN** `resolutions_retired` maps `Duplicate` to `{since: 2027-05-10T12:00:00Z}` and a `move` into `cancelled` dated `2027-05-11T09:00:00Z`, new against the comparison base, carries `resolution: Duplicate`
+- **WHEN** `resolutions_retired` maps `Duplicate` to `{since: 2027-05-10T12:00:00Z}` and a `move` into `not-planned` dated `2027-05-11T09:00:00Z`, new against the comparison base, carries `resolution: Duplicate`
 - **THEN** validation SHALL report an error with rule `name-retired` for that event
 
 ### Requirement: Cleanup after a retirement
 
-After a retirement's `since`, a `move` from a retired state to `workflow.initial`, a `move` leaving a state with a retired resolution ("Leaving a state with a retired resolution") and an `unlink` under a retired direction SHALL be valid (exempt from the name and transition checks). The after-`since` checks SHALL be errors only for events new against a comparison base; without a base, and for base events, warnings.
+After a retirement's `since`, a `move` from a retired state to any active state, a `move` leaving a state with a retired resolution ("Leaving a state with a retired resolution") and an `unlink` under a retired direction SHALL be valid (exempt from the name checks). The after-`since` checks SHALL be errors only for events new against a comparison base; without a base, and for base events, warnings.
 
 #### Scenario: Base event after since is a warning
 - **WHEN** develop holds a `move` to `in-review` dated after the `since` of the rename `in-review` → `review` (both PRs landed)
@@ -1239,34 +1291,34 @@ After a retirement's `since`, a `move` from a retired state to `workflow.initial
 
 ### Requirement: Same-status resolution change
 
-A `move` whose `from` and `to` both equal a `done`-category folded status SHALL be valid at any time and exempt from the transition check (no illegal transition, no move out of a terminal state), while "Event names resolve" still applies to its names. It SHALL replace the folded `resolution` with its own (after rename mapping) and SHALL NOT change `resolved`. With a `resolution` equal to the folded one it is a no-op ("Move starts from the folded status").
+A `move` whose `from` and `to` both equal a `done`-category folded status SHALL be valid at any time, while "Event names resolve" still applies to its names. It SHALL replace the folded `resolution` with its own (after rename mapping) and SHALL NOT change `resolved`. With a `resolution` equal to the folded one it is a no-op ("Move starts from the folded status").
 
 #### Scenario: Resolution changed in place keeps the resolved date
-- **WHEN** a ticket entered the terminal `cancelled` on 2027-01-03 with resolution `Duplicate` and gets a `cancelled → cancelled` move with resolution `Won't do` on 2027-06-01
+- **WHEN** a ticket entered `not-planned` on 2027-01-03 with resolution `Duplicate` and gets a `not-planned → not-planned` move with resolution `Won't do` on 2027-06-01
 - **THEN** validation SHALL report no error, `resolution` SHALL be `Won't do` and `resolved` SHALL stay `2027-01-03`
 
 #### Scenario: Same-status move with a retired name
-- **WHEN** `resolutions_retired` maps `Duplicate` to `{since: 2027-05-10T12:00:00Z}`, `workflow.retired` maps the `done`-category `closed` to `{since: 2027-05-10T12:00:00Z, category: done}`, and new moves dated `2027-06-01T09:00:00Z` are `cancelled → cancelled` with `Duplicate` and, in a ticket folding to `closed`, `closed → closed` with `Fixed`
+- **WHEN** `resolutions_retired` maps `Duplicate` to `{since: 2027-05-10T12:00:00Z}`, `workflow.retired` maps the `done`-category `closed` to `{since: 2027-05-10T12:00:00Z, category: done}`, and new moves dated `2027-06-01T09:00:00Z` are `not-planned → not-planned` with `Duplicate` and, in a ticket folding to `closed`, `closed → closed` with `Fixed`
 - **THEN** validation SHALL report `name-retired` for each, while that ticket's `closed → todo` move SHALL be valid
 
 ### Requirement: Leaving a state with a retired resolution
 
-When a folder's folded `resolution` is retired, a `move` dated after that retirement's `since` whose `from` equals the folded status and whose `to` is another active state SHALL be valid and exempt from the transition check, even out of a state without outgoing transitions. It SHALL fold as any move ("Resolution and resolved"): a non-`done`-category `to` empties `resolution` and `resolved`.
+When a folder's folded `resolution` is retired, a `move` dated after that retirement's `since` whose `from` equals the folded status and whose `to` is another active state SHALL be valid and SHALL repair the folder ("Retired values are not folded"). It SHALL fold as any move ("Resolution and resolved"): a non-`done`-category `to` empties `resolution` and `resolved`.
 
-#### Scenario: Terminal ticket with a retired resolution reopened
-- **WHEN** `resolutions_retired` lists `Duplicate` since `2027-05-10T12:00:00Z`, a ticket folds to the terminal `cancelled` with resolution `Duplicate`, and a `move` `cancelled → todo` dated `2027-05-11T09:00:00Z` is added
-- **THEN** validation SHALL report no error, `resolution` and `resolved` SHALL be empty, while the same move with an active folded resolution SHALL be a transition error
+#### Scenario: Closed ticket with a retired resolution reopened
+- **WHEN** `resolutions_retired` lists `Duplicate` since `2027-05-10T12:00:00Z`, a ticket folds to `not-planned` with resolution `Duplicate`, and a `move` `not-planned → todo` dated `2027-05-11T09:00:00Z` is added
+- **THEN** validation SHALL report no error, and `resolution` and `resolved` SHALL be empty
 
 ### Requirement: Removed resolutions
 
 A resolution neither configured, renamed nor retired (no `resolutions_renamed` / `resolutions_retired` record) is unknown; a retired one follows "Event names resolve". A folded `resolution` naming it SHALL be an error (`name-unknown`; "Configuration file"), fixed by "Same-status resolution change", a move out of the state, or a recorded rename. An unfolded `move` naming it SHALL be an error when new against a comparison base, else (always without a base) a warning.
 
 #### Scenario: Resolution removed while a ticket folds to it
-- **WHEN** a PR removes `Duplicate` from `resolutions` without a rename and a ticket folds to `cancelled` with resolution `Duplicate`
+- **WHEN** a PR removes `Duplicate` from `resolutions` without a rename and a ticket folds to `not-planned` with resolution `Duplicate`
 - **THEN** validation SHALL report an error for that folder naming `Duplicate`
 
 #### Scenario: Removed resolution replaced in place
-- **WHEN** `Duplicate` was removed from `resolutions` without a rename, a ticket folds to `cancelled` with resolution `Duplicate`, and a `cancelled → cancelled` move with resolution `Won't do` is added
+- **WHEN** `Duplicate` was removed from `resolutions` without a rename, a ticket folds to `not-planned` with resolution `Duplicate`, and a `not-planned → not-planned` move with resolution `Won't do` is added
 - **THEN** validation SHALL report no error, and a warning for the older `move` that still carries `Duplicate`
 
 #### Scenario: Removed resolution without a base
@@ -1282,7 +1334,7 @@ A resolution neither configured, renamed nor retired (no `resolutions_renamed` /
 A folded `status` in a retired state, a folded relation under a retired direction, or a folded `resolution` that is retired SHALL be an error (`name-retired`); the fix is a cleanup event ("Cleanup after a retirement"), for a resolution a "Same-status resolution change" or a move out of the state ("Leaving a state with a retired resolution").
 
 #### Scenario: Ticket left in a retired state is repaired
-- **WHEN** `workflow.retired` lists `blocked` since `2027-05-10T12:00:00Z`, `workflow.initial` is `todo`, and a ticket folding to `blocked` gets a `move` from `blocked` to `todo` dated `2027-05-11T09:00:00Z`
+- **WHEN** `workflow.retired` lists `blocked` since `2027-05-10T12:00:00Z`, `workflow.initial` is `backlog`, and a ticket folding to `blocked` gets a `move` from `blocked` to `backlog` dated `2027-05-11T09:00:00Z`
 - **THEN** validation SHALL report no error for that move and none for the folder
 
 #### Scenario: Retired state still folded
@@ -1290,12 +1342,12 @@ A folded `status` in a retired state, a folded relation under a retired directio
 - **THEN** validation SHALL report an error for that folder
 
 #### Scenario: Retired resolution still folded
-- **WHEN** `resolutions_retired` lists `Duplicate` since `2027-05-10T12:00:00Z` and a merged branch's `move` dated before it leaves a ticket folding to `cancelled` with resolution `Duplicate`
-- **THEN** validation SHALL report a `name-retired` error for that folder, and none after a `cancelled → cancelled` move with resolution `Won't do`
+- **WHEN** `resolutions_retired` lists `Duplicate` since `2027-05-10T12:00:00Z` and a merged branch's `move` dated before it leaves a ticket folding to `not-planned` with resolution `Duplicate`
+- **THEN** validation SHALL report a `name-retired` error for that folder, and none after a `not-planned → not-planned` move with resolution `Won't do`
 
 ### Requirement: Workflow labels
 
-`config@1` SHALL admit an optional `workflow.labels` map from state to display string; every key SHALL be an active state (a retired or renamed-away state SHALL be an error) and every value a kb-safe string. The template `config.yaml` SHALL omit it.
+`config@1` SHALL admit an optional `workflow.labels` map from state to display string; every key SHALL be an active state (a retired or renamed-away state SHALL be an error) and every value a kb-safe string. The template `config.yaml` SHALL set it to display names ("Template workflow").
 
 #### Scenario: Label for an unknown state
 - **WHEN** `workflow.labels` has the key `wip` and `wip` is no state, or a key that is a retired or renamed-away state
@@ -1687,8 +1739,6 @@ A diagnostic's `rule` SHALL be a stable identifier from the catalogue `@1`, whic
 | `base-event-changed` | error | a base line's bytes or position changed |
 | `base-event-missing` | error | a base line deleted |
 | `move-from-stale` | error | a new `move` whose `from` ≠ the folded status |
-| `transition-invalid` | error | a `move` the workflow transitions do not allow |
-| `transition-retired` | error / warning | a transition retired since before the event; error when new, else warning |
 | `name-retired` | error / warning | an event using a state, relation direction or resolution name retired since before its `ts` (incl. along a rename chain), or a retired value (incl. a resolution) folded into a derived value; error when new, else warning |
 | `name-renamed-after-since` | error / warning | an event using a renamed-away name after the rename's `since`; error when new, else warning |
 | `name-unknown` | error / warning | a state, type, priority, relation or resolution naming no configured, renamed or retired name, unless `config-name-removed` applies; warning only for an unfolded `move` resolution that is not new against a comparison base, or any without a base ("Removed resolutions") |
@@ -1702,7 +1752,7 @@ A diagnostic's `rule` SHALL be a stable identifier from the catalogue `@1`, whic
 | `change-path-missing` | warning | no tracked file under a change path |
 | `config-reserved-relation` | error | a relation name or inverse that is reserved or a schema/kb key |
 | `config-rename-cycle` | error | recorded renames form a cycle |
-| `config-name-removed` | error | with a comparison base whose `config.yaml` had it, a used state, transition or relation name removed without a rename or retire record (without such a base: `name-unknown`; a removed resolution: `name-unknown`, "Removed resolutions") |
+| `config-name-removed` | error | with a comparison base whose `config.yaml` had it, a used state or relation name removed without a rename or retire record (without such a base: `name-unknown`; a removed resolution: `name-unknown`, "Removed resolutions") |
 | `config-edit-dependent` | error | a `config.yaml` edit that history depends on |
 | `workflow-label` | error | a `workflow.labels` key that is no active state, or an unsafe label |
 | `theme-pattern` | error | a theme pattern over its bounds or with an empty phrase |
