@@ -18,6 +18,8 @@ Blocked by: none
   - (test-plan #E6) M: text updates "a", "ab", "abc", then a `message_end` without `content` · collapse, then reduce · `SessionState` equals the raw reduction, assistant row text "abc".
 - [x] 1.4 Add AGENTS.md rows for the new shared file and the new test files. Verify `kb dox lint` reports no blind row for them.
 
+- [x] 1.5 (added during ship-it) Fix `scripts/dox-byte-gate.mjs`: capture `kb dox lint --json` through a temp file, because `kb` exits before a >64 KB piped report flushes and the step-4.4 gate failed with "could not parse" (also on origin/develop). Regression test in `scripts/__tests__/dox-byte-gate.test.mjs`. Ridden along on user approval so the ship gate can pass.
+
 ## 2. Collapse the client replay buffer at message end
 
 Blocked by: 1
