@@ -2,133 +2,139 @@
   "schemaVersion": 1,
   "groups": [
     {
+      "id": "ticketing",
+      "name": "Ticketing",
+      "color": "#22c55e",
+      "order": 0
+    },
+    {
+      "id": "decouple",
+      "name": "Decouple",
+      "color": "#3b82f6",
+      "order": 1
+    },
+    {
       "id": "performance-optimizations",
       "name": "Performance Optimizations",
       "color": "#06b6d4",
-      "order": 0
+      "order": 2
     },
     {
       "id": "queue",
       "name": "Queue",
       "color": "#ef4444",
-      "order": 1
+      "order": 3
     },
     {
       "id": "next-phase",
       "name": "Next phase",
       "color": "#3b82f6",
-      "order": 2
+      "order": 4
     },
     {
       "id": "electrun-execution",
       "name": "Electrun execution",
       "color": "#a855f7",
-      "order": 3
+      "order": 5
     },
     {
       "id": "separate-functions-to-plugins",
       "name": "Separate functions to plugins",
       "color": "#ef4444",
-      "order": 4
-    },
-    {
-      "id": "ticketing",
-      "name": "Ticketing",
-      "color": "#22c55e",
-      "order": 5
+      "order": 6
     },
     {
       "id": "ticketing-two-way-sync",
       "name": "Ticketing — two-way sync",
       "color": "#14b8a6",
-      "order": 6
+      "order": 7
     },
     {
       "id": "ui",
       "name": "Current",
       "color": "#22c55e",
-      "order": 7
+      "order": 8
     },
     {
       "id": "future",
       "name": "Future",
       "color": "#f97316",
-      "order": 8
+      "order": 9
     },
     {
       "id": "artcraft-craft-apps",
       "name": "ArtCraft Craft Apps",
-      "order": 9
+      "order": 10
     },
     {
       "id": "project-workflows",
       "name": "Project Workflows",
       "color": "#14b8a6",
-      "order": 10
+      "order": 11
     },
     {
       "id": "vault",
       "name": "Vault",
       "color": "#f97316",
-      "order": 11
+      "order": 12
     },
     {
       "id": "copilot-assistant",
       "name": "Copilot / Assistant",
-      "order": 12
+      "order": 13
     },
     {
       "id": "customer-web-chat",
       "name": "Customer Web Chat",
-      "order": 13
+      "order": 14
     },
     {
       "id": "ui-extensions",
       "name": "UI Extensions",
       "color": "#eab308",
-      "order": 14
+      "order": 15
     },
     {
       "id": "discord-gateway",
       "name": "Discord Gateway",
       "color": "#5865f2",
-      "order": 15
+      "order": 16
     },
     {
       "id": "digital-singn",
       "name": "Digital Sign",
       "color": "#3b82f6",
-      "order": 16
+      "order": 17
     },
     {
       "id": "connectors-oauth",
       "name": "Connectors & OAuth",
       "color": "#f59e0b",
-      "order": 17
+      "order": 18
     },
     {
       "id": "session-insight",
       "name": "Session Insight & Time-travel",
       "color": "#8b5cf6",
-      "order": 18
+      "order": 19
     },
     {
       "id": "onboarding-docs",
       "name": "Onboarding & Docs",
       "color": "#10b981",
-      "order": 19
+      "order": 20
     },
     {
       "id": "media-video",
       "name": "Media / Video",
       "color": "#ec4899",
-      "order": 20
+      "order": 21
     },
     {
       "id": "runtime-shell",
       "name": "Runtime & Shell",
       "color": "#64748b",
-      "order": 21
+      "order": 22
     }
   ],
   "assignments": {
@@ -474,15 +480,37 @@
     "add-ticket-common-format-two-way-sync": "ticketing-two-way-sync",
     "add-ticket-handling-tool-two-way-sync": "ticketing-two-way-sync",
     "ticket-handler-cli-two-way-sync": "ticketing-two-way-sync",
-    "add-ticket-boardui-two-way-sync": "ticketing-two-way-sync"
+    "add-ticket-boardui-two-way-sync": "ticketing-two-way-sync",
+    "batch-google-product-changes": "queue",
+    "ship-google-builtin-app": "queue",
+    "desktop-tape-replayer": "next-phase",
+    "add-cua-driver-backend": "next-phase",
+    "add-google-drive-picker": "queue",
+    "add-electron-local-agent-browser": "queue",
+    "burn-down-knip-dead-code-debt": "queue",
+    "add-client-environment-detection": "queue",
+    "add-desktop-intent-router": "next-phase",
+    "plugin-declared-route-tiers": "decouple",
+    "decouple-roles-plugin-bridge-wiring": "decouple",
+    "decouple-kb-plugin-core-hooks": "decouple",
+    "decouple-browser-plugin-protocol": "decouple",
+    "decouple-automation-plugin-core-hooks": "decouple",
+    "bound-client-session-memory": "queue"
   },
   "changeOrder": {
     "queue": [
-      "add-platform-scoped-plugin-requirements",
-      "add-plugin-capability-routes",
-      "dashboard-grant-pipeline-trust"
+      "bound-client-session-memory",
+      "add-client-environment-detection",
+      "burn-down-knip-dead-code-debt",
+      "add-electron-local-agent-browser",
+      "add-google-drive-picker",
+      "batch-google-product-changes",
+      "ship-google-builtin-app"
     ],
     "next-phase": [
+      "desktop-tape-replayer",
+      "add-cua-driver-backend",
+      "add-desktop-intent-router",
       "add-bag-mode-plugin",
       "add-gemini-connected-app"
     ],
@@ -498,6 +526,13 @@
       "add-ticket-handling-tool-two-way-sync",
       "ticket-handler-cli-two-way-sync",
       "add-ticket-boardui-two-way-sync"
+    ],
+    "decouple": [
+      "decouple-kb-plugin-core-hooks",
+      "decouple-browser-plugin-protocol",
+      "decouple-roles-plugin-bridge-wiring",
+      "decouple-automation-plugin-core-hooks",
+      "plugin-declared-route-tiers"
     ]
   }
 }
