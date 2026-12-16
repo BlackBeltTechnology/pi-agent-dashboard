@@ -150,6 +150,9 @@ export class LeaseClient {
   private async googleRefusal(error: string, account: string, op: Op): Promise<GmailToolError> {
     const code = /^([a-z_]{1,64}): /.exec(error)?.[1];
     if (!code || !NEEDS_ACCOUNTS.has(code)) {
+      // Google rejected the built-in client: Gmail's `no_client` code with Google Connect's own message
+      // (organisation sign-in). See change: ship-google-builtin-app.
+      if (code === "client_rejected") return new GmailToolError("no_client", `no_client: ${error.slice("client_rejected: ".length)}`);
       return code === "default_client_unavailable" || code === "no_client"
         ? new GmailToolError("no_client", "no_client: the Gmail OAuth client is not configured")
         : laneError(error);

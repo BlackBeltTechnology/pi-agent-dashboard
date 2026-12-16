@@ -9,6 +9,7 @@
  */
 import { SafeLink, SettingsNotice, SettingsStatusPill, SettingsTable, useT, useUiPrimitive } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { useId, useState } from "react";
+import { PICKER_SHIPPED } from "../shared/default-clients.js";
 import { Disclosure } from "./Disclosure.js";
 import { type Draft, editDraft, effective, hasRaise } from "./draft.js";
 import { levelChoices, lowestLevel, PRODUCT_NAME, PRODUCT_WHAT, PRODUCTS, type Product, productNames } from "./products.js";
@@ -322,11 +323,17 @@ export function AccountCard({ acct, state, onChange, draft, onDraft, onReauth, o
         )}
         {builtin && (
           <p id={driveId} className={`${muted} m-0`} data-testid="google-drive-note">
-            {t(
-              "driveNote",
-              { reason: ownReason },
-              `Drive "Files I pick or create": the agent sees only files you pick for it or files it created, not your other Drive files. Reading all files ${ownReason}.`,
-            )}
+            {PICKER_SHIPPED
+              ? t(
+                  "driveNote",
+                  { reason: ownReason },
+                  `Drive "Files I pick or create": the agent sees only files you pick for it or files it created, not your other Drive files. Reading all files ${ownReason}.`,
+                )
+              : t(
+                  "driveNoteNoPicker",
+                  { reason: ownReason },
+                  `Drive "Files the agent creates": the agent sees only files it created, not your other Drive files. Picking files for it comes in a later version. Reading all files ${ownReason}.`,
+                )}
           </p>
         )}
         {acct.client === "builtin-remote" && (

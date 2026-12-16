@@ -11,7 +11,7 @@ const REQUEST_ERROR_EN: Record<string, string> = {
   reqInvalidEmail: "Enter a full work email address, for example you@example.com.",
   reqOwnClientRequired: "Reading all Drive files needs your organisation's own sign-in.",
   reqRestrictedRemote: "Gmail is not available from another computer: open the dashboard on its own computer, or use organisation sign-in.",
-  reqDisclosureRequired: "Accept the data-use notice on the dashboard's own computer first.",
+  reqDisclosureRequired: "Accept the data-use notice to continue.",
   reqDashboardAddress: "The dashboard's public address is unknown, so Google cannot return here. Set the dashboard's public URL, or use the dashboard's own computer.",
   reqRemoteOrigin: "This dashboard's address cannot be used by the pi-dashboard.dev return page (it needs https). Use organisation sign-in instead.",
   reqConsentInProgress: "A Google sign-in for this account is already open. Finish or cancel it first.",

@@ -342,7 +342,7 @@ describe("B51 / B56 / B57 / B59 / B60 — the disclosure gate over HTTP", () => 
     expect(await h.store.getDisclosure()).toBeUndefined();
     expect((await connectBuiltin(app)).statusCode).toBe(409); // not yet accepted
     expect((await app.inject({ method: "PUT", url: `${P}/disclosure` })).statusCode).toBe(200);
-    expect(await h.store.getDisclosure()).toEqual({ version: DISCLOSURE_VERSION, acceptedAt: Date.parse("2026-03-01T12:00:00Z") });
+    expect(await h.store.getDisclosure()).toEqual({ version: DISCLOSURE_VERSION, acceptedAt: Date.parse("2026-03-01T12:00:00Z"), browser: "local" });
     const started = h.started.length;
     expect((await connectBuiltin(app)).statusCode).toBe(200);
     expect(h.started.length).toBe(started + 1);
@@ -417,8 +417,9 @@ describe("B51 / B56 / B57 / B59 / B60 — the disclosure gate over HTTP", () => 
     expect((await app.inject({ method: "POST", url: `${P}/accounts`, payload: { products: { calendar: "read" }, client: "own:bb" } })).statusCode).toBe(200);
   });
 
-  it("B60: PUT /disclosure from a non-hub-local caller → 403 origin_denied, nothing recorded; an unauthenticated caller is stopped by the guard", async () => {
-    const { h, app } = await setup();
+  it("B60: PUT /disclosure from a non-hub-local caller with no remote built-in app → 403 origin_denied, nothing recorded; an unauthenticated caller is stopped by the guard", async () => {
+    // A remote browser the built-in app IS available to may accept (ship-google-builtin-app D4, routes.test #E11).
+    const { h, app } = await setup({ builtIn: { local: LOCAL, remote: null } });
     const remote = await app.inject({ method: "PUT", url: `${P}/disclosure`, headers: FWD });
     expect(remote.statusCode).toBe(403);
     expect(remote.json()).toEqual({ error: "origin_denied" });

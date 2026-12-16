@@ -35,8 +35,19 @@ export interface ClientSummary {
 
 export interface GoogleState {
   browser: "local" | "remote";
-  /** `clientId` is the built-in app's public Google client id (shown for a Workspace block). */
-  builtin: { available: true; ref: "builtin" | "builtin-remote"; clientId?: string } | { available: false };
+  /**
+   * `clientId` is the built-in app's public Google client id (shown for a Workspace block); `clientIds` has the id of
+   * each available built-in path; `switchTo` = a local browser may switch to the return page (ship-google-builtin-app D5).
+   */
+  builtin:
+    | {
+        available: true;
+        ref: "builtin" | "builtin-remote";
+        clientId?: string;
+        clientIds?: Partial<Record<"builtin" | "builtin-remote", string>>;
+        switchTo?: "builtin-remote";
+      }
+    | { available: false };
   clients: ClientSummary[];
   accounts: AccountSummary[];
   autoSetup?: AutoSetupState;

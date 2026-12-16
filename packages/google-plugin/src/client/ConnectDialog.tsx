@@ -24,6 +24,8 @@ import { api, btn, muted, primaryBtn, selectCls } from "./ui.js";
 const PRIVACY_URL = "https://pi-dashboard.dev/privacy.html";
 const DEFAULT_PICKED: Product[] = ["gmail", "calendar", "drive"];
 const REPORT_CODES = ["org_internal", "access_denied", "admin_policy_enforced", "other"] as const;
+/** Report option for built-in sign-ins only: Google refuses a rejected client on its own page (ship-google-builtin-app D6). */
+const CLIENT_REJECTED = "client_rejected";
 /** Codes that mean "your Google admin / organisation blocks this app": offer organisation sign-in. */
 const WORKSPACE_BLOCKS = new Set(["admin_policy_enforced", "org_internal"]);
 
@@ -134,8 +136,10 @@ export function ConnectDialog({ intent, state, audience = null, onClose, onRefre
   const [startError, setStartError] = useState<string | null>(null);
   const [consumed, setConsumed] = useState(false);
 
-  // The client this dialog signs in with: the account's, the chosen one, or the only possible one.
-  const effectiveClient: string = account ? account.client : showSignInWith ? clientChoice : (builtinRef ?? "");
+  // The client this dialog signs in with: the account's, the chosen one, or the only possible one. A local browser
+  // that switched to the return page carries `builtin-remote` in `clientChoice` (ship-google-builtin-app D5).
+  const switchedToReturn = !account && builtinRef === "builtin" && clientChoice === "builtin-remote";
+  const effectiveClient: string = account ? account.client : showSignInWith || switchedToReturn ? clientChoice : (builtinRef ?? "");
   const isBuiltin = effectiveClient === "builtin" || effectiveClient === "builtin-remote";
   const remoteLine = effectiveClient === "builtin-remote";
   const gmailBlocked = !locked && effectiveClient === "builtin-remote";
@@ -156,7 +160,7 @@ export function ConnectDialog({ intent, state, audience = null, onClose, onRefre
       }
       if (intent.kind === "reauth") return api<Started>(`/accounts/${encodeURIComponent(intent.account.sub)}/reauth`, { method: "POST" });
       const products = Object.fromEntries(picks.map((p) => [p, { level: lowestLevel(p) }]));
-      const client = override?.client ?? (showSignInWith ? clientChoice : undefined);
+      const client = override?.client ?? (showSignInWith || switchedToReturn ? clientChoice : undefined);
       const email = normalizeEmail(workEmail);
       return api<Started>("/accounts", {
         method: "POST",
@@ -164,7 +168,7 @@ export function ConnectDialog({ intent, state, audience = null, onClose, onRefre
       });
     },
     // biome-ignore lint/correctness/useExhaustiveDependencies: `picks` derives from the listed inputs
-    [intent, picked, clientChoice, workEmail, showSignInWith, gmailBlocked],
+    [intent, picked, clientChoice, workEmail, showSignInWith, gmailBlocked, switchedToReturn],
   );
 
   const finish = useCallback(
@@ -274,12 +278,14 @@ export function ConnectDialog({ intent, state, audience = null, onClose, onRefre
     setStage({ s: "error", code, client: stage.client, retry: intent.kind === "new" ? "choose" : "restart" });
   };
 
+  // Back to the product choice on the other built-in path (ship-google-builtin-app D5): Continue then starts the
+  // sign-in with the picks and disclosure of that path, never a stale closure's.
   const switchPath = () => {
     if (stage.s !== "waiting") return;
     void oauthFlowClient.cancel(stage.flowId).catch(() => {});
-    const next = stage.client === "builtin" ? "builtin-remote" : "builtin";
-    setClientChoice(next);
-    void run({ client: next });
+    setClientChoice(stage.client === "builtin" ? "builtin-remote" : "builtin");
+    setStartError(null);
+    setStage({ s: "choose" });
   };
 
   const sendInput = async (id: string, value: string) => {
@@ -348,7 +354,12 @@ export function ConnectDialog({ intent, state, audience = null, onClose, onRefre
   );
 
   const workspaceBlock = (code: string, client: ClientRef | undefined) => {
-    const clientId = client && client.startsWith("own:") ? state.clients.find((c) => c.ref === client)?.clientId : state.builtin.available ? state.builtin.clientId : undefined;
+    const clientId =
+      client && client.startsWith("own:")
+        ? state.clients.find((c) => c.ref === client)?.clientId
+        : state.builtin.available
+          ? ((client === "builtin" || client === "builtin-remote" ? state.builtin.clientIds?.[client] : undefined) ?? state.builtin.clientId)
+          : undefined;
     const domain = emailDomain(emailKnown);
     return (
       <SettingsNotice
@@ -388,11 +399,16 @@ export function ConnectDialog({ intent, state, audience = null, onClose, onRefre
             : t("connectIntro", undefined, "You'll pick the account on Google's page. What may the agent use?")}
         </p>
         {products}
-        {gmailBlocked && (
-          <p id={`${ids}-gmail-off`} className={`${muted} m-0`} data-testid="google-gmail-unavailable">
-            {t("gmailRemoteReason", undefined, "Gmail isn't available from this computer: open the dashboard on its own computer, or use organisation sign-in.")}
-          </p>
-        )}
+        {gmailBlocked &&
+          (switchedToReturn ? (
+            <p id={`${ids}-gmail-off`} className={`${muted} m-0`} data-testid="google-gmail-later">
+              {t("gmailLaterReturn", undefined, "An account connected through the return page can't add Gmail later.")}
+            </p>
+          ) : (
+            <p id={`${ids}-gmail-off`} className={`${muted} m-0`} data-testid="google-gmail-unavailable">
+              {t("gmailRemoteReason", undefined, "Gmail isn't available from this computer: open the dashboard on its own computer, or use organisation sign-in.")}
+            </p>
+          ))}
         {!locked && <p className={`${muted} m-0`}>{t("readOnlyStart", undefined, "Read-only to start. Allow changes later on the account card.")}</p>}
         {showSignInWith && (
           <div className="flex flex-col gap-2">
@@ -403,6 +419,7 @@ export function ConnectDialog({ intent, state, audience = null, onClose, onRefre
               <select id={`${ids}-with`} data-testid="google-signin-with" className={selectCls} value={clientChoice} onChange={(e) => setClientChoice(e.target.value)}>
                 {!builtinRef && <option value="">{t("chooseClient", undefined, "Choose…")}</option>}
                 {builtinRef && <option value={builtinRef}>{t("builtinOption", undefined, "pi-dashboard.dev (personal and most accounts)")}</option>}
+                {switchedToReturn && <option value="builtin-remote">{t("builtinReturnOption", undefined, "pi-dashboard.dev return page (no Gmail)")}</option>}
                 {state.clients.map((c) => (
                   <option key={c.id} value={c.ref}>
                     {t("orgOption", { label: optionLabel(c) }, `${optionLabel(c)} organisation`)}
@@ -471,7 +488,11 @@ export function ConnectDialog({ intent, state, audience = null, onClose, onRefre
     );
   } else if (stage.s === "waiting") {
     const waitingRemote = stage.client === "builtin-remote";
-    const canSwitch = intent.kind === "new" && (stage.client === "builtin" || stage.client === "builtin-remote") && state.browser === "local";
+    // To the return page only when the server says it works and a picked product is allowed there; back to this
+    // computer's sign-in always (ship-google-builtin-app D5).
+    const toReturn = stage.client === "builtin" && state.builtin.available && state.builtin.switchTo === "builtin-remote" && picked.some((p) => p !== "gmail");
+    const canSwitch = intent.kind === "new" && state.browser === "local" && (toReturn || stage.client === "builtin-remote");
+    const builtinWait = stage.client === "builtin" || stage.client === "builtin-remote";
     body = (
       <>
         <p className="m-0" data-testid="google-waiting" role="status">
@@ -510,6 +531,11 @@ export function ConnectDialog({ intent, state, audience = null, onClose, onRefre
                   {c === "other" ? t("reportOther", undefined, "Another error") : c}
                 </button>
               ))}
+              {builtinWait && (
+                <button type="button" className={btn} data-testid={`google-report-${CLIENT_REJECTED}`} onClick={() => report(CLIENT_REJECTED)}>
+                  {t("reportClientRejected", undefined, "Google says this app is disabled or unknown")}
+                </button>
+              )}
             </div>
           </div>
           {canSwitch && (
@@ -548,14 +574,28 @@ export function ConnectDialog({ intent, state, audience = null, onClose, onRefre
       </button>
     );
   } else if (stage.s === "error") {
-    const block = WORKSPACE_BLOCKS.has(stage.code);
+    const rejected = stage.code === CLIENT_REJECTED;
+    const block = rejected || WORKSPACE_BLOCKS.has(stage.code);
     const narrower = stage.code === "scope_missing" && account;
     const narrowerText = t(
       "narrowerNotice",
       { email: account?.email ?? "" },
       `Nothing was changed for ${account?.email ?? ""}. On Google's page something the agent already uses was unticked, so the new access stays off. Try again and tick every box.`,
     );
-    body = block ? (
+    body = rejected ? (
+      <SettingsNotice
+        tone="error"
+        role="alert"
+        testId="google-client-rejected"
+        actions={
+          <button type="button" className={btn} data-testid="google-setup-org" onClick={() => { onClose(); onSetupOrg(emailDomain(emailKnown)); }}>
+            {t("setupOrg", undefined, "Set up organisation sign-in")}
+          </button>
+        }
+      >
+        {errorText(t, stage.code)}
+      </SettingsNotice>
+    ) : block ? (
       workspaceBlock(stage.code, stage.client)
     ) : (
       <SettingsNotice tone="warning" role="alert" testId="google-connect-error">

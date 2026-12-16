@@ -10,10 +10,10 @@ import type { PluginNetworkGuard } from "@blackbelt-technology/dashboard-plugin-
 import rateLimit from "@fastify/rate-limit";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { validateClientJson } from "../shared/client-json.js";
-import { DISCLOSURE_VERSION } from "../shared/default-clients.js";
+import { DISCLOSURE_VERSION, PICKER_SHIPPED } from "../shared/default-clients.js";
 import { CATALOGUE } from "../shared/products.js";
 import { projectMismatch } from "../shared/setup.js";
-import { availability, type Browser, type ClientDeps } from "./clients.js";
+import { availability, type Browser, builtinFor, type ClientDeps } from "./clients.js";
 import type { ConnectService } from "./connect.js";
 import { OAUTH_CALLBACK_PATH } from "./google-oauth.js";
 import { isLocal } from "./local-request.js";
@@ -84,7 +84,7 @@ function mountState(scope: Scope, deps: GoogleRouteDeps, guarded: Guarded, setup
   scope.get(`${PREFIX}/state`, guarded, async (request) => {
     const base = deps.dashboardBase();
     return {
-      ...(await availability(clients, browserOf(request))),
+      ...(await availability(clients, browserOf(request), base)),
       accounts: (await store.list()).map(summarize),
       autoSetup: await autoSetupState(request, setup),
       disclosure: { version: DISCLOSURE_VERSION, accepted: await connect.disclosureAccepted() },
@@ -93,10 +93,16 @@ function mountState(scope: Scope, deps: GoogleRouteDeps, guarded: Guarded, setup
     };
   });
 
-  // Body-less: the server records ITS current version. Hub-local only (a remote tab cannot accept for the host).
+  // Body-less: the server records ITS current version. A local browser, or a remote one the built-in app is
+  // available to (ship-google-builtin-app D4); anyone else gets `origin_denied`.
   scope.put(`${PREFIX}/disclosure`, guarded, async (request, reply) => {
-    if (!isLocal(request)) return reply.code(403).send({ error: "origin_denied" });
-    await connect.acceptDisclosure();
+    const browser = browserOf(request);
+    if (browser === "remote" && !builtinFor(clients, "remote")) return reply.code(403).send({ error: "origin_denied" });
+    try {
+      await connect.acceptDisclosure(browser);
+    } catch (err) {
+      return sendStoreError(reply, err);
+    }
     return { ok: true, version: DISCLOSURE_VERSION };
   });
 }
@@ -198,9 +204,10 @@ function mountAccounts(scope: Scope, deps: GoogleRouteDeps, guarded: Guarded): v
     respond(reply, await connect.disconnect(request.params.sub, { revoke: request.query.revoke === "true" || request.query.revoke === "1" })),
   );
 
-  // Picker token (Drive Picker in the built-in LOCAL mode, design D9): local browser + built-in account only.
+  // Picker token (Drive Picker in the built-in LOCAL mode, design D9): local browser + built-in account only,
+  // and only in a version that ships the picker (`PICKER_SHIPPED`, ship-google-builtin-app D7).
   scope.post(`${PREFIX}/picker-token`, guarded, async (request, reply) => {
-    if (!isLocal(request) || !deps.leaseToken) return reply.code(403).send({ error: "picker_unavailable" });
+    if (!PICKER_SHIPPED || !isLocal(request) || !deps.leaseToken) return reply.code(403).send({ error: "picker_unavailable" });
     const account = (request.body as { account?: unknown } | null)?.account;
     if (typeof account !== "string" || !account) return reply.code(400).send({ error: "bad_request" });
     try {

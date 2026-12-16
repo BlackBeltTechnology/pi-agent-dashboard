@@ -173,10 +173,10 @@ export class ConnectService {
     return !!d && d.version >= DISCLOSURE_VERSION;
   }
 
-  /** Body-less accept: the server records ITS current version. */
-  async acceptDisclosure(): Promise<void> {
-    await this.deps.store.acceptDisclosure(DISCLOSURE_VERSION, this.deps.now?.());
-    this.deps.logger.info("[google] disclosure accepted");
+  /** Body-less accept: the server records ITS current version and where it was accepted. */
+  async acceptDisclosure(browser: Browser = "local"): Promise<void> {
+    await this.deps.store.acceptDisclosure(DISCLOSURE_VERSION, this.deps.now?.(), browser);
+    this.deps.logger.info(`[google] disclosure accepted version=${DISCLOSURE_VERSION} browser=${browser}`);
   }
 
   // ── connect a NEW account ─────────────────────────────────────────────────

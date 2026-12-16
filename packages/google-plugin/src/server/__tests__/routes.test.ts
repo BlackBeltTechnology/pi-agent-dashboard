@@ -4,11 +4,20 @@
  */
 import Fastify from "fastify";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { account, makeHarness, OWN_BB, OWN_SEMMI, ownClient } from "../../__tests__/fakes.js";
+import { account, LOCAL, makeHarness, OWN_BB, OWN_SEMMI, ownClient, REMOTE } from "../../__tests__/fakes.js";
 import { DISCLOSURE_VERSION } from "../../shared/default-clients.js";
 import { SCOPE } from "../../shared/products.js";
 import { mountGoogleRoutes } from "../routes.js";
 import { acctKey, clientKey } from "../store.js";
+
+// `PICKER_SHIPPED` (ship-google-builtin-app D7): the picker-token cases run with the switch ON; #E16 turns it off.
+const picker = vi.hoisted(() => ({ shipped: true }));
+vi.mock("../../shared/default-clients.js", async (orig) => ({
+  ...(await orig<typeof import("../../shared/default-clients.js")>()),
+  get PICKER_SHIPPED() {
+    return picker.shipped;
+  },
+}));
 
 const apps: Array<ReturnType<typeof Fastify>> = [];
 afterEach(async () => {
@@ -65,8 +74,8 @@ describe("GET /state", () => {
 });
 
 describe("PUT /disclosure (B8)", () => {
-  it("body-less; records the server's version; hub-local only", async () => {
-    const { app, h } = await setup();
+  it("body-less; records the server's version; a remote browser without a remote built-in app is refused", async () => {
+    const { app, h } = await setup({ builtIn: { local: LOCAL, remote: null } });
     const denied = await app.inject({ method: "PUT", url: `${P}/disclosure`, headers: REMOTE_HDR });
     expect(denied.statusCode).toBe(403);
     expect(denied.json()).toEqual({ error: "origin_denied" });
@@ -74,6 +83,41 @@ describe("PUT /disclosure (B8)", () => {
     const ok = await app.inject({ method: "PUT", url: `${P}/disclosure` });
     expect(ok.json()).toEqual({ ok: true, version: DISCLOSURE_VERSION });
     expect(await h.store.getDisclosure()).toMatchObject({ version: DISCLOSURE_VERSION });
+  });
+
+  // #E11 (ship-google-builtin-app D4): browser × remote client × PI_GOOGLE_REMOTE_RETURN.
+  it.each([
+    ["local", null, true, 200],
+    ["local", null, false, 200],
+    ["local", "set", true, 200],
+    ["local", "set", false, 200],
+    ["remote", null, true, 403],
+    ["remote", null, false, 403],
+    ["remote", "set", true, 200],
+    ["remote", "set", false, 403],
+  ] as const)("#E11 %s browser, remote client %s, remote return %s → %i", async (browser, remote, remoteReturn, status) => {
+    const { app, h } = await setup({ builtIn: { local: LOCAL, remote: remote ? REMOTE : null }, switches: { remoteReturn } });
+    const res = await app.inject({ method: "PUT", url: `${P}/disclosure`, ...(browser === "remote" ? { headers: REMOTE_HDR } : {}) });
+    expect(res.statusCode).toBe(status);
+    if (status === 403) {
+      expect(res.json()).toEqual({ error: "origin_denied" });
+      expect(await h.store.getDisclosure()).toBeUndefined();
+      return;
+    }
+    expect(await h.store.getDisclosure()).toMatchObject({ version: DISCLOSURE_VERSION, browser });
+    expect(h.logger.lines).toContain(`[google] disclosure accepted version=${DISCLOSURE_VERSION} browser=${browser}`);
+  });
+
+  it("#E12 a legacy acceptance without `browser` still counts as accepted", async () => {
+    const { app } = await setup({ initial: { disclosure: { version: DISCLOSURE_VERSION, acceptedAt: 5 } as never } });
+    expect((await app.inject({ method: "GET", url: `${P}/state` })).json().disclosure).toEqual({ version: DISCLOSURE_VERSION, accepted: true });
+  });
+
+  it("#E13 a full store answers 409 too_many_keys, not 500", async () => {
+    const { app } = await setup({ maxKeys: 0 });
+    const res = await app.inject({ method: "PUT", url: `${P}/disclosure` });
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toMatchObject({ error: "too_many_keys" });
   });
 });
 
@@ -233,5 +277,18 @@ describe("POST /picker-token (D9)", () => {
     expect((await post({})).statusCode).toBe(400);
     expect((await post({ account: "ghost@x.com" })).statusCode).toBe(404);
     expect(leaseToken).not.toHaveBeenCalled();
+  });
+  it("#E16 no picker shipped: a local browser with a built-in Drive account gets 403 picker_unavailable, nothing leased", async () => {
+    picker.shipped = false;
+    try {
+      const leaseToken = lease();
+      const { app } = await setup({ initial: seeded }, true, leaseToken);
+      const r = await app.inject({ method: "POST", url: `${P}/picker-token`, payload: { account: "a@x.com" } });
+      expect(r.statusCode).toBe(403);
+      expect(r.json()).toEqual({ error: "picker_unavailable" });
+      expect(leaseToken).not.toHaveBeenCalled();
+    } finally {
+      picker.shipped = true;
+    }
   });
 });

@@ -90,6 +90,8 @@ interface ToolSpec<P, S = undefined> {
   write?: true;
   /** Pure validation; throws `invalidParams`. Runs before any lane or HTTP call. */
   parse(params: Record<string, unknown>): P;
+  /** Throws when the tool is not available in this version; runs before the lease is opened (no lane call). */
+  available?(): void;
   /** Writes only. Read-only lookups before the dialog (no write request); may end the call with `new Skip(...)`. */
   prepare?(p: P, call: Call): Promise<S | Skip>;
   /** Writes only. Dialog lines (`Account:` is added); each product-specific field, bounded via `preview.ts`. */
@@ -282,6 +284,7 @@ export function createRuntime(deps: RuntimeDeps = {}): Runtime {
               const p = params ?? {};
               const ref = await requireAccountArg(p);
               const args = spec.parse(p);
+              spec.available?.();
               const acct = await resolve(ref);
               gate(product, spec.level, acct);
               if (!spec.write) return finish(await spec.run(args, await openCall(product, spec.level, acct, ctx, signal), undefined as S), acct.email, true);

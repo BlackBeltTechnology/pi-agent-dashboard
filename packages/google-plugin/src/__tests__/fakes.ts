@@ -97,7 +97,8 @@ function validClaims(over: Record<string, unknown> = {}): Record<string, unknown
 export interface FakeTokenOptions {
   code?: () => Record<string, unknown> | { status: number; body: Record<string, unknown> } | Promise<Record<string, unknown> | { status: number; body: Record<string, unknown> }>;
   /** Receives the request body (`refresh_token`, `client_id` …) so a test can answer per account. */
-  refresh?: (body: URLSearchParams) => Record<string, unknown> | { status: number; body: Record<string, unknown> } | Promise<unknown>;
+  /** An error answer may carry response `headers` (e.g. `www-authenticate`). */
+  refresh?: (body: URLSearchParams) => Record<string, unknown> | { status: number; body: Record<string, unknown>; headers?: Record<string, string> } | Promise<unknown>;
   revoke?: () => number | Promise<number>;
 }
 
@@ -124,8 +125,8 @@ export function fakeGoogleFetch(opts: FakeTokenOptions) {
   const revokes: string[] = [];
   /** Every URL requested through this fetch, answered or not (the outbound-HTTP recorder, test-plan B14). */
   const urls: string[] = [];
-  const json = (status: number, body: unknown) =>
-    new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+  const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
+    new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...headers } });
   const revoke = async (body: URLSearchParams) => {
     revokes.push(body.get("token") ?? "");
     return new Response("", { status: opts.revoke ? await opts.revoke() : 200 });
@@ -135,7 +136,7 @@ export function fakeGoogleFetch(opts: FakeTokenOptions) {
     calls.push({ grant, body, signal });
     const handler = grant === "refresh_token" ? opts.refresh : opts.code;
     const out = (await abortable((handler as ((b: URLSearchParams) => unknown) | undefined)?.(body), signal)) as Record<string, unknown> | undefined;
-    if (out && typeof out.status === "number" && out.body) return json(out.status as number, out.body);
+    if (out && typeof out.status === "number" && out.body) return json(out.status as number, out.body, (out.headers as Record<string, string> | undefined) ?? {});
     return json(200, out ?? {});
   };
   const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {

@@ -5,6 +5,7 @@
  */
 import type { ClientType } from "../shared/client-json.js";
 import type { BuiltInClient, BuiltInClients, Switches } from "../shared/default-clients.js";
+import { allowedReturnOrigin } from "../shared/return-origin.js";
 import { isEmail, normalizeEmail } from "../shared/setup.js";
 import type { ClientRef, ClientSummary, GoogleStore, OwnClient } from "./store.js";
 
@@ -110,12 +111,32 @@ export async function clientForGrant(
   return { ok: true, client: fromOwn(own) };
 }
 
-/** What the dialog needs per browser: is the built-in app offered (+ its public client id, shown for a Workspace block), and which own clients exist. */
-export async function availability(deps: ClientDeps, browser: Browser) {
+/** A dashboard base the return page can really continue to: an allowed return origin that is not loopback. */
+function publicBase(base: string | undefined): boolean {
+  if (!base || !allowedReturnOrigin(base)) return false;
+  const host = new URL(base).hostname;
+  return host !== "localhost" && host !== "[::1]" && !/^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host);
+}
+
+/**
+ * What the dialog needs per browser: is the built-in app offered (+ the public client id of each available built-in
+ * path, shown for a Workspace block), may a local browser switch to the return page (`switchTo`: remote client
+ * shipped, remote return on, public dashboard `base` — ship-google-builtin-app D5), and which own clients exist.
+ */
+export async function availability(deps: ClientDeps, browser: Browser, base?: string) {
   const b = builtinFor(deps, browser);
+  const remote = browser === "local" && b && publicBase(base) ? builtinFor(deps, "remote") : null;
   return {
     browser,
-    builtin: b ? { ref: b.ref, available: true as const, clientId: b.clientId } : { available: false as const },
+    builtin: b
+      ? {
+          ref: b.ref,
+          available: true as const,
+          clientId: b.clientId,
+          clientIds: { [b.ref]: b.clientId, ...(remote ? { [remote.ref]: remote.clientId } : {}) } as Partial<Record<"builtin" | "builtin-remote", string>>,
+          ...(remote ? { switchTo: "builtin-remote" as const } : {}),
+        }
+      : { available: false as const },
     clients: await deps.store.summarizeClients(),
   };
 }
