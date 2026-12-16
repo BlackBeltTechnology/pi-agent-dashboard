@@ -37,7 +37,7 @@ Files in this directory. One row per source file.
 | `team-view-states.test.tsx` | S38: loading (`aria-busy`), no team, not found, error ± cache, empty sections. See change: add-agent-teams-ui. |
 | `team-view-tabs.test.tsx` | S36: APG tablist keys, wrap, roving tabindex, panel wiring. See change: add-agent-teams-ui. |
 | `team-view-testids.test.tsx` | S121: change-5 `data-testid` contract, independent of language. See change: add-agent-teams-ui. |
-| `teams-feeder.test.tsx` | Feeder (S48, S57, S31/S50 wiring): StrictMode single GET, reset ≠ state change, frames, reconnect, teammate view subscribes to the lead's frames from the lookup `leadSessionId`. See change: add-agent-teams-ui. |
+| `teams-feeder.test.tsx` | Feeder (S48, S57, S31/S50 wiring): StrictMode single GET, reset ≠ state change, frames, reconnect, teammate view subscribes to the lead's frames from the lookup `leadSessionId`; F1 a same-length collapsed publish still ingests the new frame once. See change: add-agent-teams-ui, bound-client-session-memory. |
 | `teams-store.replay.test.tsx` | S50: 7 200 replayed frames + flapping socket ≤ 1 GET, no re-render storm. See change: add-agent-teams-ui. |
 | `teams-store.test.ts` | S31–S34, S39, S47, S54, S58, S75, S81, S107, S108 + 404 + lifecycle + control POST timeout. Fake timers, scripted fetch. See change: add-agent-teams-ui. |
 | `tool-renderers.test.tsx` | S10, S60: 11 tools × details classes never blank, error sentences / verbatim unknown code, 50-task list, inert text, single encoded link. See change: add-agent-teams-ui. |
