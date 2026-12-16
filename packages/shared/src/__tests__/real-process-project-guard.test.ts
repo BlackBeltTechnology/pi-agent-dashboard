@@ -361,7 +361,7 @@ describe("server budget files and the real-process guard (E32)", () => {
  * is not a real-process finding. A future widening of the walk must be a deliberate change.
  */
 describe("real-process guard scope: non-server budget files (L-27)", () => {
-  const DECK3D_BUDGET = path.join(REPO_ROOT, "packages", "deck3d", "src", "render", "__tests__", "p1-build-budget.budget.test.ts");
+  const DECK3D_BUDGET = path.join(REPO_ROOT, "packages", "deck3d", "src", "render", "__tests__", "p1-build-budget.gpu.test.ts");
 
   it("a deck3d budget file that value-imports spawnSync matches the predicate, has no opt-out and is outside the walk", () => {
     const src = fs.readFileSync(DECK3D_BUDGET, "utf-8");
