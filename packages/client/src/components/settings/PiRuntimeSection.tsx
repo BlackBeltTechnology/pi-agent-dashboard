@@ -125,6 +125,20 @@ export function PiRuntimeSection() {
 		}
 	}, [data, moduleChanged, moduleKey, rowByKey, spawnChanged, spawnKey]);
 
+	/**
+	 * A list response is applied only when no Save landed since it was
+	 * requested; otherwise re-read until the snapshot is newer than every Save.
+	 */
+	const latestState = useCallback(async (seq: number, snapshot: PiInstallsResponse): Promise<PiInstallsResponse> => {
+		let next = snapshot;
+		let at = seq;
+		while (at !== saveSeq.current) {
+			at = saveSeq.current;
+			next = await fetchPiInstalls();
+		}
+		return next;
+	}, []);
+
 	const reset = useCallback(() => {
 		draftGen.current += 1;
 		setPendingSpawn(undefined);
@@ -147,7 +161,7 @@ export function PiRuntimeSection() {
 		const seq = saveSeq.current;
 		try {
 			const res = await addPiInstall(addPath);
-			setData(seq === saveSeq.current ? res.state : await fetchPiInstalls());
+			setData(await latestState(seq, res.state));
 			const { added } = res;
 			// The bundled install IS Built-in; any other key must be a visible, selectable row.
 			const rows = resolvePickerState(res.state).rows;
@@ -166,6 +180,8 @@ export function PiRuntimeSection() {
 				setAddHint({ tone: "ok", text: versionTitle(added.version) });
 				// A usable new install becomes the pending pick (Save commits it).
 				if (stageKey && gen === draftGen.current) {
+					// Staging is an edit too: an older Remove must not overwrite it.
+					draftGen.current += 1;
 					setPendingSpawn(stageKey);
 					setPendingModule(stageKey);
 				}
@@ -183,7 +199,7 @@ export function PiRuntimeSection() {
 		const seq = saveSeq.current;
 		try {
 			const next = await removePiInstall(row.id);
-			setData(seq === saveSeq.current ? next : await fetchPiInstalls());
+			setData(await latestState(seq, next));
 			// A removed EFFECTIVE selection falls back to Built-in (Save commits it);
 			// a different pending pick survives.
 			if (gen !== draftGen.current) return;
