@@ -13,7 +13,7 @@ export const PROJECT_CONFIG_FILE_KEY_PREFIX = "project.configFile.";
 
 /** A project config file a plugin owns (reported in the folder setup checklist; never `required`). */
 export interface ProjectConfigFileDescriptor {
-  /** Path segments below the config root, e.g. `[".pi", "dashboard", "x.json"]`. No `.`/`..`/separators. */
+  /** Path segments below the config root, e.g. `[".pi", "dashboard", "x.json"]`. 1–8 segments; none may be `.`/`..` or hold a separator. */
   rel: readonly string[];
 }
 

@@ -18,6 +18,7 @@ export type ServiceEntriesFn = <T = unknown>(prefix: string) => Array<{ key: str
 const CONFIG_FILE_ID_RE = /^[a-z][a-z0-9-]{0,31}$/;
 /** One path segment: no separators, no `.`/`..`, no NUL. */
 const SEGMENT_RE = /^(?!\.{1,2}$)[A-Za-z0-9._-]{1,128}$/;
+/** Unlike config ids, a trust field is a camelCase snapshot key the client reads verbatim (e.g. `kbTrust`). */
 const TRUST_FIELD_RE = /^[a-z][A-Za-z0-9]{0,31}$/;
 const MAX_TRUST_ENTRIES = 1000;
 const MAX_HASH = 128;
