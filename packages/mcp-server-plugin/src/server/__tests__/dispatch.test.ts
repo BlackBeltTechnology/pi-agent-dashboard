@@ -357,11 +357,11 @@ describe("dispatch does not re-resolve the version (single resolution site, D1)"
   });
 });
 
+import { GENERATED_TOOLS, type GeneratedTool } from "../generated/tools.js";
 // ── E10, X1–X4 (test-plan expand-mcp-tiered-surface) ──────────────────────
 // Tier filter + scope challenge. A fixture manifest with one tool per tier
 // exercises the filter without the full 130-row manifest.
 import { RPC_INSUFFICIENT_SCOPE } from "../jsonrpc.js";
-import { GENERATED_TOOLS, type GeneratedTool } from "../generated/tools.js";
 
 const fixtureTools: readonly GeneratedTool[] = [
   {
@@ -812,11 +812,11 @@ describe("E44 — tools/list never advertises the answer tools (D2)", () => {
     for (const n of ANSWER_TOOLS) expect(names).not.toContain(n);
   });
 
-  it("the operate list is exactly the manifest (158 rows) and stays within the size bounds", async () => {
+  it("the operate list is exactly the manifest (160 rows) and stays within the size bounds", async () => {
     const r = await dispatchRpc(req("tools/list"), MODERN, callerAt("operate"), deps());
     const names = toolNames(r);
     expect(names).toHaveLength(GENERATED_TOOLS.length);
-    expect(names).toHaveLength(158);
+    expect(names).toHaveLength(160);
     expect(names.length).toBeGreaterThan(100);
     expect(names.length).toBeLessThan(200);
   });

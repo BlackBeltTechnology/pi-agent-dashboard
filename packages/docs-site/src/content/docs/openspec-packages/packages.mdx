@@ -7,11 +7,13 @@ import Frame from '../../../components/Frame.astro';
 
 ## What it does
 
-Find, install, update and remove add-ons for pi. This page is a short overview; more detail is coming.
+Find, install, update and remove add-ons for pi. The **Packages** tab in a folder's **Directory Settings** uses the same Browse layout as the global **Add-ons** page, so you can set up a single project without learning a second screen.
 
 <Frame name="packages" alt="The Add-ons settings page listing installed plugins, extensions and packages" />
 
 ## How to use it
 
-1. Open the dashboard and go to this feature.
-2. Follow the on-screen controls.
+1. Open the folder's **Directory Settings** and choose the packages tab.
+2. Use the pinned search box to look through the recommended list and npm together, or the chips to show one kind. With nothing typed you see a short Recommended list and Popular on npm.
+3. Click **Install** on a row, or open **Install from a package name or git URL** and press Enter. Confirm in the window that appears; the text stays until you do.
+4. Installs queue and run one at a time. Waiting rows show **Queued** with **Cancel**, and a line near the search box says what is installing. Sessions reload once when the queue is empty.

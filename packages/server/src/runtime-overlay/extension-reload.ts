@@ -21,6 +21,7 @@
  */
 import fs from "node:fs";
 import type { BridgeExtensionIdentity } from "@blackbelt-technology/pi-dashboard-shared/protocol.js";
+import { createDeferredReloader } from "./deferred-reloader.js";
 
 export interface ActiveExtension {
   runtimeId: string;
@@ -76,8 +77,6 @@ export function activeExtensionFromEnv(env: NodeJS.ProcessEnv = process.env): Ac
   }
 }
 
-const FAILED_OUTCOMES = new Set<unknown>(["refused", "error"]);
-
 export function createExtensionReloadGuard(opts: {
   active: () => ActiveExtension | null;
   /** Dispatch `/reload`; a `"refused"`/`"error"` outcome (or a throw) is retried. */
@@ -96,39 +95,22 @@ export function createExtensionReloadGuard(opts: {
   const maxWaitMs = opts.maxWaitMs ?? 10 * 60_000;
   /** lineage key (sessionFile ?? sessionId) → runtime id whose one reload has landed. */
   const reloadedFor = new Map<string, string>();
-  /** sessionId → pending attempt timer. */
-  const pending = new Map<string, ReturnType<typeof setTimeout>>();
   const mismatched = new Map<string, ExtensionMismatch>();
+  const reloader = createDeferredReloader({
+    reload: opts.reload,
+    isBusy: (sid) => opts.isBusy?.(sid) ?? false,
+    retryMs,
+    maxWaitMs,
+  });
 
-  const cancel = (sessionId: string) => {
-    const t = pending.get(sessionId);
-    if (t) clearTimeout(t);
-    pending.delete(sessionId);
-  };
+  const cancel = (sessionId: string) => reloader.cancel(sessionId);
 
-  const schedule = (sessionId: string, key: string, runtimeId: string, delay: number, deadline: number) => {
-    cancel(sessionId);
-    const timer = setTimeout(() => {
-      pending.delete(sessionId);
-      if (opts.active()?.runtimeId !== runtimeId) return; // superseded runtime
-      const retry = () => {
-        if (Date.now() + retryMs <= deadline) schedule(sessionId, key, runtimeId, retryMs, deadline);
-      };
-      if (opts.isBusy?.(sessionId)) return retry();
-      Promise.resolve()
-        .then(() => opts.reload(sessionId))
-        .then((outcome) => {
-          if (FAILED_OUTCOMES.has(outcome)) retry();
-          else reloadedFor.set(key, runtimeId);
-        })
-        .catch((err: unknown) => {
-          console.warn(`[runtime-overlay] extension reload failed session=${sessionId}: ${String(err)}`);
-          retry();
-        });
-    }, delay);
-    timer.unref?.();
-    pending.set(sessionId, timer);
-  };
+  const schedule = (sessionId: string, key: string, runtimeId: string, delay: number) =>
+    reloader.schedule(sessionId, {
+      delayMs: delay,
+      shouldRun: () => opts.active()?.runtimeId === runtimeId, // superseded runtime
+      onReloaded: () => reloadedFor.set(key, runtimeId),
+    });
 
   return {
     onRegister(sessionId, identity, sessionFile) {
@@ -152,7 +134,7 @@ export function createExtensionReloadGuard(opts: {
         );
         return "mismatch";
       }
-      schedule(sessionId, key, active.runtimeId, settleMs, Date.now() + maxWaitMs);
+      schedule(sessionId, key, active.runtimeId, settleMs);
       return "scheduled";
     },
     mismatches: () => [...mismatched.values()],

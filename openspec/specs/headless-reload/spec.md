@@ -78,9 +78,10 @@ already gone and no replacement is registered, it SHALL skip the kill and still 
 - **AND** in neither case SHALL two competing pi processes be left running
 
 ### Requirement: `/reload` on streaming headless session is rejected
-A reload SHALL NOT be delivered to a session that is streaming or compacting. The server SHALL
-emit `command_feedback {status:"error"}` mirroring pi's own TUI wording ("Wait for the current
-response to finish before reloading"). The refusal SHALL NOT apply to a session with no live
+A reload SHALL NOT be delivered to a session that is streaming or compacting. For a requested
+reload the server SHALL emit `command_feedback {status:"error"}` mirroring pi's own TUI wording
+("Wait for the current response to finish before reloading"). The package queue's drain reload
+SHALL instead defer such a session silently and reload it once its turn ends (`package-operation-queue`). The refusal SHALL NOT apply to a session with no live
 bridge connection whose `status` is merely a stale `streaming`: such a session may be pinned there
 because its bridge died before `agent_end`, and it remains respawnable.
 
@@ -100,13 +101,18 @@ because its bridge died before `agent_end`, and it remains respawnable.
 - **THEN** the server SHALL respawn it
 - **AND** the stale `streaming` status SHALL NOT cause the reload to be refused
 
+#### Scenario: Package drain reload meets a streaming session
+- **WHEN** the package queue's drain reload targets a streaming session with a live bridge
+- **THEN** the server SHALL NOT emit a refusal `command_feedback`
+- **AND** SHALL reload the session once its turn ends
+
 ### Requirement: Enumerated reload trigger sources
 The reload trigger sources are: (1) the reload button / `/reload` in the composer, (2)
 `scripts/reload-all.sh`, (3) the pi retry-policy settings save (`server.ts`
 `reloadConnectedSessions`), (4) package install/remove (`setReloadSessions`), (5) pi-core update
 completion (`piCoreUpdater.onAllComplete`), (6) `POST /api/resources/reload`, and (7) a writing
 `POST /api/provider-auth/radius/mcp` (Radius MCP server configured in the global `mcp.json`).
-Sources 1–4, 6 and 7 SHALL route through `dispatchReload` and produce the same observable outcome.
+Sources 1–3, 6 and 7 SHALL route through `dispatchReload` and produce the same observable outcome. Source 4 (the package queue's drain reload) SHALL route through `dispatchReload` for idle sessions; a session busy at drain SHALL be reloaded once its turn ends, without the refusal error feedback a reload-button click would show (see `package-operation-queue`).
 Source 5 is a runtime swap and is specified separately. A fan-out SHALL NOT restrict itself to
 `piGateway.getConnectedSessionIds()`; a session with a headless PID but no bridge connection SHALL
 still be targeted.
@@ -121,8 +127,9 @@ still be targeted.
 - **THEN** that session SHALL still be targeted and reloaded through the respawn path
 
 #### Scenario: Package install fans out a reload
-- **WHEN** the post-package-operation reload runs
-- **THEN** each targeted session SHALL take the same path as a reload-button click
+- **WHEN** the package queue's drain reload runs
+- **THEN** each idle targeted session SHALL take the same path as a reload-button click
+- **AND** each busy targeted session SHALL get no refusal feedback and SHALL be reloaded once its turn ends
 
 #### Scenario: Radius MCP configure fans out a reload
 - **WHEN** `POST /api/provider-auth/radius/mcp` writes the global `mcp.json`
@@ -237,7 +244,7 @@ refused with a terminal `command_feedback` `error`, and SHALL NOT be forwarded t
 - **AND** no pi process SHALL be spawned
 
 ### Requirement: Reload feedback is truthful, singular, and keyed `/reload` without a pi version gate
-Exactly one terminal `command_feedback` (`completed` XOR `error`) SHALL be emitted per reload, and
+Exactly one terminal `command_feedback` (`completed` XOR `error`) SHALL be emitted per reload (for a package drain reload deferred while busy: once, when it finally lands or times out, never for the deferral), and
 its `command` field SHALL be `/reload` regardless of which internal path resolved it. The bridge
 SHALL NOT emit an unconditional `completed` for `/reload` independent of the outcome.
 
@@ -306,3 +313,7 @@ reload itself.
   API)
 - **THEN** the bridge SHALL report `status: "error"` carrying the reason
 - **AND** the throw SHALL NOT escape the command handler
+
+#### Scenario: Deferred package reload times out
+- **WHEN** a session deferred by the package drain reload stays busy past the 10-minute bound
+- **THEN** exactly one terminal `command_feedback` with `command: "/reload"` and `status: "error"` SHALL be emitted for it

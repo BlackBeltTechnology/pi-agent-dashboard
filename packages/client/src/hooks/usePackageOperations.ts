@@ -20,15 +20,20 @@
  *
  * The single window-level `pi-package-event` listener lives inside
  * `packageQueue` itself; this hook only `subscribe()`s for re-render.
+ *
+ * The queue is a mirror of the SERVER queue (see `package-queue.ts`); `cancel`
+ * resolves the queued job for (source, action) from that mirror.
+ * See change: rework-addons-browse-tab (D5).
  */
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { type MoveState, moveTracker } from "../lib/nav/move-tracker.js";
 import {
+  type DrainNotice,
+  type PackageAction,
   type PackageOperationStatus,
   type PackageScope,
   packageQueue,
-  piCoreSource,
   type RunningOp,
 } from "../lib/package/package-queue.js";
 import {
@@ -46,10 +51,14 @@ interface OperationState {
   status: "idle" | "running" | "success" | "error";
   message: string;
   source: string;
+  /** The running job's action (null for an exclusive job such as the pi-core update). */
+  action?: PackageAction | null;
+  /** The running job's server label (e.g. `install npm:foo`, `pi-core update`). */
+  label?: string;
 }
 
-function getSnapshot(): { running: RunningOp | null; depth: number } {
-  return { running: packageQueue.getRunning(), depth: packageQueue.getQueueDepth() };
+function getSnapshot(): { running: RunningOp | null; depth: number; version: number } {
+  return { running: packageQueue.getRunning(), depth: packageQueue.getQueueDepth(), version: packageQueue.version };
 }
 
 function subscribe(cb: () => void) {
@@ -61,15 +70,10 @@ function subscribe(cb: () => void) {
 // stable value when nothing changed. We can't rely on the queue
 // returning the same object reference, so we cache and reuse the last
 // snapshot when its fields are equal.
-let lastSnap: { running: RunningOp | null; depth: number } = getSnapshot();
+let lastSnap = getSnapshot();
 function getStableSnapshot() {
+  if (packageQueue.version === lastSnap.version) return lastSnap;
   const next = getSnapshot();
-  if (
-    next.running === lastSnap.running &&
-    next.depth === lastSnap.depth
-  ) {
-    return lastSnap;
-  }
   lastSnap = next;
   return next;
 }
@@ -80,12 +84,6 @@ export function usePackageOperations(
   onComplete?: () => void,
 ) {
   const snap = useSyncExternalStore(subscribe, getStableSnapshot, getStableSnapshot);
-
-  // Per-source-derived state can change without `running`/`depth` changing
-  // (e.g. error → idle on auto-clear of unrelated success). To keep
-  // statusFor reactive, force a re-render on any queue notification.
-  const [, force] = useState(0);
-  useEffect(() => packageQueue.subscribe(() => force((n) => n + 1)), []);
 
   // Refresh hook (installed-list refetch) on any successful completion.
   useEffect(() => {
@@ -101,6 +99,8 @@ export function usePackageOperations(
         status: "running",
         message: running.message,
         source: running.source,
+        action: running.action,
+        label: running.label,
       }
     : { operationId: null, status: "idle", message: "", source: "" };
 
@@ -134,21 +134,19 @@ export function usePackageOperations(
   );
 
   /**
-   * Enqueue a pi-core package update. `name` is the full scoped npm name
-   * from `PiCorePackage.name` (e.g. `@earendil-works/pi-coding-agent`), NOT
-   * a `npm:`-prefixed source. `scope: "global"` is a non-meaningful
-   * placeholder — `/api/pi-core/update` ignores it and resolves the
-   * install location per-package from `PiCorePackage.installSource`.
-   * See change: unify-pi-core-into-package-queue.
+   * Update pi-core packages in ONE request. `names` are full scoped npm names from
+   * `PiCorePackage.name` (e.g. `@earendil-works/pi-coding-agent`), not `npm:` sources.
+   * The route waits in the server queue and answers with the results.
    */
-  const coreUpdate = useCallback((name: string) => {
-    packageQueue.enqueue({
-      source: piCoreSource(name),
-      kind: "pi-core",
-      action: "update",
-      scope: "global",
-    });
+  const coreUpdate = useCallback((names: string | string[]) => {
+    packageQueue.coreUpdate(Array.isArray(names) ? names : [names]);
   }, []);
+
+  /** Cancel the queued job for (source, action?); a running job is left alone. */
+  const cancel = useCallback(
+    (source: string, action?: PackageAction) => packageQueue.cancel(source, action),
+    [],
+  );
 
   const statusFor = useCallback(
     (source: string): PackageOperationStatus => packageQueue.getStateForSource(source),
@@ -164,8 +162,8 @@ export function usePackageOperations(
   }, []);
 
   // ── Move ──────────────────────────────────────────────────────────────
-  // Move ops live outside the source-keyed `packageQueue` (they have
-  // their own moveId-keyed identity and partial-success semantics).
+  // Move / reset ride the server queue (shown Queued via `packageQueue.trackPost`);
+  // `moveTracker` keeps the moveId-keyed partial-success bookkeeping.
   // See change: unify-package-management-ui.
   // ───────────────────────────────────────────────────────────────
 
@@ -187,7 +185,12 @@ export function usePackageOperations(
       },
     ): Promise<MoveResponse> => {
       const sourceStr = typeof entry === "string" ? entry : entry.source;
-      const res = await movePackage({ entry, ...args });
+      const res = await packageQueue.trackPost(
+        sourceStr,
+        "move",
+        () => movePackage({ entry, ...args }),
+        (r) => (r.ok ? r.moveId : undefined),
+      );
       if (res.ok) {
         moveTracker.register({
           moveId: res.moveId,
@@ -212,7 +215,12 @@ export function usePackageOperations(
       source: string,
       args: { scope: PackageScope; cwd?: string },
     ): Promise<ResetResponse> => {
-      const res = await resetToNpmApi({ source, scope: args.scope, cwd: args.cwd });
+      const res = await packageQueue.trackPost(
+        source,
+        "reset",
+        () => resetToNpmApi({ source, scope: args.scope, cwd: args.cwd }),
+        (r) => (r.ok ? r.resetId : undefined),
+      );
       if (res.ok) {
         moveTracker.register({
           moveId: res.resetId,
@@ -241,6 +249,7 @@ export function usePackageOperations(
     remove,
     update,
     coreUpdate,
+    cancel,
     move,
     resetToNpm,
     moveStateFor,
@@ -249,8 +258,10 @@ export function usePackageOperations(
     statusFor,
     messageFor,
     queueDepth: snap.depth,
+    /** Sessions reloaded after the last queue drain (null when no notice is showing). */
+    drainNotice: packageQueue.getDrainNotice() as DrainNotice | null,
     runningSource: running?.source ?? null,
-    /** True while any op — extension or pi-core — holds the single-flight slot. */
+    /** True while the server runs any job — package or exclusive. */
     isAnyRunning: running !== null,
     /** Backwards-compat: WS messages now flow through the queue's own
      * window listener, so handleMessage is a no-op kept only so existing

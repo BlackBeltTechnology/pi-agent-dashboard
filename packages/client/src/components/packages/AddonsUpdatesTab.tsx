@@ -32,7 +32,8 @@ interface AddonsUpdatesTabProps {
 	statusFor: (source: string) => string;
 	coreSource: (name: string) => string;
 	onUpdatePart: (source: string) => void;
-	onUpdateCore: (name: string) => void;
+	/** Called once with every updatable core name (one request). */
+	onUpdateCore: (names: string[]) => void;
 	renderPartRow: (item: UpdatablePart) => ReactNode;
 	renderCoreRow: (pkg: PiCorePackage) => ReactNode;
 }
@@ -67,7 +68,7 @@ export function AddonsUpdatesTab(props: AddonsUpdatesTabProps) {
 					type="button"
 					onClick={() => {
 						for (const x of parts) props.onUpdatePart(x.part.source);
-						for (const p of core) props.onUpdateCore(p.name);
+						if (core.length > 0) props.onUpdateCore(core.map((p) => p.name));
 					}}
 					className="text-xs px-3 py-1 rounded bg-[var(--accent-primary)]/20 text-[var(--accent-primary)] hover:bg-[var(--accent-primary)]/30 flex items-center gap-1"
 					data-testid="addons-update-all"

@@ -9,6 +9,7 @@ import {
   type DispatchReloadContext,
   dispatchReload,
   FORWARDED_RELOAD_DEADLINE_MS,
+  isReloadArmed,
   isTerminalReloadFeedback,
   routeReloadFeedback,
   settleForwardedReload,
@@ -158,5 +159,37 @@ describe("forwarded-reload watch", () => {
     expect(isTerminalReloadFeedback({ command: "/reload", status: "started" })).toBe(false);
     expect(isTerminalReloadFeedback({ command: "/compact", status: "completed" })).toBe(false);
     expect(isTerminalReloadFeedback(undefined)).toBe(false);
+  });
+});
+
+describe("onForwardedSettled hook (rework-addons-browse-tab)", () => {
+  it("X6: forwarded deadline with no bridge feedback fires onForwardedSettled(S,false) exactly once", async () => {
+    const h = terminalCtx();
+    const onForwardedSettled = vi.fn();
+    expect(await dispatchReload("S", h.ctx, { onForwardedSettled })).toBe("forwarded");
+    await vi.advanceTimersByTimeAsync(FORWARDED_RELOAD_DEADLINE_MS + 1);
+    expect(onForwardedSettled).toHaveBeenCalledTimes(1);
+    expect(onForwardedSettled).toHaveBeenCalledWith("S", false);
+    await vi.advanceTimersByTimeAsync(FORWARDED_RELOAD_DEADLINE_MS * 2);
+    expect(onForwardedSettled).toHaveBeenCalledTimes(1);
+  });
+
+  it("bridge feedback fires onForwardedSettled(S,true) once and the deadline stays silent", async () => {
+    const h = terminalCtx();
+    const onForwardedSettled = vi.fn();
+    await dispatchReload("S", h.ctx, { onForwardedSettled });
+    expect(settleForwardedReload("S")).toBe("settled");
+    await vi.advanceTimersByTimeAsync(FORWARDED_RELOAD_DEADLINE_MS * 2);
+    expect(onForwardedSettled).toHaveBeenCalledTimes(1);
+    expect(onForwardedSettled).toHaveBeenCalledWith("S", true);
+  });
+
+  it("isReloadArmed is true from forward until settle", async () => {
+    const h = terminalCtx();
+    expect(isReloadArmed("S")).toBe(false);
+    await dispatchReload("S", h.ctx);
+    expect(isReloadArmed("S")).toBe(true);
+    settleForwardedReload("S");
+    expect(isReloadArmed("S")).toBe(false);
   });
 });
