@@ -14,8 +14,20 @@ import {
   dashboardNativeCommandSet,
   getBridgeInboundHandler,
 } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/bridge-seams.js";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import activate from "../index.js";
+
+// Each file gets a private HOME for `os.homedir()`: the `roles:*` handler tests
+// write the agent's role config under `~/.pi/agent/` and must not clobber (or be
+// clobbered by) the parallel fs-watcher tests sharing the run's HOME. (Under the
+// threads pool `process.env.HOME` does not reach `os.homedir()`, so mock it.)
+vi.mock("node:os", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:os")>();
+  const { mkdtempSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const home = mkdtempSync(join(actual.tmpdir(), "roles-bridge-home-"));
+  return { ...actual, default: { ...actual, homedir: () => home }, homedir: () => home };
+});
 
 const CONFIG = () => join(homedir(), ".pi", "agent", "providers.json");
 

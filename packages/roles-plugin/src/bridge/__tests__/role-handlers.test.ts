@@ -15,9 +15,21 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { DEFAULT_ROLE_NAMES } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { registerRoleEventHandlers } from "../role-handlers.js";
+
+// Each file gets a private HOME for `os.homedir()`: the `roles:*` handler tests
+// write the agent's role config under `~/.pi/agent/` and must not clobber (or be
+// clobbered by) the parallel fs-watcher tests sharing the run's HOME. (Under the
+// threads pool `process.env.HOME` does not reach `os.homedir()`, so mock it.)
+vi.mock("node:os", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:os")>();
+  const { mkdtempSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const home = mkdtempSync(join(actual.tmpdir(), "roles-bridge-home-"));
+  return { ...actual, default: { ...actual, homedir: () => home }, homedir: () => home };
+});
 
 /** Build the expected overlay map: every default name empty, then `assigned` wins. */
 function withDefaults(assigned: Record<string, string> = {}): Record<string, string> {
