@@ -71,6 +71,8 @@ describe("client env split", () => {
     "src/lib/__tests__/extract-urls.budget.test.ts",
     "src/lib/__tests__/linkify-tool-output.budget.test.ts",
     "src/lib/__tests__/sidebar-dnd.budget.test.ts",
+    // add-client-environment-detection: normaliseOrigin linearity (CodeQL js/polynomial-redos).
+    "src/lib/environment/__tests__/locality.budget.test.ts",
     "src/lib/preview/__tests__/mermaid-repair.budget.test.ts",
   ];
   /** The blocking source a budget file was split from; the whole-file MOVE of the linkify perf file has none (it is itself listed). */

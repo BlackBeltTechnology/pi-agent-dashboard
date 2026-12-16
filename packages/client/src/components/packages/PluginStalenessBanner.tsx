@@ -1,6 +1,7 @@
 import type React from "react";
 import { useEffect, useState } from "react";
 import { PLUGIN_REGISTRY_HASH } from "../../generated/plugin-registry.js";
+import { detectShell } from "../../lib/environment/detect-shell.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 
 const SESSION_DISMISS_KEY = "pi-plugin-staleness-dismissed";
@@ -16,9 +17,14 @@ const SESSION_DISMISS_KEY = "pi-plugin-staleness-dismissed";
  *
  * Per-session dismiss (sessionStorage); banner re-appears on next tab.
  *
- * See change: fix-pi-flows-end-to-end (Group 6).
+ * Not rendered in an installed PWA (`detectShell().shell === "pwa"`): its Refresh is not a usable
+ * action there, so the message is ignored (user decision; covers every staleness source, since this
+ * component is the banner's only renderer).
+ *
+ * See change: fix-pi-flows-end-to-end (Group 6), add-client-environment-detection (D8b).
  */
 export function PluginStalenessBanner(): React.ReactElement | null {
+  const [installedPwa] = useState(() => detectShell().shell === "pwa");
   const [stale, setStale] = useState(false);
   const [serverHash, setServerHash] = useState<string | null>(null);
   const [dismissed, setDismissed] = useState<boolean>(() => {
@@ -51,7 +57,7 @@ export function PluginStalenessBanner(): React.ReactElement | null {
     };
   }, []);
 
-  if (!stale || dismissed) return null;
+  if (!stale || dismissed || installedPwa) return null;
 
   return (
     <div

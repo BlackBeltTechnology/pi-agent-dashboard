@@ -113,4 +113,39 @@ describe("PluginStalenessBanner", () => {
     await act(async () => {});
     expect(container.querySelector("[data-testid='plugin-staleness-banner']")).toBeNull();
   });
+
+  // See change: add-client-environment-detection (test-plan #E13): an installed PWA ignores staleness.
+  describe("installed PWA ignores staleness (test-plan #E13)", () => {
+    const setStandalone = (v: boolean | undefined) => Object.defineProperty(navigator, "standalone", { value: v, configurable: true });
+    const onlyMode = (mode: string | null) =>
+      vi.stubGlobal("matchMedia", (q: string) => ({ matches: mode !== null && q === `(display-mode: ${mode})`, media: q }) as MediaQueryList);
+    afterEach(() => {
+      setStandalone(undefined);
+      vi.unstubAllGlobals();
+    });
+
+    it("standalone PWA: no banner despite a hash mismatch", async () => {
+      onlyMode("standalone");
+      mockFetch({ bundleHash: "ffeeddccbbaa00112233445566778899" });
+      const { container } = render(<PluginStalenessBanner />);
+      await act(async () => {});
+      expect(container.querySelector("[data-testid='plugin-staleness-banner']")).toBeNull();
+    });
+
+    it("iOS home-screen app: no banner despite a hash mismatch", async () => {
+      onlyMode(null);
+      setStandalone(true);
+      mockFetch({ bundleHash: "ffeeddccbbaa00112233445566778899" });
+      const { container } = render(<PluginStalenessBanner />);
+      await act(async () => {});
+      expect(container.querySelector("[data-testid='plugin-staleness-banner']")).toBeNull();
+    });
+
+    it("browser tab: banner still shown on a hash mismatch", async () => {
+      onlyMode(null);
+      mockFetch({ bundleHash: "ffeeddccbbaa00112233445566778899" });
+      const { findByTestId } = render(<PluginStalenessBanner />);
+      expect(await findByTestId("plugin-staleness-banner")).toBeTruthy();
+    });
+  });
 });

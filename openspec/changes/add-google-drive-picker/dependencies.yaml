@@ -1,0 +1,5 @@
+blocked_by:
+  - change: ship-google-builtin-app
+    reason: "An end-to-end pick needs a shipped built-in local client (BUILT_IN.local)."
+related:
+  - enforce-strict-csp-default   # this change relaxes script-src / Trusted Types for apis.google.com

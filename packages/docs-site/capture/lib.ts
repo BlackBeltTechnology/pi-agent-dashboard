@@ -156,6 +156,18 @@ async function recordWalk(d: Driver, target: ShotTarget, viewport: ViewportId, t
 }
 
 /**
+ * Best-effort `cleanup` after a successful record: a failure keeps the frame (it is already good) but is
+ * reported on stderr, because a cleanup that silently fails leaves state that breaks the boot's later targets.
+ */
+async function runCleanup(d: Driver, target: ShotTarget, timeoutMs: number): Promise<void> {
+  try {
+    for (const step of target.cleanup ?? []) await runStep(d, step, timeoutMs);
+  } catch (err) {
+    console.error(`capture: cleanup of ${target.name} failed: ${(err as Error).message.split("\n")[0]}`);
+  }
+}
+
+/**
  * Reach one target and record it as frames. Never writes a frame for a target it
  * could not prove is on screen: a failure removes what it wrote and is MISSING with a reason.
  * A walk target records the animated walk on desktop; its other viewports are plain stills.
@@ -170,9 +182,14 @@ export async function runTarget(d: Driver, target: ShotTarget, viewport: Viewpor
       const { width, height } = await d.recordStill({ target: target.name, ...(target.still.crop ? { crop: target.still.crop } : {}) });
       return { status: "ok", entry: { width, height, frames: [] } };
     }
-    if (target.walk && viewport === "desktop") return { status: "ok", entry: await recordWalk(d, target, viewport, timeoutMs, written) };
+    if (target.walk && viewport === "desktop") {
+      const entry = await recordWalk(d, target, viewport, timeoutMs, written);
+      await runCleanup(d, target, timeoutMs);
+      return { status: "ok", entry };
+    }
     const rec = await d.recordFrame({ target: target.name, viewport, n: 1, ...(target.kind !== "view" ? { crop: { testid: target.testid! } } : {}) });
     written.push(...Object.values(rec.files));
+    await runCleanup(d, target, timeoutMs);
     return { status: "ok", entry: { width: rec.width, height: rec.height, ...(rec.crop ? { crop: rec.crop } : {}), frames: [{ files: rec.files }] } };
   } catch (err) {
     for (const rel of written) rmSync(join(opts.stagingDir, rel), { force: true });

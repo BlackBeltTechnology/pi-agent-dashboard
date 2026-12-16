@@ -12,6 +12,7 @@
 import { useCallback, useEffect, useId, useState } from "react";
 import { usePushSubscription } from "../../hooks/usePushSubscription.js";
 import { getApiBase } from "../../lib/api/api-context.js";
+import { detectShell } from "../../lib/environment/detect-shell.js";
 import { useI18n } from "../../lib/i18n/i18n.js";
 import { Row, Switch } from "./kit/index.js";
 
@@ -24,10 +25,9 @@ interface PushTokenRow {
   consecutiveFailures: number;
 }
 
+/** iOS Safari tab, not the installed home-screen app (shared shell detection). See change: add-client-environment-detection. */
 function isIOSBrowser(): boolean {
-  const standalone =
-    typeof window.matchMedia === "function" && window.matchMedia("(display-mode: standalone)").matches;
-  return /iPhone|iPad|iPod/.test(navigator.userAgent) && !standalone;
+  return /iPhone|iPad|iPod/.test(navigator.userAgent) && detectShell().shell !== "pwa";
 }
 
 export function PushNotificationsSection() {

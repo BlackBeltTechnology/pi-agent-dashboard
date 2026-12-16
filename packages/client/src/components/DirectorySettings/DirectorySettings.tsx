@@ -32,6 +32,7 @@ import { RailSearch } from "../settings/shell/RailSearchBox.js";
 import { GROUP_LABEL, RAIL_ACTIVE, RAIL_IDLE } from "../settings/shell/SettingsRail.js";
 import { FolderActionsSection, type FolderSettingsActions } from "./FolderActionsSection.js";
 import { FolderAddonPage } from "./FolderAddonPage.js";
+import { FOLDER_PAGE_COLUMN } from "./folder-page-column.js";
 import { InstructionsPage } from "./InstructionsPage.js";
 
 // The folder Add-ons page (+ its hook/parts) is its own chunk: DirectorySettings rides the cold-landing
@@ -216,7 +217,7 @@ export function DirectorySettings({ cwd, page: rawPage, sub: rawSub, onBack, gro
         {/* Agent instructions and add-on pages scroll themselves above their own Save bar; the other pages scroll here. */}
         <div data-testid="directory-settings-content" className={`flex-1 flex flex-col min-h-0 min-w-0 ${route.page === "agent-instructions" || route.page === "addon" ? "overflow-hidden" : "overflow-y-auto settings-scroll"}`}>
           <FolderScopeProvider value={{ cwd, name, groupByPrefs, onSetFolderGroupBy }}>
-            <div className={route.page === "agent-instructions" || route.page === "addon" ? "flex flex-1 min-h-0 flex-col" : "p-4 md:p-6 max-w-3xl"}>
+            <div className={route.page === "agent-instructions" || route.page === "addon" ? "flex flex-1 min-h-0 flex-col" : FOLDER_PAGE_COLUMN}>
               {route.page === "addon" && <FolderAddonPage cwd={cwd} pluginId={route.sub} />}
               {route.page !== "agent-instructions" && route.page !== "addon" && pageHeader}
               {/* The moved folder actions: one "Folder" section at the top of the first page. */}

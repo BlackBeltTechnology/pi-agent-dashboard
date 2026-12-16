@@ -31,6 +31,8 @@ import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 
 import { usePopoverFlip } from "../../hooks/usePopoverFlip.js";
 import { acceptKnownServerMove, listKnownServers, probeKnownServer, probeKnownServerResult } from "../../lib/api/known-servers-api.js";
 import { getListServers, getOpenServerWindow, getPairWithCode } from "../../lib/electron-server-windows.js";
+import type { ServerLocality } from "../../lib/environment/locality.js";
+import { useClientEnvironment } from "../../lib/environment/useClientEnvironment.js";
 import type { RemoteAccessTone } from "../../lib/gateway/gateway-connection.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { openExternalUrl } from "../../lib/nav/safe-navigation.js";
@@ -112,20 +114,12 @@ export function buildServerEntries(
 }
 
 /**
- * Kind of the CURRENT server for the chip glyph: the resolved entry's `isLocal`,
- * or a loopback host (covers the `127.0.0.1` / `[::1]` origin whose entry key
- * does not match the seeded `localhost` row). `new URL().hostname` yields
- * `[::1]`, so IPv6 brackets are stripped first.
- * See change: polish-sidebar-header-controls (D5).
+ * Kind of the CURRENT server for the chip glyph: the server-reported locality verdict, not the hostname
+ * (own LAN IP → local, container behind localhost → remote). `unknown` is the less-privileged remote.
+ * See change: add-client-environment-detection (sidebar-header delta; was polish-sidebar-header-controls D5).
  */
-export function currentServerKind(
-  currentEntry: { isLocal: boolean } | undefined,
-  currentHost: string,
-): "local" | "remote" {
-  const host = currentHost.replace(/^\[(.*)\]$/, "$1");
-  // `||`, not `??`: a bracketed `[::1]` current host is appended by `buildServerEntries` as `isLocal: false`
-  // (its own loopback check does not strip brackets), so the entry flag alone would call the local dashboard remote.
-  return currentEntry?.isLocal || isLoopbackOrigin(host) ? "local" : "remote";
+export function currentServerKind(serverLocality: ServerLocality): "local" | "remote" {
+  return serverLocality === "same-host" ? "local" : "remote";
 }
 
 /**
@@ -372,6 +366,7 @@ function pairActionView(action: PairAction): { label: string; icon: string } {
 
 export function ServerSelector({ currentHost, currentPort, connected, onSwitch, onManageServers, inFlightSwitchKey, onNotifyError, onPairWithCode, remoteAccess, accessItems, servers }: Props) {
   const [open, setOpen] = useState(false);
+  const { serverLocality } = useClientEnvironment();
   const accessLabelId = useId();
   /** Key of an in-flight "open server window" / pairing bridge request (Electron branch). */
   const [openingKey, setOpeningKey] = useState<string | null>(null);
@@ -663,8 +658,12 @@ export function ServerSelector({ currentHost, currentPort, connected, onSwitch, 
 
   // Find current entry's display label
   const currentEntry = entries.find((e) => `${e.host}:${e.port}` === currentKey);
-  const displayLabel = currentEntry?.label ?? (currentEntry?.isLocal ? "Local" : currentHost);
-  const serverKind = currentServerKind(currentEntry, currentHost);
+  const serverKind = currentServerKind(serverLocality);
+  // The seeded local entry says "Local" only while the server confirms same-host; otherwise its host.
+  // Any other entry keeps its saved label (or host).
+  const displayLabel = currentEntry?.isLocal
+    ? serverKind === "local" ? (currentEntry.label ?? "Local") : currentHost
+    : (currentEntry?.label ?? currentHost);
   const kindGlyph = connected
     ? serverKind === "local" ? mdiLaptop : mdiServerNetwork
     : serverKind === "local" ? mdiLaptopOff : mdiServerNetworkOff;

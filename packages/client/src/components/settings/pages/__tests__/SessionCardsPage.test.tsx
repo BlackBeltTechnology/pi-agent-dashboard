@@ -15,20 +15,58 @@ import { CardSectionsProvider } from "../../../../lib/state/CardSectionsContext.
 import { ThemeProvider } from "../../ThemeProvider.js";
 import { FolderScopeProvider } from "../folder-scope.js";
 import { SessionCardsDraftProvider } from "../SessionCardsDraftProvider.js";
-import { SessionCardsPage } from "../SessionCardsPage.js";
+import { CARDS_MEDIUM_PX, CARDS_WIDE_PX, SessionCardsPage } from "../SessionCardsPage.js";
 
+// Width-driven layout: the page reads its own width (getBoundingClientRect) and observes it (ResizeObserver).
+let pageWidth = 700;
+let scrollerHeight = 650;
+let observers: Array<{ cb: ResizeObserverCallback; targets: Element[] }> = [];
+const realRO = window.ResizeObserver;
+const realRect = Element.prototype.getBoundingClientRect;
+const realClientHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "clientHeight");
 beforeEach(() => {
-  Object.defineProperty(window, "matchMedia", {
-    writable: true,
-    value: vi.fn().mockImplementation((q: string) => ({ matches: false, media: q, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
-  });
+  pageWidth = 700;
+  scrollerHeight = 650;
+  observers = [];
+  window.ResizeObserver = class {
+    rec = { cb: undefined as unknown as ResizeObserverCallback, targets: [] as Element[] };
+    constructor(cb: ResizeObserverCallback) {
+      this.rec.cb = cb;
+      observers.push(this.rec);
+    }
+    observe(t: Element) { this.rec.targets.push(t); }
+    unobserve() {}
+    disconnect() { this.rec.targets = []; }
+  } as unknown as typeof ResizeObserver;
+  Element.prototype.getBoundingClientRect = function (this: Element) {
+    const w = (this as HTMLElement).dataset?.testid === "cards-page" ? pageWidth : 0;
+    return { width: w, height: 0, top: 0, left: 0, right: w, bottom: 0, x: 0, y: 0, toJSON() {} } as DOMRect;
+  };
+  Object.defineProperty(HTMLElement.prototype, "clientHeight", { configurable: true, get() { return (this as HTMLElement).classList.contains("settings-scroll") ? scrollerHeight : 0; } });
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  window.ResizeObserver = realRO;
+  Element.prototype.getBoundingClientRect = realRect;
+  if (realClientHeight) Object.defineProperty(HTMLElement.prototype, "clientHeight", realClientHeight);
+  else delete (HTMLElement.prototype as { clientHeight?: number }).clientHeight;
+});
+/** Deliver a ResizeObserver entry for the page (width) or its scroller (height). */
+function resizeTo(target: "page" | "scroller", value: number) {
+  if (target === "page") pageWidth = value;
+  else scrollerHeight = value;
+  act(() => {
+    for (const o of observers) for (const t of o.targets) {
+      const isPage = (t as HTMLElement).dataset?.testid === "cards-page";
+      if (isPage === (target === "page")) o.cb([{ target: t, contentRect: { width: pageWidth } } as unknown as ResizeObserverEntry], {} as ResizeObserver);
+    }
+  });
+}
 
 const REPO = "/work/pi-agent-dashboard";
 
 type Folder = { cwd: string; name: string; onSetFolderGroupBy?: (p: string, m: string | null) => void; groupByPrefs?: unknown };
-type MountOpts = { registry?: ReturnType<typeof createSlotRegistry>; pluginNames?: Record<string, string>; canWrite?: boolean; folderListMode?: "classic" | "accordion" };
+type MountOpts = { noScroller?: boolean; registry?: ReturnType<typeof createSlotRegistry>; pluginNames?: Record<string, string>; canWrite?: boolean; folderListMode?: "classic" | "accordion" };
 type Source = { id: string; page?: string; isDirty: boolean; commit: () => Promise<void>; reset: () => void };
 
 /** Fake Settings Save-bar registry: records every registered draft source by id. */
@@ -62,7 +100,7 @@ function mount(prefs: CardSectionPrefs, folder?: Folder, path = "/settings/sessi
       </Router>
     );
   };
-  const utils = render(tree(prefs));
+  const utils = render(tree(prefs), { container: document.body.appendChild(Object.assign(document.createElement("div"), { className: opts.noScroller ? "" : "settings-scroll" })) });
   /** Deliver a new `card_sections_updated` snapshot. */
   const setPrefs = (next: CardSectionPrefs) => utils.rerender(tree(next));
   return { ...utils, send, loc, setPrefs, sources };
@@ -228,12 +266,66 @@ describe("Session cards page — live preview (#C3)", () => {
     expect(pv().querySelector('[data-testid="git-branch-btn"]')).toBeNull();
   });
 
-  it("wide: the preview sits beside the rows, narrower than the rows column, with no collapse control", () => {
-    (window.matchMedia as unknown as ReturnType<typeof vi.fn>).mockImplementation((q: string) => ({ matches: q.includes("min-width"), media: q, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+  it("E1/E2: collapsible below 780px, beside the rows from 780px", () => {
+    pageWidth = 779;
+    const a = mount({ global: {}, folders: {} });
+    expect(screen.getByRole("button", { name: /Live preview/ }).getAttribute("aria-expanded")).toBe("true");
+    a.unmount();
+    pageWidth = 780;
     mount({ global: {}, folders: {} });
     expect(screen.queryByRole("button", { name: /Live preview/ })).toBeNull();
-    expect(screen.getByTestId("cards-layout").className).toContain("lg:grid-cols-");
     expect(screen.getByTestId("cards-preview-col")).toBeTruthy();
+  });
+
+  it("E3: container-tier literal classes, no lg: on the layout", () => {
+    mount({ global: {}, folders: {} });
+    const layout = screen.getByTestId("cards-layout").className;
+    expect(layout).toContain(`@[${CARDS_MEDIUM_PX}px]:grid`);
+    expect(layout).toContain("@[780px]:grid-cols-[minmax(0,1fr)_372px]");
+    expect(layout).toContain(`@[${CARDS_WIDE_PX}px]:grid-cols-[minmax(0,1fr)_480px]`);
+    const page = screen.getByTestId("cards-page").className;
+    expect(page).toContain("@container");
+    expect(page).toContain("w-full");
+    expect(layout).not.toContain("lg:");
+    expect(screen.getByTestId("cards-preview-col").className).not.toContain("lg:");
+  });
+
+  it("E4: a 0px observer report does not flip the layout", () => {
+    mount({ global: {}, folders: {} });
+    resizeTo("page", 0);
+    expect(screen.getByRole("button", { name: /Live preview/ })).toBeTruthy();
+  });
+
+  it("E5: --cards-scroll-h follows the settings-scroll height", () => {
+    mount({ global: {}, folders: {} });
+    expect(screen.getByTestId("cards-page").style.getPropertyValue("--cards-scroll-h")).toBe("650px");
+    resizeTo("scroller", 500);
+    expect(screen.getByTestId("cards-page").style.getPropertyValue("--cards-scroll-h")).toBe("500px");
+  });
+
+  it("X1: no .settings-scroll ancestor sets 70dvh and does not throw", () => {
+    pageWidth = 1100;
+    mount({ global: {}, folders: {} }, undefined, "/settings/session-cards", { noScroller: true });
+    expect(screen.getByTestId("cards-page").style.getPropertyValue("--cards-scroll-h")).toBe("70dvh");
+    expect(screen.getByTestId("cards-preview-col").className).toContain("@[780px]:max-h-[var(--cards-scroll-h)]");
+  });
+
+  it("F2: the first committed render already agrees with the measured width", () => {
+    pageWidth = 1100;
+    mount({ global: {}, folders: {} });
+    expect(screen.queryByRole("button", { name: /Live preview/ })).toBeNull();
+  });
+
+  it("F1: widening then narrowing restores the collapsed choice", async () => {
+    mount({ global: {}, folders: {} });
+    fireEvent.click(screen.getByRole("button", { name: /Live preview/ }));
+    expect(screen.getByRole("button", { name: /Live preview/ }).getAttribute("aria-expanded")).toBe("false");
+    vi.stubGlobal("requestAnimationFrame", (f: FrameRequestCallback) => { f(0); return 0; });
+    resizeTo("page", 900);
+    expect(screen.queryByRole("button", { name: /Live preview/ })).toBeNull();
+    resizeTo("page", 700);
+    expect(screen.getByRole("button", { name: /Live preview/ }).getAttribute("aria-expanded")).toBe("false");
+    vi.unstubAllGlobals();
   });
 });
 

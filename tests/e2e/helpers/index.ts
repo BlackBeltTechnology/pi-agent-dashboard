@@ -296,6 +296,33 @@ const firstLaunchHandled = new WeakSet<Page>();
  * own scoped "Skip" the moment it appears, before any action. Idempotent and
  * scoped to the first-launch backdrop testid so no unrelated "Skip" is hit.
  */
+/**
+ * Rewrite `/api/health`'s `clientLocality` (the real response, one field replaced). The docker harness
+ * is reached through a port-map, so the server reports `sameHost: false`; specs that assume the local
+ * "Local" chip stub the same-host verdict. `hold` delays the answer until it resolves.
+ * See change: add-client-environment-detection.
+ */
+export async function stubClientLocality(
+  page: Page,
+  clientLocality: { sameHost: boolean; basis?: string },
+  hold?: Promise<void>,
+): Promise<void> {
+  await page.route("**/api/health", async (route) => {
+    // The Node-side fetch does not see Chromium's `--host-resolver-rules` aliases (e.g. `*.local` specs):
+    // fetch the same listener through `localhost`.
+    const url = new URL(route.request().url());
+    url.hostname = "localhost";
+    try {
+      const res = await route.fetch({ url: url.toString() });
+      const body = (await res.json()) as Record<string, unknown>;
+      if (hold !== undefined) await hold;
+      await route.fulfill({ response: res, json: { ...body, clientLocality } });
+    } catch {
+      // The page closed while the request was in flight (test ended): nothing left to answer.
+    }
+  });
+}
+
 export async function armFirstLaunchDismiss(page: Page): Promise<void> {
   if (firstLaunchHandled.has(page)) return;
   firstLaunchHandled.add(page);

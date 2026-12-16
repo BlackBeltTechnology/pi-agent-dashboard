@@ -11,6 +11,7 @@ import {
   discoverPlugins,fixturePluginsEnabled, 
   getPluginStatusStore,} from "@blackbelt-technology/dashboard-plugin-runtime/server";
 import type { ServerToBrowserMessage } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
+import type { HealthClientLocalityField } from "@blackbelt-technology/pi-dashboard-shared/client-locality.js";
 import type { BridgeLoadSource, PluginStatus } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/plugin-status.js";
 import { parseLaunchSource } from "@blackbelt-technology/pi-dashboard-shared/dashboard-starter.js";
 import { ELECTRON_RESTART_EXIT_CODE, restartsViaElectron } from "@blackbelt-technology/pi-dashboard-shared/electron-restart.js";
@@ -33,7 +34,7 @@ import {
 } from "../auth/bind-reachability-service.js";
 import type { CspReportsSnapshot } from "../auth/csp-report-store.js";
 import { isLocalProofCookieExpired, LOCAL_PROOF_COOKIE, type LocalTrustContext, readCookie } from "../auth/local-proof.js";
-import { canDiscloseAccessPosture, localhostGuard, loopbackCoveringEntries, needsLocalProof } from "../auth/localhost-guard.js";
+import { canDiscloseAccessPosture, clientLocality, createLocalityInterfaceProvider, type LanInterface, localhostGuard, loopbackCoveringEntries, needsLocalProof } from "../auth/localhost-guard.js";
 import { networkOnlySnapshot } from "../auth/network-trust-telemetry.js";
 import { getRegistryError } from "../auth/provider-auth-registry.js";
 import { effectiveTrustMode } from "../auth/trust-mode.js";
@@ -251,6 +252,8 @@ export function registerSystemRoutes(
     localTrust?: LocalTrustContext;
     /** True when the caller's request would be refused by the REST network guard (pure, no side effects). Absent → no `networkAccess` field. See change: surface-network-denial-on-health (D2). */
     readNetworkVerdict?: (request: FastifyRequest) => boolean;
+    /** Own interface addresses for `/api/health` `clientLocality` (default: every non-internal interface, 30 s cache). See change: add-client-environment-detection (D4). */
+    localityInterfaces?: () => readonly LanInterface[];
     version?: string;
     directoryService?: DirectoryService;
     /** Called after a `PUT /api/config` that touched `vault`, so delivery switches apply live. See change: add-credential-vault. */
@@ -346,6 +349,7 @@ export function registerSystemRoutes(
   },
 ) {
   const { sessionManager, preferencesStore, metaPersistence, config, networkGuard, version, directoryService, piGateway, browserGateway, hydrationMetrics, readEventLoopDelay, eventLoopSpikes, eventStore, toolResultStats, embedLifecycle, keeperLogStats, clientDir, readAccessGrants, readPiTrustLive, readCspReports, readTrustedNetworks, readPushErrors, readNetworkVerdict } = deps;
+  const localityInterfaces = deps.localityInterfaces ?? createLocalityInterfaceProvider();
 
   // Served-artifact coherence snapshot (design D4): a startup snapshot, never a
   // per-request filesystem read (P1).
@@ -1250,6 +1254,19 @@ export function registerSystemRoutes(
       } catch { /* omit */ }
       return {};
     };
+    // Caller's own locality (UX hint, never admission). `sameHost` for every caller; `basis` only for an
+    // authenticated caller or a genuinely-local same-host one. A fault answers `sameHost: false` — never
+    // omitted, which a client would read as an older server. See change: add-client-environment-detection (D4, D5).
+    const clientLocalityField = (req: FastifyRequest): HealthClientLocalityField => {
+      try {
+        const verdict = clientLocality({ ip: req.ip, headers: req.headers as Record<string, unknown> }, localityInterfaces);
+        const disclose =
+          (req as { isAuthenticated?: boolean }).isAuthenticated === true || (verdict.sameHost && canDiscloseAccessPosture(req));
+        return { clientLocality: disclose ? verdict : { sameHost: verdict.sameHost } };
+      } catch {
+        return { clientLocality: { sameHost: false } };
+      }
+    };
     // Push errors name local config (file paths, missing keys): same
     // disclosure gate. Absent key when undisclosable or push is disabled.
     // See change: add-server-push-notifications.
@@ -1286,6 +1303,7 @@ export function registerSystemRoutes(
       ...(needsLocalProof(request, deps.localTrust)
         ? { localProof: localProofExpired(request, deps.localTrust) ? LOCAL_PROOF_EXPIRED : LOCAL_PROOF_REQUIRED }
         : networkAccessField(request)),
+      ...clientLocalityField(request),
       ...(tlsStatus ? { tls: tlsStatus } : {}),
       // Loopback-trusted-entry posture (additive; null unless disclosable).
       // See change: fix-trusted-network-tunnel-bypass (D3).

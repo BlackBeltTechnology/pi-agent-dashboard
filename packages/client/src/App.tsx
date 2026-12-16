@@ -276,6 +276,7 @@ import { useCanonicalRouteUrl, useSessionRouteResolution, useVanishedRedirect } 
 import { useViewDispatcher } from "./hooks/useViewDispatcher.js";
 import { ApiContext, deriveApiBase, setGlobalApiBase, VITE_API_URL } from "./lib/api/api-context.js";
 import { buildContextUsageMap } from "./lib/context-usage.js";
+import { noteConnected } from "./lib/environment/locality-store.js";
 import { t as i18nT, registerPluginCatalog, useI18n } from "./lib/i18n/i18n.js";
 import { loginRedirectFor } from "./lib/identity/login-session.js";
 import { LiveSessionCwdsProvider, liveCwdKey } from "./lib/preview/use-mermaid-source.js";
@@ -515,6 +516,11 @@ export default function App() {
     // chip left by a run that finished + evicted while the ws was down.
     void fetchActiveInits().then((runs) => { if (alive) initStore.reconcile(runs); });
     return () => { alive = false; };
+  }, [status]);
+  // Re-read the server's locality verdict on every (re)connect (a failed read is retried here).
+  // See change: add-client-environment-detection (design D7).
+  useEffect(() => {
+    if (status === "connected") noteConnected();
   }, [status]);
   // Drives the slot-registry enable filter from /api/health.plugins[] +
   // plugin_config_update broadcasts. The returned `startedAt` is also

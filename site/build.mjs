@@ -3,6 +3,8 @@
  * Assemble site/dist/ — the artifact GitHub Pages uploads.
  *
  *   node build.mjs        (or: npm run build)
+ *   node build.mjs --strict   (deploy-site.yml) — also refuses a [[placeholder]]
+ *                             in the legal pages (privacy.html, terms.html)
  *
  * The site is a hand-written static page, so "build" is a copy with a
  * manifest, not a compile. It still exists as a step for three reasons:
@@ -35,6 +37,20 @@ const ENTRIES = [
   "media", // hero film + posters
   "vendor", // three.module.min.js
 ];
+
+// Google verification reviews the live policy pages: deploying an unfilled
+// legal draft is a release blocker, so the deploy build stops before dist/ exists.
+const LEGAL_PAGES = ["privacy.html", "terms.html"];
+if (process.argv.includes("--strict")) {
+  const drafts = [];
+  for (const page of LEGAL_PAGES) {
+    if ((await readFile(join(HERE, page), "utf8")).includes("[[")) drafts.push(page);
+  }
+  if (drafts.length) {
+    console.error(`build: ${drafts.join(", ")} still contain [[placeholders]] — fill in the legal text before deploying`);
+    process.exit(1);
+  }
+}
 
 await rm(DIST, { recursive: true, force: true });
 await mkdir(DIST, { recursive: true });
