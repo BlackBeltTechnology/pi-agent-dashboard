@@ -175,12 +175,17 @@ describe("enumeratePiCandidates — entries are files (E4, E5)", () => {
 		}
 	});
 
-	it("E5 (fails-closed): a DIRECTORY value is rejected by the same assertion", () => {
+	it("E5 (fails-closed): a DIRECTORY value is never persisted — a pi folder maps to its entry FILE", () => {
+		// Behaviour changed by pi-runtime-install-registry: a pi package folder is
+		// accepted, but the value to persist is its entry file, never the folder.
 		const dir = path.join(root, "repo", "node_modules", ALIAS);
 		writePiInstall(dir, "0.84.1");
 		const res = validatePiOverridePath(dir);
-		expect(res.ok).toBe(false);
-		expect(res.failedCheck).toBe("not-a-directory");
+		expect(res.ok).toBe(true);
+		expect(res.resolvedPath).toMatch(/cli\.js$/);
+		const empty = path.join(root, "empty-dir");
+		mkdirSync(empty);
+		expect(validatePiOverridePath(empty).failedCheck).toBe("not-a-directory");
 	});
 });
 
@@ -324,11 +329,14 @@ describe("validatePiOverridePath (E11–E13)", () => {
 		expect(res.reason).toContain("/nonexistent/pi");
 	});
 
-	it("E12: a real package directory fails the `not-a-directory` check by name", () => {
+	it("E12: a non-pi directory fails the `not-a-directory` check by name; a pi package dir maps to an entry", () => {
 		const pkgDir = writePiInstall(path.join(root, "pkg"), "0.84.1");
-		const res = validatePiOverridePath(pkgDir);
+		const plain = path.join(root, "plain-dir");
+		mkdirSync(plain);
+		const res = validatePiOverridePath(plain);
 		expect(res.ok).toBe(false);
 		expect(res.failedCheck).toBe("not-a-directory");
+		expect(validatePiOverridePath(pkgDir, {}, "module").resolvedPath).toMatch(/index\.js$/);
 	});
 
 	it("E13: an executable with no adjacent package.json is accepted with an unknown version", () => {

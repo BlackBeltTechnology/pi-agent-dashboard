@@ -8072,6 +8072,28 @@ Enumeration filesystem-only. Version from dir name (vm roots) or absent. Never s
 
 `invalidateNodeCandidatesCache()` wired into `ToolRegistry.rescan()`.
 
+### Pi runtime picker + install registry
+
+UI: `packages/client/src/components/settings/PiRuntimeSection.tsx`, opened in place from Settings › System › pi (`PiPage.tsx`, button `pi-runtime-status-change`). Pure rules: `pi-runtime-state.ts` (`resolvePickerState`, `laneValue`). See change: `pi-runtime-install-registry`.
+
+- One list: Built-in (default, no override) · found on computer (`enumeratePiCandidates`) · user-added.
+- One pick sets BOTH consumers: `pi` (spawn, `dist/cli.js`) and `pi-coding-agent` (server import, `dist/index.js`).
+- Advanced (collapsed) splits import lane. Auto-opens only when saved lanes differ or chains disagree.
+- Pick = pending state. Settings Save bar commits via `useSettingsDraftSource({ id: "pi-runtime", page: "pi" })` → ONE `POST /api/pi/runtime` (changed lanes only). Discard resets.
+- Saved pin always a selected row: match `candidateKey`, else package dir, else synthesised "Current" row. Never Built-in.
+- Registry: `~/.pi/dashboard/pi-installs.json` (`PiInstallRegistryStore`, `packages/server/src/pi/pi-install-registry.ts`). Shape `{version:1, installs:[{id,path,spawnEntry,moduleEntry,addedAt}]}`. Re-read per request. Atomic tmp+rename.
+- Selection stays in `~/.pi/dashboard/tool-overrides.json` (`pi` + `pi-coding-agent`). Spawn path unchanged.
+- `POST /api/pi/installs {path}` → `derivePiInstall` (`packages/shared/src/pi-installs/derive.ts`):
+  - expands `~`; rejects relative.
+  - accepts package dir, `dist/cli.js`, `dist/index.js`, `pi` bin (symlink, `<prefix>/bin/pi`, Windows `pi.cmd`).
+  - requires complete pi package; else 400 (e.g. "No pi found there").
+  - below floor → `tooOld` (listed, not selectable).
+  - already-found → `added`, not stored.
+- `DELETE /api/pi/installs/:id` edits list only.
+- `POST /api/pi/runtime` value per lane: registry id, or path validated by `validatePiOverridePath(path, deps, lane)`. Known version < `piCompatibility.minimum` → 400. `null` = Built-in (clears both overrides).
+- Row fields: `id`, `addedPath`, `removable`, `tooOld`, `missing` (added install deleted from disk → not selectable).
+- All endpoints behind `networkGuard`. Audit lines: `pi install registry changed`, `pi runtime selection applied`.
+
 ## Skill tool provisioning
 
 Skill packages can declare the external tools they need through a `pi.tools` manifest in their package.json. The registry ingests these at server bootstrap, so a skill tool IS a registry tool — same `list()` / `/api/tools` / Settings → Developer → Tools surface, same override + diagnostic trail. Two faces: library `ensureTools` and CLI `pi-dashboard-ensure`. Distinct from the build-time `pi-dashboard-resolve-tool.cjs` wrapper (path-only, untouched).

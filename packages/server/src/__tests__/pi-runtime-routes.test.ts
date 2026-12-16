@@ -20,6 +20,7 @@ import {
 } from "@blackbelt-technology/pi-dashboard-shared/tool-registry/index.js";
 import Fastify, { type FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { PiInstallRegistryStore } from "../pi/pi-install-registry.js";
 import { registerPiRuntimeRoutes } from "../routes/pi-runtime-routes.js";
 import type { NetworkGuard } from "../routes/route-deps.js";
 
@@ -93,14 +94,20 @@ function buildRegistry(store?: OverridesStore): ToolRegistry {
 	return r;
 }
 
+function installsStore(): PiInstallRegistryStore {
+	return new PiInstallRegistryStore({ filePath: path.join(root, "pi-installs.json") });
+}
+
 function buildServer(
 	registry: ToolRegistry,
 	guard: () => unknown = noGuard,
+	floorPath: string = path.join(root, "no-such-package.json"),
 ): FastifyInstance {
 	const fastify = Fastify();
 	registerPiRuntimeRoutes(fastify, {
 		registry,
 		networkGuard: guard() as NetworkGuard,
+		installsStore: installsStore(),
 		runtimeDeps: {
 			// Hermetic: no PATH lookup, no `npm root -g`, no real MANAGED_DIR.
 			managedDir: path.join(root, "managed"),
@@ -108,7 +115,7 @@ function buildServer(
 			anchorDir: path.join(root, "anchor"),
 			npmRootGlobal: () => "",
 			which: () => null,
-			floorPath: path.join(root, "no-such-package.json"),
+			floorPath,
 		},
 	});
 	return fastify;
@@ -135,7 +142,7 @@ describe("POST /api/pi/runtime — atomic dual write", () => {
 		await fastify.close();
 	});
 
-	it("E15: a throwing persist leaves NEITHER the file NOR the cache changed", async () => {
+	it("E15 / X1: a throwing persist leaves NEITHER the file NOR the cache changed", async () => {
 		const A = writeInstall("a", "0.84.1");
 		const B = writeInstall("b", "0.83.0");
 		class ThrowingStore extends OverridesStore {
@@ -205,17 +212,32 @@ describe("POST /api/pi/runtime — atomic dual write", () => {
 		await fastify.close();
 	});
 
-	it("rejects a directory selection with 400 and names the failed check", async () => {
+	it("rejects a non-pi directory selection with 400 and names the failed check", async () => {
+		const dir = path.join(root, "not-pi");
+		fs.mkdirSync(dir);
+		const fastify = buildServer(buildRegistry());
+		const res = await fastify.inject({
+			method: "POST",
+			url: "/api/pi/runtime",
+			payload: { spawn: dir },
+		});
+		expect(res.statusCode).toBe(400);
+		expect(res.json().error).toContain("not-a-directory");
+		expect(readPersisted().pi).toBeUndefined();
+		await fastify.close();
+	});
+
+	it("a package folder is accepted for both lanes and each gets its own entry", async () => {
 		const A = writeInstall("a", "0.84.1");
 		const fastify = buildServer(buildRegistry());
 		const res = await fastify.inject({
 			method: "POST",
 			url: "/api/pi/runtime",
-			payload: { spawn: A.pkgDir },
+			payload: { spawn: A.pkgDir, module: A.spawn },
 		});
-		expect(res.statusCode).toBe(400);
-		expect(res.json().error).toContain("not-a-directory");
-		expect(readPersisted().pi).toBeUndefined();
+		expect(res.statusCode).toBe(200);
+		expect(readPersisted().pi.path).toBe(A.spawn);
+		expect(readPersisted()["pi-coding-agent"].path).toBe(A.module);
 		await fastify.close();
 	});
 });
@@ -331,6 +353,117 @@ describe("E22: both endpoints are network-guarded", () => {
 		});
 		expect(get.statusCode).toBe(403);
 		expect(post.statusCode).toBe(403);
+		await fastify.close();
+	});
+});
+
+/** A server-package.json whose floor is `minimum`. */
+function writeFloor(minimum: string): string {
+	const p = path.join(root, "server-package.json");
+	fs.writeFileSync(p, JSON.stringify({ piCompatibility: { minimum, recommended: minimum, maximum: null } }));
+	return p;
+}
+
+describe("registry: POST/DELETE /api/pi/installs", () => {
+	it("adds a package folder, derives both entries and lists it as removable", async () => {
+		const A = writeInstall("a", "0.84.1");
+		const fastify = buildServer(buildRegistry());
+		const res = await fastify.inject({ method: "POST", url: "/api/pi/installs", payload: { path: A.pkgDir } });
+		expect(res.statusCode).toBe(200);
+		const { added, state } = res.json().data;
+		expect(added.spawnEntry).toBe(A.spawn);
+		expect(added.moduleEntry).toBe(A.module);
+		expect(added.version).toBe("0.84.1");
+		expect(added.removable).toBe(true);
+		expect(state.installs.some((i: { key: string }) => i.key === added.key)).toBe(true);
+
+		const listed = (await fastify.inject({ method: "GET", url: "/api/pi/installs" })).json().data;
+		const row = listed.installs.find((i: { id: string | null }) => i.id === added.id);
+		expect(row.removable).toBe(true);
+		expect(listed.installs.find((i: { key: string }) => i.key === "managed").removable).toBe(false);
+		await fastify.close();
+	});
+
+	it("rejects a folder with no pi with 'No pi found there' and leaves the list unchanged", async () => {
+		const dir = path.join(root, "Downloads");
+		fs.mkdirSync(dir);
+		const fastify = buildServer(buildRegistry());
+		const res = await fastify.inject({ method: "POST", url: "/api/pi/installs", payload: { path: dir } });
+		expect(res.statusCode).toBe(400);
+		expect(res.json().error).toBe("No pi found there");
+		expect(installsStore().list()).toEqual([]);
+		await fastify.close();
+	});
+
+	it("DELETE removes an added install; an unknown id is 404", async () => {
+		const A = writeInstall("a", "0.84.1");
+		const fastify = buildServer(buildRegistry());
+		const { added } = (await fastify.inject({ method: "POST", url: "/api/pi/installs", payload: { path: A.spawn } })).json().data;
+		const del = await fastify.inject({ method: "DELETE", url: `/api/pi/installs/${added.id}` });
+		expect(del.statusCode).toBe(200);
+		expect(installsStore().list()).toEqual([]);
+		const again = await fastify.inject({ method: "DELETE", url: `/api/pi/installs/${added.id}` });
+		expect(again.statusCode).toBe(404);
+		await fastify.close();
+	});
+
+	it("selecting by registry id writes both derived entries in one call", async () => {
+		const A = writeInstall("a", "0.84.1");
+		const fastify = buildServer(buildRegistry());
+		const { added } = (await fastify.inject({ method: "POST", url: "/api/pi/installs", payload: { path: A.pkgDir } })).json().data;
+		const res = await fastify.inject({ method: "POST", url: "/api/pi/runtime", payload: { spawn: added.id, module: added.id } });
+		expect(res.statusCode).toBe(200);
+		expect(readPersisted().pi.path).toBe(A.spawn);
+		expect(readPersisted()["pi-coding-agent"].path).toBe(A.module);
+		// The saved pin is reported against the added row, not as an unknown install.
+		const row = res.json().data.installs.find((i: { id: string | null }) => i.id === added.id);
+		expect(row.usedBy).toEqual({ spawn: true, module: true });
+		expect(res.json().data.installs.some((i: { key: string }) => i.key === "current")).toBe(false);
+		await fastify.close();
+	});
+
+	it("E6: a below-floor install is listed as tooOld, and selecting it is a 400 that writes nothing", async () => {
+		const old = writeInstall("legacy", "1.6.2");
+		const fastify = buildServer(buildRegistry(), noGuard, writeFloor("1.8.0"));
+		const res = await fastify.inject({ method: "POST", url: "/api/pi/installs", payload: { path: old.pkgDir } });
+		expect(res.statusCode).toBe(200);
+		const { added } = res.json().data;
+		expect(added.tooOld).toBe(true);
+
+		for (const payload of [{ spawn: added.id, module: added.id }, { spawn: old.spawn, module: old.module }]) {
+			const sel = await fastify.inject({ method: "POST", url: "/api/pi/runtime", payload });
+			expect(sel.statusCode).toBe(400);
+			expect(sel.json().error).toContain("1.8.0");
+		}
+		expect(readPersisted().pi).toBeUndefined();
+		expect(readPersisted()["pi-coding-agent"]).toBeUndefined();
+		await fastify.close();
+	});
+
+	it("X2: the registry endpoints are rejected by the same guard as /api/pi/runtime", async () => {
+		const fastify = buildServer(buildRegistry(), denyGuard);
+		const add = await fastify.inject({ method: "POST", url: "/api/pi/installs", payload: { path: "/x" } });
+		const del = await fastify.inject({ method: "DELETE", url: "/api/pi/installs/abc" });
+		const sel = await fastify.inject({ method: "POST", url: "/api/pi/runtime", payload: { spawn: null } });
+		expect(add.statusCode).toBe(403);
+		expect(del.statusCode).toBe(403);
+		expect(sel.statusCode).toBe(403);
+		await fastify.close();
+	});
+
+	it("X3: an added install deleted from disk is listed as missing and cannot be selected", async () => {
+		const A = writeInstall("a", "0.84.1");
+		const fastify = buildServer(buildRegistry());
+		const { added } = (await fastify.inject({ method: "POST", url: "/api/pi/installs", payload: { path: A.pkgDir } })).json().data;
+		fs.rmSync(A.pkgDir, { recursive: true, force: true });
+
+		const listed = (await fastify.inject({ method: "GET", url: "/api/pi/installs" })).json().data;
+		const row = listed.installs.find((i: { id: string | null }) => i.id === added.id);
+		expect(row.missing).toBe(true);
+
+		const sel = await fastify.inject({ method: "POST", url: "/api/pi/runtime", payload: { spawn: added.id } });
+		expect(sel.statusCode).toBe(400);
+		expect(readPersisted().pi).toBeUndefined();
 		await fastify.close();
 	});
 });

@@ -1,8 +1,10 @@
 /**
  * REST routes for pi runtime discovery + selection.
  *
- *   GET  /api/pi/installs  → every discoverable pi install + per-consumer state
- *   POST /api/pi/runtime   → set BOTH consumers in one atomic transaction
+ *   GET    /api/pi/installs      → every discoverable + user-added pi install + per-consumer state
+ *   POST   /api/pi/installs      → add ONE path; the server derives both entries
+ *   DELETE /api/pi/installs/:id  → remove a user-added install (never the selection)
+ *   POST   /api/pi/runtime       → set BOTH consumers in one atomic transaction
  *
  * Guarded by the same `networkGuard` as `/api/tools`.
  *
@@ -12,21 +14,35 @@
  * crash can break is not an invariant.
  *
  * See change: select-pi-runtime-install.
+ * Registry endpoints, id-or-path selection and the floor refusal:
+ * See change: pi-runtime-install-registry.
  */
 
-import { validatePiOverridePath } from "@blackbelt-technology/pi-dashboard-shared/pi-installs/index.js";
+import path from "node:path";
+import {
+	derivePiInstall,
+	expandHome,
+	isBelow,
+	samePackageDir,
+	validatePiOverridePath,
+} from "@blackbelt-technology/pi-dashboard-shared/pi-installs/index.js";
 import type {
+	AddPiInstallRequest,
+	AddPiInstallResponse,
+	PiInstallEntry,
 	PiInstallsResponse,
 	SetPiRuntimeRequest,
 } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
 import type { ToolRegistry } from "@blackbelt-technology/pi-dashboard-shared/tool-registry/index.js";
 import type { ApiResponse } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import type { FastifyInstance } from "fastify";
+import { type PiInstallRecord, PiInstallRegistryStore } from "../pi/pi-install-registry.js";
 import {
 	consumerDivergenceMessage,
 	PI_MODULE_TOOL,
 	PI_SPAWN_TOOL,
 	type PiRuntimeDeps,
+	piRuntimeFloor,
 	piRuntimeSnapshot,
 } from "../pi/pi-runtime.js";
 import type { NetworkGuard } from "./route-deps.js";
@@ -36,6 +52,8 @@ export interface PiRuntimeRoutesDeps {
 	networkGuard: NetworkGuard;
 	/** Test seam: overrides the enumeration inputs. */
 	runtimeDeps?: PiRuntimeDeps;
+	/** User-added installs; defaults to `~/.pi/dashboard/pi-installs.json`. */
+	installsStore?: PiInstallRegistryStore;
 }
 
 function buildInstallsResponse(
@@ -57,6 +75,11 @@ function buildInstallsResponse(
 				spawn: snap.spawn.candidateKey === c.key,
 				module: snap.module.candidateKey === c.key,
 			},
+			id: c.addedId ?? null,
+			addedPath: c.addedPath ?? null,
+			removable: c.addedId !== undefined,
+			tooOld: !c.meetsFloor,
+			missing: c.missing ?? false,
 		})),
 		spawn: snap.spawn,
 		module: snap.module,
@@ -70,32 +93,51 @@ function buildInstallsResponse(
 }
 
 /**
- * Validate ONE consumer's selection. `null` is Automatic (clears the pin in the
- * same transaction); anything else must survive `validatePiOverridePath`, and
- * the error names the check that failed so a 400 is actionable.
+ * Validate ONE consumer's selection. `null` is Built-in (clears the pin in the
+ * same transaction). A string is a registry id or a path — folder, either
+ * entry file, or `~/…` — and must survive `validatePiOverridePath` for this
+ * lane, which maps it to the lane's entry. A KNOWN version below the floor is
+ * refused: such an install may be listed but never selected.
  */
 function resolveSelection(
 	field: "spawn" | "module",
 	value: string | null | undefined,
+	added: PiInstallRecord[],
+	floor: string,
 ): { value: string | null } | { error: string } {
 	if (value === null) return { value: null };
 	if (typeof value !== "string" || !value.trim()) {
-		return { error: `body.${field} must be an absolute path or null` };
+		return { error: `body.${field} must be a registry id, an absolute path or null` };
 	}
-	const check = validatePiOverridePath(value.trim());
+	const raw = value.trim();
+	const rec = added.find((r) => r.id === raw || `added:${r.id}` === raw);
+	const candidate = rec ? (field === "spawn" ? rec.spawnEntry : rec.moduleEntry) : expandHome(raw);
+	if (!path.isAbsolute(candidate)) {
+		return { error: `${field}: use an absolute path or one starting with ~/` };
+	}
+	const check = validatePiOverridePath(candidate, {}, field);
 	if (!check.ok) {
 		return {
 			error: `${field}: ${check.reason} (failed check: ${check.failedCheck})`,
 		};
 	}
-	return { value: check.resolvedPath ?? value.trim() };
+	if (check.version && isBelow(check.version, floor)) {
+		return { error: `${field}: pi ${check.version} is too old (needs ${floor}+)` };
+	}
+	return { value: check.resolvedPath ?? candidate };
 }
 
 export function registerPiRuntimeRoutes(
 	fastify: FastifyInstance,
-	{ registry, networkGuard, runtimeDeps }: PiRuntimeRoutesDeps,
+	{ registry, networkGuard, runtimeDeps, installsStore }: PiRuntimeRoutesDeps,
 ): void {
-	const deps: PiRuntimeDeps = { registry, ...(runtimeDeps ?? {}) };
+	const store = installsStore ?? new PiInstallRegistryStore();
+	// The registry is re-read on every call so a second tab's add is visible.
+	const currentDeps = (): PiRuntimeDeps => ({
+		registry,
+		...(runtimeDeps ?? {}),
+		addedInstalls: store.list(),
+	});
 
 	// ── GET /api/pi/installs ───────────────────────────────────────────
 	fastify.get(
@@ -104,8 +146,71 @@ export function registerPiRuntimeRoutes(
 		async () =>
 			({
 				success: true,
-				data: buildInstallsResponse(deps),
+				data: buildInstallsResponse(currentDeps()),
 			}) satisfies ApiResponse<PiInstallsResponse>,
+	);
+
+	// ── POST /api/pi/installs ──────────────────────────────────────────
+	// ONE path in; the server derives both entries. A below-floor install is
+	// accepted into the list (listed as tooOld, refused on selection). An
+	// install already found on this computer is not duplicated: its existing
+	// row is returned as `added`.
+	fastify.post<{ Body: AddPiInstallRequest }>(
+		"/api/pi/installs",
+		{ preHandler: networkGuard },
+		async (request, reply) => {
+			const input = request.body?.path;
+			if (typeof input !== "string" || !input.trim()) {
+				reply.status(400);
+				return { success: false, error: "body.path is required" } satisfies ApiResponse;
+			}
+			const derived = derivePiInstall(input);
+			if (!derived.ok) {
+				reply.status(400);
+				return { success: false, error: derived.reason } satisfies ApiResponse;
+			}
+			const before = buildInstallsResponse(currentDeps());
+			const found = before.installs.find((i) => !i.readOnly && !i.missing && samePackageDir(i.pkgDir, derived.pkgDir));
+			if (found) {
+				return { success: true, data: { added: found, state: before } } satisfies ApiResponse<AddPiInstallResponse>;
+			}
+			const record = store.add({
+				path: expandHome(input.trim()),
+				spawnEntry: derived.spawnEntry,
+				moduleEntry: derived.moduleEntry,
+			});
+			// Audit line: a network-reachable write of a path later executed as pi.
+			fastify.log.info(
+				{ action: "add", id: record.id, path: derived.pkgDir, version: derived.version },
+				"pi install registry changed",
+			);
+			const state = buildInstallsResponse(currentDeps());
+			const added = state.installs.find((i) => i.id === record.id) as PiInstallEntry;
+			return { success: true, data: { added, state } } satisfies ApiResponse<AddPiInstallResponse>;
+		},
+	);
+
+	// ── DELETE /api/pi/installs/:id ────────────────────────────────────
+	// Edits the list only. The selection is a separate, Save-bar-committed
+	// write, so a removed install that was selected stays pinned until Save.
+	fastify.delete<{ Params: { id: string } }>(
+		"/api/pi/installs/:id",
+		{ preHandler: networkGuard },
+		async (request, reply) => {
+			const removed = store.remove(request.params.id);
+			if (!removed) {
+				reply.status(404);
+				return { success: false, error: "no such pi install" } satisfies ApiResponse;
+			}
+			fastify.log.info(
+				{ action: "remove", id: removed.id, path: removed.spawnEntry },
+				"pi install registry changed",
+			);
+			return {
+				success: true,
+				data: buildInstallsResponse(currentDeps()),
+			} satisfies ApiResponse<PiInstallsResponse>;
+		},
 	);
 
 	// ── POST /api/pi/runtime ───────────────────────────────────────────
@@ -115,13 +220,15 @@ export function registerPiRuntimeRoutes(
 		async (request, reply) => {
 			const body = request.body ?? {};
 			const changes: Record<string, string | null> = {};
+			const added = store.list();
+			const floor = piRuntimeFloor(runtimeDeps);
 
 			for (const [field, tool] of [
 				["spawn", PI_SPAWN_TOOL],
 				["module", PI_MODULE_TOOL],
 			] as const) {
 				if (!(field in body)) continue;
-				const resolved = resolveSelection(field, body[field]);
+				const resolved = resolveSelection(field, body[field], added, floor);
 				if ("error" in resolved) {
 					reply.status(400);
 					return { success: false, error: resolved.error } satisfies ApiResponse;
@@ -160,8 +267,8 @@ export function registerPiRuntimeRoutes(
 			// See change: select-pi-runtime-install.
 			fastify.log.info(
 				{
-					spawn: changes[PI_SPAWN_TOOL] ?? "automatic",
-					module: changes[PI_MODULE_TOOL] ?? "automatic",
+					spawn: PI_SPAWN_TOOL in changes ? (changes[PI_SPAWN_TOOL] ?? "built-in") : "unchanged",
+					module: PI_MODULE_TOOL in changes ? (changes[PI_MODULE_TOOL] ?? "built-in") : "unchanged",
 				},
 				"pi runtime selection applied",
 			);
@@ -174,7 +281,7 @@ export function registerPiRuntimeRoutes(
 
 			return {
 				success: true,
-				data: buildInstallsResponse(deps),
+				data: buildInstallsResponse(currentDeps()),
 			} satisfies ApiResponse<PiInstallsResponse>;
 		},
 	);

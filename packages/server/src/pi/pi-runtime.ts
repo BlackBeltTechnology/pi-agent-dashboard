@@ -16,11 +16,13 @@
  * See change: select-pi-runtime-install.
  */
 
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { getManagedDir } from "@blackbelt-technology/pi-dashboard-shared/managed-paths.js";
 import {
 	enumeratePiCandidates,
+	isBelow,
 	type PiCandidate,
 	piVersionDivergence,
 	pkgDirForEntry,
@@ -123,6 +125,45 @@ export interface PiRuntimeDeps {
 	managedDir?: string;
 	repoRoot?: string;
 	anchorDir?: string;
+	/** User-added installs (registry), listed after the enumerated ones. */
+	addedInstalls?: ReadonlyArray<{ id: string; path: string; spawnEntry: string; moduleEntry: string }>;
+}
+
+/** Merge explicit deps over the fixture seam (which wins over the live host). */
+function withFixture(deps: PiRuntimeDeps): PiRuntimeDeps {
+	return { ...(fixtureDeps(process.env) ?? {}), ...deps };
+}
+
+/** THE floor for runtime gating, from the same source the snapshot uses. */
+export function piRuntimeFloor(deps: PiRuntimeDeps = {}): string {
+	return resolvePiFloor(withFixture(deps).floorPath ?? serverPkgJsonPath());
+}
+
+/**
+ * Row for one user-added install. Re-checked on every snapshot: an install
+ * deleted from disk is `missing` with null entries, so it cannot be selected.
+ * See change: pi-runtime-install-registry.
+ */
+function addedCandidate(
+	rec: { id: string; path: string; spawnEntry: string; moduleEntry: string },
+	floor: string,
+): PiCandidate {
+	const present = existsSync(rec.spawnEntry) && existsSync(rec.moduleEntry);
+	const pkgDir = present ? pkgDirForEntry(rec.spawnEntry) : null;
+	const version = pkgDir ? readPkgVersion(path.join(pkgDir, "package.json")) : null;
+	return {
+		key: `added:${rec.id}`,
+		label: "Added",
+		pkgDir,
+		spawnEntry: present ? rec.spawnEntry : null,
+		moduleEntry: present ? rec.moduleEntry : null,
+		version,
+		meetsFloor: !version || !isBelow(version, floor),
+		floorUnknown: !version,
+		addedId: rec.id,
+		addedPath: rec.path,
+		missing: !present,
+	};
 }
 
 /**
@@ -184,13 +225,12 @@ export function piRuntimeSnapshot(
 	deps: PiRuntimeDeps = {},
 ): PiRuntimeSnapshot {
 	// Explicit deps win over the fixture seam, which wins over the live host.
-	const merged: PiRuntimeDeps = { ...(fixtureDeps(process.env) ?? {}), ...deps };
-	deps = merged;
+	deps = withFixture(deps);
 	const registry = deps.registry ?? getDefaultRegistry();
-	const floor = resolvePiFloor(deps.floorPath ?? serverPkgJsonPath());
+	const floor = piRuntimeFloor(deps);
 	const current = registry.resolve(PI_SPAWN_TOOL);
 
-	const candidates = enumeratePiCandidates({
+	const enumerated = enumeratePiCandidates({
 		anchorDir: deps.anchorDir ?? path.dirname(fileURLToPath(import.meta.url)),
 		managedDir: deps.managedDir ?? getManagedDir(),
 		repoRoot: deps.repoRoot ?? process.cwd(),
@@ -199,6 +239,14 @@ export function piRuntimeSnapshot(
 		floor,
 		currentSpawnPath: current.ok ? current.path : null,
 	});
+	// User-added installs follow the enumerated ones. The synthesised `current`
+	// row is dropped when an added install IS the current resolution, so a
+	// saved custom pin shows as its own row, not as an anonymous "current".
+	const added = (deps.addedInstalls ?? []).map((r) => addedCandidate(r, floor));
+	const candidates = [
+		...enumerated.filter((c) => !(c.readOnly && added.some((a) => samePackageDir(a.pkgDir, c.pkgDir)))),
+		...added,
+	];
 
 	const spawn = consumerOf(registry, PI_SPAWN_TOOL, candidates);
 	const module = consumerOf(registry, PI_MODULE_TOOL, candidates);
