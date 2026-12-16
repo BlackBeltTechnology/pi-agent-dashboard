@@ -270,13 +270,6 @@
       "disposition": "keep"
     },
     {
-      "file": "packages/client/src/components/session/SessionCard.tsx",
-      "literal": "kb",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
       "file": "packages/client/src/components/settings/pages/PublicSignIn.tsx",
       "literal": "google",
       "count": 1,
@@ -340,13 +333,6 @@
       "disposition": "keep"
     },
     {
-      "file": "packages/client/src/lib/chat/tool-summary.ts",
-      "literal": "kb_search ",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
       "file": "packages/client/src/lib/environment/detect-shell.ts",
       "literal": "browser",
       "count": 3,
@@ -359,13 +345,6 @@
       "count": 2,
       "reason": "Daemon setup step kind (\"browser-auth\" opens an OAuth URL), not browser-plugin.",
       "disposition": "keep"
-    },
-    {
-      "file": "packages/client/src/lib/git/git-api.ts",
-      "literal": "kb",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
     },
     {
       "file": "packages/client/src/lib/home/home-status.ts",
@@ -415,13 +394,6 @@
       "count": 1,
       "reason": "Web browser client kind (PairClient \"electron\" | \"browser\"), not browser-plugin.",
       "disposition": "keep"
-    },
-    {
-      "file": "packages/client/src/lib/session/card-section-meta.ts",
-      "literal": "kb",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
     },
     {
       "file": "packages/client/src/lib/session/session-grouping.ts",
@@ -788,20 +760,6 @@
       "disposition": "fix"
     },
     {
-      "file": "packages/server/src/routes/access-routes.ts",
-      "literal": "kb-source-trust.json",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/server/src/routes/git-routes.ts",
-      "literal": "kb",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
       "file": "packages/server/src/routes/pairing-routes.ts",
       "literal": "browser",
       "count": 1,
@@ -1064,13 +1022,6 @@
       "file": "packages/shared/src/browser-protocol.ts",
       "literal": "roles_list",
       "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/shared/src/card-sections.ts",
-      "literal": "kb",
-      "count": 2,
       "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
       "disposition": "fix"
     },

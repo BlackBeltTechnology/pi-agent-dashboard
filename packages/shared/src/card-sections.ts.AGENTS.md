@@ -1,6 +1,6 @@
 # card-sections.ts — index
 
-Session-card section visibility model. `CARD_SECTION_IDS` (openspec/git/process/kb/status/flows/memory/tags/spawn), `CardSectionPrefs {global?, folders?}` (sparse), `isValidSectionId` (`/^[a-z0-9-]{1,64}$/`), `isValidFolderPath` (absolute only — blocks `__proto__` keys), `cardSectionFolderKey` (`pathKey` fold, never realpath), `folderKeyForSession` (worktree → `gitWorktree.mainPath`), `resolveCardSectionVisible` (folder → global → visible), `getFolderOverride`/`getGlobalValue` (`null` = inherit), `countFolderOverrides`, caps `CARD_SECTIONS_MAX_FOLDERS`=1000 / `_MAX_KEYS`=64. See change: configurable-session-card-sections.
+Session-card section visibility model. `CARD_SECTION_IDS` (openspec/git/process/status/memory/tags/spawn; `kb` and `flows` are plugin-declared via manifest `cardSections`), `CardSectionPrefs {global?, folders?}` (sparse), `isValidSectionId` (`/^[a-z0-9-]{1,64}$/`), `isValidFolderPath` (absolute only — blocks `__proto__` keys), `cardSectionFolderKey` (`pathKey` fold, never realpath), `folderKeyForSession` (worktree → `gitWorktree.mainPath`), `resolveCardSectionVisible` (folder → global → visible), `getFolderOverride`/`getGlobalValue` (`null` = inherit), `countFolderOverrides`, caps `CARD_SECTIONS_MAX_FOLDERS`=1000 / `_MAX_KEYS`=64. See change: configurable-session-card-sections.
 
 ## add-focus-mode-and-card-block-toggles
 

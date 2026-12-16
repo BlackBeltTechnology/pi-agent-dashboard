@@ -47,6 +47,7 @@ async function setup() {
   const ctx = {
     logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
     consume: vi.fn(() => () => ["/w/repo"]),
+    provide: vi.fn(),
     sessionManager: { listAll: () => [] },
     fastify: { addHook: vi.fn() },
     onSessionResolved: () => () => {},

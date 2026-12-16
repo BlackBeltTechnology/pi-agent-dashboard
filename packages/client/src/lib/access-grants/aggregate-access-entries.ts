@@ -79,7 +79,7 @@ function entriesForStore(store: AccessStoreId, snapshot: AccessGrantSnapshot): A
     case "kbTrust":
       // Legacy entries carry only a hash: display the opaque hash as the
       // subject rather than erroring; the revoke target stays the hash.
-      return snapshot.kbTrust.map((k) => ({
+      return (snapshot.kbTrust ?? []).map((k) => ({
         id: k.hash,
         store,
         subject: k.subject ?? k.hash,

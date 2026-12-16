@@ -3140,6 +3140,8 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
   registerPiSettingsRoutes(fastify, { networkGuard, reloadConnectedSessions, readDashboardConfig: loadConfig });
   registerGitRoutes(fastify, {
     networkGuard, sessionManager, browserGateway, worktreeInitRegistry,
+    // Plugin-contributed project config files join the setup checklist. See change: decouple-kb-plugin-core-hooks.
+    pluginServiceEntries: (prefix) => pluginServiceRegistry.entries(prefix),
     sendToSession: (id, msg) => piGateway.sendToSession(id, msg),
     commitDraftRelay,
     // AI PR title/body suggestion via the server model runtime (@fast role).
@@ -3256,6 +3258,8 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
     preferencesStore,
     writeConfigPartial,
     provisioning: { registry: provisioning.registry, announce: provisioning.announce },
+    // Plugin-contributed read-only trust rows. See change: decouple-kb-plugin-core-hooks.
+    pluginServiceEntries: (prefix) => pluginServiceRegistry.entries(prefix),
   });
   // openspec-pipeline trust requests: create / poll / status + the two verified-proof native routes.
   // No route settles a request (approval is the WS). See change: dashboard-grant-pipeline-trust.

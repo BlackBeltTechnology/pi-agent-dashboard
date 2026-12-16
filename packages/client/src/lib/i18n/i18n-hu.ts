@@ -2881,8 +2881,6 @@ export const huCatalog: Record<string, string> = {
   "cardSections.descOpenspec": "Csatolt változás, műtermék-címkék, munkafolyamat-műveletek.",
   "cardSections.descGit": "Fejléc git sora: ág, PR, munkafa-címke, nem commitolt / előtte / mögötte.",
   "cardSections.descProcess": "Futó bash eszközök és háttérfolyamatok. Elrejtve a futó háttérfolyamatok figyelmeztető címkeként továbbra is megjelennek.",
-  "cardSections.labelKb": "Tudásbázis",
-  "cardSections.descKb": "Tudásbázis-sor (csak munkafa-munkamenetek).",
   "cardSections.descStatus": "Cél- és automatizálási jelvények.",
   "cardSections.descFlows": "Folyamatindító és aktív folyamat.",
   "cardSections.descMemory": "Memória-bővítmény sora.",

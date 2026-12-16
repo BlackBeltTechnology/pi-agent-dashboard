@@ -71,7 +71,7 @@ import { getSessionDisplayName } from "../../lib/session/session-display-name.js
 import { inferPlatform, pathKey } from "../../lib/session/session-grouping.js";
 import type { SessionDialogKind, SessionMenuActions, SessionMenuCtx } from "../../lib/session/session-menu-items.js";
 import { hasMovedAway, isRemoteOrigin, metaChipsVisible } from "../../lib/session/session-origin-view.js";
-import { useCardSectionVisible, useCardToast, usePluginNames, usePluginSectionFilter } from "../../lib/state/CardSectionsContext.js";
+import { useAnyCardSectionVisible, useCardSectionVisible, useCardToast, usePluginNames, usePluginSectionFilter } from "../../lib/state/CardSectionsContext.js";
 import { sessionScopeKey, useSessionMenuScope } from "../../lib/state/SessionMenuScopeContext.js";
 import { formatRelativeTime, formatTokens } from "../../lib/util/format.js";
 // flows-plugin components (FlowActivityBadge, SessionFlowActions) are
@@ -974,9 +974,13 @@ export function SessionCard({
     .map((pid) => pluginSectionId("actionbar", pid))
     .filter((id): id is string => id !== null)
     .join(" ") || undefined;
-  // One literal for the KB card-section id: the visibility gate and the preview outline marker.
-  const kbPart = "kb";
-  const showKb = useCardSectionVisible(session, kbPart);
+  // The worktree-slot block is gated by the card sections loaded plugins declare for that slot (manifest
+  // `cardSections`; no id is named in core). No declaration → ungated. The ids double as the preview outline marker.
+  const worktreeSectionIds = useDeclaredCardSections()
+    .filter((s) => s.slot === WORKTREE_CARD_SECTION_SLOT)
+    .map((s) => s.id);
+  const worktreePart = worktreeSectionIds.join(" ") || undefined;
+  const showWorktreeSection = useAnyCardSectionVisible(session, worktreeSectionIds);
   const showGit = useCardSectionVisible(session, "git");
   const showStatus = useCardSectionVisible(session, "status");
   const showProcess = useCardSectionVisible(session, "process");
@@ -1699,8 +1703,8 @@ export function SessionCard({
           legend (-top-2) does not reach into the claim above.
           See change: kb-row-on-worktree-session-card.
           See change: fix-slot-pill-legend-and-stale-overflow. */}
-      {showKb && session.gitWorktree && (
-        <div data-card-part={kbPart} className="mt-2.5 flex flex-col gap-2.5" data-testid="worktree-card-section-gap">
+      {showWorktreeSection && session.gitWorktree && (
+        <div data-card-part={worktreePart} className="mt-2.5 flex flex-col gap-2.5" data-testid="worktree-card-section-gap">
           <WorktreeCardSectionSlot folder={{ cwd: session.cwd }} />
         </div>
       )}
@@ -2171,9 +2175,13 @@ function MemorySubcard({ session }: { session: DashboardSession }) {
   );
 }
 
+/** Slot of the worktree-session block; declared sections bound to it gate the block. */
+const WORKTREE_CARD_SECTION_SLOT = "worktree-card-section";
+
 /** One subcard per declared card section of a loaded plugin. */
 function DeclaredSectionSubcards({ session }: { session: DashboardSession }) {
-  const sections = useDeclaredCardSections();
+  // Sections bound to the worktree slot gate that slot's block (rendered above), not a subcard of their own.
+  const sections = useDeclaredCardSections().filter((s) => s.slot !== WORKTREE_CARD_SECTION_SLOT);
   return (
     <>
       {sections.map((section) => (

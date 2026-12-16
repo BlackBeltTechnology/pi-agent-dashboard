@@ -2883,8 +2883,6 @@ export const zhCNCatalog: Record<string, string> = {
   "cardSections.descOpenspec": "已附加的变更、工件标签、工作流操作。",
   "cardSections.descGit": "标题中的 git 行：分支、PR、工作树标签、未提交/领先/落后。",
   "cardSections.descProcess": "正在运行的 bash 工具和后台进程。隐藏时，正在运行的后台进程仍会显示为警告标签。",
-  "cardSections.labelKb": "知识库",
-  "cardSections.descKb": "知识库行（仅工作树会话）。",
   "cardSections.descStatus": "目标和自动化徽章。",
   "cardSections.descFlows": "流程启动器和活动流程。",
   "cardSections.descMemory": "记忆插件行。",

@@ -20,6 +20,7 @@ import {
   admitCwd,
   type IndeterminateInfo,
 } from "@blackbelt-technology/pi-dashboard-shared/cwd-guard.js";
+import { provideCoreHooks } from "./core-hooks.js";
 import { KbJobRegistry } from "./job-registry.js";
 import { applyConfigPatchAndTrust, mountKbRoutes, preflightWrite, reindexAll } from "./kb-routes.js";
 import { outcomeOf } from "./reindex-runner.js";
@@ -45,6 +46,8 @@ async function admitActionCwd(
 
 async function registerPlugin(ctx: ServerPluginContext): Promise<void> {
   ctx.logger.info("kb-plugin server entry activated");
+  // Generic core hooks: the setup-checklist config file and the read-only trust listing.
+  provideCoreHooks(ctx.provide);
   const registry = new KbJobRegistry();
 
   const hostKnown = ctx.consume<() => string[]>(HOST_KNOWN_FOLDERS);
