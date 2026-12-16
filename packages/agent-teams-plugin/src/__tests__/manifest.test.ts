@@ -28,7 +28,7 @@ import { createFakeHostCtx, createFakeRuntimeHost, FakeClock } from "./harness/i
 const PKG_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const readManifest = (pkg: string) =>
   (JSON.parse(fs.readFileSync(path.resolve(PKG_ROOT, "..", pkg, "package.json"), "utf8")) as {
-    "pi-dashboard-plugin": { id: string; emits?: string[]; claims?: Array<{ slot: string; component: string }> };
+    "pi-dashboard-plugin": { id: string; emits?: string[]; claims?: Array<{ slot: string; component: string }>; routeTiers?: Array<{ path: string }> };
   })["pi-dashboard-plugin"];
 const manifest = readManifest("agent-teams-plugin");
 const teamManifest = readManifest("team-plugin");
@@ -95,8 +95,8 @@ describe("no collision with the team plugin (S103)", () => {
     // lane request types are namespaced by this plugin's id
     for (const t of LANE_TYPES) expect(t.startsWith("agent-teams/")).toBe(true);
     // REST prefix / data dir derive from the plugin id
-    const routeTiers = fs.readFileSync(path.resolve(PKG_ROOT, "..", "shared/src/route-tiers.ts"), "utf8");
-    expect(routeTiers).toContain("/api/plugins/agent-teams/teams");
+    // route tiers are declared in this manifest (change: plugin-declared-route-tiers), not in the core table
+    expect(manifest.routeTiers?.map((r) => r.path)).toContain("/api/plugins/agent-teams/teams");
     expect(`/api/plugins/${manifest.id}/`).not.toBe(`/api/plugins/${teamManifest.id}/`);
   });
 

@@ -502,43 +502,6 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
                 "default": true
             }
         ],
-        "routeTiers": [
-            {
-                "method": "GET",
-                "path": "/api/plugins/flows/file",
-                "tier": "observe"
-            },
-            {
-                "method": "GET",
-                "path": "/api/plugins/flows/files",
-                "tier": "observe"
-            },
-            {
-                "method": "GET",
-                "path": "/api/plugins/flows/flow-inputs",
-                "tier": "observe"
-            },
-            {
-                "method": "GET",
-                "path": "/api/plugins/flows/edit-mode-default",
-                "tier": "observe"
-            },
-            {
-                "method": "GET",
-                "path": "/api/plugins/flows/edit-mode-state",
-                "tier": "observe"
-            },
-            {
-                "method": "POST",
-                "path": "/api/plugins/flows/control",
-                "tier": "operate"
-            },
-            {
-                "method": "PUT",
-                "path": "/api/plugins/flows/edit-mode-default",
-                "tier": "operate"
-            }
-        ],
         "mcpDenylist": [
             {
                 "pattern": "/api/plugins/flows/",
@@ -933,18 +896,6 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
                 "@blackbelt-technology/pi-dashboard-context-manager"
             ]
         },
-        "routeTiers": [
-            {
-                "method": "GET",
-                "path": "/api/plugins/skill-search-settings/config",
-                "tier": "operate"
-            },
-            {
-                "method": "PUT",
-                "path": "/api/plugins/skill-search-settings/config",
-                "tier": "operate"
-            }
-        ],
         "mcpDenylist": [
             {
                 "pattern": "/api/plugins/skill-search-settings/",
@@ -1069,18 +1020,6 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
                 "label": "Diagnostics",
                 "pattern": "^subagent-admission-refused$",
                 "default": false
-            }
-        ],
-        "routeTiers": [
-            {
-                "method": "GET",
-                "path": "/api/plugins/subagents/limits",
-                "tier": "observe"
-            },
-            {
-                "method": "POST",
-                "path": "/api/plugins/subagents/stop",
-                "tier": "operate"
             }
         ],
         "mcpDenylist": [

@@ -8,9 +8,12 @@
 import { hasRouteTier, routeTier } from "@blackbelt-technology/pi-dashboard-shared/route-tiers.js";
 import { rank, type Tier } from "@blackbelt-technology/pi-dashboard-shared/tiers.js";
 import { describe, expect, it } from "vitest";
+import { registerAgentTeamsRouteTiers } from "../../../__tests__/harness/manifest-route-tiers.js";
 import type { Team } from "../../../shared/types.js";
 import { launcherOf } from "../launcher.js";
 import { createGroupEnv, type GroupEnv } from "./launcher-env.js";
+
+registerAgentTeamsRouteTiers(); // the loader's boot registration, so the tier gate below sees the manifest rows
 
 const ROUTE = "/openspec-relaunch";
 const OWNER = { iss: "https://idp", sub: "owner" };

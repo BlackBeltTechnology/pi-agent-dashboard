@@ -4,11 +4,14 @@
  * identity seam. Observe bearer → tier gate's `insufficient_scope`; a
  * trusted-network caller without credentials passes the tier gate and is
  * refused by the predicate; an operate bearer reaches the bridge.
- * See change: add-obs-studio-plugin (test-plan E17, E15 parity in situ).
+ * The tier rows come from this plugin's manifest `routeTiers`, registered as the host loader does at boot.
+ * @structural-pin reads this plugin's own package.json manifest: the declared `routeTiers` rows are the contract under test
+ * See change: add-obs-studio-plugin (test-plan E17, E15 parity in situ); plugin-declared-route-tiers.
  */
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { clearPluginRouteTiers, registerPluginRouteTiers } from "@blackbelt-technology/pi-dashboard-shared/route-tiers.js";
 import type { FastifyInstance } from "fastify";
 import { afterEach, describe, expect, it } from "vitest";
 import { registerBearerAuth } from "../../../../server/src/auth/bearer-auth.js";
@@ -21,10 +24,20 @@ import { obsApp } from "./helpers.js";
 
 const apps: FastifyInstance[] = [];
 afterEach(async () => {
+  clearPluginRouteTiers();
   for (const a of apps.splice(0)) await a.close();
 });
 
+function registerManifestRouteTiers(): void {
+  const pkg = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, "../../../package.json"), "utf8")) as {
+    "pi-dashboard-plugin": { id: string; routeTiers: Parameters<typeof registerPluginRouteTiers>[1] };
+  };
+  const m = pkg["pi-dashboard-plugin"];
+  expect(registerPluginRouteTiers(m.id, m.routeTiers).rejected).toEqual([]);
+}
+
 async function mk() {
+  registerManifestRouteTiers();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "obs-host-gates-"));
   const reg = new PairedDeviceRegistry(path.join(dir, "paired.json"));
   const tokens = { observe: reg.add("o", "manual", "observe").token, operate: reg.add("p", "manual", "operate").token };

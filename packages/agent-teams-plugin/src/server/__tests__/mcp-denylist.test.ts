@@ -9,8 +9,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { ROUTE_TIERS } from "@blackbelt-technology/pi-dashboard-shared/route-tiers.js";
+import { hasRouteTier, routeTier } from "@blackbelt-technology/pi-dashboard-shared/route-tiers.js";
 import { describe, expect, it } from "vitest";
+import { registerAgentTeamsRouteTiers } from "../../__tests__/harness/manifest-route-tiers.js";
 import { API_PREFIX } from "../routes.js";
 
 const POSTS = ["/api/plugins/agent-teams/teams/:id/members/:name/stop", "/api/plugins/agent-teams/teams/:id/shutdown"];
@@ -51,6 +52,7 @@ describe("MCP denylist (S72)", () => {
   });
 
   it("the routes are control-tier rows (the tiered MCP filter never sees a denylisted path)", () => {
-    for (const p of POSTS) expect(ROUTE_TIERS.find((r) => r.method === "POST" && r.path === p)?.tier).toBe("control");
+    registerAgentTeamsRouteTiers();
+    for (const p of POSTS) expect(hasRouteTier("POST", p) && routeTier("POST", p), p).toBe("control");
   });
 });

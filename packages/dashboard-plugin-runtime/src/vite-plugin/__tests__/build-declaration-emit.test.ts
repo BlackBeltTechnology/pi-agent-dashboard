@@ -26,7 +26,7 @@ let outDir: string;
 /** Extra temp repos created by a test (cleaned in afterEach). */
 const extraRoots: string[] = [];
 
-function writePlugin(id: string, opts: { fixture?: boolean; targetRoot?: string } = {}): void {
+function writePlugin(id: string, opts: { fixture?: boolean; targetRoot?: string; routeTiers?: unknown[] } = {}): void {
   const pkgDir = path.join(opts.targetRoot ?? root, "packages", id);
   fs.mkdirSync(path.join(pkgDir, "src"), { recursive: true });
   const component = `${id.replace(/[^a-zA-Z0-9]/g, "_")}Panel`;
@@ -47,6 +47,7 @@ function writePlugin(id: string, opts: { fixture?: boolean; targetRoot?: string 
           client: "src/client.tsx",
           claims: [{ slot: "settings-section", component }],
           ...(opts.fixture ? { fixture: true } : {}),
+          ...(opts.routeTiers ? { routeTiers: opts.routeTiers } : {}),
         },
       },
       null,
@@ -91,6 +92,14 @@ describe("build declaration emit (E7, E8)", () => {
     expect(read.declaration.schemaVersion).toBe(BUILD_DECLARATION_SCHEMA_VERSION);
     expect(read.declaration.fixturePolicy).toBe("excluded");
     expect(read.declaration.pluginRegistryHash).toBe(embedded);
+  });
+
+  it("keeps server-only `routeTiers` out of the generated client registry (bundle size)", () => {
+    writePlugin("alpha", { routeTiers: [{ method: "GET", path: "/api/plugins/alpha/x", tier: "observe" }] });
+    const { content } = regeneratePluginRegistry(root, true);
+    expect(content).toContain('"id": "alpha"');
+    expect(content).not.toContain("routeTiers");
+    expect(content).not.toContain("/api/plugins/alpha/x");
   });
 
   it("E8 dev emit writes nothing", () => {

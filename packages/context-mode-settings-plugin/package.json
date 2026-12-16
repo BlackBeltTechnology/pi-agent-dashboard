@@ -87,6 +87,18 @@
           "tz"
         ]
       }
+    ],
+    "routeTiers": [
+      {
+        "method": "GET",
+        "path": "/api/plugins/context-mode-settings/config",
+        "tier": "operate"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/plugins/context-mode-settings/config",
+        "tier": "operate"
+      }
     ]
   },
   "peerDependencies": {

@@ -13,7 +13,7 @@
 
 ```mermaid
 flowchart LR
-  M["plugin package.json<br/>pi-dashboard-plugin.routeTiers"] --> V["validate + prefix<br/>/api/plugins/&lt;id&gt;&lt;subpath&gt;"]
+  M["plugin package.json<br/>pi-dashboard-plugin.routeTiers"] --> V["validate: under<br/>/api/plugins/&lt;id&gt;/"]
   V --> R["registerPluginRouteTiers()"]
   R --> G["routeTier(method, path)"]
   C["Core ROUTE_TIERS"] --> G
@@ -22,8 +22,8 @@ flowchart LR
 
 ### Key Decisions
 
-1. **Declarative manifest field (`pi-dashboard-plugin.routeTiers`)**: Array of `{ method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", path: string, tier: "observe" | "control" | "operate" }` where `path` is relative to `/api/plugins/<id>` (e.g. `"/teams/:id"`).
-2. **Namespace confinement**: `registerPluginRouteTiers(pluginId, entries)` rejects any subpath not starting with `/`, containing `..`, or naming a different plugin prefix; prefixes every valid entry with `/api/plugins/${pluginId}`.
+1. **Declarative manifest field (`pi-dashboard-plugin.routeTiers`)**: Array of `{ method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", path: string, tier: "observe" | "control" | "operate" }` where `path` is the full route pattern under `/api/plugins/<id>` (e.g. `"/api/plugins/team/teams/:id"`), as already fixed by the registry seam on `develop`.
+2. **Namespace confinement**: `registerPluginRouteTiers(pluginId, entries)` rejects any path not under `/api/plugins/${pluginId}/` (or the bare root), containing `..`, or naming a different plugin prefix.
 3. **Fail closed**: Malformed entries are ignored with a warning; any unmatched `/api/plugins/*` route continues to resolve to `operate`.
 4. **Static parity tests**: Replace hardcoded route-tier unit tests against `packages/shared` with a workspace contract test asserting every plugin's Fastify routes have an explicit tier (or intentional `operate` default) and zero `/api/plugins/*` literals remain in `packages/shared/src/route-tiers.ts`.
 

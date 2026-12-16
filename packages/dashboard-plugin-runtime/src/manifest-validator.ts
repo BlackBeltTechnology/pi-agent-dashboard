@@ -1197,7 +1197,7 @@ function normalizeRouteTiers(value: unknown, pluginId: string): PluginRouteTier[
     const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
     const entry = { method: typeof r.method === "string" ? r.method.toUpperCase() : "", path: r.path, tier: r.tier } as RouteTierEntry;
     const ok =
-      isUnderPluginPrefix(pluginId, entry.path) &&
+      isUnderPluginPrefix(pluginId, entry.path, { allowRoot: true }) &&
       ["GET", "POST", "PUT", "PATCH", "DELETE"].includes(entry.method) &&
       (entry.tier === "observe" || entry.tier === "control" || entry.tier === "operate");
     if (!ok) {
