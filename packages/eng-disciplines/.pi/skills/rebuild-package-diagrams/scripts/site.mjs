@@ -1,8 +1,9 @@
 // build-site: assemble a rebuild package + its diagrams into one self-contained HTML catalog.
-// See change: add-rebuild-package-diagrams, add-catalog-questions, add-catalog-ui-model.
+// See change: add-rebuild-package-diagrams, add-catalog-questions, add-catalog-ui-model, add-catalog-actors.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { actorsData, checkActors, readActors } from "./actors.mjs";
 import { archViews, checkArch, readArch, toMermaidC4, toStructurizr } from "./arch.mjs";
 import { behaviourData } from "./behaviour.mjs";
 import { checkCrud, crudData, readCrud } from "./crud.mjs";
@@ -123,6 +124,9 @@ function addAnalyses(pkgDir, data, { ui, model, local }, errors) {
   const mapping = readMapping(pkgDir);
   if (mapping) errors.push(...checkUsage(ui, data.useCases, mapping));
   data.usage = mapping && !errors.length ? usageData(pkgDir, mapping, local) : null;
+  const actors = readActors(pkgDir);
+  if (actors) errors.push(...checkActors(pkgDir, actors, data.useCases, ui));
+  data.actors = actors && !errors.length ? actorsData(actors, data.useCases) : null;
 }
 
 /** Assemble the catalog data object. Returns {data, errors}. */
