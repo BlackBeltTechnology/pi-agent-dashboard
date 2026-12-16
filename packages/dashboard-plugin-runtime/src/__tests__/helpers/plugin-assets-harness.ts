@@ -25,7 +25,7 @@ export function mkPlugin(repo: string, id: string, files: Record<string, string 
         client: "./src/c.tsx",
         clientBundle: "./dist/client/client.js",
         clientStyles: "./dist/client/s.css",
-        hostApi: "^2.0.0",
+        hostApi: "^3.0.0",
       },
     }),
   );

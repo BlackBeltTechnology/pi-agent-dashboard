@@ -1753,8 +1753,8 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
   // loader's topological order guarantees a provider's registerPlugin runs
   // before a dependent's consume. In-process only.
   // See change: register-plugin-automation-events.
-  // Records the PROVIDER plugin per key and enforces `automation.action.<source>`
-  // key ownership (provider id MUST equal <source>). Host-set entries
+  // Records the PROVIDER plugin per key and enforces service-key
+  // ownership (provider id MUST equal <source>). Host-set entries
   // (`.set`) carry provider "host". See change: harden-git-terminal-plugin-boundaries (D16).
   const pluginServiceRegistry = createPluginServiceRegistry();
   // Manifest `emits` per plugin, recorded at context creation. A plugin's types
@@ -1763,7 +1763,13 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
   const pluginManifestEmits = new Map<string, readonly string[]>();
   const loadedManifestEmits = (pluginId: string): readonly string[] | undefined =>
     getPluginStatusStore().getStatus(pluginId)?.loaded === true ? pluginManifestEmits.get(pluginId) : undefined;
-  // Read-only lookup for the automation action registry's subset check.
+  // Manifest `consumesServicePrefix` per plugin (same lifecycle as `emits`):
+  // the namespace whose providers widen that plugin's emit allowlist.
+  // See change: decouple-automation-plugin-core-hooks.
+  const pluginServicePrefixes = new Map<string, string>();
+  const loadedServicePrefix = (pluginId: string): string | undefined =>
+    getPluginStatusStore().getStatus(pluginId)?.loaded === true ? pluginServicePrefixes.get(pluginId) : undefined;
+  // Read-only lookup for the consuming plugin's action registry subset check.
   pluginServiceRegistry.set("host.pluginManifestEmits", loadedManifestEmits);
   // Host-provided known-folder set for plugin cwd validation: session cwds ∪
   // pinned directories, as a LIVE getter (not a boot-time snapshot) so plugins
@@ -4629,7 +4635,7 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
             getPluginConfigFromFile(loadConfig(), id) as Record<string, unknown>,
           // Bracket this plugin's activation for route-owner attribution (D24): the
           // next plugin's createContext re-begins; the finally below ends.
-          createContext: (plugin) => (routeOwners.begin(plugin.manifest.id), pluginManifestEmits.set(plugin.manifest.id, plugin.manifest.emits ?? []), recordPluginPolicyOwnership(plugin), createServerPluginContext(
+          createContext: (plugin) => (routeOwners.begin(plugin.manifest.id), pluginManifestEmits.set(plugin.manifest.id, plugin.manifest.emits ?? []), (plugin.manifest.consumesServicePrefix ? pluginServicePrefixes.set(plugin.manifest.id, plugin.manifest.consumesServicePrefix) : pluginServicePrefixes.delete(plugin.manifest.id)), recordPluginPolicyOwnership(plugin), createServerPluginContext(
             {
               fastify,
               isPiExtensionInstalled,
@@ -4986,8 +4992,8 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
               // `plugin_emit_event` control message; the in-session bridge
               // re-emits it on pi.events). Same trust gate as abortSession.
               // See change: automation-emit-configured-event.
-              // Only event types in the plugin's manifest `emits` (live; automation also
-              // gets its accepted action providers' emits) pass.
+              // Only event types in the plugin's manifest `emits` (live; a plugin declaring
+              // `consumesServicePrefix` also gets its accepted providers' emits) pass.
               // See change: harden-git-terminal-plugin-boundaries (D16).
               // Rejected plugin_action / plugin-route command counter (/api/health).
               // See change: update-flows-plugin (task 2.4).
@@ -5002,7 +5008,8 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
                     allowed: () =>
                       pluginEventSeam.computeEmitAllowlist(plugin.manifest.id, {
                         manifestEmits: loadedManifestEmits,
-                        actionEntries: () => pluginServiceRegistry.entries("automation.action."),
+                        servicePrefix: loadedServicePrefix,
+                        serviceEntries: (prefix) => pluginServiceRegistry.entries(prefix),
                       }),
                   },
                 ),
@@ -5018,8 +5025,8 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
                   (sid, m) => piGateway.sendToSession(sid, m as Parameters<typeof piGateway.sendToSession>[1]),
                   sessionId, msg,
                 ),
-              // Attributed to this plugin; `automation.action.<source>` keys are
-              // refused unless `<source>` is this plugin's id (logged, no throw).
+              // Attributed to this plugin; owned-namespace keys are refused unless
+              // `<source>` is this plugin's id (logged, no throw).
               provide: (name, value) => { pluginServiceRegistry.provide(plugin.manifest.id, name, value); },
               consume: <T = unknown>(name: string) =>
                 pluginServiceRegistry.get<T>(name),

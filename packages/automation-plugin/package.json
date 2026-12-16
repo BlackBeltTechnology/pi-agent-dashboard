@@ -41,6 +41,7 @@
     "id": "automation",
     "displayName": "Automations",
     "emits": [],
+    "consumesServicePrefix": "automation.action.",
     "i18nCatalog": "catalog",
     "priority": 100,
     "client": "./src/client/index.tsx",

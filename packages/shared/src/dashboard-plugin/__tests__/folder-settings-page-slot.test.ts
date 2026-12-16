@@ -4,7 +4,7 @@
  */
 import { describe, expect, expectTypeOf, it } from "vitest";
 import type { SlotPropsMap } from "../slot-props.js";
-import type { SlotId } from "../slot-types.js";
+import type { CoreSlotId, SlotId } from "../slot-types.js";
 import { SLOT_DEFINITIONS, type SlotPredicateInput } from "../slot-types.js";
 
 describe("folder-settings-page slot", () => {
@@ -20,7 +20,7 @@ describe("folder-settings-page slot", () => {
 
   it("is part of the SlotId union (coverage assertions in slot-types/slot-props compile)", () => {
     expectTypeOf<"folder-settings-page">().toExtend<SlotId>();
-    const covered: { [K in SlotId]: SlotPropsMap[K] } | undefined = undefined;
+    const covered: { [K in CoreSlotId]: SlotPropsMap[K] } | undefined = undefined;
     expect(covered).toBeUndefined();
   });
 });

@@ -45,6 +45,7 @@ import {
 import { normalizeReplayEntryTypes } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/replay-entry-types.js";
 import {
   type SettingsTab,
+  isPluginSlotId,
   SLOT_DEFINITIONS,
   type SlotId,
 } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/slot-types.js";
@@ -138,6 +139,9 @@ export class ManifestValidationError extends Error {
 }
 
 const VALID_SLOT_IDS = new Set<string>(Object.keys(SLOT_DEFINITIONS));
+
+/** A host-owned slot id or a well-formed plugin-scoped `plugin:<owner>:<slot>` id. */
+const isKnownSlotId = (id: string): boolean => VALID_SLOT_IDS.has(id) || isPluginSlotId(id);
 
 const NAV_LABEL_MAX = 40;
 const NAV_DESCRIPTION_MAX = 200;
@@ -352,10 +356,10 @@ function validateClaim(claim: unknown, pluginId: string, index: number, ownCateg
   if (typeof c.slot !== "string") {
     throw new ManifestValidationError(pluginId, `claims[${index}].slot is required`);
   }
-  if (!VALID_SLOT_IDS.has(c.slot)) {
+  if (!isKnownSlotId(c.slot)) {
     throw new ManifestValidationError(
       pluginId,
-      `claims[${index}].slot "${c.slot}" is not a known slot id. Valid ids: ${[...VALID_SLOT_IDS].join(", ")}`,
+      `claims[${index}].slot "${c.slot}" is not a known slot id. Valid ids: ${[...VALID_SLOT_IDS].join(", ")}, or a plugin-scoped "plugin:<owner>:<slot>"`,
     );
   }
   const slotId = c.slot as SlotId;
@@ -1094,6 +1098,8 @@ export function validateManifest(raw: unknown, fallbackId = "unknown"): PluginMa
   }
 
   const emits = m.emits !== undefined ? validateEmits(m.emits, pluginId) : undefined;
+  const consumesServicePrefix =
+    m.consumesServicePrefix !== undefined ? validateServicePrefix(m.consumesServicePrefix, pluginId) : undefined;
   // Lenient: a malformed value contributes nothing, never a load failure (G6).
   // See change: update-flows-plugin (D3).
   const replayEntryTypes = normalizeReplayEntryTypes(m.replayEntryTypes);
@@ -1152,6 +1158,7 @@ export function validateManifest(raw: unknown, fallbackId = "unknown"): PluginMa
     ...(projectTypes ? { projectTypes } : {}),
     ...(eventTypes ? { eventTypes } : {}),
     ...(emits ? { emits } : {}),
+    ...(consumesServicePrefix ? { consumesServicePrefix } : {}),
     ...(replayEntryTypes.length > 0 ? { replayEntryTypes } : {}),
     ...(eventGroups.length > 0 ? { eventGroups } : {}),
     ...(routeTiers.length > 0 ? { routeTiers } : {}),
@@ -1283,7 +1290,7 @@ function normalizeCardSections(value: unknown, pluginId: string): PluginCardSect
       !(CARD_SECTION_IDS as readonly string[]).includes(id) &&
       !RESERVED_SECTION_PREFIXES.some((p) => id.startsWith(p)) &&
       typeof r.slot === "string" &&
-      VALID_SLOT_IDS.has(r.slot);
+      isKnownSlotId(r.slot);
     if (!ok) {
       console.warn(`[plugin:${pluginId}] cardSections entry ignored (${String(id)}): needs a valid non-core id and a known slot`);
       continue;
@@ -1358,6 +1365,29 @@ function normalizeToolCallCategories(value: unknown, pluginId: string): PluginTo
     out.push({ id, label: typeof r.label === "string" && r.label !== "" ? r.label : id, default: r.default !== false });
   }
   return out;
+}
+
+/** Max length of a manifest `consumesServicePrefix`. */
+export const MAX_SERVICE_PREFIX_LENGTH = 128;
+
+/**
+ * `consumesServicePrefix`: a dotted service-key namespace ending in `.`
+ * (letters, digits, `-`, `_`, `.`; no whitespace). Rejects anything else.
+ * See change: decouple-automation-plugin-core-hooks.
+ */
+function validateServicePrefix(value: unknown, pluginId: string): string {
+  if (
+    typeof value !== "string" ||
+    value.length < 2 ||
+    value.length > MAX_SERVICE_PREFIX_LENGTH ||
+    !/^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.$/.test(value)
+  ) {
+    throw new ManifestValidationError(
+      pluginId,
+      `manifest.consumesServicePrefix must be a dotted namespace ending in "." (<= ${MAX_SERVICE_PREFIX_LENGTH} chars)`,
+    );
+  }
+  return value;
 }
 
 /** Max entries in a manifest `emits` list. */

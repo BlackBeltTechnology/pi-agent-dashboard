@@ -28,10 +28,10 @@ describe("skill-search-settings-plugin manifest", () => {
     expect(claim.placement).toEqual({ kind: "embed", page: "library", title: "Skill search" });
   });
 
-  it("requires the context manager pi extension and host API ^2.10.0", () => {
+  it("requires the context manager pi extension and host API ^3.0.0", () => {
     const v = validateManifest(manifest, "skill-search-settings");
     expect(v.requires?.piExtensions).toEqual(["@blackbelt-technology/pi-dashboard-context-manager"]);
-    expect((manifest as { hostApi: string }).hostApi).toBe("^2.10.0");
+    expect((manifest as { hostApi: string }).hostApi).toBe("^3.0.0");
   });
 
   it("declares operate tiers for both routes and an MCP denylist for the prefix", () => {

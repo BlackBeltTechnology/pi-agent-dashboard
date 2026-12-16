@@ -9,8 +9,8 @@
 import type { DashboardSession } from "../types.js";
 import type { FolderDescriptor } from "./slot-props.js";
 
-/** All valid slot ids (frozen for v0.x). */
-export type SlotId =
+/** Host-owned slot ids (frozen for v0.x). */
+export type CoreSlotId =
   // React-only slots
   | "sidebar-folder-section"
   | "worktree-card-section"
@@ -27,7 +27,6 @@ export type SlotId =
   | "command-route"
   | "tool-renderer"
   | "custom-entry-renderer"
-  | "automation-action-editor"
   | "editor-pane-tab"
   | "editor-pane-file-handler"
   | "resource-page-section"
@@ -49,6 +48,26 @@ export type SlotId =
   | "toast"
   | "rjsf-form";
 
+/**
+ * Plugin-scoped slot: an extension point OWNED by a plugin and claimed by
+ * other plugins, named `plugin:<owner>:<slot>` (both segments `[a-z][a-z0-9-]*`).
+ * The host mounts no consumer for it — the owner renders its own claims — so
+ * core never enumerates a plugin's slots. Props are the owner's contract:
+ * `{ pluginContext, ...owner-defined }`. See change: decouple-automation-plugin-core-hooks.
+ */
+export type PluginSlotId = `plugin:${string}:${string}`;
+
+/** All valid slot ids: host-owned plus plugin-scoped. */
+export type SlotId = CoreSlotId | PluginSlotId;
+
+/** Grammar of a {@link PluginSlotId}. */
+export const PLUGIN_SLOT_ID_PATTERN = /^plugin:[a-z][a-z0-9-]*:[a-z][a-z0-9-]*$/;
+
+/** True when `id` is a well-formed plugin-scoped slot id. */
+export function isPluginSlotId(id: string): id is PluginSlotId {
+  return PLUGIN_SLOT_ID_PATTERN.test(id);
+}
+
 /** How many contributions a slot allows. */
 export type Multiplicity = "one" | "many" | "one-active";
 
@@ -61,8 +80,8 @@ export interface SlotDefinition {
   description: string;
 }
 
-/** Frozen slot definitions map for v0.x. */
-export const SLOT_DEFINITIONS: Record<SlotId, SlotDefinition> = {
+/** Frozen slot definitions map for v0.x (host-owned slots only). */
+export const SLOT_DEFINITIONS: Record<CoreSlotId, SlotDefinition> = {
   "sidebar-folder-section": {
     multiplicity: "many",
     payloadTier: "react-only",
@@ -165,12 +184,6 @@ export const SLOT_DEFINITIONS: Record<SlotId, SlotDefinition> = {
     multiplicity: "many",
     payloadTier: "react-only",
     description: "Custom React renderer for a chat custom entry, keyed by the entry's customType. See change: add-custom-entry-renderer-slot.",
-  },
-  "automation-action-editor": {
-    multiplicity: "many",
-    payloadTier: "react-only",
-    description:
-      "Custom React payload editor for a specific automation action id (keyed by config.actionId). Rendered by the inline automation editor additively below the generic ActionPayloadForm; receives { payload, onChange, cwd }.",
   },
   "editor-pane-tab": {
     multiplicity: "many",

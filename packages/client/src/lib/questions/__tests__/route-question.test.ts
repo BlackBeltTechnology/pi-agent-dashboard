@@ -27,14 +27,14 @@ describe("decideQuestionRoute", () => {
   it("hidden, automation-hidden and unknown sessions → dialog", () => {
     expect(decideQuestionRoute(row({ id: "a" }), session("s-a", { hidden: true }))).toBe("dialog");
     expect(
-      decideQuestionRoute(row({ id: "a" }), session("s-a", { kind: "automation", automationRun: { name: "n", runId: "r", visibility: "hidden" } })),
+      decideQuestionRoute(row({ id: "a" }), session("s-a", { kind: "automation", backgroundRun: { visibility: "hidden" }, automationRun: { name: "n", runId: "r", visibility: "hidden" } })),
     ).toBe("dialog");
     expect(decideQuestionRoute(row({ id: "a" }), undefined)).toBe("dialog");
   });
 
   it("an automation run shown on the board is visible", () => {
     expect(
-      decideQuestionRoute(row({ id: "a" }), session("s-a", { kind: "automation", automationRun: { name: "n", runId: "r", visibility: "shown" } })),
+      decideQuestionRoute(row({ id: "a" }), session("s-a", { kind: "automation", backgroundRun: { visibility: "shown" }, automationRun: { name: "n", runId: "r", visibility: "shown" } })),
     ).toBe("chat");
   });
 });
@@ -84,7 +84,7 @@ describe("routeQuestion", () => {
   });
 
   it("hidden automation: opens the dialog, does not select", () => {
-    const d = deps(session("s-a", { kind: "automation", automationRun: { name: "n", runId: "r" } }));
+    const d = deps(session("s-a", { kind: "automation", backgroundRun: {}, automationRun: { name: "n", runId: "r" } }));
     const r = row({ id: "a" });
     expect(routeQuestion(r, d)).toBe("dialog");
     expect(d.openDialog).toHaveBeenCalledWith(r);

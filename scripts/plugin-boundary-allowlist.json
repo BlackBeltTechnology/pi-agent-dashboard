@@ -361,13 +361,6 @@
       "disposition": "keep"
     },
     {
-      "file": "packages/client/src/lib/session/session-grouping.ts",
-      "literal": "automation",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
       "file": "packages/extension/src/bridge-handlers/dispatch.ts",
       "literal": "browser",
       "count": 1,
@@ -501,32 +494,11 @@
       "disposition": "keep"
     },
     {
-      "file": "packages/server/src/plugin-event-seam.ts",
-      "literal": "automation",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/server/src/plugin-event-seam.ts",
-      "literal": "automation.action.",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
       "file": "packages/server/src/routes/pairing-routes.ts",
       "literal": "browser",
       "count": 1,
       "reason": "Device-bearer holder kind (holder: \"browser\"), not browser-plugin.",
       "disposition": "keep"
-    },
-    {
-      "file": "packages/server/src/server.ts",
-      "literal": "automation.action.",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
     },
     {
       "file": "packages/server/src/server.ts",
@@ -555,20 +527,6 @@
       "count": 1,
       "reason": "Linux Chrome binary/config directory name (google-chrome), not google-plugin.",
       "disposition": "keep"
-    },
-    {
-      "file": "packages/shared/src/dashboard-plugin/slot-props.ts",
-      "literal": "automation-action-editor",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/shared/src/dashboard-plugin/slot-types.ts",
-      "literal": "automation-action-editor",
-      "count": 2,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
     },
     {
       "file": "packages/shared/src/forbidden-subjects.ts",
@@ -723,20 +681,6 @@
       "count": 2,
       "reason": "Core PairClient union (\"browser\" | \"electron\"), not browser-plugin.",
       "disposition": "keep"
-    },
-    {
-      "file": "packages/shared/src/session-meta.ts",
-      "literal": "automation",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/shared/src/types.ts",
-      "literal": "automation",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
     },
     {
       "file": "packages/shared/src/protocol.ts",

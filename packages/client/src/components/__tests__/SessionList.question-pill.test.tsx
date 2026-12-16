@@ -139,7 +139,7 @@ describe("activation from the host (F1)", () => {
 
   it("hidden automation session: dialog opens, no selection", async () => {
     vi.stubGlobal("fetch", async () => ({ ok: false, status: 404, json: async () => ({ success: false, error: "nf" }) }));
-    const hidden = mk("s1", { kind: "automation", automationRun: { name: "n", runId: "r", visibility: "hidden" } });
+    const hidden = mk("s1", { kind: "automation", backgroundRun: { visibility: "hidden" }, automationRun: { name: "n", runId: "r", visibility: "hidden" } });
     act(() => questionStore.set([row({ id: "q1", sessionId: "s1" })]));
     const { onSelect } = renderList([hidden]);
     fireEvent.click(screen.getByTestId("question-pill"));

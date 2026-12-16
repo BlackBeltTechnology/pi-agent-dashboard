@@ -502,10 +502,10 @@ describe("spawn default and automation deferral (E41, listing half)", () => {
     expect(one(env, "b")?.errors).toContainEqual(expect.objectContaining({ code: "field_invalid", path: "spawn" }));
   });
 
-  it("the plugin manifest has no automation-action-editor claim and no agent-teams.start action", () => {
+  it("the plugin manifest has no plugin:automation:action-editor claim and no agent-teams.start action", () => {
     const pkg = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "package.json");
     const text = fs.readFileSync(pkg, "utf8");
-    expect(text).not.toContain("automation-action-editor");
+    expect(text).not.toContain("plugin:automation:action-editor");
     expect(text).not.toContain("agent-teams.start");
   });
 });

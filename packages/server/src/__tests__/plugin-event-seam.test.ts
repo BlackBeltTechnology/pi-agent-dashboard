@@ -1,8 +1,8 @@
 /**
  * emitEventToSession / sendExtensionMessage: reserved namespaces, the raw
  * plugin_emit_event lane, and the manifest `emits` allowlist (declared types
- * only; automation's allowlist = own emits ∪ providers of accepted
- * `automation.action.*` registrations, computed live).
+ * only; a plugin declaring `consumesServicePrefix` gets own emits ∪ providers of
+ * accepted `<prefix>*` registrations, computed live).
  * See change: harden-trust-and-credential-boundaries (D3; T-E21, E22);
  * harden-git-terminal-plugin-boundaries (D16; test-plan #SE24, #SE25, #SE40, #SP1, #SP5, #SX7).
  */
@@ -24,11 +24,13 @@ afterEach(() => vi.restoreAllMocks());
 function fakeHost(
   manifests: Record<string, string[] | undefined>,
   entries: Array<{ key: string; value: unknown; provider: string }> = [],
+  prefixes: Record<string, string | undefined> = { automation: "automation.action." },
 ) {
-  const state = { manifests, entries };
+  const state = { manifests, entries, prefixes };
   const deps: EmitAllowlistDeps = {
     manifestEmits: (id) => state.manifests[id],
-    actionEntries: () => state.entries,
+    servicePrefix: (id) => state.prefixes[id],
+    serviceEntries: (prefix) => state.entries.filter((e) => e.key.startsWith(prefix)),
   };
   /** One plugin's `ctx.emitEventToSession`, as server.ts wires it. */
   const emitter = (pluginId: string, send: (sid: string, m: any) => boolean, trusted = true) =>
@@ -168,6 +170,42 @@ describe("SE25 — automation allowlist from accepted registrations", () => {
     ]);
     expect([...computeEmitAllowlist("evil", deps)]).toEqual([]);
     expect([...computeEmitAllowlist("flows", deps)].sort()).toEqual(["dashboard-flows:report-files", "flow:run"]);
+  });
+});
+
+describe("generic service-prefix seam", () => {
+  const manifests = { consumer: [], flows: ["flow:run"], other: ["other:ev"] };
+
+  it("any plugin declaring a prefix gets its providers' emits — not only a hardcoded id", () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const send = vi.fn(() => true);
+    const { emitter } = fakeHost(
+      manifests,
+      [{ key: "widget.provider.flows", provider: "flows", value: eventAction(["flow:run"]) }],
+      { consumer: "widget.provider." },
+    );
+    expect(emitter("consumer", send)("flow:run")).toBe(true);
+  });
+
+  it("a plugin without a declared prefix is never widened, even under another plugin's namespace", () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const send = vi.fn(() => true);
+    const { emitter, deps } = fakeHost(
+      manifests,
+      [{ key: "widget.provider.flows", provider: "flows", value: eventAction(["flow:run"]) }],
+      { consumer: "widget.provider." },
+    );
+    expect(emitter("automation", send)("flow:run")).toBe(false);
+    expect([...computeEmitAllowlist("other", deps)]).toEqual(["other:ev"]);
+  });
+
+  it("entries outside the declared prefix widen nothing", () => {
+    const { deps } = fakeHost(
+      manifests,
+      [{ key: "automation.action.flows", provider: "flows", value: eventAction(["flow:run"]) }],
+      { consumer: "widget.provider." },
+    );
+    expect([...computeEmitAllowlist("consumer", deps)]).toEqual([]);
   });
 });
 

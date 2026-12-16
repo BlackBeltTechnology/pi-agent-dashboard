@@ -581,6 +581,15 @@ export interface PluginManifest {
    */
   emits?: string[];
   /**
+   * Service-key prefix (ends with `.`, e.g. `"<id>.action."`) whose providers
+   * widen THIS plugin's emit allowlist. A plugin that `provide`s a key
+   * `<prefix><providerId>[.…]` and whose accepted contributions declare an
+   * `emits` subset of its own manifest `emits` lets this plugin emit the
+   * provider's whole manifest `emits`. Absent = no widening. Enforced at the
+   * server emit seam. See change: decouple-automation-plugin-core-hooks.
+   */
+  consumesServicePrefix?: string;
+  /**
    * Persisted `type: "custom"` entry types this plugin owns (e.g. flows:
    * `["flow-event"]`). An enabled plugin's types replay as their recorded
    * `{ seq, eventType, data }` protocol events; every declared type is kept out

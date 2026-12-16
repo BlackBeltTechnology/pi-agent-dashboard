@@ -127,6 +127,7 @@ export function sessionToMeta(session: DashboardSession): SessionMeta {
     // restart. `undefined` (a plain user session) serializes to no key, so the
     // byte-identity invariant holds. See change: fix-automation-identity-persistence.
     kind: session.kind,
+    backgroundRun: session.backgroundRun,
     automationRun: session.automationRun,
     // Persist retained notifications. MUST be listed here because this save
     // does a full .meta.json overwrite (not a merge) — omitting it wipes the
