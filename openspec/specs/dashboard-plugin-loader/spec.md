@@ -1582,7 +1582,7 @@ The shipped `RECOMMENDED_EXTENSIONS` const SHALL set `dashboardPlugin: "subagent
 
 For each plugin row in the Plugins tab whose `missingRequirements` is non-empty, the UI SHALL render a warning pill per missing requirement. For unsatisfied `piExtensions` requirements where the missing name matches a `RECOMMENDED_EXTENSIONS.id`, the UI SHALL render an inline `[Install]` button that invokes the existing `usePackageOperations("global").install(source)` with the matching entry's `source` string.
 
-The change SHALL NOT introduce a new install endpoint, a new install hook, or any new browser-protocol message. Plugin requirement installs ride exclusively on the existing `POST /api/packages/install` and the existing `package_progress` / `package_operation_complete` listeners.
+Plugin requirement installs SHALL NOT use a dedicated install endpoint, install hook or browser-protocol message. They ride on `POST /api/packages/install` and the package queue messages every install uses (`package_progress`, `package_operation_complete`, and the shared `package_queue_state` from `package-operation-queue`).
 
 For unsatisfied requirements with no matching recommended-extensions entry, the UI SHALL render a `[Install via Packages tab]` link pointing at `/settings?tab=packages`.
 
@@ -1599,7 +1599,7 @@ For unsatisfied requirements with no matching recommended-extensions entry, the 
 #### Scenario: No new browser-protocol message types are introduced
 
 - **WHEN** the build runs the protocol-completeness test
-- **THEN** the `ServerToBrowserMessage` union in `packages/shared/src/browser-protocol.ts` SHALL NOT contain any new variant added by this change; plugin toggles ride on the existing `plugin_config_update` and requirement installs ride on the existing `package_progress` / `package_operation_complete`.
+- **THEN** the `ServerToBrowserMessage` union SHALL contain no message variant dedicated to plugin requirements; plugin toggles ride on `plugin_config_update` and requirement installs ride on the shared package messages (`package_progress`, `package_operation_complete`, `package_queue_state`).
 
 ### Requirement: Cross-plugin service seam
 

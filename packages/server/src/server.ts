@@ -16,7 +16,13 @@ import {
 import type { ExitIntent } from "@blackbelt-technology/pi-dashboard-shared/boot-state.js";
 import { isRecoveryAllowed } from "@blackbelt-technology/pi-dashboard-shared/boot-state.js";
 import { findBundledExtension, registerBridgeExtension } from "@blackbelt-technology/pi-dashboard-shared/bridge-register.js";
-import type { PackageOperationCompleteMessage, ServerToBrowserMessage } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
+import type {
+  PackageOperationCompleteMessage,
+  PackageQueueDrainedMessage,
+  PackageQueueStateMessage,
+  PackageReloadSettledMessage,
+  ServerToBrowserMessage,
+} from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
 import type { AuthConfig, DashboardConfig } from "@blackbelt-technology/pi-dashboard-shared/config.js";
 import { CONFIG_DIR, CONFIG_FILE, getPluginConfig as getPluginConfigFromFile, loadConfig, resolvePublicBaseUrls, writeConfigFileSecure } from "@blackbelt-technology/pi-dashboard-shared/config.js";
 import { CustomEventGroupsStore } from "@blackbelt-technology/pi-dashboard-shared/custom-event-groups-store.js";
@@ -146,7 +152,7 @@ import type { OAuthLoginFlow } from "./auth/pi-oauth-types.js";
 import { createPluginCredentialStore } from "./auth/plugin-credential-store.js";
 import { createRepinEligibility, createRepinHook } from "./auth/plugin-repin.js";
 import { isServerTrusted } from "./auth/plugin-server-trust.js";
-import { bearerChannelOf, isProvenTls } from "./auth/proven-tls.js";
+import { bearerChannelOf, } from "./auth/proven-tls.js";
 import { setOAuthRegistryRuntimeSource, setPackageProviderIdsSource } from "./auth/provider-auth-registry.js";
 import { hasAnthropicCredential, readAuthJson } from "./auth/provider-auth-storage.js";
 import { countReloads, type RadiusMcpService } from "./auth/radius-mcp.js";
@@ -399,10 +405,12 @@ import { registerTlsRoutes } from "./routes/tls-routes.js";
 import { registerToolRoutes } from "./routes/tool-routes.js";
 import { registerUserRoutes } from "./routes/user-routes.js";
 import {
+  type DispatchReloadOptions,
   dispatchReload as dispatchReloadRaw,
   reloadTargetSessionIds,
 } from "./rpc-keeper/dispatch-reload.js";
 import { activeExtensionFromEnv, createExtensionReloadGuard } from "./runtime-overlay/extension-reload.js";
+import { createPackageDrainReload } from "./runtime-overlay/package-drain-reload.js";
 import { buildRuntimeDoctorCheck, bundledFallbackIntact } from "./runtime-overlay/runtime-doctor.js";
 import { buildRuntimeHealth, type RuntimeHealth } from "./runtime-overlay/runtime-health.js";
 import { createStagerDeps, runtimeReleaseFeeds } from "./runtime-overlay/runtime-io.js";
@@ -3025,8 +3033,8 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
     headlessPidRegistry: browserGateway.headlessPidRegistry,
     broadcast: (msg) => browserGateway.broadcast(msg),
   });
-  const dispatchReload = (sid: string) =>
-    dispatchReloadRaw(sid, buildDispatchReloadContext(reloadCtx()));
+  const dispatchReload = (sid: string, opts?: DispatchReloadOptions) =>
+    dispatchReloadRaw(sid, buildDispatchReloadContext(reloadCtx()), opts);
   // No `status`-based filter here on purpose. Every id in this set is either
   // bridge-connected or registry-known, and BOTH are reloadable regardless of
   // what the session map says: a headless session whose bridge died is stamped
@@ -3614,7 +3622,8 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
         success: result.success,
         error: result.error,
         diagnostics: result.diagnostics,
-        sessionsReloaded: (result as OperationResult & { sessionsReloaded?: number }).sessionsReloaded,
+        ...(result.cancelled ? { cancelled: true } : {}),
+        ...(result.code ? { code: result.code } : {}),
         ...(result.moveId ? { moveId: result.moveId } : {}),
         ...(result.partialSuccess ? { partialSuccess: result.partialSuccess } : {}),
       } as PackageOperationCompleteMessage);
@@ -3648,18 +3657,28 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
       }),
   }));
 
-  // Reload all active sessions after a successful package operation
-  packageManagerWrapper.setReloadSessions(async () => {
-    // Count only what actually reloaded: `dispatchReload` resolves "refused"
-    // for a busy session and "error" when no path existed, and reporting those
-    // as reloads is the same class of lie this change removes.
-    let count = 0;
-    for (const sid of reloadFanOutTargets()) {
-      const outcome = await dispatchReload(sid);
-      if (outcome === "respawn" || outcome === "forwarded") count++;
-    }
-    return count;
-  });
+  // Mirror the queue to browsers: authoritative state on every change, one drained summary per drain.
+  packageManagerWrapper.setQueueListener((state) =>
+    browserGateway.broadcastToAll({ type: "package_queue_state", ...state } satisfies PackageQueueStateMessage),
+  );
+  packageManagerWrapper.setDrainedListener((summary) =>
+    browserGateway.broadcastToAll({ type: "package_queue_drained", ...summary } satisfies PackageQueueDrainedMessage),
+  );
+
+  // One reload per drained package queue. Busy sessions defer silently and
+  // reload after their turn. See change: rework-addons-browse-tab (D4).
+  packageManagerWrapper.setReloadSessions(
+    createPackageDrainReload({
+      targets: reloadFanOutTargets,
+      getSession: (sid) => sessionManager.get(sid),
+      isSessionConnected: (sid) => piGateway.getConnectedSessionIds().includes(sid),
+      dispatch: dispatchReload,
+      emitCommandFeedback: (sid, command, status, message) =>
+        buildDispatchReloadContext(reloadCtx()).emitCommandFeedback(sid, command, status, message),
+      onSettled: (sessionId, outcome) =>
+        browserGateway.broadcastToAll({ type: "package_reload_settled", sessionId, outcome } satisfies PackageReloadSettledMessage),
+    }),
+  );
 
   registerPackageRoutes(fastify, { packageManagerWrapper, routeAdmission: fileRouteAdmission, repinEligibility, localTrust });
   registerPackageHealthRoutes(fastify, { packageManagerWrapper });
@@ -3684,6 +3703,7 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
   const piCoreChecker = new PiCoreChecker();
   const piCoreUpdater = new PiCoreUpdater({
     packageManagerWrapper,
+    launchSource: () => parseLaunchSource(process.env),
     // pi-core is a BINARY swap, not a resource reload. Route to respawn
     // directly rather than through `dispatchReload`, whose busy check would
     // refuse a streaming session — a swap cannot be deferred that way, the
@@ -3692,10 +3712,18 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
     // See change: fix-out-of-band-reload (design.md D6).
     onAllComplete: async () => {
       let count = 0;
+      const respawned: string[] = [];
       for (const entry of browserGateway.headlessPidRegistry.listSessions()) {
-        await respawnForRuntimeSwap(entry.sessionId, reloadCtx());
+        try {
+          await respawnForRuntimeSwap(entry.sessionId, reloadCtx());
+          respawned.push(entry.sessionId);
+        } catch (err) {
+          console.warn(`[pi-core] runtime-swap restart failed session=${entry.sessionId}: ${String(err)}`);
+        }
         count++;
       }
+      // Already on current packages: the next drain skips them unless a package job lands after.
+      packageManagerWrapper.noteRespawned(respawned);
       return count;
     },
   });
@@ -3741,7 +3769,7 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
       networkGuard,
       checker: runtimeChecker,
       stage: (version, source, onProgress) => stageRuntime({ dir: runtimeDir, version, source, deps: stagerDeps, onProgress }),
-      exclusive: (fn) => packageManagerWrapper.runExclusive(fn),
+      exclusive: (fn) => packageManagerWrapper.runExclusive(fn, { label: "runtime update" }),
       runtimeHealth: runtimeHealthNow,
       piVersion: resolvedPiVersion,
       broadcast: (msg) => browserGateway.broadcastToAll(msg),
@@ -5021,7 +5049,7 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
                   rawConfig = JSON.parse(raw);
                 } catch { /* start fresh */ }
                 rawConfig.plugins = { ...(rawConfig.plugins as Record<string, unknown> ?? {}), [id]: merged };
-                const fs = (await import('node:fs')).default;
+                const _fs = (await import('node:fs')).default;
                 writeConfigFileSecure(CONFIG_FILE, `${JSON.stringify(rawConfig, null, 2)}\n`);
                 browserGateway.broadcast({
                   type: 'plugin_config_update',

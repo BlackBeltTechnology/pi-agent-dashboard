@@ -3,6 +3,7 @@
  *
  *   GET  /api/pi-core/versions[?refresh=true]
  *   POST /api/pi-core/update                 { packages?: string[] }
+ *                                            (waits in the package queue; no busy 409)
  *
  * Complements /api/packages/* (extension management): this endpoint covers
  * globally-installed pi CLI packages like @earendil-works/pi-coding-agent,
@@ -16,7 +17,7 @@ import type {
 	PiCoreUpdateResponse,
 } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
 import type { FastifyInstance } from "fastify";
-import { PackageOperationBusyError } from "../package/package-manager-wrapper.js";
+import { holdRequestSignal } from "../access/hold-request.js";
 import type { PiCoreChecker } from "../pi/pi-core-checker.js";
 import type { PiCoreUpdater } from "../pi/pi-core-updater.js";
 
@@ -101,8 +102,9 @@ export function registerPiCoreRoutes(
 				} satisfies ApiResponse<PiCoreUpdateResponse>;
 			}
 
+			const hold = holdRequestSignal(request, reply);
 			try {
-				const out = await piCoreUpdater.update(resolved);
+				const out = await piCoreUpdater.update(resolved, { signal: hold.signal });
 				// Invalidate cache so next version check reflects new versions.
 				piCoreChecker.invalidate();
 				// Notify other browser tabs / the header badge hook instance so
@@ -110,11 +112,9 @@ export function registerPiCoreRoutes(
 				deps.onUpdateComplete?.(out);
 				return { success: true, data: out } satisfies ApiResponse<PiCoreUpdateResponse>;
 			} catch (err: any) {
-				if (err instanceof PackageOperationBusyError) {
-					reply.code(409);
-					return { success: false, error: err.message } satisfies ApiResponse;
-				}
 				return { success: false, error: err?.message ?? String(err) } satisfies ApiResponse;
+			} finally {
+				hold.release();
 			}
 		},
 	);

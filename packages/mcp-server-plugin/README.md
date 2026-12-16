@@ -92,7 +92,9 @@ caller's tier. Do not edit the table by hand.
 | `toggle_plugin` | operate | POST /api/plugins/:id/toggle |
 | `list_packages` | observe | GET /api/packages/installed |
 | `search_packages` | observe | GET /api/packages/search |
-| `install_package` | operate | POST /api/packages/install |
+| `install_package` | operate | POST /api/packages/install. Queued; 202 { operationId, position, deduped? }, completion async. |
+| `list_package_queue` | observe | GET /api/packages/queue. Running and queued package jobs. |
+| `cancel_package_job` | operate | DELETE /api/packages/queue/:id. Cancel a queued package job. |
 | `remove_package` | operate | POST /api/packages/remove |
 | `update_package` | operate | POST /api/packages/update |
 | `reload_resources` | operate | POST /api/resources/reload |

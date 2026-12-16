@@ -3710,7 +3710,7 @@ Package operations use pi's `DefaultPackageManager` API on the server, serialize
 
 **Pi Core Version Check (separate from extension management):**
 - `GET /api/pi-core/versions[?refresh=true]` — returns `PiCoreStatus` with discovered pi ecosystem CLI packages (set = strict `CORE_PACKAGE_NAMES` whitelist = `@earendil-works/pi-coding-agent` + `@blackbelt-technology/pi-agent-dashboard`; legacy `@mariozechner/pi-coding-agent` never listed; no `pi-*` prefix / scoped-name discovery), their installed version, latest npm-registry version, `updateAvailable` flag, and `installSource` (`"global"` via `npm list -g --depth=0 --json` vs `"managed"` in `~/.pi-dashboard/node_modules/`). Cached 5 min. See change: drop-mariozechner-pi-fork.
-- `POST` to the pi-core update endpoint with `{ packages?: string[] }` — updates the listed packages, or all packages with `updateAvailable` when omitted. Runs `npm update -g <pkg>` (global) or `npm update <pkg>` against a managed install when present. Shares the `PackageManagerWrapper.runExclusive()` busy-lock with extension operations — returns 409 on contention. **Standalone + bridge arms only**; Electron hides this UI under R3 because the bundle is read-only (immutable; updates land via electron-updater whole-app replacement).
+- `POST` to the pi-core update endpoint with `{ packages?: string[] }` — updates the listed packages, or all packages with `updateAvailable` when omitted. Runs `npm update -g <pkg>` (global) or `npm update <pkg>` against a managed install when present. Runs as an exclusive job in the package queue (waits, no 409). **Standalone + bridge arms only**; Electron hides this UI under R3 because the bundle is read-only (immutable; updates land via electron-updater whole-app replacement).
 
 Why a separate system? Pi's `DefaultPackageManager` only manages packages listed in `settings.json packages[]` (extensions/skills/prompts/themes). The pi CLI binary itself and the dashboard server package are installed directly via `npm -g` (or into `~/.pi-dashboard/` in the Electron case) and are invisible to pi's manager. `PiCoreChecker` + `PiCoreUpdater` (`pi-core-checker.ts` + `pi-core-updater.ts`) fill that gap.
 
@@ -7743,7 +7743,25 @@ This is separate from the main JSON dashboard WebSocket (`/ws`).
 
 ### Package management (install / remove / update / move)
 
-Package operations all flow through `package-manager-wrapper.ts`'s single-flight `busy` lock. The route layer (`/api/packages/install` / `/remove` / `/update` / `/move`) returns `202 { operationId | moveId }` synchronously and progress streams over the existing `package_progress` + `package_operation_complete` WebSocket channels.
+Package operations flow through one FIFO `PackageJobQueue` inside `package-manager-wrapper.ts` (change: rework-addons-browse-tab). No busy lock, no busy 409.
+
+- Package jobs (`run` / `move` / `reset`): enqueue, return at once `202 { operationId, position, deduped? }`. `move` adds `operationId`+`position` to `{ moveId, phases }`; `reset-to-npm` to `{ resetId, publishedSource, phases }`.
+- Dedupe: same action + source + scope + cwd (+ move destination) returns the existing id, `deduped: true`.
+- Exclusive jobs (`runExclusive(fn, { label, source?, key?, signal? })`): pi-core update, cleanup, global add-on toggle, runtime staging. Caller waits for the result; shape unchanged. Same `key` joins the queued/running job. `signal` abort while queued drops the caller (job removed when no callers left). Waiting routes lift the socket timeout via `holdRequestSignal` (`access/hold-request.ts`).
+- Cancel: `DELETE /api/packages/queue/:id` removes a queued package job (`cancelled: true` completion). Running → 409 `running`; exclusive → 409 `not_cancellable`; unknown → 404. `GET /api/packages/queue` → `{ running, queued[] }`.
+- Toggle lock order: `runExclusive` → hub lock → settings → plugin config. Hub lock taken inside the job; a waiting toggle blocks nothing.
+
+WS frames (server → browsers):
+
+- `package_queue_state { running, queued[] }` on every enqueue / start / finish / cancel.
+- `package_operation_complete` (no `sessionsReloaded`; adds `cancelled?`, `code?`).
+- `package_queue_drained { reloaded, deferred, failed }` once per drain.
+- `package_reload_settled { sessionId, outcome }` when a deferred session's reload lands or times out.
+- `package_progress`, `pi_core_update_progress`, `pi_core_update_complete` unchanged.
+
+Drain reload: successful package jobs set `reloadPending`. Queue empty → one non-blocking `reloadSessions(skip)`; jobs enqueued meanwhile start at once. Per session, parallel: busy → `createDeferredReloader` (retry until idle, max 10 min, silent); idle → `dispatchReload(quietRefusal)`. Sessions respawned by a pi-core swap are skipped unless a package job succeeded after the swap. Exclusive jobs, failed and cancelled jobs never reload.
+
+pi core row: global `@earendil-works/pi-coding-agent` updates via `pi update` (`runPiSelfUpdate`), npm fallback on offline / unavailable; never with a user `PI_SELF_UPDATE_COMMAND`; never under Electron. Latest version read from `https://pi.dev/api/latest-version`, npm fallback.
 
 **Client-side single-flight queue** (added in change `unify-pi-core-into-package-queue`):
 

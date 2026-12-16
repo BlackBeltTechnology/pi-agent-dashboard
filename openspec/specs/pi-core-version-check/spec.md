@@ -6,15 +6,24 @@ Server-side discovery and reporting of installed pi ecosystem core package versi
 ## Requirements
 
 ### Requirement: Version comparison against registry
-The server SHALL compare each discovered package's installed version against the latest version available on npm or GitHub.
+The server SHALL compare each discovered package's installed version against the latest version available. For `@earendil-works/pi-coding-agent` the latest version SHALL come from the pi release feed that `pi update` uses, falling back to the npm registry when that feed is unreachable. Every other package SHALL use the npm registry.
 
 #### Scenario: npm package version check
-- **WHEN** a discovered package is an npm package
+- **WHEN** a discovered package other than pi is an npm package
 - **THEN** the server SHALL fetch its latest version via `fetchPackageMeta()` from the npm registry
 - **AND** set `updateAvailable` to `true` when installed version differs from latest
 
+#### Scenario: pi version check uses the pi release feed
+- **WHEN** the discovered package is `@earendil-works/pi-coding-agent`
+- **THEN** the server SHALL read its latest version from the pi release feed
+- **AND** set `updateAvailable` to `true` when the installed version differs from it
+
+#### Scenario: pi release feed unreachable
+- **WHEN** the pi release feed cannot be reached
+- **THEN** the server SHALL use the npm registry's latest version for pi instead
+
 #### Scenario: Registry unreachable
-- **WHEN** the npm registry is unreachable for a package
+- **WHEN** neither source can be reached for a package
 - **THEN** `latestVersion` SHALL be `null` and `updateAvailable` SHALL be `false`
 
 ### Requirement: Version status caching
@@ -87,9 +96,9 @@ The pi-core-updater SHALL resolve the `npm` binary it spawns through `ToolRegist
 
 #### Scenario: Permission-error hint preserved
 
-- **WHEN** the registry-resolved `npm update -g <pkg>` fails with stderr matching `permission|EACCES|EPERM|EROFS`
+- **WHEN** the registry-resolved `npm install -g <pkg>@latest` fails with stderr matching `permission|EACCES|EPERM|EROFS`
 - **AND** the package's `installSource` is `"global"`
-- **THEN** the rejected error message SHALL include the existing remediation hint suggesting `sudo npm update -g <pkg>`
+- **THEN** the rejected error message SHALL include the existing remediation hint suggesting `sudo npm install -g <pkg>@latest`
 
 ### Requirement: /api/health surfaces pi-version compatibility
 
@@ -271,12 +280,35 @@ The whitelist is static: no runtime-discovered alias SHALL extend it. The whitel
 - **THEN** the managed install version SHALL take precedence
 
 ### Requirement: Core package update execution for discovered packages only
-The server SHALL expose `POST /api/pi-core/update` to update one or more core packages. The endpoint SHALL accept only names present in the core discovery result; any other name, including `@mariozechner/pi-coding-agent`, SHALL be rejected.
+The server SHALL expose `POST /api/pi-core/update` for discovered core package names only; others, including `@mariozechner/pi-coding-agent`, SHALL be rejected. A globally installed pi SHALL update via `pi update` first, judged by pi's verdict and the installed version, falling back to npm when pi reports it cannot or is offline (never when the user configured pi's update command). Other packages and managed installs use npm. A request arriving while another package job runs SHALL wait for it, never answering 409.
 
 #### Scenario: Update earendil global package
 - **WHEN** a client calls `POST /api/pi-core/update` with `{ packages: ["@earendil-works/pi-coding-agent"] }` and the package has `installSource: "global"`
-- **THEN** the server SHALL run `npm update -g @earendil-works/pi-coding-agent`
-- **AND** broadcast progress events via WebSocket
+- **THEN** the server SHALL run pi's own `update` command for that installation
+- **AND** broadcast its output as progress events via WebSocket
+- **AND** report success only when pi reports it updated to the release it targeted, the installed pi version now equals that release, or pi reports it was already up to date
+
+#### Scenario: pi self-update unavailable falls back to npm
+- **GIVEN** pi reports that it cannot update this installation (install path not writable, not managed by a global package manager it detects, or a Windows installation run from WSL)
+- **WHEN** the pi core update runs
+- **THEN** the server SHALL run `npm install -g @earendil-works/pi-coding-agent@latest` as before
+- **AND** the progress output SHALL say that pi's own update was unavailable and npm was used
+
+#### Scenario: pi release feed offline falls back to npm
+- **GIVEN** pi reports it could not determine the latest pi version
+- **WHEN** the pi core update runs
+- **THEN** the server SHALL fall back to `npm install -g @earendil-works/pi-coding-agent@latest`
+
+#### Scenario: pi self-update exits 0 without updating
+- **GIVEN** `pi update` exits with code 0 but reports neither an update to the targeted release nor being up to date
+- **THEN** the server SHALL NOT report success from the exit code
+- **AND** SHALL report the update as failed with pi's last output lines
+
+#### Scenario: User-configured update command is never overridden
+- **GIVEN** `PI_SELF_UPDATE_COMMAND` or the `selfUpdateCommand` setting is configured
+- **WHEN** the pi core update runs and pi's own update does not succeed
+- **THEN** the server SHALL report the failure with pi's output
+- **AND** SHALL NOT run npm for pi
 
 #### Scenario: Legacy mariozechner fork rejected
 - **WHEN** a client calls `POST /api/pi-core/update` with `{ packages: ["@mariozechner/pi-coding-agent"] }`
@@ -286,26 +318,29 @@ The server SHALL expose `POST /api/pi-core/update` to update one or more core pa
 #### Scenario: Update managed package
 - **WHEN** a package has `installSource: "managed"`
 - **THEN** the server SHALL run `npm update <pkg>` in the `~/.pi-dashboard/` directory using the discovered package name
+- **AND** SHALL NOT try `pi update` first
 
 #### Scenario: Update crosses minor-version boundary
-- **WHEN** the installed version is in a different minor than the npm `latest` dist-tag (e.g. installed `0.70.6`, latest `0.73.1`)
+- **WHEN** the installed version is in a different minor than the latest release (e.g. installed `0.70.6`, latest `0.73.1`)
 - **AND** the consuming `package.json` declares the dependency with a caret range (e.g. `^0.70.0`)
-- **THEN** the server SHALL still successfully install the `latest` version
-- **AND** the post-update `installedVersion` reported by `PiCoreChecker` SHALL match the npm `latest`
+- **THEN** the server SHALL still successfully install the latest version
+- **AND** the post-update `installedVersion` reported by `PiCoreChecker` SHALL match it
 
 #### Scenario: Update all packages
 - **WHEN** `POST /api/pi-core/update` is called with `{ packages: [] }` or no `packages` field
 - **THEN** all packages with `updateAvailable: true` SHALL be updated sequentially
-- **AND** each SHALL use the `npm install <pkg>@latest` argv shape
+- **AND** pi SHALL use its own update command first, every other package the `npm install <pkg>@latest` argv shape
 
 #### Scenario: Concurrent operation blocked
 - **WHEN** a package operation (extension install/update or core update) is already running
-- **THEN** the server SHALL return 409 Conflict
+- **THEN** the pi core update SHALL wait in the server package queue and run after it
+- **AND** SHALL NOT answer 409
 
 #### Scenario: Permission error on global update
-- **WHEN** `npm install -g <pkg>@latest` fails with a permission error (EACCES / EPERM / EROFS)
+- **WHEN** the npm path (direct, or as fallback) fails with a permission error (EACCES / EPERM / EROFS)
 - **THEN** the error message SHALL be surfaced to the client
 - **AND** SHALL include a remediation hint that references `sudo npm install -g <pkg>@latest` (NOT `sudo npm update -g`)
+- **AND** when pi's own update named the exact command for a non-writable path, that command SHALL be shown too
 
 ### Requirement: Core package display names
 Known core packages SHALL have human-readable display names.

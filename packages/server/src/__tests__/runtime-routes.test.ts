@@ -201,6 +201,28 @@ describe("update / activate / rollback", () => {
     await vi.waitFor(() => expect(exclusive).toHaveBeenCalledTimes(1));
   });
 
+  // test-plan #X11
+  it("update waits in the background behind a running install: 202 at once, stage starts after it, rollback meanwhile 409", async () => {
+    let finishInstall!: () => void;
+    const install = new Promise<void>((r) => {
+      finishInstall = r;
+    });
+    const exclusive = (<T,>(fn: () => Promise<T>) => install.then(fn)) as unknown as RuntimeRouteDeps["exclusive"];
+    await build("electron", { exclusive });
+    selectRuntimeSource(dir, { source: "npm" });
+    patchRuntimeState(dir, { current: "0.9.1", previous: "0.9.0" });
+
+    const res = await post("/api/runtime/update", { version: "0.9.2" });
+    expect(res.statusCode).toBe(202);
+    expect(stage).not.toHaveBeenCalled();
+    const rollback = await post("/api/runtime/rollback", { to: "bundled" });
+    expect(rollback.statusCode).toBe(409);
+    expect(rollback.json()).toMatchObject({ error: "staging_busy" });
+
+    finishInstall();
+    await vi.waitFor(() => expect(stage).toHaveBeenCalledTimes(1));
+  });
+
   it.each([
     ["/api/runtime/source", { source: "bundled" }],
     ["/api/runtime/rollback", { to: "bundled" }],

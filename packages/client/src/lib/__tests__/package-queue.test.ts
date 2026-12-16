@@ -1,330 +1,183 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+/**
+ * Package queue mirror: state follows server frames; no FIFO, dedupe or 409 retry.
+ * See change: rework-addons-browse-tab (D5).
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { packageQueue } from "../package/package-queue.js";
 
-// Helpers ---------------------------------------------------------------
+const job = (id: string, source: string, action = "install", extra: Record<string, unknown> = {}) => ({
+  id,
+  kind: "package" as const,
+  action,
+  source,
+  label: `${action} ${source}`,
+  position: 0,
+  ...extra,
+});
 
-function dispatchComplete(opId: string, success: boolean, source: string, action: "install" | "remove" | "update" = "install", error?: string) {
-  window.dispatchEvent(
-    new CustomEvent("pi-package-event", {
-      detail: {
-        type: "package_operation_complete",
-        operationId: opId,
-        action,
-        source,
-        scope: "global",
-        success,
-        error,
-      },
-    }),
-  );
+function pkgEvent(detail: Record<string, unknown>) {
+  window.dispatchEvent(new CustomEvent("pi-package-event", { detail }));
 }
+const queueState = (running: any, queued: any[] = []) => pkgEvent({ type: "package_queue_state", running, queued });
+const complete = (operationId: string, source: string, success = true, extra: Record<string, unknown> = {}) =>
+  pkgEvent({ type: "package_operation_complete", operationId, action: "install", source, scope: "global", success, ...extra });
 
-function dispatchProgress(opId: string, source: string, eventType: "start" | "progress" | "complete" | "error" = "progress", message?: string) {
-  window.dispatchEvent(
-    new CustomEvent("pi-package-event", {
-      detail: {
-        type: "package_progress",
-        operationId: opId,
-        event: { type: eventType, action: "install", source, message },
-      },
-    }),
-  );
-}
+const json = (payload: unknown, status = 200) =>
+  new Response(JSON.stringify(payload), { status, headers: { "Content-Type": "application/json" } });
+const flush = async () => {
+  for (let i = 0; i < 30; i++) await Promise.resolve();
+};
 
-/** Build a fetch mock whose response resolution can be deferred from the test body. */
-function makeDeferredFetchMock(payload: any, status = 200) {
-  let resolveBody!: (r: Response) => void;
-  const bodyPromise = new Promise<Response>((res) => {
-    resolveBody = res;
-  });
-  const fetchMock = vi.fn(async () => bodyPromise);
-  return {
-    fetchMock,
-    settle: () => resolveBody(jsonResponse(payload, status)),
-  };
-}
+beforeEach(() => {
+  packageQueue.__resetForTests();
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
-function makeFetchMock(responder: (req: { url: string; body: any }, callIndex: number) => Promise<Response> | Response) {
-  let calls = 0;
-  return vi.fn(async (url: string, init?: RequestInit) => {
-    const body = init?.body ? JSON.parse(init.body as string) : {};
-    const idx = calls++;
-    return responder({ url, body }, idx);
-  });
-}
-
-function jsonResponse(payload: any, status = 200): Response {
-  return new Response(JSON.stringify(payload), { status, headers: { "Content-Type": "application/json" } });
-}
-
-// Flush microtasks (fetch promise + .json() chain + handlers) without
-// advancing fake timers — so retry-backoff setTimeout(500) does NOT fire.
-async function flush() {
-  // Response.json() and the queue's internal awaits chew through more
-  // microtasks than is intuitive; 50 iterations is overkill-safe and cheap.
-  for (let i = 0; i < 50; i++) await Promise.resolve();
-}
-
-describe("package-queue", () => {
-  beforeEach(() => {
-    packageQueue.__resetForTests();
-    vi.useFakeTimers();
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-    vi.restoreAllMocks();
-  });
-
-  it("idle enqueue runs immediately and surfaces running state", async () => {
-    const fetchMock = makeFetchMock(async () => jsonResponse({ success: true, data: { operationId: "op-1" } }));
-    vi.stubGlobal("fetch", fetchMock);
-
+describe("package queue mirror", () => {
+  it("marks (source, action) queued before the POST resolves", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
     packageQueue.enqueue({ source: "npm:a", action: "install", scope: "global" });
-    await flush();
+    expect(packageQueue.getStateForSource("npm:a")).toBe("queued");
+  });
 
-    expect(fetchMock).toHaveBeenCalledOnce();
+  it("the 202 only records the id and never downgrades a state a frame already set", async () => {
+    let release!: (r: Response) => void;
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((r) => { release = r; })));
+    packageQueue.enqueue({ source: "npm:a", action: "install", scope: "global" });
+    queueState(job("op-1", "npm:a"));
     expect(packageQueue.getStateForSource("npm:a")).toBe("running");
-    expect(packageQueue.getRunning()?.source).toBe("npm:a");
-    expect(packageQueue.getQueueDepth()).toBe(0);
+    complete("op-1", "npm:a");
+    queueState(null);
+    expect(packageQueue.getStateForSource("npm:a")).toBe("success");
+    release(json({ success: true, data: { operationId: "op-1", position: 0 } }));
+    await flush();
+    expect(packageQueue.getStateForSource("npm:a")).toBe("success");
   });
 
-  it("second enqueue while running becomes queued", async () => {
-    const fetchMock = makeFetchMock(async () => jsonResponse({ success: true, data: { operationId: "op-1" } }));
-    vi.stubGlobal("fetch", fetchMock);
-
-    packageQueue.enqueue({ source: "npm:a", action: "install", scope: "global" });
-    await flush();
-    packageQueue.enqueue({ source: "npm:b", action: "install", scope: "global" });
-
+  it("shows running/queued from package_queue_state and counts the depth", () => {
+    queueState(job("1", "npm:a"), [job("2", "npm:b"), job("3", "npm:c")]);
     expect(packageQueue.getStateForSource("npm:a")).toBe("running");
     expect(packageQueue.getStateForSource("npm:b")).toBe("queued");
-    expect(packageQueue.getQueueDepth()).toBe(1);
-    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(packageQueue.getQueueDepth()).toBe(2);
+    expect(packageQueue.isAnyRunning()).toBe(true);
+    queueState(null);
+    expect(packageQueue.getStateForSource("npm:b")).toBe("idle");
+    expect(packageQueue.isAnyRunning()).toBe(false);
   });
 
-  it("completion advances FIFO and POSTs next item", async () => {
-    let nextOp = 1;
-    const fetchMock = makeFetchMock(async () => jsonResponse({ success: true, data: { operationId: `op-${nextOp++}` } }));
-    vi.stubGlobal("fetch", fetchMock);
-
-    packageQueue.enqueue({ source: "npm:a", action: "install", scope: "global" });
-    await flush();
-    packageQueue.enqueue({ source: "npm:b", action: "install", scope: "global" });
-    packageQueue.enqueue({ source: "npm:c", action: "install", scope: "global" });
-
-    dispatchComplete("op-1", true, "npm:a");
-    await flush();
-
-    expect(packageQueue.getStateForSource("npm:a")).toBe("success");
-    expect(packageQueue.getStateForSource("npm:b")).toBe("running");
-    expect(packageQueue.getStateForSource("npm:c")).toBe("queued");
-
-    dispatchComplete("op-2", true, "npm:b");
-    await flush();
-
-    expect(packageQueue.getStateForSource("npm:c")).toBe("running");
-    expect(packageQueue.getQueueDepth()).toBe(0);
+  it("keeps the latest progress line as the running message", () => {
+    queueState(job("1", "npm:a"));
+    pkgEvent({ type: "package_progress", operationId: "1", event: { type: "progress", action: "install", source: "npm:a", message: "added 12 packages" } });
+    expect(packageQueue.getMessageForSource("npm:a")).toBe("added 12 packages");
   });
 
-  it("duplicate enqueue is a no-op while running or queued", async () => {
-    const fetchMock = makeFetchMock(async () => jsonResponse({ success: true, data: { operationId: "op-1" } }));
-    vi.stubGlobal("fetch", fetchMock);
-
-    packageQueue.enqueue({ source: "npm:a", action: "install", scope: "global" });
-    await flush();
-    packageQueue.enqueue({ source: "npm:a", action: "install", scope: "global" }); // dup while running
-    packageQueue.enqueue({ source: "npm:b", action: "install", scope: "global" });
-    packageQueue.enqueue({ source: "npm:b", action: "install", scope: "global" }); // dup while queued
-
-    expect(fetchMock).toHaveBeenCalledOnce(); // only 'a' POSTed
-    expect(packageQueue.getQueueDepth()).toBe(1); // only 'b' once
-  });
-
-  it("409 retries once then succeeds", async () => {
-    let nextOp = 1;
-    const fetchMock = makeFetchMock(async (_, idx) => {
-      if (idx === 0) return jsonResponse({ success: false, error: "busy" }, 409);
-      return jsonResponse({ success: true, data: { operationId: `op-${nextOp++}` } });
-    });
-    vi.stubGlobal("fetch", fetchMock);
-
-    packageQueue.enqueue({ source: "npm:a", action: "install", scope: "global" });
-    await flush();
-
-    expect(packageQueue.getStateForSource("npm:a")).toBe("queued");
-
-    await vi.advanceTimersByTimeAsync(600);
-    await flush();
-
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(packageQueue.getStateForSource("npm:a")).toBe("running");
-  });
-
-  it("second consecutive 409 surfaces error and advances queue", async () => {
-    const fetchMock = makeFetchMock(async (_, idx) => {
-      if (idx < 2) return jsonResponse({ success: false, error: "busy" }, 409);
-      return jsonResponse({ success: true, data: { operationId: "op-b" } });
-    });
-    vi.stubGlobal("fetch", fetchMock);
-
-    packageQueue.enqueue({ source: "npm:a", action: "install", scope: "global" });
-    packageQueue.enqueue({ source: "npm:b", action: "install", scope: "global" });
-    await flush(); // a → 409, scheduled retry, b waits
-    await vi.advanceTimersByTimeAsync(600);
-    await flush(); // a-retry → 409 → error → advance → POST b
-
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+  it("a failed completion becomes a sticky error with the server text", () => {
+    queueState(job("1", "npm:a"));
+    complete("1", "npm:a", false, { error: "npm ERR! 404" });
+    queueState(null);
     expect(packageQueue.getStateForSource("npm:a")).toBe("error");
-    expect(packageQueue.getStateForSource("npm:b")).toBe("running");
+    expect(packageQueue.getMessageForSource("npm:a")).toBe("npm ERR! 404");
+    expect(packageQueue.getSourceOp("npm:a")).toEqual({ action: "install", status: "error" });
   });
 
-  it("non-409 error surfaces error immediately and advances", async () => {
-    const fetchMock = makeFetchMock(async (_, idx) => {
-      if (idx === 0) return jsonResponse({ success: false, error: "boom" }, 500);
-      return jsonResponse({ success: true, data: { operationId: "op-b" } });
-    });
-    vi.stubGlobal("fetch", fetchMock);
-
-    packageQueue.enqueue({ source: "npm:a", action: "install", scope: "global" });
-    packageQueue.enqueue({ source: "npm:b", action: "install", scope: "global" });
-    await flush();
-
-    expect(packageQueue.getStateForSource("npm:a")).toBe("error");
-    expect(packageQueue.getStateForSource("npm:b")).toBe("running");
+  it("a cancelled completion settles to idle, not an error", () => {
+    queueState(job("1", "npm:a"), [job("2", "npm:b")]);
+    complete("2", "npm:b", false, { cancelled: true });
+    queueState(job("1", "npm:a"));
+    expect(packageQueue.getStateForSource("npm:b")).toBe("idle");
   });
 
-  it("success auto-clears after 3 seconds", async () => {
-    const fetchMock = makeFetchMock(async () => jsonResponse({ success: true, data: { operationId: "op-1" } }));
-    vi.stubGlobal("fetch", fetchMock);
-
-    packageQueue.enqueue({ source: "npm:a", action: "install", scope: "global" });
-    await flush();
-    dispatchComplete("op-1", true, "npm:a");
-    await flush();
-
-    expect(packageQueue.getStateForSource("npm:a")).toBe("success");
-    await vi.advanceTimersByTimeAsync(3100);
-    expect(packageQueue.getStateForSource("npm:a")).toBe("idle");
-  });
-
-  it("error stays sticky until next enqueue of same source", async () => {
-    const fetchMock = makeFetchMock(async () => jsonResponse({ success: true, data: { operationId: "op-1" } }));
-    vi.stubGlobal("fetch", fetchMock);
-
-    packageQueue.enqueue({ source: "npm:a", action: "install", scope: "global" });
-    await flush();
-    dispatchComplete("op-1", false, "npm:a", "install", "kaboom");
-    await flush();
-
-    expect(packageQueue.getStateForSource("npm:a")).toBe("error");
-    await vi.advanceTimersByTimeAsync(10000);
-    expect(packageQueue.getStateForSource("npm:a")).toBe("error");
-
-    // Re-enqueue clears sticky error
-    packageQueue.enqueue({ source: "npm:a", action: "install", scope: "global" });
-    await flush();
-    expect(packageQueue.getStateForSource("npm:a")).toBe("running");
-  });
-
-  it("subscribe notifies on every transition", async () => {
-    const fetchMock = makeFetchMock(async () => jsonResponse({ success: true, data: { operationId: "op-1" } }));
-    vi.stubGlobal("fetch", fetchMock);
-
+  it("notifies completion listeners on success only", () => {
     const cb = vi.fn();
-    const unsub = packageQueue.subscribe(cb);
+    packageQueue.onAnyCompletion(cb);
+    queueState(job("1", "npm:a"));
+    complete("1", "npm:a", false, { error: "x" });
+    expect(cb).not.toHaveBeenCalled();
+    complete("2", "npm:b");
+    expect(cb).toHaveBeenCalledTimes(1);
+  });
 
+  it("a POST failure shows the server error and leaves no queued mark", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => json({ success: false, error: "bad source" }, 400)));
     packageQueue.enqueue({ source: "npm:a", action: "install", scope: "global" });
     await flush();
-    dispatchComplete("op-1", true, "npm:a");
-    await flush();
-
-    expect(cb.mock.calls.length).toBeGreaterThanOrEqual(2);
-    unsub();
+    expect(packageQueue.getStateForSource("npm:a")).toBe("error");
+    expect(packageQueue.getMessageForSource("npm:a")).toBe("bad source");
   });
 
-  it("ignores complete events whose operationId does not match running", async () => {
-    const fetchMock = makeFetchMock(async () => jsonResponse({ success: true, data: { operationId: "op-1" } }));
+  it("a 409 is an error, never retried", async () => {
+    const fetchMock = vi.fn(async () => json({ success: false, error: "Server busy" }, 409));
     vi.stubGlobal("fetch", fetchMock);
-
     packageQueue.enqueue({ source: "npm:a", action: "install", scope: "global" });
     await flush();
-    dispatchComplete("op-stale", true, "npm:a");
-    await flush();
-
-    expect(packageQueue.getStateForSource("npm:a")).toBe("running");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(packageQueue.getStateForSource("npm:a")).toBe("error");
   });
 
-  // ── Race-window matching (change: fix-local-path-install-spinner) ───
-
-  it("completion arrives BEFORE HTTP response resolves (race window) — matched by source", async () => {
-    const { fetchMock, settle } = makeDeferredFetchMock({ success: true, data: { operationId: "op-race" } });
+  it("two enqueues of the same (source, action) both POST: the server dedupes", async () => {
+    const fetchMock = vi.fn(async () => json({ success: true, data: { operationId: "op-1", position: 0, deduped: true } }, 202));
     vi.stubGlobal("fetch", fetchMock);
-
-    packageQueue.enqueue({ source: "/local/path/x", action: "install", scope: "global" });
-    await flush();
-
-    // POST is in flight, HTTP response NOT yet resolved → operationId is still null.
-    expect(packageQueue.getRunning()?.operationId).toBeNull();
-    expect(packageQueue.getStateForSource("/local/path/x")).toBe("running");
-
-    // Server broadcasts completion BEFORE fetch resolves.
-    dispatchComplete("op-race", true, "/local/path/x");
-    await flush();
-
-    // With the fix, source-match wins during the null-opId window.
-    expect(packageQueue.getStateForSource("/local/path/x")).toBe("success");
-    expect(packageQueue.getRunning()).toBeNull();
-
-    // Now the HTTP response finally arrives — must be a no-op since the op already
-    // completed (the postOperation stale guard short-circuits).
-    settle();
-    await flush();
-    expect(packageQueue.getStateForSource("/local/path/x")).toBe("success");
-  });
-
-  it("progress arrives BEFORE HTTP response resolves — message updated via source-match", async () => {
-    const { fetchMock } = makeDeferredFetchMock({ success: true, data: { operationId: "op-race" } });
-    vi.stubGlobal("fetch", fetchMock);
-
-    packageQueue.enqueue({ source: "/local/path/y", action: "install", scope: "global" });
-    await flush();
-
-    expect(packageQueue.getRunning()?.operationId).toBeNull();
-    expect(packageQueue.getRunning()?.message).toBe("Starting…");
-
-    dispatchProgress("op-race", "/local/path/y", "progress", "Cloning…");
-    await flush();
-
-    // With the fix, source-match wins during the null-opId window.
-    expect(packageQueue.getRunning()?.message).toBe("Cloning…");
-  });
-
-  it("completion with mismatching source AND opId during race window is ignored", async () => {
-    const { fetchMock } = makeDeferredFetchMock({ success: true, data: { operationId: "op-race" } });
-    vi.stubGlobal("fetch", fetchMock);
-
-    packageQueue.enqueue({ source: "/local/path/z", action: "install", scope: "global" });
-    await flush();
-
-    // operationId still null AND source doesn't match → no match.
-    dispatchComplete("some-other-op", true, "npm:unrelated");
-    await flush();
-
-    expect(packageQueue.getStateForSource("/local/path/z")).toBe("running");
-    expect(packageQueue.getRunning()?.source).toBe("/local/path/z");
-  });
-
-  it("__resetForTests clears all state", async () => {
-    const fetchMock = makeFetchMock(async () => jsonResponse({ success: true, data: { operationId: "op-1" } }));
-    vi.stubGlobal("fetch", fetchMock);
-
+    packageQueue.enqueue({ source: "npm:a", action: "install", scope: "global" });
     packageQueue.enqueue({ source: "npm:a", action: "install", scope: "global" });
     await flush();
-    packageQueue.__resetForTests();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
 
-    expect(packageQueue.getRunning()).toBeNull();
-    expect(packageQueue.getQueueDepth()).toBe(0);
+  it("getSourceOp prefers install over other pending actions", () => {
+    queueState(job("1", "npm:a", "update"), [job("2", "npm:a", "install")]);
+    expect(packageQueue.getSourceOp("npm:a")).toEqual({ action: "install", status: "queued" });
+  });
+});
+
+describe("cancel", () => {
+  it("sends DELETE with the id of the queued job for (source, action) only", async () => {
+    const fetchMock = vi.fn(async () => json({ success: true }));
+    vi.stubGlobal("fetch", fetchMock);
+    queueState(job("0", "npm:x"), [job("u1", "npm:foo", "update"), job("r1", "npm:foo", "remove")]);
+    await packageQueue.cancel("npm:foo", "remove");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("/api/packages/queue/r1");
+    expect(init.method).toBe("DELETE");
+    expect(packageQueue.getStateForSource("npm:foo")).toBe("queued");
+  });
+
+  it("does nothing for a source with no queued job", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    queueState(job("1", "npm:a"));
+    await packageQueue.cancel("npm:a");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("reconnect resync", () => {
+  it("an empty server queue settles stale queued and running rows to idle", async () => {
+    queueState(job("1", "npm:b"), [job("2", "npm:a")]);
+    vi.stubGlobal("fetch", vi.fn(async () => json({ success: true, data: { running: null, queued: [] } })));
+    window.dispatchEvent(new Event("pi-ws-open"));
+    await flush();
     expect(packageQueue.getStateForSource("npm:a")).toBe("idle");
+    expect(packageQueue.getStateForSource("npm:b")).toBe("idle");
+    expect(packageQueue.getQueueDepth()).toBe(0);
+  });
+});
+
+describe("drain notice", () => {
+  it("shows the drained counts, updates on settled frames, then hides", () => {
+    vi.useFakeTimers();
+    try {
+      pkgEvent({ type: "package_queue_drained", reloaded: 2, deferred: 1, failed: 0 });
+      expect(packageQueue.getDrainNotice()).toEqual({ reloaded: 2, deferred: 1, failed: 0 });
+      pkgEvent({ type: "package_reload_settled", sessionId: "s3", outcome: "reloaded" });
+      expect(packageQueue.getDrainNotice()).toEqual({ reloaded: 3, deferred: 0, failed: 0 });
+      vi.advanceTimersByTime(10_000);
+      expect(packageQueue.getDrainNotice()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

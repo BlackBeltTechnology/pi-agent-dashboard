@@ -57,24 +57,6 @@ export interface PackageRowProps {
 	 * See change: unify-pi-core-into-package-queue (D9).
 	 */
 	queued?: boolean;
-	/**
-	 * Disables ONLY the moveTracker-backed controls (Move, Reset to
-	 * published) while any package operation is running.
-	 *
-	 * Why these and nothing else: every other control enqueues onto the
-	 * source-keyed `packageQueue`, so a mid-flight click is safe — it becomes
-	 * a visible `queued` entry. Move and Reset-to-npm bypass that queue
-	 * (`moveTracker`, `lib/nav/move-tracker.ts`): they are `moveId`-keyed and
-	 * carry partial-success semantics (install OK / remove failed), which do
-	 * not fit the source-keyed `statusFor(source)` contract, so they cannot be
-	 * queued without a second identity axis. Until they are migrated they take
-	 * the server busy lock directly with no retry, so leaving them enabled
-	 * would produce exactly the silent 409 this change exists to remove.
-	 * See change: unify-pi-core-into-package-queue (D9).
-	 */
-	locked?: boolean;
-	/** Tooltip explaining why `locked` disabled a control. */
-	lockedReason?: string;
 	progress?: string;
 	error?: string;
 	canUpdate?: boolean;
@@ -169,8 +151,6 @@ export function PackageRow({
 	updateAvailable,
 	busy,
 	queued,
-	locked,
-	lockedReason,
 	progress,
 	error,
 	canUpdate = true,
@@ -440,8 +420,8 @@ export function PackageRow({
 									{showMove && (
 										<button
 											className="block w-full text-left px-3 py-1.5 hover:bg-[var(--bg-hover)] text-[var(--text-primary)] disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5"
-											disabled={!!moveDisabledReason || busy || locked}
-											title={moveDisabledReason ?? (locked ? lockedReason : undefined)}
+											disabled={!!moveDisabledReason || busy}
+											title={moveDisabledReason}
 											onClick={() => { setMenuOpen(false); onMove?.(); }}
 											data-testid={testId ? `${testId}-move` : undefined}
 										>
@@ -460,8 +440,7 @@ export function PackageRow({
 									{canResetToNpm && (
 										<button
 											className="block w-full text-left px-3 py-1.5 hover:bg-[var(--bg-hover)] text-[var(--text-primary)] disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5"
-											disabled={busy || locked}
-											title={locked ? lockedReason : undefined}
+											disabled={busy}
 											onClick={() => { setMenuOpen(false); setResetConfirmOpen(true); }}
 											data-testid={testId ? `${testId}-reset-to-published` : undefined}
 										>

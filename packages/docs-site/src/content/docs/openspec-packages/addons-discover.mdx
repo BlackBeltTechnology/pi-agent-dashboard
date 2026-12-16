@@ -9,17 +9,18 @@ import Frame from '../../../components/Frame.astro';
 
 Add-ons are extra abilities for pi and for this dashboard: new tools for the agent, ready-made skills and prompts, and extra dashboard screens. The **Add-ons** page in Settings (under *Extend*) has three tabs: **Installed** shows what you have, **Browse** is where you find more, and **Needs attention** lists add-ons that are missing something to work properly.
 
-The **Browse** tab starts with a hand-picked list of recommended add-ons. Below it you can install something from a source you type, or search the public npm catalogue for more.
+The **Browse** tab has one search box pinned at the top. With nothing typed it shows a short **Recommended** list (six rows, with **Show all** for the rest) followed by **Popular on npm**. Type a word and it searches the recommended add-ons and the public npm catalogue together, recommended ones first. Chips under the box narrow the results by kind.
 
-<Frame name="addons-discover" alt="The Browse tab of the Add-ons settings page with the recommended add-ons as cards, each with an Install button" />
+<Frame name="addons-discover" alt="The Browse tab of the Add-ons settings page with a pinned search box, type chips and a compact Recommended list" />
 
 ## How to use it
 
 1. Click the cog at the top of the dashboard and choose **Add-ons** under *Extend* in the left list.
-2. Open the **Browse** tab. Each recommended card says what it adds and shows an **Install** button. **Install all missing** adds every suggested add-on you do not have yet.
-3. To add something that is not on the list, type its source in the box below the recommended cards (for example `npm:@scope/package` or a `git:` address) and click **Install**.
-4. Or type a word in the search field to look through npm. Pick a result and click its **Install** button.
-5. A confirmation window shows the source and where it will be installed. Click **Install** to go ahead, or **Cancel** to change your mind.
+2. Open the **Browse** tab. Each recommended row says what it adds and shows an **Install** button. **Install N suggested** and **Install all missing** add the add-ons you do not have yet.
+3. Type in the search box to look through the recommended list and npm together. Use the chips to show only one kind, then click **Install** on a result.
+4. To add something that is not listed, open **Install from a package name or git URL** at the bottom, type the source (for example `npm:@scope/package` or a `git:` address) and press Enter or **Install…**.
+5. A confirmation window shows the source and where it will be installed. Click **Install** to go ahead, or **Cancel** to change your mind; the text you typed stays until you confirm.
+6. Installs run one at a time. A line near the search box says what is installing and how many are queued; waiting rows show **Queued** with a **Cancel** button. When the queue is empty your running sessions reload once, not once per add-on.
 
 <Frame name="addons-install-confirm" alt="The Install Package confirmation window showing the source and the Global scope, with Cancel and Install buttons" />
 
@@ -33,5 +34,6 @@ The **Browse** tab starts with a hand-picked list of recommended add-ons. Below 
 
 ## Good to know
 
-- Installing or removing an add-on reloads your running sessions so they pick up the change.
+- Installing or removing add-ons reloads your running sessions once the queue has drained, so they pick up the change.
+- The **pi** row updates through `pi update`, and falls back to npm if that is not available.
 - Add-ons installed here apply to every folder. To turn add-ons on or off for just one project, open that folder's **Directory Settings** and choose **Add-ons**.
