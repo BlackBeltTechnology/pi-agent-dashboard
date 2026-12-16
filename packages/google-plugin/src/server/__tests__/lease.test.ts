@@ -226,3 +226,50 @@ describe("lease — imported legacy accounts, secrets in logs, dashboard-enforce
 });
 
 void vi;
+
+describe("Google rejects the built-in client (ship-google-builtin-app D6)", () => {
+  const expired = { expires: NOW + 59_000 };
+  type Answer = { status: number; body: Record<string, unknown>; headers?: Record<string, string> };
+  const rejectWith = (answer: Answer, over: Record<string, unknown> = {}) =>
+    setup({ [acctKey("s1")]: account("s1", "a@x.com", { ...expired, ...over }) }, { refresh: () => answer });
+
+  it("#X1 401 invalid_client → client_rejected pointing to organisation sign-in; secret-free log; status stays ok", async () => {
+    const { lease, store, logger } = rejectWith({ status: 401, body: { error: "invalid_client" } });
+    const msg = await err(lease({ account: "s1", product: "gmail" }));
+    expect(msg).toMatch(/^client_rejected: /);
+    expect(msg).toMatch(/organisation sign-in/);
+    expect(logger.lines).toContain("[google] refresh client=builtin result=client_rejected");
+    expect(logger.lines.join("\n")).not.toMatch(/ACCESS|REFRESH|SECRET|a@x\.com/);
+    expect((await store.get("s1"))?.grant.status).toBe("ok");
+  });
+
+  it.each<[string, Answer]>([
+    ["400 deleted_client", { status: 400, body: { error: "deleted_client" } }],
+    ["401 disabled_client", { status: 401, body: { error: "disabled_client" } }],
+    ["401 Basic challenge + body invalid_client", { status: 401, body: { error: "invalid_client" }, headers: { "www-authenticate": 'Basic realm="x"' } }],
+    ["401 Bearer challenge error=invalid_client", { status: 401, body: {}, headers: { "www-authenticate": 'Bearer error="invalid_client"' } }],
+  ])("#X2 %s → client_rejected", async (_name, answer) => {
+    const { lease } = rejectWith(answer);
+    expect(await err(lease({ account: "s1", product: "gmail" }))).toMatch(/^client_rejected: /);
+  });
+
+  it("#X2 a builtin-remote account is rejected the same way", async () => {
+    const { lease } = rejectWith({ status: 401, body: { error: "invalid_client" } }, { client: "builtin-remote", clientId: REMOTE.clientId });
+    expect(await err(lease({ account: "s1", product: "gmail" }))).toMatch(/^client_rejected: /);
+  });
+
+  it("#X3 PI_GOOGLE_DEFAULT_CLIENTS=off keeps default_client_unavailable and never calls the token endpoint", async () => {
+    const { lease, google } = setup({ [acctKey("s1")]: account("s1", "a@x.com", expired) }, { sw: { defaultClients: false }, refresh: () => ({ status: 401, body: { error: "invalid_client" } }) });
+    expect(await err(lease({ account: "s1", product: "gmail" }))).toMatch(/^default_client_unavailable:/);
+    expect(google.calls).toHaveLength(0);
+  });
+
+  it("#X4 an own-client account keeps refresh_failed and its log", async () => {
+    const { lease, logger } = setup(
+      { [clientKey("bb")]: ownClient("bb", "BB"), [acctKey("s1")]: account("s1", "a@x.com", { ...expired, client: "own:bb", clientId: OWN_BB.clientId }) },
+      { refresh: () => ({ status: 401, body: { error: "invalid_client" } }) },
+    );
+    expect(await err(lease({ account: "s1", product: "gmail" }))).toBe("refresh_failed: could not refresh the Google token; try again later");
+    expect(logger.lines).toContain("[google] refresh client=own:bb result=refresh_failed");
+  });
+});

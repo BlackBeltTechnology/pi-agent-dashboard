@@ -18,7 +18,7 @@ import type { GoogleEndpoints } from "../shared/endpoints.js";
 import { coversProduct, isLevel, isProduct, levelAtLeast, type Product, type ProductSelection } from "../shared/products.js";
 import type { LeaseRefusal, LeaseReply } from "../shared/protocol.js";
 import { type ClientDeps, clientForGrant, type ResolvedClient } from "./clients.js";
-import { oauthClient, oauthServer, requestOptions } from "./google-oauth.js";
+import { builtinClientRejected, oauthClient, oauthServer, requestOptions } from "./google-oauth.js";
 import { type Account, type GoogleStore, StoreError } from "./store.js";
 
 const REFRESH_WINDOW_MS = 60_000;
@@ -70,12 +70,19 @@ export function createLeaseHandler(deps: LeaseDeps) {
     return oauth.processRefreshTokenResponse(as, c, res);
   }
 
-  /** Map a refresh failure: `invalid_grant` marks (or detects a replaced grant); else `refresh_failed`. */
+  /**
+   * Map a refresh failure: `invalid_grant` marks (or detects a replaced grant); Google rejecting a built-in client
+   * → `client_rejected` (status untouched; ship-google-builtin-app D6); else `refresh_failed`.
+   */
   async function refreshError(acct: Account, err: unknown): Promise<Error> {
     if (err instanceof oauth.ResponseBodyError && err.error === "invalid_grant") {
       if (!(await deps.store.markReauthIf(acct.sub, acct.grant.refresh))) return new GrantChanged();
       deps.logger.warn(`[google] refresh client=${acct.client} result=invalid_grant`);
       return new LeaseError("reauth_required", "this Google account needs to sign in again in Settings → Google accounts");
+    }
+    if (await builtinClientRejected(acct.client, err)) {
+      deps.logger.warn(`[google] refresh client=${acct.client} result=client_rejected`);
+      return new LeaseError("client_rejected", "Google disabled the pi-dashboard.dev sign-in; set up organisation sign-in in Settings → Google accounts");
     }
     deps.logger.warn(`[google] refresh client=${acct.client} result=refresh_failed`);
     return new LeaseError("refresh_failed", "could not refresh the Google token; try again later");

@@ -30,6 +30,13 @@ export function builtInFor(env: Record<string, string | undefined>, overridden: 
   };
 }
 
+/**
+ * Does this version ship the Drive file picker? While false, `gdrive_pick` fails at once with `picker_unavailable`,
+ * `/picker-token` refuses, and no text promises picking. `add-google-drive-picker` flips it.
+ * See change: ship-google-builtin-app (D7).
+ */
+export const PICKER_SHIPPED: boolean = false;
+
 /** Bump to show the data-use disclosure again (design D8). */
 export const DISCLOSURE_VERSION = 1;
 

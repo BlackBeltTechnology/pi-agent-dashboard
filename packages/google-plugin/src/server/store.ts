@@ -544,15 +544,16 @@ export class GoogleStore {
 
   // ── disclosure + import ledger ────────────────────────────────────────────
 
-  async getDisclosure(): Promise<{ version: number; acceptedAt: number } | undefined> {
+  /** `browser` = where it was accepted; a record written before it existed reads as `"local"` (ship-google-builtin-app D4). */
+  async getDisclosure(): Promise<{ version: number; acceptedAt: number; browser: "local" | "remote" } | undefined> {
     const rec = await this.creds.get(DISCLOSURE_KEY);
     if (!rec || typeof rec.version !== "number") return undefined;
-    return { version: rec.version, acceptedAt: typeof rec.acceptedAt === "number" ? rec.acceptedAt : 0 };
+    return { version: rec.version, acceptedAt: typeof rec.acceptedAt === "number" ? rec.acceptedAt : 0, browser: rec.browser === "remote" ? "remote" : "local" };
   }
 
-  async acceptDisclosure(version: number, now = Date.now()): Promise<void> {
+  async acceptDisclosure(version: number, now = Date.now(), browser: "local" | "remote" = "local"): Promise<void> {
     try {
-      await this.creds.set(DISCLOSURE_KEY, { version, acceptedAt: now });
+      await this.creds.set(DISCLOSURE_KEY, { version, acceptedAt: now, browser });
     } catch (err) {
       fullAware(err);
     }

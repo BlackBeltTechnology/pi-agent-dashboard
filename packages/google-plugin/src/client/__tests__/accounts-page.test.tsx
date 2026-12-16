@@ -184,11 +184,12 @@ describe("#B104 access model", () => {
 
 describe("#A16 / #A17 / #C42 Drive levels", () => {
   const optionsOf = (email: string) => Array.from((screen.getByLabelText(`Drive level for ${email}`) as HTMLSelectElement).options);
-  it("built-in account: only 'Files I pick or create' is enabled; the other two are disabled with the reason", async () => {
+  it("built-in account: only 'Files the agent creates' is enabled (no picker shipped, #E17); the other two are disabled with the reason", async () => {
     await load(state({ accounts: [acct({ email: "a@x.com", products: { drive: { level: "files" } } })] }));
     expand(rows()[0] as HTMLElement);
     const byText = (re: RegExp) => optionsOf("a@x.com").find((o) => re.test(o.textContent ?? "")) as HTMLOptionElement;
-    expect(byText(/Files I pick or create/).disabled).toBe(false);
+    expect(byText(/^Files the agent creates$/).disabled).toBe(false);
+    expect(optionsOf("a@x.com").some((o) => /pick/i.test(o.textContent ?? ""))).toBe(false);
     for (const re of [/^Read all/, /^Read and change all/]) {
       const o = byText(re);
       expect(o.disabled).toBe(true);
@@ -208,7 +209,12 @@ describe("#A16 / #A17 / #C42 Drive levels", () => {
     const [a, t] = rows() as [HTMLElement, HTMLElement];
     expand(a);
     expand(t);
-    expect(within(a).getByTestId("google-drive-note").textContent).toMatch(/only files you pick for it or files it created/);
+    // #E17: no picker shipped — the note promises no picking now and says it comes later.
+    const note = within(a).getByTestId("google-drive-note").textContent ?? "";
+    expect(note).toMatch(/Files the agent creates/);
+    expect(note).toMatch(/only files it created/);
+    expect(note).toMatch(/later version/);
+    expect(note).not.toMatch(/files you pick/);
     expect(within(t).queryByTestId("google-drive-note")).toBeNull();
   });
 });

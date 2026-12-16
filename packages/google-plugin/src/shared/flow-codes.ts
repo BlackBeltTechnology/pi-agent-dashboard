@@ -9,6 +9,8 @@ const KNOWN_FLOW_CODES = [
   "admin_policy_enforced",
   "redirect_uri_mismatch",
   "invalid_client",
+  /** Google rejects the built-in client (invalid/deleted/disabled). See change: ship-google-builtin-app. */
+  "client_rejected",
   "scope_missing",
   "account_mismatch",
   "client_mismatch",

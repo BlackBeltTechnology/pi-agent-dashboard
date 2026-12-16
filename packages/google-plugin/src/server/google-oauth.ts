@@ -175,8 +175,34 @@ function deliveredToCode(d: DeliveredCode): string {
   return d.code;
 }
 
-function tokenError(err: unknown): GoogleFlowError {
+/** OAuth errors meaning Google rejects the client itself (ship-google-builtin-app D6; the last two per Google docs). */
+const CLIENT_REJECTED = new Set(["invalid_client", "deleted_client", "disabled_client"]);
+
+/**
+ * The OAuth `error` of a failed token-endpoint call: the error body, or for a 401 raised as a
+ * `WWWAuthenticateChallengeError` the challenge's `error` parameter, else the JSON body of the challenged response.
+ */
+async function oauthErrorCode(err: unknown): Promise<string | undefined> {
+  if (err instanceof oauth.ResponseBodyError) return err.error;
+  if (!(err instanceof oauth.WWWAuthenticateChallengeError)) return undefined;
+  for (const c of err.cause) if (typeof c.parameters.error === "string") return c.parameters.error;
+  try {
+    const body = (await err.response.json()) as { error?: unknown } | null;
+    return typeof body?.error === "string" ? body.error : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** True when `err` is Google rejecting a BUILT-IN client (own clients keep their codes). */
+export async function builtinClientRejected(ref: string, err: unknown): Promise<boolean> {
+  if (ref !== "builtin" && ref !== "builtin-remote") return false;
+  return CLIENT_REJECTED.has((await oauthErrorCode(err)) ?? "");
+}
+
+async function tokenError(err: unknown, ref: string): Promise<GoogleFlowError> {
   if (err instanceof GoogleFlowError) return err;
+  if (await builtinClientRejected(ref, err)) return new GoogleFlowError("client_rejected");
   if (err instanceof oauth.ResponseBodyError) return new GoogleFlowError(safeCode(err.error, "token_exchange_failed"));
   if (err instanceof oauth.OperationProcessingError) return new GoogleFlowError("id_token_invalid");
   return new GoogleFlowError("token_exchange_failed");
@@ -234,7 +260,7 @@ async function exchangeCode(x: Exchange): Promise<GoogleSignInResult> {
     );
     tokens = await oauth.processAuthorizationCodeResponse(as, client, res, { expectedNonce: x.nonce, requireIdToken: true });
   } catch (err) {
-    throw tokenError(err);
+    throw await tokenError(err, x.opts.client.ref);
   }
   const claims = oauth.getValidatedIdTokenClaims(tokens);
   if (!claims || typeof claims.sub !== "string" || typeof claims.email !== "string") throw new GoogleFlowError("id_token_invalid");

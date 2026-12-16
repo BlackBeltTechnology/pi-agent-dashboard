@@ -125,3 +125,49 @@ describe("the client a grant refreshes with (A3–A5, A11)", () => {
     expect(await clientForGrant(d, "own:bb", "other.apps.googleusercontent.com")).toEqual({ ok: false, error: "no_client" });
   });
 });
+
+describe("return-page switch offered only when it works (ship-google-builtin-app D5)", () => {
+  const PUBLIC = "https://dash.example.com";
+  it.each([
+    [null, true, "http://localhost:8000", false],
+    [null, true, PUBLIC, false],
+    [null, false, "http://localhost:8000", false],
+    [null, false, PUBLIC, false],
+    ["set", true, "http://localhost:8000", false],
+    ["set", true, PUBLIC, true],
+    ["set", false, "http://localhost:8000", false],
+    ["set", false, PUBLIC, false],
+  ] as const)("#E5 local browser, remote %s, remote return %s, base %s → switchTo %s", async (remote, remoteReturn, base, offered) => {
+    const d = deps({ builtIn: { local: LOCAL, remote: remote ? REMOTE : null }, sw: { remoteReturn } });
+    const a = await availability(d, "local", base);
+    expect(a.builtin).toMatchObject({ available: true, ref: "builtin", clientId: LOCAL.clientId });
+    if (offered) {
+      expect(a.builtin).toMatchObject({ switchTo: "builtin-remote", clientIds: { builtin: LOCAL.clientId, "builtin-remote": REMOTE.clientId } });
+    } else {
+      expect(a.builtin).not.toHaveProperty("switchTo");
+      expect(a.builtin).toMatchObject({ clientIds: { builtin: LOCAL.clientId } });
+      expect((a.builtin as { clientIds?: Record<string, string> }).clientIds).not.toHaveProperty("builtin-remote");
+    }
+  });
+
+  it("#E5 a remote browser never gets switchTo", async () => {
+    const a = await availability(deps(), "remote", PUBLIC);
+    expect(a.builtin).toMatchObject({ available: true, ref: "builtin-remote", clientIds: { "builtin-remote": REMOTE.clientId } });
+    expect(a.builtin).not.toHaveProperty("switchTo");
+  });
+
+  it.each([
+    ["http://localhost:8000", false],
+    ["http://127.0.0.1:8000", false],
+    ["http://[::1]:8000", false],
+    ["https://abc.trycloudflare.com", true],
+  ] as const)("#E6 both shipped, switch on, base %s → switchTo %s", async (base, offered) => {
+    const a = await availability(deps(), "local", base);
+    if (offered) expect(a.builtin).toMatchObject({ switchTo: "builtin-remote" });
+    else expect(a.builtin).not.toHaveProperty("switchTo");
+  });
+
+  it("no known dashboard address → no switch", async () => {
+    expect((await availability(deps(), "local", undefined)).builtin).not.toHaveProperty("switchTo");
+  });
+});

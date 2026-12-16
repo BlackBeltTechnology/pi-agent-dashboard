@@ -1,0 +1,3 @@
+# google-builtin-remote.spec.ts — index
+
+L3 (change: ship-google-builtin-app, test-plan #X10, design D4). Harness browser = REMOTE peer; tunnel-style public base (`dashboardPublicOrigin`); `PI_E2E_GOOGLE_BUILTIN=1` ships both built-in clients (fake-Google override only) → `GET /state` offers `builtin` `{available:true, ref:"builtin-remote"}`. Continue with Google → `PUT /disclosure` 200 from the remote browser (was 403 `origin_denied`; no `docker exec` on host) → `google-waiting` names pi-dashboard.dev + `google-return-path` "return page"; `disclosure.accepted` true. Fake-Google window aborted (`context.route` → abort); stops at waiting stage. Helpers `helpers/google-connect.ts` (`resetGoogle`/`trackFlows`/`cancelFlows` per test).

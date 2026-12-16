@@ -10,6 +10,7 @@
  */
 import { randomBytes } from "node:crypto";
 import path from "node:path";
+import { PICKER_SHIPPED } from "../../shared/default-clients.js";
 import { PICKER_TIMEOUT_MS, type PickedFile, parsePickerAnswer, pickerPluginMeta } from "../../shared/picker.js";
 import { commitSave, PathRefusedError, planSave, readInsideCwd } from "../../shared/workspace-path.js";
 import { pageSize } from "../paging.js";
@@ -67,9 +68,14 @@ interface GFile {
   size?: string;
 }
 
-const LEVEL_NOTE =
+const LEVEL_NOTE_PICK =
   'Drive is at level "files": only files this app created or you picked with gdrive_pick are visible; existing files in the user\'s Drive are not (raise the level with an own OAuth client to read them).';
+const LEVEL_NOTE_NO_PICK =
+  'Drive is at level "files": only files this app created are visible; existing files in the user\'s Drive are not (picking files with the Google file picker comes in a later version; raise the level with an own OAuth client to read them).';
+/** The "files" level note; it promises picking only when this version ships the picker (ship-google-builtin-app D7). */
+const levelNote = (): string => (PICKER_SHIPPED ? LEVEL_NOTE_PICK : LEVEL_NOTE_NO_PICK);
 const PICKER_WHY = "the Google file picker is only available for the built-in Google app, in a browser on the dashboard host";
+const PICKER_NOT_SHIPPED = "the Google file picker is not available in this version";
 
 // ───────────── helpers ─────────────
 
@@ -90,7 +96,7 @@ function row(f: GFile): Record<string, unknown> {
 /** At level `files` a 404 usually means "not yours to see": say so (the agent would otherwise retry). */
 function withLevelNote(call: Call, e: unknown): never {
   if (e instanceof GoogleToolError && e.status === 404 && call.lease.level === "files") {
-    throw new GoogleToolError(e.code, `${e.message}. ${LEVEL_NOTE}`, { status: 404, ...(e.reason ? { reason: e.reason } : {}) });
+    throw new GoogleToolError(e.code, `${e.message}. ${levelNote()}`, { status: 404, ...(e.reason ? { reason: e.reason } : {}) });
   }
   throw e;
 }
@@ -175,8 +181,11 @@ export const gdrive: ProductTools = {
       rt.define<{ q: string; size: number; pageToken?: string }>({
         name: "gdrive_search",
         label: "search files",
-        description:
-          'Search Google Drive files by text, name, type or folder (any combination; trashed files are excluded). Returns id, name, type, parent, modifiedTime, webViewLink and a nextPageToken when there are more. At Drive level "files" only files this app created or you picked are visible.',
+        description: `Search Google Drive files by text, name, type or folder (any combination; trashed files are excluded). Returns id, name, type, parent, modifiedTime, webViewLink and a nextPageToken when there are more. ${
+          PICKER_SHIPPED
+            ? 'At Drive level "files" only files this app created or you picked are visible.'
+            : 'At Drive level "files" only files this app created are visible (picking files comes in a later version).'
+        }`,
         properties: {
           text: { type: "string", description: "Full-text match (file contents and names)." },
           name: { type: "string", description: "Name contains." },
@@ -206,7 +215,7 @@ export const gdrive: ProductTools = {
             json: {
               files: (r.files ?? []).map(row),
               ...(r.nextPageToken ? { nextPageToken: r.nextPageToken } : {}),
-              ...(call.lease.level === "files" ? { note: LEVEL_NOTE } : {}),
+              ...(call.lease.level === "files" ? { note: levelNote() } : {}),
             },
           };
         },
@@ -229,11 +238,15 @@ export const gdrive: ProductTools = {
       rt.define<Record<string, never>>({
         name: "gdrive_pick",
         label: "pick files",
-        description:
-          'Ask the user to pick Drive files in the dashboard with Google\'s file picker; returns the picked files ({id,name,type}); picked files become readable (gdrive_get/_download/_export). Only for the built-in Google app in a browser on the dashboard host, otherwise fails with picker_unavailable. An empty list means nothing was picked (cancelled or 5 min timeout).',
+        description: PICKER_SHIPPED
+          ? 'Ask the user to pick Drive files in the dashboard with Google\'s file picker; returns the picked files ({id,name,type}); picked files become readable (gdrive_get/_download/_export). Only for the built-in Google app in a browser on the dashboard host, otherwise fails with picker_unavailable. An empty list means nothing was picked (cancelled or 5 min timeout).'
+          : 'Not available in this version: the Google file picker comes in a later version, so this fails with picker_unavailable. At Drive level "files" only files this app created are visible.',
         properties: {},
         level: "files",
         parse: () => ({}),
+        available: () => {
+          if (!PICKER_SHIPPED) throw unavailable(PICKER_NOT_SHIPPED);
+        },
         async run(_a, call): Promise<ToolOutput> {
           const input = call.ctx?.hasUI ? call.ctx.ui?.input : undefined;
           if (!input) throw unavailable("the dashboard UI is not available to this session");

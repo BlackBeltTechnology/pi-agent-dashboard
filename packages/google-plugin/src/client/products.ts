@@ -3,6 +3,7 @@
  * `../shared/products.ts`; only names and English level labels live here). Pure, no React.
  * See change: add-google-connect.
  */
+import { PICKER_SHIPPED } from "../shared/default-clients.js";
 import { CATALOGUE, PRODUCTS, type Product } from "../shared/products.js";
 
 export { PRODUCTS, type Product };
@@ -34,7 +35,8 @@ const LEVEL_LABEL: Record<string, string> = {
   "gmail.readonly": "Read",
   "gmail.draft": "Read and draft",
   "gmail.send": "Read, draft and send",
-  "drive.files": "Files I pick or create",
+  // No picker shipped → nothing to pick (ship-google-builtin-app D7).
+  "drive.files": PICKER_SHIPPED ? "Files I pick or create" : "Files the agent creates",
   "drive.read": "Read all",
   "drive.write": "Read and change all",
 };

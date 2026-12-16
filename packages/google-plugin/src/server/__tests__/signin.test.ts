@@ -102,6 +102,35 @@ describe("A58 — Google fails the code exchange: error code, no partial account
   });
 });
 
+describe("#X5 — Google rejects the built-in client at the code exchange (ship-google-builtin-app D6)", () => {
+  it.each([
+    ["401 invalid_client", { status: 401, body: { error: "invalid_client" } }],
+    ["400 deleted_client", { status: 400, body: { error: "deleted_client" } }],
+    ["401 disabled_client", { status: 401, body: { error: "disabled_client" } }],
+  ])("built-in sign-in, %s → flow code client_rejected, logged, nothing stored", async (_n, answer) => {
+    const h = await accepted(makeHarness({ google: { scope: cal, token: () => answer } }));
+    okFlow(await h.connect.startConnect({ products: { calendar: "read" }, browser: "local" }));
+    const err = await h.runFlow().then(
+      () => null,
+      (e: { code?: unknown }) => e,
+    );
+    expect(err?.code).toBe("client_rejected");
+    expect(knownFlowCode("client_rejected")).toBe("client_rejected");
+    expect(h.logger.warns).toContain("[google] signin client=builtin path=local products=calendar result=client_rejected");
+    expect(await h.store.list()).toEqual([]);
+  });
+
+  it("an own client's invalid_client keeps its own code", async () => {
+    const h = makeHarness({ initial: { [clientKey("w")]: ownClient("w", "Web", OWN_BB, { type: "web" }) as never }, google: { token: () => ({ status: 401, body: { error: "invalid_client" } }) } });
+    okFlow(await h.connect.startConnect({ products: { calendar: "read" }, client: "own:w", browser: "remote" }));
+    const err = await h.runFlow().then(
+      () => null,
+      (e: { code?: unknown }) => e,
+    );
+    expect(err?.code).toBe("invalid_client");
+  });
+});
+
 describe("A68 — an account is matched by Google's subject, not its email", () => {
   it("same sub, renamed address → one record, email updated from the id token (A12)", async () => {
     const h = await accepted(
