@@ -7,7 +7,7 @@ import { SessionFlowActionsClaim, shouldRenderFlowsSubcard, SessionFlowMenuClaim
 import { GoalChip, hasGoal, GoalControl, FolderGoalsSection, catalog as goal_catalog } from "@blackbelt-technology/pi-dashboard-goal-plugin";
 import { GrammarComposerPanel, catalog as grammar_catalog } from "@blackbelt-technology/pi-dashboard-grammar-plugin";
 import { HermesMemorySettings, catalog as hermes_memory_catalog } from "@blackbelt-technology/pi-dashboard-hermes-memory-plugin";
-import { FolderKbSection, KbPageBadge, catalog as kb_catalog } from "@blackbelt-technology/pi-dashboard-kb-plugin";
+import { FolderKbSection, kbSearchSummary, KbPageBadge, catalog as kb_catalog } from "@blackbelt-technology/pi-dashboard-kb-plugin";
 import { FolderMcpSection } from "@blackbelt-technology/pi-dashboard-mcp-client-plugin";
 import { catalog as roles_catalog } from "@blackbelt-technology/pi-dashboard-roles-plugin";
 import { SkillAtlasSection, FolderAtlasMenu, ProjectAtlasClaim, GlobalAtlasClaim, SkillAtlasSettings, catalog as skill_atlas_catalog } from "@blackbelt-technology/pi-dashboard-skill-atlas-plugin";
@@ -283,7 +283,8 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
         "bridge": "./src/bridge/index.ts",
         "configSchema": "./src/configSchema.json",
         "i18nCatalog": "catalog",
-        "emits": []
+        "emits": [],
+        "consumesServicePrefix": "automation.action."
     },
     claims: [
       { pluginId: "automation", priority: 100, slot: "sidebar-folder-section", Component: FolderAutomationSection },
@@ -457,7 +458,7 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
                 "tab": "general"
             },
             {
-                "slot": "automation-action-editor",
+                "slot": "plugin:automation:action-editor",
                 "component": "FlowInputWiringClaim",
                 "module": "./src/client/FlowInputWiring.tsx",
                 "config": {
@@ -502,43 +503,6 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
                 "default": true
             }
         ],
-        "routeTiers": [
-            {
-                "method": "GET",
-                "path": "/api/plugins/flows/file",
-                "tier": "observe"
-            },
-            {
-                "method": "GET",
-                "path": "/api/plugins/flows/files",
-                "tier": "observe"
-            },
-            {
-                "method": "GET",
-                "path": "/api/plugins/flows/flow-inputs",
-                "tier": "observe"
-            },
-            {
-                "method": "GET",
-                "path": "/api/plugins/flows/edit-mode-default",
-                "tier": "observe"
-            },
-            {
-                "method": "GET",
-                "path": "/api/plugins/flows/edit-mode-state",
-                "tier": "observe"
-            },
-            {
-                "method": "POST",
-                "path": "/api/plugins/flows/control",
-                "tier": "operate"
-            },
-            {
-                "method": "PUT",
-                "path": "/api/plugins/flows/edit-mode-default",
-                "tier": "operate"
-            }
-        ],
         "mcpDenylist": [
             {
                 "pattern": "/api/plugins/flows/",
@@ -564,7 +528,7 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
                 "slot": "session-card-flows"
             }
         ],
-        "hostApi": "^2.9.0"
+        "hostApi": "^3.0.0"
     },
     claims: [
       { pluginId: "flows", priority: 100, slot: "session-card-flows", Component: SessionFlowActionsClaim, shouldRender: shouldRenderFlowsSubcard },
@@ -575,7 +539,7 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
       { pluginId: "flows", priority: 100, slot: "tool-renderer", toolName: "flow_write", Component: lazyClaim(() => import("../../../flows-plugin/src/client/FlowWriteToolRenderer"), "FlowWriteToolRenderer"), summary: flowWriteSummary, icon: "M22.61,19L13.53,9.91C14.46,7.57 14,4.81 12.09,2.91C9.79,0.61 6.21,0.4 3.66,2.26L7.5,6.11L6.08,7.5L2.25,3.69C0.39,6.23 0.6,9.82 2.9,12.11C4.76,13.97 7.47,14.46 9.79,13.59L18.9,22.7C19.29,23.09 19.92,23.09 20.31,22.7L22.61,20.4C23,20 23,19.39 22.61,19M19.61,20.59L10.15,11.13C9.54,11.58 8.86,11.85 8.15,11.95C6.79,12.15 5.36,11.74 4.32,10.7C3.37,9.76 2.93,8.5 3,7.26L6.09,10.35L10.33,6.11L7.24,3C8.5,2.95 9.73,3.39 10.68,4.33C11.76,5.41 12.17,6.9 11.92,8.29C11.8,9 11.5,9.66 11.04,10.25L20.5,19.7L19.61,20.59Z" },
       { pluginId: "flows", priority: 100, slot: "tool-renderer", toolName: "flow_agents", Component: FlowAgentsToolRenderer, summary: flowAgentsSummary, icon: "M22.61,19L13.53,9.91C14.46,7.57 14,4.81 12.09,2.91C9.79,0.61 6.21,0.4 3.66,2.26L7.5,6.11L6.08,7.5L2.25,3.69C0.39,6.23 0.6,9.82 2.9,12.11C4.76,13.97 7.47,14.46 9.79,13.59L18.9,22.7C19.29,23.09 19.92,23.09 20.31,22.7L22.61,20.4C23,20 23,19.39 22.61,19M19.61,20.59L10.15,11.13C9.54,11.58 8.86,11.85 8.15,11.95C6.79,12.15 5.36,11.74 4.32,10.7C3.37,9.76 2.93,8.5 3,7.26L6.09,10.35L10.33,6.11L7.24,3C8.5,2.95 9.73,3.39 10.68,4.33C11.76,5.41 12.17,6.9 11.92,8.29C11.8,9 11.5,9.66 11.04,10.25L20.5,19.7L19.61,20.59Z" },
       { pluginId: "flows", priority: 100, slot: "settings-section", tab: "general", Component: lazyClaim(() => import("../../../flows-plugin/src/client/FlowsSettings"), "FlowsSettings") },
-      { pluginId: "flows", priority: 100, slot: "automation-action-editor", config: {"actionId":"flows.run"}, Component: lazyClaim(() => import("../../../flows-plugin/src/client/FlowInputWiring"), "FlowInputWiringClaim") },
+      { pluginId: "flows", priority: 100, slot: "plugin:automation:action-editor", config: {"actionId":"flows.run"}, Component: lazyClaim(() => import("../../../flows-plugin/src/client/FlowInputWiring"), "FlowInputWiringClaim") },
       { pluginId: "flows", priority: 100, slot: "shell-headless", Component: FlowOpenListener },
     ],
     catalog: flows_catalog,
@@ -738,6 +702,12 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
                 "component": "FolderKbSection"
             },
             {
+                "slot": "tool-renderer",
+                "toolName": "kb_search",
+                "summary": "kbSearchSummary",
+                "icon": "M11 18.95C7.77 18.72 6 17.45 6 17V14.77C7.13 15.32 8.5 15.69 10 15.87C10 15.21 10.04 14.54 10.21 13.89C8.5 13.67 6.97 13.16 6 12.45V9.64C7.43 10.45 9.5 10.97 11.82 11C11.85 10.97 11.87 10.93 11.9 10.9C14.1 8.71 17.5 8.41 20 10.03V7C20 4.79 16.42 3 12 3S4 4.79 4 7V17C4 19.21 7.59 21 12 21C12.34 21 12.68 21 13 20.97C12.62 20.72 12.24 20.44 11.9 20.1C11.55 19.74 11.25 19.36 11 18.95M12 5C15.87 5 18 6.5 18 7S15.87 9 12 9 6 7.5 6 7 8.13 5 12 5M20.31 17.9C20.75 17.21 21 16.38 21 15.5C21 13 19 11 16.5 11S12 13 12 15.5 14 20 16.5 20C17.37 20 18.19 19.75 18.88 19.32L22 22.39L23.39 21L20.31 17.9M16.5 18C15.12 18 14 16.88 14 15.5S15.12 13 16.5 13 19 14.12 19 15.5 17.88 18 16.5 18Z"
+            },
+            {
                 "slot": "shell-overlay-route",
                 "component": "KbSettingsClaim",
                 "module": "./src/client/KbSettingsClaim.tsx",
@@ -758,11 +728,19 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
         "client": "./src/client/index.tsx",
         "server": "./src/server/index.ts",
         "i18nCatalog": "catalog",
-        "hostApi": "^2.11.0"
+        "cardSections": [
+            {
+                "id": "kb",
+                "label": "KB",
+                "slot": "worktree-card-section"
+            }
+        ],
+        "hostApi": "^3.0.0"
     },
     claims: [
       { pluginId: "kb", priority: 100, slot: "sidebar-folder-section", Component: FolderKbSection },
       { pluginId: "kb", priority: 100, slot: "worktree-card-section", Component: FolderKbSection },
+      { pluginId: "kb", priority: 100, slot: "tool-renderer", toolName: "kb_search", summary: kbSearchSummary, icon: "M11 18.95C7.77 18.72 6 17.45 6 17V14.77C7.13 15.32 8.5 15.69 10 15.87C10 15.21 10.04 14.54 10.21 13.89C8.5 13.67 6.97 13.16 6 12.45V9.64C7.43 10.45 9.5 10.97 11.82 11C11.85 10.97 11.87 10.93 11.9 10.9C14.1 8.71 17.5 8.41 20 10.03V7C20 4.79 16.42 3 12 3S4 4.79 4 7V17C4 19.21 7.59 21 12 21C12.34 21 12.68 21 13 20.97C12.62 20.72 12.24 20.44 11.9 20.1C11.55 19.74 11.25 19.36 11 18.95M12 5C15.87 5 18 6.5 18 7S15.87 9 12 9 6 7.5 6 7 8.13 5 12 5M20.31 17.9C20.75 17.21 21 16.38 21 15.5C21 13 19 11 16.5 11S12 13 12 15.5 14 20 16.5 20C17.37 20 18.19 19.75 18.88 19.32L22 22.39L23.39 21L20.31 17.9M16.5 18C15.12 18 14 16.88 14 15.5S15.12 13 16.5 13 19 14.12 19 15.5 17.88 18 16.5 18Z" },
       { pluginId: "kb", priority: 100, slot: "shell-overlay-route", path: "/folder/:encodedCwd/kb", depth: 2, parentPath: "/folder/:encodedCwd", Component: lazyClaim(() => import("../../../kb-plugin/src/client/KbSettingsClaim"), "KbSettingsClaim") },
       { pluginId: "kb", priority: 100, slot: "folder-settings-page", label: "Knowledge base", description: "Markdown this folder's agents search before reading code.", badgeComponentName: "KbPageBadge", BadgeComponent: KbPageBadge, Component: lazyClaim(() => import("../../../kb-plugin/src/client/KbFolderPage"), "KbFolderPage"), icon: "M12 3C7.58 3 4 4.79 4 7V17C4 19.21 7.59 21 12 21S20 19.21 20 17V7C20 4.79 16.42 3 12 3M18 17C18 17.5 15.87 19 12 19S6 17.5 6 17V14.77C7.61 15.55 9.72 16 12 16S16.39 15.55 18 14.77V17M18 12.45C16.7 13.4 14.42 14 12 14C9.58 14 7.3 13.4 6 12.45V9.64C7.47 10.47 9.61 11 12 11C14.39 11 16.53 10.47 18 9.64V12.45M12 9C8.13 9 6 7.5 6 7S8.13 5 12 5C15.87 5 18 6.5 18 7S15.87 9 12 9Z" },
     ],
@@ -822,6 +800,11 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
                     "page": "default-model",
                     "title": "Roles"
                 }
+            },
+            {
+                "slot": "shell-headless",
+                "component": "RolesFeedListener",
+                "module": "./src/RolesFeedListener.tsx"
             }
         ],
         "client": "./src/index.tsx",
@@ -831,6 +814,7 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
     },
     claims: [
       { pluginId: "roles", priority: 100, slot: "settings-section", Component: lazyClaim(() => import("../../../roles-plugin/src/RolesSettingsSection"), "BuiltInRolesSettings") },
+      { pluginId: "roles", priority: 100, slot: "shell-headless", Component: lazyClaim(() => import("../../../roles-plugin/src/RolesFeedListener"), "RolesFeedListener") },
     ],
     catalog: roles_catalog,
   },
@@ -913,18 +897,6 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
                 "@blackbelt-technology/pi-dashboard-context-manager"
             ]
         },
-        "routeTiers": [
-            {
-                "method": "GET",
-                "path": "/api/plugins/skill-search-settings/config",
-                "tier": "operate"
-            },
-            {
-                "method": "PUT",
-                "path": "/api/plugins/skill-search-settings/config",
-                "tier": "operate"
-            }
-        ],
         "mcpDenylist": [
             {
                 "pattern": "/api/plugins/skill-search-settings/",
@@ -943,7 +915,7 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
                 ]
             }
         ],
-        "hostApi": "^2.10.0"
+        "hostApi": "^3.0.0"
     },
     claims: [
       { pluginId: "skill-search-settings", priority: 100, slot: "settings-section", Component: lazyClaim(() => import("../../../skill-search-settings-plugin/src/client/SkillSearchSettings"), "SkillSearchSettings") },
@@ -1051,18 +1023,6 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
                 "default": false
             }
         ],
-        "routeTiers": [
-            {
-                "method": "GET",
-                "path": "/api/plugins/subagents/limits",
-                "tier": "observe"
-            },
-            {
-                "method": "POST",
-                "path": "/api/plugins/subagents/stop",
-                "tier": "operate"
-            }
-        ],
         "mcpDenylist": [
             {
                 "pattern": "/api/plugins/subagents/",
@@ -1094,7 +1054,7 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
                 "default": true
             }
         ],
-        "hostApi": "^2.9.0"
+        "hostApi": "^3.0.0"
     },
     claims: [
       { pluginId: "subagents", priority: 100, slot: "settings-section", tab: "general", Component: lazyClaim(() => import("../../../subagents-plugin/src/client/SubagentsSettings"), "SubagentsSettings") },
@@ -1811,4 +1771,4 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
   },
 ];
 
-export const PLUGIN_REGISTRY_HASH = "f4cae08b08a6da156d6a94cbf23a554d1670c24f4451f4f29062bba6b746378d";
+export const PLUGIN_REGISTRY_HASH = "99a8a7c4ed612f80a3a93d58c6de2507cd71622eda57811f122d3ad5ce9e0282";

@@ -28,7 +28,7 @@ describe("inclusion predicate (E8)", () => {
       s("fileaccess", { awaitingFileAccess: true }),
       s("tool", { currentTool: "Read" }),
       s("questioned"),
-      s("auto-hidden", { kind: "automation", automationRun: { name: "n", runId: "r", visibility: "hidden" } }),
+      s("auto-hidden", { kind: "automation", backgroundRun: { visibility: "hidden" }, automationRun: { name: "n", runId: "r", visibility: "hidden" } }),
       s("active", { status: "active" }),
     ];
     const out = ids(sessions, {

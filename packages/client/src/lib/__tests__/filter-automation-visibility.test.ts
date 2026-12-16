@@ -35,16 +35,19 @@ describe("filterSessions — automation visibility", () => {
   const hiddenRun = mk({
     id: "hiddenRun",
     kind: "automation",
+    backgroundRun: { visibility: "hidden" },
     automationRun: { name: "nightly", runId: "r1", visibility: "hidden" },
   });
   const defaultRun = mk({
     id: "defaultRun",
     kind: "automation",
-    automationRun: { name: "nightly", runId: "r2" }, // no visibility → treated as hidden
+    backgroundRun: {}, // no visibility → treated as hidden
+    automationRun: { name: "nightly", runId: "r2" },
   });
   const shownRun = mk({
     id: "shownRun",
     kind: "automation",
+    backgroundRun: { visibility: "shown" },
     automationRun: { name: "brief", runId: "r3", visibility: "shown" },
   });
 
@@ -77,5 +80,30 @@ describe("filterSessions — automation visibility", () => {
     const ids = out.map((s) => s.id);
     expect(ids).not.toContain("hiddenRun");
     expect(ids).toContain("shownRun");
+  });
+
+  it("filters on the generic backgroundRun marker, not on a plugin's kind literal", () => {
+    // A different plugin's background run (arbitrary kind) is hidden the same way…
+    const other = mk({ id: "other", kind: "some-other-plugin", backgroundRun: { visibility: "hidden" } });
+    // …and a kind with no marker is an ordinary session.
+    const kindOnly = mk({ id: "kindOnly", kind: "automation" });
+    const ids = filterSessions([other, kindOnly], false, false).map((s) => s.id);
+    expect(ids).toEqual(["kindOnly"]);
+  });
+
+  it("legacy .meta.json (kind + automationRun.visibility, no backgroundRun) keeps its visibility after restore", () => {
+    const legacy = (id: string, visibility?: "hidden" | "shown"): DashboardSession => {
+      const meta = { ...sessionToMeta(mk({ id })), kind: "automation", automationRun: { name: "n", runId: id, visibility } };
+      return sessionFromMeta(id, "/nonexistent/r.jsonl", "/repo", meta, 0);
+    };
+    const ids = filterSessions([legacy("lh", "hidden"), legacy("ld"), legacy("ls", "shown")], false, false).map((s) => s.id);
+    expect(ids).toEqual(["ls"]);
+  });
+
+  it("a restored session with a plugin kind but no legacy automationRun / backgroundRun stays visible", () => {
+    const meta = { ...sessionToMeta(mk({ id: "k" })), kind: "some-other-plugin" };
+    const restored = sessionFromMeta("k", "/nonexistent/r.jsonl", "/repo", meta, 0);
+    expect(restored.backgroundRun).toBeUndefined();
+    expect(filterSessions([restored], false, false).map((s) => s.id)).toEqual(["k"]);
   });
 });

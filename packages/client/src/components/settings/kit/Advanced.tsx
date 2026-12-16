@@ -3,11 +3,13 @@ import { Icon } from "@mdi/react";
 import { type ReactNode, useId, useState } from "react";
 
 /** "Advanced" disclosure at the bottom of a page (S12/P4): collapsed by default, with a count. */
-export function Advanced({ children, count, open: initial = false, label = "Advanced" }: {
+export function Advanced({ children, count, open: initial = false, label = "Advanced", toggleTestId }: {
   children: ReactNode;
   count?: number;
   open?: boolean;
   label?: string;
+  /** `data-testid` for the toggle button (none by default). */
+  toggleTestId?: string;
 }) {
   const [open, setOpen] = useState(initial);
   const panelId = useId();
@@ -18,6 +20,7 @@ export function Advanced({ children, count, open: initial = false, label = "Adva
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen(!open)}
+        data-testid={toggleTestId}
         className={`focus-ring w-full flex items-center gap-2 min-h-[44px] sm:min-h-[36px] px-3 text-[13px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-hover)] ${open ? "rounded-t-[7px]" : "rounded-[7px]"}`}
       >
         <Icon path={open ? mdiChevronDown : mdiChevronRight} size={0.6} aria-hidden className="text-[var(--text-secondary)]" />

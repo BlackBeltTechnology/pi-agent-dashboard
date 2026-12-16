@@ -75,7 +75,7 @@ function normalizeActionId(kind: string): string {
 }
 
 /** Initial payload string-map from a saved action payload. The `inputs` key is
- *  an object owned by a contributed `automation-action-editor` (kept out of the
+ *  an object owned by a contributed `plugin:automation:action-editor` (kept out of the
  *  string-map). See change: wire-flow-inputs-in-automation. */
 function coercePayload(payload?: Record<string, unknown>): Record<string, string> {
   const out: Record<string, string> = {};
@@ -289,7 +289,7 @@ export function AutomationEditor({
   const [actionPayload, setActionPayload] = useState<Record<string, string>>(() =>
     coercePayload(initialPrimary?.payload),
   );
-  // Object payload written by a contributed `automation-action-editor` (e.g.
+  // Object payload written by a contributed `plugin:automation:action-editor` (e.g.
   // flows-plugin's input wiring). Persisted as `payload.inputs`. Kept separate
   // from the string-map above. See change: wire-flow-inputs-in-automation.
   const [actionInputs, setActionInputs] = useState<Record<string, unknown>>(() =>

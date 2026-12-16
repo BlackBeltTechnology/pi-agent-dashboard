@@ -42,6 +42,7 @@ async function activate(initial: Record<string, unknown> = { enabled: true, brow
     onShutdown: (fn: () => void) => shutdown.push(fn),
     registerWsRoute: (_scope: string, _opts: WsRouteRegistration) => {},
     registerBrowserHandler: () => {},
+    registerWsMessageScope: () => {},
     registerPiRequestHandler: (type: string, handler: Handler) => requestHandlers.set(type, handler),
     openEditorTab: () => {},
     provide: (name: string, value: unknown) => provided.set(name, value),

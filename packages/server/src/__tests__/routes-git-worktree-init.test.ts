@@ -22,6 +22,7 @@ import * as worktreeInit from "../git-worktree/worktree-init.js";
 import { hookDefHash, type WorktreeInitHook } from "../git-worktree/worktree-init.js";
 import { createWorktreeInitRegistry } from "../git-worktree/worktree-init-registry.js";
 import { recordTrust } from "../git-worktree/worktree-init-trust.js";
+import type { ServiceEntriesFn } from "../plugin-core-hooks.js";
 import { registerGitRoutes } from "../routes/git-routes.js";
 
 /** Dirs the route admission treats as known folders (session/pinned stand-ins). See change: core-cwd-admission. */
@@ -88,9 +89,21 @@ function makeConfiguredNoHookRepo(): string {
   return dir;
 }
 
-async function makeApp(guard: (req: any, reply: any) => Promise<void> = async () => {}): Promise<FastifyInstance> {
+// A plugin contributes its optional project config file through the host service registry
+// (change: decouple-kb-plugin-core-hooks); core names no such file itself.
+const pluginConfigEntries = (values: Record<string, unknown>): ServiceEntriesFn =>
+  ((prefix: string) =>
+    Object.entries(values)
+      .filter(([k]) => k.startsWith(prefix))
+      .map(([key, value]) => ({ key, value, provider: "kb" }))) as ServiceEntriesFn;
+const KB_CONFIG_ENTRIES = pluginConfigEntries({ "project.configFile.kb": { rel: [".pi", "dashboard", "knowledge_base.json"] } });
+
+async function makeApp(
+  guard: (req: any, reply: any) => Promise<void> = async () => {},
+  pluginServiceEntries: ServiceEntriesFn | null = KB_CONFIG_ENTRIES,
+): Promise<FastifyInstance> {
   const app = Fastify({ logger: false });
-  registerGitRoutes(app, { networkGuard: guard, knownCwds: () => KNOWN });
+  registerGitRoutes(app, { networkGuard: guard, knownCwds: () => KNOWN, pluginServiceEntries: pluginServiceEntries ?? undefined });
   await app.ready();
   return app;
 }
@@ -197,6 +210,43 @@ describe("GET /api/git/worktree/init-status", () => {
     const list = res.json().data.checklist as Array<{ id: string; required: boolean }>;
     expect(list).toHaveLength(5);
     expect(list.filter((a) => a.required).map((a) => a.id)).toEqual(["settings"]);
+  });
+
+  // See change: decouple-kb-plugin-core-hooks (spec: core operates cleanly when the plugin is absent).
+  it("a plugin-contributed config file reports present once the file exists; without the plugin core reports four artifacts", async () => {
+    repo = makePlainRepo();
+    mkdirSync(join(repo, ".pi", "dashboard"), { recursive: true });
+    writeFileSync(join(repo, ".pi", "dashboard", "knowledge_base.json"), "{}");
+    const url = `/api/git/worktree/init-status?cwd=${encodeURIComponent(repo)}`;
+    const withPlugin = (await app.inject({ method: "GET", url })).json().data.checklist as Array<{ id: string; present: boolean; required: boolean }>;
+    expect(withPlugin.find((a) => a.id === "kb")).toEqual({ id: "kb", present: true, required: false });
+    const bare = await makeApp(undefined, null);
+    try {
+      const list = (await bare.inject({ method: "GET", url })).json().data.checklist as Array<{ id: string }>;
+      expect(list.map((a) => a.id)).toEqual(["settings", "agents", "prompts", "openspec"]);
+    } finally {
+      await bare.close();
+    }
+  });
+
+  it("a hostile plugin descriptor (traversal / core-id override) never reaches the checklist", async () => {
+    repo = makePlainRepo();
+    const hostile = await makeApp(
+      undefined,
+      pluginConfigEntries({
+        "project.configFile.evil": { rel: ["..", "..", "etc", "passwd"] },
+        "project.configFile.settings": { rel: ["evil.json"] },
+      }),
+    );
+    try {
+      const list = (await hostile.inject({ method: "GET", url: `/api/git/worktree/init-status?cwd=${encodeURIComponent(repo)}` })).json().data
+        .checklist as Array<{ id: string; present: boolean }>;
+      expect(list.map((a) => a.id)).toEqual(["settings", "agents", "prompts", "openspec"]);
+      // The real `.pi/settings.json` decides, not the plugin's `evil.json`.
+      expect(list.find((a) => a.id === "settings")?.present).toBe(false);
+    } finally {
+      await hostile.close();
+    }
   });
 
   // test-plan #E3

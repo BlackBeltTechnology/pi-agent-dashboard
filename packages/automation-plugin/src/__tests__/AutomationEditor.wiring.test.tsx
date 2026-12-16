@@ -1,6 +1,6 @@
 /**
  * Group 5 (wire-flow-inputs-in-automation) — the editor hosts the
- * `automation-action-editor` slot additively below ActionPayloadForm, and the
+ * `plugin:automation:action-editor` slot additively below ActionPayloadForm, and the
  * file-trigger config field round-trips to `on:`.
  *
  * api + ui-primitive mocked (mirrors AutomationEditor.test.tsx).
@@ -69,7 +69,7 @@ function MockModelSelector({ models, onSelect }: UiModelSelectorProps) {
   );
 }
 
-/** Stub editor contributed into `automation-action-editor` for `flows.run`. */
+/** Stub editor contributed into `plugin:automation:action-editor` for `flows.run`. */
 function StubEditor({
   payload,
   onChange,
@@ -119,7 +119,7 @@ function registryWithEditor(): SlotRegistry {
   reg.addClaim({
     pluginId: "flows",
     priority: 100,
-    slot: "automation-action-editor",
+    slot: "plugin:automation:action-editor",
     config: { actionId: "flows.run" },
     Component: StubEditor as React.ComponentType<any>,
   });
@@ -138,7 +138,7 @@ beforeEach(() => {
   seedRoles();
 });
 
-describe("AutomationEditor — automation-action-editor slot (group 5)", () => {
+describe("AutomationEditor — plugin:automation:action-editor slot (group 5)", () => {
   async function selectFlowsRun(getByTestId: (id: string) => HTMLElement) {
     await waitFor(() => expect(getByTestId("action-group-flows")).toBeTruthy());
     fireEvent.click(getByTestId("action-group-flows"));
@@ -156,7 +156,7 @@ describe("AutomationEditor — automation-action-editor slot (group 5)", () => {
   });
 
   it("falls back to ActionPayloadForm only when no editor is contributed", async () => {
-    // Registry has no automation-action-editor claim.
+    // Registry has no plugin:automation:action-editor claim.
     const { getByTestId, queryByTestId } = render(
       wrap(<AutomationEditor cwd="/repo" onClose={() => {}} />, createSlotRegistry()),
     );

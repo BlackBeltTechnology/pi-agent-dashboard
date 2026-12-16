@@ -16,8 +16,7 @@ import type {
 	InstalledPackage,
 	PiCoreStatus,
 } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import React from "react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { packageQueue } from "../../lib/package/package-queue.js";
 import { UnifiedPackagesSection } from "../packages/UnifiedPackagesSection.js";
@@ -111,7 +110,7 @@ describe("UnifiedPackagesSection — pi-core update survives unmount", () => {
 		const bodyPromise = new Promise<Response>((res) => {
 			resolveBody = res;
 		});
-		vi.stubGlobal("fetch", vi.fn(async () => bodyPromise));
+		vi.stubGlobal("fetch", vi.fn(async (url: string) => (url === "/api/pi-core/update" ? bodyPromise : url === "/api/packages/health" ? jsonResponse({ success: true, data: { entries: [], summary: { ok: 0, staleNpm: 0, missingPath: 0, duplicateGroups: [] } } }) : url === "/api/packages/check-updates" ? jsonResponse({ success: true, data: [] }) : new Promise<Response>(() => {}))));
 
 		const { rerender } = render(<Toggle mounted={true} />);
 
@@ -129,7 +128,7 @@ describe("UnifiedPackagesSection — pi-core update survives unmount", () => {
 		).toBe(true);
 		expect(screen.queryByTestId(`pi-core-row-${PI}-busy`)).toBeNull();
 		expect(updateItem(`pi-core-row-${PI}`).querySelector("svg")).toBeTruthy();
-		expect(packageQueue.getRunning()?.source).toBe(`pi-core:${PI}`);
+		expect(packageQueue.getStateForSource(`pi-core:${PI}`)).toBe("queued");
 
 		// Navigate away…
 		await act(async () => {
@@ -165,10 +164,11 @@ describe("UnifiedPackagesSection — pi-core update survives unmount", () => {
 			resolveBody(jsonResponse({ success: true, data: { results: [{ name: PI, success: true }] } }));
 			await flush();
 		});
-		expect(packageQueue.getRunning()).toBeNull();
-		expect(
-			updateItem(`pi-core-row-${PI}`).disabled,
-		).toBe(false);
+		expect(packageQueue.getStateForSource(`pi-core:${PI}`)).toBe("success");
+		await waitFor(
+			() => expect(updateItem(`pi-core-row-${PI}`).disabled).toBe(false),
+			{ timeout: 5000 },
+		);
 		expect(screen.queryByTestId(`pi-core-row-${PI}-busy`)).toBeNull();
 	});
 
@@ -190,6 +190,9 @@ describe("UnifiedPackagesSection — pi-core update survives unmount", () => {
 		});
 
 		await act(async () => {
+			window.dispatchEvent(new CustomEvent("pi-package-event", {
+				detail: { type: "package_queue_state", running: { id: "job-core", kind: "exclusive", label: "pi-core update", source: `pi-core:${PI}`, position: 0 }, queued: [] },
+			}));
 			window.dispatchEvent(
 				new CustomEvent("pi-core-event", {
 					detail: {

@@ -10,8 +10,12 @@
  *                                         filter form, with restore records.
  *                                         Body { enabled, dryRun?, confirmToken? }.
  *
- * Locks (outer → inner): hub queue → `PackageManagerWrapper.runExclusive` (409 busy)
- * → global settings file → plugin config. A dry run takes none and writes nothing.
+ * Locks (outer → inner): `PackageManagerWrapper.runExclusive` (queued, FIFO behind
+ * package jobs; no busy 409) → hub queue → global settings file → plugin config.
+ * The hub lock is taken INSIDE the exclusive job, so a waiting global toggle holds
+ * nothing (folder toggles and the catalog keep answering). A dry run bypasses the
+ * queue, takes no lock and writes nothing. A waiting request lifts the socket
+ * timeout and drops its queued job when the client disconnects.
  *
  * See change: addons-hub-feature-catalog (design D1, D5, D13, D16).
  */
@@ -19,6 +23,7 @@ import path from "node:path";
 import { admitCwd, releaseAdmission } from "@blackbelt-technology/pi-dashboard-shared/cwd-guard.js";
 import type { AddonToggleRequest } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
 import type { FastifyInstance, FastifyReply } from "fastify";
+import { holdRequestSignal } from "../access/hold-request.js";
 import { readRestoreStore } from "../addons/addon-toggle-restore.js";
 import { folderToggle, gatherFolderCatalog } from "../addons/addons-folder-service.js";
 import {
@@ -30,7 +35,6 @@ import {
   planToggle,
   settingsPathOf,
 } from "../addons/addons-service.js";
-import { PackageOperationBusyError } from "../package/package-manager-wrapper.js";
 import { ADDONS_HUB_LOCK_KEY, PLUGIN_CONFIG_LOCK_KEY, withSettingsWriteLock } from "../pi/settings-write-lock.js";
 import type { NetworkGuard } from "./route-deps.js";
 
@@ -188,8 +192,12 @@ export function registerAddonsRoutes(fastify: FastifyInstance, routeDeps: Addons
             .send({ success: true, dryRun: true, ...plan.report, confirmToken: plan.token });
         }
 
-        const result = await withSettingsWriteLock(ADDONS_HUB_LOCK_KEY, () =>
-          deps.packageManagerWrapper.runExclusive(() =>
+        const hold = holdRequestSignal(request, reply);
+        let result: { status: number; body: unknown };
+        try {
+          result = await deps.packageManagerWrapper.runExclusive(
+            () =>
+              withSettingsWriteLock(ADDONS_HUB_LOCK_KEY, () =>
             withSettingsWriteLock(settingsPathOf(deps), () =>
               withSettingsWriteLock(PLUGIN_CONFIG_LOCK_KEY, async () => {
                 const g = await gatherCatalog(deps, { skipRegistry: true });
@@ -206,13 +214,14 @@ export function registerAddonsRoutes(fastify: FastifyInstance, routeDeps: Addons
                 return applyToggle(deps, g, store, plan);
               }),
             ),
-          ),
-        );
+              ),
+            { label: `toggle ${featureId}`, signal: hold.signal },
+          );
+        } finally {
+          hold.release();
+        }
         return reply.status(result.status).send(result.body);
       } catch (err) {
-        if (err instanceof PackageOperationBusyError) {
-          return reply.status(409).send({ success: false, reason: "busy", error: err.message });
-        }
         log.error(`[addons] toggle ${featureId} failed: ${(err as Error)?.message ?? err}`);
         return reply.status(500).send({ success: false, error: (err as Error)?.message ?? String(err) });
       }

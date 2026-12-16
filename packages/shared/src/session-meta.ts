@@ -164,11 +164,18 @@ export interface SessionMeta {
   processDrawerCollapsed?: boolean;
 
   /**
-   * Session classification mirror of `DashboardSession.kind`. Only
-   * `"automation"` is persisted (set by the automation-plugin run spawn).
-   * See change: add-automation-plugin.
+   * Session classification mirror of `DashboardSession.kind` (plugin-defined,
+   * opaque to core). See change: add-automation-plugin, decouple-automation-plugin-core-hooks.
    */
-  kind?: "automation";
+  kind?: string;
+
+  /**
+   * Background-run marker mirror of `DashboardSession.backgroundRun`. Absent on
+   * files written before it existed; `sessionFromMeta` derives it from the
+   * legacy `kind` + `automationRun.visibility` pair.
+   * See change: decouple-automation-plugin-core-hooks.
+   */
+  backgroundRun?: { visibility?: "hidden" | "shown" };
 
   /**
    * Disposability marker mirror of `DashboardSession.lifecyclePolicy`.

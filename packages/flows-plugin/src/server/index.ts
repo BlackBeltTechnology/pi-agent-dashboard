@@ -137,6 +137,7 @@ async function registerPlugin(ctx: ServerPluginContext): Promise<void> {
   registerFlowOpen({
     registerPiRequestHandler: ctx.registerPiRequestHandler,
     registerBrowserHandler,
+    registerWsMessageScope: ctx.registerWsMessageScope,
     broadcastToSubscribers,
     sessionManager: ctx.sessionManager,
     onSessionEnded: ctx.onSessionEnded,

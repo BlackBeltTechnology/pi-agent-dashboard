@@ -113,7 +113,7 @@ describe.skipIf(!FLOWS_PRESENT)("real flows + automation manifests under enforce
     ]);
 
     const send = vi.fn(() => true);
-    const deps = { manifestEmits, actionEntries: () => registry.entries("automation.action.") };
+    const deps = { manifestEmits, servicePrefix: (id: string) => (id === "automation" ? "automation.action." : undefined), serviceEntries: (p: string) => registry.entries(p) };
     const emitAs = (pluginId: string, eventType: string) =>
       emitEventToSession(true, send, "s1", eventType, {}, { pluginId, allowed: () => computeEmitAllowlist(pluginId, deps) });
 
@@ -145,7 +145,8 @@ describe.skipIf(!FLOWS_PRESENT)("flows manifest emits + claims (E38)", () => {
     const registry = createPluginServiceRegistry();
     const deps = {
       manifestEmits: (id: string) => (id === "flows" ? flows.emits ?? [] : undefined),
-      actionEntries: () => registry.entries("automation.action."),
+      servicePrefix: () => undefined,
+      serviceEntries: (p: string) => registry.entries(p),
     };
     const send = vi.fn(() => true);
     for (const ev of RELAYED) {

@@ -29,31 +29,31 @@ describe("evaluateHostApi — decision table", () => {
 
   it("pi-package / installed with an unsatisfied range: incompatible and refused", () => {
     for (const source of ["pi-package", "installed"] as const) {
-      const v = evaluateHostApi({ ...base, source, range: "^3.0.0" });
-      expect(v.status).toEqual({ range: "^3.0.0", compatible: false });
+      const v = evaluateHostApi({ ...base, source, range: "^4.0.0" });
+      expect(v.status).toEqual({ range: "^4.0.0", compatible: false });
       expect(v.refuse).toBe(true);
       expect(v.reason).toContain("host-api");
-      expect(v.reason).toContain("^3.0.0");
+      expect(v.reason).toContain("^4.0.0");
     }
   });
 
   it("a range that is newer than the host by a minor is incompatible", () => {
-    // One minor newer than host 2.14.0 (2.14.0: manifest `publicCallbackPaths` + `PluginDeliveryPolicy.stateFrameKeyOf`; 2.13.0: manifest `platforms` + `requires.platforms`, add-platform-scoped-plugin-requirements; 2.12.0: manifest `searchEntries`, settings-hotfix; 2.11.0: `folder-settings-page` slot + kit parts, redesign-kb-folder-page-and-stale-resolver; 2.10.0: settings-section `placement`, settings-plugin-page-placement-seam; earlier history: 2.1.0 (add-provider-env-config: `ui:path-picker` mode/accept; adopt-flow-parent-mailbox: `ui:agent-card` accent). Then 2.2.0: add-agent-control-renderer; 2.3.0: externalize-flows-and-subagents tool-renderer claim fields; 2.4.0: manifest `eventGroups`; 2.5.0: host-state UI primitives; 2.6.0: plugin-utilities CSS layer; 2.7.0: manifest routeTiers/mcpDenylist/cardSections/toolCallCategories; 2.8.0: manifest mcpTools).
-    expect(evaluateHostApi({ ...base, source: "installed", range: "^2.15.0" }).status?.compatible).toBe(false);
+    // One minor newer than host 3.0.0 (3.0.0: `automation-action-editor` core slot removed for plugin-scoped slots, decouple-automation-plugin-core-hooks; 2.14.0: manifest `publicCallbackPaths` + `PluginDeliveryPolicy.stateFrameKeyOf`; 2.13.0: manifest `platforms` + `requires.platforms`, add-platform-scoped-plugin-requirements; 2.12.0: manifest `searchEntries`, settings-hotfix; 2.11.0: `folder-settings-page` slot + kit parts, redesign-kb-folder-page-and-stale-resolver; 2.10.0: settings-section `placement`, settings-plugin-page-placement-seam; earlier history: 2.1.0 (add-provider-env-config: `ui:path-picker` mode/accept; adopt-flow-parent-mailbox: `ui:agent-card` accent). Then 2.2.0: add-agent-control-renderer; 2.3.0: externalize-flows-and-subagents tool-renderer claim fields; 2.4.0: manifest `eventGroups`; 2.5.0: host-state UI primitives; 2.6.0: plugin-utilities CSS layer; 2.7.0: manifest routeTiers/mcpDenylist/cardSections/toolCallCategories; 2.8.0: manifest mcpTools).
+    expect(evaluateHostApi({ ...base, source: "installed", range: "^3.1.0" }).status?.compatible).toBe(false);
   });
 
   it("workspace / bundled with an unsatisfied range: warn, never refuse", () => {
     for (const source of ["workspace", "bundled"] as const) {
-      const v = evaluateHostApi({ ...base, source, range: "^3.0.0" });
-      expect(v.status).toEqual({ range: "^3.0.0", compatible: false });
+      const v = evaluateHostApi({ ...base, source, range: "^4.0.0" });
+      expect(v.status).toEqual({ range: "^4.0.0", compatible: false });
       expect(v.refuse).toBe(false);
       expect(v.warn).toBe(true);
     }
   });
 
   it("a satisfied range is compatible and silent", () => {
-    const v = evaluateHostApi({ ...base, source: "installed", range: "^2.0.0" });
-    expect(v).toMatchObject({ status: { range: "^2.0.0", compatible: true }, refuse: false, warn: false });
+    const v = evaluateHostApi({ ...base, source: "installed", range: "^3.0.0" });
+    expect(v).toMatchObject({ status: { range: "^3.0.0", compatible: true }, refuse: false, warn: false });
   });
 
   it("pi-package without hostApi is incompatible and the reason names hostApi", () => {
@@ -113,10 +113,10 @@ describe("discovery + status — host API gate", () => {
     const installedDir = path.join(tmpDir, "installed");
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     vi.spyOn(console, "error").mockImplementation(() => {});
-    writePlugin(path.join(tmpDir, "packages"), "ws", { id: "ws", displayName: "WS", claims: [], server: "./server.mjs", client: "./c.tsx", hostApi: "^3.0.0" }, true);
-    writePlugin(installedDir, "inst", { id: "inst", displayName: "Inst", claims: [], server: "./server.mjs", client: "./c.tsx", hostApi: "^3.0.0" }, true);
+    writePlugin(path.join(tmpDir, "packages"), "ws", { id: "ws", displayName: "WS", claims: [], server: "./server.mjs", client: "./c.tsx", hostApi: "^4.0.0" }, true);
+    writePlugin(installedDir, "inst", { id: "inst", displayName: "Inst", claims: [], server: "./server.mjs", client: "./c.tsx", hostApi: "^4.0.0" }, true);
     writePlugin(installedDir, "inst-plain", { id: "inst-plain", displayName: "Plain", claims: [], server: "./server.mjs" }, true);
-    writePlugin(installedDir, "inst-ok", { id: "inst-ok", displayName: "Ok", claims: [], hostApi: "^2.0.0" });
+    writePlugin(installedDir, "inst-ok", { id: "inst-ok", displayName: "Ok", claims: [], hostApi: "^3.0.0" });
 
     const plugins = discoverPlugins(tmpDir, [{ dir: installedDir, source: "installed" }]);
     expect(Object.fromEntries(plugins.map((p) => [p.manifest.id, p.source]))).toEqual({
@@ -126,7 +126,7 @@ describe("discovery + status — host API gate", () => {
       "inst-ok": "installed",
     });
     // workspace mismatch warns naming plugin + range
-    expect(warn.mock.calls.flat().join("\n")).toMatch(/ws.*\^3\.0\.0/s);
+    expect(warn.mock.calls.flat().join("\n")).toMatch(/ws.*\^4\.0\.0/s);
 
     // listing: the refused plugin is absent from the client registry selection
     const listed = selectClientRegistryPlugins(plugins, { isProd: false }).map((p) => p.manifest.id);
@@ -148,7 +148,7 @@ describe("discovery + status — host API gate", () => {
     expect(inst).toMatchObject({
       source: "installed",
       loaded: false,
-      hostApi: { range: "^3.0.0", compatible: false },
+      hostApi: { range: "^4.0.0", compatible: false },
       client: { delivery: "refused", refusedReason: "host-api" },
     });
     expect(inst?.error).toContain("host-api");
@@ -157,7 +157,7 @@ describe("discovery + status — host API gate", () => {
     const ws = store.getStatus("ws");
     // The server entry IS attempted for workspace (vitest cannot import a tmp
     // file, so a later import error is expected; it must not be a host-api one).
-    expect(ws).toMatchObject({ source: "workspace", hostApi: { range: "^3.0.0", compatible: false } });
+    expect(ws).toMatchObject({ source: "workspace", hostApi: { range: "^4.0.0", compatible: false } });
     expect(ws?.error ?? "").not.toMatch(/^host-api:/);
     expect(ws?.client).toBeUndefined();
     expect(created).toContain("ws");
@@ -167,7 +167,7 @@ describe("discovery + status — host API gate", () => {
     expect(store.getStatus("inst-plain")?.error ?? "").not.toMatch(/^host-api:/);
     expect(store.getStatus("inst-plain")?.hostApi).toBeUndefined();
     expect(created).toContain("inst-plain");
-    expect(store.getStatus("inst-ok")).toMatchObject({ loaded: true, hostApi: { range: "^2.0.0", compatible: true } });
+    expect(store.getStatus("inst-ok")).toMatchObject({ loaded: true, hostApi: { range: "^3.0.0", compatible: true } });
   });
 
   it("an installed plugin with a clientBundle and no hostApi is refused", async () => {
@@ -201,8 +201,8 @@ describe("host API surface manifest (2.11.0 additions)", () => {
   };
 
   it("bumps the minor version, in step with PLUGIN_HOST_API_VERSION", () => {
-    // 2.14.0 (manifest `publicCallbackPaths` + `PluginDeliveryPolicy.stateFrameKeyOf`) builds on 2.13.0 (`platforms`) and 2.12.0 (`searchEntries`).
-    expect(snapshot.version).toBe("2.14.0");
+    // 3.0.0 (core slot `automation-action-editor` → plugin-scoped slots; major: a recorded slot id was removed) builds on 2.14.0 (manifest `publicCallbackPaths` + `PluginDeliveryPolicy.stateFrameKeyOf`) builds on 2.13.0 (`platforms`) and 2.12.0 (`searchEntries`).
+    expect(snapshot.version).toBe("3.0.0");
     expect(PLUGIN_HOST_API_VERSION).toBe(snapshot.version);
   });
 

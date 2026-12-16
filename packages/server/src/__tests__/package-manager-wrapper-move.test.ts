@@ -8,10 +8,8 @@ import {
 } from "@blackbelt-technology/pi-dashboard-shared/tool-registry/index.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-	AlreadyAtDestinationError,
 	InvalidMoveRequestError,
 	PackageManagerWrapper,
-	UnsupportedSourceForDestinationError,
 } from "../package/package-manager-wrapper.js";
 
 // ──────────────────────────────────────────────────────────────────
@@ -175,11 +173,11 @@ describe("PackageManagerWrapper.move()", () => {
 		currentState.globalPackages = ["npm:pi-flows"];
 
 		const completions: any[] = [];
-		const reloadFn = vi.fn().mockResolvedValue(2);
+		const reloadFn = vi.fn().mockResolvedValue({ reloaded: 2, deferred: 0, failed: 0 });
 		wrapper.setCompleteListener((r) => completions.push(r));
 		wrapper.setReloadSessions(reloadFn);
 
-		const moveId = await wrapper.move({
+		const { operationId: moveId } = await wrapper.move({
 			entry: "npm:pi-flows",
 			fromScope: "global",
 			toScope: "local",
@@ -198,14 +196,13 @@ describe("PackageManagerWrapper.move()", () => {
 		expect(currentState.projectPackages).toEqual(["npm:pi-flows"]);
 
 		// Exactly ONE reload (coalesced), not two.
-		expect(reloadFn).toHaveBeenCalledOnce();
+		await vi.waitFor(() => expect(reloadFn).toHaveBeenCalledOnce());
 
 		// Exactly ONE complete event, action=move, with moveId.
 		expect(completions).toHaveLength(1);
 		expect(completions[0].action).toBe("move");
 		expect(completions[0].success).toBe(true);
 		expect(completions[0].moveId).toBe(moveId);
-		expect(completions[0].sessionsReloaded).toBe(2);
 	});
 
 	// ── Happy path: git move (local → global) ──────────────────────────────
@@ -397,7 +394,7 @@ describe("PackageManagerWrapper.move()", () => {
 			},
 		);
 
-		const moveId = await wrapper.move({
+		const { operationId: moveId } = await wrapper.move({
 			entry: "npm:pi-flows",
 			fromScope: "global",
 			toScope: "local",
@@ -410,5 +407,62 @@ describe("PackageManagerWrapper.move()", () => {
 		for (const ev of progressEvents) {
 			expect(ev.moveId).toBe(moveId);
 		}
+	});
+
+	// ── Queue: preflight runs when the job starts (test-plan E9, E10) ───────
+
+	it("#E10 destination gains the package while the move waits: already_at_destination, settings unchanged by the move", async () => {
+		currentState.projectPackages = ["npm:pi-flows"];
+		let release!: () => void;
+		const gate = new Promise<void>((r) => {
+			release = r;
+		});
+		currentFakePm.pm.installAndPersist.mockImplementationOnce(async (source: string, { local }: { local: boolean }) => {
+			await gate;
+			if (local) currentState.projectPackages.push(source);
+			else currentState.globalPackages.push(source);
+		});
+		const completions: any[] = [];
+		wrapper.setCompleteListener((r) => completions.push(r));
+
+		await wrapper.run({ action: "install", source: "npm:pi-flows", scope: "global" });
+		await vi.waitFor(() => expect(currentFakePm.pm.installAndPersist).toHaveBeenCalledTimes(1));
+		const { operationId: moveId } = await wrapper.move({
+			entry: "npm:pi-flows",
+			fromScope: "local",
+			fromCwd: "/proj",
+			toScope: "global",
+		});
+		release();
+		await vi.waitFor(() => expect(completions.some((c) => c.operationId === moveId)).toBe(true));
+
+		const move = completions.find((c) => c.operationId === moveId);
+		expect(move).toMatchObject({ action: "move", success: false, code: "already_at_destination" });
+		expect(currentState.globalPackages).toEqual(["npm:pi-flows"]); // only the install's write
+		expect(currentState.projectPackages).toEqual(["npm:pi-flows"]);
+		expect(currentFakePm.pm.removeAndPersist).not.toHaveBeenCalled();
+	});
+
+	it("#E9 move preflight runs in the job: already_at_destination with operationId, no install/remove", async () => {
+		currentState.globalPackages = ["npm:pi-flows"];
+		currentState.projectPackages = ["npm:pi-flows"];
+		const completions: any[] = [];
+		wrapper.setCompleteListener((r) => completions.push(r));
+
+		const enq = await wrapper.move({
+			entry: "npm:pi-flows",
+			fromScope: "local",
+			fromCwd: "/proj",
+			toScope: "global",
+		});
+		await vi.waitFor(() => expect(completions).toHaveLength(1));
+		expect(completions[0]).toMatchObject({
+			action: "move",
+			success: false,
+			code: "already_at_destination",
+			operationId: enq.operationId,
+		});
+		expect(currentFakePm.pm.installAndPersist).not.toHaveBeenCalled();
+		expect(currentFakePm.pm.removeAndPersist).not.toHaveBeenCalled();
 	});
 });

@@ -5,10 +5,10 @@
 import { createSlotRegistry, PluginContextProvider } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import { CARD_SECTION_IDS, type CardSectionPrefs, cardSectionFolderKey } from "@blackbelt-technology/pi-dashboard-shared/card-sections.js";
 import { cleanup, render } from "@testing-library/react";
-import { useOfferedCardSections } from "../../../../lib/session/card-section-meta.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Router } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
+import { useOfferedCardSections } from "../../../../lib/session/card-section-meta.js";
 import { CardSectionsProvider } from "../../../../lib/state/CardSectionsContext.js";
 import { ThemeProvider } from "../../ThemeProvider.js";
 import { previewPrefsForFolder, SessionCardsPreview } from "../SessionCardsPreview.js";
@@ -23,9 +23,12 @@ afterEach(cleanup);
 
 const FLOWS_SECTION = { id: "flows-claim", displayName: "Flows", cardSections: [{ id: "flows", label: "FLOWS", slot: "session-card-flows" }] };
 
-/** A registry with the add-ons that contribute card parts installed (status / memory / kb claims; `flows` declared). */
+const KB_SECTION = { id: "kb-claim", displayName: "KB", cardSections: [{ id: "kb", label: "KB", slot: "worktree-card-section" }] };
+
+/** A registry with the add-ons that contribute card parts installed (status / memory / kb claims; `flows` and `kb` declared). */
 function installedRegistry(opts: { flows?: boolean } = {}) {
   const registry = createSlotRegistry();
+  registry.registerPlugin(KB_SECTION);
   if (opts.flows) registry.registerPlugin(FLOWS_SECTION);
   const claim = (slot: string, testId: string) =>
     registry.addClaim({ pluginId: testId, priority: 100, slot: slot as never, Component: () => <span data-testid={testId}>x</span> });
@@ -66,7 +69,7 @@ describe("SessionCardsPreview — every row changes the preview (#C1)", () => {
     // Decision: rows whose part is not drawn on the card are exempt (they don't change the preview) and instead carry a help tip (SessionCardsPage.test.tsx).
     // `spawn` is excluded: its part is two items of the session actions menu, which is closed in an inert preview
     // (design issue reported with settings-hotfix 4.4; no card part to render).
-    const dead = CARD_SECTION_IDS.filter((id) => id !== "spawn" && html([id], { registry }) === allOn);
+    const dead = [...CARD_SECTION_IDS, "kb"].filter((id) => id !== "spawn" && html([id], { registry }) === allOn);
     expect(dead).toEqual([]);
   });
 });
@@ -134,6 +137,7 @@ describe("SessionCardsPreview — every drawn row outlines its part (settings-fi
   function fullRegistry(opts: { memory: boolean }) {
     const registry = createSlotRegistry();
     registry.registerPlugin(FLOWS_SECTION);
+    registry.registerPlugin(KB_SECTION);
     const claim = (slot: string, pluginId: string) =>
       registry.addClaim({ pluginId, priority: 100, slot: slot as never, Component: () => <span data-testid={`${slot}-${pluginId}`}>x</span> });
     if (opts.memory) claim("session-card-memory", "memplug");

@@ -54,9 +54,14 @@ function makeSession(overrides: Partial<DashboardSession> = {}): DashboardSessio
 // is the declaring plugin. See change: externalize-flows-and-subagents (C2; test-plan E27).
 const FLOWS_SECTION = { id: "flows-claim", displayName: "Flows", cardSections: [{ id: "flows", label: "FLOWS", slot: "session-card-flows" }] };
 
-function fullRegistry(opts: { flowsDeclared?: boolean } = {}) {
+// The KB row is the kb plugin's declared card section bound to the worktree slot (manifest `cardSections`).
+// See change: decouple-kb-plugin-core-hooks.
+const KB_SECTION = { id: "kb-claim", displayName: "KB", cardSections: [{ id: "kb", label: "KB", slot: "worktree-card-section" }] };
+
+function fullRegistry(opts: { flowsDeclared?: boolean; kbDeclared?: boolean } = {}) {
   const registry = createSlotRegistry();
   if (opts.flowsDeclared !== false) registry.registerPlugin(FLOWS_SECTION);
+  if (opts.kbDeclared !== false) registry.registerPlugin(KB_SECTION);
   const claim = (slot: string, testId: string) =>
     registry.addClaim({ pluginId: testId, priority: 100, slot: slot as never, Component: () => <span data-testid={testId}>x</span> });
   claim("session-card-badge", "status-claim");
@@ -70,11 +75,11 @@ const PROC = { pid: 1, pgid: 1, command: "vitest --watch", elapsedMs: 60_000 } a
 
 function renderCard(
   prefs: CardSectionPrefs | undefined,
-  opts: { session?: Partial<DashboardSession>; processes?: unknown[]; ctx?: Partial<CardSectionsContextValue>; flowsDeclared?: boolean } = {},
+  opts: { session?: Partial<DashboardSession>; processes?: unknown[]; ctx?: Partial<CardSectionsContextValue>; flowsDeclared?: boolean; kbDeclared?: boolean } = {},
 ) {
   const onSelect = vi.fn();
   const card = (
-    <PluginContextProvider registry={fullRegistry({ flowsDeclared: opts.flowsDeclared })}>
+    <PluginContextProvider registry={fullRegistry({ flowsDeclared: opts.flowsDeclared, kbDeclared: opts.kbDeclared })}>
       <SessionCard
         session={makeSession(opts.session)}
         selectedId={undefined}
@@ -172,7 +177,8 @@ describe("SessionCard desktop gating", () => {
     renderCard({}, { session: { gitWorktree: { mainPath: CWD, name: "wt" } as never, cwd: `${CWD}/.worktrees/wt` } });
     const wrapper = screen.getByTestId("worktree-card-section-gap");
     const tokens = wrapper.className.split(/\s+/);
-    for (const t of ["mt-2.5", "flex", "flex-col", "gap-2.5"]) expect(tokens).toContain(t);
+    // `empty:hidden`: a slot with no claims renders nothing, so the wrapper must not leave a blank gap.
+    for (const t of ["mt-2.5", "flex", "flex-col", "gap-2.5", "empty:hidden"]) expect(tokens).toContain(t);
     expect(tokens).not.toContain("mt-1.5");
     cleanup();
     renderCard({});
@@ -186,6 +192,23 @@ describe("SessionCard desktop gating", () => {
     );
     expect(screen.queryByTestId("kb-claim")).toBeNull();
     expect(hasTitle("OPENSPEC")).toBe(false);
+  });
+
+  // Core carries no kb literal: without the declaring plugin the worktree block is ungated and no KB subcard is drawn.
+  // See change: decouple-kb-plugin-core-hooks (spec: "Core operates cleanly when kb-plugin is absent").
+  it("without the kb section declared, the worktree block renders ungated and no KB subcard appears", () => {
+    renderCard(
+      { global: { kb: false } },
+      { kbDeclared: false, session: { cwd: `${CWD}/.worktrees/feat`, gitWorktree: { mainPath: CWD, name: "feat" } as never } },
+    );
+    expect(screen.queryByTestId("kb-claim")).not.toBeNull();
+    expect(hasTitle("KB")).toBe(false);
+  });
+
+  it("the declared kb section draws no subcard of its own (the worktree block hosts it)", () => {
+    renderCard({}, { session: { cwd: `${CWD}/.worktrees/feat`, gitWorktree: { mainPath: CWD, name: "feat" } as never } });
+    expect(hasTitle("KB")).toBe(false);
+    expect(screen.getAllByTestId("kb-claim")).toHaveLength(1);
   });
 
   it("global hide applies; folder override beats global", () => {

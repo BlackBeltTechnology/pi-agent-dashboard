@@ -79,6 +79,8 @@ export const GENERATED_VERB_TIERS: readonly GeneratedVerbTier[] = [
   {"name":"list_packages","tier":"observe"},
   {"name":"search_packages","tier":"observe"},
   {"name":"install_package","tier":"operate"},
+  {"name":"list_package_queue","tier":"observe"},
+  {"name":"cancel_package_job","tier":"operate"},
   {"name":"remove_package","tier":"operate"},
   {"name":"update_package","tier":"operate"},
   {"name":"reload_resources","tier":"operate"},

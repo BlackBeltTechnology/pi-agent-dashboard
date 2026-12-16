@@ -11,7 +11,7 @@ export const HEADLESS_TARGET = "@headless";
 /** The Electron app's embedded browser, hosted by an operator host (change: add-electron-local-agent-browser). */
 export const ELECTRON_TARGET = "@electron";
 /** Profile id under which an Electron operator host offers its embedded browser. */
-export { EMBEDDED_BROWSER_PROFILE as EMBEDDED_PROFILE } from "@blackbelt-technology/pi-dashboard-shared/browser-host-ipc.js";
+export { EMBEDDED_BROWSER_PROFILE as EMBEDDED_PROFILE } from "../browser-host-ipc.js";
 
 export type OnUnavailable = "ask" | "next" | "stop";
 

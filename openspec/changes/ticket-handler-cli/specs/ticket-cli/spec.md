@@ -54,7 +54,7 @@ With `--json`, every command SHALL write exactly one JSON document to stdout: `{
 
 #### Scenario: Stable error codes
 - **WHEN** any command fails
-- **THEN** `error.code` SHALL be one of `not-a-ticket-repo`, `usage`, `unknown-key`, `unknown-value`, `invalid-transition`, `assigned-to-other`, `reason-required`, `no-identity`, `lock-busy`, `stale`, `conflict`, `validation-failed`, `external-tool`, `io`, `not-found`, `exists`
+- **THEN** `error.code` SHALL be one of `not-a-ticket-repo`, `usage`, `unknown-key`, `unknown-value`, `move-backward`, `assigned-to-other`, `no-identity`, `lock-busy`, `stale`, `conflict`, `validation-failed`, `external-tool`, `io`, `not-found`, `exists`
 
 ### Requirement: Result shapes
 
@@ -217,7 +217,7 @@ A ticket whose own sources do not parse (for `show` every file of the folder; fo
 - **THEN** after one re-read it SHALL succeed and return the complete event list
 
 #### Scenario: Next skips a damaged ticket
-- **WHEN** the only initial-state tickets are `T-2` (unparseable frontmatter) and `T-4`, and `tix next --json` runs
+- **WHEN** the only `workflow.ready` tickets are `T-2` (unparseable frontmatter) and `T-4`, and `tix next --json` runs
 - **THEN** it SHALL claim `T-4` and name `T-2` in `result.warnings`
 
 #### Scenario: Show a damaged ticket
@@ -238,59 +238,111 @@ A ticket whose own sources do not parse (for `show` every file of the folder; fo
 
 ### Requirement: Workflow enforcement
 
-`tix move KEY <status>` SHALL write a `move` whose `from` is the current status and SHALL apply only transitions in `config.yaml`, else `invalid-transition`. Moving to the current status SHALL succeed without an event. A move into a terminal state SHALL require `--reason "<text>"`, recorded as a comment in the same command; an empty or whitespace-only reason SHALL count as missing. `--resolution` SHALL be one of `config.yaml` `resolutions`, else `unknown-value`.
+`tix move KEY <status>` SHALL write a `move` whose `from` is the current status to any active state of `config.yaml` other than the current one; there is no transition graph. A target that is not an active state SHALL fail with `unknown-value`. Moving to the current status SHALL succeed without an event. `--reason "<text>"` is optional; when given and not blank it SHALL be recorded as a comment in the same command. `--resolution` SHALL be one of `config.yaml` `resolutions`, else `unknown-value`.
 
-#### Scenario: Cancel without reason
-- **WHEN** `tix move T-1 cancelled` runs without `--reason` and `cancelled` has no outgoing transitions
-- **THEN** it SHALL fail with `reason-required` and write nothing
+#### Scenario: Any state to any state
+- **WHEN** `T-1` is `backlog` and `tix move T-1 done` runs, and `T-2` is `not-planned` and `tix move T-2 in-review` runs
+- **THEN** both SHALL succeed, each writing one `move` from its current status
 
-#### Scenario: Blank reason
-- **WHEN** `tix move T-1 cancelled --reason "   "` runs and `cancelled` has no outgoing transitions
-- **THEN** it SHALL fail with `reason-required` and write nothing
+#### Scenario: Unknown target
+- **WHEN** `tix move T-1 shipped` runs and `shipped` is not an active state
+- **THEN** it SHALL fail with `unknown-value` and write nothing
 
-#### Scenario: Cancel with reason
-- **WHEN** `tix move T-1 cancelled --reason "duplicate of T-2"` succeeds
-- **THEN** `T-1/comments.md` SHALL hold a comment with that text and the last event SHALL be the `move` to `cancelled`
+#### Scenario: Move with a reason
+- **WHEN** `tix move T-1 not-planned --reason "superseded by T-2"` succeeds
+- **THEN** `T-1/comments.md` SHALL hold a comment with that text and the last event SHALL be the `move` to `not-planned`
 
 #### Scenario: Idempotent move
 - **WHEN** `T-1` is `in-progress` and `tix move T-1 in-progress` runs
 - **THEN** it SHALL succeed and append no event
 
+### Requirement: Policy warnings
+
+Policy rules ("Backward moves", "Close reasons", "Duplicate moves") SHALL never fail a command; each SHALL add to `result.warnings` an object `{code, key, …}` with a stable `code`: `move-backward`, `reason-missing` or `duplicate-target-missing`. `move`, `claim` and `next` results SHALL carry `warnings`.
+
+#### Scenario: Warning shape
+- **WHEN** `tix move T-1 not-planned --json` runs on a `done` ticket without `--reason`
+- **THEN** it SHALL exit 0 and `result.warnings` SHALL hold exactly `{code: "reason-missing", key: "T-1", to: "not-planned"}`
+
+### Requirement: Backward moves
+
+A move SHALL be backward when `stateRank(config, to) < stateRank(config, from)` (format core `stateRank`: the index in `workflow.states`, every `done`-category state ranked as the first `done`-category state). `tix move` SHALL perform a backward move and add the warning `{code: "move-backward", key, from, to}` to `result.warnings`. `tix validate`, `tix resolve`, `tix release`, `tix next` and imported (`src`) moves SHALL never report backward moves.
+
+#### Scenario: Reopen warns
+- **WHEN** `T-1` is `done` and `tix move T-1 todo --json` runs
+- **THEN** it SHALL succeed with a `move` `done → todo` and `result.warnings` SHALL hold `{code: "move-backward", key: "T-1", from: "done", to: "todo"}`
+
+#### Scenario: Closed states are equal
+- **WHEN** `T-1` is `done` and `tix move T-1 not-planned --reason x --json` runs
+- **THEN** it SHALL succeed and `result.warnings` SHALL hold no `move-backward`
+
+#### Scenario: Backward move is not a diagnostic
+- **WHEN** `T-1/events.jsonl` holds the moves `in-review → in-progress` and `done → todo` and `tix validate` runs
+- **THEN** it SHALL report no diagnostic for them
+
+### Requirement: Close reasons
+
+A move into a `done`-category state other than the first `done`-category state of `workflow.states` (template: `not-planned`, `duplicate`) without `--reason`, or with an empty or whitespace-only one, SHALL succeed and add the warning `{code: "reason-missing", key, to}` to `result.warnings`.
+
+#### Scenario: Not planned without reason
+- **WHEN** `tix move T-1 not-planned --json` runs without `--reason`
+- **THEN** it SHALL succeed with the `move` to `not-planned`, add no comment, and `result.warnings` SHALL hold `reason-missing` for `T-1`
+
+#### Scenario: Blank reason
+- **WHEN** `tix move T-1 not-planned --reason "   " --json` runs
+- **THEN** it SHALL succeed, add no comment, and `result.warnings` SHALL hold `reason-missing`
+
+#### Scenario: Done needs no reason
+- **WHEN** `tix move T-1 done --json` runs without `--reason`
+- **THEN** `result.warnings` SHALL hold no `reason-missing`
+
+### Requirement: Duplicate moves
+
+`tix move KEY duplicate --of OTHER` SHALL also write the `duplicates` link (`KEY duplicates OTHER`, both ends, as `tix link KEY --rel duplicates OTHER`) in the same command under the lock; a link failure SHALL fail the command and write nothing. Without `--of` the move SHALL succeed and add the warning `{code: "duplicate-target-missing", key}` to `result.warnings`. `--of` with any target other than `duplicate` SHALL fail with `usage`.
+
+#### Scenario: Duplicate with its original
+- **WHEN** `tix move T-1 duplicate --of T-2 --reason "same bug"` runs
+- **THEN** `T-1` SHALL fold to `duplicate`, `T-1/relations.md` SHALL list `T-2` under `duplicates`, `T-2/relations.md` SHALL list `T-1` under `is_duplicated_by`, and `result.warnings` SHALL be empty
+
+#### Scenario: Duplicate without its original
+- **WHEN** `tix move T-1 duplicate --reason "same bug" --json` runs without `--of`
+- **THEN** it SHALL succeed and `result.warnings` SHALL hold `duplicate-target-missing` for `T-1`
+
+#### Scenario: --of on another target
+- **WHEN** `tix move T-1 done --of T-2` runs
+- **THEN** it SHALL fail with `usage` and write nothing
+
 ### Requirement: Corrections in imported folders
 
-In an imported folder (format "Imported folders"), `tix move KEY <status>` SHALL accept any configured, active target that is not the current status, writing a `move` without `src` whose `from` is the current status; a terminal target still requires `--reason`. In any other folder it SHALL keep "Workflow enforcement". A ticket folding to a retired state SHALL follow "Cleanup after a retirement" instead, imported or not.
+In an imported folder (format "Imported folders"), `tix move KEY <status>` SHALL follow "Workflow enforcement" like any folder, writing a `move` without `src` whose `from` is the current (folded) status. A ticket folding to a retired state SHALL follow "Cleanup after a retirement", imported or not.
 
-#### Scenario: Imported cancel corrected
-- **WHEN** `JNG-77` was imported with a `src` `create` and folds to the terminal `cancelled`, and `tix move JNG-77 in-review` runs
-- **THEN** it SHALL write a `move` `cancelled → in-review` without `src` and `tix validate` SHALL pass
-
-#### Scenario: Local ticket keeps the workflow
-- **WHEN** `T-1` was created by `tix new`, folds to `cancelled`, and `tix move T-1 in-review` runs
-- **THEN** it SHALL fail with `invalid-transition`
+#### Scenario: Imported close corrected
+- **WHEN** `JNG-77` was imported with a `src` `create` and folds to `not-planned`, and `tix move JNG-77 in-review` runs
+- **THEN** it SHALL write a `move` `not-planned → in-review` without `src` and `tix validate` SHALL pass
 
 #### Scenario: Imported ticket left in a retired state
-- **WHEN** `blocked` is retired, the imported `JNG-78` still folds to `blocked`, and `tix move JNG-78 in-review` runs
-- **THEN** it SHALL fail with `invalid-transition` and write nothing, while `tix move JNG-78 todo` SHALL succeed
+- **WHEN** a custom `on-hold` state is retired, the imported `JNG-78` still folds to `on-hold`, and `tix move JNG-78 in-review` runs
+- **THEN** it SHALL write a `move` `on-hold → in-review` without `src`, while `tix move JNG-78 on-hold` SHALL fail with `unknown-value` and write nothing
 
 ### Requirement: Changing the resolution in place
 
-On a ticket whose current status is `done`-category, `tix move KEY <current status> --resolution <r>` with `r` other than the folded resolution SHALL write a `move` with `from` = `to` = the current status and resolution `r` (format "Same-status resolution change"); `resolved` keeps its date. A terminal status still requires `--reason` for that write. Otherwise the same-status no-op of "Workflow enforcement" SHALL apply: no event and no comment, with or without `--reason`.
+On a ticket whose current status is `done`-category, `tix move KEY <current status> --resolution <r>` with `r` other than the folded resolution SHALL write a `move` with `from` = `to` = the current status and resolution `r` (format "Same-status resolution change"); `resolved` keeps its date. "Close reasons" applies to that write as to a move. Otherwise the same-status no-op of "Workflow enforcement" SHALL apply: no event and no comment, with or without `--reason`.
 
 #### Scenario: Resolution changed on a closed ticket
-- **WHEN** `T-4` folds to the terminal `cancelled` with resolution `Duplicate`, and `tix move T-4 cancelled --resolution "Won't do" --reason "not a duplicate"` runs
-- **THEN** it SHALL write a `move` `cancelled → cancelled` with resolution `Won't do`, `resolved` SHALL keep its date and `tix validate` SHALL pass
+- **WHEN** `T-4` folds to `not-planned` with resolution `Obsolete`, and `tix move T-4 not-planned --resolution "Won't do" --reason "still valid, not doing it"` runs
+- **THEN** it SHALL write a `move` `not-planned → not-planned` with resolution `Won't do`, `resolved` SHALL keep its date and `tix validate` SHALL pass
 
 #### Scenario: Same resolution is a no-op
-- **WHEN** `T-4` folds to `cancelled` with resolution `Duplicate` and `tix move T-4 cancelled --resolution Duplicate` runs with `--reason x` and again without `--reason`
+- **WHEN** `T-4` folds to `not-planned` with resolution `Obsolete` and `tix move T-4 not-planned --resolution Obsolete` runs with `--reason x` and again without `--reason`
 - **THEN** both SHALL succeed, append no event and leave `comments.md` unchanged
 
 ### Requirement: Leaving a state with a retired resolution
 
-When the folded resolution is retired, `tix move KEY <status>` SHALL accept any active configured state other than the current one, waiving the configured transitions and the terminal-state rule for this repair only (format "Leaving a state with a retired resolution"); a terminal target still requires `--reason`. The `move` SHALL fold like any move: a non-`done`-category target empties `resolution` and `resolved`. A ticket in a retired state SHALL follow "Cleanup after a retirement" instead.
+When the folded resolution is retired, `tix move KEY <status>` to any active state other than the current one SHALL repair it (format "Leaving a state with a retired resolution"), per "Workflow enforcement". The `move` SHALL fold like any move: a non-`done`-category target empties `resolution` and `resolved`. A ticket in a retired state SHALL follow "Cleanup after a retirement" instead.
 
 #### Scenario: Leave a state with a retired resolution
-- **WHEN** `Duplicate` is retired, `T-4` folds to the terminal `cancelled` with resolution `Duplicate`, and `tix move T-4 todo` runs
-- **THEN** it SHALL write a `move` `cancelled → todo`, `T-4/ticket.md` SHALL have empty `resolution` and `resolved`, and `tix validate` SHALL pass, while the same move of a `cancelled` ticket with an active resolution SHALL fail with `invalid-transition`
+- **WHEN** `Obsolete` is retired, `T-4` folds to `not-planned` with resolution `Obsolete`, and `tix move T-4 todo` runs
+- **THEN** it SHALL write a `move` `not-planned → todo`, `T-4/ticket.md` SHALL have empty `resolution` and `resolved`, and `tix validate` SHALL pass
 
 ### Requirement: Import validation flag
 
@@ -302,11 +354,11 @@ When the folded resolution is retired, `tix move KEY <status>` SHALL accept any 
 
 ### Requirement: Cleanup after a retirement
 
-In a retired state, imported or not, `tix move KEY <workflow.initial>` SHALL write a `move`; any other target SHALL be `invalid-transition`. A retired resolution SHALL be repaired per "Changing the resolution in place" or "Leaving a state with a retired resolution". Under a retired direction, `tix unlink KEY --rel <it> <KEY2>` SHALL write an `unlink` in each folder holding the link, `KEY2`'s under the inverse in `relations_retired`; `link` SHALL fail with `unknown-value`.
+A ticket in a retired state, imported or not, SHALL leave it with any `tix move` to an active state; a retired target SHALL be `unknown-value`. A retired resolution SHALL be repaired per "Changing the resolution in place" or "Leaving a state with a retired resolution". Under a retired direction, `tix unlink KEY --rel <it> <KEY2>` SHALL write an `unlink` in each folder holding the link, `KEY2`'s under the inverse in `relations_retired`; `link` SHALL fail with `unknown-value`.
 
 #### Scenario: Ticket left in a retired state
-- **WHEN** `blocked` is retired, `T-2` still folds to `blocked` and `tix move T-2 todo` runs
-- **THEN** it SHALL write a `move` `blocked → todo` and `tix validate` SHALL pass, while `tix move T-2 in-progress` SHALL fail with `invalid-transition`
+- **WHEN** a custom `on-hold` state is retired, `T-2` still folds to `on-hold` and `tix move T-2 in-progress` runs
+- **THEN** it SHALL write a `move` `on-hold → in-progress` and `tix validate` SHALL pass
 
 #### Scenario: Link left under a retired relation
 - **WHEN** `blocks` / `is_blocked_by` is retired and `T-1` still folds `blocks T-2`, and `tix unlink T-1 --rel blocks T-2` runs
@@ -322,19 +374,19 @@ In a retired state, imported or not, `tix move KEY <workflow.initial>` SHALL wri
 
 ### Requirement: Claim and release
 
-`tix claim KEY` SHALL assign the ticket to the person and move it from `workflow.initial` to the start state (the unique `in-progress`-category state reachable from it). It SHALL be a no-op only for the person's own ticket outside the initial state. `claim` and `release` SHALL fail with `assigned-to-other` on another person's ticket, or one claimed by another worktree, unless `--force`.
+`tix claim KEY [--backward] [--force]` SHALL assign the ticket to the person and move it from any status to `workflow.start` (no move when already there). It SHALL be a no-op only for the person's own ticket already in `workflow.start`. `claim` and `release` SHALL fail with `assigned-to-other` on another person's ticket, or one claimed by another worktree, unless `--force`.
 
 #### Scenario: Claim starts work
 - **WHEN** `T-1` is `todo` and unassigned and `tix claim T-1` runs
-- **THEN** `T-1` SHALL be assigned to the person and in the start state
+- **THEN** `T-1` SHALL be assigned to the person and in `workflow.start` (`in-progress`)
 
-#### Scenario: Own ticket still initial
-- **WHEN** `T-1` is `todo` and already assigned to the person, and `tix claim T-1` runs
-- **THEN** `T-1` SHALL move to the start state
+#### Scenario: Claim from the backlog
+- **WHEN** `T-1` is `backlog` and already assigned to the person, and `tix claim T-1` runs
+- **THEN** `T-1` SHALL move to `in-progress`
 
-#### Scenario: No unique start state
-- **WHEN** `config.yaml` has two `in-progress`-category states reachable from `workflow.initial`
-- **THEN** `tix claim` SHALL fail with `usage` naming the config
+#### Scenario: Own ticket already started
+- **WHEN** `T-1` is `in-progress` and assigned to the person, and `tix claim T-1` runs
+- **THEN** it SHALL succeed and append no event
 
 #### Scenario: Release another's ticket
 - **WHEN** `T-1` is assigned to another person and `tix release T-1` runs without `--force`
@@ -342,27 +394,43 @@ In a retired state, imported or not, `tix move KEY <workflow.initial>` SHALL wri
 
 ### Requirement: Release
 
-`tix release KEY` on the person's own ticket SHALL clear the assignee, move the ticket back to `workflow.initial` when `config.yaml` allows that transition from its current state (else leave the status), and remove its claims entry.
+`tix release KEY` on the person's own ticket SHALL clear the assignee, move the ticket back to `workflow.initial` when its current status is not `done`-category (else keep the status), and remove its claims entry. It SHALL never add a `move-backward` warning.
 
 #### Scenario: Release own claimed ticket
-- **WHEN** `T-1` is `in-progress`, assigned to the person with a claims entry, and `config.yaml` allows `in-progress` → `todo`, and `tix release T-1` runs
-- **THEN** `T-1` SHALL be unassigned and `todo`, and the claims entry SHALL be gone
+- **WHEN** `T-1` is `in-review`, assigned to the person with a claims entry, and `tix release T-1 --json` runs
+- **THEN** `T-1` SHALL be unassigned and `backlog`, the claims entry SHALL be gone, and `result.warnings` SHALL hold no `move-backward`
 
-#### Scenario: Release without a way back
-- **WHEN** the config has no transition from `in-review` to `workflow.initial` and `tix release T-1` runs on the person's `in-review` ticket
-- **THEN** `T-1` SHALL be unassigned and stay `in-review`
+#### Scenario: Release a closed ticket
+- **WHEN** `tix release T-1` runs on the person's `done` ticket
+- **THEN** `T-1` SHALL be unassigned and stay `done`
+
+### Requirement: Claim refuses backward moves
+
+When `stateRank(current) > stateRank(workflow.start)`, `tix claim` SHALL fail with `move-backward` (details `{key, from, to}`) and write nothing, unless `--backward` is given; with `--backward` it SHALL claim and move like any claim and add no `move-backward` warning. `--force` SHALL keep its meaning and SHALL NOT imply `--backward`.
+
+#### Scenario: Claim a ticket in review
+- **WHEN** `T-1` is `in-review` and unassigned and `tix claim T-1 --json` runs
+- **THEN** it SHALL fail with `move-backward`, `error.details` SHALL be `{key: "T-1", from: "in-review", to: "in-progress"}`, and nothing SHALL be written
+
+#### Scenario: Reopen by claim
+- **WHEN** `T-1` is `not-planned` and `tix claim T-1 --backward` runs
+- **THEN** `T-1` SHALL be assigned to the person and `in-progress`, with empty `resolution` and `resolved`
 
 ### Requirement: Next ticket
 
-`tix next [--component C] [--module M]` SHALL claim the first ticket in `workflow.initial` that is unassigned or the person's own and not claimed by another worktree of the clone less than 24 hours ago, ordered by `priorities` (empty last), then `rank` (empty last), then key. Its result SHALL be `{ticket, warnings}`; with no match it SHALL succeed with `result.ticket: null`.
+`tix next [--component C] [--module M]` SHALL claim the first ticket in `workflow.ready` that is unassigned or the person's own and not claimed by another worktree of the clone less than 24 hours ago, ordered by `priorities` (empty last), then `rank` (empty last), then key, and move it to `workflow.start` as `claim` does, never adding `move-backward`. Its result SHALL be `{ticket, warnings}`; with no match it SHALL succeed with `result.ticket: null`.
 
 #### Scenario: Next orders by priority then rank
-- **WHEN** initial-state tickets `T-1` (Low, rank 1000), `T-2` (High, rank 5000) and `T-3` (High, rank 2000) exist
+- **WHEN** `todo` (`workflow.ready`) tickets `T-1` (Low, rank 1000), `T-2` (High, rank 5000) and `T-3` (High, rank 2000) exist
 - **THEN** `tix next` SHALL claim `T-3`
 
 #### Scenario: Two worktrees ask for work
 - **WHEN** two worktrees of one clone run `tix next` and only `T-3` is eligible
 - **THEN** one SHALL claim `T-3` and the other SHALL get `result.ticket: null`
+
+#### Scenario: Backlog is not picked
+- **WHEN** the only unassigned tickets are `backlog` and `tix next --json` runs
+- **THEN** it SHALL succeed with `result.ticket: null`
 
 ### Requirement: Links and relations
 
@@ -490,55 +558,55 @@ A `--theme` that is no `comment_themes` theme SHALL fail with `unknown-value` an
 
 ### Requirement: State renames and retirements
 
-`tix config rename-state OLD NEW` SHALL replace `OLD` in the workflow and record `workflow.renamed`; `retire-state S` SHALL remove `S`, its transitions and `labels`, record `workflow.retired.S` with `S`'s `category`, and return keys still in `S` as `result.cleanup`; `retire-transition` SHALL move it to `workflow.retired_transitions`. `since`: the first whole UTC second after now and every event. Inactive name: `unknown-value`; used or recorded `NEW`: `usage` (see "Workflow edits refused").
+`tix config rename-state OLD NEW` SHALL replace `OLD` in the workflow (incl. `initial`, `start`, `ready`) and record `workflow.renamed`; `retire-state S` SHALL remove `S`, its `category` and `labels` entries, record `workflow.retired.S` with `S`'s `category`, and return keys still in `S` as `result.cleanup`. `since`: the first whole UTC second after now and every event. Inactive name: `unknown-value`; used or recorded `NEW`: `usage` (see "Workflow edits refused").
 
 #### Scenario: Rename a state
 - **WHEN** `T-1` is `in-review` and `tix config rename-state in-review review` runs
 - **THEN** `config.yaml` SHALL list `review` and record `in-review` under `workflow.renamed`, `T-1/ticket.md` SHALL say `status: review`, `T-1/events.jsonl` SHALL be unchanged, and `tix validate` SHALL pass
 
 #### Scenario: Retire a state with history
-- **WHEN** `blocked` has `labels.blocked: "On hold"`, no ticket folds to it, `T-5` once moved `in-progress → blocked → in-progress`, and `tix config retire-state blocked` runs
-- **THEN** `config.yaml` SHALL hold no `blocked` state, transition, `workflow.category` or `labels` entry, `workflow.retired.blocked` SHALL be `{since, category: in-progress}`, and `tix validate` and `tix validate --base` against the commit before the retirement SHALL pass
+- **WHEN** a custom `on-hold` state has `labels.on-hold: "On hold"`, no ticket folds to it, `T-5` once moved `in-progress → on-hold → in-progress`, and `tix config retire-state on-hold` runs
+- **THEN** `config.yaml` SHALL hold no `on-hold` state, `workflow.category` or `labels` entry, `workflow.retired.on-hold` SHALL be `{since, category: in-progress}`, and `tix validate` and `tix validate --base` against the commit before the retirement SHALL pass
 
 #### Scenario: Rename the initial state of an imported tree
-- **WHEN** `JNG-5` is an imported folder without `create` or `move` that folds from `workflow.initial` `todo`, and `tix config rename-state todo open` runs
+- **WHEN** `JNG-5` is an imported folder without `create` or `move` that folds from `workflow.initial` `backlog`, and `tix config rename-state backlog open` runs
 - **THEN** it SHALL fail with `usage` naming `JNG-5` and write nothing
 
 #### Scenario: Retire a state still in use
-- **WHEN** `T-2` is `blocked` and `tix config retire-state blocked` runs
-- **THEN** it SHALL succeed, record `workflow.retired.blocked`, and `result.cleanup` SHALL name `T-2`; `tix validate` SHALL report `T-2` until `tix move T-2 todo` runs
+- **WHEN** `T-2` is `on-hold` and `tix config retire-state on-hold` runs
+- **THEN** it SHALL succeed, record `workflow.retired.on-hold`, and `result.cleanup` SHALL name `T-2`; `tix validate` SHALL report `T-2` until `tix move T-2 backlog` (or any other active state) runs
 
-#### Scenario: Retire a transition
-- **WHEN** `T-3` once moved `todo → done` and `tix config retire-transition todo done` runs
-- **THEN** a new `tix move` along it SHALL fail with `invalid-transition` and `tix validate` SHALL pass
+#### Scenario: Rename the start state
+- **WHEN** `tix config rename-state in-progress doing` runs
+- **THEN** `workflow.start` SHALL be `doing` and `tix validate` SHALL pass
 
 ### Requirement: Workflow edits refused
 
-These SHALL fail with `usage` naming the state and the keys, writing nothing: `retire-state` of `workflow.initial`; `rename-state` of `workflow.initial` while an imported folder without `create` or `move` folds from it; `retire-transition FROM TO` that would leave `FROM` without an outgoing transition while any ticket folds to `FROM`. Renaming `workflow.initial` otherwise SHALL succeed.
+These SHALL fail with `usage` naming the state and the keys, writing nothing: `retire-state` of `workflow.initial`, `workflow.start` or `workflow.ready`; `rename-state` of `workflow.initial` while an imported folder without `create` or `move` folds from it. Renaming `workflow.initial` otherwise SHALL succeed.
 
 #### Scenario: Retire the initial state
-- **WHEN** `tix config retire-state todo` runs and `todo` is `workflow.initial`
-- **THEN** it SHALL fail with `usage` naming `todo` and write nothing
+- **WHEN** `tix config retire-state backlog` runs and `backlog` is `workflow.initial`
+- **THEN** it SHALL fail with `usage` naming `backlog` and write nothing
+
+#### Scenario: Retire the start or ready state
+- **WHEN** `tix config retire-state in-progress` runs (`workflow.start`), and again `tix config retire-state todo` (`workflow.ready`)
+- **THEN** each SHALL fail with `usage` naming the state and its key and write nothing
 
 #### Scenario: Rename the initial state of a local tree
-- **WHEN** no imported folder exists and `tix config rename-state todo open` runs
+- **WHEN** no imported folder exists and `tix config rename-state backlog open` runs
 - **THEN** it SHALL succeed, `workflow.initial` SHALL be `open`, and `tix validate` SHALL pass
-
-#### Scenario: Last way out of an occupied state
-- **WHEN** `in-review` has the outgoing transitions `in-review → in-progress` and `in-review → done`, `T-1` folds to `in-review`, `tix config retire-transition in-review in-progress` has succeeded, and `tix config retire-transition in-review done` runs
-- **THEN** it SHALL fail with `usage` naming `in-review` and `T-1` and write nothing
 
 ### Requirement: Resolution renames and retirements
 
 `tix config rename-resolution OLD NEW` SHALL replace `OLD` in `resolutions` and record `resolutions_renamed`; `retire-resolution R` SHALL remove `R`, record `resolutions_retired`, and return the keys still folding to `R` as `result.cleanup`, for repair by "Changing the resolution in place" or "Leaving a state with a retired resolution". `since` SHALL be set as for states. An inactive name SHALL be `unknown-value`.
 
 #### Scenario: Rename a resolution
-- **WHEN** `T-1` was cancelled with resolution `Wont fix` and `tix config rename-resolution "Wont fix" "Won't do"` runs
+- **WHEN** `T-1` was closed `not-planned` with resolution `Wont fix` and `tix config rename-resolution "Wont fix" "Won't do"` runs
 - **THEN** `T-1/ticket.md` SHALL say `resolution: Won't do`, `T-1/events.jsonl` SHALL be unchanged, and `tix validate` SHALL pass
 
 #### Scenario: Retire an unused resolution
-- **WHEN** no ticket folds to resolution `Duplicate`, `T-3` once had it and now folds to `cancelled` with `Won't do`, and `tix config retire-resolution Duplicate` runs
-- **THEN** `resolutions` SHALL no longer list `Duplicate`, `resolutions_retired.Duplicate` SHALL be recorded with its `since`, no `events.jsonl` SHALL change, and `tix validate` SHALL pass
+- **WHEN** no ticket folds to resolution `Obsolete`, `T-3` once had it and now folds to `not-planned` with `Won't do`, and `tix config retire-resolution Obsolete` runs
+- **THEN** `resolutions` SHALL no longer list `Obsolete`, `resolutions_retired.Obsolete` SHALL be recorded with its `since`, no `events.jsonl` SHALL change, and `tix validate` SHALL pass
 
 #### Scenario: Retire a resolution still in use
 - **WHEN** `T-2` folds to `done` with resolution `Fixed` and `tix config retire-resolution Fixed` runs
@@ -561,11 +629,11 @@ These SHALL fail with `usage` naming the state and the keys, writing nothing: `r
 Every `tix config` command SHALL edit only the changed keys of `tickets/config.yaml` in place: every other line SHALL stay byte-identical, comments, blank lines and key order included. A comment attached to a removed key (its own line comment, or comment lines directly above it) SHALL be removed with it.
 
 #### Scenario: Comments kept
-- **WHEN** `config.yaml` holds a comment line above `transitions` and a blank line between sections, and `tix config rename-state in-review review` runs
+- **WHEN** `config.yaml` holds a comment line above `workflow.states` and a blank line between sections, and `tix config rename-state in-review review` runs
 - **THEN** the comment and the blank line SHALL remain and every line that neither names `in-review` nor belongs to the added `workflow.renamed` entry SHALL be byte-identical
 
 #### Scenario: Comment of a removed key
-- **WHEN** a comment line `# on hold label` stands directly above `labels.blocked`, another comment stands above `transitions`, and `tix config retire-state blocked` runs
+- **WHEN** a comment line `# on hold label` stands directly above `labels.on-hold`, another comment stands above `workflow.states`, and `tix config retire-state on-hold` runs
 - **THEN** `# on hold label` SHALL be gone with the label, the other comment SHALL remain, and every line outside the removed and added entries SHALL be byte-identical
 
 ### Requirement: Search weights on renames and retirements
@@ -573,11 +641,11 @@ Every `tix config` command SHALL edit only the changed keys of `tickets/config.y
 `retire-state S`, `retire-relation NAME` and `retire-resolution R` SHALL fail with `usage` listing every `search_weights` condition that names `S`, `NAME` or its inverse, or `R`, and write nothing. `rename-state`, `rename-relation` and `rename-resolution` SHALL rewrite every such condition (a `status` or `resolution` value, a relation direction field) to the new name in the same `config.yaml` edit.
 
 #### Scenario: Retire a state named in search weights
-- **WHEN** no ticket folds to `blocked`, a `search_weights` rule has `when: {status: blocked}`, and `tix config retire-state blocked` runs
+- **WHEN** no ticket folds to `on-hold`, a `search_weights` rule has `when: {status: on-hold}`, and `tix config retire-state on-hold` runs
 - **THEN** it SHALL fail with `usage` naming that rule's condition and write nothing
 
 #### Scenario: Retire a resolution named in search weights
-- **WHEN** no ticket folds to resolution `Duplicate`, a `search_weights` rule has `when: {resolution: Duplicate}`, and `tix config retire-resolution Duplicate` runs
+- **WHEN** no ticket folds to resolution `Obsolete`, a `search_weights` rule has `when: {resolution: Obsolete}`, and `tix config retire-resolution Obsolete` runs
 - **THEN** it SHALL fail with `usage` naming that rule's condition and write nothing
 
 #### Scenario: Rename updates search weights
@@ -712,9 +780,13 @@ When both sides changed `tickets/config.yaml` since the merge base and git left 
 
 After the union and any renumbering, `tix resolve` SHALL check its scope against the default side and SHALL NOT rewrite event lines for renames. An error the branch caused (on a branch-only event, or absent when the default side is checked alone) SHALL be a `conflicts` entry and fail with `conflict`, except a retired state, resolution or relation direction folded through branch events dated before its `since`: a warning plus a cleanup follow-up. Other diagnostics SHALL be warnings.
 
-#### Scenario: Stale move after a cancel on develop
-- **WHEN** develop moved `T-1` `todo → cancelled` at 10:00 and the branch moved it `todo → in-progress` at 11:00
-- **THEN** `tix resolve` SHALL fail with `conflict` and `conflicts` SHALL name the branch move's id and the folded status `cancelled`
+#### Scenario: Backward branch move is not reported
+- **WHEN** the branch moved `T-3` `done → todo` and develop did not touch `T-3`
+- **THEN** `tix resolve` SHALL succeed with no `conflicts` or `warnings` entry for that move
+
+#### Scenario: Stale move after a close on develop
+- **WHEN** develop moved `T-1` `todo → not-planned` at 10:00 and the branch moved it `todo → in-progress` at 11:00
+- **THEN** `tix resolve` SHALL fail with `conflict` and `conflicts` SHALL name the branch move's id and the folded status `not-planned`
 
 #### Scenario: Branch event before a rename
 - **WHEN** the branch moved `T-1` to `in-review` and develop later renamed state `in-review` to `review` (its `since` after the branch move)
@@ -729,8 +801,8 @@ After the union and any renumbering, `tix resolve` SHALL check its scope against
 - **THEN** `tix resolve` SHALL report no conflict for the branch move
 
 #### Scenario: Branch move before a retirement
-- **WHEN** the branch moved `T-2` to `blocked` at 09:00 and develop retired state `blocked` at 10:00
-- **THEN** `tix resolve` SHALL succeed, `warnings` SHALL hold `name-retired` for `T-2` without `eventId`, and `followUps` SHALL hold `tix move T-2 todo`, while the same move at 11:00 SHALL fail with `conflict`
+- **WHEN** the branch moved `T-2` to a custom `on-hold` at 09:00 and develop retired state `on-hold` at 10:00
+- **THEN** `tix resolve` SHALL succeed, `warnings` SHALL hold `name-retired` for `T-2` without `eventId`, and `followUps` SHALL hold `tix move T-2 backlog` (`workflow.initial`), while the same move at 11:00 SHALL fail with `conflict`
 
 #### Scenario: Branch link before a relation retirement
 - **WHEN** the branch ran `tix link T-1 --rel blocks T-2` at 09:00 and develop retired relation `blocks` at 10:00
@@ -745,7 +817,7 @@ After the union and any renumbering, `tix resolve` SHALL check its scope against
 `tix resolve` SHALL accept repeatable `--drop-event <KEY> <id>` and `--reid <KEY> <id>` and apply them before the core checks. `--drop-event` SHALL remove one branch-only line in scope, not a `create`, `edit` or renumbering line. `--reid` SHALL give a fresh id to the branch event line, comment or attachment row whose id clashes with a different default-side item of its kind. Any other target SHALL fail with `usage`, writing nothing. Results SHALL carry `dropped` and `reIded`.
 
 #### Scenario: Drop a stale branch move
-- **WHEN** develop moved `T-1` `todo → cancelled`, the branch moved it `todo → in-progress` later, and `tix resolve --drop-event T-1 <branch move id>` runs
+- **WHEN** develop moved `T-1` `todo → not-planned`, the branch moved it `todo → in-progress` later, and `tix resolve --drop-event T-1 <branch move id>` runs
 - **THEN** it SHALL succeed, `T-1/events.jsonl` SHALL hold develop's lines unchanged followed by the other branch-only lines without the dropped one, and `result.dropped` SHALL name `T-1` and the id
 
 #### Scenario: Re-id a colliding event
@@ -796,6 +868,10 @@ When folder unions hold two different `create` ids during a merge, `tix resolve`
 - **WHEN** `tix new` created `T-5` and it is not yet `git add`-ed
 - **THEN** `tix validate` SHALL check `T-5`
 
+#### Scenario: Config workflow keys checked
+- **WHEN** `config.yaml` carries a `workflow.transitions` key, or lacks `workflow.start`, or sets `workflow.ready` to an `in-progress`-category state, and `tix validate` runs
+- **THEN** it SHALL exit 1 with `validation-failed` and a `config.yaml` diagnostic from the format core
+
 #### Scenario: Branch changed index.md
 - **WHEN** `tix validate --base origin/develop` runs on a branch that changed `tickets/index.md` since the merge base
 - **THEN** it SHALL fail with `validation-failed` and a diagnostic for `index.md`
@@ -813,7 +889,7 @@ When folder unions hold two different `create` ids during a merge, `tix resolve`
 - **THEN** it SHALL fail with `usage` naming `origin/develop`
 
 #### Scenario: Comparison base after merging develop
-- **WHEN** `HEAD` is a merge commit of `origin/develop` into the feature branch, develop moved `T-1` `todo → cancelled`, and `tix validate --base origin/develop` runs
+- **WHEN** `HEAD` is a merge commit of `origin/develop` into the feature branch, develop moved `T-1` `todo → not-planned`, and `tix validate --base origin/develop` runs
 - **THEN** develop's `move` SHALL count as a base event, so no `move-from-stale` is reported for it, while a feature move of `T-1` from `todo` after it SHALL be reported
 
 #### Scenario: Loosened schema

@@ -101,7 +101,9 @@ describe("shared slot definitions stay additive (E13)", () => {
    * the first few ids and silently shrink the guard to a subset.
    */
   function slotIds(source: string): Set<string> {
-    const union = /type SlotId =([\s\S]*?);/.exec(stripComments(source))?.[1] ?? "";
+    // origin/develop declares the union as `SlotId`; since host API 3.0.0 the
+    // host-owned members live in `CoreSlotId` (`SlotId` adds plugin-scoped ids).
+    const union = /type (?:Core)?SlotId =([\s\S]*?);/.exec(stripComments(source))?.[1] ?? "";
     return new Set([...union.matchAll(/"([^"]+)"/g)].map((m) => m[1]));
   }
 
@@ -152,7 +154,16 @@ describe("shared slot definitions stay additive (E13)", () => {
     // instead of silently covering a subset of the taxonomy.
     expect(base.has("sidebar-folder-section")).toBe(true);
     expect(base.has("rjsf-form")).toBe(true);
-    const removed = [...base].filter((id) => !head.has(id));
+    // A removal is a MAJOR host-API break, allowed only when listed here with the
+    // major that shipped it and the head host API has reached it.
+    // See change: decouple-automation-plugin-core-hooks (3.0.0).
+    const MAJOR_REMOVALS: Record<string, number> = { "automation-action-editor": 3 };
+    const headMajor = Number(
+      /PLUGIN_HOST_API_VERSION = "(\d+)\./.exec(
+        readFileSync(resolve(here, "../../../shared/src/dashboard-plugin/host-api.ts"), "utf-8"),
+      )?.[1],
+    );
+    const removed = [...base].filter((id) => !head.has(id) && !((MAJOR_REMOVALS[id] ?? Infinity) <= headMajor));
     expect(removed, `slot id(s) removed or renamed: ${removed.join(", ")}`).toEqual([]);
   });
 
@@ -163,7 +174,7 @@ describe("shared slot definitions stay additive (E13)", () => {
     // Non-vacuity guard: a regex miss must not pass as "no flips".
     expect(baseDefs.size).toBeGreaterThan(10);
     const flipped = [...baseDefs]
-      .filter(([id, def]) => headDefs.get(id) !== def)
+      .filter(([id, def]) => headDefs.has(id) && headDefs.get(id) !== def)
       .map(([id]) => id);
     expect(flipped, `slot tier/multiplicity changed: ${flipped.join(", ")}`).toEqual([]);
   });

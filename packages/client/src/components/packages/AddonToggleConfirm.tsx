@@ -62,15 +62,16 @@ export function useAddonToggle(features: readonly AddonFeature[], refresh: () =>
 					if (pending) setPending({ ...pending, busy: false, error: message });
 					else setRowError({ featureId: feature.id, message });
 				}
-			} catch (err) {
-				// Network failure: leave the dialog usable (not stuck busy) with the reason.
-				if (pending) setPending({ ...pending, busy: false, error: (err as Error).message });
-				else setRowError({ featureId: feature.id, message: (err as Error).message });
+			} catch {
+				// A held request dropped (proxy idle cut, restart): the outcome is unknown, so
+				// re-read the catalog instead of showing a failure. See change: rework-addons-browse-tab.
+				if (pending) setPending({ ...pending, busy: false });
+				await refresh();
 			} finally {
 				setBusyId(null);
 			}
 		},
-		[finish, pending],
+		[finish, pending, refresh],
 	);
 
 	/** The row's switch was activated. `partial` counts as "on" → off. */

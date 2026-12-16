@@ -332,15 +332,18 @@ describe("validation + refusals", () => {
   });
 
   // test-plan #X2
-  it("a running package operation → 409 busy, nothing written", async () => {
+  it("a running package operation → the toggle waits (no busy 409), then applies", async () => {
     goalEnv("x2");
     await env.makeApp();
-    env.busy = true;
+    const release = env.holdQueue();
     const before = snapshot();
-    const res = await env.toggle("plugin:goal", { enabled: false });
-    expect(res.status).toBe(409);
-    expect(res.body.reason).toBe("busy");
+    const pending = env.toggle("plugin:goal", { enabled: false });
+    await new Promise((r) => setTimeout(r, 30));
     expect(snapshot()).toEqual(before);
+    release();
+    const res = await pending;
+    expect(res.status).toBe(200);
+    expect(snapshot()).not.toEqual(before);
   });
 
   // test-plan #X6

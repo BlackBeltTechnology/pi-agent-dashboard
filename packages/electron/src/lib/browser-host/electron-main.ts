@@ -12,7 +12,7 @@
  */
 import os from "node:os";
 import { spawn } from "@blackbelt-technology/pi-dashboard-shared/platform/exec.js";
-import { EMBEDDED_BROWSER_PROFILE } from "@blackbelt-technology/pi-dashboard-shared/browser-host-ipc.js";
+import { EMBEDDED_BROWSER_PROFILE } from "./contract.js";
 import { app, BrowserWindow, dialog, ipcMain, safeStorage, WebContentsView } from "electron";
 import type { SenderEventLike } from "../ipc-trust.js";
 import { setRevokeAllHook } from "./consent.js";

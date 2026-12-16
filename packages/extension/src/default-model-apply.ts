@@ -11,7 +11,7 @@
  * Level after `setModel`: non-empty `defaultThinkingLevel` > ref suffix >
  * role level > none. See change: default-model-follows-role (D1, D2, D6).
  */
-import { type RoleConfig, resolveDefaultModel } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
+import { type RoleMap, resolveDefaultModel } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
 
 interface DefaultModelConfig {
   defaultModel?: string;
@@ -20,7 +20,7 @@ interface DefaultModelConfig {
 
 export interface ApplyDefaultModelDeps {
   loadConfig: () => DefaultModelConfig;
-  readRoles: () => Pick<RoleConfig, "roles">;
+  readRoles: () => RoleMap;
   registry: { find(provider: string, id: string): unknown } | null | undefined;
   setModel: (model: unknown) => Promise<unknown>;
   setThinkingLevel?: (level: string) => void;
@@ -39,7 +39,7 @@ export function applyDefaultModel(deps: ApplyDefaultModelDeps): string | null {
   let modelId: string;
   let roleLevel: string | undefined;
   if (value.startsWith("@")) {
-    let roles: Pick<RoleConfig, "roles">;
+    let roles: RoleMap;
     try {
       roles = deps.readRoles();
     } catch {

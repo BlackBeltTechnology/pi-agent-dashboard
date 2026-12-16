@@ -12,6 +12,7 @@ import type {
 
 export type { ApiResponse } from "./types.js";
 
+import type { PackageQueueJob } from "./browser-protocol.js";
 import type { EnrichedRecommendedExtension } from "./recommended-extensions.js";
 
 export type { EnrichedRecommendedExtension } from "./recommended-extensions.js";
@@ -1173,10 +1174,43 @@ export interface PackageOperationRequest {
   cwd?: string;
 }
 
-/** Response returned immediately (202) when an operation starts. */
+/** Response returned immediately (202) when an operation is queued. */
 export interface PackageOperationResponse {
   operationId: string;
+  /** Jobs ahead of this one (running job included); 0 = starts at once. */
+  position: number;
+  /** Set when an identical queued/running job already existed (its id is returned). */
+  deduped?: true;
 }
+
+/** 202 body of POST /api/packages/move. */
+export interface PackageMoveResponse {
+  moveId: string;
+  phases: Array<"install" | "remove" | "settings-edit">;
+  operationId: string;
+  position: number;
+  deduped?: true;
+}
+
+/** 202 body of POST /api/packages/reset-to-npm. */
+export interface PackageResetResponse {
+  resetId: string;
+  publishedSource: string;
+  phases: Array<"install" | "remove">;
+  operationId: string;
+  position: number;
+  deduped?: true;
+}
+
+/** Response of GET /api/packages/queue. */
+export interface PackageQueueResponse {
+  running: PackageQueueJob | null;
+  queued: PackageQueueJob[];
+}
+export type PackageQueueApiResponse = ApiResponse<PackageQueueResponse>;
+
+/** Failure of DELETE /api/packages/queue/:id: 409 `running` | `not_cancellable`, 404 `not_found`. */
+export type PackageQueueCancelCode = "running" | "not_cancellable" | "not_found";
 
 export type PackageOperationApiResponse = ApiResponse<PackageOperationResponse>;
 
@@ -1648,6 +1682,8 @@ export type SetOpenSpecChangeOrderResponse = ApiResponse<void>;
 // ── Pi runtime selection ──────────────────────────────────────────────────
 // GET /api/pi/installs · POST /api/pi/runtime.
 // See change: select-pi-runtime-install.
+// POST/DELETE /api/pi/installs (user-added registry).
+// See change: pi-runtime-install-registry.
 
 /** One discoverable pi install, with per-consumer usage. */
 export interface PiInstallEntry {
@@ -1667,6 +1703,16 @@ export interface PiInstallEntry {
   /** The synthesised "currently resolved" row — displayed, never selectable. */
   readOnly: boolean;
   usedBy: { spawn: boolean; module: boolean };
+  /** Registry id of a user-added install; null for built-in/found rows. */
+  id: string | null;
+  /** Path the user added (display only); null for built-in/found rows. */
+  addedPath: string | null;
+  /** Only user-added installs can be removed. */
+  removable: boolean;
+  /** A KNOWN version below the floor: listed, never selectable. */
+  tooOld: boolean;
+  /** A user-added install no longer on disk: listed, never selectable. */
+  missing: boolean;
 }
 
 /** What one pi consumer currently resolves to. */
@@ -1676,6 +1722,8 @@ export interface PiConsumerState {
   version: string | null;
   candidateKey: string | null;
   pinned: boolean;
+  /** Stored override that no longer resolves (chain fell back); null otherwise. */
+  storedOverride: string | null;
 }
 
 export interface PiInstallsResponse {
@@ -1695,10 +1743,25 @@ export interface PiInstallsResponse {
   floor: string;
 }
 
-/** `null` for a consumer selects Automatic (clears its override). */
+/**
+ * `null` for a consumer selects Built-in (clears its override). A string is a
+ * registry id, or a path (package folder, either entry file, `~/…`) from which
+ * the server derives that consumer's entry.
+ */
 export interface SetPiRuntimeRequest {
   spawn?: string | null;
   module?: string | null;
+}
+
+/** POST /api/pi/installs — one path; the server derives both entries. */
+export interface AddPiInstallRequest {
+  path: string;
+}
+
+export interface AddPiInstallResponse {
+  /** The row for the added (or already-listed) install. */
+  added: PiInstallEntry;
+  state: PiInstallsResponse;
 }
 
 // ── Node runtime family selection ─────────────────────────────────────────

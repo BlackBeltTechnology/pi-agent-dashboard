@@ -24,24 +24,24 @@ The endpoint SHALL execute the move using a hybrid strategy keyed on `parseSourc
 - For source kinds `npm:`, `git:`, and `https://`, the server SHALL:
   1. Install the package at `toScope` (and `toCwd` if local) using pi's `installAndPersist` via the existing `package-manager-wrapper`, with session reload suppressed.
   2. On install success, remove the package from `fromScope` (and `fromCwd` if local) using `removeAndPersist`.
-  3. Trigger session reload exactly once after the remove phase.
+  3. Mark the package queue for reload; sessions reload exactly once when the queue drains, which is after the remove phase.
 - For source kinds `abs-path` and `rel-path`, the server SHALL:
   1. Read both `settings.json` files via pi's settings APIs.
   2. Compute a destination-appropriate source string (absolute when `toScope === "global"`; relative-to-toCwd when `toScope === "local"` and the relative form does not escape the cwd subtree by more than 2 levels).
   3. Splice the (rewritten) entry into the destination `packages[]` and remove from origin `packages[]`.
   4. Atomically write both `settings.json` files.
-  5. Trigger session reload once.
+  5. Mark the package queue for reload (one reload when the queue drains).
 
 The endpoint SHALL preserve the entire original entry verbatim (including filter object form with `extensions`/`skills`/`prompts`/`themes` keys) across the move, replacing only the `source` field when path-rewriting.
 
-The endpoint SHALL return `202 { moveId, phases }` on success, where `phases` is `["install","remove"]` for the npm/git/https arm and `["settings-edit"]` for the path arm.
+The move SHALL run as one job of the server package queue (`package-operation-queue`). The endpoint SHALL return `202 { moveId, phases, operationId, position }` on success (`operationId` equals `moveId`), where `phases` is `["install","remove"]` for the npm/git/https arm and `["settings-edit"]` for the path arm.
 
 #### Scenario: Move npm package from global to local
 - **WHEN** client sends `POST /api/packages/move` with `{ entry: "npm:pi-flows", fromScope: "global", toScope: "local", toCwd: "/abs/cwd" }`
 - **THEN** the server installs `npm:pi-flows` at `/abs/cwd/.pi/settings.json`
 - **AND** removes `npm:pi-flows` from `~/.pi/agent/settings.json`
 - **AND** returns `202` with `phases: ["install","remove"]`
-- **AND** triggers exactly one session reload
+- **AND** sessions reload exactly once, when the package queue drains after the move
 
 #### Scenario: Move git package preserving pinned ref
 - **WHEN** client sends `POST /api/packages/move` with `entry: "git:github.com/x/y@v1.2.3"`
@@ -74,12 +74,17 @@ The server SHALL compute package identity using pi's dedup rules:
 - `git:<url>` / `https://<url>` identity = repository URL with `@<ref>` stripped.
 - Path source identity = resolved absolute path.
 
-Before invoking install or settings-edit, the server SHALL check whether any entry in `toScope`'s `packages[]` has the same identity. If so, the server SHALL return `409 already_at_destination` with no side effects.
+When the move job starts, before invoking install or settings-edit, the server SHALL check whether any entry in `toScope`'s `packages[]` has the same identity. If so, the move job SHALL complete with `success: false` and code `already_at_destination` (reported through `package_operation_complete`) and have no side effects.
 
 #### Scenario: Already at destination returns 409
 - **GIVEN** `~/.pi/agent/settings.json` already contains `npm:pi-flows`
 - **WHEN** client sends a move from local to global for `npm:pi-flows`
-- **THEN** the server returns `409 already_at_destination` and performs no install or remove
+- **THEN** the move job completes with `success: false` and code `already_at_destination` and performs no install or remove
+
+#### Scenario: Destination gains the package while the move waits
+- **GIVEN** a move of `npm:pi-flows` to global is queued behind an install of `npm:pi-flows` to global
+- **WHEN** the move job starts
+- **THEN** it completes with `success: false` and code `already_at_destination` and performs no install or remove
 
 ### Requirement: Move endpoint surfaces partial success via composite WebSocket event
 The `/api/packages/move` endpoint is asynchronous (returns `202 { moveId }` immediately and runs install + remove phases in the background). When the npm/git/https execution arm successfully installs at the destination but fails to remove from the origin, the server SHALL emit a `package_operation_complete` WebSocket event for the move with:
@@ -139,7 +144,7 @@ The server SHALL return `400 unsupported_source_for_destination` when a relative
 ### Requirement: Atomic reset-to-npm composite operation
 Package management SHALL provide an atomic composite operation that resets a source-override package to its canonical published npm version by installing the `npm:<name>` spec FIRST and, only on a successful install, removing the local/git `settings.json#packages[]` entry — both in the row's own scope. This mirrors the existing scope-to-scope move (install-new + remove-old) but swaps the source kind (local/git → npm) rather than the scope.
 
-The operation SHALL surface a package action value `reset` and SHALL emit a `package_operation_complete` WebSocket event through the same composite-operation protocol as `move`. If the install step fails, the local/git entry SHALL remain untouched and the operation SHALL report failure. If the install succeeds but the remove step fails, the operation SHALL report partial success (npm installed, local/git entry still present) so the client can surface a cleanup affordance.
+The reset SHALL run as one job of the server package queue and answer `202 { resetId, publishedSource, phases, operationId, position }` (`operationId` equals `resetId`). Sessions reload once when the queue drains after it, not from the reset itself. The operation SHALL surface a package action value `reset` and SHALL emit a `package_operation_complete` WebSocket event through the same composite-operation protocol as `move`. If the install step fails, the local/git entry SHALL remain untouched and the operation SHALL report failure. If the install succeeds but the remove step fails, the operation SHALL report partial success (npm installed, local/git entry still present) so the client can surface a cleanup affordance.
 
 #### Scenario: Successful reset installs npm then drops local entry
 - **WHEN** a reset is requested for an override row whose canonical spec is `npm:<name>` in scope S

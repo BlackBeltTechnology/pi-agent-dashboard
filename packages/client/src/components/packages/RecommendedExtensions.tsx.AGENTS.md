@@ -1,7 +1,9 @@
-# RecommendedExtensions.tsx — index
 
-Panel rendering curated recommended extensions. Exports `RecommendedExtensions`. Props: `scope`, `cwd`. Uses `useRecommendedExtensions` + `usePackageOperations`. Per-entry card: status pill (required/suggested/optional/active), scope pill, companion-plugin badge, `unlocks` + `skillsRegistered` + `requirements` chips, action button (Install/Activate/Remove by `activeInPi` + `installed.scope`). Bulk "Install all missing" button. See changes: `add-plugin-activation-ui`, `recommend-monorepo-extensions`, `align-pi-080-and-publish-baseline-packages`.
 
-## addons-hub-declutter
+## rework-addons-browse-tab
 
-New prop `hideGlobalInstalled`: drops entries installed global AND active (folder-only install and on-disk-inactive entries keep a card); all-installed → single `rec-all-installed` line. Skill chips use `PartChip`. See change: addons-hub-declutter.
+Rewritten as kit rows. Props `recommended`/`isLoading`/`error` come from `PackageBrowser` (no own fetch); exports `RecommendedRow` (also used for search results: `type` prop, weekly downloads) and `RECOMMENDED_COMPACT_ROWS`. Section "Recommended for this dashboard" with "Install N suggested"; `rec-show-all` toggles >6 rows; "Install all missing" under Show all (or when the list fits). Test ids kept: `rec-install-<id>`, `rec-activate-<id>`, `rec-install-all-missing`, `rec-all-installed`, `recommended-skills-<id>`, `recommended-requires-<id>`; Remove lives in ⋮. See change: rework-addons-browse-tab.
+
+## fix-addons-browse-schema-drift
+
+Header text "N suggested missing" + `rec-install-suggested` + `rec-install-all-missing` replaced by one `BulkInstallMenu` (`rec-bulk-install` trigger, `aria-haspopup="menu"`; panel `rec-bulk-install-menu`, ui-contract menu recipe). Two `menuitem`s with counts: `rec-bulk-install-suggested` (required + strongly-suggested missing; `--accent-soft` emphasis) and `rec-bulk-install-all-missing`. Item disabled = `aria-disabled` + `aria-describedby` reason line ("None missing" / "Already queued"). WAI-ARIA menu button: open focuses first item; ArrowUp/ArrowDown cycle items; Esc or a selection closes + refocuses trigger; outside press closes. Items carry `focus-ring`. Trigger hidden when nothing missing. `rec-show-all` = neutral disclosure (`--text-primary`, chevron `--text-secondary`). i18n `packages.installMenu`, `installSuggestedItem`, `installQueuedReason`, `installNoneMissingReason`. See change: fix-addons-browse-schema-drift.

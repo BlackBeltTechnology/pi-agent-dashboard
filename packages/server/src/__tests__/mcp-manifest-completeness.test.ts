@@ -10,6 +10,7 @@
  */
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { readWorkspaceDeclarations } from "@blackbelt-technology/dashboard-plugin-runtime/server";
 import {
   ALLOWLISTED_CONTEXT_MEMBERS,
   DENYLIST,
@@ -17,10 +18,10 @@ import {
   isDenylisted,
   MANIFEST,
 } from "@blackbelt-technology/pi-dashboard-mcp-server-plugin/manifest";
-import { readWorkspaceDeclarations } from "@blackbelt-technology/dashboard-plugin-runtime/server";
 import {
   hasRouteTier,
   ROUTE_TIERS,
+  routeTier,
 } from "@blackbelt-technology/pi-dashboard-shared/route-tiers.js";
 import ts from "typescript";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -214,7 +215,9 @@ describe("E34 — package-provider routes are registered, operate-tier and denyl
     ["POST", "/api/package-providers/:id/sign-in"],
   ])("%s %s", (method, path) => {
     expect(apiRoutes().some((r) => r.method === method && r.path === path)).toBe(true);
-    expect(ROUTE_TIERS.find((e) => e.method === method && e.path === path)?.tier).toBe("operate");
+    // The gmail rows are manifest-declared; the booted server registered them at plugin load.
+    expect(hasRouteTier(method, path)).toBe(true);
+    expect(routeTier(method, path)).toBe("operate");
     expect(isDenylisted(path)).toBe(true);
     expect(GENERATED_TOOLS.some((t) => t.name.includes("package_providers"))).toBe(false);
   });
@@ -265,7 +268,9 @@ describe("improve-gmail-plugin-setup-ux E29 — gmail setup + filters routes are
     ["POST", "/api/plugins/gmail/setup/run/:id/takeover"],
     ["DELETE", "/api/plugins/gmail/setup/run/:id"],
   ])("%s %s is an operate route covered by the gmail denylist prefix", (method, path) => {
-    expect(ROUTE_TIERS.find((e) => e.method === method && e.path === path)?.tier).toBe("operate");
+    // The gmail rows are manifest-declared; the booted server registered them at plugin load.
+    expect(hasRouteTier(method, path)).toBe(true);
+    expect(routeTier(method, path)).toBe("operate");
     expect(isDenylisted(path)).toBe(true);
   });
 });

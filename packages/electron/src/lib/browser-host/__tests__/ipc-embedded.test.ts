@@ -3,7 +3,7 @@
  * See change: add-electron-local-agent-browser.
  */
 import { EventEmitter } from "node:events";
-import { type BrowserHostConnectAnswer, BROWSER_HOST_CHANNELS as CH } from "@blackbelt-technology/pi-dashboard-shared/browser-host-ipc.js";
+import { type BrowserHostConnectAnswer, BROWSER_HOST_CHANNELS as CH } from "../contract.js";
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 import { isTrustedSenderUrl, type SenderEventLike } from "../../ipc-trust.js";
 import type { DialogPort } from "../consent.js";

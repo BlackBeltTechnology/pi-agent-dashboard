@@ -67,11 +67,24 @@ describe("registerPluginRouteTiers", () => {
     expect(hasRouteTier("GET", "/api/plugins/flows/x")).toBe(false);
   });
 
-  it("a core row wins over a plugin row for the same route (never loosens core)", () => {
-    const core = ROUTE_TIERS.find((e) => e.path.startsWith("/api/plugins/team/") && e.tier === "operate");
+  it("a plugin can never loosen a core row (a core path is outside its prefix and rejected)", () => {
+    const core = ROUTE_TIERS.find((e) => e.tier === "operate");
     expect(core).toBeDefined();
-    registerPluginRouteTiers("team", [{ method: core!.method, path: core!.path, tier: "observe" }]);
+    const r = registerPluginRouteTiers("team", [{ method: core!.method, path: core!.path, tier: "observe" }]);
+    expect(r.rejected).toHaveLength(1);
     expect(routeTier(core!.method, core!.path)).toBe("operate");
+  });
+
+  it("accepts the plugin's bare root route (`/api/plugins/<id>`) but not a sibling id or the plugins index", () => {
+    const r = registerPluginRouteTiers("automation", [
+      { method: "DELETE", path: "/api/plugins/automation", tier: "control" },
+      { method: "DELETE", path: "/api/plugins/automation-evil", tier: "observe" },
+      { method: "GET", path: "/api/plugins", tier: "observe" },
+    ]);
+    expect(r.accepted).toBe(1);
+    expect(r.rejected).toHaveLength(2);
+    expect(routeTier("DELETE", "/api/plugins/automation")).toBe("control");
+    expect(routeTier("DELETE", "/api/plugins/automation-evil")).toBe("operate");
   });
 
   it("unregister removes the plugin's rows (disable / failed activation)", () => {
@@ -98,9 +111,10 @@ describe("registerPluginRouteTiers", () => {
 });
 
 describe("core table", () => {
-  it("names no /api/plugins/flows/ or /api/plugins/subagents/ route", () => {
+  it("names no bundled plugin route (only plugin-management routes: `/api/plugins`, `:id`, `runtime-clients`)", () => {
     const src = fs.readFileSync(path.resolve(import.meta.dirname, "../route-tiers.ts"), "utf8");
     expect(src).not.toMatch(/\/api\/plugins\/(flows|subagents)\//);
-    expect(ROUTE_TIERS.filter((e) => /^\/api\/plugins\/(flows|subagents)\//.test(e.path))).toEqual([]);
+    const allowed = /^\/api\/plugins(\/(:id\/(trust|toggle)|runtime-clients))?$/;
+    expect(ROUTE_TIERS.filter((e) => e.path.startsWith("/api/plugins") && !allowed.test(e.path))).toEqual([]);
   });
 });

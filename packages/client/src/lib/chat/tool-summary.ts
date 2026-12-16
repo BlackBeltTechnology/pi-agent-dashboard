@@ -4,7 +4,7 @@
  * Single source of truth shared by `ToolCallStep`, `CollapsedToolGroup`, and
  * `ToolBurstGroup` (the live-command chip). Previously duplicated: a rich map
  * in `ToolCallStep` and a bare `bash/read/edit/write` map in
- * `CollapsedToolGroup`, so `grep`/`git`/`glob`/`kb_search` degraded to a bare
+ * `CollapsedToolGroup`, so `grep`/`git`/`glob` degraded to a bare
  * tool name in the collapsed surfaces. DRY, one map. See change:
  * group-tool-call-bursts.
  */
@@ -37,7 +37,6 @@ export const toolSummaries: Record<string, (args?: Record<string, unknown>) => s
   find: (args) => `Find ${args?.glob ?? ""}`,
   ls: (args) => `ls ${args?.path ?? "."}`,
   git: (args) => `git ${String(args?.command ?? args?.args ?? "")}`.trim(),
-  kb_search: (args) => `kb_search ${String(args?.query ?? "")}`.trim(),
   ask_user: (args) => `${String(args?.title ?? "ask_user")}`,
   ctx_execute: (args) => `ctx_execute ${String(args?.language ?? "")}`.trim(),
   ctx_execute_file: (args) => `ctx_execute_file ${String(args?.path ?? "")}`.trim(),
@@ -148,7 +147,6 @@ export const toolIcons: Record<string, string> = {
   find: mdiFolderSearchOutline,
   ls: mdiFolderSearchOutline,
   git: mdiSourceBranch,
-  kb_search: mdiDatabaseSearchOutline,
   ask_user: mdiAccountQuestionOutline,
   ctx_execute: mdiCodeBraces,
   ctx_execute_file: mdiCodeBraces,

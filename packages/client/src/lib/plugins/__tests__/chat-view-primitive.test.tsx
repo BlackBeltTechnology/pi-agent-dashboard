@@ -13,6 +13,7 @@ import type { DashboardEvent } from "@blackbelt-technology/pi-dashboard-shared/t
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { EmbedProviders } from "../../../chat-embed/EmbedProviders.js";
+import { createInitialState, reduceEvent } from "../../chat/event-reducer.js";
 import { createHostPrimitiveRegistry } from "../host-primitives.js";
 
 beforeAll(() => {
@@ -84,6 +85,42 @@ describe("ui:chat-view", () => {
     act(() => publishSessionEvents("s1", [userMsg(3, "third line")]));
     expect(document.body.textContent).toContain("hello from s1");
     expect(document.body.textContent).toContain("third line");
+  });
+
+  // Change: bound-client-session-memory (test-plan #F2). The store collapses
+  // superseded text snapshots at message end, replacing the array prefix; the
+  // fold must refold, not double-apply, and match the raw reduction.
+  it("a collapsing message end refolds to the raw stream's chat with no duplicate assistant row", () => {
+    mount(true);
+    let seq = 10;
+    const ev = (eventType: string, data: Record<string, unknown>) =>
+      ({ seq: ++seq, timestamp: seq, eventType, data }) as unknown as DashboardEvent;
+    const assistant = (content: unknown[]) => ({ role: "assistant", content });
+    const call = { type: "toolCall", id: "c1", name: "read", arguments: {} };
+    const raw: DashboardEvent[] = [
+      ev("message_start", { message: assistant([]) }),
+      ...["ALPHA", "ALPHA one two"].map((t) => ev("message_update", { message: assistant([{ type: "text", text: t }]) })),
+      ev("tool_execution_start", { toolCallId: "c1", toolName: "read", args: {} }),
+      ev("tool_execution_end", { toolCallId: "c1", toolName: "read", result: "ok" }),
+      // One snapshot removed + one end appended: the length stays equal, so only
+      // a prefix-identity check notices the replaced array.
+      ...["OMEGA end"].map((t) =>
+        ev("message_update", { message: assistant([{ type: "text", text: "ALPHA one two" }, call, { type: "text", text: t }]) }),
+      ),
+      ev("message_end", { message: assistant([{ type: "text", text: "ALPHA one two" }, call, { type: "text", text: "OMEGA end" }]) }),
+    ];
+    for (const e of raw) act(() => publishSessionEvents("s1", [e]));
+    const expected = [userMsg(1, "hello from s1"), userMsg(2, "second line"), ...raw].reduce(
+      (s, e) => reduceEvent(s, e),
+      createInitialState(),
+    );
+    const text = document.body.textContent ?? "";
+    const count = (needle: string) => text.split(needle).length - 1;
+    const assistantRows = expected.messages.filter((m) => m.role === "assistant");
+    expect(assistantRows.length).toBeGreaterThan(0);
+    for (const row of assistantRows) expect(count(String(row.content))).toBe(1);
+    expect(count("ALPHA one two")).toBe(1);
+    expect(count("OMEGA end")).toBe(1);
   });
 
   /** @structural-pin the primitive must never mount a second UiPrimitiveProvider (spec: self-providing primitive) */

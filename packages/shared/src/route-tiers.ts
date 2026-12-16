@@ -29,6 +29,7 @@ export interface RouteTierEntry {
  */
 export const ROUTE_TIERS: readonly RouteTierEntry[] = [
   { method: "DELETE", path: "/api/access/bypass-hosts", tier: "operate" },
+  { method: "DELETE", path: "/api/packages/queue/:id", tier: "operate" },
   { method: "DELETE", path: "/api/browser/operator-hosts/:hostId", tier: "operate" },
   { method: "DELETE", path: "/api/access/cors-origin", tier: "operate" },
   { method: "DELETE", path: "/api/access/grants", tier: "operate" },
@@ -83,21 +84,8 @@ export const ROUTE_TIERS: readonly RouteTierEntry[] = [
   // device-key-mutual-check (D6, D8): delete-now of a held (revoked) device, and removal of a companion key. Operator-only.
   { method: "DELETE", path: "/api/paired-devices/revoked/:id", tier: "operate" },
   { method: "DELETE", path: "/api/paired-devices/:id/companions/:companionId", tier: "operate" },
-  { method: "DELETE", path: "/api/plugins/automation", tier: "control" },
   // decouple-plugins-from-core: removes a plugin's whole trust entry; the matching POST also needs a genuinely local caller.
   { method: "DELETE", path: "/api/plugins/:id/trust", tier: "operate" },
-  { method: "DELETE", path: "/api/plugins/gmail/accounts/:sub", tier: "operate" },
-  // add-google-connect: Google accounts hold tokens + OAuth clients — every route is `operate`; the two OAuth
-  // callbacks accept a code only for a pending sign-in's own state (see `PUBLIC_PLUGIN_CALLBACK_PATHS`).
-  { method: "DELETE", path: "/api/plugins/google/accounts/:sub", tier: "operate" },
-  { method: "DELETE", path: "/api/plugins/google/clients/:id", tier: "operate" },
-  // add-gmail-auto-setup: the automatic setup run drives the dedicated browser and stores a client secret, so every run route is `operate` (and genuinely-local on the plugin side).
-  { method: "DELETE", path: "/api/plugins/gmail/setup/run/:id", tier: "operate" },
-  { method: "DELETE", path: "/api/plugins/google/setup/run/:id", tier: "operate" },
-  { method: "DELETE", path: "/api/plugins/team/agents/:key/conversations/:c", tier: "operate" },
-  { method: "DELETE", path: "/api/plugins/team/personas/:key", tier: "operate" },
-  { method: "DELETE", path: "/api/plugins/team/projects/:id", tier: "operate" },
-  { method: "DELETE", path: "/api/plugins/team/skills/:name", tier: "operate" },
   { method: "DELETE", path: "/api/provider-auth/:provider", tier: "operate" },
   { method: "DELETE", path: "/api/provider-auth/flow/:flowId", tier: "operate" },
   { method: "DELETE", path: "/api/providers/:name", tier: "operate" },
@@ -208,6 +196,7 @@ export const ROUTE_TIERS: readonly RouteTierEntry[] = [
   { method: "GET", path: "/api/addons/catalog", tier: "observe" },
   { method: "GET", path: "/api/packages/health", tier: "observe" },
   { method: "GET", path: "/api/packages/installed", tier: "observe" },
+  { method: "GET", path: "/api/packages/queue", tier: "observe" },
   { method: "GET", path: "/api/packages/readme", tier: "observe" },
   { method: "GET", path: "/api/packages/recommended", tier: "observe" },
   { method: "GET", path: "/api/packages/search", tier: "observe" },
@@ -225,23 +214,7 @@ export const ROUTE_TIERS: readonly RouteTierEntry[] = [
   { method: "GET", path: "/api/pipeline-trust/status", tier: "operate" },
   { method: "GET", path: "/api/pi-core/changelog", tier: "observe" },
   { method: "GET", path: "/api/pi-core/versions", tier: "observe" },
-  // Agent teams read snapshots (see change: add-agent-teams-core).
-  { method: "GET", path: "/api/plugins/agent-teams/teams", tier: "observe" },
-  { method: "GET", path: "/api/plugins/agent-teams/teams/:id", tier: "observe" },
-  // Agent teams templates + plans reads (see change: add-agent-teams-templates-hooks).
-  { method: "GET", path: "/api/plugins/agent-teams/templates", tier: "observe" },
-  { method: "GET", path: "/api/plugins/agent-teams/teams/:id/plans", tier: "observe" },
   // Runtime overlay (see change: electron-runtime-overlay-updates).
-  { method: "GET", path: "/api/plugins/skill-atlas/graph", tier: "observe" },
-  { method: "GET", path: "/api/plugins/team/agents", tier: "operate" },
-  { method: "GET", path: "/api/plugins/team/agents/:key/conversations", tier: "operate" },
-  { method: "GET", path: "/api/plugins/team/agents/:key/conversations/:c/history", tier: "operate" },
-  { method: "GET", path: "/api/plugins/team/me", tier: "operate" },
-  { method: "GET", path: "/api/plugins/team/personas", tier: "operate" },
-  { method: "GET", path: "/api/plugins/team/projects", tier: "operate" },
-  { method: "GET", path: "/api/plugins/team/skills", tier: "operate" },
-  { method: "GET", path: "/api/plugins/team/skills/available", tier: "operate" },
-  { method: "GET", path: "/api/plugins/team/users", tier: "operate" },
   { method: "GET", path: "/api/runtime/status", tier: "observe" },
   { method: "GET", path: "/api/pi-resource-file", tier: "observe" },
   { method: "GET", path: "/api/pi-resources", tier: "observe" },
@@ -256,34 +229,7 @@ export const ROUTE_TIERS: readonly RouteTierEntry[] = [
   { method: "GET", path: "/api/plugins", tier: "observe" },
   // decouple-plugins-from-core: admitted runtime plugin clients (URLs under /plugin-assets/<id>/<sha>/).
   { method: "GET", path: "/api/plugins/runtime-clients", tier: "observe" },
-  { method: "GET", path: "/api/plugins/automation/actions", tier: "observe" },
-  { method: "GET", path: "/api/plugins/automation/definition", tier: "observe" },
-  { method: "GET", path: "/api/plugins/automation/git-capable", tier: "observe" },
-  { method: "GET", path: "/api/plugins/automation/list", tier: "observe" },
-  { method: "GET", path: "/api/plugins/automation/result", tier: "observe" },
-  { method: "GET", path: "/api/plugins/automation/runs", tier: "observe" },
-  { method: "GET", path: "/api/plugins/automation/trigger-kinds", tier: "observe" },
-  { method: "GET", path: "/api/plugins/blackhole/config", tier: "operate" },
-  { method: "GET", path: "/api/plugins/blackhole/session/:id", tier: "observe" },
-  { method: "GET", path: "/api/plugins/blackhole/status", tier: "observe" },
-  // edit-office-in-pane-with-craft-web: per-app availability of the embedded Office editors (read-only).
-  { method: "GET", path: "/api/plugins/craft-web/status", tier: "observe" },
   // attach-flow-before-run: read-only flow file access (exact reported files).
-  { method: "GET", path: "/api/plugins/gmail/accounts", tier: "operate" },
-  { method: "GET", path: "/api/plugins/gmail/state", tier: "operate" },
-  { method: "GET", path: "/api/plugins/google/oauth/callback", tier: "operate" },
-  { method: "GET", path: "/api/plugins/google/oauth/remote-callback", tier: "operate" },
-  { method: "GET", path: "/api/plugins/google/state", tier: "operate" },
-  { method: "GET", path: "/api/plugins/gmail/setup/run/:id", tier: "operate" },
-  { method: "GET", path: "/api/plugins/google/setup/run/:id", tier: "operate" },
-  // add-obs-studio-plugin: instance list + status are reads (never start OBS);
-  // the screenshot (desktop / webcam pixels) and every toggle are `operate`,
-  // and the plugin additionally requires `identity.hasOperateAuthority`.
-  { method: "GET", path: "/api/plugins/obs-studio/instances", tier: "observe" },
-  { method: "GET", path: "/api/plugins/obs-studio/:service/status", tier: "observe" },
-  { method: "GET", path: "/api/plugins/obs-studio/:service/screenshot", tier: "operate" },
-  { method: "GET", path: "/api/plugins/hermes-memory/config", tier: "operate" },
-  { method: "GET", path: "/api/plugins/context-mode-settings/config", tier: "operate" },
   { method: "GET", path: "/api/preferences/auto-name", tier: "observe" },
   { method: "GET", path: "/api/preferences/claude-subscription-compat", tier: "observe" },
   { method: "GET", path: "/api/preferences/display", tier: "observe" },
@@ -359,13 +305,7 @@ export const ROUTE_TIERS: readonly RouteTierEntry[] = [
   { method: "PATCH", path: "/api/canvas-types", tier: "control" },
   { method: "PATCH", path: "/api/folders/goals/:id", tier: "control" },
   { method: "PATCH", path: "/api/openspec/groups/:id", tier: "control" },
-  { method: "PATCH", path: "/api/plugins/gmail/accounts/:sub", tier: "operate" },
-  { method: "PATCH", path: "/api/plugins/google/accounts/:sub", tier: "operate" },
-  { method: "PATCH", path: "/api/plugins/google/clients/:id", tier: "operate" },
   { method: "PATCH", path: "/api/users/:id", tier: "operate" },
-  { method: "PATCH", path: "/api/plugins/team/agents/:key/conversations/:c", tier: "operate" },
-  { method: "PATCH", path: "/api/plugins/team/projects/:id", tier: "operate" },
-  { method: "PATCH", path: "/api/plugins/team/skills/:name", tier: "operate" },
   { method: "PATCH", path: "/api/preferences/auto-name", tier: "control" },
   { method: "PATCH", path: "/api/preferences/claude-subscription-compat", tier: "control" },
   { method: "PATCH", path: "/api/preferences/display", tier: "control" },
@@ -440,8 +380,6 @@ export const ROUTE_TIERS: readonly RouteTierEntry[] = [
   // D9: reserve / release a stable tier-5 base for a loopback port. See change: serve-live-previews-on-capability-origin.
   { method: "POST", path: "/api/live-server/preview-path", tier: "control" },
   { method: "DELETE", path: "/api/live-server/preview-path/:pid", tier: "control" },
-  // Agent teams: revoking a recorded hook confirmation (see change: add-agent-teams-templates-hooks).
-  { method: "DELETE", path: "/api/plugins/agent-teams/hook-trust", tier: "operate" },
   // Egress state is private to the preview's owner: control tier AND the minting principal (handler).
   { method: "GET", path: "/api/live-server/:id/egress", tier: "control" },
   { method: "POST", path: "/api/live-server/:id/allow-once", tier: "control" },
@@ -497,61 +435,18 @@ export const ROUTE_TIERS: readonly RouteTierEntry[] = [
   { method: "POST", path: "/api/pi-core/update", tier: "operate" },
   // Runtime overlay mutations: stage / activate / roll back the dashboard
   // runtime (Electron-only). See change: electron-runtime-overlay-updates.
-  { method: "POST", path: "/api/plugins/blackhole/bindings/reattach", tier: "operate" },
-  // Agent teams user controls: supervision of running work is `control` (see change: add-agent-teams-ui).
-  { method: "POST", path: "/api/plugins/agent-teams/teams/:id/members/:name/stop", tier: "control" },
-  { method: "POST", path: "/api/plugins/agent-teams/teams/:id/shutdown", tier: "control" },
-  // Agent teams (add-agent-teams-templates-hooks): start spawns sessions, plan decisions widen a tool scope,
-  // hook trust grants code execution — all `operate`.
-  { method: "POST", path: "/api/plugins/agent-teams/teams/start", tier: "operate" },
-  { method: "POST", path: "/api/plugins/agent-teams/teams/:id/members/:name/plan-decision", tier: "operate" },
-  { method: "POST", path: "/api/plugins/agent-teams/hook-trust", tier: "operate" },
-  // Agent teams (add-agent-teams-openspec): relaunch of a failed/lost group launch spawns a session — `operate`, team owner rule.
-  { method: "POST", path: "/api/plugins/agent-teams/openspec-relaunch", tier: "operate" },
-  // edit-office-in-pane-with-craft-web: prepare downloads a build (control, like spawning); csp-report only bumps a counter.
-  { method: "POST", path: "/api/plugins/craft-web/csp-report", tier: "control" },
-  // extend-craft-web-to-all-apps: open-outcome / validator-reject counters (log only, like csp-report).
-  { method: "POST", path: "/api/plugins/craft-web/telemetry", tier: "control" },
-  { method: "POST", path: "/api/plugins/craft-web/prepare/:app", tier: "control" },
-  { method: "POST", path: "/api/plugins/team/agents/:key/conversations", tier: "operate" },
-  { method: "POST", path: "/api/plugins/team/agents/:key/conversations/:c/restart", tier: "operate" },
-  { method: "POST", path: "/api/plugins/team/agents/:key/conversations/:c/session", tier: "operate" },
-  { method: "POST", path: "/api/plugins/team/personas", tier: "operate" },
-  { method: "POST", path: "/api/plugins/team/personas/:key/fork", tier: "operate" },
-  { method: "POST", path: "/api/plugins/team/projects", tier: "operate" },
-  { method: "POST", path: "/api/plugins/team/projects/match", tier: "operate" },
-  { method: "POST", path: "/api/plugins/team/skills", tier: "operate" },
-  { method: "POST", path: "/api/plugins/team/skills/:name/impact", tier: "operate" },
   { method: "POST", path: "/api/runtime/activate", tier: "operate" },
   { method: "POST", path: "/api/runtime/rollback", tier: "operate" },
   { method: "POST", path: "/api/runtime/source", tier: "operate" },
   { method: "POST", path: "/api/runtime/update", tier: "operate" },
   { method: "POST", path: "/api/pi/runtime", tier: "operate" },
+  // pi-runtime-install-registry: add/remove a user pi install (a path later executed as pi).
+  { method: "POST", path: "/api/pi/installs", tier: "operate" },
+  { method: "DELETE", path: "/api/pi/installs/:id", tier: "operate" },
   { method: "POST", path: "/api/addons/:featureId/toggle", tier: "operate" },
   { method: "POST", path: "/api/plugins/:id/toggle", tier: "operate" },
   // Pins a client bundle hash or grants pi-package server trust: operate AND isLocallyTrusted (a remote operate bearer is refused).
   { method: "POST", path: "/api/plugins/:id/trust", tier: "operate" },
-  { method: "POST", path: "/api/plugins/automation/create", tier: "control" },
-  { method: "POST", path: "/api/plugins/automation/run", tier: "control" },
-  { method: "POST", path: "/api/plugins/automation/stop", tier: "control" },
-  { method: "POST", path: "/api/plugins/automation/update", tier: "control" },
-  { method: "POST", path: "/api/plugins/gmail/accounts", tier: "operate" },
-  { method: "POST", path: "/api/plugins/obs-studio/:service/record", tier: "operate" },
-  { method: "POST", path: "/api/plugins/obs-studio/:service/scene", tier: "operate" },
-  { method: "POST", path: "/api/plugins/obs-studio/:service/virtualcam", tier: "operate" },
-  { method: "POST", path: "/api/plugins/gmail/accounts/:sub/filters", tier: "operate" },
-  { method: "POST", path: "/api/plugins/gmail/accounts/:sub/level", tier: "operate" },
-  { method: "POST", path: "/api/plugins/gmail/accounts/:sub/reauth", tier: "operate" },
-  { method: "POST", path: "/api/plugins/gmail/setup/run", tier: "operate" },
-  { method: "POST", path: "/api/plugins/gmail/setup/run/:id/continue", tier: "operate" },
-  { method: "POST", path: "/api/plugins/gmail/setup/run/:id/takeover", tier: "operate" },
-  { method: "POST", path: "/api/plugins/google/accounts", tier: "operate" },
-  { method: "POST", path: "/api/plugins/google/accounts/:sub/products", tier: "operate" },
-  { method: "POST", path: "/api/plugins/google/accounts/:sub/reauth", tier: "operate" },
-  { method: "POST", path: "/api/plugins/google/picker-token", tier: "operate" },
-  { method: "POST", path: "/api/plugins/google/setup/run", tier: "operate" },
-  { method: "POST", path: "/api/plugins/google/setup/run/:id/continue", tier: "operate" },
-  { method: "POST", path: "/api/plugins/google/setup/run/:id/takeover", tier: "operate" },
   { method: "POST", path: "/api/provider-auth/flow/:flowId/input", tier: "operate" },
   { method: "POST", path: "/api/provider-auth/radius/mcp", tier: "operate" },
   { method: "POST", path: "/api/provider-auth/start", tier: "operate" },
@@ -637,14 +532,6 @@ export const ROUTE_TIERS: readonly RouteTierEntry[] = [
   { method: "PUT", path: "/api/pi-retry", tier: "control" },
   { method: "PUT", path: "/api/pi-settings", tier: "operate" },
   { method: "PUT", path: "/api/pi-settings/raw", tier: "operate" },
-  { method: "PUT", path: "/api/plugins/blackhole/config", tier: "operate" },
-  { method: "PUT", path: "/api/plugins/gmail/client", tier: "operate" },
-  { method: "PUT", path: "/api/plugins/gmail/setup", tier: "operate" },
-  { method: "PUT", path: "/api/plugins/google/clients", tier: "operate" },
-  { method: "PUT", path: "/api/plugins/google/disclosure", tier: "operate" },
-  { method: "PUT", path: "/api/plugins/hermes-memory/config", tier: "operate" },
-  { method: "PUT", path: "/api/plugins/context-mode-settings/config", tier: "operate" },
-  { method: "PUT", path: "/api/plugins/team/personas/:key", tier: "operate" },
   { method: "PUT", path: "/api/provider-auth/api-key", tier: "operate" },
   { method: "PUT", path: "/api/providers", tier: "operate" },
   { method: "PUT", path: "/api/provider-overrides/:provider", tier: "operate" },
@@ -681,11 +568,18 @@ export function pluginRoutePrefix(pluginId: string): string {
 
 /**
  * Whether `p` lies under `/api/plugins/<pluginId>/` (no traversal or empty
- * segments; the bare prefix itself only with `allowBare`, for denylist prefixes). Shared by the manifest validator, the registry and the MCP denylist.
+ * segments; the bare prefix itself only with `allowBare`, for denylist prefixes; the
+ * slash-less root `/api/plugins/<id>` only with `allowRoot`, for route tiers). Shared by the manifest validator, the registry and the MCP denylist.
  */
-export function isUnderPluginPrefix(pluginId: string, p: unknown, opts: { allowBare?: boolean } = {}): p is string {
+export function isUnderPluginPrefix(
+  pluginId: string,
+  p: unknown,
+  opts: { allowBare?: boolean; allowRoot?: boolean } = {},
+): p is string {
   if (typeof p !== "string" || !pluginId) return false;
   const prefix = pluginRoutePrefix(pluginId);
+  // The plugin's own root route (`/api/plugins/<id>`, no trailing slash) — route tiers only.
+  if (opts.allowRoot === true && p === prefix.slice(0, -1)) return true;
   if (!p.startsWith(prefix)) return false;
   if (p.length === prefix.length) return opts.allowBare === true;
   // Raw-string check: refuse forms a consumer could decode or split differently (`%2e%2e`, query, fragment, `\`).
@@ -706,7 +600,7 @@ export function registerPluginRouteTiers(
   const rejected: RouteTierEntry[] = [];
   for (const row of rows) {
     const method = typeof row?.method === "string" ? row.method.toUpperCase() : "";
-    if (!isUnderPluginPrefix(pluginId, row?.path) || !PLUGIN_TIER_METHODS.has(method) || !TIER_VALUES.has(row.tier)) {
+    if (!isUnderPluginPrefix(pluginId, row?.path, { allowRoot: true }) || !PLUGIN_TIER_METHODS.has(method) || !TIER_VALUES.has(row.tier)) {
       rejected.push(row);
       continue;
     }

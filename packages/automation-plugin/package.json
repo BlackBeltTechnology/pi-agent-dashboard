@@ -41,6 +41,7 @@
     "id": "automation",
     "displayName": "Automations",
     "emits": [],
+    "consumesServicePrefix": "automation.action.",
     "i18nCatalog": "catalog",
     "priority": 100,
     "client": "./src/client/index.tsx",
@@ -79,6 +80,68 @@
         "component": "AutomationSettings",
         "module": "./src/client/AutomationSettings.tsx",
         "tab": "general"
+      }
+    ],
+    "routeTiers": [
+      {
+        "method": "DELETE",
+        "path": "/api/plugins/automation",
+        "tier": "control"
+      },
+      {
+        "method": "GET",
+        "path": "/api/plugins/automation/actions",
+        "tier": "observe"
+      },
+      {
+        "method": "POST",
+        "path": "/api/plugins/automation/create",
+        "tier": "control"
+      },
+      {
+        "method": "GET",
+        "path": "/api/plugins/automation/definition",
+        "tier": "observe"
+      },
+      {
+        "method": "GET",
+        "path": "/api/plugins/automation/git-capable",
+        "tier": "observe"
+      },
+      {
+        "method": "GET",
+        "path": "/api/plugins/automation/list",
+        "tier": "observe"
+      },
+      {
+        "method": "GET",
+        "path": "/api/plugins/automation/result",
+        "tier": "observe"
+      },
+      {
+        "method": "POST",
+        "path": "/api/plugins/automation/run",
+        "tier": "control"
+      },
+      {
+        "method": "GET",
+        "path": "/api/plugins/automation/runs",
+        "tier": "observe"
+      },
+      {
+        "method": "POST",
+        "path": "/api/plugins/automation/stop",
+        "tier": "control"
+      },
+      {
+        "method": "GET",
+        "path": "/api/plugins/automation/trigger-kinds",
+        "tier": "observe"
+      },
+      {
+        "method": "POST",
+        "path": "/api/plugins/automation/update",
+        "tier": "control"
       }
     ]
   },

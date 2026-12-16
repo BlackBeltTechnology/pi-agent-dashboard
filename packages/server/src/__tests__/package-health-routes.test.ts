@@ -8,7 +8,6 @@ import path from "node:path";
 import type { FastifyInstance } from "fastify";
 import Fastify from "fastify";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PackageOperationBusyError } from "../package/package-manager-wrapper.js";
 import { registerPackageHealthRoutes } from "../routes/package-health-routes.js";
 
 vi.mock("@earendil-works/pi-coding-agent", () => ({
@@ -154,12 +153,13 @@ describe("package-health-routes", () => {
       expect(res.statusCode).toBe(400);
     });
 
-    it("returns 409 when a package operation is running", async () => {
+    it("queues as a labelled exclusive job with an abort signal (no busy 409)", async () => {
       writeSettings(base);
-      wrapper.runExclusive.mockRejectedValue(new PackageOperationBusyError());
       const res = await cleanup({ drop: ["/c"] });
-      expect(res.statusCode).toBe(409);
-      expect(readSettings()).toEqual(base);
+      expect(res.statusCode).toBe(200);
+      const opts = wrapper.runExclusive.mock.calls[0][1];
+      expect(opts.label).toBe("cleanup");
+      expect(opts.signal).toBeInstanceOf(AbortSignal);
     });
   });
 });

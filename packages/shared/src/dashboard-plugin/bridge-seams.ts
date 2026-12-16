@@ -8,8 +8,11 @@
  * - Delegation guidance channel: a plugin bridge (e.g. roles) answers a probe
  *   with guideline bullets; the bridge that owns the delegation tool attaches
  *   them. Neither side names the other or the tool.
+ * - Session-ready channel + inbound handler registry: a plugin bridge entry
+ *   pushes its initial state when the session registered, and serves its own
+ *   dashboard→bridge message types, without the main bridge naming it.
  *
- * See change: externalize-flows-and-subagents (D10 C6, C7).
+ * See change: decouple-roles-plugin-bridge-wiring; externalize-flows-and-subagents (D10 C6, C7).
  */
 
 const ALIAS_KEY = Symbol.for("pi-dashboard.askUserArgAliases");
@@ -48,4 +51,76 @@ export const DELEGATION_GUIDANCE_CHANNEL = "dashboard:delegation-guidance";
 
 export interface DelegationGuidanceProbe {
   guidelines?: string[];
+}
+
+/**
+ * Pi event-bus channel the main bridge emits once per session, right after the
+ * session registered with the dashboard server (payload: `{ sessionId }`). A
+ * plugin bridge entry listens to push its initial state through
+ * `dashboard:plugin-message`; the bridge names no plugin.
+ */
+export const DASHBOARD_SESSION_READY_CHANNEL = "dashboard:session-ready";
+
+export interface DashboardSessionReadyEvent {
+  sessionId: string;
+}
+
+/**
+ * Inbound dashboard→bridge message types a plugin bridge entry owns. The main
+ * bridge consults this registry for a message type no core branch handled, so a
+ * plugin serves its own browser verbs without the bridge naming it. Process-
+ * global (`Symbol.for`) so a stale + current bridge generation share one map;
+ * the last registration of a type wins (a `/reload` re-activates the plugin).
+ * A plugin registers only types it owns: the registry is consulted only for a
+ * type none of the bridge's own dispatch branches handled, but before its
+ * generic command handler — so reusing a command-handler type would pre-empt
+ * it, and reusing a dispatch-branch type is never consulted. (A plugin bridge
+ * entry runs in-process, so this is a correctness contract, not a trust boundary.)
+ */
+export type BridgeInboundHandler = (msg: Record<string, unknown>) => void;
+
+const INBOUND_KEY = Symbol.for("pi-dashboard.bridgeInboundHandlers");
+
+function inboundStore(): Map<string, BridgeInboundHandler> {
+  const g = globalThis as unknown as Record<symbol, Map<string, BridgeInboundHandler> | undefined>;
+  return (g[INBOUND_KEY] ??= new Map<string, BridgeInboundHandler>());
+}
+
+/** Register `handler` for inbound message `type`. Invalid arguments are ignored (returns false). */
+export function registerBridgeInboundHandler(type: string, handler: BridgeInboundHandler): boolean {
+  if (typeof type !== "string" || type.length === 0 || typeof handler !== "function") return false;
+  inboundStore().set(type, handler);
+  return true;
+}
+
+/** The handler a plugin registered for inbound message `type`, if any. */
+export function getBridgeInboundHandler(type: unknown): BridgeInboundHandler | undefined {
+  return typeof type === "string" ? inboundStore().get(type) : undefined;
+}
+
+/** Test helper. */
+export function clearBridgeInboundHandlers(): void {
+  inboundStore().clear();
+}
+
+/**
+ * Slash-command names the dashboard handles natively with superior UX; the
+ * bridge filters them from the command list sent to dashboard clients and from
+ * extension-slash detection. A plugin bridge entry whose UI replaces a command
+ * registers its name here. One process-global live Set (`Symbol.for`), so a
+ * stale + current bridge generation agree.
+ */
+const NATIVE_COMMANDS_KEY = Symbol.for("pi-dashboard.dashboardNativeCommands");
+
+/** The live set of dashboard-native command names (mutated by registrations). */
+export function dashboardNativeCommandSet(): Set<string> {
+  const g = globalThis as unknown as Record<symbol, Set<string> | undefined>;
+  return (g[NATIVE_COMMANDS_KEY] ??= new Set<string>());
+}
+
+/** Mark `name` (no leading slash) as handled natively by the dashboard. Invalid names are ignored (returns false). */
+export function registerDashboardNativeCommand(name: unknown): boolean {
+  if (typeof name !== "string" || name.length === 0 || name.startsWith("/") || /\s/.test(name)) return false;
+  dashboardNativeCommandSet().add(name);
+  return true;
 }
