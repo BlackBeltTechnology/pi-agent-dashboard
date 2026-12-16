@@ -18,3 +18,5 @@ Runtime canary: copies `${HOST_CWD}/.pi-test-canary/plugins/*` into `~/.pi/dashb
 - Plugin lane seed (`${HOST_CWD}/.pi-test-plugin-lane/lane` = runtime): extracts each tarball to `~/.pi/agent/npm/node_modules/<name>`, symlinks its dependencies to `/app/node_modules` or the image `/app/packages/*` workspace copy (offline), registers `npm:<name>` in `~/.pi/agent/settings.json#packages` and sets `npmCommand` to the lane shim. Installed UNTRUSTED. See change: externalize-flows-and-subagents (6.2).
 
 `PI_E2E_SEED` stages `qa/fixtures/spike-bloat.ext.ts` → `~/.pi/agent/extensions/spike-bloat/index.ts` (+ `node_modules` link, idempotent). See change: bound-bridge-event-payloads.
+
+`PI_E2E_SEED`: writes a fake pi package at `/tmp/pi-e2e-fixture/pi` (manifest `@earendil-works/pi-coding-agent` 9.9.9 + `dist/cli.js` + `dist/index.js`) for the runtime picker's "Add a pi" scenario (`tests/e2e/pi-runtime-picker.spec.ts` #F4). See change: pi-runtime-install-registry.

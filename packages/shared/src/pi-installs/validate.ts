@@ -9,7 +9,11 @@
  * It accepts EITHER a resolvable pi package directory (which yields a version)
  * OR a plain executable file (a Windows `.cmd` shim has no adjacent pi
  * `package.json`; requiring one would make a legitimate install permanently
- * unpinnable). A DIRECTORY is always rejected — illegal for both consumers.
+ * unpinnable). A pi PACKAGE FOLDER is accepted and mapped to the lane's entry
+ * file (`dist/cli.js` for spawn, `dist/index.js` for module); a wrong-lane
+ * entry file of a pi package is mapped the same way. Any other directory is
+ * rejected — a directory is illegal for both consumers once persisted.
+ * See change: pi-runtime-install-registry.
  *
  * Explicitly not a sandbox: it prevents fat-finger and drive-by
  * misconfiguration, not a determined operator who can already spawn sessions.
@@ -24,6 +28,7 @@
 
 import { existsSync, realpathSync, statSync } from "node:fs";
 import { type EnumerateDeps, pkgDirForEntry } from "./candidates.js";
+import { derivePiInstall, NO_PI_FOUND } from "./derive.js";
 import { readPkgVersion } from "./installs.js";
 
 /** Names of the checks, so a 400 can say exactly which one failed. */
@@ -35,7 +40,7 @@ export interface PiOverrideValidation {
 	failedCheck?: PiOverrideCheck;
 	/** Human-readable reason naming the failed check; undefined when `ok`. */
 	reason?: string;
-	/** Realpath'd path, when it exists. */
+	/** Path to persist: the lane's entry for a pi package, else the realpath'd input. */
 	resolvedPath: string | null;
 	/** Containing pi package directory, or null when there is none. */
 	pkgDir: string | null;
@@ -50,9 +55,13 @@ export function isPiOverrideTool(name: string): boolean {
 	return (PI_OVERRIDE_TOOLS as readonly string[]).includes(name);
 }
 
+/** Which consumer a path is validated for; picks the entry a pi package maps to. */
+export type PiOverrideLane = "spawn" | "module";
+
 export function validatePiOverridePath(
 	candidatePath: string,
 	deps: EnumerateDeps = {},
+	lane: PiOverrideLane = "spawn",
 ): PiOverrideValidation {
 	const exists = deps.exists ?? existsSync;
 	const isDirectory =
@@ -89,13 +98,34 @@ export function validatePiOverridePath(
 	const resolvedPath = realpath(candidatePath);
 
 	if (isDirectory(resolvedPath)) {
+		const derived = derivePiInstall(resolvedPath);
+		if (!derived.ok) {
+			return {
+				ok: false,
+				failedCheck: "not-a-directory",
+				reason: `${NO_PI_FOUND}: ${candidatePath} is a directory without a pi package`,
+				resolvedPath,
+				pkgDir: null,
+				version: null,
+			};
+		}
 		return {
-			ok: false,
-			failedCheck: "not-a-directory",
-			reason: `path is a directory, but pi overrides must point at an entry file: ${candidatePath}`,
-			resolvedPath,
-			pkgDir: null,
-			version: null,
+			ok: true,
+			resolvedPath: lane === "module" ? derived.moduleEntry : derived.spawnEntry,
+			pkgDir: derived.pkgDir,
+			version: derived.version,
+		};
+	}
+
+	// An entry file of a complete pi package maps to the lane's own entry, so
+	// `dist/cli.js` can never be pinned as the import module (or vice versa).
+	const derived = derivePiInstall(resolvedPath);
+	if (derived.ok && (resolvedPath === derived.spawnEntry || resolvedPath === derived.moduleEntry)) {
+		return {
+			ok: true,
+			resolvedPath: lane === "module" ? derived.moduleEntry : derived.spawnEntry,
+			pkgDir: derived.pkgDir,
+			version: derived.version,
 		};
 	}
 

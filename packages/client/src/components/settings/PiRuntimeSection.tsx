@@ -1,74 +1,85 @@
 /**
- * Pi runtime settings section — pick which discovered pi install each of the
- * TWO consumers uses:
- *   · Sessions spawn  → the `pi` executor  (blue)
- *   · Server imports  → the `pi-coding-agent` module (purple)
+ * Pi runtime picker — ONE list of pi installs (Built-in, found on this
+ * computer, added by the user). Picking a row sets BOTH consumers:
+ *   · New sessions   → the `pi` executor
+ *   · Server imports → the `pi-coding-agent` module
+ * A collapsed "Advanced" lets the user choose the server-imports install
+ * separately; it opens expanded only when the saved lanes already differ.
  *
- * One candidate list, two selection columns, plus a "Keep both in sync"
- * checkbox that is DERIVED from realpath'd package-directory equality and
- * persisted nowhere (design D7a). A stored flag could disagree with reality —
- * a pre-existing single-consumer override would open "checked" and one click
- * would silently clobber the user's pin. Deriving it makes that unrepresentable.
+ * Selecting is pending state only. The Settings page Save bar commits it
+ * (`useSettingsDraftSource`, id `pi-runtime`) with ONE `POST /api/pi/runtime`
+ * carrying both lanes (design D7 of select-pi-runtime-install). Discard resets.
+ * "Add a pi" and Remove edit the LIST at once, never the selection.
  *
- * Applying issues ONE `POST /api/pi/runtime` carrying both selections, so a
- * crash cannot leave the runtime split in half (design D7).
+ * The row rules live in `pi-runtime-state.ts` (pure, unit-tested).
  *
- * Rendered immediately above `<ToolsSection />`: the picker is the curated
- * front door, Tools is the raw escape hatch (design D12).
- *
- * See change: select-pi-runtime-install.
+ * See change: pi-runtime-install-registry (supersedes the two-column grid of
+ * select-pi-runtime-install).
  */
 
-import { mdiAlert, mdiChevronDown, mdiChevronRight, mdiRefresh } from "@mdi/js";
+import { useSettingsDraftSource } from "@blackbelt-technology/dashboard-plugin-runtime";
+import { mdiAlert, mdiRefresh } from "@mdi/js";
 import { Icon } from "@mdi/react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLaunchSource } from "../../hooks/useLaunchSource.js";
 import { getApiBase } from "../../lib/api/api-context.js";
 import {
+	addPiInstall,
 	fetchPiInstalls,
-	type PiInstallEntry,
 	type PiInstallsResponse,
+	removePiInstall,
 	setPiRuntime,
 } from "../../lib/api/pi-runtime-api.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
+import { PathPickerDialog } from "../primitives/PathPickerDialog.js";
+import { Advanced, BTN, CONTROL, ItemRow } from "./kit/index.js";
+import { BUILTIN_KEY, laneValue, type PickerRow, resolvePickerState } from "./pi-runtime-state.js";
 
-/** `null` = the Automatic row (no override for that consumer). */
-type Selection = string | null;
+type Hint = { tone: "ok" | "warn"; text: string } | null;
 
-const AUTO_KEY = "__automatic__";
+function versionTitle(v: string | null): string {
+	return v ? `pi ${v}` : i18nT("piRuntime.unknownVersion", undefined, "pi (version unknown)");
+}
 
-function versionLabel(v: string | null): string {
-	return v ?? i18nT("piRuntime.unknownVersion", undefined, "version unknown");
+function rowMeta(row: PickerRow, floor: string): string {
+	const where = row.location ?? "";
+	if (row.kind === "builtin") return i18nT("piRuntime.builtIn", undefined, "Built-in");
+	if (row.missing) return `${i18nT("piRuntime.notFound", undefined, "Not found")} · ${where}`;
+	if (row.tooOld) return `${i18nT("piRuntime.tooOld", { minimum: floor }, `Too old (needs ${floor}+)`)} · ${where}`;
+	if (row.kind === "current") return `${i18nT("piRuntime.current", undefined, "Current")} · ${where}`;
+	if (row.kind === "added") return where;
+	return `${row.label} · ${where}`;
 }
 
 export function PiRuntimeSection() {
 	const [data, setData] = useState<PiInstallsResponse | null>(null);
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
-	const [busy, setBusy] = useState(false);
-	const [advancedOpen, setAdvancedOpen] = useState(false);
-
-	// Pending selections. `undefined` = untouched (use the server's state).
-	const [pendingSpawn, setPendingSpawn] = useState<Selection | undefined>();
-	const [pendingModule, setPendingModule] = useState<Selection | undefined>();
-	// Linked state starts DERIVED from the server, then follows the user.
-	const [linkedOverride, setLinkedOverride] = useState<boolean | undefined>();
-
-	const [spawnCustom, setSpawnCustom] = useState("");
-	const [moduleCustom, setModuleCustom] = useState("");
+	// Pending row keys. `undefined` = untouched (the saved selection).
+	const [pendingSpawn, setPendingSpawn] = useState<string | undefined>();
+	const [pendingModule, setPendingModule] = useState<string | undefined>();
+	const [adding, setAdding] = useState(false);
+	const [addPath, setAddPath] = useState("");
+	const [addHint, setAddHint] = useState<Hint>(null);
+	const [addBusy, setAddBusy] = useState(false);
+	const [browsing, setBrowsing] = useState(false);
 	const [restartOffer, setRestartOffer] = useState(false);
 	const [sessionNote, setSessionNote] = useState<string | null>(null);
 	const launchSource = useLaunchSource();
+	// Bumped by Discard: an Add/Remove that resolves afterwards keeps its list
+	// update but must not re-stage a pending pick the user just discarded.
+	const draftGen = useRef(0);
+	// Bumped by every successful Save: an Add/Remove response captured before it
+	// carries an older saved baseline, so the picker re-reads instead.
+	const saveSeq = useRef(0);
 
 	const reload = useCallback(async () => {
 		try {
 			setLoading(true);
 			setError(null);
-			const next = await fetchPiInstalls();
-			setData(next);
+			setData(await fetchPiInstalls());
 			setPendingSpawn(undefined);
 			setPendingModule(undefined);
-			setLinkedOverride(undefined);
 		} catch (e) {
 			setError(e instanceof Error ? e.message : String(e));
 		} finally {
@@ -80,114 +91,132 @@ export function PiRuntimeSection() {
 		void reload();
 	}, [reload]);
 
-	// Sync is DERIVED: checked exactly when both consumers resolve to the same
-	// package directory. A diverged pair therefore always opens unchecked.
-	const linked = linkedOverride ?? (data?.inSync ?? true);
+	const state = useMemo(() => (data ? resolvePickerState(data) : null), [data]);
+	const spawnKey = pendingSpawn ?? state?.savedSpawn ?? BUILTIN_KEY;
+	const moduleKey = pendingModule ?? state?.savedModule ?? BUILTIN_KEY;
+	const rowByKey = useCallback((k: string) => state?.rows.find((r) => r.key === k), [state]);
+	const spawnChanged = !!state && spawnKey !== state.savedSpawn;
+	const moduleChanged = !!state && moduleKey !== state.savedModule;
+	const isDirty = spawnChanged || moduleChanged;
 
-	const currentSpawn: Selection = useMemo(
-		() =>
-			pendingSpawn !== undefined
-				? pendingSpawn
-				: data?.spawn.pinned
-					? (data.spawn.path ?? null)
-					: null,
-		[pendingSpawn, data],
-	);
-	const currentModule: Selection = useMemo(
-		() =>
-			pendingModule !== undefined
-				? pendingModule
-				: data?.module.pinned
-					? (data.module.path ?? null)
-					: null,
-		[pendingModule, data],
-	);
-
-	const rowFor = useCallback(
-		(sel: Selection): string => {
-			if (sel === null) return AUTO_KEY;
-			const hit = data?.installs.find(
-				(i) => i.spawnEntry === sel || i.moduleEntry === sel,
-			);
-			return hit?.key ?? AUTO_KEY;
-		},
-		[data],
-	);
-
-	const spawnRow = rowFor(currentSpawn);
-	const moduleRow = rowFor(currentModule);
-
-	// The pending pair diverges when the two columns sit on different rows.
-	const pendingDiverges = spawnRow !== moduleRow;
-
-	const select = useCallback(
-		(entry: PiInstallEntry | null, column: "spawn" | "module") => {
-			const spawnValue = entry ? entry.spawnEntry : null;
-			const moduleValue = entry ? entry.moduleEntry : null;
-			if (linked) {
-				// While linked, ONE click sets both — no reachable action can
-				// produce differing lanes.
-				setPendingSpawn(spawnValue);
-				setPendingModule(moduleValue);
-				return;
-			}
-			if (column === "spawn") setPendingSpawn(spawnValue);
-			else setPendingModule(moduleValue);
-		},
-		[linked],
-	);
-
-	const apply = useCallback(
-		async (spawn: Selection, module: Selection, importChanged: boolean) => {
-			setBusy(true);
+	const commit = useCallback(async () => {
+		const spawnRow = rowByKey(spawnKey);
+		const moduleRow = rowByKey(moduleKey);
+		if (!data || !spawnRow || !moduleRow) throw new Error("the selected pi install is no longer listed");
+		// Only changed lanes are sent; both still land in ONE persist.
+		const body: { spawn?: string | null; module?: string | null } = {};
+		if (spawnChanged) body.spawn = laneValue(spawnRow, "spawn");
+		if (moduleChanged) body.module = laneValue(moduleRow, "module");
+		const previousVersion = data.spawn.version;
+		try {
+			const next = await setPiRuntime(body);
+			saveSeq.current += 1;
 			setError(null);
-			try {
-				const next = await setPiRuntime({ spawn, module });
-				setData(next);
-				setPendingSpawn(undefined);
-				setPendingModule(undefined);
-				setLinkedOverride(undefined);
-				setRestartOffer(importChanged);
-				setSessionNote(await describeRunningSessions(data?.spawn.version ?? null));
-			} catch (e) {
-				setError(e instanceof Error ? e.message : String(e));
-			} finally {
-				setBusy(false);
+			setData(next);
+			setPendingSpawn(undefined);
+			setPendingModule(undefined);
+			setRestartOffer(moduleChanged);
+			// Advisory only: never hold the page Save on the sessions lookup.
+			setSessionNote(null);
+			if (spawnChanged) void describeRunningSessions(previousVersion).then(setSessionNote);
+		} catch (e) {
+			setError(e instanceof Error ? e.message : String(e));
+			throw e;
+		}
+	}, [data, moduleChanged, moduleKey, rowByKey, spawnChanged, spawnKey]);
+
+	/**
+	 * A list response is applied only when no Save landed since it was
+	 * requested; otherwise re-read until the snapshot is newer than every Save.
+	 */
+	const latestState = useCallback(async (seq: number, snapshot: PiInstallsResponse): Promise<PiInstallsResponse> => {
+		let next = snapshot;
+		let at = seq;
+		while (at !== saveSeq.current) {
+			at = saveSeq.current;
+			next = await fetchPiInstalls();
+		}
+		return next;
+	}, []);
+
+	const reset = useCallback(() => {
+		draftGen.current += 1;
+		setPendingSpawn(undefined);
+		setPendingModule(undefined);
+	}, []);
+
+	useSettingsDraftSource({ id: "pi-runtime", page: "pi", isDirty, commit, reset });
+
+	const pick = (row: PickerRow) => {
+		// One pick sets BOTH lanes — splitting is only possible under Advanced.
+		// A user edit supersedes any Add/Remove still in flight.
+		draftGen.current += 1;
+		setPendingSpawn(row.key);
+		setPendingModule(row.key);
+	};
+
+	const onAdd = async () => {
+		setAddBusy(true);
+		const gen = draftGen.current;
+		const seq = saveSeq.current;
+		try {
+			const res = await addPiInstall(addPath);
+			setData(await latestState(seq, res.state));
+			const { added } = res;
+			// The bundled install IS Built-in; any other key must be a visible, selectable row.
+			const rows = resolvePickerState(res.state).rows;
+			const stageKey =
+				added.key === "bare-import" && !rows.some((r) => r.key === added.key)
+					? BUILTIN_KEY
+					: rows.some((r) => r.key === added.key && r.selectable)
+						? added.key
+						: null;
+			if (added.tooOld) {
+				setAddHint({
+					tone: "warn",
+					text: i18nT("piRuntime.addTooOld", { version: added.version ?? "" }, `pi ${added.version} is too old`),
+				});
+			} else {
+				setAddHint({ tone: "ok", text: versionTitle(added.version) });
+				// A usable new install becomes the pending pick (Save commits it).
+				if (stageKey && gen === draftGen.current) {
+					// Staging is an edit too: an older Remove must not overwrite it.
+					draftGen.current += 1;
+					setPendingSpawn(stageKey);
+					setPendingModule(stageKey);
+				}
 			}
-		},
-		[data],
-	);
+		} catch (e) {
+			setAddHint({ tone: "warn", text: e instanceof Error ? e.message : String(e) });
+		} finally {
+			setAddBusy(false);
+		}
+	};
 
-	const onApply = useCallback(() => {
-		if (!data) return;
-		const importChanged = currentModule !== (data.module.pinned ? data.module.path : null);
-		// Restate the resulting mismatch BEFORE the write. When both lanes
-		// agree the confirmation must not claim one.
-		const message = pendingDiverges
-			? i18nT(
-					"piRuntime.confirmMismatch",
-					undefined,
-					"This will leave sessions and the server on DIFFERENT pi installs. Apply anyway?",
-				)
-			: i18nT(
-					"piRuntime.confirmApply",
-					undefined,
-					"Apply this pi runtime selection?",
-				);
-		if (!window.confirm(message)) return;
-		void apply(currentSpawn, currentModule, importChanged);
-	}, [apply, currentModule, currentSpawn, data, pendingDiverges]);
+	const onRemove = async (row: PickerRow) => {
+		if (!row.id) return;
+		const gen = draftGen.current;
+		const seq = saveSeq.current;
+		try {
+			const next = await removePiInstall(row.id);
+			setData(await latestState(seq, next));
+			// A removed EFFECTIVE selection falls back to Built-in (Save commits it);
+			// a different pending pick survives.
+			if (gen !== draftGen.current) return;
+			if (spawnKey === row.key) setPendingSpawn(BUILTIN_KEY);
+			if (moduleKey === row.key) setPendingModule(BUILTIN_KEY);
+		} catch (e) {
+			setError(e instanceof Error ? e.message : String(e));
+		}
+	};
 
-	const dirty =
-		data !== null && (pendingSpawn !== undefined || pendingModule !== undefined);
+	const pendingSplit = spawnKey !== moduleKey;
+	const floor = data?.floor ?? "";
+	const selectableRows = state?.rows.filter((r) => r.selectable) ?? [];
 
 	return (
 		<div data-testid="pi-runtime-section">
-			<h2 className="text-sm font-semibold text-[var(--text-primary)] mb-3 pb-1 border-b border-[var(--border-secondary)]">
-				{i18nT("piRuntime.title", undefined, "Pi runtime")}
-			</h2>
-
-			{loading && (
+			{loading && !data && (
 				<div className="text-xs text-[var(--text-secondary)]">
 					{i18nT("piRuntime.loading", undefined, "Loading pi installs…")}
 				</div>
@@ -196,162 +225,158 @@ export function PiRuntimeSection() {
 			{error && (
 				// X13: the section degrades to an error state; the rest of
 				// Settings keeps rendering because this is a leaf component.
-				<div
-					data-testid="pi-runtime-error"
-					className="text-xs text-[var(--status-error)] flex items-center gap-1 py-2"
-				>
+				<div data-testid="pi-runtime-error" className="text-xs text-[var(--status-error)] flex items-center gap-1 py-2">
 					<Icon path={mdiAlert} size={0.6} />
-					{i18nT(
-						"piRuntime.loadFailed",
-						undefined,
-						"Could not load pi installs.",
-					)}{" "}
-					{error}
-					<button
-						type="button"
-						onClick={() => void reload()}
-						className="ml-2 px-2 py-0.5 border border-[var(--border-secondary)] rounded hover:bg-[var(--bg-hover)]"
-					>
-						<Icon path={mdiRefresh} size={0.6} />
-					</button>
+					{!data && i18nT("piRuntime.loadFailed", undefined, "Could not load pi installs.")} {error}
+					{!data && (
+						<button type="button" onClick={() => void reload()} className={`ml-2 ${BTN}`} aria-label={i18nT("common.retry", undefined, "Retry")}>
+							<Icon path={mdiRefresh} size={0.6} />
+						</button>
+					)}
 				</div>
 			)}
 
-			{data && !loading && (
-				<div className="space-y-3">
-					{/* Two consumer lanes. Blue = spawn, purple = import — the same
-					    encoding the matrix columns use. */}
-					<div className="flex flex-col sm:flex-row gap-2">
-						<ConsumerLane
-							testId="pi-lane-spawn"
-							accent="var(--accent-blue, #3b82f6)"
-							title={i18nT("piRuntime.laneSpawn", undefined, "New sessions")}
-							version={data.spawn.version}
-							path={data.spawn.path}
-							pinned={data.spawn.pinned}
-						/>
-						<ConsumerLane
-							testId="pi-lane-import"
-							accent="var(--accent-purple, #a855f7)"
-							title={i18nT("piRuntime.laneImport", undefined, "Server imports")}
-							version={data.module.version}
-							path={data.module.path}
-							pinned={data.module.pinned}
-						/>
+			{state && (
+				<div className="flex flex-col gap-3">
+					<div role="radiogroup" aria-label={i18nT("piRuntime.listLabel", undefined, "Pi installs")} className="flex flex-col gap-1" data-testid="pi-install-list">
+						{state.rows.map((row) => {
+							const on = spawnKey === row.key;
+							return (
+								<div
+									key={row.key}
+									data-testid={`pi-row-${row.key}`}
+									data-selected={on}
+									className={`flex items-center gap-3 rounded-md px-2 ${on ? "bg-[var(--bg-tertiary)]" : ""} ${row.selectable ? "" : "opacity-60"}`}
+								>
+									<input
+										type="radio"
+										name="pi-runtime"
+										data-testid={`pi-row-${row.key}-radio`}
+										aria-label={`${versionTitle(row.version)} · ${rowMeta(row, floor)}`}
+										checked={on}
+										disabled={!row.selectable}
+										onChange={() => pick(row)}
+										className="size-4 shrink-0 accent-[var(--accent-primary)]"
+									/>
+									<div className="min-w-0 flex-1">
+										<ItemRow
+											title={versionTitle(row.version)}
+											meta={rowMeta(row, floor)}
+											status={
+												row.kind === "builtin" ? (
+													<span className="rounded-full border border-[var(--border-secondary)] px-1.5 text-[11px] text-[var(--text-secondary)]">
+														{i18nT("piRuntime.default", undefined, "Default")}
+													</span>
+												) : undefined
+											}
+											menu={row.removable ? [{ label: i18nT("common.remove", undefined, "Remove"), danger: true, onSelect: () => void onRemove(row) }] : undefined}
+										/>
+									</div>
+								</div>
+							);
+						})}
 					</div>
 
-					{launchSource === "electron" &&
-						spawnRow !== "bare-import" &&
-						spawnRow !== AUTO_KEY && (
-							// Pointing outside the immutable Electron bundle is PERMITTED
-							// but warned: the bundle remains the default and `Automatic`
-							// still resolves to it.
-							<div
-								data-testid="pi-electron-bundle-warning"
-								className="text-xs text-[var(--status-warning)] flex items-start gap-1 border border-[var(--border-secondary)] rounded p-2"
-							>
-								<Icon path={mdiAlert} size={0.6} />
-								<span>
-									{i18nT(
-										"piRuntime.outsideBundle",
-										undefined,
-										"This install is outside the app bundle. The bundled pi is the tested one; selecting another is permitted but unsupported.",
-									)}
-								</span>
+					{adding ? (
+						<div className="flex flex-col gap-1">
+							<div className="flex gap-2">
+								<input
+									data-testid="pi-add-path"
+									value={addPath}
+									onChange={(e) => {
+										setAddPath(e.target.value);
+										setAddHint(null);
+									}}
+									onKeyDown={(e) => {
+										if (e.key === "Enter" && addPath.trim()) void onAdd();
+									}}
+									placeholder={i18nT("piRuntime.addPlaceholder", undefined, "Folder, cli.js, index.js or the pi program")}
+									aria-label={i18nT("piRuntime.addLabel", undefined, "Path to a pi install")}
+									aria-invalid={addHint?.tone === "warn"}
+									className={`${CONTROL} min-w-0 flex-1 font-mono`}
+								/>
+								<button type="button" className={BTN} data-testid="pi-add-browse" onClick={() => setBrowsing(true)}>
+									{i18nT("piRuntime.browse", undefined, "Browse")}
+								</button>
+								<button type="button" className={BTN} data-testid="pi-add-submit" disabled={!addPath.trim() || addBusy} onClick={() => void onAdd()}>
+									{i18nT("piRuntime.add", undefined, "Add")}
+								</button>
 							</div>
-						)}
-
-					{data.consumerDiverged && (
-						<div
-							data-testid="pi-divergence-banner"
-							className="text-xs text-[var(--status-warning)] flex items-start gap-1 border border-[var(--border-secondary)] rounded p-2"
-						>
-							<Icon path={mdiAlert} size={0.6} />
-							<span>{data.divergenceMessage}</span>
+							{addHint && (
+								<div
+									role="status"
+									data-testid="pi-add-hint"
+									className={`text-[12px] ${addHint.tone === "ok" ? "text-[var(--severity-success-fg)]" : "text-[var(--severity-warning-fg)]"}`}
+								>
+									{addHint.text}
+								</div>
+							)}
+						</div>
+					) : (
+						<div>
+							<button type="button" className={BTN} data-testid="pi-add-open" onClick={() => setAdding(true)}>
+								{i18nT("piRuntime.addOpen", undefined, "Add a pi…")}
+							</button>
 						</div>
 					)}
 
-					<label className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
-						<input
-							type="checkbox"
-							data-testid="pi-keep-in-sync"
-							checked={linked}
-							onChange={(e) => setLinkedOverride(e.target.checked)}
-						/>
-						{i18nT("piRuntime.keepInSync", undefined, "Keep both in sync")}
-					</label>
+					{launchSource === "electron" && spawnKey !== BUILTIN_KEY && spawnKey !== "bare-import" && (
+						// Permitted but warned: the bundle stays the default and Built-in returns to it.
+						<p data-testid="pi-electron-bundle-warning" className="text-[12px] text-[var(--severity-warning-fg)]">
+							{i18nT(
+								"piRuntime.outsideBundle",
+								undefined,
+								"This install is outside the app bundle. The bundled pi is the tested one; selecting another is permitted but unsupported.",
+							)}
+						</p>
+					)}
 
-					{/* Candidate matrix. Below 680px each row collapses to
-					    full-width metadata above two labelled cells. */}
-					<div className="space-y-1" data-testid="pi-candidate-matrix">
-						<CandidateRow
-							entry={null}
-							testId="pi-row-automatic"
-							label={i18nT("piRuntime.automatic", undefined, "Automatic")}
-							detail={`${versionLabel(data.spawn.version)} · ${
-								data.spawn.path ??
-								i18nT("piRuntime.unresolved", undefined, "unresolved")
-							}`}
-							spawnSelected={spawnRow === AUTO_KEY}
-							moduleSelected={moduleRow === AUTO_KEY}
-							disabledReason={null}
-							onSelect={select}
-						/>
-						{data.installs
-							.filter((i) => i.pkgDir !== null || i.spawnEntry !== null)
-							.map((entry) => (
-								<CandidateRow
-									key={entry.key}
-									entry={entry}
-									testId={`pi-row-${entry.key}`}
-									label={entry.label}
-									detail={`${versionLabel(entry.version)} · ${
-										entry.pkgDir ?? entry.spawnEntry ?? ""
-									}`}
-									spawnSelected={spawnRow === entry.key}
-									moduleSelected={moduleRow === entry.key}
-									disabledReason={
-										entry.readOnly
-											? i18nT(
-													"piRuntime.readOnlyRow",
-													undefined,
-													"Read-only: shows what the chain currently resolves to.",
-												)
-											: entry.meetsFloor
-												? null
-												: i18nT(
-														"piRuntime.belowFloor",
-														{ minimum: data.floor },
-														`Below the minimum supported pi version ${data.floor}.`,
-													)
-									}
-									floorUnknown={entry.floorUnknown && entry.version === null}
-									onSelect={select}
-								/>
-							))}
-					</div>
-
-					{/* Apply semantics are ASYMMETRIC and the UI says so (D8). */}
-					<p className="text-[11px] text-[var(--text-tertiary)]">
-						{i18nT(
-							"piRuntime.applyNote",
-							undefined,
-							"A session-runtime change affects newly started sessions only. An import change needs a server restart.",
+					{/* key: re-mount so a saved split re-opens Advanced after reload. */}
+					<Advanced key={state.split ? "split" : "linked"} open={state.split} label={i18nT("common.advanced", undefined, "Advanced")}>
+						<label className="flex flex-col gap-1 text-[12px] text-[var(--text-secondary)]">
+							{i18nT("piRuntime.importLane", undefined, "Server imports use")}
+							<select
+								data-testid="pi-module-select"
+								value={moduleKey}
+								onChange={(e) => {
+									draftGen.current += 1;
+									setPendingModule(e.target.value);
+								}}
+								className={CONTROL}
+							>
+								{[...new Set([moduleKey, ...selectableRows.map((r) => r.key)])].map((k) => {
+									const r = rowByKey(k);
+									return r ? (
+										<option key={k} value={k} disabled={!r.selectable}>
+											{`${versionTitle(r.version)} · ${rowMeta(r, floor)}`}
+										</option>
+									) : null;
+								})}
+							</select>
+						</label>
+						{(pendingSplit || data?.consumerDiverged) && (
+							<p data-testid="pi-divergence-banner" role="status" className="text-[12px] text-[var(--severity-warning-fg)]">
+								{!isDirty && state.differenceMessage
+									? state.differenceMessage
+									: i18nT(
+											"piRuntime.lanesDiffer",
+											undefined,
+											"New sessions and server imports use different pi installs.",
+										)}
+							</p>
 						)}
-					</p>
-					<p className="text-[11px] text-[var(--text-tertiary)]">
-						{i18nT(
-							"piRuntime.wslNote",
-							undefined,
-							"WSL sessions resolve pi inside WSL and are not covered by this selection.",
-						)}
-					</p>
+						<p className="text-[11px] text-[var(--text-tertiary)]">
+							{i18nT(
+								"piRuntime.applyNote",
+								undefined,
+								"A session-runtime change affects newly started sessions only. An import change needs a server restart.",
+							)}{" "}
+							{i18nT("piRuntime.wslNote", undefined, "WSL sessions resolve pi inside WSL and are not covered by this selection.")}
+						</p>
+					</Advanced>
 
 					{sessionNote && (
-						<p
-							data-testid="pi-running-sessions"
-							className="text-[11px] text-[var(--text-secondary)]"
-						>
+						<p data-testid="pi-running-sessions" className="text-[11px] text-[var(--text-secondary)]">
 							{sessionNote}
 						</p>
 					)}
@@ -364,249 +389,27 @@ export function PiRuntimeSection() {
 								void fetch(`${getApiBase()}/api/restart`, { method: "POST" });
 								setRestartOffer(false);
 							}}
-							className="px-2 py-1 text-xs border border-[var(--border-secondary)] rounded hover:bg-[var(--bg-hover)]"
+							className={`${BTN} self-start`}
 						>
-							{i18nT(
-								"piRuntime.restartServer",
-								undefined,
-								"Restart the server to load the new pi",
-							)}
+							{i18nT("piRuntime.restartServer", undefined, "Restart the server to load the new pi")}
 						</button>
 					)}
-
-					<div className="flex items-center gap-2">
-						<button
-							type="button"
-							data-testid="pi-apply"
-							disabled={!dirty || busy}
-							onClick={onApply}
-							className="px-2 py-1 text-xs border border-[var(--border-secondary)] rounded hover:bg-[var(--bg-hover)] disabled:opacity-50"
-						>
-							{i18nT("common.apply", undefined, "Apply")}
-						</button>
-						<button
-							type="button"
-							onClick={() => void reload()}
-							disabled={busy}
-							className="px-2 py-1 text-xs border border-[var(--border-secondary)] rounded hover:bg-[var(--bg-hover)] disabled:opacity-50 flex items-center gap-1"
-						>
-							<Icon path={mdiRefresh} size={0.6} />
-							{i18nT("common.rescan", undefined, "Rescan")}
-						</button>
-					</div>
-
-					{/* Advanced: raw paths, routed through the SAME validated write. */}
-					<div>
-						<button
-							type="button"
-							data-testid="pi-advanced-toggle"
-							onClick={() => setAdvancedOpen((v) => !v)}
-							className="text-xs text-[var(--text-secondary)] flex items-center gap-1"
-						>
-							<Icon
-								path={advancedOpen ? mdiChevronDown : mdiChevronRight}
-								size={0.6}
-							/>
-							{i18nT("common.advanced", undefined, "Advanced")}
-						</button>
-						{advancedOpen && (
-							<div className="mt-2 space-y-2">
-								<p className="text-[11px] text-[var(--text-tertiary)]">
-									{i18nT(
-										"piRuntime.advancedNote",
-										undefined,
-										"Custom paths are written to ~/.pi/dashboard/tool-overrides.json — the same file the Tools section edits.",
-									)}
-								</p>
-								<CustomPathInput
-									testId="pi-custom-spawn"
-									label={i18nT(
-										"piRuntime.customSpawn",
-										undefined,
-										"Custom start entry (pi)",
-									)}
-									value={spawnCustom}
-									onChange={setSpawnCustom}
-									onSubmit={() =>
-										void apply(spawnCustom.trim() || null, currentModule, false)
-									}
-								/>
-								<CustomPathInput
-									testId="pi-custom-module"
-									label={i18nT(
-										"piRuntime.customImport",
-										undefined,
-										"Custom import entry (pi-coding-agent)",
-									)}
-									value={moduleCustom}
-									onChange={setModuleCustom}
-									onSubmit={() =>
-										void apply(currentSpawn, moduleCustom.trim() || null, true)
-									}
-								/>
-							</div>
-						)}
-					</div>
 				</div>
 			)}
-		</div>
-	);
-}
 
-function ConsumerLane(props: {
-	testId: string;
-	accent: string;
-	title: string;
-	version: string | null;
-	path: string | null;
-	pinned: boolean;
-}) {
-	return (
-		<div
-			data-testid={props.testId}
-			className="flex-1 border rounded p-2 min-w-0"
-			style={{ borderColor: props.accent }}
-		>
-			<div className="text-xs font-medium text-[var(--text-primary)]">
-				{props.title}
-			</div>
-			<div className="text-xs text-[var(--text-secondary)]">
-				pi {versionLabel(props.version)}
-				{props.pinned
-					? ` · ${i18nT("piRuntime.pinned", undefined, "pinned")}`
-					: ` · ${i18nT("piRuntime.automatic", undefined, "Automatic")}`}
-			</div>
-			<div className="text-[11px] font-mono text-[var(--text-tertiary)] truncate">
-				{props.path ?? i18nT("piRuntime.unresolved", undefined, "unresolved")}
-			</div>
-		</div>
-	);
-}
-
-function CandidateRow(props: {
-	entry: PiInstallEntry | null;
-	testId: string;
-	label: string;
-	detail: string;
-	spawnSelected: boolean;
-	moduleSelected: boolean;
-	disabledReason: string | null;
-	floorUnknown?: boolean;
-	onSelect(entry: PiInstallEntry | null, column: "spawn" | "module"): void;
-}) {
-	const disabled = props.disabledReason !== null;
-	return (
-		<div
-			data-testid={props.testId}
-			// Below 680px: metadata full-width above two labelled cells.
-			className="flex flex-col min-[680px]:flex-row min-[680px]:items-center gap-2 border border-[var(--border-secondary)] rounded p-2"
-			title={props.disabledReason ?? undefined}
-		>
-			<div className="flex-1 min-w-0">
-				<div className="text-xs text-[var(--text-primary)]">{props.label}</div>
-				<div className="text-[11px] font-mono text-[var(--text-tertiary)] truncate">
-					{props.detail}
-				</div>
-				{props.floorUnknown && (
-					<div
-						data-testid={`${props.testId}-unknown-version`}
-						className="text-[11px] text-[var(--status-warning)]"
-					>
-						{i18nT(
-							"piRuntime.unknownVersionWarning",
-							undefined,
-							"version unknown — not floor-checked",
-						)}
-					</div>
-				)}
-				{disabled && (
-					<div
-						data-testid={`${props.testId}-disabled-reason`}
-						className="text-[11px] text-[var(--status-warning)]"
-					>
-						{props.disabledReason}
-					</div>
-				)}
-			</div>
-			<div className="flex gap-2">
-				<SelectCell
-					testId={`${props.testId}-spawn`}
-					label={i18nT("piRuntime.colSpawn", undefined, "New sessions")}
-					accent="var(--accent-blue, #3b82f6)"
-					checked={props.spawnSelected}
-					disabled={disabled}
-					onSelect={() => props.onSelect(props.entry, "spawn")}
+			{browsing && (
+				<PathPickerDialog
+					open
+					mode="directory"
+					title={i18nT("piRuntime.browseTitle", undefined, "Choose a pi folder")}
+					onCancel={() => setBrowsing(false)}
+					onSelect={(p) => {
+						setAddPath(p);
+						setAddHint(null);
+						setBrowsing(false);
+					}}
 				/>
-				<SelectCell
-					testId={`${props.testId}-import`}
-					label={i18nT("piRuntime.colImport", undefined, "Import")}
-					accent="var(--accent-purple, #a855f7)"
-					checked={props.moduleSelected}
-					disabled={disabled}
-					onSelect={() => props.onSelect(props.entry, "module")}
-				/>
-			</div>
-		</div>
-	);
-}
-
-function SelectCell(props: {
-	testId: string;
-	label: string;
-	accent: string;
-	checked: boolean;
-	disabled: boolean;
-	onSelect(): void;
-}) {
-	return (
-		// min-h/min-w 44px: touch hit area at the 375px breakpoint.
-		<button
-			type="button"
-			data-testid={props.testId}
-			aria-pressed={props.checked}
-			disabled={props.disabled}
-			onClick={props.onSelect}
-			className="flex items-center justify-center gap-1 text-[11px] rounded border px-2 disabled:opacity-40 disabled:cursor-not-allowed"
-			style={{
-				minHeight: 44,
-				minWidth: 44,
-				borderColor: props.checked ? props.accent : "var(--border-secondary)",
-				color: props.checked ? props.accent : "var(--text-secondary)",
-			}}
-		>
-			{props.checked ? "●" : "○"} {props.label}
-		</button>
-	);
-}
-
-function CustomPathInput(props: {
-	testId: string;
-	label: string;
-	value: string;
-	onChange(v: string): void;
-	onSubmit(): void;
-}) {
-	return (
-		<div className="flex flex-col gap-1">
-			<span className="text-[11px] text-[var(--text-secondary)]">
-				{props.label}
-			</span>
-			<div className="flex gap-1">
-				<input
-					data-testid={props.testId}
-					value={props.value}
-					onChange={(e) => props.onChange(e.target.value)}
-					className="flex-1 px-2 py-1 text-xs bg-[var(--bg-input)] border border-[var(--border-secondary)] rounded font-mono"
-				/>
-				<button
-					type="button"
-					data-testid={`${props.testId}-save`}
-					onClick={props.onSubmit}
-					className="px-2 py-1 text-xs border border-[var(--border-secondary)] rounded hover:bg-[var(--bg-hover)]"
-				>
-					{i18nT("common.save", undefined, "Save")}
-				</button>
-			</div>
+			)}
 		</div>
 	);
 }
@@ -616,9 +419,7 @@ function CustomPathInput(props: {
  * `piVersion` was never recorded are reported separately rather than folded
  * into the count — an unknown runtime is not evidence of the old one.
  */
-async function describeRunningSessions(
-	previousVersion: string | null,
-): Promise<string | null> {
+async function describeRunningSessions(previousVersion: string | null): Promise<string | null> {
 	try {
 		const res = await fetch(`${getApiBase()}/api/sessions`);
 		if (!res.ok) return null;
@@ -626,9 +427,7 @@ async function describeRunningSessions(
 			data?: { sessions?: Array<{ piVersion?: string; status?: string }> };
 		};
 		const sessions = json.data?.sessions ?? [];
-		const onPrevious = previousVersion
-			? sessions.filter((s) => s.piVersion === previousVersion).length
-			: 0;
+		const onPrevious = previousVersion ? sessions.filter((s) => s.piVersion === previousVersion).length : 0;
 		const unknown = sessions.filter((s) => !s.piVersion).length;
 		if (onPrevious === 0 && unknown === 0) return null;
 		const parts: string[] = [];
