@@ -224,6 +224,7 @@ async function checkViewport(
 
     await page.goto(pathToFileURL(htmlPath).href);
     await page.waitForFunction(() => window.__deck3d !== undefined, undefined, { timeout: 30_000 });
+    await parkFrameLoop(page);
     const ids = await page.evaluate(() => window.__DECK.slides.map((s) => s.id));
     current = ids[0] ?? "";
     const indices = opts.slides ?? ids.map((_, i) => i + 1);
@@ -244,6 +245,20 @@ async function checkViewport(
     await page.close();
   }
   return { viewport: `${viewport.w}x${viewport.h}`, findings };
+}
+
+/**
+ * Stop the viewer's free-running rAF loop. Every pose `check` measures is drawn
+ * explicitly (`gotoSlide` renders; `setTime` → `poseAt` cancels any transition
+ * and renders), so the loop only re-draws the same frozen frame. On a GPU-less
+ * host (software GL, e.g. a Linux CI runner) each of those frames costs
+ * hundreds of ms and every `page.evaluate` queues behind one — a 7-slide deck
+ * then blew the 120 s viewport timeout. The page is check-owned and discarded.
+ */
+export async function parkFrameLoop(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    window.requestAnimationFrame = () => 0;
+  });
 }
 
 /**
