@@ -70,7 +70,7 @@ Caveat: descriptors do NOT sandbox plugin's own process. pi extension runs with 
 | `session-card-action-bar` | 1 | goal | no action-bar decorator kind |
 | `session-card-flows` | 1 | flows | no subcard decorator kind |
 | `command-route` | 1 | cost-estimator | routed view |
-| `automation-action-editor` | 1 | flows | custom editor component |
+| `plugin:automation:action-editor` | 1 | flows | custom editor component |
 | `session-card-memory`, `workspace-action-bar`, `content-inline-footer`, `anchored-popover` | 0 | — | unused, still react-only |
 
 ## Covered by descriptors

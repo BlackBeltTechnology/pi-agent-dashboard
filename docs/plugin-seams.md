@@ -609,6 +609,44 @@ Plugin owns shape of its custom entry body → exports `customEntryProjectors: C
 - From `details` keep only typed scalars: `subagentType`,`description`,`modelName`,`tokens` (strings ≤ 256 chars); `turnCount`,`durationMs` (finite numbers). Drop rest (timeline). Wrong-typed values omitted. See change: add-designed-subagent-cards.
 - Added host API 2.9.0. See change: externalize-flows-and-subagents (D14).
 
+### Plugin-scoped slots, service-prefix emits, background-run marker (host API 3.0.0)
+
+Host API 3.0.0 = MAJOR. See change: decouple-automation-plugin-core-hooks.
+
+- Core slot `automation-action-editor` removed. Recorded name in `host-api-surface.json`.
+- Plugins with `hostApi: ^2.x` refused.
+- Bundled `flows`, `kb`, `subagents`, `skill-search-settings` plugins declare `^3.0.0`.
+
+**Plugin-scoped slot ids** — form `plugin:<owner>:<slot>`. Both segments `[a-z][a-z0-9-]*`.
+
+- Types: `packages/shared/src/dashboard-plugin/slot-types.ts`.
+  - `CoreSlotId`, `PluginSlotId`, `SlotId = CoreSlotId | PluginSlotId`, `isPluginSlotId`.
+  - `SLOT_DEFINITIONS` covers core ids only.
+  - `SlotProps<PluginSlotId>` = `{ pluginContext } & Record<string, unknown>`.
+- Owner plugin defines own props contract.
+- Core mounts no consumer. Owner renders claims.
+- Manifest validator (`packages/dashboard-plugin-runtime/src/manifest-validator.ts`) accepts any well-formed scoped id.
+- Example: `plugin:automation:action-editor`. Claims carry `config.actionId`. Consumer: `AutomationActionEditorSlot` in `packages/dashboard-plugin-runtime/src/slot-consumers.tsx`.
+
+**Service-prefix emits** — manifest field `consumesServicePrefix`.
+
+- Type: string. Dotted namespace ending `.`. ≤128 chars.
+- Plugin declaring it gets whole manifest `emits` of loaded providers of accepted `<prefix><provider>[.…]` service entries.
+- Subset rule unchanged: some action contribution with `buildEvent` fn + non-empty `emits` ⊆ provider manifest `emits`. Key source segment must equal recorded provider.
+- Automation declares `"automation.action."`.
+- Server seam: `computeEmitAllowlist(pluginId, { manifestEmits, servicePrefix, serviceEntries })` in `packages/server/src/plugin-event-seam.ts`. Wired in `packages/server/src/server.ts`.
+- No plugin id hardcoded in core.
+
+**Background-run marker** — session field `backgroundRun?: { visibility?: "hidden" | "shown" }` on `DashboardSession` and `SessionMeta`.
+
+- Spawning plugin files it in its `pluginRef`.
+- `filterSessions` (`packages/client/src/lib/session/session-grouping.ts`) hides session when `backgroundRun` set and visibility ≠ `"shown"`, unless show-hidden.
+- `kind` now plain `string`. Plugin-defined. Opaque to core.
+- Legacy `.meta.json` (`kind` + `automationRun.visibility`, no `backgroundRun`) normalised in `sessionFromMeta` (`packages/server/src/session/session-scanner.ts`). No migration.
+- Rollback = revert. Old files still readable.
+
+**Boundary allowlist** — `scripts/plugin-boundary-allowlist.json`: 8 automation `fix` rows removed.
+
 ### `tool-renderer` claim fields
 
 Replace hard-coded per-tool logic in `ToolCallStep.tsx`.
