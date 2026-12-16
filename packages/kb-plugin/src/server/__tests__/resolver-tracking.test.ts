@@ -173,6 +173,7 @@ describe("E15 a settled resolver frees the folder, drops the summary and reindex
         if (name === "roles.bindings") return { resolve: () => ({ provider: "anthropic", id: "claude-haiku-5-5" }) };
         return undefined;
       },
+      provide: () => {},
       sessionManager: { listAll: () => [], listActive: () => [], getSession: () => undefined, isConnected: () => false },
       registerBrowserHandler: () => {},
       onSessionResolved: (h: (typeof resolved)[number]) => (resolved.push(h), () => {}),

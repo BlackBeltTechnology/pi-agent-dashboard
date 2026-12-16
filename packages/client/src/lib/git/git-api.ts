@@ -241,12 +241,16 @@ export interface WorktreeInitHook {
     | { type: "agent"; prompt: string; model?: string; settings?: unknown };
 }
 
+/** Setup-checklist ids core owns; plugins may contribute further ids (never `required`). */
+type CoreSetupArtifactId = "settings" | "agents" | "prompts" | "openspec";
+
 /**
- * One entry of the per-artifact setup checklist. Reported for a fixed five-entry
- * set; exactly one (`settings`) is `required`. See change: add-folder-action-banner.
+ * One entry of the per-artifact setup checklist. Core's fixed four plus any plugin-contributed
+ * project config files; exactly one (`settings`) is `required`. See changes: add-folder-action-banner,
+ * decouple-kb-plugin-core-hooks.
  */
 export interface SetupArtifact {
-  id: "settings" | "agents" | "prompts" | "openspec" | "kb";
+  id: CoreSetupArtifactId | (string & {});
   present: boolean;
   required: boolean;
 }

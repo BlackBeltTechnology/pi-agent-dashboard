@@ -36,3 +36,5 @@ Files in this directory. One row per source file. See change: add-kb-folder-slot
 | `__tests__/stats-resolver.test.ts` | `/stats` `staleCount` convergence E26, stale-while-revalidate E27, `resolver` E28. See change: redesign-kb-folder-page-and-stale-resolver. |
 | `__tests__/triage-worker.test.ts` | Real triage worker: health p95 P1, 504 + no leaked git P2, single-flight P3, failure backoff P4, failing count X10. See change: redesign-kb-folder-page-and-stale-resolver. |
 | `__tests__/triage-worker.budget.test.ts` | Budget lane (nightly): `/api/health` p95 < 250 ms during 200-row count over slow git (P1); never-returning git answers 504 < 10.5 s (P2). Blocking sibling keeps counts, >= 9 s, terminate, no leaked child. See change: redesign-kb-folder-page-and-stale-resolver. |
+| `core-hooks.ts` | `provideCoreHooks(provide)`: contributes `project.configFile.kb` (`knowledge_base.json`) and read-only `access.trustEntries.kbTrust` (`listTrustedSources`). Called first in `registerPlugin`. See change: decouple-kb-plugin-core-hooks. |
+| `__tests__/core-hooks.test.ts` | The two contributions. See change: decouple-kb-plugin-core-hooks. |

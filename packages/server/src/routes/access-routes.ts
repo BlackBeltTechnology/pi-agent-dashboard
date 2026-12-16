@@ -54,6 +54,7 @@ import { revokeTrust as revokeWorktreeTrust } from "../git-worktree/worktree-ini
 import type { PreferencesStore } from "../persistence/preferences-store.js";
 import { AGENT_DIR } from "../pi/pi-resource-activation.js";
 import { persistTrustDecision } from "../pi/resource-toggle-trust.js";
+import { pluginTrustEntries, type ServiceEntriesFn } from "../plugin-core-hooks.js";
 import type { NetworkGuard } from "./route-deps.js";
 
 /** pi's own project-trust store file. Read in place; never rewritten here. */
@@ -83,37 +84,6 @@ function readProjectTrustSubjects(): string[] {
 }
 
 /**
- * KB source-trust entries, read IN PLACE from `kb-source-trust.json`.
- *
- * Read-only on purpose: the dashboard server has no dependency on the kb
- * package, so the WRITE (revoke) is owned by the kb-plugin, which already
- * imports kb's own module — the store is revoked through its owner rather than
- * rewritten behind its back (design D6).
- */
-function readKbTrustEntries(): Array<{ hash: string; subject: string | null }> {
-  try {
-    const p = path.join(path.dirname(projectTrustPath()), "..", "dashboard", "kb-source-trust.json");
-    const parsed = JSON.parse(fs.readFileSync(p, "utf8"));
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return [];
-    return Object.entries(parsed as Record<string, unknown>)
-      .filter(([, v]) => v === true || (typeof v === "object" && v !== null))
-      .map(([hash, v]) => ({
-        hash,
-        // A legacy entry is the bare literal `true` and has no displayable
-        // subject — the tab renders its opaque hash (task 7.6).
-        subject:
-          v === true
-            ? null
-            : typeof (v as { subject?: unknown }).subject === "string"
-              ? ((v as { subject: string }).subject)
-              : null,
-      }));
-  } catch {
-    return [];
-  }
-}
-
-/**
  * Subjects of the persisted worktree-init trust store. Keys are
  * `repoRoot\0hash`, so only the repo root is displayable — the hash is an
  * opaque hook fingerprint, not a subject.
@@ -134,6 +104,18 @@ function readWorktreeTrustSubjects(): string[] {
   }
 }
 
+/** Fields of the grants snapshot core owns; a plugin-contributed trust list can never shadow one. */
+const CORE_GRANT_FIELDS: ReadonlySet<string> = new Set([
+  "pathGrants",
+  "worktreeTrust",
+  "projectTrust",
+  "trustedNetworks",
+  "bypassHosts",
+  "corsOrigins",
+  "pinnedDirectories",
+  "previewEgress",
+]);
+
 export function registerAccessRoutes(
   fastify: FastifyInstance,
   deps: {
@@ -147,6 +129,12 @@ export function registerAccessRoutes(
      * freshly created request to the operator sockets (the route itself never does).
      */
     provisioning?: { registry: ProvisioningRegistry; announce(request: ProvisionRequestView): void };
+    /**
+     * Host service registry `entries`. Plugins contribute READ-ONLY trust rows (`access.trustEntries.<field>`)
+     * that join the grants snapshot under `<field>`; the plugin keeps its own revoke route. Absent → none.
+     * See change: decouple-kb-plugin-core-hooks.
+     */
+    pluginServiceEntries?: ServiceEntriesFn;
   },
 ): void {
   const { networkGuard, preferencesStore, writeConfigPartial } = deps;
@@ -175,7 +163,6 @@ export function registerAccessRoutes(
           ...(g.mode === "write" ? { mode: "write" as const } : {}),
         })),
         worktreeTrust: readWorktreeTrustSubjects(),
-        kbTrust: readKbTrustEntries(),
         projectTrust: readProjectTrustSubjects(),
         trustedNetworks: config.trustedNetworks ?? [],
         bypassHosts: config.auth?.bypassHosts ?? [],
@@ -183,6 +170,8 @@ export function registerAccessRoutes(
         pinnedDirectories: preferencesStore.getPinnedDirectories(),
         // Project egress grants for restricted previews: one row per (project, origin). Read-only here.
         previewEgress: listPreviewEgressRows().map((r) => ({ store: "preview-egress" as const, ...r })),
+        // Plugin-contributed read-only trust rows (e.g. a plugin's source-trust store), one list per field.
+        ...pluginTrustEntries(deps.pluginServiceEntries, CORE_GRANT_FIELDS),
       },
     } satisfies ApiResponse;
   });

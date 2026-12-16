@@ -17,7 +17,6 @@ export const CARD_SECTION_IDS = [
   "openspec",
   "git",
   "process",
-  "kb",
   "status",
   "memory",
   "tags",
@@ -63,7 +62,7 @@ export const FOCUS_PROFILE_MAX_KEYS = 256;
 export const DEFAULT_FOCUS_PROFILE: Required<Pick<FocusProfile, "folderListMode">> & { sections: Record<string, boolean> } = {
   sections: Object.fromEntries(
     [
-      "openspec", "openspec-badge", "git", "tags", "spawn", "kb", "status", "memory",
+      "openspec", "openspec-badge", "git", "tags", "spawn", "status", "memory",
       "folder-git", "folder-banner", "folder-openspec", "folder-create", "folder-ended",
       "fx-status-animation", "fx-selected-glow",
     ].map((id) => [id, false]),
