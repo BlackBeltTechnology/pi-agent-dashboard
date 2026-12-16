@@ -131,9 +131,10 @@ describe("Recommended — compact (6 rows, Show all N)", () => {
 });
 
 // fix-addons-browse-schema-drift: one [Install ▾] menu (suggested / all missing).
-const trigger = () => screen.getByTestId("rec-bulk-install");
+const trigger = () => screen.getByRole("button", { name: "Install" });
 const openMenu = () => fireEvent.click(trigger());
-const item = (which: "suggested" | "all-missing") => screen.getByTestId(`rec-bulk-install-${which}`);
+const item = (which: "suggested" | "all-missing") =>
+  screen.getByRole("menuitem", { name: which === "suggested" ? /^Install suggested/ : /^Install all missing/ });
 /** 5 strongly-suggested (3 inactive) + 10 inactive optional. */
 const mixed = (globalIdx?: number) => [
   ...Array.from({ length: 5 }, (_, i) =>
@@ -214,6 +215,27 @@ describe("Recommended — Install menu", () => {
     expect(sug.getAttribute("aria-disabled")).toBe("true");
     expect(document.getElementById(sug.getAttribute("aria-describedby") as string)?.textContent).toMatch(/none missing/i);
     expect(item("all-missing").textContent).toMatch(/Install all missing\s*1/);
+  });
+
+  it("opening focuses the first item; arrow keys move between items; selecting returns focus to the trigger", () => {
+    show(mixed());
+    openMenu();
+    expect(document.activeElement).toBe(item("suggested"));
+    fireEvent.keyDown(item("suggested"), { key: "ArrowDown" });
+    expect(document.activeElement).toBe(item("all-missing"));
+    fireEvent.keyDown(item("all-missing"), { key: "ArrowDown" });
+    expect(document.activeElement).toBe(item("suggested"));
+    fireEvent.keyDown(item("suggested"), { key: "ArrowUp" });
+    expect(document.activeElement).toBe(item("all-missing"));
+    fireEvent.click(item("all-missing"));
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(document.activeElement).toBe(trigger());
+  });
+
+  it("menu items carry the shared focus ring", () => {
+    show(mixed());
+    openMenu();
+    for (const w of ["suggested", "all-missing"] as const) expect(item(w).className).toContain("focus-ring");
   });
 
   it("#6 Esc closes and returns focus to the trigger; an outside press closes", () => {

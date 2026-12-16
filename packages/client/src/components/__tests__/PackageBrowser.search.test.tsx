@@ -69,7 +69,7 @@ describe("PackageBrowser search", () => {
 	// fix-addons-browse-schema-drift test-plan #9: contract `input` row tokens.
 	it("#9: the search input uses the contract input tokens", () => {
 		render(<PackageBrowser scope="global" showInstalledSection={false} />);
-		const cls = screen.getByTestId("package-search-input").className;
+		const cls = screen.getByRole("searchbox", { name: "Search packages" }).className;
 		expect(cls).toContain("border-[var(--border-secondary)]");
 		expect(cls).toContain("bg-[var(--bg-tertiary)]");
 		expect(cls).toContain("focus-ring");

@@ -298,6 +298,9 @@ test.describe("Add-ons hub", () => {
     await openBrowse(page);
     await expect(page.locator(SEEDED).first()).toBeVisible({ timeout: 30_000 });
     const section = page.getByTestId("rec-section");
+    // The menu covers the full list, so collect from the expanded one (missing suggested rows can sit past row 6).
+    const showAll = section.getByTestId("rec-show-all");
+    if ((await showAll.count()) > 0 && (await showAll.getAttribute("aria-expanded")) === "false") await showAll.click();
     await section.getByTestId("rec-bulk-install").click();
     const suggested = page.getByTestId("rec-bulk-install-suggested");
     await expect(suggested).toBeVisible();
@@ -308,6 +311,7 @@ test.describe("Add-ons hub", () => {
     const ids = await section.locator("[data-testid^='rec-row-'][data-state='idle']").evaluateAll((els) =>
       els.filter((e) => /\b(Required|Suggested)\b/.test(e.textContent ?? "")).map((e) => (e.getAttribute("data-testid") ?? "").replace("rec-row-", "")),
     );
+    expect(ids).toHaveLength(count);
     await suggested.click();
     await expect(page.getByTestId("rec-bulk-install-menu")).toHaveCount(0);
     for (const id of ids) {

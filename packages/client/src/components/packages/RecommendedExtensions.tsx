@@ -21,7 +21,7 @@ import type {
 import { sourcesMatch } from "@blackbelt-technology/pi-dashboard-shared/source-matching.js";
 import { mdiChevronDown, mdiChevronRight, mdiLoading, mdiPackageVariantClosed, mdiStar } from "@mdi/js";
 import { Icon } from "@mdi/react";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { type KeyboardEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { usePackageOperations } from "../../hooks/usePackageOperations.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { fmtWeekly } from "../../lib/package/browse-entries.js";
@@ -169,18 +169,37 @@ interface BulkItem {
 }
 
 const MENU_ITEM =
-  "flex w-full items-center gap-2 min-h-[36px] max-sm:min-h-[44px] px-3 text-left text-sm text-[var(--text-primary)] hover:bg-[var(--bg-hover)]";
+  "focus-ring flex w-full items-center gap-2 min-h-[36px] max-sm:min-h-[44px] px-3 text-left text-sm text-[var(--text-primary)] hover:bg-[var(--bg-hover)]";
 
-/** Header `[Install ▾]` menu (ui-contract menu recipe). Esc (focus back to the trigger) or an outside press closes it. */
+/**
+ * Header `[Install ▾]` menu (ui-contract menu recipe, WAI-ARIA menu button). Opening focuses the first item;
+ * ArrowUp/ArrowDown cycle items; Esc or a selection closes it and refocuses the trigger; an outside press closes it.
+ */
 function BulkInstallMenu({ items }: { items: BulkItem[] }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLSpanElement>(null);
   const reasonId = useId();
+  const menuItems = () => [...(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+  const close = () => {
+    setOpen(false);
+    triggerRef.current?.focus();
+  };
+  const onMenuKeyDown = (e: KeyboardEvent) => {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    e.preventDefault();
+    const all = menuItems();
+    const i = all.indexOf(document.activeElement as HTMLElement);
+    all[(i + (e.key === "ArrowDown" ? 1 : -1) + all.length) % all.length]?.focus();
+  };
+  useEffect(() => {
+    if (open) menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     const out = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
-    const esc = (e: KeyboardEvent) => {
+    const esc = (e: globalThis.KeyboardEvent) => {
       if (e.key !== "Escape") return;
       setOpen(false);
       triggerRef.current?.focus();
@@ -209,8 +228,10 @@ function BulkInstallMenu({ items }: { items: BulkItem[] }) {
       </button>
       {open && (
         <span
+          ref={menuRef}
           role="menu"
           aria-label={label}
+          onKeyDown={onMenuKeyDown}
           data-testid="rec-bulk-install-menu"
           className="absolute right-0 top-full z-40 mt-1 flex min-w-[220px] max-w-[320px] flex-col overflow-y-auto rounded-lg border border-[var(--border-secondary)] bg-[var(--bg-secondary)] py-1 shadow-lg"
         >
@@ -226,7 +247,7 @@ function BulkInstallMenu({ items }: { items: BulkItem[] }) {
                   aria-describedby={disabled ? `${reasonId}-${it.which}` : undefined}
                   onClick={() => {
                     if (disabled) return;
-                    setOpen(false);
+                    close();
                     it.onSelect();
                   }}
                   className={`${MENU_ITEM} ${emphasis ? "font-semibold bg-[var(--accent-soft)]" : ""} ${disabled ? "cursor-default text-[var(--text-secondary)]" : ""}`}
