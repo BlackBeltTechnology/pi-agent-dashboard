@@ -575,6 +575,7 @@ export function ConnectDialog({ intent, state, audience = null, onClose, onRefre
     );
   } else if (stage.s === "error") {
     const rejected = stage.code === CLIENT_REJECTED;
+    // A rejected built-in client renders like a Workspace block: same panel + "Set up organisation sign-in".
     const block = rejected || WORKSPACE_BLOCKS.has(stage.code);
     const narrower = stage.code === "scope_missing" && account;
     const narrowerText = t(

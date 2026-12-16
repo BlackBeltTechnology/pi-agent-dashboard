@@ -70,7 +70,7 @@ describe("shipped BUILT_IN constants (E2)", () => {
     expect(builtInProblems(BUILT_IN)).toEqual([]);
   });
 
-  it("the guard fails a non-real-shaped shipped value", () => {
+  it("the same check would fail if the export were edited to a non-real-shaped value", () => {
     expect(builtInProblems({ ...BUILT_IN, local: { clientId: "TODO", clientSecret: "x" } })).not.toEqual([]);
   });
 });

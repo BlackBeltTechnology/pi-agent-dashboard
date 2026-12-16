@@ -115,6 +115,7 @@ export async function clientForGrant(
 function publicBase(base: string | undefined): boolean {
   if (!base || !allowedReturnOrigin(base)) return false;
   const host = new URL(base).hostname;
+  // allowedReturnOrigin admits only 127.0.0.1 among 127/8 today; the pattern keeps any loopback out if that widens.
   return host !== "localhost" && host !== "[::1]" && !/^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host);
 }
 
