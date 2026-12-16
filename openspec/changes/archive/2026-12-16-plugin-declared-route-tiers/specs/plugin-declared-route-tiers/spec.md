@@ -4,15 +4,15 @@
 The dashboard plugin manifest (`pi-dashboard-plugin.routeTiers`) SHALL support declaring `{ method, path, tier }` entries for routes under the plugin's own `/api/plugins/<pluginId>` namespace.
 
 #### Scenario: Declared plugin route resolves to its manifest tier
-- **WHEN** plugin `demo` declares `{ method: "GET", path: "/items/:id", tier: "observe" }` in `pi-dashboard-plugin.routeTiers` and is registered at server boot
-- **THEN** `routeTier("GET", "/api/plugins/demo/items/123")` SHALL return `"observe"`.
+- **WHEN** plugin `demo` declares `{ method: "GET", path: "/api/plugins/demo/items/:id", tier: "observe" }` in `pi-dashboard-plugin.routeTiers` and is registered at server boot
+- **THEN** `routeTier("GET", "/api/plugins/demo/items/:id")` SHALL return `"observe"` (lookup is by route pattern, not concrete URL).
 
 #### Scenario: Undeclared plugin route fails closed to operate
 - **WHEN** a request targets `/api/plugins/demo/secret-action` with no matching `routeTiers` entry
 - **THEN** `routeTier("POST", "/api/plugins/demo/secret-action")` SHALL return `"operate"`.
 
 #### Scenario: Cross-namespace or traversal path is rejected
-- **WHEN** plugin `demo` declares a subpath containing `..` or not starting with `/`
+- **WHEN** plugin `demo` declares a path containing `..` or not under `/api/plugins/demo/` (the bare root `/api/plugins/demo` is allowed)
 - **THEN** registration SHALL reject that entry and SHALL NOT alter tiers outside `/api/plugins/demo/*`.
 
 ### Requirement: Core route-tiers table names zero plugins
