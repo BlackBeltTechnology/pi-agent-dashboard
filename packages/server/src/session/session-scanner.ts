@@ -259,7 +259,7 @@ export function sessionFromMeta(
     // plugin-stamped `kind` + `automationRun.visibility` pair: derive it so a
     // hidden run stays off the board after upgrade, a shown one stays shown.
     // See change: decouple-automation-plugin-core-hooks.
-    backgroundRun: meta.backgroundRun ?? (meta.kind ? { visibility: meta.automationRun?.visibility } : undefined),
+    backgroundRun: meta.backgroundRun ?? (meta.kind && meta.automationRun ? { visibility: meta.automationRun.visibility } : undefined),
     // Restore the core-owned recovery opt-out so cold-start recovery can
     // classify an interrupted session without re-reading the sidecar. Absent
     // ⇒ recoverable (default true). See change: detach-automation-goal-from-core.

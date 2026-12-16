@@ -349,11 +349,12 @@ export interface SlotPropsMap {
 }
 
 /**
- * Props of a plugin-scoped slot: `pluginContext` plus whatever the OWNING
- * plugin passes. The owner narrows it with its own exported props type.
+ * Props of a plugin-scoped slot: whatever the OWNING plugin passes (its
+ * consumer decides; `pluginContext` is not guaranteed). The owner narrows it
+ * with its own exported props type.
  * See change: decouple-automation-plugin-core-hooks.
  */
-export type PluginSlotProps = { pluginContext: AnyPluginContext } & Record<string, unknown>;
+export type PluginSlotProps = Record<string, unknown>;
 
 /** Get the props type for a specific slot id. */
 export type SlotProps<S extends SlotId> = S extends PluginSlotId ? PluginSlotProps : S extends CoreSlotId ? SlotPropsMap[S] : never;

@@ -99,4 +99,11 @@ describe("filterSessions — automation visibility", () => {
     const ids = filterSessions([legacy("lh", "hidden"), legacy("ld"), legacy("ls", "shown")], false, false).map((s) => s.id);
     expect(ids).toEqual(["ls"]);
   });
+
+  it("a restored session with a plugin kind but no legacy automationRun / backgroundRun stays visible", () => {
+    const meta = { ...sessionToMeta(mk({ id: "k" })), kind: "some-other-plugin" };
+    const restored = sessionFromMeta("k", "/nonexistent/r.jsonl", "/repo", meta, 0);
+    expect(restored.backgroundRun).toBeUndefined();
+    expect(filterSessions([restored], false, false).map((s) => s.id)).toEqual(["k"]);
+  });
 });

@@ -622,7 +622,7 @@ Host API 3.0.0 = MAJOR. See change: decouple-automation-plugin-core-hooks.
 - Types: `packages/shared/src/dashboard-plugin/slot-types.ts`.
   - `CoreSlotId`, `PluginSlotId`, `SlotId = CoreSlotId | PluginSlotId`, `isPluginSlotId`.
   - `SLOT_DEFINITIONS` covers core ids only.
-  - `SlotProps<PluginSlotId>` = `{ pluginContext } & Record<string, unknown>`.
+  - `SlotProps<PluginSlotId>` = `Record<string, unknown>`; owner consumer decides props; `pluginContext` not guaranteed; `plugin:automation:action-editor` consumer passes `{ payload, onChange, cwd }`.
 - Owner plugin defines own props contract.
 - Core mounts no consumer. Owner renders claims.
 - Manifest validator (`packages/dashboard-plugin-runtime/src/manifest-validator.ts`) accepts any well-formed scoped id.
@@ -642,7 +642,7 @@ Host API 3.0.0 = MAJOR. See change: decouple-automation-plugin-core-hooks.
 - Spawning plugin files it in its `pluginRef`.
 - `filterSessions` (`packages/client/src/lib/session/session-grouping.ts`) hides session when `backgroundRun` set and visibility ≠ `"shown"`, unless show-hidden.
 - `kind` now plain `string`. Plugin-defined. Opaque to core.
-- Legacy `.meta.json` (`kind` + `automationRun.visibility`, no `backgroundRun`) normalised in `sessionFromMeta` (`packages/server/src/session/session-scanner.ts`). No migration.
+- Legacy `.meta.json` (`kind` + `automationRun.visibility`, no `backgroundRun`) normalised in `sessionFromMeta` (`packages/server/src/session/session-scanner.ts`). Derives `backgroundRun` only when `kind` AND `automationRun` both present; `kind` alone stays visible. No migration.
 - Rollback = revert. Old files still readable.
 
 **Boundary allowlist** — `scripts/plugin-boundary-allowlist.json`: 8 automation `fix` rows removed.
