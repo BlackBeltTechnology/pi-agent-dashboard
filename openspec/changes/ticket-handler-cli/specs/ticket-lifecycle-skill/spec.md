@@ -22,7 +22,7 @@ The `ticket-cycle` skill registered in `pi.skills` SHALL carry its triggers in `
 
 ### Requirement: Openspec lifecycle mapping
 
-The skill SHALL document: propose → `tix new` (or reuse a key) + `tix link --change` + `ticket:` in proposal frontmatter; apply start → `tix claim`; feature branch created → `tix move` to the start state; PR opened → `tix link --pr` + `tix move` to review; archive → `tix link --change --archived` + `tix note` (`--theme resolution` only when configured) + `tix move` to done; cancel → `tix move cancelled --reason`. It SHALL be guidance only; no openspec skill SHALL change.
+The skill SHALL document: propose → `tix new` (`backlog`, or reuse a key) + `tix link --change` + `ticket:` in proposal frontmatter; apply start → `tix claim` (to `workflow.start`); PR opened → `tix link --pr` + `tix move KEY in-review`; archive → `tix link --change --archived` + `tix note` (`--theme resolution` only when configured) + `tix move KEY done`. It SHALL be guidance only; no openspec skill SHALL change.
 
 #### Scenario: Mapping present
 - **WHEN** an agent reads the skill while archiving a change linked to `T-7`
@@ -31,6 +31,18 @@ The skill SHALL document: propose → `tix new` (or reuse a key) + `tix link --c
 #### Scenario: Openspec skills untouched
 - **WHEN** this change is applied
 - **THEN** no file under any `openspec-*` skill directory SHALL differ
+
+### Requirement: Closing, reopening and policy warnings
+
+The skill SHALL document: cancel → `tix move KEY not-planned --reason …`; duplicate → `tix move KEY duplicate --of OTHER --reason …`; reopening as a backward `tix move` that returns the `move-backward` warning, and `tix claim --backward` for claiming a ticket past `workflow.start`. It SHALL name the warnings `move-backward`, `reason-missing` and `duplicate-target-missing` and SHALL say they never fail a move.
+
+#### Scenario: Reopen documented
+- **WHEN** an agent reads the skill to reopen the `done` ticket `T-7`
+- **THEN** it SHALL find `tix move T-7 todo` with the `move-backward` warning, and `tix claim T-7 --backward`
+
+#### Scenario: Cancel and duplicate mapped
+- **WHEN** an agent reads the skill to drop a change linked to `T-7` as a duplicate of `T-3`
+- **THEN** it SHALL find `tix move T-7 duplicate --of T-3 --reason …`, and `tix move T-7 not-planned --reason …` for a plain cancel
 
 ### Requirement: Merge and follow-up procedure
 
@@ -41,7 +53,7 @@ The skill SHALL describe the merge procedure: merge (not rebase) the default bra
 - **THEN** the skill SHALL tell the agent to finish the rename before running `tix link T-44 --pr` or `tix move T-44 in-review`
 
 #### Scenario: Cleanup move after a merge
-- **WHEN** `tix resolve` succeeds with a `followUps` entry `tix move T-2 todo` for a retired state
+- **WHEN** `tix resolve` succeeds with a `followUps` entry `tix move T-2 backlog` for a retired state
 - **THEN** the skill SHALL tell the agent to run that `tix move` after committing the merge and before further work on `T-2`, and likewise a `tix unlink T-1 --rel blocks T-2` follow-up for a retired relation
 
 #### Scenario: Stale branch event dropped
