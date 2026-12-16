@@ -12,4 +12,4 @@
 
 ## 3. Gate & Verification
 - [x] 3.1 Removed the roles `fix` rows from `scripts/plugin-boundary-allowlist.json` (the reserved `roles:` namespace denylist in `protocol.ts` is kept as a justified `keep` row).
-- [ ] 3.2 Run `roles-plugin`, `extension`, `server`, and `client` role tests, `pnpm run lint`, and `node scripts/check-plugin-boundary.mjs`.
+- [x] 3.2 Run `roles-plugin`, `extension`, `server`, and `client` role tests, `pnpm run lint`, and `node scripts/check-plugin-boundary.mjs`.
