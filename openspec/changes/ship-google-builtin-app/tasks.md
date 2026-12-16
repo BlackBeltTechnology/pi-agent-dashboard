@@ -4,8 +4,8 @@
 
 - [ ] 0.1 Phase 0 — Cloud Identity on `pi-dashboard.dev`, GCP org with ≥2 Owners, `support@pi-dashboard.dev`, Search Console domain property
 - [x] 0.2 Phase 1 — GCP projects `pi-dashboard` (Desktop client; Gmail + Calendar + `drive.file` + Docs/Sheets/Slides/Tasks/Contacts scopes, never `drive.readonly`/`drive`) and `pi-dashboard-remote` (Web client, redirect `https://pi-dashboard.dev/oauth/return.html`, no JS origins, no restricted scopes); enable on `pi-dashboard` Gmail, Calendar, Drive, Docs, Sheets, Slides, Tasks, People APIs and on `pi-dashboard-remote` the same minus Gmail (the kit's API bullet is stale); no Picker API key yet (`add-google-drive-picker`); branding; Audience=Testing
-- [ ] 0.3 Legal review of the privacy policy and terms (entity, dates, analytics, GDPR/CCPA, licence, liability, governing law); keep the submitted texts in the operator's verification folder, not in the archived kit
-- [ ] 0.3b Phase 2 — homepage Limited Use block + policy links on `pi-dashboard.dev`, reachable without login
+- [x] 0.3 Legal review of the privacy policy and terms (entity, dates, analytics, GDPR/CCPA, licence, liability, governing law); keep the submitted texts in the operator's verification folder, not in the archived kit — approved as is by the operator 2026-12-16 (no external counsel)
+- [x] 0.3b Phase 2 — homepage Limited Use block + policy links on `pi-dashboard.dev`, reachable without login
 - [ ] 0.4 Phase 3 — brand verification approved
 - [ ] 0.5 Phase 4 — demo video (unlisted) + scope justifications submitted (no file-picker claims, no `drive.readonly`/`drive` justifications); restricted-scope review approved (`pi-dashboard`); sensitive review approved (`pi-dashboard-remote`)
 - [ ] 0.6 Phase 5 — CASA LOA, only if Google requires it
@@ -19,7 +19,7 @@
 - [x] 1.4 L1 test (same file): same temp copy · `node site/build.mjs` without flag · exit 0 with a warning naming `privacy.html` (test-plan #E20)
 - [x] 1.5 L1 test (same file): clean policy pages + JS literal `[[1,2]]` in `index.html` · `node site/build.mjs --strict` · exit 0 (test-plan #E21)
 - [x] 1.6 L1 test (same file): `.github/workflows/deploy-site.yml` · parse the build step · command includes `--strict` (test-plan #E22)
-- [ ] 1.7 Manual: read the republished `https://pi-dashboard.dev/privacy.html` and `/terms.html` — text matches the legal review, §2/§5/§6 corrected, no `[[` (test-plan: manual-only, #F3)
+- [x] 1.7 Manual: read the republished `https://pi-dashboard.dev/privacy.html` and `/terms.html` — text matches the legal review, §2/§5/§6 corrected, no `[[` (test-plan: manual-only, #F3)
 
 ## 2. Release guard and built-in offer (D2, D3)
 
@@ -87,17 +87,17 @@
 
 ## 8. Release
 
-- [ ] 8.1 CHANGELOG + release note
-- [ ] 8.2 Developer docs (DocScribe): `docs/google-plugin.md` (built-in shipped, refresh error table, `PUT /disclosure` remote + `browser`, log fields, `/picker-token` refusing)
-- [ ] 8.2b Durable decisions (DocScribe): promote design.md risks marked `(durable)` ("In production" and client type checked by hand; remote acceptance widens who can consent) into `docs/google-plugin.md`
-- [ ] 8.3 DOX rows: update the `AGENTS.md` rows of every changed source file (`packages/google-plugin/src/{server,shared,client,bridge}/AGENTS.md`, `packages/gmail-plugin/src/bridge/AGENTS.md`, `site/AGENTS.md` if present)
+- [x] 8.1 CHANGELOG + release note
+- [x] 8.2 Developer docs (DocScribe): `docs/google-plugin.md` (built-in shipped, refresh error table, `PUT /disclosure` remote + `browser`, log fields, `/picker-token` refusing)
+- [x] 8.2b Durable decisions (DocScribe): promote design.md risks marked `(durable)` ("In production" and client type checked by hand; remote acceptance widens who can consent) into `docs/google-plugin.md`
+- [x] 8.3 DOX rows: update the `AGENTS.md` rows of every changed source file (`packages/google-plugin/src/{server,shared,client,bridge}/AGENTS.md`, `packages/gmail-plugin/src/bridge/AGENTS.md`, `site/AGENTS.md` if present)
 - [ ] 8.4 Post-launch monitoring per kit Phase 6 (consent metrics, quota, abuse)
 
 ## 9. User documentation
 
-- [ ] 9.1 Update `packages/docs-site/src/content/docs/mobile-sharing-settings/google-connect-dialog.mdx`: built-in sign-in without an own client, data-use notice accepted from any computer when the built-in app is offered there, the return-page switch (Gmail off, can't be added later), "Google says this app is disabled or unknown"
-- [ ] 9.2 Update `packages/docs-site/src/content/docs/tools/connected-apps.mdx`: Google without an own OAuth client; Drive at "Files the agent creates" until file picking ships
-- [ ] 9.3 Re-record the `google-connect-dialog` capture target (`capture` / `capture:try` into `packages/docs-site/frames/`; never hand-edit frames)
-- [ ] 9.4 `docs/user-features.md` bullet (DocScribe) + `packages/docs-site/src/user-features-map.json` mapping for "connect Google without an own OAuth client"
-- [ ] 9.5 Run `pnpm --filter ./packages/docs-site build`, `check-frames`, `check-inventory`
+- [x] 9.1 Update `packages/docs-site/src/content/docs/mobile-sharing-settings/google-connect-dialog.mdx`: built-in sign-in without an own client, data-use notice accepted from any computer when the built-in app is offered there, the return-page switch (Gmail off, can't be added later), "Google says this app is disabled or unknown"
+- [x] 9.2 Update `packages/docs-site/src/content/docs/tools/connected-apps.mdx`: Google without an own OAuth client; Drive at "Files the agent creates" until file picking ships
+- [x] 9.3 Re-record the `google-connect-dialog` capture target (`capture` / `capture:try` into `packages/docs-site/frames/`; never hand-edit frames) — re-captured 2026-12-16: both Google frames unchanged in content (harness has no built-in client), frames left as committed
+- [x] 9.4 `docs/user-features.md` bullet (DocScribe) + `packages/docs-site/src/user-features-map.json` mapping for "connect Google without an own OAuth client"
+- [x] 9.5 Run `pnpm --filter ./packages/docs-site build`, `check-frames`, `check-inventory`
 

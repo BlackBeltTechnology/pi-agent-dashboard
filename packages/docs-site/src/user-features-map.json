@@ -18,6 +18,7 @@
   "Curated \"recommended extensions\" list": "addons-discover",
   "Extensions can add their own dashboard screens and settings panels": "plugin-settings",
   "Connect several Google accounts, choose products per account, apply several access changes with one sign-in": "google-connect-dialog",
+  "Connect Google without your own OAuth client: built-in pi-dashboard.dev sign-in (once verified)": "google-connect-dialog",
   "Bundled skills: `/dashboard:*` commands, browser automation, doctor, project-init": "skills-extensions-pages",
   "Browse changes, specs and archive; kanban-style board": "openspec",
   "Tick tasks off from the UI, attach a proposal to a session, launch explore/new-change dialogs": "openspec-change-reader",
