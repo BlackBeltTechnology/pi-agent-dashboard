@@ -13,7 +13,7 @@
 
 ```mermaid
 flowchart LR
-  M["plugin package.json<br/>pi-dashboard-plugin.routeTiers"] --> V["validate + prefix<br/>/api/plugins/&lt;id&gt;&lt;subpath&gt;"]
+  M["plugin package.json<br/>pi-dashboard-plugin.routeTiers"] --> V["validate: under<br/>/api/plugins/&lt;id&gt;/"]
   V --> R["registerPluginRouteTiers()"]
   R --> G["routeTier(method, path)"]
   C["Core ROUTE_TIERS"] --> G
