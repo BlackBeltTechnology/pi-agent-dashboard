@@ -78,6 +78,7 @@ Cross-cutting engineering-discipline skills for pi sessions. NL-triggered, ortho
 | `.pi/skills/rebuild-package-diagrams/references/uc-links.md` | Use-case links: draft (steps, candidates), record format, `c… → see `.pi/skills/rebuild-package-diagrams/references/uc-links.md.AGENTS.md` |
 | `.pi/skills/rebuild-package-diagrams/references/usage.md` | Usage job format, draft, mapping gate, local aggregation, pr… → see `.pi/skills/rebuild-package-diagrams/references/usage.md.AGENTS.md` |
 | `.pi/skills/rebuild-package-diagrams/references/variability.md` | Variability inputs, record + gate rules, evaluation (prod va… → see `.pi/skills/rebuild-package-diagrams/references/variability.md.AGENTS.md` |
+| `.pi/skills/rebuild-package-diagrams/scripts/actors.mjs` | `readActors`, `allows`, `checkActors` (ids, inherits, screens, columns, cells, refs, use-case actors), `actorsData` (derived use cases/screens/allowed count). See change: add-catalog-actors. |
 | `.pi/skills/rebuild-package-diagrams/scripts/arch.mjs` | `diagrams/architecture.json` → `readArch`, `checkArch(pkg, m… → see `.pi/skills/rebuild-package-diagrams/scripts/arch.mjs.AGENTS.md` |
 | `.pi/skills/rebuild-package-diagrams/scripts/behaviour.mjs` | Behaviour models: `readBehaviour(pkg, {local})`, `checkSeque… → see `.pi/skills/rebuild-package-diagrams/scripts/behaviour.mjs.AGENTS.md` |
 | `.pi/skills/rebuild-package-diagrams/scripts/crud.mjs` | CRUD matrix… → see `.pi/skills/rebuild-package-diagrams/scripts/crud.mjs.AGENTS.md` |
@@ -115,6 +116,7 @@ Cross-cutting engineering-discipline skills for pi sessions. NL-triggered, ortho
 | `agents/rsfr-usage-mapper.md` | Curated subagent def: `model: "@fast"` for the reverse-spec usage mapper. See change: add-usage-evidence. |
 | `agents/rsfr-variability-classifier.md` | Curated subagent def: `model: "@fast"` for the reverse-spec variability classifier. See change: add-customer-variability. |
 | `package.json` | Manifest. `pi.skills[]` registers all 14 skills; `files[]` ships `.pi/skills/` (minus… → see `package.json.AGENTS.md` |
+| `src/__tests__/actors.test.ts` | Actors: null without record, derived use cases/screens/allowed counts, gate refusals. See change: add-catalog-actors. |
 | `src/__tests__/diagrams.test.ts` | `diagrams.mjs` extract-model (fields, persistence flag, >64… → see `src/__tests__/diagrams.test.ts.AGENTS.md` |
 | `src/__tests__/split.test.ts` | split.mjs units (budget flags, areas, parts within budget +… → see `src/__tests__/split.test.ts.AGENTS.md` |
 | `src/__tests__/discipline-skill-text.test.ts` | Text guards (#S1-#S15, #S30, #S31, #S38, #S39) for adopted discipline rules: systematic-debugging loop… → see `src/__tests__/discipline-skill-text.test.ts.AGENTS.md` |

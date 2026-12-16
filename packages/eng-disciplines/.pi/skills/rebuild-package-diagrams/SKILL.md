@@ -194,6 +194,18 @@ constant, customers without own feature, unreachable UI per customer), `feature-
 (FeatureIDE). Catalog: **Variability** view (by customer / by variant, customer pages with
 unreachable UI), feature table on affected screens. Rules: `references/variability.md`.
 
+## Actors and function–actor matrix (optional)
+
+`PKG/diagrams/actors.json` — `{actors: [{id, name, description?, account?, inherits?: [actorId],
+screens?: [screenId], refs?: [ref]}], matrix?: {columns: [actorId], groups: [{title, rows: [{op,
+cells: {actorId: text}, refs?}]}]}}`. Source: the spec's role chapter + permission matrix (or the
+code's role checks). A cell is free text (`yes`, `own`, a condition); `-` or empty = not allowed.
+`build-site` gates it (unique ids, known `inherits`/`screens`/columns/cells, resolvable refs,
+every use-case `actor` listed) and derives per actor its use cases, screens (record + use-case
+screens) and allowed-operation count. Catalog: **Actors** header button + sidebar tab → overview
+(actor table, capability × actor use-case counts, full matrix) and actor pages (description,
+inherits / inherited by, use cases, screens, allowed operations); use-case actor names link to it.
+
 ## Usage evidence (optional, local counts)
 
 What customers actually do, from the application's own logs. A project job lists the log sources
