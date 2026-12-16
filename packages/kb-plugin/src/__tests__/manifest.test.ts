@@ -38,6 +38,7 @@ describe("kb-plugin manifest", () => {
       "folder-settings-page",
       "shell-overlay-route",
       "sidebar-folder-section",
+      "tool-renderer",
       "worktree-card-section",
     ]);
     const overlay = v.claims.find((c) => c.slot === "shell-overlay-route") as { path?: string; component: string };
@@ -62,5 +63,14 @@ describe("kb-plugin manifest", () => {
     expect(page.description).toBeTruthy();
     expect(page.icon).toMatch(/^M/);
     expect(manifest?.hostApi).toBe("^3.0.0");
+  });
+
+  // See change: decouple-kb-plugin-core-hooks: the KB card switch and the kb_search row presentation live here, not in core.
+  it("declares the `kb` card section on the worktree slot and a summary-only kb_search tool claim", () => {
+    const v = validateManifest(manifest, "kb");
+    expect(v.cardSections).toEqual([{ id: "kb", label: "KB", slot: "worktree-card-section" }]);
+    const tool = v.claims.find((c) => c.slot === "tool-renderer") as unknown as Record<string, string>;
+    expect(tool).toMatchObject({ toolName: "kb_search", summary: "kbSearchSummary" });
+    expect(tool.icon).toMatch(/^M/);
   });
 });

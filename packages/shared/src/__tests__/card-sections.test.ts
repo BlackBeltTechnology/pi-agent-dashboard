@@ -19,7 +19,7 @@ import {
 describe("CARD_SECTION_IDS", () => {
   it("lists exactly the toggleable sections (no context bar)", () => {
     expect([...CARD_SECTION_IDS]).toEqual([
-      "openspec", "git", "process", "kb", "status", "memory", "tags", "spawn",
+      "openspec", "git", "process", "status", "memory", "tags", "spawn",
       "openspec-badge", "folder-git", "folder-banner", "folder-openspec", "folder-create",
       "folder-ended", "fx-status-animation", "fx-selected-glow",
     ]);
@@ -28,6 +28,18 @@ describe("CARD_SECTION_IDS", () => {
 
 // See change: externalize-flows-and-subagents (D10 C2; test-plan E28).
 describe("plugin-declared sections vs core constants", () => {
+  // See change: decouple-kb-plugin-core-hooks.
+  it("core constants name no kb section; a declared one is hidden by the built-in focus profile", () => {
+    expect([...CARD_SECTION_IDS]).not.toContain("kb");
+    expect(Object.keys(DEFAULT_FOCUS_PROFILE.sections)).not.toContain("kb");
+    setDeclaredCardSectionIds(["kb"]);
+    try {
+      expect(defaultFocusValue("kb")).toBe(false);
+    } finally {
+      setDeclaredCardSectionIds([]);
+    }
+  });
+
   it("core constants name no flows section", () => {
     expect([...CARD_SECTION_IDS]).not.toContain("flows");
     expect(Object.keys(DEFAULT_FOCUS_PROFILE.sections)).not.toContain("flows");
