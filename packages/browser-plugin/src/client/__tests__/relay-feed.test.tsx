@@ -4,9 +4,10 @@
  * refresh clears, unmount clears (test-plan #F7 feed half, #F9–#F12, #X1).
  * See change: fix-empty-status-subcard.
  */
-import type { BrowserRelayStatusMessage } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
+
 import { act, cleanup, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { BrowserRelayStatusMessage } from "../../protocol.js";
 
 const navigate = vi.fn();
 vi.mock("wouter", () => ({ useLocation: () => ["/", navigate] }));

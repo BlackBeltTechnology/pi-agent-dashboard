@@ -1,8 +1,12 @@
 /**
  * Contract of `window.piDashboard.browserHost` — the narrow, trusted-sender-only
  * IPC surface between the dashboard SPA's `OperatorHostCarrier` (renderer) and
- * Electron main's operator browser host. Types only + channel names; no runtime
- * dependencies, so both the Electron package and the browser plugin import it.
+ * Electron main's operator browser host. Consumer-side API TYPES ONLY: the
+ * plugin never touches IPC channel names — those are Electron-internal and live
+ * in `packages/electron/src/lib/browser-host/contract.ts`, which holds the
+ * authoritative copy of these types (moved out of core `shared`; core packages
+ * cannot import a plugin). `bridge-contract-sync.test.ts` keeps the two copies
+ * mutually assignable. Change: decouple-browser-plugin-protocol.
  *
  * Direction legend: R→M renderer→main (invoke), M→R main→renderer (event).
  * The private key and pairing tokens NEVER appear in any return value or event.
@@ -17,7 +21,9 @@
  *
  * See change: add-operator-browser-relay.
  */
-import type { BrowserHostProfileRow } from "./browser-protocol.js";
+import type { BrowserHostProfileRow } from "./protocol.js";
+
+export type { BrowserHostProfileRow };
 
 export interface BrowserHostIdentity {
   hostId: string;
@@ -68,7 +74,7 @@ export interface BrowserHostConsentRow {
   grantedAt: number;
 }
 
-export type Unsubscribe = () => void;
+type Unsubscribe = () => void;
 
 export interface BrowserHostBridge {
   identity(): Promise<BrowserHostIdentity>;
@@ -87,21 +93,3 @@ export interface BrowserHostBridge {
   listConsents(): Promise<BrowserHostConsentRow[]>;
   revokeConsent(key: string): Promise<void>;
 }
-
-/** IPC channel names, shared by preload and main. */
-export const BROWSER_HOST_CHANNELS = {
-  identity: "browser-host:identity",
-  sign: "browser-host:sign",
-  setTarget: "browser-host:set-target",
-  connect: "browser-host:connect",
-  connectAnswer: "browser-host:connect-answer",
-  cancelConnect: "browser-host:cancel-connect",
-  extSend: "browser-host:ext-send",
-  extClose: "browser-host:ext-close",
-  extEvent: "browser-host:ext-event",
-  tee: "browser-host:tee",
-  frame: "browser-host:frame",
-  setToken: "browser-host:set-token",
-  listConsents: "browser-host:list-consents",
-  revokeConsent: "browser-host:revoke-consent",
-} as const;

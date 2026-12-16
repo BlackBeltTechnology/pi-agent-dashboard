@@ -9891,7 +9891,12 @@ sequenceDiagram
 ### Operator browser hosts
 
 Agent on S drives Chrome on operator machine O. Change: add-operator-browser-relay (D1–D11).
-Source: `packages/browser-plugin/src/server/{operator-hosts,relay/link-socket,relay/relay-manager}.ts`, `packages/electron/src/lib/browser-host/*`, `packages/browser-plugin/src/client/OperatorHostCarrier.tsx`, `packages/shared/src/{browser-protocol,browser-host-identity,browser-host-ipc,chrome-profiles}.ts`.
+Source: `packages/browser-plugin/src/server/{operator-hosts,relay/link-socket,relay/relay-manager}.ts`, `packages/electron/src/lib/browser-host/*`, `packages/browser-plugin/src/client/OperatorHostCarrier.tsx`, `packages/browser-plugin/src/{protocol,browser-host-ipc}.ts` (plugin-owned wire protocol + consumer-side bridge types), `packages/electron/src/lib/browser-host/contract.ts` (Electron-owned IPC channels `browser-host:*` + types), `packages/shared/src/{browser-host-identity,chrome-profiles}.ts`.
+- `browser_host_*` / `browser_relay_*` frame types live in `browser-plugin/src/protocol.ts`; none in core `shared`.
+- Plugin declares browser→server frame scope + tier at activation: `ctx.registerWsMessageScope(BROWSER_PLUGIN_WS_SCOPES)` → server `registerPluginWsMessageScope(pluginId, entries)` (`server/src/identity/ws-message-scope.ts`) + tier overlay `registerPluginWsTier` (`shared/src/ws-message-tiers.ts`).
+- Core entries win. Plugin may not reclassify core types or peer-owned types. Unregistered type fail-closed (`operate`, unclassified).
+- Core cannot import plugin (`scripts/check-plugin-boundary.mjs`) → Electron owns `contract.ts`; plugin keeps type-only copy; `browser-plugin/src/__tests__/bridge-contract-sync.test.ts` guards drift.
+- Change: decouple-browser-plugin-protocol.
 
 See change: add-operator-browser-relay.
 

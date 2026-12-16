@@ -13,7 +13,7 @@
  * deployment turn on a fake instance, whereas an env var is a harness
  * decision. Unset → no fake instance, ever.
  */
-import type { BrowserRelayFrameMessage } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
+import type { BrowserRelayFrameMessage } from "../../protocol.js";
 import type { AuditRing } from "../audit.js";
 import { isRelayConnectPage, redactExtensionUrl } from "../redact.js";
 import type { RelaySocket } from "./extension-socket.js";

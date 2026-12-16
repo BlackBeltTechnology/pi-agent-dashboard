@@ -23,7 +23,8 @@ flowchart LR
 
 1. **Wire compatibility preserved**: Frame `type` strings (`browser_host_*`, `browser_relay_*`) do not change on the wire; only their TypeScript definitions move out of `packages/shared/src/browser-protocol.ts` into `packages/browser-plugin/src/protocol.ts`.
 2. **Plugin WS scope/tier registry**: `ws-message-scope.ts` consults a `registerPluginWsScope(pluginId, type, scope, tier)` table populated when `browser-plugin` loads. Unregistered frame types remain rejected (fail closed).
-3. **Electron IPC ownership**: Move `browser-host-ipc.ts` into `packages/browser-plugin` (or behind a generic `plugin-ipc` channel in Electron preload) after `add-electron-local-agent-browser` lands to avoid merge conflicts on the exact same files.
+3. **Electron IPC ownership**: `check-plugin-boundary.mjs` forbids core→plugin imports, so Electron cannot import the contract from `browser-plugin`. Electron owns the channel names + types (`packages/electron/src/lib/browser-host/contract.ts`, shared by preload and main); the plugin keeps only the consumer-side `BrowserHostBridge` API types (no channel names) in `src/browser-host-ipc.ts`, and `bridge-contract-sync.test.ts` asserts the two copies stay mutually assignable. A generic `plugin-ipc` preload bridge was rejected as a much larger redesign.
+4. **Scope registration through the plugin context**: plugins call `ctx.registerWsMessageScope(entries)` (`{type, scope, tier, access?}`); the host wires it to `registerPluginWsMessageScope(pluginId, …)` in `ws-message-scope.ts`, which also feeds a plugin-tier overlay in `shared/ws-message-tiers.ts`. Core entries always win; unregistered types stay fail-closed (`operate`). `flows_open_ack` (flows-plugin) migrates the same way. `roles_list` stays in `browser-protocol.ts` (roles-plugin decoupling owns it).
 
 ## Migration & Rollback
 

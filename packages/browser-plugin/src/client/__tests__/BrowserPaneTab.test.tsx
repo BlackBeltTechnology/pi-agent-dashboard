@@ -4,13 +4,13 @@
  */
 
 import type { InteractiveUiRequestSnapshot } from "@blackbelt-technology/dashboard-plugin-runtime";
-import type {
-	BrowserRelayStatusMessage,
-	BrowserRelayTabState,
-} from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
 import { act, cleanup, fireEvent, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type {
+	BrowserRelayStatusMessage,
+	BrowserRelayTabState,
+} from "../../protocol.js";
 import { BrowserPaneTab } from "../BrowserPaneTab.js";
 import { BrowserTabLabel } from "../BrowserTabLabel.js";
 import { __resetOperatorHostForTests, setOperatorHostId } from "../operator-host-store.js";

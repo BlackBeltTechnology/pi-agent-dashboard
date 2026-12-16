@@ -17,12 +17,12 @@ import {
   usePluginMessage,
   useShellConnectionStatus,
 } from "@blackbelt-technology/dashboard-plugin-runtime";
+import { useEffect, useSyncExternalStore } from "react";
 import type {
   BrowserRelayInstanceStatus,
   BrowserRelayStatusMessage,
   BrowserRelayTabStatus,
-} from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
-import { useEffect, useSyncExternalStore } from "react";
+} from "../protocol.js";
 import { getBrowserProfiles } from "./browser-api.js";
 
 let status: BrowserRelayStatusMessage | null = null;

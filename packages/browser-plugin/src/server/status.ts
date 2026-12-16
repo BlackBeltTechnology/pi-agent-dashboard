@@ -24,7 +24,7 @@ import {
   BROWSER_HOST_CLIENT_TYPES,
   type BrowserRelayStatusMessage,
   type BrowserRelayTabStatus,
-} from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
+} from "../protocol.js";
 import type { AuditRing } from "./audit.js";
 import { isRelayConnectPage, redactExtensionUrl } from "./redact.js";
 import type { RelaySocket } from "./relay/extension-socket.js";

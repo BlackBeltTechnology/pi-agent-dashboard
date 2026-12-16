@@ -11,7 +11,7 @@
  * Relative `/api/browser/*` URLs: plugin clients resolve the API base at the
  * shell level, and every other plugin client uses relative paths.
  */
-import type { BrowserRelayTabState } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
+import type { BrowserRelayTabState } from "../protocol.js";
 
 /** Web Store listing for the Playwright Chrome extension (mirrors server connect.ts). */
 export const PLAYWRIGHT_EXTENSION_STORE_URL =
