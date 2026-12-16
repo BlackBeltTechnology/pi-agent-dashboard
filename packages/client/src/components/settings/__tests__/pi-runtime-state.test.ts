@@ -42,7 +42,7 @@ const ADDED = entry({
 });
 
 function consumer(over: Partial<PiConsumerState> = {}): PiConsumerState {
-	return { path: null, pkgDir: null, version: null, candidateKey: null, pinned: false, ...over };
+	return { path: null, pkgDir: null, version: null, candidateKey: null, pinned: false, storedOverride: null, ...over };
 }
 
 function response(over: Partial<PiInstallsResponse> = {}): PiInstallsResponse {
@@ -78,6 +78,21 @@ describe("resolvePickerState — E7: the saved selection is always a selected ro
 		expect(row?.version).toBe("1.9.0");
 		expect(row?.selectable).toBe(false);
 		// Both lanes on the same unlisted install share the one row: not split.
+		expect(s.savedModule).toBe(s.savedSpawn);
+	});
+
+	it("a stale pin (file gone, chain fell back) selects a missing row at its stored path, not Built-in", () => {
+		const fellBack = consumer({
+			path: BUNDLED.spawnEntry,
+			pkgDir: BUNDLED.pkgDir,
+			candidateKey: "bare-import",
+			storedOverride: "/gone/pi/dist/cli.js",
+		});
+		const s = resolvePickerState(response({ spawn: fellBack, module: { ...fellBack, storedOverride: "/gone/pi/dist/index.js" } }));
+		expect(s.savedSpawn).not.toBe(BUILTIN_KEY);
+		const row = s.rows.find((r) => r.key === s.savedSpawn);
+		expect(row).toMatchObject({ kind: "current", missing: true, selectable: false, location: "/gone/pi/dist/cli.js" });
+		// Both lanes of the one stale install share the row: not split.
 		expect(s.savedModule).toBe(s.savedSpawn);
 	});
 

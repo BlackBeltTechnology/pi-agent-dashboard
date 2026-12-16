@@ -467,3 +467,38 @@ describe("registry: POST/DELETE /api/pi/installs", () => {
 		await fastify.close();
 	});
 });
+
+describe("stale pin: an override whose file is gone", () => {
+	it("is reported as storedOverride (unpinned, chain fell back) so the picker can clear it", async () => {
+		const A = writeInstall("a", "0.84.1");
+		const overrides = new OverridesStore({ filePath: overridesFile, warn: () => {} });
+		const registry = new ToolRegistry({ overrides, platform: "linux" });
+		// Like the real override strategy: a missing file falls through.
+		const existing = (tool: string): Strategy[] => [
+			{
+				name: "override",
+				run: (ctx) =>
+					ctx.overrides[tool] && fs.existsSync(ctx.overrides[tool])
+						? { ok: true, path: ctx.overrides[tool] }
+						: { ok: false, reason: "no usable override" },
+			},
+		];
+		registry.register({ name: "pi", kind: "executor", strategies: existing("pi") });
+		registry.register({ name: "pi-coding-agent", kind: "module", strategies: existing("pi-coding-agent") });
+		registry.setOverrides({ pi: A.spawn, "pi-coding-agent": A.module });
+		fs.rmSync(A.pkgDir, { recursive: true, force: true });
+		registry.rescan();
+
+		const fastify = buildServer(registry);
+		const body = (await fastify.inject({ method: "GET", url: "/api/pi/installs" })).json().data;
+		expect(body.spawn.pinned).toBe(false);
+		expect(body.spawn.storedOverride).toBe(A.spawn);
+		expect(body.module.storedOverride).toBe(A.module);
+
+		// Saving Built-in clears the stale pins.
+		await fastify.inject({ method: "POST", url: "/api/pi/runtime", payload: { spawn: null, module: null } });
+		expect(readPersisted().pi).toBeUndefined();
+		expect(readPersisted()["pi-coding-agent"]).toBeUndefined();
+		await fastify.close();
+	});
+});

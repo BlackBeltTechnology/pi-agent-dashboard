@@ -88,23 +88,33 @@ function builtinRow(data: PiInstallsResponse): PickerRow {
 	};
 }
 
-/** Synthesised row for a pin that matches no listed install. */
+/**
+ * Synthesised row for a pin that matches no listed install. A stale pin (its
+ * file is gone, the chain fell back) is shown as `missing` at its stored path,
+ * so Built-in differs from it and Save clears it.
+ */
 function currentRow(lane: "spawn" | "module", c: PiConsumerState): PickerRow {
+	const stale = !c.pinned && !!c.storedOverride;
 	return {
 		key: `current-${lane}`,
 		kind: "current",
 		label: "Current",
-		version: c.version,
-		location: c.path,
-		pkgDir: c.pkgDir,
+		version: stale ? null : c.version,
+		location: stale ? c.storedOverride : c.path,
+		pkgDir: stale ? null : c.pkgDir,
 		spawnEntry: null,
 		moduleEntry: null,
 		id: null,
 		removable: false,
 		tooOld: false,
-		missing: false,
+		missing: stale,
 		selectable: false,
 	};
+}
+
+/** `<pkg>/dist/cli.js` or `<pkg>/dist/index.js` → `<pkg>`; anything else unchanged. */
+function pkgOf(location: string | null): string | null {
+	return location ? location.replace(/[\\/]dist[\\/](?:cli|index)\.js$/, "") : null;
 }
 
 export function resolvePickerState(data: PiInstallsResponse): PickerState {
@@ -133,14 +143,17 @@ export function resolvePickerState(data: PiInstallsResponse): PickerState {
 	}
 
 	const savedFor = (lane: "spawn" | "module", c: PiConsumerState): string => {
-		if (!c.pinned) return BUILTIN_KEY;
-		const byKey = c.candidateKey ? rows.find((r) => r.key === c.candidateKey) : undefined;
-		if (byKey) return byKey.key;
-		const byDir = c.pkgDir ? rows.find((r) => r.kind !== "builtin" && r.pkgDir === c.pkgDir) : undefined;
-		if (byDir) return byDir.key;
+		if (!c.pinned && !c.storedOverride) return BUILTIN_KEY;
+		if (c.pinned) {
+			const byKey = c.candidateKey ? rows.find((r) => r.key === c.candidateKey) : undefined;
+			if (byKey) return byKey.key;
+			const byDir = c.pkgDir ? rows.find((r) => r.kind !== "builtin" && r.pkgDir === c.pkgDir) : undefined;
+			if (byDir) return byDir.key;
+		}
 		const synth = currentRow(lane, c);
-		// Both lanes pinned to the same unlisted install share one "Current" row.
-		const twin = rows.find((r) => r.key.startsWith("current-") && r.location === synth.location);
+		// Both lanes pinned to the same unlisted install share one "Current" row
+		// (compared by package dir: the two lanes' entry files differ by design).
+		const twin = rows.find((r) => r.key.startsWith("current-") && pkgOf(r.location) === pkgOf(synth.location));
 		if (twin) return twin.key;
 		rows.push(synth);
 		return synth.key;

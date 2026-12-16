@@ -1722,6 +1722,8 @@ export interface PiConsumerState {
   version: string | null;
   candidateKey: string | null;
   pinned: boolean;
+  /** Stored override that no longer resolves (chain fell back); null otherwise. */
+  storedOverride: string | null;
 }
 
 export interface PiInstallsResponse {

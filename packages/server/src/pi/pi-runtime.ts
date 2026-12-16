@@ -51,6 +51,12 @@ interface PiRuntimeConsumer {
 	candidateKey: string | null;
 	/** True when an explicit override pins this consumer. */
 	pinned: boolean;
+	/**
+	 * The stored override path when it no longer resolves (the file is gone, so
+	 * the chain fell back). Lets the picker show the stale pin as its own row
+	 * so Save can clear it. See change: pi-runtime-install-registry.
+	 */
+	storedOverride: string | null;
 }
 
 export interface PiRuntimeSnapshot {
@@ -188,6 +194,8 @@ function consumerOf(
 ): PiRuntimeConsumer {
 	const res = registry.resolve(tool);
 	const entry = res.ok ? res.path : null;
+	const stored = registry.listOverrides()[tool] ?? null;
+	const storedOverride = stored && res.source !== "override" ? stored : null;
 	if (!entry) {
 		return {
 			path: null,
@@ -195,6 +203,7 @@ function consumerOf(
 			version: null,
 			candidateKey: null,
 			pinned: res.source === "override",
+			storedOverride,
 		};
 	}
 	const ownPkgDir = pkgDirForEntry(entry);
@@ -213,6 +222,7 @@ function consumerOf(
 		version: match?.version ?? (ownPkgDir ? readPkgVersion(path.join(ownPkgDir, "package.json")) : null),
 		candidateKey: match?.key ?? null,
 		pinned: res.source === "override",
+		storedOverride,
 	};
 }
 
