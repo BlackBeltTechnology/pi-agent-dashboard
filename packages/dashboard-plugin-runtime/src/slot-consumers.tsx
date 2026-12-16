@@ -916,7 +916,7 @@ export function ToolRendererSlot({
  * (other plugins claim it with `config.actionId`). See change:
  * decouple-automation-plugin-core-hooks.
  */
-export const AUTOMATION_ACTION_EDITOR_SLOT = "plugin:automation:action-editor" as const;
+const AUTOMATION_ACTION_EDITOR_SLOT = "plugin:automation:action-editor" as const;
 
 /**
  * Render the first `plugin:automation:action-editor` claim whose `config.actionId`

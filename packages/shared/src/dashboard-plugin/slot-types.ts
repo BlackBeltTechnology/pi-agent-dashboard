@@ -68,11 +68,6 @@ export function isPluginSlotId(id: string): id is PluginSlotId {
   return PLUGIN_SLOT_ID_PATTERN.test(id);
 }
 
-/** Owner plugin id of a plugin-scoped slot id (`plugin:<owner>:<slot>` → `<owner>`). */
-export function pluginSlotOwner(id: PluginSlotId): string {
-  return id.split(":")[1] ?? "";
-}
-
 /** How many contributions a slot allows. */
 export type Multiplicity = "one" | "many" | "one-active";
 
@@ -84,14 +79,6 @@ export interface SlotDefinition {
   payloadTier: PayloadTier;
   description: string;
 }
-
-/** Contract shared by every plugin-scoped slot (the owner defines the props). */
-export const PLUGIN_SLOT_DEFINITION: SlotDefinition = {
-  multiplicity: "many",
-  payloadTier: "react-only",
-  description:
-    "Plugin-owned extension point (`plugin:<owner>:<slot>`): claimed by other plugins, rendered by the owning plugin with its own props contract.",
-};
 
 /** Frozen slot definitions map for v0.x (host-owned slots only). */
 export const SLOT_DEFINITIONS: Record<CoreSlotId, SlotDefinition> = {
