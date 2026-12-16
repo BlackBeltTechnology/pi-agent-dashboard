@@ -4,11 +4,11 @@
 
 This is a **design-only** companion: no `proposal.md`, no specs, no tasks. It records how [`add-ticket-boardui`](../add-ticket-boardui/design.md) (specs `session-card-section-visibility`, `ticket-board-api`, `ticket-board-ui`; source design [`docs/ticket-boardui.md`](../../../docs/ticket-boardui.md)) would have to change if tickets are kept in sync with GitHub Issues. The original change is not edited. At the time of writing 1 of its 119 tasks is done.
 
-Scenario (shared decisions S1–S10, see the sibling companions): `tickets/` in git stays the system of record (S1); a sync tool connects it hub-and-spoke to GitHub Issues (push + pull) and to Jira JNG (pull only until the freeze, which stays possible, S2). Hub keys follow GitHub numbers (S3). The hub workflow gains the GitHub statuses (S4); comments can be deleted via tombstones (S5); sync settings live outside `tickets/` (S6); version handling uses `requires` + feature classes (S7); the sync runs in CI, local `tix sync` is dry-run only (S8); attachments stay on Gitea (S9); the sync actor has a standing exemption (S10).
+Scenario (shared decisions S1–S10, see the sibling companions): `tickets/` in git stays the system of record (S1); a sync tool connects it hub-and-spoke to GitHub Issues (push + pull) and to Jira JNG (pull only until the freeze, which stays possible, S2). Hub keys follow GitHub numbers (S3). The hub workflow gains the GitHub statuses (S4); comments can be deleted via tombstones (S5); sync settings live outside `tickets/` (S6); version handling uses `requires` + feature classes (S7); there is no sync runner: users run `tix pull` (GitHub → any branch, merged like a branch with user-resolved conflicts) and `tix push` (default branch → GitHub, run by whoever merges) against the shared snapshot ref `tix/github` (S8); attachments stay on Gitea (S9); the sync actor has a standing exemption (S10).
 
 The board is a **reader of the hub**. Almost everything in the two-way design reaches it as different file content (more states, pulled events, shrunk comment lists) or as a new header datum. The board's own changes are small: the outdated-tool banner (S7), the offered commands (S4), remote links and a "last synced" indicator.
 
-Siblings: `add-ticket-common-format-two-way-sync` (format: states, tombstone op, features, `requires`), `ticket-handler-cli-two-way-sync` (`tix sync`, `claim`, `move`, rename), `add-ticket-handling-tool-two-way-sync` (search), judo-ng `sync-github-issues`.
+Siblings: `add-ticket-common-format-two-way-sync` (format: states, tombstone op, features, `requires`), `ticket-handler-cli-two-way-sync` (`tix pull`/`tix push`, `claim`, `move`, rename), `add-ticket-handling-tool-two-way-sync` (search), judo-ng `sync-github-issues`.
 
 ## Goals / Non-Goals
 
@@ -20,7 +20,7 @@ Siblings: `add-ticket-common-format-two-way-sync` (format: states, tombstone op,
 - Sync bursts (pulled commits, renames) keep the existing live-update behaviour.
 
 **Non-Goals:**
-- A "sync now" button, `tix sync` command offered in the UI, or any call to the GitHub/Jira API from the plugin.
+- A "sync now" button, running `tix pull`/`tix push` from the UI, or any call to the GitHub/Jira API from the plugin.
 - Reading GitHub repository boards or Projects v2 (G5, G6) through the API; embedding them.
 - Per-repo format-core versions inside the dashboard (S7 open question 2: warn only).
 - Writing anything on the user's behalf; changes to `tix` (owned by `ticket-handler-cli-two-way-sync`).
@@ -28,8 +28,8 @@ Siblings: `add-ticket-common-format-two-way-sync` (format: states, tombstone op,
 ## Decisions
 
 ### D1 — Board never triggers or hosts sync
-No sync button, no auto-sync, and no `tix sync` line in the "Commands" block. The server still spawns only `tix show` and `tix --version`, holds no `tickets/.lock`, and makes no network call to GitHub or Jira.
-Rationale: the runner is CI on develop (S8); local `tix sync` is a dry run, so a copyable command offers nothing useful on the board, and a UI trigger would make the dashboard a second writer to the remote. Remote changes reach the board only as git commits (pull/merge), never as writes by the plugin.
+No sync button and no auto-sync. The server still spawns only `tix show` and `tix --version`, holds no `tickets/.lock`, and makes no network call to GitHub or Jira. The "Commands" block may show copyable `tix pull` / `tix push` lines (text only, like the other commands), never run them.
+Rationale: pull and push are user actions that can end in a merge the user must resolve (S8); a UI trigger would make the dashboard a writer to the remote and to the working tree. Remote changes reach the board only as git commits (pull merges), never as writes by the plugin.
 Applies: S1, S2, S8. Facts: G7 (rate limits are the sync's budget, not the board's).
 
 ### D2 — Columns and tones come from the new workflow (S4)
@@ -56,19 +56,19 @@ The API gains `links: {github?: string, jira?: string}` on `/ticket` (and option
 Applies: S3, S6, S9. Facts: G11, J5.
 
 ### D5 — "Last synced" header datum
-`/header` returns `lastSync?: {at, remote: "github"|"jira", repo?, changedSince: N}` read from git only, local refs only, no fetch (like the rest of D8): `git --no-optional-locks log -1 --format=… --grep '^Tix-Sync:' HEAD -- tickets/`, where sync commits made by CI carry a trailer `Tix-Sync: github <repo-url>` (same for Jira pulls until the freeze). `changedSince` = ticket keys touched on `HEAD` after that commit (`git log <sha>..HEAD --name-only -- tickets/`, mapped like the uncommitted keys): a proxy for "hub changes not yet pushed", reported as "N tickets changed since the last sync". No trailer found → field omitted (folder never synced, or sync identity differs). New read-only recipes with `GIT_TIMEOUT` are added next to the D8 ones.
-The trailer is a contract with `ticket-handler-cli-two-way-sync` (and the CI workflow in `ticket-repo-setup`); without it the header silently omits the datum. The sync identity lives outside the tree (S6), so the board cannot filter by author and must rely on the trailer.
-Header per-branch caveat: hub state is per branch while GitHub's is global and instant (G14); sync only runs on develop (S8). The header shows last-sync of the checked-out `HEAD` and the existing "default branch has newer ticket commits" flag already covers a branch that lacks newer sync commits.
+`/header` returns `lastSync?: {at, remote: "github"|"jira", repo?, changedSince: N}` read from git only, local refs only, no fetch (like the rest of D8): `git --no-optional-locks log -1 --format=… --grep '^Tix-Sync:' HEAD -- tickets/`, where `tix pull` merge commits carry a trailer `Tix-Sync: github <repo-url>` (same for Jira pulls until the freeze), and the merged snapshot commit (second parent) carries `Tix-Sync-At`. `changedSince` = ticket keys touched on `HEAD` after that commit (`git log <sha>..HEAD --name-only -- tickets/`, mapped like the uncommitted keys): a proxy for "hub changes not yet pushed", reported as "N tickets changed since the last sync". No trailer found → field omitted (folder never synced, or sync identity differs). New read-only recipes with `GIT_TIMEOUT` are added next to the D8 ones.
+The trailer is a contract with `ticket-handler-cli-two-way-sync`; without it the header silently omits the datum. Optionally the header also reads the local `tix/github` ref tip (no fetch) to say whether a newer snapshot exists than the one merged into `HEAD` ("GitHub changes not merged"). The sync identity lives outside the tree (S6), so the board cannot filter by author and must rely on the trailer.
+Header per-branch caveat: hub state is per branch while GitHub's is global and instant (G14); pulls may be merged into any branch, pushes only go from develop (S8). The header shows last-sync of the checked-out `HEAD` and the existing "default branch has newer ticket commits" flag already covers a branch that lacks newer sync commits.
 Applies: S6, S8. Facts: G14.
 
 ### D6 — Live updates with sync bursts
-CI sync writes land in the hub clone as commits through `git pull`/merge, not as file writes by a local process. The original rules already handle that: ≤ 200 dirty keys → partial refetch; more (first sync catch-up, a long-idle clone, the initial 6.3k import) → `keys:"*"` rebuild; flushes at most every 750 ms. Decisions:
+Pulled changes land in other clones as commits through `git pull`/merge; in the clone that ran `tix pull` they are `tix` writes under the lock, followed by the user's merge commit. The original rules already handle that: ≤ 200 dirty keys → partial refetch; more (first sync catch-up, a long-idle clone, the initial 6.3k import) → `keys:"*"` rebuild; flushes at most every 750 ms. Decisions:
 - Keep the 200-key threshold and 750 ms flush; a burst gives several broadcasts, accepted.
-- No lock/atomic-write convention is needed for sync (local sync is dry-run only, S8); `tix` write conventions still matter for `tix` commands and variant B renames.
+- `tix pull` writes through the normal `tix` lock and atomic-write conventions, which the board already respects; a large pull in the local clone is a burst like any other.
 - Variant B (D9): a rename is a removed key plus a new key within one burst; `removedKeys` already covers it. Open detail panel on the removed key shows a "renamed to JNG-N" hint when the broadcast contains both (best effort: the board cannot link old→new, so the hint is "this ticket was removed or renamed; reload the board").
-- Latency between a GitHub edit and the card is `sync cadence + git pull`, not 1 s. The 1 s budget is unchanged but starts at the file change. The "last synced" indicator (D5) is how the user sees the cadence.
-- Echo: the board sees both a local `tix move` and its later sync push result as the same status; nothing flickers because the push changes GitHub, not the hub. G5's auto-moves (assign → Todo, linked PR → In progress/In review) do come back as pulled `src: github` moves and the card jumps column after the next sync: expected, documented in the risks.
-Applies: S8. Facts: G5, G16 (webhook/Actions events are why the sync is CI-driven, not board-driven).
+- Latency between a GitHub edit and the card is "until someone runs `tix pull` and the merge reaches this clone", not 1 s. The 1 s budget is unchanged but starts at the file change. The "last synced" indicator (D5) is how the user sees the cadence.
+- Echo: the board sees both a local `tix move` and its later sync push result as the same status; nothing flickers because the push changes GitHub, not the hub. G5's auto-moves (assign → Todo, linked PR → In progress/In review) do come back as pulled `src: github` moves and the card jumps column after the next pull merge: expected, documented in the risks.
+Applies: S8. Facts: G5.
 
 ### D7 — Deleted comments and sync-origin history (S5)
 `comments.md` is the derived rendering of non-tombstoned comments, so list and detail panel need no change: the `count` in the card shrinks, the comment section hides at 0, and the partial-detail fallback (reads `comments.md`) never sees deleted text. What does change is history, which comes from `tix show`: it will include the tombstone event (new op, `ticket-handler-cli-two-way-sync` / format companion). The panel's recogniser renders a deleted comment as one line "comment removed" with the actor and time, never the content, and any event op it does not recognise as a generic escaped line (op name + actor) so a new op cannot break rendering. Events with `src` show a small "via GitHub"/"via Jira" tag (optional if `show@1` returns `src`).
@@ -116,13 +116,13 @@ Change kinds: Keep / Extend / Rewrite / Remove / New. 15 Extend, 3 Rewrite, 0 Re
 
 | Spec | Requirement | Change kind | What changes |
 |---|---|---|---|
-| ticket-board-api | The server never changes tickets | Extend | Add: never spawns `tix sync`, no network call to GitHub/Jira (D1). |
+| ticket-board-api | The server never changes tickets | Extend | Add: never spawns `tix pull`/`tix push`, no network call to GitHub/Jira (D1). |
 | ticket-board-api | Board list from frontmatter | Extend | New workflow states (D2); statuses outside `workflow.states` stay diagnostics; sync maps only hub states; with variant B provisional keys are accepted (D9). |
 | ticket-board-api | Card fields | Extend | Optional `provisional` flag (variant B); remote link stays detail-only (D4, D9). |
 | ticket-board-api | Partial refetch by key | Extend | `removedKeys` also covers sync renames (variant B), not only renumbering (D6). |
 | ticket-board-api | Config errors | Extend | `requires` and `features` are valid `config@1` keys; no sync key exists (S6); unknown config schema stays the only "no cards" case (D8). |
 | ticket-board-api | Ticket detail through `tix show` | Extend | Key regex admits provisional keys (B); `links` on `/ticket` (D4); recogniser for tombstone event and `src` tag, generic line for unknown ops (D7). `show@1` additions owned by `ticket-handler-cli-two-way-sync`. |
-| ticket-board-api | Live updates | Extend | Sync arrives as pulled commits; renames as removed+new keys; latency = sync cadence + pull (D6). |
+| ticket-board-api | Live updates | Extend | Sync arrives as pulled commits; renames as removed+new keys; latency = until a `tix pull` merge reaches the clone (D6). |
 | ticket-board-api | Full rebuild on broad changes | Extend | Sync catch-up pulls above 200 keys rebuild and broadcast `keys:"*"`; bursts give several broadcasts, accepted (D6). |
 | ticket-board-api | Newer format is announced once | Rewrite | `formatTooNew` replaced by `outdated {required, level, unknownFeatures, leftOut}`, announced once per change of state, three levels, supported tickets still shown (D8). |
 | ticket-board-api | Git header state | Extend | `lastSync` + `changedSince` from the `Tix-Sync` trailer (D5); new read-only git recipes. |
@@ -131,7 +131,7 @@ Change kinds: Keep / Extend / Rewrite / Remove / New. 15 Extend, 3 Rewrite, 0 Re
 | ticket-board-api | Provisional tickets (variant B only) | New | Index and key validation accept the provisional pattern; card flagged; rename handled as removed + new (D9). |
 | ticket-board-ui | Columns from the workflow | Extend | Seven GitHub-status states; `workflow.labels` = GitHub names; `not-planned`/`duplicate` behind "Show closed" (D2). |
 | ticket-board-ui | Closed tickets window | Extend | Applies to `not-planned`/`duplicate`; `resolved` for pulled closures = GitHub event time (D2). |
-| ticket-board-ui | Read-only interaction | Extend | Explicit: no sync button, no `tix sync` command (D1). |
+| ticket-board-ui | Read-only interaction | Extend | Explicit: no sync button; `tix pull`/`tix push` only as copyable text (D1). |
 | ticket-board-ui | Offered commands follow the workflow | Rewrite | `/board` `commands` from format-core helpers; fully connected workflow, no terminal states, many-target presentation; `claim` per explicit start state (D3). |
 | ticket-board-ui | Detail panel | Extend | GitHub (and pre-freeze Jira) link, "comment removed" history line, `src` tag, provisional note (D4, D7, D9). |
 | ticket-board-ui | Newer format banner | Rewrite | Three levels with the S7 wording; names required version; update-dashboard action; supported tickets still listed (D8). |
@@ -151,7 +151,7 @@ Keep (36): session-card-section-visibility: Plugins read their own section visib
 - **D10 (bundled `tix`):** the bundled `tix` must support the S7 reader behaviour so a banner and `tix show` agree.
 - **D11 (security):** key regex admits provisional keys (B); the link base must be `https` and from the trailer/dashboard setting only.
 - **D13 (mockups):** two mocks to redo (D11 here).
-- **Risks:** add "Stale view" = sync cadence; "Auto-moves flip columns"; "Trailer dependency".
+- **Risks:** add "Stale view" = until someone pulls; "Auto-moves flip columns"; "Trailer dependency".
 - **Non-Goals:** unchanged; add "no GitHub/Jira API access from the plugin".
 
 ## Remote losses
@@ -167,9 +167,9 @@ What the hub board shows but GitHub cannot round-trip (nothing the board does is
 
 ## Risks / Trade-offs
 
-- **[Stale view]** → The board shows the hub, which lags GitHub by sync cadence plus the user's pull. Mitigation: "last synced" (D5), existing "default branch newer" flag.
-- **[Trailer dependency]** → `lastSync` and the GitHub link base depend on a commit trailer from the sync CI. Without it the datum is silently absent; documented as a contract with `ticket-handler-cli-two-way-sync` and `ticket-repo-setup`.
-- **[Auto-moves flip columns]** → GitHub moves issues itself (assign → Todo, linked PR → In progress / In review, G5); the card jumps after the next sync with no local action. Documented, not mitigated.
+- **[Stale view]** → The board shows the hub, which lags GitHub until someone runs `tix pull` and the merge reaches this clone. Mitigation: "last synced" (D5), the "GitHub changes not merged" hint, `tix`'s `snapshot-stale` warning, existing "default branch newer" flag.
+- **[Trailer dependency]** → `lastSync` and the GitHub link base depend on a commit trailer written by `tix pull`. Without it the datum is silently absent; documented as a contract with `ticket-handler-cli-two-way-sync`.
+- **[Auto-moves flip columns]** → GitHub moves issues itself (assign → Todo, linked PR → In progress / In review, G5); the card jumps after the next pull merge with no local action. Documented, not mitigated.
 - **[Offered commands do not bind the remote]** → Transitions are enforced only for local `tix move` (G5); remote edits bypass the hub workflow.
 - **[Fully connected workflow clutter]** → Six move targets per card; the many-target presentation (D3) is needed, mock to be redone.
 - **[Incompat shows partial cards]** → D8 shows supported tickets under the red banner; a feature altering how supported tickets read could mislead. The banner says "cannot be shown correctly" and the list is marked incomplete.
@@ -178,7 +178,7 @@ What the hub board shows but GitHub cannot round-trip (nothing the board does is
 
 ## Migration Plan
 
-Order: (1) `add-ticket-common-format-two-way-sync` and `ticket-handler-cli-two-way-sync` land first (workflow states, tombstone op, features/`requires`, format-core helpers, `Tix-Sync` trailer, `show@1` additions); (2) this change, implemented as part of `add-ticket-boardui` before its first release (no task of the original is done beyond 1/119, so the items are folded into its tasks rather than patched after); (3) judo-ng `sync-github-issues` migrates the data and starts the CI sync after a dashboard release that contains the new banner is installed. No data migration in the board; rollback = original board behaviour with the old banner.
+Order: (1) `add-ticket-common-format-two-way-sync` and `ticket-handler-cli-two-way-sync` land first (workflow states, tombstone op, features/`requires`, format-core helpers, `Tix-Sync` trailer, `show@1` additions); (2) this change, implemented as part of `add-ticket-boardui` before its first release (no task of the original is done beyond 1/119, so the items are folded into its tasks rather than patched after); (3) judo-ng `sync-github-issues` migrates the data and creates the snapshot refs after a dashboard release that contains the new banner is installed; from then on users pull and push. No data migration in the board; rollback = original board behaviour with the old banner.
 
 ## Open Questions
 

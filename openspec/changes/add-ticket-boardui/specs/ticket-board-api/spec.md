@@ -35,15 +35,22 @@ The plugin server SHALL register only `GET` routes. It SHALL NOT write, rename o
 - **THEN** `.git/index` SHALL keep its modification time
 
 ### Requirement: Board list from frontmatter
-`GET /api/plugins/ticket-boardui/board?cwd=` SHALL return the workflow (states in configured order, categories, `initial`, `transitions`, `labels` and `tones` when configured) and cards built with the `ticket-cycle` format core from the frontmatter of `ticket.md`, `relations.md` and `comments.md`. It SHALL also return the configured `priorities` in configured order (highest first). The list SHALL NOT fold `events.jsonl` or read `index.md`.
+`GET /api/plugins/ticket-boardui/board?cwd=` SHALL return the workflow (see "Board returns the state order") and cards built with the `ticket-cycle` format core from the frontmatter of `ticket.md`, `relations.md` and `comments.md`. It SHALL also return the configured `priorities` in configured order (highest first). The list SHALL NOT fold `events.jsonl` or read `index.md`.
 
 #### Scenario: Events are not read
 - **WHEN** the board list is built
 - **THEN** no `events.jsonl` and no `index.md` SHALL be opened
 
 #### Scenario: Priorities and tones returned
-- **WHEN** `config.yaml` lists `priorities: [blocker, critical, major, moderate, minor, trivial]` and `workflow.tones: {blocked: error}`
-- **THEN** `/board` SHALL return `priorities` in that order and `workflow.tones.blocked` SHALL be `"error"`
+- **WHEN** `config.yaml` lists `priorities: [blocker, critical, major, moderate, minor, trivial]` and `workflow.tones: {in-review: warning}`
+- **THEN** `/board` SHALL return `priorities` in that order and `workflow.tones.in-review` SHALL be `"warning"`
+
+### Requirement: Board returns the state order
+The `/board` workflow SHALL carry the states in configured order, categories, `initial`, `start`, `ready`, `labels` and `tones` when configured, and a `stateRank` map (state → `stateRank(config, state)` of the format core) so the client marks backward moves without its own ordering rule. It SHALL carry no transition graph.
+
+#### Scenario: State order returned
+- **WHEN** `config.yaml` has the template workflow (`backlog, todo, in-progress, in-review, done, not-planned, duplicate`; `start: in-progress`; `ready: todo`)
+- **THEN** `/board` SHALL return `start: "in-progress"`, `ready: "todo"` and `stateRank` `{backlog: 0, todo: 1, in-progress: 2, in-review: 3, done: 4, not-planned: 4, duplicate: 4}`, and no `transitions` field
 
 ### Requirement: Card fields
 A card SHALL carry key, title, status, type, priority, assignee, `rank`, `created`, `resolved`, components, labels, `referenced_modules`, parent key, relation count and comment count.
