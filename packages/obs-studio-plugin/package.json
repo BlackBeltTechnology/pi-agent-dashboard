@@ -68,6 +68,38 @@
         "parentPath": "/settings/plugins/obs-studio",
         "presentation": "content"
       }
+    ],
+    "routeTiers": [
+      {
+        "method": "POST",
+        "path": "/api/plugins/obs-studio/:service/record",
+        "tier": "operate"
+      },
+      {
+        "method": "POST",
+        "path": "/api/plugins/obs-studio/:service/scene",
+        "tier": "operate"
+      },
+      {
+        "method": "GET",
+        "path": "/api/plugins/obs-studio/:service/screenshot",
+        "tier": "operate"
+      },
+      {
+        "method": "GET",
+        "path": "/api/plugins/obs-studio/:service/status",
+        "tier": "observe"
+      },
+      {
+        "method": "POST",
+        "path": "/api/plugins/obs-studio/:service/virtualcam",
+        "tier": "operate"
+      },
+      {
+        "method": "GET",
+        "path": "/api/plugins/obs-studio/instances",
+        "tier": "observe"
+      }
     ]
   },
   "peerDependencies": {

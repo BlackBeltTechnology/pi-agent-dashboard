@@ -56,6 +56,98 @@
         "component": "GoogleSettings",
         "tab": "general"
       }
+    ],
+    "routeTiers": [
+      {
+        "method": "POST",
+        "path": "/api/plugins/google/accounts",
+        "tier": "operate"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/plugins/google/accounts/:sub",
+        "tier": "operate"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/plugins/google/accounts/:sub",
+        "tier": "operate"
+      },
+      {
+        "method": "POST",
+        "path": "/api/plugins/google/accounts/:sub/products",
+        "tier": "operate"
+      },
+      {
+        "method": "POST",
+        "path": "/api/plugins/google/accounts/:sub/reauth",
+        "tier": "operate"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/plugins/google/clients",
+        "tier": "operate"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/plugins/google/clients/:id",
+        "tier": "operate"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/plugins/google/clients/:id",
+        "tier": "operate"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/plugins/google/disclosure",
+        "tier": "operate"
+      },
+      {
+        "method": "GET",
+        "path": "/api/plugins/google/oauth/callback",
+        "tier": "operate"
+      },
+      {
+        "method": "GET",
+        "path": "/api/plugins/google/oauth/remote-callback",
+        "tier": "operate"
+      },
+      {
+        "method": "POST",
+        "path": "/api/plugins/google/picker-token",
+        "tier": "operate"
+      },
+      {
+        "method": "POST",
+        "path": "/api/plugins/google/setup/run",
+        "tier": "operate"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/plugins/google/setup/run/:id",
+        "tier": "operate"
+      },
+      {
+        "method": "GET",
+        "path": "/api/plugins/google/setup/run/:id",
+        "tier": "operate"
+      },
+      {
+        "method": "POST",
+        "path": "/api/plugins/google/setup/run/:id/continue",
+        "tier": "operate"
+      },
+      {
+        "method": "POST",
+        "path": "/api/plugins/google/setup/run/:id/takeover",
+        "tier": "operate"
+      },
+      {
+        "method": "GET",
+        "path": "/api/plugins/google/state",
+        "tier": "operate"
+      }
     ]
   },
   "peerDependencies": {

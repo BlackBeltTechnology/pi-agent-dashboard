@@ -56,6 +56,83 @@
         "component": "GmailSettings",
         "tab": "general"
       }
+    ],
+    "routeTiers": [
+      {
+        "method": "GET",
+        "path": "/api/plugins/gmail/accounts",
+        "tier": "operate"
+      },
+      {
+        "method": "POST",
+        "path": "/api/plugins/gmail/accounts",
+        "tier": "operate"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/plugins/gmail/accounts/:sub",
+        "tier": "operate"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/plugins/gmail/accounts/:sub",
+        "tier": "operate"
+      },
+      {
+        "method": "POST",
+        "path": "/api/plugins/gmail/accounts/:sub/filters",
+        "tier": "operate"
+      },
+      {
+        "method": "POST",
+        "path": "/api/plugins/gmail/accounts/:sub/level",
+        "tier": "operate"
+      },
+      {
+        "method": "POST",
+        "path": "/api/plugins/gmail/accounts/:sub/reauth",
+        "tier": "operate"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/plugins/gmail/client",
+        "tier": "operate"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/plugins/gmail/setup",
+        "tier": "operate"
+      },
+      {
+        "method": "POST",
+        "path": "/api/plugins/gmail/setup/run",
+        "tier": "operate"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/plugins/gmail/setup/run/:id",
+        "tier": "operate"
+      },
+      {
+        "method": "GET",
+        "path": "/api/plugins/gmail/setup/run/:id",
+        "tier": "operate"
+      },
+      {
+        "method": "POST",
+        "path": "/api/plugins/gmail/setup/run/:id/continue",
+        "tier": "operate"
+      },
+      {
+        "method": "POST",
+        "path": "/api/plugins/gmail/setup/run/:id/takeover",
+        "tier": "operate"
+      },
+      {
+        "method": "GET",
+        "path": "/api/plugins/gmail/state",
+        "tier": "operate"
+      }
     ]
   },
   "peerDependencies": {

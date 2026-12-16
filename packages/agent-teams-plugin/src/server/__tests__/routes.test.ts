@@ -12,6 +12,7 @@ import { hasRouteTier, routeTier } from "@blackbelt-technology/pi-dashboard-shar
 import Fastify, { type FastifyInstance } from "fastify";
 import { afterEach, describe, expect, it } from "vitest";
 import { createTeamsEnv, type TeamsEnv } from "../../__tests__/harness/index.js";
+import { registerAgentTeamsRouteTiers } from "../../__tests__/harness/manifest-route-tiers.js";
 import { SNAPSHOT_MAIL_LIMIT, SNAPSHOT_MAIL_TEXT_MAX } from "../../shared/constants.js";
 import type { TeamListResponse, TeamSnapshot } from "../../shared/snapshot.js";
 import type { Team } from "../../shared/types.js";
@@ -125,6 +126,7 @@ describe("route exposure (S100)", () => {
   });
 
   it("both GETs are tiered observe", () => {
+    registerAgentTeamsRouteTiers();
     for (const p of [`${API_PREFIX}/teams`, `${API_PREFIX}/teams/:id`]) {
       expect(hasRouteTier("GET", p), p).toBe(true);
       expect(routeTier("GET", p), p).toBe("observe");

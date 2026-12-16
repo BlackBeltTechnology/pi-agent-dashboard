@@ -1,13 +1,16 @@
 /**
- * Route tiers (test-plan S27): both POST rows exist in `ROUTE_TIERS` at `control`
+ * Route tiers (test-plan S27): both POST rows are declared in the manifest's `routeTiers` at `control`
  * and match the patterns the router really reports for the concrete URLs; a
  * credential below the tier is refused (403) by the gate, which decides on the
  * matched route PATTERN with these same two primitives (`routeTier`, `rank`).
+ * Rows live in `package.json#pi-dashboard-plugin.routeTiers` (see change:
+ * plugin-declared-route-tiers); the loader registers them at boot, the test does the same.
  * See change: add-agent-teams-ui.
  */
-import { hasRouteTier, ROUTE_TIERS, routeTier } from "@blackbelt-technology/pi-dashboard-shared/route-tiers.js";
+import { clearPluginRouteTiers, hasRouteTier, routeTier } from "@blackbelt-technology/pi-dashboard-shared/route-tiers.js";
 import { rank, type Tier } from "@blackbelt-technology/pi-dashboard-shared/tiers.js";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { MANIFEST_ROUTE_TIERS, registerAgentTeamsRouteTiers } from "../../__tests__/harness/manifest-route-tiers.js";
 import { createUiEnv, type UiEnv } from "../../__tests__/harness/ui-env.js";
 
 const STOP = "/api/plugins/agent-teams/teams/:id/members/:name/stop";
@@ -25,11 +28,15 @@ const TEMPLATES_HOOKS_ROWS: ReadonlyArray<readonly [method: string, path: string
 ];
 
 const envs: UiEnv[] = [];
+beforeEach(() => {
+  registerAgentTeamsRouteTiers();
+});
 afterEach(async () => {
+  clearPluginRouteTiers();
   await Promise.all(envs.splice(0).map((e) => e.close()));
 });
 
-describe("ROUTE_TIERS rows (S27)", () => {
+describe("manifest routeTiers rows (S27)", () => {
   it("both POST routes are tier control; the GETs stay observe", () => {
     for (const p of [STOP, SHUTDOWN]) {
       expect(hasRouteTier("POST", p), p).toBe(true);
@@ -58,13 +65,13 @@ describe("ROUTE_TIERS rows (S27)", () => {
     await e.app.inject({ method: "DELETE", url: `${api}/hook-trust?cwd=/nowhere&hash=h` });
     // add-agent-teams-openspec: the group relaunch route (mounted by `openspec/relaunch-route.ts`).
     await e.app.inject({ method: "POST", url: `${api}/openspec-relaunch`, payload: {} });
-    const rows = ROUTE_TIERS.filter((r) => r.path.startsWith("/api/plugins/agent-teams/")).map((r) => `${r.method} ${r.path}`);
+    const rows = MANIFEST_ROUTE_TIERS.map((r) => `${r.method} ${r.path}`);
     expect(rows.sort()).toEqual([...new Set(seen)].sort());
     expect(rows).toHaveLength(11);
   });
 });
 
-describe("templates-hooks ROUTE_TIERS rows", () => {
+describe("templates-hooks manifest routeTiers rows", () => {
   it.each(TEMPLATES_HOOKS_ROWS)("%s %s is tier %s", (method, route, tier) => {
     expect(hasRouteTier(method, route), route).toBe(true);
     expect(routeTier(method, route), route).toBe(tier);

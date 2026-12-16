@@ -55,7 +55,139 @@
         "component": "FolderTeamSection"
       }
     ],
-    "i18nCatalog": "catalog"
+    "i18nCatalog": "catalog",
+    "routeTiers": [
+      {
+        "method": "GET",
+        "path": "/api/plugins/team/agents",
+        "tier": "operate"
+      },
+      {
+        "method": "GET",
+        "path": "/api/plugins/team/agents/:key/conversations",
+        "tier": "operate"
+      },
+      {
+        "method": "POST",
+        "path": "/api/plugins/team/agents/:key/conversations",
+        "tier": "operate"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/plugins/team/agents/:key/conversations/:c",
+        "tier": "operate"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/plugins/team/agents/:key/conversations/:c",
+        "tier": "operate"
+      },
+      {
+        "method": "GET",
+        "path": "/api/plugins/team/agents/:key/conversations/:c/history",
+        "tier": "operate"
+      },
+      {
+        "method": "POST",
+        "path": "/api/plugins/team/agents/:key/conversations/:c/restart",
+        "tier": "operate"
+      },
+      {
+        "method": "POST",
+        "path": "/api/plugins/team/agents/:key/conversations/:c/session",
+        "tier": "operate"
+      },
+      {
+        "method": "GET",
+        "path": "/api/plugins/team/me",
+        "tier": "operate"
+      },
+      {
+        "method": "GET",
+        "path": "/api/plugins/team/personas",
+        "tier": "operate"
+      },
+      {
+        "method": "POST",
+        "path": "/api/plugins/team/personas",
+        "tier": "operate"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/plugins/team/personas/:key",
+        "tier": "operate"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/plugins/team/personas/:key",
+        "tier": "operate"
+      },
+      {
+        "method": "POST",
+        "path": "/api/plugins/team/personas/:key/fork",
+        "tier": "operate"
+      },
+      {
+        "method": "GET",
+        "path": "/api/plugins/team/projects",
+        "tier": "operate"
+      },
+      {
+        "method": "POST",
+        "path": "/api/plugins/team/projects",
+        "tier": "operate"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/plugins/team/projects/:id",
+        "tier": "operate"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/plugins/team/projects/:id",
+        "tier": "operate"
+      },
+      {
+        "method": "POST",
+        "path": "/api/plugins/team/projects/match",
+        "tier": "operate"
+      },
+      {
+        "method": "GET",
+        "path": "/api/plugins/team/skills",
+        "tier": "operate"
+      },
+      {
+        "method": "POST",
+        "path": "/api/plugins/team/skills",
+        "tier": "operate"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/plugins/team/skills/:name",
+        "tier": "operate"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/plugins/team/skills/:name",
+        "tier": "operate"
+      },
+      {
+        "method": "POST",
+        "path": "/api/plugins/team/skills/:name/impact",
+        "tier": "operate"
+      },
+      {
+        "method": "GET",
+        "path": "/api/plugins/team/skills/available",
+        "tier": "operate"
+      },
+      {
+        "method": "GET",
+        "path": "/api/plugins/team/users",
+        "tier": "operate"
+      }
+    ]
   },
   "dependencies": {
     "@blackbelt-technology/dashboard-plugin-runtime": "^0.12.1",
