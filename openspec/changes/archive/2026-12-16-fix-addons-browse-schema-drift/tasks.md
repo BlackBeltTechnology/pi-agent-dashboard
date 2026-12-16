@@ -22,5 +22,5 @@
 
 - [x] 3.1 E2E in `tests/e2e/addons-hub.spec.ts` (exemplar: same file): harness with missing suggested entries · Settings > Add-ons > Browse, open the Install menu, pick "Install suggested" · suggested rows show Queued or Installing… (test-plan #10)
 - [x] 3.2 Update `packages/docs-site/src/content/docs/openspec-packages/addons-discover.mdx` (Browse section: Install menu replaces the two bulk buttons).
-- [ ] 3.3 Manual: built client, dark + light · open Browse · matches `mockups/2026-12-16-addons-search-outline` (test-plan: manual-only, #11)
+- [x] 3.3 Manual: built client, dark + light · open Browse · matches `mockups/2026-12-16-addons-search-outline` (test-plan: manual-only, #11)
 - [x] 3.4 `npm test` green; build the client, restart; update the `packages/AGENTS.md`, `settings/kit/AGENTS.md` and `*.AGENTS.md` rows for the touched files.
