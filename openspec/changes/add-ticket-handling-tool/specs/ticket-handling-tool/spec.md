@@ -204,6 +204,10 @@ The order SHALL be the kb score multiplied by the first matching `tickets/config
 - **WHEN** only a `done` ticket matches the query
 - **THEN** it SHALL be returned
 
+#### Scenario: Every closed state demoted
+- **WHEN** the template `search_weights` apply and an open, a `not-planned` and a `duplicate` ticket without linked changes match with the same kb score
+- **THEN** the open ticket SHALL rank first and the `not-planned` and `duplicate` tickets SHALL carry factor 0.8
+
 ### Requirement: Closed tickets findable by title
 
 On the committed fixture corpus, each of the 30 sampled closed tickets searched by its own title SHALL be in the `ticket_search` top 10.
