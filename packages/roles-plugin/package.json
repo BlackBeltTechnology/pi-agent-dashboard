@@ -69,6 +69,11 @@
           "page": "default-model",
           "title": "Roles"
         }
+      },
+      {
+        "slot": "shell-headless",
+        "component": "RolesFeedListener",
+        "module": "./src/RolesFeedListener.tsx"
       }
     ],
     "bridge": "./src/bridge/index.ts"

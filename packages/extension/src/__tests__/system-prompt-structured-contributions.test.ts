@@ -87,8 +87,10 @@ describe("first-party injectors keep structured contributions provider-visible",
       sendMessage: () => {},
       events: {
         emit: (channel: string, data: any) => {
-          if (channel === "roles:get-all") data.roles = { fast: "anthropic/claude-haiku-4-5" };
           for (const h of listeners.get(channel) ?? []) h(data);
+          // After the listeners: the roles bridge now registers its own disk-backed
+          // `roles:get-all` handler; this pins the map the guidance sees.
+          if (channel === "roles:get-all") data.roles = { fast: "anthropic/claude-haiku-4-5" };
         },
         on: (channel: string, h: (d: any) => void) => {
           listeners.set(channel, [...(listeners.get(channel) ?? []), h]);

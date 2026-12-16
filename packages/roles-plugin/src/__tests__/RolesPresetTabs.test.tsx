@@ -72,9 +72,19 @@ interface SendCapture {
   fn: (m: unknown) => void;
 }
 
+// `useRolesFeed` asks for a fresh roles/models copy when the surface mounts; those
+// refresh requests are not the dispatches under test (see useRolesFeed.test.tsx).
+const FEED_REQUESTS = new Set(["request_roles", "request_models"]);
+
 function makeSend(): SendCapture {
   const messages: unknown[] = [];
-  return { messages, fn: (m: unknown) => messages.push(m) };
+  return {
+    messages,
+    fn: (m: unknown) => {
+      if (FEED_REQUESTS.has((m as { type?: string } | null)?.type ?? "")) return;
+      messages.push(m);
+    },
+  };
 }
 
 function wrap(
