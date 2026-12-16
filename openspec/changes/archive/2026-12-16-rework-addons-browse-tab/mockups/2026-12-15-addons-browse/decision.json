@@ -1,0 +1,6 @@
+{
+  "status": "accepted",
+  "by": "agent",
+  "note": "Variant A accepted: pinned search at top that searches recommended AND npm packages (recommended matches pinned first); 6-row Recommended + Show all; Popular on npm; folded URL install (Enter opens confirm, text kept); unified install states. B and C not chosen.",
+  "at": "2026-12-15T10:16:36.727Z"
+}

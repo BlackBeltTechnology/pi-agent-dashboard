@@ -90,6 +90,20 @@ interface ReloadSessionSnapshot {
   compacting?: boolean;
 }
 
+/** Per-call options for `dispatchReload`. Defaults leave behaviour unchanged. */
+export interface DispatchReloadOptions {
+  /**
+   * A busy refusal returns `refused` WITHOUT emitting the refusal
+   * `command_feedback` (the package drain defers and retries it silently).
+   */
+  quietRefusal?: boolean;
+  /**
+   * Fired once when a reload this call forwarded settles: `true` on the
+   * bridge's terminal feedback, `false` at the 75 s deadline.
+   */
+  onForwardedSettled?: (sessionId: string, ok: boolean) => void;
+}
+
 export interface DispatchReloadContext {
   headlessPidRegistry: Pick<HeadlessPidRegistry, "getPid" | "listSessions">;
   getSession(sessionId: string): ReloadSessionSnapshot | undefined;
@@ -123,7 +137,7 @@ export interface DispatchReloadContext {
  * is a last-known value that may never advance, and refusing on it would make
  * the session permanently unreloadable.
  */
-function isReloadBusy(
+export function isReloadBusy(
   session: ReloadSessionSnapshot,
   connected: boolean,
 ): false | { message: string } {
@@ -162,7 +176,27 @@ const inFlightRespawns = new Map<string, Promise<void>>();
  * only by `settleForwardedReload` or the deadline. In-memory by design — a
  * server restart drops pending watches and emits nothing.
  */
-const forwardedReloads = new Map<string, { timer: ReturnType<typeof setTimeout>; armedAt: number }>();
+const forwardedReloads = new Map<
+  string,
+  { timer: ReturnType<typeof setTimeout>; armedAt: number; onSettled?: (sessionId: string, ok: boolean) => void }
+>();
+
+/** True while a forwarded `/reload` for the session has not yet reported. */
+export function isReloadArmed(sessionId: string): boolean {
+  return forwardedReloads.has(sessionId);
+}
+
+function notifySettled(
+  watch: { onSettled?: (sessionId: string, ok: boolean) => void } | undefined,
+  sessionId: string,
+  ok: boolean,
+): void {
+  try {
+    watch?.onSettled?.(sessionId, ok);
+  } catch (err) {
+    console.warn(`[reload] onForwardedSettled hook failed for session ${sessionId}:`, err);
+  }
+}
 
 /**
  * Sessions whose deadline expired: the bridge's late terminal feedback is
@@ -182,19 +216,22 @@ function clearExpiredMark(sessionId: string): void {
 function armForwardedReload(
   sessionId: string,
   emitCommandFeedback: DispatchReloadContext["emitCommandFeedback"],
+  onSettled?: (sessionId: string, ok: boolean) => void,
 ): void {
   clearExpiredMark(sessionId);
   const timer = setTimeout(() => {
-    if (forwardedReloads.get(sessionId)?.timer !== timer) return;
+    const armed = forwardedReloads.get(sessionId);
+    if (armed?.timer !== timer) return;
     forwardedReloads.delete(sessionId);
     console.warn(`[reload] forwarded reload deadline expired for session ${sessionId}`);
     emitCommandFeedback(sessionId, RELOAD_COMMAND, "error", RELOAD_DEADLINE_MESSAGE);
+    notifySettled(armed, sessionId, false);
     const ttl = setTimeout(() => expiredForwardedReloads.delete(sessionId), FORWARDED_RELOAD_DEADLINE_MS);
     ttl.unref?.();
     expiredForwardedReloads.set(sessionId, ttl);
   }, FORWARDED_RELOAD_DEADLINE_MS);
   timer.unref?.();
-  forwardedReloads.set(sessionId, { timer, armedAt: Date.now() });
+  forwardedReloads.set(sessionId, { timer, armedAt: Date.now(), onSettled });
   console.log(`[reload] forwarded reload armed for session ${sessionId}`);
 }
 
@@ -210,6 +247,7 @@ export function settleForwardedReload(sessionId: string): "settled" | "drop" | "
     clearTimeout(watch.timer);
     forwardedReloads.delete(sessionId);
     console.log(`[reload] forwarded reload settled for session ${sessionId}`);
+    notifySettled(watch, sessionId, true);
     return "settled";
   }
   if (expiredForwardedReloads.has(sessionId)) {
@@ -268,6 +306,7 @@ export function reloadTargetSessionIds(
 export async function dispatchReload(
   sessionId: string,
   ctx: DispatchReloadContext,
+  opts: DispatchReloadOptions = {},
 ): Promise<ReloadOutcome> {
   const session = ctx.getSession(sessionId);
   const connected = ctx.isSessionConnected(sessionId);
@@ -284,7 +323,7 @@ export async function dispatchReload(
 
   const busy = isReloadBusy(session, connected);
   if (busy) {
-    ctx.emitCommandFeedback(sessionId, RELOAD_COMMAND, "error", busy.message);
+    if (!opts.quietRefusal) ctx.emitCommandFeedback(sessionId, RELOAD_COMMAND, "error", busy.message);
     return "refused";
   }
 
@@ -316,7 +355,7 @@ export async function dispatchReload(
   // connection probe: the reload itself briefly unregisters the session.
   // See change: fix-terminal-session-dashboard-reload (D5).
   if (forwardedReloads.has(sessionId)) {
-    ctx.emitCommandFeedback(sessionId, RELOAD_COMMAND, "error", RELOAD_IN_PROGRESS_MESSAGE);
+    if (!opts.quietRefusal) ctx.emitCommandFeedback(sessionId, RELOAD_COMMAND, "error", RELOAD_IN_PROGRESS_MESSAGE);
     return "refused";
   }
 
@@ -324,7 +363,7 @@ export async function dispatchReload(
   // `sendToSession`'s RETURN VALUE, not the connection probe alone: the socket
   // can close between the two.
   if (connected && ctx.sendToSession(sessionId, RELOAD_COMMAND)) {
-    armForwardedReload(sessionId, ctx.emitCommandFeedback);
+    armForwardedReload(sessionId, ctx.emitCommandFeedback, opts.onForwardedSettled);
     return "forwarded";
   }
 

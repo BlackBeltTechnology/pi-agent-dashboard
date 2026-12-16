@@ -50,7 +50,6 @@ function makeHarness(initialState: Map<string, SessionState>) {
     setOpenspecGroupsMap: noop,
     setModelRefreshErrorsMap: noop,
     setModelsMap: noop,
-    setRolesMap: noop,
     setSpawnResult: noop,
     setSessionOrderMap: noop,
     setPinnedDirectories: noop, setCollapsedFolders: noop, setFavoriteModels: noop,

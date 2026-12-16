@@ -188,6 +188,8 @@ export function useWebSocket(url: string, onIdentityExpired?: () => void | Promi
 
       ws.onopen = () => {
         setStatus("connected");
+        // The package-queue mirror re-reads the server queue on every (re)connect.
+        window.dispatchEvent(new Event("pi-ws-open"));
         backoffRef.current = 1000;
         failCountRef.current = 0;
         probeFailRef.current = 0;

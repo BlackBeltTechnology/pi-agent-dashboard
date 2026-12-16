@@ -19,9 +19,9 @@
  */
 import { createHash } from "node:crypto";
 import path from "node:path";
-import type { BrowserHostConsentRow } from "@blackbelt-technology/pi-dashboard-shared/browser-host-ipc.js";
 import { sanitizeDisplayName } from "@blackbelt-technology/pi-dashboard-shared/display-name.js";
 import type { MenuItemConstructorOptions } from "electron";
+import type { BrowserHostConsentRow } from "./contract.js";
 import { type FsPort, nodeFsPort, readVersionedJson, writeJsonAtomic } from "./store.js";
 
 const FILE = "browser-host-consent.json";

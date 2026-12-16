@@ -7,9 +7,7 @@ Files in this directory. One row per source file.
 | `__tests__/codeql-anchor-contract.test.ts` | Static contract on the CodeQL analysis anchor (#E19–#E25). → see `__tests__/codeql-anchor-contract.test.ts.AGENTS.md` |
 | `__tests__/codeql-baseline-gates.test.ts` | `operator-authz` reasons cite their bounding gate (#E1–#E16, #E32). → see `__tests__/codeql-baseline-gates.test.ts.AGENTS.md` |
 | `__tests__/codeql-workflow-contract.test.ts` | Static contract for `.github/workflows/codeql.yml` (#E1)… → see `__tests__/codeql-workflow-contract.test.ts.AGENTS.md` |
-| `__tests__/config-auto-seed.test.ts` | `autoSeedProjects` loader — default… → see `__tests__/config-auto-seed.test.ts.AGENTS.md` |
-| `__tests__/config-pairing.test.ts` | #E1: `pairing.acceptLanRequests` loader… → see `__tests__/config-pairing.test.ts.AGENTS.md` |
-| `__tests__/client-build-deps-runtime.test.ts` | Repo-lint (#E6): client build deps… → see `__tests__/client-build-deps-runtime.test.ts.AGENTS.md` |
+| `__tests__/client-build-deps-runtime.test.ts` | Repo-lint (#E6): client `package.json` declares `vite`, `@vitejs/plugin-react`, `@tailwindcss/vite`,… → see `__tests__/client-build-deps-runtime.test.ts.AGENTS.md` |
 | `__tests__/ci-vitest-report-artifact.test.ts` | Repo-lint: every vitest job in `ci.yml` uploads its own JSON report `if: always()`. → see `__tests__/ci-vitest-report-artifact.test.ts.AGENTS.md` |
 | `__tests__/ci-affected-selection-contract.test.ts` | Parallel `ci.yml` contract (E30). → see `__tests__/ci-affected-selection-contract.test.ts.AGENTS.md` |
 | `__tests__/client-no-node-subjects-import.test.ts` | Guard: client never imports Node-only `forbidden-subjects`/`canonical-subject`. See change: ask-agent-file-access-in-chat. |
@@ -130,6 +128,7 @@ Files in this directory. One row per source file.
 | `pi-trust-resource-digest.ts` | Remote folder proof, Node-only. → see `pi-trust-resource-digest.ts.AGENTS.md` |
 | `pid-namespace.ts` | `buildPidNamespace(opts)`: single builder of pi pid-namespace report. → see `pid-namespace.ts.AGENTS.md` |
 | `plugin-bridge-register.ts` | Dual-write contract. `registerPluginBridge` writes BOTH `dashboardPluginBridges["dashboard-<id>"]` AND… → see `plugin-bridge-register.ts.AGENTS.md` |
+| `plugin-ws-message-scope.ts` | → see `plugin-ws-message-scope.ts.AGENTS.md` |
 | `plugin-route-cwd.ts` | `admitRouteCwdParam` plugin-route cwd boundary. → see `plugin-route-cwd.ts.AGENTS.md` |
 | `preview-egress.ts` | → `preview-egress.ts.AGENTS.md` |
 | `project-name.ts` | Portable project-name rules + `isPortableProjectName` guard. → see `project-name.ts.AGENTS.md` |
@@ -179,7 +178,7 @@ Files in this directory. One row per source file.
 | `tunnel-concurrency.ts` | Resolves WHICH providers run and in which mode.… → see `tunnel-concurrency.ts.AGENTS.md` |
 | `tunnel-provider.ts` | Tunnel ("Gateway") provider abstraction types. Exports `TunnelProvider` interface (`id`, `kind`… → see `tunnel-provider.ts.AGENTS.md` |
 | `transcript-request-guard.ts` | Pure `decideTranscriptRequest()` — session id only, path-bearing field refused. → see `transcript-request-guard.ts.AGENTS.md` |
-| `__tests__/transcript-request-guard.test.ts` | L1 for the guard (#E13, #E14)… → see `__tests__/transcript-request-guard.test.ts.AGENTS.md` |
+| `__tests__/transcript-request-guard.test.ts` | L1 for the guard (#E13, #E14): own-session allow, foreign-session refusal, every path-bearing field refused… → see `__tests__/transcript-request-guard.test.ts.AGENTS.md` |
 | `__tests__/announce-release-workflow-contract.test.ts` | X17. → see sidecar |
 | `__tests__/bundle-runtime-contract.test.ts` | Bundle contract: root `dependencies` =… → see `__tests__/bundle-runtime-contract.test.ts.AGENTS.md` |
 | `__tests__/bundle-watch-paths.test.ts` | `bundle-watch-paths. → see `__tests__/bundle-watch-paths.test.ts.AGENTS.md` |

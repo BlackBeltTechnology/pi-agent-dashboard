@@ -23,6 +23,7 @@ function makeFakeContext(): ServerPluginContext {
     eventStore: { getEvents: () => [], getLatestEvent: () => undefined },
     broadcastToSubscribers: () => {},
     registerPiHandler: () => {},
+    registerWsMessageScope: () => {},
     onEvent: () => () => {},
     onSessionEnded: () => () => {},
     onSessionStatusEnded: () => () => {},

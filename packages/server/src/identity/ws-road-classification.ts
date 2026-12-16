@@ -10,6 +10,7 @@
  * registered it. Resources are bounded + secret-free: `{ kind, ws, cwd?, pluginId? }`.
  */
 import type { HostAction, HostResource } from "@blackbelt-technology/pi-dashboard-shared/identity.js";
+import { getPluginWsMessageScope } from "./ws-message-scope.js";
 
 export interface WsRoad {
   action: HostAction;
@@ -79,15 +80,6 @@ const WS_ROADS: Readonly<Record<string, readonly [HostAction, string]>> = {
   // plugins (core management)
   plugin_config_write: ["plugins.write", "plugin"],
   // plugin-owned core frames
-  browser_host_connect_result: ["plugin:browser:write", "plugin"],
-  browser_host_ext_close: ["plugin:browser:write", "plugin"],
-  browser_host_ext_data: ["plugin:browser:write", "plugin"],
-  browser_host_ext_open: ["plugin:browser:write", "plugin"],
-  browser_host_hello: ["plugin:browser:write", "plugin"],
-  browser_host_register: ["plugin:browser:write", "plugin"],
-  browser_relay_input: ["plugin:browser:write", "plugin"],
-  browser_relay_subscribe: ["plugin:browser:read", "plugin"],
-  browser_relay_unsubscribe: ["plugin:browser:read", "plugin"],
   request_roles: ["plugin:roles:read", "plugin"],
   role_preset_delete: ["plugin:roles:write", "plugin"],
   role_preset_load: ["plugin:roles:write", "plugin"],
@@ -98,8 +90,8 @@ const WS_ROADS: Readonly<Record<string, readonly [HostAction, string]>> = {
 
 const str = (v: unknown): string | undefined => (typeof v === "string" && v.length > 0 ? v : undefined);
 
-const pluginRoad = (type: string, pluginId: string): WsRoad => ({
-  action: `plugin:${pluginId}:write`,
+const pluginRoad = (type: string, pluginId: string, access: "read" | "write" = "write"): WsRoad => ({
+  action: `plugin:${pluginId}:${access}`,
   resource: { kind: "plugin", ws: type, pluginId },
 });
 
@@ -114,7 +106,12 @@ export function classifyWsRoad(msg: { type: string; [k: string]: unknown }, cust
     return pluginId ? pluginRoad(type, pluginId) : undefined;
   }
   const entry = WS_ROADS[type];
-  if (!entry) return customOwner ? pluginRoad(type, customOwner) : undefined;
+  if (!entry) {
+    // Plugin-declared frame (`registerPluginWsMessageScope`): its declared access wins.
+    const declared = getPluginWsMessageScope(type);
+    if (declared) return pluginRoad(type, declared.pluginId, declared.access);
+    return customOwner ? pluginRoad(type, customOwner) : undefined;
+  }
   const [action, kind] = entry;
   const resource: Record<string, unknown> = { kind, ws: type };
   const cwd = str(msg.cwd);

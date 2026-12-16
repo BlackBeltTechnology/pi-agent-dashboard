@@ -6,8 +6,9 @@
  * `dashboard:*` handlers additionally validate `event.senderFrame`
  * (`lib/ipc-trust.ts`). See change: harden-electron-renderer-boundary (VD5).
  */
-import { type BrowserHostBridge, BROWSER_HOST_CHANNELS as CH } from "@blackbelt-technology/pi-dashboard-shared/browser-host-ipc.js";
+
 import { contextBridge, ipcRenderer } from "electron";
+import { type BrowserHostBridge, BROWSER_HOST_CHANNELS as CH } from "./lib/browser-host/contract.js";
 
 // ── piDashboard API ───────────────────────────────────────────────────────────────────
 // User-initiated server-launch controls used by the loading page (and any

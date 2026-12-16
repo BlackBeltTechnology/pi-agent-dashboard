@@ -12,7 +12,7 @@
  *
  * See change: add-operator-browser-relay (D10).
  */
-import type { BrowserHostFrame } from "@blackbelt-technology/pi-dashboard-shared/browser-host-ipc.js";
+import type { BrowserHostFrame } from "./contract.js";
 
 const FRAME_NEEDLE = '"Page.screencastFrame"';
 const EVENT_METHOD = "chrome.debugger.onEvent";

@@ -4,6 +4,6 @@
 
 `remove_steering_entry`, `clear_steering_entries` → `control`. See change: bridge-owned-cancellable-steer.
 
-`flows_open_ack: "observe"` (flows-plugin pin ack; read-only viewers counted). See change: add-flow-open-tool.
+Plugin frame types (e.g. `flows_open_ack` observe, browser relay/host frames) are NOT listed: plugins declare them via `ctx.registerWsMessageScope` → `registerPluginWsTier` (plugin overlay; core entries win; unlisted → `operate`). See changes: add-flow-open-tool, decouple-browser-plugin-protocol.
 
 - `architect_prompt_response` removed (unlisted → fail-closed `operate`). See change: externalize-flows-and-subagents (D8).

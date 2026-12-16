@@ -10,7 +10,7 @@
  * See change: redesign-directory-home-split (design D5).
  */
 import { readRoleConfigFromDisk } from "@blackbelt-technology/pi-dashboard-shared/role-config-disk.js";
-import { type RoleConfig, resolveDefaultModel, resolveModelRef, THINKING_LEVELS } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
+import { type RoleMap, resolveDefaultModel, resolveModelRef, THINKING_LEVELS } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
 
 export interface SpawnChoice {
   model?: string;
@@ -110,7 +110,7 @@ export interface ResolveSpawnChoiceContext {
   /** Settings `defaultModel`, paired with a thinking-only choice. */
   defaultModel?: string;
   /** Role config reader; called ONLY for `@role` refs. Defaults to `~/.pi/agent/providers.json`. */
-  readRoles?: () => Pick<RoleConfig, "roles">;
+  readRoles?: () => RoleMap;
 }
 
 export interface ResolvedSpawnChoice {
@@ -182,7 +182,7 @@ export function resolveSpawnChoice(input: SpawnChoiceInput, ctx: ResolveSpawnCho
 export function pairDefaultModel(defaultModel: string, thinking: string, ctx: ResolveSpawnChoiceContext = {}): string | undefined {
   let model = defaultModel;
   if (defaultModel.trim().startsWith("@")) {
-    let roles: Pick<RoleConfig, "roles">;
+    let roles: RoleMap;
     try {
       roles = (ctx.readRoles ?? readRoleConfigFromDisk)();
     } catch {
@@ -205,7 +205,7 @@ function resolveRoleChoice(
   warnings: string[],
 ): SpawnChoice {
   const out: SpawnChoice = {};
-  let roles: Pick<RoleConfig, "roles">;
+  let roles: RoleMap;
   try {
     roles = (ctx.readRoles ?? readRoleConfigFromDisk)();
   } catch {
