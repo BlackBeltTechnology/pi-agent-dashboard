@@ -104,21 +104,25 @@ export function useRolePick(opts: UseRolePickOptions): UseRolePick {
   return { onSelect, viaRole: via?.role, notice, clearNotice: () => setNotice(undefined) };
 }
 
-/** Human text for a notice. i18n keys carry English defaults, matching the surrounding components. */
+/**
+ * Human text for a notice. i18n keys (`rolePickNotice.*`, core-neutral) carry
+ * English defaults, matching the surrounding components. See change:
+ * decouple-roles-plugin-bridge-wiring.
+ */
 export function rolePickNoticeText(
   n: RolePickNotice,
   t: (key: string, vars: Record<string, string> | undefined, fallback: string) => string,
 ): string {
   switch (n.kind) {
     case "unassigned":
-      return t("roles.pick.unassigned", { role: n.role }, `${n.role} has no model assigned — model unchanged.`);
+      return t("rolePickNotice.unassigned", { role: n.role }, `${n.role} has no model assigned — model unchanged.`);
     case "level-skipped":
       return t(
-        "roles.pick.levelSkipped",
+        "rolePickNotice.levelSkipped",
         { role: n.role, level: n.level ?? "" },
         `Model set from ${n.role}; thinking level ${n.level} is not supported by it, so the level was left unchanged.`,
       );
     default:
-      return t("roles.pick.unavailable", { role: n.role }, `Could not resolve ${n.role} — model unchanged.`);
+      return t("rolePickNotice.unavailable", { role: n.role }, `Could not resolve ${n.role} — model unchanged.`);
   }
 }

@@ -8,14 +8,28 @@
  *   (F2a) a structurally invalid preset entry is now dropped (was relayed);
  *   (F2b) a role with both a removal marker and an assignment is now omitted.
  *
- * HOME is overridden per-file (see extension vitest config) so this writes an
- * ephemeral ~/.pi/agent/providers.json.
+ * HOME is isolated per run by the test runner so this writes an ephemeral
+ * file under `~/.pi/agent/`. Moved from the bridge extension; see change:
+ * decouple-roles-plugin-bridge-wiring.
  */
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { activate, DEFAULT_ROLE_NAMES } from "../role-manager.js";
+import { DEFAULT_ROLE_NAMES } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { registerRoleEventHandlers } from "../role-handlers.js";
+
+// Each file gets a private HOME for `os.homedir()`: the `roles:*` handler tests
+// write the agent's role config under `~/.pi/agent/` and must not clobber (or be
+// clobbered by) the parallel fs-watcher tests sharing the run's HOME. (Under the
+// threads pool `process.env.HOME` does not reach `os.homedir()`, so mock it.)
+vi.mock("node:os", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:os")>();
+  const { mkdtempSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const home = mkdtempSync(join(actual.tmpdir(), "roles-bridge-home-"));
+  return { ...actual, default: { ...actual, homedir: () => home }, homedir: () => home };
+});
 
 const CONFIG = () => join(homedir(), ".pi", "agent", "providers.json");
 
@@ -41,7 +55,7 @@ function resetConfig() {
 async function getAll(config: unknown): Promise<any> {
   writeFileSync(CONFIG(), JSON.stringify(config));
   const { pi } = makeFakePi();
-  activate(pi);
+  registerRoleEventHandlers(pi.events);
   const data: any = {};
   await pi.events.emit("roles:get-all", data);
   return data;

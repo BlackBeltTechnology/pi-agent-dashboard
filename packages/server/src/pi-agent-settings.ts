@@ -54,7 +54,7 @@ import type {
 } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
 import { readRoleConfigFromDisk } from "@blackbelt-technology/pi-dashboard-shared/role-config-disk.js";
 import {
-  type RoleConfig,
+  type RoleMap,
   resolveDefaultModel,
   THINKING_LEVELS,
 } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
@@ -384,7 +384,7 @@ export interface DashboardDefaults {
 }
 
 /** Reads the live role map. Injectable for tests; default reads providers.json. */
-export type RoleReader = () => Pick<RoleConfig, "roles">;
+export type RoleReader = () => RoleMap;
 
 const isLevel = (v: string): boolean => (THINKING_LEVELS as readonly string[]).includes(v);
 

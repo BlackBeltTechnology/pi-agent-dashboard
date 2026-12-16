@@ -14,9 +14,9 @@
  *                              bare `model-id`. Cooperative early-return
  *                              when `probe.model` is already set.
  *   models:get-available     — list models known to the registry.
- *   roles:*                  — owned by `role-manager.ts` (capability
- *                              `dashboard-roles-ownership`); not registered
- *                              here.
+ *   roles:*                  — owned by the roles plugin's bridge entry
+ *                              (capability `dashboard-roles-ownership`); not
+ *                              registered here.
  *
  * `flow:resolve-model` (deprecated alias) was DELETED in
  * `add-agent-role-model-tools` (design D11): zero in-repo emitters, fully
