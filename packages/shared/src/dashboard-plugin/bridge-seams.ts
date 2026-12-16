@@ -71,10 +71,11 @@ export interface DashboardSessionReadyEvent {
  * plugin serves its own browser verbs without the bridge naming it. Process-
  * global (`Symbol.for`) so a stale + current bridge generation share one map;
  * the last registration of a type wins (a `/reload` re-activates the plugin).
- * A plugin registers only types it owns: the registry is consulted before the
- * bridge's generic command handler, so reusing a core command type would
- * shadow it. (A plugin bridge entry runs in-process, so this is a correctness
- * contract, not a trust boundary.)
+ * A plugin registers only types it owns: the registry is consulted only for a
+ * type none of the bridge's own dispatch branches handled, but before its
+ * generic command handler — so reusing a command-handler type would pre-empt
+ * it, and reusing a dispatch-branch type is never consulted. (A plugin bridge
+ * entry runs in-process, so this is a correctness contract, not a trust boundary.)
  */
 export type BridgeInboundHandler = (msg: Record<string, unknown>) => void;
 
