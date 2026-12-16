@@ -112,6 +112,18 @@ describe("resolvePickerState — E7: the saved selection is always a selected ro
 	});
 });
 
+describe("resolvePickerState — one row per package dir", () => {
+	it("an added install later also found merges into the found row, keeping its registry id", () => {
+		const dup = entry({ ...ADDED, key: "added:dup", id: "dup", ...pkg("/nvm/lib/pi") });
+		const pinned = consumer({ path: GLOBAL.spawnEntry, pkgDir: GLOBAL.pkgDir, candidateKey: "npm-global", pinned: true });
+		const s = resolvePickerState(response({ installs: [BUNDLED, GLOBAL, dup], spawn: pinned, module: pinned }));
+		const rows = s.rows.filter((r) => r.pkgDir === "/nvm/lib/pi");
+		expect(rows).toHaveLength(1);
+		expect(rows[0]).toMatchObject({ key: "npm-global", id: "dup", removable: true });
+		expect(s.savedSpawn).toBe("npm-global");
+	});
+});
+
 describe("resolvePickerState — F3: split lanes open Advanced", () => {
 	it("spawn and import pinned to different installs → split, difference reported", () => {
 		const s = resolvePickerState(

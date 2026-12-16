@@ -20,7 +20,7 @@
 import { useSettingsDraftSource } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { mdiAlert, mdiRefresh } from "@mdi/js";
 import { Icon } from "@mdi/react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLaunchSource } from "../../hooks/useLaunchSource.js";
 import { getApiBase } from "../../lib/api/api-context.js";
 import {
@@ -66,6 +66,9 @@ export function PiRuntimeSection() {
 	const [restartOffer, setRestartOffer] = useState(false);
 	const [sessionNote, setSessionNote] = useState<string | null>(null);
 	const launchSource = useLaunchSource();
+	// Bumped by Discard: an Add/Remove that resolves afterwards keeps its list
+	// update but must not re-stage a pending pick the user just discarded.
+	const draftGen = useRef(0);
 
 	const reload = useCallback(async () => {
 		try {
@@ -96,7 +99,7 @@ export function PiRuntimeSection() {
 	const commit = useCallback(async () => {
 		const spawnRow = rowByKey(spawnKey);
 		const moduleRow = rowByKey(moduleKey);
-		if (!data || !spawnRow || !moduleRow) return;
+		if (!data || !spawnRow || !moduleRow) throw new Error("the selected pi install is no longer listed");
 		// Only changed lanes are sent; both still land in ONE persist.
 		const body: { spawn?: string | null; module?: string | null } = {};
 		if (spawnChanged) body.spawn = laneValue(spawnRow, "spawn");
@@ -109,7 +112,9 @@ export function PiRuntimeSection() {
 			setPendingSpawn(undefined);
 			setPendingModule(undefined);
 			setRestartOffer(moduleChanged);
-			setSessionNote(spawnChanged ? await describeRunningSessions(previousVersion) : null);
+			// Advisory only: never hold the page Save on the sessions lookup.
+			setSessionNote(null);
+			if (spawnChanged) void describeRunningSessions(previousVersion).then(setSessionNote);
 		} catch (e) {
 			setError(e instanceof Error ? e.message : String(e));
 			throw e;
@@ -117,6 +122,7 @@ export function PiRuntimeSection() {
 	}, [data, moduleChanged, moduleKey, rowByKey, spawnChanged, spawnKey]);
 
 	const reset = useCallback(() => {
+		draftGen.current += 1;
 		setPendingSpawn(undefined);
 		setPendingModule(undefined);
 	}, []);
@@ -131,10 +137,19 @@ export function PiRuntimeSection() {
 
 	const onAdd = async () => {
 		setAddBusy(true);
+		const gen = draftGen.current;
 		try {
 			const res = await addPiInstall(addPath);
 			setData(res.state);
 			const { added } = res;
+			// The bundled install IS Built-in; any other key must be a visible, selectable row.
+			const rows = resolvePickerState(res.state).rows;
+			const stageKey =
+				added.key === "bare-import" && !rows.some((r) => r.key === added.key)
+					? BUILTIN_KEY
+					: rows.some((r) => r.key === added.key && r.selectable)
+						? added.key
+						: null;
 			if (added.tooOld) {
 				setAddHint({
 					tone: "warn",
@@ -143,8 +158,10 @@ export function PiRuntimeSection() {
 			} else {
 				setAddHint({ tone: "ok", text: versionTitle(added.version) });
 				// A usable new install becomes the pending pick (Save commits it).
-				setPendingSpawn(added.key);
-				setPendingModule(added.key);
+				if (stageKey && gen === draftGen.current) {
+					setPendingSpawn(stageKey);
+					setPendingModule(stageKey);
+				}
 			}
 		} catch (e) {
 			setAddHint({ tone: "warn", text: e instanceof Error ? e.message : String(e) });
@@ -155,11 +172,14 @@ export function PiRuntimeSection() {
 
 	const onRemove = async (row: PickerRow) => {
 		if (!row.id) return;
+		const gen = draftGen.current;
 		try {
 			setData(await removePiInstall(row.id));
-			// A removed selection falls back to Built-in, committed by Save.
-			if (spawnKey === row.key || state?.savedSpawn === row.key) setPendingSpawn(BUILTIN_KEY);
-			if (moduleKey === row.key || state?.savedModule === row.key) setPendingModule(BUILTIN_KEY);
+			// A removed EFFECTIVE selection falls back to Built-in (Save commits it);
+			// a different pending pick survives.
+			if (gen !== draftGen.current) return;
+			if (spawnKey === row.key) setPendingSpawn(BUILTIN_KEY);
+			if (moduleKey === row.key) setPendingModule(BUILTIN_KEY);
 		} catch (e) {
 			setError(e instanceof Error ? e.message : String(e));
 		}

@@ -22,6 +22,7 @@ import path from "node:path";
 import {
 	derivePiInstall,
 	expandHome,
+	invalidatePiCandidatesCache,
 	isBelow,
 	samePackageDir,
 	validatePiOverridePath,
@@ -169,6 +170,8 @@ export function registerPiRuntimeRoutes(
 				reply.status(400);
 				return { success: false, error: derived.reason } satisfies ApiResponse;
 			}
+			// Fresh discovery: a cached row could predate this package's entries.
+			invalidatePiCandidatesCache();
 			const before = buildInstallsResponse(currentDeps());
 			const found = before.installs.find((i) => !i.readOnly && !i.missing && samePackageDir(i.pkgDir, derived.pkgDir));
 			if (found) {

@@ -112,16 +112,24 @@ export function resolvePickerState(data: PiInstallsResponse): PickerState {
 		[data.spawn, data.module].filter((c) => c.pinned && c.candidateKey).map((c) => c.candidateKey as string),
 	);
 	const rows: PickerRow[] = [builtinRow(data)];
-	const seenDirs = new Set<string>();
+	const byDir = new Map<string, PickerRow>();
 	for (const i of data.installs) {
 		// Empty locations ("managed: not installed") are not choices.
 		if (!i.pkgDir && !i.spawnEntry && !i.id) continue;
 		// The bundled install IS Built-in; list it on its own only when pinned.
 		if (i.key === "bare-import" && !pinnedKeys.has(i.key)) continue;
-		// One row per install: two locations resolving to one package dir collapse.
-		if (i.pkgDir && !i.id && seenDirs.has(i.pkgDir)) continue;
-		if (i.pkgDir) seenDirs.add(i.pkgDir);
-		rows.push(rowOf(i));
+		// One row per install: locations resolving to one package dir collapse.
+		// An added install that was later also found keeps the found row's key
+		// (the one the server matches pins to) and lends it its registry id so
+		// Remove still works.
+		const twin = i.pkgDir ? byDir.get(i.pkgDir) : undefined;
+		if (twin) {
+			if (i.id && !twin.id) Object.assign(twin, { id: i.id, removable: i.removable });
+			continue;
+		}
+		const row = rowOf(i);
+		if (i.pkgDir) byDir.set(i.pkgDir, row);
+		rows.push(row);
 	}
 
 	const savedFor = (lane: "spawn" | "module", c: PiConsumerState): string => {

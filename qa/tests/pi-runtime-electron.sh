@@ -27,6 +27,9 @@ BIN="$APP/Contents/MacOS/pi-dashboard"
 echo "=== Test: pi runtime selection under Electron ==="
 BASE="http://localhost:8000"
 PKG="@earendil-works/pi-coding-agent"
+# Control requests need local proof (strict `requireLocalProof` default): use the CLI.
+command -v pi-dashboard >/dev/null 2>&1 || { echo "SKIP: pi-dashboard CLI not on PATH (needed to mint local proof)"; exit 0; }
+api() { pi-dashboard api "$@" --port 8000 2>/dev/null || true; }
 
 npm install -g "$PKG" >/dev/null 2>&1
 GLOBAL_PKG="$(npm root -g)/$PKG"
@@ -36,34 +39,34 @@ LOG="/tmp/pi-runtime-electron-$$.log"
 "$BIN" --disable-gpu >"$LOG" 2>&1 &
 PID=$!
 cleanup() {
-  curl -s -X POST "$BASE/api/pi/runtime" -H 'Content-Type: application/json' -d '{"spawn":null,"module":null}' >/dev/null 2>&1 || true
+  api POST /api/pi/runtime --data '{"spawn":null,"module":null}' >/dev/null
   pkill -P "$PID" 2>/dev/null || true
   kill "$PID" 2>/dev/null || true
 }
 trap cleanup EXIT
 
 DEADLINE=$((SECONDS + 300))
-until curl -sf "$BASE/api/health" >/dev/null 2>&1; do
+until curl -sf --connect-timeout 2 --max-time 5 "$BASE/api/health" >/dev/null 2>&1; do
   kill -0 "$PID" 2>/dev/null || { echo "FAIL: Electron exited early"; tail -60 "$LOG"; exit 1; }
   [ $SECONDS -lt $DEADLINE ] || { echo "FAIL: /api/health not up within 300s"; tail -60 "$LOG"; exit 1; }
   sleep 2
 done
 
 field() { node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const v=process.argv[1].split(".").reduce((o,k)=>o?.[k],JSON.parse(s));process.stdout.write(v==null?"":String(v))}catch{}})' "$1"; }
-post() { curl -s -X POST "$BASE$1" -H 'Content-Type: application/json' -d "$2"; }
+post() { api POST "$1" --data "$2"; }
 
 ID=$(post /api/pi/installs "{\"path\":\"$GLOBAL_PKG\"}" | field data.added.id)
 [ -n "$ID" ] || ID="$GLOBAL_PKG"   # already found on this computer → select by path
 [ "$(post /api/pi/runtime "{\"spawn\":\"$ID\",\"module\":\"$ID\"}" | field success)" = "true" ] \
   || { echo "FAIL: selecting the added pi was refused"; exit 1; }
-SPAWN=$(curl -s "$BASE/api/pi/installs" | field data.spawn.path)
+SPAWN=$(api GET /api/pi/installs | field data.spawn.path)
 case "$SPAWN" in "$GLOBAL_PKG"/*|*/node_modules/$PKG/dist/cli.js) ;; *) echo "FAIL: added pi not resolved (spawn=$SPAWN)"; exit 1 ;; esac
 case "$SPAWN" in "$APP"/*) echo "FAIL: still resolving inside the bundle ($SPAWN)"; exit 1 ;; esac
 echo "  ✓ added pi resolved: $SPAWN"
 
 [ "$(post /api/pi/runtime '{"spawn":null,"module":null}' | field success)" = "true" ] \
   || { echo "FAIL: selecting Built-in was refused"; exit 1; }
-SPAWN=$(curl -s "$BASE/api/pi/installs" | field data.spawn.path)
+SPAWN=$(api GET /api/pi/installs | field data.spawn.path)
 case "$SPAWN" in "$APP/Contents/Resources/"*) ;; *) echo "FAIL: Built-in did not return to the bundled pi (spawn=$SPAWN)"; exit 1 ;; esac
 echo "  ✓ Built-in resolves inside Resources: $SPAWN"
 

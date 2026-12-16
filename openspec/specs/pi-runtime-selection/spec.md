@@ -158,10 +158,10 @@ exists, and SHALL require a deliberate action to create one.
 - **THEN** they SHALL be reported as diverged
 - **AND** the sync state and the divergence surfaces SHALL agree with each other
 
-#### Scenario: Divergence cannot be created while linked
-- **WHEN** "Keep both in sync" is enabled and a selection is applied through the
-  runtime picker
-- **THEN** no selection SHALL produce a spawn/import mismatch
+#### Scenario: Divergence cannot be created from the single list
+- **WHEN** a row is picked in the single list and the selection is saved through
+  the page Save bar
+- **THEN** no such selection SHALL produce a spawn/import mismatch
 - **AND** a failure during the write SHALL leave both consumers unchanged rather
   than applying one of them
 
@@ -172,10 +172,10 @@ exists, and SHALL require a deliberate action to create one.
   claiming the consumers agree
 
 #### Scenario: Mismatch is restated before it is written
-- **WHEN** the user applies a selection that would leave the two consumers on
-  different versions
-- **THEN** the confirmation SHALL state the resulting mismatch before the write
-  proceeds
+- **WHEN** the user picks a server-imports install under Advanced that differs
+  from the new-sessions install
+- **THEN** the picker SHALL state that the two differ while the change is still
+  pending, before the page Save bar writes it
 
 #### Scenario: Divergence is observable outside the UI
 - **WHEN** the two consumers resolve to different versions

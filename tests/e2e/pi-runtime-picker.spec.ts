@@ -85,7 +85,13 @@ async function stubPi(page: Page, installs: Row[] | { status: number }) {
 /** Settings › System › pi, picker opened in place. */
 async function openPicker(page: Page) {
   await gotoDashboard(page);
+  // The Save bar is a no-op until the settings config has loaded; wait for it
+  // so a fast Save click is never swallowed.
+  const configLoaded = page.waitForResponse(
+    (r) => new URL(r.url()).pathname === "/api/config" && r.request().method() === "GET" && r.ok(),
+  );
   await page.goto("/settings/pi");
+  await configLoaded;
   await expect(page.getByTestId("settings-nav-rail")).toBeVisible({ timeout: 20_000 });
   await page.getByTestId("pi-runtime-status-change").click();
   const section = page.getByTestId("pi-runtime-section");
@@ -126,8 +132,14 @@ test.describe("pi runtime picker", () => {
     await expect(page.getByTestId("pi-keep-in-sync")).toHaveCount(0);
 
     await radio(page, "npm-global").check();
-    await page.getByTestId("save-btn").click();
-    await expect.poll(() => posts.length).toBe(1);
+    // The shell's Save is a silent no-op until the settings panel finishes
+    // loading, so re-click only while NO selection POST has been seen yet.
+    await expect(async () => {
+      if (posts.length === 0) await page.getByTestId("save-btn").click({ timeout: 2_000 });
+      expect(posts.length).toBe(1);
+    }).toPass({ timeout: 20_000, intervals: [1_000] });
+    await expect(page.getByTestId("settings-save-bar")).toHaveAttribute("data-state", /saved|restart/);
+    expect(posts).toHaveLength(1);
     expect(posts[0]).toEqual({ spawn: GLOBAL.spawnEntry, module: GLOBAL.moduleEntry });
     expect(dialogs).toBe(0);
   });
@@ -154,10 +166,17 @@ test.describe("pi runtime picker", () => {
 test.describe("pi runtime picker — real server", () => {
   test.afterEach(async ({ page }) => {
     // Never leave a fake pi pinned for the next spec: back to Built-in, drop added rows.
-    await page.request.post("/api/pi/runtime", { data: { spawn: null, module: null } });
+    // A refused cleanup fails the owning test rather than leaking fixture state.
+    const reset = await page.request.post("/api/pi/runtime", { data: { spawn: null, module: null } });
+    expect(reset.ok(), `reset to Built-in: ${reset.status()}`).toBe(true);
     const listed = await page.request.get("/api/pi/installs");
+    expect(listed.ok()).toBe(true);
     const rows = ((await listed.json()).data?.installs ?? []) as Array<{ id: string | null }>;
-    for (const r of rows) if (r.id) await page.request.delete(`/api/pi/installs/${r.id}`);
+    for (const r of rows) {
+      if (!r.id) continue;
+      const del = await page.request.delete(`/api/pi/installs/${r.id}`);
+      expect(del.ok(), `remove ${r.id}: ${del.status()}`).toBe(true);
+    }
   });
 
   // test-plan #F4

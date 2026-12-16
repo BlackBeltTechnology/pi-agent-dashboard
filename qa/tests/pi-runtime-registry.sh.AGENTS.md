@@ -1,3 +1,3 @@
 # pi-runtime-registry.sh — index
 
-Linux/macOS L2 (test-plan #X5): real npm global (nvm-aware), add by folder, npm bin and a hand-made symlinked bin (each → both entries), empty folder → "No pi found there", select by folder, `/api/restart`, both pins survive; reset to Built-in. Needs server on :8000 (`PI_DASHBOARD_URL` override). See change: pi-runtime-install-registry.
+Linux/macOS L2 (test-plan #X5): all control requests via `pi-dashboard api` (local proof). Real npm global (nvm-aware): folder, npm bin and a hand-made symlinked bin each derive the CANONICAL realpath'd entries; empty folder → "No pi found there" (stderr body). An undiscovered `cp -R` copy is registered (id) and selected; `/api/restart` verified by a new `/api/health` pid; pins equal the copy's entries and the registry id survives. Trap resets to Built-in. Port `PI_DASHBOARD_PORT` (8000). See change: pi-runtime-install-registry.
