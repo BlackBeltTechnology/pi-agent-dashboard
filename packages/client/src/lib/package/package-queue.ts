@@ -73,7 +73,7 @@ interface SourceOp {
 }
 
 /** Notice after a drain: counts of sessions reloaded now, after their turn and failed. */
-interface DrainNotice {
+export interface DrainNotice {
   reloaded: number;
   deferred: number;
   failed: number;
