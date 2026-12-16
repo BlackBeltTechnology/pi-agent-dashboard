@@ -4,7 +4,7 @@ Files in this directory. One row per source file.
 
 | File | Purpose |
 |------|---------|
-| `__tests__/chat-view-primitive.test.tsx` | `ui:chat-view` renders s1 messages, composer count 1 vs 0 (`readOnly`), incremental fold, no second `UiPrimitiveProvider` (source pin). See change: decouple-plugins-from-core. |
+| `__tests__/chat-view-primitive.test.tsx` | `ui:chat-view` renders s1 messages, composer count 1 vs 0 (`readOnly`), incremental fold, no second `UiPrimitiveProvider` (source pin); F2 same-length collapsing `message_end` refolds, no duplicate assistant row. See change: decouple-plugins-from-core, bound-client-session-memory. |
 | `__tests__/plugin-availability.test.ts` | Store semantics: pre-read available, disabled/not-loaded/refused unavailable, snapshot changes only on real change. See change: decouple-plugins-from-core. |
 | `__tests__/plugin-registry-event-types.test.ts` | Generated registry carries `eventTypes` for subagents (`subagent_*`) + flows (`flow_*`); owner lookup survives `setEnabledSet(∅)`. See change: decouple-plugins-from-core. |
 | `__tests__/runtime-plugin-loader.test.tsx` | Loader: skip conditions (no import map / remote), registration parity (entry fns, lazy `module` 0→1, catalog, routes union, names, owners, bump, same-id skip), runtime predicate, failing entry import, `<link>` once on first render, `plugins-changed` state machine, late-owner regroup. See change: decouple-plugins-from-core. #E24 `reducerIds` on the registered event. See change: externalize-flows-and-subagents (D13). Projector-only plugin in `reducerIds` (#E41). See change: externalize-flows-and-subagents. |

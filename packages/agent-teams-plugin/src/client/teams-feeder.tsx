@@ -10,7 +10,10 @@
  *   (the store decides whether it is news; replayed old frames are no-ops);
  * - signals a socket reconnect (a transition into `connected` after a drop);
  * - ignores an events-array reset: shorter array = "no information", the cached
- *   snapshot stays and the next trigger refreshes it.
+ *   snapshot stays and the next trigger refreshes it;
+ * - rescans when the array was replaced under the cursor: the store collapses
+ *   superseded text snapshots at each message end, so the length alone cannot
+ *   tell (change: bound-client-session-memory, design D4).
  *
  * Frames are scoped to the LEAD session. The lead id comes from the `leadSessionId`
  * prop, else from the session lookup / snapshot (the server serves it to viewers
@@ -57,12 +60,13 @@ export function TeamsFeeder({ sessionId, leadSessionId, store = teamsStore }: Te
   useEffect(() => store.watchSession(sessionId), [store, sessionId]);
 
   // Frames: only the not-yet-seen tail, newest matching frame first.
-  const seen = useRef({ teamId: null as string | null, session: frameSession, length: 0 });
+  const seen = useRef({ teamId: null as string | null, session: frameSession, length: 0, last: undefined as unknown });
   useEffect(() => {
     if (!teamId) return;
     const cursor = seen.current;
-    if (cursor.teamId !== teamId || cursor.session !== frameSession || events.length < cursor.length) {
-      cursor.teamId = teamId; // a new team / frame session, or a reset of the array: rescan, never touch the cache
+    const replaced = cursor.length > 0 && events[cursor.length - 1] !== cursor.last;
+    if (cursor.teamId !== teamId || cursor.session !== frameSession || events.length < cursor.length || replaced) {
+      cursor.teamId = teamId; // a new team / frame session, a reset or a replaced prefix: rescan, never touch the cache
       cursor.session = frameSession;
       cursor.length = 0;
     }
@@ -74,6 +78,7 @@ export function TeamsFeeder({ sessionId, leadSessionId, store = teamsStore }: Te
       }
     }
     cursor.length = events.length;
+    cursor.last = events[events.length - 1];
   }, [events, teamId, frameSession, store]);
 
   // Reconnect: a transition into `connected` after the socket was down.

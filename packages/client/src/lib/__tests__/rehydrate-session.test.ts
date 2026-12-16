@@ -1,8 +1,10 @@
 import type { DashboardEvent } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { IDBFactory } from "fake-indexeddb";
 import { beforeEach, describe, expect, it } from "vitest";
+import { createInitialState, reduceEvent } from "../chat/event-reducer.js";
 import { rehydrateSession } from "../replay/rehydrate-session.js";
 import { type CachedEvent, createReplayCache } from "../replay/replay-cache.js";
+import { createReplayPersister } from "../replay/replay-persist.js";
 
 function userMsg(seq: number, text: string): CachedEvent {
   return {
@@ -64,5 +66,35 @@ describe("rehydrateSession", () => {
     expect(back).not.toBeNull();
     expect(back?.lastSeq).toBe(7);
     expect(back?.events.map((e) => e.seq)).toEqual([5, 7]);
+  });
+
+  // --- Collapsed live buffer (change: bound-client-session-memory, test-plan #E15) ---
+
+  it("rebuilds the same chat from a buffer collapsed at message end (test-plan #E15)", async () => {
+    const cache = createReplayCache({ factory });
+    const p = createReplayPersister(cache, 0, () => KEY);
+    const assistant = (content: unknown[]) => ({ role: "assistant", content });
+    const text = (t: string) => ({ message: assistant([{ type: "text", text: t }]) });
+    const raw: DashboardEvent[] = [
+      { eventType: "message_start", timestamp: 1, data: { message: { role: "user", content: "go" } } },
+      { eventType: "message_start", timestamp: 2, data: { message: assistant([]) } },
+      { eventType: "message_update", timestamp: 3, data: text("Let") },
+      { eventType: "message_update", timestamp: 4, data: text("Let me") },
+      { eventType: "tool_execution_start", timestamp: 5, data: { toolCallId: "c1", toolName: "read", args: {} } },
+      { eventType: "tool_execution_end", timestamp: 6, data: { toolCallId: "c1", toolName: "read", result: "ok" } },
+      { eventType: "message_update", timestamp: 7, data: text("Done") },
+      { eventType: "message_update", timestamp: 8, data: text("Done.") },
+      // Contentless end: the reducer falls back to the streamed text.
+      { eventType: "message_end", timestamp: 9, data: { message: { role: "assistant" } } },
+    ];
+    p.seed("s1", [{ seq: 1, event: raw[0] }]);
+    for (let i = 1; i < raw.length; i++) p.record("s1", [{ seq: i + 1, event: raw[i] }], "live");
+    await p.flush("s1");
+
+    const result = await rehydrateSession("s1", cache, KEY);
+    expect(result?.events.length).toBeLessThan(raw.length);
+    expect(result?.lastSeq).toBe(raw.length);
+    const expected = raw.reduce((s, e) => reduceEvent(s, e), createInitialState());
+    expect(result?.state).toEqual(expected);
   });
 });
