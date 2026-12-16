@@ -5,10 +5,10 @@
  * pi process), so the frames carry no session dimension. The roles plugin reads
  * its own `roles_list` frame (relayed by this plugin's server entry) and the
  * host's `models_list` frame straight off the dashboard socket into a
- * module-level store that outlives the settings surface (re-opening Settings
- * shows the last copy at once, then refreshes). While mounted it asks any live
- * pi session for a fresh copy (`request_roles` / `request_models`): a frame sent
- * before the surface mounted is not replayed.
+ * module-level store. The frame subscription (`useRolesFeedFrames`) is mounted
+ * for the life of the plugin by the headless `RolesFeedListener`, so frames that
+ * arrive while Settings is closed are kept; the settings surface only READS the
+ * store (`useRolesFeed`) and asks any live pi session for a fresh copy on mount.
  *
  * Previously core `useMessageHandler` wrote this into the plugin config; core
  * now names no roles frame. A plugin may not write its own config from the
@@ -59,12 +59,23 @@ export function resetRolesFeed(): void {
 }
 
 /**
- * Subscribe to the global roles/models frames, request them from `liveSessionId`
- * on mount, and return what has arrived so far.
+ * The session to route a roles/models request through: the first live pi
+ * session (roles are pi-only; an ACP session refuses them), else any live one.
+ * See change: add-acp-session-driver.
  */
-export function useRolesFeed(liveSessionId: string | undefined): RolesFeedState {
-  const send = usePluginSend();
+export function pickLiveSessionId(sessions: ReadonlyArray<{ id: string; status?: string; driver?: string }>): string | undefined {
+  const live = sessions.filter((s) => s.status !== "ended");
+  return (live.find((s) => s.driver !== "acp") ?? live[0])?.id;
+}
 
+/** Ask `sessionId` (a live pi session) for a fresh copy of the roles and the models. */
+export function requestRolesFeed(send: (message: unknown) => void | Promise<void>, sessionId: string): void {
+  void send({ type: "request_roles", sessionId });
+  void send({ type: "request_models", sessionId });
+}
+
+/** Keep the store current: subscribe to the global `roles_list` / `models_list` frames. */
+export function useRolesFeedFrames(): void {
   usePluginMessage<RolesListFrame>("roles_list", (msg) => {
     patch({
       roles: msg.roles,
@@ -77,12 +88,19 @@ export function useRolesFeed(liveSessionId: string | undefined): RolesFeedState 
   usePluginMessage<ModelsListFrame>("models_list", (msg) => {
     if (Array.isArray(msg.models)) patch({ models: msg.models });
   });
+}
+
+/**
+ * Read what the feed has received so far, and request a fresh copy from
+ * `liveSessionId` on mount (a frame pushed before the surface mounted is only
+ * available if `RolesFeedListener` kept it).
+ */
+export function useRolesFeed(liveSessionId: string | undefined): RolesFeedState {
+  const send = usePluginSend();
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `send` is the shell's stable send; re-request only when the routing session changes.
   useEffect(() => {
-    if (!liveSessionId) return;
-    void send({ type: "request_roles", sessionId: liveSessionId });
-    void send({ type: "request_models", sessionId: liveSessionId });
+    if (liveSessionId) requestRolesFeed(send, liveSessionId);
   }, [liveSessionId]);
 
   return useSyncExternalStore(subscribe, () => state);

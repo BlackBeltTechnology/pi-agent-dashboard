@@ -470,7 +470,8 @@ See change: bound-bridge-event-payloads.
 **Preset-targeted role write.** Optional `preset` on `role_set` / `roles:set`.
 
 - `role_set` (browser → server): `packages/server/src/pairing/browser-gateway.ts` forwards `preset`.
-- `roles:set` (server → bridge): `packages/extension/src/bridge-handlers/dispatch.ts` sets `data.preset`. Routed via generic inbound registry → roles-plugin bridge.
+- `role_set` (server → bridge, wire verb unchanged): `packages/extension/src/bridge-handlers/dispatch.ts` passes it untouched to generic inbound registry (`getBridgeInboundHandler`, `packages/shared/src/dashboard-plugin/bridge-seams.ts`). Builds no `data.preset`.
+- roles-plugin bridge entry `packages/roles-plugin/src/bridge/index.ts` (`registerInboundVerbs`) maps `role_set` → `data {role, modelId, preset?}` (`preset` set only when present on msg) → emits internal `roles:set` channel; on `data.success` pushes `roles_list` plugin message.
 - `packages/roles-plugin/src/bridge/role-handlers.ts` `roles:set` (`registerRoleEventHandlers`):
   - `preset` absent, or `=== activePreset` → today's path: write live `roles`, mirror into active preset.
   - `preset` = other stored preset → write that preset's `roles[role]` alone. Live `roles` and `activePreset` unchanged.

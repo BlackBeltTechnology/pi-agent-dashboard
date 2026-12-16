@@ -12,8 +12,9 @@ import { createSlotRegistry, PluginContextProvider } from "@blackbelt-technology
 import { act, cleanup, renderHook } from "@testing-library/react";
 import type React from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { RolesFeedListener } from "../RolesFeedListener.js";
 import { mergeFeedOverConfig } from "../RolesSettingsSection.js";
-import { resetRolesFeed, useRolesFeed } from "../useRolesFeed.js";
+import { resetRolesFeed, useRolesFeed, useRolesFeedFrames } from "../useRolesFeed.js";
 
 /** A socket stand-in: only the listener surface `usePluginMessage` uses. */
 class FakeSocket extends EventTarget {
@@ -22,19 +23,37 @@ class FakeSocket extends EventTarget {
   }
 }
 
-function setup(liveSessionId: string | undefined) {
-  const ws = new FakeSocket();
-  const sent: unknown[] = [];
-  const wrapper = ({ children }: { children: React.ReactNode }) => (
+type SessionLike = { id: string; cwd: string; status: string; driver?: string };
+
+function makeWrapper(
+  ws: FakeSocket,
+  sent: unknown[],
+  opts: { sessions?: SessionLike[]; connectionStatus?: "connected" | "disconnected" } = {},
+) {
+  return ({ children }: { children: React.ReactNode }) => (
     <PluginContextProvider
       registry={createSlotRegistry()}
       send={(m: unknown) => void sent.push(m)}
       ws={ws as unknown as WebSocket}
+      sessions={(opts.sessions ?? []) as never}
+      connectionStatus={opts.connectionStatus}
     >
       {children}
     </PluginContextProvider>
   );
-  const hook = renderHook(() => useRolesFeed(liveSessionId), { wrapper });
+}
+
+/** The settings surface: the frame subscription (mounted by RolesFeedListener in the shell) + the reader. */
+function setup(liveSessionId: string | undefined) {
+  const ws = new FakeSocket();
+  const sent: unknown[] = [];
+  const hook = renderHook(
+    () => {
+      useRolesFeedFrames();
+      return useRolesFeed(liveSessionId);
+    },
+    { wrapper: makeWrapper(ws, sent) },
+  );
   return { ws, sent, hook };
 }
 
@@ -98,6 +117,55 @@ describe("useRolesFeed", () => {
   it("requests nothing without a live session", () => {
     const { sent } = setup(undefined);
     expect(sent).toEqual([]);
+  });
+});
+
+describe("RolesFeedListener (headless, always mounted)", () => {
+  const live = [{ id: "s1", cwd: "/x", status: "idle" }];
+
+  it("keeps frames that arrive while no settings surface is mounted", () => {
+    const ws = new FakeSocket();
+    const sent: unknown[] = [];
+    renderHook(() => RolesFeedListener(), { wrapper: makeWrapper(ws, sent, { sessions: live, connectionStatus: "connected" }) });
+    act(() => ws.emit({ type: "roles_list", roles: { fast: "a/b" }, presets: [], activePreset: null, builtinRoleNames: ["fast"] }));
+    // A settings surface mounted later reads the kept copy at once.
+    const reader = renderHook(() => useRolesFeed(undefined), { wrapper: makeWrapper(new FakeSocket(), []) });
+    expect(reader.result.current.roles).toEqual({ fast: "a/b" });
+  });
+
+  it("requests roles + models once connected with a live session, and again on reconnect", () => {
+    const ws = new FakeSocket();
+    const sent: unknown[] = [];
+    const first = renderHook(() => RolesFeedListener(), {
+      wrapper: makeWrapper(ws, sent, { sessions: live, connectionStatus: "disconnected" }),
+    });
+    expect(sent).toEqual([]);
+    first.unmount();
+    renderHook(() => RolesFeedListener(), { wrapper: makeWrapper(ws, sent, { sessions: live, connectionStatus: "connected" }) });
+    expect(sent).toEqual([
+      { type: "request_roles", sessionId: "s1" },
+      { type: "request_models", sessionId: "s1" },
+    ]);
+  });
+
+  it("does not request without a live session; prefers a pi session over ACP", () => {
+    const none: unknown[] = [];
+    renderHook(() => RolesFeedListener(), {
+      wrapper: makeWrapper(new FakeSocket(), none, { sessions: [{ id: "e", cwd: "/x", status: "ended" }], connectionStatus: "connected" }),
+    });
+    expect(none).toEqual([]);
+
+    const sent: unknown[] = [];
+    renderHook(() => RolesFeedListener(), {
+      wrapper: makeWrapper(new FakeSocket(), sent, {
+        sessions: [
+          { id: "acp1", cwd: "/x", status: "idle", driver: "acp" },
+          { id: "pi1", cwd: "/x", status: "idle" },
+        ],
+        connectionStatus: "connected",
+      }),
+    });
+    expect(sent[0]).toEqual({ type: "request_roles", sessionId: "pi1" });
   });
 });
 

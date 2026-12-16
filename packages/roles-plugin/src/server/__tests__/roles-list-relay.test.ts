@@ -80,6 +80,17 @@ describe("rolesFrameFromConfig", () => {
   });
 });
 
+describe("rolesFrameFromConfig as the feed snapshot", () => {
+  it("changes for a preset-only edit and a role-name-only edit (the roles map is untouched)", () => {
+    const base = { roles: { fast: "a/b" }, rolePresets: [{ name: "p", roles: { fast: "a/b" } }], activePreset: null };
+    const snap = (raw: unknown) => JSON.stringify(rolesFrameFromConfig(parseRoleConfig(raw)));
+    const before = snap(base);
+    expect(snap({ ...base, rolePresets: [{ name: "p", roles: { fast: "c/d" } }] })).not.toBe(before);
+    expect(snap({ ...base, roleNames: ["custom"] })).not.toBe(before);
+    expect(snap({ ...base, unrelated: 1 })).toBe(before);
+  });
+});
+
 describe("roles server entry: roles_list relay", () => {
   it("registers a pi handler that broadcasts the frame, and drops a malformed message", async () => {
     const handlers = new Map<string, (msg: unknown, sessionId: string) => void>();

@@ -14,8 +14,9 @@
  * carries no `sessionId`: roles are global (one `providers.json`), so it is a
  * plugin domain event, not a session frame.
  *
- * The role watcher also broadcasts that frame when the role config changes on
- * disk, so an `update_roles` tool call or a hand edit reaches clients live.
+ * A dedicated watcher also broadcasts that frame whenever the published role
+ * snapshot (roles, presets, active preset, role-name schema) changes on disk, so
+ * an `update_roles` tool call or a hand edit reaches clients live.
  *
  * See change: add-roles-read-api, default-model-follows-role,
  * decouple-roles-plugin-bridge-wiring.
@@ -99,16 +100,26 @@ async function registerPlugin(ctx: ServerPluginContext): Promise<void> {
       dir: join(homedir(), ".pi", "agent"),
       readRoles: () => readRoleConfigFromDisk().roles,
       onChange: () => {
-        // A role change on disk (update_roles, a hand edit, the Settings UI)
-        // reaches every connected client. See change: decouple-roles-plugin-bridge-wiring.
-        ctx.broadcastToSubscribers(rolesFrameFromConfig(readRoleConfigFromDisk()));
         void engine.runPass("change");
         // Host re-mirrors the `@role` default into pi when its resolution moved (D4).
         remirrorPiDefaults(consume, (m) => ctx.logger.warn(m));
       },
       onError: (e) => ctx.logger.warn(`[roles.bindings] watcher: ${e instanceof Error ? e.message : String(e)}`),
     });
-    ctx.onShutdown(() => watcher.close());
+    // The client feed: broadcast whenever the PUBLISHED snapshot (roles, presets,
+    // active preset, role-name schema) changes on disk — `update_roles`, a hand
+    // edit, the Settings UI — including preset-only edits the bindings watcher
+    // above (effective role map only) ignores. See change: decouple-roles-plugin-bridge-wiring.
+    const feedWatcher = startRoleWatcher({
+      dir: join(homedir(), ".pi", "agent"),
+      readRoles: () => ({ snapshot: JSON.stringify(rolesFrameFromConfig(readRoleConfigFromDisk())) }),
+      onChange: () => ctx.broadcastToSubscribers(rolesFrameFromConfig(readRoleConfigFromDisk())),
+      onError: (e) => ctx.logger.warn(`[roles.feed] watcher: ${e instanceof Error ? e.message : String(e)}`),
+    });
+    ctx.onShutdown(() => {
+      watcher.close();
+      feedWatcher.close();
+    });
   });
 }
 

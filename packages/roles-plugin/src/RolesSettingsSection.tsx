@@ -32,7 +32,7 @@ import { mdiAlertOutline } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import type React from "react";
 import { useEffect, useState } from "react";
-import { type RolesFeedState, useRolesFeed } from "./useRolesFeed.js";
+import { pickLiveSessionId, type RolesFeedState, useRolesFeed } from "./useRolesFeed.js";
 
 /** Tab key for the "Live roles" tab (no preset in use). Never a valid preset name. */
 const LIVE_TAB = "__live__";
@@ -277,10 +277,7 @@ export function BuiltInRolesSettings() {
   // session's pi.events bus — any live session works as a transport.
   // Pick the first non-ended session as the routing target.
   const allSessions = useAllSessions();
-  // Prefer a pi session: roles are pi-only and an ACP session refuses them.
-  // See change: add-acp-session-driver.
-  const liveSessions = allSessions.filter((s) => (s as any).status !== "ended");
-  const liveSessionId = (liveSessions.find((s) => (s as any).driver !== "acp") ?? liveSessions[0])?.id;
+  const liveSessionId = pickLiveSessionId(allSessions as ReadonlyArray<{ id: string; status?: string; driver?: string }>);
   // The live roles/models frames (plugin-local store) override the plugin
   // config; a fresh copy is requested now. See change: decouple-roles-plugin-bridge-wiring.
   const cfg = mergeFeedOverConfig(pluginCfg, useRolesFeed(liveSessionId));
