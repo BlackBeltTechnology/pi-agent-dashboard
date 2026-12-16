@@ -4,7 +4,7 @@ Files in this directory. One row per source file. See change: redesign-settings-
 
 | File | Purpose |
 |------|---------|
-| `Advanced.tsx` | `Advanced` disclosure, collapsed, count label, `aria-expanded`/`aria-controls` (S12). |
+| `Advanced.tsx` | `Advanced` disclosure, collapsed, count label, `aria-expanded`/`aria-controls` (S12). Optional `toggleTestId` names the toggle (Browse URL install: `url-install-toggle`). See change: fix-addons-browse-schema-drift. |
 | `ConfirmDialog.tsx` | `ConfirmDialog` for Remove/Unpair/Uninstall/Reset (#1216). `alertdialog` named by title; Cancel focused first; Esc/backdrop cancel; confirm acts at once, never opens the Save bar. |
 | `DiffersChip.tsx` | `DiffersChip` "Differs in <n> folder(s)" chip on a Global row; list of folders + value + Open → `buildFolderSettingsUrl(cwd, page)`. Renders nothing without overrides. Per-folder data supplied by the page (19.13). |
 | `HelpTip.tsx` | `HelpTip` `?` button, name `About <label>`; tooltip on hover+focus+tap, Esc closes (WCAG 1.4.13); `keyName` + `def` lines. Config keys live here, never in the row. |

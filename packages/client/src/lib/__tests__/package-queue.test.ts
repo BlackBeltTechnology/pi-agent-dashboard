@@ -126,6 +126,26 @@ describe("package queue mirror", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  // fix-addons-browse-schema-drift test-plan #7: Install on A, then "Install all missing" (A, B).
+  it("a bulk install overlapping a queued manual install runs A once", async () => {
+    const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
+      const { source } = JSON.parse(String(init.body));
+      return json({ success: true, data: { operationId: `op-${source}`, position: 0 } }, 202);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    packageQueue.enqueue({ source: "npm:a", action: "install", scope: "global" });
+    for (const source of ["npm:a", "npm:b"]) packageQueue.enqueue({ source, action: "install", scope: "global" });
+    await flush();
+    const bodies = fetchMock.mock.calls.map((c) => JSON.parse(String(c[1].body)));
+    const aBodies = bodies.filter((b) => b.source === "npm:a");
+    // Both POSTs for A carry the same dedupe key, so the server keeps one job.
+    expect(aBodies).toHaveLength(2);
+    expect(aBodies[1]).toEqual(aBodies[0]);
+    queueState(job("op-npm:a", "npm:a"), [job("op-npm:b", "npm:b")]);
+    expect(packageQueue.getStateForSource("npm:a")).toBe("running");
+    expect(packageQueue.getQueueDepth()).toBe(1);
+  });
+
   it("getSourceOp prefers install over other pending actions", () => {
     queueState(job("1", "npm:a", "update"), [job("2", "npm:a", "install")]);
     expect(packageQueue.getSourceOp("npm:a")).toEqual({ action: "install", status: "queued" });

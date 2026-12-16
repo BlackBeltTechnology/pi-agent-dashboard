@@ -94,7 +94,7 @@ Enqueueing a package operation identical to one already queued or running (same 
 - **THEN** the package is installed exactly once
 
 #### Scenario: Install all overlapping with manual click
-- **WHEN** the user clicked Install on A, then clicks "Install N suggested" or "Install all missing", which also includes A
+- **WHEN** the user clicked Install on A, then picks "Install suggested" or "Install all missing" from the Install menu, which also includes A
 - **THEN** A runs exactly once
 
 #### Scenario: Same source, different action is accepted
@@ -103,25 +103,34 @@ Enqueueing a package operation identical to one already queued or running (same 
 - **THEN** both jobs are queued
 
 ### Requirement: Recommended Extensions exposes Install-all-missing action
-The Recommended section SHALL offer "Install N suggested", which queues every strongly-suggested entry that is not active in pi, in manifest order, using each entry's installed scope if present, else the section's scope. "Show all" SHALL also offer installing every missing entry. Each button SHALL be disabled when nothing it covers is missing or every missing entry is already queued or running.
+The Recommended section SHALL offer one "Install" menu button in its header whenever any entry is missing. The menu SHALL hold two items, each showing its count: "Install suggested" queues every required or strongly-suggested entry that is not active in pi; "Install all missing" queues every entry that is not active in pi. Both SHALL queue in manifest order, using each entry's installed scope if present, else the section's scope. Both items SHALL be reachable without expanding "Show all". The header SHALL NOT show a separate "N suggested missing" text. An item SHALL be disabled when nothing it covers is missing or every entry it covers is already queued or running; a disabled item SHALL be `aria-disabled` and show its reason on its own line, referenced by `aria-describedby` (never tooltip-only). The menu button SHALL be hidden when nothing is missing.
 
 #### Scenario: Button enqueues all missing entries
 - **GIVEN** 5 strongly-suggested entries, 3 of them inactive, and 10 inactive optional entries
-- **WHEN** the user clicks "Install 3 suggested"
+- **WHEN** the user opens the Install menu and picks "Install suggested"
 - **THEN** 3 installs are queued in manifest order
-- **AND** under "Show all", "Install all missing" queues all 13 in manifest order
+- **AND** picking "Install all missing" queues all 13 in manifest order
+
+#### Scenario: Install all missing reachable without Show all
+- **GIVEN** more recommended entries than the compact list shows
+- **WHEN** the list is collapsed
+- **THEN** the Install menu still offers "Install all missing" with its count
 
 #### Scenario: Button respects per-entry installed scope
 - **WHEN** an entry with `installed.scope === "global"` is queued from a folder-scoped section
 - **THEN** its install uses scope `global`
 
 #### Scenario: Button disabled when nothing to do
-- **WHEN** every strongly-suggested entry is active
-- **THEN** "Install N suggested" is hidden or disabled with a tooltip saying nothing is missing
+- **WHEN** every recommended entry is active
+- **THEN** the Install menu button is not shown
 
 #### Scenario: Button disabled while batch in flight
-- **WHEN** "Install N suggested" was clicked and every entry it covers is queued or running
-- **THEN** the button is disabled until a covered entry becomes missing again
+- **WHEN** "Install suggested" was picked and every entry it covers is queued or running
+- **THEN** the "Install suggested" item is disabled, with a reason line saying its installs are already queued, until a covered entry becomes missing again
+
+#### Scenario: No separate missing-count text
+- **WHEN** suggested entries are missing
+- **THEN** the section header shows the Install menu button and no "N suggested missing" text
 
 ### Requirement: PackageBrowser banner reports queue depth
 Browse SHALL NOT show a page-level install banner. Each row SHALL show its own job state. When jobs are queued, the Browse tab SHALL show a one-line summary near the search box ("Installing <name> · N queued"). When the queue drains it SHALL briefly report how many sessions reloaded and how many will reload after their turn.
