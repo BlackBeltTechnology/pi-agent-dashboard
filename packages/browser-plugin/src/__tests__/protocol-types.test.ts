@@ -15,26 +15,27 @@ import {
   type BrowserRelayStatusMessage,
 } from "../protocol.js";
 
+// Failure branches below are `false`, not `never`: `AssertTrue<never>` type-checks (`never extends true`).
 type AssertTrue<T extends true> = T;
 // Frame/status must NEVER carry the relay guid or a profile token — a
 // type-level check makes adding one a compile error (spec F2).
-export type _FrameHasNoGuidField = AssertTrue<"guid" extends keyof BrowserRelayFrameMessage ? never : true>;
-export type _StatusHasNoTokenField = AssertTrue<"token" extends keyof BrowserRelayStatusMessage ? never : true>;
+export type _FrameHasNoGuidField = AssertTrue<"guid" extends keyof BrowserRelayFrameMessage ? false : true>;
+export type _StatusHasNoTokenField = AssertTrue<"token" extends keyof BrowserRelayStatusMessage ? false : true>;
 export type _FrameHasNoSecretKeys = AssertTrue<
-  Extract<keyof BrowserRelayFrameMessage, "guid" | "token"> extends never ? true : never
+  Extract<keyof BrowserRelayFrameMessage, "guid" | "token"> extends never ? true : false
 >;
 export type _StatusHasNoSecretKeys = AssertTrue<
-  Extract<keyof BrowserRelayStatusMessage, "guid" | "token"> extends never ? true : never
+  Extract<keyof BrowserRelayStatusMessage, "guid" | "token"> extends never ? true : false
 >;
 // Runtime name lists track the unions exactly (add-operator-browser-relay E32).
 export type _ListCoversClient = AssertTrue<
-  BrowserHostClientMessage["type"] extends (typeof BROWSER_HOST_CLIENT_TYPES)[number] ? true : never
+  BrowserHostClientMessage["type"] extends (typeof BROWSER_HOST_CLIENT_TYPES)[number] ? true : false
 >;
 export type _ListCoversServer = AssertTrue<
-  BrowserHostServerMessage["type"] extends (typeof BROWSER_HOST_SERVER_TYPES)[number] ? true : never
+  BrowserHostServerMessage["type"] extends (typeof BROWSER_HOST_SERVER_TYPES)[number] ? true : false
 >;
 export type _HostDirectionsDisjoint = AssertTrue<
-  Extract<BrowserHostClientMessage["type"], BrowserHostServerMessage["type"]> extends never ? true : never
+  Extract<BrowserHostClientMessage["type"], BrowserHostServerMessage["type"]> extends never ? true : false
 >;
 
 // add-browser-relay (test-plan #E29): the relay viewer payloads are wire

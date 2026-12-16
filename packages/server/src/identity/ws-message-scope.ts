@@ -172,14 +172,7 @@ const isCoreMessage = (type: string): boolean =>
  * reclassify a core road or take over a peer's frame.
  */
 export function registerPluginWsMessageScope(pluginId: string, entries: readonly PluginWsMessageScopeEntry[]): void {
-  for (const e of entries) {
-    if (typeof e.type !== "string" || e.type.length === 0) throw new Error(`plugin ${pluginId}: ws message entry needs a non-empty "type"`);
-    if (e.scope !== "session" && e.scope !== "non-session") throw new Error(`plugin ${pluginId}: ws message ${e.type}: invalid scope ${JSON.stringify(e.scope)}`);
-    if (!isTier(e.tier)) throw new Error(`plugin ${pluginId}: ws message ${e.type}: invalid tier ${JSON.stringify(e.tier)}`);
-    if (isCoreMessage(e.type)) throw new Error(`plugin ${pluginId}: ws message ${e.type} is a core frame type and cannot be reclassified`);
-    const owner = PLUGIN_MESSAGES.get(e.type)?.pluginId;
-    if (owner !== undefined && owner !== pluginId) throw new Error(`plugin ${pluginId}: ws message ${e.type} is already registered by plugin ${owner}`);
-  }
+  for (const e of entries) assertRegistrable(pluginId, e);
   unregisterPluginWsMessageScope(pluginId);
   for (const e of entries) {
     PLUGIN_MESSAGES.set(e.type, { pluginId, scope: e.scope, tier: e.tier, access: e.access ?? "write" });
@@ -187,7 +180,21 @@ export function registerPluginWsMessageScope(pluginId: string, entries: readonly
   }
 }
 
-/** Drop every frame classification a plugin registered (plugin disable / test cleanup). */
+/** Throw when `e` is malformed, a core frame type, or owned by another plugin. */
+function assertRegistrable(pluginId: string, e: PluginWsMessageScopeEntry): void {
+  const bad = (why: string): never => {
+    throw new Error(`plugin ${pluginId}: ws message ${JSON.stringify(e.type)}: ${why}`);
+  };
+  if (typeof e.type !== "string" || e.type.length === 0) bad('needs a non-empty "type"');
+  if (e.scope !== "session" && e.scope !== "non-session") bad(`invalid scope ${JSON.stringify(e.scope)}`);
+  if (!isTier(e.tier)) bad(`invalid tier ${JSON.stringify(e.tier)}`);
+  if (e.access !== undefined && e.access !== "read" && e.access !== "write") bad(`invalid access ${JSON.stringify(e.access)}`);
+  if (isCoreMessage(e.type)) bad("is a core frame type and cannot be reclassified");
+  const owner = PLUGIN_MESSAGES.get(e.type)?.pluginId;
+  if (owner !== undefined && owner !== pluginId) bad(`is already registered by plugin ${owner}`);
+}
+
+/** Drop every frame classification a plugin registered (explicit teardown / test cleanup; handler registrations are not swept on disable either). */
 export function unregisterPluginWsMessageScope(pluginId: string): void {
   for (const [type, reg] of [...PLUGIN_MESSAGES]) {
     if (reg.pluginId !== pluginId) continue;

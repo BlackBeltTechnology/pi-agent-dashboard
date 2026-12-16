@@ -72,6 +72,11 @@ describe("registerPluginWsMessageScope", () => {
     expect(wsMessageTier("tp_write")).toBe("observe");
   });
 
+  it("rejects an invalid access value", () => {
+    expect(() => registerPluginWsMessageScope(PLUGIN, [{ type: "tp_x", scope: "non-session", tier: "observe", access: "rw" as never }])).toThrow(/access/);
+    expect(classifyBrowserMessage("tp_x")).toBeUndefined();
+  });
+
   it("registers atomically: one invalid entry registers none", () => {
     expect(() =>
       registerPluginWsMessageScope(PLUGIN, [

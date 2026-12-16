@@ -10,7 +10,8 @@ import { describe, expect, it } from "vitest";
 import type * as Electron from "../../../electron/src/lib/browser-host/contract.js";
 import type * as Plugin from "../browser-host-ipc.js";
 
-type Mutual<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never;
+// The failure branch is `false`, not `never`: `AssertTrue<never>` type-checks (`never extends true`).
+type Mutual<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 type AssertTrue<T extends true> = T;
 
 export type _Bridge = AssertTrue<Mutual<Electron.BrowserHostBridge, Plugin.BrowserHostBridge>>;
