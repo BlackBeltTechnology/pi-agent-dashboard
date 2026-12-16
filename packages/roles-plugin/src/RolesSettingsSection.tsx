@@ -277,8 +277,10 @@ export function BuiltInRolesSettings() {
   // session's pi.events bus — any live session works as a transport.
   // Pick the first non-ended session as the routing target.
   const allSessions = useAllSessions();
-  const liveSessionId =
-    allSessions.find((s) => (s as any).status !== "ended")?.id;
+  // Prefer a pi session: roles are pi-only and an ACP session refuses them.
+  // See change: add-acp-session-driver.
+  const liveSessions = allSessions.filter((s) => (s as any).status !== "ended");
+  const liveSessionId = (liveSessions.find((s) => (s as any).driver !== "acp") ?? liveSessions[0])?.id;
   // The live roles/models frames (plugin-local store) override the plugin
   // config; a fresh copy is requested now. See change: decouple-roles-plugin-bridge-wiring.
   const cfg = mergeFeedOverConfig(pluginCfg, useRolesFeed(liveSessionId));

@@ -13,6 +13,9 @@ export default defineConfig({
     pool: "forks",
     exclude: [...configDefaults.exclude, ...BUDGET_TEST_EXCLUDE],
     maxWorkers: PARALLEL_MAX_WORKERS,
+    // The fs-watcher test waits on a debounced real `fs.watch`; contention headroom,
+    // not a hang budget (mirrors packages/extension).
+    testTimeout: 30_000,
     globalSetup: ["@blackbelt-technology/pi-dashboard-shared/test-support/setup-home.ts"],
     // Per-file HOME isolation: the roles `roles:*` handler tests and the
     // bindings watcher test all read/write the agent's role config under
