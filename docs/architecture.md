@@ -5790,6 +5790,63 @@ Measured (synthetic #399-shaped window, 140 messages × ~150 snapshot updates):
 
 See change: `compact-warm-replay-stream`.
 
+**Client snapshot-run collapse** (change: `bound-client-session-memory`): long-lived tab grew to several GB (reported in Safari). Browser kept every live `message_update` snapshot forever in two per-session stores:
+- Raw replay buffer `packages/client/src/lib/replay/replay-persist.ts` (`buffers`, `CachedEvent { seq, event }`).
+- Plugin event store `packages/dashboard-plugin-runtime/src/session-events-store.ts` (`DashboardEvent[]`).
+- Reload "fixed" it: server replay compaction already drops superseded snapshots. Live path had no equivalent.
+
+Helper:
+- Pure `collapseSnapshotRuns(items, getEvent, fromIndex)` in `packages/shared/src/collapse-snapshot-runs.ts`.
+- Generic over accessor.
+
+Rule (per assistant `message_end` at index ≥ `fromIndex`):
+- Scan back to previous `message_end` or array start.
+- Drop non-thinking assistant `message_update` (text snapshot) only when next non-thinking event after it is also text snapshot.
+- Thinking updates (`assistantMessageEvent.type` starts `thinking`) skipped over. Never removed. Never run break.
+- Any other event (`tool_execution_start`, `message_start`, interactive UI, `message_end`) ends run. Snapshot before it kept.
+- `message_end` never removed.
+
+Why equivalent:
+- Removed snapshot only writes `streamingText`.
+- Next snapshot overwrites it under same `streamingTextFlushed` value before any event reads it.
+- `streamingTextFlushed` changes only on non-update events. Those end run.
+
+Deliberately NOT server `compactEventsForReplay`:
+- Server rule whole-window, drops more. Client rule local to one message, keeps no cross-call state.
+- Rejected: server rule applied segmentally (not equivalent).
+- Rejected: whole-array collapse (O(history)).
+- Rejected: keep-last-per-message (drops pre-tool flush snapshot).
+- Rejected: collapse on every update (forces embedded chat view refold every 50 ms).
+
+Wiring:
+- `replay-persist.ts` `record()` collapses, after per-event loop, range of every assistant `message_end` appended in call (live or replay). Max seq and live gap check unchanged.
+- `seed()` NOT collapsed (server full-sweep replay, already compacted).
+- `publishSessionEvent` / `publishSessionEvents` collapse before freezing. Still one notify per call.
+
+Consumers:
+- Plugin array REPLACED, not extended.
+- `teams-feeder.tsx` rescans when `events[cursor.length - 1]` no longer event last seen.
+- `chat-view-primitive.tsx` `useFoldedSessionState` refolds from scratch on non-prefix. One full re-reduce per finalised message, only while embedded chat view mounted.
+
+Cache eviction:
+- `replay-cache.ts` `evictIfNeeded` calls `count()` first.
+- Only over `maxEntries`: walks `openCursor()`, keeps `{ sessionId, lastAccess }` per entry.
+- Never `getAll()` (was up to 50 × 5 MB transient heap per flush).
+- No index. No IndexedDB version change.
+
+Gate:
+- `packages/server/src/__tests__/collapse-snapshot-runs-equivalence.test.ts`.
+- Reduces raw vs collapsed with real client reducer (`replay-streams.ts` fixtures, mid-message window, no-`message_start` shape, contentless end).
+- Asserts deep-equal `SessionState`. Per-append collapse == whole-array collapse.
+
+Limits:
+- One snapshot kept per run (per tool-call segment).
+- Still-streaming or aborted message (no `message_end`) not collapsed until reload.
+- `tool_execution_update` partial results not trimmed.
+- Thinking `data.message` / `assistantMessageEvent.partial` stripping owned by `port-local-runtime-fixes`.
+
+See change: `bound-client-session-memory`.
+
 **Replay windowing + gap backfill** (changes: `lazy-load-session-history`, `fix-lazy-history-backfill-ux`, `add-tail-only-replay-window`): full-stream replay can exceed the browser budget. `memoryLimits.maxReplayEvents` (default `2000`; explicit `0` = unlimited) caps it. Above `0`, `sendEventBatches` ships head + tail windows, then browser backfills the middle on demand. Second shape via `memoryLimits.replayWindowMode` (see Memory Limits): `"tail-only"` ships NO head — replay opens at the tail, browser walks down to the store floor.
 
 #### Windowing (`packages/server/src/browser-handlers/subscription-handler.ts`)

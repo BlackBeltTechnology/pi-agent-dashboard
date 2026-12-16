@@ -9,7 +9,7 @@ Files in this directory. One row per source file.
 | `__tests__/codeql-workflow-contract.test.ts` | Static contract for `.github/workflows/codeql.yml` (#E1)… → see `__tests__/codeql-workflow-contract.test.ts.AGENTS.md` |
 | `__tests__/config-auto-seed.test.ts` | `autoSeedProjects` loader — default… → see `__tests__/config-auto-seed.test.ts.AGENTS.md` |
 | `__tests__/config-pairing.test.ts` | #E1: `pairing.acceptLanRequests` loader… → see `__tests__/config-pairing.test.ts.AGENTS.md` |
-| `__tests__/client-build-deps-runtime.test.ts` | Repo-lint (#E6): client `package.json` declares `vite`, `@vitejs/plugin-react`, `@tailwindcss/vite`,… → see `__tests__/client-build-deps-runtime.test.ts.AGENTS.md` |
+| `__tests__/client-build-deps-runtime.test.ts` | Repo-lint (#E6): client build deps… → see `__tests__/client-build-deps-runtime.test.ts.AGENTS.md` |
 | `__tests__/ci-vitest-report-artifact.test.ts` | Repo-lint: every vitest job in `ci.yml` uploads its own JSON report `if: always()`. → see `__tests__/ci-vitest-report-artifact.test.ts.AGENTS.md` |
 | `__tests__/ci-affected-selection-contract.test.ts` | Parallel `ci.yml` contract (E30). → see `__tests__/ci-affected-selection-contract.test.ts.AGENTS.md` |
 | `__tests__/client-no-node-subjects-import.test.ts` | Guard: client never imports Node-only `forbidden-subjects`/`canonical-subject`. See change: ask-agent-file-access-in-chat. |
@@ -167,6 +167,7 @@ Files in this directory. One row per source file.
 | `source-matching.ts` | `sourcesMatch` cross-kind matcher. → see `source-matching.ts.AGENTS.md` |
 | `session-meta.ts` | `SessionMeta` sidecar shape + read/write/merge. → see `session-meta.ts.AGENTS.md` |
 | `state-replay.ts` | Synthesizes dashboard `event_forward` messages from persisted pi session entries for post-reconnect chat… → see `state-replay.ts.AGENTS.md` |
+| `collapse-snapshot-runs.ts` | Drops superseded assistant text snapshots at message end. → see `collapse-snapshot-runs.ts.AGENTS.md` |
 | `stats-extractor.ts` | Extracts `StatsData` (tokensIn/out, cost, turnUsage, optional contextUsage) from a `turn_end` event's… → see `stats-extractor.ts.AGENTS.md` |
 | `sudo-credential.ts` | Sudo prompt constants + clamps (`clampSudoCacheMinutes`, `clampSudoTimeoutMs`, `parseSudoCredentialPrompt`). → see `sudo-credential.ts.AGENTS.md` |
 | `terminal-safe.ts` | `INVISIBLE_OR_SEPARATOR` + `terminalSafe`. → see `terminal-safe.ts.AGENTS.md` |
@@ -178,7 +179,7 @@ Files in this directory. One row per source file.
 | `tunnel-concurrency.ts` | Resolves WHICH providers run and in which mode.… → see `tunnel-concurrency.ts.AGENTS.md` |
 | `tunnel-provider.ts` | Tunnel ("Gateway") provider abstraction types. Exports `TunnelProvider` interface (`id`, `kind`… → see `tunnel-provider.ts.AGENTS.md` |
 | `transcript-request-guard.ts` | Pure `decideTranscriptRequest()` — session id only, path-bearing field refused. → see `transcript-request-guard.ts.AGENTS.md` |
-| `__tests__/transcript-request-guard.test.ts` | L1 for the guard (#E13, #E14): own-session allow, foreign-session refusal, every path-bearing field refused… → see `__tests__/transcript-request-guard.test.ts.AGENTS.md` |
+| `__tests__/transcript-request-guard.test.ts` | L1 for the guard (#E13, #E14)… → see `__tests__/transcript-request-guard.test.ts.AGENTS.md` |
 | `__tests__/announce-release-workflow-contract.test.ts` | X17. → see sidecar |
 | `__tests__/bundle-runtime-contract.test.ts` | Bundle contract: root `dependencies` =… → see `__tests__/bundle-runtime-contract.test.ts.AGENTS.md` |
 | `__tests__/bundle-watch-paths.test.ts` | `bundle-watch-paths. → see `__tests__/bundle-watch-paths.test.ts.AGENTS.md` |
