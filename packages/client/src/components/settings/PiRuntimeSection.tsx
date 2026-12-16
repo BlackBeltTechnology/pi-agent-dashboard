@@ -69,6 +69,9 @@ export function PiRuntimeSection() {
 	// Bumped by Discard: an Add/Remove that resolves afterwards keeps its list
 	// update but must not re-stage a pending pick the user just discarded.
 	const draftGen = useRef(0);
+	// Bumped by every successful Save: an Add/Remove response captured before it
+	// carries an older saved baseline, so the picker re-reads instead.
+	const saveSeq = useRef(0);
 
 	const reload = useCallback(async () => {
 		try {
@@ -107,6 +110,7 @@ export function PiRuntimeSection() {
 		const previousVersion = data.spawn.version;
 		try {
 			const next = await setPiRuntime(body);
+			saveSeq.current += 1;
 			setError(null);
 			setData(next);
 			setPendingSpawn(undefined);
@@ -131,6 +135,8 @@ export function PiRuntimeSection() {
 
 	const pick = (row: PickerRow) => {
 		// One pick sets BOTH lanes — splitting is only possible under Advanced.
+		// A user edit supersedes any Add/Remove still in flight.
+		draftGen.current += 1;
 		setPendingSpawn(row.key);
 		setPendingModule(row.key);
 	};
@@ -138,9 +144,10 @@ export function PiRuntimeSection() {
 	const onAdd = async () => {
 		setAddBusy(true);
 		const gen = draftGen.current;
+		const seq = saveSeq.current;
 		try {
 			const res = await addPiInstall(addPath);
-			setData(res.state);
+			setData(seq === saveSeq.current ? res.state : await fetchPiInstalls());
 			const { added } = res;
 			// The bundled install IS Built-in; any other key must be a visible, selectable row.
 			const rows = resolvePickerState(res.state).rows;
@@ -173,8 +180,10 @@ export function PiRuntimeSection() {
 	const onRemove = async (row: PickerRow) => {
 		if (!row.id) return;
 		const gen = draftGen.current;
+		const seq = saveSeq.current;
 		try {
-			setData(await removePiInstall(row.id));
+			const next = await removePiInstall(row.id);
+			setData(seq === saveSeq.current ? next : await fetchPiInstalls());
 			// A removed EFFECTIVE selection falls back to Built-in (Save commits it);
 			// a different pending pick survives.
 			if (gen !== draftGen.current) return;
@@ -313,7 +322,10 @@ export function PiRuntimeSection() {
 							<select
 								data-testid="pi-module-select"
 								value={moduleKey}
-								onChange={(e) => setPendingModule(e.target.value)}
+								onChange={(e) => {
+									draftGen.current += 1;
+									setPendingModule(e.target.value);
+								}}
 								className={CONTROL}
 							>
 								{[...new Set([moduleKey, ...selectableRows.map((r) => r.key)])].map((k) => {

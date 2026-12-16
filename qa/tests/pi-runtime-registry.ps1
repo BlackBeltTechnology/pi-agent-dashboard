@@ -18,7 +18,8 @@ $pkg = "@earendil-works/pi-coding-agent"
 function Api($method, $path, $obj) {
     $cliArgs = @($method, $path, "--port", "$Port")
     if ($obj) { $cliArgs += @("--data", (($obj | ConvertTo-Json -Compress) -replace '"','\"')) }
-    $out = & pi-dashboard api @cliArgs 2>&1 | Out-String
+    # Legacy argument passing (PowerShell 7.3+) keeps the \" escaping that 5.1 needs; scoped to this call.
+    $out = & { $PSNativeCommandArgumentPassing = 'Legacy'; & pi-dashboard api @cliArgs 2>&1 } | Out-String
     try { return ($out | ConvertFrom-Json) } catch { return [pscustomobject]@{ success = $false; error = $out.Trim() } }
 }
 

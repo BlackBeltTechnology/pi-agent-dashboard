@@ -18,6 +18,7 @@
  * See change: pi-runtime-install-registry.
  */
 
+import { realpathSync } from "node:fs";
 import path from "node:path";
 import {
 	derivePiInstall,
@@ -57,6 +58,14 @@ export interface PiRuntimeRoutesDeps {
 	installsStore?: PiInstallRegistryStore;
 }
 
+function canonicalDir(p: string): string {
+	try {
+		return realpathSync(p);
+	} catch {
+		return p;
+	}
+}
+
 function buildInstallsResponse(
 	deps: PiRuntimeDeps = {},
 ): PiInstallsResponse {
@@ -65,7 +74,9 @@ function buildInstallsResponse(
 		installs: snap.candidates.map((c) => ({
 			key: c.key,
 			label: c.label,
-			pkgDir: c.pkgDir,
+			// Canonical (realpath'd) so the picker's one-row-per-package-dir
+			// merge sees a symlinked prefix and its real path as one install.
+			pkgDir: c.pkgDir ? canonicalDir(c.pkgDir) : null,
 			spawnEntry: c.spawnEntry,
 			moduleEntry: c.moduleEntry,
 			version: c.version,
