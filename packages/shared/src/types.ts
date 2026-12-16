@@ -591,16 +591,24 @@ export interface DashboardSession {
    */
   pendingQueues?: { steering: (SteerEntryView | string)[]; followUp: FollowUpEntryView[] };
   /**
-   * Session classification. Currently the only non-default value is
-   * `"automation"`, stamped on sessions spawned by the automation-plugin's
-   * scheduler. Plain user sessions leave this `undefined`. The board/order
-   * filter treats `kind==="automation"` runs as hidden unless their
-   * `automationRun.visibility` is `"shown"`. Persisted to `.meta.json`.
-   * See change: add-automation-plugin.
+   * Plugin-defined session classification (opaque to core), stamped by the
+   * plugin that spawned the session (e.g. a scheduler's background runs).
+   * Plain user sessions leave this `undefined`. Persisted to `.meta.json`.
+   * Board visibility is driven by {@link backgroundRun}, not by `kind`.
+   * See change: add-automation-plugin, decouple-automation-plugin-core-hooks.
    */
-  kind?: "automation";
+  kind?: string;
   /**
-   * Automation-run identity, set together with `kind==="automation"`. `name`
+   * Generic background-run marker, filed by the spawning plugin in its
+   * `pluginRef`. A session carrying it is off the board/order unless its
+   * `visibility` is `"shown"` (or the "show hidden" toggle is on). Legacy
+   * `.meta.json` files that predate it (a `kind` + `automationRun.visibility`)
+   * are normalised into it on restore by `sessionFromMeta`. Persisted.
+   * See change: decouple-automation-plugin-core-hooks.
+   */
+  backgroundRun?: { visibility?: "hidden" | "shown" };
+  /**
+   * Automation-run identity, set by the automation plugin alongside `kind`. `name`
    * is the automation's folder name; `runId` is the per-occurrence run id
    * (`<date>-<name>` store key). `visibility` carries the run's EFFECTIVE
    * board visibility (per-automation `visibility` field ?? settings default,

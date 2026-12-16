@@ -53,7 +53,7 @@ describe("kb-plugin manifest", () => {
 
   // See change: redesign-kb-folder-page-and-stale-resolver (design D1): the KB page is a Folder settings page;
   // the overlay claim stays one release as a replace-redirect.
-  it("claims the Knowledge base folder-settings-page with a rail badge, and requires host API ^2.11.0", () => {
+  it("claims the Knowledge base folder-settings-page with a rail badge, and requires host API ^3.0.0", () => {
     const v = validateManifest(manifest, "kb");
     const page = v.claims.find((c) => c.slot === "folder-settings-page") as unknown as Record<string, string>;
     expect(page.component).toBe("KbFolderPage");
@@ -61,6 +61,6 @@ describe("kb-plugin manifest", () => {
     expect(page.label).toBe("Knowledge base");
     expect(page.description).toBeTruthy();
     expect(page.icon).toMatch(/^M/);
-    expect(manifest?.hostApi).toBe("^2.11.0");
+    expect(manifest?.hostApi).toBe("^3.0.0");
   });
 });

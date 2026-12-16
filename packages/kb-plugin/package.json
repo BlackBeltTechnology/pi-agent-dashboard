@@ -43,7 +43,7 @@
     "displayName": "Knowledge Base",
     "i18nCatalog": "catalog",
     "priority": 100,
-    "hostApi": "^2.11.0",
+    "hostApi": "^3.0.0",
     "client": "./src/client/index.tsx",
     "server": "./src/server/index.ts",
     "claims": [

@@ -283,7 +283,8 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
         "bridge": "./src/bridge/index.ts",
         "configSchema": "./src/configSchema.json",
         "i18nCatalog": "catalog",
-        "emits": []
+        "emits": [],
+        "consumesServicePrefix": "automation.action."
     },
     claims: [
       { pluginId: "automation", priority: 100, slot: "sidebar-folder-section", Component: FolderAutomationSection },
@@ -457,7 +458,7 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
                 "tab": "general"
             },
             {
-                "slot": "automation-action-editor",
+                "slot": "plugin:automation:action-editor",
                 "component": "FlowInputWiringClaim",
                 "module": "./src/client/FlowInputWiring.tsx",
                 "config": {
@@ -564,7 +565,7 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
                 "slot": "session-card-flows"
             }
         ],
-        "hostApi": "^2.9.0"
+        "hostApi": "^3.0.0"
     },
     claims: [
       { pluginId: "flows", priority: 100, slot: "session-card-flows", Component: SessionFlowActionsClaim, shouldRender: shouldRenderFlowsSubcard },
@@ -575,7 +576,7 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
       { pluginId: "flows", priority: 100, slot: "tool-renderer", toolName: "flow_write", Component: lazyClaim(() => import("../../../flows-plugin/src/client/FlowWriteToolRenderer"), "FlowWriteToolRenderer"), summary: flowWriteSummary, icon: "M22.61,19L13.53,9.91C14.46,7.57 14,4.81 12.09,2.91C9.79,0.61 6.21,0.4 3.66,2.26L7.5,6.11L6.08,7.5L2.25,3.69C0.39,6.23 0.6,9.82 2.9,12.11C4.76,13.97 7.47,14.46 9.79,13.59L18.9,22.7C19.29,23.09 19.92,23.09 20.31,22.7L22.61,20.4C23,20 23,19.39 22.61,19M19.61,20.59L10.15,11.13C9.54,11.58 8.86,11.85 8.15,11.95C6.79,12.15 5.36,11.74 4.32,10.7C3.37,9.76 2.93,8.5 3,7.26L6.09,10.35L10.33,6.11L7.24,3C8.5,2.95 9.73,3.39 10.68,4.33C11.76,5.41 12.17,6.9 11.92,8.29C11.8,9 11.5,9.66 11.04,10.25L20.5,19.7L19.61,20.59Z" },
       { pluginId: "flows", priority: 100, slot: "tool-renderer", toolName: "flow_agents", Component: FlowAgentsToolRenderer, summary: flowAgentsSummary, icon: "M22.61,19L13.53,9.91C14.46,7.57 14,4.81 12.09,2.91C9.79,0.61 6.21,0.4 3.66,2.26L7.5,6.11L6.08,7.5L2.25,3.69C0.39,6.23 0.6,9.82 2.9,12.11C4.76,13.97 7.47,14.46 9.79,13.59L18.9,22.7C19.29,23.09 19.92,23.09 20.31,22.7L22.61,20.4C23,20 23,19.39 22.61,19M19.61,20.59L10.15,11.13C9.54,11.58 8.86,11.85 8.15,11.95C6.79,12.15 5.36,11.74 4.32,10.7C3.37,9.76 2.93,8.5 3,7.26L6.09,10.35L10.33,6.11L7.24,3C8.5,2.95 9.73,3.39 10.68,4.33C11.76,5.41 12.17,6.9 11.92,8.29C11.8,9 11.5,9.66 11.04,10.25L20.5,19.7L19.61,20.59Z" },
       { pluginId: "flows", priority: 100, slot: "settings-section", tab: "general", Component: lazyClaim(() => import("../../../flows-plugin/src/client/FlowsSettings"), "FlowsSettings") },
-      { pluginId: "flows", priority: 100, slot: "automation-action-editor", config: {"actionId":"flows.run"}, Component: lazyClaim(() => import("../../../flows-plugin/src/client/FlowInputWiring"), "FlowInputWiringClaim") },
+      { pluginId: "flows", priority: 100, slot: "plugin:automation:action-editor", config: {"actionId":"flows.run"}, Component: lazyClaim(() => import("../../../flows-plugin/src/client/FlowInputWiring"), "FlowInputWiringClaim") },
       { pluginId: "flows", priority: 100, slot: "shell-headless", Component: FlowOpenListener },
     ],
     catalog: flows_catalog,
@@ -758,7 +759,7 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
         "client": "./src/client/index.tsx",
         "server": "./src/server/index.ts",
         "i18nCatalog": "catalog",
-        "hostApi": "^2.11.0"
+        "hostApi": "^3.0.0"
     },
     claims: [
       { pluginId: "kb", priority: 100, slot: "sidebar-folder-section", Component: FolderKbSection },
@@ -943,7 +944,7 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
                 ]
             }
         ],
-        "hostApi": "^2.10.0"
+        "hostApi": "^3.0.0"
     },
     claims: [
       { pluginId: "skill-search-settings", priority: 100, slot: "settings-section", Component: lazyClaim(() => import("../../../skill-search-settings-plugin/src/client/SkillSearchSettings"), "SkillSearchSettings") },
@@ -1094,7 +1095,7 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
                 "default": true
             }
         ],
-        "hostApi": "^2.9.0"
+        "hostApi": "^3.0.0"
     },
     claims: [
       { pluginId: "subagents", priority: 100, slot: "settings-section", tab: "general", Component: lazyClaim(() => import("../../../subagents-plugin/src/client/SubagentsSettings"), "SubagentsSettings") },
@@ -1811,4 +1812,4 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
   },
 ];
 
-export const PLUGIN_REGISTRY_HASH = "f4cae08b08a6da156d6a94cbf23a554d1670c24f4451f4f29062bba6b746378d";
+export const PLUGIN_REGISTRY_HASH = "42d8f652a2280cb62a4b773135e02723aac33f97bbde597348a936321efd750c";

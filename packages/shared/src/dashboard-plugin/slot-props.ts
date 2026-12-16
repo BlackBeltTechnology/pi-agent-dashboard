@@ -10,7 +10,7 @@
  */
 import type { BrowserToServerMessage } from "../browser-protocol.js";
 import type { DashboardSession } from "../types.js";
-import type { SlotId } from "./slot-types.js";
+import type { CoreSlotId, PluginSlotId, SlotId } from "./slot-types.js";
 
 /**
  * Opaque marker type for PluginContext.
@@ -331,15 +331,6 @@ export interface SlotPropsMap {
     startedAt?: number;
   };
   "custom-entry-renderer": CustomEntryRendererProps;
-  "automation-action-editor": {
-    /** Current automation action payload; the editor mutates and returns it. */
-    payload: Record<string, unknown>;
-    /** Persist an updated payload. */
-    onChange: (payload: Record<string, unknown>) => void;
-    /** Run cwd, for scoping any read-only discovery (e.g. flow inputs). */
-    cwd?: string;
-    pluginContext: AnyPluginContext;
-  };
   "editor-pane-tab": EditorPaneTabProps;
   "editor-pane-file-handler": FileHandlerProps;
   "resource-page-section": ResourcePageSectionProps;
@@ -357,11 +348,18 @@ export interface SlotPropsMap {
   "rjsf-form": Record<string, unknown>;
 }
 
+/**
+ * Props of a plugin-scoped slot: `pluginContext` plus whatever the OWNING
+ * plugin passes. The owner narrows it with its own exported props type.
+ * See change: decouple-automation-plugin-core-hooks.
+ */
+export type PluginSlotProps = { pluginContext: AnyPluginContext } & Record<string, unknown>;
+
 /** Get the props type for a specific slot id. */
-export type SlotProps<S extends SlotId> = SlotPropsMap[S];
+export type SlotProps<S extends SlotId> = S extends PluginSlotId ? PluginSlotProps : S extends CoreSlotId ? SlotPropsMap[S] : never;
 
 // Type-level test: assert SlotPropsMap covers every SlotId.
 // This will produce a TS error if any SlotId is not in SlotPropsMap.
 type _AssertAllSlotsCovered = {
-  [K in SlotId]: SlotPropsMap[K];
+  [K in CoreSlotId]: SlotPropsMap[K];
 };

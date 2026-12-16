@@ -912,7 +912,14 @@ export function ToolRendererSlot({
 }
 
 /**
- * Render the first `automation-action-editor` claim whose `config.actionId`
+ * Plugin-scoped slot the automation plugin owns for per-action payload editors
+ * (other plugins claim it with `config.actionId`). See change:
+ * decouple-automation-plugin-core-hooks.
+ */
+export const AUTOMATION_ACTION_EDITOR_SLOT = "plugin:automation:action-editor" as const;
+
+/**
+ * Render the first `plugin:automation:action-editor` claim whose `config.actionId`
  * matches `actionId`. Used by the inline automation editor to host a plugin-
  * contributed payload editor (e.g. flows-plugin's input-wiring form) for a
  * specific action id, additively below the generic `ActionPayloadForm`.
@@ -937,10 +944,10 @@ export function AutomationActionEditorSlot({
   useSlotClaimsVersion(); // re-read claims after a runtime plugin registers (bump) — before any registry-null return
   const registry = useSlotRegistryOrNull();
   if (!registry) return null;
-  const claims = forActionId(registry.getClaims("automation-action-editor"), actionId);
+  const claims = forActionId(registry.getClaims(AUTOMATION_ACTION_EDITOR_SLOT), actionId);
   if (!claims.length) return null;
   const claim = claims[0];
-  return renderClaim(claim as Parameters<typeof renderClaim>[0], "automation-action-editor", {
+  return renderClaim(claim as Parameters<typeof renderClaim>[0], AUTOMATION_ACTION_EDITOR_SLOT, {
     payload,
     onChange,
     cwd,
@@ -1055,7 +1062,7 @@ export function ShellHeadlessSlot() {
 }
 
 /**
- * Returns `true` when at least one `automation-action-editor` claim targets
+ * Returns `true` when at least one `plugin:automation:action-editor` claim targets
  * `actionId`. Lets the dialog decide render/submit paths without mounting the
  * editor. See change: wire-flow-inputs-in-automation.
  */
@@ -1063,7 +1070,7 @@ export function useHasAutomationActionEditor(actionId: string): boolean {
   useSlotClaimsVersion(); // re-read claims after a runtime plugin registers (bump) — before any registry-null return
   const registry = useSlotRegistryOrNull();
   if (!registry) return false;
-  return forActionId(registry.getClaims("automation-action-editor"), actionId).length > 0;
+  return forActionId(registry.getClaims(AUTOMATION_ACTION_EDITOR_SLOT), actionId).length > 0;
 }
 
 // ── shell-overlay-route ───────────────────────────────────────────────────────
