@@ -7,16 +7,26 @@ Reloads all connected sessions after a package install, update, or removal, so n
 ## Requirements
 
 ### Requirement: Auto-reload all sessions after package operations
-After any successful package install, remove, or update operation, the server SHALL send `/reload` to all connected active pi sessions via the existing `send_prompt` mechanism. This ensures sessions pick up the new/removed extensions, skills, and prompts.
+When the package queue empties after a busy period in which at least one package job (install, remove, update, move, reset) succeeded, the server SHALL send `/reload` once to every reloadable session. Idle sessions reload at once; busy ones when their turn ends (see `package-operation-queue`). A package job SHALL NOT reload on its own.
 
 #### Scenario: Reload after install
-- **WHEN** a package install completes successfully
-- **THEN** the server sends `/reload` to every connected session with a non-ended status
+- **WHEN** a package install completes successfully and nothing else is queued
+- **THEN** the server sends `/reload` once to every reloadable session
+
+#### Scenario: Several operations, one reload
+- **WHEN** an install, an update and a remove are queued together and all succeed
+- **THEN** each session receives exactly one `/reload`, after the last of them
 
 #### Scenario: No reload on failure
-- **WHEN** a package install fails
+- **WHEN** every job in the busy period fails
 - **THEN** no reload is sent to sessions
 
+#### Scenario: Busy session reloads after its turn
+- **GIVEN** a session is streaming when the queue drains
+- **WHEN** its turn ends
+- **THEN** it receives `/reload`
+
 #### Scenario: Browser notified of reload
-- **WHEN** sessions are reloaded after a package change
-- **THEN** browser clients receive a `package_operation_complete` message indicating the operation type and that sessions were reloaded
+- **WHEN** sessions are reloaded after the queue drains
+- **THEN** browser clients receive a `package_queue_drained` message with the numbers of sessions reloaded, deferred and failed
+- **AND** `package_operation_complete` no longer reports a reload count
