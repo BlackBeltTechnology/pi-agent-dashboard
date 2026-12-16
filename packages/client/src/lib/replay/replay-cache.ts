@@ -254,17 +254,39 @@ export function createReplayCache(opts: ReplayCacheOptions = {}): ReplayCache {
     }, undefined);
   }
 
+  // Count first; only over the limit walk a cursor keeping `{ sessionId,
+  // lastAccess }` per entry. Each value is still cloned, but one at a time and
+  // released, so a flush never holds every payload (up to maxEntries × the byte
+  // cap) at once. No index / version upgrade. See change:
+  // bound-client-session-memory (D3).
   async function evictIfNeeded(): Promise<void> {
     await safe(async () => {
       const db = await openDb();
+      const countTx = db.transaction(STORE, "readonly");
+      const count = await promisify(countTx.objectStore(STORE).count());
+      await txDone(countTx).catch(() => {});
+      if (count <= maxEntries) return;
       const tx = db.transaction(STORE, "readonly");
-      const all = (await promisify(tx.objectStore(STORE).getAll())) as ReplayCacheEntry[];
+      const stamps = await new Promise<Array<{ sessionId: string; lastAccess: number }>>((resolve, reject) => {
+        const out: Array<{ sessionId: string; lastAccess: number }> = [];
+        const req = tx.objectStore(STORE).openCursor();
+        req.onsuccess = () => {
+          const cursor = req.result;
+          if (!cursor) {
+            resolve(out);
+            return;
+          }
+          const { sessionId, lastAccess } = cursor.value as ReplayCacheEntry;
+          out.push({ sessionId, lastAccess });
+          cursor.continue();
+        };
+        req.onerror = () => reject(req.error);
+      });
       await txDone(tx).catch(() => {});
-      if (all.length <= maxEntries) return;
+      if (stamps.length <= maxEntries) return;
       // Evict least-recently-accessed first.
-      all.sort((a, b) => a.lastAccess - b.lastAccess);
-      const toEvict = all.slice(0, all.length - maxEntries);
-      for (const e of toEvict) await del(e.sessionId);
+      stamps.sort((a, b) => a.lastAccess - b.lastAccess);
+      for (const e of stamps.slice(0, stamps.length - maxEntries)) await del(e.sessionId);
     }, undefined);
   }
 

@@ -6,7 +6,7 @@
  * See change: add-agent-teams-ui.
  */
 
-import { clearSessionEvents, PluginContextProvider, publishSessionEvent } from "@blackbelt-technology/dashboard-plugin-runtime/host";
+import { clearSessionEvents, PluginContextProvider, publishSessionEvent, publishSessionEvents } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import { __resetSessionEventsStoreForTests } from "@blackbelt-technology/dashboard-plugin-runtime/test-support";
 import { cleanup, render } from "@testing-library/react";
 import { type ReactElement, StrictMode } from "react";
@@ -255,6 +255,37 @@ describe("events reset is not a state change (S57)", () => {
     rev = 42;
     publishSessionEvent("LEAD", frame(42) as never);
     await advance(500);
+    expect(snapshotGets()).toHaveLength(1);
+    expect(store.getTeam("t1")?.snapshot?.rev).toBe(42);
+  });
+});
+
+describe("collapsed events array (bound-client-session-memory, test-plan #F1)", () => {
+  it("a publish that collapses snapshots and keeps the length still ingests the new frame exactly once", async () => {
+    const ev = (eventType: string, data: Record<string, unknown>) => ({ eventType, timestamp: 1, data }) as never;
+    const text = (t: string) => ev("message_update", { message: { role: "assistant", content: [{ type: "text", text: t }] } });
+    // 10 events, the last three are text snapshots of an open assistant message.
+    publishSessionEvents("LEAD", [
+      frame(41) as never,
+      ev("message_start", { message: { role: "user", content: "go" } }),
+      ev("message_end", { message: { role: "user", content: "go" } }),
+      ev("message_start", { message: { role: "assistant", content: [] } }),
+      text("a"),
+      ev("message_end", { message: { role: "assistant", content: [{ type: "text", text: "a" }] } }),
+      ev("message_start", { message: { role: "assistant", content: [] } }),
+      text("b"),
+      text("bb"),
+      text("bbb"),
+    ]);
+    mount();
+    await advance(0);
+    const ingest = vi.spyOn(store, "ingestFrame");
+    gets.length = 0;
+    rev = 42;
+    // End + frame: the end collapses "b" and "bb", so the array length stays 10.
+    publishSessionEvents("LEAD", [ev("message_end", { message: { role: "assistant", content: [{ type: "text", text: "bbb" }] } }), frame(42) as never]);
+    await advance(500);
+    expect(ingest.mock.calls.filter(([, f]) => f.rev === 42)).toHaveLength(1);
     expect(snapshotGets()).toHaveLength(1);
     expect(store.getTeam("t1")?.snapshot?.rev).toBe(42);
   });

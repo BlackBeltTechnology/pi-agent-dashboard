@@ -5,6 +5,7 @@
  * `BridgeInstance`; holds no module-level mutable state and never imports the bridge entry point.
  */
 
+import { getBridgeInboundHandler } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/bridge-seams.js";
 import type { ServerToExtensionMessage, TranscriptRequestMessage } from "@blackbelt-technology/pi-dashboard-shared/protocol.js";
 import { decideTranscriptRequest } from "@blackbelt-technology/pi-dashboard-shared/transcript-request-guard.js";
 import { applyAutoNameRestore } from "../auto-session-namer.js";
@@ -266,110 +267,6 @@ export async function handleInboundMessage(inst: BridgeInstance, data: unknown):
   // only targets bridges whose cwd is inside the worktree. See change:
   // redesign-composer-session-strip (D5).
   if (routeGitInfoRefresh(msg, { prStatus: inst.prStatus, gitTracker: inst.polling.gitTracker })) return;
-  // Route role management from dashboard
-  if (msg.type === "role_set" && pi.events) {
-    const data: any = { role: (msg as any).role, modelId: (msg as any).modelId };
-    if ((msg as any).preset !== undefined) data.preset = (msg as any).preset;
-    pi.events.emit("roles:set", data);
-    if (data.success) {
-      const rolesData: any = {};
-      pi.events.emit("roles:get-all", rolesData);
-      inst.connection.send({
-        type: "roles_list",
-        sessionId: inst.sessionId,
-        roles: rolesData.roles ?? {},
-        presets: rolesData.presets ?? [],
-        activePreset: rolesData.activePreset ?? null,
-        builtinRoleNames: rolesData.builtinRoleNames ?? [],
-      });
-    }
-    return;
-  }
-  if (msg.type === "role_preset_load" && pi.events) {
-    const data: any = { name: (msg as any).presetName };
-    pi.events.emit("roles:preset-load", data);
-    if (data.success) {
-      const rolesData: any = {};
-      pi.events.emit("roles:get-all", rolesData);
-      inst.connection.send({
-        type: "roles_list",
-        sessionId: inst.sessionId,
-        roles: rolesData.roles ?? {},
-        presets: rolesData.presets ?? [],
-        activePreset: rolesData.activePreset ?? null,
-        builtinRoleNames: rolesData.builtinRoleNames ?? [],
-      });
-    }
-    return;
-  }
-  if (msg.type === "role_preset_save" && pi.events) {
-    const data: any = { name: (msg as any).presetName };
-    if ((msg as any).fromPreset !== undefined) data.fromPreset = (msg as any).fromPreset;
-    pi.events.emit("roles:preset-save", data);
-    if (data.success) {
-      const rolesData: any = {};
-      pi.events.emit("roles:get-all", rolesData);
-      inst.connection.send({
-        type: "roles_list",
-        sessionId: inst.sessionId,
-        roles: rolesData.roles ?? {},
-        presets: rolesData.presets ?? [],
-        activePreset: rolesData.activePreset ?? null,
-        builtinRoleNames: rolesData.builtinRoleNames ?? [],
-      });
-    }
-    return;
-  }
-  if (msg.type === "role_preset_delete" && pi.events) {
-    const data: any = { name: (msg as any).presetName };
-    pi.events.emit("roles:preset-delete", data);
-    if (data.success) {
-      const rolesData: any = {};
-      pi.events.emit("roles:get-all", rolesData);
-      inst.connection.send({
-        type: "roles_list",
-        sessionId: inst.sessionId,
-        roles: rolesData.roles ?? {},
-        presets: rolesData.presets ?? [],
-        activePreset: rolesData.activePreset ?? null,
-        builtinRoleNames: rolesData.builtinRoleNames ?? [],
-      });
-    }
-    return;
-  }
-  // Remove a CUSTOM role: purge from schema + active map + every preset.
-  // Built-ins are rejected server-side in the roles:remove handler.
-  // Mirrors the role_set routing block. See change: add-custom-roles-ui.
-  if (msg.type === "role_remove" && pi.events) {
-    const data: any = { role: (msg as any).role };
-    pi.events.emit("roles:remove", data);
-    if (data.success) {
-      const rolesData: any = {};
-      pi.events.emit("roles:get-all", rolesData);
-      inst.connection.send({
-        type: "roles_list",
-        sessionId: inst.sessionId,
-        roles: rolesData.roles ?? {},
-        presets: rolesData.presets ?? [],
-        activePreset: rolesData.activePreset ?? null,
-        builtinRoleNames: rolesData.builtinRoleNames ?? [],
-      });
-    }
-    return;
-  }
-  if (msg.type === "request_roles" && pi.events) {
-    const rolesData: any = {};
-    pi.events.emit("roles:get-all", rolesData);
-    inst.connection.send({
-      type: "roles_list",
-      sessionId: inst.sessionId,
-      roles: rolesData.roles ?? {},
-      presets: rolesData.presets ?? [],
-      activePreset: rolesData.activePreset ?? null,
-      builtinRoleNames: rolesData.builtinRoleNames ?? [],
-    });
-    return;
-  }
   // Route PromptBus responses from dashboard client
   if (msg.type === "prompt_response" && inst.promptBus) {
     inst.promptBus.respond({
@@ -495,6 +392,19 @@ export async function handleInboundMessage(inst: BridgeInstance, data: unknown):
   }
   if (msg.type === "clear_steering_entries") {
     if (inst.bridgeSteer.clear()) inst.emitQueueUpdate();
+    return;
+  }
+  // A message type no core branch above handled: a plugin bridge entry may own
+  // it (registered through the generic inbound registry), so the plugin serves
+  // its own dashboard verbs without the bridge naming it. Handler errors are
+  // contained to the one message. See change: decouple-roles-plugin-bridge-wiring.
+  const pluginHandler = getBridgeInboundHandler((msg as { type?: unknown }).type);
+  if (pluginHandler) {
+    try {
+      pluginHandler(msg as unknown as Record<string, unknown>);
+    } catch (err) {
+      console.warn(`[dashboard] plugin inbound handler for "${String((msg as { type?: unknown }).type)}" threw:`, err);
+    }
     return;
   }
   const response = await inst.commandHandler.handle(msg);

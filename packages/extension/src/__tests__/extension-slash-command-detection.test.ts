@@ -9,8 +9,10 @@
  *
  * regression: see openspec/changes/fix-extension-slash-commands-in-dashboard/
  */
+import { registerDashboardNativeCommand } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/bridge-seams.js";
 import { describe, expect, it } from "vitest";
 import {
+  DASHBOARD_NATIVE_COMMANDS,
   filterHiddenCommands,
   isExtensionSlashCommand,
   isHeadlessRpcSession,
@@ -43,12 +45,19 @@ describe("isExtensionSlashCommand", () => {
     ).toBe(false);
   });
 
-  it("rejects bridge-native dashboard command (DASHBOARD_NATIVE_COMMANDS)", () => {
-    // `roles` is in DASHBOARD_NATIVE_COMMANDS even though pi-flows registers it
-    // with source: extension.
-    expect(
-      isExtensionSlashCommand("/roles", [{ name: "roles", source: "extension" }]),
-    ).toBe(false);
+  it("rejects a dashboard-native command registered by a plugin bridge entry (DASHBOARD_NATIVE_COMMANDS)", () => {
+    // A plugin whose UI replaces a slash command registers it through the
+    // generic seam; the extension registering it with source: extension is then
+    // not treated as an extension slash command. See change:
+    // decouple-roles-plugin-bridge-wiring.
+    const cmd = [{ name: "native-test-cmd", source: "extension" }];
+    expect(isExtensionSlashCommand("/native-test-cmd", cmd)).toBe(true);
+    registerDashboardNativeCommand("native-test-cmd");
+    try {
+      expect(isExtensionSlashCommand("/native-test-cmd", cmd)).toBe(false);
+    } finally {
+      DASHBOARD_NATIVE_COMMANDS.delete("native-test-cmd");
+    }
   });
 
   it("rejects __-prefixed bridge-native command", () => {

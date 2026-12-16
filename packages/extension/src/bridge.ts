@@ -22,6 +22,7 @@ import { type AutoNamer, createAutoNamer, hasUsableHeaders, type PersistedNamerS
 import { shouldActivateBridge } from "./bridge-activation.js";
 import type { BridgeContext } from "./bridge-context.js";
 import { extractLatestTurnWindow, } from "./bridge-context.js";
+import { createContextBreakdownHandler } from "./bridge-handlers/context-breakdown.js";
 import { handleInboundMessage } from "./bridge-handlers/dispatch.js";
 import { registerEnrichedForwarders, registerPassThroughForwarders } from "./bridge-handlers/forwarders.js";
 import { type BridgeState, createInstance } from "./bridge-handlers/instance.js";
@@ -92,7 +93,6 @@ import {
 import { ToolUpdateFilterRegistry } from "./tool-update-filter-registry.js";
 import { createTransportDiagnostics } from "./transport-diagnostics.js";
 import { refreshUiModules, type UiModulesBridgeCtx } from "./ui-modules.js";
-import { createContextBreakdownHandler } from "./bridge-handlers/context-breakdown.js";
 import { drainUsageAndSend, flushCompactionsAndSend, makeCacheWarmingDecisionHandler, UsageDrain, } from "./usage-drain.js";
 import { createVaultDelivery } from "./vault-delivery.js";
 import { createVaultForwardFilter } from "./vault-forwarder.js";
@@ -141,10 +141,10 @@ export default async function (pi: ExtensionAPI): Promise<void> {
     // registered before session_start fires and models_list is sent.
     activateProviderRegister(pi);
 
-    // Activate role manager: registers `roles:*` handlers that back
-    // Settings → Roles. Relocated from pi-flows per OpenSpec change
-    // `adopt-model-resolve-handler-and-roles-ownership`; the legacy `flow:`
-    // prefix was dropped in `add-agent-role-model-tools` (design D11).
+    // Activate role manager: core `@role` resolution + the deprecated
+    // `role:resolve-model` alias. The `roles:*` handlers that back Settings →
+    // Roles live in the roles plugin's bridge entry
+    // (`decouple-roles-plugin-bridge-wiring`).
     activateRoleManager(pi);
 
     // Claude subscription compat rewrite on EVERY pi this extension loads

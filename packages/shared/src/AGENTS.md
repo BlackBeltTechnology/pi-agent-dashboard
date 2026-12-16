@@ -166,6 +166,7 @@ Files in this directory. One row per source file.
 | `source-matching.ts` | `sourcesMatch` cross-kind matcher. → see `source-matching.ts.AGENTS.md` |
 | `session-meta.ts` | `SessionMeta` sidecar shape + read/write/merge. → see `session-meta.ts.AGENTS.md` |
 | `state-replay.ts` | Synthesizes dashboard `event_forward` messages from persisted pi session entries for post-reconnect chat… → see `state-replay.ts.AGENTS.md` |
+| `collapse-snapshot-runs.ts` | Drops superseded assistant text snapshots at message end. → see `collapse-snapshot-runs.ts.AGENTS.md` |
 | `stats-extractor.ts` | Extracts `StatsData` (tokensIn/out, cost, turnUsage, optional contextUsage) from a `turn_end` event's… → see `stats-extractor.ts.AGENTS.md` |
 | `sudo-credential.ts` | Sudo prompt constants + clamps (`clampSudoCacheMinutes`, `clampSudoTimeoutMs`, `parseSudoCredentialPrompt`). → see `sudo-credential.ts.AGENTS.md` |
 | `terminal-safe.ts` | `INVISIBLE_OR_SEPARATOR` + `terminalSafe`. → see `terminal-safe.ts.AGENTS.md` |

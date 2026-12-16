@@ -7,7 +7,11 @@
  *
  * See change: test-trust-audit (design D2).
  */
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  clearBridgeInboundHandlers,
+  registerBridgeInboundHandler,
+} from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/bridge-seams.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeStubConnection, makeStubInstance, makeStubPi } from "./helpers/bridge-instance-stub.js";
 
 // E4: the entry point must never be loaded by an extracted module. A module that imports it
@@ -186,10 +190,6 @@ describe("E5: inbound message dispatch — one row per accepted message type", (
       prStatus: { refresh: vi.fn() } as never,
       cachedModelRegistry: { getAvailable: () => [{ provider: "p", id: "m" }], authStorage: { reload: vi.fn() } } as never,
     });
-    h.pi.events.emit.mockImplementation((name: string, data: Record<string, unknown>) => {
-      if (name === "roles:get-all") Object.assign(data, { roles: { fast: "m" }, presets: [], activePreset: null, builtinRoleNames: [] });
-      if (name.startsWith("roles:") && name !== "roles:get-all") data.success = true;
-    });
   });
 
   const run = async (msg: Record<string, unknown>) => (await dispatchModule).handleInboundMessage(h.inst, msg);
@@ -293,42 +293,42 @@ describe("E5: inbound message dispatch — one row per accepted message type", (
     expect(h.connection.send.mock.calls.length).toBe(sentBefore);
   });
 
-  it.each([
-    ["role_set", { role: "fast", modelId: "m" }, "roles:set"],
-    ["role_preset_load", { presetName: "p" }, "roles:preset-load"],
-    ["role_preset_save", { presetName: "p" }, "roles:preset-save"],
-    ["role_preset_delete", { presetName: "p" }, "roles:preset-delete"],
-    ["role_remove", { role: "fast" }, "roles:remove"],
-  ])("%s emits %s then pushes roles_list", async (type, extra, event) => {
-    await run({ type, ...extra });
-    expect(h.pi.events.emit).toHaveBeenCalledWith(event, expect.anything());
-    expect(sentTypes()).toEqual(["roles_list"]);
-  });
+  // A dashboard→bridge message type no core branch handles is served by the
+  // plugin bridge entry that registered it (generic inbound registry; the bridge
+  // names no plugin). See change: decouple-roles-plugin-bridge-wiring.
+  describe("plugin-registered inbound handlers", () => {
+    afterEach(() => clearBridgeInboundHandlers());
 
-  it("role_set forwards preset; absent stays absent (settings-hotfix D3)", async () => {
-    await run({ type: "role_set", role: "fast", modelId: "m", preset: "Proxy" });
-    expect(h.pi.events.emit).toHaveBeenCalledWith("roles:set", expect.objectContaining({ preset: "Proxy" }));
-    h.pi.events.emit.mockClear();
-    await run({ type: "role_set", role: "fast", modelId: "m" });
-    const d = h.pi.events.emit.mock.calls.find((c: any[]) => c[0] === "roles:set")![1];
-    expect("preset" in d).toBe(false);
-  });
+    it("routes a registered type to its handler and not to the command handler", async () => {
+      const handler = vi.fn();
+      registerBridgeInboundHandler("plugin_verb", handler);
+      const msg = { type: "plugin_verb", n: 1 };
+      await run(msg);
+      expect(handler).toHaveBeenCalledWith(msg);
+      expect(commandHandle).not.toHaveBeenCalledWith(msg);
+    });
 
-  it("role_preset_save forwards fromPreset; absent stays absent (settings-hotfix D3)", async () => {
-    await run({ type: "role_preset_save", presetName: "N", fromPreset: "Proxy" });
-    expect(h.pi.events.emit).toHaveBeenCalledWith(
-      "roles:preset-save",
-      expect.objectContaining({ name: "N", fromPreset: "Proxy" }),
-    );
-    h.pi.events.emit.mockClear();
-    await run({ type: "role_preset_save", presetName: "N" });
-    const d = h.pi.events.emit.mock.calls.find((c: any[]) => c[0] === "roles:preset-save")![1];
-    expect("fromPreset" in d).toBe(false);
-  });
+    it("contains a throwing handler to its one message", async () => {
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      registerBridgeInboundHandler("plugin_verb", () => {
+        throw new Error("boom");
+      });
+      await expect(run({ type: "plugin_verb" })).resolves.toBeUndefined();
+    });
 
-  it("request_roles replies with roles_list", async () => {
-    await run({ type: "request_roles" });
-    expect(sentTypes()).toEqual(["roles_list"]);
+    it("never shadows a core branch: stop_after_turn still latches the stop flag", async () => {
+      const handler = vi.fn();
+      registerBridgeInboundHandler("stop_after_turn", handler);
+      await run({ type: "stop_after_turn" });
+      expect(h.shared.shouldStopAfterTurn).toBe(true);
+      expect(handler).not.toHaveBeenCalled();
+    });
+
+    it("an unregistered type falls through to the command handler", async () => {
+      const msg = { type: "plugin_verb_unregistered" };
+      await run(msg);
+      expect(commandHandle).toHaveBeenCalledWith(msg);
+    });
   });
 
   it("prompt_response answers the prompt bus", async () => {

@@ -348,3 +348,102 @@ describe("replay-persist", () => {
     vi.restoreAllMocks();
   });
 });
+
+/**
+ * Snapshot-run collapse at each assistant message end (change:
+ * bound-client-session-memory, design D2; test-plan E10–E14, X1, X2).
+ */
+describe("replay-persist — collapse at message end", () => {
+  let factory: IDBFactory;
+  beforeEach(() => {
+    factory = new IDBFactory();
+  });
+
+  const ce = (seq: number, eventType: string, data: Record<string, unknown> = {}): CachedEvent => ({
+    seq,
+    event: { eventType, timestamp: seq, data } as DashboardEvent,
+  });
+  const start = (seq: number) => ce(seq, "message_start", { message: { role: "assistant", content: [] } });
+  const text = (seq: number, t = `t${seq}`) =>
+    ce(seq, "message_update", { message: { role: "assistant", content: [{ type: "text", text: t }] } });
+  const end = (seq: number, role = "assistant") =>
+    ce(seq, "message_end", { message: { role, content: [{ type: "text", text: "final" }] } });
+  const range = (from: number, n: number, f: (seq: number) => CachedEvent) =>
+    Array.from({ length: n }, (_, i) => f(from + i));
+
+  async function persisted(cache: ReplayCache, sid: string) {
+    return (await cache.get(sid, KEY))?.payload.map((e) => e.seq);
+  }
+
+  it("E10: a live message_end collapses a descended buffer; maxSeq unchanged", async () => {
+    const cache = createReplayCache({ factory });
+    const p = createReplayPersister(cache, 0, () => KEY);
+    p.record("s", [start(1), ...range(2, 500, text)], "replay");
+    p.record("s", [end(502)], "live");
+    await p.flush("s");
+    const hit = await cache.get("s", KEY);
+    expect(hit?.payload.map((e) => e.seq)).toEqual([1, 501, 502]);
+    expect(hit?.maxSeq).toBe(502);
+  });
+
+  it("E11: a message end from a delta replay collapses live updates recorded earlier", async () => {
+    const cache = createReplayCache({ factory });
+    const p = createReplayPersister(cache, 0, () => KEY);
+    p.seed("s", [start(1)]);
+    p.record("s", range(2, 300, text), "live");
+    p.record("s", [end(302)], "replay");
+    await p.flush("s");
+    expect(await persisted(cache, "s")).toEqual([1, 301, 302]);
+  });
+
+  it("E12: one replay batch with two finalised messages collapses both", async () => {
+    const cache = createReplayCache({ factory });
+    const p = createReplayPersister(cache, 0, () => KEY);
+    p.record("s", [...range(1, 5, text), end(6), ...range(7, 5, text), end(12)], "replay");
+    await p.flush("s");
+    expect(await persisted(cache, "s")).toEqual([5, 6, 11, 12]);
+  });
+
+  it("E13: a still-streaming message is untouched by unrelated events", async () => {
+    const cache = createReplayCache({ factory });
+    const p = createReplayPersister(cache, 0, () => KEY);
+    p.record("s", range(1, 50, text), "replay");
+    p.record("s", [ce(51, "tool_execution_update", { toolCallId: "c" })], "live");
+    p.record("s", [end(52, "toolResult")], "live");
+    await p.flush("s");
+    expect(await persisted(cache, "s")).toEqual(Array.from({ length: 52 }, (_, i) => i + 1));
+  });
+
+  it("E14: seed() is not collapsed", async () => {
+    const cache = createReplayCache({ factory });
+    const p = createReplayPersister(cache, 0, () => KEY);
+    const payload = [start(1), text(2), text(3), text(4), end(5)];
+    p.seed("s", payload);
+    await p.flush("s");
+    expect((await cache.get("s", KEY))?.payload).toEqual(payload);
+  });
+
+  it("X1: collapsing does not mask a live gap", async () => {
+    const { cache, put } = spyCache(createReplayCache({ factory }));
+    const p = createReplayPersister(cache, 0, () => KEY);
+    p.seed("s", [start(1), text(2)]);
+    await p.flush("s");
+    put.mockClear();
+    p.record("s", [text(4)], "live"); // seq 3 dropped
+    p.record("s", [end(5)], "live"); // collapses 2 and 4 → no visible hole
+    await p.flush("s");
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it("X2: a contaminated buffer stays contaminated after a collapse; seed() restores it", async () => {
+    const { cache, put } = spyCache(createReplayCache({ factory }));
+    const p = createReplayPersister(cache, 0, () => KEY);
+    p.record("s", [text(1), text(2), text(3)], "live");
+    p.record("s", [end(4)], "live");
+    await p.flush("s");
+    expect(put).not.toHaveBeenCalled();
+    p.seed("s", [start(1), text(2), end(3)]);
+    await p.flush("s");
+    expect(put).toHaveBeenCalledTimes(1);
+  });
+});

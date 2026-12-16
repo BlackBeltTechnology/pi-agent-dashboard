@@ -470,8 +470,9 @@ See change: bound-bridge-event-payloads.
 **Preset-targeted role write.** Optional `preset` on `role_set` / `roles:set`.
 
 - `role_set` (browser → server): `packages/server/src/pairing/browser-gateway.ts` forwards `preset`.
-- `roles:set` (server → bridge): `packages/extension/src/bridge-handlers/dispatch.ts` sets `data.preset`.
-- `packages/extension/src/role-manager.ts` `roles:set`:
+- `role_set` (server → bridge, wire verb unchanged): `packages/extension/src/bridge-handlers/dispatch.ts` passes it untouched to generic inbound registry (`getBridgeInboundHandler`, `packages/shared/src/dashboard-plugin/bridge-seams.ts`). Builds no `data.preset`.
+- roles-plugin bridge entry `packages/roles-plugin/src/bridge/index.ts` (`registerInboundVerbs`) maps `role_set` → `data {role, modelId, preset?}` (`preset` set only when present on msg) → emits internal `roles:set` channel; on `data.success` pushes `roles_list` plugin message.
+- `packages/roles-plugin/src/bridge/role-handlers.ts` `roles:set` (`registerRoleEventHandlers`):
   - `preset` absent, or `=== activePreset` → today's path: write live `roles`, mirror into active preset.
   - `preset` = other stored preset → write that preset's `roles[role]` alone. Live `roles` and `activePreset` unchanged.
   - `preset` unknown → `success: false`. No write.
@@ -2941,9 +2942,10 @@ See change: fix-auto-naming-reasoning-model.
 
 **Per-key ownership split of `~/.pi/agent/providers.json`.**
 
-- `role-manager.ts` (`packages/extension/src/`) = SOLE WRITER of role slice: `roles`, `rolePresets`, `activePreset`, `roleNames`, `removedRoles`. Atomic tmp+rename; preserves sibling keys.
+- `packages/extension/src/role-manager.ts` = core `@role` resolution only (`lookupRole`, `getModelRole`, `resolveNamingModel`). No disk I/O.
+- Role slice writers: core `update_roles` tool (`packages/extension/src/role-model-tools.ts`) + roles-plugin `roles:*` handlers (`packages/roles-plugin/src/bridge/role-handlers.ts`). Both call `saveRoleConfig` (`packages/shared/src/role-config-store.ts`). Owned keys: `roles`, `rolePresets`, `activePreset`, `roleNames`, `removedRoles`. Atomic tmp+rename; preserves sibling keys. See change: decouple-roles-plugin-bridge-wiring.
 - `provider-routes.ts` (`packages/server/src/routes/`) writes `providers` key of same file. Atomic tmp+rename; preserves other fields.
-- Role slice reading is NON-exclusive. Every reader normalizes through one shared TOTAL normalizer `parseRoleConfig(raw)` in `packages/shared/src/role-schema.ts`. Pure role-schema helpers (`DEFAULT_ROLE_NAMES`, `effectiveRoleNames`, `overlayRoles`, `splitRef`/`joinRef`, types) live there — no `node:fs`, so client bundles it. `role-manager.ts` `loadRoleConfig` keeps file read but delegates normalization to `parseRoleConfig`.
+- Role slice reading is NON-exclusive. Every reader normalizes through one shared TOTAL normalizer `parseRoleConfig(raw)` in `packages/shared/src/role-schema.ts`. Pure role-schema helpers (`DEFAULT_ROLE_NAMES`, `effectiveRoleNames`, `overlayRoles`, `splitRef`/`joinRef`, types) live there — no `node:fs`, so client bundles it. `loadRoleConfig` (`packages/shared/src/role-config-store.ts`) keeps file read, delegates normalization to `parseRoleConfig`.
 
 **Declared read corrections vs old `roles:get-all`.**
 
@@ -5789,6 +5791,63 @@ Measured (synthetic #399-shaped window, 140 messages × ~150 snapshot updates):
 - Pass safe to apply uniformly to both replay paths.
 
 See change: `compact-warm-replay-stream`.
+
+**Client snapshot-run collapse** (change: `bound-client-session-memory`): long-lived tab grew to several GB (reported in Safari). Browser kept every live `message_update` snapshot forever in two per-session stores:
+- Raw replay buffer `packages/client/src/lib/replay/replay-persist.ts` (`buffers`, `CachedEvent { seq, event }`).
+- Plugin event store `packages/dashboard-plugin-runtime/src/session-events-store.ts` (`DashboardEvent[]`).
+- Reload "fixed" it: server replay compaction already drops superseded snapshots. Live path had no equivalent.
+
+Helper:
+- Pure `collapseSnapshotRuns(items, getEvent, fromIndex)` in `packages/shared/src/collapse-snapshot-runs.ts`.
+- Generic over accessor.
+
+Rule (per assistant `message_end` at index ≥ `fromIndex`):
+- Scan back to previous `message_end` or array start.
+- Drop non-thinking assistant `message_update` (text snapshot) only when next non-thinking event after it is also text snapshot.
+- Thinking updates (`assistantMessageEvent.type` starts `thinking`) skipped over. Never removed. Never run break.
+- Any other event (`tool_execution_start`, `message_start`, interactive UI, `message_end`) ends run. Snapshot before it kept.
+- `message_end` never removed.
+
+Why equivalent:
+- Removed snapshot only writes `streamingText`.
+- Next snapshot overwrites it under same `streamingTextFlushed` value before any event reads it.
+- `streamingTextFlushed` changes only on non-update events. Those end run.
+
+Deliberately NOT server `compactEventsForReplay`:
+- Server rule whole-window, drops more. Client rule local to one message, keeps no cross-call state.
+- Rejected: server rule applied segmentally (not equivalent).
+- Rejected: whole-array collapse (O(history)).
+- Rejected: keep-last-per-message (drops pre-tool flush snapshot).
+- Rejected: collapse on every update (forces embedded chat view refold every 50 ms).
+
+Wiring:
+- `replay-persist.ts` `record()` collapses, after per-event loop, range of every assistant `message_end` appended in call (live or replay). Max seq and live gap check unchanged.
+- `seed()` NOT collapsed (server full-sweep replay, already compacted).
+- `publishSessionEvent` / `publishSessionEvents` collapse before freezing. Still one notify per call.
+
+Consumers:
+- Plugin array REPLACED, not extended.
+- `teams-feeder.tsx` rescans when `events[cursor.length - 1]` no longer event last seen.
+- `chat-view-primitive.tsx` `useFoldedSessionState` refolds from scratch on non-prefix. One full re-reduce per finalised message, only while embedded chat view mounted.
+
+Cache eviction:
+- `replay-cache.ts` `evictIfNeeded` calls `count()` first.
+- Only over `maxEntries`: walks `openCursor()`, keeps `{ sessionId, lastAccess }` per entry.
+- Never `getAll()` (was up to 50 × 5 MB transient heap per flush).
+- No index. No IndexedDB version change.
+
+Gate:
+- `packages/server/src/__tests__/collapse-snapshot-runs-equivalence.test.ts`.
+- Reduces raw vs collapsed with real client reducer (`replay-streams.ts` fixtures, mid-message window, no-`message_start` shape, contentless end).
+- Asserts deep-equal `SessionState`. Per-append collapse == whole-array collapse.
+
+Limits:
+- One snapshot kept per run (per tool-call segment).
+- Still-streaming or aborted message (no `message_end`) not collapsed until reload.
+- `tool_execution_update` partial results not trimmed.
+- Thinking `data.message` / `assistantMessageEvent.partial` stripping owned by `port-local-runtime-fixes`.
+
+See change: `bound-client-session-memory`.
 
 **Replay windowing + gap backfill** (changes: `lazy-load-session-history`, `fix-lazy-history-backfill-ux`, `add-tail-only-replay-window`): full-stream replay can exceed the browser budget. `memoryLimits.maxReplayEvents` (default `2000`; explicit `0` = unlimited) caps it. Above `0`, `sendEventBatches` ships head + tail windows, then browser backfills the middle on demand. Second shape via `memoryLimits.replayWindowMode` (see Memory Limits): `"tail-only"` ships NO head — replay opens at the tail, browser walks down to the store floor.
 

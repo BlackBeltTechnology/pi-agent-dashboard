@@ -8,6 +8,10 @@
  */
 import * as fs from "node:fs";
 import * as path from "node:path";
+import {
+  dashboardNativeCommandSet,
+  registerDashboardNativeCommand,
+} from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/bridge-seams.js";
 import { describe, expect, it } from "vitest";
 import { filterHiddenCommands } from "../bridge-context.js";
 
@@ -43,12 +47,19 @@ describe("filterHiddenCommands maps sourceInfo.path onto path", () => {
   });
 
   it("still filters hidden and dashboard-native commands", () => {
-    const out = filterHiddenCommands([
-      { name: "__dashboard_reload", source: "extension" },
-      { name: "roles", source: "extension" },
-      { name: "keep", source: "skill", sourceInfo: { path: "/k.md" } },
-    ]);
-    expect(out.map((c) => c.name)).toEqual(["keep"]);
+    // The native name is registered by a plugin bridge entry (generic seam). See
+    // change: decouple-roles-plugin-bridge-wiring.
+    registerDashboardNativeCommand("native-test-cmd");
+    try {
+      const out = filterHiddenCommands([
+        { name: "__dashboard_reload", source: "extension" },
+        { name: "native-test-cmd", source: "extension" },
+        { name: "keep", source: "skill", sourceInfo: { path: "/k.md" } },
+      ]);
+      expect(out.map((c) => c.name)).toEqual(["keep"]);
+    } finally {
+      dashboardNativeCommandSet().delete("native-test-cmd");
+    }
   });
 });
 

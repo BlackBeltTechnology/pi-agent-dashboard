@@ -4,7 +4,7 @@
 `roles-plugin` SHALL own `roles:*` bridge event handlers and live role-list updates to browser clients over the generic plugin bridge/WS channels, without hardcoded `roles:*` or `roles_list` literals in core.
 
 #### Scenario: Updating a role propagates to connected clients without core roles_list
-- **WHEN** a role assignment changes via `update_roles` or `POST /api/roles`
+- **WHEN** a role assignment changes via the Settings UI, the `update_roles` tool, or a direct edit of the role config on disk
 - **THEN** connected clients SHALL receive the updated role map through `roles-plugin`'s plugin message channel.
 
 #### Scenario: Core @role resolution works when roles-plugin is disabled

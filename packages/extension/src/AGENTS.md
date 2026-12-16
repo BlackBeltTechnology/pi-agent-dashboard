@@ -121,7 +121,7 @@ Files in this directory. One row per source file.
 | `steer-buffer.ts` | Bridge-owned cancellable steer buffer + `admitSteer`. → see `steer-buffer.ts.AGENTS.md` |
 | `stream-forward-buffer.ts` | Bounded retention for `latest`/`stream` plugin channels. `StreamForwardBuffer`: keyed by (pluginId, key… → see `stream-forward-buffer.ts.AGENTS.md` |
 | `retry-tracker.ts` | Pure helper class `RetryTracker` synthesizes `auto_retry_start` / `auto_retry_end` by OBSERVING pi's own… → see `retry-tracker.ts.AGENTS.md` |
-| `role-manager.ts` | Manages session model roles. Registers six `roles:*` handlers… → see `role-manager.ts.AGENTS.md` Sole WRITER… → see `role-manager.ts.AGENTS.md` |
+| `role-manager.ts` | Core `@role` resolution: `lookupRole`, `getModelRole`, `resolveNamingModel`, deprecated `role:resolve-model` alias (`activate`). Re-exports the shared role-config store + schema names. The `roles:*` handlers moved to roles-plugin. See change: decouple-roles-plugin-bridge-wiring. → see `role-manager.ts.AGENTS.md` |
 | `role-model-tools.ts` | Agent-facing tools registered via `pi.registerTool` (capability agent-role-model-tools). → see `role-model-tools.ts.AGENTS.md` |
 | `remote-registration-gate.ts` | Pre-register D8 gate for REMOTE endpoints: `isRemoteEndpoint`, `gateRemoteRegistration` (needs `env`; HTTP origin via `resolveDashboardHttpOrigin`)… → see `remote-registration-gate.ts.AGENTS.md` |
 | `server-pin-store.ts` | `~/.pi/dashboard/pinned-servers.json` (0600) — server identities pinned at pairing time, keyed by FINGERPRINT… → see `server-pin-store.ts.AGENTS.md` |

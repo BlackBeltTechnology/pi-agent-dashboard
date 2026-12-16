@@ -31,6 +31,18 @@ describe("roles-plugin manifest", () => {
     }
   });
 
+  it("claims the headless RolesFeedListener on shell-headless (always-mounted, no predicate)", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const v = validateManifest(pkg["pi-dashboard-plugin"], "roles");
+      const claim = v.claims.find((c) => c.slot === "shell-headless" && c.component === "RolesFeedListener");
+      expect(claim).toBeDefined();
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it("is first-party (npm scope) so the host honours the hint", () => {
     expect(String(pkg.name).startsWith("@blackbelt-technology/")).toBe(true);
   });

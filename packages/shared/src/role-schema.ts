@@ -29,10 +29,13 @@ export interface RolePreset {
   roles: Record<string, string>;
 }
 
-export interface RoleConfig {
+/** The assigned role → model slice of a role config (the part `@role` resolution reads). */
+export interface RoleMap {
   roles: Record<string, string>;
-  rolePresets: RolePreset[];
-  activePreset: string | null;
+}
+
+/** The slice that defines the EFFECTIVE role-name axis (defaults ∪ added − removed). */
+export interface RoleSchemaView extends RoleMap {
   /**
    * User-added role names beyond DEFAULT_ROLE_NAMES. Persisted so an added
    * role surfaces as an empty slot everywhere even before a model is assigned.
@@ -43,6 +46,11 @@ export interface RoleConfig {
    * overlay does NOT re-inject them.
    */
   removedRoles?: string[];
+}
+
+export interface RoleConfig extends RoleSchemaView {
+  rolePresets: RolePreset[];
+  activePreset: string | null;
 }
 
 // -- Default roles --------------------------------------------------------
@@ -71,7 +79,7 @@ export const DEFAULT_ROLE_NAMES = [
  * A removed default is NOT re-injected.
  */
 export function effectiveRoleNames(
-  cfg: Pick<RoleConfig, "roles" | "roleNames" | "removedRoles">,
+  cfg: RoleSchemaView,
 ): string[] {
   const removed = new Set(cfg.removedRoles ?? []);
   const out: string[] = [];
@@ -93,7 +101,7 @@ export function effectiveRoleNames(
  * only for names already on the effective axis. Used by `roles:get-all`.
  */
 export function overlayRoles(
-  cfg: Pick<RoleConfig, "roles" | "roleNames" | "removedRoles">,
+  cfg: RoleSchemaView,
 ): Record<string, string> {
   const out: Record<string, string> = {};
   for (const name of effectiveRoleNames(cfg)) out[name] = cfg.roles[name] ?? "";
@@ -204,7 +212,7 @@ function concrete(model: string, level: string | undefined): Pick<ResolvedModelR
 }
 
 /** Pure resolve against `cfg.roles`. Ref level > role-assignment level > none. */
-export function resolveModelRef(ref: string, cfg: Pick<RoleConfig, "roles">): ResolvedModelRef {
+export function resolveModelRef(ref: string, cfg: RoleMap): ResolvedModelRef {
   const parsed = parseModelRef(ref);
   if (parsed.kind === "invalid") return { kind: "direct", unresolved: parsed.reason };
   if (parsed.kind === "direct") return { kind: "direct", ...concrete(parsed.model, parsed.level) };
@@ -229,7 +237,7 @@ export type ResolvedDefaultModel =
  * assigned a value without `provider/` is `unresolved`. Thin wrapper — not a
  * second resolver. See change: default-model-follows-role.
  */
-export function resolveDefaultModel(value: string, cfg: Pick<RoleConfig, "roles">): ResolvedDefaultModel {
+export function resolveDefaultModel(value: string, cfg: RoleMap): ResolvedDefaultModel {
   if (!value.startsWith("@")) return { kind: "concrete", value };
   const r = resolveModelRef(value, cfg);
   const role = r.role ?? value.slice(1);
