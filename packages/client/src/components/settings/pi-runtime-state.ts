@@ -113,8 +113,8 @@ function currentRow(lane: "spawn" | "module", c: PiConsumerState): PickerRow {
 }
 
 /** `<pkg>/dist/cli.js` or `<pkg>/dist/index.js` → `<pkg>`; anything else unchanged. */
-function pkgOf(location: string | null): string | null {
-	return location ? location.replace(/[\\/]dist[\\/](?:cli|index)\.js$/, "") : null;
+function pkgOf(entryPath: string | null): string | null {
+	return entryPath ? entryPath.replace(/[\\/]dist[\\/](?:cli|index)\.js$/, "") : null;
 }
 
 export function resolvePickerState(data: PiInstallsResponse): PickerState {
