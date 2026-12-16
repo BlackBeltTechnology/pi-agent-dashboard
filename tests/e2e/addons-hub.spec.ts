@@ -202,7 +202,8 @@ test.describe("Add-ons hub", () => {
     expect(folderSettingsFile()).toBe(original);
   });
   // See change: rework-addons-browse-tab (test-plan #F5, #F6, #F7, #X15). Need the harness with PI_E2E_SEED=1.
-  const SEEDED = "[data-testid^='rec-install-']:not([data-testid='rec-install-suggested']):not([data-testid='rec-install-all-missing'])";
+  // Row Install buttons only: the bulk Install menu uses `rec-bulk-install*`, outside this prefix.
+  const SEEDED = "[data-testid^='rec-install-']";
 
   async function openBrowse(page: Page): Promise<void> {
     await gotoDashboard(page);
@@ -289,6 +290,36 @@ test.describe("Add-ons hub", () => {
     const top = (await search.boundingBox())?.y ?? -1;
     expect(top).toBeGreaterThanOrEqual(tabsBottom);
     expect(top).toBeLessThan(tabsBottom + 120);
+  });
+
+  // See change: fix-addons-browse-schema-drift (test-plan #10).
+  test("#10: the Install menu queues every missing suggested row", async ({ page }) => {
+    test.setTimeout(240_000);
+    await openBrowse(page);
+    await expect(page.locator(SEEDED).first()).toBeVisible({ timeout: 30_000 });
+    const section = page.getByTestId("rec-section");
+    await section.getByTestId("rec-bulk-install").click();
+    const suggested = page.getByTestId("rec-bulk-install-suggested");
+    await expect(suggested).toBeVisible();
+    test.skip((await suggested.getAttribute("aria-disabled")) === "true", "harness seed has no missing suggested entry");
+    const count = Number((await suggested.textContent())?.match(/(\d+)\s*$/)?.[1] ?? 0);
+    expect(count).toBeGreaterThan(0);
+    // Missing suggested rows: idle rows carrying the Required / Suggested mark.
+    const ids = await section.locator("[data-testid^='rec-row-'][data-state='idle']").evaluateAll((els) =>
+      els.filter((e) => /\b(Required|Suggested)\b/.test(e.textContent ?? "")).map((e) => (e.getAttribute("data-testid") ?? "").replace("rec-row-", "")),
+    );
+    await suggested.click();
+    await expect(page.getByTestId("rec-bulk-install-menu")).toHaveCount(0);
+    for (const id of ids) {
+      await expect(rowState(page, id)).toHaveAttribute("data-state", /^(queued|running|done)$/, { timeout: 15_000 });
+    }
+    // Leave the shared harness clean: cancel what is still queued, let the running one finish.
+    for (const id of ids) {
+      if ((await rowState(page, id).getAttribute("data-state")) === "queued") await rowState(page, id).getByTestId("install-action-cancel").click();
+    }
+    for (const id of ids) {
+      await expect(rowState(page, id)).toHaveAttribute("data-state", /^(idle|done)$/, { timeout: 180_000 });
+    }
   });
 
   test("X15: two installs back to back reload a running session once", async ({ page }) => {

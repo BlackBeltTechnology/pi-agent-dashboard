@@ -1,3 +1,7 @@
 # addons-hub.spec.ts — index
 
 Playwright E2E for the Add-ons hub (no dir row: tests/e2e/AGENTS.md sits at the byte cap, so this sidecar is the record). F5: `/settings/packages` replace-redirects to `/settings/add-ons`; rail `ADD-ONS › Add-ons` active; heading `Add-ons`; no `index.ts` bridge row. F4: 375px viewport, `nav-plugins-toggle` collapsed with count, expands in place (URL unchanged), persists across reload. See change: addons-hub-declutter.
+
+## fix-addons-browse-schema-drift
+
+`#10`: Browse → `rec-bulk-install` menu → `rec-bulk-install-suggested` queues every idle Required/Suggested row (`data-state` queued|running|done); then cancels the still-queued ones and waits for idle|done (shared harness stays clean). Skips when the seed has no missing suggested entry. `SEEDED` selector simplified to `[data-testid^='rec-install-']` (bulk menu ids sit outside the prefix). See change: fix-addons-browse-schema-drift.

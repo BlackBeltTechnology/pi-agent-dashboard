@@ -35,6 +35,23 @@ const enter = () => fireEvent.submit(screen.getByTestId("url-install-form"));
 beforeEach(() => installSpy.mockClear());
 afterEach(() => cleanup());
 
+// fix-addons-browse-schema-drift test-plan #8: URL install is the kit Advanced disclosure.
+describe("URL install renders as kit Advanced", () => {
+	it("toggle keeps url-install-toggle, expands, and Enter opens the confirm dialog", () => {
+		render(<PackageBrowser scope="global" showInstalledSection={false} />);
+		const toggle = screen.getByTestId("url-install-toggle");
+		expect(toggle.closest('[data-testid="settings-advanced"]')).toBeTruthy();
+		expect(toggle.getAttribute("aria-expanded")).toBe("false");
+		fireEvent.click(toggle);
+		expect(toggle.getAttribute("aria-expanded")).toBe("true");
+		expect(screen.getByTestId("url-install-form")).toBeTruthy();
+		expect(input().className).not.toContain("--bg-primary");
+		fireEvent.change(input(), { target: { value: "npm:@foo/bar" } });
+		enter();
+		expect(screen.getByRole("dialog")).toBeTruthy();
+	});
+});
+
 describe("URL install form keeps the text until confirmed", () => {
 	it("internal dialog: Enter opens it, Cancel keeps the value, Confirm installs once and clears", () => {
 		render(<PackageBrowser scope="global" showInstalledSection={false} />);

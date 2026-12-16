@@ -2,7 +2,7 @@
  * Recommended rows for the Browse tab (settings-kit `ItemRow`): `RecommendedRow` is one entry
  * (status mark, scope, companion-plugin mark, one meta line with the weekly downloads, ONE
  * `InstallAction`; Remove in the ⋮ menu); `RecommendedExtensions` is the compact no-query section
- * (6 rows, "Show all N", "Install N suggested", "Install all missing" under Show all).
+ * (6 rows, "Show all N", one header `[Install ▾]` menu: "Install suggested N" / "Install all missing N").
  *
  * Install / Activate / Remove by state:
  *   activeInPi === true                             → Installed (Remove in ⋮)
@@ -10,6 +10,7 @@
  *   activeInPi === false, installed.scope === null  → Install
  *
  * See change: rework-addons-browse-tab (D6, D7, D8).
+ * See change: fix-addons-browse-schema-drift (Install menu, neutral Show all).
  */
 
 import { SettingsStatusPill } from "@blackbelt-technology/dashboard-plugin-runtime";
@@ -20,7 +21,7 @@ import type {
 import { sourcesMatch } from "@blackbelt-technology/pi-dashboard-shared/source-matching.js";
 import { mdiChevronDown, mdiChevronRight, mdiLoading, mdiPackageVariantClosed, mdiStar } from "@mdi/js";
 import { Icon } from "@mdi/react";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { usePackageOperations } from "../../hooks/usePackageOperations.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { fmtWeekly } from "../../lib/package/browse-entries.js";
@@ -157,6 +158,99 @@ export function RecommendedRow({
   );
 }
 
+interface BulkItem {
+  which: "suggested" | "all-missing";
+  label: string;
+  /** Missing entries the item covers; none → disabled ("None missing"). */
+  entries: readonly unknown[];
+  /** Every covered entry is queued or running → disabled ("Already queued"). */
+  scheduled: boolean;
+  onSelect: () => void;
+}
+
+const MENU_ITEM =
+  "flex w-full items-center gap-2 min-h-[36px] max-sm:min-h-[44px] px-3 text-left text-sm text-[var(--text-primary)] hover:bg-[var(--bg-hover)]";
+
+/** Header `[Install ▾]` menu (ui-contract menu recipe). Esc (focus back to the trigger) or an outside press closes it. */
+function BulkInstallMenu({ items }: { items: BulkItem[] }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLSpanElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const reasonId = useId();
+  useEffect(() => {
+    if (!open) return;
+    const out = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      triggerRef.current?.focus();
+    };
+    document.addEventListener("mousedown", out);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", out);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+  const label = i18nT("packages.installMenu", undefined, "Install");
+  return (
+    <span ref={ref} className="relative inline-flex">
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className={`${BTN} whitespace-nowrap`}
+        data-testid="rec-bulk-install"
+      >
+        {label}
+        <Icon path={mdiChevronDown} size={0.6} aria-hidden />
+      </button>
+      {open && (
+        <span
+          role="menu"
+          aria-label={label}
+          data-testid="rec-bulk-install-menu"
+          className="absolute right-0 top-full z-40 mt-1 flex min-w-[220px] max-w-[320px] flex-col overflow-y-auto rounded-lg border border-[var(--border-secondary)] bg-[var(--bg-secondary)] py-1 shadow-lg"
+        >
+          {items.map((it) => {
+            const disabled = it.entries.length === 0 || it.scheduled;
+            const emphasis = it.which === "suggested" && !disabled;
+            return (
+              <span key={it.which} className="flex flex-col">
+                <button
+                  type="button"
+                  role="menuitem"
+                  aria-disabled={disabled || undefined}
+                  aria-describedby={disabled ? `${reasonId}-${it.which}` : undefined}
+                  onClick={() => {
+                    if (disabled) return;
+                    setOpen(false);
+                    it.onSelect();
+                  }}
+                  className={`${MENU_ITEM} ${emphasis ? "font-semibold bg-[var(--accent-soft)]" : ""} ${disabled ? "cursor-default text-[var(--text-secondary)]" : ""}`}
+                  data-testid={`rec-bulk-install-${it.which}`}
+                >
+                  {it.label}
+                  <span className="ml-auto text-xs font-normal text-[var(--text-secondary)]">{it.entries.length}</span>
+                </button>
+                {disabled && (
+                  <span id={`${reasonId}-${it.which}`} className="px-3 pb-1 text-xs text-[var(--text-secondary)]">
+                    {it.entries.length === 0
+                      ? i18nT("packages.installNoneMissingReason", undefined, "None missing")
+                      : i18nT("packages.installQueuedReason", undefined, "Already queued")}
+                  </span>
+                )}
+              </span>
+            );
+          })}
+        </span>
+      )}
+    </span>
+  );
+}
+
 interface Props {
   scope: "global" | "local";
   cwd?: string;
@@ -224,33 +318,33 @@ export function RecommendedExtensions({
     : recommended;
   const compact = rows.length > limit;
   const visible = compact && !showAll ? rows.slice(0, limit) : rows;
-  const allScheduled =
-    missingEntries.length > 0 && missingEntries.every((e) => ["queued", "running"].includes(ops.statusFor(e.source)));
-  const suggestedScheduled =
-    missingSuggested.length > 0 && missingSuggested.every((e) => ["queued", "running"].includes(ops.statusFor(e.source)));
-  // "Install all missing" sits under Show all; a list that fits has no Show all, so it shows there too.
-  const showInstallAll = (!compact || showAll) && missingEntries.length > 0;
+  const scheduled = (entries: EnrichedRecommendedExtension[]) =>
+    entries.length > 0 && entries.every((e) => ["queued", "running"].includes(ops.statusFor(e.source)));
 
   return (
     <Section
       title={i18nT("common.recommendedForThisDashboard", undefined, "Recommended for this dashboard")}
       testId="rec-section"
       actions={
-        missingSuggested.length > 0 ? (
-          <span className="flex items-center gap-2 text-[12px] text-[var(--text-secondary)]">
-            <span className="max-sm:hidden">
-              {i18nT("packages.suggestedMissing", { count: missingSuggested.length }, `${missingSuggested.length} suggested missing`)}
-            </span>
-            <button
-              type="button"
-              className={`${BTN} whitespace-nowrap disabled:opacity-50`}
-              disabled={suggestedScheduled}
-              onClick={() => installEntries(missingSuggested)}
-              data-testid="rec-install-suggested"
-            >
-              {i18nT("packages.installSuggested", { count: missingSuggested.length }, `Install ${missingSuggested.length} suggested`)}
-            </button>
-          </span>
+        missingEntries.length > 0 ? (
+          <BulkInstallMenu
+            items={[
+              {
+                which: "suggested",
+                label: i18nT("packages.installSuggestedItem", undefined, "Install suggested"),
+                entries: missingSuggested,
+                scheduled: scheduled(missingSuggested),
+                onSelect: () => installEntries(missingSuggested),
+              },
+              {
+                which: "all-missing",
+                label: i18nT("packages.installAllMissing", undefined, "Install all missing"),
+                entries: missingEntries,
+                scheduled: scheduled(missingEntries),
+                onSelect: () => installEntries(missingEntries),
+              },
+            ]}
+          />
         ) : undefined
       }
     >
@@ -267,28 +361,14 @@ export function RecommendedExtensions({
           type="button"
           onClick={() => setShowAll(!showAll)}
           aria-expanded={showAll}
-          className="focus-ring flex min-h-[36px] items-center gap-1 text-[13px] font-semibold text-[var(--accent-text)]"
+          className="focus-ring flex min-h-[36px] items-center gap-2 text-[13px] font-semibold text-[var(--text-primary)]"
           data-testid="rec-show-all"
         >
-          <Icon path={showAll ? mdiChevronDown : mdiChevronRight} size={0.6} aria-hidden />
+          <Icon path={showAll ? mdiChevronDown : mdiChevronRight} size={0.6} aria-hidden className="text-[var(--text-secondary)]" />
           {showAll
             ? i18nT("packages.showFewer", undefined, "Show fewer")
             : i18nT("packages.showAllN", { count: rows.length }, `Show all ${rows.length}`)}
         </button>
-      )}
-      {showInstallAll && (
-        <div>
-          <button
-            type="button"
-            className={`${BTN} whitespace-nowrap disabled:opacity-50`}
-            disabled={allScheduled}
-            onClick={() => installEntries(missingEntries)}
-            data-testid="rec-install-all-missing"
-          >
-            {i18nT("packages.installAllMissing", undefined, "Install all missing")}
-            {!allScheduled && <span className="text-[12px] opacity-80">({missingEntries.length})</span>}
-          </button>
-        </div>
       )}
     </Section>
   );
