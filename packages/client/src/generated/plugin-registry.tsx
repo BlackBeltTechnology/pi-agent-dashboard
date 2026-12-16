@@ -836,6 +836,11 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
                     "page": "default-model",
                     "title": "Roles"
                 }
+            },
+            {
+                "slot": "shell-headless",
+                "component": "RolesFeedListener",
+                "module": "./src/RolesFeedListener.tsx"
             }
         ],
         "client": "./src/index.tsx",
@@ -845,6 +850,7 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
     },
     claims: [
       { pluginId: "roles", priority: 100, slot: "settings-section", Component: lazyClaim(() => import("../../../roles-plugin/src/RolesSettingsSection"), "BuiltInRolesSettings") },
+      { pluginId: "roles", priority: 100, slot: "shell-headless", Component: lazyClaim(() => import("../../../roles-plugin/src/RolesFeedListener"), "RolesFeedListener") },
     ],
     catalog: roles_catalog,
   },
@@ -1825,4 +1831,4 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
   },
 ];
 
-export const PLUGIN_REGISTRY_HASH = "ef7999c224c192e1fdca9daeba89f4f2e3068f7c6a01be81bdde76885715ffb2";
+export const PLUGIN_REGISTRY_HASH = "3153f71aa76471093ba31ef28f2260185be92070233363dc2a88765d69d9b644";
