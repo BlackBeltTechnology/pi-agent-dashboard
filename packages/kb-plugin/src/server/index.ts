@@ -20,6 +20,7 @@ import {
   admitCwd,
   type IndeterminateInfo,
 } from "@blackbelt-technology/pi-dashboard-shared/cwd-guard.js";
+import { provideCoreHooks } from "./core-hooks.js";
 import { KbJobRegistry } from "./job-registry.js";
 import { applyConfigPatchAndTrust, mountKbRoutes, preflightWrite, reindexAll } from "./kb-routes.js";
 import { outcomeOf } from "./reindex-runner.js";
@@ -179,6 +180,9 @@ async function registerPlugin(ctx: ServerPluginContext): Promise<void> {
       ctx.logger.error(`kb plugin_action failed: ${err instanceof Error ? err.message : String(err)}`),
     );
   });
+  // Generic core hooks (setup-checklist config file, read-only trust listing). Published LAST: the loader never
+  // removes service entries, so a registration that threw above must leave nothing behind.
+  provideCoreHooks(ctx.provide);
 }
 
 export default registerPlugin;

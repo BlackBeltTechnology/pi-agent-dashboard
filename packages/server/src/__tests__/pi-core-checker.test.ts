@@ -347,17 +347,17 @@ describe("PiCoreChecker without the legacy fork (drop-mariozechner-pi-fork)", ()
 		expect(Object.values(_internal.DISPLAY_NAMES).join("|")).not.toContain("legacy fork");
 	});
 
-	it("E5: latest version comes from npm only; no pi.dev request", async () => {
+	it("E5: pi.dev is consulted first (here unreachable); latest falls back to npm", async () => {
 		const status = await makeChecker("global", "global", async (name) =>
 			name === EARENDIL ? "1.0.2" : null,
 		).getStatus(true);
 		const row = status.packages.find((p) => p.name === EARENDIL);
 		expect(row?.latestVersion).toBe("1.0.2");
 		expect(row?.updateAvailable).toBe(true);
-		expect(piDevCalls()).toBe(0);
+		expect(piDevCalls()).toBe(1); // superseded by rework-addons-browse-tab D11: pi.dev feed first
 	});
 
-	it("X1: npm failure leaves latestVersion null with no pi.dev fallback", async () => {
+	it("X1: pi.dev and npm both failing leave latestVersion null", async () => {
 		const status = await makeChecker("global", "global", async () => {
 			throw new Error("network down");
 		}).getStatus(true);
@@ -365,6 +365,75 @@ describe("PiCoreChecker without the legacy fork (drop-mariozechner-pi-fork)", ()
 		expect(row?.latestVersion).toBeNull();
 		expect(row?.updateAvailable).toBe(false);
 		expect(status.packages.map((p) => p.name)).not.toContain(FORK);
-		expect(piDevCalls()).toBe(0);
+	});
+});
+
+// test-plan #E15: the pi row's latest version comes from the pi.dev feed, npm second.
+describe("PiCoreChecker latest source (pi release feed)", () => {
+	const PI = "@earendil-works/pi-coding-agent";
+	const DASH = "@blackbelt-technology/pi-agent-dashboard";
+	let managed: string;
+	let originalOffline: string | undefined;
+
+	beforeEach(() => {
+		managed = fs.mkdtempSync(path.join(os.tmpdir(), "pi-core-feed-"));
+		originalOffline = process.env.PI_OFFLINE;
+		delete process.env.PI_OFFLINE;
+	});
+	afterEach(() => {
+		if (originalOffline !== undefined) process.env.PI_OFFLINE = originalOffline;
+		else delete process.env.PI_OFFLINE;
+	});
+
+	const make = (fetchFeed: ReturnType<typeof vi.fn>, fetchLatest: (name: string) => Promise<string | null>) =>
+		new PiCoreChecker({
+			managedDir: managed,
+			npmList: async () => JSON.stringify({ dependencies: { [PI]: { version: "1.8.0" }, [DASH]: { version: "1.0.0" } } }),
+			fetchLatest,
+			fetchFeed: fetchFeed as unknown as typeof fetch,
+		});
+	const row = async (c: PiCoreChecker, name = PI) => (await c.getStatus(true)).packages.find((p) => p.name === name)!;
+	const feedOk = (version: string) => vi.fn(async () => new Response(JSON.stringify({ version }), { status: 200 }));
+
+	it("feed OK → latest comes from pi.dev; the dashboard row still uses npm", async () => {
+		const fetchLatest = vi.fn(async () => "9.9.9");
+		const feed = feedOk("1.10.0");
+		const c = make(feed, fetchLatest);
+		const r = await row(c);
+		expect(r.latestVersion).toBe("1.10.0");
+		expect(r.updateAvailable).toBe(true);
+		expect(feed).toHaveBeenCalledWith("https://pi.dev/api/latest-version", expect.anything());
+		expect(fetchLatest).not.toHaveBeenCalledWith(PI);
+		expect((await row(c, DASH)).latestVersion).toBe("9.9.9");
+	});
+
+	it("feed down (ECONNREFUSED) → npm value", async () => {
+		const feed = vi.fn(async () => {
+			throw new Error("ECONNREFUSED");
+		});
+		const r = await row(make(feed, vi.fn(async () => "1.9.0")));
+		expect(r.latestVersion).toBe("1.9.0");
+	});
+
+	it("feed non-2xx → npm value", async () => {
+		const feed = vi.fn(async () => new Response("nope", { status: 503 }));
+		expect((await row(make(feed, vi.fn(async () => "1.9.0")))).latestVersion).toBe("1.9.0");
+	});
+
+	it("both down → null and no update available", async () => {
+		const feed = vi.fn(async () => {
+			throw new Error("ECONNREFUSED");
+		});
+		const r = await row(make(feed, vi.fn(async () => null)));
+		expect(r.latestVersion).toBeNull();
+		expect(r.updateAvailable).toBe(false);
+	});
+
+	it("PI_OFFLINE=1 → pi.dev is not called", async () => {
+		process.env.PI_OFFLINE = "1";
+		const feed = feedOk("1.10.0");
+		const r = await row(make(feed, vi.fn(async () => "1.9.0")));
+		expect(feed).not.toHaveBeenCalled();
+		expect(r.latestVersion).toBe("1.9.0");
 	});
 });

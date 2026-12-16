@@ -255,6 +255,11 @@ export function sessionFromMeta(
     // opted to SHOW disappear after a restart (and a hidden one gain a card
     // when re-projected). See change: fix-automation-identity-persistence.
     automationRun: meta.automationRun,
+    // Generic background-run marker. Files written before it existed carry the
+    // plugin-stamped `kind` + `automationRun.visibility` pair: derive it so a
+    // hidden run stays off the board after upgrade, a shown one stays shown.
+    // See change: decouple-automation-plugin-core-hooks.
+    backgroundRun: meta.backgroundRun ?? (meta.kind && meta.automationRun ? { visibility: meta.automationRun.visibility } : undefined),
     // Restore the core-owned recovery opt-out so cold-start recovery can
     // classify an interrupted session without re-reading the sidecar. Absent
     // ⇒ recoverable (default true). See change: detach-automation-goal-from-core.

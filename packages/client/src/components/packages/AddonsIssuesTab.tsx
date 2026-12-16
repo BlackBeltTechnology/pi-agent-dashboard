@@ -43,8 +43,13 @@ export function AddonsIssuesTab({ issues, onCleaned, restartRequired, onRestartR
 
 	const apply = useCallback(
 		async (drop: string[]) => {
-			await applyPackageCleanup(drop);
-			onRestartRequired();
+			try {
+				await applyPackageCleanup(drop);
+				onRestartRequired();
+			} catch (err) {
+				// A dropped held request is "unknown: refreshing"; a server answer is a real failure.
+				if (err instanceof Error && err.name === "PackageHealthApiError") throw err;
+			}
 			await Promise.all([onCleaned?.(), refresh()]);
 		},
 		[onCleaned, onRestartRequired, refresh],

@@ -470,8 +470,9 @@ See change: bound-bridge-event-payloads.
 **Preset-targeted role write.** Optional `preset` on `role_set` / `roles:set`.
 
 - `role_set` (browser → server): `packages/server/src/pairing/browser-gateway.ts` forwards `preset`.
-- `roles:set` (server → bridge): `packages/extension/src/bridge-handlers/dispatch.ts` sets `data.preset`.
-- `packages/extension/src/role-manager.ts` `roles:set`:
+- `role_set` (server → bridge, wire verb unchanged): `packages/extension/src/bridge-handlers/dispatch.ts` passes it untouched to generic inbound registry (`getBridgeInboundHandler`, `packages/shared/src/dashboard-plugin/bridge-seams.ts`). Builds no `data.preset`.
+- roles-plugin bridge entry `packages/roles-plugin/src/bridge/index.ts` (`registerInboundVerbs`) maps `role_set` → `data {role, modelId, preset?}` (`preset` set only when present on msg) → emits internal `roles:set` channel; on `data.success` pushes `roles_list` plugin message.
+- `packages/roles-plugin/src/bridge/role-handlers.ts` `roles:set` (`registerRoleEventHandlers`):
   - `preset` absent, or `=== activePreset` → today's path: write live `roles`, mirror into active preset.
   - `preset` = other stored preset → write that preset's `roles[role]` alone. Live `roles` and `activePreset` unchanged.
   - `preset` unknown → `success: false`. No write.
@@ -2941,9 +2942,10 @@ See change: fix-auto-naming-reasoning-model.
 
 **Per-key ownership split of `~/.pi/agent/providers.json`.**
 
-- `role-manager.ts` (`packages/extension/src/`) = SOLE WRITER of role slice: `roles`, `rolePresets`, `activePreset`, `roleNames`, `removedRoles`. Atomic tmp+rename; preserves sibling keys.
+- `packages/extension/src/role-manager.ts` = core `@role` resolution only (`lookupRole`, `getModelRole`, `resolveNamingModel`). No disk I/O.
+- Role slice writers: core `update_roles` tool (`packages/extension/src/role-model-tools.ts`) + roles-plugin `roles:*` handlers (`packages/roles-plugin/src/bridge/role-handlers.ts`). Both call `saveRoleConfig` (`packages/shared/src/role-config-store.ts`). Owned keys: `roles`, `rolePresets`, `activePreset`, `roleNames`, `removedRoles`. Atomic tmp+rename; preserves sibling keys. See change: decouple-roles-plugin-bridge-wiring.
 - `provider-routes.ts` (`packages/server/src/routes/`) writes `providers` key of same file. Atomic tmp+rename; preserves other fields.
-- Role slice reading is NON-exclusive. Every reader normalizes through one shared TOTAL normalizer `parseRoleConfig(raw)` in `packages/shared/src/role-schema.ts`. Pure role-schema helpers (`DEFAULT_ROLE_NAMES`, `effectiveRoleNames`, `overlayRoles`, `splitRef`/`joinRef`, types) live there — no `node:fs`, so client bundles it. `role-manager.ts` `loadRoleConfig` keeps file read but delegates normalization to `parseRoleConfig`.
+- Role slice reading is NON-exclusive. Every reader normalizes through one shared TOTAL normalizer `parseRoleConfig(raw)` in `packages/shared/src/role-schema.ts`. Pure role-schema helpers (`DEFAULT_ROLE_NAMES`, `effectiveRoleNames`, `overlayRoles`, `splitRef`/`joinRef`, types) live there — no `node:fs`, so client bundles it. `loadRoleConfig` (`packages/shared/src/role-config-store.ts`) keeps file read, delegates normalization to `parseRoleConfig`.
 
 **Declared read corrections vs old `roles:get-all`.**
 
@@ -3710,7 +3712,7 @@ Package operations use pi's `DefaultPackageManager` API on the server, serialize
 
 **Pi Core Version Check (separate from extension management):**
 - `GET /api/pi-core/versions[?refresh=true]` — returns `PiCoreStatus` with discovered pi ecosystem CLI packages (set = strict `CORE_PACKAGE_NAMES` whitelist = `@earendil-works/pi-coding-agent` + `@blackbelt-technology/pi-agent-dashboard`; legacy `@mariozechner/pi-coding-agent` never listed; no `pi-*` prefix / scoped-name discovery), their installed version, latest npm-registry version, `updateAvailable` flag, and `installSource` (`"global"` via `npm list -g --depth=0 --json` vs `"managed"` in `~/.pi-dashboard/node_modules/`). Cached 5 min. See change: drop-mariozechner-pi-fork.
-- `POST` to the pi-core update endpoint with `{ packages?: string[] }` — updates the listed packages, or all packages with `updateAvailable` when omitted. Runs `npm update -g <pkg>` (global) or `npm update <pkg>` against a managed install when present. Shares the `PackageManagerWrapper.runExclusive()` busy-lock with extension operations — returns 409 on contention. **Standalone + bridge arms only**; Electron hides this UI under R3 because the bundle is read-only (immutable; updates land via electron-updater whole-app replacement).
+- `POST` to the pi-core update endpoint with `{ packages?: string[] }` — updates the listed packages, or all packages with `updateAvailable` when omitted. Runs `npm update -g <pkg>` (global) or `npm update <pkg>` against a managed install when present. Runs as an exclusive job in the package queue (waits, no 409). **Standalone + bridge arms only**; Electron hides this UI under R3 because the bundle is read-only (immutable; updates land via electron-updater whole-app replacement).
 
 Why a separate system? Pi's `DefaultPackageManager` only manages packages listed in `settings.json packages[]` (extensions/skills/prompts/themes). The pi CLI binary itself and the dashboard server package are installed directly via `npm -g` (or into `~/.pi-dashboard/` in the Electron case) and are invisible to pi's manager. `PiCoreChecker` + `PiCoreUpdater` (`pi-core-checker.ts` + `pi-core-updater.ts`) fill that gap.
 
@@ -5790,6 +5792,63 @@ Measured (synthetic #399-shaped window, 140 messages × ~150 snapshot updates):
 
 See change: `compact-warm-replay-stream`.
 
+**Client snapshot-run collapse** (change: `bound-client-session-memory`): long-lived tab grew to several GB (reported in Safari). Browser kept every live `message_update` snapshot forever in two per-session stores:
+- Raw replay buffer `packages/client/src/lib/replay/replay-persist.ts` (`buffers`, `CachedEvent { seq, event }`).
+- Plugin event store `packages/dashboard-plugin-runtime/src/session-events-store.ts` (`DashboardEvent[]`).
+- Reload "fixed" it: server replay compaction already drops superseded snapshots. Live path had no equivalent.
+
+Helper:
+- Pure `collapseSnapshotRuns(items, getEvent, fromIndex)` in `packages/shared/src/collapse-snapshot-runs.ts`.
+- Generic over accessor.
+
+Rule (per assistant `message_end` at index ≥ `fromIndex`):
+- Scan back to previous `message_end` or array start.
+- Drop non-thinking assistant `message_update` (text snapshot) only when next non-thinking event after it is also text snapshot.
+- Thinking updates (`assistantMessageEvent.type` starts `thinking`) skipped over. Never removed. Never run break.
+- Any other event (`tool_execution_start`, `message_start`, interactive UI, `message_end`) ends run. Snapshot before it kept.
+- `message_end` never removed.
+
+Why equivalent:
+- Removed snapshot only writes `streamingText`.
+- Next snapshot overwrites it under same `streamingTextFlushed` value before any event reads it.
+- `streamingTextFlushed` changes only on non-update events. Those end run.
+
+Deliberately NOT server `compactEventsForReplay`:
+- Server rule whole-window, drops more. Client rule local to one message, keeps no cross-call state.
+- Rejected: server rule applied segmentally (not equivalent).
+- Rejected: whole-array collapse (O(history)).
+- Rejected: keep-last-per-message (drops pre-tool flush snapshot).
+- Rejected: collapse on every update (forces embedded chat view refold every 50 ms).
+
+Wiring:
+- `replay-persist.ts` `record()` collapses, after per-event loop, range of every assistant `message_end` appended in call (live or replay). Max seq and live gap check unchanged.
+- `seed()` NOT collapsed (server full-sweep replay, already compacted).
+- `publishSessionEvent` / `publishSessionEvents` collapse before freezing. Still one notify per call.
+
+Consumers:
+- Plugin array REPLACED, not extended.
+- `teams-feeder.tsx` rescans when `events[cursor.length - 1]` no longer event last seen.
+- `chat-view-primitive.tsx` `useFoldedSessionState` refolds from scratch on non-prefix. One full re-reduce per finalised message, only while embedded chat view mounted.
+
+Cache eviction:
+- `replay-cache.ts` `evictIfNeeded` calls `count()` first.
+- Only over `maxEntries`: walks `openCursor()`, keeps `{ sessionId, lastAccess }` per entry.
+- Never `getAll()` (was up to 50 × 5 MB transient heap per flush).
+- No index. No IndexedDB version change.
+
+Gate:
+- `packages/server/src/__tests__/collapse-snapshot-runs-equivalence.test.ts`.
+- Reduces raw vs collapsed with real client reducer (`replay-streams.ts` fixtures, mid-message window, no-`message_start` shape, contentless end).
+- Asserts deep-equal `SessionState`. Per-append collapse == whole-array collapse.
+
+Limits:
+- One snapshot kept per run (per tool-call segment).
+- Still-streaming or aborted message (no `message_end`) not collapsed until reload.
+- `tool_execution_update` partial results not trimmed.
+- Thinking `data.message` / `assistantMessageEvent.partial` stripping owned by `port-local-runtime-fixes`.
+
+See change: `bound-client-session-memory`.
+
 **Replay windowing + gap backfill** (changes: `lazy-load-session-history`, `fix-lazy-history-backfill-ux`, `add-tail-only-replay-window`): full-stream replay can exceed the browser budget. `memoryLimits.maxReplayEvents` (default `2000`; explicit `0` = unlimited) caps it. Above `0`, `sendEventBatches` ships head + tail windows, then browser backfills the middle on demand. Second shape via `memoryLimits.replayWindowMode` (see Memory Limits): `"tail-only"` ships NO head — replay opens at the tail, browser walks down to the store floor.
 
 #### Windowing (`packages/server/src/browser-handlers/subscription-handler.ts`)
@@ -7743,7 +7802,25 @@ This is separate from the main JSON dashboard WebSocket (`/ws`).
 
 ### Package management (install / remove / update / move)
 
-Package operations all flow through `package-manager-wrapper.ts`'s single-flight `busy` lock. The route layer (`/api/packages/install` / `/remove` / `/update` / `/move`) returns `202 { operationId | moveId }` synchronously and progress streams over the existing `package_progress` + `package_operation_complete` WebSocket channels.
+Package operations flow through one FIFO `PackageJobQueue` inside `package-manager-wrapper.ts` (change: rework-addons-browse-tab). No busy lock, no busy 409.
+
+- Package jobs (`run` / `move` / `reset`): enqueue, return at once `202 { operationId, position, deduped? }`. `move` adds `operationId`+`position` to `{ moveId, phases }`; `reset-to-npm` to `{ resetId, publishedSource, phases }`.
+- Dedupe: same action + source + scope + cwd (+ move destination) returns the existing id, `deduped: true`.
+- Exclusive jobs (`runExclusive(fn, { label, source?, key?, signal? })`): pi-core update, cleanup, global add-on toggle, runtime staging. Caller waits for the result; shape unchanged. Same `key` joins the queued/running job. `signal` abort while queued drops the caller (job removed when no callers left). Waiting routes lift the socket timeout via `holdRequestSignal` (`access/hold-request.ts`).
+- Cancel: `DELETE /api/packages/queue/:id` removes a queued package job (`cancelled: true` completion). Running → 409 `running`; exclusive → 409 `not_cancellable`; unknown → 404. `GET /api/packages/queue` → `{ running, queued[] }`.
+- Toggle lock order: `runExclusive` → hub lock → settings → plugin config. Hub lock taken inside the job; a waiting toggle blocks nothing.
+
+WS frames (server → browsers):
+
+- `package_queue_state { running, queued[] }` on every enqueue / start / finish / cancel.
+- `package_operation_complete` (no `sessionsReloaded`; adds `cancelled?`, `code?`).
+- `package_queue_drained { reloaded, deferred, failed }` once per drain.
+- `package_reload_settled { sessionId, outcome }` when a deferred session's reload lands or times out.
+- `package_progress`, `pi_core_update_progress`, `pi_core_update_complete` unchanged.
+
+Drain reload: successful package jobs set `reloadPending`. Queue empty → one non-blocking `reloadSessions(skip)`; jobs enqueued meanwhile start at once. Per session, parallel: busy → `createDeferredReloader` (retry until idle, max 10 min, silent); idle → `dispatchReload(quietRefusal)`. Sessions respawned by a pi-core swap are skipped unless a package job succeeded after the swap. Exclusive jobs, failed and cancelled jobs never reload.
+
+pi core row: global `@earendil-works/pi-coding-agent` updates via `pi update` (`runPiSelfUpdate`), npm fallback on offline / unavailable; never with a user `PI_SELF_UPDATE_COMMAND`; never under Electron. Latest version read from `https://pi.dev/api/latest-version`, npm fallback.
 
 **Client-side single-flight queue** (added in change `unify-pi-core-into-package-queue`):
 
@@ -8053,6 +8130,28 @@ Enumeration filesystem-only. Version from dir name (vm roots) or absent. Never s
 #### Cache
 
 `invalidateNodeCandidatesCache()` wired into `ToolRegistry.rescan()`.
+
+### Pi runtime picker + install registry
+
+UI: `packages/client/src/components/settings/PiRuntimeSection.tsx`, opened in place from Settings › System › pi (`PiPage.tsx`, button `pi-runtime-status-change`). Pure rules: `pi-runtime-state.ts` (`resolvePickerState`, `laneValue`). See change: `pi-runtime-install-registry`.
+
+- One list: Built-in (default, no override) · found on computer (`enumeratePiCandidates`) · user-added.
+- One pick sets BOTH consumers: `pi` (spawn, `dist/cli.js`) and `pi-coding-agent` (server import, `dist/index.js`).
+- Advanced (collapsed) splits import lane. Auto-opens only when saved lanes differ or chains disagree.
+- Pick = pending state. Settings Save bar commits via `useSettingsDraftSource({ id: "pi-runtime", page: "pi" })` → ONE `POST /api/pi/runtime` (changed lanes only). Discard resets.
+- Saved pin always a selected row: match `candidateKey`, else package dir, else synthesised "Current" row. Never Built-in.
+- Registry: `~/.pi/dashboard/pi-installs.json` (`PiInstallRegistryStore`, `packages/server/src/pi/pi-install-registry.ts`). Shape `{version:1, installs:[{id,path,spawnEntry,moduleEntry,addedAt}]}`. Re-read per request. Atomic tmp+rename.
+- Selection stays in `~/.pi/dashboard/tool-overrides.json` (`pi` + `pi-coding-agent`). Spawn path unchanged.
+- `POST /api/pi/installs {path}` → `derivePiInstall` (`packages/shared/src/pi-installs/derive.ts`):
+  - expands `~`; rejects relative.
+  - accepts package dir, `dist/cli.js`, `dist/index.js`, `pi` bin (symlink, `<prefix>/bin/pi`, Windows `pi.cmd`).
+  - requires complete pi package; else 400 (e.g. "No pi found there").
+  - below floor → `tooOld` (listed, not selectable).
+  - already-found → `added`, not stored.
+- `DELETE /api/pi/installs/:id` edits list only.
+- `POST /api/pi/runtime` value per lane: registry id, or path validated by `validatePiOverridePath(path, deps, lane)`. Known version < `piCompatibility.minimum` → 400. `null` = Built-in (clears both overrides).
+- Row fields: `id`, `addedPath`, `removable`, `tooOld`, `missing` (added install deleted from disk → not selectable).
+- All endpoints behind `networkGuard`. Audit lines: `pi install registry changed`, `pi runtime selection applied`.
 
 ## Skill tool provisioning
 
@@ -9871,7 +9970,12 @@ sequenceDiagram
 ### Operator browser hosts
 
 Agent on S drives Chrome on operator machine O. Change: add-operator-browser-relay (D1–D11).
-Source: `packages/browser-plugin/src/server/{operator-hosts,relay/link-socket,relay/relay-manager}.ts`, `packages/electron/src/lib/browser-host/*`, `packages/browser-plugin/src/client/OperatorHostCarrier.tsx`, `packages/shared/src/{browser-protocol,browser-host-identity,browser-host-ipc,chrome-profiles}.ts`.
+Source: `packages/browser-plugin/src/server/{operator-hosts,relay/link-socket,relay/relay-manager}.ts`, `packages/electron/src/lib/browser-host/*`, `packages/browser-plugin/src/client/OperatorHostCarrier.tsx`, `packages/browser-plugin/src/{protocol,browser-host-ipc}.ts` (plugin-owned wire protocol + consumer-side bridge types), `packages/electron/src/lib/browser-host/contract.ts` (Electron-owned IPC channels `browser-host:*` + types), `packages/shared/src/{browser-host-identity,chrome-profiles}.ts`.
+- `browser_host_*` / `browser_relay_*` frame types live in `browser-plugin/src/protocol.ts`; none in core `shared`.
+- Plugin declares browser→server frame scope + tier at activation: `ctx.registerWsMessageScope(BROWSER_PLUGIN_WS_SCOPES)` → server `registerPluginWsMessageScope(pluginId, entries)` (`server/src/identity/ws-message-scope.ts`) + tier overlay `registerPluginWsTier` (`shared/src/ws-message-tiers.ts`).
+- Core entries win. Plugin may not reclassify core types or peer-owned types. Unregistered type fail-closed (`operate`, unclassified).
+- Core cannot import plugin (`scripts/check-plugin-boundary.mjs`) → Electron owns `contract.ts`; plugin keeps type-only copy; `browser-plugin/src/__tests__/bridge-contract-sync.test.ts` guards drift.
+- Change: decouple-browser-plugin-protocol.
 
 See change: add-operator-browser-relay.
 

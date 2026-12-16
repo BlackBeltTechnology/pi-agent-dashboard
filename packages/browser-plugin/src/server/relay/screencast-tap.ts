@@ -21,7 +21,7 @@
  * tab both produce zero frames, so the state is `no-frames` (never `error`) and
  * the tile wording stays neutral.
  */
-import type { BrowserRelayFrameMessage } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
+import type { BrowserRelayFrameMessage } from "../../protocol.js";
 import type { AuditRing } from "../audit.js";
 import type { RelaySocket } from "./extension-socket.js";
 import { WS_OPEN } from "./extension-socket.js";

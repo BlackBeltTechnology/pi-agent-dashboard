@@ -37,7 +37,7 @@ function makeServer(state: { grants: AccessGrantSnapshot }) {
       return json(state.grants);
     }
     if (method === "DELETE" && url === "/api/kb/source-trust") {
-      state.grants.kbTrust = state.grants.kbTrust.filter((k) => k.hash !== body.hash);
+      state.grants.kbTrust = (state.grants.kbTrust ?? []).filter((k) => k.hash !== body.hash);
       return json(state.grants);
     }
     // Server-side this route wraps `persistTrustDecision`, which writes

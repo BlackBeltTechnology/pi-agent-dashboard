@@ -63,6 +63,20 @@ export function useCardSectionVisible(
   return resolveCardSectionVisible(prefs, folderKeyForSession(session), id);
 }
 
+/**
+ * Visibility of a group of sections that gate ONE block (e.g. plugin-declared sections bound to
+ * the same slot): visible when `ids` is empty or any member resolves visible.
+ */
+export function useAnyCardSectionVisible(
+  session: Pick<DashboardSession, "cwd" | "gitWorktree">,
+  ids: readonly string[],
+): boolean {
+  const { prefs } = useContext(CardSectionsContext);
+  if (ids.length === 0) return true;
+  const folderKey = folderKeyForSession(session);
+  return ids.some((id) => resolveCardSectionVisible(prefs, folderKey, id));
+}
+
 export interface CardSectionActions {
   /** True when a transport is wired AND the socket is live; gates the legend menu + settings controls. */
   canWrite: boolean;

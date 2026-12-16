@@ -88,7 +88,7 @@ The UI badge labels map as: `first-party` → `pi-dashboard`, `mixed` → `dashb
 
 A feature's `state` SHALL be `on` when its plugin (if any) is enabled and none of its owned package entries is the all-empty filter form; `off` when its plugin (if any) is disabled and every owned package entry is the all-empty filter form; `partial` otherwise. The all-empty filter form is an object entry whose `extensions`, `skills`, `prompts` and `themes` are all `[]`; any other user filter counts as on.
 
-`POST /api/addons/:featureId/toggle` with `{ enabled: false }` SHALL, as one operation serialised with every other write to the global settings file, with plugin-config writes, and with package install/update/remove:
+`POST /api/addons/:featureId/toggle` with `{ enabled: false }` SHALL, as one operation serialised with every other write to the global settings file and with plugin-config writes, and wait for its turn in the server package queue (`package-operation-queue`) before taking those locks, so it waits behind a running install/update/remove instead of being refused:
 1. compute the plugin dependency cascade; every feature owning a dependent plugin SHALL be turned off with it and listed in the response as `cascaded`;
 2. for each owned pi package of the affected features that is not required by an enabled plugin outside the operation: if it is already in the all-empty filter form with a restore record, leave entry and record unchanged; otherwise record the exact previous entry and the filtered value in the dashboard's machine-local restore store, then rewrite its global `packages[]` entry in place into the all-empty filter form;
 3. disable the affected dashboard plugins through the shared plugin-toggle function (a managed bridge follows its plugin through the existing bridge sync on server restart; the toggle does not write bridge entries);
@@ -103,7 +103,7 @@ Restore records whose settings path + identity no longer matches a global `packa
 
 When the global `packages[]` holds more than one entry with the same identity as an affected package, the server SHALL respond 409 `duplicate-entries` and write nothing (duplicates are resolved in the package health panel).
 
-If the plugin step fails after entries were filtered, the entries SHALL be restored and records deleted before responding 500. If the restore step fails after plugins were enabled, those plugins SHALL be disabled again before responding 500. If a compensating write itself fails, the server SHALL keep the restore records, log the failure and respond 500 with `consistent: false`. The response SHALL report `restartRequired`, `cascaded`, `filtered`, `restored`, `keptOn`, `requiredBy`, `restoreSkipped` and `stillLoadedIn`. With 50 known directories a dry run SHALL answer within 500 ms at p95. A request with `dryRun: true` SHALL compute and return the same response fields plus a `confirmToken` (digest of the report) without writing any file. A non-dry-run request carrying a `confirmToken` SHALL recompute the report under the locks and, when the digest differs, respond 409 `stale-confirmation` with the fresh report and write nothing. The endpoint SHALL use the same network guard as the plugin toggle, SHALL return 404 for an unknown feature, 409 when the settings file is unparseable or a package operation is running, 409 with blockers when enabling is blocked by a missing plugin dependency, and 400 for `core:*` features. Every non-dry-run toggle SHALL log one line naming the feature, cascaded features, plugins toggled, sources filtered or restored, sources kept on and folders still loading.
+If the plugin step fails after entries were filtered, the entries SHALL be restored and records deleted before responding 500. If the restore step fails after plugins were enabled, those plugins SHALL be disabled again before responding 500. If a compensating write itself fails, the server SHALL keep the restore records, log the failure and respond 500 with `consistent: false`. The response SHALL report `restartRequired`, `cascaded`, `filtered`, `restored`, `keptOn`, `requiredBy`, `restoreSkipped` and `stillLoadedIn`. With 50 known directories a dry run SHALL answer within 500 ms at p95. A request with `dryRun: true` SHALL compute and return the same response fields plus a `confirmToken` (digest of the report) without writing any file. A non-dry-run request carrying a `confirmToken` SHALL recompute the report under the locks and, when the digest differs, respond 409 `stale-confirmation` with the fresh report and write nothing. The endpoint SHALL use the same network guard as the plugin toggle, SHALL return 404 for an unknown feature, 409 when the settings file is unparseable, 409 with blockers when enabling is blocked by a missing plugin dependency, and 400 for `core:*` features. Every non-dry-run toggle SHALL log one line naming the feature, cascaded features, plugins toggled, sources filtered or restored, sources kept on and folders still loading.
 
 #### Scenario: Disable Goal
 - **WHEN** the user turns off feature `plugin:goal`
@@ -195,8 +195,10 @@ If the plugin step fails after entries were filtered, the entries SHALL be resto
 - **THEN** the server SHALL respond 409 and SHALL NOT disable the plugin
 
 #### Scenario: Package operation running
-- **WHEN** a package install is running and a toggle is posted
-- **THEN** the server SHALL respond 409 and SHALL NOT write any file
+- **WHEN** a package install is running and a non-dry-run toggle is posted
+- **THEN** the toggle SHALL wait behind the install and run after it, with its response sent when it completes
+- **AND** while it waits it SHALL hold no settings-file, plugin-config or add-on hub lock, so folder toggles and the catalog keep answering
+- **AND** a dry run SHALL answer at once without waiting for the queue
 
 ### Requirement: The Installed tab SHALL render one row per feature
 
@@ -227,17 +229,22 @@ The Installed tab SHALL render a "Delivered by" strip with feature counts for ea
 
 ### Requirement: The Add-ons page SHALL have Installed, Updates and Discover tabs
 
-The Updates tab SHALL list every feature with an available update plus pi core, each with an Update action and a "What's new" link where a changelog exists, and one "Update all" that enqueues one operation per updatable package part plus pi core through the existing package queue (pi core via its existing queue entry). The Discover tab SHALL hold the recommended-not-installed cards (with origin badge and part chips), npm search, type filter and install-from-source input. Tab labels SHALL show the installed feature count and the available update count. The selected tab SHALL be addressable by the `tab` URL query (`installed` | `updates` | `discover`) so it survives reload; an unknown value SHALL select Installed.
+The Updates tab SHALL list every feature with an available update plus pi core, each with an Update action and a "What's new" link where a changelog exists, and one "Update all" that enqueues one job per updatable package part plus pi core in the server package queue; the package jobs reload sessions once when the queue drains, and pi core keeps its own runtime swap. The Discover tab, labelled "Browse", SHALL hold the Browse layout of `package-browse`: one pinned search over recommended and npm packages with type chips, compact recommended rows, popular npm packages and a folded install-from-source section. Tab labels SHALL show the installed feature count and the available update count. The selected tab SHALL be addressable by the `tab` URL query (`installed` | `updates` | `discover`) so it survives reload; an unknown value SHALL select Installed.
 
 #### Scenario: Update all
 - **GIVEN** three package parts (in two features) and pi core have updates
 - **WHEN** the user clicks "Update all"
-- **THEN** four operations SHALL be enqueued FIFO in the existing package queue
+- **THEN** four jobs SHALL be queued in the server package queue and run in order
+- **AND** the three package jobs SHALL cause one session reload when the queue drains, and the pi core update its own runtime swap
 
 #### Scenario: Tab survives reload
-- **WHEN** the user opens the Discover tab and reloads
-- **THEN** the Discover tab SHALL be selected
+- **WHEN** the user opens the Browse tab and reloads
+- **THEN** the Browse tab SHALL be selected
 
 #### Scenario: Unknown tab value
 - **WHEN** the page opens with `?tab=bogus`
 - **THEN** the Installed tab SHALL be selected
+
+#### Scenario: Browse opens on search
+- **WHEN** the user opens the Browse tab
+- **THEN** the search box over recommended and npm packages is the first control under the tabs

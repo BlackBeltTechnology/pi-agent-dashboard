@@ -53,13 +53,6 @@ const CARD_SECTION_META: readonly CardSectionMeta[] = [
       ),
   },
   {
-    id: "kb",
-    group: "plugin",
-    slot: "worktree-card-section",
-    label: () => i18nT("cardSections.labelKb", undefined, "KB"),
-    description: () => i18nT("cardSections.descKb", undefined, "Knowledge-base row (worktree sessions only)."),
-  },
-  {
     id: "status",
     group: "plugin",
     slot: "session-card-badge",

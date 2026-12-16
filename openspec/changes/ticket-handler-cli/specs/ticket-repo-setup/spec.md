@@ -6,7 +6,7 @@
 
 #### Scenario: Fresh repository
 - **WHEN** `tix init --prefix T` runs in a repository without `tickets/`
-- **THEN** `tickets/config.yaml` SHALL carry `prefix: T` and no `attachments` key, `tickets/.schema/` SHALL hold exactly the files the binding lists plus `binding@1.json`, each equal to the package file byte for byte, `result.created` SHALL list every file written, `result.skipped` SHALL be empty, and `tix validate` SHALL pass on the result
+- **THEN** `tickets/config.yaml` SHALL carry `prefix: T`, no `attachments` key and the package template workflow (`workflow.states` `backlog`, `todo`, `in-progress`, `in-review`, `done`, `not-planned`, `duplicate`; `initial: backlog`, `start: in-progress`, `ready: todo`; no `transitions`), `tickets/.schema/` SHALL hold exactly the files the binding lists plus `binding@1.json`, each equal to the package file byte for byte, `result.created` SHALL list every file written, `result.skipped` SHALL be empty, and `tix validate` SHALL pass on the result
 
 #### Scenario: Re-run keeps local edits
 - **WHEN** `tix init` runs again after `config.yaml` was edited
@@ -157,7 +157,7 @@ The push job SHALL try the fetch, reset, `tix index`, commit and push sequence a
 - **THEN** every `events.jsonl` SHALL be byte-identical, the events rule SHALL list `event@1.json` (still used) and `event@2.json` (the target, used for new lines), and the tree SHALL validate
 
 #### Scenario: Config migration keeps comments
-- **WHEN** a test-only `config@2` step renames one top-level key, `config.yaml` holds a comment line above `transitions` and blank lines between sections, and `tix migrate --to 2` runs
+- **WHEN** a test-only `config@2` step renames one top-level key, `config.yaml` holds a comment line above `workflow.states` and blank lines between sections, and `tix migrate --to 2` runs
 - **THEN** the comment and blank lines SHALL remain and every line other than the renamed key and `schema` SHALL be byte-identical
 
 #### Scenario: Synthetic upgrade

@@ -846,6 +846,18 @@ FIXSRV
   ' "${PI_DIR}/agent/settings.json" "${LOCAL_PKG_DIR}"
   echo "[test-entrypoint] PI_E2E_SEED: decorated local install registered → ${LOCAL_PKG_DIR}"
 
+  # --- Fake pi package for the runtime picker's "Add a pi" scenario ---------
+  # A complete-looking pi package (manifest + both entry files) at a path no
+  # enumerated location probes, so adding it lands in the user registry.
+  # tests/e2e/pi-runtime-picker.spec.ts #F4 resets the selection afterwards.
+  # See change: pi-runtime-install-registry.
+  PI_RUNTIME_FIXTURE="/tmp/pi-e2e-fixture/pi"
+  mkdir -p "${PI_RUNTIME_FIXTURE}/dist"
+  printf '{"name":"@earendil-works/pi-coding-agent","version":"9.9.9"}\n' > "${PI_RUNTIME_FIXTURE}/package.json"
+  printf '#!/usr/bin/env node\n' > "${PI_RUNTIME_FIXTURE}/dist/cli.js"
+  printf 'export {};\n' > "${PI_RUNTIME_FIXTURE}/dist/index.js"
+  echo "[test-entrypoint] PI_E2E_SEED: fake pi package for the runtime picker → ${PI_RUNTIME_FIXTURE}"
+
   # --- Plugin-page fixture states (change: plugin-settings-pages) ---
   # Two user-installed plugins in ~/.pi/dashboard/plugins/ whose STATUS is the
   # point, not their behaviour. The plugin settings page must render host chrome

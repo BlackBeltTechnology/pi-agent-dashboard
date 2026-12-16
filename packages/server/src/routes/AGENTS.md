@@ -43,7 +43,7 @@ Files in this directory. One row per source file.
 | `pi-core-routes.ts` | Pi CLI core package version check + update. Exports `registerPiCoreRoutes`, `PiCoreRouteDeps`. → see `pi-core-routes.ts.AGENTS.md` |
 | `pi-retry-routes.ts` | pi retry-policy editor. Exports `registerPiRetryRoutes(fastify,{networkGuard,reloadConnectedSessions})`. → see `pi-retry-routes.ts.AGENTS.md` |
 | `pi-settings-routes.ts` | pi global `settings.json` editor: `GET/PUT /api/pi-settings` (typed leaf patch), `PUT /api/pi-settings/raw`… → see `pi-settings-routes.ts.AGENTS.md` |
-| `pi-runtime-routes.ts` | Fastify plugin: `GET /api/pi/installs` (every discoverable pi install + per-consumer `usedBy`,… → see `pi-runtime-routes.ts.AGENTS.md` |
+| `pi-runtime-routes.ts` | Fastify plugin: `GET/POST/DELETE /api/pi/installs` (discoverable + user-added installs, registry add/remove) + `POST /api/pi/runtime`… → see `pi-runtime-routes.ts.AGENTS.md` |
 | `node-runtime-routes.ts` | Node family discovery + selection. `GET /api/node/installs` (enumerateNodeCandidates with live env +… → see `node-runtime-routes.ts.AGENTS.md` |
 | `pi-trust-query-routes.ts` | `POST /api/pi-trust/query`: verified local proof (loopback, no forwarding, endpoint-bound) or operate device;… → see `pi-trust-query-routes.ts.AGENTS.md` |
 | `pipeline-trust-routes.ts` | `registerPipelineTrustRoutes`: `POST /api/pipeline-trust/requests`, `GET …/requests/:id` (`{state}`), `GET …/status`, `GET …/native/pending`, `POST …/requests/:id/native-result`. No route settles. → see `pipeline-trust-routes.ts.AGENTS.md` |

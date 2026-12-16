@@ -159,7 +159,7 @@ describe("combined off confirmation", () => {
 	});
 
 	// CodeRabbit follow-up: a network error must not leave the dialog stuck busy.
-	it("a network error during confirmation re-enables the button and shows the reason", async () => {
+	it("a dropped request during confirmation re-enables the button and re-reads the catalog, with no error text", async () => {
 		vi.stubGlobal(
 			"fetch",
 			vi.fn(async (url: string, init?: RequestInit) => {
@@ -174,8 +174,10 @@ describe("combined off confirmation", () => {
 		fireEvent.click(screen.getByTestId("addon-switch-plugin:goal"));
 		await screen.findByTestId("addon-toggle-confirm");
 		fireEvent.click(screen.getByTestId("addon-toggle-confirm-button"));
-		await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("socket hang up"));
-		expect((screen.getByTestId("addon-toggle-confirm-button") as HTMLButtonElement).disabled).toBe(false);
+		await waitFor(() => expect(refresh).toHaveBeenCalled());
+		await waitFor(() => expect((screen.getByTestId("addon-toggle-confirm-button") as HTMLButtonElement).disabled).toBe(false));
+		expect(screen.queryByRole("alert")).toBeNull();
+		expect(document.body.textContent).not.toContain("socket hang up");
 	});
 
 	it("a failed session reload is not reported as done", async () => {

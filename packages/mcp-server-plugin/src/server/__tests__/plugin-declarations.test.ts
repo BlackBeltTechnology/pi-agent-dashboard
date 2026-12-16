@@ -50,11 +50,11 @@ describe("MCP generation is independent of loaded plugins", () => {
   it("no plugin loaded and all workspace plugins loaded generate identical output", () => {
     const none = build(workspaceRouteTier(REPO_ROOT), readWorkspaceDeclarations(REPO_ROOT).mcpTools).content;
     // "All loaded": register the same workspace rows through the loader-facing registry.
-    for (const id of ["flows", "subagents"]) {
-      const pkg = path.join(REPO_ROOT, "packages", `${id}-plugin`, "package.json");
+    for (const dir of fs.readdirSync(path.join(REPO_ROOT, "packages")).filter((d) => d.endsWith("-plugin"))) {
+      const pkg = path.join(REPO_ROOT, "packages", dir, "package.json");
       if (!fs.existsSync(pkg)) continue;
       const m = JSON.parse(fs.readFileSync(pkg, "utf8"))["pi-dashboard-plugin"];
-      registerPluginRouteTiers(m.id, m.routeTiers ?? []);
+      if (m?.id) registerPluginRouteTiers(m.id, m.routeTiers ?? []);
     }
     expect(build(routeTier, readWorkspaceDeclarations(REPO_ROOT).mcpTools).content).toBe(none);
   });

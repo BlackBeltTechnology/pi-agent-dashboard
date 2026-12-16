@@ -488,7 +488,7 @@ describe("spawn modes and the manifest (11.25, #E41)", () => {
 
   it("the plugin manifest claims no automation editor and no start action (automation deferred, A11)", () => {
     const manifest = JSON.parse(fs.readFileSync(path.resolve(__dirname, "../../../package.json"), "utf8"))["pi-dashboard-plugin"] as { claims?: Array<{ slot: string }> };
-    expect((manifest.claims ?? []).map((c) => c.slot)).not.toContain("automation-action-editor");
+    expect((manifest.claims ?? []).map((c) => c.slot)).not.toContain("plugin:automation:action-editor");
     expect(JSON.stringify(manifest)).not.toContain("agent-teams.start");
   });
 });

@@ -67,7 +67,7 @@ export function usePiCoreVersions(): UsePiCoreVersionsResult {
 	useEffect(() => {
 		const handler = (e: Event) => {
 			const msg = (e as CustomEvent).detail;
-			if (msg?.type === "pi_core_update_complete") {
+			if (msg?.type === "pi_core_update_complete" || msg?.type === "pi_core_refresh_needed") {
 				// Force refresh to bypass server-side cache.
 				void fetchStatus(true).catch(logRejection("usePiCoreVersions.updateEvent"));
 			}

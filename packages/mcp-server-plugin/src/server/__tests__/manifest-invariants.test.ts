@@ -4,11 +4,16 @@
  * See change: expand-mcp-tiered-surface (D6/D7).
  */
 
-import { routeTier } from "@blackbelt-technology/pi-dashboard-shared/route-tiers.js";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { workspaceRouteTier } from "@blackbelt-technology/dashboard-plugin-runtime/server";
 import { rank, type Tier } from "@blackbelt-technology/pi-dashboard-shared/tiers.js";
 import { describe, expect, it } from "vitest";
 import { GENERATED_TOOLS } from "../generated/tools.js";
 import { MANIFEST, type ToolRow } from "../tools.manifest.js";
+
+// Core table + the workspace plugins' manifest `routeTiers` (plugin rows are no longer in the core table).
+const routeTier = workspaceRouteTier(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", ".."));
 
 const EMPTY = { readOnlyHint: false, destructiveHint: false } as const;
 

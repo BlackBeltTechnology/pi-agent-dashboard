@@ -150,6 +150,30 @@ describe("AgentControl summary and icon (E5) via claim", () => {
   });
 });
 
+// See change: decouple-kb-plugin-core-hooks: `kb_search` presentation comes from the kb plugin's claim.
+describe("kb_search summary and icon via claim", () => {
+  it("core ships no kb_search summary or icon; without a claim it is generic", () => {
+    const registry = createSlotRegistry();
+    expect(Object.keys(toolSummaries)).not.toContain("kb_search");
+    expect(Object.keys(toolIcons)).not.toContain("kb_search");
+    expect(getSummary("kb_search", { query: "x" }, registry)).toBe("kb_search");
+    expect(getToolIcon("kb_search", registry)).toBe(mdiWrenchOutline);
+  });
+  it("an enabled claim supplies the summary and icon", () => {
+    const registry = createSlotRegistry();
+    registry.addClaim({
+      pluginId: "kb",
+      priority: 100,
+      slot: "tool-renderer",
+      toolName: "kb_search",
+      summary: (args?: Record<string, unknown>) => `S:${String(args?.query ?? "")}`,
+      icon: "M0 0",
+    } as ClaimEntry);
+    expect(getSummary("kb_search", { query: "x" }, registry)).toBe("S:x");
+    expect(getToolIcon("kb_search", registry)).toBe("M0 0");
+  });
+});
+
 // See change: externalize-flows-and-subagents (D10 C3; test-plan E29, E30).
 describe("isToolCallKindVisible — plugin-declared categories", () => {
   const withAgent = () => {

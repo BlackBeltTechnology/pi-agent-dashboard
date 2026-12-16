@@ -1,433 +1,396 @@
 /**
- * Recommended Extensions panel — renders at the top of the Packages tab.
+ * Recommended rows for the Browse tab (settings-kit `ItemRow`): `RecommendedRow` is one entry
+ * (status mark, scope, companion-plugin mark, one meta line with the weekly downloads, ONE
+ * `InstallAction`; Remove in the ⋮ menu); `RecommendedExtensions` is the compact no-query section
+ * (6 rows, "Show all N", one header `[Install ▾]` menu: "Install suggested N" / "Install all missing N").
  *
- * Shows each entry from the RECOMMENDED_EXTENSIONS manifest as a card with
- * its display name, status pill, live description, unlocks, installed /
- * active state, and an install / activate / remove action.
+ * Install / Activate / Remove by state:
+ *   activeInPi === true                             → Installed (Remove in ⋮)
+ *   activeInPi === false, installed.scope !== null  → Activate (settings-only op)
+ *   activeInPi === false, installed.scope === null  → Install
  *
- * Button logic (mirrors existing PackageBrowser + adds the on-disk-but-
- * inactive state):
- *
- *   activeInPi === true                         → [Remove]  (also pill "Active")
- *   activeInPi === false, installed.scope !== null  → [Activate]  (cheap settings-only op)
- *   activeInPi === false, installed.scope === null  → [Install]
+ * See change: rework-addons-browse-tab (D6, D7, D8).
+ * See change: fix-addons-browse-schema-drift (Install menu, neutral Show all).
  */
 
+import { SettingsStatusPill } from "@blackbelt-technology/dashboard-plugin-runtime";
 import type {
   EnrichedRecommendedExtension,
   RecommendedExtensionStatus,
 } from "@blackbelt-technology/pi-dashboard-shared/recommended-extensions.js";
 import { sourcesMatch } from "@blackbelt-technology/pi-dashboard-shared/source-matching.js";
-import {
-  mdiClockOutline,
-  mdiDelete,
-  mdiDownloadMultiple,
-  mdiFlashAuto,
-  mdiLoading,
-  mdiPlusCircle,
-} from "@mdi/js";
+import { mdiChevronDown, mdiChevronRight, mdiLoading, mdiPackageVariantClosed, mdiStar } from "@mdi/js";
 import { Icon } from "@mdi/react";
-import React, { useCallback } from "react";
+import { type KeyboardEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { usePackageOperations } from "../../hooks/usePackageOperations.js";
-import { useRecommendedExtensions } from "../../hooks/useRecommendedExtensions.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
-import { PartChip, partDescription } from "./PartChip.js";
+import { fmtWeekly } from "../../lib/package/browse-entries.js";
+import { BTN, ItemRow, Section } from "../settings/kit/index.js";
+import { InstallAction, type InstallActionState } from "./InstallAction.js";
+import { PartChip } from "./PartChip.js";
 
-interface Props {
-  scope: "global" | "local";
-  cwd?: string;
-  /**
-   * Global Add-ons page: an entry already shown as an installed row (installed
-   * at global scope and active) is not repeated as a card. A folder-only
-   * install keeps its card. See change: addons-hub-declutter (D4).
-   */
-  hideGlobalInstalled?: boolean;
-  /**
-   * Global package sources the hub turned off (all-empty filter form). Such an
-   * entry is not active in pi but the Installed tab shows it as an off row, so
-   * it gets no card here. See change: addons-hub-feature-catalog.
-   */
-  hubOffSources?: readonly string[];
-}
+/** Rows shown before "Show all N". */
+const RECOMMENDED_COMPACT_ROWS = 6;
 
-function statusPillClass(status: RecommendedExtensionStatus, activeInPi: boolean): string {
-  if (activeInPi) return "bg-green-500/20 text-green-400 border-green-500/40";
+type Ops = ReturnType<typeof usePackageOperations>;
+
+function statusMark(status: RecommendedExtensionStatus): { tone: "error" | "warning" | "neutral"; label: string } {
   switch (status) {
     case "required":
-      return "bg-danger/20 text-danger border-danger/40";
+      return { tone: "error", label: i18nT("packages.statusRequired", undefined, "Required") };
     case "strongly-suggested":
-      return "bg-warning/20 text-warning border-warning/40";
+      return { tone: "warning", label: i18nT("packages.statusSuggested", undefined, "Suggested") };
     default:
-      return "bg-muted/30 text-muted border-muted/40";
-  }
-}
-
-function statusLabel(status: RecommendedExtensionStatus, activeInPi: boolean): string {
-  if (activeInPi) return "Active";
-  switch (status) {
-    case "required":
-      return "Required";
-    case "strongly-suggested":
-      return "Suggested";
-    case "optional":
-      return "Optional";
+      return { tone: "neutral", label: i18nT("packages.statusRecommended", undefined, "Recommended") };
   }
 }
 
 function scopePillLabel(scope: "global" | "local" | null): string | null {
-  if (scope === "global") return "Global";
-  if (scope === "local") return "Local";
+  if (scope === "global") return i18nT("packages.scopeGlobal", undefined, "Global");
+  if (scope === "local") return i18nT("packages.scopeLocal", undefined, "Local");
   return null;
 }
 
-export function RecommendedExtensions({ scope, cwd, hideGlobalInstalled = false, hubOffSources = [] }: Props) {
-  const { recommended, isLoading, error, refresh } = useRecommendedExtensions();
-  const ops = usePackageOperations(scope, cwd, refresh);
+const targetScope = (entry: EnrichedRecommendedExtension) =>
+  entry.installed.scope === "global" || entry.installed.scope === "local" ? entry.installed.scope : undefined;
 
-  // Turned off from the hub: on disk, deliberately inactive — never "missing".
+export function RecommendedRow({
+  entry,
+  ops,
+  weekly,
+  type,
+}: {
+  entry: EnrichedRecommendedExtension;
+  ops: Pick<Ops, "statusFor" | "messageFor" | "install" | "remove" | "cancel">;
+  weekly?: number;
+  /** Search results: the entry's type (`extension` / `dashboard-plugin`); a non-extension type shows as a mark. */
+  type?: string;
+}) {
+  const sourceStatus = ops.statusFor(entry.source);
+  const message = ops.messageFor(entry.source);
+  const onDisk = entry.installed.scope !== null;
+  const showActivate = !entry.activeInPi && onDisk;
+  const state: InstallActionState =
+    sourceStatus === "queued"
+      ? "queued"
+      : sourceStatus === "running"
+        ? "running"
+        : sourceStatus === "error"
+          ? "error"
+          : entry.activeInPi || sourceStatus === "success"
+            ? "done"
+            : "idle";
+  const mark = statusMark(entry.status);
+  const scopeLabel = scopePillLabel(entry.installed.scope);
+  const install = () => ops.install(entry.source, targetScope(entry));
+
+  return (
+    <div data-testid={`rec-row-${entry.id}`} data-state={state} data-type={type ?? "extension"}>
+      <ItemRow
+        icon={mdiPackageVariantClosed}
+        title={entry.displayName}
+        status={
+          <>
+            {type && type !== "extension" && <SettingsStatusPill tone="info" icon={null}>{type}</SettingsStatusPill>}
+            {!entry.activeInPi && (
+              <SettingsStatusPill tone={mark.tone} icon={entry.status === "optional" ? mdiStar : undefined}>{mark.label}</SettingsStatusPill>
+            )}
+            {scopeLabel && <SettingsStatusPill tone="neutral" icon={null}>{scopeLabel}</SettingsStatusPill>}
+            {entry.dashboardPlugin && (
+              <span data-testid={`recommended-companion-plugin-${entry.id}`}>
+                <SettingsStatusPill tone={entry.dashboardPluginInstalled ? "success" : "neutral"} icon={null}>
+                  {i18nT("packages.companionPlugin", { id: entry.dashboardPlugin }, `+plugin: ${entry.dashboardPlugin}`)}
+                </SettingsStatusPill>
+              </span>
+            )}
+          </>
+        }
+        meta={
+          state === "error" && message ? (
+            <span className="text-[var(--severity-error-fg)]">{message}</span>
+          ) : (
+            <>
+              {entry.description}
+              {weekly != null && <span className="text-[var(--text-muted)]"> · {fmtWeekly(weekly)}</span>}
+            </>
+          )
+        }
+        action={
+          <InstallAction
+            state={state}
+            name={entry.displayName}
+            progress={message}
+            idleLabel={showActivate ? i18nT("common.activate", undefined, "Activate") : undefined}
+            buttonTestId={showActivate ? `rec-activate-${entry.id}` : `rec-install-${entry.id}`}
+            onInstall={install}
+            onCancel={() => void ops.cancel(entry.source)}
+          />
+        }
+        menu={
+          entry.activeInPi && state === "done"
+            ? [{ label: i18nT("common.remove2", undefined, "Remove"), danger: true, onSelect: () => ops.remove(entry.source, targetScope(entry)) }]
+            : undefined
+        }
+      />
+      {((entry.skillsRegistered && entry.skillsRegistered.length > 0) || entry.requirements) && (
+        <div className="flex flex-wrap gap-1 pl-8 pt-1">
+          {entry.skillsRegistered && entry.skillsRegistered.length > 0 && (
+            <span className="flex flex-wrap gap-1" data-testid={`recommended-skills-${entry.id}`}>
+              {entry.skillsRegistered.map((s) => (
+                <PartChip key={s} kind="skills" testId={`part-chip-skills-${s}`}>
+                  skill: {s}
+                </PartChip>
+              ))}
+            </span>
+          )}
+          {entry.requirements && (
+            <span className="flex flex-wrap gap-1" data-testid={`recommended-requires-${entry.id}`}>
+              {[...entry.requirements.piExtensions, ...entry.requirements.binaries, ...entry.requirements.services].map((r) => (
+                <SettingsStatusPill key={r.name} tone={r.satisfied ? "success" : "warning"} icon={null}>
+                  {r.name}
+                </SettingsStatusPill>
+              ))}
+            </span>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface BulkItem {
+  which: "suggested" | "all-missing";
+  label: string;
+  /** Missing entries the item covers; none → disabled ("None missing"). */
+  entries: readonly unknown[];
+  /** Every covered entry is queued or running → disabled ("Already queued"). */
+  scheduled: boolean;
+  onSelect: () => void;
+}
+
+const MENU_ITEM =
+  "focus-ring flex w-full items-center gap-2 min-h-[36px] max-sm:min-h-[44px] px-3 text-left text-sm text-[var(--text-primary)] hover:bg-[var(--bg-hover)]";
+
+/**
+ * Header `[Install ▾]` menu (ui-contract menu recipe, WAI-ARIA menu button). Opening focuses the first item;
+ * ArrowUp/ArrowDown cycle items; Esc or a selection closes it and refocuses the trigger; an outside press closes it.
+ */
+function BulkInstallMenu({ items }: { items: BulkItem[] }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLSpanElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLSpanElement>(null);
+  const reasonId = useId();
+  const menuItems = () => [...(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+  const close = () => {
+    setOpen(false);
+    triggerRef.current?.focus();
+  };
+  const onMenuKeyDown = (e: KeyboardEvent) => {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    e.preventDefault();
+    const all = menuItems();
+    const i = all.indexOf(document.activeElement as HTMLElement);
+    all[(i + (e.key === "ArrowDown" ? 1 : -1) + all.length) % all.length]?.focus();
+  };
+  useEffect(() => {
+    if (open) menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+  }, [open]);
+  useEffect(() => {
+    if (!open) return;
+    const out = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      triggerRef.current?.focus();
+    };
+    document.addEventListener("mousedown", out);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", out);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+  const label = i18nT("packages.installMenu", undefined, "Install");
+  return (
+    <span ref={ref} className="relative inline-flex">
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className={`${BTN} whitespace-nowrap`}
+        data-testid="rec-bulk-install"
+      >
+        {label}
+        <Icon path={mdiChevronDown} size={0.6} aria-hidden />
+      </button>
+      {open && (
+        <span
+          ref={menuRef}
+          role="menu"
+          aria-label={label}
+          onKeyDown={onMenuKeyDown}
+          data-testid="rec-bulk-install-menu"
+          className="absolute right-0 top-full z-40 mt-1 flex min-w-[220px] max-w-[320px] flex-col overflow-y-auto rounded-lg border border-[var(--border-secondary)] bg-[var(--bg-secondary)] py-1 shadow-lg"
+        >
+          {items.map((it) => {
+            const disabled = it.entries.length === 0 || it.scheduled;
+            const emphasis = it.which === "suggested" && !disabled;
+            return (
+              <span key={it.which} className="flex flex-col">
+                <button
+                  type="button"
+                  role="menuitem"
+                  aria-disabled={disabled || undefined}
+                  aria-describedby={disabled ? `${reasonId}-${it.which}` : undefined}
+                  onClick={() => {
+                    if (disabled) return;
+                    close();
+                    it.onSelect();
+                  }}
+                  className={`${MENU_ITEM} ${emphasis ? "font-semibold bg-[var(--accent-soft)]" : ""} ${disabled ? "cursor-default text-[var(--text-secondary)]" : ""}`}
+                  data-testid={`rec-bulk-install-${it.which}`}
+                >
+                  {it.label}
+                  <span className="ml-auto text-xs font-normal text-[var(--text-secondary)]">{it.entries.length}</span>
+                </button>
+                {disabled && (
+                  <span id={`${reasonId}-${it.which}`} className="px-3 pb-1 text-xs text-[var(--text-secondary)]">
+                    {it.entries.length === 0
+                      ? i18nT("packages.installNoneMissingReason", undefined, "None missing")
+                      : i18nT("packages.installQueuedReason", undefined, "Already queued")}
+                  </span>
+                )}
+              </span>
+            );
+          })}
+        </span>
+      )}
+    </span>
+  );
+}
+
+interface Props {
+  scope: "global" | "local";
+  cwd?: string;
+  recommended: EnrichedRecommendedExtension[];
+  isLoading: boolean;
+  error: string | null;
+  /**
+   * Global Add-ons page: an entry already shown as an installed row (installed at global scope
+   * and active) is not repeated. A folder-only install keeps its row.
+   * See change: addons-hub-declutter (D4).
+   */
+  hideGlobalInstalled?: boolean;
+  /** Global package sources the hub turned off: such an entry gets no row here (the Installed tab shows it off). */
+  hubOffSources?: readonly string[];
+  /** Rows before "Show all N" (default 6). */
+  limit?: number;
+}
+
+export function RecommendedExtensions({
+  scope,
+  cwd,
+  recommended,
+  isLoading,
+  error,
+  hideGlobalInstalled = false,
+  hubOffSources = [],
+  limit = RECOMMENDED_COMPACT_ROWS,
+}: Props) {
+  const ops = usePackageOperations(scope, cwd);
+  const [showAll, setShowAll] = useState(false);
+
   const isHubOff = (e: EnrichedRecommendedExtension) => hubOffSources.some((s) => sourcesMatch(s, e.source));
   // Entries that need installing in the user's eyes ("missing").
   const missingEntries = recommended.filter((e) => !e.activeInPi && !isHubOff(e));
-  // "All missing already enqueued/running?" — disables the bulk button.
-  const allMissingScheduled =
-    missingEntries.length > 0 &&
-    missingEntries.every((e) => {
-      const s = ops.statusFor(e.source);
-      return s === "queued" || s === "running";
-    });
+  const missingSuggested = missingEntries.filter((e) => e.status === "required" || e.status === "strongly-suggested");
 
-  const onInstallAllMissing = useCallback(() => {
-    for (const entry of recommended.filter((e) => !e.activeInPi && !isHubOff(e))) {
-      const target =
-        entry.installed.scope === "global" || entry.installed.scope === "local"
-          ? entry.installed.scope
-          : undefined;
-      ops.install(entry.source, target);
-    }
-  }, [recommended, ops, hubOffSources]);
-
-  const onInstall = useCallback(
-    (entry: EnrichedRecommendedExtension) => {
-      // Fresh install: use the current browser scope.
-      ops.install(entry.source);
-    },
-    [ops],
-  );
-
-  const onActivate = useCallback(
-    (entry: EnrichedRecommendedExtension) => {
-      // Package already on disk but not listed in settings.json. Re-running
-      // install is idempotent: pi skips the download / clone and just
-      // registers the source. Use the scope it's already installed under.
-      const target =
-        entry.installed.scope === "global" || entry.installed.scope === "local"
-          ? entry.installed.scope
-          : undefined;
-      ops.install(entry.source, target);
-    },
-    [ops],
-  );
-
-  const onRemove = useCallback(
-    (entry: EnrichedRecommendedExtension) => {
-      // Remove from whichever scope it's installed in (if any); otherwise
-      // the browser's current scope.
-      const target =
-        entry.installed.scope === "global" || entry.installed.scope === "local"
-          ? entry.installed.scope
-          : undefined;
-      ops.remove(entry.source, target);
+  const installEntries = useCallback(
+    (entries: EnrichedRecommendedExtension[]) => {
+      for (const entry of entries) ops.install(entry.source, targetScope(entry));
     },
     [ops],
   );
 
   if (isLoading && recommended.length === 0) {
     return (
-      <div className="mb-4 p-4 bg-surface border border-border rounded-lg flex items-center gap-2 text-muted">
+      <div className="mb-4 flex items-center gap-2 text-[13px] text-[var(--text-secondary)]">
         <Icon path={mdiLoading} size={0.8} spin className="inline" />
         {i18nT("packages.loadingRecommendedExtensions", undefined, "Loading recommended extensions…")}
       </div>
     );
   }
-
   if (error && recommended.length === 0) {
     return (
-      <div className="mb-4 p-4 bg-danger/10 border border-danger/40 rounded-lg text-danger text-sm">
+      <div className="mb-4 text-[13px] text-[var(--severity-error-fg)]" role="alert">
         {i18nT("packages.failedToLoadRecommendedExtensions", undefined, "Failed to load recommended extensions:")} {error}
       </div>
     );
   }
-
   if (recommended.length === 0) return null;
 
-  // An on-disk-but-inactive global entry has no installed row, so it keeps its
-  // Activate card instead of vanishing.
-  const cards = hideGlobalInstalled
-    ? recommended.filter(
-        (e) => !(e.installed.scope === "global" && (e.activeInPi || isHubOff(e))),
-      )
+  // An on-disk-but-inactive global entry has no installed row, so it keeps its Activate row.
+  // A row with a queue state (running / done / error) stays until the sticky state clears, so the install finishes visibly.
+  const rows = hideGlobalInstalled
+    ? recommended.filter((e) => ops.statusFor(e.source) !== "idle" || !(e.installed.scope === "global" && (e.activeInPi || isHubOff(e))))
     : recommended;
-
-  const missingRequired = missingEntries.filter(
-    (e) => e.status === "required" && !e.activeInPi,
-  ).length;
-  const missingSuggested = missingEntries.filter(
-    (e) => e.status === "strongly-suggested" && !e.activeInPi,
-  ).length;
+  const compact = rows.length > limit;
+  const visible = compact && !showAll ? rows.slice(0, limit) : rows;
+  const scheduled = (entries: EnrichedRecommendedExtension[]) =>
+    entries.length > 0 && entries.every((e) => ["queued", "running"].includes(ops.statusFor(e.source)));
 
   return (
-    <section className="mb-6">
-      <header className="flex items-center justify-between mb-3 gap-3">
-        <h2 className="text-lg font-semibold">{i18nT("common.recommendedForThisDashboard", undefined, "Recommended for this dashboard")}</h2>
-        <div className="flex items-center gap-3">
-          <span className="text-xs text-muted">
-            {missingRequired > 0 && (
-              <span className="text-danger mr-3">
-                ● {missingRequired} {i18nT("common.requiredMissing", undefined, "required missing")}
-              </span>
-            )}
-            {missingSuggested > 0 && (
-              <span className="text-warning">
-                ★ {missingSuggested} {i18nT("common.suggestedMissing", undefined, "suggested missing")}
-              </span>
-            )}
-          </span>
-          <button
-            type="button"
-            onClick={onInstallAllMissing}
-            disabled={missingEntries.length === 0 || allMissingScheduled}
-            title={
-              missingEntries.length === 0
-                ? "Nothing to install — every recommended extension is active."
-                : allMissingScheduled
-                  ? "All missing extensions are queued or running."
-                  : `Install ${missingEntries.length} missing extension${missingEntries.length === 1 ? "" : "s"}`
-            }
-            className="text-xs px-2 py-1 rounded border border-primary/40 bg-primary/10 text-primary hover:bg-primary/20 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1"
-            data-testid="rec-install-all-missing"
-          >
-            <Icon path={mdiDownloadMultiple} size={0.6} />
-            {i18nT("packages.installAllMissing", undefined, "Install all missing")}
-            {missingEntries.length > 0 && !allMissingScheduled && (
-              <span className="ml-1 text-[10px] opacity-80">({missingEntries.length})</span>
-            )}
-          </button>
-        </div>
-      </header>
-
-      {cards.length === 0 && (
-        <p className="text-xs text-muted" data-testid="rec-all-installed">
+    <Section
+      title={i18nT("common.recommendedForThisDashboard", undefined, "Recommended for this dashboard")}
+      testId="rec-section"
+      actions={
+        missingEntries.length > 0 ? (
+          <BulkInstallMenu
+            items={[
+              {
+                which: "suggested",
+                label: i18nT("packages.installSuggestedItem", undefined, "Install suggested"),
+                entries: missingSuggested,
+                scheduled: scheduled(missingSuggested),
+                onSelect: () => installEntries(missingSuggested),
+              },
+              {
+                which: "all-missing",
+                label: i18nT("packages.installAllMissing", undefined, "Install all missing"),
+                entries: missingEntries,
+                scheduled: scheduled(missingEntries),
+                onSelect: () => installEntries(missingEntries),
+              },
+            ]}
+          />
+        ) : undefined
+      }
+    >
+      {visible.length === 0 && (
+        <p className="text-[13px] text-[var(--text-secondary)]" data-testid="rec-all-installed">
           {i18nT("packages.allRecommendedInstalled", undefined, "All recommended add-ons are installed.")}
         </p>
       )}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        {cards.map((entry) => {
-          const sourceStatus = ops.statusFor(entry.source);
-          const isRunning = sourceStatus === "running";
-          const isQueued = sourceStatus === "queued";
-          const isBusy = isRunning || isQueued;
-          const isActive = entry.activeInPi;
-          const onDisk = entry.installed.scope !== null;
-          const scopeLabel = scopePillLabel(entry.installed.scope);
-          // "Activate" state: package is on disk but not registered in pi.
-          const showActivate = !isActive && onDisk;
-          const sourceMessage = ops.messageFor(entry.source);
-
-          return (
-            <div
-              key={entry.id}
-              className="border border-[var(--border-secondary)] rounded-lg p-3 hover:border-[var(--border-primary)] transition-colors flex flex-col gap-2 h-full"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <h4 className="text-xs font-semibold text-[var(--text-primary)] truncate">
-                    {entry.displayName}
-                  </h4>
-                  {entry.version && (
-                    <div className="text-[10px] text-[var(--text-muted)]">v{entry.version}</div>
-                  )}
-                </div>
-                <div className="flex items-center gap-1 flex-shrink-0">
-                  {isQueued && (
-                    <span
-                      className="text-[10px] px-1.5 py-0.5 rounded border border-blue-400/40 bg-blue-400/10 text-blue-400 whitespace-nowrap flex items-center gap-1"
-                      title={i18nT("packages.waitingForAnEarlierPackageOperation", undefined, "Waiting for an earlier package operation to finish")}
-                    >
-                      <Icon path={mdiClockOutline} size={0.5} />
-                      {i18nT("status.queued", undefined, "Queued")}
-                    </span>
-                  )}
-                  {scopeLabel && (
-                    <span
-                      className="text-[10px] px-1.5 py-0.5 rounded border border-green-500/40 bg-green-500/10 text-green-400 whitespace-nowrap"
-                      title={`Installed in ${scopeLabel} scope`}
-                    >
-                      {scopeLabel}
-                    </span>
-                  )}
-                  <span
-                    className={`text-[10px] px-1.5 py-0.5 rounded border whitespace-nowrap ${statusPillClass(entry.status, entry.activeInPi)}`}
-                  >
-                    {statusLabel(entry.status, entry.activeInPi)}
-                  </span>
-                  {entry.dashboardPlugin && (
-                    // Companion-plugin badge. See change: add-plugin-activation-ui.
-                    <span
-                      className={`text-[10px] px-1.5 py-0.5 rounded border whitespace-nowrap ${
-                        entry.dashboardPluginInstalled
-                          ? "bg-blue-500/15 text-blue-300 border-blue-500/40"
-                          : "bg-[var(--bg-tertiary)] text-[var(--text-muted)] border-[var(--border-secondary)]"
-                      }`}
-                      title={`${
-                        entry.dashboardPluginInstalled
-                          ? `Companion dashboard plugin "${entry.dashboardPlugin}" is installed`
-                          : `Companion dashboard plugin "${entry.dashboardPlugin}" — not installed`
-                      }. ${partDescription("dashboard-ui")}`}
-                      data-testid={`recommended-companion-plugin-${entry.id}`}
-                    >
-                      +plugin: {entry.dashboardPlugin}
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              <p className="text-[11px] text-muted leading-snug line-clamp-2 min-h-[2lh]">{entry.description}</p>
-
-              <div className="flex flex-nowrap gap-1 overflow-hidden min-h-[1.5rem]">
-                {entry.unlocks.map((u) => (
-                  <span
-                    key={u}
-                    className="text-[10px] px-1.5 py-0.5 rounded bg-muted/20 text-muted whitespace-nowrap flex-shrink-0"
-                  >
-                    {u}
-                  </span>
-                ))}
-              </div>
-
-              {/* Skills the package ships, DERIVED from its pi.skills manifest
-                  (EnrichedRecommendedExtension.skillsRegistered). Absent when
-                  the package ships no resolvable skills. See change:
-                  recommend-monorepo-extensions. */}
-              {entry.skillsRegistered && entry.skillsRegistered.length > 0 && (
-                <div
-                  className="flex flex-wrap gap-1"
-                  data-testid={`recommended-skills-${entry.id}`}
-                >
-                  {entry.skillsRegistered.map((s) => (
-                    // Part label with the shared plain-language description.
-                    // See change: addons-hub-declutter.
-                    <PartChip key={s} kind="skills" testId={`part-chip-skills-${s}`}>
-                      skill: {s}
-                    </PartChip>
-                  ))}
-                </div>
-              )}
-
-              {entry.requirements && (
-                // Declarative external requirements + live probe (Piece A).
-                // See change: align-pi-080-and-publish-baseline-packages.
-                <div
-                  className="flex flex-wrap gap-1"
-                  data-testid={`recommended-requires-${entry.id}`}
-                >
-                  {[
-                    ...entry.requirements.piExtensions,
-                    ...entry.requirements.binaries,
-                    ...entry.requirements.services,
-                  ].map((r) => (
-                    <span
-                      key={r.name}
-                      className={`text-[10px] px-1.5 py-0.5 rounded border whitespace-nowrap ${
-                        r.satisfied
-                          ? "bg-green-500/15 text-green-400 border-green-500/40"
-                          : "bg-amber-500/15 text-amber-400 border-amber-500/40"
-                      }`}
-                      title={
-                        r.satisfied
-                          ? `Requirement "${r.name}" satisfied`
-                          : `Requirement "${r.name}" missing`
-                      }
-                    >
-                      {r.satisfied ? "\u2713" : "\u26a0"} {r.name}
-                    </span>
-                  ))}
-                </div>
-              )}
-
-              <div className="flex items-center justify-between pt-1 mt-auto">
-                <code className="text-[10px] text-muted truncate" title={entry.source}>
-                  {entry.source}
-                </code>
-                <div className="flex gap-1">
-                  {isActive ? (
-                    <button
-                      onClick={() => onRemove(entry)}
-                      disabled={isBusy}
-                      className="text-xs px-2 py-1 rounded border border-border hover:bg-danger/10 hover:text-danger flex items-center gap-1 disabled:opacity-50"
-                      data-testid={`rec-remove-${entry.id}`}
-                    >
-                      {isRunning ? (
-                        <Icon path={mdiLoading} size={0.6} spin />
-                      ) : isQueued ? (
-                        <Icon path={mdiClockOutline} size={0.6} />
-                      ) : (
-                        <Icon path={mdiDelete} size={0.6} />
-                      )}
-                      {i18nT("common.remove2", undefined, "Remove")}
-                    </button>
-                  ) : showActivate ? (
-                    <button
-                      onClick={() => onActivate(entry)}
-                      disabled={isBusy}
-                      className="text-xs px-2 py-1 rounded border border-success/40 bg-success/10 text-success hover:bg-success/20 flex items-center gap-1 disabled:opacity-50"
-                      data-testid={`rec-activate-${entry.id}`}
-                      title={
-                        scopeLabel
-                          ? `Already installed ${scopeLabel.toLowerCase()}ly — register it with pi.`
-                          : "Register already-installed package with pi."
-                      }
-                    >
-                      {isRunning ? (
-                        <Icon path={mdiLoading} size={0.6} spin />
-                      ) : isQueued ? (
-                        <Icon path={mdiClockOutline} size={0.6} />
-                      ) : (
-                        <Icon path={mdiFlashAuto} size={0.6} />
-                      )}
-                      {i18nT("common.activate", undefined, "Activate")}
-                    </button>
-                  ) : (
-                    <button
-                      onClick={() => onInstall(entry)}
-                      disabled={isBusy}
-                      className="text-xs px-2 py-1 rounded border border-primary/40 bg-primary/10 text-primary hover:bg-primary/20 flex items-center gap-1 disabled:opacity-50"
-                      data-testid={`rec-install-${entry.id}`}
-                    >
-                      {isRunning ? (
-                        <Icon path={mdiLoading} size={0.6} spin />
-                      ) : isQueued ? (
-                        <Icon path={mdiClockOutline} size={0.6} />
-                      ) : (
-                        <Icon path={mdiPlusCircle} size={0.6} />
-                      )}
-                      {i18nT("common.install2", undefined, "Install")}
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {isRunning && sourceMessage && (
-                <div className="text-[11px] text-muted">{sourceMessage}</div>
-              )}
-              {sourceStatus === "error" && (
-                <div className="text-[11px] text-danger">
-                  {sourceMessage}
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
-    </section>
+      {visible.map((entry) => (
+        <RecommendedRow key={entry.id} entry={entry} ops={ops} />
+      ))}
+      {compact && (
+        <button
+          type="button"
+          onClick={() => setShowAll(!showAll)}
+          aria-expanded={showAll}
+          className="focus-ring flex min-h-[36px] items-center gap-2 text-[13px] font-semibold text-[var(--text-primary)]"
+          data-testid="rec-show-all"
+        >
+          <Icon path={showAll ? mdiChevronDown : mdiChevronRight} size={0.6} aria-hidden className="text-[var(--text-secondary)]" />
+          {showAll
+            ? i18nT("packages.showFewer", undefined, "Show fewer")
+            : i18nT("packages.showAllN", { count: rows.length }, `Show all ${rows.length}`)}
+        </button>
+      )}
+    </Section>
   );
 }

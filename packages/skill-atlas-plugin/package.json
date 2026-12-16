@@ -83,6 +83,13 @@
           "title": "Skill Atlas"
         }
       }
+    ],
+    "routeTiers": [
+      {
+        "method": "GET",
+        "path": "/api/plugins/skill-atlas/graph",
+        "tier": "observe"
+      }
     ]
   },
   "peerDependencies": {

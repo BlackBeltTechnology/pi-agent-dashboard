@@ -165,7 +165,7 @@ describe("activation (F1)", () => {
   });
 
   it("hidden automation session: opens the dialog, does not navigate", async () => {
-    const hidden = session("s-a", { kind: "automation", automationRun: { name: "n", runId: "r", visibility: "hidden" } });
+    const hidden = session("s-a", { kind: "automation", backgroundRun: { visibility: "hidden" }, automationRun: { name: "n", runId: "r", visibility: "hidden" } });
     const { onOpenSession } = renderStack([hidden]);
     publish([row({ id: "q1", sessionId: "s-a", sessionLabel: "Nightly run" })]);
     openPanel();

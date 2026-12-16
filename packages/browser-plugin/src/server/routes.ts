@@ -25,8 +25,8 @@
  */
 
 import { HOST_ID_PATTERN } from "@blackbelt-technology/pi-dashboard-shared/browser-host-identity.js";
-import type { BrowserRelayTabState } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { BrowserRelayTabState } from "../protocol.js";
 import type { AuditEntry, AuditRing } from "./audit.js";
 import type { OperatorHostInfo } from "./operator-hosts.js";
 import type { ProfileListResult, ProfileSource } from "./profiles.js";

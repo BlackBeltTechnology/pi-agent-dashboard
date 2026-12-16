@@ -52,7 +52,7 @@
     ],
     "i18nCatalog": "catalog",
     "priority": 100,
-    "hostApi": "^2.9.0",
+    "hostApi": "^3.0.0",
     "clientBundle": "./dist/client/index.js",
     "clientStyles": "./dist/client/client.css",
     "emits": [

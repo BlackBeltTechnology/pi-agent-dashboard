@@ -133,7 +133,9 @@ export function registerToolRoutes(
       // sync/divergence predicates compare realpath'd directories anyway.
       let toPersist = overridePath.trim();
       if (isPiOverrideTool(name)) {
-        const check = validatePiOverridePath(toPersist);
+        // Lane-aware: a pi folder or wrong-lane entry maps to this tool's entry.
+        // See change: pi-runtime-install-registry.
+        const check = validatePiOverridePath(toPersist, {}, name === "pi-coding-agent" ? "module" : "spawn");
         if (!check.ok) {
           reply.status(400);
           return {

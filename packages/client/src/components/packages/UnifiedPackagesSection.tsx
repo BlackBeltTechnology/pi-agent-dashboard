@@ -26,7 +26,6 @@ import type {
 } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
 import { mdiAlertCircle, mdiArrowUpBold, mdiLoading, mdiRefresh } from "@mdi/js";
 import { Icon } from "@mdi/react";
-import type React from "react";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation } from "wouter";
@@ -207,21 +206,11 @@ export function UnifiedPackagesSection() {
 	// Owned here (not by the tab) so the restart notice survives switching tabs.
 	const [restartRequired, setRestartRequired] = useState(false);
 
-	// Core "Update All" stays clickable while operations run: the queue's
-	// (source, action) dedupe makes a repeat click idempotent.
+	// Core "Update All" stays clickable while operations run: it is one job on the server queue.
 	const coreUpdateAllSpinning = updatableCore.some((p) => {
 		const s = operations.statusFor(piCoreSource(p.name));
 		return s === "running" || s === "queued";
 	});
-
-	// Move / Reset-to-npm bypass `packageQueue` and take the server busy lock directly,
-	// so they are the ONLY controls gated on "any op running".
-	const moveLocked = operations.isAnyRunning;
-	const moveLockedReason = t(
-		"packages.moveLockedWhileBusy",
-		undefined,
-		"Unavailable while a package operation is running — move and reset can't be queued yet",
-	);
 
 	const checkInFlightRef = useRef(false);
 	const handleCheckUpdates = useCallback(
@@ -362,7 +351,7 @@ export function UnifiedPackagesSection() {
 	const buildPartRowProps = (f: AddonFeature, p: AddonPackagePart): PackageRowProps => {
 		const opStatus = operations.statusFor(p.source);
 		const moveState = operations.moveStateFor(p.source);
-		const busy = operations.runningSource === p.source || moveState?.phase === "running";
+		const busy = opStatus === "running" || moveState?.phase === "running";
 		const changelogPkg = npmNameFromSource(p.source);
 		return {
 			displayName: partDisplayName(f, p),
@@ -372,8 +361,6 @@ export function UnifiedPackagesSection() {
 			updateAvailable: updatesAvailable.has(p.source),
 			busy,
 			queued: opStatus === "queued",
-			locked: moveLocked,
-			lockedReason: moveLockedReason,
 			progress: moveState?.phase === "running" ? moveState.message : busy ? operations.messageFor(p.source) : undefined,
 			error: moveState?.phase === "error" ? moveState.message : opStatus === "error" ? operations.messageFor(p.source) : undefined,
 			canUpdate: true,
@@ -401,8 +388,8 @@ export function UnifiedPackagesSection() {
 	const renderCoreRow = (pkg: PiCorePackage) => {
 		const isPi = pkg.name === PI_CORE_PKG;
 		const opSource = piCoreSource(pkg.name);
-		const busy = operations.runningSource === opSource;
 		const opStatus = operations.statusFor(opSource);
+		const busy = opStatus === "running";
 		return (
 			<PackageRow
 				key={pkg.name}
@@ -414,7 +401,7 @@ export function UnifiedPackagesSection() {
 				updateAvailable={pkg.updateAvailable}
 				busy={busy}
 				queued={opStatus === "queued"}
-				progress={busy ? operations.operation.message : undefined}
+				progress={busy ? operations.messageFor(opSource) : undefined}
 				error={opStatus === "error" ? operations.messageFor(opSource) : undefined}
 				canUpdate={true}
 				canUninstall={false}
@@ -439,8 +426,6 @@ export function UnifiedPackagesSection() {
 					messageFor={operations.messageFor}
 					toggling={toggle.busyId === f.id}
 					error={toggle.rowError?.featureId === f.id ? toggle.rowError.message : undefined}
-					locked={moveLocked}
-					lockedReason={moveLockedReason}
 					onToggle={() => void toggle.request(f)}
 					onUpdate={(source) => operations.update(source)}
 					onUninstall={(source) => operations.remove(source)}
@@ -473,7 +458,7 @@ export function UnifiedPackagesSection() {
 				<div>
 					<button
 						type="button"
-						onClick={() => updatableCore.forEach((p) => operations.coreUpdate(p.name))}
+						onClick={() => operations.coreUpdate(updatableCore.map((p) => p.name))}
 						className="text-xs px-3 py-1 rounded bg-[var(--accent-primary)]/20 text-[var(--accent-primary)] hover:bg-[var(--accent-primary)]/30 disabled:opacity-50 flex items-center gap-1"
 						data-testid="pi-core-update-all"
 					>
@@ -643,7 +628,7 @@ export function UnifiedPackagesSection() {
 						statusFor={operations.statusFor}
 						coreSource={piCoreSource}
 						onUpdatePart={(source) => operations.update(source)}
-						onUpdateCore={(name) => operations.coreUpdate(name)}
+						onUpdateCore={(names) => operations.coreUpdate(names)}
 						renderPartRow={renderPartUpdateRow}
 						renderCoreRow={renderCoreRow}
 					/>

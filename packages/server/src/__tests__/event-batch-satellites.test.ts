@@ -910,8 +910,8 @@ describe("event-wiring: pending-resume clears old session resuming flag", () => 
 
 describe("event-wiring-roles-list-builtin", () => {
 /**
- * Regression: the server's `roles_list` re-broadcast to browser clients MUST
- * forward `builtinRoleNames` end-to-end. The bridge attaches it (source of
+ * Regression: the roles plugin server's `roles_list` re-broadcast to browser
+ * clients MUST forward `builtinRoleNames` end-to-end. The bridge attaches it (source of
  * truth = DEFAULT_ROLE_NAMES); dropping it on the relay collapses the Roles
  * settings panel to its flat back-compat render and makes custom roles
  * (@fast-style) unreachable in the UI.
@@ -962,7 +962,7 @@ describe("roles_list — server relay preserves builtinRoleNames", () => {
     await server.stop();
   });
 
-  it("forwards builtinRoleNames from the bridge roles_list to browser clients", async () => {
+  it("forwards builtinRoleNames from the bridge roles_list plugin message to browser clients", async () => {
     const piWs = await connectSession(piPort, "r1");
     const browserWs = proofWebSocket(`ws://127.0.0.1:${browserPort}/ws`);
     const browserMessages: any[] = [];
@@ -976,13 +976,19 @@ describe("roles_list — server relay preserves builtinRoleNames", () => {
     browserMessages.length = 0;
 
     const builtin = ["planning", "coding", "compact", "fast", "vision", "research"];
+    // The roles bridge entry pushes `roles_list` as a plugin message; the roles
+    // plugin server relays it. See change: decouple-roles-plugin-bridge-wiring.
     piWs.send(JSON.stringify({
-      type: "roles_list",
+      type: "plugin_pi_message",
       sessionId: "r1",
-      roles: { fast: "deepseek/deepseek-v4-flash" },
-      presets: [],
-      activePreset: null,
-      builtinRoleNames: builtin,
+      pluginId: "roles",
+      messageType: "roles_list",
+      payload: {
+        roles: { fast: "deepseek/deepseek-v4-flash" },
+        presets: [],
+        activePreset: null,
+        builtinRoleNames: builtin,
+      },
     }));
 
     await wait(80);

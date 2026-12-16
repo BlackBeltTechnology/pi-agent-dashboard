@@ -6,8 +6,10 @@
  * Behaviour of each surface is tested in its own file.
  */
 import type { ServerPluginContext, WsRouteRegistration } from "@blackbelt-technology/dashboard-plugin-runtime/server";
+import type { PluginWsMessageScopeEntry } from "@blackbelt-technology/pi-dashboard-shared/plugin-ws-message-scope.js";
 import Fastify from "fastify";
 import { afterEach, describe, expect, it } from "vitest";
+import { BROWSER_PLUGIN_WS_SCOPES } from "../../protocol.js";
 import registerPlugin from "../index.js";
 
 interface Fake {
@@ -15,6 +17,7 @@ interface Fake {
   app: ReturnType<typeof Fastify>;
   wsRoutes: Map<string, WsRouteRegistration>;
   handlers: Map<string, (msg: unknown, ws: unknown) => void>;
+  scopes: PluginWsMessageScopeEntry[];
   config: Record<string, unknown>;
   shutdown: Array<() => void>;
 }
@@ -23,6 +26,7 @@ async function makeFake(config: Record<string, unknown> = { enabled: true, brows
   const wsRoutes = new Map<string, WsRouteRegistration>();
   const handlers = new Map<string, (msg: unknown, ws: unknown) => void>();
   const shutdown: Array<() => void> = [];
+  const scopes: PluginWsMessageScopeEntry[] = [];
   const app = Fastify();
   const ctx = {
     fastify: app,
@@ -35,8 +39,9 @@ async function makeFake(config: Record<string, unknown> = { enabled: true, brows
     onShutdown: (fn: () => void) => shutdown.push(fn),
     registerWsRoute: (scope: string, opts: WsRouteRegistration) => wsRoutes.set(scope, opts),
     registerBrowserHandler: (type: string, h: (msg: unknown, ws: unknown) => void) => handlers.set(type, h),
+    registerWsMessageScope: (entries: readonly PluginWsMessageScopeEntry[]) => scopes.push(...entries),
   } as unknown as ServerPluginContext;
-  return { ctx, app, wsRoutes, handlers, config, shutdown };
+  return { ctx, app, wsRoutes, handlers, scopes, config, shutdown };
 }
 
 const priorFake = process.env.PI_BROWSER_RELAY_FAKE;
@@ -63,6 +68,10 @@ describe("browser plugin server entry", () => {
         "browser_relay_subscribe",
         "browser_relay_unsubscribe",
       ]);
+      // Every frame the plugin handles is classified (scope + tier) at load: an
+      // unclassified handler would silently fall to `operate`.
+      expect(f.scopes).toEqual(BROWSER_PLUGIN_WS_SCOPES);
+      expect(f.scopes.map((e) => e.type).sort()).toEqual([...f.handlers.keys()].sort());
       const status = await f.app.inject({ method: "GET", url: "/api/browser/status" });
       expect(status.statusCode).toBe(200);
       expect(JSON.parse(status.body)).toMatchObject({ enabled: true });

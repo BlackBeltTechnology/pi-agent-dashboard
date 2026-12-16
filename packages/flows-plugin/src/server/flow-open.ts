@@ -18,6 +18,7 @@
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import type { RegisterWsMessageScopeFn } from "@blackbelt-technology/pi-dashboard-shared/plugin-ws-message-scope.js";
 import { parse as parseYaml } from "yaml";
 import type { FlowCatalogEntry } from "../flow-catalog-contract.js";
 import { isValidFlowName } from "./flow-control.js";
@@ -190,6 +191,8 @@ export interface FlowOpenDeps {
     opts?: { hubLocalOnly?: boolean },
   ) => void;
   registerBrowserHandler: (type: string, h: (msg: unknown, ws: unknown) => void) => void;
+  /** Declares the ack frame's scope + tier to the host (core tables carry no flows literal). */
+  registerWsMessageScope?: RegisterWsMessageScopeFn;
   broadcastToSubscribers: (msg: unknown) => void;
   sessionManager: { getSession(id: string): unknown };
   onSessionEnded?: (h: (sessionId: string) => void) => () => void;
@@ -216,6 +219,9 @@ export function registerFlowOpen(deps: FlowOpenDeps): FlowOpenController {
 
   const offEnded = deps.onSessionEnded?.((sessionId) => calls.delete(sessionId));
 
+  // Session-owned (owner-gated on `sessionId`); observe tier — it stores nothing
+  // server-side, so a read-only viewer is counted too. See change: add-flow-open-tool.
+  deps.registerWsMessageScope?.([{ type: FLOWS_OPEN_ACK, scope: "session", tier: "observe" }]);
   deps.registerBrowserHandler(FLOWS_OPEN_ACK, (msg, ws) => {
     const m = msg as { sessionId?: unknown; requestId?: unknown } | null;
     if (typeof m?.requestId !== "string") return;

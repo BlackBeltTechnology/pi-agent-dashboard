@@ -53,8 +53,8 @@ The board SHALL be switched off per folder only through the existing card-sectio
 The board SHALL render one column per `workflow.states` entry in configured order. Column headers SHALL use `workflow.labels.<state>` when configured, else the state key. The plugin SHALL contain no project-specific state, type, relation or field names.
 
 #### Scenario: Configured order
-- **WHEN** `config.yaml` lists states `todo, in-progress, in-review, blocked, done, cancelled`
-- **THEN** the visible columns SHALL be those states in that order without `cancelled`, and "Show closed" SHALL add `cancelled` last
+- **WHEN** `config.yaml` lists states `backlog, todo, in-progress, in-review, done, not-planned, duplicate`
+- **THEN** the visible columns SHALL be `backlog` to `done` in that order, and "Show closed" SHALL add `not-planned` and `duplicate` last, in that order
 
 #### Scenario: Labels configured
 - **WHEN** `workflow.labels` maps `in-review` to `Ready For Test`
@@ -83,12 +83,12 @@ Each card SHALL show key, title, type and priority badges, the assignee name, th
 Each column header SHALL be a status pill holding the category glyph and the header text, toned by `workflow.tones.<state>` when configured, else by the state's category (`todo` neutral, `in-progress` info, `done` success). The column SHALL carry a top rule in that tone, and the detail panel's status pill SHALL use the same tone.
 
 #### Scenario: Tones configured
-- **WHEN** `workflow.tones` maps `blocked` to `error`
-- **THEN** the `blocked` column header pill and top rule SHALL use the error tone
+- **WHEN** `workflow.tones` maps `in-review` to `warning`
+- **THEN** the `in-review` column header pill and top rule SHALL use the warning tone
 
 #### Scenario: No tones
-- **WHEN** `workflow.tones` is absent and `blocked` is in the `in-progress` category
-- **THEN** the `blocked` column header SHALL use the info tone
+- **WHEN** `workflow.tones` is absent and `in-review` is in the `in-progress` category
+- **THEN** the `in-review` column header SHALL use the info tone
 
 ### Requirement: Priority tones
 The priority badge on cards and in the detail panel's Priority field SHALL be toned by the priority's position in `priorities`, split into four equal bands from highest: error, warning, info, neutral. Each band SHALL show its own chevron glyph next to the priority word, so colour is never the only signal. A priority missing from `priorities` SHALL stay untoned.
@@ -99,7 +99,7 @@ The priority badge on cards and in the detail panel's Priority field SHALL be to
 
 ### Requirement: Read-only interaction
 
-The board SHALL offer no control that changes a ticket: cards are not draggable and no move, claim, comment, reorder, create or edit action exists. The detail panel SHALL show a "Commands" block with the `tix` commands for the ticket (`tix move <KEY> <state>`, `tix claim <KEY>`, `tix note <KEY> "<text>"`, `tix edit <KEY>`, where `<text>` and `<reason>` are placeholders to replace), each with a copy button and no run button.
+The board SHALL offer no control that changes a ticket: cards are not draggable and no move, claim, comment, reorder, create or edit action exists. The detail panel SHALL show a "Commands" block with the `tix` commands for the ticket (`tix move <KEY> <state>`, `tix claim <KEY>`, `tix note <KEY> "<text>"`, `tix edit <KEY>`, where `<text>`, `<reason>` and the `--of <KEY>` value are placeholders to replace), each with a copy button and no run button.
 
 #### Scenario: No mutation request
 - **WHEN** a user opens the board, filters, opens a detail panel and copies a command
@@ -107,27 +107,55 @@ The board SHALL offer no control that changes a ticket: cards are not draggable 
 
 ### Requirement: Offered commands follow the workflow
 
-Only commands `tix` accepts for the ticket's current status SHALL be offered: `tix move` only to states reachable by a configured `workflow.transitions` edge from that status and matching `^[a-z][a-z0-9_-]*$`, with `--reason "<reason>"` when the target state has no outgoing transitions; `tix claim` only while the status is `workflow.initial`, the ticket is unassigned and the workflow has exactly one start state.
+With no transition graph, the Commands block SHALL offer `tix move <KEY> <state>` for every state in `workflow.states` other than the ticket's current status that matches `^[a-z][a-z0-9_-]*$`, in configured order. A target ranked before the current status by `/board`'s `stateRank` (a backward move; `tix` warns `move-backward`) SHALL be marked `↩` (e.g. "↩ in-progress"), also in the accessible name.
 
-#### Scenario: Terminal move carries a reason
-- **WHEN** a `todo` ticket can move to `cancelled` and `cancelled` has no outgoing transitions
-- **THEN** the offered command SHALL be `tix move <KEY> cancelled --reason "<reason>"`
+#### Scenario: Any state is offered
+- **WHEN** a `todo` ticket is shown with the template workflow
+- **THEN** the block SHALL offer moves to `backlog`, `in-progress`, `in-review`, `done`, `not-planned` and `duplicate`, and no move to `todo`
 
-#### Scenario: Only configured transitions
-- **WHEN** the workflow allows `todo → in-progress` but not `todo → done`
-- **THEN** a `todo` ticket SHALL offer `tix move <KEY> in-progress` and no `tix move <KEY> done`
+#### Scenario: Backward targets marked
+- **WHEN** an `in-review` ticket is shown with the template workflow
+- **THEN** `backlog`, `todo` and `in-progress` SHALL be marked `↩`, and `done`, `not-planned` and `duplicate` SHALL be unmarked
 
-#### Scenario: Claim only from the initial state
-- **WHEN** a ticket is `in-progress` and `workflow.initial` is `todo`
+#### Scenario: Closed states rank equal
+- **WHEN** a `done` ticket is shown with the template workflow
+- **THEN** `not-planned` and `duplicate` SHALL be unmarked, and `backlog`, `todo`, `in-progress` and `in-review` SHALL be marked `↩`
+
+#### Scenario: Unsafe state name
+- **WHEN** `config.yaml` defines a state `done; rm -rf ~`
+- **THEN** no `tix move` command for that state SHALL be offered
+
+### Requirement: Move command placeholders and chips
+
+A `done`-category move target other than the first `done`-category state SHALL carry `--reason "<reason>"`; a target named `duplicate` SHALL also carry `--of <KEY>`. With more than 4 move targets the block SHALL show one `tix move <KEY> <state>` command line plus one copyable chip per target state, each copying the full command for that state (with its `↩` mark, `--reason` and `--of` parts); with 4 or fewer it SHALL show one command line per target.
+
+#### Scenario: Later done state carries a reason
+- **WHEN** the `todo` ticket `T-1` is shown with the template workflow
+- **THEN** the `not-planned` command SHALL be `tix move T-1 not-planned --reason "<reason>"`, the `duplicate` command `tix move T-1 duplicate --of <KEY> --reason "<reason>"` (`<KEY>` the placeholder for the original ticket), and the `done` command SHALL carry no `--reason`
+
+#### Scenario: Chips above 4 targets
+- **WHEN** a ticket has 6 offered move targets
+- **THEN** the block SHALL show one `tix move <KEY> <state>` line and 6 copyable state chips
+
+### Requirement: Claim command follows the start state
+
+`tix claim <KEY>` SHALL be offered only while the ticket is unassigned and its status is not `workflow.start`. When the status ranks after `workflow.start` (the claim's move would be backward, which `tix` refuses without the flag) the offered command SHALL be `tix claim <KEY> --backward`, marked `↩`.
+
+#### Scenario: Claim from the backlog
+- **WHEN** an unassigned `backlog` ticket is shown and `workflow.start` is `in-progress`
+- **THEN** the block SHALL offer `tix claim <KEY>` without a `↩` mark
+
+#### Scenario: Backward claim
+- **WHEN** an unassigned `in-review` ticket is shown and `workflow.start` is `in-progress`
+- **THEN** the block SHALL offer `tix claim <KEY> --backward`, marked `↩`, and no plain `tix claim <KEY>`
+
+#### Scenario: No claim in the start state
+- **WHEN** an unassigned ticket is `in-progress` and `workflow.start` is `in-progress`
 - **THEN** no `tix claim` command SHALL be offered
 
 #### Scenario: No claim of an assigned ticket
 - **WHEN** a `todo` ticket is assigned to `ada`
 - **THEN** no `tix claim` command SHALL be offered
-
-#### Scenario: Unsafe state name
-- **WHEN** `config.yaml` defines a state `done; rm -rf ~`
-- **THEN** no `tix move` command for that state SHALL be offered
 
 ### Requirement: Filters in the URL
 The filter bar SHALL filter by text (key or title), status, assignee, component, module, type, priority and label. Filter state SHALL live in the URL query. There SHALL be no "Mine" shortcut in v1.
@@ -144,12 +172,12 @@ The filter bar SHALL filter by text (key or title), status, assignee, component,
 The status filter SHALL offer every `workflow.states` entry in configured order, shown with its header text and tone, including states with no tickets. Choosing statuses SHALL narrow the board to those columns in configured order. Choosing a `done`-category state after the first one SHALL turn "Show closed" on.
 
 #### Scenario: Two statuses
-- **WHEN** a user opens `/folder/<encodedCwd>/tickets?status=in-review&status=blocked`
-- **THEN** only the `in-review` and `blocked` columns SHALL be shown, in configured order, and the filter bar SHALL show both as active filters
+- **WHEN** a user opens `/folder/<encodedCwd>/tickets?status=in-review&status=backlog`
+- **THEN** only the `backlog` and `in-review` columns SHALL be shown, in configured order, and the filter bar SHALL show both as active filters
 
-#### Scenario: Wont fix turns Show closed on
-- **WHEN** "Show closed" is off and the user chooses `cancelled`, a `done`-category state after `done`
-- **THEN** "Show closed" SHALL turn on and the `cancelled` column SHALL be shown
+#### Scenario: Not planned turns Show closed on
+- **WHEN** "Show closed" is off and the user chooses `not-planned`, a `done`-category state after `done`
+- **THEN** "Show closed" SHALL turn on and the `not-planned` column SHALL be shown
 
 ### Requirement: Filter semantics
 Different filters SHALL combine with AND. A filter key repeated in the URL (`label=a&label=b`) SHALL match any of its values. The text filter SHALL match a case-insensitive substring of the key or the title. A URL value that matches no ticket SHALL stay shown as an active filter with zero results.

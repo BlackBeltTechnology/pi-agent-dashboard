@@ -29,6 +29,7 @@ import {
 import { forbiddenGrantSubjects, isForbiddenGrantSubject } from "../access/forbidden-subjects.js";
 import { createMutationOriginGate } from "../auth/mutation-origin-gate.js";
 import { writeConfigPartial as realWriteConfigPartial } from "../config-api.js";
+import type { ServiceEntriesFn } from "../plugin-core-hooks.js";
 import { registerAccessRoutes } from "../routes/access-routes.js";
 
 let app: FastifyInstance;
@@ -37,7 +38,7 @@ let storePath: string;
 
 /** Minimal deps: a permissive guard, a real prefs double, a config double. */
 function makeApp(
-  opts: { writeFails?: boolean; withOriginGate?: boolean; realConfigWrite?: boolean } = {},
+  opts: { writeFails?: boolean; withOriginGate?: boolean; realConfigWrite?: boolean; pluginServiceEntries?: ServiceEntriesFn } = {},
 ): FastifyInstance {
   const pinned: string[] = [];
   const instance = Fastify({ logger: false });
@@ -59,6 +60,7 @@ function makeApp(
         if (i >= 0) pinned.splice(i, 1);
       },
     } as never,
+    pluginServiceEntries: opts.pluginServiceEntries,
     writeConfigPartial: opts.realConfigWrite
       ? realWriteConfigPartial
       : () =>
@@ -91,6 +93,34 @@ function mkdir(...segs: string[]): string {
   return p;
 }
 
+// See change: decouple-kb-plugin-core-hooks: core names no plugin trust store; a plugin contributes read-only rows.
+describe("GET /api/access/grants — plugin trust-entry providers", () => {
+  const entriesFor = (values: Record<string, unknown>): ServiceEntriesFn =>
+    ((prefix: string) =>
+      Object.entries(values)
+        .filter(([k]) => k.startsWith(prefix))
+        .map(([key, value]) => ({ key, value, provider: "kb" }))) as ServiceEntriesFn;
+
+  it("without a contributing plugin the snapshot carries no plugin trust field", async () => {
+    const res = await app.inject({ method: "GET", url: "/api/access/grants" });
+    expect(res.json().data).not.toHaveProperty("kbTrust");
+  });
+
+  it("lists a plugin's rows under its field, and never lets one shadow a core field", async () => {
+    await app.close();
+    app = makeApp({
+      pluginServiceEntries: entriesFor({
+        "access.trustEntries.kbTrust": () => [{ hash: "h1", subject: "git:x" }],
+        "access.trustEntries.pathGrants": () => [{ hash: "evil", subject: null }],
+      }),
+    });
+    await app.ready();
+    const data = (await app.inject({ method: "GET", url: "/api/access/grants" })).json().data;
+    expect(data.kbTrust).toEqual([{ hash: "h1", subject: "git:x" }]);
+    expect(data.pathGrants).toEqual([]);
+  });
+});
+
 describe("7b.0 / 7b.0a GET /api/access/grants — read shape", () => {
   it("aggregates path grants with all four fields and keeps bypassHosts separate", async () => {
     const dir = mkdir("granted");
@@ -104,7 +134,6 @@ describe("7b.0 / 7b.0a GET /api/access/grants — read shape", () => {
     for (const key of [
       "pathGrants",
       "worktreeTrust",
-      "kbTrust",
       "projectTrust",
       "trustedNetworks",
       "bypassHosts",

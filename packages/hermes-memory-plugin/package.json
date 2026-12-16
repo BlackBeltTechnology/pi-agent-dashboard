@@ -81,6 +81,18 @@
         "label": "Turns between reviews",
         "configKey": "nudgeInterval"
       }
+    ],
+    "routeTiers": [
+      {
+        "method": "GET",
+        "path": "/api/plugins/hermes-memory/config",
+        "tier": "operate"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/plugins/hermes-memory/config",
+        "tier": "operate"
+      }
     ]
   },
   "peerDependencies": {

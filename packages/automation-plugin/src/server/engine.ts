@@ -954,6 +954,9 @@ export function createEngine(deps: EngineDeps): Engine {
         // detach-automation-goal-from-core.
         pluginRef: {
           kind: "automation",
+          // Generic core marker: off-board unless `vis` is "shown".
+          // See change: decouple-automation-plugin-core-hooks.
+          backgroundRun: { visibility: vis },
           automationRun: {
             name: parent.name,
             runId: c.runId,

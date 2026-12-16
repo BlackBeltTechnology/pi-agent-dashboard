@@ -19,6 +19,7 @@
  *
  * See change: reduce-session-replay-traffic, fix-replay-cache-partial-payload-cursor.
  */
+import { collapseSnapshotRuns } from "@blackbelt-technology/pi-dashboard-shared/collapse-snapshot-runs.js";
 import { type CachedEvent, type ReplayCache, replayCache } from "./replay-cache.js";
 
 /** Where a batch came from. `replay` answers this tab's own subscribe and is
@@ -40,6 +41,38 @@ export interface ReplayPersister {
    *  is untouched, because entries are server-scoped and the previous server's
    *  entries stay valid for a switch back. */
   resetBuffers(): void;
+}
+
+/** Append the events of `events` newer than `max` to `buf` (dedup by seq).
+ *  Returns true when a live frame was dropped (a live seq gap). */
+function appendNewEvents(buf: CachedEvent[], events: CachedEvent[], origin: RecordOrigin, max: number): boolean {
+  let gap = false;
+  for (const e of events) {
+    // A live subagent end the gateway deferred under back-pressure is a
+    // bounded projection (no timeline, cut result): never cache it. The seq
+    // hole it leaves contaminates the buffer at the next live frame, so the
+    // next load fully replays the real end from the server store.
+    // Live only: a replay batch comes from the server store, which holds the
+    // full end. See change: fix-background-subagent-ghost-rows (D6).
+    if (origin === "live" && (e.event?.data as { deferredProjection?: unknown } | undefined)?.deferredProjection === true) {
+      continue;
+    }
+    if (e.seq <= max) continue;
+    // Live frames are contiguous by construction, so a jump means a frame
+    // was dropped (gateway back-pressure) and the cursor would skip it
+    // permanently. Replay-path gaps are legitimate (compaction) — exempt.
+    if (origin === "live" && max > 0 && e.seq > max + 1) gap = true;
+    buf.push(e);
+    max = e.seq;
+  }
+  return gap;
+}
+
+/** `buf` with the snapshot runs of assistant ends at or after `from` collapsed
+ *  (the same array when nothing was removed). */
+function collapseAppended(buf: CachedEvent[], from: number): CachedEvent[] {
+  const collapsed = collapseSnapshotRuns(buf, (e) => e.event, from);
+  return collapsed === buf ? buf : [...collapsed];
 }
 
 export function createReplayPersister(
@@ -96,28 +129,10 @@ export function createReplayPersister(
   function record(sessionId: string, events: CachedEvent[], origin: RecordOrigin): void {
     if (events.length === 0) return;
     const buf = buffers.get(sessionId) ?? [];
-    let max = maxSeqOf(buf);
-    for (const e of events) {
-      // A live subagent end the gateway deferred under back-pressure is a
-      // bounded projection (no timeline, cut result): never cache it. The seq
-      // hole it leaves contaminates the buffer at the next live frame, so the
-      // next load fully replays the real end from the server store.
-      // Live only: a replay batch comes from the server store, which holds the
-      // full end. See change: fix-background-subagent-ghost-rows (D6).
-      if (origin === "live" && (e.event?.data as { deferredProjection?: unknown } | undefined)?.deferredProjection === true) {
-        continue;
-      }
-      if (e.seq > max) {
-        // Live frames are contiguous by construction, so a jump means a frame
-        // was dropped (gateway back-pressure) and the cursor would skip it
-        // permanently. Replay-path gaps are legitimate (compaction) — exempt.
-        if (origin === "live" && max > 0 && e.seq > max + 1) {
-          descended.delete(sessionId);
-          contaminated.add(sessionId);
-        }
-        buf.push(e);
-        max = e.seq;
-      }
+    const appendedFrom = buf.length;
+    if (appendNewEvents(buf, events, origin, maxSeqOf(buf))) {
+      descended.delete(sessionId);
+      contaminated.add(sessionId);
     }
     // Live rows appended to a buffer with no provenance are unauthorized
     // content: it can never be promoted, only replaced by seed().
@@ -125,7 +140,12 @@ export function createReplayPersister(
     // A replay envelope only ever answers this tab's own subscribe — but it can
     // only vouch for a buffer it actually constituted.
     if (origin === "replay" && !contaminated.has(sessionId)) descended.add(sessionId);
-    buffers.set(sessionId, buf);
+    // Drop superseded text snapshots of every assistant message finalised in
+    // this call (live or replay). The message_end itself is never removed, so
+    // the max seq — and the gap check above on the next frame — is unchanged.
+    // seed() is not collapsed: its payload is an already-compacted full sweep.
+    // See change: bound-client-session-memory (D2).
+    buffers.set(sessionId, collapseAppended(buf, appendedFrom));
     schedule(sessionId);
   }
 

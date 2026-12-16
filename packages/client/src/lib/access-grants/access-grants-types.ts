@@ -83,7 +83,8 @@ export interface AccessGrantSnapshot {
   pathGrants: PathGrantSnapshotEntry[];
   /** Worktree-init hook trust subjects (server derives them from the store). */
   worktreeTrust: string[];
-  kbTrust: KbTrustSnapshotEntry[];
+  /** Absent when the plugin that contributes this list (kb) is not loaded. See change: decouple-kb-plugin-core-hooks. */
+  kbTrust?: KbTrustSnapshotEntry[];
   /** pi's project-trust store, read through pi's API (never rewritten here). */
   projectTrust: string[];
   trustedNetworks: string[];

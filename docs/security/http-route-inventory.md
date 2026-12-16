@@ -1,4 +1,4 @@
-# HTTP route inventory — core server (371 routes)
+# HTTP route inventory — core server (373 routes)
 > Evidence base: HEAD e54074304 · Parent chapter: [http-gates-and-routes.md](http-gates-and-routes.md) · Map index: [security-map.md](../security-map.md) · Register: [residual-risks.md](residual-risks.md)
 
 | Method | Path | Handler path:line | Required tier / per-route guard | Mutating | Danger class |
@@ -67,6 +67,8 @@
 | PUT | `/api/tls/acme/:sourceId/credentials` | `packages/server/src/routes/acme-routes.ts:146` | operate + `[networkGuard, manageGuard]` | Y | secrets/credentials, config |
 | GET | `/api/packages/health` | `packages/server/src/routes/package-health-routes.ts:66` | observe | N | info |
 | POST | `/api/packages/cleanup` | `packages/server/src/routes/package-health-routes.ts:75` | operate | Y | exec/spawn |
+| GET | `/api/packages/queue` | `packages/server/src/routes/package-routes.ts:84` | observe | N | info |
+| DELETE | `/api/packages/queue/:id` | `packages/server/src/routes/package-routes.ts:89` | operate | Y | exec/spawn |
 | GET | `/api/addons/catalog` | `packages/server/src/routes/addons-routes.ts:141` | observe + `networkGuard` | N | info |
 | POST | `/api/addons/:featureId/toggle` | `packages/server/src/routes/addons-routes.ts:168` | operate + `networkGuard` | Y | exec/spawn |
 | GET | `/api/model-proxy/api-keys` | `packages/server/src/routes/model-proxy-api-key-routes.ts:37` | operate + `networkGuard` | N | secrets/credentials |

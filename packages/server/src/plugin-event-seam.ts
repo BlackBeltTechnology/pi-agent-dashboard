@@ -3,19 +3,16 @@
  * Refuses reserved host namespaces and the raw `plugin_emit_event` lane so a plugin
  * cannot fire privileged `pi.events` listeners (roles:, model:, dashboard:, …), and
  * refuses any event type absent from the calling plugin's manifest `emits`
- * allowlist (computed live from loaded manifests; automation additionally gets the
- * manifest `emits` of the providers of its accepted `automation.action.*`
- * registrations). The bridge stays a relay: this server seam is the trust point.
+ * allowlist (computed live from loaded manifests; a plugin that declares a manifest
+ * `consumesServicePrefix` additionally gets the manifest `emits` of the providers
+ * of its accepted `<prefix><provider>[.…]` registrations). The bridge stays a
+ * relay: this server seam is the trust point.
  * See change: harden-trust-and-credential-boundaries (D3);
- * harden-git-terminal-plugin-boundaries (D16).
+ * harden-git-terminal-plugin-boundaries (D16); decouple-automation-plugin-core-hooks.
  */
 import { isReservedEventType, RESERVED_EVENT_PREFIXES } from "@blackbelt-technology/pi-dashboard-shared/protocol.js";
 
 type Send = (sessionId: string, msg: any) => boolean;
-
-/** Plugin whose allowlist is widened by its collected action providers. */
-const AUTOMATION_PLUGIN_ID = "automation";
-const AUTOMATION_ACTION_PREFIX = "automation.action.";
 
 /** Max distinct (plugin, eventType) pairs warned about per process; then one summary. */
 const MAX_WARNED_PAIRS = 1000;
@@ -25,32 +22,35 @@ const MAX_LOGGED_TYPE_CHARS = 128;
 export interface EmitAllowlistDeps {
   /** Live manifest `emits` of a LOADED plugin; `undefined` when not loaded / unknown. */
   manifestEmits(pluginId: string): readonly string[] | undefined;
-  /** Live `automation.action.*` service entries with the host-recorded provider. */
-  actionEntries(): ReadonlyArray<{ key: string; value: unknown; provider: string }>;
+  /** Manifest `consumesServicePrefix` of a LOADED plugin; `undefined` when none / not loaded. */
+  servicePrefix(pluginId: string): string | undefined;
+  /** Live service entries under `prefix`, with the host-recorded provider. */
+  serviceEntries(prefix: string): ReadonlyArray<{ key: string; value: unknown; provider: string }>;
 }
 
-/** `<source>` of an `automation.action.<source>[.…]` key ("" when empty/not in namespace). */
-function actionSource(key: string): string {
-  if (!key.startsWith(AUTOMATION_ACTION_PREFIX)) return "";
-  const rest = key.slice(AUTOMATION_ACTION_PREFIX.length);
+/** `<source>` of a `<prefix><source>[.…]` key ("" when empty/not in namespace). */
+function serviceSource(key: string, prefix: string): string {
+  if (!key.startsWith(prefix)) return "";
+  const rest = key.slice(prefix.length);
   const dot = rest.indexOf(".");
   return dot === -1 ? rest : rest.slice(0, dot);
 }
 
 /**
- * Event types `pluginId` may emit right now: its own manifest `emits`; for the
- * automation plugin, additionally the WHOLE manifest `emits` of every loaded
- * plugin that is the recorded provider of an accepted `automation.action.<provider>`
- * registration. A registration is accepted when at least one of its event
+ * Event types `pluginId` may emit right now: its own manifest `emits`; for a
+ * plugin declaring `consumesServicePrefix`, additionally the WHOLE manifest
+ * `emits` of every loaded plugin that is the recorded provider of an accepted
+ * `<prefix><provider>[.…]` registration. A registration is accepted when at least one of its event
  * actions declares a non-empty `emits` that is a subset of that provider's
  * manifest `emits` (mirrors the registry's registration check; host-set and
  * mismatched-provider entries never count). No runtime channel widens it.
  */
 export function computeEmitAllowlist(pluginId: string, deps: EmitAllowlistDeps): Set<string> {
   const allowed = new Set<string>(deps.manifestEmits(pluginId) ?? []);
-  if (pluginId !== AUTOMATION_PLUGIN_ID) return allowed;
-  for (const { key, value, provider } of deps.actionEntries()) {
-    if (actionSource(key) !== provider) continue;
+  const prefix = deps.servicePrefix(pluginId);
+  if (!prefix) return allowed;
+  for (const { key, value, provider } of deps.serviceEntries(prefix)) {
+    if (serviceSource(key, prefix) !== provider) continue;
     const manifest = deps.manifestEmits(provider);
     if (!manifest) continue; // provider unloaded → its types leave the allowlist
     const declared = new Set(manifest);

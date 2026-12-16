@@ -1,10 +1,13 @@
+/**
+ * Browse → Recommended: compact section (6 rows, Show all N), once-only rule, bulk install, marks.
+ * Rendered through `PackageBrowser` (the Browse host). Hooks that reach the server are mocked.
+ * See change: rework-addons-browse-tab (tests 8.11, 8.12; test-plan #E20, #E21).
+ * See change: fix-addons-browse-schema-drift (Install menu, neutral Show all; test-plan #1-#6).
+ */
 import type { EnrichedRecommendedExtension } from "@blackbelt-technology/pi-dashboard-shared/recommended-extensions.js";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import React from "react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { RecommendedExtensions } from "../packages/RecommendedExtensions.js";
-
-// ── Mocks ──────────────────────────────────────────────────────────
+import { PackageBrowser } from "../packages/PackageBrowser.js";
 
 interface MockedRecommendedResult {
   recommended: EnrichedRecommendedExtension[];
@@ -15,25 +18,43 @@ interface MockedRecommendedResult {
 
 const mockRecommended = vi.fn<() => MockedRecommendedResult>();
 const installSpy = vi.fn();
+const removeSpy = vi.fn();
 const statusForSpy = vi.fn<(source: string) => "idle" | "queued" | "running" | "success" | "error">();
+let searchPackages: any[] = [];
+let searchQuery = "";
 
 vi.mock("../../hooks/useRecommendedExtensions.js", () => ({
   useRecommendedExtensions: () => mockRecommended(),
 }));
-
 vi.mock("../../hooks/usePackageOperations.js", () => ({
   usePackageOperations: () => ({
     operation: { operationId: null, status: "idle", message: "", source: "" },
     install: installSpy,
-    remove: vi.fn(),
+    remove: removeSpy,
     update: vi.fn(),
+    cancel: vi.fn(),
     statusFor: (s: string) => statusForSpy(s),
     messageFor: () => "",
     queueDepth: 0,
     runningSource: null,
+    drainNotice: null,
     handleMessage: () => {},
     clearOperation: () => {},
   }),
+}));
+vi.mock("../../hooks/usePackageSearch.js", () => ({
+  usePackageSearch: () => ({
+    query: searchQuery,
+    setQuery: () => {},
+    typeFilter: null,
+    setTypeFilter: () => {},
+    packages: searchPackages,
+    isLoading: false,
+    error: null,
+  }),
+}));
+vi.mock("../../hooks/useInstalledPackages.js", () => ({
+  useInstalledPackages: () => ({ packages: [], refresh: vi.fn() }),
 }));
 
 function makeEntry(overrides: Partial<EnrichedRecommendedExtension>): EnrichedRecommendedExtension {
@@ -52,206 +73,259 @@ function makeEntry(overrides: Partial<EnrichedRecommendedExtension>): EnrichedRe
   } as EnrichedRecommendedExtension;
 }
 
+const many = (n: number) =>
+  Array.from({ length: n }, (_, i) =>
+    makeEntry({ id: `ext-${i}`, source: `npm:ext-${i}`, displayName: `ext-${i}`, status: i % 2 ? "optional" : "strongly-suggested" }),
+  );
+
+function show(recommended: EnrichedRecommendedExtension[], props: Record<string, unknown> = {}) {
+  mockRecommended.mockReturnValue({ recommended, isLoading: false, error: null, refresh: vi.fn() });
+  return render(<PackageBrowser scope="global" showInstalledSection={false} {...props} />);
+}
+const rows = () => document.querySelectorAll('[data-testid^="rec-row-"]');
+
 beforeEach(() => {
   installSpy.mockClear();
+  removeSpy.mockClear();
   statusForSpy.mockReset();
   statusForSpy.mockReturnValue("idle");
+  searchPackages = [];
+  searchQuery = "";
 });
+afterEach(() => cleanup());
 
-afterEach(() => {
-  cleanup();
-});
-
-describe("RecommendedExtensions \u2014 Install all missing button", () => {
-  it("disabled when nothing is missing", () => {
-    mockRecommended.mockReturnValue({
-      recommended: [
-        makeEntry({ id: "a", source: "src:a", activeInPi: true }),
-        makeEntry({ id: "b", source: "src:b", activeInPi: true }),
-      ],
-      isLoading: false,
-      error: null,
-      refresh: vi.fn(),
-    });
-
-    render(<RecommendedExtensions scope="global" />);
-    const btn = screen.getByTestId("rec-install-all-missing") as HTMLButtonElement;
-    expect(btn.disabled).toBe(true);
+// test-plan #E20
+describe("Recommended — compact (6 rows, Show all N)", () => {
+  it("0 listable entries → the all-installed line", () => {
+    show([makeEntry({ id: "a", source: "npm:a", activeInPi: true, installed: { scope: "global" } })], { hideGlobalInstalledRecommended: true });
+    expect(screen.getByTestId("rec-all-installed").textContent).toMatch(/all recommended add-ons are installed/i);
+    expect(rows()).toHaveLength(0);
+    expect(screen.queryByTestId("rec-show-all")).toBeNull();
   });
 
-  it("clicking enqueues every missing entry in manifest order with per-entry scope", () => {
-    mockRecommended.mockReturnValue({
-      recommended: [
-        makeEntry({ id: "a", source: "src:a", activeInPi: false, installed: { scope: "global" } as any }),
-        makeEntry({ id: "b", source: "src:b", activeInPi: true }),
-        makeEntry({ id: "c", source: "src:c", activeInPi: false, installed: { scope: null } as any }),
-      ],
-      isLoading: false,
-      error: null,
-      refresh: vi.fn(),
-    });
+  it.each([
+    [5, 5, null],
+    [6, 6, null],
+    [7, 6, "Show all 7"],
+    [39, 6, "Show all 39"],
+  ])("%i entries → %i rows%s", (count, shown, label) => {
+    show(many(count));
+    expect(rows()).toHaveLength(shown);
+    if (label) expect(screen.getByTestId("rec-show-all").textContent).toContain(label);
+    else expect(screen.queryByTestId("rec-show-all")).toBeNull();
+  });
 
-    render(<RecommendedExtensions scope="local" cwd="/tmp/proj" />);
-    const btn = screen.getByTestId("rec-install-all-missing");
-    fireEvent.click(btn);
+  it("Show all reveals every row", () => {
+    show(many(39));
+    fireEvent.click(screen.getByTestId("rec-show-all"));
+    expect(rows()).toHaveLength(39);
+  });
 
+  it("Show all is a neutral disclosure, not an accent link", () => {
+    show(many(7));
+    const btn = screen.getByTestId("rec-show-all");
+    expect(btn.className).toContain("text-[var(--text-primary)]");
+    expect(btn.className).not.toContain("--accent-text");
+    expect(btn.querySelector("svg")?.getAttribute("class") ?? "").toContain("text-[var(--text-secondary)]");
+  });
+});
+
+// fix-addons-browse-schema-drift: one [Install ▾] menu (suggested / all missing).
+const trigger = () => screen.getByRole("button", { name: "Install" });
+const openMenu = () => fireEvent.click(trigger());
+const item = (which: "suggested" | "all-missing") =>
+  screen.getByRole("menuitem", { name: which === "suggested" ? /^Install suggested/ : /^Install all missing/ });
+/** 5 strongly-suggested (3 inactive) + 10 inactive optional. */
+const mixed = (globalIdx?: number) => [
+  ...Array.from({ length: 5 }, (_, i) =>
+    makeEntry({ id: `s-${i}`, source: `npm:s-${i}`, displayName: `s-${i}`, status: "strongly-suggested", activeInPi: i >= 3, installed: { scope: i >= 3 ? "global" : null } as any }),
+  ),
+  ...Array.from({ length: 10 }, (_, i) =>
+    makeEntry({ id: `o-${i}`, source: `npm:o-${i}`, displayName: `o-${i}`, status: "optional", installed: { scope: i === globalIdx ? "global" : null } as any }),
+  ),
+];
+
+describe("Recommended — Install menu", () => {
+  it("#1 opens with Install suggested (3) and Install all missing (13)", () => {
+    show(mixed());
+    expect(trigger().getAttribute("aria-haspopup")).toBe("menu");
+    expect(trigger().getAttribute("aria-expanded")).toBe("false");
+    openMenu();
+    expect(trigger().getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("menu")).toBeTruthy();
+    expect(item("suggested").getAttribute("role")).toBe("menuitem");
+    expect(item("suggested").textContent).toMatch(/Install suggested\s*3/);
+    expect(item("all-missing").textContent).toMatch(/Install all missing\s*13/);
+  });
+
+  it("#2 queues 3, then 13 in manifest order; a global entry keeps scope global", () => {
+    show(mixed(4), { scope: "local", cwd: "/w" });
+    openMenu();
+    fireEvent.click(item("suggested"));
+    expect(installSpy.mock.calls.map((c) => c[0])).toEqual(["npm:s-0", "npm:s-1", "npm:s-2"]);
+    expect(screen.queryByRole("menu")).toBeNull();
+    installSpy.mockClear();
+    openMenu();
+    fireEvent.click(item("all-missing"));
+    expect(installSpy.mock.calls.map((c) => c[0])).toEqual([
+      "npm:s-0", "npm:s-1", "npm:s-2", ...Array.from({ length: 10 }, (_, i) => `npm:o-${i}`),
+    ]);
+    expect(installSpy.mock.calls.find((c) => c[0] === "npm:o-4")?.[1]).toBe("global");
+    expect(installSpy.mock.calls.find((c) => c[0] === "npm:o-3")?.[1]).toBeUndefined();
+  });
+
+  it("#3 Install all missing is reachable with the list collapsed", () => {
+    show(many(39));
+    expect(screen.getByTestId("rec-show-all").getAttribute("aria-expanded")).toBe("false");
+    openMenu();
+    expect(item("all-missing").textContent).toMatch(/Install all missing\s*39/);
+  });
+
+  it("#4a no menu button when every entry is active", () => {
+    show([makeEntry({ id: "a", source: "npm:a", activeInPi: true, installed: { scope: "global" } })]);
+    expect(screen.queryByTestId("rec-bulk-install")).toBeNull();
+  });
+
+  it("#4b menu button shown and no 'N suggested missing' text", () => {
+    show(mixed());
+    expect(trigger()).toBeTruthy();
+    expect(screen.getByTestId("rec-section").textContent).not.toMatch(/suggested missing/i);
+    expect(screen.queryByTestId("rec-install-suggested")).toBeNull();
+    expect(screen.queryByTestId("rec-install-all-missing")).toBeNull();
+  });
+
+  it("#5 Install suggested is aria-disabled with a reason line when all its entries are queued or running", () => {
+    statusForSpy.mockImplementation((s) => (s === "npm:s-0" ? "running" : s.startsWith("npm:s-") ? "queued" : "idle"));
+    show(mixed());
+    openMenu();
+    const sug = item("suggested");
+    expect(sug.getAttribute("aria-disabled")).toBe("true");
+    const reasonId = sug.getAttribute("aria-describedby");
+    expect(reasonId).toBeTruthy();
+    expect(document.getElementById(reasonId as string)?.textContent).toMatch(/already queued/i);
+    fireEvent.click(sug);
+    expect(installSpy).not.toHaveBeenCalled();
+    expect(item("all-missing").getAttribute("aria-disabled")).not.toBe("true");
+  });
+
+  it("Install suggested is aria-disabled ('None missing') when only optional entries are missing", () => {
+    show([makeEntry({ id: "o", source: "npm:o", status: "optional" })]);
+    openMenu();
+    const sug = item("suggested");
+    expect(sug.getAttribute("aria-disabled")).toBe("true");
+    expect(document.getElementById(sug.getAttribute("aria-describedby") as string)?.textContent).toMatch(/none missing/i);
+    expect(item("all-missing").textContent).toMatch(/Install all missing\s*1/);
+  });
+
+  it("opening focuses the first item; arrow keys move between items; selecting returns focus to the trigger", () => {
+    show(mixed());
+    openMenu();
+    expect(document.activeElement).toBe(item("suggested"));
+    fireEvent.keyDown(item("suggested"), { key: "ArrowDown" });
+    expect(document.activeElement).toBe(item("all-missing"));
+    fireEvent.keyDown(item("all-missing"), { key: "ArrowDown" });
+    expect(document.activeElement).toBe(item("suggested"));
+    fireEvent.keyDown(item("suggested"), { key: "ArrowUp" });
+    expect(document.activeElement).toBe(item("all-missing"));
+    fireEvent.click(item("all-missing"));
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(document.activeElement).toBe(trigger());
+  });
+
+  it("menu items carry the shared focus ring", () => {
+    show(mixed());
+    openMenu();
+    for (const w of ["suggested", "all-missing"] as const) expect(item(w).className).toContain("focus-ring");
+  });
+
+  it("#6 Esc closes and returns focus to the trigger; an outside press closes", () => {
+    show(mixed());
+    openMenu();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(document.activeElement).toBe(trigger());
+    openMenu();
+    expect(screen.getByRole("menu")).toBeTruthy();
+    fireEvent.mouseDown(document.body);
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+});
+
+describe("Recommended — install all missing", () => {
+  it("enqueues every missing entry in manifest order with per-entry scope", () => {
+    show([
+      makeEntry({ id: "a", source: "src:a", installed: { scope: "global" } as any }),
+      makeEntry({ id: "b", source: "src:b", activeInPi: true }),
+      makeEntry({ id: "c", source: "src:c", installed: { scope: null } as any }),
+    ]);
+    openMenu();
+    fireEvent.click(item("all-missing"));
     expect(installSpy).toHaveBeenCalledTimes(2);
-    // Manifest order: a then c. b skipped (already active).
-    expect(installSpy.mock.calls[0]).toEqual(["src:a", "global"]); // installed.scope wins
-    expect(installSpy.mock.calls[1]).toEqual(["src:c", undefined]); // null \u2192 fallback to current scope
+    expect(installSpy.mock.calls[0]).toEqual(["src:a", "global"]);
+    expect(installSpy.mock.calls[1]).toEqual(["src:c", undefined]);
   });
 
-  it("disables the bulk button while every missing entry is queued/running", () => {
-    statusForSpy.mockImplementation((s: string) => {
-      if (s === "src:a") return "running";
-      if (s === "src:c") return "queued";
-      return "idle";
-    });
-
-    mockRecommended.mockReturnValue({
-      recommended: [
-        makeEntry({ id: "a", source: "src:a", activeInPi: false }),
-        makeEntry({ id: "b", source: "src:b", activeInPi: true }),
-        makeEntry({ id: "c", source: "src:c", activeInPi: false }),
-      ],
-      isLoading: false,
-      error: null,
-      refresh: vi.fn(),
-    });
-
-    render(<RecommendedExtensions scope="global" />);
-    const btn = screen.getByTestId("rec-install-all-missing") as HTMLButtonElement;
-    expect(btn.disabled).toBe(true);
+  it("is disabled while every missing entry is queued or running", () => {
+    statusForSpy.mockImplementation((s) => (s === "src:a" ? "running" : s === "src:c" ? "queued" : "idle"));
+    show([
+      makeEntry({ id: "a", source: "src:a" }),
+      makeEntry({ id: "b", source: "src:b", activeInPi: true }),
+      makeEntry({ id: "c", source: "src:c" }),
+    ]);
+    openMenu();
+    expect(item("all-missing").getAttribute("aria-disabled")).toBe("true");
   });
 
-  it("shows a Queued pill on cards in queued state", () => {
-    statusForSpy.mockImplementation((s: string) => (s === "src:a" ? "queued" : "idle"));
-
-    mockRecommended.mockReturnValue({
-      recommended: [makeEntry({ id: "a", source: "src:a", activeInPi: false })],
-      isLoading: false,
-      error: null,
-      refresh: vi.fn(),
-    });
-
-    render(<RecommendedExtensions scope="global" />);
-    expect(screen.getByText("Queued")).toBeTruthy();
+  it("a queued entry reads Queued with a Cancel", () => {
+    statusForSpy.mockImplementation((s) => (s === "src:a" ? "queued" : "idle"));
+    show([makeEntry({ id: "a", source: "src:a" })]);
+    const row = screen.getByTestId("rec-row-a");
+    expect(within(row).getByText("Queued")).toBeTruthy();
+    expect(within(row).getByTestId("install-action-cancel")).toBeTruthy();
   });
 });
 
-describe("RecommendedExtensions — derived skills badges", () => {
-  it("renders a skill badge per skillsRegistered entry", () => {
-    mockRecommended.mockReturnValue({
-      recommended: [
-        makeEntry({
-          id: "docconv",
-          source: "npm:docconv",
-          skillsRegistered: ["document-converter"],
-        }),
-      ],
-      isLoading: false,
-      error: null,
-      refresh: vi.fn(),
-    });
-
-    render(<RecommendedExtensions scope="global" />);
-    const row = screen.getByTestId("recommended-skills-docconv");
-    expect(row.textContent).toContain("document-converter");
-  });
-
-  it("omits the skills row when the entry ships no skills", () => {
-    mockRecommended.mockReturnValue({
-      recommended: [makeEntry({ id: "noskill", source: "npm:noskill" })],
-      isLoading: false,
-      error: null,
-      refresh: vi.fn(),
-    });
-
-    render(<RecommendedExtensions scope="global" />);
+describe("Recommended — row content", () => {
+  it("renders a skill chip per skillsRegistered entry, none when empty", () => {
+    show([
+      makeEntry({ id: "docconv", source: "npm:docconv", skillsRegistered: ["document-converter"] }),
+      makeEntry({ id: "noskill", source: "npm:noskill" }),
+    ]);
+    expect(screen.getByTestId("recommended-skills-docconv").textContent).toContain("document-converter");
     expect(screen.queryByTestId("recommended-skills-noskill")).toBeNull();
   });
 });
 
-// See change: addons-hub-declutter (task 4.3; test-plan E9)
-describe("RecommendedExtensions \u2014 hideGlobalInstalled (recommended once)", () => {
-  const flows = () => makeEntry({ id: "pi-flows", source: "src:flows", displayName: "pi-flows", activeInPi: true, installed: { scope: "global" } });
-  const simplify = () =>
-    makeEntry({ id: "pi-simplify", source: "src:simplify", displayName: "pi-simplify", activeInPi: true, installed: { scope: "local" } });
-  const imageFit = () =>
-    makeEntry({ id: "pi-image-fit", source: "src:image-fit", displayName: "pi-image-fit", activeInPi: false, installed: { scope: null } });
+// test-plan #E21 — recommended appears once
+describe("Recommended — each add-on appears once (addons-hub)", () => {
+  const flows = () => makeEntry({ id: "pi-flows", source: "npm:pi-flows", displayName: "pi-flows", activeInPi: true, installed: { scope: "global" } });
+  const simplify = () => makeEntry({ id: "pi-simplify", source: "npm:pi-simplify", displayName: "pi-simplify", activeInPi: true, installed: { scope: "local" } });
+  const imageFit = () => makeEntry({ id: "pi-image-fit", source: "npm:pi-image-fit", displayName: "pi-image-fit", installed: { scope: null } });
 
-  function show(recommended: EnrichedRecommendedExtension[], hide = true) {
-    mockRecommended.mockReturnValue({ recommended, isLoading: false, error: null, refresh: vi.fn() });
-    render(<RecommendedExtensions scope="global" hideGlobalInstalled={hide} />);
-  }
-
-  it("E9: omits a globally installed entry, keeps a folder-only install and a missing one", () => {
-    show([flows(), simplify(), imageFit()]);
-    expect(screen.queryByText("pi-flows")).toBeNull();
-    const simplifyCard = screen.getByText("pi-simplify").closest("div.border") as HTMLElement;
-    expect(simplifyCard.textContent).toContain("Local");
-    const missing = screen.getByText("pi-image-fit").closest("div.border") as HTMLElement;
-    expect(missing.textContent).toContain("Install");
+  it("E21: omits a global active entry, keeps a folder-only install (with its scope) and a missing one", () => {
+    show([flows(), simplify(), imageFit()], { hideGlobalInstalledRecommended: true });
+    expect(screen.queryByTestId("rec-row-pi-flows")).toBeNull();
+    expect(within(screen.getByTestId("rec-row-pi-simplify")).getByText("Local")).toBeTruthy();
+    expect(screen.getByTestId("rec-install-pi-image-fit")).toBeTruthy();
   });
 
-  it("E9: shows every entry when hideGlobalInstalled is off (folder behaviour unchanged)", () => {
-    show([flows(), simplify(), imageFit()], false);
-    expect(screen.getByText("pi-flows")).toBeTruthy();
+  it("E21: a hub-off entry gets no row; an on-disk-inactive one keeps Activate; Install all missing skips the hub-off one", () => {
+    const off = makeEntry({ id: "hub-off", source: "npm:hub-off", displayName: "hub-off", installed: { scope: "global" } as any });
+    const inactive = makeEntry({ id: "inactive", source: "npm:inactive", displayName: "inactive", installed: { scope: "global" } as any });
+    show([off, inactive, imageFit()], { hideGlobalInstalledRecommended: true, hubOffSources: ["npm:hub-off"] });
+    expect(screen.queryByTestId("rec-row-hub-off")).toBeNull();
+    expect(screen.getByTestId("rec-activate-inactive").textContent).toMatch(/Activate/);
+    openMenu();
+    fireEvent.click(item("all-missing"));
+    expect(installSpy.mock.calls.map((c) => c[0])).toEqual(["npm:inactive", "npm:pi-image-fit"]);
   });
 
-  it("E9: all-installed state renders one line instead of an empty grid", () => {
-    show([flows(), makeEntry({ id: "x", source: "src:x", displayName: "x-ext", activeInPi: true, installed: { scope: "global" } })]);
-    expect(screen.getByTestId("rec-all-installed").textContent).toMatch(/all recommended add-ons are installed/i);
-    expect(screen.queryByText("pi-flows")).toBeNull();
-  });
-
-  it("keeps Install all missing counting entries hidden from the grid", () => {
-    // Globally on disk but not active in pi: still a card (it would otherwise vanish from the page).
-    const inactive = makeEntry({ id: "off", source: "src:off", displayName: "off-ext", activeInPi: false, installed: { scope: "global" } });
-    show([flows(), inactive]);
-    expect(screen.getByText("off-ext")).toBeTruthy();
-    expect((screen.getByTestId("rec-install-all-missing") as HTMLButtonElement).disabled).toBe(false);
-  });
-});
-
-// See change: addons-hub-feature-catalog (task 6.3; test-plan E26)
-describe("RecommendedExtensions \u2014 hub-off entries (Discover tab)", () => {
-  const entry = (id: string, extra: Partial<EnrichedRecommendedExtension>) =>
-    makeEntry({ id, source: `src:${id}`, displayName: id, ...extra });
-
-  it("E26: a feature turned off by the hub has no card; the other states keep theirs", () => {
-    mockRecommended.mockReturnValue({
-      recommended: [
-        entry("pi-flows", { activeInPi: false, installed: { scope: "global" } as any }), // off by the hub
-        entry("global-inactive", { activeInPi: false, installed: { scope: "global" } as any }), // inactive for another reason
-        entry("pi-simplify", { activeInPi: true, installed: { scope: "local" } as any }), // folder only
-        entry("pi-image-fit", { activeInPi: false, installed: { scope: null } as any }), // not installed
-        entry("active-global", { activeInPi: true, installed: { scope: "global" } as any }),
-      ],
-      isLoading: false,
-      error: null,
-      refresh: vi.fn(),
-    });
-    render(<RecommendedExtensions scope="global" hideGlobalInstalled hubOffSources={["src:pi-flows"]} />);
-    expect(screen.queryByText("pi-flows")).toBeNull();
-    expect(screen.queryByText("active-global")).toBeNull();
-    expect((screen.getByText("global-inactive").closest("div.border") as HTMLElement).textContent).toMatch(/Activate/);
-    expect((screen.getByText("pi-simplify").closest("div.border") as HTMLElement).textContent).toContain("Local");
-    expect((screen.getByText("pi-image-fit").closest("div.border") as HTMLElement).textContent).toContain("Install");
-  });
-
-  it("Install all missing never re-installs a hub-off entry", () => {
-    mockRecommended.mockReturnValue({
-      recommended: [
-        entry("pi-flows", { activeInPi: false, installed: { scope: "global" } as any }),
-        entry("pi-image-fit", { activeInPi: false, installed: { scope: null } as any }),
-      ],
-      isLoading: false,
-      error: null,
-      refresh: vi.fn(),
-    });
-    render(<RecommendedExtensions scope="global" hideGlobalInstalled hubOffSources={["src:pi-flows"]} />);
-    fireEvent.click(screen.getByTestId("rec-install-all-missing"));
-    expect(installSpy.mock.calls.map((c) => c[0])).toEqual(["src:pi-image-fit"]);
+  it("E21: searching `flows` shows pi-flows with its Installed mark", () => {
+    searchQuery = "flows";
+    show([flows(), simplify()], { hideGlobalInstalledRecommended: true });
+    const row = screen.getByTestId("rec-row-pi-flows");
+    expect(row.getAttribute("data-state")).toBe("done");
+    expect(within(row).getByText("Installed")).toBeTruthy();
+    expect(screen.queryByTestId("rec-row-pi-simplify")).toBeNull();
   });
 });

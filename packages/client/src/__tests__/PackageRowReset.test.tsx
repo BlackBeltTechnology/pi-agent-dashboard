@@ -12,7 +12,7 @@
  * See change: reset-override-to-npm, addons-hub-declutter (test-plan E14, E15).
  */
 
-import { cleanup, fireEvent, render, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PackageRow } from "../components/packages/PackageRow.js";
 
@@ -89,18 +89,14 @@ describe("PackageRow reset-to-published", () => {
 		expect(queryByTestId("row-reset-confirm")).toBeNull();
 	});
 
-	it("E15: the menu item is disabled with the locked reason while another operation runs", () => {
+	it("E15: the menu item stays enabled while another operation runs (reset queues on the server)", () => {
 		const onResetToNpm = vi.fn();
-		const { getByTestId, queryByTestId } = render(
-			<PackageRow {...OVERRIDE} locked lockedReason="Unavailable while busy" onResetToNpm={onResetToNpm} />,
-		);
+		const { getByTestId } = render(<PackageRow {...OVERRIDE} onResetToNpm={onResetToNpm} />);
 		fireEvent.click(getByTestId("row-menu"));
 		const item = getByTestId("row-reset-to-published") as HTMLButtonElement;
-		expect(item.disabled).toBe(true);
-		expect(item.getAttribute("title")).toBe("Unavailable while busy");
+		expect(item.disabled).toBe(false);
 		fireEvent.click(item);
-		expect(queryByTestId("row-reset-confirm")).toBeNull();
-		expect(onResetToNpm).not.toHaveBeenCalled();
+		expect(getByTestId("row-reset-confirm")).toBeTruthy();
 	});
 
 	it("a row without publishedVariantSource renders one source line, no description and no reset", () => {

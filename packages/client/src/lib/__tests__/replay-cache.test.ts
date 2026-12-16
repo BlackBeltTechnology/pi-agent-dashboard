@@ -1,6 +1,6 @@
 import type { DashboardEvent } from "@blackbelt-technology/pi-dashboard-shared/types.js";
-import { IDBFactory } from "fake-indexeddb";
-import { beforeEach, describe, expect, it } from "vitest";
+import { IDBFactory, IDBObjectStore } from "fake-indexeddb";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   type CachedEvent,
   createReplayCache,
@@ -283,5 +283,42 @@ describe("deriveServerKey", () => {
   it("keeps distinct servers on distinct keys", () => {
     expect(deriveServerKey("ws://a:8000/ws")).not.toBe(deriveServerKey("ws://b:8000/ws"));
     expect(deriveServerKey("ws://a:8000/ws")).not.toBe(deriveServerKey("ws://a:9000/ws"));
+  });
+});
+
+/**
+ * Eviction without loading every payload (change: bound-client-session-memory,
+ * design D3; test-plan P1, P2): `count()` first, then a cursor walk only when
+ * over the limit — never `getAll()`.
+ */
+describe("replay-cache eviction loads entries one at a time", () => {
+  let factory: IDBFactory;
+  beforeEach(() => {
+    factory = new IDBFactory();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("P1: a put under the limit calls getAll 0 times", async () => {
+    const cache = createReplayCache({ factory, maxEntries: 50 });
+    for (let i = 0; i < 9; i++) await cache.put(`s${i}`, { maxSeq: 1, payload: [evt(1)] }, "k");
+    const getAll = vi.spyOn(IDBObjectStore.prototype, "getAll");
+    await cache.put("s9", { maxSeq: 1, payload: [evt(1)] }, "k");
+    expect(getAll).not.toHaveBeenCalled();
+    expect(await cache.get("s9", "k")).not.toBeNull();
+  });
+
+  it("P2: over the limit evicts the oldest by lastAccess without getAll", async () => {
+    const cache = createReplayCache({ factory, maxEntries: 50 });
+    for (let i = 0; i < 51; i++) await cache.put(`s${i}`, { maxSeq: 1, payload: [evt(1)] }, "k");
+    // 51 puts with maxEntries 50 already evicted s0; one more evicts s1.
+    const getAll = vi.spyOn(IDBObjectStore.prototype, "getAll");
+    await cache.put("s51", { maxSeq: 1, payload: [evt(1)] }, "k");
+    expect(getAll).not.toHaveBeenCalled();
+    getAll.mockRestore();
+    expect(await cache.get("s0", "k")).toBeNull();
+    expect(await cache.get("s1", "k")).toBeNull();
+    for (let i = 2; i <= 51; i++) expect(await cache.get(`s${i}`, "k")).not.toBeNull();
   });
 });

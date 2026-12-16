@@ -32,10 +32,10 @@ import {
   useSessionInteractiveRequests,
   useT,
 } from "@blackbelt-technology/dashboard-plugin-runtime";
-import type { BrowserRelayFrameMessage } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
 import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import type React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { BrowserRelayFrameMessage } from "../protocol.js";
 import { getBrowserHost } from "./browser-host.js";
 import { useOperatorHostId } from "./operator-host-store.js";
 import { findRelayTab, useRelayStatus } from "./relay-store.js";

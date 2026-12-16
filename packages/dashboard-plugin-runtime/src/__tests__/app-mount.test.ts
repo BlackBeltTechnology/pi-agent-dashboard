@@ -517,7 +517,7 @@ describe("plugin assets route (#E83, #X8, #X9)", () => {
       JSON.stringify({
         name: "badlayout",
         version: "1.0.0",
-        "pi-dashboard-plugin": { id: "badlayout", displayName: "b", claims: [], client: "./src/c.tsx", clientBundle: "./dist/client.js", server: "./dist/server.js", hostApi: "^2.0.0" },
+        "pi-dashboard-plugin": { id: "badlayout", displayName: "b", claims: [], client: "./src/c.tsx", clientBundle: "./dist/client.js", server: "./dist/server.js", hostApi: "^3.0.0" },
       }),
     );
     fs.writeFileSync(path.join(dir, "dist", "client.js"), "export default 1;\n");

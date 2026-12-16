@@ -4,7 +4,7 @@
 
 This is a **design-only companion change**: no `proposal.md`, no specs, no tasks. It records how `add-ticket-handling-tool` (`ticket_handling` / `ticket_search`, package `packages/ticket-cycle-extension`) would have to change if the team runs the two-way sync design instead of a hub with a Jira import only. The original change is **not modified**; read it next to this file.
 
-Scenario in one paragraph: `tickets/` in git stays the hub and system of record (S1: ticket-common format, `tix`, kb search, boardUI). A sync tool (`ticket-handler-cli-two-way-sync`) connects it hub-and-spoke to GitHub Issues (push and pull) and to Jira JNG (pull only until the freeze, S2). Hub keys follow GitHub numbers (S3), the hub workflow gains the GitHub statuses (S4), comments can be deleted through a tombstone event (S5), config carries no sync key (S6), versions are handled by `requires` + `features` classes (S7), the sync runs in CI as a bot identity and writes standing-exempt `src: github|jira` events (S8, S10), attachments stay on Gitea (S9).
+Scenario in one paragraph: `tickets/` in git stays the hub and system of record (S1: ticket-common format, `tix`, kb search, boardUI). A sync tool (`ticket-handler-cli-two-way-sync`) connects it hub-and-spoke to GitHub Issues (push and pull) and to Jira JNG (pull only until the freeze, S2). Hub keys follow GitHub numbers (S3), the hub workflow gains the GitHub statuses (S4), comments can be deleted through a tombstone event (S5), config carries no sync key (S6), versions are handled by `requires` + `features` classes (S7), users pull and push with `tix pull` / `tix push` (no CI runner); pulled changes arrive as standing-exempt `src: github|jira` events merged like a branch (S8, S10), attachments stay on Gitea (S9).
 
 `ticket_search` is a **read-only consumer of files**. Sync is a separate writer, so most of the tool is unaffected (round 2: 13 of 18 rows KEEP). The changes are about what the reader meets: text written by the sync identity, new states, deleted comments, config written by newer tools, and the removal of the one-off "newer config, no search" rule.
 
@@ -19,7 +19,7 @@ Siblings: format rules → `add-ticket-common-format-two-way-sync`; the sync too
 - Handle new statuses (S4) and deleted comments (S5) in filters, weights, fixtures and index freshness.
 
 **Non-Goals**
-- Any sync behaviour, any GitHub/Jira call, any write from the tool (the tool never writes; never invokes `tix sync`).
+- Any sync behaviour, any GitHub/Jira call, any write from the tool (the tool never writes; never invokes `tix pull` or `tix push`).
 - A new kb or kb-extension change; searching GitHub directly (round-1 path A).
 - Per-repo tool versions or a wrapper that re-executes another version (D1 of S7 is for `tix`; the extension can only warn).
 - `tix show` / board detail changes (board companion).
@@ -27,7 +27,7 @@ Siblings: format rules → `add-ticket-common-format-two-way-sync`; the sync too
 ## Decisions
 
 ### D1 — No sync data in tickets, no sync config in `config.yaml` (S3, S6)
-The ticket↔issue id is derived from the key (`JNG-N` ↔ `#N`), sync settings live outside `tickets/` (CI env, flags, git remote), logins are `people:` aliases. Therefore:
+The ticket↔issue id is derived from the key (`JNG-N` ↔ `#N`), sync settings live outside `tickets/` (snapshot ref trailer, env, flags, git remote), logins are `people:` aliases. Therefore:
 - Round 2 #7 (EXTEND "sync state file inside a ticket folder must be excluded from kb") **disappears**: no per-ticket sync file exists. "Ticket folders only" stays as written; its fixed file set `ticket.md`, `comments.md`, `relations.md`, `attachments.md` (D5 step 4) is unchanged. A sync file added to a folder later would be dropped by the existing "anything else is dropped" rule.
 - Round 2 #11 CONFLICT (closed `config@1` + `sync:` key) **disappears**: `config@1` has no sync section. `ticket_search` needs no sync-aware schema code.
 - The tool has no way to know the last sync time (state is outside `tickets/`). It does not report one (see D9).
@@ -57,7 +57,7 @@ Rules:
 - The notice is also `details.notice`; for `compat`/`ro` it precedes the hits. Hits are never altered by the verdict.
 - The hint against `kb_search` is deliberate: a non-error result invites the agent to fall back to kb, which would return raw files of tickets the tool cannot interpret (a `provisional-keys` folder, a `comment-tombstones` file). Only `incompat` carries it, because that is where raw files mislead.
 - The probe runs **before** the kb gate check (D4 of the original), so an outdated tool never opens the db or schedules freshness work in a tree it cannot interpret.
-- The CI validator and sync pin `requires.ticket-cycle` exactly (S7 D1), so this path is for developers' pi installs, not for CI. The dashboard cannot swap versions; the extension can only warn (open question 2 of Round 5).
+- The CI validator pins `requires.ticket-cycle` exactly and `tix pull`/`tix push` refuse to run outdated (S7 D1), so this path is for developers' pi installs, not for CI. The dashboard cannot swap versions; the extension can only warn (open question 2 of Round 5).
 
 ### D4 — Unreadable tickets are left out, not fatal (new requirement, S7 D4 last row, D3 of S7)
 Lazy upgrade (S7 D3) means a tree can hold a few tickets in a newer schema or using a feature the tool does not know, while most stay `@1`. The folder-state reader (D5 step 1) may therefore fail for single tickets.
@@ -65,7 +65,7 @@ Lazy upgrade (S7 D3) means a tree can hold a few tickets in a newer schema or us
 - The count is reported: line `N ticket(s) left out: tools outdated (update to >=X)` and `details.omittedTickets: [{key, reason}]` (capped at 20 keys, then a count).
 - Dropped tickets are removed **after** the kb pool is formed, so the truncation bound (D5 step 6) is unchanged: it argues about raw pool rows, and dropping only reduces results.
 - A ticket with an unknown `compat` key is read normally and kept.
-- Provisional keys (variant B, S3, feature `provisional-keys`, class `incompat`): once the tree declares the feature, D3 stops the search for outdated tools. An up-to-date tool lists provisional keys like others; the key may be renamed to `JNG-<N>` after the next sync. A hit returned for a provisional key is therefore short-lived: the result marks it (`details.provisional: true` per hit) when the core's key helper says so. Variant A (mint online) has no such state.
+- Provisional keys (variant B, S3, feature `provisional-keys`, class `incompat`): once the tree declares the feature, D3 stops the search for outdated tools. An up-to-date tool lists provisional keys like others; the key may be renamed to `JNG-<N>` after the next `tix push` and pull merge. A hit returned for a provisional key is therefore short-lived: the result marks it (`details.provisional: true` per hit) when the core's key helper says so. Variant A (mint online) has no such state.
 
 ### D5 — Untrusted ticket text: all of it, uniformly (extend of T-"Untrusted ticket text", S8, S10, J5, G15, G17)
 Facts that raise exposure: sync now writes remote text into files. GitHub comment and body text comes from any repo writer (G15); pulled JNG text comes from a **publicly readable, externally commentable** project (J5) until the freeze; both arrive as hub events with `src: github|jira` by the sync identity (S10); later remote **edits and deletions** also arrive (S5), so text can change after review.
@@ -84,8 +84,8 @@ Facts that raise exposure: sync now writes remote text into files. GitHub commen
 - `status_category` becomes the stable cross-remote filter (GitHub open/closed ≈ `todo`+`in-progress` / `done`).
 
 ### D7 — Index freshness under sync (S8)
-- Sync writes files in CI on develop; they reach `ticket_search` through git like any commit, and kb's walk sees them like `tix` writes (round 2 #6 KEEP). A large pull (first import ≈ 6.3k tickets; a bulk edit) may exceed the freshness budget: the existing stale line handles it. No sync-awareness is added.
-- The hub lags the remotes by the CI interval and push latency. The tool answers about the **hub**; its guideline says so (D9) instead of reporting a sync time (D1).
+- Pulled changes are merged by `tix pull` in a user's clone and reach other clones through git like any commit; in the pulling clone they are ordinary `tix` writes; and kb's walk sees them like `tix` writes (round 2 #6 KEEP). A large pull (first import ≈ 6.3k tickets; a bulk edit) may exceed the freshness budget: the existing stale line handles it. No sync-awareness is added.
+- The hub lags the remotes until someone runs `tix pull` and the merge reaches the branch being searched (`tix` warns when the snapshot is older than 24 h). The tool answers about the **hub**; its guideline says so (D9) instead of reporting a sync time (D1).
 - Renames after push (variant B) appear to kb as delete + add; no special handling.
 
 ### D8 — Tests and fixtures (extends D9 of the original)
@@ -97,7 +97,7 @@ Facts that raise exposure: sync now writes remote text into files. GitHub commen
 - Corpus scale: the synthetic ≥ 500-ticket truncation test remains; no sync fixtures (the sync is not under test here).
 
 ### D9 — Doctrine addition (S1)
-The guideline and prompt snippet add one clause: "tickets are the hub copy; remote (GitHub/Jira) changes appear after the next sync". No sync time is shown (D1). The guide template row stays owned by `add-ticket-common-format`.
+The guideline and prompt snippet add one clause: "tickets are the hub copy; remote (GitHub/Jira) changes appear after the next `tix pull` is merged". No sync time is shown (D1). The guide template row stays owned by `add-ticket-common-format`.
 
 ## Requirement changes to `add-ticket-handling-tool`
 
@@ -109,7 +109,7 @@ Spec `ticket-handling-tool`.
 | ticket-handling-tool | Untrusted ticket text | Extend | Footer names GitHub/Jira origins; titles/snippets/fields sanitised (control/ANSI/bidi, single-line, cap); no per-origin trust levels; injection scenarios for synced text. Round-2 #14. |
 | ticket-handling-tool | Filter values are validated | Extend | Warning for retired/renamed state values names the rename target (S4); new states come from config. |
 | ticket-handling-tool | Closed tickets findable by title | Extend | Closed set includes `not-planned` and `duplicate`; fixture and acceptance test cover them (S4). |
-| ticket-handling-tool | Doctrine | Extend | Guideline/snippet say the tool answers from the hub copy; remote changes appear after the next sync (D9). |
+| ticket-handling-tool | Doctrine | Extend | Guideline/snippet say the tool answers from the hub copy; remote changes appear after the next `tix pull` is merged (D9). |
 | ticket-handling-tool | Unreadable tickets are left out | New | Tickets whose state cannot be read for version/feature reasons are omitted with a counted notice, per D4; other tickets returned. Provisional-key hits marked (variant B). |
 | ticket-handling-tool | Deleted comments are not returned | New | A tombstoned comment's text SHALL NOT be returned once the index is fresh; the tool relies on the derived `comments.md` omitting it (S5; format companion). |
 
@@ -141,7 +141,7 @@ What the hub holds and the tool searches, but GitHub/Jira cannot round-trip (the
 - **GitHub (push target):** `tested`, `blocked` (pushed as Done/In progress plus label or retired), `rank` (hub-only, G6), `resolution` details beyond the 3 close reasons, relation kinds beyond sub-issue/dependency/duplicate (G1, G2), comment edit history (G14), `changes` paths (G10 only links PRs), `referenced_modules`/`components` unless mapped to labels or fields (G4, G17), attachments (Gitea links only, no inline render, G11, S9). Search results can therefore name states and fields that a GitHub user does not see.
 - **Jira (pull only):** ADF → markdown is lossy (tables, panels, mentions, media, J8); `ticket_search` indexes the converted text, so a phrase inside a panel or smart link may not be findable. The Jira data is final after the freeze.
 - **Search scope:** remote-side-only data not pulled (GitHub project board columns, issue fields not mapped, reactions) is invisible to the tool.
-- **Lag:** until the next CI sync, a remote closure/comment is absent (D7). Remote deletions arrive as tombstones (S5) or, for deleted issues, as policy-dependent folder removal (G13; sync companion).
+- **Lag:** until the next `tix pull` is merged, a remote closure/comment is absent (D7). Remote deletions arrive as tombstones (S5) or, for deleted issues, as policy-dependent folder removal (G13; sync companion).
 
 ## Risks / Trade-offs
 

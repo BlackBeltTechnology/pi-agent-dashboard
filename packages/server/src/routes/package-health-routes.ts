@@ -22,9 +22,9 @@ import type {
 import { atomicWriteJson } from "@blackbelt-technology/pi-dashboard-shared/runtime-overlay/state.js";
 import type { ApiResponse } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import type { FastifyInstance } from "fastify";
+import { holdRequestSignal } from "../access/hold-request.js";
 import { scanPackageHealth } from "../package/package-health-scanner.js";
 import type { PackageManagerWrapper } from "../package/package-manager-wrapper.js";
-import { PackageOperationBusyError } from "../package/package-manager-wrapper.js";
 
 /** Verbatim source of a `packages[]` entry (string, or object `.source`). */
 function entrySource(entry: unknown): string | null {
@@ -78,21 +78,23 @@ export function registerPackageHealthRoutes(
       reply.code(400);
       return { success: false, error: "drop must be an array of source strings" } satisfies ApiResponse;
     }
+    const hold = holdRequestSignal(request, reply);
     try {
-      const data = await packageManagerWrapper.runExclusive(async () => cleanupSettings(settingsPath, drop, now()));
+      const data = await packageManagerWrapper.runExclusive(async () => cleanupSettings(settingsPath, drop, now()), {
+        label: "cleanup",
+        signal: hold.signal,
+      });
       if (data.dropped.length > 0) packageManagerWrapper.invalidateAllPackageManagers();
       return { success: true, data } satisfies ApiResponse<PackageCleanupResponse>;
     } catch (err) {
-      if (err instanceof PackageOperationBusyError) {
-        reply.code(409);
-        return { success: false, error: err.message } satisfies ApiResponse;
-      }
       if (err instanceof CleanupInputError) {
         reply.code(400);
         return { success: false, error: err.message, unknown: err.unknown };
       }
       reply.code(500);
       return { success: false, error: errorMessage(err) } satisfies ApiResponse;
+    } finally {
+      hold.release();
     }
   });
 }

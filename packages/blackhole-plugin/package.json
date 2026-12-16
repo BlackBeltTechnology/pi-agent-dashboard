@@ -83,7 +83,34 @@
       "piExtensions": [
         "pi-blackhole"
       ]
-    }
+    },
+    "routeTiers": [
+      {
+        "method": "POST",
+        "path": "/api/plugins/blackhole/bindings/reattach",
+        "tier": "operate"
+      },
+      {
+        "method": "GET",
+        "path": "/api/plugins/blackhole/config",
+        "tier": "operate"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/plugins/blackhole/config",
+        "tier": "operate"
+      },
+      {
+        "method": "GET",
+        "path": "/api/plugins/blackhole/session/:id",
+        "tier": "observe"
+      },
+      {
+        "method": "GET",
+        "path": "/api/plugins/blackhole/status",
+        "tier": "observe"
+      }
+    ]
   },
   "peerDependencies": {
     "fastify": "^5.0.0",

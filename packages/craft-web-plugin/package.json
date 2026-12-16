@@ -333,6 +333,28 @@
         "module": "./src/client/CraftWebSettings.tsx",
         "tab": "general"
       }
+    ],
+    "routeTiers": [
+      {
+        "method": "POST",
+        "path": "/api/plugins/craft-web/csp-report",
+        "tier": "control"
+      },
+      {
+        "method": "POST",
+        "path": "/api/plugins/craft-web/prepare/:app",
+        "tier": "control"
+      },
+      {
+        "method": "GET",
+        "path": "/api/plugins/craft-web/status",
+        "tier": "observe"
+      },
+      {
+        "method": "POST",
+        "path": "/api/plugins/craft-web/telemetry",
+        "tier": "control"
+      }
     ]
   },
   "peerDependencies": {

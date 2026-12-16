@@ -431,7 +431,7 @@ export function forCustomType(claims: ClaimEntry[], customType: string): ClaimEn
 }
 
 /**
- * Filter `automation-action-editor` claims by the automation action id.
+ * Filter `plugin:automation:action-editor` claims by the automation action id.
  * A claim targets an action id via `config.actionId` (the generic config
  * escape hatch — there is no first-class field for it).
  * See change: wire-flow-inputs-in-automation.

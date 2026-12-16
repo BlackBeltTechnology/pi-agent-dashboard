@@ -25,7 +25,7 @@ import { describe, it, expect } from "vitest";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as url from "node:url";
-import { SLOT_DEFINITIONS } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/slot-types.js";
+import { isPluginSlotId, SLOT_DEFINITIONS } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/slot-types.js";
 import { PLUGIN_REGISTRY } from "../generated/plugin-registry.js";
 
 const __dirname = path.dirname(url.fileURLToPath(import.meta.url));
@@ -71,7 +71,7 @@ describe("plugin-registry-populated", () => {
     for (const entry of PLUGIN_REGISTRY) {
       for (const claim of entry.claims) {
         expect(
-          KNOWN_SLOTS.has(claim.slot),
+          KNOWN_SLOTS.has(claim.slot) || isPluginSlotId(claim.slot),
           `plugin ${entry.manifest.id} claims unknown slot "${claim.slot}"`,
         ).toBe(true);
       }

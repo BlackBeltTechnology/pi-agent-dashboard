@@ -5,8 +5,8 @@
  * store; never subscribes to frames. See change: add-browser-editor-pane-tab.
  */
 import { useT } from "@blackbelt-technology/dashboard-plugin-runtime";
-import type { BrowserRelayTabState } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
 import type React from "react";
+import type { BrowserRelayTabState } from "../protocol.js";
 import { findRelayTab, useRelayStatus } from "./relay-store.js";
 import { parseBrowserTabPath } from "./tab-path.js";
 

@@ -53,7 +53,8 @@ export type PiCandidateKey =
 	| "current";
 
 export interface PiCandidate {
-	key: PiCandidateKey;
+	/** A derived/dynamic location key, or `added:<id>` for a user-added install. */
+	key: PiCandidateKey | `added:${string}`;
 	label: string;
 	/** Package directory, or null when this location holds no pi. */
 	pkgDir: string | null;
@@ -72,6 +73,12 @@ export interface PiCandidate {
 	floorUnknown: boolean;
 	/** True for the synthesised `current` row — displayed, never a pin target. */
 	readOnly?: boolean;
+	/** Registry id of a user-added install. See change: pi-runtime-install-registry. */
+	addedId?: string;
+	/** Path the user added, kept for display when the install is missing. */
+	addedPath?: string;
+	/** True when a user-added install is no longer on disk (not selectable). */
+	missing?: boolean;
 }
 
 export interface EnumerateDeps {

@@ -21,6 +21,13 @@ export {
 	samePackageDir,
 } from "./candidates.js";
 export {
+	type DerivePiInstallDeps,
+	type DerivePiInstallResult,
+	derivePiInstall,
+	expandHome,
+	NO_PI_FOUND,
+} from "./derive.js";
+export {
 	enumeratePiInstalls,
 	PI_COMPATIBILITY_FALLBACK,
 	type PiCompatibilityRange,
@@ -35,6 +42,7 @@ export {
 	isPiOverrideTool,
 	PI_OVERRIDE_TOOLS,
 	type PiOverrideCheck,
+	type PiOverrideLane,
 	type PiOverrideValidation,
 	validatePiOverridePath,
 } from "./validate.js";

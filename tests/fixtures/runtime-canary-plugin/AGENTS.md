@@ -5,7 +5,7 @@ Runtime-delivery canary: prebuilt-ESM dashboard plugin (`fixture: true`) loaded 
 | File | Purpose |
 |------|---------|
 | `.gitignore` | Ignores `dist/`, `node_modules/` (preset cache dir lives in `node_modules/.cache`). |
-| `package.json` | Manifest id `runtime-canary`: `hostApi ^1.0.0`, `clientBundle ./dist/client/index.js`, `clientStyles ./dist/client/client.css`, `i18nCatalog catalog`, server `./src/server/index.ts` (outside the asset root), `keywords:["pi-dashboard-plugin"]`. Claims: `settings-section` + `shouldRender`, lazy `settings-section` (`module ./dist/client/lazy-panel.js`), `shell-overlay-route` `/s6/*?` depth 1 content (`module ./dist/client/s6-route.js`), `sidebar-folder-section`. |
+| `package.json` | Manifest id `runtime-canary`: `hostApi ^3.0.0`, `clientBundle ./dist/client/index.js`, `clientStyles ./dist/client/client.css`, `i18nCatalog catalog`, server `./src/server/index.ts` (outside the asset root), `keywords:["pi-dashboard-plugin"]`. Claims: `settings-section` + `shouldRender`, lazy `settings-section` (`module ./dist/client/lazy-panel.js`), `shell-overlay-route` `/s6/*?` depth 1 content (`module ./dist/client/s6-route.js`), `sidebar-folder-section`. |
 | `src/client/canary-app.tsx` | app-kit app (`defineDashboardApp`, wouter `/sub` route, renders `host.mode`). Only reached via `S6Route`. |
 | `src/client/i18n.ts` | `catalog` (zh-CN, hu; unprefixed keys). |
 | `src/client/index.tsx` | Entry module: `canaryShouldRender`, `CanarySettings`, `CanaryFolderEntry` (`useFolderMenuItem` → opens `/s6`), re-exports `catalog`. |

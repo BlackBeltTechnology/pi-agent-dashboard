@@ -1,7 +1,7 @@
 /**
  * Input-wiring editor for the `flows.run` automation action.
  *
- * Claimed into the automation-plugin's `automation-action-editor` slot
+ * Claimed into the automation-plugin's `plugin:automation:action-editor` slot
  * (keyed by `config.actionId: "flows.run"`). The inline automation editor
  * renders it additively below the generic flow + task form.
  *

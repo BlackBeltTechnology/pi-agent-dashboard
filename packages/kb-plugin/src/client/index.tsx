@@ -8,3 +8,4 @@
 export { catalog } from "../i18n.js";
 export { FolderKbSection } from "./FolderKbSection.js";
 export { KbPageBadge } from "./KbPageBadge.js";
+export { kbSearchSummary } from "./kbSearchSummary.js";

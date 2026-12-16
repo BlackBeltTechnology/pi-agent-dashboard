@@ -1,7 +1,8 @@
 /**
  * Thin adapter around pi's DefaultPackageManager.
- * Serializes operations (one at a time), forwards progress events,
- * and triggers session reload on success.
+ * Serializes operations through a FIFO `PackageJobQueue` (one at a time,
+ * package jobs + exclusive jobs), forwards progress events, and fires ONE
+ * session reload per drained queue (see change: rework-addons-browse-tab).
  *
  * Pi module resolution is delegated to the shared `ToolRegistry`
  * (`resolveModule("pi-coding-agent")`). All strategy chains, caching,
@@ -271,6 +272,73 @@ export interface OperationResult {
   };
   /** On failure: full resolution trail if pi couldn't be loaded. */
   diagnostics?: Resolution;
+  /** Machine-readable failure code (e.g. `already_at_destination`). */
+  code?: string;
+  /** Set when a queued package job was cancelled before it ran. */
+  cancelled?: boolean;
+}
+
+/** Returned by `run` / `move` / `reset`: the job id and its place in the queue. */
+export interface EnqueueResult {
+  operationId: string;
+  /** Jobs ahead of this one (running job included). 0 = starts at once. */
+  position: number;
+  /** Set when an identical queued/running job already existed (its id is returned). */
+  deduped?: true;
+}
+
+export interface QueueJobInfo {
+  id: string;
+  kind: "package" | "exclusive";
+  action?: PackageAction;
+  source?: string;
+  label: string;
+  position: number;
+}
+
+export interface QueueState {
+  running: QueueJobInfo | null;
+  queued: QueueJobInfo[];
+}
+
+export type CancelResult = { ok: true } | { ok: false; code: "running" | "not_cancellable" | "not_found" };
+
+export interface ReloadSummary {
+  reloaded: number;
+  deferred: number;
+  failed: number;
+}
+
+export interface ExclusiveOptions {
+  label?: string;
+  /** e.g. `pi-core:<name>` — shown in the queue mirror. */
+  source?: string;
+  /** Jobs with the same key join the queued/running one instead of running twice. */
+  key?: string;
+  /** Aborting while the job is still queued drops this caller. */
+  signal?: AbortSignal;
+}
+
+interface Waiter {
+  resolve: (v: any) => void;
+  reject: (e: unknown) => void;
+  signal?: AbortSignal;
+  onAbort?: () => void;
+}
+
+interface QueueJob {
+  id: string;
+  kind: "package" | "exclusive";
+  action?: PackageAction;
+  source?: string;
+  label: string;
+  dedupeKey?: string;
+  key?: string;
+  /** Package jobs resolve to success; exclusive jobs to fn's value. */
+  exec: () => Promise<any>;
+  /** Package jobs: the result emitted when cancelled while queued. */
+  cancelResult?: OperationResult;
+  waiters: Waiter[];
 }
 
 export type ProgressListener = (operationId: string, event: ProgressEvent, moveId?: string) => void;
@@ -279,13 +347,21 @@ export type CompleteListener = (result: OperationResult) => void;
 const AGENT_DIR = path.join(os.homedir(), ".pi", "agent");
 
 export class PackageManagerWrapper {
-  private busy = false;
+  /** FIFO queue: one job runs at a time; package and exclusive jobs share it. */
+  private running: QueueJob | null = null;
+  private readonly jobs: QueueJob[] = [];
+  /** Set by a successful package job; consumed by the drain reload. */
+  private reloadPending = false;
+  /** Sessions respawned by a pi-core swap since the last successful package job. */
+  private readonly respawnedBySwap = new Set<string>();
   private onProgress: ProgressListener | undefined;
   private onComplete: CompleteListener | undefined;
-  /** Called after successful operation; returns number of sessions reloaded. */
-  private reloadSessions: (() => Promise<number>) | undefined;
+  private onQueueChange: ((state: QueueState) => void) | undefined;
+  /** Called once per drained queue; never awaited by the queue. */
+  private reloadSessions: ((skip: ReadonlySet<string>) => Promise<ReloadSummary | void>) | undefined;
   /** Called (not awaited) after a successful operation, AFTER the complete listener. */
   private requestLoad: ((operationId: string) => void) | undefined;
+  private onDrained: ((summary: ReloadSummary) => void) | undefined;
   private readonly registry: ToolRegistry;
 
   constructor(registry: ToolRegistry = getDefaultRegistry()) {
@@ -300,8 +376,18 @@ export class PackageManagerWrapper {
     this.onComplete = listener;
   }
 
-  setReloadSessions(fn: (() => Promise<number>) | undefined) {
+  /** Fired on every enqueue, start, finish and cancel. */
+  setQueueListener(listener: ((state: QueueState) => void) | undefined) {
+    this.onQueueChange = listener;
+  }
+
+  setReloadSessions(fn: ((skip: ReadonlySet<string>) => Promise<ReloadSummary | void>) | undefined) {
     this.reloadSessions = fn;
+  }
+
+  /** Fired with the summary once a drain reload settles. */
+  setDrainedListener(fn: ((summary: ReloadSummary) => void) | undefined) {
+    this.onDrained = fn;
   }
 
   /**
@@ -325,47 +411,226 @@ export class PackageManagerWrapper {
     }
   }
 
+  /** True while any job runs or waits. */
   isBusy(): boolean {
-    return this.busy;
+    return this.running !== null || this.jobs.length > 0;
   }
 
   /**
-   * Run an arbitrary async operation under the wrapper's busy-lock.
-   * Used by adjacent subsystems (e.g. PiCoreUpdater) to coordinate with
-   * extension install/update operations. Throws PackageOperationBusyError
-   * if a package operation is already running.
+   * A pi-core runtime swap reports the sessions it successfully respawned.
+   * They already run current packages, so the next drain skips them unless a
+   * package job succeeds after the swap.
    */
-  async runExclusive<T>(fn: () => Promise<T>): Promise<T> {
-    if (this.busy) {
-      throw new PackageOperationBusyError();
-    }
-    this.busy = true;
+  noteRespawned(sessionIds: Iterable<string>): void {
+    for (const id of sessionIds) this.respawnedBySwap.add(id);
+  }
+
+  queueState(): QueueState {
+    const ahead = this.running ? 1 : 0;
+    return {
+      running: this.running ? this.info(this.running, 0) : null,
+      queued: this.jobs.map((j, i) => this.info(j, i + ahead)),
+    };
+  }
+
+  private info(job: QueueJob, position: number): QueueJobInfo {
+    return {
+      id: job.id,
+      kind: job.kind,
+      ...(job.action ? { action: job.action } : {}),
+      ...(job.source ? { source: job.source } : {}),
+      label: job.label,
+      position,
+    };
+  }
+
+  private logQueue(event: string, job: QueueJob, position: number): void {
+    console.log(`[package-queue] ${event} id=${job.id} kind=${job.kind} source=${job.source ?? job.label} position=${position}`);
+  }
+
+  private emitQueue(): void {
     try {
-      return await fn();
-    } finally {
-      this.busy = false;
+      this.onQueueChange?.(this.queueState());
+    } catch (err) {
+      console.error("[package-queue] queue listener error:", err);
     }
   }
 
-  /**
-   * Start a package operation. Returns the operationId immediately.
-   * Progress and completion are delivered via listeners.
-   * Throws if another operation is already running.
-   */
-  async run(req: OperationRequest): Promise<string> {
-    if (this.busy) {
-      throw new PackageOperationBusyError();
+  private findJob(pred: (j: QueueJob) => boolean): QueueJob | undefined {
+    if (this.running && pred(this.running)) return this.running;
+    return this.jobs.find(pred);
+  }
+
+  private positionOf(job: QueueJob): number {
+    if (job === this.running) return 0;
+    return this.jobs.indexOf(job) + (this.running ? 1 : 0);
+  }
+
+  /** Enqueue a package job (deduped by identity) and return at once. */
+  private enqueuePackage(job: QueueJob): EnqueueResult {
+    const existing = job.dedupeKey ? this.findJob((j) => j.dedupeKey === job.dedupeKey) : undefined;
+    if (existing) {
+      const position = this.positionOf(existing);
+      this.logQueue("dedupe", existing, position);
+      return { operationId: existing.id, position, deduped: true };
     }
+    const position = (this.running ? 1 : 0) + this.jobs.length;
+    this.jobs.push(job);
+    this.logQueue("enqueue", job, position);
+    this.emitQueue();
+    this.pump();
+    return { operationId: job.id, position };
+  }
 
-    const operationId = crypto.randomUUID();
-    this.busy = true;
+  private pump(): void {
+    if (this.running) return;
+    const job = this.jobs.shift();
+    if (!job) {
+      this.maybeDrain();
+      return;
+    }
+    this.running = job;
+    this.logQueue("start", job, 0);
+    this.emitQueue();
+    let p: Promise<any>;
+    try {
+      p = Promise.resolve(job.exec());
+    } catch (err) {
+      p = Promise.reject(err);
+    }
+    p.then(
+      (value) => this.finish(job, true, value),
+      (err) => this.finish(job, false, err),
+    );
+  }
 
-    // Run async — don't await here so caller gets operationId immediately
-    this.executeOperation(operationId, req).catch(() => {
-      // errors handled inside executeOperation
+  private finish(job: QueueJob, resolved: boolean, value: unknown): void {
+    this.logQueue("finish", job, 0);
+    this.running = null;
+    if (job.kind === "package" && resolved && value === true) {
+      this.reloadPending = true;
+      this.respawnedBySwap.clear();
+    }
+    for (const w of job.waiters) {
+      if (w.signal && w.onAbort) w.signal.removeEventListener("abort", w.onAbort);
+      if (resolved) w.resolve(value);
+      else w.reject(value);
+    }
+    this.emitQueue();
+    this.pump();
+  }
+
+  /** Queue went idle: one non-blocking reload for everything the package jobs changed. */
+  private maybeDrain(): void {
+    if (!this.reloadPending) return;
+    this.reloadPending = false;
+    const skip = new Set(this.respawnedBySwap);
+    this.respawnedBySwap.clear();
+    const reload = this.reloadSessions;
+    if (!reload) return;
+    console.log(`[package-queue] drain reload skip=${skip.size}`);
+    Promise.resolve()
+      .then(() => reload(skip))
+      .then((summary) => {
+        if (summary) {
+          console.log(`[package-queue] drain reload reloaded=${summary.reloaded} deferred=${summary.deferred} failed=${summary.failed}`);
+          try {
+            this.onDrained?.(summary);
+          } catch (err) {
+            console.error("[package-queue] drained listener error:", err);
+          }
+        }
+      })
+      .catch((err) => console.error("[package-manager] session reload failed:", err));
+  }
+
+  /**
+   * Run an arbitrary async operation as an exclusive queue job (FIFO with
+   * package jobs). Resolves when `fn` finishes. Never cancellable; deduped
+   * only when `opts.key` matches a queued/running job, which it then joins.
+   */
+  runExclusive<T>(fn: () => Promise<T>, opts: ExclusiveOptions = {}): Promise<T> {
+    const { label = "exclusive", source, key, signal } = opts;
+    let job = key ? this.findJob((j) => j.key === key) : undefined;
+    const joined = job !== undefined;
+    if (!job) {
+      job = { id: crypto.randomUUID(), kind: "exclusive", label, source, key, exec: fn, waiters: [] };
+      const position = (this.running ? 1 : 0) + this.jobs.length;
+      this.jobs.push(job);
+      this.logQueue("enqueue", job, position);
+    } else {
+      this.logQueue("dedupe", job, this.positionOf(job));
+    }
+    const target = job;
+    const promise = new Promise<T>((resolve, reject) => {
+      const waiter: Waiter = { resolve, reject, signal };
+      if (signal) {
+        waiter.onAbort = () => this.dropWaiter(target, waiter);
+        if (signal.aborted) {
+          queueMicrotask(() => waiter.onAbort?.());
+        } else {
+          signal.addEventListener("abort", waiter.onAbort, { once: true });
+        }
+      }
+      target.waiters.push(waiter);
     });
+    if (!joined) {
+      this.emitQueue();
+      this.pump();
+    }
+    return promise;
+  }
 
-    return operationId;
+  /** A caller gave up. Only effective while the job is still queued. */
+  private dropWaiter(job: QueueJob, waiter: Waiter): void {
+    if (job === this.running) return;
+    const idx = job.waiters.indexOf(waiter);
+    if (idx < 0) return;
+    job.waiters.splice(idx, 1);
+    waiter.reject(new Error("Request aborted while queued"));
+    if (job.waiters.length > 0) return;
+    const qi = this.jobs.indexOf(job);
+    if (qi < 0) return;
+    this.jobs.splice(qi, 1);
+    this.logQueue("cancel", job, qi + (this.running ? 1 : 0));
+    this.emitQueue();
+  }
+
+  /**
+   * Cancel a queued package job. Running jobs answer `running`, exclusive
+   * jobs `not_cancellable`, unknown ids `not_found`.
+   */
+  cancel(id: string): CancelResult {
+    if (this.running?.id === id) return { ok: false, code: "running" };
+    const idx = this.jobs.findIndex((j) => j.id === id);
+    if (idx < 0) return { ok: false, code: "not_found" };
+    const job = this.jobs[idx];
+    if (job.kind !== "package") return { ok: false, code: "not_cancellable" };
+    this.jobs.splice(idx, 1);
+    this.logQueue("cancel", job, idx + (this.running ? 1 : 0));
+    if (job.cancelResult) this.complete({ ...job.cancelResult, success: false, cancelled: true });
+    this.emitQueue();
+    return { ok: true };
+  }
+
+  /**
+   * Enqueue a package operation. Returns at once with the job id and its
+   * position; progress and completion arrive via listeners. An identical
+   * queued/running job returns its id with `deduped: true`.
+   */
+  async run(req: OperationRequest): Promise<EnqueueResult> {
+    const operationId = crypto.randomUUID();
+    return this.enqueuePackage({
+      id: operationId,
+      kind: "package",
+      action: req.action,
+      source: req.source,
+      label: `${req.action} ${req.source}`,
+      dedupeKey: ["pkg", req.action, req.source, req.scope, req.cwd ?? ""].join("\u0000"),
+      exec: () => this.executeOperation(operationId, req),
+      cancelResult: { operationId, action: req.action, source: req.source, scope: req.scope, success: false },
+      waiters: [],
+    });
   }
 
   /**
@@ -374,19 +639,14 @@ export class PackageManagerWrapper {
    *   - npm:/git:/https: → install at destination, then remove from origin.
    *   - abs-path/rel-path → settings-only edit (pi never copies path sources).
    *
-   * Returns moveId synchronously. Single-flight via `this.busy`.
-   * Throws synchronously: `PackageOperationBusyError`,
-   * `InvalidMoveRequestError`, `UnsupportedSourceForDestinationError`.
-   * Throws async (caught by executeMove): `AlreadyAtDestinationError`
-   * is delivered via the complete listener with success=false.
+   * Validation throws synchronously: `InvalidMoveRequestError`,
+   * `UnsupportedSourceForDestinationError`. The destination preflight runs
+   * when the job STARTS: `AlreadyAtDestinationError` is delivered via the
+   * complete listener with `code: "already_at_destination"`.
    *
-   * See change: unify-package-management-ui.
+   * See change: unify-package-management-ui, rework-addons-browse-tab.
    */
-  async move(req: MoveRequest): Promise<string> {
-    if (this.busy) {
-      throw new PackageOperationBusyError();
-    }
-
+  async move(req: MoveRequest): Promise<EnqueueResult> {
     if (req.fromScope === req.toScope) {
       throw new InvalidMoveRequestError("fromScope and toScope must differ");
     }
@@ -406,11 +666,17 @@ export class PackageManagerWrapper {
     }
 
     const moveId = crypto.randomUUID();
-    this.busy = true;
-    this.executeMove(moveId, req).catch(() => {
-      // errors handled inside executeMove
+    return this.enqueuePackage({
+      id: moveId,
+      kind: "package",
+      action: "move",
+      source: sourceStr,
+      label: `move ${sourceStr}`,
+      dedupeKey: ["move", sourceStr, req.fromScope, req.fromCwd ?? "", req.toScope, req.toCwd ?? ""].join("\u0000"),
+      exec: () => this.executeMove(moveId, req),
+      cancelResult: { operationId: moveId, action: "move", source: sourceStr, scope: req.toScope, success: false, moveId },
+      waiters: [],
     });
-    return moveId;
   }
 
   /**
@@ -419,16 +685,12 @@ export class PackageManagerWrapper {
    * `source` entry — both in the same scope. Modeled on `move()` (install-
    * new + remove-old), swapping source-kind instead of scope.
    *
-   * Returns resetId synchronously. Single-flight via `this.busy`. Emits
-   * exactly one `package_operation_complete` with `action: "reset"` and
-   * `moveId = resetId` (reuses the composite-op grouping + partial-success
-   * protocol so the client move-tracker path consumes it unchanged).
-   * See change: reset-override-to-npm.
+   * Enqueues one job. Emits exactly one `package_operation_complete` with
+   * `action: "reset"` and `moveId = resetId` (reuses the composite-op grouping
+   * + partial-success protocol so the client move-tracker path consumes it
+   * unchanged). See change: reset-override-to-npm, rework-addons-browse-tab.
    */
-  async reset(req: ResetRequest): Promise<string> {
-    if (this.busy) {
-      throw new PackageOperationBusyError();
-    }
+  async reset(req: ResetRequest): Promise<EnqueueResult> {
     if (!req.source || typeof req.source !== "string") {
       throw new InvalidResetRequestError("source must be a non-empty string");
     }
@@ -440,11 +702,17 @@ export class PackageManagerWrapper {
     }
 
     const resetId = crypto.randomUUID();
-    this.busy = true;
-    this.executeReset(resetId, req).catch(() => {
-      // errors handled inside executeReset
+    return this.enqueuePackage({
+      id: resetId,
+      kind: "package",
+      action: "reset",
+      source: req.source,
+      label: `reset ${req.source}`,
+      dedupeKey: ["reset", req.source, req.publishedSource, req.scope, req.cwd ?? ""].join("\u0000"),
+      exec: () => this.executeReset(resetId, req),
+      cancelResult: { operationId: resetId, action: "reset", source: req.source, scope: req.scope, success: false, moveId: resetId },
+      waiters: [],
     });
-    return resetId;
   }
 
   /**
@@ -537,7 +805,7 @@ export class PackageManagerWrapper {
     this.pmPending.delete(effectiveCwd);
   }
 
-  private async executeOperation(operationId: string, req: OperationRequest, moveId?: string): Promise<void> {
+  private async executeOperation(operationId: string, req: OperationRequest, moveId?: string): Promise<boolean> {
     const result: OperationResult = {
       operationId,
       action: req.action,
@@ -572,17 +840,6 @@ export class PackageManagerWrapper {
       // Invalidate the cached package manager for this cwd so future
       // listInstalled() calls see the mutated settings.json.
       this.invalidatePackageManager(req.cwd);
-
-      // Reload all sessions. When called inside a move (moveId set),
-      // skip — executeMove issues exactly one reload at the very end.
-      if (this.reloadSessions && !moveId) {
-        try {
-          const count = await this.reloadSessions();
-          (result as any).sessionsReloaded = count;
-        } catch (err) {
-          console.error("[package-manager] session reload failed:", err);
-        }
-      }
     } catch (err: any) {
       // Pi-not-found: surface the full Resolution trail to the caller
       // so the UI can render per-strategy failure reasons instead of
@@ -596,23 +853,20 @@ export class PackageManagerWrapper {
       // Re-throw so executeMove can detect failure and short-circuit.
       if (moveId) throw err;
     } finally {
-      // When inside a move the busy lock is held by executeMove —
-      // do NOT release it here. Don't fire the completion listener
-      // either — executeMove emits a single composite "move" event.
-      if (!moveId) {
-        this.busy = false;
-        this.complete(result);
-      }
+      // Inside a composite job (move/reset) the parent emits the single
+      // completion event; don't fire the listener here.
+      if (!moveId) this.complete(result);
     }
+    return result.success;
   }
 
   /**
-   * Execute a reset. Holds the busy lock across both phases. Install-first;
+   * Execute a reset (one queue job, both phases). Install-first;
    * on install failure the local entry is left intact and the op reports
    * failure. On remove failure after a good install it reports partial
    * success. Emits exactly one complete event with `action: "reset"`.
    */
-  private async executeReset(resetId: string, req: ResetRequest): Promise<void> {
+  private async executeReset(resetId: string, req: ResetRequest): Promise<boolean> {
     const result: OperationResult = {
       operationId: resetId,
       action: "reset",
@@ -652,15 +906,6 @@ export class PackageManagerWrapper {
 
       result.success = true;
       this.invalidatePackageManager(req.cwd);
-
-      if (this.reloadSessions) {
-        try {
-          const count = await this.reloadSessions();
-          (result as any).sessionsReloaded = count;
-        } catch (err) {
-          console.error("[package-manager] session reload failed:", err);
-        }
-      }
     } catch (err: any) {
       if (err instanceof ModuleResolutionError) {
         result.error = err.message;
@@ -669,16 +914,16 @@ export class PackageManagerWrapper {
         result.error = err?.message ?? String(err);
       }
     } finally {
-      this.busy = false;
       this.complete(result);
     }
+    return result.success;
   }
 
   /**
-   * Execute a move. Holds the busy lock across both phases. Emits exactly
+   * Execute a move (one queue job, both phases). Emits exactly
    * one `package_operation_complete` listener call with `action: "move"`.
    */
-  private async executeMove(moveId: string, req: MoveRequest): Promise<void> {
+  private async executeMove(moveId: string, req: MoveRequest): Promise<boolean> {
     const sourceStr = typeof req.entry === "string" ? req.entry : req.entry.source;
     const result: OperationResult = {
       operationId: moveId,
@@ -792,29 +1037,20 @@ export class PackageManagerWrapper {
       result.success = true;
       this.invalidatePackageManager(req.fromCwd);
       this.invalidatePackageManager(req.toCwd);
-
-      if (this.reloadSessions) {
-        try {
-          const count = await this.reloadSessions();
-          (result as any).sessionsReloaded = count;
-        } catch (err) {
-          console.error("[package-manager] session reload failed:", err);
-        }
-      }
     } catch (err: any) {
       if (err instanceof ModuleResolutionError) {
         result.error = err.message;
         result.diagnostics = err.resolution;
       } else if (err instanceof AlreadyAtDestinationError) {
         result.error = err.message;
-        (result as any).code = "already_at_destination";
+        result.code = "already_at_destination";
       } else {
         result.error = err?.message ?? String(err);
       }
     } finally {
-      this.busy = false;
       this.complete(result);
     }
+    return result.success;
   }
 }
 
@@ -869,7 +1105,7 @@ export function translatePathSource(args: {
   return rel;
 }
 
-export class AlreadyAtDestinationError extends Error {
+class AlreadyAtDestinationError extends Error {
   public source: string;
   public destScope: PackageScope;
 
@@ -902,7 +1138,8 @@ export class UnsupportedSourceForDestinationError extends Error {
   }
 }
 
-export class PackageOperationBusyError extends Error {
+/** @deprecated Never thrown since the queue replaced the busy lock; kept for route/test imports. */
+class PackageOperationBusyError extends Error {
   constructor() {
     super("A package operation is already in progress");
     this.name = "PackageOperationBusyError";

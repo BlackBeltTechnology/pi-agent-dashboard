@@ -29,8 +29,9 @@ export const FEATURES: FeatureNode[] = [
         name: "addons-install-confirm", kind: "dialog", route: ADDONS, testid: "package-install-confirm-dialog", ready: { testid: "addons-tabs" },
         openVia: [
           ...OPEN_DISCOVER,
+          { click: { testid: "url-install-toggle" } },
           { fill: { testid: "package-url-input" }, text: "npm:@acme/pi-demo-tools" },
-          { click: { css: "div:has(> div > [data-testid=package-url-input]) > button" } },
+          { click: { testid: "url-submit" } },
           { waitFor: { testid: "package-install-confirm-dialog" } },
           { settle: 500 },
         ],

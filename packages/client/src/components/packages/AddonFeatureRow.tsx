@@ -35,9 +35,6 @@ export interface AddonFeatureRowProps {
 	/** The switch is busy (dry run / toggle in flight). */
 	toggling: boolean;
 	error?: string;
-	/** Move/reset bypass the package queue and are disabled while any operation runs. */
-	locked: boolean;
-	lockedReason: string;
 	onToggle: () => void;
 	onUpdate: (source: string) => void;
 	onUninstall: (source: string) => void;
@@ -62,12 +59,17 @@ function npmNameOf(p: AddonPackagePart): string | null {
 }
 
 export function AddonFeatureRow(props: AddonFeatureRowProps) {
-	const { feature: f, updates, statusFor, toggling, error, locked, lockedReason } = props;
+	const { feature: f, updates, statusFor, toggling, error } = props;
 	const [expanded, setExpanded] = useState(false);
 	const [menuOpen, setMenuOpen] = useState(false);
 	const [resetFor, setResetFor] = useState<AddonPackagePart | null>(null);
 	const [uninstallFor, setUninstallFor] = useState<AddonPackagePart | null>(null);
 	const menuRef = useRef<HTMLDivElement | null>(null);
+	// Move / Reset queue on the server: disabled only while this part's own job is pending.
+	const partPending = (p: AddonPackagePart) => {
+		const s = statusFor(p.source);
+		return s === "queued" || s === "running";
+	};
 	const panelId = useId();
 	const descId = useId();
 
@@ -217,8 +219,7 @@ export function AddonFeatureRow(props: AddonFeatureRowProps) {
 												)}
 												{f.kind !== "core" && (
 												<MenuItem
-													disabled={locked}
-													title={locked ? lockedReason : undefined}
+													disabled={partPending(p)}
 													testId={`addon-move-${f.id}`}
 													onClick={() => { setMenuOpen(false); props.onMove(p.source); }}
 												>
@@ -227,8 +228,7 @@ export function AddonFeatureRow(props: AddonFeatureRowProps) {
 												)}
 												{p.publishedVariantSource && (
 													<MenuItem
-														disabled={locked}
-														title={locked ? lockedReason : undefined}
+														disabled={partPending(p)}
 														testId={`addon-reset-${f.id}`}
 														onClick={() => { setMenuOpen(false); setResetFor(p); }}
 													>
