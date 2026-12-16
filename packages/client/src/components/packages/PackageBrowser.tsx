@@ -2,7 +2,7 @@
  * Browse surface (accepted variant A): a pinned search box over recommended AND npm packages, type
  * chips (All + 5), then either the merged results or the no-query view (compact Recommended +
  * Popular on npm). A one-line queue summary and a short drain notice sit under the search box; the
- * URL install is a folded `<form>` at the bottom. Built from the settings kit.
+ * URL install is a folded `<form>` at the bottom, in the kit `Advanced` disclosure. Built from the settings kit.
  *
  * See change: rework-addons-browse-tab (D5-D9).
  */
@@ -10,7 +10,7 @@
 import { SettingsNotice } from "@blackbelt-technology/dashboard-plugin-runtime";
 import type { EnrichedRecommendedExtension } from "@blackbelt-technology/pi-dashboard-shared/recommended-extensions.js";
 import type { NpmPackageResult } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
-import { mdiChevronDown, mdiChevronRight, mdiLink, mdiLoading, mdiMagnify, mdiPackageVariantClosed } from "@mdi/js";
+import { mdiLoading, mdiMagnify, mdiPackageVariantClosed } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -23,7 +23,7 @@ import { t as i18nT, useI18n } from "../../lib/i18n/i18n.js";
 import { BROWSE_TYPES, mergeBrowse } from "../../lib/package/browse-entries.js";
 import { ADDONS_NPM_SEARCH_EVENT, visibleInstalledRows } from "../../lib/package/installed-list-helpers.js";
 import { classifySource } from "../../lib/package/package-classifier.js";
-import { BTN, CONTROL, Section } from "../settings/kit/index.js";
+import { Advanced, BTN, CONTROL, Section } from "../settings/kit/index.js";
 import { PackageCard } from "./PackageCard.js";
 import { PackageInstallConfirmDialog } from "./PackageInstallConfirmDialog.js";
 import { PackageRow } from "./PackageRow.js";
@@ -198,7 +198,6 @@ export function PackageBrowser({
   };
 
   // ── URL install: a folded <form>; the field clears only on confirm ──
-  const [urlOpen, setUrlOpen] = useState(false);
   const [urlInput, setUrlInput] = useState("");
   const [urlConfirm, setUrlConfirm] = useState<string | null>(null);
   const submitUrl = (e: React.FormEvent) => {
@@ -267,7 +266,7 @@ export function PackageBrowser({
             value={search.query}
             onChange={(e) => search.setQuery(e.target.value)}
             placeholder={t("packages.searchRecommendedAndNpm", undefined, "Search recommended and npm packages: name, keyword or feature")}
-            className="focus-ring min-h-[40px] w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-primary)] pl-10 pr-3 text-[14px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+            className="focus-ring min-h-[40px] w-full rounded-lg border border-[var(--border-secondary)] bg-[var(--bg-tertiary)] focus:border-[var(--accent-primary)] pl-10 pr-3 text-[14px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
             data-testid="package-search-input"
           />
         </label>
@@ -403,35 +402,22 @@ export function PackageBrowser({
       )}
 
       {/* URL install, folded away. Enter / Install… opens the confirm dialog; the text stays until confirmed. */}
-      <div className="rounded-lg border border-[var(--border-secondary)] bg-[var(--bg-secondary)]" data-testid="url-install">
-        <button
-          type="button"
-          aria-expanded={urlOpen}
-          onClick={() => setUrlOpen(!urlOpen)}
-          className="focus-ring flex min-h-[40px] w-full items-center gap-2 px-3 text-left text-[13px] font-semibold text-[var(--text-primary)]"
-          data-testid="url-install-toggle"
-        >
-          <Icon path={urlOpen ? mdiChevronDown : mdiChevronRight} size={0.7} aria-hidden />
-          <Icon path={mdiLink} size={0.6} aria-hidden className="text-[var(--text-secondary)]" />
-          {t("packages.installFromUrl", undefined, "Install from a package name or git URL")}
-        </button>
-        {urlOpen && (
-          <form className="flex gap-2 px-3 pb-3" onSubmit={submitUrl} data-testid="url-install-form">
-            <input
-              type="text"
-              value={urlInput}
-              onChange={(e) => setUrlInput(e.target.value)}
-              placeholder={i18nT("git.npmScopePkgOrGitGithub", undefined, "npm:@scope/pkg or git:github.com/user/repo")}
-              aria-label={t("packages.packageNameOrUrl", undefined, "Package name or git URL")}
-              className={`${CONTROL} min-h-[36px] flex-1 bg-[var(--bg-primary)] font-mono`}
-              data-testid="package-url-input"
-            />
-            <button type="submit" disabled={!urlInput.trim()} className={`${BTN} whitespace-nowrap disabled:opacity-50`} data-testid="url-submit">
-              {t("packages.installEllipsis", undefined, "Install…")}
-            </button>
-          </form>
-        )}
-      </div>
+      <Advanced label={t("packages.installFromUrl", undefined, "Install from a package name or git URL")} toggleTestId="url-install-toggle">
+        <form className="flex gap-2" onSubmit={submitUrl} data-testid="url-install-form">
+          <input
+            type="text"
+            value={urlInput}
+            onChange={(e) => setUrlInput(e.target.value)}
+            placeholder={i18nT("git.npmScopePkgOrGitGithub", undefined, "npm:@scope/pkg or git:github.com/user/repo")}
+            aria-label={t("packages.packageNameOrUrl", undefined, "Package name or git URL")}
+            className={`${CONTROL} min-h-[36px] flex-1 font-mono`}
+            data-testid="package-url-input"
+          />
+          <button type="submit" disabled={!urlInput.trim()} className={`${BTN} whitespace-nowrap disabled:opacity-50`} data-testid="url-submit">
+            {t("packages.installEllipsis", undefined, "Install…")}
+          </button>
+        </form>
+      </Advanced>
       {urlConfirm && (
         <PackageInstallConfirmDialog source={urlConfirm} scope={scope} lockScope={scope} onConfirm={confirmUrl} onCancel={() => setUrlConfirm(null)} />
       )}

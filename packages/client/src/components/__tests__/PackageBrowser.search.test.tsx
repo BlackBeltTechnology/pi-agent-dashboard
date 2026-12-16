@@ -66,6 +66,18 @@ afterEach(() => {
 });
 
 describe("PackageBrowser search", () => {
+	// fix-addons-browse-schema-drift test-plan #9: contract `input` row tokens.
+	it("#9: the search input uses the contract input tokens", () => {
+		render(<PackageBrowser scope="global" showInstalledSection={false} />);
+		const cls = screen.getByRole("searchbox", { name: "Search packages" }).className;
+		expect(cls).toContain("border-[var(--border-secondary)]");
+		expect(cls).toContain("bg-[var(--bg-tertiary)]");
+		expect(cls).toContain("focus-ring");
+		expect(cls).toContain("focus:border-[var(--accent-primary)]");
+		expect(cls).not.toContain("--border-strong");
+		expect(cls).not.toContain("--bg-primary");
+	});
+
 	it("E17: recommended matches first, then npm; pi-web-access once with downloads from the npm hit; the plugin entry is typed dashboard-plugin", async () => {
 		render(<PackageBrowser scope="global" showInstalledSection={false} />);
 		await screen.findByTestId("rec-section");

@@ -3,3 +3,7 @@
 ## rework-addons-browse-tab
 
 Browse layout (accepted variant A) from the settings kit (`Section`, `ItemRow`, `BTN`, `CONTROL`). Pinned search (`package-search-input`) over recommended AND npm (`mergeBrowse`; recommended first; type from `dashboardPlugin`; downloads from the npm hit), type chips All + 5 (`type-chip-*`), no-query view = compact `RecommendedExtensions` + "Popular on npm" (`PackageCard` rows). One-line `queue-summary` ("Installing <name> · N queued") + success-tone `queue-drain-notice` (no info-tone notice; static guard). URL install = folded `<form>` (`url-install-toggle`, `package-url-input`); `onConfirmInstall(source, pkg?, { onConfirmed })`: the field clears only on confirm. Owns `useRecommendedExtensions`. See change: rework-addons-browse-tab.
+
+## fix-addons-browse-schema-drift
+
+Search input uses ui-contract `input` row tokens: `border-[var(--border-secondary)] bg-[var(--bg-tertiary)] focus:border-[var(--accent-primary)]` + `focus-ring`; size kept (`rounded-lg min-h-[40px] text-[14px]`). URL install renders in kit `Advanced` (`toggleTestId="url-install-toggle"`, form `url-install-form`, input plain `CONTROL`); `mdiLink` + own open state removed. See change: fix-addons-browse-schema-drift.

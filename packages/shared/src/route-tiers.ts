@@ -440,6 +440,9 @@ export const ROUTE_TIERS: readonly RouteTierEntry[] = [
   { method: "POST", path: "/api/runtime/source", tier: "operate" },
   { method: "POST", path: "/api/runtime/update", tier: "operate" },
   { method: "POST", path: "/api/pi/runtime", tier: "operate" },
+  // pi-runtime-install-registry: add/remove a user pi install (a path later executed as pi).
+  { method: "POST", path: "/api/pi/installs", tier: "operate" },
+  { method: "DELETE", path: "/api/pi/installs/:id", tier: "operate" },
   { method: "POST", path: "/api/addons/:featureId/toggle", tier: "operate" },
   { method: "POST", path: "/api/plugins/:id/toggle", tier: "operate" },
   // Pins a client bundle hash or grants pi-package server trust: operate AND isLocallyTrusted (a remote operate bearer is refused).

@@ -90,6 +90,9 @@ Files in this directory. One row per file. Non-source area. See change: migrate-
 | `lib/restored-pid-identity-probe.ts` | Shared tsx probe for `57-restored-pid-identity.*`. Spawns a REAL detached decoy, seeds a throwaway pid file, runs REAL `cleanupOrphans` + `killAll({exitIntent:"signal"})`; prints one JSON verdict (`afterCleanup`, `aliveAfterCleanup`, `aliveAfterKillAll`, `logs`). See change: guard-restored-headless-identity. |
 | `lib/windows-process-identity-probe.ts` | tsx driver for `53-windows-process-identity.ps1`: one `{case,ok,detail}` JSON line per test-plan case (E19 E20 E49–E53 P1 P6; WSL: E55–E59 P5); exits 1 on any not-ok case. See change: add-windows-process-identity. |
 | `44-photocraft.sh` | L2 macOS/Linux (#E36, #E37). Same checks as `.ps1` + macOS `gatekeeper` field + Intel mac native-slice check (`sysctl.proc_translated`=0). Needs network. See change: add-photocraft-plugin. |
+| `pi-runtime-electron.sh` | macOS packaged-app pi runtime check (#X6). → see `pi-runtime-electron.sh.AGENTS.md` |
+| `pi-runtime-registry.ps1` | Windows pi install registry L2 (#X4). → see `pi-runtime-registry.ps1.AGENTS.md` |
+| `pi-runtime-registry.sh` | Linux/macOS pi install registry L2 (#X5). → see `pi-runtime-registry.sh.AGENTS.md` |
 | `run-all.ps1` | Windows QA suite runner. Runs ordered test list (`01-install` … `32-origin-gate`), tallies PASS/FAIL/SKIP, runs `pi-dashboard stop` cleanup, exits 1 on any FAIL or missing-script SKIP; exit-77 precondition SKIP reported loud, not a suite failure. |
 | `run-all.sh` | Bash QA suite runner. Sources nvm, runs the ordered `TESTS` list (currently `01-install` …… → see `run-all.sh.AGENTS.md` |
 | `windows-nsis-branding.ps1` | NSIS installer branding check. Asserts HKCU Add/Remove `Publisher == "BlackBelt Technology"`, optionally… → see `windows-nsis-branding.ps1.AGENTS.md` |

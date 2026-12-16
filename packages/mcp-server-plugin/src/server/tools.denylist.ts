@@ -138,6 +138,8 @@ export const DENYLIST: readonly DenylistEntry[] = [
   { pattern: "/api/known-servers/accept-move", reason: "fleet discovery UI; operator-only" },
   { pattern: "/api/known-servers/probe", reason: "fleet discovery UI; operator-only" },
   { pattern: "/api/pi/runtime", reason: "pi runtime UI" },
+  // pi-runtime-install-registry: removing a user-added pi install is a Settings UI action.
+  { pattern: "/api/pi/installs/:id", reason: "pi runtime UI (registry remove)" },
   { pattern: "/api/tools", reason: "tool-registry UI" },
   { pattern: "/api/open-in-system", reason: "UI-only" },
   { pattern: "/api/reveal-in-file-manager", reason: "UI-only" },

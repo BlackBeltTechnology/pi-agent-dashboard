@@ -54,6 +54,7 @@ import type { WorktreeInitRegistry } from "../git-worktree/worktree-init-registr
 import { isTrusted, recordTrust } from "../git-worktree/worktree-init-trust.js";
 import { admitRouteCwd, sendAdmissionUnavailable } from "../lib/route-admission.js";
 import type { BrowserGateway } from "../pairing/browser-gateway.js";
+import { pluginProjectConfigFiles, type ServiceEntriesFn } from "../plugin-core-hooks.js";
 import { safeRealpathSync } from "../resolve-path.js";
 import { activeSessionsUnder, activeSessionsUnderResolved, sessionsUnder } from "../session/active-sessions-in-cwd.js";
 import type { SessionManager } from "../session/memory-session-manager.js";
@@ -126,6 +127,12 @@ export interface GitRoutesDeps {
   admitOptions?: AdmitCwdOptions;
   /** Test seam: whole-`remove-batch` admission budget in ms (default 10 000). */
   removeBatchAdmissionBudgetMs?: number;
+  /**
+   * Optional — the host service registry's `entries`. Plugins contribute optional project config files
+   * (`project.configFile.<id>`) that join the init-status setup checklist. Absent → core's fixed set only.
+   * See change: decouple-kb-plugin-core-hooks.
+   */
+  pluginServiceEntries?: ServiceEntriesFn;
 }
 
 /** Admission result of one git-route `cwd`: the canonical cwd to operate on, or the reply body. */
@@ -193,17 +200,19 @@ const SETUP_ARTIFACTS = [
   { id: "agents", rel: ["AGENTS.md"], required: false },
   { id: "prompts", rel: [".pi", "prompts"], required: false },
   { id: "openspec", rel: ["openspec"], required: false },
-  { id: "kb", rel: [".pi", "dashboard", "knowledge_base.json"], required: false },
 ] as const;
+const CORE_SETUP_ARTIFACT_IDS: ReadonlySet<string> = new Set(SETUP_ARTIFACTS.map((a) => a.id));
 interface SetupArtifact { id: string; present: boolean; required: boolean; }
+/** A checklist row's id + location below the config root (core's fixed set, then plugin-contributed files). */
+interface SetupArtifactSpec { id: string; rel: readonly string[]; required: boolean; }
 /**
  * Returns the checklist, or `undefined` to fail open (probe threw). A `null`
  * config root is a valid answer — "nothing here" — not an error, so it reports
  * every artifact absent rather than omitting the field.
  */
-function buildSetupChecklist(configRoot: string | null): SetupArtifact[] | undefined {
+function buildSetupChecklist(configRoot: string | null, artifacts: readonly SetupArtifactSpec[]): SetupArtifact[] | undefined {
   try {
-    return SETUP_ARTIFACTS.map((a) => ({
+    return artifacts.map((a) => ({
       id: a.id,
       present: configRoot != null && fs.existsSync(join(configRoot, ...a.rel)),
       required: a.required,
@@ -231,6 +240,11 @@ function resolveBatchCap(v: unknown): number {
 export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps) {
   const { networkGuard, sessionManager, browserGateway, worktreeInitRegistry, sendToSession, commitDraftRelay, removeBatchCap: configuredRemoveBatchCap } = deps;
   const removeBatchCap = resolveBatchCap(configuredRemoveBatchCap);
+  /** Core's fixed artifacts, then the plugin-contributed config files (read live: a plugin may load later). */
+  const setupArtifacts = (): SetupArtifactSpec[] => [
+    ...SETUP_ARTIFACTS,
+    ...pluginProjectConfigFiles(deps.pluginServiceEntries, CORE_SETUP_ARTIFACT_IDS).map((f) => ({ id: f.id, rel: f.rel, required: false })),
+  ];
 
   /**
    * Admit a request `cwd` (design D1): `admitRouteCwd`, then branch on
@@ -556,7 +570,7 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
       // The welcome tutorial dir is exempt from every Initialize offer: report it fully set up.
       // See change: add-welcome-tutorial.
       if (isWelcomeDir(validated.cwd)) {
-        const checklist = SETUP_ARTIFACTS.map((a) => ({ id: a.id, present: true, required: a.required }));
+        const checklist = setupArtifacts().map((a) => ({ id: a.id, present: true, required: a.required }));
         return { success: true, data: { hasHook: false, configured: true, checklist } } satisfies ApiResponse;
       }
       // Config root without a git assumption: a non-git dir with
@@ -565,7 +579,7 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
       const configRoot = await resolveConfigRootAsync(validated.cwd);
       // Per-artifact checklist (change: add-folder-action-banner). Computed on
       // every branch; `undefined` (probe threw) omits the field to fail open.
-      const checklist = buildSetupChecklist(configRoot);
+      const checklist = buildSetupChecklist(configRoot, setupArtifacts());
       const withChecklist = <T extends object>(data: T) =>
         checklist === undefined ? data : { ...data, checklist };
       if (!configRoot) {
