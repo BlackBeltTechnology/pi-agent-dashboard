@@ -7,8 +7,6 @@ Files in this directory. One row per source file.
 | `__tests__/codeql-anchor-contract.test.ts` | Static contract on the CodeQL analysis anchor (#E19–#E25). → see `__tests__/codeql-anchor-contract.test.ts.AGENTS.md` |
 | `__tests__/codeql-baseline-gates.test.ts` | `operator-authz` reasons cite their bounding gate (#E1–#E16, #E32). → see `__tests__/codeql-baseline-gates.test.ts.AGENTS.md` |
 | `__tests__/codeql-workflow-contract.test.ts` | Static contract for `.github/workflows/codeql.yml` (#E1)… → see `__tests__/codeql-workflow-contract.test.ts.AGENTS.md` |
-| `__tests__/config-auto-seed.test.ts` | `autoSeedProjects` loader — default… → see `__tests__/config-auto-seed.test.ts.AGENTS.md` |
-| `__tests__/config-pairing.test.ts` | #E1: `pairing.acceptLanRequests` loader… → see `__tests__/config-pairing.test.ts.AGENTS.md` |
 | `__tests__/client-build-deps-runtime.test.ts` | Repo-lint (#E6): client `package.json` declares `vite`, `@vitejs/plugin-react`, `@tailwindcss/vite`,… → see `__tests__/client-build-deps-runtime.test.ts.AGENTS.md` |
 | `__tests__/ci-vitest-report-artifact.test.ts` | Repo-lint: every vitest job in `ci.yml` uploads its own JSON report `if: always()`. → see `__tests__/ci-vitest-report-artifact.test.ts.AGENTS.md` |
 | `__tests__/ci-affected-selection-contract.test.ts` | Parallel `ci.yml` contract (E30). → see `__tests__/ci-affected-selection-contract.test.ts.AGENTS.md` |
@@ -130,7 +128,7 @@ Files in this directory. One row per source file.
 | `pi-trust-resource-digest.ts` | Remote folder proof, Node-only. → see `pi-trust-resource-digest.ts.AGENTS.md` |
 | `pid-namespace.ts` | `buildPidNamespace(opts)`: single builder of pi pid-namespace report. → see `pid-namespace.ts.AGENTS.md` |
 | `plugin-bridge-register.ts` | Dual-write contract. `registerPluginBridge` writes BOTH `dashboardPluginBridges["dashboard-<id>"]` AND… → see `plugin-bridge-register.ts.AGENTS.md` |
-| `plugin-ws-message-scope.ts` | `PluginWsMessageScopeEntry` (`{type, scope: session\|non-session, tier, access?}`) + `RegisterWsMessageScopeFn`: a plugin declares its browser→server frames' scope/tier at load (`ctx.registerWsMessageScope`); core tables hold no plugin literals. See change: decouple-browser-plugin-protocol. |
+| `plugin-ws-message-scope.ts` | → see `plugin-ws-message-scope.ts.AGENTS.md` |
 | `plugin-route-cwd.ts` | `admitRouteCwdParam` plugin-route cwd boundary. → see `plugin-route-cwd.ts.AGENTS.md` |
 | `preview-egress.ts` | → `preview-egress.ts.AGENTS.md` |
 | `project-name.ts` | Portable project-name rules + `isPortableProjectName` guard. → see `project-name.ts.AGENTS.md` |

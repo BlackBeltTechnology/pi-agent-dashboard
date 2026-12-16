@@ -74,7 +74,7 @@ export interface BrowserHostConsentRow {
   grantedAt: number;
 }
 
-export type Unsubscribe = () => void;
+type Unsubscribe = () => void;
 
 export interface BrowserHostBridge {
   identity(): Promise<BrowserHostIdentity>;

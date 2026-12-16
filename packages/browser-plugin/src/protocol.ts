@@ -28,7 +28,7 @@ import type { PluginWsMessageScopeEntry } from "@blackbelt-technology/pi-dashboa
  * refuse (tab state `client-screencast-active`) when the CDP client already
  * runs its own screencast on that tab.
  */
-export interface BrowserRelaySubscribeMessage {
+interface BrowserRelaySubscribeMessage {
   type: "browser_relay_subscribe";
   instanceId: string;
   tabId: number;
@@ -42,7 +42,7 @@ export interface BrowserRelaySubscribeMessage {
 }
 
 /** Browser → server: stop streaming; the last unsubscribe stops the screencast. */
-export interface BrowserRelayUnsubscribeMessage {
+interface BrowserRelayUnsubscribeMessage {
   type: "browser_relay_unsubscribe";
   instanceId: string;
   tabId: number;
@@ -63,7 +63,7 @@ interface BrowserRelayInputBase {
 }
 
 /** mouse — `x`/`y` normalized `[0,1]` of the frame. */
-export interface BrowserRelayMouseInput extends BrowserRelayInputBase {
+interface BrowserRelayMouseInput extends BrowserRelayInputBase {
   kind: "mouse";
   x: number;
   y: number;
@@ -73,7 +73,7 @@ export interface BrowserRelayMouseInput extends BrowserRelayInputBase {
 }
 
 /** key — a DOM key event, mirrored to `Input.dispatchKeyEvent`. */
-export interface BrowserRelayKeyInput extends BrowserRelayInputBase {
+interface BrowserRelayKeyInput extends BrowserRelayInputBase {
   kind: "key";
   keyType?: "keyDown" | "keyUp" | "char";
   key?: string;
@@ -82,7 +82,7 @@ export interface BrowserRelayKeyInput extends BrowserRelayInputBase {
 }
 
 /** scroll — `x`/`y` normalized; raw wheel deltas (not positions, not normalized). */
-export interface BrowserRelayScrollInput extends BrowserRelayInputBase {
+interface BrowserRelayScrollInput extends BrowserRelayInputBase {
   kind: "scroll";
   x: number;
   y: number;
@@ -90,7 +90,7 @@ export interface BrowserRelayScrollInput extends BrowserRelayInputBase {
   deltaY?: number;
 }
 
-export interface BrowserRelayBringToFrontInput extends BrowserRelayInputBase {
+interface BrowserRelayBringToFrontInput extends BrowserRelayInputBase {
   kind: "bringToFront";
 }
 
@@ -99,7 +99,7 @@ export interface BrowserRelayBringToFrontInput extends BrowserRelayInputBase {
  * 320–3840 × 240–2160 and refuses it while the CDP client holds its own
  * device-metrics override. See change: add-browser-editor-pane-tab (D8).
  */
-export interface BrowserRelayResizeInput extends BrowserRelayInputBase {
+interface BrowserRelayResizeInput extends BrowserRelayInputBase {
   kind: "resize";
   width: number;
   height: number;
@@ -121,7 +121,7 @@ export type BrowserRelayInputMessage =
   | BrowserRelayResizeInput;
 
 /** One frame's device-pixel geometry + capture time. */
-export interface BrowserRelayFrameMetadata {
+interface BrowserRelayFrameMetadata {
   deviceWidth: number;
   deviceHeight: number;
   timestamp: number;
@@ -204,7 +204,7 @@ export interface BrowserRelayStatusMessage {
 // Each type name is used in exactly ONE direction (design D5).
 
 /** Browser → server: announce an identity (step 1 of registration). */
-export interface BrowserHostHelloMessage {
+interface BrowserHostHelloMessage {
   type: "browser_host_hello";
   hostId: string;
   /** Ed25519 public key, base64 of the SPKI DER. */
@@ -220,7 +220,7 @@ export interface BrowserHostProfileRow {
 }
 
 /** Browser → server: signed registration (step 3). */
-export interface BrowserHostRegisterMessage {
+interface BrowserHostRegisterMessage {
   type: "browser_host_register";
   hostId: string;
   /** Ed25519 signature (base64) over `buildHostSignedMessage(nonce, serverId)`. */
@@ -232,7 +232,7 @@ export interface BrowserHostRegisterMessage {
 }
 
 /** Browser → server: outcome of a `browser_host_connect`. */
-export interface BrowserHostConnectResultMessage {
+interface BrowserHostConnectResultMessage {
   type: "browser_host_connect_result";
   requestId: string;
   ok: boolean;
@@ -241,40 +241,40 @@ export interface BrowserHostConnectResultMessage {
 }
 
 /** Browser → server: the extension attached to the shim for `linkId`. */
-export interface BrowserHostExtOpenMessage {
+interface BrowserHostExtOpenMessage {
   type: "browser_host_ext_open";
   linkId: string;
 }
 
 /** Browser → server: one extension frame. */
-export interface BrowserHostExtDataMessage {
+interface BrowserHostExtDataMessage {
   type: "browser_host_ext_data";
   linkId: string;
   data: string;
 }
 
 /** Browser → server: the extension socket closed. */
-export interface BrowserHostExtCloseMessage {
+interface BrowserHostExtCloseMessage {
   type: "browser_host_ext_close";
   linkId: string;
   code: number;
 }
 
 /** Server → browser: challenge (step 2). `serverId` = the server's `/api/health` `instanceId`. */
-export interface BrowserHostChallengeMessage {
+interface BrowserHostChallengeMessage {
   type: "browser_host_challenge";
   nonce: string;
   serverId: string;
 }
 
 /** Server → browser: registration accepted. */
-export interface BrowserHostRegisteredMessage {
+interface BrowserHostRegisteredMessage {
   type: "browser_host_registered";
   hostId: string;
 }
 
 /** Server → browser (unicast to the bound carrier): ask the operator to open the connect page. */
-export interface BrowserHostConnectMessage {
+interface BrowserHostConnectMessage {
   type: "browser_host_connect";
   requestId: string;
   linkId: string;
@@ -285,20 +285,20 @@ export interface BrowserHostConnectMessage {
 }
 
 /** Server → browser: the server abandoned `requestId`. */
-export interface BrowserHostConnectCancelMessage {
+interface BrowserHostConnectCancelMessage {
   type: "browser_host_connect_cancel";
   requestId: string;
 }
 
 /** Server → browser: one relay frame towards the extension. */
-export interface BrowserHostRelayDataMessage {
+interface BrowserHostRelayDataMessage {
   type: "browser_host_relay_data";
   linkId: string;
   data: string;
 }
 
 /** Server → browser: close the link's extension socket. */
-export interface BrowserHostRelayCloseMessage {
+interface BrowserHostRelayCloseMessage {
   type: "browser_host_relay_close";
   linkId: string;
   code: number;
@@ -306,7 +306,7 @@ export interface BrowserHostRelayCloseMessage {
 }
 
 /** Server → browser: start/stop teeing a tab's screencast frames locally. */
-export interface BrowserHostTeeMessage {
+interface BrowserHostTeeMessage {
   type: "browser_host_tee";
   linkId: string;
   instanceId: string;
