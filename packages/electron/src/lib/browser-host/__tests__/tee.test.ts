@@ -4,8 +4,8 @@
  * See change: add-operator-browser-relay (test-plan #E54), migrate-budget-assertions (B-electron-01).
  */
 
-import type { BrowserHostFrame } from "@blackbelt-technology/pi-dashboard-shared/browser-host-ipc.js";
 import { describe, expect, it } from "vitest";
+import type { BrowserHostFrame } from "../contract.js";
 import { createTee } from "../tee.js";
 import { FakeExtension } from "./fixtures.js";
 

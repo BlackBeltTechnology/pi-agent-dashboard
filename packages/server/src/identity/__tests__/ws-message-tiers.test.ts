@@ -4,10 +4,16 @@
  * equals the `BrowserToServerMessage` union, so equality with that set here
  * makes the tier map total transitively. See change: add-passkey-user-auth.
  */
-import { BROWSER_HOST_CLIENT_TYPES } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
 import { WS_MESSAGE_TIERS, wsMessageTier } from "@blackbelt-technology/pi-dashboard-shared/ws-message-tiers.js";
-import { describe, expect, it } from "vitest";
-import { NON_SESSION_MESSAGES, SESSION_LIST_MESSAGES, SESSION_OWNED_MESSAGES } from "../ws-message-scope.js";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  classifyBrowserMessage,
+  NON_SESSION_MESSAGES,
+  registerPluginWsMessageScope,
+  SESSION_LIST_MESSAGES,
+  SESSION_OWNED_MESSAGES,
+  unregisterPluginWsMessageScope,
+} from "../ws-message-scope.js";
 
 const protocol = new Set([...SESSION_OWNED_MESSAGES, ...SESSION_LIST_MESSAGES, ...NON_SESSION_MESSAGES]);
 
@@ -23,9 +29,16 @@ describe("WS_MESSAGE_TIERS", () => {
     expect(wsMessageTier("architect_prompt_response")).toBe("operate");
   });
 
-  it("X9: flows_open_ack is an observe-tier, session-owned message (add-flow-open-tool)", () => {
-    expect(WS_MESSAGE_TIERS.flows_open_ack).toBe("observe");
-    expect(SESSION_OWNED_MESSAGES.has("flows_open_ack")).toBe(true);
+  it("X9: flows_open_ack is no core literal — the flows plugin declares it observe-tier, session-owned (add-flow-open-tool)", () => {
+    expect(Object.hasOwn(WS_MESSAGE_TIERS, "flows_open_ack")).toBe(false);
+    expect(SESSION_OWNED_MESSAGES.has("flows_open_ack")).toBe(false);
+    registerPluginWsMessageScope("flows", [{ type: "flows_open_ack", scope: "session", tier: "observe" }]);
+    try {
+      expect(wsMessageTier("flows_open_ack")).toBe("observe");
+      expect(classifyBrowserMessage("flows_open_ack")).toBe("session");
+    } finally {
+      unregisterPluginWsMessageScope("flows");
+    }
   });
 
   it("unlisted (e.g. plugin-registered) types fail closed at operate", () => {
@@ -52,12 +65,25 @@ describe("WS_MESSAGE_TIERS", () => {
   });
 });
 
-describe("WS_MESSAGE_TIERS — browser_host_* (E33)", () => {
-  it("lists every browser→server browser_host_* type at operate", () => {
-    for (const t of BROWSER_HOST_CLIENT_TYPES) {
-      expect(Object.hasOwn(WS_MESSAGE_TIERS, t), t).toBe(true);
-      expect(wsMessageTier(t), t).toBe("operate");
-    }
+/**
+ * E33: no browser-plugin frame literal lives in a core table; the plugin declares
+ * them at load (golden table: `browser-plugin/src/__tests__/protocol-types.test.ts`,
+ * wiring: `browser-plugin/src/server/__tests__/index.test.ts`).
+ */
+describe("plugin frames are not core (E33)", () => {
+  const pluginFrame = "some_plugin_frame";
+  afterEach(() => unregisterPluginWsMessageScope("browser"));
+
+  it("an unregistered plugin frame fails closed at operate and is unclassified", () => {
+    expect(Object.hasOwn(WS_MESSAGE_TIERS, pluginFrame)).toBe(false);
+    expect(classifyBrowserMessage(pluginFrame)).toBeUndefined();
+    expect(wsMessageTier(pluginFrame)).toBe("operate");
+  });
+
+  it("once the plugin registers it, the declared scope and tier apply", () => {
+    registerPluginWsMessageScope("browser", [{ type: pluginFrame, scope: "non-session", tier: "control" }]);
+    expect(classifyBrowserMessage(pluginFrame)).toBe("non-session");
+    expect(wsMessageTier(pluginFrame)).toBe("control");
   });
 });
 

@@ -10,6 +10,10 @@
 
 import type { InteractiveUiRequestSnapshot } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { CurrentPluginLayer, PluginContextProvider } from "@blackbelt-technology/dashboard-plugin-runtime/host";
+import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
+import { type RenderResult, render } from "@testing-library/react";
+import type React from "react";
+import { vi } from "vitest";
 import type {
 	BrowserHostBridge,
 	BrowserHostConnectAnswer,
@@ -17,11 +21,7 @@ import type {
 	BrowserHostExtEvent,
 	BrowserHostFrame,
 	BrowserHostIdentity,
-} from "@blackbelt-technology/pi-dashboard-shared/browser-host-ipc.js";
-import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
-import { type RenderResult, render } from "@testing-library/react";
-import type React from "react";
-import { vi } from "vitest";
+} from "../../browser-host-ipc.js";
 import { BrowserRelayFeed } from "../BrowserRelayFeed.js";
 
 type MessageListener = (evt: MessageEvent) => void;

@@ -130,6 +130,7 @@ Files in this directory. One row per source file.
 | `pi-trust-resource-digest.ts` | Remote folder proof, Node-only. → see `pi-trust-resource-digest.ts.AGENTS.md` |
 | `pid-namespace.ts` | `buildPidNamespace(opts)`: single builder of pi pid-namespace report. → see `pid-namespace.ts.AGENTS.md` |
 | `plugin-bridge-register.ts` | Dual-write contract. `registerPluginBridge` writes BOTH `dashboardPluginBridges["dashboard-<id>"]` AND… → see `plugin-bridge-register.ts.AGENTS.md` |
+| `plugin-ws-message-scope.ts` | `PluginWsMessageScopeEntry` (`{type, scope: session\|non-session, tier, access?}`) + `RegisterWsMessageScopeFn`: a plugin declares its browser→server frames' scope/tier at load (`ctx.registerWsMessageScope`); core tables hold no plugin literals. See change: decouple-browser-plugin-protocol. |
 | `plugin-route-cwd.ts` | `admitRouteCwdParam` plugin-route cwd boundary. → see `plugin-route-cwd.ts.AGENTS.md` |
 | `preview-egress.ts` | → `preview-egress.ts.AGENTS.md` |
 | `project-name.ts` | Portable project-name rules + `isPortableProjectName` guard. → see `project-name.ts.AGENTS.md` |

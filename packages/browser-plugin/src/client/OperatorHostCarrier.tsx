@@ -38,9 +38,9 @@ import {
   usePluginSocket,
   useShellConnectionStatus,
 } from "@blackbelt-technology/dashboard-plugin-runtime";
-import type { BrowserHostBridge } from "@blackbelt-technology/pi-dashboard-shared/browser-host-ipc.js";
 import type React from "react";
 import { useEffect, useRef } from "react";
+import type { BrowserHostBridge } from "../browser-host-ipc.js";
 import { getBrowserStatus } from "./browser-api.js";
 import { getBrowserHost } from "./browser-host.js";
 import { setOperatorHostId } from "./operator-host-store.js";

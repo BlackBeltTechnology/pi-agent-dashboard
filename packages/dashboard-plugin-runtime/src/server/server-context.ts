@@ -5,13 +5,6 @@
  * with a namespaced logger and typed config accessors.
  */
 
-import type {
-  AppendEventFn,
-  OnSessionStatusEndedFn,
-  RegisterDeliveryPolicyFn,
-  RegisterReplayCarryFn,
-  RegisterStorePolicyFn,
-} from "./plugin-policies.js";
 import fs from "node:fs";
 import os from "node:os";
 import { isAbsolute, join as pathJoin } from "node:path";
@@ -19,6 +12,7 @@ import type { SpawnStrategy } from "@blackbelt-technology/pi-dashboard-shared/co
 import { paneTabPrefixOf } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/editor-pane-tab.js";
 import type { BrowserLoginConfig, HostAccessPolicyFn, HostResource, Principal, PrincipalResolverFn } from "@blackbelt-technology/pi-dashboard-shared/identity.js";
 import type { SessionFlags } from "@blackbelt-technology/pi-dashboard-shared/platform/spawn-mechanism.js";
+import type { RegisterWsMessageScopeFn } from "@blackbelt-technology/pi-dashboard-shared/plugin-ws-message-scope.js";
 import type { PiResourcesResult } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
 import { THINKING_LEVELS } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
@@ -29,6 +23,13 @@ import {
   type RegisterFileValidatorFn,
   registerFileValidatorFor,
 } from "./file-validator-registry.js";
+import type {
+  AppendEventFn,
+  OnSessionStatusEndedFn,
+  RegisterDeliveryPolicyFn,
+  RegisterReplayCarryFn,
+  RegisterStorePolicyFn,
+} from "./plugin-policies.js";
 import type { WsRouteRegistration } from "./ws-route-registry.js";
 import { getWsRouteRegistry } from "./ws-route-registry.js";
 
@@ -1246,6 +1247,14 @@ export interface ServerPluginContext {
   subscribeSession?: SubscribeSessionFn;
   registerPiHandler: RegisterPiHandlerFn;
   registerBrowserHandler: RegisterBrowserHandlerFn;
+  /**
+   * Declare the identity-plane scope and minimum tier of the browser→server
+   * frame types this plugin registers with `registerBrowserHandler`. An
+   * undeclared frame type fails closed (unclassified scope, `operate` tier).
+   * Throws on a core frame type or one another plugin owns. No-op on hosts
+   * that do not wire it. See change: decouple-browser-plugin-protocol.
+   */
+  registerWsMessageScope: RegisterWsMessageScopeFn;
   /** Subscribe to all forwarded pi events. See change: add-goal-continuation-plugin. */
   onEvent: OnEventFn;
   /**
@@ -1611,6 +1620,8 @@ export interface ServerContextDeps {
   subscribeSession?: SubscribeSessionFn;
   registerPiHandler: RegisterPiHandlerFn;
   registerBrowserHandler: RegisterBrowserHandlerFn;
+  /** Optional: hosts without it give plugins a no-op. See change: decouple-browser-plugin-protocol. */
+  registerWsMessageScope?: RegisterWsMessageScopeFn;
   onEvent: OnEventFn;
   onSessionEnded: OnSessionEndedFn;
   /** Optional: hosts without it give plugins a no-op subscription. See change: move-subagents-to-plugin (D4). */
@@ -1769,6 +1780,7 @@ export function createServerPluginContext(
     subscribeSession: deps.subscribeSession,
     registerPiHandler: deps.registerPiHandler,
     registerBrowserHandler: deps.registerBrowserHandler,
+    registerWsMessageScope: deps.registerWsMessageScope ?? (() => {}),
     onEvent: deps.onEvent,
     onSessionEnded: deps.onSessionEnded,
     onSessionStatusEnded: deps.onSessionStatusEnded ?? (() => () => {}),

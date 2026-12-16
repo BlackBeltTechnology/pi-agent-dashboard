@@ -29,11 +29,11 @@ import {
   usePluginMessage,
   useT,
 } from "@blackbelt-technology/dashboard-plugin-runtime";
-import type {
-  BrowserRelayStatusMessage,
-} from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
 import type React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import type {
+  BrowserRelayStatusMessage,
+} from "../protocol.js";
 import { type AuditEntry, getBrowserAudit } from "./browser-api.js";
 
 export interface AuditListProps {

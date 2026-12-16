@@ -1,6 +1,6 @@
 /**
  * Electron-main side of the operator browser host: serves
- * `window.piDashboard.browserHost` (contract: shared `browser-host-ipc.ts`).
+ * `window.piDashboard.browserHost` (contract: `contract.ts` beside this file).
  *
  * Trust: every channel goes through `trustedHandler` / `trustedListener`
  * (`lib/ipc-trust.ts`) AND must come from the ONE attached main window — a
@@ -22,10 +22,11 @@
  *
  * See change: add-operator-browser-relay (D1, D4, D7, D9, D10).
  */
-import { type BrowserHostConnectAnswer, BROWSER_HOST_CHANNELS as CH } from "@blackbelt-technology/pi-dashboard-shared/browser-host-ipc.js";
+
 import { buildChromeOpenCommand } from "@blackbelt-technology/pi-dashboard-shared/chrome-profiles.js";
 import { type SenderEventLike, trustedHandler, trustedListener } from "../ipc-trust.js";
 import { createConsentStore, type DialogPort, requestConsent, type ServerKey } from "./consent.js";
+import { type BrowserHostConnectAnswer, BROWSER_HOST_CHANNELS as CH } from "./contract.js";
 import { type ChromePort, createHostIdentity } from "./identity.js";
 import { buildOperatorConnectUrl, createShim, type Shim } from "./shim.js";
 import type { CryptoPort, FsPort } from "./store.js";

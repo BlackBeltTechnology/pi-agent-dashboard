@@ -25,13 +25,13 @@ import {
   SettingsStatusPill,
   useT,
 } from "@blackbelt-technology/dashboard-plugin-runtime";
+import type React from "react";
+import { useCallback, useEffect, useState } from "react";
 import type {
   BrowserHostBridge,
   BrowserHostConsentRow,
   BrowserHostIdentity,
-} from "@blackbelt-technology/pi-dashboard-shared/browser-host-ipc.js";
-import type React from "react";
-import { useCallback, useEffect, useState } from "react";
+} from "../browser-host-ipc.js";
 import { BlurTextField, BTN, BTN_DANGER, HELP } from "./settings-ui.js";
 
 export function ThisComputerBlock({ bridge }: { bridge: BrowserHostBridge }): React.ReactElement | null {

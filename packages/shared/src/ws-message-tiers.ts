@@ -11,19 +11,16 @@
  *  - `operate` — process kill, terminals, trust grants, real-browser input,
  *    role/plugin configuration.
  *
- * Fail-closed: an UNLISTED type (incl. plugin-registered types) is `operate`.
- * A coverage test asserts every protocol type is listed.
+ * Fail-closed: an UNLISTED type is `operate`. A plugin's own frame types are not
+ * listed here: the plugin declares them at load (`registerPluginWsTier`, fed by
+ * the server's `registerPluginWsMessageScope`). A coverage test asserts every
+ * core protocol type is listed.
  */
 import type { Tier } from "./tiers.js";
 
 export const WS_MESSAGE_TIERS: Readonly<Record<string, Tier>> = {
   // ── observe: reads / subscriptions ──
-  browser_relay_subscribe: "observe",
-  browser_relay_unsubscribe: "observe",
   fetch_content: "observe",
-  // Ack of a flows-plugin `flows_open` pin: stores nothing server-side, so a
-  // read-only viewer is counted too. See change: add-flow-open-tool.
-  flows_open_ack: "observe",
   history_backfill: "observe",
   live_preview_accept: "observe",
   list_files: "observe",
@@ -107,13 +104,6 @@ export const WS_MESSAGE_TIERS: Readonly<Record<string, Tier>> = {
   unpin_directory: "control",
 
   // ── operate: processes, terminals, trust, configuration ──
-  browser_host_connect_result: "operate",
-  browser_host_ext_close: "operate",
-  browser_host_ext_data: "operate",
-  browser_host_ext_open: "operate",
-  browser_host_hello: "operate",
-  browser_host_register: "operate",
-  browser_relay_input: "operate",
   close_inline_terminal: "operate",
   create_terminal: "operate",
   force_kill: "operate",
@@ -139,7 +129,21 @@ export const LIVE_PREVIEW_TIER: Tier = "control";
 /** Terminal PTY WebSocket (shell I/O). */
 export const TERMINAL_TIER: Tier = "operate";
 
+/** Plugin-declared tiers (change: decouple-browser-plugin-protocol). Core entries always win. */
+const PLUGIN_WS_TIERS = new Map<string, Tier>();
+
+/** Record a plugin frame type's tier. A core entry in `WS_MESSAGE_TIERS` always wins. */
+export function registerPluginWsTier(type: string, tier: Tier): void {
+  PLUGIN_WS_TIERS.set(type, tier);
+}
+
+/** Drop a plugin frame type's tier (back to fail-closed `operate`). */
+export function unregisterPluginWsTier(type: string): void {
+  PLUGIN_WS_TIERS.delete(type);
+}
+
 /** Required tier for a browser→server message type. Unlisted → `operate`. */
 export function wsMessageTier(type: string): Tier {
-  return Object.hasOwn(WS_MESSAGE_TIERS, type) ? WS_MESSAGE_TIERS[type]! : "operate";
+  if (Object.hasOwn(WS_MESSAGE_TIERS, type)) return WS_MESSAGE_TIERS[type]!;
+  return PLUGIN_WS_TIERS.get(type) ?? "operate";
 }

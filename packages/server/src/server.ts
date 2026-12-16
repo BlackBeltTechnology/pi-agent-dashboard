@@ -229,6 +229,7 @@ import { getRouteOwnerRegistry } from "./identity/route-owner-registry.js";
 import { canAccessSession, isLocalOperator, markLocalOperator, sessionPrincipalOf } from "./identity/session-access.js";
 import { scheduleAtExpiry } from "./identity/socket-lifetime.js";
 import { authorizeRoadUpgrade } from "./identity/upgrade-gate.js";
+import { registerPluginWsMessageScope } from "./identity/ws-message-scope.js";
 import { createKnownServerMoves } from "./known-server-moves.js";
 import { buildBrowseRootSources, resolveBrowseRoots } from "./lib/browse-roots.js";
 import {
@@ -5007,6 +5008,9 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
                       (msg, ws) => handler(msg, ws as unknown),
                       plugin.manifest.id,
                     ),
+              // Scope/tier of this plugin's own browser→server frames; core tables
+              // carry no plugin literals. See change: decouple-browser-plugin-protocol.
+              registerWsMessageScope: (entries) => registerPluginWsMessageScope(plugin.manifest.id, entries),
               getPluginConfig: (id) => {
                 const cfg = loadConfig();
                 return getPluginConfigFromFile(cfg, id);
