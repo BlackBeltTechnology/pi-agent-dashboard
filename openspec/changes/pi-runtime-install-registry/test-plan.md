@@ -33,15 +33,17 @@ Stage: design   Generated: 2026-12-15
 | X1 | Both consumers written in one transaction | fault-injection (abort) | L1 | automated | persist throws | POST /api/pi/runtime | 500 envelope; neither override changed |
 | X2 | Registry writes network-guarded | decision-table | L1 | automated | request from non-allowed network | POST /api/pi/installs | rejected like /api/pi/runtime |
 | X3 | Registered install deleted from disk | fault-injection (abort) | L1 | automated | added path removed | GET /api/pi/installs | row marked missing and not selectable |
-| X4 | Windows shim | visual/subjective | — | manual-only | `pi.cmd` on a Windows host | add then select | row shows version or "unknown"; new session starts |
+| X4 | One path derives both entries (Windows) | EP | L2 | automated | real npm `pi.cmd` shim and package folder on Windows | add, select, Save | both entries derived; spawned session reports that version |
+| X5 | Registry persists; one path derives both (Linux/macOS) | EP + state-transition | L2 | automated | real npm global, nvm, symlinked bin | add, select, restart server | both entries resolve after restart; no-pi folder rejected |
+| X6 | Built-in default under Electron | state-transition | electron | automated | packaged app + user-added npm global pi | select added, Save; then select Built-in | added pi resolved; Built-in returns to bundled pi in Resources |
 
 ## Coverage summary
 
 - Requirements covered: 9/9
-- Scenarios by class: edge 7 · perf 0 · frontend 5 · error 4
-- Scenarios by level: L1 11 · L3 3 · manual 2
-- Scenarios by disposition: automated 14 · manual-only 2
+- Scenarios by class: edge 7 · perf 0 · frontend 5 · error 6
+- Scenarios by level: L1 11 · L2 2 · L3 3 · electron 1 · manual 1
+- Scenarios by disposition: automated 17 · manual-only 1
 
 ## New infra needed
 
-- none
+- A Windows VM (qa/packer, VMware) or Windows CI runner for X4; an Electron build for X6.
