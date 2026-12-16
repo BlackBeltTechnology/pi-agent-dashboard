@@ -3,6 +3,7 @@
  * Avoids passing 14+ closure variables to every extracted function.
  */
 import { isBtwCommandName } from "@blackbelt-technology/pi-dashboard-shared/btw.js";
+import { dashboardNativeCommandSet } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/bridge-seams.js";
 import type { SessionCapabilities } from "@blackbelt-technology/pi-dashboard-shared/protocol.js";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { shouldSkipByPrefilter } from "./auto-session-namer.js";
@@ -130,12 +131,14 @@ export interface BridgeContext {
 
 // Commands that the dashboard handles natively with superior UX, filtered from
 // the command list sent to dashboard clients AND from extension-slash detection.
-// Current set: { "roles" }. Bridge-registered `__dashboard_reload` is filtered
+// Plugin bridge entries register the commands their UI replaces (e.g. the roles
+// plugin's `/roles`) through `registerDashboardNativeCommand`; the set is the
+// process-global live one, so core names no plugin command. Bridge-registered `__dashboard_reload` is filtered
 // separately by the `__`-prefix rule. The side thread's `btw` and every `btw:`
 // name (any registrant, e.g. pi-btw's `btw:tangent`) are filtered by the
 // `isBtwCommandName` prefix rule. See change: fix-extension-slash-commands-in-dashboard,
 // add-btw-side-thread.
-export const DASHBOARD_NATIVE_COMMANDS = new Set(["roles"]);
+export const DASHBOARD_NATIVE_COMMANDS: Set<string> = dashboardNativeCommandSet();
 
 /**
  * Filter out hidden commands (names starting with __) and dashboard-native

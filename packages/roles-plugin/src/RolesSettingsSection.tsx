@@ -4,11 +4,9 @@
  *
  * Roles AND models are GLOBAL in pi-flows / pi-coding-agent (single
  * `~/.pi/agent/providers.json`, single ModelRegistry per pi process). The
- * dashboard piggybacks on the existing `usePluginConfig` plumbing — every
- * other plugin's settings UI uses it — by having `useMessageHandler` route
- * incoming `roles_list` and `models_list` payloads through
- * `applyPluginConfigUpdate({ id: "roles", config: ... })`. The component
- * reads via `usePluginConfig<BuiltinsConfig>()`. No new context primitive,
+ * dashboard reads the incoming `roles_list` and `models_list` frames through
+ * `useRolesFeed` (a plugin-local store fed by `usePluginMessage`) laid over the
+ * `usePluginConfig<BuiltinsConfig>()` config. No new context primitive,
  * no per-session keying, no sentinel session id.
  *
  * Reuses the pre-existing role protocol (`role_set`, `role_preset_load`,
@@ -34,6 +32,7 @@ import { mdiAlertOutline } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import type React from "react";
 import { useEffect, useState } from "react";
+import { type RolesFeedState, useRolesFeed } from "./useRolesFeed.js";
 
 /** Tab key for the "Live roles" tab (no preset in use). Never a valid preset name. */
 const LIVE_TAB = "__live__";
@@ -199,9 +198,8 @@ export function computeRoleGroups(
 }
 
 /**
- * Plugin config shape for the built-ins plugin. Populated by
- * `useMessageHandler` routing `roles_list` and `models_list` WS payloads
- * through `applyPluginConfigUpdate({id: "roles", ...})`.
+ * Plugin config shape for the built-ins plugin. The `roles_list` / `models_list`
+ * WS frames (via `useRolesFeed`) override it field by field.
  */
 interface BuiltinsConfig {
   roles?: Record<string, string>;
@@ -253,9 +251,24 @@ function useRoleUsedBy(rolesMap: Record<string, string>): Record<string, UsedByE
   return usedBy;
 }
 
+/**
+ * The settings config with the live feed laid over it: a feed field that has
+ * arrived wins, an absent one keeps the plugin-config value (hydrated config,
+ * specimen fixtures).
+ */
+export function mergeFeedOverConfig(cfg: BuiltinsConfig | undefined, feed: RolesFeedState): BuiltinsConfig {
+  const out: BuiltinsConfig = { ...cfg };
+  if (feed.roles !== undefined) out.roles = feed.roles;
+  if (feed.presets !== undefined) out.presets = feed.presets;
+  if (feed.activePreset !== undefined) out.activePreset = feed.activePreset;
+  if (feed.builtinRoleNames !== undefined) out.builtinRoleNames = feed.builtinRoleNames;
+  if (feed.models !== undefined) out.models = feed.models as ModelInfo[];
+  return out;
+}
+
 export function BuiltInRolesSettings() {
   const t = useT();
-  const cfg = usePluginConfig<BuiltinsConfig>();
+  const pluginCfg = usePluginConfig<BuiltinsConfig>();
   const send = usePluginSend();
   // pi-flows roles are GLOBAL, but the server's WS routing forwards
   // role_set / role_preset_* messages to a specific pi session by id
@@ -266,6 +279,9 @@ export function BuiltInRolesSettings() {
   const allSessions = useAllSessions();
   const liveSessionId =
     allSessions.find((s) => (s as any).status !== "ended")?.id;
+  // The live roles/models frames (plugin-local store) override the plugin
+  // config; a fresh copy is requested now. See change: decouple-roles-plugin-bridge-wiring.
+  const cfg = mergeFeedOverConfig(pluginCfg, useRolesFeed(liveSessionId));
 
   const roleRefLabels: RoleRefLabels = {
     noModel: t("noModelAssigned", undefined, "No model assigned"),

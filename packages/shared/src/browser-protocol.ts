@@ -8,8 +8,8 @@ import type {
   PluginIntentsMessage,
 } from "./dashboard-plugin/intent-types.js";
 import type { PluginStatus } from "./dashboard-plugin/plugin-status.js";
-import type { PackageProvidersChangedMessage } from "./package-providers.js";
 import type { DisplayPrefs, PartialDisplayPrefs } from "./display-prefs.js";
+import type { PackageProvidersChangedMessage } from "./package-providers.js";
 import type { AutoNameOutcome, BtwCommandFields, BtwDeltaMessage, BtwStateMessage, ContextBreakdownMessage, NotifyLevel } from "./protocol.js";
 import type { QuestionsUpdateMessage } from "./question-types.js";
 import type { ThinkingLevel } from "./role-schema.js";
@@ -432,22 +432,6 @@ export interface BrowserModelsListMessage {
 
 export interface ModelsRefreshedMessage {
   type: "models_refreshed";
-}
-
-export interface BrowserRolesListMessage {
-  type: "roles_list";
-  sessionId: string;
-  roles: Record<string, string>;
-  presets: Array<{ name: string; roles: Record<string, string> }>;
-  activePreset: string | null;
-  /**
-   * Built-in (seeded default) role names, equal to `DEFAULT_ROLE_NAMES`.
-   * Forwarded verbatim from the bridge's `roles_list`. The Roles panel reads
-   * it to split roles into Built-in vs Custom and to show "＋ Add custom role".
-   * Additive/optional; older clients ignore it.
-   * See change: fix-builtin-role-names-relay.
-   */
-  builtinRoleNames?: string[];
 }
 
 export interface SessionsListBrowserMessage {
@@ -1420,7 +1404,6 @@ export type ServerToBrowserMessage =
   | PiCoreUpdateCompleteMessage
   | RuntimeUpdateMessage
   | ForceKillResultMessage
-  | BrowserRolesListMessage
   | ProcessListUpdateMessage
   | ServersDiscoveredMessage
   | ServersUpdatedMessage

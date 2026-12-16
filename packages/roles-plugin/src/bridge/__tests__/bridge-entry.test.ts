@@ -22,15 +22,21 @@ function fakePi(roles: Record<string, unknown> | "throw" | "none") {
       for (const h of handlers.get(channel) ?? []) h(data);
     },
   };
-  // The roles resolver answering the `roles:get-all` probe.
-  bus.on(ROLES_GET_ALL_CHANNEL, (data) => {
-    if (roles === "none") return;
-    if (roles === "throw") throw new Error("listener boom");
-    (data as Record<string, unknown>).roles = roles;
-  });
   return {
     on: () => undefined,
     events: bus,
+    /**
+     * A test resolver answering the `roles:get-all` probe. Registered AFTER
+     * `activate` so it runs after (and overrides) the plugin's own disk-backed
+     * handler, pinning the roles map the guidance sees.
+     */
+    answer() {
+      bus.on(ROLES_GET_ALL_CHANNEL, (data) => {
+        if (roles === "none") return;
+        if (roles === "throw") throw new Error("listener boom");
+        (data as Record<string, unknown>).roles = roles;
+      });
+    },
     /** What the delegation-tool bridge does before a run. */
     probe(): string[] {
       const p: DelegationGuidanceProbe = { guidelines: [] };
@@ -44,6 +50,7 @@ describe("roles-plugin bridge entry (delegation guidance)", () => {
   it("answers the probe with one pointer bullet to list_roles, listing no roles (E34)", () => {
     const pi = fakePi({ review: "openai-codex/gpt-6-sol", fast: "anthropic/claude-haiku-4-5" });
     activate(pi);
+    pi.answer();
     const out = pi.probe();
     expect(out).toHaveLength(1);
     expect(out[0]).toContain('model: "@<role>"');
@@ -62,6 +69,7 @@ describe("roles-plugin bridge entry (delegation guidance)", () => {
     for (const roles of [{}, { fast: "", default: "", naming: "  " }, { bad: "not-a-ref" }]) {
       const pi = fakePi(roles);
       activate(pi);
+      pi.answer();
       expect(pi.probe()).toEqual([]);
     }
   });
@@ -69,18 +77,21 @@ describe("roles-plugin bridge entry (delegation guidance)", () => {
   it("accepts a :level suffix ref", () => {
     const pi = fakePi({ deep: "anthropic/claude-opus-5-5:high" });
     activate(pi);
+    pi.answer();
     expect(pi.probe()[0]).toContain("list_roles");
   });
 
   it("adds nothing without a roles listener", () => {
     const pi = fakePi("none");
     activate(pi);
+    pi.answer();
     expect(pi.probe()).toEqual([]);
   });
 
   it("swallows a throwing roles listener", () => {
     const pi = fakePi("throw");
     activate(pi);
+    pi.answer();
     expect(() => pi.probe()).not.toThrow();
     expect(pi.probe()).toEqual([]);
   });

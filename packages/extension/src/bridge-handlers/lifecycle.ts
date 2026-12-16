@@ -6,6 +6,7 @@
  */
 
 import { loadConfig, resolveDashboardPorts } from "@blackbelt-technology/pi-dashboard-shared/config.js";
+import { DASHBOARD_SESSION_READY_CHANNEL } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/bridge-seams.js";
 import { formatHostPort } from "@blackbelt-technology/pi-dashboard-shared/host-port.js";
 import { discoverDashboard } from "@blackbelt-technology/pi-dashboard-shared/mdns-discovery.js";
 import { processPidNamespace } from "@blackbelt-technology/pi-dashboard-shared/pid-namespace.js";
@@ -743,20 +744,11 @@ export function registerSessionStart(inst: BridgeInstance): void {
       inst.pendingDefaultModel = inst.applyDefaultModel();
     }
 
-    // Send initial roles
+    // Tell plugin bridge entries the session is ready so each can push its own
+    // initial state (e.g. through `dashboard:plugin-message`). The bridge names
+    // no plugin. See change: decouple-roles-plugin-bridge-wiring.
     if (pi.events) {
-      const rolesData: any = {};
-      pi.events.emit("roles:get-all", rolesData);
-      if (rolesData.roles) {
-        inst.connection.send({
-          type: "roles_list",
-          sessionId: inst.sessionId,
-          roles: rolesData.roles ?? {},
-          presets: rolesData.presets ?? [],
-          activePreset: rolesData.activePreset ?? null,
-          builtinRoleNames: rolesData.builtinRoleNames ?? [],
-        });
-      }
+      pi.events.emit(DASHBOARD_SESSION_READY_CHANNEL, { sessionId: inst.sessionId });
     }
 
     // Discover or auto-start server (non-blocking — connection will reconnect)

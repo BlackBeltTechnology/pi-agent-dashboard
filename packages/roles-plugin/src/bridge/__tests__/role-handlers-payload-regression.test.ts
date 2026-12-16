@@ -8,14 +8,16 @@
  *   (F2a) a structurally invalid preset entry is now dropped (was relayed);
  *   (F2b) a role with both a removal marker and an assignment is now omitted.
  *
- * HOME is overridden per-file (see extension vitest config) so this writes an
- * ephemeral ~/.pi/agent/providers.json.
+ * HOME is isolated per run by the test runner so this writes an ephemeral
+ * file under `~/.pi/agent/`. Moved from the bridge extension; see change:
+ * decouple-roles-plugin-bridge-wiring.
  */
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { DEFAULT_ROLE_NAMES } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { activate, DEFAULT_ROLE_NAMES } from "../role-manager.js";
+import { registerRoleEventHandlers } from "../role-handlers.js";
 
 const CONFIG = () => join(homedir(), ".pi", "agent", "providers.json");
 
@@ -41,7 +43,7 @@ function resetConfig() {
 async function getAll(config: unknown): Promise<any> {
   writeFileSync(CONFIG(), JSON.stringify(config));
   const { pi } = makeFakePi();
-  activate(pi);
+  registerRoleEventHandlers(pi.events);
   const data: any = {};
   await pi.events.emit("roles:get-all", data);
   return data;

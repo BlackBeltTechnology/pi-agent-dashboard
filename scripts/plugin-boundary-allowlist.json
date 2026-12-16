@@ -312,20 +312,6 @@
       "disposition": "keep"
     },
     {
-      "file": "packages/client/src/hooks/useMessageHandler.ts",
-      "literal": "roles",
-      "count": 4,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/client/src/hooks/useMessageHandler.ts",
-      "literal": "roles_list",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
       "file": "packages/client/src/hooks/useWebSocket.ts",
       "literal": "browser",
       "count": 1,
@@ -389,27 +375,6 @@
       "disposition": "keep"
     },
     {
-      "file": "packages/client/src/lib/roles/useRolePick.ts",
-      "literal": "roles.pick.levelSkipped",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/client/src/lib/roles/useRolePick.ts",
-      "literal": "roles.pick.unassigned",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/client/src/lib/roles/useRolePick.ts",
-      "literal": "roles.pick.unavailable",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
       "file": "packages/client/src/lib/server-list-model.ts",
       "literal": "browser",
       "count": 1,
@@ -431,81 +396,11 @@
       "disposition": "fix"
     },
     {
-      "file": "packages/extension/src/bridge-context.ts",
-      "literal": "roles",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
       "file": "packages/extension/src/bridge-handlers/dispatch.ts",
       "literal": "browser",
       "count": 1,
       "reason": "Core /btw command origin (\"browser\" | \"prompt\"), not browser-plugin.",
       "disposition": "keep"
-    },
-    {
-      "file": "packages/extension/src/bridge-handlers/dispatch.ts",
-      "literal": "roles_list",
-      "count": 6,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/extension/src/bridge-handlers/dispatch.ts",
-      "literal": "roles:get-all",
-      "count": 6,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/extension/src/bridge-handlers/dispatch.ts",
-      "literal": "roles:preset-delete",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/extension/src/bridge-handlers/dispatch.ts",
-      "literal": "roles:preset-load",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/extension/src/bridge-handlers/dispatch.ts",
-      "literal": "roles:preset-save",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/extension/src/bridge-handlers/dispatch.ts",
-      "literal": "roles:remove",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/extension/src/bridge-handlers/dispatch.ts",
-      "literal": "roles:set",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/extension/src/bridge-handlers/lifecycle.ts",
-      "literal": "roles_list",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/extension/src/bridge-handlers/lifecycle.ts",
-      "literal": "roles:get-all",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
     },
     {
       "file": "packages/extension/src/browser-tool.ts",
@@ -536,13 +431,6 @@
       "disposition": "keep"
     },
     {
-      "file": "packages/extension/src/default-model-apply.ts",
-      "literal": "roles",
-      "count": 2,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
       "file": "packages/extension/src/project-init/dox-kb-config.ts",
       "literal": "kb",
       "count": 1,
@@ -571,48 +459,6 @@
       "disposition": "keep"
     },
     {
-      "file": "packages/extension/src/role-manager.ts",
-      "literal": "roles:get-all",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/extension/src/role-manager.ts",
-      "literal": "roles:preset-delete",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/extension/src/role-manager.ts",
-      "literal": "roles:preset-load",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/extension/src/role-manager.ts",
-      "literal": "roles:preset-save",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/extension/src/role-manager.ts",
-      "literal": "roles:remove",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/extension/src/role-manager.ts",
-      "literal": "roles:set",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
       "file": "packages/server/src/auth/auth.ts",
       "literal": "google",
       "count": 2,
@@ -632,20 +478,6 @@
       "count": 2,
       "reason": "Core WebSocket route scope (\"browser\"), not browser-plugin.",
       "disposition": "keep"
-    },
-    {
-      "file": "packages/server/src/browser-handlers/spawn-choice.ts",
-      "literal": "roles",
-      "count": 3,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/server/src/event-wiring.ts",
-      "literal": "roles_list",
-      "count": 2,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
     },
     {
       "file": "packages/server/src/identity/resolver-registry.ts",
@@ -758,13 +590,6 @@
       "count": 3,
       "reason": "Device-bearer holder kind (holder: \"browser\"), not browser-plugin.",
       "disposition": "keep"
-    },
-    {
-      "file": "packages/server/src/pi-agent-settings.ts",
-      "literal": "roles",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
     },
     {
       "file": "packages/server/src/pi/bridge-upgrade-auth.ts",
@@ -1061,13 +886,6 @@
       "disposition": "fix"
     },
     {
-      "file": "packages/shared/src/browser-protocol.ts",
-      "literal": "roles_list",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
       "file": "packages/shared/src/card-sections.ts",
       "literal": "kb",
       "count": 2,
@@ -1115,20 +933,6 @@
       "count": 1,
       "reason": "Generated MCP verb-tier table entry.",
       "disposition": "keep"
-    },
-    {
-      "file": "packages/shared/src/protocol.ts",
-      "literal": "roles_list",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
-    },
-    {
-      "file": "packages/shared/src/protocol.ts",
-      "literal": "roles:",
-      "count": 1,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
     },
     {
       "file": "packages/shared/src/provider-env-catalog.ts",
@@ -1255,13 +1059,6 @@
       "count": 1,
       "reason": "Recommended-extension catalog data (optional addon metadata).",
       "disposition": "keep"
-    },
-    {
-      "file": "packages/shared/src/role-schema.ts",
-      "literal": "roles",
-      "count": 4,
-      "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
-      "disposition": "fix"
     },
     {
       "file": "packages/shared/src/route-tiers.ts",
@@ -1871,6 +1668,13 @@
       "count": 1,
       "reason": "seeded by enforce-plugin-boundary-in-ci: move into the plugin or justify keep",
       "disposition": "fix"
+    },
+    {
+      "file": "packages/shared/src/protocol.ts",
+      "literal": "roles:",
+      "count": 1,
+      "reason": "Reserved host-namespace denylist (RESERVED_EVENT_PREFIXES): no plugin may emit a privileged roles:* pi.events listener into a session. Names the namespace to refuse it, not to serve it.",
+      "disposition": "keep"
     }
   ]
 }

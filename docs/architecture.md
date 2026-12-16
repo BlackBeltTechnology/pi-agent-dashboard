@@ -470,8 +470,8 @@ See change: bound-bridge-event-payloads.
 **Preset-targeted role write.** Optional `preset` on `role_set` / `roles:set`.
 
 - `role_set` (browser → server): `packages/server/src/pairing/browser-gateway.ts` forwards `preset`.
-- `roles:set` (server → bridge): `packages/extension/src/bridge-handlers/dispatch.ts` sets `data.preset`.
-- `packages/extension/src/role-manager.ts` `roles:set`:
+- `roles:set` (server → bridge): `packages/extension/src/bridge-handlers/dispatch.ts` sets `data.preset`. Routed via generic inbound registry → roles-plugin bridge.
+- `packages/roles-plugin/src/bridge/role-handlers.ts` `roles:set` (`registerRoleEventHandlers`):
   - `preset` absent, or `=== activePreset` → today's path: write live `roles`, mirror into active preset.
   - `preset` = other stored preset → write that preset's `roles[role]` alone. Live `roles` and `activePreset` unchanged.
   - `preset` unknown → `success: false`. No write.
@@ -2941,9 +2941,10 @@ See change: fix-auto-naming-reasoning-model.
 
 **Per-key ownership split of `~/.pi/agent/providers.json`.**
 
-- `role-manager.ts` (`packages/extension/src/`) = SOLE WRITER of role slice: `roles`, `rolePresets`, `activePreset`, `roleNames`, `removedRoles`. Atomic tmp+rename; preserves sibling keys.
+- `packages/extension/src/role-manager.ts` = core `@role` resolution only (`lookupRole`, `getModelRole`, `resolveNamingModel`). No disk I/O.
+- Role slice writers: core `update_roles` tool (`packages/extension/src/role-model-tools.ts`) + roles-plugin `roles:*` handlers (`packages/roles-plugin/src/bridge/role-handlers.ts`). Both call `saveRoleConfig` (`packages/shared/src/role-config-store.ts`). Owned keys: `roles`, `rolePresets`, `activePreset`, `roleNames`, `removedRoles`. Atomic tmp+rename; preserves sibling keys. See change: decouple-roles-plugin-bridge-wiring.
 - `provider-routes.ts` (`packages/server/src/routes/`) writes `providers` key of same file. Atomic tmp+rename; preserves other fields.
-- Role slice reading is NON-exclusive. Every reader normalizes through one shared TOTAL normalizer `parseRoleConfig(raw)` in `packages/shared/src/role-schema.ts`. Pure role-schema helpers (`DEFAULT_ROLE_NAMES`, `effectiveRoleNames`, `overlayRoles`, `splitRef`/`joinRef`, types) live there — no `node:fs`, so client bundles it. `role-manager.ts` `loadRoleConfig` keeps file read but delegates normalization to `parseRoleConfig`.
+- Role slice reading is NON-exclusive. Every reader normalizes through one shared TOTAL normalizer `parseRoleConfig(raw)` in `packages/shared/src/role-schema.ts`. Pure role-schema helpers (`DEFAULT_ROLE_NAMES`, `effectiveRoleNames`, `overlayRoles`, `splitRef`/`joinRef`, types) live there — no `node:fs`, so client bundles it. `loadRoleConfig` (`packages/shared/src/role-config-store.ts`) keeps file read, delegates normalization to `parseRoleConfig`.
 
 **Declared read corrections vs old `roles:get-all`.**
 

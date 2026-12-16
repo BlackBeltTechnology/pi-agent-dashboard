@@ -27,7 +27,7 @@ export function setupHistoryLoad(initialStatus = "connected") {
       }, [mark]);
       const setters: any = {
         setSessions: vi.fn(), setSessionStates, setSessionCommands: vi.fn(), setFileResults: vi.fn(),
-        setOpenspecMap: vi.fn(), setModelsMap: vi.fn(), setRolesMap: vi.fn(), setSpawnResult: vi.fn(),
+        setOpenspecMap: vi.fn(), setModelsMap: vi.fn(), setSpawnResult: vi.fn(),
         setSessionOrderMap: vi.fn(), setPinnedDirectories: vi.fn(), setFavoriteModels: vi.fn(),
         setTerminals: vi.fn(), setEditorStatuses: vi.fn(), setDiscoveredServers: vi.fn(),
         setSpawnErrors: vi.fn(), setResumeErrors: vi.fn(),

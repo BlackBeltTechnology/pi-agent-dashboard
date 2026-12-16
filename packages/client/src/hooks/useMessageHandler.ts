@@ -13,7 +13,7 @@ import type { CardSectionPrefs } from "@blackbelt-technology/pi-dashboard-shared
 import type { DisplayPrefs } from "@blackbelt-technology/pi-dashboard-shared/display-prefs.js";
 import type { ProviderRefreshError } from "@blackbelt-technology/pi-dashboard-shared/protocol.js";
 import type { TerminalSession } from "@blackbelt-technology/pi-dashboard-shared/terminal-types.js";
-import type { CommandInfo, DashboardSession, FileEntry, ModelInfo, OpenSpecData, OpenSpecGroup, RoleInfo } from "@blackbelt-technology/pi-dashboard-shared/types.js";
+import type { CommandInfo, DashboardSession, FileEntry, ModelInfo, OpenSpecData, OpenSpecGroup } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { useCallback, useEffect, useRef } from "react";
 import type { DiscoveredServerInfo } from "../components/connectivity/ServerSelector.js";
 import type { ToastVariant } from "../components/primitives/Toast.js";
@@ -103,7 +103,7 @@ export interface SpawnErrorDetail {
   terminatedPids?: number[];
 }
 
-import { applyPluginConfigUpdate, clearSessionEvents, getPluginConfig, intentStore, publishSessionData, publishSessionEvent, publishSessionEvents } from "@blackbelt-technology/dashboard-plugin-runtime/host";
+import { applyPluginConfigUpdate, clearSessionEvents, intentStore, publishSessionData, publishSessionEvent, publishSessionEvents } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 
 /**
  * Group key a session's ended count belongs under (D4/D9): the same
@@ -146,7 +146,6 @@ export interface MessageHandlerSetters {
    * See change: upgrade-model-selector-primitives.
    */
   setModelRefreshErrorsMap: React.Dispatch<React.SetStateAction<Map<string, ProviderRefreshError[]>>>;
-  setRolesMap: React.Dispatch<React.SetStateAction<Map<string, RoleInfo>>>;
   setSpawnResult: React.Dispatch<React.SetStateAction<{ success: boolean; message: string } | null>>;
   setSessionOrderMap: React.Dispatch<React.SetStateAction<Map<string, string[]>>>;
   setPinnedDirectories: React.Dispatch<React.SetStateAction<string[]>>;
@@ -358,7 +357,7 @@ export function useMessageHandler(
 ): (msg: ServerToBrowserMessage) => void {
   const {
     setSessions, setSessionStates, setSessionCommands,
-    setFileResults, setChangedOnDisk, setOpenspecMap, setFolderGitMap, setOpenspecGroupsMap, setModelsMap, setModelRefreshErrorsMap, setRolesMap, setSpawnResult,
+    setFileResults, setChangedOnDisk, setOpenspecMap, setFolderGitMap, setOpenspecGroupsMap, setModelsMap, setModelRefreshErrorsMap, setSpawnResult,
     setSessionOrderMap, setPinnedDirectories, setCollapsedFolders, setExpandedFolders, setCardSections, setGroupByPrefs, setFavoriteModels, setWorkspaces, setTerminals,
     setDiscoveredServers, setSpawnErrors, setResumeErrors,
     setDisplayPrefs, setLoadingHistory, setReplayInFlight, setCanvasMap, setHistoryGaps, setHistorySpliceRev,
@@ -1137,47 +1136,6 @@ export function useMessageHandler(
           const next = new Map(prev);
           next.set(msg.sessionId, errs);
           return next;
-        });
-        const prevCfg = getPluginConfig("roles") as Record<string, unknown>;
-        applyPluginConfigUpdate({
-          type: "plugin_config_update",
-          id: "roles",
-          config: { ...prevCfg, models: msg.models },
-        });
-        break;
-      }
-
-      case "roles_list": {
-        // Roles are GLOBAL in pi-flows (single `~/.pi/agent/providers.json`).
-        // The `sessionId` on this WS message only identifies the session that
-        // *initiated* the change — the data itself has no session dimension.
-        // We mirror the global storage by routing the payload through the
-        // built-ins plugin's config (`usePluginConfig<BuiltinsConfig>` in
-        // BuiltInRolesSettings reads it). This piggybacks on the existing
-        // plugin-config plumbing used by every other plugin’s settings UI.
-        //
-        // See change: fix-pi-flows-end-to-end (Group 5 — global roles+models).
-        const roleInfo = {
-          roles: msg.roles,
-          presets: msg.presets,
-          activePreset: msg.activePreset,
-          // Carry the built-in role-name set into the roles plugin config so
-          // BuiltInRolesSettings renders the Built-in/Custom split and the
-          // "＋ Add custom role" control. Dropping it here (the original defect)
-          // forced the flat back-compat layout.
-          // See change: fix-builtin-role-names-relay.
-          builtinRoleNames: msg.builtinRoleNames,
-        };
-        setRolesMap((prev) => {
-          const next = new Map(prev);
-          next.set(msg.sessionId, roleInfo);
-          return next;
-        });
-        const prevCfg = getPluginConfig("roles") as Record<string, unknown>;
-        applyPluginConfigUpdate({
-          type: "plugin_config_update",
-          id: "roles",
-          config: { ...prevCfg, ...roleInfo },
         });
         break;
       }
@@ -2268,5 +2226,5 @@ export function useMessageHandler(
         break;
       }
     }
-  }, [send, clearSpawningCwd, navigate, setSessions, setSessionStates, setSessionCommands, setFileResults, setChangedOnDisk, setOpenspecMap, setModelsMap, setModelRefreshErrorsMap, setRolesMap, setSpawnResult, setSessionOrderMap, setPinnedDirectories, setCollapsedFolders, setExpandedFolders, setCardSections, setGroupByPrefs, setFavoriteModels, setWorkspaces, setTerminals, setDiscoveredServers, setLoadingHistory, setReplayInFlight, setCanvasMap, spawningCwdsRef, subscribedRef, pendingTerminalCwdRef, maxSeqMapRef, selectedSessionIdRef, loadingHistoryTimersRef, replayInFlightTimersRef, replayPersister, flushLiveEvents, scheduleLiveFlush, publishGap, setHistorySpliceRev, setEndedTotalsMap, setPagedCount, setSnapshotGeneration, setPageReplyGen, setPageExhausted, sessionsRef, openspecGetInflightRef, markHistoryLoadFailed, clearHistoryLoadFailed, onSpawnFailed]);
+  }, [send, clearSpawningCwd, navigate, setSessions, setSessionStates, setSessionCommands, setFileResults, setChangedOnDisk, setOpenspecMap, setModelsMap, setModelRefreshErrorsMap, setSpawnResult, setSessionOrderMap, setPinnedDirectories, setCollapsedFolders, setExpandedFolders, setCardSections, setGroupByPrefs, setFavoriteModels, setWorkspaces, setTerminals, setDiscoveredServers, setLoadingHistory, setReplayInFlight, setCanvasMap, spawningCwdsRef, subscribedRef, pendingTerminalCwdRef, maxSeqMapRef, selectedSessionIdRef, loadingHistoryTimersRef, replayInFlightTimersRef, replayPersister, flushLiveEvents, scheduleLiveFlush, publishGap, setHistorySpliceRev, setEndedTotalsMap, setPagedCount, setSnapshotGeneration, setPageReplyGen, setPageExhausted, sessionsRef, openspecGetInflightRef, markHistoryLoadFailed, clearHistoryLoadFailed, onSpawnFailed]);
 }

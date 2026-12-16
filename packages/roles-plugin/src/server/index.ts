@@ -8,7 +8,17 @@
  * still read its role schema. Optional host services `host.remirrorPiDefaults`
  * / `host.defaultModelRef` are consumed lazily (absent → no-op).
  *
- * See change: add-roles-read-api, default-model-follows-role.
+ * Also relays the bridge's `roles_list` plugin message (the global role map a
+ * session's roles bridge entry pushes after a mutation, on request and when the
+ * session is ready) to every browser as a global `roles_list` frame. The frame
+ * carries no `sessionId`: roles are global (one `providers.json`), so it is a
+ * plugin domain event, not a session frame.
+ *
+ * The role watcher also broadcasts that frame when the role config changes on
+ * disk, so an `update_roles` tool call or a hand edit reaches clients live.
+ *
+ * See change: add-roles-read-api, default-model-follows-role,
+ * decouple-roles-plugin-bridge-wiring.
  */
 
 import { homedir } from "node:os";
@@ -16,13 +26,53 @@ import { join } from "node:path";
 import type { ServerPluginContext } from "@blackbelt-technology/dashboard-plugin-runtime/server";
 import { getDashboardConfigDir } from "@blackbelt-technology/pi-dashboard-shared/dashboard-paths.js";
 import { readRoleConfigFromDisk } from "@blackbelt-technology/pi-dashboard-shared/role-config-disk.js";
+import { DEFAULT_ROLE_NAMES, overlayRoles, type RoleConfig } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
 import { registerDefaultModelUsage, remirrorPiDefaults } from "./host-default-model.js";
 import { createRoleBindings } from "./role-bindings.js";
 import { startRoleWatcher } from "./role-watcher.js";
 import { mountRolesRoutes } from "./roles-routes.js";
 
+/** `plugin_pi_message` type the roles bridge entry sends (see `../bridge/index.ts`). */
+const ROLES_LIST_MESSAGE = "roles_list";
+
+/** The `roles_list` payload fields the client reads; anything else is dropped. */
+export function toRolesListFrame(envelope: unknown): Record<string, unknown> | undefined {
+  const payload = (envelope as { payload?: unknown } | null)?.payload;
+  if (!payload || typeof payload !== "object") return undefined;
+  const p = payload as Record<string, unknown>;
+  if (!p.roles || typeof p.roles !== "object") return undefined;
+  return {
+    type: ROLES_LIST_MESSAGE,
+    roles: p.roles,
+    presets: Array.isArray(p.presets) ? p.presets : [],
+    activePreset: typeof p.activePreset === "string" ? p.activePreset : null,
+    builtinRoleNames: Array.isArray(p.builtinRoleNames) ? p.builtinRoleNames : [],
+  };
+}
+
+/**
+ * The `roles_list` frame for the role config on disk — what the bridge's
+ * `roles:get-all` answers, built server-side so a change made outside the
+ * Settings UI (the agent's `update_roles` tool, a hand edit) reaches connected
+ * clients too.
+ */
+export function rolesFrameFromConfig(cfg: RoleConfig): Record<string, unknown> {
+  return {
+    type: ROLES_LIST_MESSAGE,
+    roles: overlayRoles(cfg),
+    presets: cfg.rolePresets,
+    activePreset: cfg.activePreset,
+    builtinRoleNames: [...DEFAULT_ROLE_NAMES],
+  };
+}
+
 async function registerPlugin(ctx: ServerPluginContext): Promise<void> {
   ctx.logger.info("roles-plugin server entry activated");
+
+  ctx.registerPiHandler(ROLES_LIST_MESSAGE, (envelope) => {
+    const frame = toRolesListFrame(envelope);
+    if (frame) ctx.broadcastToSubscribers(frame);
+  });
 
   // `roles.bindings` service: provided synchronously during registration (never
   // inside a hook) so consumers can `consume` it in their own `onReady`.
@@ -49,6 +99,9 @@ async function registerPlugin(ctx: ServerPluginContext): Promise<void> {
       dir: join(homedir(), ".pi", "agent"),
       readRoles: () => readRoleConfigFromDisk().roles,
       onChange: () => {
+        // A role change on disk (update_roles, a hand edit, the Settings UI)
+        // reaches every connected client. See change: decouple-roles-plugin-bridge-wiring.
+        ctx.broadcastToSubscribers(rolesFrameFromConfig(readRoleConfigFromDisk()));
         void engine.runPass("change");
         // Host re-mirrors the `@role` default into pi when its resolution moved (D4).
         remirrorPiDefaults(consume, (m) => ctx.logger.warn(m));
