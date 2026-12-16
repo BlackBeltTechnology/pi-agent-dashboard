@@ -348,7 +348,8 @@ Core plugin management (`/api/plugins`, `/api/plugins/:id/*`,
 Non-session browser commands gated in `pairing/browser-gateway.ts` via
 `classifyWsRoad` (`identity/ws-road-classification.ts`). Resource
 `{ kind, ws:<type>, cwd?, pluginId? }`. `plugin_action` ⇒ `plugin:<msg.pluginId>:write`;
-plugin custom frames (`registerBrowserHandler`) ⇒ `plugin:<registering id>:write`.
+plugin custom frames (`registerBrowserHandler`) ⇒ `plugin:<registering id>:<access>`; `<access>` = `read|write` from the plugin's `ctx.registerWsMessageScope` entry (default `write`).
+Plugin declares `{type, scope: session|non-session, tier, access?}` per frame via `ctx.registerWsMessageScope`; undeclared ⇒ `operate` tier, unclassified scope.
 Principal-less socket DROPPED. Deny = silent drop. Session-owned frames never consult
 the policy.
 

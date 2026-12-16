@@ -35,6 +35,7 @@ import { hostname } from "node:os";
 import { join } from "node:path";
 import type { ServerPluginContext } from "@blackbelt-technology/dashboard-plugin-runtime/server";
 import { getDashboardConfigDir } from "@blackbelt-technology/pi-dashboard-shared/dashboard-paths.js";
+import { BROWSER_PLUGIN_WS_SCOPES } from "../protocol.js";
 import { AuditRing } from "./audit.js";
 import { AwaitTracker } from "./await-state.js";
 import { canOpenChrome, dedicatedAvailability, resolveChromeBinary } from "./capability.js";
@@ -156,6 +157,9 @@ async function registerPlugin(ctx: ServerPluginContext): Promise<void> {
   });
 
   registerBrowserWsRoutes(ctx, manager);
+  // Scope + tier of the frames below, declared to the host (core tables carry
+  // none of these literals). See change: decouple-browser-plugin-protocol.
+  ctx.registerWsMessageScope(BROWSER_PLUGIN_WS_SCOPES);
   status.registerHandlers(ctx);
   registerBrowserRoutes(ctx.fastify, {
     manager,

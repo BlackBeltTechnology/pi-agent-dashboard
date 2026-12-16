@@ -10,8 +10,8 @@ import {
 import {
   __resetSlotClaimsVersionForTests,
 } from "@blackbelt-technology/dashboard-plugin-runtime/test-support";
-import type { BrowserRelayStatusMessage } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { BrowserRelayStatusMessage } from "../../protocol.js";
 import * as store from "../relay-store.js";
 
 function status(tabIds: number[]): BrowserRelayStatusMessage {

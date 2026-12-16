@@ -36,7 +36,7 @@ import {
   hostIdFromPublicKey,
   verifyHostSignature,
 } from "@blackbelt-technology/pi-dashboard-shared/browser-host-identity.js";
-import type { BrowserHostProfileRow } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
+import type { BrowserHostProfileRow } from "../protocol.js";
 import type { AuditRing } from "./audit.js";
 import { type RelaySocket, WS_OPEN } from "./relay/extension-socket.js";
 

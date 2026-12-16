@@ -21,9 +21,8 @@ import { createPrivateKey, sign as edSign, generateKeyPairSync, type KeyObject }
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { buildHostSignedMessage, hostIdFromPublicKey } from "@blackbelt-technology/pi-dashboard-shared/browser-host-identity.js";
-import type { BrowserHostIdentity } from "@blackbelt-technology/pi-dashboard-shared/browser-host-ipc.js";
-import type { BrowserHostProfileRow } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
 import { chromeUserDataDir, listChromeProfiles, type ProfileDiscoveryDeps } from "@blackbelt-technology/pi-dashboard-shared/chrome-profiles.js";
+import type { BrowserHostIdentity, BrowserHostProfileRow } from "./contract.js";
 import { type CryptoPort, canEncrypt, decrypt, type EncryptedBlob, encrypt, type FsPort, nodeFsPort, readVersionedJson, writeJsonAtomic } from "./store.js";
 import type { TargetPort } from "./target.js";
 
