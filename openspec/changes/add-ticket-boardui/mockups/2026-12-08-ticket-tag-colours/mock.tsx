@@ -1,8 +1,8 @@
 // Colour by meaning on the ticket board (user request 2026-12-08: "a more colorful UI for tags like
 // critical / moderate, or in-review / blocked / to-do"). Real <EmbeddedApp> + the proposed board app;
 // Current = the 2026-12-03 grey look (BoardLook off), Proposed = severity tones from config:
-//   priority: band by position in config@1 `priorities` (highest first) -> error / warning / info / neutral
-//   status:   PROPOSED optional config@1 `workflow.tones[state]`, else the state's category tone.
+//   priority: band by position in config.yaml `priorities` (highest first) -> error / warning / info / neutral
+//   status:   PROPOSED optional config.yaml `workflow.tones[state]`, else the state's category tone.
 // No project-specific names in code (design D5/D6). Word + glyph stay, so colour is never the only
 // signal (WCAG 1.4.1). Rules: Von Restorff (lawsofux.com/von-restorff-effect) for the top bands,
 // similarity (lawsofux.com/law-of-similarity) for same-tone columns, Nielsen #4 for one vocabulary. See change: add-ticket-boardui (specs ticket-board-ui: cards, columns, detail).

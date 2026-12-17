@@ -1,7 +1,7 @@
 blocked_by:
   - change: add-ticket-common-format
-    reason: tix is built on its packages/ticket-cycle scaffold, format core (parse, fold, per-event move check, derive, tree check, schema-copy rule, diagnostic rule catalogue, rename/retirement mapping, theme matcher, migrate(kind, value, from, to)), schemas and templates
+    reason: tix is built on its packages/ticket-cycle scaffold, format core (parse, fold, per-event move check, derive, tree check against the repo schemas and bundled meta-schema, diagnostic rule catalogue, former-name and retirement-flag resolution, theme matcher), initial schemas and templates
 not_blocked_by: []
-# add-ticket-boardui: read-only board spawns `tix show KEY --json --root <cwd>` and `tix --version`; consumes cli-schemas/show@1.json (it declares the blocked_by edge on this change)
+# add-ticket-boardui: read-only board spawns `tix show KEY --json --root <cwd>` and `tix --version`; consumes cli-schemas/show@1.json; its copy-only "Commands" block mirrors tix move/claim semantics (no transition graph, move-backward / reason-missing / duplicate-target-missing warnings, `claim --backward`) (it declares the blocked_by edge on this change)
 related:
   - add-ticket-boardui

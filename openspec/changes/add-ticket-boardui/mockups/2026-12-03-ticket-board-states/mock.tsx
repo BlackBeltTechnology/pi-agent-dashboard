@@ -1,5 +1,5 @@
 // Ticket board states: the sidebar entry (before/after first open, absent), folder gates
-// (no config.yaml, not a ticket folder), config error, newer format, read errors (capped list),
+// (no config.yaml, not a ticket folder), config error, read errors (capped list),
 // git header variants and loading. Real host parts + the proposed board app (design D13).
 // See change: add-ticket-boardui (specs ticket-board-ui: folder entry, embedded app, banners, read errors, git header).
 import { diagnostics } from "@ticket-board/data.ts";
@@ -67,15 +67,8 @@ const mock: Mock = {
       title: "Board - broken config.yaml",
       width: 1100,
       why: "configError: the error and tix validate, no columns.",
-      fixtures: ticketFixtures({ configError: "config.yaml line 12: workflow.transitions.todo: unknown state `in-reveiw`" }),
+      fixtures: ticketFixtures({ configError: "config.yaml line 12: workflow.initial: unknown state `in-reveiw`" }),
       proposed: <BoardFrame height={360} />,
-    },
-    {
-      title: "Board - newer ticket format",
-      width: 1280,
-      why: "formatTooNew: one banner to update the dashboard; no read-error indicator for those files.",
-      fixtures: ticketFixtures({ formatTooNew: "tickets" }),
-      proposed: <BoardFrame />,
     },
     {
       title: "Board - 500 read errors, capped list",

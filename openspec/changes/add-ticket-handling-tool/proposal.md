@@ -9,7 +9,7 @@ Once a repository carries `tickets/` (format: `add-ticket-common-format`), agent
   - query required (listing stays with `tix list`);
   - opens the project's existing kb index through the kb library and refreshes it the same way `kb_search` does (bounded freshness wait); no second index;
   - searches only ticket folders (`pathPrefix`), collapses hits from `ticket.md` / `comments.md` / `relations.md` / `attachments.md` into one result per ticket (key, title, status, assignee, rank, best file + section, snippet);
-  - filters `eq | in | gte | lte | exists` on `status`, `status_category`, `type`, `priority`, `assignee`, `reporter`, `components`, `labels`, `referenced_modules`, `rank`, `changes`, `created`, `updated`, `resolved`, evaluated on the ticket's folder state, so a `comments.md` hit is filtered by its ticket's state;
+  - filters `eq | in | gte | lte | exists` (values match current names; a `formerly` value maps to its current name with a warning) on `status`, `status_category`, `type`, `priority`, `assignee`, `reporter`, `components`, `labels`, `referenced_modules`, `rank`, `changes`, `created`, `updated`, `resolved`, evaluated on the ticket's folder state, so a `comments.md` hit is filtered by its ticket's state;
   - weighting: kb score × the first matching `tickets/config.yaml` `search_weights` factor (template default: `done`-category tickets — `done`, `not-planned`, `duplicate` — 0.6 with a linked change, 0.8 without; open 1.0);
   - resolves the tickets root and folders with `tix`'s own functions (from a submodule cwd too, and `TIX_ROOT` root mode without git): this change extracts them from `tix`'s CLI code into `pi-dashboard-ticket-cycle` (`./repo` export) and switches `tix` to them;
   - query runs on kb's shared query worker host, imported from the kb package with no kb change (Stop and timeout apply); when the worker is unavailable the host falls back to an in-process query like `kb_search`; its own reindex state on a separate connection refreshes an existing index like `kb_search`, but never starts a first build or a forced rebuild;
@@ -53,7 +53,7 @@ Before launch: clean `develop` (no conflict or staged foreign work), dashboard r
 
 ## Impact
 
-- New `packages/ticket-cycle-extension/` (extension entry, `ticket_handling` registration, `ticket_search` module, `tickets/config.yaml` reader with schema check via `yaml` + ajv, tests, fixtures, eval script, `AGENTS.md`, README); release wiring (`publish.yml` `PACKAGES`, root vitest `projects`).
+- New `packages/ticket-cycle-extension/` (extension entry, `ticket_handling` registration, `ticket_search` module, `tickets/config.yaml` reader validated via `yaml` + ajv against the repo's unversioned `tickets/.schema/config.json` after the bundled meta-schema check, tests, fixtures, eval script, `AGENTS.md`, README); release wiring (`publish.yml` `PACKAGES`, root vitest `projects`).
 - `packages/ticket-cycle/`: new `src/repo/` (root resolution + tracked-folder enumeration extracted from `src/cli/`, exported as `./repo`); a test cross-checking the routing row in `templates/tickets-guide.md`.
 - Users enable the extension through pi `packages[]`; repos without `tickets/` get a clear "no tickets tree" result.
 - Downstream gate (T9): judo-ng `import-jira-tickets` merges only after a release containing this tool.

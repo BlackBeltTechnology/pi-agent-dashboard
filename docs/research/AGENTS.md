@@ -19,6 +19,7 @@ Research dossiers + explore-only spikes. One row per file. Per-file detail in `<
 | `containerized-spawn.md` | No impl. Container spawn (docker/podman) for pi: A whole-pi-in-container vs B tool delegation… → see `containerized-spawn.md.AGENTS.md` |
 | `context-injection-ab-test.md` | A/B non-inferiority experiment: pi context injections. Harness `scripts/ab-context/`. → see `context-injection-ab-test.md.AGENTS.md` |
 | `dmd-phased-dmd-video-distillation.md` | DMD / DMD2 / Phased DMD (arXiv 2510.27684, CVPR 2026) few-step distillation of video diffusion… → see `dmd-phased-dmd-video-distillation.md.AGENTS.md` |
+| `electron-embedded-agent-browser.md` | Explore → OpenSpec `add-electron-local-agent-browser`. Partial impl, uncommitted. `WebContentsView` + `webContents.debugger` impersonates Playwright ext (wire v2). Pane native placement, pop-out/dock, `@electron` opt-in. obscura.sh = experiment. No Chrome profile reuse (phase 2 cookie import). 2026-12-14. |
 | `flux-3-video-production.md` | Research + plan only. FLUX 3 as optional `--backend flux3` i2v + keyframe backend for `video-production`. → see `flux-3-video-production.md.AGENTS.md` |
 | `gae-geometry-native-autoencoder-skill.md` | Research + skill plan. TencentARC GAE (arXiv 2609.24981) → proposed `gae-world-gen` skill. Plan only. → see `gae-geometry-native-autoencoder-skill.md.AGENTS.md` |
 | `gemini-transcribe-vs-soniox-hungarian.md` | Measurement spike (2026-12-11). Gemini Transcribe 1 / Live 1 vs Soniox v6 on Hungarian meetings. Batch text ~tie, Gemini better diarization (≤15-min cap); Live finalises only at VAD end → 9–25 s p50 final vs Soniox 3.5–4.3 s. Keep Soniox default. No impl. → see `gemini-transcribe-vs-soniox-hungarian.md.AGENTS.md` |
@@ -36,6 +37,7 @@ Research dossiers + explore-only spikes. One row per file. Per-file detail in `<
 | `mira-scene-deck3d.md` | Explore-only. Mira-Scene (arXiv 2609.23796) single-image→3D scene for deck3d… → see `mira-scene-deck3d.md.AGENTS.md` |
 | `mobile-app-bubblewrap-vs-capacitor.md` | Explore-only. Mobile app: Bubblewrap vs Capacitor; verdict native Kotlin host. → see `mobile-app-bubblewrap-vs-capacitor.md.AGENTS.md` |
 | `native-rewrite-go-rust-candidates.md` | No impl. Go/Rust rewrite candidates. Verdict: not yet — bottleneck spawn/IO/polling, not CPU. → see `native-rewrite-go-rust-candidates.md.AGENTS.md` |
+| `needle-desktop-control.md` | Explore → OpenSpec `desktop-tape-replayer`. Needle 2/3 as intent router for agent-desktop (eval 75/82, held-out pending); desktape port = rewrite over Cua Driver MCP. → see `research/needle-desktop-control.md.AGENTS.md` |
 | `neutral-shell-deploy-and-pairing-durability.md` | Explore-only. Test shell pi-dashboard.dev/app/: no release needed… → see `neutral-shell-deploy-and-pairing-durability.md.AGENTS.md` |
 | `oci-cwd-delegation.md` | No impl. OCI image from CWD (crane/oras/umoci/buildah,… → see `oci-cwd-delegation.md.AGENTS.md` |
 | `omp-agent-parallel-support.md` | No impl. Parallel pi+omp agents, per-session selectable, both… → see `omp-agent-parallel-support.md.AGENTS.md` |

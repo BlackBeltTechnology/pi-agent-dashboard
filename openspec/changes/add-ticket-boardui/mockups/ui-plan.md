@@ -45,10 +45,10 @@ Mocks: `2026-12-03-ticket-board`, `2026-12-03-ticket-detail`, `2026-12-03-ticket
 | Phone detail | `#2026-12-03-ticket-detail/12` |
 | Count appears after first open; folder without tickets | `#2026-12-03-ticket-board-states/1`–`/3` |
 | tickets/ without config.yaml; Not available for this folder | `#2026-12-03-ticket-board-states/4`, `/5` |
-| Broken config; newer format banner | `#2026-12-03-ticket-board-states/6`, `/7` |
-| Read errors (500 → 200 + "and 300 more"; singular) | `#2026-12-03-ticket-board-states/8`, `/9` |
-| Uncommitted keys; live updates off; outside git | `#2026-12-03-ticket-board-states/10`, `/11` |
-| First build loading | `#2026-12-03-ticket-board-states/12` |
+| Broken config | `#2026-12-03-ticket-board-states/6` (former frame `/7` "newer format" removed 2026-12-17: no schema versioning, no `formatTooNew`; later frames shifted down by one) |
+| Read errors (500 → 200 + "and 300 more"; singular) | `#2026-12-03-ticket-board-states/7`, `/8` |
+| Uncommitted keys; live updates off; outside git | `#2026-12-03-ticket-board-states/9`, `/10` |
+| First build loading | `#2026-12-03-ticket-board-states/11` |
 
 Not mocked: folder-menu item "Open ticket board" (host `useFolderMenuItem` row, no new UI); live-update arrival
 (`ticket_board_changed` over the dashboard socket; covered by e2e F-tasks).
@@ -60,10 +60,10 @@ Not mocked: folder-menu item "Open ticket board" (host `useFolderMenuItem` row, 
 - Pre-existing debt: `<EmbeddedApp>` Back link `text-blue-400` fails 4.5:1 in light (axe `color-contrast`), every embedded app.
 - Card fields carry priority as a word only: the board payload has no priority order, so no tint by importance (no project-specific names, D5/D6).
   ACCEPTED 2026-12-08 (`#2026-12-08-ticket-tag-colours`): colour by meaning, still no names in code.
-  - Priority: band = position in config@1 `priorities` (highest first) split into 4 → `--severity-{error,warning,info,neutral}-*`
+  - Priority: band = position in the active `config.yaml` `priorities` (highest first) split into 4 → `--severity-{error,warning,info,neutral}-*`
     triple + chevron (double-up, up, equal, down) + word. Needs `/board` to return `priorities` (ticket-board-api delta).
   - Status: column header = `SettingsStatusPill` (tone + category glyph + label) + 3 px top rule `--severity-<tone>-border`;
-    detail status pill same tone. Tone = PROPOSED optional config@1 `workflow.tones[state]` (cross-change request to
+    detail status pill same tone. Tone = PROPOSED optional `config.yaml` `workflow.tones[state]` (cross-change request to
     `add-ticket-common-format`, like `workflow.labels`), else category tone (todo neutral, in-progress info, done success).
 - ACCEPTED 2026-12-08 (`#2026-12-08-ticket-too-large-partial`): `detail_too_large` shows what it can. Server falls back to
   the format-core files (ticket.md body, relations.md, comments.md; never events.jsonl), capped: description 16,000 characters
@@ -93,7 +93,7 @@ Not mocked: folder-menu item "Open ticket board" (host `useFolderMenuItem` row, 
   The numbered frames are still under review, so all three mocks stay `open` (`mock-decide` records whole mocks only).
 - 2026-12-08, user: **colour for priority and status accepted** (`#2026-12-08-ticket-tag-colours`, as proposed: 4 priority bands, moderate
   stays info). The board app now renders it by default, so the 2026-12-03 mocks show it too. Follow-ups for the change artifacts:
-  `/board` returns `priorities` (ticket-board-api); optional `workflow.tones` in config@1 (request to `add-ticket-common-format`).
+  `/board` returns `priorities` (ticket-board-api); optional `workflow.tones` in `config.yaml` (request to `add-ticket-common-format`).
 - 2026-12-08, user: **too-large partial accepted** (`#2026-12-08-ticket-too-large-partial`, as proposed: caps 16,000 / 20 / 4,000).
 - 2026-12-08, user: **`2026-12-03-ticket-detail` accepted** (sections, commands, errors; all 12 frames + Locate).
 - 2026-12-08, user: **`2026-12-03-ticket-board-states` accepted** (entry, gates, errors, header states; all 12 frames + Locate).

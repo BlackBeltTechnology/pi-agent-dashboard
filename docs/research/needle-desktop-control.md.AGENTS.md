@@ -1,0 +1,7 @@
+# research/needle-desktop-control.md — index
+
+Research dossier, explore-mode → OpenSpec `desktop-tape-replayer`, date 2026-12-10. Goal: fast model for desktop control. Needle 2/3 (CQ2, 45M/29–121M, `pip install cactus-compute` 4.3.1 [V]) as intent router for agent-desktop: eval 3 (82 items, 14 tools) 75/82 tuned, same-item → optimistic, held-out needed [V]. Median 29 ms/call [V]. Confidence: correct ~0.6, wrong ~0.4; gate ≥0.7 precision 1.00 on ~35% calls [V]. Needle cannot select elements (no vision) → larger model authors tapes. agent-desktop 61 cmds / 12 groups, macOS/Win/Linux, no model, no recording [D]; macOS TCC denies unsigned `pi-dashboard.app` [V]. desktape (ITLine, MIT, `desktape.py` 11.8k lines, commit `e222b76`) = YAML tape + replay; backend Cua Driver over MCP, NOT agent-desktop; port = rewrite (5 `call()` impls) [V]. Cua not installed; `--require-signature` needs cosign [V]. Decision: tape replayer on agent-desktop + Cua backend, new package, via OpenSpec `openspec/changes/desktop-tape-replayer/`. Related `docs/models/llm.md`, `docs/research/cactus-whistle-hungarian.md`, `packages/extension/.pi/skills/browser/references/desktop.md`.
+
+## Directory-row summary (moved from docs/AGENTS.md)
+
+Research dossier. Desktop control: Needle 2/3 as router for agent-desktop (eval 75/82, held-out pending), agent-desktop 61 cmds, desktape port = rewrite over Cua Driver MCP. Decision: tape replayer + Cua backend via OpenSpec `desktop-tape-replayer`.

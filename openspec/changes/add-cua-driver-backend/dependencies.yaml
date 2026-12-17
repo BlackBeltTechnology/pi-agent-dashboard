@@ -1,0 +1,6 @@
+blocked_by:
+  - change: desktop-tape-replayer
+    reason: implements the backend protocol and executor introduced there
+not_blocked_by: []
+related:
+  - change: add-desktop-intent-router

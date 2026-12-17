@@ -79,11 +79,11 @@ export function createBrowserTools(): BrowserToolDef[] {
       name: "browser_connect",
       label: "Connect a browser",
       description:
-        "Get a browser for this task. Optional `target`: \"@dedicated\" (the dashboard's own Chrome profile), \"@headless\", or a Chrome profileDirectory. Without it the user's default applies. Returns the browser used (`dedicated` | `profile` | `headless`); for dedicated/profile also `cdpUrl` (run `agent-browser connect <cdpUrl>`) and `liveView` (true = the first tab opens in the user's pane automatically, do not call browser_show_in_pane for it). `unavailable` + `options` means: ask the user which option to use, then call again with that `target`; `stopped: true` means stop and report the reason. Calling again while you hold the dedicated browser closes it and issues a new cdpUrl.",
+        "Get a browser for this task. Optional `target`: \"@dedicated\" (the dashboard's own Chrome profile), \"@headless\", \"@electron\" (the Electron app's embedded browser, when the desktop app is connected), or a Chrome profileDirectory. Without it the user's default applies. Returns the browser used (`dedicated` | `profile` | `electron` | `headless`); for dedicated/profile/electron also `cdpUrl` (run `agent-browser connect <cdpUrl>`) and `liveView` (true = the first tab opens in the user's pane automatically, do not call browser_show_in_pane for it). `unavailable` + `options` means: ask the user which option to use, then call again with that `target`; `stopped: true` means stop and report the reason. Calling again while you hold the dedicated browser closes it and issues a new cdpUrl.",
       parameters: {
         type: "object",
         properties: {
-          target: { type: "string", minLength: 1, maxLength: 128, description: "@dedicated, @headless or a Chrome profileDirectory; default: the user's configured browser." },
+          target: { type: "string", minLength: 1, maxLength: 128, description: "@dedicated, @headless, @electron or a Chrome profileDirectory; default: the user's configured browser." },
         },
         additionalProperties: false,
       },

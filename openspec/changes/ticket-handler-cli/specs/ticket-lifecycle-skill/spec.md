@@ -2,7 +2,7 @@
 
 ### Requirement: Lifecycle skill content
 
-The `ticket-cycle` skill registered in `pi.skills` SHALL carry its triggers in `description` and SHALL describe in its body, in imperative form: the command summary, the `--json` result and error contract (detail in `references/commands.md`), the merge procedure, and triage-only changes. It SHALL state that ticket files change only through `tix`, never by hand, and give the `git` remedy where `tix` has none (far-future event, changed `.schema/` copy).
+The `ticket-cycle` skill registered in `pi.skills` SHALL carry its triggers in `description` and SHALL describe in its body, in imperative form: the command summary, the `--json` result and error contract (detail in `references/commands.md`), the merge procedure, the schema and config change loop, and triage-only changes. It SHALL state that ticket files change only through `tix`, never by hand, and give the `git` remedy where `tix` has none (far-future event).
 
 #### Scenario: Agent looks up a command
 - **WHEN** an agent loads the `ticket-cycle` skill to move a ticket to review
@@ -17,8 +17,36 @@ The `ticket-cycle` skill registered in `pi.skills` SHALL carry its triggers in `
 - **THEN** it SHALL say that `events.jsonl` and the derived files are written only by `tix`
 
 #### Scenario: Repairs without a tix command
-- **WHEN** `tix validate` reports an event more than one day ahead of now, or a `.schema/` copy that differs from its bundled file
-- **THEN** the skill SHALL direct a PR that reverts the commit adding the event, or `git checkout` of the copy (else a re-copy of the package's `schemas/` file), and SHALL name no `tix` repair command
+- **WHEN** `tix validate` reports an event more than one day ahead of now
+- **THEN** the skill SHALL direct a PR that reverts the commit adding the event, and SHALL name no `tix` repair command
+
+### Requirement: Schema and config change loop
+
+The skill SHALL describe applying a change to `tickets/.schema/` or `tickets/config.yaml` with no migration: an authorised user edits it; `tix validate` lists every non-conforming file; in the same change the agent fixes them with `tix validate --fix` (former names), `tix edit` (values, added or retyped keys), `tix move` (a retired state or resolution) and `tix unlink` (a retired direction), never by hand and never rewriting `events.jsonl`, until `tix validate` passes.
+
+#### Scenario: Rename applied by an agent
+- **WHEN** an authorised user renamed priority `High` to `P1` (`formerly: [High]`) and `tix validate` lists `name-former` for many tickets
+- **THEN** the skill SHALL direct `tix validate --fix` and then `tix validate`, in the same PR as the config change
+
+#### Scenario: Retired state cleared
+- **WHEN** `tix validate` lists `name-retired` for tickets folding to the retired state `on-hold`
+- **THEN** the skill SHALL show `tix move <KEY> <active state>` for each of them
+
+### Requirement: Rename and retirement rules
+
+The skill SHALL state the edit rules of the format: a rename keeps the entry and appends the old name to `formerly`; a retirement sets `retired: true`; an entry is deleted only when no event names it; a `formerly` name never becomes an active name again.
+
+#### Scenario: Rename rule shown
+- **WHEN** an authorised user asks the agent to rename state `in-review` to `review`
+- **THEN** the skill SHALL show `in-review` replaced in `config.yaml` by `{name: review, formerly: [in-review]}`, and SHALL name no `tix config` command
+
+### Requirement: Config edits only by authorised users
+
+The skill SHALL tell the agent not to change `config.yaml`, `.schema/` or `.frontmatter.yaml` for a user who is not a code owner of them (setup "Required code-owner gating"), and SHALL say this refusal is guidance only: the git host's code-owner review enforces it.
+
+#### Scenario: Request from a user who is not authorised
+- **WHEN** a user who is not a code owner of `tickets/config.yaml` asks the agent to add a state
+- **THEN** the skill SHALL tell the agent to leave `config.yaml` unchanged, route the request to a code owner, and state that code-owner review, not the skill, enforces the rule
 
 ### Requirement: Openspec lifecycle mapping
 
@@ -46,7 +74,7 @@ The skill SHALL document: cancel → `tix move KEY not-planned --reason …`; du
 
 ### Requirement: Merge and follow-up procedure
 
-The skill SHALL describe the merge procedure: merge (not rebase) the default branch, run `tix resolve`, `git add` exactly the paths it reports, and complete every reported follow-up (branch and PR renames, proposal `ticket:` lines, cleanup moves and unlinks after a retirement) before any further lifecycle step on that ticket. On a `conflict` naming branch-only events or ids, it SHALL direct `tix resolve --drop-event` / `--reid` and a later `tix` redo, never hand edits.
+The skill SHALL describe the merge procedure: merge (not rebase) the default branch, run `tix resolve`, `git add` exactly the paths it reports, and complete every reported follow-up (branch and PR renames, proposal `ticket:` lines, cleanup and `tix edit` fixes after a retirement or schema change) before any further lifecycle step on that ticket. On a `conflict` naming branch-only events or ids, it SHALL direct `tix resolve --drop-event` / `--reid` and a later `tix` redo, never hand edits.
 
 #### Scenario: Renumbered ticket
 - **WHEN** `tix resolve` reports that `T-43` became `T-44` with a branch-rename follow-up

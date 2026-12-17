@@ -12,11 +12,67 @@
  */
 import os from "node:os";
 import { spawn } from "@blackbelt-technology/pi-dashboard-shared/platform/exec.js";
-import { app, type BrowserWindow, dialog, ipcMain, safeStorage } from "electron";
+import { EMBEDDED_BROWSER_PROFILE } from "./contract.js";
+import { app, BrowserWindow, dialog, ipcMain, safeStorage, WebContentsView } from "electron";
 import type { SenderEventLike } from "../ipc-trust.js";
 import { setRevokeAllHook } from "./consent.js";
 import { createChromePort } from "./identity.js";
-import { type BrowserHost, createBrowserHost, type IpcMainPort } from "./ipc.js";
+import { createElectronViewFactory } from "../embedded-browser/electron-view.js";
+import { EmbeddedExtensionHost } from "../embedded-browser/extension-host.js";
+import { type BrowserHost, createBrowserHost, type EmbeddedPort, type IpcMainPort } from "./ipc.js";
+
+/** Profile id the embedded browser is offered under (satisfies the host's profile-name bounds). */
+export const EMBEDDED_PROFILE = EMBEDDED_BROWSER_PROFILE;
+
+/**
+ * The embedded browser: one hidden window per link hosting `WebContentsView`s in a
+ * dedicated partition. Frames flow via the extension wire (focus emulation keeps a
+ * hidden view compositing). See change: add-electron-local-agent-browser.
+ */
+export function createEmbeddedPort(getMainWindow: () => BrowserWindow | null = () => null): EmbeddedPort {
+  return {
+    profileDirectory: EMBEDDED_PROFILE,
+    label: "Electron (embedded browser)",
+    create: (send) => {
+      const win = new BrowserWindow({ show: false, width: 1280, height: 800, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false } });
+      const host = new EmbeddedExtensionHost({
+        send,
+        createView: createElectronViewFactory({ WebContentsView, host: () => win, mainWindow: getMainWindow, partition: "persist:agent-embedded", bounds: () => ({ x: 0, y: 0, width: 1280, height: 800 }) }),
+      });
+      // The window is the operator's "pop out": closing it docks (hides) it while the link lives.
+      let alive = true;
+      win.on("close", (e) => {
+        if (!alive) return;
+        e.preventDefault();
+        win.hide();
+      });
+      return {
+        place: (tabId, rect) => {
+          const main = getMainWindow();
+          const zoom = main && !main.isDestroyed() ? main.webContents.getZoomFactor() : 1;
+          const scaled = rect ? { x: Math.round(rect.x * zoom), y: Math.round(rect.y * zoom), width: Math.round(rect.width * zoom), height: Math.round(rect.height * zoom) } : null;
+          return host.place(tabId, scaled);
+        },
+        control: (action) => {
+          if (action === "popOut") {
+            win.show();
+            win.focus();
+            return { ok: true, poppedOut: true };
+          }
+          win.hide();
+          return { ok: true, poppedOut: false };
+        },
+        start: () => host.start(),
+        handleMessage: (d) => host.handleMessage(d),
+        dispose: () => {
+          alive = false;
+          host.dispose();
+          if (!win.isDestroyed()) win.destroy();
+        },
+      };
+    },
+  };
+}
 
 export interface BrowserHostMainOptions {
   getMainWindow: () => BrowserWindow | null;
@@ -49,6 +105,7 @@ export function startBrowserHost(opts: BrowserHostMainOptions): BrowserHost {
       child.on("error", (e: Error) => opts.log(`[browser-host] chrome launch error: ${e.message}`));
       child.unref();
     },
+    embedded: createEmbeddedPort(opts.getMainWindow),
     log: opts.log,
   });
 
