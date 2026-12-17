@@ -148,7 +148,7 @@
 
 ## 7. Integration
 
-- [ ] 7.1 Manual (test-plan: manual-only), live KeyConnect setup sync (test-plan #M1).
+- [x] 7.1 Manual (test-plan: manual-only), live KeyConnect setup sync (test-plan #M1).
   - Setup: remove the `keyconnect` entry from `models-store.json` (backup), restart the server, keep a session open.
   - Action: sign in to KeyConnect in Settings.
   - Expected: the selector lists 16 `keyconnect/*` models without reopening; `pi --list-models keyconnect` in a new shell lists them.

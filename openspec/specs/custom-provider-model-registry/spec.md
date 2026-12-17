@@ -391,7 +391,7 @@ The mechanism used to obtain built-in models from the resolved runtime SHALL NOT
 
 ### Requirement: Provider and credential changes SHALL reach the session model list without restart
 
-A live session's model list SHALL reflect the current provider configuration (`providers.json`, `models.json`) and stored credentials (`auth.json`) without restarting the pi session. Opening the model selector SHALL be sufficient to resynchronize, even when the dashboard's change notification never reached the session. Opening the selector SHALL NOT fetch pi's remote model catalogues. Discovering the model list of a custom provider is permitted only when the re-sync detects that provider as added or changed. Concurrent re-syncs SHALL NOT return a model list before an in-flight provider registration completes.
+A live session's model list SHALL reflect the current provider configuration (`providers.json`, `models.json`) and stored credentials (`auth.json`) without restarting the pi session. Opening the model selector SHALL be sufficient to resynchronize, even when the dashboard's change notification never reached the session. Opening the selector SHALL NOT make the session fetch pi's remote model catalogues; a server-side refresh of package-provider model lists per `package-provider-loading` is permitted. Discovering the model list of a custom provider is permitted only when the re-sync detects that provider as added or changed. Concurrent re-syncs SHALL NOT return a model list before an in-flight provider registration completes.
 
 #### Scenario: Provider added while notification was missed
 
@@ -416,8 +416,9 @@ A live session's model list SHALL reflect the current provider configuration (`p
 #### Scenario: Selector open stays local
 
 - **WHEN** the user opens the model selector
-- **THEN** the resulting registry refresh SHALL NOT request pi's remote model catalogues
-- **AND** when `providers.json` is unchanged, no provider model-discovery request SHALL be made
+- **THEN** the session's registry refresh SHALL NOT request pi's remote model catalogues
+- **AND** when `providers.json` is unchanged, the session SHALL make no provider model-discovery request
+- **AND** any model-list network request SHALL come only from the server's throttled package-provider refresh
 
 #### Scenario: Concurrent re-syncs wait for in-flight registration
 
