@@ -1,0 +1,8 @@
+# Changes that must ship before this one. Each entry: `- change: <name>` with an optional `reason: <why>`.
+blocked_by: []
+# Changes the dashboard may infer a dependency on that are NOT one (suppresses the inferred edge).
+not_blocked_by: []
+# Changes that are related but impose no order.
+related:
+  - change: add-plugin-connector-kit
+    reason: Also bumps PLUGIN_HOST_API_VERSION minor and refreshes host-api-surface.json; whichever ships second rebases its bump onto the other's version.
