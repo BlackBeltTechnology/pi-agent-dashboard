@@ -1264,3 +1264,32 @@ describe("preferences-store", () => {
     });
   });
 });
+
+// ── move-canvas-server-chip-to-dock-lane (E15) ────────────────────────────────
+describe("dockSurfaceAutoHide persistence", () => {
+  let tmpDir: string;
+  let filePath: string;
+  beforeEach(() => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "pref-dock-surface-"));
+    filePath = path.join(tmpDir, "preferences.json");
+  });
+  afterEach(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
+
+  it("E15: an old prefs file without the field is backfilled to true", () => {
+    fs.writeFileSync(
+      filePath,
+      JSON.stringify({ displayPrefs: { tokenStatsBar: true, contextUsageBar: true, reasoning: false, toolResults: true, turnMetadata: true, debugTools: false, toolCalls: { read: true, bash: true, edit: true, generic: true } } }),
+    );
+    const store = createPreferencesStore(filePath);
+    expect(store.getDisplayPrefs()?.dockSurfaceAutoHide).toBe(true);
+    store.dispose();
+  });
+
+  it("E15: seeding from nothing yields true; a user false survives a partial merge", () => {
+    const store = createPreferencesStore(filePath);
+    expect(store.setDisplayPrefs({ debugTools: true }).dockSurfaceAutoHide).toBe(true);
+    expect(store.setDisplayPrefs({ dockSurfaceAutoHide: false }).dockSurfaceAutoHide).toBe(false);
+    expect(store.setDisplayPrefs({ reasoning: true }).dockSurfaceAutoHide).toBe(false);
+    store.dispose();
+  });
+});

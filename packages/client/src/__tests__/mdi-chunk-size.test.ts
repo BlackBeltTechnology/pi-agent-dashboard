@@ -231,7 +231,14 @@ const MDI_MARKER = "mdiZodiacAquarius";
 // 629,681 B on the base tree -> 630,148 B locally (+467 B); 631,090 B on CI, 306 B over the old cap (develop had
 // only ~160 B CI headroom). 617 KiB (631,808 B) leaves ~720 B for CI's compressor variance. Smallest KiB step with
 // headroom; owner-approved raise; not a general raise.
-const INDEX_GZ_CAP_BYTES = 617 * 1024;
+//
+// move-canvas-server-chip-to-dock-lane (2026-12-17): 617 -> 621 KiB. Size win first: the surfaced dock rows
+// are a lazy chunk (`lazy-dock-surfaced-rows.ts`) and the retired `CanvasServerChip` left the entry (~0.85 KB).
+// Unavoidable eager: the per-session surface store `dock-surfaces.ts` (App injects known sessions + auto-hide at
+// boot; the dock and the Preview lane read it, ~2 KB), the Preview lane hook (~1.2 KB) and the runtime's
+// plugin-input sanitizer (~0.6 KB). ~630,150 B on the base tree -> 634,396 B locally (+4.2 KB). 621 KiB
+// (635,904 B) leaves ~1.5 KB for CI's compressor variance. Owner-approved raise; not a general raise.
+const INDEX_GZ_CAP_BYTES = 621 * 1024;
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.resolve(here, "../../dist");

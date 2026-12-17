@@ -1,7 +1,7 @@
 /**
  * The ONE opener for canvas targets (change: improve-canvas-html-and-url-ux, D8).
  * Extracted from `CanvasDriver` so the auto-open effect, the mobile file chip,
- * the server confirm chip and the `canvas` tool card share routing + provenance:
+ * the Preview lane and the `canvas` tool card share routing + provenance:
  *
  *   caller                 opener     background
  *   auto-open effect       agent      yes
@@ -18,7 +18,7 @@ import type { ViewTarget } from "@blackbelt-technology/pi-dashboard-shared/types
 import { useCallback, useState } from "react";
 import { probeLoopbackServer } from "../../lib/canvas/probe-loopback.js";
 import type { Opener } from "../../lib/live-preview/preview-policy.js";
-import { useSplitWorkspace } from "../split/SplitWorkspaceContext.js";
+import { type SplitWorkspaceContextValue, useSplitWorkspace } from "../split/SplitWorkspaceContext.js";
 
 export interface OpenCanvasOpts {
   opener: Opener;
@@ -35,9 +35,39 @@ const isHtmlPath = (cwd: string, path: string): boolean => {
   return fileKind(abs).viewer === "html";
 };
 
-export function useOpenCanvasTarget() {
-  const { sessionId, openInSplit, openLiveTarget, openStaticTarget, openUrlTarget } = useSplitWorkspace();
+/**
+ * Preview-lane Open / active server-or-URL card click: probe `127.0.0.1:port`, and on success open
+ * the restricted preset at the declared `path`. Resolves `true` when the preview opened. `split`
+ * `null` (no split workspace) → `openServer` resolves `false` and does nothing.
+ * See change: move-canvas-server-chip-to-dock-lane (D5, D10).
+ */
+export function useOpenServer(split: Pick<SplitWorkspaceContextValue, "sessionId" | "openLiveTarget"> | null) {
   const [serverStatus, setServerStatus] = useState<ServerOpenStatus>("idle");
+  const sessionId = split?.sessionId;
+  const openLiveTarget = split?.openLiveTarget;
+  const openServer = useCallback(
+    async (port: number, path?: string): Promise<boolean> => {
+      if (sessionId === undefined || !openLiveTarget) return false;
+      setServerStatus("probing");
+      const outcome = await probeLoopbackServer(port, sessionId);
+      if (outcome !== "iframe") {
+        setServerStatus(outcome);
+        return false;
+      }
+      setServerStatus("idle");
+      const suffix = path && path !== "/" ? (path.startsWith("/") ? path : `/${path}`) : "/";
+      openLiveTarget(`http://127.0.0.1:${port}${suffix}`, { opener: "agent" });
+      return true;
+    },
+    [openLiveTarget, sessionId],
+  );
+  return { openServer, serverStatus };
+}
+
+export function useOpenCanvasTarget() {
+  const split = useSplitWorkspace();
+  const { openInSplit, openStaticTarget, openUrlTarget } = split;
+  const { openServer, serverStatus } = useOpenServer(split);
 
   const open = useCallback(
     (target: ViewTarget, { opener, background, bump }: OpenCanvasOpts): void => {
@@ -56,25 +86,6 @@ export function useOpenCanvasTarget() {
       // Loopback URL: never opened here. A human tap uses `openServer`.
     },
     [openInSplit, openStaticTarget, openUrlTarget],
-  );
-
-  /**
-   * Confirm-chip tap / active server-or-URL card click: probe `127.0.0.1:port`,
-   * and on success open the restricted preset at the declared `path`.
-   */
-  const openServer = useCallback(
-    async (port: number, path?: string): Promise<void> => {
-      setServerStatus("probing");
-      const outcome = await probeLoopbackServer(port, sessionId);
-      if (outcome !== "iframe") {
-        setServerStatus(outcome);
-        return;
-      }
-      setServerStatus("idle");
-      const suffix = path && path !== "/" ? (path.startsWith("/") ? path : `/${path}`) : "/";
-      openLiveTarget(`http://127.0.0.1:${port}${suffix}`, { opener: "agent" });
-    },
-    [openLiveTarget, sessionId],
   );
 
   return { open, openServer, serverStatus };

@@ -21,7 +21,7 @@ One row per file.
 | `archived-attachment.spec.ts` | → `archived-attachment.spec.ts.AGENTS.md` |
 | `archived-session-view.spec.ts` | → `archived-session-view.spec.ts.AGENTS.md` |
 | `browser-tool-screenshot.spec.ts` | L3 #BF1 inline screenshot → `browser-tool-screenshot.spec.ts.AGENTS.md` |
-| `canvas-chip-tray-overlay.spec.ts` | L3 canvas chip tray in the… → see `canvas-chip-tray-overlay.spec.ts.AGENTS.md` |
+| `canvas-chip-tray-overlay.spec.ts` | → `canvas-chip-tray-overlay.spec.ts.AGENTS.md` |
 | `canvas-egress-banner.spec.ts` | L3 |
 | `canvas-loopback-url-chip.spec.ts` | L3 |
 | `canvas-static-mockup.spec.ts` | L3 |
@@ -32,6 +32,7 @@ One row per file.
 | `codegraph-surfaces.spec.ts` | → `codegraph-surfaces.spec.ts.AGENTS.md` |
 | `codegraph-wizard.spec.ts` | → `codegraph-wizard.spec.ts.AGENTS.md` |
 | `composer-dock-collapse.spec.ts` | → `composer-dock-collapse.spec.ts.AGENTS.md` |
+| `composer-dock-surfacing.spec.ts` | → `composer-dock-surfacing.spec.ts.AGENTS.md` |
 | `composer-dock.spec.ts` | L3 composer dock (synthetic bridge)… → see `composer-dock.spec.ts.AGENTS.md` |
 | `composer-enter-key.spec.ts` | → `composer-enter-key.spec.ts.AGENTS.md` |
 | `composer-liveness-reload.spec.ts` | → `composer-liveness-reload.spec.ts.AGENTS.md` |

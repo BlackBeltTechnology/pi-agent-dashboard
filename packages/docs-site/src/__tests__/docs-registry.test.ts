@@ -87,6 +87,13 @@ describe("validateRegistry", () => {
     expect(problems).toEqual([]);
   });
 
+  it("E18 the session-context page is registered under chat; every listed spec has a dir under openspec/specs", () => {
+    const node = REGISTRY.find((f) => f.id === "session-context");
+    expect(node).toMatchObject({ category: "chat", specs: ["composer-dock"] });
+    for (const spec of node?.specs ?? []) expect(specExists(spec)).toBe(true);
+    expect(listContentPages(join(PKG, "src", "content", "docs"))).toContain("chat/session-context");
+  });
+
   it("E7 a new feature yields its page and 8 capture variants", () => {
     const before = flattenRegistry(REGISTRY);
     const added = feat("new-thing", [view("nt-1"), view("nt-2")]);

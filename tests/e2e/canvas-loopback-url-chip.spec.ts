@@ -7,8 +7,9 @@ import { sendPrompt, spawnFreshGitSession } from "./helpers/index.js";
 // improve-canvas-html-and-url-ux — L3 F5 (test-plan #F5).
 //
 // A loopback `canvas({target:{kind:"url", url:"http://127.0.0.1:5188/app"}})`
-// declare is routed by the server to the confirm chip: NOTHING is opened and
-// NOTHING is fetched until the operator taps it. The tap probes 127.0.0.1:5188
+// declare is routed by the server to the dock's Preview lane: NOTHING is opened and
+// NOTHING is fetched until the operator activates Open (was the confirm chip; see
+// change: move-canvas-server-chip-to-dock-lane). The tap probes 127.0.0.1:5188
 // (inside the harness container, where the agent runs), registers an in-memory
 // preset target and opens it restricted at `/app`.
 //
@@ -51,23 +52,23 @@ test.describe("improve-canvas-html-and-url-ux — loopback URL declare (F5)", ()
   test.beforeAll(() => startFixtureServer());
   test.afterAll(() => stopFixtureServer());
 
-  test("F5: the declare shows the confirm chip, opens nothing, and fetches nothing until the tap", async ({ page }) => {
+  test("F5: the declare shows the Preview lane, opens nothing, and fetches nothing until Open", async ({ page }) => {
     await page.setViewportSize({ width: 1200, height: 800 });
     const card = await spawnFreshGitSession(page);
     await card.click();
 
     await sendPrompt(page, "[[faux:canvas-declare-url-loopback]] go");
 
-    const chip = page.getByTestId("canvas-server-chip");
-    await expect(chip).toBeVisible({ timeout: 30_000 });
-    await expect(chip).toContainText(":5188/app");
+    const lane = page.getByTestId("composer-dock-lane-preview");
+    await expect(lane).toBeVisible({ timeout: 30_000 });
+    await expect(lane).toContainText("127.0.0.1:5188/app");
     // No editor tab was opened by the declare, and the fixture was never touched.
     await expect(page.getByTestId("live-iframe")).toHaveCount(0);
     await expect(page.getByTestId("split-editor-pane")).toHaveCount(0);
     expect(hits(), "no request may reach the declared port before the tap").toBe(0);
 
-    // The tap probes, registers a preset and opens a restricted tab at /app.
-    await chip.click();
+    // Open probes, registers a preset and opens a restricted tab at /app.
+    await lane.getByTestId("composer-dock-preview-open").click();
     await expect(page.getByTestId("live-iframe")).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId("live-restricted-pill")).toBeVisible();
     await expect(page.getByTestId("live-address")).toHaveValue("http://127.0.0.1:5188/app");

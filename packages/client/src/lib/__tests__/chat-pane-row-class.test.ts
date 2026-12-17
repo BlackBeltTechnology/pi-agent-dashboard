@@ -9,7 +9,9 @@ import {
   CHAT_TRANSCRIPT_BOUND,
   CHAT_TRANSCRIPT_FLOOR,
   CHAT_TRANSCRIPT_WEIGHT,
+  COLLAPSED_BAR_PX,
   type ShrinkableRowSpec,
+  YOLO_FOOTER_HEIGHT,
 } from "../layout/chat-pane-row-class.js";
 
 describe("chat-pane-row-class constants & table (L1, #E1)", () => {
@@ -58,5 +60,20 @@ describe("chat-pane-row-class constants & table (L1, #E1)", () => {
         `Row '${name}' must declare floor strictly greater than bound to participate in shrink pool`,
       ).toBeGreaterThan(row.bound);
     }
+  });
+});
+
+describe("collapsed dock bound with surfaced rows (#E16, move-canvas-server-chip-to-dock-lane)", () => {
+  it("E16: the collapsed bound stays the bar (+ YOLO footer); surfaced rows add nothing to it", () => {
+    const collapsed = CHAT_PANE_ROW_TABLE["composer-dock:collapsed"] as ShrinkableRowSpec;
+    const yolo = CHAT_PANE_ROW_TABLE["composer-dock:collapsed-yolo"] as ShrinkableRowSpec;
+    expect(collapsed).toMatchObject({ rowClass: "shrinkable", bound: COLLAPSED_BAR_PX, floor: COLLAPSED_BAR_PX + 1 });
+    expect(yolo).toMatchObject({
+      rowClass: "shrinkable",
+      bound: COLLAPSED_BAR_PX + YOLO_FOOTER_HEIGHT,
+      floor: COLLAPSED_BAR_PX + YOLO_FOOTER_HEIGHT + 1,
+    });
+    // No row-table entry exists for the surfaced rows: they are content above the bound.
+    expect(Object.keys(CHAT_PANE_ROW_TABLE).some((k) => k.includes("surface"))).toBe(false);
   });
 });

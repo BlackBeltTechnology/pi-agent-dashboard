@@ -47,11 +47,18 @@ export {
   sendPluginAction,
 } from "./plugin-action-bridge.js";
 export {
+  type DockSurfaceAction,
+  type DockSurfaceEnd,
+  type DockSurfaceInput,
   type InteractiveUiRequestSnapshot,
   type PluginLogger,
   type PluginRouter,
+  type RequestDockSurface,
+  type ShellToast,
+  type ShellToastInput,
   useAllSessions,
   useCurrentPluginId,
+  useDockSurface,
   useLanguage,
   usePluginConfig,
   usePluginConfigOf,
@@ -65,8 +72,6 @@ export {
   useSessionInteractiveRequests,
   useSessionPluginState,
   useSessionState,
-  type ShellToast,
-  type ShellToastInput,
   useShellConnectionStatus,
   useShellToast,
   useT,
@@ -105,9 +110,9 @@ export {
   getSessionData,
 } from "./session-data-store.js";
 export type {
+  CustomEntryProjector,
   SessionEventReducerSlice,
   ToolRowFinalizer,
-  CustomEntryProjector,
   ToolRowFinalizerOpts,
 } from "./session-event-reducers.js";
 export {
@@ -117,11 +122,6 @@ export {
   type SettingsDraftSource,
   useSettingsDraftSource,
 } from "./settings-draft-context.js";
-export {
-  SettingsHelpTip,
-  SettingsOverflowMenu,
-  type SettingsOverflowMenuItem,
-} from "./settings-menu-parts.js";
 export {
   type FieldContract,
   type FieldControlProps,
@@ -146,6 +146,11 @@ export {
   TextField,
   ToggleField,
 } from "./settings-fields.js";
+export {
+  SettingsHelpTip,
+  SettingsOverflowMenu,
+  type SettingsOverflowMenuItem,
+} from "./settings-menu-parts.js";
 export {
   bumpSlotClaimsVersion,
 } from "./slot-claims-invalidation.js";

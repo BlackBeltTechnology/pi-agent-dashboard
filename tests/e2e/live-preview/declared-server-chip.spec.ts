@@ -16,10 +16,15 @@ import { lanIPv4 } from "./tier5-helpers.js";
  *   2. the same flow through `localhost` → tier 1.
  *   3. no answering host (no listener on `pi.events`): unanswered, no frame sent, no chip.
  *   4. the bridge's result bound: a server result inside 1500 ms is used, one after it is ignored (text stays unanswered).
- * Selectors: `canvas-server-chip` (+ `data-port`), `canvas-server-chip-label`, `live-tier-badge`.
+ * Selectors: the dock's Preview lane (`composer-dock-lane-preview`) with `composer-dock-preview-open` (+ `data-port`) and
+ * `composer-dock-preview-title`, `live-tier-badge`. The chip became the Preview lane (see change:
+ * move-canvas-server-chip-to-dock-lane); "one chip" = one Preview lane Open for the port.
  * See change: enable-remote-preview-origins-by-default (task 7.3, #RF4).
  */
-const chipFor = (page: import("@playwright/test").Page, port: number) => page.locator(`[data-testid="canvas-server-chip"][data-port="${port}"]`);
+const chipFor = (page: import("@playwright/test").Page, port: number) =>
+  page.locator(`[data-testid="composer-dock-lane-preview"] [data-testid="composer-dock-preview-open"][data-port="${port}"]`);
+const laneTitle = (page: import("@playwright/test").Page) =>
+  page.locator('[data-testid="composer-dock-lane-preview"] [data-testid="composer-dock-preview-title"]');
 
 /** Browser-side `fetch`es of a `/live/<id>/~c/<token>/` capability root: the on-tap probe (an iframe load is a `document`, not a `fetch`). */
 function countProbes(page: import("@playwright/test").Page): () => number {
@@ -47,14 +52,14 @@ test("T.RF4 / #RF4 serve tool announces a server: one chip, nothing probed befor
       expect(await live.announce(upstream.port, { title: "RF4 site" }), "the host answered shown").toBe(true);
       const chip = chipFor(page, upstream.port);
       await expect(chip).toHaveCount(1);
-      await expect(chip.getByTestId("canvas-server-chip-label")).toHaveText("RF4 site");
+      await expect(laneTitle(page)).toHaveText("RF4 site");
       expect(upstream.requests, "zero requests to the declared port before the tap").toHaveLength(0);
       expect(probes()).toBe(0);
 
       // A site restart re-announces the same port: still exactly one chip, title refreshed, the answer is "shown" again.
       expect(await live.announce(upstream.port, { title: "RF4 site (restarted)" })).toBe(true);
       await expect(chip).toHaveCount(1);
-      await expect(chip.getByTestId("canvas-server-chip-label")).toHaveText("RF4 site (restarted)");
+      await expect(laneTitle(page)).toHaveText("RF4 site (restarted)");
       expect(upstream.requests, "a re-announce probes nothing either").toHaveLength(0);
 
       // The tap: exactly one probe, then the preview opens on a tier-3 origin (the dashboard was opened by an IP).
@@ -94,7 +99,7 @@ test("T.RF4 / #RF4 no answering host: the announcement is unanswered, nothing is
     expect(await bridge.announce(upstream.port, { title: "RF4 unanswered" }), "no listener: the tool text keeps the machine-local fallback").toBe(false);
     expect(bridge.sent, "no canvas_server_declare frame was sent").toHaveLength(0);
     await page.waitForTimeout(1_500);
-    await expect(page.getByTestId("canvas-server-chip"), "no chip without an answering host").toHaveCount(0);
+    await expect(page.getByTestId("composer-dock-lane-preview"), "no Preview lane without an answering host").toHaveCount(0);
     expect(upstream.requests).toHaveLength(0);
   } finally {
     await bridge.close();
