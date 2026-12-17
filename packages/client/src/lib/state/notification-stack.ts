@@ -18,7 +18,7 @@ import type { ToastVariant } from "../../components/primitives/Toast.js";
 
 export const FADE_MS = 300;
 
-export interface StackAction {
+interface StackAction {
   label: string;
   onClick: () => void;
   disabled?: boolean;
@@ -48,7 +48,7 @@ export interface StackEntry extends StackEntryInput {
   leaving: boolean;
 }
 
-export interface StackState {
+interface StackState {
   entries: readonly StackEntry[];
   /** Element Settings registered for docked lines; `null` = banners float. */
   dock: HTMLElement | null;

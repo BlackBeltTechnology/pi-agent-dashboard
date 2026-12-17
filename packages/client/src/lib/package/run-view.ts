@@ -7,7 +7,7 @@
 import type { FailedJob, ReloadOffer, RunJobAction, RunSummary } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
 import { t as i18nT } from "../i18n/i18n.js";
 
-export type RunTone = "success" | "error";
+type RunTone = "success" | "error";
 export type AddonsTabId = "installed" | "updates" | "discover";
 
 /** The tab holding a failed row: install → Browse, update → Updates, everything else → Installed. */
@@ -23,7 +23,7 @@ export function lastFailure(run: RunSummary): FailedJob | undefined {
 }
 
 /** "Installing pi-flows" / "Updating pi" — the running job's verb phrase. */
-export function currentHead(current: NonNullable<RunSummary["current"]>): string {
+function currentHead(current: NonNullable<RunSummary["current"]>): string {
   const name = current.label;
   switch (current.action) {
     case "install":
@@ -69,7 +69,7 @@ const failedToKey: Record<Exclude<RunJobAction, "pi-core">, [string, (label: str
 };
 
 /** Error banner text: "<label> failed to install." (pi-core: "pi update failed."; several: "N add-ons failed."). */
-export function failureText(run: RunSummary): string {
+function failureText(run: RunSummary): string {
   const f = lastFailure(run);
   if (run.failedCount > 1 || !f) {
     return i18nT("packages.run.failedMany", { count: run.failedCount }, `${run.failedCount} add-ons failed.`);
@@ -80,7 +80,7 @@ export function failureText(run: RunSummary): string {
 }
 
 /** "Installed" / "Updated" / "Removed" when every succeeded job shares it (pi-core = Updated), else "Changed". */
-export function resultVerb(actions: readonly RunJobAction[]): string {
+function resultVerb(actions: readonly RunJobAction[]): string {
   const verbs = new Set(
     actions.map((a) => (a === "install" ? "installed" : a === "update" || a === "pi-core" ? "updated" : a === "remove" ? "removed" : "changed")),
   );
@@ -102,7 +102,7 @@ export function reloadQuestion(): string {
 }
 
 /** Result banner for an ended run with an offer: "Installed 2 of 3 add-ons. x failed. Reload all sessions?" */
-export function resultText(run: RunSummary): { text: string; tone: RunTone } {
+function resultText(run: RunSummary): { text: string; tone: RunTone } {
   const verb = resultVerb(run.succeededActions);
   const n = run.succeeded;
   const total = run.total;

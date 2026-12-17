@@ -77,9 +77,14 @@ function fixedAncestorPosition(locator: Locator): Promise<string> {
  */
 async function forceStaleBanner(page: Page): Promise<void> {
   await page.route("**/api/health", async (route) => {
-    const response = await route.fetch();
-    const body = (await response.json()) as Record<string, unknown>;
-    await route.fulfill({ response, json: { ...body, bundleHash: "e2e-forced-stale-bundle-hash" } });
+    // A health poll still in flight when the test ends rejects here; that race is not a test failure.
+    try {
+      const response = await route.fetch();
+      const body = (await response.json()) as Record<string, unknown>;
+      await route.fulfill({ response, json: { ...body, bundleHash: "e2e-forced-stale-bundle-hash" } });
+    } catch (err) {
+      if (!/Test ended|disposed|Target (page|closed)/i.test(String(err))) throw err;
+    }
   });
 }
 

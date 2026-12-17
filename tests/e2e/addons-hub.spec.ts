@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { expect, type Page, test } from "./fixtures.js";
 import { resolveContainer } from "./helpers/container-proc.js";
+import { inContainer } from "./helpers/folder-collapse.js";
 import { byTestId, ensureFixtureGitGroup, FIXTURE_GIT, gotoDashboard, installFrameInjector, spawnFreshGitSession } from "./helpers/index.js";
 
 /**
@@ -26,6 +27,22 @@ function folderSettingsFile(): string | null {
 }
 
 test.describe("Add-ons hub", () => {
+  // An ended run stays open until answered (addons-queue-strip-and-result-banners), so every test
+  // starts from a clean queue: wait for idle, then close any ended run without reloading.
+  test.beforeEach(async ({ request }) => {
+    type Q = { running: unknown; queued: unknown[]; run: { endId: string | null } | null };
+    const read = async () => ((await (await request.get("/api/packages/queue")).json()) as { data: Q }).data;
+    await expect
+      .poll(async () => {
+        const q = await read();
+        return !q.running && q.queued.length === 0;
+      }, { timeout: 180_000 })
+      .toBe(true);
+    const q = await read();
+    if (q.run?.endId) await request.post("/api/packages/queue/reload", { data: { endId: q.run.endId, reload: false } });
+    await expect.poll(async () => (await read()).run, { timeout: 10_000 }).toBeNull();
+  });
+
   test("F5: /settings/packages lands on the Add-ons page without bridge rows", async ({ page }) => {
     await gotoDashboard(page);
     await page.goto("/settings/packages");
@@ -237,10 +254,10 @@ test.describe("Add-ons hub", () => {
       await expect(rowState(pageB, first)).toHaveAttribute("data-state", "running", { timeout: 2_000 });
       await expect(rowState(pageB, second)).toHaveAttribute("data-state", "queued", { timeout: 2_000 });
 
-      for (const p of [page, pageB]) {
-        await expect(rowState(p, first)).toHaveAttribute("data-state", "done", { timeout: 180_000 });
-        await expect(rowState(p, second)).toHaveAttribute("data-state", "done", { timeout: 180_000 });
-      }
+      // "done" is a 3 s sticky state and the finished row then leaves the list, so watch all four rows at once.
+      await Promise.all(
+        [page, pageB].flatMap((p) => [first, second].map((id) => expect(rowState(p, id)).toHaveAttribute("data-state", "done", { timeout: 180_000 }))),
+      );
     } finally {
       await ctxB.close();
     }
@@ -279,17 +296,20 @@ test.describe("Add-ons hub", () => {
     await page.getByTestId("rec-show-all").click();
     const search = page.getByTestId("package-search-input");
     await expect(search).toBeVisible();
-    await page.getByTestId("settings-content").evaluate((el) => {
-      for (let n: HTMLElement | null = el as HTMLElement; n; n = n.parentElement) {
-        if (n.scrollHeight > n.clientHeight + 50) n.scrollTop = n.scrollHeight;
-      }
+    // Scroll the real pane (`.settings-scroll`, inside `settings-content`; strip + dock are its siblings) to the end.
+    const pane = page.locator("[data-testid='settings-content'] .settings-scroll").first();
+    const scrolled = await pane.evaluate((el) => {
+      el.style.scrollBehavior = "auto";
+      el.scrollTop = el.scrollHeight;
+      return el.scrollTop;
     });
-    // The tab bar's bottom edge is the lower bound; the pinned search sits within 120 px below it.
-    const tabs = await page.getByTestId("addons-tabs").boundingBox();
-    const tabsBottom = tabs ? tabs.y + tabs.height : 0;
-    const top = (await search.boundingBox())?.y ?? -1;
-    expect(top).toBeGreaterThanOrEqual(tabsBottom);
-    expect(top).toBeLessThan(tabsBottom + 120);
+    expect(scrolled).toBeGreaterThan(100); // the content really scrolled
+    // The tab bar scrolls away; the search bar stays pinned at the top of the pane.
+    const paneTop = (await pane.boundingBox())?.y ?? 0;
+    await expect.poll(async () => Math.round(((await page.getByTestId("search-bar").boundingBox())?.y ?? -9999) - paneTop)).toBeGreaterThanOrEqual(0);
+    const offset = ((await page.getByTestId("search-bar").boundingBox())?.y ?? -9999) - paneTop;
+    expect(offset).toBeLessThan(24);
+    await expect(search).toBeInViewport();
   });
 
   // See change: fix-addons-browse-schema-drift (test-plan #10).
@@ -301,6 +321,8 @@ test.describe("Add-ons hub", () => {
     // The menu covers the full list, so collect from the expanded one (missing suggested rows can sit past row 6).
     const showAll = section.getByTestId("rec-show-all");
     if ((await showAll.count()) > 0 && (await showAll.getAttribute("aria-expanded")) === "false") await showAll.click();
+    // A row finished by an earlier test keeps its 3 s "done" state; let it settle before counting.
+    await expect(section.locator("[data-testid^='rec-row-'][data-state='done']")).toHaveCount(0, { timeout: 15_000 });
     await section.getByTestId("rec-bulk-install").click();
     const suggested = page.getByTestId("rec-bulk-install-suggested");
     await expect(suggested).toBeVisible();
@@ -400,14 +422,25 @@ test.describe("Add-ons hub", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const inject = await installFrameInjector(page);
     await gotoDashboard(page);
+    // A plugin toast needs a live session (ToastSlot reads the session's decorators).
+    const card = await spawnFreshGitSession(page);
+    const sessionId = (await card.getAttribute("data-session-id")) ?? "";
+    expect(sessionId).not.toBe("");
     // An unsaved change on another page; the draft (and its Save Bar) survives rail navigation.
-    await page.goto("/settings/security");
-    await page.getByTestId("redirect-base-url-input").fill("https://example.test");
+    // Stay on the SPA (no page.goto): the frame injector feeds the socket of the first page load.
+    await page.getByTestId("settings-btn").click();
+    await page.getByTestId("nav-appearance").click();
+    await page.getByRole("textbox", { name: "App name", exact: true }).fill("e2e dirty draft");
     await page.getByTestId("nav-add-ons").click();
     await expect(page.getByTestId("settings-save-bar")).toBeVisible({ timeout: 15_000 });
 
     inject.send(runFrame({ label: "pi-flows", action: "install" }));
-    inject.send({ type: "auto_name_error", sessionId: "e2e-docked-toast", reason: "e2e" });
+    // A sticky plugin toast decorator (the source plugin-shell-toast F14 proves docks).
+    inject.send({
+      type: "ext_ui_decorator",
+      sessionId,
+      descriptor: { kind: "toast", namespace: "e2e", id: "f6-docked", payload: { level: "info", message: "E2E docked line", durationMs: 0 } },
+    });
     const strip = page.getByTestId("addons-queue-strip");
     const line = page.getByTestId("notification-line").first();
     await expect(strip).toBeVisible({ timeout: 15_000 });
@@ -446,6 +479,8 @@ test.describe("Add-ons hub", () => {
     test.setTimeout(300_000);
     const ctxB = await browser.newContext({ baseURL: test.info().project.use.baseURL });
     const pageB = await ctxB.newPage();
+    // Only this test's log lines count: earlier tests on the shared harness may have answered Reload.
+    const logFrom = inContainer('cat "$HOME/.pi/dashboard/server.log" 2>/dev/null || true').length;
     try {
       await gotoDashboard(pageB);
       await openBrowse(page);
@@ -461,7 +496,7 @@ test.describe("Add-ons hub", () => {
       await banner(page).getByRole("button", { name: "Dismiss" }).click();
       await expect(banner(page)).toHaveCount(0, { timeout: 2_000 });
       await expect(banner(pageB)).toHaveCount(0, { timeout: 2_000 });
-      const log = execFileSync("docker", ["logs", resolveContainer()], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+      const log = inContainer('cat "$HOME/.pi/dashboard/server.log" 2>/dev/null || true').slice(logFrom);
       expect(log).toMatch(/run closed .*reload=false/);
       expect(log).not.toMatch(/run closed .*reload=true/);
     } finally {
@@ -505,7 +540,16 @@ test.describe("Add-ons hub", () => {
           const lines = (el: Element) => {
             const r = document.createRange();
             r.selectNodeContents(el);
-            return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size;
+            // Inline children (a count badge) start a rect at a slightly different top; count lines by
+            // rects that start below the previous line's bottom.
+            const rects = [...r.getClientRects()].filter((x) => x.width > 0).sort((a, b) => a.top - b.top);
+            let count = 0;
+            let bottom = -Infinity;
+            for (const x of rects) if (x.top >= bottom - 1) {
+              count++;
+              bottom = x.bottom;
+            } else bottom = Math.max(bottom, x.bottom);
+            return count;
           };
           const bar = document.querySelector('[data-testid="addons-tabs"]') as HTMLElement;
           const title = document.querySelector('[data-testid="settings-page-header"] h2') as HTMLElement;
@@ -514,19 +558,29 @@ test.describe("Add-ons hub", () => {
           for (const el of content.querySelectorAll("*")) {
             const own = [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent?.trim() ?? "").join("");
             const box = (el as HTMLElement).getBoundingClientRect();
-            if (own.length > 1 && box.width > 0 && box.height > 0 && box.width < 24) tooNarrow.push(`${el.tagName}:${own}`);
+            // Visible text only (E17): screen-reader-only spans are 1 px by design.
+            const hidden = getComputedStyle(el).clip === "rect(0px, 0px, 0px, 0px)" || el.classList.contains("sr-only");
+            if (!hidden && own.length > 1 && box.width > 0 && box.height > 0 && box.width < 24) tooNarrow.push(`${el.tagName}:${own}`);
           }
           return {
             titleLines: lines(title),
             tabLines: [...bar.querySelectorAll('[role="tab"]')].map((t) => lines(t)),
             scrolls: bar.scrollWidth > bar.clientWidth,
+            // The tab set is data-driven ("Needs attention" shows only with problems), so compare with the room the tabs need.
+            needs: (() => {
+              const tabs = [...bar.querySelectorAll('[role="tab"]')];
+              const gap = Number.parseFloat(getComputedStyle(bar).columnGap) || 0;
+              return tabs.reduce((w, t) => w + t.getBoundingClientRect().width, 0) + gap * (tabs.length - 1) > bar.clientWidth;
+            })(),
+            css: { overflowX: getComputedStyle(bar).overflowX, flexWrap: getComputedStyle(bar).flexWrap },
             tooNarrow,
           };
         });
         expect(m.titleLines).toBe(1);
         expect(m.tabLines.every((n) => n === 1)).toBe(true);
-        // Four tabs at 375 px do not fit: the bar scrolls instead of wrapping.
-        expect(m.scrolls).toBe(true);
+        // Tabs that do not fit at 375 px scroll sideways instead of wrapping.
+        expect(m.css).toEqual({ overflowX: "auto", flexWrap: "nowrap" });
+        expect(m.scrolls).toBe(m.needs);
         expect(m.tooNarrow).toEqual([]);
       });
     }
