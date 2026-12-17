@@ -39,7 +39,7 @@ Existing code this change builds on, unchanged:
 ticket_handling({ submodule: "ticket_search", args: { query, filters?, limit?, format? } })
 ```
 - The TypeBox schema is a union with one branch per submodule (`{submodule: Literal("ticket_search"), args: TicketSearchArgs}`), so the model sees each submodule's `args` shape, plus a fallback branch `{submodule: String, args?: Unknown}` so an unknown name reaches `execute` → error result `unknown submodule "<x>"; known: ticket_search`.
-- `filters`: list of `{ field, op, value?, values? }`; `field` ∈ the T4 set; `op` ∈ `eq | in | gte | lte | exists`. Validation per field type, errors name the field: `rank` numeric; `created`/`updated`/`resolved` strict `YYYY-MM-DD`; `in` needs non-empty `values`; `exists` needs boolean `value` (default `true`; strings rejected); `gte`/`lte` only on `rank` and dates (a range over free-text values has no meaning; listed as a deviation). Values of `status`, `status_category`, `type`, `priority`, `assignee`, `reporter` not defined in `config.yaml` (states, categories, types, priorities, people incl. aliases) produce a warning line and `details.warnings`, not an error. Mapped onto the format core's condition evaluator.
+- `filters`: list of `{ field, op, value?, values? }`; `field` ∈ the T4 set; `op` ∈ `eq | in | gte | lte | exists`. Validation per field type, errors name the field: `rank` numeric; `created`/`updated`/`resolved` strict `YYYY-MM-DD`; `in` needs non-empty `values`; `exists` needs boolean `value` (default `true`; strings rejected); `gte`/`lte` only on `rank` and dates (a range over free-text values has no meaning; listed as a deviation). Values of `status`, `status_category`, `type`, `priority`, `assignee`, `reporter` not defined in `config.yaml` (states, categories, types, priorities, people incl. aliases) produce a warning line and `details.warnings`, not an error. Names follow the format's rename/retire rules (format "Former names", "Retirement flag"): filter values match **current** names, because the fold maps former names to current ones and current files use active names. A `status`/`type`/`priority` value that is a `formerly` name is mapped to the entry's current name with a warning naming both — `tix`'s write-side `unknown-value` refusal (`ticket-handler-cli` "Writes use active names") has no counterpart here, where an unknown value is only a warning, so mapping keeps the read path forgiving and correct. A retired entry's name is a defined value: accepted without a warning, it finds tickets still folding to it (a `name-retired` folder awaiting cleanup). Mapped onto the format core's condition evaluator. The field set is the fixed T4 set; template keys a repo schema renames, retypes or drops (format "Core invariants in code": repo-owned keys) are not followed — a renamed or dropped field matches no ticket (`exists` false) — and repo-added keys are not filterable (no generic frontmatter filter; out of scope).
 - `changes` values are change paths (change 1 D4); filters compare them with the format core's evaluator unchanged (`eq`/`in` on a path, `exists`). Matching by change name is not added here, so the filter code stays the one `tix list` uses; a name match belongs in the core evaluator (reported back).
 - `limit`: `Type.Optional(Type.Number({ default: 10 }))`, truncated to an integer and clamped to `[1, 50]`, non-finite → 10, never rejected (the `kb_search` convention, `kb-extension/src/extension.ts:550`, `:584`; pi's argument validation rejects a non-number before `execute`). `format`: `condensed` (default) | `json`.
 
@@ -91,14 +91,14 @@ Per ticket: `key`, `title`, `status`, `status_category`, `assignee`, `rank`, `fi
 The format core exports no config parser, so `src/config.ts` in this package reads `tickets/config.yaml` with what the core already publishes; nothing outside this package and the tickets tree changes.
 1. Read `<root>/tickets/config.yaml` (root from D3, git or `TIX_ROOT`).
 2. Parse with `yaml` (YAML 1.2 core schema, the core's exact pin).
-3. Read the version the file declares (`ticket/config@<N>`). `getSchema('config', N)` returning `undefined` → unknown version.
-4. Validate with ajv + `ajv-formats` (strict, `format` asserted, as change 1 D2) against `getSchema('config', N)`.
+3. Read the repo's config schema `<root>/tickets/.schema/config.json` (one current schema per kind, no version; format "Repo schemas", "Repo schema files") and check it against the core's bundled meta-schema `getSchema('meta')` (format "Bundled meta-schema", "Format helper exports"). The repo schema is trusted because its changes are gated; the meta-schema check keeps the compile bounded.
+4. Compile it and validate the config with ajv 2020-12 + `ajv-formats` (strict, `format` asserted, annotation keyword `formerly`, as change 1 requires of repo schemas).
 5. Pass the parsed config to `readFolderState`, `searchWeight(state, config.search_weights)` (absent → every factor 1.0) and the unknown-value warnings (D2).
-6. Cache the parsed config per process by the file's `(mtimeMs, ctimeMs, size, ino)`, like the folder-state cache (D5).
+6. Cache the parsed config per process by the `(mtimeMs, ctimeMs, size, ino)` of `config.yaml` and of `.schema/config.json`, like the folder-state cache (D5).
 
 Failures are result lines, never thrown, and no search runs (precedence as the board's, `add-ticket-boardui` D5):
-- YAML that does not parse, or a known version failing its schema → `tickets config invalid at tickets/config.yaml: <first error> — run \`tix validate\``.
-- Unknown version → `tickets config version <N> is newer than this tool supports — update pi-dashboard-ticket-cycle-extension`.
+- YAML that does not parse, or a config failing the repo schema → `tickets config invalid at tickets/config.yaml: <first error> — run \`tix validate\``.
+- Repo config schema missing, not JSON, failing the meta-schema or not compiling → `tickets config schema invalid at tickets/.schema/config.json: <first error> — run \`tix validate\``.
 
 The format's semantic config checks (initial-state rules, reserved relation names, condition type checks, `factor` in (0,1]) are reachable only through `checkTree` and stay with `tix validate`, as the board does. A semantically wrong but schema-valid config can at worst give odd weights or miss a warning; it never yields wrong ticket data.
 
@@ -115,7 +115,7 @@ Full-corpus numbers (below) are a manual post-merge check — they need a networ
 - [`TIX_ROOT` set in pi's environment redirects every `ticket_search`] → intended (same tree as `tix`); `details.rootMode` and the root path in the result make it visible.
 - [Depends on an export from `ticket-handler-cli`] → reported; blocked_by recorded.
 - [Folder-set cache misses ignore-rule edits (D5)] → bounded to candidate folders until the next index or `tickets/` change; worktrees and submodules key on the real index via `git rev-parse --git-path index`; an unresolvable index bypasses the cache.
-- [Second config reader next to `tix`'s (D11)] → schema validation only, against the core's own bundled schema with the core's pinned `yaml`; semantic checks stay in `tix validate`.
+- [Second config reader next to `tix`'s (D11)] → schema validation only, against the repo's `tickets/.schema/config.json` (checked against the core's bundled meta-schema) with the core's pinned `yaml`; semantic checks stay in `tix validate`.
 - [Fixture content from public Jira] → pseudonymised, reduced, secret-scanned, NDJSON only.
 
 ## Deviations from the source (write-back)
@@ -129,7 +129,7 @@ Full-corpus numbers (below) are a manual post-merge check — they need a networ
 7. `changes` filter matches stored change paths; matching by change name is suggested for the core evaluator.
 8. `ticket_search` never starts a first index build or a forced source rebuild; it reports the building/stale line instead. If the repo has no kb index yet, the import (T9) waits for one kb build before `ticket_search` sees tickets.
 9. T4 ops: `gte`/`lte` only on `rank` and dates.
-10. `tickets/config.yaml` is read and schema-checked in the extension (D11), not by a format-core loader; its semantic checks are not run by `ticket_search`.
+10. `tickets/config.yaml` is read and checked against the repo's `tickets/.schema/config.json` in the extension (D11), not by a format-core loader; its semantic checks are not run by `ticket_search`.
 
 ## Migration Plan
 
@@ -140,3 +140,5 @@ New package; users add it to pi `packages[]`. No data migration.
 None blocking; the `ticket-handler-cli` export (D3) is a dependency, not a question.
 
 **Decided 2026-12-16:** free workflow, no transition graph; template statuses follow GitHub (`backlog`, `todo`, `in-progress`, `in-review`, `done`, `not-planned`, `duplicate`; `cancelled` and the `blocked` state are gone); backward moves are a `tix` warning (`tix claim` refuses one unless `--backward`), and policy rules (`reason-missing`, `duplicate-target-missing`) are warnings. `ticket_search` is unaffected in behaviour: it never moves tickets, and its weights and filters use categories and configured states, so only examples and fixtures follow the new template.
+
+**Decided 2026-12-17 (no schema versioning, upstream):** no config version is read or checked; D11 validates `config.yaml` against the repo's `tickets/.schema/config.json` after the bundled meta-schema check (`getSchema('meta')`); filter values follow `formerly`/`retired: true` (D2). Removed text archived in `/home/levente/projects/ticket-migration-cli/add-ticket-handling-tool.md`.

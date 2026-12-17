@@ -249,10 +249,13 @@ export function commandsFor(card: Card, wf: Workflow): string[] {
   const out: string[] = [];
   const starts = wf.states.filter((s) => s === wf.initial);
   if (card.status === wf.initial && !card.assignee && starts.length === 1) out.push(`tix claim ${card.key}`);
-  for (const to of wf.transitions[card.status] ?? []) {
-    if (!SAFE_STATE.test(to)) continue;
-    const terminal = (wf.transitions[to] ?? []).length === 0;
-    out.push(`tix move ${card.key} ${to}${terminal ? ' --reason "<reason>"' : ""}`);
+  // Free workflow: any other state is a valid target; a done-category state other than the first one
+  // gets a reason placeholder (tix warns `reason-missing` without one).
+  const firstDone = wf.states.find((s) => wf.categories[s] === "done");
+  for (const to of wf.states) {
+    if (to === card.status || !SAFE_STATE.test(to)) continue;
+    const needsReason = wf.categories[to] === "done" && to !== firstDone;
+    out.push(`tix move ${card.key} ${to}${needsReason ? ' --reason "<reason>"' : ""}`);
   }
   out.push(`tix note ${card.key} "<text>"`, `tix edit ${card.key}`);
   return out;
@@ -956,14 +959,6 @@ function BoardApp() {
   const byState = (s: string) => visible.filter((c) => c.status === s).sort(compareCards);
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="ticket-board">
-      {board.formatTooNew ? (
-        <div className="px-4 pt-3">
-          <SettingsNotice tone="info" testId="ticket-board-format-too-new">
-            <p className="m-0 font-semibold">Some tickets use a newer ticket format than this dashboard reads.</p>
-            <p className="m-0">Update the dashboard to see them. The board shows every ticket it can read.</p>
-          </SettingsNotice>
-        </div>
-      ) : null}
       <FilterBar cards={board.cards} shown={visible.length} wf={wf} />
       <div className="relative flex min-h-0 flex-1">
         {visible.length === 0 && board.cards.length > 0 ? (
@@ -998,7 +993,6 @@ function BoardApp() {
 function ReadErrors({ board }: { board: BoardResponse }) {
   const [open, setOpen] = useState(false);
   const n = board.diagnosticsTotal;
-  if (board.formatTooNew && board.diagnostics.length === 0) return null;
   if (n === 0) return null;
   const more = n - board.diagnostics.length;
   return (
