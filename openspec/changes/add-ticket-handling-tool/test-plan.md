@@ -21,7 +21,7 @@ Levels: L1 = vitest in `packages/ticket-cycle-extension/src/__tests__/` (unless 
 | E4 | Filter values are validated | EP | L1 | automated | fixture | filter on field `title` | validation error naming `title`, no search |
 | E5 | Filter values are validated | decision table (field type × op) | L1 | automated | fixture | `rank gte "abc"`; `updated gte 2026-13-01`; `updated gte "2026-11-01T00:00"`; `status in []`; `changes exists "false"`; `status gte todo` | each a validation error naming the field; `rank gte 3000`, `updated gte 2026-11-01`, `changes exists true` accepted |
 | E6 | Filter values are validated | EP | L1 | automated | fixture; `config.yaml` states without `wip` | `status eq wip` | search runs (0 hits); text has a warning line naming `wip`; `details.warnings` length 1 |
-| E7 | Result limit | BVA | L1 | automated | fixture with ≥ 60 matching tickets | `limit` = 0, 1, 7.9, 10, 50, 51, absent; `"x"` via direct `execute` (pi validation rejects it earlier) | returned counts 1, 1, 7, 10, 50, 50, 10, 10 |
+| E7 | Result limit | BVA | L1 | automated | fixture with ≥ 60 matching tickets | `limit` = 0, 1, 7.9, 10, 50, 51, absent; `"x"` (accepted by the fallback schema branch, coerced in `execute`) | returned counts 1, 1, 7, 10, 50, 50, 10, 10; none an error |
 | E8 | Root tickets tree | state (cwd location) | L1 | automated | temp superproject with `tickets/config.yaml` + git submodule (`protocol.file.allow=always`); see `packages/kb-extension/src/__tests__/helpers/git-repo.ts` | `ticket_search` with `ctx.cwd` = submodule dir | hits come from the superproject's `tickets/`; `details.root` = superproject path |
 | E9 | Root tickets tree | EP | L1 | automated | repo with `tickets/` but no `tickets/config.yaml` | `ticket_search` | non-error result `not a ticket repository (…)`; no kb store opened |
 | E10 | Ticket folders only | EP | L1 | automated | synthetic: `tickets/AGENTS.md`, `tickets/index.md`, `JNG-1/ticket.md` and `docs/x.md` all contain "zebrafoo" | query `zebrafoo` | exactly one result `JNG-1` |
@@ -29,7 +29,7 @@ Levels: L1 = vitest in `packages/ticket-cycle-extension/src/__tests__/` (unless 
 | E12 | Ticket folders only | EP (source shape) | L1 | automated | kb config with single source `tickets` (dir = `<root>/tickets`) | query a ticket title | ticket found; pushed-down prefix starts with `<KEY>/` |
 | E13 | Ticket folders only | EP (multi source) | L1 | automated | two filesystem sources both covering `tickets/` (`.` and `tickets`) | query a title | one result per ticket (no duplicate keys) |
 | E14 | Ticket folders only | EP | L1 | automated | kb config whose only source is `docs/` | `ticket_search` | result text asks for a kb source covering `tickets/`; no hits |
-| E15 | Ticket folders only | path form (Windows) | L1 | automated | prefix builder fed `path.win32` and stored path `tickets\JNG-1\ticket.md` | build prefixes for `JNG-1` | prefix equals `tickets\JNG-1\`; runs in the CI Windows matrix too (`ci.yml:505`) |
+| E15 | Ticket folders only | path form (Windows) | L1 | automated | prefix builder fed `path.win32` and stored path `tickets\JNG-1\ticket.md` | build prefixes for `JNG-1` | prefix equals `tickets\JNG-1\`; also runs natively in the `unit-windows` CI job once the package is in `scripts/test-selection/os-pool.json` (task 1.3) |
 | E16 | One hit per ticket | EP | L1 | automated | synthetic: `JNG-10/ticket.md` mentions "walrusqux" once, `JNG-10/comments.md` three times | query `walrusqux` | one result `JNG-10`; `file` = the better-scoring file; fields key/title/status/status_category/assignee/rank/section/snippet/score/factor present |
 | E17 | One hit per ticket | EP (dedup) | L1 | automated | synthetic: `JNG-10` and `JNG-11` carry a byte-identical comment containing "narwhalzed" | query `narwhalzed` | both `JNG-10` and `JNG-11` returned |
 | E18 | Filters on ticket fields | EP per field (14 fields) | L1 | automated | fixture + synthetic values covering each field | one `eq`/`in` (or `gte`/`lte` for `rank`, `created`, `updated`, `resolved`; `exists` for `changes`) filter per T4 field | result keys equal the set computed by the format core evaluator over folder state for that filter |
@@ -49,7 +49,7 @@ Levels: L1 = vitest in `packages/ticket-cycle-extension/src/__tests__/` (unless 
 | E32 | Doctrine | content | L1 | automated | `packages/ticket-cycle/templates/tickets-guide.md` | read it (test in `packages/ticket-cycle/src/__tests__/`) | cross-check of change 1's template: contains the `ticket_handling` / `ticket_search` routing row naming `ticket_search` as in D8 |
 | E33 | Root/folder reuse (design D3) | regression | L1 | automated | `packages/ticket-cycle` `tix` tests | run after the `src/repo/` extraction | existing `tix` root/listing tests pass unchanged; `./repo` export resolves from the built package |
 | E34 | Folder-state cache | state | L1 | automated | warm cache; `JNG-10/ticket.md` rewritten same size with status changed, mtime forced equal | search with `status eq done` | new state used (ino/ctime change detected) |
-| E35 | Root tickets tree | state (`TIX_ROOT`) | L1 | automated | temp dir outside git with `tickets/config.yaml` + 2 ticket folders + a `.lock`; session cwd = an unrelated git repo; `TIX_ROOT=<dir>` | query a title | hits from `<dir>/tickets/`; `details.root` = `<dir>`, `details.rootMode` = `TIX_ROOT`; no git command run |
+| E35 | Root tickets tree | state (`TIX_ROOT`) | L1 | automated | temp dir outside git with `tickets/config.yaml` + 2 ticket folders + a `.lock` + a non-key folder `notes/` holding the title word; session cwd = an unrelated git repo; `TIX_ROOT=<dir>`, then `TIX_ROOT` relative to `ctx.cwd` | query a title | hits from `<dir>/tickets/` keyed folders only (`notes/` never read); `details.root` = `<dir>` (absolute in both runs), `details.rootMode` = `TIX_ROOT`; no git command run |
 | E36 | Root tickets tree | EP (`TIX_ROOT` without config) | L1 | automated | `TIX_ROOT=<dir>`, no `<dir>/tickets/config.yaml` | `ticket_search` | non-error `not a ticket repository (…)` naming `TIX_ROOT`; no kb store opened |
 | E37 | Folder-set cache (design D5) | state (`TIX_ROOT`) | L1 | automated | `TIX_ROOT` tree, warm cache | add folder `JNG-99` with a unique word, query it | `JNG-99` returned |
 | E38 | Tickets config | EP (unparseable) | L1 | automated | `tickets/config.yaml` with a YAML syntax error (`states: [todo`) | `ticket_search` | non-error result naming `tickets/config.yaml` and `tix validate`; no kb store opened |
@@ -59,6 +59,9 @@ Levels: L1 = vitest in `packages/ticket-cycle-extension/src/__tests__/` (unless 
 | E40 | Tickets config | EP (repo schema) | L1 | automated | (a) `tickets/.schema/config.json` removed; (b) it set to `additionalProperties: true` at the root | `ticket_search` | non-error invalid-config-schema result naming `tickets/.schema/config.json` and `tix validate`; no kb store opened |
 | E43 | Filter values use current names | EP (former name) | L1 | automated | fixture; state `in-review` renamed `{name: review, formerly: [in-review]}`, tickets regenerated | `status eq in-review` | same hits as `status eq review`; one warning naming `in-review` and `review` |
 | E44 | Filter values use current names | EP (retired value) | L1 | automated | synthetic tree; state `blocked` `retired: true` (category `todo`), one ticket still folding to `blocked` | `status eq blocked` | that ticket only; `details.warnings` empty |
+| E45 | Damaged tickets skipped | fault (unreadable folder state) | L1 | automated | synthetic: `JNG-10` and `JNG-11` contain "okapizz"; `JNG-11/ticket.md` frontmatter carries conflict markers | (a) query `okapizz`; (b) same with `status_category eq todo` | both: only `JNG-10` (when it matches the filter); one warning line counting 1 skipped ticket; `details.diagnostics` = `[{key: "JNG-11", reason}]`; no error |
+| E46 | Weighting from search_weights | BVA (factor range) | L1 | automated | template weights; the `done` rule's `factor` = (a) `1.5`, (b) `0`, (c) `-0.5`, (d) `.nan` | query matching a `done` ticket | that ticket's `factor` = 1.0; one warning naming the rule in text and `details.warnings` |
+| E47 | One ticket tool with submodules | EP (args shape) | L1 | automated | extension loaded on a fake pi | `execute` with `{submodule: "ticket_search", args: {query: 5}}` | `isError` invalid-args result naming `query`; no store opened |
 
 ### Performance
 
@@ -81,29 +84,31 @@ None — the change has no UI.
 | X2 | Same index, same freshness | state (no db) | L1 | automated | tickets root without kb database, no build running | `ticket_search` | text names the root and `kb index`; no `*.tmp-<pid>` file and no db created (`runIndexAtomic` spy not called) |
 | X3 | Same index, same freshness | state (submodule) | L1 | automated | E8 tree; superproject has no db | `ticket_search` from submodule cwd | text names the superproject path, not the submodule |
 | X4 | Same index, same freshness | fault (build live) | L1 | automated | live foreign `<db>.tmp-<other pid>` marker, no db | `ticket_search` | text is `BUILDING_LINE`; no hits |
-| X5 | Same index, same freshness | fault (stale gate) | L1 | automated | db whose gate meta for a **non-covering** source differs (stamp a wrong value) | `ticket_search` | stale line + rebuild hint; `indexSource` spy not called; db `user_version` and chunk count unchanged |
+| X5 | Same index, same freshness | fault (stale gate) | L1 | automated | db whose gate meta for a **non-covering** source differs (stamp a wrong value) | `ticket_search` | hits from the existing index, with stale line + rebuild hint; `indexSource` spy not called; db `user_version` and chunk count unchanged |
 | X6 | Same index, same freshness | fault (index-option change) | L1 | automated | indexed fixture, then `frontmatter.searchableKeys` gains `owner` in `knowledge_base.json` (changes the kb index-options hash; no ticket facet implied) | `ticket_search` | rebuild hint; no pass started |
 | X7 | Same index, same freshness | fault (engine skew) | L1 | automated | stored `engine:<root>` meta ≠ `runningEngine()` | `ticket_search` | stale line + `kb version skew` line; no pass |
-| X8 | Same index, same freshness | fault (old schema) | L1 | automated | db with `user_version` below kb's schema | `ticket_search` | stale/rebuild line; `chunks` table and `files` rows untouched (no migration) |
+| X8 | Same index, same freshness | fault (old schema) | L1 | automated | db with `user_version` below kb's schema | `ticket_search` | rebuild hint only, no hits; no query issued (host `run` spy not called); `chunks` table and `files` rows untouched (no migration) |
 | X9 | Same index, same freshness | concurrency (delay) | L1 | automated | indexed fixture; kb-extension state and tool state both refresh after 50 edited files | run `awaitFreshness` of both concurrently, then `ticket_search` | both settle (`done` or stale line, never throw); `PRAGMA integrity_check` = `ok`; chunk/file counts equal a fresh index of the same tree |
 | X10 | Same index, same freshness | fault (invalid config) | L1 | automated | `knowledge_base.json` with `frontmatter.facetKeys: 5` | `ticket_search` | non-throwing result naming the file and the validation message |
-| X11 | Stop and timeout | fault-injection (abort) | L1 | automated | shared test host on kb's fake worker (`packages/kb/src/__tests__/helpers/fake-query-worker.mjs`, installed with `setQueryWorkerHost`) holding the query 5 s | abort the signal 100 ms in | cancelled result ≤ 500 ms after abort; worker `terminate` called; session thread not blocked (a 10 ms timer fires on time) |
+| X11 | Stop and timeout | fault-injection (abort) | L1 | automated | shared test host on kb's fake worker (`packages/kb/src/__tests__/helpers/fake-query-worker.mjs`, installed with `setQueryWorkerHost`) holding the query 5 s | abort the signal 100 ms in (worker path) | cancelled result ≤ 500 ms after abort; worker `terminate` called; session thread not blocked (a 10 ms timer fires on time) |
 | X12 | Stop and timeout | fault-injection (delay) | L1 | automated | same test host; `KB_QUERY_TIMEOUT_MS=1000` | query | timeout result ≤ 1500 ms after start; worker terminated |
 | X13 | In-process fallback like kb | fault-injection (abort at start) | L1 | automated | test host whose worker never posts `ready`, `startTimeoutMs` 200 | two queries | both return results via the in-process query; one warning naming `start-timeout` |
 | X14 | In-process fallback like kb | fault-injection (crash) | L1 | automated | worker exits with code 1 on every query | query | two worker starts (one retry), then `ticket_search: retrieval failed`; in-process query never called |
 | X18 | In-process fallback like kb | fault-injection (repeated crash) | L1 | automated | worker exits with code 1 on every query | queries until three crashes, then one more | last query returns results in-process; one warning naming `crashed 3 times` |
 | X15 | In-process fallback like kb | kill switch | L1 | automated | `KB_QUERY_WORKER=0` | query | results returned; no worker spawned |
-| X16 | Stop and timeout | lifecycle | L1 | automated | shared test host; slow `ticket_search` of session A and a slow query of owner B in flight | emit A's `session_shutdown` | A's query cancelled; B's completes; host `shutdown` never called; `closeKb` called; a later search reopens cleanly |
+| X16 | Stop and timeout | lifecycle | L1 | automated | shared test host; slow `ticket_search` of session A in flight on the worker and a query of owner B queued behind it | emit A's `session_shutdown` | A's query cancelled; worker terminated and respawned; B's queued query completes; host `shutdown` never called; `closeKb(state)` called, tool's root handle closed; a later search reopens cleanly |
 | X17 | Query worker loading | process | L1 | automated | packed `pi-dashboard-ticket-cycle-extension` + deps installed into a temp `node_modules` (see `packages/kb/src/__tests__/query-worker-loader.test.ts`) | one `ticket_search`, no host created yet | kb's shared worker, resolved through the extension's `pi-dashboard-kb` dependency, posts `ready`; results returned without in-process fallback |
+| X19 | Same index, same freshness | state (own-process build) | L1 | automated | no db; a first build started in the test process through kb's `runIndexAtomic` (held open by a slow source), so the only marker is `<db>.tmp-<own pid>` | `ticket_search` | text is `BUILDING_LINE`, not the no-index line; no hits; the tool starts no build |
+| X20 | Same index, same freshness | state (source dir missing) | L1 | automated | indexed fixture; kb config gains a second source whose directory does not exist (its gate never stamped) | `ticket_search` twice | both refresh and return hits without the stale line or rebuild hint |
 
 ---
 
 ## Coverage summary
 
-- Requirements covered: 19/19 (+ design D3 extraction, cache, worker loading)
-- Scenarios by class: edge 40 · perf 4 · frontend 0 · error 22
-- Scenarios by level: L1 63 · L2 0 · L3 0 · manual (—) 3
-- Scenarios by disposition: automated 63 · manual-only 3
+- Requirements covered: 20/20 (+ design D3 extraction, cache, worker loading)
+- Scenarios by class: edge 47 · perf 4 · frontend 0 · error 20
+- Scenarios by level: L1 68 · L2 0 · L3 0 · manual (—) 3
+- Scenarios by disposition: automated 68 · manual-only 3
 
 ## New infra needed
 

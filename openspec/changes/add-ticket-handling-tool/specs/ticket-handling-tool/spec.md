@@ -2,7 +2,7 @@
 
 ### Requirement: One ticket tool with submodules
 
-The `@blackbelt-technology/pi-dashboard-ticket-cycle-extension` package SHALL register one agent tool `ticket_handling` for tickets only. A call SHALL name a `submodule` and pass that submodule's `args`. An unknown submodule SHALL produce an error result listing the known submodule names. Submodules SHALL share one implementation of index access, folder state and conditions, taken from the `pi-dashboard-ticket-cycle` format core.
+`pi-dashboard-ticket-cycle-extension` SHALL register one agent tool `ticket_handling` for tickets only. A call SHALL name a `submodule` and pass its `args`. An unknown submodule SHALL give an error listing the known names; `args` not matching the submodule's schema SHALL give an invalid-args error (checked in `execute`) and no search. Submodules SHALL share one implementation of index access, folder state and conditions from the `pi-dashboard-ticket-cycle` format core.
 
 #### Scenario: Unknown submodule
 - **WHEN** the tool is called with `submodule: "ticket_merge"`
@@ -16,9 +16,13 @@ The `@blackbelt-technology/pi-dashboard-ticket-cycle-extension` package SHALL re
 - **WHEN** `ticket_search` is called with a filter on the field `title`
 - **THEN** the result SHALL be a validation error naming `title`
 
+#### Scenario: Args not matching the submodule schema
+- **WHEN** the tool is called with `submodule: "ticket_search"` and `args: {query: 5}`
+- **THEN** the result SHALL be an invalid-args error naming `query` and no search SHALL run
+
 ### Requirement: Result limit
 
-`ticket_search` SHALL accept an optional numeric `limit` (default 10) and SHALL clamp it to `[1, 50]` after truncating to an integer; a non-finite value SHALL fall back to 10. The limit SHALL never be rejected.
+`ticket_search` SHALL accept an optional numeric `limit` (default 10) and SHALL clamp it to `[1, 50]` after truncating to an integer; a value whose numeric conversion is non-finite (including a non-number such as `"x"`) SHALL fall back to 10. The limit SHALL never be rejected.
 
 #### Scenario: Limit clamped
 - **WHEN** `limit` is 0, 51 or 7.9
@@ -27,6 +31,10 @@ The `@blackbelt-technology/pi-dashboard-ticket-cycle-extension` package SHALL re
 #### Scenario: Limit absent
 - **WHEN** no `limit` is given
 - **THEN** at most 10 tickets SHALL be returned
+
+#### Scenario: Non-number limit
+- **WHEN** `limit` is `"x"`
+- **THEN** at most 10 tickets SHALL be returned and the call SHALL NOT be an error
 
 ### Requirement: Filter values are validated
 
@@ -80,9 +88,17 @@ Filter values SHALL match current names, as folder state carries them (format "S
 - **WHEN** the pi process has `TIX_ROOT=<dir>` and `<dir>/tickets/config.yaml` exists, whether or not `<dir>` or the session cwd is in a git repository
 - **THEN** `ticket_search` SHALL search `<dir>/tickets/` with the folders `tix` lists in root mode, and the result SHALL name the root and that it came from `TIX_ROOT`
 
+#### Scenario: Relative TIX_ROOT
+- **WHEN** `TIX_ROOT` is a relative path
+- **THEN** it SHALL resolve against the session cwd
+
+#### Scenario: Non-key folder in root mode
+- **WHEN** in root mode `tickets/` holds a folder whose name does not match the ticket key pattern
+- **THEN** that folder SHALL NOT be searched or read, as in git mode
+
 ### Requirement: Same index, same freshness
 
-`ticket_search` SHALL query the existing kb index of the tickets root through the kb library, create no second index, and refresh an existing index before the query with the same bounded freshness wait as `kb_search`, reporting the same stale and building status lines. It SHALL never start a first index build or a forced source rebuild.
+`ticket_search` SHALL query the existing kb index of the tickets root through the kb library, create no second index, and refresh it before the query with `kb_search`'s bounded freshness wait and status lines. It SHALL NOT itself start a first index build or a forced source rebuild: it SHALL check the index gate first, skipping sources missing on disk, and SHALL refresh only through its own handle on the existing database (residual race: design D4).
 
 #### Scenario: New ticket found after refresh
 - **WHEN** a ticket folder is added and `ticket_search` runs within the freshness budget
@@ -101,8 +117,16 @@ Filter values SHALL match current names, as folder state carries them (format "S
 - **THEN** the result SHALL name the superproject root (not the submodule) as the place to index
 
 #### Scenario: Stale source gate
-- **WHEN** any configured source's index gate is stale (engine, schema or config changed), including a source that does not cover `tickets/`
-- **THEN** `ticket_search` SHALL start no reindex pass, SHALL NOT migrate the database, and SHALL return results with the stale line and the rebuild hint
+- **WHEN** any configured source present on disk has a stale index gate because the engine or the kb index options changed, including a source that does not cover `tickets/`
+- **THEN** `ticket_search` SHALL start no reindex pass, SHALL NOT migrate the database, and SHALL return results from the existing index with the stale line and the rebuild hint
+
+#### Scenario: Old index schema
+- **WHEN** the database's `user_version` is below kb's `SCHEMA_VERSION`
+- **THEN** `ticket_search` SHALL start no reindex pass, SHALL NOT migrate or query the database, and SHALL return the rebuild hint with no hits
+
+#### Scenario: Source directory missing on disk
+- **WHEN** a configured kb source's directory does not exist and every other source's gate is fresh
+- **THEN** `ticket_search` SHALL refresh and search as with a fresh gate, without the stale line
 
 #### Scenario: After a kb index option changed
 - **WHEN** a kb option that changes the index-options hash (e.g. `frontmatter.searchableKeys`) changed in `knowledge_base.json` and no rebuild has run
@@ -115,6 +139,10 @@ Filter values SHALL match current names, as folder state carries them (format "S
 #### Scenario: Index still building
 - **WHEN** another process is building the first index
 - **THEN** the result SHALL carry the building status line and no hits
+
+#### Scenario: Same process is building
+- **WHEN** `kb_search` in the same pi process is building the root's first index
+- **THEN** the result SHALL carry the building status line and no hits, not the no-index line
 
 ### Requirement: Ticket folders only
 
@@ -172,6 +200,18 @@ Hits in `ticket.md`, `comments.md`, `relations.md` or `attachments.md` of one fo
 - **WHEN** the fixture tests run
 - **THEN** each of the fourteen fields SHALL have a passing filter case
 
+### Requirement: Damaged tickets skipped
+
+A ticket folder whose state the format core's folder-state reader skips with diagnostics (an unparseable block, conflict markers, a value failing its schema) SHALL be omitted from the results, with or without filters, as `tix list` skips it. The result SHALL carry one warning line counting the omitted tickets and SHALL list each in `details.diagnostics` with its key and reason. Other tickets SHALL be returned as usual.
+
+#### Scenario: Hit in a damaged ticket
+- **WHEN** a query matches `JNG-10` and `JNG-11`, and `JNG-11/ticket.md` carries conflict markers in its frontmatter
+- **THEN** only `JNG-10` SHALL be returned, the text SHALL carry one warning line, and `details.diagnostics` SHALL hold `JNG-11` with a reason
+
+#### Scenario: Damaged ticket under a filter
+- **WHEN** a filter is given and a ticket's folder state cannot be read
+- **THEN** that ticket SHALL NOT be returned and SHALL be counted in the warning line and `details.diagnostics`
+
 ### Requirement: Filtered pages fill
 
 When a filter leaves at most 400 tickets, the search SHALL be restricted to those folders in the store query; otherwise results SHALL be post-filtered from a bounded candidate pool. The result SHALL report possible truncation exactly when the pool was full and a ticket outside it could still rank inside the returned page (bound in design D5).
@@ -206,7 +246,7 @@ When a filter leaves at most 400 tickets, the search SHALL be restricted to thos
 
 ### Requirement: Weighting from search_weights
 
-The order SHALL be the kb score multiplied by the first matching `tickets/config.yaml` `search_weights` factor (unmatched 1.0), ascending. Weights SHALL only demote: a closed ticket SHALL still be returned when nothing open matches better.
+The order SHALL be the kb score multiplied by the first matching `tickets/config.yaml` `search_weights` factor (unmatched 1.0), ascending. Weights SHALL only demote: a closed ticket SHALL still be returned when nothing open matches better. A rule whose `factor` is outside (0,1] (0, negative, above 1 or non-finite) SHALL be ignored, applying 1.0, with a warning naming the rule.
 
 #### Scenario: Open before equally scored closed
 - **WHEN** an open and a `done` ticket match with the same kb score
@@ -215,6 +255,10 @@ The order SHALL be the kb score multiplied by the first matching `tickets/config
 #### Scenario: Closed ticket still found
 - **WHEN** only a `done` ticket matches the query
 - **THEN** it SHALL be returned
+
+#### Scenario: Factor out of range ignored
+- **WHEN** the first matching `search_weights` rule of a `done` ticket has `factor: 1.5`
+- **THEN** that ticket SHALL carry factor 1.0 and the result SHALL carry a warning naming the rule
 
 #### Scenario: Every closed state demoted
 - **WHEN** the template `search_weights` apply and an open, a `not-planned` and a `duplicate` ticket without linked changes match with the same kb score
@@ -254,15 +298,15 @@ On a 6.3k-ticket corpus, `ticket_search` excluding the freshness wait SHALL have
 
 ### Requirement: Stop and timeout
 
-`ticket_search` SHALL run its query on kb's shared process-wide query worker host, without changing kb. When the call is aborted or exceeds the query timeout, it SHALL return a cancelled or timeout result within 500 ms. On session shutdown the extension SHALL close its stores and cancel only its own session's queries on the shared host.
+`ticket_search` SHALL run its query on kb's shared process-wide query worker host, without changing kb. When the call is aborted or exceeds the query timeout while the query runs on the worker, it SHALL return a cancelled or timeout result within 500 ms; the in-process fallback runs on the session thread and cannot be aborted. On session shutdown the extension SHALL close its stores and cancel only its own session's queries on the shared host.
 
 #### Scenario: Abort mid-query
-- **WHEN** the call is aborted while the query runs
+- **WHEN** the call is aborted while the query runs on the query worker
 - **THEN** a cancelled result SHALL be returned within 500 ms and the session thread SHALL not be blocked
 
 #### Scenario: Session shutdown leaves other queries running
-- **WHEN** a session with a running `ticket_search` shuts down while another session's query runs on the shared host
-- **THEN** only the first session's query SHALL be cancelled and the other SHALL complete
+- **WHEN** session A shuts down while its `ticket_search` runs on the shared host and session B's query is queued behind it
+- **THEN** A's query SHALL be cancelled and B's queued query SHALL complete (on a respawned worker)
 
 ### Requirement: In-process fallback like kb
 
