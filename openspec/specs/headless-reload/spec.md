@@ -109,10 +109,9 @@ because its bridge died before `agent_end`, and it remains respawnable.
 ### Requirement: Enumerated reload trigger sources
 The reload trigger sources are: (1) the reload button / `/reload` in the composer, (2)
 `scripts/reload-all.sh`, (3) the pi retry-policy settings save (`server.ts`
-`reloadConnectedSessions`), (4) package install/remove (`setReloadSessions`), (5) pi-core update
-completion (`piCoreUpdater.onAllComplete`), (6) `POST /api/resources/reload`, and (7) a writing
+`reloadConnectedSessions`), (4) package jobs, when a browser accepts the run's reload offer (`answerReload`), (5) a pi-core update, when a browser accepts the run's reload offer (the runtime-swap respawn, no longer `piCoreUpdater.onAllComplete` inside the job), (6) `POST /api/resources/reload`, and (7) a writing
 `POST /api/provider-auth/radius/mcp` (Radius MCP server configured in the global `mcp.json`).
-Sources 1–3, 6 and 7 SHALL route through `dispatchReload` and produce the same observable outcome. Source 4 (the package queue's drain reload) SHALL route through `dispatchReload` for idle sessions; a session busy at drain SHALL be reloaded once its turn ends, without the refusal error feedback a reload-button click would show (see `package-operation-queue`).
+Sources 1–3, 6 and 7 SHALL route through `dispatchReload` and produce the same observable outcome. Source 4 (the package reload accepted from the run's offer) SHALL route through `dispatchReload` for idle sessions; a session busy when the reload is accepted SHALL be reloaded once its turn ends, without the refusal error feedback a reload-button click would show (see `package-operation-queue`).
 Source 5 is a runtime swap and is specified separately. A fan-out SHALL NOT restrict itself to
 `piGateway.getConnectedSessionIds()`; a session with a headless PID but no bridge connection SHALL
 still be targeted.
@@ -127,7 +126,7 @@ still be targeted.
 - **THEN** that session SHALL still be targeted and reloaded through the respawn path
 
 #### Scenario: Package install fans out a reload
-- **WHEN** the package queue's drain reload runs
+- **WHEN** a browser accepts the package run's reload offer
 - **THEN** each idle targeted session SHALL take the same path as a reload-button click
 - **AND** each busy targeted session SHALL get no refusal feedback and SHALL be reloaded once its turn ends
 

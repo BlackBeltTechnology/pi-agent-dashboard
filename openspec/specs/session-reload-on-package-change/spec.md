@@ -6,27 +6,35 @@ Reloads all connected sessions after a package install, update, or removal, so n
 
 ## Requirements
 
-### Requirement: Auto-reload all sessions after package operations
-When the package queue empties after a busy period in which at least one package job (install, remove, update, move, reset) succeeded, the server SHALL send `/reload` once to every reloadable session. Idle sessions reload at once; busy ones when their turn ends (see `package-operation-queue`). A package job SHALL NOT reload on its own.
+### Requirement: Reload sessions only when the user accepts
+After a run with a successful package job or pi-core update, the server SHALL NOT reload or respawn sessions until a browser answers the run's reload offer with reload (see `package-operation-queue`). On reload it SHALL do what it did before without asking: respawn every headless session after a pi-core update, and send `/reload` once to every other reloadable session after a package job, idle ones at once and busy ones when their turn ends. On drop it SHALL reload nothing. The first answer from any browser SHALL close the offer for all.
 
-#### Scenario: Reload after install
+#### Scenario: Install opens an offer, no reload
 - **WHEN** a package install completes successfully and nothing else is queued
-- **THEN** the server sends `/reload` once to every reloadable session
+- **THEN** no session receives `/reload`
+- **AND** every browser receives queue state with an open reload offer
 
-#### Scenario: Several operations, one reload
+#### Scenario: Reload answer
+- **GIVEN** an open offer after a package install
+- **WHEN** a browser answers reload
+- **THEN** every reloadable session receives `/reload` exactly once
+- **AND** every browser receives queue state without the offer, then `package_queue_drained` with the numbers of sessions reloaded, deferred and failed
+
+#### Scenario: Drop answer
+- **GIVEN** an open offer
+- **WHEN** a browser answers drop
+- **THEN** no session is reloaded or respawned and every browser receives queue state without the offer
+
+#### Scenario: pi update then Reload
+- **GIVEN** a pi-core update succeeded and its offer is open
+- **WHEN** a browser answers reload
+- **THEN** every headless session is respawned on the new runtime, including busy ones, as before
+- **AND** browsers receive `package_queue_drained` whose `respawned` count is the number of respawned sessions
+
+#### Scenario: Several operations, one offer
 - **WHEN** an install, an update and a remove are queued together and all succeed
-- **THEN** each session receives exactly one `/reload`, after the last of them
+- **THEN** one offer opens, after the last of them
 
-#### Scenario: No reload on failure
-- **WHEN** every job in the busy period fails
-- **THEN** no reload is sent to sessions
-
-#### Scenario: Busy session reloads after its turn
-- **GIVEN** a session is streaming when the queue drains
-- **WHEN** its turn ends
-- **THEN** it receives `/reload`
-
-#### Scenario: Browser notified of reload
-- **WHEN** sessions are reloaded after the queue drains
-- **THEN** browser clients receive a `package_queue_drained` message with the numbers of sessions reloaded, deferred and failed
-- **AND** `package_operation_complete` no longer reports a reload count
+#### Scenario: No offer on failure
+- **WHEN** every job in the run fails
+- **THEN** no offer opens and no session is reloaded
