@@ -1,0 +1,12 @@
+# Changes that must ship before this one. Each entry: `- change: <name>` with an optional `reason: <why>`.
+blocked_by: []
+# Changes the dashboard may infer a dependency on that are NOT one (suppresses the inferred edge).
+not_blocked_by:
+  - change: fix-addons-browse-schema-drift
+    reason: already shipped (2cae78994, archived 2026-12-16); this change builds the shared AddonsSearchInput and the surface background on top of its contract input tokens
+  - change: rework-addons-browse-tab
+    reason: already shipped (#1341)
+# Changes that are related but impose no order.
+related:
+  - change: fix-mock-site-stability
+    reason: the mock site bugs found while mocking this change (per-pane error boundary, script runner, dark thumbnails)

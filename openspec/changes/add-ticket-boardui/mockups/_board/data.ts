@@ -12,9 +12,8 @@ export interface Workflow {
   states: string[];
   categories: Record<string, Category>;
   initial: string;
-  transitions: Record<string, string[]>;
   labels?: Record<string, string>;
-  /** PROPOSED optional `workflow.tones` in config@1 (state -> tone); absent state = its category's tone. */
+  /** PROPOSED optional `workflow.tones` in config.yaml (state -> tone); absent state = its category's tone. */
   tones?: Record<string, Tone>;
 }
 
@@ -43,12 +42,11 @@ export interface Diagnostic {
 
 export interface BoardResponse {
   workflow?: Workflow;
-  /** PROPOSED: config@1 `priorities` (ordered highest first), so the client can colour by rank. */
+  /** PROPOSED: config.yaml `priorities` (ordered highest first), so the client can colour by rank. */
   priorities?: string[];
   cards: Card[];
   diagnostics: Diagnostic[];
   diagnosticsTotal: number;
-  formatTooNew?: boolean;
   configError?: string;
   removedKeys?: string[];
 }
@@ -108,19 +106,11 @@ export interface TicketResponse {
   tixCode?: string;
 }
 
-/** judo-ng `tickets/config.yaml` workflow (config@1 incl. the accepted `workflow.labels`). */
+/** judo-ng `tickets/config.yaml` workflow (incl. the accepted `workflow.labels`). */
 export const WORKFLOW: Workflow = {
   states: ["todo", "in-progress", "in-review", "blocked", "done", "cancelled"],
   categories: { todo: "todo", "in-progress": "in-progress", "in-review": "in-progress", blocked: "in-progress", done: "done", cancelled: "done" },
   initial: "todo",
-  transitions: {
-    todo: ["in-progress", "blocked", "cancelled"],
-    "in-progress": ["in-review", "blocked", "todo", "cancelled"],
-    "in-review": ["done", "in-progress", "cancelled"],
-    blocked: ["todo", "in-progress", "cancelled"],
-    done: ["todo"],
-    cancelled: [],
-  },
   labels: { todo: "To Do", "in-progress": "In Progress", "in-review": "Ready For Test", blocked: "Blocked", done: "Done", cancelled: "Wont fix" },
   tones: { todo: "neutral", "in-progress": "info", "in-review": "warning", blocked: "error", done: "success", cancelled: "neutral" },
 };
@@ -300,4 +290,4 @@ export function jngShow(c: Card): ShowResult {
 /** Rich real ticket for the detail mocks (in progress, long description, 8 comments, relations). */
 export const JNG_DETAIL_KEY = "JNG-6430";
 
-export const TIX_VERSION = "tix 0.4.0 (format ticket@1, config@1)";
+export const TIX_VERSION = "tix 0.4.0";

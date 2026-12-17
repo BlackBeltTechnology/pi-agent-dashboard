@@ -14,6 +14,16 @@ import type { PickedFile } from "../../shared/picker.js";
 import type { ToolContext } from "../runtime.js";
 import { createFakeGoogle, type FakeGoogle, type FakeRequest, googleError, jsonOf, makeToolHost, NO_UI, uiCtx } from "./fake-google.js";
 
+// `PICKER_SHIPPED` (ship-google-builtin-app D7): the picking cases below run with the switch ON (#E18); the
+// "no picker shipped" block turns it off.
+const picker = vi.hoisted(() => ({ shipped: true }));
+vi.mock("../../shared/default-clients.js", async (orig) => ({
+  ...(await orig<typeof import("../../shared/default-clients.js")>()),
+  get PICKER_SHIPPED() {
+    return picker.shipped;
+  },
+}));
+
 const DOC = "application/vnd.google-apps.document";
 const SHEET = "application/vnd.google-apps.spreadsheet";
 const SLIDES = "application/vnd.google-apps.presentation";
@@ -606,5 +616,44 @@ describe("write tools", () => {
     const u = ui(true);
     expect(await err(h.run("gdrive_trash", { account: "work", fileId: "x1" }, u.ctx))).toMatchObject({ code: "product_disabled" });
     expect(u.confirm).not.toHaveBeenCalled();
+  });
+});
+
+describe("no picker shipped (ship-google-builtin-app D7)", () => {
+  beforeEach(() => {
+    picker.shipped = false;
+  });
+  afterEach(() => {
+    picker.shipped = true;
+  });
+
+  it("#E15 gdrive_pick fails at once: picker_unavailable, no prompt, no lease", async () => {
+    const h = host([], [FILES]);
+    const input = vi.fn();
+    const e = await err(h.run("gdrive_pick", { account: "files" }, { hasUI: true, cwd, ui: { confirm: vi.fn(async () => true), input } } as ToolContext));
+    expect(e).toMatchObject({ code: "picker_unavailable" });
+    expect(e?.message).toMatch(/not available in this version/);
+    expect(e?.message).toMatch(/only files created by this app are visible/);
+    expect(input).not.toHaveBeenCalled();
+    expect(h.leaseCalls()).toHaveLength(0);
+  });
+
+  it("#E17 descriptions and the level note do not promise picking now; they say it comes later", async () => {
+    const h = host([], [FILES]);
+    const desc = (n: string) => h.tool(n).description;
+    for (const n of ["gdrive_pick", "gdrive_search"]) {
+      expect(desc(n), n).toMatch(/later version/);
+      expect(desc(n), n).not.toMatch(/or you picked|Ask the user to pick/);
+    }
+    h.google.on("GET", "/files", { json: { files: [] } });
+    const note = jsonOf<{ note?: string }>(await h.run("gdrive_search", { account: "files" })).note ?? "";
+    expect(note).toMatch(/only files this app created are visible/);
+    expect(note).toMatch(/later version/);
+    expect(note).not.toMatch(/gdrive_pick|you picked/);
+  });
+
+  it("#E18 sanity: turning the switch back on restores the picking texts", async () => {
+    picker.shipped = true;
+    expect(host([], [FILES]).tool("gdrive_pick").description).toMatch(/Ask the user to pick/);
   });
 });

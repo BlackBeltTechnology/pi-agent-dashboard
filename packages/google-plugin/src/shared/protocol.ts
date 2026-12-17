@@ -29,6 +29,8 @@ export type LeaseRefusal =
   | "default_client_unavailable"
   | "no_client"
   | "reauth_required"
-  | "refresh_failed";
+  | "refresh_failed"
+  /** Google rejects the built-in client (invalid/deleted/disabled). See change: ship-google-builtin-app. */
+  | "client_rejected";
 
 export type AccountStatus = "ok" | "reauth_required";

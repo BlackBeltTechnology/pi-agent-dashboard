@@ -136,3 +136,11 @@ td.crudc { text-align: center; }
 .vstate-on { background: #2e7d32; } .vstate-off { background: #5f6368; } .vstate-mixed { background: #8a4f00; }
 table.vmat th:first-child { white-space: normal; min-width: 280px; }
 td.heat { background: rgba(21, 101, 192, calc(0.08 + var(--h) * 0.37)); text-align: right; font-variant-numeric: tabular-nums; }
+table.permm { width: auto; font-size: 12px; }
+table.permm th, table.permm td { padding: 3px 6px; }
+table.permm tr:first-child th { position: sticky; top: 0; background: var(--panel); z-index: 1; }
+table.permm td:first-child { min-width: 280px; }
+td.permc { text-align: center; }
+.perm { display: inline-block; padding: 0 5px; border-radius: 3px; font-size: 11px; line-height: 1.6; }
+.perm-yes { background: #e5f3ea; color: #1e6b34; } .perm-cond { background: #fff1dc; color: #8a4b00; } .perm-no { color: var(--muted); }
+.chip.act { border-color: #1e6b34; }

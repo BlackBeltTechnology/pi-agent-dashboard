@@ -46,11 +46,26 @@ The plugin server SHALL register only `GET` routes. It SHALL NOT write, rename o
 - **THEN** `/board` SHALL return `priorities` in that order and `workflow.tones.in-review` SHALL be `"warning"`
 
 ### Requirement: Board returns the state order
-The `/board` workflow SHALL carry the states in configured order, categories, `initial`, `start`, `ready`, `labels` and `tones` when configured, and a `stateRank` map (state → `stateRank(config, state)` of the format core) so the client marks backward moves without its own ordering rule. It SHALL carry no transition graph.
+The `/board` workflow SHALL carry the active states (no `retired: true`, format "Retirement flag") by current name in configured order, their categories, `initial`, `start`, `ready`, `labels` and `tones` when configured, and a `stateRank` map (active state → format core `stateRank`), so the client marks backward moves without its own ordering rule. It SHALL carry no transition graph.
 
 #### Scenario: State order returned
 - **WHEN** `config.yaml` has the template workflow (`backlog, todo, in-progress, in-review, done, not-planned, duplicate`; `start: in-progress`; `ready: todo`)
 - **THEN** `/board` SHALL return `start: "in-progress"`, `ready: "todo"` and `stateRank` `{backlog: 0, todo: 1, in-progress: 2, in-review: 3, done: 4, not-planned: 4, duplicate: 4}`, and no `transitions` field
+
+#### Scenario: Retired state left out
+- **WHEN** the template workflow lists a further state `blocked` with `retired: true` and category `todo`
+- **THEN** `/board` `workflow.states` and `stateRank` SHALL NOT contain `blocked`, and the other ranks SHALL be those of the format core's `stateRank`
+
+### Requirement: Board shows current names
+Cards SHALL carry current names (format "Former names"): a `ticket.md` `status`, `type` or `priority` that is a `formerly` name SHALL be shown as the entry's current name and SHALL NOT be a diagnostic. A ticket whose `status` is a retired state SHALL yield no card and SHALL be in `diagnostics` with a message naming the state and `tix validate` (format "Retired values are not folded"). A retired `type` or `priority` SHALL stay on the card; `priorities` SHALL list active entries only.
+
+#### Scenario: Former status shown under its current name
+- **WHEN** state `review` carries `formerly: [in-review]` and `T-1/ticket.md` still says `status: in-review`
+- **THEN** the card for `T-1` SHALL carry `status: "review"` and `diagnostics` SHALL NOT list `T-1`
+
+#### Scenario: Ticket in a retired state
+- **WHEN** state `blocked` is `retired: true` and `T-2/ticket.md` says `status: blocked`
+- **THEN** `/board` SHALL hold no card for `T-2`, and `diagnostics` SHALL list `T-2` with a message naming `blocked` and `tix validate`
 
 ### Requirement: Card fields
 A card SHALL carry key, title, status, type, priority, assignee, `rank`, `created`, `resolved`, components, labels, `referenced_modules`, parent key, relation count and comment count.
@@ -77,7 +92,7 @@ By default `/board` SHALL return tickets not in a `done`-category state plus tic
 
 ### Requirement: Partial refetch by key
 
-`/board?keys=K1,K2,…` SHALL return only the current cards for those keys, regardless of the done window and `closed`, and SHALL list requested keys that no longer exist in `removedKeys`. A requested key that exists but yields no card SHALL be listed in that response's `diagnostics` (or reflected by `formatTooNew` when its format is newer).
+`/board?keys=K1,K2,…` SHALL return only the current cards for those keys, regardless of the done window and `closed`, and SHALL list requested keys that no longer exist in `removedKeys`. A requested key that exists but yields no card SHALL be listed in that response's `diagnostics`.
 
 #### Scenario: Partial refetch
 - **WHEN** `/board?keys=T-1` is requested
@@ -89,7 +104,7 @@ By default `/board` SHALL return tickets not in a `done`-category state plus tic
 
 ### Requirement: Broken input is reported, not fatal
 
-A ticket that yields no card (unreadable file, e.g. `EACCES`; frontmatter that fails to parse or its closed schema; a skipped symlink or out-of-tree path; a `status` not in `workflow.states`) SHALL appear in `diagnostics` with its key and a plain-text message, never file content. Warnings that still yield a card, and `tickets/` entries not named as ticket keys (`.schema/`, `config.yaml`), SHALL NOT be listed. At most 200 diagnostics SHALL be returned, with the full count in `diagnosticsTotal`.
+A ticket that yields no card (unreadable file; frontmatter failing to parse or its repo schema; a skipped symlink or out-of-tree path; a `status` naming no state or a retired state) SHALL appear in `diagnostics` with its key and a plain-text message, never file content. Warnings that still yield a card, and `tickets/` entries not named as ticket keys (`.schema/`, `config.yaml`), SHALL NOT be listed. At most 200 diagnostics SHALL be returned, with the full count in `diagnosticsTotal`.
 
 #### Scenario: Unreadable ticket file
 - **WHEN** `T-4/ticket.md` exists but reading it fails with `EACCES`
@@ -109,15 +124,19 @@ A ticket that yields no card (unreadable file, e.g. `EACCES`; frontmatter that f
 
 ### Requirement: Config errors
 
-When `config.yaml` is not valid YAML, or is valid YAML failing its known schema version, `/board` SHALL answer 200 with `configError` and no cards. Unparsable YAML SHALL take precedence over `formatTooNew`, since the version cannot be read.
+`/board` SHALL validate `tickets/config.yaml` (YAML 1.2) against the repo's unversioned `tickets/.schema/config.json` (format "Repo schemas") after checking that schema against `getSchema('meta')` (format "Bundled meta-schema"). An unparseable or invalid config, or a missing, non-JSON, meta-schema-failing or non-compiling repo config schema, SHALL answer 200 with `configError` naming the file, its first error and `tix validate`, and no cards.
 
 #### Scenario: Config failing its schema
-- **WHEN** `tickets/config.yaml` is valid YAML declaring `config@1` with an unknown top-level key
-- **THEN** `/board` SHALL answer 200 with `configError` set and an empty card list
+- **WHEN** `tickets/config.yaml` parses but carries a top-level key `foo` that `tickets/.schema/config.json` does not allow
+- **THEN** `/board` SHALL answer 200 with `configError` naming `tickets/config.yaml` and `foo`, and an empty card list
 
 #### Scenario: Broken config
 - **WHEN** `tickets/config.yaml` is not valid YAML
 - **THEN** `/board` SHALL answer 200 with `configError` set and an empty card list
+
+#### Scenario: Repo config schema unusable
+- **WHEN** `tickets/.schema/config.json` is missing or sets `additionalProperties: true` at the root
+- **THEN** `/board` SHALL answer 200 with `configError` naming `tickets/.schema/config.json` and `tix validate`, and an empty card list
 
 ### Requirement: No symlinks are followed
 The index SHALL `lstat` `tickets/`, every ticket folder and every file it reads, and SHALL skip any symlink or path whose real path lies outside `<cwd>/tickets`, reporting it as a diagnostic.
@@ -140,7 +159,7 @@ The index SHALL `lstat` `tickets/`, every ticket folder and every file it reads,
 
 ### Requirement: Ticket detail errors
 
-`/ticket` SHALL answer 404 with `not_a_ticket_repo` (`isTicketRepo` false, or reported by `tix`), `unknown-key` (no folder, or reported by `tix`), `unreadable_ticket` (key in `diagnostics`, with its message) or `format_too_new`. Any other `tix` error envelope, a non-zero exit without an envelope, or non-JSON output SHALL answer 200 with the card fields and `detailError: "tix_failed"`, carrying `tixCode` when `tix` reported one.
+`/ticket` SHALL answer 404 with `not_a_ticket_repo` (`isTicketRepo` false, or reported by `tix`), `unknown-key` (no folder, or reported by `tix`), or `unreadable_ticket` (key in `diagnostics`, with its message). Any other `tix` error envelope, a non-zero exit without an envelope, or non-JSON output SHALL answer 200 with the card fields and `detailError: "tix_failed"`, carrying `tixCode` when `tix` reported one.
 
 #### Scenario: Other tix error
 - **WHEN** `tix show T-1 --json` fails with `error.code: "validation-failed"`
@@ -297,25 +316,6 @@ The four routes SHALL be listed in `ROUTE_TIERS` with tier `observe`.
 #### Scenario: Read-only viewer
 - **WHEN** a client holding only the `observe` tier requests `/board` for an admitted ticket folder
 - **THEN** the response SHALL be 200
-
-### Requirement: Newer format is announced once
-When `config.yaml`, the frontmatter binding or any ticket file declares a schema version the bundled format core does not support, `/board` SHALL return `formatTooNew: true` instead of one diagnostic per such file. A newer `config.yaml` SHALL yield no cards. Newer tickets SHALL be left out while every supported ticket is returned, and diagnostics of supported tickets SHALL still be listed.
-
-#### Scenario: Newer config
-- **WHEN** `config.yaml` is valid YAML declaring `config@2` and the format core knows only `config@1`
-- **THEN** `/board` SHALL carry `formatTooNew: true`, no `configError` and no cards
-
-#### Scenario: Newer ticket next to a broken one
-- **WHEN** `T-1` declares `ticket@2`, `T-2` is `ticket@1` with malformed frontmatter, and `T-3` is a valid `ticket@1`
-- **THEN** `/board` SHALL carry `formatTooNew: true`, the card for `T-3` and no card for `T-1`, and `diagnostics` SHALL list `T-2` and not `T-1`
-
-#### Scenario: One ticket in a newer format
-- **WHEN** one ticket declares `ticket@2` and all other tickets and `config.yaml` are `@1`
-- **THEN** `/board` SHALL carry `formatTooNew: true`
-
-#### Scenario: Tickets written by a newer tix
-- **WHEN** the tickets declare `ticket@2` and the format core knows only `@1`
-- **THEN** `/board` SHALL carry `formatTooNew: true` and `diagnostics` SHALL NOT list every ticket
 
 ### Requirement: Git header state
 

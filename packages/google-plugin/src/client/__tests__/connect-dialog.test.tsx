@@ -379,8 +379,8 @@ describe("#B49 – #B55 data-use disclosure and the return path", () => {
     expect(within(dlg).getByTestId("google-disclosure-line-1").textContent).toMatch(/return page/);
   });
 
-  it("#B54 switching path from 'Window didn't come back?' re-renders line 1 to the new path", async () => {
-    const { api } = await page(state(), {
+  it("#B54 switching path from 'Window didn't come back?' re-renders line 1 to the new path (via the choice: ship-google-builtin-app D5)", async () => {
+    const { api } = await page(state({ builtin: { available: true, ref: "builtin", clientId: "BI-123.apps.googleusercontent.com", switchTo: "builtin-remote" } }), {
       [POST_ACCOUNTS]: (() => {
         let n = 0;
         return () => (n++ === 0 ? STARTED : { ok: true, flowId: "f1", path: "return", client: "builtin-remote" });
@@ -391,6 +391,8 @@ describe("#B49 – #B55 data-use disclosure and the return path", () => {
     expect(screen.getByTestId("google-return-path").textContent).toMatch(/stays on this computer/);
     openFold();
     fireEvent.click(screen.getByTestId("google-switch-path"));
+    await waitFor(() => expect(screen.getByTestId("google-disclosure-line-1").textContent).toMatch(/return page/), wait);
+    fireEvent.click(cont());
     await waitFor(() => expect(screen.getByTestId("google-return-path").textContent).toMatch(/return page/), wait);
     expect(screen.getByTestId("google-return-path").textContent).not.toMatch(/stays on this computer/);
     expect((api.calls(POST_ACCOUNTS) as Array<{ client?: string }>)[1]?.client).toBe("builtin-remote");
@@ -646,6 +648,158 @@ describe("#B64 – #B69 / #GB11 Workspace blocks are actionable", () => {
       "google-report-access_denied",
       "google-report-admin_policy_enforced",
       "google-report-other",
+      // Built-in sign-ins only (ship-google-builtin-app D6).
+      "google-report-client_rejected",
     ]);
+  });
+});
+
+describe("ship-google-builtin-app — built-in offer, return-page switch, rejected client", () => {
+  const LOCAL_ID = "111111111111-a.apps.googleusercontent.com";
+  const REMOTE_ID = "222222222222-b.apps.googleusercontent.com";
+  /** Local browser, both built-in paths shipped, a public dashboard address: the server offers the switch. */
+  const switchable = (over: Partial<S> = {}) =>
+    state({ builtin: { available: true, ref: "builtin", clientId: LOCAL_ID, clientIds: { builtin: LOCAL_ID, "builtin-remote": REMOTE_ID }, switchTo: "builtin-remote" }, ...over });
+  const RETURN_STARTED = { ok: true, flowId: "f1", path: "return", client: "builtin-remote" };
+  const sequence = (...replies: unknown[]) => {
+    let n = 0;
+    return () => replies[Math.min(n++, replies.length - 1)];
+  };
+  const check = (p: string) => screen.getByTestId(`google-product-check-${p}`) as HTMLInputElement;
+  /** The fold-out keeps its open state across stages: open it only when closed. */
+  const foldOpen = () => {
+    if (screen.getByTestId("google-fallback-toggle").getAttribute("aria-expanded") !== "true") openFold();
+  };
+  const untick = (...ps: string[]) => {
+    for (const p of ps) if (check(p).checked) fireEvent.click(check(p));
+  };
+
+  it("#F1 built-in shipped, no own client, disclosure not accepted: Continue with Google enabled, disclosure shown, no no-client notice", async () => {
+    await page(state({ disclosure: { version: 1, accepted: false } }));
+    const dlg = await openConnect();
+    expect(cont().disabled).toBe(false);
+    expect(cont().textContent).toBe("Continue with Google");
+    expect(within(dlg).getByTestId("google-disclosure")).toBeTruthy();
+    expect(within(dlg).queryByTestId("google-no-client")).toBeNull();
+  });
+
+  it("#F2 built-in not shipped, no own client: no-client notice + Set up organisation sign-in, no Continue", async () => {
+    await page(state({ builtin: { available: false }, clients: [] }));
+    const dlg = await openConnect();
+    expect(within(dlg).getByTestId("google-no-client")).toBeTruthy();
+    expect(within(dlg).getByTestId("google-setup-org")).toBeTruthy();
+    expect(within(dlg).queryByTestId("google-continue")).toBeNull();
+  });
+
+  it.each([
+    [["gmail"], false],
+    [["gmail", "calendar"], true],
+  ] as const)("#E7 waiting on builtin with switchTo, picks %o → return-page switch offered: %s", async (picks, offered) => {
+    await page(switchable());
+    await openConnect();
+    untick(...["gmail", "calendar", "drive"].filter((p) => !(picks as readonly string[]).includes(p)));
+    await waitingUp();
+    foldOpen();
+    expect(screen.queryByTestId("google-switch-path") !== null).toBe(offered);
+  });
+
+  it("no switch without the server's switchTo (remote client unshipped or no public address)", async () => {
+    await page(state());
+    await openConnect();
+    await waitingUp();
+    foldOpen();
+    expect(screen.queryByTestId("google-switch-path")).toBeNull();
+  });
+
+  it("#E8 switching returns to the choice with Gmail off, return-path lines; Continue starts the return-page sign-in with fresh picks", async () => {
+    const { api } = await page(switchable(), { [POST_ACCOUNTS]: sequence(STARTED, RETURN_STARTED) });
+    await openConnect();
+    await waitingUp();
+    foldOpen();
+    fireEvent.click(screen.getByTestId("google-switch-path"));
+    await waitFor(() => expect(screen.getByTestId("google-connect-body").dataset.stage).toBe("choose"));
+    expect(api.calls(`DELETE ${FLOW_URL}`)).toHaveLength(1);
+    expect(check("gmail").checked).toBe(false);
+    expect(check("gmail").disabled).toBe(true);
+    expect(screen.getByTestId("google-disclosure-line-1").textContent).toMatch(/pi-dashboard\.dev's return page/);
+    expect(screen.getByTestId("google-gmail-later").textContent).toMatch(/can't add Gmail later/);
+    fireEvent.click(cont());
+    await screen.findByTestId("google-waiting", {}, wait);
+    expect(api.calls(POST_ACCOUNTS)[1]).toEqual({ products: { calendar: { level: "read" }, drive: { level: "files" } }, client: "builtin-remote" });
+    expect(screen.getByTestId("google-return-path").textContent).toMatch(/return page/);
+  });
+
+  it("#E9 waiting on builtin-remote in a local browser: the way back is offered, the return page is not", async () => {
+    await page(switchable(), { [POST_ACCOUNTS]: sequence(STARTED, RETURN_STARTED) });
+    await openConnect();
+    await waitingUp();
+    foldOpen();
+    fireEvent.click(screen.getByTestId("google-switch-path"));
+    await waitFor(() => expect(screen.getByTestId("google-connect-body").dataset.stage).toBe("choose"));
+    await waitingUp();
+    foldOpen();
+    expect(screen.getByTestId("google-switch-path").textContent).toBe("Use this computer's sign-in instead");
+    expect(screen.queryByText("Use the pi-dashboard.dev return page instead")).toBeNull();
+  });
+
+  it("#E10 a Workspace block on the return path shows the remote client id", async () => {
+    await page(switchable(), { [POST_ACCOUNTS]: sequence(STARTED, RETURN_STARTED) });
+    await openConnect();
+    await waitingUp();
+    foldOpen();
+    fireEvent.click(screen.getByTestId("google-switch-path"));
+    await waitFor(() => expect(screen.getByTestId("google-connect-body").dataset.stage).toBe("choose"));
+    await waitingUp();
+    foldOpen();
+    fireEvent.click(screen.getByTestId("google-report-admin_policy_enforced"));
+    expect((await screen.findByTestId("google-block-client-id")).textContent).toBe(REMOTE_ID);
+  });
+
+  it("#E14 disclosure_required reads 'Accept the data-use notice to continue'", async () => {
+    await page(state(), { [POST_ACCOUNTS]: () => json({ error: "disclosure_required" }, 409) });
+    await openConnect();
+    fireEvent.click(cont());
+    const text = (await screen.findByTestId("google-start-error")).textContent ?? "";
+    expect(text).toBe("Accept the data-use notice to continue.");
+    expect(text).not.toMatch(/dashboard's own computer/);
+  });
+
+  const rejectedShown = async () => {
+    const text = (await screen.findByTestId("google-client-rejected", {}, wait)).textContent ?? "";
+    expect(text).toMatch(/pi-dashboard\.dev sign-in is not available/);
+    expect(text).not.toMatch(/Download its JSON again/);
+    expect(screen.getByTestId("google-setup-org")).toBeTruthy();
+  };
+
+  it("#X5 a built-in sign-in ending with client_rejected shows the built-in-unavailable text and organisation sign-in", async () => {
+    await page(state(), flowRoutes([pendingStatus, { flowId: "f1", provider: "google", status: "error", error: "client_rejected" }]));
+    await openConnect();
+    fireEvent.click(cont());
+    await rejectedShown();
+  });
+
+  it("#X6 reporting 'Google says this app is disabled or unknown' shows the same text and cancels the flow once", async () => {
+    const { api } = await page(state());
+    await openConnect();
+    await waitingUp();
+    foldOpen();
+    const btn = screen.getByTestId("google-report-client_rejected");
+    expect(btn.textContent).toBe("Google says this app is disabled or unknown");
+    fireEvent.click(btn);
+    await rejectedShown();
+    expect(api.calls(`DELETE ${FLOW_URL}`)).toHaveLength(1);
+  });
+
+  it("#X7 an own-client sign-in has no such report option; the four existing ones stay", async () => {
+    const a = acct({ email: "a@bb.hu", client: "own:bb", status: "reauth_required" });
+    await page(state({ clients: [client({ id: "bb", label: "BB", accounts: 1 })], accounts: [a] }), {
+      [`POST /api/plugins/google/accounts/${a.sub}/reauth`]: () => ({ ok: true, flowId: "f1", path: "local", client: "own:bb" }),
+    });
+    fireEvent.click(within(screen.getByTestId("google-account-row")).getByTestId("google-account-toggle"));
+    fireEvent.click(screen.getByRole("button", { name: "Sign in again a@bb.hu" }));
+    await screen.findByTestId("google-waiting", {}, wait);
+    foldOpen();
+    expect(screen.queryByTestId("google-report-client_rejected")).toBeNull();
+    for (const c of ["org_internal", "access_denied", "admin_policy_enforced", "other"]) expect(screen.getByTestId(`google-report-${c}`)).toBeTruthy();
   });
 });

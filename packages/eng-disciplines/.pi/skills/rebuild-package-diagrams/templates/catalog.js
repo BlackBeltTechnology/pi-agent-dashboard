@@ -145,6 +145,7 @@
     ["q", "Questions", () => questions.slice().sort((a, b) => bySeverity(a.id, b.id)).map((q) => ({ id: q.id, label: q.text, sub: [q.severity, q.status, q.group].filter(Boolean).join(" · "), view: `q:${q.id}` }))],
     ["ent", "Entities", () => Object.entries(D.entities).map(([k, e]) => ({ id: "", label: k, sub: e.capabilities.join(", "), view: `ent:${k}` }))],
     ...uiTabs(),
+    ...(D.actors ? [["act", "Actors", () => D.actors.actors.map((a) => ({ id: "", label: a.name, sub: `${a.useCases.length} use cases · ${a.screens.length} screens${D.actors.matrix ? ` · ${a.allowed} operations` : ""}`, view: `act:${a.id}` }))]] : []),
   ];
   function uiTabs() {
     if (!UI.screens.length) return [];
@@ -203,6 +204,9 @@
   const sevBadge = (q) => `<span class="badge sev-${esc(q.severity)}">${esc(q.severity)}</span>`;
   const itemLink = (id) => `<a href="${link({ view: `item:${id}` })}">${id}</a>`;
   const scrChip = (sid) => `<a class="chip scr" href="${link({ view: `scr:${sid}` })}">${esc(sid)} ${esc(scrById[sid]?.name || "")}</a>`;
+  const actById = Object.fromEntries((D.actors?.actors || []).map((a) => [a.id, a]));
+  /** Actor name as a link to its page when the package has diagrams/actors.json. */
+  const actorLink = (id) => (actById[id] ? `<a href="${link({ view: `act:${id}` })}">${esc(actById[id].name)}</a>` : esc(id));
   const formChip = (fid) => `<a class="chip" href="${link({ view: `form:${fid}` })}">${esc(fid)}</a>`;
   /** A BR/QUIRK/GAP id or spec:<cap>#<Req> as a link. */
   function refChip(r) {
@@ -253,7 +257,7 @@
         .map(([l, v]) => `<div class="card"><div class="stat">${v}</div>${l}</div>`).join("")}</div>
       ${D.ifml ? `<p>${ifmlLink("all", "IFML view of all screens")}</p>` : ""}
       <h3>Use cases</h3><table><tr><th>ID</th><th>Use case</th><th>Actor</th><th>Flow</th><th></th></tr>${D.useCases.map((u) =>
-        `<tr><td class="idc">${u.id}</td><td><a href="${link({ view: `uc:${u.id}` })}">${esc(u.name)}</a></td><td>${esc(u.actor)}</td><td>${u.bpmnXml ? "BPMN" : "—"}</td><td>${selectButton(u.id)}</td></tr>`).join("")}</table>`;
+        `<tr><td class="idc">${u.id}</td><td><a href="${link({ view: `uc:${u.id}` })}">${esc(u.name)}</a></td><td>${actorLink(u.actor)}</td><td>${u.bpmnXml ? "BPMN" : "—"}</td><td>${selectButton(u.id)}</td></tr>`).join("")}</table>`;
   }
 
   /** Merged view over the selected use cases. */
@@ -334,7 +338,7 @@
   function viewUseCase(id) {
     const u = ucById[id];
     if (!u) return viewHome();
-    return `<h2>${u.id} ${esc(u.name)}</h2><p class="lede">Actor: <b>${esc(u.actor)}</b> · Trigger: ${esc(u.trigger)}</p>${selectButton(u.id)}
+    return `<h2>${u.id} ${esc(u.name)}</h2><p class="lede">Actor: <b>${actorLink(u.actor)}</b> · Trigger: ${esc(u.trigger)}</p>${selectButton(u.id)}
       <h3>Flow</h3>${flowsHtml([u])}
       ${UI.screens.length ? `<h3>Screens and forms</h3>${screensHtml([u])}${uiActionsOfUc(u)}${uiLinksOfUc(u)}${ifmlLink(u.id, "IFML view of this use case")}` : ""}
       <h3>Requirements</h3>${u.reqKeys.map((k) => reqs[k] ? `<details class="card"><summary>${esc(reqs[k].name)} <span class="cite">${esc(reqs[k].cap)}</span></summary><div class="text">${md(reqs[k].text)}</div>${cites(reqs[k].cites)}${scenariosHtml(reqs[k])}</details>` : "").join("")}
@@ -907,7 +911,7 @@
   function renderTopnav() {
     const on = (cls) => state.view.startsWith(cls) || (cls === "beh" && /^(seq|sm|obj):/.test(state.view));
     const btn = (show, cls, view, text) => (show ? `<a class="chip ${cls}${on(cls) ? " active" : ""}" href="${link({ view })}">${text}</a>` : "");
-    $("topnav").innerHTML = btn(A, "arch", `arch:${A?.views[0].id}`, "Architecture") + btn(D.ifml, "ifml", "ifml:all", "IFML") + btn(UI.styleKit, "kit", "kit:", "Style kit") + btn(behCount(), "beh", "beh:", "Behaviour") + btn(D.crud, "crud", "crud:", "CRUD") + btn(D.variability, "var", "var:", "Variability") + btn(D.usage, "use", "use:", D.usage?.customers ? "Usage (local)" : "Usage");
+    $("topnav").innerHTML = btn(A, "arch", `arch:${A?.views[0].id}`, "Architecture") + btn(D.ifml, "ifml", "ifml:all", "IFML") + btn(UI.styleKit, "kit", "kit:", "Style kit") + btn(behCount(), "beh", "beh:", "Behaviour") + btn(D.crud, "crud", "crud:", "CRUD") + btn(D.variability, "var", "var:", "Variability") + btn(D.usage, "use", "use:", D.usage?.customers ? "Usage (local)" : "Usage") + btn(D.actors, "act", "act:", "Actors");
   }
   function archFacts(e) {
     const hostedOn = A.model.elements.filter((x) => (x.hosts || []).includes(e.id)).map((x) => x.id);
@@ -1180,8 +1184,59 @@
       <h3>Font sizes</h3>${scale(k.tokens.fontSize)}<h3>Corner radii</h3>${scale(k.tokens.radius)}<h3>Components</h3>${kitComponents(k)}`;
   }
 
+  // ---------- actors + function-actor matrix (diagrams/actors.json) ----------
+  const allows = (c) => Boolean(c && String(c).trim() && String(c).trim() !== "-");
+  const cellHtml = (c) => (allows(c) ? `<span class="perm ${/^(yes|igen)$/i.test(String(c).trim()) ? "perm-yes" : "perm-cond"}">${esc(c)}</span>` : `<span class="perm perm-no">–</span>`);
+  function matrixHtml(cols, only) {
+    const M = D.actors.matrix;
+    return M.groups.map((g) => {
+      const rows = g.rows.filter((r) => !only || allows(r.cells?.[only]));
+      if (!rows.length) return "";
+      return `<h4>${esc(g.title)}</h4><div class="crudwrap"><table class="permm"><tr><th>Operation</th>${cols.map((c) => `<th>${actorLink(c)}</th>`).join("")}<th>Refs</th></tr>${rows.map((r) =>
+        `<tr><td>${esc(r.op)}</td>${cols.map((c) => `<td class="permc">${cellHtml(r.cells?.[c])}</td>`).join("")}<td>${(r.refs || []).map(refChip).join("")}</td></tr>`).join("")}</table></div>`;
+    }).join("");
+  }
+  function viewActors() {
+    const A2 = D.actors;
+    const ucCount = (a) => a.useCases.length;
+    const caps = Object.keys(D.capabilities);
+    const capUc = (a, cap) => D.useCases.filter((u) => u.actor === a.id && u.reqKeys.some((k) => reqs[k]?.cap === cap)).length;
+    const usedCaps = caps.filter((c) => A2.actors.some((a) => capUc(a, c)));
+    return `<h2>Actors</h2><p class="lede">${A2.actors.length} actors. Use cases and screens per actor; ${A2.matrix ? "the function–actor (permission) matrix below lists which actor may perform which operation" : "no permission matrix in diagrams/actors.json"}. Click an actor to open it.</p>
+      <table><tr><th>Actor</th><th>Account</th><th>Inherits</th><th>Use cases</th><th>Screens</th>${A2.matrix ? "<th>Allowed operations</th>" : ""}</tr>${A2.actors.map((a) =>
+        `<tr><td>${actorLink(a.id)}</td><td>${esc(a.account || "")}</td><td>${a.inherits.map(actorLink).join(", ")}</td><td>${ucCount(a)}</td><td>${a.screens.length}</td>${A2.matrix ? `<td>${a.allowed}</td>` : ""}</tr>`).join("")}</table>
+      ${usedCaps.length ? `<h3>Capability × actor (use cases)</h3><div class="crudwrap"><table class="permm"><tr><th>Capability</th>${A2.actors.map((a) => `<th>${actorLink(a.id)}</th>`).join("")}</tr>${usedCaps.map((c) =>
+        `<tr><td><a href="${link({ view: `cap:${c}` })}">${esc(c)}</a></td>${A2.actors.map((a) => { const n = capUc(a, c); return `<td class="permc">${n ? n : ""}</td>`; }).join("")}</tr>`).join("")}</table></div>` : ""}
+      ${A2.matrix ? `<h3>Function–actor matrix</h3>${matrixHtml(A2.matrix.columns)}` : ""}`;
+  }
+  function actorFacts(a) {
+    const heirs = D.actors.actors.filter((x) => x.inherits.includes(a.id)).map((x) => actorLink(x.id));
+    const rows = [["Id", esc(a.id)], ["Account", esc(a.account || "")], ["Inherits", a.inherits.map(actorLink).join(", ")], ["Inherited by", heirs.join(", ")]].filter((r) => r[1]);
+    return `<table>${rows.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join("")}</table>`;
+  }
+  function actorUseCases(a) {
+    if (!a.useCases.length) return '<p class="meta">None — this actor triggers no use case.</p>';
+    return `<table><tr><th>ID</th><th>Use case</th><th></th></tr>${a.useCases.map((u) => `<tr><td class="idc">${u}</td><td><a href="${link({ view: `uc:${u}` })}">${esc(ucById[u].name)}</a></td><td>${selectButton(u)}</td></tr>`).join("")}</table>`;
+  }
+  function actorOps(a) {
+    if (!D.actors.matrix) return "";
+    const cols = uniq([a.id, ...a.inherits].filter((c) => D.actors.matrix.columns.includes(c)));
+    return `<h3>Allowed operations (${a.allowed})</h3>${a.allowed ? matrixHtml(cols, a.id) : '<p class="meta">None.</p>'}`;
+  }
+  function viewActor(id) {
+    const a = actById[id];
+    if (!a) return viewActors();
+    return `<p class="meta"><a href="${link({ view: "act:" })}">Actors</a> › ${esc(a.name)}</p><h2>${esc(a.name)}</h2>
+      ${a.description ? `<div class="card text">${md(a.description)}</div>` : ""}${actorFacts(a)}
+      ${a.refs.length ? `<div class="chips">${a.refs.map(refChip).join("")}</div>` : ""}
+      <h3>Use cases (${a.useCases.length})</h3>${actorUseCases(a)}
+      ${a.screens.length ? `<h3>Screens (${a.screens.length})</h3><div class="chips">${a.screens.map(scrChip).join("")}</div>` : ""}
+      ${actorOps(a)}`;
+  }
+  function viewAct(arg) { return arg ? viewActor(arg) : viewActors(); }
+
   // ---------- render + events ----------
-  const VIEWS = { merge: viewMerge, uc: viewUseCase, item: viewItem, req: viewReq, cap: viewCap, ent: viewEntity, q: viewQuestion, scr: viewScreen, form: viewForm, ifml: viewIfml, arch: viewArch, archel: viewArchEl, kit: viewKit, beh: viewBeh, seq: viewSeq, sm: viewSm, obj: viewObj, crud: viewCrud, var: viewVar, use: viewUsage };
+  const VIEWS = { merge: viewMerge, uc: viewUseCase, item: viewItem, req: viewReq, cap: viewCap, ent: viewEntity, q: viewQuestion, scr: viewScreen, form: viewForm, ifml: viewIfml, arch: viewArch, archel: viewArchEl, kit: viewKit, beh: viewBeh, seq: viewSeq, sm: viewSm, obj: viewObj, crud: viewCrud, var: viewVar, use: viewUsage, act: viewAct };
   function render() {
     readHash();
     const kind = state.view === "merge" ? "merge" : state.view.split(":")[0];

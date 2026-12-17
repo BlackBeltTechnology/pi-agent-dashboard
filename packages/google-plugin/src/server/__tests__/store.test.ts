@@ -199,9 +199,16 @@ describe("disclosure + import ledger records", () => {
     const store = new GoogleStore(memoryCredentials());
     expect(await store.getDisclosure()).toBeUndefined();
     await store.acceptDisclosure(3, 9);
-    expect(await store.getDisclosure()).toEqual({ version: 3, acceptedAt: 9 });
+    expect(await store.getDisclosure()).toEqual({ version: 3, acceptedAt: 9, browser: "local" });
+    await store.acceptDisclosure(3, 10, "remote");
+    expect(await store.getDisclosure()).toEqual({ version: 3, acceptedAt: 10, browser: "remote" });
     expect(await store.getImportLedger()).toEqual({ subs: [], client: false });
     await store.setImportLedger({ subs: ["a"], client: true });
     expect(await store.getImportLedger()).toEqual({ subs: ["a"], client: true });
+  });
+
+  it("#E12 a stored acceptance without `browser` (written before ship-google-builtin-app) reads as local", async () => {
+    const store = new GoogleStore(memoryCredentials({ disclosure: { version: 1, acceptedAt: 5 } as never }));
+    expect(await store.getDisclosure()).toEqual({ version: 1, acceptedAt: 5, browser: "local" });
   });
 });

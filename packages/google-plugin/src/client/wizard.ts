@@ -124,6 +124,7 @@ const CODE_KEY: Record<FlowCode, string> = {
   admin_policy_enforced: "errAdminPolicy",
   redirect_uri_mismatch: "errRedirectMismatch",
   invalid_client: "errInvalidClient",
+  client_rejected: "errClientRejected",
   scope_missing: "errScopeMissing",
   account_mismatch: "errAccountMismatch",
   missing_refresh: "errMissingRefresh",
@@ -157,6 +158,7 @@ export const ERROR_EN: Record<string, string> = {
     "This account's Google Workspace admin blocks the app. Ask that admin to trust OAuth client {clientId} (Admin console → Security → API controls → App access control).",
   errRedirectMismatch: "Google rejected the redirect address. For a Web client, add the redirect URI shown for it under Advanced: organisation sign-in; for a Desktop client, create a Desktop app client (step 4).",
   errInvalidClient: "Google does not recognise the OAuth client. Download its JSON again and upload it (step 5).",
+  errClientRejected: "pi-dashboard.dev sign-in is not available: Google disabled it. Set up organisation sign-in to connect Google accounts.",
   errScopeMissing:
     "Google did not allow everything that was asked for. Try again and tick every box Google shows, or accept the second screen that says the app \"wants additional access\". If it keeps failing, remove this app\'s access at myaccount.google.com/connections, then connect the account again.",
   errAccountMismatch: "You signed in with a different Google account. Re-authenticate with the account shown in the row.",

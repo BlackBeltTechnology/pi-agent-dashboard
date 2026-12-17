@@ -264,6 +264,20 @@ describe("B129 — refusals read as the pre-change Gmail errors", () => {
     });
   }
 
+  it("#X8 client_rejected → code no_client with Google Connect's message pointing to organisation sign-in (ship-google-builtin-app)", async () => {
+    const refuse = "client_rejected: Google disabled the pi-dashboard.dev sign-in; set up organisation sign-in in Settings → Google accounts";
+    const { run, gmail } = toolsOver(googleLane([{ ...a, gmail: { level: "send" }, refuse }]).request);
+    const got = await outcome(run, "gmail_search", search);
+    expect(got).toEqual({ ok: false, code: "no_client", message: `no_client: ${refuse.slice("client_rejected: ".length)}` });
+    expect((got as { message: string }).message).toMatch(/organisation sign-in/);
+    expect(gmail.calls).toHaveLength(0);
+  });
+
+  it("#X9 default_client_unavailable keeps the unchanged no_client text", async () => {
+    const { run } = toolsOver(googleLane([{ ...a, gmail: { level: "send" }, refuse: "default_client_unavailable: the built-in Google connection is unavailable" }]).request);
+    expect(await outcome(run, "gmail_search", search)).toEqual({ ok: false, code: "no_client", message: "no_client: the Gmail OAuth client is not configured" });
+  });
+
   it("reauth_required → the legacy re-authentication message for the email", async () => {
     const { run } = toolsOver(googleLane([{ ...a, gmail: { level: "send" }, status: "reauth_required" }]).request);
     expect(await outcome(run, "gmail_search", search)).toEqual({

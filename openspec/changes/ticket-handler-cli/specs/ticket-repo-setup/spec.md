@@ -2,11 +2,11 @@
 
 ### Requirement: Scaffold tickets
 
-`tix init --prefix <P>` SHALL create `tickets/` in the repository root from the package templates: `config.yaml` (with `prefix` set and no attachment configuration), `AGENTS.md` (from the guide template), `.frontmatter.yaml` (from the binding template), and `.schema/` per the format's schema-copy rule. It SHALL refuse to run inside a submodule. It SHALL never overwrite an existing file under `tickets/` or the workflow file, and SHALL report every file it skipped.
+`tix init --prefix <P>` SHALL create `tickets/` in the repository root from the package templates: `config.yaml` (with `prefix` set, no attachment configuration), `AGENTS.md` (guide template), `.frontmatter.yaml` (binding template, one `.schema/<kind>.json` per rule) and `.schema/` with the package's initial unversioned `<kind>.json` per kind. It SHALL refuse to run inside a submodule, never overwrite an existing file under `tickets/` or the workflow file, and report every file it skipped.
 
 #### Scenario: Fresh repository
 - **WHEN** `tix init --prefix T` runs in a repository without `tickets/`
-- **THEN** `tickets/config.yaml` SHALL carry `prefix: T`, no `attachments` key and the package template workflow (`workflow.states` `backlog`, `todo`, `in-progress`, `in-review`, `done`, `not-planned`, `duplicate`; `initial: backlog`, `start: in-progress`, `ready: todo`; no `transitions`), `tickets/.schema/` SHALL hold exactly the files the binding lists plus `binding@1.json`, each equal to the package file byte for byte, `result.created` SHALL list every file written, `result.skipped` SHALL be empty, and `tix validate` SHALL pass on the result
+- **THEN** `tickets/config.yaml` SHALL carry `prefix: T`, no `attachments` key and the package template workflow (`workflow.states` `backlog`, `todo`, `in-progress`, `in-review`, `done`, `not-planned`, `duplicate`; `initial: backlog`, `start: in-progress`, `ready: todo`; no `transitions`), `tickets/.schema/` SHALL hold exactly `guide.json`, `index.json`, `ticket.json`, `relations.json`, `comments.json`, `attachments.json`, `event.json`, `config.json` and `binding.json`, each equal to the package's `schemas/` file byte for byte, every `.frontmatter.yaml` rule SHALL name one `.schema/<kind>.json`, `result.created` SHALL list every file written, `result.skipped` SHALL be empty, and `tix validate` SHALL pass on the result
 
 #### Scenario: Re-run keeps local edits
 - **WHEN** `tix init` runs again after `config.yaml` was edited
@@ -15,6 +15,14 @@
 #### Scenario: Inside a submodule
 - **WHEN** `tix init` runs with the cwd inside a submodule
 - **THEN** it SHALL fail with `usage` and create nothing
+
+### Requirement: Repo-owned schemas and tool version
+
+After `init` the repo schemas are the repo's own: a re-run SHALL never refresh them from a newer package. `init` SHALL write no tool-version marker into the tree; the generated CI workflow's version pin decides which `tix` checks it.
+
+#### Scenario: Re-run keeps a changed repo schema
+- **WHEN** an authorised PR changed `tickets/.schema/ticket.json` and `tix init` from a newer package version runs
+- **THEN** `ticket.json` SHALL be byte-identical and listed in `result.skipped`, and no file under `tickets/` SHALL hold the package version
 
 ### Requirement: Tool files ignored
 
@@ -144,30 +152,22 @@ The push job SHALL try the fetch, reset, `tix index`, commit and push sequence a
 - **WHEN** every push attempt of the push job is rejected
 - **THEN** the job SHALL exit 0 after the third attempt and print a `::warning::` line naming the failed reindex push
 
-### Requirement: Schema migration
+### Requirement: Required code-owner gating
 
-`tix migrate [--to <N>]` SHALL migrate each frontmatter block (re-emitted kb-safe) and `config.yaml` (edited in place as `tix config` does) through the format core's `migrate(kind, value, from, to)`, never rewrite an `events.jsonl` line, add the new `event@N` to the events rule, re-derive, refresh `tickets/.schema/` and `.frontmatter.yaml`, and run `tix validate`. At the target version it SHALL change nothing. On failure it SHALL restore the tree ("Migration failure").
+`tix init` SHALL state, as a required setup step, that only authorised people change `tickets/config.yaml`, `tickets/.schema/`, `tickets/.frontmatter.yaml`, `CODEOWNERS` and the ticket CI workflow, enforced by the git host: `CODEOWNERS` covering those paths plus branch protection "Require review from Code Owners" on the default branch. It SHALL never write `CODEOWNERS`. `people` in `config.yaml` SHALL stay separate from `CODEOWNERS`.
 
-#### Scenario: Already current
-- **WHEN** `tix migrate` runs on a tree whose files all carry `@1` and the package's latest is `@1`
-- **THEN** it SHALL succeed with `result.changed: false` and leave every file byte-identical, while a run that migrates files SHALL return `result.changed: true`
+#### Scenario: Gating missing on a fresh repository
+- **WHEN** `tix init --prefix T --json` runs in a repository without `CODEOWNERS`
+- **THEN** it SHALL succeed, `result.gating.missing` SHALL list `tickets/config.yaml`, `tickets/.schema/`, `tickets/.frontmatter.yaml`, `CODEOWNERS` and `.github/workflows/tickets.yml`, stderr SHALL warn naming "Require review from Code Owners", and no `CODEOWNERS` file SHALL be created
 
-#### Scenario: Event lines untouched
-- **WHEN** a test-only `event@2` exists and `tix migrate --to 2` runs on a tree whose `events.jsonl` lines are all `@1`
-- **THEN** every `events.jsonl` SHALL be byte-identical, the events rule SHALL list `event@1.json` (still used) and `event@2.json` (the target, used for new lines), and the tree SHALL validate
+### Requirement: Gating check
 
-#### Scenario: Config migration keeps comments
-- **WHEN** a test-only `config@2` step renames one top-level key, `config.yaml` holds a comment line above `workflow.states` and blank lines between sections, and `tix migrate --to 2` runs
-- **THEN** the comment and blank lines SHALL remain and every line other than the renamed key and `schema` SHALL be byte-identical
+`tix init` SHALL check `CODEOWNERS` (root, `.github/` or `docs/`): each gated path whose last matching pattern names no owner SHALL be listed in `result.gating.missing` with a warning, never a failure. Branch protection, outside the repository, SHALL be reported as `result.gating.branchProtection: "unchecked"`.
 
-#### Scenario: Synthetic upgrade
-- **WHEN** the package registers a test-only `@2` step for `ticket` and `tix migrate --to 2` runs
-- **THEN** every `ticket.md` SHALL carry `schema: ticket/ticket@2`, `.schema/` SHALL contain `ticket@2.json` and no longer `ticket@1.json`, and `tix validate` SHALL pass
+#### Scenario: Gating covered
+- **WHEN** `.github/CODEOWNERS` assigns `@org/ticket-admins` to `/tickets/config.yaml`, `/tickets/.schema/`, `/tickets/.frontmatter.yaml`, `/.github/CODEOWNERS` and `/.github/workflows/tickets.yml`, and `tix init --prefix T --json` runs
+- **THEN** `result.gating.missing` SHALL be empty, `result.gating.branchProtection` SHALL be `unchecked`, and `.github/CODEOWNERS` SHALL be byte-identical
 
-### Requirement: Migration failure
-
-A failed `tix migrate` SHALL leave every file byte-identical to before and fail with `validation-failed` when a migration step or the final validation failed, or `io` for a filesystem error.
-
-#### Scenario: Failed migration is restored
-- **WHEN** `tix migrate --to 2` runs and a test-only `@2` step throws for one ticket, or a write fails with a filesystem error
-- **THEN** every file SHALL be byte-identical to before, and it SHALL fail with `validation-failed` naming the ticket, or `io` for the write failure
+#### Scenario: Owner removed by a later pattern
+- **WHEN** `CODEOWNERS` assigns `/tickets/ @org/ticket-admins` and a later line `/tickets/.schema/` names no owner
+- **THEN** `result.gating.missing` SHALL list `tickets/.schema/`
