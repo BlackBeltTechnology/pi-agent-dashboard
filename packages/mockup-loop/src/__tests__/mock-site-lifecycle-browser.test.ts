@@ -125,7 +125,8 @@ describe("lifecycle in a real page", () => {
     const page = await browser.newPage();
     let failedOnce = false;
     const navigations: string[] = [];
-    page.on("framenavigated", (f: any) => { if (f === page.mainFrame()) navigations.push(f.url()); });
+    // Document loads only: the shell's default pin (`history.replaceState`) is a same-document URL change, not a reload.
+    page.on("request", (r: any) => { if (r.isNavigationRequest() && r.frame() === page.mainFrame()) navigations.push(r.url()); });
     // The first optimized-dependency request fails like a stale hash would, and the site says it saw an outdated dependency.
     await page.route(/\/deps\/react-dom_client\.js/, (route: any) => { if (!failedOnce) { failedOnce = true; return route.abort("failed"); } return route.continue(); });
     await page.route(/__mock\/health$/, async (route: any) => {

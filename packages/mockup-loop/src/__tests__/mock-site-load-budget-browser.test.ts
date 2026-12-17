@@ -1,6 +1,6 @@
 /**
- * L1 (opt-in Chromium) — the load-budget change seen from a real page: decided mocks are never requested, a decision reloads open
- * tabs into the closed entry, a reference to a closed mock opens its closed entry, empty states, an archived change drops its mocks,
+ * L1 (opt-in Chromium) — the load-budget change seen from a real page: decided mocks are never requested, a decision updates open
+ * tabs in place into the closed entry (no reload since fix-mock-site-stability: #F15, #F17, #X9), a reference to a closed mock opens its closed entry, empty states, an archived change drops its mocks,
  * edits of closed mocks never render, and `mock-check` measures each document on its own. Skipped when Playwright's Chromium cannot
  * be launched. See change: mock-site-load-budget (test-plan #F1-#F7, #P1, #P2).
  */
@@ -87,24 +87,24 @@ describe("open-only mock site in a real page", () => {
     expect(requested([...shell.urls, ...pane.urls], B)).toBe(false);
   });
 
-  it("F2 a reject from the CLI reloads the tab into the closed entry; the mock is not requested after the reload", async (ctx) => {
+  it("F2 (F15) a reject from the CLI turns the tab into the closed entry without a reload; the mock is not requested again", async (ctx) => {
     if (!browser) return ctx.skip();
     const root = fixture({ [`mockups/${A}`]: plain("TITLE_A") });
     const url = await serve(root);
-    const { page, urls, navs } = await open(`${url}/#${A}`);
+    const { page, urls } = await open(`${url}/#${A}`);
     await until(page, "TITLE_A", 30_000);
-    const before = navs();
-    expect(decideRun(["reject", A, "why not"], root).code).toBe(0);
-    await vi.waitFor(() => expect(navs()).toBeGreaterThan(before), { timeout: 10_000, interval: 100 });
+    const doc = await page.evaluate(() => performance.timeOrigin);
     urls.length = 0;
+    expect(decideRun(["reject", A, "why not"], root).code).toBe(0);
     await until(page, "rejected by agent", 30_000);
+    expect(await page.evaluate(() => performance.timeOrigin)).toBe(doc);
     expect(await text(page)).toContain("why not");
     expect(await text(page)).toContain(`mock-decide reopen ${A}`);
     await sleep(1000);
     expect(requested(urls, A)).toBe(false);
   });
 
-  it("F3 a reopen from the CLI reloads the tab and the mock renders its frames", async (ctx) => {
+  it("F3 (X9) a reopen from the CLI lists the mock again without a reload and it renders its frames", async (ctx) => {
     if (!browser) return ctx.skip();
     const root = fixture({ [`mockups/${B}`]: plain("TITLE_B") });
     accept(root, `mockups/${B}`);
@@ -112,8 +112,11 @@ describe("open-only mock site in a real page", () => {
     const { page } = await open(`${url}/#${B}`);
     await until(page, "accepted by agent", 30_000);
     expect(await text(page)).not.toContain("TITLE_B");
+    const doc = await page.evaluate(() => performance.timeOrigin);
     expect(decideRun(["reopen", B], root).code).toBe(0);
     await until(page, "TITLE_B", 15_000);
+    expect(await page.locator("article.mk-frame").count()).toBe(1);
+    expect(await page.evaluate(() => performance.timeOrigin)).toBe(doc);
   });
 
   it("F4 a ring reference to a closed mock opens its closed entry with the reopen hint, no other mock", async (ctx) => {
@@ -145,12 +148,13 @@ describe("open-only mock site in a real page", () => {
     await vi.waitFor(async () => expect(await b.page.locator("[data-mk-closed-row]").count()).toBe(2), { timeout: 5000 });
   });
 
-  it("F6 archiving a change while the site runs reloads the tab without its mock", async (ctx) => {
+  it("F6 (F17) archiving a change while the site runs drops its mock from the tab without a reload", async (ctx) => {
     if (!browser) return ctx.skip();
     const root = fixture({ [`mockups/${A}`]: plain("TITLE_A"), [`openspec/changes/bar/mockups/${C}`]: plain("TITLE_C") });
     const url = await serve(root);
     const { page } = await open(`${url}/#${C}`);
     await until(page, "TITLE_C", 30_000);
+    const doc = await page.evaluate(() => performance.timeOrigin);
     fs.mkdirSync(path.join(root, "openspec/changes/archive"), { recursive: true });
     fs.renameSync(path.join(root, "openspec/changes/bar"), path.join(root, "openspec/changes/archive/2026-12-09-bar"));
     await vi.waitFor(async () => {
@@ -158,6 +162,7 @@ describe("open-only mock site in a real page", () => {
       expect(t).not.toContain("TITLE_C");
       expect(t).toContain("TITLE_A");
     }, { timeout: 5000, interval: 200 });
+    expect(await page.evaluate(() => performance.timeOrigin)).toBe(doc);
   });
 
   it("F7 an open mock's edit shows within 5 s; a closed mock's edit never renders", async (ctx) => {

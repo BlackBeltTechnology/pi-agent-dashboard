@@ -43,6 +43,31 @@ describe("pane clock (E13)", () => {
     expect(clockStart(undefined, 42)).toBe(42);
     expect(() => clockStart("yesterday", 0)).toThrow(/ISO-8601/);
   });
+
+  it("E14 pane time stands still while paused (fix-mock-site-stability)", () => {
+    let real = 5000;
+    const clock = createClock(1_000, () => real);
+    real += 1000;
+    clock.pause();
+    real += 60_000;
+    expect(clock.now()).toBe(2_000);
+    clock.resume();
+    real += 500;
+    expect(clock.now()).toBe(2_500);
+  });
+
+  it("E15 a reset while paused starts at the start instant once resumed", () => {
+    let real = 0;
+    const clock = createClock(1_000, () => real);
+    real += 700;
+    clock.pause();
+    real += 9_000;
+    clock.reset();
+    expect(clock.now()).toBe(1_000);
+    clock.resume();
+    real += 200;
+    expect(clock.now()).toBe(1_200);
+  });
 });
 
 describe("surroundings (F6)", () => {
