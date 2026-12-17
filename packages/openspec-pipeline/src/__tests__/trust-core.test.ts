@@ -11,6 +11,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { findMainRoot } from "../trust.ts";
 import * as core from "../trust-core.ts";
 import { BASE, git, makeProject, tmpDir, writeConfig } from "./helpers/config-fixture.ts";
 
@@ -190,6 +191,56 @@ describe("#E35 the package exports the source module and fails closed on git", (
     } finally {
       p.dispose();
     }
+  });
+});
+
+describe("main root of a submodule and a --separate-git-dir checkout (fix-pipeline-trust-submodule-root)", () => {
+  /** Superproject with submodule `tools/plugin`; returns both checkout roots. */
+  function superWithSubmodule(): { sup: string; mod: string } {
+    const sub = tmpDir("tc-sub-");
+    git(sub, "init", "-q", "-b", "develop");
+    git(sub, "commit", "-q", "--allow-empty", "-m", "init");
+    const sup = tmpDir("tc-super-");
+    git(sup, "init", "-q", "-b", "develop");
+    git(sup, "commit", "-q", "--allow-empty", "-m", "init");
+    git(sup, "-c", "protocol.file.allow=always", "submodule", "add", "-q", sub, "tools/plugin");
+    return { sup, mod: path.join(sup, "tools", "plugin") };
+  }
+
+  it("the submodule checkout is its own main root, not the parent of `.git/modules/tools`", async () => {
+    const { sup, mod } = superWithSubmodule();
+    expect(git(mod, "rev-parse", "--git-common-dir").trim()).toContain(path.join(".git", "modules"));
+    expect(await core.findMainRootAsync(mod)).toBe(mod);
+    expect(findMainRoot(mod, "/fallback")).toBe(mod);
+    expect(await core.findMainRootAsync(sup), "the superproject is unchanged").toBe(sup);
+  });
+
+  it("a linked worktree of the submodule shares the submodule's grant (core.worktree)", async () => {
+    const { mod } = superWithSubmodule();
+    const wt = path.join(tmpDir("tc-subwt-"), "wt");
+    git(mod, "worktree", "add", "-q", "-b", "os/x", wt);
+    expect(await core.findMainRootAsync(wt)).toBe(mod);
+    expect(findMainRoot(wt, "/fallback")).toBe(mod);
+  });
+
+  it("two submodules under one folder get distinct roots", async () => {
+    const { sup, mod } = superWithSubmodule();
+    const other = tmpDir("tc-sub2-");
+    git(other, "init", "-q", "-b", "develop");
+    git(other, "commit", "-q", "--allow-empty", "-m", "init");
+    git(sup, "-c", "protocol.file.allow=always", "submodule", "add", "-q", other, "tools/other");
+    const mod2 = path.join(sup, "tools", "other");
+    expect(await core.findMainRootAsync(mod2)).toBe(mod2);
+    expect(await core.findMainRootAsync(mod2)).not.toBe(await core.findMainRootAsync(mod));
+  });
+
+  it("a --separate-git-dir checkout resolves to its work tree", async () => {
+    const work = tmpDir("tc-sep-");
+    const store = path.join(tmpDir("tc-store-"), "repo.git");
+    git(work, "init", "-q", "-b", "develop", "--separate-git-dir", store);
+    git(work, "commit", "-q", "--allow-empty", "-m", "init");
+    expect(await core.findMainRootAsync(work)).toBe(work);
+    expect(findMainRoot(work, "/fallback")).toBe(work);
   });
 });
 

@@ -4,9 +4,9 @@
  * The config carries shell strings, so before any of them runs the resolved `commandsHash`
  * must be trusted on this machine: `~/.pi/openspec-pipeline-trust.json`, a map of
  * `<mainRoot>\0<commandsHash>` → true (same TOFU shape as the dashboard's
- * `worktree-init-trust.ts`). `mainRoot` is the main worktree root — the parent of
- * `git rev-parse --path-format=absolute --git-common-dir` — so every worktree of a
- * repository shares one grant while the hash still covers the config content.
+ * `worktree-init-trust.ts`). `mainRoot` is the main worktree root (`mainRootFrom`: the parent of
+ * the git common dir when it is named `.git`, else the submodule / `--separate-git-dir` checkout)
+ * — so every worktree of a repository shares one grant while the hash still covers the config content.
  *
  * - `trust --check` → prints `{trusted, mainRoot, commandsHash}`; exit 0 trusted, 4 not.
  * - `trust --grant` → human only (TTY on stdin AND stdout), lists every value, typed phrase.
@@ -45,12 +45,48 @@ export function isTrusted(mainRoot: string, commandsHash: string, home?: string)
   return loadTrust(home)[trustKey(mainRoot, commandsHash)] === true;
 }
 
-/** Parent of the git common dir (the main worktree root); falls back to `fallback` outside a repo. */
+const DIRS_ARGS = ["rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir"];
+const TOPLEVEL_ARGS = ["rev-parse", "--path-format=absolute", "--show-toplevel"];
+const coreWorktreeArgs = (commonDir: string): string[] => ["config", "--file", path.join(commonDir, "config"), "--get", "core.worktree"];
+
+/** Parse `git rev-parse --git-dir --git-common-dir` output; `null` when it is not two lines. */
+function parseDirs(cwd: string, out: string): { gitDir: string; commonDir: string } | null {
+  const [gitDir, commonDir] = out.split(/\r?\n/).map((l) => l.trim());
+  if (!gitDir || !commonDir) return null;
+  return { gitDir: path.resolve(cwd, gitDir), commonDir: path.resolve(cwd, commonDir) };
+}
+
+/** Which follow-up probe `mainRootFrom` needs, or `null` when the dirs alone decide. */
+function followUp(dirs: { gitDir: string; commonDir: string }): "toplevel" | "coreWorktree" | null {
+  if (path.basename(dirs.commonDir) === ".git") return null;
+  return dirs.gitDir === dirs.commonDir ? "toplevel" : "coreWorktree";
+}
+
+/**
+ * Main worktree root from the git dirs (mirrors shared `resolveCheckoutRootsFrom`):
+ * - common dir named `.git` → its parent (ordinary repo and its linked worktrees; unchanged key);
+ * - otherwise (submodule `.git/modules/<path>`, `--separate-git-dir`): from the main checkout
+ *   `--show-toplevel`, from a linked worktree the common dir's `core.worktree` resolved against it;
+ * - no answer (bare hub) → the parent of the common dir, as before.
+ * See change: fix-pipeline-trust-submodule-root.
+ */
+export function mainRootFrom(dirs: { gitDir: string; commonDir: string }, probe: string | null): string {
+  const kind = followUp(dirs);
+  if (kind === null || !probe) return path.dirname(dirs.commonDir);
+  return kind === "toplevel" ? path.resolve(probe) : path.resolve(dirs.commonDir, probe);
+}
+
+/** Main worktree root (`mainRootFrom`); falls back to `fallback` outside a repo. */
 export function findMainRoot(cwd: string, fallback: string): string {
-  const r = spawnSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd, encoding: "utf8" });
-  const out = r.status === 0 ? r.stdout.trim() : "";
-  if (!out) return path.resolve(fallback);
-  return path.dirname(path.resolve(cwd, out));
+  const run = (args: string[]): string => {
+    const r = spawnSync("git", args, { cwd, encoding: "utf8" });
+    return r.status === 0 ? r.stdout.trim() : "";
+  };
+  const dirs = parseDirs(cwd, run(DIRS_ARGS));
+  if (!dirs) return path.resolve(fallback);
+  const kind = followUp(dirs);
+  const probe = kind === null ? null : run(kind === "toplevel" ? TOPLEVEL_ARGS : coreWorktreeArgs(dirs.commonDir)) || null;
+  return mainRootFrom(dirs, probe);
 }
 
 /** `findMainRootAsync` could not read the git common dir (timeout, error, not a repository). Never a fallback. */
@@ -80,18 +116,27 @@ export function findMainRootAsync(cwd: string, opts: { timeoutMs?: number; env?:
       if (timer) clearTimeout(timer);
       fn();
     };
-    const child = execFile(
-      "git",
-      ["rev-parse", "--path-format=absolute", "--git-common-dir"],
-      { cwd, env: opts.env, encoding: "utf8", timeout: timeoutMs, killSignal: "SIGKILL", windowsHide: true },
-      (err, stdout) => {
-        const out = err ? "" : stdout.trim();
-        if (!out) return settle(() => reject(new GitUnavailableError(err ? err.message : "empty answer")));
-        settle(() => resolve(path.dirname(path.resolve(cwd, out))));
-      },
-    );
+    let child: ReturnType<typeof execFile> | undefined;
+    const run = (args: string[], done: (err: Error | null, out: string) => void): void => {
+      child = execFile(
+        "git",
+        args,
+        { cwd, env: opts.env, encoding: "utf8", timeout: timeoutMs, killSignal: "SIGKILL", windowsHide: true },
+        (err, stdout) => done(err, err ? "" : stdout.trim()),
+      );
+    };
+    run(DIRS_ARGS, (err, out) => {
+      const dirs = out ? parseDirs(cwd, out) : null;
+      if (!dirs) return settle(() => reject(new GitUnavailableError(err ? err.message : "empty answer")));
+      const kind = followUp(dirs);
+      if (kind === null) return settle(() => resolve(mainRootFrom(dirs, null)));
+      // A failed follow-up is an answer (bare hub / unset core.worktree), not an outage.
+      run(kind === "toplevel" ? TOPLEVEL_ARGS : coreWorktreeArgs(dirs.commonDir), (_e, probe) =>
+        settle(() => resolve(mainRootFrom(dirs, probe || null))),
+      );
+    });
     timer = setTimeout(() => {
-      child.kill("SIGKILL");
+      child?.kill("SIGKILL");
       settle(() => reject(new GitUnavailableError(`timed out after ${timeoutMs} ms`)));
     }, timeoutMs + 100);
   });
