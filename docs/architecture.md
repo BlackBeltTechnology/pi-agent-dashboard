@@ -10612,3 +10612,33 @@ Folder settings column: `FOLDER_PAGE_COLUMN` (`DirectorySettings/folder-page-col
 - Padding inside the cap → same content box on every page.
 - Used by `DirectorySettings.tsx` non-full-bleed branch and `FolderAddonPage.tsx` inner div.
 - Agent instructions stays full-bleed. Global Settings 880px column unchanged.
+
+## Add-ons Browse hides installed entries (addons-browse-hide-installed)
+
+Browse list drops entries already installed on the active surface. Hide logic runs client-side in `PackageBrowser.tsx`.
+
+### Visible installed rows per surface
+
+- Global surface: own (global) rows only. No local fetch (`useInstalledPackages("local")` disabled).
+- Folder surface: folder rows + global rows.
+- `surfaceRows` = `visibleInstalledRows([...installedOwn.packages, ...installedOther.packages])`.
+- Folder case only: `installedOther` fetched when `scope === "local" && cwd`.
+- `visibleInstalledRows` drops `dashboardManaged === true` rows.
+- Impl: `PackageBrowser.tsx` `surfaceRows`; `useInstalledPackages(scope, cwd, enabled)` (`packages/client/src/hooks/useInstalledPackages.ts`).
+
+### "Installed" predicate
+
+- `isInstalledOnSurface(entry, rows)` in `packages/client/src/lib/package/installed-list-helpers.ts`.
+- Match 1: visible row `computeDestIdentity` equals entry identity. npm version suffix ignored.
+- Match 2: npm entry name equals row `packageName`.
+- Match 3: server `rec.installed.scope === "global"`. Never `"local"` (server cwd-unaware).
+- Never `sourcesMatch`. No basename matching.
+- Queue state `queued` / `running` / `success` keeps entry listed. `error` does not hide.
+
+### Local / git checkouts
+
+- Match by `InstalledPackage.packageName` (package.json name).
+- `packageName` set by `enrichInstalledRow` (`packages/server/src/package/installed-package-enricher.ts`) for non-`npm:` rows.
+- Not `publishedVariantSource`: needs npm lookup, fails offline.
+
+See change: addons-browse-hide-installed.

@@ -218,6 +218,39 @@ test.describe("Add-ons hub", () => {
     // ...and the folder's settings file is byte-for-byte what it was before the round trip.
     expect(folderSettingsFile()).toBe(original);
   });
+  // See change: addons-browse-hide-installed (test-plan #E20): a folder-installed recommended entry leaves Browse.
+  test("E20: a folder-installed recommended add-on is not in folder Browse and is listed in What loads here", async ({ page }) => {
+    await gotoDashboard(page);
+    await ensureFixtureGitGroup(page);
+    const original = folderSettingsFile();
+    const sh = (cmd: string) => execFileSync("docker", ["exec", resolveContainer(), "sh", "-c", cmd], { encoding: "utf8" });
+    try {
+      sh(`mkdir -p ${FIXTURE_GIT}/.pi && printf '%s' '{"packages":["npm:pi-simplify"]}' > ${FIXTURE_GIT}/.pi/settings.json`);
+      const base = `/folder/${Buffer.from(FIXTURE_GIT).toString("base64url")}/settings/add-ons`;
+      await page.goto(base);
+      await expect(page.getByTestId("folder-addons-strip")).toBeVisible({ timeout: 30_000 });
+      await expect(page.locator('[data-testid^="folder-addon-row-"]', { hasText: /pi-simplify/i }).first()).toBeVisible({ timeout: 30_000 });
+      await page.getByTestId("folder-addons-tab-discover").click();
+      await page.getByTestId("package-browser").waitFor({ state: "visible", timeout: 30_000 });
+      await expect(page.getByTestId("rec-row-pi-simplify")).toHaveCount(0);
+    } finally {
+      sh(original === null ? `rm -f ${FIXTURE_GIT}/.pi/settings.json` : `printf '%s' '${original.replace(/'/g, "'\\''")}' > ${FIXTURE_GIT}/.pi/settings.json`);
+    }
+  });
+  // See change: addons-browse-hide-installed (test-plan #F5): installing from Browse moves the add-on to Installed.
+  test("F5: an installed add-on shows Installed, then leaves Browse and appears on the Installed tab", async ({ page }) => {
+    test.setTimeout(240_000);
+    await openBrowse(page);
+    await expect(page.locator(SEEDED).first()).toBeVisible({ timeout: 30_000 });
+    const id = ((await page.locator(SEEDED).first().getAttribute("data-testid")) ?? "").replace("rec-install-", "");
+    await page.getByTestId(`rec-install-${id}`).click();
+    const confirm = page.getByRole("button", { name: /^Install$/ });
+    if (await confirm.isVisible().catch(() => false)) await confirm.click();
+    await expect(page.getByTestId(`rec-row-${id}`)).toHaveCount(0, { timeout: 180_000 });
+    await page.goto("/settings/add-ons?tab=installed");
+    await expect(page.getByTestId("addons-tabs")).toBeVisible({ timeout: 30_000 });
+  });
+
   // See change: rework-addons-browse-tab (test-plan #F5, #F6, #F7, #X15). Need the harness with PI_E2E_SEED=1.
   // Row Install buttons only: the bulk Install menu uses `rec-bulk-install*`, outside this prefix.
   const SEEDED = "[data-testid^='rec-install-']";

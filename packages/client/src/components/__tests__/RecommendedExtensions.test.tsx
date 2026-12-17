@@ -97,7 +97,7 @@ afterEach(() => cleanup());
 // test-plan #E20
 describe("Recommended — compact (6 rows, Show all N)", () => {
   it("0 listable entries → the all-installed line", () => {
-    show([makeEntry({ id: "a", source: "npm:a", activeInPi: true, installed: { scope: "global" } })], { hideGlobalInstalledRecommended: true });
+    show([makeEntry({ id: "a", source: "npm:a", activeInPi: true, installed: { scope: "global" } })]);
     expect(screen.getByTestId("rec-all-installed").textContent).toMatch(/all recommended add-ons are installed/i);
     expect(rows()).toHaveLength(0);
     expect(screen.queryByTestId("rec-show-all")).toBeNull();
@@ -167,10 +167,10 @@ describe("Recommended — Install menu", () => {
     installSpy.mockClear();
     openMenu();
     fireEvent.click(item("all-missing"));
+    // o-4 is installed globally: Browse hides it, so it is not "missing" (addons-browse-hide-installed).
     expect(installSpy.mock.calls.map((c) => c[0])).toEqual([
-      "npm:s-0", "npm:s-1", "npm:s-2", ...Array.from({ length: 10 }, (_, i) => `npm:o-${i}`),
+      "npm:s-0", "npm:s-1", "npm:s-2", ...Array.from({ length: 10 }, (_, i) => `npm:o-${i}`).filter((s) => s !== "npm:o-4"),
     ]);
-    expect(installSpy.mock.calls.find((c) => c[0] === "npm:o-4")?.[1]).toBe("global");
     expect(installSpy.mock.calls.find((c) => c[0] === "npm:o-3")?.[1]).toBeUndefined();
   });
 
@@ -254,14 +254,14 @@ describe("Recommended — Install menu", () => {
 describe("Recommended — install all missing", () => {
   it("enqueues every missing entry in manifest order with per-entry scope", () => {
     show([
-      makeEntry({ id: "a", source: "src:a", installed: { scope: "global" } as any }),
+      makeEntry({ id: "a", source: "src:a", installed: { scope: "local" } as any }),
       makeEntry({ id: "b", source: "src:b", activeInPi: true }),
       makeEntry({ id: "c", source: "src:c", installed: { scope: null } as any }),
     ]);
     openMenu();
     fireEvent.click(item("all-missing"));
     expect(installSpy).toHaveBeenCalledTimes(2);
-    expect(installSpy.mock.calls[0]).toEqual(["src:a", "global"]);
+    expect(installSpy.mock.calls[0]).toEqual(["src:a", "local"]);
     expect(installSpy.mock.calls[1]).toEqual(["src:c", undefined]);
   });
 
@@ -303,29 +303,27 @@ describe("Recommended — each add-on appears once (addons-hub)", () => {
   const imageFit = () => makeEntry({ id: "pi-image-fit", source: "npm:pi-image-fit", displayName: "pi-image-fit", installed: { scope: null } });
 
   it("E21: omits a global active entry, keeps a folder-only install (with its scope) and a missing one", () => {
-    show([flows(), simplify(), imageFit()], { hideGlobalInstalledRecommended: true });
+    show([flows(), simplify(), imageFit()]);
     expect(screen.queryByTestId("rec-row-pi-flows")).toBeNull();
     expect(within(screen.getByTestId("rec-row-pi-simplify")).getByText("Local")).toBeTruthy();
     expect(screen.getByTestId("rec-install-pi-image-fit")).toBeTruthy();
   });
 
-  it("E21: a hub-off entry gets no row; an on-disk-inactive one keeps Activate; Install all missing skips the hub-off one", () => {
+  it("E16: a globally installed entry gets no row, active or not; Install all missing skips it", () => {
     const off = makeEntry({ id: "hub-off", source: "npm:hub-off", displayName: "hub-off", installed: { scope: "global" } as any });
     const inactive = makeEntry({ id: "inactive", source: "npm:inactive", displayName: "inactive", installed: { scope: "global" } as any });
-    show([off, inactive, imageFit()], { hideGlobalInstalledRecommended: true, hubOffSources: ["npm:hub-off"] });
+    show([off, inactive, imageFit()]);
     expect(screen.queryByTestId("rec-row-hub-off")).toBeNull();
-    expect(screen.getByTestId("rec-activate-inactive").textContent).toMatch(/Activate/);
+    expect(screen.queryByTestId("rec-row-inactive")).toBeNull();
     openMenu();
     fireEvent.click(item("all-missing"));
-    expect(installSpy.mock.calls.map((c) => c[0])).toEqual(["npm:inactive", "npm:pi-image-fit"]);
+    expect(installSpy.mock.calls.map((c) => c[0])).toEqual(["npm:pi-image-fit"]);
   });
 
-  it("E21: searching `flows` shows pi-flows with its Installed mark", () => {
+  it("E19: searching `flows` shows no row for a globally installed pi-flows", () => {
     searchQuery = "flows";
-    show([flows(), simplify()], { hideGlobalInstalledRecommended: true });
-    const row = screen.getByTestId("rec-row-pi-flows");
-    expect(row.getAttribute("data-state")).toBe("done");
-    expect(within(row).getByText("Installed")).toBeTruthy();
+    show([flows(), simplify()]);
+    expect(screen.queryByTestId("rec-row-pi-flows")).toBeNull();
     expect(screen.queryByTestId("rec-row-pi-simplify")).toBeNull();
   });
 });

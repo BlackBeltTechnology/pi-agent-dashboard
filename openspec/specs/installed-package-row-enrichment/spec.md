@@ -117,6 +117,15 @@ The system SHALL return each enriched row carrying the original raw fields plus 
 - **WHEN** enriching a list of rows without an explicit resources path argument
 - **THEN** the resources path SHALL default to `process.resourcesPath` read at runtime (undefined in CLI mode)
 
+#### Scenario: non-npm row carries its package.json name
+- **WHEN** a raw row whose source is a local path or git URL is enriched
+- **AND** `package.json` in its `installedPath` has a string `name`
+- **THEN** the result SHALL carry `packageName` equal to that `name`
+
+#### Scenario: packageName absent when unknown
+- **WHEN** a raw row is enriched whose source is `npm:`, or whose `installedPath` has no readable `package.json` `name`
+- **THEN** the result SHALL NOT carry `packageName`
+
 ### Requirement: Read package name from package.json
 
 The system SHALL read `name` from the `package.json` located in a directory, and SHALL tolerate any read or parse failure by returning undefined.

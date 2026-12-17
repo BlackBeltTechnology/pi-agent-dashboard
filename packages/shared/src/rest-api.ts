@@ -1137,6 +1137,8 @@ export interface InstalledPackage {
   version?: string;
   /** Description read from `<installedPath>/package.json#description`. */
   description?: string;
+  /** `package.json#name` of a local/git row. Absent for `npm:` rows and when unreadable. */
+  packageName?: string;
   /** Friendly name. From RECOMMENDED_EXTENSIONS displayName when matched, else basename of source. */
   displayName?: string;
   /** True when this row matches a RECOMMENDED_EXTENSIONS entry (via sourcesMatch). */

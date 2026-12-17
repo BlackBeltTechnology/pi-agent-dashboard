@@ -17,7 +17,7 @@ import { PackageBrowser } from "./PackageBrowser.js";
 import { PackageInstallConfirmDialog } from "./PackageInstallConfirmDialog.js";
 import { PackageReadmeDialog } from "./PackageReadmeDialog.js";
 
-export function AddonsDiscoverTab({ hubOffSources = [] }: { hubOffSources?: readonly string[] }) {
+export function AddonsDiscoverTab() {
 	const installed = useInstalledPackages("global");
 	const operations = usePackageOperations("global", undefined, installed.refresh);
 	const [confirmInstall, setConfirmInstall] = useState<{ source: string; pkg?: NpmPackageResult; onConfirmed?: () => void } | null>(null);
@@ -37,8 +37,6 @@ export function AddonsDiscoverTab({ hubOffSources = [] }: { hubOffSources?: read
 				onViewReadme={setReadmePkg}
 				onConfirmInstall={(source, pkg, opts) => setConfirmInstall({ source, pkg, onConfirmed: opts?.onConfirmed })}
 				showInstalledSection={false}
-				hideGlobalInstalledRecommended
-				hubOffSources={hubOffSources}
 			/>
 			{confirmInstall && (
 				<PackageInstallConfirmDialog

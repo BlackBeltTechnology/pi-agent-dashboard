@@ -306,10 +306,6 @@ export function UnifiedPackagesSection() {
 		() => updatableParts(catalog.features, updatesAvailable).length + updatableCore.length,
 		[catalog.features, updatesAvailable, updatableCore.length],
 	);
-	const hubOffSources = useMemo(
-		() => catalog.features.flatMap((f) => f.packages.filter((p) => p.entryOff).map((p) => p.source)),
-		[catalog.features],
-	);
 	const needsSetup = (f: AddonFeature) => !f.plugin?.unsupportedPlatform && (f.plugin?.missingRequirements.length ?? 0) > 0;
 	const shown = useMemo(
 		() =>
@@ -648,7 +644,7 @@ export function UnifiedPackagesSection() {
 			{/* ── Discover ────────────────────────────────────────────── */}
 			{tab === "discover" && (
 				<div role="tabpanel" id="addons-panel-discover" aria-labelledby="addons-tab-discover">
-					<AddonsDiscoverTab hubOffSources={hubOffSources} />
+					<AddonsDiscoverTab />
 				</div>
 			)}
 

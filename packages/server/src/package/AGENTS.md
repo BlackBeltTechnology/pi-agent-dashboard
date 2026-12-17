@@ -4,7 +4,7 @@ Files in this directory. One row per source file. See change: fold-oversized-age
 
 | File | Purpose |
 |------|---------|
-| `installed-package-enricher.ts` | Enriches raw `packageManagerWrapper.listInstalled()` rows with version, description, displayName,… → see `installed-package-enricher.ts.AGENTS.md` |
+| `installed-package-enricher.ts` | Enriches raw `packageManagerWrapper.listInstalled()` rows with version, description, displayName,… → see `installed-package-enricher.ts.AGENTS.md` `packageName` on local/git rows. See change: addons-browse-hide-installed. |
 | `npm-search-proxy.ts` | Cached proxy for npm registry search (`keywords:pi-package`) + README/meta fetch. → see `npm-search-proxy.ts.AGENTS.md` |
 | `package-health-scanner.ts` | Classifies `packages[]` entries `ok`\|`stale-npm`\|`missing-path`\|`duplicate`. Exports `scanPackageHealth(rows, deps?)` (pure over injected fs), `formatHealthSummaryLine`, `hasHealthIssues`, `logPackageHealthAtBoot` (log-only, never throws). Duplicates group by `package.json#name` → id `dup:<lowercased name>`. Existing dir without `package.json` stays `ok`. See change: add-package-health-cleanup. |
 | `package-manager-wrapper.ts` | Thin serialized adapter around pi's `DefaultPackageManager`. → see `package-manager-wrapper.ts.AGENTS.md` |

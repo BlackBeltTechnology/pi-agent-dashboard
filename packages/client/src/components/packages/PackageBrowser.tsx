@@ -17,10 +17,9 @@ import { useInstalledPackages } from "../../hooks/useInstalledPackages.js";
 import { usePackageOperations } from "../../hooks/usePackageOperations.js";
 import { usePackageSearch } from "../../hooks/usePackageSearch.js";
 import { useRecommendedExtensions } from "../../hooks/useRecommendedExtensions.js";
-import { getApiBase } from "../../lib/api/api-context.js";
 import { t as i18nT, useI18n } from "../../lib/i18n/i18n.js";
 import { BROWSE_TYPES, mergeBrowse } from "../../lib/package/browse-entries.js";
-import { ADDONS_NPM_SEARCH_EVENT, visibleInstalledRows } from "../../lib/package/installed-list-helpers.js";
+import { ADDONS_NPM_SEARCH_EVENT, isInstalledOnSurface, visibleInstalledRows } from "../../lib/package/installed-list-helpers.js";
 import { classifySource } from "../../lib/package/package-classifier.js";
 import { Advanced, BTN, CONTROL, Section } from "../settings/kit/index.js";
 import { AddonsSearchInput } from "./AddonsSearchInput.js";
@@ -49,10 +48,6 @@ interface PackageBrowserProps {
    * `UnifiedPackagesSection` already is the manage surface. See change: unify-workspace-package-management.
    */
   showInstalledSection?: boolean;
-  /** Global Add-ons page: recommended entries already installed globally are not repeated as rows. */
-  hideGlobalInstalledRecommended?: boolean;
-  /** Global sources the Add-ons hub turned off; their recommended row is not repeated. */
-  hubOffSources?: readonly string[];
 }
 
 const TYPE_LABEL: Record<string, () => string> = {
@@ -69,8 +64,6 @@ export function PackageBrowser({
   onViewReadme,
   onConfirmInstall,
   showInstalledSection = true,
-  hideGlobalInstalledRecommended = false,
-  hubOffSources,
 }: PackageBrowserProps) {
   const { t } = useI18n();
   const search = usePackageSearch();
@@ -78,7 +71,9 @@ export function PackageBrowser({
   const installedOwn = useInstalledPackages(scope, cwd);
   // Also fetch the other scope to show cross-scope badges
   const otherScope = scope === "global" ? "local" : "global";
-  const installedOther = useInstalledPackages(otherScope, scope === "local" ? cwd : undefined);
+  // The global surface lists global rows only; a folder surface also counts the global rows.
+  // See change: addons-browse-hide-installed.
+  const installedOther = useInstalledPackages(otherScope, scope === "local" ? cwd : undefined, scope === "local" && !!cwd);
   const operations = usePackageOperations(scope, cwd, installedOwn.refresh);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const { setQuery: setSearchQuery, setTypeFilter: setSearchType } = search;
@@ -104,37 +99,11 @@ export function PackageBrowser({
     window.addEventListener(ADDONS_NPM_SEARCH_EVENT, onHandoff);
     return () => window.removeEventListener(ADDONS_NPM_SEARCH_EVENT, onHandoff);
   }, [setSearchQuery]);
-  const [updatesAvailable, setUpdatesAvailable] = useState<Set<string>>(new Set());
-  const [checkingUpdateFor, setCheckingUpdateFor] = useState<Set<string>>(new Set());
-
-  /**
-   * Map `pkg.source` (canonical id from server) → which scope(s) it's installed in. Source-keyed so
-   * cross-scope detection works for every source shape. See change: unify-workspace-package-management.
-   */
-  const installedInfo = useMemo(() => {
-    const map = new Map<string, { own: boolean; other: boolean }>();
-    for (const p of installedOwn.packages) map.set(p.source, { own: true, other: false });
-    for (const p of installedOther.packages) {
-      const e = map.get(p.source) ?? { own: false, other: false };
-      e.other = true;
-      map.set(p.source, e);
-    }
-    return map;
-  }, [installedOwn.packages, installedOther.packages]);
-
-  const lookupBySearchName = (name: string) => installedInfo.get(`npm:${name}`);
-  const isInstalled = (name: string) => {
-    const info = lookupBySearchName(name);
-    return !!(info && (info.own || info.other));
-  };
-  const getInstalledScope = (name: string): "global" | "local" | "both" | undefined => {
-    const info = lookupBySearchName(name);
-    if (!info) return undefined;
-    if (info.own && info.other) return "both";
-    if (info.own) return scope;
-    if (info.other) return otherScope;
-    return undefined;
-  };
+  /** Visible installed rows of this surface: Browse hides what they cover. */
+  const surfaceRows = useMemo(
+    () => visibleInstalledRows([...installedOwn.packages, ...(scope === "local" && cwd ? installedOther.packages : [])]),
+    [installedOwn.packages, installedOther.packages, scope, cwd],
+  );
 
   /** Non-recommended installed packages (recommended ones live in the Recommended section). */
   const installedNonRecommended = useMemo(
@@ -142,36 +111,6 @@ export function PackageBrowser({
     [installedOwn.packages],
   );
   const sourceTestId = (source: string) => source.replace(/[^a-z0-9]/gi, "-");
-
-  const handleCheckUpdate = useCallback(
-    async (pkgName: string) => {
-      setCheckingUpdateFor((prev) => new Set(prev).add(pkgName));
-      try {
-        const res = await fetch(`${getApiBase()}/api/packages/check-updates`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ cwd }),
-        });
-        const body = await res.json();
-        if (body.success) {
-          const sources = new Set(body.data.map((u: any) => u.source));
-          setUpdatesAvailable((prev) => {
-            const next = new Set(prev);
-            if (sources.has(`npm:${pkgName}`)) next.add(pkgName);
-            return next;
-          });
-        }
-      } catch {
-        /* ignore */
-      }
-      setCheckingUpdateFor((prev) => {
-        const next = new Set(prev);
-        next.delete(pkgName);
-        return next;
-      });
-    },
-    [cwd],
-  );
 
   const handleInstall = (pkg: NpmPackageResult) => {
     const source = `npm:${pkg.name}`;
@@ -203,30 +142,31 @@ export function PackageBrowser({
     return type ? all.filter((e) => e.types.includes(type)) : all;
   }, [query, type, rec.recommended, search.packages]);
   const recSources = useMemo(() => new Set(rec.recommended.map((r) => r.source)), [rec.recommended]);
-  const popular = useMemo(
-    () => search.packages.filter((p) => !recSources.has(`npm:${p.name}`)).slice(0, POPULAR_ROWS),
-    [search.packages, recSources],
-  );
+  // An entry mid-install (queued / running / success) stays until its queue state clears; an error does not.
+  // Read live outside the memos. See change: addons-browse-hide-installed.
+  const isHidden = (e: Parameters<typeof isInstalledOnSurface>[0]) => {
+    const st = operations.statusFor(e.source);
+    if (st === "queued" || st === "running" || st === "success") return false;
+    return isInstalledOnSurface(e, surfaceRows);
+  };
+  const shown = merged.filter((e) => !isHidden(e));
+  const popular = search.packages
+    .filter((p) => !recSources.has(`npm:${p.name}`) && !isHidden({ source: `npm:${p.name}` }))
+    .slice(0, POPULAR_ROWS);
 
   const renderNpmCard = (pkg: NpmPackageResult) => {
     const source = `npm:${pkg.name}`;
     const status = operations.statusFor(source);
-    const pkgInstalled = isInstalled(pkg.name);
     return (
       <PackageCard
         key={pkg.name}
         pkg={pkg}
-        installed={pkgInstalled}
-        installedScope={getInstalledScope(pkg.name)}
-        updateAvailable={updatesAvailable.has(pkg.name)}
-        checkingUpdate={checkingUpdateFor.has(pkg.name)}
+        installed={status === "success"}
         operationStatus={status === "idle" ? undefined : status}
         operationMessage={status === "idle" ? undefined : operations.messageFor(source)}
         onInstall={() => handleInstall(pkg)}
         onCancel={() => void operations.cancel(source, "install")}
         onUninstall={() => operations.remove(source)}
-        onUpdate={() => operations.update(source)}
-        onCheckUpdate={pkgInstalled ? () => handleCheckUpdate(pkg.name) : undefined}
         onClick={() => onViewReadme?.(pkg)}
       />
     );
@@ -282,7 +222,6 @@ export function PackageBrowser({
                 sourceType={classifySource(pkg.source)}
                 isBundled={!!pkg.isBundled}
                 currentVersion={pkg.version}
-                updateAvailable={updatesAvailable.has(pkg.source)}
                 busy={busy}
                 queued={opStatus === "queued"}
                 progress={busy ? opMessage : undefined}
@@ -302,13 +241,13 @@ export function PackageBrowser({
         <Section
           title={
             query.trim()
-              ? t("packages.resultsFor", { count: merged.length, query: query.trim() }, `${merged.length} results for “${query.trim()}”`)
-              : t("packages.results", { count: merged.length }, `${merged.length} results`)
+              ? t("packages.resultsFor", { count: shown.length, query: query.trim() }, `${shown.length} results for “${query.trim()}”`)
+              : t("packages.results", { count: shown.length }, `${shown.length} results`)
           }
           lead={t("packages.resultsLead", undefined, "One search over recommended and npm packages: recommended matches first, then npm by weekly downloads.")}
           testId="results"
         >
-          {search.isLoading && merged.length === 0 && (
+          {search.isLoading && shown.length === 0 && (
             <div className="flex items-center justify-center py-2">
               <Icon path={mdiLoading} size={0.8} className="animate-spin text-[var(--text-muted)]" />
             </div>
@@ -318,13 +257,13 @@ export function PackageBrowser({
               {search.error}
             </p>
           )}
-          {!search.isLoading && merged.length === 0 && !search.error && (
+          {!search.isLoading && shown.length === 0 && !search.error && (
             <p className="py-2 text-center text-[13px] text-[var(--text-muted)]">
               <Icon path={mdiPackageVariantClosed} size={1} className="mx-auto mb-1 opacity-30" aria-hidden />
               {t("packages.noPackages", undefined, "No packages found")}
             </p>
           )}
-          {merged.slice(0, RESULT_ROWS).map((e) =>
+          {shown.slice(0, RESULT_ROWS).map((e) =>
             e.rec ? (
               <RecommendedRow key={e.source} entry={e.rec as EnrichedRecommendedExtension} ops={operations} weekly={e.weekly} type={e.types[0]} />
             ) : (
@@ -340,8 +279,7 @@ export function PackageBrowser({
             recommended={rec.recommended}
             isLoading={rec.isLoading}
             error={rec.error}
-            hideGlobalInstalled={hideGlobalInstalledRecommended}
-            hubOffSources={hubOffSources}
+            installedRows={surfaceRows}
           />
           {(popular.length > 0 || search.isLoading) && (
             <Section title={t("packages.popularOnNpm", undefined, "Popular on npm")} testId="popular-section">

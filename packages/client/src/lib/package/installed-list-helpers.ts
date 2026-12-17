@@ -91,3 +91,26 @@ export function filterInstalledRows<
 		return [row.displayName, row.source, row.description].some((s) => !!s && s.toLowerCase().includes(needle));
 	});
 }
+
+// ── Browse "installed on this surface" ─────────────────────────────────
+// See change: addons-browse-hide-installed.
+
+/**
+ * True when a Browse entry is already installed on the surface whose visible
+ * installed rows are `rows` (pass `visibleInstalledRows` of the surface's scopes).
+ * npm entries match by exact npm name (version suffix ignored) or a row's
+ * `packageName`; other entries match by `computeDestIdentity`. A recommended
+ * entry the server reports as globally installed also counts (never "local").
+ * Never uses `sourcesMatch`: no basename matching.
+ */
+export function isInstalledOnSurface(
+	entry: { source: string; rec?: { installed?: { scope?: string | null } } },
+	rows: readonly { source: string; packageName?: string }[],
+): boolean {
+	if (entry.rec?.installed?.scope === "global") return true;
+	const id = computeDestIdentity(entry.source);
+	const npmName = id.startsWith("npm:") ? id.slice(4) : null;
+	return rows.some(
+		(r) => computeDestIdentity(r.source) === id || (npmName !== null && r.packageName === npmName),
+	);
+}
