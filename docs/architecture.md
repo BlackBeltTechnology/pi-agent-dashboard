@@ -4198,6 +4198,31 @@ Serve-tool chip:
   - Optimizer cache per root. `__mock/health` full for loopback peer without `X-Forwarded-For`, reduced otherwise.
   - `serve_mock_site{status:true}` ⇒ per-site verdict. 5 s heartbeat restarts dead owned site after 2 failed probes.
 
+##### Mock site: in-place updates and held panes
+See change: `fix-mock-site-stability` (design D1, D2).
+
+D1 — mock list is hot-accepting store, not page reload:
+- `packages/mockup-loop/site/mock-store.ts` = only importer of `virtual:mock-site/mocks`.
+- `import.meta.hot.accept` bumps snapshot `version`. `useMocks()` via `useSyncExternalStore`.
+- `packages/mockup-loop/src/mock-site/plugin.mjs` watcher: `mock.tsx` / `decision.json` add/unlink/change. `unlinkDir` above served mock dir.
+- Invalidate virtual module at once. One `srv.reloadModule` per 300 ms burst (dir move = one update). Never `full-reload`.
+- `hotUpdate` hook drops Vite own create/delete propagation of those files.
+- Shell on version change: refetch `__mock/decisions`, refetch thumbnail indexes (old index kept until replaced). Painted sections latched, never unmount.
+- Fallback (Vite forces full reload): `site/place.ts` restores `{href, mock, y, at}` from session storage. Strips `__mock_retry`. 10 min. Shown mock only.
+- Default mock pinned in URL hash via `history.replaceState`.
+- Rejected: full reload + restore (drops running panes). Fast Refresh of `Site.tsx` (no refresh boundary under node_modules).
+
+D2 — leaving pane holds it, never unloads it (reverses archived B4 scroll-back):
+- `useHoldWhenAway` (IntersectionObserver + `visibilitychange`). No input tracking.
+- Site never scrolls page to chase pane.
+- Shell sends `mkHidden`. Pane runtime holds at next step boundary (step gate).
+- Pauses pane clock (`PaneClock.pause/resume`) and measuring budget.
+- Cap: max 3 scripted panes held out of view per page (`site/held-registry.ts`, `window.__mkHeld`).
+- 4th ⇒ longest held unloads. Play overlay: "Unloaded while off screen to save memory. Starts from step 1."
+- Never count: tab-hidden holds, panes in view, all panes while one fullscreen.
+- Hot update changing started pane script (`site/script-sig.ts`) ⇒ unload.
+- Opening another mock ⇒ unload.
+
 ##### Dispatch
 - Preview-shaped Host (`label.localhost`, wildcard suffix, IP-DNS suffix) ⇒ route-less `previewApp` (second Fastify instance).
 - `previewApp` never reaches host gate, CORS, cookie auth, `/api`, `/ws`, SPA, plugin routes.

@@ -7,6 +7,7 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { fileURLToPath } from "node:url";
 import { createServer, type ViteDevServer } from "vite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { run as decideRun } from "../mock-site/cli.mjs";
@@ -66,7 +67,7 @@ describe("archive never watched (E3)", () => {
   });
 });
 
-describe("decision.json reloads open tabs (E2)", () => {
+describe("mock-set changes hot-update open tabs (E2 rewritten: fix-mock-site-stability X8)", () => {
   let server: ViteDevServer | null = null;
   let fx: string | null = null;
   afterEach(async () => {
@@ -74,29 +75,46 @@ describe("decision.json reloads open tabs (E2)", () => {
     if (fx) rmFixtureRoot(fx);
     server = null; fx = null;
   });
-  it("create and delete of decision.json each invalidate the virtual module and send full-reload", async () => {
+  it("add mock.tsx, write decision.json, unlink a dir: one `update` per 300 ms burst, never `full-reload` (X8)", async () => {
     fx = makeFixture();
     server = await createServer({ configFile: false, logLevel: "silent", plugins: [mockSite({ projectRoot: fx, app: "./mock-site.app.tsx" })], server: { port: 0 } });
     await server.listen();
-    await server.transformRequest("virtual:mock-site/mocks");
-    const sent: unknown[] = [];
-    const origSend = server.ws.send.bind(server.ws);
-    server.ws.send = ((p: unknown) => { sent.push(p); return origSend(p as never); }) as typeof server.ws.send;
-    const inv = vi.spyOn(server.moduleGraph, "invalidateModule");
-    const file = path.join(fx, "mockups/2026-11-03-a/decision.json");
-    const reloads = () => sent.filter((p) => (p as { type?: string }).type === "full-reload").length;
-    // The seam is the plugin's watcher handler: emit the event the file system would report (chokidar's own timing
-    // is environment-dependent; Linux CI missed it). The browser tests (F2, F3) cover the real watcher end to end.
-    fs.writeFileSync(file, JSON.stringify({ status: "accepted", by: "agent", at: "2026-12-09T00:00:00Z" }));
-    server.watcher.emit("add", file);
-    await vi.waitFor(() => expect(reloads()).toBeGreaterThanOrEqual(1), { timeout: 10_000, interval: 100 });
-    expect(inv.mock.calls.some(([m]) => m.id === "\0virtual:mock-site/mocks")).toBe(true);
-    const before = reloads();
-    inv.mockClear();
-    fs.rmSync(file);
-    server.watcher.emit("unlink", file);
-    await vi.waitFor(() => expect(reloads()).toBeGreaterThan(before), { timeout: 10_000, interval: 100 });
-    expect(inv.mock.calls.some(([m]) => m.id === "\0virtual:mock-site/mocks")).toBe(true);
+    // The accepting importer of the virtual module, as an open page loads it.
+    const storeModule = fileURLToPath(new URL("../../site/mock-store", import.meta.url));
+    await server.transformRequest(`${storeModule}.ts`);
+    // Every payload on the client hot channel (Vite 6: environments.client.hot; older: ws), each counted once.
+    const sent = new Set<unknown>();
+    const tap = (o: { send: (...a: any[]) => unknown } | undefined) => {
+      if (!o) return;
+      const orig = o.send.bind(o);
+      o.send = (...a: any[]) => { if (a[0] && typeof a[0] === "object") sent.add(a[0]); return orig(...a); };
+    };
+    tap(server.ws as never);
+    tap((server as any).environments?.client?.hot);
+    const of = (t: string) => [...sent].filter((p) => (p as { type?: string }).type === t);
+    const mockA = path.join(fx, "mockups/2026-11-03-a");
+    // The seam is the plugin's watcher handler: emit the events the file system would report (chokidar's own timing
+    // is environment-dependent; Linux CI missed it). The browser tests cover the real watcher end to end.
+    const added = path.join(fx, "mockups/2026-12-20-new/mock.tsx");
+    fs.mkdirSync(path.dirname(added), { recursive: true });
+    fs.writeFileSync(added, "export default { title: 'N', category: 'C', frames: [] };\n");
+    const decision = path.join(mockA, "decision.json");
+    fs.writeFileSync(decision, JSON.stringify({ status: "accepted", by: "agent", at: "2026-12-09T00:00:00Z" }));
+    // One burst: add + add within 300 ms -> exactly one update.
+    server.watcher.emit("add", added);
+    server.watcher.emit("add", decision);
+    await vi.waitFor(() => expect(of("update").length).toBe(1), { timeout: 10_000, interval: 50 });
+    await new Promise((r) => setTimeout(r, 600));
+    expect(of("update")).toHaveLength(1);
+    // A second burst: the decision changes again.
+    server.watcher.emit("change", decision);
+    await vi.waitFor(() => expect(of("update").length).toBe(2), { timeout: 10_000, interval: 50 });
+    // A third: a served mock dir is unlinked.
+    const other = path.join(fx, "mockups/2026-11-02-b");
+    fs.rmSync(other, { recursive: true });
+    server.watcher.emit("unlinkDir", other);
+    await vi.waitFor(() => expect(of("update").length).toBe(3), { timeout: 10_000, interval: 50 });
+    expect(of("full-reload")).toHaveLength(0);
   }, 60_000);
 });
 

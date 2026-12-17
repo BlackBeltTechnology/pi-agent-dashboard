@@ -49,6 +49,7 @@ test("T.F53 / #F53 opaque degrade: lists and panes render, the notice names what
   await expect(note).toContainText(/pane-height memory/i);
   await expect(note).toContainText(/find-in-frame/i);
   await expect(note).toContainText(/highlight sync/i);
+  await expect(note).toContainText(/scroll restore after reload/i);
   const a = page.frames().find((f) => f.url() === `${mock?.url}/`) as Frame;
   expect(await a.evaluate(() => window.origin), "the shell really is opaque").toBe("null");
   expect(await a.evaluate(() => { try { localStorage.getItem("x"); return "readable"; } catch { return "blocked"; } })).toBe("blocked");
@@ -66,7 +67,8 @@ test("T.F53 / #F53 opaque degrade: lists and panes render, the notice names what
   const real = page.frameLocator("#a");
   await expect(real.locator(".mk-frame")).toHaveCount(3, { timeout: 30_000 });
   await expect(real.getByTestId("mk-opaque-note")).toHaveCount(0);
-  const b = page.frames().find((f) => f.url() === `${mock?.url}/`) as Frame;
+  // The shell pins the shown mock into its address (`#<id>`) on a real origin: match the document URL without it.
+  const b = page.frames().find((f) => f.url().split("#")[0] === `${mock?.url}/`) as Frame;
   expect(await b.evaluate(() => window.origin)).toBe(mock?.url);
   await real.getByLabel("Highlights").uncheck();
   expect(await b.evaluate(() => localStorage.getItem("mk-rings")), "storage works on a real origin").toBe("off");
