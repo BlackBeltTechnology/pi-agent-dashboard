@@ -19,7 +19,7 @@ export interface ElectronViewDeps {
 }
 
 /** UA without the `Electron/x` and app-name tokens. */
-export function stripElectronUa(ua: string): string {
+function stripElectronUa(ua: string): string {
   return ua.replace(/ Electron\/\S+/, "").replace(/ [A-Za-z0-9._-]+\/\d[\d.]* (?=Chrome\/)/, " ");
 }
 

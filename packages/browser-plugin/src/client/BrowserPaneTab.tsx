@@ -27,6 +27,7 @@
  *    See change: add-operator-browser-relay (D10).
  */
 import {
+  openExternalUrl,
   usePluginMessage,
   usePluginSend,
   useSessionInteractiveRequests,
@@ -310,7 +311,7 @@ export function BrowserPaneTab({ path, session, isActive, onClose }: BrowserPane
   const canOpenExternal = /^https?:\/\//i.test(pageUrl);
   // Same URL only: the system browser gets no cookies or session from this view.
   const openExternal = () => {
-    if (canOpenExternal) window.open(pageUrl, "_blank", "noopener,noreferrer");
+    if (canOpenExternal) openExternalUrl(pageUrl);
   };
   const togglePop = async () => {
     if (!browserHost) return;
