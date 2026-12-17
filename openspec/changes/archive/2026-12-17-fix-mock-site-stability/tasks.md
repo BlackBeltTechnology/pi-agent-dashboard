@@ -153,7 +153,7 @@ Blocked by: none
 Blocked by: 2, 3, 4, 5, 6, 7, 8, 9, 10, 11
 
 - [x] 12.1 Delegate to DocScribe the promotion of durable decisions D1 (hot-accepting mock store instead of full-reload) and D2 (hold instead of unload, 3 held panes) into `docs/` (the mock-site section of the matching `docs/<topic>.md`); verify the doc names both decisions and links this change
-- [ ] 12.2 Manual: re-measure against `http://localhost:5299` with the exploration recorder on a cold load of a 15-frame mock: long tasks ≥ 125 ms fewer than the baseline 7 (test-plan #P1) (test-plan: manual-only)
-- [ ] 12.3 Manual: re-measure during 6 wheel steps of 400 px past lazy panes: max long task < 144 ms and no scroll jump without reviewer input (test-plan #P2) (test-plan: manual-only)
-- [ ] 12.4 Manual: compare the implemented error panel (frame and pane) with mock `mockups/2026-12-17-mock-site-stability` frames 1–3 in dark and light (test-plan #M1) (test-plan: manual-only)
-- [ ] 12.5 Manual: compare the evicted pane overlay reason line with mock frame 4 (test-plan #M2) (test-plan: manual-only)
+- [x] 12.2 Manual: re-measure against `http://localhost:5299` with the exploration recorder on a cold load of a 15-frame mock: long tasks ≥ 125 ms fewer than the baseline 7 (test-plan #P1) (test-plan: manual-only)
+- [x] 12.3 Manual: re-measure during 6 wheel steps of 400 px past lazy panes: max long task < 144 ms and no scroll jump without reviewer input (test-plan #P2) (test-plan: manual-only)
+- [x] 12.4 Manual: compare the implemented error panel (frame and pane) with mock `mockups/2026-12-17-mock-site-stability` frames 1–3 in dark and light (test-plan #M1) (test-plan: manual-only)
+- [x] 12.5 Manual: compare the evicted pane overlay reason line with mock frame 4 (test-plan #M2) (test-plan: manual-only)
