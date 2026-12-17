@@ -24,6 +24,7 @@ Rendered end-user guide: https://pi-dashboard.dev/docs/ (source `packages/docs-s
 - Per-session drafts survive navigation; ↑/↓ recalls your prompt history
 - Grouped tool calls, per-turn change summary with line counts, clickable URLs in output
 - Smooth on huge transcripts — virtualized, no lag on long sessions
+- Session context above the message box: live lanes for processes, changes, OpenSpec, a Preview lane that opens the agent's dev server, queue and side thread; new items pop up as closable rows above the folded line
 
 ## Workspace
 

@@ -159,10 +159,11 @@ describe("import-map specifiers: one list for the server and the surface snapsho
 
 // See change: add-agent-control-renderer (test-plan E9).
 describe("status pill view is public (E9)", () => {
-  it("the committed snapshot is at 3.0.0 and lists the pill view, the claim fields, the slot prop and the entry projector type", () => {
+  it("the committed snapshot is at 3.1.0 and lists the pill view, the claim fields, the slot prop and the entry projector type", () => {
     const s = snapshot();
-    expect(PLUGIN_HOST_API_VERSION).toBe("3.0.0");
-    expect(s.version).toBe("3.0.0");
+    expect(PLUGIN_HOST_API_VERSION).toBe("3.1.0");
+    expect(s.version).toBe("3.1.0");
+    // 3.1.0: runtime `useDockSurface` + its input types (change: move-canvas-server-chip-to-dock-lane).
     // 3.0.0: core slot `automation-action-editor` removed → plugin-scoped slots (change: decouple-automation-plugin-core-hooks).
     // 2.14.0: manifest `publicCallbackPaths` + `PluginDeliveryPolicy.stateFrameKeyOf`.
     // 2.13.0: manifest `platforms` + `requires.platforms` (change: add-platform-scoped-plugin-requirements).

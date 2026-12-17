@@ -17,12 +17,15 @@
  *
  * See change: add-composer-dock (tasks 8.1, 8.2).
  * See change: composer-dock-collapse-and-file-open (D3, D6).
+ * See change: move-canvas-server-chip-to-dock-lane (D5: the Preview lane from `canvasChip`).
  */
 
+import type { ServerChip } from "@blackbelt-technology/pi-dashboard-shared/canvas-declare.js";
 import { useInflightBashTools } from "../../hooks/useInflightBashTools.js";
 import type { SessionState } from "../../lib/chat/event-reducer.js";
 import { useOptionalSplitWorkspace } from "../split/SplitWorkspaceContext.js";
 import { ComposerDock, type ComposerDockProps } from "./ComposerDock.js";
+import { usePreviewLane } from "./PreviewLane.js";
 import { type ComposerDockLanesInput, useComposerDockLanes } from "./useComposerDockLanes.js";
 
 export interface ComposerDockHostProps extends ComposerDockLanesInput {
@@ -41,6 +44,8 @@ export interface ComposerDockHostProps extends ComposerDockLanesInput {
   onNavigateToSession?: (sessionId: string) => void;
   /** False for a frozen transition underlay: no collapse controls, peek or row targets. Default `true`. */
   live?: boolean;
+  /** The bound session's declared server (`canvasMap.get(id)?.chip`) → the Preview lane. */
+  canvasChip?: ServerChip | null;
 }
 
 export function ComposerDockHost({
@@ -53,6 +58,7 @@ export function ComposerDockHost({
   onShowTool,
   onNavigateToSession,
   live = true,
+  canvasChip,
   ...laneInput
 }: ComposerDockHostProps) {
   // Open / Diff land in the bound session's editor pane: only when the split workspace serves THIS session.
@@ -63,6 +69,7 @@ export function ComposerDockHost({
     onOpenFile: sessionLive ? split?.openInSplit : undefined,
     onOpenDiff: sessionLive ? split?.openDiffTab : undefined,
   });
+  const preview = usePreviewLane({ chip: canvasChip, sessionId: laneInput.session?.id ?? "", live: sessionLive });
   const commands = useInflightBashTools(state);
   return (
     <ComposerDock
@@ -72,7 +79,9 @@ export function ComposerDockHost({
       onOpenLaneChange={onOpenLaneChange}
       columnEl={columnEl}
       live={sessionLive}
-      lanes={lanes}
+      // The `full` editor mode keeps the chat pane mounted but hidden: no surfaced rows there.
+      paneVisible={split?.split?.mode !== "full"}
+      lanes={preview ? [...lanes, preview] : lanes}
       processes={{ commands, onKill: onKillProcess, onShowTool, onNavigateToSession }}
     />
   );

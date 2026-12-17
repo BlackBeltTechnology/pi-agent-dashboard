@@ -118,6 +118,9 @@ export const CHAT_PANE_ROW_TABLE: Record<string, ChatPaneRowSpec> = {
   },
   // Collapsed dock (summary bar; peek overlay is absolute and not part of the row).
   // Bound = bar (+ YOLO footer when live); floor = bound + 1 so the bar is never clipped.
+  // Surfaced rows above the bar are NOT part of the bound: their container is the collapsed
+  // dock's scrollport, so they scroll and may shrink to nothing first.
+  // See change: move-canvas-server-chip-to-dock-lane (D9).
   "composer-dock:collapsed": {
     rowClass: "shrinkable",
     floor: COLLAPSED_BAR_PX + 1,

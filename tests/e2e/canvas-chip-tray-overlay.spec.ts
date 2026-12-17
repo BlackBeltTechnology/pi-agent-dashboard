@@ -7,13 +7,22 @@ import { byTestId, sendPrompt, spawnFreshGitSession } from "./helpers/index.js";
 // (change: fix-chat-transcript-layout D5/D6, #1084; was fix-canvas-chip-tray-overlay,
 // #681). Test-plan #F8–#F17, #X2, #X3.
 //
-// The tray (server chip + mobile file chip) is portaled INTO
+// The tray (the mobile tap-to-open chip) is portaled INTO
 // `composer-stack-anchor`, a `shrink-0 mx-5` row directly above the composer
 // dock. In flow: it stays inside the chat column (never over the editor pane or
 // the transcript scrollbar), the transcript gives up its height (never covered)
 // and a pinned transcript re-pins (D6). With no live composer, or with the chat
 // pane hidden (`full` editor mode), it falls back to a fixed bottom-right
 // overlay that ignores pointer input. Manual-only: #F19 (soft keyboard).
+//
+// The declared server left the tray: it is the composer dock's Preview lane (see change:
+// move-canvas-server-chip-to-dock-lane, task 2.3). The tray scenarios now drive the mobile
+// tap-to-open chip (mobile tier by height: < 600 px). Retired with the server chip, covered
+// elsewhere: #S37 / #F13 (label cap, address, truncation → ComposerDockHost.test.tsx), #X3 and the
+// expiry half of #F9 (a file target never expires), #F2 (slow server scenario), #F10 / #F14 (an
+// editor beside the chip needs the desktop tier, where no tray chip exists; the fallback overlay is
+// pinned by CanvasDriver.test.tsx #E14, and the Preview lane in full mode by
+// composer-dock-surfacing.spec.ts #X13).
 //
 // Exemplar: canvas-declare-tool.spec.ts (faux canvas scenarios + helpers).
 // Scenarios: canvas-declare-server · canvas-declare-server-long ·
@@ -66,7 +75,7 @@ async function composerStackTop(page: Page): Promise<number> {
   });
 }
 
-const chip = (page: Page) => page.getByTestId("canvas-server-chip");
+const chip = (page: Page) => page.getByTestId("canvas-file-chip");
 const tray = (page: Page) => page.getByTestId("canvas-chip-tray");
 const slot = (page: Page) => page.getByTestId("composer-stack-anchor");
 const chatScroll = (page: Page) => page.getByTestId("chat-scroll-container");
@@ -113,9 +122,13 @@ async function openSession(page: Page, viewport = { width: 1200, height: 800 }) 
   await expect(byTestId(page, "sendButton")).toBeVisible({ timeout: 30_000 });
 }
 
-async function openSessionWithServerChip(page: Page, scenario = "canvas-declare-server") {
+/** Below 600 px of height the canvas tier is mobile: a written deliverable surfaces the tray chip. */
+const MOBILE_BY_HEIGHT = { width: 1200, height: 590 };
+
+async function openSessionWithChip(page: Page) {
   await openSession(page);
-  await sendPrompt(page, `[[faux:${scenario}]] go`);
+  await page.setViewportSize(MOBILE_BY_HEIGHT);
+  await sendPrompt(page, "[[faux:canvas-write-md]] go");
   await expect(chip(page)).toBeVisible({ timeout: 30_000 });
 }
 
@@ -126,7 +139,7 @@ async function settled(page: Page) {
 
 test.describe("canvas chip slot — in the chat column", () => {
   test("#F8: a chip in the slot moves no chrome and sits above the composer stack", async ({ page }) => {
-    await openSessionWithServerChip(page);
+    await openSessionWithChip(page);
     await settled(page);
     expect(await trayInSlot(page), "tray portaled into composer-stack-anchor").toBe(true);
 
@@ -139,39 +152,6 @@ test.describe("canvas chip slot — in the chat column", () => {
     await tray(page).evaluate((el) => ((el as HTMLElement).style.display = ""));
     expectSameBoxes(withTray, withoutTray);
     expect(await chipBottom(page)).toBeLessThanOrEqual((await composerStackTop(page)) + 0.5);
-  });
-
-  // See change: fix-ui-status-indicators (D4; test-plan #S37).
-  test("#S37: the chip's left edge is the slot's left edge; the label is capped at 32ch; the address is never clipped", async ({
-    page,
-  }) => {
-    await openSessionWithServerChip(page, "canvas-declare-server-long");
-    await settled(page);
-    expect(await trayInSlot(page), "tray portaled into composer-stack-anchor").toBe(true);
-
-    const c = await chip(page).boundingBox();
-    const s = await slot(page).boundingBox();
-    expect(Boolean(c && s)).toBe(true);
-    expect(Math.abs((c?.x ?? 0) - (s?.x ?? 0)), "chip left edge == slot left edge").toBeLessThanOrEqual(1);
-
-    const label = page.getByTestId("canvas-server-chip-label");
-    const labelBox = await label.boundingBox();
-    const ch = await label.evaluate((el) => {
-      const probe = document.createElement("span");
-      probe.style.cssText = "position:absolute;visibility:hidden;white-space:pre";
-      probe.textContent = "0";
-      el.appendChild(probe);
-      const w = probe.getBoundingClientRect().width;
-      probe.remove();
-      return w;
-    });
-    expect(labelBox?.width ?? 0, "label capped at 32ch").toBeLessThanOrEqual(ch * 32 + 1);
-
-    const address = page.getByTestId("canvas-server-chip-address");
-    await expect(address).toContainText("127.0.0.1:");
-    const host = address.locator("span").first();
-    const clipped = await host.evaluate((el) => el.scrollWidth > el.clientWidth);
-    expect(clipped, "the 127.0.0.1:<port> part is fully visible").toBe(false);
   });
 
   test("#E7: a live session has one slot, not aria-hidden; with the Settings overlay open it has none", async ({
@@ -189,7 +169,7 @@ test.describe("canvas chip slot — in the chat column", () => {
   test("#F11: with a growing draft the tray never touches the transcript, its scrollbar, the Hide handle or the dock", async ({
     page,
   }) => {
-    await openSessionWithServerChip(page);
+    await openSessionWithChip(page);
     await settled(page);
     const composer = page.getByPlaceholder(/message/i).first();
     await composer.click();
@@ -203,7 +183,7 @@ test.describe("canvas chip slot — in the chat column", () => {
           const b = el.getBoundingClientRect();
           return { x: b.x, y: b.y, width: b.width, height: b.height };
         };
-        const chipBox = document.querySelector('[data-testid="canvas-server-chip"]')?.getBoundingClientRect();
+        const chipBox = document.querySelector('[data-testid="canvas-file-chip"]')?.getBoundingClientRect();
         return {
           tray: r("canvas-chip-tray"),
           chip: chipBox ? { x: chipBox.x, y: chipBox.y, width: chipBox.width, height: chipBox.height } : null,
@@ -226,22 +206,9 @@ test.describe("canvas chip slot — in the chat column", () => {
     }
   });
 
-  test("#F2: the toolbar's working state coming and going keeps the chip above the stack", async ({ page }) => {
-    await openSessionWithServerChip(page, "canvas-declare-server-slow");
-
-    await expect(page.getByTestId("working-status")).toBeVisible({ timeout: 30_000 });
-    await expect
-      .poll(async () => (await chipBottom(page)) <= (await composerStackTop(page)) + 0.5, { timeout: 10_000 })
-      .toBe(true);
-
-    await settled(page);
-    await expect
-      .poll(async () => (await chipBottom(page)) <= (await composerStackTop(page)) + 0.5, { timeout: 10_000 })
-      .toBe(true);
-  });
-
   test("#F17: on first appearance the tray never overlaps the composer stack in any frame", async ({ page }) => {
     await openSession(page);
+    await page.setViewportSize(MOBILE_BY_HEIGHT);
     await page.evaluate(() => {
       const w = window as unknown as { __trayFrames: { overlap: boolean }[]; __trayDone: boolean };
       w.__trayFrames = [];
@@ -272,7 +239,7 @@ test.describe("canvas chip slot — in the chat column", () => {
       };
       requestAnimationFrame(tick);
     });
-    await sendPrompt(page, "[[faux:canvas-declare-server]] go");
+    await sendPrompt(page, "[[faux:canvas-write-md]] go");
     await expect
       .poll(() => page.evaluate(() => (window as unknown as { __trayDone: boolean }).__trayDone), { timeout: 60_000 })
       .toBe(true);
@@ -285,8 +252,8 @@ test.describe("canvas chip slot — in the chat column", () => {
 test.describe("canvas chip slot — transcript stays readable", () => {
   /** A transcript taller than the viewport, pinned to the bottom. */
   async function longPinnedTranscript(page: Page) {
-    // Shortest non-mobile height (the mobile tier starts below 600 px).
-    await openSession(page, { width: 1200, height: 640 });
+    await openSession(page);
+    await page.setViewportSize(MOBILE_BY_HEIGHT);
     for (let i = 0; i < 3; i++) {
       await sendPrompt(page, "[[faux:coalesce-multiparagraph]] go");
       await settled(page);
@@ -299,17 +266,17 @@ test.describe("canvas chip slot — transcript stays readable", () => {
       .toBeGreaterThan(200);
   }
 
-  test("#F9: a pinned transcript stays pinned when the chip appears and disappears; a scrolled-up one is not moved", async ({
+  test("#F9: a pinned transcript stays pinned when the chip appears; a scrolled-up one is not moved", async ({
     page,
   }) => {
     test.setTimeout(180_000);
     await longPinnedTranscript(page);
 
-    await sendPrompt(page, "[[faux:canvas-declare-server]] go");
+    await sendPrompt(page, "[[faux:canvas-write-md]] go");
     await expect(chip(page)).toBeVisible({ timeout: 30_000 });
     await settled(page);
     await expect.poll(async () => (await scrollState(page)).distanceFromBottom, { timeout: 10_000 }).toBeLessThanOrEqual(1);
-    let s = await scrollState(page);
+    const s = await scrollState(page);
     expect(s.lastRowBottom).toBeLessThanOrEqual(s.scrollerBottom + 0.5);
 
     // Unpinned: scroll up; the slot collapsing / re-growing (tray hidden, shown)
@@ -324,104 +291,17 @@ test.describe("canvas chip slot — transcript stays readable", () => {
     await tray(page).evaluate((el) => ((el as HTMLElement).style.display = ""));
     await page.waitForTimeout(300);
     expect(Math.abs((await scrollState(page)).scrollTop - parked), "slot re-grows").toBeLessThanOrEqual(1);
-
-    // Back to the bottom (follow re-arms), then the chip really disappears
-    // (expires at the next turn's agent_start) → still pinned.
-    await chatScroll(page).evaluate((el) => el.scrollTo(0, el.scrollHeight));
-    await page.waitForTimeout(300);
-    await sendPrompt(page, "[[faux:plain-text]] go");
-    await expect(chip(page)).toHaveCount(0, { timeout: 30_000 });
-    await settled(page);
-    await expect.poll(async () => (await scrollState(page)).distanceFromBottom, { timeout: 10_000 }).toBeLessThanOrEqual(1);
-    s = await scrollState(page);
-    expect(s.lastRowBottom).toBeLessThanOrEqual(s.scrollerBottom + 0.5);
-  });
-
-  test("#X3: removing the chip mid-session returns the slot to 0 px, moves no chrome and keeps the pin", async ({
-    page,
-  }) => {
-    await openSessionWithServerChip(page);
-    await settled(page);
-    const header = await page.getByTestId("header-app-bar").boundingBox();
-
-    await sendPrompt(page, "[[faux:plain-text]] go");
-    await expect(chip(page)).toHaveCount(0, { timeout: 30_000 });
-    await settled(page);
-    await expect.poll(async () => (await slot(page).boundingBox())?.height ?? -1).toBeLessThanOrEqual(0.5);
-    const headerAfter = await page.getByTestId("header-app-bar").boundingBox();
-    for (const k of ["x", "y", "width", "height"] as const) {
-      expect(Math.abs((headerAfter?.[k] ?? 0) - (header?.[k] ?? 0)), `header.${k}`).toBeLessThanOrEqual(0.5);
-    }
-    await expect.poll(async () => (await scrollState(page)).distanceFromBottom).toBeLessThanOrEqual(1);
-  });
-});
-
-test.describe("canvas chip slot — editor pane and fallback", () => {
-  /** Desktop session with report.md open in the editor AND a server chip. */
-  async function editorAndChip(page: Page) {
-    await openSession(page, { width: 1400, height: 850 });
-    await sendPrompt(page, "[[faux:canvas-write-md]] go");
-    await expect(page.getByTestId("split-editor-pane")).toBeVisible({ timeout: 30_000 });
-    await settled(page);
-    await sendPrompt(page, "[[faux:canvas-declare-server]] go");
-    await expect(chip(page)).toBeVisible({ timeout: 30_000 });
-    await settled(page);
-  }
-
-  test("#F10: with the editor open the tray stays inside the chat pane, never over the editor", async ({ page }) => {
-    await editorAndChip(page);
-    for (const mode of ["split", "closed"] as const) {
-      await page.getByTestId(`layout-mode-${mode}`).first().click();
-      await page.waitForTimeout(300);
-      expect(await trayInSlot(page), `${mode}: in the slot`).toBe(true);
-      const t = await tray(page).boundingBox();
-      const pane = await page.getByTestId("split-chat-pane").boundingBox();
-      expect(Boolean(t && pane)).toBe(true);
-      if (!t || !pane) continue;
-      expect(t.x).toBeGreaterThanOrEqual(pane.x - 0.5);
-      expect(t.x + t.width).toBeLessThanOrEqual(pane.x + pane.width + 0.5);
-      const editor = page.getByTestId("split-editor-pane");
-      if (await editor.isVisible()) {
-        const e = await editor.boundingBox();
-        if (e) expect(intersects(t, e), `${mode}: tray ∩ editor`).toBe(false);
-      }
-    }
-  });
-
-  test("#F14: full-editor mode shows the chip as a fixed overlay that ignores pointer input; split puts it back", async ({
-    page,
-  }) => {
-    await editorAndChip(page);
-    await page.getByTestId("layout-mode-full").first().click();
-    await expect(chip(page)).toBeVisible({ timeout: 10_000 });
-    expect(await trayInSlot(page)).toBe(false);
-    const style = await page.evaluate(() => ({
-      position: getComputedStyle(document.querySelector('[data-testid="canvas-chip-tray"]') as Element).position,
-      tray: getComputedStyle(document.querySelector('[data-testid="canvas-chip-tray"]') as Element).pointerEvents,
-      chip: getComputedStyle(document.querySelector('[data-testid="canvas-server-chip"]') as Element).pointerEvents,
-    }));
-    expect(style).toEqual({ position: "fixed", tray: "none", chip: "auto" });
-    // 4px left of the chip: whatever is there is page content, never the tray.
-    const hitsTray = await chip(page).evaluate((el) => {
-      const r = el.getBoundingClientRect();
-      const hit = document.elementFromPoint(r.left - 4, r.top + r.height / 2);
-      return !!hit?.closest('[data-testid="canvas-chip-tray"]');
-    });
-    expect(hitsTray).toBe(false);
-
-    await page.getByTestId("layout-mode-split").first().click();
-    await expect.poll(() => trayInSlot(page)).toBe(true);
   });
 });
 
 test.describe("canvas chip slot — layering", () => {
   test("#F16: a composer popover paints above the chip where they overlap", async ({ page }) => {
-    await openSessionWithServerChip(page);
+    await openSessionWithChip(page);
     await page.getByTestId("model-selector-button").click();
     await expect(page.getByTestId("model-dropdown")).toBeVisible({ timeout: 10_000 });
 
     const hit = await page.evaluate(() => {
-      const c = document.querySelector('[data-testid="canvas-server-chip"]')?.getBoundingClientRect();
+      const c = document.querySelector('[data-testid="canvas-file-chip"]')?.getBoundingClientRect();
       const d = document.querySelector('[data-testid="model-dropdown"]')?.getBoundingClientRect();
       if (!c || !d) return { skipped: true as const };
       const x = c.x + c.width / 2;
@@ -432,7 +312,7 @@ test.describe("canvas chip slot — layering", () => {
         skipped: false as const,
         covered,
         inPopover: !!el?.closest('[data-testid="model-dropdown"]'),
-        inChip: !!el?.closest('[data-testid="canvas-server-chip"]'),
+        inChip: !!el?.closest('[data-testid="canvas-file-chip"]'),
       };
     });
     expect(hit.skipped).toBe(false);
@@ -441,7 +321,7 @@ test.describe("canvas chip slot — layering", () => {
   });
 
   test("#F5: a dialog paints above the tray; closing it restores the slot", async ({ page }) => {
-    await openSessionWithServerChip(page);
+    await openSessionWithChip(page);
     await byTestId(page, "gitDirtyPill").first().click();
     await expect(byTestId(page, "commitDialog")).toBeVisible({ timeout: 10_000 });
 
@@ -492,35 +372,14 @@ test.describe("canvas chip slot — narrow viewports", () => {
     await expect(page.getByRole("tab", { selected: true })).toContainText("report.md", { timeout: 15_000 });
   });
 
-  for (const [scenario, kind] of [
-    ["canvas-declare-server-long", "80-char title"],
-    ["canvas-declare-server-longpath", "120-char path"],
-  ] as const) {
-    test(`#F13: a ${kind} truncates and the chip never exceeds the slot width`, async ({ page }) => {
-      const card = await spawnFreshGitSession(page);
-      await card.click();
-      await page.setViewportSize({ width: 360, height: 740 });
-      await sendPrompt(page, `[[faux:${scenario}]] go`);
-      await expect(chip(page)).toBeVisible({ timeout: 30_000 });
-
-      const c = await chip(page).boundingBox();
-      const s = await slot(page).boundingBox();
-      expect(Boolean(c && s)).toBe(true);
-      expect((c?.width ?? 0)).toBeLessThanOrEqual((s?.width ?? 0) + 0.5);
-      const truncated = await chip(page)
-        .locator("span.truncate")
-        .evaluateAll((els) => els.some((el) => el.scrollWidth > el.clientWidth));
-      expect(truncated, "a chip span is truncated").toBe(true);
-    });
-  }
-
-  test("#X2: on a 375×320 pane with two chips the composer stays fully inside the chat pane", async ({ page }) => {
+  test("#X2: on a 375×320 pane with the chip and a Preview lane the composer stays fully inside the chat pane", async ({ page }) => {
     const card = await spawnFreshGitSession(page);
     await card.click();
     await page.setViewportSize({ width: 375, height: 320 });
     await sendPrompt(page, "[[faux:canvas-write-md-and-server]] go");
     await expect(page.getByTestId("canvas-file-chip")).toBeVisible({ timeout: 30_000 });
-    await expect(chip(page)).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("composer-dock-lane-preview")).toHaveCount(1, { timeout: 30_000 });
+    await expect(page.locator("[data-testid='canvas-server-chip']")).toHaveCount(0);
     await settled(page);
     const root = await page.getByTestId("composer-root").first().boundingBox();
     const pane = await page.getByTestId("split-chat-pane").first().boundingBox();
@@ -556,7 +415,7 @@ test.describe("canvas chip slot — composer dock", () => {
     await page.route("**/api/quota", (route) =>
       route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(QUOTA_BODY) }),
     );
-    await openSessionWithServerChip(page);
+    await openSessionWithChip(page);
     await expect(page.getByTestId("composer-dock")).toBeVisible({ timeout: 20_000 });
     const dockTop = await topOf(page, "composer-dock");
     const rootTop = await topOf(page, "composer-root");
@@ -572,7 +431,7 @@ test.describe("canvas chip slot — composer dock", () => {
     page,
   }) => {
     await page.route("**/api/quota", (route) => route.abort());
-    await openSessionWithServerChip(page);
+    await openSessionWithChip(page);
     // The harness always mounts plugin lanes (e.g. FLOWS actions), so a fixture
     // session is never `allEmpty`; apply the dock's own `hidden` (the allEmpty
     // render) to get the no-dock layout.

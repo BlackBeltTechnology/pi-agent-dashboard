@@ -219,6 +219,52 @@ Host API `2.13.0`+. Both fields optional, additive. Older hosts ignore them.
 
 Field reference: [`manifest-schema.md`](../packages/dashboard-plugin-skill/.pi/skills/dashboard-plugin-scaffold/references/manifest-schema.md) "Requirements and supported platforms".
 
+## Dock surfaces (`useDockSurface`)
+
+Surface row in composer dock above collapsed summary bar. Host API `^3.1.0`.
+
+- Import: `useDockSurface()` from `@blackbelt-technology/dashboard-plugin-runtime`. Returns `(input: DockSurfaceInput) => DockSurfaceEnd`.
+- `DockSurfaceInput`:
+  - `sessionId: string` — required. Explicit target. Unknown ids refused.
+  - `key: string` — `[A-Za-z0-9:._-]{1,64}`. Identity = plugin + key + session.
+  - `title: string` — capped 80 chars, `…`.
+  - `detail?: string` — capped 120 chars, `…`.
+  - `icon?: string` — MDI path data (not icon name). Invalid → host generic icon.
+  - `action?: { label: string; onActivate: () => void }` — label capped 24 chars.
+  - `onDismiss?: () => void` — called once on user close.
+  - `ttlMs?: number` — clamped 5 000–60 000 ms. Counts visible time only (rendered, unhovered, unfocused).
+- `DockSurfaceEnd` — call to end surface early. No-op when no host or plugin identity.
+- Rate limit: new key 30 s per plugin per session.
+- User close: mutes plugin 10 min for that session + `onDismiss` fires once. Closes persist across reloads.
+- User setting `dockSurfaceAutoHide` ("Auto-hide surfaced rows", default on). Off → every `ttlMs` ignored; rows stay until closed or ended.
+- Callbacks that throw are caught; runtime `console.warn`s with plugin name.
+- Max 2 rows shown, newest first, "+N more" for rest.
+
+```tsx
+import { useEffect } from "react";
+import { useDockSurface } from "@blackbelt-technology/dashboard-plugin-runtime";
+
+export function BuildWatcher({ sessionId }: { sessionId: string }) {
+  const surface = useDockSurface();
+  useEffect(() => {
+    if (!buildFailed) return;
+    const end = surface({
+      sessionId,
+      key: "build:failed",
+      title: "Build failed",
+      detail: "tsc: 3 errors",
+      action: { label: "Open log", onActivate: openLog },
+      onDismiss: () => console.log("user closed build row"),
+      ttlMs: 20_000,
+    });
+    return end;
+  }, [sessionId, buildFailed]);
+  return null;
+}
+```
+
+Plugin `package.json` must declare `"hostApi": "^3.1.0"` (or higher range) to use this hook.
+
 ## CSS contract
 
 - Utilities-only Tailwind v4. No preflight. No `:root` theme redeclare.

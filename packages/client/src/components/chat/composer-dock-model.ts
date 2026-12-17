@@ -11,10 +11,10 @@
 import { type ReactNode, useCallback, useState } from "react";
 import { t } from "../../lib/i18n/i18n.js";
 
-export type DockLaneKey = "processes" | "changes" | "openspec" | "queue" | "btw" | "context";
+export type DockLaneKey = "processes" | "changes" | "openspec" | "preview" | "queue" | "btw" | "context";
 
-/** Fixed lane order, top to bottom. */
-const DOCK_LANE_ORDER: readonly DockLaneKey[] = ["processes", "changes", "openspec", "queue", "btw", "context"];
+/** Fixed lane order, top to bottom. See change: move-canvas-server-chip-to-dock-lane (D5). */
+const DOCK_LANE_ORDER: readonly DockLaneKey[] = ["processes", "changes", "openspec", "preview", "queue", "btw", "context"];
 
 export interface DockLane {
   key: DockLaneKey;
@@ -72,6 +72,8 @@ export function dockLaneLabel(key: DockLaneKey): string {
       return t("dock.lane.changes", undefined, "Changes");
     case "openspec":
       return t("dock.lane.openspec", undefined, "OpenSpec");
+    case "preview":
+      return t("dock.lane.preview", undefined, "Preview");
     case "queue":
       return t("dock.lane.queue", undefined, "Queue");
     case "btw":

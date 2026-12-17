@@ -41,9 +41,15 @@ export interface UseDockCollapseInput {
   hasVisibleLane: boolean;
   columnEl?: HTMLElement | null;
   els: DockElements;
+  /**
+   * Surfaced rows are eligible to render (live, visible pane, active surfaces). While they show on
+   * the collapsed bar, resting on the bar never arms a peek; a peek already open runs to its end.
+   * See change: move-canvas-server-chip-to-dock-lane (D8).
+   */
+  hasSurfaces?: boolean;
 }
 
-export function useDockCollapse({ sessionId, live, hasVisibleLane, columnEl, els }: UseDockCollapseInput) {
+export function useDockCollapse({ sessionId, live, hasVisibleLane, columnEl, els, hasSurfaces = false }: UseDockCollapseInput) {
   const [storedCollapsed, setCollapsed] = useDockCollapsed(sessionId, live);
   const [peekSession, setPeekSession] = useState<string | null>(null);
   const focusHideRef = useRef(false);
@@ -53,6 +59,7 @@ export function useDockCollapse({ sessionId, live, hasVisibleLane, columnEl, els
   const collapsed = storedCollapsed && hasVisibleLane;
   const canHover = live && collapsed && sessionId !== "";
   const peeking = canHover && peekSession === sessionId;
+  const surfacedRowsShown = collapsed && hasSurfaces && !peeking;
   const endPeek = useCallback(() => setPeekSession(null), []);
 
   // Rebinding to another session ends any peek (returning to a session never resurrects one).
@@ -63,7 +70,7 @@ export function useDockCollapse({ sessionId, live, hasVisibleLane, columnEl, els
 
   const hasPopoverOpen = () => !!els.root.current?.querySelector(OPEN_POPOVER);
   useDockHoverIntent({
-    enabled: canHover,
+    enabled: canHover && !surfacedRowsShown,
     peeking,
     host: {
       suppressed: () => cooldownRef.current || hasPopoverOpen() || isModalOpen(),
@@ -147,5 +154,5 @@ export function useDockCollapse({ sessionId, live, hasVisibleLane, columnEl, els
     els.bar.current?.focus();
   };
 
-  return { collapsed, peeking, expand, hide, endPeek, onRootKeyDown };
+  return { collapsed, peeking, surfacedRowsShown, expand, hide, endPeek, onRootKeyDown };
 }
