@@ -240,14 +240,34 @@ export function mockSite(options) {
       }
       return null;
     },
+    /**
+     * Vite 6+: a created or deleted `mock.tsx` / `decision.json` is handled only by the coalesced update below (one
+     * store update per mock-set change, never Vite's own add/unlink propagation as well).
+     * @param {{ type: string, file: string }} o
+     */
+    hotUpdate(o) {
+      const name = path.basename(o.file);
+      if ((o.type === "create" || o.type === "delete") && (name === "mock.tsx" || name === "decision.json")) return [];
+    },
     /** @param {any} srv */
     configureServer(srv) {
       for (const r of [mockupsDir, path.join(projectRoot, "openspec", "changes"), ...mockRoots(projectRoot)]) if (fs.existsSync(r)) srv.watcher.add(r);
-      /** The mock set changed (a mock or decision added / removed, a dir gone): re-import and reload open tabs. */
+      /**
+       * The mock set changed (a mock or decision added / removed, a dir gone): hot-update the virtual module, accepted by
+       * `site/mock-store.ts`, so open tabs update in place (no reload). Events within 300 ms are one update (a directory
+       * move is `unlinkDir` + `add`). No-op when no page loaded the module. See change: fix-mock-site-stability (D1).
+       */
+      /** @type {ReturnType<typeof setTimeout> | undefined} */
+      let pending;
       const reload = () => {
-        const mod = srv.moduleGraph.getModuleById("\0" + V_MOCKS);
-        if (mod) srv.moduleGraph.invalidateModule(mod);
-        srv.ws.send({ type: "full-reload" });
+        // Invalidate at once (a page loading inside the burst window gets the current set); hot-update once per burst.
+        const now = srv.moduleGraph.getModuleById("\0" + V_MOCKS);
+        if (now) srv.moduleGraph.invalidateModule(now);
+        clearTimeout(pending);
+        pending = setTimeout(() => {
+          const mod = srv.moduleGraph.getModuleById("\0" + V_MOCKS);
+          if (mod) void srv.reloadModule(mod);
+        }, 300);
       };
       /** @param {string} f */
       const onFs = (f) => {

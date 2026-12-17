@@ -164,7 +164,8 @@ async function checkMock(o, deps) {
   return { code: failed ? 1 : 0, out: lines.join("\n") || `${o.id}: no scripted panes`, page };
 }
 
-/** @typedef {(url: string, doc: string) => Promise<{ requests: number, ms: number }>} Measure */
+/** @typedef {{ ref: string, message: string }} PartError */
+/** @typedef {(url: string, doc: string) => Promise<{ requests: number, ms: number, partErrors?: PartError[] }>} Measure */
 
 /** The URL of a measured document: `<id>` = the mock page, else a pane spec (at rest: no `mkLoops`). @param {string} url @param {string} doc */
 const docUrl = (url, doc) => joinUrl(url, doc.includes("/") ? `?pane=${encodeURIComponent(doc)}` : `#${doc}`);
@@ -190,7 +191,11 @@ async function measureOnce(browser, target) {
       if (Date.now() - t0 > LOAD_TIMEOUT_MS) throw new Error(`no ${QUIET_MS} ms without a request within ${LOAD_TIMEOUT_MS / 1000} s`);
       await new Promise((r) => setTimeout(r, 100));
     }
-    return { requests, ms: last - t0 };
+    // Parts that failed to render show an in-place error panel (change: fix-mock-site-stability, D3).
+    /** @type {PartError[]} */
+    const partErrors = await page.evaluate(() => Array.from(document.querySelectorAll("[data-mk-part-error]"), (e) => ({
+      ref: e.getAttribute("data-mk-part-error") ?? "", message: (e.querySelector(".mk-pe-msg")?.textContent ?? "").split("\n")[0] })));
+    return { requests, ms: last - t0, partErrors };
   } finally {
     await ctx.close();
   }
@@ -223,6 +228,8 @@ async function loadPhase(o, measure) {
   try { budget = await readBudget(o.root); } catch (e) { return { code: 1, out: `load: ${String(/** @type {Error} */ (e).message).split("\n")[0]}` }; }
   /** @type {{ doc: string, requests: number, ms: number, pass: boolean }[]} */
   const documents = [];
+  /** @type {string[]} */
+  const failedParts = [];
   const docs = [o.id, ...o.isoPanes];
   // The record must describe the revision that was measured: an edit during the run writes nothing.
   const measured = hashMockDir(mock.dir).hash;
@@ -237,6 +244,7 @@ async function loadPhase(o, measure) {
       let m;
       try { m = await measure(o.url, doc); } catch (e) { return { code: 1, out: `load: ${doc}: measurement failed: ${String(/** @type {Error} */ (e).message).split("\n")[0]}` }; }
       documents.push({ doc, requests: m.requests, ms: m.ms, pass: m.requests <= budget.requests && m.ms <= budget.ms });
+      for (const e of m.partErrors ?? []) failedParts.push(`part failed to render #${e.ref}: ${e.message}`);
     }
   } finally {
     await browser?.close();
@@ -245,7 +253,8 @@ async function loadPhase(o, measure) {
   const pass = documents.every((d) => d.pass);
   const lines = documents.map((d) => `${d.doc}: ${d.requests} requests${d.requests > budget.requests ? ` > ${budget.requests}` : ""}, ${d.ms} ms${d.ms > budget.ms ? ` > ${budget.ms}` : ""}`);
   try { writeLoadRecord(o.root, o.id, mock.dir, { budget, documents, pass }); } catch (e) { return { code: 1, out: `load: cannot write load record for ${o.id}: ${String(/** @type {Error} */ (e).message).split("\n")[0]}` }; }
-  return { code: pass ? 0 : 1, out: `load (budget ${budget.requests} requests / ${budget.ms} ms per document):\n${lines.join("\n")}${pass ? "" : `\nload over budget: slim the mock, then re-run mock-check ${o.id}`}` };
+  const parts = failedParts.length ? `\n${failedParts.join("\n")}` : "";
+  return { code: pass && !failedParts.length ? 0 : 1, out: `load (budget ${budget.requests} requests / ${budget.ms} ms per document):\n${lines.join("\n")}${pass ? "" : `\nload over budget: slim the mock, then re-run mock-check ${o.id}`}${parts}` };
 }
 
 /**

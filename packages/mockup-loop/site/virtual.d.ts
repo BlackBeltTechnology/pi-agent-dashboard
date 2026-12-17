@@ -14,5 +14,8 @@ declare module "virtual:mock-site/app" {
   export const setup: (() => void | Promise<void>) | undefined;
   export const Providers: ComponentType<{ children: ReactNode }>;
 }
-interface ImportMeta { readonly hot?: { on(event: string, cb: () => void): void }; readonly env?: { readonly BASE_URL?: string } }
+interface ImportMeta {
+  readonly hot?: { on(event: string, cb: () => void): void; accept(dep: string, cb: (mod: unknown) => void): void };
+  readonly env?: { readonly BASE_URL?: string };
+}
 declare module "*.css";

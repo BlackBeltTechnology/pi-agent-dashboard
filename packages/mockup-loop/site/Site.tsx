@@ -5,31 +5,55 @@
 // "Show accepted / rejected". Fixture-backed and scripted panes run in their own
 // isolated same-origin document (`?pane=`). A mock's Locate frame (full page + walk to
 // the part) renders first, scaled to the column. Decided mocks are closed: never imported
-// (`CLOSED` lists id / status / note), a reference to one shows its closed entry. See change:
-// add-live-component-mock-site, add-mock-site-exact-env, add-mock-locate-frame, mock-site-load-budget.
+// (`closed` lists id / status / note), a reference to one shows its closed entry. The mock list comes from the hot-accepting
+// store (`mock-store.ts`): a mock-set change updates the page in place. See change:
+// add-live-component-mock-site, add-mock-site-exact-env, add-mock-locate-frame, mock-site-load-budget, fix-mock-site-stability.
 
 import { MOCK_CONFIG } from "virtual:mock-site/config";
-import { CLOSED, ERRORS, MOCKS as LOADED } from "virtual:mock-site/mocks";
-import { type CSSProperties, createContext, type ReactElement, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, createContext, type ReactElement, type ReactNode, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { frameworkProblem } from "../src/mock-site/frameworks.mjs";
 import { parseRef } from "../src/mock-site/refs.mjs";
 import { BASE, fromChildFrame, isOpaque, originOk, postTarget, readStore, writeStore } from "./frame-env.ts";
+import { type HoldKind, pageHeldRegistry } from "./held-registry.ts";
 import { type Decision, type Frame, InPlayer, locateProblems, MAX_WHY, type Mock, paneContent, RefBase, RefLink, refId, type Status, tipsOf } from "./kit.tsx";
+import { type MockSnapshot, useMocks } from "./mock-store.ts";
+import { createMountQueue } from "./mount-queue.ts";
+import { Part } from "./part-boundary.tsx";
+import { parsePlace, pinHash, PLACE_KEY, restoreY } from "./place.ts";
+import { scriptSig } from "./script-sig.ts";
 
 type M = Mock & { id: string };
-const ALL: M[] = LOADED.map(({ id, mock }) => ({ ...mock, id }));
+type Closed = MockSnapshot["closed"][number];
 const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const frameText = (m: M, f: Frame) => fold([m.id, m.title, m.category, m.change ?? "", f.title, f.why ?? "", ...(f.steps ?? []).map((s) => s.label),
   ...tipsOf([f.current, f.proposed, ...(f.steps ?? []).map((s) => s.proposed)])].join(" "));
-/** `script` + `steps`: script wins; `steps` + panes: steps win. Both reported as problems. */
-const STEP_PROBLEMS = ALL.flatMap((m) => m.frames.flatMap((f, i) => (f.script?.length && f.steps?.length
-  ? [`${m.id} frame ${i + 1}: script and steps both set (script runs)`]
-  : !f.script?.length && f.steps?.length && (f.current !== undefined || f.proposed !== undefined)
-    ? [`${m.id} frame ${i + 1}: steps and current/proposed both set (steps shown)`] : [])));
-const FW_PROBLEMS = ALL.flatMap((m) => { const p = frameworkProblem(m.framework); return p ? [`${m.id}: ${p}`] : []; });
-/** Locate problems per mock (`NO LOCATE`, …): problem list, sidebar entry, title row, `mock-check <id>`. */
-const LOCATE_PROBLEMS = new Map(ALL.map((m) => [m.id, locateProblems(m)]));
-const LOCATE_PROBLEM_LINES = ALL.flatMap((m) => LOCATE_PROBLEMS.get(m.id)!.map((p) => `${m.id}: ${p}`));
+/** Everything the shell derives from one store snapshot (computed once per snapshot). */
+interface Derived {
+  all: M[];
+  closed: Closed[];
+  /** Locate problems per mock (`NO LOCATE`, …): problem list, sidebar entry, title row, `mock-check <id>`. */
+  locateProblems: Map<string, string[]>;
+  /** Load errors, step / framework / Locate problems, in that order. */
+  problems: string[];
+}
+const derivedOf = new WeakMap<MockSnapshot, Derived>();
+function derive(s: MockSnapshot): Derived {
+  const hit = derivedOf.get(s);
+  if (hit) return hit;
+  const all: M[] = s.mocks.map(({ id, mock }) => ({ ...mock, id }));
+  /** `script` + `steps`: script wins; `steps` + panes: steps win. Both reported as problems. */
+  const step = all.flatMap((m) => m.frames.flatMap((f, i) => (f.script?.length && f.steps?.length
+    ? [`${m.id} frame ${i + 1}: script and steps both set (script runs)`]
+    : !f.script?.length && f.steps?.length && (f.current !== undefined || f.proposed !== undefined)
+      ? [`${m.id} frame ${i + 1}: steps and current/proposed both set (steps shown)`] : [])));
+  const fw = all.flatMap((m) => { const p = frameworkProblem(m.framework); return p ? [`${m.id}: ${p}`] : []; });
+  const locate = new Map(all.map((m) => [m.id, locateProblems(m)]));
+  const loc = all.flatMap((m) => locate.get(m.id)!.map((p) => `${m.id}: ${p}`));
+  const d: Derived = { all, closed: s.closed, locateProblems: locate, problems: [...s.errors, ...step, ...fw, ...loc] };
+  derivedOf.set(s, d);
+  return d;
+}
+const useDerived = (): Derived => derive(useMocks());
 
 /** Locate pseudo-frames: `locate` (desktop page) and `locate-phone` (375px pane). Not in `m.frames`. */
 type LocateKind = "locate" | "locate-phone";
@@ -63,8 +87,6 @@ const isoPanes = (m: M): string[] => [
     return [...(f.current !== undefined ? ["current"] : []), "proposed"].map((sd) => `${ref}/${sd}`);
   }),
 ];
-type Closed = (typeof CLOSED)[number];
-const closedOf = (id: string | undefined) => CLOSED.find((c) => c.id === id);
 /** A closed (decided) mock: id, status, note and how to bring it back; its frames are never loaded. */
 function ClosedEntry({ c }: { c: Closed }): ReactElement {
   return (
@@ -84,33 +106,30 @@ const drives = (f: Frame, side: "current" | "proposed") => scripted(f) && ((f.si
 const letter = (k: number) => String.fromCharCode(97 + k);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
-/** Reviewer input that counts as "leaving": scrolling (wheel, touch, keys, scrollbar drag = pointerdown) and reference links (hashchange). */
-const LEAVE_INPUTS = ["wheel", "touchmove", "keydown", "pointerdown", "hashchange"] as const;
 /**
- * Play gate exit: while `active`, call `stop` when the reviewer leaves (scrolls `ref` off screen
- * with wheel / touch / keys / scrollbar / a reference link, or hides the tab). Panes forward trusted input as
- * `mkInput` (an event over an iframe never reaches this window). A layout shift without input brings `ref` back.
+ * Hold on leave: while `active`, call `onAway(kind)` when `ref` is fully out of view (`view`) or the tab is hidden
+ * (`tab`, wins), and `onBack()` when it is visible again. Reviewer input does not matter, and the page is never
+ * scrolled to bring `ref` back. See change: fix-mock-site-stability (design D2).
  */
-function useStopOnLeave(ref: { current: HTMLElement | null }, active: boolean, stop: () => void): void {
-  const stopRef = useRef(stop);
-  stopRef.current = stop;
+function useHoldWhenAway(ref: { current: HTMLElement | null }, active: boolean, onAway: (kind: HoldKind) => void, onBack: () => void): void {
+  const cbs = useRef({ onAway, onBack });
+  cbs.current = { onAway, onBack };
   useEffect(() => {
     const el = ref.current;
     if (!active || !el) return;
-    let userMoved = false;
-    const moved = (e: Event) => { if (e.isTrusted) userMoved = true; };
-    for (const ev of LEAVE_INPUTS) addEventListener(ev, moved, { passive: true });
-    const fromPane = (e: MessageEvent) => { if (e.data?.mkInput && originOk(e) && fromChildFrame(e.source)) userMoved = true; };
-    addEventListener("message", fromPane);
-    const io = new IntersectionObserver((es) => {
-      if (es.some((e) => e.isIntersecting)) return;
-      if (userMoved) stopRef.current();
-      else el.scrollIntoView({ block: "nearest" });
-    });
+    let inView = true;
+    let away: HoldKind | null = null;
+    const sync = () => {
+      const next: HoldKind | null = document.hidden ? "tab" : inView ? null : "view";
+      if (next === away) return;
+      away = next;
+      if (next) cbs.current.onAway(next);
+      else cbs.current.onBack();
+    };
+    const io = new IntersectionObserver((es) => { inView = es[es.length - 1].isIntersecting; sync(); });
     io.observe(el);
-    const onVis = () => { if (document.hidden) stopRef.current(); };
-    document.addEventListener("visibilitychange", onVis);
-    return () => { io.disconnect(); document.removeEventListener("visibilitychange", onVis); for (const ev of LEAVE_INPUTS) removeEventListener(ev, moved); removeEventListener("message", fromPane); };
+    document.addEventListener("visibilitychange", sync);
+    return () => { io.disconnect(); document.removeEventListener("visibilitychange", sync); };
   }, [ref, active]);
 }
 
@@ -133,8 +152,8 @@ function Strip({ f, base, n }: { f: Frame; base: string; n: number }): ReactElem
 
 /**
  * Steps animated in one pane: stopped until ▶ is clicked, then 2.5 s per step, once (Replay
- * restarts). A dot jumps to its step. Leaving (scrolled away, tab hidden) stops it at once.
- * Phone players load only the shown step.
+ * restarts). A dot jumps to its step. Leaving (scrolled away, tab hidden) holds it on its step; it continues
+ * when visible again. Phone players load only the shown step.
  */
 function Player({ f, n, base }: { f: Frame; n: number; base: string }): ReactElement {
   const steps = f.steps!;
@@ -142,14 +161,16 @@ function Player({ f, n, base }: { f: Frame; n: number; base: string }): ReactEle
   const [k, setK] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [touched, setTouched] = useState(false);
+  const [away, setAway] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!playing) return;
+    if (!playing || away) return;
     // Plays once: stops on the last step.
     const t = setInterval(() => setK((x) => { if (x + 1 >= steps.length) { setPlaying(false); return x; } return x + 1; }), 2500);
     return () => clearInterval(t);
-  }, [playing, steps.length]);
-  useStopOnLeave(box, playing, () => { setPlaying(false); setTouched(false); setK(0); });
+  }, [playing, away, steps.length]);
+  useEffect(() => { if (!playing) setAway(false); }, [playing]);
+  useHoldWhenAway(box, playing, () => setAway(true), () => setAway(false));
   return (
     <div className="mk-player" ref={box} style={{ width: phone ? undefined : f.width ?? 320 }}>
       <div className={`mk-canvas mk-stage${phone ? " mk-stage-phone" : ""}`}>
@@ -227,8 +248,8 @@ function StepsPane({ f, n, base, reducedMotion }: { f: Frame; n: number; base: s
   );
 }
 const pane = (m: M, i: number, f: Frame, side: "current" | "proposed") =>
-  isolated(m, f) ? <PaneFrame spec={`${m.id}/${i + 1}/${side}`} phone={!!f.phone} width={f.width} lazy={!f.phone} scripted={drives(f, side)} steps={f.script?.map((s) => s.say)} />
-    : <RefBase.Provider value={`${m.id}/${i + 1}/${side}`}><div className="mk-canvas">{paneContent(f, side === "current" ? f.current : f.proposed)}</div></RefBase.Provider>;
+  isolated(m, f) ? <PaneFrame spec={`${m.id}/${i + 1}/${side}`} phone={!!f.phone} width={f.width} lazy={!f.phone} scripted={drives(f, side)} steps={f.script?.map((s) => s.say)} sig={scriptSig(f.script)} />
+    : <RefBase.Provider value={`${m.id}/${i + 1}/${side}`}><Part refText={`${m.id}/${i + 1}/${side}`} label="Pane"><div className="mk-canvas">{paneContent(f, side === "current" ? f.current : f.proposed)}</div></Part></RefBase.Provider>;
 
 /** One frame: header, `why`, then Current | Proposed panes, its script, or its steps. */
 function FrameView({ m, f, i, reducedMotion }: { m: M; f: Frame; i: number; reducedMotion: boolean }): ReactElement {
@@ -298,18 +319,33 @@ function paneNode(f: Frame | undefined, side: string | undefined, step: string |
 const PANE = new URLSearchParams(location.search).get("pane");
 // Highlights state before the pane's first render: rings never draw (or clamp) a line that is off.
 if (PANE) applyRings(storedRings());
+/**
+ * The pane runtime of this document (started once, design D7) and its host: the runtime calls `ready` / `remount`
+ * through `__mkPaneHost`, which every `PaneOnly` render points at itself, so a remounted `PaneOnly` keeps driving it.
+ */
+type PaneWin = Window & { __mkRuntime?: { ready: boolean }; __mkPaneHost?: { ready: () => void; remount: () => Promise<void> } };
+const paneWin = window as PaneWin;
 function PaneOnly({ spec }: { spec: string }): ReactElement {
+  const { all } = useDerived();
   const [id, n, side, step] = spec.split("/");
   const idx = /^[1-9]\d*$/.test(n ?? "") ? Number(n) - 1 : -1;
-  const m = ALL.find((x) => x.id === id);
+  const m = all.find((x) => x.id === id);
   const locate = isLocate(n);
   const f = m && locate ? locateFrame(m, n) : m?.frames[idx];
   const node = paneNode(f, locate && side !== "proposed" ? undefined : side, step);
   const runtime = !!m && !!f && node !== undefined && (!!fixturesOf(m, f) || scripted(f) || f.clockAt !== undefined);
-  const [ready, setReady] = useState(!runtime);
+  const [ready, setReady] = useState(() => !runtime || !!paneWin.__mkRuntime?.ready);
   const [gen, setGen] = useState(0);
   const committed = useRef<(() => void) | null>(null);
   useEffect(() => { committed.current?.(); committed.current = null; }, [gen]);
+  // Point the runtime's host at this render.
+  useLayoutEffect(() => {
+    paneWin.__mkPaneHost = { ready: () => setReady(true), remount: () => new Promise<void>((r) => { committed.current = r; setGen((g) => g + 1); }) };
+  });
+  /** Posts the pane height on the next frame (one rAF-debounced trigger). */
+  const kick = useRef<() => void>(() => {});
+  // After the runtime's ready / remount commit: content changed.
+  useLayoutEffect(() => { kick.current(); }, [ready, gen]);
   useEffect(() => {
     const apply = () => { applyTheme(storedTheme()); applyRings(storedRings()); };
     apply(); addEventListener("storage", apply); dark.addEventListener("change", apply);
@@ -318,13 +354,24 @@ function PaneOnly({ spec }: { spec: string }): ReactElement {
     // Real scroll input over a pane counts as the reviewer leaving (play gate); scripted input is untrusted.
     const input = (e: Event) => { if (e.isTrusted) parent.postMessage({ mkInput: 1 }, postTarget()); };
     for (const ev of ["wheel", "touchmove", "keydown", "pointerdown"]) addEventListener(ev, input, { passive: true });
-    const post = () => parent.postMessage({ mkPane: spec, h: document.documentElement.scrollHeight }, postTarget());
-    const ro = new ResizeObserver(post); ro.observe(document.body);
-    // The observer alone can miss a late-committing runtime pane (the first height posted is the empty 240 and the body box then
-    // settles without another callback): re-post when the settled height differs from the last one sent.
+    // Height without polling: one rAF-debounced post, fed by every way content can change size (design D6).
+    let raf = 0;
     let sent = -1;
-    const settle = () => { const h = document.documentElement.scrollHeight; if (h !== sent) { sent = h; post(); } };
-    const poll = setInterval(settle, 250);
+    const post = () => {
+      raf = 0;
+      const h = document.documentElement.scrollHeight;
+      if (h !== sent) { sent = h; parent.postMessage({ mkPane: spec, h }, postTarget()); }
+    };
+    const trigger = () => { if (!raf) raf = requestAnimationFrame(post); };
+    kick.current = trigger;
+    const ro = new ResizeObserver(trigger);
+    ro.observe(document.documentElement); ro.observe(document.body);
+    const mo = new MutationObserver(trigger);
+    mo.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true });
+    const settled = ["transitionend", "animationend", "load"];
+    for (const ev of settled) addEventListener(ev, trigger, true);
+    void document.fonts?.ready.then(trigger);
+    trigger();
     // Parent asks where a ring sits (deep link to a ring inside this iframe).
     const onMsg = (e: MessageEvent) => {
       if (e.source !== parent || !originOk(e) || typeof e.data?.mkFind !== "string") return;
@@ -335,25 +382,36 @@ function PaneOnly({ spec }: { spec: string }): ReactElement {
       el.classList.remove("mk-hit"); void el.offsetWidth; el.classList.add("mk-hit");
     };
     addEventListener("message", onMsg);
-    return () => { removeEventListener("storage", apply); dark.removeEventListener("change", apply); removeEventListener("message", onMsg); ro.disconnect(); clearInterval(poll); };
+    return () => {
+      removeEventListener("storage", apply); dark.removeEventListener("change", apply); removeEventListener("message", onMsg);
+      ro.disconnect(); mo.disconnect(); for (const ev of settled) removeEventListener(ev, trigger, true); cancelAnimationFrame(raf);
+      kick.current = () => {};
+    };
   }, [spec, f?.phone, locate]);
   useEffect(() => {
-    if (!runtime || !m || !f) return;
+    // Once per document, also across hot updates and remounts: the runtime owns the loop (design D7).
+    if (!runtime || !m || !f || paneWin.__mkRuntime) return;
+    const rt = { ready: false };
+    paneWin.__mkRuntime = rt;
     void import("./pane-runtime.ts").then(({ startPane }) => startPane({
       spec, fixtures: fixturesOf(m, f), script: f.script, clockAt: f.clockAt, loop: f.loop,
       driven: side === "current" || side === "proposed" ? drives(f, side) : false,
       step: step ? Number(step.slice(5)) : undefined,
-      ready: () => setReady(true),
-      remount: () => new Promise<void>((r) => { committed.current = r; setGen((g) => g + 1); }),
+      ready: () => { rt.ready = true; paneWin.__mkPaneHost?.ready(); },
+      remount: () => paneWin.__mkPaneHost?.remount() ?? Promise.resolve(),
     }));
-    // once per document: the runtime owns the loop
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   if (m && frameworkProblem(m.framework)) return <div className="mk-error">{frameworkProblem(m.framework)}</div>;
   if (!f || node === undefined) return <div className="mk-error">No such pane: {spec}</div>;
   if (!ready) return <div className="mk-pane-load">Loading pane…</div>;
-  // Rings inside a step pane keep the side's base (`<id>/<n>/<side>/<ring>`).
-  return <RefBase.Provider value={spec.replace(/\/step-\d+$/, "")}><div className="mk-canvas" key={gen}>{paneContent(f, node)}</div></RefBase.Provider>;
+  // Rings inside a step pane keep the side's base (`<id>/<n>/<side>/<ring>`). The boundary wraps the content only: the
+  // runtime host (this component) stays mounted when the content throws.
+  return (
+    <RefBase.Provider value={spec.replace(/\/step-\d+$/, "")}>
+      <Part refText={spec} label="Pane"><div className="mk-canvas" key={gen}>{paneContent(f, node)}</div></Part>
+    </RefBase.Provider>
+  );
 }
 
 type Health = { completed: number; failed: number; error?: string };
@@ -398,18 +456,30 @@ function useFullscreen(ref: { current: HTMLElement | null }, w: number, h: numbe
   return { zoom, toggle };
 }
 
+/** Lazy pane documents mount one per idle slot, nearest first (design D6). */
+const mountQueue = createMountQueue();
+/** A lazy pane this close to the viewport counts as near. */
+const NEAR_PX = 600;
+/** Unload of each started pane by hold id: the held-pane cap evicts through it. */
+const unloaders = new Map<string, () => void>();
+let holdSeq = 0;
+/** Pane `spec` holds the ring the address references (its mount goes first). */
+const refTargets = (spec: string) => location.hash.slice(1).startsWith(`${spec}/`);
+/** Distance of `el`'s centre from the viewport centre. */
+const fromCentre = (el: Element | null) => { if (!el) return Infinity; const b = el.getBoundingClientRect(); return Math.abs(b.top + b.height / 2 - innerHeight / 2); };
 /**
- * An isolated pane: same-origin iframe sized to its content; lazy panes mount when scrolled near.
+ * An isolated pane: same-origin iframe sized to its content; lazy panes mount when scrolled near, one per idle slot.
  * Scripted panes are play-gated: nothing loads until the ▶ overlay (or a step segment) is clicked; then the
- * script plays once. Leaving (scrolled off screen, a reference link, another page, tab hidden) unmounts the
- * pane at once and re-arms the overlay. The overlay shows the pane's pre-rendered first state (`mock-thumbs`,
+ * script plays once. Leaving (scrolled off screen, tab hidden) HOLDS the pane: same document and step, no script
+ * step, pane time stands still; it resumes when visible. At most 3 panes held out of view stay loaded: the longest
+ * held unloads and its overlay says why. Opening another mock, or a hot update that changes the script, unloads it. The overlay shows the pane's pre-rendered first state (`mock-thumbs`,
  * current for its dependencies and the theme) at its final stage size: the stage height is known up front
  * (`mkStageH`: no measuring run), so Play never resizes anything. ⛶ shows the pane fullscreen, zoomed to fit.
  * Step bar: Play / Pause / Replay, one segment per step (ref id `r-<spec>/step-<k>`), `k/N <caption>`, the
  * failure text; after a failure Replay or a segment re-keys the iframe (a fresh document).
  * See change: redesign-settings-ux-and-onboarding (mock player), mock-player-step-controls (design D2, D4).
  */
-function PaneFrame({ spec, phone = false, width, lazy = false, scripted: isScripted = false, scale, steps = [] }: { spec: string; phone?: boolean; width?: number; lazy?: boolean; scripted?: boolean; scale?: number; /** Script step captions (step bar). */ steps?: string[] }): ReactElement {
+function PaneFrame({ spec, phone = false, width, lazy = false, scripted: isScripted = false, scale, steps = [], sig = "" }: { spec: string; phone?: boolean; width?: number; lazy?: boolean; scripted?: boolean; scale?: number; /** Script step captions (step bar). */ steps?: string[]; /** `scriptSig` of the script: a change unloads a started pane. */ sig?: string }): ReactElement {
   const { index, theme } = useContext(ThumbCtx);
   const thumb = isScripted ? index[spec]?.[theme] ?? null : null;
   // Start at the thumbnail's height (else the last height seen this session, else 240): no blank flash, no jump.
@@ -422,6 +492,11 @@ function PaneFrame({ spec, phone = false, width, lazy = false, scripted: isScrip
   const stagedRef = useRef(false);
   const [gate, setGate] = useState<GateView>("playing");
   const [on, setOn] = useState(false);
+  /** Unloaded by the held-pane cap: the overlay says so. */
+  const [evicted, setEvicted] = useState(false);
+  /** Held while away (`view` / `tab`), null while visible. */
+  const holding = useRef<HoldKind | null>(null);
+  const [holdId] = useState(() => `${spec}#${++holdSeq}`);
   const [at, setAt] = useState(0);
   /** Re-keys the iframe (fresh document) after a failed run. */
   const [epoch, setEpoch] = useState(0);
@@ -433,12 +508,25 @@ function PaneFrame({ spec, phone = false, width, lazy = false, scripted: isScrip
   useEffect(() => { if (thumb && !stagedRef.current) setH(thumb.h); }, [thumb]);
   const wrap = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
-  useEffect(() => {
-    if (near || !wrap.current) return;
-    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { setNear(true); io.disconnect(); } }, { rootMargin: "600px 0px" });
-    io.observe(wrap.current);
-    return () => io.disconnect();
-  }, [near]);
+  // A layout effect: a pane near at commit is known before anything (a reference navigation) can scroll the page.
+  useLayoutEffect(() => {
+    const el = wrap.current;
+    if (near || !el) return;
+    // Once near, a pane mounts in its idle slot (nearest first). A scripted pane loads nothing until Play (near only
+    // shows its thumbnail): no slot needed.
+    let cancel: (() => void) | null = null;
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) cameNear(); }, { rootMargin: `${NEAR_PX}px 0px` });
+    const cameNear = () => {
+      io.disconnect();
+      if (cancel) return;
+      if (isScripted) setNear(true);
+      else cancel = mountQueue.enqueue(() => fromCentre(wrap.current), () => setNear(true), refTargets(spec));
+    };
+    const b = el.getBoundingClientRect();
+    if (b.bottom > -NEAR_PX && b.top < innerHeight + NEAR_PX) cameNear();
+    else io.observe(el);
+    return () => { io.disconnect(); cancel?.(); };
+  }, [near, isScripted, spec]);
   useEffect(() => {
     const onPane = (ph: number) => {
       if (!isScripted) { setH(ph); setLoaded(true); writeStore("session", key, String(ph)); }
@@ -453,7 +541,7 @@ function PaneFrame({ spec, phone = false, width, lazy = false, scripted: isScrip
     // (Re)loaded pane: its gate starts playing; the shell's view follows.
     const onReady = (w: Window) => {
       setGate("playing"); setAt(0);
-      w.postMessage({ mkHidden: false }, postTarget()); // a pane only exists while on screen
+      w.postMessage({ mkHidden: holding.current !== null }, postTarget()); // a pane loading while away starts held
       w.postMessage({ mkPause: false }, postTarget());
       if (pendingSeek.current !== null) { w.postMessage({ mkSeek: { to: pendingSeek.current } }, postTarget()); pendingSeek.current = null; }
     };
@@ -473,10 +561,31 @@ function PaneFrame({ spec, phone = false, width, lazy = false, scripted: isScrip
     };
     addEventListener("message", onMsg); return () => removeEventListener("message", onMsg);
   }, [spec, key, isScripted]);
-  // Scripted panes exist only while on screen and started: leaving unmounts them (no CPU, no requests).
-  useStopOnLeave(wrap, isScripted && on, () => { setOn(false); setLoaded(false); setAt(0); setHealth(null); stagedRef.current = false; setStaged(false); });
-  const N = steps.length;
   const send = (msg: object) => frame.current?.contentWindow?.postMessage(msg, postTarget());
+  const unload = () => { setOn(false); setLoaded(false); setAt(0); setHealth(null); stagedRef.current = false; setStaged(false); };
+  const start = () => { setEvicted(false); setNear(true); setOn(true); };
+  useEffect(() => {
+    unloaders.set(holdId, () => { unload(); setEvicted(true); });
+    return () => { unloaders.delete(holdId); pageHeldRegistry().release(holdId); };
+  }, [holdId]);
+  // Not started (any more): nothing held.
+  useEffect(() => { if (!on) { holding.current = null; pageHeldRegistry().release(holdId); } }, [on, holdId]);
+  // Started scripted panes hold while away; the held-pane cap unloads the longest held one.
+  useHoldWhenAway(wrap, isScripted && on, (kind) => {
+    holding.current = kind;
+    send({ mkHidden: true });
+    const reg = pageHeldRegistry();
+    reg.hold(holdId, kind, performance.now());
+    for (let v = reg.evict(); v; v = reg.evict()) unloaders.get(v)?.();
+  }, () => {
+    holding.current = null;
+    pageHeldRegistry().release(holdId);
+    send({ mkHidden: false });
+  });
+  // A hot update that changed the script: unload (Play overlay, new step bar).
+  const sigSeen = useRef(sig);
+  useEffect(() => { if (sigSeen.current === sig) return; sigSeen.current = sig; if (on) unload(); }, [sig]); // eslint-disable-line react-hooks/exhaustive-deps
+  const N = steps.length;
   /** After a failure the gate drops every input: load a fresh document, then seek (j > 1) or play from step 1. */
   const restart = (j: number) => {
     pendingSeek.current = j > 1 ? j : null;
@@ -485,14 +594,14 @@ function PaneFrame({ spec, phone = false, width, lazy = false, scripted: isScrip
   };
   const failed = on && gate === "stopped";
   const playPause = () => {
-    if (!on) return setOn(true);
+    if (!on) return start();
     if (failed) return restart(1);
     if (gate === "playing") send({ mkPause: true });
     else if (at >= N) send({ mkSeek: { to: 1, play: true } });
     else send({ mkPause: false });
   };
   const seek = (j: number) => {
-    if (!on) { pendingSeek.current = j; setOn(true); return; }
+    if (!on) { pendingSeek.current = j; start(); return; }
     if (failed) return restart(j);
     send({ mkSeek: { to: j } });
   };
@@ -517,8 +626,9 @@ function PaneFrame({ spec, phone = false, width, lazy = false, scripted: isScrip
         ) : near && live ? mkIframe({ width: W, height: h }) : null}
         {!live || (scale === undefined && !near) ? <div className="mk-iso-ph" style={{ width: bw, height: bh, ...(scale !== undefined ? { position: "absolute", inset: 0 } : {}), ...shot }} /> : null}
         {!live ? (
-          <button type="button" className={`mk-play-ov${thumb ? " mk-play-thumb" : ""}`} data-mk-play={spec} aria-label="Play animation" onClick={() => setOn(true)}>
-            <span className="mk-play-ic" aria-hidden>▶</span><span>Play</span>
+          <button type="button" className={`mk-play-ov${thumb ? " mk-play-thumb" : ""}${evicted ? " mk-play-evicted" : ""}`} data-mk-play={spec} aria-label="Play animation" onClick={start}>
+            <span className="mk-play-row"><span className="mk-play-ic" aria-hidden>▶</span><span>Play</span></span>
+            {evicted ? <span className="mk-play-why" data-mk-evicted>Unloaded while off screen to save memory. Starts from step 1.</span> : null}
           </button>
         ) : loaded ? null : thumb ? <div className="mk-phone-load mk-thumb-cover" style={shot} /> : <div className="mk-phone-load">{phone ? "Loading phone view…" : "Loading pane…"}</div>}
       </div>
@@ -542,13 +652,16 @@ function PaneFrame({ spec, phone = false, width, lazy = false, scripted: isScrip
 
 /** A scripted pane measures for up to 15 s after it mounts; deep links wait this long for its stage. */
 const STAGE_WAIT_MS = 20_000;
-/** Scroll a ring inside a phone iframe into view (parent <-> iframe handshake). */
-function findInFrame(frame: HTMLIFrameElement, ref: string): Promise<boolean> {
+/** Scroll a ring inside a phone iframe into view (parent <-> iframe handshake); `signal` ends it without scrolling. */
+function findInFrame(frame: HTMLIFrameElement, ref: string, signal: AbortSignal): Promise<boolean> {
   return new Promise((resolve) => {
     const start = Date.now();
     let t0 = 0; // the 3 s budget starts once a scripted pane's stage arrived
     let timer = 0;
-    const done = (ok: boolean) => { clearInterval(timer); removeEventListener("message", on); resolve(ok); };
+    const done = (ok: boolean) => { clearInterval(timer); removeEventListener("message", on); signal.removeEventListener("abort", abort); resolve(ok); };
+    const abort = () => done(false);
+    signal.addEventListener("abort", abort);
+    if (signal.aborted) return done(false);
     const on = (e: MessageEvent) => {
       if (e.source !== frame.contentWindow || !originOk(e) || e.data?.mkFound !== ref) return;
       const b = frame.getBoundingClientRect();
@@ -621,7 +734,7 @@ function LocateView({ m }: { m: M }): ReactElement {
       <div className="mk-pair mk-locate-fit" ref={fitRef}>
         <div className="mk-pane" id={refId(side)}>
           <RefLink to={side} className="mk-lab mk-ok">{phone ? "Locate (phone)" : "Locate"}</RefLink>
-          <PaneFrame key={k} spec={side} phone={phone} width={w} lazy scripted scale={scale} steps={(phone ? m.locate!.phone! : m.locate!).script.map((s) => s.say)} />
+          <PaneFrame key={k} spec={side} phone={phone} width={w} lazy scripted scale={scale} steps={(phone ? m.locate!.phone! : m.locate!).script.map((s) => s.say)} sig={scriptSig((phone ? m.locate!.phone! : m.locate!).script)} />
         </div>
       </div>
     </article>
@@ -635,9 +748,69 @@ const thumbSpecs = (m: M): [string, number][] => [
 ];
 
 export function Site(): ReactElement {
-  if (!PANE) return <Shell />;
-  const c = closedOf(PANE.split("/")[0]);
-  return c ? <ClosedEntry c={c} /> : <PaneOnly spec={PANE} />;
+  return PANE ? <PaneDoc spec={PANE} /> : <Shell />;
+}
+function PaneDoc({ spec }: { spec: string }): ReactElement {
+  const id = spec.split("/")[0];
+  const c = useDerived().closed.find((x) => x.id === id);
+  return c ? <ClosedEntry c={c} /> : <PaneOnly spec={spec} />;
+}
+
+/** First non-null `find()` result, re-checked on each DOM change under `.mk-main`; null after `ms` or on abort. */
+function waitForEl<T>(find: () => T | null, ms: number, signal: AbortSignal): Promise<T | null> {
+  return new Promise((resolve) => {
+    const hit = signal.aborted ? null : find();
+    if (hit || signal.aborted) return resolve(hit);
+    const done = (v: T | null) => { mo.disconnect(); clearTimeout(t); signal.removeEventListener("abort", abort); resolve(v); };
+    const abort = () => done(null);
+    const mo = new MutationObserver(() => { const v = find(); if (v) done(v); });
+    mo.observe(document.querySelector(".mk-main") ?? document.body, { childList: true, subtree: true });
+    const t = setTimeout(() => done(null), ms);
+    signal.addEventListener("abort", abort);
+  });
+}
+/** A mock's section (or closed entry) rendered. */
+const sectionOf = (id: string) => document.querySelector(`section.mk-change[data-mk-locate-checked="${CSS.escape(id)}"], [data-mk-closed="${CSS.escape(id)}"]`);
+/** Reference navigation waits this long for the mock's section, then for a lazy pane's document. */
+const SECTION_WAIT_MS = 10_000;
+const FRAME_WAIT_MS = 3000;
+/**
+ * Scroll to the deepest existing part of reference `hash` (ring > side > frame; a ring inside an isolated non-scripted
+ * pane via the iframe handshake), once. Bounded: it ends when the target is reached, a budget runs out or `signal`
+ * aborts (the reviewer moved the page). A page reference scrolls to the top. A reference never starts a scripted pane.
+ * See change: fix-mock-site-stability (design D5).
+ */
+async function navigate(hash: string, signal: AbortSignal): Promise<void> {
+  const parts = hash.split("/");
+  if (parts.length === 1) { if (hash) scrollTo(0, 0); return; }
+  if (!(await waitForEl(() => sectionOf(parts[0]), SECTION_WAIT_MS, signal))) return;
+  // First paint first: panes in view at load report near (and queue their mount) before the page moves.
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  if (signal.aborted) return;
+  const hit = (el: Element) => { el.classList.remove("mk-hit"); void (el as HTMLElement).offsetWidth; el.classList.add("mk-hit"); };
+  for (let k = parts.length; k > 1; k--) {
+    const el = document.getElementById(refId(parts.slice(0, k).join("/")));
+    if (!el) continue;
+    if (k < parts.length && parts.length === 4 && el.querySelector(".mk-iso-ph, iframe.mk-iso") && !el.querySelector("[data-mk-play]")) {
+      el.scrollIntoView({ block: "center" }); // brings the lazy pane near (its mount goes first)
+      const frame = await waitForEl(() => el.querySelector<HTMLIFrameElement>("iframe.mk-iso"), FRAME_WAIT_MS, signal);
+      if (signal.aborted) return;
+      if (frame && (await findInFrame(frame, parts.join("/"), signal))) return;
+      if (signal.aborted) return;
+    }
+    el.scrollIntoView({ block: "center" });
+    hit(el);
+    return;
+  }
+}
+/** Trusted reviewer input that moves the page (also forwarded by panes as `mkInput`): ends a navigation or a restore. */
+const MOVE_INPUTS = ["wheel", "touchmove", "keydown", "pointerdown"] as const;
+function onReviewerMove(fn: () => void): () => void {
+  const own = (e: Event) => { if (e.isTrusted) fn(); };
+  const fromPane = (e: MessageEvent) => { if (e.data?.mkInput && originOk(e) && fromChildFrame(e.source)) fn(); };
+  for (const ev of MOVE_INPUTS) addEventListener(ev, own, { passive: true, capture: true });
+  addEventListener("message", fromPane);
+  return () => { for (const ev of MOVE_INPUTS) removeEventListener(ev, own, { capture: true }); removeEventListener("message", fromPane); };
 }
 
 type DecisionsReply = { decisions: Record<string, Decision>; warnings: string[]; errors: string[] };
@@ -645,8 +818,18 @@ type DecisionsReply = { decisions: Record<string, Decision>; warnings: string[];
 type Missing = Record<string, Record<string, string[]>>;
 
 function Shell(): ReactElement {
+  const { all, closed, locateProblems: locProblems, problems: mockProblems } = useDerived();
+  const { version } = useMocks();
   const [q, setQ] = useState("");
   const [hash, setHash] = useState(() => location.hash.slice(1));
+  // Place restore (design D4): a record for this href and the mock this load shows, read once on boot.
+  const [restoreTo] = useState(() => {
+    if (isOpaque()) return null;
+    const hid0 = location.hash.slice(1).split("/")[0];
+    const shown0 = closed.some((c) => c.id === hid0) ? undefined : (all.find((m) => m.id === hid0) ?? all[0])?.id;
+    const y = restoreY(parsePlace(readStore("session", PLACE_KEY)), location.href, shown0, Date.now());
+    return y === null ? null : { mock: shown0!, y };
+  });
   const [theme, setTheme] = useState(storedTheme);
   const [rings, setRings] = useState(storedRings);
   const [state, setState] = useState<DecisionsReply>({ decisions: {}, warnings: [], errors: [] });
@@ -654,8 +837,21 @@ function Shell(): ReactElement {
   const [showClosed, setShowClosed] = useState(false);
 
   const load = () => { void fetch(`${BASE}__mock/decisions`).then((r) => r.json()).then(setState).catch(() => {}); };
-  // A decision change reloads the page (the plugin re-imports open mocks), so one fetch per load is enough.
-  useEffect(() => { load(); }, []);
+  // On load and on every mock-set update (a decision arrives as one): decisions, and the thumbnail indexes refetched
+  // (the shown index stays until its replacement arrives, so no section unmounts).
+  const [thumbGen, setThumbGen] = useState(0);
+  const firstVersion = useRef(version);
+  useEffect(() => {
+    load();
+    if (version === firstVersion.current) return;
+    thumbIndexes.clear();
+    setThumbGen((g) => g + 1);
+  }, [version]);
+  // Nothing is evicted while a pane is fullscreen.
+  useEffect(() => {
+    const on = () => pageHeldRegistry().setFullscreen(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", on); return () => document.removeEventListener("fullscreenchange", on);
+  }, []);
   useEffect(() => { const on = () => setHash(location.hash.slice(1)); addEventListener("hashchange", on); return () => removeEventListener("hashchange", on); }, []);
   useEffect(() => {
     const on = (e: MessageEvent) => {
@@ -687,50 +883,94 @@ function Shell(): ReactElement {
   const decOf = (m: M): Decision | undefined => state.decisions[m.id];
   const statusOf = (m: M): Status => decOf(m)?.status ?? "open";
 
-  const listed = ALL.filter((m) => showClosed || statusOf(m) === "open");
+  const listed = all.filter((m) => showClosed || statusOf(m) === "open");
   const [hid] = hash.split("/");
-  // A reference to a closed mock opens its closed entry, never another mock.
-  const closedSel = q.trim() ? undefined : closedOf(hid);
-  const selected = closedSel ? undefined : ALL.find((m) => m.id === hid) ?? listed[0];
+  // A reference to a closed mock opens its closed entry, never another mock. A shown mock that disappears falls
+  // back to the first listed one; the address keeps its reference, so a moved mock is selected again.
+  const closedSel = q.trim() ? undefined : closed.find((c) => c.id === hid);
+  const selected = closedSel ? undefined : all.find((m) => m.id === hid) ?? listed[0];
+  const selectedRef = useRef(selected?.id);
+  selectedRef.current = selected?.id;
+  // Default pin (design D4): no reference in the address -> record the shown mock's, without a history entry and
+  // without navigating, so a newer mock never switches the view.
+  const pinned = useRef<string | null>(null);
   useEffect(() => {
-    // deepest existing part wins: ring > side > frame; rings inside phone iframes via handshake
-    const parts = hash.split("/");
-    const t = setTimeout(async () => {
-      for (let k = parts.length; k > 1; k--) {
-        const el = document.getElementById(refId(parts.slice(0, k).join("/")));
-        if (!el) continue;
-        if (k < parts.length && parts.length === 4 && el.querySelector(".mk-iso-ph, iframe.mk-iso")) {
-          el.scrollIntoView({ block: "center" }); // mounts a lazy pane
-          await new Promise((r) => setTimeout(r, 100));
-          const frame = el.querySelector<HTMLIFrameElement>("iframe.mk-iso");
-          if (frame && (await findInFrame(frame, parts.join("/")))) return;
-        }
-        el.scrollIntoView({ block: "center" });
-        el.classList.remove("mk-hit"); void el.offsetWidth; el.classList.add("mk-hit");
-        return;
-      }
-      if (parts.length === 1) scrollTo(0, 0);
-    }, 50);
-    return () => clearTimeout(t);
-  }, [hash, thumbs]);
+    const pin = pinHash(hash, selected?.id, isOpaque());
+    if (!pin) return;
+    history.replaceState(history.state, "", pin);
+    pinned.current = pin.slice(1);
+    setHash(pin.slice(1));
+  }, [hash, selected?.id]);
+  // Save the place on leave / before a forced reload (shell only, per tab).
+  useEffect(() => {
+    if (isOpaque()) return;
+    const save = () => {
+      const mock = selectedRef.current;
+      if (mock) writeStore("session", PLACE_KEY, JSON.stringify({ href: location.href, mock, y: scrollY, at: Date.now() }));
+    };
+    addEventListener("pagehide", save);
+    import.meta.hot?.on("vite:beforeFullReload", save);
+    return () => removeEventListener("pagehide", save);
+  }, []);
+  // Restore once the shown section rendered; the reference navigation is skipped for that load.
+  useEffect(() => {
+    if (!restoreTo) return;
+    history.scrollRestoration = "manual";
+    writeStore("session", PLACE_KEY, "");
+    const ac = new AbortController();
+    const offMove = onReviewerMove(() => ac.abort());
+    let ro: ResizeObserver | null = null;
+    void waitForEl(() => sectionOf(restoreTo.mock), SECTION_WAIT_MS, ac.signal).then((sec) => {
+      if (!sec) return offMove();
+      // Until reached: re-apply while the page still grows to the saved position (late panes), bounded to 3 s.
+      const end = () => { ro?.disconnect(); ro = null; offMove(); };
+      const apply = () => {
+        if (ac.signal.aborted) return end();
+        scrollTo(0, restoreTo.y);
+        if (Math.abs(scrollY - restoreTo.y) <= 1) end();
+      };
+      ro = new ResizeObserver(apply);
+      ro.observe(document.body);
+      apply();
+      setTimeout(end, 3000);
+    });
+    return () => { ac.abort(); ro?.disconnect(); offMove(); };
+  }, [restoreTo]);
+  // Reference navigation (design D5): on a real navigation only (deps [hash]), ended by the reviewer moving the page.
+  const skipNav = useRef(!!restoreTo);
+  useEffect(() => {
+    if (skipNav.current) { skipNav.current = false; return; }
+    if (pinned.current === hash) { pinned.current = null; return; }
+    const ac = new AbortController();
+    const offMove = onReviewerMove(() => ac.abort());
+    void navigate(hash, ac.signal).finally(offMove);
+    return () => { ac.abort(); offMove(); };
+  }, [hash]);
 
   const hits = useMemo(() => (q.trim() ? listed.map((m) => ({ m, locate: !!m.locate && matches(locateText(m), q), frames: m.frames.map((f, i) => ({ f, i })).filter(({ f }) => matches(frameText(m, f), q)) })).filter((h) => h.frames.length || h.locate) : []), [q, listed]);
   const wanted = q.trim() ? hits : selected ? [{ m: selected, locate: true, frames: selected.frames.map((f, i) => ({ f, i })) }] : [];
   // A mock section renders only once its thumbnail index is here (first paint has final heights); a mock without
-  // scripted panes needs none.
+  // scripted panes needs none. A section that painted once stays (latched): an update never unmounts it.
+  const requested = useRef(new Map<string, number>());
   useEffect(() => {
-    for (const { m } of wanted) if (thumbSpecs(m).length && !thumbs[m.id]) void loadThumbIndex(m).then((ix) => setThumbs((t) => (t[m.id] ? t : { ...t, [m.id]: ix })));
+    for (const { m } of wanted) {
+      if (!thumbSpecs(m).length || requested.current.get(m.id) === thumbGen) continue;
+      requested.current.set(m.id, thumbGen);
+      void loadThumbIndex(m).then((ix) => setThumbs((t) => ({ ...t, [m.id]: ix })));
+    }
   });
-  const shown = wanted.filter(({ m }) => !thumbSpecs(m).length || thumbs[m.id]);
+  const painted = useRef(new Set<string>());
+  const shown = wanted.filter(({ m }) => !thumbSpecs(m).length || thumbs[m.id] || painted.current.has(m.id));
+  for (const { m } of shown) painted.current.add(m.id);
   /** A scripted pane without a current thumbnail (for the shown theme) keeps its plain overlay: say so. */
   const thumbProblems = shown.flatMap(({ m }) => thumbSpecs(m).filter(([spec]) => !thumbs[m.id]?.[spec]?.[concrete]).map(([spec]) => `NO THUMBNAIL ${spec}`));
   const categories = [...new Set(listed.map((m) => m.category))];
-  const problems = [...ERRORS, ...STEP_PROBLEMS, ...FW_PROBLEMS, ...LOCATE_PROBLEM_LINES, ...thumbProblems, ...state.warnings];
-  const locMarks = (m: M) => LOCATE_PROBLEMS.get(m.id)!.map((p) => <span key={p} className="mk-loc-bad">{p}</span>);
+  const problems = [...mockProblems, ...thumbProblems, ...state.warnings];
+  const locMarks = (m: M) => (locProblems.get(m.id) ?? []).map((p) => <span key={p} className="mk-loc-bad">{p}</span>);
   const reducedMotion = useReducedMotion();
 
   return (
-    <div className="mk-site">
+    <div className="mk-site" data-mk-mocks={version}>
       <aside className="mk-side">
         <div className="mk-brand">{MOCK_CONFIG.title}</div>
         <input id="mk-q" className="mk-q" type="search" placeholder="Search... (/)" aria-label="Search mocks" value={q}
@@ -746,10 +986,10 @@ function Shell(): ReactElement {
             ))}
           </div>
         ))}
-        {showClosed && CLOSED.length ? (
+        {showClosed && closed.length ? (
           <div>
             <div className="mk-sec">Closed</div>
-            {CLOSED.map((c) => (
+            {closed.map((c) => (
               <a key={c.id} href={`#${c.id}`} className={`mk-item mk-closed-row${c.id === closedSel?.id ? " on" : ""}`} data-mk-closed-row={c.id} onClick={() => setQ("")}>
                 <span className="mk-it">{c.id}</span>
                 <span className="mk-im"><span className={`mk-pill mk-${c.status}`}><span className="d" />{c.status}</span>{c.note ? ` ${c.note}` : ""}</span>
@@ -772,14 +1012,15 @@ function Shell(): ReactElement {
         </div>
         {isOpaque() ? (
           <p role="status" className="mk-opaque" data-testid="mk-opaque-note">
-            Storage unavailable in this preview: pane-height memory, find-in-frame and highlight sync between tabs are off. Highlights still toggles for this page.
+            Storage unavailable in this preview: pane-height memory, find-in-frame, highlight sync between tabs and scroll restore after reload are off. Highlights still toggles for this page.
           </p>
         ) : null}
-        {ALL.length === 0 && CLOSED.length === 0 ? (
+        {all.length === 0 && closed.length === 0 ? (
           <div className="mk-empty mk-none"><b>No mocks yet</b><p>Create <code>mockups/&lt;yyyy-mm-dd-slug&gt;/mock.tsx</code> (or <code>openspec/changes/&lt;change&gt;/mockups/&lt;id&gt;/mock.tsx</code>).</p></div>
         ) : closedSel ? <ClosedEntry c={closedSel} /> : shown.length === 0 ? <p className="mk-empty">{q.trim() ? "No match." : "Nothing open. All mocks are decided."}</p> : null}
         {shown.map(({ m, locate, frames }) => (
-          <section key={m.id} className="mk-change" data-mk-locate-checked={m.id} data-mk-locate-problems={LOCATE_PROBLEMS.get(m.id)!.join(",")}
+          <Part key={m.id} refText={m.id} label="Mock">
+          <section className="mk-change" data-mk-locate-checked={m.id} data-mk-locate-problems={(locProblems.get(m.id) ?? []).join(",")}
             data-mk-iso-panes={isoPanes(m).join(" ")} data-mk-thumbs={JSON.stringify(thumbSpecs(m))} data-mk-themes={JSON.stringify(THEMES.filter((t) => !t.system).map((t) => t.id))}
             data-mk-panes={[...locateKinds(m).map((k) => `${m.id}/${k}/proposed`), ...m.frames.flatMap((f, i) => (["current", "proposed"] as const).filter((sd) => drives(f, sd)).map((sd) => `${m.id}/${i + 1}/${sd}`))].join(" ")}>
             <header className={`mk-ch mk-st-${statusOf(m)}`}>
@@ -798,11 +1039,12 @@ function Shell(): ReactElement {
               </section>
             ) : null}
             {frameworkProblem(m.framework) ? <div className="mk-error">{frameworkProblem(m.framework)}</div> : <ThumbCtx.Provider value={{ index: thumbs[m.id] ?? {}, theme: concrete }}>
-              {locate && m.locate ? <LocateView m={m} /> : null}
-              {!q.trim() ? <Overview m={m} /> : null}
-              {frames.map(({ f, i }) => <FrameView key={i} m={m} f={f} i={i} reducedMotion={reducedMotion} />)}
+              {locate && m.locate ? <Part refText={`${m.id}/locate`} label="Locate"><LocateView m={m} /></Part> : null}
+              {!q.trim() ? <Part refText={m.id} label="Overview"><Overview m={m} /></Part> : null}
+              {frames.map(({ f, i }) => <Part key={i} refText={`${m.id}/${i + 1}`} label={`Frame ${i + 1}`}><FrameView m={m} f={f} i={i} reducedMotion={reducedMotion} /></Part>)}
             </ThumbCtx.Provider>}
           </section>
+          </Part>
         ))}
       </main>
     </div>

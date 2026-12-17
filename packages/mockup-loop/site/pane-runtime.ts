@@ -13,7 +13,7 @@
 import { clockStart, createClock, installClock } from "./clock.ts";
 import { type Fixtures, installFixtures } from "./fixtures.ts";
 import { originOk, postTarget } from "./frame-env.ts";
-import { createOverlay, type Overlay, type RunResult, runSteps, type ScriptStep } from "./script.ts";
+import { createOverlay, type Overlay, type RunResult, runSteps, type ScriptStep, wakeSpot } from "./script.ts";
 import { createStepGate, Rewind, type StepGate } from "./step-gate.ts";
 
 const HOLD_MS = 1800;
@@ -120,19 +120,35 @@ function stageHeight(doc: Document): number {
   return h;
 }
 
+/** Shell visibility of an embedded pane (`mkHidden`): held while hidden. */
+export interface Visibility {
+  readonly hidden: boolean;
+  /** Resolves once visible (at once when visible). */
+  whenVisible(): Promise<void>;
+  /** Called on every change; returns an unsubscribe. */
+  on(fn: (hidden: boolean) => void): () => void;
+}
+
 /**
  * One silent fast loop measuring the tallest height (after mount and after each step,
- * settled), bounded by a total budget; a failing step ends it. See change:
- * mock-player-step-controls (design D4).
+ * settled), bounded by a total budget; a failing step ends it. While the pane is held (`vis`
+ * hidden) no further step starts and the budget stands still: it counts visible time only.
+ * See change: mock-player-step-controls (design D4), fix-mock-site-stability (D2).
  */
-async function measureStage(doc: Document, script: ScriptStep[]): Promise<number> {
+async function measureStage(doc: Document, script: ScriptStep[], vis?: Visibility): Promise<number> {
   let max = 0;
   const sample = () => { const h = stageHeight(doc); max = Math.max(max, h); return h; };
   const ro = new ResizeObserver(() => sample());
   ro.observe(doc.body);
   const ac = new AbortController();
-  // The budget runs from the pane document's start (≈ iframe mount), not from this call.
-  const timer = setTimeout(() => ac.abort(), Math.max(0, MEASURE_BUDGET_MS - performance.now()));
+  // The budget runs from the pane document's start (≈ iframe mount), not from this call, and only while visible.
+  let left = Math.max(0, MEASURE_BUDGET_MS - performance.now());
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let since = 0;
+  const run = () => { since = performance.now(); timer = setTimeout(() => ac.abort(), left); };
+  const halt = () => { clearTimeout(timer); timer = undefined; left = Math.max(0, left - (performance.now() - since)); };
+  if (!vis?.hidden) run();
+  const off = vis?.on((h) => (h ? halt() : run()));
   const settle = async () => {
     const end = Date.now() + SETTLE_CAP_MS;
     let last = sample();
@@ -144,10 +160,11 @@ async function measureStage(doc: Document, script: ScriptStep[]): Promise<number
     }
   };
   try {
-    const r = await runSteps(doc, script, { fast: true, overlay: null, signal: ac.signal, paused: () => settle() });
+    const r = await runSteps(doc, script, { fast: true, overlay: null, signal: ac.signal, paused: async () => { await settle(); await vis?.whenVisible(); } });
     if (r.ok) await settle();
   } finally {
     clearTimeout(timer);
+    off?.();
     ro.disconnect();
   }
   return max || stageHeight(doc);
@@ -214,11 +231,29 @@ export async function startPane(o: PaneRuntimeOptions): Promise<void> {
     onHeld: (k) => overlay.caption(k === 0 ? `0/${N} start` : `${k}/${N} ${script[k - 1].say}`),
     onChange: (state) => post({ mkGate: o.spec, state }),
   });
+  // Held by the shell (off screen, tab hidden): the gate holds at the next step boundary, pane time stands still,
+  // the spotlight stops tracking (`data-mk-held`). See change: fix-mock-site-stability (design D2).
+  let hidden = false;
+  const visSubs = new Set<(h: boolean) => void>();
+  const vis: Visibility = {
+    get hidden() { return hidden; },
+    whenVisible: () => (hidden ? new Promise<void>((r) => { const off = vis.on((h) => { if (!h) { off(); r(); } }); }) : Promise.resolve()),
+    on: (fn) => { visSubs.add(fn); return () => { visSubs.delete(fn); }; },
+  };
+  const setHidden = (h: boolean) => {
+    if (h === hidden) return;
+    hidden = h;
+    gate.setHidden(h);
+    if (h) clock?.pause(); else clock?.resume();
+    document.documentElement.toggleAttribute("data-mk-held", h);
+    if (!h) wakeSpot(document);
+    for (const fn of [...visSubs]) fn(h);
+  };
   addEventListener("message", (e) => {
     if (e.source !== parent || !originOk(e)) return;
     const d = e.data;
     if (typeof d?.mkPause === "boolean") gate.setPaused(d.mkPause);
-    else if (typeof d?.mkHidden === "boolean") gate.setHidden(d.mkHidden);
+    else if (typeof d?.mkHidden === "boolean") setHidden(d.mkHidden);
     else if (d?.mkStep === 1 || d?.mkStep === -1) gate.step(d.mkStep);
     else if (Number.isInteger(d?.mkSeek?.to)) gate.seek(d.mkSeek.to, !!d.mkSeek.play);
   });
@@ -233,7 +268,7 @@ export async function startPane(o: PaneRuntimeOptions): Promise<void> {
   if (embedded && !checking && stageGiven) post({ mkStage: o.spec, h: Math.ceil(givenH) });
   if (measure) {
     document.body.dataset.mkMeasuring = "1";
-    const h = await measureStage(document, script);
+    const h = await measureStage(document, script, vis);
     post({ mkStage: o.spec, h });
     delete document.body.dataset.mkMeasuring;
   }
