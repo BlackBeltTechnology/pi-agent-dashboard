@@ -369,6 +369,39 @@ export const REGISTRY: FeatureNode[] = [
     ],
   },
   {
+    // `composer-dock-surfacing` joins `specs` once it exists under openspec/specs/ (after archive).
+    // See change: move-canvas-server-chip-to-dock-lane (task 6.1).
+    id: "session-context", title: "Session context", category: "chat",
+    specs: ["composer-dock"],
+    blurb: "See what a session is doing above the message box, and open its preview server.",
+    shots: [
+      {
+        name: "session-context-preview", kind: "view", route: "/", ready: { testid: "folder-spawn-session-btn" }, viewports: ["desktop"],
+        walk: {
+          steps: [
+            START_SESSION_STEP,
+            {
+              caption: "Ask the agent to start a dev server",
+              target: { testid: "composer-input-row" },
+              do: [{ fill: COMPOSER_TEXT, text: "Start the dev server [[faux:canvas-declare-server]]" }, { settle: 300 }],
+            },
+            {
+              caption: "Press Send: the server appears in the Preview lane with Open",
+              target: { testid: "send-button" },
+              do: [{ click: { testid: "send-button" } }, { waitFor: { testid: "composer-dock-lane-preview" } }, { settle: 1200 }],
+            },
+            {
+              caption: "Fold the session context: the new server pops up above the folded line",
+              target: { testid: "composer-dock-hide" },
+              do: [{ click: { testid: "composer-dock-hide" } }, { waitFor: { testid: "composer-dock-surface" } }, { settle: 800 }],
+            },
+          ],
+          outcome: "Click Open to check the server and see a restricted preview.",
+        },
+      },
+    ],
+  },
+  {
     id: "model-context", title: "Model & context", category: "chat",
     specs: ["model-selector", "context-usage-bar", "token-stats-bar"],
     blurb: "Choose the AI model and see how much of its memory a session uses.", shots: [],

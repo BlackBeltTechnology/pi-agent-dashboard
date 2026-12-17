@@ -280,8 +280,10 @@ export const LIVENESS_ALLOW = [
  * Opt-in measurement gates (D8, O5): an assertion under a `runIf`/`skipIf` that
  * reads one of these environment variables in one of four exact forms is exempt
  * (a measurement run, not a blocking one). No other variable is a gate.
+ * `DECK3D_GPU_MEASURE`: the deck3d build budget is a GPU-host bound the GPU-less
+ * nightly runner cannot measure. See change: calibrate-nightly-budgets-to-runner.
  */
-export const MEASUREMENT_GATES = ["KB_MEASURE"];
+export const MEASUREMENT_GATES = ["KB_MEASURE", "DECK3D_GPU_MEASURE"];
 
 /**
  * The gate (a name in `MEASUREMENT_GATES`) a `runIf` / `skipIf` call's condition

@@ -32,3 +32,9 @@ vi.mock("../components/session/lazy-session-menu.js", async () => ({
   LazySessionCardDialogs: (await import("../components/session/SessionCardDialogs.js")).SessionCardDialogs,
   prefetchSessionActionsPanel: () => undefined,
 }));
+
+// The collapsed dock's code-split surfaced rows (`lazy-dock-surfaced-rows.ts`).
+// See change: move-canvas-server-chip-to-dock-lane.
+vi.mock("../components/chat/lazy-dock-surfaced-rows.js", async () => ({
+  LazyDockSurfacedRows: (await import("../components/chat/DockSurfacedRows.js")).DockSurfacedRows,
+}));

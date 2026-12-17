@@ -5,3 +5,6 @@ Pure client helpers for installed-packages UI. Exports `computeDestIdentity(sour
 ## addons-hub-declutter
 
 Adds `visibleInstalledRows`, `isLocalSourceRow` (classifySource local|git), `InstalledFilter`/`EMPTY_INSTALLED_FILTER`/`isInstalledFilterActive`/`filterInstalledRows` (text AND chips), `ADDONS_NPM_SEARCH_EVENT`. See change: addons-hub-declutter.
+
+
+- `isInstalledOnSurface(entry, rows)`: Browse 'installed on this surface' predicate (npm name or `packageName` match, `computeDestIdentity`, server global scope; never `sourcesMatch`). See change: addons-browse-hide-installed.

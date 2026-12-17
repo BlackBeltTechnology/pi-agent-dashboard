@@ -38,7 +38,7 @@ vi.mock("../packages/PackageBrowser.js", async (importActual) => {
 			realBrowser ? (
 				<actual.PackageBrowser {...p} />
 			) : (
-				<div data-testid="browser-stub" data-hide-installed={String(p.hideGlobalInstalledRecommended)}>
+				<div data-testid="browser-stub">
 					<button type="button" onClick={() => p.onConfirmInstall?.("npm:r1")}>
 						install-r1
 					</button>
@@ -491,7 +491,6 @@ describe("folder Add-ons page — Discover", () => {
 		expect(offHere.textContent).toContain("Web Access");
 		expect(offHere.textContent).toContain("installed globally, off here");
 		expect(offHere.textContent).not.toContain("Inherited rec");
-		expect(screen.getByTestId("browser-stub").getAttribute("data-hide-installed")).toBe("true");
 
 		// R1: install dialog defaults to folder scope
 		fireEvent.click(screen.getByText("install-r1"));

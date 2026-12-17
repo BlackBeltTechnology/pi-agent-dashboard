@@ -27,6 +27,9 @@
  *   text lives in leaves outside it.
  * - Nothing renders for `readOnly` (archived) views, or when no lane and no
  *   YOLO footer has content (the always-mounted claim summary mounts add no DOM).
+ * - Surfaced rows (live, collapsed, not peeked, visible pane): `DockSurfacedRows` above the bar, in
+ *   flow; no peek arms while they show; the live region announces each surface's title once.
+ *   See change: move-canvas-server-chip-to-dock-lane (D1, D8, D9).
  * - Collapse (live docks with a visible lane): a Hide handle on the top edge folds the lane
  *   region (kept mounted, `hidden`) into a one-line summary bar of each lane's `summaryText`.
  *   Resting on the bar (fine hover) peeks the region as an absolute overlay growing upward
@@ -38,18 +41,21 @@
  */
 
 import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
-import { mdiChevronDown } from "@mdi/js";
+import { mdiChevronDown, mdiServerNetwork } from "@mdi/js";
 import { Icon } from "@mdi/react";
-import { Fragment, type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { type ComponentProps, Fragment, type ReactNode, Suspense, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { YoloStatusStore } from "../../lib/access-grants/yolo-status.js";
 import { t } from "../../lib/i18n/i18n.js";
 import { CHAT_PANE_ROW_TABLE, COLLAPSED_BAR_PX } from "../../lib/layout/chat-pane-row-class.js";
+import { type DockSurfaceStore, dockSurfaces } from "../../lib/util/dock-surfaces.js";
 import { useYoloLiveForCwd, YoloDockFooter } from "../access-grant/YoloIndicators.js";
 import { type DockLane, type DockLaneKey, type MaybeDockLane, orderLanes } from "./composer-dock-model.js";
 import { DockPeekContext } from "./dock-peek-context.js";
+import { LazyDockSurfacedRows } from "./lazy-dock-surfaced-rows.js";
 import { type ProcessesLaneInput, useProcessesLane } from "./ProcessesLane.js";
 import { useDockCollapse } from "./useDockCollapse.js";
 import { useDockCompactMode } from "./useDockCompactMode.js";
+import { useRenderableSurfaces, useSurfaceRowState } from "./useDockSurfaceRows.js";
 
 export interface ComposerDockProps {
   /** Bound session; `undefined` on the folder home (YOLO footer only). */
@@ -75,6 +81,10 @@ export interface ComposerDockProps {
    * and it never writes the state.
    */
   live?: boolean;
+  /** The chat pane is visible (not hidden by the editor's `full` mode). Default `true`. */
+  paneVisible?: boolean;
+  /** Test seam for the surface store (default: the app-wide `dockSurfaces`). */
+  surfaceStore?: DockSurfaceStore;
 }
 
 /**
@@ -313,11 +323,18 @@ function CompactDock({
   );
 }
 
+const BarSeparator = () => (
+  <span aria-hidden="true" className="px-1.5 text-[var(--text-secondary)]">
+    {"\u00b7"}
+  </span>
+);
+
 /** `Session context: a, b, c` bar + (while peeked) Pin. The bar is one button; Pin is its sibling. */
 function SummaryBar({
   lanes,
   regionId,
   peeking,
+  topBorder,
   readOnly,
   barRef,
   pinRef,
@@ -327,6 +344,8 @@ function SummaryBar({
   lanes: readonly DockLane[];
   regionId: string;
   peeking: boolean;
+  /** Surfaced rows sit above the bar. */
+  topBorder: boolean;
   /** Non-live dock: shows the bar but cannot expand it. */
   readOnly: boolean;
   barRef: { current: HTMLButtonElement | null };
@@ -334,12 +353,14 @@ function SummaryBar({
   onActivate: () => void;
   onPin: () => void;
 }) {
-  const summary = lanes.map((l) => l.summaryText).join(", ");
+  const rest = lanes.filter((l) => l.key !== "preview");
+  const preview = lanes.find((l) => l.key === "preview");
+  const summary = [...rest, ...(preview ? [preview] : [])].map((l) => l.summaryText).join(", ");
   return (
     <div
       data-testid="composer-dock-bar-row"
       style={{ height: COLLAPSED_BAR_PX }}
-      className={`flex flex-none items-stretch ${peeking ? "border-t border-[var(--border-subtle)]" : ""}`}
+      className={`flex flex-none items-stretch ${peeking || topBorder ? "border-t border-[var(--border-subtle)]" : ""}`}
     >
       <button
         ref={barRef}
@@ -352,14 +373,10 @@ function SummaryBar({
         onClick={onActivate}
         className={`focus-ring flex min-w-0 flex-1 items-center px-3 text-left text-xs text-[var(--text-primary)] ${peeking ? "" : "hover:bg-[var(--bg-hover)]"} focus-visible:outline-none focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)]`}
       >
-        <span className="min-w-0 flex-1 truncate whitespace-nowrap">
-          {lanes.map((lane, i) => (
+        <span className="min-w-0 truncate whitespace-nowrap">
+          {rest.map((lane, i) => (
             <Fragment key={lane.key}>
-              {i > 0 && (
-                <span aria-hidden="true" className="px-1.5 text-[var(--text-secondary)]">
-                  {"\u00b7"}
-                </span>
-              )}
+              {i > 0 && <BarSeparator />}
               {lane.key === "processes" && (
                 <span
                   aria-hidden="true"
@@ -373,6 +390,17 @@ function SummaryBar({
             </Fragment>
           ))}
         </span>
+        {/* Preview segment pinned at the bar's end: never shrinks, the others truncate before it.
+            See change: move-canvas-server-chip-to-dock-lane (D4). */}
+        {preview && (
+          <span data-testid="composer-dock-bar-pinned" className="flex-none whitespace-nowrap">
+            {rest.length > 0 && <BarSeparator />}
+            <Icon path={mdiServerNetwork} size={0.5} aria-hidden="true" className="mr-1 inline-block align-[-2px] text-[var(--accent-blue-text)]" />
+            <span data-dock-bar-segment="preview" className="tabular-nums">
+              {preview.summaryText}
+            </span>
+          </span>
+        )}
       </button>
       {peeking && (
         <button
@@ -390,6 +418,16 @@ function SummaryBar({
   );
 }
 
+/** The lazy surfaced rows above the collapsed bar (nothing while not shown). */
+function SurfacedRowsSlot({ shown, ...props }: { shown: boolean } & ComponentProps<typeof LazyDockSurfacedRows>) {
+  if (!shown) return null;
+  return (
+    <Suspense fallback={null}>
+      <LazyDockSurfacedRows {...props} />
+    </Suspense>
+  );
+}
+
 function ComposerDockInner({
   session,
   cwd,
@@ -400,6 +438,8 @@ function ComposerDockInner({
   lanes: extraLanes,
   yoloStore,
   live = true,
+  paneVisible = true,
+  surfaceStore = dockSurfaces,
 }: Omit<ComposerDockProps, "readOnly">) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const regionRef = useRef<HTMLDivElement | null>(null);
@@ -431,13 +471,17 @@ function ComposerDockInner({
   const lanes = orderLanes([processesLane, ...(extraLanes ?? [])]);
   const yoloLive = useYoloLiveForCwd(cwd, yoloStore);
   const hasVisibleLane = lanes.some((l) => !emptyLanes.has(l.key));
-  const { collapsed, peeking, expand, hide, endPeek, onRootKeyDown } = useDockCollapse({
+  const store = surfaceStore;
+  const { surfaces, eligible } = useRenderableSurfaces({ sessionId, store, lanes, emptyLanes, live, paneVisible });
+  const { collapsed, peeking, surfacedRowsShown, expand, hide, endPeek, onRootKeyDown } = useDockCollapse({
     sessionId,
     live,
     hasVisibleLane,
     columnEl,
     els: { root: rootRef, region: regionRef, bar: barRef, pin: pinRef, hide: hideRef },
+    hasSurfaces: eligible,
   });
+  const surfaceRows = useSurfaceRowState({ sessionId, store, surfaces, collapsed, rowsShown: surfacedRowsShown });
   const dockPeekApi = useRef({ endPeek }).current;
 
   // A lane that left (its content is gone) is no longer "open": a later arrival
@@ -480,8 +524,10 @@ function ComposerDockInner({
 
   if (lanes.length === 0 && !yoloLive) return <>{mounts}</>;
 
-  const announce = lanes
-    .map((l) => l.announce)
+  const announce = [
+    ...lanes.map((l) => l.announce),
+    surfaceRows.announceText,
+  ]
     .filter((a): a is string => !!a)
     .join(". ");
   // Chat-pane row classification (App picks the static table entry by state): the
@@ -579,11 +625,22 @@ function ComposerDockInner({
             </DockPeekContext.Provider>
           </div>
         )}
+        <SurfacedRowsSlot
+          shown={surfacedRowsShown}
+          surfaces={surfaces}
+          lanes={lanes}
+          store={store}
+          sessionId={sessionId}
+          revealAll={surfaceRows.revealAll}
+          onRevealAll={surfaceRows.revealAllNow}
+          barRef={barRef}
+        />
         {collapsed && (
           <SummaryBar
             lanes={visibleLanes}
             regionId={regionId}
             peeking={peeking}
+            topBorder={surfacedRowsShown}
             readOnly={!live}
             barRef={barRef}
             pinRef={pinRef}

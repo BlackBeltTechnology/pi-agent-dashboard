@@ -12,7 +12,7 @@ Nothing in the dashboard reads `tickets/` today. This change adds a **read-only*
 - **Surface:** a `sidebar-folder-section` entry ("Tickets", open count once the board was opened) and a full-page `shell-overlay-route` `/folder/:encodedCwd/tickets/*?` mounted in `<EmbeddedApp>` (board-style top bar), with deep links `/tickets/<KEY>`.
   - Columns = `config.yaml` active workflow states in configured order (`retired: true` states get no column; a ticket still in one is listed as a read error; `formerly` names show as current) (template: `backlog`, `todo`, `in-progress`, `in-review`, `done`, `not-planned`, `duplicate`, headed Backlog … Duplicate via `workflow.labels`; `not-planned`, `duplicate` and done tickets older than 14 days behind "Show closed").
   - Column headers use the optional `workflow.labels` map of `config.yaml` (accepted in `add-ticket-common-format`; Jira names for judo-ng). Without it headers show state keys.
-  - Colour by meaning: headers are status pills toned by the optional `workflow.tones` map (else the state's category), and priority badges are toned by rank in the configured `priorities` (four bands, highest first). No state or priority names in code (design D5, D6).
+  - Colour by meaning: headers are status pills toned by the repo-opt-in `workflow.tones` map (else the state's category), and priority badges are toned by rank in the configured `priorities` (four bands, highest first). No state or priority names in code (design D5, D6), except `duplicate`, the move target `tix` itself reserves for `--of`.
   - Cards sorted by `rank`, then `created`, then key; unranked last. Parent key, relation count, up to 3 module and 3 label chips; no project-named relation chips.
   - Off per folder: Directory Settings › Session cards "Tickets pill" (the row every plugin pill already gets) set to Hide removes the sidebar entry and the folder-menu item; a deep link says the board is off there and links back to the switch (design D7).
   - Filter bar (text, status, assignee, component, module, type, priority, label; status narrows the board to the chosen columns) with state in the URL query. No "Mine" shortcut in v1 (design D9).
@@ -35,7 +35,7 @@ Nothing in the dashboard reads `tickets/` today. This change adds a **read-only*
 - `session-card-section-visibility`: plugins can read, read-only, whether their own section (pill, badge, action bar) is visible in a folder, so the ticket board can say it is off (design D7).
 
 Cross-change request (the draft is unarchived and unimplemented):
-- `add-ticket-common-format`: optional `workflow.labels` map (state → text) in the config schema for Jira-named column headers (design D5) — already accepted in that change's spec; needs only its implementation. Also requested: an optional `workflow.tones` map (state → `success | info | warning | error | neutral`) in the config schema for toned column headers (design D5); until it lands, headers use category tones.
+- `add-ticket-common-format`: optional `workflow.labels` map (state → text) in the config schema for Jira-named column headers (design D5) — already accepted in that change's spec; needs only its implementation. No `workflow.tones` request: tones are a repo opt-in (a repo declares a closed `workflow.tones` object in its `tickets/.schema/config.json`); otherwise headers use category tones (design D5). A template-level `tones` is the sync companion's request to `add-ticket-common-format-two-way-sync`.
 - `ticket-handler-cli`: no `show@1` change requested; the detail panel renders the sections `tix show` returns, best-effort (design D2). Its design still describes a board "Mine" filter, which this change drops (D9).
 
 ## Discipline Skills
@@ -59,11 +59,11 @@ Before launch: clean `develop` (no conflict or staged foreign work), dashboard r
 
 ## Impact
 
-- New `packages/ticket-boardui-plugin/` (manifest, `src/client/**`, `src/server/**`, tests, `AGENTS.md`, README).
+- New `packages/ticket-boardui-plugin/` (manifest with `routeTiers`, `src/client/**`, its i18n catalog `src/i18n.ts` (zh-CN + hu), `src/server/**`, tests, `AGENTS.md`, README).
 - Release wiring: `.github/workflows/publish.yml` `PACKAGES` (enforced by `packages/shared/src/__tests__/publish-allowlist-complete.test.ts`), tarball hygiene.
 - Dependencies: `@blackbelt-technology/pi-dashboard-ticket-cycle` (format core, from `add-ticket-common-format`); its bundled `tix` CLI (`bin/tix.mjs`, from `ticket-handler-cli`) for the detail view; nothing needs to be on the server host's `PATH`. Blocked until both are implemented.
 - Release: first publish needs the npm trusted-publisher setup for the new package.
-- No change to core client or server source, kb, the openspec board or other plugins, except four `observe` rows in `packages/shared/src/route-tiers.ts` (design D11) and new read-only `--no-optional-locks` git recipes in `packages/shared/src/platform/git.ts` (design D8); `packages/server/package.json` and `packages/client/package.json` gain the plugin entries (task 2.2) and the core client bundle gains this plugin.
+- No change to core client or server source, kb, the openspec board or other plugins, except: the four routes' `observe` tiers live in the plugin manifest `routeTiers`, not in core `route-tiers.ts` (design D11); the read-only section-visibility hook in `packages/dashboard-plugin-runtime` plus the `packages/client` host seam that feeds it the card-section prefs (task 2.4, design D7); and new read-only `--no-optional-locks` git recipes in `packages/shared/src/platform/git.ts` (design D8); `packages/server/package.json` and `packages/client/package.json` gain the plugin entries (task 2.2) and the core client bundle gains this plugin.
 - Downstream: judo-ng `import-jira-tickets` task 7.2a (cutover readiness check) requires a dashboard release containing this plugin, installed on the team's dashboards.
 
 ## Open Questions

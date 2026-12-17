@@ -1761,8 +1761,15 @@ describe('opt-in measurement gate (D8, O5)', () => {
   };
   const GATE_FORMS = ['runIf(process.env.KB_MEASURE)', 'runIf(process.env.KB_MEASURE === "1")', 'skipIf(!process.env.KB_MEASURE)', 'skipIf(process.env.KB_MEASURE !== "1")'];
 
-  it('A-14: MEASUREMENT_GATES is exactly KB_MEASURE', () => {
-    expect(MEASUREMENT_GATES).toEqual(['KB_MEASURE']);
+  it('A-14: MEASUREMENT_GATES is exactly KB_MEASURE and DECK3D_GPU_MEASURE', () => {
+    expect(MEASUREMENT_GATES).toEqual(['KB_MEASURE', 'DECK3D_GPU_MEASURE']);
+  });
+
+  it('A-14: DECK3D_GPU_MEASURE exempts like KB_MEASURE (see change: calibrate-nightly-budgets-to-runner)', () => {
+    const res = analyze(gated('describe', 'runIf(process.env.DECK3D_GPU_MEASURE === "1")'));
+    expect(res.findings).toEqual([]);
+    expect(res.exempt).toHaveLength(1);
+    expect(res.exempt[0]).toMatchObject({ gate: 'DECK3D_GPU_MEASURE', line: 4 });
   });
 
   it('A-12: the four gate forms, dot or bracket access, either quote, on describe / it / test are exempt', () => {
@@ -1871,10 +1878,16 @@ describe('opt-in measurement gate (D8, O5)', () => {
       'packages/kb-plugin/src/server/__tests__/kb-search-perf.test.ts',
       'packages/kb-plugin/src/server/__tests__/reindex-measure.test.ts',
     ];
-    it('every EXEMPT line sits in one of the four KB_MEASURE files, none renamed *.budget.test.*; the four carry no finding', () => {
+    // The deck3d GPU build budget (change: calibrate-nightly-budgets-to-runner) is the one DECK3D_GPU_MEASURE file.
+    const DECK3D_GPU = 'packages/deck3d/src/render/__tests__/p1-build-budget.gpu.test.ts';
+    it('every EXEMPT line sits in one of the four KB_MEASURE files or the DECK3D_GPU_MEASURE file, none renamed *.budget.test.*; the four carry no finding', () => {
       const r = cli(['--list']);
       const exempt = r.stdout.split('\n').filter((l) => l.startsWith('EXEMPT'));
-      for (const l of exempt) expect(FOUR.some((f) => l.includes(`${f}:`)), l).toBe(true);
+      for (const l of exempt) {
+        if (l.includes(`${DECK3D_GPU}:`)) expect(l, l).toMatch(/\(gate DECK3D_GPU_MEASURE\)$/);
+        else expect(FOUR.some((f) => l.includes(`${f}:`)), l).toBe(true);
+      }
+      expect(exempt.filter((l) => l.includes(`${DECK3D_GPU}:`))).toHaveLength(2);
       for (const f of FOUR) {
         const src = readFileSync(join(REPO_ROOT, f), 'utf8');
         expect(existsSync(join(REPO_ROOT, f)), f).toBe(true);
@@ -1954,8 +1967,8 @@ describe('A-18: the flows-plugin kill deadlines nothing else tells apart are all
 });
 
 describe('A-23: the moved deck3d build budget keeps its 4_500 ms per-slide threshold; the spec is not re-tuned (task 13.3)', () => {
-  it('p1-build-budget.budget.test.ts holds MS_PER_SLIDE = 4_500 and no 20 s / 60 s re-tune; deck3d-render has no delta', () => {
-    const src = readFileSync(join(REPO_ROOT, 'packages/deck3d/src/render/__tests__/p1-build-budget.budget.test.ts'), 'utf8');
+  it('p1-build-budget.gpu.test.ts holds MS_PER_SLIDE = 4_500 and no 20 s / 60 s re-tune; deck3d-render has no delta', () => {
+    const src = readFileSync(join(REPO_ROOT, 'packages/deck3d/src/render/__tests__/p1-build-budget.gpu.test.ts'), 'utf8');
     expect(src).toMatch(/const MS_PER_SLIDE = 4_500;/);
     expect(src).not.toMatch(/toBeLessThanOrEqual\((20|60)[_,]?000\)/);
     expect(existsSync(join(REPO_ROOT, 'packages/deck3d/src/render/__tests__/p1-build-budget.test.ts'))).toBe(false);

@@ -44,6 +44,12 @@ export interface BoardResponse {
   workflow?: Workflow;
   /** PROPOSED: config.yaml `priorities` (ordered highest first), so the client can colour by rank. */
   priorities?: string[];
+  /** `formerly` name → current name per field, from active `config.yaml` entries; the filter bar maps former URL values with it. */
+  formerNames?: {
+    status: Record<string, string>;
+    type: Record<string, string>;
+    priority: Record<string, string>;
+  };
   cards: Card[];
   diagnostics: Diagnostic[];
   diagnosticsTotal: number;

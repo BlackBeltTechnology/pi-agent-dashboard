@@ -84,7 +84,7 @@ An installed-package row whose server response marks it `dashboardManaged` SHALL
 
 ### Requirement: A recommended extension SHALL appear once on the Add-ons page
 
-On the global Add-ons page, a recommended extension installed at global scope that is active in pi, or whose global entry is in the hub's all-empty filter form (turned off from the hub), SHALL render only as (part of) a feature row in the Installed tab and SHALL NOT render a row in the Browse tab's Recommended section. An entry on disk at global scope but not active for any other reason has no installed row, so it SHALL keep its Browse row (Activate state). The Recommended section SHALL list every recommended entry that has no Installed row, as compact rows (`package-browse` "Recommended SHALL be compact on Browse"); an entry installed only in a folder SHALL keep its row with its existing folder state, so it is never invisible on the page. When every recommended entry is installed globally, the section SHALL render a single line stating that all recommended add-ons are installed instead of an empty list.
+On the global Add-ons page, a recommended extension that has a global `packages` entry (active, filtered, or in the hub's all-empty filter form) SHALL render only as (part of) a feature row in the Installed tab and SHALL NOT render a row in the Browse tab, either in the Recommended section or in search results. The Recommended section SHALL list every recommended entry that has no Installed row, as compact rows (`package-browse` "Recommended SHALL be compact on Browse"); an entry installed only in a folder SHALL keep its row with its existing folder state, so it is never invisible on the page. When every recommended entry is installed globally, the section SHALL render a single line stating that all recommended add-ons are installed instead of an empty list.
 
 #### Scenario: Installed recommended entry is not repeated
 - **GIVEN** `pi-flows` is recommended and installed globally
@@ -111,7 +111,8 @@ On the global Add-ons page, a recommended extension installed at global scope th
 #### Scenario: Search still finds an installed recommended package
 - **GIVEN** `pi-flows` is recommended and installed globally
 - **WHEN** the user searches `flows` on the Browse tab
-- **THEN** the result list shows `pi-flows` with its Installed mark
+- **THEN** the result list SHALL NOT show `pi-flows` (installed packages are hidden from Browse, including search; see `package-browse` "Browse SHALL hide installed packages")
+- **AND** `pi-flows` SHALL remain findable through the Installed tab filter
 
 ### Requirement: The installed list SHALL be filterable
 

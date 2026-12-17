@@ -49,6 +49,32 @@ Read-only reactive access to a session's state.
 
 Read-only reactive access to the full session list.
 
+### `useDockSurface(): (input: DockSurfaceInput) => DockSurfaceEnd`
+
+Shows ONE row above the collapsed composer dock of the session named by `input.sessionId`
+(an explicit id from the session list — never inferred from the selected session). Returns the
+function that ends the row. Needs host API `^3.1.0` (`hostApi` in the manifest).
+
+- Input: `sessionId`, `key` (`[A-Za-z0-9:._-]{1,64}`, scoped to your plugin; the same key
+  replaces your row in place), `title`, optional `detail`, `icon` (MDI path data, e.g. from
+  `@mdi/js`), one `action: { label, onActivate }`, `onDismiss`, `ttlMs`.
+- Plain text only, capped at 80 / 120 / 24 chars (title / detail / action label) with `…`; an
+  invalid icon falls back to a generic icon; throwing callbacks are caught.
+- One row per plugin per session; a new key within 30 s of the last one is refused.
+- A user close calls `onDismiss` once and mutes your plugin for that session for 10 minutes.
+- `ttlMs` is clamped to 5 000–60 000, counts only visible time, and is ignored while the user's
+  "Auto-hide surfaced rows" setting is off.
+- Rows show only on a live, collapsed dock that already has content; a surface never creates a
+  dock. Without host support (tests) the call is a no-op.
+
+```tsx
+const surface = useDockSurface();
+useEffect(
+  () => surface({ sessionId, key: `run-${runId}`, title: "Review finished", action: { label: "View", onActivate: open } }),
+  [surface, sessionId, runId],
+);
+```
+
 ## Plugin router (`pluginRouter`)
 
 ```ts

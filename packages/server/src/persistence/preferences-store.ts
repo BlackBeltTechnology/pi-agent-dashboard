@@ -412,6 +412,11 @@ function backfillDisplayPrefs(
   if (typeof out.chatMotion !== "boolean") {
     out = { ...out, chatMotion: true };
   }
+  // Legacy prefs predating dock surfacing default auto-hide ON, matching the presets.
+  // See change: move-canvas-server-chip-to-dock-lane (D3).
+  if (typeof out.dockSurfaceAutoHide !== "boolean") {
+    out = { ...out, dockSurfaceAutoHide: true };
+  }
   // Custom event groups (add-custom-event-group-filters): migrate the removed
   // single `customEntryFallback` switch onto the `other` group (idempotent,
   // design D7), then seed every configured group so a gate is never
@@ -1215,6 +1220,8 @@ let dirty =
         // See change: add-fluid-chat-motion.
         chatMotion: true,
         customEventGroups: groupDefaults(),
+        // Default ON like chatMotion. See change: move-canvas-server-chip-to-dock-lane (D3).
+        dockSurfaceAutoHide: true,
       };
       const merged: DisplayPrefs = {
         tokenStatsBar: partial.tokenStatsBar ?? base.tokenStatsBar,
@@ -1241,6 +1248,7 @@ let dirty =
           { ...groupDefaults(), ...base.customEventGroups },
           partial.customEventGroups,
         ),
+        dockSurfaceAutoHide: partial.dockSurfaceAutoHide ?? base.dockSurfaceAutoHide,
       };
       displayPrefs = merged;
       scheduleSave();

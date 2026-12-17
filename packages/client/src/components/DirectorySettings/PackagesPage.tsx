@@ -205,7 +205,6 @@ export function PackagesPage({ cwd }: Props) {
 						onViewReadme={setReadmePkg}
 						onConfirmInstall={askInstall}
 						showInstalledSection={false}
-						hideGlobalInstalledRecommended
 					/>
 				</div>
 			)}

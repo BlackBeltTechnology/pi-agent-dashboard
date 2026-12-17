@@ -58,7 +58,11 @@ function mount(o: Opts = {}) {
 const posts = (f: ReturnType<typeof vi.fn>) => f.mock.calls.filter((c) => String(c[0]).includes("/api/kb/resolve-stale"));
 const summaries = (f: ReturnType<typeof vi.fn>) => f.mock.calls.filter((c) => String(c[0]).includes("/api/kb/stale-summary"));
 const start = (r: ReturnType<typeof mount>["r"]) => r.getByTestId("kb-resolve-start") as HTMLButtonElement;
-const readyFacts = (r: ReturnType<typeof mount>["r"]) => waitFor(() => expect(r.getByTestId("kb-resolve-parallel")).toBeTruthy());
+// Ready = the summary answered: the rows fact names the AGENTS.md files only then. The parallel fact
+// is no signal (it renders the default cap while loading), and Start is a no-op until ready — waiting
+// on it let a slow fetch drop the click (no POST) or read the default "8" (CI flakes F2/F3/E16).
+const readyFacts = (r: ReturnType<typeof mount>["r"]) =>
+  waitFor(() => expect(r.getByTestId("kb-resolve-facts").textContent).toContain("AGENTS.md files"));
 
 describe("effectiveLimit", () => {
   it("0 (unlimited) → 8; otherwise the smaller of 8 and the limit", () => {

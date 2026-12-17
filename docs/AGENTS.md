@@ -11,7 +11,7 @@ Files in this directory. One row per file. Topic docs + repo-root config (root c
 | `agent-teams-in-process.md` | Agent Teams in-process teammate mode guide: choosing mode + precedence (`TeamCreate` > template >… → see `agent-teams-in-process.md.AGENTS.md` |
 | `agent-teams.md` | Agent Teams templates, hooks, plan approval, `/agent-team`, config, routes. → see `agent-teams.md.AGENTS.md` |
 | `architecture-notes/worker-offload-roadmap.md` | Worker offload roadmap. Main-loop CPU + sync-fs work → worker_threads. → see `architecture-notes/worker-offload-roadmap.md.AGENTS.md` |
-| `architecture.md` | Full architecture reference (bridge + server + client, data flow, protocols; home frame + bridge protocol v1 (`.pi/home.json`, `/api/home/:dirId/*`, See change: add-welcome-tutorial); subagent dock background roster rows; bridge boundary strip + 64 MiB frame cap). → see `architecture.md.AGENTS.md` |
+| `architecture.md` | Full architecture reference (bridge + server + client, data flow, protocols; home frame + bridge protocol v1 (`.pi/home.json`, `/api/home/:dirId/*`, See change: add-welcome-tutorial); subagent dock background roster rows; bridge boundary strip + 64 MiB frame cap; dock surfaces `dock-surfaces` + Preview lane, D1/D2 persisted closes `pi-dashboard:dock-surface-dismissed:<sessionId>`). → see `architecture.md.AGENTS.md` |
 | `biome.json` | (root) Biome 2.5.1 config. formatter off. vcs defaultBranch develop. → see `biome.json.AGENTS.md` |
 | `blender-wasm.md` | Headless Blender via WASM. `packages/blender`, bin `pi-blender`, MCP `blender-wasm`. Node 24 JSPI. 5 tools. MEMFS sandbox. sha512 pin. See change: add-blender-wasm-mcp. |
 | `btw-side-thread.md` | `/btw` side thread guide. Commands (`/btw`, `:new`, `:clear`, `:inject`, `:summarize`), no tools, one-time… → see `btw-side-thread.md.AGENTS.md` |
@@ -83,7 +83,7 @@ Files in this directory. One row per file. Topic docs + repo-root config (root c
 | `vitest.workers.ts` | (root) Single source of truth for the vitest parallel worker target: exports `PARALLEL_MAX_WORKERS`, `resolveParallelMaxWorkers`, `BUDGET_TEST_EXCLUDE` → see `vitest.workers.ts.AGENTS.md` |
 | `settings-ux.md` | Settings shell + setup. Session cards drafts, folder switches, setup memory. See change: settings-fixes-r2 |
 | `provider-settings.md` | Providers env pane: detect, key-file, env PUT, masking, piReady. Package sign-in, native providers, author guide. See change: add-provider-env-config, settings-fixes-r2 |
-| `publishing-plugins.md` | Publish plugin package to npm. Lockstep versioning, OIDC Trusted Publisher, erasable plugin TS. → see `publishing-plugins.md.AGENTS.md` |
+| `publishing-plugins.md` | Publish plugin package to npm. Lockstep versioning, OIDC Trusted Publisher, erasable plugin TS. `useDockSurface()` section (hostApi `^3.1.0`). → see `publishing-plugins.md.AGENTS.md` |
 | `release-process.md` | Cut release how-to. Promote CHANGELOG `[Unreleased]` → versioned, bump + tag; CI publishes npm + Electron +… → see `release-process.md.AGENTS.md` |
 | `research/` | Research dossiers + explore-only spikes. Per-file rows → see `research/AGENTS.md` |
 | `runtime-plugin-clients.md` | Runtime-delivered plugin clients: import map, `/host/*` shims, trustedPlugins pin. → see `runtime-plugin-clients.md.AGENTS.md` |

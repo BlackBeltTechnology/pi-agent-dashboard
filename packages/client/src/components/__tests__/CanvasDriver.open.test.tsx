@@ -3,12 +3,15 @@
  * static tab, loopback URLs never auto-open, the chip/card tap probes then opens
  * a restricted preset at its declared path.
  * See change: improve-canvas-html-and-url-ux (test-plan #F1, #F4).
+ * The confirm chip is now the composer dock's Preview lane Open (same probe path).
+ * See change: move-canvas-server-chip-to-dock-lane (task 2.3).
  */
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type CanvasState, EMPTY_CANVAS_STATE } from "../../lib/canvas/canvas-gate.js";
 import { CanvasDriver } from "../canvas/CanvasDriver.js";
+import { usePreviewLane } from "../chat/PreviewLane.js";
 import { SplitWorkspaceProvider, useSplitWorkspace } from "../split/SplitWorkspaceContext.js";
 import { CanvasToolRenderer } from "../tool-renderers/CanvasToolRenderer.js";
 
@@ -33,6 +36,20 @@ function Harness({ initial }: { initial: CanvasState }) {
     <SplitWorkspaceProvider sessionId="sOpen" cwd="/proj" orientation="h">
       <Probe />
       <CanvasDriver state={state} />
+    </SplitWorkspaceProvider>
+  );
+}
+
+/** The Preview lane's Open + status (the retired confirm chip's probe path), under the real split workspace. */
+function PreviewLaneOpen({ chip }: { chip: NonNullable<CanvasState["chip"]> }) {
+  const lane = usePreviewLane({ chip, sessionId: "sOpen", live: true });
+  return <>{lane?.actions}</>;
+}
+function LaneHarness({ chip }: { chip: NonNullable<CanvasState["chip"]> }) {
+  return (
+    <SplitWorkspaceProvider sessionId="sOpen" cwd="/proj" orientation="h">
+      <Probe />
+      <PreviewLaneOpen chip={chip} />
     </SplitWorkspaceProvider>
   );
 }
@@ -89,15 +106,11 @@ describe("F1 — one opener, provenance per caller", () => {
     expect(tab("url:https://example.com/x")).toBeTruthy();
   });
 
-  it("the URL confirm chip tap probes, then opens the restricted preset AT ITS PATH", async () => {
+  it("the Preview lane Open probes, then opens the restricted preset AT ITS PATH", async () => {
     probe.mockResolvedValue("iframe");
-    render(
-      <Harness
-        initial={{ ...EMPTY_CANVAS_STATE, chip: { kind: "server", port: 5173, path: "/app", declarationId: "c2" } }}
-      />,
-    );
+    render(<LaneHarness chip={{ kind: "server", port: 5173, path: "/app", declarationId: "c2" }} />);
     expect(probe).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByTestId("canvas-server-chip"));
+    fireEvent.click(screen.getByTestId("composer-dock-preview-open"));
     await waitFor(() => expect(tab("live:http://127.0.0.1:5173/app")).toBeTruthy());
     expect(probe).toHaveBeenCalledWith(5173, "sOpen");
     // Consent to connecting only → agent provenance → restricted egress in the viewer.
@@ -105,23 +118,23 @@ describe("F1 — one opener, provenance per caller", () => {
     expect(api?.paneState.activeIndex).toBe(0); // a tap is foreground
   });
 
-  it("a bare server chip opens the root", async () => {
+  it("a bare server declaration opens the root", async () => {
     probe.mockResolvedValue("iframe");
-    render(<Harness initial={{ ...EMPTY_CANVAS_STATE, chip: { kind: "server", port: 4321 } }} />);
-    fireEvent.click(screen.getByTestId("canvas-server-chip"));
+    render(<LaneHarness chip={{ kind: "server", port: 4321 }} />);
+    fireEvent.click(screen.getByTestId("composer-dock-preview-open"));
     await waitFor(() => expect(tab("live:http://127.0.0.1:4321/")).toBeTruthy());
   });
 
   it("a refused probe shows 'server not running' and opens nothing", async () => {
     probe.mockResolvedValue("not-running");
-    render(<Harness initial={{ ...EMPTY_CANVAS_STATE, chip: { kind: "server", port: 4321 } }} />);
-    fireEvent.click(screen.getByTestId("canvas-server-chip"));
-    expect((await screen.findByTestId("canvas-server-chip-status")).textContent).toBe("Server not running");
+    render(<LaneHarness chip={{ kind: "server", port: 4321 }} />);
+    fireEvent.click(screen.getByTestId("composer-dock-preview-open"));
+    expect((await screen.findByTestId("composer-dock-preview-status")).textContent).toBe("Server not running");
     expect(tabs()).toHaveLength(0);
   });
 });
 
-describe("F4 — an active URL card click behaves like the confirm chip", () => {
+describe("F4 — an active URL card click behaves like the Preview lane Open", () => {
   const renderCard = () =>
     render(
       <SplitWorkspaceProvider sessionId="sCardOpen" cwd="/proj" orientation="h">

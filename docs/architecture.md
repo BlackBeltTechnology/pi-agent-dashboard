@@ -1280,6 +1280,29 @@ flowchart TB
 - Composer card: one toolbar row (`composer-settings-row`). `＋` = only fold host (absorbs Terminal; no `⋯` overflow). `Steer ▾` dropdown, folds into `＋` below 420 px (`@[26.25rem]`). Working status word via `workingStatusLabel` (`packages/client/src/lib/chat/working-status.ts`; `StatusBar.tsx` deleted). One merged `model · thinking` chip wrapping `ModelSelector`. Round send/stop button at toolbar end, token fills only. Fold thresholds `@[55rem]`/`@[40rem]`/`@[26.25rem]`.
 - Pane height budget (`packages/client/src/lib/layout/chat-pane-row-class.ts`, `CHAT_PANE_ROW_TABLE`): `composer-context-strip`, `status-bar`, `queue-panel` entries removed. Added `composer-dock` (shrinkable, weight `DOCK_WEIGHT` 1, floor = `YOLO_FOOTER_HEIGHT` 32 + `DOCK_LANE_HEADER_FLOOR` 41 = 73, bound 32) and `composer-dock:footer-only` (YOLO, no lanes; floor 33, bound 32). App picks key by state. `chat-pane-row-completeness.test.ts` asserts `floor > bound` per entry and every rendered row listed.
 - Test ids: surviving ids kept; removed `composer-context-strip`, `status-bar`, `composer-session-actions`, composer `overflow-button`/`overflow-menu`; new dock root `composer-dock`.
+
+#### Dock surfaces + Preview lane (change: move-canvas-server-chip-to-dock-lane)
+
+Declared dev server no longer floats above dock. Now Preview lane (`PreviewLane.tsx`, `usePreviewLane`). Lane order: Processes, Changes, OpenSpec, Preview, Queue, Btw, Context (`DOCK_LANE_ORDER`). Summary bar pins Preview segment last (`SummaryBar` in `ComposerDock.tsx`).
+
+- Files: `packages/client/src/lib/util/dock-surfaces.ts` (`createDockSurfaceStore`, singleton `dockSurfaces`, `useDockSurfaces`, `useSurfaceSettled`, `requestPluginDockSurface`), `DockSurfacedRows.tsx`, `useDockCollapse` (`hasSurfaces`).
+- **D1 — per-session surface store.** Identity = `source` + `key`. `source` = `host:<lane>` | `plugin:<id>`. One surface per source per session. `key` matches `[A-Za-z0-9:._-]{1,64}`. Requests name explicit `sessionId`. App injects known sessions (`setKnownSessions`). Unknown ids refused. Stored records for unknown ids swept.
+- **D2 — persisted closes.** One localStorage record per session: key `pi-dashboard:dock-surface-dismissed:<sessionId>`, value `{ settled: string[], mutedUntil: Record<pluginId, epochMs> }`. Throwing storage never throws (in-memory copy).
+  - Host Preview: close or successful Open settles declaration. `declarationId` = canvas tool call id, else `port:<n>`. Settled never resurfaces. Last 20 settled ids kept per session.
+  - Plugin close: mutes plugin 10 min for that session + calls `onDismiss` once. New key rate-limited 30 s per plugin per session.
+  - Records cleared only on explicit end or session gone.
+- TTL clamped 5 000–60 000 ms; counts only visible time (row rendered, unhovered, unfocused). Pref `dockSurfaceAutoHide` (default true) off ignores every TTL.
+- Rows render only on live, collapsed, not-peeked dock with summary bar in visible chat pane. Newest first, max 2 + "+N more". No hover peek while rows show.
+- Plugin API: `useDockSurface()` from `@blackbelt-technology/dashboard-plugin-runtime`; host API `3.1.0` (`PLUGIN_HOST_API_VERSION`). Runtime sanitizes (`packages/dashboard-plugin-runtime/src/dock-surface.ts`). See `publishing-plugins.md`.
+
+```mermaid
+flowchart LR
+  P["plugin useDockSurface()"] -->|sessionId, key| R["PluginContextProvider requestSurface"]
+  H["host Preview lane"] -->|source host:preview| S
+  R -->|source plugin:id| S["dockSurfaces store (per session)"]
+  S --> D["DockSurfacedRows (max 2 + N more)"]
+  S <-->|settled ids, mutedUntil| L["localStorage pi-dashboard:dock-surface-dismissed:&lt;sessionId&gt;"]
+```
 - No server, bridge protocol or persisted-data change. Rollback = revert client + shared slot decl + runtime + subagents plugin together; remove plugin claim before slot (validator rejects unknown slot id). See change: add-composer-dock.
 
 **Composer session-action strip (`ComposerSessionActions`, superseded by `ComposerDock`; `ToolbarGroup` primitive still used by lanes):** host groups (OpenSpec, Git, Status) + plugin `composer-context-group` contributions render through one primitive `ToolbarGroup({ label, variant: "actions"|"info", testId?, labelTestId?, contentAs?: "div"|"fieldset", contentProps?, className? })` (`packages/dashboard-plugin-runtime/src/slot-consumers.tsx`). Renders `<div data-group role="group" aria-labelledby>` + label `<span id>` (`useId`) + content element carrying `data-group-content`. `actions` variant: solid outline, `--bg-tertiary` fill, label segment on `--bg-surface`, hairlines between direct children, children ≥24 px targets. `info` variant: dashed outline, no fill (read-only readouts). Label test id = `labelTestId ?? (testId ? `${testId}-label` : undefined)` — never `undefined-label`. a11y contract change: every claimant becomes a named `role="group"` region; contributions drop own chip borders (quota plugin did). Host containers `composer-{openspec,git,status}-container`; legacy ids `composer-{openspec,git,status}-group-label`, `composer-git-group`, `composer-status-group` kept (Status content is `<fieldset disabled={working}>`). `packages/client/src/index.css`: `[data-group]:has(> [data-group-content]:empty) { display:none }` hides empty group (e.g. all badge claims render null). See change: redesign-composer-session-strip.
@@ -4197,6 +4220,31 @@ Serve-tool chip:
   - Start stages `preparing`, `spawned`, `listening`, `serving`, `warm`. Fail on 30 s stall or 180 s cap.
   - Optimizer cache per root. `__mock/health` full for loopback peer without `X-Forwarded-For`, reduced otherwise.
   - `serve_mock_site{status:true}` ⇒ per-site verdict. 5 s heartbeat restarts dead owned site after 2 failed probes.
+
+##### Mock site: in-place updates and held panes
+See change: `fix-mock-site-stability` (design D1, D2).
+
+D1 — mock list is hot-accepting store, not page reload:
+- `packages/mockup-loop/site/mock-store.ts` = only importer of `virtual:mock-site/mocks`.
+- `import.meta.hot.accept` bumps snapshot `version`. `useMocks()` via `useSyncExternalStore`.
+- `packages/mockup-loop/src/mock-site/plugin.mjs` watcher: `mock.tsx` / `decision.json` add/unlink/change. `unlinkDir` above served mock dir.
+- Invalidate virtual module at once. One `srv.reloadModule` per 300 ms burst (dir move = one update). Never `full-reload`.
+- `hotUpdate` hook drops Vite own create/delete propagation of those files.
+- Shell on version change: refetch `__mock/decisions`, refetch thumbnail indexes (old index kept until replaced). Painted sections latched, never unmount.
+- Fallback (Vite forces full reload): `site/place.ts` restores `{href, mock, y, at}` from session storage. Strips `__mock_retry`. 10 min. Shown mock only.
+- Default mock pinned in URL hash via `history.replaceState`.
+- Rejected: full reload + restore (drops running panes). Fast Refresh of `Site.tsx` (no refresh boundary under node_modules).
+
+D2 — leaving pane holds it, never unloads it (reverses archived B4 scroll-back):
+- `useHoldWhenAway` (IntersectionObserver + `visibilitychange`). No input tracking.
+- Site never scrolls page to chase pane.
+- Shell sends `mkHidden`. Pane runtime holds at next step boundary (step gate).
+- Pauses pane clock (`PaneClock.pause/resume`) and measuring budget.
+- Cap: max 3 scripted panes held out of view per page (`site/held-registry.ts`, `window.__mkHeld`).
+- 4th ⇒ longest held unloads. Play overlay: "Unloaded while off screen to save memory. Starts from step 1."
+- Never count: tab-hidden holds, panes in view, all panes while one fullscreen.
+- Hot update changing started pane script (`site/script-sig.ts`) ⇒ unload.
+- Opening another mock ⇒ unload.
 
 ##### Dispatch
 - Preview-shaped Host (`label.localhost`, wildcard suffix, IP-DNS suffix) ⇒ route-less `previewApp` (second Fastify instance).
@@ -10612,3 +10660,33 @@ Folder settings column: `FOLDER_PAGE_COLUMN` (`DirectorySettings/folder-page-col
 - Padding inside the cap → same content box on every page.
 - Used by `DirectorySettings.tsx` non-full-bleed branch and `FolderAddonPage.tsx` inner div.
 - Agent instructions stays full-bleed. Global Settings 880px column unchanged.
+
+## Add-ons Browse hides installed entries (addons-browse-hide-installed)
+
+Browse list drops entries already installed on the active surface. Hide logic runs client-side in `PackageBrowser.tsx`.
+
+### Visible installed rows per surface
+
+- Global surface: own (global) rows only. No local fetch (`useInstalledPackages("local")` disabled).
+- Folder surface: folder rows + global rows.
+- `surfaceRows` = `visibleInstalledRows([...installedOwn.packages, ...installedOther.packages])`.
+- Folder case only: `installedOther` fetched when `scope === "local" && cwd`.
+- `visibleInstalledRows` drops `dashboardManaged === true` rows.
+- Impl: `PackageBrowser.tsx` `surfaceRows`; `useInstalledPackages(scope, cwd, enabled)` (`packages/client/src/hooks/useInstalledPackages.ts`).
+
+### "Installed" predicate
+
+- `isInstalledOnSurface(entry, rows)` in `packages/client/src/lib/package/installed-list-helpers.ts`.
+- Match 1: visible row `computeDestIdentity` equals entry identity. npm version suffix ignored.
+- Match 2: npm entry name equals row `packageName`.
+- Match 3: server `rec.installed.scope === "global"`. Never `"local"` (server cwd-unaware).
+- Never `sourcesMatch`. No basename matching.
+- Queue state `queued` / `running` / `success` keeps entry listed. `error` does not hide.
+
+### Local / git checkouts
+
+- Match by `InstalledPackage.packageName` (package.json name).
+- `packageName` set by `enrichInstalledRow` (`packages/server/src/package/installed-package-enricher.ts`) for non-`npm:` rows.
+- Not `publishedVariantSource`: needs npm lookup, fails offline.
+
+See change: addons-browse-hide-installed.

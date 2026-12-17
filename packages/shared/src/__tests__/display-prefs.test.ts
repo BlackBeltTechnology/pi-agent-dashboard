@@ -506,3 +506,17 @@ describe("normalizeNotifyMinLevel — what the SELECT controls render", () => {
     }
   });
 });
+
+// ── move-canvas-server-chip-to-dock-lane (E15) ────────────────────────────────
+describe("dockSurfaceAutoHide — presets and merge", () => {
+  it("E15: every preset defaults it on", () => {
+    for (const name of PRESET_NAMES) expect(DISPLAY_PRESETS[name].dockSurfaceAutoHide).toBe(true);
+  });
+
+  it("E15: a user false survives the merge; an absent override falls through", () => {
+    const off = { ...global, dockSurfaceAutoHide: false };
+    expect(mergeDisplayPrefs(off, {}).dockSurfaceAutoHide).toBe(false);
+    expect(mergeDisplayPrefs(global, { dockSurfaceAutoHide: false }).dockSurfaceAutoHide).toBe(false);
+    expect(mergeDisplayPrefs(global, { reasoning: true }).dockSurfaceAutoHide).toBe(true);
+  });
+});

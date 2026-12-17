@@ -274,7 +274,8 @@ Timing / size / memory budget tests. Blocking runs must never collect them.
 - Escape routes:
   - `LIVENESS_ALLOW`: 21 entries. Key = file + caseTitle + normalized assertion. Reason names spawned process and timeout. Must match exactly one hit; else finding.
   - `// budget-exempt: <reason>` marker. Refused on durations / memory. 2 in tree.
-  - `KB_MEASURE`: only measurement gate (`MEASUREMENT_GATES`).
+  - `MEASUREMENT_GATES`: `KB_MEASURE`, `DECK3D_GPU_MEASURE`.
+  - `DECK3D_GPU_MEASURE=1`: gates `packages/deck3d/src/render/__tests__/p1-build-budget.gpu.test.ts`. GPU-host bound; `ubuntu-latest` has no GPU. Moved out of nightly budget lane. See change: calibrate-nightly-budgets-to-runner.
 - Fix for a hit: move test to `*.budget.test.*` (nightly lane), or assert behaviour not time.
 - Not detected: measurements in helpers, child processes, aliased readings, hand-thrown failures, Promise.race timeouts.
 - See change: migrate-budget-assertions.

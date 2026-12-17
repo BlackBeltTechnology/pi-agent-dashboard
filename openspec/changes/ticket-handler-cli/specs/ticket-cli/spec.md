@@ -22,7 +22,7 @@
 
 ### Requirement: Root mode limits
 
-In `--root` / `TIX_ROOT` mode `init`, `resolve`, `fetch` and `--base` on any command SHALL fail with `usage` naming `--root`, or `TIX_ROOT` when root mode came from the variable. `validate --fix` SHALL work in root mode.
+In `--root` / `TIX_ROOT` mode `init`, `resolve`, `fetch` and `--base` on any command SHALL fail with `usage` naming `--root`, or `TIX_ROOT` when root mode came from the variable. An inherited `TIX_BASE` SHALL be ignored with a stderr warning, never `usage` ("Key allocation" applies its `usage` rule outside root mode only). `validate --fix` SHALL work in root mode.
 
 #### Scenario: Excluded command in root mode
 - **WHEN** `tix fetch T-1 a-7HM2QX --root /tmp/out` runs
@@ -238,7 +238,7 @@ A ticket whose own sources do not parse (for `show` every file of the folder; fo
 
 ### Requirement: Workflow enforcement
 
-`tix move KEY <status>` SHALL write a `move` whose `from` is the current status to any active state of `config.yaml` other than the current one; there is no transition graph. A target that is not an active state SHALL fail with `unknown-value`. Moving to the current status SHALL succeed without an event. `--reason "<text>"` is optional; when given and not blank it SHALL be recorded as a comment in the same command. `--resolution` SHALL be one of `config.yaml` `resolutions`, else `unknown-value`.
+`tix move KEY <status>` SHALL write a `move` whose `from` is the current status to any active state of `config.yaml` other than the current one; there is no transition graph. A target that is not an active state SHALL fail with `unknown-value`. Moving to the current status SHALL succeed without an event. `--reason "<text>"` is optional; when given and not blank it SHALL be recorded as a comment in the same command. `--resolution` SHALL be an active `config.yaml` resolution, else `unknown-value` ("Writes use active names").
 
 #### Scenario: Any state to any state
 - **WHEN** `T-1` is `backlog` and `tix move T-1 done` runs, and `T-2` is `not-planned` and `tix move T-2 in-review` runs
@@ -258,7 +258,7 @@ A ticket whose own sources do not parse (for `show` every file of the folder; fo
 
 ### Requirement: Policy warnings
 
-Policy rules ("Backward moves", "Close reasons", "Duplicate moves") SHALL never fail a command; each SHALL add to `result.warnings` an object `{code, key, …}` with a stable `code`: `move-backward`, `reason-missing` or `duplicate-target-missing`. `move`, `claim` and `next` results SHALL carry `warnings`.
+Policy rules ("Backward moves", "Close reasons", "Duplicate moves") SHALL never fail a command, except `claim`'s refusal of a backward move ("Claim refuses backward moves"); each SHALL add to `result.warnings` an object `{code, key, …}` with a stable `code`: `move-backward`, `reason-missing` or `duplicate-target-missing`. `move`, `claim` and `next` results SHALL carry `warnings`.
 
 #### Scenario: Warning shape
 - **WHEN** `tix move T-1 not-planned --json` runs on a `done` ticket without `--reason`
@@ -266,7 +266,7 @@ Policy rules ("Backward moves", "Close reasons", "Duplicate moves") SHALL never 
 
 ### Requirement: Backward moves
 
-A move SHALL be backward when `stateRank(config, to) < stateRank(config, from)` (format core `stateRank`: the index in `workflow.states`, every `done`-category state ranked as the first `done`-category state). `tix move` SHALL perform a backward move and add the warning `{code: "move-backward", key, from, to}` to `result.warnings`. `tix validate`, `tix resolve`, `tix release`, `tix next` and imported (`src`) moves SHALL never report backward moves.
+A move SHALL be backward when `stateRank(config, to) < stateRank(config, from)` (format core `stateRank`: the index in `workflow.states`, every `done`-category state ranked as the first `done`-category state, retired or not). `tix move` SHALL perform a backward move and add the warning `{code: "move-backward", key, from, to}` to `result.warnings`. `tix validate`, `tix resolve`, `tix release`, `tix next` and imported (`src`) moves SHALL never report backward moves.
 
 #### Scenario: Reopen warns
 - **WHEN** `T-1` is `done` and `tix move T-1 todo --json` runs
@@ -282,7 +282,7 @@ A move SHALL be backward when `stateRank(config, to) < stateRank(config, from)` 
 
 ### Requirement: Close reasons
 
-A move into a `done`-category state other than the first `done`-category state of `workflow.states` (template: `not-planned`, `duplicate`) without `--reason`, or with an empty or whitespace-only one, SHALL succeed and add the warning `{code: "reason-missing", key, to}` to `result.warnings`.
+A move into a `done`-category state other than the first `done`-category state of `workflow.states` (retired or not, as for `stateRank`) (template: `not-planned`, `duplicate`) without `--reason`, or with an empty or whitespace-only one, SHALL succeed and add the warning `{code: "reason-missing", key, to}` to `result.warnings`.
 
 #### Scenario: Not planned without reason
 - **WHEN** `tix move T-1 not-planned --json` runs without `--reason`
@@ -298,7 +298,7 @@ A move into a `done`-category state other than the first `done`-category state o
 
 ### Requirement: Duplicate moves
 
-`tix move KEY duplicate --of OTHER` SHALL also write the `duplicates` link (`KEY duplicates OTHER`, both ends, as `tix link KEY --rel duplicates OTHER`) in the same command under the lock; a link failure SHALL fail the command and write nothing. Without `--of` the move SHALL succeed and add the warning `{code: "duplicate-target-missing", key}` to `result.warnings`. `--of` with any target other than `duplicate` SHALL fail with `usage`.
+`tix move KEY duplicate --of OTHER` SHALL also write the `duplicates` link (`KEY duplicates OTHER`, both ends, as `tix link KEY --rel duplicates OTHER`) in the same command under the lock; a link failure SHALL fail the command and write nothing. Without `--of` the move SHALL succeed and add the warning `{code: "duplicate-target-missing", key}` to `result.warnings`. `--of` with any target other than `duplicate` SHALL fail with `usage`. The state name `duplicate` and the relation `duplicates` are fixed names, not resolved through `formerly`: when a repo renames or retires either, every `--of` SHALL fail (`unknown-value` per "Writes use active names" when `duplicate` is a former or retired name, `usage` when the state is gone, `unknown-value` for a retired relation), and the lifecycle skill documents this.
 
 #### Scenario: Duplicate with its original
 - **WHEN** `tix move T-1 duplicate --of T-2 --reason "same bug"` runs
@@ -418,7 +418,7 @@ When `stateRank(current) > stateRank(workflow.start)`, `tix claim` SHALL fail wi
 
 ### Requirement: Next ticket
 
-`tix next [--component C] [--module M]` SHALL claim the first ticket in `workflow.ready` that is unassigned or the person's own and not claimed by another worktree of the clone less than 24 hours ago, ordered by `priorities` (empty last), then `rank` (empty last), then key, and move it to `workflow.start` as `claim` does, never adding `move-backward`. Its result SHALL be `{ticket, warnings}`; with no match it SHALL succeed with `result.ticket: null`.
+`tix next [--component C] [--module M]` SHALL claim the first ticket in `workflow.ready` that is unassigned or the person's own and not claimed by another worktree of the clone less than 24 hours ago, ordered by `priorities` (empty last), then `rank` (empty last), then key, and move it to `workflow.start` as `claim` does, never failing: a backward move (possible only when `workflow.ready` ranks after `workflow.start`) SHALL be made and add `move-backward` to `warnings`. Its result SHALL be `{ticket, warnings}`; with no match it SHALL succeed with `result.ticket: null`.
 
 #### Scenario: Next orders by priority then rank
 - **WHEN** `todo` (`workflow.ready`) tickets `T-1` (Low, rank 1000), `T-2` (High, rank 5000) and `T-3` (High, rank 2000) exist
@@ -558,7 +558,7 @@ A `--theme` that is no `comment_themes` theme SHALL fail with `unknown-value` an
 
 ### Requirement: Repo-defined fields
 
-`tix edit KEY --set <key>=<value>` (repeatable) and `--unset <key>` SHALL change any static key of the repo's `ticket.json`, incl. keys the repo added or renamed, recording one `edit` event. `<value>` SHALL be one YAML flow scalar or flow sequence of scalars, checked against the key's type. A core, derived or unknown key, or a failing value, SHALL be `usage`, writing nothing; so SHALL a field flag whose key the repo schema no longer has, naming `--set`.
+`tix edit KEY --set <key>=<value>` (repeatable) and `--unset <key>` SHALL change any static key of the repo's `ticket.json`, incl. keys the repo added or renamed, recording one `edit` event. `<value>` SHALL be one YAML flow scalar or flow sequence of scalars, checked against the key's type. A core, derived or unknown key, or a failing value, SHALL be `usage`, writing nothing; so SHALL a field flag whose key the repo schema no longer has, naming `--set`. `--unset <key>` MAY name a `formerly` name of a repo schema property (format `name-former-duplicate`): when the ticket's `ticket.md` holds a key of that name, `tix` SHALL remove it; when it does not, `tix` SHALL add to `result.warnings` `{code: "field-missing", key, field}` (message "key doesn't exist") and remove nothing. The same warning SHALL apply to `--unset` of a current static key the ticket does not hold (previously unspecified). An `--unset` that removes nothing SHALL add nothing to the `edit` event; when no field changes, `tix edit` SHALL write nothing and exit 0. `--set` SHALL NOT remove a former key: a `--set <key>=…` on a ticket whose `ticket.md` holds one of that property's `formerly` names, without an `--unset` of that former key in the same command, SHALL fail with `usage` naming the former key and the remedy `--set <key>=… --unset <former key>`, writing nothing (it would create `name-former-duplicate`). `edit` results SHALL carry `warnings`.
 
 #### Scenario: Key added by the repo
 - **WHEN** the repo's `ticket.json` adds the required string key `team` and `tix edit T-1 --set team=core --json` runs with stdin closed
@@ -572,9 +572,25 @@ A `--theme` that is no `comment_themes` theme SHALL fail with `unknown-value` an
 - **WHEN** the repo's `ticket.json` renamed `fix_versions` to `releases` and `tix edit T-1 --fix-version 2.0` runs
 - **THEN** it SHALL fail with `usage` naming `--set releases=…` and write nothing
 
+#### Scenario: Former key removed with --unset
+- **WHEN** the repo's `ticket.json` property `fix_versions` carries `formerly: [releases]`, `T-1/ticket.md` carries `releases: [1.2]` and `fix_versions: [1.3]`, and `tix edit T-1 --unset releases --json` runs
+- **THEN** `T-1/ticket.md` SHALL carry `fix_versions: [1.3]` and no `releases`, the last event SHALL be one `edit` with `fields: [releases]`, and `tix validate` SHALL report no `name-former-duplicate` for `T-1`
+
+#### Scenario: Unset of an absent key
+- **WHEN** `fix_versions` carries `formerly: [releases]`, `T-2/ticket.md` carries `fix_versions: [1.3]` and no `releases`, and `tix edit T-2 --unset releases --json` runs; and, separately, `T-3/ticket.md` lacks the optional current key `team` and `tix edit T-3 --unset team --json` runs
+- **THEN** each SHALL exit 0, `result.warnings` SHALL hold `{code: "field-missing", key: "T-2", field: "releases"}` and `{code: "field-missing", key: "T-3", field: "team"}` respectively, and neither SHALL write a file or an event
+
+#### Scenario: Keep the old value while dropping the former key
+- **WHEN** `T-1/ticket.md` carries `releases: [1.2]` and `fix_versions: [1.3]` (`fix_versions.formerly: [releases]`) and `tix edit T-1 --set fix_versions=[1.2] --unset releases` runs
+- **THEN** `T-1/ticket.md` SHALL carry `fix_versions: [1.2]` and no `releases`, and the last event SHALL be one `edit` with `fields` listing `fix_versions` and `releases`
+
+#### Scenario: Set beside a former key
+- **WHEN** `fix_versions` carries `formerly: [releases]`, `T-5/ticket.md` carries `releases: [1.2]` and no `fix_versions`, and `tix edit T-5 --set fix_versions=[1.3] --json` runs
+- **THEN** it SHALL fail with `usage` naming `releases` and the remedy `--set fix_versions=… --unset releases`, and write nothing
+
 ### Requirement: Writes use active names
 
-`tix` SHALL write active names only (format "Current files use active names"): a state, type, priority, resolution or relation direction given on the command line that is a `formerly` name SHALL fail with `unknown-value` naming the entry's current name, and a retired one with `unknown-value`, writing nothing. `tix unlink` under a retired direction ("Cleanup after a retirement") SHALL be the only write that names a retired entry.
+`tix` SHALL write active names only (format "Current files use active names"): a state, type, priority, resolution or relation direction given on the command line that is a `formerly` name SHALL fail with `unknown-value` naming the entry's current name, and a retired one with `unknown-value`, writing nothing. Only names given on the command line are checked: the `from` of a move, `claim` or `release` out of a retired state is the folded status, not a given name. `tix unlink` under a retired direction ("Cleanup after a retirement") SHALL be the only command that takes a retired entry as an argument, and `tix edit --unset` of a property's former key ("Repo-defined fields") the only write that names a former name.
 
 #### Scenario: Former name on the command line
 - **WHEN** state `review` carries `formerly: [in-review]` and `tix move T-1 in-review` runs
@@ -739,7 +755,7 @@ After the union, renumbering and normalisation ("Resolve across renames"), `tix 
 
 ### Requirement: Resolve across renames
 
-After the union by id and before the three-way static merge, `tix resolve` SHALL normalise the merge-base, default-side and branch blobs in scope, branch-only files included, through the `formerly` lists of the merged `tickets/.schema/` and `config.yaml` (keys and static values → current names), then merge static fields, re-derive and check against the merged schemas and config. It SHALL never rewrite an event line.
+After the union by id and before the three-way static merge, `tix resolve` SHALL normalise the merge-base, default-side and branch blobs in scope, branch-only files included, through the `formerly` lists of the merged `tickets/.schema/` and `config.yaml` (keys and static values → current names; a former name of a retired entry stays, as in "Applying former names", and is a judgement follow-up), then merge static fields, re-derive and check against the merged schemas and config. It SHALL never rewrite an event line. When one side's blob of a ticket holds both a property's key and one of its `formerly` names (normalising it would yield the key twice), `tix resolve` SHALL apply `tix edit KEY --unset <former key>` ("Repo-defined fields") to that ticket in the same run: the current key keeps its value, the former key is removed, and one `edit` event (fresh id on every run, like the renumbering lines) records it. It SHALL NOT fail for this case; it SHALL add to `warnings` an entry `{code: "former-key-unset", key, field, value}` naming the removed former key and its value, so a human can restore it with `tix edit KEY --set <key>=…`. When no single blob holds both keys (for example the base has neither, develop adds `fix_versions` and the branch adds `releases`), normalisation yields one key per blob and the three-way merge applies ("Resolve judgement follow-ups": a two-sided different change stays a `conflict`).
 
 #### Scenario: Rename on one side, edit on the other
 - **WHEN** develop's `ticket.json` renamed `sev` to `severity` (`formerly: [sev]`) and rewrote every ticket, the merge base has `T-1` `sev: S3`, develop `severity: S3`, and the branch changed `T-1` to `sev: S1`
@@ -748,6 +764,10 @@ After the union by id and before the three-way static merge, `tix resolve` SHALL
 #### Scenario: Branch-only ticket normalised
 - **WHEN** develop renamed priority `High` to `P1` (`formerly: [High]`) and the branch created `T-9` with `priority: High`
 - **THEN** after `tix resolve` `T-9/ticket.md` SHALL carry `priority: P1`, every `T-9/events.jsonl` line SHALL be byte-identical, and no `warnings` or `followUps` entry SHALL name `T-9`
+
+#### Scenario: Former key beside its current key
+- **WHEN** the merged `ticket.json` property `fix_versions` carries `formerly: [releases]`, the merge base and both sides' `T-1/ticket.md` carry `fix_versions: [1.3]`, and the branch added `releases: [1.2]` beside it
+- **THEN** `tix resolve` SHALL succeed, `T-1/ticket.md` SHALL carry `fix_versions: [1.3]` and no `releases`, the last `T-1` event SHALL be `edit` with `fields: [releases]`, `result.warnings` SHALL hold `{code: "former-key-unset", key: "T-1", field: "releases", value: ["1.2"]}`, and `tix validate` SHALL report no `name-former-duplicate` for `T-1`
 
 ### Requirement: Resolve judgement follow-ups
 
@@ -799,7 +819,7 @@ When folder unions hold two different `create` ids during a merge, `tix resolve`
 
 #### Scenario: Re-run after renumbering keeps the new key
 - **WHEN** a `tix resolve` that renumbered `T-43` to `T-44` was interrupted after writing part of `T-44/` and runs again with the same `MERGE_HEAD`
-- **THEN** the branch ticket SHALL again be `T-44`, no `T-45/` SHALL exist, and `T-44/` SHALL equal the result of one uninterrupted run
+- **THEN** the branch ticket SHALL again be `T-44`, no `T-45/` SHALL exist, and `T-44/` SHALL equal the result of one uninterrupted run except the ids and `ts` of lines appended in that run (fresh ids on every run)
 
 #### Scenario: Collision during rebase
 - **WHEN** the same collision appears while rebasing a branch of three commits
@@ -870,7 +890,7 @@ When folder unions hold two different `create` ids during a merge, `tix resolve`
 
 ### Requirement: Applying former names
 
-`tix validate --fix` SHALL do what `--fix-derived` does and, under the lock through the single write path, rename in every current file a frontmatter key listed in a repo schema property's `formerly` to that property's name, at its schema position, and a static value naming a `config.yaml` entry by a `formerly` name to the entry's name, all in one run; then re-derive and check. `paths` in the result, or in `error.details` when the check fails, SHALL list every file written.
+`tix validate --fix` SHALL do what `--fix-derived` does and, under the lock through the single write path, rename in every current file a frontmatter key listed in a repo schema property's `formerly` to that property's name, at its schema position (never when the file also holds that property's key: `name-former-duplicate`, "Fix boundaries"), and a static value naming a `config.yaml` entry by a `formerly` name to the entry's name unless that entry is retired (format "Current files use active names": `name-retired`, left to a human), all in one run; then re-derive and check. `paths` in the result, or in `error.details` when the check fails, SHALL list every file written.
 
 #### Scenario: Renamed key applied
 - **WHEN** the repo's `ticket.json` renamed `fix_versions` to `releases` (`formerly: [fix_versions]`), `T-1` and `T-2` carry `fix_versions: ["1.0"]`, and `tix validate --fix --json` runs
@@ -880,9 +900,13 @@ When folder unions hold two different `create` ids during a merge, `tix resolve`
 - **WHEN** priority `P1` carries `formerly: [High]` and `T-3/ticket.md` says `priority: High`, and `tix validate --fix` runs
 - **THEN** `T-3/ticket.md` SHALL say `priority: P1` and `tix validate` SHALL pass
 
+#### Scenario: Former name of a retired entry left alone
+- **WHEN** type `Feature` is `retired: true` with `formerly: [Story]`, `T-4/ticket.md` says `type: Story`, and `tix validate --fix --json` runs
+- **THEN** `T-4/ticket.md` SHALL still say `type: Story`, and the command SHALL fail with `validation-failed` holding `name-retired` for `T-4`
+
 ### Requirement: Fix boundaries
 
-`tix validate --fix` SHALL never rewrite an `events.jsonl` line, `config.yaml`, a file under `tickets/.schema/` or `.frontmatter.yaml`. Every other diagnostic (a retired value, a value failing a changed type, a missing required key) SHALL stay reported, for `tix edit`, `tix move` or `tix unlink`. A re-run on a fixed tree SHALL write nothing.
+`tix validate --fix` SHALL never rewrite an `events.jsonl` line, `config.yaml`, a file under `tickets/.schema/` or `.frontmatter.yaml`. Every other diagnostic (a retired value, a value failing a changed type, a missing required key, a key beside its former name: `name-former-duplicate`) SHALL stay reported, for `tix edit`, `tix move` or `tix unlink`; for `name-former-duplicate` `--fix` SHALL apply every other fix in that file and leave both keys. A re-run on a fixed tree SHALL write nothing.
 
 #### Scenario: Retired value left to the agent
 - **WHEN** type `Story` is `retired: true`, `T-4` carries `type: Story`, and `tix validate --fix --json` runs
@@ -891,6 +915,10 @@ When folder unions hold two different `create` ids during a merge, `tix resolve`
 #### Scenario: Gated files never written
 - **WHEN** state `todo` carries `formerly: [open]`, `workflow.ready` in `config.yaml` still names `open`, and `tix validate --fix` runs
 - **THEN** it SHALL fail with a `name-former` diagnostic for `tickets/config.yaml` naming `todo`, and `config.yaml` SHALL be byte-identical
+
+#### Scenario: Key and its former name left to a human
+- **WHEN** `fix_versions` carries `formerly: [releases]`, priority `P1` carries `formerly: [High]`, `T-1/ticket.md` carries `releases: [1.2]`, `fix_versions: [1.3]` and `priority: High`, and `tix validate --fix --json` runs
+- **THEN** `T-1/ticket.md` SHALL carry `priority: P1` and still both `releases: [1.2]` and `fix_versions: [1.3]`, and the command SHALL fail with `validation-failed` holding `name-former-duplicate` for `T-1`
 
 ### Requirement: Safe subprocess and file handling
 

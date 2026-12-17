@@ -41,12 +41,27 @@ The plugin server SHALL register only `GET` routes. It SHALL NOT write, rename o
 - **WHEN** the board list is built
 - **THEN** no `events.jsonl` and no `index.md` SHALL be opened
 
-#### Scenario: Priorities and tones returned
-- **WHEN** `config.yaml` lists `priorities: [blocker, critical, major, moderate, minor, trivial]` and `workflow.tones: {in-review: warning}`
-- **THEN** `/board` SHALL return `priorities` in that order and `workflow.tones.in-review` SHALL be `"warning"`
+#### Scenario: Priorities returned
+- **WHEN** `config.yaml` lists `priorities: [blocker, critical, major, moderate, minor, trivial]`
+- **THEN** `/board` SHALL return `priorities` in that order
+
+### Requirement: Tones are a repo opt-in
+`/board` SHALL return `workflow.tones` (state → `success | info | warning | error | neutral`) only when the repo's `tickets/.schema/config.json` declares it and `config.yaml` validates against that schema; the template schema does not declare it. Only entries naming an active state with one of the five tones SHALL be returned. An undeclared `workflow.tones` key SHALL be a `configError` ("Config errors").
+
+#### Scenario: Tones declared by the repo schema
+- **WHEN** `tickets/.schema/config.json` declares `workflow.tones` and `config.yaml` sets `workflow.tones: {in-review: warning, gone: error}` with `gone` not an active state
+- **THEN** `/board` SHALL return `workflow.tones` as `{in-review: "warning"}`
+
+#### Scenario: Tones not declared
+- **WHEN** the repo schema is the template (no `workflow.tones`) and `config.yaml` has no `workflow.tones`
+- **THEN** `/board` SHALL return no `workflow.tones` and the client SHALL use category tones
+
+#### Scenario: Undeclared tones key
+- **WHEN** the repo schema is the template and `config.yaml` sets `workflow.tones: {in-review: warning}`
+- **THEN** `/board` SHALL return `configError` and no cards
 
 ### Requirement: Board returns the state order
-The `/board` workflow SHALL carry the active states (no `retired: true`, format "Retirement flag") by current name in configured order, their categories, `initial`, `start`, `ready`, `labels` and `tones` when configured, and a `stateRank` map (active state → format core `stateRank`), so the client marks backward moves without its own ordering rule. It SHALL carry no transition graph.
+The `/board` workflow SHALL carry the active states (no `retired: true`, format "Retirement flag") by current name in configured order, their categories, `initial`, `start`, `ready`, `labels` when configured, `tones` per "Tones are a repo opt-in", and a `stateRank` map (active state → format core `stateRank`), so the client marks backward moves without its own ordering rule. It SHALL carry no transition graph.
 
 #### Scenario: State order returned
 - **WHEN** `config.yaml` has the template workflow (`backlog, todo, in-progress, in-review, done, not-planned, duplicate`; `start: in-progress`; `ready: todo`)
@@ -57,11 +72,15 @@ The `/board` workflow SHALL carry the active states (no `retired: true`, format 
 - **THEN** `/board` `workflow.states` and `stateRank` SHALL NOT contain `blocked`, and the other ranks SHALL be those of the format core's `stateRank`
 
 ### Requirement: Board shows current names
-Cards SHALL carry current names (format "Former names"): a `ticket.md` `status`, `type` or `priority` that is a `formerly` name SHALL be shown as the entry's current name and SHALL NOT be a diagnostic. A ticket whose `status` is a retired state SHALL yield no card and SHALL be in `diagnostics` with a message naming the state and `tix validate` (format "Retired values are not folded"). A retired `type` or `priority` SHALL stay on the card; `priorities` SHALL list active entries only.
+Cards SHALL carry current names (format "Former names"): a `ticket.md` `status`, `type` or `priority` that is a `formerly` name SHALL be shown as the entry's current name and SHALL NOT be a diagnostic. A ticket whose `status` is a retired state SHALL yield no card and SHALL be in `diagnostics` with a message naming the state and `tix validate` (format "Retired values are not folded"). A retired `type` or `priority` SHALL stay on the card; `priorities` SHALL list active entries only. `/board` SHALL return `formerNames`: `{status, type, priority}`, each a map of every `formerly` name of an active `config.yaml` entry to that entry's current name (empty map when none), so the client maps former filter values.
 
 #### Scenario: Former status shown under its current name
 - **WHEN** state `review` carries `formerly: [in-review]` and `T-1/ticket.md` still says `status: in-review`
 - **THEN** the card for `T-1` SHALL carry `status: "review"` and `diagnostics` SHALL NOT list `T-1`
+
+#### Scenario: Former names returned
+- **WHEN** state `review` carries `formerly: [in-review]`, priority `minor` carries `formerly: [low]` and no type has `formerly`
+- **THEN** `/board` `formerNames` SHALL be `{status: {in-review: "review"}, type: {}, priority: {low: "minor"}}`
 
 #### Scenario: Ticket in a retired state
 - **WHEN** state `blocked` is `retired: true` and `T-2/ticket.md` says `status: blocked`
@@ -151,7 +170,7 @@ The index SHALL `lstat` `tickets/`, every ticket folder and every file it reads,
 
 ### Requirement: Ticket detail through `tix show`
 
-`GET /api/plugins/ticket-boardui/ticket?cwd=&key=` SHALL validate `key` against `^[A-Z][A-Z0-9]*-[0-9]+$`, build the folder's index when none exists, run `tix show <key> --json --root <cwd>`, validate the result against `cli-schemas/show@1`, and return it with the card fields, a `schemaValid` flag and, when available, the cached `tix --version` result.
+`GET /api/plugins/ticket-boardui/ticket?cwd=&key=` SHALL validate `key` against `^[A-Z][A-Z0-9]*-[1-9][0-9]{0,14}$` (the format core's local-key pattern, common-format "Ticket keys"), build the folder's index when none exists, run `tix show <key> --json --root <cwd>`, validate the result against `cli-schemas/show@1`, and return it with the card fields, a `schemaValid` flag and, when available, the cached `tix --version` result.
 
 #### Scenario: Invalid key
 - **WHEN** `key=../../etc` is requested
@@ -201,7 +220,7 @@ A `tix show` call SHALL run as its own process group and time out after 10 s, te
 - **THEN** its process tree SHALL be terminated and the response SHALL carry `detailError: "tix_timeout"`
 
 ### Requirement: Detail degrades instead of failing
-When the bundled `tix` entry cannot be resolved, `tix` times out, or its output exceeds the cap, the detail response SHALL be 200 with the card fields and `detailError` set to `tix_missing`, `tix_timeout` or `detail_too_large` (`tix_failed` for `tix` errors, see "Ticket detail through `tix show`").
+When the bundled `tix` entry cannot be resolved, `tix` times out, or its output exceeds the cap, the detail response SHALL be 200 with the card fields and `detailError` set to `tix_missing`, `tix_timeout` or `detail_too_large` (`tix_failed` for `tix` errors, see "Ticket detail errors").
 
 #### Scenario: tix missing
 - **WHEN** the bundled `bin/tix.mjs` cannot be resolved
@@ -215,7 +234,7 @@ With `detail_too_large` the response SHALL also carry `show` with the descriptio
 - **THEN** the response SHALL carry `detailError: "detail_too_large"`, a description of at most 16,000 characters, the latest 20 comments, and `partial` with `description.total: 29116`, `comments: {shown: 20, total: 25}` and the five omitted sections
 
 ### Requirement: Partial detail is capped
-A partial description SHALL be cut at the last line break before 16,000 characters, closing an open code fence. Only the latest 20 comments SHALL be included, each cut at the last line break before 4,000 characters and marked `shortened`.
+A partial description SHALL be cut at the last line break before 16,000 characters (at 16,000 when it has none), closing an open code fence. Only the latest 20 comments SHALL be included, each cut at the last line break before 4,000 characters (at 4,000 when none) and marked `shortened`.
 
 #### Scenario: Caps and an open code fence
 - **WHEN** the partial description would end inside a ``` block and `comments.md` holds a 9,000-character comment among 25
@@ -311,7 +330,7 @@ The watch, re-parses, re-scans and broadcasts for a folder SHALL re-check that t
 - **THEN** one index and at most one watch slot SHALL be used
 
 ### Requirement: Read routes are observe-tier
-The four routes SHALL be listed in `ROUTE_TIERS` with tier `observe`.
+The four routes SHALL be declared with tier `observe` in the plugin manifest (`pi-dashboard-plugin.routeTiers` in the plugin's `package.json`), registered at load through `registerPluginRouteTiers`. `packages/shared/src/route-tiers.ts` SHALL gain no `/api/plugins/ticket-boardui` literal (main spec `plugin-declared-route-tiers` "Core route-tiers table names zero plugins").
 
 #### Scenario: Read-only viewer
 - **WHEN** a client holding only the `observe` tier requests `/board` for an admitted ticket folder

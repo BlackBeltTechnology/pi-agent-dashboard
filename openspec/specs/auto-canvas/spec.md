@@ -264,24 +264,40 @@ auto-open path that shares its handler is background.
 
 ### Requirement: Canvas chip tray sits in the chat column above the composer dock
 
-The canvas chip tray (server chip and mobile tap-to-open chip) SHALL render in a content-height slot inside the live session's chat column, directly above the composer dock (or directly above the composer card when no dock renders). The slot SHALL take no height while no chip exists. A chip appearing, changing or disappearing SHALL NOT move the header, toolbar, dock or composer; the transcript's viewport height MAY change by the chip's own height, and a transcript the user has scrolled away from the bottom SHALL keep its scroll position while a chip appears or disappears. The tray SHALL stay within the composer's horizontal extent (the dock's, or the composer card's when no dock renders), SHALL NOT overlap the transcript, its scrollbar, the editor pane, the dock or the dock's Hide handle, and SHALL truncate long labels rather than widen. The slot's chips SHALL be reachable by assistive technology (the slot SHALL NOT be hidden from the accessibility tree). A frozen (overlay-underlay) session view SHALL NOT provide the slot. When no live composer is mounted, or the chat pane is hidden because the editor is in full-width mode, the tray SHALL rest as a fixed overlay at the viewport's bottom-right inset, clear of the device safe-area inset, never wider than the viewport minus its inset, stacked below composer popovers, dialogs and toasts, with only the chips receiving pointer input and the tray's empty area letting pointer events through to the content beneath.
+The canvas chip tray SHALL hold only the mobile tap-to-open chip (for a pending file or URL target). A declared server SHALL NOT render in the tray; it renders as the composer dock's Preview lane (see `composer-dock`).
+
+The tray SHALL render in a content-height slot inside the live session's chat column, directly above the composer dock (or directly above the composer card when no dock renders). The slot SHALL take no height while no chip exists. A chip appearing, changing or disappearing SHALL NOT move the header, toolbar, dock or composer. The transcript's viewport height MAY change by the chip's own height. A transcript the user has scrolled away from the bottom SHALL keep its scroll position while a chip appears or disappears.
+
+The tray SHALL stay within the composer's horizontal extent (the dock's, or the composer card's when no dock renders). It SHALL NOT overlap the transcript, its scrollbar, the editor pane, the dock or the dock's Hide handle, and SHALL truncate long labels rather than widen. In the in-column slot the tray SHALL align to the slot's left edge (the dock's `mx-5` inset); the fixed fallback stays bottom-right. The slot's chips SHALL be reachable by assistive technology (the slot SHALL NOT be hidden from the accessibility tree). A frozen (overlay-underlay) session view SHALL NOT provide the slot.
+
+When no live composer is mounted, or the chat pane is hidden because the editor is in full-width mode, the tray SHALL rest as a fixed overlay at the viewport's bottom-right inset with these properties:
+- clear of the device safe-area inset;
+- never wider than the viewport minus its inset;
+- stacked below composer popovers, dialogs and toasts;
+- only the chips receive pointer input; the tray's empty area lets pointer events through to the content beneath.
+
+#### Scenario: Declared server never enters the tray
+- **GIVEN** a desktop or mobile session view with a live composer
+- **WHEN** the session's canvas state gains a server chip
+- **THEN** no element SHALL render in the chip slot or in a fixed overlay for it
+- **AND** the composer dock SHALL show a Preview lane for it
+
+#### Scenario: Mobile tap-to-open chip floats too
+- **GIVEN** a mobile viewport with a pending canvas file target
+- **WHEN** the tap-to-open chip is shown
+- **THEN** it appears in the slot above the composer without covering the transcript or shifting the header
+- **AND** tapping it still opens the target in the foreground
 
 #### Scenario: Chip appearing does not move the toolbar
-- **GIVEN** a desktop session view with no canvas chip
-- **WHEN** the session's canvas state gains a server chip
+- **GIVEN** a mobile session view with no canvas chip
+- **WHEN** the tap-to-open chip appears
 - **THEN** the header and toolbar bounding boxes are unchanged
 - **AND** the chip is visible directly above the composer dock
 
 #### Scenario: Tray follows a growing composer stack
-- **GIVEN** a server chip is shown above the composer stack
+- **GIVEN** a tap-to-open chip is shown above the composer stack
 - **WHEN** the stack grows (multi-line draft or a queued follow-up row)
 - **THEN** the chip's bottom edge stays above the stack's top edge
-
-#### Scenario: A frozen underlay never anchors the tray
-- **GIVEN** a server chip is shown for a session
-- **WHEN** a route-backed overlay dialog is open over a frozen copy of that session view
-- **THEN** the tray is not placed in the frozen copy's composer column
-- **AND** the dialog paints above the tray
 
 #### Scenario: Tray does not flash before it is positioned
 - **GIVEN** a live composer stack is mounted
@@ -294,19 +310,61 @@ The canvas chip tray (server chip and mobile tap-to-open chip) SHALL render in a
 - **THEN** the chip stays visible above the composer stack
 
 #### Scenario: Composer popover paints above the tray
-- **GIVEN** a server chip is shown
+- **GIVEN** a tap-to-open chip is shown
 - **WHEN** the user opens the composer's model selector
 - **THEN** the popover is painted above the chip
 
+#### Scenario: Tray does not cover the transcript or scrollbar
+- **GIVEN** a tap-to-open chip is shown and the chat is pinned to the bottom
+- **WHEN** the layout settles
+- **THEN** the tray's bounding box does not intersect the transcript's last rendered row nor the chat scrollbar
+- **AND** the tray's horizontal extent lies within the composer's horizontal extent
+
+#### Scenario: Composer stays fully visible on a short pane with two chips
+- **GIVEN** a 375×320 viewport with the tap-to-open chip shown and a declared server
+- **WHEN** the layout settles
+- **THEN** only the tap-to-open chip renders in the tray and the server renders as the dock's Preview lane
+- **AND** the composer card's bounding box lies within the chat pane's bounding box
+- **AND** the transcript MAY shrink to its minimum bound to make room
+
+#### Scenario: Tray stays inside the chat column with the editor open
+- **GIVEN** a session with the editor pane open beside the chat and a tap-to-open chip shown
+- **WHEN** the layout settles
+- **THEN** the tray's bounding box lies within the chat column and does not intersect the editor pane
+
+#### Scenario: Long server path truncates instead of overflowing
+- **GIVEN** a declared server whose path makes its address longer than the dock width
+- **WHEN** the layout settles
+- **THEN** no server chip renders in the tray
+- **AND** the address truncates inside the dock's Preview lane row, no wider than the dock
+
+#### Scenario: Chip stays reachable in full-editor mode
+- **GIVEN** a tap-to-open chip is shown and the editor is in full-width mode (chat pane hidden)
+- **WHEN** the layout settles
+- **THEN** the chip is visible as the fixed bottom-right overlay
+- **AND** returning to split mode places it in the slot above the dock again
+- **AND** a declared server renders no overlay in either mode
+
+#### Scenario: A frozen underlay never anchors the tray
+- **GIVEN** a tap-to-open chip is shown for a session
+- **WHEN** a route-backed overlay dialog is open over a frozen copy of that session view
+- **THEN** the tray is not placed in the frozen copy's composer column
+- **AND** the dialog paints above the tray
+
+#### Scenario: Chip aligns to the dock inset
+- **GIVEN** a tap-to-open chip in the in-column slot above the dock
+- **THEN** the chip's left edge SHALL equal the slot's left edge (the dock's left inset)
+- **AND** the chip SHALL NOT be right-aligned
+
 #### Scenario: Tray clears the dock's Hide handle
-- **GIVEN** a server chip is shown above a dock that offers a Hide handle
+- **GIVEN** a tap-to-open chip is shown above a dock that offers a Hide handle
 - **WHEN** the layout settles
 - **THEN** the tray's bounding box does not intersect the Hide handle's bounding box
 
 #### Scenario: Slot chips are reachable by role
-- **GIVEN** a server chip is shown in the slot
+- **GIVEN** a tap-to-open chip is shown in the slot
 - **WHEN** the accessibility tree is read
-- **THEN** the chip's link or button is exposed by role and name, not hidden
+- **THEN** the chip's button is exposed by role and name, not hidden
 
 #### Scenario: Fallback overlay stacks below toasts
 - **GIVEN** a chip is shown in the no-live-composer fallback overlay
@@ -318,54 +376,20 @@ The canvas chip tray (server chip and mobile tap-to-open chip) SHALL render in a
 - **WHEN** the user clicks content beneath the tray's empty area
 - **THEN** the click reaches that content
 
-#### Scenario: Tray stays inside the chat column with the editor open
-- **GIVEN** a desktop session with the editor pane open beside the chat and a server chip shown
-- **WHEN** the layout settles
-- **THEN** the tray's bounding box lies within the chat column and does not intersect the editor pane
-
-#### Scenario: Tray does not cover the transcript or scrollbar
-- **GIVEN** a server chip is shown and the chat is pinned to the bottom
-- **WHEN** the layout settles
-- **THEN** the tray's bounding box does not intersect the transcript's last rendered row nor the chat scrollbar
-- **AND** the tray's horizontal extent lies within the composer's horizontal extent
-
 #### Scenario: Newest message stays readable above the chip on mobile
 - **GIVEN** a mobile viewport with a chip shown and the chat pinned to the bottom
 - **WHEN** the layout settles
 - **THEN** the last message's bottom edge is above the tray's top edge
 
 #### Scenario: Long label truncates instead of widening
-- **GIVEN** a server chip whose title plus URL is longer than the dock width
+- **GIVEN** a tap-to-open chip whose title plus path or URL is longer than the dock width
 - **WHEN** the chip renders
 - **THEN** the label is truncated and the chip is no wider than the dock
 
-#### Scenario: Long server path truncates instead of overflowing
-- **GIVEN** a server chip whose declared path makes its address longer than the dock width
-- **WHEN** the chip renders
-- **THEN** the address is truncated and the chip is no wider than the dock
-
-#### Scenario: Chip stays reachable in full-editor mode
-- **GIVEN** a server chip is shown and the editor is in full-width mode (chat pane hidden)
-- **WHEN** the layout settles
-- **THEN** the chip is visible as the fixed bottom-right overlay
-- **AND** returning to split mode places it in the slot above the dock again
-
-#### Scenario: Mobile tap-to-open chip floats too
-- **GIVEN** a mobile viewport with a pending canvas file target
-- **WHEN** the tap-to-open chip is shown
-- **THEN** it appears in the slot above the composer without covering the transcript or shifting the header
-- **AND** tapping it still opens the target in the foreground
-
 #### Scenario: Chip appearing does not yank a scrolled-up transcript
 - **GIVEN** a transcript the user has scrolled up away from the bottom
-- **WHEN** a server chip appears or disappears
+- **WHEN** a tap-to-open chip appears or disappears
 - **THEN** the transcript's scroll position is unchanged
-
-#### Scenario: Composer stays fully visible on a short pane with two chips
-- **GIVEN** a 375×320 viewport with both the mobile tap-to-open chip and the server chip shown
-- **WHEN** the layout settles
-- **THEN** the composer card's bounding box lies within the chat pane's bounding box
-- **AND** the transcript MAY shrink to its minimum bound to make room
 
 ### Requirement: canvas() guidance steers local servers to loopback URLs
 
@@ -376,35 +400,6 @@ The `canvas` tool's model-facing guidance SHALL instruct the agent to declare a 
 - **THEN** its guidelines state that local servers are declared by localhost URL, not LAN or IP URLs
 - **AND** that a local HTML file is declared with `kind:'file'`
 - **AND** that a started loopback server is declared instead of pasting a `localhost` link for a remote user
-
-### Requirement: Server chip label is capped and the in-column tray aligns to the dock inset
-
-The server chip's label SHALL be capped to at most 32ch with an ellipsis, and the address SHALL render as secondary text `127.0.0.1:<port><path>`. In the in-column slot the tray SHALL align to the slot's left edge (the dock's `mx-5` inset); the fixed no-composer fallback SHALL stay bottom-right.
-
-#### Scenario: Long page title is capped
-- **GIVEN** a server chip titled "Saját jóváhagyó csoportok — A + C — a very long page title" on port 57783
-- **WHEN** the chip renders in the slot
-- **THEN** the label text SHALL be truncated at no more than 32ch
-- **AND** the address `127.0.0.1:57783` SHALL remain fully visible
-- **AND** the full title SHALL be available in the chip's tooltip and accessible name
-
-#### Scenario: Chip aligns to the dock inset
-- **GIVEN** a server chip in the in-column slot above the dock
-- **THEN** the chip's left edge SHALL equal the slot's left edge (the dock's left inset)
-- **AND** the chip SHALL NOT be right-aligned
-
-#### Scenario: Fallback overlay stays bottom-right
-- **GIVEN** a server chip with no live composer slot
-- **THEN** the chip SHALL render in the fixed bottom-right safe-area overlay
-#### Scenario: Root or absent path is omitted from the address
-- **GIVEN** a server chip on port 57783 whose path is `/` or absent
-- **THEN** the visible address SHALL be `127.0.0.1:57783` with no trailing `/`
-- **AND** the tooltip and accessible name SHALL end at the same address (`<title> — 127.0.0.1:57783` followed by the probe hint)
-
-#### Scenario: Address never truncates, accessible name carries the title
-- **GIVEN** a server chip with a long title and path
-- **THEN** the `127.0.0.1:<port>` part SHALL NOT shrink and only the path (then the label) SHALL truncate
-- **AND** the tooltip and accessible name SHALL be `<title> — 127.0.0.1:<port><path>` followed by the existing probe hint ("Tap to probe 127.0.0.1 and open a restricted preview")
 
 ### Requirement: A bridge announcement SHALL surface the server chip
 

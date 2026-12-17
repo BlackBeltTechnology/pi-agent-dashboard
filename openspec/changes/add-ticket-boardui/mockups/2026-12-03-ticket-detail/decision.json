@@ -1,6 +1,6 @@
 {
   "status": "accepted",
   "by": "agent",
-  "note": "User accepted 2026-12-08: all frames (deep link, sections, commands, claim/move, sanitized markdown, partial show, detail errors, unreadable, phone) incl. Locate; shown with the accepted colours.",
-  "at": "2026-12-08T11:33:46.962Z"
+  "note": "User accepted 2026-12-17 after the free-workflow cleanup: all frames as accepted 2026-12-08; Commands block offers tix move to every other state (no transition graph), --reason placeholder for done-category states after the first. 2026-12-18 (doubt review): the Commands block in mock.tsx/_board commandsFor still encodes the pre-2026-12-16 rules (claim only from workflow.initial; no \u21a9 marks, no --of <KEY>, no state chips, no claim --backward); that block is NOT accepted and is pending re-mock task 1.3. The spec (ticket-board-ui \"Offered commands follow the workflow\", \"Move command placeholders and chips\", \"Claim command follows the start state\") governs until then.",
+  "at": "2026-12-17T15:01:41.888Z"
 }

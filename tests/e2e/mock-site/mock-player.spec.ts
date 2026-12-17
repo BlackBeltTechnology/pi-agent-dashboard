@@ -1,5 +1,5 @@
 /**
- * L3 — scripted-frame player: play gate, step bar, leaving, thumbnails, fullscreen, pane scroll guard.
+ * L3 — scripted-frame player: play gate, step bar, leaving (holds in place: fix-mock-site-stability), thumbnails, fullscreen, pane scroll guard.
  * Config: playwright.mock-site.config.ts (self-started site, no docker harness).
  * See change: redesign-settings-ux-and-onboarding (test-plan P1, F1-F12, F14-F21, F28, F29, X3), and
  * mock-player-step-controls (fixed stage and pane scroll guard, moved onto Play).
@@ -142,29 +142,55 @@ test("F7: a 200-char caption and a failing step keep the bar's height; the next 
 const LONG = spec(PL, 5);
 const SIBLING = spec(PL, 6);
 
-test("F8: wheel over the page header scrolls the playing pane away: unmounted, overlay back", async ({ page }) => {
+/** Completed steps shown in a pane's bar. */
+const stepOf = async (page: Page, sp: string) => Number(((await label(page, sp).textContent()) ?? "").split("/")[0]);
+/** Held: same document, and no further step for 2 s (a step in flight when it left may finish first). */
+const expectHeld = async (page: Page, sp: string) => {
+  await expect(iframe(page, sp)).toHaveCount(1);
+  await page.waitForTimeout(1200);
+  const k = await stepOf(page, sp);
+  await page.waitForTimeout(2000);
+  expect(await stepOf(page, sp)).toBe(k);
+  await expect(iframe(page, sp)).toHaveCount(1);
+  return k;
+};
+/** Back in view: it plays on from the held step. */
+const expectResumes = async (page: Page, sp: string, from: number) => {
+  await iframe(page, sp).scrollIntoViewIfNeeded();
+  await expect.poll(() => stepOf(page, sp), { timeout: 30_000 }).toBeGreaterThan(from);
+};
+const docOf = async (page: Page, sp: string) => (await frameOf(page, sp)).evaluate(() => performance.timeOrigin);
+
+test("F8: wheel over the page header scrolls the playing pane away: held in place, resumes when back", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await open(page, PL);
   await play(page, LONG);
+  await expect.poll(() => stepOf(page, LONG), { timeout: 20_000 }).toBeGreaterThan(0);
+  const doc = await docOf(page, LONG);
   await page.mouse.move(600, 20);
   await page.mouse.wheel(0, 3000);
-  await expect(iframe(page, LONG)).toHaveCount(0, { timeout: 10_000 });
-  await playBtn(page, LONG).scrollIntoViewIfNeeded();
-  await expect(playBtn(page, LONG)).toBeVisible();
+  await expect(iframe(page, LONG)).not.toBeInViewport({ timeout: 10_000 });
+  const k = await expectHeld(page, LONG);
+  await expectResumes(page, LONG, k);
+  expect(await docOf(page, LONG)).toBe(doc);
 });
 
-test("F9: wheel over another pane's iframe still stops the pane that leaves the screen", async ({ page }) => {
+test("F9: wheel over another pane: the pane that leaves the screen holds, its document stays", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 1400 }); // both panes on screen
   await open(page, PL);
   await play(page, SIBLING);
   await play(page, LONG);
-  const box = (await iframe(page, SIBLING).boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + 40);
-  for (let i = 0; i < 12 && (await iframe(page, LONG).count()); i++) { await page.mouse.wheel(0, 400); await page.waitForTimeout(150); }
-  await expect(iframe(page, LONG)).toHaveCount(0, { timeout: 10_000 });
+  // The pointer rests on the other pane's step bar: the fixture app's CSS sets `overscroll-behavior: none` in pane
+  // documents, so a wheel over a staged pane iframe never scrolls the page at all (not a site behaviour).
+  const box = (await bar(page, SIBLING).boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  const inView = () => iframe(page, LONG).evaluate((el) => el.getBoundingClientRect().bottom > 0);
+  for (let i = 0; i < 12 && (await inView()); i++) { await page.mouse.wheel(0, 400); await page.waitForTimeout(150); }
+  await expect(iframe(page, LONG)).not.toBeInViewport({ timeout: 10_000 });
+  await expectHeld(page, LONG);
 });
 
-test("F10: a scrollbar-style pointerdown, or a reference link, that scrolls the pane away unmounts it", async ({ page }) => {
+test("F10: a scrollbar-style pointerdown, or a reference link, that scrolls the pane away holds it", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await open(page, PL);
   await play(page, LONG);
@@ -172,33 +198,40 @@ test("F10: a scrollbar-style pointerdown, or a reference link, that scrolls the 
   await page.mouse.down();
   await page.evaluate(() => scrollTo(0, 3000));
   await page.mouse.up();
-  await expect(iframe(page, LONG)).toHaveCount(0, { timeout: 10_000 });
-  await page.evaluate(() => scrollTo(0, 0));
-  await play(page, LONG);
+  const k = await expectHeld(page, LONG);
+  await expectResumes(page, LONG, k);
   await page.evaluate((id) => document.querySelector<HTMLElement>(`a.mk-ov-card[href="#${id}/8"]`)!.click(), PL);
-  await expect(iframe(page, LONG)).toHaveCount(0, { timeout: 10_000 });
+  await expect(iframe(page, LONG)).not.toBeInViewport({ timeout: 10_000 });
+  const k2 = await expectHeld(page, LONG);
+  await expectResumes(page, LONG, k2);
 });
 
-test("F11: a pane above growing by 900 px without input brings the pane back; it stays mounted and keeps playing", async ({ page }) => {
+test("F11: a pane above growing by 900 px without input: the site never scrolls the page; the pane holds, then resumes", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await open(page, PL);
   await play(page, LONG);
   await expect(label(page, LONG)).toHaveText(/^\d+\/10/, { timeout: 20_000 });
-  const before = Number(((await label(page, LONG).textContent()) ?? "").split("/")[0]);
+  const y = await hostY(page);
   await page.evaluate(() => { document.querySelector<HTMLElement>("[data-testid=grower]")!.style.height = "900px"; });
-  await expect(page.locator(`[id="r-${LONG}"]`)).toBeInViewport({ timeout: 10_000 });
-  await expect(iframe(page, LONG)).toHaveCount(1);
-  await expect.poll(async () => Number(((await label(page, LONG).textContent()) ?? "").split("/")[0]), { timeout: 30_000 }).toBeGreaterThan(before);
+  await page.waitForTimeout(1000);
+  expect(await hostY(page)).toBe(y);
+  await expect(iframe(page, LONG)).not.toBeInViewport({ timeout: 10_000 });
+  const k = await expectHeld(page, LONG);
+  expect(await hostY(page)).toBe(y);
+  await expectResumes(page, LONG, k);
 });
 
-test("F12: a hidden tab, or opening another mock, unmounts the playing pane", async ({ page }) => {
+test("F12: a hidden tab holds the playing pane (same document); opening another mock unloads it", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await open(page, PL);
   await play(page, LONG);
+  await expect.poll(() => stepOf(page, LONG), { timeout: 20_000 }).toBeGreaterThan(0);
+  const doc = await docOf(page, LONG);
   await page.evaluate(() => { Object.defineProperty(document, "hidden", { get: () => true, configurable: true }); document.dispatchEvent(new Event("visibilitychange")); });
-  await expect(iframe(page, LONG)).toHaveCount(0, { timeout: 10_000 });
-  await page.evaluate(() => { Object.defineProperty(document, "hidden", { get: () => false, configurable: true }); });
-  await play(page, LONG);
+  const k = await expectHeld(page, LONG);
+  await page.evaluate(() => { Object.defineProperty(document, "hidden", { get: () => false, configurable: true }); document.dispatchEvent(new Event("visibilitychange")); });
+  await expect.poll(() => stepOf(page, LONG), { timeout: 30_000 }).toBeGreaterThan(k);
+  expect(await docOf(page, LONG)).toBe(doc);
   await page.evaluate((id) => { location.hash = id; }, TH);
   await expect(page.locator("iframe[data-pane]")).toHaveCount(0, { timeout: 10_000 });
 });

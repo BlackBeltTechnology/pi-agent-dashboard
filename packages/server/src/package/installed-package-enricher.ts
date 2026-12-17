@@ -38,6 +38,7 @@ export interface RawInstalledRow {
 export function readPackageJsonMeta(installedPath: string | undefined): {
 	version?: string;
 	description?: string;
+	name?: string;
 } {
 	if (!installedPath) return {};
 	try {
@@ -47,7 +48,8 @@ export function readPackageJsonMeta(installedPath: string | undefined): {
 		const parsed = JSON.parse(raw);
 		const version = typeof parsed?.version === "string" ? parsed.version : undefined;
 		const description = typeof parsed?.description === "string" ? parsed.description : undefined;
-		return { version, description };
+		const name = typeof parsed?.name === "string" ? parsed.name : undefined;
+		return { version, description, name };
 	} catch {
 		return {};
 	}
@@ -120,7 +122,7 @@ export function enrichInstalledRow(
 		resourcesPath?: string;
 		manifest?: readonly RecommendedExtension[];
 		bundledIds?: readonly string[];
-		readMeta?: (p: string | undefined) => { version?: string; description?: string };
+		readMeta?: (p: string | undefined) => { version?: string; description?: string; name?: string };
 		existsFn?: (p: string) => boolean;
 		/** Canonical (see `canonicalPathSet`) dashboard-recorded bridge paths. */
 		managedPaths?: ReadonlySet<string>;
@@ -153,6 +155,7 @@ export function enrichInstalledRow(
 		isRecommended,
 		isBundled,
 	};
+	if (!row.source.startsWith("npm:") && meta.name) out.packageName = meta.name;
 	if (isDashboardManaged(row, opts.managedPaths)) out.dashboardManaged = true;
 	return out;
 }

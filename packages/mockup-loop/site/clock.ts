@@ -7,6 +7,9 @@ export interface PaneClock {
   now(): number;
   /** Restart at the start instant (a new loop). */
   reset(): void;
+  /** Pane time stands still (held pane) until `resume()`. */
+  pause(): void;
+  resume(): void;
 }
 
 /** Start instant: `clockAt` (ISO-8601) when given, else the page-load time. */
@@ -19,9 +22,14 @@ export function clockStart(clockAt: string | undefined, pageLoad: number): numbe
 
 export function createClock(start: number, realNow: () => number = () => performance.timeOrigin + performance.now()): PaneClock {
   let t0 = realNow();
+  /** Real time the clock stopped at (null = running). */
+  let pausedAt: number | null = null;
+  const real = () => pausedAt ?? realNow();
   return {
-    now: () => start + (realNow() - t0),
-    reset: () => { t0 = realNow(); },
+    now: () => start + (real() - t0),
+    reset: () => { t0 = real(); },
+    pause: () => { pausedAt ??= realNow(); },
+    resume: () => { if (pausedAt === null) return; t0 += realNow() - pausedAt; pausedAt = null; },
   };
 }
 

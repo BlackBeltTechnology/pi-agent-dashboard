@@ -66,8 +66,6 @@
     "packages/flows-plugin/src/client/FlowInputWiring.tsx::--danger": 1
   },
   "accentText": {
-    "packages/client/src/components/canvas/CanvasServerChip.tsx::--accent-blue": 1,
-    "packages/client/src/components/canvas/CanvasServerChip.tsx::--accent-red": 1,
     "packages/client/src/components/diff/DiffView.tsx::--accent-blue": 1,
     "packages/client/src/components/diff/DiffView.tsx::--accent-green": 1,
     "packages/client/src/components/diff/DiffView.tsx::--accent-red": 1,

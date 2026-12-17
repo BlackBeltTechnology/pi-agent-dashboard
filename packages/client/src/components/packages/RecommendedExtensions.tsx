@@ -18,13 +18,13 @@ import type {
   EnrichedRecommendedExtension,
   RecommendedExtensionStatus,
 } from "@blackbelt-technology/pi-dashboard-shared/recommended-extensions.js";
-import { sourcesMatch } from "@blackbelt-technology/pi-dashboard-shared/source-matching.js";
 import { mdiChevronDown, mdiChevronRight, mdiLoading, mdiPackageVariantClosed, mdiStar } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import { type KeyboardEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { usePackageOperations } from "../../hooks/usePackageOperations.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { fmtWeekly } from "../../lib/package/browse-entries.js";
+import { isInstalledOnSurface } from "../../lib/package/installed-list-helpers.js";
 import { BTN, ItemRow, Section } from "../settings/kit/index.js";
 import { InstallAction, type InstallActionState } from "./InstallAction.js";
 import { PartChip } from "./PartChip.js";
@@ -278,14 +278,8 @@ interface Props {
   recommended: EnrichedRecommendedExtension[];
   isLoading: boolean;
   error: string | null;
-  /**
-   * Global Add-ons page: an entry already shown as an installed row (installed at global scope
-   * and active) is not repeated. A folder-only install keeps its row.
-   * See change: addons-hub-declutter (D4).
-   */
-  hideGlobalInstalled?: boolean;
-  /** Global package sources the hub turned off: such an entry gets no row here (the Installed tab shows it off). */
-  hubOffSources?: readonly string[];
+  /** Visible installed rows of the surface: an entry they cover (or a global server install) is not listed. See change: addons-browse-hide-installed. */
+  installedRows?: readonly { source: string; packageName?: string }[];
   /** Rows before "Show all N" (default 6). */
   limit?: number;
 }
@@ -296,16 +290,15 @@ export function RecommendedExtensions({
   recommended,
   isLoading,
   error,
-  hideGlobalInstalled = false,
-  hubOffSources = [],
+  installedRows = [],
   limit = RECOMMENDED_COMPACT_ROWS,
 }: Props) {
   const ops = usePackageOperations(scope, cwd);
   const [showAll, setShowAll] = useState(false);
 
-  const isHubOff = (e: EnrichedRecommendedExtension) => hubOffSources.some((s) => sourcesMatch(s, e.source));
+  const isInstalled = (e: EnrichedRecommendedExtension) => isInstalledOnSurface({ source: e.source, rec: e }, installedRows);
   // Entries that need installing in the user's eyes ("missing").
-  const missingEntries = recommended.filter((e) => !e.activeInPi && !isHubOff(e));
+  const missingEntries = recommended.filter((e) => !e.activeInPi && !isInstalled(e));
   const missingSuggested = missingEntries.filter((e) => e.status === "required" || e.status === "strongly-suggested");
 
   const installEntries = useCallback(
@@ -332,11 +325,8 @@ export function RecommendedExtensions({
   }
   if (recommended.length === 0) return null;
 
-  // An on-disk-but-inactive global entry has no installed row, so it keeps its Activate row.
-  // A row with a queue state (running / done / error) stays until the sticky state clears, so the install finishes visibly.
-  const rows = hideGlobalInstalled
-    ? recommended.filter((e) => ops.statusFor(e.source) !== "idle" || !(e.installed.scope === "global" && (e.activeInPi || isHubOff(e))))
-    : recommended;
+  // A row mid-install (queued / running / success) stays until its queue state clears; an error does not.
+  const rows = recommended.filter((e) => ["queued", "running", "success"].includes(ops.statusFor(e.source)) || !isInstalled(e));
   const compact = rows.length > limit;
   const visible = compact && !showAll ? rows.slice(0, limit) : rows;
   const scheduled = (entries: EnrichedRecommendedExtension[]) =>
