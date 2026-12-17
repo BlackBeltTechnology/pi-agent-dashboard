@@ -26,7 +26,7 @@ The package root SHALL export: `parseFrontmatter`, `emitFrontmatter`, `parseEven
 
 ### Requirement: Format helper exports
 
-The package root SHALL also export `compareKeys`, `compareIds`, `compareStrings`, `slug`, `sanitizeFileName`, `matchThemes(text, comment_themes)`, `stateRank(config, state)` ("State order and backward moves"), `getSchema(kind)` for the bundled schemas (the template schema of one of the nine kinds, or the meta-schema for `meta`), and the `RULES` constant (the diagnostic rule catalogue, holding exactly the ids of `schemas/rules.json`).
+The package root SHALL also export `compareKeys`, `compareIds`, `compareStrings`, `slug`, `sanitizeFileName`, `matchThemes(text, comment_themes)`, `stateRank(config, state)` ("State order and backward moves"), `getSchema(kind)` for the bundled schemas (the template schema of one of the nine kinds, or the meta-schema for `meta`; nothing else, so `getSchema('rules')` SHALL return `undefined`), and the `RULES` constant (the diagnostic rule catalogue, holding exactly the ids of `schemas/rules.json`).
 
 #### Scenario: Helper exports present
 - **WHEN** the package root is imported
@@ -37,8 +37,8 @@ The package root SHALL also export `compareKeys`, `compareIds`, `compareStrings`
 `getSchema` SHALL take a kind only, no version, and SHALL return `undefined`, without throwing and without reading outside the registry, for a kind it does not bundle.
 
 #### Scenario: Unknown schema kind
-- **WHEN** `getSchema('ticket@1')`, `getSchema('../ticket')` or `getSchema('nope')` is called
-- **THEN** it SHALL return `undefined` without throwing, while `getSchema('ticket')` SHALL return the bundled template schema whose `$id` is `urn:ticket-common:ticket`
+- **WHEN** `getSchema('ticket@1')`, `getSchema('../ticket')`, `getSchema('rules')` or `getSchema('nope')` is called
+- **THEN** it SHALL return `undefined` without throwing, while `getSchema('ticket')` SHALL return the bundled template schema whose `$id` is `urn:ticket-common:ticket` and `getSchema('meta')` the bundled meta-schema; the catalogue SHALL be read from `RULES` only
 
 ### Requirement: Which tree and which base
 
@@ -123,16 +123,22 @@ The format core SHALL validate every file against its repo's schema `tickets/.sc
 ### Requirement: Bundled meta-schema
 
 The package SHALL bundle a meta-schema `schemas/meta.json`, and the format core SHALL check every repo schema against it before compiling it; a repo schema that is not JSON or fails it SHALL be a `meta-schema` error, and files of that kind SHALL then be checked against the core invariants only. A repo schema SHALL:
-- close every object with `additionalProperties: false` (for `event`, on every `oneOf` branch), except the relation keys of `relations` ("Relation key pattern"), and use no `unevaluatedProperties`, `patternProperties` or `dependentSchemas`;
-- for the frontmatter kinds and `event`, give every property a scalar type (`string`, `integer`, `number`, `boolean`, `null`, or an `anyOf` of these) or an array of scalars; `config` and `binding` MAY nest closed objects and arrays of them;
+- close every object with `additionalProperties: false` (for `event`, on every `oneOf` branch), except the name-keyed maps, which SHALL use an `additionalProperties` subschema (never `true` or absent) and MAY add `propertyNames`: the relation keys of `relations` ("Relation key pattern") and, in `config` only, `workflow.category`, `workflow.labels`, `people`, each `search_weights` `when`, and maps a repo adds to `config` or `binding`; use no `unevaluatedProperties`, `patternProperties` or `dependentSchemas`;
+- for the frontmatter kinds and `event`, give every property a scalar type (`string`, `integer`, `number`, `boolean`, `null`, an `anyOf` of these, or a `type` list of these such as `["string", "null"]`, equivalent to that `anyOf`) or an array of scalars (`type: array` alone, scalar `items`); a `type` list holding `object` or `array` SHALL be a `meta-schema` error; `config` and `binding` MAY nest closed objects and arrays of them;
 - use only local `$ref`s (`#…`), never a remote `$ref`, a `$dynamicRef` or a foreign `$schema`;
-- keep every `pattern` and `propertyNames` pattern at most 200 characters and within JSON Schema's interoperable regex subset (no lookaround, no backreference), with at most 64 patterns per schema;
+- keep every `pattern` and `propertyNames` pattern at most 200 Unicode code points and within an ECMAScript-compatible subset: named groups `(?<n>…)`, non-capturing groups `(?:…)` and Unicode property classes `\p{…}` allowed; lookahead and lookbehind (`(?=`, `(?!`, `(?<=`, `(?<!`) and backreferences (`\1`…, `\k<n>`) rejected; at most 64 patterns per schema, counting every pattern anywhere in it (`$defs`, `propertyNames` and nested subschemas included);
 - carry `$id` `urn:ticket-common:<kind>` of the kind its file name names;
-- compile under strict ajv 2020-12 with `ajv-formats` and the annotation keyword `formerly` ("Former names").
+- compile under strict ajv 2020-12 with `ajv-formats` and the annotation keyword `formerly` ("Former names"), each `formerly` a non-empty list of unique, non-empty names (anything else SHALL be `meta-schema`).
+
+A wrong repo schema SHALL fail loudly: no fallback to the bundled template, no auto-repair; the remedy is a human revert to the last good commit.
 
 #### Scenario: Open object rejected
 - **WHEN** the repo's `ticket.json` sets `additionalProperties: true`
 - **THEN** validation SHALL report `meta-schema` for `tickets/.schema/ticket.json`, and every `ticket.md` SHALL still be checked against the core invariants
+
+#### Scenario: Name-keyed config maps
+- **WHEN** the repo's `config.json` admits the state-keyed `workflow.category` and `workflow.labels` maps and the `people` map through `additionalProperties` subschemas, and, separately, the repo's `ticket.json` sets `additionalProperties: {type: string}`
+- **THEN** the first SHALL pass and the second SHALL be `meta-schema`
 
 #### Scenario: Nested value rejected
 - **WHEN** the repo's `ticket.json` gives a property `type: object`
@@ -143,16 +149,24 @@ The package SHALL bundle a meta-schema `schemas/meta.json`, and the format core 
 - **THEN** validation SHALL report `meta-schema` and SHALL NOT fetch the URL
 
 #### Scenario: Pattern bounds
-- **WHEN** a repo schema holds a 201-character `pattern`, a pattern with the lookahead `(?=`, or 65 patterns
-- **THEN** validation SHALL report `meta-schema` for each, while a 200-character pattern SHALL pass
+- **WHEN** a repo schema holds a `pattern` of 201 code points, a pattern with the lookahead `(?=`, or 65 patterns
+- **THEN** validation SHALL report `meta-schema` for each, while a pattern of 200 code points SHALL pass
 
 #### Scenario: Schema that does not compile
 - **WHEN** a repo schema uses an unknown keyword (e.g. `maxLenght`) or an unknown `format`
 - **THEN** validation SHALL report `meta-schema` without throwing
 
+#### Scenario: Pattern syntax and counting
+- **WHEN** repo schema patterns use `(?<n>a)`, `(?:a)` or `\p{L}+`, or hold 200 code points of a non-BMP character; and, separately, use `(?!a)`, `(?<=a)` or `\1`, hold 201 code points, or bring the count to 65 with patterns in `$defs` and `propertyNames`
+- **THEN** the first group SHALL pass, and each of the second SHALL be `meta-schema`
+
+#### Scenario: Type list
+- **WHEN** a repo `ticket.json` property has `type: ["string", "null"]`, and, separately, `type: ["string", "object"]` or `type: ["array", "null"]`
+- **THEN** the first SHALL pass, and each of the others SHALL be `meta-schema`
+
 ### Requirement: Core invariants in code
 
-The format core SHALL enforce in code, independent of the repo schemas: the core keys of each kind — `ticket`: `schema`, `key`, `title`, `created`, `parent`, `status`, `status_category`, `resolution`, `assignee`, `updated`, `resolved` and the optional `imported_from`; `relations`, `comments`, `attachments`, `index`: every key of "Other file keys" and "Index and guide keys"; `guide`: `schema`, `title` — present when required, in this relative order and with the types of "Frontmatter key types"; the kb-safe profile; derived agreement; the event envelope and op fields ("Event op fields"); append-only events and comments; the closed layout; and the actor, URL and change-path rules. A repo schema that drops, renames, retypes or re-orders a core key SHALL be a `meta-schema` error. Every other template key (`type`, `priority`, `components`, `referenced_modules`, `labels`, `tags`, `fix_versions`, `rank`, `reporter`, `aliases`) SHALL be repo-owned: a repo schema MAY rename, retype or drop it, and the rules naming it SHALL apply while the repo schema has it under that name.
+The format core SHALL enforce in code, independent of the repo schemas: the core keys of each kind — `ticket`: `schema`, `key`, `title`, `created`, `parent`, `status`, `status_category`, `resolution`, `assignee`, `updated`, `resolved` and the optional `imported_from`; `relations`, `comments`, `attachments`, `index`: every key of "Other file keys" and "Index and guide keys"; `guide`: `schema`, `title` — present when required, in this relative order and with the types of "Frontmatter key types"; the kb-safe profile; derived agreement; the event envelope and op fields ("Event op fields"); append-only events and comments; the closed layout; and the actor, URL and change-path rules. Core keys also exist for `event`: the envelope (`id`, `ts`, `actor`, `op`, `src`), the closed set of ops and every branch's fields ("Event op fields"); for `config`: `schema`, `prefix`, `local_prefixes`, `workflow` with `states`, `initial`, `start`, `ready`, `category` and `labels`, `resolutions`, `types`, `priorities`, `relations`, `comment_themes`, `modules`, `people`, `bots`, `search_weights`, and the entry keys `name`, `formerly`, `retired`, `inverse`, `inverse_formerly`, `theme`, `pattern`, `when`, `factor`; for `binding`: `closed` and each rule's glob and `schema`. A repo schema that drops, renames, retypes or re-orders a core key, or drops, renames or adds an op or an op field, SHALL be a `meta-schema` error; a repo MAY add keys to `config` and `binding`. A core key the template requires SHALL stay required: a repo schema that removes it from `required` (for `event`, from a branch's `required`) or makes it optional by any other means (e.g. `if`/`then`, `dependentRequired`, `oneOf` alternatives) SHALL be `meta-schema`. Core keys and ops are compared with the running package's set, so an additive core change (a new op, op field or core key, design "Risks") SHALL be adopted by raising the CI tool pin and updating the affected `tickets/.schema/` files in one commit (`ticket-handler-cli`): a newer core meeting the older repo schema, or an older core meeting the newer one, SHALL report `meta-schema`. Every other template key (`type`, `priority`, `components`, `referenced_modules`, `labels`, `tags`, `fix_versions`, `rank`, `reporter`, `aliases`) SHALL be repo-owned: a repo schema MAY rename, retype or drop it, and the rules naming it SHALL apply while the repo schema has it under that name.
 
 #### Scenario: Schema drops a core key
 - **WHEN** the repo's `ticket.json` removes `status` from `properties` and `required`
@@ -162,13 +176,33 @@ The format core SHALL enforce in code, independent of the repo schemas: the core
 - **WHEN** the repo's `ticket.json` drops `fix_versions` and no `ticket.md` carries it
 - **THEN** validation SHALL report no diagnostic
 
+#### Scenario: Event schema changes an op
+- **WHEN** the repo's `event.json` drops the `move` branch, adds a `close` branch, renames `assign`'s `assignee` to `owner`, retypes `ts` to integer, or adds a field `note` to `move`
+- **THEN** validation SHALL report `meta-schema` for `tickets/.schema/event.json` in each case
+
+#### Scenario: Config or binding schema drops a core key
+- **WHEN** the repo's `config.json` drops `search_weights` or retypes `workflow.states` to a string, or `binding.json` drops `closed`; and, separately, `config.json` adds an optional key `team_lead`
+- **THEN** each of the first SHALL be `meta-schema`, and the added key SHALL report no diagnostic
+
+#### Scenario: Tool and repo schema out of step
+- **WHEN** a package adding an op `close` runs over a repo `event.json` without `close`, and, separately, the previous package runs over a repo `event.json` with `close`
+- **THEN** each SHALL report `meta-schema` for `tickets/.schema/event.json`, and in the second case an event line with `"op": "close"` SHALL be `event-schema`
+
+#### Scenario: Core key made optional
+- **WHEN** the repo's `ticket.json` removes `title` from `required` only, or `event.json` removes `actor` from the `move` branch's `required`
+- **THEN** validation SHALL report `meta-schema` for that schema
+
 ### Requirement: Repo schema files
 
-`tickets/.schema/` SHALL hold exactly one `<kind>.json` per kind (`guide`, `index`, `ticket`, `relations`, `comments`, `attachments`, `event`, `config`, `binding`); `tix init` copies them from the package's `schemas/` (`ticket-handler-cli`). A missing file SHALL be a `schema-file-missing` error, and any other tracked file under `.schema/` (e.g. a versioned `ticket@1.json`) SHALL be `layout-unexpected-file`. The format core SHALL NOT compare repo schemas with the bundled templates.
+`tickets/.schema/` SHALL hold exactly one `<kind>.json` per kind (`guide`, `index`, `ticket`, `relations`, `comments`, `attachments`, `event`, `config`, `binding`); `tix init` copies them from the package's `schemas/` (`ticket-handler-cli`). A missing file SHALL be a `schema-file-missing` error, also when `.frontmatter.yaml` binds a kind to it; the format core SHALL NOT fall back to the bundled template and offers no repair: files of that kind SHALL be checked against the core invariants only, and the remedy is a human revert to the last good commit. Any other tracked file under `.schema/` (e.g. a versioned `ticket@1.json`) SHALL be `layout-unexpected-file`. The format core SHALL NOT compare repo schemas with the bundled templates.
 
 #### Scenario: Missing repo schema
 - **WHEN** `tickets/.schema/event.json` is absent
 - **THEN** validation SHALL report `schema-file-missing` naming it
+
+#### Scenario: No fallback for a missing repo schema
+- **WHEN** `.frontmatter.yaml` binds `*/ticket.md` to `.schema/ticket.json`, that file is not tracked, `T-1/ticket.md` carries `zz_extra: 1` and `T-2/ticket.md` lacks `status`
+- **THEN** validation SHALL report `schema-file-missing` for `tickets/.schema/ticket.json`, `schema-missing-key` for `T-2`, and no `schema-unknown-key` for `T-1` (the bundled template is not used)
 
 #### Scenario: Extra file in .schema
 - **WHEN** `tickets/.schema/ticket@1.json` is tracked next to `ticket.json`
@@ -504,7 +538,7 @@ A folder SHALL have at most one `create`, carrying only `status`, which SHALL NO
 
 #### Scenario: Create in a done-category state
 - **WHEN** a `create` with `"src": "jira"` carries `status: not-planned`, a `done`-category state
-- **THEN** validation SHALL report an error, since `resolution` and `resolved` come only from a `move`
+- **THEN** validation SHALL report `create-status`, since `resolution` and `resolved` come only from a `move`
 
 #### Scenario: Initial state changed while a branch is open
 - **WHEN** the base changes `workflow.initial` from `backlog` to `triage` and a branch's new `create` without `src` carries `backlog`
@@ -592,7 +626,7 @@ The union (by event `id`) of two valid branches' events SHALL fold to a valid st
 
 ### Requirement: Merges not covered
 
-Validation SHALL report each of these union results as an error for the merging author to fix: re-parenting one ticket on two branches; a `link` and an `unlink` of one pair (asymmetric relation); one key created on two branches (two `create`s); a ticket folding to a state, relation or resolution another branch retired, or an event naming an entry another branch removed; event, comment or attachment id collisions. Concurrent static-field edits are git text conflicts, not validation errors.
+Validation SHALL report each of these union results as an error for the merging author to fix: re-parenting one ticket on two branches; a `link` and an `unlink` of one pair (asymmetric relation); one key created on two branches (two `create`s); a ticket folding to a state, relation or resolution another branch retired, or an event naming an entry another branch removed; event, comment or attachment id collisions; `config.yaml` or `tickets/.schema/` edits on both branches whose combination breaks a config or schema rule (e.g. `config-reserved-relation`, `name-reused`, `name-former-claimed`, `meta-schema` on the combined pattern count); a new `move` whose `from` is stale after a concurrent move ("Move starts from the folded status"); a `config.yaml` or `tickets/.schema/` edit on one branch (a rename, a deletion, a retirement, a newly required key) and files written on another branch to the old names or shape (`name-former`, `name-unknown`, `name-retired`, `schema-missing-key`, `schema-unknown-key`). Concurrent static-field edits are git text conflicts, not validation errors.
 
 #### Scenario: Link and unlink race is not covered
 - **WHEN** the union leaves `JNG-1` folding `blocks JNG-2` as linked and `JNG-2` folding `is_blocked_by JNG-1` as unlinked
@@ -616,7 +650,7 @@ A comment block SHALL span its heading line through its last non-blank line; the
 
 ### Requirement: Per-event workflow moves
 
-There SHALL be no transition graph. A `move` SHALL be valid when its `from` and `to`, after mapping former names to their entries ("Former names"), are configured states, independent of the other events, in any folder, imported or not (retired names: "Retired states"; same status: "Same-status resolution change"). Any active state MAY follow any other; no format diagnostic exists for a move between two configured states. A backward move ("State order and backward moves") SHALL NOT be reported.
+There SHALL be no transition graph. A `move` SHALL be valid when its `from` and `to`, after mapping former names to their entries ("Former names"), are configured states, independent of the other events, in any folder, imported or not (retired names: "Retired states"; same status: "Same-status resolution change"). Any active state MAY follow any other; no workflow diagnostic exists for a move between two configured states. The rules that report a `move` on other grounds still apply: "Move starts from the folded status" (`move-from-stale`), the `src` rules of "Imported folders" and "Imports against a base", `event-before-create`, and "Retired values are not folded" for the folded result. A backward move ("State order and backward moves") SHALL NOT be reported.
 
 #### Scenario: Any-to-any move is valid
 - **WHEN** a `move` without `src` has `from: backlog, to: done`, then another `from: done, to: in-progress`, in a folder whose `create` has no `src`
@@ -1060,7 +1094,7 @@ A change to a repo schema or to `config.yaml` (add, rename, retype or retire a k
 
 #### Scenario: Renamed key
 - **WHEN** the repo's `ticket.json` renames `fix_versions` to `releases` with `formerly: [fix_versions]` and a `ticket.md` still carries `fix_versions`
-- **THEN** validation SHALL report `name-former` for that file naming `releases`
+- **THEN** validation SHALL report `name-former` for that file naming `releases`, and SHALL NOT also report `schema-unknown-key` for `fix_versions` or `schema-missing-key` for `releases` (one error per renamed key)
 
 #### Scenario: Retyped key
 - **WHEN** the repo's `ticket.json` changes `rank` from integer to string and a `ticket.md` carries `rank: 5`
@@ -1084,11 +1118,15 @@ A change to a repo schema or to `config.yaml` (add, rename, retype or retire a k
 
 ### Requirement: Kind fixed by path
 
-The binding is untrusted: the format core SHALL fix each file's kind by its path (`AGENTS.md` → guide, `index.md` → index, `*/ticket.md` → ticket, `*/relations.md` → relations, `*/comments.md` → comments, `*/attachments.md` → attachments, `*/events.jsonl` → event per line, `config.yaml` → config). A rule SHALL name the `.schema/<kind>.json` of that kind; a rule naming a schema of another kind SHALL be an error.
+The binding is untrusted: the format core SHALL fix each file's kind by its path (`AGENTS.md` → guide, `index.md` → index, `*/ticket.md` → ticket, `*/relations.md` → relations, `*/comments.md` → comments, `*/attachments.md` → attachments, `*/events.jsonl` → event per line, `config.yaml` → config). A rule SHALL name the `.schema/<kind>.json` of that kind, matched as that exact string; a rule naming a schema of another kind, or the same file spelt otherwise (`./.schema/ticket.json`, `.schema//ticket.json`, `tickets/.schema/ticket.json`), SHALL be `schema-unbound`.
 
 #### Scenario: Binding swaps a kind
 - **WHEN** `.frontmatter.yaml` binds `*/ticket.md` to `.schema/guide.json`
 - **THEN** validation SHALL report an error and SHALL validate `ticket.md` files as kind `ticket`
+
+#### Scenario: Schema path spelt differently
+- **WHEN** `.frontmatter.yaml` binds `*/ticket.md` to `./.schema/ticket.json` or `.schema//ticket.json`
+- **THEN** validation SHALL report `schema-unbound` on `tickets/.frontmatter.yaml`, while a rule naming `.schema/ticket.json` SHALL report none
 
 ### Requirement: Tags mirror grouping keys
 
@@ -1123,7 +1161,7 @@ Every relation SHALL appear as a frontmatter key in `relations.md` and as a body
 - **THEN** `config.yaml` validation SHALL report an error
 
 #### Scenario: Config with transitions rejected
-- **WHEN** `config.yaml` carries `workflow.transitions` or `workflow.retired_transitions`
+- **WHEN** `config.yaml` carries `workflow.transitions` or `workflow.retired_transitions` and the repo `config.json` is the bundled template
 - **THEN** `config.yaml` validation SHALL report `schema-unknown-key`
 
 ### Requirement: Initial state
@@ -1131,8 +1169,8 @@ Every relation SHALL appear as a frontmatter key in `relations.md` and as a body
 `workflow.initial` SHALL be an active state outside the `done` category.
 
 #### Scenario: Initial state in a done category
-- **WHEN** `config.yaml` sets `workflow.initial` to a `done`-category or retired state
-- **THEN** `config.yaml` validation SHALL report an error
+- **WHEN** `config.yaml` sets `workflow.initial` to a `done`-category state, and, separately, to a retired state
+- **THEN** `config.yaml` validation SHALL report `workflow-ref` for the first and `name-retired` for the second
 
 ### Requirement: Start and ready states
 
@@ -1140,11 +1178,11 @@ Every relation SHALL appear as a frontmatter key in `relations.md` and as a body
 
 #### Scenario: Start state in the wrong category
 - **WHEN** `config.yaml` sets `workflow.start` to a `todo`-category, `done`-category, retired or unknown state
-- **THEN** `config.yaml` validation SHALL report an error
+- **THEN** `config.yaml` validation SHALL report `workflow-ref`, `workflow-ref`, `name-retired` and `name-unknown` respectively
 
 #### Scenario: Ready state in the wrong category
 - **WHEN** `config.yaml` sets `workflow.ready` to an `in-progress`-category, `done`-category, retired or unknown state
-- **THEN** `config.yaml` validation SHALL report an error
+- **THEN** `config.yaml` validation SHALL report `workflow-ref`, `workflow-ref`, `name-retired` and `name-unknown` respectively
 
 #### Scenario: Start or ready missing
 - **WHEN** `config.yaml` omits `workflow.start` or `workflow.ready`
@@ -1168,7 +1206,7 @@ The template `templates/config.yaml` SHALL set `workflow.labels` to Backlog, Tod
 
 ### Requirement: State order and backward moves
 
-`stateRank(config, state)` SHALL return the index of `state` in `workflow.states`, except that every `done`-category state SHALL get the rank of the first `done`-category state; it SHALL be pure. A move SHALL be backward when `stateRank(to) < stateRank(from)`. Backward SHALL NOT be a validation diagnostic: the tree check, `tix validate`, `tix resolve` and `src` moves SHALL never report it; producers MAY warn at write time (`ticket-handler-cli`).
+`stateRank(config, state)` SHALL map `state` through `formerly` names first ("Former names") and SHALL return the index of the resulting state in `workflow.states` (retired states included, so ranks of active states MAY have gaps), or `undefined` when it names no state, except that every `done`-category state SHALL get the rank of the first `done`-category state; it SHALL be pure. A move SHALL be backward when `stateRank(to) < stateRank(from)`. Backward SHALL NOT be a validation diagnostic: the tree check, `tix validate`, `tix resolve` and `src` moves SHALL never report it; producers MAY warn at write time (`ticket-handler-cli`).
 
 #### Scenario: Template ranks
 - **WHEN** `stateRank` runs over the template config
@@ -1177,6 +1215,10 @@ The template `templates/config.yaml` SHALL set `workflow.labels` to Backlog, Tod
 #### Scenario: Backward and forward moves
 - **WHEN** moves `in-review → in-progress`, `done → todo`, `todo → backlog`, `not-planned → in-progress`, `done → not-planned` and `not-planned → duplicate` are ranked with the template config
 - **THEN** the first four SHALL be backward and the last two SHALL NOT
+
+#### Scenario: Rank of a former or unknown name
+- **WHEN** `in-review` carries `formerly: [review]` and `stateRank` runs for `review` and for `nope`
+- **THEN** `review` SHALL rank as `in-review`, and `nope` SHALL yield `undefined`
 
 #### Scenario: Backward move is no diagnostic
 - **WHEN** a folder holds a valid `move` `done → todo`
@@ -1196,7 +1238,7 @@ A relation name or inverse SHALL match `^[a-z][a-z0-9_]*$`, SHALL NOT be `parent
 
 ### Requirement: Configuration changes
 
-A change to `config.yaml` SHALL be accompanied by regeneration of every affected folder in the same PR; the tree check SHALL report every resulting derived-value mismatch. Rendering SHALL NOT depend on the order of entries in `config.yaml`. A state, relation direction or resolution name an event uses (an entry's name or a `formerly` name) removed from `config.yaml` SHALL be `config-name-removed` with a comparison base whose `config.yaml` had it, else `name-unknown`; an entry SHALL be deleted only when no event names it, else it stays as `retired: true`.
+A change to `config.yaml` SHALL be accompanied by regeneration of every affected folder in the same PR; the tree check SHALL report every resulting derived-value mismatch. Rendering SHALL NOT depend on the order of entries in `config.yaml`. A state, relation direction or resolution name an event uses (an entry's name or a `formerly` name) removed from `config.yaml` SHALL be `config-name-removed` with a comparison base whose `config.yaml` had it, else `name-unknown`; an entry SHALL be deleted only when no event names it, else it stays as `retired: true`. A type or priority (or another entry a current file's static value names) deleted from `config.yaml` while a current file uses it SHALL be `config-name-removed` on `config.yaml` with a comparison base whose `config.yaml` had it, and in every case `name-unknown` on each current file using it (no suppression for current files; for events `config-name-removed` replaces `name-unknown`).
 
 #### Scenario: Relation pairs reordered
 - **WHEN** only the order of `relations` entries in `config.yaml` changes
@@ -1209,6 +1251,10 @@ A change to `config.yaml` SHALL be accompanied by regeneration of every affected
 #### Scenario: State removed while events use it
 - **WHEN** a PR deletes state `in-review` from `workflow.states` keeping it neither as a retired entry nor in a `formerly` list, and an event uses `in-review`
 - **THEN** validation with that base SHALL report a `config-name-removed` error for that event, naming `in-review` and the `retired: true` and `formerly` options, and validation without a base a `name-unknown` error instead
+
+#### Scenario: Type removed while tickets use it
+- **WHEN** a PR deletes type `Spike` from `types` and `T-1`, `T-2` carry `type: Spike`
+- **THEN** validation with a base whose `config.yaml` had `Spike` SHALL report `config-name-removed` on `config.yaml` naming `Spike` and `name-unknown` on `T-1` and on `T-2`, and validation without a base the two `name-unknown` only
 
 ### Requirement: Config edits that history depends on
 
@@ -1228,7 +1274,7 @@ With a comparison base, a `config.yaml` edit (the tree's `config.yaml` against t
 
 ### Requirement: Config edits to initial state, types and priorities
 
-With a comparison base, a `config.yaml` edit (the tree's `config.yaml` against the base's) SHALL be an error, naming what depends on it, when it changes `workflow.initial` while an imported folder without `create` or `move` folds from it, or removes a `type` or `priority` a ticket uses.
+With a comparison base, a `config.yaml` edit (the tree's `config.yaml` against the base's) SHALL be an error, naming what depends on it, when it changes `workflow.initial` to another state (a `formerly` rename is the same state, "Former names") while an imported folder without `create` or `move` folds from it. Removing a `type` or `priority` a ticket uses is `config-name-removed` ("Configuration changes").
 
 #### Scenario: Initial state changed under an imported folder
 - **WHEN** an imported folder has no `create` and no `move`, and a PR changes `workflow.initial`
@@ -1236,7 +1282,7 @@ With a comparison base, a `config.yaml` edit (the tree's `config.yaml` against t
 
 ### Requirement: Former names
 
-Every `config.yaml` entry — a state, resolution, type or priority, written as a bare name or as `{name, formerly?, retired?}`, and a relation pair `{name, inverse, formerly?, inverse_formerly?, retired?}` — and every property of a repo schema (custom annotation keyword `formerly`) MAY carry `formerly: [old names]` (`inverse_formerly` for the inverse direction of a pair). A rename SHALL keep the entry, change its name and append the old name to `formerly`, keeping earlier former names. A name in an event SHALL resolve when it equals an entry's name or one of its `formerly` names, and the fold SHALL map it to the entry's current name, so derived files show the current name after `regenerate` with no per-ticket event. The templates carry no `formerly`.
+Every `config.yaml` entry — a state, resolution, type or priority, written as a bare name or as `{name, formerly?, retired?}`, and a relation pair `{name, inverse, formerly?, inverse_formerly?, retired?}` — and every property of a repo schema (custom annotation keyword `formerly`) MAY carry `formerly: [old names]` (`inverse_formerly` for the inverse direction of a pair). `formerly` and `inverse_formerly` SHALL each be a non-empty list of unique, non-empty names; anything else (empty list, empty string, duplicate, scalar instead of list) SHALL be `schema-value` in `config.yaml` and `meta-schema` in a schema annotation. A self-inverse pair (`inverse` equals `name`) SHALL carry both lists or neither, holding the same names in any order (no exception: producers always write both); only one present, or differing lists, SHALL be `schema-value`. A rename SHALL keep the entry, change its name and append the old name to `formerly`, keeping earlier former names. A name in an event SHALL resolve when it equals an entry's name or one of its `formerly` names, and the fold SHALL map it to the entry's current name, so derived files show the current name after `regenerate` with no per-ticket event. A `formerly` rename of a state SHALL be the same state, `workflow.initial` included: wherever two state names are compared (a `create` status against `workflow.initial` of the tree or of the comparison base, the fold start of an imported folder, a `move` `from` against the folded status, a `config.yaml` edit against the base), both SHALL be mapped through `formerly` first, so renaming `workflow.initial` SHALL NOT invalidate an existing `create` or an imported folder. The templates carry no `formerly`.
 
 #### Scenario: Old events survive a rename
 - **WHEN** state `review` carries `formerly: [in-review]` and a `move` has `to: in-review`
@@ -1254,13 +1300,25 @@ Every `config.yaml` entry — a state, resolution, type or priority, written as 
 - **WHEN** state `c` carries `formerly: [a, b]` and events use `a` and `b`
 - **THEN** both SHALL fold to `c`
 
+#### Scenario: Initial state renamed
+- **WHEN** the base has `workflow.initial: backlog`, a PR renames it to `{name: open, formerly: [backlog]}` with `workflow.initial: open`, `T-1` has a `create` without `src` carrying `status: backlog`, and imported `T-3` has no `create` and no `move`
+- **THEN** validation with the base SHALL report no error for `T-1`'s `create` and no `config.yaml` error, and `T-1` and `T-3` SHALL fold to `status: open`
+
+#### Scenario: Malformed formerly list
+- **WHEN** `config.yaml` entries carry `formerly: []`, `formerly: [""]`, `formerly: [a, a]` or `formerly: a`, and a repo schema property the annotation `formerly: []`
+- **THEN** each `config.yaml` case SHALL be `schema-value` and the schema case `meta-schema`
+
+#### Scenario: Self-inverse pair renamed
+- **WHEN** the self-inverse pair `relates_to`/`relates_to` carries `formerly: [related]` and `inverse_formerly: [related]`; and, separately, only `formerly: [related]`, or `formerly: [a, b]` with `inverse_formerly: [a]`
+- **THEN** the first SHALL report no diagnostic (no `name-former-claimed`), and each of the others `schema-value` on `config.yaml`
+
 #### Scenario: Templates without formerly
 - **WHEN** the packed `templates/config.yaml` and `schemas/*.json` are read
 - **THEN** none SHALL carry `formerly`, `inverse_formerly` or `retired`
 
 ### Requirement: No name reuse
 
-A name in any `formerly` list SHALL never be an active name again, so every name keeps one meaning and no rename date is needed. Within each name space — states, resolutions, types, priorities, relation directions (incl. the built-in `parent` and `child`) and the properties of each repo schema — every entry name and every `formerly` name SHALL be unique: a `formerly` name equal to an entry's name, active or retired, SHALL be `name-reused`, and one name in two entries' `formerly` lists SHALL be `name-former-claimed`. With a comparison base, a name an event uses SHALL resolve to the same entry as on the base (the entry of the same name, or the entry whose `formerly` holds the base entry's name), else `name-reused`.
+A name in any `formerly` list SHALL never be an active name again, so every name keeps one meaning and no rename date is needed. Within each name space — states, resolutions, types, priorities, relation directions (incl. the built-in `parent` and `child`) and the properties of each repo schema — every entry name and every `formerly` name SHALL be unique: a `formerly` name equal to an entry's name, active or retired, SHALL be `name-reused`, and one name in two entries' `formerly` lists SHALL be `name-former-claimed`; the identical `formerly` and `inverse_formerly` of a self-inverse pair are one claim. With a comparison base, a name an event uses SHALL resolve to the same entry as on the base (the entry of the same name, or the entry whose `formerly` holds the base entry's name), else `name-reused`.
 
 #### Scenario: Former name made active again
 - **WHEN** state `review` carries `formerly: [in-review]` and `workflow.states` also lists `in-review`
@@ -1300,7 +1358,7 @@ Every `config.yaml` entry MAY carry `retired: true`. A retired entry SHALL keep 
 
 ### Requirement: Current files use active names
 
-Every frontmatter key and static value of a current file, and every `config.yaml` reference to an entry (`workflow.initial`, `start`, `ready`, `workflow.labels` keys), SHALL use active names only: a retired name SHALL be `name-retired`, a `formerly` name `name-former` naming the current name, and validation SHALL list every offender. Derived values follow "Derived files agree with their folder" and "Retired values are not folded". The fix SHALL be an ordinary producer write (`tix move`, `tix unlink`, `tix edit`, or `tix validate --fix` applying the `formerly` renames; `ticket-handler-cli`).
+Every frontmatter key and static value of a current file, and every `config.yaml` reference to an entry (`workflow.initial`, `start`, `ready`, `workflow.category` keys, `workflow.labels` keys, the names in `search_weights` conditions; every map keyed by an entry name), SHALL use active names only: a retired name SHALL be `name-retired`, a `formerly` name `name-former` naming the current name, and validation SHALL list every offender. A `workflow.category` key of a retired state is required ("Retirement flag"), not an offence. A former name of a retired entry SHALL be `name-retired` only (no `name-former`), and a fixer (`tix validate --fix`) SHALL NOT change it: a human chooses a value or reverts. A frontmatter block holding a static key (a repo schema property) together with a key that is one of that property's `formerly` names SHALL be `name-former-duplicate`, whose message names both keys and the remedy `tix edit <KEY> --unset <former key>` (with `--set <key>=…` to keep the old value); that former key SHALL NOT also be reported as `name-former` (one error per pair), the pair SHALL NOT be a `frontmatter-parse` repeated key (the keys differ), equal values under both keys SHALL change nothing, and `tix validate --fix` SHALL NOT change either key: a human chooses the value. The one exception is a merge: `tix resolve` keeps the current key, applies `tix edit <KEY> --unset <former key>` itself and warns naming both values (`ticket-handler-cli`). No list value can hold a former and a current value, since no list-valued entry kind carries `formerly` (design Open Question 14). Derived values follow "Derived files agree with their folder" and "Retired values are not folded". The fix SHALL be an ordinary producer write (`tix move`, `tix unlink`, `tix edit`, or `tix validate --fix` applying the `formerly` renames; `ticket-handler-cli`).
 
 #### Scenario: Retired type still used
 - **WHEN** type `Story` is `retired: true` and two `ticket.md` files carry `type: Story`
@@ -1313,6 +1371,22 @@ Every frontmatter key and static value of a current file, and every `config.yaml
 #### Scenario: Config reference to a retired state
 - **WHEN** `workflow.ready` names a retired state
 - **THEN** `config.yaml` validation SHALL report `name-retired`
+
+#### Scenario: Former name of a retired entry
+- **WHEN** type `Feature` is `retired: true` with `formerly: [Story]` and a `ticket.md` carries `type: Story`
+- **THEN** validation SHALL report `name-retired` for that file and no `name-former`
+
+#### Scenario: Key and its former name in one file
+- **WHEN** the repo's `ticket.json` property `fix_versions` carries `formerly: [releases]` and `T-1/ticket.md` carries `releases: [1.2]` and `fix_versions: [1.3]`
+- **THEN** validation SHALL report one `name-former-duplicate` for that file naming `fix_versions` and `releases` and the remedy `tix edit T-1 --unset releases`, and no `name-former` and no `frontmatter-parse` for that pair
+
+#### Scenario: Same value under a key and its former name
+- **WHEN** the property `fix_versions` carries `formerly: [releases]` and `T-1/ticket.md` carries `releases: [1.3]` and `fix_versions: [1.3]`
+- **THEN** validation SHALL report `name-former-duplicate` for that file, as for differing values
+
+#### Scenario: Config map keyed by a former name
+- **WHEN** state `review` carries `formerly: [in-review]`, and `workflow.category`, `workflow.labels` or a `search_weights` condition uses `in-review`
+- **THEN** `config.yaml` validation SHALL report `name-former` naming `review` for each
 
 ### Requirement: Event names resolve
 
@@ -1376,7 +1450,7 @@ A folded `status` in a retired state, a folded relation under a retired directio
 
 ### Requirement: Workflow labels
 
-`config.yaml` SHALL admit an optional `workflow.labels` map from state to display string; every key SHALL be an active state (a retired state or a `formerly` name SHALL be an error) and every value a kb-safe string. The template `config.yaml` SHALL set it to display names ("Template workflow").
+`config.yaml` SHALL admit an optional `workflow.labels` map from state to display string; every key SHALL be an active state (a retired state SHALL be `name-retired`, a `formerly` name `name-former`, any other non-state `workflow-label`) and every value a kb-safe string. The template `config.yaml` SHALL set it to display names ("Template workflow").
 
 #### Scenario: Label for an unknown state
 - **WHEN** `workflow.labels` has the key `wip` and `wip` is no state, or a key that is a retired state or a former name
@@ -1738,12 +1812,12 @@ A diagnostic's `rule` SHALL be a stable identifier from the catalogue, which the
 | `conflict-marker` | error | a full conflict-marker sequence in `events.jsonl`, frontmatter, or outside fenced code |
 | `layout-missing-entry` | error | `tickets/AGENTS.md`, `config.yaml` or `.frontmatter.yaml` absent while `tickets/` exists |
 | `layout-unexpected-file` | error | an entry outside the closed layout or folder contents (case-sensitive names, incl. a `.schema/` file other than the nine `<kind>.json`), or an unbound file |
-| `schema-file-missing` | error | a kind's `tickets/.schema/<kind>.json` is absent |
-| `meta-schema` | error | a repo schema that is not JSON, fails the bundled meta-schema or strict-ajv compilation, or drops, renames, retypes or re-orders a core key |
-| `schema-unbound` | error | a binding rule names no `.schema/<kind>.json` of the kind its path fixes, or a file's `schema:` is not that kind's name |
+| `schema-file-missing` | error | a kind's `tickets/.schema/<kind>.json` is absent (no fallback to the bundled template) |
+| `meta-schema` | error | a repo schema that is not JSON, fails the bundled meta-schema or strict-ajv compilation (incl. a malformed `formerly` annotation), drops, renames, retypes or re-orders a core key, makes a required core key optional, or drops, renames or adds an op or op field |
+| `schema-unbound` | error | a binding rule names no `.schema/<kind>.json` (exact string) of the kind its path fixes, or a file's `schema:` is not that kind's name |
 | `schema-unknown-key` | error | a key outside the closed schema (any kind, incl. `config.yaml`) |
 | `schema-missing-key` | error | a required key is absent |
-| `schema-value` | error | a value fails its type, pattern, range, emptiness, canonical-integer or calendar rule |
+| `schema-value` | error | a value fails its type, pattern, range, emptiness, canonical-integer or calendar rule (incl. a malformed `formerly` / `inverse_formerly` list in `config.yaml`, or a self-inverse pair whose lists differ or are not both present) |
 | `key-order` | error | frontmatter keys or relation directions out of canonical order |
 | `frontmatter-missing` | error | a `.md` file under `tickets/` (outside `*/attachments/`) without frontmatter |
 | `frontmatter-parse` | error | an unparseable frontmatter block, or a repeated key |
@@ -1762,14 +1836,15 @@ A diagnostic's `rule` SHALL be a stable identifier from the catalogue, which the
 | `event-schema` | error | an event fails `event.json` or the core event shape: fields, `op` fields, edit fields, `ts`, actor shape, an unknown `op`, or any `v` key |
 | `event-before-create` | error | an event ordered before the folder's `create` |
 | `create-duplicate` | error | more than one `create` in a folder |
-| `create-status` | error / warning | a `create` without `src` whose status ≠ `workflow.initial`; error when new, else warning |
+| `create-status` | error / warning | a `create` without `src` whose status ≠ `workflow.initial`, error when new, else warning; any `create` (with or without `src`) whose status is `done`-category, always an error |
 | `event-id-collision` | error | two different lines share an event id |
 | `base-event-changed` | error | a base line's bytes or position changed |
 | `base-event-missing` | error | a base line deleted |
 | `move-from-stale` | error | a new `move` whose `from` ≠ the folded status |
 | `name-retired` | error | a folded value (status, relation direction, resolution), a current-file value or a `config.yaml` reference naming a retired entry |
-| `name-former` | error | a current-file key or value, or a `config.yaml` reference, using a `formerly` name instead of the entry's current name |
-| `name-unknown` | error | an event name, a current-file value (state, type, priority, relation, resolution) or a `config.yaml` reference naming no entry name or `formerly` name, unless `config-name-removed` applies |
+| `name-former` | error | a current-file key or value, or a `config.yaml` reference, using a `formerly` name of an active entry instead of its current name (of a retired entry: `name-retired`; beside its current key: `name-former-duplicate`) |
+| `name-former-duplicate` | error | a frontmatter block holding a repo schema property's key and one of its `formerly` names; message names both keys and the remedy `tix edit <KEY> --unset <former key>`; never fixed by a fixer (`tix resolve` applies the `--unset` itself during a merge) |
+| `name-unknown` | error | an event name, a current-file value (state, type, priority, relation, resolution) or a `config.yaml` reference naming no entry name or `formerly` name; for an event not when `config-name-removed` applies (a current file gets both) |
 | `derived-mismatch` | error | a derived value or body differs from the fold of its folder (incl. the `tags` mirror) |
 | `index-changed` | error | `index.md` added, modified or deleted vs the base without `allowIndexChange` |
 | `relation-asymmetric` | error | a symmetric relation present on one side only |
@@ -1781,9 +1856,10 @@ A diagnostic's `rule` SHALL be a stable identifier from the catalogue, which the
 | `config-reserved-relation` | error | a relation name or inverse that is reserved or a schema/kb key |
 | `name-reused` | error | a `formerly` name equal to an entry's name in the same name space, or, with a comparison base, an event's name resolving to another entry than on the base |
 | `name-former-claimed` | error | one name in the `formerly` lists of two entries of the same name space |
-| `config-name-removed` | error | with a comparison base whose `config.yaml` had it, an entry name or `formerly` name an event uses removed from `config.yaml` (without such a base: `name-unknown`) |
+| `config-name-removed` | error | with a comparison base whose `config.yaml` had it, an entry name or `formerly` name an event or a current file uses removed from `config.yaml` (without such a base: `name-unknown`) |
 | `config-edit-dependent` | error | a `config.yaml` edit that history depends on |
-| `workflow-label` | error | a `workflow.labels` key that is no active state, or an unsafe label |
+| `workflow-ref` | error | `workflow.initial` in the `done` category, `workflow.start` outside `in-progress` or `workflow.ready` outside `todo` (retired: `name-retired`, former: `name-former`, unknown: `name-unknown`) |
+| `workflow-label` | error | a `workflow.labels` key that names no state (retired: `name-retired`, former: `name-former`), or an unsafe label |
 | `theme-pattern` | error | a theme pattern over its bounds or with an empty phrase |
 | `condition-shape` | error | a `when` condition outside the grammar or ill-typed |
 | `search-weight-factor` | error | a search weight factor out of range |
