@@ -21,6 +21,8 @@ vi.mock("@blackbelt-technology/pi-dashboard-shared/platform/commands.js", () => 
 }));
 vi.mock("../model-proxy/registry-singleton.js", () => ({
   refreshModelRegistry: () => Promise.resolve(),
+  // Read by package-provider-ids (via the package refresh coordinator). See change: refresh-session-models-on-provider-change.
+  peekModelRegistry: () => null,
 }));
 
 import { beginFlow, pluginFlowProvider } from "../auth/begin-flow.js";

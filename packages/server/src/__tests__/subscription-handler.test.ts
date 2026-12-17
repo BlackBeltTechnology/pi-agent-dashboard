@@ -12,6 +12,10 @@ vi.mock("../model-proxy/settled-model-windows.js", () => ({
   setSettledModelWindows: () => {},
 }));
 
+// Throttled package model refresh (D4). See change: refresh-session-models-on-provider-change.
+const pkgRefresh = vi.hoisted(() => ({ maybe: vi.fn() }));
+vi.mock("../model-proxy/package-model-refresh.js", () => ({ maybeSharedPackageRefresh: pkgRefresh.maybe }));
+
 import type { BrowserHandlerContext } from "../browser-handlers/handler-context.js";
 import { handleSubscribe, replaySessionAssets, sendEventBatches } from "../browser-handlers/subscription-handler.js";
 import { createDirectoryService, type DirectoryService, type LoadResult } from "../directory-service.js";
@@ -57,6 +61,18 @@ describe("handleSubscribe — metadata requests on subscribe", () => {
     expect(calls[1]).toEqual(["s1", { type: "request_models", sessionId: "s1" }]);
     expect(calls[2]).toEqual(["s1", { type: "request_providers", sessionId: "s1" }]);
     expect(calls[3]).toEqual(["s1", { type: "request_roles", sessionId: "s1" }]);
+  });
+  it("#E17 forwards request_models first, then starts the throttled package refresh once", () => {
+    pkgRefresh.maybe.mockReset();
+    const ctx = createMockContext();
+    const send = ctx.piGateway.sendToSession as any;
+    let forwardedBefore = false;
+    pkgRefresh.maybe.mockImplementation(() => {
+      forwardedBefore = send.mock.calls.some((c: any[]) => c[1].type === "request_models");
+    });
+    handleSubscribe({ type: "subscribe", sessionId: "s1" }, new Set<string>(), ctx);
+    expect(pkgRefresh.maybe).toHaveBeenCalledTimes(1);
+    expect(forwardedBefore).toBe(true);
   });
 });
 

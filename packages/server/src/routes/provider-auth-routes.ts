@@ -80,6 +80,7 @@ import {
   runCompletionTest,
   scheduleCompletionTest,
 } from "../model-proxy/completion-test.js";
+import { refreshPackageProviders } from "../model-proxy/package-model-refresh.js";
 import { refreshModelRegistry } from "../model-proxy/registry-singleton.js";
 import { isCatalogueReady } from "../package/provider-catalogue-cache.js";
 import type { BrowserGateway } from "../pairing/browser-gateway.js";
@@ -122,6 +123,11 @@ export interface ProviderAuthRouteDeps {
   hostDetect?: HostDetectDeps;
   /** Vertex key-check overrides (tests: stubbed fetch / timeout). */
   keyCheck?: Omit<KeyCheckDeps, "log">;
+  /**
+   * Pull a package provider's models after its credential changed. Default: the package refresh
+   * coordinator. See change: refresh-session-models-on-provider-change (D3).
+   */
+  refreshPackageProvider?: (id: string) => Promise<unknown>;
 }
 
 export type ParsedBody =
@@ -215,6 +221,15 @@ export function registerProviderAuthRoutes(
     piGateway.broadcast({ type: "credentials_updated" });
     // Eager-refresh model proxy registry so /v1/models reflects the change.
     refreshModelRegistry().catch(() => {});
+  }
+  const refreshPackageProvider =
+    deps.refreshPackageProvider ?? ((id: string) => refreshPackageProviders([id], "credential"));
+  /** Setup sync (D3): a package provider's models are pulled, then bridges are told again. Built-ins: no-op. */
+  function syncPackageProvider(id: string): void {
+    if (!getPackageProviderIds().has(id)) return;
+    void refreshPackageProvider(id)
+      .catch(() => {})
+      .then(() => notifyBridges());
   }
 
   /**
@@ -508,6 +523,7 @@ export function registerProviderAuthRoutes(
           clearKeyCheck(authJsonKey);
         }
         notifyBridges();
+        syncPackageProvider(authJsonKey);
         // Completion test (D6): a removal drops the row's result; a save marks the row `testing` NOW (so the
         // row returned below carries it) and tests it once. The copies of the base provider no longer hold.
         // Package providers have no Connected row: nothing to test. See change: add-provider-completion-test.
@@ -582,6 +598,7 @@ export function registerProviderAuthRoutes(
         return reply.code(500).send({ error: err.message || "Failed to remove credential" });
       }
       notifyBridges();
+      syncPackageProvider(resolveAuthJsonKey(request.params.provider));
       // The credential is gone: its result (and its copies') no longer describes anything.
       dropCompletionResults([{ source: "auth", id: request.params.provider }]);
       invalidateCopiesOf(resolveAuthJsonKey(request.params.provider));

@@ -281,13 +281,14 @@ import { startEventLoopSampler } from "./metrics/eventloop-sampler.js";
 import { createEventLoopSpikeMetrics } from "./metrics/eventloop-spike-metrics.js";
 import { createHydrationMetrics } from "./metrics/hydration-metrics.js";
 import { createModelProxyAuthGate } from "./model-proxy/auth-gate.js";
+import { configurePackageModelRefresh } from "./model-proxy/package-model-refresh.js";
 import { packageProviderIds, watchSessionPackageProviders } from "./model-proxy/package-provider-ids.js";
 import {
   getPackageProviderLoader,
   startPackageProviderLoad,
 } from "./model-proxy/package-provider-loader.js";
 import { getModelRegistry, getStreamSimpleFn, refreshModelRegistry } from "./model-proxy/registry-singleton.js";
-import { getServerModelRuntime } from "./model-proxy/server-model-runtime.js";
+import { getServerModelRuntime, setSharedModelsIds } from "./model-proxy/server-model-runtime.js";
 import { callPiAiStreamSimple } from "./model-proxy/streamer.js";
 import { currentGlobalWorkflowSignature } from "./openspec/global-signature.js";
 import { createOpenSpecGroupStore, joinGroupIdsToOpenSpecData } from "./openspec/openspec-group-store.js";
@@ -3833,6 +3834,12 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
   // See change: package-registered-provider-loading.
   const packageProviderLoader = getPackageProviderLoader();
   packageProviderLoader.setBroadcast((msg) => browserGateway.broadcastToAll(msg));
+  // Package model lists the server stored reach sessions on their next
+  // credentials_updated. See change: refresh-session-models-on-provider-change.
+  const notifyPackageModels = () => piGateway.broadcast({ type: "credentials_updated" });
+  packageProviderLoader.setNotifyBridges(notifyPackageModels);
+  configurePackageModelRefresh({ notifyBridges: notifyPackageModels });
+  setSharedModelsIds(() => packageProviderIds.loaderOwned());
   registerPackageProvidersRoutes(fastify, {
     loader: packageProviderLoader,
     // Sign-in writes a credential: same bridge reload + registry refresh as provider-auth writes.

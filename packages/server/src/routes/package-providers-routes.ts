@@ -60,6 +60,7 @@ import {
   writePackageCredential,
 } from "../auth/provider-auth-storage.js";
 import { envNames } from "../auth/provider-block-checks.js";
+import { refreshPackageProviders } from "../model-proxy/package-model-refresh.js";
 import type {
   NativeProviderLike,
   PackageProviderApplyState,
@@ -96,8 +97,11 @@ export interface PackageProvidersRouteDeps {
   env?: NodeJS.ProcessEnv;
   /** Tell bridges + the model registry that credentials changed (sign-in write). Default: none. */
   notifyBridges?: () => void;
-  /** Refresh one provider's models after a sign-in write. Default: `runtime.refresh` for that id (best effort). */
-  refreshProvider?: (id: string) => Promise<void>;
+  /**
+   * Pull one provider's models after a setup write; a follow-up `notifyBridges()` runs once it
+   * settles. Default: the package refresh coordinator. See change: refresh-session-models-on-provider-change (D3).
+   */
+  refreshProvider?: (id: string, trigger: "signin" | "credential") => Promise<unknown>;
   /** Bound on the post-write availability refresh (ms). Default 5000. See change: package-provider-setup (D2). */
   availabilityWaitMs?: number;
 }
@@ -443,12 +447,13 @@ export function registerPackageProvidersRoutes(fastify: FastifyInstance, deps: P
   /** Per provider id: package logins that have not resolved/rejected yet (cancelled ones may hang). */
   const unsettledLogins = new Map<string, number>();
   const notifyBridges = deps.notifyBridges ?? (() => {});
-  const refreshProvider =
-    deps.refreshProvider ??
-    (async (id: string) => {
-      const runtime = await getRuntime();
-      await runtime?.refresh?.({ allowNetwork: true, providers: [id], force: true });
-    });
+  const refreshProvider = deps.refreshProvider ?? ((id, trigger) => refreshPackageProviders([id], trigger));
+  /** Setup sync (D3): pull `id`'s models, then tell bridges again (always — a removal must show). */
+  const syncProvider = (id: string, trigger: "signin" | "credential"): void => {
+    void refreshProvider(id, trigger)
+      .catch(() => {})
+      .then(() => notifyBridges());
+  };
 
   /** The group whose registration of `id` is in effect, or undefined (built-in / name_taken / command_value / session / unknown). */
   async function appliedOwner(id: string): Promise<string | undefined> {
@@ -570,7 +575,7 @@ export function registerPackageProvidersRoutes(fastify: FastifyInstance, deps: P
     audit("written");
     await refreshAvailability(id);
     notifyBridges();
-    void refreshProvider(id).catch(() => {});
+    syncProvider(id, "credential");
     return { ok: true };
   });
 
@@ -594,6 +599,7 @@ export function registerPackageProvidersRoutes(fastify: FastifyInstance, deps: P
     audit("removed");
     await refreshAvailability(id);
     notifyBridges();
+    syncProvider(id, "credential");
     return { ok: true };
   });
 
@@ -703,7 +709,7 @@ export function registerPackageProvidersRoutes(fastify: FastifyInstance, deps: P
         writeCredential: guardedWrite,
         notifyBridges: () => {
           notifyBridges();
-          void refreshProvider(id).catch(() => {});
+          syncProvider(id, "signin");
         },
         packageFlow: { owner, startTimeout: "soft" },
       });

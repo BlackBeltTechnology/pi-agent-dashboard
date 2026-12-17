@@ -613,6 +613,27 @@ describe("runs", () => {
     expect(refreshRuntime).toHaveBeenCalledTimes(1);
     expect(reconcile).toHaveBeenCalled();
   });
+
+  it("#E12 refresh covers every applied package id, natives included, and notifies on change", async () => {
+    const refreshRuntime = vi.fn(async (_ids: string[]) => ({ models: new Map(), errors: new Map(), changed: true }));
+    const notifyBridges = vi.fn();
+    const getApplyStates = () => [
+      { name: "a", groupId: "g", applied: true },
+      { name: "n", groupId: "g", applied: true },
+      { name: "x", groupId: "g", applied: false },
+    ];
+    const { loader } = makeLoader(
+      { extensions: [], configured: [], factories: {} },
+      { refreshRuntime, notifyBridges, getApplyStates },
+    );
+    await loader.requestRun({ trigger: "refresh", refresh: true });
+    expect(refreshRuntime).toHaveBeenCalledWith(["a", "n"]);
+    expect(notifyBridges).toHaveBeenCalledTimes(1);
+
+    refreshRuntime.mockResolvedValueOnce({ models: new Map(), errors: new Map(), changed: false });
+    await loader.requestRun({ trigger: "refresh", refresh: true });
+    expect(notifyBridges).toHaveBeenCalledTimes(1);
+  });
 });
 
 // ── Real composition (settings-fixes-r2 task 12.16, test-plan #E68) ─────────

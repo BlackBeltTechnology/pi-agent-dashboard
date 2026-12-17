@@ -53,17 +53,21 @@ vi.mock("node:fs", async (importOriginal) => {
   };
 });
 
+// Throttled package model refresh (D4). See change: refresh-session-models-on-provider-change.
+const pkgRefresh = vi.hoisted(() => ({ maybe: vi.fn() }));
+vi.mock("../../model-proxy/package-model-refresh.js", () => ({ maybeSharedPackageRefresh: pkgRefresh.maybe }));
+
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import type { BrowserHandlerContext } from "../handler-context.js";
 import type { OpenSpecGetResultMessage } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
-import type { OpenSpecData } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { pollOpenSpecAsync, runOpenSpecList, runOpenSpecStatus, runOpenSpecStatusAll } from "@blackbelt-technology/pi-dashboard-shared/openspec-poller.js";
+import type { OpenSpecData } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { createDirectoryService, type DirectoryService } from "../../directory-service.js";
 import type { PreferencesStore } from "../../persistence/preferences-store.js";
 import type { SessionManager } from "../../session/memory-session-manager.js";
-import { handleOpenSpecBulkArchive, handleOpenSpecGet, handleOpenSpecRefresh } from "../directory-handler.js";
+import { handleOpenSpecBulkArchive, handleOpenSpecGet, handleOpenSpecRefresh, handlePiGatewayForward } from "../directory-handler.js";
+import type { BrowserHandlerContext } from "../handler-context.js";
 
 async function flush() {
   for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
@@ -560,3 +564,18 @@ describe("hub-disk seeded history records are bound hub-local", () => {
   });
 });
 
+
+describe("handlePiGatewayForward request_models (#E19)", () => {
+  it("forwards synchronously, then starts the throttled package refresh once", () => {
+    pkgRefresh.maybe.mockReset();
+    const sendToSession = vi.fn();
+    let forwardedBefore = false;
+    pkgRefresh.maybe.mockImplementation(() => {
+      forwardedBefore = sendToSession.mock.calls.length === 1;
+    });
+    handlePiGatewayForward({ type: "request_models", sessionId: "s1" } as never, { piGateway: { sendToSession } } as never);
+    expect(sendToSession).toHaveBeenCalledWith("s1", { type: "request_models", sessionId: "s1" });
+    expect(pkgRefresh.maybe).toHaveBeenCalledTimes(1);
+    expect(forwardedBefore).toBe(true);
+  });
+});

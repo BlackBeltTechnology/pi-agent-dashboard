@@ -15,6 +15,7 @@ import {
   prepareEventForIngest,
 } from "../attachments/attachment-ingest.js";
 import { createAttachmentResolver } from "../attachments/attachment-resolver.js";
+import { maybeSharedPackageRefresh } from "../model-proxy/package-model-refresh.js";
 import type { StoredEvent } from "../persistence/memory-event-store.js";
 import { pluginIntentCache } from "../plugin-intent-cache.js";
 import { getPluginPolicyRegistry } from "../plugin-policy-registry.js";
@@ -887,6 +888,8 @@ export function handleSubscribe(
   // while the browser is actually subscribed (responses use sendToSubscribers).
   piGateway.sendToSession(msg.sessionId, { type: "request_commands", sessionId: msg.sessionId });
   piGateway.sendToSession(msg.sessionId, { type: "request_models", sessionId: msg.sessionId });
+  // Throttled package model refresh; never awaited. See change: refresh-session-models-on-provider-change (D4).
+  maybeSharedPackageRefresh();
   // See change: replace-hardcoded-provider-lists.
   piGateway.sendToSession(msg.sessionId, { type: "request_providers", sessionId: msg.sessionId });
   piGateway.sendToSession(msg.sessionId, { type: "request_roles", sessionId: msg.sessionId });

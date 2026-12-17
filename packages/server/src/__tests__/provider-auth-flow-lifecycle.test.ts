@@ -16,6 +16,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../model-proxy/registry-singleton.js", () => ({
   refreshModelRegistry: () => Promise.resolve(),
+  // Read by package-provider-ids (via the package refresh coordinator). See change: refresh-session-models-on-provider-change.
+  peekModelRegistry: () => null,
 }));
 
 import type { OAuthRegistryEntry } from "../auth/pi-oauth-types.js";

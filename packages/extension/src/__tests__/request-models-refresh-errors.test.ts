@@ -9,7 +9,7 @@
  *
  * See change: upgrade-model-selector-primitives (design D5, D6).
  */
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createCommandHandler } from "../command-handler.js";
 
 function makePi() {
@@ -128,5 +128,18 @@ describe("request_models — provider refresh errors on models_list", () => {
 
     expect(catalogueOf(res.models)).toEqual(LAST_KNOWN);
     expect("refreshErrors" in res).toBe(false);
+  });
+});
+
+// The server owns package-provider network refreshes; a session's request_models
+// stays local. See change: refresh-session-models-on-provider-change (test-plan #E18).
+describe("request_models — session refresh stays local (#E18)", () => {
+  it("calls registry.refresh only without network", async () => {
+    const registry = makeRegistry({ aborted: false, errors: new Map() });
+    await requestModels(registry);
+    expect(registry.refresh).toHaveBeenCalled();
+    for (const [opts] of registry.refresh.mock.calls as unknown as [Record<string, unknown> | undefined][]) {
+      expect(opts?.allowNetwork).toBe(false);
+    }
   });
 });
