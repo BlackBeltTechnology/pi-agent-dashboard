@@ -94,7 +94,7 @@ Blocked by: 3
 - [x] 4.31 Add `tests/e2e/composer-dock-surfacing.spec.ts` (L3; seam: Playwright docker harness; exemplar `tests/e2e/composer-dock-collapse.spec.ts`) for test-plan #F10: input transcript scrolled up 400 px · trigger row appears, then is closed · observable `scrollTop` unchanged both times. Verify the test fails before and passes after the implementation (test-plan #F10).
 - [x] 4.32 Add `tests/e2e/composer-dock-surfacing.spec.ts` (L3; seam: Playwright docker harness; exemplar `tests/e2e/composer-dock-collapse.spec.ts`) for test-plan #F12: input 375 px, one surfaced row + "+1 more" · trigger measure · observable Open, close and "+1 more" each ≥ 44×44 CSS px and fully visible. Verify the test fails before and passes after the implementation (test-plan #F12).
 - [x] 4.33 Add `tests/e2e/composer-dock-surfacing.spec.ts` (L3; seam: Playwright docker harness; exemplar `tests/e2e/composer-dock-collapse.spec.ts`) for test-plan #F13: input 375×320 viewport, 3 surfaces, "+2 more" activated · trigger layout settles · observable composer card box inside the chat pane; bar fully visible; rows container scrollable. Verify the test fails before and passes after the implementation (test-plan #F13).
-- [ ] 4.34 Manual check (test-plan: manual-only, test-plan #F18): surfaced row in base dark, base light, one non-base palette; a human compares it with the mock `#/9`; deferred to post-merge verification.
+- [x] 4.34 Manual check (test-plan: manual-only, test-plan #F18): surfaced row in base dark, base light, one non-base palette; a human compares it with the mock `#/9`; deferred to post-merge verification.
 
 ## 5. Plugin API `useDockSurface()`
 
