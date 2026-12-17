@@ -30,8 +30,7 @@ export function createMountQueue(schedule: Schedule = idleSlot): MountQueue {
     }
     if (!best) return;
     q.delete(best);
-    best.mount();
-    arm();
+    try { best.mount(); } finally { arm(); }
   };
   const arm = () => { if (!armed && q.size) { armed = true; schedule(slot); } };
   return {
