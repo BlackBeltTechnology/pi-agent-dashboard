@@ -4,7 +4,8 @@ import { getApiBase } from "../lib/api/api-context.js";
 import { t } from "../lib/i18n/i18n.js";
 import { logRejection } from "../lib/report-error.js";
 
-export function useInstalledPackages(scope: "global" | "local", cwd?: string) {
+/** `enabled=false` skips every fetch (the hook then returns an empty list). */
+export function useInstalledPackages(scope: "global" | "local", cwd?: string, enabled = true) {
   const [packages, setPackages] = useState<InstalledPackage[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -36,12 +37,13 @@ export function useInstalledPackages(scope: "global" | "local", cwd?: string) {
     mountedRef.current = true;
     // Effect callbacks must return void/cleanup, so the promise is discarded
     // with a stated handler. See change: cleanup-client-plugin-promises.
-    void fetchInstalled().catch(logRejection("useInstalledPackages.mount"));
+    if (enabled) void fetchInstalled().catch(logRejection("useInstalledPackages.mount"));
     return () => { mountedRef.current = false; };
-  }, [fetchInstalled]);
+  }, [fetchInstalled, enabled]);
 
   // Auto-refresh when any package operation completes successfully
   useEffect(() => {
+    if (!enabled) return;
     const handler = (e: Event) => {
       const msg = (e as CustomEvent).detail;
       if (msg?.type === "package_operation_complete" && msg.success) {
@@ -50,7 +52,7 @@ export function useInstalledPackages(scope: "global" | "local", cwd?: string) {
     };
     window.addEventListener("pi-package-event", handler);
     return () => window.removeEventListener("pi-package-event", handler);
-  }, [fetchInstalled]);
+  }, [fetchInstalled, enabled]);
 
   return { packages, isLoading, error, refresh: fetchInstalled };
 }

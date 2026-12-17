@@ -17,40 +17,23 @@ import { InstallAction, type InstallActionState } from "./InstallAction.js";
 interface PackageCardProps {
   pkg: NpmPackageResult;
   installed: boolean;
-  /** Which scope(s) the package is installed in */
-  installedScope?: "global" | "local" | "both";
-  updateAvailable?: boolean;
-  checkingUpdate?: boolean;
   operationStatus?: PackageOperationStatus;
   operationMessage?: string;
   onInstall: () => void;
   onCancel?: () => void;
   onUninstall: () => void;
-  onUpdate: () => void;
-  onCheckUpdate?: () => void;
   /** Opens the README (also the "Manage" action of an installed row). */
   onClick: () => void;
-}
-
-function scopeLabel(scope: "global" | "local" | "both"): string {
-  if (scope === "both") return i18nT("packages.scopeBoth", undefined, "Global + Local");
-  if (scope === "global") return i18nT("packages.scopeGlobal", undefined, "Global");
-  return i18nT("packages.scopeLocal", undefined, "Local");
 }
 
 export function PackageCard({
   pkg,
   installed,
-  installedScope,
-  updateAvailable,
-  checkingUpdate,
   operationStatus,
   operationMessage,
   onInstall,
   onCancel,
   onUninstall,
-  onUpdate,
-  onCheckUpdate,
   onClick,
 }: PackageCardProps) {
   const state: InstallActionState =
@@ -68,8 +51,6 @@ export function PackageCard({
 
   const menu: MenuAction[] = [];
   if (installed && !busy) {
-    if (updateAvailable) menu.push({ label: i18nT("common.update", undefined, "Update"), onSelect: onUpdate });
-    else if (onCheckUpdate && !checkingUpdate) menu.push({ label: i18nT("common.checkForUpdate", undefined, "Check for update"), onSelect: onCheckUpdate });
     menu.push({ label: i18nT("packages.uninstall", undefined, "Uninstall"), danger: true, onSelect: onUninstall });
   }
 
@@ -87,8 +68,6 @@ export function PackageCard({
             {types.map((t) => (
               <SettingsStatusPill key={t} tone="info" icon={null}>{t}</SettingsStatusPill>
             ))}
-            {installed && installedScope && <SettingsStatusPill tone="neutral" icon={null}>{scopeLabel(installedScope)}</SettingsStatusPill>}
-            {updateAvailable && <SettingsStatusPill tone="warning" icon={null}>{i18nT("packages.updateAvailable", undefined, "Update available")}</SettingsStatusPill>}
           </>
         }
         meta={

@@ -13,6 +13,7 @@ import { describe, expect, it } from "vitest";
 import {
 	computeIsBundled,
 	enrichInstalledRow,
+	attachPublishedVariants,
 	enrichInstalledRows,
 	extractBasenameFromSource,
 	matchRecommendedEntry,
@@ -312,5 +313,43 @@ describe("enrichInstalledRows — dashboardManaged flag", () => {
 		const [without] = enrichInstalledRows([projectRow], undefined);
 		expect(withSet.dashboardManaged).toBeUndefined();
 		expect(withSet.isBundled).toBe(without.isBundled);
+	});
+});
+
+describe("enrichInstalledRow — packageName (addons-browse-hide-installed)", () => {
+	it("E9: local row carries package.json name", () => {
+		const r = enrichInstalledRow(
+			{ source: "/abs/ext", scope: "user", filtered: false, installedPath: "/abs/ext" },
+			{ readMeta: () => ({ name: "foo-ext" }) },
+		);
+		expect(r.packageName).toBe("foo-ext");
+	});
+
+	it("E10: npm row and nameless local row omit packageName", () => {
+		const npm = enrichInstalledRow(
+			{ source: "npm:foo-ext", scope: "user", filtered: false, installedPath: "/x" },
+			{ readMeta: () => ({ name: "foo-ext" }) },
+		);
+		const local = enrichInstalledRow(
+			{ source: "/abs/ext", scope: "user", filtered: false, installedPath: "/abs/ext" },
+			{ readMeta: () => ({}) },
+		);
+		expect("packageName" in npm).toBe(false);
+		expect("packageName" in local).toBe(false);
+	});
+
+	it("X2: packageName survives a failing registry lookup", async () => {
+		const enriched = enrichInstalledRow(
+			{ source: "/abs/ext", scope: "user", filtered: false, installedPath: "/abs/ext" },
+			{ readMeta: () => ({ name: "foo-ext" }) },
+		);
+		const [r] = await attachPublishedVariants([enriched], {
+			readName: () => "foo-ext",
+			lookupNpm: async () => {
+				throw new Error("offline");
+			},
+		});
+		expect(r.packageName).toBe("foo-ext");
+		expect(r.publishedVariantSource).toBeUndefined();
 	});
 });
