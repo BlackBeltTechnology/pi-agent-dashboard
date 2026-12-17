@@ -6,7 +6,7 @@ import { registerDefaultTools } from "@blackbelt-technology/pi-dashboard-shared/
 import { OverridesStore, ToolRegistry } from "@blackbelt-technology/pi-dashboard-shared/tool-registry/index.js";
 import Fastify from "fastify";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createSafePackageManagerClass, PackageManagerWrapper } from "../package/package-manager-wrapper.js";
+import { createSafePackageManagerClass, displayLabel, PackageManagerWrapper } from "../package/package-manager-wrapper.js";
 import { registerResourceActivationRoutes } from "../routes/resource-activation-routes.js";
 import { type FakePiPackage, makeFakeLoader } from "../test-support/fake-pi-extensions.js";
 
@@ -670,6 +670,19 @@ describe("PackageManagerWrapper runs and the held reload", () => {
     expect(run).toMatchObject({ total: 2, succeeded: 1, failedCount: 1, phase: "ended" });
     expect(run.failed).toHaveLength(1);
     expect(run.failed[0]).toMatchObject({ label: "pi-web-access", action: "install" });
+  });
+
+  it("failed-job labels: short names, linear on hostile input (CodeQL js/polynomial-redos)", () => {
+    expect(displayLabel("npm:@a/b@1.2.3")).toBe("@a/b");
+    expect(displayLabel("npm:pi-web-access")).toBe("pi-web-access");
+    expect(displayLabel("git:github.com/org/repo.git")).toBe("repo");
+    expect(displayLabel("https://github.com/org/repo/")).toBe("repo");
+    expect(displayLabel("/abs/path/pkg//")).toBe("pkg");
+    const hostile = `x${"/".repeat(50_000)}y`;
+    const t0 = performance.now();
+    displayLabel(hostile);
+    displayLabel(`${"/".repeat(50_000)}\n`);
+    expect(performance.now() - t0).toBeLessThan(50);
   });
 
   it("#E2 non-counted exclusive jobs never open a run", async () => {

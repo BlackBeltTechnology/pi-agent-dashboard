@@ -384,10 +384,14 @@ interface RunState {
 const RUN_END_DEBOUNCE_MS = 1000;
 const MAX_FAILED_JOBS = 50;
 
-/** Short display name for a package source ("npm:@a/b@1.2.3" → "@a/b"). */
-function displayLabel(source: string): string {
+/** Short display name for a package source ("npm:@a/b@1.2.3" → "@a/b"). Exported for tests. */
+export function displayLabel(source: string): string {
   let s = source.replace(/^(npm|git|https?):(\/\/)?/, "");
-  s = s.replace(/\.git$/, "").replace(/[\\/]+$/, "");
+  // Trailing separators trimmed by a scan, not a `[\\/]+$` regex: that is polynomial on user-supplied sources (CodeQL js/polynomial-redos).
+  s = s.replace(/\.git$/, "");
+  let end = s.length;
+  while (end > 0 && (s[end - 1] === "/" || s[end - 1] === "\\")) end--;
+  s = s.slice(0, end);
   if (/[\\/]/.test(s) && !s.startsWith("@")) s = s.split(/[\\/]/).pop() ?? s;
   const at = s.lastIndexOf("@");
   return at > 0 ? s.slice(0, at) : s;
