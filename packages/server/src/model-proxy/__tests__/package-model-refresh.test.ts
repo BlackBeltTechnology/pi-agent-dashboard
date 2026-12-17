@@ -92,11 +92,13 @@ describe("maybeSharedPackageRefresh", () => {
     expect(c.notifyBridges).toHaveBeenCalledTimes(1);
   });
 
-  it("#P1 returns synchronously even when the refresh never settles", () => {
-    const c = make({ refresh: () => new Promise<never>(() => {}) });
-    const t0 = performance.now();
-    c.maybeSharedPackageRefresh();
-    expect(performance.now() - t0).toBeLessThan(50);
+  it("#P1 returns synchronously (no promise to await) even when the refresh never settles", async () => {
+    const refresh = vi.fn(() => new Promise<never>(() => {}));
+    const c = make({ refresh });
+    const ret: unknown = c.maybeSharedPackageRefresh();
+    expect(ret).toBeUndefined();
+    await flush();
+    expect(refresh).toHaveBeenCalledTimes(1); // started, still pending: the caller never waited on it
   });
 });
 
