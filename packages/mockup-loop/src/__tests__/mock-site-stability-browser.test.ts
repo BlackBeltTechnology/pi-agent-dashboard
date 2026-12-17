@@ -745,7 +745,7 @@ describe("pane height follows content without polling", () => {
     const fr = await frameOf(page, `${A}/1/proposed`);
     await until(async () => expect(await fr.locator("body").textContent()).toContain("idle"), 20_000);
     await sleep(3000);
-    const site = (await fr.evaluate(() => (window as any).mkIntervals as string[])).filter((s) => /\/site\/[\w-]+\.tsx?/.test(s));
+    const site = (await fr.evaluate(() => (window as any).mkIntervals as string[])).filter((s: string) => /\/site\/[\w-]+\.tsx?/.test(s));
     expect(site).toEqual([]);
   });
 });
