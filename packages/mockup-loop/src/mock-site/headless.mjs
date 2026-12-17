@@ -250,11 +250,13 @@ async function loadPhase(o, measure) {
     await browser?.close();
   }
   if (hashMockDir(mock.dir).hash !== measured) return { code: 1, out: `load: ${o.id} changed during the check; nothing written, re-run mock-check ${o.id}` };
-  const pass = documents.every((d) => d.pass);
+  // A part that failed to render fails the record too: `mock-decide accept` reads its `pass`.
+  const pass = documents.every((d) => d.pass) && !failedParts.length;
   const lines = documents.map((d) => `${d.doc}: ${d.requests} requests${d.requests > budget.requests ? ` > ${budget.requests}` : ""}, ${d.ms} ms${d.ms > budget.ms ? ` > ${budget.ms}` : ""}`);
   try { writeLoadRecord(o.root, o.id, mock.dir, { budget, documents, pass }); } catch (e) { return { code: 1, out: `load: cannot write load record for ${o.id}: ${String(/** @type {Error} */ (e).message).split("\n")[0]}` }; }
   const parts = failedParts.length ? `\n${failedParts.join("\n")}` : "";
-  return { code: pass && !failedParts.length ? 0 : 1, out: `load (budget ${budget.requests} requests / ${budget.ms} ms per document):\n${lines.join("\n")}${pass ? "" : `\nload over budget: slim the mock, then re-run mock-check ${o.id}`}${parts}` };
+  const over = !documents.every((d) => d.pass);
+  return { code: pass ? 0 : 1, out: `load (budget ${budget.requests} requests / ${budget.ms} ms per document):\n${lines.join("\n")}${over ? `\nload over budget: slim the mock, then re-run mock-check ${o.id}` : ""}${parts}` };
 }
 
 /**

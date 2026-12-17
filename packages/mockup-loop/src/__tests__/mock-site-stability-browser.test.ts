@@ -11,6 +11,7 @@ import * as path from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { launchChromium } from "../mock-site/browser.mjs";
 import { main as headlessMain } from "../mock-site/headless.mjs";
+import { loadRecordPath } from "../mock-site/load-record.mjs";
 import { resetMockSites, sites, startMockSite, stopMockSite } from "../mock-site-serve.js";
 import { freePort, rmFixtureRoot } from "./mock-site-fake-launcher";
 import { makeServableFixture } from "./mock-site-fixture";
@@ -281,6 +282,8 @@ describe("a failing mock part never blanks the page", () => {
     expect(r.code).not.toBe(0);
     expect(r.out).toContain(`${A}/2`);
     expect(r.out).toContain("FRAME2_BOOM");
+    // The load record fails too, so `mock-decide accept` refuses the mock.
+    expect(JSON.parse(fs.readFileSync(loadRecordPath(root, A), "utf8")).pass).toBe(false);
   });
 });
 

@@ -460,8 +460,8 @@ function useFullscreen(ref: { current: HTMLElement | null }, w: number, h: numbe
 const mountQueue = createMountQueue();
 /** A lazy pane this close to the viewport counts as near. */
 const NEAR_PX = 600;
-/** Unload of each started pane by hold id: the held-pane cap evicts through it. */
-const unloaders = new Map<string, () => void>();
+/** Unload of each started pane by hold id: the held-pane cap evicts through it. On `window`, like the registry, so a module re-execution keeps it. */
+const unloaders = ((window as { __mkUnloaders?: Map<string, () => void> }).__mkUnloaders ??= new Map());
 let holdSeq = 0;
 /** Pane `spec` holds the ring the address references (its mount goes first). */
 const refTargets = (spec: string) => location.hash.slice(1).startsWith(`${spec}/`);
