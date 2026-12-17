@@ -51,6 +51,9 @@ export function computeDestIdentity(source: string): string {
 /** Window event: "move this query to the npm search" (installed filter → Browse panel). */
 export const ADDONS_NPM_SEARCH_EVENT = "pi-addons-npm-search";
 
+/** Window event: "open this Add-ons tab" (the queue strip's Show). `detail`: `"installed" | "updates" | "discover"`. */
+export const ADDONS_SET_TAB_EVENT = "pi-addons-set-tab";
+
 /** Rows the Add-ons UI renders: dashboard-managed plugin bridges are never listed. */
 export function visibleInstalledRows<T extends object>(rows: readonly T[]): T[] {
 	return rows.filter((r) => (r as { dashboardManaged?: boolean }).dashboardManaged !== true);

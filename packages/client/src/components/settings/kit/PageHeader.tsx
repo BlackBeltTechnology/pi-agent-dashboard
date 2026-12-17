@@ -17,8 +17,8 @@ export function PageHeader({ title, description, descriptionHelp, actions, scope
   actionsRef?: (el: HTMLDivElement | null) => void;
 }) {
   return (
-    <header className="flex items-start gap-3 pb-4" data-testid="settings-page-header">
-      <div className="min-w-0 flex-1">
+    <header className="flex flex-wrap items-start gap-x-3 gap-y-2 pb-4" data-testid="settings-page-header">
+      <div className="min-w-[12rem] flex-1">
         <h2 className="text-lg font-semibold text-[var(--text-primary)]">{title}</h2>
         <p data-testid="settings-page-description" className="mt-0.5 text-[13px] text-[var(--text-secondary)]">
           {description}

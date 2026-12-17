@@ -23,6 +23,7 @@ import { SessionDiffProvider } from "./components/diff/SessionDiffContext.js";
 import { FolderSplitProvider } from "./components/folder/FolderSplitProvider.js";
 import { RouteBackedOverlay } from "./components/overlay/RouteBackedOverlay.js";
 import { InstallBanner } from "./components/packages/InstallBanner.js";
+import { PackageRunBannerHost } from "./components/packages/PackageRunBannerHost.js";
 import { PiUpdateBadge } from "./components/packages/PiUpdateBadge.js";
 import { PluginStalenessBanner } from "./components/packages/PluginStalenessBanner.js";
 import { RuntimePluginReloadNotice } from "./components/packages/RuntimePluginReloadNotice.js";
@@ -32,6 +33,7 @@ import { RuntimePluginReloadNotice } from "./components/packages/RuntimePluginRe
 // pluginize-flows-via-registry.
 import { MarkdownPreviewView } from "./components/preview/MarkdownPreviewView.js";
 import { PreviewOverlayView } from "./components/preview/PreviewOverlayView.js";
+import { NotificationStackHost } from "./components/primitives/NotificationStackHost.js";
 import { Toast, useToast } from "./components/primitives/Toast.js";
 import { AcpEndedCallout } from "./components/session/AcpEndedCallout.js";
 import { FileAccessToastHost } from "./components/session/FileAccessToastHost.js";
@@ -3401,6 +3403,10 @@ export default function App() {
               <FileAccessToastHost sessions={sessions} selectedId={selectedId} onOpen={handleSelect} />
               {/* Plugin toast tray (`useShellToast()`), own tray, both layouts. See change: redesign-kb-folder-page-and-stale-resolver. */}
               <PluginToastHost />
+              {/* The ONE banner column + the add-ons run banner feed, outside both shells.
+                  See change: addons-queue-strip-and-result-banners. */}
+              <NotificationStackHost />
+              <PackageRunBannerHost />
               {/* Return pill for embedded plugin apps (both layouts). See change: add-plugin-app-host. */}
               <EmbeddedAppReturnPill />
               {/* Always-mounted zero-UI plugin hosts (e.g. the browser relay feed),

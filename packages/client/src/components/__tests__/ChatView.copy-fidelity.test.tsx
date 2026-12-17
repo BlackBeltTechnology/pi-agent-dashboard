@@ -1,7 +1,9 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createInitialState, type SessionState } from "../../lib/chat/event-reducer.js";
+import { notificationStack } from "../../lib/state/notification-stack.js";
 import { ChatView } from "../chat/ChatView.js";
+import { NotificationStackHost } from "../primitives/NotificationStackHost.js";
 import { ThemeProvider } from "../settings/ThemeProvider.js";
 import type { ToolContext } from "../tool-renderers/index.js";
 
@@ -247,6 +249,11 @@ async function mountSelected(state: SessionState, a: number, b: number, extra: n
 }
 
 describe("ChatView full-span copy (D2/D3/D7)", () => {
+  // <Toast> is a pass-through into the one notification stack; this is its host.
+  beforeEach(() => {
+    notificationStack.__resetForTests();
+    render(<NotificationStackHost />);
+  });
   afterEach(() => {
     win.range = null;
     win.extra = [];

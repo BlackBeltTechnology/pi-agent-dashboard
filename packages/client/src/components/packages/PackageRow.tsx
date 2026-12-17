@@ -237,8 +237,8 @@ export function PackageRow({
 			className="py-1.5 px-2 rounded hover:bg-[var(--bg-hover)] text-xs"
 			data-testid={testId}
 		>
-			<div className="flex items-center justify-between gap-2">
-				<div className="min-w-0 flex-1">
+			<div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+				<div className="min-w-[10rem] flex-1">
 					<div className="flex items-center gap-2 flex-wrap">
 						<span className="text-[var(--text-primary)] font-medium">{displayName}</span>
 						{rowActionsInMenu && (

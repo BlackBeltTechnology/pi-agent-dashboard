@@ -3676,8 +3676,9 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
     browserGateway.broadcastToAll({ type: "package_queue_drained", ...summary } satisfies PackageQueueDrainedMessage),
   );
 
-  // One reload per drained package queue. Busy sessions defer silently and
-  // reload after their turn. See change: rework-addons-browse-tab (D4).
+  // Package fan-out, reachable only from `answerReload` (held reload question).
+  // Busy sessions defer silently and reload after their turn.
+  // See change: addons-queue-strip-and-result-banners (D2).
   packageManagerWrapper.setReloadSessions(
     createPackageDrainReload({
       targets: reloadFanOutTargets,
@@ -3715,28 +3716,24 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
   const piCoreUpdater = new PiCoreUpdater({
     packageManagerWrapper,
     launchSource: () => parseLaunchSource(process.env),
-    // pi-core is a BINARY swap, not a resource reload. Route to respawn
-    // directly rather than through `dispatchReload`, whose busy check would
-    // refuse a streaming session — a swap cannot be deferred that way, the
-    // binary under it has already changed. Targets every session the registry
-    // knows is headless, including connected and streaming ones.
-    // See change: fix-out-of-band-reload (design.md D6).
-    onAllComplete: async () => {
-      let count = 0;
-      const respawned: string[] = [];
-      for (const entry of browserGateway.headlessPidRegistry.listSessions()) {
-        try {
-          await respawnForRuntimeSwap(entry.sessionId, reloadCtx());
-          respawned.push(entry.sessionId);
-        } catch (err) {
-          console.warn(`[pi-core] runtime-swap restart failed session=${entry.sessionId}: ${String(err)}`);
-        }
-        count++;
+  });
+  // pi-core is a BINARY swap, not a resource reload. Respawn directly rather
+  // than through `dispatchReload`, whose busy check would refuse a streaming
+  // session. Targets every session the registry knows is headless. Runs only
+  // when the run's reload question is accepted (`answerReload`), before the
+  // package fan-out. See change: fix-out-of-band-reload (D6), addons-queue-strip-and-result-banners.
+  packageManagerWrapper.setRespawnSessions(async () => {
+    const respawned: string[] = [];
+    for (const entry of browserGateway.headlessPidRegistry.listSessions()) {
+      try {
+        await respawnForRuntimeSwap(entry.sessionId, reloadCtx());
+        respawned.push(entry.sessionId);
+      } catch (err) {
+        console.warn(`[pi-core] runtime-swap restart failed session=${entry.sessionId}: ${String(err)}`);
       }
-      // Already on current packages: the next drain skips them unless a package job lands after.
-      packageManagerWrapper.noteRespawned(respawned);
-      return count;
-    },
+    }
+    // The wrapper adds these ids to the fan-out skip set itself.
+    return respawned;
   });
   piCoreUpdater.setProgressListener((event) => {
     browserGateway.broadcastToAll({

@@ -27,6 +27,12 @@ import {
   type Resolution,
   type ToolRegistry,
 } from "@blackbelt-technology/pi-dashboard-shared/tool-registry/index.js";
+import type {
+  FailedJob,
+  ReloadOffer,
+  RunJobAction,
+  RunSummary,
+} from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
 import { currentSpawnRuntime, resolveLiveSpawnRuntime } from "../runtime-resolution.js";
 import { computeIdentity, parseSourceKind } from "./package-source-helpers.js";
 
@@ -299,7 +305,19 @@ export interface QueueJobInfo {
 export interface QueueState {
   running: QueueJobInfo | null;
   queued: QueueJobInfo[];
+  /** Counted-job busy period; `null` when none is open. */
+  run: RunSummary | null;
+  /** Held reload question; set only while the run has ended with a success. */
+  reloadOffer: ReloadOffer | null;
 }
+
+/** Result of `answerReload`: both conflict codes map to HTTP 409. */
+export type AnswerReloadResult =
+  | { ok: true; /** Resolves when the accepted reload finished dispatching. */ dispatched: Promise<void> }
+  | { ok: false; code: "stale" | "no_offer" };
+
+/** Drained summary: package fan-out counts plus pi-core respawns. */
+export type DrainedSummary = ReloadSummary & { respawned: number };
 
 export type CancelResult = { ok: true } | { ok: false; code: "running" | "not_cancellable" | "not_found" };
 
@@ -317,6 +335,10 @@ export interface ExclusiveOptions {
   key?: string;
   /** Aborting while the job is still queued drops this caller. */
   signal?: AbortSignal;
+  /** Counts toward the run (see RunSummary). Only `pi-core` updates are counted exclusive jobs. */
+  counted?: "pi-core";
+  /** Maps the job's result to its run outcome; a rejected job is always `failed`. */
+  outcome?: (result: any) => "succeeded" | "failed";
 }
 
 interface Waiter {
@@ -338,7 +360,37 @@ interface QueueJob {
   exec: () => Promise<any>;
   /** Package jobs: the result emitted when cancelled while queued. */
   cancelResult?: OperationResult;
+  /** Run action when this job counts toward a run. */
+  counted?: RunJobAction;
+  /** Display name in the run summary (strip, failed list). */
+  runLabel?: string;
+  outcome?: (result: any) => "succeeded" | "failed";
   waiters: Waiter[];
+}
+
+/** Mutable run accounting behind `RunSummary` / `ReloadOffer`. */
+interface RunState {
+  id: string;
+  phase: "running" | "ended";
+  endId: string | null;
+  total: number;
+  succeeded: number;
+  succeededActions: Set<RunJobAction>;
+  failed: FailedJob[];
+  failedCount: number;
+  offer: ReloadOffer | null;
+}
+
+const RUN_END_DEBOUNCE_MS = 1000;
+const MAX_FAILED_JOBS = 50;
+
+/** Short display name for a package source ("npm:@a/b@1.2.3" → "@a/b"). */
+function displayLabel(source: string): string {
+  let s = source.replace(/^(npm|git|https?):(\/\/)?/, "");
+  s = s.replace(/\.git$/, "").replace(/[\\/]+$/, "");
+  if (/[\\/]/.test(s) && !s.startsWith("@")) s = s.split(/[\\/]/).pop() ?? s;
+  const at = s.lastIndexOf("@");
+  return at > 0 ? s.slice(0, at) : s;
 }
 
 export type ProgressListener = (operationId: string, event: ProgressEvent, moveId?: string) => void;
@@ -350,18 +402,23 @@ export class PackageManagerWrapper {
   /** FIFO queue: one job runs at a time; package and exclusive jobs share it. */
   private running: QueueJob | null = null;
   private readonly jobs: QueueJob[] = [];
-  /** Set by a successful package job; consumed by the drain reload. */
-  private reloadPending = false;
+  /** Open run (counted-job busy period); in memory only. */
+  private run_: RunState | null = null;
+  private runEndTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Ids of jobs whose completion reported `partialSuccess` (counted as failed). */
+  private readonly partialJobs = new Set<string>();
   /** Sessions respawned by a pi-core swap since the last successful package job. */
   private readonly respawnedBySwap = new Set<string>();
   private onProgress: ProgressListener | undefined;
   private onComplete: CompleteListener | undefined;
   private onQueueChange: ((state: QueueState) => void) | undefined;
-  /** Called once per drained queue; never awaited by the queue. */
+  /** Package fan-out; reachable only from `answerReload`. */
   private reloadSessions: ((skip: ReadonlySet<string>) => Promise<ReloadSummary | void>) | undefined;
   /** Called (not awaited) after a successful operation, AFTER the complete listener. */
   private requestLoad: ((operationId: string) => void) | undefined;
-  private onDrained: ((summary: ReloadSummary) => void) | undefined;
+  private onDrained: ((summary: DrainedSummary) => void) | undefined;
+  /** pi-core runtime-swap respawn; resolves to the respawned session ids. */
+  private respawnSessions: (() => Promise<string[]>) | undefined;
   private readonly registry: ToolRegistry;
 
   constructor(registry: ToolRegistry = getDefaultRegistry()) {
@@ -385,8 +442,13 @@ export class PackageManagerWrapper {
     this.reloadSessions = fn;
   }
 
-  /** Fired with the summary once a drain reload settles. */
-  setDrainedListener(fn: ((summary: ReloadSummary) => void) | undefined) {
+  /** pi-core runtime swap: respawn every headless session, return the respawned ids. */
+  setRespawnSessions(fn: (() => Promise<string[]>) | undefined) {
+    this.respawnSessions = fn;
+  }
+
+  /** Fired with the summary once an accepted reload settles. */
+  setDrainedListener(fn: ((summary: DrainedSummary) => void) | undefined) {
     this.onDrained = fn;
   }
 
@@ -402,6 +464,7 @@ export class PackageManagerWrapper {
 
   /** Emit the one completion event, then (on success) request a provider load. */
   private complete(result: OperationResult): void {
+    if (result.partialSuccess) this.partialJobs.add(result.operationId);
     this.onComplete?.(result);
     if (!result.success || !this.requestLoad) return;
     try {
@@ -430,7 +493,156 @@ export class PackageManagerWrapper {
     return {
       running: this.running ? this.info(this.running, 0) : null,
       queued: this.jobs.map((j, i) => this.info(j, i + ahead)),
+      run: this.runSummary(),
+      reloadOffer: this.run_?.offer ? { ...this.run_.offer } : null,
     };
+  }
+
+  private runSummary(): RunSummary | null {
+    const r = this.run_;
+    if (!r) return null;
+    const cur = this.running?.counted ? this.running : null;
+    return {
+      id: r.id,
+      phase: r.phase,
+      endId: r.endId,
+      total: r.total,
+      finished: r.succeeded + r.failedCount,
+      succeeded: r.succeeded,
+      succeededActions: [...r.succeededActions],
+      failed: r.failed.map((f) => ({ ...f })),
+      failedCount: r.failedCount,
+      current: cur && cur.counted ? { label: cur.runLabel ?? cur.label, action: cur.counted } : null,
+    };
+  }
+
+  private hasCountedJob(): boolean {
+    return (this.running?.counted !== undefined) || this.jobs.some((j) => j.counted !== undefined);
+  }
+
+  /** A counted job was enqueued: start / continue / re-open the run. */
+  private onCountedEnqueue(): void {
+    if (this.runEndTimer) {
+      clearTimeout(this.runEndTimer);
+      this.runEndTimer = undefined;
+    }
+    let r = this.run_;
+    if (!r) {
+      r = {
+        id: crypto.randomUUID(), phase: "running", endId: null, total: 0, succeeded: 0,
+        succeededActions: new Set(), failed: [], failedCount: 0, offer: null,
+      };
+      this.run_ = r;
+    } else if (r.phase === "ended") {
+      if (r.offer) console.log(`[package-queue] reload offer withdrawn run=${r.id}`);
+      r.phase = "running";
+      r.endId = null;
+      r.offer = null;
+    }
+    r.total++;
+  }
+
+  /** Schedule the 1 s end-of-run debounce once no counted job runs or waits. */
+  private checkRunEnd(): void {
+    const r = this.run_;
+    if (!r || r.phase !== "running" || this.runEndTimer || this.hasCountedJob()) return;
+    this.runEndTimer = setTimeout(() => {
+      this.runEndTimer = undefined;
+      this.endRun();
+    }, RUN_END_DEBOUNCE_MS);
+    this.runEndTimer.unref?.();
+  }
+
+  private endRun(): void {
+    const r = this.run_;
+    if (!r || r.phase !== "running" || this.hasCountedJob()) return;
+    if (r.succeeded === 0 && r.failedCount === 0) {
+      this.run_ = null; // all cancelled: close silently
+      this.emitQueue();
+      return;
+    }
+    r.phase = "ended";
+    r.endId = crypto.randomUUID();
+    if (r.succeeded > 0) {
+      r.offer = {
+        endId: r.endId,
+        packages: [...r.succeededActions].some((a) => a !== "pi-core"),
+        piCore: r.succeededActions.has("pi-core"),
+      };
+      console.log(`[package-queue] reload offer opened run=${r.id} end=${r.endId} packages=${r.offer.packages} piCore=${r.offer.piCore}`);
+    }
+    this.emitQueue();
+  }
+
+  /** A counted job left the queue without running. */
+  private onCountedCancelled(job: QueueJob): void {
+    if (job.counted && this.run_) this.run_.total = Math.max(0, this.run_.total - 1);
+    this.checkRunEnd();
+  }
+
+  private onCountedFinished(job: QueueJob, resolved: boolean, value: unknown): void {
+    const r = this.run_;
+    const partial = this.partialJobs.delete(job.id);
+    if (!job.counted || !r) return;
+    let ok: boolean;
+    if (!resolved) ok = false;
+    else if (job.kind === "package") ok = value === true && !partial;
+    else ok = (job.outcome ? job.outcome(value) : "succeeded") === "succeeded";
+    if (ok) {
+      r.succeeded++;
+      r.succeededActions.add(job.counted);
+    } else {
+      r.failedCount++;
+      r.failed.push({ id: job.id, label: job.runLabel ?? job.label, ...(job.source ? { source: job.source } : {}), action: job.counted });
+      if (r.failed.length > MAX_FAILED_JOBS) r.failed.shift();
+    }
+  }
+
+  /**
+   * Answer the held reload question. The current `endId` closes the run; on
+   * `reload` the pi-core respawn runs first, then the package fan-out skipping
+   * respawned ids plus the swap set copied now. Stale id / no offer → conflict.
+   */
+  answerReload(endId: string, reload: boolean): AnswerReloadResult {
+    const r = this.run_;
+    if (!r || r.phase !== "ended" || r.endId !== endId) return { ok: false, code: "stale" };
+    if (reload && !r.offer) return { ok: false, code: "no_offer" };
+    const offer = r.offer;
+    const skip = new Set(this.respawnedBySwap);
+    this.run_ = null;
+    console.log(`[package-queue] run closed run=${r.id} end=${endId} reload=${reload}`);
+    this.emitQueue();
+    if (!reload || !offer) return { ok: true, dispatched: Promise.resolve() };
+    this.respawnedBySwap.clear();
+    return { ok: true, dispatched: this.dispatchReload(offer, skip) };
+  }
+
+  private async dispatchReload(offer: ReloadOffer, skip: Set<string>): Promise<void> {
+    let respawned = 0;
+    let summary: ReloadSummary = { reloaded: 0, deferred: 0, failed: 0 };
+    try {
+      if (offer.piCore && this.respawnSessions) {
+        const ids = await this.respawnSessions();
+        respawned = ids.length;
+        for (const id of ids) skip.add(id);
+      }
+    } catch (err) {
+      console.error("[package-manager] pi-core respawn failed:", err);
+    }
+    try {
+      if (offer.packages && this.reloadSessions) {
+        console.log(`[package-queue] reload skip=${skip.size}`);
+        summary = (await this.reloadSessions(skip)) ?? summary;
+        console.log(`[package-queue] reload reloaded=${summary.reloaded} deferred=${summary.deferred} failed=${summary.failed}`);
+      }
+    } catch (err) {
+      console.error("[package-manager] session reload failed:", err);
+    }
+    try {
+      this.onDrained?.({ ...summary, respawned });
+    } catch (err) {
+      console.error("[package-queue] drained listener error:", err);
+    }
   }
 
   private info(job: QueueJob, position: number): QueueJobInfo {
@@ -477,6 +689,7 @@ export class PackageManagerWrapper {
     const position = (this.running ? 1 : 0) + this.jobs.length;
     this.jobs.push(job);
     this.logQueue("enqueue", job, position);
+    if (job.counted) this.onCountedEnqueue();
     this.emitQueue();
     this.pump();
     return { operationId: job.id, position };
@@ -485,10 +698,7 @@ export class PackageManagerWrapper {
   private pump(): void {
     if (this.running) return;
     const job = this.jobs.shift();
-    if (!job) {
-      this.maybeDrain();
-      return;
-    }
+    if (!job) return;
     this.running = job;
     this.logQueue("start", job, 0);
     this.emitQueue();
@@ -508,9 +718,9 @@ export class PackageManagerWrapper {
     this.logQueue("finish", job, 0);
     this.running = null;
     if (job.kind === "package" && resolved && value === true) {
-      this.reloadPending = true;
       this.respawnedBySwap.clear();
     }
+    this.onCountedFinished(job, resolved, value);
     for (const w of job.waiters) {
       if (w.signal && w.onAbort) w.signal.removeEventListener("abort", w.onAbort);
       if (resolved) w.resolve(value);
@@ -518,30 +728,7 @@ export class PackageManagerWrapper {
     }
     this.emitQueue();
     this.pump();
-  }
-
-  /** Queue went idle: one non-blocking reload for everything the package jobs changed. */
-  private maybeDrain(): void {
-    if (!this.reloadPending) return;
-    this.reloadPending = false;
-    const skip = new Set(this.respawnedBySwap);
-    this.respawnedBySwap.clear();
-    const reload = this.reloadSessions;
-    if (!reload) return;
-    console.log(`[package-queue] drain reload skip=${skip.size}`);
-    Promise.resolve()
-      .then(() => reload(skip))
-      .then((summary) => {
-        if (summary) {
-          console.log(`[package-queue] drain reload reloaded=${summary.reloaded} deferred=${summary.deferred} failed=${summary.failed}`);
-          try {
-            this.onDrained?.(summary);
-          } catch (err) {
-            console.error("[package-queue] drained listener error:", err);
-          }
-        }
-      })
-      .catch((err) => console.error("[package-manager] session reload failed:", err));
+    this.checkRunEnd();
   }
 
   /**
@@ -550,14 +737,18 @@ export class PackageManagerWrapper {
    * only when `opts.key` matches a queued/running job, which it then joins.
    */
   runExclusive<T>(fn: () => Promise<T>, opts: ExclusiveOptions = {}): Promise<T> {
-    const { label = "exclusive", source, key, signal } = opts;
+    const { label = "exclusive", source, key, signal, counted, outcome } = opts;
     let job = key ? this.findJob((j) => j.key === key) : undefined;
     const joined = job !== undefined;
     if (!job) {
-      job = { id: crypto.randomUUID(), kind: "exclusive", label, source, key, exec: fn, waiters: [] };
+      job = {
+        id: crypto.randomUUID(), kind: "exclusive", label, source, key, exec: fn, waiters: [],
+        ...(counted ? { counted: "pi-core" as const, runLabel: "pi", outcome } : {}),
+      };
       const position = (this.running ? 1 : 0) + this.jobs.length;
       this.jobs.push(job);
       this.logQueue("enqueue", job, position);
+      if (job.counted) this.onCountedEnqueue();
     } else {
       this.logQueue("dedupe", job, this.positionOf(job));
     }
@@ -593,6 +784,7 @@ export class PackageManagerWrapper {
     if (qi < 0) return;
     this.jobs.splice(qi, 1);
     this.logQueue("cancel", job, qi + (this.running ? 1 : 0));
+    this.onCountedCancelled(job);
     this.emitQueue();
   }
 
@@ -609,6 +801,7 @@ export class PackageManagerWrapper {
     this.jobs.splice(idx, 1);
     this.logQueue("cancel", job, idx + (this.running ? 1 : 0));
     if (job.cancelResult) this.complete({ ...job.cancelResult, success: false, cancelled: true });
+    this.onCountedCancelled(job);
     this.emitQueue();
     return { ok: true };
   }
@@ -626,6 +819,8 @@ export class PackageManagerWrapper {
       action: req.action,
       source: req.source,
       label: `${req.action} ${req.source}`,
+      counted: req.action,
+      runLabel: displayLabel(req.source),
       dedupeKey: ["pkg", req.action, req.source, req.scope, req.cwd ?? ""].join("\u0000"),
       exec: () => this.executeOperation(operationId, req),
       cancelResult: { operationId, action: req.action, source: req.source, scope: req.scope, success: false },
@@ -672,6 +867,8 @@ export class PackageManagerWrapper {
       action: "move",
       source: sourceStr,
       label: `move ${sourceStr}`,
+      counted: "move",
+      runLabel: displayLabel(sourceStr),
       dedupeKey: ["move", sourceStr, req.fromScope, req.fromCwd ?? "", req.toScope, req.toCwd ?? ""].join("\u0000"),
       exec: () => this.executeMove(moveId, req),
       cancelResult: { operationId: moveId, action: "move", source: sourceStr, scope: req.toScope, success: false, moveId },
@@ -708,6 +905,8 @@ export class PackageManagerWrapper {
       action: "reset",
       source: req.source,
       label: `reset ${req.source}`,
+      counted: "reset",
+      runLabel: displayLabel(req.source),
       dedupeKey: ["reset", req.source, req.publishedSource, req.scope, req.cwd ?? ""].join("\u0000"),
       exec: () => this.executeReset(resetId, req),
       cancelResult: { operationId: resetId, action: "reset", source: req.source, scope: req.scope, success: false, moveId: resetId },

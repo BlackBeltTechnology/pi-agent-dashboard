@@ -8,7 +8,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { NotificationStackHost } from "../components/primitives/NotificationStackHost.js";
 import { ProviderAuthSection } from "../components/settings/ProviderAuthSection.js";
+import { notificationStack } from "../lib/state/notification-stack.js";
 import { firstRowAction } from "./provider-row-actions.js";
 
 beforeEach(() => {
@@ -92,7 +94,8 @@ describe("Radius MCP offer — accept (F2 L1 half, F6 L1 half)", () => {
     fireEvent.click(accept);
     await waitFor(() => expect(screen.queryByTestId("radius-mcp-offer")).toBeNull());
     expect(script.calls.post).toBe(1);
-    expect(document.body.textContent).toContain("2 session(s) reloaded");
+    // The toast reaches the stack one commit after the offer closes (<Toast> → store → host).
+    await waitFor(() => expect(document.body.textContent).toContain("2 session(s) reloaded"));
   });
 });
 
@@ -297,4 +300,9 @@ describe("i18n keys in every locale (E20)", () => {
       for (const key of keys) expect(src, key).toContain(`"${key}":`);
     });
   }
+});
+
+beforeEach(() => {
+  notificationStack.__resetForTests();
+  render(<NotificationStackHost />); // <Toast> is a pass-through into the one notification stack
 });

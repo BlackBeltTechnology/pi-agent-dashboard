@@ -5,6 +5,9 @@ import {
   ModelConfigProvider,
   type ModelConfigValue,
 } from "../../lib/state/ModelConfigContext.js";
+import { notificationStack, type StackEntryInput } from "../../lib/state/notification-stack.js";
+import { PackageRunBannerHost } from "../packages/PackageRunBannerHost.js";
+import { NotificationStackHost } from "../primitives/NotificationStackHost.js";
 import { SettingsPanel } from "../settings/SettingsPanel.js";
 
 // Worktree auto-init preference is fetched/persisted through git-api, not
@@ -2720,5 +2723,137 @@ describe("SettingsPanel Default model role ref (F1–F7)", () => {
     await screen.findByTestId("settings-saved");
     expect(screen.getByTestId("default-model-dangling")).toBeTruthy();
     expect(screen.queryByTestId("default-model-pi-mirror-skipped")).toBeNull();
+  });
+});
+
+// Banners dock into Settings; the Add-ons strip sits between the Save Bar and the docked lines.
+// See change: addons-queue-strip-and-result-banners (test-plan #F4, #F5, #F10, #F11).
+describe("SettingsPanel banner dock", () => {
+  const banner = (text: string, over: Partial<StackEntryInput> = {}): StackEntryInput => ({
+    owner: "t",
+    variant: "info",
+    text,
+    durationMs: 0,
+    onDismiss: () => {},
+    ...over,
+  });
+  const endedRun = {
+    id: "run-1",
+    phase: "ended",
+    endId: "aaaaaaaa-1",
+    total: 2,
+    finished: 2,
+    succeeded: 2,
+    succeededActions: ["install"],
+    failed: [],
+    failedCount: 0,
+    current: null,
+  };
+  const queueFrame = () =>
+    window.dispatchEvent(
+      new CustomEvent("pi-package-event", {
+        detail: {
+          type: "package_queue_state",
+          running: null,
+          queued: [],
+          run: endedRun,
+          reloadOffer: { endId: "aaaaaaaa-1", packages: true, piCore: false },
+        },
+      }),
+    );
+
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    notificationStack.__resetForTests();
+    fetchAutoInitWorktreePref.mockResolvedValue(false);
+    setAutoInitWorktreePref.mockResolvedValue(true);
+    window.localStorage.clear();
+    setPath("/settings/general");
+  });
+  afterEach(() => {
+    cleanup();
+    notificationStack.__resetForTests();
+    vi.unstubAllGlobals();
+  });
+
+  it("F4: two banners dock while Settings is mounted, and float again in order after it unmounts", async () => {
+    global.fetch = mockFetchConfig();
+    notificationStack.push(banner("first"));
+    notificationStack.push(banner("second"));
+    render(<NotificationStackHost />);
+    expect(screen.getAllByTestId("notification-item")).toHaveLength(2);
+    const panel = render(<SettingsPanel />);
+    await screen.findByTestId("settings-content");
+    const dock = screen.getByTestId("notification-dock");
+    expect(within(dock).getAllByTestId("notification-line").map((l) => l.textContent)).toEqual([
+      expect.stringContaining("first"),
+      expect.stringContaining("second"),
+    ]);
+    expect(screen.queryByTestId("notification-stack")).toBeNull();
+    expect(screen.queryAllByTestId("notification-item")).toHaveLength(0);
+    panel.unmount();
+    expect(screen.getAllByTestId("notification-item").map((l) => l.textContent)).toEqual([
+      expect.stringContaining("first"),
+      expect.stringContaining("second"),
+    ]);
+  });
+
+  it("F5: the phone page list (/settings) docks banners under the list; none float", async () => {
+    global.fetch = mockFetchConfig();
+    vi.stubGlobal(
+      "matchMedia",
+      (query: string) => ({ matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {} }),
+    );
+    setPath("/settings");
+    render(<NotificationStackHost />);
+    render(<SettingsPanel />);
+    await waitFor(() => expect(screen.getByTestId("notification-dock")).toBeTruthy());
+    expect(screen.queryByTestId("settings-content")).toBeNull();
+    act(() => {
+      notificationStack.push(banner("Session docs-refresh started"));
+    });
+    expect(within(screen.getByTestId("notification-dock")).getByTestId("notification-line").textContent).toContain("Session docs-refresh started");
+    expect(screen.queryByTestId("notification-stack")).toBeNull();
+  });
+
+  it("F10: an open reload question shows in the strip on Add-ons and docks as pkg-run elsewhere", async () => {
+    global.fetch = mockFetchConfig();
+    setPath("/settings/add-ons");
+    render(<NotificationStackHost />);
+    render(<PackageRunBannerHost />);
+    act(() => queueFrame());
+    const panel = render(<SettingsPanel />);
+    const strip = await screen.findByTestId("addons-queue-strip");
+    expect(strip.textContent).toContain("2 done · Reload all sessions?");
+    const dock = screen.getByTestId("notification-dock");
+    expect(within(dock).queryAllByTestId("notification-line")).toHaveLength(0);
+    panel.unmount();
+    cleanup();
+
+    setPath("/settings/appearance");
+    render(<NotificationStackHost />);
+    render(<PackageRunBannerHost />);
+    act(() => queueFrame());
+    render(<SettingsPanel />);
+    await screen.findByTestId("settings-content");
+    expect(screen.queryByTestId("addons-queue-strip")).toBeNull();
+    const line = within(screen.getByTestId("notification-dock")).getByTestId("notification-line");
+    expect(line.textContent).toContain("Installed 2 add-ons. Reload all sessions?");
+  });
+
+  it("F11: docked lines are one polite live region, errors are alerts, the strip is a separate status", async () => {
+    global.fetch = mockFetchConfig();
+    setPath("/settings/add-ons");
+    notificationStack.push(banner("fyi"));
+    notificationStack.push(banner("boom", { variant: "error" }));
+    render(<NotificationStackHost />);
+    act(() => queueFrame());
+    render(<SettingsPanel />);
+    const strip = await screen.findByTestId("addons-queue-strip");
+    const dock = screen.getByTestId("notification-dock");
+    expect(dock.getAttribute("aria-live")).toBe("polite");
+    expect(within(dock).getByRole("alert").textContent).toContain("boom");
+    expect(strip.getAttribute("role")).toBe("status");
+    expect(dock.contains(strip)).toBe(false);
   });
 });

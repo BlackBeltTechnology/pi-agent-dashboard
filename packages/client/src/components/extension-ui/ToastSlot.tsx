@@ -1,27 +1,26 @@
 /**
  * Phase-2 slot: toast.
  *
- * Mounts a fixed top-right tray that renders the currently-active toast
- * descriptors across all sessions. Behavior:
+ * Feeds the currently-active toast descriptors across all sessions into the
+ * shared notification stack (renders no DOM of its own). Behavior:
  *
  *   - No deduplication. Each `toast` descriptor is shown until either its
  *     `payload.durationMs` timer expires or the user dismisses it.
  *   - Auto-dismiss timer: `payload.durationMs` ms (default 5000; `0` = sticky).
- *   - Display cap: 5 toasts visible simultaneously. Excess is FIFO-evicted
- *     (oldest visible toast is dismissed first). Cache is unaffected; the
- *     cap is purely a render-time concern.
+ *   - Display cap: the 5 NEWEST toasts are pushed; older ones are withdrawn.
+ *     Cache is unaffected; the cap is purely a render-time concern.
  *
- * See change: add-extension-ui-decorations, design.md §6.
+ * See changes: add-extension-ui-decorations (design.md §6), addons-queue-strip-and-result-banners.
  */
 
 import type { DashboardSession, DecoratorDescriptor } from "@blackbelt-technology/pi-dashboard-shared/types.js";
-import { mdiAlertCircle, mdiCheckCircle, mdiCloseCircle, mdiInformation } from "@mdi/js";
-import { Icon } from "@mdi/react";
-import React, { useEffect, useMemo, useState } from "react";
-import { t as i18nT } from "../../lib/i18n/i18n.js";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { notificationStack } from "../../lib/state/notification-stack.js";
+import type { ToastVariant } from "../primitives/Toast.js";
 
 const DISPLAY_CAP = 5;
 const DEFAULT_DURATION_MS = 5000;
+const OWNER = "plugin-toast";
 
 interface ToastEntry {
   /** Stable key: `${sessionId}|${kind}:${namespace}:${id}`. */
@@ -35,28 +34,14 @@ interface ToastEntry {
   durationMs: number;
 }
 
-function levelIcon(level: ToastEntry["level"]): string {
-  switch (level) {
-    case "success": return mdiCheckCircle;
-    case "warn":    return mdiAlertCircle;
-    case "error":   return mdiCloseCircle;
-    default:        return mdiInformation;
-  }
-}
-
-// Protocol `level` names bridge onto the shared --severity-* color tokens.
-// The protocol keeps `warn` (shared/types.ts); the token is `warning`, so the
-// `warn` branch maps explicitly onto the --severity-warning-* triple. Without
-// this bridge a protocol `warn` toast would address a token name that is never
-// declared (there is no `warn`-spelled severity token).
-// See change: unify-message-severity-colors (D5b).
-function levelClass(level: ToastEntry["level"]): string {
-  switch (level) {
-    case "success": return "border-[var(--severity-success-border)] bg-[var(--severity-success-bg)] text-[var(--severity-success-fg)]";
-    case "warn":    return "border-[var(--severity-warning-border)] bg-[var(--severity-warning-bg)] text-[var(--severity-warning-fg)]";
-    case "error":   return "border-[var(--severity-error-border)] bg-[var(--severity-error-bg)] text-[var(--severity-error-fg)]";
-    default:        return "border-[var(--severity-info-border)] bg-[var(--severity-info-bg)] text-[var(--severity-info-fg)]";
-  }
+/**
+ * Protocol `level` names bridge onto the `ToastVariant` / --severity-* tokens. The protocol keeps
+ * `warn` (shared/types.ts); the token is `warning`, so `warn` maps explicitly (there is no
+ * `warn`-spelled severity token). See changes: unify-message-severity-colors (D5b),
+ * addons-queue-strip-and-result-banners.
+ */
+function levelVariant(level: ToastEntry["level"]): ToastVariant {
+  return level === "warn" ? "warning" : level;
 }
 
 /**
@@ -105,30 +90,8 @@ export function ToastSlot({ sessions }: { sessions: Map<string, DashboardSession
     });
   }, [incoming, dismissed]);
 
-  // Sort by seenAt ascending (oldest first); apply display cap by FIFO.
-  const visible = [...active].sort((a, b) => a.seenAt - b.seenAt).slice(0, DISPLAY_CAP);
-
-  // Schedule auto-dismiss timers.
-  useEffect(() => {
-    const timers: ReturnType<typeof setTimeout>[] = [];
-    for (const t of visible) {
-      if (t.durationMs <= 0) continue; // sticky
-      const remaining = Math.max(0, t.durationMs - (Date.now() - t.seenAt));
-      timers.push(setTimeout(() => {
-        setDismissed((prev) => {
-          if (prev.has(t.key)) return prev;
-          const next = new Set(prev);
-          next.add(t.key);
-          return next;
-        });
-      }, remaining));
-    }
-    return () => {
-      for (const id of timers) clearTimeout(id);
-    };
-  }, [visible.map((t) => t.key).join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  if (visible.length === 0) return null;
+  // The display cap keeps the 5 NEWEST toasts (oldest evicted first).
+  const visible = [...active].sort((a, b) => a.seenAt - b.seenAt).slice(-DISPLAY_CAP);
 
   const handleDismiss = (key: string) => {
     setDismissed((prev) => {
@@ -138,30 +101,39 @@ export function ToastSlot({ sessions }: { sessions: Map<string, DashboardSession
       return next;
     });
   };
+  const latestDismiss = useRef(handleDismiss);
+  latestDismiss.current = handleDismiss;
 
-  return (
-    <div
-      className="fixed top-4 right-4 z-toast flex flex-col gap-2 pointer-events-none"
-      data-testid="toast-slot"
-    >
-      {visible.map((t) => (
-        <div
-          key={t.key}
-          className={`pointer-events-auto flex items-start gap-2 px-3 py-2 rounded-lg border shadow-lg max-w-sm ${levelClass(t.level)}`}
-          data-testid={`toast:${t.descriptorKey}`}
-        >
-          <Icon path={levelIcon(t.level)} size={0.6} className="flex-shrink-0 mt-0.5" />
-          <span className="text-[12px] flex-1 whitespace-pre-line">{t.message}</span>
-          <button
-            onClick={() => handleDismiss(t.key)}
-            className="text-[var(--text-tertiary)] hover:text-[var(--text-primary)] flex-shrink-0"
-            title={i18nT("common.dismiss", undefined, "Dismiss")}
-            aria-label={i18nT("common.dismiss", undefined, "Dismiss")}
-          >
-            ×
-          </button>
-        </div>
-      ))}
-    </div>
-  );
+  // Mirror the visible set into the notification stack: each toast is pushed UNKEYED (no dedupe,
+  // so identical messages stay two banners); the stack owns the timer and the ×.
+  const pushed = useRef(new Map<string, number>());
+  useEffect(() => {
+    const live = new Set(visible.map((t) => t.key));
+    for (const t of visible) {
+      if (pushed.current.has(t.key)) continue;
+      const id = notificationStack.push({
+        owner: OWNER,
+        variant: levelVariant(t.level),
+        text: t.message,
+        durationMs: t.durationMs,
+        onDismiss: () => latestDismiss.current(t.key),
+      });
+      pushed.current.set(t.key, id);
+    }
+    for (const [key, id] of [...pushed.current]) {
+      if (live.has(key)) continue;
+      pushed.current.delete(key);
+      notificationStack.removeById(id);
+    }
+  }, [visible.map((t) => t.key).join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const map = pushed.current;
+    return () => {
+      map.clear();
+      notificationStack.removeOwner(OWNER);
+    };
+  }, []);
+
+  return null;
 }

@@ -18,7 +18,7 @@
 import { RECOMMENDED_EXTENSIONS } from "@blackbelt-technology/pi-dashboard-shared/recommended-extensions.js";
 import type { AddonFeature, NpmPackageResult } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
 import { sourcesMatch } from "@blackbelt-technology/pi-dashboard-shared/source-matching.js";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation } from "wouter";
 import { useFolderAddons } from "../../hooks/useFolderAddons.js";
 import { useInstalledPackages } from "../../hooks/useInstalledPackages.js";
@@ -32,6 +32,7 @@ import {
 } from "../../lib/addons/folder-addons-helpers.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { buildFolderSettingsUrl } from "../../lib/nav/route-builders.js";
+import { ADDONS_SET_TAB_EVENT } from "../../lib/package/installed-list-helpers.js";
 import { AddonReloadBanner } from "../packages/AddonToggleConfirm.js";
 import { PackageBrowser } from "../packages/PackageBrowser.js";
 import { PackageInstallConfirmDialog } from "../packages/PackageInstallConfirmDialog.js";
@@ -108,6 +109,12 @@ export function PackagesPage({ cwd }: Props) {
 	const installed = useInstalledPackages("local", cwd);
 	const operations = usePackageOperations("local", cwd, addons.refresh);
 	const [tab, setTab] = useState<FolderTab>("loads");
+	// The queue strip's Show: a failed install lives on Browse (Discover), everything else on "What loads here".
+	useEffect(() => {
+		const onTab = (e: Event) => setTab((e as CustomEvent).detail === "discover" ? "discover" : "loads");
+		window.addEventListener(ADDONS_SET_TAB_EVENT, onTab);
+		return () => window.removeEventListener(ADDONS_SET_TAB_EVENT, onTab);
+	}, []);
 	const [filter, setFilter] = useState<FolderFilter>(EMPTY_FOLDER_FILTER);
 	const [confirmInstall, setConfirmInstall] = useState<InstallRequest | null>(null);
 	const [readmePkg, setReadmePkg] = useState<NpmPackageResult | null>(null);

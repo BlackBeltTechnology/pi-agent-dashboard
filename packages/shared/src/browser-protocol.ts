@@ -1004,19 +1004,60 @@ export interface PackageQueueJob {
   position: number;
 }
 
+/** Action of a counted run job. See change: addons-queue-strip-and-result-banners. */
+export type RunJobAction = "install" | "update" | "remove" | "move" | "reset" | "pi-core";
+
+/** A failed counted job of a run. */
+export interface FailedJob {
+  id: string;
+  label: string;
+  source?: string;
+  action: RunJobAction;
+}
+
+/** Summary of one busy period of counted jobs (package jobs + pi-core updates). */
+export interface RunSummary {
+  id: string;
+  phase: "running" | "ended";
+  /** Set while `phase === "ended"`. */
+  endId: string | null;
+  /** Counted jobs enqueued, cancelled excluded. */
+  total: number;
+  /** succeeded + failed. */
+  finished: number;
+  succeeded: number;
+  succeededActions: RunJobAction[];
+  /** Newest 50. */
+  failed: FailedJob[];
+  failedCount: number;
+  /** Running counted job. */
+  current: { label: string; action: RunJobAction } | null;
+}
+
+/** Held reload offered at a run end with a success. */
+export interface ReloadOffer {
+  endId: string;
+  packages: boolean;
+  piCore: boolean;
+}
+
 /** Authoritative queue snapshot; sent on every enqueue, start, finish and cancel. */
 export interface PackageQueueStateMessage {
   type: "package_queue_state";
   running: PackageQueueJob | null;
   queued: PackageQueueJob[];
+  run: RunSummary | null;
+  reloadOffer: ReloadOffer | null;
 }
 
-/** Sent once after each package drain reload. */
+/** Sent once after an accepted reload offer was dispatched. */
 export interface PackageQueueDrainedMessage {
   type: "package_queue_drained";
   reloaded: number;
   deferred: number;
   failed: number;
+  /** Headless sessions respawned for a pi-core update. */
+  respawned: number;
 }
 
 /** A deferred session's reload landed or timed out. */

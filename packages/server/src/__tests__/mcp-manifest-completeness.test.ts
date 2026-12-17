@@ -309,3 +309,15 @@ describe("E46/E51 — prompt-answer tools are denylisted; the REST route stays",
     expect(hasRouteTier("POST", ROUTE)).toBe(true);
   });
 });
+
+describe("#E10 addons-queue-strip-and-result-banners — held-reload answer route is triaged", () => {
+  const ROUTE = "/api/packages/queue/reload";
+
+  it("is registered, tiered operate, denylisted with a reason, and bound by no manifest row", () => {
+    expect(apiRoutes().some((r) => r.method === "POST" && r.path === ROUTE)).toBe(true);
+    expect(ROUTE_TIERS.find((e) => e.method === "POST" && e.path === ROUTE)?.tier).toBe("operate");
+    expect(DENYLIST.find((d) => d.pattern === ROUTE)?.reason).toMatch(/human decision/);
+    expect(isDenylisted(ROUTE)).toBe(true);
+    expect(MANIFEST.some((r) => r.bind.kind === "rest" && (r.bind as { path: string }).path === ROUTE)).toBe(false);
+  });
+});

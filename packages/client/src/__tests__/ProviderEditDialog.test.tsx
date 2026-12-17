@@ -7,9 +7,11 @@
  * Vertex save paths #X11, #X12, #E52 of change add-provider-advanced-settings.
  */
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { NotificationStackHost } from "../components/primitives/NotificationStackHost.js";
 import { ProviderAuthSection } from "../components/settings/ProviderAuthSection.js";
 import { useModelCatalogue } from "../hooks/useModelCatalogue.js";
+import { notificationStack } from "../lib/state/notification-stack.js";
 
 afterEach(() => {
   cleanup();
@@ -586,6 +588,11 @@ describe("Vertex Project/Region on a built-in (D5)", () => {
 // ── Vertex key removal from the row (E52) ────────────────────────────────────
 
 describe("removing a Vertex key from the row (E52)", () => {
+  // <Toast> is a pass-through into the one notification stack; this is its host.
+  beforeEach(() => {
+    notificationStack.__resetForTests();
+    render(<NotificationStackHost />);
+  });
   const REGIONAL = "https://us-central1-aiplatform.googleapis.com/v1/projects/rackinspect-474512/locations/us-central1";
   async function remove(w: World) {
     vi.stubGlobal("fetch", (() => {

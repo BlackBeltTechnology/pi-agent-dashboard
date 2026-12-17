@@ -12,7 +12,7 @@ import type {
 
 export type { ApiResponse } from "./types.js";
 
-import type { PackageQueueJob } from "./browser-protocol.js";
+import type { PackageQueueJob, ReloadOffer, RunSummary } from "./browser-protocol.js";
 import type { EnrichedRecommendedExtension } from "./recommended-extensions.js";
 
 export type { EnrichedRecommendedExtension } from "./recommended-extensions.js";
@@ -1206,6 +1206,14 @@ export interface PackageResetResponse {
 export interface PackageQueueResponse {
   running: PackageQueueJob | null;
   queued: PackageQueueJob[];
+  run: RunSummary | null;
+  reloadOffer: ReloadOffer | null;
+}
+
+/** Body of POST /api/packages/queue/reload. See change: addons-queue-strip-and-result-banners. */
+export interface PackageQueueReloadRequest {
+  endId: string;
+  reload: boolean;
 }
 export type PackageQueueApiResponse = ApiResponse<PackageQueueResponse>;
 

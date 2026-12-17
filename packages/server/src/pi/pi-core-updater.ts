@@ -43,8 +43,6 @@ export interface PiCoreUpdaterOptions {
 	packageManagerWrapper: PackageManagerWrapper;
 	/** Test seam: override spawner. */
 	runNpmUpdate?: (pkg: PiCorePackage, onOutput: (line: string) => void) => Promise<void>;
-	/** Optional: called after successful update of at least one package. */
-	onAllComplete?: () => Promise<number>;
 	/** Launch source; `electron` never runs pi's own updater (read-only bundle). Default: not electron. */
 	launchSource?: () => LaunchSource;
 	/** Test seams for `runPiSelfUpdate`. */
@@ -327,7 +325,6 @@ export class PiCoreUpdater {
 		pkg: PiCorePackage,
 		onOutput: (line: string) => void,
 	) => Promise<void>;
-	private readonly onAllComplete: (() => Promise<number>) | undefined;
 	private readonly launchSource: () => LaunchSource;
 	private readonly selfUpdate: PiSelfUpdateSeams;
 
@@ -336,7 +333,6 @@ export class PiCoreUpdater {
 		this.selfUpdate = opts.selfUpdate ?? {};
 		this.pmWrapper = opts.packageManagerWrapper;
 		this.runNpmUpdate = opts.runNpmUpdate ?? defaultRunNpmUpdate;
-		this.onAllComplete = opts.onAllComplete;
 	}
 
 	setProgressListener(listener: UpdateProgressListener | undefined): void {
@@ -349,8 +345,8 @@ export class PiCoreUpdater {
 	 * is the resolved package-name set, so an identical request joins the
 	 * queued/running one. `opts.signal` drops this caller while still queued.
 	 *
-	 * Returns per-package results plus the count of sessions reloaded
-	 * after a successful update.
+	 * Returns per-package results; `sessionsReloaded` is always 0 (the respawn
+	 * waits for the run's reload answer). See change: addons-queue-strip-and-result-banners.
 	 */
 	async update(
 		packages: PiCorePackage[],
@@ -379,17 +375,16 @@ export class PiCoreUpdater {
 				}
 			}
 
-			let sessionsReloaded = 0;
-			if (results.some((r) => r.success) && this.onAllComplete) {
-				try {
-					sessionsReloaded = await this.onAllComplete();
-				} catch (err) {
-					console.error("[pi-core-updater] session reload failed:", err);
-				}
-			}
-
-			return { results, sessionsReloaded };
-		}, { label: "pi-core update", source: `pi-core:${names}`, key: `pi-core:${names}`, signal: opts.signal });
+			// Respawn is held behind the run's reload question (wrapper.answerReload).
+			return { results, sessionsReloaded: 0 };
+		}, {
+			label: "pi-core update",
+			source: `pi-core:${names}`,
+			key: `pi-core:${names}`,
+			signal: opts.signal,
+			counted: "pi-core",
+			outcome: (r: { results: PiCoreUpdateResult[] }) => (r.results.some((x) => x.success) ? "succeeded" : "failed"),
+		});
 	}
 
 	private emit(event: UpdateProgressEvent): void {

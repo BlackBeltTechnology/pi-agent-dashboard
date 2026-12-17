@@ -1,6 +1,7 @@
 /**
- * Queue summary line + drain notice (replaces the page-level banner).
- * See change: rework-addons-browse-tab (test 8.17; test-plan #F9).
+ * Browse no longer shows the queue summary line or the drain notice: the queue line moved to the
+ * Add-ons strip, and the reload question is answered there.
+ * See changes: rework-addons-browse-tab (test 8.17; test-plan #F9), addons-queue-strip-and-result-banners (task 5.1).
  */
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -23,7 +24,7 @@ const emit = (detail: Record<string, unknown>) => act(async () => { window.dispa
 beforeEach(() => packageQueue.__resetForTests());
 afterEach(() => cleanup());
 
-describe("PackageBrowser queue summary and drain notice", () => {
+describe("PackageBrowser carries no queue line or drain notice", () => {
   it("shows no summary and no notice when idle", () => {
     render(<PackageBrowser scope="global" />);
     expect(screen.queryByTestId("queue-summary")).toBeNull();
@@ -31,32 +32,21 @@ describe("PackageBrowser queue summary and drain notice", () => {
     expect(screen.queryByTestId("package-op-banner")).toBeNull();
   });
 
-  it("F9: summary reads 'Installing <name> · 2 queued'; the notice counts reloaded and deferred, updates, then hides", async () => {
-    vi.useFakeTimers();
-    try {
-      render(<PackageBrowser scope="global" />);
-      await emit({ type: "package_queue_state", running: job("1", "npm:foo"), queued: [job("2", "npm:b"), job("3", "npm:c")] });
-      expect(screen.getByTestId("queue-summary").textContent).toContain("Installing foo · 2 queued");
+  it("a running queue and a drain leave Browse untouched (the queue line lives in the Add-ons strip)", async () => {
+    render(<PackageBrowser scope="global" />);
+    await emit({ type: "package_queue_state", running: job("1", "npm:foo"), queued: [job("2", "npm:b"), job("3", "npm:c")] });
+    expect(screen.queryByTestId("queue-summary")).toBeNull();
+    expect(screen.getByTestId("search-bar").textContent).not.toContain("queued");
 
-      await emit({ type: "package_queue_state", running: null, queued: [] });
-      expect(screen.queryByTestId("queue-summary")).toBeNull();
+    await emit({ type: "package_queue_state", running: null, queued: [] });
+    await emit({ type: "package_queue_drained", reloaded: 2, deferred: 1, failed: 0, respawned: 0 });
+    await emit({ type: "package_reload_settled", sessionId: "s3", outcome: "reloaded" });
+    expect(screen.queryByTestId("queue-drain-notice")).toBeNull();
+    expect(screen.getByTestId("package-browser").textContent).not.toContain("reloaded");
+  });
 
-      await emit({ type: "package_queue_drained", reloaded: 2, deferred: 1, failed: 0 });
-      const notice = screen.getByTestId("queue-drain-notice");
-      expect(notice.textContent).toContain("2 reloaded");
-      expect(notice.textContent).toContain("1 after its turn");
-      // one success-tone notice; never an info-tone one
-      expect(notice.getAttribute("data-tone")).toBe("success");
-      expect(document.querySelector('[data-tone="info"][data-testid$="notice"]')).toBeNull();
-
-      await emit({ type: "package_reload_settled", sessionId: "s3", outcome: "reloaded" });
-      expect(screen.getByTestId("queue-drain-notice").textContent).toContain("3 reloaded");
-      expect(screen.getByTestId("queue-drain-notice").textContent).not.toContain("after its turn");
-
-      await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
-      expect(screen.queryByTestId("queue-drain-notice")).toBeNull();
-    } finally {
-      vi.useRealTimers();
-    }
+  it("the pin paints the host's --settings-surface (fallback --bg-primary), so it matches the window and the phone page", () => {
+    render(<PackageBrowser scope="global" />);
+    expect(screen.getByTestId("search-bar").className).toContain("bg-[var(--settings-surface,var(--bg-primary))]");
   });
 });

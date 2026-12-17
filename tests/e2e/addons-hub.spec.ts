@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { expect, type Page, test } from "./fixtures.js";
 import { resolveContainer } from "./helpers/container-proc.js";
-import { byTestId, ensureFixtureGitGroup, FIXTURE_GIT, gotoDashboard, spawnFreshGitSession } from "./helpers/index.js";
+import { byTestId, ensureFixtureGitGroup, FIXTURE_GIT, gotoDashboard, installFrameInjector, spawnFreshGitSession } from "./helpers/index.js";
 
 /**
  * Add-ons hub (change: addons-hub-declutter).
@@ -326,7 +326,8 @@ test.describe("Add-ons hub", () => {
     }
   });
 
-  test("X15: two installs back to back reload a running session once", async ({ page }) => {
+  // See change: addons-queue-strip-and-result-banners — a finished run ASKS first (no automatic reload).
+  test("X15: two installs back to back reload a running session once, only after Reload is pressed", async ({ page }) => {
     test.setTimeout(300_000);
     const seen: Array<{ status: string }> = [];
     let sessionId: string | undefined;
@@ -372,8 +373,207 @@ test.describe("Add-ons hub", () => {
     await expect(rowState(page, first)).toHaveAttribute("data-state", "done", { timeout: 180_000 });
     await expect(rowState(page, second)).toHaveAttribute("data-state", "done", { timeout: 180_000 });
 
-    await expect.poll(() => seen.length, { timeout: 90_000, message: "the queue drain reloads the session" }).toBeGreaterThanOrEqual(1);
+    // The run ends with a question; nothing reloads until it is answered.
+    await expect(page.getByTestId("addons-queue-strip")).toContainText("2 done · Reload all sessions?", { timeout: 30_000 });
+    await page.waitForTimeout(5_000);
+    expect(seen).toEqual([]);
+
+    await page.getByTestId("addons-queue-strip-reload").click();
+    await expect.poll(() => seen.length, { timeout: 90_000, message: "Reload reloads the session" }).toBeGreaterThanOrEqual(1);
     await page.waitForTimeout(5_000); // settle: a second reload would land here
     expect(seen.map((f) => f.status)).toEqual(["completed"]);
+  });
+  // ── addons-queue-strip-and-result-banners ─────────────────────────────────────────────
+  // NOT RUN until the docker harness is up (docker/test-up.sh). Test-plan ids in the titles.
+  const idle = { id: "run-e2e", phase: "running", endId: null, total: 2, finished: 0, succeeded: 0, succeededActions: [], failed: [], failedCount: 0 };
+
+  /** A synthetic `package_queue_state` frame carrying an open run (the strip renders from state alone). */
+  const runFrame = (current: { label: string; action: string } | null, over: Record<string, unknown> = {}) => ({
+    type: "package_queue_state",
+    running: null,
+    queued: [],
+    run: { ...idle, current, ...over },
+    reloadOffer: null,
+  });
+
+  test("F6: Save Bar, strip and a docked line stack below the page with no overlap (1440 × 900)", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const inject = await installFrameInjector(page);
+    await gotoDashboard(page);
+    // An unsaved change on another page; the draft (and its Save Bar) survives rail navigation.
+    await page.goto("/settings/security");
+    await page.getByTestId("redirect-base-url-input").fill("https://example.test");
+    await page.getByTestId("nav-add-ons").click();
+    await expect(page.getByTestId("settings-save-bar")).toBeVisible({ timeout: 15_000 });
+
+    inject.send(runFrame({ label: "pi-flows", action: "install" }));
+    inject.send({ type: "auto_name_error", sessionId: "e2e-docked-toast", reason: "e2e" });
+    const strip = page.getByTestId("addons-queue-strip");
+    const line = page.getByTestId("notification-line").first();
+    await expect(strip).toBeVisible({ timeout: 15_000 });
+    await expect(line).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("notification-stack")).toHaveCount(0); // nothing floats while Settings is open
+
+    const box = async (loc: ReturnType<Page["getByTestId"]>) => {
+      const b = await loc.boundingBox();
+      if (!b) throw new Error("element has no box");
+      return b;
+    };
+    const pane = await box(page.locator("[data-testid='settings-content'] .settings-scroll").first());
+    const bar = await box(page.getByTestId("settings-save-bar"));
+    const stripBox = await box(strip);
+    const lineBox = await box(line);
+    // Page pane → Save Bar → strip → docked line, each starting where the previous one ends.
+    expect(pane.y + pane.height).toBeLessThanOrEqual(bar.y + 0.5);
+    expect(bar.y + bar.height).toBeLessThanOrEqual(stripBox.y + 0.5);
+    expect(stripBox.y + stripBox.height).toBeLessThanOrEqual(lineBox.y + 0.5);
+    expect(stripBox.height).toBeCloseTo(28, 0);
+    expect(lineBox.height).toBeCloseTo(28, 0);
+
+    // No banner covers the close/back button or the header actions.
+    const guarded = [page.getByTitle("Back"), page.getByRole("button", { name: /check for updates/i })];
+    for (const g of guarded) {
+      if ((await g.count()) === 0) continue;
+      const gb = await box(g.first());
+      for (const b of [stripBox, lineBox]) {
+        const overlaps = gb.x < b.x + b.width && gb.x + gb.width > b.x && gb.y < b.y + b.height && gb.y + gb.height > b.y;
+        expect(overlaps).toBe(false);
+      }
+    }
+  });
+
+  test("F12: × on the run banner closes the question in both browsers; nothing reloads", async ({ page, browser }) => {
+    test.setTimeout(300_000);
+    const ctxB = await browser.newContext({ baseURL: test.info().project.use.baseURL });
+    const pageB = await ctxB.newPage();
+    try {
+      await gotoDashboard(pageB);
+      await openBrowse(page);
+      const [id] = await firstInstallable(page, 1);
+      await page.getByTestId(`rec-install-${id}`).click();
+      await expect(rowState(page, id)).toHaveAttribute("data-state", "done", { timeout: 180_000 });
+      // Outside Settings the question is a banner (strip only on Add-ons).
+      await gotoDashboard(page);
+      const banner = (p: Page) => p.getByTestId("notification-item").filter({ hasText: "Reload all sessions?" });
+      await expect(banner(page)).toBeVisible({ timeout: 30_000 });
+      await expect(banner(pageB)).toBeVisible({ timeout: 30_000 });
+
+      await banner(page).getByRole("button", { name: "Dismiss" }).click();
+      await expect(banner(page)).toHaveCount(0, { timeout: 2_000 });
+      await expect(banner(pageB)).toHaveCount(0, { timeout: 2_000 });
+      const log = execFileSync("docker", ["logs", resolveContainer()], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+      expect(log).toMatch(/run closed .*reload=false/);
+      expect(log).not.toMatch(/run closed .*reload=true/);
+    } finally {
+      await ctxB.close();
+    }
+  });
+
+  test("F13: the strip reads the run on Installed and Browse, and is absent on other Settings pages", async ({ page }) => {
+    test.setTimeout(240_000);
+    await openBrowse(page);
+    const [first, second] = await firstInstallable(page, 2);
+    await page.getByTestId(`rec-install-${first}`).click();
+    await page.getByTestId(`rec-install-${second}`).click();
+
+    const strip = page.getByTestId("addons-queue-strip");
+    await page.getByTestId("addons-tab-installed").click();
+    await expect(strip).toContainText(/Installing .+ · 1 of 2 · 1 queued/, { timeout: 15_000 });
+    await page.getByTestId("addons-tab-discover").click();
+    await expect(strip).toContainText(/Installing .+ · 1 of 2 · 1 queued/);
+
+    await page.goto("/settings/chat");
+    await page.getByTestId("settings-content").waitFor({ state: "visible", timeout: 15_000 });
+    await expect(page.getByTestId("addons-queue-strip")).toHaveCount(0);
+    // Leave the shared harness clean: let the run finish and drop the held reload.
+    await page.goto("/settings/add-ons?tab=discover");
+    await expect(page.getByTestId("addons-queue-strip")).toContainText("Reload all sessions?", { timeout: 180_000 });
+    await page.getByRole("button", { name: "Don't reload" }).click();
+    await expect(page.getByTestId("addons-queue-strip")).toHaveCount(0, { timeout: 5_000 });
+  });
+
+  test.describe("phone 375 × 760 wraps", () => {
+    test.use({ viewport: { width: 375, height: 760 } });
+
+    for (const tab of ["installed", "discover", "updates"]) {
+      test(`E17: ${tab} — title, tab labels and rows do not break per letter`, async ({ page }) => {
+        await gotoDashboard(page);
+        await page.goto(`/settings/add-ons?tab=${tab}`);
+        await page.getByTestId("addons-tabs").waitFor({ state: "visible", timeout: 30_000 });
+
+        const m = await page.evaluate(() => {
+          const lines = (el: Element) => {
+            const r = document.createRange();
+            r.selectNodeContents(el);
+            return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size;
+          };
+          const bar = document.querySelector('[data-testid="addons-tabs"]') as HTMLElement;
+          const title = document.querySelector('[data-testid="settings-page-header"] h2') as HTMLElement;
+          const tooNarrow: string[] = [];
+          const content = document.querySelector('[data-testid="settings-content"]') as HTMLElement;
+          for (const el of content.querySelectorAll("*")) {
+            const own = [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent?.trim() ?? "").join("");
+            const box = (el as HTMLElement).getBoundingClientRect();
+            if (own.length > 1 && box.width > 0 && box.height > 0 && box.width < 24) tooNarrow.push(`${el.tagName}:${own}`);
+          }
+          return {
+            titleLines: lines(title),
+            tabLines: [...bar.querySelectorAll('[role="tab"]')].map((t) => lines(t)),
+            scrolls: bar.scrollWidth > bar.clientWidth,
+            tooNarrow,
+          };
+        });
+        expect(m.titleLines).toBe(1);
+        expect(m.tabLines.every((n) => n === 1)).toBe(true);
+        // Four tabs at 375 px do not fit: the bar scrolls instead of wrapping.
+        expect(m.scrolls).toBe(true);
+        expect(m.tooNarrow).toEqual([]);
+      });
+    }
+  });
+
+  test.describe("search pin surface (dark)", () => {
+    test.use({ colorScheme: "dark" });
+
+    /** The pin's background vs the nearest opaque ancestor behind it. */
+    const pinMatchesHost = (page: Page) =>
+      page.getByTestId("search-bar").evaluate((pin) => {
+        const bg = getComputedStyle(pin).backgroundColor;
+        let n = pin.parentElement;
+        while (n && /rgba\(0, 0, 0, 0\)|transparent/.test(getComputedStyle(n).backgroundColor)) n = n.parentElement;
+        return { pin: bg, host: n ? getComputedStyle(n).backgroundColor : "" };
+      });
+    const scrollPane = (page: Page) =>
+      page.getByTestId("search-bar").evaluate((pin) => {
+        for (let n = pin.parentElement; n; n = n.parentElement) if (n.scrollHeight > n.clientHeight + 50) n.scrollTop = n.scrollHeight;
+      });
+
+    test("E18a: desktop Settings window", async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await openBrowse(page);
+      await scrollPane(page);
+      const { pin, host } = await pinMatchesHost(page);
+      expect(pin).toBe(host);
+    });
+
+    test("E18b: 375 px phone page", async ({ page }) => {
+      await page.setViewportSize({ width: 375, height: 760 });
+      await openBrowse(page);
+      await scrollPane(page);
+      const { pin, host } = await pinMatchesHost(page);
+      expect(pin).toBe(host);
+    });
+
+    test("E18c: Folder settings window", async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await gotoDashboard(page);
+      await ensureFixtureGitGroup(page);
+      await page.goto(`/folder/${Buffer.from(FIXTURE_GIT).toString("base64url")}/settings/add-ons`);
+      await page.getByTestId("folder-addons-tab-discover").click();
+      await page.getByTestId("search-bar").waitFor({ state: "visible", timeout: 30_000 });
+      await scrollPane(page);
+      const { pin, host } = await pinMatchesHost(page);
+      expect(pin).toBe(host);
+    });
   });
 });

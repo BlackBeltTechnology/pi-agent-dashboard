@@ -5,6 +5,7 @@
  */
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ADDONS_SEARCH_INPUT_CLASS } from "../packages/AddonsSearchInput.js";
 import { PackageBrowser } from "../packages/PackageBrowser.js";
 
 vi.mock("../../hooks/usePackageOperations.js", () => ({
@@ -66,16 +67,15 @@ afterEach(() => {
 });
 
 describe("PackageBrowser search", () => {
-	// fix-addons-browse-schema-drift test-plan #9: contract `input` row tokens.
-	it("#9: the search input uses the contract input tokens", () => {
+	// fix-addons-browse-schema-drift test-plan #9: Browse reuses the Installed tab's search field
+	// (`AddonsSearchInput`), and its pinned bar paints the host's --settings-surface (fallback --bg-primary).
+	it("#9: the search field is the shared AddonsSearchInput on a --settings-surface pin", () => {
 		render(<PackageBrowser scope="global" showInstalledSection={false} />);
-		const cls = screen.getByRole("searchbox", { name: "Search packages" }).className;
-		expect(cls).toContain("border-[var(--border-secondary)]");
-		expect(cls).toContain("bg-[var(--bg-tertiary)]");
-		expect(cls).toContain("focus-ring");
-		expect(cls).toContain("focus:border-[var(--accent-primary)]");
-		expect(cls).not.toContain("--border-strong");
-		expect(cls).not.toContain("--bg-primary");
+		const input = screen.getByRole("searchbox", { name: "Search packages" });
+		expect(input.className).toBe(ADDONS_SEARCH_INPUT_CLASS);
+		const pin = screen.getByTestId("search-bar").className;
+		// The host (Settings window / phone page / Folder settings) sets --settings-surface; the pin follows it.
+		expect(pin).toContain("bg-[var(--settings-surface,var(--bg-primary))]");
 	});
 
 	it("E17: recommended matches first, then npm; pi-web-access once with downloads from the npm hit; the plugin entry is typed dashboard-plugin", async () => {

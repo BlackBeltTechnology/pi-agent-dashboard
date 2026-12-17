@@ -224,7 +224,8 @@ test.describe("F15: overlays add no flow height", () => {
       message: "e2e spawn failure",
       code: "PREFLIGHT_FAILED",
     });
-    const spawnHost = page.getByTestId("spawn-error-toast-host");
+    // One banner column for every source (see change: addons-queue-strip-and-result-banners).
+    const spawnHost = page.getByText(/e2e spawn failure/).first();
     await expect(spawnHost).toBeVisible({ timeout: 10_000 });
     expect(await fixedAncestorPosition(spawnHost)).toBe("fixed");
     await expectViewportBound(page);
@@ -234,7 +235,7 @@ test.describe("F15: overlays add no flow height", () => {
       type: "recovery_offer",
       candidates: [{ sessionId: "e2e-mobile-recovery", cwd: "/e2e/mobile-viewport-offscreen" }],
     });
-    const recoveryHost = page.getByTestId("recovery-offer-host");
+    const recoveryHost = page.getByText(/Reopen 1 session/).first();
     await expect(recoveryHost).toBeVisible({ timeout: 10_000 });
     expect(await fixedAncestorPosition(recoveryHost)).toBe("fixed");
     await expectViewportBound(page);

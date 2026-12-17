@@ -196,6 +196,10 @@ describe("PackageManagerWrapper.move()", () => {
 		expect(currentState.projectPackages).toEqual(["npm:pi-flows"]);
 
 		// Exactly ONE reload (coalesced), not two.
+		// Held reload: no automatic reload; the run ends after 1 s, the offer is accepted, ONE fan-out runs.
+		expect(reloadFn).not.toHaveBeenCalled();
+		await vi.waitFor(() => expect(wrapper.queueState().reloadOffer).not.toBeNull(), { timeout: 3000 });
+		wrapper.answerReload(wrapper.queueState().reloadOffer!.endId, true);
 		await vi.waitFor(() => expect(reloadFn).toHaveBeenCalledOnce());
 
 		// Exactly ONE complete event, action=move, with moveId.

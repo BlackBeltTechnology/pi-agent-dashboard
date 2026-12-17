@@ -29,7 +29,6 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { type MoveState, moveTracker } from "../lib/nav/move-tracker.js";
 import {
-  type DrainNotice,
   type PackageAction,
   type PackageOperationStatus,
   type PackageScope,
@@ -258,8 +257,6 @@ export function usePackageOperations(
     statusFor,
     messageFor,
     queueDepth: snap.depth,
-    /** Sessions reloaded after the last queue drain (null when no notice is showing). */
-    drainNotice: packageQueue.getDrainNotice() as DrainNotice | null,
     runningSource: running?.source ?? null,
     /** True while the server runs any job — package or exclusive. */
     isAnyRunning: running !== null,

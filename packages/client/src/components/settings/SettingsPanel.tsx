@@ -7,12 +7,14 @@ import { useLocation } from "wouter";
 import { useI18n } from "../../lib/i18n/i18n.js";
 import { PopoverBoundaryProvider } from "../../lib/state/PopoverBoundaryContext.js";
 import { LockoutScreen } from "../connectivity/LockoutScreen.js";
+import { AddonsQueueStrip } from "../packages/AddonsQueueStrip.js";
+import { NotificationDock } from "../primitives/NotificationStackHost.js";
 import { PageHeader, SCROLL_FADE_STYLE } from "./kit/index.js";
 import { PluginSettingsPage } from "./PluginSettingsPage.js";
 import { SETTINGS_PAGE_COMPONENTS } from "./pages/page-components.js";
 import { PageActionsSlot, SettingsPageProvider } from "./pages/page-context.js";
-import { SessionCardsDraftProvider } from "./pages/SessionCardsDraftProvider.js";
 import { findSettingsPage, groupOfPage } from "./pages/registry.js";
+import { SessionCardsDraftProvider } from "./pages/SessionCardsDraftProvider.js";
 import { changedSearchKeys } from "./search/changed-keys.js";
 import { SearchGuardDialog } from "./search/SearchGuardDialog.js";
 import { settingsSearchPages } from "./search/search-pages.js";
@@ -242,6 +244,10 @@ export function SettingsPanel(props: SettingsPanelProps) {
         </PageActionsSlot.Provider>
       </PopoverBoundaryProvider>
       {saveBar}
+      {/* Bottom of the column: page, Save Bar, Add-ons strip, docked banner lines (flex children: nothing overlaps).
+          See change: addons-queue-strip-and-result-banners (D6, D7). */}
+      {activeKey === "add-ons" && <AddonsQueueStrip />}
+      <NotificationDock />
     </div>
   );
 
@@ -263,7 +269,11 @@ export function SettingsPanel(props: SettingsPanelProps) {
             definite height, so `h-full` resolves to `auto` and this root grows to content (clipping,
             no scroller). Shared with the MobileShell detail panel.
             See change: fix-flush-dialog-scroll-and-close-collision. */}
-        <div className="flex-1 flex flex-col min-w-0 min-h-0">
+        <div
+          className="flex-1 flex flex-col min-w-0 min-h-0"
+          // The surface the Browse search pin paints: the window panel is --bg-secondary, a phone page --bg-primary.
+          style={{ ["--settings-surface" as string]: isPhone ? "var(--bg-primary)" : "var(--bg-secondary)" }}
+        >
           {isPhone && phoneList ? (
             <>
               {message}
@@ -278,6 +288,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
                 catalogue={catalogue}
               />
               {saveBar}
+              <NotificationDock />
             </>
           ) : (
             <>

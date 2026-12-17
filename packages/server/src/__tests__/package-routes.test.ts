@@ -7,6 +7,7 @@ import Fastify from "fastify";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMutationOriginGate } from "../auth/mutation-origin-gate.js";
 import {
+  PackageManagerWrapper,
   InvalidMoveRequestError,
   InvalidResetRequestError,
   UnsupportedSourceForDestinationError,
@@ -297,6 +298,58 @@ describe("package-routes", () => {
       const res = await app.inject({ method: "DELETE", url: "/api/packages/queue/..%2F..%2Fetc" });
       expect(res.statusCode).toBe(400);
       expect(wrapper.cancel).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("POST /api/packages/queue/reload (real wrapper)", () => {
+    let real: PackageManagerWrapper;
+    let rapp: FastifyInstance;
+    const post = (body: unknown) =>
+      rapp.inject({ method: "POST", url: "/api/packages/queue/reload", payload: body as object });
+    const countedJob = (ok: boolean) =>
+      real.runExclusive(async () => ({ results: [{ name: "pi", success: ok }] }), {
+        counted: "pi-core",
+        outcome: (r: any) => (r.results.some((x: any) => x.success) ? "succeeded" : "failed"),
+      });
+
+    beforeEach(async () => {
+      real = new PackageManagerWrapper();
+      rapp = Fastify();
+      registerPackageRoutes(rapp, { packageManagerWrapper: real });
+      await rapp.ready();
+    });
+
+    afterEach(async () => {
+      await rapp.close();
+    });
+
+    it("#E8 rejects a malformed body with 400 and leaves the offer open", async () => {
+      await countedJob(true);
+      await new Promise((r) => setTimeout(r, 1100)); // run-end debounce
+      const offer = real.queueState().reloadOffer!;
+      for (const body of [{ endId: "../x", reload: true }, { endId: offer.endId, reload: "yes" }, {}]) {
+        const res = await post(body);
+        expect(res.statusCode).toBe(400);
+      }
+      expect(real.queueState().reloadOffer).toEqual(offer);
+    });
+
+    it("#E9 reload:true on a failure-only run is 409 and the run is unchanged", async () => {
+      await countedJob(false);
+      await new Promise((r) => setTimeout(r, 1100)); // run-end debounce
+      const before = real.queueState().run!;
+      const res = await post({ endId: before.endId, reload: true });
+      expect(res.statusCode).toBe(409);
+      expect(real.queueState().run).toEqual(before);
+    });
+
+    it("answers 200 for the current end id, 409 for a stale or repeated one", async () => {
+      await countedJob(true);
+      await new Promise((r) => setTimeout(r, 1100)); // run-end debounce
+      const endId = real.queueState().run!.endId!;
+      expect((await post({ endId, reload: false })).statusCode).toBe(200);
+      expect(real.queueState().run).toBeNull();
+      expect((await post({ endId, reload: false })).statusCode).toBe(409);
     });
   });
 

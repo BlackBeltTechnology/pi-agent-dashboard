@@ -1,24 +1,40 @@
 /**
- * RecoveryOfferHost: renders from the recovery-offer bus, routes reopen
+ * RecoveryOfferHost: pushes the offer into the notification stack (key `recovery`), routes reopen
  * through onReopen, dismisses durably via onDismiss (sends recovery_dismiss
  * with the offered ids), never auto-times-out, and auto-dismisses when a
- * session is resumed (bus cleared).
- * See change: fix-recovery-offer-dismiss-and-phantom-reopen (task 4.3).
+ * session is resumed (bus cleared). Rendered through `NotificationStackHost`.
+ * See changes: fix-recovery-offer-dismiss-and-phantom-reopen (task 4.3), addons-queue-strip-and-result-banners.
  */
 
-import { act, cleanup, fireEvent, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { notificationStack } from "../../lib/state/notification-stack.js";
 import {
   __resetRecoveryOfferBusForTests,
   clearRecoveryOffer,
   setRecoveryOffer,
 } from "../../lib/state/recovery-offer-bus.js";
+import { NotificationStackHost } from "../primitives/NotificationStackHost.js";
 import { RecoveryOfferHost } from "../session/RecoveryOfferHost.js";
+
+const offerItem = () => screen.queryAllByTestId("notification-item")[0] ?? null;
+const reopenBtn = () => screen.getByTestId("toast-action") as HTMLButtonElement;
+const dismissBtn = () => screen.getByLabelText("Dismiss");
+
+function mount(onReopen: (ids: string[]) => void = () => {}, onDismiss: (ids: string[]) => void = () => {}) {
+  return render(
+    <>
+      <NotificationStackHost />
+      <RecoveryOfferHost onReopen={onReopen} onDismiss={onDismiss} />
+    </>,
+  );
+}
 
 describe("RecoveryOfferHost", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     __resetRecoveryOfferBusForTests();
+    notificationStack.__resetForTests();
   });
   afterEach(() => {
     cleanup();
@@ -34,57 +50,56 @@ describe("RecoveryOfferHost", () => {
   }
 
   it("renders nothing with no offer", () => {
-    const { queryByTestId } = render(<RecoveryOfferHost onReopen={() => {}} onDismiss={() => {}} />);
-    expect(queryByTestId("recovery-offer-host")).toBeNull();
+    mount();
+    expect(offerItem()).toBeNull();
+    expect(notificationStack.has("recovery", "recovery")).toBe(false);
   });
 
-  it("renders the offer with the candidate count", () => {
-    const { getByTestId, queryByTestId } = render(<RecoveryOfferHost onReopen={() => {}} onDismiss={() => {}} />);
+  it("renders the offer with the candidate count in the one stack, under the stable key `recovery`", () => {
+    mount();
     push();
-    expect(queryByTestId("recovery-offer-host")).not.toBeNull();
-    expect(getByTestId("recovery-offer-host").textContent).toContain("Reopen 3 sessions");
-    // a11y: the async offer must live in a polite live region so screen
-    // readers announce it. See change: reopen-sessions-after-shutdown.
-    const live = getByTestId("recovery-offer-host").querySelector('[role="status"]');
-    expect(live).not.toBeNull();
-    expect(live?.getAttribute("aria-live")).toBe("polite");
+    expect(offerItem()?.textContent).toContain("Reopen 3 sessions");
+    expect(notificationStack.has("recovery", "recovery")).toBe(true);
+    // a11y: the async offer lives in the stack's polite live region so screen readers announce it.
+    expect(screen.getByTestId("notification-stack").getAttribute("aria-live")).toBe("polite");
   });
 
   it("reopen routes all candidate ids through onReopen and clears the offer", () => {
     const onReopen = vi.fn();
     const onDismiss = vi.fn();
-    const { getByTestId, queryByTestId } = render(<RecoveryOfferHost onReopen={onReopen} onDismiss={onDismiss} />);
+    mount(onReopen, onDismiss);
     push();
-    fireEvent.click(getByTestId("recovery-offer-reopen"));
+    fireEvent.click(reopenBtn());
     expect(onReopen).toHaveBeenCalledWith(["a", "b", "c"]);
     expect(onDismiss).not.toHaveBeenCalled();
-    expect(queryByTestId("recovery-offer-host")).toBeNull();
+    expect(offerItem()).toBeNull();
   });
 
   it("dismiss sends recovery_dismiss with the offered ids and clears the offer without reopening", () => {
     const onReopen = vi.fn();
     const onDismiss = vi.fn();
-    const { getByTestId, queryByTestId } = render(<RecoveryOfferHost onReopen={onReopen} onDismiss={onDismiss} />);
+    mount(onReopen, onDismiss);
     push();
-    fireEvent.click(getByTestId("recovery-offer-dismiss"));
+    fireEvent.click(dismissBtn());
+    act(() => { vi.advanceTimersByTime(400); });
     expect(onDismiss).toHaveBeenCalledWith(["a", "b", "c"]);
     expect(onReopen).not.toHaveBeenCalled();
-    expect(queryByTestId("recovery-offer-host")).toBeNull();
+    expect(offerItem()).toBeNull();
   });
 
   it("does NOT auto-time-out", () => {
-    const { queryByTestId } = render(<RecoveryOfferHost onReopen={() => {}} onDismiss={() => {}} />);
+    mount();
     push();
     act(() => { vi.advanceTimersByTime(60_000); });
-    expect(queryByTestId("recovery-offer-host")).not.toBeNull();
+    expect(offerItem()).not.toBeNull();
   });
 
   it("auto-dismisses when a session is resumed (bus cleared upstream)", () => {
-    const { queryByTestId } = render(<RecoveryOfferHost onReopen={() => {}} onDismiss={() => {}} />);
+    mount();
     push();
-    expect(queryByTestId("recovery-offer-host")).not.toBeNull();
+    expect(offerItem()).not.toBeNull();
     act(() => { clearRecoveryOffer(); }); // mirrors resume_result success path
-    expect(queryByTestId("recovery-offer-host")).toBeNull();
+    expect(offerItem()).toBeNull();
   });
 
   // Class-2 grace window: while liveness is unresolved (graceUntil in the
@@ -93,36 +108,43 @@ describe("RecoveryOfferHost", () => {
   // See change: fix-recovery-offer-bridge-liveness-gate.
   it("keeps Reopen non-actionable during the liveness grace window, then enables it", () => {
     const onReopen = vi.fn();
-    const { getByTestId } = render(<RecoveryOfferHost onReopen={onReopen} onDismiss={() => {}} />);
+    mount(onReopen);
     act(() => {
       setRecoveryOffer([{ sessionId: "a" }], Date.now() + 2500);
     });
-    const reopen = getByTestId("recovery-offer-reopen") as HTMLButtonElement;
-    // Disabled + verifying hint; a click must NOT reopen (no double-spawn).
-    expect(reopen.disabled).toBe(true);
-    expect(getByTestId("recovery-offer-host").textContent).toContain("Checking if still running");
-    fireEvent.click(reopen);
+    // Disabled + verifying detail; a click must NOT reopen (no double-spawn).
+    expect(reopenBtn().disabled).toBe(true);
+    expect(offerItem()?.textContent).toContain("Checking if still running");
+    fireEvent.click(reopenBtn());
     expect(onReopen).not.toHaveBeenCalled();
     // Window closes → Reopen becomes actionable.
     act(() => { vi.advanceTimersByTime(2500); });
-    expect((getByTestId("recovery-offer-reopen") as HTMLButtonElement).disabled).toBe(false);
-    fireEvent.click(getByTestId("recovery-offer-reopen"));
+    expect(reopenBtn().disabled).toBe(false);
+    expect(offerItem()?.textContent).not.toContain("Checking if still running");
+    fireEvent.click(reopenBtn());
     expect(onReopen).toHaveBeenCalledWith(["a"]);
   });
 
-  // Undefined custom properties resolve to the empty string, painting a
-  // transparent card / invisible button. The card and primary action must
-  // bind to theme-declared tokens (--bg-surface / --accent-primary), never
-  // the undeclared --bg-elevated / --accent.
-  // See change: fix-recovery-offer-undefined-tokens.
-  it("binds card + reopen action to declared theme tokens, not undeclared ones", () => {
-    const { getByTestId } = render(<RecoveryOfferHost onReopen={() => {}} onDismiss={() => {}} />);
+  // Undefined custom properties resolve to the empty string, painting a transparent card.
+  // The banner binds to the declared --severity-neutral-* tokens, never an undeclared one.
+  // See changes: fix-recovery-offer-undefined-tokens, addons-queue-strip-and-result-banners.
+  it("binds the banner to declared theme tokens, not undeclared ones", () => {
+    mount();
     push();
-    const card = getByTestId("recovery-offer-host").querySelector('[role="status"]') as HTMLElement;
-    const reopen = getByTestId("recovery-offer-reopen");
-    expect(card.className).toContain("bg-[var(--bg-surface)]");
-    expect(reopen.className).toContain("bg-[var(--accent-primary)]");
+    const card = offerItem() as HTMLElement;
+    expect(card.className).toContain("--severity-neutral-bg");
     expect(card.className).not.toContain("--bg-elevated");
-    expect(reopen.className).not.toContain("var(--accent)");
+    expect(card.className).not.toContain("var(--accent)");
+  });
+
+  it("two shell mounts show one banner; it stays until the last mount unmounts", () => {
+    const a = render(<RecoveryOfferHost onReopen={() => {}} onDismiss={() => {}} />);
+    const b = render(<RecoveryOfferHost onReopen={() => {}} onDismiss={() => {}} />);
+    push();
+    expect(notificationStack.getSnapshot().entries.filter((e) => e.key === "recovery")).toHaveLength(1);
+    a.unmount();
+    expect(notificationStack.has("recovery", "recovery")).toBe(true);
+    b.unmount();
+    expect(notificationStack.has("recovery", "recovery")).toBe(false);
   });
 });

@@ -10,17 +10,20 @@
  *     (covered by reducer test in `useMessageHandler` integration; here we
  *     simulate by re-rendering with the descriptor absent).
  */
-import React from "react";
-import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
-import { render, cleanup, act, waitFor } from "@testing-library/react";
-import { mdiCheck } from "@mdi/js";
+
 import { __resetMdiIconSetForTests } from "@blackbelt-technology/pi-dashboard-client-utils/mdi-by-key";
-import { FooterSegmentSlot } from "../components/extension-ui/FooterSegmentSlot.js";
+import type { DashboardSession, DecoratorDescriptor } from "@blackbelt-technology/pi-dashboard-shared/types.js";
+import { mdiCheck } from "@mdi/js";
+import { act, cleanup, render, waitFor } from "@testing-library/react";
+import React from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AgentMetricSlot } from "../components/extension-ui/AgentMetricSlot.js";
 import { BreadcrumbSlot } from "../components/extension-ui/BreadcrumbSlot.js";
-import { GateSlot, aggregateGateState } from "../components/extension-ui/GateSlot.js";
+import { FooterSegmentSlot } from "../components/extension-ui/FooterSegmentSlot.js";
+import { aggregateGateState, GateSlot } from "../components/extension-ui/GateSlot.js";
 import { ToastSlot } from "../components/extension-ui/ToastSlot.js";
-import type { DashboardSession, DecoratorDescriptor } from "@blackbelt-technology/pi-dashboard-shared/types.js";
+import { NotificationStackHost } from "../components/primitives/NotificationStackHost.js";
+import { notificationStack } from "../lib/state/notification-stack.js";
 
 afterEach(() => {
   cleanup();
@@ -256,7 +259,7 @@ describe("ToastSlot", () => {
     const { queryByText } = render(<ToastSlot sessions={sessions} />);
     expect(queryByText("ephemeral")).toBeTruthy();
     act(() => {
-      vi.advanceTimersByTime(1100);
+      vi.advanceTimersByTime(1000 + 300); // duration, then the stack's 300 ms fade
     });
     expect(queryByText("ephemeral")).toBeNull();
   });
@@ -275,16 +278,17 @@ describe("ToastSlot", () => {
     expect(queryByText("sticky")).toBeTruthy();
   });
 
-  it("caps simultaneous-toast display at 5 (FIFO eviction)", () => {
+  it("caps simultaneous-toast display at 5 (the 5 newest stay; older ones are evicted)", () => {
     const decorators = Array.from({ length: 8 }, (_, i) =>
       dec("toast", "judo", `t${i}`, { level: "info", message: `m${i}`, durationMs: 0 }),
     );
     const sessions = new Map<string, DashboardSession>([
       ["s1", makeSession("s1", decorators)],
     ]);
-    const { container } = render(<ToastSlot sessions={sessions} />);
-    const toastNodes = container.querySelectorAll('[data-testid^="toast:"]');
+    render(<ToastSlot sessions={sessions} />);
+    const toastNodes = [...document.querySelectorAll('[data-testid="notification-item"]')];
     expect(toastNodes.length).toBe(5);
+    expect(toastNodes.map((n) => n.textContent?.replace("×", ""))).toEqual(["m3", "m4", "m5", "m6", "m7"]);
   });
 
   it("renders nothing when no toast descriptors are present", () => {
@@ -294,4 +298,9 @@ describe("ToastSlot", () => {
     const { container } = render(<ToastSlot sessions={sessions} />);
     expect(container.firstChild).toBeNull();
   });
+});
+
+beforeEach(() => {
+  notificationStack.__resetForTests();
+  render(<NotificationStackHost />); // <Toast> is a pass-through into the one notification stack
 });
