@@ -35,6 +35,7 @@ import {
 import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import type React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { EMBEDDED_BROWSER_PROFILE } from "../browser-host-ipc.js";
 import type { BrowserRelayFrameMessage } from "../protocol.js";
 import { getBrowserHost } from "./browser-host.js";
 import { useOperatorHostId } from "./operator-host-store.js";
@@ -74,6 +75,8 @@ export function BrowserPaneTab({ path, session, isActive, onClose }: BrowserPane
   const registeredHostId = useOperatorHostId();
   const browserHost = registeredHostId !== null ? getBrowserHost() : undefined;
   const local = !!browserHost && !!found && found.instance.host === registeredHostId;
+  const isEmbedded = local && found?.instance.profileDirectory === EMBEDDED_BROWSER_PROFILE;
+  const [poppedOut, setPoppedOut] = useState(false);
   const localRef = useRef(local);
   localRef.current = local;
   const instanceId = ref?.instanceId ?? "";
@@ -255,6 +258,42 @@ export function BrowserPaneTab({ path, session, isActive, onClose }: BrowserPane
   };
 
   // ── render ───────────────────────────────────────────────────────────────
+  // Embedded browser: show its native view over the frame area (it follows the pane's rect);
+  // popped out / inactive / unmounted hands it back to its hidden window.
+  const placeable = isEmbedded && !!tab && isActive && !poppedOut;
+  useEffect(() => {
+    const el = areaRef.current;
+    if (!placeable || !browserHost || !el) return;
+    let raf = 0;
+    let last = "";
+    const push = () => {
+      raf = 0;
+      const r = el.getBoundingClientRect();
+      const rect = { x: Math.round(r.left), y: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height) };
+      const key = JSON.stringify(rect);
+      if (key === last || rect.width < 1 || rect.height < 1) return;
+      last = key;
+      void browserHost.embeddedPlace({ tabId, rect }).catch(() => undefined);
+    };
+    const sched = () => {
+      if (!raf) raf = requestAnimationFrame(push);
+    };
+    const ro = new ResizeObserver(sched);
+    ro.observe(el);
+    window.addEventListener("resize", sched);
+    window.addEventListener("scroll", sched, true);
+    const poll = setInterval(sched, 400); // moves without a resize (split drag, layout shift)
+    sched();
+    return () => {
+      cancelAnimationFrame(raf);
+      clearInterval(poll);
+      ro.disconnect();
+      window.removeEventListener("resize", sched);
+      window.removeEventListener("scroll", sched, true);
+      void browserHost.embeddedPlace({ tabId, rect: null }).catch(() => undefined);
+    };
+  }, [placeable, browserHost, tabId]);
+
   if (!ref || (status !== null && !tab)) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-sm text-[var(--text-tertiary)]" data-testid="browser-pane-gone">
@@ -267,6 +306,17 @@ export function BrowserPaneTab({ path, session, isActive, onClose }: BrowserPane
   }
 
   const bringToFront = () => sendInput({ kind: "bringToFront" });
+  const pageUrl = tab?.url ?? "";
+  const canOpenExternal = /^https?:\/\//i.test(pageUrl);
+  // Same URL only: the system browser gets no cookies or session from this view.
+  const openExternal = () => {
+    if (canOpenExternal) window.open(pageUrl, "_blank", "noopener,noreferrer");
+  };
+  const togglePop = async () => {
+    if (!browserHost) return;
+    const r = await browserHost.embedded(poppedOut ? "dock" : "popOut").catch(() => null);
+    if (r?.ok) setPoppedOut(r.poppedOut === true);
+  };
 
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="browser-pane-tab" data-instance={instanceId} data-tab={tabId}>
@@ -286,6 +336,14 @@ export function BrowserPaneTab({ path, session, isActive, onClose }: BrowserPane
         </button>
         <button type="button" data-testid="browser-pane-bring-to-front" className={BTN} disabled={!tab || detached} onClick={bringToFront}>
           {t("bringToFront", undefined, "Bring to front")}
+        </button>
+        {isEmbedded && (
+          <button type="button" data-testid="browser-pane-pop" aria-pressed={poppedOut} className={BTN} onClick={() => void togglePop()}>
+            {poppedOut ? t("dock", undefined, "Dock") : t("popOut", undefined, "Pop out")}
+          </button>
+        )}
+        <button type="button" data-testid="browser-pane-open-external" className={BTN} disabled={!canOpenExternal} onClick={openExternal}>
+          {t("openExternal", undefined, "Open in system browser")}
         </button>
         {takeover && (
           <button

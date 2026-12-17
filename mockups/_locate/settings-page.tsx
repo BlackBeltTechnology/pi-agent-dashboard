@@ -54,7 +54,8 @@ export function SettingsPage({ page = "general", path, extraPlugins }: { page?: 
           <I18nProvider>
             <MobileProvider>
               <PluginContextProvider registry={registry} sessions={[]}>
-                <div className="flex h-full flex-col bg-[var(--bg-primary)] text-[var(--text-primary)]" data-testid="settings-page-host">
+                {/* Same surface as the real overlay: shared Dialog panel is --bg-secondary (client-utils/src/Dialog.tsx). */}
+                <div className="flex h-full flex-col bg-[var(--bg-secondary)] text-[var(--text-primary)]" data-testid="settings-page-host">
                   <SettingsPanel onMessage={() => noop} ws={null} onBack={noop} selectedCwd={undefined} />
                 </div>
               </PluginContextProvider>

@@ -44,6 +44,18 @@ Filter values SHALL be validated per field type: `rank` numeric, `created`/`upda
 - **WHEN** a filter is `changes exists` with value `"false"`
 - **THEN** the result SHALL be a validation error naming `changes`
 
+### Requirement: Filter values use current names
+
+Filter values SHALL match current names, as folder state carries them (format "State is the fold of events", "Current files use active names"). A `status`, `type` or `priority` value that is a `formerly` name of a `config.yaml` entry (format "Former names") SHALL be replaced by the entry's current name with a warning naming both. A value naming a `retired: true` entry (format "Retirement flag") SHALL be accepted without a warning.
+
+#### Scenario: Former status value maps to the current name
+- **WHEN** state `review` carries `formerly: [in-review]` and a filter is `status eq in-review`
+- **THEN** the search SHALL run as `status eq review` and the result SHALL carry a warning naming `in-review` and `review`
+
+#### Scenario: Retired status value accepted
+- **WHEN** state `blocked` is `retired: true` and a filter is `status eq blocked`
+- **THEN** the search SHALL run with no warning and SHALL return only tickets whose folder state has `status: blocked`
+
 ### Requirement: Query required
 
 `ticket_search` SHALL require a non-empty query. An empty or whitespace-only query SHALL produce an error result that points to `tix list` for listing without a query.
@@ -178,19 +190,19 @@ When a filter leaves at most 400 tickets, the search SHALL be restricted to thos
 
 ### Requirement: Tickets config
 
-`ticket_search` SHALL read `tickets/config.yaml` of the tickets root, parse it as YAML 1.2 and validate it against the format core's bundled schema for the version it declares. A config that does not parse, fails its schema or declares a version the core does not bundle SHALL produce a non-error result naming the problem, and no search SHALL run.
+`ticket_search` SHALL parse `tickets/config.yaml` of the tickets root as YAML 1.2 and validate it against the repo's unversioned `tickets/.schema/config.json` (format "Repo schemas"), after checking that schema against the bundled meta-schema `getSchema('meta')` (format "Bundled meta-schema"). An unparseable or invalid config, and a missing or meta-schema-failing repo config schema, SHALL produce a non-error result naming the problem; no search SHALL run.
 
 #### Scenario: Config is not valid YAML
 - **WHEN** `tickets/config.yaml` does not parse
 - **THEN** the result SHALL say the tickets config is invalid, name `tickets/config.yaml` and `tix validate`, and SHALL NOT error
 
 #### Scenario: Config fails its schema
-- **WHEN** `tickets/config.yaml` parses but fails `ticket/config@1` (for example an unknown top-level key)
+- **WHEN** `tickets/config.yaml` parses but fails `tickets/.schema/config.json` (for example an unknown top-level key)
 - **THEN** the result SHALL say the tickets config is invalid and name the first schema error
 
-#### Scenario: Config version too new
-- **WHEN** `tickets/config.yaml` declares a config version the format core does not bundle
-- **THEN** the result SHALL say the config version is newer than the tool supports
+#### Scenario: Repo config schema unusable
+- **WHEN** `tickets/.schema/config.json` is missing or fails the meta-schema (for example `additionalProperties: true`)
+- **THEN** the result SHALL say the tickets config schema is invalid, name `tickets/.schema/config.json` and `tix validate`, and SHALL NOT error
 
 ### Requirement: Weighting from search_weights
 

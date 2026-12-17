@@ -12,7 +12,7 @@ import type { RelayConfig } from "./relay/relay-manager.js";
 const IDLE_MINUTES_CHOICES: readonly number[] = [0, 5, 30, 120];
 const ON_UNAVAILABLE_CHOICES: readonly string[] = ["ask", "next", "stop"];
 /** Built-in `defaultBrowser` targets; every other value must be an installed profile. */
-const BUILTIN_TARGETS: readonly string[] = ["@dedicated", "@headless"];
+const BUILTIN_TARGETS: readonly string[] = ["@dedicated", "@headless", "@electron"];
 const MAX_DOMAINS = 200;
 const MAX_DOMAIN_LENGTH = 253;
 const MAX_PROFILE_KEY = 128;

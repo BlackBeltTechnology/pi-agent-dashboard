@@ -31,6 +31,7 @@
  *
  * See change: add-browser-relay.
  */
+import { EMBEDDED_PROFILE } from "./agent-browser-types.js";
 import { hostname } from "node:os";
 import { join } from "node:path";
 import type { ServerPluginContext } from "@blackbelt-technology/dashboard-plugin-runtime/server";
@@ -139,6 +140,11 @@ async function registerPlugin(ctx: ServerPluginContext): Promise<void> {
       dedicatedStatus: () => manager.dedicatedPolicyStatus(),
       connectDedicated: ({ holder }) => manager.connectDedicated({ holder: { sessionId: holder } }),
       connectProfile: (profileDirectory) => manager.connect(profileDirectory),
+      electronHost: () => {
+        const h = manager.hosts.list().find((x) => x.profiles.some((p) => p.profileDirectory === EMBEDDED_PROFILE && p.installed));
+        return h ? { hostId: h.hostId } : undefined;
+      },
+      connectElectron: (hostId) => manager.connect(EMBEDDED_PROFILE, hostId),
       disconnect: (instanceId) => {
         manager.disconnect(instanceId);
       },

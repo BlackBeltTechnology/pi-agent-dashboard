@@ -708,8 +708,8 @@ function ModelRow({
         {isCurrent && <Icon path={mdiCheck} size={0.55} />}
       </span>
       <div role="gridcell" className="flex-1 min-w-0">
-        <div className="font-mono truncate">{display}</div>
-        {m.name && <div className="font-mono text-[11px] text-[var(--text-secondary)] truncate">{label}</div>}
+        <div className="font-mono break-all">{display}</div>
+        {m.name && <div className="font-mono text-[11px] text-[var(--text-secondary)] break-all">{label}</div>}
       </div>
       <div role="gridcell" className="flex items-center gap-1 flex-shrink-0 text-[11px] leading-none">
         <CapBadges m={m} />
@@ -884,9 +884,9 @@ function panelStyle(
 ): React.CSSProperties {
   const { flipUp, maxHeight, minHeight, anchorRight, maxWidth, triggerRect } = pos;
   const style: React.CSSProperties = {
-    // Natural width 320px, capped by the pane-aware `maxWidth` (the hook flips
+    // Natural width 420px (long model ids), capped by the pane-aware `maxWidth` (the hook flips
     // before it would squish below `minContentWidth`).
-    width: Math.min(320, maxWidth),
+    width: Math.min(420, maxWidth),
     maxHeight,
     minHeight,
     visibility: triggerRect ? "visible" : "hidden",
@@ -988,7 +988,7 @@ export function ModelSelector({ current, models, onSelect, onRefresh, refreshErr
   const boundaryRef = usePopoverBoundary();
   const { flipUp, maxHeight, minHeight, anchorRight, maxWidth, triggerRect } = usePopoverFlip(triggerRef, {
     open,
-    estimatedWidth: 320, // 20rem natural width
+    estimatedWidth: 420, // natural width; fits long provider/model ids
     minContentWidth: 280, // readable floor for the provider/model grid
     preferredAnchor: "left",
     boundaryRef,

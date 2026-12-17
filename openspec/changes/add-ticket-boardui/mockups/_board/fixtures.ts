@@ -40,8 +40,6 @@ export interface TicketFixtureOptions {
   workflow?: Workflow;
   diagnostics?: Diagnostic[];
   diagnosticsTotal?: number;
-  /** Newer format: `config` (no cards) or `tickets` (supported tickets still shown). */
-  formatTooNew?: "config" | "tickets";
   configError?: string;
   header?: HeaderResponse;
   /** `/board` never answers (loading state). */
@@ -100,10 +98,9 @@ export function ticketFixtures(o: TicketFixtureOptions = {}): () => Fixtures {
           return {
             workflow: wf,
             priorities: PRIORITIES,
-            cards: o.formatTooNew === "config" ? [] : boardWindow(all, wf, closed),
+            cards: boardWindow(all, wf, closed),
             diagnostics: diags,
             diagnosticsTotal: o.diagnosticsTotal ?? diags.length,
-            ...(o.formatTooNew ? { formatTooNew: true } : {}),
           } satisfies BoardResponse;
         },
         "GET /api/plugins/ticket-boardui/ticket": (r) => {

@@ -50,7 +50,7 @@ The board SHALL be switched off per folder only through the existing card-sectio
 
 ### Requirement: Columns from the workflow
 
-The board SHALL render one column per `workflow.states` entry in configured order. Column headers SHALL use `workflow.labels.<state>` when configured, else the state key. The plugin SHALL contain no project-specific state, type, relation or field names.
+The board SHALL render one column per `workflow.states` entry of `/board` (active states only, `ticket-board-api` "Board returns the state order") in configured order. Column headers SHALL use `workflow.labels.<state>` when configured, else the state key. The plugin SHALL contain no project-specific state, type, relation or field names.
 
 #### Scenario: Configured order
 - **WHEN** `config.yaml` lists states `backlog, todo, in-progress, in-review, done, not-planned, duplicate`
@@ -246,13 +246,6 @@ When a `detail_too_large` response carries `partial`, the panel SHALL show, befo
 - **WHEN** the response carries `detail_too_large` and `partial` with a description cut at 15,979 of 29,116 characters and 2 of 2 comments
 - **THEN** the panel SHALL show the warning first, the description with "first 15,979 of 29,116 characters", both comments, and history, OpenSpec changes, pull requests, commits and attachments named as not shown
 
-### Requirement: Newer format banner
-When `/board` carries `formatTooNew`, the board SHALL show one banner asking to update the dashboard, and the read-error list SHALL NOT name the newer-format files.
-
-#### Scenario: Banner instead of errors
-- **WHEN** `/board` returns `formatTooNew: true` and `diagnostics` is empty
-- **THEN** one banner SHALL be shown and no read-error indicator SHALL be shown
-
 ### Requirement: Read errors
 When `/board` returns `diagnostics`, the top bar SHALL show "N tickets could not be read" (N = `diagnosticsTotal`), opening a list of each key with its plain-text message. When `diagnosticsTotal` exceeds the returned entries, the list SHALL end with "and M more — run tix validate" (M = `diagnosticsTotal` minus the entries shown). Cards SHALL carry no error badge.
 
@@ -278,7 +271,7 @@ The client SHALL refetch the affected cards with `/board?keys=` when it receives
 
 ### Requirement: Live board drops and repairs cards
 
-After a key refetch the client SHALL drop the cards listed in `removedKeys` and the cards whose keys it lists in `diagnostics`, and SHALL refetch the whole board when it carries `formatTooNew`, lists a key in `diagnostics`, or returns a card for a key on the read-error list, so the banner, the list and N stay exact.
+After a key refetch the client SHALL drop the cards listed in `removedKeys` and the cards whose keys it lists in `diagnostics`, and SHALL refetch the whole board when it lists a key in `diagnostics` or returns a card for a key on the read-error list, so the list and N stay exact.
 
 #### Scenario: Deleted ticket leaves the board
 - **WHEN** a refetch answers with `removedKeys: ["T-2"]`

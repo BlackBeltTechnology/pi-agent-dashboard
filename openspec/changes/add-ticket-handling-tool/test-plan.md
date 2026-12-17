@@ -53,10 +53,12 @@ Levels: L1 = vitest in `packages/ticket-cycle-extension/src/__tests__/` (unless 
 | E36 | Root tickets tree | EP (`TIX_ROOT` without config) | L1 | automated | `TIX_ROOT=<dir>`, no `<dir>/tickets/config.yaml` | `ticket_search` | non-error `not a ticket repository (…)` naming `TIX_ROOT`; no kb store opened |
 | E37 | Folder-set cache (design D5) | state (`TIX_ROOT`) | L1 | automated | `TIX_ROOT` tree, warm cache | add folder `JNG-99` with a unique word, query it | `JNG-99` returned |
 | E38 | Tickets config | EP (unparseable) | L1 | automated | `tickets/config.yaml` with a YAML syntax error (`states: [todo`) | `ticket_search` | non-error result naming `tickets/config.yaml` and `tix validate`; no kb store opened |
-| E39 | Tickets config | EP (schema) + cache | L1 | automated | valid `config@1` plus unknown top-level key `foo: 1` | `ticket_search`; then remove `foo` and search again | first: invalid-config result naming `foo`, no kb store opened; second: search runs |
+| E39 | Tickets config | EP (schema) + cache | L1 | automated | template `config.yaml` + template `.schema/config.json`; config plus unknown top-level key `foo: 1` | `ticket_search`; then remove `foo` and search again | first: invalid-config result naming `foo`, no kb store opened; second: search runs |
 | E41 | Folder-set cache (design D5) | state (git worktree) | L1 | automated | temp repo with `tickets/config.yaml` + tickets and a `git worktree add` of it; session cwd = the worktree; warm cache | in the worktree add and `git add` `tickets/JNG-98/ticket.md` with a unique word, query it | `JNG-98` returned; cache key's index path is `…/.git/worktrees/<name>/index` |
 | E42 | Folder-set cache (design D5) | fault (index path) | L1 | automated | git root; index path seam returns a non-existent path | two searches | both succeed; `listTicketFolders` called twice (cache bypassed); no error |
-| E40 | Tickets config | EP (version) | L1 | automated | `config.yaml` declaring `ticket/config@99` | `ticket_search` | non-error "newer than this tool supports" result; no kb store opened |
+| E40 | Tickets config | EP (repo schema) | L1 | automated | (a) `tickets/.schema/config.json` removed; (b) it set to `additionalProperties: true` at the root | `ticket_search` | non-error invalid-config-schema result naming `tickets/.schema/config.json` and `tix validate`; no kb store opened |
+| E43 | Filter values use current names | EP (former name) | L1 | automated | fixture; state `in-review` renamed `{name: review, formerly: [in-review]}`, tickets regenerated | `status eq in-review` | same hits as `status eq review`; one warning naming `in-review` and `review` |
+| E44 | Filter values use current names | EP (retired value) | L1 | automated | synthetic tree; state `blocked` `retired: true` (category `todo`), one ticket still folding to `blocked` | `status eq blocked` | that ticket only; `details.warnings` empty |
 
 ### Performance
 
@@ -98,10 +100,10 @@ None — the change has no UI.
 
 ## Coverage summary
 
-- Requirements covered: 18/18 (+ design D3 extraction, cache, worker loading)
-- Scenarios by class: edge 38 · perf 4 · frontend 0 · error 22
-- Scenarios by level: L1 61 · L2 0 · L3 0 · manual (—) 3
-- Scenarios by disposition: automated 61 · manual-only 3
+- Requirements covered: 19/19 (+ design D3 extraction, cache, worker loading)
+- Scenarios by class: edge 40 · perf 4 · frontend 0 · error 22
+- Scenarios by level: L1 63 · L2 0 · L3 0 · manual (—) 3
+- Scenarios by disposition: automated 63 · manual-only 3
 
 ## New infra needed
 

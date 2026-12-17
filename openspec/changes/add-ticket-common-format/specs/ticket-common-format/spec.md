@@ -2,11 +2,11 @@
 
 ### Requirement: Published format package
 
-`@blackbelt-technology/pi-dashboard-ticket-cycle` SHALL publish the ticket JSON Schemas and the diagnostic rule catalogue `rules@1.json` under `schemas/`, the per-repo templates under `templates/`, and a compiled format core importable from the package root by plain Node. The format core SHALL perform no filesystem writes and no network access. The package SHALL ship no pi extension and SHALL NOT depend on kb packages.
+`@blackbelt-technology/pi-dashboard-ticket-cycle` SHALL publish under `schemas/` the initial ticket JSON Schemas `<kind>.json` (one per kind, no version; the `tix init` templates for `tickets/.schema/`), the bundled meta-schema `meta.json` ("Bundled meta-schema") and the diagnostic rule catalogue `rules.json`, the per-repo templates under `templates/`, and a compiled format core importable from the package root by plain Node. The format core SHALL perform no filesystem writes and no network access. The package SHALL ship no pi extension and SHALL NOT depend on kb packages.
 
 #### Scenario: Schema resolvable from the package
-- **WHEN** a consumer resolves `@blackbelt-technology/pi-dashboard-ticket-cycle/schemas/ticket@1.json`
-- **THEN** it SHALL get a JSON Schema whose `$id` is `urn:ticket-common:ticket@1`
+- **WHEN** a consumer resolves `@blackbelt-technology/pi-dashboard-ticket-cycle/schemas/ticket.json`
+- **THEN** it SHALL get a JSON Schema whose `$id` is `urn:ticket-common:ticket`
 
 #### Scenario: Format core loads from node_modules
 - **WHEN** the packed package is installed into a scratch project and imported with plain `node`
@@ -18,7 +18,7 @@
 
 ### Requirement: Format core API
 
-The package root SHALL export: `parseFrontmatter`, `emitFrontmatter`, `parseEvents`, `fold`, `derive` and `regenerate` (folder → derived files), `readFolderState`, `evaluateCondition`, `searchWeight(state, rules)` and `migrate(kind, value, from, to)`.
+The package root SHALL export: `parseFrontmatter`, `emitFrontmatter`, `parseEvents`, `fold`, `derive` and `regenerate` (folder → derived files), `readFolderState`, `evaluateCondition`, and `searchWeight(state, rules)`. It SHALL export no `migrate`: schema and config changes are applied by rewriting files ("Schema changes are applied, not migrated").
 
 #### Scenario: Exports present
 - **WHEN** the package root is imported
@@ -26,19 +26,19 @@ The package root SHALL export: `parseFrontmatter`, `emitFrontmatter`, `parseEven
 
 ### Requirement: Format helper exports
 
-The package root SHALL also export `compareKeys`, `compareIds`, `compareStrings`, `slug`, `sanitizeFileName`, `matchThemes(text, comment_themes)`, `stateRank(config, state)` ("State order and backward moves"), `getSchema(kind, version)` for the bundled schema registry, and the `RULES` constant (the diagnostic rule catalogue, holding exactly the ids of `schemas/rules@1.json`).
+The package root SHALL also export `compareKeys`, `compareIds`, `compareStrings`, `slug`, `sanitizeFileName`, `matchThemes(text, comment_themes)`, `stateRank(config, state)` ("State order and backward moves"), `getSchema(kind)` for the bundled schemas (the template schema of one of the nine kinds, or the meta-schema for `meta`), and the `RULES` constant (the diagnostic rule catalogue, holding exactly the ids of `schemas/rules.json`).
 
 #### Scenario: Helper exports present
 - **WHEN** the package root is imported
-- **THEN** every export named by this requirement except `RULES` SHALL be a function, and `RULES` SHALL hold exactly the ids of `schemas/rules@1.json`
+- **THEN** every export named by this requirement except `RULES` SHALL be a function, and `RULES` SHALL hold exactly the ids of `schemas/rules.json`
 
 ### Requirement: Schema registry lookup
 
-`getSchema` SHALL return `undefined`, without throwing and without reading outside the registry, for a kind or version it does not bundle.
+`getSchema` SHALL take a kind only, no version, and SHALL return `undefined`, without throwing and without reading outside the registry, for a kind it does not bundle.
 
-#### Scenario: Unknown schema kind or version
-- **WHEN** `getSchema('ticket', 0)` or `getSchema('../ticket', 1)` is called
-- **THEN** it SHALL return `undefined` without throwing
+#### Scenario: Unknown schema kind
+- **WHEN** `getSchema('ticket@1')`, `getSchema('../ticket')` or `getSchema('nope')` is called
+- **THEN** it SHALL return `undefined` without throwing, while `getSchema('ticket')` SHALL return the bundled template schema whose `$id` is `urn:ticket-common:ticket`
 
 ### Requirement: Which tree and which base
 
@@ -108,45 +108,79 @@ A read of the checked tree or a base that throws or rejects, and a tracked path 
 - **WHEN** the adapter's read of `tickets/JNG-10/ticket.md` throws
 - **THEN** `checkTree` SHALL return an error whose `file` is `tickets/JNG-10/ticket.md`, SHALL NOT throw, and SHALL still check the other folders
 
-### Requirement: Published schemas are frozen
+### Requirement: Repo schemas
 
-The format core SHALL validate only against its bundled schemas and SHALL never compile a tree-supplied schema. Once published, a `<kind>@<N>.json` file under `schemas/` (including `rules@1.json`) SHALL never change byte-for-byte, and every such file SHALL have a recorded hash. Every bundled schema SHALL compile under strict ajv 2020-12; `rules@1.json` is a catalogue, not a schema.
+The format core SHALL validate every file against its repo's schema `tickets/.schema/<kind>.json` (JSON Schema 2020-12, one current schema per kind, no version) after that schema passes the bundled meta-schema ("Bundled meta-schema"). Repo schemas SHALL be trusted because changes to `tickets/.schema/`, `tickets/config.yaml` and `tickets/.frontmatter.yaml` are gated by the git host (`CODEOWNERS` plus branch protection "Require review from Code Owners", a required `tix init` setup step, `ticket-handler-cli`); the format core SHALL NOT check who changed them. The core invariants ("Core invariants in code") SHALL apply whatever a repo schema says.
 
-#### Scenario: Published schema unchanged
-- **WHEN** the package is built
-- **THEN** the hash of every published `@N` schema file SHALL equal its recorded hash
+#### Scenario: Repo adds a key
+- **WHEN** the repo's `ticket.json` adds an optional string property `team` and a `ticket.md` carries `team: core` at that position
+- **THEN** validation SHALL report no diagnostic for it, while the same `ticket.md` checked against the bundled template `ticket.json` SHALL report `schema-unknown-key` naming `team`
 
-#### Scenario: Unrecorded schema version
-- **WHEN** `schemas/ticket@2.json` is added without a recorded hash
-- **THEN** the frozen-hash test SHALL fail naming `ticket@2.json`
+#### Scenario: Templates are valid repo schemas
+- **WHEN** every bundled `schemas/<kind>.json` is checked against the meta-schema and compiled under strict ajv 2020-12 with `ajv-formats`
+- **THEN** each SHALL pass
 
-### Requirement: Schema copies
+### Requirement: Bundled meta-schema
 
-`tickets/.schema/` SHALL hold a copy of every schema version the binding lists, plus `binding@1.json` (always required). A missing copy, a copy differing from its bundled file, a copy with no bundled file of that name, and an extra copy (a name listed by no binding rule) SHALL be errors. Downstream, `tix migrate` removes stale copies after a switch.
+The package SHALL bundle a meta-schema `schemas/meta.json`, and the format core SHALL check every repo schema against it before compiling it; a repo schema that is not JSON or fails it SHALL be a `meta-schema` error, and files of that kind SHALL then be checked against the core invariants only. A repo schema SHALL:
+- close every object with `additionalProperties: false` (for `event`, on every `oneOf` branch), except the relation keys of `relations` ("Relation key pattern"), and use no `unevaluatedProperties`, `patternProperties` or `dependentSchemas`;
+- for the frontmatter kinds and `event`, give every property a scalar type (`string`, `integer`, `number`, `boolean`, `null`, or an `anyOf` of these) or an array of scalars; `config` and `binding` MAY nest closed objects and arrays of them;
+- use only local `$ref`s (`#…`), never a remote `$ref`, a `$dynamicRef` or a foreign `$schema`;
+- keep every `pattern` and `propertyNames` pattern at most 200 characters and within JSON Schema's interoperable regex subset (no lookaround, no backreference), with at most 64 patterns per schema;
+- carry `$id` `urn:ticket-common:<kind>` of the kind its file name names;
+- compile under strict ajv 2020-12 with `ajv-formats` and the annotation keyword `formerly` ("Former names").
 
-#### Scenario: Stale copy after a switch
-- **WHEN** the binding lists only a synthetic `ticket@2.json` and `tickets/.schema/ticket@1.json` remains
-- **THEN** validation SHALL report an error naming `ticket@1.json`
+#### Scenario: Open object rejected
+- **WHEN** the repo's `ticket.json` sets `additionalProperties: true`
+- **THEN** validation SHALL report `meta-schema` for `tickets/.schema/ticket.json`, and every `ticket.md` SHALL still be checked against the core invariants
 
-#### Scenario: Extra schema copy
-- **WHEN** `tickets/.schema/ticket@7.json` exists and no bundled `ticket@7.json` exists
-- **THEN** validation SHALL report an error
+#### Scenario: Nested value rejected
+- **WHEN** the repo's `ticket.json` gives a property `type: object`
+- **THEN** validation SHALL report `meta-schema` for `tickets/.schema/ticket.json`
 
-#### Scenario: Missing schema copy
-- **WHEN** the binding lists `event@1.json` and `tickets/.schema/event@1.json` is absent
-- **THEN** validation SHALL report an error
+#### Scenario: Remote reference rejected
+- **WHEN** a repo schema holds `$ref: "https://example.com/s.json"`
+- **THEN** validation SHALL report `meta-schema` and SHALL NOT fetch the URL
 
-### Requirement: Schema copy comparison
+#### Scenario: Pattern bounds
+- **WHEN** a repo schema holds a 201-character `pattern`, a pattern with the lookahead `(?=`, or 65 patterns
+- **THEN** validation SHALL report `meta-schema` for each, while a 200-character pattern SHALL pass
 
-Each copy in `tickets/.schema/` SHALL be compared only with the bundled file of the same name, byte for byte after each `\r\n` is replaced with `\n` (re-indented JSON still differs).
+#### Scenario: Schema that does not compile
+- **WHEN** a repo schema uses an unknown keyword (e.g. `maxLenght`) or an unknown `format`
+- **THEN** validation SHALL report `meta-schema` without throwing
 
-#### Scenario: CRLF schema copy
-- **WHEN** `tickets/.schema/ticket@1.json` holds the bundled bytes with every `\n` written as `\r\n`
-- **THEN** validation SHALL NOT report it
+### Requirement: Core invariants in code
+
+The format core SHALL enforce in code, independent of the repo schemas: the core keys of each kind — `ticket`: `schema`, `key`, `title`, `created`, `parent`, `status`, `status_category`, `resolution`, `assignee`, `updated`, `resolved` and the optional `imported_from`; `relations`, `comments`, `attachments`, `index`: every key of "Other file keys" and "Index and guide keys"; `guide`: `schema`, `title` — present when required, in this relative order and with the types of "Frontmatter key types"; the kb-safe profile; derived agreement; the event envelope and op fields ("Event op fields"); append-only events and comments; the closed layout; and the actor, URL and change-path rules. A repo schema that drops, renames, retypes or re-orders a core key SHALL be a `meta-schema` error. Every other template key (`type`, `priority`, `components`, `referenced_modules`, `labels`, `tags`, `fix_versions`, `rank`, `reporter`, `aliases`) SHALL be repo-owned: a repo schema MAY rename, retype or drop it, and the rules naming it SHALL apply while the repo schema has it under that name.
+
+#### Scenario: Schema drops a core key
+- **WHEN** the repo's `ticket.json` removes `status` from `properties` and `required`
+- **THEN** validation SHALL report `meta-schema` for the schema and `schema-missing-key` for every `ticket.md` without `status`
+
+#### Scenario: Schema drops a template key
+- **WHEN** the repo's `ticket.json` drops `fix_versions` and no `ticket.md` carries it
+- **THEN** validation SHALL report no diagnostic
+
+### Requirement: Repo schema files
+
+`tickets/.schema/` SHALL hold exactly one `<kind>.json` per kind (`guide`, `index`, `ticket`, `relations`, `comments`, `attachments`, `event`, `config`, `binding`); `tix init` copies them from the package's `schemas/` (`ticket-handler-cli`). A missing file SHALL be a `schema-file-missing` error, and any other tracked file under `.schema/` (e.g. a versioned `ticket@1.json`) SHALL be `layout-unexpected-file`. The format core SHALL NOT compare repo schemas with the bundled templates.
+
+#### Scenario: Missing repo schema
+- **WHEN** `tickets/.schema/event.json` is absent
+- **THEN** validation SHALL report `schema-file-missing` naming it
+
+#### Scenario: Extra file in .schema
+- **WHEN** `tickets/.schema/ticket@1.json` is tracked next to `ticket.json`
+- **THEN** validation SHALL report `layout-unexpected-file` naming it
+
+#### Scenario: Repo schema differs from the template
+- **WHEN** `tickets/.schema/ticket.json` differs from the bundled `schemas/ticket.json` and passes the meta-schema
+- **THEN** validation SHALL report no diagnostic for the difference
 
 ### Requirement: Tickets tree layout
 
-A conforming tree SHALL live at `tickets/` in the repository root and SHALL contain, among tracked files, only `AGENTS.md`, `config.yaml`, `.frontmatter.yaml`, `.schema/` (a copy of every schema version the binding lists), optionally `index.md`, and one folder per ticket named by its key. Names SHALL be compared case-sensitively. When no tracked file lies under `tickets/`, no layout rule SHALL apply.
+A conforming tree SHALL live at `tickets/` in the repository root and SHALL contain, among tracked files, only `AGENTS.md`, `config.yaml`, `.frontmatter.yaml`, `.schema/` (one repo schema per kind, "Repo schema files"), optionally `index.md`, and one folder per ticket named by its key. Names SHALL be compared case-sensitively. When no tracked file lies under `tickets/`, no layout rule SHALL apply.
 
 #### Scenario: Unexpected tracked root file
 - **WHEN** a tracked `tickets/notes.txt` exists
@@ -270,10 +304,10 @@ A ticket folder present on the comparison base SHALL NOT be renamed or deleted. 
 
 ### Requirement: Ticket file keys
 
-`ticket@1` SHALL hold, in order: `schema`, `key`, `title`, `type`, `priority`, `components`, `referenced_modules`, `labels`, `tags`, `fix_versions`, `rank`, `reporter`, `created`, `parent`, `status`, `status_category`, `resolution`, `assignee`, `updated`, `resolved`, then optional `imported_from` and `aliases`. Required keys SHALL be written empty or `[]` when unknown; optional keys omitted when empty. The tree check SHALL report keys out of this order as an error.
+The template `ticket.json` SHALL hold, in order: `schema`, `key`, `title`, `type`, `priority`, `components`, `referenced_modules`, `labels`, `tags`, `fix_versions`, `rank`, `reporter`, `created`, `parent`, `status`, `status_category`, `resolution`, `assignee`, `updated`, `resolved`, then optional `imported_from` and `aliases`. Required keys SHALL be written empty or `[]` when unknown; optional keys omitted when empty. The tree check SHALL report keys out of the order of the repo `ticket.json` `properties` as an error; core keys keep their relative order whatever the repo schema says ("Core invariants in code").
 
 #### Scenario: Source example validates
-- **WHEN** the source example `JNG-6440/ticket.md`, with `parent` moved to its `ticket@1` position, is validated
+- **WHEN** the source example `JNG-6440/ticket.md`, with `parent` moved to its template position, is validated
 - **THEN** it SHALL pass
 
 #### Scenario: Optional key present empty
@@ -286,7 +320,7 @@ A ticket folder present on the comparison base SHALL NOT be renamed or deleted. 
 
 ### Requirement: Frontmatter key types
 
-Key types across all kinds SHALL be: lists of strings = the keys named in "List key types"; non-negative integers written without a sign (`-0` SHALL be an error), empty-able where unknown = `rank`, `count`, `total_bytes`, `tickets`, `open`, `done`; dates `YYYY-MM-DD` = `created`, `updated`, `resolved`, `first`, `last`; URI = `imported_from`; every other key a string.
+Key types across all kinds SHALL be: lists of strings = the keys named in "List key types"; non-negative integers written without a sign (`-0` SHALL be an error), empty-able where unknown = `rank`, `count`, `total_bytes`, `tickets`, `open`, `done`; dates `YYYY-MM-DD` = `created`, `updated`, `resolved`, `first`, `last`; URI = `imported_from`; every other key a string. These are the types of the template schemas; a repo schema sets the types of the keys it owns, and core keys keep these types ("Core invariants in code").
 
 #### Scenario: Partial date rejected
 - **WHEN** `ticket.md` contains `updated: 2026-11`
@@ -314,7 +348,7 @@ Every integer frontmatter key SHALL be at most `9007199254740991` (2^53 − 1, s
 
 ### Requirement: Other file keys
 
-Derived files SHALL hold, in order: `relations@1` `schema`, `key`, `parent`, `children`, `changes`, `prs`, `commits`, then one list key per relation direction present (ordered by `compareStrings`); `comments@1` `schema`, `key`, `title`, `count`, `authors`, `themes`, `tags`, `first`, `last`; `attachments@1` `schema`, `key`, `count`, `mimes`, `total_bytes`. The tree check SHALL report keys or relation directions out of this order as an error.
+Derived files SHALL hold, in order: `relations`: `schema`, `key`, `parent`, `children`, `changes`, `prs`, `commits`, then one list key per relation direction present (ordered by `compareStrings`); `comments`: `schema`, `key`, `title`, `count`, `authors`, `themes`, `tags`, `first`, `last`; `attachments`: `schema`, `key`, `count`, `mimes`, `total_bytes`. The tree check SHALL report keys or relation directions out of this order as an error.
 
 #### Scenario: Source examples validate
 - **WHEN** the source examples `JNG-6450/relations.md` (neighbour columns removed, empty `children`, `changes`, `prs`, `commits` added) and `JNG-3459/comments.md` are validated
@@ -322,7 +356,7 @@ Derived files SHALL hold, in order: `relations@1` `schema`, `key`, `parent`, `ch
 
 ### Requirement: Index and guide keys
 
-`index@1` SHALL hold `schema`, `project`, `tickets`, `open`, `done`; `guide@1` `schema`, `title`.
+`index` SHALL hold `schema`, `project`, `tickets`, `open`, `done`; `guide`: `schema`, `title`.
 
 #### Scenario: Index keys
 - **WHEN** a generated `index.md` is validated
@@ -330,11 +364,19 @@ Derived files SHALL hold, in order: `relations@1` `schema`, `key`, `parent`, `ch
 
 ### Requirement: Event lines
 
-Each `events.jsonl` line SHALL be one JSON object conforming to a bound `ticket/event@N`, with the common fields `id` (`[0-9A-HJKMNP-TV-Z]{6}`, unique per file up to identical duplicates), `ts` (see "Event timestamps and line ends"), `actor`, `op`, optional `src` ∈ `jira | github`.
+Each `events.jsonl` line SHALL be one JSON object conforming to the repo's `event.json`, with the common fields `id` (`[0-9A-HJKMNP-TV-Z]{6}`, unique per file up to identical duplicates), `ts` (see "Event timestamps and line ends"), `actor`, `op`, optional `src` ∈ `jira | github`. A line SHALL carry no version key: a line with `v` SHALL be an `event-schema` error, and readers SHALL never select a schema per line. The event shape SHALL evolve additively only: a new `op` or field ships in a newer format core and `tix`, which the generated CI workflow's version pin enforces (`ticket-handler-cli`); an existing `op` or field SHALL never change meaning or be removed.
 
 #### Scenario: Duplicate event id
 - **WHEN** two lines of one `events.jsonl` carry the same `id` with different content
 - **THEN** validation SHALL report an error
+
+#### Scenario: Version key rejected
+- **WHEN** an event line carries `"v": 1` or `"v": 2`
+- **THEN** validation SHALL report `event-schema` for that line
+
+#### Scenario: Op from a newer tool
+- **WHEN** an event line carries `op: close`, which this format core does not know
+- **THEN** validation SHALL report `event-schema` for that line and SHALL still check every other line
 
 ### Requirement: Event actor validity
 
@@ -430,7 +472,7 @@ Each event line SHALL carry exactly the fields of its `op` besides `id, ts, acto
 
 ### Requirement: Edit fields
 
-An `edit` event's `fields` SHALL be non-empty, unique and drawn from `title`, `type`, `priority`, `components`, `referenced_modules`, `labels`, `fix_versions`, `rank`, `reporter`, `aliases` and `description`. Derived keys, `parent`, `schema`, `key`, `tags` and `created` SHALL NOT appear.
+An `edit` event's `fields` SHALL be non-empty and unique; each item SHALL be `description` or a key name matching `^[a-z_][a-z0-9_]*$`, and derived keys, `parent`, `schema`, `key`, `tags` and `created` SHALL NOT appear. Items SHALL NOT be checked against the repo `ticket.json`, so an `edit` of a key the repo later renames or drops stays valid.
 
 #### Scenario: Description edit accepted
 - **WHEN** an `edit` event carries `fields: [description]`
@@ -442,7 +484,7 @@ An `edit` event's `fields` SHALL be non-empty, unique and drawn from `title`, `t
 
 ### Requirement: Create event
 
-A folder SHALL have at most one `create`, carrying only `status`, which SHALL NOT be `done`-category. A `create` without `src` SHALL have `status` equal to `workflow.initial` of the tree or of the comparison base, after rename mapping (an error when new against a comparison base, else a warning); a `create` with `src` MAY carry any other configured state. A producer SHALL record an initial assignee as an `assign` event at the creation instant; validation SHALL NOT check this.
+A folder SHALL have at most one `create`, carrying only `status`, which SHALL NOT be `done`-category. A `create` without `src` SHALL have `status` equal to `workflow.initial` of the tree or of the comparison base, after former-name mapping ("Former names"; an error when new against a comparison base, else a warning); a `create` with `src` MAY carry any other configured state. A producer SHALL record an initial assignee as an `assign` event at the creation instant; validation SHALL NOT check this.
 
 #### Scenario: Late initial assign not validated
 - **WHEN** a folder's `create` is dated `10:00:00Z` and its first `assign` `10:00:01Z`
@@ -468,25 +510,13 @@ A folder SHALL have at most one `create`, carrying only `status`, which SHALL NO
 - **WHEN** the base changes `workflow.initial` from `backlog` to `triage` and a branch's new `create` without `src` carries `backlog`
 - **THEN** validation of the merged tree against the base SHALL report no error for that `create`
 
-### Requirement: Event versions are disjoint
-
-`event@1` SHALL admit no `v` key (every `op` branch is closed); every later `event@N` SHALL require `v: N` (const), so event versions are disjoint and readers select a line's schema and up-converter by `v` (lines are never migrated in place, "Schema versioning"). Each line SHALL be validated against the bound version its `v` selects (no `v` → `event@1`); one file MAY mix bound versions, and a line selecting no bound version SHALL be an error.
-
-#### Scenario: Mixed versions in one file
-- **WHEN** the binding lists `event@1.json` and `event@2.json` and one `events.jsonl` holds a line without `v` and a valid line with `"v": 2`
-- **THEN** validation SHALL report no error, while a line with `"v": 3` SHALL be an error
-
-#### Scenario: Version key in event@1
-- **WHEN** an event line carries `"v": 1` and the binding lists only `event@1.json`
-- **THEN** validation SHALL report an error
-
 ### Requirement: Closed event branches
 
-Every `op` branch of `event@N` SHALL be a closed object listing the common fields (`id`, `ts`, `actor`, `op`, `src`) plus its own fields, with `additionalProperties: false` per branch and no `unevaluatedProperties` (for validator interop); a top-level `additionalProperties` SHALL NOT be relied on, since it does not see `oneOf` branch properties.
+Every `op` branch of `event.json` (the template and every repo schema, "Bundled meta-schema") SHALL be a closed object listing the common fields (`id`, `ts`, `actor`, `op`, `src`) plus its own fields, with `additionalProperties: false` per branch and no `unevaluatedProperties` (for validator interop); a top-level `additionalProperties` SHALL NOT be relied on, since it does not see `oneOf` branch properties.
 
 #### Scenario: Foreign field in a move
 - **WHEN** a `move` line carries an `assignee` field
-- **THEN** validation against `event@1` SHALL report an error
+- **THEN** validation SHALL report an error
 
 ### Requirement: Event order
 
@@ -502,19 +532,19 @@ Events SHALL be folded in order of parsed instant, then `id` by code unit, with 
 
 ### Requirement: State is the fold of events
 
-The fold SHALL map every state and relation name through the recorded renames first (see "Recorded renames and retirements"). The fold SHALL be: `status` = `to` of the last `move`, else `create.status`, else `workflow.initial`; `status_category` = its configured category; `assignee` = the last `assign`, else empty; `parent` = the folded `parent` link, else empty; `updated` = the latest date among events, comment headings and attachment rows.
+The fold SHALL map every state and relation name through its entry's `formerly` names first (see "Former names"). The fold SHALL be: `status` = `to` of the last `move`, else `create.status`, else `workflow.initial`; `status_category` = its configured category; `assignee` = the last `assign`, else empty; `parent` = the folded `parent` link, else empty; `updated` = the latest date among events, comment headings and attachment rows.
 
 #### Scenario: Comment bumps updated
 - **WHEN** the last event is dated 2026-11-01 and a comment is dated 2026-11-05
 - **THEN** `updated` SHALL be `2026-11-05`
 
 #### Scenario: Fold through a rename
-- **WHEN** the last `move` of a folder has `to: in-review` and `workflow.renamed` maps `in-review` to `review`
+- **WHEN** the last `move` of a folder has `to: in-review` and the state `review` carries `formerly: [in-review]`
 - **THEN** the folded `status` SHALL be `review` and no new event SHALL be needed
 
 ### Requirement: Resolution and resolved
 
-`resolution` SHALL be the `resolution` of the latest `move` into a `done`-category state, after rename mapping; `resolved` SHALL be the date of the latest `move` into a `done`-category state while the folded status before it was not `done`-category. Both SHALL be empty while the folded status is not `done`-category. A retired state's category, here and for `status_category`, SHALL be the `category` of its `workflow.retired` record.
+`resolution` SHALL be the `resolution` of the latest `move` into a `done`-category state, after former-name mapping; `resolved` SHALL be the date of the latest `move` into a `done`-category state while the folded status before it was not `done`-category. Both SHALL be empty while the folded status is not `done`-category. A retired state SHALL keep its `category` ("Retirement flag"), here and for `status_category`.
 
 #### Scenario: Reopen clears resolved
 - **WHEN** a ticket moved to `done` on 2026-11-20 and to `todo` on 2026-11-22
@@ -525,7 +555,7 @@ The fold SHALL map every state and relation name through the recorded renames fi
 - **THEN** `resolution` SHALL be `Duplicate` and `resolved` SHALL keep the date of entering `done`
 
 #### Scenario: History through a retired done state
-- **WHEN** `workflow.retired` maps `closed` to `{since: 2027-05-10T12:00:00Z, category: done}`, and a ticket moved `in-review → closed` on 2027-01-03 and `closed → done` on 2027-02-01
+- **WHEN** state `closed` is `retired: true` with category `done`, and a ticket moved `in-review → closed` on 2027-01-03 and `closed → done` on 2027-02-01
 - **THEN** `resolved` SHALL be `2027-01-03`, and with a base whose `config.yaml` had `closed` active in category `done` no `config-edit-dependent` error SHALL be reported
 
 ### Requirement: Optional resolution on move
@@ -538,7 +568,7 @@ The fold SHALL map every state and relation name through the recorded renames fi
 
 ### Requirement: Links fold as a set
 
-Links SHALL fold as a set keyed by `(direction, target)` for relations (direction after rename mapping), `path` for changes, `pr` for PRs and `commit` for commits: the last `link`/`unlink` of a key in fold order SHALL win. `parent` SHALL be single-valued: the target of the latest `parent` link, empty when a later `unlink` names that same target; an `unlink` of another target SHALL change nothing.
+Links SHALL fold as a set keyed by `(direction, target)` for relations (direction after former-name mapping), `path` for changes, `pr` for PRs and `commit` for commits: the last `link`/`unlink` of a key in fold order SHALL win. `parent` SHALL be single-valued: the target of the latest `parent` link, empty when a later `unlink` names that same target; an `unlink` of another target SHALL change nothing.
 
 #### Scenario: Duplicate link from two branches
 - **WHEN** two branches each append a `link` `blocks JNG-20` with different ids and the files are unioned by id
@@ -562,7 +592,7 @@ The union (by event `id`) of two valid branches' events SHALL fold to a valid st
 
 ### Requirement: Merges not covered
 
-Validation SHALL report each of these union results as an error for the merging author to fix: re-parenting one ticket on two branches; a `link` and an `unlink` of one pair (asymmetric relation); one key created on two branches (two `create`s); use of a state, relation or resolution another branch retired, or of a resolution another branch removed; event, comment or attachment id collisions. Concurrent static-field edits are git text conflicts, not validation errors.
+Validation SHALL report each of these union results as an error for the merging author to fix: re-parenting one ticket on two branches; a `link` and an `unlink` of one pair (asymmetric relation); one key created on two branches (two `create`s); a ticket folding to a state, relation or resolution another branch retired, or an event naming an entry another branch removed; event, comment or attachment id collisions. Concurrent static-field edits are git text conflicts, not validation errors.
 
 #### Scenario: Link and unlink race is not covered
 - **WHEN** the union leaves `JNG-1` folding `blocks JNG-2` as linked and `JNG-2` folding `is_blocked_by JNG-1` as unlinked
@@ -586,14 +616,14 @@ A comment block SHALL span its heading line through its last non-blank line; the
 
 ### Requirement: Per-event workflow moves
 
-There SHALL be no transition graph. A `move` SHALL be valid when its `from` and `to`, after mapping renamed names to their targets, are configured states, independent of the other events, in any folder, imported or not (retired names: "Retired states"; same status: "Same-status resolution change"). Any active state MAY follow any other; no format diagnostic exists for a move between two configured states. A backward move ("State order and backward moves") SHALL NOT be reported.
+There SHALL be no transition graph. A `move` SHALL be valid when its `from` and `to`, after mapping former names to their entries ("Former names"), are configured states, independent of the other events, in any folder, imported or not (retired names: "Retired states"; same status: "Same-status resolution change"). Any active state MAY follow any other; no format diagnostic exists for a move between two configured states. A backward move ("State order and backward moves") SHALL NOT be reported.
 
 #### Scenario: Any-to-any move is valid
 - **WHEN** a `move` without `src` has `from: backlog, to: done`, then another `from: done, to: in-progress`, in a folder whose `create` has no `src`
 - **THEN** validation SHALL report no error for either move
 
 #### Scenario: Move to an unknown state
-- **WHEN** a `move` without `src` has `from: todo, to: wip` and `wip` is no configured, renamed or retired state
+- **WHEN** a `move` without `src` has `from: todo, to: wip` and `wip` is no configured state's name or former name
 - **THEN** validation SHALL report `name-unknown`
 
 #### Scenario: Imported move
@@ -606,7 +636,7 @@ There SHALL be no transition graph. A `move` SHALL be valid when its `from` and 
 
 ### Requirement: Move starts from the folded status
 
-With a comparison base, a new `move` (its `id` absent from the base's file) SHALL be an error when its `from` differs from the folded status just before it in fold order, both compared after rename mapping, unless its `to` equals that folded status and its `resolution` equals the folded one (a no-op). A `move` with `src` in an imported folder SHALL be exempt. Without a comparison base this check SHALL NOT run. It overrides "Union of valid branches": such a union MAY be invalid.
+With a comparison base, a new `move` (its `id` absent from the base's file) SHALL be an error when its `from` differs from the folded status just before it in fold order, both compared after former-name mapping, unless its `to` equals that folded status and its `resolution` equals the folded one (a no-op). A `move` with `src` in an imported folder SHALL be exempt. Without a comparison base this check SHALL NOT run. It overrides "Union of valid branches": such a union MAY be invalid.
 
 #### Scenario: Stale move after a cancel
 - **WHEN** the base holds `todo → not-planned` at `10:00` and the branch adds a `move` `from: todo, to: in-progress` at `11:00`
@@ -625,21 +655,20 @@ With a comparison base, a new `move` (its `id` absent from the base's file) SHAL
 - **THEN** validation SHALL NOT report a `from` error
 
 #### Scenario: From compared after a rename
-- **WHEN** the base folds to `in-review`, `workflow.renamed` maps `in-review` to `review`, and the branch adds a `move` `from: review, to: done`
+- **WHEN** the base folds to `in-review`, `review` carries `formerly: [in-review]`, and the branch adds a `move` `from: review, to: done`
 - **THEN** validation SHALL report no `from` error
 
 ### Requirement: Retired states
 
-A move dated before a retired state's `since` SHALL be valid when its `from` or `to` is that state; names SHALL be compared after rename mapping. A `move` matching several rules SHALL get one diagnostic per rule.
+A `move` whose `from` or `to` names a retired state ("Retirement flag") SHALL resolve and fold, the state keeping its `category`; names SHALL be compared after former-name mapping. A folder whose folded `status` is a retired state SHALL be reported by "Retired values are not folded". A `move` matching several rules SHALL get one diagnostic per rule.
 
 #### Scenario: Old move into a retired state
-- **WHEN** `workflow.retired` lists `blocked` since `2027-05-10T12:00:00Z` and a `move` without `src` `in-progress → blocked` is dated `2027-01-03T09:00:00Z`
-- **THEN** validation SHALL report no error for it
+- **WHEN** state `blocked` is `retired: true` and a folder holds a `move` without `src` `in-progress → blocked` followed by `blocked → todo`
+- **THEN** validation SHALL report no error for either move
 
-#### Scenario: Move into a retired state after since
-- **WHEN** `workflow.retired` lists `blocked` since `2027-05-10T12:00:00Z` and a new `move` `in-progress → blocked` is dated `2027-05-11T09:00:00Z`
-- **THEN** validation SHALL report exactly one diagnostic for it, `name-retired`
-
+#### Scenario: Move into a retired state
+- **WHEN** state `blocked` is `retired: true` and a new `move` `in-progress → blocked` leaves the folder folding to `blocked`
+- **THEN** validation SHALL report exactly one diagnostic, `name-retired`, for that folder
 
 ### Requirement: Derived files agree with their folder
 
@@ -659,7 +688,7 @@ The derived `ticket.md` keys, facts line and `Parent:` line, the whole `relation
 
 ### Requirement: Semantic agreement
 
-Derived-value agreement SHALL be semantic (key order is checked separately, by "Flat frontmatter"): frontmatter compared as parsed values, derived body parts against the derived body grammar after replacing each `\r\n` with `\n` and normalising the trailing newline only; frontmatter SHALL be parsed after the same replacement (see "kb-safe frontmatter"). Derived rendering SHALL be fixed per schema version `@N`; a rendering change SHALL be a new version plus a migration.
+Derived-value agreement SHALL be semantic (key order is checked separately, by "Flat frontmatter"): frontmatter compared as parsed values, derived body parts against the derived body grammar after replacing each `\r\n` with `\n` and normalising the trailing newline only; frontmatter SHALL be parsed after the same replacement (see "kb-safe frontmatter"). Derived rendering SHALL be fixed by the format core; a rendering change SHALL ship in a new package version and be applied by running `regenerate` over every folder, never by a migration.
 
 #### Scenario: Equivalent frontmatter accepted
 - **WHEN** a producer writes a derived list as a block list where the emitter would write an inline list, with equal values
@@ -993,29 +1022,25 @@ The format core's emitter SHALL write canonical bytes: `key: value`; inline list
 - **WHEN** the emitter writes `ticket.md` with no `parent` and no `labels`
 - **THEN** the lines SHALL be `parent:` and `labels: []`, the file SHALL start with `---\n` and contain no `\r`
 
-### Requirement: Closed versioned schemas
+### Requirement: Closed schemas
 
-Each kind SHALL validate against a closed JSON Schema 2020-12 `ticket/<kind>@<N>` that a standard validator applies to the plain YAML 1.2 parse. The kinds SHALL be `guide`, `index`, `ticket`, `relations`, `comments`, `attachments`, `event`, `config` and `binding`. Repo-configured values SHALL NOT be enumerated in schemas; the tree check SHALL verify them, and relation keys, against `config.yaml`.
+Each kind SHALL validate against its closed repo schema `tickets/.schema/<kind>.json` (JSON Schema 2020-12, "Repo schemas"), which a standard validator applies to the plain YAML 1.2 parse. The kinds SHALL be `guide`, `index`, `ticket`, `relations`, `comments`, `attachments`, `event`, `config` and `binding`. Repo-configured values SHALL NOT be enumerated in schemas; the tree check SHALL verify them, and relation keys, against `config.yaml`.
 
 #### Scenario: Unknown key fails
 - **WHEN** `ticket.md` contains `summary:`
 - **THEN** validation SHALL report an error naming `summary`
 
 #### Scenario: Standard validator accepts a valid tree
-- **WHEN** every file of a valid fixture tree is parsed with a YAML 1.2 parser and validated with ajv 2020-12 + ajv-formats against the published schemas
+- **WHEN** every file of a valid fixture tree is parsed with a YAML 1.2 parser and validated with ajv 2020-12 + ajv-formats against the tree's `tickets/.schema/` files
 - **THEN** every file SHALL pass, including files with empty required keys
 
 #### Scenario: Misspelt relation key
 - **WHEN** `relations.md` contains `blcoks: [JNG-20]`
 - **THEN** the tree check SHALL report an error
 
-#### Scenario: Tampered schema copy
-- **WHEN** `tickets/.schema/ticket@1.json`, after replacing each `\r\n` with `\n`, differs byte-for-byte from the bundled `ticket@1.json` (e.g. re-indented JSON or a removed trailing newline)
-- **THEN** validation SHALL report an error and SHALL still validate against the bundled schema
-
 ### Requirement: Relation key pattern
 
-`relations@1` SHALL list its reserved keys under `properties`, admit relation keys via `additionalProperties: <array subschema>`, and constrain every key by `propertyNames: {pattern: "^[a-z][a-z0-9_]*$"}`. Schema patterns SHALL stay within JSON Schema's interoperable regex subset (no lookaround), so RE2-based validators accept them.
+The template `relations.json` SHALL list its reserved keys under `properties`, admit relation keys via `additionalProperties: <array subschema>`, and constrain every key by `propertyNames: {pattern: "^[a-z][a-z0-9_]*$"}`. Schema patterns SHALL stay within JSON Schema's interoperable regex subset (no lookaround), so RE2-based validators accept them.
 
 #### Scenario: Reserved key not matched by the relation subschema
 - **WHEN** `relations.md` carries `parent: JNG-1`
@@ -1023,50 +1048,46 @@ Each kind SHALL validate against a closed JSON Schema 2020-12 `ticket/<kind>@<N>
 
 #### Scenario: Upper-case relation key
 - **WHEN** `relations.md` carries `Blocks: [JNG-20]`
-- **THEN** validation against `relations@1` SHALL report an error
+- **THEN** validation against `relations.json` SHALL report an error
 
-### Requirement: Schema versioning
+### Requirement: Schema changes are applied, not migrated
 
-A new key or breaking change SHALL require `@<N+1>` and a format-core migration of frontmatter and `config.yaml`. Event lines SHALL never be migrated: every published `event@N` stays valid, readers up-convert on parse, and the events rule SHALL keep listing every version a line uses. A `.frontmatter.yaml` rule MAY list several schemas; a file or event line SHALL be valid when it validates against one listed schema (for frontmatter, the one its `schema:` names).
+A change to a repo schema or to `config.yaml` (add, rename, retype or retire a key or an entry) SHALL be applied by rewriting the affected files through the producer's single write path, never by a format migration: the tree check SHALL report every file that no longer conforms in one run, and every affected file SHALL be rewritten in the same change (no lazy normalisation). Event lines SHALL never be rewritten. A key or value still written under a `formerly` name SHALL be reported as `name-former` naming the current name, so a producer can apply the renames mechanically (`tix validate --fix`, `ticket-handler-cli`).
 
-#### Scenario: Two versions during a switch
-- **WHEN** a rule lists `ticket@1.json` and a synthetic `ticket@2.json` and the tree mixes both
-- **THEN** both kinds of file SHALL validate
+#### Scenario: Added required key
+- **WHEN** the repo's `ticket.json` adds a required string key `team` and no `ticket.md` carries it
+- **THEN** validation SHALL report `schema-missing-key` for every `ticket.md`, in one run
 
-#### Scenario: Mixed event versions
-- **WHEN** the events rule lists `event@1.json` and a synthetic `event@2.json` (requiring `v: 2`) and one file holds lines of both
-- **THEN** every line SHALL validate against exactly one of them
+#### Scenario: Renamed key
+- **WHEN** the repo's `ticket.json` renames `fix_versions` to `releases` with `formerly: [fix_versions]` and a `ticket.md` still carries `fix_versions`
+- **THEN** validation SHALL report `name-former` for that file naming `releases`
 
-#### Scenario: Used event version dropped
-- **WHEN** the events rule lists only a synthetic `event@2.json` and one `events.jsonl` line is `event@1` (no `v`)
-- **THEN** validation SHALL report an `event-schema` error for that line
-
-#### Scenario: Migration round trip
-- **WHEN** the synthetic migration rewrites a `@1` frontmatter file to `@2`
-- **THEN** the result SHALL validate against `@2`
+#### Scenario: Retyped key
+- **WHEN** the repo's `ticket.json` changes `rank` from integer to string and a `ticket.md` carries `rank: 5`
+- **THEN** validation SHALL report `schema-value` for that file
 
 ### Requirement: Double schema binding
 
-`tickets/.frontmatter.yaml` SHALL validate against `ticket/binding@1` and SHALL bind globs (`.md` files, `*/events.jsonl`, `config.yaml`) to schema paths relative to `tickets/`. With `closed: true` a `.md` matched by no rule SHALL be invalid, and a file's `schema:` SHALL name a schema of its rule.
+`tickets/.frontmatter.yaml` SHALL validate against the repo's `binding.json` and SHALL bind each glob (`.md` files, `*/events.jsonl`, `config.yaml`) to one schema path relative to `tickets/`, `.schema/<kind>.json`; a list of schemas SHALL be an error. With `closed: true` a `.md` matched by no rule SHALL be invalid, and a file's `schema:` SHALL name its kind without a version (`schema: ticket`).
 
 #### Scenario: Unbound markdown file
 - **WHEN** `tickets/JNG-10/notes.md` exists and no rule matches
 - **THEN** validation SHALL report an error
 
 #### Scenario: Schema key disagrees with rule
-- **WHEN** `JNG-10/relations.md` carries `schema: ticket/ticket@1`
+- **WHEN** `JNG-10/relations.md` carries `schema: ticket`, or `schema: ticket/relations@1`
 - **THEN** validation SHALL report an error
 
 #### Scenario: Unknown binding key
 - **WHEN** `.frontmatter.yaml` contains a `checks:` block
-- **THEN** validation against `binding@1` SHALL report an error
+- **THEN** validation against the repo's `binding.json` SHALL report an error, as for a rule whose `schema` is a list
 
 ### Requirement: Kind fixed by path
 
-The binding is untrusted: the format core SHALL fix each file's kind by its path (`AGENTS.md` → guide, `index.md` → index, `*/ticket.md` → ticket, `*/relations.md` → relations, `*/comments.md` → comments, `*/attachments.md` → attachments, `*/events.jsonl` → event per line, `config.yaml` → config). A rule SHALL only select which versions of that kind are accepted; a rule naming a schema of another kind SHALL be an error.
+The binding is untrusted: the format core SHALL fix each file's kind by its path (`AGENTS.md` → guide, `index.md` → index, `*/ticket.md` → ticket, `*/relations.md` → relations, `*/comments.md` → comments, `*/attachments.md` → attachments, `*/events.jsonl` → event per line, `config.yaml` → config). A rule SHALL name the `.schema/<kind>.json` of that kind; a rule naming a schema of another kind SHALL be an error.
 
 #### Scenario: Binding swaps a kind
-- **WHEN** `.frontmatter.yaml` binds `*/ticket.md` to `.schema/guide@1.json`
+- **WHEN** `.frontmatter.yaml` binds `*/ticket.md` to `.schema/guide.json`
 - **THEN** validation SHALL report an error and SHALL validate `ticket.md` files as kind `ticket`
 
 ### Requirement: Tags mirror grouping keys
@@ -1091,7 +1112,7 @@ Every relation SHALL appear as a frontmatter key in `relations.md` and as a body
 
 ### Requirement: Configuration file
 
-`config.yaml` SHALL validate against `ticket/config@1` and define the workflow (ordered states, initial, start, ready, category map onto `todo | in-progress | done`, optional `labels`; no transition graph), resolutions, types, priorities (ordered highest first), relation pairs, `comment_themes`, `modules`, `people`, `bots` and `search_weights`; it SHALL hold no attachment configuration. Status, type, priority, resolution and relation keys used in tickets SHALL be values defined there.
+`config.yaml` SHALL validate against the repo's `config.json` and define the workflow (ordered states, initial, start, ready, category map onto `todo | in-progress | done`, optional `labels`; no transition graph), resolutions, types, priorities (ordered highest first), relation pairs, `comment_themes`, `modules`, `people`, `bots` and `search_weights`; it SHALL hold no attachment configuration. Status, type, priority, resolution and relation keys used in tickets SHALL be active values defined there ("Current files use active names").
 
 #### Scenario: Unknown status
 - **WHEN** `ticket.md` says `status: wip` and `wip` is no state
@@ -1115,7 +1136,7 @@ Every relation SHALL appear as a frontmatter key in `relations.md` and as a body
 
 ### Requirement: Start and ready states
 
-`config@1` SHALL require `workflow.start`, an active state of category `in-progress`, and `workflow.ready`, an active state of category `todo`; any other value SHALL be a `config.yaml` error. Retiring `workflow.initial`, `workflow.start` or `workflow.ready` SHALL therefore be an error; a rename of one SHALL update the key. `tix claim` moves to `workflow.start`, `tix next` picks from `workflow.ready` (`ticket-handler-cli`).
+`config.yaml` SHALL require `workflow.start`, an active state of category `in-progress`, and `workflow.ready`, an active state of category `todo`; any other value SHALL be a `config.yaml` error. Retiring `workflow.initial`, `workflow.start` or `workflow.ready` SHALL therefore be an error; a rename of one SHALL update the key. `tix claim` moves to `workflow.start`, `tix next` picks from `workflow.ready` (`ticket-handler-cli`).
 
 #### Scenario: Start state in the wrong category
 - **WHEN** `config.yaml` sets `workflow.start` to a `todo`-category, `done`-category, retired or unknown state
@@ -1134,7 +1155,7 @@ Every relation SHALL appear as a frontmatter key in `relations.md` and as a body
 The template `templates/config.yaml` SHALL set `workflow.states` to `backlog`, `todo`, `in-progress`, `in-review`, `done`, `not-planned`, `duplicate` in this order; `workflow.category` backlog, todo → `todo`, in-progress, in-review → `in-progress`, done, not-planned, duplicate → `done`; `workflow.initial: backlog`, `workflow.start: in-progress`, `workflow.ready: todo`.
 
 #### Scenario: Template config is valid
-- **WHEN** the packed `templates/config.yaml` is validated against `config@1`
+- **WHEN** the packed `templates/config.yaml` is validated against the template `config.json`
 - **THEN** validation SHALL report no diagnostic, and `workflow.states`, `initial`, `start`, `ready` and `category` SHALL equal the values of this requirement
 
 ### Requirement: Template labels, relations and resolutions
@@ -1163,7 +1184,7 @@ The template `templates/config.yaml` SHALL set `workflow.labels` to Backlog, Tod
 
 ### Requirement: Reserved relation names
 
-A relation name or inverse SHALL match `^[a-z][a-z0-9_]*$`, SHALL NOT be `parent` or `child` (built in), and SHALL NOT be a key of any kind's schema (`ticket@1`, `relations@1`, `comments@1`, `attachments@1`, `index@1`, `guide@1`), a kb default searchable or facet key (`title`, `description`, `aliases`, `keywords`, `tags`, `status`, `author`, `category`, `date`), or `kb`.
+A relation name or inverse SHALL match `^[a-z][a-z0-9_]*$`, SHALL NOT be `parent` or `child` (built in), and SHALL NOT be a key of any kind's schema (the repo's `ticket.json`, `relations.json`, `comments.json`, `attachments.json`, `index.json`, `guide.json`), a kb default searchable or facet key (`title`, `description`, `aliases`, `keywords`, `tags`, `status`, `author`, `category`, `date`), or `kb`.
 
 #### Scenario: kb as a relation name
 - **WHEN** `config.yaml` defines a relation named `kb`
@@ -1175,23 +1196,23 @@ A relation name or inverse SHALL match `^[a-z][a-z0-9_]*$`, SHALL NOT be `parent
 
 ### Requirement: Configuration changes
 
-A change to `config.yaml` SHALL be accompanied by regeneration of every affected folder in the same PR; the tree check SHALL report every resulting derived-value mismatch. Rendering SHALL NOT depend on the order of entries in `config.yaml`. A used state or relation name removed without a record SHALL be `config-name-removed` with a comparison base whose `config.yaml` had it, else `name-unknown`.
+A change to `config.yaml` SHALL be accompanied by regeneration of every affected folder in the same PR; the tree check SHALL report every resulting derived-value mismatch. Rendering SHALL NOT depend on the order of entries in `config.yaml`. A state, relation direction or resolution name an event uses (an entry's name or a `formerly` name) removed from `config.yaml` SHALL be `config-name-removed` with a comparison base whose `config.yaml` had it, else `name-unknown`; an entry SHALL be deleted only when no event names it, else it stays as `retired: true`.
 
 #### Scenario: Relation pairs reordered
 - **WHEN** only the order of `relations` entries in `config.yaml` changes
 - **THEN** no derived file SHALL change
 
 #### Scenario: State renamed without regeneration
-- **WHEN** a PR records `workflow.renamed` `in-review` → `review` and regenerates no folder
+- **WHEN** a PR renames state `in-review` to `review` (`formerly: [in-review]`) and regenerates no folder
 - **THEN** validation SHALL report an error for every folder whose derived `status` was `in-review`
 
-#### Scenario: State removed without a record
-- **WHEN** a PR deletes state `in-review` from `workflow.states` and records no rename or retirement, and an event uses `in-review`
-- **THEN** validation with that base SHALL report a `config-name-removed` error for that event, naming `in-review` and the rename and retire options, and validation without a base a `name-unknown` error instead
+#### Scenario: State removed while events use it
+- **WHEN** a PR deletes state `in-review` from `workflow.states` keeping it neither as a retired entry nor in a `formerly` list, and an event uses `in-review`
+- **THEN** validation with that base SHALL report a `config-name-removed` error for that event, naming `in-review` and the `retired: true` and `formerly` options, and validation without a base a `name-unknown` error instead
 
 ### Requirement: Config edits that history depends on
 
-With a comparison base, a `config.yaml` edit (the tree's `config.yaml` against the base's) SHALL be an error, naming what depends on it, when it changes: the category of a state any event uses (including by a recorded rename of that state to a state of another category); `prefix` or a `local_prefixes` entry a folder or a link without `url` uses; the `inverse` of a pair a link uses (except by recorded rename).
+With a comparison base, a `config.yaml` edit (the tree's `config.yaml` against the base's) SHALL be an error, naming what depends on it, when it changes: the category of a state any event uses (including by a rename, via `formerly`, into a state of another category); `prefix` or a `local_prefixes` entry a folder or a link without `url` uses; the `inverse` of a pair a link uses (except by a rename via `formerly`).
 
 #### Scenario: Re-categorised state
 - **WHEN** a `create` uses `triage` and a PR changes `triage` from category `todo` to `done`
@@ -1202,7 +1223,7 @@ With a comparison base, a `config.yaml` edit (the tree's `config.yaml` against t
 - **THEN** validation with a base SHALL report a `config.yaml` error naming `qa`, and validation without a base SHALL NOT run this check
 
 #### Scenario: Rename into another category
-- **WHEN** a `move` uses `qa` (category `in-progress`) and a PR records `workflow.renamed` `qa` → `review`, a `done`-category state
+- **WHEN** a `move` uses `qa` (category `in-progress`) and a PR adds `qa` to the `formerly` list of `review`, a `done`-category state
 - **THEN** validation with a base SHALL report a `config.yaml` error naming `qa`
 
 ### Requirement: Config edits to initial state, types and priorities
@@ -1213,144 +1234,152 @@ With a comparison base, a `config.yaml` edit (the tree's `config.yaml` against t
 - **WHEN** an imported folder has no `create` and no `move`, and a PR changes `workflow.initial`
 - **THEN** validation SHALL report a `config.yaml` error naming that folder
 
-### Requirement: Recorded renames and retirements
+### Requirement: Former names
 
-A state, relation direction or resolution an event names SHALL be renamed or retired, never deleted (else "Removed resolutions"). `config@1` SHALL admit optional `*_renamed` maps (old → `{to, since}`: `workflow.renamed`, `relations_renamed`, `resolutions_renamed`), `workflow.retired` (state → `{since, category}`), `resolutions_retired` (→ `{since}`), and `relations_retired` (→ `{inverse, since}`); the template omits them.
+Every `config.yaml` entry — a state, resolution, type or priority, written as a bare name or as `{name, formerly?, retired?}`, and a relation pair `{name, inverse, formerly?, inverse_formerly?, retired?}` — and every property of a repo schema (custom annotation keyword `formerly`) MAY carry `formerly: [old names]` (`inverse_formerly` for the inverse direction of a pair). A rename SHALL keep the entry, change its name and append the old name to `formerly`, keeping earlier former names. A name in an event SHALL resolve when it equals an entry's name or one of its `formerly` names, and the fold SHALL map it to the entry's current name, so derived files show the current name after `regenerate` with no per-ticket event. The templates carry no `formerly`.
 
 #### Scenario: Old events survive a rename
-- **WHEN** `workflow.renamed` maps `in-review` to `{to: review, since: 2027-03-01T12:00:00Z}` and a `move` dated `2027-03-01T08:00:00Z` has `to: in-review`
-- **THEN** validation SHALL report no error for that event
+- **WHEN** state `review` carries `formerly: [in-review]` and a `move` has `to: in-review`
+- **THEN** validation SHALL report no error for that event and the folded `status` SHALL be `review`
 
 #### Scenario: Resolution rename
-- **WHEN** `resolutions_renamed` maps `Wont fix` to `{to: Won't do, since: 2027-03-01T12:00:00Z}` and an older `move` into `not-planned` carries `resolution: Wont fix`
+- **WHEN** resolution `Won't do` carries `formerly: [Wont fix]` and an older `move` into `not-planned` carries `resolution: Wont fix`
 - **THEN** the event SHALL be valid and `ticket.md` SHALL carry `resolution: Won't do`
 
 #### Scenario: Relation rename
-- **WHEN** `relations_renamed` maps `is_blocked_by` to `{to: blocked_by, since: 2027-03-01T12:00:00Z}` and an older `link` uses `rel: is_blocked_by`
+- **WHEN** the pair `blocks`/`blocked_by` carries `inverse_formerly: [is_blocked_by]` and an older `link` uses `rel: is_blocked_by`
 - **THEN** the event SHALL be valid and `relations.md` SHALL list the target under `blocked_by`
 
-#### Scenario: Relation retirement records the pair
-- **WHEN** `relations_retired` maps `blocks` to `{inverse: is_blocked_by, since: 2027-05-10T12:00:00Z}` and `is_blocked_by` to `{inverse: blocks, since: 2027-05-10T12:00:00Z}`
-- **THEN** `config.yaml` validation SHALL report no error, and the inverse of the retired `blocks` SHALL be `is_blocked_by`
+#### Scenario: Repeated rename
+- **WHEN** state `c` carries `formerly: [a, b]` and events use `a` and `b`
+- **THEN** both SHALL fold to `c`
+
+#### Scenario: Templates without formerly
+- **WHEN** the packed `templates/config.yaml` and `schemas/*.json` are read
+- **THEN** none SHALL carry `formerly`, `inverse_formerly` or `retired`
+
+### Requirement: No name reuse
+
+A name in any `formerly` list SHALL never be an active name again, so every name keeps one meaning and no rename date is needed. Within each name space — states, resolutions, types, priorities, relation directions (incl. the built-in `parent` and `child`) and the properties of each repo schema — every entry name and every `formerly` name SHALL be unique: a `formerly` name equal to an entry's name, active or retired, SHALL be `name-reused`, and one name in two entries' `formerly` lists SHALL be `name-former-claimed`. With a comparison base, a name an event uses SHALL resolve to the same entry as on the base (the entry of the same name, or the entry whose `formerly` holds the base entry's name), else `name-reused`.
+
+#### Scenario: Former name made active again
+- **WHEN** state `review` carries `formerly: [in-review]` and `workflow.states` also lists `in-review`
+- **THEN** `config.yaml` validation SHALL report `name-reused` naming `in-review`
+
+#### Scenario: Former name claimed twice
+- **WHEN** resolutions `Won't do` and `Rejected` both carry `formerly: [Wont fix]`
+- **THEN** `config.yaml` validation SHALL report `name-former-claimed` naming `Wont fix`
+
+#### Scenario: Name reused against the base
+- **WHEN** on the base state `review` carries `formerly: [qa]` and an event uses `qa`, and the tree drops `qa` from that list and adds a new state `qa`
+- **THEN** validation with that base SHALL report `name-reused` naming `qa`
+
+#### Scenario: Property former name reused
+- **WHEN** the repo's `ticket.json` has a property `releases` with `formerly: [fix_versions]` and also a property `fix_versions`
+- **THEN** validation SHALL report `name-reused` for `tickets/.schema/ticket.json`
+
+### Requirement: Retirement flag
+
+Every `config.yaml` entry MAY carry `retired: true`. A retired entry SHALL keep its place and attributes (a retired state its `category`, a retired relation pair both directions and their inverse), so events naming it still resolve and fold. Retirement SHALL carry no date: current files and `config.yaml` references SHALL use active names only ("Current files use active names", "Retired values are not folded"). An entry SHALL be deleted only when no event names it ("Configuration changes"). The template holds no retired entry.
+
+#### Scenario: Retired state keeps its category
+- **WHEN** state `closed` is `retired: true` with category `done` and a folder holds a `move` `in-review → closed` followed by `closed → done`
+- **THEN** both moves SHALL fold with `closed` in category `done` and no diagnostic SHALL be reported
 
 #### Scenario: Retired state without its category
-- **WHEN** `workflow.retired` maps `blocked` to `{since: 2027-05-10T12:00:00Z}` without `category`
-- **THEN** `config.yaml` validation SHALL report a `schema-missing-key` error
+- **WHEN** state `blocked` is `retired: true` and `workflow.category` has no `blocked` key
+- **THEN** `config.yaml` validation SHALL report `schema-missing-key`
+
+#### Scenario: Retired relation pair
+- **WHEN** the pair `blocks`/`is_blocked_by` is `retired: true` and each folder of a linked pair later holds its `unlink`
+- **THEN** `config.yaml` validation SHALL report no error, the inverse of the retired `blocks` SHALL be `is_blocked_by`, and the unlinks SHALL be valid
 
 #### Scenario: Old event with a retired resolution
-- **WHEN** `resolutions_retired` maps `Duplicate` to `{since: 2027-05-10T12:00:00Z}`, a `move` into `not-planned` dated `2027-05-01T09:00:00Z` carries `resolution: Duplicate`, and a later same-status move set `Won't do`
+- **WHEN** resolution `Duplicate` is `retired: true`, a `move` into `not-planned` carries `resolution: Duplicate`, and a later same-status move set `Won't do`
 - **THEN** validation SHALL report no error and no warning for that ticket
 
-### Requirement: Rename and retirement since
+### Requirement: Current files use active names
 
-A rename or retirement `since` SHALL be UTC `YYYY-MM-DDTHH:MM:SSZ` and, as an event `ts`, a valid calendar instant with seconds `00`–`59`.
+Every frontmatter key and static value of a current file, and every `config.yaml` reference to an entry (`workflow.initial`, `start`, `ready`, `workflow.labels` keys), SHALL use active names only: a retired name SHALL be `name-retired`, a `formerly` name `name-former` naming the current name, and validation SHALL list every offender. Derived values follow "Derived files agree with their folder" and "Retired values are not folded". The fix SHALL be an ordinary producer write (`tix move`, `tix unlink`, `tix edit`, or `tix validate --fix` applying the `formerly` renames; `ticket-handler-cli`).
 
-#### Scenario: Impossible since
-- **WHEN** `workflow.retired` lists `blocked` with `since: 2027-02-30T00:00:00Z`
-- **THEN** `config.yaml` validation SHALL report an error
+#### Scenario: Retired type still used
+- **WHEN** type `Story` is `retired: true` and two `ticket.md` files carry `type: Story`
+- **THEN** validation SHALL report `name-retired` for each of them
 
-### Requirement: Rename mapping
+#### Scenario: Former value still written
+- **WHEN** priority `P1` carries `formerly: [High]` and a `ticket.md` carries `priority: High`
+- **THEN** validation SHALL report `name-former` naming `P1`
 
-A renamed name SHALL map to its `to`, following chains to an active name. A chain MAY end in a retired name, which the old name then shares from the retirement's `since`; the rename's own `since` still governs use of the old name, and a use of the old name at or after the retirement's `since` SHALL be a use of the retired name, even before the rename's own `since`.
-
-#### Scenario: Rename chain
-- **WHEN** `workflow.renamed` maps `a` to `b` and `b` to `c`, and `c` is a state
-- **THEN** an event using `a` SHALL fold to `c`
-
-#### Scenario: Retirement before the rename's since
-- **WHEN** `workflow.renamed` maps `a` to `{to: b, since: 2027-06-01T00:00:00Z}`, `workflow.retired` lists `b` since `2027-05-01T00:00:00Z`, and an event new against the comparison base dated `2027-05-15T00:00:00Z` uses `a`
-- **THEN** validation SHALL report an error for that event
-
-### Requirement: Rename record errors
-
-A cycle, a chain ending in an unknown name, a renamed or retired name that is still active, and a name both renamed and retired SHALL be `config.yaml` errors. A retired relation direction's inverse SHALL be retired too, each entry's `inverse` naming the other with the same `since` (a self-inverse direction names itself).
-
-#### Scenario: Rename cycle
-- **WHEN** `workflow.renamed` maps `a` to `b` and `b` to `a`
-- **THEN** `config.yaml` validation SHALL report an error
+#### Scenario: Config reference to a retired state
+- **WHEN** `workflow.ready` names a retired state
+- **THEN** `config.yaml` validation SHALL report `name-retired`
 
 ### Requirement: Event names resolve
 
-Every state, relation direction and resolution name in an event SHALL be active, renamed or retired, else an error naming the rename and retire options (for a resolution, "Removed resolutions" applies). An event dated at or after a rename's or retirement's `since` that uses that old or retired name SHALL be an error (exceptions: "Cleanup after a retirement"). This check SHALL read only the event's own `ts`; its severity follows "Cleanup after a retirement".
+Every state, relation direction and resolution name in an event SHALL resolve ("Former names") to an active or retired entry, else `name-unknown`, naming the `formerly` and `retired: true` options (or `config-name-removed`, "Configuration changes"). Naming a former or retired name SHALL NOT by itself be an error, so branch events written before a rename or retirement stay valid and are never rewritten; only a folded value naming a retired entry is ("Retired values are not folded"). The check SHALL NOT depend on the event's `ts`.
 
 #### Scenario: Old name used after the rename
-- **WHEN** `workflow.renamed` maps `in-review` to `{to: review, since: 2027-03-01T12:00:00Z}` and a `move` dated `2027-03-01T13:00:00Z` has `to: in-review`
-- **THEN** validation SHALL report an error naming `review`
+- **WHEN** state `review` carries `formerly: [in-review]` and a new branch `move` has `to: in-review`
+- **THEN** validation SHALL report no error and the folded `status` SHALL be `review`
+
+#### Scenario: Unknown name
+- **WHEN** a `move` has `to: wip` and no state's name or `formerly` list holds `wip`
+- **THEN** validation SHALL report `name-unknown`, an error, with or without a comparison base
 
 #### Scenario: Resolution used after its retirement
-- **WHEN** `resolutions_retired` maps `Duplicate` to `{since: 2027-05-10T12:00:00Z}` and a `move` into `not-planned` dated `2027-05-11T09:00:00Z`, new against the comparison base, carries `resolution: Duplicate`
-- **THEN** validation SHALL report an error with rule `name-retired` for that event
+- **WHEN** resolution `Duplicate` is `retired: true` and a new `move` into `not-planned` carries `resolution: Duplicate`
+- **THEN** validation SHALL report `name-retired` for that folder (its folded `resolution`) and no diagnostic for the event itself
 
 ### Requirement: Cleanup after a retirement
 
-After a retirement's `since`, a `move` from a retired state to any active state, a `move` leaving a state with a retired resolution ("Leaving a state with a retired resolution") and an `unlink` under a retired direction SHALL be valid (exempt from the name checks). The after-`since` checks SHALL be errors only for events new against a comparison base; without a base, and for base events, warnings.
+A `move` from a retired state to any active state, a "Same-status resolution change" or a `move` leaving a state with a retired resolution ("Leaving a state with a retired resolution"), and an `unlink` under a retired direction SHALL be valid; they repair a folder reported by "Retired values are not folded". These events name retired entries, which always resolve ("Event names resolve").
 
-#### Scenario: Base event after since is a warning
-- **WHEN** develop holds a `move` to `in-review` dated after the `since` of the rename `in-review` → `review` (both PRs landed)
-- **THEN** validation with or without a base SHALL report a warning, not an error, for that event
+#### Scenario: Unlink under a retired relation
+- **WHEN** the pair `blocks`/`is_blocked_by` is `retired: true`, `JNG-1` folds `blocks JNG-2`, and new `unlink` events of the pair are appended in both folders
+- **THEN** validation SHALL report no error after them, while before them it SHALL report `name-retired` for both folders
 
 ### Requirement: Same-status resolution change
 
-A `move` whose `from` and `to` both equal a `done`-category folded status SHALL be valid at any time, while "Event names resolve" still applies to its names. It SHALL replace the folded `resolution` with its own (after rename mapping) and SHALL NOT change `resolved`. With a `resolution` equal to the folded one it is a no-op ("Move starts from the folded status").
+A `move` whose `from` and `to` both equal a `done`-category folded status SHALL be valid at any time, while "Event names resolve" still applies to its names. It SHALL replace the folded `resolution` with its own (after former-name mapping) and SHALL NOT change `resolved`. With a `resolution` equal to the folded one it is a no-op ("Move starts from the folded status").
 
 #### Scenario: Resolution changed in place keeps the resolved date
 - **WHEN** a ticket entered `not-planned` on 2027-01-03 with resolution `Duplicate` and gets a `not-planned → not-planned` move with resolution `Won't do` on 2027-06-01
 - **THEN** validation SHALL report no error, `resolution` SHALL be `Won't do` and `resolved` SHALL stay `2027-01-03`
 
 #### Scenario: Same-status move with a retired name
-- **WHEN** `resolutions_retired` maps `Duplicate` to `{since: 2027-05-10T12:00:00Z}`, `workflow.retired` maps the `done`-category `closed` to `{since: 2027-05-10T12:00:00Z, category: done}`, and new moves dated `2027-06-01T09:00:00Z` are `not-planned → not-planned` with `Duplicate` and, in a ticket folding to `closed`, `closed → closed` with `Fixed`
-- **THEN** validation SHALL report `name-retired` for each, while that ticket's `closed → todo` move SHALL be valid
+- **WHEN** resolution `Duplicate` is `retired: true`, the `done`-category state `closed` is `retired: true`, and new moves are `not-planned → not-planned` with `Duplicate` and, in a ticket folding to `closed`, `closed → closed` with `Fixed`
+- **THEN** validation SHALL report `name-retired` for each of the two folders (folded resolution, folded status), while that ticket's `closed → todo` move SHALL repair it
 
 ### Requirement: Leaving a state with a retired resolution
 
-When a folder's folded `resolution` is retired, a `move` dated after that retirement's `since` whose `from` equals the folded status and whose `to` is another active state SHALL be valid and SHALL repair the folder ("Retired values are not folded"). It SHALL fold as any move ("Resolution and resolved"): a non-`done`-category `to` empties `resolution` and `resolved`.
+When a folder's folded `resolution` is retired, a `move` whose `from` equals the folded status and whose `to` is another active state SHALL be valid and SHALL repair the folder ("Retired values are not folded"). It SHALL fold as any move ("Resolution and resolved"): a non-`done`-category `to` empties `resolution` and `resolved`.
 
 #### Scenario: Closed ticket with a retired resolution reopened
-- **WHEN** `resolutions_retired` lists `Duplicate` since `2027-05-10T12:00:00Z`, a ticket folds to `not-planned` with resolution `Duplicate`, and a `move` `not-planned → todo` dated `2027-05-11T09:00:00Z` is added
+- **WHEN** resolution `Duplicate` is `retired: true`, a ticket folds to `not-planned` with resolution `Duplicate`, and a `move` `not-planned → todo` is added
 - **THEN** validation SHALL report no error, and `resolution` and `resolved` SHALL be empty
-
-### Requirement: Removed resolutions
-
-A resolution neither configured, renamed nor retired (no `resolutions_renamed` / `resolutions_retired` record) is unknown; a retired one follows "Event names resolve". A folded `resolution` naming it SHALL be an error (`name-unknown`; "Configuration file"), fixed by "Same-status resolution change", a move out of the state, or a recorded rename. An unfolded `move` naming it SHALL be an error when new against a comparison base, else (always without a base) a warning.
-
-#### Scenario: Resolution removed while a ticket folds to it
-- **WHEN** a PR removes `Duplicate` from `resolutions` without a rename and a ticket folds to `not-planned` with resolution `Duplicate`
-- **THEN** validation SHALL report an error for that folder naming `Duplicate`
-
-#### Scenario: Removed resolution replaced in place
-- **WHEN** `Duplicate` was removed from `resolutions` without a rename, a ticket folds to `not-planned` with resolution `Duplicate`, and a `not-planned → not-planned` move with resolution `Won't do` is added
-- **THEN** validation SHALL report no error, and a warning for the older `move` that still carries `Duplicate`
-
-#### Scenario: Removed resolution without a base
-- **WHEN** `Duplicate` was removed from `resolutions` without a rename, an older `move` carries `Duplicate`, a later same-status move set `Won't do`, and validation runs without a comparison base
-- **THEN** it SHALL report a `name-unknown` warning for the older `move` and no error
-
-#### Scenario: Retired resolution is not a removed one
-- **WHEN** `Duplicate` is absent from `resolutions` but recorded in `resolutions_retired` since `2027-05-10T12:00:00Z`, no ticket folds to it, and an older `move` dated before that `since` carries `Duplicate`
-- **THEN** validation SHALL report no `name-unknown` and no warning for that `move`
 
 ### Requirement: Retired values are not folded
 
-A folded `status` in a retired state, a folded relation under a retired direction, or a folded `resolution` that is retired SHALL be an error (`name-retired`); the fix is a cleanup event ("Cleanup after a retirement"), for a resolution a "Same-status resolution change" or a move out of the state ("Leaving a state with a retired resolution").
+A folded `status` in a retired state, a folded relation under a retired direction, or a folded `resolution` that is retired SHALL be an error (`name-retired`), and validation SHALL list every such folder; the fix is a cleanup event ("Cleanup after a retirement"), for a resolution a "Same-status resolution change" or a move out of the state ("Leaving a state with a retired resolution").
 
 #### Scenario: Ticket left in a retired state is repaired
-- **WHEN** `workflow.retired` lists `blocked` since `2027-05-10T12:00:00Z`, `workflow.initial` is `backlog`, and a ticket folding to `blocked` gets a `move` from `blocked` to `backlog` dated `2027-05-11T09:00:00Z`
+- **WHEN** state `blocked` is `retired: true`, `workflow.initial` is `backlog`, and a ticket folding to `blocked` gets a `move` from `blocked` to `backlog`
 - **THEN** validation SHALL report no error for that move and none for the folder
 
 #### Scenario: Retired state still folded
-- **WHEN** `workflow.retired` lists `blocked` and a folder's folded `status` is `blocked`
+- **WHEN** state `blocked` is `retired: true` and a folder's folded `status` is `blocked`
 - **THEN** validation SHALL report an error for that folder
 
 #### Scenario: Retired resolution still folded
-- **WHEN** `resolutions_retired` lists `Duplicate` since `2027-05-10T12:00:00Z` and a merged branch's `move` dated before it leaves a ticket folding to `not-planned` with resolution `Duplicate`
+- **WHEN** resolution `Duplicate` is `retired: true` and a merged branch's `move` leaves a ticket folding to `not-planned` with resolution `Duplicate`
 - **THEN** validation SHALL report a `name-retired` error for that folder, and none after a `not-planned → not-planned` move with resolution `Won't do`
 
 ### Requirement: Workflow labels
 
-`config@1` SHALL admit an optional `workflow.labels` map from state to display string; every key SHALL be an active state (a retired or renamed-away state SHALL be an error) and every value a kb-safe string. The template `config.yaml` SHALL set it to display names ("Template workflow").
+`config.yaml` SHALL admit an optional `workflow.labels` map from state to display string; every key SHALL be an active state (a retired state or a `formerly` name SHALL be an error) and every value a kb-safe string. The template `config.yaml` SHALL set it to display names ("Template workflow").
 
 #### Scenario: Label for an unknown state
-- **WHEN** `workflow.labels` has the key `wip` and `wip` is no state, or a key that is a retired or renamed-away state
+- **WHEN** `workflow.labels` has the key `wip` and `wip` is no state, or a key that is a retired state or a former name
 - **THEN** `config.yaml` validation SHALL report an error
 
 ### Requirement: Safe comment themes
@@ -1435,7 +1464,7 @@ A condition SHALL be exactly one of `{<field>: v}`, `{<field>: {in: [...]}}`, `{
 
 ### Requirement: Condition type checking
 
-Conditions SHALL be type-checked against the field types of `ticket@1` and `relations@1`: an unknown field (no `ticket@1` or `relations@1` key and no configured relation direction), `gte`/`lte` on a field that is neither an integer nor a date, a value not of the field's type, a list as an eq value, `in: []` and an empty `when: {}` SHALL be errors.
+Conditions SHALL be type-checked against the field types of the repo's `ticket.json` and `relations.json`: an unknown field (no `ticket.json` or `relations.json` key and no configured relation direction), `gte`/`lte` on a field that is neither an integer nor a date, a value not of the field's type, a list as an eq value, `in: []` and an empty `when: {}` SHALL be errors.
 
 #### Scenario: Type mismatch rejected
 - **WHEN** a `search_weights` rule uses `status: {gte: done}`, `rank: {lte: abc}` or `when: {}`
@@ -1695,10 +1724,10 @@ A conflict marker SHALL be only the full sequence of a line starting `<<<<<<< `,
 
 ### Requirement: Diagnostic rule catalogue
 
-A diagnostic's `rule` SHALL be a stable identifier from the catalogue `@1`, which the package SHALL publish as the `RULES` constant exported from the package root and as `schemas/rules@1.json`; both SHALL hold exactly the ids of the scenario "Catalogue contents". Every diagnostic the format core emits SHALL carry one of them, with the severity given there. A rule about one event SHALL set `eventId`. "New" means new against a comparison base.
+A diagnostic's `rule` SHALL be a stable identifier from the catalogue, which the package SHALL publish as the `RULES` constant exported from the package root and as `schemas/rules.json`; both SHALL hold exactly the ids of the scenario "Catalogue contents". Every diagnostic the format core emits SHALL carry one of them, with the severity given there. A rule about one event SHALL set `eventId`. "New" means new against a comparison base.
 
 #### Scenario: Catalogue contents
-- **WHEN** `RULES` or `schemas/rules@1.json` is read
+- **WHEN** `RULES` or `schemas/rules.json` is read
 - **THEN** it SHALL hold exactly these ids, each emitted with the severity given:
 
 | rule | severity | when |
@@ -1708,11 +1737,10 @@ A diagnostic's `rule` SHALL be a stable identifier from the catalogue `@1`, whic
 | `size-limit` | error | frontmatter over 64 KiB, an event line over 16 KiB, or a non-attachment file over 8 MiB |
 | `conflict-marker` | error | a full conflict-marker sequence in `events.jsonl`, frontmatter, or outside fenced code |
 | `layout-missing-entry` | error | `tickets/AGENTS.md`, `config.yaml` or `.frontmatter.yaml` absent while `tickets/` exists |
-| `layout-unexpected-file` | error | an entry outside the closed layout or folder contents (case-sensitive names), or an unbound file |
-| `schema-copy-missing` | error | the binding lists a version whose `.schema/` copy is absent |
-| `schema-copy-unlisted` | error | a `.schema/` copy the binding does not list |
-| `schema-copy-differs` | error | a listed copy that differs from the bundled schema after `\r\n` → `\n` |
-| `schema-unbound` | error | a file's `schema:` is no version listed in the binding, or names a kind other than the one its path fixes |
+| `layout-unexpected-file` | error | an entry outside the closed layout or folder contents (case-sensitive names, incl. a `.schema/` file other than the nine `<kind>.json`), or an unbound file |
+| `schema-file-missing` | error | a kind's `tickets/.schema/<kind>.json` is absent |
+| `meta-schema` | error | a repo schema that is not JSON, fails the bundled meta-schema or strict-ajv compilation, or drops, renames, retypes or re-orders a core key |
+| `schema-unbound` | error | a binding rule names no `.schema/<kind>.json` of the kind its path fixes, or a file's `schema:` is not that kind's name |
 | `schema-unknown-key` | error | a key outside the closed schema (any kind, incl. `config.yaml`) |
 | `schema-missing-key` | error | a required key is absent |
 | `schema-value` | error | a value fails its type, pattern, range, emptiness, canonical-integer or calendar rule |
@@ -1731,7 +1759,7 @@ A diagnostic's `rule` SHALL be a stable identifier from the catalogue `@1`, whic
 | `base-folder-removed` | error | a base folder renamed or deleted |
 | `event-parse` | error | an event line that is not a JSON object |
 | `event-line-end` | error | a lone `\r` in `events.jsonl`, or a missing final `\n` |
-| `event-schema` | error | an event fails `event@N`: fields, `op` fields, edit fields, `ts`, actor shape, or a `v` selecting no bound version |
+| `event-schema` | error | an event fails `event.json` or the core event shape: fields, `op` fields, edit fields, `ts`, actor shape, an unknown `op`, or any `v` key |
 | `event-before-create` | error | an event ordered before the folder's `create` |
 | `create-duplicate` | error | more than one `create` in a folder |
 | `create-status` | error / warning | a `create` without `src` whose status ≠ `workflow.initial`; error when new, else warning |
@@ -1739,9 +1767,9 @@ A diagnostic's `rule` SHALL be a stable identifier from the catalogue `@1`, whic
 | `base-event-changed` | error | a base line's bytes or position changed |
 | `base-event-missing` | error | a base line deleted |
 | `move-from-stale` | error | a new `move` whose `from` ≠ the folded status |
-| `name-retired` | error / warning | an event using a state, relation direction or resolution name retired since before its `ts` (incl. along a rename chain), or a retired value (incl. a resolution) folded into a derived value; error when new, else warning |
-| `name-renamed-after-since` | error / warning | an event using a renamed-away name after the rename's `since`; error when new, else warning |
-| `name-unknown` | error / warning | a state, type, priority, relation or resolution naming no configured, renamed or retired name, unless `config-name-removed` applies; warning only for an unfolded `move` resolution that is not new against a comparison base, or any without a base ("Removed resolutions") |
+| `name-retired` | error | a folded value (status, relation direction, resolution), a current-file value or a `config.yaml` reference naming a retired entry |
+| `name-former` | error | a current-file key or value, or a `config.yaml` reference, using a `formerly` name instead of the entry's current name |
+| `name-unknown` | error | an event name, a current-file value (state, type, priority, relation, resolution) or a `config.yaml` reference naming no entry name or `formerly` name, unless `config-name-removed` applies |
 | `derived-mismatch` | error | a derived value or body differs from the fold of its folder (incl. the `tags` mirror) |
 | `index-changed` | error | `index.md` added, modified or deleted vs the base without `allowIndexChange` |
 | `relation-asymmetric` | error | a symmetric relation present on one side only |
@@ -1751,8 +1779,9 @@ A diagnostic's `rule` SHALL be a stable identifier from the catalogue `@1`, whic
 | `change-path-invalid` | error | a change path fails its pattern, holds an all-dots segment, or has a non-calendar archive date |
 | `change-path-missing` | warning | no tracked file under a change path |
 | `config-reserved-relation` | error | a relation name or inverse that is reserved or a schema/kb key |
-| `config-rename-cycle` | error | recorded renames form a cycle |
-| `config-name-removed` | error | with a comparison base whose `config.yaml` had it, a used state or relation name removed without a rename or retire record (without such a base: `name-unknown`; a removed resolution: `name-unknown`, "Removed resolutions") |
+| `name-reused` | error | a `formerly` name equal to an entry's name in the same name space, or, with a comparison base, an event's name resolving to another entry than on the base |
+| `name-former-claimed` | error | one name in the `formerly` lists of two entries of the same name space |
+| `config-name-removed` | error | with a comparison base whose `config.yaml` had it, an entry name or `formerly` name an event uses removed from `config.yaml` (without such a base: `name-unknown`) |
 | `config-edit-dependent` | error | a `config.yaml` edit that history depends on |
 | `workflow-label` | error | a `workflow.labels` key that is no active state, or an unsafe label |
 | `theme-pattern` | error | a theme pattern over its bounds or with an empty phrase |
@@ -1778,7 +1807,7 @@ A diagnostic's `rule` SHALL be a stable identifier from the catalogue `@1`, whic
 - **THEN** the diagnostic SHALL have `rule: move-from-stale` and `eventId: 7K2M9P`
 
 #### Scenario: Every rule is catalogued
-- **WHEN** the package root's `RULES` and the packed `schemas/rules@1.json` are read, and every diagnostic of the test fixtures is collected
+- **WHEN** the package root's `RULES` and the packed `schemas/rules.json` are read, and every diagnostic of the test fixtures is collected
 - **THEN** both SHALL hold exactly the ids of the catalogue table, and every emitted `rule` SHALL be one of them
 
 ### Requirement: Bounded untrusted input

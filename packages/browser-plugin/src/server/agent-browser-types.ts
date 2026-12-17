@@ -8,6 +8,10 @@
 /** Built-in browser targets; every other target is a Chrome `profileDirectory`. */
 export const DEDICATED_TARGET = "@dedicated";
 export const HEADLESS_TARGET = "@headless";
+/** The Electron app's embedded browser, hosted by an operator host (change: add-electron-local-agent-browser). */
+export const ELECTRON_TARGET = "@electron";
+/** Profile id under which an Electron operator host offers its embedded browser. */
+export { EMBEDDED_BROWSER_PROFILE as EMBEDDED_PROFILE } from "../browser-host-ipc.js";
 
 export type OnUnavailable = "ask" | "next" | "stop";
 
@@ -51,6 +55,10 @@ export interface ConnectPolicyDeps {
   /** `holder` is recorded as the instance's holder. */
   connectDedicated(opts: { holder: string }): Promise<ConnectOutcome>;
   connectProfile(profileDirectory: string): Promise<ConnectOutcome>;
+  /** A live operator host offering the embedded browser (`@electron`), if any. */
+  electronHost?(): { hostId: string } | undefined;
+  /** Connect the embedded browser of `hostId`. */
+  connectElectron?(hostId: string): Promise<ConnectOutcome>;
   /** Close an instance (dedicated: client-close rule; relay: `RelayManager.disconnect`). */
   disconnect(instanceId: string): void | Promise<void>;
   /** Remembers the calling session per instance for live view on connect (D7). */
@@ -72,7 +80,7 @@ export interface ConnectOption {
 
 export type BrowserConnectResult =
   | {
-      browser: "dedicated" | "profile";
+      browser: "dedicated" | "profile" | "electron";
       profileDirectory?: string;
       instanceId: string;
       cdpUrl: string;

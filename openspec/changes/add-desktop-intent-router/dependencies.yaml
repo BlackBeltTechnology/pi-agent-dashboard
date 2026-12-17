@@ -1,0 +1,6 @@
+blocked_by:
+  - change: desktop-tape-replayer
+    reason: routed steps run through the guarded executor introduced there
+not_blocked_by: []
+related:
+  - change: add-cua-driver-backend

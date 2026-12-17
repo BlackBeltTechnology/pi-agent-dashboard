@@ -162,6 +162,8 @@ export function makeFakeBrowserHost(over: Partial<BrowserHostIdentity> = {}): Fa
 		}),
 		setToken: vi.fn(async () => {}),
 		listConsents: vi.fn(async () => consents),
+		embeddedPlace: vi.fn(async () => ({ ok: true })),
+		embedded: vi.fn(async (action: string) => ({ ok: true, poppedOut: action === "popOut" })),
 		revokeConsent: vi.fn(async (key: string) => {
 			consents = consents.filter((c) => c.key !== key);
 		}),

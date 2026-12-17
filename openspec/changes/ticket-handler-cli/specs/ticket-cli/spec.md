@@ -22,7 +22,7 @@
 
 ### Requirement: Root mode limits
 
-In `--root` / `TIX_ROOT` mode `init`, `resolve`, `fetch` and `--base` on any command SHALL fail with `usage` naming `--root`, or `TIX_ROOT` when root mode came from the variable. `config` and `migrate` SHALL work in root mode.
+In `--root` / `TIX_ROOT` mode `init`, `resolve`, `fetch` and `--base` on any command SHALL fail with `usage` naming `--root`, or `TIX_ROOT` when root mode came from the variable. `validate --fix` SHALL work in root mode.
 
 #### Scenario: Excluded command in root mode
 - **WHEN** `tix fetch T-1 a-7HM2QX --root /tmp/out` runs
@@ -32,9 +32,9 @@ In `--root` / `TIX_ROOT` mode `init`, `resolve`, `fetch` and `--base` on any com
 - **WHEN** `TIX_ROOT=/tmp/out tix resolve` runs
 - **THEN** it SHALL fail with `usage` naming `TIX_ROOT`
 
-#### Scenario: Config and migrate in root mode
-- **WHEN** `tix config rename-state in-review review --root /tmp/out` and then `tix migrate --root /tmp/out` run
-- **THEN** both SHALL exit 0, `config.yaml` SHALL record the rename, and `migrate` SHALL return `result.changed: false`
+#### Scenario: Fix in root mode
+- **WHEN** priority `P1` carries `formerly: [High]`, `/tmp/out/tickets/T-1/ticket.md` says `priority: High`, and `tix validate --fix --root /tmp/out` runs
+- **THEN** it SHALL exit 0, `T-1/ticket.md` SHALL say `priority: P1`, and no `git` process SHALL be started
 
 ### Requirement: JSON output contract
 
@@ -354,15 +354,15 @@ When the folded resolution is retired, `tix move KEY <status>` to any active sta
 
 ### Requirement: Cleanup after a retirement
 
-A ticket in a retired state, imported or not, SHALL leave it with any `tix move` to an active state; a retired target SHALL be `unknown-value`. A retired resolution SHALL be repaired per "Changing the resolution in place" or "Leaving a state with a retired resolution". Under a retired direction, `tix unlink KEY --rel <it> <KEY2>` SHALL write an `unlink` in each folder holding the link, `KEY2`'s under the inverse in `relations_retired`; `link` SHALL fail with `unknown-value`.
+A ticket in a retired state, imported or not, SHALL leave it with any `tix move` to an active state; a retired target SHALL be `unknown-value`. A retired resolution SHALL be repaired per "Changing the resolution in place" or "Leaving a state with a retired resolution". Under a retired direction, `tix unlink KEY --rel <it> <KEY2>` SHALL write an `unlink` in each folder holding the link, `KEY2`'s under the retired pair's inverse; `link` SHALL fail with `unknown-value`.
 
 #### Scenario: Ticket left in a retired state
-- **WHEN** a custom `on-hold` state is retired, `T-2` still folds to `on-hold` and `tix move T-2 in-progress` runs
+- **WHEN** a custom `on-hold` state is `retired: true`, `T-2` still folds to `on-hold` and `tix move T-2 in-progress` runs
 - **THEN** it SHALL write a `move` `on-hold → in-progress` and `tix validate` SHALL pass
 
 #### Scenario: Link left under a retired relation
-- **WHEN** `blocks` / `is_blocked_by` is retired and `T-1` still folds `blocks T-2`, and `tix unlink T-1 --rel blocks T-2` runs
-- **THEN** `T-1` SHALL gain an `unlink` under `blocks` and `T-2` one under `is_blocked_by`, the inverse recorded in `relations_retired.blocks`, and `tix validate` SHALL pass
+- **WHEN** the pair `blocks` / `is_blocked_by` is `retired: true` and `T-1` still folds `blocks T-2`, and `tix unlink T-1 --rel blocks T-2` runs
+- **THEN** `T-1` SHALL gain an `unlink` under `blocks` and `T-2` one under `is_blocked_by`, the inverse of the retired pair, and `tix validate` SHALL pass
 
 #### Scenario: Retired link to a target without a folder
 - **WHEN** `blocks` is retired and `T-1` still folds `blocks T-999`, written with `--url` while no `T-999/` exists, and `tix unlink T-1 --rel blocks T-999` runs
@@ -556,101 +556,29 @@ A `--theme` that is no `comment_themes` theme SHALL fail with `unknown-value` an
 - **WHEN** `tix edit T-2 --parent ""` runs and `T-2` has parent `T-1`
 - **THEN** `T-2/ticket.md` SHALL have an empty `parent`, `T-1/relations.md` SHALL no longer list `T-2`, and `tix validate` SHALL pass
 
-### Requirement: State renames and retirements
+### Requirement: Repo-defined fields
 
-`tix config rename-state OLD NEW` SHALL replace `OLD` in the workflow (incl. `initial`, `start`, `ready`) and record `workflow.renamed`; `retire-state S` SHALL remove `S`, its `category` and `labels` entries, record `workflow.retired.S` with `S`'s `category`, and return keys still in `S` as `result.cleanup`. `since`: the first whole UTC second after now and every event. Inactive name: `unknown-value`; used or recorded `NEW`: `usage` (see "Workflow edits refused").
+`tix edit KEY --set <key>=<value>` (repeatable) and `--unset <key>` SHALL change any static key of the repo's `ticket.json`, incl. keys the repo added or renamed, recording one `edit` event. `<value>` SHALL be one YAML flow scalar or flow sequence of scalars, checked against the key's type. A core, derived or unknown key, or a failing value, SHALL be `usage`, writing nothing; so SHALL a field flag whose key the repo schema no longer has, naming `--set`.
 
-#### Scenario: Rename a state
-- **WHEN** `T-1` is `in-review` and `tix config rename-state in-review review` runs
-- **THEN** `config.yaml` SHALL list `review` and record `in-review` under `workflow.renamed`, `T-1/ticket.md` SHALL say `status: review`, `T-1/events.jsonl` SHALL be unchanged, and `tix validate` SHALL pass
+#### Scenario: Key added by the repo
+- **WHEN** the repo's `ticket.json` adds the required string key `team` and `tix edit T-1 --set team=core --json` runs with stdin closed
+- **THEN** `T-1/ticket.md` SHALL carry `team: core` at the schema position of `team`, the last event SHALL be `edit` with `fields: [team]`, and `tix validate` SHALL report no `schema-missing-key` for `T-1`
 
-#### Scenario: Retire a state with history
-- **WHEN** a custom `on-hold` state has `labels.on-hold: "On hold"`, no ticket folds to it, `T-5` once moved `in-progress → on-hold → in-progress`, and `tix config retire-state on-hold` runs
-- **THEN** `config.yaml` SHALL hold no `on-hold` state, `workflow.category` or `labels` entry, `workflow.retired.on-hold` SHALL be `{since, category: in-progress}`, and `tix validate` and `tix validate --base` against the commit before the retirement SHALL pass
+#### Scenario: Derived key through --set
+- **WHEN** `tix edit T-1 --set status=done` runs
+- **THEN** it SHALL fail with `usage` and write nothing
 
-#### Scenario: Rename the initial state of an imported tree
-- **WHEN** `JNG-5` is an imported folder without `create` or `move` that folds from `workflow.initial` `backlog`, and `tix config rename-state backlog open` runs
-- **THEN** it SHALL fail with `usage` naming `JNG-5` and write nothing
+#### Scenario: Field flag for a renamed key
+- **WHEN** the repo's `ticket.json` renamed `fix_versions` to `releases` and `tix edit T-1 --fix-version 2.0` runs
+- **THEN** it SHALL fail with `usage` naming `--set releases=…` and write nothing
 
-#### Scenario: Retire a state still in use
-- **WHEN** `T-2` is `on-hold` and `tix config retire-state on-hold` runs
-- **THEN** it SHALL succeed, record `workflow.retired.on-hold`, and `result.cleanup` SHALL name `T-2`; `tix validate` SHALL report `T-2` until `tix move T-2 backlog` (or any other active state) runs
+### Requirement: Writes use active names
 
-#### Scenario: Rename the start state
-- **WHEN** `tix config rename-state in-progress doing` runs
-- **THEN** `workflow.start` SHALL be `doing` and `tix validate` SHALL pass
+`tix` SHALL write active names only (format "Current files use active names"): a state, type, priority, resolution or relation direction given on the command line that is a `formerly` name SHALL fail with `unknown-value` naming the entry's current name, and a retired one with `unknown-value`, writing nothing. `tix unlink` under a retired direction ("Cleanup after a retirement") SHALL be the only write that names a retired entry.
 
-### Requirement: Workflow edits refused
-
-These SHALL fail with `usage` naming the state and the keys, writing nothing: `retire-state` of `workflow.initial`, `workflow.start` or `workflow.ready`; `rename-state` of `workflow.initial` while an imported folder without `create` or `move` folds from it. Renaming `workflow.initial` otherwise SHALL succeed.
-
-#### Scenario: Retire the initial state
-- **WHEN** `tix config retire-state backlog` runs and `backlog` is `workflow.initial`
-- **THEN** it SHALL fail with `usage` naming `backlog` and write nothing
-
-#### Scenario: Retire the start or ready state
-- **WHEN** `tix config retire-state in-progress` runs (`workflow.start`), and again `tix config retire-state todo` (`workflow.ready`)
-- **THEN** each SHALL fail with `usage` naming the state and its key and write nothing
-
-#### Scenario: Rename the initial state of a local tree
-- **WHEN** no imported folder exists and `tix config rename-state backlog open` runs
-- **THEN** it SHALL succeed, `workflow.initial` SHALL be `open`, and `tix validate` SHALL pass
-
-### Requirement: Resolution renames and retirements
-
-`tix config rename-resolution OLD NEW` SHALL replace `OLD` in `resolutions` and record `resolutions_renamed`; `retire-resolution R` SHALL remove `R`, record `resolutions_retired`, and return the keys still folding to `R` as `result.cleanup`, for repair by "Changing the resolution in place" or "Leaving a state with a retired resolution". `since` SHALL be set as for states. An inactive name SHALL be `unknown-value`.
-
-#### Scenario: Rename a resolution
-- **WHEN** `T-1` was closed `not-planned` with resolution `Wont fix` and `tix config rename-resolution "Wont fix" "Won't do"` runs
-- **THEN** `T-1/ticket.md` SHALL say `resolution: Won't do`, `T-1/events.jsonl` SHALL be unchanged, and `tix validate` SHALL pass
-
-#### Scenario: Retire an unused resolution
-- **WHEN** no ticket folds to resolution `Obsolete`, `T-3` once had it and now folds to `not-planned` with `Won't do`, and `tix config retire-resolution Obsolete` runs
-- **THEN** `resolutions` SHALL no longer list `Obsolete`, `resolutions_retired.Obsolete` SHALL be recorded with its `since`, no `events.jsonl` SHALL change, and `tix validate` SHALL pass
-
-#### Scenario: Retire a resolution still in use
-- **WHEN** `T-2` folds to `done` with resolution `Fixed` and `tix config retire-resolution Fixed` runs
-- **THEN** it SHALL succeed, record `resolutions_retired.Fixed`, and `result.cleanup` SHALL name `T-2`; `tix validate` SHALL report `T-2` until `tix move T-2 done --resolution "Won't do"` runs
-
-### Requirement: Relation renames and retirements
-
-`tix config rename-relation OLD NEW` SHALL rename that direction in its pair and record `relations_renamed`; `retire-relation NAME` SHALL remove the pair and record both directions in `relations_retired`, each with its `inverse`, failing with `usage` naming the keys while any folder folds a link under either direction. Both SHALL re-derive affected folders. An inactive `OLD` or `NAME` SHALL be `unknown-value`; an invalid or used `NEW` SHALL be `usage`.
-
-#### Scenario: Rename a relation direction
-- **WHEN** `T-1` blocks `T-2` and `tix config rename-relation is_blocked_by blocked_by` runs
-- **THEN** `T-2/relations.md` SHALL list `T-1` under `blocked_by`, no `events.jsonl` SHALL change, and `tix validate` SHALL pass
-
-#### Scenario: Retire a relation still linked
-- **WHEN** `T-1` blocks `T-2` and `tix config retire-relation blocks` runs
-- **THEN** it SHALL fail with `usage` naming `T-1` and `T-2` and write nothing
-
-### Requirement: Config edits keep the file's layout
-
-Every `tix config` command SHALL edit only the changed keys of `tickets/config.yaml` in place: every other line SHALL stay byte-identical, comments, blank lines and key order included. A comment attached to a removed key (its own line comment, or comment lines directly above it) SHALL be removed with it.
-
-#### Scenario: Comments kept
-- **WHEN** `config.yaml` holds a comment line above `workflow.states` and a blank line between sections, and `tix config rename-state in-review review` runs
-- **THEN** the comment and the blank line SHALL remain and every line that neither names `in-review` nor belongs to the added `workflow.renamed` entry SHALL be byte-identical
-
-#### Scenario: Comment of a removed key
-- **WHEN** a comment line `# on hold label` stands directly above `labels.on-hold`, another comment stands above `workflow.states`, and `tix config retire-state on-hold` runs
-- **THEN** `# on hold label` SHALL be gone with the label, the other comment SHALL remain, and every line outside the removed and added entries SHALL be byte-identical
-
-### Requirement: Search weights on renames and retirements
-
-`retire-state S`, `retire-relation NAME` and `retire-resolution R` SHALL fail with `usage` listing every `search_weights` condition that names `S`, `NAME` or its inverse, or `R`, and write nothing. `rename-state`, `rename-relation` and `rename-resolution` SHALL rewrite every such condition (a `status` or `resolution` value, a relation direction field) to the new name in the same `config.yaml` edit.
-
-#### Scenario: Retire a state named in search weights
-- **WHEN** no ticket folds to `on-hold`, a `search_weights` rule has `when: {status: on-hold}`, and `tix config retire-state on-hold` runs
-- **THEN** it SHALL fail with `usage` naming that rule's condition and write nothing
-
-#### Scenario: Retire a resolution named in search weights
-- **WHEN** no ticket folds to resolution `Obsolete`, a `search_weights` rule has `when: {resolution: Obsolete}`, and `tix config retire-resolution Obsolete` runs
-- **THEN** it SHALL fail with `usage` naming that rule's condition and write nothing
-
-#### Scenario: Rename updates search weights
-- **WHEN** `search_weights` rules have `when: {status: {in: [in-review, done]}}` and `when: {is_blocked_by: {exists: true}}`, and `tix config rename-state in-review review` and `tix config rename-relation is_blocked_by blocked_by` run
-- **THEN** the conditions SHALL read `status: {in: [review, done]}` and `blocked_by: {exists: true}`, and `tix validate` SHALL pass
+#### Scenario: Former name on the command line
+- **WHEN** state `review` carries `formerly: [in-review]` and `tix move T-1 in-review` runs
+- **THEN** it SHALL fail with `unknown-value` naming `review` and write nothing
 
 ### Requirement: Attachments
 
@@ -730,7 +658,7 @@ Before running `git lfs`, `tix fetch` SHALL check the row: a `location` whose ba
 
 ### Requirement: Reindex
 
-`tix index` SHALL regenerate `tickets/index.md` from the ticket files, conforming to `ticket/index@1`, byte-deterministic, without timestamps, with one `key | title | status | comments` row per ticket. Running it twice on an unchanged tree SHALL leave the file unchanged. Its result SHALL carry `changed`: `true` when it wrote `index.md`, else `false`.
+`tix index` SHALL regenerate `tickets/index.md` from the ticket files, conforming to the repo's `index.json`, byte-deterministic, without timestamps, with one `key | title | status | comments` row per ticket. Running it twice on an unchanged tree SHALL leave the file unchanged. Its result SHALL carry `changed`: `true` when it wrote `index.md`, else `false`.
 
 #### Scenario: Reindex is deterministic
 - **WHEN** `tix index` runs twice with no ticket change in between
@@ -766,7 +694,7 @@ Before running `git lfs`, `tix fetch` SHALL check the row: a `location` whose ba
 
 ### Requirement: Config conflicts in resolve
 
-When both sides changed `tickets/config.yaml` since the merge base and git left it unmerged in the index (merge or rebase), `tix resolve` SHALL fail with `conflict` naming `tickets/config.yaml` and write nothing. After the human resolves and stages it, a re-run SHALL use the staged file. A cleanly merged `config.yaml` SHALL be used as merged; an error in it SHALL be a `conflict` only when the default side's `config.yaml` alone has no such error, else a warning.
+When both sides changed `tickets/config.yaml`, `tickets/.schema/` or `.frontmatter.yaml` since the merge base and git left the file unmerged (merge or rebase), `tix resolve` SHALL fail with `conflict` naming it and write nothing; a re-run SHALL use the staged file. A cleanly merged file SHALL be used as merged; an error in it (e.g. `name-former-claimed` after two different renames of one entry) SHALL be a `conflict` only when the default side's file alone lacks it, else a warning.
 
 #### Scenario: Both sides changed config.yaml
 - **WHEN** develop and the branch changed the same `config.yaml` line differently and `tix resolve` runs during the merge
@@ -775,10 +703,13 @@ When both sides changed `tickets/config.yaml` since the merge base and git left 
 #### Scenario: Cleanly merged config.yaml with an error
 - **WHEN** develop added component `db` and the branch added a `workflow.labels` entry for the non-state `wip` to `config.yaml`, and git merged the file cleanly
 - **THEN** `tix resolve` SHALL fail with `conflict` naming `tickets/config.yaml` and the rule, while the same entry already on develop SHALL be a warning
+#### Scenario: Two renames of one state
+- **WHEN** develop renamed state `in-review` to `review` (`formerly: [in-review]`), the branch renamed it to `checking` (`formerly: [in-review]`) in a distant part of `config.yaml`, and git merged the file cleanly
+- **THEN** `tix resolve` SHALL fail with `conflict`, a `conflicts` entry SHALL carry `rule: name-former-claimed` and `key: tickets/config.yaml`, and no file under `tickets/` SHALL change
 
 ### Requirement: Resolve reports stale branch events
 
-After the union and any renumbering, `tix resolve` SHALL check its scope against the default side and SHALL NOT rewrite event lines for renames. An error the branch caused (on a branch-only event, or absent when the default side is checked alone) SHALL be a `conflicts` entry and fail with `conflict`, except a retired state, resolution or relation direction folded through branch events dated before its `since`: a warning plus a cleanup follow-up. Other diagnostics SHALL be warnings.
+After the union, renumbering and normalisation ("Resolve across renames"), `tix resolve` SHALL check its scope against the default side, never rewriting event lines. An error the branch caused (on a branch-only event, or absent when the default side is checked alone) SHALL be a `conflicts` entry and fail with `conflict`, except a case of "Resolve judgement follow-ups". A former or retired name in a branch event SHALL NOT be an error by itself. Other diagnostics SHALL be warnings.
 
 #### Scenario: Backward branch move is not reported
 - **WHEN** the branch moved `T-3` `done → todo` and develop did not touch `T-3`
@@ -787,30 +718,48 @@ After the union and any renumbering, `tix resolve` SHALL check its scope against
 #### Scenario: Stale move after a close on develop
 - **WHEN** develop moved `T-1` `todo → not-planned` at 10:00 and the branch moved it `todo → in-progress` at 11:00
 - **THEN** `tix resolve` SHALL fail with `conflict` and `conflicts` SHALL name the branch move's id and the folded status `not-planned`
-
-#### Scenario: Branch event before a rename
-- **WHEN** the branch moved `T-1` to `in-review` and develop later renamed state `in-review` to `review` (its `since` after the branch move)
+#### Scenario: Branch event using a renamed state
+- **WHEN** the branch moved `T-1` to `in-review` and develop renamed state `in-review` to `review` (`formerly: [in-review]`), before or after the branch move
 - **THEN** `tix resolve` SHALL succeed, the branch move SHALL be byte-identical, `T-1/ticket.md` SHALL say `status: review`, and `tix validate --base` SHALL pass
-
-#### Scenario: Branch event after a rename
-- **WHEN** develop renamed state `in-review` to `review` and the branch, cut before, moved `T-1` to `in-review` after that rename's `since`
-- **THEN** `tix resolve` SHALL fail with `conflict` naming the branch move and the renamed state
 
 #### Scenario: Same-status branch move is a no-op
 - **WHEN** develop moved `T-1` `todo → in-progress` and the branch moved it `todo → in-progress` with a different id
 - **THEN** `tix resolve` SHALL report no conflict for the branch move
+#### Scenario: Branch move into a retired state
+- **WHEN** the branch moved `T-2` to a custom `on-hold` and develop set `on-hold` `retired: true`, whatever the move's `ts`
+- **THEN** `tix resolve` SHALL succeed, `warnings` SHALL hold `name-retired` for `T-2` without `eventId`, `conflicts` SHALL be empty, and `followUps` SHALL hold `tix move T-2 backlog` (`workflow.initial`)
 
-#### Scenario: Branch move before a retirement
-- **WHEN** the branch moved `T-2` to a custom `on-hold` at 09:00 and develop retired state `on-hold` at 10:00
-- **THEN** `tix resolve` SHALL succeed, `warnings` SHALL hold `name-retired` for `T-2` without `eventId`, and `followUps` SHALL hold `tix move T-2 backlog` (`workflow.initial`), while the same move at 11:00 SHALL fail with `conflict`
-
-#### Scenario: Branch link before a relation retirement
-- **WHEN** the branch ran `tix link T-1 --rel blocks T-2` at 09:00 and develop retired relation `blocks` at 10:00
-- **THEN** `tix resolve` SHALL succeed, `warnings` SHALL hold `name-retired` for `T-1` and `T-2` without `eventId`, and `followUps` SHALL hold `tix unlink T-1 --rel blocks T-2`, while the same link at 11:00 SHALL fail with `conflict`
+#### Scenario: Branch link under a retired relation
+- **WHEN** the branch ran `tix link T-1 --rel blocks T-2` and develop set the pair `blocks` / `is_blocked_by` `retired: true`, whatever the link's `ts`
+- **THEN** `tix resolve` SHALL succeed, `warnings` SHALL hold `name-retired` for `T-1` and `T-2` without `eventId`, and `followUps` SHALL hold `tix unlink T-1 --rel blocks T-2` once
 
 #### Scenario: Default-side damage is a warning
 - **WHEN** develop added to `T-1` a `link` to the missing local key `T-99` without `url`, and the branch moved `T-1` `todo → in-progress`
 - **THEN** `tix resolve` SHALL succeed and `warnings` SHALL hold the `relation-target-missing` diagnostic, while the same link added by the branch SHALL fail with `conflict`
+
+### Requirement: Resolve across renames
+
+After the union by id and before the three-way static merge, `tix resolve` SHALL normalise the merge-base, default-side and branch blobs in scope, branch-only files included, through the `formerly` lists of the merged `tickets/.schema/` and `config.yaml` (keys and static values → current names), then merge static fields, re-derive and check against the merged schemas and config. It SHALL never rewrite an event line.
+
+#### Scenario: Rename on one side, edit on the other
+- **WHEN** develop's `ticket.json` renamed `sev` to `severity` (`formerly: [sev]`) and rewrote every ticket, the merge base has `T-1` `sev: S3`, develop `severity: S3`, and the branch changed `T-1` to `sev: S1`
+- **THEN** `tix resolve` SHALL succeed, `T-1/ticket.md` SHALL carry `severity: S1` and no `sev`, and `tix validate` SHALL pass
+
+#### Scenario: Branch-only ticket normalised
+- **WHEN** develop renamed priority `High` to `P1` (`formerly: [High]`) and the branch created `T-9` with `priority: High`
+- **THEN** after `tix resolve` `T-9/ticket.md` SHALL carry `priority: P1`, every `T-9/events.jsonl` line SHALL be byte-identical, and no `warnings` or `followUps` entry SHALL name `T-9`
+
+### Requirement: Resolve judgement follow-ups
+
+A branch-caused judgement case — a folded retired state, resolution or relation direction, a retired static value, a value failing its changed type, a missing required key — SHALL be a warning plus a `followUps` entry naming the agent's fix (`tix move`, `tix unlink`, `tix edit`), never a `conflict`. A two-sided different change of one field SHALL stay a `conflict`.
+
+#### Scenario: Branch value of a retired type
+- **WHEN** develop set type `Story` `retired: true` and rewrote its tickets, and the branch changed `T-2` to `type: Story`
+- **THEN** `tix resolve` SHALL succeed, `warnings` SHALL hold `name-retired` for `T-2`, and `followUps` SHALL hold a `tix edit T-2 --type` entry
+
+#### Scenario: Required key added on develop
+- **WHEN** develop's `ticket.json` added the required key `team` and set it on every ticket, and the branch created `T-9` without it
+- **THEN** `tix resolve` SHALL succeed, `warnings` SHALL hold `schema-missing-key` for `T-9`, and `followUps` SHALL hold a `tix edit T-9 --set team=` entry
 
 ### Requirement: Resolve event remedies
 
@@ -862,7 +811,7 @@ When folder unions hold two different `create` ids during a merge, `tix resolve`
 
 ### Requirement: Validation entry point
 
-`tix validate` SHALL run the format core's tree check over the tracked-file list (git cached plus untracked-not-ignored under `tickets/`, or every file but `.lock` and `*.tix-tmp` in `--root` mode), exit 1 with `validation-failed` on any error and 0 on warnings only. It SHALL apply the core's `.schema/` copy rule. `--base <ref>` SHALL check `index.md` against the merge base and report key collisions; `--key` SHALL limit the check.
+`tix validate` SHALL run the format core's tree check over the tracked-file list (git cached plus untracked-not-ignored under `tickets/`, or every file but `.lock` and `*.tix-tmp` in `--root` mode) against the repo schemas, listing every non-conforming file in one run, and exit 1 with `validation-failed` on any error, 0 on warnings only. `--base <ref>` SHALL check `index.md` against the merge base and report key collisions; `--key` SHALL limit the check.
 
 #### Scenario: New untracked ticket is checked
 - **WHEN** `tix new` created `T-5` and it is not yet `git add`-ed
@@ -891,14 +840,13 @@ When folder unions hold two different `create` ids during a merge, `tix resolve`
 #### Scenario: Comparison base after merging develop
 - **WHEN** `HEAD` is a merge commit of `origin/develop` into the feature branch, develop moved `T-1` `todo → not-planned`, and `tix validate --base origin/develop` runs
 - **THEN** develop's `move` SHALL count as a base event, so no `move-from-stale` is reported for it, while a feature move of `T-1` from `todo` after it SHALL be reported
+#### Scenario: Repo schema change lists every offender
+- **WHEN** a PR's `tickets/.schema/ticket.json` adds a required key `team` and none of `T-1`, `T-2`, `T-3` carries it
+- **THEN** `tix validate` SHALL fail with `validation-failed` and one `schema-missing-key` diagnostic for each of the three `ticket.md` files, in one run
 
-#### Scenario: Loosened schema
-- **WHEN** a PR edits `tickets/.schema/ticket@1.json` so that it differs from the bundled `ticket@1.json`
-- **THEN** `tix validate` SHALL fail with a schema-copy diagnostic naming the file
-
-#### Scenario: Stale schema copy
-- **WHEN** `.frontmatter.yaml` lists only `ticket@2.json` and `tickets/.schema/ticket@1.json` remains
-- **THEN** `tix validate` SHALL fail with a diagnostic naming `ticket@1.json`
+#### Scenario: Repo schema failing the meta-schema
+- **WHEN** `tickets/.schema/ticket.json` sets `additionalProperties: true`
+- **THEN** `tix validate` SHALL fail with a `meta-schema` diagnostic naming `tickets/.schema/ticket.json`
 
 ### Requirement: Derived-file repair
 
@@ -919,6 +867,30 @@ When folder unions hold two different `create` ids during a merge, `tix resolve`
 #### Scenario: Producer input contract
 - **WHEN** a producer writes only `events.jsonl`, the static `ticket.md` frontmatter keys with the description, and comment and attachment entries, then runs `tix validate --root <dir> --fix-derived`
 - **THEN** every derived key, the `ticket.md` heading, facts and `Parent:` lines, `relations.md` and the `comments.md` / `attachments.md` frontmatter SHALL be written and the tree SHALL validate
+
+### Requirement: Applying former names
+
+`tix validate --fix` SHALL do what `--fix-derived` does and, under the lock through the single write path, rename in every current file a frontmatter key listed in a repo schema property's `formerly` to that property's name, at its schema position, and a static value naming a `config.yaml` entry by a `formerly` name to the entry's name, all in one run; then re-derive and check. `paths` in the result, or in `error.details` when the check fails, SHALL list every file written.
+
+#### Scenario: Renamed key applied
+- **WHEN** the repo's `ticket.json` renamed `fix_versions` to `releases` (`formerly: [fix_versions]`), `T-1` and `T-2` carry `fix_versions: ["1.0"]`, and `tix validate --fix --json` runs
+- **THEN** both `ticket.md` files SHALL carry `releases: ["1.0"]` at the `releases` position and no `fix_versions`, every `events.jsonl` SHALL be byte-identical, `result.paths` SHALL list both files, and `tix validate` SHALL pass
+
+#### Scenario: Renamed value applied
+- **WHEN** priority `P1` carries `formerly: [High]` and `T-3/ticket.md` says `priority: High`, and `tix validate --fix` runs
+- **THEN** `T-3/ticket.md` SHALL say `priority: P1` and `tix validate` SHALL pass
+
+### Requirement: Fix boundaries
+
+`tix validate --fix` SHALL never rewrite an `events.jsonl` line, `config.yaml`, a file under `tickets/.schema/` or `.frontmatter.yaml`. Every other diagnostic (a retired value, a value failing a changed type, a missing required key) SHALL stay reported, for `tix edit`, `tix move` or `tix unlink`. A re-run on a fixed tree SHALL write nothing.
+
+#### Scenario: Retired value left to the agent
+- **WHEN** type `Story` is `retired: true`, `T-4` carries `type: Story`, and `tix validate --fix --json` runs
+- **THEN** it SHALL fail with `validation-failed` holding `name-retired` for `T-4`, `T-4/ticket.md` SHALL be unchanged, and after `tix edit T-4 --type Task` `tix validate` SHALL pass
+
+#### Scenario: Gated files never written
+- **WHEN** state `todo` carries `formerly: [open]`, `workflow.ready` in `config.yaml` still names `open`, and `tix validate --fix` runs
+- **THEN** it SHALL fail with a `name-former` diagnostic for `tickets/config.yaml` naming `todo`, and `config.yaml` SHALL be byte-identical
 
 ### Requirement: Safe subprocess and file handling
 
@@ -958,7 +930,7 @@ A `git` or `git lfs` call made while `tix` holds the write lock SHALL be killed,
 
 ### Requirement: Performance budgets
 
-`tix show` SHALL finish in under 1 s at p95 of 20 runs on its largest-ticket fixture regardless of tree size, `tix list` in under 3 s at p95 (the slowest of 10 runs), and a full-tree `tix validate` and a `tix config rename-state` each in under 60 s in one run, all on a synthetic 6,324-ticket tree following the JNG distribution (design D17).
+`tix show` SHALL finish in under 1 s at p95 of 20 runs on its largest-ticket fixture regardless of tree size, `tix list` in under 3 s at p95 (the slowest of 10 runs), and a full-tree `tix validate` and a full-tree `tix validate --fix` each in under 60 s in one run, all on a synthetic 6,324-ticket tree following the JNG distribution (design D17).
 
 #### Scenario: Largest ticket shown in time
 - **WHEN** `tix show T-1 --json --root <fixture>` runs 20 times and `T-1` has a 64 KB description, 600 events, 500 relations, 20 comments totalling 32 KB and 30 attachment rows
@@ -975,9 +947,8 @@ A `git` or `git lfs` call made while `tix` holds the write lock SHALL be killed,
 #### Scenario: Validate over the full tree
 - **WHEN** `tix validate` runs once on the 6,324-ticket tree
 - **THEN** it SHALL finish in under 60 s and report no error
-
-#### Scenario: Config rename over the full tree
-- **WHEN** `tix config rename-state done closed --root <tree>` runs once on the 6,324-ticket tree
+#### Scenario: Fix over the full tree
+- **WHEN** state `done` is renamed `closed` (`formerly: [done]`) in `config.yaml` and `tix validate --fix --root <tree>` runs once on the 6,324-ticket tree
 - **THEN** it SHALL finish in under 60 s and `tix validate` SHALL then report no error
 
 #### Scenario: JNG-shaped tickets

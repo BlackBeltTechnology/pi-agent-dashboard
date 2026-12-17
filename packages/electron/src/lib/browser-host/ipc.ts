@@ -60,6 +60,31 @@ interface HostWindow extends Emitter {
   webContents: Emitter & { send(channel: string, ...args: unknown[]): void; isDestroyed?(): boolean };
 }
 
+/**
+ * The embedded (Electron `WebContentsView`) browser, offered as one more "profile"
+ * of this host. A link to it speaks the same extension wire as a Chrome link but
+ * is served in-process, so no Chrome, loopback shim or token is involved.
+ * See change: add-electron-local-agent-browser.
+ */
+export interface EmbeddedLink {
+  /** Handshake (initial tab + `extension.initialized`); call after the `open` event. */
+  start(): void;
+  /** One server -> extension wire string. */
+  handleMessage(data: string): void;
+  dispose(): void;
+  /** Operator window controls. */
+  control?(action: "popOut" | "dock"): { ok: boolean; reason?: string; poppedOut?: boolean };
+  /** Native placement of a tab over the main window pane (`rect` in CSS px) or back (`null`). */
+  place?(tabId: number, rect: { x: number; y: number; width: number; height: number } | null): boolean;
+}
+export interface EmbeddedPort {
+  /** Reported as a profile row; must satisfy `PROFILE_RE`. */
+  profileDirectory: string;
+  label: string;
+  /** `send` delivers one extension -> server wire string. */
+  create(send: (data: string) => void): EmbeddedLink;
+}
+
 export interface BrowserHostDeps {
   ipcMain: IpcMainPort;
   /** Sender-frame trust (`isTrustedSenderUrl` bound to the loading page + local port). */
@@ -79,6 +104,8 @@ export interface BrowserHostDeps {
   log: (line: string) => void;
   now?: () => number;
   shim?: Shim;
+  /** Optional embedded browser, listed as an extra profile. */
+  embedded?: EmbeddedPort;
 }
 
 export interface BrowserHost {
@@ -119,7 +146,14 @@ function parseConnect(payload: unknown): ConnectRequest | null {
 export function createBrowserHost(deps: BrowserHostDeps): BrowserHost {
   const { ipcMain, log } = deps;
   const target = createTarget({ fetchImpl: deps.fetchImpl });
-  const identity = createHostIdentity({ dir: deps.dir, crypto: deps.crypto, fs: deps.fs, label: deps.hostLabel, platform: deps.platform, chrome: deps.chrome, target, log, now: deps.now });
+  const embedded = deps.embedded;
+  const chromePort: ChromePort = embedded
+    ? {
+        canOpen: () => deps.chrome.canOpen(),
+        listProfiles: async () => [{ profileDirectory: embedded.profileDirectory, label: embedded.label, installed: true }, ...(await deps.chrome.listProfiles().catch(() => []))],
+      }
+    : deps.chrome;
+  const identity = createHostIdentity({ dir: deps.dir, crypto: deps.crypto, fs: deps.fs, label: deps.hostLabel, platform: deps.platform, chrome: chromePort, target, log, now: deps.now });
   const consents = createConsentStore({ dir: deps.dir, fs: deps.fs, log, now: deps.now });
   const tokens = createTokenStore({ dir: deps.dir, crypto: deps.crypto, fs: deps.fs, log, now: deps.now });
   const shim = deps.shim ?? createShim({ log });
@@ -127,6 +161,7 @@ export function createBrowserHost(deps: BrowserHostDeps): BrowserHost {
   let win: HostWindow | null = null;
   let detachWindow: (() => void) | null = null;
   const requests = new Map<string, Request>();
+  const embeddedLinks = new Map<string, EmbeddedLink>();
   const now = deps.now ?? Date.now;
   const deniedUntil = new Map<string, number>();
 
@@ -166,7 +201,12 @@ export function createBrowserHost(deps: BrowserHostDeps): BrowserHost {
     for (const [id, r] of requests) if (r.linkId === linkId) requests.delete(id);
   };
   const endLink = (linkId: string, code?: number): void => {
-    if (code === undefined) shim.unregister(linkId);
+    const emb = embeddedLinks.get(linkId);
+    if (emb) {
+      embeddedLinks.delete(linkId);
+      emb.dispose();
+      // A host-initiated close is silent, like the shim's; a server-initiated one needs no event either.
+    } else if (code === undefined) shim.unregister(linkId);
     else shim.close(linkId, code);
     forgetLink(linkId);
   };
@@ -179,6 +219,7 @@ export function createBrowserHost(deps: BrowserHostDeps): BrowserHost {
   };
   const cancelAll = (): void => {
     for (const id of [...requests.keys()]) cancelRequest(id);
+    for (const id of [...embeddedLinks.keys()]) endLink(id, 1001);
     shim.closeAll();
   };
 
@@ -204,7 +245,8 @@ export function createBrowserHost(deps: BrowserHostDeps): BrowserHost {
       requests.delete(req.requestId);
     };
     try {
-      if (!deps.chrome.canOpen()) return fail("no-chrome");
+      const isEmbedded = !!embedded && req.profileDirectory === embedded.profileDirectory;
+      if (!isEmbedded && !deps.chrome.canOpen()) return fail("no-chrome");
 
       let serverKey: ServerKey;
       try {
@@ -218,7 +260,7 @@ export function createBrowserHost(deps: BrowserHostDeps): BrowserHost {
       }
       if (ctl.signal.aborted) return;
 
-      const rows = await deps.chrome.listProfiles().catch(() => []);
+      const rows = await chromePort.listProfiles().catch(() => []);
       const row = rows.find((p) => p.profileDirectory === req.profileDirectory);
       // Chrome silently creates a profile for an unknown directory: only launch ones this machine has.
       if (!row) return fail("not-installed");
@@ -232,6 +274,19 @@ export function createBrowserHost(deps: BrowserHostDeps): BrowserHost {
         deniedUntil.set(denyKey, now() + DENY_COOLDOWN_MS);
         if (deniedUntil.size > 64) for (const [k, t] of deniedUntil) if (t <= now()) deniedUntil.delete(k);
         return fail("denied");
+      }
+
+      if (isEmbedded && embedded) {
+        const link = embedded.create((data) => {
+          tee.observe(req.linkId, data);
+          push(CH.extEvent, { kind: "data", linkId: req.linkId, data });
+        });
+        embeddedLinks.set(req.linkId, link);
+        r.settled = true;
+        answer(req.requestId, ctl, true);
+        push(CH.extEvent, { kind: "open", linkId: req.linkId });
+        link.start();
+        return;
       }
 
       let port: number;
@@ -322,6 +377,33 @@ export function createBrowserHost(deps: BrowserHostDeps): BrowserHost {
     if (target.origin() !== before) cancelAll(); // links belong to the previous server
   });
   handle(CH.connect, (payload) => startConnect(payload));
+  handle(CH.embeddedPlace, (req) => {
+    const r = obj(req);
+    const tabId = r?.tabId;
+    if (typeof tabId !== "number" || !Number.isInteger(tabId) || tabId < 0) return { ok: false, reason: "invalid" };
+    let rect: { x: number; y: number; width: number; height: number } | null = null;
+    if (r?.rect !== null) {
+      const q = obj(r?.rect);
+      const n = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= 20000 ? Math.round(v) : null);
+      const x = n(q?.x), y = n(q?.y), width = n(q?.width), height = n(q?.height);
+      if (x === null || y === null || width === null || height === null || width < 1 || height < 1) return { ok: false, reason: "invalid" };
+      rect = { x, y, width, height };
+    }
+    const link = [...embeddedLinks.values()].at(-1);
+    if (!link?.place) return { ok: false, reason: "no-embedded-link" };
+    return link.place(tabId, rect) ? { ok: true } : { ok: false, reason: "failed" };
+  });
+  handle(CH.embedded, (action) => {
+    if (action !== "popOut" && action !== "dock") return { ok: false, reason: "invalid" };
+    const link = [...embeddedLinks.values()].at(-1);
+    if (!link?.control) return { ok: false, reason: "no-embedded-link" };
+    try {
+      return link.control(action);
+    } catch (e) {
+      log(`[browser-host] embedded ${action} failed: ${(e as Error).message}`);
+      return { ok: false, reason: "failed" };
+    }
+  });
   handle(CH.cancelConnect, (requestId) => {
     if (typeof requestId === "string") cancelRequest(requestId);
   });
@@ -335,14 +417,17 @@ export function createBrowserHost(deps: BrowserHostDeps): BrowserHost {
   });
 
   listen(CH.extSend, (linkId, data) => {
-    if (typeof linkId === "string" && typeof data === "string" && data.length <= MAX_FRAME) shim.send(linkId, data);
+    if (typeof linkId !== "string" || typeof data !== "string" || data.length > MAX_FRAME) return;
+    const emb = embeddedLinks.get(linkId);
+    if (emb) emb.handleMessage(data);
+    else shim.send(linkId, data);
   });
   listen(CH.extClose, (linkId, code) => {
     if (typeof linkId === "string" && typeof code === "number") endLink(linkId, code);
   });
   listen(CH.tee, (linkId, instanceId, tabId, on) => {
     if (typeof linkId !== "string" || !str(instanceId, 128) || typeof tabId !== "number" || !Number.isInteger(tabId) || typeof on !== "boolean") return;
-    if (on && !shim.has(linkId)) return;
+    if (on && !shim.has(linkId) && !embeddedLinks.has(linkId)) return;
     tee.set(linkId, instanceId, tabId, on);
   });
 
@@ -358,7 +443,7 @@ export function createBrowserHost(deps: BrowserHostDeps): BrowserHost {
       detachWindow?.();
       detachWindow = null;
       win = null;
-      for (const c of [CH.identity, CH.sign, CH.setTarget, CH.connect, CH.cancelConnect, CH.setToken, CH.listConsents, CH.revokeConsent]) ipcMain.removeHandler(c);
+      for (const c of [CH.identity, CH.sign, CH.setTarget, CH.connect, CH.cancelConnect, CH.setToken, CH.listConsents, CH.revokeConsent, CH.embedded, CH.embeddedPlace]) ipcMain.removeHandler(c);
       for (const [c, l] of listenerRefs) ipcMain.removeListener(c, l);
       listenerRefs.clear();
     },
