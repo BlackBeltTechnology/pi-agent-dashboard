@@ -248,8 +248,8 @@ function StepsPane({ f, n, base, reducedMotion }: { f: Frame; n: number; base: s
   );
 }
 const pane = (m: M, i: number, f: Frame, side: "current" | "proposed") =>
-  isolated(m, f) ? <PaneFrame spec={`${m.id}/${i + 1}/${side}`} phone={!!f.phone} width={f.width} lazy={!f.phone} scripted={drives(f, side)} steps={f.script?.map((s) => s.say)} sig={scriptSig(f.script)} />
-    : <RefBase.Provider value={`${m.id}/${i + 1}/${side}`}><Part refText={`${m.id}/${i + 1}/${side}`} label="Pane"><div className="mk-canvas">{paneContent(f, side === "current" ? f.current : f.proposed)}</div></Part></RefBase.Provider>;
+  isolated(m, f) ? <PaneFrame spec={`${m.id}/${i + 1}/${side}`} phone={!!f.phone} width={f.width} lazy={!f.phone} scripted={drives(f, side)} steps={f.script?.map((s) => s.say)} sig={scriptSig(f.script, fixturesOf(m, f))} />
+    : <RefBase.Provider value={`${m.id}/${i + 1}/${side}`}><Part refText={`${m.id}/${i + 1}/${side}`} label="Pane"><div className="mk-canvas"><PaneContent f={f} node={side === "current" ? f.current : f.proposed} /></div></Part></RefBase.Provider>;
 
 /** One frame: header, `why`, then Current | Proposed panes, its script, or its steps. */
 function FrameView({ m, f, i, reducedMotion }: { m: M; f: Frame; i: number; reducedMotion: boolean }): ReactElement {
@@ -323,6 +323,8 @@ if (PANE) applyRings(storedRings());
  * The pane runtime of this document (started once, design D7) and its host: the runtime calls `ready` / `remount`
  * through `__mkPaneHost`, which every `PaneOnly` render points at itself, so a remounted `PaneOnly` keeps driving it.
  */
+/** `paneContent` as a component: a throwing `surroundings` callback runs under the enclosing `Part` boundary. */
+const PaneContent = ({ f, node }: { f: Frame; node: ReactNode }): ReactNode => paneContent(f, node);
 type PaneWin = Window & { __mkRuntime?: { ready: boolean }; __mkPaneHost?: { ready: () => void; remount: () => Promise<void> } };
 const paneWin = window as PaneWin;
 function PaneOnly({ spec }: { spec: string }): ReactElement {
@@ -399,7 +401,11 @@ function PaneOnly({ spec }: { spec: string }): ReactElement {
       step: step ? Number(step.slice(5)) : undefined,
       ready: () => { rt.ready = true; paneWin.__mkPaneHost?.ready(); },
       remount: () => paneWin.__mkPaneHost?.remount() ?? Promise.resolve(),
-    }));
+    })).catch((e) => {
+      // A start that failed before ready (e.g. a bad `clockAt`) is not an installed runtime: a remount retries.
+      if (!rt.ready && paneWin.__mkRuntime === rt) delete paneWin.__mkRuntime;
+      console.error("[mock-site] pane %s failed to start:", spec, e);
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   if (m && frameworkProblem(m.framework)) return <div className="mk-error">{frameworkProblem(m.framework)}</div>;
@@ -409,7 +415,7 @@ function PaneOnly({ spec }: { spec: string }): ReactElement {
   // runtime host (this component) stays mounted when the content throws.
   return (
     <RefBase.Provider value={spec.replace(/\/step-\d+$/, "")}>
-      <Part refText={spec} label="Pane"><div className="mk-canvas" key={gen}>{paneContent(f, node)}</div></Part>
+      <Part refText={spec} label="Pane"><div className="mk-canvas" key={gen}><PaneContent f={f} node={node} /></div></Part>
     </RefBase.Provider>
   );
 }
@@ -433,7 +439,7 @@ function loadThumbIndex(m: M): Promise<ThumbIndex> {
     p = fetch(`${BASE}__mock/thumbs?mock=${encodeURIComponent(m.id)}&widths=${widths}`)
       .then((r) => { if (!r.ok) throw new Error(`thumbs ${r.status}`); return r.json(); })
       .then((d: { thumbs?: ThumbIndex }) => Object.fromEntries(Object.entries(d.thumbs ?? {}).map(([spec, byTheme]) => [spec, Object.fromEntries(Object.entries(byTheme).map(([t, x]) => [t, { ...x, url: `${BASE}${x.url}` }]))])))
-      .catch(() => { thumbIndexes.delete(m.id); return {}; });
+      .catch(() => { if (thumbIndexes.get(m.id) === p) thumbIndexes.delete(m.id); return {}; });
     thumbIndexes.set(m.id, p);
   }
   return p;
@@ -582,9 +588,14 @@ function PaneFrame({ spec, phone = false, width, lazy = false, scripted: isScrip
     pageHeldRegistry().release(holdId);
     send({ mkHidden: false });
   });
-  // A hot update that changed the script: unload (Play overlay, new step bar).
+  // A hot update that changed the script or fixtures: unload a started scripted pane (Play overlay, new step bar);
+  // an unscripted pane loads a fresh document (its runtime installed the old fixtures).
   const sigSeen = useRef(sig);
-  useEffect(() => { if (sigSeen.current === sig) return; sigSeen.current = sig; if (on) unload(); }, [sig]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (sigSeen.current === sig) return;
+    sigSeen.current = sig;
+    if (!isScripted) { setLoaded(false); setEpoch((x) => x + 1); } else if (on) unload();
+  }, [sig]); // eslint-disable-line react-hooks/exhaustive-deps
   const N = steps.length;
   /** After a failure the gate drops every input: load a fresh document, then seek (j > 1) or play from step 1. */
   const restart = (j: number) => {
@@ -734,7 +745,7 @@ function LocateView({ m }: { m: M }): ReactElement {
       <div className="mk-pair mk-locate-fit" ref={fitRef}>
         <div className="mk-pane" id={refId(side)}>
           <RefLink to={side} className="mk-lab mk-ok">{phone ? "Locate (phone)" : "Locate"}</RefLink>
-          <PaneFrame key={k} spec={side} phone={phone} width={w} lazy scripted scale={scale} steps={(phone ? m.locate!.phone! : m.locate!).script.map((s) => s.say)} sig={scriptSig((phone ? m.locate!.phone! : m.locate!).script)} />
+          <PaneFrame key={k} spec={side} phone={phone} width={w} lazy scripted scale={scale} steps={(phone ? m.locate!.phone! : m.locate!).script.map((s) => s.say)} sig={scriptSig((phone ? m.locate!.phone! : m.locate!).script, (phone ? m.locate!.phone! : m.locate!).fixtures ?? m.fixtures)} />
         </div>
       </div>
     </article>
@@ -881,7 +892,8 @@ function Shell(): ReactElement {
   }, []);
 
   const decOf = (m: M): Decision | undefined => state.decisions[m.id];
-  const statusOf = (m: M): Status => decOf(m)?.status ?? "open";
+  // `all` holds only open mocks (the snapshot is the authority); a stale decisions reply never hides a reopened one.
+  const statusOf = (_m: M): Status => "open";
 
   const listed = all.filter((m) => showClosed || statusOf(m) === "open");
   const [hid] = hash.split("/");
@@ -956,7 +968,8 @@ function Shell(): ReactElement {
     for (const { m } of wanted) {
       if (!thumbSpecs(m).length || requested.current.get(m.id) === thumbGen) continue;
       requested.current.set(m.id, thumbGen);
-      void loadThumbIndex(m).then((ix) => setThumbs((t) => ({ ...t, [m.id]: ix })));
+      const gen = thumbGen;
+      void loadThumbIndex(m).then((ix) => { if (requested.current.get(m.id) === gen) setThumbs((t) => ({ ...t, [m.id]: ix })); });
     }
   });
   const painted = useRef(new Set<string>());

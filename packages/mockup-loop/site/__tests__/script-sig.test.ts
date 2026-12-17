@@ -28,4 +28,12 @@ describe("scriptSig", () => {
     expect(scriptSig([{ act: "wait", say: "x" }])).toBe(scriptSig([{ say: "x", act: "wait" }]));
     expect(scriptSig(undefined)).toBe("");
   });
+
+  it("a fixtures change (source text) changes the signature; same fixtures, same signature", () => {
+    const fa = () => ({ routes: { "GET /a": 1 } }) as never;
+    const fb = () => ({ routes: { "GET /a": 2 } }) as never;
+    expect(scriptSig(base(), fa)).not.toBe(scriptSig(base(), fb));
+    expect(scriptSig(base(), fa)).toBe(scriptSig(base(), fa));
+    expect(scriptSig(base(), fa)).not.toBe(scriptSig(base()));
+  });
 });

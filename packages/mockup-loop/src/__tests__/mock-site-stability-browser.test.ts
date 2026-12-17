@@ -285,6 +285,15 @@ describe("a failing mock part never blanks the page", () => {
     // The load record fails too, so `mock-decide accept` refuses the mock.
     expect(JSON.parse(fs.readFileSync(loadRecordPath(root, A), "utf8")).pass).toBe(false);
   });
+
+  it("X5b mock-check <pane ref>: a scripted pane whose content throws, but whose script never needs it, exits non-zero", async (ctx) => {
+    if (!browser) return ctx.skip();
+    const root = fixture({ [`mockups/${A}`]: src("TITLE_A", [SCRIPT(1, "h(Boom)")], BOOM("Boom", "SCRIPTED_BOOM")) });
+    const url = await serve(root);
+    const r = await headlessMain("check", [`${A}/1/proposed`, "--url", url, "--loops", "1"], root);
+    expect(r.code).not.toBe(0);
+    expect(r.out).toContain("SCRIPTED_BOOM");
+  });
 });
 
 // ── group 4: the pane runtime starts once per document ──────────────────────────────────────────────────────────────
@@ -658,8 +667,8 @@ describe("a reload keeps the reviewer's place", () => {
 });
 
 // ── group 8: lazy panes mount one at a time ─────────────────────────────────────────────────────────────────────────
-/** Records every pane iframe the shell inserts: `[spec, ms]` on `window.mkInserted` (top document only). */
-const RECORD_INSERTS = `if (window === window.top) { window.mkInserted = []; new MutationObserver((recs) => { for (const r of recs) for (const n of r.addedNodes) { const f = n.matches?.("iframe[data-pane]") ? [n] : [...(n.querySelectorAll?.("iframe[data-pane]") ?? [])]; for (const x of f) window.mkInserted.push([x.dataset.pane, performance.now()]); } }).observe(document, { childList: true, subtree: true }); }`;
+/** Records every pane iframe the shell inserts: `[spec, ms, its pane's distance from the viewport centre, the nearest still-unmounted lazy pane's distance]` at insert on `window.mkInserted` (top document only). */
+const RECORD_INSERTS = `if (window === window.top) { window.mkInserted = []; const d = (x) => { const b = x.closest(".mk-pane")?.getBoundingClientRect(); return b ? Math.abs(b.top + b.height / 2 - innerHeight / 2) : -1; }; new MutationObserver((recs) => { for (const r of recs) for (const n of r.addedNodes) { const f = n.matches?.("iframe[data-pane]") ? [n] : [...(n.querySelectorAll?.("iframe[data-pane]") ?? [])]; for (const x of f) window.mkInserted.push([x.dataset.pane, performance.now(), d(x), Math.min(Infinity, ...[...document.querySelectorAll(".mk-pane")].filter((p) => p.querySelector(".mk-iso-ph") && !p.querySelector("iframe[data-pane]")).map(d))]); } }).observe(document, { childList: true, subtree: true }); }`;
 
 describe("lazy panes mount one at a time", () => {
   it("F21 a deep link into a lazy pane far below mounts that pane before the other queued ones and highlights the ring", async (ctx) => {
@@ -685,11 +694,10 @@ describe("lazy panes mount one at a time", () => {
     expect(await page.evaluate(() => (window as any).mkInserted.length)).toBe(0);
     await centre(page, article(4));
     await until(async () => expect(await page.evaluate(() => (window as any).mkInserted.length)).toBe(6), 15_000);
-    const ins: [string, number][] = await page.evaluate(() => (window as any).mkInserted);
+    const ins: [string, number, number, number][] = await page.evaluate(() => (window as any).mkInserted);
     for (let i = 1; i < ins.length; i++) expect(ins[i][1], `${ins[i][0]} after ${ins[i - 1][0]}`).toBeGreaterThan(ins[i - 1][1]);
-    const dist = async (spec: string) => page.evaluate((s: string) => { const b = document.querySelector(`iframe[data-pane="${s}"]`)!.closest(".mk-pane")!.getBoundingClientRect(); return Math.abs(b.top + b.height / 2 - innerHeight / 2); }, spec);
-    const ds = await Promise.all(ins.map(([s]) => dist(s)));
-    expect(ds).toEqual([...ds].sort((x, y) => x - y));
+    // Each choice was nearest when it was made: compared at its own insert, never after later mounts moved the panes.
+    for (const [spec, , d, rest] of ins) { expect(d, spec).toBeGreaterThanOrEqual(0); expect(d, spec).toBeLessThanOrEqual(rest + 1); }
   });
 });
 

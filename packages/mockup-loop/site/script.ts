@@ -132,6 +132,7 @@ function showSpot(doc: Document, target: Element, say: string): void {
     spot.dataset.mkFollow = "on";
     raf = win.requestAnimationFrame(tick);
   };
+  doc.body.append(spot); // before the first place(): the label clamp needs the rendered label width
   place();
   spot.dataset.mkFollow = "on";
   raf = win.requestAnimationFrame(tick);
@@ -152,7 +153,6 @@ function showSpot(doc: Document, target: Element, say: string): void {
     for (const ev of evs) doc.removeEventListener(ev, wake, true);
     win.removeEventListener("resize", wake);
   };
-  doc.body.append(spot);
 }
 
 export interface Overlay { readonly x: number; readonly y: number; move(x: number, y: number, instant: boolean): Promise<void>; press(on: boolean): void; caption(text: string): void; error(text: string): void; clear(): void }

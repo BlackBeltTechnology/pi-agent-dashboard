@@ -173,6 +173,8 @@ async function measureStage(doc: Document, script: ScriptStep[], vis?: Visibilit
 export async function startPane(o: PaneRuntimeOptions): Promise<void> {
   const params = new URLSearchParams(location.search);
   const win = window as Window & typeof globalThis & { __mkHealth?: Health & { error?: string }; __mkThumb?: { h: number } };
+  // Validated before any side effect: a bad `clockAt` throws here, and the shell may retry this document's start.
+  const start = o.script || o.clockAt ? clockStart(o.clockAt, performance.timeOrigin) : null;
   let fx: { reset(): void } | null = null;
   try {
     if (o.fixtures) fx = await installFixtures(o.fixtures, (m) => post({ mkMissing: o.spec, method: m.method, path: m.path }));
@@ -181,7 +183,7 @@ export async function startPane(o: PaneRuntimeOptions): Promise<void> {
     win.__mkHealth = { completed: 0, failed: 0, errors: [error], error };
     post({ mkHealth: o.spec, completed: 0, failed: 0, error });
   }
-  const clock = o.script || o.clockAt ? createClock(clockStart(o.clockAt, performance.timeOrigin)) : null;
+  const clock = start === null ? null : createClock(start);
   if (clock) installClock(win, clock);
   o.ready();
   if (!o.script?.length || !o.driven) return;
