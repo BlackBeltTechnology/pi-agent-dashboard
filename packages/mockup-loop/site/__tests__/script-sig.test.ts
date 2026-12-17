@@ -36,4 +36,13 @@ describe("scriptSig", () => {
     expect(scriptSig(base(), fa)).toBe(scriptSig(base(), fa));
     expect(scriptSig(base(), fa)).not.toBe(scriptSig(base()));
   });
+
+  it("a factory-local constant read by a returned handler, and a RegExp, count", () => {
+    const f1 = () => { const value = 1; return { http: { "GET /a": () => value } } as never; };
+    const f2 = () => { const value = 2; return { http: { "GET /a": () => value } } as never; };
+    expect(scriptSig(undefined, f1)).not.toBe(scriptSig(undefined, f2));
+    const r1 = () => ({ passthrough: [/a/] }) as never;
+    const r2 = () => ({ passthrough: [/b/] }) as never;
+    expect(scriptSig(undefined, r1)).not.toBe(scriptSig(undefined, r2));
+  });
 });
