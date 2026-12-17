@@ -14,11 +14,18 @@ import { byTestId, sendPrompt, spawnFreshGitSession } from "./helpers/index.js";
 //   canvas-declare-server    — canvas({server,5173}) → canvas_server_chip
 //   canvas-declare-url       — canvas({url, youtu.be/…}) → canvas_intent url
 //
-// Client testids (packages/client/src/components/CanvasDriver.tsx,
-// CanvasServerChip.tsx): canvas-chip-tray · canvas-file-chip ·
-// canvas-server-chip. Split surface testids: split-editor-pane ·
-// split-chat-pane (SplitWorkspace.tsx).
+// Client testids (packages/client/src/components/CanvasDriver.tsx): canvas-chip-tray ·
+// canvas-file-chip. The declared server is the composer dock's Preview lane
+// (PreviewLane.tsx): composer-dock-lane-preview · composer-dock-preview-open ·
+// composer-dock-preview-status (see change: move-canvas-server-chip-to-dock-lane).
+// Split surface testids: split-editor-pane · split-chat-pane (SplitWorkspace.tsx).
 // ─────────────────────────────────────────────────────────────────────────
+
+type Page = import("@playwright/test").Page;
+/** The expanded dock's Preview lane (a fresh session's dock is expanded). */
+const previewLane = (page: Page) => page.getByTestId("composer-dock-lane-preview");
+const previewOpen = (page: Page) => previewLane(page).getByTestId("composer-dock-preview-open");
+const previewStatus = (page: Page) => previewLane(page).getByTestId("composer-dock-preview-status");
 
 test.describe("auto-canvas — desktop side-by-side (S23)", () => {
   test("a written deliverable opens the canvas side-by-side, chat stays usable", async ({ page }) => {
@@ -69,8 +76,8 @@ test.describe("auto-canvas — eager-open immediate (S26)", () => {
   });
 });
 
-test.describe("auto-canvas — server confirm chip, no pre-tap fetch (S29)", () => {
-  test("a {kind:server} declare surfaces a chip without probing before tap", async ({ page }) => {
+test.describe("auto-canvas — Preview lane, no pre-tap fetch (S29)", () => {
+  test("a {kind:server} declare adds the Preview lane without probing before Open", async ({ page }) => {
     await page.setViewportSize({ width: 1200, height: 800 });
 
     // Fail the run if the client probes the live-server start endpoint BEFORE
@@ -93,55 +100,53 @@ test.describe("auto-canvas — server confirm chip, no pre-tap fetch (S29)", () 
 
     await sendPrompt(page, "[[faux:canvas-declare-server]] go");
 
-    const chip = page.getByTestId("canvas-server-chip");
-    await expect(chip).toBeVisible({ timeout: 30_000 });
-    await expect(chip).toContainText(":5173");
-    expect(preTapProbe, "no live-server probe may fire before the chip tap").toBe(false);
+    await expect(previewLane(page)).toBeVisible({ timeout: 30_000 });
+    await expect(previewLane(page)).toContainText("127.0.0.1:5173");
+    expect(preTapProbe, "no live-server probe may fire before Open").toBe(false);
 
-    // Tapping routes through the LiveServerViewer loopback-probe path.
+    // Open routes through the LiveServerViewer loopback-probe path.
     tapped = true;
-    await chip.click();
+    await previewOpen(page).click();
     await expect(byTestId(page, "sendButton")).toBeVisible(); // sanity: app alive
   });
 });
 
-test.describe("auto-canvas — chip expires at turn boundary (S32)", () => {
-  test("the chip becomes non-actionable after the turn ends", async ({ page }) => {
+test.describe("auto-canvas — Preview lane expires at turn boundary (S32)", () => {
+  test("the Preview lane leaves after the turn ends", async ({ page }) => {
     await page.setViewportSize({ width: 1200, height: 800 });
     const card = await spawnFreshGitSession(page);
     await card.click();
     await sendPrompt(page, "[[faux:canvas-declare-server]] go");
-    await expect(page.getByTestId("canvas-server-chip")).toBeVisible({ timeout: 30_000 });
+    await expect(previewLane(page)).toBeVisible({ timeout: 30_000 });
     // Drive a second, non-declaring turn → the server broadcasts chip expiry
-    // (`canvas_server_chip{expire:true}`); the client drops the chip (S32).
+    // (`canvas_server_chip{expire:true}`); the client drops the lane (S32).
     await sendPrompt(page, "[[faux:plain-text]] go");
-    await expect(page.getByTestId("canvas-server-chip")).toHaveCount(0, { timeout: 15_000 });
+    await expect(previewLane(page)).toHaveCount(0, { timeout: 15_000 });
   });
 });
 
-test.describe("auto-canvas — server chip refused → not running (S30)", () => {
-  test("tapping a chip for a dead port shows 'not running', no iframe", async ({ page }) => {
+test.describe("auto-canvas — Preview Open refused → not running (S30)", () => {
+  test("Open for a dead port shows 'not running', no iframe", async ({ page }) => {
     await page.setViewportSize({ width: 1200, height: 800 });
     const card = await spawnFreshGitSession(page);
     await card.click();
 
     await sendPrompt(page, "[[faux:canvas-declare-server-dead]] go");
-    const chip = page.getByTestId("canvas-server-chip");
-    await expect(chip).toBeVisible({ timeout: 30_000 });
-    await expect(chip).toContainText(":59321");
+    await expect(previewLane(page)).toBeVisible({ timeout: 30_000 });
+    await expect(previewLane(page)).toContainText("127.0.0.1:59321");
 
-    // Tap → the loopback probe is refused (nothing listens on 59321) → the chip
-    // surfaces "server not running" and NEVER opens the live-server iframe.
-    await chip.click();
-    await expect(page.getByTestId("canvas-server-chip-status")).toContainText(/not running/i, {
+    // Open → the loopback probe is refused (nothing listens on 59321) → the lane
+    // shows "server not running" and NEVER opens the live-server iframe.
+    await previewOpen(page).click();
+    await expect(previewStatus(page)).toContainText(/not running/i, {
       timeout: 15_000,
     });
     await expect(page.getByTestId("live-iframe")).toHaveCount(0);
   });
 });
 
-test.describe("auto-canvas — server chip unresponsive → not responding (S31)", () => {
-  test("tapping a chip for a hung port shows 'not responding', no iframe", async ({ page }) => {
+test.describe("auto-canvas — Preview Open unresponsive → not responding (S31)", () => {
+  test("Open for a hung port shows 'not responding', no iframe", async ({ page }) => {
     await page.setViewportSize({ width: 1200, height: 800 });
 
     // A port that ACCEPTS the allowlist-add but whose proxied probe never
@@ -158,12 +163,11 @@ test.describe("auto-canvas — server chip unresponsive → not responding (S31)
     await card.click();
 
     await sendPrompt(page, "[[faux:canvas-declare-server]] go");
-    const chip = page.getByTestId("canvas-server-chip");
-    await expect(chip).toBeVisible({ timeout: 30_000 });
-    await chip.click();
+    await expect(previewLane(page)).toBeVisible({ timeout: 30_000 });
+    await previewOpen(page).click();
 
     // Client AbortController fires at 3000ms → "server not responding", no iframe.
-    await expect(page.getByTestId("canvas-server-chip-status")).toContainText(/not responding/i, {
+    await expect(previewStatus(page)).toContainText(/not responding/i, {
       timeout: 15_000,
     });
     await expect(page.getByTestId("live-iframe")).toHaveCount(0);
@@ -316,5 +320,68 @@ test.describe("auto-canvas — tablet replaces chat (S24)", () => {
     await expect(page.getByTestId("split-editor-pane")).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId("split-chat-pane")).toHaveCount(0); // replaced
     await expect(page.getByTestId("canvas-file-chip")).toHaveCount(0); // no chip on tablet
+  });
+});
+
+// ── move-canvas-server-chip-to-dock-lane (test-plan #X12, #X3) ───────────────
+
+test.describe("Preview lane — declared server in the dock (X12)", () => {
+  test("a {kind:server} declare shows title + 127.0.0.1:<port> in the Preview lane; no server chip anywhere", async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 800 });
+    const card = await spawnFreshGitSession(page);
+    await card.click();
+    await sendPrompt(page, "[[faux:canvas-declare-server]] go");
+    await expect(previewLane(page)).toBeVisible({ timeout: 30_000 });
+    await expect(previewLane(page).getByTestId("composer-dock-preview-address")).toHaveText("127.0.0.1:5173");
+    await expect(previewLane(page).getByTestId("composer-dock-preview-title")).not.toBeEmpty();
+    await expect(page.locator("[data-testid='canvas-server-chip']")).toHaveCount(0);
+    await expect(page.getByTestId("canvas-chip-tray")).toHaveCount(0);
+  });
+
+  test("a loopback url declare shows its path in the address", async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 800 });
+    const card = await spawnFreshGitSession(page);
+    await card.click();
+    await sendPrompt(page, "[[faux:canvas-declare-url-loopback]] go");
+    await expect(previewLane(page).getByTestId("composer-dock-preview-address")).toHaveText("127.0.0.1:5188/app", { timeout: 30_000 });
+    await expect(page.locator("[data-testid='canvas-server-chip']")).toHaveCount(0);
+  });
+});
+
+test.describe("Preview lane — surfaced row probes only on Open (X3)", () => {
+  test("nothing reaches the declared port while the lane and the surfaced row render; Open probes once", async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 800 });
+    // A probe = the on-Open `POST /api/live-server/start` (preset registration) plus the proxied
+    // capability fetch under `/live/`. Before Open, neither may happen.
+    let probes = 0;
+    let opened = false;
+    let early = 0;
+    await page.route("**/api/live-server/start", (route) => {
+      if (route.request().method() === "POST") {
+        if (opened) probes++;
+        else early++;
+      }
+      return route.continue();
+    });
+    await page.route("**/live/**", (route) => {
+      if (!opened) early++;
+      return route.continue();
+    });
+
+    const card = await spawnFreshGitSession(page);
+    await card.click();
+    // Fold the dock (needs a visible lane first: the declare adds Preview).
+    await sendPrompt(page, "[[faux:canvas-declare-server]] go");
+    await expect(previewLane(page)).toBeVisible({ timeout: 30_000 });
+    await page.getByTestId("composer-dock-hide").click();
+    const row = page.locator("[data-testid='composer-dock-surface'][data-surface-source='host:preview']");
+    await expect(row).toBeVisible();
+    await page.waitForTimeout(5_000);
+    expect(early, "no request to the declared port before Open").toBe(0);
+    opened = true;
+    await row.getByTestId("composer-dock-preview-open").click();
+    await expect.poll(() => probes, { timeout: 15_000 }).toBeGreaterThanOrEqual(1);
+    await page.waitForTimeout(1_000);
+    expect(probes).toBe(1);
   });
 });

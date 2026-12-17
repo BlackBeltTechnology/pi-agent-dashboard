@@ -81,5 +81,6 @@
   "Search-only skills: list only pinned skills and look up the rest on demand, with optional skill hints (Settings ▸ Library ▸ Skills)": "settings-pi-library",
   "Branch shown per folder; switch branches from the UI": "branch-switching",
   "Create and remove git worktrees from a dialog, with optional auto-init on spawn": "worktree-dialogs",
-  "Uncommitted-changes badge with ahead/behind; review the diff and commit selected files from the card (AI-drafted commit message)": "git-ops"
+  "Uncommitted-changes badge with ahead/behind; review the diff and commit selected files from the card (AI-drafted commit message)": "git-ops",
+  "Session context above the message box: live lanes for processes, changes, OpenSpec, a Preview lane that opens the agent's dev server, queue and side thread; new items pop up as closable rows above the folded line": "session-context"
 }

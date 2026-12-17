@@ -37,7 +37,7 @@ Mocks: `2026-12-03-ticket-board`, `2026-12-03-ticket-detail`, `2026-12-03-ticket
 | Wrap ≤ 900 / stack ≤ 540, no page h-scroll | `#2026-12-03-ticket-board/6`, `/7` |
 | Deep link, detail sections, Commands | `#2026-12-03-ticket-detail/1` |
 | Keyboard open, focus to title | `#2026-12-03-ticket-detail/2` |
-| Claim only from initial + unassigned; terminal move `--reason` | `#2026-12-03-ticket-detail/3` (and `/1`) |
+| SUPERSEDED 2026-12-16/18 — Commands block pending re-mock (task 1.3): claim for any unassigned ticket (`--backward` + `↩` after `workflow.start`), every other state offered, `↩`, `--reason`/`--of <KEY>`, chips above 4 targets | `#2026-12-03-ticket-detail/3` (and `/1`) |
 | Sanitized markdown; LFS path copyable; unsafe scheme plain | `#2026-12-03-ticket-detail/4` |
 | Partial show result | `#2026-12-03-ticket-detail/5` |
 | Busy + retry; tix_failed + code; tix_missing; timeout; too large | `#2026-12-03-ticket-detail/6`–`/10` |
@@ -63,8 +63,8 @@ Not mocked: folder-menu item "Open ticket board" (host `useFolderMenuItem` row, 
   - Priority: band = position in the active `config.yaml` `priorities` (highest first) split into 4 → `--severity-{error,warning,info,neutral}-*`
     triple + chevron (double-up, up, equal, down) + word. Needs `/board` to return `priorities` (ticket-board-api delta).
   - Status: column header = `SettingsStatusPill` (tone + category glyph + label) + 3 px top rule `--severity-<tone>-border`;
-    detail status pill same tone. Tone = PROPOSED optional `config.yaml` `workflow.tones[state]` (cross-change request to
-    `add-ticket-common-format`, like `workflow.labels`), else category tone (todo neutral, in-progress info, done success).
+    detail status pill same tone. Tone = `workflow.tones[state]` when the repo opts in (declares it in `tickets/.schema/config.json`;
+    decided 2026-12-18, no cross-change request), else category tone (todo neutral, in-progress info, done success).
 - ACCEPTED 2026-12-08 (`#2026-12-08-ticket-too-large-partial`): `detail_too_large` shows what it can. Server falls back to
   the format-core files (ticket.md body, relations.md, comments.md; never events.jsonl), capped: description 16,000 characters
   cut at a line break (open ``` fence closed), latest 20 comments of 4,000 characters each; response adds `partial`
@@ -76,8 +76,8 @@ Not mocked: folder-menu item "Open ticket board" (host `useFolderMenuItem` row, 
   claim → no pill and no "Open ticket board" folder-menu item (registered inside the claim via `useFolderMenuItem`, group
   `open`); deep link → info `SettingsNotice` "The ticket board is off for this folder" + "Open Session cards settings".
   Needs a host seam: plugins cannot read their pill visibility (`usePluginSectionFilter` is client-internal) → export a
-  read-only hook from `dashboard-plugin-runtime`. Open: the generic row text "Pill contributed by Tickets on the directory
-  card." does not say Hide also turns the board off.
+  read-only hook from `dashboard-plugin-runtime`. Decided (design D7): keep the generic row text "Pill contributed by Tickets on the directory
+  card."; the off notice explains it. Focus mode hides the board too, with its own notice (decided 2026-12-18).
 - ACCEPTED 2026-12-08 (`#2026-12-08-ticket-status-filter`): Status facet, first in the filter bar. Options = every
   `workflow.states` entry in configured order (not card values), rendered as the accepted status pills + state key when
   relabelled. Choosing states narrows the board to those columns (configured order); choosing a later `done`-category state
@@ -93,7 +93,7 @@ Not mocked: folder-menu item "Open ticket board" (host `useFolderMenuItem` row, 
   The numbered frames are still under review, so all three mocks stay `open` (`mock-decide` records whole mocks only).
 - 2026-12-08, user: **colour for priority and status accepted** (`#2026-12-08-ticket-tag-colours`, as proposed: 4 priority bands, moderate
   stays info). The board app now renders it by default, so the 2026-12-03 mocks show it too. Follow-ups for the change artifacts:
-  `/board` returns `priorities` (ticket-board-api); optional `workflow.tones` in `config.yaml` (request to `add-ticket-common-format`).
+  `/board` returns `priorities` (ticket-board-api); optional `workflow.tones` as a repo opt-in (superseded 2026-12-18: no request to `add-ticket-common-format`).
 - 2026-12-08, user: **too-large partial accepted** (`#2026-12-08-ticket-too-large-partial`, as proposed: caps 16,000 / 20 / 4,000).
 - 2026-12-08, user: **`2026-12-03-ticket-detail` accepted** (sections, commands, errors; all 12 frames + Locate).
 - 2026-12-08, user: **`2026-12-03-ticket-board-states` accepted** (entry, gates, errors, header states; all 12 frames + Locate).

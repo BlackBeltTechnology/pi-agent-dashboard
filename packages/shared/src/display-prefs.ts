@@ -241,6 +241,13 @@ export interface DisplayPrefs {
    * See change: add-custom-event-group-filters.
    */
   customEventGroups: Record<string, boolean>;
+  /**
+   * When true (default), a composer-dock surfaced row that carries a time limit folds back into the
+   * summary bar when the limit runs out. When false, every surface time limit is ignored and rows stay
+   * until closed or ended (WCAG 2.2.1 "turn off"). Client-only UI behaviour.
+   * See change: move-canvas-server-chip-to-dock-lane (D3).
+   */
+  dockSurfaceAutoHide: boolean;
 }
 
 /**
@@ -274,6 +281,7 @@ export const DISPLAY_PRESETS: Record<"simple" | "standard" | "everything", Displ
     reasoningInlineFlow: false,
     chatMotion: true,
     customEventGroups: defaultCustomEventGroupPrefs(),
+    dockSurfaceAutoHide: true,
   },
   standard: {
     tokenStatsBar: true,
@@ -293,6 +301,7 @@ export const DISPLAY_PRESETS: Record<"simple" | "standard" | "everything", Displ
     reasoningInlineFlow: false,
     chatMotion: true,
     customEventGroups: defaultCustomEventGroupPrefs(),
+    dockSurfaceAutoHide: true,
   },
   everything: {
     tokenStatsBar: true,
@@ -312,6 +321,7 @@ export const DISPLAY_PRESETS: Record<"simple" | "standard" | "everything", Displ
     reasoningInlineFlow: false,
     chatMotion: true,
     customEventGroups: defaultCustomEventGroupPrefs(),
+    dockSurfaceAutoHide: true,
   },
 };
 
@@ -373,6 +383,7 @@ export function mergeDisplayPrefs(
     reasoningInlineFlow: override.reasoningInlineFlow ?? global.reasoningInlineFlow,
     chatMotion: override.chatMotion ?? global.chatMotion,
     customEventGroups: mergeCustomEventGroupPrefs(global.customEventGroups, override.customEventGroups),
+    dockSurfaceAutoHide: override.dockSurfaceAutoHide ?? global.dockSurfaceAutoHide,
   };
 }
 

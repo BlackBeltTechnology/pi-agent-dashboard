@@ -38,6 +38,7 @@ export const SEARCH_ENTRIES: ReadonlyArray<SearchEntry> = [
   E("token-stats", "chat", "Message elements", "Token and cost line", "Token counts and cost under each answer.", "tokenStatsBar", ["usage", "price"]),
   E("context-bar", "chat", "Message elements", "Context usage bar", "How full the model's context window is.", "contextUsageBar", ["window", "tokens"]),
   E("fluid-motion", "chat", "Message elements", "Smooth motion", "Animate new rows and glide to the newest text.", "chatMotion", ["animation", "reduce motion"]),
+  E("surface-auto-hide", "chat", "Message elements", "Auto-hide surfaced rows", "Rows above the collapsed session context fold away when their time runs out.", "dockSurfaceAutoHide", ["dock", "timeout", "notification"]),
   E("reasoning", "chat", "Reasoning", "Show the model's reasoning", "Show the model's thinking above its answer.", "reasoning", ["thinking", "chain of thought"]),
   E("reasoning-collapse", "chat", "Reasoning", "Fold after", "Fold a finished reasoning block after this many seconds. 0 = never fold.", "reasoningAutoCollapseMs", ["auto-collapse", "fold"]),
   E("tool-groups", "chat", "Tool calls", "Start tool groups folded", "Consecutive tool calls open folded; click to unfold.", "toolGroupDefaultCollapsed", ["compact", "fold"]),

@@ -160,6 +160,7 @@ import { deleteDraft, readAllDrafts, writeDraft } from "./lib/state/draft-storag
 import { ModelConfigProvider, type ModelConfigValue } from "./lib/state/ModelConfigContext.js";
 import { clearRecoveryOffer } from "./lib/state/recovery-offer-bus.js";
 import { resetSudoCredentialBusForServerSwitch } from "./lib/state/sudo-credential-bus.js";
+import { dockSurfaces, requestPluginDockSurface } from "./lib/util/dock-surfaces.js";
 import { decodeFolderPath, encodeFolderPath } from "./lib/util/folder-encoding.js";
 
 // Stable tracker facade for the depth-aware back action
@@ -1002,6 +1003,10 @@ export default function App() {
   // `displayPrefs: undefined` the FirstLaunchDisplayModal opens.
   // See change: configurable-chat-display.
   const [displayPrefs, setDisplayPrefs] = useState<import("@blackbelt-technology/pi-dashboard-shared/display-prefs.js").DisplayPrefs | undefined>(undefined);
+  // "Auto-hide surfaced rows" (default on): off ignores every surface time limit.
+  useEffect(() => {
+    dockSurfaces.setAutoHide(displayPrefs?.dockSurfaceAutoHide ?? true);
+  }, [displayPrefs?.dockSurfaceAutoHide]);
   const [displayPrefsLoaded, setDisplayPrefsLoaded] = useState(false);
   // Confirmed-seedless signal: true ONLY when the mount GET succeeds AND
   // returns `displayPrefs === undefined`. Distinct from `loaded && undefined`
@@ -1314,6 +1319,12 @@ export default function App() {
   // exactness. Ended cards and stub groups never enter the set.
   // See change: fix-connect-snapshot-frame-loss.
   const archiveSessionList = useMemo(() => [...sessions.values()], [sessions]);
+  // Dock surfaces accept requests only for known sessions and sweep the stored closes of the rest.
+  // An empty map is the pre-snapshot state, never "every session is gone".
+  // See change: move-canvas-server-chip-to-dock-lane (D1, D2).
+  useEffect(() => {
+    if (sessions.size > 0) dockSurfaces.setKnownSessions(sessions.keys());
+  }, [sessions]);
   // Live session cwds → gates "Apply fix to file" in file previews (md-read/write
   // 403 any other cwd). A primitive key keeps the provider value stable across
   // session churn. See change: add-preview-apply-fix-to-file.
@@ -2861,6 +2872,7 @@ export default function App() {
             onPromoteFollowUp={promoteFollowUpEntry}
             onClearFollowUps={() => clearFollowUpEntries("all")}
             btw={frozen ? undefined : btwSurface.lane}
+            canvasChip={frozen ? null : canvasMap.get(selectedId)?.chip}
           />
           <CommandInput
             commands={selectedCommands}
@@ -3347,6 +3359,7 @@ export default function App() {
         t={t}
         language={language}
         showToast={showPluginToast}
+        requestSurface={requestPluginDockSurface}
       >
       <EmbeddedAppShellProvider shell={embeddedAppShell}>
       <FolderMenuProvider>

@@ -127,11 +127,15 @@ describe("CanvasDriver — target withheld by the mobile gate opens once the vie
 // Chip tray: in-column slot above the composer dock, fixed overlay fallback.
 // Test-plan #E12-#E18, #X1, #F18. See change: fix-chat-transcript-layout (D5);
 // was fix-canvas-chip-tray-overlay (#E3/#E5 kept for the fallback).
+// The tray holds only the mobile tap-to-open chip; the declared server is the dock's Preview
+// lane. See change: move-canvas-server-chip-to-dock-lane (task 2.3).
 // ---------------------------------------------------------------------------
 
 const chipState: CanvasState = {
   ...EMPTY_CANVAS_STATE,
-  chip: { kind: "server", port: 4321, title: "Dev server" } as CanvasState["chip"],
+  target: { kind: "url", url: "https://example.com/docs" },
+  title: "Dev docs",
+  version: 1,
 };
 
 function renderTray(state: CanvasState, anchor?: HTMLElement | null) {
@@ -147,6 +151,9 @@ function renderTray(state: CanvasState, anchor?: HTMLElement | null) {
 
 describe("CanvasDriver — chip tray slot", () => {
   const anchorHosts: HTMLElement[] = [];
+  beforeEach(() => {
+    tier = "mobile";
+  });
   afterEach(() => {
     vi.restoreAllMocks();
     // Only remove what this suite created — RTL cleanup owns the portal node.
@@ -188,11 +195,9 @@ describe("CanvasDriver — chip tray slot", () => {
   });
 
   it("#E5: fallback tray ignores pointer input, chips take it", () => {
-    tier = "mobile";
     renderTray({ ...chipState, target: { kind: "file", cwd: "/proj", path: "a.md" }, version: 1 });
     expect(screen.getByTestId("canvas-chip-tray").className).toContain("pointer-events-none");
     expect(screen.getByTestId("canvas-file-chip").className).toContain("pointer-events-auto");
-    expect(screen.getByTestId("canvas-server-chip").className).toContain("pointer-events-auto");
   });
 
   it("#E14: full-editor mode hides the chat pane → fallback overlay; split → back in the slot", () => {
@@ -213,7 +218,7 @@ describe("CanvasDriver — chip tray slot", () => {
   it("#E15: chips in the slot stay in the accessibility tree", () => {
     const anchor = makeAnchor();
     renderTray(chipState, anchor);
-    const chip = screen.getByRole("button", { name: /Dev server/ });
+    const chip = screen.getByRole("button", { name: /Dev docs/ });
     expect(anchor.contains(chip)).toBe(true);
     expect(anchor.closest("[aria-hidden]")).toBe(null);
   });
@@ -283,7 +288,7 @@ describe("CanvasDriver — chip tray slot", () => {
     rerenderAnchor(null); // must not throw
     const tray = screen.getByTestId("canvas-chip-tray");
     expect(tray.parentElement).toBe(document.body);
-    expect(screen.getAllByTestId("canvas-server-chip")).toHaveLength(1);
+    expect(screen.getAllByTestId("canvas-file-chip")).toHaveLength(1);
   });
 
   it("#F18: the fallback tray sits on the overlay layer, below toasts/dialogs", () => {
@@ -295,66 +300,57 @@ describe("CanvasDriver — chip tray slot", () => {
   });
 });
 
-// Chip label cap, fixed-host address, accessible name, alignment.
-// See change: fix-ui-status-indicators (D4; supersedes the old #E16 "address truncates" pin;
-// test-plan #S34-#S37).
-const chipOf = (title: string | undefined, port: number, path?: string): CanvasState => ({
+// The declared server never enters the tray (it is the dock's Preview lane; its label/address
+// pins moved to `ComposerDockHost.test.tsx`). Test-plan #X11, #X14.
+// See change: move-canvas-server-chip-to-dock-lane (tasks 2.3, 2.11, 2.12).
+const serverOnly: CanvasState = {
   ...EMPTY_CANVAS_STATE,
-  chip: { kind: "server", port, ...(title !== undefined ? { title } : {}), ...(path !== undefined ? { path } : {}) } as CanvasState["chip"],
-});
-const HINT = "Tap to probe 127.0.0.1 and open a restricted preview";
+  chip: { kind: "server", port: 4620, title: "KeyConnect admin mock" } as CanvasState["chip"],
+};
 
-describe("CanvasServerChip — label cap, address, accessible name", () => {
-  const LONG = "Saját jóváhagyó csoportok — A + C — a very long page title";
+describe("CanvasDriver — declared server stays out of the tray", () => {
+  afterEach(() => vi.restoreAllMocks());
 
-  it("caps the label at 32ch with an ellipsis; full title + address in tooltip and accessible name", () => {
-    renderTray(chipOf(LONG, 57783, "/app"));
-    const chip = screen.getByTestId("canvas-server-chip");
-    const label = screen.getByTestId("canvas-server-chip-label");
-    expect(label.className).toContain("max-w-[32ch]");
-    expect(label.className).toContain("truncate");
-    expect(label.textContent).toBe(LONG);
-    const name = `${LONG} — 127.0.0.1:57783/app. ${HINT}`;
-    expect(chip.getAttribute("title")).toBe(name);
-    expect(chip.getAttribute("aria-label")).toBe(name);
-    expect(screen.getByRole("button", { name })).toBe(chip);
+  it("#X11: a server-only state portals no tray (slot or fallback) and still publishes the port", async () => {
+    const active = await import("../../lib/canvas/active-canvas-target.js");
+    const spy = vi.spyOn(active, "setActiveCanvasPort");
+    for (const t of ["desktop", "mobile"] as const) {
+      tier = t;
+      const parent = document.createElement("div");
+      const anchor = document.createElement("div");
+      parent.append(anchor);
+      document.body.append(parent);
+      const r = renderTray(serverOnly, anchor);
+      expect(screen.queryByTestId("canvas-chip-tray")).toBeNull();
+      expect(anchor.childNodes).toHaveLength(0);
+      r.rerenderAnchor(null);
+      expect(screen.queryByTestId("canvas-chip-tray")).toBeNull();
+      expect(document.querySelector("[data-testid='canvas-server-chip']")).toBeNull();
+      r.unmount();
+      parent.remove();
+    }
+    expect(spy).toHaveBeenCalledWith("sTray", 4620);
   });
 
-  it("the 127.0.0.1:<port> part never shrinks; only the path (then the label) truncates", () => {
-    renderTray(chipOf("Dev", 4321, `/${"x".repeat(120)}`));
-    const address = screen.getByTestId("canvas-server-chip-address");
-    const [host, path] = Array.from(address.children) as HTMLElement[];
-    expect(host?.textContent).toBe("127.0.0.1:4321");
-    expect(host?.className).toContain("shrink-0");
-    expect(host?.className).not.toContain("truncate");
-    expect(path?.className).toContain("truncate");
-    expect(path?.className).toContain("min-w-0");
-    expect(screen.getByTestId("canvas-server-chip-label").className).toContain("truncate");
-  });
-
-  it("the address box reserves the host's width so a narrow slot never clips it", () => {
-    renderTray(chipOf("Dev", 4321));
-    expect(screen.getByTestId("canvas-server-chip-address").style.minWidth).toBe(`${"127.0.0.1:4321".length}ch`);
-  });
-
-  it("the host is the fixed probe host, never chip data", () => {
-    renderTray({
-      ...EMPTY_CANVAS_STATE,
-      chip: { kind: "server", port: 4321, title: "Dev", host: "evil.example" } as unknown as CanvasState["chip"],
-    });
-    const text = screen.getByTestId("canvas-server-chip").textContent ?? "";
-    expect(text).toContain("127.0.0.1:4321");
-    expect(text).not.toContain("evil.example");
-    expect(screen.getByTestId("canvas-server-chip").getAttribute("aria-label")).not.toContain("evil.example");
-  });
-
-  it.each([undefined, "", "/"])("root/absent path %j: no trailing slash, name ends at the address then the hint", (path) => {
-    renderTray(chipOf("Dev", 57783, path));
-    expect(screen.getByTestId("canvas-server-chip-address").textContent).toBe("127.0.0.1:57783");
-    expect(screen.getByTestId("canvas-server-chip").getAttribute("aria-label")).toBe(`Dev — 127.0.0.1:57783. ${HINT}`);
+  it("#X14: mobile, pending URL target, no server → tap-to-open chip in the slot, left-aligned", () => {
+    tier = "mobile";
+    const parent = document.createElement("div");
+    const anchor = document.createElement("div");
+    parent.append(anchor);
+    document.body.append(parent);
+    try {
+      renderTray({ ...EMPTY_CANVAS_STATE, target: { kind: "url", url: "https://example.com/" }, version: 1 }, anchor);
+      const tray = screen.getByTestId("canvas-chip-tray");
+      expect(anchor.contains(tray)).toBe(true);
+      expect(anchor.contains(screen.getByTestId("canvas-file-chip"))).toBe(true);
+      expect(tray.className.split(/\s+/)).toContain("items-start");
+    } finally {
+      parent.remove();
+    }
   });
 
   it("slot tray is left-aligned; the fixed fallback stays bottom-right", () => {
+    tier = "mobile";
     const parent = document.createElement("div");
     const anchor = document.createElement("div");
     parent.append(anchor);

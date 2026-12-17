@@ -1,0 +1,45 @@
+---
+title: "Session context"
+description: "See what a session is doing above the message box, and open its preview server."
+---
+
+import Walk from '../../../components/Walk.astro';
+
+## What it does
+
+Above the message box, the session context shows what the selected session is working on right now: running processes, changed files, the attached OpenSpec change, a preview server the agent started, queued messages, the side thread and extension context. Each kind of context is one row (a lane). A lane only appears when it has something to show.
+
+When the agent starts a dev server and declares it, a **Preview** lane shows the server's title and its address, `127.0.0.1:<port>`, with an **Open** button.
+
+<Walk name="session-context-preview" alt="Starting a session, asking the agent to start a dev server, seeing it in the Preview lane, then folding the session context so the server shows as a row above the folded line" />
+
+## How to use it
+
+1. Select a session.
+2. Read the lanes above the message box. Open a lane to see its details.
+3. To hide the lanes, click the small handle on the top edge. They fold into one line that lists each lane's summary. Click that line to show the lanes again.
+
+### Open a preview server
+
+1. Click **Open** in the Preview lane.
+2. The dashboard checks that the server answers, then opens a restricted preview next to the chat.
+3. If the server is not running, or does not answer within 3 seconds, the lane says so and nothing opens. Start the server and click **Open** again.
+
+Nothing connects to the server before you click **Open**.
+
+On a phone, tap the folded line, then the Preview chip, then **Open**.
+
+### Rows that pop up above the folded line
+
+When the session context is folded, a lane can show one row above the folded line to point out something new. For example, a newly declared preview server appears there with its own **Open** button, and an extension can tell you that a background job finished.
+
+- The newest row is on top. At most two rows show; click **+N more** to see the rest.
+- Click the **×** on a row, or press Escape while it has focus, to close it. A closed preview server row does not come back for the same server. Closing an extension's row keeps that extension quiet in this session for 10 minutes.
+- Some rows close on their own after a few seconds. They wait while your pointer or keyboard focus is on them.
+- Rows never move your keyboard focus and never cover the chat.
+
+The **Preview** summary always stays visible at the end of the folded line, even on a narrow screen.
+
+### Keep rows until you close them
+
+Go to **Settings → Chat → Message elements** and turn off **Auto-hide surfaced rows**. Rows then stay until you close them.

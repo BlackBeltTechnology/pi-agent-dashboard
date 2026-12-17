@@ -38,19 +38,23 @@ The folder menu of a ticket folder SHALL offer "Open ticket board", opening the 
 - **THEN** the board route of that folder SHALL open
 
 ### Requirement: Off per folder
-The board SHALL be switched off per folder only through the existing card-section row `pill-ticket-boardui` (Directory Settings › Session cards; plugin display name "Tickets", so the row reads "Tickets pill"). When that row resolves to hidden for a folder, the sidebar entry and the "Open ticket board" folder-menu item SHALL NOT render, and the board route SHALL show "The ticket board is off for this folder" with a control opening that folder's Session cards settings, instead of the board.
+The board SHALL be switched off per folder only through the existing card-section row `pill-ticket-boardui` ("Tickets pill", Directory Settings › Session cards). When that row resolves to hidden for a folder, the sidebar entry and the "Open ticket board" menu item SHALL NOT render, and the board route SHALL show an off notice instead of the board (scenarios below).
 
 #### Scenario: Hidden in a folder
 - **WHEN** `pill-ticket-boardui` is set to Hide in judo-ng's Directory Settings
 - **THEN** judo-ng SHALL show no Tickets entry and no "Open ticket board" item, and other ticket folders SHALL be unchanged
 
+#### Scenario: Hidden by Focus mode
+- **WHEN** Focus mode is on with the built-in profile and the user opens `/folder/<judo-ng>/tickets`
+- **THEN** the page SHALL show "The ticket board is hidden by Focus mode" with a control opening the Focus settings, and no `/board` request SHALL be made
+
 #### Scenario: Deep link while off
 - **WHEN** the user opens `/folder/<judo-ng>/tickets` while the row is hidden for judo-ng
-- **THEN** the page SHALL show the off notice and a control opening judo-ng's Session cards settings, and no `/board` request SHALL be made
+- **THEN** the page SHALL show "The ticket board is off for this folder" and a control opening judo-ng's Session cards settings, and no `/board` request SHALL be made
 
 ### Requirement: Columns from the workflow
 
-The board SHALL render one column per `workflow.states` entry of `/board` (active states only, `ticket-board-api` "Board returns the state order") in configured order. Column headers SHALL use `workflow.labels.<state>` when configured, else the state key. The plugin SHALL contain no project-specific state, type, relation or field names.
+The board SHALL render one column per `workflow.states` entry of `/board` (active states only, `ticket-board-api` "Board returns the state order") in configured order, later `done`-category columns only while "Show closed" is on ("Closed tickets window"). Column headers SHALL use `workflow.labels.<state>` when configured, else the state key. The plugin SHALL contain no project-specific state, type, relation or field names.
 
 #### Scenario: Configured order
 - **WHEN** `config.yaml` lists states `backlog, todo, in-progress, in-review, done, not-planned, duplicate`
@@ -80,7 +84,7 @@ Each card SHALL show key, title, type and priority badges, the assignee name, th
 - **THEN** its card SHALL show 3 label chips and "+1"
 
 ### Requirement: Status tones
-Each column header SHALL be a status pill holding the category glyph and the header text, toned by `workflow.tones.<state>` when configured, else by the state's category (`todo` neutral, `in-progress` info, `done` success). The column SHALL carry a top rule in that tone, and the detail panel's status pill SHALL use the same tone.
+Each column header SHALL be a status pill holding the category glyph and the header text, toned by `workflow.tones.<state>` when `/board` returns it (ticket-board-api "Tones are a repo opt-in"), else by the state's category (`todo` neutral, `in-progress` info, `done` success). The column SHALL carry a top rule in that tone, and the detail panel's status pill SHALL use the same tone.
 
 #### Scenario: Tones configured
 - **WHEN** `workflow.tones` maps `in-review` to `warning`
@@ -127,7 +131,7 @@ With no transition graph, the Commands block SHALL offer `tix move <KEY> <state>
 
 ### Requirement: Move command placeholders and chips
 
-A `done`-category move target other than the first `done`-category state SHALL carry `--reason "<reason>"`; a target named `duplicate` SHALL also carry `--of <KEY>`. With more than 4 move targets the block SHALL show one `tix move <KEY> <state>` command line plus one copyable chip per target state, each copying the full command for that state (with its `↩` mark, `--reason` and `--of` parts); with 4 or fewer it SHALL show one command line per target.
+A `done`-category move target other than the first `done`-category state SHALL carry `--reason "<reason>"`; a target named `duplicate` SHALL also carry `--of <KEY>` (a name `tix` reserves). With more than 4 move targets the block SHALL show one `tix move <KEY> <state>` command line plus one copyable chip per target state, each copying the full command for that state (with its `↩` mark, `--reason` and `--of` parts); with 4 or fewer it SHALL show one command line per target.
 
 #### Scenario: Later done state carries a reason
 - **WHEN** the `todo` ticket `T-1` is shown with the template workflow
@@ -139,7 +143,7 @@ A `done`-category move target other than the first `done`-category state SHALL c
 
 ### Requirement: Claim command follows the start state
 
-`tix claim <KEY>` SHALL be offered only while the ticket is unassigned and its status is not `workflow.start`. When the status ranks after `workflow.start` (the claim's move would be backward, which `tix` refuses without the flag) the offered command SHALL be `tix claim <KEY> --backward`, marked `↩`.
+`tix claim <KEY>` SHALL be offered for every unassigned ticket in an active state, including one already in `workflow.start` (`tix` then assigns without a move, ticket-cli "Claim and release"). When the status ranks after `workflow.start` (the claim's move would be backward, which `tix` refuses without the flag) the offered command SHALL be `tix claim <KEY> --backward`, marked `↩`.
 
 #### Scenario: Claim from the backlog
 - **WHEN** an unassigned `backlog` ticket is shown and `workflow.start` is `in-progress`
@@ -149,9 +153,9 @@ A `done`-category move target other than the first `done`-category state SHALL c
 - **WHEN** an unassigned `in-review` ticket is shown and `workflow.start` is `in-progress`
 - **THEN** the block SHALL offer `tix claim <KEY> --backward`, marked `↩`, and no plain `tix claim <KEY>`
 
-#### Scenario: No claim in the start state
+#### Scenario: Claim in the start state
 - **WHEN** an unassigned ticket is `in-progress` and `workflow.start` is `in-progress`
-- **THEN** no `tix claim` command SHALL be offered
+- **THEN** the block SHALL offer `tix claim <KEY>` without a `↩` mark and without `--backward`
 
 #### Scenario: No claim of an assigned ticket
 - **WHEN** a `todo` ticket is assigned to `ada`
@@ -193,6 +197,13 @@ Different filters SHALL combine with AND. A filter key repeated in the URL (`lab
 #### Scenario: Unknown value kept
 - **WHEN** a user opens a board URL with `module=no-such-module`
 - **THEN** the filter bar SHALL show that filter active and the board SHALL show zero tickets
+
+### Requirement: Former filter values map to current names
+A URL `status`, `type` or `priority` value that is a key of the matching `/board` `formerNames` map SHALL filter as the mapped current name, as the search tool does (`add-ticket-handling-tool` "Filter values use current names"). The filter bar SHALL show the current name and a visible notice naming both ("in-review is now review"), and the URL SHALL be updated to the current name. A value in no map and matching no ticket SHALL stay as "Unknown value kept".
+
+#### Scenario: Former status value in a shared link
+- **WHEN** `/board` `formerNames.status` is `{in-review: "review"}` and a user opens a board URL with `status=in-review`
+- **THEN** the board SHALL show the `review` column, the filter bar SHALL show `review` active with the notice "in-review is now review", and the URL SHALL carry `status=review`
 
 ### Requirement: Detail panel
 The detail panel SHALL render the `tix show` sections it recognises and SHALL NOT depend on any beyond the title and description: description and comments through `ui:markdown-content`, history, relations grouped by configured direction, linked openspec changes opening on the OpenSpec board, PRs and commits, attachments. It SHALL show the card fields for anything missing and the `tix` version. Every other ticket string SHALL render as escaped text.

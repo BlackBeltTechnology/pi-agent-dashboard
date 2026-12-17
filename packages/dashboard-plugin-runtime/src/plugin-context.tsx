@@ -29,6 +29,13 @@ import React, {
   useState,
   useSyncExternalStore,
 } from "react";
+import {
+  type DockSurfaceInput,
+  type HostRequestDockSurface,
+  noopDockSurfaceEnd,
+  type RequestDockSurface,
+  sanitizeDockSurfaceInput,
+} from "./dock-surface.js";
 import { getSessionData, subscribeSessionData } from "./session-data-store.js";
 import { getSessionEvents, subscribeSessionEvents } from "./session-events-store.js";
 import { type ClaimEntry, createSlotRegistry, type SlotRegistry } from "./slot-registry.js";
@@ -186,6 +193,12 @@ export interface PluginContextValue {
    * a no-op. See change: redesign-kb-folder-page-and-stale-resolver.
    */
   showToast?: ShellToast;
+  /**
+   * Shows one row above the collapsed composer dock of a named session (session-agnostic; the runtime
+   * binds the calling plugin's id). Absent = no dock surfacing: {@link useDockSurface} is a no-op.
+   * See change: move-canvas-server-chip-to-dock-lane (D1).
+   */
+  requestSurface?: HostRequestDockSurface;
 }
 
 const PluginReactContext = createContext<PluginContextValue | null>(null);
@@ -262,6 +275,27 @@ export function useRuntimeT(): (
  */
 export function useShellToast(): ShellToast {
   return useContext(PluginReactContext)?.showToast ?? noopShellToast;
+}
+
+/**
+ * @public — returns a function that surfaces one row above the collapsed composer dock of the session
+ * named by `input.sessionId`, and returns the function that ends it. The row's source is the calling
+ * contribution's plugin; input is sanitized (plain text capped at 80/120/24 characters, MDI path-data
+ * icon or the host's generic icon, throwing callbacks caught). The host refuses invalid sessions or
+ * keys, a plugin muted by a close (10 minutes) and a new key within 30 s of the last one. A no-op,
+ * never a throw, without host surfacing or outside a plugin contribution.
+ * See change: move-canvas-server-chip-to-dock-lane (D1, D7).
+ */
+export function useDockSurface(): RequestDockSurface {
+  const host = useContext(PluginReactContext)?.requestSurface;
+  const pluginId = useCurrentPluginId();
+  return useCallback<RequestDockSurface>(
+    (input: DockSurfaceInput) => {
+      if (!host || !pluginId || !input || typeof input !== "object") return noopDockSurfaceEnd;
+      return host(pluginId, sanitizeDockSurfaceInput(pluginId, input));
+    },
+    [host, pluginId],
+  );
 }
 
 /** @public — the active UI language code, or "en" when unwired. */
@@ -568,6 +602,8 @@ export interface PluginContextProviderProps {
   language?: string;
   /** Host plugin-toast tray entry point. Exposed via {@link useShellToast}. */
   showToast?: ShellToast;
+  /** Host dock-surface entry point. Exposed via {@link useDockSurface}. */
+  requestSurface?: HostRequestDockSurface;
 }
 
 // Per-plugin config store (in-memory, keyed by plugin id)
@@ -641,6 +677,7 @@ export function PluginContextProvider({
   t: tProp,
   language: languageProp,
   showToast,
+  requestSurface,
 }: PluginContextProviderProps) {
   const resolvedRegistry = registry ?? createSlotRegistry();
 
@@ -713,6 +750,7 @@ export function PluginContextProvider({
     t: tProp,
     language: languageProp,
     showToast,
+    requestSurface,
   };
 
   return <PluginReactContext.Provider value={value}>{children}</PluginReactContext.Provider>;
@@ -739,5 +777,6 @@ export function CurrentPluginLayer({
   );
 }
 
+export type { DockSurfaceAction, DockSurfaceEnd, DockSurfaceInput, HostRequestDockSurface, RequestDockSurface } from "./dock-surface.js";
 // Re-export types consumers need
 export type { ClaimEntry, SlotId, SlotRegistry };

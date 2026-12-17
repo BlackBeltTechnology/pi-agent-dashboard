@@ -14,8 +14,9 @@
  * effect re-runs whenever the selected session's canvas target changes, so
  * switching back to a session with an open canvas re-opens it (S27).
  *
- * Server chip (Section 7) renders independently of the file target and taps
- * through the LiveServerViewer loopback-probe path.
+ * The declared server (Section 7) is NOT rendered here: it is the composer dock's
+ * Preview lane (`PreviewLane.tsx`). This driver only publishes its port for the
+ * live-server picker. See change: move-canvas-server-chip-to-dock-lane (D5).
  *
  * Chip tray placement: portaled into the App's content-height slot above the
  * composer dock (in flow, inside the chat column) while a live composer exists
@@ -30,7 +31,6 @@ import { setActiveCanvasPort } from "../../lib/canvas/active-canvas-target.js";
 import { type CanvasState, gateAllowsAutoOpen } from "../../lib/canvas/canvas-gate.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { useSplitWorkspace } from "../split/SplitWorkspaceContext.js";
-import { CanvasServerChip } from "./CanvasServerChip.js";
 import { useOpenCanvasTarget } from "./useOpenCanvasTarget.js";
 
 interface Props {
@@ -92,29 +92,24 @@ export function CanvasDriver({ state, anchor }: Props) {
     if (state.target) openTarget(state.target, { opener: "agent", background: true, bump });
   }, [key, identity, tier, openTarget, state.target]);
 
-  const showMobileChip = tier === "mobile" && state.target != null;
+  // Only the mobile tap-to-open chip remains: a server-only state portals no empty tray.
+  if (tier !== "mobile" || state.target == null) return null;
 
-  if (!state.chip && !showMobileChip) return null;
-
+  const target = state.target;
   const chips = (
-    <>
-      {showMobileChip && state.target != null && (
-        <button
-          type="button"
-          data-testid="canvas-file-chip"
-          onClick={() => state.target && openTarget(state.target, { opener: "operator", background: false })}
-          className="pointer-events-auto flex min-h-[44px] min-w-0 max-w-full items-center gap-2 rounded-full border border-[var(--border-secondary)] bg-[var(--bg-secondary)] px-3 py-1 text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
-        >
-          <span className="min-w-0 truncate font-medium">
-            {state.title ?? i18nT("canvas.openCanvas", undefined, "Open canvas")}
-          </span>
-          {state.target.kind === "file" && (
-            <span className="min-w-0 truncate font-mono text-[var(--text-tertiary)]">{state.target.path}</span>
-          )}
-        </button>
+    <button
+      type="button"
+      data-testid="canvas-file-chip"
+      onClick={() => openTarget(target, { opener: "operator", background: false })}
+      className="pointer-events-auto flex min-h-[44px] min-w-0 max-w-full items-center gap-2 rounded-full border border-[var(--border-secondary)] bg-[var(--bg-secondary)] px-3 py-1 text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
+    >
+      <span className="min-w-0 truncate font-medium">
+        {state.title ?? i18nT("canvas.openCanvas", undefined, "Open canvas")}
+      </span>
+      {target.kind === "file" && (
+        <span className="min-w-0 truncate font-mono text-[var(--text-tertiary)]">{target.path}</span>
       )}
-      {state.chip && <CanvasServerChip chip={state.chip} />}
-    </>
+    </button>
   );
 
   // Live composer slot, unless the chat pane is hidden (`full` editor mode keeps

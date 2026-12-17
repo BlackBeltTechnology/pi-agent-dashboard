@@ -162,7 +162,7 @@ The push job SHALL try the fetch, reset, `tix index`, commit and push sequence a
 
 ### Requirement: Gating check
 
-`tix init` SHALL check `CODEOWNERS` (root, `.github/` or `docs/`): each gated path whose last matching pattern names no owner SHALL be listed in `result.gating.missing` with a warning, never a failure. Branch protection, outside the repository, SHALL be reported as `result.gating.branchProtection: "unchecked"`.
+`tix init` SHALL check the first `CODEOWNERS` found in the order the git host uses (`.github/CODEOWNERS`, then root `CODEOWNERS`, then `docs/CODEOWNERS`), and only that file: each gated path whose last matching pattern names no owner SHALL be listed in `result.gating.missing` with a warning, never a failure. Branch protection, outside the repository, SHALL be reported as `result.gating.branchProtection: "unchecked"`.
 
 #### Scenario: Gating covered
 - **WHEN** `.github/CODEOWNERS` assigns `@org/ticket-admins` to `/tickets/config.yaml`, `/tickets/.schema/`, `/tickets/.frontmatter.yaml`, `/.github/CODEOWNERS` and `/.github/workflows/tickets.yml`, and `tix init --prefix T --json` runs
