@@ -806,7 +806,7 @@ describe("the spotlight tracks only while its target moves", () => {
 
 // ── group 11: ring lines measured in batches ────────────────────────────────────────────────────────────────────────
 describe("ring lines", () => {
-  it("F33 six rings whose canvas changes class every frame for 1 s: at most one batched measurement per frame", async (ctx) => {
+  it("F33 six rings whose canvas changes class every frame for 60 frames: at most one batched measurement per frame", async (ctx) => {
     if (!browser) return ctx.skip();
     const rings = `h("div", { className: "anim", style: { display: "flex", gap: 30, padding: 30 } }, ${[1, 2, 3, 4, 5, 6].map((n) => RING(n)).join(", ")})`;
     const root = fixture({ [`mockups/${A}`]: src("TITLE_A", [`{ title: "Rings", proposed: ${rings} }`]) });
@@ -819,9 +819,8 @@ describe("ring lines", () => {
       const f0 = w.__mkRingFlushes ?? 0;
       const el = document.querySelector(".anim")!;
       let n = 0;
-      const t0 = performance.now();
       const tick = () => {
-        if (performance.now() - t0 >= 1000) return setTimeout(() => r([(w.__mkRingFlushes ?? 0) - f0, n]), 50);
+        if (n >= 60) return setTimeout(() => r([(w.__mkRingFlushes ?? 0) - f0, n]), 50);
         el.classList.toggle("alt"); n++;
         requestAnimationFrame(tick);
       };

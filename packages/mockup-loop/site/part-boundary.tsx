@@ -12,7 +12,7 @@ interface Props { refText: string; label: string; version: number; children: Rea
 class PartBoundary extends Component<Props, { error: Error | null }> {
   state: { error: Error | null } = { error: null };
   static getDerivedStateFromError(error: unknown) { return { error: error instanceof Error ? error : new Error(String(error)) }; }
-  componentDidCatch(error: Error, info: ErrorInfo) { console.error(`[mock-site] #${this.props.refText} failed to render:`, error, info.componentStack); }
+  componentDidCatch(error: Error, info: ErrorInfo) { console.error("[mock-site] #%s failed to render:", this.props.refText, error, info.componentStack); }
   componentDidUpdate(prev: Props) { if (this.state.error && prev.version !== this.props.version) this.setState({ error: null }); }
   render() {
     const { error } = this.state;
