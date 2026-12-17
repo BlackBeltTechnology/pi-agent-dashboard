@@ -57,7 +57,7 @@ Every package row on Browse SHALL show the name, one line of description, type, 
 - **THEN** its row shows an Install button whose label stays on one line at every width
 
 #### Scenario: Package already installed
-- **WHEN** a package is installed
+- **WHEN** a package's install job has just succeeded and its queue state is still shown (an installed package with no queue state is not listed; see "Browse SHALL hide installed packages")
 - **THEN** its row shows an Installed mark and a Manage action
 
 #### Scenario: Recommended mark
@@ -119,39 +119,6 @@ The installed packages list SHALL include a "Check for Updates" button. Clicking
 - **WHEN** a package has an update available after checking
 - **THEN** the package card shows an "Update Available" indicator and an "Update" button
 
-### Requirement: Installed filter pill
-The PackageBrowser SHALL include an "installed" toggle filter pill that shows only installed packages. When active, it SHALL merge search results with synthetic entries for installed packages not in search results.
-
-#### Scenario: Toggle installed filter
-- **WHEN** user clicks the "installed" filter pill
-- **THEN** the package list shows only installed packages, merging search results with synthetic entries for installed packages not present in the search results
-
-#### Scenario: Deactivate installed filter
-- **WHEN** user clicks the active "installed" filter pill again
-- **THEN** the package list returns to showing all search results
-
-### Requirement: Cross-scope installation badges
-Package cards SHALL show which scope(s) a package is installed in: "Global", "Local", or "Global + Local". The browser SHALL fetch both own-scope and other-scope installations.
-
-#### Scenario: Package installed in single scope
-- **WHEN** a package is installed only globally
-- **THEN** the card shows a "Global" installation badge
-
-#### Scenario: Package installed in both scopes
-- **WHEN** a package is installed in both global and local scopes
-- **THEN** the card shows a "Global + Local" installation badge
-
-### Requirement: Per-card check for update
-Each installed package card SHALL show a check-for-update button. Clicking it checks that specific package and shows an "Update" button if available.
-
-#### Scenario: Check single package for update
-- **WHEN** user clicks the check-for-update button on an installed package card
-- **THEN** the server checks that specific package for available updates
-
-#### Scenario: Update available for single package
-- **WHEN** the check returns an available update for that package
-- **THEN** the card shows an "Update" button that triggers `POST /api/packages/update` for that package
-
 ### Requirement: PackageBrowser SHALL render an Installed Packages section by default
 
 The `PackageBrowser` component SHALL render a dedicated "Installed Packages" section above the search results when its `showInstalledSection` prop is `true` (the default). The section SHALL list every row returned by `useInstalledPackages(scope, cwd)` whose `isRecommended === false` (recommended ones already render in the existing `RecommendedExtensions` panel) and that is not flagged `dashboardManaged` (dashboard-owned plugin bridges are never listed). Each row SHALL be a `PackageRow` and SHALL display source-type badges via `classifySource(pkg.source)`. The section SHALL render the same way regardless of source shape — `npm:`, absolute path, relative path, `file://`, `git://`, `https://...git`, and bare git URLs all SHALL produce a row with `Update` and `Uninstall` actions.
@@ -210,23 +177,6 @@ When a `PackageRow` in the Installed Packages section invokes `onUninstall` or `
 - **WHEN** the user clicks `Update` on a row whose `pkg.source === "git@github.com:user/repo.git"`
 - **THEN** the client invokes `operations.update("git@github.com:user/repo.git")`
 
-### Requirement: Cross-scope installed badges SHALL be keyed by `source`
-
-The `PackageBrowser`'s `installedInfo` map SHALL be keyed by `pkg.source` (the canonical source string from the server). Cross-scope detection SHALL work for every source shape, not only `npm:<name>`. The npm-name regex extraction at `PackageBrowser.tsx:35-49` (pre-change) SHALL be removed.
-
-#### Scenario: local-path installed in both scopes shows cross-scope badge
-
-- **WHEN** the workspace settings.json has `packages: ["/abs/path/foo"]`
-- **AND** the global settings.json also has `packages: ["/abs/path/foo"]`
-- **AND** the user is viewing `PackageBrowser` with `scope="local"`
-- **THEN** the `/abs/path/foo` row shows a "also installed in global" badge
-
-#### Scenario: search-result row for a package installed in workspace shows local-scope badge
-
-- **WHEN** the user searches `npm` and a result for `pi-flows` appears
-- **AND** `pi-flows` is installed in the workspace (`source === "npm:pi-flows"`)
-- **THEN** the search-result `PackageCard` shows the "installed locally" badge using a synthesized `npm:${pkg.name}` lookup against the source-keyed map
-
 ### Requirement: PackageBrowser SHALL NOT render an "Installed" filter pill
 
 The previous "Installed" filter pill in the type-filter row SHALL be removed. The Installed Packages section above replaces its function. No control SHALL exist for filtering the search results to installed packages only.
@@ -254,3 +204,104 @@ The previous "Installed" filter pill in the type-filter row SHALL be removed. Th
 #### Scenario: Install the suggested set
 - **WHEN** the user opens the Install menu and picks "Install suggested"
 - **THEN** 5 install jobs are queued and their rows show Installing… or Queued
+
+### Requirement: Browse SHALL hide installed packages
+`PackageBrowser` SHALL NOT list a package that has an installed row in a scope the surface can see. Settings › Add-ons › Browse (global) sees global `packages` rows. A folder's Discover tab (local) sees that folder's rows and the global rows. This applies to the Recommended section, "Popular on npm" and search results. Hiding is silent: no count or hint names the hidden packages.
+
+#### Scenario: Installed npm package absent from Popular
+- **GIVEN** `npm:pi-web-access` is installed globally
+- **WHEN** Settings › Add-ons › Browse opens with an empty search box
+- **THEN** "Popular on npm" shows no row for `pi-web-access`
+
+#### Scenario: Installed package absent from search results
+- **GIVEN** `npm:pi-web-access` is installed globally
+- **WHEN** the user types `pi-web-access` and npm search returns only that package
+- **THEN** the result list shows no row for it
+- **AND** the results count is 0 and the list shows "No packages found"
+
+#### Scenario: Installed recommended package absent from a folder's Recommended
+- **GIVEN** a recommended package is in the `packages` list of folder `/repo`, and the dashboard server was started from another directory
+- **WHEN** the Discover tab of `/repo` opens
+- **THEN** "Recommended for this dashboard" shows no row for it
+
+#### Scenario: Server's own project does not hide packages in other folders
+- **GIVEN** a recommended package is installed only in the project the dashboard server was started from
+- **WHEN** the Discover tab of a different folder opens
+- **THEN** the Recommended section shows that package's row
+
+#### Scenario: Global install hidden on a folder's Discover tab
+- **GIVEN** `npm:pi-web-access` is installed globally and not in the folder
+- **WHEN** the folder's Discover tab shows npm results containing `pi-web-access`
+- **THEN** no row for `pi-web-access` is shown
+
+#### Scenario: Folder-only install stays visible on the global page
+- **GIVEN** `npm:pi-web-access` is installed only in some folder
+- **WHEN** Settings › Add-ons › Browse shows npm results containing `pi-web-access`
+- **THEN** its row is shown with an Install button
+
+#### Scenario: Turned-off feature stays hidden
+- **GIVEN** a recommended package installed globally whose feature was turned off from the hub
+- **WHEN** Settings › Add-ons › Browse opens
+- **THEN** the Recommended section shows no row for it
+
+#### Scenario: Dashboard-managed bridge does not hide a package
+- **GIVEN** the only installed row matching `npm:foo-ext` is a dashboard-managed plugin bridge (not listed on the Installed tab)
+- **WHEN** Browse shows npm results containing `foo-ext`
+- **THEN** the `foo-ext` row is shown
+
+#### Scenario: Uninstalled package reappears
+- **GIVEN** an installed package hidden from Browse
+- **WHEN** it is removed and the installed list refreshes
+- **THEN** Browse lists it again with an Install button
+
+### Requirement: Browse SHALL recognise local and git checkouts of an npm package
+For hiding, an npm package SHALL count as installed when a visible installed row is an `npm:` source with the same package name, or when a local-path or git row's `package.json` `name` equals the npm package name. A path basename or repository name alone SHALL NOT count. The name match SHALL work without network access.
+
+#### Scenario: Local checkout hides the published package
+- **GIVEN** the global packages list holds `/Users/me/pi-agent-dashboard/packages/kb-extension`, whose `package.json` `name` is `@blackbelt-technology/pi-dashboard-kb-extension`
+- **WHEN** Settings › Add-ons › Browse shows npm results containing `@blackbelt-technology/pi-dashboard-kb-extension`
+- **THEN** no row for it is shown
+
+#### Scenario: Name match offline
+- **GIVEN** the npm registry is unreachable and a local checkout whose `package.json` `name` is `foo-ext` is installed globally
+- **WHEN** Browse renders a recommended entry with source `npm:foo-ext`
+- **THEN** that row is hidden
+
+#### Scenario: Unrelated local package does not hide
+- **GIVEN** a local checkout at `/x/foo-ext` whose `package.json` `name` is `bar-ext` is installed globally
+- **WHEN** Browse shows npm results containing `foo-ext`
+- **THEN** the `foo-ext` row is shown
+
+### Requirement: A row with a queue state SHALL stay until the state clears
+A Browse row whose package has a queued, running or just-succeeded job SHALL stay visible while that state is shown, even when the package counts as installed, and SHALL show that state. Once the state clears, an installed package SHALL leave the list. A failed job SHALL NOT keep an installed package listed.
+
+#### Scenario: Install finishes visibly
+- **WHEN** the user installs `pi-web-access` from search results and the job succeeds
+- **THEN** its row shows Installed until the success state clears
+- **AND** after that the row is no longer listed
+
+#### Scenario: Failed update does not pin an installed package
+- **GIVEN** `npm:pi-web-access` is installed globally
+- **WHEN** its update fails on the Installed tab
+- **THEN** Browse shows no row for `pi-web-access`
+
+### Requirement: Recommended bulk install SHALL skip installed entries
+"Install suggested" and "Install all missing" SHALL count and queue only recommended entries that are not installed on the current surface, including entries listed only because of their queue state.
+
+#### Scenario: Folder-installed entry not re-queued
+- **GIVEN** a recommended strongly-suggested package is installed in folder `/repo` and not in the dashboard server's project
+- **WHEN** the user picks "Install suggested" on `/repo`'s Discover tab
+- **THEN** no install job is queued for that package
+
+#### Scenario: Just-installed entry not re-queued
+- **GIVEN** a recommended package whose install job just succeeded, so its row is still listed
+- **WHEN** the user picks "Install all missing"
+- **THEN** no install job is queued for that package
+
+### Requirement: Recommended section SHALL report when all entries are installed
+When every recommended entry is hidden as installed, the Recommended section SHALL show one line stating that all recommended add-ons are installed, not an empty or missing section.
+
+#### Scenario: Everything installed
+- **GIVEN** every recommended package is installed on the current surface
+- **WHEN** Browse opens with an empty search box
+- **THEN** the Recommended section shows "All recommended add-ons are installed."

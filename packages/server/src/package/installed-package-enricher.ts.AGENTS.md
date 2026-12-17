@@ -10,3 +10,6 @@ Adds `readPackageJsonName`, `PublishedVariant`, `resolvePublishedVariant(row, {m
 ## addons-hub-declutter
 
 Adds `canonicalizePath`, `canonicalPathSet`; `enrichInstalledRows(rows, resourcesPath, { managedPaths })` flags user-scope rows `dashboardManaged` (canonical path match; project rows never; `isBundled` untouched). See change: addons-hub-declutter.
+
+
+- `enrichInstalledRow` sets `packageName` (package.json name) on non-`npm:` rows only; `readPackageJsonMeta` returns `name`. See change: addons-browse-hide-installed.

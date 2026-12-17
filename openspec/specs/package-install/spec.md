@@ -35,7 +35,8 @@ After a package install, remove, or update operation completes successfully, ALL
 
 #### Scenario: Install from browse updates card to installed state
 - **WHEN** a package is installed via the Browse Packages section
-- **THEN** the PackageCard for that package immediately shows "Installed" status
+- **THEN** the PackageCard for that package immediately shows "Installed" status while the success state is shown
+- **AND** after the success state clears and the installed list has refreshed, the card is no longer listed on Browse (see `package-browse` "Browse SHALL hide installed packages")
 - **AND** no manual page refresh is required
 
 #### Scenario: Uninstall updates card to uninstalled state
@@ -103,10 +104,10 @@ Enqueueing a package operation identical to one already queued or running (same 
 - **THEN** both jobs are queued
 
 ### Requirement: Recommended Extensions exposes Install-all-missing action
-The Recommended section SHALL offer one "Install" menu button in its header whenever any entry is missing. The menu SHALL hold two items, each showing its count: "Install suggested" queues every required or strongly-suggested entry that is not active in pi; "Install all missing" queues every entry that is not active in pi. Both SHALL queue in manifest order, using each entry's installed scope if present, else the section's scope. Both items SHALL be reachable without expanding "Show all". The header SHALL NOT show a separate "N suggested missing" text. An item SHALL be disabled when nothing it covers is missing or every entry it covers is already queued or running; a disabled item SHALL be `aria-disabled` and show its reason on its own line, referenced by `aria-describedby` (never tooltip-only). The menu button SHALL be hidden when nothing is missing.
+The Recommended section SHALL offer one "Install" menu button in its header whenever any entry is missing. An entry is missing when it is not installed on the current surface (`package-browse` "Browse SHALL hide installed packages"), and it SHALL NOT count as missing while it is listed only for its queue state. The menu SHALL hold two items, each showing its count: "Install suggested" queues every missing required or strongly-suggested entry; "Install all missing" queues every missing entry. Both SHALL queue in manifest order, using each entry's installed scope if present, else the section's scope. Both items SHALL be reachable without expanding "Show all". The header SHALL NOT show a separate "N suggested missing" text. An item SHALL be disabled when nothing it covers is missing or every entry it covers is already queued or running; a disabled item SHALL be `aria-disabled` and show its reason on its own line, referenced by `aria-describedby` (never tooltip-only). The menu button SHALL be hidden when nothing is missing.
 
 #### Scenario: Button enqueues all missing entries
-- **GIVEN** 5 strongly-suggested entries, 3 of them inactive, and 10 inactive optional entries
+- **GIVEN** 5 strongly-suggested entries, 3 of them not installed on the surface, and 10 optional entries not installed on the surface
 - **WHEN** the user opens the Install menu and picks "Install suggested"
 - **THEN** 3 installs are queued in manifest order
 - **AND** picking "Install all missing" queues all 13 in manifest order
@@ -121,7 +122,7 @@ The Recommended section SHALL offer one "Install" menu button in its header when
 - **THEN** its install uses scope `global`
 
 #### Scenario: Button disabled when nothing to do
-- **WHEN** every recommended entry is active
+- **WHEN** every recommended entry is installed on the current surface
 - **THEN** the Install menu button is not shown
 
 #### Scenario: Button disabled while batch in flight
