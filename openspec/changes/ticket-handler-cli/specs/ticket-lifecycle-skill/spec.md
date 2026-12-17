@@ -22,7 +22,7 @@ The `ticket-cycle` skill registered in `pi.skills` SHALL carry its triggers in `
 
 ### Requirement: Schema and config change loop
 
-The skill SHALL describe applying a change to `tickets/.schema/` or `tickets/config.yaml` with no migration: an authorised user edits it; `tix validate` lists every non-conforming file; in the same change the agent fixes them with `tix validate --fix` (former names), `tix edit` (values, added or retyped keys), `tix move` (a retired state or resolution) and `tix unlink` (a retired direction), never by hand and never rewriting `events.jsonl`, until `tix validate` passes.
+The skill SHALL describe applying a change to `tickets/.schema/` or `tickets/config.yaml` with no migration: an authorised user edits it; `tix validate` lists every non-conforming file; in the same change the agent fixes them with `tix validate --fix` (former names), `tix edit` (values, added or retyped keys), `tix move` (a retired state or resolution) and `tix unlink` (a retired direction), never by hand and never rewriting `events.jsonl`, until `tix validate` passes. A `name-former-duplicate` (a key beside its former name) SHALL be settled by a human or agent choosing the value with `tix edit <KEY> --unset <former key>` (plus `--set <key>=…` to keep the old value), never by `--fix`.
 
 #### Scenario: Rename applied by an agent
 - **WHEN** an authorised user renamed priority `High` to `P1` (`formerly: [High]`) and `tix validate` lists `name-former` for many tickets
@@ -32,13 +32,17 @@ The skill SHALL describe applying a change to `tickets/.schema/` or `tickets/con
 - **WHEN** `tix validate` lists `name-retired` for tickets folding to the retired state `on-hold`
 - **THEN** the skill SHALL show `tix move <KEY> <active state>` for each of them
 
+#### Scenario: Key and its former name chosen by hand
+- **WHEN** `tix validate` lists `name-former-duplicate` for `T-1` holding `releases` and `fix_versions` (`fix_versions.formerly: [releases]`)
+- **THEN** the skill SHALL show `tix edit T-1 --unset releases` and `tix edit T-1 --set fix_versions=… --unset releases`, ask which value to keep, and SHALL NOT direct `tix validate --fix` for it
+
 ### Requirement: Rename and retirement rules
 
-The skill SHALL state the edit rules of the format: a rename keeps the entry and appends the old name to `formerly`; a retirement sets `retired: true`; an entry is deleted only when no event names it; a `formerly` name never becomes an active name again.
+The skill SHALL state the edit rules of the format: a rename keeps the entry, appends the old name to `formerly` and updates every `config.yaml` reference to it (`workflow.initial`, `start`, `ready`, `workflow.category` and `labels` keys, `search_weights` conditions; both `formerly` and `inverse_formerly` for a self-inverse relation pair); a retirement sets `retired: true`; an entry is deleted only when no event names it; a `formerly` name never becomes an active name again.
 
 #### Scenario: Rename rule shown
 - **WHEN** an authorised user asks the agent to rename state `in-review` to `review`
-- **THEN** the skill SHALL show `in-review` replaced in `config.yaml` by `{name: review, formerly: [in-review]}`, and SHALL name no `tix config` command
+- **THEN** the skill SHALL show `in-review` replaced in `config.yaml` by `{name: review, formerly: [in-review]}` and the `workflow.category` key `in-review` renamed to `review`, and SHALL name no `tix config` command
 
 ### Requirement: Config edits only by authorised users
 
@@ -62,7 +66,7 @@ The skill SHALL document: propose → `tix new` (`backlog`, or reuse a key) + `t
 
 ### Requirement: Closing, reopening and policy warnings
 
-The skill SHALL document: cancel → `tix move KEY not-planned --reason …`; duplicate → `tix move KEY duplicate --of OTHER --reason …`; reopening as a backward `tix move` that returns the `move-backward` warning, and `tix claim --backward` for claiming a ticket past `workflow.start`. It SHALL name the warnings `move-backward`, `reason-missing` and `duplicate-target-missing` and SHALL say they never fail a move.
+The skill SHALL document: cancel → `tix move KEY not-planned --reason …`; duplicate → `tix move KEY duplicate --of OTHER --reason …`; reopening as a backward `tix move` that returns the `move-backward` warning, and `tix claim --backward` for claiming a ticket past `workflow.start`. It SHALL name the warnings `move-backward`, `reason-missing` and `duplicate-target-missing` and SHALL say they never fail a move. It SHALL say that `duplicate` and `duplicates` are fixed names: a repo that renames or retires either can no longer use `--of`.
 
 #### Scenario: Reopen documented
 - **WHEN** an agent reads the skill to reopen the `done` ticket `T-7`
@@ -74,7 +78,7 @@ The skill SHALL document: cancel → `tix move KEY not-planned --reason …`; du
 
 ### Requirement: Merge and follow-up procedure
 
-The skill SHALL describe the merge procedure: merge (not rebase) the default branch, run `tix resolve`, `git add` exactly the paths it reports, and complete every reported follow-up (branch and PR renames, proposal `ticket:` lines, cleanup and `tix edit` fixes after a retirement or schema change) before any further lifecycle step on that ticket. On a `conflict` naming branch-only events or ids, it SHALL direct `tix resolve --drop-event` / `--reid` and a later `tix` redo, never hand edits.
+The skill SHALL describe the merge procedure: merge (not rebase) the default branch, run `tix resolve`, `git add` exactly the paths it reports, and complete every reported follow-up (branch and PR renames, proposal `ticket:` lines, cleanup and `tix edit` fixes after a retirement or schema change) before any further lifecycle step on that ticket. It SHALL warn that a cleanup follow-up for a retired state always targets `workflow.initial`, so for a retired `done`-category state it reopens the ticket and clears its resolution; the agent then closes it again with `tix move` to an active state if it should stay closed. On a `conflict` naming branch-only events or ids, it SHALL direct `tix resolve --drop-event` / `--reid` and a later `tix` redo, never hand edits.
 
 #### Scenario: Renumbered ticket
 - **WHEN** `tix resolve` reports that `T-43` became `T-44` with a branch-rename follow-up
