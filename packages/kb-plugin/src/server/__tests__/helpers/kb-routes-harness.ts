@@ -66,12 +66,16 @@ export function buildApp(knownCwds: string[]): { app: FastifyInstance; registry:
   return { app, registry };
 }
 
-/** Poll GET /stats until `pred` holds (reindex is now non-blocking / 202). */
+/**
+ * Poll GET /stats until `pred` holds (reindex is now non-blocking / 202). Liveness ceiling, not a
+ * budget: 160 × 25 ms = 4 s, inside the default 5 s test timeout. The old 1.5 s ceiling flaked
+ * on loaded CI runners ("stats never settled", develop CI 15 Dec) mid worker-thread reindex.
+ */
 export async function pollStats(
   app: FastifyInstance,
   cwd: string,
   pred: (b: { indexing: boolean; chunks: number; jobStatus: string; lastError?: string }) => boolean,
-  tries = 60,
+  tries = 160,
 ): Promise<{ indexing: boolean; chunks: number; jobStatus: string; lastError?: string }> {
   for (let i = 0; i < tries; i++) {
     const s = await app.inject({ method: "GET", url: `/api/kb/stats?cwd=${encodeURIComponent(cwd)}` });
