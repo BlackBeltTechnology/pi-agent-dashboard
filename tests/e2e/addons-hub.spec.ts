@@ -681,7 +681,13 @@ test.describe("Add-ons Browse → package details form", () => {
     await row.waitFor({ state: "visible", timeout: 30_000 });
     test.skip((await row.getAttribute("data-state")) !== "idle", "precondition: pi-dashboard-openspec-pipeline is not installed in the harness");
 
-    await row.getByRole("group").locator("div.truncate").first().click();
+    // The title's stretched overlay covers the description, so a real pointer click there lands on the
+    // title button (Playwright's locator.click would refuse: "intercepts pointer events").
+    const desc = row.getByRole("group").locator("div.truncate").first();
+    await desc.scrollIntoViewIfNeeded();
+    const box = await desc.boundingBox();
+    expect(box).not.toBeNull();
+    await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
     const dialog = page.getByTestId("package-details-dialog");
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole("heading", { name: "pi-dashboard-openspec-pipeline" })).toBeVisible();
