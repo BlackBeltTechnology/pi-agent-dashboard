@@ -39,6 +39,8 @@ In a provider's **Edit** dialog, **Advanced** holds **Variables** and **View as 
 
 During any sign-in, a spinner shows only while the dashboard waits, for example for the browser or a device code. A question never shows a spinner.
 
+When you finish a sign-in or save a key for a provider from a package, the dashboard fetches that provider's models. Open sessions then list them in their model selector without being reopened. **Refresh models** does the same for every provider from a package.
+
 ## What Test does
 
 A connected provider can show **Connected** and still fail in a session: an expired subscription, a retired model, or a quota limit only appears when a real request runs. **Test** sends one tiny reply request from the dashboard server to a model of that provider. It asks for a single word and allows 16 output tokens. The request uses a little of your quota.

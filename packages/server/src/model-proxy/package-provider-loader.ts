@@ -28,6 +28,7 @@ import type {
 import { listManagedPackageOwnership } from "@blackbelt-technology/pi-dashboard-shared/plugin-bridge-register.js";
 import { getDefaultRegistry } from "@blackbelt-technology/pi-dashboard-shared/tool-registry/index.js";
 import { AGENT_DIR } from "../pi/pi-resource-activation.js";
+import { refreshPackageProviders } from "./package-model-refresh.js";
 import type {
   NativeProviderLike,
   PackageGroupSnapshot,
@@ -124,6 +125,8 @@ export interface PackageRefreshOutcome {
   models: Map<string, PackageProviderModel[]>;
   /** Provider id → error its `refreshModels` threw (previous models stay listed). */
   errors: Map<string, string>;
+  /** A stored model list changed (coordinator runs). See change: refresh-session-models-on-provider-change. */
+  changed?: boolean;
 }
 
 /** Per-provider refresh result kept for the route. */
@@ -148,8 +151,22 @@ export async function refreshPackageModels(runtime: RefreshableRuntime, ids: str
   for (const id of ids) {
     const err = result?.errors?.get(id);
     if (err !== undefined) outcome.errors.set(id, errMsg(err));
-    else outcome.models.set(id, runtime.getModels(id).map((m) => (m.name ? { id: m.id, name: m.name } : { id: m.id })));
+    else outcome.models.set(id, modelsOf(runtime, id));
   }
+  return outcome;
+}
+
+const modelsOf = (runtime: RefreshableRuntime, id: string): PackageProviderModel[] =>
+  runtime.getModels(id).map((m) => (m.name ? { id: m.id, name: m.name } : { id: m.id }));
+
+/**
+ * Refresh through the package refresh coordinator (D2): per-id scoped network
+ * refreshes that persist to the shared store. See change: refresh-session-models-on-provider-change.
+ */
+async function refreshPackageModelsShared(runtime: RefreshableRuntime, ids: string[]): Promise<PackageRefreshOutcome> {
+  const run = await refreshPackageProviders(ids, "refresh");
+  const outcome: PackageRefreshOutcome = { models: new Map(), errors: run.errors, changed: run.changed };
+  for (const id of ids) if (!run.errors.has(id)) outcome.models.set(id, modelsOf(runtime, id));
   return outcome;
 }
 
@@ -176,6 +193,8 @@ export interface PackageProviderLoaderDeps {
   getApplyStates: () => readonly PackageProviderApplyState[] | Promise<readonly PackageProviderApplyState[]>;
   /** `runtime.refresh({ allowNetwork: true })` on the server runtime (Refresh runs). */
   refreshRuntime?: (providerIds: string[]) => Promise<PackageRefreshOutcome | undefined>;
+  /** `credentials_updated` to bridges after a Refresh run whose stored lists changed (D3). */
+  notifyBridges?: () => void;
   now?: () => number;
   budgetMs?: number;
   log?: (line: string) => void;
@@ -294,6 +313,10 @@ export class PackageProviderLoader implements PackageProviderSource {
     this.deps.broadcast = broadcast;
   }
 
+  setNotifyBridges(notifyBridges: PackageProviderLoaderDeps["notifyBridges"]): void {
+    this.deps.notifyBridges = notifyBridges;
+  }
+
   // ── PackageProviderSource ──
 
   getGroups(): readonly PackageGroupSnapshot[] {
@@ -380,7 +403,11 @@ export class PackageProviderLoader implements PackageProviderSource {
     try {
       await this.deps.reconcile();
       if (req.refresh && this.deps.refreshRuntime) {
-        this.recordRefresh(await this.deps.refreshRuntime(this.refreshableIds()));
+        // Every applied package id, natives included (D2).
+        const ids = (await this.getApplyStates()).filter((s) => s.applied).map((s) => s.name);
+        const outcome = await this.deps.refreshRuntime(ids);
+        this.recordRefresh(outcome);
+        if (outcome?.changed) this.deps.notifyBridges?.();
         // The registry re-checks refreshed models for `!command` headers (D4.3).
         await this.deps.reconcile();
       }
@@ -524,6 +551,7 @@ export class PackageProviderLoader implements PackageProviderSource {
       if (!live()) return;
       group.registrations.set(name, config);
       group.hasProviders = true;
+      this.refreshState.delete(name);
       this.afterLateChange();
     };
     runtime.unregisterProvider = (name: string) => {
@@ -531,10 +559,14 @@ export class PackageProviderLoader implements PackageProviderSource {
       // Both maps: a name may be held as a config registration or a complete provider object.
       const removed = group.registrations.delete(name);
       if (!group.natives.delete(name) && !removed) return;
+      this.refreshState.delete(name);
       this.afterLateChange();
     };
     runtime.registerNativeProvider = (provider: { id?: string }) => {
-      if (live() && this.recordNative(group, provider)) this.afterLateChange();
+      if (!live() || !this.recordNative(group, provider)) return;
+      // A late replacement's models supersede the last Refresh snapshot.
+      if (typeof provider.id === "string") this.refreshState.delete(provider.id);
+      this.afterLateChange();
     };
     runtime.registerVirtualModel = (definition: { provider?: string; id?: string }) => {
       if (live()) this.recordVirtual(group, definition);
@@ -575,16 +607,15 @@ export class PackageProviderLoader implements PackageProviderSource {
     return this.refreshState.get(name);
   }
 
-  /** Provider ids whose registration implements `refreshModels`. */
-  private refreshableIds(): string[] {
-    return this.getGroups().flatMap((g) =>
-      g.registrations.filter((r) => !r.native && typeof r.config.refreshModels === "function").map((r) => r.name),
-    );
-  }
-
   /** A reloaded group re-registers its static list; earlier refresh results no longer apply. */
   private clearRefreshState(prev: GroupState | undefined, next: GroupState): void {
-    for (const name of [...(prev?.registrations.keys() ?? []), ...next.registrations.keys()]) {
+    // Natives too: Refresh records their snapshots (D2). See change: refresh-session-models-on-provider-change.
+    for (const name of [
+      ...(prev?.registrations.keys() ?? []),
+      ...(prev?.natives.keys() ?? []),
+      ...next.registrations.keys(),
+      ...next.natives.keys(),
+    ]) {
       this.refreshState.delete(name);
     }
   }
@@ -692,7 +723,7 @@ function createDefaultPackageProviderLoader(
     },
     getApplyStates: getPackageApplyStates,
     refreshRuntime: async (ids) =>
-      refreshPackageModels((await getServerModelRuntime()).runtime as unknown as RefreshableRuntime, ids),
+      refreshPackageModelsShared((await getServerModelRuntime()).runtime as unknown as RefreshableRuntime, ids),
     log: (line) => console.log(line),
     ...overrides,
   });

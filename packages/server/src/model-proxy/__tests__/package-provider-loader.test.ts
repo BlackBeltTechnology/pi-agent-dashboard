@@ -406,6 +406,52 @@ describe("load + bind", () => {
     expect(loader.getStatus().skipped).toEqual([{ source: "npm:@x/native", reason: "virtual_model", name: "virt/v1" }]);
   });
 
+  it("a reloaded native drops its Refresh snapshot (refresh-session-models-on-provider-change)", async () => {
+    const pkg = pkgExt("npm:@x/native", "@x/native");
+    const refreshRuntime = vi.fn(async (ids: string[]) => ({
+      models: new Map(ids.map((id) => [id, [{ id: "old" }]])),
+      errors: new Map(),
+    }));
+    const { loader } = makeLoader(
+      {
+        extensions: [pkg],
+        configured: [],
+        factories: { [pkg.path]: (api) => api.registerNativeProvider(nativeProvider("native-p")) },
+      },
+      { refreshRuntime, getApplyStates: () => [{ name: "native-p", groupId: "g", applied: true }] },
+    );
+    await loader.requestRun({ trigger: "refresh", refresh: true });
+    expect(loader.getRefreshState("native-p")).toEqual({ models: [{ id: "old" }] });
+    await loader.requestRun({ trigger: "activation" });
+    expect(loader.getRefreshState("native-p")).toBeUndefined();
+  });
+
+  it("a late native replacement drops its Refresh snapshot (refresh-session-models-on-provider-change)", async () => {
+    const pkg = pkgExt("npm:@x/native", "@x/native");
+    let lateApi: FakeApi | undefined;
+    const refreshRuntime = vi.fn(async (ids: string[]) => ({
+      models: new Map(ids.map((id) => [id, [{ id: "old" }]])),
+      errors: new Map(),
+    }));
+    const { loader } = makeLoader(
+      {
+        extensions: [pkg],
+        configured: [],
+        factories: {
+          [pkg.path]: (api) => {
+            lateApi = api;
+            api.registerNativeProvider(nativeProvider("native-p"));
+          },
+        },
+      },
+      { refreshRuntime, getApplyStates: () => [{ name: "native-p", groupId: "g", applied: true }] },
+    );
+    await loader.requestRun({ trigger: "refresh", refresh: true });
+    expect(loader.getRefreshState("native-p")).toBeDefined();
+    lateApi!.registerNativeProvider(nativeProvider("native-p", 4));
+    expect(loader.getRefreshState("native-p")).toBeUndefined();
+  });
+
   it("#E49 a native registered after the factory returned is applied without another load and announced", async () => {
     const pkg = pkgExt("npm:@x/late-native", "@x/late-native");
     let lateApi: FakeApi | undefined;
@@ -612,6 +658,27 @@ describe("runs", () => {
     await loader.requestRun({ trigger: "refresh", refresh: true });
     expect(refreshRuntime).toHaveBeenCalledTimes(1);
     expect(reconcile).toHaveBeenCalled();
+  });
+
+  it("#E12 refresh covers every applied package id, natives included, and notifies on change", async () => {
+    const refreshRuntime = vi.fn(async (_ids: string[]) => ({ models: new Map(), errors: new Map(), changed: true }));
+    const notifyBridges = vi.fn();
+    const getApplyStates = () => [
+      { name: "a", groupId: "g", applied: true },
+      { name: "n", groupId: "g", applied: true },
+      { name: "x", groupId: "g", applied: false },
+    ];
+    const { loader } = makeLoader(
+      { extensions: [], configured: [], factories: {} },
+      { refreshRuntime, notifyBridges, getApplyStates },
+    );
+    await loader.requestRun({ trigger: "refresh", refresh: true });
+    expect(refreshRuntime).toHaveBeenCalledWith(["a", "n"]);
+    expect(notifyBridges).toHaveBeenCalledTimes(1);
+
+    refreshRuntime.mockResolvedValueOnce({ models: new Map(), errors: new Map(), changed: false });
+    await loader.requestRun({ trigger: "refresh", refresh: true });
+    expect(notifyBridges).toHaveBeenCalledTimes(1);
   });
 });
 

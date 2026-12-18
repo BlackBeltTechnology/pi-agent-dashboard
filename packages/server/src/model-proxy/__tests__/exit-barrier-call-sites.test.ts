@@ -13,6 +13,7 @@ import { exitBarrier, ServerStoppingError } from "../../lifecycle/credential-exi
 import { InternalAuthStorage } from "../internal-auth-storage.js";
 import * as singleton from "../registry-singleton.js";
 import { _setRuntimeModuleLoaderForTests, runtimeCreateOptions } from "../server-model-runtime.js";
+import { PackageSharedModelsStore } from "../shared-models-store.js";
 
 const AUTH_DIR = path.join(os.homedir(), ".pi", "agent");
 const AUTH_PATH = path.join(AUTH_DIR, "auth.json");
@@ -125,5 +126,12 @@ describe("T6: only the audited sites start runtime auth work", () => {
 
   it("the runtime is still created with no model network and no refresh on create", () => {
     expect(runtimeCreateOptions({} as never)).toMatchObject({ allowModelNetwork: false, refreshOnCreate: false });
+  });
+
+  it("#E6 a store path adds the package-scoped models store, other options unchanged", () => {
+    const opts = runtimeCreateOptions({} as never, "/x/models-store.json");
+    expect(opts).toMatchObject({ modelsPath: null, refreshOnCreate: false, allowModelNetwork: false });
+    expect(opts.modelsStore).toBeInstanceOf(PackageSharedModelsStore);
+    expect(opts.modelsStore?.path).toBe("/x/models-store.json");
   });
 });

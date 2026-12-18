@@ -200,6 +200,21 @@ describe("GET / DELETE /api/package-providers/:id/credential", () => {
   });
 });
 
+describe("setup sync (#E14)", () => {
+  it("PUT and DELETE run the coordinator for the id, then a follow-up notify even when nothing changed", async () => {
+    const notifyBridges = vi.fn();
+    const refreshProvider = vi.fn(async () => ({ changed: false, errors: new Map(), retried: [] }));
+    await setup(["K6"], undefined, { notifyBridges, refreshProvider });
+    expect((await put("vars", { key: "k1" })).statusCode).toBe(200);
+    expect(refreshProvider).toHaveBeenLastCalledWith("vars", "credential");
+    await vi.waitFor(() => expect(notifyBridges).toHaveBeenCalledTimes(2));
+    expect((await del("vars")).statusCode).toBe(200);
+    expect(refreshProvider).toHaveBeenCalledTimes(2);
+    expect(refreshProvider).toHaveBeenLastCalledWith("vars", "credential");
+    await vi.waitFor(() => expect(notifyBridges).toHaveBeenCalledTimes(4));
+  });
+});
+
 describe("credential write faults", () => {
   it("#X1 a refresh that never settles: the answer is bounded (availabilityWaitMs), stored, refresh without network", async () => {
     // The bound is injected (production default 5 s); the refresh never settles, so an unbounded wait

@@ -5,10 +5,10 @@
  * See change: package-registered-provider-loading (test-plan #X3, #E21, #E22).
  */
 
-import type { PackageProvidersResponse } from "@blackbelt-technology/pi-dashboard-shared/package-providers.js";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import type { PackageProvidersResponse } from "@blackbelt-technology/pi-dashboard-shared/package-providers.js";
 import Fastify from "fastify";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { beginFlow } from "../auth/begin-flow.js";
@@ -343,6 +343,8 @@ describe("POST /api/package-providers/refresh (#E31)", () => {
     const { loader } = makeFakeLoader(world, {
       broadcast,
       reconcile,
+      // Refresh covers the applied package ids (D2). See change: refresh-session-models-on-provider-change.
+      getApplyStates: () => ["acme-llm", "flaky-llm"].map((name) => ({ name, groupId: "g", applied: true })),
       refreshRuntime: (providerIds) => refreshPackageModels(runtime, providerIds),
     });
     await loader.requestRun({ trigger: "startup" });
@@ -493,8 +495,39 @@ describe("POST /api/package-providers/:id/sign-in", () => {
     const auth = JSON.parse(stored());
     expect(auth.a).toMatchObject({ type: "oauth", refresh: "r", access: "a", env: { REGION: "eu" } });
     expect(notifyBridges).toHaveBeenCalled();
-    expect(refreshProvider).toHaveBeenCalledWith("a");
+    expect(refreshProvider).toHaveBeenCalledWith("a", "signin");
     expect(typeof (legacyOauth as any).deviceId).toBe("function");
+  });
+
+  it("#E13 sign-in: immediate notify, then a follow-up notify only after the coordinator settles", async () => {
+    const { signIn, notifyBridges, refreshProvider } = setup({ keyconnect: { apiKey: apiKeyLogin } });
+    let resolveRefresh!: () => void;
+    refreshProvider.mockImplementation(() => new Promise<void>((r) => { resolveRefresh = r; }));
+    const { flowId } = JSON.parse((await signIn("keyconnect", "api_key")).body);
+    answer(flowId, "sk-live-1");
+    expect((await settle(flowId))?.status).toBe("complete");
+    expect(refreshProvider).toHaveBeenCalledWith("keyconnect", "signin");
+    expect(notifyBridges).toHaveBeenCalledTimes(1);
+    await new Promise((r) => setTimeout(r, 10));
+    expect(notifyBridges).toHaveBeenCalledTimes(1);
+    resolveRefresh();
+    await vi.waitFor(() => expect(notifyBridges).toHaveBeenCalledTimes(2));
+  });
+
+  it("#E16 a failed sign-in runs no coordinator and no follow-up notify", async () => {
+    const failing: Login = async (i) => {
+      await i.prompt({ type: "secret", message: "Enter API key" });
+      throw new Error("denied");
+    };
+    const { signIn, notifyBridges, refreshProvider } = setup({ keyconnect: { apiKey: failing } });
+    const { flowId } = JSON.parse((await signIn("keyconnect", "api_key")).body);
+    const flow = getFlow(flowId)!;
+    answer(flowId, "bad");
+    await flow.settled;
+    expect(flow.status).toBe("error");
+    await new Promise((r) => setTimeout(r, 10));
+    expect(refreshProvider).not.toHaveBeenCalled();
+    expect(notifyBridges).not.toHaveBeenCalled();
   });
 
   it("#E63 api key sign-in stores the key and keeps stored env", async () => {

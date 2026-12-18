@@ -36,7 +36,7 @@ Files in this directory. One row per source file.
 | `openspec-group-routes.ts` | REST routes for `/api/openspec/groups` CRUD + assignment. → see `openspec-group-routes.ts.AGENTS.md` |
 | `openspec-routes.ts` | REST routes: openspec-archive, pi-resources (cwd optional → falls back to `process.cwd()` for the global… →… → see `openspec-routes.ts.AGENTS.md` |
 | `package-health-routes.ts` | `registerPackageHealthRoutes`. `GET /api/packages/health` (scan global `packages[]`). → see `package-health-routes.ts.AGENTS.md` |
-| `package-providers-routes.ts` | `registerPackageProvidersRoutes(fastify,{loader,readAuth?,sessionProviders?})`: `GET /api/package-providers`… → see `package-providers-routes.ts.AGENTS.md` |
+| `package-providers-routes.ts` | `registerPackageProvidersRoutes(fastify,{loader,readAuth?,sessionProviders?})`: `GET /api/package-providers`… → see `package-providers-routes.ts.AGENTS.md` Setup sync: sign-in success + credential PUT/DELETE → `refreshProvider(id,trigger)` (default coordinator), then follow-up `notifyBridges()`. See change: refresh-session-models-on-provider-change. |
 | `package-routes.ts` | Extension/package management routes. Exports `registerPackageRoutes`. → see `package-routes.ts.AGENTS.md` |
 | `pairing-routes.ts` | Server-identity challenge + device-pairing routes. Exports `registerPairingRoutes`,… Operator-only… → see `pairing-routes.ts.AGENTS.md` |
 | `pi-changelog-routes.ts` | `GET /api/pi-core/changelog?pkg&from&to`. Whitelist-validates `pkg` against `CORE_PACKAGE_NAMES`. → see `pi-changelog-routes.ts.AGENTS.md` |
@@ -54,7 +54,7 @@ Files in this directory. One row per source file.
 | `preferences-display-routes.ts` | REST routes `GET /api/preferences/display` (returns `{ global: DisplayPrefs|undefined, sessionOverrides:… → see `preferences-display-routes.ts.AGENTS.md` |
 | `preferences-auto-name-routes.ts` | REST routes `GET /api/preferences/auto-name` (returns `{autoNameSessions:boolean}`, default true) + `PATCH… →… → see `preferences-auto-name-routes.ts.AGENTS.md` |
 | `preferences-worktree-init-routes.ts` | REST routes `GET /api/preferences/worktree-auto-init` (returns `{autoInitWorktreeOnSpawn:boolean}`) + `PATCH… → see `preferences-worktree-init-routes.ts.AGENTS.md` |
-| `provider-auth-routes.ts` | Provider OAuth (delegated to pi-ai) + API-key auth. Exports `registerProviderAuthRoutes`. → see `provider-auth-routes.ts.AGENTS.md` |
+| `provider-auth-routes.ts` | Provider OAuth (delegated to pi-ai) + API-key auth. Exports `registerProviderAuthRoutes`. → see `provider-auth-routes.ts.AGENTS.md` Package ids: api-key PUT + DELETE run the coordinator (`refreshPackageProvider` dep) then a follow-up notify. See change: refresh-session-models-on-provider-change. |
 | `provider-health-cache.ts` | In-memory per-provider health cache `{ok,status,error,modelCount,testedAt}` (credential-free). → see `provider-health-cache.ts.AGENTS.md` |
 | `provider-override-routes.ts` | `GET`/`PUT /api/provider-overrides/:provider` on `models.json`… → see `provider-override-routes.ts.AGENTS.md` |
 | `provider-routes.ts` | Custom LLM provider read/write to `~/.pi/agent/providers.json`. Exports `registerProviderRoutes`. → see `provider-routes.ts.AGENTS.md` |

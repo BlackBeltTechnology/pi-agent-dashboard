@@ -8,6 +8,7 @@ import { archiveCompleted as openspecArchiveCompleted } from "@blackbelt-technol
 import { normalizePath } from "@blackbelt-technology/pi-dashboard-shared/platform/paths.js";
 import { isGroupByMode } from "@blackbelt-technology/pi-dashboard-shared/session-group-by.js";
 import { getPiTrustMirror } from "../access/pi-trust-mirror-service.js";
+import { maybeSharedPackageRefresh } from "../model-proxy/package-model-refresh.js";
 import { scheduleProjectSeed } from "../project-seed.js";
 import { safeRealpathSync } from "../resolve-path.js";
 import { seedDiscoveredHistory } from "../session/seed-discovered-history.js";
@@ -606,6 +607,8 @@ export function handlePiGatewayForward(
       break;
     case "request_models":
       piGateway.sendToSession(msg.sessionId, { type: "request_models", sessionId: msg.sessionId });
+      // Throttled package model refresh; never awaited. See change: refresh-session-models-on-provider-change (D4).
+      maybeSharedPackageRefresh();
       break;
     case "request_providers":
       // See change: replace-hardcoded-provider-lists.

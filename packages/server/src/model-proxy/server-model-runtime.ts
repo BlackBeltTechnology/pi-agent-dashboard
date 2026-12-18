@@ -15,8 +15,10 @@
  *
  * See change: collapse-model-proxy-onto-modelruntime (D1, D4, D6).
  */
+import { join } from "node:path";
 import { getDefaultRegistry } from "@blackbelt-technology/pi-dashboard-shared/tool-registry/index.js";
 import { DashboardCredentialStore, type RuntimeCredentialStore } from "../auth/dashboard-credential-store.js";
+import { PackageSharedModelsStore } from "./shared-models-store.js";
 
 /** Package the runtime comes from — the only pi surface the server loads (diagnostics label). */
 const PI_CODING_AGENT_PACKAGE = "@earendil-works/pi-coding-agent";
@@ -85,6 +87,8 @@ export interface CreateRuntimeOptions {
   modelsPath: null;
   refreshOnCreate: false;
   allowModelNetwork: false;
+  /** Package ids share pi's `models-store.json`; others stay in memory (D1). See change: refresh-session-models-on-provider-change. */
+  modelsStore?: PackageSharedModelsStore;
 }
 
 /** The slice of the pi-coding-agent index the server consumes. */
@@ -100,6 +104,8 @@ export interface ServerModelRuntimeHandle {
   version: string | undefined;
   /** pi's `getAgentDir`, for locating `models.json`. See change: add-radius-provider-login. */
   getAgentDir?: () => string;
+  /** The runtime's models store (read by the package refresh coordinator). */
+  modelsStore?: PackageSharedModelsStore;
 }
 
 /** A failed `create()` carries the resolved version for diagnostics. */
@@ -114,9 +120,21 @@ export class ModelRuntimeUnavailableError extends Error {
 
 export type ModuleLoader = () => Promise<unknown>;
 
+/** Applied package provider ids (wired by server.ts; a setter avoids an import cycle via the registry). */
+let sharedModelIds: () => ReadonlySet<string> = () => new Set();
+export function setSharedModelsIds(source: () => ReadonlySet<string>): void {
+  sharedModelIds = source;
+}
+
 /** The exact options every server runtime is created with. Exported so tests pin them. */
-export function runtimeCreateOptions(credentials: RuntimeCredentialStore): CreateRuntimeOptions {
-  return { credentials, modelsPath: null, refreshOnCreate: false, allowModelNetwork: false };
+export function runtimeCreateOptions(credentials: RuntimeCredentialStore, storePath?: string): CreateRuntimeOptions {
+  const base = { credentials, modelsPath: null, refreshOnCreate: false, allowModelNetwork: false } as const;
+  if (!storePath) return base;
+  const modelsStore = new PackageSharedModelsStore({
+    isShared: (id) => sharedModelIds().has(id),
+    path: storePath,
+  });
+  return { ...base, modelsStore };
 }
 
 /** Loads through the registry so the selected/overridden pi install is the one used (D3). */
@@ -135,7 +153,9 @@ async function createRuntime(): Promise<ServerModelRuntimeHandle> {
     if (typeof ModelRuntime?.create !== "function") {
       throw new Error(`ModelRuntime.create is not exported by ${PI_CODING_AGENT_PACKAGE}`);
     }
-    const runtime = await ModelRuntime.create(runtimeCreateOptions(new DashboardCredentialStore()));
+    const storePath = typeof mod.getAgentDir === "function" ? join(mod.getAgentDir(), "models-store.json") : undefined;
+    const options = runtimeCreateOptions(new DashboardCredentialStore(), storePath);
+    const runtime = await ModelRuntime.create(options);
     if (typeof runtime?.getProviders !== "function") {
       throw new Error("ModelRuntime.getProviders is not a function");
     }
@@ -143,6 +163,7 @@ async function createRuntime(): Promise<ServerModelRuntimeHandle> {
       runtime,
       version,
       getAgentDir: typeof mod.getAgentDir === "function" ? mod.getAgentDir : undefined,
+      modelsStore: options.modelsStore,
     };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
