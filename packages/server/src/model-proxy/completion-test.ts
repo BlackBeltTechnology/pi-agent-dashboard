@@ -17,6 +17,7 @@
  *
  * See change: add-provider-completion-test (D1, D3-D8).
  */
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -610,6 +611,9 @@ async function performCall(plan: Plan): Promise<ProviderTestResponse> {
       signal: controller.signal,
       maxTokens: MAX_TOKENS,
       timeoutMs: CALL_TIMEOUT_MS,
+      // Some providers route per conversation and reject calls without one (OpenCode Go:
+      // pi-ai sends `x-opencode-session` only when a sessionId is given). One per attempt.
+      sessionId: `provider-test-${randomUUID()}`,
       ...(plan.transport ? { transport: plan.transport } : {}),
       ...(guard ? { fetch: guard.fetch } : {}),
       onResponse: (response) => {

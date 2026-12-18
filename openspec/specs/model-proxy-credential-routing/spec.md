@@ -358,3 +358,19 @@ A provider the server applied from the global package load SHALL count as creden
 - **GIVEN** `auth.json` holds no credential for built-in `openai` and the server's environment exports `OPENAI_API_KEY`
 - **WHEN** a client reads `/api/models`
 - **THEN** no `openai/*` model SHALL be listed
+
+### Requirement: Server model calls are sent like a pi session's
+Every call through the server's runtime stream function (the `/v1` proxy, the brief and mermaid-repair features) SHALL carry a fresh per-call session id (`dashboard-<uuid>`) and pi's client identity (attribution `pi`, `https://pi.dev`, `cli-agent`). A caller SHALL NOT choose the session id. The server SHALL NOT import pi-ai to obtain the identity.
+
+#### Scenario: OpenCode Go through the proxy
+- **GIVEN** an `opencode-go` model usable in pi sessions
+- **WHEN** a client sends a `/v1` request for it
+- **THEN** the upstream request SHALL carry an `x-opencode-session` header
+
+#### Scenario: Attribution headers
+- **WHEN** a request is routed to OpenRouter, NVIDIA NIM or OpenCode
+- **THEN** it SHALL carry the attribution headers a pi session's request carries
+
+#### Scenario: Caller-supplied session id is ignored
+- **WHEN** a caller passes `sessionId` in its options
+- **THEN** the runtime SHALL receive a server-generated `dashboard-<uuid>` instead
