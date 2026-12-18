@@ -3076,7 +3076,10 @@ export function reduceEvent(
       // transitions the most recent matching started row in place, instead of
       // appending a duplicate. Keeps chat clean for started → terminal pairs.
       // See change: fix-extension-slash-commands-in-dashboard.
-      if (status === "completed" || status === "error") {
+      // `started` also takes over a pending `deferred` row of the same command
+      // (a queued /reload firing), so one row walks deferred → started →
+      // terminal. See change: fix-reload-during-run.
+      if (status === "completed" || status === "error" || status === "started") {
         let replaced = false;
         const updated = next.messages.slice();
         for (let i = updated.length - 1; i >= 0; i--) {
@@ -3084,7 +3087,7 @@ export function reduceEvent(
           if (
             m?.role === "commandFeedback" &&
             m?.args?.command === command &&
-            (m?.args?.status === "started" || m?.args?.status === "deferred")
+            (status === "started" ? m?.args?.status === "deferred" : m?.args?.status === "started" || m?.args?.status === "deferred")
           ) {
             updated[i] = {
               ...m,

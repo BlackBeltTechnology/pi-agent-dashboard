@@ -113,8 +113,8 @@ Blocked by: 3, 4
 
 Blocked by: 2, 3, 4, 5
 
-- [ ] 7.1 E2E: reload while a flow runs (seam: L3 e2e), exemplar `tests/e2e/headless-reload-dispatch.spec.ts`: input harness headless session running the synthetic flow fixture (`docker/fixtures/sample-git/.pi/flows/flows/e2e/synthetic`) · trigger click reload in the composer while the flow runs · observable a deferred reload row appears; the flow card ends `success` (not `aborted`); then one `/reload` completed row (test-plan #F1)
-- [ ] 7.2 E2E: transcript never empties across a respawn (seam: L3 e2e), exemplar `tests/e2e/headless-reload-dispatch.spec.ts`: input harness headless session with ≥ 20 transcript rows open in the browser · trigger reload (idle) → respawn · observable rendered row count never 0 at any poll during the reload; afterwards ≥ the previous count with no duplicate row ids (test-plan #F2)
+- [x] 7.1 E2E: reload while a flow runs (seam: L3 e2e), exemplar `tests/e2e/headless-reload-dispatch.spec.ts`: input harness headless session running the synthetic flow fixture (`docker/fixtures/sample-git/.pi/flows/flows/e2e/synthetic`) · trigger click reload in the composer while the flow runs · observable a deferred reload row appears; the flow card ends `success` (not `aborted`); then one `/reload` completed row (test-plan #F1)
+- [x] 7.2 E2E: transcript never empties across a respawn (seam: L3 e2e), exemplar `tests/e2e/headless-reload-dispatch.spec.ts`: input harness headless session with ≥ 20 transcript rows open in the browser · trigger reload (idle) → respawn · observable rendered row count never 0 at any poll during the reload; afterwards ≥ the previous count with no duplicate row ids (test-plan #F2)
 
 ## Workflow follow-up
 

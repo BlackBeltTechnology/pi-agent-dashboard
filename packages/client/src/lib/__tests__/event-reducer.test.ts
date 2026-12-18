@@ -3201,6 +3201,15 @@ describe("command_feedback /reload deferred → terminal (F3)", () => {
     expect((rows(s)[0] as any).args.status).toBe("completed");
   });
 
+  it("deferred → started → completed walks ONE row (a queued headless respawn)", () => {
+    let s = reduceEvent(createInitialState(), fb("deferred", "waiting"));
+    s = reduceEvent(s, fb("started"));
+    expect(rows(s)).toHaveLength(1);
+    s = reduceEvent(s, fb("completed"));
+    expect(rows(s)).toHaveLength(1);
+    expect((rows(s)[0] as any).args.status).toBe("completed");
+  });
+
   it("terminal error also replaces the deferred row", () => {
     let s = reduceEvent(createInitialState(), fb("deferred", "waiting"));
     s = reduceEvent(s, fb("error", "boom"));

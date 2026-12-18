@@ -20,6 +20,12 @@ function rowIdentity(m: ChatMessage): string | undefined {
   return undefined;
 }
 
+/** `{command, status}` of a commandFeedback row. */
+function cmdArgs(m: ChatMessage): { command?: string; status?: string } | undefined {
+  if (m.role !== "commandFeedback") return undefined;
+  return (m as { args?: { command?: string; status?: string } }).args;
+}
+
 export function mergeRebuiltTranscript(held: SessionState, rebuilt: SessionState): SessionState {
   // Nothing rebuilt: keep what was shown rather than blank the view.
   if (rebuilt.messages.length === 0) return held;
@@ -34,10 +40,53 @@ export function mergeRebuiltTranscript(held: SessionState, rebuilt: SessionState
   }
   if (anchorKey === undefined) return rebuilt;
   const at = heldRows.findIndex((m) => rowIdentity(m) === anchorKey);
-  if (at <= 0) return rebuilt;
-  const prefix = heldRows.slice(0, at).filter((m) => {
+  const prefix =
+    at <= 0
+      ? []
+      : heldRows.slice(0, at).filter((m) => {
+          const k = rowIdentity(m);
+          return k === undefined || !rebuiltKeys.has(k);
+        });
+  // Dashboard-only rows the view showed inside the rebuilt window (no
+  // session-file identity, e.g. a `/reload` command_feedback the wipe dropped
+  // from the store) stay, right after the identified row they followed.
+  // Same row already in the rebuild (ids like `cmdfb-<n>` are positional, so
+  // compare content too), or a pending command row the rebuild settled.
+  const sameRow = (a: ChatMessage, b: ChatMessage) =>
+    a.id === b.id && a.role === b.role && a.content === b.content && JSON.stringify(a.args) === JSON.stringify(b.args);
+  const settled = new Set(
+    rebuilt.messages
+      .map((m) => cmdArgs(m))
+      .filter((a) => a && (a.status === "completed" || a.status === "error"))
+      .map((a) => a?.command),
+  );
+  const superseded = (m: ChatMessage) => {
+    const a = cmdArgs(m);
+    return !!a && (a.status === "started" || a.status === "deferred") && settled.has(a.command);
+  };
+  const after = new Map<string | undefined, ChatMessage[]>();
+  let lastKey: string | undefined;
+  for (const m of heldRows.slice(Math.max(at, 0))) {
     const k = rowIdentity(m);
-    return k === undefined || !rebuiltKeys.has(k);
-  });
-  return prefix.length === 0 ? rebuilt : { ...rebuilt, messages: [...prefix, ...rebuilt.messages] };
+    if (k !== undefined) {
+      if (rebuiltKeys.has(k)) lastKey = k;
+      continue;
+    }
+    if (superseded(m) || rebuilt.messages.some((r) => sameRow(r, m))) continue;
+    const list = after.get(lastKey) ?? [];
+    list.push(m);
+    after.set(lastKey, list);
+  }
+  if (prefix.length === 0 && after.size === 0) return rebuilt;
+  const body: ChatMessage[] = [];
+  for (const m of rebuilt.messages) {
+    body.push(m);
+    const k = rowIdentity(m);
+    if (k !== undefined && after.has(k)) {
+      body.push(...(after.get(k) ?? []));
+      after.delete(k);
+    }
+  }
+  for (const rest of after.values()) body.push(...rest);
+  return { ...rebuilt, messages: [...prefix, ...body] };
 }

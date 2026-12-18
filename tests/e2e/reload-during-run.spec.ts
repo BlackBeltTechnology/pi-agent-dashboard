@@ -49,6 +49,13 @@ async function reloadPills(page: Page): Promise<string[]> {
   );
 }
 
+async function sessionStatus(page: Page, sessionId: string): Promise<string> {
+  return page.evaluate(async (sid: string) => {
+    const body = (await (await fetch("/api/sessions")).json()) as { data?: Array<{ id: string; status?: string }> };
+    return (body.data ?? []).find((s) => s.id === sid)?.status ?? "missing";
+  }, sessionId);
+}
+
 async function headlessSession(page: Page): Promise<string> {
   const card = await spawnFreshGitSession(page);
   const sid = (await card.getAttribute("data-session-id")) ?? "";
@@ -99,10 +106,13 @@ test.describe("reload during a run (L3)", () => {
     await gotoDashboard(page);
     const previous = await setSpawnStrategy(page, "headless");
     try {
-      await headlessSession(page);
+      const sid = await headlessSession(page);
+      // The transcript is virtualized: wait on the session going idle, not on
+      // an nth marker row that may be scrolled out of the rendered window.
       for (let i = 0; i < 10; i++) {
         await sendPrompt(page, `[[faux:plain-text]] turn ${i}`);
-        await expect(page.getByText(PLAIN_TEXT_MARKER).nth(i)).toBeAttached({ timeout: 60_000 });
+        await expect(page.getByText(PLAIN_TEXT_MARKER).last()).toBeVisible({ timeout: 60_000 });
+        await expect.poll(() => sessionStatus(page, sid), { timeout: 60_000 }).not.toBe("streaming");
       }
       const rowKeys = () =>
         page.evaluate(() => Array.from(document.querySelectorAll("[data-row-key]")).map((e) => e.getAttribute("data-row-key") ?? ""));
