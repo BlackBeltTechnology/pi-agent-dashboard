@@ -21,3 +21,5 @@ See change: add-spawn-model-choice. `SpawnNewSessionMessage` gains `model?` / `t
 `CanvasServerDeclareMessage` (`canvas_server_declare`, bridge → server, in `ExtensionToServerMessage`) and `CanvasServerDeclareResultMessage` (`canvas_server_declare_result {requestId, ok}`, server → bridge, in `ServerToExtensionMessage`): serve-tool announcement of a loopback server for the confirm chip. See change: enable-remote-preview-origins-by-default.
 
 `BridgeDiagnosticEvent` gains `"frame_oversize"`: bridge shortened/withheld an over-cap frame; `detail` = `type=… eventType=… count=… bytes=… stage=… sent=… cap=…`. Server logs via generic `[bridge-transport]` line. See change: bound-bridge-event-payloads.
+
+**`session_heartbeat` reload liveness (fix-reload-during-run):** optional `settling`, `backgroundWork: BackgroundWorkEntry[]` (`{kind,count,label?}`), `sampledAt` (bridge clock). Probe channels `BACKGROUND_WORK_PROBE` = `dashboard:background-work` (responders push into `{entries}`), `BACKGROUND_WORK_CHANGED` = `dashboard:background-work-changed`. Watchdog ignores them. See change: fix-reload-during-run.

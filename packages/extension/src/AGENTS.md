@@ -70,6 +70,7 @@ Files in this directory. One row per source file.
 | `git-dir-watcher.ts` | Non-recursive `fs.watch` on a session's git dir; routes HEAD/refs events to the fast lane, index to the slow lane. → see `git-dir-watcher.ts.AGENTS.md` |
 | `git-probe-scheduler.ts` | Pure two-lane debounced scheduler for the async `git status` probe. → see `git-probe-scheduler.ts.AGENTS.md` |
 | `git-tracker.ts` | Per-bridge git state: facts cache, HEAD-file branch, async status probe, watcher. → see `git-tracker.ts.AGENTS.md` |
+| `heartbeat.ts` | `createHeartbeat`: single `session_heartbeat` builder for periodic, reconnect-heal and immediate sends. Carries `agentRunning`, `settling`, `backgroundWork` (sync `dashboard:background-work` probe, responders PUSH), `sampledAt`; `listen()` sends on `dashboard:background-work-changed`. Watchdog ignores the new fields. See change: fix-reload-during-run. |
 | `inbound-limits.ts` | Inbound bounds. `createInboundLimits({env?,now?,log?})` →… → see `inbound-limits.ts.AGENTS.md` |
 | `instance-verification.ts` | "Is this the dashboard I meant?" — the question no local credential answers (socket mode + local token are per-HOME, so every same-HOME inst. → see `instance-verification.ts.AGENTS.md` |
 | `event-forwarder.ts` | Map pi event objects to `event_forward` protocol messages. Exports `mapEventToProtocol`, boundary-payload redaction helpers. → see `event-forwarder.ts.AGENTS.md` |

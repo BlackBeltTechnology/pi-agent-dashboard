@@ -28,6 +28,7 @@ import {
   __resetTrustChallenges,
   registerResourceActivationRoutes,
 } from "../routes/resource-activation-routes.js";
+import { _resetForwardedReloads, type DispatchReloadContext, dispatchReload } from "../rpc-keeper/dispatch-reload.js";
 
 function makeSessions(map: Record<string, { cwd: string; status?: string }>) {
   return {
@@ -579,5 +580,70 @@ describe("resource-activation-routes \u2014 guard and trust gate (real write)", 
     const state = new Map(resolved.skills.map((r) => [r.path, r.enabled]));
     expect(state.get(one)).toBe(false);
     expect(state.get(two)).toBe(false);
+  });
+});
+
+// ── Fan-out counts through the REAL dispatchReload (#E18) ──────────────────
+// See change: fix-reload-during-run (test-plan #E18).
+describe("POST /api/resources/reload — busy-aware counts (#E18)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    _resetForwardedReloads();
+  });
+  afterEach(() => {
+    _resetForwardedReloads();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("#E18 2 idle (headless + terminal-hosted), 1 busy, 1 idle no-path → {reloaded: 2, deferred: 1}; no-path in neither", async () => {
+    const status: Record<string, string> = { H: "idle", T: "idle", B: "streaming", N: "idle" };
+    const pids: Record<string, number | undefined> = { H: 1, B: 2 }; // T terminal-hosted, N no path
+    const connected = new Set(["H", "T", "B"]); // N: no PID and no bridge
+    const respawned: string[] = [];
+    const forwarded: Array<{ sid: string; text: string }> = [];
+    const feedback: Array<{ sid: string; status: string }> = [];
+    const ctx: DispatchReloadContext = {
+      headlessPidRegistry: { getPid: (sid) => pids[sid], listSessions: () => [] },
+      getSession: (sid) => ({ status: status[sid] }),
+      isSessionConnected: (sid) => connected.has(sid),
+      sendToSession: (sid, text) => {
+        forwarded.push({ sid, text });
+        return true;
+      },
+      respawn: async (sid) => {
+        respawned.push(sid);
+        return "completed";
+      },
+      emitCommandFeedback: (sid, _c, st) => feedback.push({ sid, status: st }),
+      serverStartedAt: 0,
+    };
+    const all = { H: { cwd: "/p" }, T: { cwd: "/p" }, B: { cwd: "/p" }, N: { cwd: "/p" } };
+    const { gw } = makeGateway(all);
+    const app = Fastify();
+    registerResourceActivationRoutes(app, {
+      networkGuard: passGuard,
+      piGateway: gw,
+      sessionManager: makeSessions(all),
+      dispatchReload: (sid: string) => dispatchReload(sid, ctx, { trigger: "resources" }),
+      registrySessions: () => [],
+    });
+    await app.ready();
+
+    const res = await app.inject({ method: "POST", url: "/api/resources/reload", payload: { scope: "global" } });
+    expect(res.statusCode).toBe(200);
+    expect(JSON.parse(res.body).data).toEqual({ reloaded: 2, deferred: 1 });
+    expect(respawned).toEqual(["H"]);
+    expect(forwarded).toEqual([{ sid: "T", text: "/reload" }]);
+    expect(feedback.filter((f) => f.sid === "B")).toEqual([{ sid: "B", status: "deferred" }]);
+    expect(feedback.filter((f) => f.sid === "N")).toEqual([{ sid: "N", status: "error" }]);
+
+    // The busy one reloads once idle.
+    status.B = "idle";
+    await vi.advanceTimersByTimeAsync(2_100);
+    expect(respawned).toEqual(["H", "B"]);
+    await app.close();
   });
 });

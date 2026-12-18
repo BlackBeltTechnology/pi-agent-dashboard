@@ -31,3 +31,12 @@ export function isBareReloadCommand(msg: SendPromptMsg): boolean {
   if (msg.text !== "/reload") return false;
   return (msg.images?.length ?? 0) === 0;
 }
+
+/**
+ * True for any other text that starts with `/reload` (surrounding whitespace,
+ * arguments, or images): forwarded unchanged, but only while the session is
+ * not busy. See change: fix-reload-during-run (D5).
+ */
+export function isReloadPrefixedText(msg: { text: string; images?: unknown[] }): boolean {
+  return /^\s*\/reload(\s|$)/.test(msg.text) && !isBareReloadCommand(msg as SendPromptMsg);
+}

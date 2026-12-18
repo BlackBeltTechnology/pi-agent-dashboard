@@ -5,8 +5,11 @@ import { join } from "node:path";
 import Fastify, { type FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mirrorDefaultsToPi } from "../../pi-agent-settings.js";
+import { _resetForwardedReloads } from "../../rpc-keeper/dispatch-reload.js";
+import { _resetReloadLiveness } from "../../rpc-keeper/reload-liveness.js";
 import { registerPiRetryRoutes } from "../pi-retry-routes.js";
 import { PI_SETTINGS_RAW_BODY_LIMIT, registerPiSettingsRoutes } from "../pi-settings-routes.js";
+import { createFireAndForgetReload } from "./reload-fanout-fixture.js";
 
 const lockfile = createRequire(import.meta.url)("proper-lockfile") as typeof import("proper-lockfile");
 
@@ -36,7 +39,7 @@ describe("pi-settings routes", () => {
       },
       reloadConnectedSessions: () => {
         reloads += 1;
-        return 2;
+        return { reloadedSessions: 2, deferredSessions: 1 };
       },
       readDashboardConfig: () => dashboard,
       fsDeps: { agentDirEnv: dir },
@@ -100,12 +103,37 @@ describe("pi-settings routes", () => {
   });
 
   describe("write outcomes + reload (X8)", () => {
+    it("#E19 typed save is fire-and-forget: 2 sessions, 1 running a flow, respawn never resolves → reloadedSessions 1, deferredSessions 1", async () => {
+      const fx = createFireAndForgetReload();
+      const ffApp = Fastify();
+      try {
+        registerPiSettingsRoutes(ffApp, {
+          networkGuard: async () => {},
+          reloadConnectedSessions: fx.reloadConnectedSessions,
+          readDashboardConfig: () => ({}),
+          fsDeps: { agentDirEnv: dir },
+        });
+        seed({});
+        const etag = (await ffApp.inject({ method: "GET", url: "/api/pi-settings" })).json().etag;
+        const res = await ffApp.inject({ method: "PUT", url: "/api/pi-settings", payload: { patch: { steeringMode: "all" }, baseEtag: etag } });
+        expect(res.statusCode).toBe(200);
+        expect(res.json()).toMatchObject({ reloadedSessions: 1, deferredSessions: 1 });
+        expect(fx.respawn).toHaveBeenCalledTimes(1);
+        expect(fx.feedback).toEqual([{ sessionId: "flow", status: "deferred" }]);
+      } finally {
+        await ffApp.close();
+        _resetForwardedReloads();
+        _resetReloadLiveness();
+      }
+    });
+
     it("200 on typed and raw: reloadedSessions 2; every rejection reloads nothing", async () => {
       seed({});
       let t = (await get()).etag;
       let res = await typed({ steeringMode: "all" }, t);
       expect(res.statusCode).toBe(200);
       expect(res.json().reloadedSessions).toBe(2);
+      expect(res.json().deferredSessions).toBe(1);
       t = res.json().etag;
       res = await rawPut('{"steeringMode":"one-at-a-time"}', t);
       expect(res.statusCode).toBe(200);
@@ -293,7 +321,7 @@ describe("pi-settings routes", () => {
       process.env.PI_CODING_AGENT_DIR = dir;
       try {
         const retryApp = Fastify();
-        registerPiRetryRoutes(retryApp, { networkGuard: async () => {}, reloadConnectedSessions: () => 0 });
+        registerPiRetryRoutes(retryApp, { networkGuard: async () => {}, reloadConnectedSessions: () => ({ reloadedSessions: 0, deferredSessions: 0 }) });
         await retryApp.inject({
           method: "PUT",
           url: "/api/pi-retry",

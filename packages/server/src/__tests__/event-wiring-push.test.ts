@@ -252,3 +252,135 @@ describe("server.ts pairs pushDispatcher with viewedSessionTracker (test-plan #E
     }
   });
 });
+
+/**
+ * register → `session_state_reset` → replay → exit, with a recording in-process
+ * browser subscriber that applies the wire messages the way a view does
+ * (reset empties, replay/live append). The final subscriber state must hold
+ * every entry of the branch whichever way the replay exits.
+ * See change: fix-reload-during-run (test-plan #X1, #X2; D6).
+ */
+describe("event-wiring → respawn register keeps the whole branch for a subscriber (fix-reload-during-run D6)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  const ids = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => `e${from + i}`);
+
+  function recordingRig() {
+    const rig = makeRig();
+    const view: string[] = [];
+    const log: string[] = [];
+    const entryOf = (ev: any): string | undefined => ev?.data?.entryId;
+    rig.browserGateway.addInProcessSubscriber("r1", (msg: any) => {
+      if (msg.type === "session_state_reset") {
+        log.push("reset");
+        view.length = 0;
+      } else if (msg.type === "event_replay") {
+        log.push("replay");
+        for (const e of msg.events) {
+          const id = entryOf(e.event);
+          if (id && !view.includes(id)) view.push(id);
+        }
+      } else if (msg.type === "event") {
+        const id = entryOf(msg.event);
+        if (id && !view.includes(id)) view.push(id);
+      }
+    });
+    const register = (eventCount: number) => {
+      rig.sessionManager.register({ id: "r1", cwd: "/tmp/proj", source: "cli", startedAt: 1 } as any);
+      rig.send("r1", { type: "session_register", cwd: "/tmp/proj", source: "cli", eventCount });
+    };
+    const replayed = (entryId: string) =>
+      rig.send("r1", { type: "event_forward", replay: true, event: { eventType: "tool_execution_end", timestamp: 1, data: { entryId } } });
+    return { ...rig, view, log, register, replayed };
+  }
+
+  it("changed entry count, exit by replay_complete: subscriber ends with every entry (#X2)", async () => {
+    const r = recordingRig();
+    r.register(5);
+    for (const id of ids(1, 5)) r.replayed(id);
+    r.send("r1", { type: "replay_complete" });
+    await vi.waitFor(() => expect(r.view).toEqual(ids(1, 5)));
+
+    // Respawn after activity: count changed → wipe path.
+    r.register(8);
+    for (const id of ids(1, 8)) r.replayed(id);
+    r.send("r1", { type: "replay_complete" });
+    await vi.waitFor(() => expect(r.view).toEqual(ids(1, 8)));
+    expect(r.log).toContain("reset");
+  });
+
+  it("changed entry count, exit by the idle timer: late events still reach the subscriber (#X1, #X2)", async () => {
+    vi.useFakeTimers();
+    const r = recordingRig();
+    r.register(5);
+    for (const id of ids(1, 5)) r.replayed(id);
+    r.send("r1", { type: "replay_complete" });
+    await vi.advanceTimersByTimeAsync(10);
+
+    r.register(8);
+    for (const id of ids(1, 4)) r.replayed(id);
+    await vi.advanceTimersByTimeAsync(6_000); // replay idle window passes → idle exit
+    for (const id of ids(5, 8)) r.replayed(id); // late replayed events
+    r.send("r1", { type: "replay_complete" });
+    await vi.advanceTimersByTimeAsync(100);
+    expect(r.view).toEqual(ids(1, 8));
+  });
+
+  it("late UNMARKED events after an idle exit (old bridge) reach the subscriber (#X1)", async () => {
+    vi.useFakeTimers();
+    const r = recordingRig();
+    r.register(5);
+    for (const id of ids(1, 5)) r.replayed(id);
+    r.send("r1", { type: "replay_complete" });
+    await vi.advanceTimersByTimeAsync(10);
+
+    r.register(8);
+    for (const id of ids(1, 4)) r.replayed(id);
+    await vi.advanceTimersByTimeAsync(6_000);
+    for (const id of ids(5, 8)) {
+      r.send("r1", { type: "event_forward", event: { eventType: "tool_execution_end", timestamp: 1, data: { entryId: id } } });
+    }
+    await vi.advanceTimersByTimeAsync(100);
+    expect(r.view).toEqual(ids(1, 8));
+  });
+
+  it("real WS subscriber across a wiping register: reset → replay → exit leaves every entry (#X2)", async () => {
+    const { EventEmitter } = await import("node:events");
+    const r = recordingRig();
+    const ws: any = new EventEmitter();
+    Object.assign(ws, { send: vi.fn(), close: vi.fn(), ping: vi.fn(), terminate: vi.fn(), readyState: 1, bufferedAmount: 0, OPEN: 1 });
+    const tick = () => new Promise((res) => setImmediate(res));
+    r.register(5);
+    for (const id of ids(1, 5)) r.replayed(id);
+    r.send("r1", { type: "replay_complete" });
+    r.browserGateway.wss.emit("connection", ws, {});
+    ws.emit("message", Buffer.from(JSON.stringify({ type: "subscribe", sessionId: "r1" })));
+    await tick();
+    await tick();
+
+    const wsView: string[] = [];
+    const apply = () => {
+      wsView.length = 0;
+      for (const c of ws.send.mock.calls) {
+        const m = JSON.parse(String(c[0]));
+        if (m.type === "session_state_reset") wsView.length = 0;
+        else if (m.type === "event_replay") for (const e of m.events) { const id = e.event?.data?.entryId; if (id && !wsView.includes(id)) wsView.push(id); }
+        else if (m.type === "event") { const id = m.event?.data?.entryId; if (id && !wsView.includes(id)) wsView.push(id); }
+      }
+    };
+    apply();
+    expect(wsView).toEqual(ids(1, 5));
+
+    r.register(8);
+    for (const id of ids(1, 8)) r.replayed(id);
+    r.send("r1", { type: "replay_complete" });
+    await tick();
+    await tick();
+    await tick();
+    apply();
+    expect(wsView).toEqual(ids(1, 8));
+  });
+});

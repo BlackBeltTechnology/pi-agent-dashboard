@@ -1636,8 +1636,19 @@ export interface InlineTerminalCloseData {
 /** Data payload for command_feedback dashboard events */
 export interface CommandFeedbackData {
   command: string;
-  status: "started" | "completed" | "error";
+  /**
+   * `deferred` is non-terminal: a `/reload` queued until its busy session is
+   * idle; its single terminal `completed`/`error` follows.
+   * See change: fix-reload-during-run.
+   */
+  status: "started" | "completed" | "error" | "deferred";
   message?: string;
+  /**
+   * Set by a bridge on a `/reload` `error` that pi refused because it was
+   * streaming or compacting. The server re-queues the reload instead of
+   * treating it as terminal. See change: fix-reload-during-run.
+   */
+  busy?: true;
 }
 
 /** REST API response envelope */

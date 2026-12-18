@@ -45,6 +45,17 @@ import { decideResume } from "./session-origin.js";
 
 export interface SessionApiDeps {
   sessionManager: SessionManager;
+  /**
+   * Reload gate for `POST /api/session/:id/prompt`: a bare `/reload` goes
+   * through `dispatchReload` (queued when busy), other `/reload…` text is
+   * forwarded via `forward` only while the session is not busy. `continue`
+   * = not a reload text. See change: fix-reload-during-run (D5).
+   */
+  routeReloadPrompt?: (
+    sessionId: string,
+    msg: { text: string; images?: unknown[] },
+    forward: () => boolean,
+  ) => "dispatched" | "deferred" | "forwarded" | "error" | "continue";
   piGateway: PiGateway;
   browserGateway: BrowserGateway;
   pendingForkRegistry?: PendingForkRegistry;
@@ -184,14 +195,22 @@ export function registerSessionApi(fastify: FastifyInstance, deps: SessionApiDep
         return { success: false, transmitted: false, error: btwRefusal } satisfies ApiResponse;
       }
       const promptId = randomUUID();
-      const sent = piGateway.sendToSession(id, {
-        type: "send_prompt",
-        sessionId: id,
-        text,
-        images,
-        ...(delivery !== undefined ? { delivery } : {}),
-        promptId,
-      });
+      const sendNow = () =>
+        piGateway.sendToSession(id, {
+          type: "send_prompt",
+          sessionId: id,
+          text,
+          images,
+          ...(delivery !== undefined ? { delivery } : {}),
+          promptId,
+        });
+      // An agent reloading itself (bare `/reload`) or arg-form `/reload …`
+      // text: never straight to the bridge while busy. See change: fix-reload-during-run.
+      const routed = deps.routeReloadPrompt?.(id, { text, images }, sendNow) ?? "continue";
+      if (routed === "dispatched" || routed === "deferred") {
+        return { success: true, transmitted: false, data: { reload: routed } } satisfies ApiResponse;
+      }
+      const sent = routed === "continue" ? sendNow() : routed === "forwarded";
       if (!sent) {
         reply.code(502);
         return {

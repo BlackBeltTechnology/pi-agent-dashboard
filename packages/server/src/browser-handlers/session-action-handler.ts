@@ -19,8 +19,12 @@ import { mintSpawnToken } from "../auth/spawn-token.js";
 import { BTW_UNAVAILABLE_MESSAGE, btwBrowserPromptRefusal, btwCommandRefusal } from "../btw-gate.js";
 import { isValidRefArg } from "../git-worktree/ref-arg.js";
 import {
+  classifyReload,
   type DispatchReloadContext,
   dispatchReload,
+  forwardReloadTextWhenIdle,
+  type RespawnResult,
+  reloadBusyReasons,
 } from "../rpc-keeper/dispatch-reload.js";
 import { operatorMaySignal, resolvePidTarget, type ServerPidContext } from "../session/pid-target.js";
 import { getServerPidContext } from "../session/server-pid-context.js";
@@ -36,7 +40,7 @@ import { deriveSpawnCorrelationTtlMs } from "../spawn-process/spawn-recovery-win
 import { armSpawnWatchdog, getSpawnRegisterWatchdog } from "../spawn-process/spawn-register-watchdog.js";
 import { type AcpGuardContext, endedPromptHint, refuseIfAcp, UNSUPPORTED_FOR_ACP, unsupportedMessage } from "./acp-guard.js";
 import type { BrowserHandlerContext } from "./handler-context.js";
-import { isBareReloadCommand } from "./session-action-helpers.js";
+import { isBareReloadCommand, isReloadPrefixedText } from "./session-action-helpers.js";
 import { choiceToSpawnOptions, resolveResumeChoice, resolveSpawnChoice } from "./spawn-choice.js";
 
 /**
@@ -69,21 +73,20 @@ export type ReloadHostContext = Pick<
 >;
 
 /**
- * Respawn a headless session because its pi-core BINARY changed.
+ * Respawn a headless session because its pi-core BINARY changed — the
+ * mechanism a `swap` queue entry fires (`dispatchReload(sid, {kind:"swap"})`).
  *
- * Shares the mechanism with a reload but not the policy: a reload of a BUSY
- * session is refused (respawning mid-stream destroys in-flight work), whereas
- * a runtime swap cannot be deferred that way — the operator has replaced the
- * binary under every running session, so this path respawns unconditionally,
- * including connected and streaming ones. Sessions that cannot be swapped
- * report `error` rather than silently succeeding (design.md D6).
+ * Shares the mechanism with a reload AND, since change fix-reload-during-run,
+ * the policy: a busy session is never swapped mid-run; the queue waits until
+ * it is idle (10 min bound). Sessions that cannot be swapped report `error`
+ * rather than silently succeeding (design.md D6 of fix-out-of-band-reload).
  *
- * See change: fix-out-of-band-reload.
+ * See change: fix-out-of-band-reload, fix-reload-during-run.
  */
 export async function respawnForRuntimeSwap(
   sessionId: string,
   ctx: ReloadHostContext,
-): Promise<void> {
+): Promise<RespawnResult> {
   // A session with no registered PID is not ours to respawn: spawning here
   // would start a SECOND pi process against a terminal-hosted session's file.
   // Reported as an error rather than silently succeeding, so a pi-core swap
@@ -95,12 +98,11 @@ export async function respawnForRuntimeSwap(
       "error",
       "Not a headless session — pi-core update cannot swap its runtime",
     );
-    return;
+    return "error";
   }
-  await handleHeadlessReload(
+  return handleHeadlessReload(
     { type: "send_prompt", sessionId, text: "/reload" } as any,
     ctx,
-    { ignoreStreamingGuard: true },
   );
 }
 
@@ -142,7 +144,7 @@ function killHeadlessBySessionId(sessionId: string): boolean {
 function emitCommandFeedback(
   ctx: ReloadHostContext,
   sessionId: string,
-  status: "started" | "completed" | "error",
+  status: "started" | "completed" | "error" | "deferred",
   message?: string,
   command = "/reload",
 ): void {
@@ -186,15 +188,42 @@ export function buildDispatchReloadContext(
         sessionId: sid,
         text,
       }),
-    respawn: (sid, opts) =>
-      handleHeadlessReload(
-        { type: "send_prompt", sessionId: sid, text: "/reload" } as any,
-        ctx,
-        opts,
-      ),
+    respawn: (sid, kind) =>
+      kind === "swap"
+        ? respawnForRuntimeSwap(sid, ctx)
+        : handleHeadlessReload({ type: "send_prompt", sessionId: sid, text: "/reload" } as any, ctx),
     emitCommandFeedback: (sid, command, status, message) =>
       emitCommandFeedback(ctx, sid, status, message, command),
   };
+}
+
+/**
+ * Route a prompt whose text is a reload through the busy rule, whatever the
+ * route (browser `send_prompt`, `POST /api/session/:id/prompt`, plugin
+ * `sendToSession`): a bare `/reload` goes through `dispatchReload` (queued
+ * when busy); any other `/reload…` text is forwarded unchanged via `forward`
+ * only while the session is not busy. `continue` = not a reload text, the
+ * caller sends it as usual. See change: fix-reload-during-run (D5).
+ */
+export function routeReloadPrompt(
+  sessionId: string,
+  msg: { text: string; images?: unknown[] },
+  ctx: ReloadHostContext,
+  forward: () => boolean,
+  trigger: string,
+): "dispatched" | "deferred" | "forwarded" | "error" | "continue" {
+  if (isBareReloadCommand(msg as Extract<BrowserToServerMessage, { type: "send_prompt" }>)) {
+    const c = classifyReload(sessionId, buildDispatchReloadContext(ctx), { trigger });
+    if ("started" in c) {
+      c.started.catch((err) => console.error(`[reload] ${trigger} reload failed for ${sessionId}:`, err));
+      return "dispatched";
+    }
+    return "deferred";
+  }
+  if (isReloadPrefixedText(msg)) {
+    return forwardReloadTextWhenIdle(sessionId, buildDispatchReloadContext(ctx), forward, trigger);
+  }
+  return "continue";
 }
 
 /**
@@ -227,26 +256,16 @@ export function buildDispatchReloadContext(
 export async function handleHeadlessReload(
   msg: Extract<BrowserToServerMessage, { type: "send_prompt" }>,
   ctx: ReloadHostContext,
-  opts: {
-    /**
-     * Skip the `status === "streaming"` refusal. Set by callers that have
-     * already made the busy decision with information this helper lacks:
-     * `dispatchReload` (a bridge-dead session pinned at a stale `streaming`
-     * must stay respawnable, design.md D4) and the pi-core runtime swap (the
-     * process is being replaced, not reloaded under a live runner, D6).
-     */
-    ignoreStreamingGuard?: boolean;
-  } = {},
-): Promise<void> {
+): Promise<RespawnResult> {
   const { sessionManager, headlessPidRegistry } = ctx;
   const session = sessionManager.get(msg.sessionId);
   if (!session) {
     emitCommandFeedback(ctx, msg.sessionId, "error", "Session not found");
-    return;
+    return "error";
   }
   // ACP sessions cannot be reloaded (no pi to respawn): refuse before any kill.
   // See change: add-acp-session-driver (D15).
-  if (refuseIfAcp(acpGuardCtx(ctx), msg.sessionId, "/reload")) return;
+  if (refuseIfAcp(acpGuardCtx(ctx), msg.sessionId, "/reload")) return "error";
   if (!session.sessionFile) {
     emitCommandFeedback(
       ctx,
@@ -254,16 +273,16 @@ export async function handleHeadlessReload(
       "error",
       "No session file — cannot restart on reload",
     );
-    return;
+    return "error";
   }
-  if (session.status === "streaming" && !opts.ignoreStreamingGuard) {
-    emitCommandFeedback(
-      ctx,
-      msg.sessionId,
-      "error",
-      "Wait for the current response to finish before reloading.",
-    );
-    return;
+  // Last-moment busy check, right before the kill: the queue judged the
+  // session idle, but a turn may have started since. `busy` goes back to the
+  // queue with no feedback — never a terminal error, never a kill.
+  // See change: fix-reload-during-run (D5).
+  const busy = reloadBusyReasons(msg.sessionId, buildDispatchReloadContext(ctx));
+  if (busy.length > 0) {
+    console.log(`[reload] respawn of session ${msg.sessionId} met a busy session (${busy.join(",")}) → re-queued`);
+    return "busy";
   }
 
   emitCommandFeedback(ctx, msg.sessionId, "started");
@@ -296,7 +315,7 @@ export async function handleHeadlessReload(
       updates: { status: "ended", endedAt, closedReason: "spawn_failed" },
     });
     emitCommandFeedback(ctx, msg.sessionId, "error", message);
-    return;
+    return "error";
   }
 
   if (!spawnResult.success) {
@@ -311,7 +330,7 @@ export async function handleHeadlessReload(
       updates: { status: "ended", endedAt, closedReason: "spawn_failed" },
     });
     emitCommandFeedback(ctx, msg.sessionId, "error", spawnResult.message);
-    return;
+    return "error";
   }
 
   if (spawnResult.pid && spawnResult.process) {
@@ -325,6 +344,7 @@ export async function handleHeadlessReload(
   }
 
   emitCommandFeedback(ctx, msg.sessionId, "completed");
+  return "completed";
 }
 
 export async function handleSendPrompt(
@@ -372,7 +392,13 @@ export async function handleSendPrompt(
   // fan-outs) is what makes every trigger converge on one observable outcome.
   // See change: fix-out-of-band-reload.
   if (isBareReloadCommand(msg)) {
-    await dispatchReload(msg.sessionId, buildDispatchReloadContext(ctx));
+    await dispatchReload(msg.sessionId, buildDispatchReloadContext(ctx), { trigger: "composer" });
+    return;
+  }
+  // Arg-form / whitespace / image-carrying `/reload…` text: forwarded
+  // unchanged, but held while the session is busy. See change: fix-reload-during-run.
+  if (isReloadPrefixedText(msg) && reloadBusyReasons(msg.sessionId, buildDispatchReloadContext(ctx)).length > 0) {
+    forwardReloadTextWhenIdle(msg.sessionId, buildDispatchReloadContext(ctx), () => piGateway.sendToSession(msg.sessionId, msg), "composer");
     return;
   }
 

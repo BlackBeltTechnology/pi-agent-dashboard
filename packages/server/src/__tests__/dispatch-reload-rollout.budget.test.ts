@@ -29,7 +29,9 @@ describe("reload fan-out at scale (#P1)", () => {
       sendToSession,
       respawn: async (sid) => {
         respawned.push(sid);
+        return "completed" as const;
       },
+      serverStartedAt: 0,
       emitCommandFeedback: () => {},
     };
 

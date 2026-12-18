@@ -50,6 +50,7 @@ import { type ApiRefusal, getProviderOverride, type PatchProviderEntryBody, patc
 import { type ProviderHealth, refreshProviderModels, testProvider } from "../../lib/api/providers-api.js";
 import { claudeCompatStore } from "../../lib/claude-compat/claude-compat-store.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
+import { radiusMcpDoneText } from "../../lib/reload-counts-text.js";
 import { logRejection } from "../../lib/report-error.js";
 import { copyText } from "../../lib/util/clipboard.js";
 import { InlineMessage } from "../primitives/InlineMessage.js";
@@ -941,10 +942,7 @@ export function ProviderAuthSection({ onCredentialsChanged, addOnly, addRequest,
             radiusOfferSeqRef.current += 1;
             setRadiusOffer(null);
             if (result) {
-              showToast(
-                i18nT("providers.radiusMcpDone", { count: result.reloaded }, `Radius MCP configured — ${result.reloaded} session(s) reloaded`),
-                "success",
-              );
+              showToast(radiusMcpDoneText(result.reloaded, result.deferred), "success");
             }
           }}
         />

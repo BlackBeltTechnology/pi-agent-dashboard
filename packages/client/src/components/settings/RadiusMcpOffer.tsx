@@ -56,7 +56,7 @@ function radiusMcpErrorMessage(body: { code?: unknown; vars?: { reason?: unknown
 export function RadiusMcpOffer({ info, onDone }: {
   info: RadiusMcpOfferInfo;
   /** Called on decline (no arg) or after a successful write (reloaded count). */
-  onDone: (result?: { reloaded: number }) => void;
+  onDone: (result?: { reloaded: number; deferred?: number }) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -68,7 +68,10 @@ export function RadiusMcpOffer({ info, onDone }: {
       const res = await fetch(`${getApiBase()}/api/provider-auth/radius/mcp`, { method: "POST" });
       const body = await res.json().catch(() => null);
       if (res.ok) {
-        onDone({ reloaded: typeof body?.reloaded === "number" ? body.reloaded : 0 });
+        onDone({
+          reloaded: typeof body?.reloaded === "number" ? body.reloaded : 0,
+          deferred: typeof body?.deferred === "number" ? body.deferred : 0,
+        });
         return;
       }
       setError(radiusMcpErrorMessage(body));

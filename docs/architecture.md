@@ -2632,7 +2632,9 @@ flowchart TD
 
 **Why no in-process path.** Earlier revision wrote `/__dashboard_reload` to the session's RPC keeper, on the claim that pi RPC mode runs the line through `session.prompt()` WITH command handling. Measured in the docker harness with `keeperLog.capturePiOutput = true` on pi < 0.84.2: it does not — pi's RPC `{type:"prompt"}` performed NO slash-command dispatch. Dispatched `/__dashboard_reload` arrived at the model as an ordinary user prompt and produced a full agent turn (`agent_start` → user message → assistant reply → `agent_end`). Control: pi built-in `/help` written to the same socket behaved identically — so not the `__` prefix, not our registration. (Pi >= 0.84.2 RPC `prompt()` defaults `expandPromptTemplates` ON; the original measurement predates that. Decision unaffected — `/__dashboard_reload` is STILL never written to the keeper.) Consequence: kill-and-respawn is the ONLY mechanism that reloads a headless session. Scope: SERVER/keeper path only — server never writes `/__dashboard_reload` to the keeper. Terminal-hosted sessions DO reload in-process, on the BRIDGE side (`terminal-reload.ts` self-dispatch via `sendUserMessage`; see Bridge side below). See change: fix-terminal-session-dashboard-reload. The extension-slash `dispatch_extension_command` route used the same keeper `writeRpc` + `{type:"prompt"}` mechanism; it was retired by change `retire-slash-dispatch-via-expand-prompt-templates` (bridge dispatches in-process via `sendUserMessage({expandPromptTemplates: true})`).
 
-**Ladder step 1 — busy check.** `isReloadBusy` runs FIRST. Refuse if `session.compacting === true`. Refuse if `status === "streaming"` AND `piGateway.isSessionConnected(sessionId)`. Stale `streaming` on a bridge-dead session does NOT refuse — pinned there forever, and exactly what respawn rescues.
+**Ladder step 1 — busy check (superseded).** Replaced by `busyReasons` + per-session queue; see [Reload busy model and deferred queue](#reload-busy-model-and-deferred-queue). `isReloadBusy` runs FIRST.
+
+**Prior rule (historical).** Refuse if `session.compacting === true`. Refuse if `status === "streaming"` AND `piGateway.isSessionConnected(sessionId)`. Stale `streaming` on a bridge-dead session does NOT refuse — pinned there forever, and exactly what respawn rescues.
 
 **Ladder step 2 — kill-and-respawn.** `headlessPidRegistry.getPid(sessionId)` defined → `handleHeadlessReload` (SIGTERM + `spawnPiSession` `mode:"continue"`), streaming guard suppressed. Registered PID wins over a live bridge: dashboard-spawned session reloads via respawn; in-process bridge reload (`terminal-reload.ts`) applies to terminal-hosted sessions only. See change: fix-terminal-session-dashboard-reload.
 
@@ -2659,6 +2661,74 @@ flowchart TD
 **Fan-out target set** — `reloadTargetSessionIds(connectedIds, registry)` = `piGateway.getConnectedSessionIds()` UNION `headlessPidRegistry.listSessions()`. The old connected-only fan-out could never reach a headless session whose bridge WS had died.
 
 **pi-core update is a BINARY swap** — `ctx.reload()` cannot replace pi-core, so `respawnForRuntimeSwap` respawns unconditionally (including connected + streaming), and reports `error` for a session with no `sessionFile` or no registered PID. See change: fix-out-of-band-reload.
+
+### Reload busy model and deferred queue
+
+One busy predicate, one per-session queue. Every dashboard reload trigger passes both. Nothing bypasses them.
+
+```mermaid
+flowchart LR
+    R[reload request] --> C{busyReasons empty?}
+    C -->|no| Q[queue entry: one deferred notice]
+    C -->|yes| D[dispatchReload ladder]
+    Q -->|re-check every 2 s| C
+    Q -->|10 min cap| X[terminal error, no reload]
+    D --> T[one terminal feedback]
+```
+
+**D1 — `busyReasons(session, liveness, env)` is the only busy predicate.** Pure fn, `packages/server/src/rpc-keeper/dispatch-reload.ts`. `env = {connected, hasLivePid, serverStartedAt, reloadArmed, now}`.
+- Connected reasons: `streaming`, `compacting`, `settling` (D2), `background:<kind>` (D3), `awaiting-fresh-heartbeat` (D2).
+- Any state: `reload-in-flight` when forwarded reload armed.
+- Disconnected: only `bridge-down-recent` (D4). No stored latch (`compacting`, `settling`, `backgroundWork`) blocks past window.
+- Drives queue + notice text. Removed: extension guard `isBusy`, drain `busy`.
+
+**D2 — `settling` from bridge heartbeat.** Server liveness map in `packages/server/src/rpc-keeper/reload-liveness.ts` (in-memory only, never on `DashboardSession`).
+- `session_heartbeat` gains `settling: boolean`. True from `agent_end` until `agent_settled`.
+- Immediate heartbeat on register, `agent_start`, `agent_end`, `agent_settled`, background-work change. Periodic beat unchanged (15 s).
+- Heartbeat carries `sampledAt` (bridge clock). Server compares `sampledAt` vs settle timestamp; arrival order irrelevant.
+- Server sets `settling` on `agent_end`; clears on `agent_settled`, `agent_start`, or heartbeat `settling:false`. Register does NOT clear.
+- Replayed lifecycle events skipped (`lifecycle-event-capture.ts`).
+- Bridge resets `settling` on `session_shutdown`, `session_start`, abort.
+- `awaiting-fresh-heartbeat`: capable connected bridge whose last `agent_settled` is newer than last heartbeat `sampledAt` → hold reload until fresh heartbeat. Old bridge (no field) → `settling` never counts.
+
+**D3 — generic `backgroundWork` on heartbeat.** Type `Array<{kind: string; count: number; label?: string}>`. Core reads only `count > 0`.
+- Core bridge emits sync probe `dashboard:background-work` each beat; payload array; each responder pushes own entry (additive, never assigns).
+- Responders emit `dashboard:background-work-changed` on count change → immediate heartbeat.
+- `flows-plugin` (`packages/flows-plugin/src/bridge/run-snapshot-reporter.ts`) answers `{kind:"flow"}` from active run (count 0|1); label from `flow:flow-started`.
+- `subagents-plugin` (`packages/subagents-plugin/src/bridge/index.ts`) answers `{kind:"subagent"}` with exact running count (includes `asking`, excludes finished in `lastSeen`).
+- Builder: `packages/extension/src/heartbeat.ts`. Server replaces stored value when field present; keeps it when absent.
+- Core never names subagent ids (`scripts/check-subagent-boundary.mjs`).
+
+**D4 — 120 s disconnected grace.** `DISCONNECTED_GRACE_MS = 120_000`, one constant.
+- Clock starts at observed socket close (server side), not last heartbeat.
+- Busy (`bridge-down-recent`) when either:
+  - disconnected < 120 s ago AND last known state working (latest of last heartbeat and last live `agent_start` without later settle); or
+  - no bridge seen since server start AND server started < 120 s ago.
+- Headless with dead PID → never busy. Terminal-hosted → queues until bridge returns (no immediate "no path" error).
+- After window: reloadable. Partition > 120 s from close may still respawn. Accepted.
+
+**D5 — one per-session queue.** `createReloadQueue` in `packages/server/src/runtime-overlay/deferred-reloader.ts` (replaces `createDeferredReloader` use sites).
+- Re-check `busyReasons` every 2 s.
+- No retry on `error`. Entry fires once when idle; its result = single terminal feedback. Busy again at fire → stays queued, no new notice.
+- One `deferred` notice at enqueue (`command_feedback {status:"deferred"}`). Merges silent.
+- Merge: request for queued session joins entry. Request during in-flight forwarded reload joins it (no second reload). Replaces "reload already in progress" error.
+- Cap: 10 min from first enqueue; merged requests share it. Expiry → one terminal `error`, no reload.
+- Session closed/removed, or pi exited with no replacement → drop, one terminal `error`. Bridge disconnect `ended` stamp on live headless session does not count.
+- No force option.
+- `handleHeadlessReload` last-moment busy check → returns `busy` to queue (re-queue, no feedback). Forwarded reload refused by pi (streaming/compacting) → bridge `busy` refusal → re-queue. Other bridge failure → terminal `error`.
+- `POST /api/resources/reload` + Radius MCP: count `deferred` at enqueue; `reloaded` counts `respawn`/`forwarded` only. Settings fan-out (`pi-agent-settings-editor`) fire-and-forget: `classifyReload(sid)` sync → `deferredSessions` / `reloadedSessions`.
+- Extension-identity guard (`runtime-overlay/extension-reload.ts`): enqueues on shared queue; sets `reloadedFor` only on terminal `completed`.
+- pi-core swap: enqueues `swap` entry. Reload entry for same session merges into it; swap wins. Ids still enter package skip set.
+- Removed: `ignoreStreamingGuard`, inner streaming guard in `handleHeadlessReload`.
+- Bypass closed: bare `/reload` via `POST /api/session/:id/prompt` and plugin `sendToSession` → `dispatchReload`.
+- Other `/reload …` text (args, images): forwarded unchanged only when not busy; while busy waits on queue.
+- Bridge `/__dashboard_reload` (`packages/extension/src/terminal-reload.ts`), human-typed in TUI: refuses with warning while `settling` or background work > 0. Server-forwarded reload not refused.
+- Server restart drops queued entries. Manual reload after restart.
+- Not gated: pi-native `/reload` typed in terminal TUI.
+
+Rollout: additive fields (`settling`, `backgroundWork`) + `command_feedback` status `deferred`. Old bridges keep pre-change busy rules. Let running flows finish before updating bridges.
+
+See change: fix-reload-during-run
 
 ### Server Restart (single-orchestrator path)
 

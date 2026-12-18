@@ -299,3 +299,60 @@ describe("spawn identity snapshot", () => {
     expect(snaps[1]).toMatchObject({ entries: [{ agentId: "A", id: "bg-1" }] });
   });
 });
+
+describe("running subagents as background work (change: fix-reload-during-run)", () => {
+  const PROBE = "dashboard:background-work";
+  const CHANGED = "dashboard:background-work-changed";
+  const probe = (pi: ReturnType<typeof fakePi>) => {
+    const p = { entries: [] as unknown[] };
+    pi.events.emit(PROBE, p);
+    return p.entries;
+  };
+  const changes = (pi: ReturnType<typeof fakePi>) => pi.emitted.filter((e) => e.channel === CHANGED).length;
+  const count = (pi: ReturnType<typeof fakePi>) => {
+    const e = probe(pi)[0] as { count: number } | undefined;
+    return e?.count ?? 0;
+  };
+
+  it("E28: 2 running → 1 (finished excluded) → asking counted → ghost pruned by reconcile (test-plan #E28)", () => {
+    let list: unknown[] = [];
+    const pi = fakePi(() => list);
+    activate({ pi: { events: pi.events } });
+    expect(probe(pi)).toEqual([]);
+
+    pi.events.emit("subagents:created", { id: "a", ...bg });
+    pi.events.emit("subagents:created", { id: "b", ...bg });
+    expect(count(pi)).toBe(2);
+    expect(probe(pi)).toEqual([{ kind: "subagent", count: 2 }]);
+    const afterStart = changes(pi);
+    expect(afterStart).toBeGreaterThanOrEqual(2);
+
+    // a completes: still in lastSeen (confirmation pending) but not running.
+    pi.events.emit("subagents:completed", { id: "a" });
+    expect(count(pi)).toBe(1);
+    expect(changes(pi)).toBe(afterStart + 1);
+
+    // b asks (the question frame triggers a registry refresh that lists b asking): still counted.
+    list = [{ agentId: "b", status: "running", asking: '⏸asking q1 "?" (1s) → AgentControl(reply bg-b q1)' }];
+    pi.events.emit("subagents:question", { agentId: "b", id: "q1" });
+    expect(count(pi)).toBe(1);
+
+    // A reconcile that no longer lists b drops the ghost.
+    list = [];
+    pi.events.emit("dashboard:bridge-ready", {});
+    expect(count(pi)).toBe(0);
+    expect(probe(pi)).toEqual([]);
+    expect(changes(pi)).toBe(afterStart + 2);
+  });
+
+  it("E28: a reconcile snapshot seeds running agents, asking included (test-plan #E28)", () => {
+    const pi = fakePi(() => [
+      { agentId: "x", status: "running" },
+      { agentId: "y", status: "running", asking: '⏸asking q1 "?" (1s) → AgentControl(reply bg-y q1)' },
+      { agentId: "z", status: "completed" },
+    ]);
+    activate({ pi: { events: pi.events } });
+    pi.events.emit("dashboard:bridge-ready", {});
+    expect(count(pi)).toBe(2);
+  });
+});

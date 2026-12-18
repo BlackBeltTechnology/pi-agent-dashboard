@@ -3183,3 +3183,37 @@ describe("BF1: inbound-limit refusal settles the optimistic bubble", () => {
     expect(state.pendingPrompt).toBeUndefined();
   });
 });
+
+// `/reload` deferred → terminal. See change: fix-reload-during-run (test-plan #F3).
+describe("command_feedback /reload deferred → terminal (F3)", () => {
+  const fb = (status: string, message?: string): DashboardEvent =>
+    ({ eventType: "command_feedback", timestamp: Date.now(), data: { command: "/reload", status, message } }) as unknown as DashboardEvent;
+  const rows = (s: SessionState) => s.messages.filter((m) => (m as any).role === "commandFeedback");
+
+  it("one pending row naming the reason, replaced in place by one completed row", () => {
+    let s = reduceEvent(createInitialState(), fb("deferred", "Reload waits until the session is idle (running flow batch:apply)."));
+    expect(rows(s)).toHaveLength(1);
+    expect((rows(s)[0] as any).args).toEqual({ command: "/reload", status: "deferred" });
+    expect(rows(s)[0].content).toContain("running flow batch:apply");
+
+    s = reduceEvent(s, fb("completed", "Reloaded"));
+    expect(rows(s)).toHaveLength(1);
+    expect((rows(s)[0] as any).args.status).toBe("completed");
+  });
+
+  it("terminal error also replaces the deferred row", () => {
+    let s = reduceEvent(createInitialState(), fb("deferred", "waiting"));
+    s = reduceEvent(s, fb("error", "boom"));
+    expect(rows(s)).toHaveLength(1);
+    expect((rows(s)[0] as any).args.status).toBe("error");
+  });
+
+  it("i18n keys for the deferred row and counts exist in every locale", async () => {
+    const keys = ["chat.commandFeedback.deferred", "piSettings.savedDeferred", "retry.savedDeferred", "providers.radiusMcpDoneDeferred", "addons.reload.doneDeferred"];
+    const dir = resolve(dirname(fileURLToPath(import.meta.url)), "..", "i18n");
+    for (const f of ["i18n-zh-CN.ts", "i18n-hu.ts"]) {
+      const src = readFileSync(resolve(dir, f), "utf8");
+      for (const k of keys) expect(src, `${f} ${k}`).toContain(`"${k}"`);
+    }
+  });
+});

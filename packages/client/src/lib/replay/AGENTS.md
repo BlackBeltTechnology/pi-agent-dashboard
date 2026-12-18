@@ -10,3 +10,4 @@ Files in this directory. One row per source file. See change: fold-oversized-age
 | `rehydrate-session.ts` | `rehydrateSession(sessionId, cache, serverKey)` — entry from another server = miss (server identity gates hit). Cache hit → re-reduce raw payload via reduceEvent into provisional… → see `rehydrate-session.ts.AGENTS.md` |
 | `replay-cache.ts` | Durable per-session replay cache. IndexedDB.… → see `replay-cache.ts.AGENTS.md` |
 | `replay-persist.ts` | Debounced replay-cache writer. createReplayPersister(cache,debounceMs). → see `replay-persist.ts.AGENTS.md` |
+| `merge-rebuilt-transcript.ts` | `mergeRebuiltTranscript(held, rebuilt)`, `rowIdentity(row)` (`entryId` else `toolCallId`). Keeps held rows above the rebuilt window's first keyed row; rebuilt wins on overlap; empty rebuild → held. Never keys on `seq`. See change: fix-reload-during-run. |

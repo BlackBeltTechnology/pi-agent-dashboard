@@ -23,7 +23,7 @@ describe("pi-settings themes", () => {
     app = Fastify();
     registerPiSettingsRoutes(app, {
       networkGuard: async () => {},
-      reloadConnectedSessions: () => 0,
+      reloadConnectedSessions: () => ({ reloadedSessions: 0, deferredSessions: 0 }),
       readDashboardConfig: () => ({}),
       fsDeps: { agentDirEnv: dir },
       scanThemes: () => scan(),
@@ -86,7 +86,7 @@ describe("pi-settings themes", () => {
     const real = Fastify();
     registerPiSettingsRoutes(real, {
       networkGuard: async () => {},
-      reloadConnectedSessions: () => 0,
+      reloadConnectedSessions: () => ({ reloadedSessions: 0, deferredSessions: 0 }),
       readDashboardConfig: () => ({}),
       fsDeps: { agentDirEnv: dir },
     });

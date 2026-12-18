@@ -33,6 +33,7 @@ import { t } from "../lib/i18n/i18n.js";
 import { notifyExposureChanged } from "../lib/live-preview/exposure-store.js";
 import { setQuestions } from "../lib/questions/question-store.js";
 import { reviewArrivals } from "../lib/questions/review-arrivals.js";
+import { mergeRebuiltTranscript } from "../lib/replay/merge-rebuilt-transcript.js";
 import { clearLoadingHistory, HYDRATE_CEILING_MS, rearmLoadingHistory } from "../lib/replay/loading-history.js";
 import type { ReplayPersister } from "../lib/replay/replay-persist.js";
 import { removeLookupOnly } from "../lib/session/lookup-merge.js";
@@ -895,7 +896,26 @@ export function useMessageHandler(
             next.get(msg.sessionId),
           );
           if (carry) fresh.pendingPrompt = carry;
-          next.set(msg.sessionId, fresh);
+          // A view that shows a transcript keeps showing it until the replay
+          // that follows ends (`isLast`); the rebuild accumulates hidden. An
+          // empty view is replaced as before.
+          // See change: fix-reload-during-run (D6, task 5.2).
+          const shown = next.get(msg.sessionId);
+          // The gap bookkeeping is dropped below, so its divider row goes too.
+          // Interactive rows follow the carry rule (answered ones go), so the
+          // shown view takes the carried set from `fresh`.
+          const shownRows =
+            shown?.messages.filter((m) => m.id !== HISTORY_GAP_ROW_ID && m.role !== "interactiveUi") ?? [];
+          if (shown && shownRows.length > 0) {
+            next.set(msg.sessionId, {
+              ...shown,
+              messages: [...shownRows, ...fresh.messages],
+              interactiveRequests: fresh.interactiveRequests,
+              rebuild: fresh,
+            });
+          } else {
+            next.set(msg.sessionId, fresh);
+          }
           return next;
         });
         maxSeqMapRef.current.set(msg.sessionId, 0);
@@ -1403,11 +1423,17 @@ export function useMessageHandler(
         const shouldReset = firstSeq != null && (firstSeq === 1 || firstSeq <= maxSeq);
         setSessionStates((prev) => {
           const next = new Map(prev);
+          // While a reset's rebuild is pending, the batch folds into the hidden
+          // `rebuild` state; the shown transcript is untouched until `isLast`.
+          // See change: fix-reload-during-run (D6, task 5.2).
+          const shownState = next.get(msg.sessionId);
+          const hold = shownState?.rebuild;
+          const prevState = hold ?? shownState;
           // Same rationale as session_state_reset: preserve optimistic
           // pendingPrompt across the full-replay reset branch.
           // See change: preserve-pending-prompt-across-replay.
-          const carry = shouldReset ? carryPendingPrompt(next.get(msg.sessionId)?.pendingPrompt) : undefined;
-          let current = shouldReset ? createInitialState() : (next.get(msg.sessionId) ?? createInitialState());
+          const carry = shouldReset ? carryPendingPrompt(prevState?.pendingPrompt) : undefined;
+          let current = shouldReset ? createInitialState() : (prevState ?? createInitialState());
           if (carry) current.pendingPrompt = carry;
           // Place the gap divider at the head→tail boundary: immediately before
           // the first event whose seq belongs to the tail segment. Placement
@@ -1427,14 +1453,22 @@ export function useMessageHandler(
           // of fix-pending-prompt-lost-on-replay).
           // A reset wiped the plugin state the windowed carry wrote: re-apply it.
           if (shouldReset && stashedCarry) current = applyCarry(current, stashedCarry);
-          if (shouldReset) current = withCarriedInteractiveRequests(current, next.get(msg.sessionId));
+          if (shouldReset) current = withCarriedInteractiveRequests(current, prevState);
           // Re-tail the pending rows after EVERY batch, not only the reset one:
           // a multi-batch full replay appends later transcript rows AFTER the
           // carried dialog, burying it mid-transcript (virtualized off-screen)
           // while its entry keeps the desync detector suppressed. See change:
           // fix-pending-prompt-lost-on-replay (design D8).
           current = retailPendingInteractiveRows(current);
-          next.set(msg.sessionId, current);
+          if (hold && shownState) {
+            const { rebuild: _hidden, ...shown } = shownState;
+            next.set(
+              msg.sessionId,
+              msg.isLast === true ? mergeRebuiltTranscript(shown, current) : { ...shownState, rebuild: current },
+            );
+          } else {
+            next.set(msg.sessionId, current);
+          }
           return next;
         });
         // Mirror the replayed batch into the plugin-runtime per-session event

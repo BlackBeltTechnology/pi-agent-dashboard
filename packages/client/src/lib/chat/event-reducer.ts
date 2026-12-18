@@ -444,6 +444,13 @@ export interface SessionState {
   /** Latest context breakdown for the session (cleared by `session_state_reset`). See change: add-context-breakdown-view. */
   contextBreakdown?: ContextBreakdownMessage;
   /**
+   * Hidden transcript being rebuilt by the replay that follows a
+   * `session_state_reset`. While set, `messages` keeps showing the previous
+   * transcript; on the terminal replay batch the two are merged by session-file
+   * entry identity. See change: fix-reload-during-run (D6).
+   */
+  rebuild?: SessionState;
+  /**
    * Compaction metadata captured from the most recent `session_compact` (pi
    * 0.79.8/0.79.10+). Absent when pi carried none of the fields (legacy
    * event). `preCompactionTokens` snapshots `contextUsage.tokens` at compact
@@ -3077,7 +3084,7 @@ export function reduceEvent(
           if (
             m?.role === "commandFeedback" &&
             m?.args?.command === command &&
-            m?.args?.status === "started"
+            (m?.args?.status === "started" || m?.args?.status === "deferred")
           ) {
             updated[i] = {
               ...m,

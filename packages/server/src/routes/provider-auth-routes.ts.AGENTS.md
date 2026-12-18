@@ -7,3 +7,5 @@ Completion test (D9): `POST /api/provider-auth/test` `{source:"auth"|"custom",id
 - `parseApiKeyBody` / `validateEnvPatch` / `ParsedBody` exported; reused by `PUT /api/package-providers/:id/credential`. See change: package-provider-setup.
 
 - Package-provider sync (D3): `PUT /api/provider-auth/api-key` and `DELETE /api/provider-auth/:provider` for an id in `getPackageProviderIds()` run `refreshPackageProvider(id)` (default coordinator, trigger `credential`), then a follow-up `notifyBridges()`. Built-in ids unchanged. See change: refresh-session-models-on-provider-change.
+
+**Radius MCP reload dep (fix-reload-during-run):** `radiusMcp.reload() → {reloaded, deferred}`. See change: fix-reload-during-run.
