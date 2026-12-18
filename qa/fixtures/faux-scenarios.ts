@@ -674,6 +674,9 @@ export function fanoutWidth(context: FauxContext): number {
 /** Final parent text of `subagent-fanout-queued`. See change: subagent-queue-visibility. */
 export const SUBAGENT_FANOUT_QUEUED_TAIL = "fanout queued scenario complete";
 
+/** Final parent text of `subagent-explore-alias-fast`. See change: extract-roles-from-core (test-plan #A30). */
+export const SUBAGENT_ALIAS_FAST_TAIL = "alias subagent turn complete";
+
 /** Final parent text of `subagent-background`. See change: show-background-subagents-in-dock. */
 export const SUBAGENT_BACKGROUND_TAIL = "background subagent started";
 
@@ -2279,6 +2282,27 @@ export const SCENARIOS: Record<string, Scenario> = {
   // producer >= 0.7.0) running `subagent-slow-inner` (~6 s). The call returns at
   // once with a `bg-` id; the parent turn ends while the child runs on.
   // See change: show-background-subagents-in-dock (test-plan #F6, #F8, #F9, #X1, #X3).
+  // A foreground Explore child asked to run on `@fast`: the producer resolves the ref through
+  // `model:resolve`, so an unassigned role / absent roles plugin surfaces as the tool result's
+  // error text and the parent turn still ends with its tail. See change: extract-roles-from-core (#A30).
+  "subagent-explore-alias-fast": {
+    script: [
+      fauxAssistantMessage(
+        [
+          fauxToolCall("Agent", {
+            subagent_type: "Explore",
+            description: "faux alias child",
+            model: "@fast",
+            prompt: "[[faux:plain-text]] run the alias child",
+          }),
+        ],
+        { stopReason: "toolUse" },
+      ),
+      fauxAssistantMessage([fauxText(SUBAGENT_ALIAS_FAST_TAIL)]),
+    ],
+    expect: { text: SUBAGENT_ALIAS_FAST_TAIL },
+  },
+
   "subagent-background": {
     script: [
       fauxAssistantMessage(

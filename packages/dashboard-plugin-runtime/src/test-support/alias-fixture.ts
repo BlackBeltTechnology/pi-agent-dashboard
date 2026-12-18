@@ -15,6 +15,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { AliasExpansion, AliasPurpose } from "@blackbelt-technology/pi-dashboard-shared/model-alias.js";
+import { GOLDEN_DIR } from "./assert-golden.js";
 import { setFixtureHome } from "./fixture-home.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -29,7 +30,7 @@ export interface AliasFixtureRecorded {
 }
 
 /** One resolver answer, exactly as recorded in `goldens/resolver.json`. */
-export interface AliasFixtureAnswer {
+interface AliasFixtureAnswer {
   resolveModelRef: Record<string, unknown>;
   resolveDefaultModel: Record<string, unknown>;
   lookupRole: { literal?: string; reason?: string; throws?: string };
@@ -52,7 +53,7 @@ export function loadAliasFixture(): AliasFixtureRecorded {
  */
 export function readRecordedGolden<T = unknown>(caseId: string): T {
   const surface = caseId.slice(0, caseId.indexOf("/"));
-  const goldens = readJson<Record<string, T>>(join(here, "goldens", `${surface}.json`));
+  const goldens = readJson<Record<string, T>>(join(GOLDEN_DIR, `${surface}.json`));
   if (!Object.hasOwn(goldens, caseId)) throw new Error(`no recorded golden "${caseId}"`);
   return goldens[caseId] as T;
 }
@@ -72,7 +73,7 @@ export interface FixtureAliasProvider {
 export function createFixtureAliasProvider(config: string): FixtureAliasProvider {
   const recorded = loadAliasFixture();
   if (!Object.hasOwn(recorded.configs, config)) throw new Error(`unknown alias fixture config "${config}"`);
-  const answers = readJson<Record<string, AliasFixtureAnswer>>(join(here, "goldens", "resolver.json"));
+  const answers = readJson<Record<string, AliasFixtureAnswer>>(join(GOLDEN_DIR, "resolver.json"));
   return {
     prefix: "@",
     config,
@@ -206,7 +207,7 @@ export function mapAliasExpansion(ref: string, roles: Record<string, string>): A
 }
 
 /** The roles plugin's default refs by purpose, over an alias map. */
-export function mapAliasDefaultRefs(purpose: AliasPurpose, roles: Record<string, string>): string[] {
+function mapAliasDefaultRefs(purpose: AliasPurpose, roles: Record<string, string>): string[] {
   if (purpose === "naming") return ["@naming", "@fast"];
   if (purpose === "brief") return ["@fast"];
   const names = Object.keys(roles).filter((n) => assigned(roles, n));

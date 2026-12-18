@@ -5,6 +5,7 @@ Files in this directory. One row per source file. See change: fold-oversized-age
 | File | Purpose |
 |------|---------|
 | `__tests__/HomeFrame.role-preset.golden.test.tsx` | Task 1.12 goldens: `applyRolePreset` via `HomeFrame` postMessage, first-party vs other tier × payload shapes — navigate, parked prefill, replies, notice, fetches, refusal log. Surface `home-frame`. See change: extract-roles-from-core. |
+| `__tests__/helpers/role-preset-double.ts` | Test double of the roles plugin `applyRolePreset` home-verb handler (core may not import the plugin): same validation, prefill via `globalThis.__piRolesPrefill`, navigation. Real handler pinned by roles-plugin `home-verb.golden.test.tsx`. See change: extract-roles-from-core (P7). |
 | `__tests__/HomeFrame.verb-registry.test.tsx` | Home-verb registry via `HomeFrame`: C26 (handler tiers enforced before validate; first-party… → see `HomeFrame.verb-registry.test.tsx.AGENTS.md` |
 | `CwdGonePill.tsx` | Red `folder missing` pill (`--tint-red-*`, 11 px) in the desktop session card TITLE row (after name, before time) when `session.cwdMissing`; git-independent. i18n `common.cwdGone`, testid `cwd-gone-pill`. See changes: add-worktree-lifecycle-actions, compact-session-card-header. |
 | `DirectoryHomeView.tsx` | Directory home page for the bare `/folder/:encodedCwd` route. → see `DirectoryHomeView.tsx.AGENTS.md` Mounts a session-less `<ComposerDock cwd/>` (YOLO footer only) after `AgentSelect`, directly above `<CommandInput>`. See change: fix-yolo-indicator-overflow, add-composer-dock (8.2). |

@@ -34,7 +34,7 @@ export interface AliasDefaultView {
  * `null` for a concrete (non-alias) value. `resolve` defaults to the registry;
  * `providerGone` = no provider will answer (plugins loaded, none registered).
  */
-export function aliasDefaultView(
+function aliasDefaultView(
   value: string | undefined,
   resolve: (ref: string) => AliasResolution = resolveAlias,
   providerGone: () => boolean = () => !aliasTabVisible(),

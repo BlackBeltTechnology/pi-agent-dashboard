@@ -31,11 +31,11 @@ import { isValidRoleName } from "../shared/role-name-validation.js";
 import { DEFAULT_ROLE_NAMES, overlayRoles, type RoleConfig, type RolePreset } from "../shared/role-schema.js";
 
 export const ROLES_GET_ALL_CHANNEL = "roles:get-all";
-export const ROLES_SET_CHANNEL = "roles:set";
-export const ROLES_REMOVE_CHANNEL = "roles:remove";
-export const ROLES_PRESET_LOAD_CHANNEL = "roles:preset-load";
-export const ROLES_PRESET_SAVE_CHANNEL = "roles:preset-save";
-export const ROLES_PRESET_DELETE_CHANNEL = "roles:preset-delete";
+const ROLES_SET_CHANNEL = "roles:set";
+const ROLES_REMOVE_CHANNEL = "roles:remove";
+const ROLES_PRESET_LOAD_CHANNEL = "roles:preset-load";
+const ROLES_PRESET_SAVE_CHANNEL = "roles:preset-save";
+const ROLES_PRESET_DELETE_CHANNEL = "roles:preset-delete";
 
 /** The slice of the pi event bus the handlers need. */
 export interface RolesEventBus {

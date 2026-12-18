@@ -4,3 +4,5 @@
 
 Pi runtime: `PiInstallEntry` gains `id`, `addedPath`, `removable`, `tooOld`, `missing`; new `AddPiInstallRequest {path}` / `AddPiInstallResponse {added, state}`; `PiConsumerState.storedOverride` (stale pin path, else null); `SetPiRuntimeRequest` values may be a registry id or a path (folder / either entry / `~/`). See change: pi-runtime-install-registry.
 `PackageQueueResponse` + `run`/`reloadOffer`; `PackageQueueReloadRequest{endId,reload}`. See change: addons-queue-strip-and-result-banners.
+
+`PI_MIRROR_SKIP_UNRESOLVED_ALIAS` = `"unresolved-role"`: the ONE core copy of the persisted `PiMirrorSkip` wire value ("unresolved alias"); `PiMirrorSkip` = `"no-provider-separator" | typeof PI_MIRROR_SKIP_UNRESOLVED_ALIAS`. Boundary-gate `roleVocabRows` keep row. See change: extract-roles-from-core (D6, D7).

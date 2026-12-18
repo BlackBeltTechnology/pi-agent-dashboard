@@ -27,6 +27,9 @@
  * (editor, lock, mirror; design D1–D6); stop-flows-edit-mode-project-writes
  * (lock primitive moved to pi-dashboard-shared/pi-agent-settings-lock, D3).
  */
+
+import { type AliasExpander, resolveAliasRef } from "@blackbelt-technology/pi-dashboard-shared/model-alias.js";
+import { THINKING_LEVELS } from "@blackbelt-technology/pi-dashboard-shared/model-ref.js";
 import {
   asObject,
   type FsDeps,
@@ -46,14 +49,13 @@ import {
   migrateLegacyNotices,
   PI_SETTINGS_BLOCKS,
 } from "@blackbelt-technology/pi-dashboard-shared/pi-settings-schema.js";
-import type {
-  PiMirrorResult,
-  PiMirrorSkip,
-  PiRetryPolicy,
-  PiSettingsPatch,
+import {
+  PI_MIRROR_SKIP_UNRESOLVED_ALIAS,
+  type PiMirrorResult,
+  type PiMirrorSkip,
+  type PiRetryPolicy,
+  type PiSettingsPatch,
 } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
-import { type AliasExpander, resolveAliasRef } from "@blackbelt-technology/pi-dashboard-shared/model-alias.js";
-import { THINKING_LEVELS } from "@blackbelt-technology/pi-dashboard-shared/model-ref.js";
 import { modelAliases } from "./model-aliases.js";
 
 // Lock primitive lives in pi-dashboard-shared (node-only) so plugin servers
@@ -417,7 +419,7 @@ function deriveMirrorWanted(
   // An alias default: a save carrying either key derives BOTH (D4).
   const role = keys.length > 0 ? resolveAliasDefault(cfg, aliases) : null;
   if (role) {
-    if ("unresolved" in role) return { want, skipped: "unresolved-role" };
+    if ("unresolved" in role) return { want, skipped: PI_MIRROR_SKIP_UNRESOLVED_ALIAS };
     want.defaultProvider = role.provider;
     want.defaultModel = role.id;
     if (role.level) want.defaultThinkingLevel = role.level;

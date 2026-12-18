@@ -10,7 +10,7 @@ import os from "node:os";
 import path from "node:path";
 import { parseRoleConfig, type RoleConfig } from "./role-schema.js";
 
-export function providersJsonPath(homeDir: string = os.homedir()): string {
+function providersJsonPath(homeDir: string = os.homedir()): string {
   return path.join(homeDir, ".pi", "agent", "providers.json");
 }
 

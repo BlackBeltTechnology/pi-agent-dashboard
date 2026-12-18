@@ -721,5 +721,35 @@
       "reason": "Reserved host-namespace denylist (RESERVED_EVENT_PREFIXES): no plugin may emit a privileged roles:* pi.events listener into a session. Names the namespace to refuse it, not to serve it.",
       "disposition": "keep"
     }
+  ],
+  "roleVocabRows": [
+    {
+      "file": "packages/shared/src/home-bridge.ts",
+      "literal": "roles",
+      "count": 1,
+      "reason": "Home status snapshot field name (HOME_STATUS_FIELDS wire contract), built from the browser alias registry. extract-roles-from-core D6: one of the exactly four role-vocabulary keep rows.",
+      "disposition": "keep"
+    },
+    {
+      "file": "packages/shared/src/rest-api.ts",
+      "literal": "unresolved-role",
+      "count": 1,
+      "reason": "Persisted PiMirrorSkip wire value (PI_MIRROR_SKIP_UNRESOLVED_ALIAS, documented as \"unresolved alias\"); kept for compatibility. extract-roles-from-core D6: one of the exactly four role-vocabulary keep rows.",
+      "disposition": "keep"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/roles",
+      "count": 1,
+      "reason": "Core tier row of the public read-only GET /api/roles (agent-role-introspection external contract); deleting it fails closed to operate. extract-roles-from-core D6: one of the exactly four role-vocabulary keep rows.",
+      "disposition": "keep"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/roles/used-by",
+      "count": 1,
+      "reason": "Core tier row of the public read-only GET /api/roles/used-by (agent-role-introspection external contract); deleting it fails closed to operate. extract-roles-from-core D6: one of the exactly four role-vocabulary keep rows.",
+      "disposition": "keep"
+    }
   ]
 }

@@ -12,8 +12,8 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { loadConfig } from "@blackbelt-technology/pi-dashboard-shared/config.js";
 import { createAliasProviderRegistry } from "@blackbelt-technology/dashboard-plugin-runtime/server";
+import { loadConfig } from "@blackbelt-technology/pi-dashboard-shared/config.js";
 import Fastify from "fastify";
 import {
   type AliasFixtureRecorded,
@@ -25,7 +25,7 @@ import { createPiDefaultRemirror, seedOnFirstAtProvider } from "../../pi-default
 import { registerPiSettingsRoutes } from "../../routes/pi-settings-routes.js";
 import { registerSystemRoutes } from "../../routes/system-routes.js";
 
-export const PI_SETTINGS_SEED = `${JSON.stringify({ defaultProvider: "picked", defaultModel: "in-pi", keep: 1 }, null, 2)}\n`;
+const PI_SETTINGS_SEED = `${JSON.stringify({ defaultProvider: "picked", defaultModel: "in-pi", keep: 1 }, null, 2)}\n`;
 const HAND_EDIT = `${JSON.stringify({ defaultProvider: "picked", defaultModel: "in-pi" }, null, 2)}\n`;
 
 export interface DefaultRow {
@@ -77,7 +77,7 @@ function diskRoles(home: string): Record<string, string> {
 }
 
 /** Install a fresh host alias registry as the `model.aliases` facade and register the disk `@` provider. */
-export function installDiskAliasProvider(home: string, onFirstRegister?: (prefix: string) => void): void {
+function installDiskAliasProvider(home: string, onFirstRegister?: (prefix: string) => void): void {
   const registry = createAliasProviderRegistry({ log: () => {}, warn: () => {}, onFirstRegister });
   setModelAliases(registry.facade);
   registry.register("roles", createMapServerAliasProvider(() => diskRoles(home)));

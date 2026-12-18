@@ -18,10 +18,10 @@
  * See change: extract-roles-from-core (design D6).
  */
 import type { PluginProvidersFile } from "@blackbelt-technology/dashboard-plugin-runtime/server";
-import { applyRoleSlice } from "../shared/role-config-store.js";
-import { parseRoleConfig, type RoleConfig } from "../shared/role-schema.js";
 import type { FastifyInstance, FastifyReply } from "fastify";
+import { applyRoleSlice } from "../shared/role-config-store.js";
 import { ROLES_API, ROLES_BATCH_ROUTE, ROLES_FEED_ROUTE, ROLES_PRESET_ROUTE, ROLES_REMOVE_ROUTE } from "../shared/role-routes.js";
+import { parseRoleConfig, type RoleConfig } from "../shared/role-schema.js";
 import {
   applyBatch,
   applyPresetAction,
@@ -35,7 +35,7 @@ import {
 export { ROLES_API, ROLES_BATCH_ROUTE, ROLES_FEED_ROUTE, ROLES_PRESET_ROUTE, ROLES_REMOVE_ROUTE };
 
 /** The role slice of `providers.json` (spec dashboard-roles-ownership); `providers` is never among them. */
-export const ROLE_SLICE_KEYS = ["roles", "rolePresets", "activePreset", "roleNames", "removedRoles"] as const;
+const ROLE_SLICE_KEYS = ["roles", "rolePresets", "activePreset", "roleNames", "removedRoles"] as const;
 
 /** Request body cap (bytes). */
 export const ROLES_BODY_LIMIT = 64 * 1024;

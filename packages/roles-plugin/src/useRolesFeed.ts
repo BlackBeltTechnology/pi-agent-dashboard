@@ -90,7 +90,7 @@ function patchRoles(msg: RolesListFrame): void {
 }
 
 /** Reload the roles from the plugin's feed route (session-less). Failures keep the store as is. */
-export async function refreshRolesFeed(): Promise<void> {
+async function refreshRolesFeed(): Promise<void> {
   const frame = await fetchRolesFeed();
   if (frame) patchRoles(frame);
 }

@@ -32,6 +32,7 @@ TESTS=(
   "31-roles-read-api.sh"        # GET /api/roles answerable with ZERO sessions (#X8). See change: add-roles-read-api.
   "76-default-model-restart-no-write.sh" # restart never rewrites pi settings.json for an @alias default (#B6). See change: extract-roles-from-core.
   "77-roles-write-api-sessionless.sh" # role batch write + preset load with ZERO sessions; 0600 on disk (#C19). See change: extract-roles-from-core.
+  "78-alias-default-env-escape-hatch.sh" # env=1 keeps the roles bridge out of packages[]: an @planning default falls back to pi default with one log line (#A36). Skips when pi absent. See change: extract-roles-from-core.
   "32-origin-gate.sh"           # header-less mutation allowed, cross-site mutation 403 (#X5). See change: fix-ws-origin-cswsh.
   "34-session-heap-ceiling.sh"  # the configured ceiling binds the spawned pi and nothing below it (#X3, #X6–#X8, #X10, #X12). See change: bound-session-heap-and-gc-telemetry.
   "35-plugin-install-load.sh"   # clean prefix: discovery non-empty + browser enabled + no load error + no path outside the prefix (#X7–#X11). See change: fix-browser-plugin-vendor-specifier-resolution.

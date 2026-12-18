@@ -74,14 +74,18 @@ describe("real tree", () => {
   const flowsRow = fs.existsSync(path.join(REPO_ROOT, MOVED_FLOWS_TEST)) ? 1 : 0;
   // context-manager-kernel adds one integration-keep test row (E47 subagent-child contract → agent-teams-plugin).
   const kernelRow = 1;
-  it(`is green with ${20 + flowsRow + kernelRow} rows (prod 0 / test ${19 + flowsRow + kernelRow} / pkg 1 / css 0)`, () => {
+  // extract-roles-from-core (D10, A2-A4, A26): 4 integration-keep test rows prove core seams against the
+  // real roles plugin (welcome applyRolePreset ×2, extension model:resolve + list_roles/update_roles).
+  const rolesRows = 4;
+  const extra = flowsRow + kernelRow + rolesRows;
+  it(`is green with ${20 + extra} rows (prod 0 / test ${19 + extra} / pkg 1 / css 0)`, () => {
     expect(gate.status, `${gate.args.join(" ")}\n${gate.out}`).toBe(0);
     const rows = readJson(ALLOWLIST).rows;
     const count = (k) => rows.filter((x) => x.kind === k).length;
     expect({ total: rows.length, prod: count("prod"), test: count("test"), pkg: count("pkg"), css: count("css") }).toEqual({
-      total: 20 + flowsRow + kernelRow,
+      total: 20 + extra,
       prod: 0,
-      test: 19 + flowsRow + kernelRow,
+      test: 19 + extra,
       pkg: 1,
       css: 0,
     });

@@ -1,0 +1,3 @@
+# 42-managed-services-podman.sh — index
+
+L2 (change: add-service-registry-core; test-plan #X11–#X13). Linux + podman only, else SKIP. Hermetic temp `$HOME`, `QA_PORT` (default 18342), launcher `PI_DASHBOARD_CMD`. Test pulls `busybox:1.36` itself (dashboard never pulls). X11: `service add --file` user OCI http service → `ensure --json` healthy + host-reachable → release → server restart → adopted, 1 container → idle-stop (idleStopMinutes 0.05) within 90 s, container retained. X12: stored secret absent from `podman inspect` + `status`, readable at `/run/secrets/pw`. X13: npx `http-server@14.1.1` → `package-absent` before `prefetch` → healthy → `stop` → `pgrep -g <pgid>` empty.

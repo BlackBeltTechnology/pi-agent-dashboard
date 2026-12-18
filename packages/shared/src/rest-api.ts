@@ -216,8 +216,15 @@ export interface PiSettingsConflict {
   raw: string;
 }
 
+/**
+ * `PiMirrorSkip` wire value for an alias default that does not resolve ("unresolved alias").
+ * Kept as `unresolved-role` for compatibility — the one core copy of the literal
+ * (boundary-gate keep row). See change: extract-roles-from-core (D6, D7).
+ */
+export const PI_MIRROR_SKIP_UNRESOLVED_ALIAS = "unresolved-role";
+
 /** Why a mirror skipped the model key. */
-export type PiMirrorSkip = "no-provider-separator" | "unresolved-role";
+export type PiMirrorSkip = "no-provider-separator" | typeof PI_MIRROR_SKIP_UNRESOLVED_ALIAS;
 
 /** Result of mirroring the dashboard default model / thinking level into pi. */
 export interface PiMirrorResult {

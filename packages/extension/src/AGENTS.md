@@ -158,3 +158,4 @@ Files in this directory. One row per source file.
 | `vault-redaction.ts` | `createVaultRedaction`: `tool_result` (deep `content`/`details`/`structuredContent` + chunked latin1 rewrite… → see `vault-redaction.ts.AGENTS.md` |
 | `vcs-info.ts` | Gathers git branch/remote/worktree info via shared platform git helpers. → see `vcs-info.ts.AGENTS.md` |
 | `visibility-intent.ts` | Resolves `session_register` visibility fields. Exports `resolveVisibilityIntent`,… → see `visibility-intent.ts.AGENTS.md` |
+| `__tests__/model-resolve-core-without-roles.test.ts` | A11: real pi bus, NO alias provider — `@fast` → `No alias provider answered "@fast".`, model unset; literal `anthropic/claude-haiku-4-5` deep-equals golden `model-resolve/standard\|anthropic/claude-haiku-4-5`. Under `PI_DASHBOARD_CORE_WITHOUT_ROLES=1` (set by `scripts/run-core-without-roles.mjs`) also asserts `packages/roles-plugin` absent + unresolvable in-tree. See change: extract-roles-from-core (8.7). |

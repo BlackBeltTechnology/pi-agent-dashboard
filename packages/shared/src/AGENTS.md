@@ -205,5 +205,7 @@ Files in this directory. One row per source file.
 | `__tests__/redaction.budget.test.ts` | Nightly budget lane: `redactSecrets` 1 MB adversarial inputs < 200 ms (ReDoS, no blocking copy). See change: migrate-budget-assertions. |
 | `__tests__/source-matching.budget.test.ts` | Source-matching budget test. → see `source-matching.budget.test.ts.AGENTS.md` |
 | `__tests__/url-policy.budget.test.ts` | Nightly budget lane: `classifyUrl` 100k control-char runs < 500 ms. Blocking copy stays in `url-policy.test.ts`. See change: migrate-budget-assertions. |
+| `__tests__/model-alias-resolve.test.ts` | `resolveAliasRef`: direct refs pass; alias refs expand via the expander, ref level beats literal level;… → see `__tests__/model-alias-resolve.test.ts.AGENTS.md` |
+| `__tests__/plugin-bridge-roles-packages-env.test.ts` | A35: `syncPluginBridges` (roles enabled) with `PI_DASHBOARD_DISABLE_PLUGIN_BRIDGE_PACKAGES_WRITE=1` →… → see `__tests__/plugin-bridge-roles-packages-env.test.ts.AGENTS.md` |
 
 - `live-server.ts` + `LiveCapabilityMintResponse` (mint body; tier `1|2|3|4|5|"legacy"`). Change: serve-live-previews-on-capability-origin.

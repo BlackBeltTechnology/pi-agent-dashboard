@@ -12,7 +12,7 @@ import type { HomeVerbHandler } from "@blackbelt-technology/dashboard-plugin-run
 type Slotted = { __piRolesPrefill?: Record<string, string> };
 
 /** Park `roles` in the plugin's mailbox slot. */
-export function publishRolesPrefill(roles: Record<string, string>): void {
+function publishRolesPrefill(roles: Record<string, string>): void {
   (globalThis as Slotted).__piRolesPrefill = { ...roles };
 }
 
