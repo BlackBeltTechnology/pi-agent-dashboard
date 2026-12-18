@@ -2,21 +2,12 @@
  * Provider REST API routes: read/write custom LLM providers (~/.pi/agent/providers.json).
  */
 
-import { createHash } from "node:crypto";
 import {
-  chmodSync,
-  closeSync,
-  existsSync,
-  fsyncSync,
-  mkdirSync,
-  openSync,
-  readFileSync,
-  renameSync,
-  unlinkSync,
-  writeFileSync,
-} from "node:fs";
-import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+  providersFilePath,
+  readProvidersFileChecked,
+  withProvidersFileWrite,
+  writeProvidersFile,
+} from "@blackbelt-technology/dashboard-plugin-runtime/server";
 import { ENV_MASK_MARKER, type ProviderBlock } from "@blackbelt-technology/pi-dashboard-shared/provider-overrides.js";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { auditLine, auditPrefix, auditRequestFields } from "../auth/audit-log.js";
@@ -53,7 +44,6 @@ import { parseRawBlockBody } from "./provider-override-routes.js";
 import type { NetworkGuard } from "./route-deps.js";
 
 const REDACTED = "***";
-const CONFIG_PATH = join(homedir(), ".pi", "agent", "providers.json");
 
 function toHealth(result: ProbeResult): ProviderHealth {
   return result.ok
@@ -146,126 +136,20 @@ function readProvidersRaw(): Record<string, ProviderEntry> {
   return readProvidersFileDataChecked().fileData.providers ?? {};
 }
 
-/** Sha256 digests of corrupt-bytes backups made in THIS process (dedup, so a
- *  crash-loop of refused writes never stacks one backup per attempt). */
-const quarantinedProviderBackups = new Set<string>();
-
-/** `YYYYMMDDTHHMMSSsssZ` — sortable, millisecond precision, NTFS-safe (no `:`). */
-function quarantineStamp(date = new Date()): string {
-  return date.toISOString().replace(/[-:]/g, "").replace(".", "");
-}
-
 /**
- * Copy a corrupt providers.json's bytes to `providers.json.corrupt-<stamp>`
- * before any write is refused, so a refusal never leaves the operator's role
- * configuration unrecoverable. Mirrors `auth.json`'s quarantine (see change:
- * fix-corrupt-auth-json-500).
- *
- * The bytes written are the exact bytes that were READ — never a fresh re-read
- * of the file, which can change in between — and a COPY, never a rename: pi and
- * the dashboard both replace the file atomically, so a read->rename is a TOCTOU
- * that can move away a file that became valid in the meantime.
- *
- * `wx` so two writers (or two dashboards on one `$HOME`) never overwrite an
- * existing backup; on EEXIST a `-N` suffix is appended. Mode 0600: a truncated
- * provider config can still hold API keys.
- *
- * Returns true on a DEDUP HIT too — it means "a backup of these exact bytes was
- * made earlier in this process", not "this call performed the copy".
+ * Checked read of the FULL providers.json (every top-level key). Content
+ * failures quarantine the bytes and yield `{}` + `corrupt: true`; GET paths
+ * tolerate that, every WRITE path refuses it (D3). Shared with the plugin
+ * `providersFile` service. See change: extract-roles-from-core (D6).
  */
-function quarantineCorruptProvidersFile(bytes: Buffer): boolean {
-  const digest = createHash("sha256").update(bytes).digest("hex");
-  if (quarantinedProviderBackups.has(digest)) return true;
-
-  const base = `${CONFIG_PATH}.corrupt-${quarantineStamp()}`;
-  let target = base;
-  for (let n = 1; ; n++) {
-    try {
-      writeFileSync(target, bytes, { flag: "wx", mode: 0o600 });
-    } catch (err: any) {
-      if (err?.code === "EEXIST") {
-        target = `${base}-${n}`;
-        continue;
-      }
-      // A failed exclusive create can leave a partial file behind; remove it so
-      // a retry reuses the same name instead of stacking -N suffixes.
-      try {
-        unlinkSync(target);
-      } catch {
-        /* best-effort cleanup */
-      }
-      console.warn(
-        `[providers] could not quarantine corrupt providers.json: write ${target} failed:`,
-        err?.message ?? err,
-      );
-      return false;
-    }
-    quarantinedProviderBackups.add(digest);
-    console.warn(
-      `[providers] providers.json is corrupt (unparseable content); quarantined a byte-exact copy to ${target}`,
-    );
-    return true;
-  }
-}
-
 interface CheckedProvidersRead {
   fileData: Record<string, any>;
   corrupt: boolean;
   quarantined: boolean;
 }
 
-/**
- * Checked read of the FULL providers.json — every top-level key, not just
- * `providers`. Single-provider and whole-map writes must preserve `roles` /
- * `rolePresets` / `activePreset`, so they mutate this object rather than
- * rebuilding one.
- *
- * Content failures (truncated / non-object) never throw: the bytes are
- * quarantined and the caller gets `{}` plus `corrupt: true`. Read failures
- * (EACCES, EISDIR, ...) still throw — an unreadable file is a deployment bug,
- * not corruption. ENOENT keeps its meaning: `{}`, not corrupt.
- *
- * Two duties consume this and they differ: the GET path TOLERATES corruption
- * (an unparseable file must not 5xx the read), while every WRITE path REFUSES
- * it — rebuilding the document from `{}` would silently destroy the operator's
- * role configuration, the endpoint's highest-consequence invariant (D3).
- */
 function readProvidersFileDataChecked(): CheckedProvidersRead {
-  if (!existsSync(CONFIG_PATH)) return { fileData: {}, corrupt: false, quarantined: false };
-  let bytes: Buffer;
-  try {
-    bytes = readFileSync(CONFIG_PATH);
-  } catch (err: any) {
-    if (err?.code === "ENOENT") return { fileData: {}, corrupt: false, quarantined: false };
-    throw err;
-  }
-  try {
-    const text = bytes.toString("utf-8");
-    const stripped = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
-    const parsed: unknown = JSON.parse(stripped);
-    if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
-      throw new SyntaxError("providers.json content is not a JSON object");
-    }
-    // The `providers` VALUE needs the same check as the document: every route
-    // does `fileData.providers ?? {}` and then writes through it. An ARRAY
-    // accepts `existing[name] = entry` but `JSON.stringify` serialises it
-    // positionally and DROPS the named key, so the write is acknowledged and
-    // silently lost; a STRING throws on that same assignment (strict mode) and
-    // 500s. `null`/absent keeps its established "no providers yet" meaning.
-    const providers = (parsed as Record<string, any>).providers;
-    if (
-      providers !== undefined &&
-      providers !== null &&
-      (typeof providers !== "object" || Array.isArray(providers))
-    ) {
-      throw new SyntaxError("providers.json `providers` is not a JSON object");
-    }
-    return { fileData: parsed as Record<string, any>, corrupt: false, quarantined: false };
-  } catch (err: any) {
-    if (!(err instanceof SyntaxError)) throw err;
-    const quarantined = quarantineCorruptProvidersFile(bytes);
-    return { fileData: {}, corrupt: true, quarantined };
-  }
+  return readProvidersFileChecked(providersFilePath()) as CheckedProvidersRead;
 }
 
 /**
@@ -280,60 +164,20 @@ function corruptProvidersRefusal(quarantined: boolean): { success: false; error:
   return {
     success: false,
     error: quarantined
-      ? `Refusing to write providers: ${CONFIG_PATH} is corrupt. A byte-exact copy was quarantined beside it. Fix or remove the file manually, then try again.`
-      : `Refusing to write providers: ${CONFIG_PATH} is corrupt and could not be backed up. Fix or remove the file manually, then try again.`,
+      ? `Refusing to write providers: ${providersFilePath()} is corrupt. A byte-exact copy was quarantined beside it. Fix or remove the file manually, then try again.`
+      : `Refusing to write providers: ${providersFilePath()} is corrupt and could not be backed up. Fix or remove the file manually, then try again.`,
   };
 }
 
 /**
- * Atomic tmp+rename write of the full file. The single-provider routes MUST
- * perform their read and this write with NO `await` in between (D3): the
- * read-modify-write is then one synchronous stretch, so two requests handled
- * by the same process cannot lose-update each other.
+ * Durable 0600 tmp+rename write of the full file (shared store). Every route
+ * read-modify-write runs inside `withProvidersFileWrite`, the ONE in-process
+ * chain shared with the plugin `providersFile.update` service, so an async
+ * plugin mutator and provider CRUD never lose-update each other.
+ * See change: extract-roles-from-core (D6, task 2.7).
  */
 function writeProvidersFileData(fileData: Record<string, any>): void {
-  const dir = dirname(CONFIG_PATH);
-  mkdirSync(dir, { recursive: true });
-  const tmp = `${CONFIG_PATH}.tmp-${process.pid}-${Date.now()}`;
-  // 0600: this file stores API keys, and `renameSync` REPLACES the destination
-  // with the tmp inode — the live file inherits the tmp's mode, not its own
-  // previous one. Without this a permissive umask publishes the credentials
-  // group/world-readable. Mirrors auth.json (provider-auth-storage.ts).
-  writeFileSync(tmp, JSON.stringify(fileData, null, 2) + "\n", { encoding: "utf-8", mode: 0o600 });
-  // `mode` applies only at CREATION, so a tmp left by a crashed earlier write
-  // would carry its old (possibly 0644) mode through the rename.
-  chmodSync(tmp, 0o600);
-  // tmp+rename is atomic against a concurrent READER, but not durable against
-  // power loss on its own: the rename can reach disk before the bytes do, so a
-  // write this function already acknowledged could come back empty. Flush the
-  // contents first, then the directory entry after the rename.
-  syncPath(tmp);
-  renameSync(tmp, CONFIG_PATH);
-  syncPath(dir);
-}
-
-/**
- * Best-effort fsync of a file or directory. Directory fsync is what makes the
- * RENAME durable; it is not portable (Windows rejects opening a directory), so
- * a failure here degrades to the previous non-durable behaviour rather than
- * failing a write the caller already validated.
- */
-function syncPath(path: string): void {
-  let fd: number | undefined;
-  try {
-    fd = openSync(path, "r");
-    fsyncSync(fd);
-  } catch {
-    /* durability is best-effort; never fail the write for it */
-  } finally {
-    if (fd !== undefined) {
-      try {
-        closeSync(fd);
-      } catch {
-        /* ignore */
-      }
-    }
-  }
+  writeProvidersFile(fileData, providersFilePath());
 }
 
 function redactProviders(
@@ -454,18 +298,21 @@ export function registerProviderRoutes(fastify: FastifyInstance, deps: { network
       // REFUSES the write rather than "starting fresh": rebuilding the document
       // from `{}` would silently destroy `roles` / `rolePresets` /
       // `activePreset` — the endpoint's highest-consequence invariant (D3).
-      const putRead = readProvidersFileDataChecked();
-      if (putRead.corrupt) {
-        return reply.code(409).send(corruptProvidersRefusal(putRead.quarantined));
-      }
-      const fileData = putRead.fileData;
-      fileData.providers = merged;
-
       // Atomic tmp+rename so concurrent readers never observe a partial file
       // (Bug 7). See change: add-agent-role-model-tools. Shares the
       // single-provider helper so the 0600 credential-file mode cannot drift
-      // between the whole-map and single-provider write paths.
-      writeProvidersFileData(fileData);
+      // between the whole-map and single-provider write paths. Read+write run
+      // on the shared providers.json write chain (extract-roles-from-core D6).
+      const putRead = await withProvidersFileWrite(() => {
+        const read = readProvidersFileDataChecked();
+        if (read.corrupt) return read;
+        read.fileData.providers = merged;
+        writeProvidersFileData(read.fileData);
+        return read;
+      });
+      if (putRead.corrupt) {
+        return reply.code(409).send(corruptProvidersRefusal(putRead.quarantined));
+      }
 
       // Broadcast credentials_updated so each bridge re-reads providers.json
       // and pushes a fresh per-session models_list. Browsers receive those
@@ -676,39 +523,43 @@ export function registerProviderRoutes(fastify: FastifyInstance, deps: { network
 
         // Read → validate → write with NO await in between (D3, X10) unless pi's async
         // validator must run; then the entry is re-checked against a fresh read before the write.
-        const read1 = readProvidersFileDataChecked();
-        if (read1.corrupt) return reply.code(409).send(corruptProvidersRefusal(read1.quarantined));
-        const plan = compute(read1.fileData.providers ?? {});
-        if (!plan.ok) return refuse(plan.refusal);
+        // The whole read-modify-write holds the shared providers.json write chain
+        // (extract-roles-from-core D6).
+        return withProvidersFileWrite(async () => {
+          const read1 = readProvidersFileDataChecked();
+          if (read1.corrupt) return reply.code(409).send(corruptProvidersRefusal(read1.quarantined));
+          const plan = compute(read1.fileData.providers ?? {});
+          if (!plan.ok) return refuse(plan.refusal);
 
-        if (!(hasBlock && plan.entry.block)) return commit(read1.fileData, plan.entry);
+          if (!(hasBlock && plan.entry.block)) return commit(read1.fileData, plan.entry);
 
-        // pi's two layers on the block as pi would see it: a custom endpoint's own
-        // baseUrl/api are entry fields, so they join the block for pi's composer rules; a copy's
-        // block is checked as a built-in's (its base supplies the default baseUrl).
-        const isCopy = !!plan.entry.copyOf;
-        const asPi: ProviderBlock = isCopy
-          ? plan.entry.block!
-          : {
-              ...(plan.entry.baseUrl ? { baseUrl: plan.entry.baseUrl } : {}),
-              ...(plan.entry.api ? { api: plan.entry.api } : {}),
-              ...plan.entry.block!,
-            };
-        try {
-          const { errors } = await validateProviderBlocks({ [name]: asPi }, () => isCopy);
-          if (errors.length > 0) return bad(400, "providers.rejected_by_pi", errors[0].message);
-        } catch (err) {
-          if (err instanceof ValidatorMissingError) return bad(503, "providers.validator_missing", "pi's validator is unavailable");
-          throw err;
-        }
+          // pi's two layers on the block as pi would see it: a custom endpoint's own
+          // baseUrl/api are entry fields, so they join the block for pi's composer rules; a copy's
+          // block is checked as a built-in's (its base supplies the default baseUrl).
+          const isCopy = !!plan.entry.copyOf;
+          const asPi: ProviderBlock = isCopy
+            ? plan.entry.block!
+            : {
+                ...(plan.entry.baseUrl ? { baseUrl: plan.entry.baseUrl } : {}),
+                ...(plan.entry.api ? { api: plan.entry.api } : {}),
+                ...plan.entry.block!,
+              };
+          try {
+            const { errors } = await validateProviderBlocks({ [name]: asPi }, () => isCopy);
+            if (errors.length > 0) return bad(400, "providers.rejected_by_pi", errors[0].message);
+          } catch (err) {
+            if (err instanceof ValidatorMissingError) return bad(503, "providers.validator_missing", "pi's validator is unavailable");
+            throw err;
+          }
 
-        const read2 = readProvidersFileDataChecked();
-        if (read2.corrupt) return reply.code(409).send(corruptProvidersRefusal(read2.quarantined));
-        const stored = read2.fileData.providers ?? {};
-        if (entryRevision(Object.hasOwn(stored, name) ? stored[name] : undefined) !== plan.prevRevision) {
-          return bad(409, "providers.stale_revision", "The provider changed while the block was being checked");
-        }
-        return commit(read2.fileData, plan.entry);
+          const read2 = readProvidersFileDataChecked();
+          if (read2.corrupt) return reply.code(409).send(corruptProvidersRefusal(read2.quarantined));
+          const stored = read2.fileData.providers ?? {};
+          if (entryRevision(Object.hasOwn(stored, name) ? stored[name] : undefined) !== plan.prevRevision) {
+            return bad(409, "providers.stale_revision", "The provider changed while the block was being checked");
+          }
+          return commit(read2.fileData, plan.entry);
+        });
       },
     );
   });
@@ -725,18 +576,22 @@ export function registerProviderRoutes(fastify: FastifyInstance, deps: { network
         return reply.code(400).send({ success: false, error: "Provider name is required" });
       }
 
-      const deleteRead = readProvidersFileDataChecked();
+      const deleteRead = await withProvidersFileWrite(() => {
+        const read = readProvidersFileDataChecked();
+        if (read.corrupt) return { ...read, removed: false };
+        const existing: Record<string, ProviderEntry> = read.fileData.providers ?? {};
+        if (!(name in existing)) return { ...read, removed: false };
+        delete existing[name];
+        read.fileData.providers = existing;
+        writeProvidersFileData(read.fileData);
+        return { ...read, removed: true };
+      });
       if (deleteRead.corrupt) {
         return reply.code(409).send(corruptProvidersRefusal(deleteRead.quarantined));
       }
-      const fileData = deleteRead.fileData;
-      const existing: Record<string, ProviderEntry> = fileData.providers ?? {};
-      if (!(name in existing)) {
+      if (!deleteRead.removed) {
         return { success: true };
       }
-      delete existing[name];
-      fileData.providers = existing;
-      writeProvidersFileData(fileData);
 
       if (piGateway) {
         piGateway.broadcast({ type: "credentials_updated" });

@@ -31,7 +31,7 @@ import {
   useUiPrimitive,
 } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { UI_PRIMITIVE_KEYS } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/ui-primitives.js";
-import { THINKING_LEVELS } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
+import { THINKING_LEVELS } from "@blackbelt-technology/pi-dashboard-shared/model-ref.js";
 import {
   mdiCalendarClock,
   mdiClipboardTextOutline,

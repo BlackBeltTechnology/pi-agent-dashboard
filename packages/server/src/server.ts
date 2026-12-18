@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { monitorEventLoopDelay } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
-import { createGatedProviderAuth, createIsPiExtensionInstalled, createPluginServiceRegistry, createPluginSessionManager, createServerPluginContext, discoverPlugins, fixtureEntryAllowed, getFileValidatorPool, getFileValidatorRegistry, getLoadedPluginEventGroups, getPluginStatusStore, getWsRouteRegistry, isUnsupportedPlatform, loadServerEntries, pluginServerAllowed, redactPluginConfigForClient, refreshRequirementProbesFor, registerPluginAssetsRoute, resolvePluginEnabled, type ServerLoadDeps, setDeclaredBundledPluginIds } from "@blackbelt-technology/dashboard-plugin-runtime/server";
+import { createAliasProviderRegistry, createGatedProviderAuth, createIsPiExtensionInstalled, createProvidersFileService, gateProvidersFile, createPluginServiceRegistry, createPluginSessionManager, createServerPluginContext, discoverPlugins, fixtureEntryAllowed, getFileValidatorPool, getFileValidatorRegistry, getLoadedPluginEventGroups, getPluginStatusStore, getWsRouteRegistry, isUnsupportedPlatform, loadServerEntries, pluginServerAllowed, redactPluginConfigForClient, refreshRequirementProbesFor, registerPluginAssetsRoute, resolvePluginEnabled, type ServerLoadDeps, setDeclaredBundledPluginIds } from "@blackbelt-technology/dashboard-plugin-runtime/server";
 import {
   createMcpClientConfigService,
   createRealConfigIO,
@@ -25,6 +25,7 @@ import type {
 } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
 import type { AuthConfig, DashboardConfig } from "@blackbelt-technology/pi-dashboard-shared/config.js";
 import { CONFIG_DIR, CONFIG_FILE, getPluginConfig as getPluginConfigFromFile, loadConfig, resolvePublicBaseUrls, writeConfigFileSecure } from "@blackbelt-technology/pi-dashboard-shared/config.js";
+import { MODEL_ALIASES_SERVICE } from "@blackbelt-technology/pi-dashboard-shared/model-alias.js";
 import { CustomEventGroupsStore } from "@blackbelt-technology/pi-dashboard-shared/custom-event-groups-store.js";
 import { parseFileHandlerClaimKey } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/file-handler.js";
 import { computeReplayEntryTypes } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/replay-entry-types.js";
@@ -1879,6 +1880,16 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
   setActivePiDefaultRemirror(piDefaultRemirror);
   pluginServiceRegistry.set("host.remirrorPiDefaults", () => piDefaultRemirror.remirror());
   pluginServiceRegistry.set("host.defaultModelRef", () => piDefaultRemirror.defaultModelRef());
+  // Generic alias seam: ONE host-owned provider slot per prefix (plugins register
+  // through `ctx.registerAliasProvider`), published as the host facade under
+  // `model.aliases` (a plugin `provide` cannot overwrite a host key). The FIRST
+  // registration of a prefix re-seeds the pi-default mirror so the seed sees the
+  // provider. See change: extract-roles-from-core (D2, D4).
+  const aliasProviders = createAliasProviderRegistry({ onFirstRegister: () => piDefaultRemirror.seed() });
+  pluginServiceRegistry.set(MODEL_ALIASES_SERVICE, aliasProviders.facade);
+  // providers.json write seam for trusted plugins, on the write chain shared
+  // with provider CRUD. See change: extract-roles-from-core (D6).
+  const providersFileService = createProvidersFileService();
   // Operator-visible (global + global-package) skills for the team plugin's
   // admin skill picker. Never project-local. See change: add-team-skill-access (D11).
   pluginServiceRegistry.set("host.listOperatorSkills", async () =>
@@ -5125,6 +5136,9 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
               // First-party scope gate shared with the `/api/plugins` `firstParty`
               // projection. See change: promote-model-roles-settings.
               providerAuth: createGatedProviderAuth(plugin.packageName, readAuthJson),
+              // Same first-party gate as providerAuth: untrusted plugins get no providersFile.
+              providersFile: gateProvidersFile(plugin.packageName, providersFileService),
+              registerAliasProvider: (pluginId, provider) => aliasProviders.register(pluginId, provider),
               modelRuntime: {
                 getModelRegistry: async () => {
                   try {

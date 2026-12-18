@@ -14,3 +14,5 @@ Advanced settings: entries may hold `block` (pi provider-config), `copyOf` (immu
 
 
 Completion test (D6, D8): `GET /api/providers` adds sibling `completion`/`testing` maps (custom names; probe `health` untouched). Single `PATCH` schedules that entry (detached from its probe); whole-map `PUT` schedules added/changed entries (JSON-compared with stored) and `pruneCustomCompletion`s removed names; `DELETE` drops the entry result. Tests: `__tests__/provider-completion-hooks.test.ts`. See change: add-provider-completion-test.
+
+Checked read / quarantine / durable 0600 write moved to runtime `providers-file.ts`; PUT whole-map, PATCH single-provider and DELETE run their read-modify-write inside `withProvidersFileWrite` (the chain shared with plugin `providersFile.update`). Refusal text unchanged. See change: extract-roles-from-core (task 2.7).

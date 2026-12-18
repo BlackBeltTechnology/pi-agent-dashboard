@@ -29,6 +29,7 @@ import {
   homeEnvelope,
   validateHomeAssetPath,
 } from "@blackbelt-technology/pi-dashboard-shared/home-bridge.js";
+import { getHomeVerbHandler } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import type { HomeMarker } from "@blackbelt-technology/pi-dashboard-shared/home-marker.js";
 import { publishRolesPrefill } from "@blackbelt-technology/pi-dashboard-shared/roles-prefill.js";
 import { type FormEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -209,6 +210,10 @@ export function HomeFrame({
         tier,
         getFrameWindow: () => iframeRef.current?.contentWindow ?? null,
         post,
+        // Plugin-owned verbs (e.g. a plugin's `applyRolePreset`) dispatch through the
+        // runtime home-verb registry, tier-checked per handler; the core branch below
+        // stays active while no handler is registered. See change: extract-roles-from-core (D10).
+        verbHandler: getHomeVerbHandler,
         handlers: {
           onReady: () => setReady(true),
           navigate: (to) => latest.current.navigate(to),

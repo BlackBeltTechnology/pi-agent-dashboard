@@ -140,12 +140,19 @@ function parseAsset(id: IdPart, payload: unknown): HomeParse<HomeFrameMessage> {
   return { ok: true, value: { type: "asset", ...id, payload: { path } } };
 }
 
+/** The generic v1 envelope of a frame message (verb not checked; payload untouched). */
+export interface HomeEnvelope {
+  type: string;
+  id?: string;
+  payload: unknown;
+}
+
 /**
- * Validate an envelope + the verb's payload. Does NOT check origin/source or the tier;
- * the dispatcher does those. `cwd`/route/asset-path confinement checks that need
- * context (self folder) are in `isAllowedHomeNavigation` / the dispatcher.
+ * Validate only the generic envelope (`pi`, `v`, string `type`, optional `id`
+ * ≤ 128 chars). Plugin-owned verbs (home-verb handler registry) validate their
+ * own payload. See change: extract-roles-from-core (D10).
  */
-export function parseHomeFrameMessage(data: unknown): HomeParse<HomeFrameMessage> {
+export function parseHomeEnvelope(data: unknown): HomeParse<HomeEnvelope> {
   if (!isRecord(data) || data.pi !== HOME_BRIDGE_PI || typeof data.type !== "string") {
     return { ok: false, reason: "bad-envelope" };
   }
@@ -153,24 +160,35 @@ export function parseHomeFrameMessage(data: unknown): HomeParse<HomeFrameMessage
   if (data.id !== undefined && (typeof data.id !== "string" || data.id.length === 0 || data.id.length > 128)) {
     return { ok: false, reason: "bad-envelope" };
   }
-  const type = data.type;
+  return { ok: true, value: { type: data.type, ...(data.id === undefined ? {} : { id: data.id as string }), payload: data.payload } };
+}
+
+/**
+ * Validate an envelope + the verb's payload. Does NOT check origin/source or the tier;
+ * the dispatcher does those. `cwd`/route/asset-path confinement checks that need
+ * context (self folder) are in `isAllowedHomeNavigation` / the dispatcher.
+ */
+export function parseHomeFrameMessage(data: unknown): HomeParse<HomeFrameMessage> {
+  const env = parseHomeEnvelope(data);
+  if (!env.ok) return env;
+  const type = env.value.type;
   if (!isVerb(type)) return { ok: false, reason: "unknown-verb" };
-  const id: IdPart = data.id === undefined ? {} : { id: data.id as string };
+  const id: IdPart = env.value.id === undefined ? {} : { id: env.value.id };
   switch (type) {
     case "ready":
       return { ok: true, value: { type, ...id } };
     case "refreshShots":
-      return parseRefreshShots(id, data.payload);
+      return parseRefreshShots(id, env.value.payload);
     case "navigate":
-      return parseNavigate(id, data.payload);
+      return parseNavigate(id, env.value.payload);
     case "openDialog":
-      return parseOpenDialog(id, data.payload);
+      return parseOpenDialog(id, env.value.payload);
     case "spawn":
-      return parseSpawn(id, data.payload);
+      return parseSpawn(id, env.value.payload);
     case "applyRolePreset":
-      return parseApplyRolePreset(id, data.payload);
+      return parseApplyRolePreset(id, env.value.payload);
     case "asset":
-      return parseAsset(id, data.payload);
+      return parseAsset(id, env.value.payload);
   }
 }
 

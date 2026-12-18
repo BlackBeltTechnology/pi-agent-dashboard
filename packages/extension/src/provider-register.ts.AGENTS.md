@@ -12,3 +12,5 @@ Register custom LLM providers + auto-discovered models from `~/.pi/agent/provide
 - Exports `getCopyRowStates()`, `hasRegisteredCopies()`; `_buildProviderCatalogue(..., copyStates)` sets `copyOf`, `rowWarning`, `modelsSetByExtension` (via `registry.getRegisteredProviderConfig`, bridge's own ids excluded).
 - `dispatch.ts` re-runs `reloadProviders` after refresh when copies exist.
 - See change: add-provider-advanced-settings
+
+Alias seam (P2): `model:resolve` for an `@` ref probes `model:alias-providers`; a present provider → synchronous `model:expand-alias` `{ref:"@name"}` (canonical `:level` split off, exact case), then the one registry/level/auth pipeline on the literal (ref level beats literal level); provider `error` verbatim; `available` merged keeping existing fields; no answer → `No alias provider answered "<ref>".` + one `console.warn`. No provider present → in-core `lookupRole` fallback (P2-P6, unchanged output). No `await` before expansion. See change: extract-roles-from-core (D1, task 2.2).

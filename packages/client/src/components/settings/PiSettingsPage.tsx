@@ -21,7 +21,7 @@
 import { SettingsNotice, useSettingsDraftSource } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { PI_MANAGED_SETTINGS_KEYS } from "@blackbelt-technology/pi-dashboard-shared/pi-settings-keys.js";
 import { PI_SETTING_CATEGORIES, PI_SETTINGS_SCHEMA, type PiSettingDef } from "@blackbelt-technology/pi-dashboard-shared/pi-settings-schema.js";
-import { THINKING_LEVELS } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
+import { THINKING_LEVELS } from "@blackbelt-technology/pi-dashboard-shared/model-ref.js";
 import { mdiLoading } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import { type ComponentType, lazy, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";

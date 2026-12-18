@@ -1,0 +1,64 @@
+/**
+ * Home-frame verb handler registry (change: extract-roles-from-core, design
+ * D10). A plugin client registers the handler for a home-frame verb it owns
+ * (e.g. the roles plugin's `applyRolePreset`): its payload validator, the
+ * trust tiers allowed to reach it, and the action. Core's `HomeFrame` keeps
+ * the generic gates (source, envelope, size) and, for a verb with a registered
+ * handler, enforces the handler's tiers BEFORE validation and dispatch. One
+ * handler per verb (a second plugin is refused with one log line naming both;
+ * the owning plugin may re-register).
+ *
+ * Module-level, like the slot-claims store: meaningful while host and plugin
+ * client entries share ONE `dashboard-plugin-runtime` instance.
+ */
+import type { HomeRejectReason, HomeTier } from "@blackbelt-technology/pi-dashboard-shared/home-bridge.js";
+
+export type HomeVerbValidation<T> = { ok: true; value: T } | { ok: false; reason: HomeRejectReason };
+
+/** What `HomeFrame` hands a handler. */
+export interface HomeVerbContext {
+  /** Marker directory of the frame. */
+  dir: string;
+  tier: HomeTier;
+  /** App navigation (the handler owns which route it opens). */
+  navigate(to: string): void;
+}
+
+export interface HomeVerbHandler<T = unknown> {
+  verb: string;
+  /** Trust tiers allowed to reach this handler (enforced by the host before `validate`). */
+  tiers: readonly HomeTier[];
+  /** Payload validator (the handler owns its schema). */
+  validate(payload: unknown): HomeVerbValidation<T>;
+  handle(value: T, ctx: HomeVerbContext): void;
+}
+
+const handlers = new Map<string, { pluginId: string; handler: HomeVerbHandler<unknown> }>();
+
+/** Register `handler` for its verb on behalf of `pluginId`. Returns false when refused. */
+export function registerHomeVerbHandler<T>(pluginId: string, handler: HomeVerbHandler<T>): boolean {
+  const held = handlers.get(handler.verb);
+  if (held && held.pluginId !== pluginId) {
+    console.warn(
+      `[home-verbs] refused handler for verb "${handler.verb}" from plugin "${pluginId}": already provided by plugin "${held.pluginId}"`,
+    );
+    return false;
+  }
+  handlers.set(handler.verb, { pluginId, handler });
+  return true;
+}
+
+/** Drop the handler `pluginId` owns for `verb` (plugin disabled). */
+export function unregisterHomeVerbHandler(pluginId: string, verb: string): void {
+  if (handlers.get(verb)?.pluginId === pluginId) handlers.delete(verb);
+}
+
+/** The registered handler for `verb`, if any (read per message — no capture). */
+export function getHomeVerbHandler(verb: string): HomeVerbHandler<unknown> | undefined {
+  return handlers.get(verb)?.handler;
+}
+
+/** Test-only: drop every handler. */
+export function __resetHomeVerbHandlersForTests(): void {
+  handlers.clear();
+}

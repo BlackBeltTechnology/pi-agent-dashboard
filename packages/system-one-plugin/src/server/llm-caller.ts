@@ -14,7 +14,8 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { PluginModelRuntime } from "@blackbelt-technology/dashboard-plugin-runtime/server";
-import { parseRoleConfig, splitRef } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
+import { splitRef } from "@blackbelt-technology/pi-dashboard-shared/model-ref.js";
+import { parseRoleConfig } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
 import { isLoopbackHost, type LlmCaller, type Questions } from "@blackbelt-technology/pi-system-one";
 
 const LOCAL_PROVIDERS = new Set(["ollama", "lmstudio", "llamacpp", "llama.cpp", "llama-cpp"]);

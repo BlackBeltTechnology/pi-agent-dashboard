@@ -14,6 +14,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import type { AliasExpansion } from "@blackbelt-technology/pi-dashboard-shared/model-alias.js";
 import { setFixtureHome } from "./fixture-home.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -80,6 +81,62 @@ export function createFixtureAliasProvider(config: string): FixtureAliasProvider
       if (!ref.startsWith("@")) return undefined;
       return answers[resolverCaseId(config, ref)];
     },
+  };
+}
+
+/**
+ * The provider-contract answer (`AliasExpansion`: `{literal}` or
+ * `{error, reason, available?}`) for the BARE alias `ref` under `config`,
+ * derived from the recorded `lookupRole` answer + today's verbatim core error
+ * texts (the strings the roles plugin takes over in P3). Undefined = silent
+ * (not under `@`, not in the corpus, or today's resolver threw).
+ */
+export function fixtureExpansion(config: string, ref: string): AliasExpansion | undefined {
+  const answer = createFixtureAliasProvider(config).expand(ref);
+  if (!answer) return undefined;
+  const { literal, reason } = answer.lookupRole;
+  if (literal) return { literal };
+  if (!reason) return undefined;
+  if (ref === "@") return { error: `Invalid role alias "${ref}": empty role name.`, reason };
+  const roles = (answer.legacyProbe.available as Record<string, string> | undefined) ?? {};
+  return {
+    error: `Role "${ref}" is not assigned in ~/.pi/agent/providers.json#roles.`,
+    reason,
+    available: { roles },
+  };
+}
+
+/** Minimal pi bus surface (`pi.events` / `createEventBus()`). */
+export interface FixtureBus {
+  on(channel: string, handler: (data: unknown) => unknown): (() => void) | undefined | void;
+}
+
+/**
+ * Attach the recorded fixture alias provider to a pi bus as the `@` provider:
+ * pushes `@` on `model:alias-providers`, answers `model:expand-alias` from
+ * {@link fixtureExpansion} (never overwrites an answered probe). `config` is a
+ * getter so a test can switch the corpus config per case. `onExpand` sees each
+ * offered probe (spy hook). Returns a detach fn.
+ */
+export function attachFixtureBusProvider(
+  bus: FixtureBus,
+  config: () => string,
+  onExpand?: (probe: { ref: string }) => void,
+): () => void {
+  const offs = [
+    bus.on("model:alias-providers", (data) => {
+      (data as { prefixes: string[] }).prefixes.push("@");
+    }),
+    bus.on("model:expand-alias", (data) => {
+      const probe = data as { ref: string } & AliasExpansion;
+      if (!probe.ref.startsWith("@") || probe.literal !== undefined || probe.error !== undefined) return;
+      onExpand?.(probe);
+      const answer = fixtureExpansion(config(), probe.ref);
+      if (answer) Object.assign(probe, answer);
+    }),
+  ];
+  return () => {
+    for (const off of offs) if (typeof off === "function") off();
   };
 }
 

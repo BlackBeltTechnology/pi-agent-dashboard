@@ -142,6 +142,37 @@ export {
   useShellSession,
   useShellSessionOrNull,
 } from "./shell-sessions-context.js";
+// Home-frame verb handler registry. See change: extract-roles-from-core (D10).
+export {
+  getHomeVerbHandler,
+  type HomeVerbContext,
+  type HomeVerbHandler,
+  type HomeVerbValidation,
+  registerHomeVerbHandler,
+  unregisterHomeVerbHandler,
+} from "./home-verb-registry.js";
+// Browser alias registry (core reads; plugin registration is promoted to
+// `public.ts` with its host-API bump when the first plugin provides).
+// See change: extract-roles-from-core (D3).
+export {
+  type AliasEntry,
+  type AliasResolution,
+  aliasTabVisible,
+  type BrowserAliasProvider,
+  getAliasRegistryVersion,
+  hasAliasProvider,
+  listAliases,
+  markClientPluginsLoaded,
+  type ProviderAliasAnswer,
+  registerAliasProvider,
+  resolveAlias,
+  subscribeAliasRegistry,
+  unregisterAliasProvider,
+  useAliasList,
+  useAliasRegistryVersion,
+  useAliasResolution,
+  useAliasTabVisible,
+} from "./alias-registry.js";
 export {
   getSlotClaimsVersion,
   subscribeSlotClaimsVersion,

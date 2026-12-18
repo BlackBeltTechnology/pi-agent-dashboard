@@ -17,3 +17,5 @@ Dashboard config loader: `loadConfig()`/`ensureConfig()` read `~/.pi/dashboard/c
 `requireLocalProof` defaults TRUE; parse is boolean-strict (missing/non-boolean → true). See change: close-container-loopback-impersonation (D1).
 
 `liveServer.previewOrigins` kept independently of `previewExposure` (`parseLiveServerConfig` → `preview-origins.ts` `parsePreviewOrigins().value`); invalid tiers dropped individually. See change: serve-live-previews-on-capability-origin.
+
+Optional override keys `namingModelRefs?: string[]` (string array only) and `briefModelRef?: string`: parsed by `loadConfig` only when present + valid; absent by default; never seeded. Consumed via `aliasDefaultRefs` (`model-alias.ts`). See change: extract-roles-from-core (D7, task 2.5).

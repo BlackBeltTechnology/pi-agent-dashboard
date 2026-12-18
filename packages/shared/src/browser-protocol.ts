@@ -12,7 +12,7 @@ import type { DisplayPrefs, PartialDisplayPrefs } from "./display-prefs.js";
 import type { PackageProvidersChangedMessage } from "./package-providers.js";
 import type { AutoNameOutcome, BtwCommandFields, BtwDeltaMessage, BtwStateMessage, ContextBreakdownMessage, NotifyLevel } from "./protocol.js";
 import type { QuestionsUpdateMessage } from "./question-types.js";
-import type { ThinkingLevel } from "./role-schema.js";
+import type { ThinkingLevel } from "./model-ref.js";
 import type { GroupByMode, LaneId } from "./session-group-by.js";
 import type { TerminalSession } from "./terminal-types.js";
 import type {

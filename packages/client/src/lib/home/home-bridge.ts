@@ -22,8 +22,10 @@ import {
   homeVerbAccess,
   isAllowedHomeNavigation,
   isHomeAssetServed,
+  parseHomeEnvelope,
   parseHomeFrameMessage,
 } from "@blackbelt-technology/pi-dashboard-shared/home-bridge.js";
+import type { HomeVerbHandler } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 
 type HomeAssetFetchResult =
   | { ok: true; buffer: ArrayBuffer; contentType: string }
@@ -40,8 +42,12 @@ export interface HomeBridgeHandlers {
   spawn(prompt: string, cwd: string): void;
   /** Other tier: ask the user first; spawns only on confirm. */
   confirmSpawn(req: { prompt: string; cwd: string }): void;
-  /** First-party only: prefill Model roles (unsaved). */
-  applyRolePreset(roles: Record<string, string>): void;
+  /**
+   * First-party only: prefill Model roles (unsaved). Optional: a verb with a
+   * registered home-verb handler (`verbHandler`) is dispatched there instead;
+   * with neither, the verb is ignored with one log line.
+   */
+  applyRolePreset?(roles: Record<string, string>): void;
   /** First-party only: re-capture the tutorial's screenshots, or (`reset`) restore the shipped ones. */
   refreshShots(reset: boolean): void;
   /** Parent-authenticated fetch of a confined, already-validated relative path. */
@@ -63,6 +69,12 @@ export interface HomeBridgeOptions {
   getFrameWindow(): unknown | null;
   post(msg: HomeParentMessage, transfer?: Transferable[]): void;
   handlers: HomeBridgeHandlers;
+  /**
+   * Plugin-owned verb handlers (runtime home-verb registry), looked up per
+   * message. A verb with a handler is gated by the handler's tiers, then its
+   * validator, then dispatched. See change: extract-roles-from-core (D10).
+   */
+  verbHandler?: (verb: string) => HomeVerbHandler<unknown> | undefined;
   /** Defaults to a `console.warn`; injected in tests. Called at most once per (dir, reason). */
   log?: (dir: string, reason: HomeRejectReason, detail: unknown) => void;
 }
@@ -149,6 +161,7 @@ export function createHomeBridge(opts: HomeBridgeOptions): HomeBridge {
         handlers.openDialog(m.payload.id);
         return;
       case "applyRolePreset":
+        if (!handlers.applyRolePreset) return reject("unknown-verb", m.type);
         handlers.applyRolePreset(m.payload.roles);
         return;
       case "refreshShots":
@@ -174,6 +187,16 @@ export function createHomeBridge(opts: HomeBridgeOptions): HomeBridge {
     handleMessage(event) {
       const win = opts.getFrameWindow();
       if (win === null || event.source !== win) return reject("source-mismatch", "event.source is not the frame window");
+      const env = parseHomeEnvelope(event.data);
+      if (!env.ok) return reject(env.reason, safeType(event.data) ?? env.reason);
+      const owned = opts.verbHandler?.(env.value.type);
+      if (owned) {
+        if (!owned.tiers.includes(tier)) return reject("verb-not-allowed", env.value.type);
+        const valid = owned.validate(env.value.payload);
+        if (!valid.ok) return reject(valid.reason, env.value.type);
+        owned.handle(valid.value, { dir, tier, navigate: (to) => handlers.navigate(to) });
+        return;
+      }
       const parsed = parseHomeFrameMessage(event.data);
       if (!parsed.ok) return reject(parsed.reason, safeType(event.data) ?? parsed.reason);
       const access = homeVerbAccess(parsed.value.type, tier);

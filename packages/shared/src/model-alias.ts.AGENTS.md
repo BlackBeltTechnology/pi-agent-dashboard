@@ -1,0 +1,3 @@
+# model-alias.ts — index
+
+Generic alias-ref seam contract (no role knowledge, client-safe). Channels `MODEL_EXPAND_ALIAS` (`model:expand-alias`), `MODEL_ALIAS_PROVIDERS` (presence probe, `prefixes[]`), `MODEL_ALIAS_DEFAULTS`; `MODEL_ALIASES_SERVICE` (`model.aliases`). Types `AliasExpansion` (`literal` | `error`+`reason`+`available`), `ExpandAliasProbe`, `AliasProvidersProbe`, `AliasDefaultsProbe`, `AliasPurpose` (`naming`/`brief`/`completion-test`). `noAliasProviderError(ref)` → `No alias provider answered "<ref>".`. `aliasDefaultOverride`/`aliasDefaultRefs(purpose, cfg, providerRefs)` (override `namingModelRefs`/`briefModelRef` wins, else provider, else `[]`; never writes config), `busAliasDefaultRefs(events, purpose)`. See change: extract-roles-from-core (D1, D2, D7).

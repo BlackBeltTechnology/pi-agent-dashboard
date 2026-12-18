@@ -309,5 +309,30 @@ export {
   WorkspaceActionBarSlot,
   /** @deprecated Import `WorktreeCardSectionSlot` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   WorktreeCardSectionSlot,
+  // Browser alias registry (extract-roles-from-core D3): root mirrors `./host` (surface-split rule); import from `/host`.
+  type AliasEntry,
+  type AliasResolution,
+  aliasTabVisible,
+  type BrowserAliasProvider,
+  getAliasRegistryVersion,
+  hasAliasProvider,
+  listAliases,
+  markClientPluginsLoaded,
+  type ProviderAliasAnswer,
+  registerAliasProvider,
+  resolveAlias,
+  subscribeAliasRegistry,
+  unregisterAliasProvider,
+  useAliasList,
+  useAliasRegistryVersion,
+  useAliasResolution,
+  useAliasTabVisible,
+  // Home-verb handler registry (extract-roles-from-core D10): root mirrors `./host`; import from `/host`.
+  getHomeVerbHandler,
+  type HomeVerbContext,
+  type HomeVerbHandler,
+  type HomeVerbValidation,
+  registerHomeVerbHandler,
+  unregisterHomeVerbHandler,
 } from "./host.js";
 export * from "./public.js";

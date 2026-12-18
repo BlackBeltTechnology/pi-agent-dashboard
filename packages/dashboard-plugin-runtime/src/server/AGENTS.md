@@ -4,6 +4,7 @@ Files in this directory. One row per source file.
 
 | File | Purpose |
 |------|---------|
+| `alias-provider-registry.ts` | Host-owned server alias slot + `model.aliases` facade (D2)… → see `alias-provider-registry.ts.AGENTS.md` |
 | `app-mount.ts` | `ctx.serveApp` engine. `mountApp(env,opts)` validates (`appId` `^[a-z0-9-]+$` default plugin id + unique,… → see `app-mount.ts.AGENTS.md` |
 | `build-declaration-sdk.ts` | `computeBuildDeclaration(plugins, {isProd, bundleRoots})` — builds the served-artifact declaration from an… → see `build-declaration-sdk.ts.AGENTS.md` |
 | `build-metadata.ts` | Build-declaration shape + IO. `BUILD_DECLARATION_FILENAME` (`pi-dashboard-build.json`),… → see `build-metadata.ts.AGENTS.md` |
@@ -31,6 +32,7 @@ Files in this directory. One row per source file.
 | `plugin-refresh.ts` | `createPluginRefresher({loadDeps, readDeclaredBundledIds?, clearContentHashCache?, localDetector?,… → see `plugin-refresh.ts.AGENTS.md` |
 | `plugin-service-registry.ts` | Host-owned cross-plugin service registry. `createPluginServiceRegistry({warn?})` →… → see `plugin-service-registry.ts.AGENTS.md` |
 | `plugin-status-store.ts` | In-memory `PluginStatusStore` for `/api/health.plugins[]`. → see `plugin-status-store.ts.AGENTS.md` |
+| `providers-file.ts` | Host `~/.pi/agent/providers.json` store (D6). `providersFilePath()`, `readProvidersFileChecked`… → see `providers-file.ts.AGENTS.md` |
 | `requirement-probes.ts` | Declarative requirement probes for `PluginManifest.requires`. → see `requirement-probes.ts.AGENTS.md` |
 | `runtime-client-listing.ts` | `buildRuntimeClientListing(admitted)` / `toListingEntry` / `assetUrl(id,sha,rel)`: payload of `GET… → see `runtime-client-listing.ts.AGENTS.md` |
 | `runtime-client-registry.ts` | `createRuntimeClientRegistry(deps)` → `{resolveClient(status), getAdmittedRuntimePlugins(),… → see `runtime-client-registry.ts.AGENTS.md` |
