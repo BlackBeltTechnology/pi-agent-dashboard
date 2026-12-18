@@ -4,9 +4,11 @@
     "presetError": null,
     "dispatched": [
       {
-        "type": "role_preset_save",
-        "sessionId": "sess-live",
-        "presetName": "cheap"
+        "route": "/api/plugins/roles/preset",
+        "body": {
+          "action": "save-as",
+          "name": "cheap"
+        }
       }
     ]
   },
@@ -53,11 +55,12 @@
     },
     "dispatched": [
       {
-        "type": "role_set",
-        "sessionId": "sess-live",
-        "role": "fast",
-        "provider": "openai",
-        "modelId": "openai/gpt-5-mini"
+        "route": "/api/plugins/roles/batch",
+        "body": {
+          "set": {
+            "fast": "openai/gpt-5-mini"
+          }
+        }
       }
     ],
     "picked": "gpt-5-miniopenai/gpt-5-mini"
@@ -67,9 +70,11 @@
     "presetError": null,
     "dispatched": [
       {
-        "type": "role_preset_save",
-        "sessionId": "sess-live",
-        "presetName": "cheap"
+        "route": "/api/plugins/roles/preset",
+        "body": {
+          "action": "save-as",
+          "name": "cheap"
+        }
       }
     ]
   },
@@ -116,11 +121,12 @@
     },
     "dispatched": [
       {
-        "type": "role_set",
-        "sessionId": "sess-live",
-        "role": "fast",
-        "provider": "openai",
-        "modelId": "openai/gpt-5-mini"
+        "route": "/api/plugins/roles/batch",
+        "body": {
+          "set": {
+            "fast": "openai/gpt-5-mini"
+          }
+        }
       }
     ],
     "picked": "gpt-5-miniopenai/gpt-5-mini"
@@ -130,9 +136,11 @@
     "presetError": null,
     "dispatched": [
       {
-        "type": "role_preset_save",
-        "sessionId": "sess-live",
-        "presetName": "cheap"
+        "route": "/api/plugins/roles/preset",
+        "body": {
+          "action": "save-as",
+          "name": "cheap"
+        }
       }
     ]
   },
@@ -179,11 +187,12 @@
     },
     "dispatched": [
       {
-        "type": "role_set",
-        "sessionId": "sess-live",
-        "role": "fast",
-        "provider": "openai",
-        "modelId": "openai/gpt-5-mini:low"
+        "route": "/api/plugins/roles/batch",
+        "body": {
+          "set": {
+            "fast": "openai/gpt-5-mini:low"
+          }
+        }
       }
     ],
     "picked": "gpt-5-miniopenai/gpt-5-mini"
@@ -193,9 +202,11 @@
     "presetError": null,
     "dispatched": [
       {
-        "type": "role_preset_save",
-        "sessionId": "sess-live",
-        "presetName": "cheap"
+        "route": "/api/plugins/roles/preset",
+        "body": {
+          "action": "save-as",
+          "name": "cheap"
+        }
       }
     ]
   },
@@ -242,11 +253,12 @@
     },
     "dispatched": [
       {
-        "type": "role_set",
-        "sessionId": "sess-live",
-        "role": "fast",
-        "provider": "openai",
-        "modelId": "openai/gpt-5-mini"
+        "route": "/api/plugins/roles/batch",
+        "body": {
+          "set": {
+            "fast": "openai/gpt-5-mini"
+          }
+        }
       }
     ],
     "picked": "gpt-5-miniopenai/gpt-5-mini"
@@ -326,11 +338,12 @@
     },
     "dispatched": [
       {
-        "type": "role_set",
-        "sessionId": "sess-live",
-        "role": "fast",
-        "provider": "openai",
-        "modelId": "openai/gpt-5-mini:low"
+        "route": "/api/plugins/roles/batch",
+        "body": {
+          "set": {
+            "fast": "openai/gpt-5-mini:low"
+          }
+        }
       }
     ],
     "picked": "gpt-5-miniopenai/gpt-5-mini"

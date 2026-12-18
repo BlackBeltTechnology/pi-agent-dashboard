@@ -11,8 +11,15 @@
  *
  * See change: decouple-roles-plugin-bridge-wiring (moved from the bridge's
  * role-manager; behaviour unchanged).
+ *
+ * Hardened in place (change: extract-roles-from-core, design D6, divergence 4):
+ * a write REFUSES (throws) when the file is unreadable or not a JSON object
+ * instead of rebuilding it from `{}` (which wiped `providers` credentials);
+ * the write is tmp opened 0600 → fsync → rename → fsync(dir), so the live
+ * file is 0600. Parse failures are logged with the path + a reason class only,
+ * never the parser message (it can quote file content).
  */
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { closeSync, fchmodSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, writeSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { DEFAULT_ROLE_NAMES, parseRoleConfig, type RoleConfig } from "./role-schema.js";
@@ -22,16 +29,35 @@ function configPath(): string {
   return join(homedir(), ".pi", "agent", "providers.json");
 }
 
+type FullConfigRead = { ok: true; data: Record<string, unknown> } | { ok: false; reason: string };
+
+/** Checked read of the whole file. Missing → `{}`; unreadable / invalid JSON / non-object → `ok: false`. */
+function readFullConfig(path: string): FullConfigRead {
+  let text: string;
+  try {
+    text = readFileSync(path, "utf-8");
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException)?.code;
+    if (code === "ENOENT") return { ok: true, data: {} };
+    return { ok: false, reason: `unreadable (${code ?? "error"})` };
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text.charCodeAt(0) === 0xfeff ? text.slice(1) : text);
+  } catch {
+    return { ok: false, reason: "invalid JSON" };
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return { ok: false, reason: "not a JSON object" };
+  return { ok: true, data: parsed as Record<string, unknown> };
+}
+
+/** Tolerant read for the READ paths: any failure → `{}` (logged with path + reason only). */
 function loadFullConfig(): Record<string, unknown> {
   const path = configPath();
-  if (!existsSync(path)) return {};
-  try {
-    const parsed = JSON.parse(readFileSync(path, "utf-8"));
-    return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : {};
-  } catch (err: any) {
-    console.warn(`[dashboard] providers.json parse failed at ${path}: ${err?.message ?? String(err)}`);
-    return {};
-  }
+  const read = readFullConfig(path);
+  if (read.ok) return read.data;
+  console.warn(`[dashboard] providers.json parse failed at ${path}: ${read.reason}`);
+  return {};
 }
 
 /**
@@ -47,16 +73,17 @@ export function loadRoleConfig(): RoleConfig {
   return parseRoleConfig(loadFullConfig());
 }
 
+/** Error text of a refused write: names no path and quotes no file content. */
+export const CORRUPT_PROVIDERS_WRITE_ERROR =
+  "providers.json is corrupt or unreadable; refusing to overwrite it (fix or restore the file first)";
+
 /**
- * Atomic write of the role slice of `providers.json`. Preserves every other
- * top-level key (notably `providers` — owned by provider-register.ts — and
- * `autonomousMode` — legacy; pi-flows 0.12+ ignores it, preserved like any
- * unknown key per `dashboard-roles-ownership`).
+ * Set the role slice of a parsed `providers.json` document in place (the exact
+ * key placement `saveRoleConfig` writes): `roles`, `rolePresets`,
+ * `activePreset`, plus `roleNames` / `removedRoles` only when non-empty.
+ * Every other key is left untouched.
  */
-export function saveRoleConfig(roleConfig: RoleConfig): void {
-  const path = configPath();
-  mkdirSync(join(homedir(), ".pi", "agent"), { recursive: true });
-  const full = loadFullConfig();
+export function applyRoleSlice(full: Record<string, unknown>, roleConfig: RoleConfig): void {
   full.roles = roleConfig.roles;
   full.rolePresets = roleConfig.rolePresets;
   full.activePreset = roleConfig.activePreset;
@@ -66,10 +93,65 @@ export function saveRoleConfig(roleConfig: RoleConfig): void {
   else delete full.roleNames;
   if (roleConfig.removedRoles && roleConfig.removedRoles.length > 0) full.removedRoles = roleConfig.removedRoles;
   else delete full.removedRoles;
-  // Atomic tmp+rename so readers never observe a partial file.
+}
+
+/** Best-effort fsync of a path (directory fsync is not portable). */
+function syncPath(path: string): void {
+  let fd: number | undefined;
+  try {
+    fd = openSync(path, "r");
+    fsyncSync(fd);
+  } catch {
+    /* durability is best-effort */
+  } finally {
+    if (fd !== undefined) closeSync(fd);
+  }
+}
+
+/** Durable atomic write: tmp opened 0600 (+fchmod) → write → fsync → rename → fsync(dir). */
+function writeDurable(path: string, dir: string, text: string): void {
   const tmp = `${path}.tmp-${process.pid}-${Date.now()}`;
-  writeFileSync(tmp, JSON.stringify(full, null, 2));
+  const fd = openSync(tmp, "w", 0o600);
+  try {
+    try {
+      fchmodSync(fd, 0o600);
+    } catch {
+      /* non-POSIX fs */
+    }
+    writeSync(fd, text, null, "utf-8");
+    try {
+      fsyncSync(fd);
+    } catch {
+      /* best-effort durability */
+    }
+  } finally {
+    closeSync(fd);
+  }
   renameSync(tmp, path);
+  syncPath(dir);
+}
+
+/**
+ * Atomic write of the role slice of `providers.json`. Preserves every other
+ * top-level key (notably `providers` — owned by provider-register.ts — and
+ * `autonomousMode` — legacy; pi-flows 0.12+ ignores it, preserved like any
+ * unknown key per `dashboard-roles-ownership`).
+ *
+ * Throws `CORRUPT_PROVIDERS_WRITE_ERROR` (file untouched) when the existing
+ * file is unreadable or not a JSON object. The written file is mode 0600.
+ */
+export function saveRoleConfig(roleConfig: RoleConfig): void {
+  const path = configPath();
+  const dir = join(homedir(), ".pi", "agent");
+  mkdirSync(dir, { recursive: true });
+  const read = readFullConfig(path);
+  if (!read.ok) {
+    console.warn(`[dashboard] refused role write: ${path} is ${read.reason}`);
+    throw new Error(CORRUPT_PROVIDERS_WRITE_ERROR);
+  }
+  const full = read.data;
+  applyRoleSlice(full, roleConfig);
+  writeDurable(path, dir, JSON.stringify(full, null, 2));
 }
 
 /**

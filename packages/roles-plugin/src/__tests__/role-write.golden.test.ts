@@ -1,6 +1,8 @@
+// @vitest-environment node
 /**
- * Task 1.9: role write-path goldens, driven TODAY through the WS verb → bridge
- * handler (`wsVerbDriver`) behind a swappable driver adapter: the write
+ * Task 1.9: role write-path goldens, recorded in P1 through the WS verb →
+ * bridge handler and driven since P6 (task 6.3) through the roles plugin REST
+ * routes (`restDriver`) behind the swappable driver adapter: the write
  * outcome (incl. the refusals for an invalid name, an unknown preset and a
  * built-in removal), the `roles_list` frame, and providers.json after the
  * write (exact bytes, parsed, file mode). See change: extract-roles-from-core.
@@ -14,14 +16,14 @@ import {
   writeProvidersJson,
 } from "../../../dashboard-plugin-runtime/src/test-support/alias-fixture.js";
 import { assertGolden } from "../../../dashboard-plugin-runtime/src/test-support/assert-golden.js";
-import { type RoleWrite, wsVerbDriver } from "./fixtures/role-write-driver.js";
+import { type RoleWrite, restDriver } from "./fixtures/role-write-driver.js";
 
 vi.mock("node:os", async (orig) =>
   (await import("../../../dashboard-plugin-runtime/src/test-support/fixture-home.js")).mockOsHomedir(await orig()),
 );
 
 const fixture = loadAliasFixture();
-const driver = wsVerbDriver();
+const driver = restDriver();
 const CONFIGS = ["standard", "fast-only", "empty-roles", "absent", "malformed"];
 const WRITES: Array<[string, RoleWrite]> = [
   ["set-active", { verb: "role_set", role: "fast", modelId: "openai/gpt-5" }],

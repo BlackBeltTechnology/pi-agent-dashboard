@@ -31,6 +31,7 @@ import { isValidRoleName } from "@blackbelt-technology/pi-dashboard-shared/role-
 import {
   DEFAULT_ROLE_NAMES,
   overlayRoles,
+  type RoleConfig,
   type RolePreset,
 } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
 
@@ -44,6 +45,20 @@ export const ROLES_PRESET_DELETE_CHANNEL = "roles:preset-delete";
 /** The slice of the pi event bus the handlers need. */
 export interface RolesEventBus {
   on: (channel: string, handler: (data: any) => void) => unknown;
+}
+
+/**
+ * Write `cfg` and record the outcome on the probe: a refused write (corrupt or
+ * unreadable `providers.json`, change: extract-roles-from-core divergence 4)
+ * sets `success: false` instead of escaping the bus handler.
+ */
+function persist(data: any, cfg: RoleConfig): void {
+  try {
+    saveRoleConfig(cfg);
+    data.success = true;
+  } catch {
+    data.success = false;
+  }
 }
 
 /** Register the six `roles:*` handlers on `events`. */
@@ -85,8 +100,7 @@ export function registerRoleEventHandlers(events: RolesEventBus): void {
         return;
       }
       target.roles = { ...target.roles, [role]: modelId };
-      saveRoleConfig(cfg);
-      data.success = true;
+      persist(data, cfg);
       return;
     }
     cfg.roles[role] = modelId;
@@ -97,8 +111,7 @@ export function registerRoleEventHandlers(events: RolesEventBus): void {
       if (preset) preset.roles = { ...cfg.roles };
     }
 
-    saveRoleConfig(cfg);
-    data.success = true;
+    persist(data, cfg);
   });
 
   events.on(ROLES_PRESET_LOAD_CHANNEL, (data: any) => {
@@ -116,8 +129,7 @@ export function registerRoleEventHandlers(events: RolesEventBus): void {
     // Wholesale replacement (spec scenario "load replaces roles wholesale").
     cfg.roles = { ...preset.roles };
     cfg.activePreset = name;
-    saveRoleConfig(cfg);
-    data.success = true;
+    persist(data, cfg);
   });
 
   events.on(ROLES_PRESET_SAVE_CHANNEL, (data: any) => {
@@ -142,8 +154,7 @@ export function registerRoleEventHandlers(events: RolesEventBus): void {
     const preset: RolePreset = { name, roles: { ...source } };
     if (idx >= 0) cfg.rolePresets[idx] = preset;
     else cfg.rolePresets.push(preset);
-    saveRoleConfig(cfg);
-    data.success = true;
+    persist(data, cfg);
   });
 
   events.on(ROLES_REMOVE_CHANNEL, (data: any) => {
@@ -161,8 +172,7 @@ export function registerRoleEventHandlers(events: RolesEventBus): void {
     }
     const cfg = loadRoleConfig();
     removeRoleFromSchema(cfg, role);
-    saveRoleConfig(cfg);
-    data.success = true;
+    persist(data, cfg);
   });
 
   events.on(ROLES_PRESET_DELETE_CHANNEL, (data: any) => {
@@ -179,7 +189,6 @@ export function registerRoleEventHandlers(events: RolesEventBus): void {
       return;
     }
     if (cfg.activePreset === name) cfg.activePreset = null;
-    saveRoleConfig(cfg);
-    data.success = true;
+    persist(data, cfg);
   });
 }

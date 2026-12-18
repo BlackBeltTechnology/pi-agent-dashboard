@@ -29,7 +29,7 @@
         ],
         "activePreset": null
       },
-      "mode": "644"
+      "mode": "600"
     }
   },
   "role-tools/absent|create-preset-overwrite": {
@@ -62,7 +62,7 @@
         ],
         "activePreset": null
       },
-      "mode": "644"
+      "mode": "600"
     }
   },
   "role-tools/absent|declined": {
@@ -227,7 +227,7 @@
           "fast"
         ]
       },
-      "mode": "644"
+      "mode": "600"
     }
   },
   "role-tools/absent|remove-custom": {
@@ -255,7 +255,7 @@
         "rolePresets": [],
         "activePreset": null
       },
-      "mode": "644"
+      "mode": "600"
     }
   },
   "role-tools/absent|remove-preset-only": {
@@ -283,7 +283,7 @@
         "rolePresets": [],
         "activePreset": null
       },
-      "mode": "644"
+      "mode": "600"
     }
   },
   "role-tools/absent|set-active": {
@@ -313,7 +313,7 @@
         "rolePresets": [],
         "activePreset": null
       },
-      "mode": "644"
+      "mode": "600"
     }
   },
   "role-tools/absent|set-implicit-add": {
@@ -346,7 +346,7 @@
           "newrole"
         ]
       },
-      "mode": "644"
+      "mode": "600"
     }
   },
   "role-tools/absent|set-invalid-name": {
@@ -379,7 +379,7 @@
           "bad name"
         ]
       },
-      "mode": "644"
+      "mode": "600"
     }
   },
   "role-tools/absent|set-missing-ref": {
@@ -518,7 +518,7 @@
         ],
         "activePreset": null
       },
-      "mode": "644"
+      "mode": "600"
     }
   },
   "role-tools/empty-roles|create-preset-overwrite": {
@@ -552,7 +552,7 @@
         ],
         "activePreset": null
       },
-      "mode": "644"
+      "mode": "600"
     }
   },
   "role-tools/empty-roles|declined": {
@@ -754,7 +754,7 @@
           "fast"
         ]
       },
-      "mode": "644"
+      "mode": "600"
     }
   },
   "role-tools/empty-roles|remove-custom": {
@@ -783,7 +783,7 @@
         "rolePresets": [],
         "activePreset": null
       },
-      "mode": "644"
+      "mode": "600"
     }
   },
   "role-tools/empty-roles|remove-preset-only": {
@@ -812,7 +812,7 @@
         "rolePresets": [],
         "activePreset": null
       },
-      "mode": "644"
+      "mode": "600"
     }
   },
   "role-tools/empty-roles|set-active": {
@@ -843,7 +843,7 @@
         "rolePresets": [],
         "activePreset": null
       },
-      "mode": "644"
+      "mode": "600"
     }
   },
   "role-tools/empty-roles|set-implicit-add": {
@@ -877,7 +877,7 @@
           "newrole"
         ]
       },
-      "mode": "644"
+      "mode": "600"
     }
   },
   "role-tools/empty-roles|set-invalid-name": {
@@ -911,7 +911,7 @@
           "bad name"
         ]
       },
-      "mode": "644"
+      "mode": "600"
     }
   },
   "role-tools/empty-roles|set-missing-ref": {
@@ -1083,7 +1083,7 @@
         ],
         "activePreset": null
       },
-      "mode": "644"
+      "mode": "600"
     }
   },
   "role-tools/fast-only|create-preset-overwrite": {
@@ -1120,7 +1120,7 @@
         ],
         "activePreset": null
       },
-      "mode": "644"
+      "mode": "600"
     }
   },
   "role-tools/fast-only|declined": {
@@ -1337,7 +1337,7 @@
           "fast"
         ]
       },
-      "mode": "644"
+      "mode": "600"
     }
   },
   "role-tools/fast-only|remove-custom": {
@@ -1367,7 +1367,7 @@
         "rolePresets": [],
         "activePreset": null
       },
-      "mode": "644"
+      "mode": "600"
     }
   },
   "role-tools/fast-only|remove-preset-only": {
@@ -1397,7 +1397,7 @@
         "rolePresets": [],
         "activePreset": null
       },
-      "mode": "644"
+      "mode": "600"
     }
   },
   "role-tools/fast-only|set-active": {
@@ -1427,7 +1427,7 @@
         "rolePresets": [],
         "activePreset": null
       },
-      "mode": "644"
+      "mode": "600"
     }
   },
   "role-tools/fast-only|set-implicit-add": {
@@ -1461,7 +1461,7 @@
           "newrole"
         ]
       },
-      "mode": "644"
+      "mode": "600"
     }
   },
   "role-tools/fast-only|set-invalid-name": {
@@ -1495,7 +1495,7 @@
           "bad name"
         ]
       },
-      "mode": "644"
+      "mode": "600"
     }
   },
   "role-tools/fast-only|set-missing-ref": {
@@ -1648,11 +1648,12 @@
       "content": [
         {
           "type": "text",
-          "text": "{\"success\":true}"
+          "text": "{\"success\":false,\"error\":\"providers.json is corrupt or unreadable; refusing to overwrite it (fix or restore the file first)\"}"
         }
       ],
       "details": {
-        "success": true
+        "success": false,
+        "error": "providers.json is corrupt or unreadable; refusing to overwrite it (fix or restore the file first)"
       }
     },
     "confirms": [
@@ -1662,17 +1663,8 @@
       }
     ],
     "file": {
-      "raw": "{\n  \"roles\": {},\n  \"rolePresets\": [\n    {\n      \"name\": \"p2\",\n      \"roles\": {}\n    }\n  ],\n  \"activePreset\": null\n}",
-      "parsed": {
-        "roles": {},
-        "rolePresets": [
-          {
-            "name": "p2",
-            "roles": {}
-          }
-        ],
-        "activePreset": null
-      },
+      "raw": "{ \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5\" ",
+      "parsed": null,
       "mode": "644"
     }
   },
@@ -1681,11 +1673,12 @@
       "content": [
         {
           "type": "text",
-          "text": "{\"success\":true}"
+          "text": "{\"success\":false,\"error\":\"providers.json is corrupt or unreadable; refusing to overwrite it (fix or restore the file first)\"}"
         }
       ],
       "details": {
-        "success": true
+        "success": false,
+        "error": "providers.json is corrupt or unreadable; refusing to overwrite it (fix or restore the file first)"
       }
     },
     "confirms": [
@@ -1695,17 +1688,8 @@
       }
     ],
     "file": {
-      "raw": "{\n  \"roles\": {},\n  \"rolePresets\": [\n    {\n      \"name\": \"cheap\",\n      \"roles\": {}\n    }\n  ],\n  \"activePreset\": null\n}",
-      "parsed": {
-        "roles": {},
-        "rolePresets": [
-          {
-            "name": "cheap",
-            "roles": {}
-          }
-        ],
-        "activePreset": null
-      },
+      "raw": "{ \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5\" ",
+      "parsed": null,
       "mode": "644"
     }
   },
@@ -1872,11 +1856,12 @@
       "content": [
         {
           "type": "text",
-          "text": "{\"success\":true}"
+          "text": "{\"success\":false,\"error\":\"providers.json is corrupt or unreadable; refusing to overwrite it (fix or restore the file first)\"}"
         }
       ],
       "details": {
-        "success": true
+        "success": false,
+        "error": "providers.json is corrupt or unreadable; refusing to overwrite it (fix or restore the file first)"
       }
     },
     "confirms": [
@@ -1886,15 +1871,8 @@
       }
     ],
     "file": {
-      "raw": "{\n  \"roles\": {},\n  \"rolePresets\": [],\n  \"activePreset\": null,\n  \"removedRoles\": [\n    \"fast\"\n  ]\n}",
-      "parsed": {
-        "roles": {},
-        "rolePresets": [],
-        "activePreset": null,
-        "removedRoles": [
-          "fast"
-        ]
-      },
+      "raw": "{ \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5\" ",
+      "parsed": null,
       "mode": "644"
     }
   },
@@ -1903,11 +1881,12 @@
       "content": [
         {
           "type": "text",
-          "text": "{\"success\":true}"
+          "text": "{\"success\":false,\"error\":\"providers.json is corrupt or unreadable; refusing to overwrite it (fix or restore the file first)\"}"
         }
       ],
       "details": {
-        "success": true
+        "success": false,
+        "error": "providers.json is corrupt or unreadable; refusing to overwrite it (fix or restore the file first)"
       }
     },
     "confirms": [
@@ -1917,12 +1896,8 @@
       }
     ],
     "file": {
-      "raw": "{\n  \"roles\": {},\n  \"rolePresets\": [],\n  \"activePreset\": null\n}",
-      "parsed": {
-        "roles": {},
-        "rolePresets": [],
-        "activePreset": null
-      },
+      "raw": "{ \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5\" ",
+      "parsed": null,
       "mode": "644"
     }
   },
@@ -1931,11 +1906,12 @@
       "content": [
         {
           "type": "text",
-          "text": "{\"success\":true}"
+          "text": "{\"success\":false,\"error\":\"providers.json is corrupt or unreadable; refusing to overwrite it (fix or restore the file first)\"}"
         }
       ],
       "details": {
-        "success": true
+        "success": false,
+        "error": "providers.json is corrupt or unreadable; refusing to overwrite it (fix or restore the file first)"
       }
     },
     "confirms": [
@@ -1945,12 +1921,8 @@
       }
     ],
     "file": {
-      "raw": "{\n  \"roles\": {},\n  \"rolePresets\": [],\n  \"activePreset\": null\n}",
-      "parsed": {
-        "roles": {},
-        "rolePresets": [],
-        "activePreset": null
-      },
+      "raw": "{ \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5\" ",
+      "parsed": null,
       "mode": "644"
     }
   },
@@ -1959,11 +1931,12 @@
       "content": [
         {
           "type": "text",
-          "text": "{\"success\":true}"
+          "text": "{\"success\":false,\"error\":\"providers.json is corrupt or unreadable; refusing to overwrite it (fix or restore the file first)\"}"
         }
       ],
       "details": {
-        "success": true
+        "success": false,
+        "error": "providers.json is corrupt or unreadable; refusing to overwrite it (fix or restore the file first)"
       }
     },
     "confirms": [
@@ -1973,14 +1946,8 @@
       }
     ],
     "file": {
-      "raw": "{\n  \"roles\": {\n    \"fast\": \"openai/gpt-5\"\n  },\n  \"rolePresets\": [],\n  \"activePreset\": null\n}",
-      "parsed": {
-        "roles": {
-          "fast": "openai/gpt-5"
-        },
-        "rolePresets": [],
-        "activePreset": null
-      },
+      "raw": "{ \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5\" ",
+      "parsed": null,
       "mode": "644"
     }
   },
@@ -1989,11 +1956,12 @@
       "content": [
         {
           "type": "text",
-          "text": "{\"success\":true}"
+          "text": "{\"success\":false,\"error\":\"providers.json is corrupt or unreadable; refusing to overwrite it (fix or restore the file first)\"}"
         }
       ],
       "details": {
-        "success": true
+        "success": false,
+        "error": "providers.json is corrupt or unreadable; refusing to overwrite it (fix or restore the file first)"
       }
     },
     "confirms": [
@@ -2003,17 +1971,8 @@
       }
     ],
     "file": {
-      "raw": "{\n  \"roles\": {\n    \"newrole\": \"anthropic/claude-haiku-4-5:low\"\n  },\n  \"rolePresets\": [],\n  \"activePreset\": null,\n  \"roleNames\": [\n    \"newrole\"\n  ]\n}",
-      "parsed": {
-        "roles": {
-          "newrole": "anthropic/claude-haiku-4-5:low"
-        },
-        "rolePresets": [],
-        "activePreset": null,
-        "roleNames": [
-          "newrole"
-        ]
-      },
+      "raw": "{ \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5\" ",
+      "parsed": null,
       "mode": "644"
     }
   },
@@ -2022,11 +1981,12 @@
       "content": [
         {
           "type": "text",
-          "text": "{\"success\":true}"
+          "text": "{\"success\":false,\"error\":\"providers.json is corrupt or unreadable; refusing to overwrite it (fix or restore the file first)\"}"
         }
       ],
       "details": {
-        "success": true
+        "success": false,
+        "error": "providers.json is corrupt or unreadable; refusing to overwrite it (fix or restore the file first)"
       }
     },
     "confirms": [
@@ -2036,17 +1996,8 @@
       }
     ],
     "file": {
-      "raw": "{\n  \"roles\": {\n    \"bad name\": \"openai/gpt-5\"\n  },\n  \"rolePresets\": [],\n  \"activePreset\": null,\n  \"roleNames\": [\n    \"bad name\"\n  ]\n}",
-      "parsed": {
-        "roles": {
-          "bad name": "openai/gpt-5"
-        },
-        "rolePresets": [],
-        "activePreset": null,
-        "roleNames": [
-          "bad name"
-        ]
-      },
+      "raw": "{ \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5\" ",
+      "parsed": null,
       "mode": "644"
     }
   },
@@ -2249,7 +2200,7 @@
         ],
         "activePreset": null
       },
-      "mode": "644"
+      "mode": "600"
     }
   },
   "role-tools/standard|create-preset-overwrite": {
@@ -2319,7 +2270,7 @@
         ],
         "activePreset": null
       },
-      "mode": "644"
+      "mode": "600"
     }
   },
   "role-tools/standard|declined": {
@@ -2431,7 +2382,7 @@
         "rolePresets": [],
         "activePreset": null
       },
-      "mode": "644"
+      "mode": "600"
     }
   },
   "role-tools/standard|delete-unknown-preset": {
@@ -2664,7 +2615,7 @@
         ],
         "activePreset": "cheap"
       },
-      "mode": "644"
+      "mode": "600"
     }
   },
   "role-tools/standard|load-unknown-preset": {
@@ -2790,7 +2741,7 @@
         ],
         "activePreset": null
       },
-      "mode": "644"
+      "mode": "600"
     }
   },
   "role-tools/standard|remove-custom": {
@@ -2851,7 +2802,7 @@
         ],
         "activePreset": null
       },
-      "mode": "644"
+      "mode": "600"
     }
   },
   "role-tools/standard|remove-preset-only": {
@@ -2913,7 +2864,7 @@
         ],
         "activePreset": null
       },
-      "mode": "644"
+      "mode": "600"
     }
   },
   "role-tools/standard|set-active": {
@@ -2976,7 +2927,7 @@
         ],
         "activePreset": null
       },
-      "mode": "644"
+      "mode": "600"
     }
   },
   "role-tools/standard|set-implicit-add": {
@@ -3041,7 +2992,7 @@
         ],
         "activePreset": null
       },
-      "mode": "644"
+      "mode": "600"
     }
   },
   "role-tools/standard|set-invalid-name": {
@@ -3106,7 +3057,7 @@
         ],
         "activePreset": null
       },
-      "mode": "644"
+      "mode": "600"
     }
   },
   "role-tools/standard|set-missing-ref": {
@@ -3233,7 +3184,7 @@
         ],
         "activePreset": null
       },
-      "mode": "644"
+      "mode": "600"
     }
   },
   "role-tools/standard|set-preset-add": {
@@ -3298,7 +3249,7 @@
         ],
         "activePreset": null
       },
-      "mode": "644"
+      "mode": "600"
     }
   },
   "role-tools/standard|set-unknown-preset": {

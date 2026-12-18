@@ -150,8 +150,10 @@ export function writeProvidersJson(home: string, raw: string | null): void {
   const dir = join(home, ".pi", "agent");
   mkdirSync(dir, { recursive: true });
   const file = join(dir, "providers.json");
-  if (raw === null) rmSync(file, { force: true });
-  else writeFileSync(file, raw);
+  // Always a FRESH file: `writeFileSync` onto an existing file keeps its mode,
+  // so a 0600 left by a previous case's write would leak into the next case.
+  rmSync(file, { force: true });
+  if (raw !== null) writeFileSync(file, raw);
 }
 
 /**

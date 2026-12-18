@@ -21,6 +21,12 @@
  * Registers the server `@` alias provider (`host.registerAliasProvider`, read
  * by everyone through `model.aliases`).
  *
+ * Mounts the role WRITE routes under `/api/plugins/roles/` (`role-write-routes.ts`)
+ * over the host `providersFile` seam. After each write it baselines both
+ * watchers (so its own write never triggers a second run), runs the bindings
+ * pass and the pi re-mirror, and broadcasts ONE `roles_list` frame — all before
+ * the route responds.
+ *
  * See change: add-roles-read-api, default-model-follows-role,
  * decouple-roles-plugin-bridge-wiring, extract-roles-from-core.
  */
@@ -32,9 +38,10 @@ import { getDashboardConfigDir } from "@blackbelt-technology/pi-dashboard-shared
 import { readRoleConfigFromDisk } from "@blackbelt-technology/pi-dashboard-shared/role-config-disk.js";
 import { DEFAULT_ROLE_NAMES, overlayRoles, type RoleConfig } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
 import { createRoleServerAliasProvider } from "./alias-provider.js";
-import { registerDefaultModelUsage, remirrorPiDefaults } from "./host-default-model.js";
+import { registerDefaultModelUsage, remirrorPiDefaults, remirrorPiDefaultsNow } from "./host-default-model.js";
 import { createRoleBindings } from "./role-bindings.js";
 import { startRoleWatcher } from "./role-watcher.js";
+import { mountRoleWriteRoutes } from "./role-write-routes.js";
 import { mountRolesRoutes } from "./roles-routes.js";
 
 /** `plugin_pi_message` type the roles bridge entry sends (see `../bridge/index.ts`). */
@@ -97,6 +104,26 @@ async function registerPlugin(ctx: ServerPluginContext): Promise<void> {
   const consume = <T>(key: string): T | undefined => ctx.consume<T>(key);
   registerDefaultModelUsage(consume, engine.service);
 
+  // Watchers start in `onReady`; the write routes baseline whichever exist.
+  const watchers: Array<{ baseline(): void }> = [];
+  const warn = (m: string) => ctx.logger.warn(m);
+  const feed = () => rolesFrameFromConfig(readRoleConfigFromDisk());
+  mountRoleWriteRoutes(ctx.fastify, {
+    providersFile: ctx.providersFile,
+    feed,
+    warn,
+    afterWrite: async () => {
+      for (const w of watchers) w.baseline();
+      try {
+        await engine.runPass("change");
+      } catch (e) {
+        warn(`[roles.bindings] pass after write failed: ${e instanceof Error ? e.message : String(e)}`);
+      }
+      await remirrorPiDefaultsNow(consume, warn);
+      ctx.broadcastToSubscribers(feed());
+    },
+  });
+
   // Boot pass is SCHEDULED, not awaited (Fastify awaits onReady hooks
   // sequentially). Correctness for late projectors rests on the targeted pass
   // each `registerProjector` triggers. See change: add-role-aware-model-refs (D2).
@@ -124,6 +151,7 @@ async function registerPlugin(ctx: ServerPluginContext): Promise<void> {
       onChange: () => ctx.broadcastToSubscribers(rolesFrameFromConfig(readRoleConfigFromDisk())),
       onError: (e) => ctx.logger.warn(`[roles.feed] watcher: ${e instanceof Error ? e.message : String(e)}`),
     });
+    watchers.push(watcher, feedWatcher);
     ctx.onShutdown(() => {
       watcher.close();
       feedWatcher.close();

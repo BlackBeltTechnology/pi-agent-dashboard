@@ -4,8 +4,8 @@
  * mode 0600 → fsync(tmp fd) → rename onto the file → fsync(dir fd); the final
  * file is 0600 even when the previous file was 0644.
  *
- * (b) the bridge store (`shared/role-config-store.ts`) is hardened in place in
- * P6 (design D6, divergence 4) — its row lands there.
+ * (b) the bridge store (`shared/role-config-store.ts`), hardened in place in
+ * P6 (design D6, divergence 4): same write order + 0600; corrupt refused.
  *
  * Run with an ephemeral HOME (`HOME=$(mktemp -d) npx vitest run ...`).
  */
@@ -34,8 +34,13 @@ vi.mock("node:fs", async (orig) => {
   return { ...wrapped, default: wrapped };
 });
 
-import { chmodSync, mkdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createProvidersFileService } from "@blackbelt-technology/dashboard-plugin-runtime/server";
+import {
+  CORRUPT_PROVIDERS_WRITE_ERROR,
+  loadRoleConfig,
+  saveRoleConfig,
+} from "@blackbelt-technology/pi-dashboard-shared/role-config-store.js";
 
 const AGENT_DIR = join(process.env.HOME as string, ".pi", "agent");
 const FILE = join(AGENT_DIR, "providers.json");
@@ -68,5 +73,30 @@ describe("B30: providers.json write order and mode", () => {
     expect(statSync(FILE).mode & 0o777).toBe(0o600);
   });
 
-  it.todo("(b) bridge store write order + 0600 — lands with the P6 in-place hardening (D6, divergence 4)");
+  it("(b) bridge store saveRoleConfig: open tmp 0600 → fsync tmp → rename → fsync dir; final 0600; corrupt refused", () => {
+    mkdirSync(AGENT_DIR, { recursive: true });
+    writeFileSync(FILE, JSON.stringify({ providers: { x: { apiKey: "k" } }, roles: {} }));
+    chmodSync(FILE, 0o644);
+    log.calls.length = 0;
+
+    const cfg = loadRoleConfig();
+    cfg.roles.fast = "a/b";
+    saveRoleConfig(cfg);
+
+    const writes = log.calls.filter((c) => c.includes(".tmp-") || c.startsWith("rename") || c === `fsync ${AGENT_DIR}`);
+    expect(writes).toHaveLength(4);
+    expect(writes[0]).toMatch(new RegExp(`^open ${FILE.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\.tmp-\\S+ w 600$`));
+    expect(writes[1]).toMatch(/^fsync .*providers\.json\.tmp-/);
+    expect(writes[2]).toMatch(new RegExp(`^rename .*providers\\.json\\.tmp-\\S+ -> ${FILE.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`));
+    expect(writes[3]).toBe(`fsync ${AGENT_DIR}`);
+    expect(statSync(FILE).mode & 0o777).toBe(0o600);
+
+    // Divergence 4: a corrupt file is refused, never rebuilt from `{}`.
+    const corrupt = '{"providers":{"x":{"apiKey":"k"}}';
+    writeFileSync(FILE, corrupt);
+    log.calls.length = 0;
+    expect(() => saveRoleConfig(cfg)).toThrow(CORRUPT_PROVIDERS_WRITE_ERROR);
+    expect(readFileSync(FILE, "utf8")).toBe(corrupt);
+    expect(log.calls.filter((c) => c.startsWith("rename"))).toEqual([]);
+  });
 });

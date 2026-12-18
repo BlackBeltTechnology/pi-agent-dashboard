@@ -11,10 +11,10 @@ One row per file.
 | `acp-session.spec.ts` | → `acp-session.spec.ts.AGENTS.md` |
 | `acp-spawn-picker.spec.ts` | → `acp-spawn-picker.spec.ts.AGENTS.md` |
 | `agent-credential-refusal.spec.ts` | → `agent-credential-refusal.spec.ts.AGENTS.md` |
-| `agent-instructions.spec.ts` | Folder settings › Agent… → see `agent-instructions.spec.ts.AGENTS.md` |
+| `agent-instructions.spec.ts` | → `agent-instructions.spec.ts.AGENTS.md` |
 | `agent-path-gate.spec.ts` | → `agent-path-gate.spec.ts.AGENTS.md` |
 | `agent-secret-guards.spec.ts` | → `agent-secret-guards.spec.ts.AGENTS.md` |
-| `agent-teams-core.spec.ts` | L3 (add-agent-teams-core, test-plan… → see `agent-teams-core.spec.ts.AGENTS.md` |
+| `agent-teams-core.spec.ts` | → `agent-teams-core.spec.ts.AGENTS.md` |
 | `agent-teams-*.spec.ts` | → `agent-teams.specs.AGENTS.md` |
 | `apply-fix-to-file.spec.ts` | → `apply-fix-to-file.spec.ts.AGENTS.md` |
 | `archive-service-sessions-on-end.spec.ts` | → `archive-service-sessions-on-end.spec.ts.AGENTS.md` |
@@ -33,7 +33,7 @@ One row per file.
 | `codegraph-wizard.spec.ts` | → `codegraph-wizard.spec.ts.AGENTS.md` |
 | `composer-dock-collapse.spec.ts` | → `composer-dock-collapse.spec.ts.AGENTS.md` |
 | `composer-dock-surfacing.spec.ts` | → `composer-dock-surfacing.spec.ts.AGENTS.md` |
-| `composer-dock.spec.ts` | L3 composer dock (synthetic bridge)… → see `composer-dock.spec.ts.AGENTS.md` |
+| `composer-dock.spec.ts` | → `composer-dock.spec.ts.AGENTS.md` |
 | `composer-enter-key.spec.ts` | → `composer-enter-key.spec.ts.AGENTS.md` |
 | `composer-liveness-reload.spec.ts` | → `composer-liveness-reload.spec.ts.AGENTS.md` |
 | `composer-session-strip.spec.ts` | → `composer-session-strip.spec.ts.AGENTS.md` |
@@ -42,7 +42,7 @@ One row per file.
 | `craft-web-editor.spec.ts` | → `craft-web-editor.spec.ts.AGENTS.md` |
 | `credential-guard-chat.spec.ts` | → `credential-guard-chat.spec.ts.AGENTS.md` |
 | `credential-vault-locked.spec.ts` | → `credential-vault-locked.spec.ts.AGENTS.md` |
-| `csp-report-sink-oauth.spec.ts` | WF5: report sink POST public to… → see `csp-report-sink-oauth.spec.ts.AGENTS.md` |
+| `csp-report-sink-oauth.spec.ts` | → `csp-report-sink-oauth.spec.ts.AGENTS.md` |
 | `csp-strict-enforce.spec.ts` | WF2/WF3/WF6/WF7 under… → see `csp-strict-enforce.spec.ts.AGENTS.md` |
 | `csp-strict-report.spec.ts` | → `csp-strict-report.spec.ts.AGENTS.md` |
 | `csp-report-delivery.spec.ts` | F1 in default `report` harness… → see `csp-report-delivery.spec.ts.AGENTS.md` |
@@ -283,7 +283,9 @@ One row per file.
 | `session-state-honesty.spec.ts` | → `session-state-honesty.spec.ts.AGENTS.md` |
 | `session-tags.spec.ts` | → `session-tags.spec.ts.AGENTS.md` |
 | `sessions-page-stub-group.spec.ts` | → `sessions-page-stub-group.spec.ts.AGENTS.md` |
+| `roles-multi-tab-feed.spec.ts` | → `roles-multi-tab-feed.spec.ts.AGENTS.md` |
 | `roles-preset-tabs.spec.ts` | → `roles-preset-tabs.spec.ts.AGENTS.md` |
+| `roles-rest-writes.spec.ts` | → `roles-rest-writes.spec.ts.AGENTS.md` |
 | `settings-a11y.spec.ts` | L3 #AF11 (19.144): rail text ≥ 4.5:1 via… → see `settings-a11y.spec.ts.AGENTS.md` |
 | `settings-default-model-catalogue.spec.ts` | → `settings-default-model-catalogue.spec.ts.AGENTS.md` |
 | `settings-extend-system.spec.ts` | → `settings-extend-system.spec.ts.AGENTS.md` |

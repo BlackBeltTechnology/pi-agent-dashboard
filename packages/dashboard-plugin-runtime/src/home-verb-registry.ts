@@ -11,7 +11,7 @@
  * Module-level, like the slot-claims store: meaningful while host and plugin
  * client entries share ONE `dashboard-plugin-runtime` instance.
  */
-import type { HomeRejectReason, HomeTier } from "@blackbelt-technology/pi-dashboard-shared/home-bridge.js";
+import { HOME_FRAME_VERBS, type HomeRejectReason, type HomeTier } from "@blackbelt-technology/pi-dashboard-shared/home-bridge.js";;
 
 export type HomeVerbValidation<T> = { ok: true; value: T } | { ok: false; reason: HomeRejectReason };
 
@@ -46,7 +46,19 @@ export function setHomeVerbEnabledSet(ids: ReadonlySet<string> | null): void {
 }
 
 /** Register `handler` for its verb on behalf of `pluginId`. Returns false when refused. */
+/**
+ * Core verbs the host serves with its own tier gate. The registry is consulted
+ * BEFORE them, so a plugin handler would replace that gate (e.g. an `other`
+ * frame's `spawn` without the confirmation): reserved. `applyRolePreset` is
+ * plugin-owned (design D10). See change: extract-roles-from-core (task 6.5).
+ */
+const RESERVED_VERBS: ReadonlySet<string> = new Set(HOME_FRAME_VERBS.filter((v) => v !== "applyRolePreset"));
+
 export function registerHomeVerbHandler<T>(pluginId: string, handler: HomeVerbHandler<T>): boolean {
+  if (RESERVED_VERBS.has(handler.verb)) {
+    console.warn(`[home-verbs] refused handler for core verb "${handler.verb}" from plugin "${pluginId}"`);
+    return false;
+  }
   const held = handlers.get(handler.verb);
   if (held && held.pluginId !== pluginId) {
     console.warn(

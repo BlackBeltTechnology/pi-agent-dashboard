@@ -1,8 +1,11 @@
 /**
  * Task 1.11 (roles plugin half): RTL goldens of the Roles section per parity
  * corpus config — tabs + status line, every row, a staged edit (dirty marker +
- * the `role_set` it dispatches on Save), the write-error texts (invalid custom
- * role name, duplicate preset name), and the "Used by" row. The section is
+ * the write it dispatches on Save), the write-error texts (invalid custom
+ * role name, duplicate preset name), and the "Used by" row. `dispatched`
+ * records every write on either transport: WS sends (P1: `role_set` /
+ * `role_preset_save` through a live session) and, since P6, the roles plugin
+ * REST calls as `{ route, body }` (divergence 2, session-less write). The section is
  * seeded with the recorded `roles_list` frame of each config
  * (`role-write/<config>|request-roles`) and renders the host's real
  * `ModelSelector` / `ThinkingLevelSelector` as the `ui:*` selector primitives.
@@ -34,8 +37,15 @@ const FEED_REQUESTS = new Set(["request_roles", "request_models"]);
 const headers = { get: (k: string) => (k.toLowerCase() === "content-type" ? "application/json" : null) };
 
 let usedByBody: unknown = { usedBy: {} };
+/** Every write of the mounted section, in order (WS sends + roles REST calls). */
+let written: unknown[] = [];
 beforeEach(() => {
-  vi.stubGlobal("fetch", vi.fn((url: string) => {
+  written = [];
+  vi.stubGlobal("fetch", vi.fn((url: string, init?: { method?: string; body?: string }) => {
+    if (init?.method === "POST" && url.startsWith("/api/plugins/roles/")) {
+      written.push({ route: url, body: JSON.parse(init.body ?? "null") });
+      return Promise.resolve({ ok: true, status: 200, headers, json: () => Promise.resolve({ ok: true }) });
+    }
     if (url.endsWith("/api/roles/used-by")) return Promise.resolve({ ok: true, status: 200, headers, json: () => Promise.resolve(usedByBody) });
     return Promise.resolve({ ok: false, status: 404, headers, json: () => Promise.resolve(null) });
   }));
@@ -49,7 +59,7 @@ afterEach(() => {
 function mount(config: string) {
   const frame = readRecordedGolden<{ frame: Record<string, unknown> }>(`role-write/${config}|request-roles`).frame;
   act(() => applyPluginConfigUpdate({ type: "plugin_config_update", id: "roles", config: { ...frame, models: MODELS } }));
-  const sent: unknown[] = [];
+  const sent = written;
   const sources = new Map<string, RegisteredSource>();
   const r = render(
     withUiPrimitiveProvider(

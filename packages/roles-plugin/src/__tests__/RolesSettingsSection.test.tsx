@@ -8,9 +8,10 @@
  * Covers:
  *   - Empty state when plugin config has no roles.
  *   - Renders preset row + role grid when config is populated.
- *   - Clicking a role + selecting a model dispatches `role_set` over the
- *     existing protocol (no new WS messages).
- *   - Preset save/load/delete dispatch the matching existing messages.
+ *   - Clicking a role + selecting a model stages it; the host Save writes
+ *     one batch per tab to the roles plugin REST route.
+ *   - Preset save/load/delete and custom-role removal call their REST routes
+ *     (no live pi session needed — change: extract-roles-from-core).
  */
 
 import { applyPluginConfigUpdate, CurrentPluginLayer, createSlotRegistry, PluginContextProvider, type RegisteredSource, SettingsDraftProvider } from "@blackbelt-technology/dashboard-plugin-runtime/host";
@@ -20,9 +21,9 @@ import type {
   UiThinkingLevelSelectorProps,
 } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/ui-primitives.js";
 import { publishRolesPrefill, takeRolesPrefill } from "@blackbelt-technology/pi-dashboard-shared/roles-prefill.js";
-import { act, cleanup, fireEvent, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import type React from "react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   BuiltInRolesSettings,
   computeDirtyRoles,
@@ -87,6 +88,7 @@ function MockThinkingLevelSelector({ current, onSelect, supportedLevels }: UiThi
 }
 
 interface SendCapture {
+  /** Every write: WS sends (none expected since P6) and roles REST calls as `{ route, body }`. */
   messages: unknown[];
   fn: (m: unknown) => void;
 }
@@ -94,9 +96,33 @@ interface SendCapture {
 // `useRolesFeed` asks for a fresh roles/models copy when the surface mounts; those
 // refresh requests are not the dispatches under test (see useRolesFeed.test.tsx).
 const FEED_REQUESTS = new Set(["request_roles", "request_models"]);
+const BATCH = "/api/plugins/roles/batch";
+const PRESET = "/api/plugins/roles/preset";
+const REMOVE = "/api/plugins/roles/remove-role";
 
-function makeSend(): SendCapture {
+/** Status for the n-th (0-based) roles REST write, or an Error to reject with (network failure). */
+type Respond = (n: number, route: string) => number | Error;
+
+/**
+ * Captures writes on both transports: the WS `send` and (via a `fetch` stub,
+ * answered by `respond`, default 200) the roles plugin REST routes. The feed
+ * GET is a refresh, not a write, and answers 404 (ignored by the feed).
+ */
+function makeSend(respond: Respond = () => 200): SendCapture {
   const messages: unknown[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: { method?: string; body?: string }) => {
+      if (init?.method === "POST" && url.startsWith("/api/plugins/roles/")) {
+        const n = messages.length;
+        messages.push({ route: url, body: JSON.parse(init.body ?? "null") });
+        const r = respond(n, url);
+        if (r instanceof Error) throw r;
+        return { ok: r >= 200 && r < 300, status: r, json: async () => (r < 300 ? { ok: true } : { error: "unknown preset" }) };
+      }
+      return { ok: false, status: 404, json: async () => null };
+    }),
+  );
   return {
     messages,
     fn: (m: unknown) => {
@@ -105,6 +131,10 @@ function makeSend(): SendCapture {
     },
   };
 }
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 function wrap(
   children: React.ReactNode,
@@ -326,30 +356,26 @@ describe("BuiltInRolesSettings", () => {
     expect(getByTestId("roles-select-planning").getAttribute("data-value")).toBe("deepseek-v4-flash");
   });
 
-  it("preset load dispatches role_preset_load with global session placeholder", () => {
+  it("preset load calls the preset route (load)", () => {
     const send = makeSend();
     seedConfig(sampleConfig);
     const { getByTestId } = render(wrap(<BuiltInRolesSettings />, send.fn));
     fireEvent.click(getByTestId("roles-preset-tab-cheap"));
     expect(send.messages).toEqual([]); // selecting a tab never loads
     fireEvent.click(getByTestId("roles-preset-use"));
-    expect(send.messages).toEqual([
-      { type: "role_preset_load", sessionId: "sess-live", presetName: "cheap" },
-    ]);
+    expect(send.messages).toEqual([{ route: PRESET, body: { action: "load", name: "cheap" } }]);
   });
 
-  it("preset delete dispatches role_preset_delete with global session placeholder", () => {
+  it("preset delete calls the preset route (delete)", () => {
     const send = makeSend();
     seedConfig(sampleConfig);
     const { getByTestId } = render(wrap(<BuiltInRolesSettings />, send.fn));
     fireEvent.click(getByTestId("roles-preset-tab-cheap"));
     fireEvent.click(getByTestId("roles-preset-delete-cheap"));
-    expect(send.messages).toEqual([
-      { type: "role_preset_delete", sessionId: "sess-live", presetName: "cheap" },
-    ]);
+    expect(send.messages).toEqual([{ route: PRESET, body: { action: "delete", name: "cheap" } }]);
   });
 
-  it("preset save dispatches role_preset_save with global session placeholder", () => {
+  it("preset save calls the preset route (save-as from the viewed preset)", () => {
     const send = makeSend();
     seedConfig(sampleConfig);
     const { getByTestId } = render(wrap(<BuiltInRolesSettings />, send.fn));
@@ -357,9 +383,7 @@ describe("BuiltInRolesSettings", () => {
     const input = getByTestId("roles-preset-name-input") as HTMLInputElement;
     fireEvent.change(input, { target: { value: "experiment" } });
     fireEvent.keyDown(input, { key: "Enter" });
-    expect(send.messages).toEqual([
-      { type: "role_preset_save", sessionId: "sess-live", presetName: "experiment", fromPreset: "default" },
-    ]);
+    expect(send.messages).toEqual([{ route: PRESET, body: { action: "save-as", name: "experiment", fromPreset: "default" } }]);
   });
 
   // ---------------------------------------------------------------------
@@ -514,7 +538,7 @@ describe("BuiltInRolesSettings", () => {
       expect(getByTestId("roles-group-custom").textContent).toContain("doubt-verifier-1");
     });
 
-    it("unified Save flushes one role_set carrying the full provider/id", async () => {
+    it("unified Save writes one batch carrying the full provider/id", async () => {
       const send = makeSend();
       const sources = new Map<string, RegisteredSource>();
       seedConfig(groupedConfig);
@@ -525,13 +549,7 @@ describe("BuiltInRolesSettings", () => {
       fireEvent.keyDown(input, { key: "Enter" });
       fireEvent.click(getByTestId("roles-model-option-anthropic/claude-3-7-sonnet"));
       await act(async () => { await sources.get("plugin:roles")!.commit(); });
-      expect(send.messages).toHaveLength(1);
-      expect(send.messages[0]).toMatchObject({
-        type: "role_set",
-        role: "doubt-verifier-x",
-        provider: "anthropic",
-        modelId: "anthropic/claude-3-7-sonnet",
-      });
+      expect(send.messages).toEqual([{ route: BATCH, body: { set: { "doubt-verifier-x": "anthropic/claude-3-7-sonnet" } } }]);
     });
 
     it("Escape cancels the add input and stages nothing", () => {
@@ -592,7 +610,7 @@ describe("BuiltInRolesSettings", () => {
       expect(queryByTestId("roles-row-planning-remove")).toBeNull();
     });
 
-    it("clicking × + confirm dispatches role_remove", () => {
+    it("clicking × + confirm calls the removal route", () => {
       const send = makeSend();
       seedConfig(groupedConfig);
       const orig = window.confirm;
@@ -600,9 +618,7 @@ describe("BuiltInRolesSettings", () => {
       try {
         const { getByTestId } = render(wrap(<BuiltInRolesSettings />, send.fn));
         fireEvent.click(getByTestId("roles-row-review-remove"));
-        expect(send.messages).toEqual([
-          { type: "role_remove", sessionId: "sess-live", role: "review" },
-        ]);
+        expect(send.messages).toEqual([{ route: REMOVE, body: { role: "review" } }]);
       } finally {
         window.confirm = orig;
       }
@@ -622,7 +638,7 @@ describe("BuiltInRolesSettings", () => {
       }
     });
 
-    it("removing drops any staged pending pick for that role", () => {
+    it("removing drops any staged pending pick for that role (once the route succeeds)", async () => {
       const send = makeSend();
       seedConfig(groupedConfig);
       const orig = window.confirm;
@@ -633,12 +649,10 @@ describe("BuiltInRolesSettings", () => {
         fireEvent.click(getByTestId("roles-row-review"));
         fireEvent.click(getByTestId("roles-model-option-openai/gpt-4o-mini"));
         expect(getByTestId("roles-row-review-dirty")).toBeTruthy();
-        // Remove → pending dropped; role_remove dispatched.
+        // Remove → removal route called; pending dropped once it succeeds.
         fireEvent.click(getByTestId("roles-row-review-remove"));
-        expect(queryByTestId("roles-row-review-dirty")).toBeNull();
-        expect(send.messages).toEqual([
-          { type: "role_remove", sessionId: "sess-live", role: "review" },
-        ]);
+        expect(send.messages).toEqual([{ route: REMOVE, body: { role: "review" } }]);
+        await waitFor(() => expect(queryByTestId("roles-row-review-dirty")).toBeNull());
       } finally {
         window.confirm = orig;
       }
@@ -667,7 +681,7 @@ describe("BuiltInRolesSettings", () => {
       expect(send.messages).toEqual([]);
     });
 
-    it("unified Save commit() dispatches one role_set per dirty role and clears pending", async () => {
+    it("unified Save commit() writes ONE batch for the tab's dirty roles and clears pending", async () => {
       const send = makeSend();
       const sources = new Map<string, RegisteredSource>();
       seedConfig(sampleConfig);
@@ -683,23 +697,10 @@ describe("BuiltInRolesSettings", () => {
       expect(sources.get("plugin:roles")?.isDirty).toBe(true);
       // The host's unified Save commits the buffered picks.
       await act(async () => { await sources.get("plugin:roles")!.commit(); });
-      // Two role_set dispatches (order is by Object.keys, which preserves
-      // insertion for plain objects in modern V8 — but we don't depend
-      // on it; sort both sides).
-      const calls = (send.messages as Array<{ role: string }>).map(
-        (m) => m.role,
-      );
-      expect(calls.sort()).toEqual(["architect", "planner"]);
-      const archMsg = (send.messages as any[]).find(
-        (m) => m.role === "architect",
-      );
-      expect(archMsg).toMatchObject({
-        type: "role_set",
-        sessionId: "sess-live",
-        role: "architect",
-        provider: "openai",
-        modelId: "openai/gpt-4o",
-      });
+      // One batch for the in-use preset tab ("default"), carrying both roles.
+      expect(send.messages).toEqual([
+        { route: BATCH, body: { preset: "default", set: { architect: "openai/gpt-4o", planner: "openai/gpt-4o-mini" } } },
+      ]);
       // Dirty markers gone.
       expect(queryByTestId("roles-row-architect-dirty")).toBeNull();
       expect(queryByTestId("roles-row-planner-dirty")).toBeNull();
@@ -941,10 +942,7 @@ describe("BuiltInRolesSettings — thinking level", () => {
     fireEvent.click(getByTestId("roles-row-architect"));
     fireEvent.click(getByTestId("roles-level-option-high"));
     await act(async () => { await sources.get("plugin:roles")!.commit(); });
-    expect(send.messages[0]).toMatchObject({
-      provider: "anthropic",
-      modelId: "anthropic/claude-3-7-sonnet:high",
-    });
+    expect(send.messages[0]).toEqual({ route: BATCH, body: { set: { architect: "anthropic/claude-3-7-sonnet:high" } } });
   });
 
   it("flushes the suffixed ref verbatim on Save", async () => {
@@ -955,13 +953,7 @@ describe("BuiltInRolesSettings — thinking level", () => {
     fireEvent.click(getByTestId("roles-row-architect"));
     fireEvent.click(getByTestId("roles-level-option-high"));
     await act(async () => { await sources.get("plugin:roles")!.commit(); });
-    expect(send.messages).toHaveLength(1);
-    expect(send.messages[0]).toMatchObject({
-      type: "role_set",
-      role: "architect",
-      provider: "anthropic",
-      modelId: "anthropic/claude-3-7-sonnet:high",
-    });
+    expect(send.messages).toEqual([{ route: BATCH, body: { set: { architect: "anthropic/claude-3-7-sonnet:high" } } }]);
   });
 });
 
@@ -1004,7 +996,7 @@ describe("the naming role", () => {
     expect(getByTestId("roles-select-naming").getAttribute("data-value")).toBe("openai/gpt-namer");
   });
 
-  it("F2: assigning writes through `role_set` — no new preference field", async () => {
+  it("F2: assigning writes through the roles batch route — no new preference field", async () => {
     const send = makeSend();
     const sources = new Map<string, RegisteredSource>();
     seedConfig(namingConfig({ naming: "", fast: "deepseek/flash" }));
@@ -1013,7 +1005,7 @@ describe("the naming role", () => {
     fireEvent.click(getByTestId("roles-model-option-openai/gpt-namer"));
     await act(async () => { await sources.get("plugin:roles")!.commit(); });
     expect(send.messages).toHaveLength(1);
-    expect(send.messages[0]).toMatchObject({ type: "role_set", role: "naming" });
+    expect(send.messages[0]).toEqual({ route: BATCH, body: { set: { naming: "openai/gpt-namer" } } });
     // The naming model has exactly one source of truth: the roles map.
     expect(JSON.stringify(send.messages)).not.toMatch(/preference|autoNameModel/i);
   });
@@ -1266,7 +1258,7 @@ describe("role rows grid (S12)", () => {
       const r = render(wrap(<BuiltInRolesSettings />, send.fn));
       fireEvent.click(r.getByTestId("roles-preset-tab-Proxy"));
       fireEvent.click(r.getByTestId("roles-row-decision-remove"));
-      expect(send.messages).toEqual([{ type: "role_remove", sessionId: "sess-live", role: "decision" }]);
+      expect(send.messages).toEqual([{ route: REMOVE, body: { role: "decision" } }]);
       send.messages.length = 0;
       fireEvent.click(r.getByTestId("roles-add-custom"));
       fireEvent.change(r.getByTestId("roles-add-custom-input"), { target: { value: "review-x" } });
@@ -1274,6 +1266,100 @@ describe("role rows grid (S12)", () => {
       fireEvent.click(r.getByTestId("roles-model-option-openai/gpt-4o-mini"));
       expect(r.getByTestId("roles-row-review-x-dirty")).toBeTruthy();
       expect(send.messages).toEqual([]);
+    } finally {
+      window.confirm = orig;
+    }
+  });
+});
+
+/**
+ * REST write failures (change: extract-roles-from-core, P6): a failed batch
+ * keeps that tab's and every later tab's staged edits and fails the host Save
+ * loudly; a failed custom-role removal keeps the row and shows the error.
+ */
+describe("BuiltInRolesSettings — REST write failures", () => {
+  beforeEach(() => seedConfig({}));
+  afterEach(() => {
+    cleanup();
+    seedConfig({});
+  });
+
+  const tabsConfig = {
+    roles: { planning: "anthropic/claude-3-7-sonnet", vision: "anthropic/claude-3-7-sonnet", fast: "anthropic/claude-3-7-sonnet" },
+    presets: [
+      { name: "Anthropic", roles: { planning: "anthropic/claude-3-7-sonnet", vision: "anthropic/claude-3-7-sonnet" } },
+      { name: "Proxy", roles: { planning: "openai/gpt-4o", vision: "openai/gpt-4o" } },
+    ],
+    activePreset: null as string | null,
+    builtinRoleNames: ["planning", "vision", "fast"],
+    models: sampleConfig.models,
+  };
+
+  function mount(respond: Respond, cfg: Record<string, unknown> = tabsConfig) {
+    const send = makeSend(respond);
+    const sources = new Map<string, RegisteredSource>();
+    seedConfig(cfg);
+    const r = render(wrap(<BuiltInRolesSettings />, send.fn, sources));
+    const pick = (role: string, label: string) => {
+      fireEvent.click(r.getByTestId(`roles-row-${role}`));
+      if (!r.queryByTestId("roles-model-picker")) fireEvent.click(r.getByTestId(`roles-row-${role}`));
+      fireEvent.click(r.getByTestId(`roles-model-option-${label}`));
+    };
+    const tab = (n: string) => fireEvent.click(r.getByTestId(`roles-preset-tab-${n}`));
+    const commit = () => act(async () => { await sources.get("plugin:roles")!.commit(); });
+    return { ...r, send, sources, pick, tab, commit };
+  }
+
+  // test-plan #B26
+  it("B26: Live → 200, Anthropic → 409 → exactly 2 POSTs in tab order; Live clean; Anthropic + Proxy keep staged values", async () => {
+    const m = mount((n) => (n === 0 ? 200 : 409));
+    m.pick("fast", "openai/gpt-4o"); // Live roles
+    m.tab("Anthropic");
+    m.pick("vision", "openai/gpt-4o-mini");
+    m.tab("Proxy");
+    m.pick("planning", "openai/gpt-4o-mini");
+    await expect(m.commit()).rejects.toThrow("/api/plugins/roles/batch → 409: unknown preset");
+    expect(m.send.messages).toEqual([
+      { route: BATCH, body: { set: { fast: "openai/gpt-4o" } } },
+      { route: BATCH, body: { preset: "Anthropic", set: { vision: "openai/gpt-4o-mini" } } },
+    ]);
+    m.tab("__live__");
+    expect(m.queryByTestId("roles-row-fast-dirty")).toBeNull();
+    m.tab("Anthropic");
+    expect(m.getByTestId("roles-row-vision-dirty")).toBeTruthy();
+    expect(m.getByTestId("roles-select-vision").getAttribute("data-value")).toBe("openai/gpt-4o-mini");
+    m.tab("Proxy");
+    expect(m.getByTestId("roles-row-planning-dirty")).toBeTruthy();
+    expect(m.getByTestId("roles-select-planning").getAttribute("data-value")).toBe("openai/gpt-4o-mini");
+  });
+
+  // test-plan #C15
+  it.each<[string, Respond, RegExp]>([
+    ["HTTP 500", () => 500, /\/api\/plugins\/roles\/batch → 500/],
+    ["a network error", () => new TypeError("Failed to fetch"), /\/api\/plugins\/roles\/batch: Failed to fetch/],
+  ])("C15: %s → commit throws naming the route; both Proxy rows stay Unsaved; the source stays dirty", async (_n, respond, message) => {
+    const m = mount(respond);
+    m.tab("Proxy");
+    m.pick("vision", "openai/gpt-4o-mini");
+    m.pick("planning", "anthropic/claude-3-7-sonnet");
+    await expect(m.commit()).rejects.toThrow(message);
+    expect(m.getByTestId("roles-row-vision-dirty")).toBeTruthy();
+    expect(m.getByTestId("roles-row-planning-dirty")).toBeTruthy();
+    expect(m.sources.get("plugin:roles")!.isDirty).toBe(true);
+  });
+
+  // test-plan #C22
+  it("C22: a rejected custom-role removal shows the error and keeps the row", async () => {
+    const m = mount(() => new TypeError("Failed to fetch"), {
+      ...tabsConfig,
+      roles: { ...tabsConfig.roles, "doubt-verifier-1": "openai/gpt-4o" },
+    });
+    const orig = window.confirm;
+    (window as any).confirm = () => true;
+    try {
+      fireEvent.click(m.getByTestId("roles-row-doubt-verifier-1-remove"));
+      await waitFor(() => expect(m.getByTestId("roles-write-error").textContent).toContain("/api/plugins/roles/remove-role"));
+      expect(m.getByTestId("roles-row-doubt-verifier-1")).toBeTruthy();
     } finally {
       window.confirm = orig;
     }
