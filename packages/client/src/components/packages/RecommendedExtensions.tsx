@@ -25,6 +25,7 @@ import { usePackageOperations } from "../../hooks/usePackageOperations.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { fmtWeekly } from "../../lib/package/browse-entries.js";
 import { isInstalledOnSurface } from "../../lib/package/installed-list-helpers.js";
+import { packageQueue } from "../../lib/package/package-queue.js";
 import { BTN, ItemRow, Section } from "../settings/kit/index.js";
 import { InstallAction, type InstallActionState } from "./InstallAction.js";
 import type { DetailsAction } from "./PackageDetailsDialog.js";
@@ -80,7 +81,11 @@ export function recommendedAction(
     state,
     progress: ops.messageFor(entry.source),
     idleLabel: showActivate ? i18nT("common.activate", undefined, "Activate") : undefined,
-    onInstall: () => ops.install(entry.source, targetScope(entry)),
+    // A failed Remove retries the removal, not an install.
+    onInstall:
+      sourceStatus === "error" && packageQueue.getSourceOp(entry.source)?.action === "remove"
+        ? () => ops.remove(entry.source, targetScope(entry))
+        : () => ops.install(entry.source, targetScope(entry)),
     onCancel: () => void ops.cancel(entry.source),
     onRemove: entry.activeInPi && state === "done" ? () => ops.remove(entry.source, targetScope(entry)) : undefined,
   };

@@ -4,6 +4,7 @@
  */
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { packageQueue } from "../../lib/package/package-queue.js";
 import { AddonsDiscoverTab } from "../packages/AddonsDiscoverTab.js";
 import { PackageBrowser } from "../packages/PackageBrowser.js";
 
@@ -71,6 +72,7 @@ beforeEach(() => {
 afterEach(() => {
 	cleanup();
 	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
 });
 
 const dialog = () => screen.getByTestId("package-details-dialog");
@@ -131,12 +133,44 @@ describe("Browse → package details form", () => {
 		rerender(<AddonsDiscoverTab />);
 		expect(formState()).toBe("done");
 		fireEvent.click(within(dialog()).getByTestId("details-remove"));
-		expect(ops.remove).toHaveBeenCalledWith("npm:pi-obs");
+		expect(ops.remove).toHaveBeenCalledWith("npm:pi-obs", "global");
 		status["npm:pi-obs"] = "queued";
 		rerender(<AddonsDiscoverTab />);
 		expect(within(dialog()).queryByTestId("details-remove")).toBeNull();
 		fireEvent.click(within(dialog()).getByTestId("install-action-cancel"));
 		expect(ops.cancel).toHaveBeenCalledWith("npm:pi-obs");
+	});
+
+	it("a finished Remove is not Installed; a failed Remove retries the removal in the row's scope", () => {
+		searchQuery = "obs";
+		searchPackages = [npm("pi-obs")];
+		const op = vi.spyOn(packageQueue, "getSourceOp").mockReturnValue({ action: "remove", status: "success" });
+		status["npm:pi-obs"] = "success";
+		const { rerender } = render(<AddonsDiscoverTab />);
+		fireEvent.click(screen.getByRole("button", { name: "pi-obs" }));
+		expect(formState()).toBe("idle");
+		expect(within(dialog()).queryByTestId("details-remove")).toBeNull();
+
+		op.mockReturnValue({ action: "remove", status: "error" });
+		status["npm:pi-obs"] = "error";
+		installedRows = [{ source: "npm:pi-obs", scope: "user", filtered: false }];
+		rerender(<AddonsDiscoverTab />);
+		expect(formState()).toBe("error");
+		fireEvent.click(within(dialog()).getByRole("button", { name: /Retry/ }));
+		expect(ops.remove).toHaveBeenCalledWith("npm:pi-obs", "global");
+		expect(ops.install).not.toHaveBeenCalled();
+		expect(screen.getByTestId("package-details-dialog")).toBeTruthy();
+	});
+
+	it("a failed Remove on a recommended row retries the removal", () => {
+		recommended = [recEntry()];
+		vi.spyOn(packageQueue, "getSourceOp").mockReturnValue({ action: "remove", status: "error" });
+		status["npm:pi-flows"] = "error";
+		render(<AddonsDiscoverTab />);
+		fireEvent.click(screen.getByRole("button", { name: "pi-flows" }));
+		fireEvent.click(within(dialog()).getByRole("button", { name: /Retry/ }));
+		expect(ops.remove).toHaveBeenCalledWith("npm:pi-flows", undefined);
+		expect(ops.install).not.toHaveBeenCalled();
 	});
 
 	it("F3: Cancel from the form cancels the queued job once; form and row both show Install", () => {

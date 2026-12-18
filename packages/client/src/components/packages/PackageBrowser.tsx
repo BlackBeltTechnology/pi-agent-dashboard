@@ -26,6 +26,7 @@ import { BROWSE_TYPES, mergeBrowse } from "../../lib/package/browse-entries.js";
 import { ADDONS_NPM_SEARCH_EVENT, isInstalledOnSurface, visibleInstalledRows } from "../../lib/package/installed-list-helpers.js";
 import { classifySource } from "../../lib/package/package-classifier.js";
 import type { DetailsInput } from "../../lib/package/package-details.js";
+import { packageQueue } from "../../lib/package/package-queue.js";
 import { Advanced, BTN, CONTROL, Section } from "../settings/kit/index.js";
 import { AddonsSearchInput } from "./AddonsSearchInput.js";
 import { npmCardState, PackageCard } from "./PackageCard.js";
@@ -163,23 +164,32 @@ export function PackageBrowser({
   const weeklyOf = (source: string) => search.packages.find((p) => `npm:${p.name}` === source)?.downloads?.weekly;
   const openRecDetails = (entry: EnrichedRecommendedExtension) =>
     setDetails({ kind: "recommended", entry, weekly: weeklyOf(entry.source) });
+  /** The surface's installed row for an npm source, if any (its scope drives Remove). */
+  const installedRowOf = (source: string) => surfaceRows.find((r) => isInstalledOnSurface({ source }, [r]));
   const npmAction = (pkg: NpmPackageResult): DetailsAction => {
     const source = `npm:${pkg.name}`;
     const status = operations.statusFor(source);
-    // The queue clears `success` after a few seconds; the installed list keeps the form on Installed.
-    const installed = status === "success" || isInstalledOnSurface({ source }, surfaceRows);
+    const op = packageQueue.getSourceOp(source);
+    const row = installedRowOf(source);
+    const removeScope = row ? (row.scope === "user" ? "global" : "local") : undefined;
+    // A finished Remove is not install evidence; a finished Install is (until the installed list refreshes).
+    const removed = status === "success" && op?.action === "remove";
+    const installed = !removed && (status === "success" || !!row);
     const busy = status === "queued" || status === "running";
+    const failedRemove = status === "error" && op?.action === "remove";
     return {
-      state: npmCardState(installed, status === "idle" ? undefined : status),
+      state: npmCardState(installed, status === "idle" || removed ? undefined : status),
       progress: status === "idle" ? undefined : operations.messageFor(source),
-      onInstall: () => {
-        // The confirm dialog replaces the form.
-        if (onConfirmInstall) setDetails(null);
-        handleInstall(pkg);
-      },
+      onInstall: failedRemove
+        ? () => operations.remove(source, removeScope)
+        : () => {
+            // The confirm dialog replaces the form.
+            if (onConfirmInstall) setDetails(null);
+            handleInstall(pkg);
+          },
       // Cancel whichever job is queued for this source (install or remove).
       onCancel: () => void operations.cancel(source),
-      onRemove: installed && !busy ? () => operations.remove(source) : undefined,
+      onRemove: installed && !busy ? () => operations.remove(source, removeScope) : undefined,
     };
   };
   let liveDetails: { input: DetailsInput; action: DetailsAction } | null = null;
@@ -203,7 +213,10 @@ export function PackageBrowser({
         operationMessage={status === "idle" ? undefined : operations.messageFor(source)}
         onInstall={() => handleInstall(pkg)}
         onCancel={() => void operations.cancel(source)}
-        onUninstall={() => operations.remove(source)}
+        onUninstall={() => {
+          const row = installedRowOf(source);
+          operations.remove(source, row ? (row.scope === "user" ? "global" : "local") : undefined);
+        }}
         onOpenDetails={() => setDetails({ kind: "npm", pkg })}
       />
     );

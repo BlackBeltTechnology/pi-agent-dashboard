@@ -86,6 +86,12 @@ describe("buildPackageDetails", () => {
     expect(repoHref("https://github.com/o/r/tree/main/x")).toBe("https://github.com/o/r");
   });
 
+  it("unwraps pi's git: prefix around a full transport", () => {
+    for (const source of ["git:git@github.com:acme/tools.git", "git:https://github.com/acme/tools.git", "git:git+ssh://git@github.com/acme/tools.git"]) {
+      expect(linkOf(installed({ source, sourceKind: "git" }), "repository"), source).toBe("https://github.com/acme/tools");
+    }
+  });
+
   it("E6: a homepage that is just the repository is dropped (segment boundary)", () => {
     const repository = { url: "https://github.com/o/r" };
     const dropped = ["https://github.com/o/r", "https://github.com/o/r#readme", "https://github.com/o/r/tree/x", "https://github.com/o/r?x=1"];

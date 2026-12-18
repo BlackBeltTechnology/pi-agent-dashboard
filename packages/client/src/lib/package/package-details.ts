@@ -101,7 +101,9 @@ const HOST_RE = /^[A-Za-z0-9.-]+$/;
 
 /** Split any git / URL / shorthand form into a host and an `owner/repo...` path. */
 function splitHostPath(raw: string): { host?: string; path?: string } {
-  const s = raw.trim().replace(/^git\+/, "");
+  let s = raw.trim().replace(/^git\+/, "");
+  // pi's `git:` prefix may wrap a full transport: `git:https://…`, `git:git@host:o/r`.
+  if (/^git:(?:[a-z][a-z0-9+.-]*:\/\/|[^@/:]+@)/i.test(s)) s = s.slice(4).replace(/^git\+/, "");
   const short = s.match(/^(github|gitlab|bitbucket):(?!\/\/)(.+)$/);
   if (short) return { host: SHORTHAND_HOSTS[short[1]], path: short[2] };
   // https://, http://, ssh://, git:// (optional user@ and :port).
