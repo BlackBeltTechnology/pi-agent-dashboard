@@ -47,7 +47,7 @@ function entry(sessionId: string): ReloadLiveness {
 }
 
 /** True when any reported background work has a positive count. */
-export function hasBackgroundWork(work: readonly BackgroundWorkEntry[]): boolean {
+function hasBackgroundWork(work: readonly BackgroundWorkEntry[]): boolean {
   return work.some((w) => w.count > 0);
 }
 
@@ -127,11 +127,6 @@ export function noteBridgeClosed(sessionId: string, now: number, headless: boole
   e.everConnected = true;
   e.closedAt = now;
   e.headless = headless;
-}
-
-/** Drop a session's record (removed / closed). */
-export function forgetReloadLiveness(sessionId: string): void {
-  liveness.delete(sessionId);
 }
 
 /** Test-only. */

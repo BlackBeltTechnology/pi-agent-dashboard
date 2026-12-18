@@ -480,11 +480,6 @@ export function pendingReloads(): string[] {
   return reloadQueue.pending();
 }
 
-/** The queued entry's kind, if any. */
-export function queuedReloadKind(sessionId: string): ReloadQueueKind | undefined {
-  return reloadQueue.kindOf(sessionId);
-}
-
 /**
  * Deliver a reload now (the session was judged idle). Returns `busy` when the
  * respawn's last-moment check found the session busy — the caller re-queues.

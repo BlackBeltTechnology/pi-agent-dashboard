@@ -17,7 +17,7 @@
  */
 import type { DispatchReloadOptions, ReloadOutcome } from "../rpc-keeper/dispatch-reload.js";
 
-export type DeferredOutcome = "reloaded" | "failed";
+type DeferredOutcome = "reloaded" | "failed";
 
 export interface PackageDrainReloadDeps {
   /** Every reloadable session id (connected ∪ registry). */

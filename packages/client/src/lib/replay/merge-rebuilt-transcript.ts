@@ -14,7 +14,7 @@ import { HISTORY_GAP_ROW_ID } from "../chat/history-gap.js";
 import type { ChatMessage, SessionState } from "../chat/event-reducer.js";
 
 /** Stable session-file identity of a row, or undefined when it has none. */
-export function rowIdentity(m: ChatMessage): string | undefined {
+function rowIdentity(m: ChatMessage): string | undefined {
   if (m.entryId) return `entry:${m.entryId}`;
   if (m.toolCallId) return `tool:${m.toolCallId}`;
   return undefined;

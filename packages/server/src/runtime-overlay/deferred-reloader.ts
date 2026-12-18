@@ -28,7 +28,7 @@ export type ReloadQueueKind = "reload" | "swap";
 /** What one fire attempt did. */
 export type ReloadFireResult = "done" | "error" | "busy" | "inflight";
 
-export type ReloadDropReason = "timeout" | "ended";
+type ReloadDropReason = "timeout" | "ended";
 
 export interface ReloadQueueOptions<C> {
   /** Non-empty ⇒ busy (re-checked every tick). */
@@ -46,7 +46,7 @@ export interface ReloadQueueOptions<C> {
   now?: () => number;
 }
 
-export interface EnqueueOptions<C> {
+interface EnqueueOptions<C> {
   kind?: ReloadQueueKind;
   ctx: C;
   /** Fired once with the entry's terminal (`true` = completed). */
@@ -59,8 +59,6 @@ export interface ReloadQueue<C> {
   /** `deferred` = new entry; `merged` = joined an existing one. */
   enqueue(sessionId: string, opts: EnqueueOptions<C>): "deferred" | "merged";
   has(sessionId: string): boolean;
-  /** Entry kind, if queued. */
-  kindOf(sessionId: string): ReloadQueueKind | undefined;
   /** Terminal of an `inflight` entry's forwarded reload; `"busy"` re-queues it silently. */
   settle(sessionId: string, result: boolean | "busy"): void;
   /** Sessions with an entry. */
@@ -153,7 +151,6 @@ export function createReloadQueue<C>(opts: ReloadQueueOptions<C>): ReloadQueue<C
       return "deferred";
     },
     has: (sid) => entries.has(sid),
-    kindOf: (sid) => entries.get(sid)?.kind,
     settle(sid, result) {
       const e = entries.get(sid);
       if (!e || e.state !== "inflight") return;
