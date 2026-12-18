@@ -17,6 +17,7 @@ Vitest tests for `scripts/*.mjs`. One row per file. Split out of `scripts/AGENTS
 | `budget-server-subdirs.test.mjs` | Static A-20 check, group 4: `fit-worker-pool-fallback.test.ts` holds no `HUNG` race/clock, asserts `settled`, no budget sibling (the no-allow-list check lives in `budget-assertions.test.mjs`, E58: no other test names the guard). See change: migrate-budget-assertions |
 | `build-plugin-client.test.mjs` | Pure `rewriteManifest`/`lazyModulesOf`; flows+subagents manifests carry `hostApi ^2.7.0`, `clientBundle`, `clientStyles`, `files` has `dist/client/`, workspace modules stay `./src/client/`. See change: externalize-flows-and-subagents (6.1). |
 | `build-runtime-canary.test.mjs` | Builds canary + variants via SDK preset; artifact shape (#E95). → see `build-runtime-canary.mjs.AGENTS.md` |
+| `check-golden-immutability.test.mjs` | test-plan #B36 (task 1.14): tmp git repo, planted commits (a) unlisted golden change → exit 1 naming id, (b) listed reason 3 → 0, (c) helper edit, (d) corpus edit, (e) reason 5 → 1; new id ok, removed id fails, first creation ok, bad base → 2. See change: extract-roles-from-core. |
 | `check-kb-dist-fresh.test.mjs` | C1 (fix-kb-eval-measurement-integrity): fault-injection vi… → see `check-kb-dist-fresh.test.mjs.AGENTS.md` |
 | `check-mockups.test.mjs` | → `__tests__/check-mockups.test.mjs.AGENTS.md` |
 | `check-pi-settings-paths.test.mjs` | Drives `absoluteSourceViolations`, `emptyFilterViolations` and `main` directly… → see `check-pi-settings-paths.test.mjs.AGENTS.md` |

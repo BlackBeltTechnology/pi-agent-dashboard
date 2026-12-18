@@ -1,0 +1,1692 @@
+{
+  "default-apply/absent|@bare|": {
+    "sessionStart": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @bare; using pi default"
+        ]
+      ]
+    },
+    "notYetRegistered": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @bare; using pi default"
+        ]
+      ]
+    },
+    "retry": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @bare; using pi default"
+        ]
+      ]
+    }
+  },
+  "default-apply/absent|@bare|medium": {
+    "sessionStart": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @bare; using pi default"
+        ]
+      ]
+    },
+    "notYetRegistered": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @bare; using pi default"
+        ]
+      ]
+    },
+    "retry": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @bare; using pi default"
+        ]
+      ]
+    }
+  },
+  "default-apply/absent|@fast:high|": {
+    "sessionStart": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @fast:high; using pi default"
+        ]
+      ]
+    },
+    "notYetRegistered": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @fast:high; using pi default"
+        ]
+      ]
+    },
+    "retry": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @fast:high; using pi default"
+        ]
+      ]
+    }
+  },
+  "default-apply/absent|@fast:high|medium": {
+    "sessionStart": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @fast:high; using pi default"
+        ]
+      ]
+    },
+    "notYetRegistered": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @fast:high; using pi default"
+        ]
+      ]
+    },
+    "retry": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @fast:high; using pi default"
+        ]
+      ]
+    }
+  },
+  "default-apply/absent|@fast|": {
+    "sessionStart": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @fast; using pi default"
+        ]
+      ]
+    },
+    "notYetRegistered": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @fast; using pi default"
+        ]
+      ]
+    },
+    "retry": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @fast; using pi default"
+        ]
+      ]
+    }
+  },
+  "default-apply/absent|@fast|medium": {
+    "sessionStart": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @fast; using pi default"
+        ]
+      ]
+    },
+    "notYetRegistered": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @fast; using pi default"
+        ]
+      ]
+    },
+    "retry": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @fast; using pi default"
+        ]
+      ]
+    }
+  },
+  "default-apply/absent|@planning|": {
+    "sessionStart": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @planning; using pi default"
+        ]
+      ]
+    },
+    "notYetRegistered": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @planning; using pi default"
+        ]
+      ]
+    },
+    "retry": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @planning; using pi default"
+        ]
+      ]
+    }
+  },
+  "default-apply/absent|@planning|medium": {
+    "sessionStart": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @planning; using pi default"
+        ]
+      ]
+    },
+    "notYetRegistered": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @planning; using pi default"
+        ]
+      ]
+    },
+    "retry": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @planning; using pi default"
+        ]
+      ]
+    }
+  },
+  "default-apply/absent|@reviewer|": {
+    "sessionStart": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @reviewer; using pi default"
+        ]
+      ]
+    },
+    "notYetRegistered": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @reviewer; using pi default"
+        ]
+      ]
+    },
+    "retry": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @reviewer; using pi default"
+        ]
+      ]
+    }
+  },
+  "default-apply/absent|@reviewer|medium": {
+    "sessionStart": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @reviewer; using pi default"
+        ]
+      ]
+    },
+    "notYetRegistered": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @reviewer; using pi default"
+        ]
+      ]
+    },
+    "retry": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @reviewer; using pi default"
+        ]
+      ]
+    }
+  },
+  "default-apply/absent|@unknownrole|": {
+    "sessionStart": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @unknownrole; using pi default"
+        ]
+      ]
+    },
+    "notYetRegistered": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @unknownrole; using pi default"
+        ]
+      ]
+    },
+    "retry": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @unknownrole; using pi default"
+        ]
+      ]
+    }
+  },
+  "default-apply/absent|@unknownrole|medium": {
+    "sessionStart": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @unknownrole; using pi default"
+        ]
+      ]
+    },
+    "notYetRegistered": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @unknownrole; using pi default"
+        ]
+      ]
+    },
+    "retry": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @unknownrole; using pi default"
+        ]
+      ]
+    }
+  },
+  "default-apply/absent|@vision|": {
+    "sessionStart": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @vision; using pi default"
+        ]
+      ]
+    },
+    "notYetRegistered": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @vision; using pi default"
+        ]
+      ]
+    },
+    "retry": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @vision; using pi default"
+        ]
+      ]
+    }
+  },
+  "default-apply/absent|@vision|medium": {
+    "sessionStart": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @vision; using pi default"
+        ]
+      ]
+    },
+    "notYetRegistered": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @vision; using pi default"
+        ]
+      ]
+    },
+    "retry": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @vision; using pi default"
+        ]
+      ]
+    }
+  },
+  "default-apply/absent|anthropic/claude-opus-4-5|": {
+    "sessionStart": {
+      "pending": null,
+      "calls": [
+        [
+          "setModel",
+          "anthropic/claude-opus-4-5"
+        ],
+        [
+          "onApplied"
+        ]
+      ]
+    },
+    "notYetRegistered": {
+      "pending": "anthropic/claude-opus-4-5",
+      "calls": []
+    },
+    "retry": {
+      "pending": null,
+      "calls": [
+        [
+          "setModel",
+          "anthropic/claude-opus-4-5"
+        ],
+        [
+          "onApplied"
+        ]
+      ]
+    }
+  },
+  "default-apply/absent|anthropic/claude-opus-4-5|medium": {
+    "sessionStart": {
+      "pending": null,
+      "calls": [
+        [
+          "setModel",
+          "anthropic/claude-opus-4-5"
+        ],
+        [
+          "setThinkingLevel",
+          "medium"
+        ],
+        [
+          "onApplied"
+        ]
+      ]
+    },
+    "notYetRegistered": {
+      "pending": "anthropic/claude-opus-4-5",
+      "calls": []
+    },
+    "retry": {
+      "pending": null,
+      "calls": [
+        [
+          "setModel",
+          "anthropic/claude-opus-4-5"
+        ],
+        [
+          "setThinkingLevel",
+          "medium"
+        ],
+        [
+          "onApplied"
+        ]
+      ]
+    }
+  },
+  "default-apply/absent|claude-haiku-4-5|": {
+    "sessionStart": {
+      "pending": null,
+      "calls": []
+    },
+    "notYetRegistered": {
+      "pending": null,
+      "calls": []
+    },
+    "retry": {
+      "pending": null,
+      "calls": []
+    }
+  },
+  "default-apply/absent|claude-haiku-4-5|medium": {
+    "sessionStart": {
+      "pending": null,
+      "calls": []
+    },
+    "notYetRegistered": {
+      "pending": null,
+      "calls": []
+    },
+    "retry": {
+      "pending": null,
+      "calls": []
+    }
+  },
+  "default-apply/absent||": {
+    "sessionStart": {
+      "pending": null,
+      "calls": []
+    },
+    "notYetRegistered": {
+      "pending": null,
+      "calls": []
+    },
+    "retry": {
+      "pending": null,
+      "calls": []
+    }
+  },
+  "default-apply/absent||medium": {
+    "sessionStart": {
+      "pending": null,
+      "calls": []
+    },
+    "notYetRegistered": {
+      "pending": null,
+      "calls": []
+    },
+    "retry": {
+      "pending": null,
+      "calls": []
+    }
+  },
+  "default-apply/fast-only|@bare|": {
+    "sessionStart": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @bare; using pi default"
+        ]
+      ]
+    },
+    "notYetRegistered": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @bare; using pi default"
+        ]
+      ]
+    },
+    "retry": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @bare; using pi default"
+        ]
+      ]
+    }
+  },
+  "default-apply/fast-only|@bare|medium": {
+    "sessionStart": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @bare; using pi default"
+        ]
+      ]
+    },
+    "notYetRegistered": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @bare; using pi default"
+        ]
+      ]
+    },
+    "retry": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @bare; using pi default"
+        ]
+      ]
+    }
+  },
+  "default-apply/fast-only|@fast:high|": {
+    "sessionStart": {
+      "pending": null,
+      "calls": [
+        [
+          "setModel",
+          "anthropic/claude-haiku-4-5"
+        ],
+        [
+          "setThinkingLevel",
+          "high"
+        ],
+        [
+          "onApplied"
+        ]
+      ]
+    },
+    "notYetRegistered": {
+      "pending": "@fast:high",
+      "calls": []
+    },
+    "retry": {
+      "pending": null,
+      "calls": [
+        [
+          "setModel",
+          "anthropic/claude-haiku-4-5"
+        ],
+        [
+          "setThinkingLevel",
+          "high"
+        ],
+        [
+          "onApplied"
+        ]
+      ]
+    }
+  },
+  "default-apply/fast-only|@fast:high|medium": {
+    "sessionStart": {
+      "pending": null,
+      "calls": [
+        [
+          "setModel",
+          "anthropic/claude-haiku-4-5"
+        ],
+        [
+          "setThinkingLevel",
+          "medium"
+        ],
+        [
+          "onApplied"
+        ]
+      ]
+    },
+    "notYetRegistered": {
+      "pending": "@fast:high",
+      "calls": []
+    },
+    "retry": {
+      "pending": null,
+      "calls": [
+        [
+          "setModel",
+          "anthropic/claude-haiku-4-5"
+        ],
+        [
+          "setThinkingLevel",
+          "medium"
+        ],
+        [
+          "onApplied"
+        ]
+      ]
+    }
+  },
+  "default-apply/fast-only|@fast|": {
+    "sessionStart": {
+      "pending": null,
+      "calls": [
+        [
+          "setModel",
+          "anthropic/claude-haiku-4-5"
+        ],
+        [
+          "setThinkingLevel",
+          "low"
+        ],
+        [
+          "onApplied"
+        ]
+      ]
+    },
+    "notYetRegistered": {
+      "pending": "@fast",
+      "calls": []
+    },
+    "retry": {
+      "pending": null,
+      "calls": [
+        [
+          "setModel",
+          "anthropic/claude-haiku-4-5"
+        ],
+        [
+          "setThinkingLevel",
+          "low"
+        ],
+        [
+          "onApplied"
+        ]
+      ]
+    }
+  },
+  "default-apply/fast-only|@fast|medium": {
+    "sessionStart": {
+      "pending": null,
+      "calls": [
+        [
+          "setModel",
+          "anthropic/claude-haiku-4-5"
+        ],
+        [
+          "setThinkingLevel",
+          "medium"
+        ],
+        [
+          "onApplied"
+        ]
+      ]
+    },
+    "notYetRegistered": {
+      "pending": "@fast",
+      "calls": []
+    },
+    "retry": {
+      "pending": null,
+      "calls": [
+        [
+          "setModel",
+          "anthropic/claude-haiku-4-5"
+        ],
+        [
+          "setThinkingLevel",
+          "medium"
+        ],
+        [
+          "onApplied"
+        ]
+      ]
+    }
+  },
+  "default-apply/fast-only|@planning|": {
+    "sessionStart": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @planning; using pi default"
+        ]
+      ]
+    },
+    "notYetRegistered": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @planning; using pi default"
+        ]
+      ]
+    },
+    "retry": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @planning; using pi default"
+        ]
+      ]
+    }
+  },
+  "default-apply/fast-only|@planning|medium": {
+    "sessionStart": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @planning; using pi default"
+        ]
+      ]
+    },
+    "notYetRegistered": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @planning; using pi default"
+        ]
+      ]
+    },
+    "retry": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @planning; using pi default"
+        ]
+      ]
+    }
+  },
+  "default-apply/fast-only|@reviewer|": {
+    "sessionStart": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @reviewer; using pi default"
+        ]
+      ]
+    },
+    "notYetRegistered": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @reviewer; using pi default"
+        ]
+      ]
+    },
+    "retry": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @reviewer; using pi default"
+        ]
+      ]
+    }
+  },
+  "default-apply/fast-only|@reviewer|medium": {
+    "sessionStart": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @reviewer; using pi default"
+        ]
+      ]
+    },
+    "notYetRegistered": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @reviewer; using pi default"
+        ]
+      ]
+    },
+    "retry": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @reviewer; using pi default"
+        ]
+      ]
+    }
+  },
+  "default-apply/fast-only|@unknownrole|": {
+    "sessionStart": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @unknownrole; using pi default"
+        ]
+      ]
+    },
+    "notYetRegistered": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @unknownrole; using pi default"
+        ]
+      ]
+    },
+    "retry": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @unknownrole; using pi default"
+        ]
+      ]
+    }
+  },
+  "default-apply/fast-only|@unknownrole|medium": {
+    "sessionStart": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @unknownrole; using pi default"
+        ]
+      ]
+    },
+    "notYetRegistered": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @unknownrole; using pi default"
+        ]
+      ]
+    },
+    "retry": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @unknownrole; using pi default"
+        ]
+      ]
+    }
+  },
+  "default-apply/fast-only|@vision|": {
+    "sessionStart": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @vision; using pi default"
+        ]
+      ]
+    },
+    "notYetRegistered": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @vision; using pi default"
+        ]
+      ]
+    },
+    "retry": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @vision; using pi default"
+        ]
+      ]
+    }
+  },
+  "default-apply/fast-only|@vision|medium": {
+    "sessionStart": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @vision; using pi default"
+        ]
+      ]
+    },
+    "notYetRegistered": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @vision; using pi default"
+        ]
+      ]
+    },
+    "retry": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @vision; using pi default"
+        ]
+      ]
+    }
+  },
+  "default-apply/fast-only|anthropic/claude-opus-4-5|": {
+    "sessionStart": {
+      "pending": null,
+      "calls": [
+        [
+          "setModel",
+          "anthropic/claude-opus-4-5"
+        ],
+        [
+          "onApplied"
+        ]
+      ]
+    },
+    "notYetRegistered": {
+      "pending": "anthropic/claude-opus-4-5",
+      "calls": []
+    },
+    "retry": {
+      "pending": null,
+      "calls": [
+        [
+          "setModel",
+          "anthropic/claude-opus-4-5"
+        ],
+        [
+          "onApplied"
+        ]
+      ]
+    }
+  },
+  "default-apply/fast-only|anthropic/claude-opus-4-5|medium": {
+    "sessionStart": {
+      "pending": null,
+      "calls": [
+        [
+          "setModel",
+          "anthropic/claude-opus-4-5"
+        ],
+        [
+          "setThinkingLevel",
+          "medium"
+        ],
+        [
+          "onApplied"
+        ]
+      ]
+    },
+    "notYetRegistered": {
+      "pending": "anthropic/claude-opus-4-5",
+      "calls": []
+    },
+    "retry": {
+      "pending": null,
+      "calls": [
+        [
+          "setModel",
+          "anthropic/claude-opus-4-5"
+        ],
+        [
+          "setThinkingLevel",
+          "medium"
+        ],
+        [
+          "onApplied"
+        ]
+      ]
+    }
+  },
+  "default-apply/fast-only|claude-haiku-4-5|": {
+    "sessionStart": {
+      "pending": null,
+      "calls": []
+    },
+    "notYetRegistered": {
+      "pending": null,
+      "calls": []
+    },
+    "retry": {
+      "pending": null,
+      "calls": []
+    }
+  },
+  "default-apply/fast-only|claude-haiku-4-5|medium": {
+    "sessionStart": {
+      "pending": null,
+      "calls": []
+    },
+    "notYetRegistered": {
+      "pending": null,
+      "calls": []
+    },
+    "retry": {
+      "pending": null,
+      "calls": []
+    }
+  },
+  "default-apply/fast-only||": {
+    "sessionStart": {
+      "pending": null,
+      "calls": []
+    },
+    "notYetRegistered": {
+      "pending": null,
+      "calls": []
+    },
+    "retry": {
+      "pending": null,
+      "calls": []
+    }
+  },
+  "default-apply/fast-only||medium": {
+    "sessionStart": {
+      "pending": null,
+      "calls": []
+    },
+    "notYetRegistered": {
+      "pending": null,
+      "calls": []
+    },
+    "retry": {
+      "pending": null,
+      "calls": []
+    }
+  },
+  "default-apply/standard|@bare|": {
+    "sessionStart": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @bare; using pi default"
+        ]
+      ]
+    },
+    "notYetRegistered": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @bare; using pi default"
+        ]
+      ]
+    },
+    "retry": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @bare; using pi default"
+        ]
+      ]
+    }
+  },
+  "default-apply/standard|@bare|medium": {
+    "sessionStart": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @bare; using pi default"
+        ]
+      ]
+    },
+    "notYetRegistered": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @bare; using pi default"
+        ]
+      ]
+    },
+    "retry": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @bare; using pi default"
+        ]
+      ]
+    }
+  },
+  "default-apply/standard|@fast:high|": {
+    "sessionStart": {
+      "pending": null,
+      "calls": [
+        [
+          "setModel",
+          "anthropic/claude-haiku-4-5"
+        ],
+        [
+          "setThinkingLevel",
+          "high"
+        ],
+        [
+          "onApplied"
+        ]
+      ]
+    },
+    "notYetRegistered": {
+      "pending": "@fast:high",
+      "calls": []
+    },
+    "retry": {
+      "pending": null,
+      "calls": [
+        [
+          "setModel",
+          "anthropic/claude-haiku-4-5"
+        ],
+        [
+          "setThinkingLevel",
+          "high"
+        ],
+        [
+          "onApplied"
+        ]
+      ]
+    }
+  },
+  "default-apply/standard|@fast:high|medium": {
+    "sessionStart": {
+      "pending": null,
+      "calls": [
+        [
+          "setModel",
+          "anthropic/claude-haiku-4-5"
+        ],
+        [
+          "setThinkingLevel",
+          "medium"
+        ],
+        [
+          "onApplied"
+        ]
+      ]
+    },
+    "notYetRegistered": {
+      "pending": "@fast:high",
+      "calls": []
+    },
+    "retry": {
+      "pending": null,
+      "calls": [
+        [
+          "setModel",
+          "anthropic/claude-haiku-4-5"
+        ],
+        [
+          "setThinkingLevel",
+          "medium"
+        ],
+        [
+          "onApplied"
+        ]
+      ]
+    }
+  },
+  "default-apply/standard|@fast|": {
+    "sessionStart": {
+      "pending": null,
+      "calls": [
+        [
+          "setModel",
+          "anthropic/claude-haiku-4-5"
+        ],
+        [
+          "setThinkingLevel",
+          "low"
+        ],
+        [
+          "onApplied"
+        ]
+      ]
+    },
+    "notYetRegistered": {
+      "pending": "@fast",
+      "calls": []
+    },
+    "retry": {
+      "pending": null,
+      "calls": [
+        [
+          "setModel",
+          "anthropic/claude-haiku-4-5"
+        ],
+        [
+          "setThinkingLevel",
+          "low"
+        ],
+        [
+          "onApplied"
+        ]
+      ]
+    }
+  },
+  "default-apply/standard|@fast|medium": {
+    "sessionStart": {
+      "pending": null,
+      "calls": [
+        [
+          "setModel",
+          "anthropic/claude-haiku-4-5"
+        ],
+        [
+          "setThinkingLevel",
+          "medium"
+        ],
+        [
+          "onApplied"
+        ]
+      ]
+    },
+    "notYetRegistered": {
+      "pending": "@fast",
+      "calls": []
+    },
+    "retry": {
+      "pending": null,
+      "calls": [
+        [
+          "setModel",
+          "anthropic/claude-haiku-4-5"
+        ],
+        [
+          "setThinkingLevel",
+          "medium"
+        ],
+        [
+          "onApplied"
+        ]
+      ]
+    }
+  },
+  "default-apply/standard|@planning|": {
+    "sessionStart": {
+      "pending": null,
+      "calls": [
+        [
+          "setModel",
+          "anthropic/claude-opus-4-5"
+        ],
+        [
+          "onApplied"
+        ]
+      ]
+    },
+    "notYetRegistered": {
+      "pending": "@planning",
+      "calls": []
+    },
+    "retry": {
+      "pending": null,
+      "calls": [
+        [
+          "setModel",
+          "anthropic/claude-opus-4-5"
+        ],
+        [
+          "onApplied"
+        ]
+      ]
+    }
+  },
+  "default-apply/standard|@planning|medium": {
+    "sessionStart": {
+      "pending": null,
+      "calls": [
+        [
+          "setModel",
+          "anthropic/claude-opus-4-5"
+        ],
+        [
+          "setThinkingLevel",
+          "medium"
+        ],
+        [
+          "onApplied"
+        ]
+      ]
+    },
+    "notYetRegistered": {
+      "pending": "@planning",
+      "calls": []
+    },
+    "retry": {
+      "pending": null,
+      "calls": [
+        [
+          "setModel",
+          "anthropic/claude-opus-4-5"
+        ],
+        [
+          "setThinkingLevel",
+          "medium"
+        ],
+        [
+          "onApplied"
+        ]
+      ]
+    }
+  },
+  "default-apply/standard|@reviewer|": {
+    "sessionStart": {
+      "pending": null,
+      "calls": [
+        [
+          "setModel",
+          "openai/gpt-5-mini"
+        ],
+        [
+          "setThinkingLevel",
+          "medium"
+        ],
+        [
+          "onApplied"
+        ]
+      ]
+    },
+    "notYetRegistered": {
+      "pending": "@reviewer",
+      "calls": []
+    },
+    "retry": {
+      "pending": null,
+      "calls": [
+        [
+          "setModel",
+          "openai/gpt-5-mini"
+        ],
+        [
+          "setThinkingLevel",
+          "medium"
+        ],
+        [
+          "onApplied"
+        ]
+      ]
+    }
+  },
+  "default-apply/standard|@reviewer|medium": {
+    "sessionStart": {
+      "pending": null,
+      "calls": [
+        [
+          "setModel",
+          "openai/gpt-5-mini"
+        ],
+        [
+          "setThinkingLevel",
+          "medium"
+        ],
+        [
+          "onApplied"
+        ]
+      ]
+    },
+    "notYetRegistered": {
+      "pending": "@reviewer",
+      "calls": []
+    },
+    "retry": {
+      "pending": null,
+      "calls": [
+        [
+          "setModel",
+          "openai/gpt-5-mini"
+        ],
+        [
+          "setThinkingLevel",
+          "medium"
+        ],
+        [
+          "onApplied"
+        ]
+      ]
+    }
+  },
+  "default-apply/standard|@unknownrole|": {
+    "sessionStart": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @unknownrole; using pi default"
+        ]
+      ]
+    },
+    "notYetRegistered": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @unknownrole; using pi default"
+        ]
+      ]
+    },
+    "retry": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @unknownrole; using pi default"
+        ]
+      ]
+    }
+  },
+  "default-apply/standard|@unknownrole|medium": {
+    "sessionStart": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @unknownrole; using pi default"
+        ]
+      ]
+    },
+    "notYetRegistered": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @unknownrole; using pi default"
+        ]
+      ]
+    },
+    "retry": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @unknownrole; using pi default"
+        ]
+      ]
+    }
+  },
+  "default-apply/standard|@vision|": {
+    "sessionStart": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @vision; using pi default"
+        ]
+      ]
+    },
+    "notYetRegistered": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @vision; using pi default"
+        ]
+      ]
+    },
+    "retry": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @vision; using pi default"
+        ]
+      ]
+    }
+  },
+  "default-apply/standard|@vision|medium": {
+    "sessionStart": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @vision; using pi default"
+        ]
+      ]
+    },
+    "notYetRegistered": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @vision; using pi default"
+        ]
+      ]
+    },
+    "retry": {
+      "pending": null,
+      "calls": [
+        [
+          "log",
+          "[default-model] unresolved role @vision; using pi default"
+        ]
+      ]
+    }
+  },
+  "default-apply/standard|anthropic/claude-opus-4-5|": {
+    "sessionStart": {
+      "pending": null,
+      "calls": [
+        [
+          "setModel",
+          "anthropic/claude-opus-4-5"
+        ],
+        [
+          "onApplied"
+        ]
+      ]
+    },
+    "notYetRegistered": {
+      "pending": "anthropic/claude-opus-4-5",
+      "calls": []
+    },
+    "retry": {
+      "pending": null,
+      "calls": [
+        [
+          "setModel",
+          "anthropic/claude-opus-4-5"
+        ],
+        [
+          "onApplied"
+        ]
+      ]
+    }
+  },
+  "default-apply/standard|anthropic/claude-opus-4-5|medium": {
+    "sessionStart": {
+      "pending": null,
+      "calls": [
+        [
+          "setModel",
+          "anthropic/claude-opus-4-5"
+        ],
+        [
+          "setThinkingLevel",
+          "medium"
+        ],
+        [
+          "onApplied"
+        ]
+      ]
+    },
+    "notYetRegistered": {
+      "pending": "anthropic/claude-opus-4-5",
+      "calls": []
+    },
+    "retry": {
+      "pending": null,
+      "calls": [
+        [
+          "setModel",
+          "anthropic/claude-opus-4-5"
+        ],
+        [
+          "setThinkingLevel",
+          "medium"
+        ],
+        [
+          "onApplied"
+        ]
+      ]
+    }
+  },
+  "default-apply/standard|claude-haiku-4-5|": {
+    "sessionStart": {
+      "pending": null,
+      "calls": []
+    },
+    "notYetRegistered": {
+      "pending": null,
+      "calls": []
+    },
+    "retry": {
+      "pending": null,
+      "calls": []
+    }
+  },
+  "default-apply/standard|claude-haiku-4-5|medium": {
+    "sessionStart": {
+      "pending": null,
+      "calls": []
+    },
+    "notYetRegistered": {
+      "pending": null,
+      "calls": []
+    },
+    "retry": {
+      "pending": null,
+      "calls": []
+    }
+  },
+  "default-apply/standard||": {
+    "sessionStart": {
+      "pending": null,
+      "calls": []
+    },
+    "notYetRegistered": {
+      "pending": null,
+      "calls": []
+    },
+    "retry": {
+      "pending": null,
+      "calls": []
+    }
+  },
+  "default-apply/standard||medium": {
+    "sessionStart": {
+      "pending": null,
+      "calls": []
+    },
+    "notYetRegistered": {
+      "pending": null,
+      "calls": []
+    },
+    "retry": {
+      "pending": null,
+      "calls": []
+    }
+  }
+}

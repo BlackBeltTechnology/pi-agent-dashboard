@@ -20,6 +20,7 @@ Files in this directory. One row per file. Non-source area (migrated from `docs/
 | `check-conventions.mjs` | Deterministic half of the ship gate, run by `ship-it` step 4.4. → see `check-conventions.mjs.AGENTS.md` |
 | `check-e2e-fixture-import.mjs` | Guard: every `tests/e2e/*.spec.ts` MUST import `test` from `./fixtures.js`… → see `check-e2e-fixture-import.mjs.AGENTS.md` |
 | `check-fixed-tick-waits.mjs` | Fixed-tick wait guard, run by ci.yml (standalone step) + ship gate. → see `check-fixed-tick-waits.mjs.AGENTS.md` |
+| `check-golden-immutability.mjs` | Golden immutability gate. `--base <ref>` (default `$GOLDEN_BASE`/`origin/develop`) `--head <ref>`/`--worktree` `--root`. Fails: base golden case id changed/removed and not in `alias-parity.divergences.json` (reason 1-4); `assert-golden.ts` / `alias-parity.json` changed or deleted (creation ok); divergence reason ∉ 1-4. Exit 0/1/2. CI step on PRs; `npm run check:goldens`. See change: extract-roles-from-core (task 1.13). |
 | `check-kb-dist-fresh.mjs` | CI gate (ci.yml, ship-it 4.4-adjacent): recomputes kb srcHash+tsconfigHash vs the committed… → see `check-kb-dist-fresh.mjs.AGENTS.md` |
 | `check-loader-neutral-source.mjs` | Loader-neutral source gate (AST; server scope). → see `check-loader-neutral-source.mjs.AGENTS.md` |
 | `check-mockups.mjs` | → `check-mockups.mjs.AGENTS.md` |

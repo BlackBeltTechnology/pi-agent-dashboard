@@ -1,0 +1,2402 @@
+{
+  "role-write/absent|preset-delete": {
+    "outcome": {
+      "success": false
+    },
+    "frame": null,
+    "file": null
+  },
+  "role-write/absent|preset-delete-unknown": {
+    "outcome": {
+      "success": false
+    },
+    "frame": null,
+    "file": null
+  },
+  "role-write/absent|preset-load": {
+    "outcome": {
+      "success": false
+    },
+    "frame": null,
+    "file": null
+  },
+  "role-write/absent|preset-load-unknown": {
+    "outcome": {
+      "success": false
+    },
+    "frame": null,
+    "file": null
+  },
+  "role-write/absent|preset-save": {
+    "outcome": {
+      "success": true
+    },
+    "frame": {
+      "roles": {
+        "planning": "",
+        "coding": "",
+        "compact": "",
+        "fast": "",
+        "vision": "",
+        "research": "",
+        "naming": ""
+      },
+      "presets": [
+        {
+          "name": "p2",
+          "roles": {}
+        }
+      ],
+      "activePreset": null,
+      "builtinRoleNames": [
+        "planning",
+        "coding",
+        "compact",
+        "fast",
+        "vision",
+        "research",
+        "naming"
+      ]
+    },
+    "file": {
+      "raw": "{\n  \"roles\": {},\n  \"rolePresets\": [\n    {\n      \"name\": \"p2\",\n      \"roles\": {}\n    }\n  ],\n  \"activePreset\": null\n}",
+      "parsed": {
+        "roles": {},
+        "rolePresets": [
+          {
+            "name": "p2",
+            "roles": {}
+          }
+        ],
+        "activePreset": null
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/absent|preset-save-from": {
+    "outcome": {
+      "success": false
+    },
+    "frame": null,
+    "file": null
+  },
+  "role-write/absent|preset-save-from-unknown": {
+    "outcome": {
+      "success": false
+    },
+    "frame": null,
+    "file": null
+  },
+  "role-write/absent|remove-builtin": {
+    "outcome": {
+      "success": false
+    },
+    "frame": null,
+    "file": null
+  },
+  "role-write/absent|remove-custom": {
+    "outcome": {
+      "success": true
+    },
+    "frame": {
+      "roles": {
+        "planning": "",
+        "coding": "",
+        "compact": "",
+        "fast": "",
+        "vision": "",
+        "research": "",
+        "naming": ""
+      },
+      "presets": [],
+      "activePreset": null,
+      "builtinRoleNames": [
+        "planning",
+        "coding",
+        "compact",
+        "fast",
+        "vision",
+        "research",
+        "naming"
+      ]
+    },
+    "file": {
+      "raw": "{\n  \"roles\": {},\n  \"rolePresets\": [],\n  \"activePreset\": null\n}",
+      "parsed": {
+        "roles": {},
+        "rolePresets": [],
+        "activePreset": null
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/absent|remove-invalid-name": {
+    "outcome": {
+      "success": false
+    },
+    "frame": null,
+    "file": null
+  },
+  "role-write/absent|request-roles": {
+    "outcome": null,
+    "frame": {
+      "roles": {
+        "planning": "",
+        "coding": "",
+        "compact": "",
+        "fast": "",
+        "vision": "",
+        "research": "",
+        "naming": ""
+      },
+      "presets": [],
+      "activePreset": null,
+      "builtinRoleNames": [
+        "planning",
+        "coding",
+        "compact",
+        "fast",
+        "vision",
+        "research",
+        "naming"
+      ]
+    },
+    "file": null
+  },
+  "role-write/absent|set-active": {
+    "outcome": {
+      "success": true
+    },
+    "frame": {
+      "roles": {
+        "planning": "",
+        "coding": "",
+        "compact": "",
+        "fast": "openai/gpt-5",
+        "vision": "",
+        "research": "",
+        "naming": ""
+      },
+      "presets": [],
+      "activePreset": null,
+      "builtinRoleNames": [
+        "planning",
+        "coding",
+        "compact",
+        "fast",
+        "vision",
+        "research",
+        "naming"
+      ]
+    },
+    "file": {
+      "raw": "{\n  \"roles\": {\n    \"fast\": \"openai/gpt-5\"\n  },\n  \"rolePresets\": [],\n  \"activePreset\": null\n}",
+      "parsed": {
+        "roles": {
+          "fast": "openai/gpt-5"
+        },
+        "rolePresets": [],
+        "activePreset": null
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/absent|set-implicit-add": {
+    "outcome": {
+      "success": true
+    },
+    "frame": {
+      "roles": {
+        "planning": "",
+        "coding": "",
+        "compact": "",
+        "fast": "",
+        "vision": "",
+        "research": "",
+        "naming": "",
+        "newrole": "anthropic/claude-haiku-4-5:low"
+      },
+      "presets": [],
+      "activePreset": null,
+      "builtinRoleNames": [
+        "planning",
+        "coding",
+        "compact",
+        "fast",
+        "vision",
+        "research",
+        "naming"
+      ]
+    },
+    "file": {
+      "raw": "{\n  \"roles\": {\n    \"newrole\": \"anthropic/claude-haiku-4-5:low\"\n  },\n  \"rolePresets\": [],\n  \"activePreset\": null\n}",
+      "parsed": {
+        "roles": {
+          "newrole": "anthropic/claude-haiku-4-5:low"
+        },
+        "rolePresets": [],
+        "activePreset": null
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/absent|set-invalid-name": {
+    "outcome": {
+      "success": false
+    },
+    "frame": null,
+    "file": null
+  },
+  "role-write/absent|set-preset": {
+    "outcome": {
+      "success": false
+    },
+    "frame": null,
+    "file": null
+  },
+  "role-write/absent|set-unknown-preset": {
+    "outcome": {
+      "success": false
+    },
+    "frame": null,
+    "file": null
+  },
+  "role-write/empty-roles|preset-delete": {
+    "outcome": {
+      "success": false
+    },
+    "frame": null,
+    "file": {
+      "raw": "{\n  \"providers\": {}\n}\n",
+      "parsed": {
+        "providers": {}
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/empty-roles|preset-delete-unknown": {
+    "outcome": {
+      "success": false
+    },
+    "frame": null,
+    "file": {
+      "raw": "{\n  \"providers\": {}\n}\n",
+      "parsed": {
+        "providers": {}
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/empty-roles|preset-load": {
+    "outcome": {
+      "success": false
+    },
+    "frame": null,
+    "file": {
+      "raw": "{\n  \"providers\": {}\n}\n",
+      "parsed": {
+        "providers": {}
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/empty-roles|preset-load-unknown": {
+    "outcome": {
+      "success": false
+    },
+    "frame": null,
+    "file": {
+      "raw": "{\n  \"providers\": {}\n}\n",
+      "parsed": {
+        "providers": {}
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/empty-roles|preset-save": {
+    "outcome": {
+      "success": true
+    },
+    "frame": {
+      "roles": {
+        "planning": "",
+        "coding": "",
+        "compact": "",
+        "fast": "",
+        "vision": "",
+        "research": "",
+        "naming": ""
+      },
+      "presets": [
+        {
+          "name": "p2",
+          "roles": {}
+        }
+      ],
+      "activePreset": null,
+      "builtinRoleNames": [
+        "planning",
+        "coding",
+        "compact",
+        "fast",
+        "vision",
+        "research",
+        "naming"
+      ]
+    },
+    "file": {
+      "raw": "{\n  \"providers\": {},\n  \"roles\": {},\n  \"rolePresets\": [\n    {\n      \"name\": \"p2\",\n      \"roles\": {}\n    }\n  ],\n  \"activePreset\": null\n}",
+      "parsed": {
+        "providers": {},
+        "roles": {},
+        "rolePresets": [
+          {
+            "name": "p2",
+            "roles": {}
+          }
+        ],
+        "activePreset": null
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/empty-roles|preset-save-from": {
+    "outcome": {
+      "success": false
+    },
+    "frame": null,
+    "file": {
+      "raw": "{\n  \"providers\": {}\n}\n",
+      "parsed": {
+        "providers": {}
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/empty-roles|preset-save-from-unknown": {
+    "outcome": {
+      "success": false
+    },
+    "frame": null,
+    "file": {
+      "raw": "{\n  \"providers\": {}\n}\n",
+      "parsed": {
+        "providers": {}
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/empty-roles|remove-builtin": {
+    "outcome": {
+      "success": false
+    },
+    "frame": null,
+    "file": {
+      "raw": "{\n  \"providers\": {}\n}\n",
+      "parsed": {
+        "providers": {}
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/empty-roles|remove-custom": {
+    "outcome": {
+      "success": true
+    },
+    "frame": {
+      "roles": {
+        "planning": "",
+        "coding": "",
+        "compact": "",
+        "fast": "",
+        "vision": "",
+        "research": "",
+        "naming": ""
+      },
+      "presets": [],
+      "activePreset": null,
+      "builtinRoleNames": [
+        "planning",
+        "coding",
+        "compact",
+        "fast",
+        "vision",
+        "research",
+        "naming"
+      ]
+    },
+    "file": {
+      "raw": "{\n  \"providers\": {},\n  \"roles\": {},\n  \"rolePresets\": [],\n  \"activePreset\": null\n}",
+      "parsed": {
+        "providers": {},
+        "roles": {},
+        "rolePresets": [],
+        "activePreset": null
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/empty-roles|remove-invalid-name": {
+    "outcome": {
+      "success": false
+    },
+    "frame": null,
+    "file": {
+      "raw": "{\n  \"providers\": {}\n}\n",
+      "parsed": {
+        "providers": {}
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/empty-roles|request-roles": {
+    "outcome": null,
+    "frame": {
+      "roles": {
+        "planning": "",
+        "coding": "",
+        "compact": "",
+        "fast": "",
+        "vision": "",
+        "research": "",
+        "naming": ""
+      },
+      "presets": [],
+      "activePreset": null,
+      "builtinRoleNames": [
+        "planning",
+        "coding",
+        "compact",
+        "fast",
+        "vision",
+        "research",
+        "naming"
+      ]
+    },
+    "file": {
+      "raw": "{\n  \"providers\": {}\n}\n",
+      "parsed": {
+        "providers": {}
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/empty-roles|set-active": {
+    "outcome": {
+      "success": true
+    },
+    "frame": {
+      "roles": {
+        "planning": "",
+        "coding": "",
+        "compact": "",
+        "fast": "openai/gpt-5",
+        "vision": "",
+        "research": "",
+        "naming": ""
+      },
+      "presets": [],
+      "activePreset": null,
+      "builtinRoleNames": [
+        "planning",
+        "coding",
+        "compact",
+        "fast",
+        "vision",
+        "research",
+        "naming"
+      ]
+    },
+    "file": {
+      "raw": "{\n  \"providers\": {},\n  \"roles\": {\n    \"fast\": \"openai/gpt-5\"\n  },\n  \"rolePresets\": [],\n  \"activePreset\": null\n}",
+      "parsed": {
+        "providers": {},
+        "roles": {
+          "fast": "openai/gpt-5"
+        },
+        "rolePresets": [],
+        "activePreset": null
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/empty-roles|set-implicit-add": {
+    "outcome": {
+      "success": true
+    },
+    "frame": {
+      "roles": {
+        "planning": "",
+        "coding": "",
+        "compact": "",
+        "fast": "",
+        "vision": "",
+        "research": "",
+        "naming": "",
+        "newrole": "anthropic/claude-haiku-4-5:low"
+      },
+      "presets": [],
+      "activePreset": null,
+      "builtinRoleNames": [
+        "planning",
+        "coding",
+        "compact",
+        "fast",
+        "vision",
+        "research",
+        "naming"
+      ]
+    },
+    "file": {
+      "raw": "{\n  \"providers\": {},\n  \"roles\": {\n    \"newrole\": \"anthropic/claude-haiku-4-5:low\"\n  },\n  \"rolePresets\": [],\n  \"activePreset\": null\n}",
+      "parsed": {
+        "providers": {},
+        "roles": {
+          "newrole": "anthropic/claude-haiku-4-5:low"
+        },
+        "rolePresets": [],
+        "activePreset": null
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/empty-roles|set-invalid-name": {
+    "outcome": {
+      "success": false
+    },
+    "frame": null,
+    "file": {
+      "raw": "{\n  \"providers\": {}\n}\n",
+      "parsed": {
+        "providers": {}
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/empty-roles|set-preset": {
+    "outcome": {
+      "success": false
+    },
+    "frame": null,
+    "file": {
+      "raw": "{\n  \"providers\": {}\n}\n",
+      "parsed": {
+        "providers": {}
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/empty-roles|set-unknown-preset": {
+    "outcome": {
+      "success": false
+    },
+    "frame": null,
+    "file": {
+      "raw": "{\n  \"providers\": {}\n}\n",
+      "parsed": {
+        "providers": {}
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/fast-only|preset-delete": {
+    "outcome": {
+      "success": false
+    },
+    "frame": null,
+    "file": {
+      "raw": "{\n  \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5:low\" }\n}\n",
+      "parsed": {
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low"
+        }
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/fast-only|preset-delete-unknown": {
+    "outcome": {
+      "success": false
+    },
+    "frame": null,
+    "file": {
+      "raw": "{\n  \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5:low\" }\n}\n",
+      "parsed": {
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low"
+        }
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/fast-only|preset-load": {
+    "outcome": {
+      "success": false
+    },
+    "frame": null,
+    "file": {
+      "raw": "{\n  \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5:low\" }\n}\n",
+      "parsed": {
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low"
+        }
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/fast-only|preset-load-unknown": {
+    "outcome": {
+      "success": false
+    },
+    "frame": null,
+    "file": {
+      "raw": "{\n  \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5:low\" }\n}\n",
+      "parsed": {
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low"
+        }
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/fast-only|preset-save": {
+    "outcome": {
+      "success": true
+    },
+    "frame": {
+      "roles": {
+        "planning": "",
+        "coding": "",
+        "compact": "",
+        "fast": "anthropic/claude-haiku-4-5:low",
+        "vision": "",
+        "research": "",
+        "naming": ""
+      },
+      "presets": [
+        {
+          "name": "p2",
+          "roles": {
+            "fast": "anthropic/claude-haiku-4-5:low"
+          }
+        }
+      ],
+      "activePreset": null,
+      "builtinRoleNames": [
+        "planning",
+        "coding",
+        "compact",
+        "fast",
+        "vision",
+        "research",
+        "naming"
+      ]
+    },
+    "file": {
+      "raw": "{\n  \"roles\": {\n    \"fast\": \"anthropic/claude-haiku-4-5:low\"\n  },\n  \"rolePresets\": [\n    {\n      \"name\": \"p2\",\n      \"roles\": {\n        \"fast\": \"anthropic/claude-haiku-4-5:low\"\n      }\n    }\n  ],\n  \"activePreset\": null\n}",
+      "parsed": {
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low"
+        },
+        "rolePresets": [
+          {
+            "name": "p2",
+            "roles": {
+              "fast": "anthropic/claude-haiku-4-5:low"
+            }
+          }
+        ],
+        "activePreset": null
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/fast-only|preset-save-from": {
+    "outcome": {
+      "success": false
+    },
+    "frame": null,
+    "file": {
+      "raw": "{\n  \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5:low\" }\n}\n",
+      "parsed": {
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low"
+        }
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/fast-only|preset-save-from-unknown": {
+    "outcome": {
+      "success": false
+    },
+    "frame": null,
+    "file": {
+      "raw": "{\n  \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5:low\" }\n}\n",
+      "parsed": {
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low"
+        }
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/fast-only|remove-builtin": {
+    "outcome": {
+      "success": false
+    },
+    "frame": null,
+    "file": {
+      "raw": "{\n  \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5:low\" }\n}\n",
+      "parsed": {
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low"
+        }
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/fast-only|remove-custom": {
+    "outcome": {
+      "success": true
+    },
+    "frame": {
+      "roles": {
+        "planning": "",
+        "coding": "",
+        "compact": "",
+        "fast": "anthropic/claude-haiku-4-5:low",
+        "vision": "",
+        "research": "",
+        "naming": ""
+      },
+      "presets": [],
+      "activePreset": null,
+      "builtinRoleNames": [
+        "planning",
+        "coding",
+        "compact",
+        "fast",
+        "vision",
+        "research",
+        "naming"
+      ]
+    },
+    "file": {
+      "raw": "{\n  \"roles\": {\n    \"fast\": \"anthropic/claude-haiku-4-5:low\"\n  },\n  \"rolePresets\": [],\n  \"activePreset\": null\n}",
+      "parsed": {
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low"
+        },
+        "rolePresets": [],
+        "activePreset": null
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/fast-only|remove-invalid-name": {
+    "outcome": {
+      "success": false
+    },
+    "frame": null,
+    "file": {
+      "raw": "{\n  \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5:low\" }\n}\n",
+      "parsed": {
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low"
+        }
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/fast-only|request-roles": {
+    "outcome": null,
+    "frame": {
+      "roles": {
+        "planning": "",
+        "coding": "",
+        "compact": "",
+        "fast": "anthropic/claude-haiku-4-5:low",
+        "vision": "",
+        "research": "",
+        "naming": ""
+      },
+      "presets": [],
+      "activePreset": null,
+      "builtinRoleNames": [
+        "planning",
+        "coding",
+        "compact",
+        "fast",
+        "vision",
+        "research",
+        "naming"
+      ]
+    },
+    "file": {
+      "raw": "{\n  \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5:low\" }\n}\n",
+      "parsed": {
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low"
+        }
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/fast-only|set-active": {
+    "outcome": {
+      "success": true
+    },
+    "frame": {
+      "roles": {
+        "planning": "",
+        "coding": "",
+        "compact": "",
+        "fast": "openai/gpt-5",
+        "vision": "",
+        "research": "",
+        "naming": ""
+      },
+      "presets": [],
+      "activePreset": null,
+      "builtinRoleNames": [
+        "planning",
+        "coding",
+        "compact",
+        "fast",
+        "vision",
+        "research",
+        "naming"
+      ]
+    },
+    "file": {
+      "raw": "{\n  \"roles\": {\n    \"fast\": \"openai/gpt-5\"\n  },\n  \"rolePresets\": [],\n  \"activePreset\": null\n}",
+      "parsed": {
+        "roles": {
+          "fast": "openai/gpt-5"
+        },
+        "rolePresets": [],
+        "activePreset": null
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/fast-only|set-implicit-add": {
+    "outcome": {
+      "success": true
+    },
+    "frame": {
+      "roles": {
+        "planning": "",
+        "coding": "",
+        "compact": "",
+        "fast": "anthropic/claude-haiku-4-5:low",
+        "vision": "",
+        "research": "",
+        "naming": "",
+        "newrole": "anthropic/claude-haiku-4-5:low"
+      },
+      "presets": [],
+      "activePreset": null,
+      "builtinRoleNames": [
+        "planning",
+        "coding",
+        "compact",
+        "fast",
+        "vision",
+        "research",
+        "naming"
+      ]
+    },
+    "file": {
+      "raw": "{\n  \"roles\": {\n    \"fast\": \"anthropic/claude-haiku-4-5:low\",\n    \"newrole\": \"anthropic/claude-haiku-4-5:low\"\n  },\n  \"rolePresets\": [],\n  \"activePreset\": null\n}",
+      "parsed": {
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low",
+          "newrole": "anthropic/claude-haiku-4-5:low"
+        },
+        "rolePresets": [],
+        "activePreset": null
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/fast-only|set-invalid-name": {
+    "outcome": {
+      "success": false
+    },
+    "frame": null,
+    "file": {
+      "raw": "{\n  \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5:low\" }\n}\n",
+      "parsed": {
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low"
+        }
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/fast-only|set-preset": {
+    "outcome": {
+      "success": false
+    },
+    "frame": null,
+    "file": {
+      "raw": "{\n  \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5:low\" }\n}\n",
+      "parsed": {
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low"
+        }
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/fast-only|set-unknown-preset": {
+    "outcome": {
+      "success": false
+    },
+    "frame": null,
+    "file": {
+      "raw": "{\n  \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5:low\" }\n}\n",
+      "parsed": {
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low"
+        }
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/malformed|preset-delete": {
+    "outcome": {
+      "success": false
+    },
+    "frame": null,
+    "file": {
+      "raw": "{ \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5\" ",
+      "parsed": null,
+      "mode": "644"
+    }
+  },
+  "role-write/malformed|preset-delete-unknown": {
+    "outcome": {
+      "success": false
+    },
+    "frame": null,
+    "file": {
+      "raw": "{ \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5\" ",
+      "parsed": null,
+      "mode": "644"
+    }
+  },
+  "role-write/malformed|preset-load": {
+    "outcome": {
+      "success": false
+    },
+    "frame": null,
+    "file": {
+      "raw": "{ \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5\" ",
+      "parsed": null,
+      "mode": "644"
+    }
+  },
+  "role-write/malformed|preset-load-unknown": {
+    "outcome": {
+      "success": false
+    },
+    "frame": null,
+    "file": {
+      "raw": "{ \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5\" ",
+      "parsed": null,
+      "mode": "644"
+    }
+  },
+  "role-write/malformed|preset-save": {
+    "outcome": {
+      "success": true
+    },
+    "frame": {
+      "roles": {
+        "planning": "",
+        "coding": "",
+        "compact": "",
+        "fast": "",
+        "vision": "",
+        "research": "",
+        "naming": ""
+      },
+      "presets": [
+        {
+          "name": "p2",
+          "roles": {}
+        }
+      ],
+      "activePreset": null,
+      "builtinRoleNames": [
+        "planning",
+        "coding",
+        "compact",
+        "fast",
+        "vision",
+        "research",
+        "naming"
+      ]
+    },
+    "file": {
+      "raw": "{\n  \"roles\": {},\n  \"rolePresets\": [\n    {\n      \"name\": \"p2\",\n      \"roles\": {}\n    }\n  ],\n  \"activePreset\": null\n}",
+      "parsed": {
+        "roles": {},
+        "rolePresets": [
+          {
+            "name": "p2",
+            "roles": {}
+          }
+        ],
+        "activePreset": null
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/malformed|preset-save-from": {
+    "outcome": {
+      "success": false
+    },
+    "frame": null,
+    "file": {
+      "raw": "{ \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5\" ",
+      "parsed": null,
+      "mode": "644"
+    }
+  },
+  "role-write/malformed|preset-save-from-unknown": {
+    "outcome": {
+      "success": false
+    },
+    "frame": null,
+    "file": {
+      "raw": "{ \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5\" ",
+      "parsed": null,
+      "mode": "644"
+    }
+  },
+  "role-write/malformed|remove-builtin": {
+    "outcome": {
+      "success": false
+    },
+    "frame": null,
+    "file": {
+      "raw": "{ \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5\" ",
+      "parsed": null,
+      "mode": "644"
+    }
+  },
+  "role-write/malformed|remove-custom": {
+    "outcome": {
+      "success": true
+    },
+    "frame": {
+      "roles": {
+        "planning": "",
+        "coding": "",
+        "compact": "",
+        "fast": "",
+        "vision": "",
+        "research": "",
+        "naming": ""
+      },
+      "presets": [],
+      "activePreset": null,
+      "builtinRoleNames": [
+        "planning",
+        "coding",
+        "compact",
+        "fast",
+        "vision",
+        "research",
+        "naming"
+      ]
+    },
+    "file": {
+      "raw": "{\n  \"roles\": {},\n  \"rolePresets\": [],\n  \"activePreset\": null\n}",
+      "parsed": {
+        "roles": {},
+        "rolePresets": [],
+        "activePreset": null
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/malformed|remove-invalid-name": {
+    "outcome": {
+      "success": false
+    },
+    "frame": null,
+    "file": {
+      "raw": "{ \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5\" ",
+      "parsed": null,
+      "mode": "644"
+    }
+  },
+  "role-write/malformed|request-roles": {
+    "outcome": null,
+    "frame": {
+      "roles": {
+        "planning": "",
+        "coding": "",
+        "compact": "",
+        "fast": "",
+        "vision": "",
+        "research": "",
+        "naming": ""
+      },
+      "presets": [],
+      "activePreset": null,
+      "builtinRoleNames": [
+        "planning",
+        "coding",
+        "compact",
+        "fast",
+        "vision",
+        "research",
+        "naming"
+      ]
+    },
+    "file": {
+      "raw": "{ \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5\" ",
+      "parsed": null,
+      "mode": "644"
+    }
+  },
+  "role-write/malformed|set-active": {
+    "outcome": {
+      "success": true
+    },
+    "frame": {
+      "roles": {
+        "planning": "",
+        "coding": "",
+        "compact": "",
+        "fast": "openai/gpt-5",
+        "vision": "",
+        "research": "",
+        "naming": ""
+      },
+      "presets": [],
+      "activePreset": null,
+      "builtinRoleNames": [
+        "planning",
+        "coding",
+        "compact",
+        "fast",
+        "vision",
+        "research",
+        "naming"
+      ]
+    },
+    "file": {
+      "raw": "{\n  \"roles\": {\n    \"fast\": \"openai/gpt-5\"\n  },\n  \"rolePresets\": [],\n  \"activePreset\": null\n}",
+      "parsed": {
+        "roles": {
+          "fast": "openai/gpt-5"
+        },
+        "rolePresets": [],
+        "activePreset": null
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/malformed|set-implicit-add": {
+    "outcome": {
+      "success": true
+    },
+    "frame": {
+      "roles": {
+        "planning": "",
+        "coding": "",
+        "compact": "",
+        "fast": "",
+        "vision": "",
+        "research": "",
+        "naming": "",
+        "newrole": "anthropic/claude-haiku-4-5:low"
+      },
+      "presets": [],
+      "activePreset": null,
+      "builtinRoleNames": [
+        "planning",
+        "coding",
+        "compact",
+        "fast",
+        "vision",
+        "research",
+        "naming"
+      ]
+    },
+    "file": {
+      "raw": "{\n  \"roles\": {\n    \"newrole\": \"anthropic/claude-haiku-4-5:low\"\n  },\n  \"rolePresets\": [],\n  \"activePreset\": null\n}",
+      "parsed": {
+        "roles": {
+          "newrole": "anthropic/claude-haiku-4-5:low"
+        },
+        "rolePresets": [],
+        "activePreset": null
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/malformed|set-invalid-name": {
+    "outcome": {
+      "success": false
+    },
+    "frame": null,
+    "file": {
+      "raw": "{ \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5\" ",
+      "parsed": null,
+      "mode": "644"
+    }
+  },
+  "role-write/malformed|set-preset": {
+    "outcome": {
+      "success": false
+    },
+    "frame": null,
+    "file": {
+      "raw": "{ \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5\" ",
+      "parsed": null,
+      "mode": "644"
+    }
+  },
+  "role-write/malformed|set-unknown-preset": {
+    "outcome": {
+      "success": false
+    },
+    "frame": null,
+    "file": {
+      "raw": "{ \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5\" ",
+      "parsed": null,
+      "mode": "644"
+    }
+  },
+  "role-write/standard|preset-delete": {
+    "outcome": {
+      "success": true
+    },
+    "frame": {
+      "roles": {
+        "planning": "anthropic/claude-opus-4-5",
+        "coding": "openai/gpt-5:high",
+        "compact": "",
+        "fast": "anthropic/claude-haiku-4-5:low",
+        "vision": "",
+        "naming": "openai/gpt-5-mini",
+        "reviewer": "openai/gpt-5-mini:medium",
+        "scribe": "",
+        "vendorfree": "openrouter/vendor:free",
+        "upper": "anthropic/claude-haiku-4-5:HIGH",
+        "bare": "claude-haiku-4-5",
+        "ghost": "nope/missing-model"
+      },
+      "presets": [],
+      "activePreset": null,
+      "builtinRoleNames": [
+        "planning",
+        "coding",
+        "compact",
+        "fast",
+        "vision",
+        "research",
+        "naming"
+      ]
+    },
+    "file": {
+      "raw": "{\n  \"providers\": {\n    \"local\": {\n      \"baseUrl\": \"http://127.0.0.1:1234/v1\",\n      \"apiKey\": \"sk-local\"\n    }\n  },\n  \"roles\": {\n    \"fast\": \"anthropic/claude-haiku-4-5:low\",\n    \"planning\": \"anthropic/claude-opus-4-5\",\n    \"coding\": \"openai/gpt-5:high\",\n    \"naming\": \"openai/gpt-5-mini\",\n    \"reviewer\": \"openai/gpt-5-mini:medium\",\n    \"vendorfree\": \"openrouter/vendor:free\",\n    \"upper\": \"anthropic/claude-haiku-4-5:HIGH\",\n    \"bare\": \"claude-haiku-4-5\",\n    \"ghost\": \"nope/missing-model\"\n  },\n  \"roleNames\": [\n    \"reviewer\",\n    \"scribe\",\n    \"vendorfree\",\n    \"upper\",\n    \"bare\",\n    \"ghost\"\n  ],\n  \"removedRoles\": [\n    \"research\"\n  ],\n  \"rolePresets\": [],\n  \"activePreset\": null\n}",
+      "parsed": {
+        "providers": {
+          "local": {
+            "baseUrl": "http://127.0.0.1:1234/v1",
+            "apiKey": "sk-local"
+          }
+        },
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low",
+          "planning": "anthropic/claude-opus-4-5",
+          "coding": "openai/gpt-5:high",
+          "naming": "openai/gpt-5-mini",
+          "reviewer": "openai/gpt-5-mini:medium",
+          "vendorfree": "openrouter/vendor:free",
+          "upper": "anthropic/claude-haiku-4-5:HIGH",
+          "bare": "claude-haiku-4-5",
+          "ghost": "nope/missing-model"
+        },
+        "roleNames": [
+          "reviewer",
+          "scribe",
+          "vendorfree",
+          "upper",
+          "bare",
+          "ghost"
+        ],
+        "removedRoles": [
+          "research"
+        ],
+        "rolePresets": [],
+        "activePreset": null
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/standard|preset-delete-unknown": {
+    "outcome": {
+      "success": false
+    },
+    "frame": null,
+    "file": {
+      "raw": "{\n  \"providers\": {\n    \"local\": { \"baseUrl\": \"http://127.0.0.1:1234/v1\", \"apiKey\": \"sk-local\" }\n  },\n  \"roles\": {\n    \"fast\": \"anthropic/claude-haiku-4-5:low\",\n    \"planning\": \"anthropic/claude-opus-4-5\",\n    \"coding\": \"openai/gpt-5:high\",\n    \"naming\": \"openai/gpt-5-mini\",\n    \"reviewer\": \"openai/gpt-5-mini:medium\",\n    \"vendorfree\": \"openrouter/vendor:free\",\n    \"upper\": \"anthropic/claude-haiku-4-5:HIGH\",\n    \"bare\": \"claude-haiku-4-5\",\n    \"ghost\": \"nope/missing-model\"\n  },\n  \"roleNames\": [\"reviewer\", \"scribe\", \"vendorfree\", \"upper\", \"bare\", \"ghost\"],\n  \"removedRoles\": [\"research\"],\n  \"rolePresets\": [\n    { \"name\": \"cheap\", \"roles\": { \"fast\": \"openai/gpt-5-mini\", \"presetonly\": \"anthropic/claude-haiku-4-5\" } }\n  ],\n  \"activePreset\": null\n}\n",
+      "parsed": {
+        "providers": {
+          "local": {
+            "baseUrl": "http://127.0.0.1:1234/v1",
+            "apiKey": "sk-local"
+          }
+        },
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low",
+          "planning": "anthropic/claude-opus-4-5",
+          "coding": "openai/gpt-5:high",
+          "naming": "openai/gpt-5-mini",
+          "reviewer": "openai/gpt-5-mini:medium",
+          "vendorfree": "openrouter/vendor:free",
+          "upper": "anthropic/claude-haiku-4-5:HIGH",
+          "bare": "claude-haiku-4-5",
+          "ghost": "nope/missing-model"
+        },
+        "roleNames": [
+          "reviewer",
+          "scribe",
+          "vendorfree",
+          "upper",
+          "bare",
+          "ghost"
+        ],
+        "removedRoles": [
+          "research"
+        ],
+        "rolePresets": [
+          {
+            "name": "cheap",
+            "roles": {
+              "fast": "openai/gpt-5-mini",
+              "presetonly": "anthropic/claude-haiku-4-5"
+            }
+          }
+        ],
+        "activePreset": null
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/standard|preset-load": {
+    "outcome": {
+      "success": true
+    },
+    "frame": {
+      "roles": {
+        "planning": "",
+        "coding": "",
+        "compact": "",
+        "fast": "openai/gpt-5-mini",
+        "vision": "",
+        "naming": "",
+        "reviewer": "",
+        "scribe": "",
+        "vendorfree": "",
+        "upper": "",
+        "bare": "",
+        "ghost": "",
+        "presetonly": "anthropic/claude-haiku-4-5"
+      },
+      "presets": [
+        {
+          "name": "cheap",
+          "roles": {
+            "fast": "openai/gpt-5-mini",
+            "presetonly": "anthropic/claude-haiku-4-5"
+          }
+        }
+      ],
+      "activePreset": "cheap",
+      "builtinRoleNames": [
+        "planning",
+        "coding",
+        "compact",
+        "fast",
+        "vision",
+        "research",
+        "naming"
+      ]
+    },
+    "file": {
+      "raw": "{\n  \"providers\": {\n    \"local\": {\n      \"baseUrl\": \"http://127.0.0.1:1234/v1\",\n      \"apiKey\": \"sk-local\"\n    }\n  },\n  \"roles\": {\n    \"fast\": \"openai/gpt-5-mini\",\n    \"presetonly\": \"anthropic/claude-haiku-4-5\"\n  },\n  \"roleNames\": [\n    \"reviewer\",\n    \"scribe\",\n    \"vendorfree\",\n    \"upper\",\n    \"bare\",\n    \"ghost\"\n  ],\n  \"removedRoles\": [\n    \"research\"\n  ],\n  \"rolePresets\": [\n    {\n      \"name\": \"cheap\",\n      \"roles\": {\n        \"fast\": \"openai/gpt-5-mini\",\n        \"presetonly\": \"anthropic/claude-haiku-4-5\"\n      }\n    }\n  ],\n  \"activePreset\": \"cheap\"\n}",
+      "parsed": {
+        "providers": {
+          "local": {
+            "baseUrl": "http://127.0.0.1:1234/v1",
+            "apiKey": "sk-local"
+          }
+        },
+        "roles": {
+          "fast": "openai/gpt-5-mini",
+          "presetonly": "anthropic/claude-haiku-4-5"
+        },
+        "roleNames": [
+          "reviewer",
+          "scribe",
+          "vendorfree",
+          "upper",
+          "bare",
+          "ghost"
+        ],
+        "removedRoles": [
+          "research"
+        ],
+        "rolePresets": [
+          {
+            "name": "cheap",
+            "roles": {
+              "fast": "openai/gpt-5-mini",
+              "presetonly": "anthropic/claude-haiku-4-5"
+            }
+          }
+        ],
+        "activePreset": "cheap"
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/standard|preset-load-unknown": {
+    "outcome": {
+      "success": false
+    },
+    "frame": null,
+    "file": {
+      "raw": "{\n  \"providers\": {\n    \"local\": { \"baseUrl\": \"http://127.0.0.1:1234/v1\", \"apiKey\": \"sk-local\" }\n  },\n  \"roles\": {\n    \"fast\": \"anthropic/claude-haiku-4-5:low\",\n    \"planning\": \"anthropic/claude-opus-4-5\",\n    \"coding\": \"openai/gpt-5:high\",\n    \"naming\": \"openai/gpt-5-mini\",\n    \"reviewer\": \"openai/gpt-5-mini:medium\",\n    \"vendorfree\": \"openrouter/vendor:free\",\n    \"upper\": \"anthropic/claude-haiku-4-5:HIGH\",\n    \"bare\": \"claude-haiku-4-5\",\n    \"ghost\": \"nope/missing-model\"\n  },\n  \"roleNames\": [\"reviewer\", \"scribe\", \"vendorfree\", \"upper\", \"bare\", \"ghost\"],\n  \"removedRoles\": [\"research\"],\n  \"rolePresets\": [\n    { \"name\": \"cheap\", \"roles\": { \"fast\": \"openai/gpt-5-mini\", \"presetonly\": \"anthropic/claude-haiku-4-5\" } }\n  ],\n  \"activePreset\": null\n}\n",
+      "parsed": {
+        "providers": {
+          "local": {
+            "baseUrl": "http://127.0.0.1:1234/v1",
+            "apiKey": "sk-local"
+          }
+        },
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low",
+          "planning": "anthropic/claude-opus-4-5",
+          "coding": "openai/gpt-5:high",
+          "naming": "openai/gpt-5-mini",
+          "reviewer": "openai/gpt-5-mini:medium",
+          "vendorfree": "openrouter/vendor:free",
+          "upper": "anthropic/claude-haiku-4-5:HIGH",
+          "bare": "claude-haiku-4-5",
+          "ghost": "nope/missing-model"
+        },
+        "roleNames": [
+          "reviewer",
+          "scribe",
+          "vendorfree",
+          "upper",
+          "bare",
+          "ghost"
+        ],
+        "removedRoles": [
+          "research"
+        ],
+        "rolePresets": [
+          {
+            "name": "cheap",
+            "roles": {
+              "fast": "openai/gpt-5-mini",
+              "presetonly": "anthropic/claude-haiku-4-5"
+            }
+          }
+        ],
+        "activePreset": null
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/standard|preset-save": {
+    "outcome": {
+      "success": true
+    },
+    "frame": {
+      "roles": {
+        "planning": "anthropic/claude-opus-4-5",
+        "coding": "openai/gpt-5:high",
+        "compact": "",
+        "fast": "anthropic/claude-haiku-4-5:low",
+        "vision": "",
+        "naming": "openai/gpt-5-mini",
+        "reviewer": "openai/gpt-5-mini:medium",
+        "scribe": "",
+        "vendorfree": "openrouter/vendor:free",
+        "upper": "anthropic/claude-haiku-4-5:HIGH",
+        "bare": "claude-haiku-4-5",
+        "ghost": "nope/missing-model"
+      },
+      "presets": [
+        {
+          "name": "cheap",
+          "roles": {
+            "fast": "openai/gpt-5-mini",
+            "presetonly": "anthropic/claude-haiku-4-5"
+          }
+        },
+        {
+          "name": "p2",
+          "roles": {
+            "fast": "anthropic/claude-haiku-4-5:low",
+            "planning": "anthropic/claude-opus-4-5",
+            "coding": "openai/gpt-5:high",
+            "naming": "openai/gpt-5-mini",
+            "reviewer": "openai/gpt-5-mini:medium",
+            "vendorfree": "openrouter/vendor:free",
+            "upper": "anthropic/claude-haiku-4-5:HIGH",
+            "bare": "claude-haiku-4-5",
+            "ghost": "nope/missing-model"
+          }
+        }
+      ],
+      "activePreset": null,
+      "builtinRoleNames": [
+        "planning",
+        "coding",
+        "compact",
+        "fast",
+        "vision",
+        "research",
+        "naming"
+      ]
+    },
+    "file": {
+      "raw": "{\n  \"providers\": {\n    \"local\": {\n      \"baseUrl\": \"http://127.0.0.1:1234/v1\",\n      \"apiKey\": \"sk-local\"\n    }\n  },\n  \"roles\": {\n    \"fast\": \"anthropic/claude-haiku-4-5:low\",\n    \"planning\": \"anthropic/claude-opus-4-5\",\n    \"coding\": \"openai/gpt-5:high\",\n    \"naming\": \"openai/gpt-5-mini\",\n    \"reviewer\": \"openai/gpt-5-mini:medium\",\n    \"vendorfree\": \"openrouter/vendor:free\",\n    \"upper\": \"anthropic/claude-haiku-4-5:HIGH\",\n    \"bare\": \"claude-haiku-4-5\",\n    \"ghost\": \"nope/missing-model\"\n  },\n  \"roleNames\": [\n    \"reviewer\",\n    \"scribe\",\n    \"vendorfree\",\n    \"upper\",\n    \"bare\",\n    \"ghost\"\n  ],\n  \"removedRoles\": [\n    \"research\"\n  ],\n  \"rolePresets\": [\n    {\n      \"name\": \"cheap\",\n      \"roles\": {\n        \"fast\": \"openai/gpt-5-mini\",\n        \"presetonly\": \"anthropic/claude-haiku-4-5\"\n      }\n    },\n    {\n      \"name\": \"p2\",\n      \"roles\": {\n        \"fast\": \"anthropic/claude-haiku-4-5:low\",\n        \"planning\": \"anthropic/claude-opus-4-5\",\n        \"coding\": \"openai/gpt-5:high\",\n        \"naming\": \"openai/gpt-5-mini\",\n        \"reviewer\": \"openai/gpt-5-mini:medium\",\n        \"vendorfree\": \"openrouter/vendor:free\",\n        \"upper\": \"anthropic/claude-haiku-4-5:HIGH\",\n        \"bare\": \"claude-haiku-4-5\",\n        \"ghost\": \"nope/missing-model\"\n      }\n    }\n  ],\n  \"activePreset\": null\n}",
+      "parsed": {
+        "providers": {
+          "local": {
+            "baseUrl": "http://127.0.0.1:1234/v1",
+            "apiKey": "sk-local"
+          }
+        },
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low",
+          "planning": "anthropic/claude-opus-4-5",
+          "coding": "openai/gpt-5:high",
+          "naming": "openai/gpt-5-mini",
+          "reviewer": "openai/gpt-5-mini:medium",
+          "vendorfree": "openrouter/vendor:free",
+          "upper": "anthropic/claude-haiku-4-5:HIGH",
+          "bare": "claude-haiku-4-5",
+          "ghost": "nope/missing-model"
+        },
+        "roleNames": [
+          "reviewer",
+          "scribe",
+          "vendorfree",
+          "upper",
+          "bare",
+          "ghost"
+        ],
+        "removedRoles": [
+          "research"
+        ],
+        "rolePresets": [
+          {
+            "name": "cheap",
+            "roles": {
+              "fast": "openai/gpt-5-mini",
+              "presetonly": "anthropic/claude-haiku-4-5"
+            }
+          },
+          {
+            "name": "p2",
+            "roles": {
+              "fast": "anthropic/claude-haiku-4-5:low",
+              "planning": "anthropic/claude-opus-4-5",
+              "coding": "openai/gpt-5:high",
+              "naming": "openai/gpt-5-mini",
+              "reviewer": "openai/gpt-5-mini:medium",
+              "vendorfree": "openrouter/vendor:free",
+              "upper": "anthropic/claude-haiku-4-5:HIGH",
+              "bare": "claude-haiku-4-5",
+              "ghost": "nope/missing-model"
+            }
+          }
+        ],
+        "activePreset": null
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/standard|preset-save-from": {
+    "outcome": {
+      "success": true
+    },
+    "frame": {
+      "roles": {
+        "planning": "anthropic/claude-opus-4-5",
+        "coding": "openai/gpt-5:high",
+        "compact": "",
+        "fast": "anthropic/claude-haiku-4-5:low",
+        "vision": "",
+        "naming": "openai/gpt-5-mini",
+        "reviewer": "openai/gpt-5-mini:medium",
+        "scribe": "",
+        "vendorfree": "openrouter/vendor:free",
+        "upper": "anthropic/claude-haiku-4-5:HIGH",
+        "bare": "claude-haiku-4-5",
+        "ghost": "nope/missing-model"
+      },
+      "presets": [
+        {
+          "name": "cheap",
+          "roles": {
+            "fast": "openai/gpt-5-mini",
+            "presetonly": "anthropic/claude-haiku-4-5"
+          }
+        },
+        {
+          "name": "p3",
+          "roles": {
+            "fast": "openai/gpt-5-mini",
+            "presetonly": "anthropic/claude-haiku-4-5"
+          }
+        }
+      ],
+      "activePreset": null,
+      "builtinRoleNames": [
+        "planning",
+        "coding",
+        "compact",
+        "fast",
+        "vision",
+        "research",
+        "naming"
+      ]
+    },
+    "file": {
+      "raw": "{\n  \"providers\": {\n    \"local\": {\n      \"baseUrl\": \"http://127.0.0.1:1234/v1\",\n      \"apiKey\": \"sk-local\"\n    }\n  },\n  \"roles\": {\n    \"fast\": \"anthropic/claude-haiku-4-5:low\",\n    \"planning\": \"anthropic/claude-opus-4-5\",\n    \"coding\": \"openai/gpt-5:high\",\n    \"naming\": \"openai/gpt-5-mini\",\n    \"reviewer\": \"openai/gpt-5-mini:medium\",\n    \"vendorfree\": \"openrouter/vendor:free\",\n    \"upper\": \"anthropic/claude-haiku-4-5:HIGH\",\n    \"bare\": \"claude-haiku-4-5\",\n    \"ghost\": \"nope/missing-model\"\n  },\n  \"roleNames\": [\n    \"reviewer\",\n    \"scribe\",\n    \"vendorfree\",\n    \"upper\",\n    \"bare\",\n    \"ghost\"\n  ],\n  \"removedRoles\": [\n    \"research\"\n  ],\n  \"rolePresets\": [\n    {\n      \"name\": \"cheap\",\n      \"roles\": {\n        \"fast\": \"openai/gpt-5-mini\",\n        \"presetonly\": \"anthropic/claude-haiku-4-5\"\n      }\n    },\n    {\n      \"name\": \"p3\",\n      \"roles\": {\n        \"fast\": \"openai/gpt-5-mini\",\n        \"presetonly\": \"anthropic/claude-haiku-4-5\"\n      }\n    }\n  ],\n  \"activePreset\": null\n}",
+      "parsed": {
+        "providers": {
+          "local": {
+            "baseUrl": "http://127.0.0.1:1234/v1",
+            "apiKey": "sk-local"
+          }
+        },
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low",
+          "planning": "anthropic/claude-opus-4-5",
+          "coding": "openai/gpt-5:high",
+          "naming": "openai/gpt-5-mini",
+          "reviewer": "openai/gpt-5-mini:medium",
+          "vendorfree": "openrouter/vendor:free",
+          "upper": "anthropic/claude-haiku-4-5:HIGH",
+          "bare": "claude-haiku-4-5",
+          "ghost": "nope/missing-model"
+        },
+        "roleNames": [
+          "reviewer",
+          "scribe",
+          "vendorfree",
+          "upper",
+          "bare",
+          "ghost"
+        ],
+        "removedRoles": [
+          "research"
+        ],
+        "rolePresets": [
+          {
+            "name": "cheap",
+            "roles": {
+              "fast": "openai/gpt-5-mini",
+              "presetonly": "anthropic/claude-haiku-4-5"
+            }
+          },
+          {
+            "name": "p3",
+            "roles": {
+              "fast": "openai/gpt-5-mini",
+              "presetonly": "anthropic/claude-haiku-4-5"
+            }
+          }
+        ],
+        "activePreset": null
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/standard|preset-save-from-unknown": {
+    "outcome": {
+      "success": false
+    },
+    "frame": null,
+    "file": {
+      "raw": "{\n  \"providers\": {\n    \"local\": { \"baseUrl\": \"http://127.0.0.1:1234/v1\", \"apiKey\": \"sk-local\" }\n  },\n  \"roles\": {\n    \"fast\": \"anthropic/claude-haiku-4-5:low\",\n    \"planning\": \"anthropic/claude-opus-4-5\",\n    \"coding\": \"openai/gpt-5:high\",\n    \"naming\": \"openai/gpt-5-mini\",\n    \"reviewer\": \"openai/gpt-5-mini:medium\",\n    \"vendorfree\": \"openrouter/vendor:free\",\n    \"upper\": \"anthropic/claude-haiku-4-5:HIGH\",\n    \"bare\": \"claude-haiku-4-5\",\n    \"ghost\": \"nope/missing-model\"\n  },\n  \"roleNames\": [\"reviewer\", \"scribe\", \"vendorfree\", \"upper\", \"bare\", \"ghost\"],\n  \"removedRoles\": [\"research\"],\n  \"rolePresets\": [\n    { \"name\": \"cheap\", \"roles\": { \"fast\": \"openai/gpt-5-mini\", \"presetonly\": \"anthropic/claude-haiku-4-5\" } }\n  ],\n  \"activePreset\": null\n}\n",
+      "parsed": {
+        "providers": {
+          "local": {
+            "baseUrl": "http://127.0.0.1:1234/v1",
+            "apiKey": "sk-local"
+          }
+        },
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low",
+          "planning": "anthropic/claude-opus-4-5",
+          "coding": "openai/gpt-5:high",
+          "naming": "openai/gpt-5-mini",
+          "reviewer": "openai/gpt-5-mini:medium",
+          "vendorfree": "openrouter/vendor:free",
+          "upper": "anthropic/claude-haiku-4-5:HIGH",
+          "bare": "claude-haiku-4-5",
+          "ghost": "nope/missing-model"
+        },
+        "roleNames": [
+          "reviewer",
+          "scribe",
+          "vendorfree",
+          "upper",
+          "bare",
+          "ghost"
+        ],
+        "removedRoles": [
+          "research"
+        ],
+        "rolePresets": [
+          {
+            "name": "cheap",
+            "roles": {
+              "fast": "openai/gpt-5-mini",
+              "presetonly": "anthropic/claude-haiku-4-5"
+            }
+          }
+        ],
+        "activePreset": null
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/standard|remove-builtin": {
+    "outcome": {
+      "success": false
+    },
+    "frame": null,
+    "file": {
+      "raw": "{\n  \"providers\": {\n    \"local\": { \"baseUrl\": \"http://127.0.0.1:1234/v1\", \"apiKey\": \"sk-local\" }\n  },\n  \"roles\": {\n    \"fast\": \"anthropic/claude-haiku-4-5:low\",\n    \"planning\": \"anthropic/claude-opus-4-5\",\n    \"coding\": \"openai/gpt-5:high\",\n    \"naming\": \"openai/gpt-5-mini\",\n    \"reviewer\": \"openai/gpt-5-mini:medium\",\n    \"vendorfree\": \"openrouter/vendor:free\",\n    \"upper\": \"anthropic/claude-haiku-4-5:HIGH\",\n    \"bare\": \"claude-haiku-4-5\",\n    \"ghost\": \"nope/missing-model\"\n  },\n  \"roleNames\": [\"reviewer\", \"scribe\", \"vendorfree\", \"upper\", \"bare\", \"ghost\"],\n  \"removedRoles\": [\"research\"],\n  \"rolePresets\": [\n    { \"name\": \"cheap\", \"roles\": { \"fast\": \"openai/gpt-5-mini\", \"presetonly\": \"anthropic/claude-haiku-4-5\" } }\n  ],\n  \"activePreset\": null\n}\n",
+      "parsed": {
+        "providers": {
+          "local": {
+            "baseUrl": "http://127.0.0.1:1234/v1",
+            "apiKey": "sk-local"
+          }
+        },
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low",
+          "planning": "anthropic/claude-opus-4-5",
+          "coding": "openai/gpt-5:high",
+          "naming": "openai/gpt-5-mini",
+          "reviewer": "openai/gpt-5-mini:medium",
+          "vendorfree": "openrouter/vendor:free",
+          "upper": "anthropic/claude-haiku-4-5:HIGH",
+          "bare": "claude-haiku-4-5",
+          "ghost": "nope/missing-model"
+        },
+        "roleNames": [
+          "reviewer",
+          "scribe",
+          "vendorfree",
+          "upper",
+          "bare",
+          "ghost"
+        ],
+        "removedRoles": [
+          "research"
+        ],
+        "rolePresets": [
+          {
+            "name": "cheap",
+            "roles": {
+              "fast": "openai/gpt-5-mini",
+              "presetonly": "anthropic/claude-haiku-4-5"
+            }
+          }
+        ],
+        "activePreset": null
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/standard|remove-custom": {
+    "outcome": {
+      "success": true
+    },
+    "frame": {
+      "roles": {
+        "planning": "anthropic/claude-opus-4-5",
+        "coding": "openai/gpt-5:high",
+        "compact": "",
+        "fast": "anthropic/claude-haiku-4-5:low",
+        "vision": "",
+        "naming": "openai/gpt-5-mini",
+        "scribe": "",
+        "vendorfree": "openrouter/vendor:free",
+        "upper": "anthropic/claude-haiku-4-5:HIGH",
+        "bare": "claude-haiku-4-5",
+        "ghost": "nope/missing-model"
+      },
+      "presets": [
+        {
+          "name": "cheap",
+          "roles": {
+            "fast": "openai/gpt-5-mini",
+            "presetonly": "anthropic/claude-haiku-4-5"
+          }
+        }
+      ],
+      "activePreset": null,
+      "builtinRoleNames": [
+        "planning",
+        "coding",
+        "compact",
+        "fast",
+        "vision",
+        "research",
+        "naming"
+      ]
+    },
+    "file": {
+      "raw": "{\n  \"providers\": {\n    \"local\": {\n      \"baseUrl\": \"http://127.0.0.1:1234/v1\",\n      \"apiKey\": \"sk-local\"\n    }\n  },\n  \"roles\": {\n    \"fast\": \"anthropic/claude-haiku-4-5:low\",\n    \"planning\": \"anthropic/claude-opus-4-5\",\n    \"coding\": \"openai/gpt-5:high\",\n    \"naming\": \"openai/gpt-5-mini\",\n    \"vendorfree\": \"openrouter/vendor:free\",\n    \"upper\": \"anthropic/claude-haiku-4-5:HIGH\",\n    \"bare\": \"claude-haiku-4-5\",\n    \"ghost\": \"nope/missing-model\"\n  },\n  \"roleNames\": [\n    \"scribe\",\n    \"vendorfree\",\n    \"upper\",\n    \"bare\",\n    \"ghost\"\n  ],\n  \"removedRoles\": [\n    \"research\"\n  ],\n  \"rolePresets\": [\n    {\n      \"name\": \"cheap\",\n      \"roles\": {\n        \"fast\": \"openai/gpt-5-mini\",\n        \"presetonly\": \"anthropic/claude-haiku-4-5\"\n      }\n    }\n  ],\n  \"activePreset\": null\n}",
+      "parsed": {
+        "providers": {
+          "local": {
+            "baseUrl": "http://127.0.0.1:1234/v1",
+            "apiKey": "sk-local"
+          }
+        },
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low",
+          "planning": "anthropic/claude-opus-4-5",
+          "coding": "openai/gpt-5:high",
+          "naming": "openai/gpt-5-mini",
+          "vendorfree": "openrouter/vendor:free",
+          "upper": "anthropic/claude-haiku-4-5:HIGH",
+          "bare": "claude-haiku-4-5",
+          "ghost": "nope/missing-model"
+        },
+        "roleNames": [
+          "scribe",
+          "vendorfree",
+          "upper",
+          "bare",
+          "ghost"
+        ],
+        "removedRoles": [
+          "research"
+        ],
+        "rolePresets": [
+          {
+            "name": "cheap",
+            "roles": {
+              "fast": "openai/gpt-5-mini",
+              "presetonly": "anthropic/claude-haiku-4-5"
+            }
+          }
+        ],
+        "activePreset": null
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/standard|remove-invalid-name": {
+    "outcome": {
+      "success": false
+    },
+    "frame": null,
+    "file": {
+      "raw": "{\n  \"providers\": {\n    \"local\": { \"baseUrl\": \"http://127.0.0.1:1234/v1\", \"apiKey\": \"sk-local\" }\n  },\n  \"roles\": {\n    \"fast\": \"anthropic/claude-haiku-4-5:low\",\n    \"planning\": \"anthropic/claude-opus-4-5\",\n    \"coding\": \"openai/gpt-5:high\",\n    \"naming\": \"openai/gpt-5-mini\",\n    \"reviewer\": \"openai/gpt-5-mini:medium\",\n    \"vendorfree\": \"openrouter/vendor:free\",\n    \"upper\": \"anthropic/claude-haiku-4-5:HIGH\",\n    \"bare\": \"claude-haiku-4-5\",\n    \"ghost\": \"nope/missing-model\"\n  },\n  \"roleNames\": [\"reviewer\", \"scribe\", \"vendorfree\", \"upper\", \"bare\", \"ghost\"],\n  \"removedRoles\": [\"research\"],\n  \"rolePresets\": [\n    { \"name\": \"cheap\", \"roles\": { \"fast\": \"openai/gpt-5-mini\", \"presetonly\": \"anthropic/claude-haiku-4-5\" } }\n  ],\n  \"activePreset\": null\n}\n",
+      "parsed": {
+        "providers": {
+          "local": {
+            "baseUrl": "http://127.0.0.1:1234/v1",
+            "apiKey": "sk-local"
+          }
+        },
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low",
+          "planning": "anthropic/claude-opus-4-5",
+          "coding": "openai/gpt-5:high",
+          "naming": "openai/gpt-5-mini",
+          "reviewer": "openai/gpt-5-mini:medium",
+          "vendorfree": "openrouter/vendor:free",
+          "upper": "anthropic/claude-haiku-4-5:HIGH",
+          "bare": "claude-haiku-4-5",
+          "ghost": "nope/missing-model"
+        },
+        "roleNames": [
+          "reviewer",
+          "scribe",
+          "vendorfree",
+          "upper",
+          "bare",
+          "ghost"
+        ],
+        "removedRoles": [
+          "research"
+        ],
+        "rolePresets": [
+          {
+            "name": "cheap",
+            "roles": {
+              "fast": "openai/gpt-5-mini",
+              "presetonly": "anthropic/claude-haiku-4-5"
+            }
+          }
+        ],
+        "activePreset": null
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/standard|request-roles": {
+    "outcome": null,
+    "frame": {
+      "roles": {
+        "planning": "anthropic/claude-opus-4-5",
+        "coding": "openai/gpt-5:high",
+        "compact": "",
+        "fast": "anthropic/claude-haiku-4-5:low",
+        "vision": "",
+        "naming": "openai/gpt-5-mini",
+        "reviewer": "openai/gpt-5-mini:medium",
+        "scribe": "",
+        "vendorfree": "openrouter/vendor:free",
+        "upper": "anthropic/claude-haiku-4-5:HIGH",
+        "bare": "claude-haiku-4-5",
+        "ghost": "nope/missing-model"
+      },
+      "presets": [
+        {
+          "name": "cheap",
+          "roles": {
+            "fast": "openai/gpt-5-mini",
+            "presetonly": "anthropic/claude-haiku-4-5"
+          }
+        }
+      ],
+      "activePreset": null,
+      "builtinRoleNames": [
+        "planning",
+        "coding",
+        "compact",
+        "fast",
+        "vision",
+        "research",
+        "naming"
+      ]
+    },
+    "file": {
+      "raw": "{\n  \"providers\": {\n    \"local\": { \"baseUrl\": \"http://127.0.0.1:1234/v1\", \"apiKey\": \"sk-local\" }\n  },\n  \"roles\": {\n    \"fast\": \"anthropic/claude-haiku-4-5:low\",\n    \"planning\": \"anthropic/claude-opus-4-5\",\n    \"coding\": \"openai/gpt-5:high\",\n    \"naming\": \"openai/gpt-5-mini\",\n    \"reviewer\": \"openai/gpt-5-mini:medium\",\n    \"vendorfree\": \"openrouter/vendor:free\",\n    \"upper\": \"anthropic/claude-haiku-4-5:HIGH\",\n    \"bare\": \"claude-haiku-4-5\",\n    \"ghost\": \"nope/missing-model\"\n  },\n  \"roleNames\": [\"reviewer\", \"scribe\", \"vendorfree\", \"upper\", \"bare\", \"ghost\"],\n  \"removedRoles\": [\"research\"],\n  \"rolePresets\": [\n    { \"name\": \"cheap\", \"roles\": { \"fast\": \"openai/gpt-5-mini\", \"presetonly\": \"anthropic/claude-haiku-4-5\" } }\n  ],\n  \"activePreset\": null\n}\n",
+      "parsed": {
+        "providers": {
+          "local": {
+            "baseUrl": "http://127.0.0.1:1234/v1",
+            "apiKey": "sk-local"
+          }
+        },
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low",
+          "planning": "anthropic/claude-opus-4-5",
+          "coding": "openai/gpt-5:high",
+          "naming": "openai/gpt-5-mini",
+          "reviewer": "openai/gpt-5-mini:medium",
+          "vendorfree": "openrouter/vendor:free",
+          "upper": "anthropic/claude-haiku-4-5:HIGH",
+          "bare": "claude-haiku-4-5",
+          "ghost": "nope/missing-model"
+        },
+        "roleNames": [
+          "reviewer",
+          "scribe",
+          "vendorfree",
+          "upper",
+          "bare",
+          "ghost"
+        ],
+        "removedRoles": [
+          "research"
+        ],
+        "rolePresets": [
+          {
+            "name": "cheap",
+            "roles": {
+              "fast": "openai/gpt-5-mini",
+              "presetonly": "anthropic/claude-haiku-4-5"
+            }
+          }
+        ],
+        "activePreset": null
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/standard|set-active": {
+    "outcome": {
+      "success": true
+    },
+    "frame": {
+      "roles": {
+        "planning": "anthropic/claude-opus-4-5",
+        "coding": "openai/gpt-5:high",
+        "compact": "",
+        "fast": "openai/gpt-5",
+        "vision": "",
+        "naming": "openai/gpt-5-mini",
+        "reviewer": "openai/gpt-5-mini:medium",
+        "scribe": "",
+        "vendorfree": "openrouter/vendor:free",
+        "upper": "anthropic/claude-haiku-4-5:HIGH",
+        "bare": "claude-haiku-4-5",
+        "ghost": "nope/missing-model"
+      },
+      "presets": [
+        {
+          "name": "cheap",
+          "roles": {
+            "fast": "openai/gpt-5-mini",
+            "presetonly": "anthropic/claude-haiku-4-5"
+          }
+        }
+      ],
+      "activePreset": null,
+      "builtinRoleNames": [
+        "planning",
+        "coding",
+        "compact",
+        "fast",
+        "vision",
+        "research",
+        "naming"
+      ]
+    },
+    "file": {
+      "raw": "{\n  \"providers\": {\n    \"local\": {\n      \"baseUrl\": \"http://127.0.0.1:1234/v1\",\n      \"apiKey\": \"sk-local\"\n    }\n  },\n  \"roles\": {\n    \"fast\": \"openai/gpt-5\",\n    \"planning\": \"anthropic/claude-opus-4-5\",\n    \"coding\": \"openai/gpt-5:high\",\n    \"naming\": \"openai/gpt-5-mini\",\n    \"reviewer\": \"openai/gpt-5-mini:medium\",\n    \"vendorfree\": \"openrouter/vendor:free\",\n    \"upper\": \"anthropic/claude-haiku-4-5:HIGH\",\n    \"bare\": \"claude-haiku-4-5\",\n    \"ghost\": \"nope/missing-model\"\n  },\n  \"roleNames\": [\n    \"reviewer\",\n    \"scribe\",\n    \"vendorfree\",\n    \"upper\",\n    \"bare\",\n    \"ghost\"\n  ],\n  \"removedRoles\": [\n    \"research\"\n  ],\n  \"rolePresets\": [\n    {\n      \"name\": \"cheap\",\n      \"roles\": {\n        \"fast\": \"openai/gpt-5-mini\",\n        \"presetonly\": \"anthropic/claude-haiku-4-5\"\n      }\n    }\n  ],\n  \"activePreset\": null\n}",
+      "parsed": {
+        "providers": {
+          "local": {
+            "baseUrl": "http://127.0.0.1:1234/v1",
+            "apiKey": "sk-local"
+          }
+        },
+        "roles": {
+          "fast": "openai/gpt-5",
+          "planning": "anthropic/claude-opus-4-5",
+          "coding": "openai/gpt-5:high",
+          "naming": "openai/gpt-5-mini",
+          "reviewer": "openai/gpt-5-mini:medium",
+          "vendorfree": "openrouter/vendor:free",
+          "upper": "anthropic/claude-haiku-4-5:HIGH",
+          "bare": "claude-haiku-4-5",
+          "ghost": "nope/missing-model"
+        },
+        "roleNames": [
+          "reviewer",
+          "scribe",
+          "vendorfree",
+          "upper",
+          "bare",
+          "ghost"
+        ],
+        "removedRoles": [
+          "research"
+        ],
+        "rolePresets": [
+          {
+            "name": "cheap",
+            "roles": {
+              "fast": "openai/gpt-5-mini",
+              "presetonly": "anthropic/claude-haiku-4-5"
+            }
+          }
+        ],
+        "activePreset": null
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/standard|set-implicit-add": {
+    "outcome": {
+      "success": true
+    },
+    "frame": {
+      "roles": {
+        "planning": "anthropic/claude-opus-4-5",
+        "coding": "openai/gpt-5:high",
+        "compact": "",
+        "fast": "anthropic/claude-haiku-4-5:low",
+        "vision": "",
+        "naming": "openai/gpt-5-mini",
+        "reviewer": "openai/gpt-5-mini:medium",
+        "scribe": "",
+        "vendorfree": "openrouter/vendor:free",
+        "upper": "anthropic/claude-haiku-4-5:HIGH",
+        "bare": "claude-haiku-4-5",
+        "ghost": "nope/missing-model",
+        "newrole": "anthropic/claude-haiku-4-5:low"
+      },
+      "presets": [
+        {
+          "name": "cheap",
+          "roles": {
+            "fast": "openai/gpt-5-mini",
+            "presetonly": "anthropic/claude-haiku-4-5"
+          }
+        }
+      ],
+      "activePreset": null,
+      "builtinRoleNames": [
+        "planning",
+        "coding",
+        "compact",
+        "fast",
+        "vision",
+        "research",
+        "naming"
+      ]
+    },
+    "file": {
+      "raw": "{\n  \"providers\": {\n    \"local\": {\n      \"baseUrl\": \"http://127.0.0.1:1234/v1\",\n      \"apiKey\": \"sk-local\"\n    }\n  },\n  \"roles\": {\n    \"fast\": \"anthropic/claude-haiku-4-5:low\",\n    \"planning\": \"anthropic/claude-opus-4-5\",\n    \"coding\": \"openai/gpt-5:high\",\n    \"naming\": \"openai/gpt-5-mini\",\n    \"reviewer\": \"openai/gpt-5-mini:medium\",\n    \"vendorfree\": \"openrouter/vendor:free\",\n    \"upper\": \"anthropic/claude-haiku-4-5:HIGH\",\n    \"bare\": \"claude-haiku-4-5\",\n    \"ghost\": \"nope/missing-model\",\n    \"newrole\": \"anthropic/claude-haiku-4-5:low\"\n  },\n  \"roleNames\": [\n    \"reviewer\",\n    \"scribe\",\n    \"vendorfree\",\n    \"upper\",\n    \"bare\",\n    \"ghost\"\n  ],\n  \"removedRoles\": [\n    \"research\"\n  ],\n  \"rolePresets\": [\n    {\n      \"name\": \"cheap\",\n      \"roles\": {\n        \"fast\": \"openai/gpt-5-mini\",\n        \"presetonly\": \"anthropic/claude-haiku-4-5\"\n      }\n    }\n  ],\n  \"activePreset\": null\n}",
+      "parsed": {
+        "providers": {
+          "local": {
+            "baseUrl": "http://127.0.0.1:1234/v1",
+            "apiKey": "sk-local"
+          }
+        },
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low",
+          "planning": "anthropic/claude-opus-4-5",
+          "coding": "openai/gpt-5:high",
+          "naming": "openai/gpt-5-mini",
+          "reviewer": "openai/gpt-5-mini:medium",
+          "vendorfree": "openrouter/vendor:free",
+          "upper": "anthropic/claude-haiku-4-5:HIGH",
+          "bare": "claude-haiku-4-5",
+          "ghost": "nope/missing-model",
+          "newrole": "anthropic/claude-haiku-4-5:low"
+        },
+        "roleNames": [
+          "reviewer",
+          "scribe",
+          "vendorfree",
+          "upper",
+          "bare",
+          "ghost"
+        ],
+        "removedRoles": [
+          "research"
+        ],
+        "rolePresets": [
+          {
+            "name": "cheap",
+            "roles": {
+              "fast": "openai/gpt-5-mini",
+              "presetonly": "anthropic/claude-haiku-4-5"
+            }
+          }
+        ],
+        "activePreset": null
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/standard|set-invalid-name": {
+    "outcome": {
+      "success": false
+    },
+    "frame": null,
+    "file": {
+      "raw": "{\n  \"providers\": {\n    \"local\": { \"baseUrl\": \"http://127.0.0.1:1234/v1\", \"apiKey\": \"sk-local\" }\n  },\n  \"roles\": {\n    \"fast\": \"anthropic/claude-haiku-4-5:low\",\n    \"planning\": \"anthropic/claude-opus-4-5\",\n    \"coding\": \"openai/gpt-5:high\",\n    \"naming\": \"openai/gpt-5-mini\",\n    \"reviewer\": \"openai/gpt-5-mini:medium\",\n    \"vendorfree\": \"openrouter/vendor:free\",\n    \"upper\": \"anthropic/claude-haiku-4-5:HIGH\",\n    \"bare\": \"claude-haiku-4-5\",\n    \"ghost\": \"nope/missing-model\"\n  },\n  \"roleNames\": [\"reviewer\", \"scribe\", \"vendorfree\", \"upper\", \"bare\", \"ghost\"],\n  \"removedRoles\": [\"research\"],\n  \"rolePresets\": [\n    { \"name\": \"cheap\", \"roles\": { \"fast\": \"openai/gpt-5-mini\", \"presetonly\": \"anthropic/claude-haiku-4-5\" } }\n  ],\n  \"activePreset\": null\n}\n",
+      "parsed": {
+        "providers": {
+          "local": {
+            "baseUrl": "http://127.0.0.1:1234/v1",
+            "apiKey": "sk-local"
+          }
+        },
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low",
+          "planning": "anthropic/claude-opus-4-5",
+          "coding": "openai/gpt-5:high",
+          "naming": "openai/gpt-5-mini",
+          "reviewer": "openai/gpt-5-mini:medium",
+          "vendorfree": "openrouter/vendor:free",
+          "upper": "anthropic/claude-haiku-4-5:HIGH",
+          "bare": "claude-haiku-4-5",
+          "ghost": "nope/missing-model"
+        },
+        "roleNames": [
+          "reviewer",
+          "scribe",
+          "vendorfree",
+          "upper",
+          "bare",
+          "ghost"
+        ],
+        "removedRoles": [
+          "research"
+        ],
+        "rolePresets": [
+          {
+            "name": "cheap",
+            "roles": {
+              "fast": "openai/gpt-5-mini",
+              "presetonly": "anthropic/claude-haiku-4-5"
+            }
+          }
+        ],
+        "activePreset": null
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/standard|set-preset": {
+    "outcome": {
+      "success": true
+    },
+    "frame": {
+      "roles": {
+        "planning": "anthropic/claude-opus-4-5",
+        "coding": "openai/gpt-5:high",
+        "compact": "",
+        "fast": "anthropic/claude-haiku-4-5:low",
+        "vision": "",
+        "naming": "openai/gpt-5-mini",
+        "reviewer": "openai/gpt-5-mini:medium",
+        "scribe": "",
+        "vendorfree": "openrouter/vendor:free",
+        "upper": "anthropic/claude-haiku-4-5:HIGH",
+        "bare": "claude-haiku-4-5",
+        "ghost": "nope/missing-model"
+      },
+      "presets": [
+        {
+          "name": "cheap",
+          "roles": {
+            "fast": "openai/gpt-5:high",
+            "presetonly": "anthropic/claude-haiku-4-5"
+          }
+        }
+      ],
+      "activePreset": null,
+      "builtinRoleNames": [
+        "planning",
+        "coding",
+        "compact",
+        "fast",
+        "vision",
+        "research",
+        "naming"
+      ]
+    },
+    "file": {
+      "raw": "{\n  \"providers\": {\n    \"local\": {\n      \"baseUrl\": \"http://127.0.0.1:1234/v1\",\n      \"apiKey\": \"sk-local\"\n    }\n  },\n  \"roles\": {\n    \"fast\": \"anthropic/claude-haiku-4-5:low\",\n    \"planning\": \"anthropic/claude-opus-4-5\",\n    \"coding\": \"openai/gpt-5:high\",\n    \"naming\": \"openai/gpt-5-mini\",\n    \"reviewer\": \"openai/gpt-5-mini:medium\",\n    \"vendorfree\": \"openrouter/vendor:free\",\n    \"upper\": \"anthropic/claude-haiku-4-5:HIGH\",\n    \"bare\": \"claude-haiku-4-5\",\n    \"ghost\": \"nope/missing-model\"\n  },\n  \"roleNames\": [\n    \"reviewer\",\n    \"scribe\",\n    \"vendorfree\",\n    \"upper\",\n    \"bare\",\n    \"ghost\"\n  ],\n  \"removedRoles\": [\n    \"research\"\n  ],\n  \"rolePresets\": [\n    {\n      \"name\": \"cheap\",\n      \"roles\": {\n        \"fast\": \"openai/gpt-5:high\",\n        \"presetonly\": \"anthropic/claude-haiku-4-5\"\n      }\n    }\n  ],\n  \"activePreset\": null\n}",
+      "parsed": {
+        "providers": {
+          "local": {
+            "baseUrl": "http://127.0.0.1:1234/v1",
+            "apiKey": "sk-local"
+          }
+        },
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low",
+          "planning": "anthropic/claude-opus-4-5",
+          "coding": "openai/gpt-5:high",
+          "naming": "openai/gpt-5-mini",
+          "reviewer": "openai/gpt-5-mini:medium",
+          "vendorfree": "openrouter/vendor:free",
+          "upper": "anthropic/claude-haiku-4-5:HIGH",
+          "bare": "claude-haiku-4-5",
+          "ghost": "nope/missing-model"
+        },
+        "roleNames": [
+          "reviewer",
+          "scribe",
+          "vendorfree",
+          "upper",
+          "bare",
+          "ghost"
+        ],
+        "removedRoles": [
+          "research"
+        ],
+        "rolePresets": [
+          {
+            "name": "cheap",
+            "roles": {
+              "fast": "openai/gpt-5:high",
+              "presetonly": "anthropic/claude-haiku-4-5"
+            }
+          }
+        ],
+        "activePreset": null
+      },
+      "mode": "644"
+    }
+  },
+  "role-write/standard|set-unknown-preset": {
+    "outcome": {
+      "success": false
+    },
+    "frame": null,
+    "file": {
+      "raw": "{\n  \"providers\": {\n    \"local\": { \"baseUrl\": \"http://127.0.0.1:1234/v1\", \"apiKey\": \"sk-local\" }\n  },\n  \"roles\": {\n    \"fast\": \"anthropic/claude-haiku-4-5:low\",\n    \"planning\": \"anthropic/claude-opus-4-5\",\n    \"coding\": \"openai/gpt-5:high\",\n    \"naming\": \"openai/gpt-5-mini\",\n    \"reviewer\": \"openai/gpt-5-mini:medium\",\n    \"vendorfree\": \"openrouter/vendor:free\",\n    \"upper\": \"anthropic/claude-haiku-4-5:HIGH\",\n    \"bare\": \"claude-haiku-4-5\",\n    \"ghost\": \"nope/missing-model\"\n  },\n  \"roleNames\": [\"reviewer\", \"scribe\", \"vendorfree\", \"upper\", \"bare\", \"ghost\"],\n  \"removedRoles\": [\"research\"],\n  \"rolePresets\": [\n    { \"name\": \"cheap\", \"roles\": { \"fast\": \"openai/gpt-5-mini\", \"presetonly\": \"anthropic/claude-haiku-4-5\" } }\n  ],\n  \"activePreset\": null\n}\n",
+      "parsed": {
+        "providers": {
+          "local": {
+            "baseUrl": "http://127.0.0.1:1234/v1",
+            "apiKey": "sk-local"
+          }
+        },
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low",
+          "planning": "anthropic/claude-opus-4-5",
+          "coding": "openai/gpt-5:high",
+          "naming": "openai/gpt-5-mini",
+          "reviewer": "openai/gpt-5-mini:medium",
+          "vendorfree": "openrouter/vendor:free",
+          "upper": "anthropic/claude-haiku-4-5:HIGH",
+          "bare": "claude-haiku-4-5",
+          "ghost": "nope/missing-model"
+        },
+        "roleNames": [
+          "reviewer",
+          "scribe",
+          "vendorfree",
+          "upper",
+          "bare",
+          "ghost"
+        ],
+        "removedRoles": [
+          "research"
+        ],
+        "rolePresets": [
+          {
+            "name": "cheap",
+            "roles": {
+              "fast": "openai/gpt-5-mini",
+              "presetonly": "anthropic/claude-haiku-4-5"
+            }
+          }
+        ],
+        "activePreset": null
+      },
+      "mode": "644"
+    }
+  }
+}

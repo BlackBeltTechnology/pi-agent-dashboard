@@ -1,0 +1,95 @@
+{
+  "$comment": "Alias parity corpus (change: extract-roles-from-core, design Testing strategy 1). Role configs x refs. GUARDED: scripts/check-golden-immutability.mjs fails on any edit. providersJson is the raw ~/.pi/agent/providers.json text (null = file absent).",
+  "registry": [
+    { "provider": "anthropic", "id": "claude-haiku-4-5", "reasoning": true },
+    { "provider": "anthropic", "id": "claude-opus-4-5", "reasoning": true },
+    { "provider": "openai", "id": "gpt-5", "reasoning": true },
+    { "provider": "openai", "id": "gpt-5-mini", "reasoning": true },
+    { "provider": "openrouter", "id": "vendor:free", "reasoning": false }
+  ],
+  "configs": {
+    "standard": {
+      "description": "assigned defaults (with and without :level), custom roles (assigned + unassigned), preset-only role, non-canonical suffixes, bare id, provider/id with no registry entry, unrelated credential keys",
+      "providersJson": "{\n  \"providers\": {\n    \"local\": { \"baseUrl\": \"http://127.0.0.1:1234/v1\", \"apiKey\": \"sk-local\" }\n  },\n  \"roles\": {\n    \"fast\": \"anthropic/claude-haiku-4-5:low\",\n    \"planning\": \"anthropic/claude-opus-4-5\",\n    \"coding\": \"openai/gpt-5:high\",\n    \"naming\": \"openai/gpt-5-mini\",\n    \"reviewer\": \"openai/gpt-5-mini:medium\",\n    \"vendorfree\": \"openrouter/vendor:free\",\n    \"upper\": \"anthropic/claude-haiku-4-5:HIGH\",\n    \"bare\": \"claude-haiku-4-5\",\n    \"ghost\": \"nope/missing-model\"\n  },\n  \"roleNames\": [\"reviewer\", \"scribe\", \"vendorfree\", \"upper\", \"bare\", \"ghost\"],\n  \"removedRoles\": [\"research\"],\n  \"rolePresets\": [\n    { \"name\": \"cheap\", \"roles\": { \"fast\": \"openai/gpt-5-mini\", \"presetonly\": \"anthropic/claude-haiku-4-5\" } }\n  ],\n  \"activePreset\": null\n}\n"
+    },
+    "fast-only": {
+      "description": "only @fast assigned (naming falls back to fast)",
+      "providersJson": "{\n  \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5:low\" }\n}\n"
+    },
+    "naming-only": {
+      "description": "only @naming assigned",
+      "providersJson": "{\n  \"roles\": { \"naming\": \"openai/gpt-5-mini\" }\n}\n"
+    },
+    "naming-bare": {
+      "description": "@naming assigned a bare id, @fast assigned",
+      "providersJson": "{\n  \"roles\": { \"naming\": \"claude-haiku-4-5\", \"fast\": \"anthropic/claude-haiku-4-5\" }\n}\n"
+    },
+    "naming-ghost": {
+      "description": "@naming assigned a provider/id with no registry entry",
+      "providersJson": "{\n  \"roles\": { \"naming\": \"nope/missing-model\", \"fast\": \"anthropic/claude-haiku-4-5\" }\n}\n"
+    },
+    "empty-roles": {
+      "description": "file present, no roles slice",
+      "providersJson": "{\n  \"providers\": {}\n}\n"
+    },
+    "absent": {
+      "description": "providers.json missing",
+      "providersJson": null
+    },
+    "malformed": {
+      "description": "providers.json is not valid JSON",
+      "providersJson": "{ \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5\" "
+    }
+  },
+  "refs": [
+    "@fast",
+    "@planning",
+    "@coding",
+    "@naming",
+    "@vision",
+    "@research",
+    "@reviewer",
+    "@scribe",
+    "@presetonly",
+    "@unknownrole",
+    "@vendorfree",
+    "@upper",
+    "@bare",
+    "@ghost",
+    "@fast:high",
+    "@coding:low",
+    "@planning:minimal",
+    "@fast:HIGH",
+    "@fast:bogus",
+    "@",
+    "@bad name",
+    "anthropic/claude-haiku-4-5",
+    "anthropic/claude-haiku-4-5:medium",
+    "anthropic/claude-haiku-4-5:HIGH",
+    "openrouter/vendor:free",
+    "claude-haiku-4-5",
+    "claude-haiku-4-5:low",
+    "nope/missing-model"
+  ],
+  "defaults": {
+    "$comment": "Alias-default matrix (design Testing strategy 4): Settings defaultModel values x defaultThinkingLevel, over these configs.",
+    "configs": ["standard", "fast-only", "absent"],
+    "models": [
+      "@planning",
+      "@fast",
+      "@fast:high",
+      "@vision",
+      "@reviewer",
+      "@bare",
+      "@unknownrole",
+      "claude-haiku-4-5",
+      "anthropic/claude-opus-4-5",
+      ""
+    ],
+    "thinkingLevels": ["", "medium"]
+  },
+  "naming": {
+    "$comment": "Auto-naming assignment combinations (task 1.7).",
+    "configs": ["standard", "fast-only", "naming-only", "naming-bare", "naming-ghost", "empty-roles", "absent", "malformed"]
+  }
+}

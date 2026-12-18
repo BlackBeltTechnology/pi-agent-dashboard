@@ -1,0 +1,127 @@
+{
+  "home-frame/first-party|empty-roles": {
+    "navigate": [],
+    "prefill": null,
+    "replies": [],
+    "notice": null,
+    "extraFetches": 0,
+    "warnings": [
+      "[home-bridge] rejected message from /home/u/welcome: bad-schema applyRolePreset"
+    ]
+  },
+  "home-frame/first-party|no-payload": {
+    "navigate": [],
+    "prefill": null,
+    "replies": [],
+    "notice": null,
+    "extraFetches": 0,
+    "warnings": [
+      "[home-bridge] rejected message from /home/u/welcome: bad-schema applyRolePreset"
+    ]
+  },
+  "home-frame/first-party|non-string-value": {
+    "navigate": [],
+    "prefill": null,
+    "replies": [],
+    "notice": null,
+    "extraFetches": 0,
+    "warnings": [
+      "[home-bridge] rejected message from /home/u/welcome: bad-schema applyRolePreset"
+    ]
+  },
+  "home-frame/first-party|role-ref-value": {
+    "navigate": [],
+    "prefill": null,
+    "replies": [],
+    "notice": null,
+    "extraFetches": 0,
+    "warnings": [
+      "[home-bridge] rejected message from /home/u/welcome: bad-schema applyRolePreset"
+    ]
+  },
+  "home-frame/first-party|roles-not-object": {
+    "navigate": [],
+    "prefill": null,
+    "replies": [],
+    "notice": null,
+    "extraFetches": 0,
+    "warnings": [
+      "[home-bridge] rejected message from /home/u/welcome: bad-schema applyRolePreset"
+    ]
+  },
+  "home-frame/first-party|two-roles": {
+    "navigate": [
+      [
+        "/settings/default-model"
+      ]
+    ],
+    "prefill": {
+      "coding": "anthropic/claude-sonnet-4:high",
+      "fast": "openai/gpt-5-mini"
+    },
+    "replies": [],
+    "notice": null,
+    "extraFetches": 0,
+    "warnings": []
+  },
+  "home-frame/other|empty-roles": {
+    "navigate": [],
+    "prefill": null,
+    "replies": [],
+    "notice": null,
+    "extraFetches": 0,
+    "warnings": [
+      "[home-bridge] rejected message from /home/u/welcome: bad-schema applyRolePreset"
+    ]
+  },
+  "home-frame/other|no-payload": {
+    "navigate": [],
+    "prefill": null,
+    "replies": [],
+    "notice": null,
+    "extraFetches": 0,
+    "warnings": [
+      "[home-bridge] rejected message from /home/u/welcome: bad-schema applyRolePreset"
+    ]
+  },
+  "home-frame/other|non-string-value": {
+    "navigate": [],
+    "prefill": null,
+    "replies": [],
+    "notice": null,
+    "extraFetches": 0,
+    "warnings": [
+      "[home-bridge] rejected message from /home/u/welcome: bad-schema applyRolePreset"
+    ]
+  },
+  "home-frame/other|role-ref-value": {
+    "navigate": [],
+    "prefill": null,
+    "replies": [],
+    "notice": null,
+    "extraFetches": 0,
+    "warnings": [
+      "[home-bridge] rejected message from /home/u/welcome: bad-schema applyRolePreset"
+    ]
+  },
+  "home-frame/other|roles-not-object": {
+    "navigate": [],
+    "prefill": null,
+    "replies": [],
+    "notice": null,
+    "extraFetches": 0,
+    "warnings": [
+      "[home-bridge] rejected message from /home/u/welcome: bad-schema applyRolePreset"
+    ]
+  },
+  "home-frame/other|two-roles": {
+    "navigate": [],
+    "prefill": null,
+    "replies": [],
+    "notice": null,
+    "extraFetches": 0,
+    "warnings": [
+      "[home-bridge] rejected message from /home/u/welcome: verb-not-allowed applyRolePreset"
+    ]
+  }
+}

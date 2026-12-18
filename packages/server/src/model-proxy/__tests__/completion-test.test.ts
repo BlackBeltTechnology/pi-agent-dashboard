@@ -11,7 +11,10 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { ProviderAuthStatus, ProviderTestResponse } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
+import { parseRoleConfig } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { loadAliasFixture } from "../../../../dashboard-plugin-runtime/src/test-support/alias-fixture.js";
+import { assertGolden } from "../../../../dashboard-plugin-runtime/src/test-support/assert-golden.js";
 import { vetProbeTarget } from "../../package/provider-probe.js";
 import * as ct from "../completion-test.js";
 import { InternalRegistry } from "../internal-registry.js";
@@ -1156,4 +1159,25 @@ describe("runtime readiness", () => {
     expect(streamFn.mock.calls[0][0].provider).toBe("anthropic");
     expect(ct.getCompletion("auth", "anthropic")).toMatchObject({ ok: true, outcome: "ok" });
   });
+});
+
+// Task 1.6 (change: extract-roles-from-core): completion-test model selection
+// golden per parity-corpus config — the role pick (`@ghost` → `nope/missing-model`
+// in `standard`) versus the lowest-cost fallback. Roles parse as `readRolesFromDisk`.
+describe("completion-test model selection goldens", () => {
+  const fixture = loadAliasFixture();
+  for (const [config, raw] of Object.entries(fixture.configs)) {
+    it(`entry-completion/${config}`, async () => {
+      try {
+        state.roles = parseRoleConfig(JSON.parse(raw ?? "")).roles;
+      } catch {
+        state.roles = {};
+      }
+      addCustom("nope", "https://nope.example/v1", ["zz-cheap", "missing-model"], {}, {});
+      state.discovered[0].cost = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+      state.discovered[1].cost = { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 };
+      await rebuild();
+      assertGolden(`entry-completion/${config}`, await ct.listTestModels("custom", "nope"));
+    });
+  }
 });

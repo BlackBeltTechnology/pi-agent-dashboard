@@ -4,6 +4,7 @@ Files in this directory. One row per source file. See change: fold-oversized-age
 
 | File | Purpose |
 |------|---------|
+| `__tests__/role-surfaces.golden.test.tsx` | Task 1.11 core-client RTL goldens over the alias-default matrix: Default model row + role-ref trigger + dangling notice, Sessions Default model row, pi drift banner (`resolvedMirrorDefaults`), Home status roles; C14 hosts 1-2 (trigger, picker Roles tab row). `/api/roles` reply = recorded `roles-read` body. Surface `role-ui`. See change: extract-roles-from-core. |
 | `AccessProvisioningSection.tsx` | Settings ▸ Access: pending provisioning requests (S4/S5). → see `AccessProvisioningSection.tsx.AGENTS.md` |
 | `AccessPromptsSection.tsx` | Settings ▸ Access prompt surfaces (banners, prompting toggle, YOLO card, provisioning requests, pending… → see `AccessPromptsSection.tsx.AGENTS.md` |
 | `AccessSection.tsx` | Settings ▸ Access read-and-revoke view over the eight grant stores; labels `via` provision / agent-prompt /… → see `AccessSection.tsx.AGENTS.md` |

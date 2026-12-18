@@ -1,0 +1,1680 @@
+{
+  "entry-system-one/absent|@": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/absent|@bad name": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/absent|@bare": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/absent|@coding": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/absent|@coding:low": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/absent|@fast": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/absent|@fast:HIGH": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/absent|@fast:bogus": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/absent|@fast:high": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/absent|@ghost": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/absent|@naming": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/absent|@planning": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/absent|@planning:minimal": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/absent|@presetonly": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/absent|@research": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/absent|@reviewer": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/absent|@scribe": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/absent|@unknownrole": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/absent|@upper": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/absent|@vendorfree": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/absent|@vision": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/absent|anthropic/claude-haiku-4-5": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/absent|anthropic/claude-haiku-4-5:HIGH": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/absent|anthropic/claude-haiku-4-5:medium": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/absent|claude-haiku-4-5": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/absent|claude-haiku-4-5:low": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/absent|nope/missing-model": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/absent|openrouter/vendor:free": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/empty-roles|@": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/empty-roles|@bad name": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/empty-roles|@bare": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/empty-roles|@coding": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/empty-roles|@coding:low": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/empty-roles|@fast": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/empty-roles|@fast:HIGH": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/empty-roles|@fast:bogus": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/empty-roles|@fast:high": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/empty-roles|@ghost": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/empty-roles|@naming": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/empty-roles|@planning": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/empty-roles|@planning:minimal": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/empty-roles|@presetonly": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/empty-roles|@research": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/empty-roles|@reviewer": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/empty-roles|@scribe": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/empty-roles|@unknownrole": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/empty-roles|@upper": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/empty-roles|@vendorfree": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/empty-roles|@vision": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/empty-roles|anthropic/claude-haiku-4-5": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/empty-roles|anthropic/claude-haiku-4-5:HIGH": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/empty-roles|anthropic/claude-haiku-4-5:medium": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/empty-roles|claude-haiku-4-5": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/empty-roles|claude-haiku-4-5:low": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/empty-roles|nope/missing-model": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/empty-roles|openrouter/vendor:free": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/fast-only|@": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/fast-only|@bad name": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/fast-only|@bare": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/fast-only|@coding": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/fast-only|@coding:low": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/fast-only|@fast": {
+    "local": false,
+    "call": {
+      "answers": {
+        "n": {
+          "noul": 0.5
+        }
+      },
+      "model": "anthropic/claude-haiku-4-5"
+    },
+    "streamed": [
+      {
+        "provider": "anthropic",
+        "id": "claude-haiku-4-5",
+        "reasoning": true
+      }
+    ]
+  },
+  "entry-system-one/fast-only|@fast:HIGH": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/fast-only|@fast:bogus": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/fast-only|@fast:high": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/fast-only|@ghost": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/fast-only|@naming": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/fast-only|@planning": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/fast-only|@planning:minimal": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/fast-only|@presetonly": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/fast-only|@research": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/fast-only|@reviewer": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/fast-only|@scribe": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/fast-only|@unknownrole": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/fast-only|@upper": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/fast-only|@vendorfree": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/fast-only|@vision": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/fast-only|anthropic/claude-haiku-4-5": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/fast-only|anthropic/claude-haiku-4-5:HIGH": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/fast-only|anthropic/claude-haiku-4-5:medium": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/fast-only|claude-haiku-4-5": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/fast-only|claude-haiku-4-5:low": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/fast-only|nope/missing-model": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/fast-only|openrouter/vendor:free": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/malformed|@": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/malformed|@bad name": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/malformed|@bare": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/malformed|@coding": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/malformed|@coding:low": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/malformed|@fast": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/malformed|@fast:HIGH": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/malformed|@fast:bogus": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/malformed|@fast:high": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/malformed|@ghost": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/malformed|@naming": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/malformed|@planning": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/malformed|@planning:minimal": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/malformed|@presetonly": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/malformed|@research": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/malformed|@reviewer": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/malformed|@scribe": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/malformed|@unknownrole": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/malformed|@upper": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/malformed|@vendorfree": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/malformed|@vision": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/malformed|anthropic/claude-haiku-4-5": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/malformed|anthropic/claude-haiku-4-5:HIGH": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/malformed|anthropic/claude-haiku-4-5:medium": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/malformed|claude-haiku-4-5": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/malformed|claude-haiku-4-5:low": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/malformed|nope/missing-model": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/malformed|openrouter/vendor:free": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-bare|@": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-bare|@bad name": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-bare|@bare": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-bare|@coding": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-bare|@coding:low": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-bare|@fast": {
+    "local": false,
+    "call": {
+      "answers": {
+        "n": {
+          "noul": 0.5
+        }
+      },
+      "model": "anthropic/claude-haiku-4-5"
+    },
+    "streamed": [
+      {
+        "provider": "anthropic",
+        "id": "claude-haiku-4-5",
+        "reasoning": true
+      }
+    ]
+  },
+  "entry-system-one/naming-bare|@fast:HIGH": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-bare|@fast:bogus": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-bare|@fast:high": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-bare|@ghost": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-bare|@naming": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-bare|@planning": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-bare|@planning:minimal": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-bare|@presetonly": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-bare|@research": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-bare|@reviewer": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-bare|@scribe": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-bare|@unknownrole": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-bare|@upper": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-bare|@vendorfree": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-bare|@vision": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-bare|anthropic/claude-haiku-4-5": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-bare|anthropic/claude-haiku-4-5:HIGH": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-bare|anthropic/claude-haiku-4-5:medium": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-bare|claude-haiku-4-5": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-bare|claude-haiku-4-5:low": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-bare|nope/missing-model": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-bare|openrouter/vendor:free": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-ghost|@": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-ghost|@bad name": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-ghost|@bare": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-ghost|@coding": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-ghost|@coding:low": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-ghost|@fast": {
+    "local": false,
+    "call": {
+      "answers": {
+        "n": {
+          "noul": 0.5
+        }
+      },
+      "model": "anthropic/claude-haiku-4-5"
+    },
+    "streamed": [
+      {
+        "provider": "anthropic",
+        "id": "claude-haiku-4-5",
+        "reasoning": true
+      }
+    ]
+  },
+  "entry-system-one/naming-ghost|@fast:HIGH": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-ghost|@fast:bogus": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-ghost|@fast:high": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-ghost|@ghost": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-ghost|@naming": {
+    "local": false,
+    "call": {
+      "error": "model-unavailable"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-ghost|@planning": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-ghost|@planning:minimal": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-ghost|@presetonly": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-ghost|@research": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-ghost|@reviewer": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-ghost|@scribe": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-ghost|@unknownrole": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-ghost|@upper": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-ghost|@vendorfree": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-ghost|@vision": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-ghost|anthropic/claude-haiku-4-5": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-ghost|anthropic/claude-haiku-4-5:HIGH": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-ghost|anthropic/claude-haiku-4-5:medium": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-ghost|claude-haiku-4-5": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-ghost|claude-haiku-4-5:low": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-ghost|nope/missing-model": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-ghost|openrouter/vendor:free": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-only|@": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-only|@bad name": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-only|@bare": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-only|@coding": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-only|@coding:low": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-only|@fast": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-only|@fast:HIGH": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-only|@fast:bogus": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-only|@fast:high": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-only|@ghost": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-only|@naming": {
+    "local": false,
+    "call": {
+      "answers": {
+        "n": {
+          "noul": 0.5
+        }
+      },
+      "model": "openai/gpt-5-mini"
+    },
+    "streamed": [
+      {
+        "provider": "openai",
+        "id": "gpt-5-mini",
+        "reasoning": true
+      }
+    ]
+  },
+  "entry-system-one/naming-only|@planning": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-only|@planning:minimal": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-only|@presetonly": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-only|@research": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-only|@reviewer": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-only|@scribe": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-only|@unknownrole": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-only|@upper": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-only|@vendorfree": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-only|@vision": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-only|anthropic/claude-haiku-4-5": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-only|anthropic/claude-haiku-4-5:HIGH": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-only|anthropic/claude-haiku-4-5:medium": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-only|claude-haiku-4-5": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-only|claude-haiku-4-5:low": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-only|nope/missing-model": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/naming-only|openrouter/vendor:free": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/standard|@": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/standard|@bad name": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/standard|@bare": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/standard|@coding": {
+    "local": false,
+    "call": {
+      "answers": {
+        "n": {
+          "noul": 0.5
+        }
+      },
+      "model": "openai/gpt-5"
+    },
+    "streamed": [
+      {
+        "provider": "openai",
+        "id": "gpt-5",
+        "reasoning": true
+      }
+    ]
+  },
+  "entry-system-one/standard|@coding:low": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/standard|@fast": {
+    "local": false,
+    "call": {
+      "answers": {
+        "n": {
+          "noul": 0.5
+        }
+      },
+      "model": "anthropic/claude-haiku-4-5"
+    },
+    "streamed": [
+      {
+        "provider": "anthropic",
+        "id": "claude-haiku-4-5",
+        "reasoning": true
+      }
+    ]
+  },
+  "entry-system-one/standard|@fast:HIGH": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/standard|@fast:bogus": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/standard|@fast:high": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/standard|@ghost": {
+    "local": false,
+    "call": {
+      "error": "model-unavailable"
+    },
+    "streamed": []
+  },
+  "entry-system-one/standard|@naming": {
+    "local": false,
+    "call": {
+      "answers": {
+        "n": {
+          "noul": 0.5
+        }
+      },
+      "model": "openai/gpt-5-mini"
+    },
+    "streamed": [
+      {
+        "provider": "openai",
+        "id": "gpt-5-mini",
+        "reasoning": true
+      }
+    ]
+  },
+  "entry-system-one/standard|@planning": {
+    "local": false,
+    "call": {
+      "answers": {
+        "n": {
+          "noul": 0.5
+        }
+      },
+      "model": "anthropic/claude-opus-4-5"
+    },
+    "streamed": [
+      {
+        "provider": "anthropic",
+        "id": "claude-opus-4-5",
+        "reasoning": true
+      }
+    ]
+  },
+  "entry-system-one/standard|@planning:minimal": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/standard|@presetonly": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/standard|@research": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/standard|@reviewer": {
+    "local": false,
+    "call": {
+      "answers": {
+        "n": {
+          "noul": 0.5
+        }
+      },
+      "model": "openai/gpt-5-mini"
+    },
+    "streamed": [
+      {
+        "provider": "openai",
+        "id": "gpt-5-mini",
+        "reasoning": true
+      }
+    ]
+  },
+  "entry-system-one/standard|@scribe": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/standard|@unknownrole": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/standard|@upper": {
+    "local": false,
+    "call": {
+      "answers": {
+        "n": {
+          "noul": 0.5
+        }
+      },
+      "model": "anthropic/claude-haiku-4-5"
+    },
+    "streamed": [
+      {
+        "provider": "anthropic",
+        "id": "claude-haiku-4-5",
+        "reasoning": true
+      }
+    ]
+  },
+  "entry-system-one/standard|@vendorfree": {
+    "local": false,
+    "call": {
+      "error": "model-unavailable"
+    },
+    "streamed": []
+  },
+  "entry-system-one/standard|@vision": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/standard|anthropic/claude-haiku-4-5": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/standard|anthropic/claude-haiku-4-5:HIGH": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/standard|anthropic/claude-haiku-4-5:medium": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/standard|claude-haiku-4-5": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/standard|claude-haiku-4-5:low": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/standard|nope/missing-model": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  },
+  "entry-system-one/standard|openrouter/vendor:free": {
+    "local": false,
+    "call": {
+      "error": "role-unassigned"
+    },
+    "streamed": []
+  }
+}

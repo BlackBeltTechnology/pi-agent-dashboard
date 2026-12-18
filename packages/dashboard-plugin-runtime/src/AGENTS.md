@@ -12,6 +12,7 @@ Files in this directory. One row per source file.
 | `__tests__/manifest-validator-folder-settings-page.test.ts` | `folder-settings-page` claim validation: label, one-per-plugin, icon/description/badge (#E29). See change: redesign-kb-folder-page-and-stale-resolver. |
 | `__tests__/manifest-replay-entry-types.test.ts` | Manifest `replayEntryTypes`: declared/hidden sets, lenient malformed values, core-reserved `dashboard.*` rejected (#E32). See change: update-flows-plugin, add-btw-side-thread. |
 | `__tests__/manifest-validator-emits.test.ts` | Manifest `emits` validation rows SE22/SE23/SE43. See change: harden-git-terminal-plugin-boundaries (D16). |
+| `__tests__/RoleRef.c14-parity.test.tsx` | test-plan #C14 (task 1.15), verify-only: shared `RoleRef` for `@fast` → C14 properties + `assertGolden` vs the 3 host goldens (trigger, Roles tab row, Used-by row). Swappable `renderHost` driver. See change: extract-roles-from-core. |
 | `__tests__/settings-draft-save-label.test.ts` | `saveLabel` on the single dirty source; `addon/<id>` page filing (#E32). See change: redesign-kb-folder-page-and-stale-resolver. |
 | `__tests__/settings-overflow-menu.test.tsx` | Overflow menu keyboard, `SettingsGroup` header modes, help tip, item icon. See change: redesign-kb-folder-page-and-stale-resolver. |
 | `__tests__/shell-toast-and-folder-page-slot.test.tsx` | `useShellToast` no-op/host; `folder-settings-page` slot consumers. See change: redesign-kb-folder-page-and-stale-resolver. |

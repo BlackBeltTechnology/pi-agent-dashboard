@@ -1,0 +1,1562 @@
+{
+  "pi-default/absent|@bare|medium|after-save": {
+    "restart": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true,
+        "skipped": "unresolved-role"
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "logs": [],
+    "defaultModelRef": "@bare"
+  },
+  "pi-default/absent|@bare|medium|save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true,
+      "skipped": "unresolved-role"
+    },
+    "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n"
+  },
+  "pi-default/absent|@bare||after-save": {
+    "restart": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true,
+        "skipped": "unresolved-role"
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "logs": [],
+    "defaultModelRef": "@bare"
+  },
+  "pi-default/absent|@bare||save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true,
+      "skipped": "unresolved-role"
+    },
+    "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n"
+  },
+  "pi-default/absent|@fast:high|medium|after-save": {
+    "restart": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true,
+        "skipped": "unresolved-role"
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"openai\",\n  \"defaultModel\": \"gpt-5-mini\",\n  \"defaultThinkingLevel\": \"medium\"\n}\n",
+    "logs": [
+      "[pi-settings] role default @fast:high re-mirrored → openai/gpt-5-mini:medium"
+    ],
+    "defaultModelRef": "@fast:high"
+  },
+  "pi-default/absent|@fast:high|medium|save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true,
+      "skipped": "unresolved-role"
+    },
+    "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n"
+  },
+  "pi-default/absent|@fast:high||after-save": {
+    "restart": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true,
+        "skipped": "unresolved-role"
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"openai\",\n  \"defaultModel\": \"gpt-5-mini\",\n  \"defaultThinkingLevel\": \"high\"\n}\n",
+    "logs": [
+      "[pi-settings] role default @fast:high re-mirrored → openai/gpt-5-mini:high"
+    ],
+    "defaultModelRef": "@fast:high"
+  },
+  "pi-default/absent|@fast:high||save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true,
+      "skipped": "unresolved-role"
+    },
+    "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n"
+  },
+  "pi-default/absent|@fast|medium|after-save": {
+    "restart": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true,
+        "skipped": "unresolved-role"
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"openai\",\n  \"defaultModel\": \"gpt-5-mini\",\n  \"defaultThinkingLevel\": \"medium\"\n}\n",
+    "logs": [
+      "[pi-settings] role default @fast re-mirrored → openai/gpt-5-mini:medium"
+    ],
+    "defaultModelRef": "@fast"
+  },
+  "pi-default/absent|@fast|medium|save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true,
+      "skipped": "unresolved-role"
+    },
+    "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n"
+  },
+  "pi-default/absent|@fast||after-save": {
+    "restart": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true,
+        "skipped": "unresolved-role"
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"openai\",\n  \"defaultModel\": \"gpt-5-mini\"\n}\n",
+    "logs": [
+      "[pi-settings] role default @fast re-mirrored → openai/gpt-5-mini:"
+    ],
+    "defaultModelRef": "@fast"
+  },
+  "pi-default/absent|@fast||save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true,
+      "skipped": "unresolved-role"
+    },
+    "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n"
+  },
+  "pi-default/absent|@planning|medium|after-save": {
+    "restart": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true,
+        "skipped": "unresolved-role"
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"openai\",\n  \"defaultModel\": \"gpt-5\",\n  \"defaultThinkingLevel\": \"medium\"\n}\n",
+    "logs": [
+      "[pi-settings] role default @planning re-mirrored → openai/gpt-5:medium"
+    ],
+    "defaultModelRef": "@planning"
+  },
+  "pi-default/absent|@planning|medium|save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true,
+      "skipped": "unresolved-role"
+    },
+    "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n"
+  },
+  "pi-default/absent|@planning||after-save": {
+    "restart": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true,
+        "skipped": "unresolved-role"
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"openai\",\n  \"defaultModel\": \"gpt-5\",\n  \"defaultThinkingLevel\": \"low\"\n}\n",
+    "logs": [
+      "[pi-settings] role default @planning re-mirrored → openai/gpt-5:low"
+    ],
+    "defaultModelRef": "@planning"
+  },
+  "pi-default/absent|@planning||save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true,
+      "skipped": "unresolved-role"
+    },
+    "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n"
+  },
+  "pi-default/absent|@reviewer|medium|after-save": {
+    "restart": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true,
+        "skipped": "unresolved-role"
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-opus-4-5\",\n  \"defaultThinkingLevel\": \"medium\"\n}\n",
+    "logs": [
+      "[pi-settings] role default @reviewer re-mirrored → anthropic/claude-opus-4-5:medium"
+    ],
+    "defaultModelRef": "@reviewer"
+  },
+  "pi-default/absent|@reviewer|medium|save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true,
+      "skipped": "unresolved-role"
+    },
+    "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n"
+  },
+  "pi-default/absent|@reviewer||after-save": {
+    "restart": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true,
+        "skipped": "unresolved-role"
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-opus-4-5\"\n}\n",
+    "logs": [
+      "[pi-settings] role default @reviewer re-mirrored → anthropic/claude-opus-4-5:"
+    ],
+    "defaultModelRef": "@reviewer"
+  },
+  "pi-default/absent|@reviewer||save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true,
+      "skipped": "unresolved-role"
+    },
+    "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n"
+  },
+  "pi-default/absent|@unknownrole|medium|after-save": {
+    "restart": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true,
+        "skipped": "unresolved-role"
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "logs": [],
+    "defaultModelRef": "@unknownrole"
+  },
+  "pi-default/absent|@unknownrole|medium|save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true,
+      "skipped": "unresolved-role"
+    },
+    "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n"
+  },
+  "pi-default/absent|@unknownrole||after-save": {
+    "restart": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true,
+        "skipped": "unresolved-role"
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "logs": [],
+    "defaultModelRef": "@unknownrole"
+  },
+  "pi-default/absent|@unknownrole||save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true,
+      "skipped": "unresolved-role"
+    },
+    "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n"
+  },
+  "pi-default/absent|@vision|medium|after-save": {
+    "restart": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true,
+        "skipped": "unresolved-role"
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "logs": [],
+    "defaultModelRef": "@vision"
+  },
+  "pi-default/absent|@vision|medium|save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true,
+      "skipped": "unresolved-role"
+    },
+    "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n"
+  },
+  "pi-default/absent|@vision||after-save": {
+    "restart": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true,
+        "skipped": "unresolved-role"
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "logs": [],
+    "defaultModelRef": "@vision"
+  },
+  "pi-default/absent|@vision||save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true,
+      "skipped": "unresolved-role"
+    },
+    "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n"
+  },
+  "pi-default/absent|anthropic/claude-opus-4-5|medium|after-save": {
+    "restart": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-opus-4-5\",\n  \"keep\": 1,\n  \"defaultThinkingLevel\": \"medium\"\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-opus-4-5\",\n  \"defaultThinkingLevel\": \"medium\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "logs": [],
+    "defaultModelRef": null
+  },
+  "pi-default/absent|anthropic/claude-opus-4-5|medium|save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true
+    },
+    "settings": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-opus-4-5\",\n  \"keep\": 1,\n  \"defaultThinkingLevel\": \"medium\"\n}\n"
+  },
+  "pi-default/absent|anthropic/claude-opus-4-5||after-save": {
+    "restart": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-opus-4-5\",\n  \"keep\": 1\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-opus-4-5\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "logs": [],
+    "defaultModelRef": null
+  },
+  "pi-default/absent|anthropic/claude-opus-4-5||save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true
+    },
+    "settings": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-opus-4-5\",\n  \"keep\": 1\n}\n"
+  },
+  "pi-default/absent|claude-haiku-4-5|medium|after-save": {
+    "restart": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1,\n  \"defaultThinkingLevel\": \"medium\"\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true,
+        "skipped": "no-provider-separator"
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"defaultThinkingLevel\": \"medium\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "logs": [],
+    "defaultModelRef": null
+  },
+  "pi-default/absent|claude-haiku-4-5|medium|save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true,
+      "skipped": "no-provider-separator"
+    },
+    "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1,\n  \"defaultThinkingLevel\": \"medium\"\n}\n"
+  },
+  "pi-default/absent|claude-haiku-4-5||after-save": {
+    "restart": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true,
+        "skipped": "no-provider-separator"
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "logs": [],
+    "defaultModelRef": null
+  },
+  "pi-default/absent|claude-haiku-4-5||save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true,
+      "skipped": "no-provider-separator"
+    },
+    "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n"
+  },
+  "pi-default/absent||medium|after-save": {
+    "restart": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1,\n  \"defaultThinkingLevel\": \"medium\"\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"defaultThinkingLevel\": \"medium\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "logs": [],
+    "defaultModelRef": null
+  },
+  "pi-default/absent||medium|save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true
+    },
+    "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1,\n  \"defaultThinkingLevel\": \"medium\"\n}\n"
+  },
+  "pi-default/absent|||after-save": {
+    "restart": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "logs": [],
+    "defaultModelRef": null
+  },
+  "pi-default/absent|||save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true
+    },
+    "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n"
+  },
+  "pi-default/fast-only|@bare|medium|after-save": {
+    "restart": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true,
+        "skipped": "unresolved-role"
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "logs": [],
+    "defaultModelRef": "@bare"
+  },
+  "pi-default/fast-only|@bare|medium|save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true,
+      "skipped": "unresolved-role"
+    },
+    "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n"
+  },
+  "pi-default/fast-only|@bare||after-save": {
+    "restart": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true,
+        "skipped": "unresolved-role"
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "logs": [],
+    "defaultModelRef": "@bare"
+  },
+  "pi-default/fast-only|@bare||save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true,
+      "skipped": "unresolved-role"
+    },
+    "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n"
+  },
+  "pi-default/fast-only|@fast:high|medium|after-save": {
+    "restart": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-haiku-4-5\",\n  \"keep\": 1,\n  \"defaultThinkingLevel\": \"medium\"\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-haiku-4-5\",\n  \"defaultThinkingLevel\": \"medium\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"openai\",\n  \"defaultModel\": \"gpt-5-mini\",\n  \"defaultThinkingLevel\": \"medium\"\n}\n",
+    "logs": [
+      "[pi-settings] role default @fast:high re-mirrored → openai/gpt-5-mini:medium"
+    ],
+    "defaultModelRef": "@fast:high"
+  },
+  "pi-default/fast-only|@fast:high|medium|save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true
+    },
+    "settings": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-haiku-4-5\",\n  \"keep\": 1,\n  \"defaultThinkingLevel\": \"medium\"\n}\n"
+  },
+  "pi-default/fast-only|@fast:high||after-save": {
+    "restart": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-haiku-4-5\",\n  \"keep\": 1,\n  \"defaultThinkingLevel\": \"high\"\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-haiku-4-5\",\n  \"defaultThinkingLevel\": \"high\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"openai\",\n  \"defaultModel\": \"gpt-5-mini\",\n  \"defaultThinkingLevel\": \"high\"\n}\n",
+    "logs": [
+      "[pi-settings] role default @fast:high re-mirrored → openai/gpt-5-mini:high"
+    ],
+    "defaultModelRef": "@fast:high"
+  },
+  "pi-default/fast-only|@fast:high||save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true
+    },
+    "settings": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-haiku-4-5\",\n  \"keep\": 1,\n  \"defaultThinkingLevel\": \"high\"\n}\n"
+  },
+  "pi-default/fast-only|@fast|medium|after-save": {
+    "restart": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-haiku-4-5\",\n  \"keep\": 1,\n  \"defaultThinkingLevel\": \"medium\"\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-haiku-4-5\",\n  \"defaultThinkingLevel\": \"medium\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"openai\",\n  \"defaultModel\": \"gpt-5-mini\",\n  \"defaultThinkingLevel\": \"medium\"\n}\n",
+    "logs": [
+      "[pi-settings] role default @fast re-mirrored → openai/gpt-5-mini:medium"
+    ],
+    "defaultModelRef": "@fast"
+  },
+  "pi-default/fast-only|@fast|medium|save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true
+    },
+    "settings": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-haiku-4-5\",\n  \"keep\": 1,\n  \"defaultThinkingLevel\": \"medium\"\n}\n"
+  },
+  "pi-default/fast-only|@fast||after-save": {
+    "restart": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-haiku-4-5\",\n  \"keep\": 1,\n  \"defaultThinkingLevel\": \"low\"\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-haiku-4-5\",\n  \"defaultThinkingLevel\": \"low\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"openai\",\n  \"defaultModel\": \"gpt-5-mini\"\n}\n",
+    "logs": [
+      "[pi-settings] role default @fast re-mirrored → openai/gpt-5-mini:"
+    ],
+    "defaultModelRef": "@fast"
+  },
+  "pi-default/fast-only|@fast||save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true
+    },
+    "settings": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-haiku-4-5\",\n  \"keep\": 1,\n  \"defaultThinkingLevel\": \"low\"\n}\n"
+  },
+  "pi-default/fast-only|@planning|medium|after-save": {
+    "restart": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true,
+        "skipped": "unresolved-role"
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"openai\",\n  \"defaultModel\": \"gpt-5\",\n  \"defaultThinkingLevel\": \"medium\"\n}\n",
+    "logs": [
+      "[pi-settings] role default @planning re-mirrored → openai/gpt-5:medium"
+    ],
+    "defaultModelRef": "@planning"
+  },
+  "pi-default/fast-only|@planning|medium|save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true,
+      "skipped": "unresolved-role"
+    },
+    "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n"
+  },
+  "pi-default/fast-only|@planning||after-save": {
+    "restart": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true,
+        "skipped": "unresolved-role"
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"openai\",\n  \"defaultModel\": \"gpt-5\",\n  \"defaultThinkingLevel\": \"low\"\n}\n",
+    "logs": [
+      "[pi-settings] role default @planning re-mirrored → openai/gpt-5:low"
+    ],
+    "defaultModelRef": "@planning"
+  },
+  "pi-default/fast-only|@planning||save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true,
+      "skipped": "unresolved-role"
+    },
+    "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n"
+  },
+  "pi-default/fast-only|@reviewer|medium|after-save": {
+    "restart": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true,
+        "skipped": "unresolved-role"
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-opus-4-5\",\n  \"defaultThinkingLevel\": \"medium\"\n}\n",
+    "logs": [
+      "[pi-settings] role default @reviewer re-mirrored → anthropic/claude-opus-4-5:medium"
+    ],
+    "defaultModelRef": "@reviewer"
+  },
+  "pi-default/fast-only|@reviewer|medium|save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true,
+      "skipped": "unresolved-role"
+    },
+    "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n"
+  },
+  "pi-default/fast-only|@reviewer||after-save": {
+    "restart": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true,
+        "skipped": "unresolved-role"
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-opus-4-5\"\n}\n",
+    "logs": [
+      "[pi-settings] role default @reviewer re-mirrored → anthropic/claude-opus-4-5:"
+    ],
+    "defaultModelRef": "@reviewer"
+  },
+  "pi-default/fast-only|@reviewer||save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true,
+      "skipped": "unresolved-role"
+    },
+    "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n"
+  },
+  "pi-default/fast-only|@unknownrole|medium|after-save": {
+    "restart": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true,
+        "skipped": "unresolved-role"
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "logs": [],
+    "defaultModelRef": "@unknownrole"
+  },
+  "pi-default/fast-only|@unknownrole|medium|save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true,
+      "skipped": "unresolved-role"
+    },
+    "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n"
+  },
+  "pi-default/fast-only|@unknownrole||after-save": {
+    "restart": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true,
+        "skipped": "unresolved-role"
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "logs": [],
+    "defaultModelRef": "@unknownrole"
+  },
+  "pi-default/fast-only|@unknownrole||save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true,
+      "skipped": "unresolved-role"
+    },
+    "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n"
+  },
+  "pi-default/fast-only|@vision|medium|after-save": {
+    "restart": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true,
+        "skipped": "unresolved-role"
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "logs": [],
+    "defaultModelRef": "@vision"
+  },
+  "pi-default/fast-only|@vision|medium|save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true,
+      "skipped": "unresolved-role"
+    },
+    "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n"
+  },
+  "pi-default/fast-only|@vision||after-save": {
+    "restart": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true,
+        "skipped": "unresolved-role"
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "logs": [],
+    "defaultModelRef": "@vision"
+  },
+  "pi-default/fast-only|@vision||save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true,
+      "skipped": "unresolved-role"
+    },
+    "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n"
+  },
+  "pi-default/fast-only|anthropic/claude-opus-4-5|medium|after-save": {
+    "restart": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-opus-4-5\",\n  \"keep\": 1,\n  \"defaultThinkingLevel\": \"medium\"\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-opus-4-5\",\n  \"defaultThinkingLevel\": \"medium\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "logs": [],
+    "defaultModelRef": null
+  },
+  "pi-default/fast-only|anthropic/claude-opus-4-5|medium|save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true
+    },
+    "settings": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-opus-4-5\",\n  \"keep\": 1,\n  \"defaultThinkingLevel\": \"medium\"\n}\n"
+  },
+  "pi-default/fast-only|anthropic/claude-opus-4-5||after-save": {
+    "restart": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-opus-4-5\",\n  \"keep\": 1\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-opus-4-5\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "logs": [],
+    "defaultModelRef": null
+  },
+  "pi-default/fast-only|anthropic/claude-opus-4-5||save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true
+    },
+    "settings": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-opus-4-5\",\n  \"keep\": 1\n}\n"
+  },
+  "pi-default/fast-only|claude-haiku-4-5|medium|after-save": {
+    "restart": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1,\n  \"defaultThinkingLevel\": \"medium\"\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true,
+        "skipped": "no-provider-separator"
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"defaultThinkingLevel\": \"medium\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "logs": [],
+    "defaultModelRef": null
+  },
+  "pi-default/fast-only|claude-haiku-4-5|medium|save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true,
+      "skipped": "no-provider-separator"
+    },
+    "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1,\n  \"defaultThinkingLevel\": \"medium\"\n}\n"
+  },
+  "pi-default/fast-only|claude-haiku-4-5||after-save": {
+    "restart": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true,
+        "skipped": "no-provider-separator"
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "logs": [],
+    "defaultModelRef": null
+  },
+  "pi-default/fast-only|claude-haiku-4-5||save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true,
+      "skipped": "no-provider-separator"
+    },
+    "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n"
+  },
+  "pi-default/fast-only||medium|after-save": {
+    "restart": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1,\n  \"defaultThinkingLevel\": \"medium\"\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"defaultThinkingLevel\": \"medium\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "logs": [],
+    "defaultModelRef": null
+  },
+  "pi-default/fast-only||medium|save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true
+    },
+    "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1,\n  \"defaultThinkingLevel\": \"medium\"\n}\n"
+  },
+  "pi-default/fast-only|||after-save": {
+    "restart": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "logs": [],
+    "defaultModelRef": null
+  },
+  "pi-default/fast-only|||save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true
+    },
+    "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n"
+  },
+  "pi-default/standard|@bare|medium|after-save": {
+    "restart": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true,
+        "skipped": "unresolved-role"
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "logs": [],
+    "defaultModelRef": "@bare"
+  },
+  "pi-default/standard|@bare|medium|save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true,
+      "skipped": "unresolved-role"
+    },
+    "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n"
+  },
+  "pi-default/standard|@bare||after-save": {
+    "restart": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true,
+        "skipped": "unresolved-role"
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "logs": [],
+    "defaultModelRef": "@bare"
+  },
+  "pi-default/standard|@bare||save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true,
+      "skipped": "unresolved-role"
+    },
+    "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n"
+  },
+  "pi-default/standard|@fast:high|medium|after-save": {
+    "restart": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-haiku-4-5\",\n  \"keep\": 1,\n  \"defaultThinkingLevel\": \"medium\"\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-haiku-4-5\",\n  \"defaultThinkingLevel\": \"medium\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"openai\",\n  \"defaultModel\": \"gpt-5-mini\",\n  \"defaultThinkingLevel\": \"medium\"\n}\n",
+    "logs": [
+      "[pi-settings] role default @fast:high re-mirrored → openai/gpt-5-mini:medium"
+    ],
+    "defaultModelRef": "@fast:high"
+  },
+  "pi-default/standard|@fast:high|medium|save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true
+    },
+    "settings": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-haiku-4-5\",\n  \"keep\": 1,\n  \"defaultThinkingLevel\": \"medium\"\n}\n"
+  },
+  "pi-default/standard|@fast:high||after-save": {
+    "restart": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-haiku-4-5\",\n  \"keep\": 1,\n  \"defaultThinkingLevel\": \"high\"\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-haiku-4-5\",\n  \"defaultThinkingLevel\": \"high\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"openai\",\n  \"defaultModel\": \"gpt-5-mini\",\n  \"defaultThinkingLevel\": \"high\"\n}\n",
+    "logs": [
+      "[pi-settings] role default @fast:high re-mirrored → openai/gpt-5-mini:high"
+    ],
+    "defaultModelRef": "@fast:high"
+  },
+  "pi-default/standard|@fast:high||save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true
+    },
+    "settings": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-haiku-4-5\",\n  \"keep\": 1,\n  \"defaultThinkingLevel\": \"high\"\n}\n"
+  },
+  "pi-default/standard|@fast|medium|after-save": {
+    "restart": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-haiku-4-5\",\n  \"keep\": 1,\n  \"defaultThinkingLevel\": \"medium\"\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-haiku-4-5\",\n  \"defaultThinkingLevel\": \"medium\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"openai\",\n  \"defaultModel\": \"gpt-5-mini\",\n  \"defaultThinkingLevel\": \"medium\"\n}\n",
+    "logs": [
+      "[pi-settings] role default @fast re-mirrored → openai/gpt-5-mini:medium"
+    ],
+    "defaultModelRef": "@fast"
+  },
+  "pi-default/standard|@fast|medium|save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true
+    },
+    "settings": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-haiku-4-5\",\n  \"keep\": 1,\n  \"defaultThinkingLevel\": \"medium\"\n}\n"
+  },
+  "pi-default/standard|@fast||after-save": {
+    "restart": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-haiku-4-5\",\n  \"keep\": 1,\n  \"defaultThinkingLevel\": \"low\"\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-haiku-4-5\",\n  \"defaultThinkingLevel\": \"low\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"openai\",\n  \"defaultModel\": \"gpt-5-mini\"\n}\n",
+    "logs": [
+      "[pi-settings] role default @fast re-mirrored → openai/gpt-5-mini:"
+    ],
+    "defaultModelRef": "@fast"
+  },
+  "pi-default/standard|@fast||save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true
+    },
+    "settings": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-haiku-4-5\",\n  \"keep\": 1,\n  \"defaultThinkingLevel\": \"low\"\n}\n"
+  },
+  "pi-default/standard|@planning|medium|after-save": {
+    "restart": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-opus-4-5\",\n  \"keep\": 1,\n  \"defaultThinkingLevel\": \"medium\"\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-opus-4-5\",\n  \"defaultThinkingLevel\": \"medium\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"openai\",\n  \"defaultModel\": \"gpt-5\",\n  \"defaultThinkingLevel\": \"medium\"\n}\n",
+    "logs": [
+      "[pi-settings] role default @planning re-mirrored → openai/gpt-5:medium"
+    ],
+    "defaultModelRef": "@planning"
+  },
+  "pi-default/standard|@planning|medium|save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true
+    },
+    "settings": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-opus-4-5\",\n  \"keep\": 1,\n  \"defaultThinkingLevel\": \"medium\"\n}\n"
+  },
+  "pi-default/standard|@planning||after-save": {
+    "restart": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-opus-4-5\",\n  \"keep\": 1\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-opus-4-5\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"openai\",\n  \"defaultModel\": \"gpt-5\",\n  \"defaultThinkingLevel\": \"low\"\n}\n",
+    "logs": [
+      "[pi-settings] role default @planning re-mirrored → openai/gpt-5:low"
+    ],
+    "defaultModelRef": "@planning"
+  },
+  "pi-default/standard|@planning||save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true
+    },
+    "settings": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-opus-4-5\",\n  \"keep\": 1\n}\n"
+  },
+  "pi-default/standard|@reviewer|medium|after-save": {
+    "restart": "{\n  \"defaultProvider\": \"openai\",\n  \"defaultModel\": \"gpt-5-mini\",\n  \"keep\": 1,\n  \"defaultThinkingLevel\": \"medium\"\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"openai\",\n  \"defaultModel\": \"gpt-5-mini\",\n  \"defaultThinkingLevel\": \"medium\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-opus-4-5\",\n  \"defaultThinkingLevel\": \"medium\"\n}\n",
+    "logs": [
+      "[pi-settings] role default @reviewer re-mirrored → anthropic/claude-opus-4-5:medium"
+    ],
+    "defaultModelRef": "@reviewer"
+  },
+  "pi-default/standard|@reviewer|medium|save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true
+    },
+    "settings": "{\n  \"defaultProvider\": \"openai\",\n  \"defaultModel\": \"gpt-5-mini\",\n  \"keep\": 1,\n  \"defaultThinkingLevel\": \"medium\"\n}\n"
+  },
+  "pi-default/standard|@reviewer||after-save": {
+    "restart": "{\n  \"defaultProvider\": \"openai\",\n  \"defaultModel\": \"gpt-5-mini\",\n  \"keep\": 1,\n  \"defaultThinkingLevel\": \"medium\"\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"openai\",\n  \"defaultModel\": \"gpt-5-mini\",\n  \"defaultThinkingLevel\": \"medium\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-opus-4-5\"\n}\n",
+    "logs": [
+      "[pi-settings] role default @reviewer re-mirrored → anthropic/claude-opus-4-5:"
+    ],
+    "defaultModelRef": "@reviewer"
+  },
+  "pi-default/standard|@reviewer||save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true
+    },
+    "settings": "{\n  \"defaultProvider\": \"openai\",\n  \"defaultModel\": \"gpt-5-mini\",\n  \"keep\": 1,\n  \"defaultThinkingLevel\": \"medium\"\n}\n"
+  },
+  "pi-default/standard|@unknownrole|medium|after-save": {
+    "restart": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true,
+        "skipped": "unresolved-role"
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "logs": [],
+    "defaultModelRef": "@unknownrole"
+  },
+  "pi-default/standard|@unknownrole|medium|save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true,
+      "skipped": "unresolved-role"
+    },
+    "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n"
+  },
+  "pi-default/standard|@unknownrole||after-save": {
+    "restart": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true,
+        "skipped": "unresolved-role"
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "logs": [],
+    "defaultModelRef": "@unknownrole"
+  },
+  "pi-default/standard|@unknownrole||save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true,
+      "skipped": "unresolved-role"
+    },
+    "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n"
+  },
+  "pi-default/standard|@vision|medium|after-save": {
+    "restart": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true,
+        "skipped": "unresolved-role"
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "logs": [],
+    "defaultModelRef": "@vision"
+  },
+  "pi-default/standard|@vision|medium|save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true,
+      "skipped": "unresolved-role"
+    },
+    "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n"
+  },
+  "pi-default/standard|@vision||after-save": {
+    "restart": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true,
+        "skipped": "unresolved-role"
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "logs": [],
+    "defaultModelRef": "@vision"
+  },
+  "pi-default/standard|@vision||save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true,
+      "skipped": "unresolved-role"
+    },
+    "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n"
+  },
+  "pi-default/standard|anthropic/claude-opus-4-5|medium|after-save": {
+    "restart": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-opus-4-5\",\n  \"keep\": 1,\n  \"defaultThinkingLevel\": \"medium\"\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-opus-4-5\",\n  \"defaultThinkingLevel\": \"medium\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "logs": [],
+    "defaultModelRef": null
+  },
+  "pi-default/standard|anthropic/claude-opus-4-5|medium|save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true
+    },
+    "settings": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-opus-4-5\",\n  \"keep\": 1,\n  \"defaultThinkingLevel\": \"medium\"\n}\n"
+  },
+  "pi-default/standard|anthropic/claude-opus-4-5||after-save": {
+    "restart": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-opus-4-5\",\n  \"keep\": 1\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-opus-4-5\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "logs": [],
+    "defaultModelRef": null
+  },
+  "pi-default/standard|anthropic/claude-opus-4-5||save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true
+    },
+    "settings": "{\n  \"defaultProvider\": \"anthropic\",\n  \"defaultModel\": \"claude-opus-4-5\",\n  \"keep\": 1\n}\n"
+  },
+  "pi-default/standard|claude-haiku-4-5|medium|after-save": {
+    "restart": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1,\n  \"defaultThinkingLevel\": \"medium\"\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true,
+        "skipped": "no-provider-separator"
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"defaultThinkingLevel\": \"medium\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "logs": [],
+    "defaultModelRef": null
+  },
+  "pi-default/standard|claude-haiku-4-5|medium|save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true,
+      "skipped": "no-provider-separator"
+    },
+    "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1,\n  \"defaultThinkingLevel\": \"medium\"\n}\n"
+  },
+  "pi-default/standard|claude-haiku-4-5||after-save": {
+    "restart": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true,
+        "skipped": "no-provider-separator"
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "logs": [],
+    "defaultModelRef": null
+  },
+  "pi-default/standard|claude-haiku-4-5||save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true,
+      "skipped": "no-provider-separator"
+    },
+    "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n"
+  },
+  "pi-default/standard||medium|after-save": {
+    "restart": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1,\n  \"defaultThinkingLevel\": \"medium\"\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"defaultThinkingLevel\": \"medium\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "logs": [],
+    "defaultModelRef": null
+  },
+  "pi-default/standard||medium|save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true
+    },
+    "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1,\n  \"defaultThinkingLevel\": \"medium\"\n}\n"
+  },
+  "pi-default/standard|||after-save": {
+    "restart": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n",
+    "drift": {
+      "status": 200,
+      "success": true,
+      "piMirror": {
+        "ok": true
+      },
+      "error": null,
+      "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n"
+    },
+    "unrelatedRoleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "roleChange": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\"\n}\n",
+    "logs": [],
+    "defaultModelRef": null
+  },
+  "pi-default/standard|||save": {
+    "status": 200,
+    "success": true,
+    "piMirror": {
+      "ok": true
+    },
+    "settings": "{\n  \"defaultProvider\": \"picked\",\n  \"defaultModel\": \"in-pi\",\n  \"keep\": 1\n}\n"
+  }
+}

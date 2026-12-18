@@ -4,6 +4,7 @@ Routes, eval runner, server LlmCaller, managed-backend supervisor. Specs: system
 
 | File | Purpose |
 |------|---------|
+| `__tests__/llm-caller.golden.test.ts` | Task 1.6 goldens: `createServerLlmCaller(rt, path).snapshot([ref])` → `isLocal` + `call` result / error + streamed model per corpus case. Surface `entry-system-one`. See change: extract-roles-from-core. |
 | `config-io.ts` | `readRaw` → `{text, revision}` (revision = SHA-256 of bytes or `absent`). `mergeWrite(mutate, baseRevision?)`: re-read inside the request, 409-style `StaleRevisionError` on mismatch (no write), mutate only owned keys, keep the rest, `version: 1`, atomic write. Shared by settings PUT, calibration POST, supervisor port persist (D12). |
 | `consumers.ts` | `listConsumers()` re-reads `consumers/*.json` per request; `system-one:selftest` always listed with bundled `fixtures/selftest.json`; invalid files skipped; `loadFixtures` → cases or reason (`fixtures-missing`/`fixtures-invalid`/`no-fixtures`) → Test disabled with reason. |
 | `engines.ts` | `ENGINES` pinned by task 6.11: von `von-sdk==1.2.3` → `von serve --host 127.0.0.1 --port P --model <ckpt>` (serves `/v1/models`); laya `laya[serve]==0.3.20` → `laya-serve` with NO flags, env `LAYA_HOST`/`LAYA_PORT`/`LAYA_MODELS` (no `/v1/models`). `checkpointFor`. |

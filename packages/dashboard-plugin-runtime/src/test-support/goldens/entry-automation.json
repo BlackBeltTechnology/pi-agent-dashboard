@@ -1,0 +1,2088 @@
+{
+  "entry-automation/absent|@": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/absent|@bad name": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@bad name\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@bad name\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/absent|@bare": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@bare\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@bare\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/absent|@coding": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@coding\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@coding\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/absent|@coding:low": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@coding:low\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@coding:low\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/absent|@fast": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@fast\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@fast\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/absent|@fast:HIGH": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@fast:HIGH\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@fast:HIGH\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/absent|@fast:bogus": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@fast:bogus\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@fast:bogus\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/absent|@fast:high": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@fast:high\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@fast:high\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/absent|@ghost": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@ghost\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@ghost\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/absent|@naming": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@naming\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@naming\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/absent|@planning": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@planning\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@planning\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/absent|@planning:minimal": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@planning:minimal\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@planning:minimal\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/absent|@presetonly": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@presetonly\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@presetonly\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/absent|@research": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@research\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@research\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/absent|@reviewer": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@reviewer\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@reviewer\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/absent|@scribe": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@scribe\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@scribe\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/absent|@unknownrole": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@unknownrole\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@unknownrole\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/absent|@upper": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@upper\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@upper\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/absent|@vendorfree": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@vendorfree\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@vendorfree\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/absent|@vision": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@vision\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@vision\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/absent|anthropic/claude-haiku-4-5": {
+    "noDefault": {
+      "model": "anthropic/claude-haiku-4-5"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-haiku-4-5"
+    }
+  },
+  "entry-automation/absent|anthropic/claude-haiku-4-5:HIGH": {
+    "noDefault": {
+      "model": "anthropic/claude-haiku-4-5:HIGH"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-haiku-4-5:HIGH"
+    }
+  },
+  "entry-automation/absent|anthropic/claude-haiku-4-5:medium": {
+    "noDefault": {
+      "model": "anthropic/claude-haiku-4-5:medium"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-haiku-4-5:medium"
+    }
+  },
+  "entry-automation/absent|claude-haiku-4-5": {
+    "noDefault": {
+      "model": "claude-haiku-4-5"
+    },
+    "withDefault": {
+      "model": "claude-haiku-4-5"
+    }
+  },
+  "entry-automation/absent|claude-haiku-4-5:low": {
+    "noDefault": {
+      "model": "claude-haiku-4-5:low"
+    },
+    "withDefault": {
+      "model": "claude-haiku-4-5:low"
+    }
+  },
+  "entry-automation/absent|nope/missing-model": {
+    "noDefault": {
+      "model": "nope/missing-model"
+    },
+    "withDefault": {
+      "model": "nope/missing-model"
+    }
+  },
+  "entry-automation/absent|openrouter/vendor:free": {
+    "noDefault": {
+      "model": "openrouter/vendor:free"
+    },
+    "withDefault": {
+      "model": "openrouter/vendor:free"
+    }
+  },
+  "entry-automation/empty-roles|@": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/empty-roles|@bad name": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@bad name\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@bad name\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/empty-roles|@bare": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@bare\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@bare\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/empty-roles|@coding": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@coding\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@coding\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/empty-roles|@coding:low": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@coding:low\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@coding:low\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/empty-roles|@fast": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@fast\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@fast\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/empty-roles|@fast:HIGH": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@fast:HIGH\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@fast:HIGH\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/empty-roles|@fast:bogus": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@fast:bogus\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@fast:bogus\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/empty-roles|@fast:high": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@fast:high\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@fast:high\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/empty-roles|@ghost": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@ghost\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@ghost\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/empty-roles|@naming": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@naming\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@naming\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/empty-roles|@planning": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@planning\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@planning\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/empty-roles|@planning:minimal": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@planning:minimal\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@planning:minimal\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/empty-roles|@presetonly": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@presetonly\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@presetonly\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/empty-roles|@research": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@research\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@research\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/empty-roles|@reviewer": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@reviewer\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@reviewer\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/empty-roles|@scribe": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@scribe\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@scribe\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/empty-roles|@unknownrole": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@unknownrole\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@unknownrole\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/empty-roles|@upper": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@upper\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@upper\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/empty-roles|@vendorfree": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@vendorfree\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@vendorfree\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/empty-roles|@vision": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@vision\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@vision\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/empty-roles|anthropic/claude-haiku-4-5": {
+    "noDefault": {
+      "model": "anthropic/claude-haiku-4-5"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-haiku-4-5"
+    }
+  },
+  "entry-automation/empty-roles|anthropic/claude-haiku-4-5:HIGH": {
+    "noDefault": {
+      "model": "anthropic/claude-haiku-4-5:HIGH"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-haiku-4-5:HIGH"
+    }
+  },
+  "entry-automation/empty-roles|anthropic/claude-haiku-4-5:medium": {
+    "noDefault": {
+      "model": "anthropic/claude-haiku-4-5:medium"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-haiku-4-5:medium"
+    }
+  },
+  "entry-automation/empty-roles|claude-haiku-4-5": {
+    "noDefault": {
+      "model": "claude-haiku-4-5"
+    },
+    "withDefault": {
+      "model": "claude-haiku-4-5"
+    }
+  },
+  "entry-automation/empty-roles|claude-haiku-4-5:low": {
+    "noDefault": {
+      "model": "claude-haiku-4-5:low"
+    },
+    "withDefault": {
+      "model": "claude-haiku-4-5:low"
+    }
+  },
+  "entry-automation/empty-roles|nope/missing-model": {
+    "noDefault": {
+      "model": "nope/missing-model"
+    },
+    "withDefault": {
+      "model": "nope/missing-model"
+    }
+  },
+  "entry-automation/empty-roles|openrouter/vendor:free": {
+    "noDefault": {
+      "model": "openrouter/vendor:free"
+    },
+    "withDefault": {
+      "model": "openrouter/vendor:free"
+    }
+  },
+  "entry-automation/fast-only|@": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/fast-only|@bad name": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@bad name\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@bad name\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/fast-only|@bare": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@bare\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@bare\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/fast-only|@coding": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@coding\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@coding\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/fast-only|@coding:low": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@coding:low\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@coding:low\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/fast-only|@fast": {
+    "noDefault": {
+      "model": "anthropic/claude-haiku-4-5:low"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-haiku-4-5:low"
+    }
+  },
+  "entry-automation/fast-only|@fast:HIGH": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@fast:HIGH\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@fast:HIGH\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/fast-only|@fast:bogus": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@fast:bogus\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@fast:bogus\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/fast-only|@fast:high": {
+    "noDefault": {
+      "model": "anthropic/claude-haiku-4-5:high"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-haiku-4-5:high"
+    }
+  },
+  "entry-automation/fast-only|@ghost": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@ghost\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@ghost\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/fast-only|@naming": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@naming\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@naming\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/fast-only|@planning": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@planning\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@planning\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/fast-only|@planning:minimal": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@planning:minimal\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@planning:minimal\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/fast-only|@presetonly": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@presetonly\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@presetonly\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/fast-only|@research": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@research\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@research\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/fast-only|@reviewer": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@reviewer\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@reviewer\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/fast-only|@scribe": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@scribe\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@scribe\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/fast-only|@unknownrole": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@unknownrole\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@unknownrole\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/fast-only|@upper": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@upper\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@upper\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/fast-only|@vendorfree": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@vendorfree\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@vendorfree\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/fast-only|@vision": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@vision\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@vision\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/fast-only|anthropic/claude-haiku-4-5": {
+    "noDefault": {
+      "model": "anthropic/claude-haiku-4-5"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-haiku-4-5"
+    }
+  },
+  "entry-automation/fast-only|anthropic/claude-haiku-4-5:HIGH": {
+    "noDefault": {
+      "model": "anthropic/claude-haiku-4-5:HIGH"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-haiku-4-5:HIGH"
+    }
+  },
+  "entry-automation/fast-only|anthropic/claude-haiku-4-5:medium": {
+    "noDefault": {
+      "model": "anthropic/claude-haiku-4-5:medium"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-haiku-4-5:medium"
+    }
+  },
+  "entry-automation/fast-only|claude-haiku-4-5": {
+    "noDefault": {
+      "model": "claude-haiku-4-5"
+    },
+    "withDefault": {
+      "model": "claude-haiku-4-5"
+    }
+  },
+  "entry-automation/fast-only|claude-haiku-4-5:low": {
+    "noDefault": {
+      "model": "claude-haiku-4-5:low"
+    },
+    "withDefault": {
+      "model": "claude-haiku-4-5:low"
+    }
+  },
+  "entry-automation/fast-only|nope/missing-model": {
+    "noDefault": {
+      "model": "nope/missing-model"
+    },
+    "withDefault": {
+      "model": "nope/missing-model"
+    }
+  },
+  "entry-automation/fast-only|openrouter/vendor:free": {
+    "noDefault": {
+      "model": "openrouter/vendor:free"
+    },
+    "withDefault": {
+      "model": "openrouter/vendor:free"
+    }
+  },
+  "entry-automation/malformed|@": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/malformed|@bad name": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@bad name\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@bad name\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/malformed|@bare": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@bare\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@bare\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/malformed|@coding": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@coding\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@coding\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/malformed|@coding:low": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@coding:low\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@coding:low\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/malformed|@fast": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@fast\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@fast\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/malformed|@fast:HIGH": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@fast:HIGH\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@fast:HIGH\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/malformed|@fast:bogus": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@fast:bogus\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@fast:bogus\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/malformed|@fast:high": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@fast:high\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@fast:high\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/malformed|@ghost": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@ghost\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@ghost\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/malformed|@naming": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@naming\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@naming\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/malformed|@planning": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@planning\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@planning\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/malformed|@planning:minimal": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@planning:minimal\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@planning:minimal\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/malformed|@presetonly": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@presetonly\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@presetonly\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/malformed|@research": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@research\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@research\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/malformed|@reviewer": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@reviewer\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@reviewer\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/malformed|@scribe": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@scribe\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@scribe\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/malformed|@unknownrole": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@unknownrole\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@unknownrole\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/malformed|@upper": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@upper\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@upper\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/malformed|@vendorfree": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@vendorfree\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@vendorfree\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/malformed|@vision": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@vision\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@vision\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/malformed|anthropic/claude-haiku-4-5": {
+    "noDefault": {
+      "model": "anthropic/claude-haiku-4-5"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-haiku-4-5"
+    }
+  },
+  "entry-automation/malformed|anthropic/claude-haiku-4-5:HIGH": {
+    "noDefault": {
+      "model": "anthropic/claude-haiku-4-5:HIGH"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-haiku-4-5:HIGH"
+    }
+  },
+  "entry-automation/malformed|anthropic/claude-haiku-4-5:medium": {
+    "noDefault": {
+      "model": "anthropic/claude-haiku-4-5:medium"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-haiku-4-5:medium"
+    }
+  },
+  "entry-automation/malformed|claude-haiku-4-5": {
+    "noDefault": {
+      "model": "claude-haiku-4-5"
+    },
+    "withDefault": {
+      "model": "claude-haiku-4-5"
+    }
+  },
+  "entry-automation/malformed|claude-haiku-4-5:low": {
+    "noDefault": {
+      "model": "claude-haiku-4-5:low"
+    },
+    "withDefault": {
+      "model": "claude-haiku-4-5:low"
+    }
+  },
+  "entry-automation/malformed|nope/missing-model": {
+    "noDefault": {
+      "model": "nope/missing-model"
+    },
+    "withDefault": {
+      "model": "nope/missing-model"
+    }
+  },
+  "entry-automation/malformed|openrouter/vendor:free": {
+    "noDefault": {
+      "model": "openrouter/vendor:free"
+    },
+    "withDefault": {
+      "model": "openrouter/vendor:free"
+    }
+  },
+  "entry-automation/naming-bare|@": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-bare|@bad name": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@bad name\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@bad name\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-bare|@bare": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@bare\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@bare\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-bare|@coding": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@coding\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@coding\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-bare|@coding:low": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@coding:low\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@coding:low\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-bare|@fast": {
+    "noDefault": {
+      "model": "anthropic/claude-haiku-4-5"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-haiku-4-5"
+    }
+  },
+  "entry-automation/naming-bare|@fast:HIGH": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@fast:HIGH\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@fast:HIGH\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-bare|@fast:bogus": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@fast:bogus\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@fast:bogus\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-bare|@fast:high": {
+    "noDefault": {
+      "model": "anthropic/claude-haiku-4-5:high"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-haiku-4-5:high"
+    }
+  },
+  "entry-automation/naming-bare|@ghost": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@ghost\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@ghost\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-bare|@naming": {
+    "noDefault": {
+      "model": "claude-haiku-4-5"
+    },
+    "withDefault": {
+      "model": "claude-haiku-4-5"
+    }
+  },
+  "entry-automation/naming-bare|@planning": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@planning\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@planning\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-bare|@planning:minimal": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@planning:minimal\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@planning:minimal\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-bare|@presetonly": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@presetonly\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@presetonly\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-bare|@research": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@research\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@research\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-bare|@reviewer": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@reviewer\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@reviewer\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-bare|@scribe": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@scribe\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@scribe\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-bare|@unknownrole": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@unknownrole\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@unknownrole\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-bare|@upper": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@upper\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@upper\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-bare|@vendorfree": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@vendorfree\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@vendorfree\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-bare|@vision": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@vision\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@vision\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-bare|anthropic/claude-haiku-4-5": {
+    "noDefault": {
+      "model": "anthropic/claude-haiku-4-5"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-haiku-4-5"
+    }
+  },
+  "entry-automation/naming-bare|anthropic/claude-haiku-4-5:HIGH": {
+    "noDefault": {
+      "model": "anthropic/claude-haiku-4-5:HIGH"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-haiku-4-5:HIGH"
+    }
+  },
+  "entry-automation/naming-bare|anthropic/claude-haiku-4-5:medium": {
+    "noDefault": {
+      "model": "anthropic/claude-haiku-4-5:medium"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-haiku-4-5:medium"
+    }
+  },
+  "entry-automation/naming-bare|claude-haiku-4-5": {
+    "noDefault": {
+      "model": "claude-haiku-4-5"
+    },
+    "withDefault": {
+      "model": "claude-haiku-4-5"
+    }
+  },
+  "entry-automation/naming-bare|claude-haiku-4-5:low": {
+    "noDefault": {
+      "model": "claude-haiku-4-5:low"
+    },
+    "withDefault": {
+      "model": "claude-haiku-4-5:low"
+    }
+  },
+  "entry-automation/naming-bare|nope/missing-model": {
+    "noDefault": {
+      "model": "nope/missing-model"
+    },
+    "withDefault": {
+      "model": "nope/missing-model"
+    }
+  },
+  "entry-automation/naming-bare|openrouter/vendor:free": {
+    "noDefault": {
+      "model": "openrouter/vendor:free"
+    },
+    "withDefault": {
+      "model": "openrouter/vendor:free"
+    }
+  },
+  "entry-automation/naming-ghost|@": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-ghost|@bad name": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@bad name\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@bad name\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-ghost|@bare": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@bare\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@bare\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-ghost|@coding": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@coding\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@coding\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-ghost|@coding:low": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@coding:low\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@coding:low\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-ghost|@fast": {
+    "noDefault": {
+      "model": "anthropic/claude-haiku-4-5"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-haiku-4-5"
+    }
+  },
+  "entry-automation/naming-ghost|@fast:HIGH": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@fast:HIGH\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@fast:HIGH\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-ghost|@fast:bogus": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@fast:bogus\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@fast:bogus\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-ghost|@fast:high": {
+    "noDefault": {
+      "model": "anthropic/claude-haiku-4-5:high"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-haiku-4-5:high"
+    }
+  },
+  "entry-automation/naming-ghost|@ghost": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@ghost\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@ghost\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-ghost|@naming": {
+    "noDefault": {
+      "model": "nope/missing-model"
+    },
+    "withDefault": {
+      "model": "nope/missing-model"
+    }
+  },
+  "entry-automation/naming-ghost|@planning": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@planning\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@planning\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-ghost|@planning:minimal": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@planning:minimal\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@planning:minimal\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-ghost|@presetonly": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@presetonly\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@presetonly\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-ghost|@research": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@research\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@research\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-ghost|@reviewer": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@reviewer\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@reviewer\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-ghost|@scribe": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@scribe\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@scribe\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-ghost|@unknownrole": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@unknownrole\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@unknownrole\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-ghost|@upper": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@upper\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@upper\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-ghost|@vendorfree": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@vendorfree\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@vendorfree\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-ghost|@vision": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@vision\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@vision\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-ghost|anthropic/claude-haiku-4-5": {
+    "noDefault": {
+      "model": "anthropic/claude-haiku-4-5"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-haiku-4-5"
+    }
+  },
+  "entry-automation/naming-ghost|anthropic/claude-haiku-4-5:HIGH": {
+    "noDefault": {
+      "model": "anthropic/claude-haiku-4-5:HIGH"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-haiku-4-5:HIGH"
+    }
+  },
+  "entry-automation/naming-ghost|anthropic/claude-haiku-4-5:medium": {
+    "noDefault": {
+      "model": "anthropic/claude-haiku-4-5:medium"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-haiku-4-5:medium"
+    }
+  },
+  "entry-automation/naming-ghost|claude-haiku-4-5": {
+    "noDefault": {
+      "model": "claude-haiku-4-5"
+    },
+    "withDefault": {
+      "model": "claude-haiku-4-5"
+    }
+  },
+  "entry-automation/naming-ghost|claude-haiku-4-5:low": {
+    "noDefault": {
+      "model": "claude-haiku-4-5:low"
+    },
+    "withDefault": {
+      "model": "claude-haiku-4-5:low"
+    }
+  },
+  "entry-automation/naming-ghost|nope/missing-model": {
+    "noDefault": {
+      "model": "nope/missing-model"
+    },
+    "withDefault": {
+      "model": "nope/missing-model"
+    }
+  },
+  "entry-automation/naming-ghost|openrouter/vendor:free": {
+    "noDefault": {
+      "model": "openrouter/vendor:free"
+    },
+    "withDefault": {
+      "model": "openrouter/vendor:free"
+    }
+  },
+  "entry-automation/naming-only|@": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-only|@bad name": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@bad name\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@bad name\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-only|@bare": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@bare\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@bare\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-only|@coding": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@coding\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@coding\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-only|@coding:low": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@coding:low\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@coding:low\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-only|@fast": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@fast\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@fast\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-only|@fast:HIGH": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@fast:HIGH\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@fast:HIGH\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-only|@fast:bogus": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@fast:bogus\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@fast:bogus\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-only|@fast:high": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@fast:high\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@fast:high\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-only|@ghost": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@ghost\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@ghost\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-only|@naming": {
+    "noDefault": {
+      "model": "openai/gpt-5-mini"
+    },
+    "withDefault": {
+      "model": "openai/gpt-5-mini"
+    }
+  },
+  "entry-automation/naming-only|@planning": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@planning\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@planning\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-only|@planning:minimal": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@planning:minimal\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@planning:minimal\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-only|@presetonly": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@presetonly\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@presetonly\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-only|@research": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@research\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@research\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-only|@reviewer": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@reviewer\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@reviewer\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-only|@scribe": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@scribe\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@scribe\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-only|@unknownrole": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@unknownrole\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@unknownrole\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-only|@upper": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@upper\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@upper\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-only|@vendorfree": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@vendorfree\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@vendorfree\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-only|@vision": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@vision\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@vision\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/naming-only|anthropic/claude-haiku-4-5": {
+    "noDefault": {
+      "model": "anthropic/claude-haiku-4-5"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-haiku-4-5"
+    }
+  },
+  "entry-automation/naming-only|anthropic/claude-haiku-4-5:HIGH": {
+    "noDefault": {
+      "model": "anthropic/claude-haiku-4-5:HIGH"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-haiku-4-5:HIGH"
+    }
+  },
+  "entry-automation/naming-only|anthropic/claude-haiku-4-5:medium": {
+    "noDefault": {
+      "model": "anthropic/claude-haiku-4-5:medium"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-haiku-4-5:medium"
+    }
+  },
+  "entry-automation/naming-only|claude-haiku-4-5": {
+    "noDefault": {
+      "model": "claude-haiku-4-5"
+    },
+    "withDefault": {
+      "model": "claude-haiku-4-5"
+    }
+  },
+  "entry-automation/naming-only|claude-haiku-4-5:low": {
+    "noDefault": {
+      "model": "claude-haiku-4-5:low"
+    },
+    "withDefault": {
+      "model": "claude-haiku-4-5:low"
+    }
+  },
+  "entry-automation/naming-only|nope/missing-model": {
+    "noDefault": {
+      "model": "nope/missing-model"
+    },
+    "withDefault": {
+      "model": "nope/missing-model"
+    }
+  },
+  "entry-automation/naming-only|openrouter/vendor:free": {
+    "noDefault": {
+      "model": "openrouter/vendor:free"
+    },
+    "withDefault": {
+      "model": "openrouter/vendor:free"
+    }
+  },
+  "entry-automation/standard|@": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/standard|@bad name": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@bad name\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@bad name\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/standard|@bare": {
+    "noDefault": {
+      "model": "claude-haiku-4-5"
+    },
+    "withDefault": {
+      "model": "claude-haiku-4-5"
+    }
+  },
+  "entry-automation/standard|@coding": {
+    "noDefault": {
+      "model": "openai/gpt-5:high"
+    },
+    "withDefault": {
+      "model": "openai/gpt-5:high"
+    }
+  },
+  "entry-automation/standard|@coding:low": {
+    "noDefault": {
+      "model": "openai/gpt-5:low"
+    },
+    "withDefault": {
+      "model": "openai/gpt-5:low"
+    }
+  },
+  "entry-automation/standard|@fast": {
+    "noDefault": {
+      "model": "anthropic/claude-haiku-4-5:low"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-haiku-4-5:low"
+    }
+  },
+  "entry-automation/standard|@fast:HIGH": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@fast:HIGH\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@fast:HIGH\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/standard|@fast:bogus": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@fast:bogus\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@fast:bogus\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/standard|@fast:high": {
+    "noDefault": {
+      "model": "anthropic/claude-haiku-4-5:high"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-haiku-4-5:high"
+    }
+  },
+  "entry-automation/standard|@ghost": {
+    "noDefault": {
+      "model": "nope/missing-model"
+    },
+    "withDefault": {
+      "model": "nope/missing-model"
+    }
+  },
+  "entry-automation/standard|@naming": {
+    "noDefault": {
+      "model": "openai/gpt-5-mini"
+    },
+    "withDefault": {
+      "model": "openai/gpt-5-mini"
+    }
+  },
+  "entry-automation/standard|@planning": {
+    "noDefault": {
+      "model": "anthropic/claude-opus-4-5"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5"
+    }
+  },
+  "entry-automation/standard|@planning:minimal": {
+    "noDefault": {
+      "model": "anthropic/claude-opus-4-5:minimal"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5:minimal"
+    }
+  },
+  "entry-automation/standard|@presetonly": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@presetonly\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@presetonly\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/standard|@research": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@research\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@research\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/standard|@reviewer": {
+    "noDefault": {
+      "model": "openai/gpt-5-mini:medium"
+    },
+    "withDefault": {
+      "model": "openai/gpt-5-mini:medium"
+    }
+  },
+  "entry-automation/standard|@scribe": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@scribe\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@scribe\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/standard|@unknownrole": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@unknownrole\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@unknownrole\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/standard|@upper": {
+    "noDefault": {
+      "model": "anthropic/claude-haiku-4-5:HIGH"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-haiku-4-5:HIGH"
+    }
+  },
+  "entry-automation/standard|@vendorfree": {
+    "noDefault": {
+      "model": "openrouter/vendor:free"
+    },
+    "withDefault": {
+      "model": "openrouter/vendor:free"
+    }
+  },
+  "entry-automation/standard|@vision": {
+    "noDefault": {
+      "model": "",
+      "error": "unresolved role \"@vision\" — no default model configured"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-opus-4-5",
+      "error": "unresolved role \"@vision\" — falling back to default model \"anthropic/claude-opus-4-5\""
+    }
+  },
+  "entry-automation/standard|anthropic/claude-haiku-4-5": {
+    "noDefault": {
+      "model": "anthropic/claude-haiku-4-5"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-haiku-4-5"
+    }
+  },
+  "entry-automation/standard|anthropic/claude-haiku-4-5:HIGH": {
+    "noDefault": {
+      "model": "anthropic/claude-haiku-4-5:HIGH"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-haiku-4-5:HIGH"
+    }
+  },
+  "entry-automation/standard|anthropic/claude-haiku-4-5:medium": {
+    "noDefault": {
+      "model": "anthropic/claude-haiku-4-5:medium"
+    },
+    "withDefault": {
+      "model": "anthropic/claude-haiku-4-5:medium"
+    }
+  },
+  "entry-automation/standard|claude-haiku-4-5": {
+    "noDefault": {
+      "model": "claude-haiku-4-5"
+    },
+    "withDefault": {
+      "model": "claude-haiku-4-5"
+    }
+  },
+  "entry-automation/standard|claude-haiku-4-5:low": {
+    "noDefault": {
+      "model": "claude-haiku-4-5:low"
+    },
+    "withDefault": {
+      "model": "claude-haiku-4-5:low"
+    }
+  },
+  "entry-automation/standard|nope/missing-model": {
+    "noDefault": {
+      "model": "nope/missing-model"
+    },
+    "withDefault": {
+      "model": "nope/missing-model"
+    }
+  },
+  "entry-automation/standard|openrouter/vendor:free": {
+    "noDefault": {
+      "model": "openrouter/vendor:free"
+    },
+    "withDefault": {
+      "model": "openrouter/vendor:free"
+    }
+  }
+}

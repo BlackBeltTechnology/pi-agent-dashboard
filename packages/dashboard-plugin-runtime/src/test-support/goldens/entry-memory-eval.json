@@ -1,0 +1,1720 @@
+{
+  "entry-memory-eval/absent|<default>": {
+    "error": "judge role '@review' cannot be resolved: providers file <PROVIDERS> does not exist. Configure the role (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/absent|@": {
+    "error": "judge role '@' cannot be resolved: providers file <PROVIDERS> does not exist. Configure the role (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/absent|@bad name": {
+    "error": "judge role '@bad name' cannot be resolved: providers file <PROVIDERS> does not exist. Configure the role (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/absent|@bare": {
+    "error": "judge role '@bare' cannot be resolved: providers file <PROVIDERS> does not exist. Configure the role (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/absent|@coding": {
+    "error": "judge role '@coding' cannot be resolved: providers file <PROVIDERS> does not exist. Configure the role (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/absent|@coding:low": {
+    "error": "judge role '@coding:low' cannot be resolved: providers file <PROVIDERS> does not exist. Configure the role (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/absent|@fast": {
+    "error": "judge role '@fast' cannot be resolved: providers file <PROVIDERS> does not exist. Configure the role (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/absent|@fast:HIGH": {
+    "error": "judge role '@fast:HIGH' cannot be resolved: providers file <PROVIDERS> does not exist. Configure the role (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/absent|@fast:bogus": {
+    "error": "judge role '@fast:bogus' cannot be resolved: providers file <PROVIDERS> does not exist. Configure the role (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/absent|@fast:high": {
+    "error": "judge role '@fast:high' cannot be resolved: providers file <PROVIDERS> does not exist. Configure the role (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/absent|@ghost": {
+    "error": "judge role '@ghost' cannot be resolved: providers file <PROVIDERS> does not exist. Configure the role (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/absent|@naming": {
+    "error": "judge role '@naming' cannot be resolved: providers file <PROVIDERS> does not exist. Configure the role (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/absent|@planning": {
+    "error": "judge role '@planning' cannot be resolved: providers file <PROVIDERS> does not exist. Configure the role (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/absent|@planning:minimal": {
+    "error": "judge role '@planning:minimal' cannot be resolved: providers file <PROVIDERS> does not exist. Configure the role (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/absent|@presetonly": {
+    "error": "judge role '@presetonly' cannot be resolved: providers file <PROVIDERS> does not exist. Configure the role (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/absent|@research": {
+    "error": "judge role '@research' cannot be resolved: providers file <PROVIDERS> does not exist. Configure the role (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/absent|@reviewer": {
+    "error": "judge role '@reviewer' cannot be resolved: providers file <PROVIDERS> does not exist. Configure the role (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/absent|@scribe": {
+    "error": "judge role '@scribe' cannot be resolved: providers file <PROVIDERS> does not exist. Configure the role (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/absent|@unknownrole": {
+    "error": "judge role '@unknownrole' cannot be resolved: providers file <PROVIDERS> does not exist. Configure the role (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/absent|@upper": {
+    "error": "judge role '@upper' cannot be resolved: providers file <PROVIDERS> does not exist. Configure the role (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/absent|@vendorfree": {
+    "error": "judge role '@vendorfree' cannot be resolved: providers file <PROVIDERS> does not exist. Configure the role (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/absent|@vision": {
+    "error": "judge role '@vision' cannot be resolved: providers file <PROVIDERS> does not exist. Configure the role (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/absent|anthropic/claude-haiku-4-5": {
+    "judge": {
+      "ref": "anthropic/claude-haiku-4-5",
+      "provider": "anthropic"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "anthropic/claude-haiku-4-5"
+    ]
+  },
+  "entry-memory-eval/absent|anthropic/claude-haiku-4-5:HIGH": {
+    "judge": {
+      "ref": "anthropic/claude-haiku-4-5:HIGH",
+      "provider": "anthropic"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "anthropic/claude-haiku-4-5:HIGH"
+    ]
+  },
+  "entry-memory-eval/absent|anthropic/claude-haiku-4-5:medium": {
+    "judge": {
+      "ref": "anthropic/claude-haiku-4-5:medium",
+      "provider": "anthropic"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "anthropic/claude-haiku-4-5:medium"
+    ]
+  },
+  "entry-memory-eval/absent|claude-haiku-4-5": {
+    "judge": {
+      "ref": "claude-haiku-4-5",
+      "provider": "claude-haiku-4-5"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "claude-haiku-4-5"
+    ]
+  },
+  "entry-memory-eval/absent|claude-haiku-4-5:low": {
+    "judge": {
+      "ref": "claude-haiku-4-5:low",
+      "provider": "claude-haiku-4-5"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "claude-haiku-4-5:low"
+    ]
+  },
+  "entry-memory-eval/absent|nope/missing-model": {
+    "judge": {
+      "ref": "nope/missing-model",
+      "provider": "nope"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "nope/missing-model"
+    ]
+  },
+  "entry-memory-eval/absent|openrouter/vendor:free": {
+    "judge": {
+      "ref": "openrouter/vendor:free",
+      "provider": "openrouter"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "openrouter/vendor:free"
+    ]
+  },
+  "entry-memory-eval/empty-roles|<default>": {
+    "error": "judge role '@review' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/empty-roles|@": {
+    "error": "judge role '@' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/empty-roles|@bad name": {
+    "error": "judge role '@bad name' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/empty-roles|@bare": {
+    "error": "judge role '@bare' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/empty-roles|@coding": {
+    "error": "judge role '@coding' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/empty-roles|@coding:low": {
+    "error": "judge role '@coding:low' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/empty-roles|@fast": {
+    "error": "judge role '@fast' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/empty-roles|@fast:HIGH": {
+    "error": "judge role '@fast:HIGH' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/empty-roles|@fast:bogus": {
+    "error": "judge role '@fast:bogus' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/empty-roles|@fast:high": {
+    "error": "judge role '@fast:high' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/empty-roles|@ghost": {
+    "error": "judge role '@ghost' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/empty-roles|@naming": {
+    "error": "judge role '@naming' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/empty-roles|@planning": {
+    "error": "judge role '@planning' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/empty-roles|@planning:minimal": {
+    "error": "judge role '@planning:minimal' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/empty-roles|@presetonly": {
+    "error": "judge role '@presetonly' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/empty-roles|@research": {
+    "error": "judge role '@research' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/empty-roles|@reviewer": {
+    "error": "judge role '@reviewer' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/empty-roles|@scribe": {
+    "error": "judge role '@scribe' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/empty-roles|@unknownrole": {
+    "error": "judge role '@unknownrole' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/empty-roles|@upper": {
+    "error": "judge role '@upper' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/empty-roles|@vendorfree": {
+    "error": "judge role '@vendorfree' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/empty-roles|@vision": {
+    "error": "judge role '@vision' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/empty-roles|anthropic/claude-haiku-4-5": {
+    "judge": {
+      "ref": "anthropic/claude-haiku-4-5",
+      "provider": "anthropic"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "anthropic/claude-haiku-4-5"
+    ]
+  },
+  "entry-memory-eval/empty-roles|anthropic/claude-haiku-4-5:HIGH": {
+    "judge": {
+      "ref": "anthropic/claude-haiku-4-5:HIGH",
+      "provider": "anthropic"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "anthropic/claude-haiku-4-5:HIGH"
+    ]
+  },
+  "entry-memory-eval/empty-roles|anthropic/claude-haiku-4-5:medium": {
+    "judge": {
+      "ref": "anthropic/claude-haiku-4-5:medium",
+      "provider": "anthropic"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "anthropic/claude-haiku-4-5:medium"
+    ]
+  },
+  "entry-memory-eval/empty-roles|claude-haiku-4-5": {
+    "judge": {
+      "ref": "claude-haiku-4-5",
+      "provider": "claude-haiku-4-5"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "claude-haiku-4-5"
+    ]
+  },
+  "entry-memory-eval/empty-roles|claude-haiku-4-5:low": {
+    "judge": {
+      "ref": "claude-haiku-4-5:low",
+      "provider": "claude-haiku-4-5"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "claude-haiku-4-5:low"
+    ]
+  },
+  "entry-memory-eval/empty-roles|nope/missing-model": {
+    "judge": {
+      "ref": "nope/missing-model",
+      "provider": "nope"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "nope/missing-model"
+    ]
+  },
+  "entry-memory-eval/empty-roles|openrouter/vendor:free": {
+    "judge": {
+      "ref": "openrouter/vendor:free",
+      "provider": "openrouter"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "openrouter/vendor:free"
+    ]
+  },
+  "entry-memory-eval/fast-only|<default>": {
+    "error": "judge role '@review' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/fast-only|@": {
+    "error": "judge role '@' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/fast-only|@bad name": {
+    "error": "judge role '@bad name' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/fast-only|@bare": {
+    "error": "judge role '@bare' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/fast-only|@coding": {
+    "error": "judge role '@coding' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/fast-only|@coding:low": {
+    "error": "judge role '@coding:low' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/fast-only|@fast": {
+    "judge": {
+      "role": "@fast",
+      "ref": "anthropic/claude-haiku-4-5:low",
+      "provider": "anthropic"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "anthropic/claude-haiku-4-5:low"
+    ]
+  },
+  "entry-memory-eval/fast-only|@fast:HIGH": {
+    "error": "judge role '@fast:HIGH' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/fast-only|@fast:bogus": {
+    "error": "judge role '@fast:bogus' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/fast-only|@fast:high": {
+    "judge": {
+      "role": "@fast",
+      "ref": "anthropic/claude-haiku-4-5:high",
+      "provider": "anthropic"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "anthropic/claude-haiku-4-5:high"
+    ]
+  },
+  "entry-memory-eval/fast-only|@ghost": {
+    "error": "judge role '@ghost' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/fast-only|@naming": {
+    "error": "judge role '@naming' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/fast-only|@planning": {
+    "error": "judge role '@planning' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/fast-only|@planning:minimal": {
+    "error": "judge role '@planning:minimal' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/fast-only|@presetonly": {
+    "error": "judge role '@presetonly' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/fast-only|@research": {
+    "error": "judge role '@research' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/fast-only|@reviewer": {
+    "error": "judge role '@reviewer' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/fast-only|@scribe": {
+    "error": "judge role '@scribe' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/fast-only|@unknownrole": {
+    "error": "judge role '@unknownrole' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/fast-only|@upper": {
+    "error": "judge role '@upper' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/fast-only|@vendorfree": {
+    "error": "judge role '@vendorfree' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/fast-only|@vision": {
+    "error": "judge role '@vision' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/fast-only|anthropic/claude-haiku-4-5": {
+    "judge": {
+      "ref": "anthropic/claude-haiku-4-5",
+      "provider": "anthropic"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "anthropic/claude-haiku-4-5"
+    ]
+  },
+  "entry-memory-eval/fast-only|anthropic/claude-haiku-4-5:HIGH": {
+    "judge": {
+      "ref": "anthropic/claude-haiku-4-5:HIGH",
+      "provider": "anthropic"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "anthropic/claude-haiku-4-5:HIGH"
+    ]
+  },
+  "entry-memory-eval/fast-only|anthropic/claude-haiku-4-5:medium": {
+    "judge": {
+      "ref": "anthropic/claude-haiku-4-5:medium",
+      "provider": "anthropic"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "anthropic/claude-haiku-4-5:medium"
+    ]
+  },
+  "entry-memory-eval/fast-only|claude-haiku-4-5": {
+    "judge": {
+      "ref": "claude-haiku-4-5",
+      "provider": "claude-haiku-4-5"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "claude-haiku-4-5"
+    ]
+  },
+  "entry-memory-eval/fast-only|claude-haiku-4-5:low": {
+    "judge": {
+      "ref": "claude-haiku-4-5:low",
+      "provider": "claude-haiku-4-5"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "claude-haiku-4-5:low"
+    ]
+  },
+  "entry-memory-eval/fast-only|nope/missing-model": {
+    "judge": {
+      "ref": "nope/missing-model",
+      "provider": "nope"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "nope/missing-model"
+    ]
+  },
+  "entry-memory-eval/fast-only|openrouter/vendor:free": {
+    "judge": {
+      "ref": "openrouter/vendor:free",
+      "provider": "openrouter"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "openrouter/vendor:free"
+    ]
+  },
+  "entry-memory-eval/malformed|<default>": {
+    "error": "providers file <PROVIDERS> is not valid JSON (Expected ',' or '}' after property value in JSON at position 50 (line 1 column 51))"
+  },
+  "entry-memory-eval/malformed|@": {
+    "error": "providers file <PROVIDERS> is not valid JSON (Expected ',' or '}' after property value in JSON at position 50 (line 1 column 51))"
+  },
+  "entry-memory-eval/malformed|@bad name": {
+    "error": "providers file <PROVIDERS> is not valid JSON (Expected ',' or '}' after property value in JSON at position 50 (line 1 column 51))"
+  },
+  "entry-memory-eval/malformed|@bare": {
+    "error": "providers file <PROVIDERS> is not valid JSON (Expected ',' or '}' after property value in JSON at position 50 (line 1 column 51))"
+  },
+  "entry-memory-eval/malformed|@coding": {
+    "error": "providers file <PROVIDERS> is not valid JSON (Expected ',' or '}' after property value in JSON at position 50 (line 1 column 51))"
+  },
+  "entry-memory-eval/malformed|@coding:low": {
+    "error": "providers file <PROVIDERS> is not valid JSON (Expected ',' or '}' after property value in JSON at position 50 (line 1 column 51))"
+  },
+  "entry-memory-eval/malformed|@fast": {
+    "error": "providers file <PROVIDERS> is not valid JSON (Expected ',' or '}' after property value in JSON at position 50 (line 1 column 51))"
+  },
+  "entry-memory-eval/malformed|@fast:HIGH": {
+    "error": "providers file <PROVIDERS> is not valid JSON (Expected ',' or '}' after property value in JSON at position 50 (line 1 column 51))"
+  },
+  "entry-memory-eval/malformed|@fast:bogus": {
+    "error": "providers file <PROVIDERS> is not valid JSON (Expected ',' or '}' after property value in JSON at position 50 (line 1 column 51))"
+  },
+  "entry-memory-eval/malformed|@fast:high": {
+    "error": "providers file <PROVIDERS> is not valid JSON (Expected ',' or '}' after property value in JSON at position 50 (line 1 column 51))"
+  },
+  "entry-memory-eval/malformed|@ghost": {
+    "error": "providers file <PROVIDERS> is not valid JSON (Expected ',' or '}' after property value in JSON at position 50 (line 1 column 51))"
+  },
+  "entry-memory-eval/malformed|@naming": {
+    "error": "providers file <PROVIDERS> is not valid JSON (Expected ',' or '}' after property value in JSON at position 50 (line 1 column 51))"
+  },
+  "entry-memory-eval/malformed|@planning": {
+    "error": "providers file <PROVIDERS> is not valid JSON (Expected ',' or '}' after property value in JSON at position 50 (line 1 column 51))"
+  },
+  "entry-memory-eval/malformed|@planning:minimal": {
+    "error": "providers file <PROVIDERS> is not valid JSON (Expected ',' or '}' after property value in JSON at position 50 (line 1 column 51))"
+  },
+  "entry-memory-eval/malformed|@presetonly": {
+    "error": "providers file <PROVIDERS> is not valid JSON (Expected ',' or '}' after property value in JSON at position 50 (line 1 column 51))"
+  },
+  "entry-memory-eval/malformed|@research": {
+    "error": "providers file <PROVIDERS> is not valid JSON (Expected ',' or '}' after property value in JSON at position 50 (line 1 column 51))"
+  },
+  "entry-memory-eval/malformed|@reviewer": {
+    "error": "providers file <PROVIDERS> is not valid JSON (Expected ',' or '}' after property value in JSON at position 50 (line 1 column 51))"
+  },
+  "entry-memory-eval/malformed|@scribe": {
+    "error": "providers file <PROVIDERS> is not valid JSON (Expected ',' or '}' after property value in JSON at position 50 (line 1 column 51))"
+  },
+  "entry-memory-eval/malformed|@unknownrole": {
+    "error": "providers file <PROVIDERS> is not valid JSON (Expected ',' or '}' after property value in JSON at position 50 (line 1 column 51))"
+  },
+  "entry-memory-eval/malformed|@upper": {
+    "error": "providers file <PROVIDERS> is not valid JSON (Expected ',' or '}' after property value in JSON at position 50 (line 1 column 51))"
+  },
+  "entry-memory-eval/malformed|@vendorfree": {
+    "error": "providers file <PROVIDERS> is not valid JSON (Expected ',' or '}' after property value in JSON at position 50 (line 1 column 51))"
+  },
+  "entry-memory-eval/malformed|@vision": {
+    "error": "providers file <PROVIDERS> is not valid JSON (Expected ',' or '}' after property value in JSON at position 50 (line 1 column 51))"
+  },
+  "entry-memory-eval/malformed|anthropic/claude-haiku-4-5": {
+    "judge": {
+      "ref": "anthropic/claude-haiku-4-5",
+      "provider": "anthropic"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "anthropic/claude-haiku-4-5"
+    ]
+  },
+  "entry-memory-eval/malformed|anthropic/claude-haiku-4-5:HIGH": {
+    "judge": {
+      "ref": "anthropic/claude-haiku-4-5:HIGH",
+      "provider": "anthropic"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "anthropic/claude-haiku-4-5:HIGH"
+    ]
+  },
+  "entry-memory-eval/malformed|anthropic/claude-haiku-4-5:medium": {
+    "judge": {
+      "ref": "anthropic/claude-haiku-4-5:medium",
+      "provider": "anthropic"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "anthropic/claude-haiku-4-5:medium"
+    ]
+  },
+  "entry-memory-eval/malformed|claude-haiku-4-5": {
+    "judge": {
+      "ref": "claude-haiku-4-5",
+      "provider": "claude-haiku-4-5"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "claude-haiku-4-5"
+    ]
+  },
+  "entry-memory-eval/malformed|claude-haiku-4-5:low": {
+    "judge": {
+      "ref": "claude-haiku-4-5:low",
+      "provider": "claude-haiku-4-5"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "claude-haiku-4-5:low"
+    ]
+  },
+  "entry-memory-eval/malformed|nope/missing-model": {
+    "judge": {
+      "ref": "nope/missing-model",
+      "provider": "nope"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "nope/missing-model"
+    ]
+  },
+  "entry-memory-eval/malformed|openrouter/vendor:free": {
+    "judge": {
+      "ref": "openrouter/vendor:free",
+      "provider": "openrouter"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "openrouter/vendor:free"
+    ]
+  },
+  "entry-memory-eval/naming-bare|<default>": {
+    "error": "judge role '@review' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-bare|@": {
+    "error": "judge role '@' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-bare|@bad name": {
+    "error": "judge role '@bad name' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-bare|@bare": {
+    "error": "judge role '@bare' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-bare|@coding": {
+    "error": "judge role '@coding' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-bare|@coding:low": {
+    "error": "judge role '@coding:low' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-bare|@fast": {
+    "judge": {
+      "role": "@fast",
+      "ref": "anthropic/claude-haiku-4-5",
+      "provider": "anthropic"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "anthropic/claude-haiku-4-5"
+    ]
+  },
+  "entry-memory-eval/naming-bare|@fast:HIGH": {
+    "error": "judge role '@fast:HIGH' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-bare|@fast:bogus": {
+    "error": "judge role '@fast:bogus' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-bare|@fast:high": {
+    "judge": {
+      "role": "@fast",
+      "ref": "anthropic/claude-haiku-4-5:high",
+      "provider": "anthropic"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "anthropic/claude-haiku-4-5:high"
+    ]
+  },
+  "entry-memory-eval/naming-bare|@ghost": {
+    "error": "judge role '@ghost' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-bare|@naming": {
+    "judge": {
+      "role": "@naming",
+      "ref": "claude-haiku-4-5",
+      "provider": "claude-haiku-4-5"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "claude-haiku-4-5"
+    ]
+  },
+  "entry-memory-eval/naming-bare|@planning": {
+    "error": "judge role '@planning' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-bare|@planning:minimal": {
+    "error": "judge role '@planning:minimal' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-bare|@presetonly": {
+    "error": "judge role '@presetonly' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-bare|@research": {
+    "error": "judge role '@research' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-bare|@reviewer": {
+    "error": "judge role '@reviewer' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-bare|@scribe": {
+    "error": "judge role '@scribe' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-bare|@unknownrole": {
+    "error": "judge role '@unknownrole' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-bare|@upper": {
+    "error": "judge role '@upper' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-bare|@vendorfree": {
+    "error": "judge role '@vendorfree' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-bare|@vision": {
+    "error": "judge role '@vision' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-bare|anthropic/claude-haiku-4-5": {
+    "judge": {
+      "ref": "anthropic/claude-haiku-4-5",
+      "provider": "anthropic"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "anthropic/claude-haiku-4-5"
+    ]
+  },
+  "entry-memory-eval/naming-bare|anthropic/claude-haiku-4-5:HIGH": {
+    "judge": {
+      "ref": "anthropic/claude-haiku-4-5:HIGH",
+      "provider": "anthropic"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "anthropic/claude-haiku-4-5:HIGH"
+    ]
+  },
+  "entry-memory-eval/naming-bare|anthropic/claude-haiku-4-5:medium": {
+    "judge": {
+      "ref": "anthropic/claude-haiku-4-5:medium",
+      "provider": "anthropic"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "anthropic/claude-haiku-4-5:medium"
+    ]
+  },
+  "entry-memory-eval/naming-bare|claude-haiku-4-5": {
+    "judge": {
+      "ref": "claude-haiku-4-5",
+      "provider": "claude-haiku-4-5"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "claude-haiku-4-5"
+    ]
+  },
+  "entry-memory-eval/naming-bare|claude-haiku-4-5:low": {
+    "judge": {
+      "ref": "claude-haiku-4-5:low",
+      "provider": "claude-haiku-4-5"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "claude-haiku-4-5:low"
+    ]
+  },
+  "entry-memory-eval/naming-bare|nope/missing-model": {
+    "judge": {
+      "ref": "nope/missing-model",
+      "provider": "nope"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "nope/missing-model"
+    ]
+  },
+  "entry-memory-eval/naming-bare|openrouter/vendor:free": {
+    "judge": {
+      "ref": "openrouter/vendor:free",
+      "provider": "openrouter"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "openrouter/vendor:free"
+    ]
+  },
+  "entry-memory-eval/naming-ghost|<default>": {
+    "error": "judge role '@review' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-ghost|@": {
+    "error": "judge role '@' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-ghost|@bad name": {
+    "error": "judge role '@bad name' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-ghost|@bare": {
+    "error": "judge role '@bare' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-ghost|@coding": {
+    "error": "judge role '@coding' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-ghost|@coding:low": {
+    "error": "judge role '@coding:low' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-ghost|@fast": {
+    "judge": {
+      "role": "@fast",
+      "ref": "anthropic/claude-haiku-4-5",
+      "provider": "anthropic"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "anthropic/claude-haiku-4-5"
+    ]
+  },
+  "entry-memory-eval/naming-ghost|@fast:HIGH": {
+    "error": "judge role '@fast:HIGH' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-ghost|@fast:bogus": {
+    "error": "judge role '@fast:bogus' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-ghost|@fast:high": {
+    "judge": {
+      "role": "@fast",
+      "ref": "anthropic/claude-haiku-4-5:high",
+      "provider": "anthropic"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "anthropic/claude-haiku-4-5:high"
+    ]
+  },
+  "entry-memory-eval/naming-ghost|@ghost": {
+    "error": "judge role '@ghost' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-ghost|@naming": {
+    "judge": {
+      "role": "@naming",
+      "ref": "nope/missing-model",
+      "provider": "nope"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "nope/missing-model"
+    ]
+  },
+  "entry-memory-eval/naming-ghost|@planning": {
+    "error": "judge role '@planning' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-ghost|@planning:minimal": {
+    "error": "judge role '@planning:minimal' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-ghost|@presetonly": {
+    "error": "judge role '@presetonly' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-ghost|@research": {
+    "error": "judge role '@research' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-ghost|@reviewer": {
+    "error": "judge role '@reviewer' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-ghost|@scribe": {
+    "error": "judge role '@scribe' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-ghost|@unknownrole": {
+    "error": "judge role '@unknownrole' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-ghost|@upper": {
+    "error": "judge role '@upper' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-ghost|@vendorfree": {
+    "error": "judge role '@vendorfree' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-ghost|@vision": {
+    "error": "judge role '@vision' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-ghost|anthropic/claude-haiku-4-5": {
+    "judge": {
+      "ref": "anthropic/claude-haiku-4-5",
+      "provider": "anthropic"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "anthropic/claude-haiku-4-5"
+    ]
+  },
+  "entry-memory-eval/naming-ghost|anthropic/claude-haiku-4-5:HIGH": {
+    "judge": {
+      "ref": "anthropic/claude-haiku-4-5:HIGH",
+      "provider": "anthropic"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "anthropic/claude-haiku-4-5:HIGH"
+    ]
+  },
+  "entry-memory-eval/naming-ghost|anthropic/claude-haiku-4-5:medium": {
+    "judge": {
+      "ref": "anthropic/claude-haiku-4-5:medium",
+      "provider": "anthropic"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "anthropic/claude-haiku-4-5:medium"
+    ]
+  },
+  "entry-memory-eval/naming-ghost|claude-haiku-4-5": {
+    "judge": {
+      "ref": "claude-haiku-4-5",
+      "provider": "claude-haiku-4-5"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "claude-haiku-4-5"
+    ]
+  },
+  "entry-memory-eval/naming-ghost|claude-haiku-4-5:low": {
+    "judge": {
+      "ref": "claude-haiku-4-5:low",
+      "provider": "claude-haiku-4-5"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "claude-haiku-4-5:low"
+    ]
+  },
+  "entry-memory-eval/naming-ghost|nope/missing-model": {
+    "judge": {
+      "ref": "nope/missing-model",
+      "provider": "nope"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "nope/missing-model"
+    ]
+  },
+  "entry-memory-eval/naming-ghost|openrouter/vendor:free": {
+    "judge": {
+      "ref": "openrouter/vendor:free",
+      "provider": "openrouter"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "openrouter/vendor:free"
+    ]
+  },
+  "entry-memory-eval/naming-only|<default>": {
+    "error": "judge role '@review' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-only|@": {
+    "error": "judge role '@' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-only|@bad name": {
+    "error": "judge role '@bad name' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-only|@bare": {
+    "error": "judge role '@bare' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-only|@coding": {
+    "error": "judge role '@coding' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-only|@coding:low": {
+    "error": "judge role '@coding:low' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-only|@fast": {
+    "error": "judge role '@fast' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-only|@fast:HIGH": {
+    "error": "judge role '@fast:HIGH' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-only|@fast:bogus": {
+    "error": "judge role '@fast:bogus' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-only|@fast:high": {
+    "error": "judge role '@fast:high' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-only|@ghost": {
+    "error": "judge role '@ghost' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-only|@naming": {
+    "judge": {
+      "role": "@naming",
+      "ref": "openai/gpt-5-mini",
+      "provider": "openai"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "openai/gpt-5-mini"
+    ]
+  },
+  "entry-memory-eval/naming-only|@planning": {
+    "error": "judge role '@planning' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-only|@planning:minimal": {
+    "error": "judge role '@planning:minimal' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-only|@presetonly": {
+    "error": "judge role '@presetonly' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-only|@research": {
+    "error": "judge role '@research' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-only|@reviewer": {
+    "error": "judge role '@reviewer' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-only|@scribe": {
+    "error": "judge role '@scribe' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-only|@unknownrole": {
+    "error": "judge role '@unknownrole' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-only|@upper": {
+    "error": "judge role '@upper' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-only|@vendorfree": {
+    "error": "judge role '@vendorfree' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-only|@vision": {
+    "error": "judge role '@vision' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/naming-only|anthropic/claude-haiku-4-5": {
+    "judge": {
+      "ref": "anthropic/claude-haiku-4-5",
+      "provider": "anthropic"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "anthropic/claude-haiku-4-5"
+    ]
+  },
+  "entry-memory-eval/naming-only|anthropic/claude-haiku-4-5:HIGH": {
+    "judge": {
+      "ref": "anthropic/claude-haiku-4-5:HIGH",
+      "provider": "anthropic"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "anthropic/claude-haiku-4-5:HIGH"
+    ]
+  },
+  "entry-memory-eval/naming-only|anthropic/claude-haiku-4-5:medium": {
+    "judge": {
+      "ref": "anthropic/claude-haiku-4-5:medium",
+      "provider": "anthropic"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "anthropic/claude-haiku-4-5:medium"
+    ]
+  },
+  "entry-memory-eval/naming-only|claude-haiku-4-5": {
+    "judge": {
+      "ref": "claude-haiku-4-5",
+      "provider": "claude-haiku-4-5"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "claude-haiku-4-5"
+    ]
+  },
+  "entry-memory-eval/naming-only|claude-haiku-4-5:low": {
+    "judge": {
+      "ref": "claude-haiku-4-5:low",
+      "provider": "claude-haiku-4-5"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "claude-haiku-4-5:low"
+    ]
+  },
+  "entry-memory-eval/naming-only|nope/missing-model": {
+    "judge": {
+      "ref": "nope/missing-model",
+      "provider": "nope"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "nope/missing-model"
+    ]
+  },
+  "entry-memory-eval/naming-only|openrouter/vendor:free": {
+    "judge": {
+      "ref": "openrouter/vendor:free",
+      "provider": "openrouter"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "openrouter/vendor:free"
+    ]
+  },
+  "entry-memory-eval/standard|<default>": {
+    "error": "judge role '@review' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/standard|@": {
+    "error": "judge role '@' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/standard|@bad name": {
+    "error": "judge role '@bad name' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/standard|@bare": {
+    "judge": {
+      "role": "@bare",
+      "ref": "claude-haiku-4-5",
+      "provider": "claude-haiku-4-5"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "claude-haiku-4-5"
+    ]
+  },
+  "entry-memory-eval/standard|@coding": {
+    "judge": {
+      "role": "@coding",
+      "ref": "openai/gpt-5:high",
+      "provider": "openai"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "openai/gpt-5:high"
+    ]
+  },
+  "entry-memory-eval/standard|@coding:low": {
+    "judge": {
+      "role": "@coding",
+      "ref": "openai/gpt-5:low",
+      "provider": "openai"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "openai/gpt-5:low"
+    ]
+  },
+  "entry-memory-eval/standard|@fast": {
+    "judge": {
+      "role": "@fast",
+      "ref": "anthropic/claude-haiku-4-5:low",
+      "provider": "anthropic"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "anthropic/claude-haiku-4-5:low"
+    ]
+  },
+  "entry-memory-eval/standard|@fast:HIGH": {
+    "error": "judge role '@fast:HIGH' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/standard|@fast:bogus": {
+    "error": "judge role '@fast:bogus' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/standard|@fast:high": {
+    "judge": {
+      "role": "@fast",
+      "ref": "anthropic/claude-haiku-4-5:high",
+      "provider": "anthropic"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "anthropic/claude-haiku-4-5:high"
+    ]
+  },
+  "entry-memory-eval/standard|@ghost": {
+    "judge": {
+      "role": "@ghost",
+      "ref": "nope/missing-model",
+      "provider": "nope"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "nope/missing-model"
+    ]
+  },
+  "entry-memory-eval/standard|@naming": {
+    "judge": {
+      "role": "@naming",
+      "ref": "openai/gpt-5-mini",
+      "provider": "openai"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "openai/gpt-5-mini"
+    ]
+  },
+  "entry-memory-eval/standard|@planning": {
+    "judge": {
+      "role": "@planning",
+      "ref": "anthropic/claude-opus-4-5",
+      "provider": "anthropic"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "anthropic/claude-opus-4-5"
+    ]
+  },
+  "entry-memory-eval/standard|@planning:minimal": {
+    "judge": {
+      "role": "@planning",
+      "ref": "anthropic/claude-opus-4-5:minimal",
+      "provider": "anthropic"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "anthropic/claude-opus-4-5:minimal"
+    ]
+  },
+  "entry-memory-eval/standard|@presetonly": {
+    "error": "judge role '@presetonly' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/standard|@research": {
+    "error": "judge role '@research' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/standard|@reviewer": {
+    "judge": {
+      "role": "@reviewer",
+      "ref": "openai/gpt-5-mini:medium",
+      "provider": "openai"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "openai/gpt-5-mini:medium"
+    ]
+  },
+  "entry-memory-eval/standard|@scribe": {
+    "error": "judge role '@scribe' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/standard|@unknownrole": {
+    "error": "judge role '@unknownrole' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/standard|@upper": {
+    "judge": {
+      "role": "@upper",
+      "ref": "anthropic/claude-haiku-4-5:HIGH",
+      "provider": "anthropic"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "anthropic/claude-haiku-4-5:HIGH"
+    ]
+  },
+  "entry-memory-eval/standard|@vendorfree": {
+    "judge": {
+      "role": "@vendorfree",
+      "ref": "openrouter/vendor:free",
+      "provider": "openrouter"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "openrouter/vendor:free"
+    ]
+  },
+  "entry-memory-eval/standard|@vision": {
+    "error": "judge role '@vision' is not configured in <PROVIDERS>. Configure it (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]"
+  },
+  "entry-memory-eval/standard|anthropic/claude-haiku-4-5": {
+    "judge": {
+      "ref": "anthropic/claude-haiku-4-5",
+      "provider": "anthropic"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "anthropic/claude-haiku-4-5"
+    ]
+  },
+  "entry-memory-eval/standard|anthropic/claude-haiku-4-5:HIGH": {
+    "judge": {
+      "ref": "anthropic/claude-haiku-4-5:HIGH",
+      "provider": "anthropic"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "anthropic/claude-haiku-4-5:HIGH"
+    ]
+  },
+  "entry-memory-eval/standard|anthropic/claude-haiku-4-5:medium": {
+    "judge": {
+      "ref": "anthropic/claude-haiku-4-5:medium",
+      "provider": "anthropic"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "anthropic/claude-haiku-4-5:medium"
+    ]
+  },
+  "entry-memory-eval/standard|claude-haiku-4-5": {
+    "judge": {
+      "ref": "claude-haiku-4-5",
+      "provider": "claude-haiku-4-5"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "claude-haiku-4-5"
+    ]
+  },
+  "entry-memory-eval/standard|claude-haiku-4-5:low": {
+    "judge": {
+      "ref": "claude-haiku-4-5:low",
+      "provider": "claude-haiku-4-5"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "claude-haiku-4-5:low"
+    ]
+  },
+  "entry-memory-eval/standard|nope/missing-model": {
+    "judge": {
+      "ref": "nope/missing-model",
+      "provider": "nope"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "nope/missing-model"
+    ]
+  },
+  "entry-memory-eval/standard|openrouter/vendor:free": {
+    "judge": {
+      "ref": "openrouter/vendor:free",
+      "provider": "openrouter"
+    },
+    "argv": [
+      "-p",
+      "--no-session",
+      "--no-extensions",
+      "--no-skills",
+      "--no-context-files",
+      "--no-tools",
+      "--model",
+      "openrouter/vendor:free"
+    ]
+  }
+}
