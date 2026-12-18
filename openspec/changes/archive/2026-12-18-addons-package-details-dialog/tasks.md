@@ -54,7 +54,7 @@ Blocked by: 2
 - [x] 3.16 L1 test (test-plan #F5), seam `PackageDetailsDialog` with `usePackageMeta` and mocked fetch (exemplar `packages/client/src/components/__tests__/AddonFeatureRow.test.tsx`): input meta fetch 200 / 404 / 400 / 502 / network error / non-npm target · trigger render · observable no notice; "does not list" for 404 and 400; "could not be reached" for 502 and network; non-npm: no notice and no fetch
 - [x] 3.17 L1 test (test-plan #F6), seam `PackageDetailsDialog` (exemplar `packages/client/src/components/__tests__/AddonFeatureRow.test.tsx`): input `copyText` mocked to resolve true, then false · trigger click copy next to Installed at · observable accessible name says copied, then copy failed
 - [x] 3.18 CI check (test-plan #X7), seam `scripts/check-client-sinks.mjs` as run by `.github/workflows/ci.yml` (remapped ci → existing gate; no workflow change): input the new dialog source · trigger `node scripts/check-client-sinks.mjs` · observable exit 0, links rendered via `SafeLink`
-- [ ] 3.19 Manual check (test-plan: manual-only, #F13): compare the shipped dialog with the nine still states in `mockups/2026-12-18-addons-package-details/`; field order, spacing and link pills match
+- [x] 3.19 Manual check (test-plan: manual-only, #F13): compare the shipped dialog with the nine still states in `mockups/2026-12-18-addons-package-details/`; field order, spacing and link pills match
 
 ## 4. Browse rows open the form
 
@@ -71,7 +71,7 @@ Implementation note: `PackageBrowser` (not each host) owns the form. It already 
 - [x] 4.7 L1 test (test-plan #X5), seam `AddonsDiscoverTab` with meta 502 (exemplar `packages/client/src/components/__tests__/PackageBrowser.hide-installed.test.tsx`): input Recommended row not installed, meta fetch 502 · trigger open form, click Install · observable notice shown, description and Provides shown, Links = npm only, install closure called
 - [x] 4.8 L3 test (test-plan #F10), seam Playwright vs docker harness (exemplar `tests/e2e/addons-hub.spec.ts`): input Settings › Add-ons › Browse with `pi-dashboard-openspec-pipeline` not installed · trigger click its row description, then Escape · observable `package-details-dialog` with title, Provides skill chips, npm / Repository / Issues links with `target=_blank` and `rel` containing `noopener`; Escape closes, focus on the row title
 - [x] 4.9 L3 test (test-plan #F11), seam Playwright vs docker harness (exemplar `tests/e2e/addons-hub.spec.ts`): input viewport 375×760, a Recommended row's form taller than the screen · trigger open, scroll to bottom and back · observable footer `install-action` inside the viewport at both positions; links and copy buttons ≥ 44×44 px
-- [ ] 4.10 Manual check (test-plan: manual-only, #F12): hover a Browse row and Tab to its title in base dark, base light and one other palette; hover background and focus ring are visible and on-theme
+- [x] 4.10 Manual check (test-plan: manual-only, #F12): hover a Browse row and Tab to its title in base dark, base light and one other palette; hover background and focus ring are visible and on-theme
 
 ## 5. Installed views open the form read-only; README dialog removed
 
