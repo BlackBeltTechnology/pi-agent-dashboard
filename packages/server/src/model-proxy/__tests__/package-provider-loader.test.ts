@@ -426,6 +426,32 @@ describe("load + bind", () => {
     expect(loader.getRefreshState("native-p")).toBeUndefined();
   });
 
+  it("a late native replacement drops its Refresh snapshot (refresh-session-models-on-provider-change)", async () => {
+    const pkg = pkgExt("npm:@x/native", "@x/native");
+    let lateApi: FakeApi | undefined;
+    const refreshRuntime = vi.fn(async (ids: string[]) => ({
+      models: new Map(ids.map((id) => [id, [{ id: "old" }]])),
+      errors: new Map(),
+    }));
+    const { loader } = makeLoader(
+      {
+        extensions: [pkg],
+        configured: [],
+        factories: {
+          [pkg.path]: (api) => {
+            lateApi = api;
+            api.registerNativeProvider(nativeProvider("native-p"));
+          },
+        },
+      },
+      { refreshRuntime, getApplyStates: () => [{ name: "native-p", groupId: "g", applied: true }] },
+    );
+    await loader.requestRun({ trigger: "refresh", refresh: true });
+    expect(loader.getRefreshState("native-p")).toBeDefined();
+    lateApi!.registerNativeProvider(nativeProvider("native-p", 4));
+    expect(loader.getRefreshState("native-p")).toBeUndefined();
+  });
+
   it("#E49 a native registered after the factory returned is applied without another load and announced", async () => {
     const pkg = pkgExt("npm:@x/late-native", "@x/late-native");
     let lateApi: FakeApi | undefined;

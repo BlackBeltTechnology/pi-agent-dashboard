@@ -117,6 +117,16 @@ describe("PackageSharedModelsStore", () => {
     expect(JSON.parse(fs.readFileSync(realFile, "utf8")).keyconnect).toEqual(entry(["k"]));
   });
 
+  it("a dangling symlinked store gets its target created", async () => {
+    const target = path.join(tmp, "elsewhere", "store.json");
+    fs.mkdirSync(path.dirname(target));
+    fs.symlinkSync(target, file);
+    const store = new PackageSharedModelsStore({ isShared, path: file });
+    await store.write("keyconnect", entry(["k"]));
+    expect(fs.lstatSync(file).isSymbolicLink()).toBe(true);
+    expect(JSON.parse(fs.readFileSync(target, "utf8")).keyconnect).toEqual(entry(["k"]));
+  });
+
   it("#E5 pi reads what the adapter wrote", async () => {
     const store = new PackageSharedModelsStore({ isShared, path: file });
     const models = [

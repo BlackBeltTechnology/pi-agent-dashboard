@@ -551,6 +551,7 @@ export class PackageProviderLoader implements PackageProviderSource {
       if (!live()) return;
       group.registrations.set(name, config);
       group.hasProviders = true;
+      this.refreshState.delete(name);
       this.afterLateChange();
     };
     runtime.unregisterProvider = (name: string) => {
@@ -558,10 +559,14 @@ export class PackageProviderLoader implements PackageProviderSource {
       // Both maps: a name may be held as a config registration or a complete provider object.
       const removed = group.registrations.delete(name);
       if (!group.natives.delete(name) && !removed) return;
+      this.refreshState.delete(name);
       this.afterLateChange();
     };
     runtime.registerNativeProvider = (provider: { id?: string }) => {
-      if (live() && this.recordNative(group, provider)) this.afterLateChange();
+      if (!live() || !this.recordNative(group, provider)) return;
+      // A late replacement's models supersede the last Refresh snapshot.
+      if (typeof provider.id === "string") this.refreshState.delete(provider.id);
+      this.afterLateChange();
     };
     runtime.registerVirtualModel = (definition: { provider?: string; id?: string }) => {
       if (live()) this.recordVirtual(group, definition);

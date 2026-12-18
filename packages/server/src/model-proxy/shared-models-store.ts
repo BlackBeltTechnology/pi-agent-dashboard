@@ -12,9 +12,9 @@
  *
  * See change: refresh-session-models-on-provider-change.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { basename, dirname } from "node:path";
+import { basename, dirname, resolve } from "node:path";
 
 /** pi-ai `ModelsStoreEntry` (structural; the server does not depend on pi-ai directly). */
 export interface ModelsStoreEntry {
@@ -123,10 +123,10 @@ export class PackageSharedModelsStore {
     if (!existsSync(this.path)) {
       mkdirSync(dirname(this.path), { recursive: true });
       // Exclusive create: never truncate a file another process created after the check.
-      try {
-        writeFileSync(this.path, "{}", { ...FILE_MODE, flag: "wx" });
-      } catch (err) {
-        if ((err as { code?: string }).code !== "EEXIST") throw err;
+      // A dangling symlink (EEXIST yet still missing) gets its target created the same way.
+      createExclusive(this.path);
+      if (!existsSync(this.path) && lstatSync(this.path).isSymbolicLink()) {
+        createExclusive(resolve(dirname(this.path), readlinkSync(this.path)));
       }
     }
     const release = await acquireLock(this.path, options?.signal);
@@ -139,6 +139,14 @@ export class PackageSharedModelsStore {
     } finally {
       await release().catch(() => {});
     }
+  }
+}
+
+function createExclusive(path: string): void {
+  try {
+    writeFileSync(path, "{}", { ...FILE_MODE, flag: "wx" });
+  } catch (err) {
+    if ((err as { code?: string }).code !== "EEXIST") throw err;
   }
 }
 
