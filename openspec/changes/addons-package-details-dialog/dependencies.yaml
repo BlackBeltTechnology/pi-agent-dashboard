@@ -1,0 +1,11 @@
+# Changes that must ship before this one. Each entry: `- change: <name>` with an optional `reason: <why>`.
+# addons-browse-hide-installed already shipped (#1354, archived 2026-12-17); this change builds on its merged state.
+blocked_by: []
+# Changes the dashboard may infer a dependency on that are NOT one (suppresses the inferred edge).
+not_blocked_by:
+  - change: add-claude-marketplace-plugins
+    reason: shares package-browse, pi-resources-view, PackageBrowser.tsx and package-routes.ts, but adds a separate marketplace view and marketplace routes; neither change needs the other's behaviour
+# Changes that are related but impose no order.
+related:
+  - change: add-claude-marketplace-plugins
+    reason: both edit PackageBrowser.tsx (its marketplace view vs. onViewReadme -> onOpenDetails), package-routes.ts, and the package-browse / pi-resources-view specs; whichever lands second rebases

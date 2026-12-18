@@ -1,0 +1,616 @@
+{
+ "recommended": [
+  {
+   "id": "pi-flows",
+   "source": "npm:@blackbelt-technology/pi-flows",
+   "displayName": "pi-flows",
+   "fallbackDescription": "Flow engine, dashboard, and orchestration extensions for pi. Powers the dashboard's Flow view, role aliases, and multi-agent orchestration tools.",
+   "status": "strongly-suggested",
+   "unlocks": [
+    "Flow dashboard",
+    "Role aliases (@planning, @coding, \u2026)",
+    "subagent / flow_write / flow_results / agent_write / ask_user / skill_read / finish tools"
+   ],
+   "toolsRegistered": [
+    "subagent",
+    "agent_catalog",
+    "agent_write",
+    "flow_write",
+    "flow_results",
+    "skill_read",
+    "ask_user",
+    "finish",
+    "flow_run",
+    "flow_control"
+   ],
+   "autowired": true,
+   "description": "Flow engine, dashboard, and orchestration extensions for pi",
+   "version": "0.14.0",
+   "installed": {
+    "scope": "global"
+   },
+   "activeInPi": true,
+   "updateAvailable": false
+  },
+  {
+   "id": "pi-hermes-memory",
+   "source": "npm:pi-hermes-memory",
+   "displayName": "pi-hermes-memory",
+   "fallbackDescription": "Default persistent cross-session memory backend: token-aware, policy-only memory, SQLite FTS5 session search, secret scanning, auto-consolidation, and procedural skills. Local-first; no external service required.",
+   "status": "optional",
+   "unlocks": [
+    "Persistent memory (memory, memory_search)",
+    "Cross-session conversation search (session_search)",
+    "Procedural skills (skill_manage)"
+   ],
+   "toolsRegistered": [
+    "memory",
+    "memory_search",
+    "session_search",
+    "skill_manage"
+   ],
+   "autowired": true,
+   "description": "\ud83e\udde0 Persistent memory + \ud83d\udd0d session search + \ud83d\udee1\ufe0f secret scanning for Pi. Token-aware policy-only memory by default, SQLite FTS5 search, auto-consolidation, procedural skills. 732 tests. Ported from Hermes agent.",
+   "version": "0.13.0",
+   "installed": {
+    "scope": null
+   },
+   "activeInPi": false,
+   "updateAvailable": false
+  },
+  {
+   "id": "@blackbelt-technology/pi-dashboard-document-converter",
+   "source": "npm:@blackbelt-technology/pi-dashboard-document-converter",
+   "displayName": "pi-dashboard-document-converter",
+   "fallbackDescription": "TypeScript facade + skill over a Dockerized Python document engine (pi-doc-engine). Ingest PDF/DOCX/PPTX/XLSX \u2192 provenance-stamped Markdown for kb (selectable OCR); produce templated DOCX/PDF from Markdown with diagrams, TOC, cover page, and round-trip edit/merge. Requires Docker.",
+   "status": "optional",
+   "unlocks": [
+    "document-converter skill (bidirectional doc conversion)",
+    "Ingest docs \u2192 Markdown for kb; produce DOCX/PDF from Markdown"
+   ],
+   "requires": {
+    "binaries": [
+     "docker"
+    ]
+   },
+   "description": "TypeScript facade over a Dockerized Python document engine (pi-doc-engine). Bidirectional: ingest any format to provenance-stamped Markdown for kb, produce templated DOCX/PDF with diagrams. Engine quarantined in Docker; TS is the only call surface.",
+   "version": "0.12.1",
+   "installed": {
+    "scope": "global"
+   },
+   "activeInPi": true,
+   "updateAvailable": false,
+   "skillsRegistered": [
+    "document-converter",
+    "doc-summarizer"
+   ],
+   "requirements": {
+    "piExtensions": [],
+    "binaries": [
+     {
+      "name": "docker",
+      "satisfied": true
+     }
+    ],
+    "services": [],
+    "paths": []
+   },
+   "missingRequirements": []
+  },
+  {
+   "id": "@blackbelt-technology/pi-dashboard-video-transcription",
+   "source": "npm:@blackbelt-technology/pi-dashboard-video-transcription",
+   "displayName": "pi-dashboard-video-transcription",
+   "fallbackDescription": "Pi skill + CLI (pi-transcribe) that transcribes local video/audio in-place to speaker-diarized SRT via the Soniox async API, with long-recording chunking and idempotent re-runs. Full TypeScript port of the standalone skill (no Python). Needs ffmpeg/ffprobe on PATH and a SONIOX_API_KEY.",
+   "status": "optional",
+   "unlocks": [
+    "video-transcription skill (/transcribe audio/video to speaker-diarized SRT)",
+    "pi-transcribe CLI"
+   ],
+   "requires": {
+    "binaries": [
+     "ffmpeg",
+     "ffprobe"
+    ]
+   },
+   "description": "Full TypeScript port of the video-transcription pi skill. Transcribes local video/audio to speaker-diarized SRT via the Soniox async API (default) or AssemblyAI (opt-in, EU endpoint), with long-recording chunking and idempotent re-runs. ffmpeg/ffprobe are",
+   "version": "0.12.1",
+   "installed": {
+    "scope": "global"
+   },
+   "activeInPi": true,
+   "updateAvailable": false,
+   "skillsRegistered": [
+    "video-transcription",
+    "speaker-id",
+    "youtube-srt"
+   ],
+   "requirements": {
+    "piExtensions": [],
+    "binaries": [
+     {
+      "name": "ffmpeg",
+      "satisfied": true
+     },
+     {
+      "name": "ffprobe",
+      "satisfied": true
+     }
+    ],
+    "services": [],
+    "paths": []
+   },
+   "missingRequirements": []
+  },
+  {
+   "id": "@blackbelt-technology/pi-untrusted-content-guard",
+   "source": "npm:@blackbelt-technology/pi-untrusted-content-guard",
+   "displayName": "pi-untrusted-content-guard",
+   "fallbackDescription": "Defends against indirect prompt injection: strips hidden payloads from untrusted tool results (web pages, search, email), spotlights them as data, and asks for confirmation before sensitive tools (bash, *_send, *_delete, ...) once untrusted content entered the run. Not installed by default; install to enable. Active on install in strip mode; a project's settings can only tighten it.",
+   "status": "strongly-suggested",
+   "unlocks": [
+    "Hidden prompt-injection payload removal in untrusted tool results",
+    "Confirmation gate on sensitive tools after untrusted content was read"
+   ],
+   "autowired": true,
+   "description": "Pi extension that detects and neutralises hidden prompt-injection payloads in untrusted tool results, spotlights them, and gates sensitive tools behind confirmation after untrusted content was read.",
+   "version": "0.12.1",
+   "installed": {
+    "scope": null
+   },
+   "activeInPi": false,
+   "updateAvailable": false
+  },
+  {
+   "id": "@blackbelt-technology/pi-dashboard-context-manager",
+   "source": "npm:@blackbelt-technology/pi-dashboard-context-manager",
+   "displayName": "pi-dashboard-context-manager",
+   "fallbackDescription": "Context manager kernel: a flag-gated pi extension that owns the hook chassis, the shared registry and the pinned system-prompt block for dashboard context extensions.",
+   "status": "optional",
+   "unlocks": [
+    "Shared hook chassis + pinned system-prompt block for context extensions"
+   ],
+   "description": "Context manager kernel: a flag-gated pi extension that owns the hook chassis, the shared registry and the pinned system-prompt block for dashboard context extensions.",
+   "version": "0.12.1",
+   "installed": {
+    "scope": null
+   },
+   "activeInPi": false,
+   "updateAvailable": false
+  },
+  {
+   "id": "@blackbelt-technology/pi-dashboard-omni-embed",
+   "source": "npm:@blackbelt-technology/pi-dashboard-omni-embed",
+   "displayName": "pi-dashboard-omni-embed",
+   "fallbackDescription": "Local omni-modal embedding sidecar for the dashboard knowledge base: a uv-managed Python service (loopback, bearer token) serving Ovis-Omni-Embedding-3B vectors. Exposes the pi-omni-embed CLI. Uses uv and ffmpeg.",
+   "status": "optional",
+   "unlocks": [
+    "pi-omni-embed CLI (serve, pull, validate, doctor)",
+    "Omni-modal (audio/video/image) embeddings for the knowledge base"
+   ],
+   "description": "Local omni-modal embedding sidecar for the pi dashboard knowledge base: a uv-managed Python service (loopback, bearer token, allowlisted file inputs) serving Ovis-Omni-Embedding-3B vectors, plus the `pi-omni-embed` bin shim (serve, pull, validate, doctor,",
+   "version": "0.12.1",
+   "installed": {
+    "scope": null
+   },
+   "activeInPi": false,
+   "updateAvailable": false
+  },
+  {
+   "id": "@blackbelt-technology/pi-dashboard-openspec-pipeline",
+   "source": "npm:@blackbelt-technology/pi-dashboard-openspec-pipeline",
+   "displayName": "pi-dashboard-openspec-pipeline",
+   "fallbackDescription": "Portable OpenSpec pipeline: plan-proposal, ship-it and ship-change orchestrator skills driven by .pi/openspec-pipeline.json, a setup wizard and the openspec-pipeline CLI. Works in worktree, branch or in-place isolation, with or without the dashboard.",
+   "status": "optional",
+   "unlocks": [
+    "plan-proposal / ship-it / ship-change / setup-openspec-pipeline skills",
+    "openspec-pipeline CLI"
+   ],
+   "description": "Portable OpenSpec pipeline for pi sessions \u2014 plan-proposal, ship-it and ship-change orchestrator skills driven by a project config (.pi/openspec-pipeline.json), a setup wizard, and compiled helper scripts behind one `openspec-pipeline` CLI. Works without ",
+   "version": "0.12.1",
+   "installed": {
+    "scope": null
+   },
+   "activeInPi": false,
+   "updateAvailable": false,
+   "skillsRegistered": [
+    "plan-proposal",
+    "ship-it",
+    "ship-change",
+    "setup-openspec-pipeline"
+   ]
+  },
+  {
+   "id": "@blackbelt-technology/pi-dashboard-skap",
+   "source": "npm:@blackbelt-technology/pi-dashboard-skap",
+   "displayName": "pi-dashboard-skap",
+   "fallbackDescription": "Code-first game assets with the skap CLI: three.js *.asset.js, PNG preview renders, triangle budget checks, GLB/STL/module export and hand-off to Blender.",
+   "status": "optional",
+   "unlocks": [
+    "skap skill (code-first game assets, GLB/STL export)"
+   ],
+   "description": "Pi skill: code-first game assets with the skap CLI - three.js *.asset.js, PNG preview renders, triangle budget checks, GLB/STL/module export, hand-off to Blender",
+   "version": "0.12.1",
+   "installed": {
+    "scope": null
+   },
+   "activeInPi": false,
+   "updateAvailable": false,
+   "skillsRegistered": [
+    "skap"
+   ]
+  },
+  {
+   "id": "@blackbelt-technology/pi-dashboard-obs-studio-plugin",
+   "source": "npm:@blackbelt-technology/pi-dashboard-obs-studio-plugin",
+   "displayName": "pi-dashboard-obs-studio-plugin",
+   "fallbackDescription": "OBS Studio for pi agents: detect/install, obs-websocket provisioning as a managed service, the pi-obs CLI and skill (scenes, cameras, virtual camera, recording, stream target, screenshots, diagnostics).",
+   "status": "optional",
+   "unlocks": [
+    "obs-studio skill (drive OBS scenes, virtual camera, recording)",
+    "pi-obs CLI"
+   ],
+   "dashboardPlugin": "obs-studio",
+   "description": "OBS Studio for pi agents and the dashboard \u2014 detect/install, obs-websocket provisioning as a managed service, the pi-obs CLI and skill, and a remote scene/virtual-camera/record panel.",
+   "version": "0.12.1",
+   "installed": {
+    "scope": null
+   },
+   "activeInPi": false,
+   "updateAvailable": false,
+   "skillsRegistered": [
+    "obs-studio"
+   ],
+   "dashboardPluginInstalled": true
+  },
+  {
+   "id": "@blackbelt-technology/pi-dashboard-craft-web-plugin",
+   "source": "npm:@blackbelt-technology/pi-dashboard-craft-web-plugin",
+   "displayName": "pi-dashboard-craft-web-plugin",
+   "fallbackDescription": "Skill for live-editing documents open in the dashboard editor pane with the ArtCraft web editors (craft_control), paired with the craft-web dashboard plugin.",
+   "status": "optional",
+   "unlocks": [
+    "craft-live-edit skill (edit the document open in the editor pane live)"
+   ],
+   "dashboardPlugin": "craft-web",
+   "description": "Dashboard plugin that edits and views files in the editor pane with the ArtCraft web builds (WordCraft, GridCraft, PdfCraft, CADCraft, DesignCraft, SoundCraft in place; PhotoCraft, VectorCraft, DeckCraft saving their native format next to the file; LightC",
+   "version": "0.12.1",
+   "installed": {
+    "scope": null
+   },
+   "activeInPi": false,
+   "updateAvailable": false,
+   "skillsRegistered": [
+    "craft-live-edit"
+   ],
+   "dashboardPluginInstalled": true
+  }
+ ],
+ "popular": [
+  {
+   "name": "billion-context",
+   "description": "A context-compression plugin \u2014 small context windows (a 100K context is enough), 5x fewer tokens, month-long single sessions (billions of tokens), and compression quality \u2014 for all agents: pi, OpenCode, Codex, Claude Code, and more. billion-context is all",
+   "version": "0.1.219",
+   "keywords": [
+    "context",
+    "compression",
+    "proxy",
+    "acp",
+    "ai",
+    "agent",
+    "claude-code",
+    "cursor",
+    "codex",
+    "aider",
+    "anthropic",
+    "openai",
+    "pi-package"
+   ],
+   "date": "2026-12-06T10:35:05.316Z",
+   "publisher": {
+    "email": "ranxianglei@gmail.com",
+    "username": "ranxianglei"
+   },
+   "links": {
+    "homepage": "https://github.com/ranxianglei/billion-context#readme",
+    "repository": "git+https://github.com/ranxianglei/billion-context.git",
+    "bugs": "https://github.com/ranxianglei/billion-context/issues",
+    "npm": "https://www.npmjs.com/package/billion-context"
+   },
+   "downloads": {
+    "monthly": 3398605,
+    "weekly": 428751
+   },
+   "types": []
+  },
+  {
+   "name": "pi-mcp-adapter",
+   "description": "MCP (Model Context Protocol) adapter extension for Pi coding agent",
+   "version": "7.0.1",
+   "keywords": [
+    "pi-package",
+    "pi",
+    "mcp",
+    "model-context-protocol",
+    "ai",
+    "coding-agent",
+    "extension",
+    "claude",
+    "llm"
+   ],
+   "date": "2026-11-04T05:43:33.957Z",
+   "publisher": {
+    "email": "nico.bailon@gmail.com",
+    "username": "nicopreme"
+   },
+   "links": {
+    "homepage": "https://github.com/nicobailon/pi-mcp-adapter#readme",
+    "repository": "git+https://github.com/nicobailon/pi-mcp-adapter.git",
+    "bugs": "https://github.com/nicobailon/pi-mcp-adapter/issues",
+    "npm": "https://www.npmjs.com/package/pi-mcp-adapter"
+   },
+   "downloads": {
+    "monthly": 2460080,
+    "weekly": 754764
+   },
+   "types": [
+    "extension"
+   ]
+  },
+  {
+   "name": "modern-web-guidance",
+   "description": "Keep your agent up to date on the latest web best practices.",
+   "version": "1.0.5",
+   "keywords": [
+    "pi-package"
+   ],
+   "date": "2026-12-14T15:01:00.523Z",
+   "publisher": {
+    "email": "npm-oidc-no-reply@github.com",
+    "trustedPublisher": {
+     "oidcConfigId": "8202e317-ef8e-4409-8529-d79962b53e03",
+     "id": "github"
+    },
+    "username": "GitHub Actions"
+   },
+   "links": {
+    "homepage": "https://developer.chrome.com/docs/modern-web-guidance",
+    "repository": "git+https://github.com/GoogleChrome/modern-web-guidance-src.git",
+    "bugs": "https://github.com/GoogleChrome/modern-web-guidance-src/issues",
+    "npm": "https://www.npmjs.com/package/modern-web-guidance"
+   },
+   "downloads": {
+    "monthly": 1900563,
+    "weekly": 463047
+   },
+   "types": []
+  },
+  {
+   "name": "pi-sleep-agent",
+   "description": "A reviewable sleep and dream cycle for Pi agent memory.",
+   "version": "0.8.29",
+   "keywords": [
+    "pi-package",
+    "pi",
+    "pi-extension",
+    "agent-skill",
+    "memory",
+    "sleep",
+    "replay"
+   ],
+   "date": "2026-12-13T19:20:09.872Z",
+   "publisher": {
+    "email": "yunussaaydin+13@gmail.com",
+    "username": "aydinnyunus"
+   },
+   "links": {
+    "homepage": "https://github.com/aydinnyunus/sleep#readme",
+    "repository": "git+https://github.com/aydinnyunus/sleep.git",
+    "bugs": "https://github.com/aydinnyunus/sleep/issues",
+    "npm": "https://www.npmjs.com/package/pi-sleep-agent"
+   },
+   "downloads": {
+    "monthly": 1239413,
+    "weekly": 494370
+   },
+   "types": [
+    "extension"
+   ]
+  },
+  {
+   "name": "pi-subagents",
+   "description": "Pi extension for single-agent delegation and scripted multi-agent workflows",
+   "version": "0.90.0",
+   "keywords": [
+    "pi-package",
+    "pi",
+    "pi-coding-agent",
+    "extension",
+    "subagents",
+    "ai",
+    "agents",
+    "cli"
+   ],
+   "date": "2026-11-22T23:44:20.291Z",
+   "publisher": {
+    "email": "npm-oidc-no-reply@github.com",
+    "trustedPublisher": {
+     "oidcConfigId": "36e1e529-d31d-4da1-825f-9bee28217d5f",
+     "id": "github"
+    },
+    "username": "GitHub Actions"
+   },
+   "links": {
+    "homepage": "https://github.com/nicobailon/pi-subagents#readme",
+    "repository": "git+https://github.com/nicobailon/pi-subagents.git",
+    "bugs": "https://github.com/nicobailon/pi-subagents/issues",
+    "npm": "https://www.npmjs.com/package/pi-subagents"
+   },
+   "downloads": {
+    "monthly": 796988,
+    "weekly": 191233
+   },
+   "types": [
+    "extension"
+   ]
+  },
+  {
+   "name": "pi-claude-bridge",
+   "description": "Pi extension that uses Claude Code (via Agent SDK) as a model provider.",
+   "version": "0.13.3",
+   "keywords": [
+    "pi-package",
+    "pi",
+    "extension",
+    "claude-code",
+    "claude-agent-sdk"
+   ],
+   "date": "2026-12-09T17:37:54.037Z",
+   "publisher": {
+    "email": "old.jug2082@fastmail.com",
+    "username": "elidickinson"
+   },
+   "links": {
+    "homepage": "https://github.com/elidickinson/pi-claude-bridge#readme",
+    "repository": "git+https://github.com/elidickinson/pi-claude-bridge.git",
+    "bugs": "https://github.com/elidickinson/pi-claude-bridge/issues",
+    "npm": "https://www.npmjs.com/package/pi-claude-bridge"
+   },
+   "downloads": {
+    "monthly": 317733,
+    "weekly": 84542
+   },
+   "types": [
+    "extension"
+   ]
+  },
+  {
+   "name": "@dietrichgebert/ponytail",
+   "description": "Lazy senior dev mode for AI agents. The best code is the code you never wrote.",
+   "version": "5.4.0",
+   "keywords": [
+    "opencode-plugin",
+    "opencode",
+    "ponytail",
+    "pi-package",
+    "pi",
+    "skills",
+    "qoder"
+   ],
+   "date": "2026-12-12T04:21:06.394Z",
+   "publisher": {
+    "email": "npm-oidc-no-reply@github.com",
+    "trustedPublisher": {
+     "oidcConfigId": "818999b2-4802-4347-a31d-232fd5fd503e",
+     "id": "github"
+    },
+    "username": "GitHub Actions"
+   },
+   "links": {
+    "homepage": "https://github.com/DietrichGebert/ponytail",
+    "repository": "git+https://github.com/DietrichGebert/ponytail.git",
+    "bugs": "https://github.com/DietrichGebert/ponytail/issues",
+    "npm": "https://www.npmjs.com/package/@dietrichgebert/ponytail"
+   },
+   "downloads": {
+    "monthly": 307309,
+    "weekly": 84152
+   },
+   "types": [
+    "skill"
+   ]
+  },
+  {
+   "name": "openwiki",
+   "description": "A CLI that uses a DeepAgents documentation agent to generate and maintain an OpenWiki for a codebase.",
+   "version": "0.10.0",
+   "keywords": [
+    "pi-package",
+    "ai",
+    "agents",
+    "documentation",
+    "wiki",
+    "deepagents",
+    "langchain",
+    "cli"
+   ],
+   "date": "2026-12-16T18:42:34.892Z",
+   "publisher": {
+    "email": "npm-oidc-no-reply@github.com",
+    "trustedPublisher": {
+     "oidcConfigId": "8c4711de-e3e9-4aef-93d8-6371cafc52a9",
+     "id": "github"
+    },
+    "username": "GitHub Actions"
+   },
+   "links": {
+    "homepage": "https://github.com/langchain-ai/openwiki#readme",
+    "repository": "git+https://github.com/langchain-ai/openwiki.git",
+    "bugs": "https://github.com/langchain-ai/openwiki/issues",
+    "npm": "https://www.npmjs.com/package/openwiki"
+   },
+   "downloads": {
+    "monthly": 348375,
+    "weekly": 82267
+   },
+   "types": []
+  },
+  {
+   "name": "@juicesharp/rpiv-ask-user-question",
+   "description": "Pi extension. A structured questionnaire the model can put to you when it would otherwise guess, with typed options instead of free-form replies.",
+   "version": "2.16.0",
+   "keywords": [
+    "pi-package",
+    "pi-extension",
+    "rpiv"
+   ],
+   "date": "2026-11-26T15:12:45.434Z",
+   "publisher": {
+    "email": "s.guslisty@hotmail.com",
+    "username": "juicesharp"
+   },
+   "links": {
+    "homepage": "https://github.com/juicesharp/rpiv-mono/tree/main/packages/rpiv-ask-user-question#readme",
+    "repository": "git+https://github.com/juicesharp/rpiv-mono.git",
+    "bugs": "https://github.com/juicesharp/rpiv-mono/issues",
+    "npm": "https://www.npmjs.com/package/@juicesharp/rpiv-ask-user-question"
+   },
+   "downloads": {
+    "monthly": 228557,
+    "weekly": 46297
+   },
+   "types": [
+    "extension"
+   ]
+  },
+  {
+   "name": "pi-deltabox",
+   "description": "Pi extension: agent-native sandbox sessions with diff/commit/abort, powered by deltabox-lite",
+   "version": "0.1.7",
+   "keywords": [
+    "pi",
+    "pi-package",
+    "sandbox",
+    "deltabox"
+   ],
+   "date": "2026-12-03T06:31:36.762Z",
+   "publisher": {
+    "email": "5bxtqrabi@mozmail.com",
+    "username": "xeonliu"
+   },
+   "links": {
+    "npm": "https://www.npmjs.com/package/pi-deltabox"
+   },
+   "downloads": {
+    "monthly": 221771,
+    "weekly": 49905
+   },
+   "types": []
+  }
+ ],
+ "ponytailReadme": {
+  "readme": "<p align=\"center\">\n  <picture>\n    <source media=\"(prefers-color-scheme: dark)\" srcset=\"assets/logo-dark.png\">\n    <img src=\"assets/logo.png\" width=\"220\" alt=\"Ponytail, the lazy senior dev\">\n  </picture>\n</p>\n\n<h1 align=\"center\">Ponytail</h1>\n\n<p align=\"center\">\n  <em>He says nothing. He writes one line. It works.</em>\n</p>\n\n<p align=\"center\">\n  <a href=\"https://trendshift.io/repositories/50668?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-50668\" target=\"_blank\" rel=\"noopener noreferrer\"><img src=\"https://trendshift.io/api/badge/repositories/50668\" alt=\"DietrichGebert%2Fponytail | Trendshift\" width=\"250\" height=\"55\"/></a>\n</p>\n\n<p align=\"center\">\n  <img src=\"https://img.shields.io/github/stars/DietrichGebert/ponytail?style=flat-square&color=111111&label=stars\" alt=\"Stars\">\n  <img src=\"https://img.shields.io/github/v/release/DietrichGebert/ponytail?style=flat-square&color=111111&label=release\" alt=\"Release\">\n  <img src=\"https://img.shields.io/npm/v/@dietrichgebert/ponytail?style=flat-square&color=111111&label=npm\" alt=\"npm\">\n  <img src=\"https://img.shields.io/badge/works%20with-20%20agents-111111?style=flat-square\" alt=\"Works with 20 agents\">\n  <img src=\"https://img.shields.io/badge/license-MIT-111111?style=flat-square\" alt=\"MIT license\">\n</p>\n\n<p align=\"center\">\n  <a href=\"https://ponytail.dev/stories\"><img src=\"assets/stories-banner.png\" alt=\"Using Ponytail at work? Tell us your story\" width=\"760\"></a>\n</p>\n\n<p align=\"center\">\n  <a href=\"https://trendshift.io/repositories/50668\" target=\"_blank\" rel=\"noopener noreferrer\"><img src=\"https://trendshift.io/api/badge/trendshift/repositories/50668/daily\" alt=\"DietrichGebert/ponytail | Trendshift\" width=\"250\" height=\"55\"/></a>\n  <a href=\"https://trendshift.io/repositories/50668\" target=\"_blank\" rel=\"noopener noreferrer\"><img src=\"https://trendshift.io/api/badge/trendshift/repositories/50668/weekly\" alt=\"DietrichGebert/ponytail | Trendshift\" width=\"250\" height=\"55\"/></a>\n  <a href=\"https://trendshift.io/repositories/50668?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-50668\" target=\"_blank\" rel=\"noopener noreferrer\"><img src=\"https://trendshift.io/api/badge/trendshift/repositories/50668/monthly?language=JavaScript\" alt=\"DietrichGebert%2Fponytail | Trendshift monthly ranking\" width=\"250\" height=\"55\"/></a>\n</p>\n\n<p align=\"center\">\n  <img src=\"assets/v5/hero.jpg\" width=\"880\" alt=\"Ponytail 5, rebuilt from the ground up: -53% code, -41% time, -26% cost, -45% tokens. And yet 98% of risky logic ships with a test, without Ponytail 68%.\">\n</p>\n\n<p align=\"center\">\n  <strong>Ponytail 5: rebuilt from the ground up.</strong><br>\n  <strong>-53% code &middot; -41% time &middot; -26% cost &middot; -45% tokens</strong><br>\n  <strong>And yet: 98% of risky logic ships with a test.</strong> Without Ponytail: 68%.<br>\n  <sub>Benchmarked in Claude Code, the same agent with and without the skill: 39 tasks including a real FastAPI + React repo, Opus 5.5, 5 runs each. <a href=\"#numbers\">Details</a>.</sub>\n</p>\n\n<p align=\"center\">\n  <sub><a href=\"i18n/README.es.md\">Espa\u00f1ol</a> &middot; <a href=\"i18n/README.ko.md\">\ud55c\uad6d\uc5b4</a> &middot; <a href=\"i18n/README.zh-CN.md\">\u7b80\u4f53\u4e2d\u6587</a> &middot; <a href=\"i18n/README.ja.md\">\u65e5\u672c\u8a9e</a></sub>\n</p>\n\n---\n\n<p align=\"center\">\n  <a href=\"https://ponytail.dev/soon\"><img src=\"assets/waitlist-banner.png\" alt=\"Something's coming, join the waitlist\" width=\"760\"></a>\n</p>\n\n## Already built with Ponytail\n\n<a href=\"https://theretriever.app\">\n  <picture>\n    <source media=\"(prefers-color-scheme: dark)\" srcset=\"assets/retriever-logo-dark.svg\">\n    <img src=\"assets/retriever-logo-light.svg\" height=\"128\" alt=\"Retriever\">\n  </picture>\n</a>\n<a href=\"https://photoreunion.app/?ref=ponytail-gh\">\n  <picture>\n    <source media=\"(prefers-color-scheme: dark)\" srcset=\"assets/photoreunion-logo-dark.svg\">\n    <img src=\"assets/photoreunion-logo-light.svg\" height=\"128\" alt=\"PhotoReunion\">\n  </picture>\n</a>\n<a href=\"https://braids.page/?ref=ponytail-gh\">\n  <picture>\n    <source media=\"(prefers-color-scheme: dark)\" srcset=\"assets/braids-logo-dark.svg\">\n    <img src=\"assets/braids-logo-light.svg\" height=\"128\" alt=\"Braids\">\n  </picture>\n</a>\n\n---\n\nYou know him. Long ponytail. Oval glasses. Has been at the company longer than the version control. You show him fifty lines; he looks at them, says nothing, and replaces them with one.\n\nPonytail puts him inside your AI agent.\n\n## Numbers\n\n<p align=\"center\">\n  <img src=\"assets/v5/chart.png\" width=\"880\" alt=\"Share of the no-skill baseline. Lines of code: Ponytail v4.13 52%, Ponytail 5 47%. Output tokens: 57% and 55%. Cost: 84% and 74%. Time: 62% and 59%.\">\n</p>\n\n<p align=\"center\">\n  <img src=\"assets/v5/tests.png\" width=\"880\" alt=\"Half the code, and yet better: 98% of risky logic ships with a test (no skill 68%); the agent's own tests catch 66% of injected bugs (no skill 46%).\">\n</p>\n\nTwo things the chart does not show: in a blind comparison, Ponytail 5's replies beat the previous Pony",
+  "name": "@dietrichgebert/ponytail",
+  "version": "5.4.0"
+ }
+}
