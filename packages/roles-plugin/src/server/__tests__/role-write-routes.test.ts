@@ -90,7 +90,7 @@ describe("B23: validation", () => {
     ["path-like role name", { set: { "../x": "a/b" } }],
     ["alias model value", { set: { fast: "@planning" } }],
     ["bare id model value", { set: { fast: "bare-id" } }],
-    ["invalid preset name", { preset: "bad/name", set: {} }],
+    ["invalid preset name", { preset: "bad\u0001name", set: { fast: "a/b" } }],
   ])("%s → 400, bytes unchanged", async (_n, body) => {
     const e = setup({ ...CREDS, roles: { fast: "x/y" } });
     const before = e.bytes();
@@ -113,7 +113,7 @@ describe("B23: validation", () => {
     for (const body of [{ set: { fast: "a/b" }, extra: 1 }, { set: { " fast": "a/b" } }, { set: { fast: "a/b\n" } }, { set: {} }, []]) {
       expect((await e.post(ROLES_BATCH_ROUTE, body)).status).toBe(400);
     }
-    for (const body of [{ action: "load", name: "a b" }, { action: "rename", name: "x" }, { action: "load", name: "x", fromPreset: "y" }]) {
+    for (const body of [{ action: "load", name: " padded" }, { action: "load", name: "" }, { action: "load", name: "x\ny" }, { action: "rename", name: "x" }, { action: "load", name: "x", fromPreset: "y" }]) {
       expect((await e.post(ROLES_PRESET_ROUTE, body)).status).toBe(400);
     }
     expect((await e.post(ROLES_REMOVE_ROUTE, { role: "../etc" })).status).toBe(400);
@@ -275,6 +275,17 @@ describe("preset actions and batch targets", () => {
     expect((await e.post(ROLES_PRESET_ROUTE, { action: "delete", name: "Anthropic" })).status).toBe(200);
     expect(e.json().activePreset).toBeNull();
     expect((await e.post(ROLES_PRESET_ROUTE, { action: "delete", name: "Anthropic" })).status).toBe(409);
+  });
+
+  it("preset names keep today's free form: \"My preset\" can be created, loaded, targeted and deleted", async () => {
+    const e = setup(presetsSeed);
+    expect((await e.post(ROLES_PRESET_ROUTE, { action: "save-as", name: "My preset" })).status).toBe(200);
+    expect((await e.post(ROLES_BATCH_ROUTE, { preset: "My preset", set: { vision: "m/v" } })).status).toBe(200);
+    expect((await e.post(ROLES_PRESET_ROUTE, { action: "load", name: "My preset" })).status).toBe(200);
+    expect(e.json().activePreset).toBe("My preset");
+    expect(e.json().roles).toEqual({ fast: "a/f", vision: "m/v" });
+    expect((await e.post(ROLES_PRESET_ROUTE, { action: "delete", name: "My preset" })).status).toBe(200);
+    expect((e.json().rolePresets as Array<{ name: string }>).map((p) => p.name)).toEqual(["Anthropic", "Proxy"]);
   });
 
   it("no providersFile seam → 503, nothing written", async () => {

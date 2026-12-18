@@ -39,6 +39,8 @@ const MAX_NAME = 128;
 const MAX_MODEL = 512;
 // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are exactly what is refused.
 const FORBIDDEN_MODEL_CHARS = /[\s\u0000-\u001f\u007f]/;
+// biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are exactly what is refused.
+const FORBIDDEN_NAME_CHARS = /[\u0000-\u001f\u007f]/;
 
 const bad = (message: string): RoleWriteError => new RoleWriteError(400, message);
 
@@ -50,10 +52,22 @@ function asObject(body: unknown, allowed: readonly string[]): Record<string, unk
   return obj;
 }
 
-/** A role or preset name: the role-name validator, untrimmed, bounded. */
-function checkName(value: unknown, what: "role" | "preset"): string {
+/** A role name: the role-name validator, untrimmed, bounded. */
+function checkName(value: unknown, what: "role"): string {
   if (typeof value !== "string" || value.length > MAX_NAME || value !== value.trim() || !isValidRoleName(value, []).ok) {
     throw bad(`invalid ${what} name (letters, digits, - or _; must start with a letter or digit)`);
+  }
+  return value;
+}
+
+/**
+ * A preset name. Today's bridge accepts any non-empty name (e.g. "My preset"),
+ * so existing presets stay loadable/deletable: non-empty, untrimmed, bounded,
+ * no control characters. Names only ever match stored keys — no path use.
+ */
+function checkPresetName(value: unknown): string {
+  if (typeof value !== "string" || value === "" || value.length > MAX_NAME || value !== value.trim() || FORBIDDEN_NAME_CHARS.test(value)) {
+    throw bad("invalid preset name");
   }
   return value;
 }
@@ -98,16 +112,16 @@ export function parseBatch(body: unknown): RoleBatch {
   const obj = asObject(body, ["preset", "set", "remove"]);
   const set = parseSet(obj.set);
   const batch: RoleBatch = { set, remove: parseRemove(obj.remove, set) };
-  if (obj.preset !== undefined) batch.preset = checkName(obj.preset, "preset");
+  if (obj.preset !== undefined) batch.preset = checkPresetName(obj.preset);
   if (Object.keys(batch.set).length === 0 && batch.remove.length === 0) throw bad("empty batch");
   return batch;
 }
 
 export function parsePresetAction(body: unknown): PresetAction {
   const obj = asObject(body, ["action", "name", "fromPreset"]);
-  const name = checkName(obj.name, "preset");
+  const name = checkPresetName(obj.name);
   if (obj.action === "save-as") {
-    return obj.fromPreset === undefined ? { action: "save-as", name } : { action: "save-as", name, fromPreset: checkName(obj.fromPreset, "preset") };
+    return obj.fromPreset === undefined ? { action: "save-as", name } : { action: "save-as", name, fromPreset: checkPresetName(obj.fromPreset) };
   }
   if (obj.fromPreset !== undefined) throw bad("`fromPreset` is only valid for save-as");
   if (obj.action === "load" || obj.action === "delete") return { action: obj.action, name };

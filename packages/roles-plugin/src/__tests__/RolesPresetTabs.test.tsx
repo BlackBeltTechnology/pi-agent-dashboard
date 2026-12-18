@@ -331,15 +331,11 @@ describe("RolesPresetTabs", () => {
     fireEvent.keyDown(input, { key: "Enter" });
     expect(t.getByTestId("roles-preset-name-error")).toBeTruthy();
     expect(t.send.messages).toEqual([]);
-    // Preset names pass the role-name validator (the route refuses others).
+    // Free-form preset names ("Proxy 2") are accepted, as before the REST switch.
     fireEvent.change(input, { target: { value: "Proxy 2" } });
     fireEvent.keyDown(input, { key: "Enter" });
-    expect(t.getByTestId("roles-preset-name-error").textContent).toContain("letters, digits");
-    expect(t.send.messages).toEqual([]);
-    fireEvent.change(input, { target: { value: "Proxy-2" } });
-    fireEvent.keyDown(input, { key: "Enter" });
-    expect(t.send.messages).toEqual([{ route: PRESET, body: { action: "save-as", name: "Proxy-2", fromPreset: "Proxy" } }]);
-    expect(t.getByTestId("roles-preset-tab-Proxy-2").getAttribute("aria-selected")).toBe("true");
+    expect(t.send.messages).toEqual([{ route: PRESET, body: { action: "save-as", name: "Proxy 2", fromPreset: "Proxy" } }]);
+    expect(t.getByTestId("roles-preset-tab-Proxy 2").getAttribute("aria-selected")).toBe("true");
     expect(t.getByTestId("roles-select-planning").getAttribute("data-value")).toBe("proxy/opus-5-5");
     t.send.messages.length = 0;
     t.tab("Proxy");

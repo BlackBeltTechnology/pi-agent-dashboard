@@ -512,12 +512,6 @@ export function BuiltInRolesSettings() {
       setPresetError(t("presetNameExists", { name }, `A preset named ${name} already exists.`));
       return;
     }
-    // Preset names pass the role-name validator (the preset route refuses others).
-    const valid = isValidRoleName(name, []);
-    if (!valid.ok) {
-      setPresetError(valid.reason ?? null);
-      return;
-    }
     const fromPreset = viewTab === LIVE_TAB ? undefined : viewTab;
     runWrite(postPresetAction({ action: "save-as", name, ...(fromPreset !== undefined && { fromPreset }) }), undefined, () =>
       setCreated((c) => c.filter((x) => x.name !== name)),
