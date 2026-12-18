@@ -2562,6 +2562,11 @@ describe("SettingsPanel Default model role ref (F1–F7)", () => {
     // the roles plugin's feed does); a non-2xx roles API is no provider.
     const liveMap = () => aliasMapFromRows(((opts.roles ?? (() => rolesBody()))() as { data: Array<{ preset: string | null; roles: [] }> }).data.find((g) => g.preset === null)?.roles ?? []);
     const provider = opts.rolesStatus && opts.rolesStatus !== 200 ? (installNoAliasProvider(), undefined) : installBrowserAliasProvider(liveMap(), { loaded: true });
+    // P5: the active named preset reaches core as the provider's `scope()` (dangling notice).
+    if (provider) {
+      provider.scope = () =>
+        ((opts.roles ?? (() => rolesBody()))() as { data: Array<{ preset: string | null; active?: boolean }> }).data.find((g) => g.preset !== null && g.active)?.preset ?? null;
+    }
     const fn = vi.fn().mockImplementation((url: string, options?: any) => {
       if (url === "/api/config" && options?.method === "PUT") {
         puts.push(JSON.parse(options.body));
@@ -2578,7 +2583,7 @@ describe("SettingsPanel Default model role ref (F1–F7)", () => {
       return Promise.resolve({ ok: false, json: () => Promise.resolve(null) });
     });
     global.fetch = fn;
-    return { puts, rolesCalls: () => rolesCalls };
+    return { puts, rolesCalls: () => rolesCalls, provider };
   }
 
   beforeEach(() => {
@@ -2647,7 +2652,9 @@ describe("SettingsPanel Default model role ref (F1–F7)", () => {
     expect(m.puts[0]).toEqual({ defaultModel: "@planning" });
   });
 
-  it("F3 roles API absent → token shown, no Roles tab, no hint", async () => {
+  // extract-roles-from-core P5 (D4, C10): no alias provider after plugins loaded → the dangling
+  // notice shows (no preset), like any unresolved alias; was "no notice" while core fetched /api/roles.
+  it("F3 roles API absent → token shown, no Roles tab, no hint, dangling notice without a preset", async () => {
     mockFetch({ config: { defaultModel: "@planning" }, rolesStatus: 404 });
     render(<SettingsPanel availableModels={MODELS as any} />);
     await ready();
@@ -2655,7 +2662,9 @@ describe("SettingsPanel Default model role ref (F1–F7)", () => {
     await openPicker();
     expect(screen.queryByTestId("model-tab-role")).toBeNull();
     expect(screen.queryByTestId("default-model-follows")).toBeNull();
-    expect(screen.queryByTestId("default-model-dangling")).toBeNull();
+    const notice = screen.getByTestId("default-model-dangling");
+    expect(notice.textContent).toContain("@planning");
+    expect(notice.textContent).toContain("has no model assigned.");
   });
 
   // settings-hotfix: the follow hint is retired; the selector's role-ref display is the only statement.
@@ -2687,19 +2696,17 @@ describe("SettingsPanel Default model role ref (F1–F7)", () => {
     expect(screen.queryByTestId("default-model-follows")).toBeNull();
   });
 
-  it("F5 re-reads /api/roles after a Default model pick and converges", async () => {
-    let n = 0;
-    const m = mockFetch({
-      config: { defaultModel: "anthropic/claude-opus-5-5" },
-      roles: () => (++n === 1 ? rolesBody() : rolesBody({ coding: "anthropic/claude-sonnet-5-5" })),
-    });
+  // extract-roles-from-core P5: the page follows the alias registry (provider `subscribe`), not a
+  // core `/api/roles` re-read after the pick.
+  it("F5 converges after a Default model pick when the provider reports a change (no /api/roles read)", async () => {
+    const m = mockFetch({ config: { defaultModel: "anthropic/claude-opus-5-5" } });
     render(<SettingsPanel availableModels={MODELS as any} />);
     await ready();
-    const before = m.rolesCalls();
     await pickRole("coding");
-    await waitFor(() => expect(m.rolesCalls()).toBeGreaterThan(before));
+    await act(async () => m.provider?.set(aliasMapFromRows(rolesBody({ coding: "anthropic/claude-sonnet-5-5" }).data[0].roles)));
     const trigger = await screen.findByTestId("model-trigger-role-ref");
     await waitFor(() => expect(trigger.textContent).toContain("claude-sonnet-5-5"));
+    expect(m.rolesCalls()).toBe(0);
   });
 
   const pickLevel = async (level: string) => {

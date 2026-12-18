@@ -329,7 +329,7 @@ import { PiCoreUpdater } from "./pi/pi-core-updater.js";
 import { createPiGateway, type GatewayConn } from "./pi/pi-gateway.js";
 import { readPiPackageVersion } from "./pi/pi-package-dir.js";
 import { listGlobalSkills } from "./pi/pi-resource-scanner.js";
-import { createPiDefaultRemirror, setActivePiDefaultRemirror } from "./pi-default-remirror.js";
+import { createPiDefaultRemirror, seedOnFirstAtProvider, setActivePiDefaultRemirror } from "./pi-default-remirror.js";
 import { createPluginEventAppender } from "./plugin-append-event.js";
 import { createPackageCompletionHandler, createPluginDiscoveryWiring, type PluginDiscoveryWiring } from "./plugin-discovery-wiring.js";
 import { getReplayEntryTypes, recordRejectedPluginAction, setReplayEntryTypesProvider } from "./plugin-entry-stats.js";
@@ -1876,17 +1876,20 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
   // `@role` default model: re-mirror into pi when its resolution moves (roles
   // watcher calls this), and expose the ref for the Roles "used by" list.
   // See change: default-model-follows-role (D4, D5).
+  // The alias default resolves through `model.aliases`, so the baseline is
+  // seeded on the FIRST `@` provider registration below (not here, before
+  // plugins load) — an ordinary restart never rewrites pi's settings.json.
   const piDefaultRemirror = createPiDefaultRemirror({ readDashboardConfig: loadConfig });
-  piDefaultRemirror.seed();
   setActivePiDefaultRemirror(piDefaultRemirror);
   pluginServiceRegistry.set("host.remirrorPiDefaults", () => piDefaultRemirror.remirror());
   pluginServiceRegistry.set("host.defaultModelRef", () => piDefaultRemirror.defaultModelRef());
   // Generic alias seam: ONE host-owned provider slot per prefix (plugins register
   // through `ctx.registerAliasProvider`), published as the host facade under
   // `model.aliases` (a plugin `provide` cannot overwrite a host key). The FIRST
-  // registration of a prefix re-seeds the pi-default mirror so the seed sees the
-  // provider. See change: extract-roles-from-core (D2, D4).
-  const aliasProviders = createAliasProviderRegistry({ onFirstRegister: () => piDefaultRemirror.seed() });
+  // registration of the `@` prefix seeds the pi-default mirror so the seed sees
+  // the provider (a same-plugin re-register never re-seeds).
+  // See change: extract-roles-from-core (D2, D4).
+  const aliasProviders = createAliasProviderRegistry({ onFirstRegister: seedOnFirstAtProvider(piDefaultRemirror) });
   pluginServiceRegistry.set(MODEL_ALIASES_SERVICE, aliasProviders.facade);
   // Core consumers (spawn choice, brief, completion test) read the same facade per call.
   setModelAliases(aliasProviders.facade);

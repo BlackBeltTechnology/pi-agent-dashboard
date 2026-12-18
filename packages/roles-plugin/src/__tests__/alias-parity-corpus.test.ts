@@ -1,7 +1,7 @@
 /**
  * Task 1.1 smoke: the parity corpus loads and covers every row kind the design
  * names, the divergence list holds only entries added in the task where the
- * behaviour changes (P1-P2: none; P3: divergence 3), and the guarded `assertGolden`
+ * behaviour changes (P1-P2: none; P3: divergence 3; P5: divergence 1), and the guarded `assertGolden`
  * helper fails on ANY field difference. See change: extract-roles-from-core.
  */
 import { describe, expect, it } from "vitest";
@@ -35,7 +35,7 @@ describe("alias parity corpus", () => {
     expect(aliasParityCases(corpus)).toHaveLength(Object.keys(configs).length * refs.length);
   });
 
-  it("lists exactly the divergence-3 `@x:<level>` model:resolve rows (P3)", () => {
+  it("lists exactly the divergence-3 `@x:<level>` model:resolve rows (P3) + the divergence-1 #1358 row (P5)", () => {
     const level = /\|@[^:]*:(off|minimal|low|medium|high|xhigh|max)$/;
     const expected = Object.fromEntries(
       aliasParityCases(corpus)
@@ -43,6 +43,8 @@ describe("alias parity corpus", () => {
         .map((c) => [`model-resolve/${c.caseId}`, 3]),
     );
     expect(Object.keys(expected).length).toBeGreaterThan(0);
+    // Divergence 1 (#1358): the Default model row follows a same-page preset switch (task 5.3).
+    expected["role-ui/default-model-page|preset-switch|@planning"] = 1;
     expect(loadAliasParityDivergences()).toEqual(expected);
   });
 

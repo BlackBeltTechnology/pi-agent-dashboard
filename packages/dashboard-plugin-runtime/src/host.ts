@@ -152,6 +152,7 @@ export { getHomeVerbHandler, setHomeVerbEnabledSet } from "./home-verb-registry.
 // See change: extract-roles-from-core (D3).
 export {
   type AliasResolution,
+  aliasScope,
   aliasTabVisible,
   getAliasRegistryVersion,
   hasAliasProvider,

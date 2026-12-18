@@ -283,6 +283,10 @@
     "trigger": null,
     "dangling": null
   },
+  "role-ui/default-model-page|preset-switch|@planning": {
+    "before": "@planninganthropic/claude-sonnet-5-5",
+    "after": "@planningproxy/cc/claude-sonnet-5-5"
+  },
   "role-ui/default-model-page|standard|@bare|": {
     "row": "Default model@bareclaude-haiku-4-5",
     "trigger": {

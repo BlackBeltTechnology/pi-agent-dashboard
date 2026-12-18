@@ -9,6 +9,8 @@
  * field. Since P4 the `ModelSelector` trigger and the Home status `roles`
  * read the browser alias registry: a `@` provider double registered as
  * plugin "roles" serves the same recorded `GET /api/roles` live group.
+ * Since P5 the Default model page (dangling notice, level) and the drift
+ * baseline read the registry too — core makes no `GET /api/roles` fetch.
  * Seam: rendered rows (RTL). The Roles section / Used-by row goldens
  * live in the roles plugin (`roles-section.golden.test.tsx`).
  * See change: extract-roles-from-core.
@@ -27,7 +29,7 @@ import {
 import { assertGolden } from "../../../../../dashboard-plugin-runtime/src/test-support/assert-golden.js";
 import { roleRefView } from "../../../../../dashboard-plugin-runtime/src/test-support/role-ref-view.js";
 import { buildHomeStatus, rolesFromAliases } from "../../../lib/home/home-status.js";
-import { type RolesSnapshotRow, resolvedMirrorDefaults } from "../../../lib/roles/useRolesSnapshot.js";
+import { resolvedMirrorDefaults } from "../../../lib/roles/alias-default-view.js";
 import { PiSettingsPage } from "../PiSettingsPage.js";
 import { SettingsPanel } from "../SettingsPanel.js";
 
@@ -39,6 +41,7 @@ vi.mock("../../../lib/api/model-proxy-api.js", () => ({
   refreshRegistry: vi.fn().mockResolvedValue(undefined),
 }));
 
+type RolesSnapshotRow = { role: string; assigned: boolean; model?: string; thinkingLevel?: string };
 type RolesBody = { data: Array<{ preset: string | null; active?: boolean; roles: RolesSnapshotRow[] }> };
 const fixture = loadAliasFixture();
 const headers = { get: (k: string) => (k.toLowerCase() === "content-type" ? "application/json" : null) };
@@ -55,7 +58,6 @@ let rolesFetched = 0;
 let aliasProvider: ReturnType<typeof createMapBrowserAliasProvider>;
 
 const rolesOf = (cfg: string): RolesBody => readRecordedGolden<{ body: RolesBody }>(`roles-read/${cfg}|GET /api/roles`).body;
-const liveRowsOf = (body: RolesBody): RolesSnapshotRow[] => (body.data.find((g) => g.preset === null) ?? body.data[0])?.roles ?? [];
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -86,10 +88,8 @@ async function openSettled(path: string, testId: string): Promise<HTMLElement> {
   window.history.replaceState({}, "", path);
   render(<SettingsPanel />);
   await screen.findByTestId(testId);
-  await waitFor(() => {
-    if (rolesFetched === 0) throw new Error("roles not fetched yet");
-  });
-  // Flush the state updates queued by the roles fetch resolution.
+  // Flush the state updates queued by the page's fetch resolutions (P5: core no
+  // longer fetches `/api/roles`; the alias registry answers synchronously).
   for (let i = 0; i < 5; i++) await act(async () => {});
   return screen.getByTestId(testId);
 }
@@ -149,7 +149,8 @@ describe("role surface goldens (core client)", () => {
           assertGolden(`role-ui/sessions-row|${id}`, { row: row.textContent });
         });
         it(`role-ui/drift|${id}`, async () => {
-          const dashboardDefaults = resolvedMirrorDefaults({ defaultModel, defaultThinkingLevel: level }, liveRowsOf(rolesOf(cfg)));
+          aliasProvider.set(aliasMapFromRolesBody(rolesOf(cfg)));
+          const dashboardDefaults = resolvedMirrorDefaults({ defaultModel, defaultThinkingLevel: level });
           const r = render(
             <SettingsDraftProvider registry={{ upsert: () => {}, remove: () => {} }}>
               <PiSettingsPage

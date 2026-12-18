@@ -44,9 +44,9 @@ One row per file.
 | `credential-vault-locked.spec.ts` | → `credential-vault-locked.spec.ts.AGENTS.md` |
 | `csp-report-sink-oauth.spec.ts` | WF5: report sink POST public to… → see `csp-report-sink-oauth.spec.ts.AGENTS.md` |
 | `csp-strict-enforce.spec.ts` | WF2/WF3/WF6/WF7 under… → see `csp-strict-enforce.spec.ts.AGENTS.md` |
-| `csp-strict-report.spec.ts` | WF1/WF4 in default `report` harness: zero… → see `csp-strict-report.spec.ts.AGENTS.md` |
+| `csp-strict-report.spec.ts` | → `csp-strict-report.spec.ts.AGENTS.md` |
 | `csp-report-delivery.spec.ts` | F1 in default `report` harness… → see `csp-report-delivery.spec.ts.AGENTS.md` |
-| `editor-pane-chrome.spec.ts` | Editor-pane chrome L3 (pane bar, document… → see `editor-pane-chrome.spec.ts.AGENTS.md` |
+| `editor-pane-chrome.spec.ts` | → `editor-pane-chrome.spec.ts.AGENTS.md` |
 | `editor-pane-file-handler.spec.ts` | → `editor-pane-file-handler.spec.ts.AGENTS.md` |
 | `electron-pages-trusted-types.spec.ts` | → `electron-pages-trusted-types.spec.ts.AGENTS.md` |
 | `flow-code-node-tools.spec.ts` | → `flow-code-node-tools.spec.ts.AGENTS.md` |
@@ -84,7 +84,7 @@ One row per file.
 | `preview-denial-remedy.spec.ts` | → `preview-denial-remedy.spec.ts.AGENTS.md` |
 | `provider-advanced-settings.spec.ts` | → `provider-advanced-settings.spec.ts.AGENTS.md` |
 | `provider-completion-test.spec.ts` | → `provider-completion-test.spec.ts.AGENTS.md` |
-| `provider-env-config.spec.ts` | L3 provider settings vs real server (F5… → see `provider-env-config.spec.ts.AGENTS.md` |
+| `provider-env-config.spec.ts` | → `provider-env-config.spec.ts.AGENTS.md` |
 | `provider-models-refresh.spec.ts` | → `provider-models-refresh.spec.ts.AGENTS.md` |
 | `push-webhook-settings.spec.ts` | → `push-webhook-settings.spec.ts.AGENTS.md` |
 | `README.md` | → `README.md.AGENTS.md` |
@@ -98,6 +98,7 @@ One row per file.
 | `archive-fold.spec.ts` | → `archive-fold.spec.ts.AGENTS.md` |
 | `pin-does-not-resurrect-archived.spec.ts` | → `pin-does-not-resurrect-archived.spec.ts.AGENTS.md` |
 | `asciidoc-preview.spec.ts` | → `asciidoc-preview.spec.ts.AGENTS.md` |
+| `default-model-preset-switch.spec.ts` | → `default-model-preset-switch.spec.ts.AGENTS.md` |
 | `diagram-preview.spec.ts` | → `diagram-preview.spec.ts.AGENTS.md` |
 | `automation-fanout.spec.ts` | → `automation-fanout.spec.ts.AGENTS.md` |
 | `automation-identity-restart.spec.ts` | → `automation-identity-restart.spec.ts.AGENTS.md` |

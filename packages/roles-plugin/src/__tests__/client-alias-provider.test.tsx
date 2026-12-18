@@ -9,6 +9,7 @@
  */
 import { registerAliasProvider } from "@blackbelt-technology/dashboard-plugin-runtime";
 import {
+  aliasScope,
   createSlotRegistry,
   getHomeVerbHandler,
   hasAliasProvider,
@@ -123,6 +124,29 @@ describe("browser alias provider: live update", () => {
     act(() => ws.emit(frame({ planning: "openai/gpt-5" })));
     await provider.load(okFetch(rolesBody("standard")));
     expect(resolveAlias("@planning")).toMatchObject({ state: "resolved", model: "openai/gpt-5" });
+  });
+});
+
+describe("browser alias provider: scope (active named preset, P5)", () => {
+  it("names the active named preset from GET /api/roles, then follows roles_list frames", async () => {
+    const ws = new FakeSocket();
+    renderHook(() => useRolesFeedFrames(), { wrapper: wrapper(ws) });
+    const provider = createRoleBrowserAliasProvider();
+    registerAliasProvider("roles", provider);
+    expect(aliasScope()).toBeNull(); // no snapshot yet
+    const body = {
+      data: [
+        { preset: null, active: false, roles: [{ role: "validate", ref: null }] },
+        { preset: "Free", active: true, roles: [] },
+      ],
+    };
+    await provider.load(okFetch(body));
+    expect(provider.scope?.()).toBe("Free");
+    expect(aliasScope()).toBe("Free");
+    act(() => ws.emit({ ...frame({ validate: "" }), activePreset: "Pro" }));
+    expect(aliasScope()).toBe("Pro");
+    act(() => ws.emit(frame({ validate: "" }))); // activePreset null → live group
+    expect(aliasScope()).toBeNull();
   });
 });
 

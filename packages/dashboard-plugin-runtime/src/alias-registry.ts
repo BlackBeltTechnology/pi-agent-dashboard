@@ -50,6 +50,12 @@ export interface BrowserAliasProvider {
   resolve(ref: string): ProviderAliasAnswer;
   /** Fire `cb` on every provider change. Returns the unsubscribe fn. */
   subscribe(cb: () => void): () => void;
+  /**
+   * Optional display name of the alias set currently in force (e.g. the roles
+   * plugin's active named preset); `null`/absent when none. Opaque to core,
+   * which only names it next to an unresolved alias.
+   */
+  scope?(): string | null | undefined;
 }
 
 /** Registry answer for any ref (ref level beats the literal's level). */
@@ -81,7 +87,7 @@ function bump(): void {
 
 function fingerprintOf(provider: BrowserAliasProvider): string {
   try {
-    return JSON.stringify(provider.list() ?? null);
+    return JSON.stringify([provider.list() ?? null, provider.scope?.() ?? null]);
   } catch {
     return "\u0000error";
   }
@@ -176,6 +182,18 @@ export function hasAliasProvider(prefix = "@"): boolean {
  */
 export function aliasTabVisible(prefix = "@"): boolean {
   return hasAliasProvider(prefix) || !clientPluginsLoaded;
+}
+
+/** The live `prefix` provider's current alias-set name (`null` without a provider or a scope). */
+export function aliasScope(prefix = "@"): string | null {
+  const slot = slots.get(prefix);
+  if (!isLive(slot)) return null;
+  try {
+    const scope = slot.provider.scope?.();
+    return typeof scope === "string" && scope !== "" ? scope : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Every alias of every provider (`[]` without a provider or before a first snapshot). Stable identity between changes. */

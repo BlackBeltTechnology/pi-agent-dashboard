@@ -12,13 +12,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   __resetAliasRegistryForTests,
   type AliasEntry,
+  aliasScope,
   aliasTabVisible,
   type BrowserAliasProvider,
+  getAliasRegistryVersion,
   listAliases,
   markClientPluginsLoaded,
   type ProviderAliasAnswer,
   registerAliasProvider,
   resolveAlias,
+  setAliasProviderEnabledSet,
   subscribeAliasRegistry,
   useAliasList,
   useAliasResolution,
@@ -208,5 +211,25 @@ describe("C8 (registry half): 50 identical notifications", () => {
     const messages = errors.mock.calls.map((c) => String(c[0]));
     expect(messages.some((m) => m.includes("getSnapshot should be cached"))).toBe(false);
     expect(messages.some((m) => m.includes("Maximum update depth"))).toBe(false);
+  });
+});
+
+describe("scope: the provider's alias-set name (extract-roles-from-core P5)", () => {
+  it("is null without a provider / scope, follows the provider and bumps on a scope-only change", () => {
+    expect(aliasScope()).toBeNull();
+    const f = fakeProvider();
+    let scope: string | null = null;
+    registerAliasProvider("roles", { ...f.provider, scope: () => scope });
+    f.deliver([{ name: "validate" }]);
+    expect(aliasScope()).toBeNull();
+    const v0 = getAliasRegistryVersion();
+    scope = "Free";
+    f.notify(); // identical list, new scope → bump
+    expect(aliasScope()).toBe("Free");
+    expect(getAliasRegistryVersion()).toBe(v0 + 1);
+    f.notify(); // nothing changed → no bump
+    expect(getAliasRegistryVersion()).toBe(v0 + 1);
+    setAliasProviderEnabledSet(new Set<string>()); // plugin disabled → invisible
+    expect(aliasScope()).toBeNull();
   });
 });

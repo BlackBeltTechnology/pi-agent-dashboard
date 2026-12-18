@@ -22,5 +22,6 @@
   "model-resolve/naming-only|@planning:minimal": 3,
   "model-resolve/standard|@coding:low": 3,
   "model-resolve/standard|@fast:high": 3,
-  "model-resolve/standard|@planning:minimal": 3
+  "model-resolve/standard|@planning:minimal": 3,
+  "role-ui/default-model-page|preset-switch|@planning": 1
 }

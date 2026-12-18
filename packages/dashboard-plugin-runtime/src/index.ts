@@ -312,6 +312,7 @@ export {
   // Browser alias registry (extract-roles-from-core D3): root mirrors `./host` (surface-split rule); import from `/host`.
   // Plugin registration (`registerAliasProvider`, provider types) comes from `./public.js`.
   type AliasResolution,
+  aliasScope,
   aliasTabVisible,
   getAliasRegistryVersion,
   hasAliasProvider,

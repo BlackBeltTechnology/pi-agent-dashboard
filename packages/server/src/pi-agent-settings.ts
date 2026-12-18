@@ -52,12 +52,9 @@ import type {
   PiRetryPolicy,
   PiSettingsPatch,
 } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
-import { readRoleConfigFromDisk } from "@blackbelt-technology/pi-dashboard-shared/role-config-disk.js";
-import {
-  type RoleMap,
-  resolveDefaultModel,
-  THINKING_LEVELS,
-} from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
+import { type AliasExpander, resolveAliasRef } from "@blackbelt-technology/pi-dashboard-shared/model-alias.js";
+import { THINKING_LEVELS } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
+import { modelAliases } from "./model-aliases.js";
 
 // Lock primitive lives in pi-dashboard-shared (node-only) so plugin servers
 // reuse pi's lock; re-exported here with unchanged names.
@@ -383,27 +380,28 @@ export interface DashboardDefaults {
   defaultThinkingLevel?: string;
 }
 
-/** Reads the live role map. Injectable for tests; default reads providers.json. */
-export type RoleReader = () => RoleMap;
-
 const isLevel = (v: string): boolean => (THINKING_LEVELS as readonly string[]).includes(v);
 
-/** Concrete resolution of an `@role` default (D2 effective level), or why it has none. */
-export type RoleDefaultResolution =
+/** Concrete resolution of an alias (`@name[:level]`) default (D2 effective level), or why it has none. */
+export type AliasDefaultResolution =
   | { provider: string; id: string; level?: string }
-  | { unresolved: string; role: string };
+  | { unresolved: string; alias: string };
 
 /**
- * Resolve an `@role` dashboard default to the pi keys it stands for. Level =
- * non-empty `defaultThinkingLevel` (when canonical) > ref suffix > role level.
- * `null` when the default is not a role ref. See change: default-model-follows-role.
+ * Resolve an alias dashboard default to the pi keys it stands for, through
+ * `aliases` (the host `model.aliases` facade, read per call). Level =
+ * non-empty `defaultThinkingLevel` (when canonical) > ref suffix > the
+ * literal's level. A literal without `provider/` is unresolved. `null` when the
+ * default is not an alias ref. See change: default-model-follows-role,
+ * extract-roles-from-core (D4).
  */
-export function resolveRoleDefault(cfg: DashboardDefaults, readRoles: RoleReader): RoleDefaultResolution | null {
+export function resolveAliasDefault(cfg: DashboardDefaults, aliases: AliasExpander): AliasDefaultResolution | null {
   const raw = (cfg.defaultModel ?? "").trim();
   if (!raw.startsWith("@")) return null;
-  const r = resolveDefaultModel(raw, readRoles());
-  if (r.kind === "unresolved") return { unresolved: r.reason, role: r.role };
-  if (r.kind !== "role") return null;
+  const r = resolveAliasRef(raw, aliases);
+  const alias = r.alias ?? raw.slice(1);
+  if (r.unresolved) return { unresolved: r.unresolved, alias };
+  if (!r.provider || !r.id) return { unresolved: `alias '${alias}' has no provider/ prefix`, alias };
   const explicit = (cfg.defaultThinkingLevel ?? "").trim();
   const level = explicit ? (isLevel(explicit) ? explicit : undefined) : r.level;
   return level ? { provider: r.provider, id: r.id, level } : { provider: r.provider, id: r.id };
@@ -413,11 +411,11 @@ export function resolveRoleDefault(cfg: DashboardDefaults, readRoles: RoleReader
 function deriveMirrorWanted(
   cfg: DashboardDefaults,
   keys: readonly PiMirrorKey[],
-  readRoles: RoleReader,
+  aliases: AliasExpander,
 ): { want: Record<string, string>; skipped?: PiMirrorSkip } {
   const want: Record<string, string> = {};
-  // A role-ref default: a save carrying either key derives BOTH (D4).
-  const role = keys.length > 0 ? resolveRoleDefault(cfg, readRoles) : null;
+  // An alias default: a save carrying either key derives BOTH (D4).
+  const role = keys.length > 0 ? resolveAliasDefault(cfg, aliases) : null;
   if (role) {
     if ("unresolved" in role) return { want, skipped: "unresolved-role" };
     want.defaultProvider = role.provider;
@@ -446,18 +444,18 @@ function deriveMirrorWanted(
  * Reads the PERSISTED dashboard config INSIDE the lock (overlapping saves
  * converge on the last value) and writes only keys whose pi value differs.
  * Empty dashboard value → pi untouched; model without `provider/` → skipped;
- * `@role` default → its resolved model (unresolved → skipped);
+ * alias default → its model via `model.aliases` (unresolved → skipped);
  * unparseable pi file → never written from `{}`.
  */
 export async function mirrorDefaultsToPi(
   readDashboardConfig: () => DashboardDefaults,
   keys: readonly PiMirrorKey[],
   deps: FsDeps = {},
-  readRoles: RoleReader = () => readRoleConfigFromDisk(deps.home),
+  aliases: AliasExpander = modelAliases(),
 ): Promise<PiMirrorResult> {
   const r = await withPiSettingsLock<{ skipped?: PiMirrorSkip }, ParseFail>(
     (state) => {
-      const { want, skipped } = deriveMirrorWanted(readDashboardConfig(), keys, readRoles);
+      const { want, skipped } = deriveMirrorWanted(readDashboardConfig(), keys, aliases);
       const changed = Object.entries(want).filter(([k, val]) => state.settings[k] !== val);
       if (changed.length === 0) return { value: { skipped } };
       if (state.parseError) return { fail: { error: "parse", parseError: state.parseError } };

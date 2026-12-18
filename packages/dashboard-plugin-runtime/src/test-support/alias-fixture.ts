@@ -271,6 +271,8 @@ export interface TestBrowserAliasProvider {
   set(roles: Record<string, string> | undefined): void;
   /** Override one answer (e.g. force `unresolved` for an assigned name). */
   override?: (ref: string) => ReturnType<TestBrowserAliasProvider["resolve"]> | undefined;
+  /** Optional alias-set name (`BrowserAliasProvider.scope`), e.g. an active preset; assign to set. */
+  scope?: () => string | null;
 }
 
 export function createMapBrowserAliasProvider(initial?: Record<string, string>): TestBrowserAliasProvider {

@@ -15,7 +15,6 @@ import { claudeCompatExtension } from "@blackbelt-technology/pi-dashboard-shared
 import { processPidNamespace } from "@blackbelt-technology/pi-dashboard-shared/pid-namespace.js";
 import * as git from "@blackbelt-technology/pi-dashboard-shared/platform/git.js";
 import { rendezvousEndpoint } from "@blackbelt-technology/pi-dashboard-shared/rendezvous.js";
-import { readRoleConfigFromDisk } from "@blackbelt-technology/pi-dashboard-shared/role-config-disk.js";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { AbortLatch } from "./abort-latch.js";
 import { type AutoNamer, createAutoNamer, hasUsableHeaders, type PersistedNamerState, type StreamSimpleFn } from "./auto-session-namer.js";
@@ -238,14 +237,14 @@ function initBridge(pi: ExtensionAPI) {
 
   /**
    * Try to apply the default model from config. Returns the model string if not
-   * found (pending), null if applied or no default. An `@role` default resolves
-   * against the current role map on every call (startup + pending retry).
+   * found (pending), null if applied or no default. An `@alias` default expands
+   * via `model:expand-alias` on every call (startup + pending retry).
    * See change: add-default-thinking-level, default-model-follows-role.
    */
   function applyDefaultModel(): string | null {
     return applyDefaultModelFromConfig({
       loadConfig,
-      readRoles: () => readRoleConfigFromDisk(),
+      events: pi.events,
       registry: inst.cachedModelRegistry,
       setModel: (m) => (pi as any).setModel(m),
       setThinkingLevel: (level) => (pi as any).setThinkingLevel?.(level),

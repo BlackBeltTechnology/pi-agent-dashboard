@@ -9,8 +9,10 @@
  * `roles_list` frame (the plugin feed store, fed by the always-mounted
  * `RolesFeedListener`) replaces the snapshot and fires `subscribe`, so a role
  * or preset change reaches every registry consumer (#1358). A late initial GET
- * never overwrites a frame.
- * See change: extract-roles-from-core (task 3.3).
+ * never overwrites a frame. `scope()` names the active NAMED preset (`null`
+ * when the live group is active) so core can name it beside an unresolved
+ * alias (Default model dangling notice; P5).
+ * See change: extract-roles-from-core (task 3.3, 5.3).
  */
 import type { AliasEntry, BrowserAliasProvider, ProviderAliasAnswer } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { expandRoleAlias, lookupRoleAlias, ROLE_ALIAS_PREFIX, type RoleMap } from "./shared/alias-resolver.js";
@@ -19,10 +21,16 @@ import { getRolesFeedState, subscribeRolesFeed } from "./useRolesFeed.js";
 interface RolesSnapshot {
   roles: RoleMap;
   builtin: ReadonlySet<string>;
+  /** Active named preset; null when the live group is active. */
+  preset: string | null;
 }
 
 interface RolesApiBody {
-  data?: Array<{ preset: string | null; roles?: Array<{ role: string; ref: string | null; builtin?: boolean }> }>;
+  data?: Array<{
+    preset: string | null;
+    active?: boolean;
+    roles?: Array<{ role: string; ref: string | null; builtin?: boolean }>;
+  }>;
 }
 
 /** The live group of a `GET /api/roles` body as a role map + built-in names; undefined when malformed. */
@@ -35,7 +43,8 @@ function snapshotFromApi(body: RolesApiBody): RolesSnapshot | undefined {
     roles[row.role] = row.ref ?? "";
     if (row.builtin) builtin.add(row.role);
   }
-  return { roles, builtin };
+  const named = body.data?.find((g) => g.preset !== null && g.active);
+  return { roles, builtin, preset: named?.preset ?? null };
 }
 
 export interface RoleBrowserAliasProvider extends BrowserAliasProvider {
@@ -52,9 +61,9 @@ export function createRoleBrowserAliasProvider(): RoleBrowserAliasProvider {
   };
 
   subscribeRolesFeed(() => {
-    const { roles, builtinRoleNames } = getRolesFeedState();
+    const { roles, builtinRoleNames, activePreset } = getRolesFeedState();
     if (!roles) return;
-    snap = { roles, builtin: new Set(builtinRoleNames ?? []) };
+    snap = { roles, builtin: new Set(builtinRoleNames ?? []), preset: activePreset ?? null };
     fromFrame = true;
     notify();
   });
@@ -74,6 +83,9 @@ export function createRoleBrowserAliasProvider(): RoleBrowserAliasProvider {
       const { literal, error, reason } = expandRoleAlias(ref, snap.roles);
       if (literal) return { state: "resolved", literal };
       return { state: "unresolved", reason, error };
+    },
+    scope() {
+      return snap?.preset ?? null;
     },
     subscribe(cb) {
       listeners.add(cb);

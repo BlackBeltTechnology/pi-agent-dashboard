@@ -1,3 +1,5 @@
 # pi-default-remirror.ts — index
 
 `createPiDefaultRemirror({readDashboardConfig, readRoles?, fsDeps?, log?})` → `{seed, noteMirrorWrite, remirror, defaultModelRef}`. In-memory last role-default resolution (`provider/id:level`). `seed()` at server start (no write). `noteMirrorWrite()` after every mirror write (config save, sync-defaults) via module `notePiMirrorWrite()` + `setActivePiDefaultRemirror`. `remirror()` writes pi only when the resolution changed; one log line per write/failure. Concrete default → never writes. See change: default-model-follows-role.
+
+P5: resolves via `model.aliases` (`deps.aliases` getter, default `modelAliases()` per call; was `readRoles`). `seed()` no longer at server start: `seedOnFirstAtProvider(remirror)` = registry `onFirstRegister` hook, seeds on the FIRST `@` registration only (same-plugin re-register never re-seeds). `remirror()` before any seed/mirror write only seeds (never writes). Restart never rewrites pi's settings.json. See change: extract-roles-from-core (D4, task 5.2).
