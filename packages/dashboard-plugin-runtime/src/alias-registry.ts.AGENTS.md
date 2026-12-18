@@ -1,3 +1,5 @@
 # alias-registry.ts — index
 
 Browser alias registry (D3), module-level. `registerAliasProvider(pluginId, {prefix,list,resolve,subscribe})` (one per prefix; other plugin refused, one `console.warn` naming both; same-plugin reload), `unregisterAliasProvider`, `listAliases` (stable identity), `resolveAlias(ref)` → `no-provider`/`resolving`/`resolved{literal,model,level?}`/`unresolved` (ref canonical level wins), `subscribeAliasRegistry`, `getAliasRegistryVersion` (primitive snapshot; identical-content notifications do not bump), `markClientPluginsLoaded`, `aliasTabVisible` (hidden only when no provider after load), hooks `useAliasList`/`useAliasResolution`/`useAliasTabVisible`/`useAliasRegistryVersion`. Exported via `./host` (+ root mirror). See change: extract-roles-from-core (task 2.4).
+
+`setAliasProviderEnabledSet(ids|null)` (shell, same set as `setSessionReducerEnabledSet`): a disabled plugin's provider stays registered but is invisible to `resolveAlias`/`listAliases`/`hasAliasProvider`/`aliasTabVisible`; a changed set bumps the version. See change: extract-roles-from-core (P4).

@@ -1,6 +1,7 @@
 /**
  * Server-side `LlmCaller` over the dashboard model runtime (design D3). A role
- * ref (`@fast`) resolves through `~/.pi/agent/providers.json` `roles` to
+ * ref (`@fast`) expands through the host `model.aliases` facade (looked up per
+ * snapshot — never captured; see change: extract-roles-from-core) to
  * `provider/model`; the completion runs via `ctx.modelRuntime.streamSimple`.
  *
  * `isLocal(role)` is `true` only for a provider that runs inference on this
@@ -10,12 +11,9 @@
  * each request takes a `snapshot(roles)`; a role outside it is off-machine.
  * See change: add-system-one-registry.
  */
-import { readFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
 import type { PluginModelRuntime } from "@blackbelt-technology/dashboard-plugin-runtime/server";
-import { splitRef } from "@blackbelt-technology/pi-dashboard-shared/model-ref.js";
-import { parseRoleConfig } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
+import type { AliasExpander } from "@blackbelt-technology/pi-dashboard-shared/model-alias.js";
+import { parseModelRef, splitRef } from "@blackbelt-technology/pi-dashboard-shared/model-ref.js";
 import { isLoopbackHost, type LlmCaller, type Questions } from "@blackbelt-technology/pi-system-one";
 
 const LOCAL_PROVIDERS = new Set(["ollama", "lmstudio", "llamacpp", "llama.cpp", "llama-cpp"]);
@@ -35,17 +33,17 @@ export interface ServerLlmCaller {
   snapshot(roles: string[]): Promise<LlmCaller>;
 }
 
-const defaultProvidersPath = () => join(homedir(), ".pi", "agent", "providers.json");
-
-function resolveRoleRef(role: string, providersPath = defaultProvidersPath()): { provider: string; modelId: string } | null {
-  let roles: Record<string, string> = {};
+/** Only a bare alias name (`@fast`, no `:level`) is looked up; anything else is unassigned. */
+function resolveRoleRef(role: string, aliases: AliasExpander | undefined): { provider: string; modelId: string } | null {
+  const name = role.startsWith("@") ? role.slice(1) : role;
+  const parsed = parseModelRef(`@${name}`);
+  if (parsed.kind !== "role" || parsed.level) return null;
+  let ref: string | undefined;
   try {
-    roles = parseRoleConfig(JSON.parse(readFileSync(providersPath, "utf8"))).roles;
+    ref = aliases?.expand(`@${name}`)?.literal?.trim();
   } catch {
     return null;
   }
-  const name = role.startsWith("@") ? role.slice(1) : role;
-  const ref = Object.hasOwn(roles, name) ? roles[name] : undefined;
   if (!ref) return null;
   const { model, provider } = splitRef(ref);
   if (!model || !provider) return null;
@@ -123,15 +121,19 @@ async function invoke(runtime: PluginModelRuntime, r: { provider: string; modelI
   return { answers: parsed?.answers, model: `${r.provider}/${r.modelId}` };
 }
 
-export function createServerLlmCaller(runtime: PluginModelRuntime | undefined, providersPath?: string): ServerLlmCaller {
+export function createServerLlmCaller(
+  runtime: PluginModelRuntime | undefined,
+  getAliases: () => AliasExpander | undefined = () => undefined,
+): ServerLlmCaller {
   return {
     async snapshot(roles) {
+      const aliases = getAliases();
       // Request-scoped and frozen: classification and call read the SAME resolution,
       // so neither a retargeted role nor a concurrent snapshot can move this request's bytes.
       const resolved = new Map<string, Resolved>();
       const registry = runtime ? await runtime.getModelRegistry() : null;
       for (const role of new Set(roles)) {
-        const r = resolveRoleRef(role, providersPath);
+        const r = resolveRoleRef(role, aliases);
         if (r) resolved.set(role, { ...r, local: await isLocalModel(registry, r) });
       }
       return {
@@ -139,7 +141,7 @@ export function createServerLlmCaller(runtime: PluginModelRuntime | undefined, p
         async call({ role, state, questions, signal }) {
           if (!runtime) throw new Error("no-model-runtime");
           const r = resolved.get(role);
-          if (!r) throw new Error(resolveRoleRef(role, providersPath) ? "role-not-prepared" : "role-unassigned");
+          if (!r) throw new Error(resolveRoleRef(role, getAliases()) ? "role-not-prepared" : "role-unassigned");
           return invoke(runtime, r, { state, questions, signal });
         },
       };

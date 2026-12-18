@@ -7,3 +7,5 @@ Pre-split barrel history (verbatim): Runtime barrel. Now also exports `getSessio
 Root mirrors the new `./host` names (alias registry, home-verb registry) to keep `root ⊇ host` (runtime-surface-split). See change: extract-roles-from-core.
 
 P3: root mirror of `./host` alias/home-verb names shrinks to the host reads; registration names come from `public.ts`. See change: extract-roles-from-core.
+
+Root mirror adds `setAliasProviderEnabledSet`, `setHomeVerbEnabledSet`. See change: extract-roles-from-core (P4).

@@ -34,6 +34,16 @@ export interface HomeVerbHandler<T = unknown> {
 }
 
 const handlers = new Map<string, { pluginId: string; handler: HomeVerbHandler<unknown> }>();
+/** Enabled plugin ids (`null` = no filter). A disabled plugin's handler is not dispatched to. */
+let enabledSet: ReadonlySet<string> | null = null;
+
+/**
+ * Replace the enabled-plugins set (the shell calls it next to
+ * `setSessionReducerEnabledSet` with the SAME set). `null` deactivates the filter.
+ */
+export function setHomeVerbEnabledSet(ids: ReadonlySet<string> | null): void {
+  enabledSet = ids;
+}
 
 /** Register `handler` for its verb on behalf of `pluginId`. Returns false when refused. */
 export function registerHomeVerbHandler<T>(pluginId: string, handler: HomeVerbHandler<T>): boolean {
@@ -55,10 +65,13 @@ export function unregisterHomeVerbHandler(pluginId: string, verb: string): void 
 
 /** The registered handler for `verb`, if any (read per message — no capture). */
 export function getHomeVerbHandler(verb: string): HomeVerbHandler<unknown> | undefined {
-  return handlers.get(verb)?.handler;
+  const held = handlers.get(verb);
+  if (!held || (enabledSet !== null && !enabledSet.has(held.pluginId))) return undefined;
+  return held.handler;
 }
 
 /** Test-only: drop every handler. */
 export function __resetHomeVerbHandlersForTests(): void {
   handlers.clear();
+  enabledSet = null;
 }

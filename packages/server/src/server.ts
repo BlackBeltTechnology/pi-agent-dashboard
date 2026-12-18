@@ -26,6 +26,7 @@ import type {
 import type { AuthConfig, DashboardConfig } from "@blackbelt-technology/pi-dashboard-shared/config.js";
 import { CONFIG_DIR, CONFIG_FILE, getPluginConfig as getPluginConfigFromFile, loadConfig, resolvePublicBaseUrls, writeConfigFileSecure } from "@blackbelt-technology/pi-dashboard-shared/config.js";
 import { MODEL_ALIASES_SERVICE } from "@blackbelt-technology/pi-dashboard-shared/model-alias.js";
+import { setModelAliases } from "./model-aliases.js";
 import { CustomEventGroupsStore } from "@blackbelt-technology/pi-dashboard-shared/custom-event-groups-store.js";
 import { parseFileHandlerClaimKey } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/file-handler.js";
 import { computeReplayEntryTypes } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/replay-entry-types.js";
@@ -1887,6 +1888,8 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
   // provider. See change: extract-roles-from-core (D2, D4).
   const aliasProviders = createAliasProviderRegistry({ onFirstRegister: () => piDefaultRemirror.seed() });
   pluginServiceRegistry.set(MODEL_ALIASES_SERVICE, aliasProviders.facade);
+  // Core consumers (spawn choice, brief, completion test) read the same facade per call.
+  setModelAliases(aliasProviders.facade);
   // providers.json write seam for trusted plugins, on the write chain shared
   // with provider CRUD. See change: extract-roles-from-core (D6).
   const providersFileService = createProvidersFileService();

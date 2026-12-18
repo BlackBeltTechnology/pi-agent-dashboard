@@ -1,21 +1,20 @@
 // @vitest-environment node
 /**
  * Task 1.6: system-one server LlmCaller role goldens — `snapshot([ref])` then
- * `isLocal` + `call` per parity-corpus case against a providers.json file,
+ * `isLocal` + `call` per parity-corpus case — since P4 expanded through the
+ * recorded fixture provider of the config as the `model.aliases` facade,
  * recording the resolved model handed to `streamSimple` or the exact error.
  * See change: extract-roles-from-core.
  */
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterAll, describe, it } from "vitest";
-import { loadAliasFixture } from "../../../../dashboard-plugin-runtime/src/test-support/alias-fixture.js";
+import { describe, it } from "vitest";
+import {
+  createFixtureServerAliasProvider,
+  loadAliasFixture,
+} from "../../../../dashboard-plugin-runtime/src/test-support/alias-fixture.js";
 import { assertGolden } from "../../../../dashboard-plugin-runtime/src/test-support/assert-golden.js";
 import { createServerLlmCaller } from "../llm-caller.js";
 
 const fixture = loadAliasFixture();
-const dir = mkdtempSync(join(tmpdir(), "s1-golden-"));
-afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 function runtime(streamed: unknown[]) {
   return {
@@ -35,11 +34,8 @@ function runtime(streamed: unknown[]) {
 describe("system-one LlmCaller role goldens", () => {
   for (const [caseId, { config, ref }] of Object.entries(fixture.cases)) {
     it(caseId, async () => {
-      const raw = fixture.configs[config] ?? null;
-      const path = join(dir, `${config}.json`);
-      if (raw !== null) writeFileSync(path, raw);
       const streamed: unknown[] = [];
-      const caller = await createServerLlmCaller(runtime(streamed) as never, path).snapshot([ref]);
+      const caller = await createServerLlmCaller(runtime(streamed) as never, () => createFixtureServerAliasProvider(() => config)).snapshot([ref]);
       let call: unknown;
       try {
         call = await caller.call({ role: ref, state: "s", questions: [] as never, signal: new AbortController().signal });

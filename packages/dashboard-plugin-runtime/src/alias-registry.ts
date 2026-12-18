@@ -13,6 +13,10 @@
  * never sees an uncached `getSnapshot`); a provider notification whose list
  * content is unchanged does not bump it. No role knowledge — names are opaque.
  *
+ * A provider registered by a DISABLED plugin stays in its slot but is
+ * invisible (no list / resolve / tab) while its owner is outside the enabled
+ * set (`setAliasProviderEnabledSet`, mirrors `setSessionReducerEnabledSet`).
+ *
  * Meaningful only while host and plugin client entries resolve to ONE
  * `dashboard-plugin-runtime` module instance (as for slot-claims).
  */
@@ -66,6 +70,8 @@ const slots = new Map<string, Slot>();
 const listeners = new Set<() => void>();
 let version = 0;
 let clientPluginsLoaded = false;
+/** Enabled plugin ids (`null` = no filter, every registered provider is live). */
+let enabledSet: ReadonlySet<string> | null = null;
 let cachedList: { version: number; list: AliasEntry[] } | null = null;
 
 function bump(): void {
@@ -81,8 +87,12 @@ function fingerprintOf(provider: BrowserAliasProvider): string {
   }
 }
 
+function isLive(slot: Slot | undefined): slot is Slot {
+  return slot !== undefined && (enabledSet === null || enabledSet.has(slot.pluginId));
+}
+
 function slotFor(ref: string): Slot | undefined {
-  for (const [prefix, slot] of slots) if (ref.startsWith(prefix)) return slot;
+  for (const [prefix, slot] of slots) if (ref.startsWith(prefix) && isLive(slot)) return slot;
   return undefined;
 }
 
@@ -123,6 +133,18 @@ export function unregisterAliasProvider(pluginId: string, prefix: string): void 
   bump();
 }
 
+/**
+ * Replace the enabled-plugins set (the shell calls it next to
+ * `setSessionReducerEnabledSet` with the SAME set). A provider whose plugin is
+ * not in the set is ignored until it is. `null` deactivates the filter.
+ */
+export function setAliasProviderEnabledSet(ids: ReadonlySet<string> | null): void {
+  const sig = (s: ReadonlySet<string> | null) => (s === null ? null : [...s].sort().join("\n"));
+  if (sig(ids) === sig(enabledSet)) return;
+  enabledSet = ids;
+  bump();
+}
+
 /** Core signals that every client plugin entry finished loading. */
 export function markClientPluginsLoaded(): void {
   if (clientPluginsLoaded) return;
@@ -145,7 +167,7 @@ export function subscribeAliasRegistry(listener: () => void): () => void {
 
 /** True when a provider owns `prefix`. */
 export function hasAliasProvider(prefix = "@"): boolean {
-  return slots.has(prefix);
+  return isLive(slots.get(prefix));
 }
 
 /**
@@ -153,14 +175,14 @@ export function hasAliasProvider(prefix = "@"): boolean {
  * registered once client plugins finished loading.
  */
 export function aliasTabVisible(prefix = "@"): boolean {
-  return slots.has(prefix) || !clientPluginsLoaded;
+  return hasAliasProvider(prefix) || !clientPluginsLoaded;
 }
 
 /** Every alias of every provider (`[]` without a provider or before a first snapshot). Stable identity between changes. */
 export function listAliases(): AliasEntry[] {
   if (cachedList?.version === version) return cachedList.list;
   const list: AliasEntry[] = [];
-  for (const { provider } of slots.values()) list.push(...(provider.list() ?? []));
+  for (const slot of slots.values()) if (isLive(slot)) list.push(...(slot.provider.list() ?? []));
   cachedList = { version, list };
   return list;
 }
@@ -209,5 +231,6 @@ export function __resetAliasRegistryForTests(): void {
   listeners.clear();
   version = 0;
   clientPluginsLoaded = false;
+  enabledSet = null;
   cachedList = null;
 }

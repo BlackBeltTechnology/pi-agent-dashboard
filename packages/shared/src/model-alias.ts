@@ -18,6 +18,7 @@
  * Pure, Node-builtin-free (client-bundled). See change: extract-roles-from-core
  * (design D1, D2, D7).
  */
+import { parseModelRef, splitCanonicalLevel } from "./model-ref.js";
 
 export const MODEL_EXPAND_ALIAS = "model:expand-alias";
 export const MODEL_ALIAS_PROVIDERS = "model:alias-providers";
@@ -88,4 +89,65 @@ export function busAliasDefaultRefs(events: { emit(channel: string, data: unknow
   const probe: AliasDefaultsProbe = { purpose };
   events.emit(MODEL_ALIAS_DEFAULTS, probe);
   return Array.isArray(probe.refs) ? probe.refs.filter((r): r is string => typeof r === "string") : [];
+}
+
+/** Anything that expands a BARE alias (the server `model.aliases` facade, a test provider). */
+export interface AliasExpander {
+  expand(ref: string): AliasExpansion | undefined;
+  /** True when some provider owns `ref`'s prefix (the facade's `has`). */
+  has?(ref: string): boolean;
+}
+
+/** A model ref resolved through an alias expander (same fields as the old role resolver's result). */
+export interface ResolvedAliasRef {
+  kind: "direct" | "alias";
+  /** Concrete `provider/id` (no level). Absent when unresolved. */
+  model?: string;
+  provider?: string;
+  id?: string;
+  level?: string;
+  /** Alias name without the prefix when `kind === "alias"`. */
+  alias?: string;
+  /** Why the ref did not resolve: the parse reason, else the provider's `reason`, else its `error`. */
+  unresolved?: string;
+  /** True when the expander is absent or no provider owns the alias prefix. */
+  noProvider?: boolean;
+}
+
+function concreteRef(model: string, level: string | undefined): Pick<ResolvedAliasRef, "model" | "provider" | "id" | "level"> {
+  const slash = model.indexOf("/");
+  const out: Pick<ResolvedAliasRef, "model" | "provider" | "id" | "level"> = { model };
+  if (slash > 0) {
+    out.provider = model.slice(0, slash);
+    out.id = model.slice(slash + 1);
+  }
+  if (level) out.level = level;
+  return out;
+}
+
+/**
+ * Resolve a stored model ref: a direct `provider/id[:level]` as is; an alias
+ * `@name[:level]` by offering the BARE `@name` to `aliases` (read per call by
+ * the caller — never captured). Level precedence: ref level > the literal's
+ * level. Pure and TOTAL (never throws). See change: extract-roles-from-core (D2).
+ */
+export function resolveAliasRef(ref: string, aliases: AliasExpander | undefined): ResolvedAliasRef {
+  const parsed = parseModelRef(ref);
+  if (parsed.kind === "invalid") return { kind: "direct", unresolved: parsed.reason };
+  if (parsed.kind === "direct") return { kind: "direct", ...concreteRef(parsed.model, parsed.level) };
+  const bare = `@${parsed.role}`;
+  const noProvider = aliases === undefined || aliases.has?.(bare) === false;
+  let answer: AliasExpansion | undefined;
+  try {
+    answer = aliases?.expand(bare);
+  } catch {
+    answer = undefined; // a throwing provider is "no answer" (TOTAL)
+  }
+  const literal = typeof answer?.literal === "string" ? answer.literal.trim() : "";
+  if (literal === "") {
+    const unresolved = answer?.reason || answer?.error || noAliasProviderError(bare);
+    return { kind: "alias", alias: parsed.role, unresolved, ...(noProvider ? { noProvider: true } : {}) };
+  }
+  const { base, level } = splitCanonicalLevel(literal);
+  return { kind: "alias", alias: parsed.role, ...concreteRef(base, parsed.level ?? level) };
 }

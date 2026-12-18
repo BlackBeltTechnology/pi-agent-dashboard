@@ -76,7 +76,8 @@ import { expandPromptTemplateFromDisk } from "./prompt-expander.js";
 import { activate as activateProviderRegister, awaitStartupProviderModels, buildProviderCatalogue, onProviderChanged, reloadProviders, toModelInfo } from "./provider-register.js";
 import { createRemoteUpgradePreparer } from "./remote-upgrade-preparer.js";
 import { installPiAiDelayFn, RetryTracker } from "./retry-tracker.js";
-import { activate as activateRoleManager, resolveNamingModel } from "./role-manager.js";
+import { activate as activateRoleManager } from "./role-manager.js";
+import { resolveNamingModel } from "./naming-model.js";
 import { loadServerPins, serverPinsPath } from "./server-pin-store.js";
 import { replaySessionEntries as _replaySessionEntries, sendStateSync as _sendStateSync, filterByEnabledModels, isLive } from "./session-sync.js";
 import { tryDispatchExtensionCommand } from "./slash-dispatch.js";
@@ -2043,7 +2044,9 @@ function initBridge(pi: ExtensionAPI) {
     if (inst.autoNamer) return inst.autoNamer;
     inst.autoNamer = createAutoNamer({
       getAutoNameSessions: () => inst.autoNameSessions,
-      resolveNamingModel,
+      // Alias seam: override `namingModelRefs`, else `model:alias-defaults`; first ref that expands.
+      // See change: extract-roles-from-core (D7).
+      resolveNamingModel: () => resolveNamingModel(pi.events, loadConfig()),
       getRegistry: () => inst.cachedModelRegistry,
       loadStreamSimple,
       getTranscript: () => extractLatestTurnWindow(inst.cachedCtx),

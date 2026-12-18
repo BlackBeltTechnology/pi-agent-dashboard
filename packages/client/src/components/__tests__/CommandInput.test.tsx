@@ -1350,6 +1350,11 @@ describe("CommandInput — single focus indicator (#E17)", () => {
 // `sessionStatus` is the D3-derived value; "ended" is terminal (D6).
 // ---------------------------------------------------------------------------
 import { composerLiveness } from "../../lib/chat/composer-liveness.js";
+import {
+  aliasMapFromRows,
+  installBrowserAliasProvider,
+  installNoAliasProvider,
+} from "../../../../dashboard-plugin-runtime/src/test-support/alias-browser.js";
 
 describe("CommandInput — reconciled composer liveness", () => {
   const q = (c: HTMLElement, id: string) => c.querySelector(`[data-testid="${id}"]`);
@@ -1627,11 +1632,11 @@ describe("CommandInput — merged model chip (E19, 7.3)", () => {
   });
 
   it("E19: a role pick shows `from @fast` and the level; the name holds the model and level", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => ({
-      ok: true,
-      status: 200,
-      json: async () => ({ data: [{ preset: null, roles: [{ role: "fast", assigned: true, model: "anthropic/claude-haiku-5-5", thinkingLevel: "low" }] }] }),
-    })));
+    // Since P4 the role pick reads the browser alias registry (a `@` provider double).
+    installBrowserAliasProvider(
+      aliasMapFromRows([{ role: "fast", assigned: true, model: "anthropic/claude-haiku-5-5", thinkingLevel: "low" }]),
+      { loaded: true },
+    );
     try {
       const props = { ...chipProps(), model: "anthropic/claude-opus-5-5", thinkingLevel: "xhigh" };
       const view = renderInput(props);
@@ -1653,7 +1658,7 @@ describe("CommandInput — merged model chip (E19, 7.3)", () => {
       expect(chip.getAttribute("aria-label")).toContain("claude-haiku-5-5");
       expect(chip.getAttribute("aria-label")).toContain("low");
     } finally {
-      vi.unstubAllGlobals();
+      installNoAliasProvider(false);
     }
   });
 

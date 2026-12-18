@@ -2,7 +2,8 @@
  * Automatic session topic-naming (bridge-side).
  *
  * After each terminal turn (`agent_end`), an eligible session asks the naming
- * model (`@naming`, falling back to `@fast`) for a short topic title and
+ * model (the first naming alias ref that expands — `hooks.resolveNamingModel`,
+ * see `naming-model.ts`) for a short topic title and
  * applies it via `pi.setSessionName(...)`. The name is the real pi session
  * name, mirrored to the dashboard through the existing `session_name_update`
  * path. The first successful name ends the loop permanently for that session.
@@ -26,6 +27,7 @@
  */
 
 import { sanitizeSessionName } from "@blackbelt-technology/pi-dashboard-shared/session-name.js";
+import { namingStopText } from "./naming-model.js";
 
 /** Greeting / trivial-opener set skipped without a model call. */
 const GREETINGS = new Set([
@@ -354,10 +356,12 @@ export interface AutoNamerHooks {
   /** Current global toggle (from the last `preferences_update`). */
   getAutoNameSessions: () => boolean;
   /**
-   * Resolve the naming model: `@naming`, falling back to `@fast`. `slot` names
-   * which role actually supplied the reference so the error text can name it.
+   * Resolve the naming model: the first naming ref that expands (refs from the
+   * `namingModelRefs` override, else the alias provider's `naming` defaults).
+   * `slot` names which alias supplied the reference; `refs` (the tried list)
+   * builds the stop text. See change: extract-roles-from-core (D7).
    */
-  resolveNamingModel: () => { literal?: string; reason?: string; slot?: string };
+  resolveNamingModel: () => { literal?: string; reason?: string; slot?: string; refs?: readonly string[] };
   /** Captured pi ModelRegistry, or undefined before it is available. */
   getRegistry: () => NamerRegistry | undefined;
   /** Lazily acquire pi-ai's streamSimple; undefined if pi-ai is unreachable. */
@@ -722,7 +726,7 @@ export function createAutoNamer(hooks: AutoNamerHooks, restored?: PersistedNamer
     // both start a model call and both spend budget (design D8).
     inFlight = true;
     try {
-      const { literal, reason, slot } = hooks.resolveNamingModel();
+      const { literal, reason, slot, refs } = hooks.resolveNamingModel();
       await maybeClearStop(literal);
       if (hardStopped) {
         // The ORIGINAL cause-matched reason, not a generic one: the retention
@@ -739,10 +743,7 @@ export function createAutoNamer(hooks: AutoNamerHooks, restored?: PersistedNamer
       }
 
       if (!literal) {
-        hardStop(
-          `auto-naming stopped: neither the @naming role nor the @fast role is configured (${reason ?? "unset"})`,
-          "role",
-        );
+        hardStop(namingStopText(refs ?? [], reason), "role");
         return;
       }
       const roleSlot = slot ?? "naming";

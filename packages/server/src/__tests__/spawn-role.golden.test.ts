@@ -6,21 +6,25 @@
  * Rows: every parity-corpus case (recorded fixture alias provider) with and
  * without a request level, plus the alias-default matrix (Settings
  * `defaultModel` × `defaultThinkingLevel`) for a model-less spawn.
- * Seam: REST spawn / plugin hook. See change: extract-roles-from-core.
+ * Seam: REST spawn / plugin hook. Since P4 the `@` refs expand through the
+ * host `model.aliases` facade with the recorded fixture provider registered
+ * (no providers.json read). See change: extract-roles-from-core.
  */
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import Fastify from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, it, vi } from "vitest";
+import { createAliasProviderRegistry } from "@blackbelt-technology/dashboard-plugin-runtime/server";
 import {
+  createFixtureServerAliasProvider,
   loadAliasFixture,
   useTmpHome,
-  writeProvidersJson,
 } from "../../../dashboard-plugin-runtime/src/test-support/alias-fixture.js";
 import { assertGolden } from "../../../dashboard-plugin-runtime/src/test-support/assert-golden.js";
 import { createPendingAttachRegistry } from "../pending/pending-attach-registry.js";
 import { createPendingInitialPromptRegistry } from "../pending/pending-initial-prompt-registry.js";
 import { createPendingPluginRefRegistry } from "../pending/pending-plugin-ref-registry.js";
+import { setModelAliases } from "../model-aliases.js";
 import { createMemorySessionManager } from "../session/memory-session-manager.js";
 import { registerSessionApi } from "../session/session-api.js";
 import { createPluginSpawnHook } from "../spawn-process/plugin-spawn-worktree.js";
@@ -38,10 +42,18 @@ vi.mock("../spawn-process/spawn-register-watchdog.js", () => ({ armSpawnWatchdog
 
 const fixture = loadAliasFixture();
 let tmp: ReturnType<typeof useTmpHome>;
+/** Corpus config the registered fixture provider answers for. */
+let aliasConfig = "absent";
 beforeAll(() => {
   tmp = useTmpHome();
+  const registry = createAliasProviderRegistry({ log: () => {}, warn: () => {} });
+  registry.register("roles", createFixtureServerAliasProvider(() => aliasConfig));
+  setModelAliases(registry.facade);
 });
-afterAll(() => tmp.restore());
+afterAll(() => {
+  setModelAliases(undefined);
+  tmp.restore();
+});
 beforeEach(() => {
   spawn.mockReset();
   spawn.mockResolvedValue({ success: true, message: "ok" });
@@ -112,7 +124,7 @@ let fixtureDefault: string | null = null;
 describe("spawn goldens — corpus refs", () => {
   for (const [caseId, { config, ref }] of Object.entries(fixture.cases)) {
     it(caseId, async () => {
-      writeProvidersJson(tmp.home, fixture.configs[config] ?? null);
+      aliasConfig = config;
       writeDashboardConfig(null);
       fixtureDefault = null;
       const out: Record<string, unknown> = {};
@@ -132,7 +144,7 @@ describe("spawn goldens — alias-default matrix", () => {
       for (const level of fixture.defaults.thinkingLevels) {
         const id = `spawn/default|${config}|${defaultModel}|${level}`;
         it(id, async () => {
-          writeProvidersJson(tmp.home, fixture.configs[config] ?? null);
+          aliasConfig = config;
           const cfg: Record<string, string> = { defaultModel };
           if (level) cfg.defaultThinkingLevel = level;
           writeDashboardConfig(cfg);

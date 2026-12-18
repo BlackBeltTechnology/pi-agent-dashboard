@@ -1,7 +1,7 @@
 /**
  * Live `status` snapshot for a FIRST-PARTY home frame. Reads existing client data
  * sources only (providers readiness, `/api/health`, `/api/tunnel-status`, paired
- * devices, login config, `/api/models`, `/api/roles`) and funnels everything
+ * devices, login config, `/api/models`, the browser alias registry) and funnels everything
  * through `buildHomeStatus`, the allowlist that decides what may leave the parent.
  * Always active when called: mount it ONLY for a first-party frame (see `HomeFrame`'s
  * status pusher) so other folders cost no requests.
@@ -14,10 +14,10 @@
 import type { HomeStatusSnapshot } from "@blackbelt-technology/pi-dashboard-shared/home-bridge.js";
 import { useEffect, useMemo, useState } from "react";
 import { getApiBase } from "../lib/api/api-context.js";
-import { buildHomeStatus, type HomeStatusSource, rolesFromRows } from "../lib/home/home-status.js";
+import { useAliasList } from "@blackbelt-technology/dashboard-plugin-runtime/host";
+import { buildHomeStatus, type HomeStatusSource, rolesFromAliases } from "../lib/home/home-status.js";
 import { fetchLoginConfig } from "../lib/identity/login-config.js";
 import { listPairedDevices } from "../lib/pairing/paired-devices-api.js";
-import { useRolesSnapshot } from "../lib/roles/useRolesSnapshot.js";
 import { PROVIDER_AUTH_EVENT, useProvidersReady } from "./useProvidersReady.js";
 
 type Remote = Pick<HomeStatusSource, "plugins" | "trustPosture" | "tunnel" | "pairedDevices" | "authConfigured" | "models">;
@@ -62,7 +62,9 @@ export interface HomeStatusInputs {
 /** `null` until the first read settles. */
 export function useHomeStatus(inputs: HomeStatusInputs): HomeStatusSnapshot | null {
   const providers = useProvidersReady();
-  const roles = useRolesSnapshot();
+  // Alias refs come from the browser alias registry (live), not `GET /api/roles`.
+  // See change: extract-roles-from-core (D10).
+  const aliases = useAliasList();
   const [remote, setRemote] = useState<Remote | null>(null);
 
   useEffect(() => {
@@ -82,7 +84,7 @@ export function useHomeStatus(inputs: HomeStatusInputs): HomeStatusSnapshot | nu
     };
   }, []);
 
-  const rolesMap = useMemo(() => rolesFromRows(roles.liveRows), [roles.liveRows]);
+  const rolesMap = useMemo(() => rolesFromAliases(aliases), [aliases]);
 
   return useMemo(
     () =>

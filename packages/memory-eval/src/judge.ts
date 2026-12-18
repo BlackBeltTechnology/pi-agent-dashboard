@@ -3,8 +3,8 @@
  * verdict cache keys. I/O orchestration lives in commands/judge.ts.
  */
 import { existsSync, readFileSync } from "node:fs";
-import { parseRoleConfig, resolveModelRef } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
 import type { Case } from "./cases.js";
+import { parseJudgeRoles, resolveJudgeRef } from "./judge-roles.js";
 import type { KeptHit } from "./retriever.js";
 import { type ScrubRule, scrubText } from "./scrub.js";
 import { CliError, sha256 } from "./util.js";
@@ -33,12 +33,12 @@ export function resolveJudge(spec: string | undefined, providersFile: string): R
       throw new CliError(`judge role '${wanted}' cannot be resolved: providers file ${providersFile} does not exist. Configure the role (update_roles / the dashboard Roles panel) or pass --judge provider/id[:thinking]`);
     }
     try {
-      roles = parseRoleConfig(JSON.parse(readFileSync(providersFile, "utf8"))).roles;
+      roles = parseJudgeRoles(JSON.parse(readFileSync(providersFile, "utf8")));
     } catch (e) {
       throw new CliError(`providers file ${providersFile} is not valid JSON (${(e as Error).message})`);
     }
   }
-  const r = resolveModelRef(wanted, { roles });
+  const r = resolveJudgeRef(wanted, roles);
   if (r.unresolved || !r.model) {
     throw new CliError(
       wanted.startsWith("@")

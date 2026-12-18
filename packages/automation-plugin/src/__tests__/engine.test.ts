@@ -23,6 +23,10 @@ import {
   startRun as storeStartRun,
 } from "../server/run-store.js";
 import type { DiscoveredAutomation, RunRecord } from "../shared/automation-types.js";
+import { createMapServerAliasProvider } from "../../../dashboard-plugin-runtime/src/test-support/alias-fixture.js";
+
+/** `@` provider double over a fixed alias map (since P4 `@` refs expand through `model.aliases`). */
+const mapAliases = (roles: Record<string, string>) => createMapServerAliasProvider(() => roles);
 
 /** List the scope's records after every write-behind write has landed. */
 async function listRunsFlushed(base: string, name?: string): Promise<RunRecord[]> {
@@ -113,7 +117,7 @@ function makeEngine(spawnCalls: any[], roles: Record<string, string> = { fast: "
       scanGlobal: false,
       maxRunAgeMs: 30 * 60 * 1000,
     }),
-    readRoles: () => roles,
+    aliases: () => mapAliases(roles),
     warn: () => {},
   });
 }
@@ -209,7 +213,7 @@ describe("refused event dispatch fails the run (X12)", () => {
       spawnSession: async (opts: unknown) => { calls.push(opts); return { success: true, spawnToken: "t" }; },
       listScopes: () => [{ base: repo, scope: "folder" }],
       config: () => ({ defaultVisibility: "hidden", retention: 100, defaultModel: "anthropic/claude-sonnet-4-5", scanFolder: true, scanGlobal: false, maxRunAgeMs: 1800000 }),
-      readRoles: () => ({ fast: "anthropic/claude-haiku-4-5" }),
+      aliases: () => mapAliases(({ fast: "anthropic/claude-haiku-4-5" })),
       resolveRegistry: () => reg,
       warn: () => {},
     } as any);
@@ -247,7 +251,7 @@ describe("buildEvent undeclared/reserved event refusal (SX8)", () => {
       spawnSession: async (opts: unknown) => { calls.push(opts); return { success: true, spawnToken: "t" }; },
       listScopes: () => [{ base: repo, scope: "folder" }],
       config: () => ({ defaultVisibility: "hidden", retention: 100, defaultModel: "anthropic/claude-sonnet-4-5", scanFolder: true, scanGlobal: false, maxRunAgeMs: 1800000 }),
-      readRoles: () => ({ fast: "anthropic/claude-haiku-4-5" }),
+      aliases: () => mapAliases(({ fast: "anthropic/claude-haiku-4-5" })),
       resolveRegistry: () => reg,
       warn: (m: string) => warnings.push(m),
     } as any);
@@ -334,7 +338,7 @@ describe("engine run lifecycle", () => {
         scanGlobal: false,
         maxRunAgeMs: 30 * 60 * 1000,
       }),
-      readRoles: () => ({ fast: "anthropic/claude-haiku-4-5" }),
+      aliases: () => mapAliases(({ fast: "anthropic/claude-haiku-4-5" })),
       warn: (m: string) => { warnings.push(m); },
     });
     const { runId } = engine.startRunFor(promptAutomation("nightly", "Find regressions."))!;
@@ -509,7 +513,7 @@ describe("engine run lifecycle", () => {
       },
       listScopes: () => [{ base: repo, scope: "folder" }],
       config: () => ({ defaultVisibility: "hidden", retention: 100, scanFolder: true, scanGlobal: false, maxRunAgeMs: 30 * 60 * 1000 }),
-      readRoles: () => ({ fast: "m" }),
+      aliases: () => mapAliases(({ fast: "m" })),
       warn: () => {},
     });
     const a = promptAutomation("nightly", "x"); // concurrency: skip
@@ -583,7 +587,7 @@ describe("engine run lifecycle", () => {
       },
       listScopes: () => [{ base: repo, scope: "folder" }],
       config: () => ({ defaultVisibility: "hidden", retention: 100, defaultModel: "m", scanFolder: true, scanGlobal: false, maxRunAgeMs: 30 * 60 * 1000 }),
-      readRoles: () => ({ fast: "m" }),
+      aliases: () => mapAliases(({ fast: "m" })),
       warn: () => {},
     });
     return { engine, calls };
@@ -630,7 +634,7 @@ describe("engine run lifecycle", () => {
       },
       listScopes: () => [{ base: repo, scope: "folder" }],
       config: () => ({ defaultVisibility: "hidden", retention: 100, defaultModel: "m", scanFolder: true, scanGlobal: false, maxRunAgeMs: 30 * 60 * 1000 }),
-      readRoles: () => ({ fast: "m" }),
+      aliases: () => mapAliases(({ fast: "m" })),
       warn: () => {},
     });
     engineRef = engine;
@@ -706,7 +710,7 @@ describe("session-death finalize + stale-run reaper", () => {
       abortSpawnedRun: async (a) => { terminations.push(a); return true; },
       listScopes: () => [{ base: repo, scope: "folder" }],
       config: () => ({ defaultVisibility: "hidden", retention: 100, scanFolder: true, scanGlobal: false, maxRunAgeMs }),
-      readRoles: () => ({ fast: "m" }),
+      aliases: () => mapAliases(({ fast: "m" })),
       now: () => nowRef.v,
       warn: () => {},
     });
@@ -987,7 +991,7 @@ describe("engine fan-out", () => {
       },
       listScopes: () => [{ base: repo, scope: "folder" }],
       config: () => ({ defaultVisibility: "hidden", retention: 100, defaultModel: "m", scanFolder: true, scanGlobal: false, maxRunAgeMs: 30 * 60 * 1000 }),
-      readRoles: () => ({ fast: "m" }),
+      aliases: () => mapAliases(({ fast: "m" })),
       warn: () => {},
     });
     const r = engine.startRunFor(fanoutAutomation("iso", 3))!;
@@ -1060,7 +1064,7 @@ describe("engine fan-out", () => {
       abortSpawnedRun: async (a) => { terminations.push(a); return true; },
       listScopes: () => [{ base: repo, scope: "folder" }],
       config: () => ({ defaultVisibility: "hidden", retention: 100, defaultModel: "m", scanFolder: true, scanGlobal: false, maxRunAgeMs: 30 * 60 * 1000 }),
-      readRoles: () => ({ fast: "m" }),
+      aliases: () => mapAliases(({ fast: "m" })),
       warn: () => {},
     });
     const r = engine.startRunFor(fanoutAutomation("win", 1))!;
@@ -1118,7 +1122,7 @@ describe("engine fan-out reaper", () => {
       abortSpawnedRun: async () => true,
       listScopes: () => [{ base: repo, scope: "folder" }],
       config: () => ({ defaultVisibility: "hidden", retention: 100, scanFolder: true, scanGlobal: false, maxRunAgeMs }),
-      readRoles: () => ({ fast: "m" }),
+      aliases: () => mapAliases(({ fast: "m" })),
       now: () => nowRef.v,
       warn: () => {},
     });
@@ -1209,7 +1213,7 @@ describe("folder-scope contributions (union → scan/arm)", () => {
         scanGlobal,
         maxRunAgeMs: 30 * 60 * 1000,
       }),
-      readRoles: () => ({ fast: "anthropic/claude-haiku-4-5" }),
+      aliases: () => mapAliases(({ fast: "anthropic/claude-haiku-4-5" })),
       warn: () => {},
     });
   }
@@ -1294,7 +1298,7 @@ describe("folder-scope contributions (union → scan/arm)", () => {
           defaultVisibility: "hidden", retention: 100, defaultModel: "anthropic/claude-sonnet-4-5",
           scanFolder: true, scanGlobal: true, maxRunAgeMs: 30 * 60 * 1000,
         }),
-        readRoles: () => ({ fast: "anthropic/claude-haiku-4-5" }),
+        aliases: () => mapAliases(({ fast: "anthropic/claude-haiku-4-5" })),
         warn: () => {},
       });
     }
@@ -1352,7 +1356,7 @@ describe("engine orphan definition + live stop outcomes", () => {
       spawnSession: async () => ({ success: true, spawnToken: "tok" }),
       listScopes: () => [{ base: repo, scope: "folder" }],
       config: cfg,
-      readRoles: () => ({ fast: "m" }),
+      aliases: () => mapAliases(({ fast: "m" })),
       warn: () => {},
       now: () => BOOT,
     });
@@ -1391,7 +1395,7 @@ describe("engine orphan definition + live stop outcomes", () => {
       abortSpawnedRun: async (a) => { aborts.push(a); return true; },
       listScopes: () => [{ base: repo, scope: "folder" }],
       config: cfg,
-      readRoles: () => ({ fast: "m" }),
+      aliases: () => mapAliases(({ fast: "m" })),
       warn: () => {},
     });
     const { runId } = engine.startRunFor(promptAutomation("window", "x"))!;
@@ -1417,7 +1421,7 @@ describe("engine orphan definition + live stop outcomes", () => {
       },
       listScopes: () => [{ base: repo, scope: "folder" }],
       config: cfg,
-      readRoles: () => ({ fast: "m" }),
+      aliases: () => mapAliases(({ fast: "m" })),
       warn: () => {},
     });
     return engine;
@@ -1469,7 +1473,7 @@ describe("engine orphan definition + live stop outcomes", () => {
       },
       listScopes: () => [{ base: repo, scope: "folder" }],
       config: cfg,
-      readRoles: () => ({ fast: "m" }),
+      aliases: () => mapAliases(({ fast: "m" })),
       warn: () => {},
     });
     const { runId } = engine.startRunFor(promptAutomation("dup", "x"))!;

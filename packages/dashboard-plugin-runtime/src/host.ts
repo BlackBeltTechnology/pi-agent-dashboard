@@ -145,7 +145,7 @@ export {
 // Home-frame verb handler registry: host lookup. Plugin registration
 // (`registerHomeVerbHandler`, handler types) is public (`public.ts`).
 // See change: extract-roles-from-core (D10).
-export { getHomeVerbHandler } from "./home-verb-registry.js";
+export { getHomeVerbHandler, setHomeVerbEnabledSet } from "./home-verb-registry.js";
 // Browser alias registry: core reads. Plugin registration
 // (`registerAliasProvider`, provider types) is public (`public.ts`, host API
 // 3.2.0, promoted when the roles plugin became the first provider in P3).
@@ -158,6 +158,7 @@ export {
   listAliases,
   markClientPluginsLoaded,
   resolveAlias,
+  setAliasProviderEnabledSet,
   subscribeAliasRegistry,
   useAliasList,
   useAliasRegistryVersion,

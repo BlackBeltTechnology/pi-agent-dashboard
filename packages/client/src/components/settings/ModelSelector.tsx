@@ -1,5 +1,7 @@
 import { RoleRef, type RoleRefLabels } from "@blackbelt-technology/dashboard-plugin-runtime";
+import { useAliasList, useAliasResolution, useAliasTabVisible } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import { LayerPortal } from "@blackbelt-technology/pi-dashboard-client-utils/LayerPortal";
+import { splitCanonicalLevel } from "@blackbelt-technology/pi-dashboard-shared/model-ref.js";
 import type { ProviderRefreshError } from "@blackbelt-technology/pi-dashboard-shared/protocol.js";
 import type { ModelInfo, RoleInfo } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { mdiAlertOutline, mdiBrain, mdiCheck, mdiChevronDown, mdiCog, mdiEye, mdiLoading, mdiStar, mdiStarOutline } from "@mdi/js";
@@ -470,7 +472,7 @@ function PopulatedCatalogueBody({
   );
 }
 
-/** One role row from `GET /api/roles` (live group) — only the fields the picker reads. */
+/** One alias row of the Role tab (from the browser alias registry) — only the fields the picker reads. */
 export interface PickerRoleRow {
   role: string;
   assigned: boolean;
@@ -479,31 +481,25 @@ export interface PickerRoleRow {
 }
 
 /**
- * Roles for the Role tab. `rows === null` → roles plugin absent/unreachable
- * (no tab). Fetches on mount and again on every open so a preset switch made
- * elsewhere is never stale. See change: add-role-aware-model-refs (D8).
+ * Role-tab rows from the browser alias registry (live: a provider change
+ * re-renders through `useSyncExternalStore`). `null` → no alias tab: roles not
+ * allowed here, or no alias provider once client plugins finished loading.
+ * A registered provider whose first snapshot is pending lists `[]`.
+ * See changes: add-role-aware-model-refs (D8), extract-roles-from-core (D3).
  */
-function useRoleRows(enabled: boolean, open: boolean): PickerRoleRow[] | null {
-  const [rows, setRows] = useState<PickerRoleRow[] | null>(null);
-  useEffect(() => {
-    if (!enabled) return;
-    let cancelled = false;
-    void (async () => {
-      try {
-        const res = await fetch("/api/roles");
-        if (!res.ok) throw new Error(String(res.status));
-        const body = (await res.json()) as { data?: Array<{ preset: string | null; roles: PickerRoleRow[] }> };
-        const live = body.data?.find((g) => g.preset === null) ?? body.data?.[0];
-        if (!cancelled) setRows(live?.roles ?? []);
-      } catch {
-        if (!cancelled) setRows(null);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [enabled, open]);
-  return enabled ? rows : null;
+function useRoleRows(enabled: boolean): PickerRoleRow[] | null {
+  const list = useAliasList();
+  const visible = useAliasTabVisible("@");
+  const rows = useMemo(
+    () =>
+      list.map((e): PickerRoleRow => {
+        if (!e.literal) return { role: e.name, assigned: false };
+        const { base, level } = splitCanonicalLevel(e.literal);
+        return { role: e.name, assigned: true, model: base, ...(level ? { thinkingLevel: level } : {}) };
+      }),
+    [list],
+  );
+  return enabled && visible ? rows : null;
 }
 
 /** Visible strings `RoleRef` takes from its host (translated here). */
@@ -515,12 +511,34 @@ function roleRefLabels(): RoleRefLabels {
   };
 }
 
+/**
+ * A followed alias ref (`@name[:level]`) as the closed trigger shows it, read
+ * live from the browser alias registry (re-renders on a provider change).
+ * The ref's own `:<suffix>` wins over the alias level.
+ */
+function AliasTriggerRef({ role, suffix }: { role: string; suffix?: string }) {
+  const res = useAliasResolution(`@${role}`);
+  const visible = useAliasTabVisible("@");
+  const resolved = res?.state === "resolved" ? res : undefined;
+  const resolving = res?.state === "resolving" || (res?.state === "no-provider" && visible);
+  return (
+    <span className="min-w-0 max-w-[280px] inline-flex" data-testid="model-trigger-role-ref">
+      <RoleRef
+        role={`@${role}`}
+        model={resolved?.model}
+        level={suffix ?? resolved?.level}
+        resolving={resolving}
+        labels={roleRefLabels()}
+      />
+    </span>
+  );
+}
+
 /** Trigger content: a pending spinner, a followed role ref, a one-shot "from @role", or the plain model. */
 function TriggerValue({
   current,
   pendingModel,
   viaRole,
-  roleRows,
   placeholder,
   models,
 }: {
@@ -528,7 +546,6 @@ function TriggerValue({
   current?: string;
   pendingModel: string | null;
   viaRole?: string;
-  roleRows: PickerRoleRow[] | null;
   placeholder?: string;
 }) {
   if (pendingModel) {
@@ -539,21 +556,7 @@ function TriggerValue({
     );
   }
   const refMatch = current ? /^@([^:]+)(?::(.+))?$/.exec(current) : null;
-  if (refMatch) {
-    const row = roleRows?.find((r) => r.role === refMatch[1]);
-    const model = row?.assigned ? row.model : undefined;
-    return (
-      <span className="min-w-0 max-w-[280px] inline-flex" data-testid="model-trigger-role-ref">
-        <RoleRef
-          role={`@${refMatch[1]}`}
-          model={model}
-          level={refMatch[2] ?? row?.thinkingLevel}
-          resolving={roleRows === null}
-          labels={roleRefLabels()}
-        />
-      </span>
-    );
-  }
+  if (refMatch) return <AliasTriggerRef role={refMatch[1] as string} suffix={refMatch[2]} />;
   if (current && viaRole) {
     return (
       <span className="min-w-0 max-w-[280px] inline-flex">
@@ -977,7 +980,7 @@ export function ModelSelector({ current, models, onSelect, onRefresh, refreshErr
   const panelRef = useRef<HTMLDivElement>(null);
   const dropdownId = useId();
   const listId = `${dropdownId}-grid`;
-  const roleRows = useRoleRows(allowRoles === true, open);
+  const roleRows = useRoleRows(allowRoles === true);
   const rolesAvailable = roleRows !== null;
   const [tab, setTab] = useState<"model" | "role">("model");
   // Opt into the horizontal axis, left-preserving: this `left-0` 320px dropdown
@@ -1157,7 +1160,7 @@ export function ModelSelector({ current, models, onSelect, onRefresh, refreshErr
         aria-expanded={open}
         aria-controls={open ? dropdownId : undefined}
       >
-        <TriggerValue current={current} pendingModel={pendingModel} viaRole={viaRole} roleRows={roleRows} placeholder={placeholder} models={models} />
+        <TriggerValue current={current} pendingModel={pendingModel} viaRole={viaRole} placeholder={placeholder} models={models} />
         {tag && !pendingModel && (
           <span data-testid="model-tag" className="flex-none text-[10px] px-1 rounded border border-[var(--border-secondary)] text-[var(--text-secondary)]">
             {tag}

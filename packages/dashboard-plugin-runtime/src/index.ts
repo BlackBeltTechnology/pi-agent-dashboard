@@ -318,6 +318,7 @@ export {
   listAliases,
   markClientPluginsLoaded,
   resolveAlias,
+  setAliasProviderEnabledSet,
   subscribeAliasRegistry,
   useAliasList,
   useAliasRegistryVersion,
@@ -326,5 +327,6 @@ export {
   // Home-verb handler registry (extract-roles-from-core D10): root mirrors `./host`; import from `/host`.
   // Plugin registration (`registerHomeVerbHandler`, handler types) comes from `./public.js`.
   getHomeVerbHandler,
+  setHomeVerbEnabledSet,
 } from "./host.js";
 export * from "./public.js";

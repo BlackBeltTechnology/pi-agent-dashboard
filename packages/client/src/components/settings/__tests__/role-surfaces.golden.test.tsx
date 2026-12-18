@@ -6,17 +6,27 @@
  * Records the rendered text of: the Default model page row + its
  * `ModelSelector` role-ref trigger + the dangling notice; the Sessions page
  * Default model row; the pi settings drift view; and the Home status `roles`
- * field. Seam: rendered rows (RTL). The Roles section / Used-by row goldens
+ * field. Since P4 the `ModelSelector` trigger and the Home status `roles`
+ * read the browser alias registry: a `@` provider double registered as
+ * plugin "roles" serves the same recorded `GET /api/roles` live group.
+ * Seam: rendered rows (RTL). The Roles section / Used-by row goldens
  * live in the roles plugin (`roles-section.golden.test.tsx`).
  * See change: extract-roles-from-core.
  */
-import { SettingsDraftProvider } from "@blackbelt-technology/dashboard-plugin-runtime/host";
+import { registerAliasProvider } from "@blackbelt-technology/dashboard-plugin-runtime";
+import { listAliases, SettingsDraftProvider } from "@blackbelt-technology/dashboard-plugin-runtime/host";
+import { __resetAliasRegistryForTests } from "@blackbelt-technology/dashboard-plugin-runtime/test-support";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, it, vi } from "vitest";
-import { loadAliasFixture, readRecordedGolden } from "../../../../../dashboard-plugin-runtime/src/test-support/alias-fixture.js";
+import {
+  aliasMapFromRolesBody,
+  createMapBrowserAliasProvider,
+  loadAliasFixture,
+  readRecordedGolden,
+} from "../../../../../dashboard-plugin-runtime/src/test-support/alias-fixture.js";
 import { assertGolden } from "../../../../../dashboard-plugin-runtime/src/test-support/assert-golden.js";
 import { roleRefView } from "../../../../../dashboard-plugin-runtime/src/test-support/role-ref-view.js";
-import { buildHomeStatus, rolesFromRows } from "../../../lib/home/home-status.js";
+import { buildHomeStatus, rolesFromAliases } from "../../../lib/home/home-status.js";
 import { type RolesSnapshotRow, resolvedMirrorDefaults } from "../../../lib/roles/useRolesSnapshot.js";
 import { PiSettingsPage } from "../PiSettingsPage.js";
 import { SettingsPanel } from "../SettingsPanel.js";
@@ -42,6 +52,7 @@ const PI_SETTINGS = { defaultProvider: "anthropic", defaultModel: "claude-haiku-
 let config: Record<string, unknown>;
 let rolesBody: RolesBody;
 let rolesFetched = 0;
+let aliasProvider: ReturnType<typeof createMapBrowserAliasProvider>;
 
 const rolesOf = (cfg: string): RolesBody => readRecordedGolden<{ body: RolesBody }>(`roles-read/${cfg}|GET /api/roles`).body;
 const liveRowsOf = (body: RolesBody): RolesSnapshotRow[] => (body.data.find((g) => g.preset === null) ?? body.data[0])?.roles ?? [];
@@ -49,6 +60,9 @@ const liveRowsOf = (body: RolesBody): RolesSnapshotRow[] => (body.data.find((g) 
 beforeEach(() => {
   window.localStorage.clear();
   rolesFetched = 0;
+  __resetAliasRegistryForTests();
+  aliasProvider = createMapBrowserAliasProvider();
+  registerAliasProvider("roles", aliasProvider);
   vi.stubGlobal("fetch", vi.fn((url: string, init?: { method?: string }) => {
     if (url === "/api/config" && !init?.method) return ok({ success: true, data: config });
     if (url.endsWith("/api/pi-settings")) return ok({ success: true, settings: PI_SETTINGS, raw: JSON.stringify(PI_SETTINGS), etag: "e1", themes: [], legacyCredentials: [] });
@@ -68,6 +82,7 @@ afterEach(() => {
 });
 
 async function openSettled(path: string, testId: string): Promise<HTMLElement> {
+  aliasProvider.set(aliasMapFromRolesBody(rolesBody));
   window.history.replaceState({}, "", path);
   render(<SettingsPanel />);
   await screen.findByTestId(testId);
@@ -110,7 +125,8 @@ describe("role surface goldens (core client)", () => {
 
   for (const cfg of fixture.defaults.configs) {
     it(`role-ui/home-status|${cfg}`, () => {
-      const roles = rolesFromRows(liveRowsOf(rolesOf(cfg)));
+      aliasProvider.set(aliasMapFromRolesBody(rolesOf(cfg)));
+      const roles = rolesFromAliases(listAliases());
       assertGolden(`role-ui/home-status|${cfg}`, { rolesFromRows: roles, status: buildHomeStatus({ roles }).roles ?? null });
     });
     for (const defaultModel of fixture.defaults.models) {

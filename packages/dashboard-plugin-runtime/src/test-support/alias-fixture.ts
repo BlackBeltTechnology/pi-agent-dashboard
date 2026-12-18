@@ -14,7 +14,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { AliasExpansion } from "@blackbelt-technology/pi-dashboard-shared/model-alias.js";
+import type { AliasExpansion, AliasPurpose } from "@blackbelt-technology/pi-dashboard-shared/model-alias.js";
 import { setFixtureHome } from "./fixture-home.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -114,9 +114,10 @@ export interface FixtureBus {
 /**
  * Attach the recorded fixture alias provider to a pi bus as the `@` provider:
  * pushes `@` on `model:alias-providers`, answers `model:expand-alias` from
- * {@link fixtureExpansion} (never overwrites an answered probe). `config` is a
- * getter so a test can switch the corpus config per case. `onExpand` sees each
- * offered probe (spy hook). Returns a detach fn.
+ * {@link fixtureExpansion} (never overwrites an answered probe) and
+ * `model:alias-defaults` with the roles plugin's defaults over the config's
+ * role map. `config` is a getter so a test can switch the corpus config per
+ * case. `onExpand` sees each offered probe (spy hook). Returns a detach fn.
  */
 export function attachFixtureBusProvider(
   bus: FixtureBus,
@@ -133,6 +134,10 @@ export function attachFixtureBusProvider(
       onExpand?.(probe);
       const answer = fixtureExpansion(config(), probe.ref);
       if (answer) Object.assign(probe, answer);
+    }),
+    bus.on("model:alias-defaults", (data) => {
+      const probe = data as { purpose: AliasPurpose; refs?: string[] };
+      if (probe.refs === undefined) probe.refs = mapAliasDefaultRefs(probe.purpose, fixtureRoleMap(config()));
     }),
   ];
   return () => {
@@ -168,4 +173,135 @@ export function useTmpHome(): { home: string; restore: () => void } {
       rmSync(home, { recursive: true, force: true });
     },
   };
+}
+
+// ── Provider-contract test doubles (P4: core consumers read the seams) ──────
+
+/** Server provider shape (`ServerAliasProvider`), restated to keep this module import-light. */
+export interface TestServerAliasProvider {
+  prefix: string;
+  expand(ref: string): AliasExpansion;
+  defaultRefs(purpose: AliasPurpose): string[];
+}
+
+const assigned = (roles: Record<string, string>, name: string): boolean =>
+  typeof roles[name] === "string" && roles[name].trim() !== "";
+
+/**
+ * Provider-contract answer for a BARE alias over an in-memory alias map, with
+ * the roles plugin's verbatim texts (a test double: core tests never load the
+ * plugin).
+ */
+export function mapAliasExpansion(ref: string, roles: Record<string, string>): AliasExpansion {
+  const name = ref.slice(1);
+  if (!name) return { error: `Invalid role alias "${ref}": empty role name.`, reason: "empty role name" };
+  if (assigned(roles, name)) return { literal: roles[name].trim() };
+  return {
+    error: `Role "${ref}" is not assigned in ~/.pi/agent/providers.json#roles.`,
+    reason: `role '${name}' not configured yet`,
+    available: { roles },
+  };
+}
+
+/** The roles plugin's default refs by purpose, over an alias map. */
+export function mapAliasDefaultRefs(purpose: AliasPurpose, roles: Record<string, string>): string[] {
+  if (purpose === "naming") return ["@naming", "@fast"];
+  if (purpose === "brief") return ["@fast"];
+  const names = Object.keys(roles).filter((n) => assigned(roles, n));
+  const ordered = names.includes("fast") ? ["fast", ...names.filter((n) => n !== "fast")] : names;
+  return ordered.map((n) => `@${n}`);
+}
+
+/** Server `@` provider double over a live alias map getter (read per call). */
+export function createMapServerAliasProvider(roles: () => Record<string, string>): TestServerAliasProvider {
+  return {
+    prefix: "@",
+    expand: (ref) => mapAliasExpansion(ref, roles()),
+    defaultRefs: (purpose) => mapAliasDefaultRefs(purpose, roles()),
+  };
+}
+
+/** Role map of a corpus config's raw `providers.json` (non-blank strings, trimmed; malformed/absent → `{}`). */
+export function fixtureRoleMap(config: string): Record<string, string> {
+  const raw = loadAliasFixture().configs[config];
+  try {
+    const roles = (JSON.parse(raw ?? "null") as { roles?: unknown } | null)?.roles;
+    const out: Record<string, string> = {};
+    if (roles && typeof roles === "object" && !Array.isArray(roles)) {
+      for (const [k, v] of Object.entries(roles)) if (typeof v === "string" && v.trim() !== "") out[k] = v.trim();
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Server `@` provider double answering from the RECORDED corpus answers of
+ * `config()` ({@link fixtureExpansion}; a ref outside the corpus answers `{}`),
+ * default refs from the config's role map.
+ */
+export function createFixtureServerAliasProvider(config: () => string): TestServerAliasProvider {
+  return {
+    prefix: "@",
+    expand: (ref) => fixtureExpansion(config(), ref) ?? {},
+    defaultRefs: (purpose) => mapAliasDefaultRefs(purpose, fixtureRoleMap(config())),
+  };
+}
+
+/** `GET /api/roles` body → live alias map (`role → ref`, unassigned → `""`), as the roles plugin client reads it. */
+export function aliasMapFromRolesBody(body: {
+  data?: Array<{ preset: string | null; roles?: Array<{ role: string; ref?: string | null }> }>;
+}): Record<string, string> {
+  const live = body.data?.find((g) => g.preset === null) ?? body.data?.[0];
+  const out: Record<string, string> = {};
+  for (const row of live?.roles ?? []) out[row.role] = row.ref ?? "";
+  return out;
+}
+
+/** Browser `@` provider double: `undefined` map = first snapshot pending (`resolving`); `set` fires `subscribe`. */
+export interface TestBrowserAliasProvider {
+  prefix: string;
+  list(): Array<{ name: string; literal?: string; reason?: string }> | undefined;
+  resolve(ref: string):
+    | { state: "resolving" }
+    | { state: "resolved"; literal: string }
+    | { state: "unresolved"; reason?: string; error?: string };
+  subscribe(cb: () => void): () => void;
+  set(roles: Record<string, string> | undefined): void;
+  /** Override one answer (e.g. force `unresolved` for an assigned name). */
+  override?: (ref: string) => ReturnType<TestBrowserAliasProvider["resolve"]> | undefined;
+}
+
+export function createMapBrowserAliasProvider(initial?: Record<string, string>): TestBrowserAliasProvider {
+  let roles = initial;
+  const listeners = new Set<() => void>();
+  const p: TestBrowserAliasProvider = {
+    prefix: "@",
+    list: () =>
+      roles === undefined
+        ? undefined
+        : Object.keys(roles).map((name) => {
+            const { literal, reason } = mapAliasExpansion(`@${name}`, roles ?? {});
+            return literal ? { name, literal } : { name, reason };
+          }),
+    resolve(ref) {
+      const forced = p.override?.(ref);
+      if (forced) return forced;
+      if (roles === undefined) return { state: "resolving" };
+      const { literal, reason, error } = mapAliasExpansion(ref, roles);
+      return literal ? { state: "resolved", literal } : { state: "unresolved", reason, error };
+    },
+    subscribe(cb) {
+      listeners.add(cb);
+      return () => {
+        listeners.delete(cb);
+      };
+    },
+    set(next) {
+      roles = next;
+      for (const l of [...listeners]) l();
+    },
+  };
+  return p;
 }

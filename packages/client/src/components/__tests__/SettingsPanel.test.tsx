@@ -9,6 +9,11 @@ import { notificationStack, type StackEntryInput } from "../../lib/state/notific
 import { PackageRunBannerHost } from "../packages/PackageRunBannerHost.js";
 import { NotificationStackHost } from "../primitives/NotificationStackHost.js";
 import { SettingsPanel } from "../settings/SettingsPanel.js";
+import {
+  aliasMapFromRows,
+  installBrowserAliasProvider,
+  installNoAliasProvider,
+} from "../../../../dashboard-plugin-runtime/src/test-support/alias-browser.js";
 
 // Worktree auto-init preference is fetched/persisted through git-api, not
 // /api/config. Mock those so the Sessions-tab toggle drives them.
@@ -871,7 +876,10 @@ describe("SettingsPanel default thinking level", () => {
     setAutoInitWorktreePref.mockResolvedValue(true);
     setPath("/settings/default-model");
   });
-  afterEach(() => cleanup());
+  afterEach(() => {
+    cleanup();
+    installNoAliasProvider(false);
+  });
 
   // F1: control renders inside the Default Model callout when a model is selected.
   it("shows the level on the Default Model selector and renders no separate Thinking level row", async () => {
@@ -1480,7 +1488,10 @@ describe("SettingsPanel default model favorites (model-picker-everywhere-favorit
     setAutoInitWorktreePref.mockResolvedValue(true);
     setPath("/settings/default-model");
   });
-  afterEach(() => cleanup());
+  afterEach(() => {
+    cleanup();
+    installNoAliasProvider(false);
+  });
 
   it("F1: Sessions Default Model picker shows + toggles context favorites with no props", async () => {
     global.fetch = mockFetchConfig();
@@ -1964,7 +1975,10 @@ describe("SettingsPanel pi settings + default-model mirror", () => {
     setAutoInitWorktreePref.mockResolvedValue(true);
     setPath("/settings/default-model");
   });
-  afterEach(() => cleanup());
+  afterEach(() => {
+    cleanup();
+    installNoAliasProvider(false);
+  });
 
   async function saveThinkingHigh() {
     await waitFor(() => screen.getByTestId("default-model"));
@@ -2543,6 +2557,11 @@ describe("SettingsPanel Default model role ref (F1–F7)", () => {
   }) {
     const puts: Record<string, unknown>[] = [];
     let rolesCalls = 0;
+    // Since P4 the ModelSelector reads the browser alias registry: a `@` provider
+    // double serves the same live group (and follows every later roles read, as
+    // the roles plugin's feed does); a non-2xx roles API is no provider.
+    const liveMap = () => aliasMapFromRows(((opts.roles ?? (() => rolesBody()))() as { data: Array<{ preset: string | null; roles: [] }> }).data.find((g) => g.preset === null)?.roles ?? []);
+    const provider = opts.rolesStatus && opts.rolesStatus !== 200 ? (installNoAliasProvider(), undefined) : installBrowserAliasProvider(liveMap(), { loaded: true });
     const fn = vi.fn().mockImplementation((url: string, options?: any) => {
       if (url === "/api/config" && options?.method === "PUT") {
         puts.push(JSON.parse(options.body));
@@ -2552,6 +2571,7 @@ describe("SettingsPanel Default model role ref (F1–F7)", () => {
       if (url === "/api/roles") {
         rolesCalls++;
         if (opts.rolesStatus && opts.rolesStatus !== 200) return Promise.resolve({ ok: false, status: opts.rolesStatus, json: () => Promise.resolve(null) });
+        provider?.set(liveMap());
         return json((opts.roles ?? (() => rolesBody()))());
       }
       if (url === "/api/pi-settings") return json({ success: true, settings: {}, raw: "", etag: "absent" });
@@ -2567,7 +2587,10 @@ describe("SettingsPanel Default model role ref (F1–F7)", () => {
     setAutoInitWorktreePref.mockResolvedValue(true);
     setPath("/settings/default-model");
   });
-  afterEach(() => cleanup());
+  afterEach(() => {
+    cleanup();
+    installNoAliasProvider(false);
+  });
 
   const ready = async () => {
     await waitFor(() => screen.getByTestId("default-model"));

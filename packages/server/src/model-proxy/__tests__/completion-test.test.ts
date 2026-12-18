@@ -11,9 +11,9 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { ProviderAuthStatus, ProviderTestResponse } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
-import { parseRoleConfig } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
+import { createAliasProviderRegistry } from "@blackbelt-technology/dashboard-plugin-runtime/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { loadAliasFixture } from "../../../../dashboard-plugin-runtime/src/test-support/alias-fixture.js";
+import { createMapServerAliasProvider, fixtureRoleMap, loadAliasFixture } from "../../../../dashboard-plugin-runtime/src/test-support/alias-fixture.js";
 import { assertGolden } from "../../../../dashboard-plugin-runtime/src/test-support/assert-golden.js";
 import { vetProbeTarget } from "../../package/provider-probe.js";
 import * as ct from "../completion-test.js";
@@ -211,7 +211,7 @@ beforeEach(async () => {
     readProviders: () => state.providers,
     readAuth: () => state.auth,
     readBlocks: () => state.blocks,
-    readRoles: () => state.roles,
+    aliases: () => createMapServerAliasProvider(() => state.roles),
     resolveAuthKey: (id) => (id.endsWith("-api") ? id.slice(0, -"-api".length) : id),
     vet: (url, signal) => vetImpl(url, signal),
     env: () => state.env as NodeJS.ProcessEnv,
@@ -1163,16 +1163,13 @@ describe("runtime readiness", () => {
 
 // Task 1.6 (change: extract-roles-from-core): completion-test model selection
 // golden per parity-corpus config — the role pick (`@ghost` → `nope/missing-model`
-// in `standard`) versus the lowest-cost fallback. Roles parse as `readRolesFromDisk`.
+// in `standard`) versus the lowest-cost fallback. Since P4 the roles reach the
+// pick through the alias provider double's `defaultRefs("completion-test")` + expansion.
 describe("completion-test model selection goldens", () => {
   const fixture = loadAliasFixture();
-  for (const [config, raw] of Object.entries(fixture.configs)) {
+  for (const config of Object.keys(fixture.configs)) {
     it(`entry-completion/${config}`, async () => {
-      try {
-        state.roles = parseRoleConfig(JSON.parse(raw ?? "")).roles;
-      } catch {
-        state.roles = {};
-      }
+      state.roles = fixtureRoleMap(config);
       addCustom("nope", "https://nope.example/v1", ["zz-cheap", "missing-model"], {}, {});
       state.discovered[0].cost = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
       state.discovered[1].cost = { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 };
@@ -1180,4 +1177,35 @@ describe("completion-test model selection goldens", () => {
       assertGolden(`entry-completion/${config}`, await ct.listTestModels("custom", "nope"));
     });
   }
+});
+
+// See change: extract-roles-from-core (test-plan #B16, task 4.18): the pick
+// follows the provider's `defaultRefs("completion-test")`; without a provider
+// it falls back to the lowest-cost usable text model.
+describe("completion-test pick via the alias seam (B16)", () => {
+  const pick = async (aliases: ct.CompletionTestDeps["aliases"]) => {
+    ct._setCompletionDepsForTests({ aliases });
+    state.auth = {
+      anthropic: { type: "oauth", access: "a", refresh: "r", expires: 1 },
+      openai: { type: "api_key", key: "sk-openai" },
+    };
+    state.rows = [oauthRow("anthropic"), keyRow("openai")];
+    return { anthropic: await ct.listTestModels("auth", "anthropic"), openai: await ct.listTestModels("auth", "openai") };
+  };
+
+  it("with a provider: @fast's model on its provider (1.6 why), lowest cost elsewhere", async () => {
+    const provider = createMapServerAliasProvider(() => ({ fast: "anthropic/claude-haiku-4-5" }));
+    expect(provider.defaultRefs("completion-test")).toEqual(["@fast"]);
+    const out = await pick(() => provider);
+    expect(out.anthropic.auto).toEqual({ model: "claude-haiku-4-5", why: "the model your @fast role uses" });
+    expect(out.openai.auto?.model).toBe("gpt-4o-mini");
+  });
+
+  it("without a provider: lowest-cost usable text model, ties by catalogue order", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const empty = createAliasProviderRegistry({ log: () => {}, warn: () => {} }).facade;
+    const out = await pick(() => empty);
+    expect(out.anthropic.auto?.model).toBe("claude-opus-4-1");
+    expect(out.openai.auto?.model).toBe("gpt-4o-mini");
+  });
 });

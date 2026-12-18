@@ -1,36 +1,30 @@
 /**
  * Task 1.7: auto-naming goldens for every naming/fast assignment combination
  * of the parity corpus (`fixture.naming.configs`). Drives the bridge namer
- * (`createAutoNamer`) with the bridge's own `resolveNamingModel` over
- * providers.json on disk, and records the naming selection, the registry
+ * (`createAutoNamer`) with the bridge's own `resolveNamingModel` — since P4
+ * over the alias seam on pi's real bus (`model:alias-defaults` +
+ * `model:expand-alias`) with the recorded fixture provider attached — and
+ * records the naming selection, the registry
  * lookup, the applied name, and the exact `auto_name_error` stop text with its
  * embedded reason. Seam: bridge namer. See change: extract-roles-from-core.
  */
-import { afterAll, beforeAll, describe, it, vi } from "vitest";
-import {
-  loadAliasFixture,
-  useTmpHome,
-  writeProvidersJson,
-} from "../../../dashboard-plugin-runtime/src/test-support/alias-fixture.js";
+import * as piAgent from "@earendil-works/pi-coding-agent";
+import { describe, it } from "vitest";
+import { attachFixtureBusProvider, loadAliasFixture } from "../../../dashboard-plugin-runtime/src/test-support/alias-fixture.js";
 import { assertGolden } from "../../../dashboard-plugin-runtime/src/test-support/assert-golden.js";
 import { createAutoNamer } from "../auto-session-namer.js";
-import { resolveNamingModel } from "../role-manager.js";
+import { resolveNamingModel as resolveOnBus } from "../naming-model.js";
+import type { PiEventBus } from "./helpers/alias-seam-harness.js";
 
-vi.mock("node:os", async (orig) =>
-  (await import("../../../dashboard-plugin-runtime/src/test-support/fixture-home.js")).mockOsHomedir(await orig()),
-);
-
+const { createEventBus } = piAgent as unknown as { createEventBus: () => PiEventBus };
 const fixture = loadAliasFixture();
-let tmp: ReturnType<typeof useTmpHome>;
-beforeAll(() => {
-  tmp = useTmpHome();
-});
-afterAll(() => tmp.restore());
 
 describe("auto-naming goldens", () => {
   for (const config of fixture.naming.configs) {
     it(`auto-name/${config}`, async () => {
-      writeProvidersJson(tmp.home, fixture.configs[config] ?? null);
+      const bus = createEventBus();
+      attachFixtureBusProvider(bus, () => config);
+      const resolveNamingModel = () => resolveOnBus(bus, undefined);
       const finds: string[][] = [];
       const streamed: unknown[] = [];
       const errors: string[] = [];
@@ -62,7 +56,8 @@ describe("auto-naming goldens", () => {
       } as never);
       await namer.maybeName();
       assertGolden(`auto-name/${config}`, {
-        selection: resolveNamingModel(),
+        // The selection fields recorded on develop (`refs` is the new stop-text input).
+        selection: (({ refs: _refs, ...selection }) => selection)(resolveNamingModel()),
         finds,
         streamed,
         applied,

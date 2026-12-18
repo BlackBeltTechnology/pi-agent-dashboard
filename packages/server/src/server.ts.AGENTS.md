@@ -4,3 +4,5 @@ Wires `packageManagerWrapper.setQueueListener` → `package_queue_state` broadca
 Package queue: no auto drain reload; `setReloadSessions` (fan-out) + `setRespawnSessions` (pi-core `respawnForRuntimeSwap`) only run via `answerReload`; `PiCoreUpdater` no longer gets `onAllComplete`. See change: addons-queue-strip-and-result-banners.
 
 Alias seam wiring: `createAliasProviderRegistry({onFirstRegister: piDefaultRemirror.seed})`, host-sets `model.aliases` facade; per-plugin deps `registerAliasProvider` + `providersFile: gateProvidersFile(packageName, createProvidersFileService())`. Early `seed()` kept (no provider ⇒ unchanged). See change: extract-roles-from-core (tasks 2.3, 2.7).
+
+Installs the alias facade for core consumers: `setModelAliases(aliasProviders.facade)` next to publishing `model.aliases`. See change: extract-roles-from-core (P4).
