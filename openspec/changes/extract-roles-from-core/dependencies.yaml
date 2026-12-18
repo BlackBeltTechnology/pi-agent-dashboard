@@ -1,0 +1,14 @@
+# Changes that must ship before this one. Each entry: `- change: <name>` with an optional `reason: <why>`.
+blocked_by: []
+# Changes the dashboard may infer a dependency on that are NOT one (suppresses the inferred edge).
+not_blocked_by:
+  - change: refresh-session-models-on-provider-change
+    reason: Touches model lists / models-store, not role resolution; no shared requirement.
+# Changes that are related but impose no order.
+related:
+  - change: harden-http-auth-boundaries
+    reason: Both edit packages/shared/src/route-tiers.ts; this change keeps the two public GET /api/roles* rows as a recorded exception and adds roles-plugin mutating routes whose tiers come from the roles-plugin manifest routeTiers (/api/plugins/roles/*). Rebase whichever lands second.
+  - change: add-plugin-isolation-and-public-routes
+    reason: Its isIsolated() gate covers role/model tool registration in the core bridge; this change moves list_roles/update_roles into the roles-plugin bridge entry, so the gate must follow them.
+  - change: add-vault-llm-delivery
+    reason: Both edit packages/extension/src/provider-register.ts (model:resolve neighbourhood); no requirement overlap.
