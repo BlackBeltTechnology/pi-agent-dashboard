@@ -67,6 +67,8 @@ describe("client env split", () => {
   // L-15 / L-16: budget files (`*.budget.test.*`, nightly lane only) inherit their source file's project.
   // See change: migrate-budget-assertions (D3, D9, tasks 7.2 / 7.5).
   const BUDGET_FILES = [
+    // settings-search-coverage: searchSettings median < 50 ms (exact + fuzzy path).
+    "src/components/settings/search/__tests__/settings-search.budget.test.ts",
     "src/lib/__tests__/chat-virtual-rows.budget.test.ts",
     "src/lib/__tests__/extract-urls.budget.test.ts",
     "src/lib/__tests__/linkify-tool-output.budget.test.ts",
@@ -118,7 +120,7 @@ describe("client env split", () => {
 
   it("L-16: the budget copies in the node list use no DOM; the scan flags a node-listed file that does", () => {
     const copies = BUDGET_FILES.filter((f) => node.has(f));
-    expect(copies.length).toBe(4);
+    expect(copies.length).toBe(5);
     expect(copies.filter((f) => hasDom(readFileSync(join(PKG, f), "utf8")))).toEqual([]);
     expect(hasDom('const el = document.createElement("div");')).toBe(true);
     expect(hasDom('import { render } from "@testing-library/react"; render(<X />);')).toBe(true);
