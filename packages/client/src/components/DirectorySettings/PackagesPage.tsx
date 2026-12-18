@@ -21,7 +21,6 @@ import { sourcesMatch } from "@blackbelt-technology/pi-dashboard-shared/source-m
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation } from "wouter";
 import { useFolderAddons } from "../../hooks/useFolderAddons.js";
-import { useInstalledPackages } from "../../hooks/useInstalledPackages.js";
 import { usePackageOperations } from "../../hooks/usePackageOperations.js";
 import {
 	computeStrip,
@@ -36,7 +35,6 @@ import { ADDONS_SET_TAB_EVENT } from "../../lib/package/installed-list-helpers.j
 import { AddonReloadBanner } from "../packages/AddonToggleConfirm.js";
 import { PackageBrowser } from "../packages/PackageBrowser.js";
 import { PackageInstallConfirmDialog } from "../packages/PackageInstallConfirmDialog.js";
-import { PackageReadmeDialog } from "../packages/PackageReadmeDialog.js";
 import { ResourceTrustDialog } from "../resource/ResourceTrustDialog.js";
 import { FolderAddonRow } from "./FolderAddonRow.js";
 import {
@@ -106,7 +104,6 @@ function Banner({ tone, testId, children }: { tone: "error" | "warn"; testId: st
 export function PackagesPage({ cwd }: Props) {
 	const [, navigate] = useLocation();
 	const addons = useFolderAddons(cwd);
-	const installed = useInstalledPackages("local", cwd);
 	const operations = usePackageOperations("local", cwd, addons.refresh);
 	const [tab, setTab] = useState<FolderTab>("loads");
 	// The queue strip's Show: a failed install lives on Browse (Discover), everything else on "What loads here".
@@ -117,7 +114,6 @@ export function PackagesPage({ cwd }: Props) {
 	}, []);
 	const [filter, setFilter] = useState<FolderFilter>(EMPTY_FOLDER_FILTER);
 	const [confirmInstall, setConfirmInstall] = useState<InstallRequest | null>(null);
-	const [readmePkg, setReadmePkg] = useState<NpmPackageResult | null>(null);
 
 	const strip = useMemo(() => computeStrip(addons.features, addons.folder), [addons.features, addons.folder]);
 	const groups = useMemo(() => splitFolderGroups(filterFolderFeatures(addons.features, filter)), [addons.features, filter]);
@@ -209,7 +205,6 @@ export function PackagesPage({ cwd }: Props) {
 					<PackageBrowser
 						scope="local"
 						cwd={cwd}
-						onViewReadme={setReadmePkg}
 						onConfirmInstall={askInstall}
 						showInstalledSection={false}
 					/>
@@ -224,21 +219,6 @@ export function PackagesPage({ cwd }: Props) {
 					onScopeChange={(s) => setConfirmInstall((prev) => (prev ? { ...prev, scope: s } : prev))}
 					onConfirm={doInstall}
 					onCancel={() => setConfirmInstall(null)}
-				/>
-			)}
-			{readmePkg && (
-				<PackageReadmeDialog
-					pkg={readmePkg}
-					installed={installed.packages.some((p) => p.source === `npm:${readmePkg.name}`)}
-					onInstall={() => {
-						askInstall(`npm:${readmePkg.name}`, readmePkg);
-						setReadmePkg(null);
-					}}
-					onUninstall={() => {
-						operations.remove(`npm:${readmePkg.name}`);
-						setReadmePkg(null);
-					}}
-					onClose={() => setReadmePkg(null)}
 				/>
 			)}
 			{addons.trustPrompt && (

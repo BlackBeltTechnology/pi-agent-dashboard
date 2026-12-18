@@ -25,8 +25,10 @@ import { usePackageOperations } from "../../hooks/usePackageOperations.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { fmtWeekly } from "../../lib/package/browse-entries.js";
 import { isInstalledOnSurface } from "../../lib/package/installed-list-helpers.js";
+import { packageQueue } from "../../lib/package/package-queue.js";
 import { BTN, ItemRow, Section } from "../settings/kit/index.js";
 import { InstallAction, type InstallActionState } from "./InstallAction.js";
+import type { DetailsAction } from "./PackageDetailsDialog.js";
 import { PartChip } from "./PartChip.js";
 
 /** Rows shown before "Show all N". */
@@ -54,22 +56,17 @@ function scopePillLabel(scope: "global" | "local" | null): string | null {
 const targetScope = (entry: EnrichedRecommendedExtension) =>
   entry.installed.scope === "global" || entry.installed.scope === "local" ? entry.installed.scope : undefined;
 
-export function RecommendedRow({
-  entry,
-  ops,
-  weekly,
-  type,
-}: {
-  entry: EnrichedRecommendedExtension;
-  ops: Pick<Ops, "statusFor" | "messageFor" | "install" | "remove" | "cancel">;
-  weekly?: number;
-  /** Search results: the entry's type (`extension` / `dashboard-plugin`); a non-extension type shows as a mark. */
-  type?: string;
-}) {
+/**
+ * A recommended row's install control: state, labels and its own closures. Shared by the row and the
+ * package details form opened from it, so both always show the same control.
+ * See change: addons-package-details-dialog (design D4).
+ */
+export function recommendedAction(
+  entry: EnrichedRecommendedExtension,
+  ops: Pick<Ops, "statusFor" | "messageFor" | "install" | "remove" | "cancel">,
+): DetailsAction {
   const sourceStatus = ops.statusFor(entry.source);
-  const message = ops.messageFor(entry.source);
-  const onDisk = entry.installed.scope !== null;
-  const showActivate = !entry.activeInPi && onDisk;
+  const showActivate = !entry.activeInPi && entry.installed.scope !== null;
   const state: InstallActionState =
     sourceStatus === "queued"
       ? "queued"
@@ -80,15 +77,48 @@ export function RecommendedRow({
           : entry.activeInPi || sourceStatus === "success"
             ? "done"
             : "idle";
+  return {
+    state,
+    progress: ops.messageFor(entry.source),
+    idleLabel: showActivate ? i18nT("common.activate", undefined, "Activate") : undefined,
+    // A failed Remove retries the removal, not an install.
+    onInstall:
+      sourceStatus === "error" && packageQueue.getSourceOp(entry.source)?.action === "remove"
+        ? () => ops.remove(entry.source, targetScope(entry))
+        : () => ops.install(entry.source, targetScope(entry)),
+    onCancel: () => void ops.cancel(entry.source),
+    onRemove: entry.activeInPi && state === "done" ? () => ops.remove(entry.source, targetScope(entry)) : undefined,
+  };
+}
+
+export function RecommendedRow({
+  entry,
+  ops,
+  weekly,
+  type,
+  onOpenDetails,
+}: {
+  entry: EnrichedRecommendedExtension;
+  ops: Pick<Ops, "statusFor" | "messageFor" | "install" | "remove" | "cancel">;
+  weekly?: number;
+  /** Search results: the entry's type (`extension` / `dashboard-plugin`); a non-extension type shows as a mark. */
+  type?: string;
+  /** Opens the package details form (a click anywhere on the row line, or Enter on the title). */
+  onOpenDetails?: () => void;
+}) {
+  const act = recommendedAction(entry, ops);
+  const { state } = act;
+  const message = act.progress;
+  const showActivate = act.idleLabel !== undefined;
   const mark = statusMark(entry.status);
   const scopeLabel = scopePillLabel(entry.installed.scope);
-  const install = () => ops.install(entry.source, targetScope(entry));
 
   return (
     <div data-testid={`rec-row-${entry.id}`} data-state={state} data-type={type ?? "extension"}>
       <ItemRow
         icon={mdiPackageVariantClosed}
         title={entry.displayName}
+        onOpen={onOpenDetails}
         status={
           <>
             {type && type !== "extension" && <SettingsStatusPill tone="info" icon={null}>{type}</SettingsStatusPill>}
@@ -120,17 +150,13 @@ export function RecommendedRow({
             state={state}
             name={entry.displayName}
             progress={message}
-            idleLabel={showActivate ? i18nT("common.activate", undefined, "Activate") : undefined}
+            idleLabel={act.idleLabel}
             buttonTestId={showActivate ? `rec-activate-${entry.id}` : `rec-install-${entry.id}`}
-            onInstall={install}
-            onCancel={() => void ops.cancel(entry.source)}
+            onInstall={act.onInstall}
+            onCancel={act.onCancel}
           />
         }
-        menu={
-          entry.activeInPi && state === "done"
-            ? [{ label: i18nT("common.remove2", undefined, "Remove"), danger: true, onSelect: () => ops.remove(entry.source, targetScope(entry)) }]
-            : undefined
-        }
+        menu={act.onRemove ? [{ label: i18nT("common.remove2", undefined, "Remove"), danger: true, onSelect: act.onRemove }] : undefined}
       />
       {((entry.skillsRegistered && entry.skillsRegistered.length > 0) || entry.requirements) && (
         <div className="flex flex-wrap gap-1 pl-8 pt-1">
@@ -282,6 +308,8 @@ interface Props {
   installedRows?: readonly { source: string; packageName?: string }[];
   /** Rows before "Show all N" (default 6). */
   limit?: number;
+  /** A row's click / title button opens the package details form. See change: addons-package-details-dialog. */
+  onOpenDetails?: (entry: EnrichedRecommendedExtension) => void;
 }
 
 export function RecommendedExtensions({
@@ -292,6 +320,7 @@ export function RecommendedExtensions({
   error,
   installedRows = [],
   limit = RECOMMENDED_COMPACT_ROWS,
+  onOpenDetails,
 }: Props) {
   const ops = usePackageOperations(scope, cwd);
   const [showAll, setShowAll] = useState(false);
@@ -365,7 +394,7 @@ export function RecommendedExtensions({
         </p>
       )}
       {visible.map((entry) => (
-        <RecommendedRow key={entry.id} entry={entry} ops={ops} />
+        <RecommendedRow key={entry.id} entry={entry} ops={ops} onOpenDetails={onOpenDetails ? () => onOpenDetails(entry) : undefined} />
       ))}
       {compact && (
         <button

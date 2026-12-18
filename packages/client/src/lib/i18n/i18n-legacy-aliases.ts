@@ -684,7 +684,6 @@ export const LEGACY_ALIASES: Record<string, string> = {
   "auto.view": "common.view",
   "auto.view_changed_files": "diff.viewChangedFiles",
   "auto.view_options": "common.viewOptions",
-  "auto.view_readme": "common.viewReadme",
   "auto.vision_assumed_provider_reported_no_capabi": "providers.visionAssumedProviderReportedNoCapabi",
   "auto.vision_capable_confirmed": "common.visionCapableConfirmed",
   "auto.waiting_for_an_earlier_package_operation": "packages.waitingForAnEarlierPackageOperation",

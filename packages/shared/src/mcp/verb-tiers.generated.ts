@@ -132,6 +132,7 @@ export const GENERATED_VERB_TIERS: readonly GeneratedVerbTier[] = [
   {"name":"getopenspec_groups","tier":"observe"},
   {"name":"getopenspec_update_status","tier":"observe"},
   {"name":"getpackages_readme","tier":"observe"},
+  {"name":"getpackages_meta","tier":"observe"},
   {"name":"getpackages_recommended","tier":"observe"},
   {"name":"getpi_core_changelog","tier":"observe"},
   {"name":"getpi_core_versions","tier":"observe"},

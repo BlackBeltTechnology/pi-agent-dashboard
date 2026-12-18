@@ -8,6 +8,8 @@
     "addons-install-confirm/desktop-light-1.html": "a1b9c326b128d6edc22f87ef255fabe17106dd725b01ae910f802c21672a0eec",
     "addons-issues/desktop-dark-1.html": "fa7d8f6753bc6c09ed376b933695ac910719cdcae53838d08fc265a4bb304e8f",
     "addons-issues/desktop-light-1.html": "b5653641e5e8af1bf0548c3572c294530cfe4d0a6da647234a44bf12e0b7957b",
+    "addons-package-details/desktop-dark-1.html": "7595b68a6e04defeafb9008f34f74a9bff0aad34739dc55431f207d45f014b1c",
+    "addons-package-details/desktop-light-1.html": "f397a1b635f3e07935a82539b62991fdbe1f7c5ac1aa0e05b681f5db828f1522",
     "agent-teams-enable-dialog/desktop-dark-1.html": "fb031a5d800d6f8ccac0693463088935651186acaae7636d305c7bbbfff7fb8c",
     "agent-teams-enable-dialog/desktop-light-1.html": "3bd681250b0611ad2b62f9ab356a10126f755d1251cacb363e6e2e4afe591948",
     "agent-teams-start-dialog/desktop-dark-1.html": "740220ff8a7c95b419b97c7740b8f39235cf87d8d502600df50da15ae46ee2f6",
@@ -91,11 +93,13 @@
     "css/645d28024301f1b4.css": "645d28024301f1b43e2d99586e179c0d9d3b7878118133e957840bcd9228ee6b",
     "css/66daf2c98ebc4272.css": "66daf2c98ebc427228d57b33313317108d81e74e597e609668a7cc130fed47c7",
     "css/6cc691148f5bb290.css": "6cc691148f5bb2905195e2e21a2e9f130f2f9e168acd98698594d959f16f4241",
+    "css/6e709b7103982bac.css": "6e709b7103982bacd9eb6ce7e26771cd44577786a9aa9168cfb011e62f678c73",
     "css/7bbbf304776b925c.css": "7bbbf304776b925cad116d282e3a9ae87940c4bc78a135c516150eef596f5914",
     "css/801e15afcde147b3.css": "801e15afcde147b3361f7cb462c88e695cfc56988d3fc0c687ae96fd957836d0",
     "css/893dcbb99e907a9d.css": "893dcbb99e907a9d7262a6d7c51b6209626afa61383d474bfac34983cc58351b",
     "css/9307df41b687c91d.css": "9307df41b687c91da9b4a40f594ed2c32b05e470904c6048947dea6e182a24da",
     "css/b71f06f58676ec1d.css": "b71f06f58676ec1d7cf532f49411d2adfcb899206bd7ca58b63b1e7e3d316bfa",
+    "css/c25c524012f47103.css": "c25c524012f471033c82400dbc728ed6f27c9bdf02c3f73d06c1be184c77178e",
     "css/c802ea3b07c38b5a.css": "c802ea3b07c38b5a5b5ea679d8165cbcf92104a0632691693a6220f7b73e7a92",
     "css/f31f767844652de0.css": "f31f767844652de03b0cc3883119912cd88ff4166a4fa13b6824a1ffb7503d45",
     "css/fonts.f7477f944cfee72b.css": "f7477f944cfee72b8c0fd007273d74a995e37725b83684f49dce79662dd70c5d",
@@ -416,6 +420,26 @@
             "files": {
               "dark": "addons-issues/desktop-dark-1.html",
               "light": "addons-issues/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "addons-package-details": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 464,
+          "y": 186,
+          "w": 512,
+          "h": 527
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "addons-package-details/desktop-dark-1.html",
+              "light": "addons-package-details/desktop-light-1.html"
             }
           }
         ]

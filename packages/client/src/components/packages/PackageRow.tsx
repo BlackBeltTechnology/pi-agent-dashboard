@@ -5,7 +5,7 @@
  * Visual language is derived from the original PiCoreVersionsSection
  * row (display name, source caption, badge, version pill, optional
  * Update). Generalized to take an optional kebab menu with Uninstall /
- * View README / Reset actions.
+ * Package details / Reset actions.
  *
  * See change: consolidate-packages-settings-ui.
  */
@@ -63,7 +63,8 @@ export interface PackageRowProps {
 	canUninstall?: boolean;
 	onUpdate?: () => void;
 	onUninstall?: () => void;
-	onViewReadme?: () => void;
+	/** Opens the read-only package details form. See change: addons-package-details-dialog. */
+	onOpenDetails?: () => void;
 	onReset?: () => void;
 	/**
 	 * Canonical published spec (`npm:<name>` / git URL) this row can reset TO.
@@ -157,7 +158,7 @@ export function PackageRow({
 	canUninstall = false,
 	onUpdate,
 	onUninstall,
-	onViewReadme,
+	onOpenDetails,
 	onReset,
 	publishedVariantSource,
 	publishedVariantVersion,
@@ -222,7 +223,7 @@ export function PackageRow({
 
 	const hasMenu =
 		(canUninstall && !!onUninstall) ||
-		!!onViewReadme ||
+		!!onOpenDetails ||
 		!!onReset ||
 		showMove ||
 		canResetToNpm ||
@@ -429,12 +430,18 @@ export function PackageRow({
 											{moveLabel}
 										</button>
 									)}
-									{onViewReadme && (
+									{onOpenDetails && (
 										<button
 											className="block w-full text-left px-3 py-1.5 hover:bg-[var(--bg-hover)] text-[var(--text-primary)]"
-											onClick={() => { setMenuOpen(false); onViewReadme(); }}
+											onClick={() => {
+												setMenuOpen(false);
+												// The menu item unmounts: the form returns focus to the ⋮ button.
+												menuTriggerRef.current?.focus();
+												onOpenDetails();
+											}}
+											data-testid={testId ? `${testId}-package-details` : undefined}
 										>
-											{i18nT("common.viewReadme", undefined, "View README")}
+											{i18nT("packages.packageDetails", undefined, "Package details")}
 										</button>
 									)}
 									{canResetToNpm && (

@@ -28,7 +28,6 @@ vi.mock("../../hooks/usePackageOperations.js", () => ({
 }));
 vi.mock("../../hooks/useLaunchSource.js", () => ({ useLaunchSource: () => null }));
 vi.mock("../../lib/api/api-context.js", () => ({ getApiBase: () => "" }));
-vi.mock("../packages/PackageReadmeDialog.js", () => ({ PackageReadmeDialog: () => null }));
 
 const stale = (source: string) => ({ source, status: "stale-npm", reason: "not installed" });
 const dup = (source: string) => ({ source, status: "duplicate", duplicateGroupId: "dup:pkg", reason: "same name" });

@@ -155,7 +155,7 @@ The markdown FILE surfaces that already have `cwd`+`path` in scope SHALL pass
 directory: `FilePreviewOverlay` (the primary open-a-`.md` modal), the editor-pane
 `MarkdownViewer`, and `MarkdownPreview` (the `PreviewCard`/`/view` path). Chat and
 thinking surfaces SHALL NOT pass `imageBase`. Surfaces hosted by
-`MarkdownPreviewView` (README / spec / skill dialogs, `PackageReadmeDialog`,
+`MarkdownPreviewView` (README / spec / skill dialogs,
 `WhatsNewDialog`) have no `cwd`/`path` and are explicitly OUT OF SCOPE — they keep
 today's behavior.
 

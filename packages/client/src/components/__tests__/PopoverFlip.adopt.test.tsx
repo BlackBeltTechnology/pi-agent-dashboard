@@ -1,9 +1,9 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PackageRow } from "../packages/PackageRow.js";
 import { ThemePicker } from "../settings/ThemePicker.js";
 import { ThemeProvider } from "../settings/ThemeProvider.js";
-import { PackageRow } from "../packages/PackageRow.js";
 
 function setViewportHeight(h: number) {
   Object.defineProperty(window, "innerHeight", { value: h, configurable: true, writable: true });
@@ -69,11 +69,11 @@ describe("PackageRow actions menu viewport flip", () => {
         source="npm:pi-flows"
         sourceType="npm"
         testId="pkg"
-        onViewReadme={() => {}}
+        onOpenDetails={() => {}}
       />,
     );
     fireEvent.click(screen.getByTestId("pkg-menu"));
-    const menu = screen.getByText("View README").closest("div")!;
+    const menu = screen.getByText("Package details").closest("div")!;
     expect(menu.className).toContain("bottom-full");
     expect(menu.className).not.toContain("top-full");
     expect(menu.style.maxHeight).toBe("892px");

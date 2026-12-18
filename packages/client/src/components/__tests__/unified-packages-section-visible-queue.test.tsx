@@ -49,7 +49,6 @@ vi.mock("../../hooks/usePiChangelog.js", () => ({
 	usePiChangelog: () => ({ data: null, isLoading: false, error: null }),
 }));
 vi.mock("../../lib/api/api-context.js", () => ({ getApiBase: () => "" }));
-vi.mock("../packages/PackageReadmeDialog.js", () => ({ PackageReadmeDialog: () => null }));
 
 async function flush() {
 	for (let i = 0; i < 50; i++) await Promise.resolve();

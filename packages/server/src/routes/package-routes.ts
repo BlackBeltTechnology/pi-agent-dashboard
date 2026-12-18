@@ -1,5 +1,5 @@
 /**
- * REST routes for pi package management: search, readme, installed, install, remove, update, check-updates.
+ * REST routes for pi package management: search, readme, meta, installed, install, remove, update, check-updates.
  */
 
 import {
@@ -7,6 +7,7 @@ import {
   listManagedPackageOwnership,
 } from "@blackbelt-technology/pi-dashboard-shared/plugin-bridge-register.js";
 import type {
+  PackageMetaResponse,
   PackageMoveResponse,
   PackageOperationResponse,
   PackageQueueReloadRequest,
@@ -25,7 +26,13 @@ import {
   enrichInstalledRows,
   resolvePublishedVariant,
 } from "../package/installed-package-enricher.js";
-import { fetchPackageMeta, fetchReadme, PackageNotFoundError, searchPackages } from "../package/npm-search-proxy.js";
+import {
+  fetchPackageMeta,
+  fetchPackageMetaResult,
+  fetchReadme,
+  PackageNotFoundError,
+  searchPackages,
+} from "../package/npm-search-proxy.js";
 import type { PackageEntry, PackageManagerWrapper } from "../package/package-manager-wrapper.js";
 import {
   InvalidMoveRequestError,
@@ -33,6 +40,10 @@ import {
   UnsupportedSourceForDestinationError,
 } from "../package/package-manager-wrapper.js";
 import { parseSourceKind } from "../package/package-source-helpers.js";
+
+/** npm package name (optionally scoped), ≤ 214 chars. Validated before any outbound fetch. */
+const NPM_NAME_RE = /^(?:@[A-Za-z0-9\-~!'()*][A-Za-z0-9\-._~!'()*]*\/)?[A-Za-z0-9\-~!'()*][A-Za-z0-9\-._~!'()*]*$/;
+const NPM_NAME_MAX = 214;
 
 /** Queue job ids are UUIDs (`crypto.randomUUID()`). */
 const JOB_ID_RE = /^[0-9a-f-]{8,64}$/i;
@@ -149,6 +160,22 @@ export function registerPackageRoutes(
       }
     },
   );
+
+  // ── Package metadata (npm /latest, cached) ───────────────────
+  // See change: addons-package-details-dialog.
+
+  fastify.get<{ Querystring: { pkg?: string } }>("/api/packages/meta", async (request, reply) => {
+    const { pkg } = request.query;
+    if (typeof pkg !== "string" || pkg.length > NPM_NAME_MAX || !NPM_NAME_RE.test(pkg)) {
+      reply.code(400);
+      return { success: false, error: "pkg must be a valid npm package name" } satisfies ApiResponse;
+    }
+    const result = await fetchPackageMetaResult(pkg);
+    if (result.ok) return { success: true, data: result.meta } satisfies ApiResponse<PackageMetaResponse>;
+    if (result.status === 502) console.warn(`[packages] npm metadata ${pkg}: 502 ${result.reason}`);
+    reply.code(result.status);
+    return { success: false, error: result.reason } satisfies ApiResponse;
+  });
 
   // ── List installed packages ─────────────────────────────────────
 
