@@ -81,7 +81,7 @@ describe("extension reload guard (D8)", () => {
       };
       const guard = createExtensionReloadGuard({
         active: () => ({ runtimeId: "0.9.1", dir: "/rt/0.9.1/ext", version: "0.9.1" }),
-        reload: (sid, onTerminal) => dispatchReload(sid, ctx, { trigger: "extension-guard", onTerminal }),
+        reload: (sid, onTerminal) => dispatchReload(sid, ctx, { trigger: "extension-guard", onTerminal: (_s, ok) => onTerminal(ok) }),
         realpath: (p) => p,
         settleMs: SETTLE,
       });
