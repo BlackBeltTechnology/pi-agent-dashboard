@@ -2,12 +2,11 @@
  * roles-plugin · bridge entry (runs inside every pi session as a pi extension).
  *
  * Owns the bridge side of the Roles feature: registers the `roles:*` pi.events
- * handlers (`role-handlers.ts`), serves the dashboard's role verbs (`role_set`,
- * `role_preset_*`, `role_remove`, `request_roles`) through the generic bridge
- * inbound registry, and pushes the global role map to the server as a
- * `roles_list` plugin message (`dashboard:plugin-message`) after a mutation, on
- * request, and when the session is ready. See change:
- * decouple-roles-plugin-bridge-wiring.
+ * handlers (`role-handlers.ts`) and pushes the global role map to the server as
+ * a `roles_list` plugin message (`dashboard:plugin-message`) when the session
+ * is ready. The dashboard's role WS verbs are deleted (P7, D6): Settings writes
+ * go over this plugin's REST routes, whose watcher broadcasts `roles_list`.
+ * See change: decouple-roles-plugin-bridge-wiring, extract-roles-from-core.
  *
  * Answers the generic delegation-guidance probe (`DELEGATION_GUIDANCE_CHANNEL`)
  * with ONE bullet telling the model to call `list_roles` to discover the
@@ -15,6 +14,12 @@
  * Lists no roles itself (no cap, no stale list); added only when the resolver's
  * `roles:get-all` probe reports at least one assigned role. See change:
  * roles-discovery-via-list-roles.
+ *
+ * Registers the agent tools `list_roles` / `update_roles` (`./role-tools.ts`)
+ * — core registers only `list_models`, so with this plugin off a session has
+ * no role tools. The tools read the session registry captured at
+ * `session_start` (`ctx.modelRegistry`, as core's `cachedModelRegistry`).
+ * See change: extract-roles-from-core (P7).
  *
  * Answers the generic alias seams (`model:alias-providers`,
  * `model:expand-alias`, `model:alias-defaults`) for `@` refs through the shared
@@ -29,19 +34,11 @@ import {
   DASHBOARD_SESSION_READY_CHANNEL,
   DELEGATION_GUIDANCE_CHANNEL,
   type DelegationGuidanceProbe,
-  registerBridgeInboundHandler,
   registerDashboardNativeCommand,
 } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/bridge-seams.js";
 import { registerRoleAliasProvider } from "./alias-provider.js";
-import {
-  ROLES_GET_ALL_CHANNEL,
-  ROLES_PRESET_DELETE_CHANNEL,
-  ROLES_PRESET_LOAD_CHANNEL,
-  ROLES_PRESET_SAVE_CHANNEL,
-  ROLES_REMOVE_CHANNEL,
-  ROLES_SET_CHANNEL,
-  registerRoleEventHandlers,
-} from "./role-handlers.js";
+import { registerRoleTools } from "./role-tools.js";
+import { ROLES_GET_ALL_CHANNEL, registerRoleEventHandlers } from "./role-handlers.js";
 
 export { ROLES_GET_ALL_CHANNEL };
 /** Manifest id of this plugin — the `pluginId` of its `plugin_pi_message` frames. */
@@ -69,6 +66,19 @@ interface PiLike {
     emit: (channel: string, data: unknown) => void;
     on?: (channel: string, handler: (data: any) => void) => unknown;
   };
+  /** pi `ExtensionAPI.on` (lifecycle events) + `registerTool`; absent on a bare bus host. */
+  on?: (event: string, handler: (event: unknown, ctx: any) => unknown) => unknown;
+  registerTool?: (tool: any) => void;
+}
+
+/** Register `list_roles` / `update_roles` on a pi host; the registry comes from `session_start`. */
+function registerTools(pi: PiLike): void {
+  if (typeof pi.registerTool !== "function") return;
+  let registry: unknown;
+  pi.on?.("session_start", (_event, ctx) => {
+    registry = ctx?.modelRegistry;
+  });
+  registerRoleTools({ registerTool: pi.registerTool.bind(pi) }, { getRegistry: () => registry });
 }
 
 type Events = NonNullable<PiLike["events"]> & { on: (channel: string, handler: (data: any) => void) => unknown };
@@ -89,43 +99,12 @@ function pushRolesList(events: Events): void {
   });
 }
 
-/** Run one mutation channel with `data`; on success re-push the role map. */
-function mutateThenPush(events: Events, channel: string, data: Record<string, unknown>): void {
-  events.emit(channel, data);
-  if (data.success) pushRolesList(events);
-}
-
-/** Dashboard verbs this plugin serves → how each maps onto a `roles:*` channel. */
-function registerInboundVerbs(events: Events): void {
-  registerBridgeInboundHandler("role_set", (msg) => {
-    const data: Record<string, unknown> = { role: msg.role, modelId: msg.modelId };
-    if (msg.preset !== undefined) data.preset = msg.preset;
-    mutateThenPush(events, ROLES_SET_CHANNEL, data);
-  });
-  registerBridgeInboundHandler("role_preset_load", (msg) =>
-    mutateThenPush(events, ROLES_PRESET_LOAD_CHANNEL, { name: msg.presetName }),
-  );
-  registerBridgeInboundHandler("role_preset_save", (msg) => {
-    const data: Record<string, unknown> = { name: msg.presetName };
-    if (msg.fromPreset !== undefined) data.fromPreset = msg.fromPreset;
-    mutateThenPush(events, ROLES_PRESET_SAVE_CHANNEL, data);
-  });
-  registerBridgeInboundHandler("role_preset_delete", (msg) =>
-    mutateThenPush(events, ROLES_PRESET_DELETE_CHANNEL, { name: msg.presetName }),
-  );
-  // Remove a CUSTOM role: purge from schema + active map + every preset.
-  // Built-ins are rejected in the roles:remove handler. See change: add-custom-roles-ui.
-  registerBridgeInboundHandler("role_remove", (msg) =>
-    mutateThenPush(events, ROLES_REMOVE_CHANNEL, { role: msg.role }),
-  );
-  registerBridgeInboundHandler("request_roles", () => pushRolesList(events));
-}
-
 export default function activate(ctx: unknown): void {
   const c = ctx as { pi?: PiLike } | PiLike | undefined;
   const pi = ((c as { pi?: PiLike } | undefined)?.pi ?? c) as PiLike | undefined;
   const events = pi?.events;
   if (!events || typeof events.on !== "function") return;
+  registerTools(pi as PiLike);
   const bus = events as Events;
   try {
     // `@` alias provider first, synchronously: it must exist before any
@@ -134,13 +113,12 @@ export default function activate(ctx: unknown): void {
     registerRoleEventHandlers(bus);
     // The Settings → Roles UI replaces the `/roles` slash command in the dashboard.
     registerDashboardNativeCommand("roles");
-    registerInboundVerbs(bus);
     // Initial push: the main bridge emits this once the session registered.
     bus.on(DASHBOARD_SESSION_READY_CHANNEL, () => {
       try {
         pushRolesList(bus);
       } catch {
-        /* the initial push is best-effort; a request_roles refresh recovers it */
+        /* the initial push is best-effort; the plugin feed route / watcher recovers it */
       }
     });
     bus.on(DELEGATION_GUIDANCE_CHANNEL, (data: unknown) => {

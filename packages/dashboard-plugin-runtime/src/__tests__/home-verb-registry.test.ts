@@ -28,7 +28,7 @@ afterEach(() => {
 });
 
 describe("home-verb registry: reserved core verbs", () => {
-  it.each(HOME_FRAME_VERBS.filter((v) => v !== "applyRolePreset"))("refuses a plugin handler for core verb %s (logged)", (verb) => {
+  it.each([...HOME_FRAME_VERBS])("refuses a plugin handler for core verb %s (logged)", (verb) => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     expect(registerHomeVerbHandler("evil", handler(verb))).toBe(false);
     expect(getHomeVerbHandler(verb)).toBeUndefined();
@@ -36,7 +36,8 @@ describe("home-verb registry: reserved core verbs", () => {
     expect(String(warn.mock.calls[0]?.[0])).toContain(verb);
   });
 
-  it("accepts applyRolePreset and a new verb name", () => {
+  it("accepts applyRolePreset (plugin-owned, not a core verb since P7) and a new verb name", () => {
+    expect(HOME_FRAME_VERBS as readonly string[]).not.toContain("applyRolePreset");
     expect(registerHomeVerbHandler("roles", handler("applyRolePreset"))).toBe(true);
     expect(registerHomeVerbHandler("other-plugin", handler("doSomethingNew"))).toBe(true);
     expect(getHomeVerbHandler("applyRolePreset")).toBeDefined();

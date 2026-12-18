@@ -1638,52 +1638,6 @@ export interface McpTokenMintedExtensionMessage {
   url?: string;
 }
 
-export interface RoleSetExtensionMessage {
-  type: "role_set";
-  sessionId: string;
-  role: string;
-  modelId: string;
-  /** Stored preset to write (settings-hotfix D3); absent = today's live path. */
-  preset?: string;
-}
-
-export interface RolePresetLoadExtensionMessage {
-  type: "role_preset_load";
-  sessionId: string;
-  presetName: string;
-}
-
-export interface RolePresetSaveExtensionMessage {
-  type: "role_preset_save";
-  sessionId: string;
-  presetName: string;
-  /** Copy this stored preset instead of the live roles (settings-hotfix D3). */
-  fromPreset?: string;
-}
-
-export interface RolePresetDeleteExtensionMessage {
-  type: "role_preset_delete";
-  sessionId: string;
-  presetName: string;
-}
-
-/**
- * Human-facing removal of a CUSTOM role. Routed to the `roles:remove` handler
- * which purges the name from the schema, active map, and every preset in one
- * atomic write. Built-in names are rejected server-side.
- * See change: add-custom-roles-ui (design D3).
- */
-export interface RoleRemoveExtensionMessage {
-  type: "role_remove";
-  sessionId: string;
-  role: string;
-}
-
-export interface RequestRolesMessage {
-  type: "request_roles";
-  sessionId: string;
-}
-
 export interface KillProcessMessage {
   type: "kill_process";
   sessionId: string;
@@ -1934,12 +1888,6 @@ export type ServerToExtensionMessage =
   | SudoCredentialResponseServerMessage
   | SudoCredentialCancelServerMessage
   | SudoCredentialForgetServerMessage
-  | RoleSetExtensionMessage
-  | RolePresetLoadExtensionMessage
-  | RolePresetSaveExtensionMessage
-  | RolePresetDeleteExtensionMessage
-  | RoleRemoveExtensionMessage
-  | RequestRolesMessage
   | UiManagementMessage
   | KillProcessMessage
   | ServerRestartingExtensionMessage

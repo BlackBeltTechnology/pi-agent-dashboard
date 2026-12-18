@@ -53,7 +53,7 @@ import type {
   PiSettingsPatch,
 } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
 import { type AliasExpander, resolveAliasRef } from "@blackbelt-technology/pi-dashboard-shared/model-alias.js";
-import { THINKING_LEVELS } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
+import { THINKING_LEVELS } from "@blackbelt-technology/pi-dashboard-shared/model-ref.js";
 import { modelAliases } from "./model-aliases.js";
 
 // Lock primitive lives in pi-dashboard-shared (node-only) so plugin servers

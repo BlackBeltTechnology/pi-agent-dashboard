@@ -32,11 +32,11 @@ Files in this directory. One row per source file.
 | `__tests__/model-resolve-alias.test.ts` | Core alias seam on the real bus: A1 (ref level beats literal, bare `.ref`), A6 (missing literal… → see `model-resolve-alias.test.ts.AGENTS.md` |
 | `__tests__/model-resolve.golden.test.ts` | Task 1.4 goldens: `model:resolve` probe on pi's REAL `createEventBus` (sync emit, swallowed async errors) per… → see `__tests__/model-resolve.golden.test.ts.AGENTS.md` |
 | `__tests__/model-resolve-roles-plugin.test.ts` | A2 (3.6) `@fast:low` develop TypeError vs plugin ref level + divergence list check; A3 (3.7) `@fast:weird`… → see `__tests__/model-resolve-roles-plugin.test.ts.AGENTS.md` |
+| `__tests__/model-resolve-no-provider.test.ts` | B18 (7.10): real bus, no `model:expand-alias` listener, `node:fs` spy → `@coding` gives `No alias provider answered "@coding".` in the emit tick, `probe.model` unset, 0 `providers.json` reads. See change: extract-roles-from-core (P7). |
+| `__tests__/role-tools-plugin-only.test.ts` | A26 (7.5): real `registerSessionStart` + roles plugin bridge on one stub pi → `list_roles` / `set_role` equal 1.8 `role-tools/*` goldens, core registers `list_models` only; plugin off → no role tools. Allowlisted integration-keep. See change: extract-roles-from-core (P7). |
 | `__tests__/project-access-skill-text.test.ts` | Registration (`pi.skills` + `files`) and text guards for the `project-access` skill and project-init Step 4c:… → see `__tests__/project-access-skill-text.test.ts.AGENTS.md` |
 | `__tests__/project-init-openspec-skill-text.test.ts` | Text guards over `packages/extension/.pi/skills/project-init/SKILL.md` Steps 3b/3c/6: config fail-closed +… → see `__tests__/project-init-openspec-skill-text.test.ts.AGENTS.md` |
 | `__tests__/project-trust.test.ts` | #E5 #E10–#E16 #E27 #P1 #X1–#X4 #X11: activation + mirror rules, lockless trust.json, identity, spawn token… → see `__tests__/project-trust.test.ts.AGENTS.md` |
-| `__tests__/role-model-tools.golden.test.ts` | Task 1.8 goldens: `list_roles` (hydrated/unhydrated) + `update_roles` every action × 5 configs — tool JSON,… → see `__tests__/role-model-tools.golden.test.ts.AGENTS.md` |
-| `__tests__/role-model-tools-hardening.test.ts` | A27 (task 6.7, divergence 4): `update_roles set_role` on a truncated providers.json → `success:false`, bytes unchanged; on a valid 0644 file → lands, mode 0600, `providers` bit-identical. See change: extract-roles-from-core. |
 | `__tests__/session-sync.test.ts` | Spawn-token tests capture at activation (`captureSpawnTokenAtActivation`) before register → see `__tests__/session-sync.test.ts.AGENTS.md` |
 | `abort-latch.ts` | Pure class `AbortLatch`. Keeps user abort latched so provider backoff (5–60s) outliving 2s persistent-abort… → see `abort-latch.ts.AGENTS.md` |
 | `__tests__/typebox-nullable-array-validation.test.ts` | #E35 #E36: drives pi-ai `validateToolArguments` (pi-schema, pi 1.5) on the `ask_user` optional-array shape… → see `__tests__/typebox-nullable-array-validation.test.ts.AGENTS.md` |
@@ -133,8 +133,7 @@ Files in this directory. One row per source file.
 | `steer-buffer.ts` | Bridge-owned cancellable steer buffer + `admitSteer`. → see `steer-buffer.ts.AGENTS.md` |
 | `stream-forward-buffer.ts` | Bounded retention for `latest`/`stream` plugin channels. `StreamForwardBuffer`: keyed by (pluginId, key… → see `stream-forward-buffer.ts.AGENTS.md` |
 | `retry-tracker.ts` | Pure helper class `RetryTracker` synthesizes `auto_retry_start` / `auto_retry_end` by OBSERVING pi's own… → see `retry-tracker.ts.AGENTS.md` |
-| `role-manager.ts` | Core `@role` resolution: `lookupRole`, `getModelRole`, `resolveNamingModel`, deprecated `role:resolve-model`… → see `role-manager.ts.AGENTS.md` |
-| `role-model-tools.ts` | Agent-facing tools registered via `pi.registerTool` (capability agent-role-model-tools). → see `role-model-tools.ts.AGENTS.md` |
+| `role-model-tools.ts` | Agent-facing `list_models` tool via `pi.registerTool` (capability agent-role-model-tools); role tools live in the roles plugin (P7). → see `role-model-tools.ts.AGENTS.md` |
 | `remote-registration-gate.ts` | Pre-register D8 gate for REMOTE endpoints: `isRemoteEndpoint`, `gateRemoteRegistration` (needs `env`; HTTP origin via `resolveDashboardHttpOrigin`)… → see `remote-registration-gate.ts.AGENTS.md` |
 | `server-pin-store.ts` | `~/.pi/dashboard/pinned-servers.json` (0600) — server identities pinned at pairing time, keyed by FINGERPRINT… → see `server-pin-store.ts.AGENTS.md` |
 | `server-auto-start.ts` | Auto-start orchestration: discover dashboard via mDNS → health-check fallback → spawn server process. → see `server-auto-start.ts.AGENTS.md` |

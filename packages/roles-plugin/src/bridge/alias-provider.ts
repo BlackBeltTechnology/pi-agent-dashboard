@@ -21,7 +21,7 @@ import {
   MODEL_ALIAS_PROVIDERS,
   MODEL_EXPAND_ALIAS,
 } from "@blackbelt-technology/pi-dashboard-shared/model-alias.js";
-import { loadRoleConfig } from "@blackbelt-technology/pi-dashboard-shared/role-config-store.js";
+import { loadRoleConfig } from "../shared/role-config-store.js";
 import { expandRoleAlias, ROLE_ALIAS_PREFIX, roleAliasDefaultRefs } from "../shared/alias-resolver.js";
 
 interface AliasBus {

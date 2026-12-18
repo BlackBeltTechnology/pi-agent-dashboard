@@ -9,9 +9,9 @@
  *
  * See change: extract-roles-from-core (design D6).
  */
-import { removeRoleFromSchema } from "@blackbelt-technology/pi-dashboard-shared/role-config-store.js";
-import { isValidRoleName } from "@blackbelt-technology/pi-dashboard-shared/role-name-validation.js";
-import { DEFAULT_ROLE_NAMES, type RoleConfig } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
+import { removeRoleFromSchema } from "../shared/role-config-store.js";
+import { isValidRoleName } from "../shared/role-name-validation.js";
+import { DEFAULT_ROLE_NAMES, type RoleConfig } from "../shared/role-schema.js";
 
 /** A refused write: 400 = invalid request, 409 = conflicts with the stored config. */
 export class RoleWriteError extends Error {

@@ -4,16 +4,24 @@
  * reply / notice / refusal log line, and that nothing is fetched (written); for first-party and
  * `other`-tier frames (refused) and several payload shapes.
  * Seam: `HomeFrame` postMessage. See change: extract-roles-from-core.
+ *
+ * P7 deleted core's `applyRolePreset` branch: the verb now reaches only a
+ * registered home-verb handler, so this core seam golden registers the test
+ * double of the plugin handler (`./helpers/role-preset-double.ts`; core cannot
+ * import the plugin). The REAL plugin handler is pinned to the same goldens by
+ * `roles-plugin/src/__tests__/home-verb.golden.test.tsx`.
  */
 import type { HomeStatusSnapshot } from "@blackbelt-technology/pi-dashboard-shared/home-bridge.js";
 import type { HomeMarker } from "@blackbelt-technology/pi-dashboard-shared/home-marker.js";
-import { takeRolesPrefill } from "@blackbelt-technology/pi-dashboard-shared/roles-prefill.js";
+import { registerHomeVerbHandler } from "@blackbelt-technology/dashboard-plugin-runtime";
+import { __resetHomeVerbHandlersForTests } from "@blackbelt-technology/dashboard-plugin-runtime/test-support";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, it, vi } from "vitest";
 import { assertGolden } from "../../../../../dashboard-plugin-runtime/src/test-support/assert-golden.js";
 import { resetHomeBridgeLog } from "../../../lib/home/home-bridge.js";
 import { I18nProvider } from "../../../lib/i18n/i18n.js";
 import { HomeFrame } from "../HomeFrame.js";
+import { roleHandler, takeRolesPrefill } from "./helpers/role-preset-double.js";
 
 const navigate = vi.fn();
 vi.mock("../../../lib/nav/useTrackedNavigate.js", () => ({ useTrackedNavigate: () => navigate }));
@@ -53,9 +61,12 @@ beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);
   warn = vi.spyOn(console, "warn").mockImplementation(() => {});
   takeRolesPrefill();
+  __resetHomeVerbHandlersForTests();
+  registerHomeVerbHandler("roles", roleHandler());
 });
 afterEach(() => {
   cleanup();
+  __resetHomeVerbHandlersForTests();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });

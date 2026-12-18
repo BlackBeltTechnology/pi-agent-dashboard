@@ -31,7 +31,6 @@ import {
 } from "@blackbelt-technology/pi-dashboard-shared/home-bridge.js";
 import { getHomeVerbHandler } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import type { HomeMarker } from "@blackbelt-technology/pi-dashboard-shared/home-marker.js";
-import { publishRolesPrefill } from "@blackbelt-technology/pi-dashboard-shared/roles-prefill.js";
 import { type FormEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type HomeStatusInputs, useHomeStatus } from "../../hooks/useHomeStatus.js";
 import { fetchHomeFile } from "../../lib/api/folder-home-api.js";
@@ -210,9 +209,9 @@ export function HomeFrame({
         tier,
         getFrameWindow: () => iframeRef.current?.contentWindow ?? null,
         post,
-        // Plugin-owned verbs (e.g. a plugin's `applyRolePreset`) dispatch through the
-        // runtime home-verb registry, tier-checked per handler; the core branch below
-        // stays active while no handler is registered. See change: extract-roles-from-core (D10).
+        // Plugin-owned verbs (e.g. the roles plugin's `applyRolePreset`) dispatch through the
+        // runtime home-verb registry, tier-checked per handler; without a handler the verb
+        // is ignored with one log line. See change: extract-roles-from-core (D10).
         verbHandler: getHomeVerbHandler,
         handlers: {
           onReady: () => setReady(true),
@@ -240,12 +239,6 @@ export function HomeFrame({
             }
             confirmRef.current = req;
             setConfirm(req);
-          },
-          applyRolePreset: (roles) => {
-            // Park the preset first, then open the page: the roles editor takes it on mount (or on the
-            // event when already mounted) and stages it as UNSAVED picks. Nothing is saved here.
-            publishRolesPrefill(roles);
-            latest.current.navigate("/settings/default-model");
           },
           refreshShots: () =>
             setNotice(

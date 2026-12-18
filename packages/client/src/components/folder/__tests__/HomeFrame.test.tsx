@@ -6,7 +6,6 @@
  */
 import type { HomeStatusSnapshot } from "@blackbelt-technology/pi-dashboard-shared/home-bridge.js";
 import type { HomeMarker } from "@blackbelt-technology/pi-dashboard-shared/home-marker.js";
-import { takeRolesPrefill } from "@blackbelt-technology/pi-dashboard-shared/roles-prefill.js";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetHomeBridgeLog } from "../../../lib/home/home-bridge.js";
@@ -39,6 +38,18 @@ const fetchMock = vi.fn();
 const ok = (body: string | ArrayBuffer, contentType = "text/html") =>
   new Response(typeof body === "string" ? new TextEncoder().encode(body) : body, { status: 200, headers: { "content-type": contentType } });
 const notFound = () => new Response("nope", { status: 404 });
+
+/**
+ * Take (and clear) the roles plugin's prefill mailbox (`globalThis.__piRolesPrefill`,
+ * `roles-plugin/src/shared/roles-prefill.ts`). Core tests cannot import the plugin;
+ * reading the slot directly proves core never publishes a prefill.
+ */
+function takeRolesPrefill(): Record<string, string> | null {
+  const g = globalThis as { __piRolesPrefill?: Record<string, string> };
+  const roles = g.__piRolesPrefill ?? null;
+  delete g.__piRolesPrefill;
+  return roles;
+}
 
 function props(over: Partial<HomeFrameProps> = {}): HomeFrameProps {
   return { cwd: CWD, dirId: "d1", marker: MARKER, firstParty: true, onSpawnSession: vi.fn(), onLoadFailed: vi.fn(), ...over };
@@ -267,11 +278,21 @@ describe("first-party verbs", () => {
     expect((await screen.findByTestId("home-frame-notice")).textContent).toMatch(/not available/i);
   });
 
-  it("applyRolePreset parks an UNSAVED prefill and opens Default model & roles", async () => {
+  it("C28 (2.29 at the HomeFrame seam): no applyRolePreset handler → ignored twice with one log line, no navigation, no prefill, no throw", async () => {
+    // Core's applyRolePreset branch is deleted (P7); with the roles plugin off no
+    // handler is registered. See change: extract-roles-from-core (7.3).
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const { send, env } = await mount();
-    send(env("applyRolePreset", { roles: { coding: "anthropic/claude-sonnet-4:high", fast: "openai/gpt-5-mini" } }));
-    expect(navigate).toHaveBeenCalledWith("/settings/default-model");
-    expect(takeRolesPrefill()).toEqual({ coding: "anthropic/claude-sonnet-4:high", fast: "openai/gpt-5-mini" });
+    const roles = { coding: "anthropic/claude-sonnet-4:high", fast: "openai/gpt-5-mini" };
+    expect(() => {
+      send(env("applyRolePreset", { roles }));
+      send(env("applyRolePreset", { roles }));
+    }).not.toThrow();
+    const homeWarns = warn.mock.calls.filter((c) => String(c[0]).includes("[home-bridge]"));
+    expect(homeWarns).toHaveLength(1);
+    expect(String(homeWarns[0]?.[0])).toContain("unknown-verb");
+    expect(navigate).not.toHaveBeenCalled();
+    expect(takeRolesPrefill()).toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(1); // only the entry fetch: nothing was written
   });
 

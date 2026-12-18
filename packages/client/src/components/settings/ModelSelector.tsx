@@ -50,10 +50,10 @@ interface Props {
   tag?: string;
 
   /**
-   * Opt-in Model | Role switch. The Role tab lists built-in + custom roles
-   * (from `GET /api/roles`) and emits `@role` via `onSelect`. Renders only
-   * when the roles plugin answers 2xx; otherwise the picker is unchanged.
-   * See change: add-role-aware-model-refs.
+   * Opt-in Model | Role switch. The Role tab lists the `@` aliases of the
+   * browser alias registry and emits `@name` via `onSelect`. Renders only
+   * when an `@` alias provider registered; otherwise the picker is unchanged.
+   * See changes: add-role-aware-model-refs, extract-roles-from-core (D3).
    */
   allowRoles?: boolean;
 
@@ -487,7 +487,7 @@ export interface PickerRoleRow {
  * A registered provider whose first snapshot is pending lists `[]`.
  * See changes: add-role-aware-model-refs (D8), extract-roles-from-core (D3).
  */
-function useRoleRows(enabled: boolean): PickerRoleRow[] | null {
+function useAliasRows(enabled: boolean): PickerRoleRow[] | null {
   const list = useAliasList();
   const visible = useAliasTabVisible("@");
   const rows = useMemo(
@@ -980,7 +980,7 @@ export function ModelSelector({ current, models, onSelect, onRefresh, refreshErr
   const panelRef = useRef<HTMLDivElement>(null);
   const dropdownId = useId();
   const listId = `${dropdownId}-grid`;
-  const roleRows = useRoleRows(allowRoles === true);
+  const roleRows = useAliasRows(allowRoles === true);
   const rolesAvailable = roleRows !== null;
   const [tab, setTab] = useState<"model" | "role">("model");
   // Opt into the horizontal axis, left-preserving: this `left-0` 320px dropdown

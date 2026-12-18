@@ -4,9 +4,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { errorLog, statusFile } from "../_lib.ts";
 import { cleanup, dashboardCheckout, fakeCtx, git, gitCheckout, installFacade, rebaseMergeDir, tmpDir } from "./helpers.ts";
 
+/** The roles plugin's disk reader the gate imports (moved from pi-dashboard-shared, extract-roles-from-core P7). */
+const ROLE_CONFIG_DISK = "../../../../../../packages/roles-plugin/src/shared/role-config-disk.ts";
+
 afterEach(() => {
   cleanup();
-  vi.doUnmock("@blackbelt-technology/pi-dashboard-shared/role-config-disk.js");
+  vi.doUnmock(ROLE_CONFIG_DISK);
   vi.resetModules();
 });
 
@@ -52,7 +55,7 @@ describe("#E6 gate role predicate", () => {
 
 describe("#E7 role-config import failure", () => {
   it("→ no-role with 'role check unavailable', no throw", async () => {
-    vi.doMock("@blackbelt-technology/pi-dashboard-shared/role-config-disk.js", () => {
+    vi.doMock(ROLE_CONFIG_DISK, () => {
       throw new Error("boom");
     });
     installFacade();

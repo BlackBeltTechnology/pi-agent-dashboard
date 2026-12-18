@@ -20,7 +20,7 @@ import type {
   UiModelSelectorProps,
   UiThinkingLevelSelectorProps,
 } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/ui-primitives.js";
-import { publishRolesPrefill, takeRolesPrefill } from "@blackbelt-technology/pi-dashboard-shared/roles-prefill.js";
+import { publishRolesPrefill, takeRolesPrefill } from "../shared/roles-prefill.js";
 import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import type React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

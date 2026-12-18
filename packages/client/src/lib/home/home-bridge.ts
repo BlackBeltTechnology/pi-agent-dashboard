@@ -43,12 +43,6 @@ export interface HomeBridgeHandlers {
   spawn(prompt: string, cwd: string): void;
   /** Other tier: ask the user first; spawns only on confirm. */
   confirmSpawn(req: { prompt: string; cwd: string }): void;
-  /**
-   * First-party only: prefill Model roles (unsaved). Optional: a verb with a
-   * registered home-verb handler (`verbHandler`) is dispatched there instead;
-   * with neither, the verb is ignored with one log line.
-   */
-  applyRolePreset?(roles: Record<string, string>): void;
   /** First-party only: re-capture the tutorial's screenshots, or (`reset`) restore the shipped ones. */
   refreshShots(reset: boolean): void;
   /** Parent-authenticated fetch of a confined, already-validated relative path. */
@@ -73,7 +67,9 @@ export interface HomeBridgeOptions {
   /**
    * Plugin-owned verb handlers (runtime home-verb registry), looked up per
    * message. A verb with a handler is gated by the handler's tiers, then its
-   * validator, then dispatched. See change: extract-roles-from-core (D10).
+   * validator, then dispatched; a non-core verb without one (e.g.
+   * `applyRolePreset` with the roles plugin off) is ignored with one log line.
+   * See change: extract-roles-from-core (D10).
    */
   verbHandler?: (verb: string) => HomeVerbHandler<unknown> | undefined;
   /** Defaults to a `console.warn`; injected in tests. Called at most once per (dir, reason). */
@@ -161,10 +157,6 @@ export function createHomeBridge(opts: HomeBridgeOptions): HomeBridge {
       case "openDialog":
         handlers.openDialog(m.payload.id);
         return;
-      case "applyRolePreset":
-        if (!handlers.applyRolePreset) return reject("unknown-verb", m.type);
-        handlers.applyRolePreset(m.payload.roles);
-        return;
       case "refreshShots":
         handlers.refreshShots(m.payload?.reset === true);
         return;
@@ -193,7 +185,7 @@ export function createHomeBridge(opts: HomeBridgeOptions): HomeBridge {
       const owned = opts.verbHandler?.(env.value.type);
       if (owned) {
         // Schema before tier, like the built-in verbs below, so a plugin-served verb logs the
-        // same reason the core branch did (1.12 goldens). See change: extract-roles-from-core (3.4).
+        // same reason the deleted core branch did (1.12 goldens). See change: extract-roles-from-core (3.4).
         const valid = owned.validate(env.value.payload);
         if (!valid.ok) return reject(valid.reason, env.value.type);
         if (!owned.tiers.includes(tier)) return reject("verb-not-allowed", env.value.type);

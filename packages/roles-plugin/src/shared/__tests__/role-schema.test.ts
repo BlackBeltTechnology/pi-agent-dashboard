@@ -5,6 +5,7 @@
  * Covers tasks 5.1–5.6 and the cross-surface agreement task 8.1.
  * See change: add-roles-read-api.
  */
+import { splitRef } from "@blackbelt-technology/pi-dashboard-shared/model-ref.js";
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_ROLE_NAMES,
@@ -13,7 +14,6 @@ import {
   parseRoleConfig,
   type RoleConfig,
   resolveDefaultModel,
-  splitRef,
 } from "../role-schema.js";
 
 function cfg(partial: Partial<RoleConfig>): RoleConfig {

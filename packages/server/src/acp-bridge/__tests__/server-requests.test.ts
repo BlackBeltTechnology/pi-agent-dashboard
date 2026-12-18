@@ -69,10 +69,12 @@ describe("handleServerMessage", () => {
 
   it("pi-only and housekeeping messages are ignored; an unknown one does not throw", () => {
     const c = ctx();
-    for (const type of ["role_set", "kill_process", "heartbeat_ack", "plugin_reply", "stop_after_turn", "retry_session"]) {
+    for (const type of ["ui_management", "kill_process", "heartbeat_ack", "plugin_reply", "stop_after_turn", "retry_session"]) {
       handleServerMessage(m({ type }), c);
     }
     expect(c.ignored).toHaveBeenCalledTimes(6);
+    // A deleted role verb (P7) is just an unknown member now: no throw, nothing sent.
+    expect(() => handleServerMessage(m({ type: "role_set" }), c)).not.toThrow();
     expect(() => handleServerMessage(m({ type: "brand_new_member" }), c)).not.toThrow();
     expect(c.send).not.toHaveBeenCalled();
   });

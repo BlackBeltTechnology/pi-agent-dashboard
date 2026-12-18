@@ -1,7 +1,8 @@
-import { type HomeStatusModelRow, parseHomeFrameMessage } from "@blackbelt-technology/pi-dashboard-shared/home-bridge.js";
+import type { HomeStatusModelRow } from "@blackbelt-technology/pi-dashboard-shared/home-bridge.js";
 import { describe, expect, it } from "vitest";
 import { PRESET_IDS, resolvePreset } from "../../content/role-presets";
 import { COST_BANDS, CUSTOM_ROLE_EXAMPLES, ROLE_HINTS, ROLE_NAMES, SIZE_CLASSES, sizeClassOf } from "../../content/roles";
+import { applyRolePresetHandler } from "../../../roles-plugin/src/home-verb.js";
 import { frameEnvelope } from "../sdk/protocol";
 
 const model = (id: string, family: string, costIn: number, costOut: number, over: Partial<HomeStatusModelRow> = {}): HomeStatusModelRow => ({
@@ -159,7 +160,8 @@ describe("resolvePreset", () => {
 
   it("Scenario: the proposal is a prefill payload the bridge accepts (nothing is saved by resolving)", () => {
     const { roles } = resolvePreset("balanced", TABLE);
-    const parsed = parseHomeFrameMessage(frameEnvelope({ type: "applyRolePreset", payload: { roles } }));
+    // The verb is plugin-owned (extract-roles-from-core D10): the roles plugin's handler validates it.
+    const parsed = applyRolePresetHandler.validate(frameEnvelope({ type: "applyRolePreset", payload: { roles } }).payload);
     expect(parsed.ok).toBe(true);
   });
 });

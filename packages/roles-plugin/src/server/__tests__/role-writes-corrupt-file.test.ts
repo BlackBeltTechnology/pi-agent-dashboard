@@ -16,7 +16,7 @@ import { createProvidersFileService } from "@blackbelt-technology/dashboard-plug
 import Fastify from "fastify";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { useTmpHome, writeProvidersJson } from "../../../../dashboard-plugin-runtime/src/test-support/alias-fixture.js";
-import { registerRoleModelTools } from "../../../../extension/src/role-model-tools.js";
+import { pluginRoleTools } from "../../__tests__/fixtures/plugin-tools.js";
 import { registerRoleEventHandlers } from "../../bridge/role-handlers.js";
 import { mountRoleWriteRoutes, ROLES_BATCH_ROUTE } from "../role-write-routes.js";
 
@@ -82,10 +82,7 @@ describe("B29: corrupt providers.json is refused by every role writer", () => {
   });
 
   it("(c) update_roles set_role → tool failure", async () => {
-    const tools = new Map<string, { execute: (...a: unknown[]) => Promise<unknown> }>();
-    registerRoleModelTools({ registerTool: (t: never) => tools.set((t as { name: string }).name, t), events: { on: () => {} } } as never, {
-      getRegistry: () => undefined,
-    } as never);
+    const tools = pluginRoleTools();
     const result = (await tools.get("update_roles")?.execute("id", { action: "set_role", role: "fast", ref: "a/b" }, null, null, {
       ui: { confirm: async () => true },
     })) as { details: { success: boolean }; content: Array<{ text: string }> };

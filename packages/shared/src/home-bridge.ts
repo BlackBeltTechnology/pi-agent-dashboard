@@ -5,6 +5,9 @@
  * one set of envelope types, verb allowlists and payload validators.
  *
  * Envelope (both directions): `{ pi: "home", v: 1, type, id?, payload }`.
+ * Core verbs only; plugin-owned verbs (e.g. the roles plugin's
+ * `applyRolePreset`) validate through the runtime home-verb registry and
+ * reach the parent via `parseHomeEnvelope` (change: extract-roles-from-core, D10).
  * Pure TS, no runtime deps, no DOM/Node imports.
  *
  * See change: add-welcome-tutorial (home-frame-bridge spec, design D4).
@@ -32,7 +35,6 @@ export const HOME_FRAME_VERBS = [
   "navigate",
   "openDialog",
   "spawn",
-  "applyRolePreset",
   "refreshShots",
   "asset",
 ] as const;
@@ -43,14 +45,13 @@ export type HomeFrameMessage =
   | { type: "navigate"; id?: string; payload: { to: string } }
   | { type: "openDialog"; id?: string; payload: { id: HomeDialogId } }
   | { type: "spawn"; id?: string; payload: { prompt: string; cwd?: string } }
-  | { type: "applyRolePreset"; id?: string; payload: { roles: Record<string, string> } }
   | { type: "refreshShots"; id?: string; payload?: { reset: true } }
   | { type: "asset"; id?: string; payload: { path: string } };
 
 /** What a tier may do with a verb. `confirm` = allowed only after an explicit user confirmation. */
 export type HomeVerbAccess = "allow" | "confirm" | "deny";
 
-const FIRST_PARTY_ONLY: ReadonlySet<HomeFrameVerb> = new Set(["openDialog", "applyRolePreset", "refreshShots"]);
+const FIRST_PARTY_ONLY: ReadonlySet<HomeFrameVerb> = new Set(["openDialog", "refreshShots"]);
 
 /** Tier allowlist (design D4 table). */
 export function homeVerbAccess(verb: HomeFrameVerb, tier: HomeTier): HomeVerbAccess {
@@ -106,22 +107,6 @@ function parseSpawn(id: IdPart, payload: unknown): HomeParse<HomeFrameMessage> {
   if (cwd === undefined) return { ok: true, value: { type: "spawn", ...id, payload: { prompt } } };
   if (typeof cwd !== "string" || cwd.length === 0 || cwd.length > 4096 || CONTROL_CHARS.test(cwd) || BIDI_OR_ZERO_WIDTH.test(cwd)) return BAD_SCHEMA;
   return { ok: true, value: { type: "spawn", ...id, payload: { prompt, cwd } } };
-}
-
-function isRoleEntry(name: string, ref: unknown): ref is string {
-  return ROLE_NAME_RE.test(name) && typeof ref === "string" && ref.length <= 200 && ROLE_REF_RE.test(ref) && !CONTROL_CHARS.test(ref);
-}
-
-function parseApplyRolePreset(id: IdPart, payload: unknown): HomeParse<HomeFrameMessage> {
-  if (!isRecord(payload) || !isRecord(payload.roles)) return BAD_SCHEMA;
-  const entries = Object.entries(payload.roles);
-  if (entries.length === 0 || entries.length > 32) return BAD_SCHEMA;
-  const roles: Record<string, string> = {};
-  for (const [name, ref] of entries) {
-    if (!isRoleEntry(name, ref)) return BAD_SCHEMA;
-    roles[name] = ref;
-  }
-  return { ok: true, value: { type: "applyRolePreset", ...id, payload: { roles } } };
 }
 
 /** No payload = refresh; `{ reset: true }` = restore the shipped screenshots instead. Anything else is refused. */
@@ -185,17 +170,10 @@ export function parseHomeFrameMessage(data: unknown): HomeParse<HomeFrameMessage
       return parseOpenDialog(id, env.value.payload);
     case "spawn":
       return parseSpawn(id, env.value.payload);
-    case "applyRolePreset":
-      return parseApplyRolePreset(id, env.value.payload);
     case "asset":
       return parseAsset(id, env.value.payload);
   }
 }
-
-/** Same rule as `role-name-validation.ts` (not imported: that file's contract is the editor UI). */
-const ROLE_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
-/** `provider/id[:level]` — no whitespace (control characters are refused separately). */
-const ROLE_REF_RE = /^[^\s/]+\/\S+$/;
 
 // ── Path / route confinement ──────────────────────────────────────────────────
 

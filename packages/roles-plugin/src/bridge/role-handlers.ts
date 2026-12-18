@@ -26,14 +26,9 @@ import {
   loadRoleConfig,
   removeRoleFromSchema,
   saveRoleConfig,
-} from "@blackbelt-technology/pi-dashboard-shared/role-config-store.js";
-import { isValidRoleName } from "@blackbelt-technology/pi-dashboard-shared/role-name-validation.js";
-import {
-  DEFAULT_ROLE_NAMES,
-  overlayRoles,
-  type RoleConfig,
-  type RolePreset,
-} from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
+} from "../shared/role-config-store.js";
+import { isValidRoleName } from "../shared/role-name-validation.js";
+import { DEFAULT_ROLE_NAMES, overlayRoles, type RoleConfig, type RolePreset } from "../shared/role-schema.js";
 
 export const ROLES_GET_ALL_CHANNEL = "roles:get-all";
 export const ROLES_SET_CHANNEL = "roles:set";

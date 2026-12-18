@@ -3,11 +3,10 @@
  * `model:expand-alias` / `model:alias-defaults`, server
  * `host.registerAliasProvider`, browser alias registry).
  *
- * A COPY of the in-core resolver (`packages/extension/src/role-manager.ts`
- * `lookupRole` + the `@` fallback block of `provider-register.ts`
- * `resolveModelProbe`) with today's error strings verbatim. While the core
- * fallback exists (P2-P6) `__tests__/alias-resolver-parity.test.ts` pins both
- * copies to identical outputs over the parity corpus; P7 deletes the core copy.
+ * Began as a COPY of the in-core resolver (core `role-manager.ts`
+ * `lookupRole` + the `@` fallback of `provider-register.ts`), with today's
+ * error strings verbatim; P7 deleted the core copy (and its parity test), so
+ * this is the only role resolver. The parity-corpus goldens pin its answers.
  *
  * Pure over a role map (`RoleConfig.roles`): each seam supplies its own read
  * (bridge `loadRoleConfig`, server `readRoleConfigFromDisk`, browser feed), so
@@ -15,7 +14,7 @@
  * See change: extract-roles-from-core (design D1, D2, D3, D7; tasks 3.1-3.3).
  */
 import type { AliasExpansion, AliasPurpose } from "@blackbelt-technology/pi-dashboard-shared/model-alias.js";
-import { resolveModelRef } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
+import { resolveModelRef } from "./role-schema.js";
 
 /** The alias prefix the roles plugin owns. */
 export const ROLE_ALIAS_PREFIX = "@";

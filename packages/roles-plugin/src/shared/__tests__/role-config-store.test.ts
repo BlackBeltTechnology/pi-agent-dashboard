@@ -1,9 +1,11 @@
 /**
- * Tests for role-manager.ts — core `@role` resolution (`lookupRole`,
- * `resolveNamingModel`, the `role:resolve-model` alias) over the role slice of
- * `~/.pi/agent/providers.json`. The `roles:*` Settings handlers moved to the
- * roles plugin's bridge entry (see its `role-handlers.test.ts`). See change:
- * decouple-roles-plugin-bridge-wiring.
+ * Tests for the roles plugin's bridge store (`role-config-store.ts`, moved
+ * from `pi-dashboard-shared` with the role half of that package) and the
+ * schema helpers it writes through, plus the plugin resolver's `lookupRole`
+ * successor (`lookupRoleAlias`) over the same file. Formerly the core
+ * `role-manager.test.ts`: the deleted `role:resolve-model` alias, `getModelRole`
+ * and `resolveNamingModel` cases went with that code (change:
+ * extract-roles-from-core, P7; naming order: `roleAliasDefaultRefs`).
  *
  * Spec: openspec/changes/adopt-model-resolve-handler-and-roles-ownership/
  *       specs/dashboard-roles-ownership/spec.md
@@ -18,21 +20,18 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { lookupRoleAlias } from "../alias-resolver.js";
 import {
-  activate,
   addRoleName,
-  DEFAULT_ROLE_NAMES,
-  effectiveRoleNames,
-  getModelRole,
   loadRoleConfig,
-  lookupRole,
   overlayDefaultRoles,
-  overlayRoles,
-  type RoleConfig,
   removeRoleFromSchema,
-  resolveNamingModel,
   saveRoleConfig,
-} from "../role-manager.js";
+} from "../role-config-store.js";
+import { DEFAULT_ROLE_NAMES, effectiveRoleNames, overlayRoles, type RoleConfig } from "../role-schema.js";
+
+/** The plugin resolver's `lookupRole` over the file on disk (re-read per call). */
+const lookupRole = (ref: string) => lookupRoleAlias(ref, loadRoleConfig().roles);
 
 /** Build the expected overlay map: every default name empty, then `assigned` wins. */
 function withDefaults(assigned: Record<string, string> = {}): Record<string, string> {
@@ -42,23 +41,6 @@ function withDefaults(assigned: Record<string, string> = {}): Record<string, str
 }
 
 const CONFIG = () => join(homedir(), ".pi", "agent", "providers.json");
-
-// Minimal ExtensionAPI stub: capture event handlers so tests can fire them.
-function makeFakePi() {
-  const handlers = new Map<string, (data: any) => void | Promise<void>>();
-  const pi = {
-    events: {
-      on: (name: string, fn: (data: any) => void | Promise<void>) => {
-        handlers.set(name, fn);
-      },
-      emit: async (name: string, data: any) => {
-        const fn = handlers.get(name);
-        if (fn) await fn(data);
-      },
-    },
-  } as any;
-  return { pi, handlers };
-}
 
 function resetConfig() {
   if (existsSync(CONFIG())) rmSync(CONFIG());
@@ -135,71 +117,6 @@ describe("overlayDefaultRoles", () => {
     expect(overlayDefaultRoles({ fast: "a/b", extra: "c/d" })).toEqual(
       withDefaults({ fast: "a/b", extra: "c/d" }),
     );
-  });
-});
-
-describe("role:resolve-model (subagents adapter)", () => {
-  it("sets probe.resolved to the assigned model for a @role ref", async () => {
-    writeFileSync(CONFIG(), JSON.stringify({
-      roles: { fast: "my-google/gemma-4-31b-it" },
-      rolePresets: [],
-      activePreset: null,
-    }));
-    const { pi } = makeFakePi();
-    activate(pi);
-    const probe: any = { ref: "@fast" };
-    await pi.events.emit("role:resolve-model", probe);
-    expect(probe.resolved).toBe("my-google/gemma-4-31b-it");
-    expect(probe.available).toEqual({ fast: "my-google/gemma-4-31b-it" });
-  });
-
-  it("accepts a bare role name without the @ prefix", async () => {
-    writeFileSync(CONFIG(), JSON.stringify({
-      roles: { fast: "anthropic/haiku" }, rolePresets: [], activePreset: null,
-    }));
-    const { pi } = makeFakePi();
-    activate(pi);
-    const probe: any = { ref: "fast" };
-    await pi.events.emit("role:resolve-model", probe);
-    expect(probe.resolved).toBe("anthropic/haiku");
-  });
-
-  it("leaves probe.resolved unset and sets a structured reason when unconfigured", async () => {
-    const { pi } = makeFakePi();
-    activate(pi);
-    const probe: any = { ref: "@ghost" };
-    await pi.events.emit("role:resolve-model", probe);
-    expect(probe.resolved).toBeUndefined();
-    expect(probe.available).toEqual({});
-    expect(probe.reason).toBe("role 'ghost' not configured yet");
-  });
-
-  it("does not set a reason when the role resolves", async () => {
-    writeFileSync(CONFIG(), JSON.stringify({
-      roles: { fast: "anthropic/haiku" }, rolePresets: [], activePreset: null,
-    }));
-    const { pi } = makeFakePi();
-    activate(pi);
-    const probe: any = { ref: "@fast" };
-    await pi.events.emit("role:resolve-model", probe);
-    expect(probe.resolved).toBe("anthropic/haiku");
-    expect(probe.reason).toBeUndefined();
-  });
-
-  it("re-reads disk so cross-session role edits are visible", async () => {
-    const { pi } = makeFakePi();
-    activate(pi);
-    saveRoleConfig({ roles: { fast: "x/y" }, rolePresets: [], activePreset: null });
-    const probe: any = { ref: "@fast" };
-    await pi.events.emit("role:resolve-model", probe);
-    expect(probe.resolved).toBe("x/y");
-  });
-
-  it("ignores a malformed probe without throwing", async () => {
-    const { pi } = makeFakePi();
-    activate(pi);
-    await expect(pi.events.emit("role:resolve-model", {})).resolves.toBeUndefined();
-    await expect(pi.events.emit("role:resolve-model", null)).resolves.toBeUndefined();
   });
 });
 
@@ -296,56 +213,13 @@ describe("lookupRole", () => {
   });
 });
 
-describe("getModelRole", () => {
-  it("returns the current model assigned to a role, re-reading from disk", () => {
-    saveRoleConfig({ roles: { fast: "anthropic/haiku" }, rolePresets: [], activePreset: null });
-    expect(getModelRole("fast")).toBe("anthropic/haiku");
-
-    // Simulate cross-session update: another writer mutates the file directly.
-    const raw = readFile();
-    raw.roles.fast = "anthropic/sonnet";
-    writeFileSync(CONFIG(), JSON.stringify(raw));
-    expect(getModelRole("fast")).toBe("anthropic/sonnet");
-  });
-
-  it("returns undefined for unknown role", () => {
-    expect(getModelRole("nope")).toBeUndefined();
-  });
-});
-
 /**
- * The dedicated `naming` role for auto session naming.
+ * The dedicated `naming` role (schema half). The `@naming` → `@fast` order is
+ * the plugin's `roleAliasDefaultRefs("naming")`, consumed by core naming.
  *
- * Naming was hard-wired to `@fast`, shared with `compact` and subagent routing,
- * so making naming work forced a global model downgrade. `naming` resolves
- * first and falls back to `@fast`, so an install that never assigns it resolves
- * EXACTLY as it did before the role existed.
- *
- * See change: fix-auto-naming-reasoning-model (design D1, test-plan #E22–#E27).
+ * See change: fix-auto-naming-reasoning-model (design D1, test-plan #E25–#E27).
  */
-describe("resolveNamingModel — @naming → @fast", () => {
-  it("E22: the `naming` assignment wins when both roles are assigned", () => {
-    saveRoleConfig({ roles: { naming: "openai/gpt-namer", fast: "deepseek/flash" }, rolePresets: [], activePreset: null });
-    expect(resolveNamingModel()).toEqual({ literal: "openai/gpt-namer", slot: "naming" });
-  });
-
-  it("E23: falls back to `fast`, resolving exactly as before the role existed", () => {
-    saveRoleConfig({ roles: { fast: "deepseek/flash" }, rolePresets: [], activePreset: null });
-    const resolved = resolveNamingModel();
-    expect(resolved).toEqual({ literal: "deepseek/flash", slot: "fast" });
-    expect(resolved.literal).toBe(lookupRole("@fast").literal); // identical to the pre-change resolution
-  });
-
-  it("E24: with neither configured the reason names BOTH slots", () => {
-    saveRoleConfig({ roles: {}, rolePresets: [], activePreset: null });
-    const resolved = resolveNamingModel();
-    expect(resolved.literal).toBeUndefined();
-    // Naming only one slot would send the operator to a role that is not the
-    // one in force.
-    expect(resolved.reason).toMatch(/naming/);
-    expect(resolved.reason).toMatch(/fast/);
-  });
-
+describe("naming role schema", () => {
   it("E25: `naming` is a built-in role name, and reading does not write the file", () => {
     resetConfig();
     expect(existsSync(CONFIG())).toBe(false);
@@ -360,13 +234,9 @@ describe("resolveNamingModel — @naming → @fast", () => {
   });
 
   it("E27: a pre-existing user-created `naming` role keeps its assignment", () => {
-    // Rare but real: the role becomes built-in (and non-removable), and its
-    // assignment now drives naming rather than being silently discarded.
     saveRoleConfig({ roles: { naming: "zai/glm-custom" }, roleNames: ["naming"], rolePresets: [], activePreset: null });
     expect(overlayRoles(loadRoleConfig()).naming).toBe("zai/glm-custom");
-    expect(resolveNamingModel()).toEqual({ literal: "zai/glm-custom", slot: "naming" });
+    expect(lookupRole("@naming")).toEqual({ literal: "zai/glm-custom" });
     expect(DEFAULT_ROLE_NAMES).toContain("naming");
   });
 });
-
-// See change: settings-hotfix (D3) — preset write field.

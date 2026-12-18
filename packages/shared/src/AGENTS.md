@@ -146,11 +146,7 @@ Files in this directory. One row per source file.
 | `remote-credentials.ts` | `stripRemoteCredentials(raw)`: http(s) ⇒ drop all userinfo; other `scheme://user:pass@host` ⇒ drop password,… → see `remote-credentials.ts.AGENTS.md` |
 | `renderer-by-ext.ts` | → `renderer-by-ext.ts.AGENTS.md` |
 | `rest-api.ts` | REST endpoint request/response types. → see `rest-api.ts.AGENTS.md` |
-| `role-config-disk.ts` | Node-only `readRoleConfigFromDisk(home?)` +… → see `role-config-disk.ts.AGENTS.md` |
-| `role-name-validation.ts` | Shared role-name trust boundary. → see `role-name-validation.ts.AGENTS.md` |
-| `role-schema.ts` | Pure, `node:fs`-free role-schema core shared by every role… → see `role-schema.ts.AGENTS.md` |
 | `rendezvous.ts` | HOME-derived rendezvous record reader. → see `rendezvous.ts.AGENTS.md` |
-| `roles-prefill.ts` | Role preset mailbox. → see `roles-prefill.ts.AGENTS.md` |
 | `safe-local-path.ts` | `isSafeLocalPath(raw)`: the ONE same-origin request-path predicate (single leading `/`, no `//`/`\`, no… → see `safe-local-path.ts.AGENTS.md` |
 | `sanitize-profiles.ts` | DOMPurify profiles shared by server sanitizers + client `pi-sanitized-html`. → see `sanitize-profiles.ts.AGENTS.md` See change: harden-client-sinks. |
 | `secret-patterns.ts` | → see `secret-patterns.ts.AGENTS.md` |

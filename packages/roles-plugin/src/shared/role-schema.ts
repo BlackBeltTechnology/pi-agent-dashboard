@@ -1,7 +1,8 @@
 /**
- * Pure, dependency-free role-schema core shared by every role read surface:
- * the bridge extension (`role-manager.ts`), the roles-plugin server route
- * (`/api/roles`), and the roles-plugin React client. One definition, so the
+ * Pure, dependency-free role-schema core shared by every role read surface of
+ * the roles plugin: its bridge entry, its server routes (`/api/roles`), and
+ * its React client. Moved from `pi-dashboard-shared` with the role half of
+ * that package (change: extract-roles-from-core, design D8). One definition, so the
  * surfaces cannot drift about which roles the effective schema contains or the
  * value assigned to each.
  *
@@ -22,7 +23,7 @@
  * See change: add-roles-read-api.
  */
 
-import { parseModelRef, splitCanonicalLevel } from "./model-ref.js";
+import { parseModelRef, splitCanonicalLevel } from "@blackbelt-technology/pi-dashboard-shared/model-ref.js";
 
 // -- Types ----------------------------------------------------------------
 
@@ -112,13 +113,10 @@ export function overlayRoles(
 
 // -- Ref / thinking-level split + model-ref grammar ------------------------
 //
-// The generic parts live in `./model-ref.js` (see change:
-// extract-roles-from-core, design D8); re-exported here for existing importers.
+// The generic parts live in `pi-dashboard-shared/model-ref.js` (see change:
+// extract-roles-from-core, design D8).
 // The resolver reads `cfg.roles` only — a preset load already materializes the
 // preset into `roles`. See change: add-role-aware-model-refs.
-
-export type { ParsedModelRef, RefParts, ThinkingLevel } from "./model-ref.js";
-export { joinRef, parseModelRef, splitRef, THINKING_LEVELS } from "./model-ref.js";
 
 export interface ResolvedModelRef {
   kind: "direct" | "role";

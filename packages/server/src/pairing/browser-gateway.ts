@@ -2616,56 +2616,6 @@ export function createBrowserGateway(
             markPreviewAccept(ws, (msg as { accept?: unknown }).accept);
             break;
           }
-          case "role_set": {
-            ctx.piGateway.sendToSession(msg.sessionId, {
-              type: "role_set",
-              sessionId: msg.sessionId,
-              role: (msg as any).role,
-              modelId: (msg as any).modelId,
-              ...((msg as any).preset !== undefined && { preset: (msg as any).preset }),
-            });
-            break;
-          }
-          case "role_preset_load": {
-            ctx.piGateway.sendToSession(msg.sessionId, {
-              type: "role_preset_load",
-              sessionId: msg.sessionId,
-              presetName: (msg as any).presetName,
-            });
-            break;
-          }
-          case "role_preset_save": {
-            ctx.piGateway.sendToSession(msg.sessionId, {
-              type: "role_preset_save",
-              sessionId: msg.sessionId,
-              presetName: (msg as any).presetName,
-              ...((msg as any).fromPreset !== undefined && { fromPreset: (msg as any).fromPreset }),
-            });
-            break;
-          }
-          case "role_preset_delete": {
-            ctx.piGateway.sendToSession(msg.sessionId, {
-              type: "role_preset_delete",
-              sessionId: msg.sessionId,
-              presetName: (msg as any).presetName,
-            });
-            break;
-          }
-          case "role_remove": {
-            ctx.piGateway.sendToSession(msg.sessionId, {
-              type: "role_remove",
-              sessionId: msg.sessionId,
-              role: (msg as any).role,
-            });
-            break;
-          }
-          case "request_roles": {
-            ctx.piGateway.sendToSession(msg.sessionId, {
-              type: "request_roles",
-              sessionId: msg.sessionId,
-            });
-            break;
-          }
           case "ui_management": {
             // Extension UI System (Phase 1): forward browser action / data
             // request to the bridge unchanged. The bridge re-emits on

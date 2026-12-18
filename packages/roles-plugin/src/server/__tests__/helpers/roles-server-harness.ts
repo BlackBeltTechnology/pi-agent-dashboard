@@ -24,6 +24,8 @@ export interface RolesServerHarness {
   frames: Array<Record<string, unknown>>;
   aliases: ModelAliasesFacade;
   logs: string[];
+  /** pi-message types the plugin registered via `registerPiHandler` (its WS message channel). */
+  piHandlerTypes: string[];
   close(): Promise<void>;
 }
 
@@ -35,13 +37,14 @@ export async function startRolesServer(services: Record<string, unknown> = {}): 
   const app = Fastify();
   const frames: Array<Record<string, unknown>> = [];
   const logs: string[] = [];
+  const piHandlerTypes: string[] = [];
   const shutdown: Array<() => void> = [];
   const deps: ServerContextDeps = {
     fastify: app,
     sessionManager: { listActive: () => [], listAll: () => [], getSession: () => undefined },
     eventStore: { getEvents: () => [], getLatestEvent: () => undefined },
     broadcastToSubscribers: (m: unknown) => void frames.push(m as Record<string, unknown>),
-    registerPiHandler: () => {},
+    registerPiHandler: (type: string) => void piHandlerTypes.push(type),
     registerBrowserHandler: () => {},
     onEvent: () => () => {},
     onSessionEnded: () => () => {},
@@ -80,6 +83,7 @@ export async function startRolesServer(services: Record<string, unknown> = {}): 
     frames,
     aliases: aliasRegistry.facade,
     logs,
+    piHandlerTypes,
     async close() {
       for (const fn of shutdown) fn();
       await app.close();

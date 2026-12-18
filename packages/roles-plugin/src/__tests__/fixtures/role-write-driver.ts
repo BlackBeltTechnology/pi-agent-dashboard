@@ -12,7 +12,7 @@
  * See change: extract-roles-from-core.
  */
 import { createProvidersFileService } from "@blackbelt-technology/dashboard-plugin-runtime/server";
-import { readRoleConfigFromDisk } from "@blackbelt-technology/pi-dashboard-shared/role-config-disk.js";
+import { readRoleConfigFromDisk } from "../../shared/role-config-disk.js";
 import Fastify from "fastify";
 import { rolesFrameFromConfig } from "../../server/index.js";
 import {

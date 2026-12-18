@@ -10,7 +10,7 @@ import { registerHomeVerbHandler } from "@blackbelt-technology/dashboard-plugin-
 import { __resetHomeVerbHandlersForTests } from "@blackbelt-technology/dashboard-plugin-runtime/test-support";
 import type { HomeStatusSnapshot } from "@blackbelt-technology/pi-dashboard-shared/home-bridge.js";
 import type { HomeMarker } from "@blackbelt-technology/pi-dashboard-shared/home-marker.js";
-import { takeRolesPrefill } from "@blackbelt-technology/pi-dashboard-shared/roles-prefill.js";
+import { takeRolesPrefill } from "../shared/roles-prefill.js";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HomeFrame } from "../../../client/src/components/folder/HomeFrame.js";

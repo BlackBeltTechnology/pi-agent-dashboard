@@ -10,8 +10,8 @@
  * See change: extract-roles-from-core.
  */
 import { writeFileSync } from "node:fs";
-import { readRoleConfigFromDisk } from "@blackbelt-technology/pi-dashboard-shared/role-config-disk.js";
-import { effectiveRoleNames, overlayRoles } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
+import { readRoleConfigFromDisk } from "../shared/role-config-disk.js";
+import { effectiveRoleNames, overlayRoles } from "../shared/role-schema.js";
 import { afterAll, beforeAll, describe, it, vi } from "vitest";
 import {
   ALIAS_FIXTURE_RECORDED,

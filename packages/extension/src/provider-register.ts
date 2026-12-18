@@ -29,9 +29,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { resolvePiAgentDir } from "@blackbelt-technology/pi-dashboard-shared/dashboard-paths.js";
 import {
-  type AliasProvidersProbe,
   type ExpandAliasProbe,
-  MODEL_ALIAS_PROVIDERS,
   MODEL_EXPAND_ALIAS,
   noAliasProviderError,
 } from "@blackbelt-technology/pi-dashboard-shared/model-alias.js";
@@ -51,7 +49,6 @@ import type { ProviderBlock } from "@blackbelt-technology/pi-dashboard-shared/pr
 import type { ProviderInfo } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { readProviderModelCache, recordProviderModelCache } from "./provider-model-cache.js";
-import { loadRoleConfig, lookupRole } from "./role-manager.js";
 
 // -- Types ----------------------------------------------------------------
 
@@ -1383,13 +1380,6 @@ interface AliasBus {
   emit(channel: string, data: unknown): void;
 }
 
-/** True when a bus listener pushed a prefix `ref` starts with on the presence probe. */
-function aliasProviderPresent(events: AliasBus, ref: string): boolean {
-  const presence: AliasProvidersProbe = { prefixes: [] };
-  events.emit(MODEL_ALIAS_PROVIDERS, presence);
-  return presence.prefixes.some((p) => typeof p === "string" && p !== "" && ref.startsWith(p));
-}
-
 /**
  * Expand an alias ref through the synchronous `model:expand-alias` sub-event.
  * Returns the literal (ref level beats literal level) or sets `probe.error` /
@@ -1414,45 +1404,17 @@ function expandAliasOnBus(events: AliasBus, probe: any, ref: string): { literal:
   return undefined;
 }
 
-let aliasProviderOnly = false;
-
-/**
- * TEST FLAG (P3-P6): disable the in-core `@` fallback so every `@` ref goes
- * through `model:expand-alias` (no provider → the generic error, as after P7).
- * Provider-path tests also run in this mode. Deleted with the fallback in P7.
- * See change: extract-roles-from-core (design "Phases" P2/P3).
- */
-export function __setAliasProviderOnlyForTests(on: boolean): void {
-  aliasProviderOnly = on;
-}
-
-async function resolveModelProbe(probe: any, ref: string, events?: AliasBus): Promise<void> {
-  // 1) Alias indirection. A present bus alias provider (presence probe) owns
-  //    `@` refs; the in-core role reader below is the P2-P6 fallback used only
-  //    when NO provider is present. See change: extract-roles-from-core (D1).
+async function resolveModelProbe(probe: any, ref: string, events: AliasBus): Promise<void> {
+  // 1) Alias indirection. Core reads no alias storage: an `@` ref is expanded
+  //    only by a bus alias provider (`model:expand-alias`); none answering →
+  //    the generic no-provider error. See change: extract-roles-from-core (D1).
   let literal = ref;
   let refLevel: string | undefined;
-  if (literal.startsWith("@") && events && (aliasProviderOnly || aliasProviderPresent(events, literal))) {
+  if (literal.startsWith("@")) {
     const expanded = expandAliasOnBus(events, probe, ref);
     if (!expanded) return;
     literal = expanded.literal;
     refLevel = expanded.level;
-  } else if (literal.startsWith("@")) {
-    const roleName = literal.slice(1);
-    if (!roleName) {
-      probe.error = `Invalid role alias "${ref}": empty role name.`;
-      return;
-    }
-    // Single source of truth for role reads: role-manager's lookupRole()
-    // accessor owns the providers.json#roles slice. See spec
-    // dashboard-roles-ownership + design D10.
-    const { literal: mapped } = lookupRole(literal);
-    if (!mapped) {
-      probe.error = `Role "${ref}" is not assigned in ~/.pi/agent/providers.json#roles.`;
-      probe.available = { ...(probe.available ?? {}), roles: loadRoleConfig().roles };
-      return;
-    }
-    literal = mapped;
   }
 
   // 2) Parse :thinking suffix.
@@ -1645,7 +1607,7 @@ export function activate(pi: ExtensionAPI, argv: readonly string[] = process.arg
   //
   // Primary handler resolves any model reference — `@role`, literal
   // `provider/model[:thinking]`, or bare `model-id` — against the registry
-  // and providers.json#roles.
+  // and the `@` alias provider (model:expand-alias).
 
   // Spec: dashboard-model-resolution — "One listener at activation",
   // "Cooperative early-return", "Thinking suffix parsed before registry

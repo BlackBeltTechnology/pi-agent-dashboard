@@ -1,33 +1,39 @@
 /**
  * A27 (divergence 4): the agent `update_roles` writer through the hardened
- * bridge store (`shared/role-config-store.ts`) — a truncated `providers.json`
+ * bridge store (`../../shared/role-config-store.ts`, moved into the roles
+ * plugin with the tool in P7) — a truncated `providers.json`
  * is refused (`success: false`, bytes unchanged) instead of being rebuilt from
  * `{}`; a valid 0644 file is written 0600 with `providers` bit-identical.
  * Run with an ephemeral HOME. See change: extract-roles-from-core (task 6.7).
  */
-import { chmodSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { chmodSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { registerRoleModelTools } from "../role-model-tools.js";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { useTmpHome, writeProvidersJson } from "../../../../dashboard-plugin-runtime/src/test-support/alias-fixture.js";
+import { pluginRoleTools } from "../../__tests__/fixtures/plugin-tools.js";
 
-const CONFIG = () => join(homedir(), ".pi", "agent", "providers.json");
+vi.mock("node:os", async (orig) =>
+  (await import("../../../../dashboard-plugin-runtime/src/test-support/fixture-home.js")).mockOsHomedir(await orig()),
+);
+
+let tmp: ReturnType<typeof useTmpHome>;
+beforeAll(() => {
+  tmp = useTmpHome();
+});
+afterAll(() => tmp.restore());
+
+const CONFIG = () => join(tmp.home, ".pi", "agent", "providers.json");
 
 beforeEach(() => {
-  mkdirSync(join(homedir(), ".pi", "agent"), { recursive: true });
+  writeProvidersJson(tmp.home, null);
   vi.spyOn(console, "warn").mockImplementation(() => {});
 });
 afterEach(() => {
-  rmSync(CONFIG(), { force: true });
   vi.restoreAllMocks();
 });
 
 async function setRole(): Promise<{ details: { success: boolean } }> {
-  const tools = new Map<string, { execute: (...a: unknown[]) => Promise<unknown> }>();
-  registerRoleModelTools({ registerTool: (t: never) => tools.set((t as { name: string }).name, t), events: { on: () => {} } } as never, {
-    getRegistry: () => undefined,
-  } as never);
-  return (await tools.get("update_roles")?.execute("id", { action: "set_role", role: "fast", ref: "a/b" }, null, null, {
+  return (await pluginRoleTools().get("update_roles")?.execute("id", { action: "set_role", role: "fast", ref: "a/b" }, null, null, {
     ui: { confirm: async () => true },
   })) as { details: { success: boolean } };
 }

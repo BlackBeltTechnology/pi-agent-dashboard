@@ -2,9 +2,10 @@
  * Node-side persistence of the role slice of the agent's `providers.json`
  * (under `~/.pi/agent/`).
  *
- * Shared by the bridge extension (`@role` resolution, `list_roles` /
- * `update_roles`) and the roles plugin's bridge entry (the `roles:*` handlers),
- * so neither has to import the other. Reads are TOTAL (missing / malformed file
+ * Used by the roles plugin's bridge entry (the `roles:*` handlers, the `@`
+ * alias provider, the `list_roles` / `update_roles` tools); moved here from
+ * `pi-dashboard-shared` with its hardening tests (change:
+ * extract-roles-from-core, P7 — core no longer reads or writes roles). Reads are TOTAL (missing / malformed file
  * → empty config) and re-run on every call, so cross-session edits are visible
  * without a restart. Writes are atomic tmp+rename and preserve every unrelated
  * top-level key (`providers`, legacy `autonomousMode`, …).

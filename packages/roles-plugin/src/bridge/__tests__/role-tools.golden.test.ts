@@ -5,21 +5,26 @@
  * parity-corpus configs, incl. preset targets, implicit add, built-in /
  * custom removal (purges every preset), unknown preset, declined confirmation,
  * and the malformed / absent file. Seam: tool `execute`.
+ *
+ * P7 (7.1/7.5, A26 a): the driver is the PLUGIN-registered tools — the real
+ * roles plugin bridge entry `activate(pi)` + a `session_start` carrying the
+ * registry (moved from core `role-model-tools.golden.test.ts`). Only the
+ * divergence-4 case ids differ from develop.
  * See change: extract-roles-from-core.
  */
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { chmodSync, existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, it, vi } from "vitest";
 import {
   loadAliasFixture,
   useTmpHome,
   writeProvidersJson,
-} from "../../../dashboard-plugin-runtime/src/test-support/alias-fixture.js";
-import { assertGolden } from "../../../dashboard-plugin-runtime/src/test-support/assert-golden.js";
-import { registerRoleModelTools } from "../role-model-tools.js";
+} from "../../../../dashboard-plugin-runtime/src/test-support/alias-fixture.js";
+import { assertGolden } from "../../../../dashboard-plugin-runtime/src/test-support/assert-golden.js";
+import { pluginRoleTools } from "../../__tests__/fixtures/plugin-tools.js";
 
 vi.mock("node:os", async (orig) =>
-  (await import("../../../dashboard-plugin-runtime/src/test-support/fixture-home.js")).mockOsHomedir(await orig()),
+  (await import("../../../../dashboard-plugin-runtime/src/test-support/fixture-home.js")).mockOsHomedir(await orig()),
 );
 
 const fixture = loadAliasFixture();
@@ -47,17 +52,21 @@ const ACTIONS: Array<[string, Record<string, unknown>]> = [
 let tmp: ReturnType<typeof useTmpHome>;
 beforeAll(() => {
   tmp = useTmpHome();
-  process.umask(0o022);
 });
 afterAll(() => tmp.restore());
 
+/**
+ * Write a corpus config as the recorded fixture file: mode 0644, what
+ * develop's `process.umask(0o022)` produced (umask cannot be set in the
+ * plugin's thread pool, so the mode is pinned directly).
+ */
+function writeConfig(raw: string | null) {
+  writeProvidersJson(tmp.home, raw);
+  if (raw !== null) chmodSync(join(tmp.home, ".pi", "agent", "providers.json"), 0o644);
+}
+
 function tools() {
-  const map = new Map<string, { execute: (...a: unknown[]) => Promise<unknown> }>();
-  const registry = { getAvailable: () => fixture.registry, getAll: () => fixture.registry };
-  registerRoleModelTools({ registerTool: (t: never) => map.set((t as { name: string }).name, t), events: { on: () => {} } } as never, {
-    getRegistry: () => registry,
-  } as never);
-  return map;
+  return pluginRoleTools({ getAvailable: () => fixture.registry, getAll: () => fixture.registry });
 }
 
 /** providers.json after the call: exact bytes, parsed JSON (null when unparsable), mode. */
@@ -75,21 +84,19 @@ function fileState() {
 describe("list_roles / update_roles goldens", () => {
   for (const config of CONFIGS) {
     it(`role-tools/${config}|list_roles`, async () => {
-      writeProvidersJson(tmp.home, fixture.configs[config] ?? null);
+      writeConfig(fixture.configs[config] ?? null);
       const result = await tools().get("list_roles")?.execute("id", {}, null, null, {});
       assertGolden(`role-tools/${config}|list_roles`, { result, file: fileState() });
     });
     it(`role-tools/${config}|list_roles-unhydrated`, async () => {
-      writeProvidersJson(tmp.home, fixture.configs[config] ?? null);
-      const map = new Map<string, { execute: (...a: unknown[]) => Promise<unknown> }>();
-      registerRoleModelTools({ registerTool: (t: never) => map.set((t as { name: string }).name, t), events: { on: () => {} } } as never, {
-        getRegistry: () => undefined,
-      } as never);
+      writeConfig(fixture.configs[config] ?? null);
+      // No session_start yet → no registry (core's undefined `cachedModelRegistry`).
+      const map = pluginRoleTools();
       assertGolden(`role-tools/${config}|list_roles-unhydrated`, { result: await map.get("list_roles")?.execute("id", {}, null, null, {}) });
     });
     for (const [name, params] of ACTIONS) {
       it(`role-tools/${config}|${name}`, async () => {
-        writeProvidersJson(tmp.home, fixture.configs[config] ?? null);
+        writeConfig(fixture.configs[config] ?? null);
         const confirms: unknown[] = [];
         const ctx = { ui: { confirm: async (title: string, body: string) => (confirms.push({ title, body }), true) } };
         const result = await tools().get("update_roles")?.execute("id", params, null, null, ctx);
@@ -97,7 +104,7 @@ describe("list_roles / update_roles goldens", () => {
       });
     }
     it(`role-tools/${config}|declined`, async () => {
-      writeProvidersJson(tmp.home, fixture.configs[config] ?? null);
+      writeConfig(fixture.configs[config] ?? null);
       const ctx = { ui: { confirm: async () => false } };
       const result = await tools().get("update_roles")?.execute("id", ACTIONS[0][1], null, null, ctx);
       assertGolden(`role-tools/${config}|declined`, { result, file: fileState() });

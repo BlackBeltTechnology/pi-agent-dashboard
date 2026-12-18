@@ -49,10 +49,11 @@ export function setHomeVerbEnabledSet(ids: ReadonlySet<string> | null): void {
 /**
  * Core verbs the host serves with its own tier gate. The registry is consulted
  * BEFORE them, so a plugin handler would replace that gate (e.g. an `other`
- * frame's `spawn` without the confirmation): reserved. `applyRolePreset` is
- * plugin-owned (design D10). See change: extract-roles-from-core (task 6.5).
+ * frame's `spawn` without the confirmation): reserved — every core verb.
+ * `applyRolePreset` is plugin-owned (design D10) and no longer a core verb
+ * since P7, so it needs no exception. See change: extract-roles-from-core (6.5, 7.3).
  */
-const RESERVED_VERBS: ReadonlySet<string> = new Set(HOME_FRAME_VERBS.filter((v) => v !== "applyRolePreset"));
+const RESERVED_VERBS: ReadonlySet<string> = new Set(HOME_FRAME_VERBS);
 
 export function registerHomeVerbHandler<T>(pluginId: string, handler: HomeVerbHandler<T>): boolean {
   if (RESERVED_VERBS.has(handler.verb)) {

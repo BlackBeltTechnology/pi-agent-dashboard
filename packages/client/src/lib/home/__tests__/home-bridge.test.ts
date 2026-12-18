@@ -21,7 +21,6 @@ function setup(tier: "first-party" | "other" = "first-party") {
     openDialog: vi.fn(),
     spawn: vi.fn(),
     confirmSpawn: vi.fn(),
-    applyRolePreset: vi.fn(),
     refreshShots: vi.fn(),
     fetchAsset: vi.fn(async () => ({ ok: true as const, buffer: new ArrayBuffer(4), contentType: "image/webp" })),
   };
@@ -138,14 +137,12 @@ describe("navigate", () => {
   });
 });
 
-describe("openDialog / applyRolePreset / refreshShots (first-party only)", () => {
+describe("openDialog / refreshShots (first-party only)", () => {
   it("first-party dispatches each", () => {
     const { handlers, send } = setup();
     send(msg("openDialog", { id: "pin" }));
-    send(msg("applyRolePreset", { roles: { coding: "a/b" } }));
     send(msg("refreshShots"));
     expect(handlers.openDialog).toHaveBeenCalledWith("pin");
-    expect(handlers.applyRolePreset).toHaveBeenCalledWith({ coding: "a/b" });
     expect(handlers.refreshShots).toHaveBeenCalledTimes(1);
     expect(handlers.refreshShots).toHaveBeenCalledWith(false);
   });
@@ -161,13 +158,22 @@ describe("openDialog / applyRolePreset / refreshShots (first-party only)", () =>
   it("other tier is refused with verb-not-allowed", () => {
     const { handlers, send, log } = setup("other");
     send(msg("openDialog", { id: "providers-add" }));
-    send(msg("applyRolePreset", { roles: { coding: "a/b" } }));
     send(msg("refreshShots"));
     expect(handlers.openDialog).not.toHaveBeenCalled();
-    expect(handlers.applyRolePreset).not.toHaveBeenCalled();
     expect(handlers.refreshShots).not.toHaveBeenCalled();
     expect(log).toHaveBeenCalledTimes(1);
     expect(log).toHaveBeenCalledWith(DIR, "verb-not-allowed", expect.anything());
+  });
+});
+
+describe("applyRolePreset without a plugin handler (core branch deleted, P7)", () => {
+  it("first-party frame: ignored as unknown-verb, logged once", () => {
+    const { handlers, send, log } = setup();
+    send(msg("applyRolePreset", { roles: { coding: "a/b" } }));
+    send(msg("applyRolePreset", { roles: { coding: "a/b" } }));
+    expect(handlers.navigate).not.toHaveBeenCalled();
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(log).toHaveBeenCalledWith(DIR, "unknown-verb", "applyRolePreset");
   });
 });
 

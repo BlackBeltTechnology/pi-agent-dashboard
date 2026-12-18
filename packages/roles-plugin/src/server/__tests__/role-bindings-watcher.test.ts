@@ -8,9 +8,9 @@
 import { mkdirSync, mkdtempSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
-import { readRoleConfigFromDisk } from "@blackbelt-technology/pi-dashboard-shared/role-config-disk.js";
+import { readRoleConfigFromDisk } from "../../shared/role-config-disk.js";
 import { describe, expect, it, vi } from "vitest";
-import { loadRoleConfig, saveRoleConfig } from "../../../../extension/src/role-manager.js";
+import { loadRoleConfig, saveRoleConfig } from "../../shared/role-config-store.js";
 import { type Concrete, createRoleBindings } from "../role-bindings.js";
 import { startRoleWatcher } from "../role-watcher.js";
 

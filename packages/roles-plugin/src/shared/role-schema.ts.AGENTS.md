@@ -7,3 +7,7 @@ Model-ref grammar + shared resolver (browser-safe): `THINKING_LEVELS` (off, mini
 `resolveDefaultModel(value, cfg)` → `{kind:"concrete",value}` | `{kind:"role",role,provider,id,level?}` | `{kind:"unresolved",role,reason}` (unknown / unassigned / no `provider/`). Thin wrapper over `resolveModelRef`. See change: default-model-follows-role.
 
 Generic parts (`THINKING_LEVELS`, `ThinkingLevel`, `parseModelRef`, `splitRef`, `joinRef`, `RefParts`, `ParsedModelRef`) moved to `model-ref.ts`; re-exported here for existing importers. D8 importers repointed to `model-ref.js`. See change: extract-roles-from-core (task 2.1).
+
+P7: moved (`git mv`) from `packages/shared/src/` into the roles plugin with its test (`__tests__/role-schema.test.ts`). See change: extract-roles-from-core (P7, D8).
+
+Re-exports of the generic ref helpers (`parseModelRef`, `splitRef`, `joinRef`, `THINKING_LEVELS`, types) dropped — import `pi-dashboard-shared/model-ref.js`. `resolveModelRef` tests: `__tests__/resolve-model-ref.test.ts`.

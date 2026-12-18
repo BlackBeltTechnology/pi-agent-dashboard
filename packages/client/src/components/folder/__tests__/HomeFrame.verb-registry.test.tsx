@@ -5,19 +5,20 @@
  * tier-checked by the host before dispatch (schema first since P3 task 3.4,
  * like the built-in verbs); its prefill reproduces the 1.12 golden; invalid
  * payloads are logged once per (directory, reason); with no handler and no
- * core branch the verb is ignored with one log line.
+ * core branch the verb is ignored with one log line. P7: the core branch is
+ * deleted; the C28 re-assert at the `HomeFrame` seam is in `HomeFrame.test.tsx`.
  */
-import { type HomeVerbHandler, registerHomeVerbHandler } from "@blackbelt-technology/dashboard-plugin-runtime";
+import { registerHomeVerbHandler } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { __resetHomeVerbHandlersForTests } from "@blackbelt-technology/dashboard-plugin-runtime/test-support";
 import type { HomeStatusSnapshot } from "@blackbelt-technology/pi-dashboard-shared/home-bridge.js";
 import type { HomeMarker } from "@blackbelt-technology/pi-dashboard-shared/home-marker.js";
-import { publishRolesPrefill, takeRolesPrefill } from "@blackbelt-technology/pi-dashboard-shared/roles-prefill.js";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { assertGolden } from "../../../../../dashboard-plugin-runtime/src/test-support/assert-golden.js";
 import { createHomeBridge, resetHomeBridgeLog } from "../../../lib/home/home-bridge.js";
 import { I18nProvider } from "../../../lib/i18n/i18n.js";
 import { HomeFrame } from "../HomeFrame.js";
+import { roleHandler, takeRolesPrefill } from "./helpers/role-preset-double.js";
 
 const navigate = vi.fn();
 vi.mock("../../../lib/nav/useTrackedNavigate.js", () => ({ useTrackedNavigate: () => navigate }));
@@ -40,31 +41,6 @@ const MARKER: HomeMarker = { v: 1, entry: "{lang}/index.html", fallback: "en", s
 const DIR = "/home/u/welcome";
 const fetchMock = vi.fn();
 let warn: ReturnType<typeof vi.spyOn>;
-
-/** Test double of the plugin-owned `applyRolePreset` handler (today's validation + prefill + navigation). */
-const NAME_RE = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
-const REF_RE = /^[^\s/]+\/\S+$/;
-function roleHandler(spy: (roles: Record<string, string>) => void): HomeVerbHandler<Record<string, string>> {
-  return {
-    verb: "applyRolePreset",
-    tiers: ["first-party"],
-    validate(payload) {
-      const roles = (payload as { roles?: unknown } | undefined)?.roles;
-      if (typeof roles !== "object" || roles === null || Array.isArray(roles)) return { ok: false, reason: "bad-schema" };
-      const entries = Object.entries(roles);
-      if (entries.length === 0 || entries.length > 32) return { ok: false, reason: "bad-schema" };
-      for (const [n, r] of entries) {
-        if (!NAME_RE.test(n) || typeof r !== "string" || r.length > 200 || !REF_RE.test(r)) return { ok: false, reason: "bad-schema" };
-      }
-      return { ok: true, value: roles as Record<string, string> };
-    },
-    handle(roles, ctx) {
-      spy(roles);
-      publishRolesPrefill(roles);
-      ctx.navigate("/settings/default-model");
-    },
-  };
-}
 
 beforeEach(() => {
   navigate.mockReset();

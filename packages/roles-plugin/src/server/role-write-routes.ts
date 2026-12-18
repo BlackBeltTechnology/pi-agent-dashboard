@@ -18,8 +18,8 @@
  * See change: extract-roles-from-core (design D6).
  */
 import type { PluginProvidersFile } from "@blackbelt-technology/dashboard-plugin-runtime/server";
-import { applyRoleSlice } from "@blackbelt-technology/pi-dashboard-shared/role-config-store.js";
-import { parseRoleConfig, type RoleConfig } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
+import { applyRoleSlice } from "../shared/role-config-store.js";
+import { parseRoleConfig, type RoleConfig } from "../shared/role-schema.js";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { ROLES_API, ROLES_BATCH_ROUTE, ROLES_FEED_ROUTE, ROLES_PRESET_ROUTE, ROLES_REMOVE_ROUTE } from "../shared/role-routes.js";
 import {

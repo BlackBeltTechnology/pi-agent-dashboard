@@ -7,7 +7,7 @@
  * See change: extract-roles-from-core (task 3.2).
  */
 import type { ServerAliasProvider } from "@blackbelt-technology/dashboard-plugin-runtime/server";
-import { readRoleConfigFromDisk } from "@blackbelt-technology/pi-dashboard-shared/role-config-disk.js";
+import { readRoleConfigFromDisk } from "../shared/role-config-disk.js";
 import { expandRoleAlias, ROLE_ALIAS_PREFIX, type RoleMap, roleAliasDefaultRefs } from "../shared/alias-resolver.js";
 
 export function createRoleServerAliasProvider(readRoles: () => RoleMap = () => readRoleConfigFromDisk().roles): ServerAliasProvider {

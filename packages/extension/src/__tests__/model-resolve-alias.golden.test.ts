@@ -5,9 +5,9 @@
  * - Fixture provider PRESENT: every corpus row compares against its
  *   `model-resolve/<case>` golden — the unchanged 1.4 value, or for a
  *   canonical `@x:<level>` row the divergence-3 value recorded in P3 (task 3.1).
- *   Runs in both provider modes (P3+: `fallback` and `provider-only`).
- * - Fixture provider ABSENT: covered by `model-resolve.golden.test.ts`
- *   (in-core fallback, unchanged).
+ *   Provider-only (P7 deleted the in-core fallback).
+ * - Fixture provider ABSENT: `model-resolve.golden.test.ts` (literal rows
+ *   golden; `@` rows the generic no-provider error).
  * - A7: listener order core→provider vs provider→core gives identical probes.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -22,9 +22,7 @@ import {
   activateOnRealBus,
   mutableRegistry,
   type PiEventBus,
-  PROVIDER_MODES,
   probeView,
-  setProviderMode,
   settle,
 } from "./helpers/alias-seam-harness.js";
 
@@ -47,10 +45,7 @@ beforeAll(async () => {
   attachFixtureBusProvider(busA, () => current);
   busB = await activateOnRealBus(registry, (bus) => attachFixtureBusProvider(bus, () => current));
 });
-afterAll(async () => {
-  await setProviderMode("fallback");
-  tmp.restore();
-});
+afterAll(() => tmp.restore());
 
 async function resolveOn(bus: PiEventBus, ref: string) {
   const probe: Record<string, unknown> = { ref };
@@ -60,20 +55,17 @@ async function resolveOn(bus: PiEventBus, ref: string) {
   return { sync, settled: probeView(probe) };
 }
 
-for (const mode of PROVIDER_MODES) {
-  describe(`model:resolve with the fixture alias provider present (real bus, ${mode})`, () => {
-    beforeAll(() => setProviderMode(mode));
-    for (const [caseId, { config, ref }] of Object.entries(fixture.cases)) {
-      it(caseId, async () => {
-        current = config;
-        // The provider path must not depend on disk; write it anyway so a leak
-        // into the in-core fallback would still be caught by the golden.
-        writeProvidersJson(tmp.home, fixture.configs[config] ?? null);
-        assertGolden(`model-resolve/${caseId}`, await resolveOn(busA, ref));
-      });
-    }
-  });
-}
+describe("model:resolve with the fixture alias provider present (real bus)", () => {
+  for (const [caseId, { config, ref }] of Object.entries(fixture.cases)) {
+    it(caseId, async () => {
+      current = config;
+      // The provider path must not depend on disk; write it anyway so a leak
+      // into a core disk read would still be caught by the golden.
+      writeProvidersJson(tmp.home, fixture.configs[config] ?? null);
+      assertGolden(`model-resolve/${caseId}`, await resolveOn(busA, ref));
+    });
+  }
+});
 
 describe("A7: listener load order does not change the probe", () => {
   for (const [caseId, { config, ref }] of Object.entries(fixture.cases)) {

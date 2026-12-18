@@ -25,9 +25,9 @@
 
 import { RoleRef, type RoleRefLabels, SettingsHelpTip, useAllSessions, usePluginConfig, useSettingsDraftSource, useT, useUiPrimitive } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { UI_PRIMITIVE_KEYS } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/ui-primitives.js";
-import { isValidRoleName } from "@blackbelt-technology/pi-dashboard-shared/role-name-validation.js";
-import { THINKING_LEVELS } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
-import { ROLES_PREFILL_EVENT, takeRolesPrefill } from "@blackbelt-technology/pi-dashboard-shared/roles-prefill.js";
+import { isValidRoleName } from "./shared/role-name-validation.js";
+import { THINKING_LEVELS } from "@blackbelt-technology/pi-dashboard-shared/model-ref.js";
+import { ROLES_PREFILL_EVENT, takeRolesPrefill } from "./shared/roles-prefill.js";
 import { mdiAlertOutline } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import type React from "react";

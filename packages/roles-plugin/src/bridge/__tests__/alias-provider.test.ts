@@ -1,14 +1,15 @@
 /**
  * roles-plugin bridge `@` alias provider on pi's REAL bus (change:
  * extract-roles-from-core, P3). Test-plan A5 (3.9), A9 (3.10), plus the
- * `model:alias-defaults` answer. Core rows run in both provider modes.
- *
- * A5's last clause ("grep of packages/extension/src finds neither string")
- * holds only after 7.1 deletes the core copy; task 7.1 asserts it.
+ * `model:alias-defaults` answer. Provider-only (P7 deleted the in-core
+ * fallback). A5's last clause (no core copy of either string) is asserted below.
  */
-import { loadRoleConfig } from "@blackbelt-technology/pi-dashboard-shared/role-config-store.js";
+import { loadRoleConfig } from "../../shared/role-config-store.js";
 import * as piAgent from "@earendil-works/pi-coding-agent";
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   loadAliasFixture,
   useTmpHome,
@@ -18,8 +19,6 @@ import {
   activateOnRealBus,
   mutableRegistry,
   type PiEventBus,
-  PROVIDER_MODES,
-  setProviderMode,
 } from "../../../../extension/src/__tests__/helpers/alias-seam-harness.js";
 import activateRolesBridge from "../index.js";
 
@@ -35,7 +34,6 @@ beforeAll(() => {
   tmp = useTmpHome();
   vi.spyOn(console, "warn").mockImplementation(() => {});
 });
-afterEach(() => setProviderMode("fallback"));
 afterAll(() => tmp.restore());
 
 /** A bus carrying only the roles plugin bridge entry. */
@@ -49,18 +47,15 @@ describe("A5 (3.9): unassigned role", () => {
   // `fast` unassigned: the role exists by name (default) but has no model.
   const CONFIG = JSON.stringify({ roles: { planning: "anthropic/claude-opus-4-5" } });
 
-  for (const mode of PROVIDER_MODES) {
-    it(`model:resolve @fast: today's error, diagnostics merged into a pre-seeded available (${mode})`, async () => {
-      await setProviderMode(mode);
-      writeProvidersJson(tmp.home, CONFIG);
-      const bus = await activateOnRealBus(mutableRegistry(fixture.registry), (b) => activateRolesBridge({ events: b }));
-      const probe: Record<string, unknown> = { ref: "@fast", available: { models: ["x"] } };
-      bus.emit("model:resolve", probe);
-      expect(probe.error).toBe('Role "@fast" is not assigned in ~/.pi/agent/providers.json#roles.');
-      expect(probe.available).toEqual({ models: ["x"], roles: loadRoleConfig().roles });
-      expect(probe.model).toBeUndefined();
-    });
-  }
+  it("model:resolve @fast: today's error, diagnostics merged into a pre-seeded available", async () => {
+    writeProvidersJson(tmp.home, CONFIG);
+    const bus = await activateOnRealBus(mutableRegistry(fixture.registry), (b) => activateRolesBridge({ events: b }));
+    const probe: Record<string, unknown> = { ref: "@fast", available: { models: ["x"] } };
+    bus.emit("model:resolve", probe);
+    expect(probe.error).toBe('Role "@fast" is not assigned in ~/.pi/agent/providers.json#roles.');
+    expect(probe.available).toEqual({ models: ["x"], roles: loadRoleConfig().roles });
+    expect(probe.model).toBeUndefined();
+  });
 
   it("direct model:expand-alias answer carries today's short reason", () => {
     writeProvidersJson(tmp.home, CONFIG);
@@ -68,6 +63,22 @@ describe("A5 (3.9): unassigned role", () => {
     pluginBus().emit("model:expand-alias", probe);
     expect(probe.reason).toBe("role 'fast' not configured yet");
     expect(probe.literal).toBeUndefined();
+  });
+
+  /**
+   * @structural-pin "core keeps no copy of the role error strings" is a property of the core source tree, not of any runtime path
+   */
+  it("core keeps neither string: no production file under packages/extension/src contains them (7.1)", () => {
+    const root = join(dirname(fileURLToPath(import.meta.url)), "../../../../extension/src");
+    const files = (readdirSync(root, { recursive: true }) as string[]).filter(
+      (f) => /\.(ts|tsx|js|mjs)$/.test(f) && !f.split(/[\\/]/).includes("__tests__"),
+    );
+    expect(files.length).toBeGreaterThan(50);
+    const hits = files.filter((f) => {
+      const src = readFileSync(join(root, f), "utf8");
+      return src.includes("is not assigned in ~/.pi/agent/providers.json#roles") || src.includes("not configured yet");
+    });
+    expect(hits).toEqual([]);
   });
 });
 

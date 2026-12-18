@@ -9,12 +9,6 @@ import { type AcpGuardContext, guardAcpBrowserMessage, UNSUPPORTED_FOR_ACP } fro
 const OPS: Array<Record<string, unknown>> = [
   { type: "retry_session" },
   { type: "stop_after_turn" },
-  { type: "role_set", role: "r", modelId: "m" },
-  { type: "role_preset_load", name: "p" },
-  { type: "role_preset_save", name: "p" },
-  { type: "role_preset_delete", name: "p" },
-  { type: "role_remove", role: "r" },
-  { type: "request_roles" },
   { type: "ui_management", action: "list", event: "e" },
   { type: "open_inline_terminal", cwd: "/" },
   { type: "list_files", query: "q" },
@@ -27,21 +21,14 @@ function ctxFor(driver: "acp" | undefined) {
   return { feedback, ctx };
 }
 
-const SILENT = new Set(["request_roles"]);
-
 describe("guardAcpBrowserMessage", () => {
   for (const op of OPS) {
     it(`E43: ${String(op.type)} → refused for ACP, passes for pi`, () => {
       const acp = ctxFor("acp");
       expect(guardAcpBrowserMessage({ ...op, sessionId: "S" } as never, acp.ctx)).toBe(true);
-      if (SILENT.has(String(op.type))) {
-        // background client requests: dropped without a chat error
-        expect(acp.feedback).not.toHaveBeenCalled();
-      } else {
-        expect(acp.feedback).toHaveBeenCalledTimes(1);
-        expect(acp.feedback.mock.calls[0]?.[1]).toContain(UNSUPPORTED_FOR_ACP);
-        expect(acp.feedback.mock.calls[0]?.[2]).toBe(op.type);
-      }
+      expect(acp.feedback).toHaveBeenCalledTimes(1);
+      expect(acp.feedback.mock.calls[0]?.[1]).toContain(UNSUPPORTED_FOR_ACP);
+      expect(acp.feedback.mock.calls[0]?.[2]).toBe(op.type);
 
       const pi = ctxFor(undefined);
       expect(guardAcpBrowserMessage({ ...op, sessionId: "S" } as never, pi.ctx)).toBe(false);
@@ -59,7 +46,15 @@ describe("guardAcpBrowserMessage", () => {
 
   it("unknown sessions and session-less frames are not refused", () => {
     const { ctx } = ctxFor("acp");
-    expect(guardAcpBrowserMessage({ type: "role_set", sessionId: "ghost", role: "r" } as never, ctx)).toBe(false);
-    expect(guardAcpBrowserMessage({ type: "role_set" } as never, ctx)).toBe(false);
+    expect(guardAcpBrowserMessage({ type: "retry_session", sessionId: "ghost" } as never, ctx)).toBe(false);
+    expect(guardAcpBrowserMessage({ type: "retry_session" } as never, ctx)).toBe(false);
+  });
+
+  it("the deleted role verbs are no longer pi-only ops (P7): never refused", () => {
+    const { ctx, feedback } = ctxFor("acp");
+    for (const type of ["role_set", "role_preset_load", "role_preset_save", "role_preset_delete", "role_remove", "request_roles"]) {
+      expect(guardAcpBrowserMessage({ type, sessionId: "S" } as never, ctx), type).toBe(false);
+    }
+    expect(feedback).not.toHaveBeenCalled();
   });
 });

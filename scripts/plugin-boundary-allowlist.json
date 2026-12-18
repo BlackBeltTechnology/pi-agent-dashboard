@@ -113,6 +113,30 @@
       "removedBy": "never"
     },
     {
+      "from": "packages/welcome/src/__tests__/role-presets.test.ts",
+      "to": "roles-plugin",
+      "kind": "test",
+      "reason": "Integration test (extract-roles-from-core D10/P7): applyRolePreset is plugin-owned; the tutorial's payload is validated by the real roles plugin home-verb handler.",
+      "disposition": "integration-keep",
+      "removedBy": "never"
+    },
+    {
+      "from": "packages/welcome/src/sdk/__tests__/protocol.test.ts",
+      "to": "roles-plugin",
+      "kind": "test",
+      "reason": "Integration test (extract-roles-from-core D10/P7): applyRolePreset is plugin-owned; the tutorial's payload is validated by the real roles plugin home-verb handler.",
+      "disposition": "integration-keep",
+      "removedBy": "never"
+    },
+    {
+      "from": "packages/extension/src/__tests__/role-tools-plugin-only.test.ts",
+      "to": "roles-plugin",
+      "kind": "test",
+      "reason": "Integration test (extract-roles-from-core A26): core session_start + the real roles plugin bridge prove list_roles / update_roles come only from the plugin (1.8 goldens).",
+      "disposition": "integration-keep",
+      "removedBy": "never"
+    },
+    {
       "from": "packages/extension/src/__tests__/model-resolve-roles-plugin.test.ts",
       "to": "roles-plugin",
       "kind": "test",
