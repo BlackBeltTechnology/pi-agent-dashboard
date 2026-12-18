@@ -2,7 +2,7 @@
  * PackageDetailsDialog + usePackageMeta: metadata states and copy feedback (test-plan #F5, #F6).
  * See change: addons-package-details-dialog.
  */
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DetailsInput } from "../../lib/package/package-details.js";
 import { PackageDetailsDialog } from "../packages/PackageDetailsDialog.js";
@@ -62,7 +62,7 @@ describe("PackageDetailsDialog metadata states (F5)", () => {
 
 	it("non-npm target → no notice and no fetch", async () => {
 		render(<PackageDetailsDialog input={localInput} onClose={() => {}} />);
-		await new Promise((r) => setTimeout(r, 0));
+		await act(async () => {});
 		expect(fetchSpy).not.toHaveBeenCalled();
 		expect(screen.queryByTestId("details-meta-failed")).toBeNull();
 		expect(screen.queryByTestId("details-meta-not-found")).toBeNull();
