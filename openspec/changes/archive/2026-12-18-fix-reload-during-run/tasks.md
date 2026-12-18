@@ -88,7 +88,7 @@ Blocked by: 3
 - [x] 4.2 Show the deferred count next to the reload count wherever a settings save, a retry-policy save, a resource reload or the post-sign-in Radius MCP offer reports its reload count today (`provider-auth-ui`); i18n keys in every locale; verify with the folded client tests and `node scripts/i18n-parity.mjs`
 - [x] 4.3 Test the deferred row (seam: client event reducer and message handler), exemplar `packages/client/src/lib/__tests__/event-reducer.test.ts`: input `command_feedback {"/reload", deferred, "running flow batch:apply"}` then `{completed}` · trigger reducer plus renderer · observable exactly one pending row naming the reason, replaced by one completed row; i18n keys in every locale (test-plan #F3)
 - [x] 4.4 Test the deferred counts text (seam: client event reducer and message handler), exemplar `packages/client/src/__tests__/state-feedback-adoption.test.tsx`: input settings response `{reloadedSessions:1, deferredSessions:1}`; Radius answer `{reloaded:2, deferred:1}` · trigger render the result message · observable 1 reloaded + 1 deferred; Radius success names 2 reloaded + 1 deferred (test-plan #F4)
-- [ ] 4.5 Manual check (test-plan: manual-only): the deferred row in base dark, base light and one non-base palette reads as waiting, not as an error (test-plan #F5)
+- [x] 4.5 Manual check (test-plan: manual-only): the deferred row in base dark, base light and one non-base palette reads as waiting, not as an error (test-plan #F5)
 - [x] 4.6 Update the `AGENTS.md` rows for the touched client files; verify each row carries `See change: fix-reload-during-run`
 
 ## 5. A reload never clears the visible transcript
