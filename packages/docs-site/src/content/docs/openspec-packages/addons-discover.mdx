@@ -18,11 +18,14 @@ The **Browse** tab has one search box pinned at the top. With nothing typed it s
 1. Click the cog at the top of the dashboard and choose **Add-ons** under *Extend* in the left list.
 2. Open the **Browse** tab. Each recommended row says what it adds and shows an **Install** button. To add several at once, open the **Install** menu at the top of the list: **Install suggested** adds the suggested add-ons you do not have yet, **Install all missing** adds every missing one. Each choice shows how many it will add.
 3. Type in the search box to look through the recommended list and npm together. Use the chips to show only one kind, then click **Install** on a result.
-4. To add something that is not listed, open **Install from a package name or git URL** at the bottom, type the source (for example `npm:@scope/package` or a `git:` address) and press Enter or **Install…**.
-5. A confirmation window shows the source and where it will be installed. Click **Install** to go ahead, or **Cancel** to change your mind; the text you typed stays until you confirm.
-6. Installs run one at a time. A thin line at the bottom of the Add-ons page says what is installing and how many are queued (for example "Installing pi-flows · 1 of 3 · 2 queued"); it shows on every tab and takes its own space, so it never covers the list. Waiting rows show **Queued** with a **Cancel** button. If one fails, the line adds **1 failed · Show**, and **Show** opens the tab with that add-on. When the queue is empty, the line asks **Reload all sessions?** — see "Good to know".
+4. Click anywhere on a row (or press Enter on its name) to open its **details**: what it is, its version, licence and weekly downloads, what it adds and what it needs, where it comes from, and links to its npm page, its repository and its issue tracker. The links open in a new tab, where the package's own README reads correctly; the dashboard does not show the README itself. The **Install** button at the bottom of the details works like the one on the row and follows the same progress.
+5. To add something that is not listed, open **Install from a package name or git URL** at the bottom, type the source (for example `npm:@scope/package` or a `git:` address) and press Enter or **Install…**.
+6. A confirmation window shows the source and where it will be installed. Click **Install** to go ahead, or **Cancel** to change your mind; the text you typed stays until you confirm.
+7. Installs run one at a time. A thin line at the bottom of the Add-ons page says what is installing and how many are queued (for example "Installing pi-flows · 1 of 3 · 2 queued"); it shows on every tab and takes its own space, so it never covers the list. Waiting rows show **Queued** with a **Cancel** button. If one fails, the line adds **1 failed · Show**, and **Show** opens the tab with that add-on. When the queue is empty, the line asks **Reload all sessions?** — see "Good to know".
 
 <Frame name="addons-install-confirm" alt="The Install Package confirmation window showing the source and the Global scope, with Cancel and Install buttons" />
+
+<Frame name="addons-package-details" alt="The details window of a recommended add-on with its description, version, what it provides, its source and links to npm and the repository, and an Install button at the bottom" />
 
 ## Keep your add-ons healthy
 
@@ -37,4 +40,5 @@ The **Browse** tab has one search box pinned at the top. With nothing typed it s
 - Sessions reload only when you say so. When the queue has been empty for a second, the line (or, with Settings closed, one banner in the top-right corner) asks **Reload all sessions?** Press **Reload** to reload idle sessions now and busy ones after their current turn, or **×** to leave them as they are. The answer is shared: it closes the question in every browser you have open. Updating pi works the same way: pi's running sessions switch to the new version only when you press **Reload**.
 - While Settings is open, other banners (for example a plugin message) show as thin lines at the bottom of Settings instead of floating over the page.
 - The **pi** row updates through `pi update`, and falls back to npm if that is not available.
+- On the **Installed** tab, the **⋮** menu of a row has **Package details**: the same details, read-only. Update, uninstall and move stay on the row.
 - Add-ons installed here apply to every folder. To turn add-ons on or off for just one project, open that folder's **Directory Settings** and choose **Add-ons**.

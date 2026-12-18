@@ -199,6 +199,7 @@ export const ROUTE_TIERS: readonly RouteTierEntry[] = [
   { method: "GET", path: "/api/packages/installed", tier: "observe" },
   { method: "GET", path: "/api/packages/queue", tier: "observe" },
   { method: "GET", path: "/api/packages/readme", tier: "observe" },
+  { method: "GET", path: "/api/packages/meta", tier: "observe" },
   { method: "GET", path: "/api/packages/recommended", tier: "observe" },
   { method: "GET", path: "/api/packages/search", tier: "observe" },
   { method: "GET", path: "/api/pair/payload", tier: "operate" },

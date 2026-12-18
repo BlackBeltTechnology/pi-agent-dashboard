@@ -152,3 +152,15 @@ flowchart LR
 ## Model names
 
 `RegistryModel` and `CatalogueModelRow` carry `name`. `ModelSelector` shows name; tooltip = `provider/id`. Works before any session starts.
+
+## Package details (Browse rows)
+
+See change: addons-package-details-dialog
+
+- D1 no in-app README. Link out instead. Relative README assets 404 against dashboard origin and npm CDNs. Rewriting rejected (unreliable).
+- Browse row click (or Enter on title button) → `PackageDetailsDialog` (`packages/client/src/components/packages/PackageDetailsDialog.tsx`).
+- Data: `GET /api/packages/meta?pkg=<name>` (observe, network-egress). Proxies registry.npmjs.org `/<name>/latest`. 200/404/502.
+- Links: npm, repository (monorepo dir), homepage, issues. http/https only via `SafeLink`, `target=_blank`, `rel="noopener noreferrer"`.
+- Installed tab ⋮ → "Package details" (was "View README"), read-only.
+- `PackageReadmeDialog` deleted. `GET /api/packages/readme` kept, no client caller.
+- D2 `ItemRow` optional `onOpen` (`packages/client/src/components/settings/kit/ItemRow.tsx`). Title = real `<button>` with `after:absolute after:inset-0` overlay over `relative` row. Help/action/toggle/menu slots unpositioned-z so stay clickable; z-40 popovers paint above later rows. One extra tab stop. No nested interactive elements. Without `onOpen`: output unchanged.

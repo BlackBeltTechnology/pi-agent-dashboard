@@ -2,6 +2,8 @@
  * Cached proxy for npm registry search (keywords:pi-package) and README fetch.
  */
 
+import type { PackageMetaResponse, PackagePart } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
+
 const NPM_SEARCH_URL = "https://registry.npmjs.org/-/v1/search";
 const NPM_REGISTRY_URL = "https://registry.npmjs.org";
 const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
@@ -141,12 +143,8 @@ export class PackageNotFoundError extends Error {
 
 // ── Lightweight metadata helpers for recommended-extensions enrichment ──
 
-export interface PackageMeta {
-  description?: string;
-  version?: string;
-  /** Skill ids derived from the package's `pi.skills` manifest. */
-  skills?: string[];
-}
+/** One wire type with `GET /api/packages/meta`. See change: addons-package-details-dialog. */
+export type PackageMeta = PackageMetaResponse;
 
 /**
  * Derive skill ids from a package.json `pi.skills` array. The skill id is
@@ -175,35 +173,131 @@ export function deriveSkillIds(piSkills: unknown): string[] | undefined {
   return ids.length ? ids : undefined;
 }
 
+/** `gh:` keys only (`fetchGithubPackageJson`). npm metadata lives in `npmMetaCache`. */
 const metaCache = new Map<string, CacheEntry<PackageMeta | null>>();
 
+export type PackageMetaResult =
+  | { ok: true; meta: PackageMeta }
+  | { ok: false; status: 404 | 502; reason: string };
+
+/** Upper bound of `npmMetaCache` (insertion order; oldest evicted first). */
+export const NPM_META_CACHE_MAX = 500;
+
+/** npm `/latest` results — successes AND failures — for the TTL. Shared by `fetchPackageMeta`. */
+const npmMetaCache = new Map<string, CacheEntry<PackageMetaResult>>();
+const npmMetaInFlight = new Map<string, Promise<PackageMetaResult>>();
+
+/** Number of entries in the npm metadata cache (for tests). */
+export function npmMetaCacheSize(): number {
+  return npmMetaCache.size;
+}
+
+function str(v: unknown): string | undefined {
+  return typeof v === "string" && v.trim() ? v : undefined;
+}
+
+function parseRepository(v: unknown): PackageMeta["repository"] {
+  if (typeof v === "string") return v.trim() ? { url: v } : undefined;
+  if (v && typeof v === "object") {
+    const url = str((v as any).url);
+    if (!url) return undefined;
+    const directory = str((v as any).directory);
+    return directory ? { url, directory } : { url };
+  }
+  return undefined;
+}
+
+function parseParts(json: any): PackagePart[] | undefined {
+  const parts: PackagePart[] = [];
+  const pi = json?.pi;
+  if (pi && typeof pi === "object") {
+    if (Array.isArray(pi.extensions) && pi.extensions.length) parts.push("extension");
+    if (Array.isArray(pi.skills) && pi.skills.length) parts.push("skills");
+    if (Array.isArray(pi.prompts) && pi.prompts.length) parts.push("prompts");
+    if (Array.isArray(pi.themes) && pi.themes.length) parts.push("themes");
+  }
+  if (Array.isArray(json?.keywords) && json.keywords.includes("pi-dashboard-plugin")) parts.push("dashboard-ui");
+  return parts.length ? parts : undefined;
+}
+
+/** Parse a registry `/latest` document into the wire metadata (absent facts stay absent). */
+function parsePackageMeta(json: any): PackageMeta {
+  const meta: PackageMeta = {
+    description: str(json?.description),
+    version: str(json?.version),
+    license: str(json?.license),
+    repository: parseRepository(json?.repository),
+    homepage: str(json?.homepage),
+    bugs: typeof json?.bugs === "string" ? str(json.bugs) : str(json?.bugs?.url),
+    skills: deriveSkillIds(json?.pi?.skills),
+    parts: parseParts(json),
+  };
+  for (const k of Object.keys(meta) as (keyof PackageMeta)[]) if (meta[k] === undefined) delete meta[k];
+  return meta;
+}
+
+const META_TIMEOUT_MS = 10_000;
+
+async function loadNpmMeta(packageName: string): Promise<PackageMetaResult> {
+  const ctrl = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<PackageMetaResult>((resolve) => {
+    timer = setTimeout(() => {
+      ctrl.abort();
+      resolve({ ok: false, status: 502, reason: `timeout after ${META_TIMEOUT_MS / 1000}s` });
+    }, META_TIMEOUT_MS);
+  });
+  const load = (async (): Promise<PackageMetaResult> => {
+    try {
+      const url = `${NPM_REGISTRY_URL}/${encodeURIComponent(packageName)}/latest`;
+      const res = await fetch(url, { signal: ctrl.signal });
+      if (res.status === 404) return { ok: false, status: 404, reason: "not found on npm" };
+      if (!res.ok) return { ok: false, status: 502, reason: `npm registry responded ${res.status}` };
+      return { ok: true, meta: parsePackageMeta(await res.json()) };
+    } catch (err: any) {
+      return { ok: false, status: 502, reason: err?.message ?? String(err) };
+    }
+  })();
+  try {
+    return await Promise.race([load, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
- * Fetch a minimal package.json-ish blob for an npm package (description,
- * version) from the registry's `/<name>/latest` endpoint. Returns `null`
- * on any network or parse failure.
+ * Fetch npm `/<name>/latest` metadata with a bounded cache (successes and failures for the TTL,
+ * ≤ `NPM_META_CACHE_MAX` entries, in-flight requests shared per name). Never throws.
+ * See change: addons-package-details-dialog.
+ */
+export function fetchPackageMetaResult(packageName: string): Promise<PackageMetaResult> {
+  const cached = npmMetaCache.get(packageName);
+  if (isFresh(cached)) return Promise.resolve(cached.data);
+  const pending = npmMetaInFlight.get(packageName);
+  if (pending) return pending;
+  const p = loadNpmMeta(packageName).then((result) => {
+    npmMetaInFlight.delete(packageName);
+    npmMetaCache.delete(packageName);
+    npmMetaCache.set(packageName, { data: result, timestamp: Date.now() });
+    while (npmMetaCache.size > NPM_META_CACHE_MAX) {
+      const oldest = npmMetaCache.keys().next().value;
+      if (oldest === undefined) break;
+      npmMetaCache.delete(oldest);
+    }
+    return result;
+  });
+  npmMetaInFlight.set(packageName, p);
+  return p;
+}
+
+/**
+ * Fetch package metadata from the registry's `/<name>/latest` endpoint.
+ * Returns `null` on any network, HTTP or parse failure (non-logging wrapper
+ * over `fetchPackageMetaResult`, sharing its cache).
  */
 export async function fetchPackageMeta(packageName: string): Promise<PackageMeta | null> {
-  const cached = metaCache.get(`npm:${packageName}`);
-  if (isFresh(cached)) return cached.data;
-  try {
-    const url = `${NPM_REGISTRY_URL}/${encodeURIComponent(packageName)}/latest`;
-    const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
-    if (!res.ok) {
-      metaCache.set(`npm:${packageName}`, { data: null, timestamp: Date.now() });
-      return null;
-    }
-    const json: any = await res.json();
-    const meta: PackageMeta = {
-      description: typeof json?.description === "string" ? json.description : undefined,
-      version: typeof json?.version === "string" ? json.version : undefined,
-      skills: deriveSkillIds(json?.pi?.skills),
-    };
-    metaCache.set(`npm:${packageName}`, { data: meta, timestamp: Date.now() });
-    return meta;
-  } catch {
-    metaCache.set(`npm:${packageName}`, { data: null, timestamp: Date.now() });
-    return null;
-  }
+  const result = await fetchPackageMetaResult(packageName);
+  return result.ok ? result.meta : null;
 }
 
 /**
@@ -245,4 +339,6 @@ export function clearCaches() {
   searchCache.clear();
   readmeCache.clear();
   metaCache.clear();
+  npmMetaCache.clear();
+  npmMetaInFlight.clear();
 }

@@ -38,6 +38,17 @@ export const FEATURES: FeatureNode[] = [
         viewports: ["desktop"], covers: ["dialog:PackageInstallConfirmDialog"],
       },
       {
+        // See change: addons-package-details-dialog — a Browse row opens the package details form.
+        name: "addons-package-details", kind: "dialog", route: ADDONS, testid: "package-details-dialog", ready: { testid: "addons-tabs" },
+        openVia: [
+          ...OPEN_DISCOVER,
+          { click: { css: "[data-testid^=rec-row-] [data-testid=item-row-open] >> nth=0" } },
+          { waitFor: { testid: "package-details-dialog" } },
+          { settle: 1500 },
+        ],
+        viewports: ["desktop"], covers: ["dialog:PackageDetailsDialog"],
+      },
+      {
         name: "addons-issues", kind: "view", route: ADDONS, ready: { testid: "addons-tabs" },
         setup: [{ click: { testid: "addons-tab-issues" } }, { settle: 1000 }], viewports: ["desktop"],
       },

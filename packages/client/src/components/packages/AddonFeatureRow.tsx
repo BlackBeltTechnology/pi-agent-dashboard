@@ -40,7 +40,8 @@ export interface AddonFeatureRowProps {
 	onUninstall: (source: string) => void;
 	onMove: (source: string) => void;
 	onResetToPublished: (source: string) => void;
-	onViewReadme?: (npmName: string) => void;
+	/** Opens the read-only package details form for one package part. See change: addons-package-details-dialog. */
+	onOpenDetails?: (part: AddonPackagePart) => void;
 	onOpenSettings?: (pluginId: string) => void;
 	/** Feature ids of requirements, to link from the dashboard panel. */
 	featureName: (id: string) => string;
@@ -51,13 +52,6 @@ const PILL_WARN = "inline-flex items-center rounded-full border border-[var(--se
 
 const partName = (p: AddonPackagePart) => p.packageName ?? p.source.replace(/^npm:/, "").split(/[\\/]/).filter(Boolean).pop() ?? p.source;
 
-function npmNameOf(p: AddonPackagePart): string | null {
-	if (p.sourceKind !== "npm") return null;
-	const spec = p.source.slice(4);
-	const at = spec.lastIndexOf("@");
-	return at > 0 ? spec.slice(0, at) : spec;
-}
-
 export function AddonFeatureRow(props: AddonFeatureRowProps) {
 	const { feature: f, updates, statusFor, toggling, error } = props;
 	const [expanded, setExpanded] = useState(false);
@@ -65,6 +59,7 @@ export function AddonFeatureRow(props: AddonFeatureRowProps) {
 	const [resetFor, setResetFor] = useState<AddonPackagePart | null>(null);
 	const [uninstallFor, setUninstallFor] = useState<AddonPackagePart | null>(null);
 	const menuRef = useRef<HTMLDivElement | null>(null);
+	const menuButtonRef = useRef<HTMLButtonElement | null>(null);
 	// Move / Reset queue on the server: disabled only while this part's own job is pending.
 	const partPending = (p: AddonPackagePart) => {
 		const s = statusFor(p.source);
@@ -184,6 +179,7 @@ export function AddonFeatureRow(props: AddonFeatureRowProps) {
 					</div>
 					<div ref={menuRef} className="relative flex w-8 justify-center">
 						<button
+							ref={menuButtonRef}
 							type="button"
 							onClick={() => setMenuOpen((v) => !v)}
 							aria-haspopup="menu"
@@ -209,12 +205,19 @@ export function AddonFeatureRow(props: AddonFeatureRowProps) {
 									{expanded ? i18nT("addons.menu.hideDetails", undefined, "Hide details") : i18nT("addons.menu.details", undefined, "Details")}
 								</MenuItem>
 								{pkgItems.map((p) => {
-										const npm = npmNameOf(p);
 										return (
 											<div key={p.identity}>
-												{props.onViewReadme && npm && (
-													<MenuItem onClick={() => { setMenuOpen(false); props.onViewReadme?.(npm); }}>
-														{label(i18nT("common.viewReadme", undefined, "View README"), p)}
+												{props.onOpenDetails && (
+													<MenuItem
+														testId={`addon-package-details-${f.id}`}
+														onClick={() => {
+															setMenuOpen(false);
+															// The menu item unmounts: the form returns focus to the ⋮ button.
+															menuButtonRef.current?.focus();
+															props.onOpenDetails?.(p);
+														}}
+													>
+														{label(i18nT("packages.packageDetails", undefined, "Package details"), p)}
 													</MenuItem>
 												)}
 												{f.kind !== "core" && (

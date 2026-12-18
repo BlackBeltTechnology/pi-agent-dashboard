@@ -29,7 +29,6 @@ vi.mock("../../hooks/usePackageOperations.js", () => ({
 }));
 vi.mock("../../hooks/useLaunchSource.js", () => ({ useLaunchSource: () => null }));
 vi.mock("../../lib/api/api-context.js", () => ({ getApiBase: () => "" }));
-vi.mock("../packages/PackageReadmeDialog.js", () => ({ PackageReadmeDialog: () => null }));
 
 function withFeatures(features: AddonFeature[], updates: string[] = []) {
 	mockCatalog.mockReturnValue({ features, isLoading: false, error: null, refresh: vi.fn().mockResolvedValue(undefined) });

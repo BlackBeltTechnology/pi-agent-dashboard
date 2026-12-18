@@ -124,7 +124,7 @@ Notes:
 
 | Surface | Count | Where |
 |---|---|---|
-| Core HTTP routes | 364 (199 high-danger) | [http-route-inventory](security/http-route-inventory.md); [http-gates-and-routes § G](security/http-gates-and-routes.md) |
+| Core HTTP routes | 374 (199 high-danger) | [http-route-inventory](security/http-route-inventory.md); [http-gates-and-routes § G](security/http-gates-and-routes.md) |
 | `ROUTE_TIERS` entries | 447 (`packages/shared/src/route-tiers.ts:546-548`: unlisted `/api` route → `operate`) | [http-gates-and-routes](security/http-gates-and-routes.md) |
 | Plugin-owned HTTP routes | 130 `ROUTE_TIERS` entries with no core registration; not enumerated | [http-gates-and-routes § H](security/http-gates-and-routes.md) |
 | Subagent stop `POST /api/plugins/subagents/stop` | operate authority (`hasOperateAuthority`, else 403); body `{sessionId, agentId}` ids 1–128 chars; behind `networkGuard`; emits fixed `subagents:stop` | `packages/subagents-plugin/src/server/index.ts` |

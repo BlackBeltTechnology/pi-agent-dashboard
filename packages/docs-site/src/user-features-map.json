@@ -16,6 +16,7 @@
   "Auto-reindexes as you edit, stats and settings per folder": "knowledge-base",
   "Browse, search, install, update, remove pi packages from the UI (global or per-project)": "addons-discover",
   "Curated \"recommended extensions\" list": "addons-discover",
+  "Package details form: click a Browse row → details + links to npm / repository; no in-app README": "addons-discover",
   "Extensions can add their own dashboard screens and settings panels": "plugin-settings",
   "Connect several Google accounts, choose products per account, apply several access changes with one sign-in": "google-connect-dialog",
   "Connect Google without your own OAuth client: built-in pi-dashboard.dev sign-in (once verified)": "google-connect-dialog",
