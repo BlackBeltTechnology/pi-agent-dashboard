@@ -555,7 +555,7 @@ export function ModelProxySection({ config, onChange, availableModels }: Props) 
           {null}
 
           {/* API Keys */}
-          <div>
+          <div data-testid="proxy-keys">
             <div className="flex items-center justify-between mb-2">
               <span className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wide">
                 {i18nT("settings.proxyAccessKeys", undefined, "Access keys for apps")}

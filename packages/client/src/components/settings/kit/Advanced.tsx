@@ -14,7 +14,7 @@ export function Advanced({ children, count, open: initial = false, label = "Adva
   const [open, setOpen] = useState(initial);
   const panelId = useId();
   return (
-    <section className="mb-5 rounded-lg border border-[var(--border-secondary)]" data-testid="settings-advanced">
+    <section className="mb-5 rounded-lg border border-[var(--border-secondary)]" data-testid="settings-advanced" data-block-title={label.trim()}>
       <button
         type="button"
         aria-expanded={open}

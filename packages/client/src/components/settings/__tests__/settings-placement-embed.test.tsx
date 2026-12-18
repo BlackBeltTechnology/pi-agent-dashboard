@@ -137,7 +137,8 @@ describe("placement embed (settings-plugin-page-placement-seam)", () => {
     await open("/settings/chat");
     const { fireEvent } = await import("@testing-library/react");
     fireEvent.change(screen.getByTestId("settings-search"), { target: { value: "budgets" } });
-    const hit = await screen.findByRole("option", { name: /Budgets/ });
+    // pi's own "Thinking budget" rows (System › pi) also hold "budgets"; the embedded section is the one on Default model.
+    const hit = await screen.findByTestId("search-hit-embedded-plugin-budgetx");
     expect(hit.closest('[role="group"]')?.getAttribute("aria-label")).toBe("Models › Default model & roles");
   });
 });

@@ -385,7 +385,7 @@ describe("server-heap / store-budget coupling — surfaced on both fields", () =
     // after the ceiling input and before the Memory Limits heading, the budget
     // one after the budget input.
     const follows = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-    const heapInput = screen.getByTestId("server-heap-max-old-space");
+    const heapInput = screen.getByTestId("server-heap-max-old-space-input");
     const memHeading = screen.getByText("Session memory limits");
     const budgetInput = screen.getByRole("spinbutton", { name: /Total size across sessions/ });
     expect(follows(heapInput, atHeap)).toBe(true);
