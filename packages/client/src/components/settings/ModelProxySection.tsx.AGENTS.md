@@ -9,3 +9,5 @@ Copy via `copyText`, ids via `randomUuid()` (non-secure LAN origin safe). See ch
 Model proxy page (10.4): kit `Row` master switch "Share models with other apps" (`proxy-toggle`), two address rows with Copy, Default model row = pill "Follows default model" + "Open in Models" link (`proxy-default-link`); Advanced holds Extra port (`second-port-input`) and "Use a different default" (`default-model-input`); keys renamed "Access keys for apps" / "New app key". See change: redesign-settings-ux-and-onboarding (10.4).
 
 Renders three kit Sections itself (page no longer wraps one): `Sharing` (`model-proxy-card`), `Preferred models` (`preferred-models-section`), `Model aliases` (`model-aliases-section`); editors keep `preferred-models-editor` / `model-aliases-editor`. See change: redesign-settings-ux-and-onboarding.
+
+- Access-keys block carries `data-testid="proxy-keys"` (search jump target). See change: settings-search-coverage.

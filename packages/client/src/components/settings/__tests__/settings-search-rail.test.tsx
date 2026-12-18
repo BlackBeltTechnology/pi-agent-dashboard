@@ -74,7 +74,7 @@ function Harness({ scope = "global", changedKeys, onClose, initialPage = "chat" 
         )}
         {page === "sessions" && (
           <Advanced count={1}>
-            <Row testId="session-heap" label="Memory limit per session (MB)" />
+            <Row testId="session-heap-max-old-space" label="Memory limit per session" />
           </Advanced>
         )}
       </div>
@@ -133,16 +133,16 @@ describe("19.39 AE39 result rows explain the match", () => {
   it("shows the reason, the key chip and the changed dot", () => {
     render(<Harness changedKeys={new Set(["sessionHeap.maxOldSpaceMb"])} />);
     type("oom");
-    const row = screen.getByTestId("search-hit-session-heap");
+    const row = screen.getByTestId("search-hit-session-heap-max-old-space");
     expect(row.textContent).toContain("matches “oom”");
     expect(row.querySelector("code")?.textContent).toBe("sessionHeap.maxOldSpaceMb");
     expect(within(row).getByRole("img", { name: "Changed" })).toBeTruthy();
-    expect(within(screen.getByTestId("search-hit-server-heap")).queryByRole("img", { name: "Changed" })).toBeNull();
+    expect(within(screen.getByTestId("search-hit-server-heap-max-old-space")).queryByRole("img", { name: "Changed" })).toBeNull();
   });
   it("marks the matched words", () => {
     render(<Harness />);
     type("context");
-    expect(screen.getByTestId("search-hit-card-context").querySelector("mark")?.textContent?.toLowerCase()).toBe("context");
+    expect(screen.getByTestId("search-hit-card-row-context-bar").querySelector("mark")?.textContent?.toLowerCase()).toBe("context");
   });
 });
 
@@ -170,8 +170,8 @@ describe("19.40 AE40 picking a result opens the page and pulses the field", () =
   it("a click on a field inside a collapsed Advanced block still opens that block and pulses the field", async () => {
     render(<Harness />);
     type("oom");
-    fireEvent.click(screen.getByTestId("search-hit-session-heap"));
-    await waitFor(() => expect(screen.getByTestId("session-heap").getAttribute("data-flash")).toBe("true"));
+    fireEvent.click(screen.getByTestId("search-hit-session-heap-max-old-space"));
+    await waitFor(() => expect(screen.getByTestId("session-heap-max-old-space").getAttribute("data-flash")).toBe("true"));
     expect(screen.getByRole("button", { name: /Advanced/ }).getAttribute("aria-expanded")).toBe("true");
   });
   it("the pulse is removed after about 3 s", async () => {
@@ -341,7 +341,7 @@ describe("settings panel search", () => {
     fireEvent.change(await screen.findByTestId("editor-large-file-limit-input"), { target: { value: "11" } });
     await screen.findByTestId("nav-dirty-chat");
     fireEvent.change(searchBox(), { target: { value: "heap" } });
-    fireEvent.click(screen.getByTestId("search-hit-server-heap"));
+    fireEvent.click(screen.getByTestId("search-hit-server-heap-max-old-space"));
     await screen.findByTestId("search-guard");
   };
 
@@ -378,7 +378,7 @@ describe("settings panel search", () => {
     fireEvent.change(await screen.findByTestId("editor-large-file-limit-input"), { target: { value: "11" } });
     await screen.findByTestId("nav-dirty-chat");
     fireEvent.change(searchBox(), { target: { value: "large-file" } });
-    fireEvent.click(screen.getByTestId("search-hit-large-file"));
+    fireEvent.click(screen.getByTestId("search-hit-chat-large-file"));
     expect(screen.queryByTestId("search-guard")).toBeNull();
   });
 
@@ -388,7 +388,7 @@ describe("settings panel search", () => {
     fireEvent.click(await screen.findByTestId("stub-edit-flows"));
     await screen.findByTestId("nav-dirty-plugins/flows");
     fireEvent.change(searchBox(), { target: { value: "heap" } });
-    fireEvent.click(screen.getByTestId("search-hit-server-heap"));
+    fireEvent.click(screen.getByTestId("search-hit-server-heap-max-old-space"));
     const g = await screen.findByTestId("search-guard");
     expect(g.textContent).toContain("Save your changes on Flows first?");
     expect(window.location.pathname).toBe("/settings/plugins/flows");
@@ -396,10 +396,33 @@ describe("settings panel search", () => {
     await waitFor(() => expect(window.location.pathname).toBe("/settings/server"));
   });
 
+  // See change: settings-search-coverage (test-plan #F1, #F2).
+  it("F1 an option-label hit opens Server, expands Session memory limits and pulses the replay row", async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    await openAt("/settings/appearance");
+    fireEvent.change(searchBox(), { target: { value: "recent only" } });
+    expect(within(screen.getByTestId("search-hit-server-replay-mode")).getByText(/matches “Recent only”/)).toBeTruthy();
+    fireEvent.keyDown(searchBox(), { key: "Enter" });
+    await waitFor(() => expect(screen.getByTestId("server-replay-mode").getAttribute("data-flash")).toBe("true"));
+    expect(window.location.pathname).toBe("/settings/server");
+    expect(screen.getByRole("button", { name: /Session memory limits/ }).getAttribute("aria-expanded")).toBe("true");
+    expect(searchBox().value).toBe("");
+  });
+
+  it("F2 a typo hit opens Server and pulses Sessions kept in memory", async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    await openAt("/settings/appearance");
+    fireEvent.change(searchBox(), { target: { value: "sesison memory" } });
+    fireEvent.click(screen.getByTestId("search-hit-server-max-cached"));
+    await waitFor(() => expect(screen.getByTestId("server-max-cached").getAttribute("data-flash")).toBe("true"));
+    expect(window.location.pathname).toBe("/settings/server");
+  });
+
   it("19.37 a newly loaded add-on page is searchable without rebuilding the built-in index", async () => {
     await openAt("/settings/chat");
     fireEvent.change(searchBox(), { target: { value: "flows" } });
-    expect(screen.getByTestId("settings-search-empty")).toBeTruthy();
+    // "Workflows" (Folder access) holds "flows": only the add-on PAGE hit is absent before the add-on loads.
+    expect(screen.queryByTestId("search-hit-page-plugins-flows")).toBeNull();
     cleanup();
     plugins = [pluginRow("flows", "Flows")];
     await openAt("/settings/chat");
@@ -457,7 +480,8 @@ describe("Remote access search entries", () => {
     expect(headings("bypassHosts")).toEqual(["Security & access › Remote access / On my Wi-Fi / Hosts that skip sign-in"]);
     expect(headings("trust whole networks")).toContain("Security & access › Remote access / On my Wi-Fi / Trust whole networks");
     for (const q of ["qr code", "bypassHosts", "trust whole networks", "pair", "hosts", "addresses"]) {
-      expect(headings(q).filter((h) => /› Devices|Overview \/ Advanced/.test(h))).toEqual([]);
+      // Overview › Advanced holds real host rows now; only its link-only "Trust whole networks" row must never be a result.
+      expect(headings(q).filter((h) => /› Devices|Overview \/ Advanced \/ Trust whole networks/.test(h))).toEqual([]);
     }
   });
   it("picking 'Pair a device' opens /settings/remote-access (no hash) and pulses the Devices target; picking 'Hosts that skip sign-in' expands On my Wi-Fi and pulses the field", async () => {
