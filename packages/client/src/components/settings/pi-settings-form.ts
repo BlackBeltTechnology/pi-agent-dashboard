@@ -135,6 +135,22 @@ export function defaultText(def: PiSettingDef): string {
   return def.def === "" ? "none" : def.def.trim() === "" ? `"${def.def}"` : def.def;
 }
 
+/**
+ * Option values of a bool / enum / mixed def, with display labels. `on` / `off` are the localized words
+ * (English by default: the settings search index reads the same options). See change: settings-search-coverage.
+ */
+export function choiceOptions(def: PiSettingDef, on = "On", off = "Off"): { value: string; label: string }[] {
+  const out: { value: string; label: string }[] = [];
+  if (def.kind === "bool") return [{ value: "true", label: on }, { value: "false", label: off }];
+  if (def.kind === "mixed") {
+    if (def.mixedBool) out.push({ value: "true", label: on }, { value: "false", label: off });
+    out.push(...(def.options ?? []).map((o) => ({ value: o, label: o })));
+    if (def.mixedFalseOnly) out.push({ value: "false", label: off });
+    return out;
+  }
+  return (def.options ?? []).map((o) => ({ value: o, label: o }));
+}
+
 // ── Extra rows: keys with their own editor, or JSON-only ──────────────
 
 type ExtraRowKind = "link" | "json" | "default-model";

@@ -21,7 +21,6 @@
 
 import type {
 	InstalledPackage,
-	NpmPackageResult,
 	PiPackageInfo,
 	PiResource,
 } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
@@ -54,8 +53,8 @@ interface Props {
 	containedResources?: Map<string, PiPackageInfo>;
 	/** Other-scope packages list, used to disable Move when already at destination. */
 	otherScopePackages?: readonly InstalledPackage[];
-	/** Triggered when user clicks View README on a row. */
-	onViewReadme?: (pkg: NpmPackageResult) => void;
+	/** Triggered when the user chooses Package details on a row. See change: addons-package-details-dialog. */
+	onOpenDetails?: (pkg: InstalledPackage) => void;
 	/**
 	 * Resolve the destination cwd when initiating a Move → Local from a global row.
 	 * Return undefined to cancel. Pi Resources contexts can return their fixed
@@ -75,7 +74,7 @@ export function InstalledPackagesList({
 	cwd,
 	containedResources,
 	otherScopePackages,
-	onViewReadme,
+	onOpenDetails,
 	onResolveLocalCwd,
 	onViewResource,
 	testId,
@@ -215,14 +214,7 @@ export function InstalledPackagesList({
 									canUninstall={true}
 									onUpdate={() => operations.update(pkg.source)}
 									onUninstall={() => operations.remove(pkg.source)}
-									onViewReadme={
-										pkg.source.startsWith("npm:") && onViewReadme
-											? () => {
-													const name = pkg.source.slice(4).split("@")[0];
-													onViewReadme({ name } as any);
-												}
-											: undefined
-									}
+									onOpenDetails={onOpenDetails ? () => onOpenDetails(pkg) : undefined}
 									onMove={() => handleMove(pkg)}
 									publishedVariantSource={pkg.publishedVariantSource}
 									publishedVariantVersion={pkg.publishedVariantVersion}

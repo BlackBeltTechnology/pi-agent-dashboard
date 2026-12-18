@@ -4,7 +4,11 @@
  * Popular on npm). The queue line lives in the Add-ons strip, not here; the
  * URL install is a folded `<form>` at the bottom, in the kit `Advanced` disclosure. Built from the settings kit.
  *
- * See changes: rework-addons-browse-tab (D5-D9), addons-queue-strip-and-result-banners (D8).
+ * A row's line (or its title button) opens the package details form, which this surface owns so the
+ * form follows the row live (queue / install / Remove).
+ *
+ * See changes: rework-addons-browse-tab (D5-D9), addons-queue-strip-and-result-banners (D8),
+ * addons-package-details-dialog (D4).
  */
 
 import type { EnrichedRecommendedExtension } from "@blackbelt-technology/pi-dashboard-shared/recommended-extensions.js";
@@ -21,12 +25,15 @@ import { t as i18nT, useI18n } from "../../lib/i18n/i18n.js";
 import { BROWSE_TYPES, mergeBrowse } from "../../lib/package/browse-entries.js";
 import { ADDONS_NPM_SEARCH_EVENT, isInstalledOnSurface, visibleInstalledRows } from "../../lib/package/installed-list-helpers.js";
 import { classifySource } from "../../lib/package/package-classifier.js";
+import type { DetailsInput } from "../../lib/package/package-details.js";
+import { packageQueue } from "../../lib/package/package-queue.js";
 import { Advanced, BTN, CONTROL, Section } from "../settings/kit/index.js";
 import { AddonsSearchInput } from "./AddonsSearchInput.js";
-import { PackageCard } from "./PackageCard.js";
+import { npmCardState, PackageCard } from "./PackageCard.js";
+import { type DetailsAction, PackageDetailsDialog } from "./PackageDetailsDialog.js";
 import { PackageInstallConfirmDialog } from "./PackageInstallConfirmDialog.js";
 import { PackageRow } from "./PackageRow.js";
-import { RecommendedExtensions, RecommendedRow } from "./RecommendedExtensions.js";
+import { RecommendedExtensions, RecommendedRow, recommendedAction } from "./RecommendedExtensions.js";
 
 /** Popular-on-npm rows in the no-query view. */
 const POPULAR_ROWS = 8;
@@ -36,7 +43,6 @@ const RESULT_ROWS = 30;
 interface PackageBrowserProps {
   scope: "global" | "local";
   cwd?: string;
-  onViewReadme?: (pkg: NpmPackageResult) => void;
   /**
    * A parent that owns the confirm dialog gets the source (and the npm hit, if any). For the URL form
    * it also gets `onConfirmed`: call it after the user confirms, and the field clears then (never before).
@@ -61,7 +67,6 @@ const TYPE_LABEL: Record<string, () => string> = {
 export function PackageBrowser({
   scope,
   cwd,
-  onViewReadme,
   onConfirmInstall,
   showInstalledSection = true,
 }: PackageBrowserProps) {
@@ -154,6 +159,48 @@ export function PackageBrowser({
     .filter((p) => !recSources.has(`npm:${p.name}`) && !isHidden({ source: `npm:${p.name}` }))
     .slice(0, POPULAR_ROWS);
 
+  // ── Package details form: keep the clicked row's input; re-resolve it and its action each render ──
+  const [details, setDetails] = useState<DetailsInput | null>(null);
+  const weeklyOf = (source: string) => search.packages.find((p) => `npm:${p.name}` === source)?.downloads?.weekly;
+  const openRecDetails = (entry: EnrichedRecommendedExtension) =>
+    setDetails({ kind: "recommended", entry, weekly: weeklyOf(entry.source) });
+  /** The surface's installed row for an npm source, if any (its scope drives Remove). */
+  const installedRowOf = (source: string) => surfaceRows.find((r) => isInstalledOnSurface({ source }, [r]));
+  const npmAction = (pkg: NpmPackageResult): DetailsAction => {
+    const source = `npm:${pkg.name}`;
+    const status = operations.statusFor(source);
+    const op = packageQueue.getSourceOp(source);
+    const row = installedRowOf(source);
+    const removeScope = row ? (row.scope === "user" ? "global" : "local") : undefined;
+    // A finished Remove is not install evidence; a finished Install is (until the installed list refreshes).
+    const removed = status === "success" && op?.action === "remove";
+    const installed = !removed && (status === "success" || !!row);
+    const busy = status === "queued" || status === "running";
+    const failedRemove = status === "error" && op?.action === "remove";
+    return {
+      state: npmCardState(installed, status === "idle" || removed ? undefined : status),
+      progress: status === "idle" ? undefined : operations.messageFor(source),
+      onInstall: failedRemove
+        ? () => operations.remove(source, removeScope)
+        : () => {
+            // The confirm dialog replaces the form.
+            if (onConfirmInstall) setDetails(null);
+            handleInstall(pkg);
+          },
+      // Cancel whichever job is queued for this source (install or remove).
+      onCancel: () => void operations.cancel(source),
+      onRemove: installed && !busy ? () => operations.remove(source, removeScope) : undefined,
+    };
+  };
+  let liveDetails: { input: DetailsInput; action: DetailsAction } | null = null;
+  if (details?.kind === "recommended") {
+    const entry = rec.recommended.find((r) => r.source === details.entry.source) ?? details.entry;
+    liveDetails = { input: { ...details, entry }, action: recommendedAction(entry, operations) };
+  } else if (details?.kind === "npm") {
+    const pkg = search.packages.find((p) => p.name === details.pkg.name) ?? details.pkg;
+    liveDetails = { input: { kind: "npm", pkg }, action: npmAction(pkg) };
+  }
+
   const renderNpmCard = (pkg: NpmPackageResult) => {
     const source = `npm:${pkg.name}`;
     const status = operations.statusFor(source);
@@ -165,9 +212,12 @@ export function PackageBrowser({
         operationStatus={status === "idle" ? undefined : status}
         operationMessage={status === "idle" ? undefined : operations.messageFor(source)}
         onInstall={() => handleInstall(pkg)}
-        onCancel={() => void operations.cancel(source, "install")}
-        onUninstall={() => operations.remove(source)}
-        onClick={() => onViewReadme?.(pkg)}
+        onCancel={() => void operations.cancel(source)}
+        onUninstall={() => {
+          const row = installedRowOf(source);
+          operations.remove(source, row ? (row.scope === "user" ? "global" : "local") : undefined);
+        }}
+        onOpenDetails={() => setDetails({ kind: "npm", pkg })}
       />
     );
   };
@@ -265,7 +315,14 @@ export function PackageBrowser({
           )}
           {shown.slice(0, RESULT_ROWS).map((e) =>
             e.rec ? (
-              <RecommendedRow key={e.source} entry={e.rec as EnrichedRecommendedExtension} ops={operations} weekly={e.weekly} type={e.types[0]} />
+              <RecommendedRow
+                key={e.source}
+                entry={e.rec as EnrichedRecommendedExtension}
+                ops={operations}
+                weekly={e.weekly}
+                type={e.types[0]}
+                onOpenDetails={() => setDetails({ kind: "recommended", entry: e.rec as EnrichedRecommendedExtension, weekly: e.weekly })}
+              />
             ) : (
               renderNpmCard(e.npm as NpmPackageResult)
             ),
@@ -280,6 +337,7 @@ export function PackageBrowser({
             isLoading={rec.isLoading}
             error={rec.error}
             installedRows={surfaceRows}
+            onOpenDetails={openRecDetails}
           />
           {(popular.length > 0 || search.isLoading) && (
             <Section title={t("packages.popularOnNpm", undefined, "Popular on npm")} testId="popular-section">
@@ -311,6 +369,14 @@ export function PackageBrowser({
           </button>
         </form>
       </Advanced>
+      {liveDetails && (
+        <PackageDetailsDialog
+          input={liveDetails.input}
+          action={liveDetails.action}
+          onClose={() => setDetails(null)}
+          fallbackFocus={() => searchInputRef.current}
+        />
+      )}
       {urlConfirm && (
         <PackageInstallConfirmDialog source={urlConfirm} scope={scope} lockScope={scope} onConfirm={confirmUrl} onCancel={() => setUrlConfirm(null)} />
       )}

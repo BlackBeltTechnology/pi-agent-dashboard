@@ -15,24 +15,9 @@ import type { ReactNode } from "react";
 import { useState } from "react";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { BTN, CONTROL, Row } from "./kit/index.js";
-import { defaultText, type ExtraRow } from "./pi-settings-form.js";
+import { choiceOptions, defaultText, type ExtraRow } from "./pi-settings-form.js";
 
 const FIELD = CONTROL;
-
-/** Option values of a bool / enum / mixed def, with display labels. */
-function choiceOptions(def: PiSettingDef): { value: string; label: string }[] {
-  const on = i18nT("piSettings.on", undefined, "On");
-  const off = i18nT("piSettings.off", undefined, "Off");
-  const out: { value: string; label: string }[] = [];
-  if (def.kind === "bool") return [{ value: "true", label: on }, { value: "false", label: off }];
-  if (def.kind === "mixed") {
-    if (def.mixedBool) out.push({ value: "true", label: on }, { value: "false", label: off });
-    out.push(...(def.options ?? []).map((o) => ({ value: o, label: o })));
-    if (def.mixedFalseOnly) out.push({ value: "false", label: off });
-    return out;
-  }
-  return (def.options ?? []).map((o) => ({ value: o, label: o }));
-}
 
 function RowShell({
   testKey,
@@ -196,7 +181,7 @@ export function SettingRow({ def, label, hint, value, themes, error, onChange }:
       />
     );
   } else {
-    const options = choiceOptions(def);
+    const options = choiceOptions(def, i18nT("piSettings.on", undefined, "On"), i18nT("piSettings.off", undefined, "Off"));
     const known = value === "" || options.some((o) => o.value === value);
     const all = known ? options : [...options, { value, label: value }];
     control = (

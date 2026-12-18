@@ -146,6 +146,7 @@ caller's tier. Do not edit the table by hand.
 | `getopenspec_groups` | observe | GET /api/openspec/groups |
 | `getopenspec_update_status` | observe | GET /api/openspec/update-status |
 | `getpackages_readme` | observe | GET /api/packages/readme |
+| `getpackages_meta` | observe | GET /api/packages/meta |
 | `getpackages_recommended` | observe | GET /api/packages/recommended |
 | `getpi_core_changelog` | observe | GET /api/pi-core/changelog |
 | `getpi_core_versions` | observe | GET /api/pi-core/versions |

@@ -20,7 +20,7 @@ export interface FilePreviewContextValue {
 
 /**
  * Null when no provider is mounted. Consumers rendered outside `ChatView`
- * (e.g. `PackageReadmeDialog`, `MarkdownPreviewView`) fall back to leaf-local
+ * (e.g. `MarkdownPreviewView`) fall back to leaf-local
  * preview state — see `useFileOpenRouting`. Inside `ChatView` the provider is
  * present and owns the hoisted, churn-surviving state.
  */

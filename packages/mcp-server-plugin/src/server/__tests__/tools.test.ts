@@ -102,10 +102,10 @@ describe("E21 — UI-only and transport verbs are absent", () => {
 });
 
 // See change: close-security-map-high-findings (test-plan #E58): surface-size
-// bounds after the two answer rows are removed (160 → 158; +2 queue tools → 160).
+// bounds after the two answer rows are removed (160 → 158; +2 queue tools → 160; +getpackages_meta → 161).
 describe("E58 — surface-size bounds after removing the answer tools", () => {
-  it("160 tools, inside the (100, 200) bounds; abort and list_sessions remain", () => {
-    expect(GENERATED_TOOLS.length).toBe(160);
+  it("161 tools, inside the (100, 200) bounds; abort and list_sessions remain", () => {
+    expect(GENERATED_TOOLS.length).toBe(161);
     expect(GENERATED_TOOLS.length).toBeGreaterThan(100);
     expect(GENERATED_TOOLS.length).toBeLessThan(200);
     expect(allNames).toContain("abort");

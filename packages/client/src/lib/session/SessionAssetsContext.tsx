@@ -4,7 +4,7 @@
  * to `data:` URLs without prop-drilling through every renderer.
  *
  * Default value is an empty Record so non-chat callers (e.g.
- * `PackageReadmeDialog`, `MarkdownPreviewView`) work without a Provider —
+ * `MarkdownPreviewView`) work without a Provider —
  * any `pi-asset:` reference they encounter renders as the unresolved
  * placeholder, which is the same visible state as today's broken-image
  * behavior for any unresolvable URL.

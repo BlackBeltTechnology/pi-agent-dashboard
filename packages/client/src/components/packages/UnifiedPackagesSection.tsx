@@ -21,7 +21,6 @@
 import type {
 	AddonFeature,
 	AddonPackagePart,
-	NpmPackageResult,
 	PiCorePackage,
 } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
 import { mdiAlertCircle, mdiArrowUpBold, mdiLoading, mdiRefresh } from "@mdi/js";
@@ -50,6 +49,7 @@ import { getApiBase } from "../../lib/api/api-context.js";
 import { useI18n } from "../../lib/i18n/i18n.js";
 import { ADDONS_NPM_SEARCH_EVENT, ADDONS_SET_TAB_EVENT } from "../../lib/package/installed-list-helpers.js";
 import { classifySource } from "../../lib/package/package-classifier.js";
+import { type InstalledTarget, partTarget } from "../../lib/package/package-details.js";
 import { piCoreSource } from "../../lib/package/package-queue.js";
 import { logRejection } from "../../lib/report-error.js";
 import { useShowTestFixtures } from "../../lib/state/test-fixtures-pref.js";
@@ -69,9 +69,9 @@ import {
 import { AddonsIssuesTab } from "./AddonsIssuesTab.js";
 import { AddonsUpdatesTab, type UpdatablePart, updatableParts } from "./AddonsUpdatesTab.js";
 import { AddonReloadBanner, AddonToggleConfirm, useAddonToggle } from "./AddonToggleConfirm.js";
+import { PackageDetailsDialog } from "./PackageDetailsDialog.js";
 import { PackageOperationProviders } from "./PackageOperationProviders.js";
 import { PackagePartialSuccessBanner } from "./PackagePartialSuccessBanner.js";
-import { PackageReadmeDialog } from "./PackageReadmeDialog.js";
 import { PackageRow, type PackageRowProps } from "./PackageRow.js";
 import { WhatsNewDialog } from "./WhatsNewDialog.js";
 import { WhatsNewPackageRow } from "./WhatsNewPackageRow.js";
@@ -191,7 +191,10 @@ export function UnifiedPackagesSection() {
 	const [updatesAvailable, setUpdatesAvailable] = useState<Set<string>>(new Set());
 	const [updateCheckDone, setUpdateCheckDone] = useState(false);
 	const [checkingUpdates, setCheckingUpdates] = useState(false);
-	const [readmePkg, setReadmePkg] = useState<NpmPackageResult | null>(null);
+	/** Read-only package details form (no footer). See change: addons-package-details-dialog. */
+	const [detailsTarget, setDetailsTarget] = useState<InstalledTarget | null>(null);
+	const openPartDetails = (f: AddonFeature, p: AddonPackagePart) =>
+		setDetailsTarget(partTarget(p, partDisplayName(f, p), updatesAvailable.has(p.source)));
 	const [movePickerSource, setMovePickerSource] = useState<string | null>(null);
 
 	// Installed-list filter + grouping + explainer disclosure.
@@ -358,7 +361,6 @@ export function UnifiedPackagesSection() {
 		const opStatus = operations.statusFor(p.source);
 		const moveState = operations.moveStateFor(p.source);
 		const busy = opStatus === "running" || moveState?.phase === "running";
-		const changelogPkg = npmNameFromSource(p.source);
 		return {
 			displayName: partDisplayName(f, p),
 			source: p.source,
@@ -372,7 +374,7 @@ export function UnifiedPackagesSection() {
 			canUpdate: true,
 			canUninstall: false,
 			onUpdate: () => operations.update(p.source),
-			onViewReadme: changelogPkg ? () => setReadmePkg({ name: changelogPkg } as NpmPackageResult) : undefined,
+			onOpenDetails: () => openPartDetails(f, p),
 			testId: `pkg-row-${p.source.replace(/[^a-z0-9]/gi, "-")}`,
 		};
 	};
@@ -437,7 +439,7 @@ export function UnifiedPackagesSection() {
 					onUninstall={(source) => operations.remove(source)}
 					onMove={(source) => setMovePickerSource(source)}
 					onResetToPublished={(source) => operations.resetToNpm(source, { scope: "global" })}
-					onViewReadme={(name) => setReadmePkg({ name } as NpmPackageResult)}
+					onOpenDetails={(part) => openPartDetails(f, part)}
 					onOpenSettings={(pluginId) => navigate(`/settings/plugins/${pluginId}`)}
 					featureName={featureName}
 				/>
@@ -660,20 +662,8 @@ export function UnifiedPackagesSection() {
 				</div>
 			)}
 
-			{readmePkg && (
-				<PackageReadmeDialog
-					pkg={readmePkg}
-					installed={catalog.features.some((f) => f.packages.some((p) => p.source === `npm:${readmePkg.name}`))}
-					onInstall={() => {
-						operations.install(`npm:${readmePkg.name}`);
-						setReadmePkg(null);
-					}}
-					onUninstall={() => {
-						operations.remove(`npm:${readmePkg.name}`);
-						setReadmePkg(null);
-					}}
-					onClose={() => setReadmePkg(null)}
-				/>
+			{detailsTarget && (
+				<PackageDetailsDialog input={{ kind: "installed", target: detailsTarget }} onClose={() => setDetailsTarget(null)} />
 			)}
 			{movePickerSource && (
 				<PinDirectoryDialog

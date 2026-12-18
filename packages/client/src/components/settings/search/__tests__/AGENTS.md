@@ -1,0 +1,12 @@
+
+Tests of the settings search. One row per file. See change: settings-search-coverage.
+
+| File | Purpose |
+|------|---------|
+| `drift-fixture.ts` | DOM glue for the drift guard: fixture config (gated rows on: auto shutdown, tunnel, replay > 0, model proxy) + endpoint table behind `driftFetch(fail500?)` (unlisted path → 404; prefixes in `fail500` → 500), `expandAll(root, flush, cap = EXPAND_CAP 50)` (clicks only `settings-advanced > button[aria-expanded=false]` and `button[aria-expanded=false][data-reveals]`, re-queries per click, returns "did not converge" at the cap), `collectPage` (rows = `[data-field-row]`: test id, `aria-label`, `<option>` + `role=radio` names, enclosing `data-block-title`; plus every `data-testid` on the page). See change: settings-search-coverage. |
+| `field-jump.test.ts` | `jumpToField` / `locateField`: Advanced-block and `data-reveals` opening, pulse. |
+| `index-drift-check.test.ts` | `checkIndexDrift` rules on synthetic rows (test-plan #E16–#E24, #F3). Node-listed. See change: settings-search-coverage. |
+| `index-drift-check.ts` | Pure `checkIndexDrift(pages, entries, lists)` → every `Offender {page, rule, id?, label?, detail}`; rules `no-test-id`, `no-entry`, `label` (label or `altLabels`), `option` (skipped for `DYNAMIC_OPTIONS`), `block`, `orphan` (entries of visited pages; skips `setup` / `plugin-*` / `embedded-plugin-*` / `NO_STATIC_ROW`), `stale-exception` (`RENDERED_ONLY_WHEN` id rendered), `empty-page` (unless `PAGES_WITHOUT_FIELD_ROWS`), `expand`. Types `RenderedRow`, `PageRows`, `DriftLists`. See change: settings-search-coverage. |
+| `settings-index-drift.test.tsx` | Rendered drift guard: `SettingsPanel` per `SETTINGS_PAGES` rail page (group-by props passed), `settle` until the DOM is quiet, expand, collect, `checkIndexDrift(…, SEARCH_ENTRIES, DRIFT_LISTS)` must be `[]` (#E25, locale `en`; lazy page parts pre-imported; settle = 5 quiet 50 ms `waitFor` polls, no fixed ticks); exception lists with a reason per id live here. Also #F3 (expand cap) and #X1 (500 → empty-page offender). ~35 s. See change: settings-search-coverage. |
+| `settings-search.budget.test.ts` | Budget lane: median of 20 `searchSettings` calls over the full index + 20 add-on pages < 50 ms, exact (#P1) and fuzzy (#P2). Node-listed. See change: settings-search-coverage. |
+| `settings-search.test.ts` | `searchSettings` ranking, reasons, cap, plugin entries; settings-search-coverage cases #E1–#E15 (options, block titles, camelCase key words, typo tier). Node-listed. |

@@ -7,6 +7,7 @@
  *
  * See changes: add-dashboard-model-proxy (design §1), collapse-model-proxy-onto-modelruntime (D5, D6).
  */
+import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -342,6 +343,21 @@ export function disposeModelRegistry(): void {
   disposeServerModelRuntime();
 }
 
+/**
+ * What a pi session adds to every provider call, so dashboard calls are routed and
+ * attributed like one. pi-ai derives provider headers from these: `sessionId` →
+ * `x-opencode-session` (required by OpenCode Go), session-affinity / prompt-cache keys
+ * (OpenRouter, Fireworks, Mistral, OpenAI Responses); `identity.attribution` →
+ * `x-opencode-client`, OpenRouter `HTTP-Referer`/`X-OpenRouter-Title`, NVIDIA
+ * `X-BILLING-INVOKE-ORIGIN`. Mirrors pi-agent-core's `DEFAULT_AGENT_IDENTITY` (pi-ai's
+ * `PI_ATTRIBUTION`); copied because the server never imports pi-ai.
+ */
+const PI_IDENTITY = { attribution: { name: "pi", url: "https://pi.dev", categories: ["cli-agent"] } };
+
+function sessionParity(sessionId?: string): { sessionId: string; identity: typeof PI_IDENTITY } {
+  return { sessionId: sessionId || `dashboard-${randomUUID()}`, identity: PI_IDENTITY };
+}
+
 export interface StreamSimpleOptions {
   signal?: AbortSignal;
   headers?: Record<string, string>;
@@ -378,6 +394,8 @@ export function getStreamSimpleFn(): RuntimeStreamSimpleFn | null {
       ...(maxTokens != null ? { maxTokens } : {}),
       ...(temperature != null ? { temperature } : {}),
       ...(signal ? { signal } : {}),
+      // No caller-chosen sessionId here: each call is its own conversation.
+      ...sessionParity(),
     });
   };
 }
@@ -388,6 +406,8 @@ interface TestStreamOptions {
   headers?: Record<string, string>;
   maxTokens?: number;
   timeoutMs?: number;
+  /** Per-conversation id; pi-ai derives provider routing headers from it (e.g. `x-opencode-session`). */
+  sessionId?: string;
   transport?: "sse" | "websocket" | "auto";
   fetch?: typeof fetch;
   onResponse?: (response: { status: number; headers: Record<string, string> }, model?: unknown) => void | Promise<void>;
@@ -410,7 +430,7 @@ export function getTestStreamFn(): TestStreamFn | null {
   if (!runtime) return null;
   return (model, context, options = {}) => {
     exitBarrier.assertOpen();
-    const { fetch: fetchFn, onResponse, timeoutMs, transport, signal, headers, maxTokens, apiKey } = options;
+    const { fetch: fetchFn, onResponse, timeoutMs, transport, signal, headers, maxTokens, apiKey, sessionId } = options;
     return runtime.streamSimple(model, context, {
       ...(fetchFn ? { fetch: fetchFn } : {}),
       ...(onResponse ? { onResponse } : {}),
@@ -421,6 +441,7 @@ export function getTestStreamFn(): TestStreamFn | null {
       ...(headers ? { headers } : {}),
       ...(maxTokens != null ? { maxTokens } : {}),
       ...(apiKey ? { apiKey } : {}),
+      ...sessionParity(sessionId),
     });
   };
 }

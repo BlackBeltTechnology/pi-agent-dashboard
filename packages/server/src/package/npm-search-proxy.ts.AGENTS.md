@@ -10,3 +10,5 @@ Cached proxy for npm registry search (`keywords:pi-package`) + README/meta fetch
 ## dashboard-plugin type
 
 `searchPackages({type:"dashboard-plugin"})` searches `keywords:pi-dashboard-plugin` (other types keep `keywords:pi-package`); `TYPE_KEYWORDS["dashboard-plugin"] = ["pi-dashboard-plugin"]`; cache key stays type+query, 5 min TTL. Client `PackageBrowser` type pill `dashboard-plugin`. See change: decouple-plugins-from-core (5.12).
+
+- `fetchPackageMetaResult(name)` → `{ok:true, meta} | {ok:false, status: 404|502, reason}`; own `npmMetaCache` (successes + failures for 5-min TTL, ≤ `NPM_META_CACHE_MAX` 500 oldest-first eviction, in-flight shared per name, 10 s timeout); internal `parsePackageMeta` reads license / repository (string|object) / homepage / bugs (string|`.url`) / `pi.*` parts + `dashboard-ui` for keyword `pi-dashboard-plugin`. `fetchPackageMeta` = non-logging `meta | null` wrapper over it; `metaCache` keeps `gh:` keys only; `clearCaches()` clears both; `npmMetaCacheSize()` for tests. `PackageMeta` = shared `PackageMetaResponse`. See change: addons-package-details-dialog.

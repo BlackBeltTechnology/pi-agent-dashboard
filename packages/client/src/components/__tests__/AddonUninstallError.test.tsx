@@ -15,7 +15,6 @@ vi.mock("../../hooks/usePiCoreVersions.js", () => ({
 }));
 vi.mock("../../hooks/useLaunchSource.js", () => ({ useLaunchSource: () => null }));
 vi.mock("../../lib/api/api-context.js", () => ({ getApiBase: () => "" }));
-vi.mock("../packages/PackageReadmeDialog.js", () => ({ PackageReadmeDialog: () => null }));
 
 afterEach(() => {
 	cleanup();

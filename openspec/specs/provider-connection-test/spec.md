@@ -635,3 +635,16 @@ The server SHALL keep each row's latest result in memory, keyed by source and ro
 #### Scenario: Test is logged without secrets
 - **WHEN** a test finishes
 - **THEN** the server SHALL log one line with the row, model, outcome and latency, without the key or the reply
+
+### Requirement: Completion test calls are sent like a pi session's
+Each completion test call SHALL carry a fresh per-attempt session id (`provider-test-<uuid>`) and pi's client identity (attribution `pi`, `https://pi.dev`, `cli-agent`), so the model runtime adds the same session-derived and attribution headers a pi session's call gets.
+
+#### Scenario: OpenCode Go row
+- **GIVEN** a Connected `opencode-go` API-key row whose key works in pi sessions
+- **WHEN** the row is tested
+- **THEN** the request SHALL carry an `x-opencode-session` header
+- **AND** the test SHALL NOT fail with `MissingSessionID`
+
+#### Scenario: A session id is never reused
+- **WHEN** a row is tested twice
+- **THEN** each call SHALL carry a different session id

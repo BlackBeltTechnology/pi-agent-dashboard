@@ -52,11 +52,29 @@ Restart: lives in System › Server. Keeps `settings-restart-button`, `settings-
 
 - Rail search box = combobox. Path: `packages/client/src/components/settings/search/`.
 - One index merged at runtime:
-  - static: page titles, row labels, HelpTip text, keywords, config keys, Get started steps (`settings-search.ts`).
+  - static: page titles, row labels, HelpTip text, keywords, config keys, Get started steps, choice options, alt labels, block titles (`settings-search.ts`).
   - runtime: add-on pages from `/api/plugins`.
 - Results replace rail page list, grouped by page. Open page stays.
 - Enter / click navigates and pulses field.
 - `/` and ⌘K focus. Esc: clears text if any, else closes Settings.
+- Index hand-written: `SEARCH_ENTRIES` in `packages/client/src/components/settings/search/settings-index-data.ts`. Entry `id` = rendered row `data-testid`.
+- Entry extra fields: `options` (choice labels), `altLabels` (label under another config), `block` (collapsible block title; row also matches `advanced`).
+- System › pi rows from `piSettingsEntries()` (`PI_SETTINGS_SCHEMA` + `EXTRA_ROWS` + `choiceOptions`). Ids `pi-settings-row-<key>`.
+- Drift guard: `search/__tests__/settings-index-drift.test.tsx`. Renders `SettingsPanel` per rail page (`drift-fixture.ts`).
+- Drift test expands blocks. Selectors only: `settings-advanced > button[aria-expanded=false]`, `button[aria-expanded=false][data-reveals]`. Cap 50 clicks.
+- Drift test collects field rows → `checkIndexDrift` (`index-drift-check.ts`). Fails listing every offender.
+- Test markers: `Row` emits `data-field-row` (not when `linkOnly`; not `ItemRow`). `Advanced` emits `data-block-title`.
+- Non-`Row` field rows (`HeapMbField`, retry `Field`) carry `data-field-row` + `data-testid` + `aria-label`.
+- Drift rules: row w/o test id; row w/o entry; label/option/block mismatch; orphan entry; `RENDERED_ONLY_WHEN` id that renders (stale); rail page w/o field row.
+- Exception lists in drift test, reason per id: `RENDERED_ONLY_WHEN`, `NO_STATIC_ROW`, `DYNAMIC_OPTIONS`, `PAGES_WITHOUT_FIELD_ROWS`.
+- Not covered: Folder settings scope, add-on manifest entries, help-text accuracy, translated labels (index English only).
+- Fuzzy: query word ≥ 5 letters (`FUZZY_MIN`) with no exact hit → one-edit match (`withinOneEdit`: insert/delete/substitute/adjacent swap).
+- Fuzzy compares vs entry word or its prefix, length len-1..len+1.
+- Fuzzy eligible: label + alt labels (score 4). Section, block, key words, keywords, options (score 2). Never help text, page title, group.
+- Key words split camelCase: `memoryLimits.replayWindowMode` → memory, limits, replay, window, mode.
+- Fuzzy reason `similar to “<entry word>”`. Option-label hit reason `matches “<option>”`.
+- Fuzzy hits = tier 1, after all exact hits. Sort: tier → score → index order. Cap 12 after sort.
+- See change: settings-search-coverage (D1, D7).
 
 ### Trust presets
 
@@ -152,3 +170,15 @@ flowchart LR
 ## Model names
 
 `RegistryModel` and `CatalogueModelRow` carry `name`. `ModelSelector` shows name; tooltip = `provider/id`. Works before any session starts.
+
+## Package details (Browse rows)
+
+See change: addons-package-details-dialog
+
+- D1 no in-app README. Link out instead. Relative README assets 404 against dashboard origin and npm CDNs. Rewriting rejected (unreliable).
+- Browse row click (or Enter on title button) → `PackageDetailsDialog` (`packages/client/src/components/packages/PackageDetailsDialog.tsx`).
+- Data: `GET /api/packages/meta?pkg=<name>` (observe, network-egress). Proxies registry.npmjs.org `/<name>/latest`. 200/404/502.
+- Links: npm, repository (monorepo dir), homepage, issues. http/https only via `SafeLink`, `target=_blank`, `rel="noopener noreferrer"`.
+- Installed tab ⋮ → "Package details" (was "View README"), read-only.
+- `PackageReadmeDialog` deleted. `GET /api/packages/readme` kept, no client caller.
+- D2 `ItemRow` optional `onOpen` (`packages/client/src/components/settings/kit/ItemRow.tsx`). Title = real `<button>` with `after:absolute after:inset-0` overlay over `relative` row. Help/action/toggle/menu slots unpositioned-z so stay clickable; z-40 popovers paint above later rows. One extra tab stop. No nested interactive elements. Without `onOpen`: output unchanged.

@@ -1,5 +1,6 @@
 /**
- * One npm search result as a Browse row (settings-kit `ItemRow`): name (opens the README), type and
+ * One npm search result as a Browse row (settings-kit `ItemRow`): the row line opens the package
+ * details form (see change: addons-package-details-dialog), type and
  * cross-scope marks, one meta line (description · weekly downloads, or the failure text), and ONE
  * install control (`InstallAction`). Update / check-update / uninstall live in the ⋮ menu.
  * See change: rework-addons-browse-tab (D6, D7).
@@ -22,8 +23,21 @@ interface PackageCardProps {
   onInstall: () => void;
   onCancel?: () => void;
   onUninstall: () => void;
-  /** Opens the README (also the "Manage" action of an installed row). */
-  onClick: () => void;
+  /** Opens the package details form: a click on the row line, Enter on the title, or "Manage". */
+  onOpenDetails: () => void;
+}
+
+/** The npm row's install-control state (shared with the details form opened from it). */
+export function npmCardState(installed: boolean, operationStatus?: PackageOperationStatus): InstallActionState {
+  return operationStatus === "queued"
+    ? "queued"
+    : operationStatus === "running"
+      ? "running"
+      : operationStatus === "error"
+        ? "error"
+        : installed || operationStatus === "success"
+          ? "done"
+          : "idle";
 }
 
 export function PackageCard({
@@ -34,18 +48,9 @@ export function PackageCard({
   onInstall,
   onCancel,
   onUninstall,
-  onClick,
+  onOpenDetails,
 }: PackageCardProps) {
-  const state: InstallActionState =
-    operationStatus === "queued"
-      ? "queued"
-      : operationStatus === "running"
-        ? "running"
-        : operationStatus === "error"
-          ? "error"
-          : installed || operationStatus === "success"
-            ? "done"
-            : "idle";
+  const state = npmCardState(installed, operationStatus);
   const busy = state === "queued" || state === "running";
   const types = pkg.types.filter((t) => t !== "extension");
 
@@ -58,11 +63,8 @@ export function PackageCard({
     <div data-testid="package-card" data-name={pkg.name}>
       <ItemRow
         icon={mdiPackageVariantClosed}
-        title={
-          <button type="button" onClick={onClick} className="focus-ring text-left text-[13px] font-semibold text-[var(--text-primary)] hover:underline">
-            {pkg.name}
-          </button>
-        }
+        title={pkg.name}
+        onOpen={onOpenDetails}
         status={
           <>
             {types.map((t) => (
@@ -87,7 +89,7 @@ export function PackageCard({
             progress={operationMessage}
             onInstall={onInstall}
             onCancel={onCancel}
-            onManage={onClick}
+            onManage={onOpenDetails}
           />
         }
         menu={menu}

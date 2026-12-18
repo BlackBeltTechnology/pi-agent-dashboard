@@ -74,6 +74,7 @@ Rendered end-user guide: https://pi-dashboard.dev/docs/ (source `packages/docs-s
 ## Extensions & plugins
 
 - Browse, search, install, update, remove pi packages from the UI (global or per-project)
+- Package details form: click a Browse row → details + links to npm / repository; no in-app README
 - Curated "recommended extensions" list
 - Extensions can add their own dashboard screens and settings panels
 - Connect several Google accounts, choose products per account, apply several access changes with one sign-in

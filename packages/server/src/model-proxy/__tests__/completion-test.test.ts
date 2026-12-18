@@ -425,6 +425,14 @@ describe("egress allowlist (D1)", () => {
     expect(context.messages).toHaveLength(1);
     expect(context.messages[0].role).toBe("user");
   });
+
+  it("passes a sessionId (OpenCode Go requires x-opencode-session, derived from it by pi-ai)", async () => {
+    state.auth = { openai: { type: "api_key", key: "sk-openai" } };
+    state.rows = [keyRow("openai")];
+    await run("auth", "openai");
+    const [, , options] = streamFn.mock.calls[0];
+    expect(options.sessionId).toMatch(/^provider-test-.+/);
+  });
 });
 
 // ── Outcome ───────────────────────────────────────────────────────────────────

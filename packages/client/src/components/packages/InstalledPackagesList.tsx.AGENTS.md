@@ -10,3 +10,5 @@ Rows pass `publishedVariantSource/Version` + `onResetToNpm` (\u2192 `operations.
 ## addons-hub-declutter
 
 Skips `dashboardManaged` rows (`visibleInstalledRows`). See change: addons-hub-declutter.
+
+- `onViewReadme` → `onOpenDetails(pkg: InstalledPackage)` for every row (npm-only gate and `{name} as any` cast dropped). Still no production importer. See change: addons-package-details-dialog.

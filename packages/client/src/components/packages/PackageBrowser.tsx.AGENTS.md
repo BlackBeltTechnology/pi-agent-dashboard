@@ -11,3 +11,5 @@ Search input uses ui-contract `input` row tokens: `border-[var(--border-secondar
 Queue summary line + drain notice REMOVED (queue line lives in `AddonsQueueStrip`). Pin paints `bg-[var(--settings-surface,var(--bg-primary))]`; search field is the shared `AddonsSearchInput`. See change: addons-queue-strip-and-result-banners.
 
 - Browse hides entries installed on the surface (`surfaceRows` + `isInstalledOnSurface`); global surface skips the local installed fetch; queued/running/success rows stay; update/scope-label orphans removed. See change: addons-browse-hide-installed.
+
+- `onViewReadme` removed. Owns the package details form: stores the clicked row's `DetailsInput`, re-resolves the live entry / npm hit and its `DetailsAction` (`recommendedAction` / `npmCardState`) each render, so the form follows queue → Installed and shows Remove while the row does; npm Install closes the form before `onConfirmInstall`; `fallbackFocus` = search input. See change: addons-package-details-dialog.

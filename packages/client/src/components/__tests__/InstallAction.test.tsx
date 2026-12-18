@@ -61,7 +61,7 @@ function Row({ source }: { source: string }) {
 			onInstall={() => ops.install(source)}
 			onCancel={() => void ops.cancel(source, "install")}
 			onUninstall={vi.fn()}
-			onClick={vi.fn()}
+			onOpenDetails={vi.fn()}
 		/>
 	);
 }

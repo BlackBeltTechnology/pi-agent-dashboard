@@ -200,8 +200,8 @@ function NumField({
   onChange: (v: string) => void; disabled?: boolean; unit?: string; keyName?: string; def?: string; placeholder?: string;
 }) {
   return (
-    <Row indent label={label} help={hint} keyName={keyName} def={def} disabled={disabled}>
-      <NumberInput label={label} testId={testId} value={value} unit={unit} onChange={onChange} disabled={disabled} placeholder={placeholder} />
+    <Row indent label={label} help={hint} keyName={keyName} def={def} disabled={disabled} testId={testId}>
+      <NumberInput label={label} testId={`${testId}-input`} value={value} unit={unit} onChange={onChange} disabled={disabled} placeholder={placeholder} />
     </Row>
   );
 }
@@ -236,17 +236,17 @@ function RetrySummary({ maxRetries, baseDelayMs, maxAgentDelayMs, schedule }: { 
   );
 }
 
-/** One of the three agent-level fields: label above a number box, unit inside. */
+/** One of the three agent-level fields: label above a number box, unit inside. A field row (`testId`); input `${testId}-input`. */
 function Field({ label, hint, testId, value, unit, onChange, disabled }: {
   label: string; hint?: string; testId: string; value: string; unit?: string; onChange: (v: string) => void; disabled?: boolean;
 }) {
   return (
-    <div className={`flex flex-col gap-1 ${disabled ? "opacity-50" : ""}`}>
+    <div data-field-row="" data-testid={testId} role="group" aria-label={label} className={`flex flex-col gap-1 ${disabled ? "opacity-50" : ""}`}>
       <span className="flex items-center gap-1 text-[12px] font-semibold text-[var(--text-secondary)]">
         {label}
         {hint && <HelpTip label={label}>{hint}</HelpTip>}
       </span>
-      <NumberInput label={label} testId={testId} value={value} unit={unit} onChange={onChange} disabled={disabled} />
+      <NumberInput label={label} testId={`${testId}-input`} value={value} unit={unit} onChange={onChange} disabled={disabled} />
     </div>
   );
 }
@@ -361,14 +361,14 @@ export function RetrySettingsSection({ load = getPiRetryPolicy, save = putPiRetr
         <div data-testid="retry-fields" className="flex flex-wrap gap-x-4 gap-y-2 px-2">
           <Field label={i18nT("retry.maxAttempts", undefined, "Tries")}
             hint={i18nT("retry.maxAttemptsHint", undefined, "How many times to try again before the turn fails.")}
-            testId="retry-maxretries-input" value={form.maxRetries} onChange={(v) => patch({ maxRetries: v })} disabled={!form.enabled} />
+            testId="retry-maxretries" value={form.maxRetries} onChange={(v) => patch({ maxRetries: v })} disabled={!form.enabled} />
           <Field label={i18nT("retry.baseDelay", undefined, "First wait")}
             hint={i18nT("retry.baseDelayHint", undefined, "The wait doubles after each try, up to the longest wait.")}
-            testId="retry-basedelay-input" value={form.baseDelay.text} unit={form.baseDelay.unit}
+            testId="retry-basedelay" value={form.baseDelay.text} unit={form.baseDelay.unit}
             onChange={(v) => patch({ baseDelay: edited(form.baseDelay, v) })} disabled={!form.enabled} />
           <Field label={i18nT("retry.maxAgentDelay", undefined, "Longest wait")}
             hint={i18nT("retry.maxAgentDelayHint", undefined, "Caps every wait.")}
-            testId="retry-maxdelay-input" value={form.maxAgentDelay.text} unit={form.maxAgentDelay.unit}
+            testId="retry-maxdelay" value={form.maxAgentDelay.text} unit={form.maxAgentDelay.unit}
             onChange={(v) => patch({ maxAgentDelay: edited(form.maxAgentDelay, v) })} disabled={!form.enabled} />
         </div>
         <RetrySummary maxRetries={mr} baseDelayMs={bd} maxAgentDelayMs={cap} schedule={schedule} />
@@ -377,6 +377,7 @@ export function RetrySettingsSection({ load = getPiRetryPolicy, save = putPiRetr
             type="button"
             className="focus-ring text-[12px] font-semibold text-[var(--accent-primary)] hover:underline disabled:opacity-40"
             aria-expanded={showProvider}
+            data-reveals="retry-provider-timeout retry-provider-maxretries retry-provider-maxdelay"
             disabled={!form.enabled}
             onClick={() => setShowProvider(!showProvider)}
           >
@@ -390,7 +391,7 @@ export function RetrySettingsSection({ load = getPiRetryPolicy, save = putPiRetr
               hint={i18nT("retry.provTimeoutHint", undefined, "Empty = the SDK's own default.")}
               keyName="retry.provider.timeoutMs"
               unit="ms"
-              testId="retry-provider-timeout-input"
+              testId="retry-provider-timeout"
               value={form.provTimeoutMs}
               onChange={(v) => patch({ provTimeoutMs: v })}
               disabled={!form.enabled}
@@ -399,7 +400,7 @@ export function RetrySettingsSection({ load = getPiRetryPolicy, save = putPiRetr
             <NumField
               label={i18nT("retry.provMaxRetries", undefined, "Provider-side retries")}
               keyName="retry.provider.maxRetries" def="0"
-              testId="retry-provider-maxretries-input"
+              testId="retry-provider-maxretries"
               value={form.provMaxRetries}
               onChange={(v) => patch({ provMaxRetries: v })}
               disabled={!form.enabled}
@@ -408,7 +409,7 @@ export function RetrySettingsSection({ load = getPiRetryPolicy, save = putPiRetr
               label={i18nT("retry.provMaxDelay", undefined, "Longest server-requested wait")}
               hint={i18nT("retry.provMaxDelayHint", undefined, "0 removes the limit.")}
               keyName="retry.provider.maxRetryDelayMs" def="1 min"
-              testId="retry-provider-maxdelay-input"
+              testId="retry-provider-maxdelay"
               unit={form.provMaxRetryDelay.unit}
               value={form.provMaxRetryDelay.text}
               onChange={(v) => patch({ provMaxRetryDelay: edited(form.provMaxRetryDelay, v) })}

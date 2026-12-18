@@ -33,7 +33,7 @@ The client SHALL expose a React context (`SessionAssetsContext`) carrying the cu
 - **THEN** any descendant `MarkdownContent` SHALL be able to resolve `pi-asset:abc`
 
 #### Scenario: MarkdownContent without provider has empty map
-- **WHEN** `MarkdownContent` is rendered outside any `SessionAssetsContext.Provider` (e.g. inside `PackageReadmeDialog`)
+- **WHEN** `MarkdownContent` is rendered outside any `SessionAssetsContext.Provider` (e.g. in a markdown file preview opened outside a session)
 - **THEN** the context value SHALL be an empty map and any `pi-asset:` reference SHALL render as the unresolved placeholder
 
 ### Requirement: MarkdownContent img override resolves pi-asset URIs
