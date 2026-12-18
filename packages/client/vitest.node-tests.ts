@@ -51,6 +51,8 @@ export const NODE_ENV_TESTS = [
   "src/components/settings/__tests__/pi-settings-json.test.ts",
   "src/components/settings/__tests__/trust-presets.test.ts",
   "src/components/settings/pages/__tests__/folder-registry.test.ts",
+  "src/components/settings/search/__tests__/index-drift-check.test.ts",
+  "src/components/settings/search/__tests__/settings-search.budget.test.ts",
   "src/components/settings/search/__tests__/settings-search.test.ts",
   "src/components/setup/__tests__/setup-model.test.ts",
   "src/components/tool-renderers/__tests__/parse-ctx-result.test.ts",

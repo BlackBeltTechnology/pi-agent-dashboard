@@ -81,7 +81,7 @@ Files in this directory. One row per file. Topic docs + repo-root config (root c
 | `vendored-relay-refresh.md` | Operator page for the vendored Playwright relay: per-file provenance kinds, the non-reorderable fetch →… → see `vendored-relay-refresh.md.AGENTS.md` |
 | `vitest.budget-exclude.ts` | (root) Budget switch leaf module: exports `BUDGET_TEST_EXCLUDE` (`[]` when `RUN_BUDGET_TESTS=1`); re-exported by `vitest.workers.ts` → see `vitest.budget-exclude.ts.AGENTS.md` |
 | `vitest.workers.ts` | (root) Single source of truth for the vitest parallel worker target: exports `PARALLEL_MAX_WORKERS`, `resolveParallelMaxWorkers`, `BUDGET_TEST_EXCLUDE` → see `vitest.workers.ts.AGENTS.md` |
-| `settings-ux.md` | Settings shell + setup. Session cards drafts, folder switches, setup memory. See change: settings-fixes-r2 |
+| `settings-ux.md` | Settings shell + setup. Session cards drafts, folder switches, setup memory. Settings search index + drift guard + fuzzy. See change: settings-fixes-r2. See change: settings-search-coverage. |
 | `provider-settings.md` | Providers env pane: detect, key-file, env PUT, masking, piReady. Package sign-in, native providers, author guide. See change: add-provider-env-config, settings-fixes-r2 |
 | `publishing-plugins.md` | Publish plugin package to npm. Lockstep versioning, OIDC Trusted Publisher, erasable plugin TS. `useDockSurface()` section (hostApi `^3.1.0`). → see `publishing-plugins.md.AGENTS.md` |
 | `release-process.md` | Cut release how-to. Promote CHANGELOG `[Unreleased]` → versioned, bump + tag; CI publishes npm + Electron +… → see `release-process.md.AGENTS.md` |

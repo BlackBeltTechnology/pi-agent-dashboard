@@ -88,8 +88,9 @@ export function HeapMbField({
     onValidityChange?.(belowFloor);
     return () => onValidityChange?.(false);
   }, [belowFloor, onValidityChange]);
+  // The wrapper is the field row (search jump target, index id = `testId`); the input is `${testId}-input`.
   return (
-    <div>
+    <div data-field-row="" data-testid={testId} role="group" aria-label={label}>
       <FieldShell
         label={label}
         unit="MB"
@@ -107,7 +108,7 @@ export function HeapMbField({
         control={({ id, describedBy, invalid }) => (
           <input
             id={id}
-            data-testid={testId}
+            data-testid={testId ? `${testId}-input` : undefined}
             aria-describedby={describedBy}
             aria-invalid={invalid || undefined}
             type="number"

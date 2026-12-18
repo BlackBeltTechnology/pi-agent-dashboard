@@ -69,8 +69,8 @@ async function renderPanel(page: "Sessions" | "Server") {
   await waitFor(() => screen.getByTestId(page === "Sessions" ? "session-heap-max-old-space" : "server-heap-max-old-space"));
 }
 
-const sessionInput = () => screen.getByTestId("session-heap-max-old-space") as HTMLInputElement;
-const serverInput = () => screen.getByTestId("server-heap-max-old-space") as HTMLInputElement;
+const sessionInput = () => screen.getByTestId("session-heap-max-old-space-input") as HTMLInputElement;
+const serverInput = () => screen.getByTestId("server-heap-max-old-space-input") as HTMLInputElement;
 
 beforeEach(() => {
   vi.restoreAllMocks();
