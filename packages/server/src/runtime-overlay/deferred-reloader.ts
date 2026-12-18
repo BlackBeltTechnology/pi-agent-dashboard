@@ -117,7 +117,7 @@ export function createReloadQueue<C>(opts: ReloadQueueOptions<C>): ReloadQueue<C
     }
     if (opts.busyReasons(sid, e.ctx).length > 0) return arm(sid, e);
     e.state = "firing";
-    Promise.resolve()
+    void Promise.resolve()
       .then(() => opts.fire(sid, e.kind, e.ctx))
       .catch((err: unknown): ReloadFireResult => {
         console.warn(`[reload-queue] fire failed session=${sid}: ${String(err)}`);
