@@ -2624,7 +2624,7 @@ flowchart TD
 2. `scripts/reload-all.sh` → same browser path.
 3. pi retry-policy settings save → `server.ts` `reloadConnectedSessions`.
 4. Package install/remove → `packageManagerWrapper.setReloadSessions`.
-5. pi-core update complete → `piCoreUpdater.onAllComplete` → `respawnForRuntimeSwap` (NOT `dispatchReload`).
+5. pi-core update complete → `piCoreUpdater.onAllComplete` → `dispatchReload(sid, {kind:"swap"})`.
 6. `POST /api/resources/reload` → `routes/resource-activation-routes.ts`.
 7. Radius MCP configure write (`POST /api/provider-auth/radius/mcp`) → `countReloads(reloadFanOutTargets(), dispatchReload)` in `server.ts`. See change: add-radius-provider-login (D5, D6).
 
@@ -2632,11 +2632,11 @@ flowchart TD
 
 **Why no in-process path.** Earlier revision wrote `/__dashboard_reload` to the session's RPC keeper, on the claim that pi RPC mode runs the line through `session.prompt()` WITH command handling. Measured in the docker harness with `keeperLog.capturePiOutput = true` on pi < 0.84.2: it does not — pi's RPC `{type:"prompt"}` performed NO slash-command dispatch. Dispatched `/__dashboard_reload` arrived at the model as an ordinary user prompt and produced a full agent turn (`agent_start` → user message → assistant reply → `agent_end`). Control: pi built-in `/help` written to the same socket behaved identically — so not the `__` prefix, not our registration. (Pi >= 0.84.2 RPC `prompt()` defaults `expandPromptTemplates` ON; the original measurement predates that. Decision unaffected — `/__dashboard_reload` is STILL never written to the keeper.) Consequence: kill-and-respawn is the ONLY mechanism that reloads a headless session. Scope: SERVER/keeper path only — server never writes `/__dashboard_reload` to the keeper. Terminal-hosted sessions DO reload in-process, on the BRIDGE side (`terminal-reload.ts` self-dispatch via `sendUserMessage`; see Bridge side below). See change: fix-terminal-session-dashboard-reload. The extension-slash `dispatch_extension_command` route used the same keeper `writeRpc` + `{type:"prompt"}` mechanism; it was retired by change `retire-slash-dispatch-via-expand-prompt-templates` (bridge dispatches in-process via `sendUserMessage({expandPromptTemplates: true})`).
 
-**Ladder step 1 — busy check (superseded).** Replaced by `busyReasons` + per-session queue; see [Reload busy model and deferred queue](#reload-busy-model-and-deferred-queue). `isReloadBusy` runs FIRST.
+**Ladder step 1 — busy check (superseded).** Replaced by `busyReasons` + per-session queue; see [Reload busy model and deferred queue](#reload-busy-model-and-deferred-queue). `busyReasons` runs FIRST; busy → queued, never refused. See change: fix-reload-during-run.
 
 **Prior rule (historical).** Refuse if `session.compacting === true`. Refuse if `status === "streaming"` AND `piGateway.isSessionConnected(sessionId)`. Stale `streaming` on a bridge-dead session does NOT refuse — pinned there forever, and exactly what respawn rescues.
 
-**Ladder step 2 — kill-and-respawn.** `headlessPidRegistry.getPid(sessionId)` defined → `handleHeadlessReload` (SIGTERM + `spawnPiSession` `mode:"continue"`), streaming guard suppressed. Registered PID wins over a live bridge: dashboard-spawned session reloads via respawn; in-process bridge reload (`terminal-reload.ts`) applies to terminal-hosted sessions only. See change: fix-terminal-session-dashboard-reload.
+**Ladder step 2 — kill-and-respawn.** `headlessPidRegistry.getPid(sessionId)` defined → `handleHeadlessReload` (SIGTERM + `spawnPiSession` `mode:"continue"`), last-moment busy check returns `busy` → re-queued, no kill. See change: fix-reload-during-run. Registered PID wins over a live bridge: dashboard-spawned session reloads via respawn; in-process bridge reload (`terminal-reload.ts`) applies to terminal-hosted sessions only. See change: fix-terminal-session-dashboard-reload.
 
 **Ladder step 3 — bridge forward.** No PID, `isSessionConnected` true → `piGateway.sendToSession(sid, {type:"send_prompt", text:"/reload"})`. Gated on the RETURN VALUE, not the probe: the socket can close between the two.
 
@@ -2660,7 +2660,7 @@ flowchart TD
 
 **Fan-out target set** — `reloadTargetSessionIds(connectedIds, registry)` = `piGateway.getConnectedSessionIds()` UNION `headlessPidRegistry.listSessions()`. The old connected-only fan-out could never reach a headless session whose bridge WS had died.
 
-**pi-core update is a BINARY swap** — `ctx.reload()` cannot replace pi-core, so `respawnForRuntimeSwap` respawns unconditionally (including connected + streaming), and reports `error` for a session with no `sessionFile` or no registered PID. See change: fix-out-of-band-reload.
+**pi-core update is a BINARY swap** — `ctx.reload()` cannot replace pi-core, so `dispatchReload(sid, {kind:"swap"})` routes per session. Idle headless → respawn now. Busy → `swap` queue entry: one `deferred` notice, respawn on new runtime once idle, 10 min cap; pending reload merges into swap. Respawned + deferred ids enter package fan-out skip set. No `sessionFile` or no registered PID → `error`. See change: fix-reload-during-run.
 
 ### Reload busy model and deferred queue
 

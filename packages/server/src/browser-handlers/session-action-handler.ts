@@ -281,7 +281,7 @@ export async function handleHeadlessReload(
   // See change: fix-reload-during-run (D5).
   const busy = reloadBusyReasons(msg.sessionId, buildDispatchReloadContext(ctx));
   if (busy.length > 0) {
-    console.log(`[reload] respawn of session ${msg.sessionId} met a busy session (${busy.join(",")}) → re-queued`);
+    console.log(`[reload] restart of session ${msg.sessionId} met a busy session (${busy.join(",")}) → re-queued`);
     return "busy";
   }
 

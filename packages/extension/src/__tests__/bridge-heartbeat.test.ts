@@ -4,6 +4,7 @@
  * the real enriched forwarders + `registerSessionShutdown` over a fake EventBus.
  *
  * test-plan #E24 #E25 #E26.
+ * @structural-pin bridge.ts opens sockets and timers at load and no test instantiates it; the one-builder wiring of both heartbeat send sites and the abort/session_start settling reset are pinned in its text
  * See change: fix-reload-during-run (D2/D3).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
