@@ -3836,7 +3836,10 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
   packageProviderLoader.setBroadcast((msg) => browserGateway.broadcastToAll(msg));
   // Package model lists the server stored reach sessions on their next
   // credentials_updated. See change: refresh-session-models-on-provider-change.
-  const notifyPackageModels = () => piGateway.broadcast({ type: "credentials_updated" });
+  const notifyPackageModels = () => {
+    piGateway.broadcast({ type: "credentials_updated" });
+    refreshModelRegistry().catch(() => {}); // /api/models reflects a background change too
+  };
   packageProviderLoader.setNotifyBridges(notifyPackageModels);
   configurePackageModelRefresh({ notifyBridges: notifyPackageModels });
   setSharedModelsIds(() => packageProviderIds.loaderOwned());

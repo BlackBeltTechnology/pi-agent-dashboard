@@ -122,7 +122,12 @@ export class PackageSharedModelsStore {
   ): Promise<T> {
     if (!existsSync(this.path)) {
       mkdirSync(dirname(this.path), { recursive: true });
-      writeFileSync(this.path, "{}", FILE_MODE);
+      // Exclusive create: never truncate a file another process created after the check.
+      try {
+        writeFileSync(this.path, "{}", { ...FILE_MODE, flag: "wx" });
+      } catch (err) {
+        if ((err as { code?: string }).code !== "EEXIST") throw err;
+      }
     }
     const release = await acquireLock(this.path, options?.signal);
     try {

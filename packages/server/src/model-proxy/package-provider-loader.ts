@@ -604,7 +604,13 @@ export class PackageProviderLoader implements PackageProviderSource {
 
   /** A reloaded group re-registers its static list; earlier refresh results no longer apply. */
   private clearRefreshState(prev: GroupState | undefined, next: GroupState): void {
-    for (const name of [...(prev?.registrations.keys() ?? []), ...next.registrations.keys()]) {
+    // Natives too: Refresh records their snapshots (D2). See change: refresh-session-models-on-provider-change.
+    for (const name of [
+      ...(prev?.registrations.keys() ?? []),
+      ...(prev?.natives.keys() ?? []),
+      ...next.registrations.keys(),
+      ...next.natives.keys(),
+    ]) {
       this.refreshState.delete(name);
     }
   }
