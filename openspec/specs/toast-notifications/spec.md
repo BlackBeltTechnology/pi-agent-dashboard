@@ -1,17 +1,24 @@
 ## Purpose
 
 Auto-dismissing toast notifications for transient feedback (spawn results, errors, etc.).
+
 ## Requirements
+
 ### Requirement: Toast component
-The `Toast` component SHALL render a fixed-position container at the bottom-right of the viewport (`z-50`). Each toast message SHALL auto-dismiss after 3 seconds with a 300ms fade-out transition.
+The `Toast` component SHALL render its messages through the shared notification stack (see `notification-stack`): a fixed column at the top-right of the viewport on the `z-toast` layer, or docked lines while Settings is open. Each toast message SHALL auto-dismiss after 3 seconds with a 300ms fade-out transition unless it is marked `noAutoDismiss`. A message shown with a `key` that is already showing SHALL replace that message in place.
 
 #### Scenario: Toast appears and auto-dismisses
 - **WHEN** a toast message is shown
-- **THEN** it SHALL appear at the bottom-right, display for 3 seconds, fade out over 300ms, and be removed
+- **THEN** it SHALL appear at the top-right, display for 3 seconds, fade out over 300ms, and be removed
 
 #### Scenario: Multiple toasts stack
 - **WHEN** multiple toasts are triggered
-- **THEN** they SHALL stack vertically with a gap between them
+- **THEN** they SHALL stack vertically with a gap between them, in the order they arrived
+
+#### Scenario: Keyed toast keeps its place
+- **GIVEN** toast A with key `k` shows, then toast B
+- **WHEN** `showToast` is called with key `k` and new text
+- **THEN** the new text shows in A's place, above B
 
 ### Requirement: useToast hook
 The `useToast` hook SHALL provide `showToast(text, variant?, opts?)` and `dismissToast(id)`. `variant` SHALL be one of `error | warning | success | info | neutral` and SHALL default to **`neutral`** when omitted, so an unmarked toast is styleless and never reads as an error. Flipping this default SHALL be co-requisite with tagging every currently-untagged **error** call site `"error"` — the default flip SHALL NOT land while any error path still relies on the old red default. Each toast SHALL have a unique auto-incrementing ID.
@@ -61,4 +68,3 @@ The `useToast` hook SHALL provide `showToast(text, variant?, opts?)` and `dismis
 #### Scenario: Every severity has a token-sourced style
 - **WHEN** a toast renders with any of the five variants
 - **THEN** `VARIANT_CLASSES` SHALL resolve its style from `--severity-<level>-{bg,fg,border}`, not raw Tailwind literals
-

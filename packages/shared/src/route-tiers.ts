@@ -30,6 +30,7 @@ export interface RouteTierEntry {
 export const ROUTE_TIERS: readonly RouteTierEntry[] = [
   { method: "DELETE", path: "/api/access/bypass-hosts", tier: "operate" },
   { method: "DELETE", path: "/api/packages/queue/:id", tier: "operate" },
+  { method: "POST", path: "/api/packages/queue/reload", tier: "operate" },
   { method: "DELETE", path: "/api/browser/operator-hosts/:hostId", tier: "operate" },
   { method: "DELETE", path: "/api/access/cors-origin", tier: "operate" },
   { method: "DELETE", path: "/api/access/grants", tier: "operate" },

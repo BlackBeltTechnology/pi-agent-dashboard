@@ -1,21 +1,27 @@
 /**
- * Sticky top-right notification for the cold-start recovery offer. Queues into
- * the same corner the dashboard uses for toasts, but never auto-times-out (a
- * recovery offer must not silently vanish). Reopen routes each candidate
+ * Sticky notification for the cold-start recovery offer, pushed into the shared
+ * notification stack (key `recovery`, so both shell mounts dedupe). Never
+ * auto-times-out (a recovery offer must not silently vanish). Renders no DOM. Reopen routes each candidate
  * through the normal resume flow; dismiss is non-destructive but DURABLE — it
  * sends `recovery_dismiss` to the server (which consumes the on-disk liveness
  * marker) before clearing the local bus, so the offer never re-appears on
  * reconnect, reload, or restart. Resuming any session clears the offer
  * upstream via the bus.
- * See change: fix-recovery-offer-dismiss-and-phantom-reopen.
+ * See changes: fix-recovery-offer-dismiss-and-phantom-reopen, addons-queue-strip-and-result-banners.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
+import { notificationStack } from "../../lib/state/notification-stack.js";
 import {
   clearRecoveryOffer,
   type RecoveryOffer,
   subscribeRecoveryOffer,
 } from "../../lib/state/recovery-offer-bus.js";
+
+const OWNER = "recovery";
+const KEY = "recovery";
+/** Live mounts (both app shells mount the host): the entry is withdrawn when the last one unmounts. */
+let mounts = 0;
 
 export function RecoveryOfferHost({ onReopen, onDismiss }: {
   /** Route the given candidate session ids through the resume flow. */
@@ -51,71 +57,53 @@ export function RecoveryOfferHost({ onReopen, onDismiss }: {
     return () => clearTimeout(id);
   }, [graceUntil]);
 
-  if (!offer) return null;
-  const count = offer.candidates.length;
+  const count = offer?.candidates.length ?? 0;
+  const latest = useRef({ offer, verifying, onReopen, onDismiss });
+  latest.current = { offer, verifying, onReopen, onDismiss };
 
-  const handleReopen = () => {
-    if (verifying) return;
-    onReopen(offer.candidates.map((c) => c.sessionId));
-    clearRecoveryOffer();
-  };
+  // One sticky entry under the stable key `recovery`: both shell mounts (and a changed session
+  // set) update the same banner in place.
+  useEffect(() => {
+    if (!offer) {
+      notificationStack.remove(OWNER, KEY);
+      return;
+    }
+    notificationStack.push({
+      owner: OWNER,
+      key: KEY,
+      variant: "neutral",
+      text: i18nT("session.reopenNSessions", { count }, `Reopen ${count} session${count === 1 ? "" : "s"}?`),
+      detail: verifying ? i18nT("session.recoveryVerifying", undefined, "Checking if still running…") : undefined,
+      action: {
+        label: i18nT("common.reopen", undefined, "Reopen"),
+        disabled: verifying,
+        onClick: () => {
+          const cur = latest.current;
+          if (cur.verifying || !cur.offer) return;
+          cur.onReopen(cur.offer.candidates.map((c) => c.sessionId));
+          clearRecoveryOffer();
+        },
+      },
+      keepOnAction: true,
+      durationMs: 0,
+      onDismiss: () => {
+        // Durable dismiss: tell the server to consume the liveness markers for the
+        // offered sessions BEFORE clearing the local bus, so a reconnect/restart
+        // never re-offers them.
+        const cur = latest.current;
+        if (cur.offer) cur.onDismiss(cur.offer.candidates.map((c) => c.sessionId));
+        clearRecoveryOffer();
+      },
+    });
+  }, [offer, count, verifying]);
 
-  const handleDismiss = () => {
-    // Durable dismiss: tell the server to consume the liveness markers for the
-    // offered sessions BEFORE clearing the local bus, so a reconnect/restart
-    // never re-offers them.
-    onDismiss(offer.candidates.map((c) => c.sessionId));
-    clearRecoveryOffer();
-  };
+  useEffect(() => {
+    mounts++;
+    return () => {
+      mounts--;
+      if (mounts === 0) notificationStack.remove(OWNER, KEY);
+    };
+  }, []);
 
-  return (
-    <div
-      className="fixed top-4 right-4 z-toast flex flex-col gap-2 pointer-events-none"
-      data-testid="recovery-offer-host"
-    >
-      <div
-        role="status"
-        aria-live="polite"
-        aria-atomic="true"
-        className="pointer-events-auto flex items-center gap-3 px-3 py-2 bg-[var(--bg-surface)] text-[var(--text-primary)] text-sm rounded-xl shadow-lg border border-[var(--border-primary)] max-w-sm"
-      >
-        <span
-          className={`flex-none w-2 h-2 rounded-full bg-amber-500${verifying ? " animate-pulse" : ""}`}
-          aria-hidden="true"
-        />
-        <span className="flex-1 whitespace-nowrap font-medium">
-          {i18nT("session.reopenNSessions", { count }, `Reopen ${count} session${count === 1 ? "" : "s"}?`)}
-          {verifying && (
-            <span className="block font-normal text-xs text-[var(--text-muted)]">
-              {i18nT("session.recoveryVerifying", undefined, "Checking if still running…")}
-            </span>
-          )}
-        </span>
-        <button
-          type="button"
-          onClick={handleReopen}
-          disabled={verifying}
-          aria-disabled={verifying}
-          data-testid="recovery-offer-reopen"
-          className={
-            verifying
-              ? "flex-none px-3 py-1 rounded-lg bg-[var(--bg-surface)] text-[var(--text-muted)] border border-[var(--border-secondary)] font-medium cursor-not-allowed"
-              : "flex-none px-3 py-1 rounded-lg bg-[var(--accent-primary)] text-white font-medium hover:opacity-90"
-          }
-        >
-          {i18nT("common.reopen", undefined, "Reopen")}
-        </button>
-        <button
-          type="button"
-          onClick={handleDismiss}
-          data-testid="recovery-offer-dismiss"
-          className="flex-none leading-none text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-          aria-label={i18nT("common.dismiss", undefined, "Dismiss")}
-          title={i18nT("common.dismiss", undefined, "Dismiss")}
-        >
-          ×
-        </button>
-      </div>
-    </div>
-  );
+  return null;
 }

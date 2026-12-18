@@ -9,9 +9,24 @@
 
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Toast } from "../primitives/Toast.js";
+import { notificationStack } from "../../lib/state/notification-stack.js";
+import { NotificationStackHost } from "../primitives/NotificationStackHost.js";
+import { Toast as ToastPassThrough } from "../primitives/Toast.js";
 
-beforeEach(() => vi.useFakeTimers());
+// `<Toast>` is a pass-through into the notification stack; render the one host beside it.
+function Toast(props: Parameters<typeof ToastPassThrough>[0]) {
+  return (
+    <>
+      <NotificationStackHost />
+      <ToastPassThrough {...props} />
+    </>
+  );
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  notificationStack.__resetForTests();
+});
 afterEach(() => {
   vi.runOnlyPendingTimers();
   vi.useRealTimers();

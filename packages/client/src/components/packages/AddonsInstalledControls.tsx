@@ -5,12 +5,13 @@
  *
  * See change: redesign-settings-ux-and-onboarding.
  */
-import { mdiFilterVariant, mdiMagnify } from "@mdi/js";
+import { mdiFilterVariant } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import { useEffect, useRef, useState } from "react";
 import { type AddonKindId, addonKindLabel } from "../../lib/addons/addon-feature-helpers.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { BTN, HelpTip } from "../settings/kit/index.js";
+import { AddonsSearchInput } from "./AddonsSearchInput.js";
 
 export type AddonFrom = "any" | "first-party" | "community" | "local";
 export type AddonStatus = "any" | "update" | "needs-setup" | "off";
@@ -88,18 +89,7 @@ export function AddonSearchAndFilter({ text, onText, from, onFrom, status, onSta
 	const active = from !== "any" || status !== "any";
 	return (
 		<div className="mb-3 flex flex-wrap items-center gap-2" data-testid="addons-filter">
-			<label className="relative min-w-[160px] flex-1">
-				<Icon path={mdiMagnify} size={0.6} aria-hidden className="absolute left-2 top-2 text-[var(--text-secondary)]" />
-				<input
-					type="search"
-					value={text}
-					onChange={(e) => onText(e.target.value)}
-					placeholder={label}
-					aria-label={label}
-					data-testid="addons-filter-input"
-					className="focus-ring min-h-[32px] w-full rounded border border-[var(--border-secondary)] bg-[var(--bg-tertiary)] pl-7 pr-2 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
-				/>
-			</label>
+			<AddonsSearchInput value={text} onChange={onText} placeholder={label} ariaLabel={label} testId="addons-filter-input" className="min-w-[160px] flex-1" />
 			<span ref={ref} className="relative inline-flex">
 				<button type="button" aria-expanded={open} aria-haspopup="dialog" data-testid="addons-filter-button" onClick={() => setOpen(!open)} className={`${BTN} ${active ? "border-[var(--accent-primary)]" : ""}`}>
 					<Icon path={mdiFilterVariant} size={0.6} aria-hidden />

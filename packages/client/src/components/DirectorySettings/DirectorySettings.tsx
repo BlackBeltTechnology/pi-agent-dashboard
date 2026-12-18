@@ -18,6 +18,8 @@ import { usePiResources } from "../../hooks/usePiResources.js";
 import { useResourceActivation } from "../../hooks/useResourceActivation.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { buildFolderSettingsUrl } from "../../lib/nav/route-builders.js";
+import { AddonsQueueStrip } from "../packages/AddonsQueueStrip.js";
+import { NotificationDock } from "../primitives/NotificationStackHost.js";
 import { ScopedResourceGrid } from "../resource/ScopedResourceGrid.js";
 import { HelpTip } from "../settings/kit/HelpTip.js";
 import { FolderAccessPage } from "../settings/pages/FolderAccessPage.js";
@@ -30,6 +32,7 @@ import { type SearchHit, searchSettings } from "../settings/search/settings-sear
 import { type PendingJump, useFieldJump } from "../settings/search/use-field-jump.js";
 import { RailSearch } from "../settings/shell/RailSearchBox.js";
 import { GROUP_LABEL, RAIL_ACTIVE, RAIL_IDLE } from "../settings/shell/SettingsRail.js";
+import { useIsPhone } from "../settings/shell/useIsPhone.js";
 import { FolderActionsSection, type FolderSettingsActions } from "./FolderActionsSection.js";
 import { FolderAddonPage } from "./FolderAddonPage.js";
 import { FOLDER_PAGE_COLUMN } from "./folder-page-column.js";
@@ -90,6 +93,7 @@ interface Props {
 
 export function DirectorySettings({ cwd, page: rawPage, sub: rawSub, onBack, groupByPrefs, onSetFolderGroupBy, folderActions }: Props) {
   const [, navigate] = useLocation();
+  const isPhone = useIsPhone();
   const route = resolveFolderSettingsRoute(rawPage, rawSub);
   const name = folderLeafName(cwd);
   const parent = folderParentLabel(cwd);
@@ -139,7 +143,12 @@ export function DirectorySettings({ cwd, page: rawPage, sub: rawSub, onBack, gro
   return (
     // `min-h-0`, not `h-full` — same reason as SettingsPanel: the flush Dialog
     // panel has a cap but no definite height. See change: fix-flush-dialog-scroll-and-close-collision.
-    <div className="flex-1 flex flex-col min-w-0 min-h-0" data-testid="directory-settings">
+    <div
+      className="flex-1 flex flex-col min-w-0 min-h-0"
+      data-testid="directory-settings"
+      // The surface the Browse search pin paints: the window panel is --bg-secondary, a phone page --bg-primary.
+      style={{ ["--settings-surface" as string]: isPhone ? "var(--bg-primary)" : "var(--bg-secondary)" }}
+    >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 p-4 border-b border-[var(--border-primary)] shrink-0" data-testid="folder-settings-header">
         <button
           type="button"
@@ -214,6 +223,9 @@ export function DirectorySettings({ cwd, page: rawPage, sub: rawSub, onBack, gro
         )}
         </div>
 
+        {/* Content column: page, then the Add-ons strip, then docked banner lines (flex children, nothing overlaps).
+            See change: addons-queue-strip-and-result-banners (D6). */}
+        <div className="flex-1 flex flex-col min-h-0 min-w-0">
         {/* Agent instructions and add-on pages scroll themselves above their own Save bar; the other pages scroll here. */}
         <div data-testid="directory-settings-content" className={`flex-1 flex flex-col min-h-0 min-w-0 ${route.page === "agent-instructions" || route.page === "addon" ? "overflow-hidden" : "overflow-y-auto settings-scroll"}`}>
           <FolderScopeProvider value={{ cwd, name, groupByPrefs, onSetFolderGroupBy }}>
@@ -259,6 +271,9 @@ export function DirectorySettings({ cwd, page: rawPage, sub: rawSub, onBack, gro
               {route.page === "folder-access" && <FolderAccessPage />}
             </div>
           </FolderScopeProvider>
+        </div>
+        {route.page === "add-ons" && <AddonsQueueStrip />}
+        <NotificationDock />
         </div>
       </div>
     </div>

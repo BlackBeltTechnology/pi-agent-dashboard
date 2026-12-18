@@ -1,15 +1,18 @@
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { act, render, renderHook } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useAsyncAction } from "../../hooks/useAsyncAction.js";
+import { notificationStack } from "../../lib/state/notification-stack.js";
+import { NotificationStackHost } from "../primitives/NotificationStackHost.js";
 import { Toast, type ToastVariant, useToast } from "../primitives/Toast.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const src = (rel: string) => readFileSync(resolve(here, rel), "utf8");
 
 const TOAST = src("../primitives/Toast.tsx");
+const STACK_HOST = src("../primitives/NotificationStackHost.tsx");
 const TOAST_SLOT = src("../extension-ui/ToastSlot.tsx");
 const SPAWN_HOST = src("../session/SpawnErrorToastHost.tsx");
 const SPAWN_BANNER = src("../session/SpawnErrorBanner.tsx");
@@ -28,11 +31,20 @@ const ALL_VARIANTS: Record<ToastVariant, true> = {
   neutral: true,
 };
 
+beforeEach(() => notificationStack.__resetForTests());
+
+// `<Toast>` renders no DOM of its own: the one floating column is `NotificationStackHost`.
+const renderToast = (messages: Parameters<typeof Toast>[0]["messages"]) =>
+  render(
+    <>
+      <NotificationStackHost />
+      <Toast messages={messages} onDismiss={() => {}} />
+    </>,
+  );
+
 describe("Toast variants (E1, E2)", () => {
   it("default (no variant) is neutral, references --severity-neutral-*, not red-900", () => {
-    const { container } = render(
-      <Toast messages={[{ id: 2, text: "Oops" }]} onDismiss={() => {}} />,
-    );
+    const { container } = renderToast([{ id: 2, text: "Oops" }]);
     expect(container.innerHTML).toContain("--severity-neutral-bg");
     expect(container.innerHTML).not.toMatch(/red-900/);
     expect(container.innerHTML).not.toMatch(/bg-red|bg-green/);
@@ -40,20 +52,19 @@ describe("Toast variants (E1, E2)", () => {
 
   it("renders every variant from its own --severity-<v>-* triple (E2)", () => {
     for (const v of Object.keys(ALL_VARIANTS) as ToastVariant[]) {
-      const { container } = render(
-        <Toast messages={[{ id: 1, text: v, variant: v }]} onDismiss={() => {}} />,
-      );
+      const { container, unmount } = renderToast([{ id: 1, text: v, variant: v }]);
       expect(container.innerHTML).toContain(`--severity-${v}-bg`);
       expect(container.innerHTML).toContain(`--severity-${v}-fg`);
       expect(container.innerHTML).toContain(`--severity-${v}-border`);
+      unmount();
     }
   });
 
   it("VARIANT_CLASSES uses no raw Tailwind color literals (E2)", () => {
-    // Isolate the VARIANT_CLASSES block and assert it is token-only.
-    const block = TOAST.slice(
-      TOAST.indexOf("VARIANT_CLASSES"),
-      TOAST.indexOf("/** Simple auto-dismiss"),
+    // Isolate the VARIANT_CLASSES block (now in the stack host) and assert it is token-only.
+    const block = STACK_HOST.slice(
+      STACK_HOST.indexOf("VARIANT_CLASSES"),
+      STACK_HOST.indexOf("const ICONS"),
     );
     expect(block).not.toMatch(/\b(bg|text|border)-(red|green|amber|emerald|blue|orange)-\d/);
     // 5 tiers x {box, close}, each color via var(--severity-…).
@@ -99,21 +110,23 @@ describe("single canonical ToastVariant (E3)", () => {
   });
 });
 
-describe("ToastSlot.levelClass protocol bridge (E4)", () => {
+describe("ToastSlot level → variant protocol bridge (E4)", () => {
   const block = TOAST_SLOT.slice(
-    TOAST_SLOT.indexOf("function levelClass"),
-    TOAST_SLOT.indexOf("function levelClass") + 700,
+    TOAST_SLOT.indexOf("function levelVariant"),
+    TOAST_SLOT.indexOf("function levelVariant") + 200,
   );
-  it("warn maps to --severity-warning-* (name bridge)", () => {
-    expect(block).toMatch(/case "warn":\s*return[^;]*--severity-warning-bg/);
+  it("warn maps to the warning variant (--severity-warning-* name bridge)", () => {
+    expect(block).toMatch(/level === "warn" \? "warning"/);
+    expect(STACK_HOST).toMatch(/warning: \{\s*box: "[^"]*--severity-warning-bg/);
   });
-  it("success/error/info map to matching --severity tokens", () => {
-    expect(block).toMatch(/case "success":\s*return[^;]*--severity-success-bg/);
-    expect(block).toMatch(/case "error":\s*return[^;]*--severity-error-bg/);
-    expect(block).toMatch(/default:\s*return[^;]*--severity-info-bg/);
+  it("success/error/info pass through to the matching --severity tokens", () => {
+    for (const v of ["success", "error", "info"]) {
+      expect(STACK_HOST).toMatch(new RegExp(`${v}: \\{\\s*box: "[^"]*--severity-${v}-bg`));
+    }
   });
   it("never emits the non-existent --severity-warn- token", () => {
     expect(TOAST_SLOT).not.toContain("--severity-warn-");
+    expect(STACK_HOST).not.toContain("--severity-warn-");
   });
 });
 
@@ -162,13 +175,14 @@ describe("useAsyncAction still-working hint is neutral (E7)", () => {
 
 describe("no raw severity literals in migrated surfaces (E8)", () => {
   const LITERALS = /bg-red-900|bg-green-900|bg-red-500|bg-amber-500|text-red-300/;
-  it("Toast, SpawnErrorToastHost, SpawnErrorBanner, ToastSlot are literal-free", () => {
+  it("Toast, the stack host, SpawnErrorToastHost, SpawnErrorBanner, ToastSlot are literal-free", () => {
     expect(TOAST).not.toMatch(LITERALS);
+    expect(STACK_HOST).not.toMatch(LITERALS);
     expect(SPAWN_HOST).not.toMatch(LITERALS);
     expect(SPAWN_BANNER).not.toMatch(LITERALS);
     expect(TOAST_SLOT).not.toMatch(LITERALS);
     // Also assert no residual red/amber/emerald color utilities in these files.
-    for (const f of [TOAST, SPAWN_HOST, SPAWN_BANNER, TOAST_SLOT]) {
+    for (const f of [TOAST, STACK_HOST, SPAWN_HOST, SPAWN_BANNER, TOAST_SLOT]) {
       expect(f).not.toMatch(/\b(bg|text|border)-(red|amber|emerald|green)-\d/);
     }
   });
@@ -200,5 +214,32 @@ describe("severity token definitions (E10, E11)", () => {
     expect(INDEX_CSS).toMatch(/--status-notice:\s*var\(--accent-blue\)/);
     // They are distinct property names (may share the base accent).
     expect(INDEX_CSS).not.toMatch(/--severity-info[a-z-]*:\s*var\(--status-notice\)/);
+  });
+});
+
+describe("useToast keyed showToast replaces in place (E16)", () => {
+  it("a keyed re-show lands in A's position, above B", () => {
+    function Harness() {
+      const { messages, showToast, dismissToast } = useToast();
+      return (
+        <>
+          <button type="button" onClick={() => showToast("A1", "info", { key: "k", noAutoDismiss: true })}>a1</button>
+          <button type="button" onClick={() => showToast("B", "info", { noAutoDismiss: true })}>b</button>
+          <button type="button" onClick={() => showToast("A2", "info", { key: "k", noAutoDismiss: true })}>a2</button>
+          <Toast messages={messages} onDismiss={dismissToast} />
+        </>
+      );
+    }
+    render(
+      <>
+        <NotificationStackHost />
+        <Harness />
+      </>,
+    );
+    fireEvent.click(screen.getByText("a1"));
+    fireEvent.click(screen.getByText("b"));
+    expect(screen.getAllByTestId("notification-item").map((i) => i.textContent)).toEqual(["A1×", "B×"]);
+    fireEvent.click(screen.getByText("a2"));
+    expect(screen.getAllByTestId("notification-item").map((i) => i.textContent)).toEqual(["A2×", "B×"]);
   });
 });

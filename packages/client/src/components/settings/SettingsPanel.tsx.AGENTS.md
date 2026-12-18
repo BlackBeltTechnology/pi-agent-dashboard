@@ -6,3 +6,5 @@ Header: `settings-esc-hint` replaced by `settings-restart-pill` ("Dashboard rest
 Header: `h1` + breadcrumb nav in one `flex items-baseline gap-1.5` group (nav also `gap-1.5`); page scroller + rail carry `settings-scroll`. See change: settings-fixes-r2.
 
 Mounts `SessionCardsDraftProvider` inside `SettingsDraftProvider` (settings-fixes-r2: Session cards drafts live in the panel and survive page switches). See change: settings-fixes-r2.
+
+Content column bottom reads: scroll pane, Save Bar, `AddonsQueueStrip` (page `add-ons` only), `NotificationDock` (banners dock as 28 px lines; also under the phone page list). Root sets `--settings-surface` (`--bg-secondary` window, `--bg-primary` phone). See change: addons-queue-strip-and-result-banners.

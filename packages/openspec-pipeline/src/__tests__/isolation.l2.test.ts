@@ -796,6 +796,8 @@ describe("S92 git argv safety", () => {
     "--", "-c", "-C", "-D", "-z", "-A", "-m", "-q", "-r", "--show-toplevel", "--absolute-git-dir", "--git-common-dir", "--path-format=absolute",
     "--git-path", "--quiet", "--short", "--verify", "--branch", "--porcelain=v1", "--untracked-files=all", "--no-edit", "--ff-only", "--onto",
     "--abort", "--name-only", "--diff-filter=U", "--is-ancestor",
+    // trust.ts mainRoot probe (fixed literals): rev-parse --git-dir --git-common-dir; config --file <common>/config --get core.worktree.
+    "--git-dir", "--file", "--get",
   ]);
   it("passes config values as discrete elements and never builds a shell string", () => {
     const c = makeCtx();

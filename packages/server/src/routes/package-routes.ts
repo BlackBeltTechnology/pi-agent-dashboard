@@ -9,6 +9,7 @@ import {
 import type {
   PackageMoveResponse,
   PackageOperationResponse,
+  PackageQueueReloadRequest,
   PackageQueueResponse,
   PackageResetResponse,
 } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
@@ -96,6 +97,19 @@ export function registerPackageRoutes(
     if (res.ok) return { success: true } satisfies ApiResponse;
     reply.code(res.code === "not_found" ? 404 : 409);
     return { success: false, error: res.code === "not_found" ? "job not found" : `job is ${res.code}`, code: res.code } as ApiResponse & { code: string };
+  });
+
+  // Answer the held reload question. `endId` is server-minted (same shape as job ids).
+  fastify.post<{ Body: PackageQueueReloadRequest }>("/api/packages/queue/reload", async (request, reply) => {
+    const { endId, reload } = (request.body ?? {}) as Partial<PackageQueueReloadRequest>;
+    if (typeof endId !== "string" || !JOB_ID_RE.test(endId) || typeof reload !== "boolean") {
+      reply.code(400);
+      return { success: false, error: "endId (string) and reload (boolean) required" } satisfies ApiResponse;
+    }
+    const res = packageManagerWrapper.answerReload(endId, reload);
+    if (res.ok) return { success: true } satisfies ApiResponse;
+    reply.code(409);
+    return { success: false, error: "this question is no longer open", code: res.code } as ApiResponse & { code: string };
   });
 
   // ── Search npm packages ─────────────────────────────────────────

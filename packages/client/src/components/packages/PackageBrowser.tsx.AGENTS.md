@@ -8,5 +8,6 @@ Browse layout (accepted variant A) from the settings kit (`Section`, `ItemRow`, 
 
 Search input uses ui-contract `input` row tokens: `border-[var(--border-secondary)] bg-[var(--bg-tertiary)] focus:border-[var(--accent-primary)]` + `focus-ring`; size kept (`rounded-lg min-h-[40px] text-[14px]`). URL install renders in kit `Advanced` (`toggleTestId="url-install-toggle"`, form `url-install-form`, input plain `CONTROL`); `mdiLink` + own open state removed. See change: fix-addons-browse-schema-drift.
 
+Queue summary line + drain notice REMOVED (queue line lives in `AddonsQueueStrip`). Pin paints `bg-[var(--settings-surface,var(--bg-primary))]`; search field is the shared `AddonsSearchInput`. See change: addons-queue-strip-and-result-banners.
 
 - Browse hides entries installed on the surface (`surfaceRows` + `isInstalledOnSurface`); global surface skips the local installed fetch; queued/running/success rows stay; update/scope-label orphans removed. See change: addons-browse-hide-installed.

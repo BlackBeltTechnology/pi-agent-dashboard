@@ -14,6 +14,7 @@ export interface DenylistEntry {
 
 export const DENYLIST: readonly DenylistEntry[] = [
   { pattern: "/api/auth/", reason: "auth internals" },
+  { pattern: "/api/packages/queue/reload", reason: "answers the held add-on reload question; reloading every session is a human decision" },
   // See change: add-ai-pr-description.
   { pattern: "/api/git/worktree/pr/suggest", reason: "UI-only PR-dialog prefill via a credential-backed model call; agents write PR text themselves" },
   { pattern: "/api/identity/", reason: "identity-plane pre-auth login config; not an MCP tool" },

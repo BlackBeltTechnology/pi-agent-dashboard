@@ -77,9 +77,14 @@ function fixedAncestorPosition(locator: Locator): Promise<string> {
  */
 async function forceStaleBanner(page: Page): Promise<void> {
   await page.route("**/api/health", async (route) => {
-    const response = await route.fetch();
-    const body = (await response.json()) as Record<string, unknown>;
-    await route.fulfill({ response, json: { ...body, bundleHash: "e2e-forced-stale-bundle-hash" } });
+    // A health poll still in flight when the test ends rejects here; that race is not a test failure.
+    try {
+      const response = await route.fetch();
+      const body = (await response.json()) as Record<string, unknown>;
+      await route.fulfill({ response, json: { ...body, bundleHash: "e2e-forced-stale-bundle-hash" } });
+    } catch (err) {
+      if (!/Test ended|disposed|Target (page|closed)/i.test(String(err))) throw err;
+    }
   });
 }
 
@@ -224,7 +229,8 @@ test.describe("F15: overlays add no flow height", () => {
       message: "e2e spawn failure",
       code: "PREFLIGHT_FAILED",
     });
-    const spawnHost = page.getByTestId("spawn-error-toast-host");
+    // One banner column for every source (see change: addons-queue-strip-and-result-banners).
+    const spawnHost = page.getByText(/e2e spawn failure/).first();
     await expect(spawnHost).toBeVisible({ timeout: 10_000 });
     expect(await fixedAncestorPosition(spawnHost)).toBe("fixed");
     await expectViewportBound(page);
@@ -234,7 +240,7 @@ test.describe("F15: overlays add no flow height", () => {
       type: "recovery_offer",
       candidates: [{ sessionId: "e2e-mobile-recovery", cwd: "/e2e/mobile-viewport-offscreen" }],
     });
-    const recoveryHost = page.getByTestId("recovery-offer-host");
+    const recoveryHost = page.getByText(/Reopen 1 session/).first();
     await expect(recoveryHost).toBeVisible({ timeout: 10_000 });
     expect(await fixedAncestorPosition(recoveryHost)).toBe("fixed");
     await expectViewportBound(page);

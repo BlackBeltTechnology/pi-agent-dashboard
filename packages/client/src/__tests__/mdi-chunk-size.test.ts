@@ -238,7 +238,15 @@ const MDI_MARKER = "mdiZodiacAquarius";
 // boot; the dock and the Preview lane read it, ~2 KB), the Preview lane hook (~1.2 KB) and the runtime's
 // plugin-input sanitizer (~0.6 KB). ~630,150 B on the base tree -> 634,396 B locally (+4.2 KB). 621 KiB
 // (635,904 B) leaves ~1.5 KB for CI's compressor variance. Owner-approved raise; not a general raise.
-const INDEX_GZ_CAP_BYTES = 621 * 1024;
+// addons-queue-strip-and-result-banners (2026-12-17): 621 -> 624 KiB. Size win first: the Add-ons strip
+// (AddonsQueueStrip) renders only inside the lazy Settings pages. Unavoidably eager: the ONE always-mounted
+// banner host (NotificationStackHost + store, replacing the 13 per-site toast columns), the run-banner feed
+// (PackageRunBannerHost + run-view copy) that must raise the result banner on any page, the queue store's
+// run/offer handling + reload answer, and the en/hu/zh-CN rows for that copy. Merged with
+// move-canvas-server-chip-to-dock-lane: ~634,396 B on that base -> 637,478 B locally (+~3.1 KB). 623 KiB
+// (637,952 B) would leave only ~470 B (below the ~570 B judged too thin above), so 624 KiB (638,976 B, ~1.5 KB
+// headroom for CI's compressor variance). Smallest KiB step with headroom; needs owner approval; not a general raise.
+const INDEX_GZ_CAP_BYTES = 624 * 1024;
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.resolve(here, "../../dist");

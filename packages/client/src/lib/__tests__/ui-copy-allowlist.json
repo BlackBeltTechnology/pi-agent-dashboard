@@ -152,6 +152,11 @@
       "reason": "log-only: console/server log line, never rendered in the dashboard UI"
     },
     {
+      "file": "packages/server/src/package/package-manager-wrapper.ts",
+      "text": "[package-manager] pi-core respawn failed:",
+      "reason": "log-only: console/server log line, never rendered in the dashboard UI"
+    },
+    {
       "file": "packages/server/src/routes/pi-runtime-routes.ts",
       "text": "body must name at least one of `spawn` or `module`",
       "reason": "internal: REST validation error naming the `spawn` request field"

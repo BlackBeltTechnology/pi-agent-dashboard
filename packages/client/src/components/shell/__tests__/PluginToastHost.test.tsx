@@ -6,6 +6,8 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { showPluginToast } from "../../../lib/plugins/plugin-toast.js";
+import { notificationStack } from "../../../lib/state/notification-stack.js";
+import { NotificationStackHost } from "../../primitives/NotificationStackHost.js";
 import { PluginToastHost } from "../PluginToastHost.js";
 
 beforeEach(() => vi.useFakeTimers());
@@ -41,4 +43,9 @@ describe("PluginToastHost", () => {
     unmount();
     expect(() => showPluginToast({ text: "gone" })).not.toThrow();
   });
+});
+
+beforeEach(() => {
+  notificationStack.__resetForTests();
+  render(<NotificationStackHost />); // <Toast> is a pass-through into the one notification stack
 });

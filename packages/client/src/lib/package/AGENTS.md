@@ -11,4 +11,5 @@ Files in this directory. One row per source file. See change: fold-oversized-age
 | `package-queue.ts` | Mirror of the SERVER package queue (no FIFO / dedupe / 409 retry). Exports `packageQueue`, `piCoreSource`, types. State from `package_queue_state` + progress + complete frames, pi-core POST response, `GET /api/packages/queue` on `pi-ws-open`. → see `package-queue.ts.AGENTS.md` |
 | `packages-api.ts` | Fetch helpers for package endpoints not owned by `package-queue`. → see `packages-api.ts.AGENTS.md` |
 | `plugins-api.ts` | Client-side fetch helpers: `listPlugins()` (`GET /api/plugins`), `togglePlugin(id, enabled)` (`POST… → see `plugins-api.ts.AGENTS.md` `PluginRow.searchEntries` optional. See change: settings-hotfix. |
+| `run-view.ts` | Pure text + routing helpers for the add-ons run: `runningLine`, `failureText`, `resultText`/`resultVerb`, `tabForFailure`, `deriveRunBanner`. See change: addons-queue-strip-and-result-banners. |
 | `tool-install-deeplink.ts` | Deep-link bus between `MissingToolInlineError` and `ToolsSection`. → see `tool-install-deeplink.ts.AGENTS.md` |

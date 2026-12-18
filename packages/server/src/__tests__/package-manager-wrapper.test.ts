@@ -6,7 +6,7 @@ import { registerDefaultTools } from "@blackbelt-technology/pi-dashboard-shared/
 import { OverridesStore, ToolRegistry } from "@blackbelt-technology/pi-dashboard-shared/tool-registry/index.js";
 import Fastify from "fastify";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createSafePackageManagerClass, PackageManagerWrapper } from "../package/package-manager-wrapper.js";
+import { createSafePackageManagerClass, displayLabel, PackageManagerWrapper } from "../package/package-manager-wrapper.js";
 import { registerResourceActivationRoutes } from "../routes/resource-activation-routes.js";
 import { type FakePiPackage, makeFakeLoader } from "../test-support/fake-pi-extensions.js";
 
@@ -142,7 +142,7 @@ describe("PackageManagerWrapper", () => {
     expect(progressEvents[1].event.type).toBe("complete");
   });
 
-  it("calls reloadSessions once on success (drain)", async () => {
+  it("does NOT call reloadSessions on its own after a success (held reload, answerReload only)", async () => {
     const reloadFn = vi.fn().mockResolvedValue({ reloaded: 3, deferred: 0, failed: 0 });
     wrapper.setReloadSessions(reloadFn);
 
@@ -150,9 +150,12 @@ describe("PackageManagerWrapper", () => {
     wrapper.setCompleteListener((result) => completions.push(result));
 
     await wrapper.run({ action: "install", source: "npm:test", scope: "global" });
-    await vi.waitFor(() => expect(reloadFn).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(wrapper.isBusy()).toBe(false));
+    await new Promise((r) => setTimeout(r, 1100));
 
     expect(completions[0].success).toBe(true);
+    expect(reloadFn).not.toHaveBeenCalled();
+    expect(wrapper.queueState().reloadOffer).not.toBeNull();
   });
 
   it("does NOT call reloadSessions on failure", async () => {
@@ -596,7 +599,8 @@ describe("PackageManagerWrapper queue", () => {
     gate.resolve();
     await vi.waitFor(() => expect(wrapper.isBusy()).toBe(false));
     expect(states.length).toBeGreaterThanOrEqual(5);
-    expect(states.at(-1)).toEqual({ running: null, queued: [] });
+    expect(states.at(-1)).toMatchObject({ running: null, queued: [], reloadOffer: null });
+    expect(states.at(-1).run).toMatchObject({ phase: "running", total: 1, succeeded: 1 }); // end debounce pending
   });
 
   it("2.4 logs one [package-queue] line per enqueue, start, finish, cancel and dedupe", async () => {
@@ -622,9 +626,18 @@ describe("PackageManagerWrapper queue", () => {
   });
 });
 
-describe("PackageManagerWrapper drain reload", () => {
+describe("PackageManagerWrapper runs and the held reload", () => {
   let wrapper: PackageManagerWrapper;
   const emptySummary = { reloaded: 0, deferred: 0, failed: 0 };
+  const install = (n: string) => wrapper.run({ action: "install", source: `npm:${n}`, scope: "global" });
+  /** Let queued jobs settle (microtasks) under fake timers, then pass the 1 s end debounce. */
+  const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+  const piCoreJob = (ok: boolean) =>
+    wrapper.runExclusive(async () => ({ results: [{ name: "pi", success: ok }] }), {
+      label: "pi-core update",
+      counted: "pi-core",
+      outcome: (r: any) => (r.results.some((x: any) => x.success) ? "succeeded" : "failed"),
+    });
 
   beforeEach(() => {
     installAndPersist.mockReset().mockResolvedValue(undefined);
@@ -633,6 +646,7 @@ describe("PackageManagerWrapper drain reload", () => {
     fakeSettings.global = [];
     fakeSettings.project = [];
     vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.useFakeTimers();
     wrapper = new PackageManagerWrapper(makeTestRegistry());
   });
 
@@ -641,165 +655,292 @@ describe("PackageManagerWrapper drain reload", () => {
     vi.useRealTimers();
   });
 
-  const settle = async () => {
-    await vi.waitFor(() => expect(wrapper.isBusy()).toBe(false));
-    await new Promise((r) => setTimeout(r, 10));
-  };
-
-  it("#E6a three successful package jobs give one reload, after the third", async () => {
-    const reload = vi.fn(async () => emptySummary);
-    wrapper.setReloadSessions(reload);
-    const gate = deferred();
-    installAndPersist.mockImplementationOnce(() => gate.promise);
-    await wrapper.run({ action: "install", source: "npm:1", scope: "global" });
-    await vi.waitFor(() => expect(installAndPersist).toHaveBeenCalled());
-    await wrapper.run({ action: "install", source: "npm:2", scope: "global" });
-    await wrapper.run({ action: "install", source: "npm:3", scope: "global" });
-    gate.resolve();
-    await settle();
-    expect(installAndPersist).toHaveBeenCalledTimes(3);
-    expect(reload).toHaveBeenCalledTimes(1);
-    expect(reload.mock.invocationCallOrder[0]).toBeGreaterThan(installAndPersist.mock.invocationCallOrder[2]);
-  });
-
-  it("#E6b three failed package jobs give no reload", async () => {
-    const reload = vi.fn(async () => emptySummary);
-    wrapper.setReloadSessions(reload);
-    installAndPersist.mockRejectedValue(new Error("boom"));
-    for (const n of ["1", "2", "3"]) await wrapper.run({ action: "install", source: `npm:${n}`, scope: "global" });
-    await settle();
-    expect(reload).not.toHaveBeenCalled();
-  });
-
-  it("#E6c exclusive jobs alone give no reload", async () => {
-    const reload = vi.fn(async () => emptySummary);
-    wrapper.setReloadSessions(reload);
-    await wrapper.runExclusive(async () => "toggle");
-    await wrapper.runExclusive(async () => "cleanup");
-    await settle();
-    expect(reload).not.toHaveBeenCalled();
-  });
-
-  it("#E6d two ok + one cancelled give one reload", async () => {
-    const reload = vi.fn(async () => emptySummary);
-    wrapper.setReloadSessions(reload);
-    const gate = deferred();
-    installAndPersist.mockImplementationOnce(() => gate.promise);
-    await wrapper.run({ action: "install", source: "npm:1", scope: "global" });
-    await vi.waitFor(() => expect(installAndPersist).toHaveBeenCalled());
-    await wrapper.run({ action: "install", source: "npm:2", scope: "global" });
-    const c = await wrapper.run({ action: "install", source: "npm:3", scope: "global" });
-    wrapper.cancel(c.operationId);
-    gate.resolve();
-    await settle();
-    expect(reload).toHaveBeenCalledTimes(1);
-  });
-
-  it("all-cancelled queue gives no reload", async () => {
-    const reload = vi.fn(async () => emptySummary);
-    wrapper.setReloadSessions(reload);
+  it("#E1 counts succeeded / failed; a queued job cancelled is not failed", async () => {
+    installAndPersist.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("boom"));
     const gate = deferred();
     const blocker = wrapper.runExclusive(() => gate.promise);
-    const j = await wrapper.run({ action: "install", source: "npm:1", scope: "global" });
+    await install("a");
+    await install("pi-web-access");
+    const c = await install("c");
+    wrapper.cancel(c.operationId);
+    gate.resolve();
+    await blocker;
+    await pass(1100);
+    const run = wrapper.queueState().run!;
+    expect(run).toMatchObject({ total: 2, succeeded: 1, failedCount: 1, phase: "ended" });
+    expect(run.failed).toHaveLength(1);
+    expect(run.failed[0]).toMatchObject({ label: "pi-web-access", action: "install" });
+  });
+
+  it("failed-job labels: short names, linear on hostile input (CodeQL js/polynomial-redos)", () => {
+    expect(displayLabel("npm:@a/b@1.2.3")).toBe("@a/b");
+    expect(displayLabel("npm:pi-web-access")).toBe("pi-web-access");
+    expect(displayLabel("git:github.com/org/repo.git")).toBe("repo");
+    expect(displayLabel("https://github.com/org/repo/")).toBe("repo");
+    expect(displayLabel("/abs/path/pkg//")).toBe("pkg");
+    const hostile = `x${"/".repeat(50_000)}y`;
+    const t0 = performance.now();
+    displayLabel(hostile);
+    displayLabel(`${"/".repeat(50_000)}\n`);
+    expect(performance.now() - t0).toBeLessThan(50);
+  });
+
+  it("#E2 non-counted exclusive jobs never open a run", async () => {
+    await wrapper.runExclusive(async () => "cleanup", { label: "settings cleanup" });
+    await wrapper.runExclusive(async () => "toggle", { label: "toggle" });
+    await pass(1000);
+    const st = wrapper.queueState();
+    expect(st.run).toBeNull();
+    expect(st.reloadOffer).toBeNull();
+  });
+
+  it("#E3 a queued pi-core update whose caller aborts counts as cancelled, not failed", async () => {
+    const gate = deferred();
+    const blocker = wrapper.runExclusive(() => gate.promise);
+    await install("a");
+    const ac = new AbortController();
+    const p = wrapper.runExclusive(async () => ({ results: [] }), { counted: "pi-core", signal: ac.signal, key: "pi-core:x" });
+    p.catch(() => {});
+    expect(wrapper.queueState().run!.total).toBe(2);
+    ac.abort();
+    await pass(0);
+    const run = wrapper.queueState().run!;
+    expect(run.total).toBe(1);
+    expect(run.failedCount).toBe(0);
+    gate.resolve();
+    await blocker;
+    await pass(1100);
+    expect(wrapper.queueState().run).toMatchObject({ succeeded: 1, failedCount: 0 });
+  });
+
+  it("#E5 keeps the newest 50 failures and the full count", async () => {
+    installAndPersist.mockRejectedValue(new Error("boom"));
+    for (let i = 0; i < 51; i++) await install(`p${i}`);
+    await pass(1100);
+    const run = wrapper.queueState().run!;
+    expect(run.failedCount).toBe(51);
+    expect(run.failed).toHaveLength(50);
+    expect(run.failed[0].label).toBe("p1");
+    expect(run.failed[49].label).toBe("p50");
+  });
+
+  it("#E6 the run ends 1 s after the last counted job, not before", async () => {
+    await install("a");
+    await pass(999);
+    let st = wrapper.queueState();
+    expect(st.run!.phase).toBe("running");
+    expect(st.reloadOffer).toBeNull();
+    await pass(1);
+    st = wrapper.queueState();
+    expect(st.run!.phase).toBe("ended");
+    expect(st.run!.endId).toEqual(expect.any(String));
+    expect(st.reloadOffer).toEqual({ endId: st.run!.endId, packages: true, piCore: false });
+  });
+
+  it("#E7 a job enqueued inside the debounce joins the run: one offer after the last", async () => {
+    await install("a");
+    await pass(300);
+    await install("b");
+    await pass(800);
+    expect(wrapper.queueState().reloadOffer).toBeNull();
+    await pass(300);
+    const st = wrapper.queueState();
+    expect(st.run).toMatchObject({ total: 2, succeeded: 2, phase: "ended" });
+    expect(st.reloadOffer).not.toBeNull();
+  });
+
+  it("all-cancelled run closes silently", async () => {
+    const gate = deferred();
+    const blocker = wrapper.runExclusive(() => gate.promise);
+    const j = await install("a");
     wrapper.cancel(j.operationId);
     gate.resolve();
     await blocker;
-    await settle();
-    expect(reload).not.toHaveBeenCalled();
+    await pass(1100);
+    expect(wrapper.queueState().run).toBeNull();
   });
 
-  it("#E7 the drain reload does not hold the queue; a job enqueued during it starts at once and drains once more", async () => {
-    const slow = deferred<typeof emptySummary>();
-    const reload = vi.fn().mockImplementationOnce(() => slow.promise).mockResolvedValue(emptySummary);
-    wrapper.setReloadSessions(reload);
-    await wrapper.run({ action: "install", source: "npm:y", scope: "global" });
-    await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
-
-    await wrapper.run({ action: "install", source: "npm:z", scope: "global" });
-    await vi.waitFor(() => expect(installAndPersist).toHaveBeenCalledWith("npm:z", { local: false }));
-    // first reload is still pending (slow unresolved) yet z ran and drained
-    await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(2));
-    slow.resolve(emptySummary);
-  });
-
-  it("move and reset no longer reload on their own; one drain reload covers them", async () => {
-    const reload = vi.fn(async () => emptySummary);
-    wrapper.setReloadSessions(reload);
+  it("a move with partialSuccess counts as failed", async () => {
     fakeSettings.global = ["npm:m"];
+    removeAndPersist.mockRejectedValue(new Error("rm failed"));
     await wrapper.move({ entry: "npm:m", fromScope: "global", toScope: "local", toCwd: "/proj" });
-    await wrapper.reset({ source: "/x", publishedSource: "npm:x", scope: "global" });
-    await settle();
-    expect(reload).toHaveBeenCalledTimes(1);
+    await pass(1100);
+    expect(wrapper.queueState().run).toMatchObject({ succeeded: 0, failedCount: 1 });
   });
 
-  it("the drain summary is reported to the drained listener", async () => {
-    wrapper.setReloadSessions(async () => ({ reloaded: 2, deferred: 1, failed: 0 }));
-    const drained = vi.fn();
-    wrapper.setDrainedListener(drained);
-    await wrapper.run({ action: "install", source: "npm:1", scope: "global" });
-    await vi.waitFor(() => expect(drained).toHaveBeenCalledWith({ reloaded: 2, deferred: 1, failed: 0 }));
-  });
-
-  // task 4.2: what server.ts broadcasts is exactly these listener calls, in this order
-  it("two queued installs: queue state frames, both completions, then one drained", async () => {
-    wrapper.setReloadSessions(async () => ({ reloaded: 1, deferred: 0, failed: 0 }));
-    const events: string[] = [];
-    wrapper.setQueueListener((st) => events.push(`state:${st.running ? 1 : 0}+${st.queued.length}`));
-    wrapper.setCompleteListener((r) => events.push(`complete:${r.source}`));
-    wrapper.setDrainedListener(() => events.push("drained"));
-    const gate = deferred();
-    installAndPersist.mockImplementationOnce(() => gate.promise);
-    await wrapper.run({ action: "install", source: "npm:a", scope: "global" });
-    await wrapper.run({ action: "install", source: "npm:b", scope: "global" });
-    gate.resolve();
-    await vi.waitFor(() => expect(events).toContain("drained"));
-    const kinds = events.map((e) => e.split(":")[0]);
-    expect(kinds.filter((k) => k === "complete")).toHaveLength(2);
-    expect(kinds.filter((k) => k === "drained")).toHaveLength(1);
-    expect(kinds[kinds.length - 1]).toBe("drained");
-    expect(kinds.indexOf("state")).toBeLessThan(kinds.indexOf("complete"));
-    // the queue went 1 running + 1 queued at some point, and ended idle
-    expect(events).toContain("state:1+1");
-    expect(events.filter((e) => e.startsWith("state:")).pop()).toBe("state:0+0");
-    expect(events.indexOf("complete:npm:a")).toBeLessThan(events.indexOf("complete:npm:b"));
-  });
-
-  describe("#E8 pi-core swap ordering", () => {
-    const skipSets = (reload: ReturnType<typeof vi.fn>) => reload.mock.calls.map((c) => [...(c[0] as Set<string>)].sort());
-
-    it("(a) install ok, then swap, then drain: skips the swapped ids", async () => {
-      const reload = vi.fn(async () => emptySummary);
+  describe("held reload", () => {
+    const setup = () => {
+      const reload = vi.fn(async (_skip: ReadonlySet<string>) => ({ reloaded: 2, deferred: 1, failed: 0 }));
+      const respawn = vi.fn(async () => ["s1", "s2"]);
+      const drained = vi.fn();
       wrapper.setReloadSessions(reload);
-      const gate = deferred();
-      const blocker = wrapper.runExclusive(() => gate.promise);
-      await wrapper.run({ action: "install", source: "npm:1", scope: "global" });
-      const swap = wrapper.runExclusive(async () => wrapper.noteRespawned(["s1", "s2"]));
-      gate.resolve();
-      await Promise.all([blocker, swap]);
-      await settle();
-      expect(skipSets(reload)).toEqual([["s1", "s2"]]);
+      wrapper.setRespawnSessions(respawn);
+      wrapper.setDrainedListener(drained);
+      return { reload, respawn, drained };
+    };
+    const endId = () => wrapper.queueState().run!.endId!;
+
+    it("#X1 a success opens an offer and reloads / respawns nothing", async () => {
+      const { reload, respawn } = setup();
+      await install("a");
+      await pass(1100);
+      expect(reload).not.toHaveBeenCalled();
+      expect(respawn).not.toHaveBeenCalled();
+      expect(wrapper.queueState().reloadOffer).not.toBeNull();
     });
 
-    it("(b) swap, then install ok, then drain: skips nothing", async () => {
-      const reload = vi.fn(async () => emptySummary);
-      wrapper.setReloadSessions(reload);
-      await wrapper.runExclusive(async () => wrapper.noteRespawned(["s1", "s2"]));
-      await wrapper.run({ action: "install", source: "npm:1", scope: "global" });
-      await settle();
-      expect(skipSets(reload)).toEqual([[]]);
+    it("#X2a packages only: fan-out once, no respawn", async () => {
+      const { reload, respawn, drained } = setup();
+      await install("a");
+      await pass(1100);
+      const res = wrapper.answerReload(endId(), true);
+      expect(res.ok).toBe(true);
+      if (res.ok) await res.dispatched;
+      expect(reload).toHaveBeenCalledTimes(1);
+      expect(respawn).not.toHaveBeenCalled();
+      expect(drained).toHaveBeenCalledWith({ reloaded: 2, deferred: 1, failed: 0, respawned: 0 });
     });
 
-    it("(c) swap with s2 respawn failed (only s1 recorded) after an earlier install: skips s1", async () => {
-      const reload = vi.fn(async () => emptySummary);
-      wrapper.setReloadSessions(reload);
+    it("#X2b pi-core only: respawn once, no fan-out", async () => {
+      const { reload, respawn, drained } = setup();
+      await piCoreJob(true);
+      await pass(1100);
+      expect(wrapper.queueState().reloadOffer).toMatchObject({ packages: false, piCore: true });
+      const res = wrapper.answerReload(endId(), true);
+      if (res.ok) await res.dispatched;
+      expect(respawn).toHaveBeenCalledTimes(1);
+      expect(reload).not.toHaveBeenCalled();
+      expect(drained).toHaveBeenCalledWith({ reloaded: 0, deferred: 0, failed: 0, respawned: 2 });
+    });
+
+    it("#X2c both: respawn first, then fan-out skipping respawned ids", async () => {
+      const { reload, respawn, drained } = setup();
+      await piCoreJob(true);
+      await install("a");
+      await pass(1100);
+      const res = wrapper.answerReload(endId(), true);
+      if (res.ok) await res.dispatched;
+      expect(respawn.mock.invocationCallOrder[0]).toBeLessThan(reload.mock.invocationCallOrder[0]);
+      expect([...(reload.mock.calls[0][0] as Set<string>)].sort()).toEqual(["s1", "s2"]);
+      expect(drained).toHaveBeenCalledWith(expect.objectContaining({ respawned: 2 }));
+    });
+
+    it("#X3 answering false closes the run and reloads nothing", async () => {
+      const { reload, respawn } = setup();
+      const states: any[] = [];
+      wrapper.setQueueListener((s) => states.push(s));
+      await install("a");
+      await pass(1100);
+      const res = wrapper.answerReload(endId(), false);
+      expect(res.ok).toBe(true);
+      expect(reload).not.toHaveBeenCalled();
+      expect(respawn).not.toHaveBeenCalled();
+      expect(wrapper.queueState().run).toBeNull();
+      expect(states[states.length - 1].run).toBeNull();
+    });
+
+    it("#X4 a second answer for the same end id is a conflict; fan-out ran once", async () => {
+      const { reload } = setup();
+      await install("a");
+      await pass(1100);
+      const e = endId();
+      const first = wrapper.answerReload(e, true);
+      const second = wrapper.answerReload(e, true);
+      expect(first.ok).toBe(true);
+      expect(second.ok).toBe(false);
+      if (first.ok) await first.dispatched;
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it("#X5 a new job withdraws the offer; the run continues with a new end id", async () => {
+      setup();
+      const log = vi.mocked(console.log);
+      await install("a");
+      await install("b");
+      await pass(1100);
+      const e1 = endId();
+      await install("c");
+      expect(wrapper.queueState().reloadOffer).toBeNull();
+      expect(log.mock.calls.map((c) => String(c[0])).some((l) => /^\[package-queue\] reload offer withdrawn run=\S+$/.test(l))).toBe(true);
+      await pass(1100);
+      const st = wrapper.queueState();
+      expect(st.run!.succeeded).toBe(3);
+      expect(st.reloadOffer!.endId).not.toBe(e1);
+      expect(wrapper.answerReload(e1, true)).toMatchObject({ ok: false });
+    });
+
+    it("#X6 a swap noted after the offer opened is skipped by the fan-out", async () => {
+      const { reload } = setup();
+      await install("a");
+      await pass(1100);
+      wrapper.noteRespawned(["S"]);
+      const res = wrapper.answerReload(endId(), true);
+      if (res.ok) await res.dispatched;
+      expect([...(reload.mock.calls[0][0] as Set<string>)]).toEqual(["S"]);
+    });
+
+    it("#X7 the skip set is copied at answer time", async () => {
       const gate = deferred();
-      const blocker = wrapper.runExclusive(() => gate.promise);
-      await wrapper.run({ action: "install", source: "npm:1", scope: "global" });
-      const swap = wrapper.runExclusive(async () => wrapper.noteRespawned(["s1"]));
+      const reload = vi.fn(async (_skip: ReadonlySet<string>) => {
+        await gate.promise;
+        return emptySummary;
+      });
+      wrapper.setReloadSessions(reload);
+      await install("a");
+      await pass(1100);
+      wrapper.noteRespawned(["S"]);
+      const res = wrapper.answerReload(endId(), true);
+      await pass(0);
+      expect(reload).toHaveBeenCalledTimes(1);
+      await install("b"); // succeeds mid-dispatch, clears the live set
+      await pass(0);
+      expect([...(reload.mock.calls[0][0] as Set<string>)]).toEqual(["S"]);
       gate.resolve();
-      await Promise.all([blocker, swap]);
-      await settle();
-      expect(skipSets(reload)).toEqual([["s1"]]);
+      if (res.ok) await res.dispatched;
+    });
+
+    it("#X8 a recreated wrapper (server restart) has no run and no offer", async () => {
+      await install("a");
+      await pass(1100);
+      expect(wrapper.queueState().reloadOffer).not.toBeNull();
+      wrapper = new PackageManagerWrapper(makeTestRegistry());
+      expect(wrapper.queueState()).toMatchObject({ run: null, reloadOffer: null });
+    });
+
+    it("#X11 the drained message carries reloaded and deferred counts from the fan-out", async () => {
+      const { drained } = setup();
+      await install("a");
+      await pass(1100);
+      const res = wrapper.answerReload(endId(), true);
+      if (res.ok) await res.dispatched;
+      expect(drained).toHaveBeenCalledTimes(1);
+      expect(drained.mock.calls[0][0]).toMatchObject({ reloaded: 2, deferred: 1 });
+    });
+
+    it("failure-only run stays ended; reload:true is a conflict, false closes it", async () => {
+      setup();
+      installAndPersist.mockRejectedValue(new Error("boom"));
+      await install("a");
+      await pass(1100);
+      const st = wrapper.queueState();
+      expect(st.run).toMatchObject({ phase: "ended", failedCount: 1 });
+      expect(st.reloadOffer).toBeNull();
+      expect(wrapper.answerReload(endId(), true)).toEqual({ ok: false, code: "no_offer" });
+      expect(wrapper.queueState().run).not.toBeNull();
+      expect(wrapper.answerReload(endId(), false).ok).toBe(true);
+      expect(wrapper.queueState().run).toBeNull();
+    });
+
+    it("logs offer opened and run closed lines", async () => {
+      setup();
+      const log = vi.mocked(console.log);
+      await install("a");
+      await pass(1100);
+      const e = endId();
+      wrapper.answerReload(e, false);
+      const lines = log.mock.calls.map((c) => String(c[0]));
+      expect(lines.some((l) => /^\[package-queue\] reload offer opened run=\S+ end=\S+ packages=true piCore=false$/.test(l))).toBe(true);
+      expect(lines.some((l) => /^\[package-queue\] run closed run=\S+ end=\S+ reload=false$/.test(l))).toBe(true);
     });
   });
 });

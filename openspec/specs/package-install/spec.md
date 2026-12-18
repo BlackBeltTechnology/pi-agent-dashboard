@@ -134,19 +134,20 @@ The Recommended section SHALL offer one "Install" menu button in its header when
 - **THEN** the section header shows the Install menu button and no "N suggested missing" text
 
 ### Requirement: PackageBrowser banner reports queue depth
-Browse SHALL NOT show a page-level install banner. Each row SHALL show its own job state. When jobs are queued, the Browse tab SHALL show a one-line summary near the search box ("Installing <name> · N queued"). When the queue drains it SHALL briefly report how many sessions reloaded and how many will reload after their turn.
+Browse SHALL NOT show a page-level install banner, a queue summary line or a drain notice. Each row SHALL show its own job state. The run's progress, failures and result SHALL show in the Add-ons strip (see `addons-queue-strip`) and, outside Settings, in the run banner.
 
 #### Scenario: Single in-flight operation, empty queue
 - **WHEN** one install runs and none is queued
-- **THEN** the summary reads "Installing <name>" with no queue suffix
+- **THEN** its row shows Installing, Browse shows no summary line, and the strip reads "Installing <name> · 1 of 1"
 
 #### Scenario: Operation running with queued items
 - **WHEN** one install runs and 2 are queued
-- **THEN** the summary reads "Installing <name> · 2 queued" and each row shows its own state
+- **THEN** each row shows its own state (Installing, Queued)
+- **AND** Browse shows no `queue-summary` line; the Add-ons strip reads "Installing <name> · 1 of 3 · 2 queued"
 
 #### Scenario: Banner clears when queue empties
-- **WHEN** the queue drains with 2 sessions reloaded and 1 deferred
-- **THEN** a short notice says 2 sessions reloaded and 1 reloads after its turn, then hides
+- **WHEN** the queue drains
+- **THEN** Browse shows no `queue-drain-notice`; the strip asks "Reload all sessions?"
 
 ### Requirement: Install confirmation dialog supports scope selection
 The `PackageInstallConfirmDialog` SHALL accept the following props in addition to its existing props:

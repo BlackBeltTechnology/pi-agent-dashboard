@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useState } from "react";
-import { t as i18nT } from "../../lib/i18n/i18n.js";
+import { useEffect, useRef, useState } from "react";
+import { notificationStack } from "../../lib/state/notification-stack.js";
 
 /** Canonical toast severity vocabulary. Single source of truth: other
  *  consumers (`useAsyncAction`, `useMessageHandler`) re-reference this type
@@ -33,96 +33,65 @@ export interface ToastMessage {
 
 let nextId = 0;
 
-// Every variant sources its box + close-button color from the shared
-// --severity-* triple tokens (index.css). The close (×) reuses the variant's
-// -fg at reduced opacity — one derivation, no separate -close token.
-const VARIANT_CLASSES: Record<ToastVariant, { box: string; close: string }> = {
-  error: {
-    box: "bg-[var(--severity-error-bg)] text-[var(--severity-error-fg)] border-[var(--severity-error-border)]",
-    close: "text-[var(--severity-error-fg)]/70 hover:text-[var(--severity-error-fg)]",
-  },
-  warning: {
-    box: "bg-[var(--severity-warning-bg)] text-[var(--severity-warning-fg)] border-[var(--severity-warning-border)]",
-    close: "text-[var(--severity-warning-fg)]/70 hover:text-[var(--severity-warning-fg)]",
-  },
-  success: {
-    box: "bg-[var(--severity-success-bg)] text-[var(--severity-success-fg)] border-[var(--severity-success-border)]",
-    close: "text-[var(--severity-success-fg)]/70 hover:text-[var(--severity-success-fg)]",
-  },
-  info: {
-    box: "bg-[var(--severity-info-bg)] text-[var(--severity-info-fg)] border-[var(--severity-info-border)]",
-    close: "text-[var(--severity-info-fg)]/70 hover:text-[var(--severity-info-fg)]",
-  },
-  neutral: {
-    box: "bg-[var(--severity-neutral-bg)] text-[var(--severity-neutral-fg)] border-[var(--severity-neutral-border)]",
-    close: "text-[var(--severity-neutral-fg)]/70 hover:text-[var(--severity-neutral-fg)]",
-  },
-};
+/** Auto-dismiss delay of a `<Toast>` message that does not set `noAutoDismiss`. */
+const TOAST_DURATION_MS = 3000;
 
-/** Simple auto-dismiss toast container. */
+let nextOwner = 0;
+const keyOf = (m: ToastMessage) => m.key ?? `id:${m.id}`;
+
+/**
+ * Pass-through to the notification stack: renders no DOM. Mirrors `messages` into the
+ * `notificationStack` store under a per-instance owner, routes × / timeout to `onDismiss`, and
+ * withdraws its entries on unmount. The one floating column is `NotificationStackHost`.
+ * See change: addons-queue-strip-and-result-banners (D5).
+ */
 export function Toast({ messages, onDismiss }: {
   messages: ToastMessage[];
   onDismiss: (id: number) => void;
 }) {
-  return (
-    <div className="fixed top-4 right-4 z-toast flex flex-col gap-2 pointer-events-none">
-      {messages.map((msg) => (
-        <ToastItem key={msg.id} message={msg} onDismiss={onDismiss} />
-      ))}
-    </div>
-  );
-}
-
-function ToastItem({ message, onDismiss }: {
-  message: ToastMessage;
-  onDismiss: (id: number) => void;
-}) {
-  const [visible, setVisible] = useState(true);
-
-  const dismiss = useCallback(() => {
-    setVisible(false);
-    setTimeout(() => onDismiss(message.id), 300);
-  }, [message.id, onDismiss]);
+  const owner = useRef<string>("");
+  if (!owner.current) owner.current = `toast:${nextOwner++}`;
+  const latest = useRef({ messages, onDismiss });
+  latest.current = { messages, onDismiss };
+  const pushed = useRef(new Map<string, string>());
 
   useEffect(() => {
-    if (message.noAutoDismiss) return;
-    const timer = setTimeout(dismiss, 3000);
-    return () => clearTimeout(timer);
-  }, [message.noAutoDismiss, dismiss]);
+    const seen = new Set<string>();
+    for (const m of messages) {
+      const key = keyOf(m);
+      seen.add(key);
+      // `id` is in the signature: a keyed re-show with equal text still restarts the timer.
+      const sig = [m.id, m.variant, m.text, m.noAutoDismiss, m.action?.label].join("\u0000");
+      if (pushed.current.get(key) === sig && notificationStack.has(owner.current, key)) continue;
+      pushed.current.set(key, sig);
+      notificationStack.push({
+        owner: owner.current,
+        key,
+        variant: m.variant ?? "neutral",
+        text: m.text,
+        durationMs: m.noAutoDismiss ? 0 : TOAST_DURATION_MS,
+        action: m.action
+          ? { label: m.action.label, onClick: () => latest.current.messages.find((x) => keyOf(x) === key)?.action?.onClick() }
+          : undefined,
+        onDismiss: () => latest.current.onDismiss(m.id),
+      });
+    }
+    for (const key of [...pushed.current.keys()]) {
+      if (seen.has(key)) continue;
+      pushed.current.delete(key);
+      notificationStack.remove(owner.current, key);
+    }
+  }, [messages]);
 
-  const styles = VARIANT_CLASSES[message.variant ?? "neutral"];
+  useEffect(() => {
+    const o = owner.current;
+    return () => {
+      pushed.current.clear();
+      notificationStack.removeOwner(o);
+    };
+  }, []);
 
-  return (
-    <div
-      className={`pointer-events-auto flex items-start gap-2 px-3 py-2 ${styles.box} text-sm rounded-lg shadow-lg border transition-opacity duration-300 max-w-sm ${
-        visible ? "opacity-100" : "opacity-0"
-      }`}
-    >
-      <span className="flex-1 whitespace-pre-line">{message.text}</span>
-      {message.action && (
-        <button
-          type="button"
-          onClick={() => {
-            message.action?.onClick();
-            dismiss();
-          }}
-          className="flex-shrink-0 font-medium underline underline-offset-2 hover:opacity-80"
-          data-testid="toast-action"
-        >
-          {message.action.label}
-        </button>
-      )}
-      <button
-        type="button"
-        onClick={dismiss}
-        className={`${styles.close} flex-shrink-0 leading-none`}
-        title={i18nT("common.dismiss", undefined, "Dismiss")}
-        aria-label={i18nT("common.dismiss", undefined, "Dismiss")}
-      >
-        ×
-      </button>
-    </div>
-  );
+  return null;
 }
 
 /** Hook to manage toast messages. */
@@ -135,11 +104,15 @@ export function useToast() {
     opts?: { action?: ToastAction; noAutoDismiss?: boolean; key?: string },
   ) => {
     const id = nextId++;
-    setMessages((prev) => [
-      // A keyed toast replaces an earlier one with the same key (no stacking).
-      ...(opts?.key ? prev.filter((m) => m.key !== opts.key) : prev),
-      { id, text, variant, action: opts?.action, noAutoDismiss: opts?.noAutoDismiss, key: opts?.key },
-    ]);
+    const next: ToastMessage = { id, text, variant, action: opts?.action, noAutoDismiss: opts?.noAutoDismiss, key: opts?.key };
+    setMessages((prev) => {
+      // A keyed toast replaces an earlier one with the same key in place (no stacking, keeps its position).
+      const at = opts?.key ? prev.findIndex((m) => m.key === opts.key) : -1;
+      if (at < 0) return [...prev, next];
+      const copy = [...prev];
+      copy[at] = next;
+      return copy;
+    });
   };
 
   const dismissToast = (id: number) => {

@@ -1,9 +1,10 @@
 /**
  * Package queue mirror: state follows server frames; no FIFO, dedupe or 409 retry.
- * See change: rework-addons-browse-tab (D5).
+ * See changes: rework-addons-browse-tab (D5), addons-queue-strip-and-result-banners (D4, D7).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { packageQueue } from "../package/package-queue.js";
+import { notificationStack } from "../state/notification-stack.js";
 
 const job = (id: string, source: string, action = "install", extra: Record<string, unknown> = {}) => ({
   id,
@@ -186,18 +187,105 @@ describe("reconnect resync", () => {
   });
 });
 
-describe("drain notice", () => {
-  it("shows the drained counts, updates on settled frames, then hides", () => {
-    vi.useFakeTimers();
-    try {
-      pkgEvent({ type: "package_queue_drained", reloaded: 2, deferred: 1, failed: 0 });
-      expect(packageQueue.getDrainNotice()).toEqual({ reloaded: 2, deferred: 1, failed: 0 });
-      pkgEvent({ type: "package_reload_settled", sessionId: "s3", outcome: "reloaded" });
-      expect(packageQueue.getDrainNotice()).toEqual({ reloaded: 3, deferred: 0, failed: 0 });
-      vi.advanceTimersByTime(10_000);
-      expect(packageQueue.getDrainNotice()).toBeNull();
-    } finally {
-      vi.useRealTimers();
-    }
+const run = (over: Record<string, unknown> = {}) => ({
+  id: "run-1",
+  phase: "ended",
+  endId: "aaaaaaaa-1",
+  total: 2,
+  finished: 2,
+  succeeded: 2,
+  succeededActions: ["install"],
+  failed: [],
+  failedCount: 0,
+  current: null,
+  ...over,
+});
+const offer = (endId = "aaaaaaaa-1") => ({ endId, packages: true, piCore: false });
+const stateWithRun = (r: unknown, o: unknown) =>
+  pkgEvent({ type: "package_queue_state", running: null, queued: [], run: r, reloadOffer: o });
+const stackTexts = () => notificationStack.getSnapshot().entries.map((e) => e.text);
+
+describe("run state and the reload answer", () => {
+  beforeEach(() => notificationStack.__resetForTests());
+
+  it("keeps run + reloadOffer from package_queue_state; a frame without them clears both", () => {
+    stateWithRun(run(), offer());
+    expect(packageQueue.getView().run?.id).toBe("run-1");
+    expect(packageQueue.getView().reloadOffer?.endId).toBe("aaaaaaaa-1");
+    queueState(null);
+    expect(packageQueue.getView().run).toBeNull();
+    expect(packageQueue.getView().reloadOffer).toBeNull();
+  });
+
+  it("F9: a client that loads later rebuilds run + offer from GET /api/packages/queue alone", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => json({ success: true, data: { running: null, queued: [], run: run(), reloadOffer: offer() } })));
+    window.dispatchEvent(new Event("pi-ws-open"));
+    await flush();
+    expect(packageQueue.getView().run?.phase).toBe("ended");
+    expect(packageQueue.getView().reloadOffer?.endId).toBe("aaaaaaaa-1");
+  });
+
+  it("answerRun posts the current endId and reload flag", async () => {
+    const fetchMock = vi.fn(async () => json({ success: true }));
+    vi.stubGlobal("fetch", fetchMock);
+    stateWithRun(run(), offer());
+    await packageQueue.answerRun(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toContain("/api/packages/queue/reload");
+    expect(JSON.parse(init.body as string)).toEqual({ endId: "aaaaaaaa-1", reload: true });
+    expect(stackTexts()).toEqual([]);
+  });
+
+  it("X9a: 409 and the run is gone after the re-read → info banner 'This question is no longer open.'", async () => {
+    stateWithRun(run(), offer());
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) =>
+      init?.method === "POST"
+        ? json({ success: false }, 409)
+        : json({ success: true, data: { running: null, queued: [], run: null, reloadOffer: null } }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    await packageQueue.answerRun(true);
+    expect(packageQueue.getView().run).toBeNull();
+    expect(stackTexts()).toEqual(["This question is no longer open."]);
+    expect(notificationStack.getSnapshot().entries[0].variant).toBe("info");
+  });
+
+  it("X9b: 409 and the run re-opened running → no banner; the state shows the running run", async () => {
+    stateWithRun(run(), offer());
+    const running = run({ phase: "running", endId: null, total: 3, finished: 2, succeeded: 2, current: { label: "c", action: "install" } });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) =>
+        init?.method === "POST"
+          ? json({ success: false }, 409)
+          : json({ success: true, data: { running: null, queued: [], run: running, reloadOffer: null } }),
+      ),
+    );
+    await packageQueue.answerRun(true);
+    expect(packageQueue.getView().run?.phase).toBe("running");
+    expect(stackTexts()).toEqual([]);
+  });
+
+  it("X10: × on a failure-only ended run posts { endId, reload: false }; after the re-read it is gone", async () => {
+    stateWithRun(run({ succeeded: 0, succeededActions: [], failedCount: 2, finished: 2, failed: [{ id: "1", label: "a", action: "install" }] }), null);
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) =>
+      init?.method === "POST"
+        ? json({ success: true })
+        : json({ success: true, data: { running: null, queued: [], run: null, reloadOffer: null } }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    await packageQueue.answerRun(false);
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).toEqual({ endId: "aaaaaaaa-1", reload: false });
+    await packageQueue.resync();
+    expect(packageQueue.getView().run).toBeNull();
+  });
+
+  it("answerRun without an ended run does nothing", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    await packageQueue.answerRun(true);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

@@ -22,7 +22,7 @@ import { EmbeddedExtensionHost } from "../embedded-browser/extension-host.js";
 import { type BrowserHost, createBrowserHost, type EmbeddedPort, type IpcMainPort } from "./ipc.js";
 
 /** Profile id the embedded browser is offered under (satisfies the host's profile-name bounds). */
-export const EMBEDDED_PROFILE = EMBEDDED_BROWSER_PROFILE;
+const EMBEDDED_PROFILE = EMBEDDED_BROWSER_PROFILE;
 
 /**
  * The embedded browser: one hidden window per link hosting `WebContentsView`s in a

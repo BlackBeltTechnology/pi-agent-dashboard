@@ -27,6 +27,15 @@
     ],
     "packages/server/src/pi/pi-resource-activation.ts": [
       "types"
+    ],
+    "packages/electron/src/lib/browser-host/contract.ts": [
+      "types"
+    ],
+    "packages/browser-plugin/src/browser-host-ipc.ts": [
+      "types"
+    ],
+    "packages/electron/src/lib/browser-host/electron-main.ts": [
+      "exports"
     ]
   },
   "rules": {

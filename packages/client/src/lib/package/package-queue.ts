@@ -5,7 +5,8 @@
  * cancel; this module owns no FIFO, no dedupe and no 409 retry.
  *
  * State comes from:
- *   - `package_queue_state`  — authoritative running + queued jobs;
+ *   - `package_queue_state`  — authoritative running + queued jobs, the open run (`run`) and the
+ *     held reload question (`reloadOffer`); the strip and the run banner render from these;
  *   - `package_progress` / `pi_core_update_progress` — the running job's line;
  *   - `package_operation_complete` — terminal success / error / cancelled;
  *   - the pi-core POST response — terminal state for pi-core rows (that route
@@ -20,12 +21,13 @@
  * pi-core job carries `source: "pi-core:<a>,<b>"`; the mirror fans it out to one
  * source per package so each row keeps its own state.
  *
- * See change: rework-addons-browse-tab (D5).
+ * See changes: rework-addons-browse-tab (D5), addons-queue-strip-and-result-banners (D4, D7).
  */
 
-import type { PackageQueueJob } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
+import type { PackageQueueJob, ReloadOffer, RunSummary } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
 import { getApiBase } from "../api/api-context.js";
 import { t as i18nT } from "../i18n/i18n.js";
+import { notificationStack } from "../state/notification-stack.js";
 
 export type PackageScope = "global" | "local";
 export type PackageAction = "install" | "remove" | "update" | "move" | "reset";
@@ -72,20 +74,16 @@ interface SourceOp {
   status: "queued" | "running" | "success" | "error";
 }
 
-/** Notice after a drain: counts of sessions reloaded now, after their turn and failed. */
-export interface DrainNotice {
-  reloaded: number;
-  deferred: number;
-  failed: number;
-}
-
 interface QueueView {
   running: PackageQueueJob | null;
   queuedCount: number;
+  /** The open package run (counts, failures, current job), or `null`. */
+  run: RunSummary | null;
+  /** The held "Reload all sessions?" question of an ended run, or `null`. */
+  reloadOffer: ReloadOffer | null;
 }
 
 const SUCCESS_AUTOCLEAR_MS = 3000;
-const DRAIN_NOTICE_HIDE_MS = 6000;
 
 const pendingKey = (action: PackageAction, source: string) => `${action}\u0000${source}`;
 
@@ -113,8 +111,8 @@ class PackageQueue {
   private autoClearTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private listeners = new Set<() => void>();
   private completionListeners = new Set<() => void>();
-  private drainNotice: DrainNotice | null = null;
-  private drainTimer: ReturnType<typeof setTimeout> | null = null;
+  private run: RunSummary | null = null;
+  private reloadOffer: ReloadOffer | null = null;
   /** Bumped on every change; the React hook's snapshot. */
   version = 0;
 
@@ -260,11 +258,38 @@ class PackageQueue {
   }
 
   getView(): QueueView {
-    return { running: this.running, queuedCount: this.getQueueDepth() };
+    return { running: this.running, queuedCount: this.getQueueDepth(), run: this.run, reloadOffer: this.reloadOffer };
   }
 
-  getDrainNotice(): DrainNotice | null {
-    return this.drainNotice;
+  /**
+   * Answer the ended run with its current `endId`: `reload: true` reloads sessions, `false` drops
+   * the held reload (also the dismissal of a failure-only run). `409` = the question changed or is
+   * gone: re-read state and tell the user only when the run is gone.
+   */
+  async answerRun(reload: boolean): Promise<void> {
+    const endId = this.run?.endId;
+    if (!endId) return;
+    let res: Response;
+    try {
+      res = await fetch(`${getApiBase()}/api/packages/queue/reload`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ endId, reload }),
+      });
+    } catch {
+      return; // unknown outcome: the next frame / reconnect settles it
+    }
+    if (res.status !== 409) return;
+    await this.resync();
+    if (this.run === null) {
+      notificationStack.push({
+        owner: "package-queue",
+        variant: "info",
+        text: i18nT("packages.run.noLongerOpen", undefined, "This question is no longer open."),
+        durationMs: 3000,
+        onDismiss: () => {},
+      });
+    }
   }
 
   /** Subscribe to ANY state transition. Returns unsubscribe fn. */
@@ -289,7 +314,7 @@ class PackageQueue {
       const res = await fetch(`${getApiBase()}/api/packages/queue`);
       const body = await res.json().catch(() => null);
       if (!res.ok || !body?.success || !body.data) return;
-      this.applyState(body.data.running ?? null, Array.isArray(body.data.queued) ? body.data.queued : []);
+      this.applyState(body.data.running ?? null, Array.isArray(body.data.queued) ? body.data.queued : [], body.data.run ?? null, body.data.reloadOffer ?? null);
     } catch {
       /* offline: the next reconnect retries */
     }
@@ -307,9 +332,8 @@ class PackageQueue {
     this.lastTerminalAction.clear();
     for (const t of this.autoClearTimers.values()) clearTimeout(t);
     this.autoClearTimers.clear();
-    if (this.drainTimer) clearTimeout(this.drainTimer);
-    this.drainTimer = null;
-    this.drainNotice = null;
+    this.run = null;
+    this.reloadOffer = null;
     this.notify();
   }
 
@@ -490,9 +514,16 @@ class PackageQueue {
 
   // ── Frames ────────────────────────────────────────────────────
 
-  private applyState(running: PackageQueueJob | null, queued: PackageQueueJob[]): void {
+  private applyState(
+    running: PackageQueueJob | null,
+    queued: PackageQueueJob[],
+    run: RunSummary | null = null,
+    reloadOffer: ReloadOffer | null = null,
+  ): void {
     this.running = running;
     this.queued = queued;
+    this.run = run;
+    this.reloadOffer = reloadOffer;
     // A frame wins over optimistic marks. Package marks the frame lists are mirrored by the
     // frame itself; posted marks it does not list are finished or lost. Pi-core marks live
     // until their POST settles.
@@ -508,7 +539,7 @@ class PackageQueue {
     if (!msg || typeof msg !== "object") return;
     switch (msg.type) {
       case "package_queue_state":
-        this.applyState(msg.running ?? null, Array.isArray(msg.queued) ? msg.queued : []);
+        this.applyState(msg.running ?? null, Array.isArray(msg.queued) ? msg.queued : [], msg.run ?? null, msg.reloadOffer ?? null);
         return;
       case "package_progress": {
         // { type, operationId, event: { source, action, type, message } }
@@ -523,12 +554,6 @@ class PackageQueue {
       }
       case "package_operation_complete":
         this.onComplete(msg);
-        return;
-      case "package_queue_drained":
-        this.onDrained(msg);
-        return;
-      case "package_reload_settled":
-        this.onSettled(msg);
         return;
     }
   };
@@ -553,37 +578,6 @@ class PackageQueue {
       this.fail(source, msg.action, msg.error ?? "Operation failed", false);
       this.finish(false);
     }
-  }
-
-  private onDrained(msg: any): void {
-    this.drainNotice = {
-      reloaded: Number(msg.reloaded) || 0,
-      deferred: Number(msg.deferred) || 0,
-      failed: Number(msg.failed) || 0,
-    };
-    this.scheduleDrainHide();
-    this.notify();
-  }
-
-  private onSettled(msg: any): void {
-    const n = this.drainNotice;
-    if (!n) return;
-    this.drainNotice = {
-      reloaded: n.reloaded + (msg.outcome === "reloaded" ? 1 : 0),
-      deferred: Math.max(0, n.deferred - 1),
-      failed: n.failed + (msg.outcome === "failed" ? 1 : 0),
-    };
-    this.scheduleDrainHide();
-    this.notify();
-  }
-
-  private scheduleDrainHide(): void {
-    if (this.drainTimer) clearTimeout(this.drainTimer);
-    this.drainTimer = setTimeout(() => {
-      this.drainTimer = null;
-      this.drainNotice = null;
-      this.notify();
-    }, DRAIN_NOTICE_HIDE_MS);
   }
 
   /**

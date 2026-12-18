@@ -5,9 +5,11 @@
  */
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { NotificationStackHost } from "../components/primitives/NotificationStackHost.js";
 import { ProviderAuthSection } from "../components/settings/ProviderAuthSection.js";
 import { claudeCompatStore } from "../lib/claude-compat/claude-compat-store.js";
 import { pluginAvailability } from "../lib/plugins/plugin-availability.js";
+import { notificationStack } from "../lib/state/notification-stack.js";
 import { firstRowAction, menuHas, rowAction } from "./provider-row-actions.js";
 
 const ANTHROPIC = { id: "anthropic", name: "Anthropic", flowType: "auth_code" };
@@ -196,4 +198,9 @@ describe("failed save reverts (X1, X2)", () => {
     expect(claudeCompatStore.getSnapshot().value).toBe(false);
     expect(screen.queryByText(/compat is on/i)).toBeNull();
   });
+});
+
+beforeEach(() => {
+  notificationStack.__resetForTests();
+  render(<NotificationStackHost />); // <Toast> is a pass-through into the one notification stack
 });

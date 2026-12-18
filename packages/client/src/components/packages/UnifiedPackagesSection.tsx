@@ -48,7 +48,7 @@ import {
 } from "../../lib/addons/addon-feature-helpers.js";
 import { getApiBase } from "../../lib/api/api-context.js";
 import { useI18n } from "../../lib/i18n/i18n.js";
-import { ADDONS_NPM_SEARCH_EVENT } from "../../lib/package/installed-list-helpers.js";
+import { ADDONS_NPM_SEARCH_EVENT, ADDONS_SET_TAB_EVENT } from "../../lib/package/installed-list-helpers.js";
 import { classifySource } from "../../lib/package/package-classifier.js";
 import { piCoreSource } from "../../lib/package/package-queue.js";
 import { logRejection } from "../../lib/report-error.js";
@@ -144,6 +144,16 @@ export function UnifiedPackagesSection() {
 		window.addEventListener("popstate", onPop);
 		return () => window.removeEventListener("popstate", onPop);
 	}, []);
+	// The queue strip's Show opens the tab holding the failed row.
+	// See change: addons-queue-strip-and-result-banners (D7).
+	useEffect(() => {
+		const onSetTab = (e: Event) => {
+			const next = (e as CustomEvent).detail;
+			if (TABS.includes(next)) setTab(next);
+		};
+		window.addEventListener(ADDONS_SET_TAB_EVENT, onSetTab);
+		return () => window.removeEventListener(ADDONS_SET_TAB_EVENT, onSetTab);
+	}, [setTab]);
 
 	// ── Core data (pi + pi-dashboard) ──
 	const { status, isLoading, error, refresh } = usePiCoreVersions();
@@ -536,7 +546,7 @@ export function UnifiedPackagesSection() {
 				</div>
 			)}
 
-			<div role="tablist" aria-label={t("addons.heading", undefined, "Add-ons")} className="mb-3 flex gap-1 border-b border-[var(--border-primary)]" data-testid="addons-tabs">
+			<div role="tablist" aria-label={t("addons.heading", undefined, "Add-ons")} className="mb-3 flex flex-nowrap gap-1 overflow-x-auto border-b border-[var(--border-primary)]" data-testid="addons-tabs">
 				{TABS.filter((id) => id !== "updates" || updateCount > 0 || tab === "updates").map((id) => (
 					<button
 						key={id}
@@ -547,7 +557,7 @@ export function UnifiedPackagesSection() {
 						aria-controls={`addons-panel-${id}`}
 						onClick={() => setTab(id)}
 						data-testid={`addons-tab-${id}`}
-						className={`focus-ring -mb-px flex min-h-[44px] items-center gap-1.5 border-b-2 px-3 text-[13px] cursor-pointer sm:min-h-[36px] ${
+						className={`focus-ring -mb-px flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-3 text-[13px] cursor-pointer sm:min-h-[36px] ${
 							tab === id
 								? "border-[var(--accent-primary)] font-semibold text-[var(--text-primary)]"
 								: "border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]"

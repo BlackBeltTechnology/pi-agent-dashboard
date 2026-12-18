@@ -66,7 +66,7 @@ interface HostWindow extends Emitter {
  * is served in-process, so no Chrome, loopback shim or token is involved.
  * See change: add-electron-local-agent-browser.
  */
-export interface EmbeddedLink {
+interface EmbeddedLink {
   /** Handshake (initial tab + `extension.initialized`); call after the `open` event. */
   start(): void;
   /** One server -> extension wire string. */

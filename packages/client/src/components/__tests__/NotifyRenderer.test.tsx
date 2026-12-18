@@ -207,10 +207,12 @@ describe("InlineMessage success member (test-plan #F13, #F14)", () => {
   // 2.25 / #F14 — the pre-existing consumers of the success triple are
   // untouched. (The change adds a consumer; it is not the first.)
   it("leaves the existing --severity-success-* consumers in place", () => {
-    const toast = src("../primitives/Toast.tsx");
+    // The one banner column (NotificationStackHost) now owns the toast variant tokens; ToastSlot
+    // maps its protocol levels onto them (success passes through).
+    const host = src("../primitives/NotificationStackHost.tsx");
     const toastSlot = src("../extension-ui/ToastSlot.tsx");
-    expect(toast).toContain("--severity-success-bg");
-    expect(toastSlot).toContain("--severity-success-bg");
+    expect(host).toContain("--severity-success-bg");
+    expect(toastSlot).toContain("levelVariant");
   });
 });
 

@@ -8,10 +8,12 @@ import type {
   ServerToBrowserMessage,
 } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GrantPromptStore } from "../../../lib/access-grants/grant-prompt-store.js";
 import type { PendingPairing } from "../../../lib/pairing/pairing-approval-api.js";
 import { PairingApprovalStore } from "../../../lib/pairing/pairing-approval-store.js";
+import { notificationStack } from "../../../lib/state/notification-stack.js";
+import { NotificationStackHost } from "../../primitives/NotificationStackHost.js";
 import { PairingApprovalHost } from "../PairingApprovalHost.js";
 
 type Handler = (msg: ServerToBrowserMessage) => void;
@@ -310,4 +312,9 @@ describe("PairingApprovalHost", () => {
       expect(screen.getByText("Pairing request handled in another window.")).toBeTruthy();
     });
   });
+});
+
+beforeEach(() => {
+  notificationStack.__resetForTests();
+  render(<NotificationStackHost />); // <Toast> is a pass-through into the one notification stack
 });

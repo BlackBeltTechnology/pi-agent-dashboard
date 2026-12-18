@@ -82,50 +82,59 @@ describe("PiCoreUpdater", () => {
 		expect(events.map((e) => e.phase)).toEqual(["start", "error", "start", "complete"]);
 	});
 
-	it("invokes onAllComplete only when at least one package succeeded", async () => {
-		const onAllComplete = vi.fn().mockResolvedValue(3);
+	it("never respawns inside the job: sessionsReloaded is 0 after a success", async () => {
 		const updater = new PiCoreUpdater({
 			packageManagerWrapper: wrapper,
 			runNpmUpdate: async () => {
 				/* success */
 			},
-			onAllComplete,
 		});
-
 		const out = await updater.update([pkg("pi-foo")]);
-		expect(out.sessionsReloaded).toBe(3);
-		expect(onAllComplete).toHaveBeenCalledTimes(1);
-	});
-
-	it("skips onAllComplete when all packages fail", async () => {
-		const onAllComplete = vi.fn().mockResolvedValue(99);
-		const updater = new PiCoreUpdater({
-			packageManagerWrapper: wrapper,
-			runNpmUpdate: async () => {
-				throw new Error("boom");
-			},
-			onAllComplete,
-		});
-
-		const out = await updater.update([pkg("pi-foo"), pkg("pi-bar")]);
 		expect(out.sessionsReloaded).toBe(0);
-		expect(onAllComplete).not.toHaveBeenCalled();
-		expect(out.results.every((r) => !r.success)).toBe(true);
-	});
-
-	it("returns 0 sessionsReloaded and does not throw when onAllComplete rejects", async () => {
-		const onAllComplete = vi.fn().mockRejectedValue(new Error("reload failed"));
-		const updater = new PiCoreUpdater({
-			packageManagerWrapper: wrapper,
-			runNpmUpdate: async () => {
-				/* success */
-			},
-			onAllComplete,
-		});
-
-		const out = await updater.update([pkg("pi-foo")]);
 		expect(out.results[0].success).toBe(true);
-		expect(out.sessionsReloaded).toBe(0);
+	});
+
+	describe("#E4 run outcome of a pi-core job", () => {
+		it("(a) 1 of 2 ok counts as succeeded and records the pi-core action", async () => {
+			const updater = new PiCoreUpdater({
+				packageManagerWrapper: wrapper,
+				runNpmUpdate: async (p) => {
+					if (p.name === "pi-bad") throw new Error("boom");
+				},
+			});
+			await updater.update([pkg("pi-foo"), pkg("pi-bad")]);
+			const run = wrapper.queueState().run!;
+			expect(run).toMatchObject({ succeeded: 1, failedCount: 0, succeededActions: ["pi-core"] });
+		});
+
+		it("(b) 0 of 2 ok counts as failed", async () => {
+			const updater = new PiCoreUpdater({
+				packageManagerWrapper: wrapper,
+				runNpmUpdate: async () => {
+					throw new Error("boom");
+				},
+			});
+			await updater.update([pkg("pi-foo"), pkg("pi-bar")]);
+			const run = wrapper.queueState().run!;
+			expect(run).toMatchObject({ succeeded: 0, failedCount: 1 });
+			expect(run.failed[0]).toMatchObject({ action: "pi-core", label: "pi" });
+		});
+
+		it("(c) a rejected job counts as failed", async () => {
+			const seam = vi.spyOn(wrapper, "runExclusive");
+			const updater = new PiCoreUpdater({ packageManagerWrapper: wrapper, runNpmUpdate: async () => {} });
+			// Force the job body to reject through the real counted path.
+			const real = seam.getMockImplementation();
+			seam.mockImplementation((fn, opts) => (real ?? PackageManagerWrapper.prototype.runExclusive.bind(wrapper))(
+				async () => {
+					await fn();
+					throw new Error("kaput");
+				},
+				opts,
+			) as never);
+			await expect(updater.update([pkg("pi-foo")])).rejects.toThrow("kaput");
+			expect(wrapper.queueState().run).toMatchObject({ succeeded: 0, failedCount: 1 });
+		});
 	});
 
 	it("waits in the shared queue behind a running exclusive job (no busy error)", async () => {

@@ -137,6 +137,10 @@ describe("PackageManagerWrapper.reset()", () => {
 		// Only npm remains.
 		expect(currentState.globalPackages).toEqual(["npm:pi-web-access"]);
 
+		// Held reload: no automatic reload; the run ends after 1 s, the offer is accepted, ONE fan-out runs.
+		expect(reloadFn).not.toHaveBeenCalled();
+		await vi.waitFor(() => expect(wrapper.queueState().reloadOffer).not.toBeNull(), { timeout: 3000 });
+		wrapper.answerReload(wrapper.queueState().reloadOffer!.endId, true);
 		await vi.waitFor(() => expect(reloadFn).toHaveBeenCalledOnce());
 		expect(completions).toHaveLength(1);
 		expect(completions[0].action).toBe("reset");

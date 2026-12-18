@@ -1,16 +1,15 @@
 /**
  * Browse surface (accepted variant A): a pinned search box over recommended AND npm packages, type
  * chips (All + 5), then either the merged results or the no-query view (compact Recommended +
- * Popular on npm). A one-line queue summary and a short drain notice sit under the search box; the
+ * Popular on npm). The queue line lives in the Add-ons strip, not here; the
  * URL install is a folded `<form>` at the bottom, in the kit `Advanced` disclosure. Built from the settings kit.
  *
- * See change: rework-addons-browse-tab (D5-D9).
+ * See changes: rework-addons-browse-tab (D5-D9), addons-queue-strip-and-result-banners (D8).
  */
 
-import { SettingsNotice } from "@blackbelt-technology/dashboard-plugin-runtime";
 import type { EnrichedRecommendedExtension } from "@blackbelt-technology/pi-dashboard-shared/recommended-extensions.js";
 import type { NpmPackageResult } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
-import { mdiLoading, mdiMagnify, mdiPackageVariantClosed } from "@mdi/js";
+import { mdiLoading, mdiPackageVariantClosed } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -23,6 +22,7 @@ import { BROWSE_TYPES, mergeBrowse } from "../../lib/package/browse-entries.js";
 import { ADDONS_NPM_SEARCH_EVENT, isInstalledOnSurface, visibleInstalledRows } from "../../lib/package/installed-list-helpers.js";
 import { classifySource } from "../../lib/package/package-classifier.js";
 import { Advanced, BTN, CONTROL, Section } from "../settings/kit/index.js";
+import { AddonsSearchInput } from "./AddonsSearchInput.js";
 import { PackageCard } from "./PackageCard.js";
 import { PackageInstallConfirmDialog } from "./PackageInstallConfirmDialog.js";
 import { PackageRow } from "./PackageRow.js";
@@ -57,24 +57,6 @@ const TYPE_LABEL: Record<string, () => string> = {
   prompt: () => i18nT("packages.type.prompts", undefined, "Prompts"),
   "dashboard-plugin": () => i18nT("packages.type.dashboardPlugins", undefined, "Dashboard plugins"),
 };
-
-/** The verb of the running job, for the one-line summary. */
-function summaryText(op: ReturnType<typeof usePackageOperations>["operation"], queued: number): string {
-  const name = op.source.replace(/^npm:/, "");
-  const head =
-    op.action === "install"
-      ? i18nT("packages.summary.installing", { name }, `Installing ${name}`)
-      : op.action === "update"
-        ? i18nT("packages.summary.updating", { name }, `Updating ${name}`)
-        : op.action === "remove"
-          ? i18nT("packages.summary.removing", { name }, `Removing ${name}`)
-          : op.action === "move"
-            ? i18nT("packages.summary.moving", { name }, `Moving ${name}`)
-            : op.action === "reset"
-              ? i18nT("packages.summary.resetting", { name }, `Resetting ${name}`)
-              : (op.label ?? name);
-  return queued > 0 ? `${head} · ${i18nT("common.queuedCount", { count: queued }, `${queued} queued`)}` : head;
-}
 
 export function PackageBrowser({
   scope,
@@ -190,26 +172,19 @@ export function PackageBrowser({
     );
   };
 
-  const running = operations.operation.status === "running";
-  const drain = operations.drainNotice;
-
   return (
     <div className="flex flex-col" data-testid="package-browser">
       {/* Pinned search + type chips (first control of the surface). */}
-      <div className="sticky top-0 z-10 -mx-1 bg-[var(--bg-primary)] px-1 pb-3 pt-1" data-testid="search-bar">
-        <label className="relative block">
-          <span className="sr-only">{t("packages.searchLabel", undefined, "Search packages")}</span>
-          <Icon path={mdiMagnify} size={0.75} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-secondary)]" />
-          <input
-            type="search"
-            ref={searchInputRef}
-            value={search.query}
-            onChange={(e) => search.setQuery(e.target.value)}
-            placeholder={t("packages.searchRecommendedAndNpm", undefined, "Search recommended and npm packages: name, keyword or feature")}
-            className="focus-ring min-h-[40px] w-full rounded-lg border border-[var(--border-secondary)] bg-[var(--bg-tertiary)] focus:border-[var(--accent-primary)] pl-10 pr-3 text-[14px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
-            data-testid="package-search-input"
-          />
-        </label>
+      <div className="sticky top-0 z-10 -mx-1 bg-[var(--settings-surface,var(--bg-primary))] px-1 pb-3 pt-1" data-testid="search-bar">
+        {/* Same field as the Installed tab filter (shared AddonsSearchInput). */}
+        <AddonsSearchInput
+          inputRef={searchInputRef}
+          value={search.query}
+          onChange={search.setQuery}
+          placeholder={t("packages.searchRecommendedAndNpm", undefined, "Search recommended and npm packages: name, keyword or feature")}
+          ariaLabel={t("packages.searchLabel", undefined, "Search packages")}
+          testId="package-search-input"
+        />
         <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label={t("packages.packageType", undefined, "Package type")} data-testid="type-chips">
           {["", ...BROWSE_TYPES].map((id) => (
             <button
@@ -228,26 +203,6 @@ export function PackageBrowser({
             </button>
           ))}
         </div>
-        {/* One-line queue summary + the drain notice (success tone; no info-tone notice). */}
-        {running && (
-          <p className="mt-2 flex items-center gap-1.5 text-[12px] text-[var(--text-secondary)]" role="status" data-testid="queue-summary">
-            <Icon path={mdiLoading} size={0.5} className="animate-spin motion-reduce:animate-none" aria-hidden />
-            {summaryText(operations.operation, operations.queueDepth)}
-          </p>
-        )}
-        {drain && (
-          <div className="mt-2">
-            <SettingsNotice tone="success" testId="queue-drain-notice">
-              {[
-                t("packages.drain.reloaded", { count: drain.reloaded }, `${drain.reloaded} reloaded`),
-                drain.deferred > 0 ? t("packages.drain.deferred", { count: drain.deferred }, `${drain.deferred} after its turn`) : null,
-                drain.failed > 0 ? t("packages.drain.failed", { count: drain.failed }, `${drain.failed} failed`) : null,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </SettingsNotice>
-          </div>
-        )}
       </div>
 
       {/* Installed Packages — every source shape, uniform PackageRow (workspace tab only). */}

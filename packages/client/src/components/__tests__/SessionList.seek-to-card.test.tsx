@@ -26,6 +26,7 @@ import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Router } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
+import { NotificationStackHost } from "../primitives/NotificationStackHost.js";
 import { SessionList } from "../session/SessionList.js";
 import { ThemeProvider } from "../settings/ThemeProvider.js";
 import { setSidebarSearch } from "./sidebar-search-helper.js";
@@ -125,6 +126,8 @@ const Harness = React.forwardRef<Ctl, {
   return (
     <TestRouter>
       <ThemeProvider>
+        {/* <Toast> is a pass-through into the one notification stack; this is its host. */}
+        <NotificationStackHost />
         <SessionList
           sessions={props.sessions}
           selectedId={selectedId}
