@@ -76,3 +76,17 @@ export function probeView(probe: Record<string, unknown>): Record<string, unknow
 }
 
 export const settle = () => new Promise((r) => setTimeout(r, 10));
+
+/**
+ * Provider-path modes (P3-P6): `fallback` = today's core (in-core `@` fallback
+ * when no provider is present); `provider-only` = fallback disabled by the test
+ * flag, as after P7. Every provider-path test runs in both.
+ */
+export const PROVIDER_MODES = ["fallback", "provider-only"] as const;
+export type ProviderMode = (typeof PROVIDER_MODES)[number];
+
+/** Switch core's alias fallback for the module graph (reset with `"fallback"`). */
+export async function setProviderMode(mode: ProviderMode): Promise<void> {
+  const { __setAliasProviderOnlyForTests } = await import("../../provider-register.js");
+  __setAliasProviderOnlyForTests(mode === "provider-only");
+}

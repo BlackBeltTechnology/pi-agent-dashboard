@@ -29,7 +29,7 @@ Vitest tests for `scripts/*.mjs`. One row per file. Split out of `scripts/AGENTS
 | `discord-release-announce.test.mjs` | → see `discord-release-announce.test.mjs.AGENTS.md` |
 | `e2e-canary-seed.test.mjs` | → see `e2e-canary-seed.test.mjs.AGENTS.md` |
 | `encoded-cwd-oneliner.test.mjs` | #E10 shell one-liner = `encodeFolderPath`. See change: add-session-ui-deep-links-for-agents. |
-| `host-api-surface.test.mjs` | Bump-rule table for `host-api-surface.mjs` (#E29), committed snapshot is current, accent-token expansion, unexpanded … |
+| `host-api-surface.test.mjs` | Bump-rule table for `host-api-surface.mjs` (#E29), committed snapshot is current, accent-token expansion, unexpanded … Pins snapshot 3.2.0. See change: extract-roles-from-core. |
 | `biome-undeclared-dependencies.test.mjs` | Guardrails for the `noUndeclaredDependencies` config in `biome.json`. → see `biome-undeclared-dependencies.test.mjs.AGENTS.md` |
 | `claude-plugin-ensure-dashboard.test.mjs` | Behaviour tests for `ensure-dashboard.sh` (test-plan E3–E34, P1, X1–X10): |
 | `claude-plugin-ensure-dashboard.budget.test.mjs` | Budget lane: P1 up dashboard reported within 5 s (script + `--check`), moved whole (M-scripts-01). See change: migrate-budget-assertions. |

@@ -16,6 +16,10 @@
  * `roles:get-all` probe reports at least one assigned role. See change:
  * roles-discovery-via-list-roles.
  *
+ * Answers the generic alias seams (`model:alias-providers`,
+ * `model:expand-alias`, `model:alias-defaults`) for `@` refs through the shared
+ * resolver copy (`./alias-provider.ts`). See change: extract-roles-from-core.
+ *
  * Names no tool: the bridge that owns the delegation tool (subagents) emits the
  * probe and attaches the bullets. With the roles plugin off there is no
  * guidance; with no delegation bridge nothing attaches it. See change:
@@ -28,6 +32,7 @@ import {
   registerBridgeInboundHandler,
   registerDashboardNativeCommand,
 } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/bridge-seams.js";
+import { registerRoleAliasProvider } from "./alias-provider.js";
 import {
   ROLES_GET_ALL_CHANNEL,
   ROLES_PRESET_DELETE_CHANNEL,
@@ -123,6 +128,9 @@ export default function activate(ctx: unknown): void {
   if (!events || typeof events.on !== "function") return;
   const bus = events as Events;
   try {
+    // `@` alias provider first, synchronously: it must exist before any
+    // `session_start` handler resolves a ref. See change: extract-roles-from-core (3.1, 3.5).
+    registerRoleAliasProvider(bus);
     registerRoleEventHandlers(bus);
     // The Settings → Roles UI replaces the `/roles` slash command in the dashboard.
     registerDashboardNativeCommand("roles");

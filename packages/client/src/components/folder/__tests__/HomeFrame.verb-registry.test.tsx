@@ -1,12 +1,13 @@
 /**
  * Home-verb handler registry dispatch from `HomeFrame` (change:
  * extract-roles-from-core, P2 task 2.6). Test-plan C26 (2.27), C27 (2.28),
- * C28-at-the-bridge (2.29): a plugin-registered handler is tier-checked by the
- * host BEFORE its validator; its prefill reproduces the 1.12 golden; invalid
+ * C28-at-the-bridge (2.29): a plugin-registered handler is validated and
+ * tier-checked by the host before dispatch (schema first since P3 task 3.4,
+ * like the built-in verbs); its prefill reproduces the 1.12 golden; invalid
  * payloads are logged once per (directory, reason); with no handler and no
  * core branch the verb is ignored with one log line.
  */
-import { type HomeVerbHandler, registerHomeVerbHandler } from "@blackbelt-technology/dashboard-plugin-runtime/host";
+import { type HomeVerbHandler, registerHomeVerbHandler } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { __resetHomeVerbHandlersForTests } from "@blackbelt-technology/dashboard-plugin-runtime/test-support";
 import type { HomeStatusSnapshot } from "@blackbelt-technology/pi-dashboard-shared/home-bridge.js";
 import type { HomeMarker } from "@blackbelt-technology/pi-dashboard-shared/home-marker.js";

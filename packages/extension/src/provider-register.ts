@@ -1414,13 +1414,25 @@ function expandAliasOnBus(events: AliasBus, probe: any, ref: string): { literal:
   return undefined;
 }
 
+let aliasProviderOnly = false;
+
+/**
+ * TEST FLAG (P3-P6): disable the in-core `@` fallback so every `@` ref goes
+ * through `model:expand-alias` (no provider → the generic error, as after P7).
+ * Provider-path tests also run in this mode. Deleted with the fallback in P7.
+ * See change: extract-roles-from-core (design "Phases" P2/P3).
+ */
+export function __setAliasProviderOnlyForTests(on: boolean): void {
+  aliasProviderOnly = on;
+}
+
 async function resolveModelProbe(probe: any, ref: string, events?: AliasBus): Promise<void> {
   // 1) Alias indirection. A present bus alias provider (presence probe) owns
   //    `@` refs; the in-core role reader below is the P2-P6 fallback used only
   //    when NO provider is present. See change: extract-roles-from-core (D1).
   let literal = ref;
   let refLevel: string | undefined;
-  if (literal.startsWith("@") && events && aliasProviderPresent(events, literal)) {
+  if (literal.startsWith("@") && events && (aliasProviderOnly || aliasProviderPresent(events, literal))) {
     const expanded = expandAliasOnBus(events, probe, ref);
     if (!expanded) return;
     literal = expanded.literal;

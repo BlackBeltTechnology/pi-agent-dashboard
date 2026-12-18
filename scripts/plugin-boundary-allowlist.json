@@ -113,6 +113,14 @@
       "removedBy": "never"
     },
     {
+      "from": "packages/extension/src/__tests__/model-resolve-roles-plugin.test.ts",
+      "to": "roles-plugin",
+      "kind": "test",
+      "reason": "Integration test (extract-roles-from-core A2-A4): core model:resolve against the real roles plugin bridge alias provider; core seam tests use the recorded fixture provider.",
+      "disposition": "integration-keep",
+      "removedBy": "never"
+    },
+    {
       "from": "packages/extension/src/__tests__/system-prompt-structured-contributions.test.ts",
       "to": "roles-plugin",
       "kind": "test",

@@ -60,17 +60,17 @@
   "model-resolve/absent|@coding:low": {
     "sync": {
       "ref": "@coding:low",
-      "error": "Role \"@coding:low\" is not assigned in ~/.pi/agent/providers.json#roles.",
       "available": {
         "roles": {}
-      }
+      },
+      "error": "Role \"@coding\" is not assigned in ~/.pi/agent/providers.json#roles."
     },
     "settled": {
       "ref": "@coding:low",
-      "error": "Role \"@coding:low\" is not assigned in ~/.pi/agent/providers.json#roles.",
       "available": {
         "roles": {}
-      }
+      },
+      "error": "Role \"@coding\" is not assigned in ~/.pi/agent/providers.json#roles."
     }
   },
   "model-resolve/absent|@fast": {
@@ -124,17 +124,17 @@
   "model-resolve/absent|@fast:high": {
     "sync": {
       "ref": "@fast:high",
-      "error": "Role \"@fast:high\" is not assigned in ~/.pi/agent/providers.json#roles.",
       "available": {
         "roles": {}
-      }
+      },
+      "error": "Role \"@fast\" is not assigned in ~/.pi/agent/providers.json#roles."
     },
     "settled": {
       "ref": "@fast:high",
-      "error": "Role \"@fast:high\" is not assigned in ~/.pi/agent/providers.json#roles.",
       "available": {
         "roles": {}
-      }
+      },
+      "error": "Role \"@fast\" is not assigned in ~/.pi/agent/providers.json#roles."
     }
   },
   "model-resolve/absent|@ghost": {
@@ -188,17 +188,17 @@
   "model-resolve/absent|@planning:minimal": {
     "sync": {
       "ref": "@planning:minimal",
-      "error": "Role \"@planning:minimal\" is not assigned in ~/.pi/agent/providers.json#roles.",
       "available": {
         "roles": {}
-      }
+      },
+      "error": "Role \"@planning\" is not assigned in ~/.pi/agent/providers.json#roles."
     },
     "settled": {
       "ref": "@planning:minimal",
-      "error": "Role \"@planning:minimal\" is not assigned in ~/.pi/agent/providers.json#roles.",
       "available": {
         "roles": {}
-      }
+      },
+      "error": "Role \"@planning\" is not assigned in ~/.pi/agent/providers.json#roles."
     }
   },
   "model-resolve/absent|@presetonly": {
@@ -562,17 +562,17 @@
   "model-resolve/empty-roles|@coding:low": {
     "sync": {
       "ref": "@coding:low",
-      "error": "Role \"@coding:low\" is not assigned in ~/.pi/agent/providers.json#roles.",
       "available": {
         "roles": {}
-      }
+      },
+      "error": "Role \"@coding\" is not assigned in ~/.pi/agent/providers.json#roles."
     },
     "settled": {
       "ref": "@coding:low",
-      "error": "Role \"@coding:low\" is not assigned in ~/.pi/agent/providers.json#roles.",
       "available": {
         "roles": {}
-      }
+      },
+      "error": "Role \"@coding\" is not assigned in ~/.pi/agent/providers.json#roles."
     }
   },
   "model-resolve/empty-roles|@fast": {
@@ -626,17 +626,17 @@
   "model-resolve/empty-roles|@fast:high": {
     "sync": {
       "ref": "@fast:high",
-      "error": "Role \"@fast:high\" is not assigned in ~/.pi/agent/providers.json#roles.",
       "available": {
         "roles": {}
-      }
+      },
+      "error": "Role \"@fast\" is not assigned in ~/.pi/agent/providers.json#roles."
     },
     "settled": {
       "ref": "@fast:high",
-      "error": "Role \"@fast:high\" is not assigned in ~/.pi/agent/providers.json#roles.",
       "available": {
         "roles": {}
-      }
+      },
+      "error": "Role \"@fast\" is not assigned in ~/.pi/agent/providers.json#roles."
     }
   },
   "model-resolve/empty-roles|@ghost": {
@@ -690,17 +690,17 @@
   "model-resolve/empty-roles|@planning:minimal": {
     "sync": {
       "ref": "@planning:minimal",
-      "error": "Role \"@planning:minimal\" is not assigned in ~/.pi/agent/providers.json#roles.",
       "available": {
         "roles": {}
-      }
+      },
+      "error": "Role \"@planning\" is not assigned in ~/.pi/agent/providers.json#roles."
     },
     "settled": {
       "ref": "@planning:minimal",
-      "error": "Role \"@planning:minimal\" is not assigned in ~/.pi/agent/providers.json#roles.",
       "available": {
         "roles": {}
-      }
+      },
+      "error": "Role \"@planning\" is not assigned in ~/.pi/agent/providers.json#roles."
     }
   },
   "model-resolve/empty-roles|@presetonly": {
@@ -1076,21 +1076,21 @@
   "model-resolve/fast-only|@coding:low": {
     "sync": {
       "ref": "@coding:low",
-      "error": "Role \"@coding:low\" is not assigned in ~/.pi/agent/providers.json#roles.",
       "available": {
         "roles": {
           "fast": "anthropic/claude-haiku-4-5:low"
         }
-      }
+      },
+      "error": "Role \"@coding\" is not assigned in ~/.pi/agent/providers.json#roles."
     },
     "settled": {
       "ref": "@coding:low",
-      "error": "Role \"@coding:low\" is not assigned in ~/.pi/agent/providers.json#roles.",
       "available": {
         "roles": {
           "fast": "anthropic/claude-haiku-4-5:low"
         }
-      }
+      },
+      "error": "Role \"@coding\" is not assigned in ~/.pi/agent/providers.json#roles."
     }
   },
   "model-resolve/fast-only|@fast": {
@@ -1160,10 +1160,27 @@
   },
   "model-resolve/fast-only|@fast:high": {
     "sync": {
-      "ref": "@fast:high"
+      "ref": "@fast:high",
+      "thinkingLevel": "high",
+      "model": {
+        "provider": "anthropic",
+        "id": "claude-haiku-4-5"
+      },
+      "resolved": "anthropic/claude-haiku-4-5"
     },
     "settled": {
-      "ref": "@fast:high"
+      "ref": "@fast:high",
+      "thinkingLevel": "high",
+      "model": {
+        "provider": "anthropic",
+        "id": "claude-haiku-4-5"
+      },
+      "resolved": "anthropic/claude-haiku-4-5",
+      "auth": {
+        "ok": true,
+        "apiKey": "key-anthropic",
+        "headers": {}
+      }
     }
   },
   "model-resolve/fast-only|@ghost": {
@@ -1229,21 +1246,21 @@
   "model-resolve/fast-only|@planning:minimal": {
     "sync": {
       "ref": "@planning:minimal",
-      "error": "Role \"@planning:minimal\" is not assigned in ~/.pi/agent/providers.json#roles.",
       "available": {
         "roles": {
           "fast": "anthropic/claude-haiku-4-5:low"
         }
-      }
+      },
+      "error": "Role \"@planning\" is not assigned in ~/.pi/agent/providers.json#roles."
     },
     "settled": {
       "ref": "@planning:minimal",
-      "error": "Role \"@planning:minimal\" is not assigned in ~/.pi/agent/providers.json#roles.",
       "available": {
         "roles": {
           "fast": "anthropic/claude-haiku-4-5:low"
         }
-      }
+      },
+      "error": "Role \"@planning\" is not assigned in ~/.pi/agent/providers.json#roles."
     }
   },
   "model-resolve/fast-only|@presetonly": {
@@ -1639,17 +1656,17 @@
   "model-resolve/malformed|@coding:low": {
     "sync": {
       "ref": "@coding:low",
-      "error": "Role \"@coding:low\" is not assigned in ~/.pi/agent/providers.json#roles.",
       "available": {
         "roles": {}
-      }
+      },
+      "error": "Role \"@coding\" is not assigned in ~/.pi/agent/providers.json#roles."
     },
     "settled": {
       "ref": "@coding:low",
-      "error": "Role \"@coding:low\" is not assigned in ~/.pi/agent/providers.json#roles.",
       "available": {
         "roles": {}
-      }
+      },
+      "error": "Role \"@coding\" is not assigned in ~/.pi/agent/providers.json#roles."
     }
   },
   "model-resolve/malformed|@fast": {
@@ -1703,17 +1720,17 @@
   "model-resolve/malformed|@fast:high": {
     "sync": {
       "ref": "@fast:high",
-      "error": "Role \"@fast:high\" is not assigned in ~/.pi/agent/providers.json#roles.",
       "available": {
         "roles": {}
-      }
+      },
+      "error": "Role \"@fast\" is not assigned in ~/.pi/agent/providers.json#roles."
     },
     "settled": {
       "ref": "@fast:high",
-      "error": "Role \"@fast:high\" is not assigned in ~/.pi/agent/providers.json#roles.",
       "available": {
         "roles": {}
-      }
+      },
+      "error": "Role \"@fast\" is not assigned in ~/.pi/agent/providers.json#roles."
     }
   },
   "model-resolve/malformed|@ghost": {
@@ -1767,17 +1784,17 @@
   "model-resolve/malformed|@planning:minimal": {
     "sync": {
       "ref": "@planning:minimal",
-      "error": "Role \"@planning:minimal\" is not assigned in ~/.pi/agent/providers.json#roles.",
       "available": {
         "roles": {}
-      }
+      },
+      "error": "Role \"@planning\" is not assigned in ~/.pi/agent/providers.json#roles."
     },
     "settled": {
       "ref": "@planning:minimal",
-      "error": "Role \"@planning:minimal\" is not assigned in ~/.pi/agent/providers.json#roles.",
       "available": {
         "roles": {}
-      }
+      },
+      "error": "Role \"@planning\" is not assigned in ~/.pi/agent/providers.json#roles."
     }
   },
   "model-resolve/malformed|@presetonly": {
@@ -2159,23 +2176,23 @@
   "model-resolve/naming-bare|@coding:low": {
     "sync": {
       "ref": "@coding:low",
-      "error": "Role \"@coding:low\" is not assigned in ~/.pi/agent/providers.json#roles.",
       "available": {
         "roles": {
           "naming": "claude-haiku-4-5",
           "fast": "anthropic/claude-haiku-4-5"
         }
-      }
+      },
+      "error": "Role \"@coding\" is not assigned in ~/.pi/agent/providers.json#roles."
     },
     "settled": {
       "ref": "@coding:low",
-      "error": "Role \"@coding:low\" is not assigned in ~/.pi/agent/providers.json#roles.",
       "available": {
         "roles": {
           "naming": "claude-haiku-4-5",
           "fast": "anthropic/claude-haiku-4-5"
         }
-      }
+      },
+      "error": "Role \"@coding\" is not assigned in ~/.pi/agent/providers.json#roles."
     }
   },
   "model-resolve/naming-bare|@fast": {
@@ -2247,10 +2264,27 @@
   },
   "model-resolve/naming-bare|@fast:high": {
     "sync": {
-      "ref": "@fast:high"
+      "ref": "@fast:high",
+      "thinkingLevel": "high",
+      "model": {
+        "provider": "anthropic",
+        "id": "claude-haiku-4-5"
+      },
+      "resolved": "anthropic/claude-haiku-4-5"
     },
     "settled": {
-      "ref": "@fast:high"
+      "ref": "@fast:high",
+      "thinkingLevel": "high",
+      "model": {
+        "provider": "anthropic",
+        "id": "claude-haiku-4-5"
+      },
+      "resolved": "anthropic/claude-haiku-4-5",
+      "auth": {
+        "ok": true,
+        "apiKey": "key-anthropic",
+        "headers": {}
+      }
     }
   },
   "model-resolve/naming-bare|@ghost": {
@@ -2323,23 +2357,23 @@
   "model-resolve/naming-bare|@planning:minimal": {
     "sync": {
       "ref": "@planning:minimal",
-      "error": "Role \"@planning:minimal\" is not assigned in ~/.pi/agent/providers.json#roles.",
       "available": {
         "roles": {
           "naming": "claude-haiku-4-5",
           "fast": "anthropic/claude-haiku-4-5"
         }
-      }
+      },
+      "error": "Role \"@planning\" is not assigned in ~/.pi/agent/providers.json#roles."
     },
     "settled": {
       "ref": "@planning:minimal",
-      "error": "Role \"@planning:minimal\" is not assigned in ~/.pi/agent/providers.json#roles.",
       "available": {
         "roles": {
           "naming": "claude-haiku-4-5",
           "fast": "anthropic/claude-haiku-4-5"
         }
-      }
+      },
+      "error": "Role \"@planning\" is not assigned in ~/.pi/agent/providers.json#roles."
     }
   },
   "model-resolve/naming-bare|@presetonly": {
@@ -2769,23 +2803,23 @@
   "model-resolve/naming-ghost|@coding:low": {
     "sync": {
       "ref": "@coding:low",
-      "error": "Role \"@coding:low\" is not assigned in ~/.pi/agent/providers.json#roles.",
       "available": {
         "roles": {
           "naming": "nope/missing-model",
           "fast": "anthropic/claude-haiku-4-5"
         }
-      }
+      },
+      "error": "Role \"@coding\" is not assigned in ~/.pi/agent/providers.json#roles."
     },
     "settled": {
       "ref": "@coding:low",
-      "error": "Role \"@coding:low\" is not assigned in ~/.pi/agent/providers.json#roles.",
       "available": {
         "roles": {
           "naming": "nope/missing-model",
           "fast": "anthropic/claude-haiku-4-5"
         }
-      }
+      },
+      "error": "Role \"@coding\" is not assigned in ~/.pi/agent/providers.json#roles."
     }
   },
   "model-resolve/naming-ghost|@fast": {
@@ -2857,10 +2891,27 @@
   },
   "model-resolve/naming-ghost|@fast:high": {
     "sync": {
-      "ref": "@fast:high"
+      "ref": "@fast:high",
+      "thinkingLevel": "high",
+      "model": {
+        "provider": "anthropic",
+        "id": "claude-haiku-4-5"
+      },
+      "resolved": "anthropic/claude-haiku-4-5"
     },
     "settled": {
-      "ref": "@fast:high"
+      "ref": "@fast:high",
+      "thinkingLevel": "high",
+      "model": {
+        "provider": "anthropic",
+        "id": "claude-haiku-4-5"
+      },
+      "resolved": "anthropic/claude-haiku-4-5",
+      "auth": {
+        "ok": true,
+        "apiKey": "key-anthropic",
+        "headers": {}
+      }
     }
   },
   "model-resolve/naming-ghost|@ghost": {
@@ -2938,23 +2989,23 @@
   "model-resolve/naming-ghost|@planning:minimal": {
     "sync": {
       "ref": "@planning:minimal",
-      "error": "Role \"@planning:minimal\" is not assigned in ~/.pi/agent/providers.json#roles.",
       "available": {
         "roles": {
           "naming": "nope/missing-model",
           "fast": "anthropic/claude-haiku-4-5"
         }
-      }
+      },
+      "error": "Role \"@planning\" is not assigned in ~/.pi/agent/providers.json#roles."
     },
     "settled": {
       "ref": "@planning:minimal",
-      "error": "Role \"@planning:minimal\" is not assigned in ~/.pi/agent/providers.json#roles.",
       "available": {
         "roles": {
           "naming": "nope/missing-model",
           "fast": "anthropic/claude-haiku-4-5"
         }
-      }
+      },
+      "error": "Role \"@planning\" is not assigned in ~/.pi/agent/providers.json#roles."
     }
   },
   "model-resolve/naming-ghost|@presetonly": {
@@ -3378,21 +3429,21 @@
   "model-resolve/naming-only|@coding:low": {
     "sync": {
       "ref": "@coding:low",
-      "error": "Role \"@coding:low\" is not assigned in ~/.pi/agent/providers.json#roles.",
       "available": {
         "roles": {
           "naming": "openai/gpt-5-mini"
         }
-      }
+      },
+      "error": "Role \"@coding\" is not assigned in ~/.pi/agent/providers.json#roles."
     },
     "settled": {
       "ref": "@coding:low",
-      "error": "Role \"@coding:low\" is not assigned in ~/.pi/agent/providers.json#roles.",
       "available": {
         "roles": {
           "naming": "openai/gpt-5-mini"
         }
-      }
+      },
+      "error": "Role \"@coding\" is not assigned in ~/.pi/agent/providers.json#roles."
     }
   },
   "model-resolve/naming-only|@fast": {
@@ -3458,21 +3509,21 @@
   "model-resolve/naming-only|@fast:high": {
     "sync": {
       "ref": "@fast:high",
-      "error": "Role \"@fast:high\" is not assigned in ~/.pi/agent/providers.json#roles.",
       "available": {
         "roles": {
           "naming": "openai/gpt-5-mini"
         }
-      }
+      },
+      "error": "Role \"@fast\" is not assigned in ~/.pi/agent/providers.json#roles."
     },
     "settled": {
       "ref": "@fast:high",
-      "error": "Role \"@fast:high\" is not assigned in ~/.pi/agent/providers.json#roles.",
       "available": {
         "roles": {
           "naming": "openai/gpt-5-mini"
         }
-      }
+      },
+      "error": "Role \"@fast\" is not assigned in ~/.pi/agent/providers.json#roles."
     }
   },
   "model-resolve/naming-only|@ghost": {
@@ -3541,21 +3592,21 @@
   "model-resolve/naming-only|@planning:minimal": {
     "sync": {
       "ref": "@planning:minimal",
-      "error": "Role \"@planning:minimal\" is not assigned in ~/.pi/agent/providers.json#roles.",
       "available": {
         "roles": {
           "naming": "openai/gpt-5-mini"
         }
-      }
+      },
+      "error": "Role \"@planning\" is not assigned in ~/.pi/agent/providers.json#roles."
     },
     "settled": {
       "ref": "@planning:minimal",
-      "error": "Role \"@planning:minimal\" is not assigned in ~/.pi/agent/providers.json#roles.",
       "available": {
         "roles": {
           "naming": "openai/gpt-5-mini"
         }
-      }
+      },
+      "error": "Role \"@planning\" is not assigned in ~/.pi/agent/providers.json#roles."
     }
   },
   "model-resolve/naming-only|@presetonly": {
@@ -3986,10 +4037,27 @@
   },
   "model-resolve/standard|@coding:low": {
     "sync": {
-      "ref": "@coding:low"
+      "ref": "@coding:low",
+      "thinkingLevel": "low",
+      "model": {
+        "provider": "openai",
+        "id": "gpt-5"
+      },
+      "resolved": "openai/gpt-5"
     },
     "settled": {
-      "ref": "@coding:low"
+      "ref": "@coding:low",
+      "thinkingLevel": "low",
+      "model": {
+        "provider": "openai",
+        "id": "gpt-5"
+      },
+      "resolved": "openai/gpt-5",
+      "auth": {
+        "ok": true,
+        "apiKey": "key-openai",
+        "headers": {}
+      }
     }
   },
   "model-resolve/standard|@fast": {
@@ -4091,10 +4159,27 @@
   },
   "model-resolve/standard|@fast:high": {
     "sync": {
-      "ref": "@fast:high"
+      "ref": "@fast:high",
+      "thinkingLevel": "high",
+      "model": {
+        "provider": "anthropic",
+        "id": "claude-haiku-4-5"
+      },
+      "resolved": "anthropic/claude-haiku-4-5"
     },
     "settled": {
-      "ref": "@fast:high"
+      "ref": "@fast:high",
+      "thinkingLevel": "high",
+      "model": {
+        "provider": "anthropic",
+        "id": "claude-haiku-4-5"
+      },
+      "resolved": "anthropic/claude-haiku-4-5",
+      "auth": {
+        "ok": true,
+        "apiKey": "key-anthropic",
+        "headers": {}
+      }
     }
   },
   "model-resolve/standard|@ghost": {
@@ -4173,10 +4258,27 @@
   },
   "model-resolve/standard|@planning:minimal": {
     "sync": {
-      "ref": "@planning:minimal"
+      "ref": "@planning:minimal",
+      "thinkingLevel": "minimal",
+      "model": {
+        "provider": "anthropic",
+        "id": "claude-opus-4-5"
+      },
+      "resolved": "anthropic/claude-opus-4-5"
     },
     "settled": {
-      "ref": "@planning:minimal"
+      "ref": "@planning:minimal",
+      "thinkingLevel": "minimal",
+      "model": {
+        "provider": "anthropic",
+        "id": "claude-opus-4-5"
+      },
+      "resolved": "anthropic/claude-opus-4-5",
+      "auth": {
+        "ok": true,
+        "apiKey": "key-anthropic",
+        "headers": {}
+      }
     }
   },
   "model-resolve/standard|@presetonly": {

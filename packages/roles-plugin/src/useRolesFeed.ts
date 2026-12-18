@@ -52,6 +52,14 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
+/** Non-React read of the feed store (the browser alias provider's frame source). */
+export function getRolesFeedState(): RolesFeedState {
+  return state;
+}
+
+/** Fire `listener` on every store patch (each `roles_list` / `models_list` frame). Returns the unsubscribe fn. */
+export const subscribeRolesFeed = subscribe;
+
 /** Test helper: forget every frame received so far. */
 export function resetRolesFeed(): void {
   state = {};

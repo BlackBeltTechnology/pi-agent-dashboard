@@ -1,6 +1,7 @@
 /**
  * Task 1.1 smoke: the parity corpus loads and covers every row kind the design
- * names, the divergence list starts empty, and the guarded `assertGolden`
+ * names, the divergence list holds only entries added in the task where the
+ * behaviour changes (P1-P2: none; P3: divergence 3), and the guarded `assertGolden`
  * helper fails on ANY field difference. See change: extract-roles-from-core.
  */
 import { describe, expect, it } from "vitest";
@@ -34,8 +35,15 @@ describe("alias parity corpus", () => {
     expect(aliasParityCases(corpus)).toHaveLength(Object.keys(configs).length * refs.length);
   });
 
-  it("starts with an empty divergence list", () => {
-    expect(loadAliasParityDivergences()).toEqual({});
+  it("lists exactly the divergence-3 `@x:<level>` model:resolve rows (P3)", () => {
+    const level = /\|@[^:]*:(off|minimal|low|medium|high|xhigh|max)$/;
+    const expected = Object.fromEntries(
+      aliasParityCases(corpus)
+        .filter((c) => level.test(c.caseId))
+        .map((c) => [`model-resolve/${c.caseId}`, 3]),
+    );
+    expect(Object.keys(expected).length).toBeGreaterThan(0);
+    expect(loadAliasParityDivergences()).toEqual(expected);
   });
 
   it("assertGolden passes on an identical value", () => {

@@ -10,6 +10,15 @@
  * See change: decouple-plugins-from-core.
  */
 export { PLUGIN_HOST_API_VERSION, satisfiesHostApi } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/host-api.js";
+// Browser alias registry: plugin registration (core reads through `./host`).
+// See change: extract-roles-from-core (D3).
+export {
+  type AliasEntry,
+  type BrowserAliasProvider,
+  type ProviderAliasAnswer,
+  registerAliasProvider,
+  unregisterAliasProvider,
+} from "./alias-registry.js";
 export {
   ComposerDockRow,
   type ComposerDockRowProps,
@@ -36,6 +45,15 @@ export {
   invalidateFolderProject,
   useFolderProject,
 } from "./folder-project.js";
+// Home-frame verb handlers: plugin registration (the host bridge looks them up
+// through `./host`). See change: extract-roles-from-core (D10).
+export {
+  type HomeVerbContext,
+  type HomeVerbHandler,
+  type HomeVerbValidation,
+  registerHomeVerbHandler,
+  unregisterHomeVerbHandler,
+} from "./home-verb-registry.js";
 export {
   lazyClaim,
 } from "./lazy-claim.js";

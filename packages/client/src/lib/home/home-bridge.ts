@@ -11,6 +11,8 @@
  *
  * See change: add-welcome-tutorial (home-frame-bridge spec, design D3/D4).
  */
+
+import type { HomeVerbHandler } from "@blackbelt-technology/dashboard-plugin-runtime";
 import {
   HOME_ASSET_MAX_BYTES,
   type HomeAssetResultPayload,
@@ -25,7 +27,6 @@ import {
   parseHomeEnvelope,
   parseHomeFrameMessage,
 } from "@blackbelt-technology/pi-dashboard-shared/home-bridge.js";
-import type { HomeVerbHandler } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 
 type HomeAssetFetchResult =
   | { ok: true; buffer: ArrayBuffer; contentType: string }
@@ -191,9 +192,11 @@ export function createHomeBridge(opts: HomeBridgeOptions): HomeBridge {
       if (!env.ok) return reject(env.reason, safeType(event.data) ?? env.reason);
       const owned = opts.verbHandler?.(env.value.type);
       if (owned) {
-        if (!owned.tiers.includes(tier)) return reject("verb-not-allowed", env.value.type);
+        // Schema before tier, like the built-in verbs below, so a plugin-served verb logs the
+        // same reason the core branch did (1.12 goldens). See change: extract-roles-from-core (3.4).
         const valid = owned.validate(env.value.payload);
         if (!valid.ok) return reject(valid.reason, env.value.type);
+        if (!owned.tiers.includes(tier)) return reject("verb-not-allowed", env.value.type);
         owned.handle(valid.value, { dir, tier, navigate: (to) => handlers.navigate(to) });
         return;
       }

@@ -18,8 +18,11 @@
  * snapshot (roles, presets, active preset, role-name schema) changes on disk, so
  * an `update_roles` tool call or a hand edit reaches clients live.
  *
+ * Registers the server `@` alias provider (`host.registerAliasProvider`, read
+ * by everyone through `model.aliases`).
+ *
  * See change: add-roles-read-api, default-model-follows-role,
- * decouple-roles-plugin-bridge-wiring.
+ * decouple-roles-plugin-bridge-wiring, extract-roles-from-core.
  */
 
 import { homedir } from "node:os";
@@ -28,6 +31,7 @@ import type { ServerPluginContext } from "@blackbelt-technology/dashboard-plugin
 import { getDashboardConfigDir } from "@blackbelt-technology/pi-dashboard-shared/dashboard-paths.js";
 import { readRoleConfigFromDisk } from "@blackbelt-technology/pi-dashboard-shared/role-config-disk.js";
 import { DEFAULT_ROLE_NAMES, overlayRoles, type RoleConfig } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
+import { createRoleServerAliasProvider } from "./alias-provider.js";
 import { registerDefaultModelUsage, remirrorPiDefaults } from "./host-default-model.js";
 import { createRoleBindings } from "./role-bindings.js";
 import { startRoleWatcher } from "./role-watcher.js";
@@ -69,6 +73,10 @@ export function rolesFrameFromConfig(cfg: RoleConfig): Record<string, unknown> {
 
 async function registerPlugin(ctx: ServerPluginContext): Promise<void> {
   ctx.logger.info("roles-plugin server entry activated");
+
+  // `@` alias provider (`model.aliases`), registered synchronously before the
+  // host listens. Absent seam (older host) → skipped. See change: extract-roles-from-core (D2).
+  ctx.registerAliasProvider?.(createRoleServerAliasProvider());
 
   ctx.registerPiHandler(ROLES_LIST_MESSAGE, (envelope) => {
     const frame = toRolesListFrame(envelope);

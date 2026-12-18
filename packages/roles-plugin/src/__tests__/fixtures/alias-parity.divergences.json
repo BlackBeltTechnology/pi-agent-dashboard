@@ -1,1 +1,26 @@
-{}
+{
+  "model-resolve/absent|@coding:low": 3,
+  "model-resolve/absent|@fast:high": 3,
+  "model-resolve/absent|@planning:minimal": 3,
+  "model-resolve/empty-roles|@coding:low": 3,
+  "model-resolve/empty-roles|@fast:high": 3,
+  "model-resolve/empty-roles|@planning:minimal": 3,
+  "model-resolve/fast-only|@coding:low": 3,
+  "model-resolve/fast-only|@fast:high": 3,
+  "model-resolve/fast-only|@planning:minimal": 3,
+  "model-resolve/malformed|@coding:low": 3,
+  "model-resolve/malformed|@fast:high": 3,
+  "model-resolve/malformed|@planning:minimal": 3,
+  "model-resolve/naming-bare|@coding:low": 3,
+  "model-resolve/naming-bare|@fast:high": 3,
+  "model-resolve/naming-bare|@planning:minimal": 3,
+  "model-resolve/naming-ghost|@coding:low": 3,
+  "model-resolve/naming-ghost|@fast:high": 3,
+  "model-resolve/naming-ghost|@planning:minimal": 3,
+  "model-resolve/naming-only|@coding:low": 3,
+  "model-resolve/naming-only|@fast:high": 3,
+  "model-resolve/naming-only|@planning:minimal": 3,
+  "model-resolve/standard|@coding:low": 3,
+  "model-resolve/standard|@fast:high": 3,
+  "model-resolve/standard|@planning:minimal": 3
+}
