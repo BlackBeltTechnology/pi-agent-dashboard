@@ -45,7 +45,7 @@ describe("19.37 AE37 what search finds", () => {
     expect(headings.has("Models › Model proxy")).toBe(true);
   });
   it("matches the heap keyword with the reason and the key", () => {
-    const hit = find(searchSettings("oom", pages()), "Memory limit per session (MB)");
+    const hit = find(searchSettings("oom", pages()), "Memory limit per session");
     expect(hit?.why).toBe("matches “oom”");
     expect(hit?.keyName).toBe("sessionHeap.maxOldSpaceMb");
   });
@@ -55,14 +55,15 @@ describe("19.37 AE37 what search finds", () => {
     expect(ids("tunnel")[0]).toBe("tunnel");
   });
   it("finds a page title and an add-on page; one loaded after the static index was built", () => {
-    expect(searchSettings("flows", pages())).toEqual([]);
+    // "Workflows" (Folder access › Trust settings) holds "flows", so only the PAGE hit is absent before the add-on loads.
+    expect(searchSettings("flows", pages()).filter((h) => h.kind === "page")).toEqual([]);
     const hit = searchSettings("flows", pages([{ id: "flows", label: "Flows" }]))[0];
     expect(hit).toMatchObject({ kind: "page", pageKey: "plugins/flows", heading: "Add-on settings › Flows", path: "/settings/plugins/flows" });
   });
   it("marks a field whose config key changed in the draft", () => {
     const hits = searchSettings("oom", pages(), { changedKeys: new Set(["sessionHeap.maxOldSpaceMb"]) });
-    expect(find(hits, "Memory limit per session (MB)")?.changed).toBe(true);
-    expect(find(hits, "Server memory limit (MB)")?.changed).toBe(false);
+    expect(find(hits, "Memory limit per session")?.changed).toBe(true);
+    expect(find(hits, "Server memory limit")?.changed).toBe(false);
   });
   it("Folder settings: only that folder's pages (no Server hit)", () => {
     const folder = folderSearchPages(FOLDER_SETTINGS_PAGES, (p) => `/folder/x/settings/${p}`);
@@ -133,5 +134,99 @@ describe("plugin searchEntries merge (S6)", () => {
   });
   it("an entry without configKey has no field jump target", () => {
     expect(find(q("zebra"), "Zebra knob")?.field).toBeUndefined();
+  });
+});
+
+// See change: settings-search-coverage — option labels, block titles, camelCase key words, typo tier.
+describe("settings-search-coverage: exact matching on the real index", () => {
+  const ids = (q: string) => searchSettings(q, pages()).map((h) => h.id);
+  const hit = (q: string, id: string) => searchSettings(q, pages()).find((h) => h.id === id);
+
+  it("E1 a camelCase key word finds both replay rows on Server", () => {
+    expect(hit("replay", "server-replay-mode")?.pageKey).toBe("server");
+    expect(hit("replay", "server-max-replay")?.pageKey).toBe("server");
+  });
+  it("E2 an option label finds its row and says why", () => {
+    expect(hit("recent only", "server-replay-mode")?.why).toBe("matches “Recent only”");
+  });
+  it("E3 the block title finds the rows inside it, shown as their section", () => {
+    for (const id of ["server-max-cached", "server-replay-mode"]) expect(hit("session memory limits", id)?.section).toBe("Session memory limits");
+  });
+  it("E4 a row in a block still matches \"advanced\"", () => {
+    expect(ids("advanced replay")).toContain("server-replay-mode");
+  });
+  it.each([
+    ["Events kept per session", "server-max-events"],
+    ["Size kept per session", "server-max-bytes"],
+    ["Longest stored text", "server-max-string"],
+    ["Browser send buffer", "server-ws-buffer"],
+    ["Total size across sessions", "server-max-total"],
+    ["Sessions kept in memory", "server-max-cached"],
+    ["Events sent when reopening", "server-max-replay"],
+    ["Replay window shape", "server-replay-mode"],
+  ])("E5 the Session memory limits row \"%s\" is found on Server", (label, id) => {
+    const h = hit(label, id);
+    expect(h?.pageKey).toBe("server");
+    expect(h?.section).toBe("Session memory limits");
+  });
+  it("E6 a config-dependent label is found either way", () => {
+    expect(ids("hosts that skip sign-in")).toContain("trusted-networks");
+    expect(ids("networks that may ask to join")).toContain("trusted-networks");
+  });
+  it("E14 a label match outranks a key-segment-only match after the camelCase split", () => {
+    const hits = searchSettings("events", pages());
+    const first = hits.findIndex((h) => h.label === "Events kept per session");
+    expect(first).toBeGreaterThanOrEqual(0);
+    hits.forEach((h, i) => {
+      if (!h.label.toLowerCase().includes("events") && h.kind === "field") expect(i).toBeGreaterThan(first);
+    });
+  });
+  it("E15 a page title only an add-on has is still not found as a page on the enlarged index", () => {
+    expect(searchSettings("flows", pages()).filter((h) => h.kind === "page")).toEqual([]);
+  });
+});
+
+describe("settings-search-coverage: one-edit typo tier", () => {
+  const chat = [{ key: "chat", label: "Chat", group: "Workspace", path: "/settings/chat" }];
+  const entry = (id: string, label: string, hint = ""): SearchEntry => ({ id, page: "chat", section: "S", label, hint, kw: [] });
+
+  it("E7 \"sesison memory\" lists Sessions kept in memory first among the Server fuzzy rows", () => {
+    const fuzzy = searchSettings("sesison memory", pages()).filter((h) => h.pageKey === "server" && h.why?.startsWith("similar to"));
+    expect(fuzzy[0]?.id).toBe("server-max-cached");
+    expect(fuzzy[0]?.why).toBe("similar to “sessions”");
+    expect(fuzzy.length).toBeGreaterThan(1);
+  });
+  it("E8 a 5-letter typo matches, a 4-letter one does not", () => {
+    expect(searchSettings("tokne", pages()).map((h) => h.id)).toContain("chat-tokens");
+    for (const h of searchSettings("prot", pages())) expect(h.why ?? "").not.toMatch(/^similar to/);
+  });
+  it.each([["gatewway"], ["gatway"], ["gatexay"], ["gaetway"]])("E9 one edit (%s) finds the field with the typo reason", (q) => {
+    const hits = searchSettings(q, chat, {}, [entry("gw", "Gateway timeout")]);
+    expect(hits.map((h) => [h.id, h.why])).toEqual([["gw", "similar to “gateway”"]]);
+  });
+  it("E9 two edits find nothing", () => {
+    expect(searchSettings("gaetwya", chat, {}, [entry("gw", "Gateway timeout")])).toEqual([]);
+  });
+  it("E10 one swap matches the start of a longer word", () => {
+    expect(searchSettings("sesison", chat, {}, [entry("sk", "Sessions kept")]).map((h) => h.id)).toEqual(["sk"]);
+  });
+  it("E11 page titles and help text are not fuzzy-matched", () => {
+    for (const h of searchSettings("sever", pages())) {
+      if (h.kind !== "field") continue;
+      // Listed for its own words (typo match, help text, keyword) — never only because "sever" ~ the page title "Server".
+      expect(h.why !== undefined || h.label.toLowerCase().includes("sever"), `${h.id} listed only by the page title`).toBe(true);
+    }
+    expect(searchSettings("sever", pages()).map((h) => h.id)).not.toContain("server-web-port");
+    expect(searchSettings("wacthdog", chat, {}, [entry("wd", "Tunnel check", "Restarts the watchdog")])).toEqual([]);
+  });
+  it("E12 an exact help-text hit is listed before a fuzzy label hit", () => {
+    const hits = searchSettings("router", chat, {}, [entry("b", "Routre limits"), entry("a", "Mode", "router mode")]);
+    expect(hits.map((h) => h.id)).toEqual(["a", "b"]);
+  });
+  it("E13 the cap applies after the tier sort: 12 exact hits, the fuzzy one dropped", () => {
+    const list = [entry("fz", "Wdiget extra"), ...Array.from({ length: 13 }, (_, i) => entry(`x${i}`, `Other ${i}`, "a widget"))];
+    const hits = searchSettings("widget", chat, {}, list);
+    expect(hits).toHaveLength(12);
+    expect(hits.map((h) => h.id)).not.toContain("fz");
   });
 });

@@ -169,7 +169,7 @@ export function SecurityOverviewPage() {
 
       <Section title={i18nT("settings.securityOverviewPage.effectivePosture", undefined, "Effective posture")} help={i18nT("settings.securityOverviewPage.whatIsTrueRightNow", undefined, "What is true right now, layer by layer. Change opens the page that controls it.")} testId="posture">
         {layers.map((l) => (
-          <Row key={l.id} label={l.name} help={l.why} testId={`posture-${l.id}`}>
+          <Row key={l.id} label={l.name} help={l.why} testId={`posture-${l.id}`} linkOnly>
             <SettingsStatusPill tone={l.tone}>{l.pill}</SettingsStatusPill>
             <button type="button" className={TEXT_BTN} onClick={() => go(l.to)}>Change</button>
           </Row>
@@ -191,7 +191,7 @@ export function SecurityOverviewPage() {
             <AllowedHostsSection observedOnly mode={config.hostGate?.mode ?? "enforce"} allowedHosts={config.allowedHosts ?? []}
               onModeChange={() => {}} onAllowedHostsChange={(hosts) => update((c) => { c.allowedHosts = hosts; })} onNavigate={navigate} />
           </Row>
-          <Row label="Trusted Types" keyName="security.trustedTypes" help="Blocks risky script injection in the browser. Enforce without testing can break pages, so it starts as report only.">
+          <Row label="Trusted Types" testId="trusted-types" keyName="security.trustedTypes" help="Blocks risky script injection in the browser. Enforce without testing can break pages, so it starts as report only.">
             {config.trustedTypesEnvOverride
               ? <>{envChip("PI_DASHBOARD_TRUSTED_TYPES", "tt-env-chip")}<SettingsStatusPill tone="info">{i18nT("settings.securityOverviewPage.setByEnvironment", undefined, "Set by environment")}</SettingsStatusPill></>
               : (
@@ -212,7 +212,7 @@ export function SecurityOverviewPage() {
           <ListEditor testId="bypass-urls-editor" validate={validateBypassPath} label="Paths that skip sign-in" keyName="auth.bypassUrls" items={config.auth?.bypassUrls ?? []}
             onChange={(urls) => update((c) => { if (!c.auth) c.auth = { secret: "", providers: {} }; c.auth.bypassUrls = urls; })} addLabel="Add path" empty="None. Every request needs sign-in or pairing."
             help="Requests to these paths are not checked. Add one only for webhooks you trust, such as /webhooks/github." />
-          <Row label={i18nT("settings.securityOverviewPage.trustWholeNetworks", undefined, "Trust whole networks")} status={<SettingsStatusPill tone="warning">{i18nT("settings.securityOverviewPage.legacy", undefined, "Legacy")}</SettingsStatusPill>} help={`Today: ${config.network?.trustMode === "legacy" ? "on" : "off"}. Pairing each device is used instead. The switch and the network list live in Remote access › On my Wi-Fi.`}>
+          <Row linkOnly label={i18nT("settings.securityOverviewPage.trustWholeNetworks", undefined, "Trust whole networks")} status={<SettingsStatusPill tone="warning">{i18nT("settings.securityOverviewPage.legacy", undefined, "Legacy")}</SettingsStatusPill>} help={`Today: ${config.network?.trustMode === "legacy" ? "on" : "off"}. Pairing each device is used instead. The switch and the network list live in Remote access › On my Wi-Fi.`}>
             <button type="button" className={TEXT_BTN} onClick={() => openRemoteAccess(navigate, { way: "wifi", scroll: "legacy-toggle" })}>Open Remote access</button>
           </Row>
         </div>

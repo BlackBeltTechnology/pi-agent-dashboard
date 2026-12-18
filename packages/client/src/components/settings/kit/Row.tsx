@@ -19,7 +19,7 @@ const NOTE_TONE: Record<NoteTone, string> = {
  * (never a description). `stacked` puts the control under the label (text, lists).
  * See change: redesign-settings-ux-and-onboarding.
  */
-export function Row({ label, help, keyName, def, status, note, noteTone = "muted", children, stacked, indent, disabled, testId, onHover }: {
+export function Row({ label, help, keyName, def, status, note, noteTone = "muted", children, stacked, indent, disabled, testId, onHover, linkOnly }: {
   label: ReactNode;
   help?: ReactNode;
   keyName?: string;
@@ -34,6 +34,11 @@ export function Row({ label, help, keyName, def, status, note, noteTone = "muted
   testId?: string;
   /** Pointer entered (`true`) / left (`false`) the row element itself. */
   onHover?: (hovered: boolean) => void;
+  /**
+   * Status / link-only row that binds no setting: not a search-index field row (no `data-field-row`).
+   * See change: settings-search-coverage (D3).
+   */
+  linkOnly?: boolean;
 }) {
   const tipLabel = typeof label === "string" ? label : "this setting";
   const flash = useContext(FlashCtx);
@@ -56,6 +61,7 @@ export function Row({ label, help, keyName, def, status, note, noteTone = "muted
     <div
       ref={ref}
       data-testid={testId}
+      data-field-row={linkOnly ? undefined : ""}
       role="group"
       aria-label={typeof label === "string" ? label : undefined}
       data-flash={lit ? "true" : undefined}

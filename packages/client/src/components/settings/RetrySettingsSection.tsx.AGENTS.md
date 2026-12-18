@@ -4,4 +4,6 @@ Editor for pi's OWN retry policy — ALL SEVEN fields (`retry.{enabled,maxRetrie
 
 - settings-hotfix: waits shown/entered in s|min (`parseWait`, exact BigInt half-up; unedited wait keeps stored ms); Tries/First wait/Longest wait in one `retry-fields` row; one `retry-summary` line; `retry-schedule-*`, `retry-cap-notice`, `retry-scope-note` retired; scope in row HelpTip. See change: settings-hotfix.
 
+- Agent-level `Field` and provider `NumField` are field rows: row `data-testid` = `retry-{maxretries,basedelay,maxdelay,provider-timeout,provider-maxretries,provider-maxdelay}`, inputs keep `<id>-input`; `Field` carries `data-field-row` + `role=group` + `aria-label`. "Show" toggle lists the provider rows in `data-reveals` (search jump opens it). See change: settings-search-coverage.
+
 `save` result carries `deferredSessions?`; status via `savedReloadText("retry", …)` (`retry.savedDeferred` when deferred > 0). See change: fix-reload-during-run.
