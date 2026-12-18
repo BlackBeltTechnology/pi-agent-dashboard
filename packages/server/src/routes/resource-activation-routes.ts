@@ -259,14 +259,17 @@ export function registerResourceActivationRoutes(
         deps.registrySessions(),
       );
       let reloaded = 0;
+      let deferred = 0;
       for (const sid of ids) {
-        // Count only sessions a reload path actually accepted. `dispatchReload`
-        // returns "error" when no path existed and "refused" for a busy
-        // session, so neither inflates the reported count.
+        // `reloaded` counts only sessions a reload path actually took now
+        // (`respawn` / `forwarded`); a busy session is `deferred` at enqueue
+        // and reloaded once idle; `error` (no path, failed respawn) counts in
+        // neither. See change: fix-reload-during-run.
         const outcome = await deps.dispatchReload(sid);
-        if (outcome !== "error" && outcome !== "refused") reloaded++;
+        if (outcome === "respawn" || outcome === "forwarded") reloaded++;
+        else if (outcome === "deferred" || outcome === "merged") deferred++;
       }
-      return { success: true, data: { reloaded } } satisfies ApiResponse;
+      return { success: true, data: { reloaded, deferred } } satisfies ApiResponse;
     },
   );
 }

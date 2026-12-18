@@ -17,3 +17,5 @@ Core dashboard shared type surface. Exports `DashboardSession`, `DashboardEvent`
 - `Architect*` types, `FlowRecentTool`, `FlowDetailEntry` removed (flows-plugin owns the last two). See change: externalize-flows-and-subagents (D8).
 
 - `DashboardSession.capabilities?: {btw?:1}` — runtime copy of `session_register.capabilities`. See change: add-btw-side-thread.
+
+**`CommandFeedbackData` (fix-reload-during-run):** `status` adds non-terminal `deferred`; `busy?: true` marks a bridge `/reload` error that pi refused as streaming/compacting (server re-queues). See change: fix-reload-during-run.

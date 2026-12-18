@@ -1,24 +1,25 @@
 /**
  * Consolidated event tiny satellite tests (merged from 8 files).
  */
+
+import { mkdtempSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { readSessionMeta } from "@blackbelt-technology/pi-dashboard-shared/session-meta.js";
+import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { WebSocket } from "ws";
 import { getAuthStatus } from "../auth/provider-auth-storage.js";
 import { wireEvents } from "../event-wiring.js";
 import { _resetForTests, getLatestCatalogue } from "../package/provider-catalogue-cache.js";
 import { createBrowserGateway } from "../pairing/browser-gateway.js";
 import { createPendingForkRegistry } from "../pending/pending-fork-registry.js";
 import { createMemoryEventStore } from "../persistence/memory-event-store.js";
-import { _resetForwardedReloads, dispatchReload, type DispatchReloadContext } from "../rpc-keeper/dispatch-reload.js";
+import { _resetForwardedReloads, type DispatchReloadContext, dispatchReload } from "../rpc-keeper/dispatch-reload.js";
 import { createServer, type DashboardServer } from "../server.js";
 import { createMemorySessionManager } from "../session/memory-session-manager.js";
 import { proofWebSocket } from "../test-support/local-credential-stamp.js";
 import { makeFakeDirectoryService } from "./helpers/load-fixtures.js";
-import { readSessionMeta } from "@blackbelt-technology/pi-dashboard-shared/session-meta.js";
-import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
-import { mkdtempSync, writeFileSync } from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { WebSocket } from "ws";
 
 describe("event-wiring-dispatch-tombstone", () => {
 /**
@@ -750,7 +751,8 @@ function watchCtx(feedback: string[]): DispatchReloadContext {
     getSession: () => ({ status: "idle" }),
     isSessionConnected: () => true,
     sendToSession: () => true,
-    respawn: async () => {},
+    respawn: async () => "completed",
+    serverStartedAt: 0,
     emitCommandFeedback: (_s, _c, status, message) => feedback.push(`${status}:${message ?? ""}`),
   };
 }

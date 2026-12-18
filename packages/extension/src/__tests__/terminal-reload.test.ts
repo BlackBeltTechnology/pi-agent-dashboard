@@ -403,3 +403,62 @@ describe("bridge ownership release on session replacement (#1175)", () => {
     expect(BRIDGE_RELEASE_REASONS).not.toContain("quit");
   });
 });
+
+describe("busy-aware reload (change: fix-reload-during-run)", () => {
+  const idle = { streaming: false, compacting: false, settling: false, backgroundWork: [] as Array<{ kind: string; count: number; label?: string }> };
+  function setupBusy(state: () => typeof idle) {
+    const sendUserMessage = vi.fn();
+    const tr = createTerminalReload({ pi: { sendUserMessage }, getSessionId: () => SID, getBusyState: state, mintToken: () => "tok-b" });
+    return { tr, sendUserMessage };
+  }
+
+  it.each([
+    { name: "settling", state: { ...idle, settling: true }, expectWork: /settling/ },
+    { name: "flow 1", state: { ...idle, backgroundWork: [{ kind: "flow", count: 1, label: "batch:apply" }] }, expectWork: /flow "batch:apply"/ },
+  ])("E29: human /__dashboard_reload refuses with a warning naming the work — $name (test-plan #E29)", async ({ state, expectWork }) => {
+    const { tr } = setupBusy(() => state);
+    const ctx = mockCtx();
+    await tr.handleReloadCommand("", ctx);
+    expect(ctx.reload).not.toHaveBeenCalled();
+    expect(ctx.ui.notify).toHaveBeenCalledWith(expect.stringMatching(expectWork), "warning");
+  });
+
+  it("E29: human reload runs when clear (test-plan #E29)", async () => {
+    const { tr } = setupBusy(() => idle);
+    const ctx = mockCtx();
+    await tr.handleReloadCommand("", ctx);
+    expect(ctx.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("E29: server-forwarded reload (token path) is never refused by background work (test-plan #E29)", async () => {
+    const { tr, sendUserMessage } = setupBusy(() => ({ ...idle, backgroundWork: [{ kind: "flow", count: 1, label: "f" }] }));
+    const p = tr.reload();
+    expect(sendUserMessage).toHaveBeenCalledWith("/__dashboard_reload tok-b", { expandPromptTemplates: true });
+    const ctx = mockCtx(async () => {});
+    fire(tr.handleReloadCommand("tok-b", ctx));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ctx.reload).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(FINISH_TIMEOUT_MS);
+    await p;
+  });
+
+  it.each([
+    { name: "streaming", state: { ...idle, streaming: true } },
+    { name: "compacting", state: { ...idle, compacting: true } },
+  ])("E14: forwarded reload while $name reports busy before self-dispatch (test-plan #E14)", async ({ state }) => {
+    const { tr, sendUserMessage } = setupBusy(() => state);
+    await expect(tr.reload()).resolves.toMatchObject({ ok: false, busy: true });
+    expect(sendUserMessage).not.toHaveBeenCalled();
+    expect(readPendingReload()).toBeUndefined();
+  });
+
+  it("E14: command handler emits command_feedback error with busy:true (test-plan #E14)", async () => {
+    const sink = vi.fn();
+    const { tr } = setupBusy(() => ({ ...idle, streaming: true }));
+    const handler = createCommandHandler({} as any, SID, { eventSink: sink, reload: tr.reload });
+    await handler.handle({ type: "send_prompt", sessionId: SID, text: "/reload" } as any);
+    const fb = reloadFeedback(sink);
+    expect(fb).toHaveLength(1);
+    expect(fb[0]).toMatchObject({ status: "error", busy: true });
+  });
+});

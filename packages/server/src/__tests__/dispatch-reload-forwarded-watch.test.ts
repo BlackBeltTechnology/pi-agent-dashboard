@@ -23,7 +23,8 @@ function terminalCtx(opts: { connected?: (sid: string) => boolean } = {}) {
     getSession: () => ({ status: "idle" }),
     isSessionConnected: opts.connected ?? (() => true),
     sendToSession,
-    respawn: vi.fn(async () => {}),
+    respawn: vi.fn(async () => "completed" as const),
+    serverStartedAt: 0,
     emitCommandFeedback: (sessionId, command, status, message) =>
       feedback.push({ sessionId, command, status, message }),
   };
@@ -43,14 +44,12 @@ afterEach(() => {
 });
 
 describe("forwarded-reload watch", () => {
-  it("E8: a second reload while the first is in flight is refused and not forwarded", async () => {
+  it("E8: a second reload while the first is in flight joins it — merged, not forwarded, no error", async () => {
     const h = terminalCtx();
     expect(await dispatchReload("S1", h.ctx)).toBe("forwarded");
-    expect(await dispatchReload("S1", h.ctx)).toBe("refused");
+    expect(await dispatchReload("S1", h.ctx)).toBe("merged");
     expect(h.sendToSession).toHaveBeenCalledTimes(1);
-    expect(h.feedback).toHaveLength(1);
-    expect(h.feedback[0]).toMatchObject({ command: "/reload", status: "error" });
-    expect(h.feedback[0].message).toMatch(/already in progress/);
+    expect(h.feedback).toEqual([]);
   });
 
   it("E9: the watch survives unregister/re-register and is settled by the bridge feedback", async () => {
@@ -65,7 +64,7 @@ describe("forwarded-reload watch", () => {
     expect(settleForwardedReload("S1")).toBe("settled");
     await vi.advanceTimersByTimeAsync(77_000);
     expect(h.feedback).toEqual([]);
-    // Watch map empty: a new reload is forwarded, not refused.
+    // Watch map empty: a new reload is forwarded, not merged.
     expect(await dispatchReload("S1", h.ctx)).toBe("forwarded");
   });
 
@@ -101,23 +100,16 @@ describe("forwarded-reload watch", () => {
     expect(h.sendToSession).toHaveBeenCalledTimes(2);
   });
 
-  it("X12: fan-out with one in-flight session → refused + one error; the other forwarded; count excludes the refusal", async () => {
+  it("X12: fan-out with one in-flight session → merged, no error; the other forwarded; both count as reloaded", async () => {
     const h = terminalCtx();
     await dispatchReload("BUSY", h.ctx);
     h.sendToSession.mockClear();
     const outcomes: string[] = [];
-    let reloaded = 0;
-    for (const sid of ["BUSY", "IDLE"]) {
-      const outcome = await dispatchReload(sid, h.ctx);
-      outcomes.push(outcome);
-      // Same counting rule as `/api/resources/reload`.
-      if (outcome !== "error" && outcome !== "refused") reloaded++;
-    }
-    expect(outcomes).toEqual(["refused", "forwarded"]);
-    expect(reloaded).toBe(1);
+    for (const sid of ["BUSY", "IDLE"]) outcomes.push(await dispatchReload(sid, h.ctx));
+    expect(outcomes).toEqual(["merged", "forwarded"]);
     expect(h.sendToSession).toHaveBeenCalledTimes(1);
     expect(h.sendToSession).toHaveBeenCalledWith("IDLE", "/reload");
-    expect(h.feedback.filter((f) => f.sessionId === "BUSY" && f.status === "error")).toHaveLength(1);
+    expect(h.feedback.filter((f) => f.sessionId === "BUSY")).toEqual([]);
   });
 
   it("X11: feedback inside a replay-skip window is persisted + broadcast once and settles the watch", async () => {
@@ -162,26 +154,38 @@ describe("forwarded-reload watch", () => {
   });
 });
 
-describe("onForwardedSettled hook (rework-addons-browse-tab)", () => {
-  it("X6: forwarded deadline with no bridge feedback fires onForwardedSettled(S,false) exactly once", async () => {
+describe("onTerminal hook (fix-reload-during-run; replaces onForwardedSettled)", () => {
+  it("X6: forwarded deadline with no bridge feedback fires onTerminal(S,false) exactly once", async () => {
     const h = terminalCtx();
-    const onForwardedSettled = vi.fn();
-    expect(await dispatchReload("S", h.ctx, { onForwardedSettled })).toBe("forwarded");
+    const onTerminal = vi.fn();
+    expect(await dispatchReload("S", h.ctx, { onTerminal })).toBe("forwarded");
+    expect(onTerminal).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(FORWARDED_RELOAD_DEADLINE_MS + 1);
-    expect(onForwardedSettled).toHaveBeenCalledTimes(1);
-    expect(onForwardedSettled).toHaveBeenCalledWith("S", false);
+    expect(onTerminal).toHaveBeenCalledTimes(1);
+    expect(onTerminal).toHaveBeenCalledWith("S", false);
     await vi.advanceTimersByTimeAsync(FORWARDED_RELOAD_DEADLINE_MS * 2);
-    expect(onForwardedSettled).toHaveBeenCalledTimes(1);
+    expect(onTerminal).toHaveBeenCalledTimes(1);
   });
 
-  it("bridge feedback fires onForwardedSettled(S,true) once and the deadline stays silent", async () => {
+  it("bridge feedback fires onTerminal(S,true) once and the deadline stays silent", async () => {
     const h = terminalCtx();
-    const onForwardedSettled = vi.fn();
-    await dispatchReload("S", h.ctx, { onForwardedSettled });
+    const onTerminal = vi.fn();
+    await dispatchReload("S", h.ctx, { onTerminal });
     expect(settleForwardedReload("S")).toBe("settled");
     await vi.advanceTimersByTimeAsync(FORWARDED_RELOAD_DEADLINE_MS * 2);
-    expect(onForwardedSettled).toHaveBeenCalledTimes(1);
-    expect(onForwardedSettled).toHaveBeenCalledWith("S", true);
+    expect(onTerminal).toHaveBeenCalledTimes(1);
+    expect(onTerminal).toHaveBeenCalledWith("S", true);
+  });
+
+  it("a joined (merged) request observes the same terminal", async () => {
+    const h = terminalCtx();
+    const first = vi.fn();
+    const joined = vi.fn();
+    await dispatchReload("S", h.ctx, { onTerminal: first });
+    expect(await dispatchReload("S", h.ctx, { onTerminal: joined })).toBe("merged");
+    settleForwardedReload("S");
+    expect(first).toHaveBeenCalledWith("S", true);
+    expect(joined).toHaveBeenCalledWith("S", true);
   });
 
   it("isReloadArmed is true from forward until settle", async () => {

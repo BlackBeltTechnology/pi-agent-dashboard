@@ -37,6 +37,8 @@ export async function getPiRetryPolicy(): Promise<PiRetryPolicy> {
 export interface PutPiRetryResult {
   policy: PiRetryPolicy;
   reloadedSessions: number;
+  /** Sessions whose reload waits until idle. See change: fix-reload-during-run. */
+  deferredSessions?: number;
 }
 
 export async function putPiRetryPolicy(policy: PiRetryPolicy): Promise<PutPiRetryResult> {
