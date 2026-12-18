@@ -1,0 +1,11 @@
+# Changes that must ship before this one. Each entry: `- change: <name>` with an optional `reason: <why>`.
+blocked_by:
+  - change: add-remote-worker-delegation
+    reason: provides the worker daemon, /ws/worker channel, worker_spawn/worker_hello frames, repo cache + delta bundles, task container and relay that provisioning extends
+# Changes the dashboard may infer a dependency on that are NOT one (suppresses the inferred edge).
+not_blocked_by:
+  - change: add-nested-worker-delegation
+    reason: independent sibling; both extend add-remote-worker-delegation without touching each other's capabilities
+# Changes that are related but impose no order.
+related:
+  - change: add-nested-worker-delegation

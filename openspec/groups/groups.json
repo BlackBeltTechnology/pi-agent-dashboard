@@ -2,15 +2,15 @@
   "schemaVersion": 1,
   "groups": [
     {
-      "id": "ticketing",
-      "name": "Ticketing",
-      "color": "#22c55e",
-      "order": 0
-    },
-    {
       "id": "decouple",
       "name": "Decouple",
       "color": "#3b82f6",
+      "order": 0
+    },
+    {
+      "id": "ticketing",
+      "name": "Ticketing",
+      "color": "#22c55e",
       "order": 1
     },
     {
@@ -135,6 +135,12 @@
       "name": "Runtime & Shell",
       "color": "#64748b",
       "order": 22
+    },
+    {
+      "id": "remote-workers",
+      "name": "Remote Workers",
+      "color": "#14b8a6",
+      "order": 23
     }
   ],
   "assignments": {
@@ -495,7 +501,12 @@
     "decouple-kb-plugin-core-hooks": "decouple",
     "decouple-browser-plugin-protocol": "decouple",
     "decouple-automation-plugin-core-hooks": "decouple",
-    "bound-client-session-memory": "queue"
+    "bound-client-session-memory": "queue",
+    "add-remote-worker-delegation": "remote-workers",
+    "add-nested-worker-delegation": "remote-workers",
+    "add-worker-extension-provisioning": "remote-workers",
+    "add-worker-session-broker": "remote-workers",
+    "add-worker-agent-home-sync": "remote-workers"
   },
   "changeOrder": {
     "queue": [
@@ -533,6 +544,13 @@
       "decouple-roles-plugin-bridge-wiring",
       "decouple-automation-plugin-core-hooks",
       "plugin-declared-route-tiers"
+    ],
+    "remote-workers": [
+      "add-remote-worker-delegation",
+      "add-nested-worker-delegation",
+      "add-worker-extension-provisioning",
+      "add-worker-session-broker",
+      "add-worker-agent-home-sync"
     ]
   }
 }
