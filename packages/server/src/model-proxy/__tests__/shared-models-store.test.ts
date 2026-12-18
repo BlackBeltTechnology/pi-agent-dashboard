@@ -127,6 +127,19 @@ describe("PackageSharedModelsStore", () => {
     expect(JSON.parse(fs.readFileSync(target, "utf8")).keyconnect).toEqual(entry(["k"]));
   });
 
+  it("a dangling chain through a symlinked dir gets its final target created", async () => {
+    const deep = path.join(tmp, "real", "deep");
+    fs.mkdirSync(deep, { recursive: true });
+    const agent = path.join(tmp, "agent");
+    fs.symlinkSync(deep, agent);
+    fs.symlinkSync("mid.json", path.join(deep, "store-link.json")); // second hop, relative
+    fs.symlinkSync("../store.json", path.join(deep, "mid.json")); // relative to the REAL parent
+    const p = path.join(agent, "store-link.json");
+    const store = new PackageSharedModelsStore({ isShared, path: p });
+    await store.write("keyconnect", entry(["k"]));
+    expect(JSON.parse(fs.readFileSync(path.join(tmp, "real", "store.json"), "utf8")).keyconnect).toEqual(entry(["k"]));
+  });
+
   it("#E5 pi reads what the adapter wrote", async () => {
     const store = new PackageSharedModelsStore({ isShared, path: file });
     const models = [

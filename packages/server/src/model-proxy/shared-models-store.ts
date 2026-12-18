@@ -12,7 +12,7 @@
  *
  * See change: refresh-session-models-on-provider-change.
  */
-import { existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, realpathSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { basename, dirname, resolve } from "node:path";
 
@@ -123,11 +123,9 @@ export class PackageSharedModelsStore {
     if (!existsSync(this.path)) {
       mkdirSync(dirname(this.path), { recursive: true });
       // Exclusive create: never truncate a file another process created after the check.
-      // A dangling symlink (EEXIST yet still missing) gets its target created the same way.
+      // A dangling symlink (EEXIST yet still missing) gets its final target created the same way.
       createExclusive(this.path);
-      if (!existsSync(this.path) && lstatSync(this.path).isSymbolicLink()) {
-        createExclusive(resolve(dirname(this.path), readlinkSync(this.path)));
-      }
+      if (!existsSync(this.path)) createExclusive(danglingTarget(this.path));
     }
     const release = await acquireLock(this.path, options?.signal);
     try {
@@ -140,6 +138,22 @@ export class PackageSharedModelsStore {
       await release().catch(() => {});
     }
   }
+}
+
+/** Follow a symlink chain (real parent dirs, ≤ 40 hops) to the first missing path. */
+function danglingTarget(path: string): string {
+  let p = path;
+  for (let hop = 0; hop < 40; hop++) {
+    let link: string;
+    try {
+      if (!lstatSync(p).isSymbolicLink()) return p;
+      link = readlinkSync(p);
+    } catch {
+      return p; // missing: this is the file to create
+    }
+    p = resolve(realpathSync(dirname(p)), link);
+  }
+  return p;
 }
 
 function createExclusive(path: string): void {
