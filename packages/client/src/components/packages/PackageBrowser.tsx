@@ -166,16 +166,20 @@ export function PackageBrowser({
   const npmAction = (pkg: NpmPackageResult): DetailsAction => {
     const source = `npm:${pkg.name}`;
     const status = operations.statusFor(source);
+    // The queue clears `success` after a few seconds; the installed list keeps the form on Installed.
+    const installed = status === "success" || isInstalledOnSurface({ source }, surfaceRows);
+    const busy = status === "queued" || status === "running";
     return {
-      state: npmCardState(status === "success", status === "idle" ? undefined : status),
+      state: npmCardState(installed, status === "idle" ? undefined : status),
       progress: status === "idle" ? undefined : operations.messageFor(source),
       onInstall: () => {
         // The confirm dialog replaces the form.
         if (onConfirmInstall) setDetails(null);
         handleInstall(pkg);
       },
-      onCancel: () => void operations.cancel(source, "install"),
-      onRemove: status === "success" ? () => operations.remove(source) : undefined,
+      // Cancel whichever job is queued for this source (install or remove).
+      onCancel: () => void operations.cancel(source),
+      onRemove: installed && !busy ? () => operations.remove(source) : undefined,
     };
   };
   let liveDetails: { input: DetailsInput; action: DetailsAction } | null = null;
@@ -198,7 +202,7 @@ export function PackageBrowser({
         operationStatus={status === "idle" ? undefined : status}
         operationMessage={status === "idle" ? undefined : operations.messageFor(source)}
         onInstall={() => handleInstall(pkg)}
-        onCancel={() => void operations.cancel(source, "install")}
+        onCancel={() => void operations.cancel(source)}
         onUninstall={() => operations.remove(source)}
         onOpenDetails={() => setDetails({ kind: "npm", pkg })}
       />

@@ -121,11 +121,16 @@ function splitHostPath(raw: string): { host?: string; path?: string } {
 function parseRepo(raw: string): { host: string; owner: string; repo: string } | undefined {
   const { host, path } = splitHostPath(raw);
   if (!host || !path || !HOST_RE.test(host)) return undefined;
-  const [owner, rawRepo] = path.split("/");
-  if (!owner || !rawRepo) return undefined;
-  const repo = rawRepo.replace(/[#?@].*$/, "").replace(/\.git$/, "");
-  if (!/^[\w.-]+$/.test(owner) || !/^[\w.-]+$/.test(repo)) return undefined;
-  return { host: host.toLowerCase(), owner, repo };
+  const h = host.toLowerCase();
+  // github / bitbucket repos are exactly owner/repo; other hosts (GitLab) may nest subgroups.
+  const all = path.replace(/[#?].*$/, "").split("/").filter(Boolean);
+  const dash = all.indexOf("-");
+  const segs = h === "github.com" || h === "bitbucket.org" ? all.slice(0, 2) : dash === -1 ? all : all.slice(0, dash);
+  if (segs.length < 2) return undefined;
+  const repo = (segs.pop() as string).replace(/@.*$/, "").replace(/\.git$/, "");
+  const owner = segs.join("/");
+  if (!segs.every((x) => /^[\w.-]+$/.test(x)) || !/^[\w.-]+$/.test(repo)) return undefined;
+  return { host: h, owner, repo };
 }
 
 /**

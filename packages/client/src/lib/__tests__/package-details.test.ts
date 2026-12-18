@@ -78,6 +78,14 @@ describe("buildPackageDetails", () => {
     );
   });
 
+  it("GitLab subgroups keep every namespace segment; GitHub stays owner/repo", () => {
+    expect(linkOf(withMeta({ repository: { url: "git+https://gitlab.com/group/subgroup/pkg.git" } }), "repository")).toBe(
+      "https://gitlab.com/group/subgroup/pkg",
+    );
+    expect(repoHref("https://gitlab.com/g/s/r/-/tree/main")).toBe("https://gitlab.com/g/s/r");
+    expect(repoHref("https://github.com/o/r/tree/main/x")).toBe("https://github.com/o/r");
+  });
+
   it("E6: a homepage that is just the repository is dropped (segment boundary)", () => {
     const repository = { url: "https://github.com/o/r" };
     const dropped = ["https://github.com/o/r", "https://github.com/o/r#readme", "https://github.com/o/r/tree/x", "https://github.com/o/r?x=1"];

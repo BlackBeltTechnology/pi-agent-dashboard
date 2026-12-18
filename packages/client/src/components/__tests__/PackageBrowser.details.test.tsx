@@ -30,8 +30,9 @@ let status: Record<string, string> = {};
 const ops = { install: vi.fn(), remove: vi.fn(), update: vi.fn(), cancel: vi.fn() };
 
 vi.mock("../../lib/api/api-context.js", () => ({ getApiBase: () => "" }));
+let installedRows: any[] = [];
 vi.mock("../../hooks/useInstalledPackages.js", () => ({
-	useInstalledPackages: () => ({ packages: [], refresh: vi.fn() }),
+	useInstalledPackages: (scope: string) => ({ packages: scope === "global" ? installedRows : [], refresh: vi.fn() }),
 }));
 vi.mock("../../hooks/usePackageSearch.js", () => ({
 	usePackageSearch: () => ({ query: searchQuery, setQuery: () => {}, typeFilter: null, setTypeFilter: () => {}, packages: searchPackages, isLoading: false, error: null }),
@@ -57,6 +58,7 @@ function metaReply(statusCode: number, data?: unknown) {
 }
 
 beforeEach(() => {
+	installedRows = [];
 	searchPackages = [];
 	searchQuery = "";
 	recommended = [];
@@ -115,6 +117,26 @@ describe("Browse → package details form", () => {
 		expect(confirm.textContent).toContain("npm:pi-obs");
 		expect(confirm.textContent?.toLowerCase()).toContain("global");
 		expect(ops.install).not.toHaveBeenCalled();
+	});
+
+	it("npm form stays Installed (with Remove) after the queue clears success; Cancel targets any queued job", () => {
+		searchQuery = "obs";
+		searchPackages = [npm("pi-obs")];
+		status["npm:pi-obs"] = "success";
+		const { rerender } = render(<AddonsDiscoverTab />);
+		fireEvent.click(screen.getByRole("button", { name: "pi-obs" }));
+		expect(formState()).toBe("done");
+		status = {};
+		installedRows = [{ source: "npm:pi-obs", scope: "user", filtered: false }];
+		rerender(<AddonsDiscoverTab />);
+		expect(formState()).toBe("done");
+		fireEvent.click(within(dialog()).getByTestId("details-remove"));
+		expect(ops.remove).toHaveBeenCalledWith("npm:pi-obs");
+		status["npm:pi-obs"] = "queued";
+		rerender(<AddonsDiscoverTab />);
+		expect(within(dialog()).queryByTestId("details-remove")).toBeNull();
+		fireEvent.click(within(dialog()).getByTestId("install-action-cancel"));
+		expect(ops.cancel).toHaveBeenCalledWith("npm:pi-obs");
 	});
 
 	it("F3: Cancel from the form cancels the queued job once; form and row both show Install", () => {

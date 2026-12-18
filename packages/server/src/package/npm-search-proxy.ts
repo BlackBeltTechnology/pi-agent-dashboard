@@ -251,8 +251,12 @@ async function loadNpmMeta(packageName: string): Promise<PackageMetaResult> {
     try {
       const url = `${NPM_REGISTRY_URL}/${encodeURIComponent(packageName)}/latest`;
       const res = await fetch(url, { signal: ctrl.signal });
-      if (res.status === 404) return { ok: false, status: 404, reason: "not found on npm" };
-      if (!res.ok) return { ok: false, status: 502, reason: `npm registry responded ${res.status}` };
+      if (!res.ok) {
+        // Release the unread error body so the connection is not held open.
+        await res.body?.cancel().catch(() => {});
+        if (res.status === 404) return { ok: false, status: 404, reason: "not found on npm" };
+        return { ok: false, status: 502, reason: `npm registry responded ${res.status}` };
+      }
       return { ok: true, meta: parsePackageMeta(await res.json()) };
     } catch (err: any) {
       return { ok: false, status: 502, reason: err?.message ?? String(err) };
