@@ -8,7 +8,7 @@ import { vi } from "vitest";
 import type { PageRows, RenderedRow } from "./index-drift-check.js";
 
 /** Config with the gated rows turned on where cheap (auto shutdown, tunnel, replay > 0). */
-export const DRIFT_CONFIG = {
+const DRIFT_CONFIG = {
   port: 8000,
   piPort: 9999,
   autoStart: true,
@@ -27,7 +27,7 @@ const ok = (body: Json) => Promise.resolve({ ok: true, status: 200, headers: new
 const fail = (status: number) => Promise.resolve({ ok: false, status, headers: new Headers(), json: () => Promise.resolve(null), text: () => Promise.resolve("") });
 
 /** Endpoint → JSON body. A path not listed answers 404 (the pages degrade, the "≥ 1 row" rule catches a broken page). */
-export const DRIFT_ENDPOINTS: Record<string, Json> = {
+const DRIFT_ENDPOINTS: Record<string, Json> = {
   "/api/config": { success: true, data: DRIFT_CONFIG },
   "/api/plugins": { success: true, plugins: [] },
   "/api/pi-settings": { success: true, settings: { collapseChangelog: true }, raw: '{"collapseChangelog":true}', etag: "etag-1", themes: ["dark", "light"], legacyCredentials: [] },
@@ -41,9 +41,6 @@ export const DRIFT_ENDPOINTS: Record<string, Json> = {
   },
 };
 
-/** Paths the pages requested that the fixture does not stub (diagnostics when a page renders empty). */
-export const DRIFT_MISSES = new Set<string>();
-
 /**
  * `fetch` stub for the drift fixture. `fail500` makes every URL starting with one of its prefixes answer
  * 500 (fault injection, test-plan #X1).
@@ -53,9 +50,7 @@ export function driftFetch(fail500: string[] = []) {
     const path = String(url).split("?")[0];
     if (fail500.some((p) => path.startsWith(p))) return fail(500);
     if (options?.method && options.method !== "GET") return ok({ success: true });
-    if (path in DRIFT_ENDPOINTS) return ok(DRIFT_ENDPOINTS[path]);
-    DRIFT_MISSES.add(path);
-    return fail(404);
+    return path in DRIFT_ENDPOINTS ? ok(DRIFT_ENDPOINTS[path]) : fail(404);
   });
 }
 

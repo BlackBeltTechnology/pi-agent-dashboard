@@ -76,7 +76,7 @@ interface TermScore { score: number; why?: string; kind?: ReasonKind }
 interface EntryScore { score: number; why?: string; fuzzy: boolean }
 
 /** True when `a` and `b` are at most one edit apart (insert, delete, substitute, adjacent swap). */
-export function withinOneEdit(a: string, b: string): boolean {
+function withinOneEdit(a: string, b: string): boolean {
   if (a === b) return true;
   const la = a.length;
   const lb = b.length;

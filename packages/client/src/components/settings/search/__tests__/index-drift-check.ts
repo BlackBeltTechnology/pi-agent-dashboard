@@ -40,7 +40,7 @@ export interface DriftLists {
   PAGES_WITHOUT_FIELD_ROWS: Readonly<Record<string, string>>;
 }
 
-export type DriftRule =
+type DriftRule =
   | "no-test-id"
   | "no-entry"
   | "label"
