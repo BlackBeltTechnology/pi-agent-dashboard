@@ -74,9 +74,8 @@ async function openSettled(path: string, testId: string): Promise<HTMLElement> {
   await waitFor(() => {
     if (rolesFetched === 0) throw new Error("roles not fetched yet");
   });
-  await act(async () => {
-    await new Promise((r) => setTimeout(r, 20));
-  });
+  // Flush the state updates queued by the roles fetch resolution.
+  for (let i = 0; i < 5; i++) await act(async () => {});
   return screen.getByTestId(testId);
 }
 
