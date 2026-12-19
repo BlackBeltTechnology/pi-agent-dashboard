@@ -36,6 +36,30 @@ In `--root` / `TIX_ROOT` mode `init`, `resolve`, `fetch` and `--base` on any com
 - **WHEN** priority `P1` carries `formerly: [High]`, `/tmp/out/tickets/T-1/ticket.md` says `priority: High`, and `tix validate --fix --root /tmp/out` runs
 - **THEN** it SHALL exit 0, `T-1/ticket.md` SHALL say `priority: P1`, and no `git` process SHALL be started
 
+### Requirement: Running the pinned version
+
+Every write command, `resolve` and `validate` (any `--fix*`) SHALL fail with `version-mismatch`, writing nothing, when the running version differs from `tix:` in `tickets/config.yaml` or it is missing. Details SHALL be `{running, pinned}` (`pinned` null when missing); the message SHALL name both and the `npx -y -p …ticket-cycle@<pinned> tix` command. `show`, `list` and `--version` SHALL still work; `init` is exempt. An unmerged or unparseable `config.yaml` SHALL skip this check.
+
+#### Scenario: Mismatch refuses a write
+- **WHEN** `config.yaml` carries `tix: 1.4.0` and `tix note T-1 "x" --json` from version `1.5.0` runs
+- **THEN** it SHALL exit 1 with `version-mismatch`, `error.details` SHALL be `{running: "1.5.0", pinned: "1.4.0"}`, the message SHALL name `npx -y -p @blackbelt-technology/pi-dashboard-ticket-cycle@1.4.0 tix`, and no file SHALL change
+
+#### Scenario: Show still works on mismatch
+- **WHEN** `config.yaml` carries `tix: 1.4.0` and `tix show T-1 --json` from version `1.5.0` runs
+- **THEN** it SHALL exit 0 with the ticket
+
+#### Scenario: Missing pin refuses validate
+- **WHEN** `config.yaml` has no `tix` key and `tix validate --json` runs
+- **THEN** it SHALL exit 1 with `version-mismatch` and `error.details.pinned` SHALL be `null`
+
+#### Scenario: Matching version passes
+- **WHEN** `config.yaml` carries `tix: 1.4.0` and `tix validate` from version `1.4.0` runs on a conforming tree
+- **THEN** it SHALL exit 0
+
+#### Scenario: Conflicted config.yaml
+- **WHEN** a merge left `tickets/config.yaml` unmerged with conflict markers on the `tix:` line and `tix resolve --json` runs
+- **THEN** it SHALL fail with `conflict` naming `tickets/config.yaml`, not with `version-mismatch`
+
 ### Requirement: JSON output contract
 
 With `--json`, every command SHALL write exactly one JSON document to stdout: `{"v":1,"ok":true,"command":…,"result":…}` or `{"v":1,"ok":false,"command":…,"error":{"code":…,"message":…,"details"?:…}}`. Human-readable warnings SHALL go to stderr. Exit codes: 0 success, 1 domain error, 2 `usage`, 3 `lock-busy`, 4 `external-tool`, 5 `io`.
@@ -54,7 +78,7 @@ With `--json`, every command SHALL write exactly one JSON document to stdout: `{
 
 #### Scenario: Stable error codes
 - **WHEN** any command fails
-- **THEN** `error.code` SHALL be one of `not-a-ticket-repo`, `usage`, `unknown-key`, `unknown-value`, `move-backward`, `assigned-to-other`, `no-identity`, `lock-busy`, `stale`, `conflict`, `validation-failed`, `external-tool`, `io`, `not-found`, `exists`
+- **THEN** `error.code` SHALL be one of `not-a-ticket-repo`, `usage`, `unknown-key`, `unknown-value`, `move-backward`, `create-done`, `version-mismatch`, `assigned-to-other`, `no-identity`, `lock-busy`, `stale`, `conflict`, `validation-failed`, `external-tool`, `io`, `not-found`, `exists`
 
 ### Requirement: Result shapes
 
@@ -180,6 +204,22 @@ The person SHALL be the first of: `--as <name>` or `TIX_PERSON` (a canonical `pe
 - **WHEN** `tix new Saga "X"` runs and `Saga` is not in `config.yaml` `types`
 - **THEN** it SHALL fail with `unknown-value` and create no folder
 
+### Requirement: Creating a ticket into a done state
+
+`tix new <type> "<title>" --status <state> [--resolution <name>]` SHALL accept only a `done`-category `<state>` (else `usage`) and SHALL fail with `create-done` (details `{status, resolution}`), writing nothing, unless `--confirm-done` is given. With it, `tix` SHALL write a `create` in `workflow.initial` and, at the same instant, a `move` into `<state>` carrying the resolution, in one write; the format forbids a `done`-category `create`.
+
+#### Scenario: Done creation refused
+- **WHEN** `tix new Task "Old bug" --status done --resolution fixed --json` runs
+- **THEN** it SHALL fail with `create-done`, `error.details` SHALL be `{status: "done", resolution: "fixed"}`, and no folder SHALL be created
+
+#### Scenario: Done creation confirmed
+- **WHEN** the same command runs with `--confirm-done`, `workflow.initial` being `backlog`
+- **THEN** the new `events.jsonl` SHALL hold a `create` with `status: backlog` and a `move` `backlog → done` with `resolution: fixed` at the same `ts`, `ticket.md` SHALL say `status: done`, `resolution: fixed` and today's `resolved`, and `tix validate` SHALL pass
+
+#### Scenario: Status outside done
+- **WHEN** `tix new Task "X" --status in-progress --confirm-done` runs
+- **THEN** it SHALL fail with `usage` and create no folder
+
 ### Requirement: Key allocation
 
 A new key SHALL be `<prefix>-<n>`, `n` one more than the highest number with that prefix across the working tree, the base ref's `tickets/` (`--base`, else `TIX_BASE`, else `origin/HEAD`; a base without `tickets/` counts as empty; an explicit `--base`/`TIX_BASE` that does not resolve SHALL fail with `usage`; a missing `origin/HEAD` SHALL only warn), and, outside `--root` mode, every number reserved by any worktree of the same clone. `tix` SHALL NOT fetch to allocate a key.
@@ -198,7 +238,7 @@ A new key SHALL be `<prefix>-<n>`, `n` one more than the highest number with tha
 
 ### Requirement: Querying tickets
 
-`tix list` SHALL return the tickets matching every given filter (`--status`, `--type`, `--parent`, `--module`, `--component`, `--assignee`, `--has-comments`, `--theme`) using the format core's condition evaluator, with `comments.md` frontmatter for the comment filters, as `result: {tickets, warnings}`. `tix show KEY` SHALL return static fields, derived state, events, relations, changes, PRs, commits, comments and attachments. Neither SHALL read `index.md`.
+`tix list` SHALL return the tickets matching every given filter (`--status`, `--type`, `--parent`, `--module`, `--component`, `--assignee`, `--has-comments`, `--theme`) using the format core's condition evaluator, with `comments.md` frontmatter for the comment filters, as `result: {tickets, warnings}`. `tix show KEY` SHALL return static fields, derived state, events, relations, changes, PRs, commits, comments and attachments.
 
 #### Scenario: Filter by module
 - **WHEN** `tix list --module judo-tatami --status todo --json` runs
@@ -224,13 +264,9 @@ A ticket whose own sources do not parse (for `show` every file of the folder; fo
 - **WHEN** `tix show T-2 --json` runs and `T-2/events.jsonl` ends with a torn line
 - **THEN** it SHALL fail with `validation-failed` and `error.details.diagnostics` SHALL name `T-2/events.jsonl`
 
-### Requirement: Damaged tickets in index and resolve
+### Requirement: Damaged tickets in resolve
 
-`tix index` SHALL fail with `validation-failed` when any ticket's sources do not parse, writing nothing. `tix resolve` SHALL fail with `validation-failed` only when a side's or the merge base's blob does not parse, never for conflict markers in working-tree files.
-
-#### Scenario: Index refuses a partial result
-- **WHEN** `T-2/ticket.md` has unparseable frontmatter and `tix index` runs
-- **THEN** it SHALL fail with `validation-failed` naming `T-2/ticket.md` and `index.md` SHALL be byte-identical
+`tix resolve` SHALL fail with `validation-failed` only when a side's or the merge base's blob does not parse, never for conflict markers in working-tree files.
 
 #### Scenario: Resolve reads blobs, not conflicted files
 - **WHEN** `T-1/events.jsonl` in the working tree holds conflict markers after a merge and `tix resolve` runs
@@ -258,7 +294,7 @@ A ticket whose own sources do not parse (for `show` every file of the folder; fo
 
 ### Requirement: Policy warnings
 
-Policy rules ("Backward moves", "Close reasons", "Duplicate moves") SHALL never fail a command, except `claim`'s refusal of a backward move ("Claim refuses backward moves"); each SHALL add to `result.warnings` an object `{code, key, …}` with a stable `code`: `move-backward`, `reason-missing` or `duplicate-target-missing`. `move`, `claim` and `next` results SHALL carry `warnings`.
+Policy rules ("Backward moves", "Close reasons", "Duplicate moves") SHALL never fail a command, except the refusal of a backward move by `claim` ("Claim refuses backward moves") and by `next` ("Next ticket"); each SHALL add to `result.warnings` an object `{code, key, …}` with a stable `code`: `move-backward`, `reason-missing` or `duplicate-target-missing`. `move`, `claim` and `next` results SHALL carry `warnings`.
 
 #### Scenario: Warning shape
 - **WHEN** `tix move T-1 not-planned --json` runs on a `done` ticket without `--reason`
@@ -346,9 +382,9 @@ When the folded resolution is retired, `tix move KEY <status>` to any active sta
 
 ### Requirement: Import validation flag
 
-`tix validate --allow-import` SHALL pass `allowImport` to the format core, so new imported folders are accepted against `--base`; without the flag they SHALL be errors. The template CI job SHALL pass the flag only when the pull request carries the label `tix-import`.
+`tix validate --allow-import` SHALL pass `allowImport` to the format core, so new imported folders are accepted against `--base`; without the flag they SHALL be errors. The import author SHALL pass the flag locally; no label or CI path sets it.
 
-#### Scenario: Import PR without the label
+#### Scenario: Import without the flag
 - **WHEN** a branch adds `JNG-10` whose `create` carries `"src": "jira"` and `tix validate --base origin/develop` runs without `--allow-import`
 - **THEN** it SHALL exit 1 with `validation-failed`, and SHALL exit 0 with `--allow-import`
 
@@ -418,7 +454,7 @@ When `stateRank(current) > stateRank(workflow.start)`, `tix claim` SHALL fail wi
 
 ### Requirement: Next ticket
 
-`tix next [--component C] [--module M]` SHALL claim the first ticket in `workflow.ready` that is unassigned or the person's own and not claimed by another worktree of the clone less than 24 hours ago, ordered by `priorities` (empty last), then `rank` (empty last), then key, and move it to `workflow.start` as `claim` does, never failing: a backward move (possible only when `workflow.ready` ranks after `workflow.start`) SHALL be made and add `move-backward` to `warnings`. Its result SHALL be `{ticket, warnings}`; with no match it SHALL succeed with `result.ticket: null`.
+`tix next [--component C] [--module M] [--backward]` SHALL claim the first ticket in `workflow.ready` that is unassigned or the person's own and not claimed by another worktree of the clone less than 24 hours ago, ordered by `priorities` (empty last), then `rank` (empty last), then key, and move it to `workflow.start` as `claim` does. When that move is backward (possible only when `workflow.ready` ranks after `workflow.start`), `next` SHALL fail with `move-backward` (details `{key, from, to}` of the pick) and write nothing (no claim, no claims entry), unless `--backward` is given; with `--backward` it SHALL claim and move the pick and add no `move-backward` warning. `--backward` is the user's confirmation of the backward move. Its result SHALL be `{ticket, warnings}`; with no match it SHALL succeed with `result.ticket: null`.
 
 #### Scenario: Next orders by priority then rank
 - **WHEN** `todo` (`workflow.ready`) tickets `T-1` (Low, rank 1000), `T-2` (High, rank 5000) and `T-3` (High, rank 2000) exist
@@ -431,6 +467,14 @@ When `stateRank(current) > stateRank(workflow.start)`, `tix claim` SHALL fail wi
 #### Scenario: Backlog is not picked
 - **WHEN** the only unassigned tickets are `backlog` and `tix next --json` runs
 - **THEN** it SHALL succeed with `result.ticket: null`
+
+#### Scenario: Backward next stops
+- **WHEN** `workflow.states` lists `in-progress` before `todo`, `workflow.ready` is `todo`, `workflow.start` is `in-progress`, the only eligible ticket is `T-1` and `tix next --json` runs
+- **THEN** it SHALL fail with `move-backward`, `error.details` SHALL be `{key: "T-1", from: "todo", to: "in-progress"}`, and nothing SHALL be written (no `move`, no assignee change, no claims entry)
+
+#### Scenario: Backward next confirmed
+- **WHEN** the same repository runs `tix next --backward --json`
+- **THEN** `T-1` SHALL be assigned to the person and `in-progress`, and `result.warnings` SHALL hold no `move-backward`
 
 ### Requirement: Links and relations
 
@@ -672,17 +716,9 @@ Before running `git lfs`, `tix fetch` SHALL check the row: a `location` whose ba
 - **WHEN** `tix validate` runs on a pointer-only checkout with no credential for the LFS server
 - **THEN** it SHALL check every `attachments/` row against its pointer without contacting the LFS server
 
-### Requirement: Reindex
-
-`tix index` SHALL regenerate `tickets/index.md` from the ticket files, conforming to the repo's `index.json`, byte-deterministic, without timestamps, with one `key | title | status | comments` row per ticket. Running it twice on an unchanged tree SHALL leave the file unchanged. Its result SHALL carry `changed`: `true` when it wrote `index.md`, else `false`.
-
-#### Scenario: Reindex is deterministic
-- **WHEN** `tix index` runs twice with no ticket change in between
-- **THEN** the second run SHALL return `result.changed: false` and `index.md` SHALL be byte-identical
-
 ### Requirement: Merge resolution
 
-`tix resolve` SHALL support merging the default branch into a non-default branch and rebasing onto it, else fail with `conflict`. Under the lock, for every folder changed on either side since the merge base, it SHALL union events, comments and attachment rows by id, re-derive, and merge static fields three-way. It SHALL fail with `conflict` on what is left, write only under `tickets/`, never change the git index (staging area), take the default side's `index.md`, and report every path written.
+`tix resolve` SHALL support merging the default branch into a non-default branch and rebasing onto it, else fail with `conflict`. Under the lock, for every folder changed on either side since the merge base, it SHALL union events, comments and attachment rows by id, re-derive, and merge static fields three-way. It SHALL fail with `conflict` on what is left, write only under `tickets/`, never change the git index (staging area), and report every path written.
 
 #### Scenario: Both sides changed a ticket
 - **WHEN** the branch added a `move` event and develop added a `note` and an `assign` to `T-1`
@@ -831,7 +867,7 @@ When folder unions hold two different `create` ids during a merge, `tix resolve`
 
 ### Requirement: Validation entry point
 
-`tix validate` SHALL run the format core's tree check over the tracked-file list (git cached plus untracked-not-ignored under `tickets/`, or every file but `.lock` and `*.tix-tmp` in `--root` mode) against the repo schemas, listing every non-conforming file in one run, and exit 1 with `validation-failed` on any error, 0 on warnings only. `--base <ref>` SHALL check `index.md` against the merge base and report key collisions; `--key` SHALL limit the check.
+`tix validate` SHALL run the format core's tree check over the tracked-file list (git cached plus untracked-not-ignored under `tickets/`, or every file but `.lock` and `*.tix-tmp` in `--root` mode) against the repo schemas, listing every non-conforming file in one run, and exit 1 with `validation-failed` on any error, 0 on warnings only. `--base <ref>` SHALL report key collisions; `--key` SHALL limit the check.
 
 #### Scenario: New untracked ticket is checked
 - **WHEN** `tix new` created `T-5` and it is not yet `git add`-ed
@@ -840,14 +876,6 @@ When folder unions hold two different `create` ids during a merge, `tix resolve`
 #### Scenario: Config workflow keys checked
 - **WHEN** `config.yaml` carries a `workflow.transitions` key, or lacks `workflow.start`, or sets `workflow.ready` to an `in-progress`-category state, and `tix validate` runs
 - **THEN** it SHALL exit 1 with `validation-failed` and a `config.yaml` diagnostic from the format core
-
-#### Scenario: Branch changed index.md
-- **WHEN** `tix validate --base origin/develop` runs on a branch that changed `tickets/index.md` since the merge base
-- **THEN** it SHALL fail with `validation-failed` and a diagnostic for `index.md`
-
-#### Scenario: Branch merely behind
-- **WHEN** develop gained a reindex commit after the branch was cut and the branch did not touch `index.md`
-- **THEN** `tix validate --base origin/develop` SHALL report no `index.md` error
 
 #### Scenario: Unresolvable base ref
 - **WHEN** `tix validate --base origin/no-such-branch` runs
@@ -890,10 +918,10 @@ When folder unions hold two different `create` ids during a merge, `tix resolve`
 
 ### Requirement: Applying former names
 
-`tix validate --fix` SHALL do what `--fix-derived` does and, under the lock through the single write path, rename in every current file a frontmatter key listed in a repo schema property's `formerly` to that property's name, at its schema position (never when the file also holds that property's key: `name-former-duplicate`, "Fix boundaries"), and a static value naming a `config.yaml` entry by a `formerly` name to the entry's name unless that entry is retired (format "Current files use active names": `name-retired`, left to a human), all in one run; then re-derive and check. `paths` in the result, or in `error.details` when the check fails, SHALL list every file written.
+`tix validate --fix` SHALL do what `--fix-derived` does and, under the lock through the single write path, rename in every current file a frontmatter key listed in a repo schema property's `formerly` to that property's name, at its schema position (never when the file also holds that property's key: `name-former-duplicate`, "Fix boundaries"), and a static value naming a `config.yaml` entry by a `formerly` name to the entry's name unless that entry is retired (format "Current files use active names": `name-retired`, left to a human), all in one run; then re-derive and check. `paths` in the result, or in `error.details` when the check fails, SHALL list every file written. A key whose rename is `key-role-unbound` (format "Unconfirmed key rename fails loudly") SHALL NOT be renamed without `--rename-key` ("Confirming a key rename").
 
 #### Scenario: Renamed key applied
-- **WHEN** the repo's `ticket.json` renamed `fix_versions` to `releases` (`formerly: [fix_versions]`), `T-1` and `T-2` carry `fix_versions: ["1.0"]`, and `tix validate --fix --json` runs
+- **WHEN** the repo's `ticket.json` renamed `fix_versions` to `releases` (`formerly: [fix_versions]`, `key_roles: {fix_versions: releases}`), `T-1` and `T-2` carry `fix_versions: ["1.0"]`, and `tix validate --fix --json` runs
 - **THEN** both `ticket.md` files SHALL carry `releases: ["1.0"]` at the `releases` position and no `fix_versions`, every `events.jsonl` SHALL be byte-identical, `result.paths` SHALL list both files, and `tix validate` SHALL pass
 
 #### Scenario: Renamed value applied
@@ -906,19 +934,35 @@ When folder unions hold two different `create` ids during a merge, `tix resolve`
 
 ### Requirement: Fix boundaries
 
-`tix validate --fix` SHALL never rewrite an `events.jsonl` line, `config.yaml`, a file under `tickets/.schema/` or `.frontmatter.yaml`. Every other diagnostic (a retired value, a value failing a changed type, a missing required key, a key beside its former name: `name-former-duplicate`) SHALL stay reported, for `tix edit`, `tix move` or `tix unlink`; for `name-former-duplicate` `--fix` SHALL apply every other fix in that file and leave both keys. A re-run on a fixed tree SHALL write nothing.
+`tix validate --fix` SHALL never rewrite an `events.jsonl` line, `config.yaml` (except `--rename-key`), a file under `tickets/.schema/` or `.frontmatter.yaml`. Every other diagnostic (a retired value, a value failing a changed type, a missing required key, `name-former-duplicate`) SHALL stay reported, for `tix edit`, `tix move` or `tix unlink`; for `name-former-duplicate` `--fix` SHALL apply every other fix in that file and leave both keys. A re-run on a fixed tree SHALL write nothing.
 
 #### Scenario: Retired value left to the agent
 - **WHEN** type `Story` is `retired: true`, `T-4` carries `type: Story`, and `tix validate --fix --json` runs
 - **THEN** it SHALL fail with `validation-failed` holding `name-retired` for `T-4`, `T-4/ticket.md` SHALL be unchanged, and after `tix edit T-4 --type Task` `tix validate` SHALL pass
 
-#### Scenario: Gated files never written
+#### Scenario: Config and schema files never written
 - **WHEN** state `todo` carries `formerly: [open]`, `workflow.ready` in `config.yaml` still names `open`, and `tix validate --fix` runs
 - **THEN** it SHALL fail with a `name-former` diagnostic for `tickets/config.yaml` naming `todo`, and `config.yaml` SHALL be byte-identical
 
 #### Scenario: Key and its former name left to a human
 - **WHEN** `fix_versions` carries `formerly: [releases]`, priority `P1` carries `formerly: [High]`, `T-1/ticket.md` carries `releases: [1.2]`, `fix_versions: [1.3]` and `priority: High`, and `tix validate --fix --json` runs
 - **THEN** `T-1/ticket.md` SHALL carry `priority: P1` and still both `releases: [1.2]` and `fix_versions: [1.3]`, and the command SHALL fail with `validation-failed` holding `name-former-duplicate` for `T-1`
+
+### Requirement: Confirming a key rename
+
+`tix validate --fix --rename-key <role>=<key>` (repeatable) SHALL confirm a `key-role-unbound` rename (format "Key roles"), else fail with `usage` writing nothing. Under the lock it SHALL set `key_roles.<role>: <key>` in `tickets/config.yaml` and rename `search_weights` `when` keys naming the former key, keeping every other byte of `config.yaml`, then apply "Applying former names".
+
+#### Scenario: Unconfirmed rename left alone
+- **WHEN** the repo's `ticket.json` renames `priority` to `severity` (`formerly: [priority]`), `config.yaml` has no `key_roles`, `T-1/ticket.md` carries `priority: high`, and `tix validate --fix --json` runs
+- **THEN** it SHALL fail with `validation-failed` holding `key-role-unbound`, `T-1/ticket.md` SHALL still carry `priority: high`, and `config.yaml` SHALL be byte-identical
+
+#### Scenario: Confirmed rename
+- **WHEN** the same tree also has a `search_weights` rule `when: {priority: high}` and a comment line in `config.yaml`, and `tix validate --fix --rename-key priority=severity` runs
+- **THEN** `config.yaml` SHALL carry `key_roles: {priority: severity}` and `when: {severity: high}` with the comment and every other byte kept, `T-1/ticket.md` SHALL carry `severity: high`, and `tix validate` SHALL pass
+
+#### Scenario: Confirmation that matches no pending rename
+- **WHEN** `tix validate --fix --rename-key priority=urgency` or `--rename-key rank=rank` runs on that tree
+- **THEN** it SHALL fail with `usage` and write nothing
 
 ### Requirement: Safe subprocess and file handling
 
@@ -983,7 +1027,7 @@ A `git` or `git lfs` call made while `tix` holds the write lock SHALL be killed,
 - **WHEN** `tix show --json --root <fixture>` runs 20 times each on a ticket shaped like JNG-3541 (32 KB description) and one shaped like JNG-3491 (221 children, 227 events)
 - **THEN** each p95 wall time SHALL be under 1 s
 
-#### Scenario: CI's validate in git mode
+#### Scenario: Validate in git mode
 - **WHEN** `tix validate --base origin/develop` runs once in a synthetic repository holding the 6,324-ticket tree with a two-commit history
 - **THEN** it SHALL finish in under 60 s
 
@@ -999,7 +1043,7 @@ The budgets SHALL be measured in the existing nightly budget job (`*.budget.test
 
 `tix validate` SHALL report an event dated more than one day ahead of now as an error. `tix validate --base <ref>` SHALL warn when the branch changes `lfs.url`, `fetchexclude` or the `tickets/` lines of `.gitattributes` versus the base.
 
-#### Scenario: Fast clock caught in CI
+#### Scenario: Fast clock caught
 - **WHEN** `T-1/events.jsonl` holds an event dated three days ahead of now and `tix validate` runs
 - **THEN** it SHALL fail with `validation-failed` and a diagnostic naming that event
 
