@@ -10,6 +10,11 @@ import { useAgentAwareSpawn } from "../../hooks/useAgentAwareSpawn.js";
 import { rememberAgent } from "../../lib/acp/agent-memory.js";
 import { setSpawnDefaults, spawnChoiceKey } from "../../lib/spawn/spawn-choice-memory.js";
 import { AgentSpawnPicker } from "../AgentSpawnPicker.js";
+import {
+  aliasMapFromRows,
+  installBrowserAliasProvider,
+  installNoAliasProvider,
+} from "../../../../dashboard-plugin-runtime/src/test-support/alias-browser.js";
 
 vi.mock("../../hooks/useModelCatalogue.js", () => ({
   useModelCatalogue: () => ({ models: [], catalogue: null, fetching: false, loading: false, unavailable: false, refetch: async () => {} }),
@@ -24,19 +29,15 @@ beforeEach(() => {
     removeItem: (k: string) => { delete store[k]; },
   });
   Object.defineProperty(window, "localStorage", { value: globalThis.localStorage, configurable: true });
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async () => ({
-      ok: true,
-      json: async () => ({ data: [{ preset: null, roles: [{ role: "fast", assigned: true, model: "a/f" }, { role: "review", assigned: true, model: "a/r" }] }] }),
-    })),
-  );
+  // Since P4 the Role tab reads the browser alias registry (a `@` provider double).
+  installBrowserAliasProvider(aliasMapFromRows([{ role: "fast", assigned: true, model: "a/f" }, { role: "review", assigned: true, model: "a/r" }]), { loaded: true });
   setSpawnDefaults({});
 });
 afterEach(() => {
   cleanup();
   _setAcpAgentsForTests(null);
   vi.unstubAllGlobals();
+  installNoAliasProvider(false);
 });
 
 const picker = (onSpawn = vi.fn()) => {

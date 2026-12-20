@@ -1,0 +1,974 @@
+{
+  "registry": [
+    {
+      "provider": "anthropic",
+      "id": "claude-haiku-4-5",
+      "reasoning": true
+    },
+    {
+      "provider": "anthropic",
+      "id": "claude-opus-4-5",
+      "reasoning": true
+    },
+    {
+      "provider": "openai",
+      "id": "gpt-5",
+      "reasoning": true
+    },
+    {
+      "provider": "openai",
+      "id": "gpt-5-mini",
+      "reasoning": true
+    },
+    {
+      "provider": "openrouter",
+      "id": "vendor:free",
+      "reasoning": false
+    }
+  ],
+  "configs": {
+    "standard": "{\n  \"providers\": {\n    \"local\": { \"baseUrl\": \"http://127.0.0.1:1234/v1\", \"apiKey\": \"sk-local\" }\n  },\n  \"roles\": {\n    \"fast\": \"anthropic/claude-haiku-4-5:low\",\n    \"planning\": \"anthropic/claude-opus-4-5\",\n    \"coding\": \"openai/gpt-5:high\",\n    \"naming\": \"openai/gpt-5-mini\",\n    \"reviewer\": \"openai/gpt-5-mini:medium\",\n    \"vendorfree\": \"openrouter/vendor:free\",\n    \"upper\": \"anthropic/claude-haiku-4-5:HIGH\",\n    \"bare\": \"claude-haiku-4-5\",\n    \"ghost\": \"nope/missing-model\"\n  },\n  \"roleNames\": [\"reviewer\", \"scribe\", \"vendorfree\", \"upper\", \"bare\", \"ghost\"],\n  \"removedRoles\": [\"research\"],\n  \"rolePresets\": [\n    { \"name\": \"cheap\", \"roles\": { \"fast\": \"openai/gpt-5-mini\", \"presetonly\": \"anthropic/claude-haiku-4-5\" } }\n  ],\n  \"activePreset\": null\n}\n",
+    "fast-only": "{\n  \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5:low\" }\n}\n",
+    "naming-only": "{\n  \"roles\": { \"naming\": \"openai/gpt-5-mini\" }\n}\n",
+    "naming-bare": "{\n  \"roles\": { \"naming\": \"claude-haiku-4-5\", \"fast\": \"anthropic/claude-haiku-4-5\" }\n}\n",
+    "naming-ghost": "{\n  \"roles\": { \"naming\": \"nope/missing-model\", \"fast\": \"anthropic/claude-haiku-4-5\" }\n}\n",
+    "empty-roles": "{\n  \"providers\": {}\n}\n",
+    "absent": null,
+    "malformed": "{ \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5\" "
+  },
+  "cases": {
+    "standard|@fast": {
+      "config": "standard",
+      "ref": "@fast"
+    },
+    "standard|@planning": {
+      "config": "standard",
+      "ref": "@planning"
+    },
+    "standard|@coding": {
+      "config": "standard",
+      "ref": "@coding"
+    },
+    "standard|@naming": {
+      "config": "standard",
+      "ref": "@naming"
+    },
+    "standard|@vision": {
+      "config": "standard",
+      "ref": "@vision"
+    },
+    "standard|@research": {
+      "config": "standard",
+      "ref": "@research"
+    },
+    "standard|@reviewer": {
+      "config": "standard",
+      "ref": "@reviewer"
+    },
+    "standard|@scribe": {
+      "config": "standard",
+      "ref": "@scribe"
+    },
+    "standard|@presetonly": {
+      "config": "standard",
+      "ref": "@presetonly"
+    },
+    "standard|@unknownrole": {
+      "config": "standard",
+      "ref": "@unknownrole"
+    },
+    "standard|@vendorfree": {
+      "config": "standard",
+      "ref": "@vendorfree"
+    },
+    "standard|@upper": {
+      "config": "standard",
+      "ref": "@upper"
+    },
+    "standard|@bare": {
+      "config": "standard",
+      "ref": "@bare"
+    },
+    "standard|@ghost": {
+      "config": "standard",
+      "ref": "@ghost"
+    },
+    "standard|@fast:high": {
+      "config": "standard",
+      "ref": "@fast:high"
+    },
+    "standard|@coding:low": {
+      "config": "standard",
+      "ref": "@coding:low"
+    },
+    "standard|@planning:minimal": {
+      "config": "standard",
+      "ref": "@planning:minimal"
+    },
+    "standard|@fast:HIGH": {
+      "config": "standard",
+      "ref": "@fast:HIGH"
+    },
+    "standard|@fast:bogus": {
+      "config": "standard",
+      "ref": "@fast:bogus"
+    },
+    "standard|@": {
+      "config": "standard",
+      "ref": "@"
+    },
+    "standard|@bad name": {
+      "config": "standard",
+      "ref": "@bad name"
+    },
+    "standard|anthropic/claude-haiku-4-5": {
+      "config": "standard",
+      "ref": "anthropic/claude-haiku-4-5"
+    },
+    "standard|anthropic/claude-haiku-4-5:medium": {
+      "config": "standard",
+      "ref": "anthropic/claude-haiku-4-5:medium"
+    },
+    "standard|anthropic/claude-haiku-4-5:HIGH": {
+      "config": "standard",
+      "ref": "anthropic/claude-haiku-4-5:HIGH"
+    },
+    "standard|openrouter/vendor:free": {
+      "config": "standard",
+      "ref": "openrouter/vendor:free"
+    },
+    "standard|claude-haiku-4-5": {
+      "config": "standard",
+      "ref": "claude-haiku-4-5"
+    },
+    "standard|claude-haiku-4-5:low": {
+      "config": "standard",
+      "ref": "claude-haiku-4-5:low"
+    },
+    "standard|nope/missing-model": {
+      "config": "standard",
+      "ref": "nope/missing-model"
+    },
+    "fast-only|@fast": {
+      "config": "fast-only",
+      "ref": "@fast"
+    },
+    "fast-only|@planning": {
+      "config": "fast-only",
+      "ref": "@planning"
+    },
+    "fast-only|@coding": {
+      "config": "fast-only",
+      "ref": "@coding"
+    },
+    "fast-only|@naming": {
+      "config": "fast-only",
+      "ref": "@naming"
+    },
+    "fast-only|@vision": {
+      "config": "fast-only",
+      "ref": "@vision"
+    },
+    "fast-only|@research": {
+      "config": "fast-only",
+      "ref": "@research"
+    },
+    "fast-only|@reviewer": {
+      "config": "fast-only",
+      "ref": "@reviewer"
+    },
+    "fast-only|@scribe": {
+      "config": "fast-only",
+      "ref": "@scribe"
+    },
+    "fast-only|@presetonly": {
+      "config": "fast-only",
+      "ref": "@presetonly"
+    },
+    "fast-only|@unknownrole": {
+      "config": "fast-only",
+      "ref": "@unknownrole"
+    },
+    "fast-only|@vendorfree": {
+      "config": "fast-only",
+      "ref": "@vendorfree"
+    },
+    "fast-only|@upper": {
+      "config": "fast-only",
+      "ref": "@upper"
+    },
+    "fast-only|@bare": {
+      "config": "fast-only",
+      "ref": "@bare"
+    },
+    "fast-only|@ghost": {
+      "config": "fast-only",
+      "ref": "@ghost"
+    },
+    "fast-only|@fast:high": {
+      "config": "fast-only",
+      "ref": "@fast:high"
+    },
+    "fast-only|@coding:low": {
+      "config": "fast-only",
+      "ref": "@coding:low"
+    },
+    "fast-only|@planning:minimal": {
+      "config": "fast-only",
+      "ref": "@planning:minimal"
+    },
+    "fast-only|@fast:HIGH": {
+      "config": "fast-only",
+      "ref": "@fast:HIGH"
+    },
+    "fast-only|@fast:bogus": {
+      "config": "fast-only",
+      "ref": "@fast:bogus"
+    },
+    "fast-only|@": {
+      "config": "fast-only",
+      "ref": "@"
+    },
+    "fast-only|@bad name": {
+      "config": "fast-only",
+      "ref": "@bad name"
+    },
+    "fast-only|anthropic/claude-haiku-4-5": {
+      "config": "fast-only",
+      "ref": "anthropic/claude-haiku-4-5"
+    },
+    "fast-only|anthropic/claude-haiku-4-5:medium": {
+      "config": "fast-only",
+      "ref": "anthropic/claude-haiku-4-5:medium"
+    },
+    "fast-only|anthropic/claude-haiku-4-5:HIGH": {
+      "config": "fast-only",
+      "ref": "anthropic/claude-haiku-4-5:HIGH"
+    },
+    "fast-only|openrouter/vendor:free": {
+      "config": "fast-only",
+      "ref": "openrouter/vendor:free"
+    },
+    "fast-only|claude-haiku-4-5": {
+      "config": "fast-only",
+      "ref": "claude-haiku-4-5"
+    },
+    "fast-only|claude-haiku-4-5:low": {
+      "config": "fast-only",
+      "ref": "claude-haiku-4-5:low"
+    },
+    "fast-only|nope/missing-model": {
+      "config": "fast-only",
+      "ref": "nope/missing-model"
+    },
+    "naming-only|@fast": {
+      "config": "naming-only",
+      "ref": "@fast"
+    },
+    "naming-only|@planning": {
+      "config": "naming-only",
+      "ref": "@planning"
+    },
+    "naming-only|@coding": {
+      "config": "naming-only",
+      "ref": "@coding"
+    },
+    "naming-only|@naming": {
+      "config": "naming-only",
+      "ref": "@naming"
+    },
+    "naming-only|@vision": {
+      "config": "naming-only",
+      "ref": "@vision"
+    },
+    "naming-only|@research": {
+      "config": "naming-only",
+      "ref": "@research"
+    },
+    "naming-only|@reviewer": {
+      "config": "naming-only",
+      "ref": "@reviewer"
+    },
+    "naming-only|@scribe": {
+      "config": "naming-only",
+      "ref": "@scribe"
+    },
+    "naming-only|@presetonly": {
+      "config": "naming-only",
+      "ref": "@presetonly"
+    },
+    "naming-only|@unknownrole": {
+      "config": "naming-only",
+      "ref": "@unknownrole"
+    },
+    "naming-only|@vendorfree": {
+      "config": "naming-only",
+      "ref": "@vendorfree"
+    },
+    "naming-only|@upper": {
+      "config": "naming-only",
+      "ref": "@upper"
+    },
+    "naming-only|@bare": {
+      "config": "naming-only",
+      "ref": "@bare"
+    },
+    "naming-only|@ghost": {
+      "config": "naming-only",
+      "ref": "@ghost"
+    },
+    "naming-only|@fast:high": {
+      "config": "naming-only",
+      "ref": "@fast:high"
+    },
+    "naming-only|@coding:low": {
+      "config": "naming-only",
+      "ref": "@coding:low"
+    },
+    "naming-only|@planning:minimal": {
+      "config": "naming-only",
+      "ref": "@planning:minimal"
+    },
+    "naming-only|@fast:HIGH": {
+      "config": "naming-only",
+      "ref": "@fast:HIGH"
+    },
+    "naming-only|@fast:bogus": {
+      "config": "naming-only",
+      "ref": "@fast:bogus"
+    },
+    "naming-only|@": {
+      "config": "naming-only",
+      "ref": "@"
+    },
+    "naming-only|@bad name": {
+      "config": "naming-only",
+      "ref": "@bad name"
+    },
+    "naming-only|anthropic/claude-haiku-4-5": {
+      "config": "naming-only",
+      "ref": "anthropic/claude-haiku-4-5"
+    },
+    "naming-only|anthropic/claude-haiku-4-5:medium": {
+      "config": "naming-only",
+      "ref": "anthropic/claude-haiku-4-5:medium"
+    },
+    "naming-only|anthropic/claude-haiku-4-5:HIGH": {
+      "config": "naming-only",
+      "ref": "anthropic/claude-haiku-4-5:HIGH"
+    },
+    "naming-only|openrouter/vendor:free": {
+      "config": "naming-only",
+      "ref": "openrouter/vendor:free"
+    },
+    "naming-only|claude-haiku-4-5": {
+      "config": "naming-only",
+      "ref": "claude-haiku-4-5"
+    },
+    "naming-only|claude-haiku-4-5:low": {
+      "config": "naming-only",
+      "ref": "claude-haiku-4-5:low"
+    },
+    "naming-only|nope/missing-model": {
+      "config": "naming-only",
+      "ref": "nope/missing-model"
+    },
+    "naming-bare|@fast": {
+      "config": "naming-bare",
+      "ref": "@fast"
+    },
+    "naming-bare|@planning": {
+      "config": "naming-bare",
+      "ref": "@planning"
+    },
+    "naming-bare|@coding": {
+      "config": "naming-bare",
+      "ref": "@coding"
+    },
+    "naming-bare|@naming": {
+      "config": "naming-bare",
+      "ref": "@naming"
+    },
+    "naming-bare|@vision": {
+      "config": "naming-bare",
+      "ref": "@vision"
+    },
+    "naming-bare|@research": {
+      "config": "naming-bare",
+      "ref": "@research"
+    },
+    "naming-bare|@reviewer": {
+      "config": "naming-bare",
+      "ref": "@reviewer"
+    },
+    "naming-bare|@scribe": {
+      "config": "naming-bare",
+      "ref": "@scribe"
+    },
+    "naming-bare|@presetonly": {
+      "config": "naming-bare",
+      "ref": "@presetonly"
+    },
+    "naming-bare|@unknownrole": {
+      "config": "naming-bare",
+      "ref": "@unknownrole"
+    },
+    "naming-bare|@vendorfree": {
+      "config": "naming-bare",
+      "ref": "@vendorfree"
+    },
+    "naming-bare|@upper": {
+      "config": "naming-bare",
+      "ref": "@upper"
+    },
+    "naming-bare|@bare": {
+      "config": "naming-bare",
+      "ref": "@bare"
+    },
+    "naming-bare|@ghost": {
+      "config": "naming-bare",
+      "ref": "@ghost"
+    },
+    "naming-bare|@fast:high": {
+      "config": "naming-bare",
+      "ref": "@fast:high"
+    },
+    "naming-bare|@coding:low": {
+      "config": "naming-bare",
+      "ref": "@coding:low"
+    },
+    "naming-bare|@planning:minimal": {
+      "config": "naming-bare",
+      "ref": "@planning:minimal"
+    },
+    "naming-bare|@fast:HIGH": {
+      "config": "naming-bare",
+      "ref": "@fast:HIGH"
+    },
+    "naming-bare|@fast:bogus": {
+      "config": "naming-bare",
+      "ref": "@fast:bogus"
+    },
+    "naming-bare|@": {
+      "config": "naming-bare",
+      "ref": "@"
+    },
+    "naming-bare|@bad name": {
+      "config": "naming-bare",
+      "ref": "@bad name"
+    },
+    "naming-bare|anthropic/claude-haiku-4-5": {
+      "config": "naming-bare",
+      "ref": "anthropic/claude-haiku-4-5"
+    },
+    "naming-bare|anthropic/claude-haiku-4-5:medium": {
+      "config": "naming-bare",
+      "ref": "anthropic/claude-haiku-4-5:medium"
+    },
+    "naming-bare|anthropic/claude-haiku-4-5:HIGH": {
+      "config": "naming-bare",
+      "ref": "anthropic/claude-haiku-4-5:HIGH"
+    },
+    "naming-bare|openrouter/vendor:free": {
+      "config": "naming-bare",
+      "ref": "openrouter/vendor:free"
+    },
+    "naming-bare|claude-haiku-4-5": {
+      "config": "naming-bare",
+      "ref": "claude-haiku-4-5"
+    },
+    "naming-bare|claude-haiku-4-5:low": {
+      "config": "naming-bare",
+      "ref": "claude-haiku-4-5:low"
+    },
+    "naming-bare|nope/missing-model": {
+      "config": "naming-bare",
+      "ref": "nope/missing-model"
+    },
+    "naming-ghost|@fast": {
+      "config": "naming-ghost",
+      "ref": "@fast"
+    },
+    "naming-ghost|@planning": {
+      "config": "naming-ghost",
+      "ref": "@planning"
+    },
+    "naming-ghost|@coding": {
+      "config": "naming-ghost",
+      "ref": "@coding"
+    },
+    "naming-ghost|@naming": {
+      "config": "naming-ghost",
+      "ref": "@naming"
+    },
+    "naming-ghost|@vision": {
+      "config": "naming-ghost",
+      "ref": "@vision"
+    },
+    "naming-ghost|@research": {
+      "config": "naming-ghost",
+      "ref": "@research"
+    },
+    "naming-ghost|@reviewer": {
+      "config": "naming-ghost",
+      "ref": "@reviewer"
+    },
+    "naming-ghost|@scribe": {
+      "config": "naming-ghost",
+      "ref": "@scribe"
+    },
+    "naming-ghost|@presetonly": {
+      "config": "naming-ghost",
+      "ref": "@presetonly"
+    },
+    "naming-ghost|@unknownrole": {
+      "config": "naming-ghost",
+      "ref": "@unknownrole"
+    },
+    "naming-ghost|@vendorfree": {
+      "config": "naming-ghost",
+      "ref": "@vendorfree"
+    },
+    "naming-ghost|@upper": {
+      "config": "naming-ghost",
+      "ref": "@upper"
+    },
+    "naming-ghost|@bare": {
+      "config": "naming-ghost",
+      "ref": "@bare"
+    },
+    "naming-ghost|@ghost": {
+      "config": "naming-ghost",
+      "ref": "@ghost"
+    },
+    "naming-ghost|@fast:high": {
+      "config": "naming-ghost",
+      "ref": "@fast:high"
+    },
+    "naming-ghost|@coding:low": {
+      "config": "naming-ghost",
+      "ref": "@coding:low"
+    },
+    "naming-ghost|@planning:minimal": {
+      "config": "naming-ghost",
+      "ref": "@planning:minimal"
+    },
+    "naming-ghost|@fast:HIGH": {
+      "config": "naming-ghost",
+      "ref": "@fast:HIGH"
+    },
+    "naming-ghost|@fast:bogus": {
+      "config": "naming-ghost",
+      "ref": "@fast:bogus"
+    },
+    "naming-ghost|@": {
+      "config": "naming-ghost",
+      "ref": "@"
+    },
+    "naming-ghost|@bad name": {
+      "config": "naming-ghost",
+      "ref": "@bad name"
+    },
+    "naming-ghost|anthropic/claude-haiku-4-5": {
+      "config": "naming-ghost",
+      "ref": "anthropic/claude-haiku-4-5"
+    },
+    "naming-ghost|anthropic/claude-haiku-4-5:medium": {
+      "config": "naming-ghost",
+      "ref": "anthropic/claude-haiku-4-5:medium"
+    },
+    "naming-ghost|anthropic/claude-haiku-4-5:HIGH": {
+      "config": "naming-ghost",
+      "ref": "anthropic/claude-haiku-4-5:HIGH"
+    },
+    "naming-ghost|openrouter/vendor:free": {
+      "config": "naming-ghost",
+      "ref": "openrouter/vendor:free"
+    },
+    "naming-ghost|claude-haiku-4-5": {
+      "config": "naming-ghost",
+      "ref": "claude-haiku-4-5"
+    },
+    "naming-ghost|claude-haiku-4-5:low": {
+      "config": "naming-ghost",
+      "ref": "claude-haiku-4-5:low"
+    },
+    "naming-ghost|nope/missing-model": {
+      "config": "naming-ghost",
+      "ref": "nope/missing-model"
+    },
+    "empty-roles|@fast": {
+      "config": "empty-roles",
+      "ref": "@fast"
+    },
+    "empty-roles|@planning": {
+      "config": "empty-roles",
+      "ref": "@planning"
+    },
+    "empty-roles|@coding": {
+      "config": "empty-roles",
+      "ref": "@coding"
+    },
+    "empty-roles|@naming": {
+      "config": "empty-roles",
+      "ref": "@naming"
+    },
+    "empty-roles|@vision": {
+      "config": "empty-roles",
+      "ref": "@vision"
+    },
+    "empty-roles|@research": {
+      "config": "empty-roles",
+      "ref": "@research"
+    },
+    "empty-roles|@reviewer": {
+      "config": "empty-roles",
+      "ref": "@reviewer"
+    },
+    "empty-roles|@scribe": {
+      "config": "empty-roles",
+      "ref": "@scribe"
+    },
+    "empty-roles|@presetonly": {
+      "config": "empty-roles",
+      "ref": "@presetonly"
+    },
+    "empty-roles|@unknownrole": {
+      "config": "empty-roles",
+      "ref": "@unknownrole"
+    },
+    "empty-roles|@vendorfree": {
+      "config": "empty-roles",
+      "ref": "@vendorfree"
+    },
+    "empty-roles|@upper": {
+      "config": "empty-roles",
+      "ref": "@upper"
+    },
+    "empty-roles|@bare": {
+      "config": "empty-roles",
+      "ref": "@bare"
+    },
+    "empty-roles|@ghost": {
+      "config": "empty-roles",
+      "ref": "@ghost"
+    },
+    "empty-roles|@fast:high": {
+      "config": "empty-roles",
+      "ref": "@fast:high"
+    },
+    "empty-roles|@coding:low": {
+      "config": "empty-roles",
+      "ref": "@coding:low"
+    },
+    "empty-roles|@planning:minimal": {
+      "config": "empty-roles",
+      "ref": "@planning:minimal"
+    },
+    "empty-roles|@fast:HIGH": {
+      "config": "empty-roles",
+      "ref": "@fast:HIGH"
+    },
+    "empty-roles|@fast:bogus": {
+      "config": "empty-roles",
+      "ref": "@fast:bogus"
+    },
+    "empty-roles|@": {
+      "config": "empty-roles",
+      "ref": "@"
+    },
+    "empty-roles|@bad name": {
+      "config": "empty-roles",
+      "ref": "@bad name"
+    },
+    "empty-roles|anthropic/claude-haiku-4-5": {
+      "config": "empty-roles",
+      "ref": "anthropic/claude-haiku-4-5"
+    },
+    "empty-roles|anthropic/claude-haiku-4-5:medium": {
+      "config": "empty-roles",
+      "ref": "anthropic/claude-haiku-4-5:medium"
+    },
+    "empty-roles|anthropic/claude-haiku-4-5:HIGH": {
+      "config": "empty-roles",
+      "ref": "anthropic/claude-haiku-4-5:HIGH"
+    },
+    "empty-roles|openrouter/vendor:free": {
+      "config": "empty-roles",
+      "ref": "openrouter/vendor:free"
+    },
+    "empty-roles|claude-haiku-4-5": {
+      "config": "empty-roles",
+      "ref": "claude-haiku-4-5"
+    },
+    "empty-roles|claude-haiku-4-5:low": {
+      "config": "empty-roles",
+      "ref": "claude-haiku-4-5:low"
+    },
+    "empty-roles|nope/missing-model": {
+      "config": "empty-roles",
+      "ref": "nope/missing-model"
+    },
+    "absent|@fast": {
+      "config": "absent",
+      "ref": "@fast"
+    },
+    "absent|@planning": {
+      "config": "absent",
+      "ref": "@planning"
+    },
+    "absent|@coding": {
+      "config": "absent",
+      "ref": "@coding"
+    },
+    "absent|@naming": {
+      "config": "absent",
+      "ref": "@naming"
+    },
+    "absent|@vision": {
+      "config": "absent",
+      "ref": "@vision"
+    },
+    "absent|@research": {
+      "config": "absent",
+      "ref": "@research"
+    },
+    "absent|@reviewer": {
+      "config": "absent",
+      "ref": "@reviewer"
+    },
+    "absent|@scribe": {
+      "config": "absent",
+      "ref": "@scribe"
+    },
+    "absent|@presetonly": {
+      "config": "absent",
+      "ref": "@presetonly"
+    },
+    "absent|@unknownrole": {
+      "config": "absent",
+      "ref": "@unknownrole"
+    },
+    "absent|@vendorfree": {
+      "config": "absent",
+      "ref": "@vendorfree"
+    },
+    "absent|@upper": {
+      "config": "absent",
+      "ref": "@upper"
+    },
+    "absent|@bare": {
+      "config": "absent",
+      "ref": "@bare"
+    },
+    "absent|@ghost": {
+      "config": "absent",
+      "ref": "@ghost"
+    },
+    "absent|@fast:high": {
+      "config": "absent",
+      "ref": "@fast:high"
+    },
+    "absent|@coding:low": {
+      "config": "absent",
+      "ref": "@coding:low"
+    },
+    "absent|@planning:minimal": {
+      "config": "absent",
+      "ref": "@planning:minimal"
+    },
+    "absent|@fast:HIGH": {
+      "config": "absent",
+      "ref": "@fast:HIGH"
+    },
+    "absent|@fast:bogus": {
+      "config": "absent",
+      "ref": "@fast:bogus"
+    },
+    "absent|@": {
+      "config": "absent",
+      "ref": "@"
+    },
+    "absent|@bad name": {
+      "config": "absent",
+      "ref": "@bad name"
+    },
+    "absent|anthropic/claude-haiku-4-5": {
+      "config": "absent",
+      "ref": "anthropic/claude-haiku-4-5"
+    },
+    "absent|anthropic/claude-haiku-4-5:medium": {
+      "config": "absent",
+      "ref": "anthropic/claude-haiku-4-5:medium"
+    },
+    "absent|anthropic/claude-haiku-4-5:HIGH": {
+      "config": "absent",
+      "ref": "anthropic/claude-haiku-4-5:HIGH"
+    },
+    "absent|openrouter/vendor:free": {
+      "config": "absent",
+      "ref": "openrouter/vendor:free"
+    },
+    "absent|claude-haiku-4-5": {
+      "config": "absent",
+      "ref": "claude-haiku-4-5"
+    },
+    "absent|claude-haiku-4-5:low": {
+      "config": "absent",
+      "ref": "claude-haiku-4-5:low"
+    },
+    "absent|nope/missing-model": {
+      "config": "absent",
+      "ref": "nope/missing-model"
+    },
+    "malformed|@fast": {
+      "config": "malformed",
+      "ref": "@fast"
+    },
+    "malformed|@planning": {
+      "config": "malformed",
+      "ref": "@planning"
+    },
+    "malformed|@coding": {
+      "config": "malformed",
+      "ref": "@coding"
+    },
+    "malformed|@naming": {
+      "config": "malformed",
+      "ref": "@naming"
+    },
+    "malformed|@vision": {
+      "config": "malformed",
+      "ref": "@vision"
+    },
+    "malformed|@research": {
+      "config": "malformed",
+      "ref": "@research"
+    },
+    "malformed|@reviewer": {
+      "config": "malformed",
+      "ref": "@reviewer"
+    },
+    "malformed|@scribe": {
+      "config": "malformed",
+      "ref": "@scribe"
+    },
+    "malformed|@presetonly": {
+      "config": "malformed",
+      "ref": "@presetonly"
+    },
+    "malformed|@unknownrole": {
+      "config": "malformed",
+      "ref": "@unknownrole"
+    },
+    "malformed|@vendorfree": {
+      "config": "malformed",
+      "ref": "@vendorfree"
+    },
+    "malformed|@upper": {
+      "config": "malformed",
+      "ref": "@upper"
+    },
+    "malformed|@bare": {
+      "config": "malformed",
+      "ref": "@bare"
+    },
+    "malformed|@ghost": {
+      "config": "malformed",
+      "ref": "@ghost"
+    },
+    "malformed|@fast:high": {
+      "config": "malformed",
+      "ref": "@fast:high"
+    },
+    "malformed|@coding:low": {
+      "config": "malformed",
+      "ref": "@coding:low"
+    },
+    "malformed|@planning:minimal": {
+      "config": "malformed",
+      "ref": "@planning:minimal"
+    },
+    "malformed|@fast:HIGH": {
+      "config": "malformed",
+      "ref": "@fast:HIGH"
+    },
+    "malformed|@fast:bogus": {
+      "config": "malformed",
+      "ref": "@fast:bogus"
+    },
+    "malformed|@": {
+      "config": "malformed",
+      "ref": "@"
+    },
+    "malformed|@bad name": {
+      "config": "malformed",
+      "ref": "@bad name"
+    },
+    "malformed|anthropic/claude-haiku-4-5": {
+      "config": "malformed",
+      "ref": "anthropic/claude-haiku-4-5"
+    },
+    "malformed|anthropic/claude-haiku-4-5:medium": {
+      "config": "malformed",
+      "ref": "anthropic/claude-haiku-4-5:medium"
+    },
+    "malformed|anthropic/claude-haiku-4-5:HIGH": {
+      "config": "malformed",
+      "ref": "anthropic/claude-haiku-4-5:HIGH"
+    },
+    "malformed|openrouter/vendor:free": {
+      "config": "malformed",
+      "ref": "openrouter/vendor:free"
+    },
+    "malformed|claude-haiku-4-5": {
+      "config": "malformed",
+      "ref": "claude-haiku-4-5"
+    },
+    "malformed|claude-haiku-4-5:low": {
+      "config": "malformed",
+      "ref": "claude-haiku-4-5:low"
+    },
+    "malformed|nope/missing-model": {
+      "config": "malformed",
+      "ref": "nope/missing-model"
+    }
+  },
+  "defaults": {
+    "$comment": "Alias-default matrix (design Testing strategy 4): Settings defaultModel values x defaultThinkingLevel, over these configs.",
+    "configs": [
+      "standard",
+      "fast-only",
+      "absent"
+    ],
+    "models": [
+      "@planning",
+      "@fast",
+      "@fast:high",
+      "@vision",
+      "@reviewer",
+      "@bare",
+      "@unknownrole",
+      "claude-haiku-4-5",
+      "anthropic/claude-opus-4-5",
+      ""
+    ],
+    "thinkingLevels": [
+      "",
+      "medium"
+    ]
+  },
+  "naming": {
+    "$comment": "Auto-naming assignment combinations (task 1.7).",
+    "configs": [
+      "standard",
+      "fast-only",
+      "naming-only",
+      "naming-bare",
+      "naming-ghost",
+      "empty-roles",
+      "absent",
+      "malformed"
+    ]
+  }
+}

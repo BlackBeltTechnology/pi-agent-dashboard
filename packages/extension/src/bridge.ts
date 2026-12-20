@@ -15,7 +15,6 @@ import { claudeCompatExtension } from "@blackbelt-technology/pi-dashboard-shared
 import { processPidNamespace } from "@blackbelt-technology/pi-dashboard-shared/pid-namespace.js";
 import * as git from "@blackbelt-technology/pi-dashboard-shared/platform/git.js";
 import { rendezvousEndpoint } from "@blackbelt-technology/pi-dashboard-shared/rendezvous.js";
-import { readRoleConfigFromDisk } from "@blackbelt-technology/pi-dashboard-shared/role-config-disk.js";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { AbortLatch } from "./abort-latch.js";
 import { type AutoNamer, createAutoNamer, hasUsableHeaders, type PersistedNamerState, type StreamSimpleFn } from "./auto-session-namer.js";
@@ -77,7 +76,7 @@ import { expandPromptTemplateFromDisk } from "./prompt-expander.js";
 import { activate as activateProviderRegister, awaitStartupProviderModels, buildProviderCatalogue, onProviderChanged, reloadProviders, toModelInfo } from "./provider-register.js";
 import { createRemoteUpgradePreparer } from "./remote-upgrade-preparer.js";
 import { installPiAiDelayFn, RetryTracker } from "./retry-tracker.js";
-import { activate as activateRoleManager, resolveNamingModel } from "./role-manager.js";
+import { resolveNamingModel } from "./naming-model.js";
 import { loadServerPins, serverPinsPath } from "./server-pin-store.js";
 import { replaySessionEntries as _replaySessionEntries, sendStateSync as _sendStateSync, filterByEnabledModels, isLive } from "./session-sync.js";
 import { tryDispatchExtensionCommand } from "./slash-dispatch.js";
@@ -141,12 +140,6 @@ export default async function (pi: ExtensionAPI): Promise<void> {
     // Activate provider management before bridge init so providers are
     // registered before session_start fires and models_list is sent.
     activateProviderRegister(pi);
-
-    // Activate role manager: core `@role` resolution + the deprecated
-    // `role:resolve-model` alias. The `roles:*` handlers that back Settings →
-    // Roles live in the roles plugin's bridge entry
-    // (`decouple-roles-plugin-bridge-wiring`).
-    activateRoleManager(pi);
 
     // Claude subscription compat rewrite on EVERY pi this extension loads
     // into — main sessions and subagent children alike — reading the switch
@@ -238,14 +231,14 @@ function initBridge(pi: ExtensionAPI) {
 
   /**
    * Try to apply the default model from config. Returns the model string if not
-   * found (pending), null if applied or no default. An `@role` default resolves
-   * against the current role map on every call (startup + pending retry).
+   * found (pending), null if applied or no default. An `@alias` default expands
+   * via `model:expand-alias` on every call (startup + pending retry).
    * See change: add-default-thinking-level, default-model-follows-role.
    */
   function applyDefaultModel(): string | null {
     return applyDefaultModelFromConfig({
       loadConfig,
-      readRoles: () => readRoleConfigFromDisk(),
+      events: pi.events,
       registry: inst.cachedModelRegistry,
       setModel: (m) => (pi as any).setModel(m),
       setThinkingLevel: (level) => (pi as any).setThinkingLevel?.(level),
@@ -2066,7 +2059,9 @@ function initBridge(pi: ExtensionAPI) {
     if (inst.autoNamer) return inst.autoNamer;
     inst.autoNamer = createAutoNamer({
       getAutoNameSessions: () => inst.autoNameSessions,
-      resolveNamingModel,
+      // Alias seam: override `namingModelRefs`, else `model:alias-defaults`; first ref that expands.
+      // See change: extract-roles-from-core (D7).
+      resolveNamingModel: () => resolveNamingModel(pi.events, loadConfig()),
       getRegistry: () => inst.cachedModelRegistry,
       loadStreamSimple,
       getTranscript: () => extractLatestTurnWindow(inst.cachedCtx),

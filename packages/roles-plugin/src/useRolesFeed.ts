@@ -8,7 +8,9 @@
  * module-level store. The frame subscription (`useRolesFeedFrames`) is mounted
  * for the life of the plugin by the headless `RolesFeedListener`, so frames that
  * arrive while Settings is closed are kept; the settings surface only READS the
- * store (`useRolesFeed`) and asks any live pi session for a fresh copy on mount.
+ * store (`useRolesFeed`) and refreshes it on mount: the roles from the plugin's
+ * own feed route (`GET /api/plugins/roles/feed`, no pi session needed — change:
+ * extract-roles-from-core, divergence 2), the models from a live pi session.
  *
  * Previously core `useMessageHandler` wrote this into the plugin config; core
  * now names no roles frame. A plugin may not write its own config from the
@@ -17,6 +19,7 @@
  */
 import { usePluginMessage, usePluginSend } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { useEffect, useSyncExternalStore } from "react";
+import { fetchRolesFeed } from "./roles-api.js";
 
 /** The fields the feed supplies; each is absent until its frame first arrives. */
 export interface RolesFeedState {
@@ -52,6 +55,14 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
+/** Non-React read of the feed store (the browser alias provider's frame source). */
+export function getRolesFeedState(): RolesFeedState {
+  return state;
+}
+
+/** Fire `listener` on every store patch (each `roles_list` / `models_list` frame). Returns the unsubscribe fn. */
+export const subscribeRolesFeed = subscribe;
+
 /** Test helper: forget every frame received so far. */
 export function resetRolesFeed(): void {
   state = {};
@@ -68,22 +79,34 @@ export function pickLiveSessionId(sessions: ReadonlyArray<{ id: string; status?:
   return (live.find((s) => s.driver !== "acp") ?? live[0])?.id;
 }
 
-/** Ask `sessionId` (a live pi session) for a fresh copy of the roles and the models. */
-export function requestRolesFeed(send: (message: unknown) => void | Promise<void>, sessionId: string): void {
-  void send({ type: "request_roles", sessionId });
-  void send({ type: "request_models", sessionId });
+/** Patch the store with a `roles_list` frame's role fields. */
+function patchRoles(msg: RolesListFrame): void {
+  patch({
+    roles: msg.roles,
+    presets: msg.presets,
+    activePreset: msg.activePreset,
+    builtinRoleNames: msg.builtinRoleNames,
+  });
+}
+
+/** Reload the roles from the plugin's feed route (session-less). Failures keep the store as is. */
+async function refreshRolesFeed(): Promise<void> {
+  const frame = await fetchRolesFeed();
+  if (frame) patchRoles(frame);
+}
+
+/**
+ * Refresh the feed: the roles from the feed route (always), the models from
+ * `sessionId` (a live pi session) when there is one.
+ */
+export function requestRolesFeed(send: (message: unknown) => void | Promise<void>, sessionId: string | undefined): void {
+  void refreshRolesFeed();
+  if (sessionId) void send({ type: "request_models", sessionId });
 }
 
 /** Keep the store current: subscribe to the global `roles_list` / `models_list` frames. */
 export function useRolesFeedFrames(): void {
-  usePluginMessage<RolesListFrame>("roles_list", (msg) => {
-    patch({
-      roles: msg.roles,
-      presets: msg.presets,
-      activePreset: msg.activePreset,
-      builtinRoleNames: msg.builtinRoleNames,
-    });
-  });
+  usePluginMessage<RolesListFrame>("roles_list", patchRoles);
 
   usePluginMessage<ModelsListFrame>("models_list", (msg) => {
     if (Array.isArray(msg.models)) patch({ models: msg.models });
@@ -91,16 +114,15 @@ export function useRolesFeedFrames(): void {
 }
 
 /**
- * Read what the feed has received so far, and request a fresh copy from
- * `liveSessionId` on mount (a frame pushed before the surface mounted is only
- * available if `RolesFeedListener` kept it).
+ * Read what the feed has received so far, and refresh it on mount (roles from
+ * the feed route; models from `liveSessionId` when present).
  */
 export function useRolesFeed(liveSessionId: string | undefined): RolesFeedState {
   const send = usePluginSend();
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `send` is the shell's stable send; re-request only when the routing session changes.
   useEffect(() => {
-    if (liveSessionId) requestRolesFeed(send, liveSessionId);
+    requestRolesFeed(send, liveSessionId);
   }, [liveSessionId]);
 
   return useSyncExternalStore(subscribe, () => state);

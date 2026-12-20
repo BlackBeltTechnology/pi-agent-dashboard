@@ -134,6 +134,7 @@
     "check:plugin-boundary": "node scripts/check-plugin-boundary.mjs",
     "check:subagent-boundary": "node scripts/check-subagent-boundary.mjs",
     "check:flows-boundary": "node scripts/check-flows-boundary.mjs",
+    "check:goldens": "node scripts/check-golden-immutability.mjs",
     "check:mockups": "node scripts/check-mockups.mjs",
     "check:advisory-triage": "node scripts/check-advisory-triage.mjs --xlsx",
     "build:canary": "node scripts/build-runtime-canary.mjs",

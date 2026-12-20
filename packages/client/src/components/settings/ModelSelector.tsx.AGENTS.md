@@ -5,3 +5,7 @@ Variant C: grouped by provider only (no separate favorites group), per-row star 
 Empty-string `levelPlaceholder` hides the merged level chip (role default with unknown level). See change: settings-hotfix.
 
 Flip: `usePopoverFlip` gets `threshold: MODEL_PANEL_FLIP_THRESHOLD` (= exported `MODEL_PANEL_CHROME_MAX` 282 + `LIST_POPOVER_MIN_HEIGHT`) so panel flips up when below-space holds only chrome. See change: fix-model-selector-flip-threshold.
+
+P4: Role tab rows + closed `@ref` trigger read the browser alias registry (`useAliasList`, `useAliasResolution`, `useAliasTabVisible`; live, no `/api/roles` fetch). Tab = `allowRoles` AND visible (provider, or client plugins still loading); trigger: `resolving` while pending/not loaded, the ref `:suffix` beats the alias level. See change: extract-roles-from-core (P4).
+
+P7: `useRoleRows` → `useAliasRows` (browser alias registry; no `/api/roles`). See change: extract-roles-from-core (P7, D3).

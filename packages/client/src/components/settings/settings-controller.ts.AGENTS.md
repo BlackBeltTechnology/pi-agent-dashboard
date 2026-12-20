@@ -5,3 +5,5 @@
 Exposes `saveLabel` (`resolveSaveLabel` of the draft sources, undefined while the config draft is dirty); `SettingsPanel` passes it to `SaveBar`. See change: redesign-kb-folder-page-and-stale-resolver.
 
 settings-fixes-r2: `requestGuardedNavigate(to)` (any unsaved change → pending-nav dialog, used by the Session cards "Differs in N folders" link); the `?scroll=` one-shot keeps other query params (`?view=focus`); `handleSave` on a clean state with an `error` outcome settles to `saved` (Retry after a late confirmation). See change: settings-fixes-r2.
+
+P5: drift baseline `piDashboardDefaults = useResolvedMirrorDefaults(original)` (alias registry, recomputed on `subscribe`); `useRolesSnapshot` + exposed `rolesSnapshot` removed — core makes no `/api/roles` fetch. See change: extract-roles-from-core (D3, D4, task 5.3).

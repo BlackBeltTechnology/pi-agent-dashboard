@@ -11,20 +11,21 @@ import type { ModelInfo } from "@blackbelt-technology/pi-dashboard-shared/types.
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeRunConfig, RunConfigHarness } from "../../test-support/runConfigHarness.js";
+import {
+  aliasMapFromRows,
+  installBrowserAliasProvider,
+  installNoAliasProvider,
+} from "../../../../dashboard-plugin-runtime/src/test-support/alias-browser.js";
 import { CommandInput } from "../chat/CommandInput.js";
 import { useOpenSpecRunConfigRow } from "../openspec/useOpenSpecRunConfigRow.js";
 
 type Row = { role: string; assigned: boolean; model?: string; thinkingLevel?: string };
 let rows: Row[];
-const stubRoles = () =>
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async () => ({
-      ok: true,
-      status: 200,
-      json: async () => ({ object: "list", data: [{ preset: null, active: true, roles: rows }] }),
-    })),
-  );
+/** Since P4 a role pick reads the browser alias registry: a `@` provider double serves `rows`. */
+let aliasProvider: ReturnType<typeof installBrowserAliasProvider>;
+const stubRoles = () => {
+  aliasProvider = installBrowserAliasProvider(aliasMapFromRows(rows), { loaded: true });
+};
 
 const MODELS: ModelInfo[] = [
   { provider: "anthropic", id: "claude-sonnet-4-5", supportedThinkingLevels: ["off", "low", "medium", "high"] } as ModelInfo,
@@ -43,6 +44,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  installNoAliasProvider(false);
 });
 
 function Composer({ model, thinkingLevel, onSelectModel, onSelectThinkingLevel }: { model?: string; thinkingLevel?: string; onSelectModel: (m: string) => void; onSelectThinkingLevel: (l: string) => void }) {
@@ -83,7 +85,9 @@ describe("composer model chip — role pick (CommandInput)", () => {
     expect(screen.getByTestId("model-via-role").textContent).toContain("@coding");
     // preset change later: nothing is re-sent (one-shot)
     rows[0]!.model = "openai/gpt-5-mini";
-    await act(async () => {});
+    await act(async () => {
+      aliasProvider.set(aliasMapFromRows(rows));
+    });
     expect(onSelectModel).toHaveBeenCalledTimes(1);
   });
 
@@ -172,14 +176,14 @@ describe("role pick presentation (retro-ux-model-selector)", () => {
     expect(screen.getByTestId("role-pick-notice").textContent).toMatch(/left unchanged/);
   });
 
-  it("X1: roles API down at pick time → model unchanged, 'unavailable' warning callout", async () => {
+  it("X1: alias provider not answering at pick time → model unchanged, 'unavailable' warning callout", async () => {
     const onSelectModel = vi.fn();
     render(<Composer model="anthropic/claude-sonnet-4-5" onSelectModel={onSelectModel} onSelectThinkingLevel={vi.fn()} />);
     await act(async () => {});
     fireEvent.click(screen.getByTestId("model-selector-button"));
     await act(async () => {});
     fireEvent.click(screen.getByTestId("model-tab-role"));
-    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 500, json: async () => ({}) })));
+    aliasProvider.override = () => ({ state: "resolving" }); // snapshot gone pending at pick time
     await act(async () => {
       fireEvent.click(screen.getAllByTestId("role-row").find((r) => r.getAttribute("data-role") === "fast")!);
     });
@@ -224,4 +228,52 @@ describe("OpenSpec run dialog — role pick (6.2)", () => {
     );
     expect(onSend).toHaveBeenCalledOnce();
   });
+});
+
+// See change: extract-roles-from-core (test-plan #C12, #C13; tasks 4.23, 4.24):
+// the pick resolves through the browser alias registry at pick time.
+describe("role pick over the browser alias registry", () => {
+  it("C12: a provider change before the pick is used; one after it sends nothing", async () => {
+    const onSelectModel = vi.fn();
+    const { rerender } = render(<Composer model="anthropic/claude-haiku-4-5" onSelectModel={onSelectModel} onSelectThinkingLevel={vi.fn()} />);
+    await act(async () => {
+      aliasProvider.set({ ...aliasMapFromRows(rows), coding: "openai/gpt-5" });
+    });
+    await pickRole("coding");
+    await waitFor(() => expect(onSelectModel).toHaveBeenCalledWith("openai/gpt-5"));
+    rerender(<Composer model="openai/gpt-5" onSelectModel={onSelectModel} onSelectThinkingLevel={vi.fn()} />);
+    expect(screen.getByTestId("model-via-role").textContent).toContain("from");
+    expect(screen.getByTestId("model-via-role").textContent).toContain("@coding");
+    await act(async () => {
+      aliasProvider.set({ ...aliasMapFromRows(rows), coding: "anthropic/claude-sonnet-4-5" });
+    });
+    expect(onSelectModel).toHaveBeenCalledTimes(1);
+  });
+
+  for (const [name, kind, setup] of [
+    ["provider answers unresolved", "unassigned", () => {
+      aliasProvider.override = (ref: string) => (ref === "@coding" ? { state: "unresolved", reason: "role 'coding' not configured yet" } : undefined);
+    }],
+    ["provider removed", "unavailable", () => installNoAliasProvider()],
+  ] as const) {
+    it(`C13: ${name} → no set_model, ${kind} status notice`, async () => {
+      const onSelectModel = vi.fn();
+      render(<Composer model="anthropic/claude-haiku-4-5" onSelectModel={onSelectModel} onSelectThinkingLevel={vi.fn()} />);
+      await act(async () => {});
+      fireEvent.click(screen.getByTestId("model-selector-button"));
+      await act(async () => {});
+      fireEvent.click(screen.getByTestId("model-tab-role"));
+      const row = screen.getAllByTestId("role-row").find((r) => r.getAttribute("data-role") === "coding")!;
+      await act(async () => {
+        setup();
+      });
+      await act(async () => {
+        fireEvent.click(row);
+      });
+      const notice = await screen.findByTestId("role-pick-notice");
+      expect(notice.getAttribute("role")).toBe("status");
+      expect(notice.getAttribute("data-kind")).toBe(kind);
+      expect(onSelectModel).not.toHaveBeenCalled();
+    });
+  }
 });

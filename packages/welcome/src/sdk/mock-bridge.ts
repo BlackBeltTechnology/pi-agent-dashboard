@@ -7,11 +7,11 @@
  * See change: add-welcome-tutorial (task 3.2).
  */
 import type {
-  HomeFrameMessage,
   HomeParentMessage,
   HomeStatusSnapshot,
   HomeThemePayload,
 } from "@blackbelt-technology/pi-dashboard-shared/home-bridge.js";
+import type { WelcomeFrameMessage } from "./protocol";
 import type { HomeTransport } from "./transport";
 
 /** Base dark / light values of the dashboard tokens the page styles use (`client/src/index.css`). */
@@ -99,7 +99,7 @@ export interface MockTransportOptions {
   /** Assets whose path contains this substring answer `not-found` (exercises the placeholder). */
   missing?: string;
   /** Called for every frame → parent message (default: `console.info`). */
-  onSend?: (msg: HomeFrameMessage) => void;
+  onSend?: (msg: WelcomeFrameMessage) => void;
 }
 
 /** SVG stand-in for a screenshot: path + size, tinted by the path's light/dark segment. */
@@ -112,9 +112,9 @@ function mockSvg(path: string): ArrayBuffer {
   return new TextEncoder().encode(svg).buffer as ArrayBuffer;
 }
 
-export function createMockTransport(opts: MockTransportOptions = {}): HomeTransport & { readonly sent: HomeFrameMessage[] } {
+export function createMockTransport(opts: MockTransportOptions = {}): HomeTransport & { readonly sent: WelcomeFrameMessage[] } {
   const listeners = new Set<(m: HomeParentMessage) => void>();
-  const sent: HomeFrameMessage[] = [];
+  const sent: WelcomeFrameMessage[] = [];
   const emit = (m: HomeParentMessage): void => {
     for (const l of [...listeners]) l(m);
   };

@@ -8,8 +8,10 @@ import { gotoDashboard, spawnFreshGitSession } from "./helpers/index.js";
  * settings-plugin-page-placement-seam.
  *
  * Harness glue from `plugin-settings-pages.spec.ts` (rail navigation) and
- * `roles-custom.spec.ts` (custom-role editing needs a live session: the roles
- * list and the model catalogue reach the browser through it). The dashboard
+ * `roles-custom.spec.ts`. Since extract-roles-from-core (P6) the roles list loads
+ * session-less (`GET /api/plugins/roles/feed`) and role writes go over the roles
+ * plugin REST routes; only the MODEL CATALOGUE a picker lists still reaches the
+ * browser through a live session, so only tests that pick a model spawn one. The
  * port comes from `.pi-test-harness.json` via the Playwright baseURL — never
  * hardcode :18000.
  */
@@ -27,9 +29,8 @@ test.describe("Model roles promotion (L3)", () => {
   }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: 1440, height: 900 });
-    // The role rows need roles_list, which only reaches the browser through a
-    // live session (App.tsx request_roles).
-    await spawnFreshGitSession(page);
+    // Session-less: the role rows come from the plugin's feed route; no session is spawned.
+    await gotoDashboard(page);
     await gotoSettings(page, "/settings");
     const rail = page.getByTestId("settings-nav-rail");
 
@@ -64,7 +65,7 @@ test.describe("Model roles promotion (L3)", () => {
   test("F13: a role edit marks Default model & roles dirty in the Save Bar and persists", async ({ page }) => {
     test.setTimeout(180_000);
     page.on("dialog", (d) => d.accept());
-    // A live session carries roles_list + the model catalogue to the browser.
+    // A live session carries the model catalogue the picker lists; the Save is a session-less REST batch.
     await spawnFreshGitSession(page);
     await gotoSettings(page, "/settings/plugins/roles");
     await expect(page.getByTestId("roles-group-custom")).toBeVisible({ timeout: 30_000 });

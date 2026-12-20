@@ -10,7 +10,7 @@
  * See change: add-spawn-model-choice (design D1, D2).
  */
 import { type MappedSpawnOptions, type PluginSpawnOptions, pluginSpawnToSessionOptions } from "@blackbelt-technology/dashboard-plugin-runtime/server";
-import { THINKING_LEVELS } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
+import { THINKING_LEVELS } from "@blackbelt-technology/pi-dashboard-shared/model-ref.js";
 import { pairDefaultModel, type ResolveSpawnChoiceContext, resolveSpawnChoice } from "../browser-handlers/spawn-choice.js";
 
 export interface PluginSpawnMapping {

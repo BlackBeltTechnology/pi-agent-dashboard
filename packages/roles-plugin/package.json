@@ -76,6 +76,34 @@
         "module": "./src/RolesFeedListener.tsx"
       }
     ],
-    "bridge": "./src/bridge/index.ts"
+    "bridge": "./src/bridge/index.ts",
+    "routeTiers": [
+      {
+        "method": "GET",
+        "path": "/api/plugins/roles/feed",
+        "tier": "observe"
+      },
+      {
+        "method": "POST",
+        "path": "/api/plugins/roles/batch",
+        "tier": "operate"
+      },
+      {
+        "method": "POST",
+        "path": "/api/plugins/roles/preset",
+        "tier": "operate"
+      },
+      {
+        "method": "POST",
+        "path": "/api/plugins/roles/remove-role",
+        "tier": "operate"
+      }
+    ],
+    "mcpDenylist": [
+      {
+        "pattern": "/api/plugins/roles/",
+        "reason": "role/preset writes behind Settings ▸ Roles (and its feed snapshot); role writes stay a human action. GET /api/roles stays the MCP read surface"
+      }
+    ]
   }
 }

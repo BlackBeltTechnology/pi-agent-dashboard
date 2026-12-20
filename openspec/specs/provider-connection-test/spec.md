@@ -478,7 +478,7 @@ The test SHALL send one fixed short prompt, once (no retries), with an output bu
 
 ### Requirement: Completion test model selection
 
-A `model` named in the request SHALL be used when it is a usable model of the row. Otherwise the test SHALL use a usable model a configured role resolves to, preferring `@fast`; otherwise the usable text chat model with the lowest listed cost, ties by catalogue order. Embedding, reranking, speech and image models SHALL NOT be picked. On a discovered custom endpoint (not a copy), a model SHALL NOT be a usable model when, of the model id and each of its suffixes after a `/` (for `a/b/c`: `a/b/c`, `b/c`, `c`), the longest one that pi's built-in catalogue lists is listed there only as a decision (classifier) or image model; when that id is also a chat model in the catalogue, the model stays usable. Ids compare exactly. `GET /api/provider-auth/test-models?source=&id=` SHALL return `{ auto: { model, why }, models }`.
+A `model` named in the request SHALL be used when it is a usable model of the row. Otherwise the test SHALL use a usable model an alias ref resolves to: the preferred refs SHALL come from the alias provider's `defaultRefs("completion-test")` (the roles plugin answers every assigned role, `@fast` first, which is today's order), each resolved through the server alias service (`model.aliases`), so with the roles plugin enabled the selection SHALL be the same as before; without an alias provider no alias ref is tried and the test SHALL use its existing non-role fallback; otherwise the usable text chat model with the lowest listed cost, ties by catalogue order. Embedding, reranking, speech and image models SHALL NOT be picked. On a discovered custom endpoint (not a copy), a model SHALL NOT be a usable model when, of the model id and each of its suffixes after a `/` (for `a/b/c`: `a/b/c`, `b/c`, `c`), the longest one that pi's built-in catalogue lists is listed there only as a decision (classifier) or image model; when that id is also a chat model in the catalogue, the model stays usable. Ids compare exactly. `GET /api/provider-auth/test-models?source=&id=` SHALL return `{ auto: { model, why }, models }`.
 
 #### Scenario: Role-mapped model wins
 - **GIVEN** `@fast` resolves to `anthropic/claude-haiku-4-5`
@@ -527,6 +527,11 @@ A `model` named in the request SHALL be used when it is a usable model of the ro
 - **GIVEN** the custom endpoint `proxy` lists `openrouter/typesafe/jev-1.13`, `oc/jev-1.13-free` and `glm/glm-5.3`
 - **WHEN** a client reads `GET /api/provider-auth/test-models?source=custom&id=proxy`
 - **THEN** `models` SHALL list `glm/glm-5.3` and neither decision model
+
+#### Scenario: No alias provider uses the non-role fallback
+- **GIVEN** no alias provider is registered
+- **WHEN** `openai` is tested without a `model`
+- **THEN** the test SHALL use the usable text model with the lowest listed cost, ties by catalogue order
 
 ### Requirement: Completion tests are bounded
 

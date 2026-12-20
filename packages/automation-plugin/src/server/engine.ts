@@ -18,6 +18,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import type { AliasExpander } from "@blackbelt-technology/pi-dashboard-shared/model-alias.js";
 import { isReservedEventType } from "@blackbelt-technology/pi-dashboard-shared/protocol.js";
 import type {
   AutomationScope,
@@ -251,7 +252,8 @@ export interface EngineDeps {
   workSources?: WorkSourceRegistry;
   config: () => EngineConfig;
   homeDir?: string;
-  readRoles?: () => Record<string, string>;
+  /** Host `model.aliases` facade, looked up per fire (alias model refs). */
+  aliases?: () => AliasExpander | undefined;
   log?: (msg: string) => void;
   warn?: (msg: string) => void;
   now?: () => number;
@@ -1204,14 +1206,14 @@ export function createEngine(deps: EngineDeps): Engine {
     }
 
     // Every synchronous setup step between a successful `take` and `spawnChild`
-    // (model resolution via a caller `readRoles`, the parent-run fs write) can
+    // (model resolution via the caller's `aliases`, the parent-run fs write) can
     // throw. On any throw the lease MUST be released, or a source without lease
     // expiry strands the item unavailable forever. See change: work-source-seam.
     try {
       const vis = effectiveVisibility(automation, cfg.defaultVisibility);
       const resolved = resolveModel(automation.config.model, {
         defaultModel: cfg.defaultModel,
-        ...(deps.readRoles ? { readRoles: deps.readRoles } : {}),
+        aliases: deps.aliases?.(),
       });
       const parentRec = storeStartParentRun(scopeBase, automation.name, {});
       const parent: ParentState = {
@@ -1261,7 +1263,7 @@ export function createEngine(deps: EngineDeps): Engine {
     // Resolve the model ONCE for the whole fire (decision 4.1).
     const resolved = resolveModel(automation.config.model, {
       defaultModel: cfg.defaultModel,
-      ...(deps.readRoles ? { readRoles: deps.readRoles } : {}),
+      aliases: deps.aliases?.(),
     });
 
     const bound = effectiveBound(

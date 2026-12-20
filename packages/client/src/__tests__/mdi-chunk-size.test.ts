@@ -246,7 +246,15 @@ const MDI_MARKER = "mdiZodiacAquarius";
 // move-canvas-server-chip-to-dock-lane: ~634,396 B on that base -> 637,478 B locally (+~3.1 KB). 623 KiB
 // (637,952 B) would leave only ~470 B (below the ~570 B judged too thin above), so 624 KiB (638,976 B, ~1.5 KB
 // headroom for CI's compressor variance). Smallest KiB step with headroom; needs owner approval; not a general raise.
-const INDEX_GZ_CAP_BYTES = 624 * 1024;
+// extract-roles-from-core (2026-12-19): 624 -> 625 KiB. Unavoidably eager: the browser alias registry
+// (dashboard-plugin-runtime alias-registry.ts, read via useSyncExternalStore by ModelSelector / Default model /
+// Home status; its subscribe is the #1358 live-update fix), the home-verb handler registry, and the roles
+// plugin's client alias provider + applyRolePreset handler, which must register synchronously at client-plugin
+// init (design D3 loading handshake). Partly offset by deleting core useRolesSnapshot and the core
+// applyRolePreset branch. After the second develop merge: 640,054 B (local == CI), 54 B over. Size win: the
+// roles REST write helpers split into roles-write-api.ts (lazy Roles section chunk) -> 639,873 B, ~127 B
+// headroom (local and CI gzip matched byte-for-byte on the same tree). Owner-approved: keep 625; not a general raise.
+const INDEX_GZ_CAP_BYTES = 625 * 1024;
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.resolve(here, "../../dist");

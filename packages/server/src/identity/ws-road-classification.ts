@@ -79,13 +79,6 @@ const WS_ROADS: Readonly<Record<string, readonly [HostAction, string]>> = {
   recovery_dismiss: ["system.write", "system"],
   // plugins (core management)
   plugin_config_write: ["plugins.write", "plugin"],
-  // plugin-owned core frames
-  request_roles: ["plugin:roles:read", "plugin"],
-  role_preset_delete: ["plugin:roles:write", "plugin"],
-  role_preset_load: ["plugin:roles:write", "plugin"],
-  role_preset_save: ["plugin:roles:write", "plugin"],
-  role_remove: ["plugin:roles:write", "plugin"],
-  role_set: ["plugin:roles:write", "plugin"],
 };
 
 const str = (v: unknown): string | undefined => (typeof v === "string" && v.length > 0 ? v : undefined);

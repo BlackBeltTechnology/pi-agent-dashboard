@@ -1,0 +1,3383 @@
+{
+  "role-tools/absent|create-preset": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":true}"
+        }
+      ],
+      "details": {
+        "success": true
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Save the current roles as preset \"p2\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"roles\": {},\n  \"rolePresets\": [\n    {\n      \"name\": \"p2\",\n      \"roles\": {}\n    }\n  ],\n  \"activePreset\": null\n}",
+      "parsed": {
+        "roles": {},
+        "rolePresets": [
+          {
+            "name": "p2",
+            "roles": {}
+          }
+        ],
+        "activePreset": null
+      },
+      "mode": "600"
+    }
+  },
+  "role-tools/absent|create-preset-overwrite": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":true}"
+        }
+      ],
+      "details": {
+        "success": true
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Save the current roles as preset \"cheap\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"roles\": {},\n  \"rolePresets\": [\n    {\n      \"name\": \"cheap\",\n      \"roles\": {}\n    }\n  ],\n  \"activePreset\": null\n}",
+      "parsed": {
+        "roles": {},
+        "rolePresets": [
+          {
+            "name": "cheap",
+            "roles": {}
+          }
+        ],
+        "activePreset": null
+      },
+      "mode": "600"
+    }
+  },
+  "role-tools/absent|declined": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"User declined the change.\"}"
+        }
+      ],
+      "details": {
+        "success": false
+      }
+    },
+    "file": null
+  },
+  "role-tools/absent|delete-preset": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"Preset \\\"cheap\\\" not found.\"}"
+        }
+      ],
+      "details": {
+        "success": false,
+        "error": "Preset \"cheap\" not found."
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Delete preset \"cheap\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": null
+  },
+  "role-tools/absent|delete-unknown-preset": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"Preset \\\"nope\\\" not found.\"}"
+        }
+      ],
+      "details": {
+        "success": false,
+        "error": "Preset \"nope\" not found."
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Delete preset \"nope\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": null
+  },
+  "role-tools/absent|list_roles": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\n  \"roles\": {},\n  \"unavailable\": {},\n  \"registryReady\": true,\n  \"presets\": [],\n  \"activePreset\": null\n}"
+        }
+      ],
+      "details": {
+        "roles": {},
+        "unavailable": {},
+        "registryReady": true,
+        "presets": [],
+        "activePreset": null
+      }
+    },
+    "file": null
+  },
+  "role-tools/absent|list_roles-unhydrated": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\n  \"roles\": {},\n  \"unavailable\": {},\n  \"registryReady\": false,\n  \"reason\": \"model registry not hydrated yet; availability not checked\",\n  \"presets\": [],\n  \"activePreset\": null\n}"
+        }
+      ],
+      "details": {
+        "roles": {},
+        "unavailable": {},
+        "registryReady": false,
+        "reason": "model registry not hydrated yet; availability not checked",
+        "presets": [],
+        "activePreset": null
+      }
+    }
+  },
+  "role-tools/absent|load-preset": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"Preset \\\"cheap\\\" not found.\"}"
+        }
+      ],
+      "details": {
+        "success": false,
+        "error": "Preset \"cheap\" not found."
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Load preset \"cheap\" (replaces the active roles).\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": null
+  },
+  "role-tools/absent|load-unknown-preset": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"Preset \\\"nope\\\" not found.\"}"
+        }
+      ],
+      "details": {
+        "success": false,
+        "error": "Preset \"nope\" not found."
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Load preset \"nope\" (replaces the active roles).\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": null
+  },
+  "role-tools/absent|remove-builtin": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":true}"
+        }
+      ],
+      "details": {
+        "success": true
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Remove role \"fast\" from every preset.\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"roles\": {},\n  \"rolePresets\": [],\n  \"activePreset\": null,\n  \"removedRoles\": [\n    \"fast\"\n  ]\n}",
+      "parsed": {
+        "roles": {},
+        "rolePresets": [],
+        "activePreset": null,
+        "removedRoles": [
+          "fast"
+        ]
+      },
+      "mode": "600"
+    }
+  },
+  "role-tools/absent|remove-custom": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":true}"
+        }
+      ],
+      "details": {
+        "success": true
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Remove role \"reviewer\" from every preset.\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"roles\": {},\n  \"rolePresets\": [],\n  \"activePreset\": null\n}",
+      "parsed": {
+        "roles": {},
+        "rolePresets": [],
+        "activePreset": null
+      },
+      "mode": "600"
+    }
+  },
+  "role-tools/absent|remove-preset-only": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":true}"
+        }
+      ],
+      "details": {
+        "success": true
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Remove role \"presetonly\" from every preset.\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"roles\": {},\n  \"rolePresets\": [],\n  \"activePreset\": null\n}",
+      "parsed": {
+        "roles": {},
+        "rolePresets": [],
+        "activePreset": null
+      },
+      "mode": "600"
+    }
+  },
+  "role-tools/absent|set-active": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":true}"
+        }
+      ],
+      "details": {
+        "success": true
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Set role \"fast\" → \"openai/gpt-5\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"roles\": {\n    \"fast\": \"openai/gpt-5\"\n  },\n  \"rolePresets\": [],\n  \"activePreset\": null\n}",
+      "parsed": {
+        "roles": {
+          "fast": "openai/gpt-5"
+        },
+        "rolePresets": [],
+        "activePreset": null
+      },
+      "mode": "600"
+    }
+  },
+  "role-tools/absent|set-implicit-add": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":true}"
+        }
+      ],
+      "details": {
+        "success": true
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Set role \"newrole\" → \"anthropic/claude-haiku-4-5:low\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"roles\": {\n    \"newrole\": \"anthropic/claude-haiku-4-5:low\"\n  },\n  \"rolePresets\": [],\n  \"activePreset\": null,\n  \"roleNames\": [\n    \"newrole\"\n  ]\n}",
+      "parsed": {
+        "roles": {
+          "newrole": "anthropic/claude-haiku-4-5:low"
+        },
+        "rolePresets": [],
+        "activePreset": null,
+        "roleNames": [
+          "newrole"
+        ]
+      },
+      "mode": "600"
+    }
+  },
+  "role-tools/absent|set-invalid-name": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":true}"
+        }
+      ],
+      "details": {
+        "success": true
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Set role \"bad name\" → \"openai/gpt-5\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"roles\": {\n    \"bad name\": \"openai/gpt-5\"\n  },\n  \"rolePresets\": [],\n  \"activePreset\": null,\n  \"roleNames\": [\n    \"bad name\"\n  ]\n}",
+      "parsed": {
+        "roles": {
+          "bad name": "openai/gpt-5"
+        },
+        "rolePresets": [],
+        "activePreset": null,
+        "roleNames": [
+          "bad name"
+        ]
+      },
+      "mode": "600"
+    }
+  },
+  "role-tools/absent|set-missing-ref": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"set_role requires `role` and `ref`.\"}"
+        }
+      ],
+      "details": {
+        "success": false,
+        "error": "set_role requires `role` and `ref`."
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Set role \"fast\" → \"undefined\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": null
+  },
+  "role-tools/absent|set-preset": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"Preset \\\"cheap\\\" not found.\"}"
+        }
+      ],
+      "details": {
+        "success": false,
+        "error": "Preset \"cheap\" not found."
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Set role \"fast\" → \"openai/gpt-5:high\" in preset \"cheap\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": null
+  },
+  "role-tools/absent|set-preset-add": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"Preset \\\"cheap\\\" not found.\"}"
+        }
+      ],
+      "details": {
+        "success": false,
+        "error": "Preset \"cheap\" not found."
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Set role \"brandnew\" → \"openai/gpt-5\" in preset \"cheap\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": null
+  },
+  "role-tools/absent|set-unknown-preset": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"Preset \\\"nope\\\" not found.\"}"
+        }
+      ],
+      "details": {
+        "success": false,
+        "error": "Preset \"nope\" not found."
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Set role \"fast\" → \"openai/gpt-5\" in preset \"nope\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": null
+  },
+  "role-tools/absent|unknown-action": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"Unknown action \\\"rename_role\\\".\"}"
+        }
+      ],
+      "details": {
+        "success": false,
+        "error": "Unknown action \"rename_role\"."
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Perform \"rename_role\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": null
+  },
+  "role-tools/empty-roles|create-preset": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":true}"
+        }
+      ],
+      "details": {
+        "success": true
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Save the current roles as preset \"p2\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"providers\": {},\n  \"roles\": {},\n  \"rolePresets\": [\n    {\n      \"name\": \"p2\",\n      \"roles\": {}\n    }\n  ],\n  \"activePreset\": null\n}",
+      "parsed": {
+        "providers": {},
+        "roles": {},
+        "rolePresets": [
+          {
+            "name": "p2",
+            "roles": {}
+          }
+        ],
+        "activePreset": null
+      },
+      "mode": "600"
+    }
+  },
+  "role-tools/empty-roles|create-preset-overwrite": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":true}"
+        }
+      ],
+      "details": {
+        "success": true
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Save the current roles as preset \"cheap\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"providers\": {},\n  \"roles\": {},\n  \"rolePresets\": [\n    {\n      \"name\": \"cheap\",\n      \"roles\": {}\n    }\n  ],\n  \"activePreset\": null\n}",
+      "parsed": {
+        "providers": {},
+        "roles": {},
+        "rolePresets": [
+          {
+            "name": "cheap",
+            "roles": {}
+          }
+        ],
+        "activePreset": null
+      },
+      "mode": "600"
+    }
+  },
+  "role-tools/empty-roles|declined": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"User declined the change.\"}"
+        }
+      ],
+      "details": {
+        "success": false
+      }
+    },
+    "file": {
+      "raw": "{\n  \"providers\": {}\n}\n",
+      "parsed": {
+        "providers": {}
+      },
+      "mode": "644"
+    }
+  },
+  "role-tools/empty-roles|delete-preset": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"Preset \\\"cheap\\\" not found.\"}"
+        }
+      ],
+      "details": {
+        "success": false,
+        "error": "Preset \"cheap\" not found."
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Delete preset \"cheap\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"providers\": {}\n}\n",
+      "parsed": {
+        "providers": {}
+      },
+      "mode": "644"
+    }
+  },
+  "role-tools/empty-roles|delete-unknown-preset": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"Preset \\\"nope\\\" not found.\"}"
+        }
+      ],
+      "details": {
+        "success": false,
+        "error": "Preset \"nope\" not found."
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Delete preset \"nope\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"providers\": {}\n}\n",
+      "parsed": {
+        "providers": {}
+      },
+      "mode": "644"
+    }
+  },
+  "role-tools/empty-roles|list_roles": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\n  \"roles\": {},\n  \"unavailable\": {},\n  \"registryReady\": true,\n  \"presets\": [],\n  \"activePreset\": null\n}"
+        }
+      ],
+      "details": {
+        "roles": {},
+        "unavailable": {},
+        "registryReady": true,
+        "presets": [],
+        "activePreset": null
+      }
+    },
+    "file": {
+      "raw": "{\n  \"providers\": {}\n}\n",
+      "parsed": {
+        "providers": {}
+      },
+      "mode": "644"
+    }
+  },
+  "role-tools/empty-roles|list_roles-unhydrated": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\n  \"roles\": {},\n  \"unavailable\": {},\n  \"registryReady\": false,\n  \"reason\": \"model registry not hydrated yet; availability not checked\",\n  \"presets\": [],\n  \"activePreset\": null\n}"
+        }
+      ],
+      "details": {
+        "roles": {},
+        "unavailable": {},
+        "registryReady": false,
+        "reason": "model registry not hydrated yet; availability not checked",
+        "presets": [],
+        "activePreset": null
+      }
+    }
+  },
+  "role-tools/empty-roles|load-preset": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"Preset \\\"cheap\\\" not found.\"}"
+        }
+      ],
+      "details": {
+        "success": false,
+        "error": "Preset \"cheap\" not found."
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Load preset \"cheap\" (replaces the active roles).\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"providers\": {}\n}\n",
+      "parsed": {
+        "providers": {}
+      },
+      "mode": "644"
+    }
+  },
+  "role-tools/empty-roles|load-unknown-preset": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"Preset \\\"nope\\\" not found.\"}"
+        }
+      ],
+      "details": {
+        "success": false,
+        "error": "Preset \"nope\" not found."
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Load preset \"nope\" (replaces the active roles).\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"providers\": {}\n}\n",
+      "parsed": {
+        "providers": {}
+      },
+      "mode": "644"
+    }
+  },
+  "role-tools/empty-roles|remove-builtin": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":true}"
+        }
+      ],
+      "details": {
+        "success": true
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Remove role \"fast\" from every preset.\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"providers\": {},\n  \"roles\": {},\n  \"rolePresets\": [],\n  \"activePreset\": null,\n  \"removedRoles\": [\n    \"fast\"\n  ]\n}",
+      "parsed": {
+        "providers": {},
+        "roles": {},
+        "rolePresets": [],
+        "activePreset": null,
+        "removedRoles": [
+          "fast"
+        ]
+      },
+      "mode": "600"
+    }
+  },
+  "role-tools/empty-roles|remove-custom": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":true}"
+        }
+      ],
+      "details": {
+        "success": true
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Remove role \"reviewer\" from every preset.\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"providers\": {},\n  \"roles\": {},\n  \"rolePresets\": [],\n  \"activePreset\": null\n}",
+      "parsed": {
+        "providers": {},
+        "roles": {},
+        "rolePresets": [],
+        "activePreset": null
+      },
+      "mode": "600"
+    }
+  },
+  "role-tools/empty-roles|remove-preset-only": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":true}"
+        }
+      ],
+      "details": {
+        "success": true
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Remove role \"presetonly\" from every preset.\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"providers\": {},\n  \"roles\": {},\n  \"rolePresets\": [],\n  \"activePreset\": null\n}",
+      "parsed": {
+        "providers": {},
+        "roles": {},
+        "rolePresets": [],
+        "activePreset": null
+      },
+      "mode": "600"
+    }
+  },
+  "role-tools/empty-roles|set-active": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":true}"
+        }
+      ],
+      "details": {
+        "success": true
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Set role \"fast\" → \"openai/gpt-5\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"providers\": {},\n  \"roles\": {\n    \"fast\": \"openai/gpt-5\"\n  },\n  \"rolePresets\": [],\n  \"activePreset\": null\n}",
+      "parsed": {
+        "providers": {},
+        "roles": {
+          "fast": "openai/gpt-5"
+        },
+        "rolePresets": [],
+        "activePreset": null
+      },
+      "mode": "600"
+    }
+  },
+  "role-tools/empty-roles|set-implicit-add": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":true}"
+        }
+      ],
+      "details": {
+        "success": true
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Set role \"newrole\" → \"anthropic/claude-haiku-4-5:low\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"providers\": {},\n  \"roles\": {\n    \"newrole\": \"anthropic/claude-haiku-4-5:low\"\n  },\n  \"rolePresets\": [],\n  \"activePreset\": null,\n  \"roleNames\": [\n    \"newrole\"\n  ]\n}",
+      "parsed": {
+        "providers": {},
+        "roles": {
+          "newrole": "anthropic/claude-haiku-4-5:low"
+        },
+        "rolePresets": [],
+        "activePreset": null,
+        "roleNames": [
+          "newrole"
+        ]
+      },
+      "mode": "600"
+    }
+  },
+  "role-tools/empty-roles|set-invalid-name": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":true}"
+        }
+      ],
+      "details": {
+        "success": true
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Set role \"bad name\" → \"openai/gpt-5\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"providers\": {},\n  \"roles\": {\n    \"bad name\": \"openai/gpt-5\"\n  },\n  \"rolePresets\": [],\n  \"activePreset\": null,\n  \"roleNames\": [\n    \"bad name\"\n  ]\n}",
+      "parsed": {
+        "providers": {},
+        "roles": {
+          "bad name": "openai/gpt-5"
+        },
+        "rolePresets": [],
+        "activePreset": null,
+        "roleNames": [
+          "bad name"
+        ]
+      },
+      "mode": "600"
+    }
+  },
+  "role-tools/empty-roles|set-missing-ref": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"set_role requires `role` and `ref`.\"}"
+        }
+      ],
+      "details": {
+        "success": false,
+        "error": "set_role requires `role` and `ref`."
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Set role \"fast\" → \"undefined\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"providers\": {}\n}\n",
+      "parsed": {
+        "providers": {}
+      },
+      "mode": "644"
+    }
+  },
+  "role-tools/empty-roles|set-preset": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"Preset \\\"cheap\\\" not found.\"}"
+        }
+      ],
+      "details": {
+        "success": false,
+        "error": "Preset \"cheap\" not found."
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Set role \"fast\" → \"openai/gpt-5:high\" in preset \"cheap\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"providers\": {}\n}\n",
+      "parsed": {
+        "providers": {}
+      },
+      "mode": "644"
+    }
+  },
+  "role-tools/empty-roles|set-preset-add": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"Preset \\\"cheap\\\" not found.\"}"
+        }
+      ],
+      "details": {
+        "success": false,
+        "error": "Preset \"cheap\" not found."
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Set role \"brandnew\" → \"openai/gpt-5\" in preset \"cheap\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"providers\": {}\n}\n",
+      "parsed": {
+        "providers": {}
+      },
+      "mode": "644"
+    }
+  },
+  "role-tools/empty-roles|set-unknown-preset": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"Preset \\\"nope\\\" not found.\"}"
+        }
+      ],
+      "details": {
+        "success": false,
+        "error": "Preset \"nope\" not found."
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Set role \"fast\" → \"openai/gpt-5\" in preset \"nope\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"providers\": {}\n}\n",
+      "parsed": {
+        "providers": {}
+      },
+      "mode": "644"
+    }
+  },
+  "role-tools/empty-roles|unknown-action": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"Unknown action \\\"rename_role\\\".\"}"
+        }
+      ],
+      "details": {
+        "success": false,
+        "error": "Unknown action \"rename_role\"."
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Perform \"rename_role\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"providers\": {}\n}\n",
+      "parsed": {
+        "providers": {}
+      },
+      "mode": "644"
+    }
+  },
+  "role-tools/fast-only|create-preset": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":true}"
+        }
+      ],
+      "details": {
+        "success": true
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Save the current roles as preset \"p2\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"roles\": {\n    \"fast\": \"anthropic/claude-haiku-4-5:low\"\n  },\n  \"rolePresets\": [\n    {\n      \"name\": \"p2\",\n      \"roles\": {\n        \"fast\": \"anthropic/claude-haiku-4-5:low\"\n      }\n    }\n  ],\n  \"activePreset\": null\n}",
+      "parsed": {
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low"
+        },
+        "rolePresets": [
+          {
+            "name": "p2",
+            "roles": {
+              "fast": "anthropic/claude-haiku-4-5:low"
+            }
+          }
+        ],
+        "activePreset": null
+      },
+      "mode": "600"
+    }
+  },
+  "role-tools/fast-only|create-preset-overwrite": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":true}"
+        }
+      ],
+      "details": {
+        "success": true
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Save the current roles as preset \"cheap\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"roles\": {\n    \"fast\": \"anthropic/claude-haiku-4-5:low\"\n  },\n  \"rolePresets\": [\n    {\n      \"name\": \"cheap\",\n      \"roles\": {\n        \"fast\": \"anthropic/claude-haiku-4-5:low\"\n      }\n    }\n  ],\n  \"activePreset\": null\n}",
+      "parsed": {
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low"
+        },
+        "rolePresets": [
+          {
+            "name": "cheap",
+            "roles": {
+              "fast": "anthropic/claude-haiku-4-5:low"
+            }
+          }
+        ],
+        "activePreset": null
+      },
+      "mode": "600"
+    }
+  },
+  "role-tools/fast-only|declined": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"User declined the change.\"}"
+        }
+      ],
+      "details": {
+        "success": false
+      }
+    },
+    "file": {
+      "raw": "{\n  \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5:low\" }\n}\n",
+      "parsed": {
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low"
+        }
+      },
+      "mode": "644"
+    }
+  },
+  "role-tools/fast-only|delete-preset": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"Preset \\\"cheap\\\" not found.\"}"
+        }
+      ],
+      "details": {
+        "success": false,
+        "error": "Preset \"cheap\" not found."
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Delete preset \"cheap\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5:low\" }\n}\n",
+      "parsed": {
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low"
+        }
+      },
+      "mode": "644"
+    }
+  },
+  "role-tools/fast-only|delete-unknown-preset": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"Preset \\\"nope\\\" not found.\"}"
+        }
+      ],
+      "details": {
+        "success": false,
+        "error": "Preset \"nope\" not found."
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Delete preset \"nope\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5:low\" }\n}\n",
+      "parsed": {
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low"
+        }
+      },
+      "mode": "644"
+    }
+  },
+  "role-tools/fast-only|list_roles": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\n  \"roles\": {\n    \"fast\": \"anthropic/claude-haiku-4-5:low\"\n  },\n  \"unavailable\": {},\n  \"registryReady\": true,\n  \"presets\": [],\n  \"activePreset\": null\n}"
+        }
+      ],
+      "details": {
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low"
+        },
+        "unavailable": {},
+        "registryReady": true,
+        "presets": [],
+        "activePreset": null
+      }
+    },
+    "file": {
+      "raw": "{\n  \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5:low\" }\n}\n",
+      "parsed": {
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low"
+        }
+      },
+      "mode": "644"
+    }
+  },
+  "role-tools/fast-only|list_roles-unhydrated": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\n  \"roles\": {\n    \"fast\": \"anthropic/claude-haiku-4-5:low\"\n  },\n  \"unavailable\": {},\n  \"registryReady\": false,\n  \"reason\": \"model registry not hydrated yet; availability not checked\",\n  \"presets\": [],\n  \"activePreset\": null\n}"
+        }
+      ],
+      "details": {
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low"
+        },
+        "unavailable": {},
+        "registryReady": false,
+        "reason": "model registry not hydrated yet; availability not checked",
+        "presets": [],
+        "activePreset": null
+      }
+    }
+  },
+  "role-tools/fast-only|load-preset": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"Preset \\\"cheap\\\" not found.\"}"
+        }
+      ],
+      "details": {
+        "success": false,
+        "error": "Preset \"cheap\" not found."
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Load preset \"cheap\" (replaces the active roles).\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5:low\" }\n}\n",
+      "parsed": {
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low"
+        }
+      },
+      "mode": "644"
+    }
+  },
+  "role-tools/fast-only|load-unknown-preset": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"Preset \\\"nope\\\" not found.\"}"
+        }
+      ],
+      "details": {
+        "success": false,
+        "error": "Preset \"nope\" not found."
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Load preset \"nope\" (replaces the active roles).\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5:low\" }\n}\n",
+      "parsed": {
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low"
+        }
+      },
+      "mode": "644"
+    }
+  },
+  "role-tools/fast-only|remove-builtin": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":true}"
+        }
+      ],
+      "details": {
+        "success": true
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Remove role \"fast\" from every preset.\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"roles\": {},\n  \"rolePresets\": [],\n  \"activePreset\": null,\n  \"removedRoles\": [\n    \"fast\"\n  ]\n}",
+      "parsed": {
+        "roles": {},
+        "rolePresets": [],
+        "activePreset": null,
+        "removedRoles": [
+          "fast"
+        ]
+      },
+      "mode": "600"
+    }
+  },
+  "role-tools/fast-only|remove-custom": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":true}"
+        }
+      ],
+      "details": {
+        "success": true
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Remove role \"reviewer\" from every preset.\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"roles\": {\n    \"fast\": \"anthropic/claude-haiku-4-5:low\"\n  },\n  \"rolePresets\": [],\n  \"activePreset\": null\n}",
+      "parsed": {
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low"
+        },
+        "rolePresets": [],
+        "activePreset": null
+      },
+      "mode": "600"
+    }
+  },
+  "role-tools/fast-only|remove-preset-only": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":true}"
+        }
+      ],
+      "details": {
+        "success": true
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Remove role \"presetonly\" from every preset.\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"roles\": {\n    \"fast\": \"anthropic/claude-haiku-4-5:low\"\n  },\n  \"rolePresets\": [],\n  \"activePreset\": null\n}",
+      "parsed": {
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low"
+        },
+        "rolePresets": [],
+        "activePreset": null
+      },
+      "mode": "600"
+    }
+  },
+  "role-tools/fast-only|set-active": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":true}"
+        }
+      ],
+      "details": {
+        "success": true
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Set role \"fast\" → \"openai/gpt-5\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"roles\": {\n    \"fast\": \"openai/gpt-5\"\n  },\n  \"rolePresets\": [],\n  \"activePreset\": null\n}",
+      "parsed": {
+        "roles": {
+          "fast": "openai/gpt-5"
+        },
+        "rolePresets": [],
+        "activePreset": null
+      },
+      "mode": "600"
+    }
+  },
+  "role-tools/fast-only|set-implicit-add": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":true}"
+        }
+      ],
+      "details": {
+        "success": true
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Set role \"newrole\" → \"anthropic/claude-haiku-4-5:low\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"roles\": {\n    \"fast\": \"anthropic/claude-haiku-4-5:low\",\n    \"newrole\": \"anthropic/claude-haiku-4-5:low\"\n  },\n  \"rolePresets\": [],\n  \"activePreset\": null,\n  \"roleNames\": [\n    \"newrole\"\n  ]\n}",
+      "parsed": {
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low",
+          "newrole": "anthropic/claude-haiku-4-5:low"
+        },
+        "rolePresets": [],
+        "activePreset": null,
+        "roleNames": [
+          "newrole"
+        ]
+      },
+      "mode": "600"
+    }
+  },
+  "role-tools/fast-only|set-invalid-name": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":true}"
+        }
+      ],
+      "details": {
+        "success": true
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Set role \"bad name\" → \"openai/gpt-5\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"roles\": {\n    \"fast\": \"anthropic/claude-haiku-4-5:low\",\n    \"bad name\": \"openai/gpt-5\"\n  },\n  \"rolePresets\": [],\n  \"activePreset\": null,\n  \"roleNames\": [\n    \"bad name\"\n  ]\n}",
+      "parsed": {
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low",
+          "bad name": "openai/gpt-5"
+        },
+        "rolePresets": [],
+        "activePreset": null,
+        "roleNames": [
+          "bad name"
+        ]
+      },
+      "mode": "600"
+    }
+  },
+  "role-tools/fast-only|set-missing-ref": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"set_role requires `role` and `ref`.\"}"
+        }
+      ],
+      "details": {
+        "success": false,
+        "error": "set_role requires `role` and `ref`."
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Set role \"fast\" → \"undefined\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5:low\" }\n}\n",
+      "parsed": {
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low"
+        }
+      },
+      "mode": "644"
+    }
+  },
+  "role-tools/fast-only|set-preset": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"Preset \\\"cheap\\\" not found.\"}"
+        }
+      ],
+      "details": {
+        "success": false,
+        "error": "Preset \"cheap\" not found."
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Set role \"fast\" → \"openai/gpt-5:high\" in preset \"cheap\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5:low\" }\n}\n",
+      "parsed": {
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low"
+        }
+      },
+      "mode": "644"
+    }
+  },
+  "role-tools/fast-only|set-preset-add": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"Preset \\\"cheap\\\" not found.\"}"
+        }
+      ],
+      "details": {
+        "success": false,
+        "error": "Preset \"cheap\" not found."
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Set role \"brandnew\" → \"openai/gpt-5\" in preset \"cheap\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5:low\" }\n}\n",
+      "parsed": {
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low"
+        }
+      },
+      "mode": "644"
+    }
+  },
+  "role-tools/fast-only|set-unknown-preset": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"Preset \\\"nope\\\" not found.\"}"
+        }
+      ],
+      "details": {
+        "success": false,
+        "error": "Preset \"nope\" not found."
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Set role \"fast\" → \"openai/gpt-5\" in preset \"nope\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5:low\" }\n}\n",
+      "parsed": {
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low"
+        }
+      },
+      "mode": "644"
+    }
+  },
+  "role-tools/fast-only|unknown-action": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"Unknown action \\\"rename_role\\\".\"}"
+        }
+      ],
+      "details": {
+        "success": false,
+        "error": "Unknown action \"rename_role\"."
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Perform \"rename_role\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5:low\" }\n}\n",
+      "parsed": {
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low"
+        }
+      },
+      "mode": "644"
+    }
+  },
+  "role-tools/malformed|create-preset": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"providers.json is corrupt or unreadable; refusing to overwrite it (fix or restore the file first)\"}"
+        }
+      ],
+      "details": {
+        "success": false,
+        "error": "providers.json is corrupt or unreadable; refusing to overwrite it (fix or restore the file first)"
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Save the current roles as preset \"p2\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{ \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5\" ",
+      "parsed": null,
+      "mode": "644"
+    }
+  },
+  "role-tools/malformed|create-preset-overwrite": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"providers.json is corrupt or unreadable; refusing to overwrite it (fix or restore the file first)\"}"
+        }
+      ],
+      "details": {
+        "success": false,
+        "error": "providers.json is corrupt or unreadable; refusing to overwrite it (fix or restore the file first)"
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Save the current roles as preset \"cheap\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{ \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5\" ",
+      "parsed": null,
+      "mode": "644"
+    }
+  },
+  "role-tools/malformed|declined": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"User declined the change.\"}"
+        }
+      ],
+      "details": {
+        "success": false
+      }
+    },
+    "file": {
+      "raw": "{ \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5\" ",
+      "parsed": null,
+      "mode": "644"
+    }
+  },
+  "role-tools/malformed|delete-preset": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"Preset \\\"cheap\\\" not found.\"}"
+        }
+      ],
+      "details": {
+        "success": false,
+        "error": "Preset \"cheap\" not found."
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Delete preset \"cheap\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{ \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5\" ",
+      "parsed": null,
+      "mode": "644"
+    }
+  },
+  "role-tools/malformed|delete-unknown-preset": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"Preset \\\"nope\\\" not found.\"}"
+        }
+      ],
+      "details": {
+        "success": false,
+        "error": "Preset \"nope\" not found."
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Delete preset \"nope\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{ \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5\" ",
+      "parsed": null,
+      "mode": "644"
+    }
+  },
+  "role-tools/malformed|list_roles": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\n  \"roles\": {},\n  \"unavailable\": {},\n  \"registryReady\": true,\n  \"presets\": [],\n  \"activePreset\": null\n}"
+        }
+      ],
+      "details": {
+        "roles": {},
+        "unavailable": {},
+        "registryReady": true,
+        "presets": [],
+        "activePreset": null
+      }
+    },
+    "file": {
+      "raw": "{ \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5\" ",
+      "parsed": null,
+      "mode": "644"
+    }
+  },
+  "role-tools/malformed|list_roles-unhydrated": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\n  \"roles\": {},\n  \"unavailable\": {},\n  \"registryReady\": false,\n  \"reason\": \"model registry not hydrated yet; availability not checked\",\n  \"presets\": [],\n  \"activePreset\": null\n}"
+        }
+      ],
+      "details": {
+        "roles": {},
+        "unavailable": {},
+        "registryReady": false,
+        "reason": "model registry not hydrated yet; availability not checked",
+        "presets": [],
+        "activePreset": null
+      }
+    }
+  },
+  "role-tools/malformed|load-preset": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"Preset \\\"cheap\\\" not found.\"}"
+        }
+      ],
+      "details": {
+        "success": false,
+        "error": "Preset \"cheap\" not found."
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Load preset \"cheap\" (replaces the active roles).\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{ \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5\" ",
+      "parsed": null,
+      "mode": "644"
+    }
+  },
+  "role-tools/malformed|load-unknown-preset": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"Preset \\\"nope\\\" not found.\"}"
+        }
+      ],
+      "details": {
+        "success": false,
+        "error": "Preset \"nope\" not found."
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Load preset \"nope\" (replaces the active roles).\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{ \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5\" ",
+      "parsed": null,
+      "mode": "644"
+    }
+  },
+  "role-tools/malformed|remove-builtin": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"providers.json is corrupt or unreadable; refusing to overwrite it (fix or restore the file first)\"}"
+        }
+      ],
+      "details": {
+        "success": false,
+        "error": "providers.json is corrupt or unreadable; refusing to overwrite it (fix or restore the file first)"
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Remove role \"fast\" from every preset.\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{ \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5\" ",
+      "parsed": null,
+      "mode": "644"
+    }
+  },
+  "role-tools/malformed|remove-custom": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"providers.json is corrupt or unreadable; refusing to overwrite it (fix or restore the file first)\"}"
+        }
+      ],
+      "details": {
+        "success": false,
+        "error": "providers.json is corrupt or unreadable; refusing to overwrite it (fix or restore the file first)"
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Remove role \"reviewer\" from every preset.\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{ \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5\" ",
+      "parsed": null,
+      "mode": "644"
+    }
+  },
+  "role-tools/malformed|remove-preset-only": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"providers.json is corrupt or unreadable; refusing to overwrite it (fix or restore the file first)\"}"
+        }
+      ],
+      "details": {
+        "success": false,
+        "error": "providers.json is corrupt or unreadable; refusing to overwrite it (fix or restore the file first)"
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Remove role \"presetonly\" from every preset.\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{ \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5\" ",
+      "parsed": null,
+      "mode": "644"
+    }
+  },
+  "role-tools/malformed|set-active": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"providers.json is corrupt or unreadable; refusing to overwrite it (fix or restore the file first)\"}"
+        }
+      ],
+      "details": {
+        "success": false,
+        "error": "providers.json is corrupt or unreadable; refusing to overwrite it (fix or restore the file first)"
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Set role \"fast\" → \"openai/gpt-5\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{ \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5\" ",
+      "parsed": null,
+      "mode": "644"
+    }
+  },
+  "role-tools/malformed|set-implicit-add": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"providers.json is corrupt or unreadable; refusing to overwrite it (fix or restore the file first)\"}"
+        }
+      ],
+      "details": {
+        "success": false,
+        "error": "providers.json is corrupt or unreadable; refusing to overwrite it (fix or restore the file first)"
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Set role \"newrole\" → \"anthropic/claude-haiku-4-5:low\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{ \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5\" ",
+      "parsed": null,
+      "mode": "644"
+    }
+  },
+  "role-tools/malformed|set-invalid-name": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"providers.json is corrupt or unreadable; refusing to overwrite it (fix or restore the file first)\"}"
+        }
+      ],
+      "details": {
+        "success": false,
+        "error": "providers.json is corrupt or unreadable; refusing to overwrite it (fix or restore the file first)"
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Set role \"bad name\" → \"openai/gpt-5\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{ \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5\" ",
+      "parsed": null,
+      "mode": "644"
+    }
+  },
+  "role-tools/malformed|set-missing-ref": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"set_role requires `role` and `ref`.\"}"
+        }
+      ],
+      "details": {
+        "success": false,
+        "error": "set_role requires `role` and `ref`."
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Set role \"fast\" → \"undefined\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{ \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5\" ",
+      "parsed": null,
+      "mode": "644"
+    }
+  },
+  "role-tools/malformed|set-preset": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"Preset \\\"cheap\\\" not found.\"}"
+        }
+      ],
+      "details": {
+        "success": false,
+        "error": "Preset \"cheap\" not found."
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Set role \"fast\" → \"openai/gpt-5:high\" in preset \"cheap\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{ \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5\" ",
+      "parsed": null,
+      "mode": "644"
+    }
+  },
+  "role-tools/malformed|set-preset-add": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"Preset \\\"cheap\\\" not found.\"}"
+        }
+      ],
+      "details": {
+        "success": false,
+        "error": "Preset \"cheap\" not found."
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Set role \"brandnew\" → \"openai/gpt-5\" in preset \"cheap\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{ \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5\" ",
+      "parsed": null,
+      "mode": "644"
+    }
+  },
+  "role-tools/malformed|set-unknown-preset": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"Preset \\\"nope\\\" not found.\"}"
+        }
+      ],
+      "details": {
+        "success": false,
+        "error": "Preset \"nope\" not found."
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Set role \"fast\" → \"openai/gpt-5\" in preset \"nope\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{ \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5\" ",
+      "parsed": null,
+      "mode": "644"
+    }
+  },
+  "role-tools/malformed|unknown-action": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"Unknown action \\\"rename_role\\\".\"}"
+        }
+      ],
+      "details": {
+        "success": false,
+        "error": "Unknown action \"rename_role\"."
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Perform \"rename_role\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{ \"roles\": { \"fast\": \"anthropic/claude-haiku-4-5\" ",
+      "parsed": null,
+      "mode": "644"
+    }
+  },
+  "role-tools/standard|create-preset": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":true}"
+        }
+      ],
+      "details": {
+        "success": true
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Save the current roles as preset \"p2\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"providers\": {\n    \"local\": {\n      \"baseUrl\": \"http://127.0.0.1:1234/v1\",\n      \"apiKey\": \"sk-local\"\n    }\n  },\n  \"roles\": {\n    \"fast\": \"anthropic/claude-haiku-4-5:low\",\n    \"planning\": \"anthropic/claude-opus-4-5\",\n    \"coding\": \"openai/gpt-5:high\",\n    \"naming\": \"openai/gpt-5-mini\",\n    \"reviewer\": \"openai/gpt-5-mini:medium\",\n    \"vendorfree\": \"openrouter/vendor:free\",\n    \"upper\": \"anthropic/claude-haiku-4-5:HIGH\",\n    \"bare\": \"claude-haiku-4-5\",\n    \"ghost\": \"nope/missing-model\"\n  },\n  \"roleNames\": [\n    \"reviewer\",\n    \"scribe\",\n    \"vendorfree\",\n    \"upper\",\n    \"bare\",\n    \"ghost\"\n  ],\n  \"removedRoles\": [\n    \"research\"\n  ],\n  \"rolePresets\": [\n    {\n      \"name\": \"cheap\",\n      \"roles\": {\n        \"fast\": \"openai/gpt-5-mini\",\n        \"presetonly\": \"anthropic/claude-haiku-4-5\"\n      }\n    },\n    {\n      \"name\": \"p2\",\n      \"roles\": {\n        \"fast\": \"anthropic/claude-haiku-4-5:low\",\n        \"planning\": \"anthropic/claude-opus-4-5\",\n        \"coding\": \"openai/gpt-5:high\",\n        \"naming\": \"openai/gpt-5-mini\",\n        \"reviewer\": \"openai/gpt-5-mini:medium\",\n        \"vendorfree\": \"openrouter/vendor:free\",\n        \"upper\": \"anthropic/claude-haiku-4-5:HIGH\",\n        \"bare\": \"claude-haiku-4-5\",\n        \"ghost\": \"nope/missing-model\"\n      }\n    }\n  ],\n  \"activePreset\": null\n}",
+      "parsed": {
+        "providers": {
+          "local": {
+            "baseUrl": "http://127.0.0.1:1234/v1",
+            "apiKey": "sk-local"
+          }
+        },
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low",
+          "planning": "anthropic/claude-opus-4-5",
+          "coding": "openai/gpt-5:high",
+          "naming": "openai/gpt-5-mini",
+          "reviewer": "openai/gpt-5-mini:medium",
+          "vendorfree": "openrouter/vendor:free",
+          "upper": "anthropic/claude-haiku-4-5:HIGH",
+          "bare": "claude-haiku-4-5",
+          "ghost": "nope/missing-model"
+        },
+        "roleNames": [
+          "reviewer",
+          "scribe",
+          "vendorfree",
+          "upper",
+          "bare",
+          "ghost"
+        ],
+        "removedRoles": [
+          "research"
+        ],
+        "rolePresets": [
+          {
+            "name": "cheap",
+            "roles": {
+              "fast": "openai/gpt-5-mini",
+              "presetonly": "anthropic/claude-haiku-4-5"
+            }
+          },
+          {
+            "name": "p2",
+            "roles": {
+              "fast": "anthropic/claude-haiku-4-5:low",
+              "planning": "anthropic/claude-opus-4-5",
+              "coding": "openai/gpt-5:high",
+              "naming": "openai/gpt-5-mini",
+              "reviewer": "openai/gpt-5-mini:medium",
+              "vendorfree": "openrouter/vendor:free",
+              "upper": "anthropic/claude-haiku-4-5:HIGH",
+              "bare": "claude-haiku-4-5",
+              "ghost": "nope/missing-model"
+            }
+          }
+        ],
+        "activePreset": null
+      },
+      "mode": "600"
+    }
+  },
+  "role-tools/standard|create-preset-overwrite": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":true}"
+        }
+      ],
+      "details": {
+        "success": true
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Save the current roles as preset \"cheap\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"providers\": {\n    \"local\": {\n      \"baseUrl\": \"http://127.0.0.1:1234/v1\",\n      \"apiKey\": \"sk-local\"\n    }\n  },\n  \"roles\": {\n    \"fast\": \"anthropic/claude-haiku-4-5:low\",\n    \"planning\": \"anthropic/claude-opus-4-5\",\n    \"coding\": \"openai/gpt-5:high\",\n    \"naming\": \"openai/gpt-5-mini\",\n    \"reviewer\": \"openai/gpt-5-mini:medium\",\n    \"vendorfree\": \"openrouter/vendor:free\",\n    \"upper\": \"anthropic/claude-haiku-4-5:HIGH\",\n    \"bare\": \"claude-haiku-4-5\",\n    \"ghost\": \"nope/missing-model\"\n  },\n  \"roleNames\": [\n    \"reviewer\",\n    \"scribe\",\n    \"vendorfree\",\n    \"upper\",\n    \"bare\",\n    \"ghost\"\n  ],\n  \"removedRoles\": [\n    \"research\"\n  ],\n  \"rolePresets\": [\n    {\n      \"name\": \"cheap\",\n      \"roles\": {\n        \"fast\": \"anthropic/claude-haiku-4-5:low\",\n        \"planning\": \"anthropic/claude-opus-4-5\",\n        \"coding\": \"openai/gpt-5:high\",\n        \"naming\": \"openai/gpt-5-mini\",\n        \"reviewer\": \"openai/gpt-5-mini:medium\",\n        \"vendorfree\": \"openrouter/vendor:free\",\n        \"upper\": \"anthropic/claude-haiku-4-5:HIGH\",\n        \"bare\": \"claude-haiku-4-5\",\n        \"ghost\": \"nope/missing-model\"\n      }\n    }\n  ],\n  \"activePreset\": null\n}",
+      "parsed": {
+        "providers": {
+          "local": {
+            "baseUrl": "http://127.0.0.1:1234/v1",
+            "apiKey": "sk-local"
+          }
+        },
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low",
+          "planning": "anthropic/claude-opus-4-5",
+          "coding": "openai/gpt-5:high",
+          "naming": "openai/gpt-5-mini",
+          "reviewer": "openai/gpt-5-mini:medium",
+          "vendorfree": "openrouter/vendor:free",
+          "upper": "anthropic/claude-haiku-4-5:HIGH",
+          "bare": "claude-haiku-4-5",
+          "ghost": "nope/missing-model"
+        },
+        "roleNames": [
+          "reviewer",
+          "scribe",
+          "vendorfree",
+          "upper",
+          "bare",
+          "ghost"
+        ],
+        "removedRoles": [
+          "research"
+        ],
+        "rolePresets": [
+          {
+            "name": "cheap",
+            "roles": {
+              "fast": "anthropic/claude-haiku-4-5:low",
+              "planning": "anthropic/claude-opus-4-5",
+              "coding": "openai/gpt-5:high",
+              "naming": "openai/gpt-5-mini",
+              "reviewer": "openai/gpt-5-mini:medium",
+              "vendorfree": "openrouter/vendor:free",
+              "upper": "anthropic/claude-haiku-4-5:HIGH",
+              "bare": "claude-haiku-4-5",
+              "ghost": "nope/missing-model"
+            }
+          }
+        ],
+        "activePreset": null
+      },
+      "mode": "600"
+    }
+  },
+  "role-tools/standard|declined": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"User declined the change.\"}"
+        }
+      ],
+      "details": {
+        "success": false
+      }
+    },
+    "file": {
+      "raw": "{\n  \"providers\": {\n    \"local\": { \"baseUrl\": \"http://127.0.0.1:1234/v1\", \"apiKey\": \"sk-local\" }\n  },\n  \"roles\": {\n    \"fast\": \"anthropic/claude-haiku-4-5:low\",\n    \"planning\": \"anthropic/claude-opus-4-5\",\n    \"coding\": \"openai/gpt-5:high\",\n    \"naming\": \"openai/gpt-5-mini\",\n    \"reviewer\": \"openai/gpt-5-mini:medium\",\n    \"vendorfree\": \"openrouter/vendor:free\",\n    \"upper\": \"anthropic/claude-haiku-4-5:HIGH\",\n    \"bare\": \"claude-haiku-4-5\",\n    \"ghost\": \"nope/missing-model\"\n  },\n  \"roleNames\": [\"reviewer\", \"scribe\", \"vendorfree\", \"upper\", \"bare\", \"ghost\"],\n  \"removedRoles\": [\"research\"],\n  \"rolePresets\": [\n    { \"name\": \"cheap\", \"roles\": { \"fast\": \"openai/gpt-5-mini\", \"presetonly\": \"anthropic/claude-haiku-4-5\" } }\n  ],\n  \"activePreset\": null\n}\n",
+      "parsed": {
+        "providers": {
+          "local": {
+            "baseUrl": "http://127.0.0.1:1234/v1",
+            "apiKey": "sk-local"
+          }
+        },
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low",
+          "planning": "anthropic/claude-opus-4-5",
+          "coding": "openai/gpt-5:high",
+          "naming": "openai/gpt-5-mini",
+          "reviewer": "openai/gpt-5-mini:medium",
+          "vendorfree": "openrouter/vendor:free",
+          "upper": "anthropic/claude-haiku-4-5:HIGH",
+          "bare": "claude-haiku-4-5",
+          "ghost": "nope/missing-model"
+        },
+        "roleNames": [
+          "reviewer",
+          "scribe",
+          "vendorfree",
+          "upper",
+          "bare",
+          "ghost"
+        ],
+        "removedRoles": [
+          "research"
+        ],
+        "rolePresets": [
+          {
+            "name": "cheap",
+            "roles": {
+              "fast": "openai/gpt-5-mini",
+              "presetonly": "anthropic/claude-haiku-4-5"
+            }
+          }
+        ],
+        "activePreset": null
+      },
+      "mode": "644"
+    }
+  },
+  "role-tools/standard|delete-preset": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":true}"
+        }
+      ],
+      "details": {
+        "success": true
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Delete preset \"cheap\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"providers\": {\n    \"local\": {\n      \"baseUrl\": \"http://127.0.0.1:1234/v1\",\n      \"apiKey\": \"sk-local\"\n    }\n  },\n  \"roles\": {\n    \"fast\": \"anthropic/claude-haiku-4-5:low\",\n    \"planning\": \"anthropic/claude-opus-4-5\",\n    \"coding\": \"openai/gpt-5:high\",\n    \"naming\": \"openai/gpt-5-mini\",\n    \"reviewer\": \"openai/gpt-5-mini:medium\",\n    \"vendorfree\": \"openrouter/vendor:free\",\n    \"upper\": \"anthropic/claude-haiku-4-5:HIGH\",\n    \"bare\": \"claude-haiku-4-5\",\n    \"ghost\": \"nope/missing-model\"\n  },\n  \"roleNames\": [\n    \"reviewer\",\n    \"scribe\",\n    \"vendorfree\",\n    \"upper\",\n    \"bare\",\n    \"ghost\"\n  ],\n  \"removedRoles\": [\n    \"research\"\n  ],\n  \"rolePresets\": [],\n  \"activePreset\": null\n}",
+      "parsed": {
+        "providers": {
+          "local": {
+            "baseUrl": "http://127.0.0.1:1234/v1",
+            "apiKey": "sk-local"
+          }
+        },
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low",
+          "planning": "anthropic/claude-opus-4-5",
+          "coding": "openai/gpt-5:high",
+          "naming": "openai/gpt-5-mini",
+          "reviewer": "openai/gpt-5-mini:medium",
+          "vendorfree": "openrouter/vendor:free",
+          "upper": "anthropic/claude-haiku-4-5:HIGH",
+          "bare": "claude-haiku-4-5",
+          "ghost": "nope/missing-model"
+        },
+        "roleNames": [
+          "reviewer",
+          "scribe",
+          "vendorfree",
+          "upper",
+          "bare",
+          "ghost"
+        ],
+        "removedRoles": [
+          "research"
+        ],
+        "rolePresets": [],
+        "activePreset": null
+      },
+      "mode": "600"
+    }
+  },
+  "role-tools/standard|delete-unknown-preset": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"Preset \\\"nope\\\" not found.\"}"
+        }
+      ],
+      "details": {
+        "success": false,
+        "error": "Preset \"nope\" not found."
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Delete preset \"nope\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"providers\": {\n    \"local\": { \"baseUrl\": \"http://127.0.0.1:1234/v1\", \"apiKey\": \"sk-local\" }\n  },\n  \"roles\": {\n    \"fast\": \"anthropic/claude-haiku-4-5:low\",\n    \"planning\": \"anthropic/claude-opus-4-5\",\n    \"coding\": \"openai/gpt-5:high\",\n    \"naming\": \"openai/gpt-5-mini\",\n    \"reviewer\": \"openai/gpt-5-mini:medium\",\n    \"vendorfree\": \"openrouter/vendor:free\",\n    \"upper\": \"anthropic/claude-haiku-4-5:HIGH\",\n    \"bare\": \"claude-haiku-4-5\",\n    \"ghost\": \"nope/missing-model\"\n  },\n  \"roleNames\": [\"reviewer\", \"scribe\", \"vendorfree\", \"upper\", \"bare\", \"ghost\"],\n  \"removedRoles\": [\"research\"],\n  \"rolePresets\": [\n    { \"name\": \"cheap\", \"roles\": { \"fast\": \"openai/gpt-5-mini\", \"presetonly\": \"anthropic/claude-haiku-4-5\" } }\n  ],\n  \"activePreset\": null\n}\n",
+      "parsed": {
+        "providers": {
+          "local": {
+            "baseUrl": "http://127.0.0.1:1234/v1",
+            "apiKey": "sk-local"
+          }
+        },
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low",
+          "planning": "anthropic/claude-opus-4-5",
+          "coding": "openai/gpt-5:high",
+          "naming": "openai/gpt-5-mini",
+          "reviewer": "openai/gpt-5-mini:medium",
+          "vendorfree": "openrouter/vendor:free",
+          "upper": "anthropic/claude-haiku-4-5:HIGH",
+          "bare": "claude-haiku-4-5",
+          "ghost": "nope/missing-model"
+        },
+        "roleNames": [
+          "reviewer",
+          "scribe",
+          "vendorfree",
+          "upper",
+          "bare",
+          "ghost"
+        ],
+        "removedRoles": [
+          "research"
+        ],
+        "rolePresets": [
+          {
+            "name": "cheap",
+            "roles": {
+              "fast": "openai/gpt-5-mini",
+              "presetonly": "anthropic/claude-haiku-4-5"
+            }
+          }
+        ],
+        "activePreset": null
+      },
+      "mode": "644"
+    }
+  },
+  "role-tools/standard|list_roles": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\n  \"roles\": {\n    \"planning\": \"anthropic/claude-opus-4-5\",\n    \"coding\": \"openai/gpt-5:high\",\n    \"fast\": \"anthropic/claude-haiku-4-5:low\",\n    \"naming\": \"openai/gpt-5-mini\",\n    \"reviewer\": \"openai/gpt-5-mini:medium\",\n    \"vendorfree\": \"openrouter/vendor:free\"\n  },\n  \"unavailable\": {\n    \"upper\": {\n      \"ref\": \"anthropic/claude-haiku-4-5:HIGH\",\n      \"reason\": \"model-not-available\"\n    },\n    \"bare\": {\n      \"ref\": \"claude-haiku-4-5\",\n      \"reason\": \"model-not-available\"\n    },\n    \"ghost\": {\n      \"ref\": \"nope/missing-model\",\n      \"reason\": \"model-not-available\"\n    }\n  },\n  \"registryReady\": true,\n  \"presets\": [\n    \"cheap\"\n  ],\n  \"activePreset\": null\n}"
+        }
+      ],
+      "details": {
+        "roles": {
+          "planning": "anthropic/claude-opus-4-5",
+          "coding": "openai/gpt-5:high",
+          "fast": "anthropic/claude-haiku-4-5:low",
+          "naming": "openai/gpt-5-mini",
+          "reviewer": "openai/gpt-5-mini:medium",
+          "vendorfree": "openrouter/vendor:free"
+        },
+        "unavailable": {
+          "upper": {
+            "ref": "anthropic/claude-haiku-4-5:HIGH",
+            "reason": "model-not-available"
+          },
+          "bare": {
+            "ref": "claude-haiku-4-5",
+            "reason": "model-not-available"
+          },
+          "ghost": {
+            "ref": "nope/missing-model",
+            "reason": "model-not-available"
+          }
+        },
+        "registryReady": true,
+        "presets": [
+          "cheap"
+        ],
+        "activePreset": null
+      }
+    },
+    "file": {
+      "raw": "{\n  \"providers\": {\n    \"local\": { \"baseUrl\": \"http://127.0.0.1:1234/v1\", \"apiKey\": \"sk-local\" }\n  },\n  \"roles\": {\n    \"fast\": \"anthropic/claude-haiku-4-5:low\",\n    \"planning\": \"anthropic/claude-opus-4-5\",\n    \"coding\": \"openai/gpt-5:high\",\n    \"naming\": \"openai/gpt-5-mini\",\n    \"reviewer\": \"openai/gpt-5-mini:medium\",\n    \"vendorfree\": \"openrouter/vendor:free\",\n    \"upper\": \"anthropic/claude-haiku-4-5:HIGH\",\n    \"bare\": \"claude-haiku-4-5\",\n    \"ghost\": \"nope/missing-model\"\n  },\n  \"roleNames\": [\"reviewer\", \"scribe\", \"vendorfree\", \"upper\", \"bare\", \"ghost\"],\n  \"removedRoles\": [\"research\"],\n  \"rolePresets\": [\n    { \"name\": \"cheap\", \"roles\": { \"fast\": \"openai/gpt-5-mini\", \"presetonly\": \"anthropic/claude-haiku-4-5\" } }\n  ],\n  \"activePreset\": null\n}\n",
+      "parsed": {
+        "providers": {
+          "local": {
+            "baseUrl": "http://127.0.0.1:1234/v1",
+            "apiKey": "sk-local"
+          }
+        },
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low",
+          "planning": "anthropic/claude-opus-4-5",
+          "coding": "openai/gpt-5:high",
+          "naming": "openai/gpt-5-mini",
+          "reviewer": "openai/gpt-5-mini:medium",
+          "vendorfree": "openrouter/vendor:free",
+          "upper": "anthropic/claude-haiku-4-5:HIGH",
+          "bare": "claude-haiku-4-5",
+          "ghost": "nope/missing-model"
+        },
+        "roleNames": [
+          "reviewer",
+          "scribe",
+          "vendorfree",
+          "upper",
+          "bare",
+          "ghost"
+        ],
+        "removedRoles": [
+          "research"
+        ],
+        "rolePresets": [
+          {
+            "name": "cheap",
+            "roles": {
+              "fast": "openai/gpt-5-mini",
+              "presetonly": "anthropic/claude-haiku-4-5"
+            }
+          }
+        ],
+        "activePreset": null
+      },
+      "mode": "644"
+    }
+  },
+  "role-tools/standard|list_roles-unhydrated": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\n  \"roles\": {\n    \"planning\": \"anthropic/claude-opus-4-5\",\n    \"coding\": \"openai/gpt-5:high\",\n    \"fast\": \"anthropic/claude-haiku-4-5:low\",\n    \"naming\": \"openai/gpt-5-mini\",\n    \"reviewer\": \"openai/gpt-5-mini:medium\",\n    \"vendorfree\": \"openrouter/vendor:free\",\n    \"upper\": \"anthropic/claude-haiku-4-5:HIGH\",\n    \"bare\": \"claude-haiku-4-5\",\n    \"ghost\": \"nope/missing-model\"\n  },\n  \"unavailable\": {},\n  \"registryReady\": false,\n  \"reason\": \"model registry not hydrated yet; availability not checked\",\n  \"presets\": [\n    \"cheap\"\n  ],\n  \"activePreset\": null\n}"
+        }
+      ],
+      "details": {
+        "roles": {
+          "planning": "anthropic/claude-opus-4-5",
+          "coding": "openai/gpt-5:high",
+          "fast": "anthropic/claude-haiku-4-5:low",
+          "naming": "openai/gpt-5-mini",
+          "reviewer": "openai/gpt-5-mini:medium",
+          "vendorfree": "openrouter/vendor:free",
+          "upper": "anthropic/claude-haiku-4-5:HIGH",
+          "bare": "claude-haiku-4-5",
+          "ghost": "nope/missing-model"
+        },
+        "unavailable": {},
+        "registryReady": false,
+        "reason": "model registry not hydrated yet; availability not checked",
+        "presets": [
+          "cheap"
+        ],
+        "activePreset": null
+      }
+    }
+  },
+  "role-tools/standard|load-preset": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":true}"
+        }
+      ],
+      "details": {
+        "success": true
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Load preset \"cheap\" (replaces the active roles).\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"providers\": {\n    \"local\": {\n      \"baseUrl\": \"http://127.0.0.1:1234/v1\",\n      \"apiKey\": \"sk-local\"\n    }\n  },\n  \"roles\": {\n    \"fast\": \"openai/gpt-5-mini\",\n    \"presetonly\": \"anthropic/claude-haiku-4-5\"\n  },\n  \"roleNames\": [\n    \"reviewer\",\n    \"scribe\",\n    \"vendorfree\",\n    \"upper\",\n    \"bare\",\n    \"ghost\"\n  ],\n  \"removedRoles\": [\n    \"research\"\n  ],\n  \"rolePresets\": [\n    {\n      \"name\": \"cheap\",\n      \"roles\": {\n        \"fast\": \"openai/gpt-5-mini\",\n        \"presetonly\": \"anthropic/claude-haiku-4-5\"\n      }\n    }\n  ],\n  \"activePreset\": \"cheap\"\n}",
+      "parsed": {
+        "providers": {
+          "local": {
+            "baseUrl": "http://127.0.0.1:1234/v1",
+            "apiKey": "sk-local"
+          }
+        },
+        "roles": {
+          "fast": "openai/gpt-5-mini",
+          "presetonly": "anthropic/claude-haiku-4-5"
+        },
+        "roleNames": [
+          "reviewer",
+          "scribe",
+          "vendorfree",
+          "upper",
+          "bare",
+          "ghost"
+        ],
+        "removedRoles": [
+          "research"
+        ],
+        "rolePresets": [
+          {
+            "name": "cheap",
+            "roles": {
+              "fast": "openai/gpt-5-mini",
+              "presetonly": "anthropic/claude-haiku-4-5"
+            }
+          }
+        ],
+        "activePreset": "cheap"
+      },
+      "mode": "600"
+    }
+  },
+  "role-tools/standard|load-unknown-preset": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"Preset \\\"nope\\\" not found.\"}"
+        }
+      ],
+      "details": {
+        "success": false,
+        "error": "Preset \"nope\" not found."
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Load preset \"nope\" (replaces the active roles).\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"providers\": {\n    \"local\": { \"baseUrl\": \"http://127.0.0.1:1234/v1\", \"apiKey\": \"sk-local\" }\n  },\n  \"roles\": {\n    \"fast\": \"anthropic/claude-haiku-4-5:low\",\n    \"planning\": \"anthropic/claude-opus-4-5\",\n    \"coding\": \"openai/gpt-5:high\",\n    \"naming\": \"openai/gpt-5-mini\",\n    \"reviewer\": \"openai/gpt-5-mini:medium\",\n    \"vendorfree\": \"openrouter/vendor:free\",\n    \"upper\": \"anthropic/claude-haiku-4-5:HIGH\",\n    \"bare\": \"claude-haiku-4-5\",\n    \"ghost\": \"nope/missing-model\"\n  },\n  \"roleNames\": [\"reviewer\", \"scribe\", \"vendorfree\", \"upper\", \"bare\", \"ghost\"],\n  \"removedRoles\": [\"research\"],\n  \"rolePresets\": [\n    { \"name\": \"cheap\", \"roles\": { \"fast\": \"openai/gpt-5-mini\", \"presetonly\": \"anthropic/claude-haiku-4-5\" } }\n  ],\n  \"activePreset\": null\n}\n",
+      "parsed": {
+        "providers": {
+          "local": {
+            "baseUrl": "http://127.0.0.1:1234/v1",
+            "apiKey": "sk-local"
+          }
+        },
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low",
+          "planning": "anthropic/claude-opus-4-5",
+          "coding": "openai/gpt-5:high",
+          "naming": "openai/gpt-5-mini",
+          "reviewer": "openai/gpt-5-mini:medium",
+          "vendorfree": "openrouter/vendor:free",
+          "upper": "anthropic/claude-haiku-4-5:HIGH",
+          "bare": "claude-haiku-4-5",
+          "ghost": "nope/missing-model"
+        },
+        "roleNames": [
+          "reviewer",
+          "scribe",
+          "vendorfree",
+          "upper",
+          "bare",
+          "ghost"
+        ],
+        "removedRoles": [
+          "research"
+        ],
+        "rolePresets": [
+          {
+            "name": "cheap",
+            "roles": {
+              "fast": "openai/gpt-5-mini",
+              "presetonly": "anthropic/claude-haiku-4-5"
+            }
+          }
+        ],
+        "activePreset": null
+      },
+      "mode": "644"
+    }
+  },
+  "role-tools/standard|remove-builtin": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":true}"
+        }
+      ],
+      "details": {
+        "success": true
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Remove role \"fast\" from every preset.\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"providers\": {\n    \"local\": {\n      \"baseUrl\": \"http://127.0.0.1:1234/v1\",\n      \"apiKey\": \"sk-local\"\n    }\n  },\n  \"roles\": {\n    \"planning\": \"anthropic/claude-opus-4-5\",\n    \"coding\": \"openai/gpt-5:high\",\n    \"naming\": \"openai/gpt-5-mini\",\n    \"reviewer\": \"openai/gpt-5-mini:medium\",\n    \"vendorfree\": \"openrouter/vendor:free\",\n    \"upper\": \"anthropic/claude-haiku-4-5:HIGH\",\n    \"bare\": \"claude-haiku-4-5\",\n    \"ghost\": \"nope/missing-model\"\n  },\n  \"roleNames\": [\n    \"reviewer\",\n    \"scribe\",\n    \"vendorfree\",\n    \"upper\",\n    \"bare\",\n    \"ghost\"\n  ],\n  \"removedRoles\": [\n    \"research\",\n    \"fast\"\n  ],\n  \"rolePresets\": [\n    {\n      \"name\": \"cheap\",\n      \"roles\": {\n        \"presetonly\": \"anthropic/claude-haiku-4-5\"\n      }\n    }\n  ],\n  \"activePreset\": null\n}",
+      "parsed": {
+        "providers": {
+          "local": {
+            "baseUrl": "http://127.0.0.1:1234/v1",
+            "apiKey": "sk-local"
+          }
+        },
+        "roles": {
+          "planning": "anthropic/claude-opus-4-5",
+          "coding": "openai/gpt-5:high",
+          "naming": "openai/gpt-5-mini",
+          "reviewer": "openai/gpt-5-mini:medium",
+          "vendorfree": "openrouter/vendor:free",
+          "upper": "anthropic/claude-haiku-4-5:HIGH",
+          "bare": "claude-haiku-4-5",
+          "ghost": "nope/missing-model"
+        },
+        "roleNames": [
+          "reviewer",
+          "scribe",
+          "vendorfree",
+          "upper",
+          "bare",
+          "ghost"
+        ],
+        "removedRoles": [
+          "research",
+          "fast"
+        ],
+        "rolePresets": [
+          {
+            "name": "cheap",
+            "roles": {
+              "presetonly": "anthropic/claude-haiku-4-5"
+            }
+          }
+        ],
+        "activePreset": null
+      },
+      "mode": "600"
+    }
+  },
+  "role-tools/standard|remove-custom": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":true}"
+        }
+      ],
+      "details": {
+        "success": true
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Remove role \"reviewer\" from every preset.\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"providers\": {\n    \"local\": {\n      \"baseUrl\": \"http://127.0.0.1:1234/v1\",\n      \"apiKey\": \"sk-local\"\n    }\n  },\n  \"roles\": {\n    \"fast\": \"anthropic/claude-haiku-4-5:low\",\n    \"planning\": \"anthropic/claude-opus-4-5\",\n    \"coding\": \"openai/gpt-5:high\",\n    \"naming\": \"openai/gpt-5-mini\",\n    \"vendorfree\": \"openrouter/vendor:free\",\n    \"upper\": \"anthropic/claude-haiku-4-5:HIGH\",\n    \"bare\": \"claude-haiku-4-5\",\n    \"ghost\": \"nope/missing-model\"\n  },\n  \"roleNames\": [\n    \"scribe\",\n    \"vendorfree\",\n    \"upper\",\n    \"bare\",\n    \"ghost\"\n  ],\n  \"removedRoles\": [\n    \"research\"\n  ],\n  \"rolePresets\": [\n    {\n      \"name\": \"cheap\",\n      \"roles\": {\n        \"fast\": \"openai/gpt-5-mini\",\n        \"presetonly\": \"anthropic/claude-haiku-4-5\"\n      }\n    }\n  ],\n  \"activePreset\": null\n}",
+      "parsed": {
+        "providers": {
+          "local": {
+            "baseUrl": "http://127.0.0.1:1234/v1",
+            "apiKey": "sk-local"
+          }
+        },
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low",
+          "planning": "anthropic/claude-opus-4-5",
+          "coding": "openai/gpt-5:high",
+          "naming": "openai/gpt-5-mini",
+          "vendorfree": "openrouter/vendor:free",
+          "upper": "anthropic/claude-haiku-4-5:HIGH",
+          "bare": "claude-haiku-4-5",
+          "ghost": "nope/missing-model"
+        },
+        "roleNames": [
+          "scribe",
+          "vendorfree",
+          "upper",
+          "bare",
+          "ghost"
+        ],
+        "removedRoles": [
+          "research"
+        ],
+        "rolePresets": [
+          {
+            "name": "cheap",
+            "roles": {
+              "fast": "openai/gpt-5-mini",
+              "presetonly": "anthropic/claude-haiku-4-5"
+            }
+          }
+        ],
+        "activePreset": null
+      },
+      "mode": "600"
+    }
+  },
+  "role-tools/standard|remove-preset-only": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":true}"
+        }
+      ],
+      "details": {
+        "success": true
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Remove role \"presetonly\" from every preset.\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"providers\": {\n    \"local\": {\n      \"baseUrl\": \"http://127.0.0.1:1234/v1\",\n      \"apiKey\": \"sk-local\"\n    }\n  },\n  \"roles\": {\n    \"fast\": \"anthropic/claude-haiku-4-5:low\",\n    \"planning\": \"anthropic/claude-opus-4-5\",\n    \"coding\": \"openai/gpt-5:high\",\n    \"naming\": \"openai/gpt-5-mini\",\n    \"reviewer\": \"openai/gpt-5-mini:medium\",\n    \"vendorfree\": \"openrouter/vendor:free\",\n    \"upper\": \"anthropic/claude-haiku-4-5:HIGH\",\n    \"bare\": \"claude-haiku-4-5\",\n    \"ghost\": \"nope/missing-model\"\n  },\n  \"roleNames\": [\n    \"reviewer\",\n    \"scribe\",\n    \"vendorfree\",\n    \"upper\",\n    \"bare\",\n    \"ghost\"\n  ],\n  \"removedRoles\": [\n    \"research\"\n  ],\n  \"rolePresets\": [\n    {\n      \"name\": \"cheap\",\n      \"roles\": {\n        \"fast\": \"openai/gpt-5-mini\"\n      }\n    }\n  ],\n  \"activePreset\": null\n}",
+      "parsed": {
+        "providers": {
+          "local": {
+            "baseUrl": "http://127.0.0.1:1234/v1",
+            "apiKey": "sk-local"
+          }
+        },
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low",
+          "planning": "anthropic/claude-opus-4-5",
+          "coding": "openai/gpt-5:high",
+          "naming": "openai/gpt-5-mini",
+          "reviewer": "openai/gpt-5-mini:medium",
+          "vendorfree": "openrouter/vendor:free",
+          "upper": "anthropic/claude-haiku-4-5:HIGH",
+          "bare": "claude-haiku-4-5",
+          "ghost": "nope/missing-model"
+        },
+        "roleNames": [
+          "reviewer",
+          "scribe",
+          "vendorfree",
+          "upper",
+          "bare",
+          "ghost"
+        ],
+        "removedRoles": [
+          "research"
+        ],
+        "rolePresets": [
+          {
+            "name": "cheap",
+            "roles": {
+              "fast": "openai/gpt-5-mini"
+            }
+          }
+        ],
+        "activePreset": null
+      },
+      "mode": "600"
+    }
+  },
+  "role-tools/standard|set-active": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":true}"
+        }
+      ],
+      "details": {
+        "success": true
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Set role \"fast\" → \"openai/gpt-5\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"providers\": {\n    \"local\": {\n      \"baseUrl\": \"http://127.0.0.1:1234/v1\",\n      \"apiKey\": \"sk-local\"\n    }\n  },\n  \"roles\": {\n    \"fast\": \"openai/gpt-5\",\n    \"planning\": \"anthropic/claude-opus-4-5\",\n    \"coding\": \"openai/gpt-5:high\",\n    \"naming\": \"openai/gpt-5-mini\",\n    \"reviewer\": \"openai/gpt-5-mini:medium\",\n    \"vendorfree\": \"openrouter/vendor:free\",\n    \"upper\": \"anthropic/claude-haiku-4-5:HIGH\",\n    \"bare\": \"claude-haiku-4-5\",\n    \"ghost\": \"nope/missing-model\"\n  },\n  \"roleNames\": [\n    \"reviewer\",\n    \"scribe\",\n    \"vendorfree\",\n    \"upper\",\n    \"bare\",\n    \"ghost\"\n  ],\n  \"removedRoles\": [\n    \"research\"\n  ],\n  \"rolePresets\": [\n    {\n      \"name\": \"cheap\",\n      \"roles\": {\n        \"fast\": \"openai/gpt-5-mini\",\n        \"presetonly\": \"anthropic/claude-haiku-4-5\"\n      }\n    }\n  ],\n  \"activePreset\": null\n}",
+      "parsed": {
+        "providers": {
+          "local": {
+            "baseUrl": "http://127.0.0.1:1234/v1",
+            "apiKey": "sk-local"
+          }
+        },
+        "roles": {
+          "fast": "openai/gpt-5",
+          "planning": "anthropic/claude-opus-4-5",
+          "coding": "openai/gpt-5:high",
+          "naming": "openai/gpt-5-mini",
+          "reviewer": "openai/gpt-5-mini:medium",
+          "vendorfree": "openrouter/vendor:free",
+          "upper": "anthropic/claude-haiku-4-5:HIGH",
+          "bare": "claude-haiku-4-5",
+          "ghost": "nope/missing-model"
+        },
+        "roleNames": [
+          "reviewer",
+          "scribe",
+          "vendorfree",
+          "upper",
+          "bare",
+          "ghost"
+        ],
+        "removedRoles": [
+          "research"
+        ],
+        "rolePresets": [
+          {
+            "name": "cheap",
+            "roles": {
+              "fast": "openai/gpt-5-mini",
+              "presetonly": "anthropic/claude-haiku-4-5"
+            }
+          }
+        ],
+        "activePreset": null
+      },
+      "mode": "600"
+    }
+  },
+  "role-tools/standard|set-implicit-add": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":true}"
+        }
+      ],
+      "details": {
+        "success": true
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Set role \"newrole\" → \"anthropic/claude-haiku-4-5:low\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"providers\": {\n    \"local\": {\n      \"baseUrl\": \"http://127.0.0.1:1234/v1\",\n      \"apiKey\": \"sk-local\"\n    }\n  },\n  \"roles\": {\n    \"fast\": \"anthropic/claude-haiku-4-5:low\",\n    \"planning\": \"anthropic/claude-opus-4-5\",\n    \"coding\": \"openai/gpt-5:high\",\n    \"naming\": \"openai/gpt-5-mini\",\n    \"reviewer\": \"openai/gpt-5-mini:medium\",\n    \"vendorfree\": \"openrouter/vendor:free\",\n    \"upper\": \"anthropic/claude-haiku-4-5:HIGH\",\n    \"bare\": \"claude-haiku-4-5\",\n    \"ghost\": \"nope/missing-model\",\n    \"newrole\": \"anthropic/claude-haiku-4-5:low\"\n  },\n  \"roleNames\": [\n    \"reviewer\",\n    \"scribe\",\n    \"vendorfree\",\n    \"upper\",\n    \"bare\",\n    \"ghost\",\n    \"newrole\"\n  ],\n  \"removedRoles\": [\n    \"research\"\n  ],\n  \"rolePresets\": [\n    {\n      \"name\": \"cheap\",\n      \"roles\": {\n        \"fast\": \"openai/gpt-5-mini\",\n        \"presetonly\": \"anthropic/claude-haiku-4-5\"\n      }\n    }\n  ],\n  \"activePreset\": null\n}",
+      "parsed": {
+        "providers": {
+          "local": {
+            "baseUrl": "http://127.0.0.1:1234/v1",
+            "apiKey": "sk-local"
+          }
+        },
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low",
+          "planning": "anthropic/claude-opus-4-5",
+          "coding": "openai/gpt-5:high",
+          "naming": "openai/gpt-5-mini",
+          "reviewer": "openai/gpt-5-mini:medium",
+          "vendorfree": "openrouter/vendor:free",
+          "upper": "anthropic/claude-haiku-4-5:HIGH",
+          "bare": "claude-haiku-4-5",
+          "ghost": "nope/missing-model",
+          "newrole": "anthropic/claude-haiku-4-5:low"
+        },
+        "roleNames": [
+          "reviewer",
+          "scribe",
+          "vendorfree",
+          "upper",
+          "bare",
+          "ghost",
+          "newrole"
+        ],
+        "removedRoles": [
+          "research"
+        ],
+        "rolePresets": [
+          {
+            "name": "cheap",
+            "roles": {
+              "fast": "openai/gpt-5-mini",
+              "presetonly": "anthropic/claude-haiku-4-5"
+            }
+          }
+        ],
+        "activePreset": null
+      },
+      "mode": "600"
+    }
+  },
+  "role-tools/standard|set-invalid-name": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":true}"
+        }
+      ],
+      "details": {
+        "success": true
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Set role \"bad name\" → \"openai/gpt-5\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"providers\": {\n    \"local\": {\n      \"baseUrl\": \"http://127.0.0.1:1234/v1\",\n      \"apiKey\": \"sk-local\"\n    }\n  },\n  \"roles\": {\n    \"fast\": \"anthropic/claude-haiku-4-5:low\",\n    \"planning\": \"anthropic/claude-opus-4-5\",\n    \"coding\": \"openai/gpt-5:high\",\n    \"naming\": \"openai/gpt-5-mini\",\n    \"reviewer\": \"openai/gpt-5-mini:medium\",\n    \"vendorfree\": \"openrouter/vendor:free\",\n    \"upper\": \"anthropic/claude-haiku-4-5:HIGH\",\n    \"bare\": \"claude-haiku-4-5\",\n    \"ghost\": \"nope/missing-model\",\n    \"bad name\": \"openai/gpt-5\"\n  },\n  \"roleNames\": [\n    \"reviewer\",\n    \"scribe\",\n    \"vendorfree\",\n    \"upper\",\n    \"bare\",\n    \"ghost\",\n    \"bad name\"\n  ],\n  \"removedRoles\": [\n    \"research\"\n  ],\n  \"rolePresets\": [\n    {\n      \"name\": \"cheap\",\n      \"roles\": {\n        \"fast\": \"openai/gpt-5-mini\",\n        \"presetonly\": \"anthropic/claude-haiku-4-5\"\n      }\n    }\n  ],\n  \"activePreset\": null\n}",
+      "parsed": {
+        "providers": {
+          "local": {
+            "baseUrl": "http://127.0.0.1:1234/v1",
+            "apiKey": "sk-local"
+          }
+        },
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low",
+          "planning": "anthropic/claude-opus-4-5",
+          "coding": "openai/gpt-5:high",
+          "naming": "openai/gpt-5-mini",
+          "reviewer": "openai/gpt-5-mini:medium",
+          "vendorfree": "openrouter/vendor:free",
+          "upper": "anthropic/claude-haiku-4-5:HIGH",
+          "bare": "claude-haiku-4-5",
+          "ghost": "nope/missing-model",
+          "bad name": "openai/gpt-5"
+        },
+        "roleNames": [
+          "reviewer",
+          "scribe",
+          "vendorfree",
+          "upper",
+          "bare",
+          "ghost",
+          "bad name"
+        ],
+        "removedRoles": [
+          "research"
+        ],
+        "rolePresets": [
+          {
+            "name": "cheap",
+            "roles": {
+              "fast": "openai/gpt-5-mini",
+              "presetonly": "anthropic/claude-haiku-4-5"
+            }
+          }
+        ],
+        "activePreset": null
+      },
+      "mode": "600"
+    }
+  },
+  "role-tools/standard|set-missing-ref": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"set_role requires `role` and `ref`.\"}"
+        }
+      ],
+      "details": {
+        "success": false,
+        "error": "set_role requires `role` and `ref`."
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Set role \"fast\" → \"undefined\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"providers\": {\n    \"local\": { \"baseUrl\": \"http://127.0.0.1:1234/v1\", \"apiKey\": \"sk-local\" }\n  },\n  \"roles\": {\n    \"fast\": \"anthropic/claude-haiku-4-5:low\",\n    \"planning\": \"anthropic/claude-opus-4-5\",\n    \"coding\": \"openai/gpt-5:high\",\n    \"naming\": \"openai/gpt-5-mini\",\n    \"reviewer\": \"openai/gpt-5-mini:medium\",\n    \"vendorfree\": \"openrouter/vendor:free\",\n    \"upper\": \"anthropic/claude-haiku-4-5:HIGH\",\n    \"bare\": \"claude-haiku-4-5\",\n    \"ghost\": \"nope/missing-model\"\n  },\n  \"roleNames\": [\"reviewer\", \"scribe\", \"vendorfree\", \"upper\", \"bare\", \"ghost\"],\n  \"removedRoles\": [\"research\"],\n  \"rolePresets\": [\n    { \"name\": \"cheap\", \"roles\": { \"fast\": \"openai/gpt-5-mini\", \"presetonly\": \"anthropic/claude-haiku-4-5\" } }\n  ],\n  \"activePreset\": null\n}\n",
+      "parsed": {
+        "providers": {
+          "local": {
+            "baseUrl": "http://127.0.0.1:1234/v1",
+            "apiKey": "sk-local"
+          }
+        },
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low",
+          "planning": "anthropic/claude-opus-4-5",
+          "coding": "openai/gpt-5:high",
+          "naming": "openai/gpt-5-mini",
+          "reviewer": "openai/gpt-5-mini:medium",
+          "vendorfree": "openrouter/vendor:free",
+          "upper": "anthropic/claude-haiku-4-5:HIGH",
+          "bare": "claude-haiku-4-5",
+          "ghost": "nope/missing-model"
+        },
+        "roleNames": [
+          "reviewer",
+          "scribe",
+          "vendorfree",
+          "upper",
+          "bare",
+          "ghost"
+        ],
+        "removedRoles": [
+          "research"
+        ],
+        "rolePresets": [
+          {
+            "name": "cheap",
+            "roles": {
+              "fast": "openai/gpt-5-mini",
+              "presetonly": "anthropic/claude-haiku-4-5"
+            }
+          }
+        ],
+        "activePreset": null
+      },
+      "mode": "644"
+    }
+  },
+  "role-tools/standard|set-preset": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":true}"
+        }
+      ],
+      "details": {
+        "success": true
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Set role \"fast\" → \"openai/gpt-5:high\" in preset \"cheap\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"providers\": {\n    \"local\": {\n      \"baseUrl\": \"http://127.0.0.1:1234/v1\",\n      \"apiKey\": \"sk-local\"\n    }\n  },\n  \"roles\": {\n    \"fast\": \"anthropic/claude-haiku-4-5:low\",\n    \"planning\": \"anthropic/claude-opus-4-5\",\n    \"coding\": \"openai/gpt-5:high\",\n    \"naming\": \"openai/gpt-5-mini\",\n    \"reviewer\": \"openai/gpt-5-mini:medium\",\n    \"vendorfree\": \"openrouter/vendor:free\",\n    \"upper\": \"anthropic/claude-haiku-4-5:HIGH\",\n    \"bare\": \"claude-haiku-4-5\",\n    \"ghost\": \"nope/missing-model\"\n  },\n  \"roleNames\": [\n    \"reviewer\",\n    \"scribe\",\n    \"vendorfree\",\n    \"upper\",\n    \"bare\",\n    \"ghost\"\n  ],\n  \"removedRoles\": [\n    \"research\"\n  ],\n  \"rolePresets\": [\n    {\n      \"name\": \"cheap\",\n      \"roles\": {\n        \"fast\": \"openai/gpt-5:high\",\n        \"presetonly\": \"anthropic/claude-haiku-4-5\"\n      }\n    }\n  ],\n  \"activePreset\": null\n}",
+      "parsed": {
+        "providers": {
+          "local": {
+            "baseUrl": "http://127.0.0.1:1234/v1",
+            "apiKey": "sk-local"
+          }
+        },
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low",
+          "planning": "anthropic/claude-opus-4-5",
+          "coding": "openai/gpt-5:high",
+          "naming": "openai/gpt-5-mini",
+          "reviewer": "openai/gpt-5-mini:medium",
+          "vendorfree": "openrouter/vendor:free",
+          "upper": "anthropic/claude-haiku-4-5:HIGH",
+          "bare": "claude-haiku-4-5",
+          "ghost": "nope/missing-model"
+        },
+        "roleNames": [
+          "reviewer",
+          "scribe",
+          "vendorfree",
+          "upper",
+          "bare",
+          "ghost"
+        ],
+        "removedRoles": [
+          "research"
+        ],
+        "rolePresets": [
+          {
+            "name": "cheap",
+            "roles": {
+              "fast": "openai/gpt-5:high",
+              "presetonly": "anthropic/claude-haiku-4-5"
+            }
+          }
+        ],
+        "activePreset": null
+      },
+      "mode": "600"
+    }
+  },
+  "role-tools/standard|set-preset-add": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":true}"
+        }
+      ],
+      "details": {
+        "success": true
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Set role \"brandnew\" → \"openai/gpt-5\" in preset \"cheap\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"providers\": {\n    \"local\": {\n      \"baseUrl\": \"http://127.0.0.1:1234/v1\",\n      \"apiKey\": \"sk-local\"\n    }\n  },\n  \"roles\": {\n    \"fast\": \"anthropic/claude-haiku-4-5:low\",\n    \"planning\": \"anthropic/claude-opus-4-5\",\n    \"coding\": \"openai/gpt-5:high\",\n    \"naming\": \"openai/gpt-5-mini\",\n    \"reviewer\": \"openai/gpt-5-mini:medium\",\n    \"vendorfree\": \"openrouter/vendor:free\",\n    \"upper\": \"anthropic/claude-haiku-4-5:HIGH\",\n    \"bare\": \"claude-haiku-4-5\",\n    \"ghost\": \"nope/missing-model\"\n  },\n  \"roleNames\": [\n    \"reviewer\",\n    \"scribe\",\n    \"vendorfree\",\n    \"upper\",\n    \"bare\",\n    \"ghost\",\n    \"brandnew\"\n  ],\n  \"removedRoles\": [\n    \"research\"\n  ],\n  \"rolePresets\": [\n    {\n      \"name\": \"cheap\",\n      \"roles\": {\n        \"fast\": \"openai/gpt-5-mini\",\n        \"presetonly\": \"anthropic/claude-haiku-4-5\",\n        \"brandnew\": \"openai/gpt-5\"\n      }\n    }\n  ],\n  \"activePreset\": null\n}",
+      "parsed": {
+        "providers": {
+          "local": {
+            "baseUrl": "http://127.0.0.1:1234/v1",
+            "apiKey": "sk-local"
+          }
+        },
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low",
+          "planning": "anthropic/claude-opus-4-5",
+          "coding": "openai/gpt-5:high",
+          "naming": "openai/gpt-5-mini",
+          "reviewer": "openai/gpt-5-mini:medium",
+          "vendorfree": "openrouter/vendor:free",
+          "upper": "anthropic/claude-haiku-4-5:HIGH",
+          "bare": "claude-haiku-4-5",
+          "ghost": "nope/missing-model"
+        },
+        "roleNames": [
+          "reviewer",
+          "scribe",
+          "vendorfree",
+          "upper",
+          "bare",
+          "ghost",
+          "brandnew"
+        ],
+        "removedRoles": [
+          "research"
+        ],
+        "rolePresets": [
+          {
+            "name": "cheap",
+            "roles": {
+              "fast": "openai/gpt-5-mini",
+              "presetonly": "anthropic/claude-haiku-4-5",
+              "brandnew": "openai/gpt-5"
+            }
+          }
+        ],
+        "activePreset": null
+      },
+      "mode": "600"
+    }
+  },
+  "role-tools/standard|set-unknown-preset": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"Preset \\\"nope\\\" not found.\"}"
+        }
+      ],
+      "details": {
+        "success": false,
+        "error": "Preset \"nope\" not found."
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Set role \"fast\" → \"openai/gpt-5\" in preset \"nope\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"providers\": {\n    \"local\": { \"baseUrl\": \"http://127.0.0.1:1234/v1\", \"apiKey\": \"sk-local\" }\n  },\n  \"roles\": {\n    \"fast\": \"anthropic/claude-haiku-4-5:low\",\n    \"planning\": \"anthropic/claude-opus-4-5\",\n    \"coding\": \"openai/gpt-5:high\",\n    \"naming\": \"openai/gpt-5-mini\",\n    \"reviewer\": \"openai/gpt-5-mini:medium\",\n    \"vendorfree\": \"openrouter/vendor:free\",\n    \"upper\": \"anthropic/claude-haiku-4-5:HIGH\",\n    \"bare\": \"claude-haiku-4-5\",\n    \"ghost\": \"nope/missing-model\"\n  },\n  \"roleNames\": [\"reviewer\", \"scribe\", \"vendorfree\", \"upper\", \"bare\", \"ghost\"],\n  \"removedRoles\": [\"research\"],\n  \"rolePresets\": [\n    { \"name\": \"cheap\", \"roles\": { \"fast\": \"openai/gpt-5-mini\", \"presetonly\": \"anthropic/claude-haiku-4-5\" } }\n  ],\n  \"activePreset\": null\n}\n",
+      "parsed": {
+        "providers": {
+          "local": {
+            "baseUrl": "http://127.0.0.1:1234/v1",
+            "apiKey": "sk-local"
+          }
+        },
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low",
+          "planning": "anthropic/claude-opus-4-5",
+          "coding": "openai/gpt-5:high",
+          "naming": "openai/gpt-5-mini",
+          "reviewer": "openai/gpt-5-mini:medium",
+          "vendorfree": "openrouter/vendor:free",
+          "upper": "anthropic/claude-haiku-4-5:HIGH",
+          "bare": "claude-haiku-4-5",
+          "ghost": "nope/missing-model"
+        },
+        "roleNames": [
+          "reviewer",
+          "scribe",
+          "vendorfree",
+          "upper",
+          "bare",
+          "ghost"
+        ],
+        "removedRoles": [
+          "research"
+        ],
+        "rolePresets": [
+          {
+            "name": "cheap",
+            "roles": {
+              "fast": "openai/gpt-5-mini",
+              "presetonly": "anthropic/claude-haiku-4-5"
+            }
+          }
+        ],
+        "activePreset": null
+      },
+      "mode": "644"
+    }
+  },
+  "role-tools/standard|unknown-action": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"success\":false,\"error\":\"Unknown action \\\"rename_role\\\".\"}"
+        }
+      ],
+      "details": {
+        "success": false,
+        "error": "Unknown action \"rename_role\"."
+      }
+    },
+    "confirms": [
+      {
+        "title": "Update global roles?",
+        "body": "Perform \"rename_role\".\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine."
+      }
+    ],
+    "file": {
+      "raw": "{\n  \"providers\": {\n    \"local\": { \"baseUrl\": \"http://127.0.0.1:1234/v1\", \"apiKey\": \"sk-local\" }\n  },\n  \"roles\": {\n    \"fast\": \"anthropic/claude-haiku-4-5:low\",\n    \"planning\": \"anthropic/claude-opus-4-5\",\n    \"coding\": \"openai/gpt-5:high\",\n    \"naming\": \"openai/gpt-5-mini\",\n    \"reviewer\": \"openai/gpt-5-mini:medium\",\n    \"vendorfree\": \"openrouter/vendor:free\",\n    \"upper\": \"anthropic/claude-haiku-4-5:HIGH\",\n    \"bare\": \"claude-haiku-4-5\",\n    \"ghost\": \"nope/missing-model\"\n  },\n  \"roleNames\": [\"reviewer\", \"scribe\", \"vendorfree\", \"upper\", \"bare\", \"ghost\"],\n  \"removedRoles\": [\"research\"],\n  \"rolePresets\": [\n    { \"name\": \"cheap\", \"roles\": { \"fast\": \"openai/gpt-5-mini\", \"presetonly\": \"anthropic/claude-haiku-4-5\" } }\n  ],\n  \"activePreset\": null\n}\n",
+      "parsed": {
+        "providers": {
+          "local": {
+            "baseUrl": "http://127.0.0.1:1234/v1",
+            "apiKey": "sk-local"
+          }
+        },
+        "roles": {
+          "fast": "anthropic/claude-haiku-4-5:low",
+          "planning": "anthropic/claude-opus-4-5",
+          "coding": "openai/gpt-5:high",
+          "naming": "openai/gpt-5-mini",
+          "reviewer": "openai/gpt-5-mini:medium",
+          "vendorfree": "openrouter/vendor:free",
+          "upper": "anthropic/claude-haiku-4-5:HIGH",
+          "bare": "claude-haiku-4-5",
+          "ghost": "nope/missing-model"
+        },
+        "roleNames": [
+          "reviewer",
+          "scribe",
+          "vendorfree",
+          "upper",
+          "bare",
+          "ghost"
+        ],
+        "removedRoles": [
+          "research"
+        ],
+        "rolePresets": [
+          {
+            "name": "cheap",
+            "roles": {
+              "fast": "openai/gpt-5-mini",
+              "presetonly": "anthropic/claude-haiku-4-5"
+            }
+          }
+        ],
+        "activePreset": null
+      },
+      "mode": "644"
+    }
+  }
+}

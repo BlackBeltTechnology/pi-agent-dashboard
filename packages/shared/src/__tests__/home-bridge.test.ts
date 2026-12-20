@@ -62,20 +62,18 @@ describe("parseHomeFrameMessage", () => {
       env("spawn", { prompt: "  " }),
       env("spawn", { prompt: "x".repeat(8001) }),
       env("spawn", { prompt: "x", cwd: 7 }),
-      env("applyRolePreset", { roles: {} }),
-      env("applyRolePreset", { roles: { "bad name": "a/b" } }),
-      env("applyRolePreset", { roles: { coding: "no-slash" } }),
-      env("applyRolePreset", { roles: { coding: "a/b c" } }),
       env("asset", {}),
     ]) {
       expect(parseHomeFrameMessage(bad), JSON.stringify(bad)).toEqual({ ok: false, reason: expect.stringMatching(/bad-schema/) });
     }
   });
 
-  it("accepts every dialog id and a role preset with levels", () => {
+  it("accepts every dialog id", () => {
     for (const id of HOME_DIALOG_IDS) expect(parseHomeFrameMessage(env("openDialog", { id })).ok).toBe(true);
-    const r = parseHomeFrameMessage(env("applyRolePreset", { roles: { coding: "anthropic/claude-sonnet-4:high", fast: "openai/gpt-5-mini" } }));
-    expect(r.ok).toBe(true);
+  });
+
+  it("applyRolePreset is not a core verb (plugin-owned since P7): unknown-verb", () => {
+    expect(parseHomeFrameMessage(env("applyRolePreset", { roles: { coding: "a/b" } }))).toEqual({ ok: false, reason: "unknown-verb" });
   });
 
   it("flags bad asset paths as bad-path", () => {
@@ -87,7 +85,7 @@ describe("parseHomeFrameMessage", () => {
   });
 
   it("covers every verb", () => {
-    expect([...HOME_FRAME_VERBS].sort()).toEqual(["applyRolePreset", "asset", "navigate", "openDialog", "ready", "refreshShots", "spawn"]);
+    expect([...HOME_FRAME_VERBS].sort()).toEqual(["asset", "navigate", "openDialog", "ready", "refreshShots", "spawn"]);
   });
 });
 
@@ -101,7 +99,6 @@ describe("homeVerbAccess", () => {
     expect(homeVerbAccess("asset", "other")).toBe("allow");
     expect(homeVerbAccess("spawn", "other")).toBe("confirm");
     expect(homeVerbAccess("openDialog", "other")).toBe("deny");
-    expect(homeVerbAccess("applyRolePreset", "other")).toBe("deny");
     expect(homeVerbAccess("refreshShots", "other")).toBe("deny");
   });
 });

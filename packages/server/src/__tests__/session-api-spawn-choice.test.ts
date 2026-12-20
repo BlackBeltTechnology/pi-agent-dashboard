@@ -7,7 +7,10 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import Fastify from "fastify";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createAliasProviderRegistry } from "@blackbelt-technology/dashboard-plugin-runtime/server";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { createMapServerAliasProvider } from "../../../dashboard-plugin-runtime/src/test-support/alias-fixture.js";
+import { setModelAliases } from "../model-aliases.js";
 import { createPendingAttachRegistry } from "../pending/pending-attach-registry.js";
 import { createPendingInitialPromptRegistry } from "../pending/pending-initial-prompt-registry.js";
 import { createMemorySessionManager } from "../session/memory-session-manager.js";
@@ -25,11 +28,20 @@ vi.mock("../spawn-process/acp-spawn.js", () => ({
   spawnAcpSession: vi.fn().mockResolvedValue({ success: true, message: "ok" }),
 }));
 
+/**
+ * Since P4 `@` refs expand through the host `model.aliases` facade: a
+ * registered `@` provider double answers from this map (no providers.json).
+ */
+let aliasMap: Record<string, string> = {};
 function writeRoles(roles: Record<string, string>): void {
-  const dir = join(process.env.HOME as string, ".pi", "agent");
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, "providers.json"), JSON.stringify({ roles }));
+  aliasMap = roles;
 }
+beforeAll(() => {
+  const registry = createAliasProviderRegistry({ log: () => {}, warn: () => {} });
+  registry.register("roles", createMapServerAliasProvider(() => aliasMap));
+  setModelAliases(registry.facade);
+});
+afterAll(() => setModelAliases(undefined));
 
 function build() {
   const norm = { normalize: (c: string) => c };

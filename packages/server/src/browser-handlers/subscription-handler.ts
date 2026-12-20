@@ -884,7 +884,7 @@ export function handleSubscribe(
   // the previous one now completes stale (D9).
   bumpSubscriptionGeneration(ws, msg.sessionId);
 
-  // Request metadata from the extension so commands/flows/models/roles arrive
+  // Request metadata from the extension so commands/flows/models arrive
   // while the browser is actually subscribed (responses use sendToSubscribers).
   piGateway.sendToSession(msg.sessionId, { type: "request_commands", sessionId: msg.sessionId });
   piGateway.sendToSession(msg.sessionId, { type: "request_models", sessionId: msg.sessionId });
@@ -892,7 +892,6 @@ export function handleSubscribe(
   maybeSharedPackageRefresh();
   // See change: replace-hardcoded-provider-lists.
   piGateway.sendToSession(msg.sessionId, { type: "request_providers", sessionId: msg.sessionId });
-  piGateway.sendToSession(msg.sessionId, { type: "request_roles", sessionId: msg.sessionId });
 
   /**
    * Replay is fire-and-forget from this sync handler, so a rejection had no

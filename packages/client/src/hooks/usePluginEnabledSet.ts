@@ -15,7 +15,10 @@
 import { bumpSlotClaimsVersion } from "@blackbelt-technology/dashboard-plugin-runtime";
 import {
   clearFolderProjects,
+  markClientPluginsLoaded,
   type SlotRegistry,
+  setAliasProviderEnabledSet,
+  setHomeVerbEnabledSet,
   setSessionReducerEnabledSet,
 } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import { useEffect, useRef, useState } from "react";
@@ -88,6 +91,15 @@ export function usePluginEnabledSet(registry: SlotRegistry): PluginEnabledSetSta
         // Session reducer slices/finalizers follow the SAME enabled set as claims;
         // applies to later events only. See change: decouple-plugins-from-core.
         setSessionReducerEnabledSet(enabled);
+        // Browser alias providers and home-verb handlers of a DISABLED plugin
+        // register at bundle evaluation (static client entries) — the same set
+        // keeps them out of every core reader. The first applied set is also the
+        // point every client plugin entry is known: an alias tab with no enabled
+        // provider by now is hidden (design D3 loading handshake).
+        // See change: extract-roles-from-core.
+        setAliasProviderEnabledSet(enabled);
+        setHomeVerbEnabledSet(enabled);
+        markClientPluginsLoaded();
         // Owned-event group rows decide at render time from this table
         // (the reducer never reads it). See change: decouple-plugins-from-core.
         applyPluginStatuses(plugins);

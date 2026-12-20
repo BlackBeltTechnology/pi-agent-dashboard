@@ -2,6 +2,9 @@
  * Tests for `useRolesFeed` — the roles plugin's own consumption of the global
  * `roles_list` / `models_list` frames (previously core `useMessageHandler`).
  * See changes: decouple-roles-plugin-bridge-wiring, fix-builtin-role-names-relay.
+ * Since extract-roles-from-core (P6, divergence 2) the roles refresh is the
+ * plugin's feed route (`GET /api/plugins/roles/feed`, no pi session needed);
+ * only `request_models` still goes to a live pi session.
  *
  * `roles_list` MUST carry `builtinRoleNames`: BuiltInRolesSettings reads it to
  * render the Built-in/Custom split and the "＋ Add custom role" control;
@@ -9,9 +12,9 @@
  */
 
 import { createSlotRegistry, PluginContextProvider } from "@blackbelt-technology/dashboard-plugin-runtime/host";
-import { act, cleanup, renderHook } from "@testing-library/react";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import type React from "react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RolesFeedListener } from "../RolesFeedListener.js";
 import { mergeFeedOverConfig } from "../RolesSettingsSection.js";
 import { resetRolesFeed, useRolesFeed, useRolesFeedFrames } from "../useRolesFeed.js";
@@ -57,8 +60,27 @@ function setup(liveSessionId: string | undefined) {
   return { ws, sent, hook };
 }
 
-beforeEach(() => act(() => resetRolesFeed()));
-afterEach(cleanup);
+const FEED = "/api/plugins/roles/feed";
+/** Feed-route GETs made by the code under test; the stub answers 404 (store kept) unless a body is set. */
+let feedGets: number;
+let feedBody: unknown;
+beforeEach(() => {
+  act(() => resetRolesFeed());
+  feedGets = 0;
+  feedBody = undefined;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      if (url !== FEED) return { ok: false, status: 404, json: async () => null };
+      feedGets++;
+      return feedBody === undefined ? { ok: false, status: 404, json: async () => null } : { ok: true, status: 200, json: async () => feedBody };
+    }),
+  );
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe("useRolesFeed", () => {
   it("returns the roles_list frame, incl. builtinRoleNames", () => {
@@ -106,17 +128,18 @@ describe("useRolesFeed", () => {
     expect(second.hook.result.current.roles).toEqual({ fast: "a/b" });
   });
 
-  it("requests roles and models from the live session on mount", () => {
+  it("on mount: roles from the feed route, models from the live session (no request_roles)", () => {
     const { sent } = setup("s1");
-    expect(sent).toEqual([
-      { type: "request_roles", sessionId: "s1" },
-      { type: "request_models", sessionId: "s1" },
-    ]);
+    expect(feedGets).toBe(1);
+    expect(sent).toEqual([{ type: "request_models", sessionId: "s1" }]);
   });
 
-  it("requests nothing without a live session", () => {
-    const { sent } = setup(undefined);
+  it("without a live session: still loads the roles from the feed route, sends nothing", async () => {
+    feedBody = { type: "roles_list", roles: { fast: "a/b" }, presets: [{ name: "P", roles: {} }], activePreset: "P", builtinRoleNames: ["fast"] };
+    const { sent, hook } = setup(undefined);
     expect(sent).toEqual([]);
+    await waitFor(() => expect(hook.result.current.activePreset).toBe("P"));
+    expect(hook.result.current).toMatchObject({ roles: { fast: "a/b" }, presets: [{ name: "P", roles: {} }], builtinRoleNames: ["fast"] });
   });
 });
 
@@ -133,27 +156,27 @@ describe("RolesFeedListener (headless, always mounted)", () => {
     expect(reader.result.current.roles).toEqual({ fast: "a/b" });
   });
 
-  it("requests roles + models once connected with a live session, and again on reconnect", () => {
+  it("refreshes roles (feed route) + models (live session) once connected, and again on reconnect", () => {
     const ws = new FakeSocket();
     const sent: unknown[] = [];
     const first = renderHook(() => RolesFeedListener(), {
       wrapper: makeWrapper(ws, sent, { sessions: live, connectionStatus: "disconnected" }),
     });
     expect(sent).toEqual([]);
+    expect(feedGets).toBe(0);
     first.unmount();
     renderHook(() => RolesFeedListener(), { wrapper: makeWrapper(ws, sent, { sessions: live, connectionStatus: "connected" }) });
-    expect(sent).toEqual([
-      { type: "request_roles", sessionId: "s1" },
-      { type: "request_models", sessionId: "s1" },
-    ]);
+    expect(feedGets).toBe(1);
+    expect(sent).toEqual([{ type: "request_models", sessionId: "s1" }]);
   });
 
-  it("does not request without a live session; prefers a pi session over ACP", () => {
+  it("without a live session: refreshes roles only; models prefer a pi session over ACP", () => {
     const none: unknown[] = [];
     renderHook(() => RolesFeedListener(), {
       wrapper: makeWrapper(new FakeSocket(), none, { sessions: [{ id: "e", cwd: "/x", status: "ended" }], connectionStatus: "connected" }),
     });
     expect(none).toEqual([]);
+    expect(feedGets).toBe(1);
 
     const sent: unknown[] = [];
     renderHook(() => RolesFeedListener(), {
@@ -165,7 +188,7 @@ describe("RolesFeedListener (headless, always mounted)", () => {
         connectionStatus: "connected",
       }),
     });
-    expect(sent[0]).toEqual({ type: "request_roles", sessionId: "pi1" });
+    expect(sent).toEqual([{ type: "request_models", sessionId: "pi1" }]);
   });
 });
 

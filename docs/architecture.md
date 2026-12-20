@@ -467,6 +467,8 @@ See change: bound-bridge-event-payloads.
 
 ### Roles write protocol: `preset` / `fromPreset` (change: settings-hotfix)
 
+> Superseded (change: extract-roles-from-core, D6): core WS verbs `role_set` / `request_roles` removed. Writes now `POST /api/plugins/roles/batch` (`preset` in body). Text below is historical.
+
 **Preset-targeted role write.** Optional `preset` on `role_set` / `roles:set`.
 
 - `role_set` (browser → server): `packages/server/src/pairing/browser-gateway.ts` forwards `preset`.
@@ -3035,8 +3037,9 @@ See change: fix-auto-naming-reasoning-model.
 
 **Per-key ownership split of `~/.pi/agent/providers.json`.**
 
-- `packages/extension/src/role-manager.ts` = core `@role` resolution only (`lookupRole`, `getModelRole`, `resolveNamingModel`). No disk I/O.
-- Role slice writers: core `update_roles` tool (`packages/extension/src/role-model-tools.ts`) + roles-plugin `roles:*` handlers (`packages/roles-plugin/src/bridge/role-handlers.ts`). Both call `saveRoleConfig` (`packages/shared/src/role-config-store.ts`). Owned keys: `roles`, `rolePresets`, `activePreset`, `roleNames`, `removedRoles`. Atomic tmp+rename; preserves sibling keys. See change: decouple-roles-plugin-bridge-wiring.
+- Core `packages/extension/src/role-manager.ts` no longer resolves `@role`. Core holds no role names (see Role alias seams below).
+- Role slice writers: roles-plugin bridge `update_roles` / `roles:*` handlers (`packages/roles-plugin/src/bridge/role-handlers.ts`, `packages/roles-plugin/src/bridge/role-tools.ts`). Core `update_roles` tool removed (extract-roles-from-core D6). Bridge path calls `saveRoleConfig` (`packages/shared/src/role-config-store.ts`). Owned keys: `roles`, `rolePresets`, `activePreset`, `roleNames`, `removedRoles`. Atomic tmp+rename; preserves sibling keys. See change: decouple-roles-plugin-bridge-wiring.
+- Server role writes: roles-plugin REST routes via `host.providersFile.update` (see Role-aware section, D6).
 - `provider-routes.ts` (`packages/server/src/routes/`) writes `providers` key of same file. Atomic tmp+rename; preserves other fields.
 - Role slice reading is NON-exclusive. Every reader normalizes through one shared TOTAL normalizer `parseRoleConfig(raw)` in `packages/shared/src/role-schema.ts`. Pure role-schema helpers (`DEFAULT_ROLE_NAMES`, `effectiveRoleNames`, `overlayRoles`, `splitRef`/`joinRef`, types) live there — no `node:fs`, so client bundles it. `loadRoleConfig` (`packages/shared/src/role-config-store.ts`) keeps file read, delegates normalization to `parseRoleConfig`.
 
@@ -3405,7 +3408,7 @@ See change: add-git-checkout-root-resolver.
 - Each command carries `scope` folder|global (path in `local.*` / local-scope packages / under `<cwd>/.pi`, else global). Impl `packages/server/src/pi/folder-commands.ts`.
 - Spawn choices: `spawn_session` / `send_prompt` / `resume_session` gain optional `model`, `thinkingLevel`. Validator `packages/server/src/browser-handlers/spawn-choice.ts` (`validateSpawnChoice`, `resolveResumeChoice`): model `provider/id` ≤200 chars, charset-restricted, no empty/dash-led segment; `:<level>` suffix split only when no `thinkingLevel` field; thinkingLevel ∈ `THINKING_LEVELS`; invalid → dropped + `console.warn`.
 - Spawn-choice resolver: `resolveSpawnChoice(input, {defaultModel, readRoles})` in `packages/server/src/browser-handlers/spawn-choice.ts`. One resolver for all spawn roads: WS `spawn_session`, REST `POST /api/session/spawn`, plugin `spawnSession` hook (+ MCP `spawn_session`), bridge `spawn_new_session`. Returns `{choice, warnings}`. Never throws.
-- `model` accepts `provider/id`, `provider/id:<level>`, `@role`, `@role:<level>`. `@role` resolved ONCE at spawn via `readRoleConfigFromDisk()` (`~/.pi/agent/providers.json#roles`) + `resolveModelRef`. Roles file read only for `@` refs. Spawned session keeps concrete model. No role following.
+- `model` accepts `provider/id`, `provider/id:<level>`, `@role`, `@role:<level>`. `@role` resolved ONCE at spawn via server `model.aliases` (roles-plugin provider; no core disk read). Core reads roles file only through the provider. See Role-aware section. Spawned session keeps concrete model. No role following.
 - Role level precedence: `thinkingLevel` field > ref `:<level>` suffix > role-assigned level. Level never appended to `--model`. Literal refs keep `validateSpawnChoice` rules. Thinking-only choice pairs with `config.defaultModel`. Empty string = absent. `agent` + model/thinking → empty choice + warning.
 - Road policy:
   - REST strict → `400` before any side effect (owner token, queued intents, spawn).
@@ -10299,14 +10302,58 @@ Busy keyed (host, `profileDirectory`): dashboard and operator `Default` never co
 
 Any model setting holds `provider/id[:level]` (direct) or `@role[:level]` (follows role). See change: add-role-aware-model-refs.
 
+### Role alias seams (change: extract-roles-from-core)
+
+Core knows no role names or storage. `@name` refs expand through a provider seam owned by the roles plugin. See `openspec/changes/extract-roles-from-core/design.md` D1-D6.
+
+```mermaid
+flowchart LR
+  C[core model:resolve] -->|"@ref: strip level, emit"| X[model:expand-alias]
+  X --> RP[roles provider]
+  C -->|presence| AP[model:alias-providers]
+  S[server host.registerAliasProvider] --> MA[model.aliases facade]
+  MA --> RP2[roles provider]
+  BR[alias-registry.ts] --> UI[ModelSelector / DefaultModelPage / drift / useHomeStatus]
+```
+
+- **Bridge (D1).** Core keeps the only `model:resolve` handler. `@ref` flow:
+  - strip canonical `:level`; emit sync `model:expand-alias` `{ref}`.
+  - read `literal`, `error`, `reason`, `available` from the reply.
+  - ref level beats literal level, then core runs its normal registry/thinking/auth pipeline.
+  - `model:alias-providers` presence probe: core falls back (P2-P6) only when no provider answers.
+  - no provider → generic error naming the ref.
+  - `model:alias-defaults` probe returns refs by purpose (`naming`, `brief`, `completion-test`).
+  - `model:resolve` alias listener and `role:resolve-model` alias removed.
+- **Server (D2).** `host.registerAliasProvider({prefix, expand, defaultRefs})`. One provider per prefix. Same-plugin re-register ok. Second plugin refused + one log line. Host publishes `model.aliases` facade (`packages/server/src/model-aliases.ts`; provider slot in `packages/dashboard-plugin-runtime/src/server/alias-provider-registry.ts`). Consumers call `ctx.consume` per call, never at register time.
+- **Browser (D3).** `packages/dashboard-plugin-runtime/src/alias-registry.ts`: `list`, `resolve`, `subscribe`, `scope`, resolving state, `markClientPluginsLoaded`. Disabled-plugin providers ignored. `ModelSelector`, `DefaultModelPage`, drift, `useHomeStatus` read via `useSyncExternalStore`. Fixes #1358 live update.
+- **Default model (D4).** `defaultModel` keeps `@role[:level]` verbatim.
+  - bridge `default-model-apply` emits `model:expand-alias` at `session_start` + pending retry.
+  - server `resolveAliasDefault` (`pi-default-remirror.ts`) via `model.aliases`.
+  - seed on first `@` provider registration only. No restart write.
+  - precedence: explicit `defaultThinkingLevel` > ref suffix > role level.
+  - no provider → `unresolved-role` skip (`PI_MIRROR_SKIP_UNRESOLVED_ALIAS`, `packages/shared/src/rest-api.ts`).
+
+### Role write routes (D6)
+- Roles plugin REST, namespace `/api/plugins/roles/`:
+  - `POST /api/plugins/roles/batch` (`{preset?, set, remove?}`, one atomic write per tab).
+  - `POST /api/plugins/roles/preset` (load / save-as / delete).
+  - `POST /api/plugins/roles/remove-role`.
+  - `GET /api/plugins/roles/feed`.
+- Tier `operate` from manifest `routeTiers`. MCP-denylisted via manifest (`listPluginMcpDenylist`).
+- Write path: `host.providersFile.update(ownedKeys, mutator)`. Owned keys `roles`, `rolePresets`, `activePreset`, `roleNames`, `removedRoles`. Never `providers`.
+- Corrupt `providers.json` → 409. 0600 tmp + fsync + rename. One in-process chain shared with provider CRUD.
+- Each route runs bindings pass + `host.remirrorPiDefaults` before responding.
+- Core WS verbs `role_set`, `role_preset_*`, `role_remove`, `request_roles` deleted. Unknown verb → existing unknown-type path.
+- Core boundary exceptions (recorded `keep`, checked by `scripts/check-plugin-boundary.mjs`): `GET /api/roles`, `GET /api/roles/used-by`. Plus `unresolved-role` wire value and Home status `roles` field. Four role-vocabulary keep rows total.
+- Agent tools `list_roles` / `update_roles`: registered only by `packages/roles-plugin/src/bridge/role-tools.ts`. `list_models` stays core.
+
 ### Value grammar + resolver
-- `parseModelRef`, `resolveModelRef(ref, cfg)` in `packages/shared/src/role-schema.ts`. Pure, browser-safe.
+- `parseModelRef`, `splitRef`, `joinRef`, `THINKING_LEVELS` in `packages/shared/src/model-ref.ts` (generic, D8). Role parts in `packages/roles-plugin/src/shared/`.
 - Level split only when canonical: `THINKING_LEVELS` = off, minimal, low, medium, high, xhigh, max.
 - `openrouter/vendor:free` stays direct (`free` not a level).
-- Reads `cfg.roles` only. Preset load already materializes preset into `roles`.
 - Ref level beats role-assignment level.
 - Unassigned role → `unresolved` + reason. Never empty model.
-- Node-only disk reader: `packages/shared/src/role-config-disk.ts` (`readRoleConfigFromDisk`). Missing/garbled → empty config.
+- Role reading lives in roles plugin only.
 
 ### Three consumer kinds
 
@@ -10319,7 +10366,7 @@ flowchart LR
   R -->|pick-time, one shot| C["Kind C: session pickers<br/>composer chip, openspec run dialog"]
 ```
 
-- Kind A: value stored verbatim. Resolved per use. Works without roles plugin.
+- Kind A: value stored verbatim. Resolved per use via alias seam. Needs roles plugin for `@` refs.
   - automation: `packages/automation-plugin/src/server/model-resolver.ts`.
   - grammar: `llm: {role:"@fast"}`. Resolved per check. Unassigned → code `model_role_unassigned`, HTTP 409.
 - Kind B: third-party file owns the value. Engine writes concrete model via owner's projector.
@@ -10364,9 +10411,9 @@ flowchart LR
 
 ### Pickers (Kind C)
 - `ui:model-selector` prop `allowRoles` → Model | Role tabs. `packages/client/src/components/settings/ModelSelector.tsx`.
-- Tab renders only when `GET /api/roles` is 2xx. Else picker unchanged.
+- Tab renders only when alias registry has a provider for `@`. Else picker unchanged. Roles plugin disabled → no tab.
 - Hook `packages/client/src/lib/roles/useRolePick.ts`. Used by composer chip (`CommandInput`) + OpenSpec run dialog.
-- Pick → fresh `GET /api/roles` → `set_model`, then `set_thinking_level`.
+- Pick → alias registry `resolve()` → `set_model`, then `set_thinking_level`.
 - Level unsupported by model's `supportedThinkingLevels` → skipped + notice.
 - Unassigned → no change + notice.
 - Trigger shows `via @role`. Cleared when session model leaves resolved value or user picks directly.
@@ -10376,8 +10423,9 @@ flowchart LR
 - Shown in Model roles settings page. Bindings from store; usages from `registerUsage` reporters (automation global+folder, grammar).
 
 ### Without roles plugin
-- No Role tab, no service, no projection, no used-by.
-- Saved Kind A `@role` values still resolve. Extension owns role assignments.
+- No Role tab, no alias provider, no projection, no used-by, no role writes.
+- Saved `@role` values stay verbatim. Unresolved: no `setModel`, no retry, one log line; spawn warns; Settings shows dangling notice.
+- Core `model:resolve` never answers `@` refs in this mode.
 
 ### Rollback
 - Revert change. Delete `~/.pi/dashboard/role-bindings.json` (optional).

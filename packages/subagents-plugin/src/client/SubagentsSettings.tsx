@@ -145,7 +145,7 @@ export function SubagentsSettings() {
 	const [roleBefore, roleMiddle = "", roleAfter = ""] = t(
 		"rolesNotice",
 		{ role: ROLE_MARK },
-		"The bundled Explore agent uses {role}. Give {role} a model in Model roles, otherwise agents that use roles report “not configured yet”.",
+		"The bundled Explore agent uses {role}. Give {role} a model in Model roles, otherwise agents that use roles fail to start with “not assigned”.",
 	).split(ROLE_MARK);
 	const role = <code className={CODE_CLS}>@fast</code>;
 
@@ -161,11 +161,13 @@ export function SubagentsSettings() {
 			{/*
 			  Soft (runtime) relationship with the Roles plugin — no manifest
 			  `dependsOn`. The bundled Explore agent resolves `@fast` via the
-			  standalone `role:resolve-model` event; an unconfigured role
-			  degrades to a structured "not configured yet" error at spawn time
-			  rather than blocking Subagents from loading. This notice points
-			  users to Model roles so `@fast` resolves.
-			  See change: roles-standalone-defaults-and-local-install-detection.
+			  generic `model:resolve` probe, which the Roles plugin's alias
+			  provider answers (`role:resolve-model` was removed); an unassigned
+			  role degrades to a structured "is not assigned" error at spawn
+			  time rather than blocking Subagents from loading. This notice
+			  points users to Model roles so `@fast` resolves.
+			  See change: roles-standalone-defaults-and-local-install-detection,
+			  extract-roles-from-core (D9).
 			*/}
 			<SettingsNotice
 				tone="warning"

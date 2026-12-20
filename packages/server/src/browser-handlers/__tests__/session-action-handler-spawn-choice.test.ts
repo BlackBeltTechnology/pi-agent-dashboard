@@ -3,10 +3,13 @@
  * test-plan: E1, E6, E22, E23, E24, E25, X5, X6.
  * See change: redesign-directory-home-split.
  */
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createAliasProviderRegistry } from "@blackbelt-technology/dashboard-plugin-runtime/server";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { createMapServerAliasProvider } from "../../../../dashboard-plugin-runtime/src/test-support/alias-fixture.js";
+import { setModelAliases } from "../../model-aliases.js";
 
 const cfg = vi.hoisted(() => ({
   value: { spawnStrategy: "headless" as const, spawnRegisterTimeoutMs: 30000, defaultModel: "", defaultThinkingLevel: "" },
@@ -203,11 +206,25 @@ describe("resume_session", () => {
 
 // See change: add-spawn-model-choice.
 describe("spawn_session role refs + choiceWarning", () => {
+  /**
+   * Since P4 `@` refs expand through the host `model.aliases` facade: the
+   * registered `@` provider double reads the roles of `content` tolerantly
+   * (garbled → none), as the roles plugin's provider reads providers.json.
+   */
+  let aliasMap: Record<string, string> = {};
   function writeProviders(content: string): void {
-    const dir = join(process.env.HOME as string, ".pi", "agent");
-    mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, "providers.json"), content);
+    try {
+      aliasMap = (JSON.parse(content) as { roles?: Record<string, string> }).roles ?? {};
+    } catch {
+      aliasMap = {};
+    }
   }
+  beforeAll(() => {
+    const registry = createAliasProviderRegistry({ log: () => {}, warn: () => {} });
+    registry.register("roles", createMapServerAliasProvider(() => aliasMap));
+    setModelAliases(registry.facade);
+  });
+  afterAll(() => setModelAliases(undefined));
   const spawnResult = (sent: unknown[]) =>
     sent.find((m) => (m as { type: string }).type === "spawn_result") as Record<string, unknown>;
 
@@ -257,5 +274,39 @@ describe("spawn_session role refs + choiceWarning", () => {
     const r = spawnResult(sent);
     expect(r.success).toBe(true);
     expect(String(r.choiceWarning)).toContain("validate");
+  });
+});
+
+// See change: extract-roles-from-core (test-plan #B12, #C31; tasks 4.14, 4.27).
+describe("spawn_session over the generic alias seam", () => {
+  const spawnResult = (sent: unknown[]) =>
+    sent.find((m) => (m as { type: string }).type === "spawn_result") as Record<string, unknown>;
+  afterEach(() => setModelAliases(undefined));
+
+  it("B12: no provider → no --model, generic choiceWarning", async () => {
+    setModelAliases(createAliasProviderRegistry({ log: () => {}, warn: () => {} }).facade);
+    const { ctx, sent } = makeCtx({});
+    await handleSpawnSession({ type: "spawn_session", cwd: "/p", model: "@planning" }, ctx);
+    expect(spawn).toHaveBeenCalledTimes(1);
+    expect(lastOptions()).not.toHaveProperty("model");
+    expect(spawnResult(sent).choiceWarning).toBe('No alias provider answered "@planning".');
+  });
+
+  it("C31: a hostile provider literal never reaches argv", async () => {
+    const registry = createAliasProviderRegistry({ log: () => {}, warn: () => {} });
+    registry.register(
+      "roles",
+      createMapServerAliasProvider(() => ({ evil1: "x; rm -rf /", evil2: "sonnet", evil3: "--help/x" })),
+    );
+    setModelAliases(registry.facade);
+    for (const ref of ["@evil1", "@evil2", "@evil3"]) {
+      spawn.mockClear();
+      const { ctx, sent } = makeCtx({});
+      await handleSpawnSession({ type: "spawn_session", cwd: "/p", model: ref }, ctx);
+      expect(spawn).toHaveBeenCalledTimes(1);
+      expect(lastOptions()).not.toHaveProperty("model");
+      expect(spawnResult(sent).choiceWarning).toBeTruthy();
+      expect(JSON.stringify(lastOptions())).not.toContain(";");
+    }
   });
 });

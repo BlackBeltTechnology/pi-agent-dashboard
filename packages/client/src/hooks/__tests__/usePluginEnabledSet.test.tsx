@@ -2,7 +2,19 @@
  * `usePluginEnabledSet` clears the folder-project cache only when the enabled
  * set CHANGES (test-plan F9). See change: add-project-scoped-apps.
  */
-import { createSlotRegistry } from "@blackbelt-technology/dashboard-plugin-runtime/host";
+import { registerAliasProvider, registerHomeVerbHandler } from "@blackbelt-technology/dashboard-plugin-runtime";
+import {
+  aliasTabVisible,
+  createSlotRegistry,
+  getHomeVerbHandler,
+  hasAliasProvider,
+  listAliases,
+  resolveAlias,
+} from "@blackbelt-technology/dashboard-plugin-runtime/host";
+import {
+  __resetAliasRegistryForTests,
+  __resetHomeVerbHandlersForTests,
+} from "@blackbelt-technology/dashboard-plugin-runtime/test-support";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { __resetPluginAvailabilityForTests, isPluginUnavailable } from "../../lib/plugins/plugin-availability.js";
@@ -192,5 +204,53 @@ describe("usePluginEnabledSet → unsupported platform", () => {
     const enabled = setEnabledSet.mock.calls.at(-1)?.[0] as ReadonlySet<string>;
     expect(enabled.has("mac-only")).toBe(false);
     expect(enabled.has("fine")).toBe(true);
+  });
+});
+
+// See change: extract-roles-from-core (task 4.5 gap): a disabled plugin's
+// browser alias provider and home-verb handler (registered at bundle
+// evaluation) stay out of every core reader; the first applied set marks
+// client plugins loaded, so no enabled provider ⇒ the alias tab is hidden.
+describe("usePluginEnabledSet → alias registry + home verbs", () => {
+  const provider = { prefix: "@", list: () => [{ name: "fast", literal: "a/b" }], resolve: () => ({ state: "resolved" as const, literal: "a/b" }), subscribe: () => () => {} };
+  const handler = { verb: "applyRolePreset", tiers: ["first-party" as const], validate: () => ({ ok: true as const, value: null }), handle: () => {} };
+  beforeEach(() => {
+    __resetAliasRegistryForTests();
+    __resetHomeVerbHandlersForTests();
+    registerAliasProvider("roles", provider);
+    registerHomeVerbHandler("roles", handler);
+  });
+  afterEach(() => {
+    __resetAliasRegistryForTests();
+    __resetHomeVerbHandlersForTests();
+  });
+  async function mountWith(list: typeof plugins) {
+    plugins = list;
+    renderHook(() => usePluginEnabledSet(createSlotRegistry()));
+    await waitFor(() => expect(fetchMock()).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      await fetchMock().mock.results[0]?.value;
+    });
+  }
+
+  it("before the first enabled set: provider live, tab visible (resolving window)", () => {
+    expect(hasAliasProvider("@")).toBe(true);
+    expect(aliasTabVisible("@")).toBe(true);
+  });
+
+  it("roles disabled → no provider, no resolution, tab hidden, verb unhandled", async () => {
+    await mountWith([{ id: "roles", enabled: false }]);
+    await waitFor(() => expect(hasAliasProvider("@")).toBe(false));
+    expect(resolveAlias("@fast")).toEqual({ state: "no-provider" });
+    expect(listAliases()).toEqual([]);
+    expect(aliasTabVisible("@")).toBe(false);
+    expect(getHomeVerbHandler("applyRolePreset")).toBeUndefined();
+  });
+
+  it("roles enabled → provider and handler live; tab visible", async () => {
+    await mountWith([{ id: "roles" }]);
+    await waitFor(() => expect(resolveAlias("@fast")).toMatchObject({ state: "resolved", model: "a/b" }));
+    expect(aliasTabVisible("@")).toBe(true);
+    expect(getHomeVerbHandler("applyRolePreset")).toBe(handler);
   });
 });

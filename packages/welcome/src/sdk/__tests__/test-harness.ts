@@ -1,12 +1,13 @@
 /** Shared test helper: an active client over a controllable in-memory transport. */
-import type { HomeFrameMessage, HomeParentMessage } from "@blackbelt-technology/pi-dashboard-shared/home-bridge.js";
+import type { HomeParentMessage } from "@blackbelt-technology/pi-dashboard-shared/home-bridge.js";
 import { act } from "@testing-library/react";
 import { createHomeClient, type HomeClient, setHomeClient } from "../client";
+import type { WelcomeFrameMessage } from "../protocol";
 import type { HomeTransport } from "../transport";
 
 export interface Harness {
   client: HomeClient;
-  sent: HomeFrameMessage[];
+  sent: WelcomeFrameMessage[];
   /** Deliver a parent message to the frame (inside `act`). */
   emit(msg: HomeParentMessage): void;
   /** Answer the most recent `asset` request. */
@@ -14,7 +15,7 @@ export interface Harness {
 }
 
 export function installHarness(initialLang = "en"): Harness {
-  const sent: HomeFrameMessage[] = [];
+  const sent: WelcomeFrameMessage[] = [];
   const listeners = new Set<(m: HomeParentMessage) => void>();
   const transport: HomeTransport = {
     send: (m) => void sent.push(m),

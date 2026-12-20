@@ -6,7 +6,7 @@
  *
  * See change: add-role-aware-model-refs.
  */
-import { parseModelRef } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
+import { parseModelRef } from "@blackbelt-technology/pi-dashboard-shared/model-ref.js";
 import type { DiscoveredAutomation } from "../shared/automation-types.js";
 
 export interface RoleUsageEntry {

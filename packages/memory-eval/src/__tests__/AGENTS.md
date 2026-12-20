@@ -15,6 +15,8 @@ Files in this directory. One row per file. All L1, synthetic data only. See chan
 | `helpers/sessions.ts` | Synthetic pi session JSONL builder (`bash`, `user`, `writeSession`). |
 | `helpers/stub-pi.mjs` | Scripted `pi -p` stand-in driven by `STUB_CONFIG` (exit code, delay, raw stdout, omitted ids, invocation log, pid file). |
 | `hermes-replica.test.ts` | Golden pin of the newest-first replica (E23) + live drift check against installed hermes (E24, skipped when absent). |
+| `judge-role.golden.test.ts` | Task 1.6 goldens: `resolveJudge(ref, file)` + `judgeArgs` per corpus case and default `@review` per config; providers path normalised to `<PROVIDERS>`. Surface `entry-memory-eval`. See change: extract-roles-from-core. |
+| `judge-standalone-roles.test.ts` | B17 (4.19): default `@review` → FP role model in argv; `@missing` exits non-zero naming the ref + FP path, 0 calls; boundary gate fails on a planted memory-eval → roles-plugin import. See change: extract-roles-from-core (P4). |
 | `judge.test.ts` | Cache hit/miss keys, scrub, exact argv, role resolution, consent matrix, dry run, provider failure, malformed answer, timeout kill, retry (E27–E36, X1–X4). |
 | `manifest.test.ts` | Manifest completeness with `absent` sentinels; `status` listing (E45, E48). |
 | `report.test.ts` | Wilson interval, denominators, union intersection, negatives, compare gates, McNemar, no-text-leak markers, sanity band, gold/blackhole, kb separation (E26, E37–E44, E46, E49). |

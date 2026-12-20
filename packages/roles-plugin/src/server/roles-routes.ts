@@ -26,14 +26,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import {
-  DEFAULT_ROLE_NAMES,
-  effectiveRoleNames,
-  parseRoleConfig,
-  type RoleConfig,
-  splitRef,
-  THINKING_LEVELS,
-} from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
+import { splitRef, THINKING_LEVELS } from "@blackbelt-technology/pi-dashboard-shared/model-ref.js";
+import { DEFAULT_ROLE_NAMES, effectiveRoleNames, parseRoleConfig, type RoleConfig } from "../shared/role-schema.js";
 import type { FastifyInstance } from "fastify";
 
 export interface RolesRouteDeps {

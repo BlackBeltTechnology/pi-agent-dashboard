@@ -6,4 +6,8 @@ Builds `inst.btw` (side-thread controller: registry model + `loadStreamSimple`, 
 
 R4: installs `installMockupServedListener(pi.events, …)` beside `installBaseReservationListener`; `canvas_server_declare_result` is consumed in `onMessage` (before `handleInboundMessage`); link reset on socket close, listener disposed on shutdown. See change: enable-remote-preview-origins-by-default.
 
+P4: namer hook `resolveNamingModel: () => resolveNamingModel(pi.events, loadConfig())` (`naming-model.ts`), no longer role-manager. See change: extract-roles-from-core (P4).
+
+P7: `activateRoleManager` (deprecated `role:resolve-model` alias) removed; core activates no role code. See change: extract-roles-from-core (P7, D9).
+
 Heartbeat: builds `inst.heartbeat = createHeartbeat(...)` (heartbeat.ts); reconnect-heal beat = `inst.heartbeat.build()`; subscribes `dashboard:background-work-changed` (immediate beat, disposed on shutdown); `abort()` clears settling; `createTerminalReload` gets `getBusyState` (streaming/compacting/settling/probe). See change: fix-reload-during-run.

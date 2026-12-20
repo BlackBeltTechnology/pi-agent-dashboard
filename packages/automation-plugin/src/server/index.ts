@@ -30,6 +30,7 @@ import os from "node:os";
 import path from "node:path";
 import type { ServerPluginContext } from "@blackbelt-technology/dashboard-plugin-runtime/server";
 import type { AdmitCwdOptions } from "@blackbelt-technology/pi-dashboard-shared/cwd-guard.js";
+import { type AliasExpander, MODEL_ALIASES_SERVICE } from "@blackbelt-technology/pi-dashboard-shared/model-alias.js";
 import { admitRouteCwdParam } from "@blackbelt-technology/pi-dashboard-shared/plugin-route-cwd.js";
 import type { AutomationScope, Visibility } from "../shared/automation-types.js";
 import {
@@ -420,6 +421,8 @@ async function initEngine(ctx: ServerPluginContext): Promise<void> {
     workSources,
     config: pluginConfig,
     homeDir,
+    // Per fire: an alias provider registered after this plugin is still seen.
+    aliases: () => ctx.consume<AliasExpander>(MODEL_ALIASES_SERVICE),
     log: (m) => logger.info(m),
     warn: (m) => logger.warn(m),
   });

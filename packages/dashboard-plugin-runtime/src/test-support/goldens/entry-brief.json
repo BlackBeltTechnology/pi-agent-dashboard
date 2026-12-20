@@ -1,0 +1,50 @@
+{
+  "entry-brief/absent": {
+    "ok": false,
+    "reason": "role 'fast' not configured yet"
+  },
+  "entry-brief/empty-roles": {
+    "ok": false,
+    "reason": "role 'fast' not configured yet"
+  },
+  "entry-brief/fast-only": {
+    "ok": true,
+    "model": {
+      "provider": "anthropic",
+      "id": "claude-haiku-4-5",
+      "reasoning": true
+    }
+  },
+  "entry-brief/malformed": {
+    "ok": false,
+    "reason": "providers.json malformed"
+  },
+  "entry-brief/naming-bare": {
+    "ok": true,
+    "model": {
+      "provider": "anthropic",
+      "id": "claude-haiku-4-5",
+      "reasoning": true
+    }
+  },
+  "entry-brief/naming-ghost": {
+    "ok": true,
+    "model": {
+      "provider": "anthropic",
+      "id": "claude-haiku-4-5",
+      "reasoning": true
+    }
+  },
+  "entry-brief/naming-only": {
+    "ok": false,
+    "reason": "role 'fast' not configured yet"
+  },
+  "entry-brief/standard": {
+    "ok": true,
+    "model": {
+      "provider": "anthropic",
+      "id": "claude-haiku-4-5",
+      "reasoning": true
+    }
+  }
+}

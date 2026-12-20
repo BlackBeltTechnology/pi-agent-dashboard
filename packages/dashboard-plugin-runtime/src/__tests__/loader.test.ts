@@ -351,6 +351,40 @@ describe("dependsOn matrix — mcp-client → apple-tools (task 4.3)", () => {
   });
 });
 
+/**
+ * A29 (task 7.6): Subagents never depends on Roles. With the roles plugin
+ * disabled — or enabled with no assignments (the loader reads no role config,
+ * so both are the same load) — Subagents loads, lists no `roles` missing dep,
+ * and registers all its claims. See change: extract-roles-from-core (P7).
+ */
+describe("A29: Subagents loads without the roles plugin", () => {
+  const repoRoot = path.resolve(__dirname, "../../../..");
+  function realManifest(pkg: string): Record<string, unknown> {
+    const raw = JSON.parse(fs.readFileSync(path.join(repoRoot, "packages", pkg, "package.json"), "utf8")) as {
+      "pi-dashboard-plugin": Record<string, unknown>;
+    };
+    const { server: _s, client: _c, ...manifest } = raw["pi-dashboard-plugin"];
+    return manifest;
+  }
+
+  it.each([
+    ["roles disabled", (id: string) => id !== "roles"],
+    ["roles enabled, no assignments", () => true],
+  ])("%s → subagents loaded:true, no missingDeps roles, claims registered", async (_name, isEnabled) => {
+    const subagents = realManifest("subagents-plugin");
+    writePlugin("subagents", subagents);
+    writePlugin("roles", realManifest("roles-plugin"));
+
+    await loadServerEntries({ createContext: () => makeFakeContext(), isEnabled, repoRoot: tmpDir });
+
+    const status = getPluginStatusStore().getStatus("subagents");
+    expect(status?.loaded).toBe(true);
+    expect(status?.missingDeps ?? []).not.toContain("roles");
+    expect(status?.claims).toBe((subagents.claims as unknown[]).length);
+    expect(status?.claims).toBeGreaterThan(0);
+  });
+});
+
 // See change: promote-model-roles-settings (test-plan #E9, #X4).
 describe("settings-section nav hint — loader", () => {
   const plugin = (label: string) => ({

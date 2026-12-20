@@ -3,12 +3,12 @@
  * `window.parent.postMessage`; tests and `?mock=1` use in-memory transports.
  * See change: add-welcome-tutorial (task 3.2).
  */
-import type { HomeFrameMessage, HomeParentMessage } from "@blackbelt-technology/pi-dashboard-shared/home-bridge.js";
-import { frameEnvelope, parseHomeParentMessage } from "./protocol";
+import type { HomeParentMessage } from "@blackbelt-technology/pi-dashboard-shared/home-bridge.js";
+import { frameEnvelope, parseHomeParentMessage, type WelcomeFrameMessage } from "./protocol";
 
 export interface HomeTransport {
   /** Frame → parent. */
-  send(msg: HomeFrameMessage): void;
+  send(msg: WelcomeFrameMessage): void;
   /** Parent → frame. Returns an unsubscribe function. */
   subscribe(listener: (msg: HomeParentMessage) => void): () => void;
 }

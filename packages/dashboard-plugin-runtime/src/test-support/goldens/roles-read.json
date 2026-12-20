@@ -1,0 +1,859 @@
+{
+  "roles-read/absent|GET /api/roles": {
+    "status": 200,
+    "body": {
+      "object": "list",
+      "data": [
+        {
+          "preset": null,
+          "active": true,
+          "roles": [
+            {
+              "role": "planning",
+              "ref": null,
+              "assigned": false,
+              "builtin": true
+            },
+            {
+              "role": "coding",
+              "ref": null,
+              "assigned": false,
+              "builtin": true
+            },
+            {
+              "role": "compact",
+              "ref": null,
+              "assigned": false,
+              "builtin": true
+            },
+            {
+              "role": "fast",
+              "ref": null,
+              "assigned": false,
+              "builtin": true
+            },
+            {
+              "role": "vision",
+              "ref": null,
+              "assigned": false,
+              "builtin": true
+            },
+            {
+              "role": "research",
+              "ref": null,
+              "assigned": false,
+              "builtin": true
+            },
+            {
+              "role": "naming",
+              "ref": null,
+              "assigned": false,
+              "builtin": true
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "roles-read/empty-roles|GET /api/roles": {
+    "status": 200,
+    "body": {
+      "object": "list",
+      "data": [
+        {
+          "preset": null,
+          "active": true,
+          "roles": [
+            {
+              "role": "planning",
+              "ref": null,
+              "assigned": false,
+              "builtin": true
+            },
+            {
+              "role": "coding",
+              "ref": null,
+              "assigned": false,
+              "builtin": true
+            },
+            {
+              "role": "compact",
+              "ref": null,
+              "assigned": false,
+              "builtin": true
+            },
+            {
+              "role": "fast",
+              "ref": null,
+              "assigned": false,
+              "builtin": true
+            },
+            {
+              "role": "vision",
+              "ref": null,
+              "assigned": false,
+              "builtin": true
+            },
+            {
+              "role": "research",
+              "ref": null,
+              "assigned": false,
+              "builtin": true
+            },
+            {
+              "role": "naming",
+              "ref": null,
+              "assigned": false,
+              "builtin": true
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "roles-read/fast-only|GET /api/roles": {
+    "status": 200,
+    "body": {
+      "object": "list",
+      "data": [
+        {
+          "preset": null,
+          "active": true,
+          "roles": [
+            {
+              "role": "planning",
+              "ref": null,
+              "assigned": false,
+              "builtin": true
+            },
+            {
+              "role": "coding",
+              "ref": null,
+              "assigned": false,
+              "builtin": true
+            },
+            {
+              "role": "compact",
+              "ref": null,
+              "assigned": false,
+              "builtin": true
+            },
+            {
+              "role": "fast",
+              "ref": "anthropic/claude-haiku-4-5:low",
+              "assigned": true,
+              "builtin": true,
+              "model": "anthropic/claude-haiku-4-5",
+              "provider": "anthropic",
+              "thinkingLevel": "low"
+            },
+            {
+              "role": "vision",
+              "ref": null,
+              "assigned": false,
+              "builtin": true
+            },
+            {
+              "role": "research",
+              "ref": null,
+              "assigned": false,
+              "builtin": true
+            },
+            {
+              "role": "naming",
+              "ref": null,
+              "assigned": false,
+              "builtin": true
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "roles-read/malformed|GET /api/roles": {
+    "status": 200,
+    "body": {
+      "object": "list",
+      "data": [
+        {
+          "preset": null,
+          "active": true,
+          "roles": [
+            {
+              "role": "planning",
+              "ref": null,
+              "assigned": false,
+              "builtin": true
+            },
+            {
+              "role": "coding",
+              "ref": null,
+              "assigned": false,
+              "builtin": true
+            },
+            {
+              "role": "compact",
+              "ref": null,
+              "assigned": false,
+              "builtin": true
+            },
+            {
+              "role": "fast",
+              "ref": null,
+              "assigned": false,
+              "builtin": true
+            },
+            {
+              "role": "vision",
+              "ref": null,
+              "assigned": false,
+              "builtin": true
+            },
+            {
+              "role": "research",
+              "ref": null,
+              "assigned": false,
+              "builtin": true
+            },
+            {
+              "role": "naming",
+              "ref": null,
+              "assigned": false,
+              "builtin": true
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "roles-read/naming-bare|GET /api/roles": {
+    "status": 200,
+    "body": {
+      "object": "list",
+      "data": [
+        {
+          "preset": null,
+          "active": true,
+          "roles": [
+            {
+              "role": "planning",
+              "ref": null,
+              "assigned": false,
+              "builtin": true
+            },
+            {
+              "role": "coding",
+              "ref": null,
+              "assigned": false,
+              "builtin": true
+            },
+            {
+              "role": "compact",
+              "ref": null,
+              "assigned": false,
+              "builtin": true
+            },
+            {
+              "role": "fast",
+              "ref": "anthropic/claude-haiku-4-5",
+              "assigned": true,
+              "builtin": true,
+              "model": "anthropic/claude-haiku-4-5",
+              "provider": "anthropic"
+            },
+            {
+              "role": "vision",
+              "ref": null,
+              "assigned": false,
+              "builtin": true
+            },
+            {
+              "role": "research",
+              "ref": null,
+              "assigned": false,
+              "builtin": true
+            },
+            {
+              "role": "naming",
+              "ref": "claude-haiku-4-5",
+              "assigned": true,
+              "builtin": true,
+              "model": "claude-haiku-4-5"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "roles-read/naming-ghost|GET /api/roles": {
+    "status": 200,
+    "body": {
+      "object": "list",
+      "data": [
+        {
+          "preset": null,
+          "active": true,
+          "roles": [
+            {
+              "role": "planning",
+              "ref": null,
+              "assigned": false,
+              "builtin": true
+            },
+            {
+              "role": "coding",
+              "ref": null,
+              "assigned": false,
+              "builtin": true
+            },
+            {
+              "role": "compact",
+              "ref": null,
+              "assigned": false,
+              "builtin": true
+            },
+            {
+              "role": "fast",
+              "ref": "anthropic/claude-haiku-4-5",
+              "assigned": true,
+              "builtin": true,
+              "model": "anthropic/claude-haiku-4-5",
+              "provider": "anthropic"
+            },
+            {
+              "role": "vision",
+              "ref": null,
+              "assigned": false,
+              "builtin": true
+            },
+            {
+              "role": "research",
+              "ref": null,
+              "assigned": false,
+              "builtin": true
+            },
+            {
+              "role": "naming",
+              "ref": "nope/missing-model",
+              "assigned": true,
+              "builtin": true,
+              "model": "nope/missing-model",
+              "provider": "nope"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "roles-read/naming-only|GET /api/roles": {
+    "status": 200,
+    "body": {
+      "object": "list",
+      "data": [
+        {
+          "preset": null,
+          "active": true,
+          "roles": [
+            {
+              "role": "planning",
+              "ref": null,
+              "assigned": false,
+              "builtin": true
+            },
+            {
+              "role": "coding",
+              "ref": null,
+              "assigned": false,
+              "builtin": true
+            },
+            {
+              "role": "compact",
+              "ref": null,
+              "assigned": false,
+              "builtin": true
+            },
+            {
+              "role": "fast",
+              "ref": null,
+              "assigned": false,
+              "builtin": true
+            },
+            {
+              "role": "vision",
+              "ref": null,
+              "assigned": false,
+              "builtin": true
+            },
+            {
+              "role": "research",
+              "ref": null,
+              "assigned": false,
+              "builtin": true
+            },
+            {
+              "role": "naming",
+              "ref": "openai/gpt-5-mini",
+              "assigned": true,
+              "builtin": true,
+              "model": "openai/gpt-5-mini",
+              "provider": "openai"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "roles-read/standard|GET /api/roles": {
+    "status": 200,
+    "body": {
+      "object": "list",
+      "data": [
+        {
+          "preset": null,
+          "active": true,
+          "roles": [
+            {
+              "role": "planning",
+              "ref": "anthropic/claude-opus-4-5",
+              "assigned": true,
+              "builtin": true,
+              "model": "anthropic/claude-opus-4-5",
+              "provider": "anthropic"
+            },
+            {
+              "role": "coding",
+              "ref": "openai/gpt-5:high",
+              "assigned": true,
+              "builtin": true,
+              "model": "openai/gpt-5",
+              "provider": "openai",
+              "thinkingLevel": "high"
+            },
+            {
+              "role": "compact",
+              "ref": null,
+              "assigned": false,
+              "builtin": true
+            },
+            {
+              "role": "fast",
+              "ref": "anthropic/claude-haiku-4-5:low",
+              "assigned": true,
+              "builtin": true,
+              "model": "anthropic/claude-haiku-4-5",
+              "provider": "anthropic",
+              "thinkingLevel": "low"
+            },
+            {
+              "role": "vision",
+              "ref": null,
+              "assigned": false,
+              "builtin": true
+            },
+            {
+              "role": "naming",
+              "ref": "openai/gpt-5-mini",
+              "assigned": true,
+              "builtin": true,
+              "model": "openai/gpt-5-mini",
+              "provider": "openai"
+            },
+            {
+              "role": "reviewer",
+              "ref": "openai/gpt-5-mini:medium",
+              "assigned": true,
+              "builtin": false,
+              "model": "openai/gpt-5-mini",
+              "provider": "openai",
+              "thinkingLevel": "medium"
+            },
+            {
+              "role": "scribe",
+              "ref": null,
+              "assigned": false,
+              "builtin": false
+            },
+            {
+              "role": "vendorfree",
+              "ref": "openrouter/vendor:free",
+              "assigned": true,
+              "builtin": false,
+              "model": "openrouter/vendor:free",
+              "provider": "openrouter"
+            },
+            {
+              "role": "upper",
+              "ref": "anthropic/claude-haiku-4-5:HIGH",
+              "assigned": true,
+              "builtin": false,
+              "model": "anthropic/claude-haiku-4-5:HIGH",
+              "provider": "anthropic"
+            },
+            {
+              "role": "bare",
+              "ref": "claude-haiku-4-5",
+              "assigned": true,
+              "builtin": false,
+              "model": "claude-haiku-4-5"
+            },
+            {
+              "role": "ghost",
+              "ref": "nope/missing-model",
+              "assigned": true,
+              "builtin": false,
+              "model": "nope/missing-model",
+              "provider": "nope"
+            },
+            {
+              "role": "presetonly",
+              "ref": null,
+              "assigned": false,
+              "builtin": false
+            }
+          ]
+        },
+        {
+          "preset": "cheap",
+          "active": false,
+          "roles": [
+            {
+              "role": "planning",
+              "ref": null,
+              "assigned": false,
+              "builtin": true
+            },
+            {
+              "role": "coding",
+              "ref": null,
+              "assigned": false,
+              "builtin": true
+            },
+            {
+              "role": "compact",
+              "ref": null,
+              "assigned": false,
+              "builtin": true
+            },
+            {
+              "role": "fast",
+              "ref": "openai/gpt-5-mini",
+              "assigned": true,
+              "builtin": true,
+              "model": "openai/gpt-5-mini",
+              "provider": "openai"
+            },
+            {
+              "role": "vision",
+              "ref": null,
+              "assigned": false,
+              "builtin": true
+            },
+            {
+              "role": "naming",
+              "ref": null,
+              "assigned": false,
+              "builtin": true
+            },
+            {
+              "role": "reviewer",
+              "ref": null,
+              "assigned": false,
+              "builtin": false
+            },
+            {
+              "role": "scribe",
+              "ref": null,
+              "assigned": false,
+              "builtin": false
+            },
+            {
+              "role": "vendorfree",
+              "ref": null,
+              "assigned": false,
+              "builtin": false
+            },
+            {
+              "role": "upper",
+              "ref": null,
+              "assigned": false,
+              "builtin": false
+            },
+            {
+              "role": "bare",
+              "ref": null,
+              "assigned": false,
+              "builtin": false
+            },
+            {
+              "role": "ghost",
+              "ref": null,
+              "assigned": false,
+              "builtin": false
+            },
+            {
+              "role": "presetonly",
+              "ref": "anthropic/claude-haiku-4-5",
+              "assigned": true,
+              "builtin": false,
+              "model": "anthropic/claude-haiku-4-5",
+              "provider": "anthropic"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "roles-read/used-by|": {
+    "status": 200,
+    "body": {
+      "usedBy": {
+        "fast": [
+          {
+            "kind": "usage",
+            "owner": "automation",
+            "label": "nightly"
+          }
+        ],
+        "reviewer": [
+          {
+            "kind": "usage",
+            "owner": "automation",
+            "label": "review"
+          }
+        ]
+      }
+    }
+  },
+  "roles-read/used-by|@bare": {
+    "status": 200,
+    "body": {
+      "usedBy": {
+        "bare": [
+          {
+            "kind": "usage",
+            "owner": "dashboard.defaultModel",
+            "label": "Default model (new sessions)"
+          }
+        ],
+        "fast": [
+          {
+            "kind": "usage",
+            "owner": "automation",
+            "label": "nightly"
+          }
+        ],
+        "reviewer": [
+          {
+            "kind": "usage",
+            "owner": "automation",
+            "label": "review"
+          }
+        ]
+      }
+    }
+  },
+  "roles-read/used-by|@fast": {
+    "status": 200,
+    "body": {
+      "usedBy": {
+        "fast": [
+          {
+            "kind": "usage",
+            "owner": "dashboard.defaultModel",
+            "label": "Default model (new sessions)"
+          },
+          {
+            "kind": "usage",
+            "owner": "automation",
+            "label": "nightly"
+          }
+        ],
+        "reviewer": [
+          {
+            "kind": "usage",
+            "owner": "automation",
+            "label": "review"
+          }
+        ]
+      }
+    }
+  },
+  "roles-read/used-by|@fast:high": {
+    "status": 200,
+    "body": {
+      "usedBy": {
+        "fast": [
+          {
+            "kind": "usage",
+            "owner": "dashboard.defaultModel",
+            "label": "Default model (new sessions)"
+          },
+          {
+            "kind": "usage",
+            "owner": "automation",
+            "label": "nightly"
+          }
+        ],
+        "reviewer": [
+          {
+            "kind": "usage",
+            "owner": "automation",
+            "label": "review"
+          }
+        ]
+      }
+    }
+  },
+  "roles-read/used-by|@planning": {
+    "status": 200,
+    "body": {
+      "usedBy": {
+        "planning": [
+          {
+            "kind": "usage",
+            "owner": "dashboard.defaultModel",
+            "label": "Default model (new sessions)"
+          }
+        ],
+        "fast": [
+          {
+            "kind": "usage",
+            "owner": "automation",
+            "label": "nightly"
+          }
+        ],
+        "reviewer": [
+          {
+            "kind": "usage",
+            "owner": "automation",
+            "label": "review"
+          }
+        ]
+      }
+    }
+  },
+  "roles-read/used-by|@reviewer": {
+    "status": 200,
+    "body": {
+      "usedBy": {
+        "reviewer": [
+          {
+            "kind": "usage",
+            "owner": "dashboard.defaultModel",
+            "label": "Default model (new sessions)"
+          },
+          {
+            "kind": "usage",
+            "owner": "automation",
+            "label": "review"
+          }
+        ],
+        "fast": [
+          {
+            "kind": "usage",
+            "owner": "automation",
+            "label": "nightly"
+          }
+        ]
+      }
+    }
+  },
+  "roles-read/used-by|@unknownrole": {
+    "status": 200,
+    "body": {
+      "usedBy": {
+        "unknownrole": [
+          {
+            "kind": "usage",
+            "owner": "dashboard.defaultModel",
+            "label": "Default model (new sessions)"
+          }
+        ],
+        "fast": [
+          {
+            "kind": "usage",
+            "owner": "automation",
+            "label": "nightly"
+          }
+        ],
+        "reviewer": [
+          {
+            "kind": "usage",
+            "owner": "automation",
+            "label": "review"
+          }
+        ]
+      }
+    }
+  },
+  "roles-read/used-by|@vision": {
+    "status": 200,
+    "body": {
+      "usedBy": {
+        "vision": [
+          {
+            "kind": "usage",
+            "owner": "dashboard.defaultModel",
+            "label": "Default model (new sessions)"
+          }
+        ],
+        "fast": [
+          {
+            "kind": "usage",
+            "owner": "automation",
+            "label": "nightly"
+          }
+        ],
+        "reviewer": [
+          {
+            "kind": "usage",
+            "owner": "automation",
+            "label": "review"
+          }
+        ]
+      }
+    }
+  },
+  "roles-read/used-by|anthropic/claude-opus-4-5": {
+    "status": 200,
+    "body": {
+      "usedBy": {
+        "fast": [
+          {
+            "kind": "usage",
+            "owner": "automation",
+            "label": "nightly"
+          }
+        ],
+        "reviewer": [
+          {
+            "kind": "usage",
+            "owner": "automation",
+            "label": "review"
+          }
+        ]
+      }
+    }
+  },
+  "roles-read/used-by|claude-haiku-4-5": {
+    "status": 200,
+    "body": {
+      "usedBy": {
+        "fast": [
+          {
+            "kind": "usage",
+            "owner": "automation",
+            "label": "nightly"
+          }
+        ],
+        "reviewer": [
+          {
+            "kind": "usage",
+            "owner": "automation",
+            "label": "review"
+          }
+        ]
+      }
+    }
+  }
+}

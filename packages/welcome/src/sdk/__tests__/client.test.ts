@@ -1,11 +1,12 @@
-import type { HomeFrameMessage, HomeParentMessage } from "@blackbelt-technology/pi-dashboard-shared/home-bridge.js";
+import type { HomeParentMessage } from "@blackbelt-technology/pi-dashboard-shared/home-bridge.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createHomeClient, getHomeClient, setHomeClient } from "../client";
 import { mockStatus } from "../mock-bridge";
+import type { WelcomeFrameMessage } from "../protocol";
 import type { HomeTransport } from "../transport";
 
 function fakeTransport() {
-  const sent: HomeFrameMessage[] = [];
+  const sent: WelcomeFrameMessage[] = [];
   const listeners = new Set<(m: HomeParentMessage) => void>();
   const transport: HomeTransport = {
     send: (m) => void sent.push(m),

@@ -46,7 +46,7 @@ The section SHALL list every role from the plugin config and let the user assign
 - **AND** the row SHALL show no separate `:low` level chip and no "Own model" pill
 
 ### Requirement: Deferred persistence via host Save/Reload
-The section SHALL stage role picks locally and flush or discard them only through the host Settings panel's unified Save and Reload actions, never on individual selection.
+The section SHALL stage role picks locally and flush or discard them only through the host Settings panel's unified Save and Reload actions, never on individual selection. Commit SHALL submit ONE batch write per tab with staged edits to the roles plugin's batch write route and SHALL NOT require a live pi session. Each batch SHALL be applied atomically: when a batch call fails, nothing from that batch SHALL be written, the commit SHALL fail loudly, and every staged edit not yet acknowledged SHALL stay dirty.
 
 #### Scenario: Registering with the host draft source
 - **WHEN** the section mounts
@@ -55,8 +55,9 @@ The section SHALL stage role picks locally and flush or discard them only throug
 
 #### Scenario: Committing pending role picks
 - **WHEN** the host Save is invoked and pending role changes exist
-- **THEN** the section dispatches one `role_set` message per dirty role, each carrying the target role, provider, and model id, plus `preset` = its tab for edits from a preset tab (none from the "Live roles" tab)
-- **AND** the local pending state is cleared
+- **THEN** the section submits ONE batch write per tab with pending changes to the roles plugin's batch write route, carrying every dirty role of that tab (role, provider and model id) in its `set` map, plus `preset` = its tab for edits from a preset tab (none from the "Live roles" tab)
+- **AND** it SHALL NOT make one call per dirty role
+- **AND** a tab's local pending state is cleared once its batch succeeds
 
 #### Scenario: Round-trip-clean pick
 - **WHEN** a pending pick on a tab equals that tab's stored value for that role (the stored preset map for a non-active preset tab; the live `roles` map only for the in-use or "Live roles" tab)
@@ -72,11 +73,18 @@ The section SHALL stage role picks locally and flush or discard them only throug
 - **THEN** all pending role picks are discarded and pills revert to the persisted server state
 
 #### Scenario: No live session to persist
-- **WHEN** commit runs and no non-ended pi session exists to route messages through
-- **THEN** commit throws a "no live pi session" error and no `role_set` is dispatched
+- **WHEN** commit runs and no non-ended pi session exists
+- **THEN** commit SHALL still submit each tab's batch to the roles plugin's batch write route and succeed
+- **AND** no "no live pi session" error SHALL be raised
+
+#### Scenario: Failed route call keeps staged edits
+- **WHEN** commit runs and a batch write call returns a non-2xx status or the roles plugin server is unreachable
+- **THEN** commit SHALL throw an error naming the failure (the route and status or the network error)
+- **AND** no change from the failed batch SHALL be written to `providers.json`
+- **AND** every staged pending pick not yet acknowledged SHALL be kept, still marked dirty, so no edit is silently lost
 
 ### Requirement: Custom role management
-The section SHALL let the user add named custom roles (validated) and remove them, with removal applied immediately and confirmed. Preset tabs SHALL NOT change either path: on any tab, including a non-active preset tab, removing a custom role SHALL dispatch today's `role_remove`, which purges the role from the schema and every preset as now (see `dashboard-roles-ownership`); adding a custom role SHALL follow today's path, its model pick being a staged edit of the viewed tab committed by the host Save like any other edit on that tab.
+The section SHALL let the user add named custom roles (validated) and remove them, with removal applied immediately and confirmed. Preset tabs SHALL NOT change either path: on any tab, including a non-active preset tab, removing a custom role SHALL submit the removal to the roles plugin's role-removal route, which purges the role from the schema and every preset as now (see `dashboard-roles-ownership`); adding a custom role SHALL follow today's path, its model pick being a staged edit of the viewed tab committed by the host Save like any other edit on that tab. Removal SHALL NOT require a live pi session; a failed route call SHALL surface an error and keep the role.
 
 #### Scenario: Adding a custom role
 - **WHEN** the user activates "+ Add custom role", types a name, and confirms
@@ -86,37 +94,53 @@ The section SHALL let the user add named custom roles (validated) and remove the
 
 #### Scenario: Removing a custom role
 - **WHEN** the user clicks the × on a custom role row and confirms the prompt
-- **THEN** a `role_remove` message is dispatched for that role and any staged pending pick for it is dropped
+- **THEN** the removal of that role is submitted to the roles plugin's role-removal route and any staged pending pick for it is dropped
 - **AND** built-in role rows expose no remove control
 
 #### Scenario: Removing a custom role on a non-active preset tab
 - **GIVEN** `activePreset` is `Anthropic`, the "Proxy" tab is selected and presets `Anthropic` and `Proxy` both bind custom role `decision`
 - **WHEN** the user removes `@decision` and confirms
-- **THEN** the same `role_remove` message as today SHALL be dispatched, with no `preset` field
+- **THEN** the same role-removal route call as on any other tab SHALL be made, with no `preset` field
 - **AND** `decision` SHALL be purged from the schema and from every preset, as today
 
+#### Scenario: Failed role removal is surfaced
+- **WHEN** the user confirms removing a custom role and the role-removal route call returns a non-2xx status or the roles plugin server is unreachable
+- **THEN** an error naming the failure SHALL be shown
+- **AND** the role row SHALL remain, so the failure is not silent
+
 ### Requirement: Preset create, load, and delete
-The section SHALL let the user create a preset with the `+` button (a copy of the viewed preset), view and edit any preset by selecting its tab, activate a preset only through "Use this preset" (the existing `role_preset_load`), and delete a preset. The former preset footer pills and "+ Save current as preset" SHALL NOT render; no element SHALL carry `data-testid="roles-preset-load-<name>"` or `data-testid="roles-preset-save-new"`. Tests using those ids SHALL move to `roles-preset-tab-<name>` and `roles-preset-new`.
+The section SHALL let the user create a preset with the `+` button (a copy of the viewed preset), view and edit any preset by selecting its tab, activate a preset only through "Use this preset" (a call to the roles plugin's preset-load route), and delete a preset. Preset actions SHALL NOT require a live pi session; a failed route call SHALL surface an error naming the failure and change nothing locally. The former preset footer pills and "+ Save current as preset" SHALL NOT render; no element SHALL carry `data-testid="roles-preset-load-<name>"` or `data-testid="roles-preset-save-new"`. Tests using those ids SHALL move to `roles-preset-tab-<name>` and `roles-preset-new`.
 
 #### Scenario: Saving current assignments as a preset
 - **WHEN** the user activates `roles-preset-new` while tab "Proxy" is selected and no tab has staged edits, enters a new preset name and confirms
-- **THEN** a `role_preset_save` message is dispatched with the new name and `fromPreset: "Proxy"` (no `fromPreset` from the "Live roles" tab)
+- **THEN** the new preset is submitted to the roles plugin's preset-save route with the new name and `fromPreset: "Proxy"` (no `fromPreset` from the "Live roles" tab)
 - **AND** a tab for the new preset SHALL appear and be selected, while `activePreset` stays unchanged
-- **AND** a name that already names a stored preset SHALL be refused with a visible error and nothing dispatched
-- **AND** while any tab has staged edits, `roles-preset-new` SHALL be disabled with the tooltip "Save or discard first" and nothing SHALL be flushed or dispatched
+- **AND** a name that already names a stored preset SHALL be refused with a visible error and nothing submitted
+- **AND** while any tab has staged edits, `roles-preset-new` SHALL be disabled with the tooltip "Save or discard first" and nothing SHALL be flushed or submitted
 
 #### Scenario: Loading a preset
 - **WHEN** the user activates "Use this preset" on a non-active preset's tab while no tab has staged edits
-- **THEN** a `role_preset_load` message is dispatched with the preset name
+- **THEN** the preset name is submitted to the roles plugin's preset-load route
 - **AND** while any tab has staged edits, "Use this preset" SHALL be disabled with the tooltip "Save or discard first"; no discard prompt SHALL be shown and no staged edit SHALL be dropped
 
 #### Scenario: Deleting a preset
 - **WHEN** the user activates `roles-preset-delete-<name>` on a preset's tab
-- **THEN** a `role_preset_delete` message is dispatched with the preset name
+- **THEN** the preset name is submitted to the roles plugin's preset-delete route
 
 #### Scenario: Active preset indication
 - **WHEN** the config `activePreset` matches a preset name
 - **THEN** that preset's tab (`roles-preset-tab-<name>`) shows the "In use" dot
+
+#### Scenario: Preset actions work without a live session
+- **GIVEN** no non-ended pi session exists
+- **WHEN** the user creates, loads or deletes a preset
+- **THEN** the matching preset route call SHALL be made and the action SHALL succeed
+- **AND** no "no live pi session" error SHALL be raised
+
+#### Scenario: Failed preset route call is surfaced
+- **WHEN** a preset-save, preset-load or preset-delete route call returns a non-2xx status or the roles plugin server is unreachable
+- **THEN** an error naming the failure SHALL be shown
+- **AND** the tabs and `activePreset` shown SHALL stay as they were, so the failure is not silent
 
 ### Requirement: Setup and back-compat states
 The section SHALL surface a setup prompt when no role is assigned and remain functional against older bridges that omit the built-in role set.
@@ -193,16 +217,17 @@ The model that names sessions SHALL be configurable through the `naming` role in
 panel, and the settings surface carrying the "auto-name sessions" toggle SHALL point the
 operator there, so the naming model is discoverable at the point of use.
 
-The `naming` row SHALL be driven by the SAME roles handlers as every other role
-(`roles:get-all` for read, `roles:set` for assignment). It SHALL NOT introduce a separate
-preference, a separate persisted field, or a separate source of truth for the naming model.
+The `naming` row SHALL be driven by the SAME roles read and write paths as every other role
+(the roles plugin's roles list for read, its batch write route for assignment). It SHALL
+NOT introduce a separate preference, a separate persisted field, or a separate source of
+truth for the naming model.
 
 When `naming` is unassigned, the surface SHALL indicate that the `fast` role is used as the
 fallback, so an operator does not read "unassigned" as "auto-naming is off".
 
-Role reads and writes travel over a connected pi session's bridge. When no session is
-connected, the row SHALL degrade to a clearly unavailable presentation rather than appear
-editable-but-broken.
+Role reads and writes travel over the roles plugin's server routes, not a pi session's
+bridge, so the row SHALL stay editable when no pi session is connected. When a write fails,
+the row SHALL surface the failure rather than appear editable-but-broken.
 
 A preset load replaces the roles map wholesale and MAY drop a `naming` assignment. The row
 SHALL reflect the post-preset assignment, so a naming model silently reverted to the `fast`
@@ -228,7 +253,7 @@ unassigned state, rather than rendering a slot the Roles panel does not list.
 #### Scenario: Assignment persists via roles
 
 - **WHEN** the user assigns a model in the `naming` row
-- **THEN** the assignment SHALL be written through `roles:set`
+- **THEN** on Save the assignment SHALL be written through the roles plugin's batch write route with `naming` in the batch's `set` map
 - **AND** no new preference field SHALL be written
 
 #### Scenario: The auto-name toggle points to the naming model
@@ -255,8 +280,8 @@ unassigned state, rather than rendering a slot the Roles panel does not list.
 
 - **GIVEN** no pi session is connected
 - **WHEN** the Roles panel renders
-- **THEN** the `naming` row SHALL present as unavailable
-- **AND** SHALL NOT present as an editable control that silently fails on write
+- **THEN** the `naming` row SHALL remain an editable control whose assignment is written through the roles plugin's batch write route
+- **AND** SHALL NOT present as an editable control that silently fails on write: a failed route call SHALL surface an error naming the failure and keep the staged pick
 
 #### Scenario: A preset load is reflected
 
@@ -307,7 +332,7 @@ The ⓘ next to each role name SHALL be the shared settings HelpTip: keyboard-fo
 
 ### Requirement: Presets are tabs on top of the roles card
 
-Each stored preset SHALL render as a tab (`roles-preset-tab-<name>`) in a "Presets" tablist (roving tabindex) on top of the roles card, followed by a `+` button outside it (`roles-preset-new`, "New preset"). The in-use preset (`activePreset`) SHALL show an "In use" dot and be selected on open. With no preset in use, a first "Live roles" tab SHALL show the live `roles` map, selected. Selecting a tab SHALL show that preset for editing without dispatching `role_preset_load`.
+Each stored preset SHALL render as a tab (`roles-preset-tab-<name>`) in a "Presets" tablist (roving tabindex) on top of the roles card, followed by a `+` button outside it (`roles-preset-new`, "New preset"). The in-use preset (`activePreset`) SHALL show an "In use" dot and be selected on open. With no preset in use, a first "Live roles" tab SHALL show the live `roles` map, selected. Selecting a tab SHALL show that preset for editing without calling the roles plugin's preset-load route.
 
 #### Scenario: Tabs mark the preset in use
 
@@ -321,7 +346,7 @@ Each stored preset SHALL render as a tab (`roles-preset-tab-<name>`) in a "Prese
 - **GIVEN** `activePreset` is `Anthropic` and preset `Proxy` assigns `planning` to `proxy/opus-5-5`
 - **WHEN** the user selects the "Proxy" tab
 - **THEN** `roles-row-planning` SHALL show `proxy/opus-5-5` and the card SHALL show "Not in use. Edits stay in Proxy." with "Use this preset"
-- **AND** no `role_preset_load` message SHALL be dispatched and `activePreset` SHALL remain `Anthropic`
+- **AND** no preset-load route call SHALL be made and `activePreset` SHALL remain `Anthropic`
 
 #### Scenario: No preset in use
 
@@ -340,13 +365,13 @@ The card's top line SHALL read "In use. Changes apply to new sessions." on the i
 
 ### Requirement: Edits on a preset tab are written to that preset
 
-Role edits SHALL be staged per tab under the host Save; switching tabs SHALL keep each tab's staged edits, and host Discard SHALL drop all of them. On Save each edit from a preset tab SHALL be sent as `role_set` carrying `preset: "<tab name>"` (the in-use tab included); edits from the "Live roles" tab SHALL carry no `preset`. An edit on a non-active preset SHALL change that preset only; the live `roles` map and `activePreset` SHALL be unchanged (see `dashboard-roles-ownership`).
+Role edits SHALL be staged per tab under the host Save; switching tabs SHALL keep each tab's staged edits, and host Discard SHALL drop all of them. On Save each tab's edits SHALL be submitted as one batch to the roles plugin's batch write route; a preset tab's batch SHALL carry `preset: "<tab name>"` (the in-use tab included); the "Live roles" tab's batch SHALL carry no `preset`. An edit on a non-active preset SHALL change that preset only; the live `roles` map and `activePreset` SHALL be unchanged (see `dashboard-roles-ownership`).
 
 #### Scenario: Saving an edit to a non-active preset
 
 - **GIVEN** `activePreset` is `Anthropic` and the "Proxy" tab is selected
 - **WHEN** the user assigns `@vision` a new model and activates the host Save
-- **THEN** a `role_set` message with `role: "vision"` and `preset: "Proxy"` SHALL be dispatched
+- **THEN** one batch write call with `preset: "Proxy"` and `vision` in its `set` map SHALL be made
 - **AND** the live `roles.vision`, preset `Anthropic` and `activePreset` SHALL be unchanged
 
 #### Scenario: Switching tabs keeps staged edits
@@ -364,7 +389,7 @@ While any tab (the viewed tab or any other, the "Live roles" tab included) has u
 - **GIVEN** the "Proxy" tab is selected and has a staged `@vision` edit
 - **WHEN** the Roles section renders
 - **THEN** `roles-preset-new` and "Use this preset" SHALL be disabled with the tooltip "Save or discard first"
-- **AND** no `role_set`, `role_preset_save` or `role_preset_load` message SHALL be dispatched until the host Save or Reload is activated
+- **AND** no batch write, preset-save or preset-load route call SHALL be made until the host Save or Reload is activated
 
 #### Scenario: Another tab's edits also block
 

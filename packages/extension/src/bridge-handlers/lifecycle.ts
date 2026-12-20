@@ -349,10 +349,11 @@ export function registerSessionStart(inst: BridgeInstance): void {
     // canvas. Runtime registration for the same conflict-avoidance reason.
     registerCanvasTool(pi);
 
-    // Register the agent-facing role/model tools (list_models, list_roles,
-    // update_roles). list_models reads the in-process session registry via a
-    // live getter so its refs match the human Model Selector exactly.
-    // See change: add-agent-role-model-tools.
+    // Register the agent-facing `list_models` tool. It reads the in-process
+    // session registry via a live getter so its refs match the human Model
+    // Selector exactly. `list_roles` / `update_roles` come only from the roles
+    // plugin bridge entry. See change: add-agent-role-model-tools,
+    // extract-roles-from-core (P7).
     registerRoleModelTools(pi, {
       getRegistry: () => inst.cachedModelRegistry,
       // Live scope read at call time from the latest captured ctx (dynamic via

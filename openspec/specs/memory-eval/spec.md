@@ -126,7 +126,7 @@ The package SHALL provide the old-stack adapters `hermes.session_search.recent`,
 - **THEN** its figures appear in a separate non-as-of section, and the union excludes it
 
 ### Requirement: The judge is versioned, cached, consented and fail-safe
-The judge SHALL use the prompt `prompts/judge.v1.md` and SHALL issue two kinds of verdict: validity, once per case, and helpfulness, once per case and retriever output. The model SHALL be resolved from `--judge` with `resolveModelRef` from `packages/shared`: a role (default `@review`) is looked up in `~/.pi/agent/providers.json#roles`, or a `provider/id[:thinking]` ref is used directly. Each call SHALL run with the work dir as cwd and the batch prompt on stdin, as:
+The judge SHALL use the prompt `prompts/judge.v1.md` and SHALL issue two kinds of verdict: validity, once per case, and helpfulness, once per case and retriever output. The model SHALL be resolved from `--judge` by memory-eval's own local resolver (a standalone tool, no dashboard runtime and no import of a roles module from `packages/shared` or the roles plugin), with the same behaviour as before: a role (default `@review`) is looked up in `~/.pi/agent/providers.json#roles`, or a `provider/id[:thinking]` ref is used directly. Each call SHALL run with the work dir as cwd and the batch prompt on stdin, as:
 
 ```
 pi -p --no-session --no-extensions --no-skills --no-context-files --no-tools --model <ref>
@@ -197,6 +197,11 @@ Before the first remote call of a run, the CLI SHALL print the provider, the mod
 #### Scenario: Unknown role
 - **WHEN** `--judge @missing` names no configured role
 - **THEN** the command exits non-zero, naming the role and the providers file, before any call
+
+#### Scenario: Role resolves without the dashboard or roles plugin
+- **GIVEN** `providers.json#roles.review` is `anthropic/claude-x` and no dashboard server or roles plugin is running
+- **WHEN** `judge` runs with the default `--judge @review`
+- **THEN** the judge call uses `--model anthropic/claude-x`, exactly as before this change
 
 ### Requirement: Reports measure helpfulness, false injection and abstention
 A report for a run SHALL give, per retriever and per case type:

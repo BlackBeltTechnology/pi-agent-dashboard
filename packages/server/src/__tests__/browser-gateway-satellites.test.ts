@@ -2203,11 +2203,13 @@ describe("gateway routing: retry_session", () => {
 });
 });
 
-describe("browser-gateway-role-preset", () => {
+describe("browser-gateway-role-verbs-removed", () => {
 /**
- * Gateway hop: `role_set.preset` / `role_preset_save.fromPreset` are forwarded
- * unchanged to the bridge; absent stays absent (old-bridge path).
- * See change: settings-hotfix (D3).
+ * The role WS verbs (`role_set`, `role_preset_*`, `role_remove`,
+ * `request_roles`) are deleted from core (role writes go over the roles
+ * plugin's REST routes). A stale tab sending one is NOT forwarded to any
+ * session bridge (formerly the `role_set` / `role_remove` forwarding tests).
+ * See change: extract-roles-from-core (D6, P7).
  */
 
 
@@ -2236,102 +2238,23 @@ function makeStubPiGateway(): PiGateway {
   } as unknown as PiGateway;
 }
 
-async function send(msg: object) {
-  const piGateway = makeStubPiGateway();
-  const gateway = createBrowserGateway(
-    createMemorySessionManager(),
-    createMemoryEventStore(() => false),
-    piGateway,
-  );
-  const ws = makeFakeWs();
-  gateway.wss.emit("connection", ws, {});
-  ws.emit("message", Buffer.from(JSON.stringify(msg)));
-  await new Promise((r) => setImmediate(r));
-  return (piGateway.sendToSession as ReturnType<typeof vi.fn>).mock.calls[0][1] as Record<string, unknown>;
-}
-
-describe("browser-gateway role preset forwarding", () => {
-  it("forwards role_set preset", async () => {
-    const out = await send({ type: "role_set", sessionId: "s", role: "vision", modelId: "a/b", preset: "Proxy" });
-    expect(out).toEqual({ type: "role_set", sessionId: "s", role: "vision", modelId: "a/b", preset: "Proxy" });
-  });
-  it("omits preset when absent", async () => {
-    const out = await send({ type: "role_set", sessionId: "s", role: "vision", modelId: "a/b" });
-    expect("preset" in out).toBe(false);
-  });
-  it("forwards role_preset_save fromPreset", async () => {
-    const out = await send({ type: "role_preset_save", sessionId: "s", presetName: "N", fromPreset: "Proxy" });
-    expect(out).toEqual({ type: "role_preset_save", sessionId: "s", presetName: "N", fromPreset: "Proxy" });
-  });
-  it("omits fromPreset when absent", async () => {
-    const out = await send({ type: "role_preset_save", sessionId: "s", presetName: "N" });
-    expect("fromPreset" in out).toBe(false);
-  });
-});
-});
-
-describe("browser-gateway-role-remove", () => {
-/**
- * Regression: the browser→server gateway MUST forward `role_remove` to the
- * target session bridge, exactly like its sibling role messages (`role_set`,
- * `role_preset_*`, `request_roles`). Without this case the custom-role remove
- * feature is dead end-to-end — the client dispatch is silently dropped at the
- * server and never reaches the bridge `roles:remove` handler.
- *
- * Caught by cross-model doubt-driven review. See change: add-custom-roles-ui.
- */
-
-
-function makeFakeWs() {
-  const ws = new EventEmitter() as EventEmitter & {
-    send: ReturnType<typeof vi.fn>;
-    close: ReturnType<typeof vi.fn>;
-    readyState: number;
-    OPEN: number;
-  };
-  ws.send = vi.fn();
-  ws.close = vi.fn();
-  ws.readyState = 1;
-  ws.OPEN = 1;
-  return ws;
-}
-
-function makeStubPiGateway(): PiGateway {
-  return {
-    start: vi.fn(),
-    stop: vi.fn(),
-    sendToSession: vi.fn(),
-    getConnectedSessionIds: vi.fn(() => []),
-    hasSession: vi.fn(() => false),
-    onEvent: vi.fn(),
-  } as unknown as PiGateway;
-}
-
-describe("browser-gateway role_remove forwarding", () => {
-  it("forwards role_remove to the target session bridge", async () => {
+describe("browser-gateway does not forward removed role verbs", () => {
+  it.each([
+    { type: "role_set", sessionId: "s", role: "vision", modelId: "a/b", preset: "Proxy" },
+    { type: "role_preset_load", sessionId: "s", presetName: "N" },
+    { type: "role_preset_save", sessionId: "s", presetName: "N", fromPreset: "Proxy" },
+    { type: "role_preset_delete", sessionId: "s", presetName: "N" },
+    { type: "role_remove", sessionId: "s", role: "review" },
+    { type: "request_roles", sessionId: "s" },
+  ])("$type reaches no session bridge", async (msg) => {
     const piGateway = makeStubPiGateway();
-    const gateway = createBrowserGateway(
-      createMemorySessionManager(),
-      createMemoryEventStore(() => false),
-      piGateway,
-    );
-
+    const gateway = createBrowserGateway(createMemorySessionManager(), createMemoryEventStore(() => false), piGateway);
     const ws = makeFakeWs();
     gateway.wss.emit("connection", ws, {});
-
-    ws.emit(
-      "message",
-      Buffer.from(
-        JSON.stringify({ type: "role_remove", sessionId: "sess-1", role: "review" }),
-      ),
-    );
+    ws.emit("message", Buffer.from(JSON.stringify(msg)));
     await new Promise((r) => setImmediate(r));
-
-    expect(piGateway.sendToSession).toHaveBeenCalledWith("sess-1", {
-      type: "role_remove",
-      sessionId: "sess-1",
-      role: "review",
-    });
+    expect(piGateway.sendToSession).not.toHaveBeenCalled();
+    expect(ws.close).not.toHaveBeenCalled();
   });
 });
 });

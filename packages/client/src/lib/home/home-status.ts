@@ -149,3 +149,14 @@ export function rolesFromRows(
   }
   return out;
 }
+
+/**
+ * Browser alias registry entries → alias → ref map (assigned aliases only; the
+ * provider's literal verbatim, level included). Same map `rolesFromRows` built
+ * from `GET /api/roles`. See change: extract-roles-from-core (D3, D10).
+ */
+export function rolesFromAliases(entries: ReadonlyArray<{ name: string; literal?: string }>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const e of entries) if (e.literal) out[e.name] = e.literal;
+  return out;
+}

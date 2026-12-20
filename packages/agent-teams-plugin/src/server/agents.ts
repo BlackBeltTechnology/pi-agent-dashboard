@@ -7,7 +7,7 @@
  * See change: add-agent-teams-templates-hooks.
  */
 import path from "node:path";
-import { THINKING_LEVELS } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
+import { THINKING_LEVELS } from "@blackbelt-technology/pi-dashboard-shared/model-ref.js";
 import { entryExists, projectTrusted, readSourceFile, resolveSourceDir } from "./template-fs.js";
 import { splitFrontmatter } from "./template-yaml.js";
 import type { TemplatesHooksDeps } from "./templates-hooks.js";

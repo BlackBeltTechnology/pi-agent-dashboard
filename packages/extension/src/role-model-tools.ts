@@ -1,19 +1,16 @@
 /**
- * Agent-facing role/model tools (capability `agent-role-model-tools`).
+ * Agent-facing model tool (capability `agent-role-model-tools`).
  *
- * Three decoupled tools registered via `pi.registerTool` at bridge activation:
+ * Core registers ONE tool via `pi.registerTool` at bridge activation:
  *   - `list_models`  — Never writes config. Resyncs the IN-PROCESS session
  *                      registry from global config (providers.json re-apply +
  *                      local refresh), then reads the ModelSelector source
  *                      (`cachedModelRegistry.getAvailable()`), roles-independent.
  *                      See change: list-models-auto-resync.
- *   - `list_roles`   — READ. `{ roles(usable), unavailable, registryReady, presets, activePreset }`.
- *   - `update_roles` — WRITE, action-dispatched, `ask_user`-confirmed. Mutates
- *                      the global `~/.pi/agent/providers.json` role slice.
  *
- * Model listing and role reading are DECOUPLED: `list_models` never touches the
- * role slice, so a missing/malformed `providers.json#roles` cannot break model
- * discovery.
+ * `list_roles` / `update_roles` live in the roles plugin bridge entry
+ * (`packages/roles-plugin/src/bridge/role-tools.ts`): with that plugin off a
+ * session has no role tools. See change: extract-roles-from-core (P7).
  *
  * Cwd-independence (change: update-pi-core-0-85-adopt-apis, task 5.1): these
  * tools are intentionally cwd-independent — they read the in-process session
@@ -24,17 +21,9 @@
  * See change: add-agent-role-model-tools.
  */
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { parseModelRef } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
 import { Type } from "typebox";
 import { resyncForListModels, toRefreshErrors } from "./model-refresh.js";
 import { getCustomProviderNames } from "./provider-register.js";
-import {
-  addRoleName,
-  loadRoleConfig,
-  overlayRoles,
-  removeRoleFromSchema,
-  saveRoleConfig,
-} from "./role-manager.js";
 
 export interface RoleModelToolsDeps {
   /** Returns the in-process session ModelRegistry (bridge's cachedModelRegistry). */
@@ -220,181 +209,4 @@ export function registerRoleModelTools(pi: ExtensionAPI, deps: RoleModelToolsDep
       };
     },
   });
-
-  // ── list_roles (read) ─────────────────────────────────────────────────────
-  pi.registerTool({
-    name: "list_roles",
-    label: "List Roles",
-    description:
-      "List the roles you can use as `model: \"@<role>\"` (e.g. when launching subagents). `roles` maps each usable role to its model ref: assigned, not removed, and (when the model registry is ready) bound to an available model. `unavailable` lists assigned roles whose model is not available, with a reason. `registryReady:false` means availability was not checked. Also returns preset names and the active preset. No model catalogue — use list_models for that.",
-    parameters: Type.Object({}),
-    async execute(_id: any, _params: any, _signal: any, _onUpdate: any, _ctx: any) {
-      const cfg = loadRoleConfig();
-      const registry = deps.getRegistry();
-      const availKeys = registry
-        ? new Set(((registry.getAvailable?.() ?? []) as any[]).map((m) => `${m?.provider}/${m?.id}`))
-        : null;
-      const roles: Record<string, string> = {};
-      const unavailable: Record<string, { ref: string; reason: string }> = {};
-      // overlayRoles = effective schema (honours removedRoles). See change: roles-discovery-via-list-roles.
-      for (const [k, v] of Object.entries(overlayRoles(cfg))) {
-        const ref = v.trim();
-        if (!ref) continue;
-        const parsed = parseModelRef(ref);
-        const model = parsed.kind === "direct" ? parsed.model : ref;
-        if (availKeys && !availKeys.has(model)) {
-          unavailable[k] = { ref, reason: "model-not-available" };
-        } else roles[k] = ref;
-      }
-      const result = {
-        roles,
-        unavailable,
-        registryReady: availKeys !== null,
-        ...(availKeys ? {} : { reason: "model registry not hydrated yet; availability not checked" }),
-        presets: cfg.rolePresets.map((p) => p.name),
-        activePreset: cfg.activePreset,
-      };
-      return {
-        content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
-        details: result,
-      };
-    },
-  });
-
-  // ── update_roles (write, confirmed, dispatched) ───────────────────────────
-  pi.registerTool({
-    name: "update_roles",
-    label: "Update Roles",
-    description:
-      "Wire roles and presets. Actions: set_role {role, ref, preset?} (assigns a model ref to a role; creates the role if new; targets a named preset when `preset` given, else the active map), remove_role {role} (purges the role from the schema, the active map, and every preset), create_preset {name}, load_preset {name}, delete_preset {name}. EVERY action mutates the global ~/.pi/agent/providers.json shared by all sessions, so each requires user confirmation before writing.",
-    parameters: Type.Object({
-      action: Type.Union(
-        [
-          Type.Literal("set_role"),
-          Type.Literal("remove_role"),
-          Type.Literal("create_preset"),
-          Type.Literal("load_preset"),
-          Type.Literal("delete_preset"),
-        ],
-        { description: "Which mutation to perform." },
-      ),
-      role: Type.Optional(Type.String({ description: "Role name (set_role, remove_role)." })),
-      ref: Type.Optional(
-        Type.String({ description: "Model ref \"provider/id\" (set_role). Use list_models to find valid refs." }),
-      ),
-      preset: Type.Optional(
-        Type.String({ description: "Target preset name for set_role (writes into that preset without loading it)." }),
-      ),
-      name: Type.Optional(
-        Type.String({ description: "Preset name (create_preset, load_preset, delete_preset)." }),
-      ),
-    }),
-    async execute(_id: any, params: any, _signal: any, _onUpdate: any, ctx: any) {
-      const fail = (error: string) => ({
-        content: [{ type: "text", text: JSON.stringify({ success: false, error }) }],
-        details: { success: false, error },
-      });
-      const ok = () => ({
-        content: [{ type: "text", text: JSON.stringify({ success: true }) }],
-        details: { success: true },
-      });
-
-      const action: string = params?.action;
-
-      // Confirmation gate — every mutating action. `providers.json` is shared
-      // machine-wide; confirm before any write.
-      const confirmMsg = describeAction(params);
-      const confirmed = await ctx?.ui?.confirm?.(
-        "Update global roles?",
-        `${confirmMsg}\n\nThis edits ~/.pi/agent/providers.json, shared by all sessions on this machine.`,
-      );
-      if (!confirmed) return { ...fail("User declined the change."), details: { success: false } };
-
-      try {
-        const cfg = loadRoleConfig();
-        switch (action) {
-          case "set_role": {
-            const role = String(params?.role ?? "").trim();
-            const ref = String(params?.ref ?? "").trim();
-            if (!role || !ref) return fail("set_role requires `role` and `ref`.");
-            addRoleName(cfg, role);
-            const preset = typeof params?.preset === "string" ? params.preset.trim() : "";
-            if (preset) {
-              const p = cfg.rolePresets.find((x) => x.name === preset);
-              if (!p) return fail(`Preset "${preset}" not found.`);
-              p.roles[role] = ref;
-            } else {
-              cfg.roles[role] = ref;
-              if (cfg.activePreset) {
-                const p = cfg.rolePresets.find((x) => x.name === cfg.activePreset);
-                if (p) p.roles = { ...cfg.roles };
-              }
-            }
-            saveRoleConfig(cfg);
-            return ok();
-          }
-          case "remove_role": {
-            const role = String(params?.role ?? "").trim();
-            if (!role) return fail("remove_role requires `role`.");
-            removeRoleFromSchema(cfg, role);
-            saveRoleConfig(cfg);
-            return ok();
-          }
-          case "create_preset": {
-            const name = String(params?.name ?? "").trim();
-            if (!name) return fail("create_preset requires `name`.");
-            const idx = cfg.rolePresets.findIndex((p) => p.name === name);
-            const preset = { name, roles: { ...cfg.roles } };
-            if (idx >= 0) cfg.rolePresets[idx] = preset;
-            else cfg.rolePresets.push(preset);
-            saveRoleConfig(cfg);
-            return ok();
-          }
-          case "load_preset": {
-            const name = String(params?.name ?? "").trim();
-            if (!name) return fail("load_preset requires `name`.");
-            const p = cfg.rolePresets.find((x) => x.name === name);
-            if (!p) return fail(`Preset "${name}" not found.`);
-            cfg.roles = { ...p.roles };
-            cfg.activePreset = name;
-            saveRoleConfig(cfg);
-            return ok();
-          }
-          case "delete_preset": {
-            const name = String(params?.name ?? "").trim();
-            if (!name) return fail("delete_preset requires `name`.");
-            const before = cfg.rolePresets.length;
-            cfg.rolePresets = cfg.rolePresets.filter((p) => p.name !== name);
-            if (cfg.rolePresets.length === before) return fail(`Preset "${name}" not found.`);
-            if (cfg.activePreset === name) cfg.activePreset = null;
-            saveRoleConfig(cfg);
-            return ok();
-          }
-          default:
-            return fail(`Unknown action "${action}".`);
-        }
-      } catch (err: any) {
-        return fail(err?.message ?? String(err));
-      }
-    },
-  });
-}
-
-function describeAction(params: any): string {
-  switch (params?.action) {
-    case "set_role":
-      return params?.preset
-        ? `Set role "${params?.role}" → "${params?.ref}" in preset "${params?.preset}".`
-        : `Set role "${params?.role}" → "${params?.ref}".`;
-    case "remove_role":
-      return `Remove role "${params?.role}" from every preset.`;
-    case "create_preset":
-      return `Save the current roles as preset "${params?.name}".`;
-    case "load_preset":
-      return `Load preset "${params?.name}" (replaces the active roles).`;
-    case "delete_preset":
-      return `Delete preset "${params?.name}".`;
-    default:
-      return `Perform "${params?.action}".`;
-  }
 }

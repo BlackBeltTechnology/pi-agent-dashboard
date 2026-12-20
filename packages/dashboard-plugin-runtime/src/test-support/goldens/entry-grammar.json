@@ -1,0 +1,2089 @@
+{
+  "entry-grammar/absent|@": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @ has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/absent|@bad name": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @bad name has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/absent|@bare": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @bare has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/absent|@coding": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @coding has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/absent|@coding:low": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @coding:low has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/absent|@fast": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @fast has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/absent|@fast:HIGH": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @fast:HIGH has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/absent|@fast:bogus": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @fast:bogus has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/absent|@fast:high": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @fast:high has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/absent|@ghost": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @ghost has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/absent|@naming": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @naming has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/absent|@planning": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @planning has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/absent|@planning:minimal": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @planning:minimal has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/absent|@presetonly": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @presetonly has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/absent|@research": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @research has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/absent|@reviewer": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @reviewer has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/absent|@scribe": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @scribe has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/absent|@unknownrole": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @unknownrole has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/absent|@upper": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @upper has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/absent|@vendorfree": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @vendorfree has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/absent|@vision": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @vision has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/absent|anthropic/claude-haiku-4-5": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"anthropic/claude-haiku-4-5\" is not available"
+    },
+    "finds": [
+      [
+        "anthropic",
+        "claude-haiku-4-5"
+      ]
+    ]
+  },
+  "entry-grammar/absent|anthropic/claude-haiku-4-5:HIGH": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"anthropic/claude-haiku-4-5:HIGH\" is not available"
+    },
+    "finds": [
+      [
+        "anthropic",
+        "claude-haiku-4-5:HIGH"
+      ]
+    ]
+  },
+  "entry-grammar/absent|anthropic/claude-haiku-4-5:medium": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"anthropic/claude-haiku-4-5\" is not available"
+    },
+    "finds": [
+      [
+        "anthropic",
+        "claude-haiku-4-5"
+      ]
+    ]
+  },
+  "entry-grammar/absent|claude-haiku-4-5": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role claude-haiku-4-5 has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/absent|claude-haiku-4-5:low": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role claude-haiku-4-5:low has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/absent|nope/missing-model": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"nope/missing-model\" is not available"
+    },
+    "finds": [
+      [
+        "nope",
+        "missing-model"
+      ]
+    ]
+  },
+  "entry-grammar/absent|openrouter/vendor:free": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"openrouter/vendor:free\" is not available"
+    },
+    "finds": [
+      [
+        "openrouter",
+        "vendor:free"
+      ]
+    ]
+  },
+  "entry-grammar/empty-roles|@": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @ has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/empty-roles|@bad name": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @bad name has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/empty-roles|@bare": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @bare has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/empty-roles|@coding": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @coding has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/empty-roles|@coding:low": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @coding:low has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/empty-roles|@fast": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @fast has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/empty-roles|@fast:HIGH": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @fast:HIGH has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/empty-roles|@fast:bogus": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @fast:bogus has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/empty-roles|@fast:high": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @fast:high has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/empty-roles|@ghost": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @ghost has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/empty-roles|@naming": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @naming has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/empty-roles|@planning": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @planning has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/empty-roles|@planning:minimal": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @planning:minimal has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/empty-roles|@presetonly": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @presetonly has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/empty-roles|@research": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @research has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/empty-roles|@reviewer": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @reviewer has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/empty-roles|@scribe": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @scribe has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/empty-roles|@unknownrole": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @unknownrole has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/empty-roles|@upper": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @upper has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/empty-roles|@vendorfree": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @vendorfree has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/empty-roles|@vision": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @vision has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/empty-roles|anthropic/claude-haiku-4-5": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"anthropic/claude-haiku-4-5\" is not available"
+    },
+    "finds": [
+      [
+        "anthropic",
+        "claude-haiku-4-5"
+      ]
+    ]
+  },
+  "entry-grammar/empty-roles|anthropic/claude-haiku-4-5:HIGH": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"anthropic/claude-haiku-4-5:HIGH\" is not available"
+    },
+    "finds": [
+      [
+        "anthropic",
+        "claude-haiku-4-5:HIGH"
+      ]
+    ]
+  },
+  "entry-grammar/empty-roles|anthropic/claude-haiku-4-5:medium": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"anthropic/claude-haiku-4-5\" is not available"
+    },
+    "finds": [
+      [
+        "anthropic",
+        "claude-haiku-4-5"
+      ]
+    ]
+  },
+  "entry-grammar/empty-roles|claude-haiku-4-5": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role claude-haiku-4-5 has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/empty-roles|claude-haiku-4-5:low": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role claude-haiku-4-5:low has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/empty-roles|nope/missing-model": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"nope/missing-model\" is not available"
+    },
+    "finds": [
+      [
+        "nope",
+        "missing-model"
+      ]
+    ]
+  },
+  "entry-grammar/empty-roles|openrouter/vendor:free": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"openrouter/vendor:free\" is not available"
+    },
+    "finds": [
+      [
+        "openrouter",
+        "vendor:free"
+      ]
+    ]
+  },
+  "entry-grammar/fast-only|@": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @ has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/fast-only|@bad name": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @bad name has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/fast-only|@bare": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @bare has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/fast-only|@coding": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @coding has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/fast-only|@coding:low": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @coding:low has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/fast-only|@fast": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"anthropic/claude-haiku-4-5\" is not available"
+    },
+    "finds": [
+      [
+        "anthropic",
+        "claude-haiku-4-5"
+      ]
+    ]
+  },
+  "entry-grammar/fast-only|@fast:HIGH": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @fast:HIGH has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/fast-only|@fast:bogus": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @fast:bogus has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/fast-only|@fast:high": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"anthropic/claude-haiku-4-5\" is not available"
+    },
+    "finds": [
+      [
+        "anthropic",
+        "claude-haiku-4-5"
+      ]
+    ]
+  },
+  "entry-grammar/fast-only|@ghost": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @ghost has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/fast-only|@naming": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @naming has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/fast-only|@planning": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @planning has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/fast-only|@planning:minimal": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @planning:minimal has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/fast-only|@presetonly": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @presetonly has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/fast-only|@research": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @research has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/fast-only|@reviewer": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @reviewer has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/fast-only|@scribe": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @scribe has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/fast-only|@unknownrole": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @unknownrole has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/fast-only|@upper": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @upper has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/fast-only|@vendorfree": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @vendorfree has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/fast-only|@vision": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @vision has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/fast-only|anthropic/claude-haiku-4-5": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"anthropic/claude-haiku-4-5\" is not available"
+    },
+    "finds": [
+      [
+        "anthropic",
+        "claude-haiku-4-5"
+      ]
+    ]
+  },
+  "entry-grammar/fast-only|anthropic/claude-haiku-4-5:HIGH": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"anthropic/claude-haiku-4-5:HIGH\" is not available"
+    },
+    "finds": [
+      [
+        "anthropic",
+        "claude-haiku-4-5:HIGH"
+      ]
+    ]
+  },
+  "entry-grammar/fast-only|anthropic/claude-haiku-4-5:medium": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"anthropic/claude-haiku-4-5\" is not available"
+    },
+    "finds": [
+      [
+        "anthropic",
+        "claude-haiku-4-5"
+      ]
+    ]
+  },
+  "entry-grammar/fast-only|claude-haiku-4-5": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role claude-haiku-4-5 has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/fast-only|claude-haiku-4-5:low": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role claude-haiku-4-5:low has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/fast-only|nope/missing-model": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"nope/missing-model\" is not available"
+    },
+    "finds": [
+      [
+        "nope",
+        "missing-model"
+      ]
+    ]
+  },
+  "entry-grammar/fast-only|openrouter/vendor:free": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"openrouter/vendor:free\" is not available"
+    },
+    "finds": [
+      [
+        "openrouter",
+        "vendor:free"
+      ]
+    ]
+  },
+  "entry-grammar/malformed|@": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @ has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/malformed|@bad name": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @bad name has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/malformed|@bare": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @bare has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/malformed|@coding": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @coding has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/malformed|@coding:low": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @coding:low has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/malformed|@fast": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @fast has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/malformed|@fast:HIGH": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @fast:HIGH has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/malformed|@fast:bogus": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @fast:bogus has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/malformed|@fast:high": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @fast:high has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/malformed|@ghost": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @ghost has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/malformed|@naming": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @naming has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/malformed|@planning": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @planning has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/malformed|@planning:minimal": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @planning:minimal has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/malformed|@presetonly": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @presetonly has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/malformed|@research": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @research has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/malformed|@reviewer": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @reviewer has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/malformed|@scribe": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @scribe has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/malformed|@unknownrole": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @unknownrole has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/malformed|@upper": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @upper has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/malformed|@vendorfree": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @vendorfree has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/malformed|@vision": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @vision has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/malformed|anthropic/claude-haiku-4-5": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"anthropic/claude-haiku-4-5\" is not available"
+    },
+    "finds": [
+      [
+        "anthropic",
+        "claude-haiku-4-5"
+      ]
+    ]
+  },
+  "entry-grammar/malformed|anthropic/claude-haiku-4-5:HIGH": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"anthropic/claude-haiku-4-5:HIGH\" is not available"
+    },
+    "finds": [
+      [
+        "anthropic",
+        "claude-haiku-4-5:HIGH"
+      ]
+    ]
+  },
+  "entry-grammar/malformed|anthropic/claude-haiku-4-5:medium": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"anthropic/claude-haiku-4-5\" is not available"
+    },
+    "finds": [
+      [
+        "anthropic",
+        "claude-haiku-4-5"
+      ]
+    ]
+  },
+  "entry-grammar/malformed|claude-haiku-4-5": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role claude-haiku-4-5 has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/malformed|claude-haiku-4-5:low": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role claude-haiku-4-5:low has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/malformed|nope/missing-model": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"nope/missing-model\" is not available"
+    },
+    "finds": [
+      [
+        "nope",
+        "missing-model"
+      ]
+    ]
+  },
+  "entry-grammar/malformed|openrouter/vendor:free": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"openrouter/vendor:free\" is not available"
+    },
+    "finds": [
+      [
+        "openrouter",
+        "vendor:free"
+      ]
+    ]
+  },
+  "entry-grammar/naming-bare|@": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @ has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-bare|@bad name": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @bad name has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-bare|@bare": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @bare has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-bare|@coding": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @coding has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-bare|@coding:low": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @coding:low has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-bare|@fast": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"anthropic/claude-haiku-4-5\" is not available"
+    },
+    "finds": [
+      [
+        "anthropic",
+        "claude-haiku-4-5"
+      ]
+    ]
+  },
+  "entry-grammar/naming-bare|@fast:HIGH": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @fast:HIGH has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-bare|@fast:bogus": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @fast:bogus has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-bare|@fast:high": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"anthropic/claude-haiku-4-5\" is not available"
+    },
+    "finds": [
+      [
+        "anthropic",
+        "claude-haiku-4-5"
+      ]
+    ]
+  },
+  "entry-grammar/naming-bare|@ghost": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @ghost has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-bare|@naming": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @naming has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-bare|@planning": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @planning has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-bare|@planning:minimal": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @planning:minimal has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-bare|@presetonly": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @presetonly has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-bare|@research": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @research has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-bare|@reviewer": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @reviewer has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-bare|@scribe": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @scribe has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-bare|@unknownrole": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @unknownrole has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-bare|@upper": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @upper has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-bare|@vendorfree": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @vendorfree has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-bare|@vision": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @vision has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-bare|anthropic/claude-haiku-4-5": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"anthropic/claude-haiku-4-5\" is not available"
+    },
+    "finds": [
+      [
+        "anthropic",
+        "claude-haiku-4-5"
+      ]
+    ]
+  },
+  "entry-grammar/naming-bare|anthropic/claude-haiku-4-5:HIGH": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"anthropic/claude-haiku-4-5:HIGH\" is not available"
+    },
+    "finds": [
+      [
+        "anthropic",
+        "claude-haiku-4-5:HIGH"
+      ]
+    ]
+  },
+  "entry-grammar/naming-bare|anthropic/claude-haiku-4-5:medium": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"anthropic/claude-haiku-4-5\" is not available"
+    },
+    "finds": [
+      [
+        "anthropic",
+        "claude-haiku-4-5"
+      ]
+    ]
+  },
+  "entry-grammar/naming-bare|claude-haiku-4-5": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role claude-haiku-4-5 has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-bare|claude-haiku-4-5:low": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role claude-haiku-4-5:low has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-bare|nope/missing-model": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"nope/missing-model\" is not available"
+    },
+    "finds": [
+      [
+        "nope",
+        "missing-model"
+      ]
+    ]
+  },
+  "entry-grammar/naming-bare|openrouter/vendor:free": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"openrouter/vendor:free\" is not available"
+    },
+    "finds": [
+      [
+        "openrouter",
+        "vendor:free"
+      ]
+    ]
+  },
+  "entry-grammar/naming-ghost|@": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @ has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-ghost|@bad name": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @bad name has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-ghost|@bare": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @bare has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-ghost|@coding": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @coding has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-ghost|@coding:low": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @coding:low has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-ghost|@fast": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"anthropic/claude-haiku-4-5\" is not available"
+    },
+    "finds": [
+      [
+        "anthropic",
+        "claude-haiku-4-5"
+      ]
+    ]
+  },
+  "entry-grammar/naming-ghost|@fast:HIGH": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @fast:HIGH has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-ghost|@fast:bogus": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @fast:bogus has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-ghost|@fast:high": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"anthropic/claude-haiku-4-5\" is not available"
+    },
+    "finds": [
+      [
+        "anthropic",
+        "claude-haiku-4-5"
+      ]
+    ]
+  },
+  "entry-grammar/naming-ghost|@ghost": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @ghost has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-ghost|@naming": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"nope/missing-model\" is not available"
+    },
+    "finds": [
+      [
+        "nope",
+        "missing-model"
+      ]
+    ]
+  },
+  "entry-grammar/naming-ghost|@planning": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @planning has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-ghost|@planning:minimal": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @planning:minimal has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-ghost|@presetonly": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @presetonly has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-ghost|@research": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @research has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-ghost|@reviewer": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @reviewer has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-ghost|@scribe": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @scribe has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-ghost|@unknownrole": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @unknownrole has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-ghost|@upper": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @upper has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-ghost|@vendorfree": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @vendorfree has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-ghost|@vision": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @vision has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-ghost|anthropic/claude-haiku-4-5": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"anthropic/claude-haiku-4-5\" is not available"
+    },
+    "finds": [
+      [
+        "anthropic",
+        "claude-haiku-4-5"
+      ]
+    ]
+  },
+  "entry-grammar/naming-ghost|anthropic/claude-haiku-4-5:HIGH": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"anthropic/claude-haiku-4-5:HIGH\" is not available"
+    },
+    "finds": [
+      [
+        "anthropic",
+        "claude-haiku-4-5:HIGH"
+      ]
+    ]
+  },
+  "entry-grammar/naming-ghost|anthropic/claude-haiku-4-5:medium": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"anthropic/claude-haiku-4-5\" is not available"
+    },
+    "finds": [
+      [
+        "anthropic",
+        "claude-haiku-4-5"
+      ]
+    ]
+  },
+  "entry-grammar/naming-ghost|claude-haiku-4-5": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role claude-haiku-4-5 has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-ghost|claude-haiku-4-5:low": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role claude-haiku-4-5:low has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-ghost|nope/missing-model": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"nope/missing-model\" is not available"
+    },
+    "finds": [
+      [
+        "nope",
+        "missing-model"
+      ]
+    ]
+  },
+  "entry-grammar/naming-ghost|openrouter/vendor:free": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"openrouter/vendor:free\" is not available"
+    },
+    "finds": [
+      [
+        "openrouter",
+        "vendor:free"
+      ]
+    ]
+  },
+  "entry-grammar/naming-only|@": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @ has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-only|@bad name": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @bad name has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-only|@bare": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @bare has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-only|@coding": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @coding has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-only|@coding:low": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @coding:low has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-only|@fast": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @fast has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-only|@fast:HIGH": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @fast:HIGH has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-only|@fast:bogus": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @fast:bogus has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-only|@fast:high": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @fast:high has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-only|@ghost": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @ghost has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-only|@naming": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"openai/gpt-5-mini\" is not available"
+    },
+    "finds": [
+      [
+        "openai",
+        "gpt-5-mini"
+      ]
+    ]
+  },
+  "entry-grammar/naming-only|@planning": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @planning has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-only|@planning:minimal": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @planning:minimal has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-only|@presetonly": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @presetonly has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-only|@research": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @research has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-only|@reviewer": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @reviewer has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-only|@scribe": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @scribe has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-only|@unknownrole": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @unknownrole has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-only|@upper": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @upper has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-only|@vendorfree": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @vendorfree has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-only|@vision": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @vision has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-only|anthropic/claude-haiku-4-5": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"anthropic/claude-haiku-4-5\" is not available"
+    },
+    "finds": [
+      [
+        "anthropic",
+        "claude-haiku-4-5"
+      ]
+    ]
+  },
+  "entry-grammar/naming-only|anthropic/claude-haiku-4-5:HIGH": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"anthropic/claude-haiku-4-5:HIGH\" is not available"
+    },
+    "finds": [
+      [
+        "anthropic",
+        "claude-haiku-4-5:HIGH"
+      ]
+    ]
+  },
+  "entry-grammar/naming-only|anthropic/claude-haiku-4-5:medium": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"anthropic/claude-haiku-4-5\" is not available"
+    },
+    "finds": [
+      [
+        "anthropic",
+        "claude-haiku-4-5"
+      ]
+    ]
+  },
+  "entry-grammar/naming-only|claude-haiku-4-5": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role claude-haiku-4-5 has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-only|claude-haiku-4-5:low": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role claude-haiku-4-5:low has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/naming-only|nope/missing-model": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"nope/missing-model\" is not available"
+    },
+    "finds": [
+      [
+        "nope",
+        "missing-model"
+      ]
+    ]
+  },
+  "entry-grammar/naming-only|openrouter/vendor:free": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"openrouter/vendor:free\" is not available"
+    },
+    "finds": [
+      [
+        "openrouter",
+        "vendor:free"
+      ]
+    ]
+  },
+  "entry-grammar/standard|@": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @ has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/standard|@bad name": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @bad name has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/standard|@bare": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @bare has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/standard|@coding": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"openai/gpt-5\" is not available"
+    },
+    "finds": [
+      [
+        "openai",
+        "gpt-5"
+      ]
+    ]
+  },
+  "entry-grammar/standard|@coding:low": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"openai/gpt-5\" is not available"
+    },
+    "finds": [
+      [
+        "openai",
+        "gpt-5"
+      ]
+    ]
+  },
+  "entry-grammar/standard|@fast": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"anthropic/claude-haiku-4-5\" is not available"
+    },
+    "finds": [
+      [
+        "anthropic",
+        "claude-haiku-4-5"
+      ]
+    ]
+  },
+  "entry-grammar/standard|@fast:HIGH": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @fast:HIGH has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/standard|@fast:bogus": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @fast:bogus has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/standard|@fast:high": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"anthropic/claude-haiku-4-5\" is not available"
+    },
+    "finds": [
+      [
+        "anthropic",
+        "claude-haiku-4-5"
+      ]
+    ]
+  },
+  "entry-grammar/standard|@ghost": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"nope/missing-model\" is not available"
+    },
+    "finds": [
+      [
+        "nope",
+        "missing-model"
+      ]
+    ]
+  },
+  "entry-grammar/standard|@naming": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"openai/gpt-5-mini\" is not available"
+    },
+    "finds": [
+      [
+        "openai",
+        "gpt-5-mini"
+      ]
+    ]
+  },
+  "entry-grammar/standard|@planning": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"anthropic/claude-opus-4-5\" is not available"
+    },
+    "finds": [
+      [
+        "anthropic",
+        "claude-opus-4-5"
+      ]
+    ]
+  },
+  "entry-grammar/standard|@planning:minimal": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"anthropic/claude-opus-4-5\" is not available"
+    },
+    "finds": [
+      [
+        "anthropic",
+        "claude-opus-4-5"
+      ]
+    ]
+  },
+  "entry-grammar/standard|@presetonly": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @presetonly has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/standard|@research": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @research has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/standard|@reviewer": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"openai/gpt-5-mini\" is not available"
+    },
+    "finds": [
+      [
+        "openai",
+        "gpt-5-mini"
+      ]
+    ]
+  },
+  "entry-grammar/standard|@scribe": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @scribe has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/standard|@unknownrole": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @unknownrole has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/standard|@upper": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"anthropic/claude-haiku-4-5:HIGH\" is not available"
+    },
+    "finds": [
+      [
+        "anthropic",
+        "claude-haiku-4-5:HIGH"
+      ]
+    ]
+  },
+  "entry-grammar/standard|@vendorfree": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"openrouter/vendor:free\" is not available"
+    },
+    "finds": [
+      [
+        "openrouter",
+        "vendor:free"
+      ]
+    ]
+  },
+  "entry-grammar/standard|@vision": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role @vision has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/standard|anthropic/claude-haiku-4-5": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"anthropic/claude-haiku-4-5\" is not available"
+    },
+    "finds": [
+      [
+        "anthropic",
+        "claude-haiku-4-5"
+      ]
+    ]
+  },
+  "entry-grammar/standard|anthropic/claude-haiku-4-5:HIGH": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"anthropic/claude-haiku-4-5:HIGH\" is not available"
+    },
+    "finds": [
+      [
+        "anthropic",
+        "claude-haiku-4-5:HIGH"
+      ]
+    ]
+  },
+  "entry-grammar/standard|anthropic/claude-haiku-4-5:medium": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"anthropic/claude-haiku-4-5\" is not available"
+    },
+    "finds": [
+      [
+        "anthropic",
+        "claude-haiku-4-5"
+      ]
+    ]
+  },
+  "entry-grammar/standard|claude-haiku-4-5": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role claude-haiku-4-5 has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/standard|claude-haiku-4-5:low": {
+    "outcome": {
+      "ok": false,
+      "code": "model_role_unassigned",
+      "message": "grammar model role claude-haiku-4-5:low has no model assigned"
+    },
+    "finds": []
+  },
+  "entry-grammar/standard|nope/missing-model": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"nope/missing-model\" is not available"
+    },
+    "finds": [
+      [
+        "nope",
+        "missing-model"
+      ]
+    ]
+  },
+  "entry-grammar/standard|openrouter/vendor:free": {
+    "outcome": {
+      "ok": false,
+      "code": "backend_unconfigured",
+      "message": "model \"openrouter/vendor:free\" is not available"
+    },
+    "finds": [
+      [
+        "openrouter",
+        "vendor:free"
+      ]
+    ]
+  }
+}

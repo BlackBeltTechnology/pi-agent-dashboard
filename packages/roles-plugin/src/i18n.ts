@@ -30,7 +30,7 @@ export const catalog = {
     unsaved: "未保存",
     removeCustomRoleLabel: "移除自定义角色 @{role}",
     removeCustomRoleConfirm: "移除自定义角色 @{role}？这将从每个预设中删除它。",
-    noLiveSession: "没有可用于应用角色更改的活动 pi 会话",
+    roleWriteFailed: "角色更改失败：{error}",
     presetNamePlaceholder: "预设名称…",
     deletePresetLabel: "删除预设 {name}",
     deletePresetTitle: '删除预设 "{name}"',
@@ -68,7 +68,7 @@ export const catalog = {
     removeCustomRoleLabel: "@{role} egyéni szerep eltávolítása",
     removeCustomRoleConfirm:
       "Eltávolítod a(z) @{role} egyéni szerepet? Ez minden előbeállításból törli.",
-    noLiveSession: "Nincs élő pi munkamenet a szerepváltozások alkalmazásához",
+    roleWriteFailed: "A szerepmódosítás sikertelen: {error}",
     presetNamePlaceholder: "előbeállítás neve…",
     deletePresetLabel: "{name} előbeállítás törlése",
     deletePresetTitle: '"{name}" előbeállítás törlése',

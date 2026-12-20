@@ -9,6 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import type { PluginSpawnOptions } from "@blackbelt-technology/dashboard-plugin-runtime/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createMapServerAliasProvider } from "../../../dashboard-plugin-runtime/src/test-support/alias-fixture.js";
 import type { EnsureWorktreeResult } from "../git-worktree/ensure-worktree.js";
 import type { StartWorktreeInitResult } from "../git-worktree/start-worktree-init.js";
 import { createPendingAttachRegistry } from "../pending/pending-attach-registry.js";
@@ -34,28 +35,30 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const roles = (r: Record<string, string>) => () => ({ roles: r });
+/** `@` provider double over a fixed alias map (since P4 `@` refs expand through `model.aliases`). */
+const roles = (r: Record<string, string>) => createMapServerAliasProvider(() => r);
 
 describe("plugin spawn choice", () => {
   it("E15: @role + thinkingLevel → concrete model + field level", () => {
     const { options, warning } = mapPluginSpawnOptions(
       { cwd: "/p", model: "@review", thinkingLevel: "low" },
-      { readRoles: roles({ review: "zai/glm-5.3" }) },
+      { aliases: roles({ review: "zai/glm-5.3" }) },
     );
     expect(options).toMatchObject({ model: "zai/glm-5.3", thinking: "low" });
     expect(warning).toBeUndefined();
   });
 
   it("E16: literal model passes through verbatim, no warning", () => {
-    const readRoles = vi.fn(roles({}));
-    const { options, warning } = mapPluginSpawnOptions({ cwd: "/p", model: "sonnet" }, { readRoles });
+    const aliases = roles({});
+    const expand = vi.spyOn(aliases, "expand");
+    const { options, warning } = mapPluginSpawnOptions({ cwd: "/p", model: "sonnet" }, { aliases });
     expect(options.model).toBe("sonnet");
     expect(warning).toBeUndefined();
-    expect(readRoles).not.toHaveBeenCalled();
+    expect(expand).not.toHaveBeenCalled();
   });
 
   it("E17: unresolvable role → no model, warning names it", () => {
-    const { options, warning } = mapPluginSpawnOptions({ cwd: "/p", model: "@ghost" }, { readRoles: roles({}) });
+    const { options, warning } = mapPluginSpawnOptions({ cwd: "/p", model: "@ghost" }, { aliases: roles({}) });
     expect(options).not.toHaveProperty("model");
     expect(warning).toContain("ghost");
   });
@@ -83,7 +86,7 @@ describe("plugin spawn choice", () => {
   it("E8: thinking-only pairs with a RESOLVED role default, no warning", () => {
     const r = mapPluginSpawnOptions(
       { cwd: "/p", thinkingLevel: "low" },
-      { defaultModel: "@planning", readRoles: roles({ planning: "anthropic/claude-sonnet-5-5:high" }) },
+      { defaultModel: "@planning", aliases: roles({ planning: "anthropic/claude-sonnet-5-5:high" }) },
     );
     expect(r.options).toMatchObject({ model: "anthropic/claude-sonnet-5-5", thinking: "low" });
     expect(r.warning).toBeUndefined();
@@ -91,7 +94,7 @@ describe("plugin spawn choice", () => {
 
   it("E8b: thinking-only with an unresolved role default → no model, no warning", () => {
     vi.spyOn(console, "log").mockImplementation(() => undefined);
-    const r = mapPluginSpawnOptions({ cwd: "/p", thinkingLevel: "low" }, { defaultModel: "@validate", readRoles: roles({}) });
+    const r = mapPluginSpawnOptions({ cwd: "/p", thinkingLevel: "low" }, { defaultModel: "@validate", aliases: roles({}) });
     expect(r.options).not.toHaveProperty("model");
     expect(r.options).toMatchObject({ thinking: "low" });
     expect(r.warning).toBeUndefined();

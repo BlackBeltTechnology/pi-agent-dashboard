@@ -75,7 +75,7 @@ The tool result SHALL additionally carry a `registryReady: boolean` discriminato
 
 ### Requirement: The dashboard SHALL register a `list_roles` agent tool
 
-The dashboard extension SHALL register a `list_roles` tool via `pi.registerTool` at activation. The tool is READ-ONLY and returns the role configuration only — NO models slice (model listing is the separate `list_models` tool). It is the discovery surface the role guideline points agents at, so it SHALL report only roles an agent can actually use.
+The roles plugin's bridge entry SHALL register a `list_roles` tool via `pi.registerTool` in every pi session where the roles plugin is enabled; the core dashboard extension SHALL NOT register it. The tool is READ-ONLY and returns the role configuration only — NO models slice (model listing is the separate `list_models` tool). It is the discovery surface the role guideline points agents at, so it SHALL report only roles an agent can actually use.
 
 The returned object SHALL contain:
 
@@ -85,7 +85,7 @@ The returned object SHALL contain:
 - `presets`: an array of preset names.
 - `activePreset`: the active preset name, or `null`.
 
-The tool SHALL read the role slice through the shared role-config reader in `role-manager.ts` (`loadRoleConfig`; no independent file reader), and SHALL tolerate a missing/malformed role slice by returning `{ roles: {}, unavailable: {}, presets: [], activePreset: null }` plus `registryReady`.
+The tool SHALL read the role slice through the roles plugin's single role-config reader (no independent file reader), and SHALL tolerate a missing/malformed role slice by returning `{ roles: {}, unavailable: {}, presets: [], activePreset: null }` plus `registryReady`.
 
 #### Scenario: list_roles returns bound roles only
 - **GIVEN** `providers.json#roles` contains `{ planning: "anthropic/claude-x", coding: "openai/gpt-5", vision: "" }` and both models are available
@@ -117,9 +117,15 @@ The tool SHALL read the role slice through the shared role-config reader in `rol
 - **THEN** `presets` SHALL contain `"cheap"` and `"premium"`
 - **AND** `activePreset` SHALL equal `"cheap"`
 
+#### Scenario: list_roles is absent when the roles plugin is disabled
+- **GIVEN** the roles plugin is disabled
+- **WHEN** a pi session starts
+- **THEN** no `list_roles` tool SHALL be registered
+- **AND** `list_models` SHALL still be registered
+
 ### Requirement: The dashboard SHALL register an `update_roles` agent tool with confirmed, dispatched writes
 
-The dashboard extension SHALL register an `update_roles` tool via `pi.registerTool` at activation. The tool uses a discriminated `action` schema and mutates the global `~/.pi/agent/providers.json` through the shared role-accessor and the existing atomic tmp+rename write path. Every mutating invocation SHALL require an `ask_user` confirmation before writing, because the file is shared by all sessions and processes on the machine.
+The roles plugin's bridge entry SHALL register an `update_roles` tool via `pi.registerTool` in every pi session where the roles plugin is enabled; the core dashboard extension SHALL NOT register it. The tool uses a discriminated `action` schema and mutates the global `~/.pi/agent/providers.json` through the shared role-accessor and the existing atomic tmp+rename write path. Every mutating invocation SHALL require an `ask_user` confirmation before writing, because the file is shared by all sessions and processes on the machine.
 
 Actions:
 
@@ -165,6 +171,12 @@ Each invocation SHALL return a result object carrying at least `{ success: boole
 - **GIVEN** `providers.json` contains `providers` and `autonomousMode`
 - **WHEN** any confirmed `update_roles` write runs
 - **THEN** `providers` and `autonomousMode` SHALL be preserved bit-for-bit
+
+#### Scenario: Tool output is unchanged by the move
+
+- **GIVEN** the same `providers.json` and registry
+- **WHEN** an agent invokes `list_roles` or a confirmed `update_roles` action before and after the move into the roles plugin
+- **THEN** the returned objects and the resulting `providers.json` bytes SHALL be identical
 
 ### Requirement: list_models SHALL be scope-aware via a non-empty ctx.scopedModels with graceful fallback
 

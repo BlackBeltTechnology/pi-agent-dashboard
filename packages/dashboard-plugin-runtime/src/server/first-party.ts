@@ -8,6 +8,7 @@
  * See change: publish-quota-plugin (providerAuth gate),
  * promote-model-roles-settings (shared helper + `firstParty` row field).
  */
+import type { PluginProvidersFile } from "./providers-file.js";
 import type { PluginAuthCredential, PluginProviderAuth } from "./server-context.js";
 
 export const FIRST_PARTY_PLUGIN_SCOPE = "@blackbelt-technology/";
@@ -36,4 +37,13 @@ export function createGatedProviderAuth(
       }
     },
   };
+}
+
+/**
+ * The `providersFile` seam for one plugin: the shared service for first-party
+ * plugins, `undefined` (absent on the context) for every other plugin — the
+ * same gate as `providerAuth`. See change: extract-roles-from-core (D6).
+ */
+export function gateProvidersFile(packageName: string, service: PluginProvidersFile): PluginProvidersFile | undefined {
+  return isFirstPartyPluginPackage(packageName) ? service : undefined;
 }

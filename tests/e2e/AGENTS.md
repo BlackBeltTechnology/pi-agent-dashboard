@@ -11,10 +11,10 @@ One row per file.
 | `acp-session.spec.ts` | → `acp-session.spec.ts.AGENTS.md` |
 | `acp-spawn-picker.spec.ts` | → `acp-spawn-picker.spec.ts.AGENTS.md` |
 | `agent-credential-refusal.spec.ts` | → `agent-credential-refusal.spec.ts.AGENTS.md` |
-| `agent-instructions.spec.ts` | Folder settings › Agent… → see `agent-instructions.spec.ts.AGENTS.md` |
+| `agent-instructions.spec.ts` | → `agent-instructions.spec.ts.AGENTS.md` |
 | `agent-path-gate.spec.ts` | → `agent-path-gate.spec.ts.AGENTS.md` |
 | `agent-secret-guards.spec.ts` | → `agent-secret-guards.spec.ts.AGENTS.md` |
-| `agent-teams-core.spec.ts` | L3 (add-agent-teams-core, test-plan… → see `agent-teams-core.spec.ts.AGENTS.md` |
+| `agent-teams-core.spec.ts` | → `agent-teams-core.spec.ts.AGENTS.md` |
 | `agent-teams-*.spec.ts` | → `agent-teams.specs.AGENTS.md` |
 | `apply-fix-to-file.spec.ts` | → `apply-fix-to-file.spec.ts.AGENTS.md` |
 | `archive-service-sessions-on-end.spec.ts` | → `archive-service-sessions-on-end.spec.ts.AGENTS.md` |
@@ -33,7 +33,7 @@ One row per file.
 | `codegraph-wizard.spec.ts` | → `codegraph-wizard.spec.ts.AGENTS.md` |
 | `composer-dock-collapse.spec.ts` | → `composer-dock-collapse.spec.ts.AGENTS.md` |
 | `composer-dock-surfacing.spec.ts` | → `composer-dock-surfacing.spec.ts.AGENTS.md` |
-| `composer-dock.spec.ts` | L3 composer dock (synthetic bridge)… → see `composer-dock.spec.ts.AGENTS.md` |
+| `composer-dock.spec.ts` | → `composer-dock.spec.ts.AGENTS.md` |
 | `composer-enter-key.spec.ts` | → `composer-enter-key.spec.ts.AGENTS.md` |
 | `composer-liveness-reload.spec.ts` | → `composer-liveness-reload.spec.ts.AGENTS.md` |
 | `composer-session-strip.spec.ts` | → `composer-session-strip.spec.ts.AGENTS.md` |
@@ -42,24 +42,24 @@ One row per file.
 | `craft-web-editor.spec.ts` | → `craft-web-editor.spec.ts.AGENTS.md` |
 | `credential-guard-chat.spec.ts` | → `credential-guard-chat.spec.ts.AGENTS.md` |
 | `credential-vault-locked.spec.ts` | → `credential-vault-locked.spec.ts.AGENTS.md` |
-| `csp-report-sink-oauth.spec.ts` | WF5: report sink POST public to… → see `csp-report-sink-oauth.spec.ts.AGENTS.md` |
-| `csp-strict-enforce.spec.ts` | WF2/WF3/WF6/WF7 under… → see `csp-strict-enforce.spec.ts.AGENTS.md` |
-| `csp-strict-report.spec.ts` | WF1/WF4 in default `report` harness: zero… → see `csp-strict-report.spec.ts.AGENTS.md` |
-| `csp-report-delivery.spec.ts` | F1 in default `report` harness… → see `csp-report-delivery.spec.ts.AGENTS.md` |
-| `editor-pane-chrome.spec.ts` | Editor-pane chrome L3 (pane bar, document… → see `editor-pane-chrome.spec.ts.AGENTS.md` |
+| `csp-report-sink-oauth.spec.ts` | → `csp-report-sink-oauth.spec.ts.AGENTS.md` |
+| `csp-strict-enforce.spec.ts` | → `csp-strict-enforce.spec.ts.AGENTS.md` |
+| `csp-strict-report.spec.ts` | → `csp-strict-report.spec.ts.AGENTS.md` |
+| `csp-report-delivery.spec.ts` | → `csp-report-delivery.spec.ts.AGENTS.md` |
+| `editor-pane-chrome.spec.ts` | → `editor-pane-chrome.spec.ts.AGENTS.md` |
 | `editor-pane-file-handler.spec.ts` | → `editor-pane-file-handler.spec.ts.AGENTS.md` |
 | `electron-pages-trusted-types.spec.ts` | → `electron-pages-trusted-types.spec.ts.AGENTS.md` |
 | `flow-code-node-tools.spec.ts` | → `flow-code-node-tools.spec.ts.AGENTS.md` |
 | `flows-host-state-primitives.spec.ts` | → `flows-host-state-primitives.spec.ts.AGENTS.md` |
-| `folder-banner-contrast.spec.ts` | L3 retrust banner on untrusted… → see `folder-banner-contrast.spec.ts.AGENTS.md` |
+| `folder-banner-contrast.spec.ts` | → `folder-banner-contrast.spec.ts.AGENTS.md` |
 | `hermes-model-override.spec.ts` | → `hermes-model-override.spec.ts.AGENTS.md` |
 | `kb-settings-sources-search.spec.ts` | → `kb-settings-sources-search.spec.ts.AGENTS.md` |
 | `known-server-stale-name.spec.ts` | → `known-server-stale-name.spec.ts.AGENTS.md` |
 | `mock-site/` | Mock-site E2E (own config `playwright.mock-site.config.ts`) → see `mock-site/AGENTS.md`. |
-| `live-preview/` | Live-preview L3 suite (own config… → see `live-preview/.AGENTS.md` |
+| `live-preview/` | → `live-preview/.AGENTS.md` |
 | `package-providers-install.spec.ts` | → `package-providers-install.spec.ts.AGENTS.md` |
 | `package-providers.spec.ts` | → `package-providers.spec.ts.AGENTS.md` |
-| `pair-mode-request-access.spec.ts` | F7/F8 (variant harness… → see `pair-mode-request-access.spec.ts.AGENTS.md` |
+| `pair-mode-request-access.spec.ts` | → `pair-mode-request-access.spec.ts.AGENTS.md` |
 | `peer-shared-bridge.spec.ts` | → `peer-shared-bridge.spec.ts.AGENTS.md` |
 | `large-selection.spec.ts` | → `large-selection.spec.ts.AGENTS.md` |
 | `large-session-resume-replay.spec.ts` | → `large-session-resume-replay.spec.ts.AGENTS.md` |
@@ -71,20 +71,20 @@ One row per file.
 | `monaco-lazy-load.spec.ts` | → `monaco-lazy-load.spec.ts.AGENTS.md` |
 | `gmail-plugin.spec.ts` | → `gmail-plugin.spec.ts.AGENTS.md` |
 | `google-builtin-remote.spec.ts` | → `google-builtin-remote.spec.ts.AGENTS.md` |
-| `nav-intent-egress.spec.ts` | F4/F5… → see `nav-intent-egress.spec.ts.AGENTS.md` |
+| `nav-intent-egress.spec.ts` | → `nav-intent-egress.spec.ts.AGENTS.md` |
 | `notify-collapse.spec.ts` | → `notify-collapse.spec.ts.AGENTS.md` |
 | `owned-event-group-row.spec.ts` | → see `owned-event-group-row.spec.ts.AGENTS.md` |
 | `pi-settings-editor.spec.ts` | L3 pi settings #F13/#F14 |
 | `pipeline-trust-settings.spec.ts` | → `pipeline-trust-settings.spec.ts.AGENTS.md` |
 | `plugin-embedded-app.spec.ts` | → `plugin-embedded-app.spec.ts.AGENTS.md` |
-| `plugin-lane-absent.spec.ts` | L3 absent lane… → see `plugin-lane-absent.spec.ts.AGENTS.md` |
+| `plugin-lane-absent.spec.ts` | → `plugin-lane-absent.spec.ts.AGENTS.md` |
 | `plugin-lane-presence-ui.spec.ts` | → `plugin-lane-presence-ui.spec.ts.AGENTS.md` |
-| `plugin-lane-runtime.spec.ts` | L3 runtime lane… → see `plugin-lane-runtime.spec.ts.AGENTS.md` |
+| `plugin-lane-runtime.spec.ts` | → `plugin-lane-runtime.spec.ts.AGENTS.md` |
 | `plugin-oauth-flow.spec.ts` | → `plugin-oauth-flow.spec.ts.AGENTS.md` |
 | `preview-denial-remedy.spec.ts` | → `preview-denial-remedy.spec.ts.AGENTS.md` |
 | `provider-advanced-settings.spec.ts` | → `provider-advanced-settings.spec.ts.AGENTS.md` |
 | `provider-completion-test.spec.ts` | → `provider-completion-test.spec.ts.AGENTS.md` |
-| `provider-env-config.spec.ts` | L3 provider settings vs real server (F5… → see `provider-env-config.spec.ts.AGENTS.md` |
+| `provider-env-config.spec.ts` | → `provider-env-config.spec.ts.AGENTS.md` |
 | `provider-models-refresh.spec.ts` | → `provider-models-refresh.spec.ts.AGENTS.md` |
 | `push-webhook-settings.spec.ts` | → `push-webhook-settings.spec.ts.AGENTS.md` |
 | `README.md` | → `README.md.AGENTS.md` |
@@ -98,6 +98,7 @@ One row per file.
 | `archive-fold.spec.ts` | → `archive-fold.spec.ts.AGENTS.md` |
 | `pin-does-not-resurrect-archived.spec.ts` | → `pin-does-not-resurrect-archived.spec.ts.AGENTS.md` |
 | `asciidoc-preview.spec.ts` | → `asciidoc-preview.spec.ts.AGENTS.md` |
+| `default-model-preset-switch.spec.ts` | → `default-model-preset-switch.spec.ts.AGENTS.md` |
 | `diagram-preview.spec.ts` | → `diagram-preview.spec.ts.AGENTS.md` |
 | `automation-fanout.spec.ts` | → `automation-fanout.spec.ts.AGENTS.md` |
 | `automation-identity-restart.spec.ts` | → `automation-identity-restart.spec.ts.AGENTS.md` |
@@ -155,7 +156,7 @@ One row per file.
 | `flow-live-no-double-render.spec.ts` | → `flow-live-no-double-render.spec.ts.AGENTS.md` |
 | `flow-reattach-after-restart.spec.ts` | → `flow-reattach-after-restart.spec.ts.AGENTS.md` |
 | `flow-roundtrip.spec.ts` | → `flow-roundtrip.spec.ts.AGENTS.md` |
-| `flows-dock-chip.spec.ts` | L3 FLOWS dock chip vs real… → see `flows-dock-chip.spec.ts.AGENTS.md` |
+| `flows-dock-chip.spec.ts` | → `flows-dock-chip.spec.ts.AGENTS.md` |
 | `flows-edit-mode-no-project-writes.spec.ts` | → `flows-edit-mode-no-project-writes.spec.ts.AGENTS.md` |
 | `folder-action-banner.spec.ts` | → `folder-action-banner.spec.ts.AGENTS.md` |
 | `folder-actions-menu.spec.ts` | → `folder-actions-menu.spec.ts.AGENTS.md` |
@@ -202,7 +203,7 @@ One row per file.
 | `notify-channel.spec.ts` | → `notify-channel.spec.ts.AGENTS.md` |
 | `notify-min-level.spec.ts` | → `notify-min-level.spec.ts.AGENTS.md` |
 | `oauth-redirect-base.spec.ts` | → `oauth-redirect-base.spec.ts.AGENTS.md` |
-| `oauth-open-enrolment.spec.ts` | L3 (change… → see `oauth-open-enrolment.spec.ts.AGENTS.md` |
+| `oauth-open-enrolment.spec.ts` | → `oauth-open-enrolment.spec.ts.AGENTS.md` |
 | `openspec-artifact-dialog.spec.ts` | → `openspec-artifact-dialog.spec.ts.AGENTS.md` |
 | `openspec-board-drop-contrast.spec.ts` | → `openspec-board-drop-contrast.spec.ts.AGENTS.md` |
 | `openspec-board-drop-indicator.spec.ts` | → `openspec-board-drop-indicator.spec.ts.AGENTS.md` |
@@ -248,6 +249,8 @@ One row per file.
 | `retro-ux-model-selector.spec.ts` | → `retro-ux-model-selector.spec.ts.AGENTS.md` |
 | `retro-ux-plugin-settings-forms.spec.ts` | → `retro-ux-plugin-settings-forms.spec.ts.AGENTS.md` |
 | `retro-ux-workflow-schema.spec.ts` | → `retro-ux-workflow-schema.spec.ts.AGENTS.md` |
+| `role-aware-model-refs.spec.ts` | → `role-aware-model-refs.spec.ts.AGENTS.md` |
+| `roles-custom.spec.ts` | → `roles-custom.spec.ts.AGENTS.md` |
 | `real-flow-regression.spec.ts` | → `real-flow-regression.spec.ts.AGENTS.md` |
 | `reap-core.ts` | → `reap-core.ts.AGENTS.md` |
 | `reasoning-auto-collapse.spec.ts` | → `reasoning-auto-collapse.spec.ts.AGENTS.md` |
@@ -269,7 +272,7 @@ One row per file.
 | `scroll-to-top.spec.ts` | → `scroll-to-top.spec.ts.AGENTS.md` |
 | `services-settings.spec.ts` | → `services-settings.spec.ts.AGENTS.md` |
 | `session-actions-menu.spec.ts` | → `session-actions-menu.spec.ts.AGENTS.md` |
-| `setup-flow.spec.ts` | L3 #AF24-#AF30 (19.157-19.163)… → see `setup-flow.spec.ts.AGENTS.md` |
+| `setup-flow.spec.ts` | → `setup-flow.spec.ts.AGENTS.md` |
 | `session-context-injection.spec.ts` | → `session-context-injection.spec.ts.AGENTS.md` |
 | `session-deep-link-embed.spec.ts` | L3 #F10-#F13, #F17, #F20… → see `session-deep-link-embed.spec.ts.AGENTS.md` |
 | `session-ended-orphan-heal.spec.ts` | → `session-ended-orphan-heal.spec.ts.AGENTS.md` |
@@ -282,7 +285,9 @@ One row per file.
 | `session-state-honesty.spec.ts` | → `session-state-honesty.spec.ts.AGENTS.md` |
 | `session-tags.spec.ts` | → `session-tags.spec.ts.AGENTS.md` |
 | `sessions-page-stub-group.spec.ts` | → `sessions-page-stub-group.spec.ts.AGENTS.md` |
+| `roles-multi-tab-feed.spec.ts` | → `roles-multi-tab-feed.spec.ts.AGENTS.md` |
 | `roles-preset-tabs.spec.ts` | → `roles-preset-tabs.spec.ts.AGENTS.md` |
+| `roles-rest-writes.spec.ts` | → `roles-rest-writes.spec.ts.AGENTS.md` |
 | `settings-a11y.spec.ts` | L3 #AF11 (19.144): rail text ≥ 4.5:1 via… → see `settings-a11y.spec.ts.AGENTS.md` |
 | `settings-default-model-catalogue.spec.ts` | → `settings-default-model-catalogue.spec.ts.AGENTS.md` |
 | `settings-extend-system.spec.ts` | → `settings-extend-system.spec.ts.AGENTS.md` |
@@ -300,6 +305,7 @@ One row per file.
 | `skill-provenance.spec.ts` | → `skill-provenance.spec.ts.AGENTS.md` |
 | `smoke.spec.ts` | → `smoke.spec.ts.AGENTS.md` |
 | `spawn-correlation-recovery.spec.ts` | → `spawn-correlation-recovery.spec.ts.AGENTS.md` |
+| `spawn-model-choice.spec.ts` | → `spawn-model-choice.spec.ts.AGENTS.md` |
 | `spawn-skill-follows-trust.spec.ts` | → `spawn-skill-follows-trust.spec.ts.AGENTS.md` |
 | `split-composer-overflow.spec.ts` | → `split-composer-overflow.spec.ts.AGENTS.md` |
 | `split-divider-drag.spec.ts` | #F1-F4 divider drag |
